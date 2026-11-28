@@ -39,17 +39,17 @@ class StorageTest {
     @Test
     void aLowDiskHasRoomAgainOnlyWithAMarginAboveTheLine() {
         assertEquals(2L << 30, Storage.LOW_BYTES, "stopped well before a database's next write or compaction can fail");
-        Storage s = new Storage(() -> free, () -> clock);
-        free = Storage.LOW_BYTES - 1; // NOPMD: UnusedAssignment, read by the fake the next step reaches
+        java.util.concurrent.atomic.AtomicLong left = new java.util.concurrent.atomic.AtomicLong(Storage.LOW_BYTES - 1);
+        Storage s = new Storage(left::get, () -> clock);
         s.check();
         assertTrue(s.low());
-        free = Storage.LOW_BYTES + 1; // NOPMD: UnusedAssignment, as above
+        left.set(Storage.LOW_BYTES + 1);
         s.check();
         assertTrue(s.low(), "just over the line is still low");
-        free = Storage.ROOM_BYTES; // NOPMD: UnusedAssignment, as above
+        left.set(Storage.ROOM_BYTES);
         s.check();
         assertFalse(s.low());
-        free = Storage.ROOM_BYTES - 1;
+        left.set(Storage.ROOM_BYTES - 1);
         s.check();
         assertFalse(s.low(), "and once there's room, only under the line again is low");
     }

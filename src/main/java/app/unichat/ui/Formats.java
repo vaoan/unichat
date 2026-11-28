@@ -58,13 +58,7 @@ public final class Formats {
     }
 
     public static String fileSize(long bytes) {
-        if (bytes <= 0) return "";
-        if (bytes < 1024) return bytes + " B";
-        double kb = bytes / 1024.0;
-        if (kb < 1024) return String.format(Locale.ROOT, "%.0f KB", kb);
-        double mb = kb / 1024.0;
-        if (mb < 1024) return String.format(Locale.ROOT, "%.1f MB", mb);
-        return String.format(Locale.ROOT, "%.1f GB", mb / 1024.0);
+        return app.unichat.support.Sizes.text(bytes);
     }
 
     /** Up to two initials for avatars: "Ana María" -> "AM", "#development" -> "D", "" -> "?". */

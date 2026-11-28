@@ -33,8 +33,9 @@ class AccountAlertsTest {
     /** The watchdog stopped the local server before the disk filled: the top bar says so, and what to do. */
     @Test
     void theServerStoppedToProtectItsDataIsSaid() {
-        assertEquals("Queda poco espacio en el disco: el servidor local se detuvo para proteger tus datos. Libera espacio para seguir.",
-                AccountAlerts.storageLine(true, true, 1L << 30, true));
+        assertEquals("Queda poco espacio en el disco (1.0 GB libres): el servidor local se detuvo para proteger tus datos. "
+                + "Libera espacio hasta tener 2.5 GB libres para seguir.", AccountAlerts.storageLine(true, true, 1L << 30, true));
+        assertTrue(Present.of(AccountAlerts.storageLine(true, true, 0, false)).contains("(0 B libres)"));
     }
 
     @Test

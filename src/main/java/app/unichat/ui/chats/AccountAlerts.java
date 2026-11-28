@@ -69,7 +69,7 @@ public final class AccountAlerts {
      * (what to fix, whatever failed) or a process of the server that couldn't write (being started over).
      */
     public static @Nullable String storageLine(boolean serverStopped, boolean low, long free, boolean failing) {
-        if (serverStopped) return I18n.t("main.diskServerStopped");
+        if (serverStopped) return app.unichat.support.Storage.serverStoppedText(free);
         if (low) return I18n.t("main.diskLow", free <= 0 ? "0 B" : app.unichat.ui.Formats.fileSize(free));
         return failing ? I18n.t("main.diskFailing") : null;
     }

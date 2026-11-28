@@ -9,50 +9,43 @@ import java.io.IOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.time.Duration;
+import java.util.Collection;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.ConcurrentHashMap;
-import java.util.concurrent.ExecutionException;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
-import java.util.concurrent.TimeUnit;
-import java.util.concurrent.TimeoutException;
 import java.util.concurrent.atomic.AtomicInteger;
+import java.util.function.Consumer;
 
 /**
  * Runs the server's processes (tuwunel, one per bridge) and restarts any that exits on its own, waiting a bit
  * longer after each crash (up to {@code maxBackoff}). Output goes to each process's log file, redacted.
  *
  * <p>A process is never killed while it can still end by itself: stopping, restarting or pausing one asks it to end
- * (SIGTERM) and kills it only once its grace is up ({@link #GRACE}, or the one {@link #stopsLast} gave it). tuwunel
- * killed after the disk filled lost writes it had already answered and left a room's state broken (tuwunel issue 649).
+ * (SIGTERM) and kills it only once its grace is up ({@link #GRACE}, or the one {@link #grace(String, Duration)} gave it;
+ * {@link Ending}). tuwunel killed after the disk filled lost writes it had already answered and left a room's state broken
+ * (tuwunel issue 649).
  */
 public final class Supervisor {
-    /** How long a process has to end once asked, unless {@link #stopsLast} gave it another. */
+    /** How long a process has to end once asked, unless {@link #grace(String, Duration)} gave it another. */
     static final Duration GRACE = Duration.ofSeconds(5);
-    /** After a kill, how long stopping waits for its exit before going on without it. */
-    static final Duration AFTER_KILL = Duration.ofSeconds(2);
+    static final Duration AFTER_KILL = Ending.AFTER_KILL;
     /** How long stopping waits, once a process ended, for the last of its output to reach its log. */
     static final Duration DRAIN = Duration.ofSeconds(2);
-
-    /** When a wait is up: in real time in the app, when the test says so in tests. */
-    @FunctionalInterface
-    interface Deadlines {
-        CompletableFuture<?> after(Duration wait);
-    }
-
-    private static CompletableFuture<?> inRealTime(Duration wait) {
-        return CompletableFuture.runAsync(() -> { }, CompletableFuture.delayedExecutor(wait.toMillis(), TimeUnit.MILLISECONDS));
-    }
 
     private final Duration firstBackoff;
     private final Duration maxBackoff;
     private static final long STABLE_MS = 60_000;
     private final Map<String, Service> services = new ConcurrentHashMap<>();
-    /** Processes the others depend on (the homeserver): stopped after all the others, each with its grace. */
-    private final Map<String, Duration> last = new ConcurrentHashMap<>();
+    /** Each process's grace, when not {@link #GRACE}. */
+    private final Map<String, Duration> graces = new ConcurrentHashMap<>();
+    /** Processes the others depend on (the homeserver): stopped and paused after all the others. */
+    private final Set<String> last = ConcurrentHashMap.newKeySet();
     private final Deadlines deadlines;
+    private final Ending ending;
 
     /** Where each running process is noted as {@code <name>.pid} ("pid startMillis"), or null. */
     private final @Nullable Path runDir;
@@ -68,59 +61,71 @@ public final class Supervisor {
     }
 
     Supervisor(Duration firstBackoff, Duration maxBackoff, @Nullable Path runDir, Storage storage) {
-        this(firstBackoff, maxBackoff, runDir, storage, Supervisor::inRealTime);
+        this(firstBackoff, maxBackoff, runDir, storage, Deadlines::inRealTime);
     }
 
     Supervisor(Duration firstBackoff, Duration maxBackoff, @Nullable Path runDir, Storage storage, Deadlines deadlines) {
         this.deadlines = deadlines;
+        this.ending = new Ending(deadlines);
         this.firstBackoff = firstBackoff;
         this.maxBackoff = maxBackoff;
         this.runDir = runDir;
         this.storage = storage;
     }
 
-    /** {@code name} is stopped after every other process, and given {@code grace} to end before it's killed. */
-    public void stopsLast(String name, Duration grace) {
-        last.put(name, grace);
+    /** {@code name} has {@code grace} to end once asked, before it's killed. */
+    public void grace(String name, Duration grace) {
+        graces.put(name, grace);
     }
 
-    /** The longest {@link #stopAll} can take when the last ones stopped have {@code lastGrace}: the others' turn, then theirs. */
+    Duration graceOf(String name) {
+        return graces.getOrDefault(name, GRACE);
+    }
+
+    /** {@code name} is stopped (and paused) after every other process: the others depend on it. */
+    public void stopLast(String name) {
+        last.add(name);
+    }
+
+    boolean stopsLast(String name) {
+        return last.contains(name);
+    }
+
+    /**
+     * The longest {@link #stopAll} can take when the ones stopped last have {@code lastGrace}: the others' turn (their
+     * grace, a kill, their children, their output), then theirs.
+     */
     public static Duration longestStop(Duration lastGrace) {
-        return GRACE.plus(AFTER_KILL).plus(DRAIN).plus(lastGrace).plus(AFTER_KILL).plus(DRAIN);
-    }
-
-    private Duration grace(String name) {
-        return last.getOrDefault(name, GRACE);
+        Duration rest = AFTER_KILL.plus(AFTER_KILL).plus(DRAIN);
+        return GRACE.plus(rest).plus(lastGrace).plus(rest);
     }
 
     /**
      * Stops processes a previous Unichat left running (it was killed or crashed before stopping them), so they
      * don't hold the port or the database. Only a process whose pid AND start time match its note is touched, and it's
-     * given its grace as at any stop (a homeserver still ending from the last run finishes).
+     * given its grace as at any stop (a homeserver still ending from the last run finishes). Its note goes once it's gone.
      */
     public void reapOrphans() {
         if (runDir == null || !Files.isDirectory(runDir)) return;
         try (var files = Files.list(runDir)) {
             for (Path f : files.filter(x -> PathParts.name(x).endsWith(".pid")).toList()) {
                 String[] parts = Files.readString(f).strip().split("\\s+");
-                Files.deleteIfExists(f);
-                if (parts.length != 2) continue;
-                long pid = Long.parseLong(parts[0]);
-                long started = Long.parseLong(parts[1]);
-                Duration grace = grace(PathParts.name(f).replaceFirst("\\.pid$", ""));
-                ProcessHandle.of(pid).filter(ProcessHandle::isAlive)
-                        .filter(h -> h.info().startInstant().map(i -> i.toEpochMilli() == started).orElse(false))
-                        .ifPresent(h -> {
-                            h.destroy(); // lesson-ok: process-destroy-closes-output, a handle of a process not ours: no output to keep
-                            try {
-                                h.onExit().get(grace.toMillis(), TimeUnit.MILLISECONDS);
-                            } catch (Exception e) {
-                                h.destroyForcibly();
-                            }
-                        });
+                Long pid = parts.length == 2 ? app.unichat.support.Numbers.longOf(parts[0]) : null;
+                Long started = parts.length == 2 ? app.unichat.support.Numbers.longOf(parts[1]) : null;
+                var orphan = pid == null || started == null ? java.util.Optional.<ProcessHandle>empty()
+                        : ProcessHandle.of(pid).filter(ProcessHandle::isAlive)
+                        .filter(h -> h.info().startInstant().map(i -> i.toEpochMilli() == started).orElse(false));
+                String name = PathParts.name(f).replaceFirst("\\.pid$", "");
+                if (orphan.isEmpty() || ending.reap(orphan.orElseThrow(), graceOf(name))) {
+                    Files.deleteIfExists(f);
+                } else {
+                    System.err.println("A leftover " + name + " didn't end; its note stays for the next start");
+                }
             }
-        } catch (IOException | NumberFormatException e) {
+        } catch (IOException e) {
             System.err.println("Could not check leftover processes: " + e);
+        } catch (InterruptedException e) {
+            Thread.currentThread().interrupt();
         }
     }
 
@@ -135,12 +140,14 @@ public final class Supervisor {
         }
     }
 
-    private void forgetPid(String name) {
+    /** Deletes {@code name}'s note only when it's {@code p}'s: a Unichat started meanwhile noted its own. */
+    private void forgetPid(String name, Process p) {
         if (runDir == null) return;
+        Path note = runDir.resolve(name + ".pid");
         try {
-            Files.deleteIfExists(runDir.resolve(name + ".pid"));
+            if (Files.exists(note) && Files.readString(note).strip().startsWith(p.pid() + " ")) Files.delete(note);
         } catch (IOException ignored) {
-            // Removed on the next start anyway.
+            // Checked again on the next start anyway.
         }
     }
 
@@ -169,13 +176,17 @@ public final class Supervisor {
         final List<String> command;
         final Path log;
         final Map<String, String> env;
+        /** Everything below is changed holding the service; the volatile ones are also read without it. */
         volatile @Nullable Process process;
-        /** Whether it's started again when it exits; changed, and read at its exit, holding the service. */
+        /** Whether it's started again when it exits. */
         boolean wanted = true;
-        /** Its process ended and nothing will start it again (it was stopped or paused): a {@link #restart} must. */
+        /** Being stopped for good: nothing starts it again, whatever asks. */
+        boolean stopping;
+        /** Its process ended and nothing will start it again (it was paused): a {@link #restart} must. */
         boolean idle;
-        /** The process last asked to end, so it's asked once. */
+        /** The process last asked to end, and when it and its children are gone. */
         @Nullable Process asked;
+        CompletableFuture<Void> gone = CompletableFuture.completedFuture(null);
         /** Done once its process's exit is handled, and once its output is all in the log. */
         volatile CompletableFuture<Void> handled = CompletableFuture.completedFuture(null);
         volatile CompletableFuture<Void> drained = CompletableFuture.completedFuture(null);
@@ -192,18 +203,26 @@ public final class Supervisor {
             this.env = env;
         }
 
+        /**
+         * Starts its process, unless it's being stopped, not wanted (then it's idle), replaced or already running; true when
+         * it did. All of it holding the service, so a stop or pause can't come between the check and the start.
+         */
         @SuppressFBWarnings(value = "COMMAND_INJECTION", justification = "the server or a bridge from our install folder with fixed arguments, as a list, no shell")
-        void launch() throws IOException {
+        synchronized boolean launch() throws IOException {
+            Process running = process;
+            if (stopping || services.get(name) != this || (running != null && running.isAlive())) return false;
+            if (!wanted) {
+                idle = true;
+                return false;
+            }
             Files.createDirectories(PathParts.parent(log));
             ProcessBuilder builder = new ProcessBuilder(command).directory(workDir.toFile()).redirectErrorStream(true);
             builder.environment().putAll(env);
             Process p = builder.start();
             CompletableFuture<Void> copied = new CompletableFuture<>();
-            synchronized (this) {
-                process = p;
-                idle = false;
-                drained = copied;
-            }
+            process = p;
+            idle = false;
+            drained = copied;
             launchedAt = System.currentTimeMillis();
             notePid(name, p);
             // Seen before it's written: with the disk full, writing it fails too.
@@ -218,10 +237,8 @@ public final class Supervisor {
             }, "log-" + name);
             pump.setDaemon(true);
             pump.start();
-            CompletableFuture<Void> exit = p.onExit().thenRun(() -> onExit(this, p));
-            synchronized (this) {
-                if (process == p) handled = exit;
-            }
+            handled = p.onExit().thenRun(() -> onExit(this, p));
+            return true;
         }
     }
 
@@ -231,7 +248,7 @@ public final class Supervisor {
     }
 
     /** {@link LogPump#run}: {@code read} gets each line as it came, {@code afterLine} runs once it is written. */
-    static void pump(Process p, Path log, java.util.function.Consumer<String> read, Runnable afterLine) {
+    static void pump(Process p, Path log, Consumer<String> read, Runnable afterLine) {
         LogPump.run(p, log, read, afterLine);
     }
 
@@ -251,8 +268,8 @@ public final class Supervisor {
     private void onExit(Service s, Process p) {
         boolean again;
         synchronized (s) {
-            again = s.wanted && s.process == p && services.get(s.name) == s;
-            if (s.process == p) s.idle = !again;
+            again = s.wanted && !s.stopping && s.process == p && services.get(s.name) == s;
+            if (s.process == p) s.idle = !again && !s.stopping;
         }
         if (!again) {
             listener.exited(s.name, false);
@@ -264,36 +281,27 @@ public final class Supervisor {
         listener.exited(s.name, true);
     }
 
+    /** After its wait, it's started again, if it's still wanted then (checked holding it: {@link Service#launch}). */
     private void scheduleRestart(Service s) {
         long delay = Math.min(maxBackoff.toMillis(), firstBackoff.toMillis() << Math.min(s.streak.get(), 10));
-        Thread t = new Thread(() -> {
+        var _ = deadlines.after(Duration.ofMillis(delay)).thenRun(() -> {
             try {
-                Thread.sleep(delay);
-                synchronized (s) {
-                    if (!s.wanted || services.get(s.name) != s) {
-                        s.idle = true; // paused while it waited: a restart starts it
-                        return;
-                    }
-                }
+                if (!s.launch()) return;
                 s.restarts.incrementAndGet();
                 s.streak.incrementAndGet();
-                s.launch();
                 listener.restarted(s.name);
-            } catch (InterruptedException e) {
-                Thread.currentThread().interrupt();
             } catch (IOException e) {
                 // Not launched, so no exit will come to retry it (full disk, binary being replaced): try again later.
                 System.err.println("Could not restart " + s.name + ": " + e);
                 scheduleRestart(s);
             }
-        }, "restart-" + s.name);
-        t.setDaemon(true);
-        t.start();
+        });
     }
 
     public boolean isRunning(String name) {
         Service s = services.get(name);
-        return s != null && s.process != null && s.process.isAlive();
+        Process p = s == null ? null : s.process;
+        return p != null && p.isAlive();
     }
 
     public int restarts(String name) {
@@ -303,62 +311,74 @@ public final class Supervisor {
 
     /**
      * Starts {@code name} over (it's hung or broken): asked to end, killed only once its grace is up, then started again
-     * as after a crash. One {@link #pause}d starts now.
+     * as after a crash. One {@link #pause}d starts now; one being stopped stays stopped.
      */
     public void restart(String name) {
         Service s = services.get(name);
         if (s == null) return;
-        boolean launchNow;
-        synchronized (s) {
-            s.wanted = true;
-            // Ended while paused: nobody else will start it. Otherwise its exit (now or to come) does.
-            launchNow = s.idle;
-            s.idle = false;
-        }
-        if (!launchNow) {
-            askToEnd(s);
-            return;
-        }
+        boolean launched;
         try {
-            s.launch();
-            listener.restarted(name);
+            synchronized (s) {
+                if (s.stopping) return;
+                s.wanted = true;
+                // Ended while paused: nobody else will start it. Otherwise its exit (now or to come) does.
+                launched = s.idle && s.launch();
+            }
         } catch (IOException e) {
             System.err.println("Could not restart " + name + ": " + e);
             scheduleRestart(s);
+            return;
+        }
+        if (launched) {
+            listener.restarted(name);
+        } else {
+            var _ = askToEnd(s); // its exit starts it over: nothing to wait for here
         }
     }
 
-    /** Ends {@code name} as a stop does, without waiting, and keeps it stopped until {@link #restart}. */
+    /** Ends {@code name} as a stop does and keeps it stopped until {@link #restart}. Returns once it's gone. */
     public void pause(String name) {
         Service s = services.get(name);
         if (s == null) return;
         synchronized (s) {
+            if (s.stopping) return;
             s.wanted = false;
         }
-        askToEnd(s);
+        awaitEnd(s);
     }
 
-    /**
-     * Asks {@code s}'s process to end (SIGTERM) and kills it, with what it started, if it's still there once its grace is
-     * up. Through its handle: {@code Process.destroy} also closes the process's output, so what it said while ending
-     * was lost (tuwunel's "Received SIGTERM" never reached its log) and a Go bridge writing to it dies of SIGPIPE.
-     */
-    @SuppressFBWarnings(value = "RV_RETURN_VALUE_IGNORED_NO_SIDE_EFFECT", justification = "Process.destroyForcibly kills the process; the Process it returns is the same one")
-    private void askToEnd(Service s) {
+    /** {@link #pause} each of {@code names}: the others together, then the ones {@link #stopLast} named. */
+    public void pauseAll(Collection<String> names) {
+        inTurn(names, this::pause);
+    }
+
+    /** Asks {@code s}'s process to end, once ({@link Ending#ask}); done when it and its children are gone. */
+    private CompletableFuture<Void> askToEnd(Service s) {
         Process p;
+        CompletableFuture<Void> gone;
         synchronized (s) {
             p = s.process;
-            if (p == null || !p.isAlive() || s.asked == p) return;
+            if (p == null || !p.isAlive() || s.asked == p) return s.gone;
             s.asked = p;
+            s.gone = ending.ask(s.name, p, graceOf(s.name));
+            gone = s.gone;
         }
-        p.toHandle().destroy();
-        var _ = deadlines.after(grace(s.name)).thenRun(() -> {
-            if (!p.isAlive()) return;
-            System.err.println("Supervisor: " + s.name + " didn't end within " + grace(s.name).toSeconds() + " s; killing it");
-            p.descendants().forEach(ProcessHandle::destroyForcibly);
-            p.destroyForcibly();
-        });
         listener.ending(s.name);
+        return gone;
+    }
+
+    /** Asks and waits: its exit handled, its children gone, its output in the log, each at most its share of the time. */
+    private void awaitEnd(Service s) {
+        CompletableFuture<Void> gone = askToEnd(s);
+        try {
+            if (!deadlines.waitFor(s.handled, graceOf(s.name).plus(AFTER_KILL))) {
+                System.err.println("Stopping " + s.name + ": it outlived its kill");
+            }
+            deadlines.waitFor(gone, AFTER_KILL);
+            deadlines.waitFor(s.drained, DRAIN);
+        } catch (InterruptedException e) {
+            Thread.currentThread().interrupt();
+        }
     }
 
     /** Asks the process to end and returns once it did, and its output is in its log; killed once its grace is up. */
@@ -366,36 +386,35 @@ public final class Supervisor {
         Service s = services.get(name);
         if (s == null) return;
         synchronized (s) {
+            s.stopping = true;
             s.wanted = false;
         }
-        askToEnd(s);
+        awaitEnd(s);
         Process p = s.process;
-        try {
-            if (p != null) {
-                s.handled.get(grace(name).plus(AFTER_KILL).toMillis(), TimeUnit.MILLISECONDS);
-                s.drained.get(DRAIN.toMillis(), TimeUnit.MILLISECONDS);
-            }
-        } catch (InterruptedException e) {
-            Thread.currentThread().interrupt();
-            return;
-        } catch (ExecutionException | TimeoutException e) {
-            System.err.println("Stopping " + name + ": " + e.getClass().getSimpleName());
-        }
+        services.remove(name, s);
         // Only once it's gone: a Unichat that dies meanwhile leaves the note, and the next one gives it its grace.
-        if (services.remove(name, s) && (p == null || !p.isAlive())) forgetPid(name);
+        if (p != null && !p.isAlive()) forgetPid(name, p);
     }
 
     /**
-     * Stops everything: the processes that depend on others (the bridges) together, then the ones {@link #stopsLast} named
+     * Stops everything: the processes that depend on others (the bridges) together, then the ones {@link #stopLast} named
      * (the homeserver), so none is cut off mid-write by the others' waits. At most {@link #longestStop}.
      */
     public void stopAll() {
-        List<String> first = services.keySet().stream().filter(n -> !last.containsKey(n)).toList();
+        inTurn(List.copyOf(services.keySet()), this::stop);
+    }
+
+    /** {@code each} of {@code names}: those not stopped last together, then the others one by one. */
+    private void inTurn(Collection<String> names, Consumer<String> each) {
         try (ExecutorService together = Executors.newVirtualThreadPerTaskExecutor()) {
-            for (String name : first) {
-                var _ = together.submit(() -> stop(name));
+            for (String name : names) {
+                if (!last.contains(name)) {
+                    var _ = together.submit(() -> each.accept(name));
+                }
             }
         }
-        for (String name : List.copyOf(services.keySet())) stop(name);
+        for (String name : names) {
+            if (last.contains(name)) each.accept(name);
+        }
     }
 }

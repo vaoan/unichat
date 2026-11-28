@@ -25,7 +25,7 @@ class ShutdownTest {
         List<String> done = new CopyOnWriteArrayList<>();
         CompletableFuture<Thread> ranOn = new CompletableFuture<>();
         CompletableFuture<Void> ended = new CompletableFuture<>();
-        Shutdown.stopThenEnd(List.of(
+        var _ = Shutdown.stopThenEnd(List.of(
                 () -> {
                     ranOn.complete(Thread.currentThread());
                     done.add("cloud");
@@ -47,7 +47,7 @@ class ShutdownTest {
         java.util.concurrent.CountDownLatch hung = new java.util.concurrent.CountDownLatch(1);
         CompletableFuture<Void> ended = new CompletableFuture<>();
         try {
-            Shutdown.stopThenEnd(List.of(() -> {
+            var _ = Shutdown.stopThenEnd(List.of(() -> {
                 try {
                     hung.await();
                 } catch (InterruptedException e) {
@@ -58,6 +58,36 @@ class ShutdownTest {
         } finally {
             hung.countDown();
         }
+    }
+
+    /** The stopping ends before the limit: the app ends once, from the stopping, and the wait for the limit ends with it. */
+    @Test
+    void stoppingBeforeTheLimitEndsTheAppOnce() throws Exception {
+        java.util.concurrent.atomic.AtomicInteger ends = new java.util.concurrent.atomic.AtomicInteger();
+        var _ = Shutdown.stopThenEnd(List.of(() -> { }), ends::incrementAndGet, java.time.Duration.ofDays(1)).get();
+        assertEquals(1, ends.get());
+    }
+
+    /** The limit came first, then the hung stop returned after all: the app had already been ended, and isn't again. */
+    @Test
+    void aStopThatReturnsAfterTheLimitDoesntEndTheAppAgain() throws Exception {
+        java.util.concurrent.CountDownLatch hung = new java.util.concurrent.CountDownLatch(1);
+        java.util.concurrent.atomic.AtomicInteger ends = new java.util.concurrent.atomic.AtomicInteger();
+        CompletableFuture<Void> ended = new CompletableFuture<>();
+        CompletableFuture<Void> over = Shutdown.stopThenEnd(List.of(() -> {
+            try {
+                hung.await();
+            } catch (InterruptedException e) {
+                Thread.currentThread().interrupt();
+            }
+        }), () -> {
+            ends.incrementAndGet();
+            ended.complete(null);
+        }, java.time.Duration.ZERO);
+        ended.get();
+        hung.countDown();
+        over.get();
+        assertEquals(1, ends.get());
     }
 
     /** The limit leaves the local server its whole stop: the bridges, then tuwunel with its grace. */
@@ -73,7 +103,7 @@ class ShutdownTest {
         String value = UUID.randomUUID().toString();
         CompletableFuture<String> onDiskAtTheEnd = new CompletableFuture<>();
         try {
-            Shutdown.stopThenEnd(List.of(() -> settings.set("window.test", value)), () -> {
+            var _ = Shutdown.stopThenEnd(List.of(() -> settings.set("window.test", value)), () -> {
                 try {
                     onDiskAtTheEnd.complete(Files.readString(settings.dir().resolve("session.properties")));
                 } catch (IOException e) {

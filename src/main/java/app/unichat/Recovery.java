@@ -35,7 +35,7 @@ final class Recovery {
      * When an exit that hangs is cut short. The shutdown hook stops the local server meanwhile (its bridges, then tuwunel
      * with its grace: {@code LocalServer.LONGEST_STOP}); 20 s cut tuwunel off mid-write.
      */
-    static final Duration HALT_AFTER = Duration.ofSeconds(45);
+    static final Duration HALT_AFTER = Duration.ofSeconds(50);
 
     private static final AtomicBoolean RESTARTING = new AtomicBoolean();
     private static volatile int restartsSoFar;

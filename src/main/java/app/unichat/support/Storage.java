@@ -104,6 +104,14 @@ public final class Storage {
         return free;
     }
 
+    /**
+     * What the person reads when the local server is held for the disk: how much is free, and how much it needs to start
+     * again ({@link #ROOM_BYTES}).
+     */
+    public static String serverStoppedText(long free) {
+        return I18n.t("main.diskServerStopped", free <= 0 ? "0 B" : Sizes.text(free), Sizes.text(ROOM_BYTES));
+    }
+
     /** {@code process} couldn't write ({@link #writeFailed} on its output). */
     public void failed(String process) {
         boolean known = failedAt.containsKey(process);

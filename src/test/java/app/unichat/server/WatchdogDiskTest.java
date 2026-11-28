@@ -26,7 +26,8 @@ class WatchdogDiskTest {
     private long free = 50L << 30;
     private static final long CLOCK = 1_000_000;
     private final List<String> restarted = new ArrayList<>();
-    private final List<String> paused = new ArrayList<>();
+    /** Each pause asked for: who, as the watchdog gave them (the supervisor stops the bridges, then the homeserver). */
+    private final List<List<String>> paused = new ArrayList<>();
     private Storage storage;
     private Watchdog dog;
 
@@ -41,7 +42,7 @@ class WatchdogDiskTest {
         int port = everyoneAnswers.getAddress().getPort();
         storage = new Storage(() -> free, () -> CLOCK);
         dog = new Watchdog(Map.of("tuwunel", port, "telegram", port), () -> List.of("tuwunel", "telegram"), new BridgeStates(),
-                (name, why) -> restarted.add(name + ": " + why), (name, why) -> paused.add(name + ": " + why), () -> true, storage);
+                (name, why) -> restarted.add(name + ": " + why), paused::add, () -> true, storage);
     }
 
     @AfterEach
@@ -80,22 +81,71 @@ class WatchdogDiskTest {
             nobody = gone.getLocalPort();
         }
         int bridge = everyoneAnswers.getAddress().getPort();
-        Watchdog stopped = new Watchdog(Map.of("tuwunel", nobody, "telegram", bridge), () -> List.of("tuwunel", "telegram"),
-                new BridgeStates(), (name, why) -> restarted.add(name + ": " + why), (name, why) -> paused.add(name + ": " + why),
+        // Given the bridge first: the homeserver still starts first once there's room, the bridges need it.
+        Watchdog stopped = new Watchdog(Map.of("tuwunel", nobody, "telegram", bridge), () -> List.of("telegram", "tuwunel"),
+                new BridgeStates(), (name, why) -> restarted.add(name + ": " + why), paused::add,
                 () -> true, storage);
         free = Storage.LOW_BYTES - 1; // NOPMD: UnusedAssignment, read by the fake the next step reaches
         stopped.check();
-        assertEquals(List.of("tuwunel: the disk is nearly full"), paused);
+        assertEquals(List.of(List.of("tuwunel", "telegram")), paused, "the whole server, bridges too");
         assertTrue(storage.serverStopped(), "the top bar says why");
 
         for (int round = 0; round < Watchdog.PROBE_FAILURES + 1; round++) stopped.check();
-        assertEquals(List.of(), restarted, "stopped on purpose: not answering is no reason to start it");
+        assertEquals(List.of(), restarted, "stopped on purpose: not answering is no reason to start them");
         assertEquals(Watchdog.PROBE_FAILURES + 2, paused.size(), "asked every round: it may have been started meanwhile");
 
         free = Storage.ROOM_BYTES;
         stopped.check();
         assertEquals(List.of("tuwunel: the disk has room again", "telegram: the disk has room again"), restarted);
         assertFalse(storage.serverStopped());
+    }
+
+    /** Switching the local server off (or quitting) while it's held: the top bar stops saying it was stopped for the disk. */
+    @Test
+    void stoppingTheWatchdogForgetsTheServerWasHeld() {
+        free = Storage.LOW_BYTES - 1;
+        dog.check();
+        assertTrue(storage.serverStopped());
+        dog.stop();
+        assertFalse(storage.serverStopped());
+    }
+
+    /**
+     * The shutdown hook stops the processes once the watchdog is stopped: a round still going could start one again
+     * meanwhile. Stopping it returns once the round in progress is over.
+     */
+    @Test
+    void stoppingTheWatchdogWaitsForTheRoundInProgress() throws Exception {
+        java.util.concurrent.CountDownLatch inRound = new java.util.concurrent.CountDownLatch(1);
+        java.util.concurrent.CountDownLatch release = new java.util.concurrent.CountDownLatch(1);
+        List<String> order = new java.util.concurrent.CopyOnWriteArrayList<>();
+        Watchdog slow = new Watchdog(Map.of("tuwunel", everyoneAnswers.getAddress().getPort()), () -> List.of("tuwunel"),
+                new BridgeStates(), (name, why) -> { }, names -> {
+                    inRound.countDown();
+                    try {
+                        release.await();
+                    } catch (InterruptedException e) {
+                        Thread.currentThread().interrupt();
+                    }
+                    order.add("round over");
+                }, () -> true, storage);
+        free = Storage.LOW_BYTES - 1;
+        Thread round = new Thread(slow::check, "round");
+        round.start();
+        inRound.await();
+        Thread stopper = new Thread(() -> {
+            slow.stop();
+            order.add("stopped");
+        }, "stopper");
+        stopper.start();
+        // It's waiting (or, wrongly, already done) before the round may end.
+        while (stopper.isAlive() && stopper.getState() != Thread.State.BLOCKED && stopper.getState() != Thread.State.WAITING) {
+            Thread.onSpinWait();
+        }
+        release.countDown();
+        round.join(); // lesson-ok: test-future-join, a Thread's join, interruptible
+        stopper.join(); // lesson-ok: test-future-join, a Thread's join, interruptible
+        assertEquals(List.of("round over", "stopped"), order);
     }
 
     @Test

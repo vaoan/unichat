@@ -5,6 +5,7 @@ import app.unichat.settings.Settings;
 
 import java.time.Duration;
 import java.util.List;
+import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.atomic.AtomicBoolean;
 
 /**
@@ -20,16 +21,16 @@ final class Shutdown {
 
     private Shutdown() { }
 
-    static void stopThenEnd(List<Runnable> stops, Runnable end) {
-        stopThenEnd(stops, end, LIMIT);
+    static CompletableFuture<Void> stopThenEnd(List<Runnable> stops, Runnable end) {
+        return stopThenEnd(stops, end, LIMIT);
     }
 
     /**
      * Runs {@code stops} one after another on a new thread (one failing doesn't keep the rest from stopping), then waits
      * for the settings to be on disk (they're written on a daemon thread, and stopping may change them), then {@code end};
-     * after {@code limit}, {@code end} runs anyway (once).
+     * after {@code limit}, {@code end} runs anyway, and only once either way. Done when both the stopping and the wait are over.
      */
-    static void stopThenEnd(List<Runnable> stops, Runnable end, Duration limit) {
+    static CompletableFuture<Void> stopThenEnd(List<Runnable> stops, Runnable end, Duration limit) {
         List<Runnable> all = new java.util.ArrayList<>(stops);
         all.add(Settings.get()::flush);
         AtomicBoolean ended = new AtomicBoolean();
@@ -47,18 +48,23 @@ final class Shutdown {
             endOnce.run();
         }, "quit");
         quit.start();
+        CompletableFuture<Void> over = new CompletableFuture<>();
         Thread deadline = new Thread(() -> {
             try {
                 quit.join(Math.max(1, limit.toMillis())); // 0 would wait for good
+                if (quit.isAlive()) {
+                    System.err.println("Quitting: still stopping after " + limit.toSeconds() + " s; ending anyway");
+                    endOnce.run();
+                }
+                quit.join();
             } catch (InterruptedException e) {
                 Thread.currentThread().interrupt();
-                return;
+            } finally {
+                over.complete(null);
             }
-            if (!quit.isAlive()) return;
-            System.err.println("Quitting: still stopping after " + limit.toSeconds() + " s; ending anyway");
-            endOnce.run();
         }, "quit-deadline");
         deadline.setDaemon(true);
         deadline.start();
+        return over;
     }
 }

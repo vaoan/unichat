@@ -28,19 +28,24 @@ class SupervisorTest {
     private static final Duration MAX_BACKOFF = Duration.ZERO;
 
     private final app.unichat.service.Changes changes = new app.unichat.service.Changes();
-    /** The graces the Supervisor gave, in order, and their ends: each one is up only when the test says so. */
+    /**
+     * Every wait the Supervisor asked for (graces, bounds, backoffs), in order, and their ends: each one is up only when the
+     * test says so, but one of zero (no backoff) is up at once.
+     */
     private final List<Duration> graces = new java.util.concurrent.CopyOnWriteArrayList<>();
     private final List<CompletableFuture<Void>> graceUp = new java.util.concurrent.CopyOnWriteArrayList<>();
     /** Set when the test is done: whatever is still running is killed at once. */
     private volatile boolean over;
-    private final Supervisor.Deadlines byHand = wait -> {
+    private final Deadlines byHand = wait -> {
         graces.add(wait);
-        CompletableFuture<Void> up = over ? CompletableFuture.completedFuture(null) : new CompletableFuture<>();
+        CompletableFuture<Void> up = over || wait.isZero() ? CompletableFuture.completedFuture(null) : new CompletableFuture<>();
         graceUp.add(up);
         changes.changed();
         return up;
     };
     private final Supervisor sup = new Supervisor(FIRST_BACKOFF, MAX_BACKOFF, null, app.unichat.support.Storage.SHARED, byHand);
+    /** Others a test makes, stopped after it as {@code sup} is. */
+    private final List<Supervisor> others = new java.util.concurrent.CopyOnWriteArrayList<>();
     /** Each exit the Supervisor handled: "name:true" when it scheduled a restart. */
     private final List<String> exits = new java.util.concurrent.CopyOnWriteArrayList<>();
     /** Whose lines were handed to their logs, who was started again and who was asked to end, in order. */
@@ -49,7 +54,12 @@ class SupervisorTest {
     private final List<String> ending = new java.util.concurrent.CopyOnWriteArrayList<>();
 
     SupervisorTest() {
-        sup.listen(new Supervisor.Listener() {
+        heard(sup);
+    }
+
+    /** {@code s}, its events in this test's lists. */
+    private Supervisor heard(Supervisor s) {
+        s.listen(new Supervisor.Listener() {
             @Override public void logged(String name) {
                 logged.add(name);
                 changes.changed();
@@ -67,6 +77,14 @@ class SupervisorTest {
                 changes.changed();
             }
         });
+        return s;
+    }
+
+    /** A supervisor of this test's that notes its processes in {@code run}. */
+    private Supervisor noting(Path run, Duration firstBackoff) {
+        Supervisor s = heard(new Supervisor(firstBackoff, firstBackoff, run, app.unichat.support.Storage.SHARED, byHand));
+        others.add(s);
+        return s;
     }
 
     @AfterEach
@@ -74,6 +92,168 @@ class SupervisorTest {
         over = true;
         graceUp.forEach(up -> up.complete(null));
         sup.stopAll();
+        others.forEach(Supervisor::stopAll);
+    }
+
+    /** The waits asked for and not up yet, but those of {@code kept}. */
+    private void endWaitsBut(Duration kept) {
+        for (int i = 0; i < graces.size(); i++) {
+            if (!graces.get(i).equals(kept)) graceUp.get(i).complete(null);
+        }
+    }
+
+    private boolean pendingBut(Duration kept) {
+        for (int i = 0; i < graces.size(); i++) {
+            if (!graces.get(i).equals(kept) && !graceUp.get(i).isDone()) return true;
+        }
+        return false;
+    }
+
+    private static long pidIn(Path note) throws java.io.IOException {
+        return Long.parseLong(Files.readString(note).strip().split(" ")[0]);
+    }
+
+    /**
+     * A watchdog restart while quitting waited for a process could start a new one nobody supervised: the stop had made it
+     * unwanted, the restart wanted again, its exit started it over, and the stop then forgot its note. A stop is for good.
+     */
+    @Test
+    @DisabledOnOs(value = OS.WINDOWS, disabledReason = "no SIGTERM there: asking a process to end is TerminateProcess, as a kill is")
+    void aRestartDuringAStopStartsNothing() throws Exception {
+        Path run = dir.resolve("run");
+        Supervisor s = noting(run, FIRST_BACKOFF);
+        Path log = dir.resolve("x.log");
+        s.start("x", dir, fake("stubborn"), log);
+        await(() -> contains(log, "started"));
+        CompletableFuture<Void> stopping = CompletableFuture.runAsync(() -> {
+            s.stop("x");
+            changes.changed();
+        });
+        await(() -> ending.contains("x"));
+        s.restart("x");
+        graceUp.get(graces.indexOf(Supervisor.GRACE)).complete(null); // its grace is up: killed
+        await(() -> stopping.isDone() || !restarted.isEmpty());
+        assertEquals(List.of(), restarted);
+        stopping.get();
+        assertEquals(List.of("x:false"), exits, "no restart scheduled");
+        assertEquals(List.of(), restarted);
+        assertFalse(s.isRunning("x"));
+        assertFalse(Files.exists(run.resolve("x.pid")), "gone, so its note too");
+    }
+
+    /** One that outlives its stop (even its kill) keeps its note: the next Unichat ends it before starting its own. */
+    @Test
+    @DisabledOnOs(value = OS.WINDOWS, disabledReason = "no SIGTERM there: asking a process to end is TerminateProcess, as a kill is")
+    void aProcessThatOutlivesItsStopKeepsItsNote() throws Exception {
+        Path run = dir.resolve("run");
+        Supervisor s = noting(run, FIRST_BACKOFF);
+        Path log = dir.resolve("x.log");
+        s.start("x", dir, fake("stubborn"), log);
+        await(() -> contains(log, "started"));
+        long pid = pidIn(run.resolve("x.pid"));
+        CompletableFuture<Void> stopping = CompletableFuture.runAsync(() -> {
+            s.stop("x");
+            changes.changed();
+        });
+        try {
+            while (!stopping.isDone()) {
+                await(() -> stopping.isDone() || pendingBut(Supervisor.GRACE));
+                endWaitsBut(Supervisor.GRACE); // every wait of the stop is over, the kill never comes
+            }
+            stopping.get();
+            assertTrue(ProcessHandle.of(pid).map(ProcessHandle::isAlive).orElse(false));
+            assertEquals(pid, pidIn(run.resolve("x.pid")));
+        } finally {
+            var left = ProcessHandle.of(pid);
+            if (left.isPresent()) {
+                left.orElseThrow().destroyForcibly();
+                left.orElseThrow().onExit().get();
+            }
+        }
+    }
+
+    /** Quitting and opening Unichat again at once: the old run's stop mustn't delete the note the new run just wrote. */
+    @Test
+    void aStopForgetsOnlyItsOwnNote() throws Exception {
+        Path run = dir.resolve("run");
+        Supervisor old = noting(run, FIRST_BACKOFF);
+        Supervisor next = noting(run, FIRST_BACKOFF);
+        old.start("svc", dir, fake("run"), dir.resolve("old.log"));
+        next.start("svc", dir, fake("run"), dir.resolve("next.log"));
+        long nextPid = pidIn(run.resolve("svc.pid"));
+        old.stop("svc");
+        assertEquals(nextPid, pidIn(run.resolve("svc.pid")));
+        next.stop("svc");
+        assertFalse(Files.exists(run.resolve("svc.pid")));
+    }
+
+    /**
+     * A homeserver the last run left behind got 5 s like any process, and its note went before it did: a leftover tuwunel
+     * is asked with its own grace, killed only once that's up, and its note stays until it's gone.
+     */
+    @Test
+    @DisabledOnOs(value = OS.WINDOWS, disabledReason = "no SIGTERM there: asking a process to end is TerminateProcess, as a kill is")
+    @SuppressFBWarnings(value = "COMMAND_INJECTION", justification = "this test JVM's own java and class path, as a list, no shell")
+    void aLeftoverIsGivenItsGraceAndItsNoteGoesOnceItsGone() throws Exception {
+        Path run = dir.resolve("run");
+        // What the run before left: a homeserver still running, and its note.
+        Process leftover = new ProcessBuilder(fake("stubborn")).redirectErrorStream(true).start();
+        try (java.io.BufferedReader said = new java.io.BufferedReader(new java.io.InputStreamReader(leftover.getInputStream(),
+                java.nio.charset.StandardCharsets.UTF_8))) {
+            assertEquals("started", said.readLine(), "from here on it answers being asked");
+        }
+        long pid = leftover.pid();
+        Files.createDirectories(run);
+        Files.writeString(run.resolve("homeserver.pid"), pid + " " + leftover.info().startInstant().orElseThrow().toEpochMilli());
+        Duration grace = Duration.ofSeconds(30);
+        Supervisor next = noting(run, FIRST_BACKOFF);
+        next.grace("homeserver", grace);
+        CompletableFuture<Void> reaping = CompletableFuture.runAsync(() -> {
+            next.reapOrphans();
+            changes.changed();
+        });
+        await(() -> graces.contains(grace) || graces.contains(Supervisor.GRACE) || reaping.isDone());
+        assertTrue(graces.contains(grace), "its own grace: " + graces);
+        assertTrue(ProcessHandle.of(pid).map(ProcessHandle::isAlive).orElse(false), "asked, not killed");
+        assertTrue(Files.exists(run.resolve("homeserver.pid")), "still there: its note stays");
+
+        graceUp.get(graces.indexOf(grace)).complete(null);
+        await(reaping::isDone);
+        reaping.get();
+        assertFalse(leftover.isAlive());
+        assertFalse(Files.exists(run.resolve("homeserver.pid")));
+    }
+
+    /** The disk went low while a crashed process waited to start again: paused, it stays stopped, and a restart starts it. */
+    @Test
+    void aPauseDuringACrashsWaitKeepsItStoppedUntilARestart() throws Exception {
+        Duration backoff = Duration.ofMillis(1);
+        Supervisor s = noting(dir.resolve("run"), backoff);
+        s.start("crash", dir, fake("crash"), dir.resolve("crash.log"));
+        await(() -> exits.contains("crash:true") && graces.contains(backoff));
+        s.pause("crash");
+        graceUp.get(graces.indexOf(backoff)).complete(null); // its wait is over: it isn't started, it's paused
+        assertEquals(List.of(), restarted);
+        assertFalse(s.isRunning("crash"));
+
+        s.restart("crash");
+        assertEquals(List.of("crash"), restarted, "started at once: nothing else would");
+    }
+
+    /**
+     * A bridge's children (a converter it started) outlived it: they were ended only by a kill, and on Windows not at all
+     * once their parent had gone. They're seen before asking, and ended once their parent is.
+     */
+    @Test
+    @DisabledOnOs(value = OS.WINDOWS, disabledReason = "no SIGTERM there: asking a process to end is TerminateProcess, as a kill is")
+    void whatAProcessStartedEndsWithIt() throws Exception {
+        Path log = dir.resolve("parent.log");
+        sup.start("parent", dir, fake("parent"), log);
+        await(() -> contains(log, "started"));
+        long child = Long.parseLong(Files.readString(log).lines().filter(l -> l.startsWith("child ")).findFirst().orElseThrow()
+                .substring("child ".length()));
+        sup.stop("parent");
+        assertFalse(ProcessHandle.of(child).map(ProcessHandle::isAlive).orElse(false), "its child ended with it");
     }
 
     /**
@@ -107,7 +287,7 @@ class SupervisorTest {
         await(() -> contains(log, "asked to end") || !exits.isEmpty());
         assertEquals(List.of(), exits, "asked, not killed: it's still busy");
         assertTrue(sup.isRunning("stubborn"));
-        assertEquals(List.of(Supervisor.GRACE), graces);
+        assertEquals(List.of(Supervisor.GRACE), graces, "its grace, and no other wait");
 
         graceUp.getFirst().complete(null);
         await(() -> restarted.contains("stubborn") && !exits.isEmpty());
@@ -154,7 +334,8 @@ class SupervisorTest {
     @DisabledOnOs(value = OS.WINDOWS, disabledReason = "no SIGTERM there: asking a process to end is TerminateProcess, as a kill is")
     void quittingStopsTheBridgesTogetherThenTheHomeserverWithItsGrace() throws Exception {
         Duration homeserverGrace = Duration.ofSeconds(30);
-        sup.stopsLast("homeserver", homeserverGrace);
+        sup.grace("homeserver", homeserverGrace);
+        sup.stopLast("homeserver");
         for (String name : List.of("homeserver", "discord", "telegram")) {
             sup.start(name, dir, fake(name.equals("homeserver") ? "polite" : "stubborn"), dir.resolve(name + ".log"));
         }
@@ -164,12 +345,12 @@ class SupervisorTest {
         // Both are asked while neither has ended (each waits for its grace): one after the other, the second would wait.
         await(() -> ending.contains("discord") && ending.contains("telegram"));
         assertFalse(ending.contains("homeserver"), "the homeserver waits for the bridges");
-        assertEquals(List.of(Supervisor.GRACE, Supervisor.GRACE), graces);
+        assertEquals(2, graces.stream().filter(Supervisor.GRACE::equals).count(), "each bridge its grace");
 
         graceUp.forEach(up -> up.complete(null));
         quit.get();
         assertEquals("homeserver", ending.getLast());
-        assertEquals(homeserverGrace, graces.getLast());
+        assertTrue(graces.contains(homeserverGrace), graces.toString());
         assertTrue(contains(dir.resolve("homeserver.log"), "goodbye"), "it ended cleanly, inside its grace");
         for (String name : List.of("homeserver", "discord", "telegram")) assertFalse(sup.isRunning(name), name);
     }

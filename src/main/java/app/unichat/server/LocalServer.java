@@ -39,6 +39,8 @@ public final class LocalServer {
     public static final String URL = "http://127.0.0.1:" + PORT;
     static final String DOMAIN = "localhost";
     static final String USER = "yo";
+    /** The homeserver's process, as the supervisor and the watchdog know it. */
+    static final String HOMESERVER = "tuwunel";
     /** How long tuwunel has to end once asked before it's killed: a kill can lose what it already answered (tuwunel issue 649). */
     static final Duration HOMESERVER_GRACE = Duration.ofSeconds(30);
     /** The longest stopping the server can take: the bridges together, then tuwunel with its grace ({@link Supervisor#stopAll}). */
@@ -75,19 +77,41 @@ public final class LocalServer {
         this.secretsFile = new ServerSecrets(dir);
         this.installer = new BridgeInstaller(dir, store, manifest);
         this.supervisor = new Supervisor(dir.resolve("run"));
-        supervisor.stopsLast("tuwunel", HOMESERVER_GRACE);
+        supervise(supervisor);
         java.util.Map<String, Integer> ports = new java.util.HashMap<>(BridgePorts.BRIDGE_PORTS);
-        ports.put("tuwunel", PORT);
+        ports.put(HOMESERVER, PORT);
         this.bridges = new BridgeLauncher(new BridgeProcesses(), new BridgeDemand(this::hasAccount,
                 b -> HttpProbe.answers(http, Objects.requireNonNull(BridgePorts.BRIDGE_PORTS.get(b),
                         "bridges.active names only bridges this server provides, each with its port"), Duration.ofSeconds(3), HttpProbe.Up.ALIVE),
                 Duration.ofMillis(500), Duration.ofSeconds(60)), this::usableBridges);
         this.metaSessions = new MetaSessions(dir, MetaSessions::redirecting, this::restoreSession);
-        // Both through the supervisor's grace: asked to end, killed only if it hangs (a kill can lose what tuwunel answered).
-        this.watchdog = new Watchdog(ports, this::watched, states, (name, why) -> supervisor.restart(name),
-                (name, why) -> supervisor.pause(name), Internet::reachable, metaSessions, app.unichat.support.Storage.SHARED);
-        // Whatever way Unichat ends (Salir, ⌘Q, logout of the Mac, kill), its server and bridges end with it.
-        Runtime.getRuntime().addShutdownHook(new Thread(supervisor::stopAll, "local-server-shutdown"));
+        this.watchdog = watchdog(supervisor, ports, this::watched, states, Internet::reachable, metaSessions,
+                app.unichat.support.Storage.SHARED);
+        // Whatever way Unichat ends (Salir, ⌘Q, logout of the Mac, kill), its server and bridges end with it: the watchdog
+        // first, so no round of its starts one again meanwhile.
+        Runtime.getRuntime().addShutdownHook(new Thread(() -> {
+            watchdog.stop();
+            supervisor.stopAll();
+        }, "local-server-shutdown"));
+    }
+
+    /** tuwunel has its own grace, and stops after the bridges, which depend on it. */
+    static void supervise(Supervisor supervisor) {
+        supervisor.grace(HOMESERVER, HOMESERVER_GRACE);
+        supervisor.stopLast(HOMESERVER);
+    }
+
+    /** The watchdog's restarts and pauses go through the supervisor's grace: asked to end, killed only if it hangs. */
+    static Watchdog watchdog(Supervisor supervisor, java.util.Map<String, Integer> ports, java.util.function.Supplier<Iterable<String>> watched,
+                             BridgeStates states, java.util.function.BooleanSupplier internet, Watchdog.SessionKeeper keeper,
+                             app.unichat.support.Storage storage) {
+        return new Watchdog(ports, watched, states, (name, why) -> supervisor.restart(name), supervisor::pauseAll, internet,
+                keeper, storage);
+    }
+
+    /** A sign-in on a nearly full disk is refused with why, rather than start a server the watchdog would stop again. */
+    static void refuseOnLowDisk(app.unichat.support.Storage storage) throws IOException {
+        if (storage.low()) throw new IOException(app.unichat.support.Storage.serverStoppedText(storage.free()));
     }
 
     /** Null on systems the native stack doesn't support (Intel Mac, Linux). */
@@ -119,7 +143,7 @@ public final class LocalServer {
     /** The processes that should be up: the server and the bridges meant to run. */
     private Iterable<String> watched() {
         List<String> out = new ArrayList<>();
-        if (supervisor.isRunning("tuwunel") || running) out.add("tuwunel");
+        if (supervisor.isRunning(HOMESERVER) || running) out.add(HOMESERVER);
         out.addAll(bridges.watched());
         return out;
     }
@@ -177,7 +201,7 @@ public final class LocalServer {
         bridges.prepareAtLaunch(progress);
         HomeserverConfig.write(dir, PORT, DOMAIN, secrets.getProperty("registration_token"));
 
-        if (!supervisor.isRunning("tuwunel")) startHomeserver(progress);
+        if (!supervisor.isRunning(HOMESERVER)) startHomeserver(progress);
         ensureAccount(secrets);
         bridges.launch();
         running = true;
@@ -191,6 +215,7 @@ public final class LocalServer {
      */
     public synchronized void ensureBridge(String bridge, String network, Consumer<String> progress) throws IOException, InterruptedException {
         if (!provides(bridge)) throw new IOException(I18n.t("server.networkUnavailable", bridge));
+        refuseOnLowDisk(app.unichat.support.Storage.SHARED);
         if (!running) ensureRunning(progress);
         Set<String> active = activeBridges();
         if (!active.contains(bridge)) {
@@ -199,7 +224,7 @@ public final class LocalServer {
             Files.writeString(dir.resolve("bridges.active"), String.join(" ", active));
             // tuwunel reads appservice registrations at startup.
             progress.accept(I18n.t("server.restarting"));
-            supervisor.stop("tuwunel");
+            supervisor.stop(HOMESERVER);
             startHomeserver(progress);
         }
         progress.accept(I18n.t("server.waitingBridge"));
@@ -288,7 +313,7 @@ public final class LocalServer {
                 command.addAll(List.of("--execute", MediaPrune.command(old)));
             }
         }
-        supervisor.start("tuwunel", hs, command, hs.resolve("tuwunel.log"));
+        supervisor.start(HOMESERVER, hs, command, hs.resolve("tuwunel.log"));
         long end = System.currentTimeMillis() + 90_000;
         while (System.currentTimeMillis() < end) {
             if (HttpProbe.answers(http, PORT, Duration.ofSeconds(3), HttpProbe.Up.READY)) return;

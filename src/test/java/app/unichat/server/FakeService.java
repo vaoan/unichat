@@ -10,7 +10,8 @@ import java.io.IOException;
  * its output (far more than a pipe holds), connects to the test on that port to say so, waits until the test hangs
  * up and prints "after". "bridge ..." and "broken-bridge ..." are a bridge's setup commands, for BridgeInstallerTest.
  * "polite" says "goodbye" when asked to end (SIGTERM) and ends; "stubborn" says "asked to end" and goes on, as a server
- * still busy would, until it's killed.
+ * still busy would, until it's killed. "parent" starts a "linger" child (which only ends when asked or killed), says
+ * "child &lt;pid&gt;", and is polite.
  */
 public final class FakeService {
     @SuppressFBWarnings(value = "UNENCRYPTED_SOCKET", justification = "a fake on 127.0.0.1, inside the test")
@@ -19,7 +20,7 @@ public final class FakeService {
             bridgeSetup(args);
             return;
         }
-        if (args.length > 0 && (args[0].equals("polite") || args[0].equals("stubborn"))) answerTheAskToEnd(args[0].equals("polite"));
+        if (args.length > 0) beforeStarting(args[0]);
         System.out.println("started");
         if (args.length > 1 && args[0].startsWith("env")) System.out.println("env " + args[1] + "=" + System.getenv(args[1]));
         if (args.length > 1 && !args[0].equals("chatty") && !args[0].startsWith("env")) System.out.println(args[1]);
@@ -39,6 +40,30 @@ public final class FakeService {
             }
         }
         System.in.transferTo(java.io.OutputStream.nullOutputStream()); // nobody writes to it: this ends when the input closes
+    }
+
+    /** What the ending modes set up before saying "started". */
+    private static void beforeStarting(String mode) throws IOException {
+        if (mode.equals("linger")) linger();
+        if (mode.equals("parent")) System.out.println("child " + startChild());
+        if (mode.equals("polite") || mode.equals("stubborn") || mode.equals("parent")) answerTheAskToEnd(!mode.equals("stubborn"));
+    }
+
+    /** Stays until it's asked to end or killed: not its input, which ends with its parent. */
+    private static void linger() {
+        try {
+            new java.util.concurrent.CountDownLatch(1).await();
+        } catch (InterruptedException e) {
+            Thread.currentThread().interrupt();
+        }
+    }
+
+    /** A "linger" child, its output nowhere: the pid. */
+    @SuppressFBWarnings(value = "COMMAND_INJECTION", justification = "this same test JVM's java and class path, as a list, no shell")
+    private static long startChild() throws IOException {
+        String java = ProcessHandle.current().info().command().orElse("java");
+        return new ProcessBuilder(java, "-cp", System.getProperty("java.class.path"), FakeService.class.getName(), "linger")
+                .redirectOutput(ProcessBuilder.Redirect.DISCARD).redirectErrorStream(true).start().pid();
     }
 
     /**
