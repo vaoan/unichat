@@ -360,12 +360,16 @@ final class MessageSender {
                 }
             }
 
-            @Override public boolean wentAnyway(String chatId, String eventId) {
-                if (core.statuses.succeeded(eventId)) return true;
+            @Override public @Nullable String wentAnyway(String chatId, String eventId, String body) {
+                if (core.statuses.succeeded(eventId)) return eventId;
                 synchronized (proc) {
                     MatrixRoom r = proc.room(chatId);
-                    return r != null && r.wentAnyway(eventId);
+                    return r == null ? null : r.broughtBack(eventId, body);
                 }
+            }
+
+            @Override public void sendEdit(String chatId, String eventId, String text) throws IOException {
+                client.sendEvent(chatId, "m.room.message", core.newTxnId(), editOf(chatId, eventId, text));
             }
 
             @Override public void gaveUp(String chatId, String eventId, boolean loggedOut) {
@@ -650,16 +654,37 @@ final class MessageSender {
         }
         fireLocal(chatId);
         boolean isMedia = target != null && target.isMedia();
-        // Edited while waiting to go again: it goes as edited, not as an edit of what the network never had.
-        if (again.edited(messageId, c -> isMedia ? c : withText(c, newText))) return CompletableFuture.completedFuture(null);
+        // Edited while waiting to go again: it goes as edited (a file with its new caption), not as an edit of what the
+        // network never had; being sent, the edit follows what it becomes.
+        if (again.edited(messageId, newText, c -> isMedia ? withCaption(c, newText) : withText(c, newText))) {
+            return CompletableFuture.completedFuture(null);
+        }
+        ObjectNode content = editOf(chatId, messageId, newText);
+        return core.run(() -> client.sendEvent(chatId, "m.room.message", core.newTxnId(), content));
+    }
+
+    /** An m.replace of {@code messageId} saying {@code newText}. */
+    private ObjectNode editOf(String chatId, String messageId, String newText) {
+        Message target;
+        synchronized (proc) {
+            MatrixRoom r = proc.room(chatId);
+            target = r == null ? null : r.byId.get(messageId);
+        }
         ObjectNode content = MatrixClient.JSON.createObjectNode();
         String msgtype = target != null && target.type() == MessageType.EMOTE ? "m.emote" : "m.text";
         content.put("msgtype", msgtype);
         content.put("body", "* " + newText);
-        formatted(content, "* " + newText);
-        formatted(content.putObject("m.new_content").put("msgtype", msgtype).put("body", newText), newText);
+        var _ = formatted(content, "* " + newText);
+        var _ = formatted(content.putObject("m.new_content").put("msgtype", msgtype).put("body", newText), newText);
         content.putObject("m.relates_to").put("rel_type", "m.replace").put("event_id", messageId);
-        return core.run(() -> client.sendEvent(chatId, "m.room.message", core.newTxnId(), content));
+        return content;
+    }
+
+    /** A file's content with {@code caption} (the body; its name kept in {@code filename}, as Matrix does captions). */
+    private static ObjectNode withCaption(ObjectNode content, String caption) {
+        if (!content.has("filename")) content.put("filename", content.path("body").asText(""));
+        content.put("body", caption);
+        return content;
     }
 
     /** A text's content saying {@code text} instead, formatted again. */

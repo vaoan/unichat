@@ -46,8 +46,14 @@ final class SendAgain {
         /** Takes the failed one away, from the server and from the chat. */
         void redact(String chatId, String eventId) throws IOException;
 
-        /** Whether it went after all: the bridge said so, or brought it back as a new message of mine. */
-        boolean wentAnyway(String chatId, String eventId);
+        /**
+         * The event the network has if it went after all: {@code eventId} itself when the bridge said SUCCESS, or the
+         * new message of mine saying {@code body} (as first sent) that the bridge brought back; null when it didn't.
+         */
+        @Nullable String wentAnyway(String chatId, String eventId, String body);
+
+        /** Edits {@code eventId} (one the network has) to say {@code text}. */
+        void sendEdit(String chatId, String eventId, String text) throws IOException;
 
         /** It won't go again: failed for good, its account logged out or no connection. */
         void gaveUp(String chatId, String eventId, boolean loggedOut);
@@ -60,11 +66,19 @@ final class SendAgain {
     }
 
     /**
-     * One event sent from here; {@code sentAt} is when its first try went (wall time), {@code txn} the transaction id
-     * of the try waiting to go, {@code pause} how many pauses it waited.
+     * One event sent from here: {@code original} is what that event says (what the bridge would bring back),
+     * {@code content} what goes again (edited meanwhile), {@code edit} the edited text, if any; {@code sentAt} is when
+     * its first try went (wall time), {@code txn} the transaction id of the try waiting to go, {@code pause} how many
+     * pauses it waited.
      */
-    private record Sent(String chatId, String type, ObjectNode content, int tries, long sentAt, String txn, int pause) {
-        Sent with(ObjectNode c) { return new Sent(chatId, type, c, tries, sentAt, txn, pause); }
+    private record Sent(String chatId, String type, ObjectNode original, ObjectNode content, int tries, long sentAt, String txn,
+                        int pause, @Nullable String edit) {
+        Sent edited(ObjectNode c, String text) { return new Sent(chatId, type, original, c, tries, sentAt, txn, pause, text); }
+
+        Sent waitingAs(String newTxn, int newPause) { return new Sent(chatId, type, original, content, tries, sentAt, newTxn, newPause, edit); }
+
+        /** The event a try sent: it says what went, edit included. */
+        Sent wentAs() { return new Sent(chatId, type, content, content, tries + 1, sentAt, "", 0, null); }
     }
 
     private static final int REMEMBERED = 200;
@@ -78,6 +92,8 @@ final class SendAgain {
     private final Map<String, Sent> recent = Collections.synchronizedMap(BoundedMap.byAge(REMEMBERED));
     /** Waiting for its pause, its bridge or its settle: never two sends of one event. */
     private final Map<String, Sent> waiting = new ConcurrentHashMap<>();
+    /** Being sent right now: a delete or an edit meanwhile is applied to what it becomes. */
+    private final Map<String, Sent> inFlight = new ConcurrentHashMap<>();
     /** Of those, the ones whose pause is over: they go as soon as their bridge is connected. */
     private final Set<String> parked = ConcurrentHashMap.newKeySet();
     /** Seconds before each try again: a bridge that restarts with Unichat connects within seconds. Tests pass zeros. */
@@ -142,23 +158,39 @@ final class SendAgain {
 
     /** An event just sent, which may need to go again. */
     void sent(String eventId, String chatId, String type, ObjectNode content) {
-        recent.put(eventId, new Sent(chatId, type, content.deepCopy(), 0, wallClock.getAsLong(), "", 0));
+        ObjectNode c = content.deepCopy();
+        recent.put(eventId, new Sent(chatId, type, c, c, 0, wallClock.getAsLong(), "", 0, null));
     }
 
-    /** Never again: deleted, or it went (its bridge said SUCCESS). */
-    void cancel(String eventId) {
+    /** Never again: deleted, or it went (its bridge said SUCCESS). One being sent has its copy taken back when it's done. */
+    synchronized void cancel(String eventId) {
         waiting.remove(eventId);
         parked.remove(eventId);
         recent.remove(eventId);
+        inFlight.remove(eventId);
     }
 
     /**
-     * {@code eventId} was edited: what goes again is the edit. Whether it was waiting to go again, so the edit goes
-     * with it instead of as an edit of a message the network never had.
+     * {@code eventId} was edited to say {@code text} ({@code edit} makes the content say it). Whether it was waiting to go
+     * again or being sent: then the edit goes with it, or once it's sent, as an edit of what the network has, never as an
+     * edit of a message the network never had.
      */
-    boolean edited(String eventId, UnaryOperator<ObjectNode> edit) {
-        recent.computeIfPresent(eventId, (id, s) -> s.with(edit.apply(s.content().deepCopy())));
-        return waiting.computeIfPresent(eventId, (id, s) -> s.with(edit.apply(s.content().deepCopy()))) != null;
+    synchronized boolean edited(String eventId, String text, UnaryOperator<ObjectNode> edit) {
+        recent.computeIfPresent(eventId, (id, s) -> s.edited(edit.apply(s.content().deepCopy()), text));
+        boolean held = waiting.computeIfPresent(eventId, (id, s) -> s.edited(edit.apply(s.content().deepCopy()), text)) != null;
+        return inFlight.computeIfPresent(eventId, (id, s) -> s.edited(s.content(), text)) != null || held;
+    }
+
+    /** Out of the waiting ones into those being sent, unless taken back meanwhile. */
+    private synchronized @Nullable Sent takeToSend(String eventId) {
+        Sent s = waiting.remove(eventId);
+        if (s != null) inFlight.put(eventId, s);
+        return s;
+    }
+
+    /** Done sending: what it is now (an edit may have come), or null if it was deleted meanwhile. */
+    private synchronized @Nullable Sent sentOut(String eventId) {
+        return inFlight.remove(eventId);
     }
 
     private static int mostTries(SendFailure why) {
@@ -181,7 +213,7 @@ final class SendAgain {
         if (waiting.containsKey(eventId) || !goesAgain(eventId, why)) return CompletableFuture.completedFuture(null);
         Sent was = recent.remove(eventId);
         if (was == null) return CompletableFuture.completedFuture(null);
-        Sent s = new Sent(was.chatId(), was.type(), was.content(), was.tries(), was.sentAt(), txnIds.get(), was.tries());
+        Sent s = was.waitingAs(txnIds.get(), was.tries());
         waiting.put(eventId, s);
         long left = Math.max(0, GIVE_UP_MS - (wallClock.getAsLong() - s.sentAt()));
         // Awake time: after a night asleep it comes late, but each try reads the wall clock first.
@@ -236,30 +268,67 @@ final class SendAgain {
         delays.after(TimeUnit.SECONDS.toMillis(settleSeconds), () -> deliver(eventId));
     }
 
-    /** After the settle: sends it again, unless it went meanwhile or was taken back (deleted, its success heard). */
+    /**
+     * After the settle: sends it again, unless it went meanwhile or was taken back (deleted, its success heard). If the
+     * network has the first one after all, an edit made while it waited goes as an edit of that one.
+     */
     private void deliver(String eventId) {
-        Sent s = waiting.remove(eventId);
+        Sent s = takeToSend(eventId);
         if (s == null) return;
+        String went;
+        boolean ours = false;
         try {
-            if (wire.wentAnyway(s.chatId(), eventId)) {
-                System.err.println("Not sent again: it went after all");
-            } else {
-                String again = wire.send(s.chatId(), s.type(), s.txn(), s.content());
-                if (again != null) recent.put(again, new Sent(s.chatId(), s.type(), s.content(), s.tries() + 1, s.sentAt(), "", 0));
+            went = wire.wentAnyway(s.chatId(), eventId, s.original().path("body").asText(""));
+            if (went == null) {
+                went = wire.send(s.chatId(), s.type(), s.txn(), s.content());
+                ours = true;
+                if (went != null) recent.put(went, s.wentAs());
                 System.err.println("Sent again once the bridge could (try " + (s.tries() + 1) + ")");
+            } else {
+                System.err.println("Not sent again: it went after all");
             }
         } catch (IOException | RuntimeException e) {
             // Our own server didn't take it: the next pause, the same transaction id (a repeat is the same event).
             System.err.println("Sending again failed: " + e);
-            Sent next = new Sent(s.chatId(), s.type(), s.content(), s.tries(), s.sentAt(), s.txn(), s.pause() + 1);
+            Sent now = sentOut(eventId);
+            if (now == null) return; // deleted meanwhile: it stays gone
+            Sent next = now.waitingAs(now.txn(), now.pause() + 1);
             waiting.put(eventId, next);
             var _ = pauseThenTry(eventId, next.pause());
             return;
         }
+        settle(eventId, s, sentOut(eventId), went, ours);
+    }
+
+    /** After a try: the failed one taken away, a delete or an edit that came meanwhile applied to what went. */
+    private void settle(String eventId, Sent sent, @Nullable Sent now, @Nullable String went, boolean ours) {
+        String chatId = sent.chatId();
+        if (went == null) {
+            // Our server took it without saying as what: nothing to tidy, and it shouldn't look still going.
+            wire.gaveUp(chatId, eventId, false);
+            return;
+        }
+        if (now == null) {
+            // Deleted while it went: what went goes too.
+            if (!went.equals(eventId)) quietly(() -> wire.redact(chatId, went), "Taking back what went");
+            return;
+        }
+        String edit = now.edit();
+        // What the network has says the first text, unless we just sent the edited one.
+        if (edit != null && (!ours || !edit.equals(sent.edit()))) quietly(() -> wire.sendEdit(chatId, went, edit), "Sending the edit");
+        if (!eventId.equals(went)) quietly(() -> wire.redact(chatId, eventId), "Redacting the one that failed");
+    }
+
+    @FunctionalInterface
+    private interface Step {
+        void run() throws IOException;
+    }
+
+    private static void quietly(Step step, String what) {
         try {
-            wire.redact(s.chatId(), eventId);
+            step.run();
         } catch (IOException | RuntimeException e) {
-            System.err.println("Redacting the one that failed failed: " + e);
+            System.err.println(what + " failed: " + e);
         }
     }
 }

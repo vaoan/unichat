@@ -43,6 +43,8 @@ final class SendStatusSync {
         boolean again = failure != null && failure.goesAgain() && sendsAgain.test(target, failure);
         if (failure != null) r.sendErrors.put(target, content.path("error").asText("") + content.path("internal_error").asText(""));
         if (again) r.sendAgain.put(target, failure);
+        // A success after the failure in the same sync (the bridge's own retry went): nothing goes again.
+        if ("SUCCESS".equals(status)) r.sendAgain.remove(target);
         Message t = room.byId.get(target);
         if (t == null) {
             pending.add(room, target, ev);
@@ -56,18 +58,30 @@ final class SendStatusSync {
      * ({@link SendFailure#networkNoticeText}), which the message's own note says instead. Only the chat's own bridge
      * writes it: mautrix-discord v0.7.7 as the portal's main intent (its bot, or in a DM the other person's ghost, whose
      * notices only the bridge writes: a Discord message comes as m.text) with no relation, a thread's aside;
-     * bridgev2 as its bot, in reply to the message. A relation must point at a message of mine; anyone else's
-     * notice, or the same words as text, stays.
+     * bridgev2 as its bot, in reply to the message. A relation must point at a message of mine; without one only the
+     * bot's, or the ghost's in a DM where it is the only other member. Anyone else's notice (a ghost's in a group), or
+     * the same words as text, stays.
      */
     static boolean hidden(MatrixRoom room, JsonNode ev, String me) {
         JsonNode content = ev.path("content");
         if (!"m.notice".equals(text(content, "msgtype")) || !SendFailure.networkNoticeText(text(content, "body"))) return false;
         Network net = room.chat.network();
-        if (!net.isBridged() || Network.fromUserId(text(ev, "sender")) != net) return false;
+        String sender = text(ev, "sender");
+        if (sender == null || !net.isBridged() || Network.fromUserId(sender) != net) return false;
         JsonNode rel = content.path("m.relates_to");
         String about = text(rel.path("m.in_reply_to"), "event_id");
-        if (about == null) return rel.isMissingNode() || rel.isEmpty();
+        if (about == null) return (rel.isMissingNode() || rel.isEmpty()) && (SyncEvents.isBot(sender) || onlyOtherIn(room, sender, me));
         Message m = room.byId.get(about);
         return m != null && m.outgoing() && me.equals(m.senderId());
+    }
+
+    /** Whether {@code ghost} is the one other person in {@code room} (a DM), bots aside. */
+    private static boolean onlyOtherIn(MatrixRoom room, String ghost, String me) {
+        if (room.chat.group()) return false;
+        java.util.Set<String> others = new java.util.HashSet<>();
+        room.membership.forEach((user, _) -> {
+            if (!user.equals(me) && room.isActiveMember(user) && !SyncEvents.isBot(user)) others.add(user);
+        });
+        return others.equals(java.util.Set.of(ghost));
     }
 }

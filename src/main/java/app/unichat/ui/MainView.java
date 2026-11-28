@@ -597,11 +597,12 @@ public final class MainView extends StackPane {
         if (thread.chat() != null) thread.showOlder(loading);
     }
 
-    /** My newest message in the open chat being corrected with AI (snapshot diagnostics). */
+    /** My newest message in the open chat waiting for the connection, or ({@code failed}) given up (snapshot diagnostics). */
     public void showSendNote(boolean failed) {
         if (thread.chat() != null) thread.showSendNote(failed);
     }
 
+    /** My newest message in the open chat being corrected with AI (snapshot diagnostics). */
     public void showFixing() {
         if (thread.chat() != null) thread.showFixing();
     }

@@ -206,9 +206,15 @@ class SendStatusTest {
     /** In a Discord DM, mautrix-discord writes its notices as the other person's ghost. */
     private static final String GHOST = "@discord_123:example.org";
 
+    /** A Discord DM: me and the other person's ghost. */
     private static String discordRoom() {
         return "{'type':'m.bridge','state_key':'x','sender':'" + DISCORD_BOT + "','event_id':'$b','origin_server_ts':1,"
-                + "'content':{'protocol':{'id':'discord'}}}";
+                + "'content':{'protocol':{'id':'discord'}}}," + member(ME) + "," + member(GHOST);
+    }
+
+    private static String member(String who) {
+        return "{'type':'m.room.member','state_key':'" + who + "','sender':'" + who + "','event_id':'$j" + who.hashCode() + "',"
+                + "'origin_server_ts':1,'content':{'membership':'join'}}";
     }
 
     /** mautrix-discord v0.7.7's notice: no relation (sendErrorMessage). */
@@ -282,9 +288,20 @@ class SendStatusTest {
         String text = "{'type':'m.room.message','event_id':'%s','sender':'%s','origin_server_ts':%d,'content':{'msgtype':'m.text','body':'%s'}}";
         result(text.formatted("$m", ME, 1, "hola"), text.formatted("$x", GHOST, 2, "hola"), text.formatted("$y", ME, 3, "otra cosa"));
         MatrixRoom room = Present.of(proc.room(ROOM));
-        assertFalse(room.wentAnyway("$m"), "someone else's hola, or another text of mine, isn't it");
+        assertNull(room.broughtBack("$m", "hola"), "someone else's hola, or another text of mine, isn't it");
         result(text.formatted("$n", ME, 4, "hola"));
-        assertTrue(room.wentAnyway("$m"));
-        assertFalse(room.wentAnyway("$n"), "nothing after the newest");
+        assertEquals("$n", room.broughtBack("$m", "hola"));
+        assertNull(room.broughtBack("$n", "hola"), "nothing after the newest");
+        // Edited meanwhile (it says something else here now): what came back says what was first sent.
+        Present.of(byId("$m")).setBody("hola, qué tal");
+        assertEquals("$n", room.broughtBack("$m", "hola"), "matched on the first text, not the edited one");
+    }
+
+    /** In a group a ghost's notice with no relation is a stranger's to write as far as Unichat can tell: it stays. */
+    @Test
+    void aGhostsNoticeInAGroupStays() throws Exception {
+        result(discordRoom() + "," + member("@discord_456:example.org"));
+        result(message("$m", ME), notice("$a", GHOST, LOST));
+        assertEquals(LOST.replace("\\\"", "\""), Present.of(byId("$a")).body());
     }
 }
