@@ -56,8 +56,8 @@ final class SyncProcessor {
         boolean hasMore = true;
         /** What bridges said about messages (event id → status), for {@link SendStatuses}. */
         final Map<String, String> sendStatuses = new HashMap<>();
-        /** Our events a bridge couldn't send yet (not connected, no network: {@link SendFailure}), with their room: they go again. */
-        final Map<String, String> sendAgain = new HashMap<>();
+        /** Our events a bridge couldn't send yet (not connected, no network), with why: they go again. */
+        final Map<String, SendFailure> sendAgain = new HashMap<>();
         /** The bridge's own error for each failed send, for the log only: Go's text, never shown. */
         final Map<String, String> sendErrors = new HashMap<>();
     }
@@ -352,7 +352,7 @@ final class SyncProcessor {
                     return;
                 }
                 // The bridge's "may not have been bridged: <Go's error>": the message's own note says it in the person's words.
-                if (SendFailure.networkNotice(text(content, "msgtype"), text(content, "body"))) return;
+                if (SendStatusSync.hidden(room, ev, me)) return;
                 Message m = newMessage(room, ev, id, sender);
                 if (redacted || content.isEmpty()) {
                     m.setDeleted(true);
@@ -379,7 +379,7 @@ final class SyncProcessor {
                 if (!redacted) applyReaction(room, ev, r);
             }
             case "m.room.redaction" -> applyRedaction(room, ev, r);
-            case SEND_STATUS -> applySendStatus(room, ev, r);
+            case SendStatusSync.SEND_STATUS -> sendStatus.apply(room, ev, r, this::addPending);
             default -> {
                 if (!ev.has("state_key") || redacted) return;
                 String text = systemMessages.of(room, ev);
@@ -448,43 +448,14 @@ final class SyncProcessor {
         for (JsonNode ev : list) {
             switch (String.valueOf(text(ev, "type"))) {
                 case "m.reaction" -> applyReaction(room, ev, r);
-                case SEND_STATUS -> applySendStatus(room, ev, r);
+                case SendStatusSync.SEND_STATUS -> sendStatus.apply(room, ev, r, this::addPending);
                 default -> applyEdit(room, ev, r);
             }
         }
     }
 
-    /** What a bridge says about a message it was given (matrix.message_status_events). */
-    static final String SEND_STATUS = "com.beeper.message_send_status";
-
-    /**
-     * A message of ours the bridge couldn't pass on to the network shows as failed (the bridge's notice says why); one
-     * that goes again by itself ({@link SendFailure#goesAgain}, {@link #sendsAgain}) shows as sending, waiting for the
-     * connection; when it won't go again, failed with the reason in the person's words. A success undoes either.
-     * Nothing else changes: delivery and reading come from receipts.
-     */
-    private void applySendStatus(MatrixRoom room, JsonNode ev, Result r) {
-        JsonNode content = ev.path("content");
-        String target = text(content.path("m.relates_to"), "event_id");
-        if (target == null) return;
-        String status = String.valueOf(text(content, "status"));
-        r.sendStatuses.put(target, status);
-        SendFailure failure = SendFailure.of(content);
-        boolean again = failure != null && failure.goesAgain() && sendsAgain.test(target);
-        if (failure != null) r.sendErrors.put(target, content.path("error").asText("") + content.path("internal_error").asText(""));
-        if (again) r.sendAgain.put(target, room.id);
-        Message t = room.byId.get(target);
-        if (t == null) {
-            addPending(room, target, ev);
-            return;
-        }
-        if (t.outgoing() && SendFailure.show(t, failure, status, again, room.chat.network())) r.messagesChanged.add(room.id);
-    }
-
-    /** Whether a failed event of ours goes again by itself (the sender knows it and has tries left); tests set it. */
-    private java.util.function.Predicate<String> sendsAgain = id -> false;
-
-    void sendsAgain(java.util.function.Predicate<String> p) { this.sendsAgain = p; }
+    /** Our sends as the bridges report them; the sender says which go again. */
+    final SendStatusSync sendStatus = new SendStatusSync();
 
     /** Events kept per room waiting for their target; the oldest go past this. */
     static final int MAX_PENDING = 500;

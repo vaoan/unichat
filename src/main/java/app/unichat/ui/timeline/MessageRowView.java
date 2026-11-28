@@ -334,7 +334,12 @@ final class MessageRowView {
             // Why it's still going or didn't go ("Waiting for connection…"), in the person's words.
             Label why = new Label(note);
             why.getStyleClass().add("send-note");
+            if (m.status() == MessageStatus.FAILED) why.getStyleClass().add("send-note-failed");
+            // Wraps within the bubble at any text size rather than widening it.
+            why.setWrapText(true);
+            why.setMinWidth(0);
             meta.getChildren().add(why);
+            HBox.setHgrow(why, Priority.SOMETIMES);
         }
         if (m.outgoing()) meta.getChildren().add(statusIcon(m.status()));
         HBox metaRow = new HBox(meta);

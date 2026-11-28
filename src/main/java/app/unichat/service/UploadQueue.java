@@ -214,7 +214,7 @@ public final class UploadQueue {
     private void attempt(Upload u) {
         CompletableFuture<Void> sending;
         try {
-            sending = svc.sendFile(u.chatId(), u.file(), u.replyToId(), u.as(), p -> progress(u, p));
+            sending = svc.sendQueuedFile(u.chatId(), u.file(), u.replyToId(), u.as(), p -> progress(u, p));
         } catch (RuntimeException e) {
             sending = CompletableFuture.failedFuture(e);
         }

@@ -31,6 +31,9 @@ class SendStickerTest {
     private volatile @Nullable String path;
     private volatile @Nullable String body;
     private final java.util.List<String> puts = new java.util.concurrent.CopyOnWriteArrayList<>();
+    /** Every event's content sent, in order. */
+    private final java.util.List<String> sentBodies = new java.util.concurrent.CopyOnWriteArrayList<>();
+    private volatile boolean failRedactions;
     private volatile @Nullable String uploadedType;
     /** The bytes of the last upload. */
     private final AtomicReference<byte @Nullable []> uploaded = new AtomicReference<>();
@@ -68,6 +71,12 @@ class SendStickerTest {
                 path = ex.getRequestURI().getPath();
                 puts.add(path);
                 body = new String(ex.getRequestBody().readAllBytes(), StandardCharsets.UTF_8);
+                if (path.contains("/send/")) sentBodies.add(body);
+                if (failRedactions && path.contains("/redact/")) {
+                    ex.sendResponseHeaders(500, -1);
+                    ex.close();
+                    return;
+                }
             }
             byte[] b = "{\"event_id\":\"$s1\"}".getBytes(StandardCharsets.UTF_8);
             ex.getResponseHeaders().add("Content-Type", "application/json");
@@ -429,43 +438,144 @@ class SendStickerTest {
         assertNull(uploadedType, "nothing to upload");
     }
 
+    /** A chat on Discord whose re-sends go at once: pauses and settle of zero, run on the calling thread. */
+    private MatrixChatService retryingChat() throws JsonProcessingException {
+        MatrixChatService svc = chatOn("discord");
+        SendAgain again = svc.sender().again();
+        again.retrySeconds(0);
+        again.settleSeconds(0);
+        again.delays((ms, r) -> { if (ms == 0) r.run(); });
+        return svc;
+    }
+
+    /** The bridge's status for {@code target}, as the sync brings it, handed to the sender as the service does. */
+    private static SyncProcessor.Result heard(MatrixChatService svc, String target, String status, String error) throws JsonProcessingException {
+        String ev = "{\"rooms\":{\"join\":{\"!c:example.org\":{\"timeline\":{\"events\":[{\"type\":\"com.beeper.message_send_status\","
+                + "\"event_id\":\"$st" + System.nanoTime() + "\",\"sender\":\"@discordbot:example.org\",\"origin_server_ts\":2,\"content\":{\"status\":\"" + status + "\","
+                + "\"error\":\"" + error + "\",\"m.relates_to\":{\"rel_type\":\"m.reference\",\"event_id\":\"" + target + "\"}}}]}}}}}";
+        SyncProcessor.Result r;
+        synchronized (svc.processor()) {
+            r = svc.processor().process(MatrixClient.JSON.readTree(ev), true);
+        }
+        svc.sender().heard(r);
+        return r;
+    }
+
+    private app.unichat.model.@Nullable Message mine(MatrixChatService svc, String id) {
+        return Present.of(svc.processor().room("!c:example.org")).byId.get(id);
+    }
+
     /** A message a bridge refused only because it wasn't connected yet goes again, and the failed one is redacted. */
     @Test
     void aMessageTheBridgeWasntReadyForGoesAgainAndTheFailedOneIsRedacted() throws Exception {
-        MatrixChatService svc = chatOn("discord");
+        MatrixChatService svc = retryingChat();
         svc.sendText("!c:example.org", "hola", null).get();
         puts.clear();
-        svc.sender().again().retrySeconds(0);
-        svc.sender().sendAgainWhenReady("$s1").get();
+        heard(svc, "$s1", "FAIL_PERMANENT", "user is not logged in and portal doesn't have webhook");
         assertEquals(2, puts.size(), puts.toString());
         assertTrue(puts.get(0).contains("/send/m.room.message/"), "sent again: " + puts);
         assertTrue(puts.get(1).contains("/redact/") && puts.get(1).contains("s1"), "the failed one redacted: " + puts);
         puts.clear();
-        svc.sender().sendAgainWhenReady("$unknown").get();
+        svc.sender().sendAgainWhenReady("$unknown", SendFailure.NOT_READY).get();
         assertTrue(puts.isEmpty(), "only what was sent from here");
     }
 
-    /**
-     * The send the network wasn't there for (a Wi-Fi change: "connection reset") is one the sender sends again: the sync
-     * shows it waiting, not failed. A file isn't: the upload queue sends it again its own way, so it shows failed.
-     */
+    /** A lost connection: the message waits as sending, and goes again once; the bridge's raw text never shows. */
     @Test
-    void aTextTheNetworkWasntThereForWaitsAndAFileDoesNot(@org.junit.jupiter.api.io.TempDir java.nio.file.Path dir) throws Exception {
+    void aTextTheNetworkWasntThereForWaitsThenGoesAgain() throws Exception {
         MatrixChatService svc = chatOn("discord");
         svc.sendText("!c:example.org", "hola", null).get();
-        String reset = "{\"rooms\":{\"join\":{\"!c:example.org\":{\"timeline\":{\"events\":[{\"type\":\"com.beeper.message_send_status\","
-                + "\"event_id\":\"$st\",\"sender\":\"@discordbot:example.org\",\"origin_server_ts\":2,\"content\":{\"status\":\"FAIL_RETRIABLE\","
-                + "\"error\":\"read tcp: connection reset by peer\",\"m.relates_to\":{\"rel_type\":\"m.reference\",\"event_id\":\"$s1\"}}}]}}}}}";
-        SyncProcessor.Result r = svc.processor().process(MatrixClient.JSON.readTree(reset), true);
-        app.unichat.model.Message m = Present.of(Present.of(svc.processor().room("!c:example.org")).byId.get("$s1"));
+        svc.sender().again().ready(chat -> false); // the bridge still reconnecting
+        SyncProcessor.Result r = heard(svc, "$s1", "FAIL_RETRIABLE", "read tcp: connection reset by peer");
+        app.unichat.model.Message m = Present.of(mine(svc, "$s1"));
         assertEquals(app.unichat.model.MessageStatus.SENDING, m.status(), "waiting for the connection, not failed");
+        assertEquals("Esperando conexión…", m.sendNote());
         assertEquals(java.util.Set.of("$s1"), r.sendAgain.keySet());
+    }
 
+    /**
+     * A file from the box keeps its retry (it had the "not logged in" one); one from the upload queue doesn't, as the
+     * queue sends it again itself: the two would send it twice. Each is decided as it's sent, never taken back after.
+     */
+    @Test
+    void aFileFromTheBoxGoesAgainAndOneFromTheQueueIsTheQueues(@org.junit.jupiter.api.io.TempDir java.nio.file.Path dir) throws Exception {
+        MatrixChatService svc = chatOn("discord");
         java.nio.file.Path file = java.nio.file.Files.writeString(dir.resolve("a.txt"), "x");
-        svc.core().statuses.heard("$s1", "FAIL_RETRIABLE"); // the network didn't take the file either
-        org.junit.jupiter.api.Assertions.assertThrows(ExecutionException.class,
-                () -> svc.sendFile("!c:example.org", file, null, app.unichat.service.SendAs.DOCUMENT, p -> { }).get());
-        assertFalse(svc.sender().again().goesAgain("$s1"), "the file's event (the fake server's same id) is the queue's to send again");
+        svc.core().statuses.heard("$s1", "SUCCESS"); // the fake server's every event is $s1: its wait ends at once
+        svc.sendFile("!c:example.org", file, null, app.unichat.service.SendAs.DOCUMENT, p -> { }).get();
+        assertTrue(svc.sender().again().goesAgain("$s1", SendFailure.NOT_READY), "from the box");
+        svc.sender().again().cancel("$s1");
+        svc.sendQueuedFile("!c:example.org", file, null, app.unichat.service.SendAs.DOCUMENT, p -> { }).get();
+        assertFalse(svc.sender().again().goesAgain("$s1", SendFailure.NOT_READY), "the queue's");
+    }
+
+    /** Deleted while it waited to go again: it never goes. */
+    @Test
+    void aMessageDeletedWhileItWaitsNeverGoes() throws Exception {
+        MatrixChatService svc = retryingChat();
+        svc.sendText("!c:example.org", "hola", null).get();
+        svc.sender().again().ready(chat -> false);
+        heard(svc, "$s1", "FAIL_RETRIABLE", "read tcp: connection reset by peer");
+        svc.deleteMessage("!c:example.org", "$s1").get();
+        puts.clear();
+        svc.sender().again().ready(chat -> true);
+        svc.sender().again().bridgesChanged();
+        assertTrue(puts.isEmpty(), "nothing sent: " + puts);
+    }
+
+    /** Edited while it waited: what goes is the edited text, and no edit of a message the network never had. */
+    @Test
+    void aMessageEditedWhileItWaitsGoesAsEdited() throws Exception {
+        MatrixChatService svc = retryingChat();
+        svc.sendText("!c:example.org", "hola", null).get();
+        svc.sender().again().ready(chat -> false);
+        heard(svc, "$s1", "FAIL_RETRIABLE", "read tcp: connection reset by peer");
+        puts.clear();
+        svc.editMessage("!c:example.org", "$s1", "hola, *qué tal*").get();
+        assertTrue(puts.isEmpty(), "no m.replace: " + puts);
+        svc.sender().again().ready(chat -> true);
+        svc.sender().again().bridgesChanged();
+        JsonNode sent = MatrixClient.JSON.readTree(sentBodies.getLast());
+        assertEquals("hola, *qué tal*", sent.path("body").asText());
+        assertTrue(sent.path("formatted_body").asText().contains("<strong>"), sent.toString());
+    }
+
+    /** Its success heard while it waited (the bridge's own retry went): it never goes. */
+    @Test
+    void aSuccessHeardWhileItWaitsTakesTheResendBack() throws Exception {
+        MatrixChatService svc = retryingChat();
+        svc.sendText("!c:example.org", "hola", null).get();
+        svc.sender().again().ready(chat -> false);
+        heard(svc, "$s1", "FAIL_RETRIABLE", "read tcp: connection reset by peer");
+        heard(svc, "$s1", "SUCCESS", "");
+        puts.clear();
+        svc.sender().again().ready(chat -> true);
+        svc.sender().again().bridgesChanged();
+        assertTrue(puts.isEmpty(), "nothing sent: " + puts);
+        assertEquals(app.unichat.model.MessageStatus.SENT, Present.of(mine(svc, "$s1")).status());
+    }
+
+    /** Given up (an hour, or the account logged out), it shows failed with why in the person's words. */
+    @Test
+    void oneGivenUpShowsFailedSayingWhy() throws Exception {
+        MatrixChatService svc = retryingChat();
+        svc.sendText("!c:example.org", "hola", null).get();
+        svc.sender().again().loggedOut(chat -> true);
+        heard(svc, "$s1", "FAIL_RETRIABLE", "read tcp: connection reset by peer");
+        app.unichat.model.Message m = Present.of(mine(svc, "$s1"));
+        assertEquals(app.unichat.model.MessageStatus.FAILED, m.status());
+        assertEquals("No se pudo enviar: vuelve a iniciar sesión en Discord", m.sendNote());
+    }
+
+    /** Sent again, the old one leaves the chat even if our server didn't take its redaction: it isn't still going. */
+    @Test
+    void aFailedRedactionStillTakesTheOldOneOutOfTheChat() throws Exception {
+        MatrixChatService svc = retryingChat();
+        svc.sendText("!c:example.org", "hola", null).get();
+        failRedactions = true;
+        heard(svc, "$s1", "FAIL_RETRIABLE", "read tcp: connection reset by peer");
+        assertTrue(puts.stream().anyMatch(p -> p.contains("/redact/")), puts.toString());
+        assertNull(mine(svc, "$s1"), "not left showing as sending");
     }
 
     @Test

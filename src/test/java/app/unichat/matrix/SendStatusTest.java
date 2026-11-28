@@ -110,11 +110,11 @@ class SendStatusTest {
      */
     @Test
     void aSendRefusedWhileTheBridgeConnectsIsToldApart() throws Exception {
-        proc.sendsAgain(id -> true); // both sent from here
+        proc.sendStatus.sendsAgain((id, why) -> true); // both sent from here
         SyncProcessor.Result r = proc.process(MatrixClient.JSON.readTree(("{'rooms':{'join':{'" + ROOM + "':{'timeline':{'events':["
                 + message("$m", ME) + "," + refused("$s", "$m", "user is not logged in and portal does not have webhook")
                 + "," + message("$n", ME) + "," + refused("$t", "$n", "the network refused it") + "]}}}}}").replace('\'', '"')), true);
-        assertEquals(java.util.Map.of("$m", ROOM), r.sendAgain, "only the one the bridge wasn't ready for");
+        assertEquals(java.util.Map.of("$m", SendFailure.NOT_READY), r.sendAgain, "only the one the bridge wasn't ready for");
     }
 
     /** Sent again once the bridge was ready, the failed one is redacted: it leaves the chat, it isn't a "deleted" message. */
@@ -143,19 +143,19 @@ class SendStatusTest {
     /** A network that wasn't there: the message goes again by itself and shows as sending, waiting, nothing technical. */
     @Test
     void aMessageTheNetworkWasntThereForWaitsForTheConnectionInsteadOfFailing() throws Exception {
-        proc.sendsAgain(id -> true);
+        proc.sendStatus.sendsAgain((id, why) -> true);
         SyncProcessor.Result r = result(message("$m", ME), failed("$s", "$m", "FAIL_RETRIABLE", RESET));
         Message m = Present.of(byId("$m"));
         assertEquals(MessageStatus.SENDING, m.status());
         assertEquals("Esperando conexión…", m.sendNote());
-        assertEquals(java.util.Map.of("$m", ROOM), r.sendAgain);
+        assertEquals(java.util.Map.of("$m", SendFailure.NETWORK), r.sendAgain);
         assertTrue(Present.of(r.sendErrors.get("$m")).contains("connection reset"), "the bridge's own words go to the log");
     }
 
     /** Some bridges call a lost connection permanent: Go's words for it are what count. */
     @Test
     void aNetworkErrorGoesAgainWhateverStatusTheBridgeGaveIt() throws Exception {
-        proc.sendsAgain(id -> true);
+        proc.sendStatus.sendsAgain((id, why) -> true);
         SyncProcessor.Result r = result(message("$m", ME),
                 failed("$s", "$m", "FAIL_PERMANENT", "dial tcp: lookup discord.com: no such host"),
                 message("$n", ME), failed("$t", "$n", "FAIL_PERMANENT", "failed to WebSocket dial: i/o timeout"));
@@ -176,7 +176,7 @@ class SendStatusTest {
     /** The network saying no is no connection problem: failed at once, as before, the bridge's notice saying why. */
     @Test
     void aRefusalFailsAtOnceAndIsNeverSentAgain() throws Exception {
-        proc.sendsAgain(id -> true);
+        proc.sendStatus.sendsAgain((id, why) -> true);
         SyncProcessor.Result r = result(message("$m", ME), failed("$s", "$m", "FAIL_PERMANENT", "unsupported media type (video/webm in fi.mau.gif)"));
         Message m = Present.of(byId("$m"));
         assertEquals(MessageStatus.FAILED, m.status());
@@ -186,7 +186,7 @@ class SendStatusTest {
 
     @Test
     void oneThatWaitedAndWentShowsSentWithoutItsNote() throws Exception {
-        proc.sendsAgain(id -> true);
+        proc.sendStatus.sendsAgain((id, why) -> true);
         result(message("$m", ME), failed("$s", "$m", "FAIL_RETRIABLE", RESET));
         result(status("$s2", "$m", "SUCCESS"));
         assertEquals(MessageStatus.SENT, Present.of(byId("$m")).status());
@@ -196,16 +196,34 @@ class SendStatusTest {
     /** Sent again, the one that waited is redacted: it leaves the chat like a failed one. */
     @Test
     void oneThatWaitedAndWasSentAgainLeavesTheChat() throws Exception {
-        proc.sendsAgain(id -> true);
+        proc.sendStatus.sendsAgain((id, why) -> true);
         result(message("$m", ME), failed("$s", "$m", "FAIL_RETRIABLE", RESET));
         sync("{'type':'m.room.redaction','event_id':'$r','sender':'" + ME + "','origin_server_ts':3,'redacts':'$m','content':{'redacts':'$m'}}");
         assertNull(byId("$m"));
     }
 
-    private static String notice(String id, String body) {
-        return "{'type':'m.room.message','event_id':'" + id + "','sender':'" + BOT + "','origin_server_ts':3,"
+    private static final String DISCORD_BOT = "@discordbot:example.org";
+    /** In a Discord DM, mautrix-discord writes its notices as the other person's ghost. */
+    private static final String GHOST = "@discord_123:example.org";
+
+    private static String discordRoom() {
+        return "{'type':'m.bridge','state_key':'x','sender':'" + DISCORD_BOT + "','event_id':'$b','origin_server_ts':1,"
+                + "'content':{'protocol':{'id':'discord'}}}";
+    }
+
+    /** mautrix-discord v0.7.7's notice: no relation (sendErrorMessage). */
+    private static String notice(String id, String sender, String body) {
+        return "{'type':'m.room.message','event_id':'" + id + "','sender':'" + sender + "','origin_server_ts':3,"
                 + "'content':{'msgtype':'m.notice','body':'" + body + "'}}";
     }
+
+    /** bridgev2's: from its bot, in reply to the message (ToNoticeEvent). */
+    private static String replyNotice(String id, String about, String body) {
+        return "{'type':'m.room.message','event_id':'" + id + "','sender':'" + DISCORD_BOT + "','origin_server_ts':3,"
+                + "'content':{'msgtype':'m.notice','body':'" + body + "','m.relates_to':{'m.in_reply_to':{'event_id':'" + about + "'}}}}";
+    }
+
+    private static final String LOST = "\u26a0 Your message may not have been bridged: " + RESET;
 
     /**
      * The bridge's notice with Go's error ("⚠ Your message may not have been bridged: Post …: read tcp …") is never
@@ -213,12 +231,60 @@ class SendStatusTest {
      */
     @Test
     void theBridgesNoticeOfALostConnectionIsNotShownButARefusalsIs() throws Exception {
+        result(discordRoom());
         result(message("$m", ME),
-                notice("$a", "\u26a0 Your message may not have been bridged: " + RESET),
-                notice("$b", "\u26a0\ufe0f Your message was not bridged: dial tcp: lookup discord.com: no such host"),
-                notice("$c", "\u26a0 Your message was not bridged: unsupported media type (audio/ogg in m.audio)"));
-        assertNull(byId("$a"));
-        assertNull(byId("$b"));
+                notice("$a", GHOST, LOST),
+                notice("$b", DISCORD_BOT, "\u26a0\ufe0f Your message was not bridged: dial tcp: lookup discord.com: no such host"),
+                replyNotice("$d", "$m", "\u26a0\ufe0f Your message may not have been bridged: wsarecv: An existing connection was forcibly closed by the remote host."),
+                notice("$c", DISCORD_BOT, "\u26a0 Your message was not bridged: unsupported media type (audio/ogg in m.audio)"));
+        assertNull(byId("$a"), "mautrix-discord's, as the DM's ghost");
+        assertNull(byId("$b"), "as its bot");
+        assertNull(byId("$d"), "bridgev2's, in reply to my message (Windows' words)");
         assertEquals("\u26a0 Your message was not bridged: unsupported media type (audio/ogg in m.audio)", Present.of(byId("$c")).body());
+    }
+
+    /** The same words from anyone but the chat's bridge, as text, or about someone else's message, stay. */
+    @Test
+    void aForgedNoticeStays() throws Exception {
+        result(discordRoom());
+        result(message("$m", ME), message("$theirs", GHOST),
+                notice("$a", "@someone:example.org", LOST),
+                notice("$b", "@telegrambot:example.org", LOST),
+                "{'type':'m.room.message','event_id':'$c','sender':'" + GHOST + "','origin_server_ts':3,"
+                        + "'content':{'msgtype':'m.text','body':'" + LOST + "'}}",
+                replyNotice("$d", "$theirs", LOST));
+        for (String id : java.util.List.of("$a", "$b", "$c", "$d")) assertEquals(LOST.replace("\\\"", "\""), Present.of(byId(id)).body(), id);
+    }
+
+    /** An edit's, a reaction's or a redaction's notice isn't one of a message that goes again: it stays, nothing else says it. */
+    @Test
+    void aNoticeForAReactionOrARedactionStays() throws Exception {
+        result(discordRoom());
+        result(message("$m", ME),
+                notice("$a", DISCORD_BOT, "\u26a0 Your reaction may not have been bridged: " + RESET),
+                notice("$b", DISCORD_BOT, "\u26a0 Your redaction may not have been bridged: " + RESET));
+        assertTrue(byId("$a") != null && byId("$b") != null);
+    }
+
+    /** A conversion's refusal can say EOF ("unexpected EOF" from ffmpeg): permanent, it fails at once as before. */
+    @Test
+    void aPermanentRefusalSayingEofIsNoLostConnection() throws Exception {
+        proc.sendStatus.sendsAgain((id, why) -> true);
+        SyncProcessor.Result r = result(message("$m", ME), failed("$s", "$m", "FAIL_PERMANENT", "failed to convert: unexpected EOF"),
+                message("$n", ME), failed("$t", "$n", "FAIL_PERMANENT", "wsasend: An existing connection was forcibly closed by the remote host."));
+        assertEquals(java.util.Set.of("$n"), r.sendAgain.keySet(), "only unmistakable connection words (Windows' here) make a permanent one a lost connection");
+        assertEquals(MessageStatus.FAILED, Present.of(byId("$m")).status());
+    }
+
+    /** What "it went anyway" reads: a later message of mine saying the same (the bridge bringing it back), never someone else's. */
+    @Test
+    void aLaterMessageOfMineSayingTheSameIsOneThatWentAnyway() throws Exception {
+        String text = "{'type':'m.room.message','event_id':'%s','sender':'%s','origin_server_ts':%d,'content':{'msgtype':'m.text','body':'%s'}}";
+        result(text.formatted("$m", ME, 1, "hola"), text.formatted("$x", GHOST, 2, "hola"), text.formatted("$y", ME, 3, "otra cosa"));
+        MatrixRoom room = Present.of(proc.room(ROOM));
+        assertFalse(room.wentAnyway("$m"), "someone else's hola, or another text of mine, isn't it");
+        result(text.formatted("$n", ME, 4, "hola"));
+        assertTrue(room.wentAnyway("$m"));
+        assertFalse(room.wentAnyway("$n"), "nothing after the newest");
     }
 }

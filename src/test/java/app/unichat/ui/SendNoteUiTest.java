@@ -1,5 +1,6 @@
 package app.unichat.ui;
 
+import app.unichat.Present;
 import app.unichat.model.Message;
 import app.unichat.model.MessageStatus;
 import javafx.scene.control.Label;
@@ -10,6 +11,7 @@ import org.junit.jupiter.api.condition.EnabledIfSystemProperty;
 
 import static app.unichat.ui.TimelineWindow.CHAT;
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertTrue;
 
 /**
  * A message of mine the bridge couldn't send for now says so under it in the person's words ("Esperando conexión…"),
@@ -41,6 +43,12 @@ class SendNoteUiTest {
         mine.setStatus(MessageStatus.FAILED, "No se pudo enviar: sin conexión con Discord");
         w.svc.receive(CHAT, "again");
         FxWait.until("the reason is drawn", () -> "No se pudo enviar: sin conexión con Discord".equals(noteOf(w.list())));
+        boolean[] look = FxWait.fx(() -> {
+            Label l = (Label) Present.of(w.list().lookup(".bubble.out .send-note"));
+            return new boolean[] {l.getStyleClass().contains("send-note-failed"), l.isWrapText()};
+        });
+        assertTrue(look[0], "a failure stands out");
+        assertTrue(look[1], "it wraps inside the bubble at a large text size rather than widening it");
 
         mine.setStatus(MessageStatus.SENT);
         w.svc.receive(CHAT, "once more");

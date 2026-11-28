@@ -1,54 +1,75 @@
 package app.unichat.matrix;
 
 import app.unichat.bridge.BridgeStates;
+import com.fasterxml.jackson.core.JsonProcessingException;
 import com.fasterxml.jackson.databind.node.ObjectNode;
 import org.jspecify.annotations.Nullable;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 
+import java.io.IOException;
 import java.util.List;
 import java.util.concurrent.CopyOnWriteArrayList;
 import java.util.concurrent.atomic.AtomicBoolean;
+import java.util.concurrent.atomic.AtomicInteger;
 import java.util.concurrent.atomic.AtomicLong;
 
+import static app.unichat.matrix.SendFailure.NETWORK;
+import static app.unichat.matrix.SendFailure.NOT_READY;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 /**
  * A message a bridge couldn't send because the network wasn't there (a laptop going from the phone's hotspot to the
- * Wi-Fi) goes again by itself: after its pause, once its bridge is connected, never twice, at most three tries and within
- * the hour. Pauses are zero and the clock is the test's: nothing waits for time.
+ * Wi-Fi) goes again by itself: after its pause, once its bridge is connected and a settle, never twice, within the hour.
+ * Pauses and the settle are zero and the wall clock is the test's: nothing waits for time.
  */
 class SendAgainTest {
     private static final String CHAT = "!c:example.org";
 
+    /** What went: "body as txn". */
     private final List<String> sent = new CopyOnWriteArrayList<>();
     private final List<String> redacted = new CopyOnWriteArrayList<>();
     private final List<String> gaveUp = new CopyOnWriteArrayList<>();
     private final AtomicBoolean wentAnyway = new AtomicBoolean();
-    private final AtomicLong now = new AtomicLong(1_000);
-    private int next;
+    /** Sends our server refuses before it takes one. */
+    private final AtomicInteger refusals = new AtomicInteger();
+    private final AtomicLong wall = new AtomicLong(1_000);
+    private final AtomicInteger txns = new AtomicInteger();
+    private final AtomicInteger next = new AtomicInteger();
     @SuppressWarnings("NullAway.Init") // the @BeforeEach sets it
     private SendAgain again;
 
     @BeforeEach
     void setUp() {
         again = new SendAgain(new SendAgain.Wire() {
-            @Override public @Nullable String send(String chatId, String type, ObjectNode content) {
-                sent.add(content.path("body").asText());
-                next++;
-                return "$again" + next;
+            @Override public @Nullable String send(String chatId, String type, String txn, ObjectNode content) throws IOException {
+                if (refusals.getAndDecrement() > 0) throw new IOException("our server didn't answer");
+                sent.add(content.path("body").asText() + " as " + txn);
+                return "$again" + next.incrementAndGet();
             }
 
             @Override public void redact(String chatId, String eventId) { redacted.add(eventId); }
 
             @Override public boolean wentAnyway(String chatId, String eventId) { return wentAnyway.get(); }
 
-            @Override public void gaveUp(String chatId, String eventId) { gaveUp.add(eventId); }
-        }, Runnable::run);
+            @Override public void gaveUp(String chatId, String eventId, boolean loggedOut) {
+                gaveUp.add(eventId + (loggedOut ? " logged out" : " no connection"));
+            }
+        }, Runnable::run, () -> "txn" + txns.incrementAndGet());
         again.retrySeconds(0);
-        again.clock(now::get);
+        again.settleSeconds(0);
+        again.clock(wall::get);
+        again.delays(this::later);
+    }
+
+    /** What's for later (the hour's end) waits for the test; pauses of zero run now. */
+    private final List<Runnable> forLater = new CopyOnWriteArrayList<>();
+
+    private void later(long ms, Runnable r) {
+        if (ms == 0) r.run();
+        else forLater.add(r);
     }
 
     private void send(String id) {
@@ -59,9 +80,9 @@ class SendAgainTest {
     @Test
     void itGoesAgainAfterItsPauseAndTheFailedOneLeaves() throws Exception {
         send("$m");
-        assertTrue(again.goesAgain("$m"));
-        again.sendAgainWhenReady("$m").get();
-        assertEquals(List.of("hola"), sent);
+        assertTrue(again.goesAgain("$m", NETWORK));
+        again.sendAgainWhenReady("$m", NETWORK).get();
+        assertEquals(List.of("hola as txn1"), sent);
         assertEquals(List.of("$m"), redacted);
     }
 
@@ -71,14 +92,14 @@ class SendAgainTest {
         AtomicBoolean connected = new AtomicBoolean();
         again.ready(chat -> connected.get());
         send("$m");
-        again.sendAgainWhenReady("$m").get();
+        again.sendAgainWhenReady("$m", NETWORK).get();
         assertTrue(sent.isEmpty(), "not while the bridge is reconnecting");
-        assertTrue(again.goesAgain("$m"), "still going: shown as sending, not failed");
+        assertTrue(again.goesAgain("$m", NETWORK), "still going: shown as sending, not failed");
         again.bridgesChanged();
         assertTrue(sent.isEmpty(), "a report that it's still reconnecting changes nothing");
         connected.set(true);
         again.bridgesChanged();
-        assertEquals(List.of("hola"), sent);
+        assertEquals(List.of("hola as txn1"), sent);
         assertEquals(List.of("$m"), redacted);
     }
 
@@ -86,15 +107,31 @@ class SendAgainTest {
     @Test
     void itFollowsTheBridgesLiveStates() throws Exception {
         BridgeStates states = new BridgeStates();
-        states.record("discord", MatrixClient.JSON.readTree(
-                "{\"state_event\":\"TRANSIENT_DISCONNECT\",\"remote_id\":\"1\",\"error\":\"failed to WebSocket dial\"}"), 1);
+        report(states, "TRANSIENT_DISCONNECT", 1);
         again.follow(states, chat -> "discord");
         send("$m");
-        again.sendAgainWhenReady("$m").get();
+        again.sendAgainWhenReady("$m", NETWORK).get();
         assertTrue(sent.isEmpty());
-        states.record("discord", MatrixClient.JSON.readTree("{\"state_event\":\"CONNECTED\",\"remote_id\":\"1\"}"), 2);
-        assertEquals(List.of("hola"), sent);
+        report(states, "CONNECTED", 2);
+        assertEquals(List.of("hola as txn1"), sent);
         again.unfollow();
+    }
+
+    /** An account logged out won't come back by waiting: it fails at once, saying so. */
+    @Test
+    void aLoggedOutAccountFailsItSayingSo() throws Exception {
+        BridgeStates states = new BridgeStates();
+        report(states, "BAD_CREDENTIALS", 1);
+        again.follow(states, chat -> "discord");
+        send("$m");
+        again.sendAgainWhenReady("$m", NETWORK).get();
+        assertTrue(sent.isEmpty());
+        assertEquals(List.of("$m logged out"), gaveUp);
+        again.unfollow();
+    }
+
+    private static void report(BridgeStates states, String event, long at) throws JsonProcessingException {
+        states.record("discord", MatrixClient.JSON.readTree("{\"state_event\":\"" + event + "\",\"remote_id\":\"1\"}"), at);
     }
 
     /** The same failure heard twice (the sync, then its message loading), and reports in between: one send. */
@@ -103,62 +140,111 @@ class SendAgainTest {
         AtomicBoolean connected = new AtomicBoolean();
         again.ready(chat -> connected.get());
         send("$m");
-        again.sendAgainWhenReady("$m").get();
-        again.sendAgainWhenReady("$m").get();
+        again.sendAgainWhenReady("$m", NETWORK).get();
+        again.sendAgainWhenReady("$m", NETWORK).get();
         connected.set(true);
         again.bridgesChanged();
         again.bridgesChanged();
-        again.sendAgainWhenReady("$m").get();
-        assertEquals(List.of("hola"), sent);
+        again.sendAgainWhenReady("$m", NETWORK).get();
+        assertEquals(1, sent.size());
     }
 
-    /** A send whose answer was lost may still have gone: the bridge brought it back, so it's only taken away. */
+    /** It went after all (the bridge said so, or brought it back): only the failed one is taken away. */
     @Test
     void oneThatWentAnywayIsNotSentAgain() throws Exception {
         wentAnyway.set(true);
         send("$m");
-        again.sendAgainWhenReady("$m").get();
+        again.sendAgainWhenReady("$m", NETWORK).get();
         assertTrue(sent.isEmpty());
         assertEquals(List.of("$m"), redacted);
     }
 
-    /** An hour on, it's no longer what the person meant to say now: it fails for good instead of going. */
+    /** Deleted, or its success heard, while it waited: it never goes. */
+    @Test
+    void oneTakenBackWhileItWaitsNeverGoes() throws Exception {
+        AtomicBoolean connected = new AtomicBoolean();
+        again.ready(chat -> connected.get());
+        send("$m");
+        again.sendAgainWhenReady("$m", NETWORK).get();
+        again.cancel("$m");
+        connected.set(true);
+        again.bridgesChanged();
+        assertTrue(sent.isEmpty());
+        assertFalse(again.goesAgain("$m", NETWORK));
+    }
+
+    /** Edited while it waited: the edit is what goes. */
+    @Test
+    void oneEditedWhileItWaitsGoesAsEdited() throws Exception {
+        AtomicBoolean connected = new AtomicBoolean();
+        again.ready(chat -> connected.get());
+        send("$m");
+        again.sendAgainWhenReady("$m", NETWORK).get();
+        assertTrue(again.edited("$m", c -> c.put("body", "hola, ¿qué tal?")), "it was waiting: the edit goes with it");
+        connected.set(true);
+        again.bridgesChanged();
+        assertEquals(List.of("hola, ¿qué tal? as txn1"), sent);
+        assertFalse(again.edited("$unknown", c -> c), "nothing waits for it: the edit goes as an edit");
+    }
+
+    /** An hour on by the wall clock (a night asleep counts), it's no longer what the person meant to say now. */
     @Test
     void anHourWithoutTheBridgeFailsItForGood() throws Exception {
         AtomicBoolean connected = new AtomicBoolean();
         again.ready(chat -> connected.get());
         send("$m");
-        again.sendAgainWhenReady("$m").get();
-        now.addAndGet(SendAgain.GIVE_UP_MS);
+        again.sendAgainWhenReady("$m", NETWORK).get();
+        wall.addAndGet(SendAgain.GIVE_UP_MS);
         connected.set(true);
         again.bridgesChanged();
         assertTrue(sent.isEmpty());
-        assertEquals(List.of("$m"), gaveUp);
-        assertFalse(again.goesAgain("$m"));
+        assertEquals(List.of("$m no connection"), gaveUp);
+        assertFalse(again.goesAgain("$m", NETWORK));
     }
 
+    /** With no report from its bridge all that while, the hour's own end fails it. */
     @Test
-    void atMostThreeTries() throws Exception {
+    void theHoursEndFailsWhatStillWaits() throws Exception {
+        again.ready(chat -> false);
+        send("$m");
+        again.sendAgainWhenReady("$m", NETWORK).get();
+        assertTrue(gaveUp.isEmpty());
+        forLater.forEach(Runnable::run);
+        assertEquals(List.of("$m no connection"), gaveUp);
+    }
+
+    /** A bridge that wasn't connected never sent it: three tries. A lost connection may have lost only the answer: one. */
+    @Test
+    void threeTriesForABridgeNotReadyOneForALostConnection() throws Exception {
         send("$m");
         String id = "$m";
         for (int i = 1; i <= SendAgain.MOST_TRIES; i++) {
-            assertTrue(again.goesAgain(id), "try " + i);
-            again.sendAgainWhenReady(id).get();
+            assertTrue(again.goesAgain(id, NOT_READY), "try " + i);
+            again.sendAgainWhenReady(id, NOT_READY).get();
             id = "$again" + i;
         }
         assertEquals(SendAgain.MOST_TRIES, sent.size());
-        assertFalse(again.goesAgain(id), "the last one failing fails for good");
-        again.sendAgainWhenReady(id).get();
-        assertEquals(SendAgain.MOST_TRIES, sent.size());
+        assertFalse(again.goesAgain(id, NOT_READY), "the last one failing fails for good");
+
+        send("$n");
+        again.sendAgainWhenReady("$n", NETWORK).get();
+        assertFalse(again.goesAgain("$again" + next.get(), NETWORK), "sent again once: failing again, it fails");
+    }
+
+    /** Our own server not answering: it waits the next pause and goes with the same transaction id, one event. */
+    @Test
+    void aTryOurServerDidntTakeGoesAgainAsTheSameTransaction() throws Exception {
+        refusals.set(1);
+        send("$m");
+        again.sendAgainWhenReady("$m", NETWORK).get();
+        assertEquals(List.of("hola as txn1"), sent, "the next pause, the same txn: the server dedupes a repeat");
+        assertEquals(1, txns.get());
     }
 
     @Test
     void onlyWhatWasSentFromHere() throws Exception {
-        assertFalse(again.goesAgain("$unknown"));
-        again.sendAgainWhenReady("$unknown").get();
-        send("$file");
-        again.forget("$file");
-        assertFalse(again.goesAgain("$file"), "the upload queue sends its files again itself");
+        assertFalse(again.goesAgain("$unknown", NETWORK));
+        again.sendAgainWhenReady("$unknown", NETWORK).get();
         assertTrue(sent.isEmpty());
     }
 }

@@ -352,6 +352,10 @@
 .bubble.out .bubble-meta .icon { -fx-background-color: rgba(255, 255, 255, 0.8); }
 .bubble.out .bubble-meta .icon.status-read { -fx-background-color: white; }
 .bubble-meta .icon.status-failed, .bubble.out .bubble-meta .icon.status-failed { -fx-background-color: -danger; }
+/* Why a message of mine is still going or didn't go: wraps inside the bubble; a failure stands out in bold (red on the
+   blue of one's own bubble would be unreadable; the red icon beside it already says failed). */
+.bubble-meta .label.send-note { -fx-wrap-text: true; }
+.bubble-meta .label.send-note-failed { -fx-font-weight: bold; }
 
 .reply-quote {
     -fx-background-color: rgba(0, 0, 0, 0.06);

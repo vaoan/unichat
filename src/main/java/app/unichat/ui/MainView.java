@@ -598,6 +598,10 @@ public final class MainView extends StackPane {
     }
 
     /** My newest message in the open chat being corrected with AI (snapshot diagnostics). */
+    public void showSendNote(boolean failed) {
+        if (thread.chat() != null) thread.showSendNote(failed);
+    }
+
     public void showFixing() {
         if (thread.chat() != null) thread.showFixing();
     }

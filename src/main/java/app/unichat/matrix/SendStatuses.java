@@ -33,6 +33,11 @@ final class SendStatuses {
         if (f != null) settle(f, status);
     }
 
+    /** Whether the bridge said the network has {@code eventId}. */
+    synchronized boolean succeeded(String eventId) {
+        return "SUCCESS".equals(heard.get(eventId));
+    }
+
     static boolean isFinal(@Nullable String status) {
         return status != null && (status.equals("SUCCESS") || status.startsWith("FAIL"));
     }

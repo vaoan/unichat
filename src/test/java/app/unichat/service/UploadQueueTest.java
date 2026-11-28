@@ -38,7 +38,8 @@ class UploadQueueTest {
                                 default -> "fake";
                             };
                         }
-                        if (!method.getName().equals("sendFile") || args.length != 5) throw new UnsupportedOperationException();
+                        // The queue sends again itself: through sendQueuedFile, so the service doesn't too (twice).
+                        if (!method.getName().equals("sendQueuedFile") || args.length != 5) throw new UnsupportedOperationException();
                         calls.add(new UploadQueue.Upload((String) args[0], (Path) args[1], (String) args[2], (SendAs) args[3]));
                         progress.add((DoubleConsumer) args[4]);
                         CompletableFuture<Void> f = new CompletableFuture<>();

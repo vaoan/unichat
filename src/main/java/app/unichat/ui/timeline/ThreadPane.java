@@ -444,6 +444,16 @@ public final class ThreadPane extends BorderPane {
         return List.of(I18n.t("demo.draft.1"), I18n.t("demo.draft.2"), I18n.t("demo.draft.3"), I18n.t("demo.draft.4"));
     }
 
+    /** Snapshot diagnostics: the newest message of mine waiting for the connection, or ({@code failed}) given up. */
+    public void showSendNote(boolean failed) {
+        Chat c = chat;
+        List<Message> mine = svc.messages(shownChatId()).stream().filter(Message::outgoing).toList();
+        if (c == null || mine.isEmpty()) return;
+        mine.getLast().setStatus(failed ? app.unichat.model.MessageStatus.FAILED : app.unichat.model.MessageStatus.SENDING,
+                failed ? I18n.t("send.failedNoConnection", c.network().displayName()) : I18n.t("send.waitingForConnection"));
+        redraw();
+    }
+
     /** Snapshot diagnostics: my newest message being corrected with AI (an answer that never comes). */
     public void showFixing() {
         List<Message> mine = svc.messages(shownChatId()).stream().filter(Message::outgoing).toList();
