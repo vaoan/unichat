@@ -73,6 +73,11 @@ final class HomeserverConfig {
                 cache_capacity_modifier = 0.5
                 db_cache_capacity_mb = 128.0
                 db_write_buffer_capacity_mb = 32.0
+                # An extra: every column family flushes together (tuwunel-example.toml, v1.9.4: default false, "not intended for
+                # users"). It doesn't cover what the manual write-ahead log hasn't flushed yet: the protection is not killing
+                # tuwunel (Unichat asks it to end and waits) and stopping it before the disk fills. Killed after a full disk it
+                # lost writes it had answered: https://github.com/matrix-construct/tuwunel/issues/649
+                rocksdb_atomic_flush = true
                 """, str(domain), str(dataDir.resolve("tuwunel").resolve("db").toString()), port,
                 str(registrationToken), str(dataDir.resolve("appservices").toString()));
     }

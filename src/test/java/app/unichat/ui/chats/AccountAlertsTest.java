@@ -23,11 +23,19 @@ class AccountAlertsTest {
     /** The disk filled and nothing new arrived for hours with not a word: the top bar says so, before anything else. */
     @Test
     void aFullDiskOrAWriteThatFailedIsSaid() {
-        assertNull(AccountAlerts.storageLine(false, 50L << 30, false));
+        assertNull(AccountAlerts.storageLine(false, false, 50L << 30, false));
         assertEquals("Queda poco espacio en el disco (512.0 MB libres): los mensajes nuevos pueden no llegar hasta que liberes espacio.",
-                AccountAlerts.storageLine(true, 512L << 20, false));
-        assertTrue(Present.of(AccountAlerts.storageLine(true, 0, true)).contains("(0 B libres)"), "a full one, failing too: the disk is what to fix");
-        assertEquals("El servidor no pudo guardar en el disco; reiniciándolo…", AccountAlerts.storageLine(false, 50L << 30, true));
+                AccountAlerts.storageLine(false, true, 512L << 20, false));
+        assertTrue(Present.of(AccountAlerts.storageLine(false, true, 0, true)).contains("(0 B libres)"), "a full one, failing too: the disk is what to fix");
+        assertEquals("El servidor no pudo guardar en el disco; reiniciándolo…", AccountAlerts.storageLine(false, false, 50L << 30, true));
+    }
+
+    /** The watchdog stopped the local server before the disk filled: the top bar says so, and what to do. */
+    @Test
+    void theServerStoppedToProtectItsDataIsSaid() {
+        assertEquals("Queda poco espacio en el disco (1.0 GB libres): el servidor local se detuvo para proteger tus datos. "
+                + "Libera espacio hasta tener 2.5 GB libres para seguir.", AccountAlerts.storageLine(true, true, 1L << 30, true));
+        assertTrue(Present.of(AccountAlerts.storageLine(true, true, 0, false)).contains("(0 B libres)"));
     }
 
     @Test

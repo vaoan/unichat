@@ -14,7 +14,7 @@ class StorageTest {
     private long clock = 1_000_000;
 
     @Test
-    void underAGigabyteFreeIsLowAndListenersHearOfEachChange() {
+    void underTwoGigabytesFreeIsLowAndListenersHearOfEachChange() {
         Storage s = new Storage(() -> free, () -> clock);
         AtomicInteger told = new AtomicInteger();
         s.addListener(told::incrementAndGet);
@@ -32,6 +32,41 @@ class StorageTest {
         free = 5L << 30;
         s.check();
         assertFalse(s.low());
+        assertEquals(2, told.get());
+    }
+
+    /** The server stops when the disk is low and starts when it isn't: a margin keeps it from doing both at every write near the line. */
+    @Test
+    void aLowDiskHasRoomAgainOnlyWithAMarginAboveTheLine() {
+        assertEquals(2L << 30, Storage.LOW_BYTES, "stopped well before a database's next write or compaction can fail");
+        java.util.concurrent.atomic.AtomicLong left = new java.util.concurrent.atomic.AtomicLong(Storage.LOW_BYTES - 1);
+        Storage s = new Storage(left::get, () -> clock);
+        s.check();
+        assertTrue(s.low());
+        left.set(Storage.LOW_BYTES + 1);
+        s.check();
+        assertTrue(s.low(), "just over the line is still low");
+        left.set(Storage.ROOM_BYTES);
+        s.check();
+        assertFalse(s.low());
+        left.set(Storage.ROOM_BYTES - 1);
+        s.check();
+        assertFalse(s.low(), "and once there's room, only under the line again is low");
+    }
+
+    /** The watchdog stopped the server for the disk: the window hears it, to say why nothing arrives. */
+    @Test
+    void theServerStoppedForTheDiskIsToldOnce() {
+        Storage s = new Storage(() -> free, () -> clock);
+        AtomicInteger told = new AtomicInteger();
+        s.addListener(told::incrementAndGet);
+        assertFalse(s.serverStopped());
+        s.serverStopped(true);
+        s.serverStopped(true);
+        assertTrue(s.serverStopped());
+        assertEquals(1, told.get());
+        s.serverStopped(false);
+        assertFalse(s.serverStopped());
         assertEquals(2, told.get());
     }
 

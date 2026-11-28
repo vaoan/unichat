@@ -388,7 +388,8 @@ public final class MainView extends StackPane {
         state = s;
         app.unichat.support.Storage disk = app.unichat.support.Storage.SHARED;
         // A full disk first: with it nothing new arrives while the server and bridges still answer, so nothing else says so.
-        String storage = s == ConnectionState.LOGGED_OUT ? null : AccountAlerts.storageLine(disk.low(), disk.free(), !disk.failing().isEmpty());
+        String storage = s == ConnectionState.LOGGED_OUT ? null : AccountAlerts.storageLine(disk.serverStopped(), disk.low(), disk.free(),
+                !disk.failing().isEmpty());
         String text = storage != null ? storage : s == ConnectionState.ONLINE ? syncingNetworks : switch (s) {
             case CONNECTING -> I18n.t("main.connecting");
             case SYNCING -> I18n.t("main.syncing");

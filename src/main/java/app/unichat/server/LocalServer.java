@@ -39,6 +39,12 @@ public final class LocalServer {
     public static final String URL = "http://127.0.0.1:" + PORT;
     static final String DOMAIN = "localhost";
     static final String USER = "yo";
+    /** The homeserver's process, as the supervisor and the watchdog know it. */
+    static final String HOMESERVER = "tuwunel";
+    /** How long tuwunel has to end once asked before it's killed: a kill can lose what it already answered (tuwunel issue 649). */
+    static final Duration HOMESERVER_GRACE = Duration.ofSeconds(30);
+    /** The longest stopping the server can take: the bridges together, then tuwunel with its grace ({@link Supervisor#stopAll}). */
+    public static final Duration LONGEST_STOP = Watchdog.ROUND_WAIT.plus(Supervisor.longestStop(HOMESERVER_GRACE));
 
     private static @Nullable LocalServer instance;
 
@@ -53,6 +59,8 @@ public final class LocalServer {
     private final HttpClient http = HttpClient.newBuilder().connectTimeout(Duration.ofSeconds(5)).build();
     /** Set under the lock; the watchdog reads it without it (watched()). */
     private volatile boolean running;
+    /** A stop waits for the watchdog without this server's lock, and what a round would start gives up once it began. */
+    private final StopGate gate = new StopGate(this);
     /** Live connection state of every bridge account, reported by the bridges themselves. */
     private final BridgeStates states = new BridgeStates();
     private final StatusEndpoint statusEndpoint = new StatusEndpoint(states, this::asToken);
@@ -71,17 +79,45 @@ public final class LocalServer {
         this.secretsFile = new ServerSecrets(dir);
         this.installer = new BridgeInstaller(dir, store, manifest);
         this.supervisor = new Supervisor(dir.resolve("run"));
+        supervise(supervisor);
         java.util.Map<String, Integer> ports = new java.util.HashMap<>(BridgePorts.BRIDGE_PORTS);
-        ports.put("tuwunel", PORT);
+        ports.put(HOMESERVER, PORT);
         this.bridges = new BridgeLauncher(new BridgeProcesses(), new BridgeDemand(this::hasAccount,
                 b -> HttpProbe.answers(http, Objects.requireNonNull(BridgePorts.BRIDGE_PORTS.get(b),
                         "bridges.active names only bridges this server provides, each with its port"), Duration.ofSeconds(3), HttpProbe.Up.ALIVE),
                 Duration.ofMillis(500), Duration.ofSeconds(60)), this::usableBridges);
         this.metaSessions = new MetaSessions(dir, MetaSessions::redirecting, this::restoreSession);
-        this.watchdog = new Watchdog(ports, this::watched, states, (name, why) -> supervisor.kill(name), Internet::reachable,
-                metaSessions);
-        // Whatever way Unichat ends (Salir, ⌘Q, logout of the Mac, kill), its server and bridges end with it.
-        Runtime.getRuntime().addShutdownHook(new Thread(supervisor::stopAll, "local-server-shutdown"));
+        this.watchdog = watchdog(supervisor, ports, this::watched, states, Internet::reachable, metaSessions,
+                app.unichat.support.Storage.SHARED);
+        // Whatever way Unichat ends (Salir, ⌘Q, logout of the Mac, kill), its server and bridges end with it: the watchdog
+        // first, so no round of its starts one again meanwhile.
+        Runtime.getRuntime().addShutdownHook(new Thread(() -> {
+            watchdog.stop();
+            supervisor.stopAll();
+        }, "local-server-shutdown"));
+    }
+
+    /** tuwunel has its own grace, and stops after the bridges, which depend on it. */
+    static void supervise(Supervisor supervisor) {
+        supervisor.grace(HOMESERVER, HOMESERVER_GRACE);
+        supervisor.stopLast(HOMESERVER);
+    }
+
+    /** The watchdog's restarts and pauses go through the supervisor's grace: asked to end, killed only if it hangs. */
+    static Watchdog watchdog(Supervisor supervisor, java.util.Map<String, Integer> ports, java.util.function.Supplier<Iterable<String>> watched,
+                             BridgeStates states, java.util.function.BooleanSupplier internet, Watchdog.SessionKeeper keeper,
+                             app.unichat.support.Storage storage) {
+        return new Watchdog(ports, watched, states, (name, why) -> supervisor.restart(name), supervisor::pauseAll, internet,
+                keeper, storage);
+    }
+
+    /**
+     * A sign-in or a bridge's restart on a nearly full disk is refused with why, rather than start what the watchdog would
+     * stop again.
+     */
+    static void refuseOnLowDisk(app.unichat.support.Storage storage) throws IOException {
+        // Refused in the person's words: whoever asked (the sign-in, "Load older chats", Telegram's keys) shows it as it is.
+        if (storage.low()) throw new app.unichat.bridge.BridgeRefused(app.unichat.support.Storage.signInRefusedText(storage.free()));
     }
 
     /** Null on systems the native stack doesn't support (Intel Mac, Linux). */
@@ -98,22 +134,25 @@ public final class LocalServer {
     /** What the bridges report about their accounts (live; listeners run on a background thread). */
     public BridgeStates states() { return states; }
 
-    private synchronized void restoreSession(String bridge) {
-        try {
-            if (!running || !bridges.mayRestart(bridge)) return;
-            supervisor.stop(bridge);
-            metaSessions.restore(bridge);
-            states.restarting(bridge, BridgeStates.now());
-            startBridge(bridge);
-        } catch (IOException e) {
-            System.err.println("Could not restart " + bridge + " with its session: " + e.getClass().getSimpleName());
-        }
+    /** From the watchdog's round (MetaSessions): a stop begun meanwhile wins, before and after the lock. */
+    private void restoreSession(String bridge) {
+        gate.unlessStopping(() -> {
+            try {
+                if (!running || !bridges.mayRestart(bridge)) return;
+                supervisor.stop(bridge);
+                metaSessions.restore(bridge);
+                states.restarting(bridge, BridgeStates.now());
+                startBridge(bridge);
+            } catch (IOException e) {
+                System.err.println("Could not restart " + bridge + " with its session: " + e.getClass().getSimpleName());
+            }
+        });
     }
 
     /** The processes that should be up: the server and the bridges meant to run. */
     private Iterable<String> watched() {
         List<String> out = new ArrayList<>();
-        if (supervisor.isRunning("tuwunel") || running) out.add("tuwunel");
+        if (supervisor.isRunning(HOMESERVER) || running) out.add(HOMESERVER);
         out.addAll(bridges.watched());
         return out;
     }
@@ -158,6 +197,7 @@ public final class LocalServer {
      * time. Blocking (call off the FX thread); {@code progress} gets short status lines for the person (I18n).
      */
     public synchronized void ensureRunning(Consumer<String> progress) throws IOException, InterruptedException {
+        gate.open();
         Properties secrets = secretsFile.load();
         if (!running) supervisor.reapOrphans();
         Files.createDirectories(dir.resolve("appservices"));
@@ -171,9 +211,11 @@ public final class LocalServer {
         bridges.prepareAtLaunch(progress);
         HomeserverConfig.write(dir, PORT, DOMAIN, secrets.getProperty("registration_token"));
 
-        if (!supervisor.isRunning("tuwunel")) startHomeserver(progress);
+        if (!supervisor.isRunning(HOMESERVER)) startHomeserver(progress);
         ensureAccount(secrets);
         bridges.launch();
+        // Stopped meanwhile (a logout or quit waited for this lock): nothing to watch, and no watchdog left behind.
+        if (gate.stopping()) return;
         running = true;
         watchdog.start();
     }
@@ -185,6 +227,7 @@ public final class LocalServer {
      */
     public synchronized void ensureBridge(String bridge, String network, Consumer<String> progress) throws IOException, InterruptedException {
         if (!provides(bridge)) throw new IOException(I18n.t("server.networkUnavailable", bridge));
+        refuseOnLowDisk(app.unichat.support.Storage.SHARED);
         if (!running) ensureRunning(progress);
         Set<String> active = activeBridges();
         if (!active.contains(bridge)) {
@@ -193,7 +236,7 @@ public final class LocalServer {
             Files.writeString(dir.resolve("bridges.active"), String.join(" ", active));
             // tuwunel reads appservice registrations at startup.
             progress.accept(I18n.t("server.restarting"));
-            supervisor.stop("tuwunel");
+            supervisor.stop(HOMESERVER);
             startHomeserver(progress);
         }
         progress.accept(I18n.t("server.waitingBridge"));
@@ -207,6 +250,7 @@ public final class LocalServer {
     public synchronized void reconfigureBridge(String bridge, String network, Consumer<String> progress)
             throws IOException, InterruptedException {
         if (!running) throw new app.unichat.bridge.BridgeRefused(I18n.t("server.bridgeNotInUse", network));
+        refuseOnLowDisk(app.unichat.support.Storage.SHARED);
         reconfiguring = Thread.currentThread(); // NOPMD: UnusedAssignment, stop() reads it on the thread that quits
         try {
             bridges.reconfigure(bridge, network, progress);
@@ -246,15 +290,22 @@ public final class LocalServer {
         @Override public void clearOneShotLimits() { ChatLimits.clearOneShots(k -> Settings.get().set(k, null)); }
     }
 
-    /** Stops everything. A reconfigure waiting for its bridge holds the lock up to a minute: it's interrupted first. */
+    /**
+     * Stops everything. A reconfigure waiting for its bridge holds the lock up to a minute: it's interrupted first. The
+     * watchdog stops before the lock is taken: its round may be waiting for that lock (bringing a session back), and a
+     * stop holding it while waiting for the round never ended (nor the shutdown hook behind it).
+     */
     public void stop() {
-        Thread waiting = reconfiguring;
-        if (waiting != null) waiting.interrupt();
-        stopAll();
+        gate.stop(() -> {
+            Thread waiting = reconfiguring;
+            if (waiting != null) waiting.interrupt();
+            watchdog.stop();
+        }, this::stopAll);
     }
 
-    private synchronized void stopAll() {
-        watchdog.stop();
+    /** Holding the lock ({@link StopGate#stop}); a watchdog a start still going had begun meanwhile is cancelled too. */
+    private void stopAll() {
+        watchdog.cancel();
         supervisor.stopAll();
         statusEndpoint.stop();
         running = false;
@@ -282,7 +333,7 @@ public final class LocalServer {
                 command.addAll(List.of("--execute", MediaPrune.command(old)));
             }
         }
-        supervisor.start("tuwunel", hs, command, hs.resolve("tuwunel.log"));
+        supervisor.start(HOMESERVER, hs, command, hs.resolve("tuwunel.log"));
         long end = System.currentTimeMillis() + 90_000;
         while (System.currentTimeMillis() < end) {
             if (HttpProbe.answers(http, PORT, Duration.ofSeconds(3), HttpProbe.Up.READY)) return;
@@ -346,7 +397,9 @@ public final class LocalServer {
      * account (Telegram once its keys are saved) starts. Blocking.
      */
     public synchronized void restartBridge(String bridge, Consumer<String> progress) throws IOException, InterruptedException {
-        if (running) bridges.applySettings(bridge, progress);
+        if (!running) return;
+        refuseOnLowDisk(app.unichat.support.Storage.SHARED);
+        bridges.applySettings(bridge, progress);
     }
 
     private Set<String> activeBridges() throws IOException {

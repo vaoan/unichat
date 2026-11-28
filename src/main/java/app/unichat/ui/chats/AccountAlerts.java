@@ -65,10 +65,11 @@ public final class AccountAlerts {
     }
 
     /**
-     * The top bar's line about the disk, null when it's fine: low on room (what to fix, whatever failed) or a process of
-     * the server that couldn't write (being started over).
+     * The top bar's line about the disk, null when it's fine: the local server stopped to keep its data safe, low on room
+     * (what to fix, whatever failed) or a process of the server that couldn't write (being started over).
      */
-    public static @Nullable String storageLine(boolean low, long free, boolean failing) {
+    public static @Nullable String storageLine(boolean serverStopped, boolean low, long free, boolean failing) {
+        if (serverStopped) return app.unichat.support.Storage.serverStoppedText(free);
         if (low) return I18n.t("main.diskLow", free <= 0 ? "0 B" : app.unichat.ui.Formats.fileSize(free));
         return failing ? I18n.t("main.diskFailing") : null;
     }

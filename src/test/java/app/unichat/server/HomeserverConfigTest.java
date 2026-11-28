@@ -38,6 +38,16 @@ class HomeserverConfigTest {
         assertTrue(toml.contains("allow_federation = false") && toml.contains("allow_registration = true"), toml);
     }
 
+    /**
+     * tuwunel 1.9.4 opens RocksDB with a manual WAL flush and atomic flush off: killed after the disk filled, it lost writes
+     * already answered 200 and left a room's state chain broken (tuwunel issue 649). Its column families flush together.
+     */
+    @Test
+    void theDatabaseFlushesEveryColumnFamilyTogether() {
+        String toml = HomeserverConfig.toml(dir, 8008, "localhost", "secret");
+        assertTrue(toml.lines().anyMatch(l -> l.equals("rocksdb_atomic_flush = true")), toml);
+    }
+
     /** The registration token lets anyone create accounts on the server: only the person reads it, like secrets.properties. */
     @Test
     void theTokenFileIsOnlyTheOwners() throws Exception {

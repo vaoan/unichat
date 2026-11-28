@@ -102,7 +102,7 @@ final class NetworksPage {
                     local.restartBridge("telegram", msg -> { });
                 } catch (Exception e) {
                     System.err.println("Telegram restart failed: " + e);
-                    javafx.application.Platform.runLater(() -> done.setText(I18n.t("settings.networks.telegramRestartFailed")));
+                    javafx.application.Platform.runLater(() -> done.setText(restartFailed(e)));
                 }
             }, "telegram-keys");
             t.setDaemon(true);
@@ -110,6 +110,16 @@ final class NetworksPage {
         });
         form.getChildren().add(done);
         return group("Telegram", form);
+    }
+
+    /**
+     * What the page says when Telegram couldn't start again with its keys: a refusal in the person's words
+     * ({@link app.unichat.bridge.BridgeRefused}: the disk nearly full) as it is, anything else that they apply next time.
+     */
+    static String restartFailed(Exception e) {
+        String m = e.getMessage();
+        if (e instanceof app.unichat.bridge.BridgeRefused && m != null && !m.isBlank()) return m;
+        return I18n.t("settings.networks.telegramRestartFailed");
     }
 
     private static Node discordMediaChoice() {

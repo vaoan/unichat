@@ -5,14 +5,19 @@ import app.unichat.support.Storage;
 import org.jspecify.annotations.Nullable;
 import java.net.http.HttpClient;
 import java.time.Duration;
+import java.util.ArrayList;
 import java.util.HashMap;
+import java.util.List;
 import java.util.Map;
+import java.util.Objects;
 import java.util.Set;
 import java.util.concurrent.Executors;
 import java.util.concurrent.ScheduledExecutorService;
 import java.util.concurrent.TimeUnit;
+import java.util.concurrent.locks.ReentrantLock;
 import java.util.function.BiConsumer;
 import java.util.function.BooleanSupplier;
+import java.util.function.Consumer;
 import java.util.function.Supplier;
 
 /**
@@ -27,9 +32,11 @@ import java.util.function.Supplier;
  * restarts wait, and when the internet returns every bridge starts again at once, with a fresh connection and its catch-up.
  *
  * <p>A full disk is nobody's fault either, but it doesn't heal by itself: tuwunel and the bridges couldn't write and stayed
- * so after there was room again (2026-11-12: hours with nothing new, every process answering). While the disk is low only
- * a hung process is restarted; once there's room every process starts over, the server too, and one whose output said
- * a write failed ({@link Storage#failing}) starts over as soon as there's room, even if the 30 s rounds never saw the disk low.
+ * so after there was room again (2026-11-12: hours with nothing new, every process answering). Nor is the server left to
+ * reach a full disk: while it's low the bridges, then tuwunel, are stopped cleanly (tuwunel's write-ahead log hit "No space
+ * left on device" on 2026-11-12 and -24, and a kill after that lost writes it had answered, tuwunel issue 649); once there's
+ * room tuwunel starts first, then the bridges, and one whose output said a write failed ({@link Storage#failing}) starts
+ * over as soon as there's room, even if the 30 s rounds never saw the disk low.
  */
 final class Watchdog {
     static final long PROBE_EVERY_MS = 30_000;
@@ -43,6 +50,7 @@ final class Watchdog {
     /** Wait after a restart before another one; doubles for each restart in a row, up to an hour. */
     static final long COOLDOWN_MS = 5 * 60_000;
     static final long MAX_COOLDOWN_MS = 60 * 60_000;
+    static final String HOMESERVER = LocalServer.HOMESERVER;
 
     /** Sessions a restart can cost (MetaSessions), and bringing back the ones already lost. */
     interface SessionKeeper {
@@ -85,11 +93,21 @@ final class Watchdog {
     private final Supplier<Iterable<String>> running;
     private final BridgeStates states;
     private final BiConsumer<String, String> restart;
+    private final Consumer<List<String>> pause;
+    /** Held by a round, so {@link #stop} returns only once the round in progress is over. */
+    private final ReentrantLock rounds = new ReentrantLock();
+    /** At most this long {@link #stop} waits for a round in progress, which may be waiting for a lock its caller holds. */
+    static final Duration ROUND_WAIT = Duration.ofSeconds(5);
+    private volatile Duration roundWait = ROUND_WAIT;
     private final BooleanSupplier internet;
     private final SessionKeeper keeper;
     private final Storage storage;
     private boolean wasOnline = true;
     private boolean wasLow;
+    /** The server is stopped for the disk ({@link Storage#serverStopped}). */
+    private volatile boolean holding;
+    /** Stopped: a round still going (its wait for it ran out) holds nothing for the disk after it. */
+    private volatile boolean stopped;
     private final Map<String, Integer> failures = new HashMap<>();
     private final Map<String, Long> lastRestart = new HashMap<>();
     private final Map<String, Integer> inARow = new HashMap<>();
@@ -104,32 +122,38 @@ final class Watchdog {
      */
     Watchdog(Map<String, Integer> ports, Supplier<Iterable<String>> running, BridgeStates states,
              BiConsumer<String, String> restart, BooleanSupplier internet) {
-        this(ports, running, states, restart, internet, NO_KEEPER, Storage.SHARED);
+        this(ports, running, states, restart, names -> { }, internet, NO_KEEPER, Storage.SHARED);
     }
 
     Watchdog(Map<String, Integer> ports, Supplier<Iterable<String>> running, BridgeStates states,
-             BiConsumer<String, String> restart, BooleanSupplier internet, Storage storage) {
-        this(ports, running, states, restart, internet, NO_KEEPER, storage);
+             BiConsumer<String, String> restart, Consumer<List<String>> pause, BooleanSupplier internet, Storage storage) {
+        this(ports, running, states, restart, pause, internet, NO_KEEPER, storage);
     }
 
     Watchdog(Map<String, Integer> ports, Supplier<Iterable<String>> running, BridgeStates states,
              BiConsumer<String, String> restart, BooleanSupplier internet, SessionKeeper keeper) {
-        this(ports, running, states, restart, internet, keeper, Storage.SHARED);
+        this(ports, running, states, restart, names -> { }, internet, keeper, Storage.SHARED);
     }
 
-    Watchdog(Map<String, Integer> ports, Supplier<Iterable<String>> running, BridgeStates states,
-             BiConsumer<String, String> restart, BooleanSupplier internet, SessionKeeper keeper, Storage storage) {
+    /**
+     * @param pause stops these processes cleanly (the bridges, then the homeserver) and keeps them stopped until
+     *              {@code restart}; returns once they're gone
+     */
+    Watchdog(Map<String, Integer> ports, Supplier<Iterable<String>> running, BridgeStates states, BiConsumer<String, String> restart,
+             Consumer<List<String>> pause, BooleanSupplier internet, SessionKeeper keeper, Storage storage) {
         this.storage = storage;
         this.ports = ports;
         this.running = running;
         this.states = states;
         this.restart = restart;
+        this.pause = pause;
         this.internet = internet;
         this.keeper = keeper;
     }
 
     synchronized void start() {
         if (timer != null) return;
+        stopped = false;
         timer = Executors.newSingleThreadScheduledExecutor(r -> {
             Thread t = new Thread(r, "watchdog");
             t.setDaemon(true);
@@ -138,22 +162,67 @@ final class Watchdog {
         var _ = timer.scheduleWithFixedDelay(this::check, PROBE_EVERY_MS, PROBE_EVERY_MS, TimeUnit.MILLISECONDS);
     }
 
-    synchronized void stop() {
-        if (timer != null) timer.shutdownNow();
-        timer = null;
+    /**
+     * No more rounds, and returns once the one in progress is over (the shutdown hook stops the processes next: a round
+     * restarting one meanwhile would leave it running). The server held for the disk is no longer said to be.
+     */
+    void stop() {
+        cancel();
+        // Not holding this watchdog: the shutdown hook stops it too, and must not wait for a quit that waits here.
+        boolean over = false;
+        try {
+            over = rounds.tryLock(roundWait.toMillis(), TimeUnit.MILLISECONDS);
+        } catch (InterruptedException e) {
+            Thread.currentThread().interrupt();
+        }
+        try {
+            if (!over) System.err.println("Watchdog: stopped with a round still going (it waits for something)");
+            if (holding) storage.serverStopped(false);
+            holding = false;
+        } finally {
+            if (over) rounds.unlock();
+        }
+    }
+
+    /** No more rounds, without waiting for one in progress: safe while holding any lock. */
+    void cancel() {
+        stopped = true;
+        synchronized (this) {
+            if (timer != null) timer.shutdownNow();
+            timer = null;
+        }
+    }
+
+    boolean started() {
+        synchronized (this) {
+            return timer != null;
+        }
+    }
+
+    /** Tests: how long {@link #stop} waits for a round in progress. */
+    void waitForARoundAtMost(Duration wait) {
+        roundWait = wait;
     }
 
     /** What one round of checks knows of the computer. */
     private record Round(long now, boolean online, boolean internetBack, boolean low, boolean roomBack, Set<String> failing) {}
 
-    /** Why to restart {@code name} this round: with the disk low only a hung one, as a restart can't help the rest. */
+    /** Why to restart {@code name} this round. */
     private static @Nullable String why(String name, Health h, Round r) {
-        if (r.low()) return h.probeFailures() >= PROBE_FAILURES ? reason(h, r.now(), r.online()) : null;
         if (r.failing().contains(name)) return "it couldn't write to the disk";
         return reason(h, r.now(), r.online());
     }
 
     void check() {
+        rounds.lock();
+        try {
+            round();
+        } finally {
+            rounds.unlock();
+        }
+    }
+
+    private void round() {
         try {
             long now = BridgeStates.now();
             boolean online = internet.getAsBoolean();
@@ -161,11 +230,17 @@ final class Watchdog {
             Round round = new Round(now, online, online && !wasOnline, storage.low(), !storage.low() && wasLow, storage.failing());
             wasOnline = online;
             wasLow = round.low();
-            for (String name : running.get()) {
-                Integer port = ports.get(name);
-                if (port != null) checkProcess(name, port, round);
+            List<String> names = homeserverFirst(running.get());
+            if (round.low()) {
+                if (stopped) return;
+                hold(names);
+            } else {
+                if (holding) storage.serverStopped(false); // started again below, the homeserver first
+                holding = false;
+                for (String name : names) checkProcess(name, Objects.requireNonNull(ports.get(name)), round);
+                // Not while held: bringing a session back starts its bridge again.
+                keeper.tick(online, now);
             }
-            keeper.tick(online, now);
             states.tick();
         } catch (InterruptedException e) {
             // Stopping: an unanswered probe now says nothing about the process, so nothing is restarted.
@@ -176,14 +251,44 @@ final class Watchdog {
         }
     }
 
+    /** The processes with a port, the homeserver first (the bridges need it up), then the others as given. */
+    private List<String> homeserverFirst(Iterable<String> given) {
+        List<String> out = new ArrayList<>();
+        for (String name : given) {
+            if (!ports.containsKey(name) || out.contains(name)) continue;
+            if (name.equals(HOMESERVER)) {
+                out.addFirst(name);
+            } else {
+                out.add(name);
+            }
+        }
+        return out;
+    }
+
+    /**
+     * The disk is low: the server is stopped cleanly (the bridges, then the homeserver) before a write of theirs fails, and
+     * not probed (they don't answer on purpose). Asked every round, as one may have been started meanwhile; a stopped one
+     * is left as it is. What reaches a network meanwhile comes later, through each bridge's catch-up.
+     */
+    private void hold(List<String> names) {
+        for (String name : names) failures.put(name, 0);
+        if (stopped) return;
+        if (!holding) {
+            System.err.println("Watchdog: stopping the server (" + (storage.free() >> 20) + " MB free on the disk)");
+            holding = true;
+            storage.serverStopped(true);
+        }
+        pause.accept(names);
+    }
+
     /** One process this round: probed, and started over when it should be. */
     private void checkProcess(String name, int port, Round round) throws InterruptedException {
         long now = round.now();
         int f = HttpProbe.answers(http, port, Duration.ofSeconds(10), HttpProbe.Up.ALIVE) ? 0 : failures.getOrDefault(name, 0) + 1;
         failures.put(name, f);
-        Health h = name.equals("tuwunel") ? new Health(f, -1, 0)
-                : new Health(f, states.troubledSince(name), states.dropsWithin(name, FLAP_WINDOW_MS, now));
-        boolean bridge = !name.equals("tuwunel");
+        boolean bridge = !name.equals(HOMESERVER);
+        Health h = bridge ? new Health(f, states.troubledSince(name), states.dropsWithin(name, FLAP_WINDOW_MS, now))
+                : new Health(f, -1, 0);
         // Things that happen once (the internet or room on the disk back): no waiting after the last restart.
         String once = round.roomBack() ? "the disk has room again"
                 : round.internetBack() && bridge && !keeper.fragile(name) ? "internet is back" : null;

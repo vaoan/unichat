@@ -443,7 +443,7 @@ public final class UnichatApp extends Application {
             if (s != null) stops.add(s::stop);
             if (local != null) stops.add(local::stop);
             // Exit off the FX thread: System.exit on it can deadlock with AWT's shutdown on macOS.
-            Shutdown.stopThenEnd(stops, () -> {
+            var _ = Shutdown.stopThenEnd(stops, () -> {
                 Platform.exit();
                 System.exit(0); // NOPMD: DoNotTerminateVM, quitting the app
             });
