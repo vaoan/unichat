@@ -51,7 +51,6 @@ final class SendAgain {
          */
         @Nullable String wentAnyway(String chatId, String eventId, String body);
 
-
         /** It won't go again: failed for good, its account logged out or no connection. */
         void gaveUp(String chatId, String eventId, boolean loggedOut);
     }
@@ -163,7 +162,7 @@ final class SendAgain {
     }
 
     /** Whether {@code eventId} waits to go again or is being sent: it can't be edited now, only deleted. */
-    boolean pending(String eventId) {
+    synchronized boolean pending(String eventId) {
         return waiting.containsKey(eventId) || inFlight.containsKey(eventId);
     }
 
@@ -301,14 +300,14 @@ final class SendAgain {
 
     /** After a try: the failed one taken away, or, deleted meanwhile, the copy we just sent taken back too. */
     private void settle(String eventId, String chatId, boolean stillWanted, @Nullable String went, boolean ours) {
+        if (!stillWanted) {
+            // Deleted while it went: the copy we sent goes too; one the network had by itself is the person's to delete.
+            if (went != null && ours) quietly(() -> wire.redact(chatId, went), "Taking back what went");
+            return;
+        }
         if (went == null) {
             // Our server took it without saying as what: nothing to tidy, and it shouldn't look still going.
             wire.gaveUp(chatId, eventId, false);
-            return;
-        }
-        if (!stillWanted) {
-            // Deleted while it went: the copy we sent goes too; one the network had by itself is the person's to delete.
-            if (ours) quietly(() -> wire.redact(chatId, went), "Taking back what went");
             return;
         }
         if (!eventId.equals(went)) quietly(() -> wire.redact(chatId, eventId), "Redacting the one that failed");

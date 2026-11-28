@@ -90,9 +90,9 @@ final class MatrixRoom {
     }
 
     /**
-     * A message of mine saying {@code body} (what {@code failedId} said when it was sent) that came
-     * after it, or null: a send whose answer the network lost may still have gone, and the bridge then brings it back as
-     * a new message of mine; sending it again would show it twice.
+     * A message of mine saying {@code body} (what {@code failedId} says) that came after it, or null: a send whose
+     * answer the network lost may still have gone, and the bridge then brings it back as a new message of mine; sending
+     * it again would show it twice.
      */
     @Nullable String broughtBack(String failedId, String body) {
         Message failed = byId.get(failedId);

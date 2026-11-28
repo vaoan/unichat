@@ -36,6 +36,8 @@ class SendAgainTest {
     private final java.util.concurrent.atomic.AtomicReference<@Nullable String> wentAnyway = new java.util.concurrent.atomic.AtomicReference<>();
     /** Done while a send is on its way (what arrives meanwhile: a delete). */
     private volatile Runnable whileSending = () -> { };
+    /** Our server takes a send without saying as what. */
+    private final AtomicBoolean answersWithoutId = new AtomicBoolean();
     /** Done while it's checked whether it went anyway. */
     private volatile Runnable whileChecking = () -> { };
     /** Sends our server refuses before it takes one. */
@@ -53,7 +55,7 @@ class SendAgainTest {
                 whileSending.run();
                 if (refusals.getAndDecrement() > 0) throw new IOException("our server didn't answer");
                 sent.add(content.path("body").asText() + " as " + txn);
-                return "$again" + next.incrementAndGet();
+                return answersWithoutId.get() ? null : "$again" + next.incrementAndGet();
             }
 
             @Override public void redact(String chatId, String eventId) { redacted.add(eventId); }
@@ -282,5 +284,15 @@ class SendAgainTest {
         again.sendAgainWhenReady("$m", NETWORK).get();
         assertTrue(sent.isEmpty());
         assertTrue(redacted.isEmpty(), "the copy isn't ours to take back: " + redacted);
+    }
+
+    /** Deleted while it went, and our server said nothing of what it took: gone, never shown as failed. */
+    @Test
+    void deletedWhileItGoesIsNeverShownFailed() throws Exception {
+        answersWithoutId.set(true);
+        send("$m");
+        whileSending = () -> again.cancel("$m");
+        again.sendAgainWhenReady("$m", NETWORK).get();
+        assertTrue(gaveUp.isEmpty(), gaveUp.toString());
     }
 }

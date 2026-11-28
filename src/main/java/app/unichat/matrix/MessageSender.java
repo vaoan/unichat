@@ -368,7 +368,6 @@ final class MessageSender {
                 }
             }
 
-
             @Override public void gaveUp(String chatId, String eventId, boolean loggedOut) {
                 synchronized (proc) {
                     MatrixRoom r = proc.room(chatId);
