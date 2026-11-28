@@ -435,7 +435,7 @@ class SendStickerTest {
         MatrixChatService svc = chatOn("discord");
         svc.sendText("!c:example.org", "hola", null).get();
         puts.clear();
-        svc.sender().retrySeconds(0);
+        svc.sender().again().retrySeconds(0);
         svc.sender().sendAgainWhenReady("$s1").get();
         assertEquals(2, puts.size(), puts.toString());
         assertTrue(puts.get(0).contains("/send/m.room.message/"), "sent again: " + puts);
@@ -443,6 +443,29 @@ class SendStickerTest {
         puts.clear();
         svc.sender().sendAgainWhenReady("$unknown").get();
         assertTrue(puts.isEmpty(), "only what was sent from here");
+    }
+
+    /**
+     * The send the network wasn't there for (a Wi-Fi change: "connection reset") is one the sender sends again: the sync
+     * shows it waiting, not failed. A file isn't: the upload queue sends it again its own way, so it shows failed.
+     */
+    @Test
+    void aTextTheNetworkWasntThereForWaitsAndAFileDoesNot(@org.junit.jupiter.api.io.TempDir java.nio.file.Path dir) throws Exception {
+        MatrixChatService svc = chatOn("discord");
+        svc.sendText("!c:example.org", "hola", null).get();
+        String reset = "{\"rooms\":{\"join\":{\"!c:example.org\":{\"timeline\":{\"events\":[{\"type\":\"com.beeper.message_send_status\","
+                + "\"event_id\":\"$st\",\"sender\":\"@discordbot:example.org\",\"origin_server_ts\":2,\"content\":{\"status\":\"FAIL_RETRIABLE\","
+                + "\"error\":\"read tcp: connection reset by peer\",\"m.relates_to\":{\"rel_type\":\"m.reference\",\"event_id\":\"$s1\"}}}]}}}}}";
+        SyncProcessor.Result r = svc.processor().process(MatrixClient.JSON.readTree(reset), true);
+        app.unichat.model.Message m = Present.of(Present.of(svc.processor().room("!c:example.org")).byId.get("$s1"));
+        assertEquals(app.unichat.model.MessageStatus.SENDING, m.status(), "waiting for the connection, not failed");
+        assertEquals(java.util.Set.of("$s1"), r.sendAgain.keySet());
+
+        java.nio.file.Path file = java.nio.file.Files.writeString(dir.resolve("a.txt"), "x");
+        svc.core().statuses.heard("$s1", "FAIL_RETRIABLE"); // the network didn't take the file either
+        org.junit.jupiter.api.Assertions.assertThrows(ExecutionException.class,
+                () -> svc.sendFile("!c:example.org", file, null, app.unichat.service.SendAs.DOCUMENT, p -> { }).get());
+        assertFalse(svc.sender().again().goesAgain("$s1"), "the file's event (the fake server's same id) is the queue's to send again");
     }
 
     @Test

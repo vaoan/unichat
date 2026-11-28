@@ -16,7 +16,6 @@ import app.unichat.service.ChatService.Listener;
 import app.unichat.service.SendAs;
 import app.unichat.service.StickerMode;
 import app.unichat.settings.Settings;
-import app.unichat.support.BoundedMap;
 import app.unichat.support.I18n;
 import app.unichat.support.ImageHeaders;
 import app.unichat.support.PathParts;
@@ -46,6 +45,7 @@ final class MessageSender {
     private final SyncProcessor proc;
     private final String userId;
     private final MediaDownloader media;
+    private final SendAgain again;
 
     MessageSender(MatrixCore core, MediaDownloader media) {
         this.core = core;
@@ -53,6 +53,8 @@ final class MessageSender {
         this.proc = core.proc;
         this.userId = core.userId;
         this.media = media;
+        this.again = new SendAgain(wire(), core.io);
+        proc.sendsAgain(again::goesAgain);
     }
 
     CompletableFuture<Void> sendText(String chatId, String text, @Nullable String replyToId) {
@@ -298,7 +300,7 @@ final class MessageSender {
             try {
                 JsonNode resp = client.sendEvent(chatId, type, txn, content);
                 String id = resp.path("event_id").asText(null);
-                if (id != null) recent.put(id, new Sent(chatId, type, content.deepCopy(), 0));
+                if (id != null) again.sent(id, chatId, type, content);
                 synchronized (proc) {
                     proc.confirmLocalEcho(chatId, txn, id);
                 }
@@ -314,38 +316,39 @@ final class MessageSender {
         }, core.io);
     }
 
-    /** What was sent lately, by its event id: sent again when a bridge refused it only because it wasn't connected yet. */
-    private record Sent(String chatId, String type, ObjectNode content, int tries) {}
+    /** Sends again what a bridge couldn't send yet (not connected, no network); the sync tells it which. */
+    SendAgain again() { return again; }
 
-    private static final int REMEMBERED = 200;
-    private static final int MOST_TRIES = 3;
-    private final Map<String, Sent> recent = java.util.Collections.synchronizedMap(BoundedMap.byAge(REMEMBERED));
-    /** Seconds before each try again: a bridge that restarts with Unichat connects within seconds. Tests pass zeros. */
-    private long[] retrySeconds = {15, 30, 60};
-
-    void retrySeconds(long... seconds) { this.retrySeconds = seconds.clone(); }
-
-    /**
-     * {@code eventId}, refused by its bridge only because it wasn't connected yet (a sticker sent as Unichat restarted
-     * reached Discord's bridge 3 s before it was: "not logged in", failed for good), goes again after a while; once
-     * through, the failed one is redacted and leaves the chat. At most {@link #MOST_TRIES}; completes when done or given up.
-     */
+    /** {@code eventId}, refused by its bridge only for now, goes again ({@link SendAgain}). */
     CompletableFuture<Void> sendAgainWhenReady(String eventId) {
-        Sent s = recent.remove(eventId);
-        if (s == null || s.tries() >= MOST_TRIES) return CompletableFuture.completedFuture(null);
-        long wait = retrySeconds[Math.min(s.tries(), retrySeconds.length - 1)];
-        return CompletableFuture.supplyAsync(() -> {
-            try {
-                String again = client.sendEvent(s.chatId(), s.type(), core.newTxnId(), s.content()).path("event_id").asText(null);
-                if (again != null) recent.put(again, new Sent(s.chatId(), s.type(), s.content(), s.tries() + 1));
-                redactEvent(s.chatId(), eventId);
-                System.err.println("Sent again once the bridge was ready (try " + (s.tries() + 1) + ")");
-                return null;
-            } catch (Exception e) {
-                System.err.println("Sending again failed: " + e);
-                return null;
+        return again.sendAgainWhenReady(eventId);
+    }
+
+    private SendAgain.Wire wire() {
+        return new SendAgain.Wire() {
+            @Override public @Nullable String send(String chatId, String type, ObjectNode content) throws IOException {
+                return client.sendEvent(chatId, type, core.newTxnId(), content).path("event_id").asText(null);
             }
-        }, CompletableFuture.delayedExecutor(wait, java.util.concurrent.TimeUnit.SECONDS, core.io));
+
+            @Override public void redact(String chatId, String eventId) throws IOException { redactEvent(chatId, eventId); }
+
+            @Override public boolean wentAnyway(String chatId, String eventId) {
+                synchronized (proc) {
+                    MatrixRoom r = proc.room(chatId);
+                    return r != null && r.wentAnyway(eventId);
+                }
+            }
+
+            @Override public void gaveUp(String chatId, String eventId) {
+                synchronized (proc) {
+                    MatrixRoom r = proc.room(chatId);
+                    Message m = r == null ? null : r.byId.get(eventId);
+                    if (r == null || m == null || m.status() != app.unichat.model.MessageStatus.SENDING) return;
+                    m.setStatus(app.unichat.model.MessageStatus.FAILED, SendFailure.noConnection(r.chat.network()));
+                }
+                fireLocal(chatId);
+            }
+        };
     }
 
     /** Per chat, the last message a public receipt went out for when sending, so a batch of files sends one. */
@@ -392,7 +395,12 @@ final class MessageSender {
         Chat c = core.chat(chatId);
         if (c == null || c.network() == Network.MATRIX) return sent.thenApply(id -> null);
         // Bridged: done when the network has it (a batch sends the next file only then), or failed if it refused it.
-        return sent.thenCompose(id -> id == null ? CompletableFuture.completedFuture(null) : core.statuses.await(id, NETWORK_PATIENCE));
+        // The upload queue sends a file the network didn't take again itself: two of them would send it twice.
+        return sent.thenCompose(id -> {
+            if (id == null) return CompletableFuture.completedFuture(null);
+            again.forget(id);
+            return core.statuses.await(id, NETWORK_PATIENCE);
+        });
     }
 
     private static OutgoingPhotos.Photo moving(Path file) {

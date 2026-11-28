@@ -8,6 +8,8 @@ import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.junit.jupiter.api.Assertions.assertNull;
 
 /** A bridge's com.beeper.message_send_status says whether a message reached the network: one it couldn't send shows as failed. */
@@ -108,10 +110,11 @@ class SendStatusTest {
      */
     @Test
     void aSendRefusedWhileTheBridgeConnectsIsToldApart() throws Exception {
+        proc.sendsAgain(id -> true); // both sent from here
         SyncProcessor.Result r = proc.process(MatrixClient.JSON.readTree(("{'rooms':{'join':{'" + ROOM + "':{'timeline':{'events':["
                 + message("$m", ME) + "," + refused("$s", "$m", "user is not logged in and portal does not have webhook")
                 + "," + message("$n", ME) + "," + refused("$t", "$n", "the network refused it") + "]}}}}}").replace('\'', '"')), true);
-        assertEquals(java.util.Map.of("$m", ROOM), r.bridgeNotReady, "only the one the bridge wasn't ready for");
+        assertEquals(java.util.Map.of("$m", ROOM), r.sendAgain, "only the one the bridge wasn't ready for");
     }
 
     /** Sent again once the bridge was ready, the failed one is redacted: it leaves the chat, it isn't a "deleted" message. */
@@ -121,5 +124,101 @@ class SendStatusTest {
         sync("{'type':'m.room.redaction','event_id':'$r','sender':'" + ME + "','origin_server_ts':3,'redacts':'$m','content':{'redacts':'$m'}}");
         assertNull(byId("$m"));
         assertEquals(0, Present.of(proc.room(ROOM)).timeline.size());
+    }
+
+    /** What Discord's bridge sent as the Mac went from the phone's hotspot to the Wi-Fi (2026-11-28). */
+    private static final String RESET = "Post \\\"https://discord.com/api/v9/channels/1/messages\\\": read tcp 192.168.2.30:51234->162.159.135.232:443: read: connection reset by peer";
+
+    private static String failed(String id, String target, String status, String error) {
+        return "{'type':'com.beeper.message_send_status','event_id':'" + id + "','sender':'" + BOT + "','origin_server_ts':2,"
+                + "'content':{'network':'discord','status':'" + status + "','reason':'m.event_not_handled','error':'" + error + "',"
+                + "'m.relates_to':{'rel_type':'m.reference','event_id':'" + target + "'}}}";
+    }
+
+    private SyncProcessor.Result result(String... events) throws com.fasterxml.jackson.core.JsonProcessingException {
+        return proc.process(MatrixClient.JSON.readTree(("{'rooms':{'join':{'" + ROOM + "':{'timeline':{'events':["
+                + String.join(",", events) + "]}}}}}").replace('\'', '"')), true);
+    }
+
+    /** A network that wasn't there: the message goes again by itself and shows as sending, waiting, nothing technical. */
+    @Test
+    void aMessageTheNetworkWasntThereForWaitsForTheConnectionInsteadOfFailing() throws Exception {
+        proc.sendsAgain(id -> true);
+        SyncProcessor.Result r = result(message("$m", ME), failed("$s", "$m", "FAIL_RETRIABLE", RESET));
+        Message m = Present.of(byId("$m"));
+        assertEquals(MessageStatus.SENDING, m.status());
+        assertEquals("Esperando conexión…", m.sendNote());
+        assertEquals(java.util.Map.of("$m", ROOM), r.sendAgain);
+        assertTrue(Present.of(r.sendErrors.get("$m")).contains("connection reset"), "the bridge's own words go to the log");
+    }
+
+    /** Some bridges call a lost connection permanent: Go's words for it are what count. */
+    @Test
+    void aNetworkErrorGoesAgainWhateverStatusTheBridgeGaveIt() throws Exception {
+        proc.sendsAgain(id -> true);
+        SyncProcessor.Result r = result(message("$m", ME),
+                failed("$s", "$m", "FAIL_PERMANENT", "dial tcp: lookup discord.com: no such host"),
+                message("$n", ME), failed("$t", "$n", "FAIL_PERMANENT", "failed to WebSocket dial: i/o timeout"));
+        assertEquals(java.util.Set.of("$m", "$n"), r.sendAgain.keySet());
+    }
+
+    /** One that won't go again (tries used up, or not sent from here) fails, saying why in the person's words. */
+    @Test
+    void aMessageThatWontGoAgainFailsWithTheReasonInThePersonsWords() throws Exception {
+        SyncProcessor.Result r = result(message("$m", ME), failed("$s", "$m", "FAIL_RETRIABLE", RESET));
+        Message m = Present.of(byId("$m"));
+        assertEquals(MessageStatus.FAILED, m.status());
+        assertEquals(SendFailure.noConnection(Present.of(proc.room(ROOM)).chat.network()), m.sendNote());
+        assertFalse(String.valueOf(m.sendNote()).contains("tcp"));
+        assertTrue(r.sendAgain.isEmpty());
+    }
+
+    /** The network saying no is no connection problem: failed at once, as before, the bridge's notice saying why. */
+    @Test
+    void aRefusalFailsAtOnceAndIsNeverSentAgain() throws Exception {
+        proc.sendsAgain(id -> true);
+        SyncProcessor.Result r = result(message("$m", ME), failed("$s", "$m", "FAIL_PERMANENT", "unsupported media type (video/webm in fi.mau.gif)"));
+        Message m = Present.of(byId("$m"));
+        assertEquals(MessageStatus.FAILED, m.status());
+        assertNull(m.sendNote());
+        assertTrue(r.sendAgain.isEmpty());
+    }
+
+    @Test
+    void oneThatWaitedAndWentShowsSentWithoutItsNote() throws Exception {
+        proc.sendsAgain(id -> true);
+        result(message("$m", ME), failed("$s", "$m", "FAIL_RETRIABLE", RESET));
+        result(status("$s2", "$m", "SUCCESS"));
+        assertEquals(MessageStatus.SENT, Present.of(byId("$m")).status());
+        assertNull(Present.of(byId("$m")).sendNote());
+    }
+
+    /** Sent again, the one that waited is redacted: it leaves the chat like a failed one. */
+    @Test
+    void oneThatWaitedAndWasSentAgainLeavesTheChat() throws Exception {
+        proc.sendsAgain(id -> true);
+        result(message("$m", ME), failed("$s", "$m", "FAIL_RETRIABLE", RESET));
+        sync("{'type':'m.room.redaction','event_id':'$r','sender':'" + ME + "','origin_server_ts':3,'redacts':'$m','content':{'redacts':'$m'}}");
+        assertNull(byId("$m"));
+    }
+
+    private static String notice(String id, String body) {
+        return "{'type':'m.room.message','event_id':'" + id + "','sender':'" + BOT + "','origin_server_ts':3,"
+                + "'content':{'msgtype':'m.notice','body':'" + body + "'}}";
+    }
+
+    /**
+     * The bridge's notice with Go's error ("⚠ Your message may not have been bridged: Post …: read tcp …") is never
+     * shown: the message's own note says it. A refusal's notice stays, it's the only place that says why.
+     */
+    @Test
+    void theBridgesNoticeOfALostConnectionIsNotShownButARefusalsIs() throws Exception {
+        result(message("$m", ME),
+                notice("$a", "\u26a0 Your message may not have been bridged: " + RESET),
+                notice("$b", "\u26a0\ufe0f Your message was not bridged: dial tcp: lookup discord.com: no such host"),
+                notice("$c", "\u26a0 Your message was not bridged: unsupported media type (audio/ogg in m.audio)"));
+        assertNull(byId("$a"));
+        assertNull(byId("$b"));
+        assertEquals("\u26a0 Your message was not bridged: unsupported media type (audio/ogg in m.audio)", Present.of(byId("$c")).body());
     }
 }

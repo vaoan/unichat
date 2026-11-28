@@ -39,7 +39,7 @@ class MessageTest {
         m.setReplyToId("$0");
         m.setEdited(true);
         m.setDeleted(true);
-        m.setStatus(MessageStatus.READ);
+        m.setStatus(MessageStatus.FAILED, "No se pudo enviar: sin conexión con Discord");
         m.addReaction("mxc://s/e", "@b");
         m.setReactionName("mxc://s/e", ":e:");
         m.setHtml("<b>h</b>");

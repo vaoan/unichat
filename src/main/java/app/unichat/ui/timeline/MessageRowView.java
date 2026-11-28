@@ -329,6 +329,13 @@ final class MessageRowView {
         if (actions.fixing(m)) meta.getChildren().add(fixingNote());
         if (m.edited() && !m.deleted()) meta.getChildren().add(new Label(I18n.t("message.edited")));
         meta.getChildren().add(new Label(Formats.time(m.timestamp(), ZoneId.systemDefault())));
+        String note = m.sendNote();
+        if (m.outgoing() && note != null) {
+            // Why it's still going or didn't go ("Waiting for connection…"), in the person's words.
+            Label why = new Label(note);
+            why.getStyleClass().add("send-note");
+            meta.getChildren().add(why);
+        }
         if (m.outgoing()) meta.getChildren().add(statusIcon(m.status()));
         HBox metaRow = new HBox(meta);
         metaRow.setAlignment(Pos.CENTER_RIGHT);

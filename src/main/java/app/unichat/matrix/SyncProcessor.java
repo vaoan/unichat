@@ -56,8 +56,10 @@ final class SyncProcessor {
         boolean hasMore = true;
         /** What bridges said about messages (event id → status), for {@link SendStatuses}. */
         final Map<String, String> sendStatuses = new HashMap<>();
-        /** Our events a bridge refused only because it wasn't connected yet ("not logged in"), with their room: they go again. */
-        final Map<String, String> bridgeNotReady = new HashMap<>();
+        /** Our events a bridge couldn't send yet (not connected, no network: {@link SendFailure}), with their room: they go again. */
+        final Map<String, String> sendAgain = new HashMap<>();
+        /** The bridge's own error for each failed send, for the log only: Go's text, never shown. */
+        final Map<String, String> sendErrors = new HashMap<>();
     }
 
     private final String me;
@@ -349,6 +351,8 @@ final class SyncProcessor {
                     applyEdit(room, ev, r);
                     return;
                 }
+                // The bridge's "may not have been bridged: <Go's error>": the message's own note says it in the person's words.
+                if (SendFailure.networkNotice(text(content, "msgtype"), text(content, "body"))) return;
                 Message m = newMessage(room, ev, id, sender);
                 if (redacted || content.isEmpty()) {
                     m.setDeleted(true);
@@ -454,8 +458,10 @@ final class SyncProcessor {
     static final String SEND_STATUS = "com.beeper.message_send_status";
 
     /**
-     * A message of ours the bridge couldn't pass on to the network shows as failed (the bridge's notice says why); a later
-     * success, after a retry, undoes it. Nothing else changes: delivery and reading come from receipts.
+     * A message of ours the bridge couldn't pass on to the network shows as failed (the bridge's notice says why); one
+     * that goes again by itself ({@link SendFailure#goesAgain}, {@link #sendsAgain}) shows as sending, waiting for the
+     * connection; when it won't go again, failed with the reason in the person's words. A success undoes either.
+     * Nothing else changes: delivery and reading come from receipts.
      */
     private void applySendStatus(MatrixRoom room, JsonNode ev, Result r) {
         JsonNode content = ev.path("content");
@@ -463,27 +469,22 @@ final class SyncProcessor {
         if (target == null) return;
         String status = String.valueOf(text(content, "status"));
         r.sendStatuses.put(target, status);
-        if (status.startsWith("FAIL") && bridgeNotReady(text(content, "error"))) r.bridgeNotReady.put(target, room.id);
+        SendFailure failure = SendFailure.of(content);
+        boolean again = failure != null && failure.goesAgain() && sendsAgain.test(target);
+        if (failure != null) r.sendErrors.put(target, content.path("error").asText("") + content.path("internal_error").asText(""));
+        if (again) r.sendAgain.put(target, room.id);
         Message t = room.byId.get(target);
         if (t == null) {
             addPending(room, target, ev);
             return;
         }
-        if (!t.outgoing()) return;
-        MessageStatus next = status.startsWith("FAIL") ? MessageStatus.FAILED
-                : "SUCCESS".equals(status) && t.status() == MessageStatus.FAILED ? MessageStatus.SENT : null;
-        if (next == null || next == t.status()) return;
-        t.setStatus(next);
-        r.messagesChanged.add(room.id);
+        if (t.outgoing() && SendFailure.show(t, failure, status, again, room.chat.network())) r.messagesChanged.add(room.id);
     }
 
-    /**
-     * Whether a bridge's refusal only means it wasn't connected yet: a message sent as Unichat restarted its bridges got
-     * "user is not logged in" from Discord's and failed for good, three seconds before it was connected again.
-     */
-    static boolean bridgeNotReady(@Nullable String error) {
-        return error != null && error.toLowerCase(java.util.Locale.ROOT).contains("not logged in");
-    }
+    /** Whether a failed event of ours goes again by itself (the sender knows it and has tries left); tests set it. */
+    private java.util.function.Predicate<String> sendsAgain = id -> false;
+
+    void sendsAgain(java.util.function.Predicate<String> p) { this.sendsAgain = p; }
 
     /** Events kept per room waiting for their target; the oldest go past this. */
     static final int MAX_PENDING = 500;
@@ -575,7 +576,7 @@ final class SyncProcessor {
             return;
         }
         Message m = room.byId.get(targetId);
-        if (m != null && m.outgoing() && m.status() == MessageStatus.FAILED) {
+        if (m != null && m.outgoing() && (m.status() == MessageStatus.FAILED || m.status() == MessageStatus.SENDING)) {
             // One of ours that never got through, redacted because it went again: it leaves, no "deleted" in its place.
             room.byId.remove(targetId);
             room.timeline.remove(m);

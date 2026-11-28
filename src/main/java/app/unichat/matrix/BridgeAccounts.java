@@ -87,6 +87,9 @@ final class BridgeAccounts {
         if (liveStates != null) liveStates.addListener(liveChanged);
     }
 
+    /** The bridges' live reports, while watched; null without a local server. */
+    @Nullable BridgeStates liveStates() { return liveStates; }
+
     void unwatchLiveStates() {
         if (liveStates != null) liveStates.removeListener(liveChanged);
     }

@@ -152,12 +152,17 @@ public final class MatrixChatService implements ChatService, BridgeAccess, Folde
         io.execute(bridges::checkBridges);
         var _ = timer.scheduleWithFixedDelay(chatActions::checkReminders, 10, 10, TimeUnit.SECONDS);
         bridges.watchLiveStates();
+        sender.again().follow(bridges.liveStates(), id -> {
+            Chat c = core.chat(id);
+            return c == null ? null : c.network().protocolId();
+        });
     }
 
     @Override
     public void stop() {
         synchronized (this) {
             bridges.unwatchLiveStates();
+            sender.again().unfollow();
             WakeWatch.removeListener(onWake);
             rest.stop();
             olderChats.cancel(); // a load of this session never runs next to the next session's
@@ -480,7 +485,8 @@ public final class MatrixChatService implements ChatService, BridgeAccess, Folde
 
     private void dispatch(SyncProcessor.Result r, boolean notify) {
         r.sendStatuses.forEach(core.statuses::heard);
-        r.bridgeNotReady.keySet().forEach(id -> { var _ = sender.sendAgainWhenReady(id); });
+        r.sendErrors.forEach((id, error) -> System.err.println("A bridge couldn't send " + id + ": " + error));
+        r.sendAgain.keySet().forEach(id -> { var _ = sender.sendAgainWhenReady(id); });
         if (r.chatsChanged) core.fire(Listener::chatsChanged);
         for (String id : r.messagesChanged) core.fire(l -> l.messagesChanged(id));
         if (r.chatsChanged || !r.messagesChanged.isEmpty()) olderChats.arrivals().roomsChanged();
