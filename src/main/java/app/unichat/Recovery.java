@@ -31,6 +31,11 @@ final class Recovery {
     /** Share of the old generation still in use after a collection that means the heap is about to run out. */
     static final double NEARLY_FULL = 0.95;
     private static final String MARK = "--unichat-after=";
+    /**
+     * When an exit that hangs is cut short. The shutdown hook stops the local server meanwhile (its bridges, then tuwunel
+     * with its grace: {@code LocalServer.LONGEST_STOP}); 20 s cut tuwunel off mid-write.
+     */
+    static final Duration HALT_AFTER = Duration.ofSeconds(45);
 
     private static final AtomicBoolean RESTARTING = new AtomicBoolean();
     private static volatile int restartsSoFar;
@@ -169,7 +174,7 @@ final class Recovery {
         end.start();
         Thread halt = new Thread(() -> {
             try {
-                end.join(20_000);
+                end.join(HALT_AFTER.toMillis());
             } catch (InterruptedException ignored) {
                 // halting anyway
             }

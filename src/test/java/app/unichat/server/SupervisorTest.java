@@ -3,6 +3,8 @@ package app.unichat.server;
 import edu.umd.cs.findbugs.annotations.SuppressFBWarnings;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.condition.DisabledOnOs;
+import org.junit.jupiter.api.condition.OS;
 import org.junit.jupiter.api.io.TempDir;
 
 import java.net.InetAddress;
@@ -12,6 +14,7 @@ import java.nio.file.Files;
 import java.nio.file.Path;
 import java.time.Duration;
 import java.util.List;
+import java.util.concurrent.CompletableFuture;
 import java.util.function.BooleanSupplier;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
@@ -24,13 +27,26 @@ class SupervisorTest {
     private static final Duration FIRST_BACKOFF = Duration.ZERO;
     private static final Duration MAX_BACKOFF = Duration.ZERO;
 
-    private final Supervisor sup = new Supervisor(FIRST_BACKOFF, MAX_BACKOFF);
     private final app.unichat.service.Changes changes = new app.unichat.service.Changes();
+    /** The graces the Supervisor gave, in order, and their ends: each one is up only when the test says so. */
+    private final List<Duration> graces = new java.util.concurrent.CopyOnWriteArrayList<>();
+    private final List<CompletableFuture<Void>> graceUp = new java.util.concurrent.CopyOnWriteArrayList<>();
+    /** Set when the test is done: whatever is still running is killed at once. */
+    private volatile boolean over;
+    private final Supervisor.Deadlines byHand = wait -> {
+        graces.add(wait);
+        CompletableFuture<Void> up = over ? CompletableFuture.completedFuture(null) : new CompletableFuture<>();
+        graceUp.add(up);
+        changes.changed();
+        return up;
+    };
+    private final Supervisor sup = new Supervisor(FIRST_BACKOFF, MAX_BACKOFF, null, app.unichat.support.Storage.SHARED, byHand);
     /** Each exit the Supervisor handled: "name:true" when it scheduled a restart. */
     private final List<String> exits = new java.util.concurrent.CopyOnWriteArrayList<>();
-    /** Whose lines were handed to their logs, and who was started again, in order. */
+    /** Whose lines were handed to their logs, who was started again and who was asked to end, in order. */
     private final List<String> logged = new java.util.concurrent.CopyOnWriteArrayList<>();
     private final List<String> restarted = new java.util.concurrent.CopyOnWriteArrayList<>();
+    private final List<String> ending = new java.util.concurrent.CopyOnWriteArrayList<>();
 
     SupervisorTest() {
         sup.listen(new Supervisor.Listener() {
@@ -46,12 +62,116 @@ class SupervisorTest {
                 restarted.add(name);
                 changes.changed();
             }
+            @Override public void ending(String name) {
+                ending.add(name);
+                changes.changed();
+            }
         });
     }
 
     @AfterEach
     void stop() {
+        over = true;
+        graceUp.forEach(up -> up.complete(null));
         sup.stopAll();
+    }
+
+    /**
+     * tuwunel's "Received SIGTERM" never reached its log in 218 starts: {@code Process.destroy} closes the process's output
+     * as it asks it to end, so whatever it said while ending was lost (and a Go bridge writing to it dies of SIGPIPE).
+     * Stopping keeps it open, and returns once the last of it is in the log.
+     */
+    @Test
+    @DisabledOnOs(value = OS.WINDOWS, disabledReason = "no SIGTERM there: asking a process to end is TerminateProcess, as a kill is")
+    void whatAProcessSaysWhileEndingReachesItsLog() throws Exception {
+        Path log = dir.resolve("polite.log");
+        sup.start("polite", dir, fake("polite"), log);
+        await(() -> contains(log, "started"));
+        sup.stop("polite");
+        assertTrue(contains(log, "goodbye"), Files.readString(log));
+        assertFalse(sup.isRunning("polite"));
+    }
+
+    /**
+     * The watchdog killed tuwunel (SIGKILL) 21 times, 5 of them only because it was slow to answer, and a kill after the
+     * disk filled lost writes it had already answered (tuwunel issue 649). A restart asks first, and kills only once
+     * the grace is up.
+     */
+    @Test
+    @DisabledOnOs(value = OS.WINDOWS, disabledReason = "no SIGTERM there: asking a process to end is TerminateProcess, as a kill is")
+    void aRestartAsksTheProcessToEndAndKillsItOnlyOnceTheGraceIsUp() throws Exception {
+        Path log = dir.resolve("stubborn.log");
+        sup.start("stubborn", dir, fake("stubborn"), log);
+        await(() -> contains(log, "started"));
+        sup.restart("stubborn");
+        await(() -> contains(log, "asked to end") || !exits.isEmpty());
+        assertEquals(List.of(), exits, "asked, not killed: it's still busy");
+        assertTrue(sup.isRunning("stubborn"));
+        assertEquals(List.of(Supervisor.GRACE), graces);
+
+        graceUp.getFirst().complete(null);
+        await(() -> restarted.contains("stubborn") && !exits.isEmpty());
+        assertEquals(List.of("stubborn:true"), exits, "killed once its grace was up, and started again");
+    }
+
+    /** One that ends when asked is never killed: it's started again as after a crash. */
+    @Test
+    @DisabledOnOs(value = OS.WINDOWS, disabledReason = "no SIGTERM there: asking a process to end is TerminateProcess, as a kill is")
+    void aRestartOfOneThatEndsWhenAskedNeedsNoKill() throws Exception {
+        Path log = dir.resolve("polite.log");
+        sup.start("polite", dir, fake("polite"), log);
+        await(() -> contains(log, "started"));
+        sup.restart("polite");
+        await(() -> restarted.contains("polite"));
+        assertEquals(List.of("polite"), ending);
+        assertFalse(graceUp.getFirst().isDone(), "it ended by itself, inside its grace");
+        await(() -> count(log, "started") >= 2);
+    }
+
+    /** The disk is nearly full: the server ends cleanly and stays stopped (no restart after its exit) until there's room. */
+    @Test
+    @DisabledOnOs(value = OS.WINDOWS, disabledReason = "no SIGTERM there: asking a process to end is TerminateProcess, as a kill is")
+    void aPausedProcessStaysStoppedUntilItsRestarted() throws Exception {
+        Path log = dir.resolve("polite.log");
+        sup.start("polite", dir, fake("polite"), log);
+        await(() -> contains(log, "started"));
+        sup.pause("polite");
+        await(() -> !exits.isEmpty());
+        assertEquals(List.of("polite:false"), exits, "no restart scheduled");
+        assertFalse(sup.isRunning("polite"));
+
+        sup.restart("polite");
+        await(() -> restarted.contains("polite"));
+        assertTrue(sup.isRunning("polite"));
+        await(() -> count(log, "started") >= 2);
+    }
+
+    /**
+     * Quitting stopped the processes one by one in a map's order, the homeserver anywhere among them, with 5 s each before
+     * a kill. The bridges are asked together, and the homeserver only once they're gone, with a grace of its own.
+     */
+    @Test
+    @DisabledOnOs(value = OS.WINDOWS, disabledReason = "no SIGTERM there: asking a process to end is TerminateProcess, as a kill is")
+    void quittingStopsTheBridgesTogetherThenTheHomeserverWithItsGrace() throws Exception {
+        Duration homeserverGrace = Duration.ofSeconds(30);
+        sup.stopsLast("homeserver", homeserverGrace);
+        for (String name : List.of("homeserver", "discord", "telegram")) {
+            sup.start(name, dir, fake(name.equals("homeserver") ? "polite" : "stubborn"), dir.resolve(name + ".log"));
+        }
+        for (String name : List.of("homeserver", "discord", "telegram")) await(() -> contains(dir.resolve(name + ".log"), "started"));
+
+        CompletableFuture<Void> quit = CompletableFuture.runAsync(sup::stopAll);
+        // Both are asked while neither has ended (each waits for its grace): one after the other, the second would wait.
+        await(() -> ending.contains("discord") && ending.contains("telegram"));
+        assertFalse(ending.contains("homeserver"), "the homeserver waits for the bridges");
+        assertEquals(List.of(Supervisor.GRACE, Supervisor.GRACE), graces);
+
+        graceUp.forEach(up -> up.complete(null));
+        quit.get();
+        assertEquals("homeserver", ending.getLast());
+        assertEquals(homeserverGrace, graces.getLast());
+        assertTrue(contains(dir.resolve("homeserver.log"), "goodbye"), "it ended cleanly, inside its grace");
+        for (String name : List.of("homeserver", "discord", "telegram")) assertFalse(sup.isRunning(name), name);
     }
 
     /** A child JVM running {@link FakeService}: portable on macOS and Windows. */

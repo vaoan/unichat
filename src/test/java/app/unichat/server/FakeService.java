@@ -9,6 +9,8 @@ import java.io.IOException;
  * is gone), "crash" exits with an error at once, "env &lt;NAME&gt;" prints that environment variable, "env-crash &lt;NAME&gt;" prints it and exits with an error; a second argument is printed. "chatty &lt;port&gt;" writes 1 MB to
  * its output (far more than a pipe holds), connects to the test on that port to say so, waits until the test hangs
  * up and prints "after". "bridge ..." and "broken-bridge ..." are a bridge's setup commands, for BridgeInstallerTest.
+ * "polite" says "goodbye" when asked to end (SIGTERM) and ends; "stubborn" says "asked to end" and goes on, as a server
+ * still busy would, until it's killed.
  */
 public final class FakeService {
     @SuppressFBWarnings(value = "UNENCRYPTED_SOCKET", justification = "a fake on 127.0.0.1, inside the test")
@@ -17,6 +19,7 @@ public final class FakeService {
             bridgeSetup(args);
             return;
         }
+        if (args.length > 0 && (args[0].equals("polite") || args[0].equals("stubborn"))) answerTheAskToEnd(args[0].equals("polite"));
         System.out.println("started");
         if (args.length > 1 && args[0].startsWith("env")) System.out.println("env " + args[1] + "=" + System.getenv(args[1]));
         if (args.length > 1 && !args[0].equals("chatty") && !args[0].startsWith("env")) System.out.println(args[1]);
@@ -36,6 +39,34 @@ public final class FakeService {
             }
         }
         System.in.transferTo(java.io.OutputStream.nullOutputStream()); // nobody writes to it: this ends when the input closes
+    }
+
+    /**
+     * What it does when asked to end: says so, then ends ({@code polite}) or goes on. Its "started" comes after this is set.
+     * {@code sun.misc.Signal} through reflection: javac's warning on it can't be suppressed, and the build fails on warnings.
+     */
+    @SuppressFBWarnings(value = "DM_EXIT", justification = "a fake service process that ends as a real one would (as its NOPMD says)")
+    private static void answerTheAskToEnd(boolean polite) {
+        try {
+            Class<?> signal = Class.forName("sun.misc.Signal");
+            Class<?> handler = Class.forName("sun.misc.SignalHandler");
+            Object answer = java.lang.reflect.Proxy.newProxyInstance(Thread.currentThread().getContextClassLoader(), new Class<?>[] {handler}, (self, m, a) -> {
+                if (m.getName().equals("handle")) {
+                    System.out.println(polite ? "goodbye" : "asked to end");
+                    System.out.flush();
+                    if (polite) System.exit(0); // NOPMD: DoNotTerminateVM, a fake service process that ends as a real one would
+                    return null;
+                }
+                return switch (m.getName()) {
+                    case "hashCode" -> System.identityHashCode(self);
+                    case "equals" -> a != null && self == a[0];
+                    default -> "ask-to-end handler";
+                };
+            });
+            signal.getMethod("handle", signal, handler).invoke(null, signal.getConstructor(String.class).newInstance("TERM"), answer);
+        } catch (ReflectiveOperationException e) {
+            throw new IllegalStateException("no SIGTERM handler here", e);
+        }
     }
 
     /** Works in its current folder, like a bridge: writes what it's asked for and leaves a line per call in calls.txt. */

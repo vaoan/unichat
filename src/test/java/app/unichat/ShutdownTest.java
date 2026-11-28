@@ -41,6 +41,31 @@ class ShutdownTest {
         assertEquals(List.of("cloud", "service", "server", "end"), done);
     }
 
+    /** A stop that never returns (a hung network call, a server that won't answer) doesn't keep the app from ending. */
+    @Test
+    void aStopThatHangsDoesntKeepTheAppFromEnding() throws Exception {
+        java.util.concurrent.CountDownLatch hung = new java.util.concurrent.CountDownLatch(1);
+        CompletableFuture<Void> ended = new CompletableFuture<>();
+        try {
+            Shutdown.stopThenEnd(List.of(() -> {
+                try {
+                    hung.await();
+                } catch (InterruptedException e) {
+                    Thread.currentThread().interrupt();
+                }
+            }), () -> ended.complete(null), java.time.Duration.ZERO);
+            ended.get();
+        } finally {
+            hung.countDown();
+        }
+    }
+
+    /** The limit leaves the local server its whole stop: the bridges, then tuwunel with its grace. */
+    @Test
+    void theLimitLeavesTheLocalServerItsWholeStop() {
+        assertTrue(Shutdown.LIMIT.compareTo(app.unichat.server.LocalServer.LONGEST_STOP) > 0, Shutdown.LIMIT.toString());
+    }
+
     /** Settings are written on a daemon thread, which the end doesn't wait for: what stopping changed reaches the disk first. */
     @Test
     void theSettingsAreOnDiskBeforeTheEnd() throws Exception {

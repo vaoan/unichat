@@ -161,4 +161,15 @@ class RecoveryTest {
         assertEquals(huge, app.unichat.support.Redactor.redact(huge));
         assertTrue(huge.contains("2048.0 MB, 50.0M objects"), huge);
     }
+
+    /**
+     * A restart for memory halted the JVM 20 s after exiting began, while the shutdown hook was still stopping the server's
+     * processes one by one: tuwunel could be cut off mid-write. The halt leaves the local server its whole stop.
+     */
+    @Test
+    void theHaltLeavesTheLocalServerItsWholeStop() {
+        assertTrue(Recovery.HALT_AFTER.compareTo(app.unichat.server.LocalServer.LONGEST_STOP) > 0,
+                Recovery.HALT_AFTER + " vs " + app.unichat.server.LocalServer.LONGEST_STOP);
+        assertTrue(Recovery.HALT_AFTER.compareTo(Duration.ofMinutes(1)) <= 0, "and a hung exit still ends");
+    }
 }

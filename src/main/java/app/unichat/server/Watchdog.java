@@ -30,6 +30,9 @@ import java.util.function.Supplier;
  * so after there was room again (2026-11-12: hours with nothing new, every process answering). While the disk is low only
  * a hung process is restarted; once there's room every process starts over, the server too, and one whose output said
  * a write failed ({@link Storage#failing}) starts over as soon as there's room, even if the 30 s rounds never saw the disk low.
+ * The homeserver isn't left to reach a full disk: while it's low tuwunel is stopped cleanly (its write-ahead log hit "No
+ * space left on device" on 2026-11-12 and -24, and a kill after that lost writes it had answered, tuwunel issue 649), and
+ * it starts again with the rest once there's room.
  */
 final class Watchdog {
     static final long PROBE_EVERY_MS = 30_000;
@@ -43,6 +46,7 @@ final class Watchdog {
     /** Wait after a restart before another one; doubles for each restart in a row, up to an hour. */
     static final long COOLDOWN_MS = 5 * 60_000;
     static final long MAX_COOLDOWN_MS = 60 * 60_000;
+    static final String HOMESERVER = "tuwunel";
 
     /** Sessions a restart can cost (MetaSessions), and bringing back the ones already lost. */
     interface SessionKeeper {
@@ -85,11 +89,14 @@ final class Watchdog {
     private final Supplier<Iterable<String>> running;
     private final BridgeStates states;
     private final BiConsumer<String, String> restart;
+    private final BiConsumer<String, String> pause;
     private final BooleanSupplier internet;
     private final SessionKeeper keeper;
     private final Storage storage;
     private boolean wasOnline = true;
     private boolean wasLow;
+    /** The homeserver is stopped for the disk ({@link Storage#serverStopped}). */
+    private boolean holding;
     private final Map<String, Integer> failures = new HashMap<>();
     private final Map<String, Long> lastRestart = new HashMap<>();
     private final Map<String, Integer> inARow = new HashMap<>();
@@ -104,26 +111,28 @@ final class Watchdog {
      */
     Watchdog(Map<String, Integer> ports, Supplier<Iterable<String>> running, BridgeStates states,
              BiConsumer<String, String> restart, BooleanSupplier internet) {
-        this(ports, running, states, restart, internet, NO_KEEPER, Storage.SHARED);
+        this(ports, running, states, restart, (name, why) -> { }, internet, NO_KEEPER, Storage.SHARED);
     }
 
     Watchdog(Map<String, Integer> ports, Supplier<Iterable<String>> running, BridgeStates states,
-             BiConsumer<String, String> restart, BooleanSupplier internet, Storage storage) {
-        this(ports, running, states, restart, internet, NO_KEEPER, storage);
+             BiConsumer<String, String> restart, BiConsumer<String, String> pause, BooleanSupplier internet, Storage storage) {
+        this(ports, running, states, restart, pause, internet, NO_KEEPER, storage);
     }
 
     Watchdog(Map<String, Integer> ports, Supplier<Iterable<String>> running, BridgeStates states,
              BiConsumer<String, String> restart, BooleanSupplier internet, SessionKeeper keeper) {
-        this(ports, running, states, restart, internet, keeper, Storage.SHARED);
+        this(ports, running, states, restart, (name, why) -> { }, internet, keeper, Storage.SHARED);
     }
 
-    Watchdog(Map<String, Integer> ports, Supplier<Iterable<String>> running, BridgeStates states,
-             BiConsumer<String, String> restart, BooleanSupplier internet, SessionKeeper keeper, Storage storage) {
+    /** @param pause (name, reason) stops the homeserver cleanly and keeps it stopped until {@code restart} */
+    Watchdog(Map<String, Integer> ports, Supplier<Iterable<String>> running, BridgeStates states, BiConsumer<String, String> restart,
+             BiConsumer<String, String> pause, BooleanSupplier internet, SessionKeeper keeper, Storage storage) {
         this.storage = storage;
         this.ports = ports;
         this.running = running;
         this.states = states;
         this.restart = restart;
+        this.pause = pause;
         this.internet = internet;
         this.keeper = keeper;
     }
@@ -161,9 +170,18 @@ final class Watchdog {
             Round round = new Round(now, online, online && !wasOnline, storage.low(), !storage.low() && wasLow, storage.failing());
             wasOnline = online;
             wasLow = round.low();
+            if (!round.low() && holding) {
+                holding = false;
+                storage.serverStopped(false); // started again below, with the rest ("the disk has room again")
+            }
             for (String name : running.get()) {
                 Integer port = ports.get(name);
-                if (port != null) checkProcess(name, port, round);
+                if (port == null) continue;
+                if (round.low() && name.equals(HOMESERVER)) {
+                    holdHomeserver();
+                } else {
+                    checkProcess(name, port, round);
+                }
             }
             keeper.tick(online, now);
             states.tick();
@@ -176,14 +194,28 @@ final class Watchdog {
         }
     }
 
+    /**
+     * The disk is low: the homeserver is stopped cleanly before a write of its fails, and not probed (it doesn't answer on
+     * purpose). Asked every round, as it may have been started meanwhile (a sign-in restarts it); a stopped one is left as it is.
+     */
+    private void holdHomeserver() {
+        failures.put(HOMESERVER, 0);
+        if (!holding) {
+            System.err.println("Watchdog: stopping " + HOMESERVER + " (" + (storage.free() >> 20) + " MB free on the disk)");
+            holding = true;
+            storage.serverStopped(true);
+        }
+        pause.accept(HOMESERVER, "the disk is nearly full");
+    }
+
     /** One process this round: probed, and started over when it should be. */
     private void checkProcess(String name, int port, Round round) throws InterruptedException {
         long now = round.now();
         int f = HttpProbe.answers(http, port, Duration.ofSeconds(10), HttpProbe.Up.ALIVE) ? 0 : failures.getOrDefault(name, 0) + 1;
         failures.put(name, f);
-        Health h = name.equals("tuwunel") ? new Health(f, -1, 0)
-                : new Health(f, states.troubledSince(name), states.dropsWithin(name, FLAP_WINDOW_MS, now));
-        boolean bridge = !name.equals("tuwunel");
+        boolean bridge = !name.equals(HOMESERVER);
+        Health h = bridge ? new Health(f, states.troubledSince(name), states.dropsWithin(name, FLAP_WINDOW_MS, now))
+                : new Health(f, -1, 0);
         // Things that happen once (the internet or room on the disk back): no waiting after the last restart.
         String once = round.roomBack() ? "the disk has room again"
                 : round.internetBack() && bridge && !keeper.fragile(name) ? "internet is back" : null;

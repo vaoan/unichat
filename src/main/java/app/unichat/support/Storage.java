@@ -23,8 +23,13 @@ import java.util.stream.Collectors;
  * the window says so and the watchdog starts them over once there's room ({@code server/Watchdog}).
  */
 public final class Storage {
-    /** Under this much free, the disk is low: a database's next write or compaction may not fit. */
-    public static final long LOW_BYTES = 1L << 30;
+    /**
+     * Under this much free, the disk is low: a database's next write or compaction may not fit, and the watchdog stops
+     * the local server before one of its writes fails (2026-11-12: tuwunel's write-ahead log hit a full disk).
+     */
+    public static final long LOW_BYTES = 2L << 30;
+    /** Once low, the disk has room again only over this: a margin, so the server isn't stopped and started at every write near the line. */
+    public static final long ROOM_BYTES = LOW_BYTES + (512L << 20);
     /** How long a process that couldn't write counts as failing, unless it starts over first. */
     public static final long FAILING_MS = 10 * 60_000;
     static final long CHECK_EVERY_MS = 30_000;
@@ -35,6 +40,8 @@ public final class Storage {
     private volatile LongSupplier measure;
     private final LongSupplier clock;
     private volatile long free = Long.MAX_VALUE;
+    private volatile boolean low;
+    private volatile boolean serverStopped;
     private final Map<String, Long> failedAt = new ConcurrentHashMap<>();
     private final List<Runnable> listeners = new CopyOnWriteArrayList<>();
     private @Nullable ScheduledExecutorService timer;
@@ -70,14 +77,26 @@ public final class Storage {
     }
 
     /** Measures again; the listeners hear when being low changed. */
-    public void check() {
-        boolean was = low();
+    public synchronized void check() {
+        boolean was = low;
         free = measure.getAsLong();
-        if (low() != was) tell();
+        low = free < (was ? ROOM_BYTES : LOW_BYTES);
+        if (low != was) tell();
     }
 
     public boolean low() {
-        return free < LOW_BYTES;
+        return low;
+    }
+
+    /** Whether the local server was stopped to keep the disk from filling under it (the watchdog says, the window shows). */
+    public boolean serverStopped() {
+        return serverStopped;
+    }
+
+    public synchronized void serverStopped(boolean stopped) {
+        if (serverStopped == stopped) return;
+        serverStopped = stopped;
+        tell();
     }
 
     /** Free bytes when last measured. */

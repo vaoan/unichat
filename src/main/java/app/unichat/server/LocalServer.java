@@ -39,6 +39,10 @@ public final class LocalServer {
     public static final String URL = "http://127.0.0.1:" + PORT;
     static final String DOMAIN = "localhost";
     static final String USER = "yo";
+    /** How long tuwunel has to end once asked before it's killed: a kill can lose what it already answered (tuwunel issue 649). */
+    static final Duration HOMESERVER_GRACE = Duration.ofSeconds(30);
+    /** The longest stopping the server can take: the bridges together, then tuwunel with its grace ({@link Supervisor#stopAll}). */
+    public static final Duration LONGEST_STOP = Supervisor.longestStop(HOMESERVER_GRACE);
 
     private static @Nullable LocalServer instance;
 
@@ -71,6 +75,7 @@ public final class LocalServer {
         this.secretsFile = new ServerSecrets(dir);
         this.installer = new BridgeInstaller(dir, store, manifest);
         this.supervisor = new Supervisor(dir.resolve("run"));
+        supervisor.stopsLast("tuwunel", HOMESERVER_GRACE);
         java.util.Map<String, Integer> ports = new java.util.HashMap<>(BridgePorts.BRIDGE_PORTS);
         ports.put("tuwunel", PORT);
         this.bridges = new BridgeLauncher(new BridgeProcesses(), new BridgeDemand(this::hasAccount,
@@ -78,8 +83,9 @@ public final class LocalServer {
                         "bridges.active names only bridges this server provides, each with its port"), Duration.ofSeconds(3), HttpProbe.Up.ALIVE),
                 Duration.ofMillis(500), Duration.ofSeconds(60)), this::usableBridges);
         this.metaSessions = new MetaSessions(dir, MetaSessions::redirecting, this::restoreSession);
-        this.watchdog = new Watchdog(ports, this::watched, states, (name, why) -> supervisor.kill(name), Internet::reachable,
-                metaSessions);
+        // Both through the supervisor's grace: asked to end, killed only if it hangs (a kill can lose what tuwunel answered).
+        this.watchdog = new Watchdog(ports, this::watched, states, (name, why) -> supervisor.restart(name),
+                (name, why) -> supervisor.pause(name), Internet::reachable, metaSessions, app.unichat.support.Storage.SHARED);
         // Whatever way Unichat ends (Salir, ⌘Q, logout of the Mac, kill), its server and bridges end with it.
         Runtime.getRuntime().addShutdownHook(new Thread(supervisor::stopAll, "local-server-shutdown"));
     }
