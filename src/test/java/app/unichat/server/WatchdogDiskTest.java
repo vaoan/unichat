@@ -133,19 +133,75 @@ class WatchdogDiskTest {
         Thread round = new Thread(slow::check, "round");
         round.start();
         inRound.await();
+        java.util.concurrent.CountDownLatch stopping = new java.util.concurrent.CountDownLatch(1);
         Thread stopper = new Thread(() -> {
+            stopping.countDown();
             slow.stop();
             order.add("stopped");
         }, "stopper");
         stopper.start();
+        stopping.await();
         // It's waiting (or, wrongly, already done) before the round may end.
-        while (stopper.isAlive() && stopper.getState() != Thread.State.BLOCKED && stopper.getState() != Thread.State.WAITING) {
+        while (stopper.isAlive() && stopper.getState() == Thread.State.RUNNABLE) {
             Thread.onSpinWait();
         }
         release.countDown();
         round.join(); // lesson-ok: test-future-join, a Thread's join, interruptible
         stopper.join(); // lesson-ok: test-future-join, a Thread's join, interruptible
         assertEquals(List.of("round over", "stopped"), order);
+    }
+
+    /**
+     * Quitting never ended (review, 2026-11-28): the quit held the server's lock and waited for the watchdog's round, whose
+     * session keeper was waiting for that same lock; the shutdown hook then waited on the watchdog the quit held. A stop
+     * waits for the round only so long, and never holding the watchdog, so both stops return.
+     */
+    @Test
+    void stoppingReturnsThoughTheRoundWaitsForALockTheStopperHolds() throws Exception {
+        Object serversLock = new Object();
+        java.util.concurrent.CountDownLatch inRound = new java.util.concurrent.CountDownLatch(1);
+        java.util.concurrent.atomic.AtomicInteger tookIt = new java.util.concurrent.atomic.AtomicInteger();
+        Watchdog stuck = new Watchdog(Map.of("tuwunel", everyoneAnswers.getAddress().getPort()), () -> List.of("tuwunel"),
+                new BridgeStates(), (name, why) -> { }, () -> true, new Watchdog.SessionKeeper() {
+                    @Override public boolean fragile(String bridge) { return false; }
+                    @Override public boolean safeToRestart(String bridge) { return true; }
+                    @Override public void tick(boolean online, long now) {
+                        inRound.countDown();
+                        synchronized (serversLock) { // a session brought back takes the server's lock
+                            tookIt.incrementAndGet();
+                        }
+                    }
+                });
+        stuck.waitForARoundAtMost(java.time.Duration.ZERO);
+        Thread round = new Thread(stuck::check, "round");
+        synchronized (serversLock) {
+            round.start();
+            inRound.await();
+            stuck.stop(); // the quit, holding the server's lock
+            Thread hook = new Thread(stuck::stop, "local-server-shutdown");
+            hook.start();
+            hook.join(); // lesson-ok: test-future-join, a Thread's join, interruptible
+        }
+        round.join(); // lesson-ok: test-future-join, a Thread's join, interruptible
+        assertEquals(1, tookIt.get(), "the round went on once the stopper let go");
+    }
+
+    /** Held for the disk, no session is brought back: that would start a bridge the round has just stopped. */
+    @Test
+    void whileHeldTheSessionKeeperWaits() {
+        List<Boolean> ticks = new ArrayList<>();
+        Watchdog held = new Watchdog(Map.of("tuwunel", everyoneAnswers.getAddress().getPort()), () -> List.of("tuwunel"),
+                new BridgeStates(), (name, why) -> { }, paused::add, () -> true, new Watchdog.SessionKeeper() {
+                    @Override public boolean fragile(String bridge) { return false; }
+                    @Override public boolean safeToRestart(String bridge) { return true; }
+                    @Override public void tick(boolean online, long now) { ticks.add(online); }
+                }, storage);
+        free = Storage.LOW_BYTES - 1; // NOPMD: UnusedAssignment, read by the fake the next step reaches
+        held.check();
+        assertEquals(List.of(), ticks);
+        free = Storage.ROOM_BYTES;
+        held.check();
+        assertEquals(List.of(true), ticks);
     }
 
     @Test

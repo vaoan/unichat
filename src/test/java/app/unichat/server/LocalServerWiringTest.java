@@ -105,7 +105,8 @@ final class LocalServerWiringTest {
         free.set(Storage.LOW_BYTES - 1);
         storage.check();
         IOException refused = assertThrows(IOException.class, () -> LocalServer.refuseOnLowDisk(storage));
-        assertEquals(Storage.serverStoppedText(storage.free()), refused.getMessage());
+        assertEquals(Storage.signInRefusedText(storage.free()), refused.getMessage());
+        assertTrue(String.valueOf(refused.getMessage()).contains("iniciar sesión"), "not that the server stopped: it may never have started");
     }
 
     private static boolean contains(Path f, String s) {

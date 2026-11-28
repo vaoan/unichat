@@ -109,7 +109,16 @@ public final class Storage {
      * again ({@link #ROOM_BYTES}).
      */
     public static String serverStoppedText(long free) {
-        return I18n.t("main.diskServerStopped", free <= 0 ? "0 B" : Sizes.text(free), Sizes.text(ROOM_BYTES));
+        return I18n.t("main.diskServerStopped", freeText(free), Sizes.text(ROOM_BYTES));
+    }
+
+    /** Why a sign-in waits on a nearly full disk: how much is free, and how much it needs. */
+    public static String signInRefusedText(long free) {
+        return I18n.t("server.diskLowSignIn", freeText(free), Sizes.text(ROOM_BYTES));
+    }
+
+    private static String freeText(long free) {
+        return free <= 0 ? "0 B" : Sizes.text(free);
     }
 
     /** {@code process} couldn't write ({@link #writeFailed} on its output). */

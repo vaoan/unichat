@@ -14,6 +14,7 @@ import java.util.Set;
 import java.util.concurrent.Executors;
 import java.util.concurrent.ScheduledExecutorService;
 import java.util.concurrent.TimeUnit;
+import java.util.concurrent.locks.ReentrantLock;
 import java.util.function.BiConsumer;
 import java.util.function.BooleanSupplier;
 import java.util.function.Consumer;
@@ -94,14 +95,17 @@ final class Watchdog {
     private final BiConsumer<String, String> restart;
     private final Consumer<List<String>> pause;
     /** Held by a round, so {@link #stop} returns only once the round in progress is over. */
-    private final Object rounds = new Object();
+    private final ReentrantLock rounds = new ReentrantLock();
+    /** At most this long {@link #stop} waits for a round in progress, which may be waiting for a lock its caller holds. */
+    static final Duration ROUND_WAIT = Duration.ofSeconds(5);
+    private volatile Duration roundWait = ROUND_WAIT;
     private final BooleanSupplier internet;
     private final SessionKeeper keeper;
     private final Storage storage;
     private boolean wasOnline = true;
     private boolean wasLow;
     /** The server is stopped for the disk ({@link Storage#serverStopped}). */
-    private boolean holding;
+    private volatile boolean holding;
     private final Map<String, Integer> failures = new HashMap<>();
     private final Map<String, Long> lastRestart = new HashMap<>();
     private final Map<String, Integer> inARow = new HashMap<>();
@@ -159,13 +163,30 @@ final class Watchdog {
      * No more rounds, and returns once the one in progress is over (the shutdown hook stops the processes next: a round
      * restarting one meanwhile would leave it running). The server held for the disk is no longer said to be.
      */
-    synchronized void stop() {
-        if (timer != null) timer.shutdownNow();
-        timer = null;
-        synchronized (rounds) {
+    void stop() {
+        synchronized (this) {
+            if (timer != null) timer.shutdownNow();
+            timer = null;
+        }
+        // Not holding this watchdog: the shutdown hook stops it too, and must not wait for a quit that waits here.
+        boolean over = false;
+        try {
+            over = rounds.tryLock(roundWait.toMillis(), TimeUnit.MILLISECONDS);
+        } catch (InterruptedException e) {
+            Thread.currentThread().interrupt();
+        }
+        try {
+            if (!over) System.err.println("Watchdog: stopped with a round still going (it waits for something)");
             if (holding) storage.serverStopped(false);
             holding = false;
+        } finally {
+            if (over) rounds.unlock();
         }
+    }
+
+    /** Tests: how long {@link #stop} waits for a round in progress. */
+    void waitForARoundAtMost(Duration wait) {
+        roundWait = wait;
     }
 
     /** What one round of checks knows of the computer. */
@@ -178,8 +199,11 @@ final class Watchdog {
     }
 
     void check() {
-        synchronized (rounds) {
+        rounds.lock();
+        try {
             round();
+        } finally {
+            rounds.unlock();
         }
     }
 
@@ -198,8 +222,9 @@ final class Watchdog {
                 if (holding) storage.serverStopped(false); // started again below, the homeserver first
                 holding = false;
                 for (String name : names) checkProcess(name, Objects.requireNonNull(ports.get(name)), round);
+                // Not while held: bringing a session back starts its bridge again.
+                keeper.tick(online, now);
             }
-            keeper.tick(online, now);
             states.tick();
         } catch (InterruptedException e) {
             // Stopping: an unanswered probe now says nothing about the process, so nothing is restarted.

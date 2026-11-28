@@ -44,7 +44,7 @@ public final class LocalServer {
     /** How long tuwunel has to end once asked before it's killed: a kill can lose what it already answered (tuwunel issue 649). */
     static final Duration HOMESERVER_GRACE = Duration.ofSeconds(30);
     /** The longest stopping the server can take: the bridges together, then tuwunel with its grace ({@link Supervisor#stopAll}). */
-    public static final Duration LONGEST_STOP = Supervisor.longestStop(HOMESERVER_GRACE);
+    public static final Duration LONGEST_STOP = Watchdog.ROUND_WAIT.plus(Supervisor.longestStop(HOMESERVER_GRACE));
 
     private static @Nullable LocalServer instance;
 
@@ -59,6 +59,8 @@ public final class LocalServer {
     private final HttpClient http = HttpClient.newBuilder().connectTimeout(Duration.ofSeconds(5)).build();
     /** Set under the lock; the watchdog reads it without it (watched()). */
     private volatile boolean running;
+    /** A stop has begun: what the watchdog's round would start (a session brought back) gives up instead of waiting for the lock. */
+    private volatile boolean stopping;
     /** Live connection state of every bridge account, reported by the bridges themselves. */
     private final BridgeStates states = new BridgeStates();
     private final StatusEndpoint statusEndpoint = new StatusEndpoint(states, this::asToken);
@@ -109,9 +111,12 @@ public final class LocalServer {
                 keeper, storage);
     }
 
-    /** A sign-in on a nearly full disk is refused with why, rather than start a server the watchdog would stop again. */
+    /**
+     * A sign-in or a bridge's restart on a nearly full disk is refused with why, rather than start what the watchdog would
+     * stop again.
+     */
     static void refuseOnLowDisk(app.unichat.support.Storage storage) throws IOException {
-        if (storage.low()) throw new IOException(app.unichat.support.Storage.serverStoppedText(storage.free()));
+        if (storage.low()) throw new IOException(app.unichat.support.Storage.signInRefusedText(storage.free()));
     }
 
     /** Null on systems the native stack doesn't support (Intel Mac, Linux). */
@@ -128,15 +133,19 @@ public final class LocalServer {
     /** What the bridges report about their accounts (live; listeners run on a background thread). */
     public BridgeStates states() { return states; }
 
-    private synchronized void restoreSession(String bridge) {
-        try {
-            if (!running || !bridges.mayRestart(bridge)) return;
-            supervisor.stop(bridge);
-            metaSessions.restore(bridge);
-            states.restarting(bridge, BridgeStates.now());
-            startBridge(bridge);
-        } catch (IOException e) {
-            System.err.println("Could not restart " + bridge + " with its session: " + e.getClass().getSimpleName());
+    /** From the watchdog's round (MetaSessions): a stop begun meanwhile wins, before and after the lock. */
+    private void restoreSession(String bridge) {
+        if (stopping) return;
+        synchronized (this) {
+            try {
+                if (stopping || !running || !bridges.mayRestart(bridge)) return;
+                supervisor.stop(bridge);
+                metaSessions.restore(bridge);
+                states.restarting(bridge, BridgeStates.now());
+                startBridge(bridge);
+            } catch (IOException e) {
+                System.err.println("Could not restart " + bridge + " with its session: " + e.getClass().getSimpleName());
+            }
         }
     }
 
@@ -188,6 +197,7 @@ public final class LocalServer {
      * time. Blocking (call off the FX thread); {@code progress} gets short status lines for the person (I18n).
      */
     public synchronized void ensureRunning(Consumer<String> progress) throws IOException, InterruptedException {
+        stopping = false;
         Properties secrets = secretsFile.load();
         if (!running) supervisor.reapOrphans();
         Files.createDirectories(dir.resolve("appservices"));
@@ -238,6 +248,7 @@ public final class LocalServer {
     public synchronized void reconfigureBridge(String bridge, String network, Consumer<String> progress)
             throws IOException, InterruptedException {
         if (!running) throw new app.unichat.bridge.BridgeRefused(I18n.t("server.bridgeNotInUse", network));
+        refuseOnLowDisk(app.unichat.support.Storage.SHARED);
         reconfiguring = Thread.currentThread(); // NOPMD: UnusedAssignment, stop() reads it on the thread that quits
         try {
             bridges.reconfigure(bridge, network, progress);
@@ -277,15 +288,20 @@ public final class LocalServer {
         @Override public void clearOneShotLimits() { ChatLimits.clearOneShots(k -> Settings.get().set(k, null)); }
     }
 
-    /** Stops everything. A reconfigure waiting for its bridge holds the lock up to a minute: it's interrupted first. */
+    /**
+     * Stops everything. A reconfigure waiting for its bridge holds the lock up to a minute: it's interrupted first. The
+     * watchdog stops before the lock is taken: its round may be waiting for that lock (bringing a session back), and a
+     * stop holding it while waiting for the round never ended (nor the shutdown hook behind it).
+     */
     public void stop() {
+        stopping = true;
         Thread waiting = reconfiguring;
         if (waiting != null) waiting.interrupt();
+        watchdog.stop();
         stopAll();
     }
 
     private synchronized void stopAll() {
-        watchdog.stop();
         supervisor.stopAll();
         statusEndpoint.stop();
         running = false;
@@ -377,7 +393,9 @@ public final class LocalServer {
      * account (Telegram once its keys are saved) starts. Blocking.
      */
     public synchronized void restartBridge(String bridge, Consumer<String> progress) throws IOException, InterruptedException {
-        if (running) bridges.applySettings(bridge, progress);
+        if (!running) return;
+        refuseOnLowDisk(app.unichat.support.Storage.SHARED);
+        bridges.applySettings(bridge, progress);
     }
 
     private Set<String> activeBridges() throws IOException {

@@ -33,6 +33,8 @@ public final class Supervisor {
     /** How long a process has to end once asked, unless {@link #grace(String, Duration)} gave it another. */
     static final Duration GRACE = Duration.ofSeconds(5);
     static final Duration AFTER_KILL = Ending.AFTER_KILL;
+    /** How long a stop waits for a process's children once it's gone: a little past their kill, so the wait never ends first. */
+    static final Duration CHILDREN_WAIT = AFTER_KILL.plusSeconds(1);
     /** How long stopping waits, once a process ended, for the last of its output to reach its log. */
     static final Duration DRAIN = Duration.ofSeconds(2);
 
@@ -96,7 +98,7 @@ public final class Supervisor {
      * grace, a kill, their children, their output), then theirs.
      */
     public static Duration longestStop(Duration lastGrace) {
-        Duration rest = AFTER_KILL.plus(AFTER_KILL).plus(DRAIN);
+        Duration rest = AFTER_KILL.plus(CHILDREN_WAIT).plus(DRAIN);
         return GRACE.plus(rest).plus(lastGrace).plus(rest);
     }
 
@@ -237,7 +239,10 @@ public final class Supervisor {
             }, "log-" + name);
             pump.setDaemon(true);
             pump.start();
-            handled = p.onExit().thenRun(() -> onExit(this, p));
+            // Handled on a thread of its own: inline (a process already gone) it could start the next one inside this
+            // launch, whose handling this line would then overwrite with the old one's.
+            CompletableFuture<Void> exit = p.onExit().thenRunAsync(() -> onExit(this, p));
+            if (process == p) handled = exit;
             return true;
         }
     }
@@ -349,7 +354,7 @@ public final class Supervisor {
 
     /** {@link #pause} each of {@code names}: the others together, then the ones {@link #stopLast} named. */
     public void pauseAll(Collection<String> names) {
-        inTurn(names, this::pause);
+        inTurn(names, this::pause, true);
     }
 
     /** Asks {@code s}'s process to end, once ({@link Ending#ask}); done when it and its children are gone. */
@@ -374,7 +379,7 @@ public final class Supervisor {
             if (!deadlines.waitFor(s.handled, graceOf(s.name).plus(AFTER_KILL))) {
                 System.err.println("Stopping " + s.name + ": it outlived its kill");
             }
-            deadlines.waitFor(gone, AFTER_KILL);
+            deadlines.waitFor(gone, CHILDREN_WAIT);
             deadlines.waitFor(s.drained, DRAIN);
         } catch (InterruptedException e) {
             Thread.currentThread().interrupt();
@@ -401,11 +406,15 @@ public final class Supervisor {
      * (the homeserver), so none is cut off mid-write by the others' waits. At most {@link #longestStop}.
      */
     public void stopAll() {
-        inTurn(List.copyOf(services.keySet()), this::stop);
+        inTurn(List.copyOf(services.keySet()), this::stop, false);
     }
 
-    /** {@code each} of {@code names}: those not stopped last together, then the others one by one. */
-    private void inTurn(Collection<String> names, Consumer<String> each) {
+    /**
+     * {@code each} of {@code names}: those not stopped last together, then the others one by one; with
+     * {@code notLastIfInterrupted}, an interrupt during the first turn (the watchdog stopping) leaves the last ones as
+     * they are, so they never go before the others.
+     */
+    private void inTurn(Collection<String> names, Consumer<String> each, boolean notLastIfInterrupted) {
         try (ExecutorService together = Executors.newVirtualThreadPerTaskExecutor()) {
             for (String name : names) {
                 if (!last.contains(name)) {
@@ -413,6 +422,7 @@ public final class Supervisor {
                 }
             }
         }
+        if (notLastIfInterrupted && Thread.currentThread().isInterrupted()) return;
         for (String name : names) {
             if (last.contains(name)) each.accept(name);
         }

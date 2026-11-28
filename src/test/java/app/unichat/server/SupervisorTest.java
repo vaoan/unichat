@@ -224,6 +224,40 @@ class SupervisorTest {
         assertFalse(Files.exists(run.resolve("homeserver.pid")));
     }
 
+    /**
+     * The watchdog stopping interrupts a round pausing the server: the bridges' turn is cut short, and the homeserver is
+     * left as it is rather than stopped before them.
+     */
+    @Test
+    @DisabledOnOs(value = OS.WINDOWS, disabledReason = "no SIGTERM there: asking a process to end is TerminateProcess, as a kill is")
+    void anInterruptedPauseNeverStopsTheHomeserverFirst() throws Exception {
+        sup.stopLast("homeserver");
+        for (String name : List.of("homeserver", "telegram")) sup.start(name, dir, fake("polite"), dir.resolve(name + ".log"));
+        for (String name : List.of("homeserver", "telegram")) await(() -> contains(dir.resolve(name + ".log"), "started"));
+        Thread.currentThread().interrupt();
+        try {
+            sup.pauseAll(List.of("telegram", "homeserver"));
+        } finally {
+            assertTrue(Thread.interrupted(), "the interrupt is kept for whoever asked");
+        }
+        assertFalse(ending.contains("homeserver"), ending.toString());
+        assertTrue(sup.isRunning("homeserver"));
+    }
+
+    /**
+     * A process gone before its exit was watched had its exit handled inside the launch, which with no backoff started the
+     * next one there, and the launch then set the old one's handling over the new one's. A crash loop with no wait: a stop
+     * waits for the one running. (Whether a process is gone before its exit is watched is a race: this can't force it.)
+     */
+    @Test
+    @DisabledOnOs(value = OS.WINDOWS, disabledReason = "sh")
+    void aCrashLoopWithNoWaitKeepsEachExitItsOwn() throws Exception {
+        sup.start("gone", dir, List.of("sh", "-c", "exit 3"), dir.resolve("gone.log"));
+        await(() -> sup.restarts("gone") >= 20);
+        sup.stop("gone");
+        assertFalse(sup.isRunning("gone"), "the stop waited for the one running, not an older one's handling");
+    }
+
     /** The disk went low while a crashed process waited to start again: paused, it stays stopped, and a restart starts it. */
     @Test
     void aPauseDuringACrashsWaitKeepsItStoppedUntilARestart() throws Exception {
@@ -254,6 +288,8 @@ class SupervisorTest {
                 .substring("child ".length()));
         sup.stop("parent");
         assertFalse(ProcessHandle.of(child).map(ProcessHandle::isAlive).orElse(false), "its child ended with it");
+        assertTrue(graces.contains(Supervisor.CHILDREN_WAIT), graces.toString());
+        assertTrue(Supervisor.CHILDREN_WAIT.compareTo(Ending.AFTER_KILL) > 0, "the wait outlasts their kill, never ends first");
     }
 
     /**
