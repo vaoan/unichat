@@ -368,9 +368,6 @@ final class MessageSender {
                 }
             }
 
-            @Override public void sendEdit(String chatId, String eventId, String text) throws IOException {
-                client.sendEvent(chatId, "m.room.message", core.newTxnId(), editOf(chatId, eventId, text));
-            }
 
             @Override public void gaveUp(String chatId, String eventId, boolean loggedOut) {
                 synchronized (proc) {
@@ -640,6 +637,9 @@ final class MessageSender {
 
     CompletableFuture<Void> editMessage(String chatId, String messageId, String newText) {
         if (messageId.startsWith(SyncProcessor.LOCAL_PREFIX)) return notSentYet();
+        // Waiting to go again, or going: an edit would race the try (and the copy the network may have). The menu doesn't
+        // offer it; anything else asking is told so, and nothing changes.
+        if (again.pending(messageId)) return notSentYet();
         Message target;
         synchronized (proc) {
             MatrixRoom r = proc.room(chatId);
@@ -653,12 +653,6 @@ final class MessageSender {
             }
         }
         fireLocal(chatId);
-        boolean isMedia = target != null && target.isMedia();
-        // Edited while waiting to go again: it goes as edited (a file with its new caption), not as an edit of what the
-        // network never had; being sent, the edit follows what it becomes.
-        if (again.edited(messageId, newText, c -> isMedia ? withCaption(c, newText) : withText(c, newText))) {
-            return CompletableFuture.completedFuture(null);
-        }
         ObjectNode content = editOf(chatId, messageId, newText);
         return core.run(() -> client.sendEvent(chatId, "m.room.message", core.newTxnId(), content));
     }
@@ -677,22 +671,6 @@ final class MessageSender {
         var _ = formatted(content, "* " + newText);
         var _ = formatted(content.putObject("m.new_content").put("msgtype", msgtype).put("body", newText), newText);
         content.putObject("m.relates_to").put("rel_type", "m.replace").put("event_id", messageId);
-        return content;
-    }
-
-    /** A file's content with {@code caption} (the body; its name kept in {@code filename}, as Matrix does captions). */
-    private static ObjectNode withCaption(ObjectNode content, String caption) {
-        if (!content.has("filename")) content.put("filename", content.path("body").asText(""));
-        content.put("body", caption);
-        return content;
-    }
-
-    /** A text's content saying {@code text} instead, formatted again. */
-    private static ObjectNode withText(ObjectNode content, String text) {
-        content.put("body", text);
-        content.remove("format");
-        content.remove("formatted_body");
-        var _ = formatted(content, text);
         return content;
     }
 

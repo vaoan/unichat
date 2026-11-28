@@ -9,6 +9,7 @@ import org.junit.jupiter.api.Test;
 import org.jspecify.annotations.Nullable;
 
 import java.time.Instant;
+import java.util.List;
 import java.util.Set;
 
 import static app.unichat.ui.timeline.MessageActions.Action.COPY;
@@ -198,4 +199,22 @@ class MessageActionsTest {
     }
 
     private static final String TELEGRAM = "{\"id\":\"tg\",\"edit\":2,\"delete\":2,\"reply\":2}";
+
+    /**
+     * A text of mine still sending, waiting for the connection to go again, or failed can't be edited (an edit would race
+     * the try, and the network may have the first text already): only deleted. Once sent, it can.
+     */
+    @Test
+    void aMessageWaitingToGoAgainCanOnlyBeDeleted() throws Exception {
+        Message m = msg(true, MessageType.TEXT, null);
+        for (app.unichat.model.MessageStatus waiting : List.of(app.unichat.model.MessageStatus.SENDING, app.unichat.model.MessageStatus.FAILED)) {
+            m.setStatus(waiting, "Esperando conexión…");
+            Set<MessageActions.Action> a = MessageActions.of(m, f(WHATSAPP), SENT.plusSeconds(60));
+            assertFalse(a.contains(EDIT), waiting.name());
+            assertFalse(a.contains(FIX), waiting.name());
+            assertTrue(a.contains(DELETE_FOR_EVERYONE), waiting.name());
+        }
+        m.setStatus(app.unichat.model.MessageStatus.SENT);
+        assertTrue(MessageActions.of(m, f(WHATSAPP), SENT.plusSeconds(60)).contains(EDIT), "sent: editable again");
+    }
 }

@@ -1,11 +1,9 @@
 package app.unichat.matrix;
 
 import app.unichat.Present;
-import app.unichat.model.MediaLibrary;
 import app.unichat.model.Message;
 import app.unichat.model.MessageStatus;
 import com.fasterxml.jackson.core.JsonProcessingException;
-import com.fasterxml.jackson.databind.JsonNode;
 import com.sun.net.httpserver.HttpServer;
 import org.jspecify.annotations.Nullable;
 import org.junit.jupiter.api.AfterEach;
@@ -182,22 +180,6 @@ class SendAgainServiceTest {
         assertTrue(puts.isEmpty(), "nothing sent: " + puts);
     }
 
-    /** Edited while it waited: what goes is the edited text, and no edit of a message the network never had. */
-    @Test
-    void aMessageEditedWhileItWaitsGoesAsEdited() throws Exception {
-        MatrixChatService svc = chat();
-        svc.sendText(CHAT, "hola", null).get();
-        svc.sender().again().ready(chat -> false);
-        heard(svc, "$s1", "FAIL_RETRIABLE", RESET);
-        puts.clear();
-        svc.editMessage(CHAT, "$s1", "hola, *qué tal*").get();
-        assertTrue(puts.isEmpty(), "no m.replace: " + puts);
-        connected(svc);
-        JsonNode sent = MatrixClient.JSON.readTree(sentBodies.getLast());
-        assertEquals("hola, *qué tal*", sent.path("body").asText());
-        assertTrue(sent.path("formatted_body").asText().contains("<strong>"), sent.toString());
-    }
-
     /** Its failure and its success in one sync (the bridge's own retry went at once): it never goes again. */
     @Test
     void aFailureAndASuccessInOneSyncSendNothingAgain() throws Exception {
@@ -208,42 +190,6 @@ class SendAgainServiceTest {
         assertTrue(puts.isEmpty(), "nothing sent: " + puts);
         assertEquals(MessageStatus.SENT, Present.of(mine(svc, "$s1")).status());
         assertTrue(svc.core().statuses.succeeded("$s1"), "whoever waits on it (a file from the box) hears it went");
-    }
-
-    /**
-     * Edited while it waited, it had gone after all: the bridge brings the first text back as a new message of mine.
-     * No second message with the edited text: the one the network has gets the edit.
-     */
-    @Test
-    void anEditedMessageThatWentAnywayIsEditedNotSentTwice() throws Exception {
-        MatrixChatService svc = chat();
-        svc.sendText(CHAT, "hola", null).get();
-        svc.sender().again().ready(chat -> false);
-        heard(svc, "$s1", "FAIL_RETRIABLE", RESET);
-        svc.editMessage(CHAT, "$s1", "hola, qué tal").get();
-        synced(svc, "{\"type\":\"m.room.message\",\"event_id\":\"$back\",\"sender\":\"@me:example.org\",\"origin_server_ts\":" + (System.currentTimeMillis() + 60_000) + ","
-                + "\"content\":{\"msgtype\":\"m.text\",\"body\":\"hola\"}}");
-        sentBodies.clear();
-        connected(svc);
-        assertEquals(1, sentBodies.size(), sentBodies.toString());
-        JsonNode sent = MatrixClient.JSON.readTree(sentBodies.getFirst());
-        assertEquals("$back", sent.path("m.relates_to").path("event_id").asText(), "an edit of the copy the network has");
-        assertEquals("hola, qué tal", sent.path("m.new_content").path("body").asText());
-    }
-
-    /** A sticker's (or file's) caption edited while it waits goes with it. */
-    @Test
-    void aCaptionEditedWhileItWaitsGoesWithIt() throws Exception {
-        MatrixChatService svc = chat();
-        svc.sendSticker(CHAT, new MediaLibrary.Item(MediaLibrary.Kind.STICKER, "mxc://s/abc", "image/webp", 512, 512, null), null).get();
-        svc.sender().again().ready(chat -> false);
-        heard(svc, "$s1", "FAIL_RETRIABLE", RESET);
-        svc.editMessage(CHAT, "$s1", "mira esto").get();
-        sentBodies.clear();
-        connected(svc);
-        JsonNode sent = MatrixClient.JSON.readTree(sentBodies.getLast());
-        assertEquals("mira esto", sent.path("body").asText());
-        assertEquals("mxc://s/abc", sent.path("url").asText(), "still the sticker");
     }
 
     /** Its success heard while it waited (the bridge's own retry went): it never goes. */
@@ -281,5 +227,22 @@ class SendAgainServiceTest {
         heard(svc, "$s1", "FAIL_RETRIABLE", RESET);
         assertTrue(puts.stream().anyMatch(p -> p.contains("/redact/")), puts.toString());
         assertNull(mine(svc, "$s1"), "not left showing as sending");
+    }
+
+    /** An edit asked for a message waiting to go again (any way but the menu, which doesn't offer it) is refused: nothing goes. */
+    @Test
+    void anEditOfAMessageWaitingToGoAgainIsRefused() throws Exception {
+        MatrixChatService svc = chat();
+        svc.sendText(CHAT, "hola", null).get();
+        svc.sender().again().ready(chat -> false);
+        heard(svc, "$s1", "FAIL_RETRIABLE", RESET);
+        puts.clear();
+        java.util.concurrent.ExecutionException refused = org.junit.jupiter.api.Assertions.assertThrows(
+                java.util.concurrent.ExecutionException.class, () -> svc.editMessage(CHAT, "$s1", "hola, qué tal").get());
+        assertEquals("El mensaje aún no se ha enviado", Present.message(refused));
+        assertTrue(puts.isEmpty(), "no edit sent: " + puts);
+        assertEquals("hola", Present.of(mine(svc, "$s1")).body(), "and nothing changed here");
+        connected(svc);
+        assertEquals("hola", MatrixClient.JSON.readTree(sentBodies.getLast()).path("body").asText(), "what goes is what was written");
     }
 }

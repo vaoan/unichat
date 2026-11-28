@@ -292,9 +292,6 @@ class SendStatusTest {
         result(text.formatted("$n", ME, 4, "hola"));
         assertEquals("$n", room.broughtBack("$m", "hola"));
         assertNull(room.broughtBack("$n", "hola"), "nothing after the newest");
-        // Edited meanwhile (it says something else here now): what came back says what was first sent.
-        Present.of(byId("$m")).setBody("hola, qué tal");
-        assertEquals("$n", room.broughtBack("$m", "hola"), "matched on the first text, not the edited one");
     }
 
     /** In a group a ghost's notice with no relation is a stranger's to write as far as Unichat can tell: it stays. */

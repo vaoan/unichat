@@ -34,10 +34,10 @@ class SendAgainTest {
     private final List<String> gaveUp = new CopyOnWriteArrayList<>();
     /** The event the network has after all, if any. */
     private final java.util.concurrent.atomic.AtomicReference<@Nullable String> wentAnyway = new java.util.concurrent.atomic.AtomicReference<>();
-    /** The text each event the network has was edited to: "event: text". */
-    private final List<String> edits = new CopyOnWriteArrayList<>();
-    /** Done while a send is on its way (what arrives meanwhile: a delete, an edit). */
+    /** Done while a send is on its way (what arrives meanwhile: a delete). */
     private volatile Runnable whileSending = () -> { };
+    /** Done while it's checked whether it went anyway. */
+    private volatile Runnable whileChecking = () -> { };
     /** Sends our server refuses before it takes one. */
     private final AtomicInteger refusals = new AtomicInteger();
     private final AtomicLong wall = new AtomicLong(1_000);
@@ -58,9 +58,10 @@ class SendAgainTest {
 
             @Override public void redact(String chatId, String eventId) { redacted.add(eventId); }
 
-            @Override public @Nullable String wentAnyway(String chatId, String eventId, String body) { return wentAnyway.get(); }
-
-            @Override public void sendEdit(String chatId, String eventId, String text) { edits.add(eventId + ": " + text); }
+            @Override public @Nullable String wentAnyway(String chatId, String eventId, String body) {
+                whileChecking.run();
+                return wentAnyway.get();
+            }
 
             @Override public void gaveUp(String chatId, String eventId, boolean loggedOut) {
                 gaveUp.add(eventId + (loggedOut ? " logged out" : " no connection"));
@@ -181,21 +182,6 @@ class SendAgainTest {
         assertFalse(again.goesAgain("$m", NETWORK));
     }
 
-    /** Edited while it waited: the edit is what goes. */
-    @Test
-    void oneEditedWhileItWaitsGoesAsEdited() throws Exception {
-        AtomicBoolean connected = new AtomicBoolean();
-        again.ready(chat -> connected.get());
-        send("$m");
-        again.sendAgainWhenReady("$m", NETWORK).get();
-        assertTrue(again.edited("$m", "hola, ¿qué tal?", c -> c.put("body", "hola, ¿qué tal?")), "it was waiting: the edit goes with it");
-        connected.set(true);
-        again.bridgesChanged();
-        assertEquals(List.of("hola, ¿qué tal? as txn1"), sent);
-        assertFalse(again.edited("$unknown", "x", c -> c), "nothing waits for it: the edit goes as an edit");
-        assertTrue(edits.isEmpty(), "what went already says it");
-    }
-
     /** An hour on by the wall clock (a night asleep counts), it's no longer what the person meant to say now. */
     @Test
     void anHourWithoutTheBridgeFailsItForGood() throws Exception {
@@ -257,49 +243,6 @@ class SendAgainTest {
         assertTrue(sent.isEmpty());
     }
 
-    /**
-     * Edited while it waited, but the network had the first one after all (the bridge brought it back saying the first
-     * text): no second message; the copy the network has gets the edit.
-     */
-    @Test
-    void anEditOfOneThatWentAnywayGoesAsAnEditOfWhatTheNetworkHas() throws Exception {
-        AtomicBoolean connected = new AtomicBoolean();
-        again.ready(chat -> connected.get());
-        send("$m");
-        again.sendAgainWhenReady("$m", NETWORK).get();
-        again.edited("$m", "hola, ¿qué tal?", c -> c.put("body", "hola, ¿qué tal?"));
-        wentAnyway.set("$back");
-        connected.set(true);
-        again.bridgesChanged();
-        assertTrue(sent.isEmpty());
-        assertEquals(List.of("$back: hola, ¿qué tal?"), edits);
-        assertEquals(List.of("$m"), redacted);
-    }
-
-    /** The network had the very event (its success heard late): it stays, edited, never redacted. */
-    @Test
-    void theEventItselfThatWentIsKeptAndEdited() throws Exception {
-        send("$m");
-        again.ready(chat -> false);
-        again.sendAgainWhenReady("$m", NETWORK).get();
-        again.edited("$m", "editado", c -> c.put("body", "editado"));
-        wentAnyway.set("$m");
-        again.ready(chat -> true);
-        again.bridgesChanged();
-        assertEquals(List.of("$m: editado"), edits);
-        assertTrue(redacted.isEmpty(), "the network's own copy is never taken away");
-    }
-
-    /** An edit arriving while it's being sent waits for it, then goes as an edit of what was sent. */
-    @Test
-    void anEditWhileItsBeingSentGoesAsAnEditOfWhatWent() throws Exception {
-        send("$m");
-        whileSending = () -> again.edited("$m", "editado", c -> c.put("body", "editado"));
-        again.sendAgainWhenReady("$m", NETWORK).get();
-        assertEquals(List.of("hola as txn1"), sent);
-        assertEquals(List.of("$again1: editado"), edits);
-    }
-
     /** Deleted while it's being sent: what went is taken back too. */
     @Test
     void deletedWhileItsBeingSentTakesBackWhatWent() throws Exception {
@@ -318,5 +261,26 @@ class SendAgainTest {
         again.sendAgainWhenReady("$m", NETWORK).get();
         assertTrue(sent.isEmpty());
         assertFalse(again.goesAgain("$m", NETWORK));
+    }
+
+    /** The network had the very event (its success heard late): it stays, never redacted. */
+    @Test
+    void theEventItselfThatWentIsKept() throws Exception {
+        send("$m");
+        wentAnyway.set("$m");
+        again.sendAgainWhenReady("$m", NETWORK).get();
+        assertTrue(sent.isEmpty());
+        assertTrue(redacted.isEmpty(), "the network's own copy is never taken away");
+    }
+
+    /** Deleted while it was being checked, and it had gone by itself: that copy is the person's to delete, not taken back here. */
+    @Test
+    void deletedWhileACopyThatWentByItselfIsFoundLeavesThatCopy() throws Exception {
+        send("$m");
+        wentAnyway.set("$back");
+        whileChecking = () -> again.cancel("$m"); // the delete lands as the check runs
+        again.sendAgainWhenReady("$m", NETWORK).get();
+        assertTrue(sent.isEmpty());
+        assertTrue(redacted.isEmpty(), "the copy isn't ours to take back: " + redacted);
     }
 }

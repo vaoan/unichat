@@ -59,17 +59,26 @@ public final class MessageActions {
 
     /** What only mine can have done: an edit, a correction, a deletion. */
     private static void mine(Message m, RoomFeatures f, Instant now, Set<Action> out) {
-        if (!m.isMedia() && f.canEdit(m.timestamp(), now)) {
+        if (editable(m, f, now)) {
             out.add(Action.EDIT);
-            // Corrected and edited by itself, the message box left alone; once the server has it (its id is final).
-            if (onServer(m)) out.add(Action.FIX);
+            // Corrected and edited by itself, the message box left alone.
+            out.add(Action.FIX);
         }
         if (f.canDeleteForEveryone(m.timestamp(), now)) out.add(Action.DELETE_FOR_EVERYONE);
         else if (f.deleteForMe()) out.add(Action.DELETE_FOR_ME);
     }
 
-    /** Not while mine has only its temporary id (sending, failed). */
-    private static boolean onServer(Message m) {
+    /**
+     * Whether a text of mine can be edited: only once it's sent. Not while it's sending, waiting for the connection to go
+     * again or failed (as Telegram and WhatsApp do): an edit would race the try, and the network may already have the
+     * first text (a lost answer), so the edit could land on neither or make it go twice. Delete is what's left.
+     */
+    static boolean editable(Message m, RoomFeatures f, Instant now) {
+        return !m.isMedia() && onServer(m) && f.canEdit(m.timestamp(), now);
+    }
+
+    /** Not while mine has only its temporary id, or waits to go again (sending, failed). */
+    static boolean onServer(Message m) {
         return m.status() != MessageStatus.SENDING && m.status() != MessageStatus.FAILED;
     }
 
