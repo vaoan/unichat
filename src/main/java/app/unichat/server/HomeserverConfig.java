@@ -73,6 +73,10 @@ final class HomeserverConfig {
                 cache_capacity_modifier = 0.5
                 db_cache_capacity_mb = 128.0
                 db_write_buffer_capacity_mb = 32.0
+                # Every column family flushes together (tuwunel-example.toml, v1.9.4: default false). tuwunel opens RocksDB with a
+                # manual WAL flush, and killed after the disk filled it lost writes it had already answered, leaving a room's state
+                # chain broken: https://github.com/matrix-construct/tuwunel/issues/649
+                rocksdb_atomic_flush = true
                 """, str(domain), str(dataDir.resolve("tuwunel").resolve("db").toString()), port,
                 str(registrationToken), str(dataDir.resolve("appservices").toString()));
     }
