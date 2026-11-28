@@ -250,4 +250,27 @@ class WatchdogDiskTest {
         dog.check();
         assertEquals(List.of("tuwunel: the disk has room again", "telegram: the disk has room again"), restarted);
     }
+
+    /** A change of network while the disk is full restarts nothing: a restart can't write either. */
+    @Test
+    void aChangeOfNetworkWithTheDiskFullRestartsNothing() throws Exception {
+        int port = everyoneAnswers.getAddress().getPort();
+        BridgeStates states = new BridgeStates();
+        states.record("telegram", new com.fasterxml.jackson.databind.ObjectMapper().readTree(
+                "{\"state_event\":\"TRANSIENT_DISCONNECT\",\"remote_id\":\"1\"}"), CLOCK - 60_000);
+        java.util.concurrent.atomic.AtomicReference<java.util.Set<String>> here = new java.util.concurrent.atomic.AtomicReference<>(java.util.Set.of("the hotspot's"));
+        java.util.concurrent.atomic.AtomicLong now = new java.util.concurrent.atomic.AtomicLong(CLOCK);
+        Watchdog d = new Watchdog(Map.of("telegram", port), () -> List.of("telegram"), states,
+                (name, why) -> restarted.add(name + ": " + why), paused::add, () -> true, storage);
+        d.addresses(here::get);
+        d.clock(now::get);
+        free = 100L << 20;
+        d.check();
+        here.set(java.util.Set.of("the Wi-Fi's"));
+        now.addAndGet(1_000);
+        d.check();
+        now.addAndGet(Watchdog.NETWORK_GRACE_MS);
+        d.check();
+        assertEquals(List.of(), restarted);
+    }
 }

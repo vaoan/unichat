@@ -51,6 +51,16 @@ final class Watchdog {
     static final long COOLDOWN_MS = 5 * 60_000;
     static final long MAX_COOLDOWN_MS = 60 * 60_000;
     static final String HOMESERVER = LocalServer.HOMESERVER;
+    /**
+     * After the computer's network changed (the phone's hotspot to the Wi-Fi), a bridge still reconnecting this long
+     * after the change starts over: its connections were on the old network, and mautrix-discord's own reconnecting
+     * waits up to 10 min.
+     */
+    static final long NETWORK_GRACE_MS = 30_000;
+    /** How long after a change of network a bridge still reconnecting is taken as hit by it. */
+    static final long NETWORK_WINDOW_MS = 5 * 60_000;
+    /** A bridge started over for a change of network isn't again for this long: a flapping Wi-Fi changes every minute. */
+    static final long NETWORK_MIN_GAP_MS = COOLDOWN_MS;
 
     /** Sessions a restart can cost (MetaSessions), and bringing back the ones already lost. */
     interface SessionKeeper {
@@ -103,6 +113,12 @@ final class Watchdog {
     private final SessionKeeper keeper;
     private final Storage storage;
     private boolean wasOnline = true;
+    /** This computer's addresses: a change is a change of network ({@link Internet#addresses}); tests set theirs. */
+    private Supplier<Set<String>> addresses = Set::of;
+    private @Nullable Set<String> lastAddresses;
+    private long networkChangedAt = -1;
+    /** Awake time, in milliseconds ({@link BridgeStates#now}); tests set theirs. */
+    private java.util.function.LongSupplier clock = BridgeStates::now;
     private boolean wasLow;
     /** The server is stopped for the disk ({@link Storage#serverStopped}). */
     private volatile boolean holding;
@@ -150,6 +166,10 @@ final class Watchdog {
         this.internet = internet;
         this.keeper = keeper;
     }
+
+    void addresses(Supplier<Set<String>> a) { this.addresses = a; }
+
+    void clock(java.util.function.LongSupplier c) { this.clock = c; }
 
     synchronized void start() {
         if (timer != null) return;
@@ -224,8 +244,14 @@ final class Watchdog {
 
     private void round() {
         try {
-            long now = BridgeStates.now();
+            long now = clock.getAsLong();
             boolean online = internet.getAsBoolean();
+            Set<String> here = addresses.get();
+            // No address at all is no network to compare (between two, or the interfaces unreadable): it's skipped.
+            if (!here.isEmpty()) {
+                if (lastAddresses != null && !here.equals(lastAddresses)) networkChangedAt = now;
+                lastAddresses = here;
+            }
             storage.check();
             Round round = new Round(now, online, online && !wasOnline, storage.low(), !storage.low() && wasLow, storage.failing());
             wasOnline = online;
@@ -281,6 +307,28 @@ final class Watchdog {
         pause.accept(names);
     }
 
+    /**
+     * Things that happen once (the internet, the network or room on the disk back): no waiting after the last restart.
+     * Never the homeserver but for room back, and nothing while the disk is low or the server held.
+     */
+    private @Nullable String once(String name, Health h, @Nullable Long last, Round round) {
+        if (round.roomBack()) return "the disk has room again";
+        if (name.equals(HOMESERVER) || keeper.fragile(name) || round.low() || holding) return null;
+        if (round.internetBack()) return "internet is back";
+        return round.online() && hitByTheNetworkChange(h, last, round.now()) ? "the network changed" : null;
+    }
+
+    /**
+     * Still reconnecting a while after the network changed (the grace counts from the change), and not started over
+     * since, nor within the gap for this. A move on IPv6 alone, or to a network handing out the same address, goes
+     * unnoticed ({@link Internet#addresses}); the other rounds still catch it.
+     */
+    private boolean hitByTheNetworkChange(Health h, @Nullable Long last, long now) {
+        long changed = networkChangedAt;
+        return changed >= 0 && now - changed >= NETWORK_GRACE_MS && now - changed <= NETWORK_WINDOW_MS
+                && h.troubledSince() >= 0 && (last == null || (last < changed && now - last >= NETWORK_MIN_GAP_MS));
+    }
+
     /** One process this round: probed, and started over when it should be. */
     private void checkProcess(String name, int port, Round round) throws InterruptedException {
         long now = round.now();
@@ -289,11 +337,9 @@ final class Watchdog {
         boolean bridge = !name.equals(HOMESERVER);
         Health h = bridge ? new Health(f, states.troubledSince(name), states.dropsWithin(name, FLAP_WINDOW_MS, now))
                 : new Health(f, -1, 0);
-        // Things that happen once (the internet or room on the disk back): no waiting after the last restart.
-        String once = round.roomBack() ? "the disk has room again"
-                : round.internetBack() && bridge && !keeper.fragile(name) ? "internet is back" : null;
-        String why = once != null ? once : why(name, h, round);
         Long last = lastRestart.get(name);
+        String once = once(name, h, last, round);
+        String why = once != null ? once : why(name, h, round);
         int row = inARow.getOrDefault(name, 0);
         // Once, or a long quiet run since the last restart: the next one starts with a short wait again.
         if (once != null || (last != null && why == null && now - last > MAX_COOLDOWN_MS)) {

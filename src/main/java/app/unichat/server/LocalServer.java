@@ -103,12 +103,17 @@ public final class LocalServer {
         supervisor.stopLast(HOMESERVER);
     }
 
-    /** The watchdog's restarts and pauses go through the supervisor's grace: asked to end, killed only if it hangs. */
+    /**
+     * The watchdog's restarts and pauses go through the supervisor's grace: asked to end, killed only if it hangs. It
+     * watches the computer's addresses too, to start over a bridge a change of network left reconnecting.
+     */
     static Watchdog watchdog(Supervisor supervisor, java.util.Map<String, Integer> ports, java.util.function.Supplier<Iterable<String>> watched,
                              BridgeStates states, java.util.function.BooleanSupplier internet, Watchdog.SessionKeeper keeper,
                              app.unichat.support.Storage storage) {
-        return new Watchdog(ports, watched, states, (name, why) -> supervisor.restart(name), supervisor::pauseAll, internet,
+        Watchdog w = new Watchdog(ports, watched, states, (name, why) -> supervisor.restart(name), supervisor::pauseAll, internet,
                 keeper, storage);
+        w.addresses(Internet::addresses);
+        return w;
     }
 
     /**
