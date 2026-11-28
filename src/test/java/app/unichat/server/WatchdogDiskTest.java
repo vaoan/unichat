@@ -186,6 +186,30 @@ class WatchdogDiskTest {
         assertEquals(1, tookIt.get(), "the round went on once the stopper let go");
     }
 
+    /**
+     * A logout or quit while the server was still starting left a watchdog running (the start ended by starting it), and a
+     * round still going after its stop's wait could hold the server for the disk again. Stopped, it starts nothing and
+     * holds nothing, until started again.
+     */
+    @Test
+    void stoppedItHoldsNothingAndALaterStartBeginsItAgain() {
+        dog.stop();
+        free = Storage.LOW_BYTES - 1;
+        dog.check();
+        assertEquals(List.of(), paused);
+        assertFalse(storage.serverStopped());
+        dog.cancel();
+        assertFalse(dog.started());
+        dog.start();
+        try {
+            assertTrue(dog.started());
+            dog.check();
+            assertTrue(storage.serverStopped(), "started again, it watches again");
+        } finally {
+            dog.stop();
+        }
+    }
+
     /** Held for the disk, no session is brought back: that would start a bridge the round has just stopped. */
     @Test
     void whileHeldTheSessionKeeperWaits() {

@@ -191,27 +191,39 @@ class AudioUiTest {
         AudioPlayback audio = view.audio();
         await(() -> view.lookup(".timeline .audio-toggle") != null, "the voice note shows its player");
         FxWait.settled(); // the timeline done drawing, so the button pressed is the one that stays
+        // Paused the moment it plays: the demo note lasts 2 s, and pausing a while after "plays" (a screenshot of the
+        // window in between) found it over on a loaded machine, so "paused" never came (a full run, 2026-11-28).
+        // Paused, it must still be there after changing chats, and the bar must start it again.
+        java.util.concurrent.atomic.AtomicBoolean once = new java.util.concurrent.atomic.AtomicBoolean();
+        Runnable pauseWhenItPlays = () -> {
+            if (audio.state() == AudioPlayback.State.PLAYING && once.compareAndSet(false, true)) audio.pause();
+        };
+        FxWait.onFx(() -> audio.addListener(pauseWhenItPlays));
         FxWait.onFx(() -> ((Button) view.lookup(".timeline .audio-toggle")).fire());
-        await(() -> audio.state() == AudioPlayback.State.PLAYING, "plays");
+        await(() -> once.get() && audio.state() != AudioPlayback.State.PLAYING, "plays, then pauses");
+        FxWait.onFx(() -> audio.removeListener(pauseWhenItPlays));
+        assertEquals(AudioPlayback.State.PAUSED, fx(audio::state));
         assertEquals("!family:demo", fx(() -> Present.of(audio.chat()).id()));
         FxWait.onFx(() -> {
             javax.imageio.ImageIO.write(javafx.embed.swing.SwingFXUtils.fromFXImage(view.getScene().snapshot(null), null), "png",
                     Path.of(System.getProperty("java.io.tmpdir"), "unichat-audio-window.png").toFile());
         });
-
-        // Paused first: the demo note lasts 2 s, so "still playing" after changing chats depended on how loaded the
-        // machine was (it failed in a full run). Paused, it must still be there, and the bar must start it again.
-        FxWait.onFx(audio::pause);
-        await(() -> audio.state() == AudioPlayback.State.PAUSED, "paused");
         FxWait.onFx(() -> view.openChatId("!andres:demo"));
         FxWait.settled(); // the other chat fully shown
         assertEquals(AudioPlayback.State.PAUSED, fx(audio::state), "changing chats doesn't stop it");
         assertEquals("!family:demo", fx(() -> Present.of(audio.chat()).id()));
         Node bar = fx(() -> view.lookup(".audio-bar"));
         assertTrue(fx(bar::isVisible));
+        // Seen playing by a listener: the rest of a 2 s note may be over before a look at it comes.
+        java.util.concurrent.atomic.AtomicBoolean playedAgain = new java.util.concurrent.atomic.AtomicBoolean();
+        Runnable seen = () -> {
+            if (audio.state() == AudioPlayback.State.PLAYING) playedAgain.set(true);
+        };
+        FxWait.onFx(() -> audio.addListener(seen));
         FxWait.onFx(() -> ((Button) bar.lookup(".audio-toggle")).fire());
-        await(() -> audio.state() == AudioPlayback.State.PLAYING, "the bar controls it from the other chat");
+        await(playedAgain::get, "the bar controls it from the other chat");
         FxWait.onFx(() -> {
+            audio.removeListener(seen);
             audio.stop();
             stage[0].close();
             svc.stop();

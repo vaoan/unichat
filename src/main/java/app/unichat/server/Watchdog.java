@@ -106,6 +106,8 @@ final class Watchdog {
     private boolean wasLow;
     /** The server is stopped for the disk ({@link Storage#serverStopped}). */
     private volatile boolean holding;
+    /** Stopped: a round still going (its wait for it ran out) holds nothing for the disk after it. */
+    private volatile boolean stopped;
     private final Map<String, Integer> failures = new HashMap<>();
     private final Map<String, Long> lastRestart = new HashMap<>();
     private final Map<String, Integer> inARow = new HashMap<>();
@@ -151,6 +153,7 @@ final class Watchdog {
 
     synchronized void start() {
         if (timer != null) return;
+        stopped = false;
         timer = Executors.newSingleThreadScheduledExecutor(r -> {
             Thread t = new Thread(r, "watchdog");
             t.setDaemon(true);
@@ -164,10 +167,7 @@ final class Watchdog {
      * restarting one meanwhile would leave it running). The server held for the disk is no longer said to be.
      */
     void stop() {
-        synchronized (this) {
-            if (timer != null) timer.shutdownNow();
-            timer = null;
-        }
+        cancel();
         // Not holding this watchdog: the shutdown hook stops it too, and must not wait for a quit that waits here.
         boolean over = false;
         try {
@@ -181,6 +181,21 @@ final class Watchdog {
             holding = false;
         } finally {
             if (over) rounds.unlock();
+        }
+    }
+
+    /** No more rounds, without waiting for one in progress: safe while holding any lock. */
+    void cancel() {
+        stopped = true;
+        synchronized (this) {
+            if (timer != null) timer.shutdownNow();
+            timer = null;
+        }
+    }
+
+    boolean started() {
+        synchronized (this) {
+            return timer != null;
         }
     }
 
@@ -217,6 +232,7 @@ final class Watchdog {
             wasLow = round.low();
             List<String> names = homeserverFirst(running.get());
             if (round.low()) {
+                if (stopped) return;
                 hold(names);
             } else {
                 if (holding) storage.serverStopped(false); // started again below, the homeserver first
@@ -256,6 +272,7 @@ final class Watchdog {
      */
     private void hold(List<String> names) {
         for (String name : names) failures.put(name, 0);
+        if (stopped) return;
         if (!holding) {
             System.err.println("Watchdog: stopping the server (" + (storage.free() >> 20) + " MB free on the disk)");
             holding = true;

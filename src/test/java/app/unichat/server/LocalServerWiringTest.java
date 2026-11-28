@@ -104,7 +104,8 @@ final class LocalServerWiringTest {
         assertDoesNotThrow(() -> LocalServer.refuseOnLowDisk(storage));
         free.set(Storage.LOW_BYTES - 1);
         storage.check();
-        IOException refused = assertThrows(IOException.class, () -> LocalServer.refuseOnLowDisk(storage));
+        // A refusal: "Load older chats" and Telegram's keys show it as it is (OlderChatLoaderTest, NetworksPageTest).
+        IOException refused = assertThrows(app.unichat.bridge.BridgeRefused.class, () -> LocalServer.refuseOnLowDisk(storage));
         assertEquals(Storage.signInRefusedText(storage.free()), refused.getMessage());
         assertTrue(String.valueOf(refused.getMessage()).contains("iniciar sesión"), "not that the server stopped: it may never have started");
     }

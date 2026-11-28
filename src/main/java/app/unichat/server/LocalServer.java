@@ -59,8 +59,8 @@ public final class LocalServer {
     private final HttpClient http = HttpClient.newBuilder().connectTimeout(Duration.ofSeconds(5)).build();
     /** Set under the lock; the watchdog reads it without it (watched()). */
     private volatile boolean running;
-    /** A stop has begun: what the watchdog's round would start (a session brought back) gives up instead of waiting for the lock. */
-    private volatile boolean stopping;
+    /** A stop waits for the watchdog without this server's lock, and what a round would start gives up once it began. */
+    private final StopGate gate = new StopGate(this);
     /** Live connection state of every bridge account, reported by the bridges themselves. */
     private final BridgeStates states = new BridgeStates();
     private final StatusEndpoint statusEndpoint = new StatusEndpoint(states, this::asToken);
@@ -116,7 +116,8 @@ public final class LocalServer {
      * stop again.
      */
     static void refuseOnLowDisk(app.unichat.support.Storage storage) throws IOException {
-        if (storage.low()) throw new IOException(app.unichat.support.Storage.signInRefusedText(storage.free()));
+        // Refused in the person's words: whoever asked (the sign-in, "Load older chats", Telegram's keys) shows it as it is.
+        if (storage.low()) throw new app.unichat.bridge.BridgeRefused(app.unichat.support.Storage.signInRefusedText(storage.free()));
     }
 
     /** Null on systems the native stack doesn't support (Intel Mac, Linux). */
@@ -135,10 +136,9 @@ public final class LocalServer {
 
     /** From the watchdog's round (MetaSessions): a stop begun meanwhile wins, before and after the lock. */
     private void restoreSession(String bridge) {
-        if (stopping) return;
-        synchronized (this) {
+        gate.unlessStopping(() -> {
             try {
-                if (stopping || !running || !bridges.mayRestart(bridge)) return;
+                if (!running || !bridges.mayRestart(bridge)) return;
                 supervisor.stop(bridge);
                 metaSessions.restore(bridge);
                 states.restarting(bridge, BridgeStates.now());
@@ -146,7 +146,7 @@ public final class LocalServer {
             } catch (IOException e) {
                 System.err.println("Could not restart " + bridge + " with its session: " + e.getClass().getSimpleName());
             }
-        }
+        });
     }
 
     /** The processes that should be up: the server and the bridges meant to run. */
@@ -197,7 +197,7 @@ public final class LocalServer {
      * time. Blocking (call off the FX thread); {@code progress} gets short status lines for the person (I18n).
      */
     public synchronized void ensureRunning(Consumer<String> progress) throws IOException, InterruptedException {
-        stopping = false;
+        gate.open();
         Properties secrets = secretsFile.load();
         if (!running) supervisor.reapOrphans();
         Files.createDirectories(dir.resolve("appservices"));
@@ -214,6 +214,8 @@ public final class LocalServer {
         if (!supervisor.isRunning(HOMESERVER)) startHomeserver(progress);
         ensureAccount(secrets);
         bridges.launch();
+        // Stopped meanwhile (a logout or quit waited for this lock): nothing to watch, and no watchdog left behind.
+        if (gate.stopping()) return;
         running = true;
         watchdog.start();
     }
@@ -294,14 +296,16 @@ public final class LocalServer {
      * stop holding it while waiting for the round never ended (nor the shutdown hook behind it).
      */
     public void stop() {
-        stopping = true;
-        Thread waiting = reconfiguring;
-        if (waiting != null) waiting.interrupt();
-        watchdog.stop();
-        stopAll();
+        gate.stop(() -> {
+            Thread waiting = reconfiguring;
+            if (waiting != null) waiting.interrupt();
+            watchdog.stop();
+        }, this::stopAll);
     }
 
-    private synchronized void stopAll() {
+    /** Holding the lock ({@link StopGate#stop}); a watchdog a start still going had begun meanwhile is cancelled too. */
+    private void stopAll() {
+        watchdog.cancel();
         supervisor.stopAll();
         statusEndpoint.stop();
         running = false;

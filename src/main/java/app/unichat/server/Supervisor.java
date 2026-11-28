@@ -241,8 +241,7 @@ public final class Supervisor {
             pump.start();
             // Handled on a thread of its own: inline (a process already gone) it could start the next one inside this
             // launch, whose handling this line would then overwrite with the old one's.
-            CompletableFuture<Void> exit = p.onExit().thenRunAsync(() -> onExit(this, p));
-            if (process == p) handled = exit;
+            handled = p.onExit().thenRunAsync(() -> onExit(this, p));
             return true;
         }
     }
