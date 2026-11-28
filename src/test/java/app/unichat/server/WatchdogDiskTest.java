@@ -251,7 +251,10 @@ class WatchdogDiskTest {
         assertEquals(List.of("tuwunel: the disk has room again", "telegram: the disk has room again"), restarted);
     }
 
-    /** A change of network while the disk is full restarts nothing: a restart can't write either. */
+    /**
+     * A change of network while the disk is full restarts nothing: a restart can't write either. With room again the
+     * one restart is for the disk, and the change of network adds none after it.
+     */
     @Test
     void aChangeOfNetworkWithTheDiskFullRestartsNothing() throws Exception {
         int port = everyoneAnswers.getAddress().getPort();
@@ -264,7 +267,7 @@ class WatchdogDiskTest {
                 (name, why) -> restarted.add(name + ": " + why), paused::add, () -> true, storage);
         d.addresses(here::get);
         d.clock(now::get);
-        free = 100L << 20;
+        free = 100L << 20; // NOPMD: UnusedAssignment, read by the fake the next step reaches
         d.check();
         here.set(java.util.Set.of("the Wi-Fi's"));
         now.addAndGet(1_000);
@@ -272,5 +275,10 @@ class WatchdogDiskTest {
         now.addAndGet(Watchdog.NETWORK_GRACE_MS);
         d.check();
         assertEquals(List.of(), restarted);
+        free = 5L << 30;
+        d.check();
+        now.addAndGet(Watchdog.NETWORK_GRACE_MS);
+        d.check();
+        assertEquals(List.of("telegram: the disk has room again"), restarted);
     }
 }

@@ -34,13 +34,18 @@ final class Internet {
             for (NetworkInterface n : Collections.list(all)) {
                 if (!n.isUp() || n.isLoopback()) continue;
                 for (InetAddress a : Collections.list(n.getInetAddresses())) {
-                    if (a instanceof java.net.Inet4Address && !a.isLinkLocalAddress()) out.add(a.getHostAddress());
+                    if (says(a)) out.add(a.getHostAddress());
                 }
             }
         } catch (IOException e) {
             return Set.of();
         }
         return out;
+    }
+
+    /** Whether {@code a} says which network this computer is on: IPv4, neither loopback nor link-local. */
+    static boolean says(InetAddress a) {
+        return a instanceof java.net.Inet4Address && !a.isLinkLocalAddress() && !a.isLoopbackAddress();
     }
 
     @SuppressFBWarnings(value = "UNENCRYPTED_SOCKET", justification = "only connects to port 443 of a known site to see whether the internet is there, and closes; nothing is sent")

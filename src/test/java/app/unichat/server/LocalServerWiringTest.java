@@ -17,6 +17,7 @@ import java.nio.file.Path;
 import java.time.Duration;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 import java.util.concurrent.CopyOnWriteArrayList;
 
 import static org.junit.jupiter.api.Assertions.assertDoesNotThrow;
@@ -81,7 +82,7 @@ final class LocalServerWiringTest {
         }
         for (String name : List.of(LocalServer.HOMESERVER, "telegram")) changes.until(() -> contains(dir.resolve(name + ".log"), "started"));
         Watchdog dog = LocalServer.watchdog(sup, Map.of(LocalServer.HOMESERVER, nobody, "telegram", nobody),
-                () -> List.of("telegram", LocalServer.HOMESERVER), new BridgeStates(), () -> true,
+                () -> List.of("telegram", LocalServer.HOMESERVER), new BridgeStates(), () -> true, Set::of,
                 new Watchdog.SessionKeeper() {
                     @Override public boolean fragile(String bridge) { return false; }
                     @Override public boolean safeToRestart(String bridge) { return true; }
@@ -116,5 +117,18 @@ final class LocalServerWiringTest {
         } catch (IOException e) {
             return false;
         }
+    }
+
+    /** The watchdog reads the computer's addresses as it's given them: a change of network is what it notices. */
+    @Test
+    void theWatchdogIsHandedTheComputersAddresses() {
+        Set<String> wifi = Set.of("the Wi-Fi's");
+        Watchdog dog = LocalServer.watchdog(sup, Map.of(), List::of, new BridgeStates(), () -> true, () -> wifi,
+                new Watchdog.SessionKeeper() {
+                    @Override public boolean fragile(String bridge) { return false; }
+                    @Override public boolean safeToRestart(String bridge) { return true; }
+                    @Override public void tick(boolean online, long now) { /* nothing here */ }
+                }, storage);
+        assertEquals(wifi, dog.addressesNow());
     }
 }

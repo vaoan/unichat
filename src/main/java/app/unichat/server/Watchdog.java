@@ -169,6 +169,9 @@ final class Watchdog {
 
     void addresses(Supplier<Set<String>> a) { this.addresses = a; }
 
+    /** The computer's addresses as this watchdog reads them (the wiring's test). */
+    Set<String> addressesNow() { return addresses.get(); }
+
     void clock(java.util.function.LongSupplier c) { this.clock = c; }
 
     synchronized void start() {
@@ -309,7 +312,8 @@ final class Watchdog {
 
     /**
      * Things that happen once (the internet, the network or room on the disk back): no waiting after the last restart.
-     * Never the homeserver but for room back, and nothing while the disk is low or the server held.
+     * Never the homeserver but for room back. While the disk is low the rounds don't get here at all (they hold the
+     * server); the low and held checks only keep a change of network from counting if that ever changes.
      */
     private @Nullable String once(String name, Health h, @Nullable Long last, Round round) {
         if (round.roomBack()) return "the disk has room again";

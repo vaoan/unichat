@@ -201,4 +201,22 @@ class WatchdogInternetTest {
         org.junit.jupiter.api.Assertions.assertFalse(mine.contains(InetAddress.getLoopbackAddress().getHostAddress()), mine.toString());
         org.junit.jupiter.api.Assertions.assertTrue(mine.stream().noneMatch(a -> a.contains(":")), "IPv4 only: " + mine);
     }
+
+    /** Only an address that says which network this is counts: IPv4, not loopback, not link-local (no DHCP answer yet). */
+    @Test
+    void onlyAnAddressThatSaysWhichNetworkCounts() throws Exception {
+        org.junit.jupiter.api.Assertions.assertTrue(Internet.says(ip(192, 168, 2, 30)));
+        org.junit.jupiter.api.Assertions.assertTrue(Internet.says(ip(172, 20, 10, 2)));
+        org.junit.jupiter.api.Assertions.assertFalse(Internet.says(ip(169, 254, 12, 7)), "link-local");
+        org.junit.jupiter.api.Assertions.assertFalse(Internet.says(ip(127, 0, 0, 1)), "loopback");
+        byte[] v6 = new byte[16];
+        v6[0] = (byte) 0xfe;
+        v6[1] = (byte) 0x80;
+        v6[15] = 1;
+        org.junit.jupiter.api.Assertions.assertFalse(Internet.says(InetAddress.getByAddress(v6)), "IPv6");
+    }
+
+    private static InetAddress ip(int a, int b, int c, int d) throws java.net.UnknownHostException {
+        return InetAddress.getByAddress(new byte[] {(byte) a, (byte) b, (byte) c, (byte) d});
+    }
 }
