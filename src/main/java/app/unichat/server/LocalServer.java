@@ -330,15 +330,15 @@ public final class LocalServer {
         Path hs = dir.resolve("tuwunel");
         List<String> command = new ArrayList<>(List.of(store.path("tuwunel").toString(), "-c", hs.resolve("tuwunel.toml").toString()));
         // Old Discord attachments go before the bridge starts (it must not be using its database meanwhile).
+        List<String> oldDiscord = List.of();
         if (!supervisor.isRunning("discord")) {
             int days = Settings.get().discordMediaDays();
             List<String> old = MediaPrune.takeOldDiscordAttachments(BridgeConfig.database(dir.resolve("discord"), "discord"),
                     days == 0 ? null : Duration.ofDays(days), java.time.Instant.now());
-            if (!old.isEmpty()) {
-                System.err.println("Discord: deleting " + old.size() + " old attachments");
-                command.addAll(List.of("--execute", MediaPrune.command(old)));
-            }
+            if (!old.isEmpty()) System.err.println("Discord: deleting " + old.size() + " old attachments");
+            oldDiscord = old;
         }
+        command.addAll(MediaPrune.executeArguments(oldDiscord));
         supervisor.start(HOMESERVER, hs, command, hs.resolve("tuwunel.log"));
         long end = System.currentTimeMillis() + 90_000;
         while (System.currentTimeMillis() < end) {
