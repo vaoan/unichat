@@ -126,11 +126,12 @@ public final class Cloud {
     }
 
     /**
-     * What came into the vault from the plain copies here (how many files, and when the last did), and the computers still
-     * sending plain, each machine with its computer's name in the vault ("" for one that has none there).
+     * What came into the vault from the plain copies here (how many files, and when the last did), the computers still
+     * sending plain, each machine with its computer's name in the vault ("" for one that has none there), and the plain
+     * files of parts only the vault carries (their paths in the account: never used, the person's to delete).
      */
-    public record Moving(int files, @Nullable Instant at, Map<String, String> strays) {
-        static final Moving NONE = new Moving(0, null, Map.of());
+    public record Moving(int files, @Nullable Instant at, Map<String, String> strays, List<String> planted) {
+        static final Moving NONE = new Moving(0, null, Map.of(), List.of());
 
         /** A stray's name to show: its computer's in the vault, "" when unknown. */
         public String strayName(String machine) {
@@ -355,7 +356,6 @@ public final class Cloud {
      */
     private Status round() {
         CloudAccount a = account.get();
-        vaultParts.unlessHeld(); // disconnected, or the vault gone last round: nothing of it stays here
         if (a == null) return publish(Status.OFF);
         Storage dav = a.storage();
         Instant now = Instant.now();
@@ -542,7 +542,7 @@ public final class Cloud {
                 r = VaultMove.run(dav, sealed, vaultId, now);
             }
             Map<String, String> strays = r.strays().isEmpty() ? Map.of() : VaultMove.names(dav, r.strays());
-            moving = new Moving(moving.files() + r.moved().size(), r.moved().isEmpty() ? moving.at() : now, strays);
+            moving = new Moving(moving.files() + r.moved().size(), r.moved().isEmpty() ? moving.at() : now, strays, r.planted());
             return r.error();
         } catch (IOException e) {
             return Errors.message(e);
@@ -738,8 +738,12 @@ public final class Cloud {
         if (now != was[0]) told();
     }
 
-    /** {@code s} told, after a round or as one goes (the listeners told each time, even of the same). */
+    /**
+     * A round's end told (the listeners told each time, even of the same); without a hold on the vault now (disconnected,
+     * or found turned off this round) nothing of it stays here.
+     */
     private Status publish(Status s) {
+        vaultParts.unlessHeld();
         status.set(s);
         told();
         return s;

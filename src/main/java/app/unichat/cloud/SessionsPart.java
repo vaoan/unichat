@@ -72,7 +72,7 @@ final class SessionsPart {
     void roundDone() {
         List<SharedSession> live;
         synchronized (this) {
-            live = load().entries().values().stream().filter(s -> !s.gone()).toList();
+            live = load().entries().values().stream().map(Entry::session).filter(s -> !s.gone()).toList();
             if (live.equals(told)) return;
             told = live;
         }
@@ -95,27 +95,49 @@ final class SessionsPart {
     }
 
     /**
-     * Per key, the later {@code at}; at the same time a removal, then the greater values' hash, so two computers always
-     * agree. Keys only one side has are kept. Pure.
+     * One entry of the part, and since when its login was signed in on the computer that sent it ({@code since}): kept
+     * through renewals of its values, so a removal is never undone by values renewed on a computer that had signed in
+     * before it. A removal's {@code since} is its {@code at}.
      */
-    static Map<String, SharedSession> merge(Map<String, SharedSession> mine, Map<String, SharedSession> theirs) {
-        Map<String, SharedSession> out = new TreeMap<>(mine);
+    record Entry(SharedSession session, Instant since) {
+        static Entry gone(String key, Instant at) {
+            return new Entry(SharedSession.gone(bridgeOf(key), accountOf(key), at), at);
+        }
+    }
+
+    /**
+     * Per key, the later of the two: a removal beats an entry signed in before it ({@code since} not after its {@code at}),
+     * and loses only to one signed in after it; between entries, or between removals, the later {@code at}, then the
+     * greater values' hash, so two computers always agree; two entries with the same values are signed in since the
+     * earlier one. Keys only one side has are kept. Pure.
+     */
+    static Map<String, Entry> merge(Map<String, Entry> mine, Map<String, Entry> theirs) {
+        Map<String, Entry> out = new TreeMap<>(mine);
         theirs.forEach((k, t) -> out.merge(k, t, SessionsPart::later));
         return out;
     }
 
-    private static SharedSession later(SharedSession a, SharedSession b) {
-        int at = a.at().compareTo(b.at());
-        if (at != 0) return at > 0 ? a : b;
-        if (a.gone() != b.gone()) return a.gone() ? a : b;
-        return a.valuesHash().compareTo(b.valuesHash()) >= 0 ? a : b;
+    private static Entry later(Entry a, Entry b) {
+        if (a.session().gone() != b.session().gone()) {
+            Entry gone = a.session().gone() ? a : b;
+            Entry live = gone == a ? b : a;
+            return live.since().isAfter(gone.session().at()) ? live : gone;
+        }
+        int at = a.session().at().compareTo(b.session().at());
+        int values = a.session().valuesHash().compareTo(b.session().valuesHash());
+        Entry later = at > 0 || (at == 0 && values >= 0) ? a : b;
+        if (values != 0 || later.session().gone()) return later;
+        // The same values are the same sign-in, wherever it was read: signed in since the earlier of the two.
+        Instant since = a.since().isBefore(b.since()) ? a.since() : b.since();
+        return new Entry(later.session(), since);
     }
 
     /**
      * This computer's version, from what its bridges hold now: a bridge that couldn't be read leaves its keys as they
      * were; a key buried here is skipped while signed in, and let go once signed out; values read anew (not as last
-     * read here) are stored at {@code now}; a login without values keeps the last that worked; a key held at the last
-     * read and gone now, its bridge read, is a removal.
+     * read here) are stored at {@code now}, signed in since this computer first read the login (or since the vault's
+     * entry it was signed in with); a login without values keeps the last that worked; a key held at the last read and
+     * gone now, its bridge read, is a removal.
      */
     @SuppressFBWarnings(value = "UNSAFE_HASH_EQUALS", justification = "this computer's own logins against what its bridge last gave, to tell whether they changed: nobody outside times it")
     private synchronized Bundle local(Instant now) {
@@ -126,8 +148,9 @@ final class SessionsPart {
             Settings.get().set(BASE, null);
             part.unseen();
         }
-        Map<String, SharedSession> entries = new TreeMap<>(kept.entries());
+        Map<String, Entry> entries = new TreeMap<>(kept.entries());
         Map<String, String> lastRead = new TreeMap<>(kept.read());
+        Map<String, Instant> since = new TreeMap<>(kept.since());
         Set<String> buried = keys(BURIED);
         Set<String> present = new TreeSet<>();
         for (List<SharedSession> logins : bridges.values()) {
@@ -137,8 +160,11 @@ final class SessionsPart {
                 if (buried.contains(k) || s.fields().isEmpty()) continue; // buried, or not working: as stored
                 String hash = s.valuesHash();
                 if (hash.equals(lastRead.get(k))) continue;
+                Instant signedIn = since.get(k);
+                if (signedIn == null || !lastRead.containsKey(k)) signedIn = firstRead(entries.get(k), hash, now);
                 lastRead.put(k, hash);
-                entries.put(k, new SharedSession(s.bridge(), s.account(), now, false, s.fields()));
+                since.put(k, signedIn);
+                entries.put(k, new Entry(new SharedSession(s.bridge(), s.account(), now, false, s.fields()), signedIn));
             }
         }
         for (String k : keys(HERE)) {
@@ -146,26 +172,44 @@ final class SessionsPart {
                 present.add(k); // not read: held as it was
             } else if (!present.contains(k)) {
                 lastRead.remove(k);
-                SharedSession was = entries.get(k);
-                if (was == null || !was.gone()) entries.put(k, SharedSession.gone(bridgeOf(k), k.substring(k.indexOf('/') + 1), now));
+                since.remove(k);
+                Entry was = entries.get(k);
+                if (was == null || !was.session().gone()) entries.put(k, Entry.gone(k, now));
             }
         }
         buried.removeIf(k -> bridges.containsKey(bridgeOf(k)) && !present.contains(k));
-        save(new Kept(entries, lastRead, true), kept);
+        save(new Kept(entries, lastRead, since, true), kept);
         setKeys(HERE, present);
         setKeys(BURIED, buried);
-        return bundle(Cloud.machine(), now, entries.values());
+        return bundleOf(Cloud.machine(), now, entries);
+    }
+
+    /**
+     * Since when a login read here for the first time was signed in: as old as the vault's live entry when it holds
+     * the same values (this computer was signed in with them), else {@code now}.
+     */
+    @SuppressFBWarnings(value = "UNSAFE_HASH_EQUALS", justification = "the vault's values against this computer's own, to tell whether it was signed in with them: nobody outside times it")
+    private static Instant firstRead(@Nullable Entry vault, String hash, Instant now) {
+        return vault != null && !vault.session().gone() && vault.session().valuesHash().equals(hash) ? vault.since() : now;
     }
 
     /** The account's taken in, merged; whether this computer now holds anything the account lacks. */
     private synchronized boolean adopt(Bundle theirs) {
-        Map<String, SharedSession> account = entries(theirs);
+        Map<String, Entry> account = parsed(theirs);
         Kept kept = load();
-        Map<String, SharedSession> merged = merge(kept.entries(), account);
+        Map<String, Entry> merged = merge(kept.entries(), account);
         Set<String> here = keys(HERE);
         Set<String> buried = keys(BURIED);
-        merged.forEach((k, s) -> { if (s.gone() && here.contains(k)) buried.add(k); });
-        save(new Kept(merged, kept.read(), true), kept);
+        Map<String, Instant> since = new TreeMap<>(kept.since());
+        merged.forEach((k, e) -> {
+            if (e.session().gone() && here.contains(k)) buried.add(k);
+            Instant mine = since.get(k);
+            // Signed in here with values the vault had earlier: as old as them, through every renewal after.
+            if (!e.session().gone() && mine != null && e.since().isBefore(mine) && e.session().valuesHash().equals(kept.read().get(k))) {
+                since.put(k, e.since());
+            }
+        });
+        save(new Kept(merged, kept.read(), since, true), kept);
         setKeys(BURIED, buried);
         return !merged.equals(account);
     }
@@ -183,38 +227,59 @@ final class SessionsPart {
         return BRIDGE.matcher(bridge).matches() && !GOOGLE_MESSAGES.equals(bridge);
     }
 
+    /** A key's bridge ({@link SharedSession#key}: {@code bridge/account}); "" for none. */
     private static String bridgeOf(String key) {
         int slash = key.indexOf('/');
         return slash < 0 ? "" : key.substring(0, slash);
     }
 
-    /** The part as it travels: key → the entry's JSON. */
+    /** A key's account, all after its bridge. */
+    private static String accountOf(String key) {
+        return key.substring(key.indexOf('/') + 1);
+    }
+
+    /** The part as it travels, each entry signed in since its {@code at} (tests: another computer's part). */
     static Bundle bundle(String machine, Instant at, Collection<SharedSession> entries) {
+        Map<String, Entry> out = new TreeMap<>();
+        for (SharedSession s : entries) out.put(s.key(), new Entry(s, s.at()));
+        return bundleOf(machine, at, out);
+    }
+
+    /** The part as it travels: key → the entry's JSON. */
+    private static Bundle bundleOf(String machine, Instant at, Map<String, Entry> entries) {
         Map<String, String> out = new TreeMap<>();
-        for (SharedSession s : entries) out.put(s.key(), entry(s).toString());
+        entries.forEach((k, e) -> out.put(k, entry(e).toString()));
         return Bundle.of(machine, at, out, null);
     }
 
-    /** The entries a bundle holds: only well-formed ones, under their own key, never Google Messages'. */
+    /** The sessions a bundle holds: only well-formed ones, under their own key, never Google Messages'. */
     static Map<String, SharedSession> entries(Bundle b) {
         Map<String, SharedSession> out = new TreeMap<>();
+        parsed(b).forEach((k, e) -> out.put(k, e.session()));
+        return out;
+    }
+
+    private static Map<String, Entry> parsed(Bundle b) {
+        Map<String, Entry> out = new TreeMap<>();
         b.settings().forEach((k, json) -> {
-            SharedSession s = parse(json);
-            if (s != null && s.key().equals(k)) out.put(k, s);
+            Entry e = parse(json);
+            if (e != null && e.session().key().equals(k)) out.put(k, e);
         });
         return out;
     }
 
-    private static ObjectNode entry(SharedSession s) {
+    private static ObjectNode entry(Entry e) {
+        SharedSession s = e.session();
         ObjectNode n = JSON.createObjectNode().put("bridge", s.bridge()).put("account", s.account()).put("at", s.at().toString())
             .put("gone", s.gone());
+        if (!s.gone()) n.put("since", e.since().toString());
         ObjectNode fields = n.putObject("fields");
         new TreeMap<>(s.fields()).forEach(fields::put);
         return n;
     }
 
     /** One entry from the account; null for what isn't one (nothing of it is ever told). */
-    private static @Nullable SharedSession parse(String json) {
+    private static @Nullable Entry parse(String json) {
         try {
             return parse(JSON.readTree(json));
         } catch (IOException | RuntimeException e) {
@@ -222,7 +287,7 @@ final class SessionsPart {
         }
     }
 
-    private static @Nullable SharedSession parse(JsonNode n) {
+    private static @Nullable Entry parse(JsonNode n) {
         if (n == null || !n.path("bridge").isTextual() || !n.path("account").isTextual() || !n.path("at").isTextual()
             || !n.path("gone").isBoolean() || !n.path("fields").isObject()) return null;
         String bridge = n.get("bridge").asText();
@@ -236,34 +301,39 @@ final class SessionsPart {
         boolean gone = n.get("gone").asBoolean();
         if (gone != fields.isEmpty()) return null; // a removal carries no values; a live entry carries some
         try {
-            return new SharedSession(bridge, account, Instant.parse(n.get("at").asText()), gone, fields);
+            Instant at = Instant.parse(n.get("at").asText());
+            // A live entry without a sign-in time is as old as it can be: it never outlives a removal.
+            Instant since = gone ? at : n.path("since").isTextual() ? Instant.parse(n.get("since").asText()) : Instant.EPOCH;
+            return new Entry(new SharedSession(bridge, account, at, gone, fields), since);
         } catch (java.time.format.DateTimeParseException e) {
             return null;
         }
     }
 
     /**
-     * What this computer holds: the part's entries as it last had them, and the values' hash of each login as its bridge
-     * last gave it (so only a change here, never another computer's newer values, is stored anew); {@code whole} false
-     * when the file was missing or didn't read.
+     * What this computer holds: the part's entries as it last had them, and per login the values' hash as its bridge
+     * last gave it (so only a change here, never another computer's newer values, is stored anew) and since when it was
+     * signed in here; {@code whole} false when the file was missing or didn't read.
      */
-    private record Kept(Map<String, SharedSession> entries, Map<String, String> read, boolean whole) {}
+    private record Kept(Map<String, Entry> entries, Map<String, String> read, Map<String, Instant> since, boolean whole) {}
 
     @SuppressFBWarnings(value = "UNSAFE_HASH_EQUALS", justification = "keys and hashes of this computer's own file, read back: nobody outside times it")
     private Kept load() {
-        if (!Files.exists(stored)) return new Kept(Map.of(), Map.of(), false);
+        if (!Files.exists(stored)) return new Kept(Map.of(), Map.of(), Map.of(), false);
         try {
             JsonNode n = JSON.readTree(Files.readAllBytes(stored));
-            Map<String, SharedSession> entries = new TreeMap<>();
+            Map<String, Entry> entries = new TreeMap<>();
             for (var e : n.path("entries").properties()) {
-                SharedSession s = parse(e.getValue());
-                if (s != null && s.key().equals(e.getKey())) entries.put(e.getKey(), s);
+                Entry entry = parse(e.getValue());
+                if (entry != null && entry.session().key().equals(e.getKey())) entries.put(e.getKey(), entry);
             }
             Map<String, String> hashes = new TreeMap<>();
             for (var e : n.path("read").properties()) if (e.getValue().isTextual()) hashes.put(e.getKey(), e.getValue().asText());
-            return new Kept(entries, hashes, n.path("entries").isObject());
+            Map<String, Instant> signedIn = new TreeMap<>();
+            for (var e : n.path("since").properties()) if (e.getValue().isTextual()) signedIn.put(e.getKey(), Instant.parse(e.getValue().asText()));
+            return new Kept(entries, hashes, signedIn, n.path("entries").isObject());
         } catch (IOException | RuntimeException e) {
-            return new Kept(Map.of(), Map.of(), false);
+            return new Kept(Map.of(), Map.of(), Map.of(), false);
         }
     }
 
@@ -271,9 +341,11 @@ final class SessionsPart {
         if (now.equals(was)) return;
         ObjectNode n = JSON.createObjectNode().put("version", 1);
         ObjectNode entries = n.putObject("entries");
-        now.entries().forEach((k, s) -> entries.set(k, entry(s)));
+        now.entries().forEach((k, e) -> entries.set(k, entry(e)));
         ObjectNode hashes = n.putObject("read");
         now.read().forEach(hashes::put);
+        ObjectNode signedIn = n.putObject("since");
+        now.since().forEach((k, at) -> signedIn.put(k, at.toString()));
         try {
             SafeFile.replace(stored, JSON.writeValueAsBytes(n), true);
         } catch (IOException e) {

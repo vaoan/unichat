@@ -22,6 +22,8 @@ final class SyncedPart {
     private final String baseKey;
     private final Function<Instant, Bundle> local;
     private final java.util.function.Predicate<Bundle> adopt;
+    /** Merged rather than replaced: the account's, once changed, is always taken in first, never written over. */
+    private final boolean merged;
     /** The account's version when last seen: while it's the same, nothing is downloaded. */
     private volatile @Nullable String seenStamp;
     private @Nullable String lastLocal;
@@ -35,7 +37,7 @@ final class SyncedPart {
         this(theirs -> {
             adopt.accept(theirs);
             return false;
-        }, remotePath, name, local);
+        }, remotePath, name, local, false);
     }
 
     /**
@@ -43,10 +45,12 @@ final class SyncedPart {
      * whether this computer now holds more than the account's, which then goes up in the next round.
      */
     static SyncedPart merged(String remotePath, String name, Function<Instant, Bundle> local, java.util.function.Predicate<Bundle> adopt) {
-        return new SyncedPart(adopt, remotePath, name, local);
+        return new SyncedPart(adopt, remotePath, name, local, true);
     }
 
-    private SyncedPart(java.util.function.Predicate<Bundle> adopt, String remotePath, String name, Function<Instant, Bundle> local) {
+    private SyncedPart(java.util.function.Predicate<Bundle> adopt, String remotePath, String name, Function<Instant, Bundle> local,
+                       boolean merged) {
+        this.merged = merged;
         this.remotePath = remotePath;
         this.baseKey = "cloud.base." + name;
         this.local = local;
@@ -55,8 +59,17 @@ final class SyncedPart {
 
     /** What to do, from the three versions' hashes; {@code remote} null when the account has none. Pure. */
     static Action decide(String local, @Nullable String remote, @Nullable String base, Instant localAt, Instant remoteAt) {
+        return decide(local, remote, base, localAt, remoteAt, false);
+    }
+
+    /**
+     * The same for a part that's {@code merged}: an account's copy that changed since agreed is merged in, whichever is
+     * newer (an upload over it would lose what only the account has); what this computer holds more goes up next round.
+     */
+    static Action decide(String local, @Nullable String remote, @Nullable String base, Instant localAt, Instant remoteAt, boolean merged) {
         if (remote == null) return Action.UPLOAD;
         if (remote.equals(local)) return Action.NOTHING;
+        if (merged && !remote.equals(base)) return Action.ADOPT;
         if (base == null || local.equals(base)) return Action.ADOPT; // new here, or only the account changed
         if (remote.equals(base)) return Action.UPLOAD;
         return remoteAt.isAfter(localAt) ? Action.ADOPT : Action.UPLOAD;
@@ -81,7 +94,7 @@ final class SyncedPart {
         }
         Bundle theirs = stamp == null ? null : Bundle.parse(dav.get(remotePath));
         String theirsHash = theirs == null ? null : theirs.hash();
-        Action a = decide(mineHash, theirsHash, base, localChangedAt, theirs == null ? Instant.EPOCH : theirs.savedAt());
+        Action a = decide(mineHash, theirsHash, base, localChangedAt, theirs == null ? Instant.EPOCH : theirs.savedAt(), merged);
         switch (a) {
             case UPLOAD -> upload(dav, mine, mineHash);
             case ADOPT -> {

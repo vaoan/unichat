@@ -59,6 +59,7 @@ public final class CloudTexts {
         Cloud.Moving m = s.moving();
         if (m != null && m.files() > 0) out.add(I18n.n("settings.vault.line.moved", m.files(), when(m.at(), now)));
         if (m != null) m.strays().keySet().forEach(machine -> out.add(I18n.t("settings.vault.line.stray", computer(m.strayName(machine)))));
+        if (m != null) m.planted().forEach(path -> out.add(I18n.t("settings.vault.line.planted", path)));
         Cloud.Notice n = s.vaultNotice();
         if (n != null) {
             if (!n.replaced().isEmpty()) out.add(I18n.t("settings.vault.line.replaced", parts(n.replaced())));

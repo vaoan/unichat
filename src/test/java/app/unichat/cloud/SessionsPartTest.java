@@ -207,22 +207,40 @@ class SessionsPartTest {
         }
     }
 
+    /** An entry signed in since its own {@code at}. */
+    private static SessionsPart.Entry e(SharedSession s) {
+        return new SessionsPart.Entry(s, s.at());
+    }
+
     @Test
     void mergeTakesTheLaterOfEachKey() {
-        SharedSession mineX = new SharedSession("twitter", "1500", T, false, Map.of("cookie", "mio"));
-        SharedSession theirsX = new SharedSession("twitter", "1500", T.plusSeconds(1), false, Map.of("cookie", "suyo"));
-        SharedSession mineIg = new SharedSession("instagram", "42", T.plusSeconds(5), false, Map.of("sessionid", "mio"));
-        SharedSession theirsIgGone = SharedSession.gone("instagram", "42", T.plusSeconds(4));
-        SharedSession onlyMine = new SharedSession("discord", "7", T, false, Map.of("token", "mio"));
-        SharedSession onlyTheirs = SharedSession.gone("slack", "T1-U1", T);
-        Map<String, SharedSession> merged = SessionsPart.merge(
-            Map.of(X, mineX, IG, mineIg, onlyMine.key(), onlyMine), Map.of(X, theirsX, IG, theirsIgGone, onlyTheirs.key(), onlyTheirs));
-        assertEquals(Map.of(X, theirsX, IG, mineIg, onlyMine.key(), onlyMine, onlyTheirs.key(), onlyTheirs), merged);
-        SharedSession laterGone = SharedSession.gone("instagram", "42", T.plusSeconds(6));
+        SessionsPart.Entry mineX = e(new SharedSession("twitter", "1500", T, false, Map.of("cookie", "mio")));
+        SessionsPart.Entry theirsX = e(new SharedSession("twitter", "1500", T.plusSeconds(1), false, Map.of("cookie", "suyo")));
+        SessionsPart.Entry mineIg = e(new SharedSession("instagram", "42", T.plusSeconds(5), false, Map.of("sessionid", "mio")));
+        SessionsPart.Entry theirsIgGone = e(SharedSession.gone("instagram", "42", T.plusSeconds(4)));
+        SessionsPart.Entry onlyMine = e(new SharedSession("discord", "7", T, false, Map.of("token", "mio")));
+        SessionsPart.Entry onlyTheirs = e(SharedSession.gone("slack", "T1-U1", T));
+        String d = onlyMine.session().key();
+        String sl = onlyTheirs.session().key();
+        Map<String, SessionsPart.Entry> merged = SessionsPart.merge(Map.of(X, mineX, IG, mineIg, d, onlyMine), Map.of(X, theirsX, IG, theirsIgGone, sl, onlyTheirs));
+        assertEquals(Map.of(X, theirsX, IG, mineIg, d, onlyMine, sl, onlyTheirs), merged, "the later of each, a sign-in after a removal included");
+        SessionsPart.Entry laterGone = e(SharedSession.gone("instagram", "42", T.plusSeconds(6)));
         assertEquals(laterGone, SessionsPart.merge(Map.of(IG, mineIg), Map.of(IG, laterGone)).get(IG), "a later removal wins over an entry");
-        SharedSession sameTime = SharedSession.gone("twitter", "1500", T);
+        SessionsPart.Entry sameTime = e(SharedSession.gone("twitter", "1500", T));
         assertEquals(sameTime, SessionsPart.merge(Map.of(X, mineX), Map.of(X, sameTime)).get(X), "at the same time, the removal");
         assertEquals(sameTime, SessionsPart.merge(Map.of(X, sameTime), Map.of(X, mineX)).get(X), "whichever side holds it");
+    }
+
+    @Test
+    void valuesRenewedAfterARemovalNeverOutliveIt() {
+        SessionsPart.Entry removed = e(SharedSession.gone("twitter", "1500", T.plusSeconds(10)));
+        // Renewed at T+20 on a computer signed in since T that hadn't seen the removal: later, but signed in before it.
+        SessionsPart.Entry renewed = new SessionsPart.Entry(new SharedSession("twitter", "1500", T.plusSeconds(20), false,
+            Map.of("cookie", "renovado")), T);
+        assertEquals(removed, SessionsPart.merge(Map.of(X, removed), Map.of(X, renewed)).get(X), "merging its upload keeps the removal");
+        assertEquals(removed, SessionsPart.merge(Map.of(X, renewed), Map.of(X, removed)).get(X), "and so does the computer that renewed");
+        SessionsPart.Entry signedInAfter = new SessionsPart.Entry(renewed.session(), T.plusSeconds(15));
+        assertEquals(signedInAfter, SessionsPart.merge(Map.of(X, removed), Map.of(X, signedInAfter)).get(X), "a sign-in after it wins");
     }
 
     /** One computer's part driven by hand over a vault, at the times given. */
@@ -311,6 +329,64 @@ class SessionsPartTest {
             assertFalse(back.gone());
             assertEquals(T.plusSeconds(20), back.at(), "live at t2");
             assertNotNull(here.arrived.get(here.arrived.size() - 1).stream().filter(s -> s.key().equals(X)).findFirst().orElse(null), "handed on");
+        }
+    }
+
+    @Test
+    void aRenewalBeforeTheRemovalWasSeenNeverUndoesIt() throws Exception {
+        try (Here here = new Here(dir)) {
+            here.round(T, x(login("twitter", "1500", "viejo-inventado")));
+            SharedSession removed = SharedSession.gone("twitter", "1500", T.plusSeconds(10)); // signed out on the other computer
+            here.theirs(T.plusSeconds(10), removed);
+            // Meta renewed the cookies here before this computer saw the removal: its entry is later, its sign-in isn't.
+            here.round(T.plusSeconds(20), x(login("twitter", "1500", "renovado-inventado")));
+            assertEquals(removed, here.inVault().get(X), "the removal stays");
+            here.round(T.plusSeconds(30), x(login("twitter", "1500", "renovado-inventado")));
+            assertEquals(removed, here.inVault().get(X), "and the round after");
+            assertTrue(here.arrived.get(here.arrived.size() - 1).isEmpty(), "never handed on as live");
+        }
+    }
+
+    @Test
+    void anEntryAddedElsewhereIsNeverLostToThisComputersChange() throws Exception {
+        try (Here here = new Here(dir)) {
+            here.round(T, x(login("twitter", "1500", "viejo-inventado")));
+            SharedSession ig = new SharedSession("instagram", "42", T.plusSeconds(10), false, Map.of("sessionid", "suyo-inventado"));
+            here.theirs(T.plusSeconds(10), Present.of(here.inVault().get(X)), ig); // the other computer added its own
+            here.round(T.plusSeconds(20), x(login("twitter", "1500", "nuevo-inventado"))); // and this one renewed X, later
+            assertEquals(ig, here.inVault().get(IG), "the account's is merged, never written over");
+            here.round(T.plusSeconds(30), x(login("twitter", "1500", "nuevo-inventado")));
+            assertEquals(ig, here.inVault().get(IG));
+            assertEquals(Map.of("cookie", "nuevo-inventado"), Present.of(here.inVault().get(X)).fields(), "and this computer's change goes up after");
+        }
+    }
+
+    @Test
+    void aComputerSignedInWithTheVaultsValuesIsSignedInAsLongAsThey() throws Exception {
+        try (Here here = new Here(dir)) {
+            here.theirs(T, new SharedSession("twitter", "1500", T, false, Map.of("cookie", "de-la-boveda"))); // signed in elsewhere at T
+            here.round(T.plusSeconds(20), x(login("twitter", "1500", "de-la-boveda"))); // signed in here with those values
+            SharedSession removed = SharedSession.gone("twitter", "1500", T.plusSeconds(15)); // removed there before this was seen
+            here.theirs(T.plusSeconds(15), removed);
+            here.round(T.plusSeconds(30), x(login("twitter", "1500", "de-la-boveda")));
+            here.round(T.plusSeconds(40), x(login("twitter", "1500", "de-la-boveda")));
+            assertEquals(removed, here.inVault().get(X), "its sign-in is the vault's, from before the removal");
+            here.round(T.plusSeconds(50), x(login("twitter", "1500", "renovado-inventado"))); // renewed here later
+            assertEquals(removed, here.inVault().get(X), "and stays so through renewals");
+        }
+    }
+
+    @Test
+    void aSignInWithTheVaultsValuesStaysAsOldThroughARenewal() throws Exception {
+        try (Here here = new Here(dir)) {
+            here.theirs(T, new SharedSession("twitter", "1500", T, false, Map.of("cookie", "de-la-boveda"))); // signed in elsewhere at T
+            here.round(T.plusSeconds(20), x(login("twitter", "1500", "de-la-boveda"))); // signed in here with those values
+            here.round(T.plusSeconds(30), x(login("twitter", "1500", "renovado-inventado"))); // then renewed here
+            SharedSession removed = SharedSession.gone("twitter", "1500", T.plusSeconds(15)); // removed there before either was seen
+            here.theirs(T.plusSeconds(15), removed);
+            here.round(T.plusSeconds(40), x(login("twitter", "1500", "renovado-inventado")));
+            here.round(T.plusSeconds(50), x(login("twitter", "1500", "renovado-inventado")));
+            assertEquals(removed, here.inVault().get(X), "renewed values of a sign-in from before the removal never outlive it");
         }
     }
 }

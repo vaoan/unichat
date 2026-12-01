@@ -396,6 +396,7 @@ class VaultMoveTest {
 
         VaultMove.Result after = run(T.plusSeconds(60));
         assertEquals(List.of(new VaultMove.Stray(LAPTOP, T.minusSeconds(30))), after.strays(), "whoever wrote them is named");
+        assertEquals(new TreeSet<>(sealedOnly), new TreeSet<>(after.planted()), "and each file named, for the person to delete");
         run(T.plus(VaultMove.QUIET).plusSeconds(120));
         run(T.plus(VaultMove.QUIET).plus(VaultMove.QUIET).plusSeconds(180));
         for (String path : sealedOnly) {
@@ -422,6 +423,7 @@ class VaultMoveTest {
             assertEquals(Map.of(), f.vaultSessions(), "never moved into the vault");
             assertEquals(List.of(), f.sessionsArrived(), "nor handed on to sign in");
             assertEquals(Set.of(LAPTOP), s.moving().strays().keySet(), "its writer named as a stray");
+            assertEquals(List.of(path), s.moving().planted(), "and the file, to delete");
             assertArrayEquals(before, f.files().get(path), "never deleted");
         }
     }

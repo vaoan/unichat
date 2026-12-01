@@ -405,4 +405,21 @@ class VaultOutTest {
         assertTrue(cloud.files.keySet().stream().noneMatch(p -> p.endsWith("unichat-sessions.json")), "which never sends them");
         assertFalse(java.nio.file.Files.exists(kept));
     }
+
+    @Test
+    void anotherComputerFindingTheVaultTurnedOffForgetsItsSessionsInThatRound() throws Exception {
+        VaultComputer desk = desk();
+        VaultComputer laptop = laptopOpen();
+        laptop.sessions = Map.of("twitter", java.util.List.of(new app.unichat.support.SharedSession("twitter", "1500",
+            java.time.Instant.EPOCH, false, Map.of("auth_token", "valor-inventado"))));
+        assertEquals(Cloud.VaultState.OPEN, desk.round().vault());
+        assertEquals(Cloud.VaultState.OPEN, laptop.round().vault());
+        Path kept = laptop.data.resolve(SessionsPart.FILE);
+        assertTrue(java.nio.file.Files.exists(kept));
+
+        desk.as(desk.cloud.vault()::turnOffVault);
+        assertEquals(Cloud.VaultState.NONE, laptop.round().vault(), "it finds the vault gone");
+        assertFalse(java.nio.file.Files.exists(kept), "and its sessions go in that same round");
+        assertNull(laptop.get(SessionsPart.HERE));
+    }
 }

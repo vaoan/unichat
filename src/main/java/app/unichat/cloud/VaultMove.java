@@ -61,8 +61,12 @@ final class VaultMove {
     /** A computer still sending plain, and when it last did: its settings' own time, or when its texts were found changed. */
     record Stray(String machine, Instant seen) {}
 
-    /** What a round did: the plain paths it removed, the computers still sending plain (by machine), and the first failure (or null). */
-    record Result(List<String> moved, List<Stray> strays, @Nullable String error) {}
+    /**
+     * What a round did: the plain paths it removed, the computers still sending plain (by machine), the first failure (or
+     * null), and the plain files of parts only the vault carries (put in through the account: never used, the person's
+     * to delete).
+     */
+    record Result(List<String> moved, List<Stray> strays, @Nullable String error, List<String> planted) {}
 
     /**
      * What a pass does: moving in (each file comes in where the vault lacks it, and goes once held), taking a stray's
@@ -89,6 +93,7 @@ final class VaultMove {
         final List<String> moved = new ArrayList<>();
         final String vault;
         @Nullable String error;
+        List<String> planted = List.of();
 
         Tally(String vault) {
             this.vault = vault;
@@ -105,7 +110,7 @@ final class VaultMove {
         }
 
         Result result(List<Stray> strays) {
-            return new Result(moved, strays, error);
+            return new Result(moved, strays, error, planted);
         }
     }
 
@@ -125,6 +130,7 @@ final class VaultMove {
         Settings s = Settings.get();
         Tally t = new Tally(vaultId);
         Found found = find(plain, sealed, t);
+        t.planted = found.sealedOnly();
         boolean let = true;
         for (Map.Entry<String, List<String>> m : found.ofTheVault().entrySet()) {
             try {
@@ -153,6 +159,7 @@ final class VaultMove {
         if (now.isBefore(quiet.plus(QUIET))) return t.result(strays(plain, found, quiet));
         carry(plain, sealed, found, Pass.DROP, t);
         Found left = find(plain, sealed, t);
+        t.planted = left.sealedOnly();
         if (left.none()) {
             s.set(QUIET_SINCE, null);
             s.set(STRAYS_SEEN, null);

@@ -1,5 +1,6 @@
 package app.unichat.cloud;
 
+import app.unichat.Present;
 import app.unichat.cloud.SyncedPart.Action;
 import app.unichat.settings.Settings;
 import org.junit.jupiter.api.AfterEach;
@@ -43,6 +44,37 @@ class SyncedPartTest {
         assertEquals(Action.UPLOAD, SyncedPart.decide("x", "y", "y", T, T), "only this computer changed");
         assertEquals(Action.ADOPT, SyncedPart.decide("x", "y", "z", T, T.plusSeconds(1)), "both: the newer, theirs");
         assertEquals(Action.UPLOAD, SyncedPart.decide("x", "y", "z", T.plusSeconds(1), T), "both: the newer, mine");
+    }
+
+    @Test
+    void aMergedPartNeverWritesOverAnAccountsCopyThatChanged() {
+        assertEquals(Action.ADOPT, SyncedPart.decide("x", "y", "z", T.plusSeconds(1), T, true), "both changed, mine newer: merged first");
+        assertEquals(Action.ADOPT, SyncedPart.decide("x", "y", null, T, T, true), "first time here: merged");
+        assertEquals(Action.ADOPT, SyncedPart.decide("x", "y", "x", T, T, true), "only the account changed");
+        assertEquals(Action.UPLOAD, SyncedPart.decide("x", "y", "y", T, T, true), "only this computer changed: it goes up");
+        assertEquals(Action.UPLOAD, SyncedPart.decide("x", null, "y", T, T, true), "the account has none");
+        assertEquals(Action.NOTHING, SyncedPart.decide("x", "x", "y", T, T, true));
+    }
+
+    @Test
+    void aMergedPartTakesTheAccountsInEvenWhenItsOwnChangeIsNewer() throws Exception {
+        try (FakeDav cloud = new FakeDav("u", "p")) {
+            WebDav dav = new WebDav(cloud.url(), "u", "p");
+            Map<String, String> mine = new TreeMap<>(Map.of("gif.giphy.key", "mio"));
+            SyncedPart a = SyncedPart.merged(PATH, "test-a", now -> Bundle.of("a", now, mine, null), theirs -> {
+                boolean more = !theirs.settings().keySet().containsAll(mine.keySet()); // as adoptVaultSecrets: a key only here stays
+                theirs.settings().forEach(mine::putIfAbsent);
+                return more;
+            });
+            assertEquals(Action.UPLOAD, a.sync(dav, T));
+            dav.put(PATH, Bundle.of("b", T.plusSeconds(5), Map.of("gif.giphy.key", "mio", "gif.tenor.key", "suyo"), null).toBytes());
+            mine.put("server.telegram.apiId", "12345"); // changed here after the account's, as secrets merge
+            assertEquals(Action.ADOPT, a.sync(dav, T.plusSeconds(10)), "merged, never a blind upload");
+            assertEquals("suyo", mine.get("gif.tenor.key"));
+            assertEquals(Action.UPLOAD, a.sync(dav, T.plusSeconds(20)), "then what it holds more goes up");
+            assertEquals(Map.of("gif.giphy.key", "mio", "gif.tenor.key", "suyo", "server.telegram.apiId", "12345"),
+                Present.of(Bundle.parse(dav.get(PATH))).settings());
+        }
     }
 
     @Test

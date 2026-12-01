@@ -17,7 +17,7 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 class CloudTextsTest {
     private static final Instant NOW = Instant.parse("2026-11-10T12:00:00Z");
     /** What the cloud says when nothing moves ({@code Cloud.Moving.NONE}). */
-    private static final Cloud.Moving NOTHING_MOVING = new Cloud.Moving(0, null, java.util.Map.of());
+    private static final Cloud.Moving NOTHING_MOVING = new Cloud.Moving(0, null, java.util.Map.of(), List.of());
 
     private static Cloud.Status uploading(int done, int total, long sent, long size, long speed) {
         return new Cloud.Status(true, NOW, null, 5, 9, new Cloud.Activity(Cloud.Step.UPLOADING, done, total, "foto.jpg", sent, size, speed),
@@ -88,10 +88,10 @@ class CloudTextsTest {
 
     @Test
     void whatMovedInAndWhoStillSendsPlainByName() {
-        Cloud.Moving moving = new Cloud.Moving(4, NOW.minusSeconds(180), new java.util.LinkedHashMap<>(java.util.Map.of("m1", "Viejo")));
+        Cloud.Moving moving = new Cloud.Moving(4, NOW.minusSeconds(180), new java.util.LinkedHashMap<>(java.util.Map.of("m1", "Viejo")), List.of());
         assertEquals(List.of("4 archivos pasaron a la bóveda (hace 3 min)", "Viejo usa una versión sin bóveda: actualízalo."),
                 CloudTexts.vaultLines(vault(Cloud.VaultState.OPEN, moving, null), NOW));
-        Cloud.Moving unnamed = new Cloud.Moving(0, null, java.util.Map.of("m2", ""));
+        Cloud.Moving unnamed = new Cloud.Moving(0, null, java.util.Map.of("m2", ""), List.of());
         assertEquals(List.of("Un equipo sin nombre usa una versión sin bóveda: actualízalo."),
                 CloudTexts.vaultLines(vault(Cloud.VaultState.OPEN, unnamed, null), NOW));
     }
@@ -105,6 +105,13 @@ class CloudTextsTest {
         assertTrue(lines.get(0).contains("tus llaves") && lines.get(0).contains("subió la de este equipo"), lines.get(0));
         assertTrue(lines.get(1).contains("las transcripciones de las notas de voz, los mensajes fijados"), lines.get(1));
         assertTrue(lines.get(2).contains("(Portátil)"), lines.get(2));
+    }
+
+    @Test
+    void aFilePutInPlainThatOnlyTheVaultCarriesCanBeDeleted() {
+        Cloud.Moving moving = new Cloud.Moving(0, null, java.util.Map.of(), List.of("Unichat/Settings/unichat-sessions.json"));
+        assertEquals(List.of("Unichat/Settings/unichat-sessions.json está sin cifrar en tu almacenamiento, fuera de la bóveda: "
+                + "Unichat no lo usa y puedes borrarlo allí."), CloudTexts.vaultLines(vault(Cloud.VaultState.OPEN, moving, null), NOW));
     }
 
     @Test
@@ -123,7 +130,7 @@ class CloudTextsTest {
     @Test
     void aComputersNameFromTheAccountIsShownAsOnePlainLine() {
         String nasty = "Viejo\nfalso\u202Etxt\u200F\u200B.exe" + "z".repeat(200);
-        Cloud.Moving moving = new Cloud.Moving(0, null, java.util.Map.of("m1", nasty));
+        Cloud.Moving moving = new Cloud.Moving(0, null, java.util.Map.of("m1", nasty), List.of());
         List<String> lines = CloudTexts.vaultLines(vault(Cloud.VaultState.OPEN, moving, null), NOW);
         assertEquals(1, lines.size());
         String line = lines.get(0);
