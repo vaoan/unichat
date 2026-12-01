@@ -377,6 +377,15 @@ public final class Notifier {
                 TrayIcon.MessageType.ERROR);
     }
 
+    /**
+     * An account signed in by itself from the vault, or one that couldn't be: a failure always told, a sign-in when
+     * notices are on. Clicking it shows Unichat. Any thread.
+     */
+    public void sharedSignIn(String title, String body, boolean failed) {
+        if (!failed && !Settings.get().notificationsEnabled()) return;
+        system("", title, body, failed ? TrayIcon.MessageType.ERROR : TrayIcon.MessageType.INFO);
+    }
+
     /** A notice of Unichat's own (not a message): macOS's own when allowed, else the card or the tray's balloon. */
     private void system(String chatId, String title, String body, TrayIcon.MessageType type) {
         NativeBar b = bar;

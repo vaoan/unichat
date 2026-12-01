@@ -273,7 +273,7 @@ public final class UnichatApp extends Application {
                             app.unichat.autosave.AutoSave.of(svc)::textsArrived),
                     new app.unichat.cloud.CloudInputs.Personal(app.unichat.service.PinnedMessages.get()::json,
                             app.unichat.service.PinnedMessages.get()::adopt, Settings.get().dir().resolve("transcripts"), () -> signedHere(svc),
-                            UnichatApp::sharedSessions, sessions -> { })); // nothing signs in from them yet
+                            UnichatApp::sharedSessions, signInFrom(svc, this::signInEnded)));
             app.unichat.cloud.Cloud c = cloud;
             // What a chat says goes up as soon as it's kept, and looking at a deleted message asks the other computers first.
             app.unichat.autosave.AutoSave.of(svc).setTextSync(() -> { var _ = c.textsNow(); }, c::textsNow);
@@ -449,6 +449,33 @@ public final class UnichatApp extends Application {
                 System.exit(0); // NOPMD: DoNotTerminateVM, quitting the app
             });
         });
+    }
+
+    /** What the vault carries, handed to a service that signs in through bridges; the demo has none. */
+    static java.util.function.Consumer<java.util.List<app.unichat.support.SharedSession>> signInFrom(ChatService svc) {
+        return signInFrom(svc, o -> { });
+    }
+
+    static java.util.function.Consumer<java.util.List<app.unichat.support.SharedSession>> signInFrom(ChatService svc,
+            java.util.function.Consumer<app.unichat.service.SignInOutcome> ended) {
+        return sessions -> {
+            if (!(svc instanceof app.unichat.service.BridgeAccess b)) return;
+            // One by one, so each is told as it ends (the service signs them in one at a time, in this order).
+            for (app.unichat.support.SharedSession s : sessions) {
+                var _ = b.signInShared(java.util.List.of(s)).thenAccept(outcomes -> outcomes.forEach(ended));
+            }
+        };
+    }
+
+    /** An account signed in by itself, or one that couldn't be: a toast in the window and a desktop notice. */
+    private void signInEnded(app.unichat.service.SignInOutcome o) {
+        String line = app.unichat.ui.login.SharedSignInLines.said(o);
+        Platform.runLater(() -> {
+            MainView v = window.view();
+            if (v != null) v.toast(line);
+        });
+        notifier.sharedSignIn(app.unichat.ui.login.SharedSignInLines.state(o), app.unichat.ui.login.SharedSignInLines.who(o),
+                o.state() == app.unichat.service.SignInOutcome.State.FAILED);
     }
 
     /**

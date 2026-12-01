@@ -8,6 +8,7 @@ import app.unichat.bridge.BridgePorts;
 import app.unichat.bridge.BridgeStates;
 import app.unichat.bridge.LoginsCache;
 import app.unichat.service.ChatService.Listener;
+import app.unichat.service.SignsInShared;
 import app.unichat.settings.Settings;
 import app.unichat.support.I18n;
 import org.jspecify.annotations.Nullable;
@@ -60,6 +61,16 @@ final class BridgeAccounts {
         this.bots = bots;
         this.discord = discord;
         this.liveChanged = () -> core.fire(Listener::accountsChanged);
+        this.shared = new SharedSignIn(this::bridgeLogin, this::prepareBridge, (n, c) -> bots.query(n, c, SharedSignIn.BOT_WAIT),
+                SharedSignIn.BOT_WAIT);
+        shared.listen(SharedSignIn.told(this::loginFinished, liveChanged));
+    }
+
+    /** Signs in by itself what the vault carries and this computer lacks. */
+    private final SharedSignIn shared;
+
+    SignsInShared sharedSignIn() {
+        return shared;
     }
 
     private static final Pattern LOGIN_ID = Pattern.compile("(?m)^\\s*[*-]\\s*`([^`\\s]+)`");

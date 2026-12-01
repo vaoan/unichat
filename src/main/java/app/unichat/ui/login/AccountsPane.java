@@ -14,6 +14,7 @@ import app.unichat.model.Network;
 import app.unichat.server.TelegramKeys;
 import app.unichat.service.BridgeAccess;
 import app.unichat.service.ChatService;
+import app.unichat.service.SignInOutcome;
 import app.unichat.settings.Settings;
 import app.unichat.support.I18n;
 import javafx.application.Platform;
@@ -138,6 +139,9 @@ public final class AccountsPane extends VBox {
         Label sub = new Label(I18n.n("accounts.count", accounts.size()));
         sub.getStyleClass().add("sheet-subtitle");
         VBox content = new VBox(12, sub, scroll, add);
+        // What signed in by itself from the vault, and what couldn't, above the accounts while there's any.
+        List<SignInOutcome> shared = svc instanceof BridgeAccess m ? m.sharedSignIns() : List.of();
+        if (!shared.isEmpty()) content.getChildren().add(1, new SharedSignInLines(shared, this::startLogin));
         setView(I18n.t("accounts.title"), content, null);
         Platform.runLater(add::requestFocus);
     }

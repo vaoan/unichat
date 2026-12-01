@@ -112,7 +112,7 @@ public final class MatrixChatService implements ChatService, BridgeAccess, Folde
         this.cache = new SyncCache(proc, serverName, userId, Hashes.sha256(accessToken).substring(0, 8));
         this.media = new MediaDownloader(client, io);
         this.sender = new MessageSender(core, media);
-        BotChat bots = new BotChat(core, sender);
+        var bots = new BotChat(core, sender);
         this.discord = new DiscordServers(core, bots, this::accounts);
         this.bridges = new BridgeAccounts(core, bots, discord);
         this.syncFilter = new SyncFilter(client, userId);
@@ -719,6 +719,7 @@ public final class MatrixChatService implements ChatService, BridgeAccess, Folde
     @Override public @Nullable BridgeLogin bridgeLogin(Network n) { return bridges.bridgeLogin(n); }
     @Override public void prepareBridge(Network n) throws Exception { bridges.prepareBridge(n); }
     @Override public void loginFinished(Network n) { bridges.loginFinished(n); }
+    @Override public app.unichat.service.SignsInShared sharedSignIn() { return bridges.sharedSignIn(); }
     @Override public CompletableFuture<String> connectNetwork(Network network) { return bridges.connectNetwork(network); }
     @Override public CompletableFuture<Void> disconnectNetwork(Network network) { return bridges.disconnectNetwork(network); }
     @Override public CompletableFuture<Void> disconnectAccount(Account account) { return bridges.disconnectAccount(account); }

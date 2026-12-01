@@ -64,6 +64,19 @@ class AccountsPaneBridgeUiTest {
         public CompletableFuture<Void> setDiscordGuildBridged(String guildId, boolean bridged) {
             return CompletableFuture.completedFuture(null);
         }
+
+        @Override
+        public app.unichat.service.SignsInShared sharedSignIn() {
+            return new app.unichat.service.SignsInShared() {
+                @Override
+                public CompletableFuture<List<app.unichat.service.SignInOutcome>> signIn(List<app.unichat.support.SharedSession> sessions) {
+                    return CompletableFuture.completedFuture(List.of());
+                }
+
+                @Override
+                public List<app.unichat.service.SignInOutcome> outcomes() { return List.of(); }
+            };
+        }
     }
 
     @Test
