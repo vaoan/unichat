@@ -21,8 +21,14 @@ public final class Squeezed {
         return out;
     }
 
+    /** Visible, and so is every node it's in: a form hidden by a choice isn't laid out, so it measures nothing. */
+    private static boolean shown(Node n) {
+        for (Node at = n; at != null; at = at.getParent()) if (!at.isVisible()) return false;
+        return true;
+    }
+
     private static void check(Label l, String where, List<String> out) {
-        if (!l.isVisible() || l.getText() == null || l.getText().isBlank() || l.getScene() == null) return;
+        if (!shown(l) || l.getText() == null || l.getText().isBlank() || l.getScene() == null) return;
         javafx.scene.text.Text t = new javafx.scene.text.Text(l.getText());
         t.setFont(l.getFont());
         double natural = t.getLayoutBounds().getWidth();

@@ -58,6 +58,9 @@ public final class ChatListPane extends VBox {
     private final FlowPane accountRow = new FlowPane(6, 6);
     private final Label title = new Label();
     private final Label empty = new Label();
+    /** "Recuperar desde la nube", under the empty list while no network is connected and there's a cloud to recover from. */
+    private final javafx.scene.control.Button recover = new javafx.scene.control.Button();
+    private @Nullable Runnable onRecover;
     private final TextField search = new TextField();
     private final Spaces spaces;
     private final FilterBar filterBar;
@@ -180,7 +183,16 @@ public final class ChatListPane extends VBox {
         });
         empty.getStyleClass().add("empty-label");
         empty.setWrapText(true);
-        list.setPlaceholder(empty);
+        recover.getStyleClass().add("secondary-button");
+        recover.setOnAction(e -> {
+            Runnable r = onRecover;
+            if (r != null) r.run();
+        });
+        Nodes.enterFires(recover);
+        Nodes.show(recover, false);
+        VBox placeholder = new VBox(4, empty, recover);
+        placeholder.setAlignment(Pos.TOP_CENTER);
+        list.setPlaceholder(placeholder);
         ChatMenus.onMenuKey(list, this::rowMenu);
         setVgrow(list, Priority.ALWAYS);
     }
@@ -199,6 +211,12 @@ public final class ChatListPane extends VBox {
     }
 
     public void setOnNewChat(Runnable r) { this.onNewChat = r; }
+
+    /** What "Recuperar desde la nube" opens; null: not offered (no cloud, or the demo). */
+    public void setOnRecover(@Nullable Runnable r) {
+        onRecover = r;
+        refresh();
+    }
 
     public void setToast(Consumer<String> toast) { spaces.setToast(toast); }
 
@@ -267,12 +285,16 @@ public final class ChatListPane extends VBox {
         title.setText(foldersOpen() ? I18n.t("chatList.title.folders") : n == null ? base : n.displayName());
         refreshAccountRow(f);
         refreshView();
+        boolean noNetwork = !f.searching() && f.view() != ChatFilter.View.ARCHIVE && !f.unreadOnly()
+                && svc.accounts().stream().noneMatch(a -> a.status() == AccountStatus.CONNECTED);
         empty.setText(f.searching() ? I18n.t("chatList.empty.noResults", f.query())
                 : f.view() == ChatFilter.View.ARCHIVE ? I18n.t("chatList.empty.noArchived")
                 : f.unreadOnly() ? I18n.t("chatList.empty.allRead")
-                : svc.accounts().stream().noneMatch(a -> a.status() == AccountStatus.CONNECTED)
-                    ? I18n.t("chatList.empty.noNetwork")
+                : noNetwork ? I18n.t("chatList.empty.noNetwork")
                 : I18n.t("chatList.empty.none"));
+        recover.setText(I18n.t("recover.button"));
+        recover.setAccessibleText(I18n.t("recover.button"));
+        Nodes.show(recover, noNetwork && onRecover != null);
     }
 
     /** The favorites row: in the inbox only, not while searching or inside a server or the folders. */

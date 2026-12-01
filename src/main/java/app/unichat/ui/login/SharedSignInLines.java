@@ -11,7 +11,6 @@ import javafx.scene.control.Button;
 import javafx.scene.control.Label;
 import javafx.scene.control.PasswordField;
 import javafx.scene.control.TextFormatter;
-import javafx.scene.input.KeyCode;
 import javafx.scene.layout.FlowPane;
 import javafx.scene.layout.HBox;
 import javafx.scene.layout.Priority;
@@ -36,13 +35,13 @@ public final class SharedSignInLines extends VBox {
      * @param signIns  where a PIN goes ({@code BridgeAccess.sharedSignIn})
      * @param toast    says how a PIN went
      */
-    SharedSignInLines(List<SignInOutcome> outcomes, Consumer<Network> again, SignsInShared signIns, Consumer<String> toast) {
+    public SharedSignInLines(List<SignInOutcome> outcomes, Consumer<Network> again, SignsInShared signIns, Consumer<String> toast) {
         getStyleClass().add("settings-group");
         for (SignInOutcome o : outcomes) getChildren().add(line(o, again, signIns, toast));
     }
 
     /** Whether a PIN is being typed: the list isn't drawn again meanwhile, or what was typed would go. */
-    boolean typing() {
+    public boolean typing() {
         return pins.stream().anyMatch(p -> !p.getText().isEmpty() || p.isFocused());
     }
 
@@ -112,12 +111,7 @@ public final class SharedSignInLines extends VBox {
         b.getStyleClass().add("secondary-button");
         b.setMinWidth(USE_PREF_SIZE);
         if (action != null) b.setOnAction(e -> action.run());
-        b.setOnKeyPressed(e -> {
-            if (e.getCode() == KeyCode.ENTER) {
-                b.fire();
-                e.consume();
-            }
-        });
+        app.unichat.ui.Nodes.enterFires(b);
         return b;
     }
 

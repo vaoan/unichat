@@ -738,6 +738,8 @@ public final class MainView extends StackPane {
     /** The person's cloud for Ajustes → Nube; null: none (the demo). */
     public void useCloud(app.unichat.cloud.@Nullable Cloud cloud) {
         CloudPage.use(cloud);
+        listPane.setOnRecover(app.unichat.ui.settings.RecoverPane.offered(svc)
+                ? () -> showAccounts().showRecover() : null); // a lambda: one method more and PMD's TooManyMethods fails the view
     }
 
     /** The settings changed on another computer and came through the cloud: applied now, as Ajustes would. UI thread. */

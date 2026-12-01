@@ -36,7 +36,7 @@ class CloudSignInUiTest {
         CompletableFuture<Object> login = new CompletableFuture<>();
         Stage stage = FxWait.fx(() -> {
             Button connect = new Button("Conectar");
-            CloudPage.cancelWhenGone(connect, () -> login);
+            CloudConnectForm.cancelWhenGone(connect, () -> login);
             Stage s = new Stage();
             s.setOpacity(0);
             s.setScene(new Scene(new StackPane(connect), 200, 100));
@@ -54,7 +54,7 @@ class CloudSignInUiTest {
         StackPane[] root = {null};
         Stage stage = FxWait.fx(() -> {
             Button connect = new Button("Conectar");
-            CloudPage.cancelWhenGone(connect, () -> login);
+            CloudConnectForm.cancelWhenGone(connect, () -> login);
             root[0] = new StackPane(connect);
             Stage s = new Stage();
             s.setOpacity(0);

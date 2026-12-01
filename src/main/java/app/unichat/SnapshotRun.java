@@ -19,7 +19,7 @@ import java.io.File;
  * and exits; {@code -Dunichat.openChat=<id>} opens a chat first, {@code -Dunichat.info=true} the info panel,
  * {@code -Dunichat.openSpace=<id>} a server's channels,
  * {@code -Dunichat.openFolders=true} the list of folders, {@code -Dunichat.openFolder=<name>} inside one,
- * {@code -Dunichat.overlay=command|newchat|add|picker|folder|folderDelete|cloak|chatOptions|forward|select|delete|savedText[:none]|fixing|sendNote[:failed]|queue|older[:loading]|capture[:sheet]|olderChats[:run]|login:<net>|settings[:Page]} the command bar, connect-network sheet or settings,
+ * {@code -Dunichat.overlay=command|newchat|add|picker|folder|folderDelete|cloak|chatOptions|forward|select|delete|savedText[:none]|fixing|sendNote[:failed]|queue|older[:loading]|capture[:sheet]|olderChats[:run]|recover|login:<net>|settings[:Page]} the command bar, connect-network sheet or settings,
  * {@code -Dunichat.network=<protocol id>} filters the inbox to one network, {@code -Dunichat.search=<text>} searches it.
  */
 final class SnapshotRun {
@@ -80,6 +80,7 @@ final class SnapshotRun {
         else if (overlay.equals("add")) view.showAccounts();
         else if (overlay.startsWith("folder")) view.showFolderDialog(overlay.equals("folderDelete"));
         else if (overlay.equals("picker")) view.showAccounts().showPicker();
+        else if (overlay.equals("recover")) view.showAccounts().showRecover();
         else if (overlay.equals("cloak")) view.showProtectPhoto();
         else if (overlay.equals("chatOptions")) view.showChatOptions();
         else if (overlay.equals("forward") || overlay.equals("select")) view.showForwarding(overlay.equals("select"));

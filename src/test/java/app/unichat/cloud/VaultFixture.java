@@ -41,6 +41,9 @@ public final class VaultFixture implements AutoCloseable {
     private byte @Nullable [] vk;
     /** What this computer says is signed in here, as the app's accounts would ({@link #signedHere}). */
     private volatile List<Computer.Signed> signedHere = List.of();
+    /** Each chats' preferences file taken from the account, and each pinned messages' file, in order. */
+    private final List<String> preferencesAdopted = new java.util.concurrent.CopyOnWriteArrayList<>();
+    private final List<String> pinsAdopted = new java.util.concurrent.CopyOnWriteArrayList<>();
 
     public VaultFixture(Path dir) throws IOException {
         dav = new FakeDav("u", "p");
@@ -53,9 +56,10 @@ public final class VaultFixture implements AutoCloseable {
         new CloudAccount(CloudAccount.Service.OTHER, dav.url(), "u", "p").save();
         data = Files.createDirectories(dir.resolve("here"));
         photos = data.resolve("Fotos");
-        cloud = Cloud.create(data, () -> null, b -> true, () -> { }, () -> Files.isDirectory(photos) ? List.of(photos) : List.of(),
+        cloud = Cloud.create(data, () -> null, b -> preferencesAdopted.add(new String(b, UTF_8)), () -> { },
+            () -> Files.isDirectory(photos) ? List.of(photos) : List.of(),
             new CloudInputs.Texts(data.resolve("texts"), p -> false, s -> { }),
-            new CloudInputs.Personal(() -> "{}".getBytes(UTF_8), b -> { }, data.resolve("transcripts"), () -> signedHere,
+            new CloudInputs.Personal(() -> "{}".getBytes(UTF_8), b -> pinsAdopted.add(new String(b, UTF_8)), data.resolve("transcripts"), () -> signedHere,
                 () -> sessionsHere, sessionsArrived::add));
     }
 
@@ -65,6 +69,42 @@ public final class VaultFixture implements AutoCloseable {
 
     private Storage storage() {
         return new WebDav(dav.url(), "u", "p");
+    }
+
+    /** This computer as a fresh Unichat finds it: no account connected yet (the account still answers at {@link #url}). */
+    public void notConnected() {
+        CloudAccount.forget();
+    }
+
+    /** The account's address, to connect to it as a person would. */
+    public String url() {
+        return dav.url();
+    }
+
+    /**
+     * What another computer of the person's sent: its settings with its chats' preferences, its pinned messages (only
+     * with a vault: they never travel plain) and one kept text; sealed when the vault is made ({@link #otherComputerMadeIt}).
+     */
+    public void otherSent(Map<String, String> settings, String preferences, @Nullable String pins, String textFile, String text) throws IOException {
+        java.time.Instant at = java.time.Instant.parse("2026-12-01T09:00:00Z");
+        Storage to = vk == null ? storage() : sealed();
+        to.mkdirs(CloudAccount.SETTINGS_DIR);
+        to.put(CloudAccount.SETTINGS_FILE, Bundle.of(OTHER, at, settings, Bundle.readPreferences(preferences.getBytes(UTF_8))).toBytes());
+        if (pins != null) to.put(VaultParts.PINNED_FILE, Bundle.of(OTHER, at, Map.of("pinned-messages.json", pins), null).toBytes());
+        String folder = TextSync.ROOT + "/" + OTHER;
+        to.mkdirs(folder);
+        to.put(folder + "/" + textFile, text.getBytes(UTF_8));
+        to.put(folder + "/" + TextIndex.NAME, TextIndex.write(Map.of(textFile, (long) text.getBytes(UTF_8).length)));
+    }
+
+    /** Each chats' preferences file this computer took from the account, in order. */
+    public List<String> preferencesAdopted() {
+        return List.copyOf(preferencesAdopted);
+    }
+
+    /** Each pinned messages' file this computer took from the vault, in order. */
+    public List<String> pinsAdopted() {
+        return List.copyOf(pinsAdopted);
     }
 
     /** Another computer made the vault (and gave it {@code password}, unless null); its recovery code as printed. */

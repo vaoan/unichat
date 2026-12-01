@@ -6,6 +6,10 @@ import app.unichat.ui.LoadingView;
 import app.unichat.ui.NetworkIcons;
 import app.unichat.ui.Nodes;
 import app.unichat.ui.chats.Accounts;
+import app.unichat.ui.settings.CloudPage;
+import app.unichat.ui.settings.RecoverPane;
+import app.unichat.cloud.Cloud;
+import javafx.scene.layout.FlowPane;
 import app.unichat.ui.chats.ChatMenus;
 import app.unichat.login.CookieLogin;
 import app.unichat.model.Account;
@@ -94,7 +98,11 @@ public final class AccountsPane extends VBox {
         BridgeLoginPane pane = bridgeLogin;
         if (pane != null) pane.dispose();
         bridgeLogin = null;
+        recover = null;
     }
+
+    /** "Recuperar desde la nube" while it shows: told when the accounts change (its sign-in lines). */
+    private @Nullable RecoverPane recover;
 
     /** The dynamic login on screen (local server), if any. */
     private @Nullable BridgeLoginPane bridgeLogin;
@@ -104,6 +112,8 @@ public final class AccountsPane extends VBox {
 
     /** Re-reads accounts if the list is showing (accountsChanged), unless a PIN is being typed. The wizard updates itself. */
     public void refresh() {
+        RecoverPane r = recover;
+        if (r != null) r.refresh();
         SharedSignInLines lines = sharedLines;
         if (wizard == null && onBack == null && (lines == null || !lines.typing())) showList();
     }
@@ -141,7 +151,17 @@ public final class AccountsPane extends VBox {
         setVgrow(scroll, Priority.ALWAYS);
         Label sub = new Label(I18n.n("accounts.count", accounts.size()));
         sub.getStyleClass().add("sheet-subtitle");
-        VBox content = new VBox(12, sub, scroll, add);
+        FlowPane buttons = new FlowPane(8, 8, add);
+        if (accounts.isEmpty() && RecoverPane.offered(svc)) {
+            // A fresh Unichat: what the person has on another computer, next to signing in to a network.
+            Button recoverIt = new Button(I18n.t("recover.button"));
+            recoverIt.getStyleClass().add("secondary-button");
+            recoverIt.setAccessibleText(I18n.t("recover.button"));
+            recoverIt.setOnAction(e -> showRecover());
+            Nodes.enterFires(recoverIt);
+            buttons.getChildren().add(recoverIt);
+        }
+        VBox content = new VBox(12, sub, scroll, buttons);
         // What signed in by itself from the vault, and what couldn't, above the accounts while there's any.
         sharedLines = null;
         if (svc instanceof BridgeAccess m && !m.sharedSignIns().isEmpty()) {
@@ -151,6 +171,23 @@ public final class AccountsPane extends VBox {
         }
         setView(I18n.t("accounts.title"), content, null);
         Platform.runLater(add::requestFocus);
+    }
+
+    /** "Recuperar desde la nube": connect the cloud, open the vault, and what it carries comes here. */
+    public void showRecover() {
+        dispose();
+        Cloud cloud = CloudPage.current();
+        if (cloud == null) { // no cloud in this session (the demo): nothing to recover from
+            showList();
+            return;
+        }
+        RecoverPane pane = new RecoverPane(cloud, svc, toast);
+        pane.onSignInAgain(this::startLogin);
+        recover = pane;
+        ScrollPane scroll = new ScrollPane(pane);
+        scroll.setFitToWidth(true);
+        scroll.getStyleClass().add("login-scroll"); // the whole height: a list's cap left it floating mid-page
+        setView(I18n.t("recover.title"), scroll, this::showList);
     }
 
     private Node accountRow(Account a) {

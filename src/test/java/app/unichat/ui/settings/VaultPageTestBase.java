@@ -5,7 +5,6 @@ import app.unichat.cloud.VaultFixture;
 import app.unichat.support.I18n;
 import app.unichat.ui.FxWait;
 import java.util.concurrent.ExecutionException;
-import edu.umd.cs.findbugs.annotations.SuppressFBWarnings;
 import javafx.application.Platform;
 import javafx.scene.Node;
 import javafx.scene.Parent;
@@ -110,7 +109,6 @@ abstract class VaultPageTestBase { // NOPMD: AbstractClassWithoutAbstractMethod,
         });
     }
 
-    @SuppressFBWarnings(value = "UWF_FIELD_NOT_INITIALIZED_IN_CONSTRUCTOR", justification = "set in @BeforeEach (or the JavaFX start) before any test uses it")
     protected Parent root() {
         return stage.getScene().getRoot();
     }

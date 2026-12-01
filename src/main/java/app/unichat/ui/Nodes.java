@@ -26,4 +26,14 @@ public final class Nodes {
         javafx.scene.Scene scene = n.getScene();
         return scene == null ? null : scene.getWindow();
     }
+
+    /** A button Enter fires too, as Space does, while it has the focus (JavaFX gives Enter only to a default button). */
+    public static void enterFires(javafx.scene.control.ButtonBase b) {
+        b.addEventHandler(javafx.scene.input.KeyEvent.KEY_PRESSED, e -> {
+            if (e.getCode() == javafx.scene.input.KeyCode.ENTER) {
+                b.fire();
+                e.consume();
+            }
+        });
+    }
 }
