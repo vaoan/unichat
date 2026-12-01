@@ -92,7 +92,7 @@ public final class LocalServer {
                         "bridges.active names only bridges this server provides, each with its port"), Duration.ofSeconds(3), HttpProbe.Up.ALIVE),
                 Duration.ofMillis(500), Duration.ofSeconds(60)), this::usableBridges);
         this.metaSessions = new MetaSessions(dir, MetaSessions::redirecting, this::restoreSession);
-        this.bridgeSessions = new BridgeSessions(dir, states);
+        this.bridgeSessions = bridgeSessions(dir, states);
         this.watchdog = watchdog(supervisor, ports, this::watched, states, Internet::reachable, Internet::addresses, metaSessions,
                 app.unichat.support.Storage.SHARED);
         // Whatever way Unichat ends (Salir, ⌘Q, logout of the Mac, kill), its server and bridges end with it: the watchdog
@@ -149,6 +149,11 @@ public final class LocalServer {
      */
     public Map<String, List<SharedSession>> sharedSessions() {
         return bridgeSessions.read(Instant.now());
+    }
+
+    /** Each bridge's database in its folder of the server's, read with the states the bridges POST to this server. */
+    static BridgeSessions bridgeSessions(Path dir, BridgeStates states) {
+        return new BridgeSessions(dir, states);
     }
 
     /** What the bridges report about their accounts (live; listeners run on a background thread). */

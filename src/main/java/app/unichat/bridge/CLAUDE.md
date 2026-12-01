@@ -4,7 +4,7 @@ What `matrix` and `server` share about the bridges, so neither depends on the ot
 
 ## SessionFields
 - Values are live secrets: never in a log, an exception message or a `toString` (`support/SharedSession` prints field names only).
-- `valid` is the gate before anything is submitted: a field of that bridge only, one line, no control or Unicode line-break characters, at most 8 KiB, a single cookie/token (no `;`, no space) except LinkedIn's three headers, and Discord's token shape (a copy of `login/DiscordToken`'s pattern: keep the two the same). `fromMetadata`/`fromLegacyDiscordToken` map nothing when one value fails it.
+- `valid` is the gate before anything is submitted: a field of that bridge only, one line, no control or Unicode line-break characters, at most 8 KiB, a single cookie/token (no `;`, no space) except LinkedIn's three headers, and Discord's token shape (`support/DiscordTokens`, the one pattern `login/DiscordToken` reads too). `fromMetadata`/`fromLegacyDiscordToken` map nothing when one value fails it.
 - Messenger's logins carry `SessionFields.FLOW` = `messenger` beside their cookies (messenger.com's cookies need Messenger's flow); it is not a step field: submit only the step's own field ids. `flow(bridge, fields)` gives the flow a session goes through.
 - `followUp` marks the step after the values: X's Chat PIN is typed by the person (never stored); Meta's history PIN is submitted empty.
 - LinkedIn's jar is Go's `[]*http.Cookie` as JSON: `Name`, `Value`, `Quoted` (capitalised); a quoted value goes back in quotes.

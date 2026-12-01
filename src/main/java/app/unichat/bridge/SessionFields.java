@@ -1,5 +1,6 @@
 package app.unichat.bridge;
 
+import app.unichat.support.DiscordTokens;
 import com.fasterxml.jackson.core.JsonProcessingException;
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
@@ -59,9 +60,6 @@ public final class SessionFields {
     /** Fields that hold a whole header, where {@code ;} and spaces belong; every other one is a single cookie or token. */
     private static final Set<String> HEADERS = Set.of(LINKEDIN_HEADER, LINKEDIN_TRACK, LINKEDIN_PAGE);
     private static final Pattern ONE_TOKEN = Pattern.compile("[^\\s;]+");
-    /** Copied from {@code login/DiscordToken} ({@code bridge} can't use {@code login}): user-id.timestamp.hmac, or "mfa.". */
-    private static final Pattern DISCORD_TOKEN =
-            Pattern.compile("[A-Za-z0-9_-]{20,}\\.[A-Za-z0-9_-]{4,}\\.[A-Za-z0-9_-]{20,}|mfa\\.[A-Za-z0-9_-]{40,}");
     private static final Pattern JSESSIONID = Pattern.compile("\\bJSESSIONID=[^;]+");
 
     /** Whether {@code bridge}'s sessions are shared with the person's other computers. */
@@ -142,7 +140,7 @@ public final class SessionFields {
             if (Character.isISOControl(c) || type == Character.LINE_SEPARATOR || type == Character.PARAGRAPH_SEPARATOR) return false;
         }
         if (fieldId.equals(FLOW)) return value.equals("messenger") || value.equals("facebook");
-        if (bridge.equals("discord")) return DISCORD_TOKEN.matcher(value).matches();
+        if (bridge.equals("discord")) return DiscordTokens.isUserToken(value);
         return HEADERS.contains(fieldId) || ONE_TOKEN.matcher(value).matches();
     }
 

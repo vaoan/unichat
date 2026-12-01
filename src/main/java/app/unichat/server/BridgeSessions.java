@@ -23,6 +23,7 @@ import java.util.HashMap;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.function.Consumer;
 
 /**
  * Each cookie/token bridge's logins on this computer, with the values of the working ones ({@link SessionFields}), read
@@ -40,7 +41,8 @@ final class BridgeSessions {
     }
 
     private static final String BRIDGEV2 = "SELECT id, metadata FROM user_login ORDER BY id";
-    private static final String LEGACY_DISCORD =
+    /** Legacy Discord's logins: a user with a token ({@link AccountCheck} asks the same). */
+    static final String LEGACY_DISCORD =
             "SELECT dcid, discord_token FROM \"user\" WHERE discord_token IS NOT NULL AND discord_token <> '' ORDER BY dcid";
 
     /** What a database looked like when read: a change to either file means read again. */
@@ -54,17 +56,22 @@ final class BridgeSessions {
     private final Path dir;
     private final BridgeStates states;
     private final Opener opener;
+    private final Consumer<String> log;
     private final Map<String, Kept> kept = new HashMap<>();
+    /** The last failure said for each bridge (its exception's class), so one that lasts is said once. */
+    private final Map<String, String> failing = new HashMap<>();
 
     /** @param dir the local server's folder, each bridge's database in its own folder there */
     BridgeSessions(Path dir, BridgeStates states) {
-        this(dir, states, BridgeSessions::openReadOnly);
+        this(dir, states, System.err::println, BridgeSessions::openReadOnly);
     }
 
-    BridgeSessions(Path dir, BridgeStates states, Opener opener) {
+    /** @param log where a failure is said: the bridge and the exception's class, never its message */
+    BridgeSessions(Path dir, BridgeStates states, Consumer<String> log, Opener opener) {
         this.dir = dir;
         this.states = states;
         this.opener = opener;
+        this.log = log;
     }
 
     /** The bridge's database, read-only: nothing here can write a bridge's state. */
@@ -110,11 +117,13 @@ final class BridgeSessions {
             if (before != null && before.stamp().equals(stamp)) return before.logins();
             List<Login> logins = query(bridge, db);
             kept.put(bridge, new Kept(stamp, logins));
+            failing.remove(bridge);
             return logins;
         } catch (IOException | SQLException e) {
             kept.remove(bridge);
-            // Never the message: it could quote a value.
-            System.err.println("Shared sessions: could not read " + bridge + "'s database: " + e.getClass().getSimpleName());
+            String why = e.getClass().getSimpleName();
+            // Never the message: it could quote a value. And once while it lasts: every read would say it again.
+            if (!why.equals(failing.put(bridge, why))) log.accept("Shared sessions: could not read " + bridge + "'s database: " + why);
             return null;
         }
     }

@@ -1,6 +1,6 @@
 package app.unichat.login;
 
-import java.util.regex.Pattern;
+import app.unichat.support.DiscordTokens;
 import org.jspecify.annotations.Nullable;
 
 /**
@@ -27,11 +27,8 @@ public final class DiscordToken {
               } catch (e) { return null; }
             })()""";
 
-    /** user-id.timestamp.hmac (base64url parts), or the older "mfa." form. */
-    private static final Pattern TOKEN = Pattern.compile("[A-Za-z0-9_-]{20,}\\.[A-Za-z0-9_-]{4,}\\.[A-Za-z0-9_-]{20,}|mfa\\.[A-Za-z0-9_-]{40,}");
-
     public static boolean isToken(@Nullable String s) {
-        return s != null && TOKEN.matcher(s).matches();
+        return DiscordTokens.isUserToken(s);
     }
 
     public static final String LOGIN_URL = "https://discord.com/login";
