@@ -110,7 +110,7 @@ class SupervisorTest {
     }
 
     private static long pidIn(Path note) throws java.io.IOException {
-        return Long.parseLong(Files.readString(note).strip().split(" ")[0]);
+        return app.unichat.Present.of(app.unichat.support.Numbers.longOf(Files.readString(note).strip().split(" ")[0]));
     }
 
     /**
