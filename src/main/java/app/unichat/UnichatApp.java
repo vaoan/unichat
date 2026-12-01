@@ -269,10 +269,10 @@ public final class UnichatApp extends Application {
             cloud = app.unichat.cloud.Cloud.create(Settings.dataDir(), svc::preferencesJson, svc::adoptPreferences,
                     () -> Platform.runLater(window::settingsSynced),
                     () -> app.unichat.autosave.AutoSave.of(svc).folders(),
-                    new app.unichat.cloud.Cloud.Texts(app.unichat.autosave.AutoSave.textsDir(), app.unichat.autosave.AutoSave::isTextCopy,
+                    new app.unichat.cloud.CloudInputs.Texts(app.unichat.autosave.AutoSave.textsDir(), app.unichat.autosave.AutoSave::isTextCopy,
                             app.unichat.autosave.AutoSave.of(svc)::textsArrived),
-                    new app.unichat.cloud.Cloud.Personal(app.unichat.service.PinnedMessages.get()::json,
-                            app.unichat.service.PinnedMessages.get()::adopt, Settings.get().dir().resolve("transcripts")));
+                    new app.unichat.cloud.CloudInputs.Personal(app.unichat.service.PinnedMessages.get()::json,
+                            app.unichat.service.PinnedMessages.get()::adopt, Settings.get().dir().resolve("transcripts"), () -> signedHere(svc)));
             app.unichat.cloud.Cloud c = cloud;
             // What a chat says goes up as soon as it's kept, and looking at a deleted message asks the other computers first.
             app.unichat.autosave.AutoSave.of(svc).setTextSync(() -> { var _ = c.textsNow(); }, c::textsNow);
@@ -448,5 +448,11 @@ public final class UnichatApp extends Application {
                 System.exit(0); // NOPMD: DoNotTerminateVM, quitting the app
             });
         });
+    }
+
+    /** What is signed in on this computer, for its file in the vault: each account's network, its name here, and whether it works. */
+    private static java.util.List<app.unichat.cloud.Computer.Signed> signedHere(ChatService svc) {
+        return svc.accounts().stream().map(a -> new app.unichat.cloud.Computer.Signed(a.network().protocolId(),
+                app.unichat.ui.chats.Accounts.name(a), a.status() == app.unichat.model.AccountStatus.CONNECTED)).toList();
     }
 }

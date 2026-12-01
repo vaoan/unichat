@@ -109,11 +109,16 @@ public final class Cloud {
 
     /**
      * What the vault left or replaced in a round: its parts that didn't open and went up anew from here, those that didn't
-     * open and are left, and the computers whose texts didn't open (machine → its name in the vault, "" when it has none).
+     * open and are left, and the computers whose texts, or whose own file ({@link Computers}), didn't open (machine → its
+     * name in the vault, "" when it has none).
      */
-    public record Notice(List<Part> replaced, List<Part> damaged, Map<String, String> textsDamaged) {
+    public record Notice(List<Part> replaced, List<Part> damaged, Map<String, String> textsDamaged, Map<String, String> computersDamaged) {
+        public Notice(List<Part> replaced, List<Part> damaged, Map<String, String> textsDamaged) {
+            this(replaced, damaged, textsDamaged, Map.of());
+        }
+
         public boolean none() {
-            return replaced.isEmpty() && damaged.isEmpty() && textsDamaged.isEmpty();
+            return replaced.isEmpty() && damaged.isEmpty() && textsDamaged.isEmpty() && computersDamaged.isEmpty();
         }
     }
 
@@ -218,24 +223,6 @@ public final class Cloud {
     private int uploaded;
     private Moving moving = Moving.NONE;
 
-    /**
-     * What chats say, kept on every computer ({@link TextSync}).
-     *
-     * @param dir where they're kept here
-     * @param made a file in a chat's folder made from them (their readable copy): it doesn't go up as media
-     * @param arrived told the chats (their keys) that something came for from another computer
-     */
-    public record Texts(Path dir, Predicate<Path> made, java.util.function.Consumer<java.util.Set<String>> arrived) {}
-
-    /**
-     * What else is personal, which only the vault carries ({@link VaultParts}).
-     *
-     * @param pins the pinned messages, as {@code pinned-messages.json} holds them
-     * @param adoptPins takes another computer's in their place, at once
-     * @param transcripts the voice notes' transcripts' folder
-     */
-    public record Personal(Supplier<byte[]> pins, java.util.function.Consumer<byte[]> adoptPins, Path transcripts) {}
-
     Cloud(Supplier<@Nullable CloudAccount> account, SyncedPart settingsPart, SyncedPart stylePart, MediaUpload media, TextSync texts,
           java.util.function.Consumer<java.util.Set<String>> textsArrived, VaultParts vaultParts) {
         this.texts = texts;
@@ -260,13 +247,13 @@ public final class Cloud {
      * @param personal what only the vault carries
      */
     public static Cloud create(Path dataDir, Supplier<byte[]> preferences, Predicate<byte[]> adoptPreferences,
-                               Runnable settingsAdopted, Supplier<List<Path>> mediaFolders, Texts texts, Personal personal) {
+                               Runnable settingsAdopted, Supplier<List<Path>> mediaFolders, CloudInputs.Texts texts, CloudInputs.Personal personal) {
         return create(CloudAccount::saved, dataDir, preferences, adoptPreferences, settingsAdopted, mediaFolders, texts, personal);
     }
 
     /** The same with the account given (tests: one that isn't this computer's saved one). */
     static Cloud create(Supplier<@Nullable CloudAccount> account, Path dataDir, Supplier<byte[]> preferences, Predicate<byte[]> adoptPreferences,
-                        Runnable settingsAdopted, Supplier<List<Path>> mediaFolders, Texts texts, Personal personal) {
+                        Runnable settingsAdopted, Supplier<List<Path>> mediaFolders, CloudInputs.Texts texts, CloudInputs.Personal personal) {
         SyncedPart settings = new SyncedPart(CloudAccount.SETTINGS_FILE, "settings",
                 now -> Bundle.of(machine(), now, Settings.get().portable(), Bundle.readPreferences(preferences.get())),
                 theirs -> {
@@ -287,7 +274,7 @@ public final class Cloud {
         return new Cloud(account, settings, learned,
                 new MediaUpload(dataDir.resolve("cloud-uploaded.txt"), mediaFolders, texts.made()),
                 new TextSync(texts.dir(), dataDir.resolve("cloud-texts.json"), machine()), texts.arrived(),
-                new VaultParts(personal.pins(), personal.adoptPins(), personal.transcripts()));
+                new VaultParts(personal.pins(), personal.adoptPins(), personal.transcripts(), personal.signedHere()));
     }
 
     /** This computer, as the account's files say who wrote them. */
@@ -415,7 +402,7 @@ public final class Cloud {
                     parts.get(0).sync(personal, now);
                     doing(new Activity(Step.LEARNED, 0, 0, null));
                     parts.get(1).sync(personal, now);
-                    if (vault.open()) vaultParts.sync(personal, now);
+                    if (vault.open()) vaultParts.sync(personal, at, now);
                 }
                 String textsFailed = renameFailed;
                 Storage textsTo = textsTo(vault, personal);
@@ -506,7 +493,8 @@ public final class Cloud {
             }
             for (String machine : damagedTexts) named.put(machine, labels.getOrDefault(machine, ""));
         }
-        Notice n = new Notice(parts(vault.replaced()), parts(vault.damaged()), named);
+        Notice n = new Notice(parts(vault.replaced()), parts(vault.damaged()), named,
+            vault.open() ? vaultParts.computers().damaged() : Map.of());
         return n.none() ? null : n;
     }
 
@@ -594,6 +582,11 @@ public final class Cloud {
             f.complete(null);
         });
         return f;
+    }
+
+    /** The other computers of the vault as the last round read their files; none unless the vault is open here. */
+    public List<Computer> computers() {
+        return vaultState() == VaultState.OPEN ? vaultParts.computers().others() : List.of();
     }
 
     /** What Ajustes → Nube → Bóveda does with the vault, each job on the vault's thread ({@link CloudVault}). */

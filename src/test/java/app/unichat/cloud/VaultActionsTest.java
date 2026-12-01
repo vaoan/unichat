@@ -343,7 +343,7 @@ class VaultActionsTest {
     @Test
     void everyNameFromTheAccountIsOnePlainLineWhereverItIsShown() throws Exception {
         String code = create(desk);
-        String nasty = "Mal\nvado\u202Eexe.txt" + "y".repeat(200);
+        String nasty = "Mal\nvado\u202eexe.txt" + "y".repeat(200);
         byte[] vk;
         try (var r = desk.as(() -> CompletableFuture.completedFuture(VaultParts.open(dav(), (p, b) -> false, () -> { })))) {
             vk = r.key();
@@ -353,7 +353,7 @@ class VaultActionsTest {
         String clean = VaultView.label(nasty);
         assertTrue(clean.startsWith("Mal vado exe.txt") && clean.length() <= 65, clean);
         assertEquals(clean, Vault.computers(dav()).get(OTHER), "what strays and damaged texts are named by");
-        for (String hidden : new String[] {"\u200E", "\u200F", "\u061C", "\u200B", "\u200C", "\u200D", "\u2060", "\uFEFF"}) {
+        for (String hidden : new String[] {"\u200E", "\u200f", "\u061C", "\u200B", "\u200C", "\u200D", "\u2060", "\uFEFF"}) {
             assertEquals("ab", VaultView.label("a" + hidden + "b"), "U+" + Integer.toHexString(hidden.charAt(0)) + " taken out");
         }
         String flags = "\uD83C\uDDEA\uD83C\uDDF8".repeat(70); // 70 flags: two code points each
@@ -362,5 +362,32 @@ class VaultActionsTest {
         assertEquals(64 * 4 + 1, cut.length(), "64 flags and the ellipsis");
         assertEquals(clean, as(desk, () -> desk.cloud.vault().rotateKey(Set.of())).refused().get(OTHER), "and refused computers");
         assertNotNull(code);
+    }
+
+    @Test
+    void aNameChosenHereIsTheComputersLabel() throws Exception {
+        desk.set(VaultActions.NAME, "Oficina");
+        String code = create(desk);
+        assertEquals("Oficina", Vault.computers(dav()).get(DESK), "chosen here");
+        as(laptop, () -> laptop.cloud.vault().openVault(VaultView.Way.RECOVERY, code.toCharArray()));
+        Settings.get().set(VaultActions.NAME, null);
+        assertEquals(VaultActions.computerName(), Vault.computers(dav()).get(LAPTOP), "none chosen: the hostname rule");
+        assertNotEquals("Oficina", Vault.computers(dav()).get(LAPTOP));
+    }
+
+    @Test
+    void renamingRewritesThisComputersSlotLabel() throws Exception {
+        create(desk);
+        as(desk, () -> desk.cloud.vault().renameHere("Casa"));
+        assertEquals("Casa", Vault.computers(dav()).get(DESK));
+        assertEquals("Casa", desk.get(VaultActions.NAME), "kept as this computer's name");
+        assertEquals(Cloud.VaultState.OPEN, desk.round().vault(), "its key still opens it");
+        ExecutionException blank = assertThrows(ExecutionException.class, () -> as(desk, () -> desk.cloud.vault().renameHere(" \n ")));
+        assertEquals(I18n.t("cloud.error.computerNameEmpty"), message(blank));
+        assertEquals("Casa", Vault.computers(dav()).get(DESK), "a name that isn't one changes nothing");
+        as(desk, () -> desk.cloud.vault().renameHere("Mal\nvado\u202e" + "z".repeat(100)));
+        assertEquals(VaultView.label("Mal\nvado\u202e" + "z".repeat(100)), Vault.computers(dav()).get(DESK), "one plain line");
+        as(desk, () -> desk.cloud.vault().forgetHere());
+        assertThrows(ExecutionException.class, () -> as(desk, () -> desk.cloud.vault().renameHere("Otra")), "only open here");
     }
 }

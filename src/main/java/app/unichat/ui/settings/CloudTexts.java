@@ -67,6 +67,10 @@ public final class CloudTexts {
                 out.add(I18n.t("settings.vault.line.textsDamaged",
                         String.join(", ", n.textsDamaged().values().stream().map(CloudTexts::computer).toList())));
             }
+            if (!n.computersDamaged().isEmpty()) {
+                out.add(I18n.t("settings.vault.line.computerDamaged",
+                        String.join(", ", n.computersDamaged().values().stream().map(CloudTexts::computer).toList())));
+            }
         }
         return out;
     }

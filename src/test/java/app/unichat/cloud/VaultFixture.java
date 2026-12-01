@@ -34,6 +34,8 @@ public final class VaultFixture implements AutoCloseable {
     private final Path photos;
     private final List<java.util.concurrent.CountDownLatch> held = new java.util.concurrent.CopyOnWriteArrayList<>();
     private byte @Nullable [] vk;
+    /** What this computer says is signed in here, as the app's accounts would ({@link #signedHere}). */
+    private volatile List<Computer.Signed> signedHere = List.of();
 
     public VaultFixture(Path dir) throws IOException {
         dav = new FakeDav("u", "p");
@@ -47,8 +49,8 @@ public final class VaultFixture implements AutoCloseable {
         Path data = Files.createDirectories(dir.resolve("here"));
         photos = data.resolve("Fotos");
         cloud = Cloud.create(data, () -> null, b -> true, () -> { }, () -> Files.isDirectory(photos) ? List.of(photos) : List.of(),
-            new Cloud.Texts(data.resolve("texts"), p -> false, s -> { }),
-            new Cloud.Personal(() -> "{}".getBytes(UTF_8), b -> { }, data.resolve("transcripts")));
+            new CloudInputs.Texts(data.resolve("texts"), p -> false, s -> { }),
+            new CloudInputs.Personal(() -> "{}".getBytes(UTF_8), b -> { }, data.resolve("transcripts"), () -> signedHere));
     }
 
     public Cloud cloud() {
@@ -70,6 +72,54 @@ public final class VaultFixture implements AutoCloseable {
     /** One more computer of the vault's, under {@code label} (needs the vault made by {@link #otherComputerMadeIt}). */
     public void anotherComputer(String machine, String label) throws IOException {
         Vault.addComputer(storage(), Present.of(vk), machine, label);
+    }
+
+    /** What is signed in on this computer from now on, as its next round says. */
+    public void signedHere(List<Computer.Signed> signed) {
+        signedHere = List.copyOf(signed);
+    }
+
+    /** This computer opens the vault with its recovery {@code code}, as the page does. */
+    public void openHere(String code) throws InterruptedException, ExecutionException {
+        cloud.vault().openVault(VaultView.Way.RECOVERY, code.toCharArray()).get();
+    }
+
+    /** {@code machine}'s file of what's signed in on it, sealed in the vault, as that computer writes it. */
+    public void computerFile(String machine, String name, List<Computer.Signed> signed) throws IOException {
+        Storage sealed = sealed();
+        sealed.mkdirs(Computers.DIR);
+        sealed.put(Computers.DIR + "/" + machine + ".json", Computers.json(new Computer(machine, name, java.time.Instant.parse("2026-12-01T09:00:00Z"), signed)));
+    }
+
+    /** {@code machine}'s file under the vault's computers, damaged (it opens with no key). */
+    public void damageComputerFile(String machine) {
+        dav.files.put(Vault.ROOT + "/Computers/" + machine + ".json", "dañado".getBytes(UTF_8));
+    }
+
+    /** {@code machine}'s way into the vault taken away (another computer removed it). */
+    public void removeComputer(String machine) throws IOException {
+        Vault.removeComputer(storage(), Present.of(Vault.info(storage())), machine);
+    }
+
+    /** The account's vault as the sync classes see it, sealed with the key another computer holds. */
+    Storage sealed() {
+        byte[] key = Present.of(vk);
+        return new SealedStorage(storage(), key::clone);
+    }
+
+    /** The account itself. */
+    Storage plain() {
+        return storage();
+    }
+
+    /** Every request the account was asked so far ("PUT path", "GET path"…), in order. */
+    public List<String> requests() {
+        return List.copyOf(dav.log);
+    }
+
+    /** How many times {@code machine}'s slot was written. */
+    public long slotWrites(String machine) {
+        return dav.log.stream().filter(("PUT " + Vault.SLOTS + "/" + machine + ".json")::equals).count();
     }
 
     /** This computer's way in deleted by another computer: removed from the vault. */

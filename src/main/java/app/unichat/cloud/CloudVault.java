@@ -240,6 +240,14 @@ public final class CloudVault {
         return writing(dav -> withKey(dav, (vault, vk) -> VaultActions.newRecovery(dav, vk, vault.info())));
     }
 
+    /** This computer's name in the vault changed to {@code name} (one plain line), only with the vault open here. */
+    public CompletableFuture<@Nullable Void> renameHere(String name) {
+        return writing(dav -> withKey(dav, (vault, vk) -> {
+            VaultActions.renameHere(dav, vault.info(), vk, name);
+            return null;
+        }));
+    }
+
     /** The person typed back the groups asked of the latest recovery code: kept. */
     public CompletableFuture<@Nullable Void> codeKept() {
         return cloud.onWorker(dav -> {

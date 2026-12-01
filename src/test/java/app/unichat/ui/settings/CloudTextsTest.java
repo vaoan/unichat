@@ -2,6 +2,7 @@ package app.unichat.ui.settings;
 
 import app.unichat.ui.Formats;
 import app.unichat.cloud.Cloud;
+import app.unichat.support.I18n;
 import org.junit.jupiter.api.Test;
 import org.jspecify.annotations.Nullable;
 
@@ -104,6 +105,12 @@ class CloudTextsTest {
         assertTrue(lines.get(0).contains("tus llaves") && lines.get(0).contains("subió la de este equipo"), lines.get(0));
         assertTrue(lines.get(1).contains("las transcripciones de las notas de voz, los mensajes fijados"), lines.get(1));
         assertTrue(lines.get(2).contains("(Portátil)"), lines.get(2));
+    }
+
+    @Test
+    void aComputersFileThatDidntOpenIsNamed() {
+        Cloud.Notice n = new Cloud.Notice(List.of(), List.of(), java.util.Map.of(), java.util.Map.of("m1", "Portátil"));
+        assertEquals(List.of(I18n.t("settings.vault.line.computerDamaged", "Portátil")), CloudTexts.vaultLines(vault(Cloud.VaultState.OPEN, null, n), NOW));
     }
 
     @Test

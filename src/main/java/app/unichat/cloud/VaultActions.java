@@ -22,6 +22,8 @@ import java.util.Set;
 final class VaultActions {
     /** The vault id whose latest recovery code the person hasn't yet confirmed they kept (machine-only). */
     static final String UNCONFIRMED = "cloud.vault.codeUnconfirmed";
+    /** The name the person gave this computer in the vault (machine-only); none: its hostname. */
+    static final String NAME = "cloud.computerName";
 
     private VaultActions() {}
 
@@ -219,8 +221,21 @@ final class VaultActions {
         Settings.get().set(UNCONFIRMED, null);
     }
 
-    /** What this computer is called in the vault's list of computers. */
+    /**
+     * This computer named {@code name} in the vault (one plain line, {@link VaultView#label}): its slot written again with
+     * the same key, then the name kept here. A name that is only spaces is refused and writes nothing.
+     */
+    static void renameHere(Storage dav, Vault.Info vault, byte[] vk, String name) throws IOException {
+        String label = VaultView.label(name).strip();
+        if (label.isEmpty()) throw new IOException(I18n.t("cloud.error.computerNameEmpty"));
+        VaultParts.relabel(dav, vault, vk, label);
+        Settings.get().set(NAME, label);
+    }
+
+    /** What this computer is called in the vault's list of computers: the name the person gave it, else its hostname. */
     static String computerName() {
+        String chosen = Settings.get().getString(NAME);
+        if (chosen != null && !chosen.isBlank()) return VaultView.label(chosen);
         String name = System.getenv("COMPUTERNAME");
         if (name == null || name.isBlank()) {
             try {
