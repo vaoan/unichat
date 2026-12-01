@@ -18,9 +18,12 @@ import java.nio.file.Files;
 import java.nio.file.Path;
 import java.time.Duration;
 import java.time.Instant;
+import java.time.ZoneOffset;
+import java.time.format.DateTimeFormatter;
 import java.util.ArrayList;
 import java.util.EnumSet;
 import java.util.List;
+import java.util.Locale;
 import java.util.Set;
 import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.CopyOnWriteArrayList;
@@ -252,5 +255,71 @@ class TextKeepingTest {
         settled();
         assertTrue(copy().contains("  lo que vio la laptop\n"), "made again with it");
         assertEquals(List.of(), failed);
+    }
+
+    private static final String PORTABLE = "discord:123";
+
+    private Path here(String chatId, String month) {
+        return dir.resolve("texts").resolve(TextLog.HERE).resolve(TextLog.key(chatId) + " " + month + ".jsonl");
+    }
+
+    private List<String> copies() throws IOException {
+        try (var files = Files.list(dir.resolve("out"))) {
+            return files.map(app.unichat.support.PathParts::name).filter(n -> !n.startsWith(".")).sorted().toList();
+        }
+    }
+
+    @Test
+    void aChatsOldFilesMoveTheFirstTimeItsPortableKeyIsKnown() throws Exception {
+        svc.setAutoSave(chat.id(), EnumSet.of(SaveKind.TEXTS)).get();
+        chat.setTextKey(null); // its bridge not heard yet
+        Message first = said("$1", "hola");
+        timeline.add(first);
+        keeping.changed(chat.id());
+        settled();
+        String month = DateTimeFormatter.ofPattern("yyyy-MM", Locale.ROOT).withZone(ZoneOffset.UTC).format(Instant.now());
+        assertTrue(Files.exists(here(chat.id(), month)), "kept under its room id");
+        assertEquals(List.of(TextCopy.name(chat)), copies(), "its copy too");
+        chat.setTextKey(PORTABLE);
+        assertEquals(List.of("hola"), keeping.said(first).get().stream().map(SavedText::text).toList(), "found where it moved");
+        settled();
+        assertFalse(Files.exists(here(chat.id(), month)), "moved");
+        assertEquals(List.of(TextCopy.name(chat)), copies(), "the readable copy took the new name by itself");
+        timeline.add(said("$2", "¿cómo vas?"));
+        keeping.changed(chat.id());
+        settled();
+        List<String> lines = Files.readAllLines(here(PORTABLE, month), StandardCharsets.UTF_8);
+        assertEquals(List.of("$1", "$2"), lines.stream().map(l -> Present.of(SavedText.parse(l)).id()).toList(),
+                "the old ones there, the new one after them");
+        assertEquals(List.of("hola"), keeping.said(first).get().stream().map(SavedText::text).toList());
+    }
+
+    @Test
+    void textsFromAnotherServersRoomOfTheSameChatAreRead() throws Exception {
+        svc.setAutoSave(chat.id(), EnumSet.of(SaveKind.TEXTS)).get();
+        chat.setTextKey(PORTABLE);
+        Path other = Files.createDirectories(dir.resolve("texts/0b6a3f3e-0d1c-4c0e-9a51-6f2d7c1e2b44"));
+        Message there = new Message("$0", "!otra:servidor", "@ana:servidor", "Ana", false, Instant.now());
+        there.setType(MessageType.TEXT);
+        there.setBody("lo que vio el otro computador");
+        Files.writeString(other.resolve(TextLog.key(PORTABLE) + " 2026-11.jsonl"),
+                Present.of(SavedText.of(there, Instant.now())).json() + "\n", StandardCharsets.UTF_8);
+        assertEquals(List.of("lo que vio el otro computador"),
+                keeping.said(said("$0", "")).get().stream().map(SavedText::text).toList(), "asked from this computer's room");
+    }
+
+    @Test
+    void arrivedMatchesThePortableKey() throws Exception {
+        svc.setAutoSave(chat.id(), EnumSet.of(SaveKind.TEXTS)).get();
+        chat.setTextKey(PORTABLE);
+        Path other = Files.createDirectories(dir.resolve("texts/0b6a3f3e-0d1c-4c0e-9a51-6f2d7c1e2b44"));
+        Files.writeString(other.resolve(TextLog.key(PORTABLE) + " 2026-11.jsonl"),
+                Present.of(SavedText.of(said("$0", "llegó de lejos"), Instant.now())).json() + "\n", StandardCharsets.UTF_8);
+        keeping.arrived(Set.of(TextLog.key(chat.id())));
+        settled();
+        assertFalse(Files.exists(dir.resolve("out").resolve(TextCopy.name(chat))), "the room's key is no longer the chat's");
+        keeping.arrived(Set.of(TextLog.key(PORTABLE)));
+        settled();
+        assertTrue(copy().contains("  llegó de lejos\n"), "made again with it");
     }
 }

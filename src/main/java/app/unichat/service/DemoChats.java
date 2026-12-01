@@ -44,6 +44,7 @@ final class DemoChats {
     static void adopt(PreferencesFile prefs, Chat c) {
         String key = ChatKeys.of(null, null, c.id());
         c.setPrefKey(key);
+        c.setTextKey(ChatKeys.texts(null, null, null, c.id()));
         var demo = new PreferencesFile.ServerValues(c.archived(), c.muted(), c.favorite(), c.lowPriority(), c.pinned(),
                 c.reminderAt(), true);
         var e = prefs.preview(key, demo);

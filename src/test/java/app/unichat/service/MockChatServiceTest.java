@@ -28,6 +28,17 @@ class MockChatServiceTest {
         }
     }
 
+    /** No demo chat has a bridge: each keeps its texts under its room id, as a chat with no bridge does. */
+    @Test
+    void theDemosChatsKeepTheirTextsUnderTheirRoomIds() {
+        MockChatService demo = new MockChatService();
+        try {
+            for (var c : demo.chats()) assertEquals(c.id(), c.textKey(), c.id());
+        } finally {
+            demo.stop();
+        }
+    }
+
     /** Every name and text the demo shows, and the voice note's file, all in the UI language through demo.* keys. */
     @Test
     void theDemoSpeaksTheUiLanguage() throws Exception {

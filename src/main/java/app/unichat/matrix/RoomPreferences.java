@@ -64,8 +64,12 @@ final class RoomPreferences {
         return changed[0];
     }
 
-    /** The room's key now; a chat whose bridge state just arrived takes its entry and folders along. */
+    /**
+     * The room's key now; a chat whose bridge state just arrived takes its entry and folders along. Its texts' key is
+     * set too ({@link ChatKeys#texts}): autosave moves its kept texts to it.
+     */
     String keyOf(MatrixRoom room) {
+        room.chat.setTextKey(ChatKeys.texts(room.bridgeProtocol, room.bridgeChannelId, room.bridgeReceiver, room.id));
         String key = ChatKeys.of(room.bridgeProtocol, room.bridgeChannelId, room.id);
         String old = room.chat.prefKey();
         if (old != null && !old.equals(key)) file.rekey(old, key);

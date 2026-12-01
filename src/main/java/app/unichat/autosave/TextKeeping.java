@@ -51,6 +51,8 @@ final class TextKeeping {
     private final java.util.concurrent.atomic.AtomicBoolean sendDue = new java.util.concurrent.atomic.AtomicBoolean();
     /** Chats whose copy failed and was told: told again only after it worked. Worker only. */
     private final Set<String> failing = new HashSet<>();
+    /** Chats whose files under their room id were moved to their portable key ({@link #textId}) since start. Worker only. */
+    private final Set<String> moved = new HashSet<>();
     private volatile Runnable written = () -> { };
     /**
      * What the person wrote before the AI corrected it (it never went out), oldest first: the first version of the
@@ -136,7 +138,9 @@ final class TextKeeping {
 
     /** The other computers' files of these chats (their keys) changed: their readable copies are made again. */
     void arrived(Set<String> keys) {
-        for (Chat c : chats.chats()) if (keys.contains(TextLog.key(c.id())) && Wanted.of(prefs, c.id()).texts()) copySoon(c.id());
+        for (Chat c : chats.chats()) {
+            if (keys.contains(TextLog.key(TextLog.textId(c))) && Wanted.of(prefs, c.id()).texts()) copySoon(c.id());
+        }
     }
 
     /**
@@ -154,7 +158,7 @@ final class TextKeeping {
         return CompletableFuture.allOf(fresh).handle((_, _) -> null).completeOnTimeout(null, fetchWait.toMillis(), TimeUnit.MILLISECONDS)
                 .thenApplyAsync(x -> {
                     try {
-                        return log.versions(m.chatId(), m.id());
+                        return log.versions(textId(m.chatId()), m.id());
                     } catch (IOException e) {
                         throw new java.io.UncheckedIOException(e);
                     }
@@ -171,7 +175,7 @@ final class TextKeeping {
 
     private void keep(String chatId, List<SavedText> said) {
         try {
-            if (!log.record(chatId, said)) return;
+            if (!log.record(textId(chatId), said)) return;
             failing.remove(chatId);
             copySoon(chatId);
             if (sendDue.compareAndSet(false, true)) {
@@ -185,6 +189,20 @@ final class TextKeeping {
         }
     }
 
+    /**
+     * The id {@code chatId}'s texts are kept under ({@link TextLog#textId}). The first time it's its portable key, this
+     * computer's files under the room id move there ({@link TextLog#rekey}): the other computers then find them under a
+     * name they know. Worker only.
+     */
+    private String textId(String chatId) throws IOException {
+        Chat chat = chats.chat(chatId);
+        String id = chat == null ? chatId : TextLog.textId(chat);
+        if (id.equals(chatId) || moved.contains(chatId)) return id;
+        if (log.rekey(chatId, id)) copySoon(chatId); // its readable copy takes the new name
+        moved.add(chatId); // only once moved: a move that failed is tried again
+        return id;
+    }
+
     private void copySoon(String chatId) {
         if (copyDue.add(chatId)) { var _ = worker.schedule(() -> copy(chatId), settle.toMillis(), TimeUnit.MILLISECONDS); }
     }
@@ -194,7 +212,7 @@ final class TextKeeping {
         Chat chat = chats.chat(chatId);
         if (chat == null) return;
         try {
-            TextCopy.write(chat, log.merged(chatId));
+            TextCopy.write(chat, log.merged(textId(chatId)));
             failing.remove(chatId);
         } catch (IOException e) {
             tellFailed(chatId, e, SaveFolders.of(chat));

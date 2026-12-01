@@ -1,5 +1,6 @@
 package app.unichat.autosave;
 
+import app.unichat.model.Chat;
 import app.unichat.support.Hashes;
 import app.unichat.support.PathParts;
 
@@ -45,17 +46,53 @@ final class TextLog {
     }
 
     /**
-     * A chat's name in the files: the same on every computer (one Matrix account), and nothing of who it is in the
-     * names of the account's files (what they hold says it). Twelve hex digits leave a clash between two of a person's
-     * chats out of reach.
+     * A chat's name in the files, from its texts' id ({@link #textId}): the same on every computer and server, and
+     * nothing of who it is in the names of the account's files (what they hold says it). Twelve hex digits leave a
+     * clash between two of a person's chats out of reach.
      */
-    static String key(String chatId) {
-        return Hashes.sha256(chatId).substring(0, 12);
+    static String key(String textId) {
+        return Hashes.sha256(textId).substring(0, 12);
+    }
+
+    /** The id {@code chat}'s texts are kept under: its portable key ({@link Chat#textKey}), its room id until that's known. */
+    static String textId(Chat chat) {
+        String k = chat.textKey();
+        return k == null ? chat.id() : k;
+    }
+
+    /**
+     * Moves this computer's files of {@code oldId} to {@code newId}'s, month by month (appended to one already there),
+     * never another computer's: only the one that wrote a file rewrites it. Whether any moved.
+     */
+    boolean rekey(String oldId, String newId) throws IOException {
+        String from = key(oldId);
+        String to = key(newId);
+        Path own = dir.resolve(HERE);
+        if (from.equals(to) || !Files.isDirectory(own)) return false;
+        List<Path> files;
+        try (Stream<Path> s = Files.list(own)) {
+            files = s.filter(f -> isOf(f, from)).toList();
+        }
+        for (Path f : files) {
+            Path target = own.resolve(to + PathParts.name(f).substring(from.length()));
+            String lines = (endsALine(target) ? "" : "\n") + Files.readString(f, StandardCharsets.UTF_8);
+            Files.writeString(target, lines, StandardCharsets.UTF_8, StandardOpenOption.CREATE, StandardOpenOption.APPEND);
+            Files.delete(f);
+        }
+        written.remove(from);
+        written.remove(to);
+        return !files.isEmpty();
+    }
+
+    /** Whether {@code file} is one of {@code key}'s: "&lt;key&gt; &lt;month&gt;.jsonl". */
+    private static boolean isOf(Path file, String key) {
+        String name = PathParts.name(file);
+        return name.startsWith(key + " ") && name.endsWith(".jsonl");
     }
 
     /** Appends what this computer hasn't written of {@code seen} (the chat's texts now); whether it wrote any. */
-    boolean record(String chatId, List<SavedText> seen) throws IOException {
-        String key = key(chatId);
+    boolean record(String textId, List<SavedText> seen) throws IOException {
+        String key = key(textId);
         Set<String> known = known(key);
         StringBuilder lines = new StringBuilder();
         List<String> added = new ArrayList<>();
@@ -87,14 +124,14 @@ final class TextLog {
     }
 
     /** Every version of {@code messageId} kept by any computer, oldest seen first; empty: there's no copy. */
-    List<SavedText> versions(String chatId, String messageId) throws IOException {
-        return merged(chatId).stream().filter(t -> t.id().equals(messageId)).toList();
+    List<SavedText> versions(String textId, String messageId) throws IOException {
+        return merged(textId).stream().filter(t -> t.id().equals(messageId)).toList();
     }
 
     /** Everything kept of the chat by every computer: by when it was sent, each message's versions oldest seen first. */
-    List<SavedText> merged(String chatId) throws IOException {
+    List<SavedText> merged(String textId) throws IOException {
         Map<String, SavedText> first = new LinkedHashMap<>();
-        for (SavedText t : read(key(chatId), false)) first.merge(version(t), t, (a, b) -> a.seen().isAfter(b.seen()) ? b : a);
+        for (SavedText t : read(key(textId), false)) first.merge(version(t), t, (a, b) -> a.seen().isAfter(b.seen()) ? b : a);
         return first.values().stream().sorted(Comparator.comparing(SavedText::at).thenComparing(SavedText::id)
                 .thenComparing(SavedText::seen)).toList();
     }
@@ -125,7 +162,7 @@ final class TextLog {
         for (Path folder : folders) {
             List<Path> files;
             try (Stream<Path> s = Files.list(folder)) {
-                files = s.filter(f -> PathParts.name(f).startsWith(key + " ") && PathParts.name(f).endsWith(".jsonl")).toList();
+                files = s.filter(f -> isOf(f, key)).toList();
             }
             for (Path f : files) {
                 for (String line : Files.readAllLines(f, StandardCharsets.UTF_8)) {

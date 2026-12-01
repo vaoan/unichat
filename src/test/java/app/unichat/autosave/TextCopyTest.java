@@ -2,13 +2,18 @@ package app.unichat.autosave;
 
 import app.unichat.model.Chat;
 import app.unichat.model.Network;
+import app.unichat.support.PathParts;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.io.TempDir;
 
+import java.nio.file.Files;
+import java.nio.file.Path;
 import java.time.Instant;
 import java.time.ZoneOffset;
 import java.util.List;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertTrue;
 
 class TextCopyTest {
     private static final Instant SENT = Instant.parse("2026-11-18T14:03:00Z");
@@ -86,5 +91,29 @@ class TextCopyTest {
                 2026-11-18 14:04 · Yo · edited · {$1}
                   creo que sí, a las 5
                 """, copy.substring(copy.indexOf("\n\n") + 2));
+    }
+
+    @Test
+    void theReadableCopyTakesThePortableKeyAndTheOldOneGoes(@TempDir Path dir) throws Exception {
+        Chat chat = new Chat("!r:a");
+        chat.setTitle("Server");
+        chat.setNetwork(Network.DISCORD);
+        Path folder = Files.createDirectories(dir.resolve("out"));
+        SaveFolders.setOwn(chat.id(), folder);
+        try {
+            String old = "Chat (Discord) " + TextLog.key("!r:a") + ".txt";
+            Files.writeString(folder.resolve(old), "la copia de antes");
+            chat.setTextKey("discord:123");
+            String now = "Chat (Discord) " + TextLog.key("discord:123") + ".txt";
+            assertEquals(now, TextCopy.name(chat));
+            TextCopy.write(chat, List.of(said("$1", SENT, "Ana", "hola")));
+            try (var files = Files.list(folder)) {
+                assertEquals(List.of(now), files.map(PathParts::name).toList(), "only the new one");
+            }
+            assertTrue(AutoSave.isTextCopy(folder.resolve(old)));
+            assertTrue(AutoSave.isTextCopy(folder.resolve(now)));
+        } finally {
+            SaveFolders.setOwn(chat.id(), null);
+        }
     }
 }

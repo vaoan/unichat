@@ -55,6 +55,25 @@ class SyncProcessorTest {
         return Present.of(proc.room(roomId)).timeline;
     }
 
+    private Chat bridged(String roomId, String channel) {
+        sync(roomId, """
+                {'state':{'events':[
+                   {'type':'m.bridge','state_key':'x','sender':'@whatsappbot:example.org','event_id':'$b','origin_server_ts':1,
+                    'content':{'protocol':{'id':'whatsapp'},'channel':%s}}]}}
+                """.formatted(channel), false);
+        return Present.of(proc.room(roomId)).chat;
+    }
+
+    @Test
+    void theBridgesReceiverIsKeptForTheChatsTextKey() {
+        Chat split = bridged("!a:example.org", "{'id':'573001@s.whatsapp.net','fi.mau.receiver':'573009'}");
+        assertEquals("whatsapp:573001@s.whatsapp.net/573009", split.textKey());
+        assertEquals("whatsapp:573001@s.whatsapp.net", split.prefKey(), "preferences keep their key");
+        Chat plain = bridged("!b:example.org", "{'id':'573002@s.whatsapp.net'}");
+        assertEquals("whatsapp:573002@s.whatsapp.net", plain.textKey());
+        assertEquals("whatsapp:573002@s.whatsapp.net", plain.prefKey());
+    }
+
     @Test
     void detectsNetworkFromBridgeStateAndDmTitle() {
         sync("!wa:example.org", """

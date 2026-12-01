@@ -46,6 +46,8 @@ final class MatrixRoom {
     boolean space;
     /** {@code channel.id} of m.bridge ("__personal…" marks the bridge's folder space). */
     @Nullable String bridgeChannelId;
+    /** {@code channel.fi.mau.receiver} of m.bridge: the login a split portal belongs to, or null. */
+    @Nullable String bridgeReceiver;
     /** m.room.create was sent by a bridge bot. */
     boolean createdByBridge;
     /** m.space.child state: child room id → its order ("" when none), in arrival order. */
