@@ -80,4 +80,26 @@ final class MediaPrune {
     static String command(List<String> mxcs) {
         return "media delete-list\n```\n" + String.join("\n", mxcs) + "\n```";
     }
+
+    /** Remote media older than this goes at each start of the homeserver (the person's choice, 2026-11-30). */
+    static final Duration REMOTE_CACHE_KEEP = Duration.ofDays(30);
+
+    /**
+     * tuwunel console command deleting the cached REMOTE media older than {@code keep}: what it fetched from the bridges'
+     * media servers ({@code media-<bridge>.localhost}, direct media), which a bridge serves again the next time the
+     * file is opened. Verified on tuwunel 1.9.4: without {@code --yes-i-want-to-delete-local-media} (never passed here)
+     * it skips every mxc on the server's own name, so what the person sent or uploaded and Google Messages' copies stay.
+     * Age is the file's modification time, which tuwunel sets when it stores the file and never touches when serving it:
+     * a file opened often but cached 30 days ago goes too, and is fetched again at its next open.
+     */
+    static String remoteCacheCommand(Duration keep) {
+        return "media delete-range " + keep.toDays() + "d --older-than";
+    }
+
+    /** The {@code --execute} arguments for a start: the remote cache first, then {@code oldDiscord} (when any). */
+    static List<String> executeArguments(List<String> oldDiscord) {
+        List<String> args = new ArrayList<>(List.of("--execute", remoteCacheCommand(REMOTE_CACHE_KEEP)));
+        if (!oldDiscord.isEmpty()) args.addAll(List.of("--execute", command(oldDiscord)));
+        return args;
+    }
 }

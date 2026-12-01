@@ -16,6 +16,7 @@ import java.util.ArrayList;
 import java.util.List;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 class MediaPruneTest {
@@ -78,5 +79,19 @@ class MediaPruneTest {
     void commandIsADeleteListCodeBlock() {
         assertEquals("media delete-list\n```\nmxc://localhost/a\nmxc://localhost/b\n```",
                 MediaPrune.command(List.of("mxc://localhost/a", "mxc://localhost/b")));
+    }
+
+    @Test
+    void remoteCacheCommandKeepsLocalMedia() {
+        String c = MediaPrune.remoteCacheCommand(MediaPrune.REMOTE_CACHE_KEEP);
+        assertEquals("media delete-range 30d --older-than", c);
+        assertFalse(c.contains("local"), "never the flag that also deletes local media");
+    }
+
+    @Test
+    void everyStartPrunesTheRemoteCacheAndOldDiscordAfterIt() {
+        assertEquals(List.of("--execute", "media delete-range 30d --older-than"), MediaPrune.executeArguments(List.of()));
+        assertEquals(List.of("--execute", "media delete-range 30d --older-than", "--execute",
+                "media delete-list\n```\nmxc://localhost/a\n```"), MediaPrune.executeArguments(List.of("mxc://localhost/a")));
     }
 }
