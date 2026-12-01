@@ -273,6 +273,7 @@ final class SyncProcessor {
                 if (channel != null) room.bridgeChannelId = channel;
                 String receiver = text(c.path("channel"), "fi.mau.receiver");
                 if (receiver != null) room.bridgeReceiver = receiver;
+                room.keyTexts();
             }
             default -> { }
         }

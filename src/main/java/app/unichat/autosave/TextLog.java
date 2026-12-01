@@ -3,11 +3,16 @@ package app.unichat.autosave;
 import app.unichat.model.Chat;
 import app.unichat.support.Hashes;
 import app.unichat.support.PathParts;
+import app.unichat.support.SafeFile;
+import com.fasterxml.jackson.databind.JsonNode;
+import com.fasterxml.jackson.databind.ObjectMapper;
+import org.jspecify.annotations.Nullable;
 
 import java.io.IOException;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.nio.file.StandardCopyOption;
 import java.nio.file.StandardOpenOption;
 import java.time.Instant;
 import java.time.ZoneOffset;
@@ -33,12 +38,20 @@ import java.util.stream.Stream;
 final class TextLog {
     /** This computer's own folder; the others are named after their machine. */
     static final String HERE = "here";
+    /**
+     * Beside the folders, never in one the cloud takes: by chat (its room id, this server's), the text id its files
+     * were last moved to ({@link #moveTo}).
+     */
+    static final String MOVED = "moved.json";
+    private static final ObjectMapper JSON = new ObjectMapper();
     private static final DateTimeFormatter MONTH = DateTimeFormatter.ofPattern("yyyy-MM", Locale.ROOT).withZone(ZoneOffset.UTC);
 
     private final Path dir;
     private final Supplier<Instant> clock;
     /** By chat key, what this computer wrote already ({@link #version}): read from its files once. */
     private final Map<String, Set<String>> written = new HashMap<>();
+    /** {@link #MOVED} as read once; null until then. */
+    private @Nullable Map<String, String> movedTo;
 
     TextLog(Path dir, Supplier<Instant> clock) {
         this.dir = dir;
@@ -61,6 +74,36 @@ final class TextLog {
     }
 
     /**
+     * Moves this computer's files of {@code chatId} to {@code textId}: those under its room id, and those under the text
+     * id they last went to if that's another one now (a receiver the bridge said later). Remembered across restarts;
+     * whether any moved.
+     */
+    boolean moveTo(String chatId, String textId) throws IOException {
+        Map<String, String> moved = moved();
+        String before = moved.get(chatId);
+        boolean any = rekey(chatId, textId);
+        if (before != null && !before.equals(textId)) any |= rekey(before, textId);
+        if (!textId.equals(before)) {
+            moved.put(chatId, textId);
+            app.unichat.support.Folders.ownerOnly(dir); // room ids: this computer's only
+            SafeFile.replace(Files.createDirectories(dir).resolve(MOVED), JSON.writeValueAsBytes(moved), true);
+        }
+        return any;
+    }
+
+    private Map<String, String> moved() throws IOException {
+        if (movedTo != null) return movedTo;
+        Map<String, String> m = new HashMap<>();
+        Path file = dir.resolve(MOVED);
+        if (Files.isRegularFile(file)) {
+            JsonNode root = JSON.readTree(file.toFile());
+            root.properties().forEach(e -> { if (e.getValue().isTextual()) m.put(e.getKey(), e.getValue().asText()); });
+        }
+        movedTo = m;
+        return m;
+    }
+
+    /**
      * Moves this computer's files of {@code oldId} to {@code newId}'s, month by month (appended to one already there),
      * never another computer's: only the one that wrote a file rewrites it. Whether any moved.
      */
@@ -71,17 +114,32 @@ final class TextLog {
         if (from.equals(to) || !Files.isDirectory(own)) return false;
         List<Path> files;
         try (Stream<Path> s = Files.list(own)) {
-            files = s.filter(f -> isOf(f, from)).toList();
+            files = s.filter(f -> isOf(f, from) && Files.isRegularFile(f)).toList();
         }
         for (Path f : files) {
             Path target = own.resolve(to + PathParts.name(f).substring(from.length()));
-            String lines = (endsALine(target) ? "" : "\n") + Files.readString(f, StandardCharsets.UTF_8);
-            Files.writeString(target, lines, StandardCharsets.UTF_8, StandardOpenOption.CREATE, StandardOpenOption.APPEND);
-            Files.delete(f);
+            if (Files.exists(target)) appendNew(f, target);
+            else Files.move(f, target, StandardCopyOption.ATOMIC_MOVE); // lesson-ok: atomic-move (a rename, never replaces: the month isn't there)
+            Files.deleteIfExists(f);
         }
         written.remove(from);
         written.remove(to);
         return !files.isEmpty();
+    }
+
+    /**
+     * Appends to {@code target} the lines of {@code from} it doesn't have: a move cut short after appending, before its
+     * delete, appends nothing the next time.
+     */
+    private static void appendNew(Path from, Path target) throws IOException {
+        Set<String> there = new HashSet<>(Files.readAllLines(target, StandardCharsets.UTF_8));
+        StringBuilder lines = new StringBuilder();
+        for (String line : Files.readAllLines(from, StandardCharsets.UTF_8)) {
+            if (!line.isEmpty() && there.add(line)) lines.append(line).append('\n');
+        }
+        if (lines.isEmpty()) return;
+        if (!endsALine(target)) lines.insert(0, '\n');
+        Files.writeString(target, lines, StandardCharsets.UTF_8, StandardOpenOption.APPEND);
     }
 
     /** Whether {@code file} is one of {@code key}'s: "&lt;key&gt; &lt;month&gt;.jsonl". */
@@ -162,7 +220,7 @@ final class TextLog {
         for (Path folder : folders) {
             List<Path> files;
             try (Stream<Path> s = Files.list(folder)) {
-                files = s.filter(f -> isOf(f, key)).toList();
+                files = s.filter(f -> isOf(f, key) && Files.isRegularFile(f)).toList();
             }
             for (Path f : files) {
                 for (String line : Files.readAllLines(f, StandardCharsets.UTF_8)) {

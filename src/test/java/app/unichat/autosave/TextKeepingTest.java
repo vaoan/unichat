@@ -322,4 +322,59 @@ class TextKeepingTest {
         settled();
         assertTrue(copy().contains("  llegó de lejos\n"), "made again with it");
     }
+
+    @Test
+    void aMoveThatFailsNeverStopsKeeping() throws Exception {
+        svc.setAutoSave(chat.id(), EnumSet.of(SaveKind.TEXTS)).get();
+        Path old = Files.createDirectories(dir.resolve("texts").resolve(TextLog.HERE)).resolve(TextLog.key(chat.id()) + " 2020-01.jsonl");
+        Files.writeString(old, Present.of(SavedText.of(said("$0", "de hace años"), Instant.now())).json() + "\n", StandardCharsets.UTF_8);
+        Path blocked = Files.createDirectories(here(PORTABLE, "2020-01")); // where it would go can't take it
+        chat.setTextKey(PORTABLE);
+        Message m = said("$1", "hola");
+        timeline.add(m);
+        keeping.changed(chat.id());
+        settled();
+        assertEquals(List.of("hola"), keeping.said(m).get().stream().map(SavedText::text).toList(), "kept all the same");
+        assertEquals(List.of(), failed, "nothing to tell: the texts are kept");
+        assertTrue(Files.exists(old), "not moved yet");
+        Files.delete(blocked);
+        keeping.changed(chat.id());
+        settled();
+        assertFalse(Files.exists(old), "tried again, and moved");
+        assertTrue(Files.exists(here(PORTABLE, "2020-01")));
+    }
+
+    @Test
+    void aChatWithAKnownKeyMovesAtStartWithoutAMessageAndTheMoveGoesUp() throws Exception {
+        svc.setAutoSave(chat.id(), EnumSet.of(SaveKind.TEXTS)).get();
+        AtomicInteger written = new AtomicInteger();
+        keeping.setSync(written::incrementAndGet, () -> CompletableFuture.completedFuture(null));
+        Path old = Files.createDirectories(dir.resolve("texts").resolve(TextLog.HERE)).resolve(TextLog.key(chat.id()) + " 2026-11.jsonl");
+        Files.writeString(old, Present.of(SavedText.of(said("$0", "hola"), Instant.now())).json() + "\n", StandardCharsets.UTF_8);
+        chat.setTextKey(PORTABLE);
+        keeping.moveKnown();
+        settled();
+        assertFalse(Files.exists(old));
+        assertTrue(Files.exists(here(PORTABLE, "2026-11")));
+        assertEquals(1, written.get(), "sent under its new name now: the second computer is waiting for it");
+        keeping.moveKnown();
+        settled();
+        assertEquals(1, written.get(), "once");
+    }
+
+    @Test
+    void aKeyThatChangesWhileRunningMovesTheFilesOn() throws Exception {
+        svc.setAutoSave(chat.id(), EnumSet.of(SaveKind.TEXTS)).get();
+        chat.setTextKey("whatsapp:573001");
+        Message m = said("$1", "hola");
+        timeline.add(m);
+        keeping.changed(chat.id());
+        settled();
+        chat.setTextKey("whatsapp:573001/573009");
+        assertEquals(List.of("hola"), keeping.said(m).get().stream().map(SavedText::text).toList(), "found under the new key");
+        try (var files = Files.list(dir.resolve("texts").resolve(TextLog.HERE))) {
+            assertEquals(List.of(TextLog.key("whatsapp:573001/573009")), files.map(f -> app.unichat.support.PathParts.name(f).substring(0, 12))
+                    .distinct().toList());
+        }
+    }
 }

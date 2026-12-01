@@ -636,4 +636,18 @@ class AutoSaveTest {
         arrive();
         assertEquals(1 + AutoSave.MAX_TIMED_TRIES, asked.stream().filter(FLAKY::equals).count(), "let go for good");
     }
+
+    @Test
+    void theChatListChangingMovesTheTextsOfAChatWhoseKeyIsKnown() throws Exception {
+        svc.setAutoSave(chat.id(), EnumSet.of(SaveKind.TEXTS)).get();
+        Path here = Files.createDirectories(dir.resolve("texts").resolve(TextLog.HERE));
+        Path old = Files.writeString(here.resolve(TextLog.key(chat.id()) + " 2026-11.jsonl"), "{}\n");
+        chat.setTextKey("discord:123");
+        save.chatsChanged();
+        CountDownLatch done = new CountDownLatch(1);
+        save.afterTexts(done::countDown);
+        done.await();
+        assertFalse(Files.exists(old));
+        assertTrue(Files.exists(here.resolve(TextLog.key("discord:123") + " 2026-11.jsonl")));
+    }
 }

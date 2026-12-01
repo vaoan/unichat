@@ -198,6 +198,12 @@ public final class AutoSave implements ChatService.Listener {
         worker.execute(() -> savedUpTo.startNow(chatId));
     }
 
+    /** The chats' portable keys come with the sync: texts kept under a room id move to theirs now. */
+    @Override
+    public void chatsChanged() {
+        texts.moveKnown();
+    }
+
     @Override
     public void messagesChanged(String chatId) {
         texts.changed(chatId); // what they say now, before anything can delete it

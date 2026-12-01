@@ -51,8 +51,10 @@ final class TextKeeping {
     private final java.util.concurrent.atomic.AtomicBoolean sendDue = new java.util.concurrent.atomic.AtomicBoolean();
     /** Chats whose copy failed and was told: told again only after it worked. Worker only. */
     private final Set<String> failing = new HashSet<>();
-    /** Chats whose files under their room id were moved to their portable key ({@link #textId}) since start. Worker only. */
-    private final Set<String> moved = new HashSet<>();
+    /** By chat, the portable key its files were moved to since start ({@link #textId}). Worker only. */
+    private final java.util.Map<String, String> moved = new java.util.HashMap<>();
+    /** A look through every chat's key ({@link #moveKnown}) is queued: the chat list changes often, one is enough. */
+    private final java.util.concurrent.atomic.AtomicBoolean moveDue = new java.util.concurrent.atomic.AtomicBoolean();
     private volatile Runnable written = () -> { };
     /**
      * What the person wrote before the AI corrected it (it never went out), oldest first: the first version of the
@@ -178,28 +180,56 @@ final class TextKeeping {
             if (!log.record(textId(chatId), said)) return;
             failing.remove(chatId);
             copySoon(chatId);
-            if (sendDue.compareAndSet(false, true)) {
-                var _ = worker.schedule(() -> {
-                    sendDue.set(false);
-                    written.run();
-                }, settle.toMillis(), TimeUnit.MILLISECONDS);
-            }
+            sendSoon();
         } catch (IOException e) {
             tellFailed(chatId, e, AutoSave.textsDir());
         }
     }
 
+    /** What was kept here goes up after {@code settle}: once for everything until then. */
+    private void sendSoon() {
+        if (sendDue.compareAndSet(false, true)) {
+            var _ = worker.schedule(() -> {
+                sendDue.set(false);
+                written.run();
+            }, settle.toMillis(), TimeUnit.MILLISECONDS);
+        }
+    }
+
     /**
-     * The id {@code chatId}'s texts are kept under ({@link TextLog#textId}). The first time it's its portable key, this
-     * computer's files under the room id move there ({@link TextLog#rekey}): the other computers then find them under a
-     * name they know. Worker only.
+     * Every chat whose portable key is known moves its files to it now, not at its next message: the person's other
+     * computer is waiting for them under that name. Called as the chat list changes (the keys come with the sync).
      */
-    private String textId(String chatId) throws IOException {
+    void moveKnown() {
+        if (!moveDue.compareAndSet(false, true)) return;
+        worker.execute(() -> {
+            moveDue.set(false);
+            for (Chat c : chats.chats()) {
+                if (c.textKey() != null && Wanted.of(prefs, c.id()).texts()) textId(c.id()); // once: it knows what moved
+            }
+        });
+    }
+
+    /**
+     * The id {@code chatId}'s texts are kept under ({@link TextLog#textId}). The first time it's a portable key (or
+     * another one), this computer's files move there ({@link TextLog#moveTo}), go up and remake the readable copy: the
+     * other computers then find them under a name they know. A move that fails is logged and tried again later; it
+     * never stops keeping. Worker only.
+     */
+    private String textId(String chatId) {
         Chat chat = chats.chat(chatId);
         String id = chat == null ? chatId : TextLog.textId(chat);
-        if (id.equals(chatId) || moved.contains(chatId)) return id;
-        if (log.rekey(chatId, id)) copySoon(chatId); // its readable copy takes the new name
-        moved.add(chatId); // only once moved: a move that failed is tried again
+        if (id.equals(chatId) || id.equals(moved.get(chatId))) return id;
+        try {
+            if (log.moveTo(chatId, id)) {
+                copySoon(chatId); // its readable copy takes the new name
+                sendSoon();
+            }
+            moved.put(chatId, id); // only once moved: a move that failed is tried again
+        } catch (IOException e) {
+            System.err.println("Auto-save: the texts of " + chatId + " not moved to their portable key yet: "
+                    + e.getClass().getSimpleName() + ": " + e.getMessage());
+        }
         return id;
     }
 

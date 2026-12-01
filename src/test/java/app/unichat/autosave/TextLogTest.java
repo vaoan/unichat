@@ -180,4 +180,29 @@ class TextLogTest {
         assertEquals(before, Files.readString(moved, StandardCharsets.UTF_8));
         assertFalse(log.rekey(PORTABLE, PORTABLE), "to itself: nothing");
     }
+
+    @Test
+    void aMoveCutShortBeforeItsDeleteIsntAppendedAgain() throws Exception {
+        file(TextLog.HERE, CHAT, "2026-11", line("$1", "hola"), line("$2", "viejo"));
+        // the last try appended them and couldn't delete the old file: they're in both
+        Path there = file(TextLog.HERE, PORTABLE, "2026-11", line("$0", "antes"), line("$1", "hola"), line("$2", "viejo"));
+        String before = Files.readString(there, StandardCharsets.UTF_8);
+        assertTrue(log().rekey(CHAT, PORTABLE));
+        assertEquals(before, Files.readString(there, StandardCharsets.UTF_8), "nothing appended twice");
+        assertEquals(List.of(TextLog.key(PORTABLE) + " 2026-11.jsonl"), filesHere());
+    }
+
+    @Test
+    void aKeyThatChangesAgainMovesItsFilesOnEvenAfterARestart() throws Exception {
+        file(TextLog.HERE, CHAT, "2026-10", line("$1", "hola"));
+        assertTrue(log().moveTo(CHAT, "whatsapp:573001"));
+        assertFalse(log().moveTo(CHAT, "whatsapp:573001"), "the same again: nothing");
+        assertTrue(log().moveTo(CHAT, "whatsapp:573001/573009"), "the receiver came later, after a restart");
+        assertEquals(List.of(TextLog.key("whatsapp:573001/573009") + " 2026-10.jsonl"), filesHere());
+        assertEquals(List.of("$1"), log().merged("whatsapp:573001/573009").stream().map(SavedText::id).toList());
+        try (var files = Files.list(dir)) {
+            assertEquals(List.of(TextLog.HERE, TextLog.MOVED), files.map(PathParts::name).sorted().toList(),
+                    "what was moved where is noted beside the folders, never in one the cloud takes");
+        }
+    }
 }
