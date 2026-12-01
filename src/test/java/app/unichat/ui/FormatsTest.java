@@ -80,4 +80,21 @@ class FormatsTest {
         assertEquals("1:02:05", Formats.clock(3725));
         assertEquals("0:00", Formats.clock(Double.NaN));
     }
+
+    @Test
+    void howLongAgoInWords() {
+        assertEquals("justo ahora", Formats.ago(NOW.minusSeconds(30), NOW));
+        assertEquals("justo ahora", Formats.ago(NOW.plusSeconds(90), NOW), "a clock a little ahead is now, never a negative time");
+        assertEquals("hace 1 minuto", Formats.ago(NOW.minusSeconds(60), NOW));
+        assertEquals("hace 59 minutos", Formats.ago(NOW.minusSeconds(59 * 60), NOW));
+        assertEquals("hace 1 hora", Formats.ago(NOW.minusSeconds(3600), NOW));
+        assertEquals("hace 3 días", Formats.ago(NOW.minusSeconds(3 * 24 * 3600), NOW));
+        I18n.use("en");
+        try {
+            assertEquals("just now", Formats.ago(NOW, NOW));
+            assertEquals("1 day ago", Formats.ago(NOW.minusSeconds(24 * 3600), NOW));
+        } finally {
+            I18n.use("es");
+        }
+    }
 }

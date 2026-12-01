@@ -10,6 +10,8 @@ import app.unichat.support.I18n;
 import app.unichat.ui.Labels;
 import app.unichat.ui.Nodes;
 import app.unichat.ui.Showing;
+import app.unichat.ui.login.MissingHere;
+import app.unichat.ui.login.MissingHereList;
 import app.unichat.ui.login.SharedSignInLines;
 import javafx.application.Platform;
 import javafx.scene.Node;
@@ -19,6 +21,7 @@ import javafx.scene.control.ProgressBar;
 import javafx.scene.layout.VBox;
 import org.jspecify.annotations.Nullable;
 
+import java.time.Instant;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.function.Consumer;
@@ -47,6 +50,9 @@ public final class RecoverPane extends VBox {
     private int asked;
     private @Nullable SharedSignInLines lines;
     private final VBox signIns = new VBox(8);
+    private @Nullable MissingHereList missing;
+    /** Its last step: what the other computers have and this one doesn't, while there's any. */
+    private final VBox missingBox = new VBox(8);
 
     public RecoverPane(Cloud cloud, ChatService svc, Consumer<String> toast) {
         this.cloud = cloud;
@@ -74,10 +80,11 @@ public final class RecoverPane extends VBox {
         again = start;
     }
 
-    /** The accounts changed: the sign-in lines drawn again, unless a PIN is being typed. FX thread. */
+    /** The accounts changed: the sign-in lines drawn again, unless a PIN is being typed or a warning is open. FX thread. */
     public void refresh() {
         SharedSignInLines l = lines;
-        if (shown == Cloud.VaultState.OPEN && (l == null || !l.typing())) drawSignIns();
+        MissingHereList m = missing;
+        if (shown == Cloud.VaultState.OPEN && (l == null || !l.typing()) && (m == null || !m.asking())) drawSignIns();
     }
 
     private void stateMaybeChanged() {
@@ -164,7 +171,9 @@ public final class RecoverPane extends VBox {
             Nodes.enterFires(look);
             rows.add(stacked(I18n.t("recover.noVaultTitle"), I18n.t("recover.noVault"), look));
         }
-        show(group(I18n.t("recover.title"), rows.toArray(new Node[0])));
+        Node applied = group(I18n.t("recover.title"), rows.toArray(new Node[0]));
+        if (open) show(applied, missingBox); // under what came, a group of its own
+        else show(applied);
     }
 
     private void drawSignIns() {
@@ -174,6 +183,16 @@ public final class RecoverPane extends VBox {
             SharedSignInLines l = new SharedSignInLines(m.sharedSignIns(), again, m.sharedSignIn(), toast);
             lines = l;
             signIns.getChildren().add(l);
+        }
+        missing = null;
+        missingBox.getChildren().clear();
+        List<MissingHere.Item> items = MissingHere.of(cloud.computers(), svc.accounts(),
+            svc instanceof BridgeAccess m ? m.sharedSignIns() : List.of());
+        Nodes.show(missingBox, !items.isEmpty());
+        if (!items.isEmpty()) {
+            MissingHereList list = new MissingHereList(items, again, Instant.now());
+            missing = list;
+            missingBox.getChildren().add(list);
         }
     }
 

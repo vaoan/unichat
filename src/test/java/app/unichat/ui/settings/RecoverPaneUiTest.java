@@ -200,6 +200,22 @@ class RecoverPaneUiTest extends VaultPageTestBase {
     }
 
     @Test
+    void itsLastStepIsWhatsMissingHereWithItsWayIn() throws Exception {
+        account.notConnected();
+        account.otherComputerMadeIt(PASSWORD);
+        account.computerFile(VaultFixture.OTHER, "Escritorio", List.of(new app.unichat.cloud.Computer.Signed("whatsapp", "Personal", true)));
+        recover();
+        connect("p");
+        openWith(PASSWORD);
+        waitFor(I18n.t("recover.applied"));
+        waitFor(I18n.t("missingHere.title"));
+        ButtonBase link = FxWait.fx(() -> button(I18n.t("missingHere.linkHere")));
+        assertEquals("Vincular WhatsApp aquí, Personal", FxWait.fx(link::getAccessibleText));
+        enter(link);
+        assertEquals(List.of(Network.WHATSAPP), again, "that network's login, as by hand");
+    }
+
+    @Test
     void everyStepByKeyboardWithAccessibleTexts() throws Exception {
         String scale = Settings.get().getString("ui.fontScale");
         String contrast = Settings.get().getString("a11y.highContrast");

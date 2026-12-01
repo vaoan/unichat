@@ -88,6 +88,15 @@ public final class AccountsPane extends VBox {
         setVgrow(body, Priority.ALWAYS);
         getChildren().addAll(head, body);
         showList();
+        // A round reads the other computers' files again: what's missing here follows it while the page shows.
+        Cloud cloud = CloudPage.current();
+        if (cloud != null) {
+            Runnable listener = () -> Platform.runLater(this::missingMaybeChanged);
+            app.unichat.ui.Showing.whileShowing(this, () -> {
+                cloud.addListener(listener);
+                listener.run(); // what a round found while nobody could see the page
+            }, () -> cloud.removeListener(listener));
+        }
     }
 
     /** Stops listening to the service; called when the sheet closes. */
@@ -110,12 +119,34 @@ public final class AccountsPane extends VBox {
     /** The vault's sign-ins on the list, while there are any. */
     private @Nullable SharedSignInLines sharedLines;
 
+    /** What's missing here as the list shows it, and its rows while there are any. */
+    private List<MissingHere.Item> missingShown = List.of();
+    private @Nullable MissingHereList missingList;
+
     /** Re-reads accounts if the list is showing (accountsChanged), unless a PIN is being typed. The wizard updates itself. */
     public void refresh() {
         RecoverPane r = recover;
         if (r != null) r.refresh();
+        if (listIdle()) showList();
+    }
+
+    /** Whether the list shows with nothing under way in it: no wizard, no page of its own, no PIN typed, no warning open. */
+    private boolean listIdle() {
         SharedSignInLines lines = sharedLines;
-        if (wizard == null && onBack == null && (lines == null || !lines.typing())) showList();
+        MissingHereList missing = missingList;
+        return wizard == null && onBack == null && (lines == null || !lines.typing()) && (missing == null || !missing.asking());
+    }
+
+    /** A cloud round ended: the list drawn again only when what's missing here changed. */
+    private void missingMaybeChanged() {
+        if (getScene() != null && listIdle() && !missing().equals(missingShown)) showList();
+    }
+
+    /** What the person has on their other computers and not here ({@link MissingHere}); nothing without a cloud. */
+    private List<MissingHere.Item> missing() {
+        Cloud cloud = CloudPage.current();
+        List<app.unichat.cloud.Computer> others = cloud == null ? List.of() : cloud.computers();
+        return MissingHere.of(others, svc.accounts(), svc instanceof BridgeAccess m ? m.sharedSignIns() : List.of());
     }
 
     private void setView(String heading, Node content, @Nullable Runnable backAction) {
@@ -141,11 +172,20 @@ public final class AccountsPane extends VBox {
             rows.getChildren().add(row);
         }
         for (Account a : accounts) rows.getChildren().add(accountRow(a));
+        // Under the accounts, in the same scroll: what the other computers have and this one doesn't, while there's any.
+        VBox listed = new VBox(16, rows);
+        missingShown = missing();
+        missingList = null;
+        if (!missingShown.isEmpty()) {
+            MissingHereList missing = new MissingHereList(missingShown, this::startLogin, Instant.now());
+            missingList = missing;
+            listed.getChildren().add(missing);
+        }
         Button add = new Button(I18n.t("accounts.add"));
         add.setGraphic(Icons.icon(Icons.PLUS, 16));
         add.getStyleClass().add("primary-button");
         add.setOnAction(e -> showPicker());
-        ScrollPane scroll = new ScrollPane(rows);
+        ScrollPane scroll = new ScrollPane(listed);
         scroll.setFitToWidth(true);
         scroll.getStyleClass().add("sheet-scroll");
         setVgrow(scroll, Priority.ALWAYS);
