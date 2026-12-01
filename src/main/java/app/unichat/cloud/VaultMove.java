@@ -78,9 +78,9 @@ final class VaultMove {
      * never taken).
      */
     private record Found(List<String> settings, Map<String, List<String>> texts, Map<String, List<String>> ofTheVault,
-                         Map<String, List<String>> unknown) {
+                         Map<String, List<String>> unknown, List<String> sealedOnly) {
         boolean none() {
-            return settings.isEmpty() && texts.isEmpty() && unknown.isEmpty();
+            return settings.isEmpty() && texts.isEmpty() && unknown.isEmpty() && sealedOnly.isEmpty();
         }
     }
 
@@ -173,9 +173,12 @@ final class VaultMove {
     /** The vault's computers are read only when some texts are plain: nothing plain costs no more than the listings. */
     private static Found find(Storage plain, Storage sealed, Tally t) throws IOException {
         List<String> settings = new ArrayList<>();
+        List<String> sealedOnly = new ArrayList<>();
         for (String name : plain.list(SETTINGS_DIR)) {
-            // Only the parts' own files: no other name there is moved or deleted.
-            if (Cloud.Part.of(name) != null) settings.add(SETTINGS_DIR + "/" + name);
+            // Only the parts' own files: no other name there is moved or deleted. A part only the vault carries was never
+            // plain: one there was put in through the account, never taken in nor deleted, its writer named.
+            Cloud.Part part = Cloud.Part.of(name);
+            if (part != null) (part.plain() ? settings : sealedOnly).add(SETTINGS_DIR + "/" + name);
         }
         Map<String, List<String>> texts = new TreeMap<>();
         Map<String, List<String>> ofTheVault = new TreeMap<>();
@@ -201,7 +204,7 @@ final class VaultMove {
         for (String machine : List.copyOf(texts.keySet())) {
             if (!senders.contains(machine)) unknown.put(machine, texts.remove(machine));
         }
-        return new Found(settings, texts, ofTheVault, unknown);
+        return new Found(settings, texts, ofTheVault, unknown, sealedOnly);
     }
 
     /**
@@ -393,6 +396,7 @@ final class VaultMove {
     private static String signature(Storage plain, Found found) throws IOException {
         StringBuilder b = new StringBuilder();
         for (String path : found.settings()) b.append(path).append('=').append(plain.stamp(path)).append('\n');
+        for (String path : found.sealedOnly()) b.append(path).append('=').append(plain.stamp(path)).append('\n');
         for (Map.Entry<String, List<String>> m : found.texts().entrySet()) {
             String folder = TextSync.ROOT + "/" + m.getKey();
             b.append(folder).append('=').append(plain.stamp(folder + "/" + TextIndex.NAME)).append(new TreeSet<>(m.getValue())).append('\n');
@@ -403,7 +407,7 @@ final class VaultMove {
     /** Who sends the plain files, by machine: a settings file says who wrote it; texts are under their machine's name. */
     private static List<Stray> strays(Storage plain, Found found, Instant quiet) throws IOException {
         Map<String, Instant> seen = new TreeMap<>();
-        for (String path : found.settings()) {
+        for (String path : java.util.stream.Stream.concat(found.settings().stream(), found.sealedOnly().stream()).toList()) {
             Bundle b = Bundle.parse(plain.get(path));
             if (b != null && Ids.ours(b.machine())) seen.merge(b.machine(), b.savedAt(), (x, y) -> x.isAfter(y) ? x : y);
         }

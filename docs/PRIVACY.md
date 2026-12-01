@@ -43,10 +43,13 @@ Optional (Settings → Cloud → Vault), only with your own storage connected. N
 storage: no server of Unichat's, no other third party.
 
 - **What goes up, sealed**: your settings and chat options, what the AI learned, the texts of chats that keep them, your
-  keys (Telegram's, the GIF services', the cloud apps'), pinned messages and voice notes' transcripts. Each file is
+  keys (Telegram's, the GIF services', the cloud apps'), pinned messages, voice notes' transcripts, and the sign-in values
+  (cookies, tokens) of the networks that sign in with them (X, Instagram, Facebook Messenger, Discord, LinkedIn, Slack;
+  never Google Messages), so another computer of yours signs in to them by itself; an account removed on one computer is
+  removed on all of them. Each file is
   encrypted on your computer with AES-256-GCM before it leaves. The saved media isn't part of it.
 - **What stays on each computer**: the vault key itself, your login to the storage, the session and logins of the
-  networks, and what is this computer's own (paths, commands). The vault key is kept in your data folder, readable by
+  networks (but the sign-in values above, with the vault on), and what is this computer's own (paths, commands). The vault key is kept in your data folder, readable by
   your account alone, like the rest of what's stored there.
 - **Who can read what**: your storage service, and anyone who gets into your account there, sees only encrypted files
   and their names and sizes, never their content. Anyone with your recovery code or password and access to the
@@ -66,7 +69,8 @@ storage: no server of Unichat's, no other third party.
 - **Turning it off** (Settings → Cloud → Vault): your settings, what the AI learned and the texts go back to the
   storage unencrypted, a mark that it was turned off is left in `Unichat/Settings`, and the vault is deleted from the
   account. Your keys, pinned messages and transcripts, which only
-  the vault carries, stay on each computer, and aren't put back unencrypted.
+  the vault carries, stay on each computer, and aren't put back unencrypted; the networks' sign-in values are deleted
+  from the account and from each computer's copy of the vault (each computer stays signed in as it is).
 - You can also go on without it on a computer ("Go on without the vault on this computer"): nothing personal then goes
   up or comes down from it, and you enter your keys by hand.
 

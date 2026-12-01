@@ -108,6 +108,13 @@ class CloudTextsTest {
     }
 
     @Test
+    void theSessionsPartIsNamedAsThePersonKnowsIt() {
+        Cloud.Notice n = new Cloud.Notice(List.of(), List.of(Cloud.Part.SESSIONS), java.util.Map.of());
+        List<String> lines = CloudTexts.vaultLines(vault(Cloud.VaultState.OPEN, null, n), NOW);
+        assertTrue(lines.get(0).contains("los inicios de sesión de las redes"), lines.get(0));
+    }
+
+    @Test
     void aComputersFileThatDidntOpenIsNamed() {
         Cloud.Notice n = new Cloud.Notice(List.of(), List.of(), java.util.Map.of(), java.util.Map.of("m1", "Portátil"));
         assertEquals(List.of(I18n.t("settings.vault.line.computerDamaged", "Portátil")), CloudTexts.vaultLines(vault(Cloud.VaultState.OPEN, null, n), NOW));

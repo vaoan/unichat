@@ -2,6 +2,7 @@ package app.unichat.cloud;
 
 import app.unichat.Present;
 import app.unichat.settings.Settings;
+import app.unichat.support.SharedSession;
 import org.jspecify.annotations.Nullable;
 
 import java.io.IOException;
@@ -32,6 +33,10 @@ public final class VaultFixture implements AutoCloseable {
     private final Map<String, String> portableWere;
     private final Cloud cloud;
     private final Path photos;
+    private final Path data;
+    /** Each bridge's logins on this computer, as its server would read them ({@link #sessionsHere}). */
+    private volatile Map<String, List<SharedSession>> sessionsHere = Map.of();
+    private final List<List<SharedSession>> sessionsArrived = new java.util.concurrent.CopyOnWriteArrayList<>();
     private final List<java.util.concurrent.CountDownLatch> held = new java.util.concurrent.CopyOnWriteArrayList<>();
     private byte @Nullable [] vk;
     /** What this computer says is signed in here, as the app's accounts would ({@link #signedHere}). */
@@ -46,11 +51,12 @@ public final class VaultFixture implements AutoCloseable {
         Settings.get().set("cloud.machine", HERE);
         Settings.get().set("cloud.media", "false");
         new CloudAccount(CloudAccount.Service.OTHER, dav.url(), "u", "p").save();
-        Path data = Files.createDirectories(dir.resolve("here"));
+        data = Files.createDirectories(dir.resolve("here"));
         photos = data.resolve("Fotos");
         cloud = Cloud.create(data, () -> null, b -> true, () -> { }, () -> Files.isDirectory(photos) ? List.of(photos) : List.of(),
             new CloudInputs.Texts(data.resolve("texts"), p -> false, s -> { }),
-            new CloudInputs.Personal(() -> "{}".getBytes(UTF_8), b -> { }, data.resolve("transcripts"), () -> signedHere));
+            new CloudInputs.Personal(() -> "{}".getBytes(UTF_8), b -> { }, data.resolve("transcripts"), () -> signedHere,
+                () -> sessionsHere, sessionsArrived::add));
     }
 
     public Cloud cloud() {
@@ -77,6 +83,34 @@ public final class VaultFixture implements AutoCloseable {
     /** What is signed in on this computer from now on, as its next round says. */
     public void signedHere(List<Computer.Signed> signed) {
         signedHere = List.copyOf(signed);
+    }
+
+    /** Each bridge's logins on this computer from now on (a bridge left out couldn't be read), as its next round reads them. */
+    public void sessionsHere(Map<String, List<SharedSession>> sessions) {
+        sessionsHere = Map.copyOf(sessions);
+    }
+
+    /** Each list of the vault's live sessions handed on so far, in order. */
+    public List<List<SharedSession>> sessionsArrived() {
+        return List.copyOf(sessionsArrived);
+    }
+
+    /** This computer's data folder. */
+    public Path data() {
+        return data;
+    }
+
+    /** {@code machine}'s sessions part, sealed in the vault, as that computer writes it. */
+    public void sessionsFrom(String machine, List<SharedSession> sessions) throws IOException {
+        Storage sealed = sealed();
+        sealed.mkdirs(CloudAccount.SETTINGS_DIR);
+        sealed.put(Cloud.Part.SESSIONS.path(), SessionsPart.bundle(machine, java.time.Instant.parse("2026-12-01T09:00:00Z"), sessions).toBytes());
+    }
+
+    /** The vault's sessions part as it is now, by key; empty when there's none. */
+    public Map<String, SharedSession> vaultSessions() throws IOException {
+        Bundle b = Bundle.parse(sealed().get(Cloud.Part.SESSIONS.path()));
+        return b == null ? Map.of() : SessionsPart.entries(b);
     }
 
     /** This computer opens the vault with its recovery {@code code}, as the page does. */

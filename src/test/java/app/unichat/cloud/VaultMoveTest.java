@@ -179,7 +179,6 @@ class VaultMoveTest {
     void everythingPlainGoesAndMediaStays() throws Exception {
         plainBundle(SETTINGS, DESK, T.minusSeconds(60), "DARK");
         plainBundle(AI, DESK, T.minusSeconds(60), "x");
-        plainFile("Unichat/Settings/unichat-pinned.json", "{\"version\":1}");
         plainFile(NOTES, "not ours");
         plainFile(PHOTO, "foto");
         plainTexts(DESK, "{\"mio\":1}\n");
@@ -194,10 +193,9 @@ class VaultMoveTest {
         VaultMove.Result r = run(T);
         assertEquals(new TreeSet<>(Set.of(NOTES, PHOTO, TextSync.ROOT + "/" + LAPTOP + "/rm -rf.jsonl",
             TextSync.ROOT + "/no-es-una-maquina/" + TEXT)), plainLeft(), "only media and what isn't ours stay plain");
-        assertEquals(7, r.moved().size(), "each plain file of ours: " + r.moved());
+        assertEquals(6, r.moved().size(), "each plain file of ours: " + r.moved());
         assertEquals("LIGHT", Present.of(Bundle.parse(s.get(SETTINGS))).settings().get("ui.theme"), "the vault's newer settings kept");
         assertEquals("x", Present.of(Bundle.parse(s.get(AI))).settings().get("ui.theme"), "a part the vault lacked came in");
-        assertEquals("{\"version\":1}", opened("Unichat/Settings/unichat-pinned.json"));
         assertEquals("{\"suyo\":1}\n", opened(TextSync.ROOT + "/" + LAPTOP + "/" + TEXT), "a computer without the vault's are brought in");
         assertTrue(Present.of(opened(TextSync.ROOT + "/" + LAPTOP + "/index.json")).contains(TEXT), "and its index says so, for the others");
         assertEquals(T.toString(), Settings.get().getString(VaultMove.MOVED_AT));
@@ -379,5 +377,52 @@ class VaultMoveTest {
         Settings.get().set(VaultActions.UNCONFIRMED, null); // kept
         run(T.plusSeconds(60));
         assertEquals(Set.of(), plainLeft(), "then they go");
+    }
+
+    @Test
+    void onlySettingsAndTheAisFilesAreTakenIn() throws Exception {
+        plainBundle(SETTINGS, DESK, T.minusSeconds(60), "DARK");
+        plainBundle(AI, DESK, T.minusSeconds(60), "x");
+        List<String> sealedOnly = List.of("Unichat/Settings/unichat-secrets.json", "Unichat/Settings/unichat-pinned.json",
+            "Unichat/Settings/unichat-transcripts.json", "Unichat/Settings/unichat-sessions.json");
+        for (String path : sealedOnly) plainBundle(path, LAPTOP, T.minusSeconds(30), "puesto"); // through the account
+        Map<String, byte[]> planted = new HashMap<>();
+        for (String path : sealedOnly) planted.put(path, Present.of(cloud.files.get(path)).clone());
+
+        VaultMove.Result r = run(T);
+        assertEquals(new TreeSet<>(Set.of(SETTINGS, AI)), new TreeSet<>(r.moved()), "the plain parts move in");
+        assertNotNull(Settings.get().getString(VaultMove.MOVED_AT), "and the move is done: the others never hold it");
+        for (String path : sealedOnly) assertNull(opened(path), "never taken in: " + path);
+
+        VaultMove.Result after = run(T.plusSeconds(60));
+        assertEquals(List.of(new VaultMove.Stray(LAPTOP, T.minusSeconds(30))), after.strays(), "whoever wrote them is named");
+        run(T.plus(VaultMove.QUIET).plusSeconds(120));
+        run(T.plus(VaultMove.QUIET).plus(VaultMove.QUIET).plusSeconds(180));
+        for (String path : sealedOnly) {
+            assertArrayEquals(planted.get(path), cloud.files.get(path), "never deleted nor changed, a quiet day after: " + path);
+            assertNull(opened(path), "nor taken in then: " + path);
+        }
+    }
+
+    @Test
+    void aPlainSessionsFilePlantedInTheAccountIsNeverMovedIn(@org.junit.jupiter.api.io.TempDir java.nio.file.Path dir) throws Exception {
+        try (VaultFixture f = new VaultFixture(dir)) {
+            String code = f.otherComputerMadeIt(null);
+            String path = Cloud.Part.SESSIONS.path();
+            app.unichat.support.SharedSession planted = new app.unichat.support.SharedSession("discord", "7", T, false,
+                Map.of("token", "puesto-inventado\n!discord logout"));
+            f.plain().mkdirs(CloudAccount.SETTINGS_DIR);
+            f.plain().put(path, SessionsPart.bundle(LAPTOP, T, List.of(planted)).toBytes());
+            byte[] before = Present.of(f.files().get(path));
+            f.openHere(code);
+
+            f.cloud().syncNow().get();
+            Cloud.Status s = f.cloud().syncNow().get(); // the move done: what's left plain is a stray's
+            assertEquals(Cloud.VaultState.OPEN, s.vault());
+            assertEquals(Map.of(), f.vaultSessions(), "never moved into the vault");
+            assertEquals(List.of(), f.sessionsArrived(), "nor handed on to sign in");
+            assertEquals(Set.of(LAPTOP), s.moving().strays().keySet(), "its writer named as a stray");
+            assertArrayEquals(before, f.files().get(path), "never deleted");
+        }
     }
 }

@@ -1,0 +1,316 @@
+package app.unichat.cloud;
+
+import app.unichat.Present;
+import app.unichat.settings.Settings;
+import app.unichat.support.SharedSession;
+import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.io.TempDir;
+
+import java.io.IOException;
+import java.nio.charset.StandardCharsets;
+import java.nio.file.Files;
+import java.nio.file.Path;
+import java.nio.file.attribute.PosixFilePermission;
+import java.time.Instant;
+import java.util.ArrayList;
+import java.util.HashMap;
+import java.util.List;
+import java.util.Map;
+import java.util.Set;
+import java.util.concurrent.ExecutionException;
+import java.util.concurrent.atomic.AtomicReference;
+
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertNotNull;
+import static org.junit.jupiter.api.Assertions.assertTrue;
+
+/**
+ * The vault's {@code sessions} part: each cookie/token network's login values, sealed, merged between the person's
+ * computers by the later {@code at}, with removals that a computer still signed in never undoes. Every value here is
+ * made up.
+ */
+class SessionsPartTest {
+    private static final String SEALED = Vault.ROOT + "/Settings/unichat-sessions.json";
+    private static final String PLAIN = Cloud.Part.SESSIONS.path();
+    private static final String X = "twitter/1500";
+    private static final String IG = "instagram/42";
+    private static final Instant T = Instant.parse("2026-12-01T10:00:00Z");
+
+    @TempDir
+    Path dir;
+
+    private static SharedSession login(String bridge, String account, String value) {
+        return new SharedSession(bridge, account, Instant.EPOCH, false, Map.of("cookie", value));
+    }
+
+    private static SharedSession notWorking(String bridge, String account) {
+        return new SharedSession(bridge, account, Instant.EPOCH, false, Map.of());
+    }
+
+    private static Map<String, List<SharedSession>> x(SharedSession... logins) {
+        return Map.of("twitter", List.of(logins));
+    }
+
+    /** A fixture whose vault another computer made and this one opened. */
+    private VaultFixture open(Path at) throws IOException, Vault.Exists, InterruptedException, ExecutionException {
+        VaultFixture f = new VaultFixture(at);
+        f.openHere(f.otherComputerMadeIt(null));
+        return f;
+    }
+
+    private static void round(VaultFixture f) throws InterruptedException, ExecutionException {
+        assertEquals(Cloud.VaultState.OPEN, f.cloud().syncNow().get().vault());
+    }
+
+    @Test
+    void aWorkingSessionGoesUpSealedOnly() throws Exception {
+        try (VaultFixture f = open(dir)) {
+            f.sessionsHere(x(login("twitter", "1500", "valor-inventado-1")));
+            round(f);
+            SharedSession up = Present.of(f.vaultSessions().get(X));
+            assertEquals(Map.of("cookie", "valor-inventado-1"), up.fields());
+            assertFalse(up.gone());
+            Map<String, byte[]> files = f.files();
+            assertTrue(files.containsKey(SEALED), "sealed in the vault");
+            assertFalse(files.containsKey(PLAIN), "never plain");
+            files.forEach((p, b) -> assertFalse(new String(b, StandardCharsets.ISO_8859_1).contains("valor-inventado"), "no value readable: " + p));
+            Path kept = f.data().resolve(SessionsPart.FILE);
+            assertTrue(Files.exists(kept), "kept here");
+            if (Files.getFileStore(kept).supportsFileAttributeView("posix")) {
+                assertEquals(Set.of(PosixFilePermission.OWNER_READ, PosixFilePermission.OWNER_WRITE), Files.getPosixFilePermissions(kept),
+                    "readable by this account alone");
+            }
+        }
+    }
+
+    @Test
+    void anotherComputersSessionArrives() throws Exception {
+        try (VaultFixture f = open(dir)) {
+            SharedSession theirs = new SharedSession("instagram", "42", T, false, Map.of("sessionid", "otro-inventado"));
+            f.sessionsFrom(VaultFixture.OTHER, List.of(theirs));
+            round(f);
+            assertEquals(List.of(List.of(theirs)), f.sessionsArrived(), "handed on once");
+            round(f);
+            assertEquals(1, f.sessionsArrived().size(), "nothing changed: not again");
+        }
+    }
+
+    @Test
+    void renewedValuesReplaceTheOldOnes() throws Exception {
+        try (VaultFixture f = open(dir)) {
+            f.sessionsHere(x(login("twitter", "1500", "viejo-inventado")));
+            round(f);
+            Instant first = Present.of(f.vaultSessions().get(X)).at();
+            f.sessionsHere(x(login("twitter", "1500", "nuevo-inventado")));
+            round(f);
+            SharedSession now = Present.of(f.vaultSessions().get(X));
+            assertEquals(Map.of("cookie", "nuevo-inventado"), now.fields());
+            assertTrue(now.at().isAfter(first), "stored when read: " + now.at() + " after " + first);
+        }
+    }
+
+    @Test
+    void notWorkingValuesNeverReplaceTheLastThatWorked() throws Exception {
+        try (VaultFixture f = open(dir)) {
+            f.sessionsHere(x(login("twitter", "1500", "funciona-inventado")));
+            round(f);
+            SharedSession worked = Present.of(f.vaultSessions().get(X));
+            f.sessionsHere(x(notWorking("twitter", "1500"))); // signed in, not working (Meta erased its values)
+            round(f);
+            assertEquals(worked, f.vaultSessions().get(X), "the last that worked stays");
+        }
+    }
+
+    @Test
+    void signingOutHereSendsARemoval() throws Exception {
+        try (VaultFixture f = open(dir)) {
+            f.sessionsHere(x(login("twitter", "1500", "valor-inventado")));
+            round(f);
+            f.sessionsHere(Map.of("twitter", List.of())); // read, and the account isn't there
+            round(f);
+            SharedSession gone = Present.of(f.vaultSessions().get(X));
+            assertTrue(gone.gone(), "a removal in the vault");
+            assertEquals(Map.of(), gone.fields(), "with no values");
+            List<List<SharedSession>> arrived = f.sessionsArrived();
+            assertEquals(List.of(), arrived.get(arrived.size() - 1), "and no longer among the live ones");
+        }
+    }
+
+    @Test
+    void aBridgeThatCantBeReadNeverBuriesItsAccounts() throws Exception {
+        try (VaultFixture f = open(dir)) {
+            f.sessionsHere(x(login("twitter", "1500", "valor-inventado")));
+            round(f);
+            SharedSession live = Present.of(f.vaultSessions().get(X));
+            f.sessionsHere(Map.of("instagram", List.of())); // X's database couldn't be read: left out
+            round(f);
+            assertEquals(live, f.vaultSessions().get(X), "as it was");
+            f.sessionsHere(Map.of());
+            round(f);
+            assertEquals(live, f.vaultSessions().get(X), "nothing read at all: still as it was");
+            f.sessionsHere(x(login("twitter", "1500", "valor-inventado"))); // read again, the same
+            round(f);
+            assertEquals(live, f.vaultSessions().get(X));
+        }
+    }
+
+    @Test
+    void googleMessagesNeverGoesUpEvenIfReadByMistake() throws Exception {
+        try (VaultFixture f = open(dir)) {
+            f.sessionsFrom(VaultFixture.OTHER, List.of(new SharedSession("gmessages", "7", T, false, Map.of("pairing", "puesto-inventado"))));
+            Map<String, List<SharedSession>> read = new HashMap<>(x(login("twitter", "1500", "valor-inventado")));
+            read.put("gmessages", List.of(login("gmessages", "9", "leido-inventado")));
+            f.sessionsHere(read);
+            round(f); // the account's taken in first; what only this computer has goes up the next round
+            round(f);
+            assertEquals(Set.of(X), f.vaultSessions().keySet(), "only X");
+            for (List<SharedSession> told : f.sessionsArrived()) {
+                assertTrue(told.stream().noneMatch(s -> s.bridge().equals("gmessages")), "never handed on: " + told);
+            }
+        }
+    }
+
+    @Test
+    void nothingIsSentOrAppliedUnlessOpen() throws Exception {
+        for (Cloud.VaultState state : List.of(Cloud.VaultState.NONE, Cloud.VaultState.LOCKED, Cloud.VaultState.DECLINED,
+            Cloud.VaultState.REMOVED, Cloud.VaultState.UNRECOGNIZED, Cloud.VaultState.MISSING)) {
+            try (VaultFixture f = new VaultFixture(Files.createDirectories(dir.resolve(state.name())))) {
+                f.sessionsHere(x(login("twitter", "1500", "valor-inventado")));
+                if (state != Cloud.VaultState.NONE) {
+                    String code = f.otherComputerMadeIt(null);
+                    f.sessionsFrom(VaultFixture.OTHER, List.of(new SharedSession("instagram", "42", T, false, Map.of("sessionid", "otro"))));
+                    switch (state) {
+                        case DECLINED -> f.cloud().vault().declineVault(true).get();
+                        case REMOVED -> {
+                            f.openHere(code);
+                            f.removeHere();
+                        }
+                        case UNRECOGNIZED -> {
+                            f.openHere(code);
+                            f.raiseGenerationByHand();
+                        }
+                        case MISSING -> {
+                            f.openHere(code);
+                            f.deleteVaultFileByHand();
+                        }
+                        default -> { }
+                    }
+                }
+                int asked = f.requests().size();
+                assertEquals(state, f.cloud().syncNow().get().vault());
+                assertTrue(f.requests().subList(asked, f.requests().size()).stream().noneMatch(r -> r.startsWith("PUT ") && r.endsWith("unichat-sessions.json")),
+                    state + ": nothing of it sent " + f.requests());
+                assertEquals(List.of(), f.sessionsArrived(), state + ": nothing applied");
+                assertFalse(Files.exists(f.data().resolve(SessionsPart.FILE)), state + ": nothing kept");
+            }
+        }
+    }
+
+    @Test
+    void mergeTakesTheLaterOfEachKey() {
+        SharedSession mineX = new SharedSession("twitter", "1500", T, false, Map.of("cookie", "mio"));
+        SharedSession theirsX = new SharedSession("twitter", "1500", T.plusSeconds(1), false, Map.of("cookie", "suyo"));
+        SharedSession mineIg = new SharedSession("instagram", "42", T.plusSeconds(5), false, Map.of("sessionid", "mio"));
+        SharedSession theirsIgGone = SharedSession.gone("instagram", "42", T.plusSeconds(4));
+        SharedSession onlyMine = new SharedSession("discord", "7", T, false, Map.of("token", "mio"));
+        SharedSession onlyTheirs = SharedSession.gone("slack", "T1-U1", T);
+        Map<String, SharedSession> merged = SessionsPart.merge(
+            Map.of(X, mineX, IG, mineIg, onlyMine.key(), onlyMine), Map.of(X, theirsX, IG, theirsIgGone, onlyTheirs.key(), onlyTheirs));
+        assertEquals(Map.of(X, theirsX, IG, mineIg, onlyMine.key(), onlyMine, onlyTheirs.key(), onlyTheirs), merged);
+        SharedSession laterGone = SharedSession.gone("instagram", "42", T.plusSeconds(6));
+        assertEquals(laterGone, SessionsPart.merge(Map.of(IG, mineIg), Map.of(IG, laterGone)).get(IG), "a later removal wins over an entry");
+        SharedSession sameTime = SharedSession.gone("twitter", "1500", T);
+        assertEquals(sameTime, SessionsPart.merge(Map.of(X, mineX), Map.of(X, sameTime)).get(X), "at the same time, the removal");
+        assertEquals(sameTime, SessionsPart.merge(Map.of(X, sameTime), Map.of(X, mineX)).get(X), "whichever side holds it");
+    }
+
+    /** One computer's part driven by hand over a vault, at the times given. */
+    private static final class Here implements AutoCloseable {
+        final FakeDav dav = new FakeDav("u", "p");
+        final Map<String, String> were = new HashMap<>();
+        final AtomicReference<Map<String, List<SharedSession>>> read = new AtomicReference<>(Map.of());
+        final List<List<SharedSession>> arrived = new ArrayList<>();
+        final SessionsPart part;
+        final Vault.Created vault;
+
+        Here(Path dir) throws IOException, Vault.Exists {
+            for (String k : List.of(SessionsPart.HERE, SessionsPart.BURIED, SessionsPart.BASE, "cloud.machine")) {
+                were.put(k, Settings.get().getString(k));
+                Settings.get().set(k, null);
+            }
+            Settings.get().set("cloud.machine", VaultFixture.HERE);
+            vault = Vault.create(plain(), VaultFixture.HERE, "Escritorio");
+            part = new SessionsPart(dir.resolve(SessionsPart.FILE), read::get, arrived::add);
+        }
+
+        Storage plain() {
+            return new WebDav(dav.url(), "u", "p");
+        }
+
+        Storage sealed() {
+            return new SealedStorage(plain(), () -> vault.vk().clone());
+        }
+
+        void round(Instant now, Map<String, List<SharedSession>> bridges) throws IOException {
+            read.set(bridges);
+            part.part().sync(sealed(), now);
+            part.roundDone();
+        }
+
+        Map<String, SharedSession> inVault() throws IOException {
+            return SessionsPart.entries(Present.of(Bundle.parse(sealed().get(PLAIN))));
+        }
+
+        /** Another computer's part, as it sends it. */
+        void theirs(Instant at, SharedSession... entries) throws IOException {
+            sealed().put(PLAIN, SessionsPart.bundle(VaultFixture.OTHER, at, List.of(entries)).toBytes());
+        }
+
+        @Override
+        public void close() {
+            dav.close();
+            were.forEach(Settings.get()::set);
+        }
+    }
+
+    @Test
+    void aRemovalOnOneComputerIsNeverUndoneByAnotherStillSignedIn() throws Exception {
+        try (Here here = new Here(dir)) {
+            here.round(T, x(login("twitter", "1500", "viejo-inventado")));
+            assertFalse(Present.of(here.inVault().get(X)).gone());
+            SharedSession removed = SharedSession.gone("twitter", "1500", T.plusSeconds(10)); // signed out on the other computer
+            here.theirs(T.plusSeconds(10), removed);
+
+            here.round(T.plusSeconds(20), x(login("twitter", "1500", "viejo-inventado"))); // still signed in here
+            assertEquals(removed, here.inVault().get(X), "the vault keeps the removal");
+            assertTrue(here.arrived.get(here.arrived.size() - 1).isEmpty(), "and it's no longer handed on as live");
+
+            here.round(T.plusSeconds(30), x(login("twitter", "1500", "renovado-inventado"))); // Meta renews the cookies
+            assertEquals(removed, here.inVault().get(X), "renewed here: still removed");
+
+            here.round(T.plusSeconds(40), Map.of("twitter", List.of())); // signed out here too
+            assertEquals(removed, here.inVault().get(X));
+
+            here.round(T.plusSeconds(50), x(login("twitter", "1500", "otra-vez-inventado"))); // signed in again here
+            SharedSession back = Present.of(here.inVault().get(X));
+            assertFalse(back.gone(), "a new sign-in is live again");
+            assertEquals(T.plusSeconds(50), back.at(), "after the removal");
+            assertEquals(Map.of("cookie", "otra-vez-inventado"), back.fields());
+        }
+    }
+
+    @Test
+    void aNewSignInAfterARemovalWins() throws Exception {
+        try (Here here = new Here(dir)) {
+            here.round(T, x(login("twitter", "1500", "valor-inventado")));
+            here.round(T.plusSeconds(10), Map.of("twitter", List.of()));
+            assertEquals(SharedSession.gone("twitter", "1500", T.plusSeconds(10)), here.inVault().get(X), "removed here at t1");
+            here.round(T.plusSeconds(20), x(login("twitter", "1500", "valor-inventado"))); // the same account, signed in again
+            SharedSession back = Present.of(here.inVault().get(X));
+            assertFalse(back.gone());
+            assertEquals(T.plusSeconds(20), back.at(), "live at t2");
+            assertNotNull(here.arrived.get(here.arrived.size() - 1).stream().filter(s -> s.key().equals(X)).findFirst().orElse(null), "handed on");
+        }
+    }
+}

@@ -494,4 +494,23 @@ class CloudVaultTest {
         assertEquals(app.unichat.support.I18n.t("cloud.error.vaultSendersDamaged"), desk.round().error());
         assertArrayEquals("dañada".getBytes(StandardCharsets.UTF_8), cloud.files.get(SEALED_LIST), "nobody writes it again");
     }
+
+    @Test
+    void forgettingTheVaultHereForgetsTheSessionsKeptHere() throws Exception {
+        Vault.Created made = Vault.create(dav(), DESK, "Escritorio");
+        VaultComputer desk = computer(DESK).madeHere(made);
+        desk.sessions = Map.of("instagram", List.of(new app.unichat.support.SharedSession("instagram", "42", java.time.Instant.EPOCH, false,
+            Map.of("sessionid", "valor-inventado"))));
+        assertEquals(Cloud.VaultState.OPEN, desk.round().vault());
+        desk.sessions = Map.of("instagram", List.of()); // signed out: a removal buried nowhere, but the keys are written
+        desk.set(SessionsPart.BURIED, "[\"instagram/9\"]");
+        Path kept = desk.data.resolve(SessionsPart.FILE);
+        assertTrue(Files.exists(kept));
+        assertNotNull(desk.get(SessionsPart.HERE));
+
+        desk.as(desk.cloud.vault()::forgetHere);
+        assertFalse(Files.exists(kept), "the file gone");
+        for (String k : new String[] {SessionsPart.HERE, SessionsPart.BURIED, SessionsPart.BASE}) assertNull(desk.get(k), "forgotten: " + k);
+        assertTrue(cloud.files.containsKey(Vault.ROOT + "/Settings/unichat-sessions.json"), "the vault's own left as it is");
+    }
 }

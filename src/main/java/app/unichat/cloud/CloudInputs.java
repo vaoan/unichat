@@ -1,7 +1,10 @@
 package app.unichat.cloud;
 
+import app.unichat.support.SharedSession;
+
 import java.nio.file.Path;
 import java.util.List;
+import java.util.Map;
 import java.util.Set;
 import java.util.function.Consumer;
 import java.util.function.Predicate;
@@ -25,6 +28,10 @@ public interface CloudInputs {
      * @param adoptPins takes another computer's in their place, at once
      * @param transcripts the voice notes' transcripts' folder
      * @param signedHere what is signed in on this computer now, for its file in the vault ({@link Computers})
+     * @param sessions each cookie/token bridge's logins here, values included ({@link SessionsPart}); a bridge left out
+     *                 couldn't be read
+     * @param sessionsArrived the vault's live sessions, after each open round in which they changed
      */
-    record Personal(Supplier<byte[]> pins, Consumer<byte[]> adoptPins, Path transcripts, Supplier<List<Computer.Signed>> signedHere) {}
+    record Personal(Supplier<byte[]> pins, Consumer<byte[]> adoptPins, Path transcripts, Supplier<List<Computer.Signed>> signedHere,
+                    Supplier<Map<String, List<SharedSession>>> sessions, Consumer<List<SharedSession>> sessionsArrived) {}
 }

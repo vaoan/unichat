@@ -24,12 +24,17 @@ final class VaultComputer {
     static final List<String> KEYS = List.of(CloudNames.DONE, CloudNames.KEPT, VaultNames.LEFT, "cloud.machine", VaultActions.NAME, VaultParts.ID, VaultParts.KEY, VaultParts.PRIVATE, VaultParts.DECLINED,
         "cloud.base.settings", "cloud.base.ai", "cloud.base.secrets", "cloud.base.pinned", "cloud.media", "cloud.settings", "cloud.lastVerify",
         "server.telegram.apiId", "server.telegram.apiHash", "gif.giphy.key", "cloud.dropboxAppKey", "cloud.pcloudClientId", "stt.command",
-        "ui.theme", VaultPeers.KEY, VaultActions.UNCONFIRMED, VaultMove.MOVED_AT, VaultMove.QUIET_SINCE, VaultMove.STRAYS_SEEN, VaultOff.KEY, VaultMove.RECORD, VaultParts.SEEN, VaultMove.KNOWN);
+        "ui.theme", VaultPeers.KEY, VaultActions.UNCONFIRMED, VaultMove.MOVED_AT, VaultMove.QUIET_SINCE, VaultMove.STRAYS_SEEN, VaultOff.KEY, VaultMove.RECORD, VaultParts.SEEN, VaultMove.KNOWN,
+        SessionsPart.HERE, SessionsPart.BURIED, SessionsPart.BASE);
 
     final Map<String, @Nullable String> values = new HashMap<>();
     final Path data;
     final Cloud cloud;
     final AtomicInteger pinnedAdopted = new AtomicInteger();
+    /** Each bridge's logins here, as {@code LocalServer.sharedSessions} would give them. */
+    volatile Map<String, List<app.unichat.support.SharedSession>> sessions = Map.of();
+    /** What the vault's sessions part handed on, each time. */
+    final List<List<app.unichat.support.SharedSession>> arrived = new java.util.concurrent.CopyOnWriteArrayList<>();
     /** Whether the account is still connected here: false, as disconnecting in Ajustes leaves it (no account). */
     volatile boolean connected = true;
 
@@ -49,7 +54,7 @@ final class VaultComputer {
                 } catch (IOException e) {
                     throw new java.io.UncheckedIOException(e);
                 }
-            }, data.resolve("transcripts"), List::of));
+            }, data.resolve("transcripts"), List::of, () -> sessions, arrived::add));
         out();
     }
 

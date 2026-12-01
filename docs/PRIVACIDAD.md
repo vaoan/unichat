@@ -43,11 +43,13 @@ Opcional (Ajustes → Nube → Bóveda), solo con tu propio almacenamiento conec
 ese almacenamiento: ni a un servidor de Unichat ni a otro tercero.
 
 - **Lo que sube, sellado**: tus ajustes y las opciones de los chats, lo que aprendió la IA, los textos de los chats que
-  los guardan, tus claves (las de Telegram, las de los servicios de GIF, las de las apps de la nube), los mensajes fijados
-  y las transcripciones de las notas de voz. Cada archivo se cifra en tu computador con AES-256-GCM antes de salir. La
+  los guardan, tus claves (las de Telegram, las de los servicios de GIF, las de las apps de la nube), los mensajes fijados,
+  las transcripciones de las notas de voz y los valores de inicio de sesión (cookies, tokens) de las redes que entran
+  con ellos (X, Instagram, Facebook Messenger, Discord, LinkedIn, Slack; nunca Google Messages), para que otro computador
+  tuyo entre en ellas por sí solo; una cuenta que quitas en un computador se quita en todos. Cada archivo se cifra en tu computador con AES-256-GCM antes de salir. La
   multimedia guardada no forma parte de ella.
 - **Lo que queda en cada computador**: la llave de la bóveda, tu acceso al almacenamiento, la sesión y los inicios de
-  sesión de las redes, y lo propio de ese computador (rutas, comandos). La llave de la bóveda se guarda en tu carpeta de
+  sesión de las redes (salvo los valores de arriba, con la bóveda encendida), y lo propio de ese computador (rutas, comandos). La llave de la bóveda se guarda en tu carpeta de
   datos, legible solo por tu cuenta, como el resto de lo que hay allí.
 - **Quién puede leer qué**: tu servicio de almacenamiento, y quien entre a tu cuenta allí, ve solo archivos cifrados y
   sus nombres y tamaños, nunca su contenido. Quien tenga tu código de recuperación o tu contraseña y acceso al
@@ -66,7 +68,8 @@ ese almacenamiento: ni a un servidor de Unichat ni a otro tercero.
   última vez te pregunta una vez incluso entonces.
 - **Apagarla** (Ajustes → Nube → Bóveda): tus ajustes, lo que aprendió la IA y los textos vuelven al almacenamiento sin
   cifrar, queda en `Unichat/Settings` una marca de que se apagó y la bóveda se borra de la cuenta. Tus claves, los mensajes fijados y las transcripciones, que solo lleva la
-  bóveda, quedan en cada computador y no se suben sin cifrar.
+  bóveda, quedan en cada computador y no se suben sin cifrar; los valores de inicio de sesión de las redes se borran de
+  la cuenta y de la copia de la bóveda de cada computador (cada uno sigue con la sesión iniciada como está).
 - También puedes seguir sin ella en un computador («Seguir sin la bóveda en este equipo»): entonces nada personal sube
   ni baja desde él, y pones tus claves a mano.
 

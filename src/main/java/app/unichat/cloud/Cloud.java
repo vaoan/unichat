@@ -87,7 +87,7 @@ public final class Cloud {
     /** A part of what the vault carries, as the person knows it, and its file (the one place its name is said). */
     public enum Part {
         SETTINGS("unichat-settings.json"), AI("unichat-ai.json"), SECRETS("unichat-secrets.json"), PINNED("unichat-pinned.json"),
-        TRANSCRIPTS("unichat-transcripts.json");
+        TRANSCRIPTS("unichat-transcripts.json"), SESSIONS("unichat-sessions.json");
 
         private final String file;
 
@@ -99,6 +99,9 @@ public final class Cloud {
         String path() {
             return CloudAccount.SETTINGS_DIR + "/" + file;
         }
+
+        /** Whether it has a plain place in the account (without a vault): the settings and the AI's part, nothing else. */
+        boolean plain() { return this == SETTINGS || this == AI; }
 
         /** The part kept in {@code file}; null for none of ours. */
         static @Nullable Part of(String file) {
@@ -274,7 +277,7 @@ public final class Cloud {
         return new Cloud(account, settings, learned,
                 new MediaUpload(dataDir.resolve("cloud-uploaded.txt"), mediaFolders, texts.made()),
                 new TextSync(texts.dir(), dataDir.resolve("cloud-texts.json"), machine()), texts.arrived(),
-                new VaultParts(personal.pins(), personal.adoptPins(), personal.transcripts(), personal.signedHere()));
+                new VaultParts(personal, dataDir));
     }
 
     /** This computer, as the account's files say who wrote them. */
@@ -352,6 +355,7 @@ public final class Cloud {
      */
     private Status round() {
         CloudAccount a = account.get();
+        vaultParts.unlessHeld(); // disconnected, or the vault gone last round: nothing of it stays here
         if (a == null) return publish(Status.OFF);
         Storage dav = a.storage();
         Instant now = Instant.now();
@@ -629,6 +633,7 @@ public final class Cloud {
                 } finally {
                     vaultJobsDone++;
                     vaultPart.unlock();
+                    vaultParts.unlessHeld(); // turned off, forgotten or left here: nothing of it stays (it never throws)
                     toldAsRead();
                 }
             } catch (IOException e) { // NOPMD: ExceptionAsFlowControl, one failure path for no account and a failed job
