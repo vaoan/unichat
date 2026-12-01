@@ -276,9 +276,12 @@ public final class AwayRelease {
         Thread.ofVirtual().name("away-gc").start(() -> {
             gc.run();
             Platform.runLater(() -> {
+                // Said on the FX thread, in the step it leads to: recorded before that step and after the GC whatever the
+                // threads' timing (said from the GC's thread after queuing, CI's Linux ran the step first), and whoever sees
+                // it on the FX thread queues behind the step.
+                cleanupSteps.add("gc");
                 if (!stage.isShowing() && scene.getRoot() == empty) next.run();
             });
-            cleanupSteps.add("gc"); // after the next step is queued: whoever sees it can queue behind it
         });
     }
 }
