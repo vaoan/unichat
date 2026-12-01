@@ -7,6 +7,7 @@ import app.unichat.bridge.ChatLimits;
 import app.unichat.bridge.BridgeStates;
 import app.unichat.bridge.LoginsCache;
 import app.unichat.support.I18n;
+import app.unichat.support.SharedSession;
 
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
@@ -21,9 +22,11 @@ import java.net.http.HttpResponse;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.time.Duration;
+import java.time.Instant;
 import java.util.ArrayList;
 import java.util.LinkedHashSet;
 import java.util.List;
+import java.util.Map;
 import java.util.Objects;
 import java.util.Properties;
 import java.util.Set;
@@ -56,6 +59,8 @@ public final class LocalServer {
     private final BridgeInstaller installer;
     private final Supervisor supervisor;
     private final MetaSessions metaSessions;
+    /** Each cookie/token bridge's working logins, for the vault (a second computer). */
+    private final BridgeSessions bridgeSessions;
     private final HttpClient http = HttpClient.newBuilder().connectTimeout(Duration.ofSeconds(5)).build();
     /** Set under the lock; the watchdog reads it without it (watched()). */
     private volatile boolean running;
@@ -64,7 +69,7 @@ public final class LocalServer {
     /** Live connection state of every bridge account, reported by the bridges themselves. */
     private final BridgeStates states = new BridgeStates();
     private final StatusEndpoint statusEndpoint = new StatusEndpoint(states, this::asToken);
-    private final java.util.Map<String, String> asTokens = new java.util.concurrent.ConcurrentHashMap<>();
+    private final Map<String, String> asTokens = new java.util.concurrent.ConcurrentHashMap<>();
     private final Watchdog watchdog;
     /** Which bridges run: a bridge with no account waits until its sign-in is opened. */
     private final BridgeLauncher bridges;
@@ -80,13 +85,14 @@ public final class LocalServer {
         this.installer = new BridgeInstaller(dir, store, manifest);
         this.supervisor = new Supervisor(dir.resolve("run"));
         supervise(supervisor);
-        java.util.Map<String, Integer> ports = new java.util.HashMap<>(BridgePorts.BRIDGE_PORTS);
+        Map<String, Integer> ports = new java.util.HashMap<>(BridgePorts.BRIDGE_PORTS);
         ports.put(HOMESERVER, PORT);
         this.bridges = new BridgeLauncher(new BridgeProcesses(), new BridgeDemand(this::hasAccount,
                 b -> HttpProbe.answers(http, Objects.requireNonNull(BridgePorts.BRIDGE_PORTS.get(b),
                         "bridges.active names only bridges this server provides, each with its port"), Duration.ofSeconds(3), HttpProbe.Up.ALIVE),
                 Duration.ofMillis(500), Duration.ofSeconds(60)), this::usableBridges);
         this.metaSessions = new MetaSessions(dir, MetaSessions::redirecting, this::restoreSession);
+        this.bridgeSessions = new BridgeSessions(dir, states);
         this.watchdog = watchdog(supervisor, ports, this::watched, states, Internet::reachable, Internet::addresses, metaSessions,
                 app.unichat.support.Storage.SHARED);
         // Whatever way Unichat ends (Salir, ⌘Q, logout of the Mac, kill), its server and bridges end with it: the watchdog
@@ -107,7 +113,7 @@ public final class LocalServer {
      * The watchdog's restarts and pauses go through the supervisor's grace: asked to end, killed only if it hangs. It
      * watches the computer's addresses too, to start over a bridge a change of network left reconnecting.
      */
-    static Watchdog watchdog(Supervisor supervisor, java.util.Map<String, Integer> ports, java.util.function.Supplier<Iterable<String>> watched,
+    static Watchdog watchdog(Supervisor supervisor, Map<String, Integer> ports, java.util.function.Supplier<Iterable<String>> watched,
                              BridgeStates states, java.util.function.BooleanSupplier internet,
                              java.util.function.Supplier<Set<String>> addresses, Watchdog.SessionKeeper keeper,
                              app.unichat.support.Storage storage) {
@@ -136,6 +142,14 @@ public final class LocalServer {
     }
 
     public Path dir() { return dir; }
+
+    /**
+     * Each cookie/token bridge's logins here, the values of the working ones included ({@link BridgeSessions}); a bridge
+     * whose database couldn't be read is left out. Not under this server's lock: it only reads the bridges' databases.
+     */
+    public Map<String, List<SharedSession>> sharedSessions() {
+        return bridgeSessions.read(Instant.now());
+    }
 
     /** What the bridges report about their accounts (live; listeners run on a background thread). */
     public BridgeStates states() { return states; }
@@ -334,7 +348,7 @@ public final class LocalServer {
         if (!supervisor.isRunning("discord")) {
             int days = Settings.get().discordMediaDays();
             List<String> old = MediaPrune.takeOldDiscordAttachments(BridgeConfig.database(dir.resolve("discord"), "discord"),
-                    days == 0 ? null : Duration.ofDays(days), java.time.Instant.now());
+                    days == 0 ? null : Duration.ofDays(days), Instant.now());
             if (!old.isEmpty()) System.err.println("Discord: deleting " + old.size() + " old attachments");
             oldDiscord = old;
         }
