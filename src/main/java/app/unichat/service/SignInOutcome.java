@@ -5,12 +5,28 @@ import org.jspecify.annotations.Nullable;
 
 /**
  * How signing in an account by itself from what the vault carries went ({@code matrix/SharedSignIn}): shown in Ajustes →
- * Cuentas, as a toast and as a desktop notice. Never holds a login value.
+ * Cuentas, as a toast and as a desktop notice. Never holds a login value nor a PIN.
  *
  * @param account the login's id at the bridge, as the vault names it
- * @param why     the bridge's own words when it failed, with any value it repeated taken out; null when it said none
+ * @param why     the bridge's own words when it failed or refused a PIN, with any value it repeated taken out; null when
+ *                it said none
+ * @param name    the account's readable name, when the bridge gives one
  */
-public record SignInOutcome(Network network, String account, State state, @Nullable String why) {
+public record SignInOutcome(Network network, String account, State state, @Nullable String why, @Nullable String name) {
     /** Where the sign-in is. */
-    public enum State { SIGNING_IN, SIGNED_IN, FAILED }
+    public enum State {
+        SIGNING_IN, SIGNED_IN, FAILED,
+        /** Signed in up to a PIN only the person knows (X Chat's): the login waits for it. */
+        NEEDS_PIN
+    }
+
+    public SignInOutcome(Network network, String account, State state, @Nullable String why) {
+        this(network, account, state, why, null);
+    }
+
+    /** What the person calls the account: its name, else its id. */
+    public String shown() {
+        String n = name;
+        return n == null || n.isBlank() ? account : n;
+    }
 }

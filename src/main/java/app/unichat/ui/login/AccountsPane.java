@@ -14,7 +14,6 @@ import app.unichat.model.Network;
 import app.unichat.server.TelegramKeys;
 import app.unichat.service.BridgeAccess;
 import app.unichat.service.ChatService;
-import app.unichat.service.SignInOutcome;
 import app.unichat.settings.Settings;
 import app.unichat.support.I18n;
 import javafx.application.Platform;
@@ -100,9 +99,13 @@ public final class AccountsPane extends VBox {
     /** The dynamic login on screen (local server), if any. */
     private @Nullable BridgeLoginPane bridgeLogin;
 
-    /** Re-reads accounts if the list is showing (accountsChanged). The wizard updates itself. */
+    /** The vault's sign-ins on the list, while there are any. */
+    private @Nullable SharedSignInLines sharedLines;
+
+    /** Re-reads accounts if the list is showing (accountsChanged), unless a PIN is being typed. The wizard updates itself. */
     public void refresh() {
-        if (wizard == null && onBack == null) showList();
+        SharedSignInLines lines = sharedLines;
+        if (wizard == null && onBack == null && (lines == null || !lines.typing())) showList();
     }
 
     private void setView(String heading, Node content, @Nullable Runnable backAction) {
@@ -140,8 +143,12 @@ public final class AccountsPane extends VBox {
         sub.getStyleClass().add("sheet-subtitle");
         VBox content = new VBox(12, sub, scroll, add);
         // What signed in by itself from the vault, and what couldn't, above the accounts while there's any.
-        List<SignInOutcome> shared = svc instanceof BridgeAccess m ? m.sharedSignIns() : List.of();
-        if (!shared.isEmpty()) content.getChildren().add(1, new SharedSignInLines(shared, this::startLogin));
+        sharedLines = null;
+        if (svc instanceof BridgeAccess m && !m.sharedSignIns().isEmpty()) {
+            SharedSignInLines lines = new SharedSignInLines(m.sharedSignIns(), this::startLogin, m.sharedSignIn(), toast);
+            sharedLines = lines;
+            content.getChildren().add(1, lines);
+        }
         setView(I18n.t("accounts.title"), content, null);
         Platform.runLater(add::requestFocus);
     }

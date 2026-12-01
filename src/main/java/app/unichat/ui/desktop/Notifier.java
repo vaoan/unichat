@@ -378,12 +378,22 @@ public final class Notifier {
     }
 
     /**
-     * An account signed in by itself from the vault, or one that couldn't be: a failure always told, a sign-in when
-     * notices are on. Clicking it shows Unichat. Any thread.
+     * An account signed in by itself from the vault, one that couldn't be, or one waiting for the person's PIN
+     * ({@link #tellsSharedSignIn}). Clicking it shows Unichat. Any thread.
      */
-    public void sharedSignIn(String title, String body, boolean failed) {
-        if (!failed && !Settings.get().notificationsEnabled()) return;
-        system("", title, body, failed ? TrayIcon.MessageType.ERROR : TrayIcon.MessageType.INFO);
+    public void sharedSignIn(String title, String body, app.unichat.service.SignInOutcome.State state) {
+        if (!tellsSharedSignIn(state, Settings.get().notificationsEnabled())) return;
+        system("", title, body, state == app.unichat.service.SignInOutcome.State.SIGNED_IN ? TrayIcon.MessageType.INFO
+                : TrayIcon.MessageType.WARNING);
+    }
+
+    /** What needs the person (a failure, a PIN to type) is always told; a sign-in only with notices on; one under way never. */
+    static boolean tellsSharedSignIn(app.unichat.service.SignInOutcome.State state, boolean notificationsOn) {
+        return switch (state) {
+            case FAILED, NEEDS_PIN -> true;
+            case SIGNED_IN -> notificationsOn;
+            case SIGNING_IN -> false;
+        };
     }
 
     /** A notice of Unichat's own (not a message): macOS's own when allowed, else the card or the tray's balloon. */

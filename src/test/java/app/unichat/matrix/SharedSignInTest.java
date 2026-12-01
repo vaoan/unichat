@@ -52,6 +52,8 @@ class SharedSignInTest {
     private final List<String> requests = new CopyOnWriteArrayList<>();
     /** path → answer (status then body); a path not here answers 404. */
     private final Map<String, String[]> answers = new ConcurrentHashMap<>();
+    /** path → answers given in turn, the last one for good (in place of {@link #answers} for that path). */
+    private final Map<String, java.util.Deque<String[]>> inTurn = new ConcurrentHashMap<>();
     private final List<String> botCommands = new CopyOnWriteArrayList<>();
     private final List<Network> prepared = new CopyOnWriteArrayList<>();
 
@@ -62,7 +64,9 @@ class SharedSignInTest {
             String path = ex.getRequestURI().getPath();
             String body = new String(ex.getRequestBody().readAllBytes(), StandardCharsets.UTF_8);
             requests.add(ex.getRequestMethod() + " " + path + " " + body);
-            String[] a = answers.getOrDefault(path, new String[] {"404", "{\"errcode\":\"M_NOT_FOUND\",\"error\":\"no\"}"});
+            java.util.Deque<String[]> turns = inTurn.get(path);
+            String[] a = turns != null ? (turns.size() > 1 ? turns.pollFirst() : turns.peekFirst())
+                    : answers.getOrDefault(path, new String[] {"404", "{\"errcode\":\"M_NOT_FOUND\",\"error\":\"no\"}"});
             byte[] b = a[1].getBytes(StandardCharsets.UTF_8);
             ex.sendResponseHeaders(Integer.parseInt(a[0]), b.length);
             try (OutputStream o = ex.getResponseBody()) {
@@ -89,6 +93,38 @@ class SharedSignInTest {
     private void answer(String bridge, String path, int status, String body) {
         answers.put("/" + bridge + "/_matrix/provision" + path, new String[] {Integer.toString(status), body});
     }
+
+    /** {@code bodies} (each "status body" or a 200 body) answered in turn, the last for good. */
+    private void answerInTurn(String bridge, String path, String... bodies) {
+        java.util.Deque<String[]> d = new java.util.concurrent.ConcurrentLinkedDeque<>();
+        for (String b : bodies) {
+            boolean status = b.length() > 4 && Character.isDigit(b.charAt(0)) && b.charAt(3) == ' ';
+            d.add(status ? new String[] {b.substring(0, 3), b.substring(4)} : new String[] {"200", b});
+        }
+        inTurn.put("/" + bridge + "/_matrix/provision" + path, d);
+    }
+
+    /** X: no account yet, its cookie flow, then the X Chat PIN the person types (login {@code T1}). */
+    private void xAsksForThePin() {
+        answer("twitter", "/v3/whoami", "{\"logins\":[]}");
+        answer("twitter", "/v3/login/flows", "{\"flows\":[{\"id\":\"cookies\",\"name\":\"Cookies\",\"description\":\"\"}]}");
+        answer("twitter", "/v3/login/start/cookies", xCookies("T1"));
+        answer("twitter", "/v3/login/step/T1/fi.mau.twitter.login.enter_cookies/cookies", xPin("T1"));
+    }
+
+    private static String xCookies(String login) {
+        return """
+                {"login_id":"%s","type":"cookies","step_id":"fi.mau.twitter.login.enter_cookies","cookies":{"url":"https://x.com/","fields":[
+                 {"id":"ct0","required":true,"sources":[]},{"id":"auth_token","required":true,"sources":[]}]}}""".formatted(login);
+    }
+
+    private static String xPin(String login) {
+        return """
+                {"login_id":"%s","type":"user_input","step_id":"fi.mau.twitter.login.juicebox_pin","instructions":"Enter your X Chat PIN",
+                 "user_input":{"fields":[{"type":"2fa_code","id":"pin","name":"PIN"}]}}""".formatted(login);
+    }
+
+    private static final Map<String, String> X_VALUES = Map.of("ct0", "x-ct0-1", "auth_token", "x-auth-1");
 
     private List<String> requestsTo(String bridge) {
         return requests.stream().filter(r -> r.contains(" /" + bridge + "/")).toList();
@@ -187,23 +223,175 @@ class SharedSignInTest {
         answer("instagram", "/v3/login/step/L1/fi.mau.meta.cookies/cookies", """
                 {"login_id":"L1","type":"display_and_wait","step_id":"fi.mau.meta.wait","instructions":"Approve it on your phone",
                  "display_and_wait":{"type":"nothing"}}""");
-        answer("twitter", "/v3/whoami", "{\"logins\":[]}");
-        answer("twitter", "/v3/login/flows", "{\"flows\":[{\"id\":\"cookies\",\"name\":\"Cookies\",\"description\":\"\"}]}");
-        answer("twitter", "/v3/login/start/cookies", """
-                {"login_id":"T1","type":"cookies","step_id":"fi.mau.twitter.login.enter_cookies","cookies":{"url":"https://x.com/","fields":[
-                 {"id":"ct0","required":true,"sources":[]},{"id":"auth_token","required":true,"sources":[]}]}}""");
-        answer("twitter", "/v3/login/step/T1/fi.mau.twitter.login.enter_cookies/cookies", """
-                {"login_id":"T1","type":"user_input","step_id":"fi.mau.twitter.login.juicebox_pin","instructions":"Enter your X Chat PIN",
-                 "user_input":{"fields":[{"type":"2fa_code","id":"pin","name":"PIN"}]}}""");
+        answer("slack", "/v3/whoami", "{\"logins\":[]}");
+        answer("slack", "/v3/login/flows", "{\"flows\":[{\"id\":\"token\",\"name\":\"Token\",\"description\":\"\"}]}");
+        answer("slack", "/v3/login/start/token", """
+                {"login_id":"S1","type":"cookies","step_id":"fi.mau.slack.login.enter_auth_token","cookies":{"url":"https://slack.com/","fields":[
+                 {"id":"auth_token","required":true,"sources":[]},{"id":"cookie_token","required":true,"sources":[]}]}}""");
+        answer("slack", "/v3/login/step/S1/fi.mau.slack.login.enter_auth_token/cookies", """
+                {"login_id":"S1","type":"user_input","step_id":"fi.mau.slack.login.code","instructions":"Enter the code we emailed you",
+                 "user_input":{"fields":[{"type":"2fa_code","id":"code","name":"Code"}]}}""");
         List<SignInOutcome> out = signIn().signIn(List.of(session("instagram", "4242", IG),
-                session("twitter", "99", Map.of("ct0", "x-ct0-1", "auth_token", "x-auth-1")))).get();
-        assertEquals(List.of("INSTAGRAM 4242 FAILED", "X 99 FAILED"), states(out));
-        assertEquals("Enter your X Chat PIN", out.get(1).why());
-        assertTrue(requests.stream().noneMatch(r -> r.contains("display_and_wait") || r.contains("juicebox_pin")), requests.toString());
+                session("slack", "T9", Map.of("auth_token", "xoxc-made-up", "cookie_token", "xoxd-made-up")))).get();
+        assertEquals(List.of("INSTAGRAM 4242 FAILED", "SLACK T9 FAILED"), states(out));
+        assertEquals("Enter the code we emailed you", out.get(1).why());
+        assertTrue(requests.stream().noneMatch(r -> r.contains("display_and_wait") || r.contains("login.code")), requests.toString());
         assertTrue(requests.stream().anyMatch(r -> r.contains("/instagram/_matrix/provision/v3/login/cancel/L1")), requests.toString());
-        assertTrue(requests.stream().anyMatch(r -> r.contains("/twitter/_matrix/provision/v3/login/cancel/T1")), requests.toString());
+        assertTrue(requests.stream().anyMatch(r -> r.contains("/slack/_matrix/provision/v3/login/cancel/S1")), requests.toString());
     }
 
+    @Test
+    void xWaitsForThePinThePersonTypesAndFinishes() throws Exception {
+        xAsksForThePin();
+        answer("twitter", "/v3/login/step/T1/fi.mau.twitter.login.juicebox_pin/user_input", COMPLETE);
+        SharedSignIn s = signIn();
+        List<SignInOutcome> out = s.signIn(List.of(session("twitter", "99", X_VALUES))).get();
+        assertEquals(List.of("X 99 NEEDS_PIN"), states(out));
+        assertTrue(requests.stream().noneMatch(r -> r.contains("/login/cancel/")), "the started login waits: " + requests);
+        int before = requests.size();
+        assertEquals(List.of(), s.signIn(List.of(session("twitter", "99", X_VALUES))).get(), "while it waits, nothing starts again");
+        assertEquals(before, requests.size());
+        SignInOutcome done = s.submitPin(Network.X, "99", "1234").get();
+        assertEquals(State.SIGNED_IN, done.state());
+        assertTrue(requests.stream().anyMatch(r -> r.contains(
+                "/twitter/_matrix/provision/v3/login/step/T1/fi.mau.twitter.login.juicebox_pin/user_input {\"pin\":\"1234\"}")), requests.toString());
+        assertEquals(List.of("X 99 SIGNED_IN"), states(s.outcomes()));
+    }
+
+    @Test
+    void aWrongPinSaysWhyAndLetsThePersonTryAgain() throws Exception {
+        xAsksForThePin();
+        answerInTurn("twitter", "/v3/login/step/T1/fi.mau.twitter.login.juicebox_pin/user_input",
+                "403 {\"errcode\":\"M_FORBIDDEN\",\"error\":\"Wrong PIN 1111, 9 tries left\"}", COMPLETE);
+        SharedSignIn s = signIn();
+        s.signIn(List.of(session("twitter", "99", X_VALUES))).get();
+        SignInOutcome wrong = s.submitPin(Network.X, "99", "1111").get();
+        assertEquals(State.NEEDS_PIN, wrong.state());
+        assertEquals("Wrong PIN …, 9 tries left", wrong.why(), "the bridge's words, the PIN taken out");
+        assertEquals(State.SIGNED_IN, s.submitPin(Network.X, "99", "2222").get().state());
+        assertTrue(requests.stream().noneMatch(r -> r.contains("/login/cancel/")), requests.toString());
+    }
+
+    @Test
+    void anExpiredPinStepStartsAgainFromTheVaultsValues() throws Exception {
+        xAsksForThePin();
+        answerInTurn("twitter", "/v3/login/start/cookies", xCookies("T1"), xCookies("T2"));
+        answer("twitter", "/v3/login/step/T1/fi.mau.twitter.login.juicebox_pin/user_input", 404,
+                "{\"errcode\":\"M_NOT_FOUND\",\"error\":\"Login not found\"}");
+        answer("twitter", "/v3/login/step/T2/fi.mau.twitter.login.enter_cookies/cookies", xPin("T2"));
+        answer("twitter", "/v3/login/step/T2/fi.mau.twitter.login.juicebox_pin/user_input", COMPLETE);
+        SharedSignIn s = signIn();
+        s.signIn(List.of(session("twitter", "99", X_VALUES))).get();
+        assertEquals(State.SIGNED_IN, s.submitPin(Network.X, "99", "1234").get().state());
+        assertEquals(2, requestsTo("twitter").stream().filter(r -> r.contains("/v3/login/start/cookies")).count(), requests.toString());
+        assertTrue(requests.stream().anyMatch(r -> r.contains("/step/T2/fi.mau.twitter.login.juicebox_pin/user_input {\"pin\":\"1234\"}")),
+                requests.toString());
+    }
+
+    @Test
+    void aPinThatIsntFourDigitsIsNeverSent() throws Exception {
+        xAsksForThePin();
+        SharedSignIn s = signIn();
+        s.signIn(List.of(session("twitter", "99", X_VALUES))).get();
+        int before = requests.size();
+        for (String pin : List.of("12a4", "123", "12345", "1234\n", "١٢٣٤")) {
+            assertEquals(State.NEEDS_PIN, s.submitPin(Network.X, "99", pin).get().state(), pin);
+        }
+        assertEquals(before, requests.size(), requests.toString());
+    }
+
+    @Test
+    void cancellingThePinCancelsTheLogin() throws Exception {
+        xAsksForThePin();
+        SharedSignIn s = signIn();
+        s.signIn(List.of(session("twitter", "99", X_VALUES))).get();
+        assertEquals(State.FAILED, s.cancelPin(Network.X, "99").get().state());
+        assertTrue(requests.stream().anyMatch(r -> r.contains("/twitter/_matrix/provision/v3/login/cancel/T1")), requests.toString());
+        int before = requests.size();
+        assertEquals(State.FAILED, s.submitPin(Network.X, "99", "1234").get().state(), "nothing waits any more");
+        assertEquals(before, requests.size());
+    }
+
+    @Test
+    void noPinIsEverLogged() throws Exception {
+        xAsksForThePin();
+        answer("twitter", "/v3/login/step/T1/fi.mau.twitter.login.juicebox_pin/user_input", 403,
+                "{\"errcode\":\"M_FORBIDDEN\",\"error\":\"Wrong PIN 4821\"}");
+        PrintStream was = System.err; // NOPMD: CloseResource, the JVM's own stderr, put back below
+        ByteArrayOutputStream err = new ByteArrayOutputStream();
+        SignInOutcome o;
+        try (PrintStream captured = new PrintStream(err, true, StandardCharsets.UTF_8)) {
+            System.setErr(captured);
+            SharedSignIn s = signIn();
+            s.signIn(List.of(session("twitter", "99", X_VALUES))).get();
+            o = s.submitPin(Network.X, "99", "4821").get();
+        } finally {
+            System.setErr(was);
+        }
+        assertFalse((err.toString(StandardCharsets.UTF_8) + o).contains("4821"), err.toString(StandardCharsets.UTF_8) + o);
+    }
+
+    @Test
+    void anErrorAfterTheLoginStartedCancelsIt() throws Exception {
+        answer("instagram", "/v3/login/step/L1/fi.mau.meta.cookies/cookies", 502, "<html>bad gateway</html>");
+        List<SignInOutcome> out = signIn().signIn(List.of(session("instagram", "4242", IG))).get();
+        assertEquals(List.of("INSTAGRAM 4242 FAILED"), states(out));
+        assertTrue(requests.stream().anyMatch(r -> r.contains("/instagram/_matrix/provision/v3/login/cancel/L1")), requests.toString());
+    }
+
+    @Test
+    void stoppingMidSignInEndsItsLine() throws Exception {
+        CountDownLatch asked = new CountDownLatch(1);
+        CountDownLatch never = new CountDownLatch(1);
+        SharedSignIn s = signIn((n, c) -> {
+            if (c.equals("ping")) return "You're not logged in";
+            asked.countDown();
+            never.await();
+            return "Successfully logged in as @someone";
+        }, Duration.ofDays(365));
+        List<String> told = new CopyOnWriteArrayList<>();
+        s.listen(o -> told.add(o.network() + " " + o.state()));
+        var running = s.signIn(List.of(session("discord", "1234567890", Map.of("token", TOKEN))));
+        asked.await();
+        s.stop();
+        running.get();
+        assertEquals(List.of("DISCORD SIGNING_IN", "DISCORD FAILED"), told);
+        assertEquals(List.of("DISCORD 1234567890 FAILED"), states(s.outcomes()));
+        assertEquals(State.FAILED, s.submitPin(Network.X, "99", "1234").get().state(), "a PIN after the end runs nothing");
+    }
+
+    @Test
+    void aFailedLineBecomesSignedInWhenTheBridgeListsTheAccount() throws Exception {
+        answer("instagram", "/v3/login/step/L1/fi.mau.meta.cookies/cookies", 403, "{\"errcode\":\"M_FORBIDDEN\",\"error\":\"expired\"}");
+        SharedSignIn s = signIn();
+        s.signIn(List.of(session("instagram", "4242", IG))).get();
+        List<SignInOutcome> told = new CopyOnWriteArrayList<>();
+        s.listen(told::add);
+        s.signedInHere(Network.INSTAGRAM, List.of(new BridgeProtocol.Login("4242", "Ana", "CONNECTED")));
+        assertEquals(List.of(new SignInOutcome(Network.INSTAGRAM, "4242", State.SIGNED_IN, null, "Ana")), s.outcomes());
+        assertEquals(s.outcomes(), told);
+        s.signedInHere(Network.INSTAGRAM, List.of(new BridgeProtocol.Login("4242", "Ana", "CONNECTED")));
+        assertEquals(1, told.size(), "told once");
+    }
+
+    @Test
+    void aLoginTheBridgeSaysIsBrokenDoesntCountAsHere() throws Exception {
+        answer("instagram", "/v3/login/step/L1/fi.mau.meta.cookies/cookies", 403, "{\"errcode\":\"M_FORBIDDEN\",\"error\":\"expired\"}");
+        SharedSignIn s = signIn();
+        s.signIn(List.of(session("instagram", "4242", IG))).get();
+        s.signedInHere(Network.INSTAGRAM, List.of(new BridgeProtocol.Login("4242", "Ana", "BAD_CREDENTIALS")));
+        assertEquals(List.of("INSTAGRAM 4242 FAILED"), states(s.outcomes()));
+    }
+
+    @Test
+    void anAccountSignedInIsCalledByItsNameWhereTheBridgeGivesOne() throws Exception {
+        answerInTurn("instagram", "/v3/whoami", "{\"logins\":[]}", "{\"logins\":[{\"id\":\"4242\",\"name\":\"Ana\"}]}");
+        SharedSignIn s = signIn((n, c) -> c.equals("ping") ? "You're not logged in" : "Successfully logged in as @someone", Duration.ofDays(365));
+        List<SignInOutcome> out = s.signIn(List.of(session("instagram", "4242", IG),
+                session("discord", "1234567890", Map.of("token", TOKEN)))).get();
+        assertEquals("Ana", out.get(0).name());
+        assertEquals("@someone", out.get(1).name());
+    }
     @Test
     void metasHistoryPinIsSkippedEmpty() throws Exception {
         answer("facebook", "/v3/whoami", "{\"logins\":[]}");

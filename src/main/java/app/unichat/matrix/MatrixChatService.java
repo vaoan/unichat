@@ -161,7 +161,7 @@ public final class MatrixChatService implements ChatService, BridgeAccess, Folde
     @Override
     public void stop() {
         synchronized (this) {
-            bridges.unwatchLiveStates();
+            bridges.stop();
             sender.again().unfollow();
             WakeWatch.removeListener(onWake);
             rest.stop();

@@ -2,8 +2,7 @@ package app.unichat.ui.login;
 
 import app.unichat.login.BridgeLogin;
 import app.unichat.model.Network;
-import app.unichat.service.BridgeAccess;
-import app.unichat.service.MockChatService;
+import app.unichat.service.BridgeDemo;
 import app.unichat.ui.FxWait;
 import app.unichat.ui.Theme;
 import javafx.application.Platform;
@@ -15,8 +14,6 @@ import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.condition.EnabledIfSystemProperty;
 
-import java.util.List;
-import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.CountDownLatch;
 
 import static org.junit.jupiter.api.Assertions.assertTrue;
@@ -37,7 +34,7 @@ class AccountsPaneBridgeUiTest {
     }
 
     /** A local server whose bridge has a login until it's prepared, and none after (it stopped, it moved). */
-    private static final class LostBridge extends MockChatService implements BridgeAccess {
+    private static final class LostBridge extends BridgeDemo {
         private volatile boolean prepared;
 
         @Override
@@ -48,34 +45,6 @@ class AccountsPaneBridgeUiTest {
         @Override
         public void prepareBridge(Network n) {
             prepared = true;
-        }
-
-        @Override
-        public void loginFinished(Network n) {
-            // never reached: no login finishes here
-        }
-
-        @Override
-        public CompletableFuture<List<DiscordGuild>> discordGuilds() {
-            return CompletableFuture.completedFuture(List.of());
-        }
-
-        @Override
-        public CompletableFuture<Void> setDiscordGuildBridged(String guildId, boolean bridged) {
-            return CompletableFuture.completedFuture(null);
-        }
-
-        @Override
-        public app.unichat.service.SignsInShared sharedSignIn() {
-            return new app.unichat.service.SignsInShared() {
-                @Override
-                public CompletableFuture<List<app.unichat.service.SignInOutcome>> signIn(List<app.unichat.support.SharedSession> sessions) {
-                    return CompletableFuture.completedFuture(List.of());
-                }
-
-                @Override
-                public List<app.unichat.service.SignInOutcome> outcomes() { return List.of(); }
-            };
         }
     }
 

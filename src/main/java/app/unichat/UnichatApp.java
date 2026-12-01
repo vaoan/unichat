@@ -273,7 +273,7 @@ public final class UnichatApp extends Application {
                             app.unichat.autosave.AutoSave.of(svc)::textsArrived),
                     new app.unichat.cloud.CloudInputs.Personal(app.unichat.service.PinnedMessages.get()::json,
                             app.unichat.service.PinnedMessages.get()::adopt, Settings.get().dir().resolve("transcripts"), () -> signedHere(svc),
-                            UnichatApp::sharedSessions, signInFrom(svc, this::signInEnded)));
+                            UnichatApp::sharedSessions, signInFrom(svc, new SignInTold(this::toast, notifier::sharedSignIn))));
             app.unichat.cloud.Cloud c = cloud;
             // What a chat says goes up as soon as it's kept, and looking at a deleted message asks the other computers first.
             app.unichat.autosave.AutoSave.of(svc).setTextSync(() -> { var _ = c.textsNow(); }, c::textsNow);
@@ -467,15 +467,12 @@ public final class UnichatApp extends Application {
         };
     }
 
-    /** An account signed in by itself, or one that couldn't be: a toast in the window and a desktop notice. */
-    private void signInEnded(app.unichat.service.SignInOutcome o) {
-        String line = app.unichat.ui.login.SharedSignInLines.said(o);
+    /** A line in the window's toast, when there's a view to show it. Any thread. */
+    private void toast(String line) {
         Platform.runLater(() -> {
             MainView v = window.view();
             if (v != null) v.toast(line);
         });
-        notifier.sharedSignIn(app.unichat.ui.login.SharedSignInLines.state(o), app.unichat.ui.login.SharedSignInLines.who(o),
-                o.state() == app.unichat.service.SignInOutcome.State.FAILED);
     }
 
     /**

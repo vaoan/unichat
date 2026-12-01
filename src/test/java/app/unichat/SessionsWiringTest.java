@@ -47,4 +47,22 @@ class SessionsWiringTest {
             bridges.stop();
         }
     }
+
+    @Test
+    void eachOutcomeIsAToastAndADesktopNoticeNamingTheAccount() {
+        BridgeDemo bridges = new BridgeDemo();
+        try {
+            bridges.answer = List.of(new SignInOutcome(Network.INSTAGRAM, "4242", SignInOutcome.State.SIGNED_IN, null, "Ana"),
+                    new SignInOutcome(Network.X, "99", SignInOutcome.State.NEEDS_PIN, null));
+            List<String> toasts = new CopyOnWriteArrayList<>();
+            List<String> notices = new CopyOnWriteArrayList<>();
+            UnichatApp.signInFrom(bridges, new SignInTold(toasts::add, (title, body, state) -> notices.add(state + " " + title + " | " + body)))
+                    .accept(List.of(IG));
+            assertEquals(List.of("Instagram · Ana: Sesión iniciada desde la bóveda", "X · 99: Falta tu PIN de X Chat para terminar"), toasts);
+            assertEquals(List.of("SIGNED_IN Sesión iniciada desde la bóveda | Instagram · Ana",
+                    "NEEDS_PIN Falta tu PIN de X Chat para terminar | X · 99"), notices);
+        } finally {
+            bridges.stop();
+        }
+    }
 }

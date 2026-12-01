@@ -101,8 +101,10 @@ final class BridgeAccounts {
     /** The bridges' live reports, while watched; null without a local server. */
     @Nullable BridgeStates liveStates() { return liveStates; }
 
-    void unwatchLiveStates() {
+    /** The session ends: no more live reports, and a sign-in from the vault under way stops. */
+    void stop() {
         if (liveStates != null) liveStates.removeListener(liveChanged);
+        shared.stop();
     }
 
     /** After a sync: tells the app only when the accounts really changed. */
@@ -370,6 +372,7 @@ final class BridgeAccounts {
             parsed = n == Network.DISCORD ? parseDiscordPing(reply) : parseLogins(reply);
         }
         logins.put(n, parsed);
+        shared.signedInHere(n, parsed); // signed in by hand after the vault's values failed: its line says so
         forgetOlderChatsOnNewLogin(n, parsed, Settings.get()::getString, Settings.get()::set);
         maybeResyncChats(n, parsed);
         discord.maybePauseArchivedGuilds(n, parsed);

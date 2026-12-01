@@ -52,8 +52,25 @@ final class SharedSignIn implements SignsInShared {
         String query(Network n, String command) throws IOException, InterruptedException;
     }
 
+
     /** How long legacy Discord's bot is given to answer a token: it connects to Discord first. */
     static final Duration BOT_WAIT = Duration.ofMinutes(1);
+    /** X Chat's PIN: four digits, nothing else ever reaches the bridge. */
+    private static final java.util.regex.Pattern PIN = java.util.regex.Pattern.compile("[0-9]{4}");
+    /** What bridgev2 answers for a login process it no longer has (expired, or the bridge started again). */
+    private static final String LOGIN_GONE = "M_NOT_FOUND";
+
+    /**
+     * A login signed in up to a PIN only the person knows, waiting for it.
+     *
+     * @param hash the vault values' hash, kept so a cancel remembers them as refused
+     */
+    private record Waiting(BridgeLogin api, BridgeLogin.Step step, SharedSession session, Network network,
+                           SessionFields.FollowUp pin, String hash) {
+        Waiting at(BridgeLogin.Step now) {
+            return new Waiting(api, now, session, network, pin, hash);
+        }
+    }
 
     private final Function<Network, @Nullable BridgeLogin> logins;
     private final Preparer prepare;
@@ -66,6 +83,8 @@ final class SharedSignIn implements SignsInShared {
     private final Map<String, SignInOutcome> latest = new LinkedHashMap<>();
     /** Account key → the hash of values the bridge refused: never tried again until they change. */
     private final Map<String, String> refused = new ConcurrentHashMap<>();
+    /** Account key → its login waiting for the person's PIN. */
+    private final Map<String, Waiting> waiting = new ConcurrentHashMap<>();
     private final List<Consumer<SignInOutcome>> listeners = new CopyOnWriteArrayList<>();
 
     /**
@@ -102,6 +121,53 @@ final class SharedSignIn implements SignsInShared {
         }
     }
 
+    @Override
+    public CompletableFuture<SignInOutcome> submitPin(Network network, String account, String pin) {
+        return onItsThread(() -> pinNow(network, account, pin), network, account);
+    }
+
+    @Override
+    public CompletableFuture<SignInOutcome> cancelPin(Network network, String account) {
+        return onItsThread(() -> {
+            Waiting w = waiting.remove(key(network, account));
+            if (w == null) return lastOr(network, account);
+            w.api().cancel(w.step());
+            return refusedValues(w.session(), network, w.hash(), null);
+        }, network, account);
+    }
+
+    /** {@code work} on the sign-ins' thread; after {@link #stop} (the session ended) it fails without running. */
+    private CompletableFuture<SignInOutcome> onItsThread(java.util.function.Supplier<SignInOutcome> work, Network n, String account) {
+        try {
+            return CompletableFuture.supplyAsync(work, one);
+        } catch (java.util.concurrent.RejectedExecutionException e) {
+            return CompletableFuture.completedFuture(new SignInOutcome(n, account, State.FAILED, null));
+        }
+    }
+
+    /** The session ends: the sign-in under way stops (its line says it failed), the rest never start. */
+    void stop() {
+        one.shutdownNow();
+    }
+
+    /**
+     * The bridge's logins on {@code n} as just read: an account it lists as working, shown failed or waiting for its PIN
+     * here (signed in by hand meanwhile), is shown signed in, with the name the bridge gives it.
+     */
+    void signedInHere(Network n, List<BridgeProtocol.Login> here) {
+        for (BridgeProtocol.Login l : here) {
+            if ("BAD_CREDENTIALS".equals(l.state())) continue;
+            String key = key(n, l.id());
+            SignInOutcome was;
+            synchronized (latest) {
+                was = latest.get(key);
+            }
+            if (was == null || was.state() == State.SIGNED_IN || was.state() == State.SIGNING_IN) continue;
+            waiting.remove(key);
+            tell(new SignInOutcome(n, l.id(), State.SIGNED_IN, null, l.name()));
+        }
+    }
+
     /** {@code l} hears each outcome as it happens, signing in included (on the sign-in's thread). */
     void listen(Consumer<SignInOutcome> l) {
         listeners.add(l);
@@ -115,12 +181,12 @@ final class SharedSignIn implements SignsInShared {
         };
     }
 
-    /** One account: its outcome, or null when it's none of this computer's to sign in (or already here). */
+    /** One account: its outcome, or null when it's none of this computer's to sign in (or already here, or waiting). */
     private @Nullable SignInOutcome one(SharedSession s) {
         Network n = Network.fromProtocolId(s.bridge());
         if (n == null || s.gone() || s.fields().isEmpty() || !SessionFields.shared(s.bridge())) return null;
         String hash = s.valuesHash();
-        if (refusedBefore(s.key(), hash)) return null;
+        if (refusedBefore(s.key(), hash) || waiting.containsKey(s.key())) return null;
         if (!s.fields().entrySet().stream().allMatch(e -> SessionFields.valid(s.bridge(), e.getKey(), e.getValue()))) {
             return refusedValues(s, n, hash, null);
         }
@@ -129,7 +195,7 @@ final class SharedSignIn implements SignsInShared {
             return n == Network.DISCORD ? discord(s, n, hash) : throughBridge(s, n, hash);
         } catch (InterruptedException e) {
             Thread.currentThread().interrupt();
-            return null;
+            return endedMidWay(s, n);
         } catch (Exception e) {
             // Not the values' fault (the bridge didn't start, the network is down): tried again when they come again.
             System.err.println("Shared sign-in: " + s.bridge() + " couldn't go on (" + e.getClass().getSimpleName() + ")");
@@ -137,11 +203,29 @@ final class SharedSignIn implements SignsInShared {
         }
     }
 
+    /** Stopped mid-way: a line that said "signing in" says it failed, never stays so. */
+    private @Nullable SignInOutcome endedMidWay(SharedSession s, Network n) {
+        SignInOutcome was;
+        synchronized (latest) {
+            was = latest.get(s.key());
+        }
+        return was != null && was.state() == State.SIGNING_IN ? tell(new SignInOutcome(n, s.account(), State.FAILED, null)) : null;
+    }
+
     private @Nullable SignInOutcome throughBridge(SharedSession s, Network n, String hash) throws IOException, InterruptedException {
         BridgeLogin api = logins.apply(n);
         if (api == null) return null;
         if (api.accounts().stream().anyMatch(a -> a.id().equals(s.account()))) return null;
         tell(new SignInOutcome(n, s.account(), State.SIGNING_IN, null));
+        return fromStart(api, s, n, hash, null);
+    }
+
+    /**
+     * The bridge's login from its start with the vault's values; {@code pin}, when the person already typed it (a PIN
+     * step that expired), goes to the new PIN step.
+     */
+    private SignInOutcome fromStart(BridgeLogin api, SharedSession s, Network n, String hash, @Nullable String pin)
+            throws IOException, InterruptedException {
         String flow = SessionFields.flow(s.bridge(), s.fields()).orElse(null);
         if (flow == null || api.flows().stream().noneMatch(f -> f.id().equals(flow))) return refusedValues(s, n, hash, null);
         BridgeLogin.Step step = api.start(flow);
@@ -152,14 +236,86 @@ final class SharedSignIn implements SignsInShared {
                 return refusedValues(s, n, hash, null);
             }
             BridgeLogin.Step next = skipHistoryPin(api, s.bridge(), api.submit(step, values));
-            if (next.isComplete()) return signedIn(s, n);
-            // A step only the person can do (a QR, a code, X's PIN): never waited for here.
-            api.cancel(next);
-            return refusedValues(s, n, hash, next.instructions().isBlank() ? null : scrub(next.instructions(), s));
+            SessionFields.FollowUp asked = personsPin(s.bridge(), next);
+            if (asked != null) {
+                Waiting w = new Waiting(api, next, s, n, asked, hash);
+                if (pin != null) return pinTo(w, pin, false);
+                waiting.put(s.key(), w);
+                return tell(new SignInOutcome(n, s.account(), State.NEEDS_PIN, null));
+            }
+            return after(api, s, n, hash, next);
+        } catch (InterruptedException e) {
+            api.cancel(step); // the exception cleared the interrupt: the started login is cancelled, then it goes on
+            Thread.currentThread().interrupt();
+            throw e;
         } catch (BridgeLogin.BridgeLoginException e) {
             api.cancel(step);
             return refusedValues(s, n, hash, scrub(e.getMessage(), s));
+        } catch (IOException e) {
+            api.cancel(step);
+            throw e;
         }
+    }
+
+    /** The step after everything was submitted: signed in, or one only the person can do (cancelled, never waited for). */
+    private SignInOutcome after(BridgeLogin api, SharedSession s, Network n, String hash, BridgeLogin.Step next)
+            throws IOException, InterruptedException {
+        if (next.isComplete()) return signedIn(api, s, n, next);
+        api.cancel(next);
+        return refusedValues(s, n, hash, next.instructions().isBlank() ? null : scrub(next.instructions(), s));
+    }
+
+    /** The PIN step {@code next} is, when it's the one only the person can fill (X Chat's); null otherwise. */
+    private static SessionFields.@Nullable FollowUp personsPin(String bridge, BridgeLogin.Step next) {
+        SessionFields.FollowUp f = SessionFields.followUp(bridge).orElse(null);
+        return f != null && f.typedByThePerson() && "user_input".equals(next.type()) && f.stepId().equals(next.stepId()) ? f : null;
+    }
+
+    private SignInOutcome pinNow(Network n, String account, String pin) {
+        String key = key(n, account);
+        Waiting w = waiting.get(key);
+        if (w == null) return lastOr(n, account);
+        if (!PIN.matcher(pin).matches()) {
+            return tell(new SignInOutcome(n, account, State.NEEDS_PIN, app.unichat.support.I18n.t("sharedSignIn.pinShape")));
+        }
+        try {
+            return pinTo(w, pin, true);
+        } catch (InterruptedException e) {
+            Thread.currentThread().interrupt();
+            waiting.remove(key);
+            return tell(new SignInOutcome(n, account, State.FAILED, null));
+        } catch (IOException | RuntimeException e) {
+            // The bridge didn't answer: the login still waits, the person can try again.
+            System.err.println("Shared sign-in: " + w.session().bridge() + "'s PIN couldn't be sent (" + e.getClass().getSimpleName() + ")");
+            return tell(new SignInOutcome(n, account, State.NEEDS_PIN, scrub(scrub(e.getMessage(), w.session()), pin)));
+        }
+    }
+
+    /**
+     * {@code pin} to {@code w}'s step. Refused, the login waits for another; a step the bridge no longer has starts
+     * again from the vault's values when {@code mayStartAgain} (once).
+     */
+    private SignInOutcome pinTo(Waiting w, String pin, boolean mayStartAgain) throws IOException, InterruptedException {
+        SharedSession s = w.session();
+        Network n = w.network();
+        BridgeLogin.Step next;
+        try {
+            next = w.api().submit(w.step(), Map.of(w.pin().fieldId(), pin));
+        } catch (BridgeLogin.BridgeLoginException e) {
+            if (LOGIN_GONE.equals(e.errcode())) {
+                waiting.remove(s.key());
+                if (mayStartAgain) return fromStart(w.api(), s, n, w.hash(), pin);
+                return tell(new SignInOutcome(n, s.account(), State.FAILED, null));
+            }
+            waiting.put(s.key(), w);
+            return tell(new SignInOutcome(n, s.account(), State.NEEDS_PIN, scrub(scrub(e.getMessage(), s), pin)));
+        }
+        if (personsPin(s.bridge(), next) != null) { // asked again: the PIN wasn't the one
+            waiting.put(s.key(), w.at(next));
+            return tell(new SignInOutcome(n, s.account(), State.NEEDS_PIN, scrub(scrub(next.instructions(), s), pin)));
+        }
+        waiting.remove(s.key());
+        return after(w.api(), s, n, w.hash(), next);
     }
 
     /**
@@ -208,12 +364,18 @@ final class SharedSignIn implements SignsInShared {
             asking.interrupt();
             System.err.println("Shared sign-in: discord's bot didn't answer in time");
             return tell(new SignInOutcome(n, s.account(), State.FAILED, null));
+        } catch (InterruptedException e) {
+            asking.interrupt();
+            throw e;
         } catch (ExecutionException e) {
             Throwable cause = e.getCause() == null ? e : e.getCause();
             System.err.println("Shared sign-in: discord couldn't go on (" + cause.getClass().getSimpleName() + ")");
             return tell(new SignInOutcome(n, s.account(), State.FAILED, scrub(cause.getMessage(), s)));
         }
-        if (reply.toLowerCase(Locale.ROOT).contains("successfully logged in")) return signedIn(s, n);
+        if (reply.toLowerCase(Locale.ROOT).contains("successfully logged in")) {
+            refused.remove(s.key());
+            return tell(new SignInOutcome(n, s.account(), State.SIGNED_IN, null, BridgeProtocol.loggedInAs(reply)));
+        }
         return refusedValues(s, n, hash, scrub(reply, s));
     }
 
@@ -224,9 +386,17 @@ final class SharedSignIn implements SignsInShared {
                 hash.getBytes(java.nio.charset.StandardCharsets.UTF_8));
     }
 
-    private SignInOutcome signedIn(SharedSession s, Network n) {
+    /** Signed in: named as the bridge's whoami calls it, when it does. */
+    private SignInOutcome signedIn(BridgeLogin api, SharedSession s, Network n, BridgeLogin.Step complete) throws InterruptedException {
         refused.remove(s.key());
-        return tell(new SignInOutcome(n, s.account(), State.SIGNED_IN, null));
+        String id = complete.userLoginId() != null ? complete.userLoginId() : s.account();
+        String name = null;
+        try {
+            for (BridgeLogin.Account a : api.accounts()) if (a.id().equals(id)) name = a.name();
+        } catch (IOException e) {
+            // Its id stands in for its name.
+        }
+        return tell(new SignInOutcome(n, s.account(), State.SIGNED_IN, null, name));
     }
 
     /** The values didn't sign in: shown as "sign in again", and not tried again until they change. */
@@ -236,9 +406,22 @@ final class SharedSignIn implements SignsInShared {
         return tell(new SignInOutcome(n, s.account(), State.FAILED, why));
     }
 
+    /** What an account's line says now; failed when it has none (nothing waits for it). */
+    private SignInOutcome lastOr(Network n, String account) {
+        SignInOutcome was;
+        synchronized (latest) {
+            was = latest.get(key(n, account));
+        }
+        return was != null && was.state() != State.NEEDS_PIN ? was : tell(new SignInOutcome(n, account, State.FAILED, null));
+    }
+
+    private static String key(Network n, String account) {
+        return n.protocolId() + "/" + account;
+    }
+
     private SignInOutcome tell(SignInOutcome o) {
         synchronized (latest) {
-            latest.put(o.network().protocolId() + "/" + o.account(), o);
+            latest.put(key(o.network(), o.account()), o);
         }
         for (Consumer<SignInOutcome> l : listeners) l.accept(o);
         return o;
@@ -252,5 +435,10 @@ final class SharedSignIn implements SignsInShared {
             if (!e.getKey().equals(SessionFields.FLOW) && !e.getValue().isEmpty()) out = out.replace(e.getValue(), "…");
         }
         return out;
+    }
+
+    /** {@code text} with the PIN taken out. */
+    private static @Nullable String scrub(@Nullable String text, String pin) {
+        return text == null ? null : text.replace(pin, "…");
     }
 }
