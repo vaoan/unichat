@@ -429,22 +429,6 @@ class SendStickerTest {
         assertNull(uploadedType, "nothing to upload");
     }
 
-    /** A message a bridge refused only because it wasn't connected yet goes again, and the failed one is redacted. */
-    @Test
-    void aMessageTheBridgeWasntReadyForGoesAgainAndTheFailedOneIsRedacted() throws Exception {
-        MatrixChatService svc = chatOn("discord");
-        svc.sendText("!c:example.org", "hola", null).get();
-        puts.clear();
-        svc.sender().retrySeconds(0);
-        svc.sender().sendAgainWhenReady("$s1").get();
-        assertEquals(2, puts.size(), puts.toString());
-        assertTrue(puts.get(0).contains("/send/m.room.message/"), "sent again: " + puts);
-        assertTrue(puts.get(1).contains("/redact/") && puts.get(1).contains("s1"), "the failed one redacted: " + puts);
-        puts.clear();
-        svc.sender().sendAgainWhenReady("$unknown").get();
-        assertTrue(puts.isEmpty(), "only what was sent from here");
-    }
-
     @Test
     void inReplyModeTheStickerAnswers() throws Exception {
         MatrixChatService svc = new MatrixChatService("http://127.0.0.1:" + server.getAddress().getPort(), "@me:example.org", "t");

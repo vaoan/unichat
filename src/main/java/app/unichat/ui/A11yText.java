@@ -42,6 +42,8 @@ public final class A11yText {
             case READ -> ". " + I18n.t("a11y.status.read");
             case FAILED -> ". " + I18n.t("a11y.status.failed");
         });
+        String note = m.sendNote();
+        if (m.outgoing() && note != null) sb.append(". ").append(note);
         return sb.toString();
     }
 

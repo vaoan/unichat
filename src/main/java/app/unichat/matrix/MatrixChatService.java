@@ -152,12 +152,17 @@ public final class MatrixChatService implements ChatService, BridgeAccess, Folde
         io.execute(bridges::checkBridges);
         var _ = timer.scheduleWithFixedDelay(chatActions::checkReminders, 10, 10, TimeUnit.SECONDS);
         bridges.watchLiveStates();
+        sender.again().follow(bridges.liveStates(), id -> {
+            Chat c = core.chat(id);
+            return c == null ? null : c.network().protocolId();
+        });
     }
 
     @Override
     public void stop() {
         synchronized (this) {
             bridges.unwatchLiveStates();
+            sender.again().unfollow();
             WakeWatch.removeListener(onWake);
             rest.stop();
             olderChats.cancel(); // a load of this session never runs next to the next session's
@@ -479,8 +484,7 @@ public final class MatrixChatService implements ChatService, BridgeAccess, Folde
     }
 
     private void dispatch(SyncProcessor.Result r, boolean notify) {
-        r.sendStatuses.forEach(core.statuses::heard);
-        r.bridgeNotReady.keySet().forEach(id -> { var _ = sender.sendAgainWhenReady(id); });
+        sender.heard(r);
         if (r.chatsChanged) core.fire(Listener::chatsChanged);
         for (String id : r.messagesChanged) core.fire(l -> l.messagesChanged(id));
         if (r.chatsChanged || !r.messagesChanged.isEmpty()) olderChats.arrivals().roomsChanged();
@@ -519,7 +523,7 @@ public final class MatrixChatService implements ChatService, BridgeAccess, Folde
      * other chat's notifications stay as the live sync decides.
      */
     private void caughtUp(SyncProcessor.Result r, java.util.Collection<String> rooms) {
-        r.sendStatuses.forEach(core.statuses::heard);
+        sender.heard(r);
         if (r.chatsChanged) core.fire(Listener::chatsChanged);
         for (String id : r.messagesChanged) core.fire(l -> l.messagesChanged(id));
         r.readByMe.forEach(notifyGate::seen);
@@ -664,6 +668,10 @@ public final class MatrixChatService implements ChatService, BridgeAccess, Folde
     @Override public CompletableFuture<Void> sendFile(String chatId, Path file, @Nullable String replyToId, app.unichat.service.SendAs as,
                                                       java.util.function.DoubleConsumer progress) {
         return sender.sendFile(chatId, file, replyToId, as, progress);
+    }
+    @Override public CompletableFuture<Void> sendQueuedFile(String chatId, Path file, @Nullable String replyToId, app.unichat.service.SendAs as,
+                                                            java.util.function.DoubleConsumer progress) {
+        return sender.sendFile(chatId, file, replyToId, as, progress, false);
     }
     @Override public CompletableFuture<Void> sendGif(String chatId, Path file, String mime, int width, int height, @Nullable String replyToId) { return sender.sendGif(chatId, file, mime, width, height, replyToId); }
     @Override public CompletableFuture<Void> editMessage(String chatId, String messageId, String newText) { return sender.editMessage(chatId, messageId, newText); }

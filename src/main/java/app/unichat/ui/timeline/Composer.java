@@ -488,12 +488,13 @@ public final class Composer extends VBox {
         }
     }
 
-    /** ↑ in an empty box: the last text I sent, to edit. */
+    /** ↑ in an empty box: the last text I sent, to edit; not one still sending or waiting to go again (only deleted). */
     private void editLastSent(KeyEvent e, String open) {
         List<Message> msgs = svc.messages(open);
         for (int i = msgs.size() - 1; i >= 0; i--) {
             Message m = msgs.get(i);
             if (m.outgoing() && !m.deleted() && !m.isMedia()) {
+                if (!MessageActions.onServer(m)) return;
                 e.consume();
                 edit(m);
                 return;

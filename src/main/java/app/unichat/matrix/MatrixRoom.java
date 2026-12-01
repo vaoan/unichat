@@ -89,6 +89,23 @@ final class MatrixRoom {
         timeline.add(at, m);
     }
 
+    /**
+     * A message of mine saying {@code body} (what {@code failedId} says) that came after it, or null: a send whose
+     * answer the network lost may still have gone, and the bridge then brings it back as a new message of mine; sending
+     * it again would show it twice.
+     */
+    @Nullable String broughtBack(String failedId, String body) {
+        Message failed = byId.get(failedId);
+        if (failed == null || body.isEmpty()) return null;
+        int at = timeline.indexOf(failed);
+        for (int i = at + 1; at >= 0 && i < timeline.size(); i++) {
+            Message m = timeline.get(i);
+            if (m.outgoing() && !m.id().startsWith(SyncProcessor.LOCAL_PREFIX) && m.type() == failed.type()
+                    && m.body().equals(body)) return m.id();
+        }
+        return null;
+    }
+
     boolean isActiveMember(String userId) {
         String m = membership.get(userId);
         return "join".equals(m) || "invite".equals(m);

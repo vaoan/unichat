@@ -68,6 +68,8 @@ class ComposerEditUiTest {
         chat = svc.chats().getFirst().id();
         svc.sendText(chat, "d!ck", null).get();
         mine = svc.messages(chat).getLast();
+        // Only a sent message can be edited: the demo moves it on from sending by itself.
+        FxWait.until("sent", () -> mine.status() != app.unichat.model.MessageStatus.SENDING);
         FxWait.onFx(() -> {
             stage = new Stage();
             stage.setOpacity(0);
@@ -121,5 +123,20 @@ class ComposerEditUiTest {
         FxWait.onFx(() -> ((Button) view.lookup(".send-button")).fire()); // nothing in edit mode now: an empty box sends nothing
         FxWait.settled();
         assertTrue(edits.isEmpty(), "and no edit after: " + edits);
+    }
+
+    /** ↑ never opens one that didn't go (failed, or waiting to go again) for editing: it can only be deleted. */
+    @Test
+    void upDoesntEditOneThatDidntGo() throws Exception {
+        mine.setStatus(app.unichat.model.MessageStatus.FAILED, "No se pudo enviar: sin conexión con WhatsApp");
+        FxWait.onFx(() -> {
+            box().clear();
+            Event.fireEvent(box(), new KeyEvent(KeyEvent.KEY_PRESSED, "", "", KeyCode.UP, false, false, false, false));
+        });
+        FxWait.settled();
+        assertTrue(FxWait.fx(() -> box().getText().isEmpty()), "not opened for editing");
+        FxWait.onFx(() -> ((Button) view.lookup(".send-button")).fire());
+        FxWait.settled();
+        assertTrue(edits.isEmpty(), edits.toString());
     }
 }

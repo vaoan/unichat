@@ -87,7 +87,7 @@ public final class LocalServer {
                         "bridges.active names only bridges this server provides, each with its port"), Duration.ofSeconds(3), HttpProbe.Up.ALIVE),
                 Duration.ofMillis(500), Duration.ofSeconds(60)), this::usableBridges);
         this.metaSessions = new MetaSessions(dir, MetaSessions::redirecting, this::restoreSession);
-        this.watchdog = watchdog(supervisor, ports, this::watched, states, Internet::reachable, metaSessions,
+        this.watchdog = watchdog(supervisor, ports, this::watched, states, Internet::reachable, Internet::addresses, metaSessions,
                 app.unichat.support.Storage.SHARED);
         // Whatever way Unichat ends (Salir, ⌘Q, logout of the Mac, kill), its server and bridges end with it: the watchdog
         // first, so no round of its starts one again meanwhile.
@@ -103,12 +103,18 @@ public final class LocalServer {
         supervisor.stopLast(HOMESERVER);
     }
 
-    /** The watchdog's restarts and pauses go through the supervisor's grace: asked to end, killed only if it hangs. */
+    /**
+     * The watchdog's restarts and pauses go through the supervisor's grace: asked to end, killed only if it hangs. It
+     * watches the computer's addresses too, to start over a bridge a change of network left reconnecting.
+     */
     static Watchdog watchdog(Supervisor supervisor, java.util.Map<String, Integer> ports, java.util.function.Supplier<Iterable<String>> watched,
-                             BridgeStates states, java.util.function.BooleanSupplier internet, Watchdog.SessionKeeper keeper,
+                             BridgeStates states, java.util.function.BooleanSupplier internet,
+                             java.util.function.Supplier<Set<String>> addresses, Watchdog.SessionKeeper keeper,
                              app.unichat.support.Storage storage) {
-        return new Watchdog(ports, watched, states, (name, why) -> supervisor.restart(name), supervisor::pauseAll, internet,
+        Watchdog w = new Watchdog(ports, watched, states, (name, why) -> supervisor.restart(name), supervisor::pauseAll, internet,
                 keeper, storage);
+        w.addresses(addresses);
+        return w;
     }
 
     /**

@@ -34,6 +34,8 @@ public final class Message {
     private boolean edited;
     private boolean deleted;
     private MessageStatus status = MessageStatus.SENT;
+    /** Why it's still going or didn't go, in the person's words ("Waiting for connection…"), or null. */
+    private @Nullable String sendNote;
     /** emoji -> user ids that reacted with it, in insertion order. Never changed: replaced whole, so the UI can read it while the sync thread writes. */
     private volatile Map<String, Set<String>> reactions = Map.of();
 
@@ -148,14 +150,21 @@ public final class Message {
     }
 
     public MessageStatus status() { return status; }
-    public void setStatus(MessageStatus status) { this.status = status; }
+    /** A new status without a note. */
+    public void setStatus(MessageStatus next) { setStatus(next, null); }
+    public @Nullable String sendNote() { return sendNote; }
+    /** A status with its note: one changes with the other, so an old note never stays under a new status. */
+    public void setStatus(MessageStatus next, @Nullable String note) {
+        this.status = next;
+        this.sendNote = note;
+    }
     /** A snapshot: later reactions don't change it. */
     public Map<String, Set<String>> reactions() { return reactions; } // lgtm[java/internal-representation-exposure] unmodifiable all through: MessageTest's change is it throwing
 
     /** Changes when anything drawn from this message does. Rows ask it for every message each time one arrives, so it stays cheap. */
     public int revision() {
         return java.util.Objects.hash(type, body, senderName, mediaUrl, fileName, mimeType, fileSize, width, height, replyToId, edited,
-                deleted, status, reactions, reactionNames, html, linkPreviews, htmlText, externalUrl, mediaInfo, buttons);
+                deleted, status, sendNote, reactions, reactionNames, html, linkPreviews, htmlText, externalUrl, mediaInfo, buttons);
     }
 
     /** The same message under another id, the way a local echo becomes the event the server gave it. */
@@ -185,6 +194,7 @@ public final class Message {
         m.edited = edited;
         m.deleted = deleted;
         m.status = status;
+        m.sendNote = sendNote;
         m.reactions = reactions;
         m.reactionNames = reactionNames;
         m.html = html;

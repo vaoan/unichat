@@ -90,6 +90,16 @@ class A11yTextTest {
         assertTrue(d.endsWith("hola. No se pudo enviar"), d);
     }
 
+    /** A message of mine waiting for the connection, or failed for the lack of one, says why to a screen reader too. */
+    @Test
+    void ownMessageSaysWhyItsStillGoingOrDidntGo() {
+        Message m = message(true, "hola");
+        m.setStatus(MessageStatus.SENDING, "Esperando conexión…");
+        assertTrue(A11yText.message(m, null, null, UTC).endsWith("hola. Enviando. Esperando conexión…"), A11yText.message(m, null, null, UTC));
+        m.setStatus(MessageStatus.FAILED, "No se pudo enviar: sin conexión con Discord");
+        assertTrue(A11yText.message(m, null, null, UTC).endsWith(". No se pudo enviar: sin conexión con Discord"));
+    }
+
     @Test
     void messageSaysWhatItAnswers() {
         assertTrue(A11yText.message(message(false, "sí"), message(true, "¿vienes?"), null, UTC).contains("respondiendo a ti. sí"));

@@ -18,6 +18,14 @@ public interface ChatMessaging {
      */
     CompletableFuture<Void> sendFile(String chatId, Path file, @Nullable String replyToId, SendAs as,
                                      java.util.function.DoubleConsumer progress);
+    /**
+     * As {@link #sendFile(String, Path, String, SendAs, java.util.function.DoubleConsumer)}, for a sender that sends it
+     * again itself when the network doesn't take it ({@link UploadQueue}): the service doesn't, or it would go twice.
+     */
+    default CompletableFuture<Void> sendQueuedFile(String chatId, Path file, @Nullable String replyToId, SendAs as,
+                                                   java.util.function.DoubleConsumer progress) {
+        return sendFile(chatId, file, replyToId, as, progress);
+    }
     CompletableFuture<Void> editMessage(String chatId, String messageId, String newText);
     CompletableFuture<Void> deleteMessage(String chatId, String messageId);
     /** Adds the reaction if the user has not reacted with this emoji, otherwise removes it. */

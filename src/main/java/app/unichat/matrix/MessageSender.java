@@ -16,7 +16,6 @@ import app.unichat.service.ChatService.Listener;
 import app.unichat.service.SendAs;
 import app.unichat.service.StickerMode;
 import app.unichat.settings.Settings;
-import app.unichat.support.BoundedMap;
 import app.unichat.support.I18n;
 import app.unichat.support.ImageHeaders;
 import app.unichat.support.PathParts;
@@ -46,6 +45,7 @@ final class MessageSender {
     private final SyncProcessor proc;
     private final String userId;
     private final MediaDownloader media;
+    private final SendAgain again;
 
     MessageSender(MatrixCore core, MediaDownloader media) {
         this.core = core;
@@ -53,6 +53,8 @@ final class MessageSender {
         this.proc = core.proc;
         this.userId = core.userId;
         this.media = media;
+        this.again = new SendAgain(wire(), core.io, core::newTxnId);
+        proc.sendStatus.sendsAgain(again::goesAgain);
     }
 
     CompletableFuture<Void> sendText(String chatId, String text, @Nullable String replyToId) {
@@ -288,17 +290,20 @@ final class MessageSender {
     }
 
     private CompletableFuture<Void> sendEvent(String chatId, String type, String txn, ObjectNode content) {
-        return sendEventId(chatId, type, txn, content).thenApply(id -> null);
+        return sendEventId(chatId, type, txn, content, true).thenApply(id -> null);
     }
 
-    /** As {@link #sendEvent}, giving the event's id. */
-    private CompletableFuture<@Nullable String> sendEventId(String chatId, String type, String txn, ObjectNode content) {
+    /**
+     * As {@link #sendEvent}, giving the event's id. {@code goesAgain}: whether {@link SendAgain} sends it again if its
+     * bridge couldn't yet; not what the upload queue sends, which tries again its own way (two would send it twice).
+     */
+    private CompletableFuture<@Nullable String> sendEventId(String chatId, String type, String txn, ObjectNode content, boolean goesAgain) {
         return CompletableFuture.supplyAsync(() -> {
             readOnReply(chatId);
             try {
                 JsonNode resp = client.sendEvent(chatId, type, txn, content);
                 String id = resp.path("event_id").asText(null);
-                if (id != null) recent.put(id, new Sent(chatId, type, content.deepCopy(), 0));
+                if (id != null && goesAgain) again.sent(id, chatId, type, content);
                 synchronized (proc) {
                     proc.confirmLocalEcho(chatId, txn, id);
                 }
@@ -314,38 +319,66 @@ final class MessageSender {
         }, core.io);
     }
 
-    /** What was sent lately, by its event id: sent again when a bridge refused it only because it wasn't connected yet. */
-    private record Sent(String chatId, String type, ObjectNode content, int tries) {}
-
-    private static final int REMEMBERED = 200;
-    private static final int MOST_TRIES = 3;
-    private final Map<String, Sent> recent = java.util.Collections.synchronizedMap(BoundedMap.byAge(REMEMBERED));
-    /** Seconds before each try again: a bridge that restarts with Unichat connects within seconds. Tests pass zeros. */
-    private long[] retrySeconds = {15, 30, 60};
-
-    void retrySeconds(long... seconds) { this.retrySeconds = seconds.clone(); }
+    /** Sends again what a bridge couldn't send yet (not connected, no network); the sync tells it which. */
+    SendAgain again() { return again; }
 
     /**
-     * {@code eventId}, refused by its bridge only because it wasn't connected yet (a sticker sent as Unichat restarted
-     * reached Discord's bridge 3 s before it was: "not logged in", failed for good), goes again after a while; once
-     * through, the failed one is redacted and leaves the chat. At most {@link #MOST_TRIES}; completes when done or given up.
+     * What the bridges said about our sends in one sync: their own errors to the log only; a success takes back any
+     * sending again; one that goes again is no failure to whoever waits on it (a file from the box: it shows as
+     * sending, and the success or failure of its next try is the message's own).
      */
-    CompletableFuture<Void> sendAgainWhenReady(String eventId) {
-        Sent s = recent.remove(eventId);
-        if (s == null || s.tries() >= MOST_TRIES) return CompletableFuture.completedFuture(null);
-        long wait = retrySeconds[Math.min(s.tries(), retrySeconds.length - 1)];
-        return CompletableFuture.supplyAsync(() -> {
-            try {
-                String again = client.sendEvent(s.chatId(), s.type(), core.newTxnId(), s.content()).path("event_id").asText(null);
-                if (again != null) recent.put(again, new Sent(s.chatId(), s.type(), s.content(), s.tries() + 1));
-                redactEvent(s.chatId(), eventId);
-                System.err.println("Sent again once the bridge was ready (try " + (s.tries() + 1) + ")");
-                return null;
-            } catch (Exception e) {
-                System.err.println("Sending again failed: " + e);
-                return null;
+    void heard(SyncProcessor.Result r) {
+        r.sendErrors.forEach((id, error) -> System.err.println("A bridge couldn't send " + id + ": " + error));
+        r.sendStatuses.forEach((id, status) -> {
+            if ("SUCCESS".equals(status)) again.cancel(id);
+            if (!r.sendAgain.containsKey(id)) core.statuses.heard(id, status);
+        });
+        r.sendAgain.forEach((id, why) -> { var _ = sendAgainWhenReady(id, why); });
+    }
+
+    /** {@code eventId}, refused by its bridge only for now, goes again ({@link SendAgain}). */
+    CompletableFuture<Void> sendAgainWhenReady(String eventId, SendFailure why) {
+        return again.sendAgainWhenReady(eventId, why);
+    }
+
+    private SendAgain.Wire wire() {
+        return new SendAgain.Wire() {
+            @Override public @Nullable String send(String chatId, String type, String txn, ObjectNode content) throws IOException {
+                return client.sendEvent(chatId, type, txn, content).path("event_id").asText(null);
             }
-        }, CompletableFuture.delayedExecutor(wait, java.util.concurrent.TimeUnit.SECONDS, core.io));
+
+            // Gone from the chat even when the server didn't take the redaction: it went again, it isn't still going.
+            @Override public void redact(String chatId, String eventId) throws IOException {
+                try {
+                    redactEvent(chatId, eventId);
+                } finally {
+                    synchronized (proc) {
+                        MatrixRoom r = proc.room(chatId);
+                        if (r != null) proc.redact(r, eventId, new SyncProcessor.Result());
+                    }
+                    fireLocal(chatId);
+                }
+            }
+
+            @Override public @Nullable String wentAnyway(String chatId, String eventId, String body) {
+                if (core.statuses.succeeded(eventId)) return eventId;
+                synchronized (proc) {
+                    MatrixRoom r = proc.room(chatId);
+                    return r == null ? null : r.broughtBack(eventId, body);
+                }
+            }
+
+            @Override public void gaveUp(String chatId, String eventId, boolean loggedOut) {
+                synchronized (proc) {
+                    MatrixRoom r = proc.room(chatId);
+                    Message m = r == null ? null : r.byId.get(eventId);
+                    if (r == null || m == null || m.status() != app.unichat.model.MessageStatus.SENDING) return;
+                    Network n = r.chat.network();
+                    m.setStatus(app.unichat.model.MessageStatus.FAILED, loggedOut ? SendFailure.loggedOut(n) : SendFailure.noConnection(n));
+                }
+                fireLocal(chatId);
+            }
+        };
     }
 
     /** Per chat, the last message a public receipt went out for when sending, so a batch of files sends one. */
@@ -381,14 +414,20 @@ final class MessageSender {
      * ({@link OutgoingPhotos}).
      */
     CompletableFuture<Void> sendFile(String chatId, Path file, @Nullable String replyToId, SendAs as, DoubleConsumer progress) {
+        return sendFile(chatId, file, replyToId, as, progress, true);
+    }
+
+    /** {@code goesAgain}: false for the upload queue's, which it sends again itself ({@link #sendEventId}). */
+    CompletableFuture<Void> sendFile(String chatId, Path file, @Nullable String replyToId, SendAs as, DoubleConsumer progress,
+                                     boolean goesAgain) {
         String mime = MimeTypes.of(file);
         CompletableFuture<@Nullable String> sent = as == SendAs.MOVING
                 ? CompletableFuture.supplyAsync(() -> moving(file), core.io).thenCompose(p ->
-                        sendMedia(chatId, p.file(), replyToId, new Kind(p.mime(), p.width(), p.height(), 0, false, progress), content -> { }))
+                        sendMedia(chatId, p.file(), replyToId, new Kind(p.mime(), p.width(), p.height(), 0, false, progress), content -> { }, goesAgain))
                 : as == SendAs.PHOTO && SendablePhotos.convertible(mime)
                 ? CompletableFuture.supplyAsync(() -> OutgoingPhotos.prepare(file, mime), core.io).thenCompose(p ->
-                        sendMedia(chatId, p.file(), replyToId, new Kind(p.mime(), p.width(), p.height(), 0, false, progress), content -> { }))
-                : sendMedia(chatId, file, replyToId, new Kind(mime, 0, 0, 0, as == SendAs.DOCUMENT, progress), content -> { });
+                        sendMedia(chatId, p.file(), replyToId, new Kind(p.mime(), p.width(), p.height(), 0, false, progress), content -> { }, goesAgain))
+                : sendMedia(chatId, file, replyToId, new Kind(mime, 0, 0, 0, as == SendAs.DOCUMENT, progress), content -> { }, goesAgain);
         Chat c = core.chat(chatId);
         if (c == null || c.network() == Network.MATRIX) return sent.thenApply(id -> null);
         // Bridged: done when the network has it (a batch sends the next file only then), or failed if it refused it.
@@ -523,6 +562,11 @@ final class MessageSender {
      */
     private CompletableFuture<@Nullable String> sendMedia(String chatId, Path file, @Nullable String replyToId, Kind kind,
                                                 java.util.function.Consumer<ObjectNode> extra) {
+        return sendMedia(chatId, file, replyToId, kind, extra, true);
+    }
+
+    private CompletableFuture<@Nullable String> sendMedia(String chatId, Path file, @Nullable String replyToId, Kind kind,
+                                                java.util.function.Consumer<ObjectNode> extra, boolean goesAgain) {
         String mime = kind.mime();
         long durationMs = kind.durationMs();
         String txn = core.newTxnId();
@@ -581,7 +625,7 @@ final class MessageSender {
             }
             extra.accept(content);
             addReply(content, replyToId);
-            return sendEventId(chatId, "m.room.message", txn, content);
+            return sendEventId(chatId, "m.room.message", txn, content, goesAgain);
         });
     }
 
@@ -592,6 +636,9 @@ final class MessageSender {
 
     CompletableFuture<Void> editMessage(String chatId, String messageId, String newText) {
         if (messageId.startsWith(SyncProcessor.LOCAL_PREFIX)) return notSentYet();
+        // Waiting to go again, or going: an edit would race the try (and the copy the network may have). The menu doesn't
+        // offer it; anything else asking is told so, and nothing changes.
+        if (again.pending(messageId)) return notSentYet();
         Message target;
         synchronized (proc) {
             MatrixRoom r = proc.room(chatId);
@@ -605,17 +652,29 @@ final class MessageSender {
             }
         }
         fireLocal(chatId);
+        ObjectNode content = editOf(chatId, messageId, newText);
+        return core.run(() -> client.sendEvent(chatId, "m.room.message", core.newTxnId(), content));
+    }
+
+    /** An m.replace of {@code messageId} saying {@code newText}. */
+    private ObjectNode editOf(String chatId, String messageId, String newText) {
+        Message target;
+        synchronized (proc) {
+            MatrixRoom r = proc.room(chatId);
+            target = r == null ? null : r.byId.get(messageId);
+        }
         ObjectNode content = MatrixClient.JSON.createObjectNode();
         String msgtype = target != null && target.type() == MessageType.EMOTE ? "m.emote" : "m.text";
         content.put("msgtype", msgtype);
         content.put("body", "* " + newText);
-        formatted(content, "* " + newText);
-        formatted(content.putObject("m.new_content").put("msgtype", msgtype).put("body", newText), newText);
+        var _ = formatted(content, "* " + newText);
+        var _ = formatted(content.putObject("m.new_content").put("msgtype", msgtype).put("body", newText), newText);
         content.putObject("m.relates_to").put("rel_type", "m.replace").put("event_id", messageId);
-        return core.run(() -> client.sendEvent(chatId, "m.room.message", core.newTxnId(), content));
+        return content;
     }
 
     CompletableFuture<Void> deleteMessage(String chatId, String messageId) {
+        again.cancel(messageId); // deleted while waiting to go again: it never goes
         if (messageId.startsWith(SyncProcessor.LOCAL_PREFIX)) {
             synchronized (proc) {
                 proc.removeLocal(chatId, messageId);
