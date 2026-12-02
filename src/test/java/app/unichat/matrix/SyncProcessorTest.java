@@ -90,6 +90,29 @@ class SyncProcessorTest {
         assertEquals(Network.TELEGRAM, bridgeInfoFrom("!p:example.org", "@telegram_42:example.org", "telegram").network(), "a puppet");
     }
 
+    /**
+     * Legacy Discord (mautrix-discord v0.7.7, portal.go's bridge info) names its protocol "discordgo": its bot's and its
+     * puppets' events count, and the chat keeps its {@code discordgo:} key and channel id.
+     */
+    @Test
+    void legacyDiscordsBridgeInfoCountsFromItsBotAndPuppets() {
+        for (String sender : List.of("@discordbot:example.org", "@discord_123456789012345678:example.org")) {
+            String room = "!d" + sender.length() + ":example.org";
+            sync(room, """
+                    {'state':{'events':[
+                       {'type':'m.bridge','state_key':'fi.mau.discord://discord/555/1111','sender':'%s','event_id':'$b','origin_server_ts':1,
+                        'content':{'bridgebot':'@discordbot:example.org','creator':'@discordbot:example.org',
+                         'protocol':{'id':'discordgo','displayname':'Discord','avatar_url':'mxc://maunium.net/x','external_url':'https://discord.com/'},
+                         'channel':{'id':'1111','displayname':'general'},'guild':{'id':'555','displayname':'Server'}}}]}}
+                    """.formatted(sender), false);
+            MatrixRoom r = Present.of(proc.room(room));
+            assertEquals("discordgo", r.bridgeProtocol, sender);
+            assertEquals("1111", r.bridgeChannelId, sender);
+            assertEquals(Network.DISCORD, r.chat.network(), sender);
+            assertEquals("discordgo:1111", r.chat.textKey(), sender + ": its key as before");
+        }
+    }
+
     private String bridgeInfoFromRoom(String roomId, String sender, String protocol) {
         bridgeInfoFrom(roomId, sender, protocol);
         MatrixRoom r = Present.of(proc.room(roomId));

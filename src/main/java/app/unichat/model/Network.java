@@ -56,6 +56,7 @@ public enum Network {
         String p = id.toLowerCase(Locale.ROOT);
         for (Network n : values()) if (n.protocolId.equals(p)) return n;
         return switch (p) {
+            case "discordgo" -> DISCORD; // mautrix-discord v0.7.7 (legacy) names itself so in m.bridge (portal.go)
             case "messenger", "meta" -> MESSENGER;
             case "googlemessages", "gmessage", "sms" -> GOOGLE_MESSAGES;
             case "x", "twitterdm" -> X;
