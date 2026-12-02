@@ -83,7 +83,8 @@ class PreferencesSyncTest {
     }
 
     private static String bridge(String protocol, String channel) {
-        return "{\"type\":\"uk.half-shot.bridge\",\"state_key\":\"b\",\"sender\":\"" + ME + "\",\"content\":{\"protocol\":{\"id\":\""
+        // Sent by the bridge's own bot: only its bot or puppets say what bridge a room is.
+        return "{\"type\":\"uk.half-shot.bridge\",\"state_key\":\"b\",\"sender\":\"@" + protocol + "bot:x\",\"content\":{\"protocol\":{\"id\":\""
                 + protocol + "\"},\"channel\":{\"id\":\"" + channel + "\"}}}";
     }
 

@@ -176,6 +176,23 @@ final class SyncEvents {
         return n != null && Objects.equals(localpart(userId), n.botLocalpart());
     }
 
+    /**
+     * Whether a bridge info event ({@code m.bridge}) from {@code sender} is the bridge's own: sent by its bot or one of
+     * its puppets on the person's own server (only the bridge's appservice can be those users), for the network the
+     * event names. Any member with the power to send state could send one, and make a room look like any network's.
+     */
+    static boolean bridgeSpeaksFor(@Nullable String sender, @Nullable String protocol, String me) {
+        Network n = Network.fromUserId(sender);
+        return n != null && sender != null && serverOf(sender).equals(serverOf(me))
+            && (protocol == null || Network.fromProtocolId(protocol) == n);
+    }
+
+    /** A user id's server, all after its first colon ({@code ""} for none). */
+    private static String serverOf(String userId) {
+        int colon = userId.indexOf(':');
+        return colon < 0 ? "" : userId.substring(colon + 1);
+    }
+
     static JsonNode prevContent(JsonNode ev) {
         JsonNode p = ev.path("unsigned").path("prev_content");
         return p.isMissingNode() ? ev.path("prev_content") : p;

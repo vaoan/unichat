@@ -352,8 +352,10 @@ final class RestServer implements AutoCloseable {
     }
 
     private static String bridge(String protocol, String channel) {
+        // Sent by the bridge's own bot: only its bot or puppets say what bridge a room is.
         return state("m.bridge", "fi.mau." + protocol + "://" + protocol + "/" + channel,
-                "{\"protocol\":{\"id\":\"" + protocol + "\"},\"channel\":{\"id\":\"" + channel + "\"}}");
+                "{\"protocol\":{\"id\":\"" + protocol + "\"},\"channel\":{\"id\":\"" + channel + "\"}}")
+                .replace("\"sender\":\"" + ME + "\"", "\"sender\":\"@" + protocol + "bot:example.org\"");
     }
 
     private static String member(String user) {
