@@ -45,6 +45,11 @@ public final class KeptTexts {
         };
     }
 
+    /** Where nothing is kept: no cloud in the session. */
+    public static Source none() {
+        return (chat, before) -> CompletableFuture.completedFuture(List.of());
+    }
+
     /** What was asked last: of which chat, from before when. */
     private record Asked(String chatId, Instant before) {}
 
@@ -53,13 +58,16 @@ public final class KeptTexts {
 
     private final Runnable rebuild;
     private final FxCoalescer arrived = new FxCoalescer(this::arrive);
-    private Source source = (chat, before) -> CompletableFuture.completedFuture(List.of());
+    private final FxCoalescer anew = new FxCoalescer(this::askAgain);
+    private Source source = none();
     private Function<String, @Nullable String> names = machine -> null;
     /** FX thread. */
     private @Nullable Asked asked;
     /** What came for the open chat. FX thread. */
     private List<KeptLine> lines = List.of();
     private volatile @Nullable Answer answer;
+    /** A question whose read failed: asked again at the next redraw. */
+    private volatile @Nullable Asked failed;
 
     /** @param rebuild builds the open chat's rows again (FX thread) */
     KeptTexts(Runnable rebuild) {
@@ -94,6 +102,8 @@ public final class KeptTexts {
             var _ = source.olderThan(chat, before).whenComplete((found, e) -> {
                 if (e != null) {
                     System.err.println("Kept texts not read: " + e.getClass().getSimpleName());
+                    failed = now;
+                    arrived.request();
                     return;
                 }
                 answer = new Answer(now, found);
@@ -103,8 +113,21 @@ public final class KeptTexts {
         return ThreadRows.build(messages, lines.stream().filter(l -> l.text().at().isBefore(before)).toList(), false, zone);
     }
 
-    /** An answer came: shown if it's for what's asked now. */
+    /** Other computers' texts came from the cloud: the open chat's asked again. Any thread. */
+    public void textsArrived() {
+        anew.request();
+    }
+
+    private void askAgain() {
+        asked = null;
+        rebuild.run();
+    }
+
+    /** An answer came: shown if it's for what's asked now; a failed read is asked again at the next redraw. */
     private void arrive() {
+        Asked f = failed;
+        failed = null;
+        if (f != null && f.equals(asked)) asked = null;
         Answer a = answer;
         answer = null;
         if (a == null || !a.asked().equals(asked)) return;
@@ -122,7 +145,7 @@ public final class KeptTexts {
 
     /** What a screen reader says for a kept row or its header; null for any other row. */
     @Nullable String describe(ThreadRows.Row row) {
-        if (row instanceof ThreadRows.KeptHeaderRow h) return title(h) + ". " + I18n.t("kept.hint");
+        if (row instanceof ThreadRows.KeptHeaderRow h) return title(h) + ", " + I18n.n("kept.count", h.count()) + ". " + I18n.t("kept.hint");
         if (row instanceof ThreadRows.KeptRow k) {
             var t = k.line().text();
             return I18n.t("kept.row", computer(k.line().machine()), KeptRowView.sender(t), KeptRowView.when(t.at()), KeptRowView.text(t));

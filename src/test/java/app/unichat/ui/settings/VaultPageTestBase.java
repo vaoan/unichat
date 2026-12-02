@@ -183,4 +183,24 @@ abstract class VaultPageTestBase { // NOPMD: AbstractClassWithoutAbstractMethod,
     protected Cloud.VaultState round() throws InterruptedException, ExecutionException {
         return account.cloud().syncNow().get().vault();
     }
+
+    /** Tab pressed until the button saying {@code text} has the focus. */
+    protected void tabTo(String text) throws InterruptedException {
+        for (int i = 0; i < 40 && FxWait.fx(() -> !(root().getScene().getFocusOwner() instanceof ButtonBase b && text.equals(b.getText()))); i++) {
+            press(javafx.scene.input.KeyCode.TAB);
+        }
+        org.junit.jupiter.api.Assertions.assertTrue(FxWait.fx(() -> root().getScene().getFocusOwner() instanceof ButtonBase b && text.equals(b.getText())), "Tab reaches " + text);
+    }
+
+    /** {@code key} pressed and let go where the focus is, as the keyboard does. */
+    protected void press(javafx.scene.input.KeyCode key) throws InterruptedException {
+        for (var type : List.of(javafx.scene.input.KeyEvent.KEY_PRESSED, javafx.scene.input.KeyEvent.KEY_RELEASED)) {
+            FxWait.onFx(() -> {
+                Node focused = root().getScene().getFocusOwner();
+                Node target = focused != null ? focused : root();
+                javafx.event.Event.fireEvent(target, new javafx.scene.input.KeyEvent(type, "", "", key, false, false, false, false));
+            });
+        }
+        FxWait.settled();
+    }
 }

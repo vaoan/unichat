@@ -103,6 +103,23 @@ class ComputersTest {
         assertEquals(List.of(WHATSAPP, GMESSAGES), Present.of(Computers.parse(HERE, Present.of(account.sealed().get(OWN)))).signed());
     }
 
+    @Test
+    void nothingSignedInBeforeTheAccountsLoadNeverWritesOverTheFile() throws Exception {
+        account.otherComputerMadeIt(null);
+        List<Computer.Signed> here = new ArrayList<>();
+        Computers computers = new Computers(() -> List.copyOf(here));
+        Instant t0 = Instant.parse("2026-12-01T10:00:00Z");
+        computers.sync(account.sealed(), account.plain(), t0); // just started: the service hasn't loaded its accounts
+        assertEquals(0, puts(), "an empty list first thing is no news: the file from before stays");
+        here.add(WHATSAPP);
+        computers.sync(account.sealed(), account.plain(), t0.plusSeconds(60));
+        assertEquals(List.of(WHATSAPP), Present.of(Computers.parse(HERE, Present.of(account.sealed().get(OWN)))).signed());
+        here.clear();
+        computers.sync(account.sealed(), account.plain(), t0.plusSeconds(120));
+        assertEquals(List.of(), Present.of(Computers.parse(HERE, Present.of(account.sealed().get(OWN)))).signed(),
+                "signed out after that: said");
+    }
+
     private long puts() {
         return account.requests().stream().filter(("PUT " + Vault.ROOT + "/Computers/" + HERE + ".json")::equals).count();
     }

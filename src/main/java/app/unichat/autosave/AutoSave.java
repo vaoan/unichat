@@ -121,6 +121,8 @@ public final class AutoSave implements ChatService.Listener {
     private final LiveSaving live;
     private final PastExplorer past;
     private final TextKeeping texts;
+    /** Told when other computers' texts arrive from the cloud (the open chat's older texts are asked again). */
+    private final List<Runnable> arrivals = new java.util.concurrent.CopyOnWriteArrayList<>();
 
     /** @param textsSettle {@link #TEXTS_SETTLE} (tests pass zero) */
     AutoSave(ChatPreferences prefs, ChatReader chats, SavedUpTo savedUpTo, java.time.Duration retryAfter, Saver saver,
@@ -258,6 +260,13 @@ public final class AutoSave implements ChatService.Listener {
     /** The cloud brought other computers' texts of these chats (their keys): their readable copies are made again. */
     public void textsArrived(Set<String> keys) {
         texts.arrived(keys);
+        arrivals.forEach(Runnable::run);
+    }
+
+    /** {@code r} runs (on the cloud's thread) each time other computers' texts arrive, until what's returned is run. */
+    public Runnable onArrival(Runnable r) {
+        arrivals.add(r);
+        return () -> arrivals.remove(r);
     }
 
     /** The links in what it says, and the page a reel shown as a picture points to: what saving a message's links takes. */

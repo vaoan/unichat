@@ -84,9 +84,11 @@ final class TextLog {
         boolean any = rekey(chatId, textId);
         if (before != null && !before.equals(textId)) any |= rekey(before, textId);
         if (!textId.equals(before)) {
-            moved.put(chatId, textId);
+            Map<String, String> next = new HashMap<>(moved);
+            next.put(chatId, textId);
             app.unichat.support.Folders.ownerOnly(dir); // room ids: this computer's only
-            SafeFile.replace(Files.createDirectories(dir).resolve(MOVED), JSON.writeValueAsBytes(moved), true);
+            SafeFile.replace(Files.createDirectories(dir).resolve(MOVED), JSON.writeValueAsBytes(next), true);
+            moved.put(chatId, textId); // only once it's on disk: a note that failed is written at the next try
         }
         return any;
     }
@@ -96,8 +98,12 @@ final class TextLog {
         Map<String, String> m = new HashMap<>();
         Path file = dir.resolve(MOVED);
         if (Files.isRegularFile(file)) {
-            JsonNode root = JSON.readTree(file.toFile());
-            root.properties().forEach(e -> { if (e.getValue().isTextual()) m.put(e.getKey(), e.getValue().asText()); });
+            try {
+                JsonNode root = JSON.readTree(file.toFile());
+                root.properties().forEach(e -> { if (e.getValue().isTextual()) m.put(e.getKey(), e.getValue().asText()); });
+            } catch (com.fasterxml.jackson.core.JacksonException e) {
+                m.clear(); // a note that doesn't read is none: moving again finds nothing left to move, and writes it whole
+            }
         }
         movedTo = m;
         return m;

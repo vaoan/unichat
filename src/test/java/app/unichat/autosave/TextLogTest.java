@@ -205,4 +205,24 @@ class TextLogTest {
                     "what was moved where is noted beside the folders, never in one the cloud takes");
         }
     }
+
+    @Test
+    void aMovesNoteThatDoesntReadIsTakenAsNone() throws Exception {
+        file(TextLog.HERE, CHAT, "2026-10", line("$1", "hola"));
+        Files.writeString(dir.resolve(TextLog.MOVED), "{no es json", StandardCharsets.UTF_8);
+        assertTrue(log().moveTo(CHAT, PORTABLE), "moved all the same (moves are idempotent)");
+        assertEquals(List.of(TextLog.key(PORTABLE) + " 2026-10.jsonl"), filesHere());
+        assertFalse(log().moveTo(CHAT, PORTABLE), "and the note written whole again");
+    }
+
+    @Test
+    void aMovesNoteThatCouldntBeWrittenIsWrittenAtTheNextTry() throws Exception {
+        file(TextLog.HERE, CHAT, "2026-10", line("$1", "hola"));
+        Path note = Files.createDirectories(dir.resolve(TextLog.MOVED)); // where the note goes can't take a file
+        TextLog log = log();
+        org.junit.jupiter.api.Assertions.assertThrows(IOException.class, () -> log.moveTo(CHAT, PORTABLE));
+        Files.delete(note);
+        log.moveTo(CHAT, PORTABLE);
+        assertTrue(Files.isRegularFile(note), "never taken as noted while it wasn't: written now");
+    }
 }

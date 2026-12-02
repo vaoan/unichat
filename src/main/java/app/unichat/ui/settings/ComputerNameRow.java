@@ -13,6 +13,8 @@ import javafx.scene.input.KeyCode;
 import javafx.scene.layout.FlowPane;
 import javafx.scene.layout.VBox;
 
+import java.util.List;
+
 /**
  * "Este equipo: <nombre> · Cambiar nombre" on the open vault's page: this computer's name in the vault, changed in place
  * (Enter saves, Esc leaves it as it was). The name shown comes from the account: through {@link CloudTexts#computer}.
@@ -46,12 +48,7 @@ final class ComputerNameRow extends VBox {
         Button rename = new Button(I18n.t("settings.vault.rename"));
         rename.getStyleClass().add("secondary-button");
         rename.setOnAction(e -> edit());
-        rename.setOnKeyPressed(e -> { // Enter as well as Space: JavaFX's button takes only Space
-            if (e.getCode() == KeyCode.ENTER) {
-                e.consume();
-                rename.fire();
-            }
-        });
+        Nodes.enterFires(rename);
         row.getChildren().setAll(line, rename);
     }
 
@@ -63,8 +60,8 @@ final class ComputerNameRow extends VBox {
         save.getStyleClass().add("primary-button");
         Button cancel = new Button(I18n.t("folders.dialog.cancel"));
         cancel.getStyleClass().add("secondary-button");
-        field.setOnAction(e -> save(field, save));
-        save.setOnAction(e -> save(field, save));
+        field.setOnAction(e -> save(field, save, cancel));
+        save.setOnAction(e -> save(field, save, cancel));
         cancel.setOnAction(e -> back());
         field.setOnKeyPressed(e -> {
             if (e.getCode() == KeyCode.ESCAPE) {
@@ -77,14 +74,15 @@ final class ComputerNameRow extends VBox {
         field.selectAll();
     }
 
-    private void save(TextField field, Button save) {
-        save.setDisable(true);
-        field.setDisable(true);
+    /** The name saved: nothing of the row can be used meanwhile (Cancel would leave a save half seen). */
+    private void save(TextField field, Button save, Button cancel) {
+        for (javafx.scene.Node n : List.of(field, save, cancel)) n.setDisable(true);
         var _ = cloud.vault().renameHere(field.getText()).whenComplete((ok, err) -> Platform.runLater(() -> {
             if (err != null) {
-                save.setDisable(false);
-                field.setDisable(false);
-                error.setText(Errors.message(Errors.unwrap(err)));
+                for (javafx.scene.Node n : List.of(field, save, cancel)) n.setDisable(false);
+                String why = Errors.message(Errors.unwrap(err));
+                error.setText(why);
+                field.setAccessibleHelp(why); // read out with the field, where the focus goes back
                 Nodes.show(error, true);
                 field.requestFocus();
                 return;

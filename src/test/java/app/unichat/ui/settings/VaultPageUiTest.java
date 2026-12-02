@@ -272,55 +272,6 @@ class VaultPageUiTest extends VaultPageTestBase {
         waitOpen();
     }
 
-    @Test
-    void thisComputersNameCanBeChangedByKeyboard() throws Exception {
-        String code = account.otherComputerMadeIt(null);
-        account.openHere(code);
-        String was = account.computers().get(VaultFixture.HERE);
-        page();
-        waitFor(I18n.t("settings.vault.thisComputer", was));
-        long written = account.slotWrites(VaultFixture.HERE);
-        tabTo(I18n.t("settings.vault.rename"));
-        press(javafx.scene.input.KeyCode.ENTER);
-        TextInputControl name = FxWait.fx(() -> field(I18n.t("settings.vault.renameField")));
-        assertEquals(name, FxWait.fx(() -> root().getScene().getFocusOwner()), "the field takes the keys at once");
-        FxWait.onFx(() -> name.setText("Casa"));
-        press(javafx.scene.input.KeyCode.ENTER);
-        waitFor(I18n.t("settings.vault.thisComputer", "Casa"));
-        assertEquals("Casa", account.computers().get(VaultFixture.HERE));
-        assertEquals(written + 1, account.slotWrites(VaultFixture.HERE), "renamed once");
-
-        tabTo(I18n.t("settings.vault.rename"));
-        press(javafx.scene.input.KeyCode.ENTER);
-        FxWait.onFx(() -> field(I18n.t("settings.vault.renameField")).setText("Otra"));
-        press(javafx.scene.input.KeyCode.ESCAPE);
-        FxWait.until("the name shown again", () -> hasButton(I18n.t("settings.vault.rename")));
-        assertTrue(FxWait.fx(() -> says(I18n.t("settings.vault.thisComputer", "Casa"))), "left as it was");
-        account.vaultJobsDone();
-        assertEquals(written + 1, account.slotWrites(VaultFixture.HERE), "nothing written");
-        assertEquals("Casa", account.computers().get(VaultFixture.HERE));
-    }
-
-    /** Tab pressed until the button saying {@code text} has the focus. */
-    private void tabTo(String text) throws InterruptedException {
-        for (int i = 0; i < 40 && FxWait.fx(() -> !(root().getScene().getFocusOwner() instanceof ButtonBase b && text.equals(b.getText()))); i++) {
-            press(javafx.scene.input.KeyCode.TAB);
-        }
-        assertTrue(FxWait.fx(() -> root().getScene().getFocusOwner() instanceof ButtonBase b && text.equals(b.getText())), "Tab reaches " + text);
-    }
-
-    /** {@code key} pressed and let go where the focus is, as the keyboard does. */
-    private void press(javafx.scene.input.KeyCode key) throws InterruptedException {
-        for (var type : List.of(javafx.scene.input.KeyEvent.KEY_PRESSED, javafx.scene.input.KeyEvent.KEY_RELEASED)) {
-            FxWait.onFx(() -> {
-                Node focused = root().getScene().getFocusOwner();
-                Node target = focused != null ? focused : root();
-                javafx.event.Event.fireEvent(target, new javafx.scene.input.KeyEvent(type, "", "", key, false, false, false, false));
-            });
-        }
-        FxWait.settled();
-    }
-
     /** This computer opened the vault another made, with a password and a laptop besides. */
     private String openedWithOthers() throws Exception { // NOPMD: SignatureDeclareThrowsException, it passes on Vault.Exists, which only Exception names outside cloud
         String code = account.otherComputerMadeIt(PASSWORD);

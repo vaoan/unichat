@@ -20,7 +20,8 @@ import java.util.function.Supplier;
 /**
  * Each computer's own file in the vault, {@code Unichat/Computers/<machine>.json}, sealed (only ever over
  * {@link SealedStorage}, while the vault is open here): this computer writes its name and what is signed in on it, again
- * when that changes or {@link #SEEN_EVERY} went by; the others' are read, only those still in the vault (a computer
+ * when that changes or {@link #SEEN_EVERY} went by (never an empty list before anything went up: the accounts not
+ * loaded yet); the others' are read, only those still in the vault (a computer
  * slot), each name from the account one plain line. One that doesn't open is skipped and named ({@link #damaged}).
  */
 final class Computers {
@@ -60,6 +61,9 @@ final class Computers {
     private void writeOwn(Storage sealed, Instant now) throws IOException {
         String machine = Cloud.machine();
         Computer what = new Computer(machine, VaultActions.computerName(), Instant.EPOCH, here.get());
+        // Nothing signed in before anything went up this session is the service not having loaded its accounts yet:
+        // written, it would tell the other computers this one has nothing. A computer with no account has nothing to say.
+        if (what.signed().isEmpty() && sent == null) return;
         Instant last = sentAt;
         if (what.equals(sent) && last != null && now.isBefore(last.plus(SEEN_EVERY))) return;
         byte[] bytes = json(new Computer(machine, what.name(), now, what.signed()));

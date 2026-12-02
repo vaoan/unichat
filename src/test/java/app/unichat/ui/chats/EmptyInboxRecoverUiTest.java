@@ -50,15 +50,26 @@ class EmptyInboxRecoverUiTest {
     @SuppressWarnings("NullAway.Init") // the @BeforeEach sets it
     private VaultFixture account;
 
-    /** A bridge service on a fresh computer: no account, no chat. */
+    /** A bridge service on a fresh computer: no account, no chat, no server to add. */
     private static final class Fresh extends BridgeDemo {
         @Override public List<Account> accounts() { return List.of(); }
         @Override public List<Chat> chats() { return List.of(); }
+        @Override public java.util.concurrent.CompletableFuture<List<GroupOffer>> groupOffers(app.unichat.model.Network network) {
+            return java.util.concurrent.CompletableFuture.completedFuture(List.of());
+        }
     }
 
     /** The demo with nothing in it: no bridge to sign in through, so nothing to recover into. */
     private static final class EmptyDemo extends MockChatService {
         @Override public List<Account> accounts() { return List.of(); }
+        @Override public List<Chat> chats() { return List.of(); }
+    }
+
+    /** A bridge service whose one account is waiting to sign in again: no network connected, but not a fresh computer. */
+    private static final class SignedOut extends BridgeDemo {
+        @Override public List<Account> accounts() {
+            return List.of(new Account("whatsapp:1", app.unichat.model.Network.WHATSAPP, "Personal", app.unichat.model.AccountStatus.NEEDS_LOGIN, null));
+        }
         @Override public List<Chat> chats() { return List.of(); }
     }
 
@@ -92,6 +103,97 @@ class EmptyInboxRecoverUiTest {
         });
         CloudPage.use(null);
         account.close();
+        app.unichat.settings.Settings.get().setFontScale(1.0);
+    }
+
+    /** Tab from {@code from} until {@code target} has the focus; false when it never does. */
+    private static boolean tabReaches(Node from, Node target) throws InterruptedException {
+        FxWait.onFx(from::requestFocus);
+        for (int i = 0; i < 60; i++) {
+            if (FxWait.fx(() -> target.getScene().getFocusOwner() == target)) return true;
+            FxWait.onFx(() -> {
+                Node at = target.getScene().getFocusOwner();
+                Event.fireEvent(at == null ? from : at, new KeyEvent(KeyEvent.KEY_PRESSED, "", "", KeyCode.TAB, false, false, false, false));
+            });
+            FxWait.settled();
+        }
+        return false;
+    }
+
+    @Test
+    void theInboxOfferIsReachedByTabAndFitsAt160Percent() throws Exception {
+        app.unichat.settings.Settings.get().setFontScale(1.6);
+        Fresh fresh = new Fresh();
+        Window w = window(fresh);
+        try {
+            Button recover = Present.of(FxWait.fx(() -> recoverIn(w.view())));
+            Node search = Present.of(FxWait.fx(() -> {
+                Node pane = recover;
+                while (pane != null && !(pane instanceof ChatListPane)) pane = pane.getParent();
+                return pane == null ? null : pane.lookup(".search-field");
+            }));
+            assertTrue(tabReaches(search, recover), "Tab from the search box reaches it");
+            assertFalse(FxWait.fx(recover::isTextTruncated), "its text whole at 160 %");
+            assertTrue(FxWait.fx(() -> recover.getFont().getSize() > 15), "it grew with the setting");
+            javafx.scene.control.Label empty = FxWait.fx(() -> (javafx.scene.control.Label) w.view().lookup(".empty-label"));
+            assertFalse(FxWait.fx(empty::isTextTruncated), "what it says above it, whole");
+        } finally {
+            closeWindow(w);
+            fresh.stop();
+        }
+    }
+
+    @Test
+    void theInboxOffersItOnlyWithNoAccountAtAllAsTheAccountsListDoes() throws Exception {
+        SignedOut out = new SignedOut();
+        Window w = window(out);
+        try {
+            assertTrue(FxWait.fx(() -> w.view().lookup(".chat-list").lookupAll(".label").stream()
+                    .anyMatch(n -> I18n.t("chatList.empty.noNetwork").equals(((javafx.scene.control.Label) n).getText()))), "no network connected");
+            assertNull(FxWait.fx(() -> recoverIn(w.view())), "an account here waiting to sign in again: not a fresh computer");
+        } finally {
+            closeWindow(w);
+            out.stop();
+        }
+    }
+
+    @Test
+    void theAccountsListOfferIsReachedByTabAndFitsAt160Percent() throws Exception {
+        app.unichat.settings.Settings.get().setFontScale(1.6);
+        Fresh fresh = new Fresh();
+        Stage[] stage = new Stage[1];
+        CloudPage.use(account.cloud());
+        AccountsPane pane = FxWait.fx(() -> {
+            stage[0] = new Stage();
+            stage[0].setOpacity(0);
+            AccountsPane p = new AccountsPane(fresh, t -> { }, id -> { });
+            Scene scene = new Scene(p, 700, 600);
+            app.unichat.ui.Theme.register(scene);
+            stage[0].setScene(scene);
+            stage[0].show();
+            return p;
+        });
+        try {
+            FxWait.settled();
+            Button recover = Present.of(FxWait.fx(() -> recoverIn(pane)));
+            Button add = Present.of(FxWait.fx(() -> addIn(pane)));
+            assertTrue(tabReaches(add, recover), "Tab from Agregar cuenta reaches it");
+            assertFalse(FxWait.fx(recover::isTextTruncated), "its text whole at 160 %");
+            assertTrue(FxWait.fx(() -> recover.getFont().getSize() > 15), "it grew with the setting");
+            List<String> squeezed = FxWait.fx(() -> app.unichat.ui.settings.Squeezed.under(pane, "accounts @160 %"));
+            assertTrue(squeezed.isEmpty(), "cut or squeezed:\n" + String.join("\n", squeezed));
+        } finally {
+            FxWait.onFx(() -> {
+                pane.dispose();
+                stage[0].close();
+            });
+            fresh.stop();
+        }
+    }
+
+    private static @Nullable Button addIn(Parent root) {
+        return root.lookupAll(".button").stream().filter(n -> n instanceof Button b && b.isVisible()
+                && I18n.t("accounts.add").equals(b.getText())).map(n -> (Button) n).findFirst().orElse(null);
     }
 
     private record Window(Stage stage, MainView view) {}
@@ -102,7 +204,9 @@ class EmptyInboxRecoverUiTest {
             s.setOpacity(0);
             MainView v = new MainView(svc, s, new Notifier(() -> { }, () -> { }, id -> { }, () -> { }), () -> { }, u -> { });
             v.useCloud(account.cloud());
-            s.setScene(new Scene(v, 1000, 700));
+            Scene scene = new Scene(v, 1000, 700);
+            app.unichat.ui.Theme.register(scene); // the text's size, as the app's window has it
+            s.setScene(scene);
             s.show();
             return new Window(s, v);
         });
@@ -117,9 +221,16 @@ class EmptyInboxRecoverUiTest {
         });
     }
 
+    /** "Recuperar desde la nube" as the person sees it: on screen (it and everything it's in shown, laid out), or null. */
     private static @Nullable Button recoverIn(Parent root) {
-        return root.lookupAll(".button").stream().filter(n -> n instanceof Button b && b.isVisible()
+        return root.lookupAll(".button").stream().filter(n -> n instanceof Button b && onScreen(b)
                 && I18n.t("recover.button").equals(b.getText())).map(n -> (Button) n).findFirst().orElse(null);
+    }
+
+    private static boolean onScreen(Node n) {
+        for (Node at = n; at != null; at = at.getParent()) if (!at.isVisible()) return false;
+        javafx.geometry.Bounds b = n.localToScene(n.getLayoutBounds());
+        return n.getScene() != null && b.getWidth() > 0 && b.getHeight() > 0 && b.getMinX() >= 0 && b.getMaxY() <= n.getScene().getHeight();
     }
 
     private static void enter(Node at) throws InterruptedException {
@@ -174,8 +285,7 @@ class EmptyInboxRecoverUiTest {
         try {
             FxWait.settled();
             Button recover = Present.of(FxWait.fx(() -> recoverIn(pane)));
-            Button add = FxWait.fx(() -> pane.lookupAll(".button").stream().filter(n -> n instanceof Button b
-                    && I18n.t("accounts.add").equals(b.getText())).map(n -> (Button) n).findFirst().orElseThrow());
+            Button add = Present.of(FxWait.fx(() -> addIn(pane)));
             assertTrue(FxWait.fx(() -> recover.getParent() == add.getParent()), "beside Agregar cuenta");
             enter(recover);
             FxWait.until("the recovery", () -> pane.lookup(".recover-pane") != null);
@@ -184,7 +294,7 @@ class EmptyInboxRecoverUiTest {
             CloudPage.use(null);
             FxWait.onFx(pane::showList);
             assertNull(FxWait.fx(() -> recoverIn(pane)), "no cloud in this session: nothing to recover from");
-            assertNotNull(FxWait.fx(() -> pane.lookup(".button")));
+            assertNotNull(FxWait.fx(() -> addIn(pane)), "Agregar cuenta still offered");
             assertFalse(FxWait.fx(() -> pane.lookup(".recover-pane") != null));
         } finally {
             FxWait.onFx(() -> {

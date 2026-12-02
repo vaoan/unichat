@@ -247,7 +247,7 @@ class KeptTextsUiTest {
         String said = "Copia guardada en Portátil, Andrés, " + when(kept.getFirst().text().at()) + ": lo de antes";
         assertEquals(said, FxWait.fx(() -> keptCell(0).getAccessibleText()));
         w.listKey(KeyCode.UP);
-        assertEquals("Textos guardados en Portátil. Solo el texto, tal como se guardó: no se puede responder, reaccionar ni reenviar.",
+        assertEquals("Textos guardados en Portátil, 1 texto. Solo el texto, tal como se guardó: no se puede responder, reaccionar ni reenviar.",
                 FxWait.fx(() -> cells().filter(c -> c.getItem() instanceof ThreadRows.KeptHeaderRow).map(ListCell::getAccessibleText)
                         .findFirst().orElseThrow()),
                 "the header says what they are");
@@ -276,6 +276,49 @@ class KeptTextsUiTest {
         FxWait.settled();
         assertEquals(before, rows(), "nothing kept shown, the chat's rows as they were");
         w.untilAtBottom();
+    }
+
+    @Test
+    void aReadThatFailedIsAskedAgainAtTheNextRedraw() throws Exception {
+        w = TimelineWindow.open(2, "hola %d");
+        List<KeptLine> kept = said(3, "lo de antes");
+        KeptTexts.Source source = (chat, before) -> {
+            asked.add(before);
+            return asked.size() == 1 ? CompletableFuture.failedFuture(new java.io.IOException("disk gone (test)"))
+                    : CompletableFuture.completedFuture(kept);
+        };
+        FxWait.onFx(() -> thread().kept().use(source, machine -> "Portátil"));
+        FxWait.until("the window asked", () -> !asked.isEmpty());
+        FxWait.settled();
+        w.svc.receive(CHAT, "algo nuevo"); // the chat drawn again, its oldest message the same
+        untilShown();
+        assertEquals(2, asked.size(), "asked again after the failure");
+    }
+
+    @Test
+    void textsThatArriveFromTheCloudAreAskedAgain() throws Exception {
+        w = TimelineWindow.open(2, "hola %d");
+        java.util.concurrent.atomic.AtomicReference<List<KeptLine>> there = new java.util.concurrent.atomic.AtomicReference<>(List.of());
+        KeptTexts.Source source = (chat, before) -> {
+            asked.add(before);
+            return CompletableFuture.completedFuture(there.get());
+        };
+        FxWait.onFx(() -> thread().kept().use(source, machine -> "Portátil"));
+        FxWait.until("the window asked", () -> !asked.isEmpty());
+        FxWait.settled();
+        there.set(said(3, "llegó de la nube"));
+        thread().kept().textsArrived(); // as auto-save tells it, from the cloud's thread
+        untilShown();
+    }
+
+    @Test
+    void withoutACloudNothingKeptShows() throws Exception {
+        w = TimelineWindow.open(2, "hola %d");
+        keep(CompletableFuture.completedFuture(said(3, "lo de antes")));
+        untilShown();
+        FxWait.onFx(() -> w.view.useCloud(null)); // the session's cloud gone
+        FxWait.until("the kept texts are gone", () -> w.list().getItems().stream().noneMatch(r -> r instanceof ThreadRows.KeptRow
+                || r instanceof ThreadRows.KeptHeaderRow));
     }
 
     @Test
@@ -445,6 +488,13 @@ class KeptTextsUiTest {
             String said = FxWait.fx(() -> cells().filter(c -> c.getItem() instanceof ThreadRows.KeptRow k && k.line().text().id().equals("$1"))
                     .map(ListCell::getAccessibleText).findFirst().orElse(null));
             assertEquals("Copia guardada en Portátil, Andrés, " + when(at) + ": lo que guardó el portátil", said);
+            Instant later = at.plusSeconds(60);
+            java.nio.file.Files.writeString(file, "{\"id\":\"$2\",\"chat\":\"!otra:servidor\",\"at\":\"" + later + "\",\"seen\":\"" + later
+                    + "\",\"from\":\"Andrés\",\"fromId\":\"@andres:servidor\",\"mine\":false,\"text\":\"y llegó más\"}\n",
+                    java.nio.file.StandardOpenOption.APPEND);
+            app.unichat.autosave.AutoSave.of(w.svc).textsArrived(java.util.Set.of(textId)); // as the cloud tells it
+            FxWait.until("what arrived is shown", () -> w.list().getItems().stream()
+                    .anyMatch(r -> r instanceof ThreadRows.KeptRow k && k.line().text().id().equals("$2")));
         } finally {
             app.unichat.ui.settings.CloudPage.use(null);
             if (file != null) java.nio.file.Files.deleteIfExists(file);
