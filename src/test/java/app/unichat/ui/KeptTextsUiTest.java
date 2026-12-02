@@ -467,7 +467,7 @@ class KeptTextsUiTest {
     void theCloudNamesTheComputerAndAutoSaveGivesItsTexts(@org.junit.jupiter.api.io.TempDir java.nio.file.Path dir) throws Exception {
         java.nio.file.Path file = null;
         try (app.unichat.cloud.VaultFixture account = new app.unichat.cloud.VaultFixture(dir)) {
-            Portatil kept = keptByThePortatil(account);
+            Portatil kept = keptByThePortatil(account, account.otherComputerMadeIt(null));
             file = kept.file();
             Instant at = kept.at();
             String textId = textId();
@@ -493,7 +493,7 @@ class KeptTextsUiTest {
     void aVaultThatLocksTakesTheOtherComputersTextsAway(@org.junit.jupiter.api.io.TempDir java.nio.file.Path dir) throws Exception {
         java.nio.file.Path file = null;
         try (app.unichat.cloud.VaultFixture account = new app.unichat.cloud.VaultFixture(dir)) {
-            file = keptByThePortatil(account).file();
+            file = keptByThePortatil(account, account.otherComputerMadeIt(null)).file();
             account.cloud().vault().forgetHere().get();
             assertEquals(app.unichat.cloud.Cloud.VaultState.LOCKED, account.cloud().syncNow().get().vault());
             FxWait.onFx(() -> w.view.cloudChanged(account.cloud().status())); // as the app tells the window each round
@@ -514,11 +514,11 @@ class KeptTextsUiTest {
     private record Portatil(java.nio.file.Path file, Instant at) {}
 
     /**
-     * The vault open here, naming the other computer "Portátil", whose kept text of the open chat ("$1", three days before
+     * The vault another computer made ({@code code}: its recovery code) open here, naming that computer "Portátil", whose kept text of the open chat ("$1", three days before
      * its first message) is shown through the app's own wiring.
      */
-    private Portatil keptByThePortatil(app.unichat.cloud.VaultFixture account) throws Exception {
-        String code = account.otherComputerMadeIt(null);
+    private Portatil keptByThePortatil(app.unichat.cloud.VaultFixture account, String code)
+            throws java.io.IOException, InterruptedException, java.util.concurrent.ExecutionException {
         account.anotherComputer(app.unichat.cloud.VaultFixture.OTHER, "Portátil");
         account.computerFile(app.unichat.cloud.VaultFixture.OTHER, "Portátil", List.of());
         account.openHere(code);

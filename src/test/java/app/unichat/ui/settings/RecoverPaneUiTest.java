@@ -163,10 +163,10 @@ class RecoverPaneUiTest extends VaultPageTestBase {
         assertTrue(FxWait.fx(() -> says("✓ " + I18n.t("recover.part.settings"))), "what opened is ticked");
         Labeled marked = FxWait.fx(() -> (Labeled) stage.getScene().getRoot().lookup(".recover-unopened"));
         try {
-            for (app.unichat.settings.Settings.Theme theme : List.of(app.unichat.settings.Settings.Theme.LIGHT, app.unichat.settings.Settings.Theme.DARK)) {
-                for (app.unichat.settings.Settings.Mode contrast : List.of(app.unichat.settings.Settings.Mode.OFF, app.unichat.settings.Settings.Mode.ON)) {
-                    app.unichat.settings.Settings.get().setTheme(theme);
-                    app.unichat.settings.Settings.get().setHighContrast(contrast);
+            for (Settings.Theme theme : List.of(Settings.Theme.LIGHT, Settings.Theme.DARK)) {
+                for (Settings.Mode contrast : List.of(Settings.Mode.OFF, Settings.Mode.ON)) {
+                    Settings.get().setTheme(theme);
+                    Settings.get().setHighContrast(contrast);
                     FxWait.onFx(Theme::applyAll);
                     FxWait.settled();
                     String where = theme + " " + contrast;
@@ -176,8 +176,8 @@ class RecoverPaneUiTest extends VaultPageTestBase {
                 }
             }
         } finally {
-            app.unichat.settings.Settings.get().setTheme(app.unichat.settings.Settings.Theme.SYSTEM);
-            app.unichat.settings.Settings.get().setHighContrast(app.unichat.settings.Settings.Mode.SYSTEM);
+            Settings.get().setTheme(Settings.Theme.SYSTEM);
+            Settings.get().setHighContrast(Settings.Mode.SYSTEM);
             FxWait.onFx(Theme::applyAll);
         }
     }
