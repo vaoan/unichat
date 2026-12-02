@@ -27,6 +27,7 @@ import java.util.concurrent.CountDownLatch;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 /**
@@ -138,9 +139,12 @@ class SharedSignInTest {
         return signIn(prepared::add, bot, wait);
     }
 
+    /** The sign-ins' clock: tests move it on to reach a retry's time. */
+    private final java.util.concurrent.atomic.AtomicReference<Instant> now = new java.util.concurrent.atomic.AtomicReference<>(AT);
+
     private SharedSignIn signIn(SharedSignIn.Preparer prepare, SharedSignIn.BotQuery bot, Duration wait) {
         return new SharedSignIn(n -> new BridgeLogin("http://127.0.0.1:" + server.getAddress().getPort() + "/" + n.protocolId()
-                + "/_matrix/provision", "syt_tok", "@yo:localhost"), prepare, bot, wait, new RefusedValues(REFUSED));
+                + "/_matrix/provision", "syt_tok", "@yo:localhost"), prepare, bot, wait, new RefusedValues(REFUSED), now::get);
     }
 
     private SharedSignIn signIn() {
@@ -359,8 +363,9 @@ class SharedSignInTest {
             if (tries[0]++ == 0) throw new java.io.IOException("download failed");
         }, (n, c) -> "", Duration.ofDays(365));
         assertEquals(List.of("INSTAGRAM 4242 FAILED"), states(s.signIn(List.of(session("instagram", "4242", IG))).get()));
+        now.set(now.get().plus(Retry.FIRST));
         assertEquals(List.of("INSTAGRAM 4242 SIGNED_IN"), states(s.signIn(List.of(session("instagram", "4242", IG))).get()),
-                "not the values' fault: the same values go again");
+                "not the values' fault: the same values go again, a minute later");
     }
 
     @Test
@@ -375,6 +380,88 @@ class SharedSignInTest {
         assertEquals(List.of(), s.signIn(List.of(session("instagram", "4242", IG), session("slack", "T9", slack))).get());
         assertEquals(asked, requests.size(), "each round hands them again: nothing asked of the bridges " + requests);
         assertEquals(readied, prepared.size(), "nor a bridge readied");
+    }
+
+    @Test
+    void aRetryOfAFailedAccountDoesntSayItsSigningInAgain() throws Exception {
+        answer("instagram", "/v3/login/step/L1/fi.mau.meta.cookies/cookies", 502, "<html>bad gateway</html>");
+        SharedSignIn s = signIn();
+        List<String> told = new CopyOnWriteArrayList<>();
+        s.listen(o -> told.add(o.state().name()));
+        s.signIn(List.of(session("instagram", "4242", IG))).get();
+        now.set(now.get().plus(Retry.FIRST));
+        s.signIn(List.of(session("instagram", "4242", IG))).get();
+        assertEquals(List.of("SIGNING_IN", "FAILED", "FAILED"), told, "its line stays failed while it's tried again");
+    }
+
+    @Test
+    void aSecondFailureWaitsLongerBeforeTheNextTry() throws Exception {
+        answer("instagram", "/v3/login/step/L1/fi.mau.meta.cookies/cookies", 502, "<html>bad gateway</html>");
+        SharedSignIn s = signIn();
+        List<SharedSession> ig = List.of(session("instagram", "4242", IG));
+        s.signIn(ig).get();
+        assertEquals(1, prepared.size());
+        now.set(now.get().plusSeconds(30));
+        assertEquals(List.of(), s.signIn(ig).get(), "not yet: a minute after the first failure");
+        assertEquals(1, prepared.size(), "the bridge isn't readied every round");
+        now.set(AT.plus(Retry.FIRST));
+        s.signIn(ig).get();
+        assertEquals(2, prepared.size(), "a minute later: tried again");
+        Instant second = now.get();
+        now.set(second.plus(Retry.FIRST));
+        assertEquals(List.of(), s.signIn(ig).get(), "after a second failure a minute isn't enough");
+        assertEquals(2, prepared.size());
+        now.set(second.plus(Retry.FIRST.multipliedBy(2)));
+        s.signIn(ig).get();
+        assertEquals(3, prepared.size(), "two minutes after it");
+    }
+
+    @Test
+    void aBridgesServerErrorIsNeverKeptAsARefusal() throws Exception {
+        for (String[] error : List.of(new String[] {"500", "{\"errcode\":\"M_UNKNOWN\",\"error\":\"Internal error\"}"},
+                new String[] {"502", ""})) {
+            answer("instagram", "/v3/login/step/L1/fi.mau.meta.cookies/cookies", Integer.parseInt(error[0]), error[1]);
+            now.set(now.get().plus(Duration.ofDays(1))); // past any wait
+            assertEquals(List.of("INSTAGRAM 4242 FAILED"), states(signIn().signIn(List.of(session("instagram", "4242", IG))).get()), error[0]);
+            assertNull(app.unichat.settings.Settings.get().getString(REFUSED), error[0] + ": the bridge's trouble, not the values'");
+            int asked = requests.size();
+            now.set(now.get().plus(Duration.ofDays(1)));
+            assertEquals(List.of("INSTAGRAM 4242 FAILED"), states(signIn().signIn(List.of(session("instagram", "4242", IG))).get()),
+                    error[0] + ": the next launch tries them again");
+            assertTrue(requests.size() > asked, requests.toString());
+        }
+        answer("instagram", "/v3/login/step/L1/fi.mau.meta.cookies/cookies", 401, "{\"errcode\":\"M_FORBIDDEN\",\"error\":\"Session expired\"}");
+        now.set(now.get().plus(Duration.ofDays(1)));
+        signIn().signIn(List.of(session("instagram", "4242", IG))).get();
+        assertTrue(String.valueOf(app.unichat.settings.Settings.get().getString(REFUSED)).contains("instagram/4242"), "a 4xx is the values'");
+    }
+
+    @Test
+    void discordsBotRefusesATokenOnlyWhenItSaysSo() throws Exception {
+        String[] reply = {"Error connecting to Discord: dial tcp: i/o timeout"};
+        SharedSignIn.BotQuery bot = (n, c) -> c.equals("ping") ? "You're not logged in" : reply[0];
+        List<SharedSession> dc = List.of(session("discord", "1234567890", Map.of("token", TOKEN)));
+        assertEquals(List.of("DISCORD 1234567890 FAILED"), states(signIn(bot, Duration.ofDays(365)).signIn(dc).get()));
+        assertNull(app.unichat.settings.Settings.get().getString(REFUSED), "any other reply is tried again");
+        reply[0] = "Failed to log in: 401: Unauthorized";
+        now.set(now.get().plus(Duration.ofDays(1)));
+        assertEquals(List.of("DISCORD 1234567890 FAILED"), states(signIn(bot, Duration.ofDays(365)).signIn(dc).get()));
+        assertTrue(String.valueOf(app.unichat.settings.Settings.get().getString(REFUSED)).contains("discord/1234567890"), "an unauthorized token is");
+    }
+
+    @Test
+    void aPinTheBridgeRepeatsWhenTheLoginStartsAgainNeverShows() throws Exception {
+        xAsksForThePin();
+        answerInTurn("twitter", "/v3/login/start/cookies", xCookies("T1"), xCookies("T2"));
+        answer("twitter", "/v3/login/step/T1/fi.mau.twitter.login.juicebox_pin/user_input", 404,
+                "{\"errcode\":\"M_NOT_FOUND\",\"error\":\"Login not found\"}");
+        answer("twitter", "/v3/login/step/T2/fi.mau.twitter.login.enter_cookies/cookies", 403,
+                "{\"errcode\":\"M_FORBIDDEN\",\"error\":\"Refused after PIN 4821\"}");
+        SharedSignIn s = signIn();
+        s.signIn(List.of(session("twitter", "99", X_VALUES))).get();
+        SignInOutcome o = s.submitPin(Network.X, "99", "4821").get();
+        assertEquals(State.FAILED, o.state());
+        assertEquals("Refused after PIN …", o.why(), "the bridge's words, the PIN taken out");
     }
 
     @Test

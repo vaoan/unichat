@@ -29,7 +29,8 @@ final class SignInTold implements Consumer<SignInOutcome> {
 
     @Override
     public void accept(SignInOutcome o) {
-        if (o.equals(told.put(o.network().protocolId() + "/" + o.account(), o))) return;
+        // "Signing in" is no news, nor what it's measured against: a failure tried again is told once.
+        if (o.state() == SignInOutcome.State.SIGNING_IN || o.equals(told.put(o.network().protocolId() + "/" + o.account(), o))) return;
         toast.accept(SharedSignInLines.said(o));
         notice.show(SharedSignInLines.state(o), SharedSignInLines.who(o), o.state());
     }

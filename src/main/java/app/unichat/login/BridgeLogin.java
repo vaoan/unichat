@@ -59,13 +59,23 @@ public final class BridgeLogin {
         private static final long serialVersionUID = 1L;
 
         private final String errcode;
+        /** The bridge's HTTP status; 0 when it isn't one (a check of Unichat's own). */
+        private final int status;
 
         public BridgeLoginException(String errcode, String message) {
+            this(errcode, message, 0);
+        }
+
+        public BridgeLoginException(String errcode, String message, int status) {
             super(message);
             this.errcode = errcode;
+            this.status = status;
         }
 
         public String errcode() { return errcode; }
+
+        /** Whether the bridge refused what it was given (a 4xx), not its own trouble (a 5xx: the network, the bridge). */
+        public boolean refused() { return status >= 400 && status < 500; }
     }
 
     private final String base;

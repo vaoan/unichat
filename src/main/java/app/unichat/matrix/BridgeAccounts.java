@@ -62,7 +62,7 @@ final class BridgeAccounts {
         this.discord = discord;
         this.liveChanged = () -> core.fire(Listener::accountsChanged);
         this.shared = new SharedSignIn(this::bridgeLogin, this::prepareBridge, (n, c) -> bots.query(n, c, SharedSignIn.BOT_WAIT),
-                SharedSignIn.BOT_WAIT, new RefusedValues(app.unichat.support.SharedSession.REFUSED));
+                SharedSignIn.BOT_WAIT, new RefusedValues(app.unichat.support.SharedSession.REFUSED), java.time.InstantSource.system());
         shared.listen(SharedSignIn.told(this::loginFinished, liveChanged));
     }
 

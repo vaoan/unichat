@@ -21,7 +21,8 @@ final class Provisioning {
         /** The body, or the bridge's own error. */
         JsonNode orThrow() throws BridgeLogin.BridgeLoginException {
             if (status < 400) return json;
-            throw new BridgeLogin.BridgeLoginException(json.path("errcode").asText("M_UNKNOWN"), json.path("error").asText("HTTP " + status));
+            throw new BridgeLogin.BridgeLoginException(json.path("errcode").asText("M_UNKNOWN"), json.path("error").asText("HTTP " + status),
+                    status);
         }
     }
 

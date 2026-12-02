@@ -79,4 +79,18 @@ class SessionsWiringTest {
         told.accept(new SignInOutcome(Network.INSTAGRAM, "4243", SignInOutcome.State.FAILED, null));
         assertEquals(3, toasts.size(), "another state, another account: told " + toasts);
     }
+
+    /** A failure tried again is told once, whatever "signing in" came between. */
+    @Test
+    void aFailureTriedAgainIsToldOnceWhateverCameBetween() {
+        List<String> toasts = new CopyOnWriteArrayList<>();
+        List<String> notices = new CopyOnWriteArrayList<>();
+        SignInTold told = new SignInTold(toasts::add, (title, body, state) -> notices.add(state.name()));
+        SignInOutcome failed = new SignInOutcome(Network.INSTAGRAM, "4242", SignInOutcome.State.FAILED, null);
+        told.accept(failed);
+        told.accept(new SignInOutcome(Network.INSTAGRAM, "4242", SignInOutcome.State.SIGNING_IN, null));
+        told.accept(failed);
+        assertEquals(List.of("FAILED"), notices, "one desktop warning");
+        assertEquals(1, toasts.size(), toasts.toString());
+    }
 }

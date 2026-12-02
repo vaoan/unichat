@@ -57,6 +57,9 @@ final class SharedSignIn implements SignsInShared {
     static final Duration BOT_WAIT = Duration.ofMinutes(1);
     /** X Chat's PIN: four digits, nothing else ever reaches the bridge. */
     private static final java.util.regex.Pattern PIN = java.util.regex.Pattern.compile("[0-9]{4}");
+    /** Legacy Discord's bot refusing the token itself (Discord's 401), as opposed to any other trouble. */
+    private static final java.util.regex.Pattern TOKEN_REFUSED =
+            java.util.regex.Pattern.compile("\\b401\\b|unauthori[sz]ed|invalid token|improper token", java.util.regex.Pattern.CASE_INSENSITIVE);
     /** What bridgev2 answers for a login process it no longer has (expired, or the bridge started again). */
     private static final String LOGIN_GONE = "M_NOT_FOUND";
 
@@ -77,6 +80,12 @@ final class SharedSignIn implements SignsInShared {
     private final BotQuery bot;
     private final Duration wait;
     private final RefusedValues kept;
+    private final java.time.InstantSource clock;
+    /**
+     * Account key and values' hash → when a sign-in that failed for a reason not the values' goes again (1 minute,
+     * doubling to an hour): the cloud hands the entries every round, and the bridge isn't readied each time.
+     */
+    private final Map<String, Retry> retries = new ConcurrentHashMap<>();
     /** One at a time; the thread ends when idle, so a session that ends leaves none behind. */
     private final ExecutorService one = new ThreadPoolExecutor(0, 1, 30, TimeUnit.SECONDS, new LinkedBlockingQueue<>(),
             Threads.daemon("shared-sign-in"));
@@ -95,9 +104,12 @@ final class SharedSignIn implements SignsInShared {
      * @param logins a network's login API, null when it has none (no local server)
      * @param wait   how long the Discord bot is given to answer the token
      * @param kept   the values the bridges refused, kept across launches: never tried again until they change
+     * @param clock  when a failure is tried again
      */
-    SharedSignIn(Function<Network, @Nullable BridgeLogin> logins, Preparer prepare, BotQuery bot, Duration wait, RefusedValues kept) {
+    SharedSignIn(Function<Network, @Nullable BridgeLogin> logins, Preparer prepare, BotQuery bot, Duration wait, RefusedValues kept,
+                 java.time.InstantSource clock) {
         this.kept = kept;
+        this.clock = clock;
         this.logins = logins;
         this.prepare = prepare;
         this.bot = bot;
@@ -187,12 +199,26 @@ final class SharedSignIn implements SignsInShared {
         };
     }
 
-    /** One account: its outcome, or null when it's none of this computer's to sign in (or already here, or waiting). */
+    /**
+     * One account: its outcome, or null when it's none of this computer's to sign in (or already here, or waiting, or a
+     * failure whose next try isn't due). A failure that isn't the values' waits longer each time.
+     */
     private @Nullable SignInOutcome one(SharedSession s) {
         Network n = Network.fromProtocolId(s.bridge());
         if (n == null || s.gone() || s.fields().isEmpty() || !SessionFields.shared(s.bridge())) return null;
         String hash = s.valuesHash();
         if (RefusedValues.same(settled.get(s.key()), hash) || kept.refused(s.key(), hash) || waiting.containsKey(s.key())) return null;
+        String tried = s.key() + "\n" + hash;
+        Retry due = retries.get(tried);
+        java.time.Instant now = clock.instant();
+        if (due != null && !due.due(now)) return null;
+        SignInOutcome o = attempt(s, n, hash);
+        if (o != null && o.state() == State.FAILED && !kept.refused(s.key(), hash)) retries.put(tried, Retry.after(due, now));
+        else if (o != null) retries.remove(tried);
+        return o;
+    }
+
+    private @Nullable SignInOutcome attempt(SharedSession s, Network n, String hash) {
         if (!s.fields().entrySet().stream().allMatch(e -> SessionFields.valid(s.bridge(), e.getKey(), e.getValue()))) {
             return refusedValues(s, n, hash, null);
         }
@@ -222,7 +248,7 @@ final class SharedSignIn implements SignsInShared {
         BridgeLogin api = logins.apply(n);
         if (api == null) return null;
         if (api.accounts().stream().anyMatch(a -> a.id().equals(s.account()))) return hereAlready(s, hash);
-        tell(new SignInOutcome(n, s.account(), State.SIGNING_IN, null));
+        signingIn(s, n);
         return fromStart(api, s, n, hash, null);
     }
 
@@ -256,7 +282,9 @@ final class SharedSignIn implements SignsInShared {
             throw e;
         } catch (BridgeLogin.BridgeLoginException e) {
             api.cancel(step);
-            return refusedValues(s, n, hash, scrub(e.getMessage(), s));
+            if (!e.refused()) throw e; // the bridge's own trouble (a 5xx): tried again, never kept as refused
+            String why = scrub(e.getMessage(), s);
+            return refusedValues(s, n, hash, why == null || pin == null ? why : scrub(why, pin));
         } catch (IOException e) {
             api.cancel(step);
             throw e;
@@ -361,7 +389,7 @@ final class SharedSignIn implements SignsInShared {
     /** Legacy Discord: no login API, its bot's {@code login-token} command, unless it's signed in already. */
     private @Nullable SignInOutcome discord(SharedSession s, Network n, String hash) throws IOException, InterruptedException {
         if (!BridgeProtocol.parseDiscordPing(bot.query(n, BridgeProtocol.statusCommand(n))).isEmpty()) return hereAlready(s, hash);
-        tell(new SignInOutcome(n, s.account(), State.SIGNING_IN, null));
+        signingIn(s, n);
         String token = s.fields().get("token");
         if (token == null) return refusedValues(s, n, hash, null);
         FutureTask<String> ask = new FutureTask<>(() -> bot.query(n, "login-token user " + token));
@@ -387,7 +415,19 @@ final class SharedSignIn implements SignsInShared {
             settled.put(s.key(), hash);
             return tell(new SignInOutcome(n, s.account(), State.SIGNED_IN, null, BridgeProtocol.loggedInAs(reply)));
         }
-        return refusedValues(s, n, hash, scrub(reply, s));
+        if (TOKEN_REFUSED.matcher(reply).find()) return refusedValues(s, n, hash, scrub(reply, s));
+        // Any other answer (Discord unreachable, the bridge's own trouble): tried again, never kept as refused.
+        System.err.println("Shared sign-in: discord's bot didn't sign in (not a refusal of the token)");
+        return tell(new SignInOutcome(n, s.account(), State.FAILED, scrub(reply, s)));
+    }
+
+    /** "Signing in" told, unless its line says it failed: a failure tried again stays so until it ends otherwise. */
+    private void signingIn(SharedSession s, Network n) {
+        SignInOutcome was;
+        synchronized (latest) {
+            was = latest.get(s.key());
+        }
+        if (was == null || was.state() != State.FAILED) tell(new SignInOutcome(n, s.account(), State.SIGNING_IN, null));
     }
 
     /** Signed in here already (by hand, or on an earlier launch): left alone, and not asked again for these values. */
