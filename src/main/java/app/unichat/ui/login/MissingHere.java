@@ -5,6 +5,9 @@ import app.unichat.cloud.Computer;
 import app.unichat.model.Account;
 import app.unichat.model.AccountStatus;
 import app.unichat.model.Network;
+import app.unichat.service.BridgeAccess;
+import app.unichat.service.ChatService;
+import app.unichat.service.SignInOutcome;
 import app.unichat.ui.chats.Accounts;
 import org.jspecify.annotations.Nullable;
 
@@ -17,9 +20,10 @@ import java.util.Map;
 /**
  * What the person has on another computer and not on this one, each with what to do about it: a device network
  * (WhatsApp, Telegram, Signal) is linked here again; Google Messages, one web session at a time, says where it works and
- * when that computer was last seen. A cookie network the vault carries is never here: it signs in by itself, and how
- * that goes is in the sign-in lines above the accounts ({@code SharedSignInLines}). Pure: from the other computers'
- * files ({@code Cloud.computers}) and the accounts here.
+ * when that computer was last seen. A cookie network the vault signs in by itself is left out once it's being tried here
+ * (how that goes is in the sign-in lines above the accounts, {@code SharedSignInLines}); with no sign-in of it here (the
+ * vault doesn't carry it, or refused it on an earlier launch) it's linked here too. Pure: from the other computers' files
+ * ({@code Cloud.computers}), the accounts here and this session's sign-ins from the vault.
  */
 public final class MissingHere {
     private MissingHere() {}
@@ -45,12 +49,12 @@ public final class MissingHere {
      * The items, once each (by network and account), in the networks' order. Where computers disagree, the one seen
      * last says how it is: an older file saying Google Messages works there is out of date.
      */
-    public static List<Item> of(List<Computer> others, List<Account> here) {
+    public static List<Item> of(List<Computer> others, List<Account> here, List<SignInOutcome> signIns) {
         Map<String, Item> items = new LinkedHashMap<>();
         for (Computer c : others.stream().sorted(Comparator.comparing(Computer::seen).reversed()).toList()) {
             for (Computer.Signed s : c.signed()) {
                 Network n = Network.fromProtocolId(s.network());
-                if (n == null || !n.isBridged() || SessionFields.shared(n.protocolId())) continue; // the vault signs those in
+                if (n == null || !n.isBridged() || signingIn(n, signIns)) continue;
                 if (n == Network.GOOGLE_MESSAGES ? isHere(n, here) : isHere(n, s.account(), here)) continue;
                 Item item = n == Network.GOOGLE_MESSAGES && s.working()
                     ? new Item(n, s.account(), Kind.GOOGLE_MESSAGES_ELSEWHERE, c.name(), c.seen())
@@ -60,6 +64,23 @@ public final class MissingHere {
         }
         return items.values().stream()
                 .sorted(Comparator.comparing(Item::network).thenComparing(Item::account)).toList();
+    }
+
+    /**
+     * What {@code svc} misses that the person has on {@code others}: its accounts, and its sign-ins from the vault when it
+     * signs in through bridges.
+     */
+    public static List<Item> of(List<Computer> others, ChatService svc) {
+        return of(others, svc.accounts(), svc instanceof BridgeAccess b ? b.sharedSignIns() : List.of());
+    }
+
+    /**
+     * Whether the vault signs {@code n} in by itself here: a cookie network with a sign-in of this session's (the lines
+     * show it, with its own way in). Its outcomes name the bridge's login, not the label another computer gives it, so
+     * any of that network's counts.
+     */
+    private static boolean signingIn(Network n, List<SignInOutcome> signIns) {
+        return SessionFields.shared(n.protocolId()) && signIns.stream().anyMatch(o -> o.network() == n);
     }
 
     /** Whether {@code n} is on this computer at all, in any state but waiting for its login (Google Messages: one at a time). */

@@ -146,18 +146,18 @@ public final class RecoverPane extends VBox {
         }));
     }
 
-    /** What came, by part, as the state carries them; open, the accounts signing in; none, that sessions need a vault. */
+    /**
+     * What came, by part, as the state carries them (a part the round's notice says didn't open is marked, never ticked);
+     * open, the accounts signing in; none, that sessions need a vault.
+     */
     private void drawApplied(boolean open) {
-        List<String> parts = new ArrayList<>();
-        if (open || CloudAccount.settings()) parts.addAll(List.of("settings", "ai"));
-        if (open || CloudAccount.media()) parts.add("texts");
-        if (open) parts.addAll(List.of("secrets", "pinned", "transcripts", "sessions"));
         VBox came = new VBox(6);
-        for (String p : parts) {
-            Label l = new Label("✓ " + I18n.t("recover.part." + p));
+        for (CloudTexts.Came p : CloudTexts.came(open, CloudAccount.settings(), CloudAccount.media(), cloud.status().vaultNotice())) {
+            Label l = new Label(CloudTexts.cameLine(p));
             l.setWrapText(true);
             l.setMinHeight(USE_PREF_SIZE);
-            l.setAccessibleText(I18n.t("recover.part." + p));
+            l.setAccessibleText(CloudTexts.cameText(p));
+            if (!p.opened()) l.getStyleClass().add("recover-unopened");
             came.getChildren().add(l);
         }
         List<Node> rows = new ArrayList<>(List.of(stacked(I18n.t("recover.applied"), I18n.t("recover.appliedHelp"), came)));
@@ -186,7 +186,7 @@ public final class RecoverPane extends VBox {
         }
         missing = null;
         missingBox.getChildren().clear();
-        List<MissingHere.Item> items = MissingHere.of(cloud.computers(), svc.accounts());
+        List<MissingHere.Item> items = MissingHere.of(cloud.computers(), svc);
         Nodes.show(missingBox, !items.isEmpty());
         if (!items.isEmpty()) {
             MissingHereList list = new MissingHereList(items, again, Instant.now());

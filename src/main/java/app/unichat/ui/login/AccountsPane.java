@@ -171,7 +171,7 @@ public final class AccountsPane extends VBox {
     /** What the person has on their other computers and not here ({@link MissingHere}); nothing without a cloud. */
     private List<MissingHere.Item> missing() {
         Cloud cloud = CloudPage.current();
-        return MissingHere.of(cloud == null ? List.of() : cloud.computers(), svc.accounts());
+        return MissingHere.of(cloud == null ? List.of() : cloud.computers(), svc);
     }
 
     private void setView(String heading, Node content, @Nullable Runnable backAction) {

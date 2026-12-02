@@ -140,4 +140,20 @@ class CloudTextsTest {
         assertTrue(line.length() < 120, "not 200 characters of it: " + line.length());
         assertTrue(CloudTexts.menuLines(vault(Cloud.VaultState.OPEN, moving, null), NOW).contains(line), "the tray says it the same, cleaned");
     }
+
+    /** "Recuperar desde la nube" ticks only what opened: a part of the vault that didn't (left, or replaced by this computer's) is marked. */
+    @Test
+    void whatCameFromTheVaultMarksWhatDidntOpen() {
+        Cloud.Notice n = new Cloud.Notice(List.of(Cloud.Part.PINNED), List.of(Cloud.Part.SESSIONS, Cloud.Part.AI),
+                java.util.Map.of("m", "Portátil"), java.util.Map.of());
+        assertEquals(List.of(new CloudTexts.Came("settings", true), new CloudTexts.Came("ai", false), new CloudTexts.Came("texts", false),
+                new CloudTexts.Came("secrets", true), new CloudTexts.Came("pinned", false), new CloudTexts.Came("transcripts", true),
+                new CloudTexts.Came("sessions", false)), CloudTexts.came(true, false, false, n));
+        assertTrue(CloudTexts.came(true, false, false, null).stream().allMatch(CloudTexts.Came::opened), "nothing said: all came");
+        assertEquals(List.of(new CloudTexts.Came("settings", true), new CloudTexts.Came("ai", true)), CloudTexts.came(false, true, false, null),
+                "without a vault, what its switches send plain");
+        assertEquals("✗ Sesiones de tus redes por cookies o token: no se pudo abrir en la bóveda",
+                CloudTexts.cameLine(new CloudTexts.Came("sessions", false)));
+        assertEquals("✓ Mensajes fijados", CloudTexts.cameLine(new CloudTexts.Came("pinned", true)));
+    }
 }

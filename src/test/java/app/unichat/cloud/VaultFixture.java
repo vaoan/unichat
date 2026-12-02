@@ -170,6 +170,11 @@ public final class VaultFixture implements AutoCloseable {
         dav.files.put(Vault.ROOT + "/Computers/" + machine + ".json", "dañado".getBytes(UTF_8));
     }
 
+    /** A part of the vault ({@code unichat-pinned.json}…) damaged in the account: it no longer opens. */
+    public void damagePart(String file) {
+        dav.files.put(Vault.ROOT + "/Settings/" + file, "dañado".getBytes(UTF_8));
+    }
+
     /** {@code machine}'s way into the vault taken away (another computer removed it). */
     public void removeComputer(String machine) throws IOException {
         Vault.removeComputer(storage(), Present.of(Vault.info(storage())), machine);

@@ -142,4 +142,43 @@ public final class CloudTexts {
     private static String when(@Nullable Instant at, Instant now) {
         return at == null ? I18n.t("settings.cloud.never") : I18n.t("settings.cloud.ago", Math.max(0, Duration.between(at, now).toMinutes()));
     }
+
+    /** A part "Recuperar desde la nube" names ({@code recover.part.<part>}), and whether it came whole. */
+    public record Came(String part, boolean opened) {}
+
+    /**
+     * What a first round brought, by part: with the vault open, all it carries, each not {@code opened} when the round's
+     * notice says it didn't open (left as it was, or replaced by this computer's own, so nothing came of it; texts when a
+     * computer's didn't); without one, what the switches send plain ({@code settings}: settings and the AI's; {@code media}: texts).
+     */
+    public static List<Came> came(boolean open, boolean settings, boolean media, Cloud.@Nullable Notice n) {
+        List<Cloud.Part> unopened = new ArrayList<>();
+        if (n != null) {
+            unopened.addAll(n.replaced());
+            unopened.addAll(n.damaged());
+        }
+        List<Came> out = new ArrayList<>();
+        if (open || settings) {
+            out.add(new Came("settings", !unopened.contains(Cloud.Part.SETTINGS)));
+            out.add(new Came("ai", !unopened.contains(Cloud.Part.AI)));
+        }
+        if (open || media) out.add(new Came("texts", n == null || n.textsDamaged().isEmpty()));
+        if (open) {
+            for (Cloud.Part p : List.of(Cloud.Part.SECRETS, Cloud.Part.PINNED, Cloud.Part.TRANSCRIPTS, Cloud.Part.SESSIONS)) {
+                out.add(new Came(p.name().toLowerCase(Locale.ROOT), !unopened.contains(p)));
+            }
+        }
+        return out;
+    }
+
+    /** A part's line: ticked when it came, crossed and said when it didn't open. */
+    public static String cameLine(Came c) {
+        return c.opened() ? "✓ " + cameText(c) : "✗ " + cameText(c);
+    }
+
+    /** The same without its mark, for a screen reader. */
+    public static String cameText(Came c) {
+        String part = I18n.t("recover.part." + c.part());
+        return c.opened() ? part : I18n.t("recover.partUnopened", part);
+    }
 }

@@ -148,6 +148,22 @@ class RecoverPaneUiTest extends VaultPageTestBase {
     }
 
     @Test
+    void aPartOfTheVaultThatDidntOpenIsMarkedNeverTicked() throws Exception {
+        account.otherComputerMadeIt(PASSWORD);
+        account.otherSent(Map.of("ui.theme", "DARK"), FAVOURITE, PINS, TEXT_FILE, TEXT);
+        account.damagePart("unichat-pinned.json");
+        recover();
+        openWith(PASSWORD);
+        waitFor(I18n.t("recover.applied"));
+        String pinned = I18n.t("recover.part.pinned");
+        assertFalse(FxWait.fx(() -> says("✓ " + pinned)), "never ticked");
+        String unopened = I18n.t("recover.partUnopened", pinned);
+        assertTrue(FxWait.fx(() -> showing().stream().anyMatch(n -> n instanceof Labeled l && ("✗ " + unopened).equals(l.getText())
+                && unopened.equals(l.getAccessibleText()))), "marked, and read out so");
+        assertTrue(FxWait.fx(() -> says("✓ " + I18n.t("recover.part.settings"))), "what opened is ticked");
+    }
+
+    @Test
     void aCloudAlreadyConnectedSkipsToTheVault() throws Exception {
         account.otherComputerMadeIt(PASSWORD);
         recover();
