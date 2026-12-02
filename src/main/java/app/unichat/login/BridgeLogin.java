@@ -74,8 +74,11 @@ public final class BridgeLogin {
 
         public String errcode() { return errcode; }
 
-        /** Whether the bridge refused what it was given (a 4xx), not its own trouble (a 5xx: the network, the bridge). */
-        public boolean refused() { return status >= 400 && status < 500; }
+        /**
+         * Whether the bridge refused what it was given (a 4xx), not its own trouble: a 5xx (the network, the bridge), a
+         * timeout (408) or a rate limit (429), which go again later.
+         */
+        public boolean refused() { return status >= 400 && status < 500 && status != 408 && status != 429; }
     }
 
     private final String base;

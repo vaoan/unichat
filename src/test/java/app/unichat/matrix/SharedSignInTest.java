@@ -437,6 +437,21 @@ class SharedSignInTest {
     }
 
     @Test
+    void aRateLimitOrATimeoutIsNeverKeptAsARefusal() throws Exception {
+        for (int status : List.of(429, 408)) {
+            answer("instagram", "/v3/login/step/L1/fi.mau.meta.cookies/cookies", status, "{\"errcode\":\"M_LIMIT_EXCEEDED\",\"error\":\"slow down\"}");
+            now.set(now.get().plus(Duration.ofDays(1)));
+            SharedSignIn s = signIn();
+            assertEquals(List.of("INSTAGRAM 4242 FAILED"), states(s.signIn(List.of(session("instagram", "4242", IG))).get()), Integer.toString(status));
+            assertNull(app.unichat.settings.Settings.get().getString(REFUSED), status + ": the bridge's trouble, not the values'");
+            int asked = requests.size();
+            now.set(now.get().plus(Retry.FIRST));
+            s.signIn(List.of(session("instagram", "4242", IG))).get();
+            assertTrue(requests.size() > asked, status + ": tried again after the wait");
+        }
+    }
+
+    @Test
     void discordsBotRefusesATokenOnlyWhenItSaysSo() throws Exception {
         String[] reply = {"Error connecting to Discord: dial tcp: i/o timeout"};
         SharedSignIn.BotQuery bot = (n, c) -> c.equals("ping") ? "You're not logged in" : reply[0];
