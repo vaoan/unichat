@@ -11,6 +11,12 @@ public interface SignsInShared {
     /** {@link BridgeAccess#signInShared}. */
     CompletableFuture<List<SignInOutcome>> signIn(List<SharedSession> sessions);
 
+    /**
+     * The keys ({@link SharedSession#key}) of every account the vault carries now, handed before them each round: what
+     * this keeps of an account no longer among them (when a failure of it goes again) is let go.
+     */
+    void carried(java.util.Set<String> keys);
+
     /** {@link BridgeAccess#sharedSignIns}. */
     List<SignInOutcome> outcomes();
 

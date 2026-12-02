@@ -451,17 +451,32 @@ class SharedSignInTest {
         }
     }
 
+    /**
+     * mautrix-discord v0.7.7's own replies to {@code login-token} (commands.go {@code fnLoginToken}; its discordgo, beeper's
+     * fork 8051e14a4471 over coder/websocket v1.8.14, reports Discord's close 4004 "Authentication failed." so): only
+     * "Invalid token" and a close with 4004 refuse the token; any other reply is tried again.
+     */
     @Test
     void discordsBotRefusesATokenOnlyWhenItSaysSo() throws Exception {
-        String[] reply = {"Error connecting to Discord: dial tcp: i/o timeout"};
+        String[] reply = {""};
         SharedSignIn.BotQuery bot = (n, c) -> c.equals("ping") ? "You're not logged in" : reply[0];
         List<SharedSession> dc = List.of(session("discord", "1234567890", Map.of("token", TOKEN)));
-        assertEquals(List.of("DISCORD 1234567890 FAILED"), states(signIn(bot, Duration.ofDays(365)).signIn(dc).get()));
-        assertNull(app.unichat.settings.Settings.get().getString(REFUSED), "any other reply is tried again");
-        reply[0] = "Failed to log in: 401: Unauthorized";
-        now.set(now.get().plus(Duration.ofDays(1)));
-        assertEquals(List.of("DISCORD 1234567890 FAILED"), states(signIn(bot, Duration.ofDays(365)).signIn(dc).get()));
-        assertTrue(String.valueOf(app.unichat.settings.Settings.get().getString(REFUSED)).contains("discord/1234567890"), "an unauthorized token is");
+        for (String other : List.of("Error connecting to Discord: dial tcp: i/o timeout",
+                "Error connecting to Discord: failed to get reader: received close frame: status = StatusCode(4013) and reason = \"Invalid intent(s).\"",
+                "Failed to log in: 401: Unauthorized", "You're already logged in")) {
+            reply[0] = "Connecting to Discord as user ID 1234567890\n" + other;
+            now.set(now.get().plus(Duration.ofDays(1)));
+            assertEquals(List.of("DISCORD 1234567890 FAILED"), states(signIn(bot, Duration.ofDays(365)).signIn(dc).get()));
+            assertNull(app.unichat.settings.Settings.get().getString(REFUSED), "tried again: " + other);
+        }
+        for (String refused : List.of("Invalid token", "Connecting to Discord as user ID 1234567890\nError connecting to Discord: "
+                + "failed to get reader: received close frame: status = StatusCode(4004) and reason = \"Authentication failed.\"")) {
+            app.unichat.settings.Settings.get().set(REFUSED, null);
+            reply[0] = refused;
+            now.set(now.get().plus(Duration.ofDays(1)));
+            assertEquals(List.of("DISCORD 1234567890 FAILED"), states(signIn(bot, Duration.ofDays(365)).signIn(dc).get()));
+            assertTrue(String.valueOf(app.unichat.settings.Settings.get().getString(REFUSED)).contains("discord/1234567890"), "refused: " + refused);
+        }
     }
 
     @Test
@@ -477,6 +492,57 @@ class SharedSignInTest {
         SignInOutcome o = s.submitPin(Network.X, "99", "4821").get();
         assertEquals(State.FAILED, o.state());
         assertEquals("Refused after PIN …", o.why(), "the bridge's words, the PIN taken out");
+    }
+
+    private long startsOf(String bridge, String flow) {
+        return requests.stream().filter(r -> r.startsWith("POST /" + bridge + "/_matrix/provision/v3/login/start/" + flow)).count();
+    }
+
+    /**
+     * A 5xx when the PIN made the login start again (its step had expired): nothing waits any more, so the line says
+     * FAILED (not NEEDS_PIN, whose next PIN would find nothing) and it's tried again as any failure that isn't the values'.
+     */
+    @Test
+    void aServerErrorWhenThePinStartsTheLoginAgainFailsAndIsTriedAgain() throws Exception {
+        xAsksForThePin();
+        answerInTurn("twitter", "/v3/login/start/cookies", xCookies("T1"), "502 <html>bad gateway</html>", xCookies("T3"));
+        answer("twitter", "/v3/login/step/T1/fi.mau.twitter.login.juicebox_pin/user_input", 404,
+                "{\"errcode\":\"M_NOT_FOUND\",\"error\":\"Login not found\"}");
+        answer("twitter", "/v3/login/step/T3/fi.mau.twitter.login.enter_cookies/cookies", xPin("T3"));
+        SharedSignIn s = signIn();
+        SharedSession x = session("twitter", "99", X_VALUES);
+        assertEquals(List.of("X 99 NEEDS_PIN"), states(s.signIn(List.of(x)).get()));
+        assertEquals(State.FAILED, s.submitPin(Network.X, "99", "4821").get().state(), "nothing waits for a PIN");
+        assertEquals(List.of("X 99 FAILED"), states(s.outcomes()));
+        assertEquals(List.of(), s.signIn(List.of(x)).get(), "not before its wait");
+        now.set(AT.plus(Retry.FIRST));
+        assertEquals(List.of("X 99 NEEDS_PIN"), states(s.signIn(List.of(x)).get()), "tried again after it, waiting for the PIN again");
+        assertEquals(3, startsOf("twitter", "cookies"));
+    }
+
+    /** A failure's wait goes with the values it was for: other values, a sign-in or the vault no longer carrying it. */
+    @Test
+    void aFailuresWaitIsDroppedWhenItsValuesChangeItSignsInOrTheVaultDropsIt() throws Exception {
+        answer("instagram", "/v3/login/start/instagram", 502, "<html>bad gateway</html>");
+        SharedSignIn s = signIn();
+        SharedSession first = session("instagram", "4242", IG);
+        Map<String, String> other = new java.util.HashMap<>(IG);
+        other.put("sessionid", "ig-sess-8842");
+        assertEquals(List.of("INSTAGRAM 4242 FAILED"), states(s.signIn(List.of(first)).get()));
+        assertEquals(List.of("INSTAGRAM 4242 FAILED"), states(s.signIn(List.of(session("instagram", "4242", other))).get()), "other values");
+        now.set(AT.plusSeconds(10));
+        assertEquals(List.of("INSTAGRAM 4242 FAILED"), states(s.signIn(List.of(first)).get()), "the first values' wait went with them");
+        assertEquals(3, startsOf("instagram", "instagram"));
+
+        s.signedInHere(Network.INSTAGRAM, List.of(new BridgeProtocol.Login("4242", "Ana", "CONNECTED"))); // signed in by hand
+        now.set(AT.plusSeconds(20));
+        assertEquals(List.of("INSTAGRAM 4242 FAILED"), states(s.signIn(List.of(first)).get()), "signed in: its wait went");
+        assertEquals(4, startsOf("instagram", "instagram"));
+
+        s.carried(java.util.Set.of()); // the vault no longer carries it
+        now.set(AT.plusSeconds(30));
+        assertEquals(List.of("INSTAGRAM 4242 FAILED"), states(s.signIn(List.of(first)).get()), "dropped from the vault: its wait went");
+        assertEquals(5, startsOf("instagram", "instagram"));
     }
 
     @Test

@@ -29,6 +29,7 @@ class SessionsWiringTest {
             UnichatApp.signInFrom(demo, o -> { }).accept(List.of(IG, SLACK)); // the demo signs nothing in, and nothing breaks
             UnichatApp.signInFrom(bridges, o -> { }).accept(List.of(IG, SLACK));
             assertEquals(List.of(IG, SLACK), bridges.asked.stream().flatMap(List::stream).toList());
+            assertEquals(List.of(java.util.Set.of(IG.key(), SLACK.key())), bridges.vaultCarried, "every key it carries, told once before them");
         } finally {
             demo.stop();
             bridges.stop();
