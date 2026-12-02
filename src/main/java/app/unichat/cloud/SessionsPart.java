@@ -91,9 +91,7 @@ final class SessionsPart {
             throw new UncheckedIOException(e);
         }
         Settings s = Settings.get();
-        for (String k : new String[] {HERE, BURIED, BASE, SharedSession.REFUSED}) {
-            if (s.getString(k) != null) s.set(k, null);
-        }
+        for (String k : new String[] {HERE, BURIED, BASE, SharedSession.REFUSED}) s.clear(k);
         told = List.of();
         part.unseen();
     }

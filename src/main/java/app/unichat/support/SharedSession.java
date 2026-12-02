@@ -23,7 +23,7 @@ public record SharedSession(String bridge, String account, Instant at, boolean g
     public static final String REFUSED = "cloud.sessions.refused";
 
     public SharedSession {
-        fields = Map.copyOf(fields);
+        fields = Map.copyOf(fields); // lgtm[java/internal-representation-exposure] Map.copyOf is unmodifiable: nothing outside can change it through the accessor
     }
 
     /** A removed account: no values, only that it's gone. */

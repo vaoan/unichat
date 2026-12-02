@@ -69,7 +69,7 @@ class SharedSignInTest {
             String[] a = turns != null ? (turns.size() > 1 ? turns.pollFirst() : turns.peekFirst())
                     : answers.getOrDefault(path, new String[] {"404", "{\"errcode\":\"M_NOT_FOUND\",\"error\":\"no\"}"});
             byte[] b = a[1].getBytes(StandardCharsets.UTF_8);
-            ex.sendResponseHeaders(Integer.parseInt(a[0]), b.length);
+            ex.sendResponseHeaders(app.unichat.Present.of(app.unichat.support.Numbers.intOf(a[0])), b.length);
             try (OutputStream o = ex.getResponseBody()) {
                 o.write(b);
             }

@@ -125,7 +125,8 @@ public final class RecoverPane extends VBox {
         switch (s.vault()) {
             case OPEN -> drawApplied(true);
             case NONE -> drawApplied(false);
-            case LOCKED, DECLINED -> drawLocked(I18n.t("recover.locked"));
+            case LOCKED -> drawLocked(I18n.t("recover.locked"));
+            case DECLINED -> drawLocked(I18n.t("recover.locked"));
             case REMOVED -> drawLocked(I18n.t("settings.vault.removed"));
             case UNRECOGNIZED -> drawLocked(I18n.t("settings.vault.unrecognized"));
             case MISSING -> show(line(I18n.t("settings.vault.missing")), line(I18n.t("recover.seeCloud")));
