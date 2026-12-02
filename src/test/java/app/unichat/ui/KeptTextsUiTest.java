@@ -20,6 +20,7 @@ import javafx.scene.layout.Region;
 import javafx.scene.paint.Color;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.condition.EnabledIfSystemProperty;
 
 import java.time.Instant;
 import java.time.ZoneId;
@@ -39,6 +40,7 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
  * Older texts the person's computers kept, above a chat at its start: marked as from the other computer, text only,
  * never a message (no menu, reply, reaction, forwarding or capture), never unread, and the list stays where it was.
  */
+@EnabledIfSystemProperty(named = "unichat.uiTests", matches = "true")
 class KeptTextsUiTest {
     private static final String OTHER = "0b6a3f3e-0d1c-4c0e-9a51-6f2d7c1e2b44";
 

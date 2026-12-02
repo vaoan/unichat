@@ -96,6 +96,18 @@ class WorkflowRulesTest {
         }
     }
 
+    /** A hung job fails within its own limit, not GitHub's six hours: the tests job ran that long on a UI test that waited for a display. */
+    @Test
+    void everyJobHasATimeOfItsOwn() throws IOException {
+        for (Path file : workflows()) {
+            read(file).path("jobs").properties().forEach(job -> {
+                JsonNode minutes = job.getValue().path("timeout-minutes");
+                assertTrue(minutes.isInt() && minutes.asInt() > 0 && minutes.asInt() <= 180,
+                        file.getFileName() + " " + job.getKey() + ": timeout-minutes, a few times its usual length (at most 180)");
+            });
+        }
+    }
+
     @Test
     void theBuildJobsRunTheWholeVerifyAndNothingTurnsAChecksOff() throws IOException {
         JsonNode jobs = read(WORKFLOWS.resolve("build.yml")).path("jobs");
