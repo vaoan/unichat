@@ -108,7 +108,8 @@ public final class KeptTexts {
         Answer a = answer;
         answer = null;
         if (a == null || !a.asked().equals(asked)) return;
-        lines = a.lines();
+        // Anyone who can write the texts folder can plant one there: only this computer's and those the vault names show.
+        lines = a.lines().stream().filter(l -> l.machine() == null || names.apply(l.machine()) != null).toList();
         rebuild.run();
     }
 
@@ -124,7 +125,7 @@ public final class KeptTexts {
         if (row instanceof ThreadRows.KeptHeaderRow h) return title(h) + ". " + I18n.t("kept.hint");
         if (row instanceof ThreadRows.KeptRow k) {
             var t = k.line().text();
-            return I18n.t("kept.row", computer(k.line().machine()), KeptRowView.sender(t), KeptRowView.when(t.at()), t.text());
+            return I18n.t("kept.row", computer(k.line().machine()), KeptRowView.sender(t), KeptRowView.when(t.at()), KeptRowView.text(t));
         }
         return null;
     }
@@ -134,10 +135,9 @@ public final class KeptTexts {
         return machine == null ? I18n.t("kept.title") : I18n.t("kept.titleFrom", computer(machine));
     }
 
-    /** The computer a text was kept on, by name: this one, the vault's name for it, or another one. */
+    /** The computer a text was kept on, by name: this one, or the vault's name for it (only those are shown). */
     private String computer(@Nullable String machine) {
         if (machine == null) return I18n.t("kept.here");
-        String name = names.apply(machine);
-        return name == null ? I18n.t("kept.otherComputer") : name;
+        return java.util.Objects.requireNonNullElse(names.apply(machine), "");
     }
 }

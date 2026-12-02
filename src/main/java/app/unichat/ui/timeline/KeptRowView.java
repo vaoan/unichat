@@ -20,6 +20,9 @@ import java.time.ZoneId;
  * HTML nor a link; nothing in it reacts to a click, a double click or a right click.
  */
 final class KeptRowView {
+    /** The most of a kept text drawn or read out. */
+    static final int MAX_TEXT = 4_000;
+
     private KeptRowView() {}
 
     /** The header above them: where they were kept, and what can't be done with them. */
@@ -35,7 +38,7 @@ final class KeptRowView {
 
     static Node row(ThreadRows.KeptRow row, double maxBubble) {
         SavedText t = row.line().text();
-        Label text = wrapping(t.text(), "kept-text");
+        Label text = wrapping(text(t), "kept-text");
         text.setMaxWidth(maxBubble);
         Label time = new Label(Formats.time(t.at(), ZoneId.systemDefault()));
         time.getStyleClass().add("kept-time");
@@ -56,6 +59,12 @@ final class KeptRowView {
         line.getStyleClass().add("kept-row");
         if (row.last()) line.getStyleClass().add("group-last");
         return line;
+    }
+
+    /** What it said, at most {@link #MAX_TEXT} characters (a stranger's text can be any length), cut with "…". */
+    static String text(SavedText t) {
+        String said = t.text();
+        return said.length() <= MAX_TEXT ? said : said.substring(0, MAX_TEXT) + "…";
     }
 
     /** Who said it, on one line: the person, or the sender's name as it was kept. */

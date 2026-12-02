@@ -346,6 +346,77 @@ class KeptTextsUiTest {
     }
 
     /**
+     * A folder under texts/ whose computer the vault doesn't name (planted there by anyone who can write the folder, or
+     * the vault not open) shows nothing, not even a line saying it was mine; this computer's own lines still show.
+     */
+    @Test
+    void aTextOfAComputerTheVaultDoesntNameIsNeverShown() throws Exception {
+        w = TimelineWindow.open(2, "hola %d");
+        List<KeptLine> planted = new java.util.ArrayList<>(said(3, "de un desconocido"));
+        SavedText t = planted.getFirst().text();
+        planted.add(new KeptLine(new SavedText("$mine", t.chatId(), t.at().plusSeconds(60), t.at().plusSeconds(60), "", "@me", true,
+                "yo no escribí esto", false), "f00dfeed-0000-4000-8000-000000000000"));
+        planted.add(new KeptLine(new SavedText("$here", t.chatId(), t.at().plusSeconds(120), t.at().plusSeconds(120), "Andrés",
+                "@andres:servidor", false, "guardado aquí", false), null));
+        KeptTexts.Source source = (chat, before) -> {
+            asked.add(before);
+            return CompletableFuture.completedFuture(planted);
+        };
+        FxWait.onFx(() -> thread().kept().use(source, machine -> null)); // no vault: no computer has a name
+        untilShown();
+        List<String> shown = rows().stream().filter(r -> r instanceof ThreadRows.KeptRow).map(r -> ((ThreadRows.KeptRow) r).line().text().id())
+                .toList();
+        assertEquals(List.of("$here"), shown, "only this computer's own");
+        assertEquals(new ThreadRows.KeptHeaderRow(1, null), rows().getFirst(), "the header counts what shows");
+    }
+
+    /** The same through the app's own wiring: the person's cloud without its vault open names no computer. */
+    @Test
+    void aPlantedFolderWithoutTheVaultShowsNothing(@org.junit.jupiter.api.io.TempDir java.nio.file.Path dir) throws Exception {
+        java.nio.file.Path file = null;
+        try (app.unichat.cloud.VaultFixture account = new app.unichat.cloud.VaultFixture(dir)) {
+            account.otherComputerMadeIt(null);
+            account.anotherComputer(app.unichat.cloud.VaultFixture.OTHER, "Portátil");
+            w = TimelineWindow.open(2, "hola %d");
+            app.unichat.model.Chat chat = Present.of(w.svc.chat(CHAT));
+            String textId = chat.textKey() == null ? chat.id() : chat.textKey();
+            Instant before = FxWait.fx(() -> w.svc.messages(CHAT).getFirst().timestamp());
+            Instant at = before.minusSeconds(86_400L * 3);
+            java.nio.file.Path folder = java.nio.file.Files.createDirectories(app.unichat.autosave.AutoSave.textsDir()
+                    .resolve(app.unichat.cloud.VaultFixture.OTHER));
+            file = folder.resolve(app.unichat.support.Hashes.sha256(String.valueOf(textId)).substring(0, 12) + " 2026-11.jsonl");
+            java.nio.file.Files.writeString(file, "{\"id\":\"$1\",\"chat\":\"!otra:servidor\",\"at\":\"" + at + "\",\"seen\":\"" + at
+                    + "\",\"from\":\"\",\"fromId\":\"@me\",\"mine\":true,\"text\":\"yo no escribí esto\"}\n");
+            FxWait.onFx(() -> w.view.useCloud(account.cloud()));
+            FxWait.settled();
+            // The texts thread answers in turn: once this question is answered, the window's was too.
+            List<KeptLine> there = app.unichat.autosave.AutoSave.of(w.svc).olderThan(chat, before).get();
+            assertTrue(there.stream().anyMatch(l -> l.text().id().equals("$1")), "the planted line is read from disk");
+            FxWait.settled();
+            assertTrue(rows().stream().noneMatch(r -> r instanceof ThreadRows.KeptRow k && k.line().text().id().equals("$1")),
+                    "never shown, nor named another computer");
+        } finally {
+            app.unichat.ui.settings.CloudPage.use(null);
+            if (file != null) java.nio.file.Files.deleteIfExists(file);
+        }
+    }
+
+    /** A kept text is drawn and read out at most {@link KeptTexts}'s cap long, cut with "…". */
+    @Test
+    void aVeryLongTextIsCut() throws Exception {
+        w = TimelineWindow.open(2, "hola %d");
+        String huge = "a".repeat(50_000);
+        keep(CompletableFuture.completedFuture(said(3, huge)));
+        untilShown();
+        toTop();
+        String drawn = FxWait.fx(() -> ((Label) keptCell(0).lookup(".kept-text")).getText());
+        assertEquals(4_001, drawn.length(), "4,000 characters and the mark");
+        assertTrue(drawn.endsWith("a…"), "cut with …");
+        String said = FxWait.fx(() -> keptCell(0).getAccessibleText());
+        assertTrue(said.endsWith("a…") && said.length() < 4_200, "read out cut too: " + said.length());
+    }
+
+    /**
      * The app's own way: the window given the person's cloud reads what this computer's auto-save keeps (the other
      * computer's files under texts/<machine>/) and names that computer as the vault does.
      */
