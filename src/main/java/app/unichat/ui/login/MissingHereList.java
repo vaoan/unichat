@@ -21,8 +21,7 @@ import java.util.function.Consumer;
 
 /**
  * "Falta en este equipo" ({@link MissingHere}), one row each: network, account, what to do and its way in. A device
- * network has "Vincular aquí" and a shared session that failed "Iniciar sesión de nuevo", both that network's login; one
- * signing in by itself has nothing to press yet; Google Messages says on which computer it works and when that was last
+ * network has "Vincular aquí", that network's login; Google Messages says on which computer it works and when that was last
  * seen, and "Traer aquí" first warns that it stops working there ("Cancelar" has the focus), the login only on a second
  * "Traer aquí". Every name from the cloud is only a {@code Label}'s text.
  */
@@ -68,14 +67,12 @@ public final class MissingHereList extends VBox {
         Button action = switch (i.kind()) {
             case LINK_HERE -> button(I18n.t("missingHere.linkHere"), I18n.t("missingHere.linkHereA11y", n.displayName(), i.account()),
                 () -> signIn.accept(n));
-            case SIGN_IN_AGAIN -> button(I18n.t("sharedSignIn.again"), I18n.t("sharedSignIn.againA11y", n.displayName()), () -> signIn.accept(n));
-            case SIGNING_IN -> null;
             case GOOGLE_MESSAGES_ELSEWHERE -> bringHere(i, text);
         };
-        if (action != null) text.getChildren().add(action);
+        text.getChildren().add(action);
         row.setAlignment(Pos.CENTER_LEFT);
         row.getStyleClass().addAll("settings-row", "missing-here-row");
-        row.setAccessibleText(n.displayName() + ", " + i.account() + ": " + what + (action == null ? "" : ". " + action.getText()));
+        row.setAccessibleText(n.displayName() + ", " + i.account() + ": " + what + ". " + action.getText());
         return row;
     }
 
@@ -83,8 +80,6 @@ public final class MissingHereList extends VBox {
     private String what(Item i) {
         return switch (i.kind()) {
             case LINK_HERE -> LoginTexts.method(i.network());
-            case SIGN_IN_AGAIN -> I18n.t("sharedSignIn.failed");
-            case SIGNING_IN -> I18n.t("sharedSignIn.signingIn");
             case GOOGLE_MESSAGES_ELSEWHERE -> {
                 Instant seen = i.seen();
                 yield I18n.t("missingHere.elsewhere", computer(i), seen == null ? "" : Formats.ago(seen, now));
@@ -98,10 +93,12 @@ public final class MissingHereList extends VBox {
         String where = computer(i);
         Button bring = button(I18n.t("missingHere.bringHere"), I18n.t("missingHere.bringHereA11y", n.displayName(), where), null);
         bring.setOnAction(e -> {
-            Label warning = Labels.help(I18n.t("missingHere.bringWarning", where));
+            String warns = I18n.t("missingHere.bringWarning", where);
+            Label warning = Labels.help(warns);
             warning.getStyleClass().add("risk-notice");
             warning.setMinHeight(USE_PREF_SIZE);
-            Button cancel = button(I18n.t("common.cancel"), I18n.t("common.cancel"), null);
+            // A screen reader lands on Cancelar, not on the warning: it says the warning first.
+            Button cancel = button(I18n.t("common.cancel"), (warns.endsWith(".") ? warns : warns + ".") + " " + I18n.t("common.cancel"), null);
             Button sure = button(I18n.t("missingHere.bringHere"), I18n.t("missingHere.bringSureA11y", n.displayName(), where), () -> {
                 asking = false;
                 signIn.accept(n);

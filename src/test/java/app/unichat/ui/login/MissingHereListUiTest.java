@@ -5,6 +5,7 @@ import app.unichat.cloud.Computer;
 import app.unichat.cloud.VaultFixture;
 import app.unichat.model.Network;
 import app.unichat.service.BridgeDemo;
+import app.unichat.service.SignInOutcome;
 import app.unichat.settings.Settings;
 import app.unichat.support.I18n;
 import app.unichat.ui.Formats;
@@ -24,6 +25,7 @@ import javafx.scene.control.Label;
 import javafx.scene.control.Labeled;
 import javafx.scene.input.KeyCode;
 import javafx.scene.input.KeyEvent;
+import javafx.scene.layout.VBox;
 import javafx.stage.Stage;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeAll;
@@ -51,8 +53,7 @@ class MissingHereListUiTest {
     private static final Instant NOW = Instant.parse("2026-12-01T11:00:00Z");
     private static final Instant TWO_HOURS_AGO = NOW.minus(Duration.ofHours(2));
     private static final Item WHATSAPP = new Item(Network.WHATSAPP, "Personal", Kind.LINK_HERE, null, null);
-    private static final Item X = new Item(Network.X, "99", Kind.SIGN_IN_AGAIN, null, null);
-    private static final Item INSTAGRAM = new Item(Network.INSTAGRAM, "ana", Kind.SIGNING_IN, null, null);
+    private static final Item TELEGRAM = new Item(Network.TELEGRAM, "Ana", Kind.LINK_HERE, null, null);
     private static final Item MESSAGES = new Item(Network.GOOGLE_MESSAGES, "+57 300", Kind.GOOGLE_MESSAGES_ELSEWHERE, "Portátil", TWO_HOURS_AGO);
 
     @TempDir
@@ -83,7 +84,7 @@ class MissingHereListUiTest {
             MissingHereList m = new MissingHereList(List.of(items), started::add, NOW);
             Stage s = new Stage();
             s.setOpacity(0);
-            Scene scene = new Scene(new javafx.scene.layout.VBox(new Button("antes"), m), 640, 700);
+            Scene scene = new Scene(new VBox(new Button("antes"), m), 640, 700);
             Theme.register(scene);
             s.setScene(scene);
             s.show();
@@ -134,13 +135,10 @@ class MissingHereListUiTest {
 
     @Test
     void eachItemHasItsWayInByKeyboard() throws Exception {
-        MissingHereList l = list(WHATSAPP, X, INSTAGRAM);
+        MissingHereList l = list(WHATSAPP, TELEGRAM);
         Node whatsapp = FxWait.fx(() -> row(l, Network.WHATSAPP));
         assertEquals("WhatsApp, Personal: Escanea un código QR con tu teléfono. Vincular aquí", FxWait.fx(whatsapp::getAccessibleText));
-        assertEquals("X, 99: No se pudo iniciar sesión desde la bóveda. Iniciar sesión de nuevo",
-            FxWait.fx(() -> row(l, Network.X).getAccessibleText()));
-        assertEquals("Instagram, ana: Iniciando sesión desde la bóveda…", FxWait.fx(() -> row(l, Network.INSTAGRAM).getAccessibleText()));
-        assertFalse(FxWait.fx(() -> row(l, Network.INSTAGRAM).lookup(".button") != null), "signing in by itself: nothing to do yet");
+        assertEquals("Telegram, Ana: Escanea un código QR con tu teléfono. Vincular aquí", FxWait.fx(() -> row(l, Network.TELEGRAM).getAccessibleText()));
 
         Button link = FxWait.fx(() -> button(row(l, Network.WHATSAPP), I18n.t("missingHere.linkHere")));
         assertEquals("Vincular WhatsApp aquí, Personal", FxWait.fx(link::getAccessibleText));
@@ -148,10 +146,11 @@ class MissingHereListUiTest {
         FxWait.onFx(() -> scene.getRoot().lookup(".button").requestFocus());
         tabTo(scene, link);
         key(link, KeyCode.ENTER);
-        Button again = FxWait.fx(() -> button(row(l, Network.X), I18n.t("sharedSignIn.again")));
+        Button again = FxWait.fx(() -> button(row(l, Network.TELEGRAM), I18n.t("missingHere.linkHere")));
         tabTo(scene, again);
         key(again, KeyCode.ENTER);
-        assertEquals(List.of(Network.WHATSAPP, Network.X), started);
+        assertEquals("Vincular Telegram aquí, Ana", FxWait.fx(again::getAccessibleText));
+        assertEquals(List.of(Network.WHATSAPP, Network.TELEGRAM), started);
     }
 
     @Test
@@ -170,6 +169,8 @@ class MissingHereListUiTest {
         assertTrue(FxWait.fx(() -> texts(row).stream().anyMatch(t -> t.contains("dejará de funcionar en Portátil"))), FxWait.fx(() -> texts(row)).toString());
         Button cancel = FxWait.fx(() -> button(row, I18n.t("common.cancel")));
         assertSame(cancel, FxWait.fx(scene::getFocusOwner), "the safe answer has the focus");
+        assertEquals("Google Messages funciona en un solo equipo a la vez: si lo traes aquí, dejará de funcionar en Portátil. Cancelar",
+            FxWait.fx(cancel::getAccessibleText), "a screen reader lands on Cancelar: it says the warning too");
         key(cancel, KeyCode.ENTER);
         FxWait.settled();
         assertEquals(List.of(), started, "cancelled: nothing");
@@ -211,7 +212,7 @@ class MissingHereListUiTest {
         try {
             Settings.get().setFontScale(1.6);
             Settings.get().setHighContrast(Settings.Mode.ON);
-            MissingHereList l = list(WHATSAPP, X, INSTAGRAM, MESSAGES);
+            MissingHereList l = list(WHATSAPP, TELEGRAM, MESSAGES);
             FxWait.onFx(Theme::applyAll);
             FxWait.settled();
             assertTrue(FxWait.fx(() -> l.getScene().getRoot().getStyleClass().contains("contrast")), "precondition: high contrast");
@@ -240,7 +241,10 @@ class MissingHereListUiTest {
         try (VaultFixture account = new VaultFixture(dir)) {
             String code = account.otherComputerMadeIt(null);
             account.anotherComputer(VaultFixture.OTHER, "Portátil");
-            account.computerFile(VaultFixture.OTHER, "Portátil", List.of(new Computer.Signed("signal", "+57 300", true)));
+            account.computerFile(VaultFixture.OTHER, "Portátil", List.of(new Computer.Signed("signal", "+57 300", true),
+                new Computer.Signed("twitter", "99", true), new Computer.Signed("instagram", "ana", true)));
+            svc.outcomes = List.of(new SignInOutcome(Network.X, "99", SignInOutcome.State.FAILED, "expired"),
+                new SignInOutcome(Network.INSTAGRAM, "ana", SignInOutcome.State.SIGNING_IN, null));
             account.openHere(code);
             assertEquals(Cloud.VaultState.OPEN, account.cloud().syncNow().get().vault());
             CloudPage.use(account.cloud());
@@ -258,6 +262,8 @@ class MissingHereListUiTest {
             FxWait.settled();
             Parent list = FxWait.fx(() -> (Parent) pane.lookup(".missing-here"));
             assertTrue(FxWait.fx(() -> texts(list)).contains(I18n.t("missingHere.title")));
+            assertEquals(1, FxWait.fx(() -> list.lookupAll(".missing-here-row").size()),
+                "only Signal: X and Instagram sign in by themselves, said in the sign-in lines " + FxWait.fx(() -> texts(list)));
             Button link = FxWait.fx(() -> button(list, I18n.t("missingHere.linkHere")));
             assertEquals("Vincular Signal aquí, +57 300", FxWait.fx(link::getAccessibleText));
             tabTo(FxWait.fx(pane::getScene), link);
@@ -313,6 +319,71 @@ class MissingHereListUiTest {
             FxWait.onFx(() -> button(pane, I18n.t("common.cancel")).fire());
             FxWait.onFx(pane::refresh);
             FxWait.until("Telegram listed once the warning closed", () -> texts(pane).contains("Telegram"));
+        } finally {
+            CloudPage.use(null);
+            svc.stop();
+        }
+    }
+
+    /** A redraw after a round leaves the focus where the person had it, when that is still on screen. */
+    @Test
+    void aRedrawKeepsTheFocusWhereItWas() throws Exception {
+        BridgeDemo svc = new BridgeDemo();
+        try (VaultFixture account = new VaultFixture(dir)) {
+            String code = account.otherComputerMadeIt(null);
+            account.openHere(code);
+            account.cloud().syncNow().get();
+            CloudPage.use(account.cloud());
+            Button[] elsewhere = new Button[1];
+            AccountsPane pane = FxWait.fx(() -> {
+                Stage s = new Stage();
+                s.setOpacity(0);
+                AccountsPane p = new AccountsPane(svc, t -> { }, id -> { });
+                elsewhere[0] = new Button("fuera");
+                Scene sc = new Scene(new VBox(elsewhere[0], p), 700, 800);
+                Theme.register(sc);
+                s.setScene(sc);
+                s.show();
+                stages.add(s);
+                return p;
+            });
+            FxWait.settled();
+            FxWait.onFx(elsewhere[0]::requestFocus);
+            account.computerFile(VaultFixture.OTHER, "Escritorio", List.of(new Computer.Signed("signal", "+57 300", true)));
+            account.cloud().syncNow().get();
+            FxWait.until("the round's list", () -> pane.lookup(".missing-here") != null);
+            FxWait.settled();
+            assertSame(elsewhere[0], FxWait.fx(() -> pane.getScene().getFocusOwner()), "the focus stays where it was");
+        } finally {
+            CloudPage.use(null);
+            svc.stop();
+        }
+    }
+
+    /** The session's cloud given while Cuentas is already open: its rounds are followed from then on. */
+    @Test
+    void aCloudGivenWhileTheAccountsShowIsFollowed() throws Exception {
+        BridgeDemo svc = new BridgeDemo();
+        try (VaultFixture account = new VaultFixture(dir)) {
+            CloudPage.use(null);
+            AccountsPane pane = FxWait.fx(() -> {
+                Stage s = new Stage();
+                s.setOpacity(0);
+                AccountsPane p = new AccountsPane(svc, t -> { }, id -> { });
+                Scene sc = new Scene(p, 700, 800);
+                Theme.register(sc);
+                s.setScene(sc);
+                s.show();
+                stages.add(s);
+                return p;
+            });
+            FxWait.settled();
+            String code = account.otherComputerMadeIt(null);
+            account.computerFile(VaultFixture.OTHER, "Escritorio", List.of(new Computer.Signed("signal", "+57 300", true)));
+            account.openHere(code);
+            FxWait.onFx(() -> CloudPage.use(account.cloud()));
+            account.cloud().syncNow().get();
+            FxWait.until("the list after the new cloud's round", () -> pane.lookup(".missing-here") != null);
         } finally {
             CloudPage.use(null);
             svc.stop();

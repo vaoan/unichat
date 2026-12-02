@@ -186,8 +186,7 @@ public final class RecoverPane extends VBox {
         }
         missing = null;
         missingBox.getChildren().clear();
-        List<MissingHere.Item> items = MissingHere.of(cloud.computers(), svc.accounts(),
-            svc instanceof BridgeAccess m ? m.sharedSignIns() : List.of());
+        List<MissingHere.Item> items = MissingHere.of(cloud.computers(), svc.accounts());
         Nodes.show(missingBox, !items.isEmpty());
         if (!items.isEmpty()) {
             MissingHereList list = new MissingHereList(items, again, Instant.now());

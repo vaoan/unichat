@@ -5,6 +5,7 @@ import app.unichat.ui.Labels;
 import app.unichat.ui.LoadingView;
 import app.unichat.ui.NetworkIcons;
 import app.unichat.ui.Nodes;
+import app.unichat.ui.Showing;
 import app.unichat.ui.chats.Accounts;
 import app.unichat.ui.settings.CloudPage;
 import app.unichat.ui.settings.RecoverPane;
@@ -24,6 +25,7 @@ import javafx.application.Platform;
 import javafx.geometry.Pos;
 import javafx.geometry.Side;
 import javafx.scene.Node;
+import javafx.scene.Scene;
 import javafx.scene.control.Button;
 import javafx.scene.control.ContextMenu;
 import javafx.scene.control.Label;
@@ -88,15 +90,39 @@ public final class AccountsPane extends VBox {
         setVgrow(body, Priority.ALWAYS);
         getChildren().addAll(head, body);
         showList();
-        // A round reads the other computers' files again: what's missing here follows it while the page shows.
-        Cloud cloud = CloudPage.current();
-        if (cloud != null) {
-            Runnable listener = () -> Platform.runLater(this::missingMaybeChanged);
-            app.unichat.ui.Showing.whileShowing(this, () -> {
-                cloud.addListener(listener);
-                listener.run(); // what a round found while nobody could see the page
-            }, () -> cloud.removeListener(listener));
+        // A round reads the other computers' files again: what's missing here follows it while the page shows, on the
+        // session's cloud of the moment (one given while the page is open too).
+        Showing.whileShowing(this, () -> {
+            CloudPage.addUseListener(onCloudGiven);
+            followCloud();
+        }, () -> {
+            CloudPage.removeUseListener(onCloudGiven);
+            unfollowCloud();
+        });
+    }
+
+    @SuppressWarnings("UnnecessaryLambda") // one instance: the remove takes away what the add added
+    private final Runnable onRound = () -> Platform.runLater(this::missingMaybeChanged);
+    @SuppressWarnings("UnnecessaryLambda") // one instance: the remove takes away what the add added
+    private final Runnable onCloudGiven = () -> Platform.runLater(this::followCloud);
+    /** The cloud whose rounds the list follows now; null while none (or while the page can't be seen). */
+    private @Nullable Cloud followed;
+
+    /** Follows the session's cloud now, and looks at what's missing with it. FX thread. */
+    private void followCloud() {
+        Cloud now = CloudPage.current();
+        if (now != followed) {
+            unfollowCloud();
+            if (now != null) now.addListener(onRound);
+            followed = now;
         }
+        missingMaybeChanged(); // what a round found while the page couldn't be seen
+    }
+
+    private void unfollowCloud() {
+        Cloud was = followed;
+        if (was != null) was.removeListener(onRound);
+        followed = null;
     }
 
     /** Stops listening to the service; called when the sheet closes. */
@@ -145,8 +171,7 @@ public final class AccountsPane extends VBox {
     /** What the person has on their other computers and not here ({@link MissingHere}); nothing without a cloud. */
     private List<MissingHere.Item> missing() {
         Cloud cloud = CloudPage.current();
-        List<app.unichat.cloud.Computer> others = cloud == null ? List.of() : cloud.computers();
-        return MissingHere.of(others, svc.accounts(), svc instanceof BridgeAccess m ? m.sharedSignIns() : List.of());
+        return MissingHere.of(cloud == null ? List.of() : cloud.computers(), svc.accounts());
     }
 
     private void setView(String heading, Node content, @Nullable Runnable backAction) {
@@ -159,6 +184,7 @@ public final class AccountsPane extends VBox {
     // ------------------------------------------------------------------ 1. accounts list
 
     public void showList() {
+        Node had = focused();
         dispose();
         VBox rows = new VBox(0);
         rows.getStyleClass().add("settings-group");
@@ -210,7 +236,22 @@ public final class AccountsPane extends VBox {
             content.getChildren().add(1, lines);
         }
         setView(I18n.t("accounts.title"), content, null);
-        Platform.runLater(add::requestFocus);
+        Platform.runLater(() -> {
+            if (!onScreen(had)) add.requestFocus(); // the focus stays on what the person had, while it's still there
+        });
+    }
+
+    private @Nullable Node focused() {
+        Scene scene = getScene();
+        return scene == null ? null : scene.getFocusOwner();
+    }
+
+    /** Whether {@code n} is still in this pane's scene (a node of the list drawn before isn't). */
+    private boolean onScreen(@Nullable Node n) {
+        Scene scene = getScene();
+        if (n == null || scene == null) return false;
+        for (Node at = n; at != null; at = at.getParent()) if (at == scene.getRoot()) return true;
+        return false;
     }
 
     /** "Recuperar desde la nube": connect the cloud, open the vault, and what it carries comes here. */

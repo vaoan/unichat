@@ -16,6 +16,8 @@ import javafx.scene.layout.VBox;
 import org.jspecify.annotations.Nullable;
 
 import java.time.Instant;
+import java.util.List;
+import java.util.concurrent.CopyOnWriteArrayList;
 import java.util.function.Consumer;
 
 import static app.unichat.ui.settings.SettingsForm.group;
@@ -34,8 +36,21 @@ public final class CloudPage {
 
     private CloudPage() {}
 
+    /** Told when the session's cloud is given or taken (any thread): a page open meanwhile follows the new one. */
+    private static final List<Runnable> USED = new CopyOnWriteArrayList<>();
+
     public static void use(@Nullable Cloud c) {
         cloud = c;
+        for (Runnable r : USED) r.run();
+    }
+
+    /** {@code r} told each time {@link #use} is called, until {@link #removeUseListener}. */
+    public static void addUseListener(Runnable r) {
+        USED.add(r);
+    }
+
+    public static void removeUseListener(Runnable r) {
+        USED.remove(r);
     }
 
     /** The session's cloud, null without one (the demo): what "Recuperar desde la nube" works with. */

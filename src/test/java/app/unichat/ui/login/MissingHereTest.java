@@ -1,10 +1,10 @@
 package app.unichat.ui.login;
 
+import app.unichat.bridge.SessionFields;
 import app.unichat.cloud.Computer;
 import app.unichat.model.Account;
 import app.unichat.model.AccountStatus;
 import app.unichat.model.Network;
-import app.unichat.service.SignInOutcome;
 import app.unichat.ui.login.MissingHere.Item;
 import app.unichat.ui.login.MissingHere.Kind;
 import org.junit.jupiter.api.Test;
@@ -29,7 +29,7 @@ class MissingHereTest {
 
     @Test
     void aDeviceNetworkOnAnotherComputerIsToLinkHere() {
-        List<Item> items = MissingHere.of(List.of(computer("Escritorio", SEEN, WHATSAPP)), List.of(), List.of());
+        List<Item> items = MissingHere.of(List.of(computer("Escritorio", SEEN, WHATSAPP)), List.of());
         assertEquals(List.of(new Item(Network.WHATSAPP, "Personal", Kind.LINK_HERE, null, null)), items);
     }
 
@@ -37,27 +37,9 @@ class MissingHereTest {
     void whatsAlsoHereIsNotListed() {
         List<Computer> others = List.of(computer("Escritorio", SEEN, WHATSAPP, new Computer.Signed("signal", "+57 300", true)));
         List<Item> items = MissingHere.of(others,
-                List.of(here(Network.WHATSAPP, "Personal", AccountStatus.CONNECTED), here(Network.SIGNAL, "+57 311", AccountStatus.CONNECTED)),
-                List.of());
+                List.of(here(Network.WHATSAPP, "Personal", AccountStatus.CONNECTED), here(Network.SIGNAL, "+57 311", AccountStatus.CONNECTED)));
         assertEquals(List.of(new Item(Network.SIGNAL, "+57 300", Kind.LINK_HERE, null, null)), items,
                 "matched by network and label: another Signal number here is not that one");
-    }
-
-    @Test
-    void aCookieNetworkTheVaultSignsInIsNotMissing() {
-        List<Item> items = MissingHere.of(List.of(computer("Escritorio", SEEN, new Computer.Signed("instagram", "ana", true))),
-                List.of(), List.of());
-        assertEquals(List.of(), items, "it signs in by itself here");
-    }
-
-    @Test
-    void aSharedSessionBeingSignedInOrFailedSaysSo() {
-        List<SignInOutcome> outcomes = List.of(
-                new SignInOutcome(Network.X, "99", SignInOutcome.State.SIGNING_IN, null),
-                new SignInOutcome(Network.INSTAGRAM, "4242", SignInOutcome.State.FAILED, "expired", "ana"),
-                new SignInOutcome(Network.MESSENGER, "7", SignInOutcome.State.SIGNED_IN, null));
-        assertEquals(List.of(new Item(Network.INSTAGRAM, "ana", Kind.SIGN_IN_AGAIN, null, null),
-                new Item(Network.X, "99", Kind.SIGNING_IN, null, null)), MissingHere.of(List.of(), List.of(), outcomes));
     }
 
     @Test
@@ -65,12 +47,11 @@ class MissingHereTest {
         Computer.Signed working = new Computer.Signed("gmessages", "+57 300", true);
         Computer laptop = computer("Portátil", SEEN, working);
         assertEquals(List.of(new Item(Network.GOOGLE_MESSAGES, "+57 300", Kind.GOOGLE_MESSAGES_ELSEWHERE, "Portátil", SEEN)),
-                MissingHere.of(List.of(laptop), List.of(), List.of()));
-        assertEquals(List.of(), MissingHere.of(List.of(laptop), List.of(here(Network.GOOGLE_MESSAGES, "+57 300", AccountStatus.CONNECTED)),
-                List.of()), "working here: nothing");
+                MissingHere.of(List.of(laptop), List.of()));
+        assertEquals(List.of(), MissingHere.of(List.of(laptop), List.of(here(Network.GOOGLE_MESSAGES, "+57 300", AccountStatus.CONNECTED))), "working here: nothing");
         Computer notWorking = computer("Portátil", SEEN, new Computer.Signed("gmessages", "+57 300", false));
         assertEquals(List.of(new Item(Network.GOOGLE_MESSAGES, "+57 300", Kind.LINK_HERE, null, null)),
-                MissingHere.of(List.of(notWorking), List.of(), List.of()));
+                MissingHere.of(List.of(notWorking), List.of()));
     }
 
     @Test
@@ -81,12 +62,36 @@ class MissingHereTest {
                 computer("Portátil", later, WHATSAPP, gm));
         assertEquals(List.of(new Item(Network.WHATSAPP, "Personal", Kind.LINK_HERE, null, null),
                 new Item(Network.GOOGLE_MESSAGES, "+57 300", Kind.GOOGLE_MESSAGES_ELSEWHERE, "Portátil", later)),
-                MissingHere.of(others, List.of(), List.of()), "where it works, not where it stopped");
+                MissingHere.of(others, List.of()), "the computer seen last says where it is");
     }
 
     @Test
     void aNetworkThatIsntOursIsSkipped() {
         assertEquals(List.of(), MissingHere.of(List.of(computer("Escritorio", SEEN, new Computer.Signed("icq", "x", true),
-                new Computer.Signed("matrix", "@a:b", true))), List.of(), List.of()));
+                new Computer.Signed("matrix", "@a:b", true))), List.of()));
+    }
+
+    @Test
+    void theLatestSeenComputerSaysWhereGoogleMessagesIs() {
+        Instant later = SEEN.plusSeconds(3600);
+        List<Computer> others = List.of(computer("Escritorio", SEEN, new Computer.Signed("gmessages", "+57 300", true)),
+                computer("Portátil", later, new Computer.Signed("gmessages", "+57 300", false)));
+        assertEquals(List.of(new Item(Network.GOOGLE_MESSAGES, "+57 300", Kind.LINK_HERE, null, null)),
+                MissingHere.of(others, List.of()), "stopped where it was seen last: an older file saying it works is out of date");
+    }
+
+    @Test
+    void googleMessagesHereInAnyStateButWaitingForLoginIsHere() {
+        Computer laptop = computer("Portátil", SEEN, new Computer.Signed("gmessages", "+57 300", true));
+        assertEquals(List.of(), MissingHere.of(List.of(laptop), List.of(here(Network.GOOGLE_MESSAGES, "+57 300", AccountStatus.ERROR))), "here, with an error: its own row says so");
+        assertEquals(List.of(new Item(Network.GOOGLE_MESSAGES, "+57 300", Kind.GOOGLE_MESSAGES_ELSEWHERE, "Portátil", SEEN)),
+                MissingHere.of(List.of(laptop), List.of(here(Network.GOOGLE_MESSAGES, "+57 300", AccountStatus.NEEDS_LOGIN))));
+    }
+
+    @Test
+    void noCookieNetworkTheVaultCarriesIsEverListed() {
+        List<Computer.Signed> shared = SessionFields.BRIDGES.stream().map(b -> new Computer.Signed(b, "ana", true)).toList();
+        assertEquals(List.of(), MissingHere.of(List.of(new Computer("m", "Escritorio", SEEN, shared)), List.of()),
+                "signed in by itself from the vault: how it goes is in the sign-in lines above the accounts");
     }
 }
