@@ -182,6 +182,18 @@ class RecoverPaneUiTest extends VaultPageTestBase {
         }
     }
 
+    /** A computer that chose to go on without the vault is told so, with the vault's ways in to open it after all. */
+    @Test
+    void aComputerThatDeclinedTheVaultIsToldSoAndCanOpenIt() throws Exception {
+        account.otherComputerMadeIt(PASSWORD);
+        account.cloud().syncNow().get();
+        account.cloud().vault().declineVault(true).get();
+        assertEquals(Cloud.VaultState.DECLINED, account.cloud().syncNow().get().vault());
+        recover();
+        waitFor(I18n.t("settings.vault.declined"));
+        FxWait.until("the vault's form", () -> hasField(I18n.t(PASSWORD_FIELD)));
+    }
+
     @Test
     void aCloudAlreadyConnectedSkipsToTheVault() throws Exception {
         account.otherComputerMadeIt(PASSWORD);
