@@ -57,6 +57,7 @@ public final class ThreadPane extends BorderPane {
     private final AudioPlayback audio;
     private final MessageMedia media;
     private final MessageActionsUi messageActions;
+    private final KeptTexts kept = new KeptTexts(() -> rebuild(false));
 
     /** The message actions (reacting), for tests. */
     MessageActionsUi actions() { return messageActions; }
@@ -64,6 +65,9 @@ public final class ThreadPane extends BorderPane {
     MessageFixer fixer() { return messageFixer; }
 
     SendQueue sendQueue() { return sendQueue; }
+
+    /** Older texts the person's computers kept, above the chat at its start: where they come from is the root's. */
+    public KeptTexts kept() { return kept; }
 
     @Nullable CaptureSheet captureSheet() { return captureSheet; }
     private final Label typing = new Label();
@@ -567,7 +571,7 @@ public final class ThreadPane extends BorderPane {
         composer.refreshVoice(); // what the chat takes can arrive after it was opened
         composer.hearAhead(); // a voice note that just arrived is ready when a draft answers it
         messageRows.index(msgs);
-        List<ThreadRows.Row> next = ThreadRows.build(msgs, ZoneId.systemDefault());
+        List<ThreadRows.Row> next = kept.rows(chat, msgs, !reachedStart && svc.hasOlder(chat.id()));
         if (forceBottom) rows.setAll(next);
         else ThreadRows.update(rows, next);
         // Drawn from elsewhere than the messages: photos of who's in the chat, what it allows, and "Hoy" on the day separators.
@@ -644,7 +648,7 @@ public final class ThreadPane extends BorderPane {
             if (Boolean.FALSE.equals(more)) reachedStart = true;
             List<Message> all = svc.messages(id);
             messageRows.index(all);
-            rows.setAll(ThreadRows.build(all, ZoneId.systemDefault()));
+            rows.setAll(kept.rows(chat, all, !reachedStart && svc.hasOlder(id)));
             scroll.afterOlder(followBottom);
             showOlderBar();
             List<Runnable> waiting = List.copyOf(afterOlder);
@@ -691,6 +695,10 @@ public final class ThreadPane extends BorderPane {
                 drawn = messageRows.node(mr, getListView().getWidth());
                 setGraphic(drawn);
                 showActions(isSelected());
+            } else { // what another computer kept: plain text, no message's actions
+                drawn = null;
+                setGraphic(kept.node(row, getListView().getWidth()));
+                setAccessibleText(kept.describe(row));
             }
             showPicked();
         }

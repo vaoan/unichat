@@ -377,4 +377,46 @@ class TextKeepingTest {
                     .distinct().toList());
         }
     }
+
+    private static final String OTHER = "0b6a3f3e-0d1c-4c0e-9a51-6f2d7c1e2b44";
+
+    /** {@code id} said {@code text} at {@code at}, seen {@code seen}, as a line of a file. */
+    private String line(String id, Instant at, Instant seen, String text) {
+        return new SavedText(id, chat.id(), at, seen, "Ana", "@ana:demo", false, text, false).json() + "\n";
+    }
+
+    private void kept(String machine, String text) throws IOException {
+        Path folder = Files.createDirectories(dir.resolve("texts").resolve(machine));
+        Files.writeString(folder.resolve(TextLog.key(chat.id()) + " 2026-11.jsonl"), text, StandardCharsets.UTF_8,
+                java.nio.file.StandardOpenOption.CREATE, java.nio.file.StandardOpenOption.APPEND);
+    }
+
+    @Test
+    void olderThanGivesWhatWasSaidBeforeAndWhereItCameFrom() throws Exception {
+        Instant t1 = Instant.parse("2026-03-01T10:00:00Z");
+        Instant t2 = t1.plusSeconds(3600);
+        Instant t3 = t2.plusSeconds(3600);
+        kept(OTHER, line("$1", t1, t1, "uno") + line("$1", t1, t1.plusSeconds(60), "uno, editado"));
+        kept(TextLog.HERE, line("$2", t2, t2, "dos") + line("$3", t3, t3, "tres"));
+        List<KeptLine> older = keeping.olderThan(chat, t3).get();
+        assertEquals(List.of("uno, editado", "dos"), older.stream().map(l -> l.text().text()).toList(),
+                "oldest first, an edited message once with its last version, nothing from t3 on");
+        assertEquals(java.util.Arrays.asList(OTHER, null), older.stream().map(KeptLine::machine).toList(),
+                "the other computer's named, this one's null");
+    }
+
+    @Test
+    void theSameMessageKeptOnBothComputersShowsOnce() throws Exception {
+        Instant t = Instant.parse("2026-03-01T10:00:00Z");
+        kept(OTHER, line("$there", t, t, "hola"));
+        kept(TextLog.HERE, line("$here", t, t, "hola")); // each server gives the message an id of its own
+        assertEquals(List.of("hola"), keeping.olderThan(chat, t.plusSeconds(60)).get().stream().map(l -> l.text().text()).toList());
+    }
+
+    @Test
+    void whatWasWrittenBeforeTheAiCorrectedItNeverShowsAsSaid() throws Exception {
+        Instant t = Instant.parse("2026-03-01T10:00:00Z");
+        kept(OTHER, new SavedText("$1", chat.id(), t, t, "Yo", "@me:demo", true, "ola k ase", true).json() + "\n");
+        assertEquals(List.of(), keeping.olderThan(chat, t.plusSeconds(60)).get(), "it never went out");
+    }
 }

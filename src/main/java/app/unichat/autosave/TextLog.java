@@ -188,10 +188,21 @@ final class TextLog {
 
     /** Everything kept of the chat by every computer: by when it was sent, each message's versions oldest seen first. */
     List<SavedText> merged(String textId) throws IOException {
-        Map<String, SavedText> first = new LinkedHashMap<>();
-        for (SavedText t : read(key(textId), false)) first.merge(version(t), t, (a, b) -> a.seen().isAfter(b.seen()) ? b : a);
-        return first.values().stream().sorted(Comparator.comparing(SavedText::at).thenComparing(SavedText::id)
-                .thenComparing(SavedText::seen)).toList();
+        return lines(textId).stream().map(KeptLine::text).toList();
+    }
+
+    /**
+     * {@link #merged}, each version with the computer that saw it first (its folder's name, null for this one's): one
+     * seen at the same moment by two is this computer's.
+     */
+    List<KeptLine> lines(String textId) throws IOException {
+        Map<String, KeptLine> first = new LinkedHashMap<>();
+        for (KeptLine l : read(key(textId), false)) {
+            first.merge(version(l.text()), l, (a, b) -> b.text().seen().isBefore(a.text().seen())
+                    || (b.text().seen().equals(a.text().seen()) && b.machine() == null) ? b : a);
+        }
+        return first.values().stream().sorted(Comparator.comparing((KeptLine l) -> l.text().at()).thenComparing(l -> l.text().id())
+                .thenComparing(l -> l.text().seen())).toList();
     }
 
     /** What this computer wrote of the chat with {@code key}. */
@@ -199,7 +210,7 @@ final class TextLog {
         Set<String> k = written.get(key);
         if (k != null) return k;
         k = new HashSet<>();
-        for (SavedText t : read(key, true)) k.add(version(t));
+        for (KeptLine l : read(key, true)) k.add(version(l.text()));
         written.put(key, k);
         return k;
     }
@@ -209,9 +220,12 @@ final class TextLog {
         return t.id() + "\n" + Hashes.sha256(t.text());
     }
 
-    /** The entries of {@code key}'s files, this computer's only or every computer's; lines that aren't whole left out. */
-    private List<SavedText> read(String key, boolean ownOnly) throws IOException {
-        List<SavedText> out = new ArrayList<>();
+    /**
+     * The entries of {@code key}'s files, this computer's only or every computer's, each with its folder's machine (null
+     * for this one's); lines that aren't whole left out.
+     */
+    private List<KeptLine> read(String key, boolean ownOnly) throws IOException {
+        List<KeptLine> out = new ArrayList<>();
         if (!Files.isDirectory(dir)) return out;
         List<Path> folders;
         try (Stream<Path> s = Files.list(dir)) {
@@ -222,10 +236,11 @@ final class TextLog {
             try (Stream<Path> s = Files.list(folder)) {
                 files = s.filter(f -> isOf(f, key) && Files.isRegularFile(f)).toList();
             }
+            String machine = PathParts.name(folder).equals(HERE) ? null : PathParts.name(folder);
             for (Path f : files) {
                 for (String line : Files.readAllLines(f, StandardCharsets.UTF_8)) {
                     SavedText t = SavedText.parse(line);
-                    if (t != null) out.add(t);
+                    if (t != null) out.add(new KeptLine(t, machine));
                 }
             }
         }

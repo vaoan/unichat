@@ -168,6 +168,33 @@ final class TextKeeping {
     }
 
     /**
+     * What every computer kept of {@code chat} that was sent before {@code before}: each message's latest version, oldest
+     * first, where it came from; never what was only written (it never went out), and a message kept by two computers
+     * (an id of each server's) once. Read on the texts thread.
+     */
+    CompletableFuture<List<KeptLine>> olderThan(Chat chat, Instant before) {
+        return CompletableFuture.supplyAsync(() -> {
+            try {
+                return older(log.lines(TextLog.textId(chat)), before);
+            } catch (IOException e) {
+                throw new java.io.UncheckedIOException(e);
+            }
+        }, worker);
+    }
+
+    /** Of {@code lines} ({@link TextLog#lines}), each message's latest version sent before {@code before}, as said. */
+    static List<KeptLine> older(List<KeptLine> lines, Instant before) {
+        java.util.Map<String, KeptLine> latest = new java.util.LinkedHashMap<>();
+        for (KeptLine l : lines) {
+            if (l.text().at().isBefore(before) && !l.text().written()) latest.put(l.text().id(), l); // later versions come later
+        }
+        // The same message on two servers has two ids: sent at the same moment saying the same, it's one.
+        java.util.Map<String, KeptLine> once = new java.util.LinkedHashMap<>();
+        for (KeptLine l : latest.values()) once.putIfAbsent(l.text().at() + "\n" + l.text().text(), l);
+        return once.values().stream().sorted(java.util.Comparator.comparing(l -> l.text().at())).toList();
+    }
+
+    /**
      * For tests (a zero {@code settle}): runs {@code then} once everything asked so far is done, and what that set off (a
      * copy or an upload due now): the second turn comes after what the first one's jobs scheduled.
      */

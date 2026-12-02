@@ -232,6 +232,14 @@ public final class AutoSave implements ChatService.Listener {
     }
 
     /**
+     * What the person's computers kept of {@code chat} from before {@code before} (its oldest message here), each
+     * message's latest text, oldest first, with the computer it came from: what's shown above a chat at its start.
+     */
+    public java.util.concurrent.CompletableFuture<List<KeptLine>> olderThan(Chat chat, Instant before) {
+        return texts.olderThan(chat, before);
+    }
+
+    /**
      * The cloud, for the texts: {@code written} runs once this computer kept something new (to send it up now), and
      * {@code fetch} brings what the other computers kept (before a message is looked at).
      */

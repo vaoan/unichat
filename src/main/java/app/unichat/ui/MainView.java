@@ -738,6 +738,9 @@ public final class MainView extends StackPane {
     /** The person's cloud for Ajustes → Nube; null: none (the demo). */
     public void useCloud(app.unichat.cloud.@Nullable Cloud cloud) {
         CloudPage.use(cloud);
+        // Older kept texts above a chat: this computer's and the vault's other computers', named as the vault names them.
+        if (cloud != null) thread.kept().use((c, before) -> app.unichat.autosave.AutoSave.of(svc).olderThan(c, before), machine -> cloud
+                .computers().stream().filter(x -> x.machine().equals(machine)).map(app.unichat.cloud.Computer::name).findFirst().orElse(null));
         listPane.setOnRecover(app.unichat.ui.settings.RecoverPane.offered(svc)
                 ? () -> showAccounts().showRecover() : null); // a lambda: one method more and PMD's TooManyMethods fails the view
     }

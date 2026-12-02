@@ -1,5 +1,6 @@
 package app.unichat.ui.timeline;
 
+import app.unichat.autosave.KeptLine;
 import app.unichat.model.Message;
 import app.unichat.model.MessageType;
 import org.jspecify.annotations.Nullable;
@@ -23,15 +24,45 @@ public final class ThreadRows {
 
     static final Duration GROUP_GAP = Duration.ofMinutes(5);
 
-    public sealed interface Row permits DayRow, MessageRow {}
+    public sealed interface Row permits DayRow, MessageRow, KeptHeaderRow, KeptRow {}
 
     public record DayRow(Instant day) implements Row {}
 
     /** {@code first}/{@code last}: position in the sender group; {@code revision}: another value means drawing it again. */
     public record MessageRow(Message message, boolean first, boolean last, int revision) implements Row {}
 
+    /**
+     * Above the kept texts ({@link KeptRow}): how many, and the machine they all came from ({@code texts/<machine>/}); null
+     * when they came from several, or from this computer.
+     */
+    public record KeptHeaderRow(int count, @Nullable String computer) implements Row {}
+
+    /**
+     * An older text one of the person's computers kept, shown above the chat at its start: never a {@link MessageRow}, so
+     * menus, replies, forwarding, capture, reactions and unread counts never see it. {@code first}/{@code last} as a message's.
+     */
+    public record KeptRow(KeptLine line, boolean first, boolean last) implements Row {}
+
     public static List<Row> build(List<Message> messages, ZoneId zone) {
+        return build(messages, List.of(), true, zone);
+    }
+
+    /**
+     * {@code kept}: older texts the person's computers kept (oldest first), shown above the messages under their header
+     * only once the chat here has nothing older to load ({@code hasOlder} false): before that, loading goes first and
+     * what it brings would show twice.
+     */
+    public static List<Row> build(List<Message> messages, List<KeptLine> kept, boolean hasOlder, ZoneId zone) {
         List<Row> rows = new ArrayList<>();
+        if (!hasOlder && !kept.isEmpty()) {
+            String from = kept.getFirst().machine();
+            for (KeptLine l : kept) if (!java.util.Objects.equals(from, l.machine())) from = null;
+            rows.add(new KeptHeaderRow(kept.size(), from));
+            for (int i = 0; i < kept.size(); i++) {
+                rows.add(new KeptRow(kept.get(i), i == 0 || !sameGroup(kept.get(i - 1), kept.get(i), zone),
+                        i + 1 == kept.size() || !sameGroup(kept.get(i), kept.get(i + 1), zone)));
+            }
+        }
         Map<String, Message> byId = new HashMap<>();
         for (Message m : messages) byId.put(m.id(), m);
         LocalDate lastDay = null;
@@ -80,8 +111,16 @@ public final class ThreadRows {
     static boolean sameGroup(@Nullable Message a, @Nullable Message b, ZoneId zone) {
         if (a == null || b == null) return false;
         if (a.type() == MessageType.SYSTEM || b.type() == MessageType.SYSTEM) return false;
-        if (!a.senderId().equals(b.senderId())) return false;
-        return a.timestamp().atZone(zone).toLocalDate().equals(b.timestamp().atZone(zone).toLocalDate())
-                && Duration.between(a.timestamp(), b.timestamp()).abs().compareTo(GROUP_GAP) <= 0;
+        return near(a.senderId(), a.timestamp(), b.senderId(), b.timestamp(), zone);
+    }
+
+    private static boolean sameGroup(KeptLine a, KeptLine b, ZoneId zone) {
+        return near(a.text().fromId(), a.text().at(), b.text().fromId(), b.text().at(), zone);
+    }
+
+    /** One sender, the same day, within {@link #GROUP_GAP}. */
+    private static boolean near(String fromA, Instant a, String fromB, Instant b, ZoneId zone) {
+        return fromA.equals(fromB) && a.atZone(zone).toLocalDate().equals(b.atZone(zone).toLocalDate())
+                && Duration.between(a, b).abs().compareTo(GROUP_GAP) <= 0;
     }
 }

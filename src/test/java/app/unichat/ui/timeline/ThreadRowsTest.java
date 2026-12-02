@@ -52,4 +52,49 @@ class ThreadRowsTest {
         assertTrue(((ThreadRows.MessageRow) rows.get(2)).first());
         assertTrue(((ThreadRows.MessageRow) rows.get(3)).first());
     }
+
+    private static app.unichat.autosave.KeptLine kept(String id, String fromId, Instant at, String machine) {
+        return new app.unichat.autosave.KeptLine(new app.unichat.autosave.SavedText(id, "!c", at, at, fromId, fromId, false, "texto " + id,
+                false), machine);
+    }
+
+    @Test
+    void keptRowsGoAboveOnlyAtTheChatsStart() {
+        Instant old = DAY1.minusSeconds(86400 * 30L);
+        List<app.unichat.autosave.KeptLine> kept = List.of(kept("$1", "@a", old, "pc"), kept("$2", "@a", old.plusSeconds(60), "pc"),
+                kept("$3", "@b", old.plusSeconds(120), "pc"));
+        List<Message> messages = List.of(msg("@a", DAY1), msg("@b", DAY1.plusSeconds(60)));
+        assertEquals(ThreadRows.build(messages, ZoneOffset.UTC), ThreadRows.build(messages, kept, true, ZoneOffset.UTC),
+                "while the chat has older history here, nothing kept shows: it would be shown twice");
+        List<ThreadRows.Row> rows = ThreadRows.build(messages, kept, false, ZoneOffset.UTC);
+        assertEquals(new ThreadRows.KeptHeaderRow(3, "pc"), rows.get(0), "the header first, saying where they came from");
+        assertEquals(new ThreadRows.KeptRow(kept.get(0), true, false), rows.get(1));
+        assertEquals(new ThreadRows.KeptRow(kept.get(1), false, true), rows.get(2), "grouped by sender, as messages are");
+        assertEquals(new ThreadRows.KeptRow(kept.get(2), true, true), rows.get(3));
+        assertInstanceOf(ThreadRows.DayRow.class, rows.get(4), "then the chat's own first day");
+        assertEquals(ThreadRows.build(messages, ZoneOffset.UTC), rows.subList(4, rows.size()), "the chat's rows as they were");
+    }
+
+    @Test
+    void theHeaderNamesAComputerOnlyWhenAllCameFromIt() {
+        Instant old = DAY1.minusSeconds(86400);
+        assertEquals(new ThreadRows.KeptHeaderRow(2, null), ThreadRows.build(List.of(),
+                List.of(kept("$1", "@a", old, "pc"), kept("$2", "@a", old, "otro")), false, ZoneOffset.UTC).getFirst());
+        assertEquals(new ThreadRows.KeptHeaderRow(1, null), ThreadRows.build(List.of(),
+                List.of(new app.unichat.autosave.KeptLine(kept("$1", "@a", old, "pc").text(), null)), false, ZoneOffset.UTC).getFirst(),
+                "this computer's own");
+        assertEquals(List.of(), ThreadRows.build(List.of(), List.of(), false, ZoneOffset.UTC), "nothing kept: no header");
+    }
+
+    @Test
+    void keptRowsAreNeverMessageRows() {
+        List<Message> messages = List.of(msg("@a", DAY1), msg("@b", DAY1.plusSeconds(60)));
+        List<app.unichat.autosave.KeptLine> kept = List.of(kept("$1", "@a", DAY1.minusSeconds(600), "pc"),
+                kept("$2", "@b", DAY1.minusSeconds(300), "pc"));
+        List<ThreadRows.Row> rows = ThreadRows.build(messages, kept, false, ZoneOffset.UTC);
+        assertEquals(messages, rows.stream().filter(r -> r instanceof ThreadRows.MessageRow).map(r -> ((ThreadRows.MessageRow) r).message()).toList(),
+                "every message row is one of the chat's");
+        assertEquals(kept, rows.stream().filter(r -> r instanceof ThreadRows.KeptRow).map(r -> ((ThreadRows.KeptRow) r).line()).toList(),
+                "the kept ones only as kept rows");
+    }
 }
