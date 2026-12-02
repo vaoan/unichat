@@ -218,9 +218,9 @@ UNICHAT_IT_HOMESERVER=http://localhost:8008 ./mvnw test -Dtest=MatrixLiveIT
 
 Ajustes y sesión en `%APPDATA%\Unichat` (Windows), `~/Library/Application Support/Unichat` (macOS) o
 `~/.config/unichat` (Linux). El token de acceso se guarda en texto plano en `session.properties`, que no se copia entre equipos. Para
-llevarte tus datos a otro equipo copia `settings.properties`, `preferences.json` (archivados, silenciados, favoritos y
+llevarte tus datos a otro equipo enciende la bóveda en Ajustes → Nube → Bóveda y en el nuevo elige «Recuperar desde la nube»: tus ajustes, claves, textos guardados y las sesiones de Discord, X (te pide su PIN de Chat), Instagram, Messenger, LinkedIn y Slack van con ella, selladas; WhatsApp, Telegram, Signal y Google Messages los inicias de nuevo allí. Sin la nube, copia `settings.properties`, `preferences.json` (archivados, silenciados, favoritos y
 carpetas), `media-library.json` con `media-library/` (tus stickers y GIFs favoritos) y `writing-style.md` (lo que la IA
-aprendió de cómo escribes); con Ajustes → Nube esto pasa solo. Ahí mismo:
+aprendió de cómo escribes); con la nube esto pasa solo. Ahí mismo:
 `cache/media` (fotos y videos vistos, con límite), `models/` (modelo de voz), `transcripts/` (transcripciones),
 `tools/` (ffmpeg, yt-dlp, lo que necesita proteger fotos) y `logs/`.
 Si vuelves a una versión anterior de Unichat te pedirá iniciar sesión otra vez, porque la sesión pasó a

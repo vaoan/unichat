@@ -216,9 +216,9 @@ UNICHAT_IT_HOMESERVER=http://localhost:8008 ./mvnw test -Dtest=MatrixLiveIT
 
 Settings and session in `%APPDATA%\Unichat` (Windows), `~/Library/Application Support/Unichat` (macOS) or
 `~/.config/unichat` (Linux). The access token is stored in plain text in `session.properties`, which isn't copied between computers. To
-take your data to another computer copy `settings.properties`, `preferences.json` (archived, muted, favorites and
+take your data to another computer, turn on the vault in Settings → Cloud → Vault and on the new one choose "Recuperar desde la nube" (recover from the cloud): your settings, keys, kept texts and the sign-ins of Discord, X (it asks for its Chat PIN), Instagram, Messenger, LinkedIn and Slack come with it, sealed; WhatsApp, Telegram, Signal and Google Messages you sign in again there. Without the cloud, copy `settings.properties`, `preferences.json` (archived, muted, favorites and
 folders), `media-library.json` with `media-library/` (your favourite stickers and GIFs) and `writing-style.md` (what the AI
-learned of how you write); with Settings → Cloud this happens by itself. In the same place:
+learned of how you write); with the cloud this happens by itself. In the same place:
 `cache/media` (photos and videos you've seen, with a limit), `models/` (voice model), `transcripts/` (transcriptions),
 `tools/` (ffmpeg, yt-dlp, what protecting photos needs) and `logs/`.
 If you go back to an older version of Unichat it will ask you to sign in again, because the session moved to
