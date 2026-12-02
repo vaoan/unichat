@@ -720,7 +720,7 @@ class VaultPageUiTest extends VaultPageTestBase {
                 || Present.of(SettingsWindow.current()).getScene().getRoot().lookupAll(".label").stream().anyMatch(n -> steps.contains(((Labeled) n).getText())));
         }
         FxWait.settled();
-        List<String> bad = FxWait.fx(() -> SettingsLayoutUiTest.squeezed(Present.of(SettingsWindow.current()).getScene().getRoot(), where));
+        List<String> bad = FxWait.fx(() -> Squeezed.under(Present.of(SettingsWindow.current()).getScene().getRoot(), where));
         FxWait.onFx(() -> {
             Present.of(SettingsWindow.current()).close();
             owner.close();

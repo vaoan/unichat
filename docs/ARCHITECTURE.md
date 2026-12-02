@@ -19,14 +19,14 @@ Each package may only depend on the ones below it. `ArchitectureTest` checks thi
 | `video` | ffmpeg, yt-dlp and the conversion of WebM stickers | `settings`, `support` |
 | `voice` | Recording voice notes, cleaning them up and encoding them | `model`, `settings`, `support`, `video` |
 | `autosave` | Saving everything others send in a chat that has it on (media, and the video behind links with yt-dlp) | `service`, `model`, `settings`, `support`, `video` |
-| `cloud` | The person's own storage account over WebDAV (pCloud, Icedrive, Nextcloud…): settings and what the AI learned kept the same on every computer, applied live; what chats save goes up | `settings`, `support` |
+| `cloud` | The person's own storage account over WebDAV (pCloud, Icedrive, Nextcloud…): settings and what the AI learned kept the same on every computer, applied live; what chats save goes up; `SessionsPart` (the cookie/token networks' sessions, sealed in the vault, merged per account with removals) and `Computers` (a sealed file per computer: its name, what's signed in there, when it was last seen) | `settings`, `support` |
 | `cloak` | Protecting a picture from AI training before sending it (Mist's textural attack, in `cloak.py`, run with a Python it installs) | `settings`, `support` |
 | `links` | Opens the links in messages to find out whether they have video or audio, never reaching this machine or its network | `model`, `support` |
 | `gif` | GIF search providers and frame reading | `model`, `settings`, `support` |
 | `login` | Logging in to the bridges and browser cookies | `model`, `support` |
 | `update` | Asks GitHub whether there is a new version of Unichat (`UpdateChecker`; the rules without network in `UpdatePolicy`) | `settings`, `support` |
 | `settings` | Preferences | `support` |
-| `model`, `support`, `bridge` | Domain data; utilities (`Os`, `Hashes`, `Redactor`, `BundledTools`, `Urls`, `Errors`, `Folders`, `Processes`, `Threads`, `ConvertedFiles`, `AppVersion`, `ErrorReport`, `PathParts`, `BoundedMap`, `LighterPictures`: a server thumbnail kept as the lightest file); what `matrix` and `server` share about the bridges (`BridgeStates`, `BridgePorts`, `LoginsCache`, `ChatLimits`: how many chats each bridge was asked for) | nothing in the project |
+| `model`, `support`, `bridge` | Domain data; utilities (`Os`, `Hashes`, `Redactor`, `BundledTools`, `Urls`, `Errors`, `Folders`, `Processes`, `Threads`, `ConvertedFiles`, `AppVersion`, `ErrorReport`, `PathParts`, `BoundedMap`, `LighterPictures`: a server thumbnail kept as the lightest file, `SharedSession`: one network's login as the vault carries it to another computer, `DiscordTokens`: the shape of a Discord user token); what `matrix` and `server` share about the bridges (`BridgeStates`, `BridgePorts`, `LoginsCache`, `ChatLimits`: how many chats each bridge was asked for, `SessionFields`: which login values each cookie/token bridge keeps and which step field each fills) | nothing in the project (`bridge`: `support` only) |
 
 Accepted exceptions:
 
@@ -56,6 +56,7 @@ receives `MediaSource`, not the whole service.
 | `MessageSender` | What goes out in a chat |
 | `ChatActions` | What you change about a chat |
 | `BridgeAccounts` | Bridges and accounts |
+| `SharedSignIn` | Signing in by itself on a second computer: the cookie/token logins the vault carries go through each bridge's own login, one at a time; X waits for the person's Chat PIN (never kept); Google Messages and device networks are never touched |
 | `BotChat`, `BridgeProtocol` | The chat with each bridge's bot; commands and replies |
 | `OlderChatSteps`, `OlderChatLoader`, `RoomArrivals`, `LoadsOlderChats` | "Load older chats", only on demand: what each network's next step is (pure), running them one network at a time, counting the rooms that arrive, and the `service/OlderChats` role |
 | `ArchiveRest`, `ArchivedServers`, `SyncFilter` | Archived Discord servers and channels left out of the sync while the archive is closed, and woken (filter, catch-up) while it's open; what each server brings at the bridge (an archived one opened in the archive comes back until leaving); the sync's filter, posted once and named by id |
@@ -83,7 +84,7 @@ the areas use it, and `MainView` puts them together. A member is `public` only w
 
 ## `server`
 
-`LocalServer` starts and watches the processes. `BridgeInstaller` leaves a bridge ready (download, configuration and setup commands) and `ServerSecrets` holds the secrets file.
+`LocalServer` starts and watches the processes. `BridgeInstaller` leaves a bridge ready (download, configuration and setup commands) and `ServerSecrets` holds the secrets file. `BridgeSessions` reads each cookie/token bridge's working login values (read-only, only for logins that are `CONNECTED`) so the vault can carry them to another computer.
 
 ## Saving preferences
 

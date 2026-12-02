@@ -19,6 +19,11 @@ public final class Chat {
     private @Nullable String accountId;
     /** Identity of this chat in the preferences file ({@link app.unichat.service.ChatKeys}); null until computed. */
     private @Nullable String prefKey;
+    /**
+     * Identity of this chat's kept texts, the same on every server ({@link app.unichat.service.ChatKeys#texts}); null
+     * until known, and then its room id stands in. Volatile: set by the sync, read by autosave's texts thread.
+     */
+    private volatile @Nullable String textKey;
     private String title = "";
     private @Nullable String avatarUrl;
     private boolean group;
@@ -63,6 +68,8 @@ public final class Chat {
     public void setInvite(boolean invite) { this.invite = invite; }
     public @Nullable String prefKey() { return prefKey; }
     public void setPrefKey(@Nullable String prefKey) { this.prefKey = prefKey; }
+    public @Nullable String textKey() { return textKey; }
+    public void setTextKey(@Nullable String textKey) { this.textKey = textKey; }
     public String title() { return title; }
     public void setTitle(@Nullable String title) { this.title = title == null ? "" : title; }
     public @Nullable String avatarUrl() { return avatarUrl; }

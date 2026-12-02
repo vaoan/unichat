@@ -272,6 +272,7 @@ public final class MainView extends StackPane {
         svc.removeListener(listener);
         app.unichat.support.Storage.SHARED.removeListener(onStorage);
         svc.onSaveFailure(null);
+        keptStop.run();
     }
 
     /** The disk ran low or had room again, or a process of the server couldn't write: told on another thread. */
@@ -735,9 +736,25 @@ public final class MainView extends StackPane {
         rail.setCloud(s);
     }
 
+    /** Stops telling the open chat's older kept texts that others' arrived from the cloud (nothing without a cloud). */
+    private Runnable keptStop = () -> { };
+
     /** The person's cloud for Ajustes → Nube; null: none (the demo). */
     public void useCloud(app.unichat.cloud.@Nullable Cloud cloud) {
         CloudPage.use(cloud);
+        // Older kept texts above a chat: this computer's and the vault's other computers', named as the vault names them.
+        keptStop.run();
+        keptStop = () -> { };
+        if (cloud == null) {
+            thread.kept().use(app.unichat.ui.timeline.KeptTexts.none(), machine -> null);
+        } else {
+            app.unichat.autosave.AutoSave a = app.unichat.autosave.AutoSave.of(svc);
+            keptStop = a.onArrival(thread.kept()::textsArrived);
+            thread.kept().use(a::olderThan, machine -> cloud.computers().stream().filter(x -> x.machine().equals(machine))
+                    .map(app.unichat.cloud.Computer::name).findFirst().orElse(null));
+        }
+        listPane.setOnRecover(app.unichat.ui.settings.RecoverPane.offered(svc)
+                ? () -> showAccounts().showRecover() : null); // a lambda: one method more and PMD's TooManyMethods fails the view
     }
 
     /** The settings changed on another computer and came through the cloud: applied now, as Ajustes would. UI thread. */

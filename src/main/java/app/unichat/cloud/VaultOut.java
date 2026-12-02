@@ -26,7 +26,7 @@ import java.util.TreeMap;
  */
 final class VaultOut {
     /** The parts the plain round carries, at their logical paths. */
-    private static final List<String> PARTS = List.of(Cloud.Part.SETTINGS.path(), Cloud.Part.AI.path());
+    private static final List<String> PARTS = Arrays.stream(Cloud.Part.values()).filter(Cloud.Part::plain).map(Cloud.Part::path).toList();
 
     /** What a run left plain: each path's content, and what was there before each it wrote (null: nothing), to take it back. */
     private static final class Written {

@@ -1,0 +1,96 @@
+package app.unichat;
+
+import app.unichat.model.Network;
+import app.unichat.service.BridgeDemo;
+import app.unichat.service.MockChatService;
+import app.unichat.service.SignInOutcome;
+import app.unichat.support.SharedSession;
+import org.junit.jupiter.api.Test;
+
+import java.time.Instant;
+import java.util.List;
+import java.util.Map;
+import java.util.concurrent.CopyOnWriteArrayList;
+
+import static org.junit.jupiter.api.Assertions.assertEquals;
+
+/** What the vault carries reaches only a service that signs in through bridges; each outcome is told as it ends. */
+class SessionsWiringTest {
+    private static final SharedSession IG = new SharedSession("instagram", "4242", Instant.parse("2026-12-01T10:00:00Z"), false,
+            Map.of("sessionid", "made-up-1"));
+    private static final SharedSession SLACK = new SharedSession("slack", "T1", Instant.parse("2026-12-01T10:00:00Z"), false,
+            Map.of("auth_token", "made-up-2", "cookie_token", "made-up-3"));
+
+    @Test
+    void whatTheVaultCarriesGoesToABridgeServiceOnly() {
+        MockChatService demo = new MockChatService();
+        BridgeDemo bridges = new BridgeDemo();
+        try {
+            UnichatApp.signInFrom(demo, o -> { }).accept(List.of(IG, SLACK)); // the demo signs nothing in, and nothing breaks
+            UnichatApp.signInFrom(bridges, o -> { }).accept(List.of(IG, SLACK));
+            assertEquals(List.of(IG, SLACK), bridges.asked.stream().flatMap(List::stream).toList());
+        } finally {
+            demo.stop();
+            bridges.stop();
+        }
+    }
+
+    @Test
+    void eachOutcomeThatEndsIsTold() {
+        BridgeDemo bridges = new BridgeDemo();
+        try {
+            bridges.answer = List.of(new SignInOutcome(Network.INSTAGRAM, "4242", SignInOutcome.State.SIGNED_IN, null));
+            List<SignInOutcome> told = new CopyOnWriteArrayList<>();
+            UnichatApp.signInFrom(bridges, told::add).accept(List.of(IG));
+            assertEquals(bridges.answer, told);
+        } finally {
+            bridges.stop();
+        }
+    }
+
+    @Test
+    void eachOutcomeIsAToastAndADesktopNoticeNamingTheAccount() {
+        BridgeDemo bridges = new BridgeDemo();
+        try {
+            bridges.answer = List.of(new SignInOutcome(Network.INSTAGRAM, "4242", SignInOutcome.State.SIGNED_IN, null, "Ana"),
+                    new SignInOutcome(Network.X, "99", SignInOutcome.State.NEEDS_PIN, null));
+            List<String> toasts = new CopyOnWriteArrayList<>();
+            List<String> notices = new CopyOnWriteArrayList<>();
+            UnichatApp.signInFrom(bridges, new SignInTold(toasts::add, (title, body, state) -> notices.add(state + " " + title + " | " + body)))
+                    .accept(List.of(IG));
+            assertEquals(List.of("Instagram · Ana: Sesión iniciada desde la bóveda", "X · 99: Falta tu PIN de X Chat para terminar"), toasts);
+            assertEquals(List.of("SIGNED_IN Sesión iniciada desde la bóveda | Instagram · Ana",
+                    "NEEDS_PIN Falta tu PIN de X Chat para terminar | X · 99"), notices);
+        } finally {
+            bridges.stop();
+        }
+    }
+
+    /** The vault's entries come again every round, so a failure tried again says so once, not every minute. */
+    @Test
+    void theSameOutcomeAgainIsToldOnce() {
+        List<String> toasts = new CopyOnWriteArrayList<>();
+        SignInTold told = new SignInTold(toasts::add, (title, body, state) -> { });
+        SignInOutcome failed = new SignInOutcome(Network.INSTAGRAM, "4242", SignInOutcome.State.FAILED, null);
+        told.accept(failed);
+        told.accept(failed);
+        assertEquals(1, toasts.size(), toasts.toString());
+        told.accept(new SignInOutcome(Network.INSTAGRAM, "4242", SignInOutcome.State.SIGNED_IN, null));
+        told.accept(new SignInOutcome(Network.INSTAGRAM, "4243", SignInOutcome.State.FAILED, null));
+        assertEquals(3, toasts.size(), "another state, another account: told " + toasts);
+    }
+
+    /** A failure tried again is told once, whatever "signing in" came between. */
+    @Test
+    void aFailureTriedAgainIsToldOnceWhateverCameBetween() {
+        List<String> toasts = new CopyOnWriteArrayList<>();
+        List<String> notices = new CopyOnWriteArrayList<>();
+        SignInTold told = new SignInTold(toasts::add, (title, body, state) -> notices.add(state.name()));
+        SignInOutcome failed = new SignInOutcome(Network.INSTAGRAM, "4242", SignInOutcome.State.FAILED, null);
+        told.accept(failed);
+        told.accept(new SignInOutcome(Network.INSTAGRAM, "4242", SignInOutcome.State.SIGNING_IN, null));
+        told.accept(failed);
+        assertEquals(List.of("FAILED"), notices, "one desktop warning");
+        assertEquals(1, toasts.size(), toasts.toString());
+    }
+}

@@ -381,4 +381,45 @@ class VaultOutTest {
         assertEquals(later.info().id(), other.get(VaultParts.SEEN));
         Arrays.fill(later.vk(), (byte) 0);
     }
+
+    @Test
+    void turningTheVaultOffDeletesTheSessionsAndNeverPutsThemBackPlain() throws Exception {
+        VaultComputer desk = desk();
+        desk.sessions = Map.of("twitter", java.util.List.of(new app.unichat.support.SharedSession("twitter", "1500",
+            java.time.Instant.EPOCH, false, Map.of("auth_token", "valor-inventado"))));
+        assertEquals(Cloud.VaultState.OPEN, desk.round().vault());
+        assertTrue(cloud.files.containsKey(Vault.ROOT + "/Settings/unichat-sessions.json"), "sealed in the vault");
+        Path kept = desk.data.resolve(SessionsPart.FILE);
+        assertTrue(java.nio.file.Files.exists(kept), "kept here");
+        assertNotNull(desk.get(SessionsPart.HERE));
+
+        desk.as(desk.cloud.vault()::turnOffVault);
+        assertTrue(cloud.files.keySet().stream().noneMatch(p -> p.endsWith("unichat-sessions.json")), "nowhere in the account: " + cloud.files.keySet());
+        for (String p : cloud.files.keySet()) {
+            assertFalse(new String(cloud.files.get(p), StandardCharsets.ISO_8859_1).contains("valor-inventado"), "no value plain: " + p);
+        }
+        assertFalse(java.nio.file.Files.exists(kept), "and gone here");
+        for (String k : new String[] {SessionsPart.HERE, SessionsPart.BURIED, SessionsPart.BASE}) assertNull(desk.get(k), "forgotten: " + k);
+
+        assertEquals(Cloud.VaultState.NONE, desk.round().vault(), "today's plain round");
+        assertTrue(cloud.files.keySet().stream().noneMatch(p -> p.endsWith("unichat-sessions.json")), "which never sends them");
+        assertFalse(java.nio.file.Files.exists(kept));
+    }
+
+    @Test
+    void anotherComputerFindingTheVaultTurnedOffForgetsItsSessionsInThatRound() throws Exception {
+        VaultComputer desk = desk();
+        VaultComputer laptop = laptopOpen();
+        laptop.sessions = Map.of("twitter", java.util.List.of(new app.unichat.support.SharedSession("twitter", "1500",
+            java.time.Instant.EPOCH, false, Map.of("auth_token", "valor-inventado"))));
+        assertEquals(Cloud.VaultState.OPEN, desk.round().vault());
+        assertEquals(Cloud.VaultState.OPEN, laptop.round().vault());
+        Path kept = laptop.data.resolve(SessionsPart.FILE);
+        assertTrue(java.nio.file.Files.exists(kept));
+
+        desk.as(desk.cloud.vault()::turnOffVault);
+        assertEquals(Cloud.VaultState.NONE, laptop.round().vault(), "it finds the vault gone");
+        assertFalse(java.nio.file.Files.exists(kept), "and its sessions go in that same round");
+        assertNull(laptop.get(SessionsPart.HERE));
+    }
 }

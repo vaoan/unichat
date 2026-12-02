@@ -19,7 +19,7 @@ import java.io.File;
  * and exits; {@code -Dunichat.openChat=<id>} opens a chat first, {@code -Dunichat.info=true} the info panel,
  * {@code -Dunichat.openSpace=<id>} a server's channels,
  * {@code -Dunichat.openFolders=true} the list of folders, {@code -Dunichat.openFolder=<name>} inside one,
- * {@code -Dunichat.overlay=command|newchat|add|picker|folder|folderDelete|cloak|chatOptions|forward|select|delete|savedText[:none]|fixing|sendNote[:failed]|queue|older[:loading]|capture[:sheet]|olderChats[:run]|login:<net>|settings[:Page]} the command bar, connect-network sheet or settings,
+ * {@code -Dunichat.overlay=command|newchat|add|picker|folder|folderDelete|cloak|chatOptions|forward|select|delete|savedText[:none]|fixing|sendNote[:failed]|queue|older[:loading]|capture[:sheet]|kept|olderChats[:run]|recover|login:<net>|settings[:Page]} the command bar, connect-network sheet or settings,
  * {@code -Dunichat.network=<protocol id>} filters the inbox to one network, {@code -Dunichat.search=<text>} searches it.
  */
 final class SnapshotRun {
@@ -70,7 +70,9 @@ final class SnapshotRun {
                 // -Dunichat.uploadAs=PHOTO|DOCUMENT (-Dunichat.uploadAsDocument=true, as before, is DOCUMENT)
                 Boolean.getBoolean("unichat.uploadAsDocument") ? app.unichat.service.SendAs.DOCUMENT
                         : app.unichat.service.SendAs.valueOf(System.getProperty("unichat.uploadAs", "AS_IS")));
-        showOverlay(view, System.getProperty("unichat.overlay", ""));
+        String overlay = System.getProperty("unichat.overlay", "");
+        if (overlay.equals("kept")) showKept(view);
+        else showOverlay(view, overlay);
     }
 
     /** -Dunichat.overlay: the one sheet, window or dialog to show over the main view. */
@@ -80,6 +82,7 @@ final class SnapshotRun {
         else if (overlay.equals("add")) view.showAccounts();
         else if (overlay.startsWith("folder")) view.showFolderDialog(overlay.equals("folderDelete"));
         else if (overlay.equals("picker")) view.showAccounts().showPicker();
+        else if (overlay.equals("recover")) view.showAccounts().showRecover();
         else if (overlay.equals("cloak")) view.showProtectPhoto();
         else if (overlay.equals("chatOptions")) view.showChatOptions();
         else if (overlay.equals("forward") || overlay.equals("select")) view.showForwarding(overlay.equals("select"));
@@ -111,6 +114,20 @@ final class SnapshotRun {
             if (view.lookup(".older-chats-sheet .primary-button") instanceof javafx.scene.control.Button load) load.fire();
         });
         laidOut.play();
+    }
+
+    /** -Dunichat.overlay=kept: older texts another computer kept above the open chat, the list at its top (Home on it). */
+    private static void showKept(MainView view) {
+        if (!(view.lookup(".thread-pane") instanceof app.unichat.ui.timeline.ThreadPane t)) return;
+        t.kept().use(app.unichat.ui.timeline.KeptTexts.demo(), machine -> I18n.t("demo.kept.computer"));
+        PauseTransition drawn = new PauseTransition(Duration.millis(500)); // they come through the window's coalescer
+        drawn.setOnFinished(e -> {
+            if (!(view.lookup(".timeline") instanceof javafx.scene.control.ListView<?> list)) return;
+            list.requestFocus();
+            list.fireEvent(new javafx.scene.input.KeyEvent(javafx.scene.input.KeyEvent.KEY_PRESSED, "", "", javafx.scene.input.KeyCode.HOME,
+                    false, false, false, false));
+        });
+        drawn.play();
     }
 
     /** -Dunichat.overlay=login:<net>: that network's login; an unknown id shows no login. */

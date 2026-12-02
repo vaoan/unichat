@@ -21,15 +21,20 @@ import java.util.concurrent.atomic.AtomicInteger;
  */
 final class VaultComputer {
     /** What each computer holds of the settings. */
-    static final List<String> KEYS = List.of(CloudNames.DONE, CloudNames.KEPT, VaultNames.LEFT, "cloud.machine", VaultParts.ID, VaultParts.KEY, VaultParts.PRIVATE, VaultParts.DECLINED,
+    static final List<String> KEYS = List.of(CloudNames.DONE, CloudNames.KEPT, VaultNames.LEFT, "cloud.machine", VaultActions.NAME, VaultParts.ID, VaultParts.KEY, VaultParts.PRIVATE, VaultParts.DECLINED,
         "cloud.base.settings", "cloud.base.ai", "cloud.base.secrets", "cloud.base.pinned", "cloud.media", "cloud.settings", "cloud.lastVerify",
         "server.telegram.apiId", "server.telegram.apiHash", "gif.giphy.key", "cloud.dropboxAppKey", "cloud.pcloudClientId", "stt.command",
-        "ui.theme", VaultPeers.KEY, VaultActions.UNCONFIRMED, VaultMove.MOVED_AT, VaultMove.QUIET_SINCE, VaultMove.STRAYS_SEEN, VaultOff.KEY, VaultMove.RECORD, VaultParts.SEEN, VaultMove.KNOWN);
+        "ui.theme", VaultPeers.KEY, VaultActions.UNCONFIRMED, VaultMove.MOVED_AT, VaultMove.QUIET_SINCE, VaultMove.STRAYS_SEEN, VaultOff.KEY, VaultMove.RECORD, VaultParts.SEEN, VaultMove.KNOWN,
+        SessionsPart.HERE, SessionsPart.BURIED, SessionsPart.BASE);
 
     final Map<String, @Nullable String> values = new HashMap<>();
     final Path data;
     final Cloud cloud;
     final AtomicInteger pinnedAdopted = new AtomicInteger();
+    /** Each bridge's logins here, as {@code LocalServer.sharedSessions} would give them. */
+    volatile Map<String, List<app.unichat.support.SharedSession>> sessions = Map.of();
+    /** What the vault's sessions part handed on, each time. */
+    final List<List<app.unichat.support.SharedSession>> arrived = new java.util.concurrent.CopyOnWriteArrayList<>();
     /** Whether the account is still connected here: false, as disconnecting in Ajustes leaves it (no account). */
     volatile boolean connected = true;
 
@@ -41,15 +46,15 @@ final class VaultComputer {
         CloudAccount a = new CloudAccount(CloudAccount.Service.OTHER, account.url(), "u", "p");
         in(); // its machine id, which the texts are made with
         cloud = Cloud.create(() -> connected ? a : null, data, () -> null, b -> true, () -> { }, () -> List.of(photos),
-            new Cloud.Texts(data.resolve("texts"), p -> false, s -> { }),
-            new Cloud.Personal(this::pins, theirs -> {
+            new CloudInputs.Texts(data.resolve("texts"), p -> false, s -> { }),
+            new CloudInputs.Personal(this::pins, theirs -> {
                 pinnedAdopted.incrementAndGet();
                 try {
                     Files.write(data.resolve("pinned-messages.json"), theirs);
                 } catch (IOException e) {
                     throw new java.io.UncheckedIOException(e);
                 }
-            }, data.resolve("transcripts")));
+            }, data.resolve("transcripts"), List::of, () -> sessions, arrived::add));
         out();
     }
 

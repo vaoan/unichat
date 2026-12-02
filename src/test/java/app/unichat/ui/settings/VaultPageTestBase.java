@@ -5,7 +5,6 @@ import app.unichat.cloud.VaultFixture;
 import app.unichat.support.I18n;
 import app.unichat.ui.FxWait;
 import java.util.concurrent.ExecutionException;
-import edu.umd.cs.findbugs.annotations.SuppressFBWarnings;
 import javafx.application.Platform;
 import javafx.scene.Node;
 import javafx.scene.Parent;
@@ -110,7 +109,6 @@ abstract class VaultPageTestBase { // NOPMD: AbstractClassWithoutAbstractMethod,
         });
     }
 
-    @SuppressFBWarnings(value = "UWF_FIELD_NOT_INITIALIZED_IN_CONSTRUCTOR", justification = "set in @BeforeEach (or the JavaFX start) before any test uses it")
     protected Parent root() {
         return stage.getScene().getRoot();
     }
@@ -184,5 +182,25 @@ abstract class VaultPageTestBase { // NOPMD: AbstractClassWithoutAbstractMethod,
 
     protected Cloud.VaultState round() throws InterruptedException, ExecutionException {
         return account.cloud().syncNow().get().vault();
+    }
+
+    /** Tab pressed until the button saying {@code text} has the focus. */
+    protected void tabTo(String text) throws InterruptedException {
+        for (int i = 0; i < 40 && FxWait.fx(() -> !(root().getScene().getFocusOwner() instanceof ButtonBase b && text.equals(b.getText()))); i++) {
+            press(javafx.scene.input.KeyCode.TAB);
+        }
+        org.junit.jupiter.api.Assertions.assertTrue(FxWait.fx(() -> root().getScene().getFocusOwner() instanceof ButtonBase b && text.equals(b.getText())), "Tab reaches " + text);
+    }
+
+    /** {@code key} pressed and let go where the focus is, as the keyboard does. */
+    protected void press(javafx.scene.input.KeyCode key) throws InterruptedException {
+        for (var type : List.of(javafx.scene.input.KeyEvent.KEY_PRESSED, javafx.scene.input.KeyEvent.KEY_RELEASED)) {
+            FxWait.onFx(() -> {
+                Node focused = root().getScene().getFocusOwner();
+                Node target = focused != null ? focused : root();
+                javafx.event.Event.fireEvent(target, new javafx.scene.input.KeyEvent(type, "", "", key, false, false, false, false));
+            });
+        }
+        FxWait.settled();
     }
 }

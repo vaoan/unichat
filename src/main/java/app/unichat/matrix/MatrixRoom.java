@@ -3,6 +3,7 @@ package app.unichat.matrix;
 import app.unichat.model.Chat;
 import app.unichat.model.Member;
 import app.unichat.model.Message;
+import app.unichat.service.ChatKeys;
 import com.fasterxml.jackson.databind.JsonNode;
 import org.jspecify.annotations.Nullable;
 
@@ -46,6 +47,8 @@ final class MatrixRoom {
     boolean space;
     /** {@code channel.id} of m.bridge ("__personal…" marks the bridge's folder space). */
     @Nullable String bridgeChannelId;
+    /** {@code channel.fi.mau.receiver} of m.bridge: the login a split portal belongs to, or null. */
+    @Nullable String bridgeReceiver;
     /** m.room.create was sent by a bridge bot. */
     boolean createdByBridge;
     /** m.space.child state: child room id → its order ("" when none), in arrival order. */
@@ -66,6 +69,14 @@ final class MatrixRoom {
      * {@code prev_batch} points back into what's already here, so it no longer refills {@link #prevBatch}.
      */
     boolean atStart;
+
+    /**
+     * The chat's kept texts take the key its bridge state gives ({@link ChatKeys#texts}), the same on every server:
+     * autosave moves what it kept under the room id there.
+     */
+    void keyTexts() {
+        chat.setTextKey(ChatKeys.texts(bridgeProtocol, bridgeChannelId, bridgeReceiver, id));
+    }
 
     /** History goes on while the server gave a point to read back from ({@code prev_batch}, then each page's {@code end}). */
     boolean hasOlder() { return prevBatch != null && !atStart; }

@@ -51,6 +51,10 @@ final class TextKeeping {
     private final java.util.concurrent.atomic.AtomicBoolean sendDue = new java.util.concurrent.atomic.AtomicBoolean();
     /** Chats whose copy failed and was told: told again only after it worked. Worker only. */
     private final Set<String> failing = new HashSet<>();
+    /** By chat, the portable key its files were moved to since start ({@link #textId}). Worker only. */
+    private final java.util.Map<String, String> moved = new java.util.HashMap<>();
+    /** A look through every chat's key ({@link #moveKnown}) is queued: the chat list changes often, one is enough. */
+    private final java.util.concurrent.atomic.AtomicBoolean moveDue = new java.util.concurrent.atomic.AtomicBoolean();
     private volatile Runnable written = () -> { };
     /**
      * What the person wrote before the AI corrected it (it never went out), oldest first: the first version of the
@@ -136,7 +140,9 @@ final class TextKeeping {
 
     /** The other computers' files of these chats (their keys) changed: their readable copies are made again. */
     void arrived(Set<String> keys) {
-        for (Chat c : chats.chats()) if (keys.contains(TextLog.key(c.id())) && Wanted.of(prefs, c.id()).texts()) copySoon(c.id());
+        for (Chat c : chats.chats()) {
+            if (keys.contains(TextLog.key(TextLog.textId(c))) && Wanted.of(prefs, c.id()).texts()) copySoon(c.id());
+        }
     }
 
     /**
@@ -154,11 +160,38 @@ final class TextKeeping {
         return CompletableFuture.allOf(fresh).handle((_, _) -> null).completeOnTimeout(null, fetchWait.toMillis(), TimeUnit.MILLISECONDS)
                 .thenApplyAsync(x -> {
                     try {
-                        return log.versions(m.chatId(), m.id());
+                        return log.versions(textId(m.chatId()), m.id());
                     } catch (IOException e) {
                         throw new java.io.UncheckedIOException(e);
                     }
                 }, worker);
+    }
+
+    /**
+     * What every computer kept of {@code chat} that was sent before {@code before}: each message's latest version, oldest
+     * first, where it came from; never what was only written (it never went out), and a message kept by two computers
+     * (an id of each server's) once. Read on the texts thread.
+     */
+    CompletableFuture<List<KeptLine>> olderThan(Chat chat, Instant before) {
+        return CompletableFuture.supplyAsync(() -> {
+            try {
+                return older(log.lines(TextLog.textId(chat)), before);
+            } catch (IOException e) {
+                throw new java.io.UncheckedIOException(e);
+            }
+        }, worker);
+    }
+
+    /** Of {@code lines} ({@link TextLog#lines}), each message's latest version sent before {@code before}, as said. */
+    static List<KeptLine> older(List<KeptLine> lines, Instant before) {
+        java.util.Map<String, KeptLine> latest = new java.util.LinkedHashMap<>();
+        for (KeptLine l : lines) {
+            if (l.text().at().isBefore(before) && !l.text().written()) latest.put(l.text().id(), l); // later versions come later
+        }
+        // The same message on two servers has two ids: sent at the same moment saying the same, it's one.
+        java.util.Map<String, KeptLine> once = new java.util.LinkedHashMap<>();
+        for (KeptLine l : latest.values()) once.putIfAbsent(l.text().at() + "\n" + l.text().text(), l);
+        return once.values().stream().sorted(java.util.Comparator.comparing(l -> l.text().at())).toList();
     }
 
     /**
@@ -171,18 +204,60 @@ final class TextKeeping {
 
     private void keep(String chatId, List<SavedText> said) {
         try {
-            if (!log.record(chatId, said)) return;
+            if (!log.record(textId(chatId), said)) return;
             failing.remove(chatId);
             copySoon(chatId);
-            if (sendDue.compareAndSet(false, true)) {
-                var _ = worker.schedule(() -> {
-                    sendDue.set(false);
-                    written.run();
-                }, settle.toMillis(), TimeUnit.MILLISECONDS);
-            }
+            sendSoon();
         } catch (IOException e) {
             tellFailed(chatId, e, AutoSave.textsDir());
         }
+    }
+
+    /** What was kept here goes up after {@code settle}: once for everything until then. */
+    private void sendSoon() {
+        if (sendDue.compareAndSet(false, true)) {
+            var _ = worker.schedule(() -> {
+                sendDue.set(false);
+                written.run();
+            }, settle.toMillis(), TimeUnit.MILLISECONDS);
+        }
+    }
+
+    /**
+     * Every chat whose portable key is known moves its files to it now, not at its next message: the person's other
+     * computer is waiting for them under that name. Called as the chat list changes (the keys come with the sync).
+     */
+    void moveKnown() {
+        if (!moveDue.compareAndSet(false, true)) return;
+        worker.execute(() -> {
+            moveDue.set(false);
+            for (Chat c : chats.chats()) {
+                if (c.textKey() != null && Wanted.of(prefs, c.id()).texts()) textId(c.id()); // once: it knows what moved
+            }
+        });
+    }
+
+    /**
+     * The id {@code chatId}'s texts are kept under ({@link TextLog#textId}). The first time it's a portable key (or
+     * another one), this computer's files move there ({@link TextLog#moveTo}), go up and remake the readable copy: the
+     * other computers then find them under a name they know. A move that fails is logged and tried again later; it
+     * never stops keeping. Worker only.
+     */
+    private String textId(String chatId) {
+        Chat chat = chats.chat(chatId);
+        String id = chat == null ? chatId : TextLog.textId(chat);
+        if (id.equals(chatId) || id.equals(moved.get(chatId))) return id;
+        try {
+            if (log.moveTo(chatId, id)) {
+                copySoon(chatId); // its readable copy takes the new name
+                sendSoon();
+            }
+            moved.put(chatId, id); // only once moved: a move that failed is tried again
+        } catch (IOException e) {
+            System.err.println("Auto-save: the texts of " + chatId + " not moved to their portable key yet: "
+                    + e.getClass().getSimpleName() + ": " + e.getMessage());
+        }
+        return id;
     }
 
     private void copySoon(String chatId) {
@@ -194,7 +269,7 @@ final class TextKeeping {
         Chat chat = chats.chat(chatId);
         if (chat == null) return;
         try {
-            TextCopy.write(chat, log.merged(chatId));
+            TextCopy.write(chat, log.merged(textId(chatId)));
             failing.remove(chatId);
         } catch (IOException e) {
             tellFailed(chatId, e, SaveFolders.of(chat));

@@ -3,6 +3,7 @@ package app.unichat.ui;
 import app.unichat.support.I18n;
 import org.jspecify.annotations.Nullable;
 
+import java.time.Duration;
 import java.time.Instant;
 import java.time.LocalDate;
 import java.time.ZoneId;
@@ -17,6 +18,15 @@ public final class Formats {
 
     private static final DateTimeFormatter TIME = DateTimeFormatter.ofPattern("HH:mm", Locale.ROOT);
     private static final DateTimeFormatter SHORT_DATE = DateTimeFormatter.ofPattern("d/M/yy", Locale.ROOT);
+
+    /** How long ago {@code t} was, in words: "justo ahora", "hace 5 minutos", "hace 2 horas", "hace 3 días". */
+    public static String ago(Instant t, Instant now) {
+        long minutes = Math.max(0, Duration.between(t, now).toMinutes());
+        if (minutes < 1) return I18n.t("formats.ago.now");
+        if (minutes < 60) return I18n.n("formats.ago.minutes", minutes);
+        if (minutes < 24 * 60) return I18n.n("formats.ago.hours", minutes / 60);
+        return I18n.n("formats.ago.days", minutes / (24 * 60));
+    }
 
     public static String time(Instant t, ZoneId zone) {
         return TIME.format(t.atZone(zone));

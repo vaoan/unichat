@@ -389,11 +389,17 @@ final class Vault {
      * {@code publicKey} (its own, from its private key) sealed with {@code vk}.
      */
     static void rewrap(Storage s, Info vault, VaultSlot own, byte[] slotKey, byte[] vk, byte @Nullable [] publicKey) throws IOException {
+        rewrap(s, vault, own, slotKey, vk, publicKey, own.label());
+    }
+
+    /** The same, under {@code label} (this computer renamed). */
+    static void rewrap(Storage s, Info vault, VaultSlot own, byte[] slotKey, byte[] vk, byte @Nullable [] publicKey, String label)
+        throws IOException {
         if (publicKey == null) throw new IOException(I18n.t("cloud.error.vaultNotOpen"));
         ObjectNode params = own.params().deepCopy();
         params.remove(VaultNext.NEXT);
         VaultNext.bind(params, vk, vault.id(), own.id(), publicKey);
-        write(s, VaultSlot.wrap(vault.id(), own.id(), VaultSlot.Method.COMPUTER, own.label(), vault.generation(), slotKey, params, vk),
+        write(s, VaultSlot.wrap(vault.id(), own.id(), VaultSlot.Method.COMPUTER, label, vault.generation(), slotKey, params, vk),
             new ArrayList<>());
     }
 

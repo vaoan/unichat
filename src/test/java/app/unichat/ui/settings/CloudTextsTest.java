@@ -2,6 +2,7 @@ package app.unichat.ui.settings;
 
 import app.unichat.ui.Formats;
 import app.unichat.cloud.Cloud;
+import app.unichat.support.I18n;
 import org.junit.jupiter.api.Test;
 import org.jspecify.annotations.Nullable;
 
@@ -16,7 +17,7 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 class CloudTextsTest {
     private static final Instant NOW = Instant.parse("2026-11-10T12:00:00Z");
     /** What the cloud says when nothing moves ({@code Cloud.Moving.NONE}). */
-    private static final Cloud.Moving NOTHING_MOVING = new Cloud.Moving(0, null, java.util.Map.of());
+    private static final Cloud.Moving NOTHING_MOVING = new Cloud.Moving(0, null, java.util.Map.of(), List.of());
 
     private static Cloud.Status uploading(int done, int total, long sent, long size, long speed) {
         return new Cloud.Status(true, NOW, null, 5, 9, new Cloud.Activity(Cloud.Step.UPLOADING, done, total, "foto.jpg", sent, size, speed),
@@ -87,10 +88,10 @@ class CloudTextsTest {
 
     @Test
     void whatMovedInAndWhoStillSendsPlainByName() {
-        Cloud.Moving moving = new Cloud.Moving(4, NOW.minusSeconds(180), new java.util.LinkedHashMap<>(java.util.Map.of("m1", "Viejo")));
+        Cloud.Moving moving = new Cloud.Moving(4, NOW.minusSeconds(180), new java.util.LinkedHashMap<>(java.util.Map.of("m1", "Viejo")), List.of());
         assertEquals(List.of("4 archivos pasaron a la bóveda (hace 3 min)", "Viejo usa una versión sin bóveda: actualízalo."),
                 CloudTexts.vaultLines(vault(Cloud.VaultState.OPEN, moving, null), NOW));
-        Cloud.Moving unnamed = new Cloud.Moving(0, null, java.util.Map.of("m2", ""));
+        Cloud.Moving unnamed = new Cloud.Moving(0, null, java.util.Map.of("m2", ""), List.of());
         assertEquals(List.of("Un equipo sin nombre usa una versión sin bóveda: actualízalo."),
                 CloudTexts.vaultLines(vault(Cloud.VaultState.OPEN, unnamed, null), NOW));
     }
@@ -98,7 +99,7 @@ class CloudTextsTest {
     @Test
     void partsThatDidntOpenAreNamedAsThePersonKnowsThem() {
         Cloud.Notice n = new Cloud.Notice(List.of(Cloud.Part.SECRETS), List.of(Cloud.Part.TRANSCRIPTS, Cloud.Part.PINNED),
-                java.util.Map.of("m1", "Portátil"));
+                java.util.Map.of("m1", "Portátil"), java.util.Map.of());
         List<String> lines = CloudTexts.vaultLines(vault(Cloud.VaultState.OPEN, null, n), NOW);
         assertEquals(3, lines.size(), lines.toString());
         assertTrue(lines.get(0).contains("tus llaves") && lines.get(0).contains("subió la de este equipo"), lines.get(0));
@@ -107,9 +108,29 @@ class CloudTextsTest {
     }
 
     @Test
+    void aFilePutInPlainThatOnlyTheVaultCarriesCanBeDeleted() {
+        Cloud.Moving moving = new Cloud.Moving(0, null, java.util.Map.of(), List.of("Unichat/Settings/unichat-sessions.json"));
+        assertEquals(List.of("Unichat/Settings/unichat-sessions.json está sin cifrar en tu almacenamiento, fuera de la bóveda: "
+                + "Unichat no lo usa y puedes borrarlo allí."), CloudTexts.vaultLines(vault(Cloud.VaultState.OPEN, moving, null), NOW));
+    }
+
+    @Test
+    void theSessionsPartIsNamedAsThePersonKnowsIt() {
+        Cloud.Notice n = new Cloud.Notice(List.of(), List.of(Cloud.Part.SESSIONS), java.util.Map.of(), java.util.Map.of());
+        List<String> lines = CloudTexts.vaultLines(vault(Cloud.VaultState.OPEN, null, n), NOW);
+        assertTrue(lines.get(0).contains("los inicios de sesión de las redes"), lines.get(0));
+    }
+
+    @Test
+    void aComputersFileThatDidntOpenIsNamed() {
+        Cloud.Notice n = new Cloud.Notice(List.of(), List.of(), java.util.Map.of(), java.util.Map.of("m1", "Portátil"));
+        assertEquals(List.of(I18n.t("settings.vault.line.computerDamaged", "Portátil")), CloudTexts.vaultLines(vault(Cloud.VaultState.OPEN, null, n), NOW));
+    }
+
+    @Test
     void aComputersNameFromTheAccountIsShownAsOnePlainLine() {
         String nasty = "Viejo\nfalso\u202Etxt\u200F\u200B.exe" + "z".repeat(200);
-        Cloud.Moving moving = new Cloud.Moving(0, null, java.util.Map.of("m1", nasty));
+        Cloud.Moving moving = new Cloud.Moving(0, null, java.util.Map.of("m1", nasty), List.of());
         List<String> lines = CloudTexts.vaultLines(vault(Cloud.VaultState.OPEN, moving, null), NOW);
         assertEquals(1, lines.size());
         String line = lines.get(0);
@@ -118,5 +139,21 @@ class CloudTextsTest {
         assertTrue(!line.contains("\n") && !line.contains("\u202E"), "no line break nor text turned around");
         assertTrue(line.length() < 120, "not 200 characters of it: " + line.length());
         assertTrue(CloudTexts.menuLines(vault(Cloud.VaultState.OPEN, moving, null), NOW).contains(line), "the tray says it the same, cleaned");
+    }
+
+    /** "Recuperar desde la nube" ticks only what opened: a part of the vault that didn't (left, or replaced by this computer's) is marked. */
+    @Test
+    void whatCameFromTheVaultMarksWhatDidntOpen() {
+        Cloud.Notice n = new Cloud.Notice(List.of(Cloud.Part.PINNED), List.of(Cloud.Part.SESSIONS, Cloud.Part.AI),
+                java.util.Map.of("m", "Portátil"), java.util.Map.of());
+        assertEquals(List.of(new CloudTexts.Came("settings", true), new CloudTexts.Came("ai", false), new CloudTexts.Came("texts", false),
+                new CloudTexts.Came("secrets", true), new CloudTexts.Came("pinned", false), new CloudTexts.Came("transcripts", true),
+                new CloudTexts.Came("sessions", false)), CloudTexts.came(true, false, false, n));
+        assertTrue(CloudTexts.came(true, false, false, null).stream().allMatch(CloudTexts.Came::opened), "nothing said: all came");
+        assertEquals(List.of(new CloudTexts.Came("settings", true), new CloudTexts.Came("ai", true)), CloudTexts.came(false, true, false, null),
+                "without a vault, what its switches send plain");
+        assertEquals("✗ Sesiones de tus redes por cookies o token: no se pudo abrir en la bóveda",
+                CloudTexts.cameLine(new CloudTexts.Came("sessions", false)));
+        assertEquals("✓ Mensajes fijados", CloudTexts.cameLine(new CloudTexts.Came("pinned", true)));
     }
 }

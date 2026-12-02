@@ -1,0 +1,59 @@
+package app.unichat.service;
+
+import app.unichat.login.BridgeLogin;
+import app.unichat.model.Network;
+import app.unichat.support.SharedSession;
+import org.jspecify.annotations.Nullable;
+
+import java.util.List;
+import java.util.concurrent.CompletableFuture;
+import java.util.concurrent.CopyOnWriteArrayList;
+
+/**
+ * The demo with a bridge's access: no login API, and the shared sign-ins a test gives it ({@link #outcomes}); each batch
+ * handed to {@link #signInShared} kept in {@link #asked} and answered with {@link #answer}; each PIN typed kept in
+ * {@link #pins} ("network account pin") and answered signed in, each PIN given up in {@link #cancelled}.
+ */
+public class BridgeDemo extends MockChatService implements BridgeAccess {
+    public final List<List<SharedSession>> asked = new CopyOnWriteArrayList<>();
+    public final List<String> pins = new CopyOnWriteArrayList<>();
+    public final List<String> cancelled = new CopyOnWriteArrayList<>();
+    public volatile List<SignInOutcome> outcomes = List.of();
+    public volatile List<SignInOutcome> answer = List.of();
+
+    @Override public @Nullable BridgeLogin bridgeLogin(Network n) { return null; }
+    @Override public void prepareBridge(Network n) throws Exception {
+        // nothing to prepare in the demo
+    }
+    @Override public void loginFinished(Network n) {
+        // nothing to read again in the demo
+    }
+    @Override public CompletableFuture<List<DiscordGuild>> discordGuilds() { return CompletableFuture.completedFuture(List.of()); }
+    @Override public CompletableFuture<Void> setDiscordGuildBridged(String guildId, boolean bridged) { return CompletableFuture.completedFuture(null); }
+
+    @Override
+    public SignsInShared sharedSignIn() {
+        return new SignsInShared() {
+            @Override
+            public CompletableFuture<List<SignInOutcome>> signIn(List<SharedSession> sessions) {
+                asked.add(List.copyOf(sessions));
+                return CompletableFuture.completedFuture(answer);
+            }
+
+            @Override
+            public List<SignInOutcome> outcomes() { return outcomes; }
+
+            @Override
+            public CompletableFuture<SignInOutcome> submitPin(Network network, String account, String pin) {
+                pins.add(network + " " + account + " " + pin);
+                return CompletableFuture.completedFuture(new SignInOutcome(network, account, SignInOutcome.State.SIGNED_IN, null));
+            }
+
+            @Override
+            public CompletableFuture<SignInOutcome> cancelPin(Network network, String account) {
+                cancelled.add(network + " " + account);
+                return CompletableFuture.completedFuture(new SignInOutcome(network, account, SignInOutcome.State.FAILED, null));
+            }
+        };
+    }
+}

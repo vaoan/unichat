@@ -269,10 +269,11 @@ public final class UnichatApp extends Application {
             cloud = app.unichat.cloud.Cloud.create(Settings.dataDir(), svc::preferencesJson, svc::adoptPreferences,
                     () -> Platform.runLater(window::settingsSynced),
                     () -> app.unichat.autosave.AutoSave.of(svc).folders(),
-                    new app.unichat.cloud.Cloud.Texts(app.unichat.autosave.AutoSave.textsDir(), app.unichat.autosave.AutoSave::isTextCopy,
+                    new app.unichat.cloud.CloudInputs.Texts(app.unichat.autosave.AutoSave.textsDir(), app.unichat.autosave.AutoSave::isTextCopy,
                             app.unichat.autosave.AutoSave.of(svc)::textsArrived),
-                    new app.unichat.cloud.Cloud.Personal(app.unichat.service.PinnedMessages.get()::json,
-                            app.unichat.service.PinnedMessages.get()::adopt, Settings.get().dir().resolve("transcripts")));
+                    new app.unichat.cloud.CloudInputs.Personal(app.unichat.service.PinnedMessages.get()::json,
+                            app.unichat.service.PinnedMessages.get()::adopt, Settings.get().dir().resolve("transcripts"), () -> signedHere(svc),
+                            UnichatApp::sharedSessions, signInFrom(svc, new SignInTold(this::toast, notifier::sharedSignIn))));
             app.unichat.cloud.Cloud c = cloud;
             // What a chat says goes up as soon as it's kept, and looking at a deleted message asks the other computers first.
             app.unichat.autosave.AutoSave.of(svc).setTextSync(() -> { var _ = c.textsNow(); }, c::textsNow);
@@ -448,5 +449,40 @@ public final class UnichatApp extends Application {
                 System.exit(0); // NOPMD: DoNotTerminateVM, quitting the app
             });
         });
+    }
+
+    /** What the vault carries, handed to a service that signs in through bridges (the demo has none); each end told. */
+    static java.util.function.Consumer<java.util.List<app.unichat.support.SharedSession>> signInFrom(ChatService svc,
+            java.util.function.Consumer<app.unichat.service.SignInOutcome> ended) {
+        return sessions -> {
+            if (!(svc instanceof app.unichat.service.BridgeAccess b)) return;
+            // One by one, so each is told as it ends (the service signs them in one at a time, in this order).
+            for (app.unichat.support.SharedSession s : sessions) {
+                var _ = b.signInShared(java.util.List.of(s)).thenAccept(outcomes -> outcomes.forEach(ended));
+            }
+        };
+    }
+
+    /** A line in the window's toast, when there's a view to show it. Any thread. */
+    private void toast(String line) {
+        Platform.runLater(() -> {
+            MainView v = window.view();
+            if (v != null) v.toast(line);
+        });
+    }
+
+    /**
+     * Each cookie/token bridge's logins on this computer's own server, for the vault's sessions; none without one (a
+     * bridge left out is never read as signed out).
+     */
+    private static java.util.Map<String, java.util.List<app.unichat.support.SharedSession>> sharedSessions() {
+        LocalServer local = Settings.get().localServer() ? LocalServer.get() : null;
+        return local == null ? java.util.Map.of() : local.sharedSessions();
+    }
+
+    /** What is signed in on this computer, for its file in the vault: each account's network, its name here, and whether it works. */
+    private static java.util.List<app.unichat.cloud.Computer.Signed> signedHere(ChatService svc) {
+        return svc.accounts().stream().map(a -> new app.unichat.cloud.Computer.Signed(a.network().protocolId(),
+                app.unichat.ui.chats.Accounts.name(a), a.status() == app.unichat.model.AccountStatus.CONNECTED)).toList();
     }
 }

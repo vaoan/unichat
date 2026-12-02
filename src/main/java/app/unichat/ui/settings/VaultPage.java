@@ -198,6 +198,8 @@ final class VaultPage {
     private void drawOpen(VaultView v) {
         List<Node> rows = new ArrayList<>();
         rows.add(line(I18n.t("settings.vault.open")));
+        v.computers().stream().filter(VaultView.Computer::here).findFirst()
+            .ifPresent(c -> rows.add(new ComputerNameRow(cloud, c.label(), this::reload)));
         if (v.codeUnconfirmed()) rows.add(actions(KeyChangeFlow.warning(I18n.t("settings.vault.code.notKept")))); // "Hacer un código nuevo" is with the ways in
         rows.add(ways(v));
         rows.add(computers(v));

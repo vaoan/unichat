@@ -1,6 +1,7 @@
 package app.unichat.cloud;
 
 import app.unichat.settings.Settings;
+import app.unichat.support.I18n;
 import app.unichat.support.PathParts;
 import org.jspecify.annotations.Nullable;
 
@@ -49,13 +50,19 @@ final class VaultParts {
 
     private final List<SyncedPart> parts;
     private final MergedPart transcripts;
+    private final Computers computers;
+    private final SessionsPart sessions;
 
     /**
-     * @param pins the pinned messages as {@code pinned-messages.json} holds them
-     * @param adoptPins takes another computer's in their place, at once
-     * @param transcripts the transcripts' folder
+     * @param personal what only the vault carries, as the app hands it
+     * @param dataDir this computer's data folder, where the sessions it holds are kept ({@link SessionsPart#FILE})
      */
-    VaultParts(Supplier<byte[]> pins, Consumer<byte[]> adoptPins, Path transcripts) {
+    VaultParts(CloudInputs.Personal personal, Path dataDir) {
+        Supplier<byte[]> pins = personal.pins();
+        Consumer<byte[]> adoptPins = personal.adoptPins();
+        Path folder = personal.transcripts();
+        this.computers = new Computers(personal.signedHere());
+        this.sessions = new SessionsPart(dataDir.resolve(SessionsPart.FILE), personal.sessions(), personal.sessionsArrived());
         // Merged: a key only this computer had stays, and goes up next round.
         SyncedPart secrets = SyncedPart.merged(SECRETS_FILE, "secrets",
             now -> Bundle.of(Cloud.machine(), now, Settings.get().vaultSecrets(), null),
@@ -63,27 +70,57 @@ final class VaultParts {
         SyncedPart pinned = new SyncedPart(PINNED_FILE, "pinned",
             now -> Bundle.of(Cloud.machine(), now, Map.of(PINNED, new String(pins.get(), StandardCharsets.UTF_8)), null),
             theirs -> adoptPins.accept(theirs.settings().getOrDefault(PINNED, "").getBytes(StandardCharsets.UTF_8)));
-        this.parts = List.of(secrets, pinned);
-        this.transcripts = new MergedPart(TRANSCRIPTS_FILE, () -> transcriptsIn(transcripts), name -> Cloud.read(transcripts.resolve(name)),
+        this.parts = List.of(secrets, pinned, sessions.part());
+        this.transcripts = new MergedPart(TRANSCRIPTS_FILE, () -> transcriptsIn(folder), name -> Cloud.read(folder.resolve(name)),
             theirs -> theirs.forEach((name, text) -> {
-                if (TRANSCRIPT.matcher(name).matches() && !Files.exists(transcripts.resolve(name))) Cloud.write(transcripts.resolve(name), text);
+                if (TRANSCRIPT.matcher(name).matches() && !Files.exists(folder.resolve(name))) Cloud.write(folder.resolve(name), text);
             }));
     }
 
-    /** One round of the vault's own parts, over the vault. */
-    void sync(Storage sealed, Instant now) throws IOException {
+    /** One round of the vault's own parts, over the vault ({@code plain}: the account itself, for its computers). */
+    void sync(Storage sealed, Storage plain, Instant now) throws IOException {
         for (SyncedPart p : parts) p.sync(sealed, now);
         transcripts.sync(sealed);
+        computers.sync(sealed, plain, now);
+        sessions.roundDone();
     }
+
+    /**
+     * Without a hold on the vault here (turned off, gone, forgotten here, disconnected), the sessions this computer kept
+     * of it go too. Never throws: a file that won't go is tried again next time.
+     */
+    void unlessHeld() {
+        if (Settings.get().getString(ID) == null) forgetSessions();
+    }
+
+    /**
+     * This computer found removed from the vault ({@link Cloud.VaultState#REMOVED}): the sessions it kept of it go, while
+     * the vault's id stays (a way in may let it back). Never throws.
+     */
+    void removedHere() {
+        forgetSessions();
+    }
+
+    private void forgetSessions() {
+        try {
+            sessions.forget();
+        } catch (RuntimeException e) {
+            System.err.println("Cloud: the sessions kept here: " + e.getClass().getSimpleName()); // never what they hold
+        }
+    }
+
+    /** Each computer's file, as the last open round read them. */
+    Computers computers() { return computers; }
 
     void unseen() {
         parts.forEach(SyncedPart::unseen);
         transcripts.unseen();
+        computers.unseen();
     }
 
     /** Whether the file at {@code path} holding {@code plain} is one of these parts as this computer sent or agreed on it. */
     boolean sentHere(String path, byte[] plain) {
-        return parts.stream().anyMatch(p -> p.holds(path, plain)) || transcripts.holds(path, plain);
+        return parts.stream().anyMatch(p -> p.holds(path, plain)) || transcripts.holds(path, plain) || computers.holds(path, plain);
     }
 
     /** The transcripts' names here, each one of ours. */
@@ -273,6 +310,27 @@ final class VaultParts {
             Vault.rewrap(plain, info, slot, slotKey, vk, own);
         } catch (IOException e) {
             // Put back next round.
+        }
+    }
+
+    /** This computer's slot written again under {@code label}, with the same key: only its name in the vault changes. */
+    static void relabel(Storage plain, Vault.Info info, byte[] vk, String label) throws IOException {
+        Settings s = Settings.get();
+        VaultSlot own = Vault.slot(plain, info, Cloud.machine());
+        String key = s.getString(KEY);
+        if (own == null || own.method() != VaultSlot.Method.COMPUTER || key == null) {
+            throw new IOException(I18n.t("cloud.error.vaultNotOpen"));
+        }
+        byte[] slotKey;
+        try {
+            slotKey = Base64.getDecoder().decode(key);
+        } catch (IllegalArgumentException e) {
+            throw new IOException(I18n.t("cloud.error.vaultNotOpen"), e);
+        }
+        try {
+            Vault.rewrap(plain, info, own, slotKey, vk, ownPublicKey(s), label);
+        } finally {
+            Arrays.fill(slotKey, (byte) 0);
         }
     }
 

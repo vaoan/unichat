@@ -2,6 +2,7 @@ package app.unichat.service;
 
 import app.unichat.login.BridgeLogin;
 import app.unichat.model.Network;
+import app.unichat.support.SharedSession;
 import org.jspecify.annotations.Nullable;
 
 import java.util.List;
@@ -32,4 +33,21 @@ public interface BridgeAccess {
      * --entire}: that would create a room for every channel of the server at once.
      */
     CompletableFuture<Void> setDiscordGuildBridged(String guildId, boolean bridged);
+
+    /** What signs in by itself, through each bridge's own login, the accounts the vault carries and this computer lacks. */
+    SignsInShared sharedSignIn();
+
+    /**
+     * Signs in by itself every cookie/token account of {@code sessions} (what the vault carries) that this computer lacks;
+     * one at a time, after any asked before. Completes with how each one tried ended; an account already here, a device
+     * network or Google Messages is left alone and not in it.
+     */
+    default CompletableFuture<List<SignInOutcome>> signInShared(List<SharedSession> sessions) {
+        return sharedSignIn().signIn(sessions);
+    }
+
+    /** The latest outcome of each account signed in by itself in this session; {@code accountsChanged} is told on each change. */
+    default List<SignInOutcome> sharedSignIns() {
+        return sharedSignIn().outcomes();
+    }
 }

@@ -26,4 +26,28 @@ public final class Nodes {
         javafx.scene.Scene scene = n.getScene();
         return scene == null ? null : scene.getWindow();
     }
+
+    /** A button Enter fires too, as Space does, while it has the focus (JavaFX gives Enter only to a default button). */
+    public static void enterFires(javafx.scene.control.ButtonBase b) {
+        b.addEventHandler(javafx.scene.input.KeyEvent.KEY_PRESSED, e -> {
+            if (e.getCode() == javafx.scene.input.KeyCode.ENTER) {
+                b.fire();
+                e.consume();
+            }
+        });
+    }
+
+    /**
+     * A row's secondary button ({@code accessible}: what a screen reader says; {@code action}: null when set later) that
+     * Enter fires too and is never narrower than its text.
+     */
+    public static javafx.scene.control.Button secondaryButton(String label, String accessible, @Nullable Runnable action) {
+        javafx.scene.control.Button b = new javafx.scene.control.Button(label);
+        b.getStyleClass().add("secondary-button");
+        b.setMinWidth(javafx.scene.layout.Region.USE_PREF_SIZE);
+        b.setAccessibleText(accessible);
+        if (action != null) b.setOnAction(e -> action.run());
+        enterFires(b);
+        return b;
+    }
 }

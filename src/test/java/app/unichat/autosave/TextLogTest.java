@@ -8,6 +8,7 @@ import app.unichat.support.PathParts;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
 
+import java.io.IOException;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
@@ -106,9 +107,122 @@ class TextLogTest {
     }
 
     @Test
-    void theKeyIsTheSameOnEveryComputerAndSaysNothingOfTheChat() {
-        assertEquals(TextLog.key(CHAT), TextLog.key(CHAT));
-        assertTrue(TextLog.key(CHAT).matches("[0-9a-f]{12}"), TextLog.key(CHAT));
-        assertNotEquals(TextLog.key("!otro:demo"), TextLog.key(CHAT));
+    void theKeyIsTheSameOnEveryServerAndSaysNothingOfTheChat() {
+        String key = TextLog.key("discord:123");
+        assertEquals(key, TextLog.key("discord:123"));
+        assertTrue(key.matches("[0-9a-f]{12}"), key);
+        assertFalse(key.contains("discord") || key.contains("123"), key);
+        assertNotEquals(TextLog.key("discord:124"), key);
+    }
+
+    private static final String PORTABLE = "discord:123";
+
+    /** Writes {@code lines} as {@code chatId}'s file of {@code month} in {@code folder}. */
+    private Path file(String folder, String chatId, String month, String... lines) throws IOException {
+        Path f = Files.createDirectories(dir.resolve(folder)).resolve(TextLog.key(chatId) + " " + month + ".jsonl");
+        Files.writeString(f, String.join("\n", lines) + "\n", StandardCharsets.UTF_8);
+        return f;
+    }
+
+    private String line(String id, String body) {
+        return seen(text(id, body)).json();
+    }
+
+    private List<String> filesHere() throws IOException {
+        try (var files = Files.list(dir.resolve(TextLog.HERE))) {
+            return files.map(PathParts::name).sorted().toList();
+        }
+    }
+
+    @Test
+    void filesUnderTheRoomsKeyMoveToThePortableOne() throws Exception {
+        file(TextLog.HERE, CHAT, "2026-10", line("$1", "octubre"));
+        file(TextLog.HERE, CHAT, "2026-11", line("$2", "noviembre"), line("$3", "más"));
+        TextLog log = log();
+        assertFalse(log.record(PORTABLE, List.of()), "what it wrote under the portable key: read now, none yet");
+        assertTrue(log.rekey(CHAT, PORTABLE));
+        assertEquals(List.of("$1", "$2", "$3"), log.merged(PORTABLE).stream().map(SavedText::id).toList());
+        assertEquals(List.of(TextLog.key(PORTABLE) + " 2026-10.jsonl", TextLog.key(PORTABLE) + " 2026-11.jsonl"), filesHere(),
+                "nothing left under the room's key");
+        assertFalse(log.record(PORTABLE, List.of(seen(text("$2", "noviembre")))), "what was moved is known as written");
+    }
+
+    @Test
+    void aMoveIntoAMonthAlreadyThereAppendsAndLosesNothing() throws Exception {
+        file(TextLog.HERE, CHAT, "2026-11", line("$2", "viejo"), line("$1", "hola"));
+        Path there = file(TextLog.HERE, PORTABLE, "2026-11", line("$1", "hola"), line("$3", "nuevo"));
+        Files.writeString(there, Files.readString(there).stripTrailing(), StandardCharsets.UTF_8); // a write cut short
+        TextLog log = log();
+        assertTrue(log.rekey(CHAT, PORTABLE));
+        assertEquals(List.of("$1", "$2", "$3"), log.merged(PORTABLE).stream().map(SavedText::id).toList(), "each version once");
+        assertEquals(List.of(TextLog.key(PORTABLE) + " 2026-11.jsonl"), filesHere());
+    }
+
+    @Test
+    void anotherComputersFilesAreNeverMoved() throws Exception {
+        file(TextLog.HERE, CHAT, "2026-11", line("$1", "hola"));
+        Path theirs = file("0b6a3f3e-0d1c-4c0e-9a51-6f2d7c1e2b44", CHAT, "2026-11", line("$2", "de la laptop"));
+        byte[] before = Files.readAllBytes(theirs);
+        assertTrue(log().rekey(CHAT, PORTABLE));
+        assertTrue(Files.exists(theirs));
+        assertEquals(new String(before, StandardCharsets.UTF_8), Files.readString(theirs, StandardCharsets.UTF_8), "byte for byte");
+    }
+
+    @Test
+    void aSecondMoveDoesNothing() throws Exception {
+        file(TextLog.HERE, CHAT, "2026-11", line("$1", "hola"));
+        TextLog log = log();
+        assertTrue(log.rekey(CHAT, PORTABLE));
+        Path moved = dir.resolve(TextLog.HERE).resolve(TextLog.key(PORTABLE) + " 2026-11.jsonl");
+        String before = Files.readString(moved, StandardCharsets.UTF_8);
+        assertFalse(log.rekey(CHAT, PORTABLE));
+        assertFalse(log().rekey(CHAT, PORTABLE), "after a restart too");
+        assertEquals(before, Files.readString(moved, StandardCharsets.UTF_8));
+        assertFalse(log.rekey(PORTABLE, PORTABLE), "to itself: nothing");
+    }
+
+    @Test
+    void aMoveCutShortBeforeItsDeleteIsntAppendedAgain() throws Exception {
+        file(TextLog.HERE, CHAT, "2026-11", line("$1", "hola"), line("$2", "viejo"));
+        // the last try appended them and couldn't delete the old file: they're in both
+        Path there = file(TextLog.HERE, PORTABLE, "2026-11", line("$0", "antes"), line("$1", "hola"), line("$2", "viejo"));
+        String before = Files.readString(there, StandardCharsets.UTF_8);
+        assertTrue(log().rekey(CHAT, PORTABLE));
+        assertEquals(before, Files.readString(there, StandardCharsets.UTF_8), "nothing appended twice");
+        assertEquals(List.of(TextLog.key(PORTABLE) + " 2026-11.jsonl"), filesHere());
+    }
+
+    @Test
+    void aKeyThatChangesAgainMovesItsFilesOnEvenAfterARestart() throws Exception {
+        file(TextLog.HERE, CHAT, "2026-10", line("$1", "hola"));
+        assertTrue(log().moveTo(CHAT, "whatsapp:573001"));
+        assertFalse(log().moveTo(CHAT, "whatsapp:573001"), "the same again: nothing");
+        assertTrue(log().moveTo(CHAT, "whatsapp:573001/573009"), "the receiver came later, after a restart");
+        assertEquals(List.of(TextLog.key("whatsapp:573001/573009") + " 2026-10.jsonl"), filesHere());
+        assertEquals(List.of("$1"), log().merged("whatsapp:573001/573009").stream().map(SavedText::id).toList());
+        try (var files = Files.list(dir)) {
+            assertEquals(List.of(TextLog.HERE, TextLog.MOVED), files.map(PathParts::name).sorted().toList(),
+                    "what was moved where is noted beside the folders, never in one the cloud takes");
+        }
+    }
+
+    @Test
+    void aMovesNoteThatDoesntReadIsTakenAsNone() throws Exception {
+        file(TextLog.HERE, CHAT, "2026-10", line("$1", "hola"));
+        Files.writeString(dir.resolve(TextLog.MOVED), "{no es json", StandardCharsets.UTF_8);
+        assertTrue(log().moveTo(CHAT, PORTABLE), "moved all the same (moves are idempotent)");
+        assertEquals(List.of(TextLog.key(PORTABLE) + " 2026-10.jsonl"), filesHere());
+        assertFalse(log().moveTo(CHAT, PORTABLE), "and the note written whole again");
+    }
+
+    @Test
+    void aMovesNoteThatCouldntBeWrittenIsWrittenAtTheNextTry() throws Exception {
+        file(TextLog.HERE, CHAT, "2026-10", line("$1", "hola"));
+        Path note = Files.createDirectories(dir.resolve(TextLog.MOVED)); // where the note goes can't take a file
+        TextLog log = log();
+        org.junit.jupiter.api.Assertions.assertThrows(IOException.class, () -> log.moveTo(CHAT, PORTABLE));
+        Files.delete(note);
+        log.moveTo(CHAT, PORTABLE);
+        assertTrue(Files.isRegularFile(note), "never taken as noted while it wasn't: written now");
     }
 }

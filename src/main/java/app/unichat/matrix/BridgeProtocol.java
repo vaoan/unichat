@@ -44,6 +44,14 @@ final class BridgeProtocol {
 
     private BridgeProtocol() {}
 
+    /** Who a bot's "Successfully logged in as …" names, without its marks; null when it names none. */
+    static @Nullable String loggedInAs(String reply) {
+        Matcher m = LOGGED_IN_AS.matcher(reply);
+        if (!m.find()) return null;
+        String who = m.group(1).replace("`", "").trim();
+        return who.isEmpty() ? null : who;
+    }
+
     /** A bot command that answers "Successfully…" on success: any other answer is the failure's message. */
     static void requireSuccess(String reply) {
         if (!reply.startsWith("Successfully")) throw new MatrixException(0, null, reply);
@@ -62,8 +70,8 @@ final class BridgeProtocol {
                 return new BotChatLogin(AccountStatus.NEEDS_LOGIN, label);
             }
             if (b.contains("successfully logged in") || b.contains("logged in as")) {
-                Matcher mt = LOGGED_IN_AS.matcher(m.body());
-                return new BotChatLogin(AccountStatus.CONNECTED, mt.find() ? mt.group(1).replace("`", "").trim() : label);
+                String who = loggedInAs(m.body());
+                return new BotChatLogin(AccountStatus.CONNECTED, who != null ? who : label);
             }
         }
         return new BotChatLogin(portals > 0 ? AccountStatus.CONNECTED : AccountStatus.NEEDS_LOGIN, label);

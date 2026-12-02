@@ -151,7 +151,8 @@ class VaultNamesTest {
         assertFalse(cloud.dirs.contains(CloudNames.OLD_VAULT));
         Map<String, byte[]> now = opened(Vault.ROOT, made.vk(), false);
         assertEquals(held.keySet(), now.keySet(), "every file, each opening under its new path");
-        held.forEach((p, b) -> assertArrayEquals(b, now.get(p), p));
+        // A computer's own file says when it was last seen: the round that moved it wrote it again.
+        held.forEach((p, b) -> { if (!p.startsWith(Computers.DIR + "/")) assertArrayEquals(b, now.get(p), p); });
         assertFalse(new com.fasterxml.jackson.databind.ObjectMapper().readTree(cloud.files.get(Vault.INFO)).has("names"),
             "the vault's file being there is the mark: nothing in it says the names");
         assertEquals(made.info().id(), Present.of(Vault.info(dav())).id());

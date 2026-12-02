@@ -8,7 +8,6 @@ import java.nio.file.Files;
 import java.nio.file.Path;
 import java.sql.Connection;
 import java.sql.DatabaseMetaData;
-import java.sql.DriverManager;
 import java.sql.ResultSet;
 import java.sql.SQLException;
 import java.sql.Statement;
@@ -36,11 +35,9 @@ final class AccountCheck {
     /** A login in the bridge's database: a {@code user_login} row (bridgev2) or a user with a token (legacy Discord); null when it can't tell. */
     private static @Nullable Boolean inDatabase(Path db) {
         if (!Files.isRegularFile(db)) return null;
-        org.sqlite.SQLiteConfig ro = new org.sqlite.SQLiteConfig();
-        ro.setReadOnly(true);
-        try (Connection c = DriverManager.getConnection("jdbc:sqlite:" + db.toAbsolutePath(), ro.toProperties())) {
+        try (Connection c = BridgeSessions.openReadOnly(db)) {
             if (hasTable(c, "user_login")) return anyRow(c, "SELECT 1 FROM user_login LIMIT 1");
-            if (hasTable(c, "user")) return anyRow(c, "SELECT 1 FROM \"user\" WHERE discord_token IS NOT NULL AND discord_token <> '' LIMIT 1");
+            if (hasTable(c, "user")) return anyRow(c, BridgeSessions.LEGACY_DISCORD);
             return null;
         } catch (SQLException e) {
             return null;

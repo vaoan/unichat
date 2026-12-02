@@ -29,7 +29,11 @@ final class TextCopy {
 
     /** "Chat (WhatsApp) 3f2a9c1b2d4e.txt": two chats of the same name, in one folder or not, never share it. */
     static String name(Chat chat) {
-        return "Chat (" + chat.network().displayName() + ") " + TextLog.key(chat.id()) + ".txt";
+        return name(chat, TextLog.textId(chat));
+    }
+
+    private static String name(Chat chat, String textId) {
+        return "Chat (" + chat.network().displayName() + ") " + TextLog.key(textId) + ".txt";
     }
 
     /** Whether {@code file} is a copy this makes: the cloud has its source, so it doesn't go up as media. */
@@ -37,10 +41,12 @@ final class TextCopy {
         return PathParts.name(file).matches("Chat \\([^()/\\\\]+\\) [0-9a-f]{12}\\.txt");
     }
 
-    /** Writes it whole, in place of the one before. */
+    /** Writes it whole, in place of the one before (the one named after its room id too). */
     static void write(Chat chat, List<SavedText> said) throws IOException {
         Path folder = Files.createDirectories(SaveFolders.of(chat));
         SafeFile.at(folder.resolve(name(chat)), ".part").hidden().write(render(chat, said, ZoneId.systemDefault()).getBytes(StandardCharsets.UTF_8));
+        // named after the room id until the chat's portable key was known: that copy is this one's past, not a second chat
+        if (!TextLog.textId(chat).equals(chat.id())) Files.deleteIfExists(folder.resolve(name(chat, chat.id())));
     }
 
     /** {@code said} in the order given, a later version of a message marked as edited, at the time it was seen. */

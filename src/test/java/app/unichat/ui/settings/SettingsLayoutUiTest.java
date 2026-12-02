@@ -6,8 +6,6 @@ import app.unichat.ui.Theme;
 import app.unichat.service.MockChatService;
 import app.unichat.settings.Settings;
 import javafx.application.Platform;
-import javafx.scene.Node;
-import javafx.scene.control.Label;
 import javafx.stage.Stage;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.condition.EnabledIfSystemProperty;
@@ -26,8 +24,6 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 class SettingsLayoutUiTest {
     private static final List<String> PAGES = List.of("profile", "appearance", "accessibility", "notifications", "privacy",
             "networks", "cloud", "speech", "ai", "gifs", "shortcuts", "about");
-    /** Narrower than this, a text longer than it reads as a column. */
-    private static final double MIN_EM = 12;
 
     @Test
     void noTextIsCutNorSqueezedOnAnyPage() throws Exception {
@@ -63,7 +59,7 @@ class SettingsLayoutUiTest {
                 for (String page : PAGES) {
                     FxWait.onFx(() -> SettingsWindow.select(page));
                     FxWait.settled();
-                    bad.addAll(FxWait.fx(() -> squeezed(Present.of(SettingsWindow.current()).getScene().getRoot(), page + " @" + fontScale)));
+                    bad.addAll(FxWait.fx(() -> Squeezed.under(Present.of(SettingsWindow.current()).getScene().getRoot(), page + " @" + fontScale)));
                 }
                 FxWait.onFx(() -> {
                     Present.of(SettingsWindow.current()).close();
@@ -76,24 +72,5 @@ class SettingsLayoutUiTest {
             svc.stop();
         }
         assertTrue(bad.isEmpty(), "cut or squeezed:\n" + String.join("\n", bad));
-    }
-
-    /** Every option name or help under {@code root} that is cut or squeezed into a column. */
-    static List<String> squeezed(Node root, String where) {
-        List<String> out = new ArrayList<>();
-        for (Node n : root.lookupAll(".settings-label")) check((Label) n, where, out);
-        for (Node n : root.lookupAll(".settings-row .settings-help")) if (n instanceof Label l) check(l, where, out);
-        return out;
-    }
-
-    private static void check(Label l, String where, List<String> out) {
-        if (!l.isVisible() || l.getText() == null || l.getText().isBlank() || l.getScene() == null) return;
-        javafx.scene.text.Text t = new javafx.scene.text.Text(l.getText());
-        t.setFont(l.getFont());
-        double natural = t.getLayoutBounds().getWidth();
-        double em = l.getFont().getSize();
-        if (l.isTextTruncated() || l.getWidth() + 1 < Math.min(natural, MIN_EM * em)) {
-            out.add(where + ": \"" + l.getText().substring(0, Math.min(40, l.getText().length())) + "\" " + Math.round(l.getWidth()) + " px");
-        }
     }
 }

@@ -309,6 +309,26 @@
 }
 .system-message { -fx-text-fill: -text-3; -fx-font-size: 0.85em; -fx-padding: 6 0; -fx-text-alignment: center; }
 
+/* Older texts another computer kept, above a chat at its start (ui/timeline/KeptRowView): muted, dashed, text only. */
+.kept-header { -fx-padding: 0.9em 2em 0.6em 2em; -fx-spacing: 0.2em; }
+.kept-title { -fx-font-size: 0.82em; -fx-font-weight: bold; -fx-text-fill: -text-2; }
+.kept-hint { -fx-font-size: 0.78em; -fx-text-fill: -text-2; -fx-text-alignment: center; }
+.kept-row { -fx-padding: 1 0 1 0; }
+.kept-row.group-last { -fx-padding: 1 0 8 0; }
+.kept-sender { -fx-font-size: 0.8em; -fx-font-weight: bold; -fx-text-fill: -text-2; -fx-padding: 4 0 1 12; }
+.kept-bubble {
+    -fx-background-color: transparent;
+    -fx-background-radius: 14;
+    -fx-border-color: -text-3;
+    -fx-border-style: segments(4, 3);
+    -fx-border-radius: 14;
+    -fx-padding: 6 12 5 12;
+    -fx-spacing: 2;
+}
+.kept-text { -fx-text-fill: -text; }
+.kept-time { -fx-font-size: 0.74em; -fx-text-fill: -text-2; }
+.root.contrast .kept-bubble { -fx-border-color: -text; -fx-border-width: 1.5; }
+
 .message-line { -fx-padding: 1 0 1 0; }
 .message-line.group-last { -fx-padding: 1 0 8 0; }
 .sender-name { -fx-font-size: 0.84em; -fx-font-weight: bold; -fx-padding: 4 0 1 12; }

@@ -121,6 +121,8 @@ public final class AutoSave implements ChatService.Listener {
     private final LiveSaving live;
     private final PastExplorer past;
     private final TextKeeping texts;
+    /** Told when other computers' texts arrive from the cloud (the open chat's older texts are asked again). */
+    private final List<Runnable> arrivals = new java.util.concurrent.CopyOnWriteArrayList<>();
 
     /** @param textsSettle {@link #TEXTS_SETTLE} (tests pass zero) */
     AutoSave(ChatPreferences prefs, ChatReader chats, SavedUpTo savedUpTo, java.time.Duration retryAfter, Saver saver,
@@ -198,6 +200,12 @@ public final class AutoSave implements ChatService.Listener {
         worker.execute(() -> savedUpTo.startNow(chatId));
     }
 
+    /** The chats' portable keys come with the sync: texts kept under a room id move to theirs now. */
+    @Override
+    public void chatsChanged() {
+        texts.moveKnown();
+    }
+
     @Override
     public void messagesChanged(String chatId) {
         texts.changed(chatId); // what they say now, before anything can delete it
@@ -226,6 +234,14 @@ public final class AutoSave implements ChatService.Listener {
     }
 
     /**
+     * What the person's computers kept of {@code chat} from before {@code before} (its oldest message here), each
+     * message's latest text, oldest first, with the computer it came from: what's shown above a chat at its start.
+     */
+    public java.util.concurrent.CompletableFuture<List<KeptLine>> olderThan(Chat chat, Instant before) {
+        return texts.olderThan(chat, before);
+    }
+
+    /**
      * The cloud, for the texts: {@code written} runs once this computer kept something new (to send it up now), and
      * {@code fetch} brings what the other computers kept (before a message is looked at).
      */
@@ -244,6 +260,13 @@ public final class AutoSave implements ChatService.Listener {
     /** The cloud brought other computers' texts of these chats (their keys): their readable copies are made again. */
     public void textsArrived(Set<String> keys) {
         texts.arrived(keys);
+        arrivals.forEach(Runnable::run);
+    }
+
+    /** {@code r} runs (on the cloud's thread) each time other computers' texts arrive, until what's returned is run. */
+    public Runnable onArrival(Runnable r) {
+        arrivals.add(r);
+        return () -> arrivals.remove(r);
     }
 
     /** The links in what it says, and the page a reel shown as a picture points to: what saving a message's links takes. */

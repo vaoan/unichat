@@ -8,6 +8,7 @@ import app.unichat.bridge.BridgePorts;
 import app.unichat.bridge.BridgeStates;
 import app.unichat.bridge.LoginsCache;
 import app.unichat.service.ChatService.Listener;
+import app.unichat.service.SignsInShared;
 import app.unichat.settings.Settings;
 import app.unichat.support.I18n;
 import org.jspecify.annotations.Nullable;
@@ -60,6 +61,16 @@ final class BridgeAccounts {
         this.bots = bots;
         this.discord = discord;
         this.liveChanged = () -> core.fire(Listener::accountsChanged);
+        this.shared = new SharedSignIn(this::bridgeLogin, this::prepareBridge, (n, c) -> bots.query(n, c, SharedSignIn.BOT_WAIT),
+                SharedSignIn.BOT_WAIT, new RefusedValues(app.unichat.support.SharedSession.REFUSED), java.time.InstantSource.system());
+        shared.listen(SharedSignIn.told(this::loginFinished, liveChanged));
+    }
+
+    /** Signs in by itself what the vault carries and this computer lacks. */
+    private final SharedSignIn shared;
+
+    SignsInShared sharedSignIn() {
+        return shared;
     }
 
     private static final Pattern LOGIN_ID = Pattern.compile("(?m)^\\s*[*-]\\s*`([^`\\s]+)`");
@@ -90,8 +101,10 @@ final class BridgeAccounts {
     /** The bridges' live reports, while watched; null without a local server. */
     @Nullable BridgeStates liveStates() { return liveStates; }
 
-    void unwatchLiveStates() {
+    /** The session ends: no more live reports, and a sign-in from the vault under way stops. */
+    void stop() {
         if (liveStates != null) liveStates.removeListener(liveChanged);
+        shared.stop();
     }
 
     /** After a sync: tells the app only when the accounts really changed. */
@@ -359,6 +372,7 @@ final class BridgeAccounts {
             parsed = n == Network.DISCORD ? parseDiscordPing(reply) : parseLogins(reply);
         }
         logins.put(n, parsed);
+        shared.signedInHere(n, parsed); // signed in by hand after the vault's values failed: its line says so
         forgetOlderChatsOnNewLogin(n, parsed, Settings.get()::getString, Settings.get()::set);
         maybeResyncChats(n, parsed);
         discord.maybePauseArchivedGuilds(n, parsed);

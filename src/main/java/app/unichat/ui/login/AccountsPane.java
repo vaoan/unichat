@@ -5,7 +5,12 @@ import app.unichat.ui.Labels;
 import app.unichat.ui.LoadingView;
 import app.unichat.ui.NetworkIcons;
 import app.unichat.ui.Nodes;
+import app.unichat.ui.Showing;
 import app.unichat.ui.chats.Accounts;
+import app.unichat.ui.settings.CloudPage;
+import app.unichat.ui.settings.RecoverPane;
+import app.unichat.cloud.Cloud;
+import javafx.scene.layout.FlowPane;
 import app.unichat.ui.chats.ChatMenus;
 import app.unichat.login.CookieLogin;
 import app.unichat.model.Account;
@@ -20,6 +25,7 @@ import javafx.application.Platform;
 import javafx.geometry.Pos;
 import javafx.geometry.Side;
 import javafx.scene.Node;
+import javafx.scene.Scene;
 import javafx.scene.control.Button;
 import javafx.scene.control.ContextMenu;
 import javafx.scene.control.Label;
@@ -84,6 +90,39 @@ public final class AccountsPane extends VBox {
         setVgrow(body, Priority.ALWAYS);
         getChildren().addAll(head, body);
         showList();
+        // A round reads the other computers' files again: what's missing here follows it while the page shows, on the
+        // session's cloud of the moment (one given while the page is open too).
+        Showing.whileShowing(this, () -> {
+            CloudPage.addUseListener(onCloudGiven);
+            followCloud();
+        }, () -> {
+            CloudPage.removeUseListener(onCloudGiven);
+            unfollowCloud();
+        });
+    }
+
+    @SuppressWarnings("UnnecessaryLambda") // one instance: the remove takes away what the add added
+    private final Runnable onRound = () -> Platform.runLater(this::missingMaybeChanged);
+    @SuppressWarnings("UnnecessaryLambda") // one instance: the remove takes away what the add added
+    private final Runnable onCloudGiven = () -> Platform.runLater(this::followCloud);
+    /** The cloud whose rounds the list follows now; null while none (or while the page can't be seen). */
+    private @Nullable Cloud followed;
+
+    /** Follows the session's cloud now, and looks at what's missing with it. FX thread. */
+    private void followCloud() {
+        Cloud now = CloudPage.current();
+        if (now != followed) {
+            unfollowCloud();
+            if (now != null) now.addListener(onRound);
+            followed = now;
+        }
+        missingMaybeChanged(); // what a round found while the page couldn't be seen
+    }
+
+    private void unfollowCloud() {
+        Cloud was = followed;
+        if (was != null) was.removeListener(onRound);
+        followed = null;
     }
 
     /** Stops listening to the service; called when the sheet closes. */
@@ -94,14 +133,45 @@ public final class AccountsPane extends VBox {
         BridgeLoginPane pane = bridgeLogin;
         if (pane != null) pane.dispose();
         bridgeLogin = null;
+        recover = null;
     }
+
+    /** "Recuperar desde la nube" while it shows: told when the accounts change (its sign-in lines). */
+    private @Nullable RecoverPane recover;
 
     /** The dynamic login on screen (local server), if any. */
     private @Nullable BridgeLoginPane bridgeLogin;
 
-    /** Re-reads accounts if the list is showing (accountsChanged). The wizard updates itself. */
+    /** The vault's sign-ins on the list, while there are any. */
+    private @Nullable SharedSignInLines sharedLines;
+
+    /** What's missing here as the list shows it, and its rows while there are any. */
+    private List<MissingHere.Item> missingShown = List.of();
+    private @Nullable MissingHereList missingList;
+
+    /** Re-reads accounts if the list is showing (accountsChanged), unless a PIN is being typed. The wizard updates itself. */
     public void refresh() {
-        if (wizard == null && onBack == null) showList();
+        RecoverPane r = recover;
+        if (r != null) r.refresh();
+        if (listIdle()) showList();
+    }
+
+    /** Whether the list shows with nothing under way in it: no wizard, no page of its own, no PIN typed, no warning open. */
+    private boolean listIdle() {
+        SharedSignInLines lines = sharedLines;
+        MissingHereList missing = missingList;
+        return wizard == null && onBack == null && (lines == null || !lines.typing()) && (missing == null || !missing.asking());
+    }
+
+    /** A cloud round ended: the list drawn again only when what's missing here changed. */
+    private void missingMaybeChanged() {
+        if (getScene() != null && listIdle() && !missing().equals(missingShown)) showList();
+    }
+
+    /** What the person has on their other computers and not here ({@link MissingHere}); nothing without a cloud. */
+    private List<MissingHere.Item> missing() {
+        Cloud cloud = CloudPage.current();
+        return MissingHere.of(cloud == null ? List.of() : cloud.computers(), svc);
     }
 
     private void setView(String heading, Node content, @Nullable Runnable backAction) {
@@ -114,6 +184,7 @@ public final class AccountsPane extends VBox {
     // ------------------------------------------------------------------ 1. accounts list
 
     public void showList() {
+        Node had = focused();
         dispose();
         VBox rows = new VBox(0);
         rows.getStyleClass().add("settings-group");
@@ -127,19 +198,77 @@ public final class AccountsPane extends VBox {
             rows.getChildren().add(row);
         }
         for (Account a : accounts) rows.getChildren().add(accountRow(a));
+        // Under the accounts, in the same scroll: what the other computers have and this one doesn't, while there's any.
+        VBox listed = new VBox(16, rows);
+        missingShown = missing();
+        missingList = null;
+        if (!missingShown.isEmpty()) {
+            MissingHereList missing = new MissingHereList(missingShown, this::startLogin, Instant.now());
+            missingList = missing;
+            listed.getChildren().add(missing);
+        }
         Button add = new Button(I18n.t("accounts.add"));
         add.setGraphic(Icons.icon(Icons.PLUS, 16));
         add.getStyleClass().add("primary-button");
         add.setOnAction(e -> showPicker());
-        ScrollPane scroll = new ScrollPane(rows);
+        ScrollPane scroll = new ScrollPane(listed);
         scroll.setFitToWidth(true);
         scroll.getStyleClass().add("sheet-scroll");
         setVgrow(scroll, Priority.ALWAYS);
         Label sub = new Label(I18n.n("accounts.count", accounts.size()));
         sub.getStyleClass().add("sheet-subtitle");
-        VBox content = new VBox(12, sub, scroll, add);
+        FlowPane buttons = new FlowPane(8, 8, add);
+        if (accounts.isEmpty() && RecoverPane.offered(svc)) {
+            // A fresh Unichat: what the person has on another computer, next to signing in to a network.
+            Button recoverIt = new Button(I18n.t("recover.button"));
+            recoverIt.getStyleClass().add("secondary-button");
+            recoverIt.setAccessibleText(I18n.t("recover.button"));
+            recoverIt.setOnAction(e -> showRecover());
+            Nodes.enterFires(recoverIt);
+            buttons.getChildren().add(recoverIt);
+        }
+        VBox content = new VBox(12, sub, scroll, buttons);
+        // What signed in by itself from the vault, and what couldn't, above the accounts while there's any.
+        sharedLines = null;
+        if (svc instanceof BridgeAccess m && !m.sharedSignIns().isEmpty()) {
+            SharedSignInLines lines = new SharedSignInLines(m.sharedSignIns(), this::startLogin, m.sharedSignIn(), toast);
+            sharedLines = lines;
+            content.getChildren().add(1, lines);
+        }
         setView(I18n.t("accounts.title"), content, null);
-        Platform.runLater(add::requestFocus);
+        Platform.runLater(() -> {
+            if (!onScreen(had)) add.requestFocus(); // the focus stays on what the person had, while it's still there
+        });
+    }
+
+    private @Nullable Node focused() {
+        Scene scene = getScene();
+        return scene == null ? null : scene.getFocusOwner();
+    }
+
+    /** Whether {@code n} is still in this pane's scene (a node of the list drawn before isn't). */
+    private boolean onScreen(@Nullable Node n) {
+        Scene scene = getScene();
+        if (n == null || scene == null) return false;
+        for (Node at = n; at != null; at = at.getParent()) if (at == scene.getRoot()) return true;
+        return false;
+    }
+
+    /** "Recuperar desde la nube": connect the cloud, open the vault, and what it carries comes here. */
+    public void showRecover() {
+        dispose();
+        Cloud cloud = CloudPage.current();
+        if (cloud == null) { // no cloud in this session (the demo): nothing to recover from
+            showList();
+            return;
+        }
+        RecoverPane pane = new RecoverPane(cloud, svc, toast);
+        pane.onSignInAgain(this::startLogin);
+        recover = pane;
+        ScrollPane scroll = new ScrollPane(pane);
+        scroll.setFitToWidth(true);
+        scroll.getStyleClass().add("login-scroll"); // the whole height: a list's cap left it floating mid-page
+        setView(I18n.t("recover.title"), scroll, this::showList);
     }
 
     private Node accountRow(Account a) {

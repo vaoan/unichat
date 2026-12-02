@@ -2,6 +2,7 @@ package app.unichat.cloud;
 
 import app.unichat.Present;
 import app.unichat.settings.Settings;
+import app.unichat.support.SharedSession;
 import org.jspecify.annotations.Nullable;
 
 import java.io.IOException;
@@ -32,8 +33,17 @@ public final class VaultFixture implements AutoCloseable {
     private final Map<String, String> portableWere;
     private final Cloud cloud;
     private final Path photos;
+    private final Path data;
+    /** Each bridge's logins on this computer, as its server would read them ({@link #sessionsHere}). */
+    private volatile Map<String, List<SharedSession>> sessionsHere = Map.of();
+    private final List<List<SharedSession>> sessionsArrived = new java.util.concurrent.CopyOnWriteArrayList<>();
     private final List<java.util.concurrent.CountDownLatch> held = new java.util.concurrent.CopyOnWriteArrayList<>();
     private byte @Nullable [] vk;
+    /** What this computer says is signed in here, as the app's accounts would ({@link #signedHere}). */
+    private volatile List<Computer.Signed> signedHere = List.of();
+    /** Each chats' preferences file taken from the account, and each pinned messages' file, in order. */
+    private final List<String> preferencesAdopted = new java.util.concurrent.CopyOnWriteArrayList<>();
+    private final List<String> pinsAdopted = new java.util.concurrent.CopyOnWriteArrayList<>();
 
     public VaultFixture(Path dir) throws IOException {
         dav = new FakeDav("u", "p");
@@ -44,11 +54,13 @@ public final class VaultFixture implements AutoCloseable {
         Settings.get().set("cloud.machine", HERE);
         Settings.get().set("cloud.media", "false");
         new CloudAccount(CloudAccount.Service.OTHER, dav.url(), "u", "p").save();
-        Path data = Files.createDirectories(dir.resolve("here"));
+        data = Files.createDirectories(dir.resolve("here"));
         photos = data.resolve("Fotos");
-        cloud = Cloud.create(data, () -> null, b -> true, () -> { }, () -> Files.isDirectory(photos) ? List.of(photos) : List.of(),
-            new Cloud.Texts(data.resolve("texts"), p -> false, s -> { }),
-            new Cloud.Personal(() -> "{}".getBytes(UTF_8), b -> { }, data.resolve("transcripts")));
+        cloud = Cloud.create(data, () -> null, b -> preferencesAdopted.add(new String(b, UTF_8)), () -> { },
+            () -> Files.isDirectory(photos) ? List.of(photos) : List.of(),
+            new CloudInputs.Texts(data.resolve("texts"), p -> false, s -> { }),
+            new CloudInputs.Personal(() -> "{}".getBytes(UTF_8), b -> pinsAdopted.add(new String(b, UTF_8)), data.resolve("transcripts"), () -> signedHere,
+                () -> sessionsHere, sessionsArrived::add));
     }
 
     public Cloud cloud() {
@@ -57,6 +69,42 @@ public final class VaultFixture implements AutoCloseable {
 
     private Storage storage() {
         return new WebDav(dav.url(), "u", "p");
+    }
+
+    /** This computer as a fresh Unichat finds it: no account connected yet (the account still answers at {@link #url}). */
+    public void notConnected() {
+        CloudAccount.forget();
+    }
+
+    /** The account's address, to connect to it as a person would. */
+    public String url() {
+        return dav.url();
+    }
+
+    /**
+     * What another computer of the person's sent: its settings with its chats' preferences, its pinned messages (only
+     * with a vault: they never travel plain) and one kept text; sealed when the vault is made ({@link #otherComputerMadeIt}).
+     */
+    public void otherSent(Map<String, String> settings, String preferences, @Nullable String pins, String textFile, String text) throws IOException {
+        java.time.Instant at = java.time.Instant.parse("2026-12-01T09:00:00Z");
+        Storage to = vk == null ? storage() : sealed();
+        to.mkdirs(CloudAccount.SETTINGS_DIR);
+        to.put(CloudAccount.SETTINGS_FILE, Bundle.of(OTHER, at, settings, Bundle.readPreferences(preferences.getBytes(UTF_8))).toBytes());
+        if (pins != null) to.put(VaultParts.PINNED_FILE, Bundle.of(OTHER, at, Map.of("pinned-messages.json", pins), null).toBytes());
+        String folder = TextSync.ROOT + "/" + OTHER;
+        to.mkdirs(folder);
+        to.put(folder + "/" + textFile, text.getBytes(UTF_8));
+        to.put(folder + "/" + TextIndex.NAME, TextIndex.write(Map.of(textFile, (long) text.getBytes(UTF_8).length)));
+    }
+
+    /** Each chats' preferences file this computer took from the account, in order. */
+    public List<String> preferencesAdopted() {
+        return List.copyOf(preferencesAdopted);
+    }
+
+    /** Each pinned messages' file this computer took from the vault, in order. */
+    public List<String> pinsAdopted() {
+        return List.copyOf(pinsAdopted);
     }
 
     /** Another computer made the vault (and gave it {@code password}, unless null); its recovery code as printed. */
@@ -70,6 +118,87 @@ public final class VaultFixture implements AutoCloseable {
     /** One more computer of the vault's, under {@code label} (needs the vault made by {@link #otherComputerMadeIt}). */
     public void anotherComputer(String machine, String label) throws IOException {
         Vault.addComputer(storage(), Present.of(vk), machine, label);
+    }
+
+    /** What is signed in on this computer from now on, as its next round says. */
+    public void signedHere(List<Computer.Signed> signed) {
+        signedHere = List.copyOf(signed);
+    }
+
+    /** Each bridge's logins on this computer from now on (a bridge left out couldn't be read), as its next round reads them. */
+    public void sessionsHere(Map<String, List<SharedSession>> sessions) {
+        sessionsHere = Map.copyOf(sessions);
+    }
+
+    /** Each list of the vault's live sessions handed on so far, in order. */
+    public List<List<SharedSession>> sessionsArrived() {
+        return List.copyOf(sessionsArrived);
+    }
+
+    /** This computer's data folder. */
+    public Path data() {
+        return data;
+    }
+
+    /** {@code machine}'s sessions part, sealed in the vault, as that computer writes it. */
+    public void sessionsFrom(String machine, List<SharedSession> sessions) throws IOException {
+        Storage sealed = sealed();
+        sealed.mkdirs(CloudAccount.SETTINGS_DIR);
+        sealed.put(Cloud.Part.SESSIONS.path(), SessionsPart.bundle(machine, java.time.Instant.parse("2026-12-01T09:00:00Z"), sessions).toBytes());
+    }
+
+    /** The vault's sessions part as it is now, by key; empty when there's none. */
+    public Map<String, SharedSession> vaultSessions() throws IOException {
+        Bundle b = Bundle.parse(sealed().get(Cloud.Part.SESSIONS.path()));
+        return b == null ? Map.of() : SessionsPart.entries(b);
+    }
+
+    /** This computer opens the vault with its recovery {@code code}, as the page does. */
+    public void openHere(String code) throws InterruptedException, ExecutionException {
+        cloud.vault().openVault(VaultView.Way.RECOVERY, code.toCharArray()).get();
+    }
+
+    /** {@code machine}'s file of what's signed in on it, sealed in the vault, as that computer writes it. */
+    public void computerFile(String machine, String name, List<Computer.Signed> signed) throws IOException {
+        Storage sealed = sealed();
+        sealed.mkdirs(Computers.DIR);
+        sealed.put(Computers.DIR + "/" + machine + ".json", Computers.json(new Computer(machine, name, java.time.Instant.parse("2026-12-01T09:00:00Z"), signed)));
+    }
+
+    /** {@code machine}'s file under the vault's computers, damaged (it opens with no key). */
+    public void damageComputerFile(String machine) {
+        dav.files.put(Vault.ROOT + "/Computers/" + machine + ".json", "dañado".getBytes(UTF_8));
+    }
+
+    /** A part of the vault ({@code unichat-pinned.json}…) damaged in the account: it no longer opens. */
+    public void damagePart(String file) {
+        dav.files.put(Vault.ROOT + "/Settings/" + file, "dañado".getBytes(UTF_8));
+    }
+
+    /** {@code machine}'s way into the vault taken away (another computer removed it). */
+    public void removeComputer(String machine) throws IOException {
+        Vault.removeComputer(storage(), Present.of(Vault.info(storage())), machine);
+    }
+
+    /** The account's vault as the sync classes see it, sealed with the key another computer holds. */
+    Storage sealed() {
+        byte[] key = Present.of(vk);
+        return new SealedStorage(storage(), key::clone);
+    }
+
+    /** The account itself. */
+    Storage plain() {
+        return storage();
+    }
+
+    /** Every request the account was asked so far ("PUT path", "GET path"…), in order. */
+    public List<String> requests() {
+        return List.copyOf(dav.log);
+    }
+
+    /** How many times {@code machine}'s slot was written. */
+    public long slotWrites(String machine) {
+        return dav.log.stream().filter(("PUT " + Vault.SLOTS + "/" + machine + ".json")::equals).count();
     }
 
     /** This computer's way in deleted by another computer: removed from the vault. */
