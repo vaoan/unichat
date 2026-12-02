@@ -15,9 +15,11 @@ import java.io.UncheckedIOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.time.Instant;
+import java.time.format.DateTimeParseException;
 import java.util.Collection;
 import java.util.List;
 import java.util.Map;
+import java.util.Objects;
 import java.util.Set;
 import java.util.TreeMap;
 import java.util.TreeSet;
@@ -44,6 +46,11 @@ final class SessionsPart {
     static final String FILE = "cloud-sessions.json";
     /** Google Messages pairs with one phone on one computer: never in the vault. */
     static final String GOOGLE_MESSAGES = "gmessages";
+    /**
+     * The most other sign-ins a key may hold as read ({@link #parse(JsonNode)}): one per computer signed in to that
+     * account, never near it; each one read is met with all the others, so thousands took minutes every round.
+     */
+    static final int MAX_OTHERS = 32;
     private static final Pattern BRIDGE = Pattern.compile("[a-z][a-z0-9_-]{0,31}");
     private static final ObjectMapper JSON = new ObjectMapper().configure(SerializationFeature.ORDER_MAP_ENTRIES_BY_KEYS, true);
 
@@ -315,9 +322,13 @@ final class SessionsPart {
         if (e == null || e.session().gone()) return e;
         try {
             if (n.path("removed").isTextual()) e = SessionsMerge.meet(e, Entry.gone(e.session().key(), Instant.parse(n.get("removed").asText())));
-        } catch (java.time.format.DateTimeParseException ex) {
+        } catch (DateTimeParseException ex) {
             return null;
         }
+        // Refused whole, never cut: which ones a cut kept would hang on the order the writer listed them in, so two
+        // computers reading the same key would hold different sign-ins and the merge would no longer agree everywhere.
+        // Refused, the key reads as if the account didn't have it, the same on every computer.
+        if (n.path("others").size() > MAX_OTHERS) return null;
         for (JsonNode o : n.path("others")) {
             Entry other = alone(o);
             if (other != null && !other.session().gone() && other.session().key().equals(e.session().key())) e = SessionsMerge.meet(e, other);
@@ -343,7 +354,7 @@ final class SessionsPart {
             // A live entry without a sign-in time is as old as it can be: it never outlives a removal.
             Instant since = gone ? at : n.path("since").isTextual() ? Instant.parse(n.get("since").asText()) : Instant.EPOCH;
             return new Entry(new SharedSession(bridge, account, at, gone, fields), since);
-        } catch (java.time.format.DateTimeParseException e) {
+        } catch (DateTimeParseException e) {
             return null;
         }
     }
@@ -406,7 +417,7 @@ final class SessionsPart {
     private static void setKeys(String setting, Set<String> keys) {
         try {
             String json = keys.isEmpty() ? null : JSON.writeValueAsString(new TreeSet<>(keys));
-            if (!java.util.Objects.equals(json, Settings.get().getString(setting))) Settings.get().set(setting, json);
+            if (!Objects.equals(json, Settings.get().getString(setting))) Settings.get().set(setting, json);
         } catch (IOException e) {
             throw new UncheckedIOException(e);
         }

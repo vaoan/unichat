@@ -10,6 +10,7 @@ import java.util.Comparator;
 import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Map;
+import java.util.Objects;
 import java.util.Set;
 import java.util.TreeMap;
 
@@ -71,7 +72,7 @@ final class SessionsMerge {
         List<Entry> kept = after.stream().distinct().filter(l -> after.stream().noneMatch(o -> !o.equals(l) && beats(o, l)))
             .sorted(SHOWN).toList();
         if (kept.isEmpty()) {
-            Instant at = java.util.Objects.requireNonNull(removed, "a key holds a live entry or a removal");
+            Instant at = Objects.requireNonNull(removed, "a key holds a live entry or a removal");
             return new Entry(SharedSession.gone(any.bridge(), any.account(), at), at, at, List.of());
         }
         Entry first = kept.getFirst();

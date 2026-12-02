@@ -321,6 +321,29 @@ class SessionsPartTest {
         assertTrue(folded(List.of(a, b, e(SharedSession.gone("twitter", "1500", T.plusSeconds(60))))).session().gone(), "both before it");
     }
 
+    /** {@code n} sign-ins of one key none of which beats another both ways: each later one renewed less recently. */
+    private static SessionsPart.Entry frontier(int n) {
+        List<SessionsPart.Entry> all = new ArrayList<>();
+        for (int i = 0; i < n; i++) {
+            all.add(new SessionsPart.Entry(new SharedSession("twitter", "1500", T.plusSeconds(10_000L - i), false, Map.of("cookie", "v" + i)),
+                T.plusSeconds(i)));
+        }
+        return folded(all);
+    }
+
+    /**
+     * A key the account says holds more than {@link SessionsPart#MAX_OTHERS} other sign-ins is refused whole (each one
+     * read is met with all the others: thousands took minutes, every round): 32 read whole, 33 not at all.
+     */
+    @Test
+    void aKeyHoldingTooManyOtherSignInsIsRefusedWhole() {
+        SessionsPart.Entry most = frontier(SessionsPart.MAX_OTHERS + 1);
+        assertEquals(SessionsPart.MAX_OTHERS, most.others().size());
+        assertEquals(Map.of(X, most), SessionsPart.parsed(SessionsPart.bundleOf(VaultFixture.OTHER, T, Map.of(X, most))), "32: whole");
+        SessionsPart.Entry tooMany = frontier(SessionsPart.MAX_OTHERS + 2);
+        assertEquals(Map.of(), SessionsPart.parsed(SessionsPart.bundleOf(VaultFixture.OTHER, T, Map.of(X, tooMany))), "33: none of it");
+    }
+
     /** What a key holds (the removal seen, the other sign-ins kept) goes to the account and comes back as it was. */
     @Test
     void whatAKeyHoldsTravelsWhole() {
