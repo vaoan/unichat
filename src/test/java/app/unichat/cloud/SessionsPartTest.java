@@ -90,9 +90,10 @@ class SessionsPartTest {
             SharedSession theirs = new SharedSession("instagram", "42", T, false, Map.of("sessionid", "otro-inventado"));
             f.sessionsFrom(VaultFixture.OTHER, List.of(theirs));
             round(f);
-            assertEquals(List.of(List.of(theirs)), f.sessionsArrived(), "handed on once");
+            assertEquals(List.of(List.of(theirs)), f.sessionsArrived(), "handed on");
             round(f);
-            assertEquals(1, f.sessionsArrived().size(), "nothing changed: not again");
+            assertEquals(List.of(List.of(theirs), List.of(theirs)), f.sessionsArrived(),
+                "again each open round: a sign-in that failed for another reason than its values is tried again (the sign-in skips the rest)");
         }
     }
 
@@ -204,6 +205,26 @@ class SessionsPartTest {
                 assertEquals(List.of(), f.sessionsArrived(), state + ": nothing applied");
                 assertFalse(Files.exists(f.data().resolve(SessionsPart.FILE)), state + ": nothing kept");
             }
+        }
+    }
+
+    /** Removed from the vault: what this computer kept of the sessions goes, and the vault it held is still named here. */
+    @Test
+    void aRoundThatFindsThisComputerRemovedForgetsTheSessionsKeptHere() throws Exception {
+        try (VaultFixture f = open(dir)) {
+            f.sessionsHere(x(login("twitter", "1500", "valor-inventado")));
+            f.sessionsFrom(VaultFixture.OTHER, List.of(new SharedSession("instagram", "42", T, false, Map.of("sessionid", "otro"))));
+            round(f);
+            Path kept = f.data().resolve(SessionsPart.FILE);
+            assertTrue(Files.exists(kept), "kept here while open");
+            String held = Settings.get().getString(VaultParts.ID);
+            assertNotNull(held);
+            Settings.get().set(SharedSession.REFUSED, "{\"twitter/1500\":\"hash\"}"); // a refusal the sign-in kept
+            f.removeHere();
+            assertEquals(Cloud.VaultState.REMOVED, f.cloud().syncNow().get().vault());
+            assertFalse(Files.exists(kept), "the sessions kept here are gone");
+            for (String k : List.of(SessionsPart.HERE, SessionsPart.BURIED, SessionsPart.BASE, SharedSession.REFUSED)) assertEquals(null, Settings.get().getString(k), k);
+            assertEquals(held, Settings.get().getString(VaultParts.ID), "the vault's id kept: it may let this computer back in");
         }
     }
 

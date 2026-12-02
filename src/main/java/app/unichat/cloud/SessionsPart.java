@@ -51,13 +51,11 @@ final class SessionsPart {
     private final Supplier<Map<String, List<SharedSession>>> read;
     private final Consumer<List<SharedSession>> arrived;
     private final SyncedPart part;
-    /** The vault's live entries last handed to {@code arrived} in this session. */
-    private List<SharedSession> told = List.of();
 
     /**
      * @param stored where this computer keeps what it holds of the part ({@code <data>/cloud-sessions.json})
      * @param read each bridge's logins here; a bridge missing from it couldn't be read, which is never a removal
-     * @param arrived the vault's live entries, after each open round in which they changed
+     * @param arrived the vault's live entries, after each open round
      */
     SessionsPart(Path stored, Supplier<Map<String, List<SharedSession>>> read, Consumer<List<SharedSession>> arrived) {
         this.stored = stored;
@@ -68,13 +66,14 @@ final class SessionsPart {
 
     SyncedPart part() { return part; }
 
-    /** After an open round: the vault's live entries handed on when they changed since last told. */
+    /**
+     * After an open round: the vault's live entries handed on, each round, so a sign-in that failed for a reason not its
+     * values' (the bridge didn't start, the network) is tried again; the sign-in skips what's here or was refused.
+     */
     void roundDone() {
         List<SharedSession> live;
         synchronized (this) {
             live = load().entries().values().stream().map(Entry::session).filter(s -> !s.gone()).toList();
-            if (live.equals(told)) return;
-            told = live;
         }
         arrived.accept(live);
     }
@@ -87,10 +86,9 @@ final class SessionsPart {
             throw new UncheckedIOException(e);
         }
         Settings s = Settings.get();
-        for (String k : new String[] {HERE, BURIED, BASE}) {
+        for (String k : new String[] {HERE, BURIED, BASE, SharedSession.REFUSED}) {
             if (s.getString(k) != null) s.set(k, null);
         }
-        told = List.of();
         part.unseen();
     }
 

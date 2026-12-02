@@ -81,9 +81,13 @@ class SharedSignInTest {
         answer("instagram", "/v3/login/step/L1/fi.mau.meta.cookies/cookies", COMPLETE);
     }
 
+    /** Where this test's refused values are kept, as a launch keeps them: its own setting, gone after. */
+    private static final String REFUSED = "cloud.sessions.refused.test";
+
     @AfterEach
     void stop() {
         server.stop(0);
+        app.unichat.settings.Settings.get().set(REFUSED, null);
     }
 
     private void answer(String bridge, String path, String body) {
@@ -131,8 +135,12 @@ class SharedSignInTest {
     }
 
     private SharedSignIn signIn(SharedSignIn.BotQuery bot, Duration wait) {
+        return signIn(prepared::add, bot, wait);
+    }
+
+    private SharedSignIn signIn(SharedSignIn.Preparer prepare, SharedSignIn.BotQuery bot, Duration wait) {
         return new SharedSignIn(n -> new BridgeLogin("http://127.0.0.1:" + server.getAddress().getPort() + "/" + n.protocolId()
-                + "/_matrix/provision", "syt_tok", "@yo:localhost"), prepared::add, bot, wait);
+                + "/_matrix/provision", "syt_tok", "@yo:localhost"), prepare, bot, wait, new RefusedValues(REFUSED));
     }
 
     private SharedSignIn signIn() {
@@ -332,6 +340,64 @@ class SharedSignInTest {
     }
 
     @Test
+    void aPinTheBridgeRepeatsInAStepOnlyThePersonCanDoNeverShows() throws Exception {
+        xAsksForThePin();
+        answer("twitter", "/v3/login/step/T1/fi.mau.twitter.login.juicebox_pin/user_input", """
+                {"login_id":"T1","type":"display_and_wait","step_id":"fi.mau.twitter.wait","instructions":"PIN 4821 taken, approve it on your phone",
+                 "display_and_wait":{"type":"nothing"}}""");
+        SharedSignIn s = signIn();
+        s.signIn(List.of(session("twitter", "99", X_VALUES))).get();
+        SignInOutcome o = s.submitPin(Network.X, "99", "4821").get();
+        assertEquals(State.FAILED, o.state());
+        assertEquals("PIN … taken, approve it on your phone", o.why(), "the bridge's words, the PIN taken out");
+    }
+
+    @Test
+    void aBridgeThatDidntStartIsTriedAgainNextTime() throws Exception {
+        int[] tries = {0};
+        SharedSignIn s = signIn(n -> {
+            if (tries[0]++ == 0) throw new java.io.IOException("download failed");
+        }, (n, c) -> "", Duration.ofDays(365));
+        assertEquals(List.of("INSTAGRAM 4242 FAILED"), states(s.signIn(List.of(session("instagram", "4242", IG))).get()));
+        assertEquals(List.of("INSTAGRAM 4242 SIGNED_IN"), states(s.signIn(List.of(session("instagram", "4242", IG))).get()),
+                "not the values' fault: the same values go again");
+    }
+
+    @Test
+    void anAccountSignedInOrFoundHereIsNotAskedAgainForTheSameValues() throws Exception {
+        SharedSignIn s = signIn();
+        assertEquals(List.of("INSTAGRAM 4242 SIGNED_IN"), states(s.signIn(List.of(session("instagram", "4242", IG))).get()));
+        answer("slack", "/v3/whoami", "{\"logins\":[{\"id\":\"T9\",\"state\":{\"state_event\":\"CONNECTED\"}}]}");
+        Map<String, String> slack = Map.of("auth_token", "xoxc-made-up", "cookie_token", "xoxd-made-up");
+        assertEquals(List.of(), s.signIn(List.of(session("slack", "T9", slack))).get(), "already here");
+        int asked = requests.size();
+        int readied = prepared.size();
+        assertEquals(List.of(), s.signIn(List.of(session("instagram", "4242", IG), session("slack", "T9", slack))).get());
+        assertEquals(asked, requests.size(), "each round hands them again: nothing asked of the bridges " + requests);
+        assertEquals(readied, prepared.size(), "nor a bridge readied");
+    }
+
+    @Test
+    void refusedValuesAreRememberedAcrossLaunches() throws Exception {
+        answer("instagram", "/v3/login/step/L1/fi.mau.meta.cookies/cookies", 403, "{\"errcode\":\"M_FORBIDDEN\",\"error\":\"expired\"}");
+        assertEquals(List.of("INSTAGRAM 4242 FAILED"), states(signIn().signIn(List.of(session("instagram", "4242", IG))).get()));
+        int asked = requests.size();
+        SharedSignIn next = signIn(); // the next launch, over the same setting
+        List<SignInOutcome> told = new CopyOnWriteArrayList<>();
+        next.listen(told::add);
+        assertEquals(List.of(), next.signIn(List.of(session("instagram", "4242", IG))).get());
+        assertEquals(asked, requests.size(), "nothing asked of the bridge " + requests);
+        assertEquals(List.of(), told, "nothing told again");
+        String kept = String.valueOf(app.unichat.settings.Settings.get().getString(REFUSED));
+        assertFalse(kept.contains("ig-sess-7731"), "only a hash is kept: " + kept);
+        answer("instagram", "/v3/login/step/L1/fi.mau.meta.cookies/cookies", COMPLETE);
+        Map<String, String> renewed = new java.util.HashMap<>(IG);
+        renewed.put("sessionid", "ig-sess-8842");
+        assertEquals(List.of("INSTAGRAM 4242 SIGNED_IN"), states(next.signIn(List.of(session("instagram", "4242", renewed))).get()));
+        assertEquals("null", String.valueOf(app.unichat.settings.Settings.get().getString(REFUSED)), "signed in: forgotten");
+    }
+
+    @Test
     void anErrorAfterTheLoginStartedCancelsIt() throws Exception {
         answer("instagram", "/v3/login/step/L1/fi.mau.meta.cookies/cookies", 502, "<html>bad gateway</html>");
         List<SignInOutcome> out = signIn().signIn(List.of(session("instagram", "4242", IG))).get();
@@ -497,8 +563,7 @@ class SharedSignInTest {
 
     @Test
     void aBridgeThatWontPrepareFailsThatOneAndTheOthersGoOn() throws Exception {
-        SharedSignIn s = new SharedSignIn(n -> new BridgeLogin("http://127.0.0.1:" + server.getAddress().getPort() + "/" + n.protocolId()
-                + "/_matrix/provision", "syt_tok", "@yo:localhost"), n -> {
+        SharedSignIn s = signIn(n -> {
                     if (n == Network.X) throw new java.io.IOException("download failed");
                 }, (n, c) -> "", Duration.ofDays(365));
         List<SignInOutcome> out = s.signIn(List.of(session("twitter", "99", Map.of("ct0", "x-ct0-1", "auth_token", "x-auth-1")),

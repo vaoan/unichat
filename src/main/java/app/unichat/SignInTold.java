@@ -7,7 +7,8 @@ import java.util.function.Consumer;
 
 /**
  * Each account that ended signing in by itself from the vault, or that waits for the person's PIN: one line as a toast in
- * the window and a desktop notice (which decides by its kind whether to show: {@code Notifier.sharedSignIn}).
+ * the window and a desktop notice (which decides by its kind whether to show: {@code Notifier.sharedSignIn}); the same
+ * outcome again for an account is told once.
  */
 final class SignInTold implements Consumer<SignInOutcome> {
     /** A desktop notice: its title, its body and what it's about. */
@@ -18,6 +19,8 @@ final class SignInTold implements Consumer<SignInOutcome> {
 
     private final Consumer<String> toast;
     private final Notice notice;
+    /** Each account's outcome last told: the vault's entries come every round, a failure tried again is told once. */
+    private final java.util.Map<String, SignInOutcome> told = new java.util.concurrent.ConcurrentHashMap<>();
 
     SignInTold(Consumer<String> toast, Notice notice) {
         this.toast = toast;
@@ -26,6 +29,7 @@ final class SignInTold implements Consumer<SignInOutcome> {
 
     @Override
     public void accept(SignInOutcome o) {
+        if (o.equals(told.put(o.network().protocolId() + "/" + o.account(), o))) return;
         toast.accept(SharedSignInLines.said(o));
         notice.show(SharedSignInLines.state(o), SharedSignInLines.who(o), o.state());
     }

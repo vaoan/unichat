@@ -16,6 +16,12 @@ import java.util.TreeMap;
  * @param fields  login step field id → value; empty when the login isn't working or its values can't be submitted
  */
 public record SharedSession(String bridge, String account, Instant at, boolean gone, Map<String, String> fields) {
+    /**
+     * The machine-only setting where the values a bridge refused are kept by key and hash ({@code matrix}), forgotten with
+     * the rest of the sessions here ({@code cloud}).
+     */
+    public static final String REFUSED = "cloud.sessions.refused";
+
     public SharedSession {
         fields = Map.copyOf(fields);
     }

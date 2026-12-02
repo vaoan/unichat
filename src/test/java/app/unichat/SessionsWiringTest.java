@@ -65,4 +65,18 @@ class SessionsWiringTest {
             bridges.stop();
         }
     }
+
+    /** The vault's entries come again every round, so a failure tried again says so once, not every minute. */
+    @Test
+    void theSameOutcomeAgainIsToldOnce() {
+        List<String> toasts = new CopyOnWriteArrayList<>();
+        SignInTold told = new SignInTold(toasts::add, (title, body, state) -> { });
+        SignInOutcome failed = new SignInOutcome(Network.INSTAGRAM, "4242", SignInOutcome.State.FAILED, null);
+        told.accept(failed);
+        told.accept(failed);
+        assertEquals(1, toasts.size(), toasts.toString());
+        told.accept(new SignInOutcome(Network.INSTAGRAM, "4242", SignInOutcome.State.SIGNED_IN, null));
+        told.accept(new SignInOutcome(Network.INSTAGRAM, "4243", SignInOutcome.State.FAILED, null));
+        assertEquals(3, toasts.size(), "another state, another account: told " + toasts);
+    }
 }

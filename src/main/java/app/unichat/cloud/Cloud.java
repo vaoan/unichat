@@ -458,6 +458,7 @@ public final class Cloud {
                     unseen();
                 }
             }
+            if (vault.state() == VaultState.REMOVED) vaultParts.removedHere(); // a computer left out keeps no one's logins
             return vault;
         } catch (IOException | RuntimeException e) {
             vault.close();

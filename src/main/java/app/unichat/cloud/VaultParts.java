@@ -90,7 +90,18 @@ final class VaultParts {
      * of it go too. Never throws: a file that won't go is tried again next time.
      */
     void unlessHeld() {
-        if (Settings.get().getString(ID) != null) return;
+        if (Settings.get().getString(ID) == null) forgetSessions();
+    }
+
+    /**
+     * This computer found removed from the vault ({@link Cloud.VaultState#REMOVED}): the sessions it kept of it go, while
+     * the vault's id stays (a way in may let it back). Never throws.
+     */
+    void removedHere() {
+        forgetSessions();
+    }
+
+    private void forgetSessions() {
         try {
             sessions.forget();
         } catch (RuntimeException e) {
