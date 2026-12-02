@@ -40,4 +40,16 @@ class UrlsTest {
         org.junit.jupiter.api.Assertions.assertTrue(Urls.samePage("https://www.instagram.com/reel/X1/", "https://www.instagram.com/reel/X1?igsh=a"));
         org.junit.jupiter.api.Assertions.assertFalse(Urls.samePage("https://www.instagram.com/reel/X1/", "https://www.instagram.com/reel/X2/"));
     }
+
+    /** A bare "www." address is a web address too, to the https:// page: the same check opens it as any other. */
+    @Test
+    void aBareWwwAddressIsFoundAsItsHttpsPage() {
+        assertEquals(java.util.List.of("https://www.example.com/a?b=1", "https://WWW.Ejemplo.co"),
+                Urls.in("mira www.example.com/a?b=1, y (WWW.Ejemplo.co)."));
+        assertEquals(java.util.List.of("https://www.example.com/"), Urls.in("https://www.example.com/"), "never twice");
+        assertEquals(java.util.List.of(), Urls.in("ana@www.example.com, www., www.sinpunto, xwww.example.com, a/www.example.com"),
+                "an email, nothing after it, no domain, inside a word or a path: none");
+        assertEquals("https://www.example.com", Urls.href("www.example.com"));
+        assertEquals("http://x.org", Urls.href("http://x.org"));
+    }
 }

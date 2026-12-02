@@ -49,4 +49,11 @@ class RichTextTest {
         assertEquals(30, RichText.shown(url, 30).length());
         assertEquals("https://a.example/", RichText.shown("https://a.example/", 60));
     }
+
+    @Test
+    void aBareWwwAddressIsALinkToItsHttpsPage() {
+        assertEquals(List.of(new RichText.Span(TEXT, "ve a "), new RichText.Span(LINK, "www.example.com/x"), new RichText.Span(TEXT, ".")),
+                RichText.tokenize("ve a www.example.com/x."), "shown as written");
+        assertEquals(List.of("https://www.example.com/x"), RichText.addresses("ve a www.example.com/x."), "and it leads to https");
+    }
 }

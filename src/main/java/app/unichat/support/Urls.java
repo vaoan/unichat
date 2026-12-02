@@ -16,10 +16,18 @@ public final class Urls {
     }
 
     /**
-     * A web address written out in text: http(s), up to a space or quote, without the punctuation that ends a sentence,
-     * and ending where a Markdown link's text does ("[https://a/](https://a/?x)" is two addresses, not one of both).
+     * A web address written out in text: http(s), or a bare "www." with a domain after it (not inside a word, an email or
+     * a path), up to a space or quote, without the punctuation that ends a sentence, and ending where a Markdown link's
+     * text does ("[https://a/](https://a/?x)" is two addresses, not one of both). {@link #href} is where it leads.
      */
-    public static final String ADDRESS = "https?://(?:(?!\\]\\()[^\\s<>\"])+[^\\s<>\".,;:!?)\\]']";
+    public static final String ADDRESS = "(?:https?://|(?<![\\w@./:-])(?i:www)\\.(?=[\\p{L}\\p{N}-]+\\.[\\p{L}\\p{N}]))"
+        + "(?:(?!\\]\\()[^\\s<>\"])+[^\\s<>\".,;:!?)\\]']";
+    private static final java.util.regex.Pattern BARE = java.util.regex.Pattern.compile("(?i)www\\..*");
+
+    /** Where an address {@link #ADDRESS} found leads: a bare "www." one to its https:// page, any other as written. */
+    public static String href(String found) {
+        return BARE.matcher(found).matches() ? "https://" + found : found;
+    }
 
     /** Whether {@code a} and {@code b} are the same page: host and path, whatever the query, fragment or a last slash. */
     @SuppressFBWarnings(value = "IMPROPER_UNICODE", justification = "both hosts come from java.net.URI, ASCII only; it only tells whether two links are one page")
@@ -42,6 +50,6 @@ public final class Urls {
     /** The web addresses in {@code text}, in order; none for null. */
     public static java.util.List<String> in(@Nullable String text) {
         if (text == null) return java.util.List.of();
-        return ADDRESSES.matcher(text).results().map(java.util.regex.MatchResult::group).toList();
+        return ADDRESSES.matcher(text).results().map(r -> href(r.group())).toList();
     }
 }
