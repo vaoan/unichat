@@ -29,20 +29,31 @@ class SupervisorTest {
 
     private final app.unichat.service.Changes changes = new app.unichat.service.Changes();
     /**
-     * Every wait the Supervisor asked for (graces, bounds, backoffs), in order, and their ends: each one is up only when the
-     * test says so, but one of zero (no backoff) is up at once.
+     * Every wait the Supervisor asked for (graces, bounds, backoffs), in order, each with its end: up only when the test
+     * says so, but one of zero (no backoff) is up at once. One list of both, added in one step: two lists filled one
+     * after the other let the test read a wait whose end wasn't there yet (an index past the end, now and then).
      */
-    private final List<Duration> graces = new java.util.concurrent.CopyOnWriteArrayList<>();
-    private final List<CompletableFuture<Void>> graceUp = new java.util.concurrent.CopyOnWriteArrayList<>();
+    private record Wait(Duration length, CompletableFuture<Void> up) {}
+    private final List<Wait> waits = new java.util.concurrent.CopyOnWriteArrayList<>();
     /** Set when the test is done: whatever is still running is killed at once. */
     private volatile boolean over;
     private final Deadlines byHand = wait -> {
-        graces.add(wait);
         CompletableFuture<Void> up = over || wait.isZero() ? CompletableFuture.completedFuture(null) : new CompletableFuture<>();
-        graceUp.add(up);
+        waits.add(new Wait(wait, up));
         changes.changed();
         return up;
     };
+
+    /** How long each wait asked for was, in order. */
+    private List<Duration> graces() {
+        return waits.stream().map(Wait::length).toList();
+    }
+
+    /** The end of the first wait of {@code length}. */
+    private CompletableFuture<Void> upOf(Duration length) {
+        return waits.stream().filter(w -> w.length().equals(length)).findFirst().orElseThrow().up();
+    }
+
     private final Supervisor sup = new Supervisor(FIRST_BACKOFF, MAX_BACKOFF, null, app.unichat.support.Storage.SHARED, byHand);
     /** Others a test makes, stopped after it as {@code sup} is. */
     private final List<Supervisor> others = new java.util.concurrent.CopyOnWriteArrayList<>();
@@ -90,23 +101,18 @@ class SupervisorTest {
     @AfterEach
     void stop() {
         over = true;
-        graceUp.forEach(up -> up.complete(null));
+        waits.forEach(w -> w.up().complete(null));
         sup.stopAll();
         others.forEach(Supervisor::stopAll);
     }
 
     /** The waits asked for and not up yet, but those of {@code kept}. */
     private void endWaitsBut(Duration kept) {
-        for (int i = 0; i < graces.size(); i++) {
-            if (!graces.get(i).equals(kept)) graceUp.get(i).complete(null);
-        }
+        for (Wait w : waits) if (!w.length().equals(kept)) w.up().complete(null);
     }
 
     private boolean pendingBut(Duration kept) {
-        for (int i = 0; i < graces.size(); i++) {
-            if (!graces.get(i).equals(kept) && !graceUp.get(i).isDone()) return true;
-        }
-        return false;
+        return waits.stream().anyMatch(w -> !w.length().equals(kept) && !w.up().isDone());
     }
 
     private static long pidIn(Path note) throws java.io.IOException {
@@ -131,7 +137,7 @@ class SupervisorTest {
         });
         await(() -> ending.contains("x"));
         s.restart("x");
-        graceUp.get(graces.indexOf(Supervisor.GRACE)).complete(null); // its grace is up: killed
+        upOf(Supervisor.GRACE).complete(null); // its grace is up: killed
         await(() -> stopping.isDone() || !restarted.isEmpty());
         assertEquals(List.of(), restarted);
         stopping.get();
@@ -212,12 +218,12 @@ class SupervisorTest {
             next.reapOrphans();
             changes.changed();
         });
-        await(() -> graces.contains(grace) || graces.contains(Supervisor.GRACE) || reaping.isDone());
-        assertTrue(graces.contains(grace), "its own grace: " + graces);
+        await(() -> graces().contains(grace) || graces().contains(Supervisor.GRACE) || reaping.isDone());
+        assertTrue(graces().contains(grace), "its own grace: " + graces());
         assertTrue(ProcessHandle.of(pid).map(ProcessHandle::isAlive).orElse(false), "asked, not killed");
         assertTrue(Files.exists(run.resolve("homeserver.pid")), "still there: its note stays");
 
-        graceUp.get(graces.indexOf(grace)).complete(null);
+        upOf(grace).complete(null);
         await(reaping::isDone);
         reaping.get();
         assertFalse(leftover.isAlive());
@@ -264,9 +270,9 @@ class SupervisorTest {
         Duration backoff = Duration.ofMillis(1);
         Supervisor s = noting(dir.resolve("run"), backoff);
         s.start("crash", dir, fake("crash"), dir.resolve("crash.log"));
-        await(() -> exits.contains("crash:true") && graces.contains(backoff));
+        await(() -> exits.contains("crash:true") && graces().contains(backoff));
         s.pause("crash");
-        graceUp.get(graces.indexOf(backoff)).complete(null); // its wait is over: it isn't started, it's paused
+        upOf(backoff).complete(null); // its wait is over: it isn't started, it's paused
         assertEquals(List.of(), restarted);
         assertFalse(s.isRunning("crash"));
 
@@ -288,7 +294,7 @@ class SupervisorTest {
                 .substring("child ".length()));
         sup.stop("parent");
         assertFalse(ProcessHandle.of(child).map(ProcessHandle::isAlive).orElse(false), "its child ended with it");
-        assertTrue(graces.contains(Supervisor.CHILDREN_WAIT), graces.toString());
+        assertTrue(graces().contains(Supervisor.CHILDREN_WAIT), graces().toString());
         assertTrue(Supervisor.CHILDREN_WAIT.compareTo(Ending.AFTER_KILL) > 0, "the wait outlasts their kill, never ends first");
     }
 
@@ -323,9 +329,9 @@ class SupervisorTest {
         await(() -> contains(log, "asked to end") || !exits.isEmpty());
         assertEquals(List.of(), exits, "asked, not killed: it's still busy");
         assertTrue(sup.isRunning("stubborn"));
-        assertEquals(List.of(Supervisor.GRACE), graces, "its grace, and no other wait");
+        assertEquals(List.of(Supervisor.GRACE), graces(), "its grace, and no other wait");
 
-        graceUp.getFirst().complete(null);
+        waits.getFirst().up().complete(null);
         await(() -> restarted.contains("stubborn") && !exits.isEmpty());
         assertEquals(List.of("stubborn:true"), exits, "killed once its grace was up, and started again");
     }
@@ -340,7 +346,7 @@ class SupervisorTest {
         sup.restart("polite");
         await(() -> restarted.contains("polite"));
         assertEquals(List.of("polite"), ending);
-        assertFalse(graceUp.getFirst().isDone(), "it ended by itself, inside its grace");
+        assertFalse(waits.getFirst().up().isDone(), "it ended by itself, inside its grace");
         await(() -> count(log, "started") >= 2);
     }
 
@@ -381,12 +387,12 @@ class SupervisorTest {
         // Both are asked while neither has ended (each waits for its grace): one after the other, the second would wait.
         await(() -> ending.contains("discord") && ending.contains("telegram"));
         assertFalse(ending.contains("homeserver"), "the homeserver waits for the bridges");
-        assertEquals(2, graces.stream().filter(Supervisor.GRACE::equals).count(), "each bridge its grace");
+        assertEquals(2, graces().stream().filter(Supervisor.GRACE::equals).count(), "each bridge its grace");
 
-        graceUp.forEach(up -> up.complete(null));
+        waits.forEach(w -> w.up().complete(null));
         quit.get();
         assertEquals("homeserver", ending.getLast());
-        assertTrue(graces.contains(homeserverGrace), graces.toString());
+        assertTrue(graces().contains(homeserverGrace), graces().toString());
         assertTrue(contains(dir.resolve("homeserver.log"), "goodbye"), "it ended cleanly, inside its grace");
         for (String name : List.of("homeserver", "discord", "telegram")) assertFalse(sup.isRunning(name), name);
     }

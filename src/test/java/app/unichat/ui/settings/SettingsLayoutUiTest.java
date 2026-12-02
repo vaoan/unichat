@@ -22,7 +22,7 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
  */
 @EnabledIfSystemProperty(named = "unichat.uiTests", matches = "true")
 class SettingsLayoutUiTest {
-    private static final List<String> PAGES = List.of("profile", "appearance", "accessibility", "notifications", "privacy",
+    private static final List<String> PAGES = List.of("accounts", "profile", "appearance", "accessibility", "notifications", "privacy",
             "networks", "cloud", "speech", "ai", "gifs", "shortcuts", "about");
 
     @Test

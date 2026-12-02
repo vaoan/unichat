@@ -161,6 +161,37 @@ class RecoverPaneUiTest extends VaultPageTestBase {
         assertTrue(FxWait.fx(() -> showing().stream().anyMatch(n -> n instanceof Labeled l && ("✗ " + unopened).equals(l.getText())
                 && unopened.equals(l.getAccessibleText()))), "marked, and read out so");
         assertTrue(FxWait.fx(() -> says("✓ " + I18n.t("recover.part.settings"))), "what opened is ticked");
+        Labeled marked = FxWait.fx(() -> (Labeled) stage.getScene().getRoot().lookup(".recover-unopened"));
+        try {
+            for (Settings.Theme theme : List.of(Settings.Theme.LIGHT, Settings.Theme.DARK)) {
+                for (Settings.Mode contrast : List.of(Settings.Mode.OFF, Settings.Mode.ON)) {
+                    Settings.get().setTheme(theme);
+                    Settings.get().setHighContrast(contrast);
+                    FxWait.onFx(Theme::applyAll);
+                    FxWait.settled();
+                    String where = theme + " " + contrast;
+                    // Set apart by more than its colour: a bar at its side and bold text, besides its ✗ and its words.
+                    assertTrue(FxWait.fx(() -> marked.getBorder() != null && !marked.getBorder().getStrokes().isEmpty()), where + ": a bar");
+                    assertTrue(FxWait.fx(() -> marked.getFont().getStyle().toLowerCase(java.util.Locale.ROOT).contains("bold")), where + ": bold");
+                }
+            }
+        } finally {
+            Settings.get().setTheme(Settings.Theme.SYSTEM);
+            Settings.get().setHighContrast(Settings.Mode.SYSTEM);
+            FxWait.onFx(Theme::applyAll);
+        }
+    }
+
+    /** A computer that chose to go on without the vault is told so, with the vault's ways in to open it after all. */
+    @Test
+    void aComputerThatDeclinedTheVaultIsToldSoAndCanOpenIt() throws Exception {
+        account.otherComputerMadeIt(PASSWORD);
+        account.cloud().syncNow().get();
+        account.cloud().vault().declineVault(true).get();
+        assertEquals(Cloud.VaultState.DECLINED, account.cloud().syncNow().get().vault());
+        recover();
+        waitFor(I18n.t("settings.vault.declined"));
+        FxWait.until("the vault's form", () -> hasField(I18n.t(PASSWORD_FIELD)));
     }
 
     @Test

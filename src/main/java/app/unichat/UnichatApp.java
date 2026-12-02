@@ -456,6 +456,7 @@ public final class UnichatApp extends Application {
             java.util.function.Consumer<app.unichat.service.SignInOutcome> ended) {
         return sessions -> {
             if (!(svc instanceof app.unichat.service.BridgeAccess b)) return;
+            b.sharedSignIn().carried(sessions.stream().map(app.unichat.support.SharedSession::key).collect(java.util.stream.Collectors.toSet()));
             // One by one, so each is told as it ends (the service signs them in one at a time, in this order).
             for (app.unichat.support.SharedSession s : sessions) {
                 var _ = b.signInShared(java.util.List.of(s)).thenAccept(outcomes -> outcomes.forEach(ended));

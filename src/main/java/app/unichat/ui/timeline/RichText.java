@@ -2,6 +2,7 @@ package app.unichat.ui.timeline;
 
 import app.unichat.ui.emoji.EmojiInline;
 import app.unichat.support.I18n;
+import app.unichat.support.Urls;
 
 import javafx.scene.Node;
 import javafx.scene.control.Hyperlink;
@@ -21,7 +22,7 @@ public final class RichText {
 
     public record Span(Kind kind, String text) {}
 
-    private static final String URL = app.unichat.support.Urls.ADDRESS;
+    private static final String URL = Urls.ADDRESS;
     private static final Pattern ADDRESS = Pattern.compile(URL);
     private static final int MAX_SHOWN_URL = 60;
     private static final int MIN_SHOWN_URL = 20;
@@ -87,7 +88,7 @@ public final class RichText {
 
     /** The web addresses written out in plain text. */
     public static List<String> addresses(String s) {
-        return s == null ? List.of() : addressSpans(s).stream().filter(x -> x.kind() == Kind.LINK).map(Span::text).toList();
+        return s == null ? List.of() : addressSpans(s).stream().filter(x -> x.kind() == Kind.LINK).map(x -> Urls.href(x.text())).toList();
     }
 
     /** What a long address shows: it doesn't wrap, and would be cut at the bubble's edge. */
@@ -116,7 +117,7 @@ public final class RichText {
         List<Node> nodes = new ArrayList<>();
         for (Span span : tokenize(s)) {
             if (span.kind() == Kind.LINK) {
-                nodes.add(link(span.text(), span.text(), openLink, width));
+                nodes.add(link(span.text(), Urls.href(span.text()), openLink, width));
             } else {
                 nodes.addAll(EmojiInline.nodes(span.text(), run -> {
                     Text t = new Text(run);

@@ -95,6 +95,21 @@ class HtmlViewUiTest {
         }
     }
 
+    /** A bare "www." address opens its https:// page, in the HTML and in plain text, through the same opener as any link. */
+    @Test
+    @SuppressWarnings("NullAway") // no media: text only, the view never asks for a picture
+    void aBareWwwAddressOpensItsHttpsPage() throws Exception {
+        List<String> opened = new ArrayList<>();
+        Node html = fx(() -> HtmlView.of("<p>ve a www.example.com/x.</p>", 400, null, opened::add));
+        Hyperlink inHtml = fx(() -> (Hyperlink) html.lookup(".msg-link"));
+        assertEquals("www.example.com/x", fx(inHtml::getText), "shown as written");
+        FxWait.onFx(inHtml::fire);
+        List<Node> plain = fx(() -> RichText.nodes("ve a www.example.com/x.", opened::add, 400));
+        Hyperlink inText = (Hyperlink) plain.stream().filter(Hyperlink.class::isInstance).findFirst().orElseThrow();
+        FxWait.onFx(inText::fire);
+        assertEquals(List.of("https://www.example.com/x", "https://www.example.com/x"), opened);
+    }
+
     @Test
     void itDrawsWhatTheHtmlSaysAndLetsThroughNothingThatActsOnItsOwn() throws Exception {
         MockChatService svc = new MockChatService();

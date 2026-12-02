@@ -11,9 +11,10 @@ import javafx.scene.layout.Region;
  * One option in Ajustes: its name and help, and its control. The control sits at the right while the text keeps room
  * to read (at least {@link #TEXT_EM} letters); a wide one (colour swatches, a row of choices) goes under the text
  * instead. Side by side always, a wide control squeezed "Color de acento" to a syllable a line. Decided from the
- * width it gets, at every layout: text size and window width change it.
+ * width it gets, at every layout: text size and window width change it. Ajustes → Cuentas' rows are ones too (the
+ * account's name beside its buttons, its state and its menu).
  */
-final class SettingsRow extends Pane {
+public final class SettingsRow extends Pane {
     /** The narrowest the text may get beside a control, in letters (em). */
     static final double TEXT_EM = 14;
     private static final double GAP = 12;
@@ -22,7 +23,7 @@ final class SettingsRow extends Pane {
     private final Region text;
     private final Node control;
 
-    SettingsRow(Region text, Node control) {
+    public SettingsRow(Region text, Node control) {
         this.text = text;
         this.control = control;
         getChildren().addAll(text, control);
@@ -37,9 +38,9 @@ final class SettingsRow extends Pane {
         return text.lookup(".settings-label") instanceof javafx.scene.control.Label l ? l.getFont().getSize() : 13;
     }
 
-    /** Whether the control fits beside the text at {@code width} (inside the insets). */
+    /** Whether the control fits beside the text at {@code width} (inside the insets): the text keeps 14 em, or all of it when shorter. */
     boolean beside(double width) {
-        return width - control.prefWidth(-1) - GAP >= TEXT_EM * em();
+        return width - control.prefWidth(-1) - GAP >= Math.min(TEXT_EM * em(), text.prefWidth(-1));
     }
 
     /** A control that can grow takes the row's width under the text; one that can't keeps its own. */

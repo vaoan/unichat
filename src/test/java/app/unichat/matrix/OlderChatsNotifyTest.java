@@ -162,7 +162,7 @@ class OlderChatsNotifyTest {
 
     /** A Telegram chat joined, with its events and its unread count as the server says it. */
     private static String telegramRoom(String id, String events, int unread) {
-        String bridge = state("m.bridge", "fi.mau.telegram://telegram/" + id.hashCode(), ME,
+        String bridge = state("m.bridge", "fi.mau.telegram://telegram/" + id.hashCode(), "@telegrambot:example.org",
                 "{\"protocol\":{\"id\":\"telegram\"},\"channel\":{\"id\":\"" + id.hashCode() + "\"}}");
         return "\"" + id + "\":{\"state\":{\"events\":[" + member(ME) + "," + member(FRIEND) + "," + bridge + "]},"
                 + "\"timeline\":{\"events\":[" + events + "]},\"unread_notifications\":{\"notification_count\":" + unread + "}}";

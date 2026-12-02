@@ -9,6 +9,7 @@ import app.unichat.ui.Showing;
 import app.unichat.ui.chats.Accounts;
 import app.unichat.ui.settings.CloudPage;
 import app.unichat.ui.settings.RecoverPane;
+import app.unichat.ui.settings.SettingsRow;
 import app.unichat.cloud.Cloud;
 import javafx.scene.layout.FlowPane;
 import app.unichat.ui.chats.ChatMenus;
@@ -282,7 +283,12 @@ public final class AccountsPane extends VBox {
         Label status = statusPill(a.status());
         Button more = Icons.iconButton(Icons.MORE, I18n.t("accounts.optionsA11y", Accounts.name(a)), null);
         more.setOnAction(e -> accountMenu(a).show(more, Side.BOTTOM, 0, 4));
-        HBox row = new HBox(12, icon, text, status, more);
+        // Its buttons, state and menu beside the name while it keeps room to read, under it otherwise (at 160 %, a
+        // Telegram row's beside them left "demo_telegram" 64 px).
+        HBox actions = new HBox(12, status, more);
+        actions.setAlignment(Pos.CENTER_LEFT);
+        HBox who = new HBox(12, icon, text);
+        who.setAlignment(Pos.CENTER_LEFT);
         if (a.network() == Network.DISCORD && svc instanceof BridgeAccess m) {
             // Discord bridges no server by default: choosing them is part of connecting Discord.
             Button servers = new Button(I18n.t("accounts.servers"));
@@ -290,7 +296,7 @@ public final class AccountsPane extends VBox {
             servers.setMinWidth(USE_PREF_SIZE);
             servers.setAccessibleText(I18n.t("accounts.serversA11y"));
             servers.setOnAction(e -> showDiscordServers(m));
-            row.getChildren().add(2, servers);
+            actions.getChildren().addFirst(servers);
         }
         if (a.network() == Network.TELEGRAM && a.status() == AccountStatus.CONNECTED) {
             // Telegram lists your chats only once, at login: this goes through the list again.
@@ -306,10 +312,9 @@ public final class AccountsPane extends VBox {
                     toast.accept(err == null ? I18n.t("accounts.synced") : I18n.t("accounts.syncFailed"));
                 }));
             });
-            row.getChildren().add(2, sync);
+            actions.getChildren().addFirst(sync);
         }
-        row.setAlignment(Pos.CENTER_LEFT);
-        row.getStyleClass().add("settings-row");
+        SettingsRow row = new SettingsRow(who, actions);
         row.setAccessibleText(Accounts.name(a) + ", " + a.network().displayName() + ", " + status.getText());
         return row;
     }

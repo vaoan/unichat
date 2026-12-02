@@ -38,6 +38,12 @@ class SpaceSyncTest {
         return "{\"type\":\"" + type + "\",\"state_key\":\"" + key + "\",\"sender\":\"" + ME + "\",\"content\":" + content + "}";
     }
 
+    /** Bridge info, as the bridge's bot sends it (only its bot or puppets say what bridge a room is). */
+    private static String bridgeInfo(String key, String content) {
+        String protocol = key.substring("fi.mau.".length(), key.indexOf("://"));
+        return "{\"type\":\"m.bridge\",\"state_key\":\"" + key + "\",\"sender\":\"@" + protocol + "bot:example.org\",\"content\":" + content + "}";
+    }
+
     private static String me() {
         return ev("m.room.member", ME, "{\"membership\":\"join\"}");
     }
@@ -76,16 +82,16 @@ class SpaceSyncTest {
         sync("!u:x", me() + "," + ev("m.room.create", "", "{\"type\":\"m.space\"}"));
         assertFalse(chat("!u:x").personalSpace(), "a space you made yourself is a real group");
         sync("!g:x", me() + ",{\"type\":\"m.room.create\",\"state_key\":\"\",\"sender\":\"@discordbot:x\",\"content\":{\"type\":\"m.space\"}}"
-                + "," + ev("m.bridge", "fi.mau.discord://discord/555", "{\"protocol\":{\"id\":\"discord\"},\"channel\":{\"id\":\"555\"}}"));
+                + "," + bridgeInfo("fi.mau.discord://discord/555", "{\"protocol\":{\"id\":\"discord\"},\"channel\":{\"id\":\"555\"}}"));
         assertFalse(chat("!g:x").personalSpace(), "a server: the bot made it, with its guild id");
     }
 
     @Test
     void personalSpaceIsTheBridgeFolder() {
         sync("!p:x", me() + "," + ev("m.room.create", "", "{\"type\":\"m.space\"}")
-                + "," + ev("m.bridge", "fi.mau.telegram://telegram/__personal_space", "{\"protocol\":{\"id\":\"telegram\"},\"channel\":{\"id\":\"__personal_space\"}}"));
+                + "," + bridgeInfo("fi.mau.telegram://telegram/__personal_space", "{\"protocol\":{\"id\":\"telegram\"},\"channel\":{\"id\":\"__personal_space\"}}"));
         sync("!g:x", me() + "," + ev("m.room.create", "", "{\"type\":\"m.space\"}")
-                + "," + ev("m.bridge", "fi.mau.telegram://telegram/123", "{\"protocol\":{\"id\":\"telegram\"},\"channel\":{\"id\":\"123\"}}"));
+                + "," + bridgeInfo("fi.mau.telegram://telegram/123", "{\"protocol\":{\"id\":\"telegram\"},\"channel\":{\"id\":\"123\"}}"));
         assertTrue(chat("!p:x").personalSpace());
         assertFalse(chat("!g:x").personalSpace());
     }

@@ -266,6 +266,7 @@ final class SyncProcessor {
             case "com.beeper.room_features" -> room.roomFeatures = c;
             case "m.bridge", "uk.half-shot.bridge" -> {
                 String proto = text(c.path("protocol"), "id");
+                if (!SyncEvents.bridgeSpeaksFor(text(ev, "sender"), proto, me)) return; // any member may send one
                 if (proto != null) room.bridgeProtocol = proto;
                 String rt = text(c, "com.beeper.room_type");
                 if (rt != null) room.bridgeRoomType = rt;

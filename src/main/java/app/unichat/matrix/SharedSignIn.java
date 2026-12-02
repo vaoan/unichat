@@ -57,9 +57,16 @@ final class SharedSignIn implements SignsInShared {
     static final Duration BOT_WAIT = Duration.ofMinutes(1);
     /** X Chat's PIN: four digits, nothing else ever reaches the bridge. */
     private static final java.util.regex.Pattern PIN = java.util.regex.Pattern.compile("[0-9]{4}");
-    /** Legacy Discord's bot refusing the token itself (Discord's 401), as opposed to any other trouble. */
+    /**
+     * Legacy Discord's bot refusing the token itself, as opposed to any other trouble: its exact replies, read in
+     * mautrix-discord v0.7.7 (github.com/mautrix/discord, tag v0.7.7, commands.go {@code fnLoginToken}): "Invalid token"
+     * when it doesn't decode, and "Error connecting to Discord: %v" where Discord closed the gateway with 4004
+     * (Authentication failed), which its discordgo (beeper/discordgo 8051e14a4471 over coder/websocket v1.8.14) words
+     * "failed to get reader: received close frame: status = StatusCode(4004) and reason = …". Any other reply
+     * (another close code, a network error) is tried again.
+     */
     private static final java.util.regex.Pattern TOKEN_REFUSED =
-            java.util.regex.Pattern.compile("\\b401\\b|unauthori[sz]ed|invalid token|improper token", java.util.regex.Pattern.CASE_INSENSITIVE);
+            java.util.regex.Pattern.compile("(?m)^Invalid token$|^Error connecting to Discord: .*\\bstatus = StatusCode\\(4004\\)");
     /** What bridgev2 answers for a login process it no longer has (expired, or the bridge started again). */
     private static final String LOGIN_GONE = "M_NOT_FOUND";
 
@@ -131,6 +138,11 @@ final class SharedSignIn implements SignsInShared {
         }, one);
     }
 
+    @Override
+    public void carried(java.util.Set<String> keys) {
+        retries.keySet().removeIf(tried -> !keys.contains(accountOf(tried)));
+    }
+
     /** The latest outcome of each account tried in this session. */
     @Override
     public List<SignInOutcome> outcomes() {
@@ -180,6 +192,7 @@ final class SharedSignIn implements SignsInShared {
             synchronized (latest) {
                 was = latest.get(key);
             }
+            retries.keySet().removeIf(t -> accountOf(t).equals(key)); // signed in: no failure of it waits any more
             if (was == null || was.state() == State.SIGNED_IN || was.state() == State.SIGNING_IN) continue;
             waiting.remove(key);
             tell(new SignInOutcome(n, l.id(), State.SIGNED_IN, null, l.name()));
@@ -208,14 +221,35 @@ final class SharedSignIn implements SignsInShared {
         if (n == null || s.gone() || s.fields().isEmpty() || !SessionFields.shared(s.bridge())) return null;
         String hash = s.valuesHash();
         if (RefusedValues.same(settled.get(s.key()), hash) || kept.refused(s.key(), hash) || waiting.containsKey(s.key())) return null;
-        String tried = s.key() + "\n" + hash;
+        String tried = tried(s.key(), hash);
+        retries.keySet().removeIf(t -> accountOf(t).equals(s.key()) && !t.equals(tried)); // its values changed: the old ones' wait goes
         Retry due = retries.get(tried);
-        java.time.Instant now = clock.instant();
-        if (due != null && !due.due(now)) return null;
+        if (due != null && !due.due(clock.instant())) return null;
         SignInOutcome o = attempt(s, n, hash);
-        if (o != null && o.state() == State.FAILED && !kept.refused(s.key(), hash)) retries.put(tried, Retry.after(due, now));
+        if (o != null && o.state() == State.FAILED && !kept.refused(s.key(), hash)) retryLater(s.key(), hash);
         else if (o != null) retries.remove(tried);
         return o;
+    }
+
+    /** The key of a failure's wait: the account's key and its values' hash. */
+    private static String tried(String key, String hash) {
+        return key + "\n" + hash;
+    }
+
+    /** The account's key of a failure's wait. */
+    private static String accountOf(String tried) {
+        return tried.substring(0, tried.lastIndexOf('\n'));
+    }
+
+    /** A failure that isn't the values': tried again after a wait longer each time. */
+    private void retryLater(String key, String hash) {
+        retries.compute(tried(key, hash), (t, due) -> Retry.after(due, clock.instant()));
+    }
+
+    /** Signed in (here, by hand or by itself): no failure of it waits any more. */
+    private void settle(String key, String hash) {
+        settled.put(key, hash);
+        retries.keySet().removeIf(t -> accountOf(t).equals(key));
     }
 
     private @Nullable SignInOutcome attempt(SharedSession s, Network n, String hash) {
@@ -323,9 +357,13 @@ final class SharedSignIn implements SignsInShared {
             waiting.remove(key);
             return tell(new SignInOutcome(n, account, State.FAILED, null));
         } catch (IOException | RuntimeException e) {
-            // The bridge didn't answer: the login still waits, the person can try again.
             System.err.println("Shared sign-in: " + w.session().bridge() + "'s PIN couldn't be sent (" + e.getClass().getSimpleName() + ")");
-            return tell(new SignInOutcome(n, account, State.NEEDS_PIN, scrub(scrub(e.getMessage(), w.session()), pin)));
+            String why = scrub(scrub(e.getMessage(), w.session()), pin);
+            // The bridge didn't answer: the login still waits, the person can try again.
+            if (waiting.containsKey(key)) return tell(new SignInOutcome(n, account, State.NEEDS_PIN, why));
+            // The login its PIN started again failed (a 5xx): nothing waits now; tried again as any failure not the values'.
+            retryLater(w.session().key(), w.hash());
+            return tell(new SignInOutcome(n, account, State.FAILED, why));
         }
     }
 
@@ -412,7 +450,7 @@ final class SharedSignIn implements SignsInShared {
         }
         if (reply.toLowerCase(Locale.ROOT).contains("successfully logged in")) {
             kept.forget(s.key());
-            settled.put(s.key(), hash);
+            settle(s.key(), hash);
             return tell(new SignInOutcome(n, s.account(), State.SIGNED_IN, null, BridgeProtocol.loggedInAs(reply)));
         }
         if (TOKEN_REFUSED.matcher(reply).find()) return refusedValues(s, n, hash, scrub(reply, s));
@@ -432,14 +470,14 @@ final class SharedSignIn implements SignsInShared {
 
     /** Signed in here already (by hand, or on an earlier launch): left alone, and not asked again for these values. */
     private @Nullable SignInOutcome hereAlready(SharedSession s, String hash) {
-        settled.put(s.key(), hash);
+        settle(s.key(), hash);
         return null;
     }
 
     /** Signed in: named as the bridge's whoami calls it, when it does. */
     private SignInOutcome signedIn(BridgeLogin api, SharedSession s, Network n, BridgeLogin.Step complete) throws InterruptedException {
         kept.forget(s.key());
-        settled.put(s.key(), s.valuesHash());
+        settle(s.key(), s.valuesHash());
         String id = complete.userLoginId() != null ? complete.userLoginId() : s.account();
         String name = null;
         try {

@@ -16,6 +16,8 @@ import java.util.concurrent.CopyOnWriteArrayList;
  */
 public class BridgeDemo extends MockChatService implements BridgeAccess {
     public final List<List<SharedSession>> asked = new CopyOnWriteArrayList<>();
+    /** Each set of keys the vault carried, as handed before its accounts. */
+    public final List<java.util.Set<String>> vaultCarried = new CopyOnWriteArrayList<>();
     public final List<String> pins = new CopyOnWriteArrayList<>();
     public final List<String> cancelled = new CopyOnWriteArrayList<>();
     public volatile List<SignInOutcome> outcomes = List.of();
@@ -38,6 +40,11 @@ public class BridgeDemo extends MockChatService implements BridgeAccess {
             public CompletableFuture<List<SignInOutcome>> signIn(List<SharedSession> sessions) {
                 asked.add(List.copyOf(sessions));
                 return CompletableFuture.completedFuture(answer);
+            }
+
+            @Override
+            public void carried(java.util.Set<String> keys) {
+                vaultCarried.add(keys);
             }
 
             @Override

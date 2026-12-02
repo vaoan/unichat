@@ -184,6 +184,11 @@ public final class ChatListPane extends VBox {
         empty.getStyleClass().add("empty-label");
         empty.setWrapText(true);
         recover.getStyleClass().add("secondary-button");
+        // The column is narrow: at 160 % (and in Linux's wider fonts) the button wraps inside it, as tall as its lines,
+        // never cut.
+        recover.setWrapText(true);
+        recover.setTextAlignment(javafx.scene.text.TextAlignment.CENTER);
+        recover.setMinHeight(USE_PREF_SIZE);
         recover.setOnAction(e -> {
             Runnable r = onRecover;
             if (r != null) r.run();
@@ -192,6 +197,9 @@ public final class ChatListPane extends VBox {
         Nodes.show(recover, false);
         VBox placeholder = new VBox(4, empty, recover);
         placeholder.setAlignment(Pos.TOP_CENTER);
+        placeholder.setFillWidth(false);
+        placeholder.setPadding(new Insets(0, 12, 0, 12));
+        recover.maxWidthProperty().bind(placeholder.widthProperty().subtract(24));
         list.setPlaceholder(placeholder);
         ChatMenus.onMenuKey(list, this::rowMenu);
         setVgrow(list, Priority.ALWAYS);

@@ -245,7 +245,9 @@ class SessionsPartTest {
         String d = onlyMine.session().key();
         String sl = onlyTheirs.session().key();
         Map<String, SessionsPart.Entry> merged = SessionsPart.merge(Map.of(X, mineX, IG, mineIg, d, onlyMine), Map.of(X, theirsX, IG, theirsIgGone, sl, onlyTheirs));
-        assertEquals(Map.of(X, theirsX, IG, mineIg, d, onlyMine, sl, onlyTheirs), merged, "the later of each, a sign-in after a removal included");
+        SessionsPart.Entry igAfterTheRemoval = new SessionsPart.Entry(mineIg.session(), mineIg.since(), T.plusSeconds(4), List.of());
+        assertEquals(Map.of(X, theirsX, IG, igAfterTheRemoval, d, onlyMine, sl, onlyTheirs), merged,
+            "the later of each, a sign-in after a removal included (with the removal it outlived)");
         SessionsPart.Entry laterGone = e(SharedSession.gone("instagram", "42", T.plusSeconds(6)));
         assertEquals(laterGone, SessionsPart.merge(Map.of(IG, mineIg), Map.of(IG, laterGone)).get(IG), "a later removal wins over an entry");
         SessionsPart.Entry sameTime = e(SharedSession.gone("twitter", "1500", T));
@@ -262,7 +264,102 @@ class SessionsPartTest {
         assertEquals(removed, SessionsPart.merge(Map.of(X, removed), Map.of(X, renewed)).get(X), "merging its upload keeps the removal");
         assertEquals(removed, SessionsPart.merge(Map.of(X, renewed), Map.of(X, removed)).get(X), "and so does the computer that renewed");
         SessionsPart.Entry signedInAfter = new SessionsPart.Entry(renewed.session(), T.plusSeconds(15));
-        assertEquals(signedInAfter, SessionsPart.merge(Map.of(X, removed), Map.of(X, signedInAfter)).get(X), "a sign-in after it wins");
+        assertEquals(new SessionsPart.Entry(renewed.session(), T.plusSeconds(15), T.plusSeconds(10), List.of()),
+            SessionsPart.merge(Map.of(X, removed), Map.of(X, signedInAfter)).get(X), "a sign-in after it wins, the removal kept");
+    }
+
+    /**
+     * Three computers' entries for one key, two live and a removal, met in every order: each order gives the same entry.
+     * Every pick of since/at/values from a small pool, so a cycle (A beats B, B beats C, C beats A) can't hide.
+     */
+    @Test
+    void mergeGivesTheSameWhateverOrderThreeEntriesArriveIn() {
+        List<SessionsPart.Entry> lives = new ArrayList<>();
+        for (int since : new int[] {0, 10, 20}) {
+            for (int renewed : new int[] {0, 15, 100}) {
+                for (String value : List.of("uno", "dos")) {
+                    lives.add(new SessionsPart.Entry(new SharedSession("twitter", "1500", T.plusSeconds(since + renewed), false,
+                        Map.of("cookie", value)), T.plusSeconds(since)));
+                }
+            }
+        }
+        List<SessionsPart.Entry> removals = new ArrayList<>();
+        for (int at : new int[] {0, 5, 10, 12, 15, 20, 30}) removals.add(e(SharedSession.gone("twitter", "1500", T.plusSeconds(at))));
+        for (SessionsPart.Entry a : lives) {
+            for (SessionsPart.Entry b : lives) {
+                for (SessionsPart.Entry g : removals) sameInEveryOrder(a, b, g);
+            }
+            for (SessionsPart.Entry g : removals) for (SessionsPart.Entry h : removals) sameInEveryOrder(a, g, h);
+        }
+    }
+
+    /** Three entries of one key, met in every order and grouped both ways: one result. */
+    private static void sameInEveryOrder(SessionsPart.Entry a, SessionsPart.Entry b, SessionsPart.Entry c) {
+        List<List<SessionsPart.Entry>> orders = List.of(List.of(a, b, c), List.of(a, c, b), List.of(b, a, c),
+            List.of(b, c, a), List.of(c, a, b), List.of(c, b, a));
+        SessionsPart.Entry first = folded(orders.get(0));
+        for (List<SessionsPart.Entry> order : orders) assertEquals(first, folded(order), () -> "order " + order);
+        assertEquals(first, SessionsPart.merge(Map.of(X, a), SessionsPart.merge(Map.of(X, b), Map.of(X, c))).get(X), "grouped the other way");
+    }
+
+    /**
+     * A sign-in renewed since beats one made later but left to expire: A signed in at 0 and renewed at 100 beats B signed
+     * in by hand at 50 and never renewed, so a new computer gets A's working values. A removal at 30 still takes A
+     * (signed in before it) and leaves B; one at 60 takes both.
+     */
+    @Test
+    void valuesRenewedLaterBeatAnotherSignInsStaleOnes() {
+        SessionsPart.Entry a = new SessionsPart.Entry(new SharedSession("twitter", "1500", T.plusSeconds(100), false, Map.of("cookie", "a")), T);
+        SessionsPart.Entry b = new SessionsPart.Entry(new SharedSession("twitter", "1500", T.plusSeconds(50), false, Map.of("cookie", "b")),
+            T.plusSeconds(50));
+        for (SessionsPart.Entry won : List.of(folded(List.of(a, b)), folded(List.of(b, a)))) {
+            assertEquals(Map.of("cookie", "a"), won.session().fields(), "the values renewed last");
+        }
+        SessionsPart.Entry at30 = e(SharedSession.gone("twitter", "1500", T.plusSeconds(30)));
+        assertEquals(Map.of("cookie", "b"), folded(List.of(a, b, at30)).session().fields(), "A signed in before the removal");
+        assertEquals(Map.of("cookie", "b"), folded(List.of(a, at30, b)).session().fields());
+        assertTrue(folded(List.of(a, b, e(SharedSession.gone("twitter", "1500", T.plusSeconds(60))))).session().gone(), "both before it");
+    }
+
+    /** {@code n} sign-ins of one key none of which beats another both ways: each later one renewed less recently. */
+    private static SessionsPart.Entry frontier(int n) {
+        List<SessionsPart.Entry> all = new ArrayList<>();
+        for (int i = 0; i < n; i++) {
+            all.add(new SessionsPart.Entry(new SharedSession("twitter", "1500", T.plusSeconds(10_000L - i), false, Map.of("cookie", "v" + i)),
+                T.plusSeconds(i)));
+        }
+        return folded(all);
+    }
+
+    /**
+     * A key the account says holds more than {@link SessionsPart#MAX_OTHERS} other sign-ins is refused whole (each one
+     * read is met with all the others: thousands took minutes, every round): 32 read whole, 33 not at all.
+     */
+    @Test
+    void aKeyHoldingTooManyOtherSignInsIsRefusedWhole() {
+        SessionsPart.Entry most = frontier(SessionsPart.MAX_OTHERS + 1);
+        assertEquals(SessionsPart.MAX_OTHERS, most.others().size());
+        assertEquals(Map.of(X, most), SessionsPart.parsed(SessionsPart.bundleOf(VaultFixture.OTHER, T, Map.of(X, most))), "32: whole");
+        SessionsPart.Entry tooMany = frontier(SessionsPart.MAX_OTHERS + 2);
+        assertEquals(Map.of(), SessionsPart.parsed(SessionsPart.bundleOf(VaultFixture.OTHER, T, Map.of(X, tooMany))), "33: none of it");
+    }
+
+    /** What a key holds (the removal seen, the other sign-ins kept) goes to the account and comes back as it was. */
+    @Test
+    void whatAKeyHoldsTravelsWhole() {
+        SessionsPart.Entry a = new SessionsPart.Entry(new SharedSession("twitter", "1500", T.plusSeconds(100), false, Map.of("cookie", "a")), T);
+        SessionsPart.Entry b = new SessionsPart.Entry(new SharedSession("twitter", "1500", T.plusSeconds(50), false, Map.of("cookie", "b")),
+            T.plusSeconds(50));
+        SessionsPart.Entry held = folded(List.of(e(SharedSession.gone("twitter", "1500", T.minusSeconds(5))), a, b));
+        Map<String, SessionsPart.Entry> sent = Map.of(X, held);
+        assertEquals(sent, SessionsPart.parsed(SessionsPart.bundleOf(VaultFixture.OTHER, T, sent)));
+    }
+
+    /** The entries merged one after another, as computers meet them. */
+    private static SessionsPart.Entry folded(List<SessionsPart.Entry> order) {
+        Map<String, SessionsPart.Entry> out = Map.of(X, order.get(0));
+        for (SessionsPart.Entry e : order.subList(1, order.size())) out = SessionsPart.merge(out, Map.of(X, e));
+        return Present.of(out.get(X));
     }
 
     /** One computer's part driven by hand over a vault, at the times given. */
@@ -395,6 +492,21 @@ class SessionsPartTest {
             assertEquals(removed, here.inVault().get(X), "its sign-in is the vault's, from before the removal");
             here.round(T.plusSeconds(50), x(login("twitter", "1500", "renovado-inventado"))); // renewed here later
             assertEquals(removed, here.inVault().get(X), "and stays so through renewals");
+        }
+    }
+
+    /** The vault's entry with this computer's values, read later elsewhere, wins: this computer's earlier sign-in is kept. */
+    @Test
+    void theVaultsLaterReadOfTheSameValuesKeepsThisComputersEarlierSignIn() throws Exception {
+        try (Here here = new Here(dir)) {
+            here.round(T, x(login("twitter", "1500", "las-mismas"))); // signed in here since T
+            here.theirs(T.plusSeconds(10), new SharedSession("twitter", "1500", T.plusSeconds(10), false, Map.of("cookie", "las-mismas")));
+            here.round(T.plusSeconds(20), x(login("twitter", "1500", "las-mismas")));
+            SharedSession removed = SharedSession.gone("twitter", "1500", T.plusSeconds(5)); // after T, before the other's read
+            here.theirs(T.plusSeconds(5), removed);
+            here.round(T.plusSeconds(30), x(login("twitter", "1500", "las-mismas")));
+            here.round(T.plusSeconds(40), x(login("twitter", "1500", "las-mismas")));
+            assertEquals(removed, here.inVault().get(X), "the same sign-in, since T: removed, the round after too");
         }
     }
 

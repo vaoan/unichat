@@ -134,6 +134,11 @@ class EmptyInboxRecoverUiTest {
             }));
             assertTrue(tabReaches(search, recover), "Tab from the search box reaches it");
             assertFalse(FxWait.fx(recover::isTextTruncated), "its text whole at 160 %");
+            // Linux's fonts are wider than the Mac's: the button lost its end there, in CI only. A wide font shows it here.
+            FxWait.onFx(() -> recover.setStyle("-fx-font-family: 'Monospaced';"));
+            FxWait.settled();
+            assertFalse(FxWait.fx(recover::isTextTruncated), "its text whole at 160 % in a wide font");
+            assertTrue(FxWait.fx(() -> recover.getHeight() >= recover.prefHeight(recover.getWidth()) - 1), "never cut in height either");
             assertTrue(FxWait.fx(() -> recover.getFont().getSize() > 15), "it grew with the setting");
             javafx.scene.control.Label empty = FxWait.fx(() -> (javafx.scene.control.Label) w.view().lookup(".empty-label"));
             assertFalse(FxWait.fx(empty::isTextTruncated), "what it says above it, whole");
@@ -179,6 +184,11 @@ class EmptyInboxRecoverUiTest {
             Button add = Present.of(FxWait.fx(() -> addIn(pane)));
             assertTrue(tabReaches(add, recover), "Tab from Agregar cuenta reaches it");
             assertFalse(FxWait.fx(recover::isTextTruncated), "its text whole at 160 %");
+            // Linux's fonts are wider than the Mac's: the button lost its end there, in CI only. A wide font shows it here.
+            FxWait.onFx(() -> recover.setStyle("-fx-font-family: 'Monospaced';"));
+            FxWait.settled();
+            assertFalse(FxWait.fx(recover::isTextTruncated), "its text whole at 160 % in a wide font");
+            assertTrue(FxWait.fx(() -> recover.getHeight() >= recover.prefHeight(recover.getWidth()) - 1), "never cut in height either");
             assertTrue(FxWait.fx(() -> recover.getFont().getSize() > 15), "it grew with the setting");
             List<String> squeezed = FxWait.fx(() -> app.unichat.ui.settings.Squeezed.under(pane, "accounts @160 %"));
             assertTrue(squeezed.isEmpty(), "cut or squeezed:\n" + String.join("\n", squeezed));

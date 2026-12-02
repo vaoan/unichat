@@ -4,6 +4,7 @@ import app.unichat.ui.Theme;
 import app.unichat.ui.emoji.EmojiInline;
 import app.unichat.ui.media.MessageMedia;
 import app.unichat.support.I18n;
+import app.unichat.support.Urls;
 
 import javafx.scene.Node;
 import javafx.scene.control.Hyperlink;
@@ -146,7 +147,7 @@ final class HtmlView {
         String s = look.pre() ? t.getWholeText() : t.getWholeText().replaceAll("\\s+", " ");
         if (s.isBlank() && (b.run == null || (!look.pre() && s.isEmpty()))) return;
         for (RichText.Span span : RichText.addressSpans(s)) {
-            if (span.kind() == RichText.Kind.LINK) b.inline(RichText.link(span.text(), span.text(), openLink, b.width));
+            if (span.kind() == RichText.Kind.LINK) b.inline(RichText.link(span.text(), Urls.href(span.text()), openLink, b.width));
             else for (Node n : EmojiInline.nodes(span.text(), run -> styled(run, look))) b.inline(n);
         }
     }

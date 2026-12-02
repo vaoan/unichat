@@ -249,6 +249,11 @@ public final class Settings {
     /** The stored value, or null when there's none. */
     public synchronized @Nullable String getString(String key) { return holder(key).getProperty(key); }
 
+    /** {@code key} unset, if it's set: looked at and changed under one lock (nothing written or told when it isn't). */
+    public synchronized void clear(String key) {
+        if (holder(key).getProperty(key) != null) set(key, null);
+    }
+
     public synchronized void set(String key, @Nullable String value) {
         if (value == null) holder(key).remove(key);
         else holder(key).setProperty(key, value);

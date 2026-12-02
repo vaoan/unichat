@@ -44,4 +44,18 @@ class SettingsListenerTest {
         s.replacePortable(Map.of(Settings.NOTIFY_ARCHIVED, "true"), k -> false);
         assertEquals(Arrays.asList((String) null), heard, "null: any key may have changed");
     }
+
+    /** Clearing looks and changes under one lock: a key not set writes and tells nothing, one set is told once. */
+    @Test
+    void clearingAKeyTellsOnlyWhenItWasSet() {
+        s = new Settings(dir);
+        List<@Nullable String> heard = new ArrayList<>();
+        s.addListener(heard::add);
+        s.clear(Settings.NOTIFY_ARCHIVED);
+        assertEquals(List.of(), heard, "not set: nothing");
+        s.setNotifyArchived(true);
+        s.clear(Settings.NOTIFY_ARCHIVED);
+        assertEquals(List.of(Settings.NOTIFY_ARCHIVED, Settings.NOTIFY_ARCHIVED), heard);
+        org.junit.jupiter.api.Assertions.assertNull(s.getString(Settings.NOTIFY_ARCHIVED));
+    }
 }

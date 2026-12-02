@@ -15,9 +15,11 @@ import java.io.UncheckedIOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.time.Instant;
+import java.time.format.DateTimeParseException;
 import java.util.Collection;
 import java.util.List;
 import java.util.Map;
+import java.util.Objects;
 import java.util.Set;
 import java.util.TreeMap;
 import java.util.TreeSet;
@@ -28,8 +30,8 @@ import java.util.regex.Pattern;
 /**
  * The vault's {@code sessions} part: the login values of the cookie and token networks on each of the person's computers
  * ({@link SharedSession}), so another computer of theirs signs in by itself. Only ever sealed: it is one of
- * {@link VaultParts}' parts, synced only in an open round, and never plain ({@link Cloud.Part#plain}). Merged by key, the
- * later {@code at} winning; a removal is an entry of its own ({@code gone}), so a computer still signed in never brings
+ * {@link VaultParts}' parts, synced only in an open round, and never plain ({@link Cloud.Part#plain}). Merged by key in
+ * one total order ({@link #merge}); a removal is an entry of its own ({@code gone}), so a computer still signed in never brings
  * it back ({@link #BURIED}). What this computer holds of it is kept in {@code stored}, owner-only. Its values are live
  * secrets: none of them is ever logged, thrown or shown.
  */
@@ -44,6 +46,11 @@ final class SessionsPart {
     static final String FILE = "cloud-sessions.json";
     /** Google Messages pairs with one phone on one computer: never in the vault. */
     static final String GOOGLE_MESSAGES = "gmessages";
+    /**
+     * The most other sign-ins a key may hold as read ({@link #parse(JsonNode)}): one per computer signed in to that
+     * account, never near it; each one read is met with all the others, so thousands took minutes every round.
+     */
+    static final int MAX_OTHERS = 32;
     private static final Pattern BRIDGE = Pattern.compile("[a-z][a-z0-9_-]{0,31}");
     private static final ObjectMapper JSON = new ObjectMapper().configure(SerializationFeature.ORDER_MAP_ENTRIES_BY_KEYS, true);
 
@@ -90,49 +97,36 @@ final class SessionsPart {
             throw new UncheckedIOException(e);
         }
         Settings s = Settings.get();
-        for (String k : new String[] {HERE, BURIED, BASE, SharedSession.REFUSED}) {
-            if (s.getString(k) != null) s.set(k, null);
-        }
+        for (String k : new String[] {HERE, BURIED, BASE, SharedSession.REFUSED}) s.clear(k);
         told = List.of();
         part.unseen();
     }
 
     /**
-     * One entry of the part, and since when its login was signed in on the computer that sent it ({@code since}): kept
-     * through renewals of its values, so a removal is never undone by values renewed on a computer that had signed in
-     * before it. A removal's {@code since} is its {@code at}.
+     * One key of the part as it stands ({@link SessionsMerge}): the entry shown, since when its login was signed in on the
+     * computer that sent it ({@code since}: kept through renewals of its values, so a removal is never undone by values
+     * renewed on a computer that had signed in before it), the latest removal seen ({@code removed}; a removal's own
+     * {@code at}, and its {@code since}), and the other live entries signed in after that removal that the one shown
+     * doesn't beat both ways ({@code others}, each alone).
      */
-    record Entry(SharedSession session, Instant since) {
+    record Entry(SharedSession session, Instant since, @Nullable Instant removed, List<Entry> others) {
+        Entry {
+            others = List.copyOf(others);
+        }
+
+        /** An entry alone: a live one with no removal seen, or a removal. */
+        Entry(SharedSession session, Instant since) {
+            this(session, since, session.gone() ? session.at() : null, List.of());
+        }
+
         static Entry gone(String key, Instant at) {
             return new Entry(SharedSession.gone(bridgeOf(key), accountOf(key), at), at);
         }
     }
 
-    /**
-     * Per key, the later of the two: a removal beats an entry signed in before it ({@code since} not after its {@code at}),
-     * and loses only to one signed in after it; between entries, or between removals, the later {@code at}, then the
-     * greater values' hash, so two computers always agree; two entries with the same values are signed in since the
-     * earlier one. Keys only one side has are kept. Pure.
-     */
+    /** Per key, all both sides hold, met as {@link SessionsMerge} says: the same whatever order they arrive in. Pure. */
     static Map<String, Entry> merge(Map<String, Entry> mine, Map<String, Entry> theirs) {
-        Map<String, Entry> out = new TreeMap<>(mine);
-        theirs.forEach((k, t) -> out.merge(k, t, SessionsPart::later));
-        return out;
-    }
-
-    private static Entry later(Entry a, Entry b) {
-        if (a.session().gone() != b.session().gone()) {
-            Entry gone = a.session().gone() ? a : b;
-            Entry live = gone == a ? b : a;
-            return live.since().isAfter(gone.session().at()) ? live : gone;
-        }
-        int at = a.session().at().compareTo(b.session().at());
-        int values = a.session().valuesHash().compareTo(b.session().valuesHash());
-        Entry later = at > 0 || (at == 0 && values >= 0) ? a : b;
-        if (values != 0 || later.session().gone()) return later;
-        // The same values are the same sign-in, wherever it was read: signed in since the earlier of the two.
-        Instant since = a.since().isBefore(b.since()) ? a.since() : b.since();
-        return new Entry(later.session(), since);
+        return SessionsMerge.merge(mine, theirs);
     }
 
     /**
@@ -167,7 +161,9 @@ final class SessionsPart {
                 if (signedIn == null || !lastRead.containsKey(k)) signedIn = firstRead(entries.get(k), hash, now);
                 lastRead.put(k, hash);
                 since.put(k, signedIn);
-                entries.put(k, new Entry(new SharedSession(s.bridge(), s.account(), now, false, s.fields()), signedIn));
+                Entry fresh = new Entry(new SharedSession(s.bridge(), s.account(), now, false, s.fields()), signedIn);
+                Entry was = entries.get(k);
+                entries.put(k, was == null ? fresh : SessionsMerge.meet(was, fresh)); // the removal seen and others' sign-ins kept
             }
         }
         for (String k : keys(HERE)) {
@@ -204,17 +200,38 @@ final class SessionsPart {
         Set<String> here = keys(HERE);
         Set<String> buried = keys(BURIED);
         Map<String, Instant> since = new TreeMap<>(kept.since());
-        merged.forEach((k, e) -> {
+        for (Map.Entry<String, Entry> m : Map.copyOf(merged).entrySet()) {
+            String k = m.getKey();
+            Entry e = m.getValue();
             if (e.session().gone() && here.contains(k)) buried.add(k);
+            Entry vault = account.get(k);
+            if (e.session().gone()) continue;
+            // The same values are the same sign-in, wherever it was read: as old as the earliest of them, here or in the
+            // vault. Done here, after the merge, so the merge itself stays the same whatever order entries arrive in.
+            Instant first = earliestWithSameValues(e, kept.entries().get(k), vault);
+            if (first.isBefore(e.since())) merged.put(k, SessionsMerge.since(e, first));
+            if (vault == null || vault.session().gone() || !vault.since().isBefore(e.since())) continue;
             Instant mine = since.get(k);
             // Signed in here with values the vault had earlier: as old as them, through every renewal after.
-            if (!e.session().gone() && mine != null && e.since().isBefore(mine) && e.session().valuesHash().equals(kept.read().get(k))) {
-                since.put(k, e.since());
+            if (mine != null && vault.since().isBefore(mine) && vault.session().valuesHash().equals(kept.read().get(k))) {
+                since.put(k, vault.since());
             }
-        });
+        }
         save(new Kept(merged, kept.read(), since, true), kept);
         setKeys(BURIED, buried);
         return !merged.equals(account);
+    }
+
+    /** The earliest {@code since} of a live entry with {@code shown}'s values, in it or in {@code more}. */
+    @SuppressFBWarnings(value = "UNSAFE_HASH_EQUALS", justification = "the values' hashes of this computer's and the vault's entries, to tell one sign-in: nobody outside times it")
+    private static Instant earliestWithSameValues(Entry shown, @Nullable Entry... more) {
+        String hash = shown.session().valuesHash();
+        Instant first = shown.since();
+        for (Entry m : more) {
+            if (m == null) continue;
+            for (Entry l : SessionsMerge.lives(m)) if (l.session().valuesHash().equals(hash) && l.since().isBefore(first)) first = l.since();
+        }
+        return first;
     }
 
     /** What the bridges hold, without Google Messages and anything that isn't a login of ours. */
@@ -249,7 +266,7 @@ final class SessionsPart {
     }
 
     /** The part as it travels: key → the entry's JSON. */
-    private static Bundle bundleOf(String machine, Instant at, Map<String, Entry> entries) {
+    static Bundle bundleOf(String machine, Instant at, Map<String, Entry> entries) {
         Map<String, String> out = new TreeMap<>();
         entries.forEach((k, e) -> out.put(k, entry(e).toString()));
         return Bundle.of(machine, at, out, null);
@@ -262,7 +279,7 @@ final class SessionsPart {
         return out;
     }
 
-    private static Map<String, Entry> parsed(Bundle b) {
+    static Map<String, Entry> parsed(Bundle b) {
         Map<String, Entry> out = new TreeMap<>();
         b.settings().forEach((k, json) -> {
             Entry e = parse(json);
@@ -278,6 +295,12 @@ final class SessionsPart {
         if (!s.gone()) n.put("since", e.since().toString());
         ObjectNode fields = n.putObject("fields");
         new TreeMap<>(s.fields()).forEach(fields::put);
+        Instant removed = e.removed();
+        if (!s.gone() && removed != null) n.put("removed", removed.toString());
+        if (!e.others().isEmpty()) {
+            var others = n.putArray("others");
+            for (Entry o : e.others()) others.add(entry(new Entry(o.session(), o.since())));
+        }
         return n;
     }
 
@@ -290,7 +313,30 @@ final class SessionsPart {
         }
     }
 
+    /**
+     * One key from the account: its entry, met with the removal and the other sign-ins it says it holds (each read alone,
+     * a live one of the same key only), so it stands as {@link SessionsMerge} would leave it; null for what isn't one.
+     */
     private static @Nullable Entry parse(JsonNode n) {
+        Entry e = alone(n);
+        if (e == null || e.session().gone()) return e;
+        try {
+            if (n.path("removed").isTextual()) e = SessionsMerge.meet(e, Entry.gone(e.session().key(), Instant.parse(n.get("removed").asText())));
+        } catch (DateTimeParseException ex) {
+            return null;
+        }
+        // Refused whole, never cut: which ones a cut kept would hang on the order the writer listed them in, so two
+        // computers reading the same key would hold different sign-ins and the merge would no longer agree everywhere.
+        // Refused, the key reads as if the account didn't have it, the same on every computer.
+        if (n.path("others").size() > MAX_OTHERS) return null;
+        for (JsonNode o : n.path("others")) {
+            Entry other = alone(o);
+            if (other != null && !other.session().gone() && other.session().key().equals(e.session().key())) e = SessionsMerge.meet(e, other);
+        }
+        return e;
+    }
+
+    private static @Nullable Entry alone(@Nullable JsonNode n) {
         if (n == null || !n.path("bridge").isTextual() || !n.path("account").isTextual() || !n.path("at").isTextual()
             || !n.path("gone").isBoolean() || !n.path("fields").isObject()) return null;
         String bridge = n.get("bridge").asText();
@@ -308,7 +354,7 @@ final class SessionsPart {
             // A live entry without a sign-in time is as old as it can be: it never outlives a removal.
             Instant since = gone ? at : n.path("since").isTextual() ? Instant.parse(n.get("since").asText()) : Instant.EPOCH;
             return new Entry(new SharedSession(bridge, account, at, gone, fields), since);
-        } catch (java.time.format.DateTimeParseException e) {
+        } catch (DateTimeParseException e) {
             return null;
         }
     }
@@ -371,7 +417,7 @@ final class SessionsPart {
     private static void setKeys(String setting, Set<String> keys) {
         try {
             String json = keys.isEmpty() ? null : JSON.writeValueAsString(new TreeSet<>(keys));
-            if (!java.util.Objects.equals(json, Settings.get().getString(setting))) Settings.get().set(setting, json);
+            if (!Objects.equals(json, Settings.get().getString(setting))) Settings.get().set(setting, json);
         } catch (IOException e) {
             throw new UncheckedIOException(e);
         }
