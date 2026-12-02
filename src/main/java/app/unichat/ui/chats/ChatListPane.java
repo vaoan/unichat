@@ -190,19 +190,6 @@ public final class ChatListPane extends VBox {
         });
         Nodes.enterFires(recover);
         Nodes.show(recover, false);
-        // The list's placeholder is out of Tab's way (the list keeps it): Tab from the empty list goes to the offer, Shift+Tab back.
-        list.addEventFilter(javafx.scene.input.KeyEvent.KEY_PRESSED, e -> {
-            if (e.getCode() == javafx.scene.input.KeyCode.TAB && !e.isShiftDown() && list.getItems().isEmpty() && recover.isVisible()) {
-                recover.requestFocus();
-                e.consume();
-            }
-        });
-        recover.addEventFilter(javafx.scene.input.KeyEvent.KEY_PRESSED, e -> {
-            if (e.getCode() == javafx.scene.input.KeyCode.TAB && e.isShiftDown()) {
-                list.requestFocus();
-                e.consume();
-            }
-        });
         VBox placeholder = new VBox(4, empty, recover);
         placeholder.setAlignment(Pos.TOP_CENTER);
         list.setPlaceholder(placeholder);

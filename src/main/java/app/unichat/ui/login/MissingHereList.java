@@ -13,7 +13,6 @@ import javafx.scene.layout.FlowPane;
 import javafx.scene.layout.HBox;
 import javafx.scene.layout.Priority;
 import javafx.scene.layout.VBox;
-import org.jspecify.annotations.Nullable;
 
 import java.time.Instant;
 import java.util.List;
@@ -65,7 +64,7 @@ public final class MissingHereList extends VBox {
         HBox row = new HBox(12, AccountsPane.networkIcon(n, 34), text);
         // Under the texts, as the sign-in lines: beside them, a button squeezed the texts into a column at 160 %.
         Button action = switch (i.kind()) {
-            case LINK_HERE -> button(I18n.t("missingHere.linkHere"), I18n.t("missingHere.linkHereA11y", n.displayName(), i.account()),
+            case LINK_HERE -> Nodes.secondaryButton(I18n.t("missingHere.linkHere"), I18n.t("missingHere.linkHereA11y", n.displayName(), i.account()),
                 () -> signIn.accept(n));
             case GOOGLE_MESSAGES_ELSEWHERE -> bringHere(i, text);
         };
@@ -91,15 +90,15 @@ public final class MissingHereList extends VBox {
     private Button bringHere(Item i, VBox text) {
         Network n = i.network();
         String where = computer(i);
-        Button bring = button(I18n.t("missingHere.bringHere"), I18n.t("missingHere.bringHereA11y", n.displayName(), where), null);
+        Button bring = Nodes.secondaryButton(I18n.t("missingHere.bringHere"), I18n.t("missingHere.bringHereA11y", n.displayName(), where), null);
         bring.setOnAction(e -> {
             String warns = I18n.t("missingHere.bringWarning", where);
             Label warning = Labels.help(warns);
             warning.getStyleClass().add("risk-notice");
             warning.setMinHeight(USE_PREF_SIZE);
             // A screen reader lands on Cancelar, not on the warning: it says the warning first.
-            Button cancel = button(I18n.t("common.cancel"), (warns.endsWith(".") ? warns : warns + ".") + " " + I18n.t("common.cancel"), null);
-            Button sure = button(I18n.t("missingHere.bringHere"), I18n.t("missingHere.bringSureA11y", n.displayName(), where), () -> {
+            Button cancel = Nodes.secondaryButton(I18n.t("common.cancel"), (warns.endsWith(".") ? warns : warns + ".") + " " + I18n.t("common.cancel"), null);
+            Button sure = Nodes.secondaryButton(I18n.t("missingHere.bringHere"), I18n.t("missingHere.bringSureA11y", n.displayName(), where), () -> {
                 asking = false;
                 signIn.accept(n);
             });
@@ -122,16 +121,5 @@ public final class MissingHereList extends VBox {
     private static String computer(Item i) {
         String c = i.computer();
         return c == null ? "" : c;
-    }
-
-    /** A button that Enter fires too (as Space does), when it has the focus. */
-    private static Button button(String label, String accessible, @Nullable Runnable action) {
-        Button b = new Button(label);
-        b.getStyleClass().add("secondary-button");
-        b.setMinWidth(USE_PREF_SIZE);
-        b.setAccessibleText(accessible);
-        if (action != null) b.setOnAction(e -> action.run());
-        Nodes.enterFires(b);
-        return b;
     }
 }

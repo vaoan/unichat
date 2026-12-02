@@ -23,6 +23,7 @@ import java.util.concurrent.atomic.AtomicReference;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
+import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 /**
@@ -223,7 +224,7 @@ class SessionsPartTest {
             f.removeHere();
             assertEquals(Cloud.VaultState.REMOVED, f.cloud().syncNow().get().vault());
             assertFalse(Files.exists(kept), "the sessions kept here are gone");
-            for (String k : List.of(SessionsPart.HERE, SessionsPart.BURIED, SessionsPart.BASE, SharedSession.REFUSED)) assertEquals(null, Settings.get().getString(k), k);
+            for (String k : List.of(SessionsPart.HERE, SessionsPart.BURIED, SessionsPart.BASE, SharedSession.REFUSED)) assertNull(Settings.get().getString(k), k);
             assertEquals(held, Settings.get().getString(VaultParts.ID), "the vault's id kept: it may let this computer back in");
         }
     }

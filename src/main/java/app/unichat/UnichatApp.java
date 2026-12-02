@@ -451,11 +451,7 @@ public final class UnichatApp extends Application {
         });
     }
 
-    /** What the vault carries, handed to a service that signs in through bridges; the demo has none. */
-    static java.util.function.Consumer<java.util.List<app.unichat.support.SharedSession>> signInFrom(ChatService svc) {
-        return signInFrom(svc, o -> { });
-    }
-
+    /** What the vault carries, handed to a service that signs in through bridges (the demo has none); each end told. */
     static java.util.function.Consumer<java.util.List<app.unichat.support.SharedSession>> signInFrom(ChatService svc,
             java.util.function.Consumer<app.unichat.service.SignInOutcome> ended) {
         return sessions -> {

@@ -36,4 +36,18 @@ public final class Nodes {
             }
         });
     }
+
+    /**
+     * A row's secondary button ({@code accessible}: what a screen reader says; {@code action}: null when set later) that
+     * Enter fires too and is never narrower than its text.
+     */
+    public static javafx.scene.control.Button secondaryButton(String label, String accessible, @Nullable Runnable action) {
+        javafx.scene.control.Button b = new javafx.scene.control.Button(label);
+        b.getStyleClass().add("secondary-button");
+        b.setMinWidth(javafx.scene.layout.Region.USE_PREF_SIZE);
+        b.setAccessibleText(accessible);
+        if (action != null) b.setOnAction(e -> action.run());
+        enterFires(b);
+        return b;
+    }
 }

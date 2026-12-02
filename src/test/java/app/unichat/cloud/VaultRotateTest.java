@@ -255,7 +255,7 @@ class VaultRotateTest {
             Bundle.of(OTHER, java.time.Instant.now().plusSeconds(60), Map.of("gif.giphy.key", "falsa"), null).toBytes());
         Cloud.Status s = laptop.round();
         assertNull(s.error(), "a part that doesn't open never stops the round");
-        assertEquals(new Cloud.Notice(List.of(Cloud.Part.SECRETS), List.of(), Map.of()), s.vaultNotice(), "said");
+        assertEquals(new Cloud.Notice(List.of(Cloud.Part.SECRETS), List.of(), Map.of(), Map.of()), s.vaultNotice(), "said");
         assertNull(desk.round().error());
         assertNotEquals(laptop.get("gif.giphy.key"), "falsa", "no computer of the vault takes it in");
         assertNotEquals(desk.get("gif.giphy.key"), "falsa");
@@ -615,7 +615,7 @@ class VaultRotateTest {
         cloud.put(stored, "dañado".getBytes(StandardCharsets.UTF_8));
         Cloud.Status s = desk.round(); // no transcripts here: nothing goes up in its place
         assertArrayEquals("dañado".getBytes(StandardCharsets.UTF_8), cloud.files.get(stored));
-        assertEquals(new Cloud.Notice(List.of(), List.of(Cloud.Part.TRANSCRIPTS), Map.of()), s.vaultNotice());
+        assertEquals(new Cloud.Notice(List.of(), List.of(Cloud.Part.TRANSCRIPTS), Map.of(), Map.of()), s.vaultNotice());
     }
 
     @Test

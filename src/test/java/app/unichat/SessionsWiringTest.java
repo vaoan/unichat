@@ -26,8 +26,8 @@ class SessionsWiringTest {
         MockChatService demo = new MockChatService();
         BridgeDemo bridges = new BridgeDemo();
         try {
-            UnichatApp.signInFrom(demo).accept(List.of(IG, SLACK)); // the demo signs nothing in, and nothing breaks
-            UnichatApp.signInFrom(bridges).accept(List.of(IG, SLACK));
+            UnichatApp.signInFrom(demo, o -> { }).accept(List.of(IG, SLACK)); // the demo signs nothing in, and nothing breaks
+            UnichatApp.signInFrom(bridges, o -> { }).accept(List.of(IG, SLACK));
             assertEquals(List.of(IG, SLACK), bridges.asked.stream().flatMap(List::stream).toList());
         } finally {
             demo.stop();

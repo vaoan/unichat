@@ -51,11 +51,13 @@ final class SessionsPart {
     private final Supplier<Map<String, List<SharedSession>>> read;
     private final Consumer<List<SharedSession>> arrived;
     private final SyncedPart part;
+    /** The vault's live entries last handed to {@code arrived} in this session: none is said once, when they go. */
+    private List<SharedSession> told = List.of();
 
     /**
      * @param stored where this computer keeps what it holds of the part ({@code <data>/cloud-sessions.json})
      * @param read each bridge's logins here; a bridge missing from it couldn't be read, which is never a removal
-     * @param arrived the vault's live entries, after each open round
+     * @param arrived the vault's live entries, after each open round (none only once, when the last went)
      */
     SessionsPart(Path stored, Supplier<Map<String, List<SharedSession>>> read, Consumer<List<SharedSession>> arrived) {
         this.stored = stored;
@@ -74,6 +76,8 @@ final class SessionsPart {
         List<SharedSession> live;
         synchronized (this) {
             live = load().entries().values().stream().map(Entry::session).filter(s -> !s.gone()).toList();
+            if (live.isEmpty() && told.isEmpty()) return; // none, and none told: nothing to say
+            told = live;
         }
         arrived.accept(live);
     }
@@ -89,6 +93,7 @@ final class SessionsPart {
         for (String k : new String[] {HERE, BURIED, BASE, SharedSession.REFUSED}) {
             if (s.getString(k) != null) s.set(k, null);
         }
+        told = List.of();
         part.unseen();
     }
 

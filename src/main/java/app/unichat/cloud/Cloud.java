@@ -116,10 +116,6 @@ public final class Cloud {
      * name in the vault, "" when it has none).
      */
     public record Notice(List<Part> replaced, List<Part> damaged, Map<String, String> textsDamaged, Map<String, String> computersDamaged) {
-        public Notice(List<Part> replaced, List<Part> damaged, Map<String, String> textsDamaged) {
-            this(replaced, damaged, textsDamaged, Map.of());
-        }
-
         public boolean none() {
             return replaced.isEmpty() && damaged.isEmpty() && textsDamaged.isEmpty() && computersDamaged.isEmpty();
         }

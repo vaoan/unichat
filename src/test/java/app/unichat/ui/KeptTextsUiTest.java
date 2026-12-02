@@ -492,7 +492,7 @@ class KeptTextsUiTest {
             java.nio.file.Files.writeString(file, "{\"id\":\"$2\",\"chat\":\"!otra:servidor\",\"at\":\"" + later + "\",\"seen\":\"" + later
                     + "\",\"from\":\"Andrés\",\"fromId\":\"@andres:servidor\",\"mine\":false,\"text\":\"y llegó más\"}\n",
                     java.nio.file.StandardOpenOption.APPEND);
-            app.unichat.autosave.AutoSave.of(w.svc).textsArrived(java.util.Set.of(textId)); // as the cloud tells it
+            app.unichat.autosave.AutoSave.of(w.svc).textsArrived(Set.of(textId)); // as the cloud tells it
             FxWait.until("what arrived is shown", () -> w.list().getItems().stream()
                     .anyMatch(r -> r instanceof ThreadRows.KeptRow k && k.line().text().id().equals("$2")));
         } finally {

@@ -57,8 +57,8 @@ public final class SharedSignInLines extends VBox {
         HBox row = new HBox(12, AccountsPane.networkIcon(o.network(), 34), text);
         // Under the texts: beside them, buttons squeezed the texts into a column at 160 %.
         if (o.state() == SignInOutcome.State.FAILED) {
-            Button b = button(I18n.t("sharedSignIn.again"), () -> again.accept(o.network()));
-            b.setAccessibleText(I18n.t("sharedSignIn.againA11y", o.network().displayName()));
+            Button b = app.unichat.ui.Nodes.secondaryButton(I18n.t("sharedSignIn.again"),
+                    I18n.t("sharedSignIn.againA11y", o.network().displayName()), () -> again.accept(o.network()));
             text.getChildren().add(b);
         } else if (o.state() == SignInOutcome.State.NEEDS_PIN) {
             text.getChildren().add(pinRow(o, signIns, toast));
@@ -81,8 +81,8 @@ public final class SharedSignInLines extends VBox {
         pin.setPrefColumnCount(5);
         pin.setMinWidth(USE_PREF_SIZE);
         pins.add(pin);
-        Button send = button(I18n.t("sharedSignIn.sendPin"), null);
-        Button cancel = button(I18n.t("common.cancel"), null);
+        Button send = app.unichat.ui.Nodes.secondaryButton(I18n.t("sharedSignIn.sendPin"), I18n.t("sharedSignIn.sendPin"), null);
+        Button cancel = app.unichat.ui.Nodes.secondaryButton(I18n.t("common.cancel"), I18n.t("common.cancel"), null);
         send.disableProperty().bind(pin.textProperty().length().isNotEqualTo(4));
         Runnable submit = () -> {
             String typed = pin.getText();
@@ -103,16 +103,6 @@ public final class SharedSignInLines extends VBox {
         FlowPane box = new FlowPane(8, 6, pin, send, cancel);
         box.setAlignment(Pos.CENTER_LEFT);
         return box;
-    }
-
-    /** A button that Enter fires too (as Space does), when it has the focus. */
-    private static Button button(String label, @org.jspecify.annotations.Nullable Runnable action) {
-        Button b = new Button(label);
-        b.getStyleClass().add("secondary-button");
-        b.setMinWidth(USE_PREF_SIZE);
-        if (action != null) b.setOnAction(e -> action.run());
-        app.unichat.ui.Nodes.enterFires(b);
-        return b;
     }
 
     /** How it went, in the person's words (a notice's title). */

@@ -99,7 +99,7 @@ class CloudTextsTest {
     @Test
     void partsThatDidntOpenAreNamedAsThePersonKnowsThem() {
         Cloud.Notice n = new Cloud.Notice(List.of(Cloud.Part.SECRETS), List.of(Cloud.Part.TRANSCRIPTS, Cloud.Part.PINNED),
-                java.util.Map.of("m1", "Portátil"));
+                java.util.Map.of("m1", "Portátil"), java.util.Map.of());
         List<String> lines = CloudTexts.vaultLines(vault(Cloud.VaultState.OPEN, null, n), NOW);
         assertEquals(3, lines.size(), lines.toString());
         assertTrue(lines.get(0).contains("tus llaves") && lines.get(0).contains("subió la de este equipo"), lines.get(0));
@@ -116,7 +116,7 @@ class CloudTextsTest {
 
     @Test
     void theSessionsPartIsNamedAsThePersonKnowsIt() {
-        Cloud.Notice n = new Cloud.Notice(List.of(), List.of(Cloud.Part.SESSIONS), java.util.Map.of());
+        Cloud.Notice n = new Cloud.Notice(List.of(), List.of(Cloud.Part.SESSIONS), java.util.Map.of(), java.util.Map.of());
         List<String> lines = CloudTexts.vaultLines(vault(Cloud.VaultState.OPEN, null, n), NOW);
         assertTrue(lines.get(0).contains("los inicios de sesión de las redes"), lines.get(0));
     }

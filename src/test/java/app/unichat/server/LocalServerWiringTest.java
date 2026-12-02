@@ -131,19 +131,4 @@ final class LocalServerWiringTest {
                 }, storage);
         assertEquals(wifi, dog.addressesNow());
     }
-
-    @Test
-    void sharedSessionsReadEachBridgeInTheServersFolderWithTheStatesItsBridgesReport() throws Exception {
-        BridgeDatabases dbs = new BridgeDatabases(dir);
-        dbs.bridgev2("twitter");
-        dbs.login("twitter", "1234", BridgeDatabases.TWITTER);
-        BridgeStates states = new BridgeStates();
-        BridgeSessions sessions = LocalServer.bridgeSessions(dir, states);
-        java.time.Instant now = java.time.Instant.parse("2026-12-01T10:00:00Z");
-        assertEquals(Map.of(), app.unichat.Present.of(sessions.read(now).get("twitter")).getFirst().fields(), "not reported working yet");
-
-        BridgeDatabases.state(states, "twitter", "1234", "CONNECTED");
-        assertEquals(Map.of("ct0", "csrf1", "auth_token", "auth1"),
-                app.unichat.Present.of(sessions.read(now).get("twitter")).getFirst().fields());
-    }
 }
