@@ -131,9 +131,25 @@ public final class KeptTexts {
         Answer a = answer;
         answer = null;
         if (a == null || !a.asked().equals(asked)) return;
-        // Anyone who can write the texts folder can plant one there: only this computer's and those the vault names show.
-        lines = a.lines().stream().filter(l -> l.machine() == null || names.apply(l.machine()) != null).toList();
+        lines = named(a.lines());
         rebuild.run();
+    }
+
+    /**
+     * The vault's names may have changed (it locked, a computer went): the lines no name vouches for any more go now, not
+     * when the chat next asks, and the chat asks again. FX thread.
+     */
+    public void namesChanged() {
+        List<KeptLine> still = named(lines);
+        if (still.size() == lines.size()) return;
+        lines = still;
+        asked = null;
+        rebuild.run();
+    }
+
+    /** Anyone who can write the texts folder can plant one there: only this computer's and those the vault names show. */
+    private List<KeptLine> named(List<KeptLine> all) {
+        return all.stream().filter(l -> l.machine() == null || names.apply(l.machine()) != null).toList();
     }
 
     /** A kept row or its header drawn, {@code width} the list's; null for any other row. */

@@ -22,6 +22,8 @@ import java.time.ZoneId;
 final class KeptRowView {
     /** The most of a kept text drawn or read out. */
     static final int MAX_TEXT = 4_000;
+    /** The most of a sender's name drawn, as a computer's name is ({@code cloud/VaultView.label}). */
+    static final int MAX_NAME = 64;
 
     private KeptRowView() {}
 
@@ -61,15 +63,14 @@ final class KeptRowView {
         return line;
     }
 
-    /** What it said, at most {@link #MAX_TEXT} characters (a stranger's text can be any length), cut with "…". */
+    /** What it said, at most {@link #MAX_TEXT} characters (a stranger's text can be any length), cut with "…" between whole characters. */
     static String text(SavedText t) {
-        String said = t.text();
-        return said.length() <= MAX_TEXT ? said : said.substring(0, MAX_TEXT) + "…";
+        return Lines.cut(t.text(), MAX_TEXT);
     }
 
-    /** Who said it, on one line: the person, or the sender's name as it was kept. */
+    /** Who said it, on one line: the person, or the sender's name as it was kept, at most {@link #MAX_NAME} characters. */
     static String sender(SavedText t) {
-        return t.mine() ? I18n.t("common.you") : Lines.one(t.from());
+        return t.mine() ? I18n.t("common.you") : Lines.cut(Lines.one(t.from()), MAX_NAME);
     }
 
     /** When it was said, in full: its day and time. */

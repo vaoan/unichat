@@ -467,23 +467,10 @@ class KeptTextsUiTest {
     void theCloudNamesTheComputerAndAutoSaveGivesItsTexts(@org.junit.jupiter.api.io.TempDir java.nio.file.Path dir) throws Exception {
         java.nio.file.Path file = null;
         try (app.unichat.cloud.VaultFixture account = new app.unichat.cloud.VaultFixture(dir)) {
-            String code = account.otherComputerMadeIt(null);
-            account.anotherComputer(app.unichat.cloud.VaultFixture.OTHER, "Portátil");
-            account.computerFile(app.unichat.cloud.VaultFixture.OTHER, "Portátil", List.of());
-            account.openHere(code);
-            assertEquals(app.unichat.cloud.Cloud.VaultState.OPEN, account.cloud().syncNow().get().vault());
-            w = TimelineWindow.open(2, "hola %d");
-            app.unichat.model.Chat chat = Present.of(w.svc.chat(CHAT));
-            String textId = chat.textKey() == null ? chat.id() : chat.textKey();
-            Instant at = FxWait.fx(() -> w.svc.messages(CHAT).getFirst().timestamp()).minusSeconds(86_400L * 3);
-            java.nio.file.Path folder = java.nio.file.Files.createDirectories(app.unichat.autosave.AutoSave.textsDir()
-                    .resolve(app.unichat.cloud.VaultFixture.OTHER));
-            file = folder.resolve(app.unichat.support.Hashes.sha256(String.valueOf(textId)).substring(0, 12) + " 2026-11.jsonl");
-            java.nio.file.Files.writeString(file, "{\"id\":\"$1\",\"chat\":\"!otra:servidor\",\"at\":\"" + at + "\",\"seen\":\"" + at
-                    + "\",\"from\":\"Andrés\",\"fromId\":\"@andres:servidor\",\"mine\":false,\"text\":\"lo que guardó el portátil\"}\n");
-            FxWait.onFx(() -> w.view.useCloud(account.cloud()));
-            untilShown();
-            toTop();
+            Portatil kept = keptByThePortatil(account);
+            file = kept.file();
+            Instant at = kept.at();
+            String textId = textId();
             // The test data folder is every UI test's: this computer may have kept the demo chat's texts too, so only its row is read.
             String said = FxWait.fx(() -> cells().filter(c -> c.getItem() instanceof ThreadRows.KeptRow k && k.line().text().id().equals("$1"))
                     .map(ListCell::getAccessibleText).findFirst().orElse(null));
@@ -499,5 +486,53 @@ class KeptTextsUiTest {
             app.unichat.ui.settings.CloudPage.use(null);
             if (file != null) java.nio.file.Files.deleteIfExists(file);
         }
+    }
+
+    /** The vault locked here (forgotten on this computer): what another computer kept, shown while it was open, goes at once. */
+    @Test
+    void aVaultThatLocksTakesTheOtherComputersTextsAway(@org.junit.jupiter.api.io.TempDir java.nio.file.Path dir) throws Exception {
+        java.nio.file.Path file = null;
+        try (app.unichat.cloud.VaultFixture account = new app.unichat.cloud.VaultFixture(dir)) {
+            file = keptByThePortatil(account).file();
+            account.cloud().vault().forgetHere().get();
+            assertEquals(app.unichat.cloud.Cloud.VaultState.LOCKED, account.cloud().syncNow().get().vault());
+            FxWait.onFx(() -> w.view.cloudChanged(account.cloud().status())); // as the app tells the window each round
+            FxWait.until("the other computer's text is gone", () -> w.list().getItems().stream()
+                    .noneMatch(r -> r instanceof ThreadRows.KeptRow k && k.line().text().id().equals("$1")));
+        } finally {
+            app.unichat.ui.settings.CloudPage.use(null);
+            if (file != null) java.nio.file.Files.deleteIfExists(file);
+        }
+    }
+
+    private String textId() {
+        app.unichat.model.Chat chat = Present.of(w.svc.chat(CHAT));
+        return chat.textKey() == null ? chat.id() : chat.textKey();
+    }
+
+    /** The other computer's kept text: the file it's in, and when it was said. */
+    private record Portatil(java.nio.file.Path file, Instant at) {}
+
+    /**
+     * The vault open here, naming the other computer "Portátil", whose kept text of the open chat ("$1", three days before
+     * its first message) is shown through the app's own wiring.
+     */
+    private Portatil keptByThePortatil(app.unichat.cloud.VaultFixture account) throws Exception {
+        String code = account.otherComputerMadeIt(null);
+        account.anotherComputer(app.unichat.cloud.VaultFixture.OTHER, "Portátil");
+        account.computerFile(app.unichat.cloud.VaultFixture.OTHER, "Portátil", List.of());
+        account.openHere(code);
+        assertEquals(app.unichat.cloud.Cloud.VaultState.OPEN, account.cloud().syncNow().get().vault());
+        w = TimelineWindow.open(2, "hola %d");
+        Instant at = FxWait.fx(() -> w.svc.messages(CHAT).getFirst().timestamp()).minusSeconds(86_400L * 3);
+        java.nio.file.Path folder = java.nio.file.Files.createDirectories(app.unichat.autosave.AutoSave.textsDir()
+                .resolve(app.unichat.cloud.VaultFixture.OTHER));
+        java.nio.file.Path file = folder.resolve(app.unichat.support.Hashes.sha256(textId()).substring(0, 12) + " 2026-11.jsonl");
+        java.nio.file.Files.writeString(file, "{\"id\":\"$1\",\"chat\":\"!otra:servidor\",\"at\":\"" + at + "\",\"seen\":\"" + at
+                + "\",\"from\":\"Andrés\",\"fromId\":\"@andres:servidor\",\"mine\":false,\"text\":\"lo que guardó el portátil\"}\n");
+        FxWait.onFx(() -> w.view.useCloud(account.cloud()));
+        untilShown();
+        toTop();
+        return new Portatil(file, at);
     }
 }

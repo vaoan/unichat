@@ -734,6 +734,7 @@ public final class MainView extends StackPane {
     /** What the cloud is doing, on the settings gear. UI thread. */
     public void cloudChanged(app.unichat.cloud.Cloud.Status s) {
         rail.setCloud(s);
+        thread.kept().namesChanged(); // the vault locked: the other computers' kept texts go at once
     }
 
     /** Stops telling the open chat's older kept texts that others' arrived from the cloud (nothing without a cloud). */
