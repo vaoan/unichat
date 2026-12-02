@@ -161,6 +161,25 @@ class RecoverPaneUiTest extends VaultPageTestBase {
         assertTrue(FxWait.fx(() -> showing().stream().anyMatch(n -> n instanceof Labeled l && ("✗ " + unopened).equals(l.getText())
                 && unopened.equals(l.getAccessibleText()))), "marked, and read out so");
         assertTrue(FxWait.fx(() -> says("✓ " + I18n.t("recover.part.settings"))), "what opened is ticked");
+        Labeled marked = FxWait.fx(() -> (Labeled) stage.getScene().getRoot().lookup(".recover-unopened"));
+        try {
+            for (app.unichat.settings.Settings.Theme theme : List.of(app.unichat.settings.Settings.Theme.LIGHT, app.unichat.settings.Settings.Theme.DARK)) {
+                for (app.unichat.settings.Settings.Mode contrast : List.of(app.unichat.settings.Settings.Mode.OFF, app.unichat.settings.Settings.Mode.ON)) {
+                    app.unichat.settings.Settings.get().setTheme(theme);
+                    app.unichat.settings.Settings.get().setHighContrast(contrast);
+                    FxWait.onFx(Theme::applyAll);
+                    FxWait.settled();
+                    String where = theme + " " + contrast;
+                    // Set apart by more than its colour: a bar at its side and bold text, besides its ✗ and its words.
+                    assertTrue(FxWait.fx(() -> marked.getBorder() != null && !marked.getBorder().getStrokes().isEmpty()), where + ": a bar");
+                    assertTrue(FxWait.fx(() -> marked.getFont().getStyle().toLowerCase(java.util.Locale.ROOT).contains("bold")), where + ": bold");
+                }
+            }
+        } finally {
+            app.unichat.settings.Settings.get().setTheme(app.unichat.settings.Settings.Theme.SYSTEM);
+            app.unichat.settings.Settings.get().setHighContrast(app.unichat.settings.Settings.Mode.SYSTEM);
+            FxWait.onFx(Theme::applyAll);
+        }
     }
 
     @Test

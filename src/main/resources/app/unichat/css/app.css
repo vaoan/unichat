@@ -727,6 +727,9 @@
 /* Unofficial bridges can get an account restricted (AccountsPane picker, Acerca de): calm, readable, no alarm red. */
 .settings-help.risk-notice { -fx-text-fill: -text-2; -fx-background-color: -surface-2; -fx-background-radius: 8; -fx-padding: 0.6em 0.8em; -fx-border-color: -warning; -fx-border-width: 0 0 0 3; }
 .root.contrast .settings-help.risk-notice { -fx-text-fill: -text; -fx-border-color: -text; -fx-border-width: 1 1 1 3; }
+/* A part of the vault that didn't open (Recuperar desde la nube): its ✗ and words say so; a bar and bold set it apart without colour. */
+.recover-unopened { -fx-font-weight: bold; -fx-text-fill: -text; -fx-border-color: -danger; -fx-border-width: 0 0 0 3; -fx-padding: 0 0 0 0.6em; }
+.root.contrast .recover-unopened { -fx-border-color: -text; }
 /* Ajustes → Apariencia: each colour a circle with a fine outline (the graphite one shows on dark too); the chosen
    one inside a ring, with room around it. In em, so it grows with the text. */
 .accent-swatch {
