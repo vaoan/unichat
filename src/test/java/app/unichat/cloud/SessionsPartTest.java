@@ -265,6 +265,43 @@ class SessionsPartTest {
         assertEquals(signedInAfter, SessionsPart.merge(Map.of(X, removed), Map.of(X, signedInAfter)).get(X), "a sign-in after it wins");
     }
 
+    /**
+     * Three computers' entries for one key, two live and a removal, met in every order: each order gives the same entry.
+     * Every pick of since/at/values from a small pool, so a cycle (A beats B, B beats C, C beats A) can't hide.
+     */
+    @Test
+    void mergeGivesTheSameWhateverOrderThreeEntriesArriveIn() {
+        List<SessionsPart.Entry> lives = new ArrayList<>();
+        for (int since : new int[] {0, 10, 20}) {
+            for (int renewed : new int[] {0, 15}) {
+                for (String value : List.of("uno", "dos")) {
+                    lives.add(new SessionsPart.Entry(new SharedSession("twitter", "1500", T.plusSeconds(since + renewed), false,
+                        Map.of("cookie", value)), T.plusSeconds(since)));
+                }
+            }
+        }
+        List<SessionsPart.Entry> removals = new ArrayList<>();
+        for (int at : new int[] {0, 5, 10, 12, 15, 20, 30}) removals.add(e(SharedSession.gone("twitter", "1500", T.plusSeconds(at))));
+        for (SessionsPart.Entry a : lives) {
+            for (SessionsPart.Entry b : lives) {
+                for (SessionsPart.Entry g : removals) {
+                    List<List<SessionsPart.Entry>> orders = List.of(List.of(a, b, g), List.of(a, g, b), List.of(b, a, g),
+                        List.of(b, g, a), List.of(g, a, b), List.of(g, b, a));
+                    SessionsPart.Entry first = folded(orders.get(0));
+                    for (List<SessionsPart.Entry> order : orders) assertEquals(first, folded(order), () -> "order " + order);
+                    assertEquals(first, SessionsPart.merge(Map.of(X, a), SessionsPart.merge(Map.of(X, b), Map.of(X, g))).get(X), "grouped the other way");
+                }
+            }
+        }
+    }
+
+    /** The entries merged one after another, as computers meet them. */
+    private static SessionsPart.Entry folded(List<SessionsPart.Entry> order) {
+        Map<String, SessionsPart.Entry> out = Map.of(X, order.get(0));
+        for (SessionsPart.Entry e : order.subList(1, order.size())) out = SessionsPart.merge(out, Map.of(X, e));
+        return Present.of(out.get(X));
+    }
+
     /** One computer's part driven by hand over a vault, at the times given. */
     private static final class Here implements AutoCloseable {
         final FakeDav dav = new FakeDav("u", "p");

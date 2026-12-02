@@ -16,6 +16,7 @@ import java.nio.file.Files;
 import java.nio.file.Path;
 import java.time.Instant;
 import java.util.Collection;
+import java.util.Comparator;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
@@ -28,8 +29,8 @@ import java.util.regex.Pattern;
 /**
  * The vault's {@code sessions} part: the login values of the cookie and token networks on each of the person's computers
  * ({@link SharedSession}), so another computer of theirs signs in by itself. Only ever sealed: it is one of
- * {@link VaultParts}' parts, synced only in an open round, and never plain ({@link Cloud.Part#plain}). Merged by key, the
- * later {@code at} winning; a removal is an entry of its own ({@code gone}), so a computer still signed in never brings
+ * {@link VaultParts}' parts, synced only in an open round, and never plain ({@link Cloud.Part#plain}). Merged by key in
+ * one total order ({@link #merge}); a removal is an entry of its own ({@code gone}), so a computer still signed in never brings
  * it back ({@link #BURIED}). What this computer holds of it is kept in {@code stored}, owner-only. Its values are live
  * secrets: none of them is ever logged, thrown or shown.
  */
@@ -109,10 +110,11 @@ final class SessionsPart {
     }
 
     /**
-     * Per key, the later of the two: a removal beats an entry signed in before it ({@code since} not after its {@code at}),
-     * and loses only to one signed in after it; between entries, or between removals, the later {@code at}, then the
-     * greater values' hash, so two computers always agree; two entries with the same values are signed in since the
-     * earlier one. Keys only one side has are kept. Pure.
+     * Per key, the later of the two by one total order, so the result never depends on the order entries arrive in, on
+     * any computer: each entry stands at the time it began (a removal at its {@code at}, a live entry at its
+     * {@code since}), a removal winning a tie (it beats an entry signed in before or with it, and loses only to one
+     * signed in after it); then the later {@code at} (renewed values), then the greater values' hash, so two computers
+     * always agree. Keys only one side has are kept. Pure.
      */
     static Map<String, Entry> merge(Map<String, Entry> mine, Map<String, Entry> theirs) {
         Map<String, Entry> out = new TreeMap<>(mine);
@@ -120,19 +122,17 @@ final class SessionsPart {
         return out;
     }
 
+    private static final Comparator<Entry> ORDER = Comparator.comparing(SessionsPart::began)
+        .thenComparing(e -> e.session().gone())
+        .thenComparing(e -> e.session().at())
+        .thenComparing(e -> e.session().valuesHash());
+
+    private static Instant began(Entry e) {
+        return e.session().gone() ? e.session().at() : e.since();
+    }
+
     private static Entry later(Entry a, Entry b) {
-        if (a.session().gone() != b.session().gone()) {
-            Entry gone = a.session().gone() ? a : b;
-            Entry live = gone == a ? b : a;
-            return live.since().isAfter(gone.session().at()) ? live : gone;
-        }
-        int at = a.session().at().compareTo(b.session().at());
-        int values = a.session().valuesHash().compareTo(b.session().valuesHash());
-        Entry later = at > 0 || (at == 0 && values >= 0) ? a : b;
-        if (values != 0 || later.session().gone()) return later;
-        // The same values are the same sign-in, wherever it was read: signed in since the earlier of the two.
-        Instant since = a.since().isBefore(b.since()) ? a.since() : b.since();
-        return new Entry(later.session(), since);
+        return ORDER.compare(a, b) >= 0 ? a : b;
     }
 
     /**
@@ -204,14 +204,21 @@ final class SessionsPart {
         Set<String> here = keys(HERE);
         Set<String> buried = keys(BURIED);
         Map<String, Instant> since = new TreeMap<>(kept.since());
-        merged.forEach((k, e) -> {
+        for (Map.Entry<String, Entry> m : Map.copyOf(merged).entrySet()) {
+            String k = m.getKey();
+            Entry e = m.getValue();
             if (e.session().gone() && here.contains(k)) buried.add(k);
+            Entry vault = account.get(k);
+            if (e.session().gone() || vault == null || vault.session().gone() || !vault.since().isBefore(e.since())) continue;
+            // The same values are the same sign-in, wherever it was read: as old as the vault's. Done here, after the
+            // merge, so the merge itself stays one order whatever order entries arrive in.
+            if (vault.session().valuesHash().equals(e.session().valuesHash())) merged.put(k, new Entry(e.session(), vault.since()));
             Instant mine = since.get(k);
             // Signed in here with values the vault had earlier: as old as them, through every renewal after.
-            if (!e.session().gone() && mine != null && e.since().isBefore(mine) && e.session().valuesHash().equals(kept.read().get(k))) {
-                since.put(k, e.since());
+            if (mine != null && vault.since().isBefore(mine) && vault.session().valuesHash().equals(kept.read().get(k))) {
+                since.put(k, vault.since());
             }
-        });
+        }
         save(new Kept(merged, kept.read(), since, true), kept);
         setKeys(BURIED, buried);
         return !merged.equals(account);
