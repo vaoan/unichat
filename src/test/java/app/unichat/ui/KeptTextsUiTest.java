@@ -473,7 +473,12 @@ class KeptTextsUiTest {
             file = kept.file();
             Instant at = kept.at();
             String textId = textId();
-            // The test data folder is every UI test's: this computer may have kept the demo chat's texts too, so only its row is read.
+            // The test data folder is every UI test's, kept between runs: this computer may have kept the demo chat's texts too,
+            // as many as earlier runs left above it, so the list goes to its row and only that row is read.
+            FxWait.onFx(() -> w.list().scrollTo(w.list().getItems().indexOf(w.list().getItems().stream()
+                    .filter(r -> r instanceof ThreadRows.KeptRow k && k.line().text().id().equals("$1")).findFirst().orElseThrow())));
+            FxWait.until("the Portátil's row is drawn", () -> cells().anyMatch(c -> c.getItem() instanceof ThreadRows.KeptRow k
+                    && k.line().text().id().equals("$1")));
             String said = FxWait.fx(() -> cells().filter(c -> c.getItem() instanceof ThreadRows.KeptRow k && k.line().text().id().equals("$1"))
                     .map(ListCell::getAccessibleText).findFirst().orElse(null));
             assertEquals("Copia guardada en Portátil, Andrés, " + when(at) + ": lo que guardó el portátil", said);
