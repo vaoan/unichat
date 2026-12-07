@@ -14,7 +14,7 @@ import java.util.Set;
  */
 public record VaultView(Cloud.VaultState state, Set<Way> ways, List<Computer> computers, boolean codeUnconfirmed) {
     /** A way in other than a computer's own. */
-    public enum Way { RECOVERY, PASSWORD, GOOGLE, PASSKEY }
+    public enum Way { RECOVERY, PASSWORD, GOOGLE, PASSKEY, ACCOUNT }
 
     /**
      * One computer of the vault. Its label comes from the account (anyone who can write there can put anything in it):

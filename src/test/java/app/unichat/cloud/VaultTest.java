@@ -59,7 +59,7 @@ class VaultTest {
     }
 
     @Test
-    void aVaultIsMadeWithItsRecoveryAndThisComputer() throws Exception {
+    void aVaultIsMadeWithTheAccountsWayInAndThisComputerAndNoCode() throws Exception {
         assertNull(Vault.info(storage), "no vault yet");
         Vault.Created made = Vault.create(storage, MAC, "Mac de Ana");
 
@@ -70,33 +70,35 @@ class VaultTest {
         assertEquals(32, made.vk().length);
 
         Map<VaultSlot.Method, VaultSlot> slots = byMethod(Vault.slots(storage));
-        assertEquals(Set.of(VaultSlot.Method.RECOVERY, VaultSlot.Method.COMPUTER), slots.keySet());
+        assertEquals(Set.of(VaultSlot.Method.ACCOUNT, VaultSlot.Method.COMPUTER), slots.keySet(), "no recovery code to keep");
         VaultSlot computer = Present.of(slots.get(VaultSlot.Method.COMPUTER));
         assertEquals(MAC, computer.id(), "one slot per computer, under its machine's id");
         assertEquals("Mac de Ana", computer.label());
         assertTrue(cloud.files.containsKey(Vault.SLOTS + "/" + MAC + ".json"));
-        assertTrue(cloud.files.containsKey(Vault.SLOTS + "/" + Present.of(slots.get(VaultSlot.Method.RECOVERY)).id() + ".json"));
+        assertTrue(cloud.files.containsKey(Vault.SLOTS + "/" + Present.of(slots.get(VaultSlot.Method.ACCOUNT)).id() + ".json"));
+        assertArrayEquals(made.vk(), Vault.openWithAccount(storage), "being connected to the account opens it");
 
         byte[] published = Base64.getDecoder().decode(computer.params().get("x25519").asText());
         assertArrayEquals(made.computer().pair().getPublic().getEncoded(), published, "its X25519 public key, for a new key later");
         assertEquals(made.computer().pair().getPublic(),
             KeyFactory.getInstance("X25519").generatePublic(new X509EncodedKeySpec(published)));
-        assertFalse(made.toString().contains(made.code().shown()), "nothing secret in its text form");
+        assertFalse(made.toString().contains(Base64.getEncoder().encodeToString(made.vk())), "nothing secret in its text form");
     }
 
     @Test
     void anyWayInOpensTheSameKey() throws Exception {
         Vault.Created made = Vault.create(storage, MAC, "Mac");
+        RecoveryCode code = Vault.newRecovery(storage, made.vk());
         char[] pw = "una clave muy larga".toCharArray();
         VaultSlot password = Vault.addPassword(storage, made.vk(), pw);
         Map<VaultSlot.Method, VaultSlot> slots = byMethod(Vault.slots(storage));
 
-        assertArrayEquals(made.vk(), Vault.open(Present.of(slots.get(VaultSlot.Method.RECOVERY)), VaultSlot.recoveryKey(made.code())));
+        assertArrayEquals(made.vk(), Vault.open(Present.of(slots.get(VaultSlot.Method.RECOVERY)), VaultSlot.recoveryKey(code)));
         assertArrayEquals(made.vk(), Vault.open(Present.of(slots.get(VaultSlot.Method.COMPUTER)), made.computer().key()));
         VaultSlot stored = Present.of(slots.get(VaultSlot.Method.PASSWORD));
         assertEquals(password, stored);
         assertArrayEquals(made.vk(), Vault.open(stored, VaultSlot.passwordKey(pw, stored.params())));
-        RecoveryCode typed = Present.of(RecoveryCode.parse(made.code().shown().toLowerCase(java.util.Locale.ROOT)));
+        RecoveryCode typed = Present.of(RecoveryCode.parse(code.shown().toLowerCase(java.util.Locale.ROOT)));
         assertArrayEquals(made.vk(), Vault.open(Present.of(slots.get(VaultSlot.Method.RECOVERY)), VaultSlot.recoveryKey(typed)));
 
         assertThrows(VaultCrypto.Broken.class,
@@ -164,8 +166,7 @@ class VaultTest {
         assertEquals(Set.of(), slotFiles());
         Vault.Created made = Vault.create(storage, MAC, "Mac");
         assertEquals(2, Vault.slots(storage).size());
-        assertArrayEquals(made.vk(), Vault.open(Present.of(byMethod(Vault.slots(storage)).get(VaultSlot.Method.RECOVERY)),
-            VaultSlot.recoveryKey(made.code())));
+        assertArrayEquals(made.vk(), Vault.openWithAccount(storage));
     }
 
     @Test
@@ -221,7 +222,7 @@ class VaultTest {
         VaultSlot stranger = VaultSlot.wrap(UUID.randomUUID().toString(), VaultSlot.Method.PASSWORD, "password", 0,
             VaultCrypto.randomKey(), VaultSlot.newPasswordParams(), VaultCrypto.randomKey());
         cloud.put(Vault.SLOTS + "/" + stranger.id() + ".json", stranger.toJson());
-        assertEquals(Set.of(VaultSlot.Method.RECOVERY, VaultSlot.Method.COMPUTER), byMethod(Vault.slots(storage)).keySet());
+        assertEquals(Set.of(VaultSlot.Method.ACCOUNT, VaultSlot.Method.COMPUTER), byMethod(Vault.slots(storage)).keySet());
     }
 
     @Test
@@ -237,6 +238,7 @@ class VaultTest {
     @Test
     void aNewCodeIsGivenEvenWhenTheOldOneCantBeDeleted() throws Exception {
         Vault.Created made = Vault.create(storage, MAC, "Mac");
+        Vault.newRecovery(storage, made.vk()); // the code there was
         Storage stuck = new Racing(storage, NOTHING, path -> {
             throw new IOException("the network dropped");
         });
@@ -281,13 +283,14 @@ class VaultTest {
     @Test
     void aNewCodeReplacesTheOld() throws Exception {
         Vault.Created made = Vault.create(storage, MAC, "Mac");
+        RecoveryCode code = Vault.newRecovery(storage, made.vk());
         RecoveryCode fresh = Vault.newRecovery(storage, made.vk());
 
         List<VaultSlot> recovery = Vault.slots(storage).stream().filter(s -> s.method() == VaultSlot.Method.RECOVERY).toList();
         assertEquals(1, recovery.size(), "at most one recovery slot");
-        assertThrows(VaultCrypto.Broken.class, () -> Vault.open(recovery.getFirst(), VaultSlot.recoveryKey(made.code())));
+        assertThrows(VaultCrypto.Broken.class, () -> Vault.open(recovery.getFirst(), VaultSlot.recoveryKey(code)));
         assertArrayEquals(made.vk(), Vault.open(recovery.getFirst(), VaultSlot.recoveryKey(fresh)));
-        assertEquals(2, Vault.slots(storage).size(), "the computer's slot stays");
+        assertEquals(3, Vault.slots(storage).size(), "the computer's and the account's slots stay");
     }
 
     @Test
@@ -298,7 +301,7 @@ class VaultTest {
 
         Vault.removeSlot(storage, PC);
         Vault.removeSlot(storage, password.id());
-        assertEquals(Set.of(VaultSlot.Method.RECOVERY, VaultSlot.Method.COMPUTER), byMethod(Vault.slots(storage)).keySet());
+        assertEquals(Set.of(VaultSlot.Method.ACCOUNT, VaultSlot.Method.COMPUTER), byMethod(Vault.slots(storage)).keySet());
         assertThrows(IllegalArgumentException.class, () -> Vault.removeSlot(storage, "../boveda"));
         assertNotNull(Vault.info(storage));
     }
@@ -323,7 +326,7 @@ class VaultTest {
         byte[] moved = Present.of(cloud.files.get(Vault.SLOTS + "/" + MAC + ".json"));
         cloud.put(Vault.SLOTS + "/" + UUID.randomUUID() + ".json", moved);
 
-        assertEquals(Set.of(VaultSlot.Method.RECOVERY, VaultSlot.Method.COMPUTER), byMethod(Vault.slots(storage)).keySet());
+        assertEquals(Set.of(VaultSlot.Method.ACCOUNT, VaultSlot.Method.COMPUTER), byMethod(Vault.slots(storage)).keySet());
         assertEquals(2, Vault.slots(storage).size());
     }
 

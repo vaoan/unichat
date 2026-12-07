@@ -16,15 +16,18 @@ import java.util.UUID;
  * One way into the vault: the vault key sealed by that way's own key. The vault's id, the method, the slot's id and its
  * generation are the sealing path, so the same bytes in another vault, as another method, under another id or claiming
  * another generation open nothing. A slot is
- * a small JSON file in the account; the recovery code, the password or the computer's key that opens it is never in it.
+ * a small JSON file in the account; the recovery code, the password or the computer's key that opens it is never in it,
+ * but for {@link Method#ACCOUNT}'s: whoever is connected to the account opens the vault with it, by the person's choice.
  */
 @SuppressWarnings("ArrayRecordComponent") // equals and hashCode below compare the bytes
 record VaultSlot(String id, String vault, Method method, String label, Instant created, long generation, ObjectNode params, byte[] wrapped) {
-    enum Method { RECOVERY, PASSWORD, COMPUTER, GOOGLE, PASSKEY }
+    enum Method { RECOVERY, PASSWORD, COMPUTER, GOOGLE, PASSKEY, ACCOUNT }
 
     private static final ObjectMapper JSON = new ObjectMapper();
     private static final SecureRandom RANDOM = new SecureRandom();
     private static final int SALT = 16;
+    private static final String ACCOUNT_KEY = "key";
+    private static final int ACCOUNT_KEY_BYTES = 32;
 
     static VaultSlot wrap(String vault, Method m, String label, long generation, byte[] slotKey, ObjectNode params, byte[] vk) {
         return wrap(vault, UUID.randomUUID().toString(), m, label, generation, slotKey, params, vk);
@@ -51,6 +54,47 @@ record VaultSlot(String id, String vault, Method method, String label, Instant c
         byte[] salt = salt(params);
         if (salt == null) throw new VaultCrypto.Broken();
         return VaultCrypto.argon2id(password, salt);
+    }
+
+    /**
+     * The key of an {@link Method#ACCOUNT} slot, kept in its own params: being connected to the account is enough to open
+     * the vault. One that isn't 32 bytes of base64 opens nothing.
+     */
+    static byte[] accountKey(ObjectNode params) throws VaultCrypto.Broken {
+        byte[] key = accountKeyOf(params);
+        if (key == null) throw new VaultCrypto.Broken();
+        return key;
+    }
+
+    /** Params for a new {@link Method#ACCOUNT} slot: a fresh key, kept in them. */
+    static ObjectNode newAccountParams() {
+        byte[] key = VaultCrypto.randomKey();
+        try {
+            ObjectNode p = JSON.createObjectNode();
+            p.put(ACCOUNT_KEY, Base64.getEncoder().encodeToString(key));
+            return p;
+        } finally {
+            Arrays.fill(key, (byte) 0);
+        }
+    }
+
+    private static boolean holdsAccountKey(ObjectNode params) {
+        byte[] key = accountKeyOf(params);
+        if (key == null) return false;
+        Arrays.fill(key, (byte) 0);
+        return true;
+    }
+
+    private static byte @Nullable [] accountKeyOf(ObjectNode params) {
+        if (!params.path(ACCOUNT_KEY).isTextual()) return null;
+        try {
+            byte[] key = Base64.getDecoder().decode(params.get(ACCOUNT_KEY).asText());
+            if (key.length == ACCOUNT_KEY_BYTES) return key;
+            Arrays.fill(key, (byte) 0);
+            return null;
+        } catch (IllegalArgumentException e) {
+            return null;
+        }
     }
 
     private static byte @Nullable [] salt(ObjectNode params) {
@@ -95,6 +139,7 @@ record VaultSlot(String id, String vault, Method method, String label, Instant c
                 || !(n.get("params") instanceof ObjectNode params)) return null;
             Method method = Method.valueOf(text(n, "method"));
             if (method == Method.PASSWORD && salt(params) == null) return null;
+            if (method == Method.ACCOUNT && !holdsAccountKey(params)) return null;
             return new VaultSlot(n.get("id").asText(), n.get("vault").asText(), method, n.get("label").asText(),
                 Instant.parse(text(n, "created")), n.get("generation").asLong(), params,
                 Base64.getDecoder().decode(text(n, "wrapped")));

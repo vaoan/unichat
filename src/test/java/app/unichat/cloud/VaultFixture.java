@@ -45,6 +45,7 @@ public final class VaultFixture implements AutoCloseable {
     private final List<String> preferencesAdopted = new java.util.concurrent.CopyOnWriteArrayList<>();
     private final List<String> pinsAdopted = new java.util.concurrent.CopyOnWriteArrayList<>();
 
+    @SuppressWarnings("StaticAssignmentInConstructor") // the vault seam is the whole test's, put back by close()
     public VaultFixture(Path dir) throws IOException {
         dav = new FakeDav("u", "p");
         portableWere = Settings.get().portable();
@@ -52,6 +53,7 @@ public final class VaultFixture implements AutoCloseable {
         for (String k : ACCOUNT) were.put(k, Settings.get().getString(k));
         for (String k : VaultComputer.KEYS) Settings.get().set(k, null);
         Settings.get().set("cloud.machine", HERE);
+        VaultParts.accountOpens = false; // NOPMD: AssignmentToNonFinalStatic, the seam is the whole test's, put back by close(); a vault the account alone doesn't open unless a test says so
         Settings.get().set("cloud.media", "false");
         new CloudAccount(CloudAccount.Service.OTHER, dav.url(), "u", "p").save();
         data = Files.createDirectories(dir.resolve("here"));
@@ -112,7 +114,20 @@ public final class VaultFixture implements AutoCloseable {
         Vault.Created made = Vault.create(storage(), OTHER, "Escritorio");
         vk = made.vk();
         if (password != null) Vault.addPassword(storage(), vk, password.toCharArray());
-        return made.code().shown();
+        return Vault.newRecovery(storage(), vk).shown();
+    }
+
+    /** The account's own way in taken out of the vault, as vaults were made before there was one. */
+    public void removeAccountWayIn() throws IOException {
+        for (VaultSlot slot : Vault.slots(storage())) {
+            if (slot.method() == VaultSlot.Method.ACCOUNT) Vault.removeSlot(storage(), slot.id());
+        }
+    }
+
+    /** Whether being connected to the account opens the vault here by itself, as it does outside the tests of a locked vault. */
+    public VaultFixture accountOpens(boolean opens) {
+        VaultParts.accountOpens = opens;
+        return this;
     }
 
     /** One more computer of the vault's, under {@code label} (needs the vault made by {@link #otherComputerMadeIt}). */
@@ -318,6 +333,7 @@ public final class VaultFixture implements AutoCloseable {
 
     @Override
     public void close() throws ExecutionException, InterruptedIOException {
+        VaultParts.accountOpens = true;
         dav.holdOnce.values().forEach(java.util.concurrent.CountDownLatch::countDown); // nothing waits past the test
         dav.holdReadOnce.values().forEach(java.util.concurrent.CountDownLatch::countDown);
         held.forEach(java.util.concurrent.CountDownLatch::countDown); // a held upload let go, also once it's under way

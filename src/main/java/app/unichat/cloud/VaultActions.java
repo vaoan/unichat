@@ -68,8 +68,8 @@ final class VaultActions {
         return new VaultView(round.state(), ways, computers, info.id().equals(Settings.get().getString(UNCONFIRMED)));
     }
 
-    /** A new vault, open here; its recovery code as printed (shown once: never kept). */
-    static String create(Storage dav) throws IOException {
+    /** A new vault, open here, which any computer connected to the account opens by itself; no code to keep. */
+    static void create(Storage dav) throws IOException {
         Vault.Created made;
         try {
             made = Vault.create(dav, Cloud.machine(), computerName());
@@ -78,9 +78,7 @@ final class VaultActions {
         }
         try {
             hold(made.info(), made.computer());
-            Settings.get().set(UNCONFIRMED, made.info().id());
             Settings.get().set(VaultMove.RECORD, made.info().id()); // made here: the first to move, it says who sent plain
-            return made.code().shown();
         } finally {
             Arrays.fill(made.vk(), (byte) 0);
         }
@@ -107,11 +105,15 @@ final class VaultActions {
         if (vk == null && here == Cloud.VaultState.UNRECOGNIZED) vk = heldBefore(dav, info, older, way, secret);
         if (vk == null) throw new WrongSecret();
         try {
-            Vault.Computer computer = Vault.addComputer(dav, vk, Cloud.machine(), computerName());
-            hold(info, computer);
+            join(dav, info, vk);
         } finally {
             Arrays.fill(vk, (byte) 0);
         }
+    }
+
+    /** This computer into {@code info} with its key: a slot of its own, held here from now on. */
+    static void join(Storage dav, Vault.Info info, byte[] vk) throws IOException {
+        hold(info, Vault.addComputer(dav, info, vk, Cloud.machine(), computerName()));
     }
 
     /**
@@ -155,6 +157,7 @@ final class VaultActions {
                     Arrays.fill(code.bits(), (byte) 0);
                 }
                 case PASSWORD -> key = VaultSlot.passwordKey(secret, slot.params());
+                case ACCOUNT -> key = VaultSlot.accountKey(slot.params()); // being connected is enough: no secret
                 default -> {
                     return null; // Google and the passkey open in the browser
                 }
@@ -179,6 +182,7 @@ final class VaultActions {
         s.set(VaultParts.KEY, Base64.getEncoder().encodeToString(computer.key()));
         s.set(VaultParts.PRIVATE, Base64.getEncoder().encodeToString(computer.pair().getPrivate().getEncoded()));
         s.set(VaultParts.DECLINED, null);
+        s.set(VaultParts.FORGOTTEN, null);
         VaultParts.seen(vault);
         Arrays.fill(computer.key(), (byte) 0);
     }

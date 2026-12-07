@@ -38,6 +38,7 @@ class CloudVaultJobsTest {
 
     @BeforeEach
     void start() throws Exception {
+        VaultParts.accountOpens = false; // these tests are of a vault the account alone doesn't open (one made before it could)
         account = new FakeDav("u", "p");
         portableWere = Settings.get().portable();
         keysWere = VaultComputer.kept();
@@ -45,6 +46,7 @@ class CloudVaultJobsTest {
 
     @AfterEach
     void stop() {
+        VaultParts.accountOpens = true;
         held.forEach(CountDownLatch::countDown); // nothing waits past the test
         account.close();
         Settings.get().replacePortable(portableWere, k -> false);
@@ -91,7 +93,7 @@ class CloudVaultJobsTest {
         VaultComputer desk = desk();
         CompletableFuture<?>[] round = {null};
         CountDownLatch release = roundInMedia(desk, round);
-        assertNotNull(desk.cloud.vault().createVault().get());
+        desk.cloud.vault().createVault().get();
         assertFalse(round[0].isDone(), "the round still held in its media");
         assertTrue(account.files.containsKey(Vault.INFO), "the vault made");
         release.countDown();
@@ -198,7 +200,7 @@ class CloudVaultJobsTest {
         CountDownLatch letGo = holdPut(CloudAccount.SETTINGS_FILE, inVaultPart);
         CompletableFuture<Cloud.Status> round = desk.cloud.syncNow();
         inVaultPart.await();
-        CompletableFuture<String> made = desk.cloud.vault().createVault();
+        CompletableFuture<@org.jspecify.annotations.Nullable Void> made = desk.cloud.vault().createVault();
         while (!desk.cloud.vaultJobWaiting() && !made.isDone()) Thread.onSpinWait();
         desk.connected = false; // Ajustes → Nube → Desconectar meanwhile
         letGo.countDown();

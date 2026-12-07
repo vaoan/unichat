@@ -50,6 +50,7 @@ class VaultActionsTest {
 
     @BeforeEach
     void start() throws Exception {
+        VaultParts.accountOpens = false; // these tests are of a vault the account alone doesn't open (one made before it could)
         cloud = new FakeDav("u", "p");
         portableWere = Settings.get().portable();
         keysWere = VaultComputer.kept();
@@ -59,6 +60,7 @@ class VaultActionsTest {
 
     @AfterEach
     void stop() {
+        VaultParts.accountOpens = true;
         cloud.close();
         Settings.get().replacePortable(portableWere, k -> false);
         keysWere.forEach(Settings.get()::set);
@@ -72,8 +74,10 @@ class VaultActionsTest {
         return c.as(c.cloud.vault()::vaultView);
     }
 
+    /** A vault made on {@code c}, with a recovery code made after (none comes with it); that code as printed. */
     private String create(VaultComputer c) throws InterruptedException, ExecutionException {
-        return c.as(c.cloud.vault()::createVault);
+        c.as(c.cloud.vault()::createVault);
+        return c.as(c.cloud.vault()::newRecoveryCode);
     }
 
     private <T extends @Nullable Object> T as(VaultComputer c, java.util.function.Supplier<CompletableFuture<T>> call) throws InterruptedException, ExecutionException {
@@ -85,17 +89,25 @@ class VaultActionsTest {
     }
 
     @Test
-    void creatingMakesItOpenHereAndGivesTheCodeOnce() throws Exception {
+    void creatingMakesItOpenHereWithNoCodeToKeep() throws Exception {
         assertEquals(VaultView.NONE, view(desk));
-        String code = create(desk);
-        RecoveryCode typed = RecoveryCode.parse(code);
-        assertNotNull(typed, "a code as printed: " + code.length() + " characters");
+        desk.as(desk.cloud.vault()::createVault);
         assertEquals(Cloud.VaultState.OPEN, desk.round().vault());
         VaultView v = view(desk);
-        assertEquals(Set.of(VaultView.Way.RECOVERY), v.ways());
+        assertEquals(Set.of(VaultView.Way.ACCOUNT), v.ways(), "the connected account opens it; no code");
+        assertFalse(v.codeUnconfirmed(), "nothing to keep");
         assertEquals(1, v.computers().size());
         assertTrue(v.computers().get(0).here());
         assertEquals(VaultActions.computerName(), v.computers().get(0).label());
+    }
+
+    @Test
+    void aCodeMadeLaterIsGivenOnceAndAskedBack() throws Exception {
+        String code = create(desk);
+        RecoveryCode typed = RecoveryCode.parse(code);
+        assertNotNull(typed, "a code as printed: " + code.length() + " characters");
+        VaultView v = view(desk);
+        assertEquals(Set.of(VaultView.Way.RECOVERY, VaultView.Way.ACCOUNT), v.ways());
         assertTrue(v.codeUnconfirmed(), "until the person types the groups back");
         as(desk, desk.cloud.vault()::codeKept);
         assertFalse(view(desk).codeUnconfirmed());
@@ -116,7 +128,7 @@ class VaultActionsTest {
         as(desk, () -> desk.cloud.vault().addPassword(PASSWORD.toCharArray()));
         assertEquals(Cloud.VaultState.LOCKED, laptop.round().vault());
         VaultView locked = view(laptop);
-        assertEquals(Set.of(VaultView.Way.RECOVERY, VaultView.Way.PASSWORD), locked.ways(), "the ways it can be opened with");
+        assertEquals(Set.of(VaultView.Way.RECOVERY, VaultView.Way.PASSWORD, VaultView.Way.ACCOUNT), locked.ways(), "the ways it can be opened with");
         assertEquals(List.of(), locked.computers(), "nothing more without the key");
         char[] typed = PASSWORD.toCharArray();
         as(laptop, () -> laptop.cloud.vault().openVault(VaultView.Way.PASSWORD, typed));
@@ -131,6 +143,7 @@ class VaultActionsTest {
         as(desk, () -> desk.cloud.vault().addPassword(PASSWORD.toCharArray()));
         Map<String, byte[]> before = new HashMap<>(cloud.files);
         for (VaultView.Way way : VaultView.Way.values()) {
+            if (way == VaultView.Way.ACCOUNT) continue; // nothing to type: being connected opens it
             ExecutionException e = assertThrows(ExecutionException.class,
                 () -> as(laptop, () -> laptop.cloud.vault().openVault(way, "otra contraseña larga".toCharArray())), way.name());
             assertEquals(I18n.t("cloud.error.vaultWrongSecret"), message(e), way.name());
@@ -163,7 +176,7 @@ class VaultActionsTest {
         ExecutionException e = assertThrows(ExecutionException.class,
             () -> as(laptop, () -> laptop.cloud.vault().openVault(VaultView.Way.RECOVERY, old.toCharArray())));
         assertEquals(I18n.t("cloud.error.vaultWrongSecret"), message(e), "it would open the old key");
-        as(laptop, () -> laptop.cloud.vault().openVault(VaultView.Way.RECOVERY, changed.code().toCharArray()));
+        as(laptop, () -> laptop.cloud.vault().openVault(VaultView.Way.RECOVERY, Present.of(changed.code()).toCharArray()));
         assertEquals(Cloud.VaultState.OPEN, laptop.round().vault());
         assertTrue(view(desk).codeUnconfirmed(), "the new code is to be confirmed too");
     }
@@ -236,7 +249,7 @@ class VaultActionsTest {
         assertEquals(I18n.t("cloud.error.vaultShortPassword", Vault.MIN_PASSWORD), message(e));
         e = assertThrows(ExecutionException.class, () -> as(laptop, () -> laptop.cloud.vault().addPassword(PASSWORD.toCharArray())));
         assertEquals(I18n.t("cloud.error.vaultNotOpen"), message(e));
-        assertEquals(Set.of(VaultView.Way.RECOVERY), view(desk).ways());
+        assertEquals(Set.of(VaultView.Way.RECOVERY, VaultView.Way.ACCOUNT), view(desk).ways());
     }
 
     @Test

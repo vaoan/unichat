@@ -136,12 +136,12 @@ public final class Cloud {
     }
 
     /**
-     * The vault's key changed: the new recovery code (shown once; its text form never says it), the ways in that went (each
+     * The vault's key changed: the new recovery code (shown once; its text form never says it; null when the vault had none), the ways in that went (each
      * method's name: added again by the person), the files that opened with neither key, left as they were, the computers
      * offered nothing because their key changed since this one saw it (machine → its name in the vault: "the key of … changed"),
      * and whether some file couldn't be sealed again (each computer seals its own again as it takes the new key).
      */
-    public record KeyChanged(String code, java.util.Set<String> dropped, List<String> left, Map<String, String> refused, boolean resealFailed) {
+    public record KeyChanged(@Nullable String code, java.util.Set<String> dropped, List<String> left, Map<String, String> refused, boolean resealFailed) {
         @Override
         public String toString() {
             return "Cloud.KeyChanged[" + dropped + ", " + left.size() + " left]";

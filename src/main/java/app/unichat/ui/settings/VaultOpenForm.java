@@ -22,8 +22,8 @@ import static app.unichat.ui.settings.SettingsForm.actions;
 import static app.unichat.ui.settings.SettingsForm.stacked;
 
 /**
- * "Abrir la bóveda": one field for each way in the vault has that can be typed here (the recovery code, the password),
- * each with its own button. A wrong one says so and can be tried again at once; a field is emptied as soon as what
+ * "Abrir la bóveda": the connected account's own way in (one button, nothing to type), and one field for each way in the
+ * vault has that can be typed here (the recovery code, the password), each with its own button. A wrong one says so and can be tried again at once; a field is emptied as soon as what
  * was typed in it goes to be tried, and it never reaches a log.
  */
 final class VaultOpenForm extends VBox {
@@ -34,6 +34,7 @@ final class VaultOpenForm extends VBox {
     VaultOpenForm(Cloud cloud, Set<VaultView.Way> ways, Runnable opened) {
         error.getStyleClass().add("login-error");
         Nodes.show(error, false);
+        if (ways.contains(VaultView.Way.ACCOUNT)) getChildren().add(account(cloud, opened));
         if (ways.contains(VaultView.Way.RECOVERY)) {
             TextField code = new TextField();
             code.setPromptText("ABCD-EFGH-…");
@@ -47,6 +48,28 @@ final class VaultOpenForm extends VBox {
         }
         if (getChildren().isEmpty()) getChildren().add(actions(Labels.help(I18n.t("settings.vault.open.noWay"))));
         getChildren().add(actions(error));
+    }
+
+    /** "Abrir con la cuenta conectada": being connected is enough, so nothing is typed. */
+    private javafx.scene.Node account(Cloud cloud, Runnable opened) {
+        Button open = new Button(I18n.t("settings.vault.open.with.ACCOUNT"));
+        open.getStyleClass().add("primary-button");
+        buttons.add(open);
+        open.setOnAction(e -> {
+            Nodes.show(error, false);
+            buttons.forEach(b -> b.setDisable(true));
+            var _ = cloud.vault().openVault(VaultView.Way.ACCOUNT, new char[0]).whenComplete((ok, err) -> Platform.runLater(() -> {
+                buttons.forEach(b -> b.setDisable(false));
+                if (err == null) {
+                    opened.run();
+                    return;
+                }
+                error.setText(Errors.message(Errors.unwrap(err)));
+                Nodes.show(error, true);
+                open.requestFocus();
+            }));
+        });
+        return stacked(I18n.t("settings.vault.open.field.ACCOUNT"), I18n.t("settings.vault.open.help.ACCOUNT"), new FlowPane(8, 6, open));
     }
 
     private javafx.scene.Node way(Cloud cloud, VaultView.Way way, TextField field, Runnable opened) {

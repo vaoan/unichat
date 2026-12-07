@@ -176,6 +176,18 @@ abstract class VaultPageTestBase { // NOPMD: AbstractClassWithoutAbstractMethod,
         click(I18n.t("settings.vault.code.check"));
     }
 
+    /**
+     * "Crear bóveda" pressed on the page: open at once, with no code; then "Hacer un código nuevo", whose code is shown
+     * and returned, as one would copy it.
+     */
+    protected String createThenNewCode() throws InterruptedException {
+        FxWait.until("no vault yet", () -> hasButton(I18n.t("settings.vault.create")));
+        click(I18n.t("settings.vault.create"));
+        FxWait.until("open, with no code shown", () -> hasButton(I18n.t("settings.vault.newCode")));
+        click(I18n.t("settings.vault.newCode"));
+        return codeShown();
+    }
+
     protected void waitOpen() {
         waitFor(I18n.t("settings.vault.open"));
     }

@@ -117,11 +117,22 @@ class VaultPageUiTest extends VaultPageTestBase {
     }
 
     @Test
-    void creatingShowsTheCodeAndAsksForTwoGroupsBack() throws Exception {
+    void creatingOpensItWithNoCodeToKeep() throws Exception {
         page();
         FxWait.until("no vault yet", () -> hasButton(I18n.t("settings.vault.create")));
         click(I18n.t("settings.vault.create"));
-        String code = codeShown();
+        waitOpen();
+        assertNull(FxWait.fx(() -> root().lookup(".recovery-code-sheet")), "no code shown");
+        assertTrue(FxWait.fx(() -> says(I18n.t("settings.vault.way.ACCOUNT"))), "the connected account is its way in");
+        assertFalse(FxWait.fx(() -> says(I18n.t("settings.vault.code.notKept"))), "nothing to keep");
+        assertFalse(account.cloud().vault().vaultView().get().codeUnconfirmed());
+        assertEquals(Set.of("ACCOUNT"), account.ways());
+    }
+
+    @Test
+    void aNewCodeIsShownAndTwoGroupsAskedBack() throws Exception {
+        page();
+        String code = createThenNewCode();
         assertEquals(1, FxWait.fx(() -> (int) ((TextArea) root().lookup(".text-area.vault-code")).getText().chars().filter(ch -> ch == '\n').count()),
             "two lines, so 160 % text never cuts it");
         assertEquals(1, account.computers().size(), "made, with this computer in it");
@@ -153,7 +164,7 @@ class VaultPageUiTest extends VaultPageTestBase {
         type(I18n.t("settings.vault.password.again"), PASSWORD);
         click(I18n.t("settings.vault.password.add"));
         FxWait.until("the password listed", () -> says(I18n.t("settings.vault.way.PASSWORD")) && !hasButton(I18n.t("settings.vault.password.add")));
-        assertEquals(Set.of("PASSWORD", "RECOVERY"), account.ways());
+        assertEquals(Set.of("PASSWORD", "RECOVERY", "ACCOUNT"), account.ways());
     }
 
     /**
@@ -171,7 +182,6 @@ class VaultPageUiTest extends VaultPageTestBase {
         page();
         FxWait.until("no vault yet", () -> hasButton(I18n.t("settings.vault.create")));
         click(I18n.t("settings.vault.create"));
-        typeGroups(codeShown(), true);
         waitOpen();
         FxWait.settled();
         account.vaultJobsDone();
@@ -189,9 +199,7 @@ class VaultPageUiTest extends VaultPageTestBase {
     @Test
     void stoppingBeforeTheGroupsSaysTheCodeMustBeKeptAndOffersANewOne() throws Exception {
         page();
-        FxWait.until("no vault yet", () -> hasButton(I18n.t("settings.vault.create")));
-        click(I18n.t("settings.vault.create"));
-        String first = codeShown();
+        String first = createThenNewCode();
         click(I18n.t("settings.vault.code.copy"));
         click(I18n.t("folders.dialog.cancel"));
         waitFor(I18n.t("settings.vault.code.notKept"));
@@ -206,9 +214,7 @@ class VaultPageUiTest extends VaultPageTestBase {
     @Test
     void whatThePersonCopiedOverTheCodeIsLeftOnTheClipboard() throws Exception {
         page();
-        FxWait.until("no vault yet", () -> hasButton(I18n.t("settings.vault.create")));
-        click(I18n.t("settings.vault.create"));
-        String code = codeShown();
+        String code = createThenNewCode();
         click(I18n.t("settings.vault.code.copy"));
         clip = "algo suyo"; // pasted somewhere, then something else copied
         typeGroups(code, true);
@@ -511,9 +517,7 @@ class VaultPageUiTest extends VaultPageTestBase {
     @Test
     void aCodeThatCouldntBeNotedAsKeptSaysSo() throws Exception {
         page();
-        FxWait.until("no vault yet", () -> hasButton(I18n.t("settings.vault.create")));
-        click(I18n.t("settings.vault.create"));
-        String code = codeShown();
+        String code = createThenNewCode();
         app.unichat.cloud.CloudAccount.forget(); // the account gone meanwhile: nothing can be noted
         typeGroups(code, true);
         waitFor(I18n.t("settings.vault.code.keptFailed", "").substring(0, 20));
@@ -600,6 +604,8 @@ class VaultPageUiTest extends VaultPageTestBase {
         FxWait.until("no vault yet", () -> hasButton(I18n.t("settings.vault.create")));
         bad.addAll(FxWait.fx(() -> unreachable("none")));
         click(I18n.t("settings.vault.create"));
+        FxWait.until("open", () -> hasButton(I18n.t("settings.vault.newCode")));
+        click(I18n.t("settings.vault.newCode"));
         codeShown();
         bad.addAll(FxWait.fx(() -> unreachable("code")));
         click(I18n.t("settings.vault.code.keptIt"));
@@ -662,7 +668,8 @@ class VaultPageUiTest extends VaultPageTestBase {
                 bad.addAll(squeezedOnCloudPage(svc, "none @" + fontScale));
             }
             Settings.get().setFontScale(1.6);
-            bad.addAll(squeezedOnCloudPage(svc, "code", I18n.t("settings.vault.create")));
+            account.cloud().vault().createVault().get();
+            bad.addAll(squeezedOnCloudPage(svc, "code", I18n.t("settings.vault.newCode")));
             account.cloud().vault().forgetHere().get();
             account.close();
             account = new VaultFixture(dir.resolve("fits"));

@@ -78,13 +78,30 @@ class VaultStatesUiTest extends VaultPageTestBase {
     }
 
     @Test
-    void forgettingTheOnlyComputerWhileTheCodeIsntKeptWarns() throws Exception {
+    void aLockedComputerOpensWithTheConnectedAccountWithNothingToType() throws Exception {
+        account.otherComputerMadeIt(null);
         page();
-        FxWait.until("no vault yet", () -> hasButton(I18n.t("settings.vault.create")));
-        click(I18n.t("settings.vault.create"));
-        codeShown();
+        waitFor(I18n.t("settings.vault.locked"));
+        assertTrue(FxWait.fx(() -> says(I18n.t("settings.vault.open.help.ACCOUNT"))), "said what opens it");
+        click(I18n.t("settings.vault.open.with.ACCOUNT"));
+        waitOpen();
+        assertEquals(Cloud.VaultState.OPEN, round());
+    }
+
+    @Test
+    void forgettingTheOnlyComputerWarnsOnlyWhenNothingElseOpensIt() throws Exception {
+        page();
+        createThenNewCode();
         click(I18n.t("folders.dialog.cancel"));
         waitFor(I18n.t("settings.vault.code.notKept"));
+        click(I18n.t("settings.vault.forget"));
+        waitFor(I18n.t("settings.vault.forgetHelp"));
+        assertFalse(FxWait.fx(() -> says(I18n.t("settings.vault.forgetOnly"))), "the connected account opens it again");
+        click(I18n.t("folders.dialog.cancel"));
+        FxWait.until("the vault's page again", () -> hasButton(I18n.t("settings.vault.forget")) && !says(I18n.t("settings.vault.forgetHelp")));
+        account.removeAccountWayIn(); // a vault made before there was one
+        page();
+        waitOpen();
         click(I18n.t("settings.vault.forget"));
         waitFor(I18n.t("settings.vault.forgetOnly"));
         click(I18n.t("folders.dialog.cancel"));

@@ -47,16 +47,20 @@ class VaultRotateTest {
     private Map<String, String> portableWere;
     private Map<String, String> keysWere;
     private Vault.Created made;
+    /** The recovery code made right after the vault (none comes with it). */
+    private RecoveryCode code;
     private VaultComputer desk;
     private VaultComputer laptop;
     private Vault.Computer laptopWay;
 
     @BeforeEach
     void start() throws Exception {
+        VaultParts.accountOpens = false; // these tests are of a vault the account alone doesn't open (one made before it could)
         cloud = new FakeDav("u", "p");
         portableWere = Settings.get().portable();
         keysWere = VaultComputer.kept();
         made = Vault.create(dav(), DESK, "Escritorio");
+        code = Vault.newRecovery(dav(), made.vk());
         laptopWay = Vault.addComputer(dav(), made.vk(), LAPTOP, "Portátil");
         desk = new VaultComputer(cloud, dir, DESK).opened(made.info(), made.computer()).set("ui.theme", "DARK")
             .write("texts/here/" + TEXT, "{}\n");
@@ -68,6 +72,7 @@ class VaultRotateTest {
 
     @AfterEach
     void stop() {
+        VaultParts.accountOpens = true;
         cloud.close();
         Settings.get().replacePortable(portableWere, k -> false);
         keysWere.forEach(Settings.get()::set);
@@ -211,7 +216,7 @@ class VaultRotateTest {
         assertEquals(1, recovery.size(), "one recovery slot, the new one");
         assertEquals(1, recovery.getFirst().generation());
         assertArrayEquals(keyOf(desk), recovery.getFirst().unwrap(VaultSlot.recoveryKey(Present.of(RecoveryCode.parse(changed.code())))));
-        assertThrows(VaultCrypto.Broken.class, () -> recovery.getFirst().unwrap(VaultSlot.recoveryKey(made.code())), "the old code opens nothing");
+        assertThrows(VaultCrypto.Broken.class, () -> recovery.getFirst().unwrap(VaultSlot.recoveryKey(code)), "the old code opens nothing");
     }
 
     @Test
@@ -466,7 +471,7 @@ class VaultRotateTest {
         assertNull(laptop.round().error());
         assertArrayEquals(made.vk(), keyOf(laptop));
         assertTrue(Vault.slots(dav()).stream().anyMatch(s -> s.method() == VaultSlot.Method.RECOVERY
-            && opensSlot(s, VaultSlot.recoveryKey(made.code()))), "the old code still opens it");
+            && opensSlot(s, VaultSlot.recoveryKey(code))), "the old code still opens it");
     }
 
     private static boolean opensSlot(VaultSlot s, byte[] key) {
@@ -661,7 +666,7 @@ class VaultRotateTest {
         assertEquals(Cloud.VaultState.UNRECOGNIZED, s.vault(), "never removed for a change nobody vouches for");
         assertEquals(puts, cloud.puts.get(), "it sends nothing new");
         assertNotNull(laptop.get(VaultParts.KEY), "and keeps its key");
-        laptop.as(() -> laptop.cloud.vault().openVault(VaultView.Way.RECOVERY, made.code().shown().toCharArray()));
+        laptop.as(() -> laptop.cloud.vault().openVault(VaultView.Way.RECOVERY, code.shown().toCharArray()));
         assertEquals(Cloud.VaultState.OPEN, laptop.round().vault(), "the recovery code still opens it");
         assertArrayEquals(made.vk(), keyOf(laptop), "on the key it always had");
     }

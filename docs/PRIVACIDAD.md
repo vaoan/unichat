@@ -51,11 +51,18 @@ ese almacenamiento: ni a un servidor de Unichat ni a otro tercero.
 - **Lo que queda en cada computador**: la llave de la bóveda, tu acceso al almacenamiento, la sesión y los inicios de
   sesión de las redes (salvo los valores de arriba, con la bóveda encendida; WhatsApp, Telegram, Signal y Google Messages nunca salen), y lo propio de ese computador (rutas, comandos). La llave de la bóveda se guarda en tu carpeta de
   datos, legible solo por tu cuenta, como el resto de lo que hay allí.
-- **Quién puede leer qué**: tu servicio de almacenamiento, y quien entre a tu cuenta allí, ve solo archivos cifrados y
-  sus nombres y tamaños, nunca su contenido. Quien tenga tu código de recuperación o tu contraseña y acceso al
-  almacenamiento puede abrirla, así que guarda el código en un lugar seguro: sin el código ni una contraseña, un computador
-  perdido no se puede reemplazar y nadie, ni quien hizo Unichat, puede recuperar la bóveda. Un computador que tiene la
-  llave puede leer todo lo de la bóveda; «Cambiar la llave» en la página deja fuera a un computador que quites. Un
+- **Quién puede leer qué**: basta con estar conectado a tu cuenta de almacenamiento para abrir la bóveda: cualquier
+  computador tuyo conectado a ella la abre solo, sin código ni contraseña que guardar. Para eso, una entrada que abre la
+  llave de la bóveda se guarda en el propio almacenamiento, con su propia llave al lado. Así que tu servicio de
+  almacenamiento, y quien entre a tu cuenta allí, también puede abrir la bóveda, y también escribir en ella: cambiar lo
+  que guarda (los valores de inicio de sesión de las redes, tus claves) para que tus computadores lo tomen, o poner allí
+  una bóveda a la que se unen tus computadores que no tienen una, enviándole sus valores de inicio de sesión. Protege esa
+  cuenta (una contraseña fuerte y la verificación en dos pasos). Lo que el cifrado sigue haciendo es que cada archivo no se pueda leer por sí
+  solo (una copia o un enlace compartido de un archivo, sin la carpeta de la bóveda). Un código de recuperación o una
+  contraseña son extras opcionales. Un computador que tiene la llave puede leer todo lo de la bóveda; «Cambiar la llave»
+  en la página deja fuera a un computador que quites, siempre que ya no esté conectado a tu cuenta de almacenamiento
+  (cierra allí su sesión, o quita el acceso de Unichat en los ajustes del servicio): uno que siga conectado puede volver
+  a abrirla. Un
   computador toma una llave nueva solo cuando la llave que tiene la avala, así que quien solo tenga tu almacenamiento no
   puede darle una; pero un computador quitado sigue teniendo la llave anterior, y uno tuyo que estaba apagado mientras lo
   quitabas puede ser engañado por él hasta que abras allí la bóveda con el código de recuperación o una contraseña puesta después de quitarlo (una contraseña

@@ -83,7 +83,7 @@ final class KeyChangeFlow {
     }
 
     /**
-     * After the change: the new code to keep, what went and who was refused, and "Listo".
+     * After the change: the new code to keep (when the vault had one), what went and who was refused, and "Listo".
      *
      * @param addPassword "Agregar de nuevo" for a password that went
      */
@@ -95,8 +95,11 @@ final class KeyChangeFlow {
                 : warning(I18n.t("settings.vault.code.keptFailed", Errors.message(Errors.unwrap(err))));
             code.getChildren().setAll(actions(said));
         })); };
-        code.getChildren().add(new RecoveryCodeSheet(r.code(), kept,
-            () -> code.getChildren().setAll(actions(warning(I18n.t("settings.vault.code.notKept"))))));
+        String newCode = r.code();
+        if (newCode != null) {
+            code.getChildren().add(new RecoveryCodeSheet(newCode, kept,
+                () -> code.getChildren().setAll(actions(warning(I18n.t("settings.vault.code.notKept"))))));
+        }
         box.getChildren().add(code);
         for (String way : r.dropped()) {
             Label line = Labels.help(I18n.t("settings.vault.change.dropped", I18n.t("settings.vault.way." + way)));

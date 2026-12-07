@@ -51,9 +51,9 @@ final class Vault {
         }
     }
 
-    /** A new vault: its key, the code to print (shown once) and this computer's way in. */
+    /** A new vault: its key and this computer's way in (the account's own is written beside it). */
     @SuppressWarnings("ArrayRecordComponent") // key bytes, wiped in place; never compared
-    record Created(byte[] vk, RecoveryCode code, Computer computer, Info info) {
+    record Created(byte[] vk, Computer computer, Info info) {
         @Override
         public String toString() {
             return "Vault.Created[" + info.id() + "]";
@@ -70,13 +70,13 @@ final class Vault {
     }
 
     /**
-     * The vault's new key, the new recovery code (shown once), the ways in that were dropped (they can't be wrapped again
+     * The vault's new key, the new recovery code (shown once; null when the vault had none), the ways in that were dropped (they can't be wrapped again
      * without their secret: added again by the person), the files that opened with neither key (left as they were), the
      * computers offered nothing because their key isn't the one seen here (machine → its slot's label), and whether some
      * file couldn't be sealed again (each computer seals its own again as it takes the new key).
      */
     @SuppressWarnings("ArrayRecordComponent") // key bytes, wiped in place; never compared
-    record Rotated(byte[] vk, RecoveryCode code, Set<VaultSlot.Method> dropped, List<String> left, Map<String, String> refused,
+    record Rotated(byte[] vk, @Nullable RecoveryCode code, Set<VaultSlot.Method> dropped, List<String> left, Map<String, String> refused,
                    boolean resealFailed) {
         @Override
         public String toString() {
@@ -127,7 +127,8 @@ final class Vault {
     }
 
     /**
-     * Makes the vault with its recovery code and this computer's slot. Two computers may do it at once: whoever reads back
+     * Makes the vault with the account's own way in ({@link VaultSlot.Method#ACCOUNT}: being connected opens it) and this
+     * computer's slot; no recovery code unless the person makes one later. Two computers may do it at once: whoever reads back
      * another's {@link #INFO}, after writing its own or after writing its slots, takes its slots back and stops, leaving
      * the other's vault as it is. Any other failure, the vault's own file included (it may land with its answer lost),
      * takes back all it wrote, so no half-made vault is left in the way. A vault file that isn't one is replaced only
@@ -148,11 +149,11 @@ final class Vault {
             s.put(INFO, json(mine));
             if (!stillOurs(s, mine)) throw new Exists();
             s.mkdirs(SLOTS);
-            RecoveryCode code = writeRecovery(s, vk, mine, written);
+            writeAccount(s, vk, mine, written);
             Computer computer = writeComputer(s, vk, mine, machine, machineName, written);
             if (!stillOurs(s, mine)) throw undo(s, written, null, new Exists());
             made = true;
-            return new Created(vk, code, computer, mine);
+            return new Created(vk, computer, mine);
         } catch (IOException e) {
             throw undo(s, written, mine, e);
         } catch (RuntimeException e) { // NOPMD: IdenticalCatchBranches, undo gives back the type it got; one catch for both would throw Exception
@@ -203,6 +204,61 @@ final class Vault {
         return writeComputer(s, vk, current(s), machine, name, new ArrayList<>());
     }
 
+    /** The same into {@code vault} as read, only while the account still says it (another vault meanwhile: refused). */
+    static Computer addComputer(Storage s, Info vault, byte[] vk, String machine, String name) throws IOException {
+        if (!stillOurs(s, vault)) throw new IOException(I18n.t("cloud.error.noVault"));
+        return writeComputer(s, vk, vault, machine, name, new ArrayList<>());
+    }
+
+    /**
+     * The vault key through the account's own way in at the vault's generation: whoever is connected to the account opens
+     * it. Null when there's no vault, or no such slot that opens.
+     */
+    static byte @Nullable [] openWithAccount(Storage s) throws IOException {
+        Info vault = info(s);
+        return vault == null ? null : openWithAccount(s, vault);
+    }
+
+    /** The same for {@code vault} as read: its slots only, at its generation. */
+    static byte @Nullable [] openWithAccount(Storage s, Info vault) throws IOException {
+        for (VaultSlot slot : slots(s)) {
+            if (slot.method() != VaultSlot.Method.ACCOUNT || slot.generation() != vault.generation()) continue;
+            byte[] key = null;
+            try {
+                key = VaultSlot.accountKey(slot.params());
+                return slot.unwrap(key);
+            } catch (VaultCrypto.Broken e) {
+                // Another one may open.
+            } finally {
+                if (key != null) Arrays.fill(key, (byte) 0);
+            }
+        }
+        return null;
+    }
+
+    /**
+     * The account's own way in at {@code vault}'s generation, written when it has none (a vault made before there was
+     * one); any older one goes after, best effort. Whether one is there now.
+     */
+    static boolean ensureAccount(Storage s, Info vault, byte[] vk) throws IOException {
+        List<VaultSlot> slots = slots(s);
+        if (slots.stream().anyMatch(slot -> slot.method() == VaultSlot.Method.ACCOUNT && slot.generation() == vault.generation())) {
+            return true;
+        }
+        if (!at(s, vault)) return false; // a change of key meanwhile: the one who made it writes the new one
+        List<String> written = new ArrayList<>();
+        writeAccount(s, vk, vault, written);
+        for (VaultSlot slot : slots) {
+            if (slot.method() != VaultSlot.Method.ACCOUNT) continue;
+            try {
+                removeSlot(s, slot.id());
+            } catch (IOException e) {
+                // It opens only an older key; the next change takes it.
+            }
+        }
+        return true;
+    }
+
     /** Whether {@code password} has at least {@link #MIN_PASSWORD} characters, as the person counts them (an emoji is one). */
     static boolean longEnough(char[] password) {
         return Character.codePointCount(password, 0, password.length) >= MIN_PASSWORD;
@@ -249,7 +305,8 @@ final class Vault {
      * A new vault key, so that whoever copied a slot and its secret before (a computer removed, a way in taken away) reads
      * nothing new. Every computer still listed whose public key {@code oldVk} sealed, and is the one {@code peers} first saw
      * (one never seen is pinned now), is offered it, sealed for its X25519 key ({@link VaultNext}), and takes it on its
-     * next round (this one too, right after); any other is offered nothing and named; a new recovery code; the
+     * next round (this one too, right after); any other is offered nothing and named; the account's own way in again; a
+     * new recovery code, only when the vault had one; the
      * generation rises; then every other way in (the old recovery code, the password) goes, and every file is sealed again.
      * Until the generation rises the old key and every old way in stay as they were, and a change cut short takes back what
      * it wrote ({@link #withdrawn}). After it,
@@ -263,7 +320,8 @@ final class Vault {
     /**
      * The same, offering the new key only to the computers {@code confirmed} (the person saw them listed and said yes) and
      * this one: any other, one that came after the list was shown included, is offered nothing and named. {@code rising}
-     * runs right before the generation rises (whatever the account answers then, the new code may be the vault's).
+     * runs right before the generation rises when a new recovery code was made (whatever the account answers then, the
+     * new code may be the vault's).
      */
     @SuppressFBWarnings(value = "THROWS_METHOD_THROWS_RUNTIMEEXCEPTION", justification = "the failure that stopped it is thrown again once its offers are taken back (withdrawn)")
     static Rotated rotate(Storage s, byte[] oldVk, String machine, VaultPeers peers, java.util.function.Predicate<String> confirmed,
@@ -282,6 +340,8 @@ final class Vault {
         List<VaultSlot> offered = new ArrayList<>();
         Map<String, String> refused = new TreeMap<>();
         RecoveryCode code = null;
+        boolean ready = false;
+        boolean hadRecovery = slots.stream().anyMatch(slot -> slot.method() == VaultSlot.Method.RECOVERY);
         try {
             for (VaultSlot slot : slots) {
                 if (slot.method() != VaultSlot.Method.COMPUTER) continue;
@@ -289,11 +349,13 @@ final class Vault {
                 if (asked && offer(s, slot, oldVk, vk, now.generation(), peers)) offered.add(slot);
                 else refused.put(slot.id(), VaultView.label(slot.label()));
             }
-            code = writeRecovery(s, vk, now, written);
-            rising.run();
+            writeAccount(s, vk, now, written);
+            if (hadRecovery) code = writeRecovery(s, vk, now, written);
+            ready = true;
+            if (code != null) rising.run();
             s.put(INFO, json(now));
         } catch (IOException e) {
-            if (code == null || !at(s, now)) throw withdrawn(s, was, offered, written, vk, e); // risen with its answer lost: done
+            if (!ready || !at(s, now)) throw withdrawn(s, was, offered, written, vk, e); // risen with its answer lost: done
         } catch (RuntimeException e) {
             throw withdrawn(s, was, offered, written, vk, e);
         }
@@ -301,7 +363,7 @@ final class Vault {
             Set<VaultSlot.Method> dropped = EnumSet.noneOf(VaultSlot.Method.class);
             for (VaultSlot slot : slots) {
                 if (slot.method() == VaultSlot.Method.COMPUTER || written.contains(path(slot.id()))) continue;
-                if (slot.method() != VaultSlot.Method.RECOVERY) dropped.add(slot.method());
+                if (slot.method() != VaultSlot.Method.RECOVERY && slot.method() != VaultSlot.Method.ACCOUNT) dropped.add(slot.method());
                 try {
                     removeSlot(s, slot.id());
                 } catch (IOException e) {
@@ -453,6 +515,21 @@ final class Vault {
         try {
             write(s, VaultSlot.wrap(vault.id(), VaultSlot.Method.RECOVERY, "recovery", vault.generation(), key, JSON.createObjectNode(), vk), written);
             return code;
+        } finally {
+            Arrays.fill(key, (byte) 0);
+        }
+    }
+
+    private static void writeAccount(Storage s, byte[] vk, Info vault, List<String> written) throws IOException {
+        ObjectNode params = VaultSlot.newAccountParams();
+        byte[] key;
+        try {
+            key = VaultSlot.accountKey(params);
+        } catch (VaultCrypto.Broken e) {
+            throw new IllegalStateException("Fresh account params were refused", e);
+        }
+        try {
+            write(s, VaultSlot.wrap(vault.id(), VaultSlot.Method.ACCOUNT, "account", vault.generation(), key, params, vk), written);
         } finally {
             Arrays.fill(key, (byte) 0);
         }

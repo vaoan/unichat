@@ -24,8 +24,8 @@ import static app.unichat.ui.settings.SettingsForm.group;
 import static app.unichat.ui.settings.SettingsForm.stacked;
 
 /**
- * Ajustes → Nube → Bóveda, shown once an account is connected: make the vault (its recovery code shown once and asked
- * back), open it on a new computer or go on without it, and, open, its ways in and computers, a new recovery code, a
+ * Ajustes → Nube → Bóveda, shown once an account is connected: make the vault (any computer connected to the account
+ * then opens it by itself), open it on a new computer or go on without it, and, open, its ways in and computers, a new recovery code, a
  * new key, and forgetting it here. Everything goes through {@link Cloud} on its own thread; this page never sees the
  * vault's key, and a secret typed here is cleared once it goes.
  */
@@ -110,14 +110,14 @@ final class VaultPage {
         Label error = error();
         create.setOnAction(e -> {
             create.setDisable(true);
-            var _ = cloud.vault().createVault().whenComplete((code, err) -> Platform.runLater(() -> {
+            var _ = cloud.vault().createVault().whenComplete((ok, err) -> Platform.runLater(() -> {
                 create.setDisable(false);
                 if (err != null) {
                     say(error, Errors.message(Errors.unwrap(err)));
                     return;
                 }
                 var _ = cloud.syncNow();
-                showCode(code, I18n.t("settings.vault.created"));
+                reload();
             }));
         });
         show(stacked(I18n.t("settings.vault.offTitle"), I18n.t("settings.vault.offHelp"), new VBox(8, create, error)));
@@ -313,7 +313,8 @@ final class VaultPage {
             }));
         });
         VBox box = new VBox(8, new FlowPane(8, 6, yes, cancel(this::reload)), error);
-        if (v.computers().size() == 1 && v.codeUnconfirmed()) box.getChildren().addFirst(KeyChangeFlow.warning(I18n.t("settings.vault.forgetOnly")));
+        // The connected account opens it again on any computer: nothing is lost by forgetting it here.
+        if (v.computers().size() == 1 && v.codeUnconfirmed() && !v.ways().contains(VaultView.Way.ACCOUNT)) box.getChildren().addFirst(KeyChangeFlow.warning(I18n.t("settings.vault.forgetOnly")));
         show(stacked(I18n.t("settings.vault.forgetTitle"), I18n.t("settings.vault.forgetHelp"), box));
     }
 

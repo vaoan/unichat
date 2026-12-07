@@ -46,6 +46,9 @@ class VaultNamesTest {
     private Map<String, String> keysWere;
     @SuppressWarnings("NullAway.Init") // made by anOldVault(), which each test calls first
     private Vault.Created made;
+    /** The recovery code made right after the vault (none comes with it). */
+    @SuppressWarnings("NullAway.Init") // made by anOldVault(), which each test calls first
+    private RecoveryCode code;
     @SuppressWarnings("NullAway.Init") // made by anOldVault(), which each test calls first
     private VaultComputer desk;
     @SuppressWarnings("NullAway.Init") // made by anOldVault(), which each test calls first
@@ -82,6 +85,7 @@ class VaultNamesTest {
         VaultComputer plain = new VaultComputer(cloud, dir, PLAIN).write("texts/here/" + TEXT, "{\"de\":\"antes\"}\n");
         plain.round(); // a computer sending plain before the vault
         made = Vault.create(dav(), DESK, "Escritorio");
+        code = Vault.newRecovery(dav(), made.vk());
         desk = new VaultComputer(cloud, dir, DESK).madeHere(made).set("ui.theme", "DARK").set("server.telegram.apiId", "12345")
             .write("writing-style.md", "escribo corto").write("texts/here/" + TEXT, "{\"de\":\"mesa\"}\n")
             .write("pinned-messages.json", "{\"!c\":[]}").write("transcripts/" + TRANSCRIPT, "hola");
@@ -157,7 +161,7 @@ class VaultNamesTest {
             "the vault's file being there is the mark: nothing in it says the names");
         assertEquals(made.info().id(), Present.of(Vault.info(dav())).id());
         assertEquals(java.util.Set.of(DESK, LAPTOP), Vault.computers(dav()).keySet(), "every way in moved");
-        assertEquals(2, Vault.slots(dav()).size() - 1, "and the recovery code's");
+        assertEquals(2, Vault.slots(dav()).size() - 2, "and the recovery code's and the account's");
         for (Map.Entry<String, byte[]> e : before.entrySet()) {
             String p = e.getKey();
             if (!p.startsWith(CloudNames.OLD_VAULT)) assertArrayEquals(e.getValue(), cloud.files.get(p), "outside the vault, nothing changed: " + p);
@@ -171,7 +175,7 @@ class VaultNamesTest {
         assertEquals("{\"de\":\"portátil\"}\n", desk.read("texts/" + LAPTOP + "/" + TEXT));
         List<String> wrote = cloud.files.keySet().stream().filter(p -> !java.util.Arrays.equals(cloud.files.get(p), moved.get(p))).toList();
         assertEquals(List.of(), wrote, "and nothing goes up again: what it sees is what it sent");
-        assertEquals(Cloud.VaultState.LOCKED, third.round().vault(), "the computer without the key finds it under the new names");
+        assertEquals(Cloud.VaultState.OPEN, third.round().vault(), "the computer without the key finds it under the new names, where the account opens it");
     }
 
     @Test
@@ -345,8 +349,8 @@ class VaultNamesTest {
     void aComputerOpeningTheVaultUnderItsOldNamesMovesItAfter() throws Exception {
         anOldVault();
         VaultComputer third = new VaultComputer(cloud, dir, THIRD);
-        assertEquals(Cloud.VaultState.LOCKED, third.round().vault());
-        third.as(() -> third.cloud.vault().openVault(VaultView.Way.RECOVERY, made.code().shown().toCharArray()));
+        assertEquals(Cloud.VaultState.LOCKED, third.round().vault(), "under the old names the account's way in waits for the move");
+        third.as(() -> third.cloud.vault().openVault(VaultView.Way.RECOVERY, code.shown().toCharArray()));
         assertTrue(cloud.files.containsKey(Vault.INFO), "opened, then moved in the same job");
         assertFalse(anyUnder(CloudNames.OLD_VAULT), cloud.files.keySet().toString());
         assertTrue(Vault.computers(dav()).containsKey(THIRD), "its way in under the new names");

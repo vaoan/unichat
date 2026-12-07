@@ -90,7 +90,8 @@ public final class CloudVault {
         } catch (IOException | RuntimeException e) {
             System.err.println("Cloud: the vault's new key: " + Errors.message(e)); // the next round takes it
         }
-        return new Cloud.KeyChanged(r.code().shown(), r.dropped().stream().map(Enum::name).collect(java.util.stream.Collectors.toSet()), r.left(), r.refused(), r.resealFailed());
+        RecoveryCode code = r.code();
+        return new Cloud.KeyChanged(code == null ? null : code.shown(), r.dropped().stream().map(Enum::name).collect(java.util.stream.Collectors.toSet()), r.left(), r.refused(), r.resealFailed());
     }
 
     /**
@@ -163,8 +164,10 @@ public final class CloudVault {
      */
     public CompletableFuture<@Nullable Void> forgetHere() {
         return writing(dav -> {
+            String held = Settings.get().getString(VaultParts.ID);
             Vault.removeSlot(dav, Cloud.machine());
             VaultParts.forget();
+            Settings.get().set(VaultParts.FORGOTTEN, held); // the account's way in doesn't bring it back by itself
             return null;
         });
     }
@@ -197,9 +200,12 @@ public final class CloudVault {
         });
     }
 
-    /** A new vault, open here; its recovery code as printed, shown once and never kept. */
-    public CompletableFuture<String> createVault() {
-        return cloud.onWorker(VaultActions::create);
+    /** A new vault, open here; every computer connected to the account opens it by itself. */
+    public CompletableFuture<@Nullable Void> createVault() {
+        return cloud.onWorker(dav -> {
+            VaultActions.create(dav);
+            return null;
+        });
     }
 
     /**

@@ -41,6 +41,15 @@ final class VaultParts {
      * (declined, or never opened) is no sign it was turned off either, so nothing goes plain until the person says.
      */
     static final String SEEN = "cloud.vault.seen";
+    /**
+     * The vault this computer was told to forget ("Olvidar la bóveda en este equipo", machine-only): the account's own way
+     * in doesn't open it here by itself again; a way in the person uses does.
+     */
+    static final String FORGOTTEN = "cloud.vault.forgotten";
+    /** The vault and generation whose account way in a round found or wrote here: not looked for again until another. */
+    private static volatile @Nullable String accountThere;
+    /** Whether the account's own way in opens the vault here by itself and is written back (false: a seam the tests of a locked vault use). */
+    static volatile boolean accountOpens = true; // NOPMD: MutableStaticState, a seam tests swap
     static final String SECRETS_FILE = Cloud.Part.SECRETS.path();
     static final String PINNED_FILE = Cloud.Part.PINNED.path();
     static final String TRANSCRIPTS_FILE = Cloud.Part.TRANSCRIPTS.path();
@@ -233,6 +242,11 @@ final class VaultParts {
      * those are sealed again with the new key, and then {@code keyTaken} runs (what this computer always sends anew).
      */
     static Round open(Storage plain, BiPredicate<String, byte[]> sentHere, Runnable keyTaken) throws IOException {
+        return open(plain, sentHere, keyTaken, true);
+    }
+
+    /** The same; {@code mayJoin} false once this computer just joined: read once more, never joined again in this call. */
+    private static Round open(Storage plain, BiPredicate<String, byte[]> sentHere, Runnable keyTaken, boolean mayJoin) throws IOException {
         Settings s = Settings.get();
         byte[] file = plain.get(Vault.INFO);
         Vault.Info info = Vault.parse(file);
@@ -250,7 +264,9 @@ final class VaultParts {
         seen(info);
         if (!info.id().equals(held)) VaultMove.forget(); // another vault than the one moved into: it's moved into afresh
         String key = s.getString(KEY);
-        if (key == null || !info.id().equals(held)) return closed(s);
+        if (key == null || !info.id().equals(held)) {
+            return mayJoin && joined(plain, info, s) ? open(plain, sentHere, keyTaken, false) : closed(s);
+        }
         VaultSlot slot = Vault.slot(plain, info, Cloud.machine());
         if (slot == null || slot.method() != VaultSlot.Method.COMPUTER) return new Round(Cloud.VaultState.REMOVED, null);
         byte[] slotKey;
@@ -263,12 +279,50 @@ final class VaultParts {
             if (info.generation() > slot.generation()) return taken(plain, info, slot, slotKey, s, sentHere, keyTaken);
             byte[] vk = slot.unwrap(slotKey);
             ownKeyBack(plain, info, slot, slotKey, vk, s);
+            accountBack(plain, info, vk);
             VaultOff.remember(info, vk);
             return new Round(Cloud.VaultState.OPEN, vk, info);
         } catch (VaultCrypto.Broken e) {
             return new Round(Cloud.VaultState.REMOVED, null);
         } finally {
             Arrays.fill(slotKey, (byte) 0);
+        }
+    }
+
+    /**
+     * A vault this computer holds no key for, opened with the account's own way in (being connected is enough): this
+     * computer gets its slot in {@code info} and holds it, as with any way in. Not on a computer that holds another vault
+     * (it never leaves one by itself: the page offers the account's way in), declined it or forgot it here, nor under the
+     * vault's old names (a way in opened there is a writing job's, {@link CloudRenames}). A write that fails leaves it
+     * locked, and the round goes on (the next one tries again). Whether it joined.
+     */
+    private static boolean joined(Storage plain, Vault.Info info, Settings s) {
+        if (!accountOpens || s.getString(ID) != null || s.getBool(DECLINED, false) || info.id().equals(s.getString(FORGOTTEN))
+            || plain instanceof OldVault) return false;
+        byte[] vk = null;
+        try {
+            vk = Vault.openWithAccount(plain, info);
+            if (vk == null) return false;
+            VaultActions.join(plain, info, vk);
+            return true;
+        } catch (IOException e) {
+            return false;
+        } finally {
+            if (vk != null) Arrays.fill(vk, (byte) 0);
+        }
+    }
+
+    /**
+     * The account's own way in written where the vault has none at its generation (one made before there was one). Best
+     * effort: the next round tries again.
+     */
+    private static void accountBack(Storage plain, Vault.Info info, byte[] vk) {
+        String at = info.id() + ":" + info.generation();
+        if (!accountOpens || at.equals(accountThere) || plain instanceof OldVault) return;
+        try {
+            if (Vault.ensureAccount(plain, info, vk)) accountThere = at;
+        } catch (IOException e) {
+            // Written next round.
         }
     }
 
@@ -280,6 +334,7 @@ final class VaultParts {
         forget();
         Settings.get().set(DECLINED, null);
         Settings.get().set(SEEN, null);
+        Settings.get().set(FORGOTTEN, null);
     }
 
     /** {@code vault} found in the account (or made here): kept as the one seen, in place of any other. */

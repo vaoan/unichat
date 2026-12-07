@@ -48,6 +48,7 @@ class CloudVaultTest {
 
     @BeforeEach
     void start() throws Exception {
+        VaultParts.accountOpens = false; // these tests are of a vault the account alone doesn't open (one made before it could)
         cloud = new FakeDav("u", "p");
         portableWere = Settings.get().portable();
         keysWere = VaultComputer.kept();
@@ -55,6 +56,7 @@ class CloudVaultTest {
 
     @AfterEach
     void stop() {
+        VaultParts.accountOpens = true;
         cloud.close();
         Settings.get().replacePortable(portableWere, k -> false);
         keysWere.forEach(Settings.get()::set);

@@ -130,7 +130,8 @@ memoria, con mensajes entrantes, "escribiendo…" y confirmaciones de lectura si
 - **La bóveda** (opcional, Ajustes → Nube → Bóveda): tus ajustes, las claves de Unichat (las de Telegram, las de los
   servicios de GIF, las de las apps de la nube), lo que aprendió la IA, los textos guardados, los mensajes fijados y las
   transcripciones de las notas de voz suben a tu almacenamiento cifrados con AES-256-GCM antes de salir del computador;
-  el servicio nunca ve la llave. Otro computador la abre con el código de recuperación o una contraseña. Puedes seguir
+  cualquier computador conectado a la misma cuenta de almacenamiento la abre solo, sin código ni contraseña que guardar
+  (así que quien entre a esa cuenta también puede abrirla: protégela con la verificación en dos pasos). Puedes seguir
   sin ella (y poner las claves a mano, como antes) y apagarla cuando quieras. No depende de subir multimedia, que tiene
   su propio interruptor.
 - Acciones por chat: marcar leído/no leído, favorito, fijar, silenciar, prioridad baja, archivar,
