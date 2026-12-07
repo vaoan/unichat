@@ -1,5 +1,6 @@
 package app.unichat.login;
 
+import app.unichat.support.Requests;
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
 
@@ -28,7 +29,7 @@ final class Provisioning {
 
     static Answer call(HttpClient http, String method, String url, String accessToken, @Nullable JsonNode body, Duration timeout)
             throws IOException, InterruptedException {
-        HttpRequest.Builder b = HttpRequest.newBuilder(URI.create(url))
+        HttpRequest.Builder b = Requests.to(URI.create(url))
                 .timeout(timeout)
                 .header("Authorization", "Bearer " + accessToken);
         if (body != null) {

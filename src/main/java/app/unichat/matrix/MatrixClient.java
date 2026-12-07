@@ -1,5 +1,6 @@
 package app.unichat.matrix;
 
+import app.unichat.support.Requests;
 import app.unichat.support.I18n;
 import app.unichat.support.PathParts;
 import app.unichat.support.Urls;
@@ -72,7 +73,7 @@ final class MatrixClient {
 
     /** Sends a JSON request; {@code path} starts with {@code /_matrix/...}. Throws {@link MatrixException} on non-2xx. */
     JsonNode request(String method, String path, @Nullable Object given, Duration timeout) throws IOException {
-        HttpRequest.Builder b = HttpRequest.newBuilder(URI.create(baseUrl + path))
+        HttpRequest.Builder b = Requests.to(URI.create(baseUrl + path))
                 .timeout(timeout)
                 .header("Accept", "application/json");
         if (accessToken != null) b.header("Authorization", "Bearer " + accessToken);
@@ -94,7 +95,7 @@ final class MatrixClient {
 
     /** As {@link #upload(Path, String, String)}, telling {@code progress} how much has gone out (0 to 1). */
     String upload(Path file, String contentType, String fileName, java.util.function.DoubleConsumer progress) throws IOException {
-        HttpRequest req = HttpRequest.newBuilder(URI.create(baseUrl + "/_matrix/media/v3/upload?filename=" + Urls.enc(fileName)))
+        HttpRequest req = Requests.to(URI.create(baseUrl + "/_matrix/media/v3/upload?filename=" + Urls.enc(fileName)))
                 .timeout(Duration.ofMinutes(10))
                 .header("Authorization", "Bearer " + accessToken)
                 .header("Content-Type", contentType)
@@ -118,7 +119,7 @@ final class MatrixClient {
     @Nullable String download(String url, boolean authenticated, Path target,
             java.util.function.@Nullable DoubleConsumer progress) throws IOException {
         String full = url.startsWith("http://") || url.startsWith("https://") ? url : baseUrl + url;
-        HttpRequest.Builder b = HttpRequest.newBuilder(URI.create(full)).timeout(Duration.ofMinutes(5)).GET();
+        HttpRequest.Builder b = Requests.to(URI.create(full)).timeout(Duration.ofMinutes(5)).GET();
         if (authenticated && accessToken != null) b.header("Authorization", "Bearer " + accessToken);
         HttpResponse<InputStream> resp = send(b.build(), HttpResponse.BodyHandlers.ofInputStream());
         try (InputStream in = resp.body()) {

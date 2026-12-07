@@ -1,9 +1,9 @@
 package app.unichat.server;
 
+import app.unichat.support.Requests;
 import java.io.IOException;
 import java.net.URI;
 import java.net.http.HttpClient;
-import java.net.http.HttpRequest;
 import java.net.http.HttpResponse;
 import java.time.Duration;
 
@@ -25,7 +25,7 @@ final class HttpProbe {
      */
     static boolean answers(HttpClient http, int port, Duration wait, Up up) throws InterruptedException {
         try {
-            HttpResponse<Void> r = http.send(HttpRequest.newBuilder(URI.create("http://127.0.0.1:" + port + "/_matrix/client/versions"))
+            HttpResponse<Void> r = http.send(Requests.to(URI.create("http://127.0.0.1:" + port + "/_matrix/client/versions"))
                     .timeout(wait).build(), HttpResponse.BodyHandlers.discarding());
             return up == Up.ALIVE ? r.statusCode() > 0 : r.statusCode() == 200;
         } catch (IOException | RuntimeException e) {

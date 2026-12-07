@@ -98,6 +98,7 @@ public final class UnichatApp extends Application {
             saveGeometry();
             hideToTray();
         }), this::openFromNotification, this::quit);
+        OneInstance.whenAsked(this::showWindow); // opened again while running: this window comes forward
         // The tray is built on AWT's thread: what depends on it waits until it exists.
         var _ = notifier.ready().thenAccept(tray -> Platform.runLater(() -> {
             Platform.setImplicitExit(!tray);

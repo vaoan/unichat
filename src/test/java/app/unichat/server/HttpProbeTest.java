@@ -11,6 +11,7 @@ import java.net.ServerSocket;
 import java.net.http.HttpClient;
 import java.time.Duration;
 
+import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
@@ -42,6 +43,25 @@ class HttpProbeTest {
         } finally {
             ok.stop(0);
             starting.stop(0);
+        }
+    }
+
+    @Test
+    void theProbeNeverOffersHttp2() throws Exception {
+        java.util.List<String> offered = new java.util.concurrent.CopyOnWriteArrayList<>();
+        HttpServer s = HttpServer.create(new InetSocketAddress(InetAddress.getLoopbackAddress(), 0), 0);
+        s.createContext("/_matrix/client/versions", x -> {
+            String upgrade = x.getRequestHeaders().getFirst("Upgrade");
+            offered.add(upgrade == null ? "" : upgrade);
+            x.sendResponseHeaders(200, -1);
+            x.close();
+        });
+        s.start();
+        try {
+            assertTrue(HttpProbe.answers(HTTP, s.getAddress().getPort(), NO_LIMIT, HttpProbe.Up.READY));
+            assertEquals(java.util.List.of(""), offered, "no Upgrade header: tuwunel on Windows stops reading bodies after one");
+        } finally {
+            s.stop(0);
         }
     }
 

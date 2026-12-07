@@ -1,5 +1,6 @@
 package app.unichat.server;
 
+import app.unichat.support.Requests;
 import app.unichat.support.BundledTools;
 import app.unichat.settings.Settings;
 import app.unichat.bridge.BridgePorts;
@@ -396,7 +397,7 @@ public final class LocalServer {
     }
 
     private JsonNode postJson(String path, JsonNode body) throws IOException, InterruptedException {
-        HttpResponse<String> r = http.send(HttpRequest.newBuilder(URI.create(URL + path))
+        HttpResponse<String> r = http.send(Requests.to(URI.create(URL + path))
                 .header("Content-Type", "application/json")
                 .POST(HttpRequest.BodyPublishers.ofString(body.toString())).build(), HttpResponse.BodyHandlers.ofString());
         return new ObjectMapper().readTree(r.body());
