@@ -19,6 +19,7 @@ import javafx.scene.control.PasswordField;
 import javafx.scene.control.TextField;
 import javafx.scene.layout.FlowPane;
 import javafx.scene.layout.VBox;
+import org.jspecify.annotations.Nullable;
 
 import java.util.List;
 import java.util.function.Consumer;
@@ -77,18 +78,28 @@ final class CloudConnectForm {
                 actions(status));
     }
 
-    /** A service signed in to through the browser: its app's key (until Unichat's own is set), and how to start. */
-    private record SignIn(Service service, String keySetting, java.util.function.Supplier<String> key, Start start) {}
+    /** Opens a web page in the person's browser; tests put a recorder here. */
+    static Consumer<String> browser = Browser::open; // NOPMD: MutableStaticState, a seam tests swap
+
+    /**
+     * A service signed in to through the browser: its app's key (until Unichat's own is set), the page where the person
+     * gets one (null: only said in the help), and how to start.
+     */
+    private record SignIn(Service service, String keySetting, java.util.function.Supplier<String> key, @Nullable String keyPage, Start start) {}
 
     @FunctionalInterface
     private interface Start {
         java.util.concurrent.CompletableFuture<CloudAccount> start(String key, Consumer<java.net.URI> browser) throws java.io.IOException;
     }
 
-    private static final SignIn PCLOUD = new SignIn(Service.PCLOUD, "cloud.pcloudClientId", PCloudLogin::clientId, PCloudLogin::start);
-    private static final SignIn DROPBOX = new SignIn(Service.DROPBOX, "cloud.dropboxAppKey", DropboxLogin::appKey, DropboxLogin::start);
+    private static final SignIn PCLOUD = new SignIn(Service.PCLOUD, "cloud.pcloudClientId", PCloudLogin::clientId, null, PCloudLogin::start);
+    private static final SignIn DROPBOX = new SignIn(Service.DROPBOX, "cloud.dropboxAppKey", DropboxLogin::appKey, DropboxLogin.APPS,
+            DropboxLogin::start);
 
-    /** "Conectar con …": the browser opens the service's page; "Cancelar" while it waits there. */
+    /**
+     * "Conectar con …": the browser opens the service's page; "Cancelar" while it waits there. Without the app's key it
+     * opens the page where the person gets one instead, and says so.
+     */
     private static Node signInForm(SignIn how, Label status, Consumer<CloudAccount> tryIt) {
         String name = how.service().name();
         TextField key = new TextField(Settings.get().getString(how.keySetting(), ""));
@@ -106,10 +117,11 @@ final class CloudConnectForm {
             Settings.get().set(how.keySetting(), key.getText().isBlank() ? null : key.getText().strip());
             if (how.key().get().isEmpty()) {
                 say(status, I18n.t("settings.cloud.noAppKey." + name));
+                if (how.keyPage() != null) browser.accept(how.keyPage());
                 return;
             }
             try {
-                var login = how.start().start(how.key().get(), uri -> Browser.open(uri.toString()));
+                var login = how.start().start(how.key().get(), uri -> browser.accept(uri.toString()));
                 waiting[0] = login;
                 connect.setDisable(true);
                 Nodes.show(cancel, true);

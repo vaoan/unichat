@@ -34,6 +34,8 @@ public final class DropboxLogin {
     public static final String REDIRECT = "http://localhost:" + Loopback.PORT + "/dropbox";
     /** Unichat's app at Dropbox; empty until registered, and then the one a person registered can be given in Ajustes. */
     static final String APP_KEY = "";
+    /** Where a person registers a Dropbox app of their own and reads its App key. */
+    public static final String APPS = "https://www.dropbox.com/developers/apps";
     static final String AUTHORIZE = "https://www.dropbox.com/oauth2/authorize";
     static final String TOKEN = "https://api.dropboxapi.com/oauth2/token";
     private static final ObjectMapper JSON = new ObjectMapper();
