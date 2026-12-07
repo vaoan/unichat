@@ -8,7 +8,8 @@ import java.io.IOException;
  * Child process for SupervisorTest: "run" stays up until its input closes (it's stopped, or the JVM that started it
  * is gone), "crash" exits with an error at once, "env &lt;NAME&gt;" prints that environment variable, "env-crash &lt;NAME&gt;" prints it and exits with an error; a second argument is printed. "chatty &lt;port&gt;" writes 1 MB to
  * its output (far more than a pipe holds), connects to the test on that port to say so, waits until the test hangs
- * up and prints "after". "bridge ..." and "broken-bridge ..." are a bridge's setup commands, for BridgeInstallerTest.
+ * up and prints "after". "bridge ..." and "broken-bridge ..." are a bridge's setup commands, for BridgeInstallerTest; "stuck-bridge ..." is
+ * one that can't put a new config in place of its own (several on Windows): it leaves it beside, as mautrix-config-&lt;n&gt;.yaml.
  * "polite" says "goodbye" when asked to end (SIGTERM) and ends; "stubborn" says "asked to end" and goes on, as a server
  * still busy would, until it's killed. "parent" starts a "linger" child (which only ends when asked or killed), says
  * "child &lt;pid&gt;", and is polite.
@@ -94,6 +95,32 @@ public final class FakeService {
         }
     }
 
+    /**
+     * A setup step of a bridge that can't rename over its config: the registration is written, the config it would have
+     * saved stays beside it (twice for {@code -g}: when it loaded the config, then with the tokens), and it fails.
+     */
+    @SuppressFBWarnings(value = "DM_EXIT", justification = "a fake service process that exits as a real one would (as its NOPMD says)")
+    private static void stuckSetup(java.nio.file.Path here, boolean registration) throws IOException {
+        var config = BridgeConfig.read(java.nio.file.Files.readString(here.resolve("config.yaml")));
+        BridgeConfig.obj(config, "/provisioning").put("shared_secret", "made-once");
+        if (!registration) { // a legacy bridge filling in an empty config: every default
+            BridgeConfig.obj(config, "/homeserver").put("address", "http://example.localhost:8008");
+            BridgeConfig.obj(config, "/bridge").put("startup_private_channel_create_limit", 5);
+            BridgeConfig.obj(config, "/appservice/database").put("type", "postgres");
+            BridgeConfig.obj(config, "/bridge/backfill/forward_limits/initial").put("dm", 0);
+        }
+        java.nio.file.Path loaded = here.resolve("mautrix-config-11.yaml");
+        java.nio.file.Files.write(loaded, BridgeConfig.YAML.writeValueAsBytes(config));
+        java.nio.file.Files.setLastModifiedTime(loaded, java.nio.file.attribute.FileTime.fromMillis(1_000_000));
+        if (registration) {
+            java.nio.file.Files.writeString(here.resolve("registration.yaml"), "as_token: made\nhs_token: made-too\n");
+            BridgeConfig.obj(config, "/appservice").put("as_token", "made").put("hs_token", "made-too");
+            java.nio.file.Files.write(here.resolve("mautrix-config-7.yaml"), BridgeConfig.YAML.writeValueAsBytes(config));
+        }
+        System.out.println("Failed to save config: rename mautrix-config-7.yaml config.yaml: The process cannot access the file");
+        System.exit(22); // NOPMD: DoNotTerminateVM, a fake service process that exits as a real one would
+    }
+
     /** Works in its current folder, like a bridge: writes what it's asked for and leaves a line per call in calls.txt. */
     @SuppressFBWarnings(value = "DM_EXIT", justification = "a fake service process that exits as a real one would (as its NOPMD says)")
     private static void bridgeSetup(String[] args) throws IOException {
@@ -106,6 +133,10 @@ public final class FakeService {
             System.exit(7); // NOPMD: DoNotTerminateVM, a fake service process that exits as a real one would
         }
         String flag = args[1];
+        if (args[0].equals("stuck-bridge") && !flag.equals("-e")) {
+            stuckSetup(here, flag.equals("-g"));
+            return;
+        }
         if (flag.equals("-e")) {
             java.nio.file.Files.writeString(here.resolve("config.yaml"), """
                     network:

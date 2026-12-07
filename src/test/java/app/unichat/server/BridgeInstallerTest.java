@@ -88,6 +88,77 @@ class BridgeInstallerTest {
         assertFalse(Files.exists(dir.resolve("discord/logs")), "it was written unfiltered");
     }
 
+    /**
+     * On Windows several bridges can't put a new config in place of their own: the tokens and secrets they made stayed in
+     * a file beside it, and they stopped at every start ("as_token not configured").
+     */
+    @Test
+    void aBridgeThatCantSaveItsConfigGetsWhatItMadeAllTheSame() throws Exception {
+        installer("stuck-bridge").prepare("whatsapp", "dp-token", "http://127.0.0.1:9/status/whatsapp", null, m -> { });
+
+        var config = BridgeConfig.read(Files.readString(dir.resolve("whatsapp/config.yaml")));
+        assertEquals("made", config.at("/appservice/as_token").asText());
+        assertEquals("made-too", config.at("/appservice/hs_token").asText());
+        assertEquals("made-once", config.at("/provisioning/shared_secret").asText(), "a secret it makes once is kept");
+        assertEquals(LocalServer.URL, config.at("/homeserver/address").asText());
+        assertEquals("as_token: made\nhs_token: made-too\n", Files.readString(dir.resolve("appservices/whatsapp.yaml")));
+        assertEquals(List.of(), unsaved("whatsapp"), "nothing is left beside the config");
+    }
+
+    @Test
+    void aLegacyBridgeThatCantSaveItsConfigIsFilledAllTheSame() throws Exception {
+        installer("stuck-bridge").prepare("discord", "dp-token", "http://127.0.0.1:9/status/discord", null, m -> { });
+
+        var config = BridgeConfig.read(Files.readString(dir.resolve("discord/config.yaml")));
+        assertEquals(50, config.at("/bridge/startup_private_channel_create_limit").asInt(), "its own keys are there to be set");
+        assertEquals("made", config.at("/appservice/as_token").asText());
+        assertEquals(List.of(), unsaved("discord"));
+    }
+
+    /** A computer where the setup already failed that way: a registration, a config without its tokens. */
+    @Test
+    void aConfigLeftWithoutItsTokensTakesTheRegistrations() throws Exception {
+        installer("bridge").prepare("whatsapp", "dp-token", "http://127.0.0.1:9/status/whatsapp", null, m -> { });
+        Path config = dir.resolve("whatsapp/config.yaml");
+        var without = BridgeConfig.read(Files.readString(config));
+        BridgeConfig.obj(without, "/appservice").remove("as_token");
+        Files.write(config, BridgeConfig.YAML.writeValueAsBytes(without));
+
+        installer("bridge").prepare("whatsapp", "dp-token", "http://127.0.0.1:9/status/whatsapp", null, m -> { });
+
+        assertEquals("fake", BridgeConfig.read(Files.readString(config)).at("/appservice/as_token").asText());
+        assertEquals(2, calls("whatsapp").size(), "with the registration it has: no setup process");
+    }
+
+    @Test
+    void aConfigAStartCouldntSaveIsTakenInAtTheNextSetup() throws Exception {
+        installer("bridge").prepare("whatsapp", "dp-token", "http://127.0.0.1:9/status/whatsapp", null, m -> { });
+        var newer = BridgeConfig.read(Files.readString(dir.resolve("whatsapp/config.yaml")));
+        BridgeConfig.obj(newer, "/network").put("a_new_default", 7);
+        Files.write(dir.resolve("whatsapp/mautrix-config-42.yaml"), BridgeConfig.YAML.writeValueAsBytes(newer));
+
+        installer("bridge").prepare("whatsapp", "dp-token", "http://127.0.0.1:9/status/whatsapp", null, m -> { });
+
+        assertEquals(7, BridgeConfig.read(Files.readString(dir.resolve("whatsapp/config.yaml"))).at("/network/a_new_default").asInt());
+        assertEquals(List.of(), unsaved("whatsapp"));
+    }
+
+    /** Windows: a bridge is told not to save its config, which it can't there; elsewhere it's started as always. */
+    @Test
+    void onWindowsABridgeIsStartedWithoutSavingItsConfig() {
+        Path program = Path.of("bin", "whatsapp");
+        assertEquals(List.of(program.toString(), "-n", "-c", "config.yaml"), LocalServer.bridgeCommand(program, true));
+        assertEquals(List.of(program.toString(), "-c", "config.yaml"), LocalServer.bridgeCommand(program, false));
+    }
+
+    private List<String> unsaved(String bridge) throws IOException {
+        List<String> left = new ArrayList<>();
+        try (var files = Files.newDirectoryStream(dir.resolve(bridge), "mautrix-config-*")) {
+            files.forEach(p -> left.add(p.toString()));
+        }
+        return left;
+    }
+
     /** The config and the registration hold the bridge's as_token and hs_token: only the person reads them. */
     @Test
     void theBridgesSecretsAreOnlyTheOwners() throws Exception {

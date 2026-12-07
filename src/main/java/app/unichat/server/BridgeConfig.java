@@ -90,6 +90,20 @@ public final class BridgeConfig {
         SafeFile.replace(file, YAML.writeValueAsBytes(apply(c, s)), true);
     }
 
+    /**
+     * The config's tokens are its registration's ({@code as_token}, {@code hs_token}), whatever the bridge managed to
+     * save itself: without them it stops at every start ("as_token not configured"). Whole and only the person's.
+     */
+    static void takeTokens(Path file, byte[] registration) throws IOException {
+        ObjectNode c = read(Files.readString(file));
+        JsonNode reg = YAML.readTree(registration);
+        for (String token : List.of("as_token", "hs_token")) {
+            String value = reg.path(token).asText(null);
+            if (value != null) obj(c, "/appservice").put(token, value);
+        }
+        SafeFile.replace(file, YAML.writeValueAsBytes(c), true);
+    }
+
     public static ObjectNode apply(ObjectNode c, Settings s) {
         String b = s.bridge();
         set(c, "/homeserver/address", s.homeserverUrl());

@@ -12,8 +12,10 @@ import edu.umd.cs.findbugs.annotations.SuppressFBWarnings;
 import org.jspecify.annotations.Nullable;
 
 import java.io.IOException;
+import java.nio.file.DirectoryStream;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.nio.file.attribute.FileTime;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Objects;
@@ -69,6 +71,7 @@ final class BridgeInstaller {
         Path bd = dir.resolve(b);
         Files.createDirectories(bd);
         Path config = bd.resolve("config.yaml");
+        adoptUnsaved(bd, config); // what an earlier run or start left
         if (!Files.exists(config)) generateConfig(b, bd, config);
         boolean isTelegram = b.equals("telegram");
         if (isTelegram && telegram == null) throw new IOException(I18n.t("bridge.telegramKeys"));
@@ -78,11 +81,17 @@ final class BridgeInstaller {
                 "@" + LocalServer.USER + ":" + LocalServer.DOMAIN, LocalServer.URL, bd, doublePuppetToken,
                 keys == null ? null : keys.id(), keys == null ? null : keys.hash(), statusUrl, ChatLimits.parse(settings)));
         Path reg = bd.resolve("registration.yaml");
-        if (!Files.exists(reg)) run(bd, command(b, "-g", "-c", "config.yaml", "-r", "registration.yaml"));
+        if (!Files.exists(reg)) {
+            List<String> generate = command(b, "-g", "-c", "config.yaml", "-r", "registration.yaml");
+            Processes.Result r = finished(bd, generate);
+            // A bridge that wrote its registration and then couldn't save its config (Windows) is finished below.
+            if (r.exit() != 0 && !Files.exists(reg)) throw failure(generate, r);
+        }
+        adoptUnsaved(bd, config);
         // The bridge writes these with the default mode (and -g puts the tokens in config.yaml): only the person's.
         byte[] registration = Files.readAllBytes(reg);
         SafeFile.replace(reg, registration, true);
-        SafeFile.replace(config, Files.readAllBytes(config), true);
+        BridgeConfig.takeTokens(config, registration);
         SafeFile.replace(dir.resolve("appservices").resolve(b + ".yaml"), registration, true);
     }
 
@@ -92,6 +101,7 @@ final class BridgeInstaller {
             // the homeserver (expected: the non-zero exit is ignored, the filled file is what we want).
             Files.writeString(config, "{}\n");
             runIgnoringExit(bd, command(b, "-c", "config.yaml"));
+            adoptUnsaved(bd, config);
             if (Files.size(config) < 100) throw new IOException(I18n.t("bridge.noConfig", b));
             // That run logged to its default file (unfiltered); from now on it logs to stdout (Redactor).
             Folders.delete(bd.resolve("logs"));
@@ -111,16 +121,47 @@ final class BridgeInstaller {
     }
 
     /** Runs a bridge setup command; on failure its (redacted) output goes to the log and the error message. */
-    @SuppressFBWarnings(value = "COMMAND_INJECTION", justification = "a bridge's setup program from our install folder with fixed arguments, as a list, no shell")
     private static void run(Path workDir, List<String> cmd) throws IOException, InterruptedException {
+        Processes.Result r = finished(workDir, cmd);
+        if (r.exit() != 0) throw failure(cmd, r);
+    }
+
+    /** A setup command's result once it ended, whatever its exit. */
+    @SuppressFBWarnings(value = "COMMAND_INJECTION", justification = "a bridge's setup program from our install folder with fixed arguments, as a list, no shell")
+    private static Processes.Result finished(Path workDir, List<String> cmd) throws IOException, InterruptedException {
         Processes.Result r = Processes.capture(new ProcessBuilder(cmd).directory(workDir.toFile()).redirectErrorStream(true), 60);
         if (!r.finished()) throw new IOException(I18n.t("bridge.timeout", name(cmd)));
-        if (r.exit() != 0) {
-            String text = Redactor.redact(r.out().strip());
-            System.err.println("Bridge setup failed (" + name(cmd) + ", exit " + r.exit() + "): " + text);
-            String last = text.lines().reduce((a, b) -> b).orElse(I18n.t("bridge.noDetails"));
-            throw new IOException(I18n.t("bridge.setupFailed", name(cmd), last));
+        return r;
+    }
+
+    private static IOException failure(List<String> cmd, Processes.Result r) {
+        String text = Redactor.redact(r.out().strip());
+        System.err.println("Bridge setup failed (" + name(cmd) + ", exit " + r.exit() + "): " + text);
+        String last = text.lines().reduce((a, b) -> b).orElse(I18n.t("bridge.noDetails"));
+        return new IOException(I18n.t("bridge.setupFailed", name(cmd), last));
+    }
+
+    /**
+     * Finishes a save of its config the bridge couldn't: it writes the new one beside it ({@code mautrix-config-<n>.yaml})
+     * and renames it over {@code config.yaml}, which Windows refuses to several of them (the file they rename is still
+     * open), so the defaults, secrets and tokens they made stayed there. The newest one becomes the config; all go.
+     */
+    static void adoptUnsaved(Path bd, Path config) throws IOException {
+        Path newest = null;
+        FileTime at = null;
+        List<Path> left = new ArrayList<>();
+        try (DirectoryStream<Path> unsaved = Files.newDirectoryStream(bd, "mautrix-config-*.yaml")) {
+            for (Path p : unsaved) {
+                FileTime t = Files.getLastModifiedTime(p);
+                if (at == null || t.compareTo(at) > 0) {
+                    newest = p;
+                    at = t;
+                }
+                left.add(p);
+            }
         }
+        if (newest != null) SafeFile.replace(config, Files.readAllBytes(newest), true);
+        for (Path p : left) Files.delete(p);
     }
 
     private static Path name(List<String> cmd) {

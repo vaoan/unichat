@@ -366,8 +366,17 @@ public final class LocalServer {
     private void startBridge(String b) throws IOException {
         Path bd = dir.resolve(b);
         BridgeCapabilities.beforeStart(b, bd); // not running yet: its database is ours for a moment
-        supervisor.start(b, bd, List.of(store.path(b).toString(), "-c", "config.yaml"), bd.resolve("bridge.log"),
+        supervisor.start(b, bd, bridgeCommand(store.path(b), app.unichat.support.Os.windows()), bd.resolve("bridge.log"),
                 BridgeEnv.forService(b));
+    }
+
+    /**
+     * How a bridge is started. On Windows it's told not to save its config ({@code -n}): several can't there (see
+     * {@link BridgeInstaller#adoptUnsaved}), and each start would say so and leave another copy of it in its folder. What
+     * it adds to the config in memory still holds; Unichat writes the file.
+     */
+    static List<String> bridgeCommand(Path program, boolean windows) {
+        return windows ? List.of(program.toString(), "-n", "-c", "config.yaml") : List.of(program.toString(), "-c", "config.yaml");
     }
 
     /** Registers the account the first time (registration-token flow, two requests). */
