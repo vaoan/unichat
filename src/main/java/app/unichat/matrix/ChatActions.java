@@ -5,7 +5,7 @@ import app.unichat.service.ChatReader;
 import app.unichat.service.ChatService.Listener;
 import app.unichat.service.PreferencesFile;
 import app.unichat.service.PreferencesFile.Flag;
-import app.unichat.service.QuietRule;
+import app.unichat.service.SpaceRule;
 import app.unichat.settings.Settings;
 import app.unichat.support.I18n;
 import com.fasterxml.jackson.databind.JsonNode;
@@ -15,7 +15,6 @@ import org.jspecify.annotations.Nullable;
 import java.io.IOException;
 import java.time.Instant;
 import java.util.ArrayList;
-import java.util.Collection;
 import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Map;
@@ -160,69 +159,54 @@ final class ChatActions {
     }
 
     CompletableFuture<Void> setArchived(String chatId, boolean archived) {
-        return quiet(chatId, archived);
+        return carryAlong(chatId, Flag.ARCHIVED, archived);
     }
 
     CompletableFuture<Void> setMuted(String chatId, boolean muted) {
-        return quiet(chatId, muted);
+        return carryAlong(chatId, Flag.MUTED, muted);
     }
 
     /**
-     * Muted = archived ({@link app.unichat.service.QuietRule}): both, for the chat and a server's channels. The file
-     * takes it right away and the mute rule follows; a rule that can't be written doesn't undo the choice, it's
-     * retried from {@link #applyMutes}. What rests out of the sync (an archived Discord server and its bridge) follows.
+     * Archived or muted, for the chat and a server's channels ({@link SpaceRule}); each on its own. The file takes it
+     * right away; a mute's rule follows, and a rule that can't be written doesn't undo the choice, it's retried from
+     * {@link #applyMutes}. What rests out of the sync (an archived Discord server and its bridge) follows the archive.
      */
-    private CompletableFuture<Void> quiet(String chatId, boolean on) {
-        List<String> targets = QuietRule.targets(chats, chatId);
+    private CompletableFuture<Void> carryAlong(String chatId, Flag flag, boolean on) {
+        List<String> targets = SpaceRule.targets(chats, chatId);
+        List<String> found = new ArrayList<>();
         List<CompletableFuture<Void>> writes = new ArrayList<>();
         synchronized (proc) {
             prefs.batch(() -> {
                 for (String id : targets) {
-                    boolean found = changeNow(id, key -> prefs.chooseQuiet(key, on));
-                    if (found) writes.add(queueMuteWrite(id, on));
+                    if (!changeNow(id, key -> prefs.choose(key, flag, on))) continue;
+                    found.add(id);
+                    if (flag == Flag.MUTED) writes.add(queueMuteWrite(id, on));
                 }
             });
         }
-        if (writes.isEmpty()) return chatNotFound();
+        if (found.isEmpty()) return chatNotFound();
         core.fire(Listener::chatsChanged);
-        restChanged.run();
+        if (flag == Flag.ARCHIVED) restChanged.run();
         return CompletableFuture.allOf(writes.toArray(new CompletableFuture<?>[0]));
     }
 
-    /** Muted on the phone: archived too, as a rule and not a choice, so it never overrides what the person chose. */
-    void followArchived(List<String> chatIds) {
-        if (chatIds.isEmpty()) return;
-        synchronized (proc) {
-            follow(chatIds, Flag.ARCHIVED);
-        }
-        core.fire(Listener::chatsChanged);
-    }
-
     /**
-     * Arrived inside an archived server: quiet like its siblings, as a rule and not a choice. What the person chose
-     * stays, however often this runs (every start), and the phone can still change the rest. {@link #applyMutes} writes
-     * the rule. A chat that stays out of the archive doesn't pause its Discord server ({@link ArchiveRest} decides).
+     * Arrived inside an archived (or muted) server: archived (or muted) like its siblings, as a rule and not a choice.
+     * What the person chose stays, however often this runs (every start), and the phone can still change the rest.
+     * {@link #applyMutes} writes a mute's rule. A chat that stays out of the archive doesn't pause its Discord server
+     * ({@link ArchiveRest} decides).
      */
-    void followQuiet(List<String> chatIds) {
+    void followServer(List<String> chatIds, Flag flag) {
         if (chatIds.isEmpty()) return;
         Set<String> targets = new LinkedHashSet<>();
-        for (String id : chatIds) targets.addAll(QuietRule.targets(chats, id));
+        for (String id : chatIds) targets.addAll(SpaceRule.targets(chats, id));
         synchronized (proc) {
-            follow(targets, Flag.ARCHIVED, Flag.MUTED);
+            prefs.batch(() -> {
+                for (String id : targets) changeNow(id, key -> prefs.follow(key, flag, true));
+            });
         }
         core.fire(Listener::chatsChanged);
-        restChanged.run();
-    }
-
-    /** Caller holds the processor's lock. */
-    private void follow(Collection<String> chatIds, Flag... flags) {
-        prefs.batch(() -> {
-            for (String id : chatIds) {
-                changeNow(id, key -> {
-                    for (Flag flag : flags) prefs.follow(key, flag, true);
-                });
-            }
-        });
+        if (flag == Flag.ARCHIVED) restChanged.run();
     }
 
     /**

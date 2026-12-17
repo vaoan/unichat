@@ -477,18 +477,18 @@ public class MockChatService implements ChatService, FolderForwarding {
         Chat c = chat(chatId);
         return c == null ? null : c.prefKey();
     }
-    @Override public CompletableFuture<Void> setArchived(String id, boolean v) { return quiet(id, v); }
-    @Override public CompletableFuture<Void> setMuted(String id, boolean v) { return quiet(id, v); }
+    @Override public CompletableFuture<Void> setArchived(String id, boolean v) { return carryAlong(id, PreferencesFile.Flag.ARCHIVED, v); }
+    @Override public CompletableFuture<Void> setMuted(String id, boolean v) { return carryAlong(id, PreferencesFile.Flag.MUTED, v); }
 
-    /** Muted = archived ({@link QuietRule}). */
-    private CompletableFuture<Void> quiet(String id, boolean v) {
-        for (String t : QuietRule.targets(this, id)) {
+    /** A server carries its channels along ({@link SpaceRule}). */
+    private CompletableFuture<Void> carryAlong(String id, PreferencesFile.Flag flag, boolean v) {
+        for (String t : SpaceRule.targets(this, id)) {
             Chat c = chats.get(t);
             if (c == null) continue;
             String key = c.prefKey();
-            if (key != null) prefs.chooseQuiet(key, v);
-            c.setArchived(v);
-            c.setMuted(v);
+            if (key != null) prefs.choose(key, flag, v);
+            if (flag == PreferencesFile.Flag.ARCHIVED) c.setArchived(v);
+            else c.setMuted(v);
         }
         fireChats();
         return CompletableFuture.completedFuture(null);

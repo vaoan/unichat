@@ -71,7 +71,8 @@ class FoldersServiceTest {
         a.stop();
         MockChatService b = service();
         assertEquals(!before, Present.of(b.chat("!mom:demo")).favorite());
-        assertTrue(Present.of(b.chat("!andrea:demo")).archived() && Present.of(b.chat("!andrea:demo")).muted(), "quiet records both flags");
+        assertTrue(Present.of(b.chat("!andrea:demo")).muted());
+        assertFalse(Present.of(b.chat("!andrea:demo")).archived(), "a mute is kept as a mute only");
         // untouched chats keep what the demo gave them
         assertEquals(Present.of(new MockChatService().chat("!andres:demo")).favorite(), Present.of(b.chat("!andres:demo")).favorite());
         assertEquals(Present.of(new MockChatService().chat("!family:demo")).favorite(), Present.of(b.chat("!family:demo")).favorite());
@@ -84,7 +85,8 @@ class FoldersServiceTest {
         assertNotNull(Present.of(a.chat("!server:demo")).prefKey());
         a.stop();
         MockChatService b = service();
-        assertTrue(Present.of(b.chat("!server:demo")).muted() && Present.of(b.chat("!server:demo")).archived());
+        assertTrue(Present.of(b.chat("!server:demo")).muted());
+        assertFalse(Present.of(b.chat("!server:demo")).archived());
     }
 
     @Test

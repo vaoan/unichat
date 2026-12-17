@@ -346,14 +346,6 @@ public final class PreferencesFile {
         if (seen.use(homeserver)) saveLater();
     }
 
-    /** Muted = archived ({@link QuietRule}): the person's choice covers both. */
-    public synchronized void chooseQuiet(String key, boolean on) {
-        batch(() -> {
-            choose(key, Flag.ARCHIVED, on);
-            choose(key, Flag.MUTED, on);
-        });
-    }
-
     /** Several changes, written once at the end: a server's hundreds of channels shouldn't rewrite the file each. */
     public synchronized void batch(Runnable changes) {
         batching++;

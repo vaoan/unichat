@@ -6,6 +6,7 @@ import app.unichat.model.AccountStatus;
 import app.unichat.model.Network;
 import app.unichat.service.ArchiveWaking.Waking;
 import app.unichat.service.PreferencesFile;
+import app.unichat.service.PreferencesFile.Flag;
 import app.unichat.settings.Settings;
 import java.util.concurrent.ExecutionException;
 import org.jspecify.annotations.Nullable;
@@ -156,7 +157,7 @@ class ArchiveRestTest {
 
     private void archive(boolean on, String... ids) {
         synchronized (proc) {
-            for (String id : ids) prefs.chooseQuiet(proc.prefKey(Present.of(proc.room(id))), on);
+            for (String id : ids) prefs.choose(proc.prefKey(Present.of(proc.room(id))), Flag.ARCHIVED, on);
             proc.settlePreferences();
         }
     }

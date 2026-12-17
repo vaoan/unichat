@@ -17,7 +17,8 @@ import app.unichat.service.ChatService;
 import app.unichat.service.FolderActions;
 import app.unichat.service.FolderForwarding;
 import app.unichat.service.PreferencesFile;
-import app.unichat.service.QuietRule;
+import app.unichat.service.PreferencesFile.Flag;
+import app.unichat.service.SpaceRule;
 import app.unichat.settings.Settings;
 import app.unichat.support.Hashes;
 import com.fasterxml.jackson.databind.JsonNode;
@@ -57,7 +58,7 @@ public final class MatrixChatService implements ChatService, BridgeAccess, Folde
     private final String serverName;
     private final SyncProcessor proc;
     private final NotifyGate notifyGate = new NotifyGate();
-    /** Chats already seen in an earlier sync of this run (see QuietRule.toInherit). */
+    /** Chats already seen in an earlier sync of this run (see SpaceRule.toInherit). */
     private final Set<String> knownChats = new java.util.HashSet<>();
     private final ScheduledExecutorService timer = Executors.newSingleThreadScheduledExecutor(Threads.daemon("matrix-timer"));
     private final Map<String, CompletableFuture<Boolean>> historyInFlight = new ConcurrentHashMap<>();
@@ -388,7 +389,7 @@ public final class MatrixChatService implements ChatService, BridgeAccess, Folde
         synchronized (proc) {
             r = proc.process(resp, live);
         }
-        applyQuietRules();
+        applySpaceRules();
         nextBatch = resp.path("next_batch").asText(null);
         if (initial) cache.save(resp);
         else if (catchUp) refreshSyncCache();
@@ -431,22 +432,19 @@ public final class MatrixChatService implements ChatService, BridgeAccess, Folde
         return (e.status() == 400 || e.status() == 404) && !"M_UNKNOWN_TOKEN".equals(e.errcode());
     }
 
-    /** What follows from a sync the server answered: see {@link QuietRule}, and the mute rules the file asks for. */
-    void applyQuietRules() {
-        List<String> mutedElsewhere;
+    /** What follows from a sync the server answered: see {@link SpaceRule}, and the mute rules the file asks for. */
+    void applySpaceRules() {
         List<String> inArchivedServer;
+        List<String> inMutedServer;
         synchronized (proc) {
             List<Chat> now = proc.rooms().stream().map(x -> x.chat).toList();
-            mutedElsewhere = QuietRule.toArchive(mutedSeen, now);
-            mutedSeen.clear();
-            for (Chat c : now) if (c.muted()) mutedSeen.add(c.id());
-            inArchivedServer = QuietRule.toInherit(knownChats, now);
+            inArchivedServer = SpaceRule.toInherit(knownChats, now, Chat::archived);
+            inMutedServer = SpaceRule.toInherit(knownChats, now, Chat::muted);
             for (Chat c : now) knownChats.add(c.id());
         }
-        // Muted on the phone (or anywhere): archived too, like a mute made here.
-        chatActions.followArchived(mutedElsewhere);
-        // A channel that arrived in an archived server goes quiet like its siblings.
-        chatActions.followQuiet(inArchivedServer);
+        // A channel that arrived in an archived or muted server follows it, like its siblings.
+        chatActions.followServer(inArchivedServer, Flag.ARCHIVED);
+        chatActions.followServer(inMutedServer, Flag.MUTED);
         chatActions.applyMutes();
     }
 
@@ -609,9 +607,6 @@ public final class MatrixChatService implements ChatService, BridgeAccess, Folde
         });
         return f;
     }
-
-    /** Chats muted at the last sync ({@link app.unichat.service.QuietRule#toArchive}). */
-    private final Set<String> mutedSeen = new java.util.HashSet<>();
 
     // ---------------------------------------------------------------- older chats
 

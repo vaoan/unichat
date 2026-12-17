@@ -440,19 +440,31 @@ class PreferencesSyncTest {
     }
 
     @Test
-    void quietingWritesOnlyTheMuteRule() throws Exception {
+    void archivingStaysInTheFileAndDoesntMute() throws Exception {
         MatrixChatService svc = service();
         svc.processor().process(room(ROOM, "", ""), true);
         AtomicInteger fired = new AtomicInteger();
         svc.addListener(changes(fired));
         svc.setArchived(ROOM, true).get();
-        assertTrue(Present.of(svc.chat(ROOM)).archived() && Present.of(svc.chat(ROOM)).muted());
+        assertTrue(Present.of(svc.chat(ROOM)).archived());
+        assertFalse(Present.of(svc.chat(ROOM)).muted(), "archived, not muted");
         assertTrue(fired.get() > 0);
+        svc.actions().muteWritesDone().get();
+        assertEquals(List.of(), writes());
+    }
+
+    @Test
+    void mutingWritesOnlyTheMuteRuleAndDoesntArchive() throws Exception {
+        MatrixChatService svc = service();
+        svc.processor().process(room(ROOM, "", ""), true);
+        svc.setMuted(ROOM, true).get();
+        assertTrue(Present.of(svc.chat(ROOM)).muted());
+        assertFalse(Present.of(svc.chat(ROOM)).archived(), "muted, still in the inbox");
         assertEquals(List.of("PUT /_matrix/client/v3/pushrules/global/room/!a:x"), writes());
 
         calls.clear();
         svc.setMuted(ROOM, false).get();
-        assertFalse(Present.of(svc.chat(ROOM)).archived() || Present.of(svc.chat(ROOM)).muted());
+        assertFalse(Present.of(svc.chat(ROOM)).muted());
         assertEquals(List.of("DELETE /_matrix/client/v3/pushrules/global/room/!a:x",
                 "DELETE /_matrix/client/v3/pushrules/global/override/!a:x"), writes());
     }
@@ -486,43 +498,28 @@ class PreferencesSyncTest {
     }
 
     @Test
-    void aMutedOnThePhoneChatIsArchivedAsAFollowedValue() throws Exception {
+    void aChatMutedOnThePhoneIsMutedHereAndStaysInTheInbox() throws Exception {
         MatrixChatService svc = service();
         svc.processor().process(room(ROOM, "", ""), true);
         svc.processor().process(rules(ROOM), true);
-        AtomicInteger fired = new AtomicInteger();
-        svc.addListener(changes(fired));
-        svc.applyQuietRules();
-        assertTrue(Present.of(svc.chat(ROOM)).archived());
-        assertEquals(1, fired.get());
-        assertEquals(List.of(), writes());
-        assertFalse(prefs.current("matrix:" + ROOM).muteChosenHere());
-
-        svc.processor().process(room(ROOM, "", tags()), true);
-        assertTrue(Present.of(svc.chat(ROOM)).archived(), "no server said it was: nothing erases it");
+        svc.applySpaceRules();
+        assertTrue(Present.of(svc.chat(ROOM)).muted());
+        assertFalse(Present.of(svc.chat(ROOM)).archived(), "a mute from the phone doesn't archive");
+        assertFalse(prefs.current("matrix:" + ROOM).archived());
     }
 
     @Test
-    void aPhoneMuteCannotOverrideAPersonsChoice() throws Exception {
-        MatrixChatService svc = service();
-        prefs.choose("matrix:" + ROOM, Flag.ARCHIVED, false);
-        svc.processor().process(room(ROOM, "", ""), true);
-        svc.processor().process(rules(ROOM), true);
-        svc.applyQuietRules();
-        assertFalse(Present.of(svc.chat(ROOM)).archived());
-    }
-
-    @Test
-    void aChannelArrivingInAnArchivedServerGoesQuiet() throws Exception {
+    void aChannelArrivingInAnArchivedServerIsArchivedButNotMuted() throws Exception {
         MatrixChatService svc = service();
         String space = "{\"type\":\"m.room.create\",\"state_key\":\"\",\"sender\":\"" + ME + "\",\"content\":{\"type\":\"m.space\"}},"
                 + "{\"type\":\"m.space.child\",\"state_key\":\"!c:x\",\"sender\":\"" + ME + "\",\"content\":{\"via\":[\"x\"]}}";
         svc.processor().process(room("!s:x", space, ""), true);
         svc.setArchived("!s:x", true).get();
-        svc.applyQuietRules();
+        svc.applySpaceRules();
         svc.processor().process(room("!c:x", "", ""), true);
-        svc.applyQuietRules();
-        assertTrue(Present.of(svc.chat("!c:x")).archived() && Present.of(svc.chat("!c:x")).muted());
+        svc.applySpaceRules();
+        assertTrue(Present.of(svc.chat("!c:x")).archived());
+        assertFalse(Present.of(svc.chat("!c:x")).muted(), "the server is archived, not muted");
     }
 
     private static final String ARCHIVED_SERVER = "{\"type\":\"m.room.create\",\"state_key\":\"\",\"sender\":\"" + ME
@@ -540,7 +537,7 @@ class PreferencesSyncTest {
         restarted.processor().process(room("!s:x", ARCHIVED_SERVER, ""), true);
         restarted.processor().process(room("!c:x", "", ""), true);
         restarted.processor().process(rules("!s:x"), true);
-        restarted.applyQuietRules();
+        restarted.applySpaceRules();
 
         assertFalse(Present.of(restarted.chat("!c:x")).archived() || Present.of(restarted.chat("!c:x")).muted());
         var saved = open().current("matrix:!c:x");
@@ -559,7 +556,7 @@ class PreferencesSyncTest {
         svc.processor().process(room("!s:x", ARCHIVED_SERVER, ""), true);
         svc.processor().process(room("!c:x", "", ""), true);
         svc.processor().process(rules("!s:x"), true);
-        svc.applyQuietRules();
+        svc.applySpaceRules();
 
         assertTrue(Present.of(svc.chat("!c:x")).archived() && Present.of(svc.chat("!c:x")).muted());
         assertFalse(prefs.current("matrix:!c:x").muteChosenHere(), "a rule, not a choice");
