@@ -17,10 +17,11 @@ import java.util.TreeMap;
  * never this computer's, and {@code preferences.json}, each chat's options and the folders), or what the AI learned of
  * how the person writes ({@code values} holding the file, no preferences). Pure.
  * <p>
- * Whether two of them differ ({@link #hash}) leaves out what changes by itself, or a second computer would restart all
- * the time for nothing: the side panel's open tab ({@code panel.}), and chat flags that only follow the server (each
- * chat's {@code fromServer}), which every computer gets from the server anyway. Emoji favorites, recents and reaction
- * counts (media-library.json) change at every use, so they don't travel.
+ * Whether two of them differ ({@link #hash}) leaves out what changes by itself as the person moves around the window
+ * (the side panel's open tab, {@code panel.}). Every chat flag counts, those that came from a server too: another
+ * computer may not be signed in to that network, or its bridge may not say it ({@code PreferencesFile} takes a server's
+ * word only when it's news, so the computers don't undo each other). Emoji favorites, recents and reaction counts
+ * (media-library.json) change at every use, so they don't travel.
  */
 public record Bundle(String machine, Instant savedAt, Map<String, String> settings, @Nullable JsonNode preferences) {
     private static final ObjectMapper JSON = new ObjectMapper().configure(SerializationFeature.ORDER_MAP_ENTRIES_BY_KEYS, true);
@@ -36,11 +37,26 @@ public record Bundle(String machine, Instant savedAt, Map<String, String> settin
         return new Bundle(machine, savedAt, kept, preferences);
     }
 
-    /** What the person chose, the same whichever computer wrote it. */
+    /** Marks {@link #hash}'s kind, so a base agreed under {@link #legacyHash} is told apart. */
+    static final String HASH_KIND = "2:";
+
+    /** What it holds, the same whichever computer wrote it. */
     public String hash() {
+        return HASH_KIND + digest(preferences == null ? JSON.nullNode() : preferences);
+    }
+
+    /**
+     * The hash agreed before every flag counted: without what only followed the server. A base of this kind (no
+     * {@link #HASH_KIND}) is compared with this once, then agreed again under {@link #hash}.
+     */
+    String legacyHash() {
+        return digest(chosen(preferences));
+    }
+
+    private String digest(JsonNode prefs) {
         ObjectNode n = JSON.createObjectNode();
         n.set("settings", JSON.valueToTree(new TreeMap<>(settings)));
-        n.set("preferences", chosen(preferences));
+        n.set("preferences", prefs);
         try {
             return Hashes.sha256(JSON.writeValueAsString(JSON.treeToValue(n, Object.class)));
         } catch (IOException e) {

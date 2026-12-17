@@ -300,14 +300,17 @@ public final class ThreadPane extends BorderPane {
     private void reveal(app.unichat.model.PinnedMessage pin) {
         if (chat == null) return;
         String id = chat.id();
-        for (Message m : svc.messages(id)) {
-            if (m.id().equals(pin.messageId())) {
+        List<Message> loaded = svc.messages(id);
+        for (Message m : loaded) {
+            if (app.unichat.service.PinnedMessages.same(m, pin)) { // pinned on another computer: by when and what
                 scroll.jumpTo(m);
                 list.requestFocus();
                 return;
             }
         }
-        if (reachedStart) {
+        Instant sent = pin.sentAt();
+        boolean before = sent != null && !loaded.isEmpty() && loaded.getFirst().timestamp().isBefore(sent);
+        if (reachedStart || before) { // loaded past when it was sent: it isn't there
             toast.accept(I18n.t("pinned.gone"));
             return;
         }
@@ -516,7 +519,7 @@ public final class ThreadPane extends BorderPane {
         reachedStart = false;
         loadingOlder = false;
         afterOlder.clear(); // a pinned message another chat was looking for
-        pinnedBar.show(c == null ? null : c.id());
+        pinnedBar.show(c == null ? null : app.unichat.service.PinnedMessages.get().keyFor(c));
         showOlderBar();
         scroll.pin();
         setCenter(c == null ? emptyState : content);

@@ -305,10 +305,10 @@ final class MessageActionsUi {
             case FAVORITE -> favorite(m);
             case PIN -> {
                 app.unichat.service.PinnedMessages pins = app.unichat.service.PinnedMessages.get();
-                String chatId = chat.get().id();
-                yield pins.isPinned(chatId, m.id())
-                        ? List.of(ChatMenus.item(I18n.t("message.unpin"), () -> pins.unpin(chatId, m.id())))
-                        : List.of(ChatMenus.item(I18n.t("message.pin"), () -> pins.pin(chatId, m)));
+                String key = pins.keyFor(chat.get()); // the same on every computer: pins travel
+                yield pins.isPinned(key, m)
+                        ? List.of(ChatMenus.item(I18n.t("message.unpin"), () -> pins.unpin(key, m)))
+                        : List.of(ChatMenus.item(I18n.t("message.pin"), () -> pins.pin(key, m)));
             }
             case EDIT -> List.of(item("message.edit", act, m));
             case CAPTURE -> List.of(ChatMenus.item(I18n.t("message.capture"), () -> onCapture.accept(m)));

@@ -1,5 +1,6 @@
 package app.unichat.service;
 
+import app.unichat.model.Chat;
 import app.unichat.model.Message;
 import app.unichat.model.PinnedMessage;
 import app.unichat.settings.Settings;
@@ -25,8 +26,11 @@ import java.util.function.Consumer;
 
 /**
  * The messages pinned in each chat, Unichat's own (no bridge carries pins to its network): {@code pinned-messages.json}
- * in the data folder, this computer's, since message ids are the local server's. Each keeps what the message said, so
- * the chat's bar shows it however far back it is. Saved in the background; listeners hear the chat that changed.
+ * in the data folder, travelling to the person's other computers through the vault. Each chat's pins are kept under the
+ * key every computer gives it ({@link #keyFor}: its network and the network's id for it), and a message is known by its
+ * id here or, pinned on another computer (whose server gives it another id), by when it was sent and what it said
+ * ({@link #same}). Each keeps what the message said, so the chat's bar shows it however far back it is. Saved in the
+ * background; listeners hear the chat that changed.
  */
 public final class PinnedMessages {
     /** How much of a message the bar keeps: one line of it. */
@@ -66,17 +70,63 @@ public final class PinnedMessages {
         return pins.getOrDefault(chatId, List.of()).stream().anyMatch(p -> p.messageId().equals(messageId));
     }
 
+    /** Whether {@code m} is pinned in {@code chatKey}, here or on another computer. */
+    public synchronized boolean isPinned(String chatKey, Message m) {
+        return pins.getOrDefault(chatKey, List.of()).stream().anyMatch(p -> same(m, p));
+    }
+
+    /**
+     * Whether {@code m} is the message {@code pin} is: the same id, or (pinned on another computer, whose server gives
+     * it another id) sent at the same moment and saying the same.
+     */
+    public static boolean same(Message m, PinnedMessage pin) {
+        if (m.id().equals(pin.messageId())) return true;
+        Instant sent = pin.sentAt();
+        return sent != null && sent.equals(m.timestamp()) && oneLine(m.preview()).equals(pin.preview());
+    }
+
+    /**
+     * The key {@code chat}'s pins are kept under, the same on every computer: its network's ({@link Chat#prefKey}), or
+     * its room for a chat with no bridge (as before). Pins kept under its room before are moved there.
+     */
+    public String keyFor(Chat chat) {
+        String key = chat.prefKey();
+        // A chat with no bridge has only its room, which is this computer's server's anyway.
+        if (key == null || key.equals(chat.id()) || key.equals(ChatKeys.of(null, null, chat.id()))) return chat.id();
+        boolean moved;
+        synchronized (this) {
+            List<PinnedMessage> old = pins.remove(chat.id());
+            moved = old != null;
+            if (old != null) {
+                List<PinnedMessage> list = pins.computeIfAbsent(key, k -> new ArrayList<>());
+                for (PinnedMessage p : old) if (list.stream().noneMatch(q -> q.messageId().equals(p.messageId()))) list.add(p);
+            }
+        }
+        if (moved) changed(key);
+        return key;
+    }
+
     /** Pins {@code m} in {@code chatId}, first of its pins (pinned again, it moves there). */
     public void pin(String chatId, Message m) {
         String sender = m.outgoing() ? I18n.t("pinned.you") : m.senderName();
         String preview = oneLine(m.preview());
         synchronized (this) {
             List<PinnedMessage> list = pins.computeIfAbsent(chatId, k -> new ArrayList<>());
-            list.removeIf(p -> p.messageId().equals(m.id()));
+            list.removeIf(p -> same(m, p));
             list.addFirst(new PinnedMessage(m.id(), sender == null ? "" : sender, preview, m.timestamp(), Instant.now()));
             while (list.size() > MAX_PER_CHAT) list.removeLast();
         }
         changed(chatId);
+    }
+
+    /** {@code m} unpinned in {@code chatKey}, wherever it was pinned ({@link #same}). */
+    public void unpin(String chatKey, Message m) {
+        synchronized (this) {
+            List<PinnedMessage> list = pins.get(chatKey);
+            if (list == null || !list.removeIf(p -> same(m, p))) return;
+            if (list.isEmpty()) pins.remove(chatKey);
+        }
+        changed(chatKey);
     }
 
     public void unpin(String chatId, String messageId) {

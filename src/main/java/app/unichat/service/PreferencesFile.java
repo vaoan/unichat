@@ -170,13 +170,20 @@ public final class PreferencesFile {
      */
     synchronized int announcements() { return announcements; }
 
+    /**
+     * What this server says now, taken in where the person hasn't chosen: only what's news from it (a true it hadn't
+     * said, a false after its true). Saying again what it said before changes nothing, so a value that came since from
+     * another computer's file stays.
+     */
     public synchronized Effective reconcile(String key, ServerValues server) {
         for (Flag f : Flag.values()) {
             Boolean said = server.of(f);
             if (said == null) continue;
+            boolean news = said && !seen.saidTrueBefore(key, f);
             if (said) seen.saidTrue(key, f);
             Entry e = chats.get(key);
             if (e != null && e.touched(f)) continue;
+            if (said && !news) continue;
             if (said) {
                 Entry target = entry(key);
                 boolean changed = !Boolean.TRUE.equals(target.values.put(f, true));
@@ -248,6 +255,7 @@ public final class PreferencesFile {
         extraRoot.removeAll();
         try {
             readRoot(root);
+            keepServerOnly(oldChats);
         } catch (RuntimeException e) {
             chats.clear();
             chats.putAll(oldChats);
@@ -259,6 +267,24 @@ public final class PreferencesFile {
         }
         changed();
         return true;
+    }
+
+    /**
+     * What only this computer's server said ({@code old}'s flags from the server that the file taken in doesn't have at
+     * all) is kept: the other computer never heard of it (a network signed in only here), and this server won't say it
+     * again as news.
+     */
+    private void keepServerOnly(Map<String, Entry> old) {
+        old.forEach((key, was) -> {
+            for (Flag f : was.fromServer) {
+                Boolean value = was.values.get(f);
+                Entry now = chats.get(key);
+                if (value == null || (now != null && now.values.containsKey(f))) continue;
+                Entry target = entry(key);
+                target.values.put(f, value);
+                target.fromServer.add(f);
+            }
+        });
     }
 
     public synchronized void choose(String key, Flag flag, boolean value) {

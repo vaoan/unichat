@@ -254,8 +254,9 @@ public final class Cloud {
     /** The same with the account given (tests: one that isn't this computer's saved one). */
     static Cloud create(Supplier<@Nullable CloudAccount> account, Path dataDir, Supplier<byte[]> preferences, Predicate<byte[]> adoptPreferences,
                         Runnable settingsAdopted, Supplier<List<Path>> mediaFolders, CloudInputs.Texts texts, CloudInputs.Personal personal) {
-        SyncedPart settings = new SyncedPart(CloudAccount.SETTINGS_FILE, "settings",
-                now -> Bundle.of(machine(), now, Settings.get().portable(), Bundle.readPreferences(preferences.get())),
+        java.util.function.Function<Instant, Bundle> settingsHere =
+                now -> Bundle.of(machine(), now, Settings.get().portable(), Bundle.readPreferences(preferences.get()));
+        SyncedPart settings = SyncedPart.keeping(CloudAccount.SETTINGS_FILE, "settings", settingsHere,
                 theirs -> {
                     Settings.get().replacePortable(theirs.settings(), k -> !Bundle.travels(k));
                     if (theirs.preferences() != null) {
@@ -266,6 +267,8 @@ public final class Cloud {
                         }
                     }
                     settingsAdopted.run();
+                    // What only this computer's servers said is kept (PreferencesFile.replace): then it goes up next round.
+                    return !settingsHere.apply(theirs.savedAt()).hash().equals(theirs.hash());
                 });
         Path style = dataDir.resolve(STYLE_FILE);
         SyncedPart learned = new SyncedPart(Part.AI.path(), "ai",

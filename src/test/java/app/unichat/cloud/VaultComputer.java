@@ -38,14 +38,26 @@ final class VaultComputer {
     /** Whether the account is still connected here: false, as disconnecting in Ajustes leaves it (no account). */
     volatile boolean connected = true;
 
+    /** Its chats' preferences, as the app's service keeps them; null: none (the settings carry no preferences). */
+    final app.unichat.service.@Nullable PreferencesFile prefs;
+
     VaultComputer(FakeDav account, Path dir, String machine) throws IOException {
+        this(account, dir, machine, false);
+    }
+
+    /** @param withPreferences whether it keeps its chats' preferences, sent and taken in with the settings */
+    VaultComputer(FakeDav account, Path dir, String machine, boolean withPreferences) throws IOException {
         values.put("cloud.machine", machine);
         data = Files.createDirectories(dir.resolve(machine));
         Path photos = Files.createDirectories(data.resolve("Ana"));
         Files.writeString(photos.resolve("a.jpg"), "foto");
         CloudAccount a = new CloudAccount(CloudAccount.Service.OTHER, account.url(), "u", "p");
+        app.unichat.service.PreferencesFile chats = withPreferences
+            ? new app.unichat.service.PreferencesFile(data.resolve("preferences.json"), data.resolve("server-seen.json")) : null;
+        prefs = chats;
         in(); // its machine id, which the texts are made with
-        cloud = Cloud.create(() -> connected ? a : null, data, () -> null, b -> true, () -> { }, () -> List.of(photos),
+        cloud = Cloud.create(() -> connected ? a : null, data, () -> chats == null ? null : chats.json(), b -> chats == null || chats.replace(b), () -> { },
+            () -> List.of(photos),
             new CloudInputs.Texts(data.resolve("texts"), p -> false, s -> { }),
             new CloudInputs.Personal(this::pins, theirs -> {
                 pinnedAdopted.incrementAndGet();

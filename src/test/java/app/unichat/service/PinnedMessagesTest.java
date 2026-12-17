@@ -93,4 +93,34 @@ class PinnedMessagesTest {
         Path f = java.nio.file.Files.writeString(dir.resolve("p.json"), "{ esto no es json");
         assertEquals(List.of(), new PinnedMessages(f).of("!c"));
     }
+
+    @Test
+    void aPinMadeOnAnotherComputerIsKnownByWhenItWasSentAndWhatItSaid() {
+        PinnedMessages mac = new PinnedMessages(dir.resolve("mac.json"));
+        Instant at = Instant.parse("2026-11-01T10:00:00Z");
+        mac.pin("telegram:2", message("$mac", "nos vemos el sábado", at));
+        PinnedMessages pc = new PinnedMessages(dir.resolve("pc.json"));
+        pc.adopt(mac.json());
+        Message there = message("$pc", "nos vemos el sábado", at); // its own server's id
+        assertTrue(pc.isPinned("telegram:2", there), "the same message, another id");
+        assertFalse(pc.isPinned("telegram:2", message("$pc2", "nos vemos el sábado", at.plusSeconds(1))), "another time: another message");
+        assertFalse(pc.isPinned("telegram:2", message("$pc3", "otra cosa", at)), "another text: another message");
+        pc.unpin("telegram:2", there);
+        assertEquals(List.of(), pc.of("telegram:2"), "unpinned there too");
+    }
+
+    @Test
+    void pinsKeptUnderTheRoomMoveToTheChatsKeyThatEveryComputerShares() {
+        PinnedMessages pins = new PinnedMessages(dir.resolve("p.json"));
+        pins.pin("!room:localhost", message("$a", "hola", Instant.parse("2026-11-01T10:00:00Z")));
+        app.unichat.model.Chat chat = new app.unichat.model.Chat("!room:localhost");
+        chat.setPrefKey("telegram:2");
+        assertEquals("telegram:2", pins.keyFor(chat));
+        assertEquals(1, pins.of("telegram:2").size(), "moved");
+        assertEquals(List.of(), pins.of("!room:localhost"));
+        app.unichat.model.Chat plain = new app.unichat.model.Chat("!other:localhost");
+        assertEquals("!other:localhost", pins.keyFor(plain), "a chat with no key keeps its room");
+        plain.setPrefKey(ChatKeys.of(null, null, "!other:localhost"));
+        assertEquals("!other:localhost", pins.keyFor(plain), "nor one with no bridge");
+    }
 }

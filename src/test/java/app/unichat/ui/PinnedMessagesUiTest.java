@@ -91,6 +91,25 @@ class PinnedMessagesUiTest {
         FxWait.until("the history loaded until it, and it's shown", () -> shown(first));
     }
 
+    /** Pinned on another computer, whose server gives the message another id: found by when it was sent and what it said. */
+    @Test
+    void onePinnedOnAnotherComputerIsFoundByWhenAndWhat() throws Exception {
+        w = TimelineWindow.open(60, "mensaje %d");
+        Message here = FxWait.fx(() -> w.svc.messages(CHAT).stream().filter(m -> "mensaje 3".equals(m.body())).findFirst().orElseThrow());
+        Message there = new Message("$otro-servidor", CHAT, here.senderId(), here.senderName(), here.outgoing(), here.timestamp());
+        there.setType(here.type());
+        there.setBody(here.body());
+        FxWait.onFx(() -> {
+            PinnedMessages.get().pin(CHAT, there);
+        });
+        int loaded = FxWait.fx(() -> w.svc.messages(CHAT).size());
+        w.svc.holdBack(CHAT, loaded - 15); // not loaded: the history comes until it's there
+        FxWait.until("the bar shows it", () -> bar().isVisible() && barText().contains("mensaje 3"));
+        clickBar();
+        FxWait.until("it took me to the message, under this server's id", () -> shown(here));
+        assertTrue(FxWait.fx(() -> PinnedMessages.get().isPinned(CHAT, here)), "its menu says it's pinned");
+    }
+
     @Test
     void severalPinsSayHowManyAndTheClickGoesFromOneToTheNext() throws Exception {
         w = TimelineWindow.open(20, "mensaje %d");
