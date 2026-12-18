@@ -55,7 +55,7 @@ class DiscordRestSyncTest {
 
     /** The newest sync request the loop made, after the given point in the log. */
     private boolean syncSince(int from, String what) {
-        return server.log.subList(from, server.log.size()).stream().anyMatch(l -> l.startsWith("sync " + what));
+        return server.logFrom(from).stream().anyMatch(l -> l.startsWith("sync " + what));
     }
 
     @Test
@@ -159,7 +159,7 @@ class DiscordRestSyncTest {
         svc.pauseRetriesWith(pauses::add);
         int before = server.log.size();
         svc.setArchived("!s:x", true).get();
-        server.changes.until("the next poll has the filter", () -> server.log.subList(before, server.log.size()).stream()
+        server.changes.until("the next poll has the filter", () -> server.logFrom(before).stream()
                 .anyMatch(l -> l.startsWith("sync f") && l.endsWith("timeout=30000")));
         assertEquals(List.of(), pauses, "no backoff, no \"no connection\"");
     }

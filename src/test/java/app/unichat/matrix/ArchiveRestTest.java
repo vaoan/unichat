@@ -223,7 +223,7 @@ class ArchiveRestTest {
         int before = server.log.size();
 
         settled(rest.setArchiveOpen(true)); // done inside beforeRequest: the request with the filter is logged just after
-        List<String> waking = new ArrayList<>(server.log.subList(before, server.log.size()));
+        List<String> waking = new ArrayList<>(server.logFrom(before));
         int caught = waking.indexOf("catch-up " + set("!s:x", "!c1:x", "!c2:x", "!lone:x"));
         int filtered = waking.indexOf("request " + SyncFilter.BASE);
         assertTrue(caught >= 0 && filtered > caught && waking.subList(0, caught).stream().noneMatch(l -> l.startsWith("request")),
@@ -238,7 +238,7 @@ class ArchiveRestTest {
         before = server.log.size();
         rest.setArchiveOpen(false).get();
         requestSent();
-        List<String> resting = new ArrayList<>(server.log.subList(before, server.log.size()));
+        List<String> resting = new ArrayList<>(server.logFrom(before));
         assertTrue(resting.contains("request " + idOf(0)), "the filter they rested with, kept: " + resting);
         assertTrue(resting.stream().noneMatch(l -> l.startsWith("bot ")), "nothing was brought back: " + resting);
         assertTrue(resting.stream().noneMatch(l -> l.startsWith("filter") || l.startsWith("catch-up")), "nothing posted again: " + resting);
@@ -463,7 +463,7 @@ class ArchiveRestTest {
         int before = server.log.size();
         rest.setArchiveOpen(true).get();
         rest.setArchiveOpen(false).get();
-        List<String> again = server.log.subList(before, server.log.size());
+        List<String> again = server.logFrom(before);
         assertTrue(again.stream().noneMatch(l -> l.startsWith("filter")), "every filter was posted once: " + again);
         assertTrue(again.stream().anyMatch(l -> l.startsWith("catch-up")), "it did catch up again: " + again);
 
@@ -516,7 +516,7 @@ class ArchiveRestTest {
 
     /** The bot commands from {@code from} in the log on. */
     private List<String> bots(int from) {
-        return List.copyOf(server.log).subList(from, server.log.size()).stream().filter(l -> l.startsWith("bot ")).toList();
+        return server.logFrom(from).stream().filter(l -> l.startsWith("bot ")).toList();
     }
 
     /** The id of the {@code n}th filter posted (they're numbered as the server answers them). */
@@ -545,7 +545,7 @@ class ArchiveRestTest {
 
         archive(true, "!open:x"); // a tag on it may change before the next tags sync, while the main sync leaves it out
         rest.update().get();
-        assertTrue(List.copyOf(server.log).subList(tagged, server.log.size()).stream().anyMatch(l -> l.matches(
+        assertTrue(server.logFrom(tagged).stream().anyMatch(l -> l.matches(
                 "tags \\[!c1:x, !c2:x, !lone:x, !s:x\\] since=t\\d+")), "those resting already first, from their own point: " + server.log);
         now = now.plus(ArchiveRest.TAGS_EVERY);
         rest.update().get();

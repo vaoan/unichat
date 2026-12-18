@@ -27,6 +27,7 @@ class LessonsTest {
             Map.entry("connect-timeout-keeps-body", new String[] {"src/main/java/app/unichat/matrix/X.java", "        HttpClient.newBuilder().connectTimeout(Duration.ofSeconds(15)).build();"}), // lesson-ok: connect-timeout-keeps-body
             Map.entry("plain-http-request", new String[] {"src/main/java/app/unichat/server/X.java", "        http.send(HttpRequest.newBuilder(uri).build(), handler);"}),
             Map.entry("process-destroy-closes-output",new String[] {"src/main/java/app/unichat/server/X.java", "        p.destroy();"}),
+            Map.entry("copy-then-read-live-size", new String[] {"src/test/java/X.java", "        List.copyOf(server.log).subList(from, server.log.size());"}), // lesson-ok: copy-then-read-live-size
             Map.entry("test-sleep", new String[] {"src/test/java/X.java", "        Thread.sleep(200);"}), // lesson-ok: test-sleep
             Map.entry("test-timed-wait", new String[] {"src/test/java/X.java", "        assertTrue(done.await(5, TimeUnit.SECONDS));"}), // lesson-ok: test-timed-wait
             Map.entry("static-text", new String[] {"src/main/java/X.java", "    private static final String TITLE = I18n.t(\"x\");"}),

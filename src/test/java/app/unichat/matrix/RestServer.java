@@ -38,6 +38,15 @@ final class RestServer implements AutoCloseable {
 
     /** "filter not_rooms=[…]", "filter rooms=[…]", "sync <filter> since timeout=…", "catch-up […]", "bot <command>". */
     final List<String> log = new CopyOnWriteArrayList<>();
+
+    /**
+     * The log from {@code from} on, as one copy: the server's threads add to it while a test reads, and a cut of the
+     * live list (or of a copy by the live list's size) fails with ConcurrentModification or an index past the end.
+     */
+    List<String> logFrom(int from) {
+        List<String> seen = List.copyOf(log);
+        return seen.subList(from, seen.size());
+    }
     final Changes changes = new Changes();
     /** Filter id → the filter posted. */
     final Map<String, JsonNode> filters = new ConcurrentHashMap<>();

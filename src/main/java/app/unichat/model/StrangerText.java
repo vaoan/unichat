@@ -18,7 +18,8 @@ public final class StrangerText {
         if (clean(s, 0)) return s;
         StringBuilder out = new StringBuilder(s.length());
         int marks = 0;
-        for (int i = 0; i < s.length(); ) {
+        int i = 0;
+        while (i < s.length()) {
             int cp = s.codePointAt(i);
             i += Character.charCount(cp);
             if (cp == '\r') {
@@ -41,7 +42,8 @@ public final class StrangerText {
     /** True when there's nothing to change from {@code from} on: most texts, given back as they are. */
     private static boolean clean(String s, int from) {
         int marks = 0;
-        for (int i = from; i < s.length(); ) {
+        int i = from;
+        while (i < s.length()) {
             int cp = s.codePointAt(i);
             i += Character.charCount(cp);
             if (cp == '\r' || cp == 0x85 || cp == 0x2028 || cp == 0x2029 || dropped(cp)) return false;
