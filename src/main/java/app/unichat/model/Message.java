@@ -59,7 +59,8 @@ public final class Message {
     public MessageType type() { return type; }
     public void setType(MessageType type) { this.type = type; }
     public String body() { return body; }
-    public void setBody(@Nullable String body) { this.body = body == null ? "" : body; }
+    /** A stranger's text, cleaned of what breaks how it's drawn ({@link StrangerText}). */
+    public void setBody(@Nullable String body) { this.body = body == null ? "" : StrangerText.clean(body); }
     public @Nullable String mediaUrl() { return mediaUrl; }
     public void setMediaUrl(@Nullable String mediaUrl) { this.mediaUrl = mediaUrl; }
     /** The event's original {@code info} (e.g. fi.mau.bridged_sticker), kept so a sticker can be sent again natively. */
@@ -235,13 +236,13 @@ public final class Message {
     private @Nullable String htmlText;
     /** The message as HTML, when it came so ({@code ui.HtmlView} draws it); {@link #body()} remains its plain text. */
     public @Nullable String html() { return html; }
-    public void setHtml(@Nullable String html) { this.html = html; }
+    public void setHtml(@Nullable String html) { this.html = html == null ? null : StrangerText.clean(html); }
     /** The link previews its bridge sent, each a card under the message. */
     public List<LinkPreview> linkPreviews() { return linkPreviews; }
     public void setLinkPreviews(List<LinkPreview> linkPreviews) { this.linkPreviews = List.copyOf(linkPreviews); }
     /** In words, what the HTML shows that the body doesn't say (an embed); null if nothing. */
     public @Nullable String htmlText() { return htmlText; }
-    public void setHtmlText(@Nullable String htmlText) { this.htmlText = htmlText; }
+    public void setHtmlText(@Nullable String htmlText) { this.htmlText = htmlText == null ? null : StrangerText.clean(htmlText); }
 
     public boolean isMedia() {
         return type == MessageType.IMAGE || type == MessageType.VIDEO || type == MessageType.AUDIO

@@ -22,6 +22,29 @@ class MessageTest {
         return new Message("$1", "!c", "@a", "Ana", false, Instant.EPOCH);
     }
 
+    /**
+     * A WhatsApp Business account's promotions (Animals Veterinaria) come with Windows line ends ({@code \r\n}): a
+     * {@code \r} left in the preview is a line break in the chat list's one-line label, and its row grew three lines tall.
+     */
+    @Test
+    void windowsLineEndsBecomeOneLineEnd() {
+        Message m = message();
+        m.setBody("¡HOT DAY!\r\n¡No dejes pasar!\r\n\r\n15% OFF\rhoy");
+        assertEquals("¡HOT DAY!\n¡No dejes pasar!\n\n15% OFF\nhoy", m.body());
+        assertFalse(m.preview().contains("\r"), m.preview());
+        assertFalse(m.preview().contains("\n"), m.preview());
+    }
+
+    /** The HTML and its plain text are a stranger's too: cleaned the same way as the body. */
+    @Test
+    void theHtmlIsCleanedLikeTheBody() {
+        Message m = message();
+        m.setHtml("<b>a</b>\r<br>" + Character.toString(0x202E) + "b");
+        m.setHtmlText("a\rb\u0007");
+        assertEquals("<b>a</b>\n<br>b", m.html());
+        assertEquals("a\nb", m.htmlText());
+    }
+
     /** A field added to Message without a value here, or without a line in withId, fails this. */
     @Test
     void withIdCopiesEveryField() throws Exception {
