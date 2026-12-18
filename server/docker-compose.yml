@@ -74,7 +74,7 @@ services:
 
   facebook:
     <<: *bridge
-    image: dock.mau.dev/mautrix/meta:v0.2610.0@sha256:22bfa54084b6855188f5146b325ee007a298443a9617caead06cc5fc0ba0d687
+    image: dock.mau.dev/mautrix/meta:v0.2612.0@sha256:5a996399df188c6e5cf3a1c9c9636e488d1191f13b5eb12ed443d217bb360432
     volumes: ["./data/facebook:/data"]
 
   discord:

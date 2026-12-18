@@ -3,7 +3,7 @@
 114df92a10fd587af7136975f128c95590000d3c1cb8b8248fc998f273e22ffa  mautrix/gmessages@v0.2610.0/mautrix-gmessages-darwin-arm64
 21a462a59e2856be435968feaded2255fdc7377dd2b008a1c78fbccbf0b2456a  mautrix/linkedin@v0.2609.0/mautrix-linkedin-darwin-arm64
 c7bc6e81def6a23f0f2e8359d7079e86b82723dfb9082b22ad642a9a8912173b  mautrix/meta@v0.2607.0/mautrix-instagram-darwin-arm64
-984579d669fa14dfc3d6a76ed060daa88aeb671acb007d55bb8f50ef081b4e70  mautrix/meta@v0.2610.0/mautrix-meta-darwin-arm64
+2ebc0d3e62286bc8867c79d3fed12a969e976f4f34e23f7c190f24175d4e21c6  mautrix/meta@v0.2612.0/mautrix-meta-darwin-arm64
 0c4b1e0818614ebe21930dcf33ff93841f88ee7bcc8d1568762e52c9355bcdfd  mautrix/signal@v0.2610.0/mautrix-signal-darwin-arm64
 e613664e68afe9e32fbd25c00f76e568103fb330018fc427a70c0d6bd383e59f  mautrix/slack@v0.2610.0/mautrix-slack-darwin-arm64
 50a78bcc34a0ef06889c8c8d338f522a5c59d6329f529dd33bb5c289c0c5bc3c  mautrix/telegram@v0.2610.0/mautrix-telegram-darwin-arm64
