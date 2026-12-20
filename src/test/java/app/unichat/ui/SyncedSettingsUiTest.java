@@ -114,7 +114,7 @@ class SyncedSettingsUiTest {
     @SuppressFBWarnings(value = "REDOS", justification = "reads the repo's own sources; each repeated group ends at a literal dot")
     private static SortedSet<String> keysInTheApp() throws IOException {
         Pattern call = Pattern.compile("\\.(?:getString|getBool|getInt|getEnum|getDouble|getSet|set|setBool|addToSet|removeFromSet)\\(\"([a-z]\\w*\\.[\\w.]+)\"");
-        Pattern constant = Pattern.compile("static final String [A-Z_]*(?:KEY|PROGRESS|DONE)[A-Z_]* = \"([a-z][\\w.]*)\"");
+        Pattern constant = Pattern.compile("static final String [A-Z_]*(?:KEY|PROGRESS|DONE)[A-Z_]* = \"([a-z]\\w*\\.[\\w.]+)\"");
         Pattern concat = Pattern.compile("\"([a-z][\\w]*\\.(?:[\\w]+\\.)*)\" \\+");
         SortedSet<String> keys = new TreeSet<>();
         try (Stream<Path> files = Files.walk(Path.of("src/main/java"))) {
