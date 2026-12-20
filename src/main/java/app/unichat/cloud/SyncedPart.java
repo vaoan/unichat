@@ -129,7 +129,7 @@ final class SyncedPart {
         throws IOException {
         String theirsLegacy = theirs == null ? null : theirs.legacyHash();
         Action a = decide(mine.legacyHash(), theirsLegacy, base, localChangedAt, theirs == null ? Instant.EPOCH : theirs.savedAt(), merged);
-        if (a == Action.NOTHING && theirs != null && !theirs.hash().equals(mine.hash())) {
+        if (theirs != null && a == Action.NOTHING && !theirs.hash().equals(mine.hash())) {
             a = theirs.machine().equals(mine.machine()) ? Action.UPLOAD : Action.ADOPT;
         }
         switch (a) {

@@ -297,8 +297,10 @@ final class VaultParts {
      * locked, and the round goes on (the next one tries again). Whether it joined.
      */
     private static boolean joined(Storage plain, Vault.Info info, Settings s) {
-        if (!accountOpens || s.getString(ID) != null || s.getBool(DECLINED, false) || info.id().equals(s.getString(FORGOTTEN))
-            || plain instanceof OldVault) return false;
+        String held = s.getString(ID);
+        boolean declined = s.getBool(DECLINED, false);
+        boolean forgotten = info.id().equals(s.getString(FORGOTTEN));
+        if (!accountOpens || held != null || declined || forgotten || plain instanceof OldVault) return false;
         byte[] vk = null;
         try {
             vk = Vault.openWithAccount(plain, info);

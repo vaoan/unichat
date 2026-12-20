@@ -31,13 +31,12 @@ class EveryFlagTravelsTest {
     private final java.util.List<PreferencesFile> files = new java.util.ArrayList<>();
 
     /** One computer: its preferences file and the settings part over it, adopting as the app does. */
-    private final class Computer {
+    private static final class Computer {
         final PreferencesFile prefs;
         final SyncedPart part;
 
-        Computer(String name) {
+        Computer(String name, Path dir) {
             prefs = new PreferencesFile(dir.resolve(name + ".json"), dir.resolve(name + "-seen.json"));
-            files.add(prefs);
             java.util.function.Function<Instant, Bundle> here = now -> Bundle.of(name, now, Map.of(), Bundle.readPreferences(prefs.json()));
             part = SyncedPart.keeping(PATH, "test-" + name, here, theirs -> {
                 try {
@@ -54,6 +53,12 @@ class EveryFlagTravelsTest {
         void serverArchived(String key) { prefs.reconcile(key, new ServerValues(true, null, null, null, null, null, false)); }
     }
 
+    private Computer computer(String name) {
+        Computer c = new Computer(name, dir);
+        files.add(c.prefs);
+        return c;
+    }
+
     @AfterEach
     void forget() {
         files.forEach(PreferencesFile::flush);
@@ -64,8 +69,8 @@ class EveryFlagTravelsTest {
     void aFlagThatCameFromAServerReachesTheOtherComputer() throws Exception {
         try (FakeDav cloud = new FakeDav("u", "p")) {
             WebDav dav = new WebDav(cloud.url(), "u", "p");
-            Computer mac = new Computer("mac");
-            Computer pc = new Computer("pc");
+            Computer mac = computer("mac");
+            Computer pc = computer("pc");
             mac.serverArchived(TELEGRAM); // only the Mac is signed in to Telegram
             assertEquals(SyncedPart.Action.UPLOAD, mac.part.sync(dav, T));
             assertEquals(SyncedPart.Action.ADOPT, pc.part.sync(dav, T.plusSeconds(1)));
@@ -77,8 +82,8 @@ class EveryFlagTravelsTest {
     void whatOnlyEachComputerKnowsEndsUpOnBothAndThenNothingMoves() throws Exception {
         try (FakeDav cloud = new FakeDav("u", "p")) {
             WebDav dav = new WebDav(cloud.url(), "u", "p");
-            Computer mac = new Computer("mac");
-            Computer pc = new Computer("pc");
+            Computer mac = computer("mac");
+            Computer pc = computer("pc");
             mac.serverArchived(TELEGRAM);
             pc.serverArchived(DISCORD);
             mac.part.sync(dav, T);
@@ -130,8 +135,8 @@ class EveryFlagTravelsTest {
     void aBaseAgreedBeforeEveryFlagCountedSendsWhatItLeftOut() throws Exception {
         try (FakeDav cloud = new FakeDav("u", "p")) {
             WebDav dav = new WebDav(cloud.url(), "u", "p");
-            Computer mac = new Computer("mac");
-            Computer pc = new Computer("pc");
+            Computer mac = computer("mac");
+            Computer pc = computer("pc");
             mac.part.sync(dav, T); // the account has the Mac's file as both agreed on it
             pc.part.sync(dav, T.plusSeconds(1));
             mac.serverArchived(TELEGRAM); // then a flag from the server: under the old hash, no change
@@ -140,8 +145,8 @@ class EveryFlagTravelsTest {
             Settings.get().set("cloud.base.test-pc", there.legacyHash());
             mac.prefs.flush();
             pc.prefs.flush();
-            mac = new Computer("mac"); // the new version starts: nothing of the account seen yet
-            pc = new Computer("pc");
+            mac = computer("mac"); // the new version starts: nothing of the account seen yet
+            pc = computer("pc");
             assertTrue(mac.archived(TELEGRAM));
             assertEquals(SyncedPart.Action.UPLOAD, mac.part.sync(dav, T.plusSeconds(2)), "the account's is its own: what it left out goes up");
             assertEquals(SyncedPart.Action.ADOPT, pc.part.sync(dav, T.plusSeconds(3)), "another's: taken in");
