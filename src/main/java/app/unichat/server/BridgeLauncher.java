@@ -1,7 +1,7 @@
 package app.unichat.server;
 
 import app.unichat.bridge.BridgeDidntAnswer;
-import app.unichat.bridge.BridgeRefused;
+import app.unichat.support.BridgeRefused;
 import app.unichat.support.I18n;
 
 import java.io.IOException;

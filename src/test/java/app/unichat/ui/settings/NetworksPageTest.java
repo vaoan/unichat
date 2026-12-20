@@ -1,6 +1,6 @@
 package app.unichat.ui.settings;
 
-import app.unichat.bridge.BridgeRefused;
+import app.unichat.support.BridgeRefused;
 import app.unichat.support.I18n;
 import org.junit.jupiter.api.Test;
 

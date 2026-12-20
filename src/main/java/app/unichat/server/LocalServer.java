@@ -1,5 +1,7 @@
 package app.unichat.server;
 
+import app.unichat.api.LocalBridges;
+
 import app.unichat.support.Requests;
 import app.unichat.support.BundledTools;
 import app.unichat.settings.Settings;
@@ -130,8 +132,17 @@ public final class LocalServer {
      */
     static void refuseOnLowDisk(app.unichat.support.Storage storage) throws IOException {
         // Refused in the person's words: whoever asked (the sign-in, "Load older chats", Telegram's keys) shows it as it is.
-        if (storage.low()) throw new app.unichat.bridge.BridgeRefused(app.unichat.support.Storage.signInRefusedText(storage.free()));
+        if (storage.low()) throw new app.unichat.support.BridgeRefused(app.unichat.support.Storage.signInRefusedText(storage.free()));
     }
+
+    /** This computer's bridges as the window asks for them: none while there's no local server. */
+    public static final LocalBridges BRIDGES = new LocalBridges() {
+        @Override public boolean available() { return get() != null; }
+        @Override public void restartBridge(String bridge) throws IOException, InterruptedException {
+            LocalServer local = get();
+            if (local != null) local.restartBridge(bridge, msg -> { });
+        }
+    };
 
     /** Null on systems the native stack doesn't support (Intel Mac, Linux). */
     public static synchronized @Nullable LocalServer get() {
@@ -270,7 +281,7 @@ public final class LocalServer {
      */
     public synchronized void reconfigureBridge(String bridge, String network, Consumer<String> progress)
             throws IOException, InterruptedException {
-        if (!running) throw new app.unichat.bridge.BridgeRefused(I18n.t("server.bridgeNotInUse", network));
+        if (!running) throw new app.unichat.support.BridgeRefused(I18n.t("server.bridgeNotInUse", network));
         refuseOnLowDisk(app.unichat.support.Storage.SHARED);
         reconfiguring = Thread.currentThread(); // NOPMD: UnusedAssignment, stop() reads it on the thread that quits
         try {

@@ -1,4 +1,4 @@
-package app.unichat.bridge;
+package app.unichat.support;
 
 import java.io.IOException;
 

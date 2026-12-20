@@ -278,7 +278,7 @@ class BridgeLauncherTest {
         BridgeLauncher l = discordRunning();
         Files.writeString(configs.resolve("discord.yaml"), "bridge:\n    other: 1\n");
         IOException e = assertThrows(IOException.class, () -> l.reconfigure("discord", "Discord", msg -> { }));
-        assertInstanceOf(app.unichat.bridge.BridgeRefused.class, e, "said in the person's words, shown as it is");
+        assertInstanceOf(app.unichat.support.BridgeRefused.class, e, "said in the person's words, shown as it is");
         assertTrue(Present.of(e.getMessage()).contains("Discord"), e.getMessage());
         assertEquals(List.of(), calls, "nothing stopped, nothing rewritten");
     }
@@ -301,7 +301,7 @@ class BridgeLauncherTest {
         Files.writeString(configs.resolve("gmessages.yaml"), "network:\n    initial_chat_sync_count: 25\n");
         calls.clear();
         IOException e = assertThrows(IOException.class, () -> l.reconfigure("gmessages", "Google Messages", msg -> { }));
-        assertInstanceOf(app.unichat.bridge.BridgeRefused.class, e, "said in the person's words, shown as it is");
+        assertInstanceOf(app.unichat.support.BridgeRefused.class, e, "said in the person's words, shown as it is");
         assertTrue(Present.of(e.getMessage()).contains("Google Messages"), e.getMessage());
         assertEquals(List.of(), calls, "a bridge without accounts isn't started for this");
         assertFalse(l.watched().contains("gmessages"));

@@ -34,6 +34,7 @@ class TelegramKeysFormUiTest {
 
     @Test
     void wrongKeysStayOnTheFormAndRightOnesAreSaved() throws Exception {
+        app.unichat.api.Core.use(TelegramKeys.ROLE); // the form asks the core, as the app sets it
         TelegramKeys.save("", "");
         boolean[] saved = {false};
         TelegramKeysForm form = fx(() -> {
@@ -61,6 +62,7 @@ class TelegramKeysFormUiTest {
         assertTrue(TelegramKeys.saved());
         assertEquals("1234567", TelegramKeys.apiId());
         TelegramKeys.save("", "");
+        app.unichat.api.Core.use(app.unichat.api.TelegramApiKeys.NONE);
     }
 
     private static <T> T fx(Callable<T> c) throws InterruptedException, ExecutionException {

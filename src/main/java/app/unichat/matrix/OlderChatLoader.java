@@ -1,7 +1,7 @@
 package app.unichat.matrix;
 
 import app.unichat.bridge.BridgeDidntAnswer;
-import app.unichat.bridge.BridgeRefused;
+import app.unichat.support.BridgeRefused;
 import app.unichat.bridge.ChatLimits;
 import app.unichat.model.Network;
 import app.unichat.service.OlderChats.Answer;

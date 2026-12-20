@@ -76,6 +76,9 @@ public final class UnichatApp extends Application {
         stage = primary;
         Core.use(UpdateChecker.get()); // the core's roles, before any window asks for them
         Core.use(app.unichat.cloak.CloakJob.get());
+        Core.use(app.unichat.server.TelegramKeys.ROLE);
+        Core.use(app.unichat.server.LocalServer.BRIDGES);
+        Core.use(app.unichat.server.LogFiles.ROLE);
         Recovery.watchUi(); // a window that stops answering starts Unichat again
         // A full disk stops messages with no other sign. Not for a snapshot: the screen it shows mustn't hang on this disk.
         if (System.getProperty("unichat.snapshot") == null) app.unichat.support.Storage.SHARED.watch(Settings.dataDir());
@@ -195,7 +198,7 @@ public final class UnichatApp extends Application {
         if (a != null) a.stop();
         alerts = null;
         window.clear();
-        scene.setRoot(new LoginView(this::showMain, () -> {
+        scene.setRoot(new LoginView(new SignInFlow(), this::showMain, () -> {
             Settings.get().setBackend("demo");
             showMain(demoService());
         }, Browser::open));

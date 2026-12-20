@@ -1,6 +1,7 @@
 package app.unichat.ui.settings;
 
-import app.unichat.server.LogFiles;
+import app.unichat.api.Core;
+
 import app.unichat.settings.Settings;
 import app.unichat.support.I18n;
 import app.unichat.ui.Labels;
@@ -67,21 +68,20 @@ final class PrivacyPage {
                 Labels.help(I18n.t("settings.privacy.stickerMb")), mb);
     }
 
-    /** Logs never hold personal data (Redactor) and are deleted after the chosen days (LogFiles). */
+    /** Logs never hold personal data (Redactor) and are deleted after the chosen days. */
     private static Node logsGroup(Settings s) {
         Function<Integer, String> label = d -> I18n.n("common.days", d);
         Node days = chips(I18n.t("settings.privacy.logsAfter"), List.of(1, 7, 30), label,
                 d -> I18n.t("settings.privacy.logsAfterDays", label.apply(d)), s.logRetentionDays(), d -> {
                     s.setLogRetentionDays(d);
-                    Thread.ofVirtual().start(() -> LogFiles.cleanOld(LogFiles.roots(),
-                            java.time.Duration.ofDays(d), java.time.Instant.now()));
+                    Thread.ofVirtual().start(() -> Core.logs().deleteOlderThan(java.time.Duration.ofDays(d)));
                 });
         Button clear = new Button(I18n.t("settings.privacy.clearButton"));
         clear.getStyleClass().add("secondary-button");
         clear.setOnAction(e -> {
             clear.setDisable(true);
             Thread.ofVirtual().start(() -> {
-                LogFiles.clearAll(LogFiles.roots());
+                Core.logs().clearAll();
                 javafx.application.Platform.runLater(() -> {
                     clear.setText(I18n.t("settings.privacy.cleared"));
                     clear.setDisable(false);

@@ -5,7 +5,7 @@ import app.unichat.ui.Nodes;
 import app.unichat.ui.chats.FolderMoves;
 import app.unichat.ui.login.TelegramKeysForm;
 import app.unichat.model.Network;
-import app.unichat.server.LocalServer;
+import app.unichat.api.Core;
 import app.unichat.service.StickerMode;
 import app.unichat.settings.Settings;
 import app.unichat.support.I18n;
@@ -94,12 +94,11 @@ final class NetworksPage {
         done.getStyleClass().add("settings-help");
         TelegramKeysForm form = new TelegramKeysForm(I18n.t("settings.networks.telegramSave"), () -> {
             done.setText(I18n.t("settings.networks.telegramSaved"));
-            LocalServer local = LocalServer.get();
-            if (local == null) return;
+            if (!Core.localBridges().available()) return;
             Thread t = new Thread(() -> {
                 try {
                     // Telegram restarts with the new keys when it's in use; otherwise they wait for its first login.
-                    local.restartBridge("telegram", msg -> { });
+                    Core.localBridges().restartBridge("telegram");
                 } catch (Exception e) {
                     System.err.println("Telegram restart failed: " + e);
                     javafx.application.Platform.runLater(() -> done.setText(restartFailed(e)));
@@ -114,11 +113,11 @@ final class NetworksPage {
 
     /**
      * What the page says when Telegram couldn't start again with its keys: a refusal in the person's words
-     * ({@link app.unichat.bridge.BridgeRefused}: the disk nearly full) as it is, anything else that they apply next time.
+     * ({@link app.unichat.support.BridgeRefused}: the disk nearly full) as it is, anything else that they apply next time.
      */
     static String restartFailed(Exception e) {
         String m = e.getMessage();
-        if (e instanceof app.unichat.bridge.BridgeRefused && m != null && !m.isBlank()) return m;
+        if (e instanceof app.unichat.support.BridgeRefused && m != null && !m.isBlank()) return m;
         return I18n.t("settings.networks.telegramRestartFailed");
     }
 

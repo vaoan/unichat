@@ -2,7 +2,7 @@ package app.unichat.ui.login;
 
 import app.unichat.ui.Browser;
 import app.unichat.ui.Labels;
-import app.unichat.server.TelegramKeys;
+import app.unichat.api.Core;
 import app.unichat.support.I18n;
 import javafx.geometry.Pos;
 import javafx.scene.control.Button;
@@ -18,7 +18,9 @@ import javafx.scene.layout.VBox;
  * Used when connecting Telegram for the first time and in Ajustes → Redes.
  */
 public final class TelegramKeysForm extends VBox {
-    private final TextField id = new TextField(TelegramKeys.apiId());
+    /** Where the person makes their keys. */
+    static final String URL = "https://my.telegram.org";
+    private final TextField id = new TextField(Core.telegramKeys().apiId());
     private final PasswordField hash = new PasswordField();
     private final Label error = new Label();
     final Button save;
@@ -31,8 +33,8 @@ public final class TelegramKeysForm extends VBox {
         Label steps = help(I18n.t("settings.telegram.steps"));
         Hyperlink open = new Hyperlink(I18n.t("settings.telegram.open"));
         open.setAccessibleText(I18n.t("settings.telegram.openAccessible"));
-        open.setOnAction(e -> Browser.open(TelegramKeys.URL)); // the address is in the steps above too
-        hash.setText(TelegramKeys.apiHash());
+        open.setOnAction(e -> Browser.open(URL)); // the address is in the steps above too
+        hash.setText(Core.telegramKeys().apiHash());
         id.setPromptText(I18n.t("settings.telegram.idPrompt"));
         id.setAccessibleText(I18n.t("settings.telegram.idAccessible"));
         id.getStyleClass().add("telegram-api-id");
@@ -49,7 +51,7 @@ public final class TelegramKeysForm extends VBox {
         save = new Button(saveText);
         save.getStyleClass().add("primary-button");
         save.setOnAction(e -> {
-            String problem = TelegramKeys.problem(id.getText(), hash.getText());
+            String problem = Core.telegramKeys().problem(id.getText(), hash.getText());
             error.setText(problem == null ? "" : problem);
             error.setManaged(problem != null);
             setAccessibleHelp(problem);
@@ -57,7 +59,7 @@ public final class TelegramKeysForm extends VBox {
                 (problem.contains("api_id") ? id : hash).requestFocus();
                 return;
             }
-            TelegramKeys.save(id.getText(), hash.getText());
+            Core.telegramKeys().save(id.getText(), hash.getText());
             onSaved.run();
         });
         id.setOnAction(e -> save.fire());

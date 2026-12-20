@@ -1,5 +1,8 @@
 package app.unichat.bridge;
 
+import app.unichat.model.Network;
+import java.util.Arrays;
+
 import app.unichat.support.DiscordTokens;
 import com.fasterxml.jackson.core.JsonProcessingException;
 import com.fasterxml.jackson.databind.JsonNode;
@@ -26,8 +29,8 @@ import java.util.regex.Pattern;
 public final class SessionFields {
     private SessionFields() {}
 
-    /** The bridges whose sessions travel: exactly the spike's replayable ones. */
-    public static final List<String> BRIDGES = List.of("discord", "twitter", "instagram", "facebook", "linkedin", "slack");
+    /** The bridges whose sessions travel: exactly the spike's replayable ones ({@link Network#sessionShared()}). */
+    public static final List<String> BRIDGES = Arrays.stream(Network.values()).filter(Network::sessionShared).map(Network::protocolId).toList();
 
     /**
      * Not a step field: Messenger's flow ({@code messenger}) when the login was made there, since its cookies are

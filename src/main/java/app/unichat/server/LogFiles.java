@@ -1,5 +1,7 @@
 package app.unichat.server;
 
+import app.unichat.api.AppLogs;
+
 import app.unichat.settings.Settings;
 import app.unichat.support.PathParts;
 
@@ -38,6 +40,12 @@ public final class LogFiles {
     static boolean isLog(Path file) {
         return LOG.matcher(PathParts.name(file)).matches();
     }
+
+    /** Unichat's logs as the window asks for them. */
+    public static final AppLogs ROLE = new AppLogs() {
+        @Override public void deleteOlderThan(Duration age) { var _ = cleanOld(roots(), age, Instant.now()); }
+        @Override public void clearAll() { LogFiles.clearAll(roots()); }
+    };
 
     /** Unichat's logs folder and the local server's folder (when it exists). */
     public static List<Path> roots() {

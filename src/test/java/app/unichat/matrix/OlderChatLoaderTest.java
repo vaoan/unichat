@@ -308,7 +308,7 @@ class OlderChatLoaderTest {
     @Test
     void oneShotSettingsAreClearedWhenTheirStepEnds() throws Exception {
         arrive(Network.GOOGLE_MESSAGES, "!sms-before", null);
-        refuse(Network.INSTAGRAM, new app.unichat.bridge.BridgeRefused("Esta versión del puente de Instagram no lo permite"));
+        refuse(Network.INSTAGRAM, new app.unichat.support.BridgeRefused("Esta versión del puente de Instagram no lo permite"));
         Map<Network, Answer> a = answers(loader.load(List.of(Network.GOOGLE_MESSAGES, Network.INSTAGRAM)));
         assertEquals(new Answer.NotPossible("Esta versión del puente de Instagram no lo permite"), a.get(Network.INSTAGRAM));
         assertEquals(new Answer.NothingMore(), a.get(Network.GOOGLE_MESSAGES));
@@ -396,7 +396,7 @@ class OlderChatLoaderTest {
 
     @Test
     void aMissingKeyIsNotPossibleAndChangesNothing() throws Exception {
-        refuse(Network.DISCORD, new app.unichat.bridge.BridgeRefused("Esta versión del puente de Discord no lo permite"));
+        refuse(Network.DISCORD, new app.unichat.support.BridgeRefused("Esta versión del puente de Discord no lo permite"));
         Answer a = load(Network.DISCORD).get(Network.DISCORD);
         assertEquals(new Answer.NotPossible("Esta versión del puente de Discord no lo permite"), a);
         assertEquals(1, eventsStarting("reconfigure").size(), "no second restart");

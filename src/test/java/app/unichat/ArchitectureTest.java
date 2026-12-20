@@ -52,8 +52,7 @@ class ArchitectureTest {
 
     @Test
     void theUiTalksToChatServiceNotToMatrix() {
-        // LoginView signs in, which creates the service: the one place that has to name it.
-        noClasses().that().resideInAPackage("..ui..").and().doNotHaveSimpleName("LoginView")
+        noClasses().that().resideInAPackage("..ui..")
                 .should().dependOnClassesThat().resideInAPackage("..matrix..").check(APP);
     }
 

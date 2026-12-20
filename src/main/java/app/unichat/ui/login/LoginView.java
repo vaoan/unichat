@@ -2,10 +2,8 @@ package app.unichat.ui.login;
 
 import app.unichat.ui.Icons;
 import app.unichat.ui.Nodes;
-import app.unichat.matrix.MatrixLogin;
-import app.unichat.server.LocalServer;
 import app.unichat.service.ChatService;
-import app.unichat.settings.Settings;
+import app.unichat.service.SignIn;
 import app.unichat.support.I18n;
 import javafx.application.Platform;
 import javafx.geometry.Pos;
@@ -22,7 +20,7 @@ import java.util.function.Consumer;
 
 /** First screen: sign in to a Matrix homeserver (with bridges) or open the offline demo. */
 public final class LoginView extends StackPane {
-    public LoginView(Consumer<ChatService> onLoggedIn, Runnable onDemo, Consumer<String> openLink) {
+    public LoginView(SignIn signIn, Consumer<ChatService> onLoggedIn, Runnable onDemo, Consumer<String> openLink) {
         getStyleClass().add("login-root");
 
         javafx.scene.Node logo = Icons.logo(84);
@@ -60,7 +58,7 @@ public final class LoginView extends StackPane {
             login.setDisable(true);
             spin.setVisible(true);
             Nodes.show(error, false);
-            var _ = MatrixLogin.login(server.getText().trim(), user.getText().trim(), pass.getText())
+            var _ = signIn.login(server.getText().trim(), user.getText().trim(), pass.getText())
                     .whenComplete((svc, err) -> Platform.runLater(() -> {
                         login.setDisable(false);
                         spin.setVisible(false);
@@ -70,15 +68,15 @@ public final class LoginView extends StackPane {
         });
 
         // Recommended path: Unichat installs and runs its own server on this computer (no Docker, no passwords).
-        LocalServer local = LocalServer.get();
+        boolean local = signIn.localAvailable();
         Button useLocal = new Button(I18n.t("login.useLocal"));
         useLocal.getStyleClass().add("primary-button");
         useLocal.setMaxWidth(Double.MAX_VALUE);
         Label localStatus = new Label(I18n.t("login.localInfo"));
         localStatus.getStyleClass().add("login-subtitle");
         localStatus.setWrapText(true);
-        if (local != null) { // without it the button isn't shown
-            useLocal.setOnAction(e -> startLocalServer(local, useLocal, login, localStatus, error, onLoggedIn));
+        if (local) { // without it the button isn't shown
+            useLocal.setOnAction(e -> startLocalServer(signIn, useLocal, login, localStatus, error, onLoggedIn));
             login.getStyleClass().setAll("button", "secondary-button");
             login.setDefaultButton(false);
             useLocal.setDefaultButton(true);
@@ -90,7 +88,7 @@ public final class LoginView extends StackPane {
         StackPane loginRow = new StackPane(login, spin);
         setAlignment(spin, Pos.CENTER_RIGHT);
         VBox card = new VBox(12, logo, title, sub);
-        if (local != null) card.getChildren().addAll(useLocal, localStatus, new Label(I18n.t("login.orOwnServer")));
+        if (local) card.getChildren().addAll(useLocal, localStatus, new Label(I18n.t("login.orOwnServer")));
         card.getChildren().addAll(server, user, pass, error, loginRow, new Label(I18n.t("login.or")), demo, help);
         card.setAlignment(Pos.CENTER);
         card.getStyleClass().addAll("login-card", "card");
@@ -98,18 +96,14 @@ public final class LoginView extends StackPane {
         getChildren().add(card);
     }
 
-    private static void startLocalServer(LocalServer local, Button useLocal, Button login, Label localStatus, Label error,
+    private static void startLocalServer(SignIn signIn, Button useLocal, Button login, Label localStatus, Label error,
                                          Consumer<ChatService> onLoggedIn) {
         useLocal.setDisable(true);
         login.setDisable(true);
         Nodes.show(error, false);
         Thread.ofVirtual().name("local-server-setup").start(() -> {
             try {
-                local.ensureRunning(msg -> Platform.runLater(() -> localStatus.setText(msg)));
-                String[] cred = local.credentials();
-                Platform.runLater(() -> localStatus.setText(I18n.t("login.signingIn")));
-                ChatService svc = MatrixLogin.login(LocalServer.URL, cred[0], cred[1]).join();
-                Settings.get().setLocalServer(true);
+                ChatService svc = signIn.useLocal(msg -> Platform.runLater(() -> localStatus.setText(msg)));
                 Platform.runLater(() -> onLoggedIn.accept(svc));
             } catch (Exception ex) {
                 Platform.runLater(() -> {

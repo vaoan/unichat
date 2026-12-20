@@ -1,6 +1,5 @@
 package app.unichat.ui.login;
 
-import app.unichat.bridge.SessionFields;
 import app.unichat.cloud.Computer;
 import app.unichat.model.Account;
 import app.unichat.model.AccountStatus;
@@ -80,7 +79,7 @@ public final class MissingHere {
      * any of that network's counts.
      */
     private static boolean signingIn(Network n, List<SignInOutcome> signIns) {
-        return SessionFields.shared(n.protocolId()) && signIns.stream().anyMatch(o -> o.network() == n);
+        return n.sessionShared() && signIns.stream().anyMatch(o -> o.network() == n);
     }
 
     /** Whether {@code n} is on this computer at all, in any state but waiting for its login (Google Messages: one at a time). */

@@ -17,7 +17,6 @@ import app.unichat.login.CookieLogin;
 import app.unichat.model.Account;
 import app.unichat.model.AccountStatus;
 import app.unichat.model.Network;
-import app.unichat.server.TelegramKeys;
 import app.unichat.service.BridgeAccess;
 import app.unichat.service.ChatService;
 import app.unichat.settings.Settings;
@@ -435,7 +434,7 @@ public final class AccountsPane extends VBox {
         dispose();
         // Local server: the bridge itself says how to log in (always up to date). Otherwise: the bot chat.
         if (svc instanceof BridgeAccess m && m.bridgeLogin(n) != null) {
-            if (n == Network.TELEGRAM && !TelegramKeys.saved()) {
+            if (n == Network.TELEGRAM && !app.unichat.api.Core.telegramKeys().saved()) {
                 // Telegram won't run without the person's own keys: ask here, not as an error afterwards.
                 setView(I18n.t("login.connectTitle", "Telegram"), new TelegramKeysForm(I18n.t("accounts.saveContinue"), () -> startBridgeLogin(m, n)), this::showPicker);
                 return;

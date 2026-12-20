@@ -16,4 +16,10 @@ class NetworkTest {
         assertEquals(Network.GOOGLE_MESSAGES, Network.fromProtocolId("gmessages"));
         assertNull(Network.fromProtocolId("unknown"));
     }
+
+    @Test
+    void theSessionsThatTravelAreTheCookieAndTokenNetworksOnly() {
+        assertEquals(java.util.Set.of("discord", "twitter", "instagram", "facebook", "linkedin", "slack"),
+                java.util.Arrays.stream(Network.values()).filter(Network::sessionShared).map(Network::protocolId).collect(java.util.stream.Collectors.toSet()));
+    }
 }

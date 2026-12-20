@@ -29,10 +29,8 @@ Each package may only depend on the ones below it. `ArchitectureTest` checks thi
 | `settings` | Preferences | `support` |
 | `model`, `support`, `bridge` | Domain data; utilities (`Os`, `Hashes`, `Redactor`, `BundledTools`, `Urls`, `Errors`, `Folders`, `Processes`, `Threads`, `ConvertedFiles`, `AppVersion`, `ErrorReport`, `PathParts`, `BoundedMap`, `LighterPictures`: a server thumbnail kept as the lightest file, `SharedSession`: one network's login as the vault carries it to another computer, `DiscordTokens`: the shape of a Discord user token); what `matrix` and `server` share about the bridges (`BridgeStates`, `BridgePorts`, `LoginsCache`, `ChatLimits`: how many chats each bridge was asked for, `SessionFields`: which login values each cookie/token bridge keeps and which step field each fills) | nothing in the project (`bridge`: `support` only) |
 
-Accepted exceptions:
-
-- `ui/login/LoginView` uses `MatrixChatService`: logging in is what creates the service.
-- `ui` uses `server` for what isn't about chats (Telegram keys, logs, local server).
+Signing in creates the service, so the first screen gets a `service.SignIn` (the root's `SignInFlow`, the one place
+that names Matrix and the local server together) and never names `matrix`.
 
 What exists only with bridges goes in `BridgeAccess`, which the demo doesn't implement. The UI asks
 `svc instanceof BridgeAccess` instead of naming `MatrixChatService`.

@@ -47,6 +47,17 @@ public enum Network {
     public String protocolId() { return protocolId; }
     public boolean isBridged() { return botLocalpart != null; }
 
+    /**
+     * Whether this network's login travels to another computer in the vault and signs in there by itself: the
+     * cookie/token networks whose bridge takes a saved session again. Device networks link each computer anew.
+     */
+    public boolean sessionShared() {
+        return switch (this) {
+            case DISCORD, X, INSTAGRAM, MESSENGER, LINKEDIN, SLACK -> true;
+            default -> false;
+        };
+    }
+
     /** Initial letter shown in the small network badge. */
     public String badgeLetter() { return displayName.substring(0, 1).toUpperCase(Locale.ROOT); }
 

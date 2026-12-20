@@ -7,6 +7,9 @@ package app.unichat.api;
 public final class Core {
     private static volatile AppUpdates updates = AppUpdates.NONE;
     private static volatile ImageProtection protection = ImageProtection.NONE;
+    private static volatile TelegramApiKeys telegramKeys = TelegramApiKeys.NONE;
+    private static volatile LocalBridges localBridges = LocalBridges.NONE;
+    private static volatile AppLogs logs = AppLogs.NONE;
 
     private Core() {}
 
@@ -17,4 +20,16 @@ public final class Core {
     public static ImageProtection protection() { return protection; }
 
     public static void use(ImageProtection p) { protection = p; }
+
+    public static TelegramApiKeys telegramKeys() { return telegramKeys; }
+
+    public static void use(TelegramApiKeys k) { telegramKeys = k; }
+
+    public static LocalBridges localBridges() { return localBridges; }
+
+    public static void use(LocalBridges b) { localBridges = b; }
+
+    public static AppLogs logs() { return logs; }
+
+    public static void use(AppLogs l) { logs = l; }
 }
