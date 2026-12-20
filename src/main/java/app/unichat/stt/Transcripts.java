@@ -1,5 +1,9 @@
 package app.unichat.stt;
 
+import app.unichat.api.Transcription;
+
+import app.unichat.api.Transcript;
+
 import app.unichat.support.I18n;
 import app.unichat.support.Threads;
 import app.unichat.settings.Settings;
@@ -24,13 +28,7 @@ import org.jspecify.annotations.Nullable;
  * Transcripts of voice notes, keyed by the audio's media URL and kept on disk ({@code <data>/transcripts/}) so each
  * note is transcribed once. One at a time (Whisper uses several cores). Listeners run on the worker thread.
  */
-public final class Transcripts {
-    public sealed interface State permits Working, Done, Failed {}
-    /** {@code what}: "Transcribiendo…", model download progress… */
-    public record Working(String what) implements State {}
-    /** {@code text} is empty when nothing was said. */
-    public record Done(String text) implements State {}
-    public record Failed(String error) implements State {}
+public final class Transcripts implements Transcription {
 
     @FunctionalInterface
     public interface Engine {
@@ -41,7 +39,7 @@ public final class Transcripts {
 
     private final Path dir;
     private final Engine engine;
-    private final Map<String, State> states = new ConcurrentHashMap<>();
+    private final Map<String, Transcript> states = new ConcurrentHashMap<>();
     private final List<Runnable> listeners = new CopyOnWriteArrayList<>();
     private final ExecutorService worker = Executors.newSingleThreadExecutor(Threads.daemon("transcriber"));
 
@@ -55,19 +53,22 @@ public final class Transcripts {
         return instance;
     }
 
+    @Override
     public void addListener(Runnable r) { listeners.add(r); }
+    @Override
     public void removeListener(Runnable r) { listeners.remove(r); }
 
     /** Null when this audio was never transcribed. */
-    public @Nullable State state(@Nullable String mediaUrl) {
+    @Override
+    public @Nullable Transcript state(@Nullable String mediaUrl) {
         if (mediaUrl == null) return null;
-        State s = states.get(mediaUrl);
+        Transcript s = states.get(mediaUrl);
         if (s != null) return s;
         Path f = file(mediaUrl);
         if (!Files.isRegularFile(f)) return null;
         try {
-            State done = new Done(Files.readString(f, StandardCharsets.UTF_8));
-            State was = states.putIfAbsent(mediaUrl, done);
+            Transcript done = new Transcript.Done(Files.readString(f, StandardCharsets.UTF_8));
+            Transcript was = states.putIfAbsent(mediaUrl, done);
             return was == null ? done : was;
         } catch (IOException e) {
             return null;
@@ -78,28 +79,30 @@ public final class Transcripts {
      * {@link #request}, ahead of being needed (a draft will want it): asked on every update of the open chat, so a note
      * that failed isn't tried again here; the transcribe button and a draft still can.
      */
+    @Override
     public void requestAhead(String mediaUrl, Supplier<CompletableFuture<Path>> audio) {
-        if (state(mediaUrl) instanceof Failed) return;
+        if (state(mediaUrl) instanceof Transcript.Failed) return;
         request(mediaUrl, audio);
     }
 
     /** Starts transcribing unless it's done or under way; {@code audio} downloads the file when its turn comes. */
+    @Override
     public void request(String mediaUrl, Supplier<CompletableFuture<Path>> audio) {
         state(mediaUrl); // what's on disk counts as done
-        State queued = new Working(I18n.t("stt.queued"));
+        Transcript queued = new Transcript.Working(I18n.t("stt.queued"));
         // Checked and claimed in one step: asked from two threads at once, both saw nothing and both transcribed it.
-        if (states.compute(mediaUrl, (k, cur) -> cur instanceof Done || cur instanceof Working ? cur : queued) != queued) return;
+        if (states.compute(mediaUrl, (k, cur) -> cur instanceof Transcript.Done || cur instanceof Transcript.Working ? cur : queued) != queued) return;
         for (Runnable r : listeners) r.run();
         worker.execute(() -> {
             try {
-                set(mediaUrl, new Working(I18n.t("stt.downloadingAudio")));
+                set(mediaUrl, new Transcript.Working(I18n.t("stt.downloadingAudio")));
                 Path p = audio.get().get();
-                String text = engine.transcribe(p, what -> set(mediaUrl, new Working(what)));
+                String text = engine.transcribe(p, what -> set(mediaUrl, new Transcript.Working(what)));
                 Files.createDirectories(dir);
                 Files.writeString(file(mediaUrl), text, StandardCharsets.UTF_8);
-                set(mediaUrl, new Done(text));
+                set(mediaUrl, new Transcript.Done(text));
             } catch (Exception e) {
-                set(mediaUrl, new Failed(Errors.message(e)));
+                set(mediaUrl, new Transcript.Failed(Errors.message(e)));
             }
         });
     }
@@ -108,17 +111,18 @@ public final class Transcripts {
      * What {@code mediaUrl} says, transcribing it first if needed. Blocking; null if it fails or isn't done within
      * {@code timeout} (it carries on, and the next ask finds it).
      */
+    @Override
     public @Nullable String await(String mediaUrl, Supplier<CompletableFuture<Path>> audio, java.time.Duration timeout) throws InterruptedException {
         CompletableFuture<@Nullable String> text = new CompletableFuture<>();
         Runnable check = () -> {
-            State s = state(mediaUrl);
-            if (s instanceof Done d) text.complete(d.text());
-            else if (s instanceof Failed) text.complete(null);
+            Transcript s = state(mediaUrl);
+            if (s instanceof Transcript.Done d) text.complete(d.text());
+            else if (s instanceof Transcript.Failed) text.complete(null);
         };
         addListener(check);
         try {
-            State before = state(mediaUrl);
-            if (before instanceof Done d) return d.text();
+            Transcript before = state(mediaUrl);
+            if (before instanceof Transcript.Done d) return d.text();
             request(mediaUrl, audio);
             check.run();
             return text.get(timeout.toMillis(), java.util.concurrent.TimeUnit.MILLISECONDS);
@@ -129,7 +133,7 @@ public final class Transcripts {
         }
     }
 
-    private void set(String mediaUrl, State s) {
+    private void set(String mediaUrl, Transcript s) {
         states.put(mediaUrl, s);
         for (Runnable r : listeners) r.run();
     }

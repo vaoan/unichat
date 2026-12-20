@@ -5,7 +5,7 @@ import app.unichat.support.Threads;
 import app.unichat.model.Chat;
 import app.unichat.model.Message;
 import app.unichat.service.MediaSource;
-import app.unichat.stt.PlayableAudio;
+import app.unichat.codec.PlayableAudio;
 import javafx.application.Platform;
 import javafx.scene.media.MediaPlayer;
 import javafx.util.Duration;

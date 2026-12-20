@@ -1,4 +1,4 @@
-package app.unichat.stt;
+package app.unichat.codec;
 
 import app.unichat.support.ConvertedFiles;
 

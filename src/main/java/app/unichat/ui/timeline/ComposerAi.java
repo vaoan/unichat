@@ -1,5 +1,9 @@
 package app.unichat.ui.timeline;
 
+import app.unichat.api.Transcription;
+
+import app.unichat.api.Core;
+
 import app.unichat.ui.Shortcuts;
 import app.unichat.assist.AiSettings;
 import app.unichat.assist.DraftCorrections;
@@ -11,7 +15,6 @@ import app.unichat.assist.StylePrompt;
 import app.unichat.assist.WritingStyle;
 import app.unichat.model.Message;
 import app.unichat.service.ChatService;
-import app.unichat.stt.Transcripts;
 import app.unichat.support.I18n;
 import javafx.scene.Node;
 import javafx.scene.control.TextArea;
@@ -175,7 +178,7 @@ final class ComposerAi {
     void hearAhead() {
         String chatId = box.chatId();
         if (chatId == null || !AiReplyButton.SHOWN.get() || !AiSettings.hearVoiceNotes()) return;
-        Transcripts transcripts = Transcripts.get();
+        Transcription transcripts = Core.transcription();
         for (Message m : ReplyPrompt.voiceNotesToHear(svc.messages(chatId), null)) {
             String url = java.util.Objects.requireNonNull(m.mediaUrl(), "voiceNotesToHear gives only notes with an address");
             transcripts.requestAhead(url, () -> svc.media(url, 0, 0));

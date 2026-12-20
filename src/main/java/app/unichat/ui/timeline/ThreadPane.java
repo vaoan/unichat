@@ -1,5 +1,8 @@
 package app.unichat.ui.timeline;
 
+
+import app.unichat.api.Core;
+
 import app.unichat.ui.Clipboards;
 import app.unichat.ui.Formats;
 import app.unichat.ui.FxCoalescer;
@@ -21,7 +24,6 @@ import app.unichat.model.Message;
 import app.unichat.model.MessageType;
 import app.unichat.service.ChatService;
 import app.unichat.settings.Settings;
-import app.unichat.stt.Transcripts;
 import app.unichat.support.I18n;
 import javafx.application.Platform;
 import javafx.collections.FXCollections;
@@ -279,13 +281,13 @@ public final class ThreadPane extends BorderPane {
     private final Runnable onTranscript = transcriptRedraw::request;
 
     private void redrawOnTranscriptProgress() {
-        Transcripts.get().addListener(onTranscript);
+        Core.transcription().addListener(onTranscript);
     }
 
     /** Stops listening to what outlives this pane (the transcripts are the app's): the window is being rebuilt. */
     public void dispose() {
         composer.keepDraft(); // the next window's box finds it
-        Transcripts.get().removeListener(onTranscript);
+        Core.transcription().removeListener(onTranscript);
         messageFixer.removeListener(onTranscript);
         svc.removeListener(messageFixer);
         sendQueueView.dispose();

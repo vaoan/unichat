@@ -1,5 +1,11 @@
 package app.unichat.ui.timeline;
 
+import app.unichat.api.Transcription;
+
+import app.unichat.api.Transcript;
+
+import app.unichat.api.Core;
+
 import app.unichat.ui.Icons;
 import app.unichat.ui.Shortcuts;
 import app.unichat.ui.WorkingLine;
@@ -224,10 +230,10 @@ public final class AiReplyButton {
      */
     static java.util.Map<String, String> heard(app.unichat.service.MediaSource svc, java.util.List<app.unichat.model.Message> chat,
                                                java.util.List<app.unichat.model.Message> toHear) {
-        app.unichat.stt.Transcripts transcripts = app.unichat.stt.Transcripts.get();
+        Transcription transcripts = Core.transcription();
         java.util.Map<String, String> out = new java.util.HashMap<>();
         for (app.unichat.model.Message m : chat) {
-            if (m.mediaUrl() != null && transcripts.state(m.mediaUrl()) instanceof app.unichat.stt.Transcripts.Done d) out.put(m.id(), d.text());
+            if (m.mediaUrl() != null && transcripts.state(m.mediaUrl()) instanceof Transcript.Done d) out.put(m.id(), d.text());
         }
         long deadline = System.nanoTime() + HEARING.toNanos();
         try {

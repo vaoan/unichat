@@ -45,10 +45,8 @@ ui.login.LoginWebView -> login.BridgeLogin
 ui.login.LoginWebView -> login.CookieSpec
 ui.login.LoginWebView -> login.SessionCookies
 ui.login.MissingHere -> cloud.Computer
-ui.media.AudioPlayback -> stt.PlayableAudio
 ui.media.MediaOpening -> autosave.LinkVideo
 ui.media.MediaSaver -> autosave.FileNames
-ui.media.MessageMedia -> stt.Transcripts
 ui.media.PictureShapes -> settings.Settings
 ui.media.VideoControls -> autosave.FileNames
 ui.media.VideoViewer -> video.VideoTranscoder
@@ -89,9 +87,6 @@ ui.settings.RecoverPane -> cloud.VaultView
 ui.settings.RecoveryCodeSheet -> cloud.RecoveryCheck
 ui.settings.SettingsWindow -> settings.Settings
 ui.settings.SpeechPage -> settings.Settings
-ui.settings.SpeechPage -> stt.SttSettings
-ui.settings.SpeechPage -> stt.Transcriber
-ui.settings.SpeechPage -> stt.WhisperModel
 ui.settings.SyncedSettings -> assist.AiSettings
 ui.settings.SyncedSettings -> settings.Settings
 ui.settings.VaultOpenForm -> cloud.Cloud
@@ -109,7 +104,6 @@ ui.timeline.AiReplyButton -> assist.ReadySound
 ui.timeline.AiReplyButton -> assist.ReplyPrompt
 ui.timeline.AiReplyButton -> assist.ReplyWriter
 ui.timeline.AiReplyButton -> assist.StylePrompt
-ui.timeline.AiReplyButton -> stt.Transcripts
 ui.timeline.CaptureSheet -> autosave.FileNames
 ui.timeline.CaptureSheet -> settings.Settings
 ui.timeline.CloakSend -> settings.Settings
@@ -124,7 +118,6 @@ ui.timeline.ComposerAi -> assist.StyleLearner
 ui.timeline.ComposerAi -> assist.StyleLearning
 ui.timeline.ComposerAi -> assist.StylePrompt
 ui.timeline.ComposerAi -> assist.WritingStyle
-ui.timeline.ComposerAi -> stt.Transcripts
 ui.timeline.Correction -> assist.FixPrompt
 ui.timeline.Correction -> assist.WritingStyle
 ui.timeline.ForwardNote -> settings.Settings
@@ -136,11 +129,9 @@ ui.timeline.KeptTexts -> autosave.SavedText
 ui.timeline.MessageActions -> autosave.AutoSave
 ui.timeline.MessageActionsUi -> autosave.AutoSave
 ui.timeline.MessageActionsUi -> autosave.SaveFolders
-ui.timeline.MessageActionsUi -> stt.Transcripts
 ui.timeline.MessageFixer -> assist.ReadySound
 ui.timeline.MessageFixer -> assist.WritingStyle
 ui.timeline.MessageLine -> settings.Settings
-ui.timeline.MessageRowView -> stt.Transcripts
 ui.timeline.Pasting -> settings.Settings
 ui.timeline.RichText -> settings.Settings
 ui.timeline.SavedTextSheet -> autosave.SavedText
@@ -149,7 +140,6 @@ ui.timeline.ThreadPane -> assist.AiSettings
 ui.timeline.ThreadPane -> autosave.AutoSave
 ui.timeline.ThreadPane -> autosave.SavedText
 ui.timeline.ThreadPane -> settings.Settings
-ui.timeline.ThreadPane -> stt.Transcripts
 ui.timeline.ThreadRows -> autosave.KeptLine
 ui.timeline.ThreadRows -> autosave.SavedText
 ui.timeline.VoiceBar -> voice.VoiceRecorder

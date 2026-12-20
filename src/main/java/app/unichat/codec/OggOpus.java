@@ -1,4 +1,4 @@
-package app.unichat.stt;
+package app.unichat.codec;
 
 import app.unichat.support.I18n;
 import io.github.jaredmdobson.concentus.OpusDecoder;
@@ -174,7 +174,7 @@ public final class OggOpus {
         return out;
     }
 
-    static byte[] wavHeader(int dataBytes) {
+    public static byte[] wavHeader(int dataBytes) {
         return wavHeader(dataBytes, RATE);
     }
 

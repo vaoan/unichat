@@ -1,5 +1,9 @@
 package app.unichat.ui.timeline;
 
+import app.unichat.api.Transcript;
+
+import app.unichat.api.Core;
+
 import app.unichat.autosave.AutoSave;
 import app.unichat.autosave.SaveFolders;
 import app.unichat.ui.Clipboards;
@@ -17,7 +21,6 @@ import app.unichat.model.Member;
 import app.unichat.model.Message;
 import app.unichat.model.MessageType;
 import app.unichat.service.ChatService;
-import app.unichat.stt.Transcripts;
 import app.unichat.support.Errors;
 import app.unichat.support.I18n;
 import javafx.application.Platform;
@@ -349,7 +352,7 @@ final class MessageActionsUi {
 
     /** A voice note's transcript to copy once it's done (none when it's empty), else the way to make one. */
     private List<MenuItem> transcript(Message m) {
-        if (!(Transcripts.get().state(m.mediaUrl()) instanceof Transcripts.Done d)) return List.of(item("message.transcribe", MessageActions.Action.TRANSCRIBE, m));
+        if (!(Core.transcription().state(m.mediaUrl()) instanceof Transcript.Done d)) return List.of(item("message.transcribe", MessageActions.Action.TRANSCRIBE, m));
         return d.text().isEmpty() ? List.of() : List.of(ChatMenus.item(I18n.t("message.copyTranscript"), () -> Clipboards.copy(d.text())));
     }
 

@@ -2,7 +2,7 @@ package app.unichat.voice;
 
 import app.unichat.Present;
 import app.unichat.model.VoiceNote;
-import app.unichat.stt.OggOpus;
+import app.unichat.codec.OggOpus;
 import java.io.IOException;
 import edu.umd.cs.findbugs.annotations.SuppressFBWarnings;
 import org.junit.jupiter.api.Test;

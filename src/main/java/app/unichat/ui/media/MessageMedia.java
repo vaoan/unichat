@@ -1,5 +1,9 @@
 package app.unichat.ui.media;
 
+import app.unichat.api.Transcript;
+
+import app.unichat.api.Core;
+
 import app.unichat.ui.Formats;
 import app.unichat.ui.Icons;
 import app.unichat.ui.emoji.MediaItems;
@@ -12,7 +16,6 @@ import app.unichat.model.LinkMedia;
 import app.unichat.model.Message;
 import app.unichat.model.Mxc;
 import app.unichat.model.MessageType;
-import app.unichat.stt.Transcripts;
 import javafx.application.Platform;
 import javafx.geometry.Pos;
 import javafx.scene.Node;
@@ -454,7 +457,7 @@ public final class MessageMedia {
 
     public void transcribe(Message m) {
         String url = Objects.requireNonNull(m.mediaUrl(), "transcribing is offered only for audio with its address (MessageActions)");
-        Transcripts.get().request(url, () -> svc.media(url, 0, 0));
+        Core.transcription().request(url, () -> svc.media(url, 0, 0));
     }
 
     /** The player inside the message; music and such keep their name, a voice note needs none. */
@@ -473,8 +476,8 @@ public final class MessageMedia {
 
     /** Under a voice note: "Transcribir", the progress, the text, or the error with "Reintentar". */
     public Node transcriptNode(Message m, double maxWidth) {
-        Transcripts.State st = Transcripts.get().state(m.mediaUrl());
-        if (st instanceof Transcripts.Done d) {
+        Transcript st = Core.transcription().state(m.mediaUrl());
+        if (st instanceof Transcript.Done d) {
             Label text = new Label(d.text().isEmpty() ? I18n.t("media.noSpeech") : d.text());
             text.getStyleClass().add("transcript");
             if (d.text().isEmpty()) text.getStyleClass().add("empty");
@@ -482,18 +485,18 @@ public final class MessageMedia {
             text.setMaxWidth(maxWidth - 24);
             return text;
         }
-        if (st instanceof Transcripts.Working w) {
+        if (st instanceof Transcript.Working w) {
             Label l = new Label(w.what());
             l.getStyleClass().add("transcript-status");
             return l;
         }
-        Hyperlink action = new Hyperlink(I18n.t(st instanceof Transcripts.Failed ? "media.retry" : "media.transcribe"));
+        Hyperlink action = new Hyperlink(I18n.t(st instanceof Transcript.Failed ? "media.retry" : "media.transcribe"));
         action.getStyleClass().add("transcript-action");
         // Keyboard: T or the message's menu (rows are navigated as a whole, like reactions).
         action.setFocusTraversable(false);
         action.setAccessibleText(I18n.t("media.transcribeVoice"));
         action.setOnAction(e -> transcribe(m));
-        if (st instanceof Transcripts.Failed f) {
+        if (st instanceof Transcript.Failed f) {
             Label err = new Label(I18n.t("media.transcribeFailed", f.error()));
             err.getStyleClass().add("transcript-status");
             err.setWrapText(true);

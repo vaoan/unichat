@@ -1,5 +1,7 @@
 package app.unichat.stt;
 
+import app.unichat.api.Transcript;
+
 import app.unichat.Present;
 import app.unichat.support.PathParts;
 
@@ -20,10 +22,10 @@ class TranscriptsTest {
     private static void await(Transcripts t, String url) throws InterruptedException {
         CountDownLatch done = new CountDownLatch(1);
         t.addListener(() -> {
-            Transcripts.State s = t.state(url);
-            if (s instanceof Transcripts.Done || s instanceof Transcripts.Failed) done.countDown();
+            Transcript s = t.state(url);
+            if (s instanceof Transcript.Done || s instanceof Transcript.Failed) done.countDown();
         });
-        if (t.state(url) instanceof Transcripts.Done || t.state(url) instanceof Transcripts.Failed) return;
+        if (t.state(url) instanceof Transcript.Done || t.state(url) instanceof Transcript.Failed) return;
         done.await();
     }
 
@@ -38,12 +40,12 @@ class TranscriptsTest {
         assertNull(t.state("mxc://s/a"));
         t.request("mxc://s/a", () -> CompletableFuture.completedFuture(dir.resolve("a.ogg")));
         await(t, "mxc://s/a");
-        assertEquals("llego a las doce", ((Transcripts.Done) Present.of(t.state("mxc://s/a"))).text());
+        assertEquals("llego a las doce", ((Transcript.Done) Present.of(t.state("mxc://s/a"))).text());
 
         t.request("mxc://s/a", () -> CompletableFuture.completedFuture(dir.resolve("a.ogg")));
         assertEquals(1, runs.get(), "done notes aren't transcribed again");
         Transcripts later = new Transcripts(dir, (audio, status) -> { throw new AssertionError("not needed"); });
-        assertEquals("llego a las doce", ((Transcripts.Done) Present.of(later.state("mxc://s/a"))).text(), "kept on disk");
+        assertEquals("llego a las doce", ((Transcript.Done) Present.of(later.state("mxc://s/a"))).text(), "kept on disk");
     }
 
     @Test
@@ -76,7 +78,7 @@ class TranscriptsTest {
         });
         t.requestAhead("mxc://s/ok", () -> CompletableFuture.completedFuture(dir.resolve("ok.ogg")));
         await(t, "mxc://s/ok");
-        assertEquals("ya voy", ((Transcripts.Done) Present.of(t.state("mxc://s/ok"))).text(), "ready before anyone asks");
+        assertEquals("ya voy", ((Transcript.Done) Present.of(t.state("mxc://s/ok"))).text(), "ready before anyone asks");
         t.requestAhead("mxc://s/bad", () -> CompletableFuture.completedFuture(dir.resolve("bad.ogg")));
         await(t, "mxc://s/bad");
         int before = runs.get();
@@ -84,7 +86,7 @@ class TranscriptsTest {
         t.requestAhead("mxc://s/bad", () -> CompletableFuture.completedFuture(dir.resolve("bad.ogg")));
         t.requestAhead("mxc://s/ok", () -> CompletableFuture.completedFuture(dir.resolve("ok.ogg")));
         assertEquals(before, runs.get());
-        assertInstanceOf(Transcripts.Failed.class, t.state("mxc://s/bad"));
+        assertInstanceOf(Transcript.Failed.class, t.state("mxc://s/bad"));
     }
 
     @Test
@@ -96,11 +98,11 @@ class TranscriptsTest {
         });
         t.request("mxc://s/b", () -> CompletableFuture.completedFuture(dir.resolve("b.ogg")));
         await(t, "mxc://s/b");
-        assertEquals("whisper-cli falló", assertInstanceOf(Transcripts.Failed.class, t.state("mxc://s/b")).error());
+        assertEquals("whisper-cli falló", assertInstanceOf(Transcript.Failed.class, t.state("mxc://s/b")).error());
 
         t.request("mxc://s/b", () -> CompletableFuture.completedFuture(dir.resolve("b.ogg")));
         await(t, "mxc://s/b");
-        assertEquals("ahora sí", assertInstanceOf(Transcripts.Done.class, t.state("mxc://s/b")).text());
+        assertEquals("ahora sí", assertInstanceOf(Transcript.Done.class, t.state("mxc://s/b")).text());
     }
 
     /** The chat's update, the button and a draft can ask for the same note at once: it's transcribed once. */

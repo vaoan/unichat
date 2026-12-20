@@ -1,5 +1,7 @@
 package app.unichat.stt;
 
+import app.unichat.codec.OggOpus;
+
 import app.unichat.support.BundledTools;
 import app.unichat.support.Folders;
 import app.unichat.support.I18n;

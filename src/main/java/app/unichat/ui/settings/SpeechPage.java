@@ -1,11 +1,14 @@
 package app.unichat.ui.settings;
 
+import app.unichat.api.SpeechModel;
+
+import app.unichat.api.SpeechEngine;
+
+import app.unichat.api.Core;
+
 import app.unichat.ui.Labels;
 import app.unichat.settings.Settings;
 import app.unichat.support.I18n;
-import app.unichat.stt.SttSettings;
-import app.unichat.stt.Transcriber;
-import app.unichat.stt.WhisperModel;
 import javafx.scene.Node;
 import javafx.scene.control.Label;
 import javafx.scene.control.TextField;
@@ -28,13 +31,13 @@ final class SpeechPage {
         Label intro = Labels.help(I18n.t("settings.speech.intro"));
 
         Label modelState = Labels.help("");
-        Runnable refreshModel = () -> modelState.setText(SttSettings.model().isInstalled(Transcriber.modelsDir())
+        Runnable refreshModel = () -> modelState.setText(Core.speech().modelInstalled()
                 ? I18n.t("settings.speech.downloaded") : I18n.t("settings.speech.downloadsFirst"));
         refreshModel.run();
-        Node models = chips(I18n.t("settings.speech.model"), List.of(WhisperModel.values()),
-                m -> m == WhisperModel.BASE ? I18n.t("settings.speech.modelFast") : I18n.t("settings.speech.modelAccurate"),
-                SttSettings.model(), m -> {
-                    SttSettings.setModel(m);
+        Node models = chips(I18n.t("settings.speech.model"), List.of(SpeechModel.values()),
+                m -> m == SpeechModel.BASE ? I18n.t("settings.speech.modelFast") : I18n.t("settings.speech.modelAccurate"),
+                Core.speech().model(), m -> {
+                    Core.speech().setModel(m);
                     refreshModel.run();
                 });
         Node languages = chips(I18n.t("settings.speech.language"), List.of("auto", "es", "en", "pt"),
@@ -45,15 +48,15 @@ final class SpeechPage {
                     default -> I18n.t("settings.speech.langAuto");
                 }, s.sttLanguage(), s::setSttLanguage);
 
-        TextField command = new TextField(SttSettings.command());
+        TextField command = new TextField(Core.speech().command());
         command.setPromptText(I18n.t("settings.speech.commandExample"));
         command.setPrefColumnCount(16);
         command.setAccessibleText(I18n.t("settings.speech.ownCommand"));
         command.textProperty().addListener((o, a, b) -> s.setSttCommand(b.strip()));
-        Node engines = chips(I18n.t("settings.speech.how"), List.of(Transcriber.Engine.values()),
-                e -> e == Transcriber.Engine.WHISPER ? I18n.t("settings.speech.engineWhisper") : I18n.t("settings.speech.engineCommand"),
-                SttSettings.engine(), SttSettings::setEngine);
-        boolean bundled = Transcriber.whisperBinary() != null;
+        Node engines = chips(I18n.t("settings.speech.how"), List.of(SpeechEngine.values()),
+                e -> e == SpeechEngine.WHISPER ? I18n.t("settings.speech.engineWhisper") : I18n.t("settings.speech.engineCommand"),
+                Core.speech().engine(), Core.speech()::setEngine);
+        boolean bundled = Core.speech().whisperBundled();
         return page(I18n.t("settings.nav.speech"), intro,
                 group(I18n.t("settings.speech.groupEngine"), row(I18n.t("settings.speech.how"),
                         I18n.t(bundled ? "settings.speech.bundled" : "settings.speech.notBundled"), engines)),

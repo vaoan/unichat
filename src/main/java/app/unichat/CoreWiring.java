@@ -1,5 +1,9 @@
 package app.unichat;
 
+import app.unichat.stt.Transcripts;
+
+import app.unichat.stt.SttSettings;
+
 import app.unichat.api.Core;
 import app.unichat.cloak.CloakJob;
 import app.unichat.gif.GifProviders;
@@ -19,5 +23,7 @@ public final class CoreWiring {
         Core.use(LocalServer.BRIDGES);
         Core.use(LogFiles.ROLE);
         Core.use(GifProviders.ROLE);
+        Core.use(Transcripts.get());
+        Core.use(SttSettings.ROLE);
     }
 }

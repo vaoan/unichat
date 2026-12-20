@@ -11,6 +11,8 @@ public final class Core {
     private static volatile LocalBridges localBridges = LocalBridges.NONE;
     private static volatile AppLogs logs = AppLogs.NONE;
     private static volatile GifSearching gifs = GifSearching.NONE;
+    private static volatile Transcription transcription = Transcription.NONE;
+    private static volatile SpeechSettings speech = SpeechSettings.NONE;
 
     private Core() {}
 
@@ -37,4 +39,12 @@ public final class Core {
     public static GifSearching gifs() { return gifs; }
 
     public static void use(GifSearching g) { gifs = g; }
+
+    public static Transcription transcription() { return transcription; }
+
+    public static void use(Transcription t) { transcription = t; }
+
+    public static SpeechSettings speech() { return speech; }
+
+    public static void use(SpeechSettings s) { speech = s; }
 }

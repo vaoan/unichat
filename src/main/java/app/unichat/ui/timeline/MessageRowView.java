@@ -1,5 +1,9 @@
 package app.unichat.ui.timeline;
 
+import app.unichat.api.Transcript;
+
+import app.unichat.api.Core;
+
 import app.unichat.ui.A11yText;
 import app.unichat.ui.Formats;
 import app.unichat.ui.Icons;
@@ -14,7 +18,6 @@ import app.unichat.model.Message;
 import app.unichat.model.MessageStatus;
 import app.unichat.model.MessageType;
 import app.unichat.service.ChatService;
-import app.unichat.stt.Transcripts;
 import app.unichat.support.I18n;
 import javafx.application.Platform;
 import javafx.geometry.Pos;
@@ -124,7 +127,7 @@ final class MessageRowView {
 
     /** What a screen reader says for a message row. */
     String describe(Message m) {
-        String transcript = m.type() == MessageType.AUDIO && Transcripts.get().state(m.mediaUrl()) instanceof Transcripts.Done d ? d.text() : null;
+        String transcript = m.type() == MessageType.AUDIO && Core.transcription().state(m.mediaUrl()) instanceof Transcript.Done d ? d.text() : null;
         return A11yText.message(m, replied(m), transcript, ZoneId.systemDefault());
     }
 
