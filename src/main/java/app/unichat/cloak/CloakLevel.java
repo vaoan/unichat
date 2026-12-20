@@ -1,5 +1,7 @@
 package app.unichat.cloak;
 
+import app.unichat.api.ProtectionLevel;
+
 import java.util.List;
 
 /**
@@ -30,6 +32,12 @@ public enum CloakLevel {
     }
 
     public int steps() { return steps; }
+
+    /** The level the window chose. */
+    public static CloakLevel of(ProtectionLevel level) { return valueOf(level.name()); }
+
+    /** What the window calls this level. */
+    public ProtectionLevel level() { return ProtectionLevel.valueOf(name()); }
 
     /** The script's options for this level ({@code cloak.py}). */
     List<String> options() {

@@ -1,9 +1,9 @@
 package app.unichat.ui.timeline;
 
 import app.unichat.ui.FxWait;
-import app.unichat.cloak.CloakJob;
-import app.unichat.cloak.CloakLevel;
-import java.lang.reflect.InvocationTargetException;
+import app.unichat.api.ImageProtection;
+import app.unichat.api.Protection;
+import app.unichat.api.ProtectionLevel;
 import javafx.application.Platform;
 import javafx.embed.swing.SwingFXUtils;
 import javafx.scene.Node;
@@ -12,14 +12,16 @@ import javafx.scene.control.Labeled;
 import javafx.scene.layout.VBox;
 import javafx.scene.text.Text;
 import javafx.stage.Stage;
+import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.condition.EnabledIfSystemProperty;
 
-import java.lang.reflect.Proxy;
 import java.nio.file.Path;
 import java.util.List;
 import java.util.concurrent.CountDownLatch;
-import java.util.function.DoubleConsumer;
+import java.util.concurrent.CopyOnWriteArrayList;
+import java.util.concurrent.atomic.AtomicInteger;
+import java.util.function.Consumer;
 import javax.imageio.ImageIO;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
@@ -28,8 +30,8 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 /** The protection bar shows its texts whole, at the usual size and at 160 %. {@code -Dunichat.barShot=<prefix>} saves it. */
 @EnabledIfSystemProperty(named = "unichat.uiTests", matches = "true")
 class CloakBarUiTest {
-    @Test
-    void nothingIsCutAtAnyTextSize() throws Exception {
+    @BeforeAll
+    static void toolkit() throws InterruptedException {
         try {
             CountDownLatch started = new CountDownLatch(1);
             Platform.startup(started::countDown);
@@ -38,9 +40,11 @@ class CloakBarUiTest {
             // another UI test started the toolkit
         }
         Platform.setImplicitExit(false);
-        CloakJob job = runningJob();
-        assertTrue(job.start(Path.of("una foto de vacaciones.jpg"), Path.of("out.png"), CloakLevel.MEDIUM, p -> { }));
-        FxWait.until("protecting", () -> job.status().phase() == CloakJob.Phase.PROTECTING && job.status().fraction() > 0);
+    }
+
+    @Test
+    void nothingIsCutAtAnyTextSize() throws Exception {
+        Fake job = new Fake();
         // Linux's fonts are wider than the Mac's: "falta menos de un minuto" lost its end there, in CI only. A wide font
         // here shows it on any system.
         for (String font : List.of("System", "Monospaced")) for (double px : List.of(13.0, 21.0)) {
@@ -75,21 +79,42 @@ class CloakBarUiTest {
             assertTrue(FxWait.fx(() -> percent.snappedRightInset() >= 0.15 * percent.getFont().getSize()), "room after the number at " + px + "px");
             FxWait.onFx(() -> bar.getScene().getWindow().hide());
         }
-        job.cancel();
     }
 
-    /** A job whose protection reports 37 % and then waits to be cancelled; installing is instant. */
-    private static CloakJob runningJob() throws ClassNotFoundException, InstantiationException, NoSuchMethodException, IllegalAccessException, InvocationTargetException {
-        Class<?> runner = Class.forName("app.unichat.cloak.CloakJob$Runner");
-        Object fake = Proxy.newProxyInstance(runner.getClassLoader(), new Class<?>[] {runner}, (p, m, args) -> { // NOPMD: UseProperClassLoader, the proxy is made where its interface was loaded
-            if (m.getName().equals("protect")) {
-                ((DoubleConsumer) args[3]).accept(0.37);
-                new CountDownLatch(1).await(); // until cancelled (interrupted)
-            }
-            return null;
+    @Test
+    void itsCrossCancelsThroughTheRoleAndItLetsGoOnceOutOfTheWindow() throws Exception {
+        Fake job = new Fake();
+        Stage[] stage = new Stage[1];
+        CloakBar bar = FxWait.fx(() -> {
+            CloakBar b = new CloakBar(job);
+            stage[0] = new Stage();
+            stage[0].setScene(new Scene(new VBox(b), 600, 200));
+            stage[0].show();
+            return b;
         });
-        var c = CloakJob.class.getDeclaredConstructor(runner);
-        c.setAccessible(true); // NOPMD: AvoidAccessibilityAlteration, the test reaches a private part to check it
-        return c.newInstance(fake);
+        assertEquals(1, job.listeners.size(), "it listens while in a window");
+        FxWait.onFx(() -> ((javafx.scene.control.Button) bar.lookupAll(".button").iterator().next()).fire());
+        assertEquals(1, job.cancelled.get(), "the cross while protecting cancels");
+        FxWait.onFx(() -> stage[0].close());
+        FxWait.onFx(() -> ((VBox) bar.getParent()).getChildren().clear());
+        assertTrue(job.listeners.isEmpty(), "out of the window, it stops listening");
+    }
+
+    /** A protection at 37 %, started a minute ago, that records what the bar asks. */
+    private static final class Fake implements ImageProtection {
+        final List<Runnable> listeners = new CopyOnWriteArrayList<>();
+        final AtomicInteger cancelled = new AtomicInteger();
+        final Protection status = new Protection(Protection.Phase.PROTECTING, "una foto de vacaciones.jpg", ProtectionLevel.MEDIUM,
+                null, 0.37, System.currentTimeMillis() - 60_000, null);
+
+        @Override public Protection status() { return status; }
+        @Override public void addListener(Runnable l) { listeners.add(l); }
+        @Override public void removeListener(Runnable l) { listeners.remove(l); }
+        @Override public boolean start(Path in, Path out, ProtectionLevel level, Consumer<Path> onDone) { return false; }
+        @Override public void cancel() { cancelled.incrementAndGet(); }
+        @Override public void dismiss() { /* nothing finished */ }
+        @Override public boolean canInstall() { return true; }
+        @Override public boolean installed() { return true; }
+        @Override public long downloadMb() { return 0; }
     }
 }

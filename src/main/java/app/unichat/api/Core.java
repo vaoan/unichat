@@ -6,10 +6,15 @@ package app.unichat.api;
  */
 public final class Core {
     private static volatile AppUpdates updates = AppUpdates.NONE;
+    private static volatile ImageProtection protection = ImageProtection.NONE;
 
     private Core() {}
 
     public static AppUpdates updates() { return updates; }
 
     public static void use(AppUpdates u) { updates = u; }
+
+    public static ImageProtection protection() { return protection; }
+
+    public static void use(ImageProtection p) { protection = p; }
 }

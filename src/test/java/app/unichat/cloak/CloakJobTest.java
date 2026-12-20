@@ -1,5 +1,8 @@
 package app.unichat.cloak;
 
+import app.unichat.api.Protection;
+import app.unichat.api.ProtectionLevel;
+
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.condition.DisabledOnOs;
 import org.junit.jupiter.api.condition.OS;
@@ -37,19 +40,19 @@ class CloakJobTest {
 
     @Test
     void itInstallsThenProtectsThenHandsTheFileOver() throws Exception {
-        List<CloakJob.Phase> seen = new ArrayList<>();
+        List<Protection.Phase> seen = new ArrayList<>();
         CountDownLatch done = new CountDownLatch(1);
         AtomicReference<Path> sent = new AtomicReference<>();
         CloakJob job = new CloakJob(fake(null, null, null));
         job.addListener(() -> seen.add(job.status().phase()));
-        assertTrue(job.start(dir.resolve("foto.jpg"), dir.resolve("foto.png"), CloakLevel.MEDIUM, p -> {
+        assertTrue(job.start(dir.resolve("foto.jpg"), dir.resolve("foto.png"), ProtectionLevel.MEDIUM, p -> {
             sent.set(p);
             done.countDown();
         }));
         done.await();
         assertEquals(dir.resolve("foto.png"), sent.get());
-        assertEquals(CloakJob.Phase.DONE, job.status().phase());
-        assertTrue(seen.indexOf(CloakJob.Phase.INSTALLING) < seen.indexOf(CloakJob.Phase.PROTECTING));
+        assertEquals(Protection.Phase.DONE, job.status().phase());
+        assertTrue(seen.indexOf(Protection.Phase.INSTALLING) < seen.indexOf(Protection.Phase.PROTECTING));
         assertEquals("foto.jpg", job.status().file());
     }
 
@@ -59,17 +62,17 @@ class CloakJobTest {
         CountDownLatch stopped = new CountDownLatch(1);
         AtomicReference<Path> sent = new AtomicReference<>();
         CloakJob job = new CloakJob(fake(going, stopped, null));
-        assertTrue(job.start(dir.resolve("a.png"), dir.resolve("a-out.png"), CloakLevel.STRONG, sent::set));
+        assertTrue(job.start(dir.resolve("a.png"), dir.resolve("a-out.png"), ProtectionLevel.STRONG, sent::set));
         going.await();
-        assertFalse(job.start(dir.resolve("b.png"), dir.resolve("b-out.png"), CloakLevel.LIGHT, sent::set), "busy");
+        assertFalse(job.start(dir.resolve("b.png"), dir.resolve("b-out.png"), ProtectionLevel.LIGHT, sent::set), "busy");
         job.cancel();
-        assertEquals(CloakJob.Phase.CANCELLED, job.status().phase());
+        assertEquals(Protection.Phase.CANCELLED, job.status().phase());
         stopped.await(); // the run itself was stopped, not just the status changed
         assertNull(sent.get());
-        assertEquals(CloakJob.Phase.CANCELLED, job.status().phase(), "the stopped run doesn't overwrite it");
+        assertEquals(Protection.Phase.CANCELLED, job.status().phase(), "the stopped run doesn't overwrite it");
         job.dismiss();
-        assertEquals(CloakJob.Phase.IDLE, job.status().phase());
-        assertTrue(job.start(dir.resolve("b.png"), dir.resolve("b-out.png"), CloakLevel.LIGHT, sent::set), "free again");
+        assertEquals(Protection.Phase.IDLE, job.status().phase());
+        assertTrue(job.start(dir.resolve("b.png"), dir.resolve("b-out.png"), ProtectionLevel.LIGHT, sent::set), "free again");
     }
 
     /**
@@ -111,16 +114,16 @@ class CloakJobTest {
                 throw new InterruptedException(); // ends here: what finishing would do isn't this test's
             }
         });
-        assertTrue(job.start(dir.resolve("a.png"), dir.resolve("a-out.png"), CloakLevel.LIGHT, sent::set));
+        assertTrue(job.start(dir.resolve("a.png"), dir.resolve("a-out.png"), ProtectionLevel.LIGHT, sent::set));
         firstInstalling.await();
         job.cancel();
         job.dismiss();
-        assertTrue(job.start(dir.resolve("b.png"), dir.resolve("b-out.png"), CloakLevel.STRONG, sent::set));
+        assertTrue(job.start(dir.resolve("b.png"), dir.resolve("b-out.png"), ProtectionLevel.STRONG, sent::set));
         secondInstalling.await();
         letFirstGo.countDown();
         firstReported.await(); // the old thread reported its install and its progress: both calls returned
         assertEquals("b.png", job.status().file(), "the old job wrote over the new one's status");
-        assertEquals(CloakJob.Phase.INSTALLING, job.status().phase());
+        assertEquals(Protection.Phase.INSTALLING, job.status().phase());
         job.cancel();
         assertNull(sent.get());
     }
@@ -129,8 +132,8 @@ class CloakJobTest {
     void aFailureStaysWithItsReason() throws Exception {
         CloakJob job = new CloakJob(fake(null, null, new IOException("sin espacio")));
         CountDownLatch over = new CountDownLatch(1);
-        job.addListener(() -> { if (job.status().phase() == CloakJob.Phase.FAILED) over.countDown(); });
-        job.start(dir.resolve("a.png"), dir.resolve("o.png"), CloakLevel.LIGHT, p -> { });
+        job.addListener(() -> { if (job.status().phase() == Protection.Phase.FAILED) over.countDown(); });
+        job.start(dir.resolve("a.png"), dir.resolve("o.png"), ProtectionLevel.LIGHT, p -> { });
         over.await();
         assertEquals("sin espacio", job.status().error());
         assertFalse(job.status().busy());

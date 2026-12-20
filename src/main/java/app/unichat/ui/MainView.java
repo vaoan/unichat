@@ -201,7 +201,7 @@ public final class MainView extends StackPane {
         resting = app.unichat.ui.chats.RestBar.of(svc, listPane);
         olderChats = app.unichat.ui.chats.OlderChatsBar.of(svc);
         main.setTop(new javafx.scene.layout.VBox(connection, new AudioBar(audio, c -> openChat(c, true)), uploads, forwards, exploring,
-                resting, new CloakBar(app.unichat.cloak.CloakJob.get()), olderChats));
+                resting, new CloakBar(app.unichat.api.Core.protection()), olderChats));
 
         overlay.getStyleClass().add("overlay");
         overlay.setVisible(false);

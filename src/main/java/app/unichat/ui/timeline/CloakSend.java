@@ -1,8 +1,7 @@
 package app.unichat.ui.timeline;
 
-import app.unichat.cloak.CloakJob;
-import app.unichat.cloak.CloakLevel;
-import app.unichat.cloak.CloakTool;
+import app.unichat.api.Core;
+import app.unichat.api.ProtectionLevel;
 import app.unichat.service.ChatMessaging;
 import app.unichat.service.SendAs;
 import app.unichat.service.UploadQueue;
@@ -51,11 +50,11 @@ public final class CloakSend {
     /** Asks for the level, then the picture, for {@code chatId}; {@code after} runs once the sheet closes. */
     public void open(String chatId, Runnable after) {
         if (chatId == null) return;
-        if (!CloakTool.canInstall()) {
+        if (!Core.protection().canInstall()) {
             toast.accept(I18n.t("cloak.unsupported"));
             return;
         }
-        if (CloakJob.get().status().busy()) {
+        if (Core.protection().status().busy()) {
             toast.accept(I18n.t("cloak.busy"));
             return;
         }
@@ -64,8 +63,8 @@ public final class CloakSend {
         Label intro = wrapped(I18n.t("cloak.intro"));
         ToggleGroup levels = new ToggleGroup();
         VBox choices = new VBox(8);
-        CloakLevel chosen = chosenLevel();
-        for (CloakLevel l : CloakLevel.values()) {
+        ProtectionLevel chosen = chosenLevel();
+        for (ProtectionLevel l : ProtectionLevel.values()) {
             RadioButton r = new RadioButton(I18n.t("cloak.level." + l.name()));
             r.setToggleGroup(levels);
             r.setUserData(l);
@@ -76,7 +75,7 @@ public final class CloakSend {
             choices.getChildren().add(new VBox(2, r, help));
         }
         VBox card = new VBox(12, title, intro, choices);
-        if (!CloakTool.standard().isInstalled()) card.getChildren().add(wrapped(I18n.t("cloak.download", CloakTool.downloadMb())));
+        if (!Core.protection().installed()) card.getChildren().add(wrapped(I18n.t("cloak.download", Core.protection().downloadMb())));
         Button cancel = new Button(I18n.t("folders.dialog.cancel"));
         cancel.getStyleClass().add("secondary-button");
         cancel.setCancelButton(true);
@@ -87,7 +86,7 @@ public final class CloakSend {
         go.setMinWidth(Region.USE_PREF_SIZE);
         cancel.setMinWidth(Region.USE_PREF_SIZE);
         go.setOnAction(e -> {
-            CloakLevel level = (CloakLevel) levels.getSelectedToggle().getUserData();
+            ProtectionLevel level = (ProtectionLevel) levels.getSelectedToggle().getUserData();
             Settings.get().set(LEVEL_KEY, level.name());
             javafx.stage.Window w = go.getScene().getWindow();
             hide.run();
@@ -105,7 +104,7 @@ public final class CloakSend {
         Platform.runLater(() -> ((Node) levels.getSelectedToggle()).requestFocus());
     }
 
-    private void choosePicture(javafx.stage.Window w, String chatId, CloakLevel level) {
+    private void choosePicture(javafx.stage.Window w, String chatId, ProtectionLevel level) {
         FileChooser fc = new FileChooser();
         fc.setTitle(I18n.t("cloak.choose"));
         fc.getExtensionFilters().add(new FileChooser.ExtensionFilter(I18n.t("composer.attach.photos"),
@@ -113,7 +112,7 @@ public final class CloakSend {
         File f = fc.showOpenDialog(w);
         if (f == null) return;
         Path out = output(f.toPath());
-        boolean started = CloakJob.get().start(f.toPath(), out, level, done ->
+        boolean started = Core.protection().start(f.toPath(), out, level, done ->
                 UploadQueue.of(svc).addAll(List.of(new UploadQueue.Upload(chatId, done, null, SendAs.DOCUMENT))));
         if (!started) toast.accept(I18n.t("cloak.busy"));
     }
@@ -127,11 +126,11 @@ public final class CloakSend {
                 .resolve(base + ".png");
     }
 
-    private static CloakLevel chosenLevel() {
+    private static ProtectionLevel chosenLevel() {
         try {
-            return CloakLevel.valueOf(Settings.get().getString(LEVEL_KEY, CloakLevel.MEDIUM.name()));
+            return ProtectionLevel.valueOf(Settings.get().getString(LEVEL_KEY, ProtectionLevel.MEDIUM.name()));
         } catch (IllegalArgumentException e) {
-            return CloakLevel.MEDIUM;
+            return ProtectionLevel.MEDIUM;
         }
     }
 

@@ -75,6 +75,7 @@ public final class UnichatApp extends Application {
     public void start(Stage primary) {
         stage = primary;
         Core.use(UpdateChecker.get()); // the core's roles, before any window asks for them
+        Core.use(app.unichat.cloak.CloakJob.get());
         Recovery.watchUi(); // a window that stops answering starts Unichat again
         // A full disk stops messages with no other sign. Not for a snapshot: the screen it shows mustn't hang on this disk.
         if (System.getProperty("unichat.snapshot") == null) app.unichat.support.Storage.SHARED.watch(Settings.dataDir());

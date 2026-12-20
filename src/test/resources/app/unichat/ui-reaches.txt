@@ -1,7 +1,6 @@
 ui.AwayRelease -> cloud.Cloud
 ui.CloudShown -> cloud.Cloud
 ui.MainView -> autosave.AutoSave
-ui.MainView -> cloak.CloakJob
 ui.MainView -> cloud.Cloud
 ui.MainView -> cloud.Computer
 ui.MainView -> settings.Settings
@@ -138,11 +137,6 @@ ui.timeline.AiReplyButton -> assist.StylePrompt
 ui.timeline.AiReplyButton -> stt.Transcripts
 ui.timeline.CaptureSheet -> autosave.FileNames
 ui.timeline.CaptureSheet -> settings.Settings
-ui.timeline.CloakBar -> cloak.CloakJob
-ui.timeline.CloakBar -> cloak.CloakLevel
-ui.timeline.CloakSend -> cloak.CloakJob
-ui.timeline.CloakSend -> cloak.CloakLevel
-ui.timeline.CloakSend -> cloak.CloakTool
 ui.timeline.CloakSend -> settings.Settings
 ui.timeline.Composer -> settings.Settings
 ui.timeline.Composer -> voice.PcmSource
