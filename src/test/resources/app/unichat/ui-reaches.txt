@@ -20,12 +20,6 @@ ui.chats.SidePanel -> settings.Settings
 ui.desktop.DockIcon -> settings.Settings
 ui.desktop.Notifier -> cloud.Cloud
 ui.desktop.Notifier -> settings.Settings
-ui.emoji.GifGrid -> gif.Gif
-ui.emoji.GifGrid -> gif.GifFiles
-ui.emoji.GifGrid -> gif.GifProviders
-ui.emoji.GifGrid -> gif.GifSearch
-ui.emoji.GifGrid -> settings.Settings
-ui.emoji.MediaItems -> gif.GifFiles
 ui.emoji.StickerGrid -> settings.Settings
 ui.emoji.StickerSuggestions -> settings.Settings
 ui.login.AccountsPane -> cloud.Cloud
@@ -93,7 +87,6 @@ ui.settings.RecoverPane -> cloud.CloudAccount
 ui.settings.RecoverPane -> cloud.CloudVault
 ui.settings.RecoverPane -> cloud.VaultView
 ui.settings.RecoveryCodeSheet -> cloud.RecoveryCheck
-ui.settings.SettingsWindow -> gif.GifProviders
 ui.settings.SettingsWindow -> settings.Settings
 ui.settings.SpeechPage -> settings.Settings
 ui.settings.SpeechPage -> stt.SttSettings

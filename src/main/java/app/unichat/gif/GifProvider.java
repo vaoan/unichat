@@ -1,5 +1,7 @@
 package app.unichat.gif;
 
+import app.unichat.model.Gif;
+
 import java.io.IOException;
 import java.util.List;
 

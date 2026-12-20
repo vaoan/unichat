@@ -1,5 +1,7 @@
 package app.unichat.gif;
 
+import app.unichat.model.Gif;
+
 import com.sun.net.httpserver.HttpServer;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;

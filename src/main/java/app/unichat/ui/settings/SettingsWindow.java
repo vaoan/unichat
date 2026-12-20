@@ -1,5 +1,9 @@
 package app.unichat.ui.settings;
 
+import app.unichat.api.GifProviderInfo;
+
+import app.unichat.api.Core;
+
 import app.unichat.ui.Browser;
 import app.unichat.ui.Labels;
 import app.unichat.ui.MainView;
@@ -10,7 +14,6 @@ import app.unichat.ui.desktop.DockIcon;
 import app.unichat.ui.desktop.NativeBar;
 import app.unichat.ui.desktop.Notifier;
 import app.unichat.ui.login.AccountsPane;
-import app.unichat.gif.GifProviders;
 import app.unichat.service.ChatService;
 import app.unichat.settings.Settings;
 import app.unichat.support.I18n;
@@ -239,14 +242,14 @@ public final class SettingsWindow {
 
     /**
      * GIF search providers: each one on/off with the user's own free key. Only the search text goes to them.
-     * Adding a provider = an adapter + a line in GifProviders.
+     * Adding a provider = an adapter + a line in the core's GifProviders.
      */
     private static Node gifsPage() {
         Settings s = Settings.get();
         List<Node> groups = new java.util.ArrayList<>();
         Label intro = Labels.help(I18n.t("settings.gifs.intro"));
         groups.add(intro);
-        for (GifProviders.Known k : GifProviders.known()) {
+        for (GifProviderInfo k : Core.gifs().providers()) {
             String enabledKey = "gif." + k.id() + ".enabled";
             String keyKey = "gif." + k.id() + ".key";
             PasswordField key = new PasswordField();

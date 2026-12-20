@@ -1,5 +1,7 @@
 package app.unichat.gif;
 
+import app.unichat.model.Gif;
+
 import app.unichat.Present;
 import app.unichat.model.MediaLibrary;
 import com.sun.net.httpserver.HttpServer;
@@ -22,10 +24,10 @@ class GifFilesTest {
     @Test
     void savedGifKeepsAPreviewTheGridCanShow() {
         Gif g = new Gif("giphy", "1", "Gato", "https://m/200w.gif", "https://m/giphy.mp4", "https://m/giphy.gif", 480, 360);
-        MediaLibrary.Item i = GifFiles.item(g);
+        MediaLibrary.Item i = g.item();
         assertEquals("https://m/giphy.mp4", i.url());
         assertEquals("video/mp4", i.mime());
-        assertEquals("https://m/200w.gif", GifFiles.preview(i), "an mp4 can't be shown as an Image: keep the GIF preview");
+        assertEquals("https://m/200w.gif", app.unichat.model.Gif.preview(i), "an mp4 can't be shown as an Image: keep the GIF preview");
         assertEquals("Gato", Present.of(i.info()).path("title").asText());
     }
 

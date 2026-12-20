@@ -9,7 +9,6 @@ import app.unichat.support.I18n;
 import app.unichat.ui.FxWait;
 import javafx.application.Platform;
 import javafx.scene.Node;
-import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.condition.EnabledIfSystemProperty;
@@ -53,11 +52,6 @@ class CloakSendUiTest {
             // another UI test started the toolkit
         }
         Platform.setImplicitExit(false);
-    }
-
-    @AfterEach
-    void none() {
-        Core.use(ImageProtection.NONE);
     }
 
     private void open(ImageProtection p) throws InterruptedException {

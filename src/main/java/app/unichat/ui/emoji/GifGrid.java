@@ -1,20 +1,21 @@
 package app.unichat.ui.emoji;
 
+import app.unichat.model.Gif;
+
+import app.unichat.api.GifSearching;
+
+import app.unichat.api.Core;
+
 import app.unichat.ui.Labels;
 import app.unichat.ui.SearchFields;
 import app.unichat.ui.media.MediaTile;
 import app.unichat.ui.media.MediaLoading;
 import app.unichat.ui.media.MessageMedia;
-import app.unichat.gif.Gif;
-import app.unichat.gif.GifFiles;
-import app.unichat.gif.GifProviders;
-import app.unichat.gif.GifSearch;
 import app.unichat.model.Chat;
 import app.unichat.model.MediaLibrary;
 import app.unichat.model.RoomFeatures;
 import app.unichat.service.CantSend;
 import app.unichat.service.ChatService;
-import app.unichat.settings.Settings;
 import app.unichat.support.I18n;
 import javafx.animation.PauseTransition;
 import javafx.application.Platform;
@@ -89,7 +90,7 @@ public final class GifGrid extends VBox {
     /** Rebuilds for the open chat: notices, favourites/recents, then search results (or trending). */
     public void refresh() {
         String q0 = search.getText().strip();
-        String shownFor = q0 + "|" + accepts() + "|" + GifProviders.active(k -> Settings.get().getString(k)).size();
+        String shownFor = q0 + "|" + accepts() + "|" + Core.gifs().active();
         // Changing chats shouldn't search the web again or reload what's on screen.
         if (shownFor.equals(resultsFor) && System.currentTimeMillis() - resultsAt < RESULTS_LAST_MS) {
             refreshLibrary();
@@ -100,11 +101,11 @@ public final class GifGrid extends VBox {
         content.getChildren().clear();
         boolean accepted = accepts();
         if (!accepted) content.getChildren().add(Labels.help(I18n.t("gif.networkRefuses")));
-        GifSearch providers = new GifSearch(GifProviders.active(k -> Settings.get().getString(k)));
+        GifSearching providers = Core.gifs();
         String q = search.getText().strip();
         content.getChildren().add(libraryBox);
         refreshLibrary();
-        if (providers.isEmpty()) {
+        if (providers.active() == 0) {
             content.getChildren().add(Labels.help(I18n.t("gif.needProvider")));
             return;
         }
@@ -125,7 +126,7 @@ public final class GifGrid extends VBox {
                         Node tile = tile(new Image(g.previewUrl(), TILE_W * 2, 0, true, true, true),
                                 g.title().isBlank() ? "GIF" : g.title(), accepted, () -> sendFromProvider(g));
                         // Favourites keep the provider's address; sending one later downloads it again.
-                        LibraryMenu.attach(tile, library, GifFiles.item(g), accepted ? () -> sendFromProvider(g) : null, toast, svc);
+                        LibraryMenu.attach(tile, library, g.item(), accepted ? () -> sendFromProvider(g) : null, toast, svc);
                         grid.getChildren().add(tile);
                     }
                 }));
@@ -164,7 +165,7 @@ public final class GifGrid extends VBox {
 
     private Node libraryTile(MediaLibrary.Item i, String what, boolean accepted) {
         ImageView probe = new ImageView();
-        String preview = GifFiles.preview(i);
+        String preview = Gif.preview(i);
         // A provider's preview, through the media service too, so it's on disk from then on.
         MediaLibrary.Item shown = preview != null && preview.startsWith("http")
                 ? new MediaLibrary.Item(MediaLibrary.Kind.STICKER, preview, "image/gif", i.width(), i.height(), null) : i;
@@ -190,7 +191,7 @@ public final class GifGrid extends VBox {
 
     /** Downloads the provider's file (mp4 when available, smaller and accepted by every bridge) and sends it. */
     private void sendFromProvider(Gif g) {
-        MediaLibrary.Item item = GifFiles.item(g);
+        MediaLibrary.Item item = g.item();
         send(item, CompletableFuture.supplyAsync(() -> download(item.url(), "video/mp4".equals(item.mime()) ? ".mp4" : ".gif")));
     }
 
@@ -224,7 +225,7 @@ public final class GifGrid extends VBox {
 
     private static Path download(String url, String ext) {
         try {
-            return GifFiles.download(url, ext, GifFiles.TIMEOUT);
+            return Core.gifs().download(url, ext);
         } catch (Exception e) {
             throw new java.util.concurrent.CompletionException(e);
         }

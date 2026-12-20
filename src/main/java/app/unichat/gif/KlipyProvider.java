@@ -1,5 +1,7 @@
 package app.unichat.gif;
 
+import app.unichat.model.Gif;
+
 import com.fasterxml.jackson.databind.JsonNode;
 
 import java.io.IOException;

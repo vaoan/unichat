@@ -29,7 +29,6 @@ import app.unichat.ui.SessionAlerts;
 import app.unichat.ui.desktop.Notifier;
 import app.unichat.ui.Theme;
 import app.unichat.update.UpdateChecker;
-import app.unichat.api.Core;
 import edu.umd.cs.findbugs.annotations.SuppressFBWarnings;
 import javafx.application.Application;
 import javafx.application.Platform;
@@ -74,11 +73,7 @@ public final class UnichatApp extends Application {
     @Override
     public void start(Stage primary) {
         stage = primary;
-        Core.use(UpdateChecker.get()); // the core's roles, before any window asks for them
-        Core.use(app.unichat.cloak.CloakJob.get());
-        Core.use(app.unichat.server.TelegramKeys.ROLE);
-        Core.use(app.unichat.server.LocalServer.BRIDGES);
-        Core.use(app.unichat.server.LogFiles.ROLE);
+        CoreWiring.useTheRealCore(); // the core's roles, before any window asks for them
         Recovery.watchUi(); // a window that stops answering starts Unichat again
         // A full disk stops messages with no other sign. Not for a snapshot: the screen it shows mustn't hang on this disk.
         if (System.getProperty("unichat.snapshot") == null) app.unichat.support.Storage.SHARED.watch(Settings.dataDir());

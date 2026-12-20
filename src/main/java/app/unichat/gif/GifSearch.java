@@ -1,5 +1,7 @@
 package app.unichat.gif;
 
+import app.unichat.model.Gif;
+
 import java.util.ArrayList;
 import java.util.List;
 import java.util.concurrent.CompletableFuture;

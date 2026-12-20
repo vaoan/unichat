@@ -10,6 +10,7 @@ public final class Core {
     private static volatile TelegramApiKeys telegramKeys = TelegramApiKeys.NONE;
     private static volatile LocalBridges localBridges = LocalBridges.NONE;
     private static volatile AppLogs logs = AppLogs.NONE;
+    private static volatile GifSearching gifs = GifSearching.NONE;
 
     private Core() {}
 
@@ -32,4 +33,8 @@ public final class Core {
     public static AppLogs logs() { return logs; }
 
     public static void use(AppLogs l) { logs = l; }
+
+    public static GifSearching gifs() { return gifs; }
+
+    public static void use(GifSearching g) { gifs = g; }
 }

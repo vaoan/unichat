@@ -1,0 +1,23 @@
+package app.unichat;
+
+import app.unichat.api.Core;
+import app.unichat.cloak.CloakJob;
+import app.unichat.gif.GifProviders;
+import app.unichat.server.LocalServer;
+import app.unichat.server.LogFiles;
+import app.unichat.server.TelegramKeys;
+import app.unichat.update.UpdateChecker;
+
+/** Hands the window the core's real roles ({@link Core}): at startup, before any window; tests start from the same. */
+public final class CoreWiring {
+    private CoreWiring() {}
+
+    public static void useTheRealCore() {
+        Core.use(UpdateChecker.get());
+        Core.use(CloakJob.get());
+        Core.use(TelegramKeys.ROLE);
+        Core.use(LocalServer.BRIDGES);
+        Core.use(LogFiles.ROLE);
+        Core.use(GifProviders.ROLE);
+    }
+}

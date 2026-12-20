@@ -1,13 +1,9 @@
 package app.unichat.gif;
 
-import app.unichat.model.MediaLibrary;
 import app.unichat.settings.Settings;
 import app.unichat.support.BoundedBody;
 import app.unichat.support.Folders;
 import app.unichat.support.I18n;
-import com.fasterxml.jackson.databind.JsonNode;
-import com.fasterxml.jackson.databind.node.JsonNodeFactory;
-import com.fasterxml.jackson.databind.node.ObjectNode;
 import edu.umd.cs.findbugs.annotations.SuppressFBWarnings;
 
 import java.io.IOException;
@@ -22,7 +18,6 @@ import java.nio.file.StandardCopyOption;
 import java.time.Duration;
 import java.time.Instant;
 import java.util.stream.Stream;
-import org.jspecify.annotations.Nullable;
 
 /**
  * Turning a provider's GIF into something to send and keep: the library item (with the small GIF preview, since
@@ -36,21 +31,6 @@ public final class GifFiles {
 
     private GifFiles() {}
 
-    public static MediaLibrary.Item item(Gif g) {
-        String mp4 = g.mp4Url();
-        ObjectNode info = JsonNodeFactory.instance.objectNode().put("preview", g.previewUrl()).put("title", g.title());
-        return new MediaLibrary.Item(MediaLibrary.Kind.GIF, mp4 != null ? mp4 : g.gifUrl(), mp4 != null ? "video/mp4" : "image/gif",
-                g.width(), g.height(), info);
-    }
-
-    /** The image to show for a library GIF: its saved preview, else the file itself (null when there's neither). */
-    public static @Nullable String preview(MediaLibrary.Item i) {
-        JsonNode info = i.info();
-        String p = info == null ? null : HttpJson.text(info.path("preview"));
-        return p != null ? p : "video/mp4".equals(i.mime()) ? null : i.url();
-    }
-
-    /** Far above any GIF a provider serves (their mp4s are a few MB): only a stranger's endless file gets there. */
     public static final long MAX_BYTES = 20L * 1024 * 1024;
 
     /**

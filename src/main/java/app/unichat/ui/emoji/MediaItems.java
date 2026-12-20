@@ -39,7 +39,7 @@ public final class MediaItems {
 
     private static void add(java.util.Set<String> urls, MediaLibrary.Item i) {
         urls.add(i.url());
-        String preview = app.unichat.gif.GifFiles.preview(i);
+        String preview = app.unichat.model.Gif.preview(i);
         if (preview != null) urls.add(preview);
     }
 
