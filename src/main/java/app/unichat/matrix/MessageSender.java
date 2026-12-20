@@ -1,5 +1,6 @@
 package app.unichat.matrix;
 
+
 import app.unichat.bridge.BridgePorts;
 import app.unichat.model.VoiceNote;
 import com.fasterxml.jackson.databind.node.ArrayNode;
@@ -488,7 +489,7 @@ final class MessageSender {
     private static Path gifAsMp4(Path file, Network network) {
         try {
             if (ImageHeaders.isMp4(file)) return file;
-            return app.unichat.video.VideoTranscoder.toGifMp4(file, p -> { });
+            return app.unichat.codec.VideoTranscoder.toGifMp4(file, p -> { });
         } catch (IOException e) {
             System.err.println("GIF to MP4 for " + network.displayName() + " failed (" + e.getClass().getSimpleName() + ": " + e.getMessage() + ")");
             throw new CompletionException(new app.unichat.service.CantSend(I18n.t("gif.cantMakeMp4", network.displayName()), e));

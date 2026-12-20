@@ -1,5 +1,7 @@
 package app.unichat.video;
 
+import app.unichat.codec.VideoTranscoder;
+
 import app.unichat.codec.Ffmpeg;
 
 

@@ -1,24 +1,20 @@
 package app.unichat.ui.timeline;
 
+import app.unichat.api.Recording;
+
+import app.unichat.api.Core;
+
 import app.unichat.ui.Icons;
 import app.unichat.ui.WorkingLine;
 import app.unichat.model.VoiceNote;
 import app.unichat.service.ChatService;
-import app.unichat.settings.Settings;
 import app.unichat.support.I18n;
-import app.unichat.voice.Microphone;
-import app.unichat.voice.PcmSource;
-import app.unichat.voice.VoiceEnhancer;
-import app.unichat.voice.VoiceRecorder;
 import javafx.application.Platform;
 import javafx.scene.Node;
 import javafx.scene.control.Button;
 import org.jspecify.annotations.Nullable;
 
 import java.nio.file.Files;
-import java.nio.file.Path;
-import java.util.UUID;
-import java.util.concurrent.Callable;
 import java.util.function.Consumer;
 
 /**
@@ -55,9 +51,8 @@ final class VoiceRecording {
     /** "Preparing the voice note… 3 s": cleaning it up takes seconds, and before it's sent nothing else shows. */
     private final WorkingLine preparing = new WorkingLine();
     private @Nullable VoiceBar voiceBar;
-    private @Nullable VoiceRecorder recorder;
+    private @Nullable Recording recorder;
     private Runnable beforeRecording = () -> { };
-    private Callable<PcmSource> microphone = Microphone::open;
 
     VoiceRecording(ChatService svc, Consumer<String> onError, Box box) {
         this.svc = svc;
@@ -79,8 +74,6 @@ final class VoiceRecording {
     /** Runs before a recording starts: what's playing shouldn't end up in it. */
     void setBeforeRecording(Runnable r) { beforeRecording = r; }
 
-    void setMicrophone(Callable<PcmSource> source) { microphone = source; }
-
     /** The chat changes under it: what was being recorded goes, and {@code message} says so. */
     void discardIfRecording(String message) {
         if (recorder != null) discard(message);
@@ -92,9 +85,7 @@ final class VoiceRecording {
         // Opening it can wait for the system's permission question.
         Thread.ofPlatform().daemon().name("open-microphone").start(() -> {
             try {
-                PcmSource source = microphone.call();
-                Path file = Settings.get().cacheDir().resolve("media").resolve("voice-" + UUID.randomUUID() + ".ogg");
-                VoiceRecorder r = new VoiceRecorder(source, file);
+                Recording r = Core.voice().record();
                 Platform.runLater(() -> show(r));
             } catch (Exception e) {
                 Platform.runLater(() -> {
@@ -105,7 +96,7 @@ final class VoiceRecording {
         });
     }
 
-    private void show(VoiceRecorder r) {
+    private void show(Recording r) {
         recorder = r;
         mic.setDisable(false);
         VoiceBar bar = new VoiceBar(r, () -> discard(null), this::send, this::discard);
@@ -115,8 +106,8 @@ final class VoiceRecording {
         bar.focusSend();
     }
 
-    private @Nullable VoiceRecorder end() {
-        VoiceRecorder r = recorder;
+    private @Nullable Recording end() {
+        Recording r = recorder;
         recorder = null;
         if (voiceBar != null) box.showInstead(null);
         voiceBar = null;
@@ -124,7 +115,7 @@ final class VoiceRecording {
     }
 
     private void discard(@Nullable String message) {
-        VoiceRecorder r = end();
+        Recording r = end();
         if (r == null) return;
         Thread.ofPlatform().daemon().name("voice-discard").start(() -> {
             try {
@@ -138,7 +129,7 @@ final class VoiceRecording {
     }
 
     private void send() {
-        VoiceRecorder r = end();
+        Recording r = end();
         if (r == null) return;
         String toChat = java.util.Objects.requireNonNull(box.chatId(), "a chat changed or closed discards its recording first");
         String reply = box.replyId();
@@ -155,7 +146,7 @@ final class VoiceRecording {
                     return;
                 }
                 boolean[] told = {false};
-                VoiceNote improved = VoiceEnhancer.improve(note, r.raw(), r.rate(), done -> {
+                VoiceNote improved = r.improve(note, done -> {
                     if (told[0]) return;
                     told[0] = true;
                     Platform.runLater(() -> onError.accept(I18n.t("composer.installingEnhancer")));

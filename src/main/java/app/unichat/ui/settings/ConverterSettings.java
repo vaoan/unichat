@@ -1,5 +1,9 @@
 package app.unichat.ui.settings;
 
+import app.unichat.api.GifConversion;
+
+import app.unichat.api.Core;
+
 import app.unichat.ui.Formats;
 import app.unichat.ui.Icons;
 import app.unichat.ui.Labels;
@@ -97,18 +101,18 @@ final class ConverterSettings {
                             refresh.run();
                         })),
                 row(I18n.t("settings.converter.gifs"), I18n.t("settings.converter.gifsHelp"),
-                        toggle(app.unichat.video.GifVideos.on(), app.unichat.video.GifVideos::setOn)),
+                        toggle(Core.gifConversion().on(), Core.gifConversion()::setOn)),
                 row(I18n.t("settings.converter.gifLongest"), I18n.t("settings.converter.gifLongestHelp"),
-                        SettingsForm.chips(I18n.t("settings.converter.gifLongest"), app.unichat.video.GifVideos.LONGEST_CHOICES,
-                                s -> s == app.unichat.video.GifVideos.NO_LIMIT ? I18n.t("settings.converter.noLimit") : I18n.t("settings.converter.seconds", s),
-                                app.unichat.video.GifVideos.longestSeconds(),
-                                app.unichat.video.GifVideos::setLongestSeconds)),
+                        SettingsForm.chips(I18n.t("settings.converter.gifLongest"), GifConversion.LONGEST_CHOICES,
+                                s -> s == GifConversion.NO_LIMIT ? I18n.t("settings.converter.noLimit") : I18n.t("settings.converter.seconds", s),
+                                Core.gifConversion().longestSeconds(),
+                                Core.gifConversion()::setLongestSeconds)),
                 row(I18n.t("settings.converter.gifMb"), I18n.t("settings.converter.gifMbHelp"),
-                        SettingsForm.chips(I18n.t("settings.converter.gifMb"), app.unichat.video.GifVideos.MB_CHOICES,
-                                mb -> mb + " MB", app.unichat.video.GifVideos.maxMb(), app.unichat.video.GifVideos::setMaxMb)),
+                        SettingsForm.chips(I18n.t("settings.converter.gifMb"), GifConversion.MB_CHOICES,
+                                mb -> mb + " MB", Core.gifConversion().maxMb(), Core.gifConversion()::setMaxMb)),
                 row(I18n.t("settings.converter.gifSide"), I18n.t("settings.converter.gifSideHelp"),
-                        SettingsForm.chips(I18n.t("settings.converter.gifSide"), app.unichat.video.GifVideos.SIDE_CHOICES,
+                        SettingsForm.chips(I18n.t("settings.converter.gifSide"), GifConversion.SIDE_CHOICES,
                                 px -> px + " px",
-                                app.unichat.video.GifVideos.largestSide(), app.unichat.video.GifVideos::setLargestSide)));
+                                Core.gifConversion().largestSide(), Core.gifConversion()::setLargestSide)));
     }
 }

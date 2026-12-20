@@ -4,7 +4,7 @@ import app.unichat.support.I18n;
 import app.unichat.support.MarkOfTheWeb;
 import app.unichat.codec.Ffmpeg;
 import app.unichat.video.GalleryDl;
-import app.unichat.video.VideoTranscoder;
+import app.unichat.codec.VideoTranscoder;
 import app.unichat.video.YtDlp;
 import instatray.core.Cookies;
 import instatray.core.Fetch;

@@ -13,6 +13,8 @@ public final class Core {
     private static volatile GifSearching gifs = GifSearching.NONE;
     private static volatile Transcription transcription = Transcription.NONE;
     private static volatile SpeechSettings speech = SpeechSettings.NONE;
+    private static volatile VoiceNotes voice = VoiceNotes.NONE;
+    private static volatile GifConversion gifConversion = GifConversion.NONE;
 
     private Core() {}
 
@@ -47,4 +49,12 @@ public final class Core {
     public static SpeechSettings speech() { return speech; }
 
     public static void use(SpeechSettings s) { speech = s; }
+
+    public static VoiceNotes voice() { return voice; }
+
+    public static void use(VoiceNotes v) { voice = v; }
+
+    public static GifConversion gifConversion() { return gifConversion; }
+
+    public static void use(GifConversion g) { gifConversion = g; }
 }

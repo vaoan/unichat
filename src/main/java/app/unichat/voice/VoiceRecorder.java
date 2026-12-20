@@ -1,5 +1,9 @@
 package app.unichat.voice;
 
+import java.util.function.DoubleConsumer;
+
+import app.unichat.api.Recording;
+
 import app.unichat.model.VoiceNote;
 
 import java.io.IOException;
@@ -8,7 +12,7 @@ import java.nio.file.Path;
 import org.jspecify.annotations.Nullable;
 
 /** One recording: reads and encodes on its own thread until it's stopped, cancelled or reaches its limit. */
-public final class VoiceRecorder {
+public final class VoiceRecorder implements Recording {
     /** A limit, so one left running by mistake doesn't go on for ever. */
     static final long MAX_MS = 15 * 60_000;
     private static final int READ_SAMPLES_PER_SECOND_DIVISOR = 25;
@@ -41,8 +45,10 @@ public final class VoiceRecorder {
         thread.setDaemon(true);
     }
 
+    @Override
     public void start() { thread.start(); }
 
+    @Override
     public long durationMs() { return durationMs; }
 
     /** The recording before encoding (16-bit mono at {@link #rate}); gone after {@link #deleteRaw}. */
@@ -50,20 +56,24 @@ public final class VoiceRecorder {
 
     public int rate() { return source.rate(); }
 
+    @Override
     public void deleteRaw() throws IOException {
         rawOut.close();
         Files.deleteIfExists(raw);
     }
 
     /** Loudness right now, 0..1. */
+    @Override
     public double level() { return level; }
 
+    @Override
     public boolean anySound() { return anySound; }
 
     /** The recording stopped by itself: the limit, or the source ended. */
     public boolean ended() { return !thread.isAlive() && thread.getState() != Thread.State.NEW; }
 
     /** Ends it and writes the file. Blocking, briefly. */
+    @Override
     public VoiceNote stop() throws IOException, InterruptedException {
         join();
         rawOut.close();
@@ -72,6 +82,7 @@ public final class VoiceRecorder {
     }
 
     /** Ends it and leaves nothing behind. */
+    @Override
     public void cancel() throws IOException, InterruptedException {
         join();
         encoder.close();
@@ -107,5 +118,10 @@ public final class VoiceRecorder {
         } catch (IOException e) {
             failure = e;
         }
+    }
+
+    @Override
+    public VoiceNote improve(VoiceNote note, DoubleConsumer installing, Runnable failed) throws InterruptedException {
+        return VoiceEnhancer.improve(note, raw(), rate(), installing, failed);
     }
 }

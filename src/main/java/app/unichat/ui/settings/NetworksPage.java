@@ -9,7 +9,6 @@ import app.unichat.api.Core;
 import app.unichat.service.StickerMode;
 import app.unichat.settings.Settings;
 import app.unichat.support.I18n;
-import app.unichat.voice.VoiceEnhancer;
 import javafx.scene.Node;
 import javafx.scene.control.Button;
 import javafx.scene.control.Label;
@@ -66,7 +65,7 @@ final class NetworksPage {
                                 autoSaveFolder(svc, toast))),
                 group(I18n.t("settings.networks.groupVoice"),
                         row(I18n.t("settings.networks.enhance"), I18n.t("settings.networks.enhanceHelp"),
-                                toggle(VoiceEnhancer.enabled(), VoiceEnhancer::setEnabled))),
+                                toggle(Core.voice().enhancerOn(), Core.voice()::setEnhancerOn))),
                 ConverterSettings.section(),
                 heading(I18n.t("settings.networks.perNetwork")),
                 group("Discord",

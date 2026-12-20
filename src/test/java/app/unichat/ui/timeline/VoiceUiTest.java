@@ -1,5 +1,9 @@
 package app.unichat.ui.timeline;
 
+import app.unichat.voice.Recordings;
+
+import app.unichat.api.Core;
+
 import app.unichat.support.PathParts;
 import app.unichat.ui.FxWait;
 import app.unichat.ui.Theme;
@@ -106,9 +110,9 @@ class VoiceUiTest {
     void open() throws Exception {
         app.unichat.voice.VoiceEnhancer.setEnabled(false); // its own test covers it; nothing to download here
         svc = new MockChatService();
+        Core.use(new Recordings(Mic::new));
         FxWait.onFx(() -> {
             composer = new Composer(svc, toasts::add);
-            composer.setMicrophone(Mic::new);
             stage = new Stage();
             Scene scene = new Scene(composer, 700, 120);
             Theme.register(scene);
@@ -246,7 +250,7 @@ class VoiceUiTest {
     @Test
     void noMicSaysSo() throws Exception {
         FxWait.onFx(() -> {
-            composer.setMicrophone(() -> { throw new IOException("No se encontró un micrófono disponible"); });
+            Core.use(new Recordings(() -> { throw new IOException("No se encontró un micrófono disponible"); }));
             ((Button) mic()).fire();
         });
         await(() -> toasts.contains("No se encontró un micrófono disponible"), "says so");

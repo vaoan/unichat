@@ -77,4 +77,43 @@ class RolesNoneTest {
         assertEquals("1.5.0", new Release("v1.5.0", "u").shown());
         assertEquals("1.5.0", new Release("1.5.0", "u").shown());
     }
+
+    @Test
+    void noTranscriptsNoSpeechSettings() throws Exception {
+        Transcription t = Transcription.NONE;
+        assertNull(t.state("demo://a.ogg"));
+        assertNull(t.state(null));
+        t.request("demo://a.ogg", () -> { throw new AssertionError("never fetched"); });
+        t.requestAhead("demo://a.ogg", () -> { throw new AssertionError("never fetched"); });
+        assertNull(t.await("demo://a.ogg", () -> { throw new AssertionError("never fetched"); }, Duration.ofMillis(1)));
+        t.addListener(() -> { });
+        t.removeListener(() -> { });
+        SpeechSettings s = SpeechSettings.NONE;
+        assertEquals(SpeechEngine.WHISPER, s.engine());
+        assertEquals(SpeechModel.SMALL, s.model());
+        assertFalse(s.modelInstalled());
+        assertFalse(s.whisperBundled());
+        assertEquals("", s.command());
+        s.setEngine(SpeechEngine.CUSTOM);
+        s.setModel(SpeechModel.BASE);
+        assertEquals(SpeechEngine.WHISPER, s.engine(), "kept nowhere");
+    }
+
+    @Test
+    void noMicrophoneSaysSoAndNoGifIsConverted() {
+        assertThrows(IOException.class, VoiceNotes.NONE::record);
+        assertFalse(VoiceNotes.NONE.enhancerOn());
+        VoiceNotes.NONE.setEnhancerOn(true);
+        GifConversion g = GifConversion.NONE;
+        assertFalse(g.on());
+        assertEquals(GifConversion.NO_LIMIT, g.longestSeconds());
+        assertEquals(10, g.maxMb());
+        assertEquals(720, g.largestSide());
+        g.setOn(true);
+        g.setLongestSeconds(10);
+        g.setMaxMb(8);
+        g.setLargestSide(320);
+        assertFalse(g.on(), "kept nowhere");
+        assertFalse(g.is(new app.unichat.model.Message("m", "c", "s", null, false, java.time.Instant.EPOCH)));
+    }
 }

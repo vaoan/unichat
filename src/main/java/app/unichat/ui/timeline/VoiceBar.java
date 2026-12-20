@@ -1,11 +1,12 @@
 package app.unichat.ui.timeline;
 
+import app.unichat.api.Recording;
+
 import app.unichat.ui.Showing;
 import app.unichat.ui.Formats;
 import app.unichat.ui.Icons;
 import app.unichat.support.I18n;
 import app.unichat.support.Os;
-import app.unichat.voice.VoiceRecorder;
 import javafx.animation.KeyFrame;
 import javafx.animation.Timeline;
 import javafx.geometry.Pos;
@@ -26,7 +27,7 @@ final class VoiceBar extends HBox {
     /** Pure silence this long means the system is giving us nothing, not a quiet room. */
     private static final long SILENT_MS = 2_500;
 
-    private final VoiceRecorder recorder;
+    private final Recording recorder;
     private final Timeline ticks;
     private final Label time = new Label("0:00");
     private final ProgressBar level = new ProgressBar(0);
@@ -35,7 +36,7 @@ final class VoiceBar extends HBox {
     /**
      * @param onNoSound the recording was discarded for bringing no sound; gets what to tell the person
      */
-    VoiceBar(VoiceRecorder recorder, Runnable onDiscard, Runnable onSend, Consumer<String> onNoSound) {
+    VoiceBar(Recording recorder, Runnable onDiscard, Runnable onSend, Consumer<String> onNoSound) {
         super(8);
         this.recorder = recorder;
         this.onNoSound = onNoSound;

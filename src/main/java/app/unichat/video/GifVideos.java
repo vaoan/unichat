@@ -1,5 +1,7 @@
 package app.unichat.video;
 
+import app.unichat.api.GifConversion;
+
 import app.unichat.codec.AnimatedWebp;
 import app.unichat.codec.WebmStickers;
 import app.unichat.codec.Ffmpeg;
@@ -21,6 +23,19 @@ import java.util.List;
  * made from the MP4 (playing by itself, every colour, a fraction of a GIF's weight); saved, it stays the MP4.
  */
 public final class GifVideos {
+    /** These choices as the window asks for them. */
+    public static final GifConversion ROLE = new GifConversion() {
+        @Override public boolean on() { return GifVideos.on(); }
+        @Override public void setOn(boolean on) { GifVideos.setOn(on); }
+        @Override public int longestSeconds() { return GifVideos.longestSeconds(); }
+        @Override public void setLongestSeconds(int s) { GifVideos.setLongestSeconds(s); }
+        @Override public int maxMb() { return GifVideos.maxMb(); }
+        @Override public void setMaxMb(int mb) { GifVideos.setMaxMb(mb); }
+        @Override public int largestSide() { return GifVideos.largestSide(); }
+        @Override public void setLargestSide(int px) { GifVideos.setLargestSide(px); }
+        @Override public boolean is(Message m) { return GifVideos.is(m); }
+    };
+
     private GifVideos() {}
 
     /** A GIF that came as a video (not a sticker, which goes its own way; not a real GIF, which needs nothing). */
@@ -57,7 +72,7 @@ public final class GifVideos {
     }
 
     /** {@link #longestSeconds} when any length goes, as Telegram has it. */
-    public static final int NO_LIMIT = 0;
+    public static final int NO_LIMIT = GifConversion.NO_LIMIT;
 
     /** The bridge says it has sound ({@code fi.mau.no_audio} false): a picture would drop it. The file is asked too ({@link #toWebp}). */
     private static boolean saysSound(Message m) {
@@ -75,9 +90,9 @@ public final class GifVideos {
 
     private static final String KEY = "video.gifVideosAsGif";
     // Ajustes → Redes' choices: the longest one made a picture, the most a forwarded one may weigh, its largest side.
-    public static final List<Integer> LONGEST_CHOICES = List.of(NO_LIMIT, 10, 15, 30);
-    public static final List<Integer> MB_CHOICES = List.of(8, 10, 25, 50);
-    public static final List<Integer> SIDE_CHOICES = List.of(320, 480, 640, 720);
+    public static final List<Integer> LONGEST_CHOICES = GifConversion.LONGEST_CHOICES;
+    public static final List<Integer> MB_CHOICES = GifConversion.MB_CHOICES;
+    public static final List<Integer> SIDE_CHOICES = GifConversion.SIDE_CHOICES;
 
     private static final String LONGEST_KEY = "video.gifLongestSeconds";
     private static final String MB_KEY = "video.gifMaxMb";

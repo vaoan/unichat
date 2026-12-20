@@ -7,8 +7,6 @@ import app.unichat.ui.chats.SidePanel;
 import app.unichat.ui.emoji.EmojiPicker;
 import app.unichat.model.Chat;
 import app.unichat.support.I18n;
-import app.unichat.voice.PcmSource;
-import java.util.concurrent.Callable;
 import app.unichat.model.Message;
 import app.unichat.service.ChatService;
 import app.unichat.settings.Settings;
@@ -293,8 +291,6 @@ public final class Composer extends VBox {
 
     /** Runs before a recording starts: what's playing shouldn't end up in it. */
     void setBeforeRecording(Runnable r) { voice.setBeforeRecording(r); }
-
-    void setMicrophone(Callable<PcmSource> source) { voice.setMicrophone(source); }
 
     /** Tests: a stand-in for the AI program. */
     void useAiWriter(java.util.function.Supplier<AiReplyButton.Writer> writers) { ai.useAiWriter(writers); }

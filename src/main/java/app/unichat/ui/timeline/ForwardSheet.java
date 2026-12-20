@@ -1,5 +1,7 @@
 package app.unichat.ui.timeline;
 
+import app.unichat.api.Core;
+
 import app.unichat.model.Chat;
 import app.unichat.model.Message;
 import app.unichat.service.ChatService;
@@ -107,9 +109,9 @@ public final class ForwardSheet {
         /** The first of {@code messages} (of {@code from}) is the one whose line is shown. */
         Saying(List<Message> messages, Chat from) {
             Message first = messages.getFirst();
-            gifs.setSelected(app.unichat.video.GifVideos.on());
+            gifs.setSelected(Core.gifConversion().on());
             gifs.setWrapText(true);
-            app.unichat.ui.Nodes.show(gifs, messages.stream().anyMatch(app.unichat.video.GifVideos::is));
+            app.unichat.ui.Nodes.show(gifs, messages.stream().anyMatch(Core.gifConversion()::is));
             ForwardNote saved = ForwardNote.saved();
             who.setSelected(saved.who());
             where.setSelected(saved.where());

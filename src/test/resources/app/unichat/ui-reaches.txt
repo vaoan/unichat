@@ -49,7 +49,6 @@ ui.media.MediaOpening -> autosave.LinkVideo
 ui.media.MediaSaver -> autosave.FileNames
 ui.media.PictureShapes -> settings.Settings
 ui.media.VideoControls -> autosave.FileNames
-ui.media.VideoViewer -> video.VideoTranscoder
 ui.settings.AboutPage -> settings.Settings
 ui.settings.AiReplyPage -> assist.AiEngine
 ui.settings.AiReplyPage -> assist.AiSettings
@@ -67,7 +66,6 @@ ui.settings.CloudTexts -> cloud.Cloud
 ui.settings.CloudTexts -> cloud.VaultView
 ui.settings.ComputerNameRow -> cloud.Cloud
 ui.settings.ComputerNameRow -> cloud.CloudVault
-ui.settings.ConverterSettings -> video.GifVideos
 ui.settings.KeyChangeFlow -> cloud.Cloud
 ui.settings.KeyChangeFlow -> cloud.CloudVault
 ui.settings.KeyChangeFlow -> cloud.VaultView
@@ -76,7 +74,6 @@ ui.settings.LastLearnedBox -> assist.WritingStyle
 ui.settings.NetworksPage -> autosave.AutoSave
 ui.settings.NetworksPage -> autosave.SaveFolders
 ui.settings.NetworksPage -> settings.Settings
-ui.settings.NetworksPage -> voice.VoiceEnhancer
 ui.settings.PasskeyProbeRow -> cloud.PasskeyPage
 ui.settings.PasskeyProbeRow -> cloud.PasskeyProbe
 ui.settings.PrivacyPage -> settings.Settings
@@ -108,7 +105,6 @@ ui.timeline.CaptureSheet -> autosave.FileNames
 ui.timeline.CaptureSheet -> settings.Settings
 ui.timeline.CloakSend -> settings.Settings
 ui.timeline.Composer -> settings.Settings
-ui.timeline.Composer -> voice.PcmSource
 ui.timeline.ComposerAi -> assist.AiSettings
 ui.timeline.ComposerAi -> assist.DraftCorrections
 ui.timeline.ComposerAi -> assist.FixPrompt
@@ -121,7 +117,6 @@ ui.timeline.ComposerAi -> assist.WritingStyle
 ui.timeline.Correction -> assist.FixPrompt
 ui.timeline.Correction -> assist.WritingStyle
 ui.timeline.ForwardNote -> settings.Settings
-ui.timeline.ForwardSheet -> video.GifVideos
 ui.timeline.KeptRowView -> autosave.KeptLine
 ui.timeline.KeptRowView -> autosave.SavedText
 ui.timeline.KeptTexts -> autosave.KeptLine
@@ -142,9 +137,3 @@ ui.timeline.ThreadPane -> autosave.SavedText
 ui.timeline.ThreadPane -> settings.Settings
 ui.timeline.ThreadRows -> autosave.KeptLine
 ui.timeline.ThreadRows -> autosave.SavedText
-ui.timeline.VoiceBar -> voice.VoiceRecorder
-ui.timeline.VoiceRecording -> settings.Settings
-ui.timeline.VoiceRecording -> voice.Microphone
-ui.timeline.VoiceRecording -> voice.PcmSource
-ui.timeline.VoiceRecording -> voice.VoiceEnhancer
-ui.timeline.VoiceRecording -> voice.VoiceRecorder

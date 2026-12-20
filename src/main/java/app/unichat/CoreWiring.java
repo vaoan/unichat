@@ -1,5 +1,9 @@
 package app.unichat;
 
+import app.unichat.voice.Recordings;
+
+import app.unichat.video.GifVideos;
+
 import app.unichat.stt.Transcripts;
 
 import app.unichat.stt.SttSettings;
@@ -25,5 +29,7 @@ public final class CoreWiring {
         Core.use(GifProviders.ROLE);
         Core.use(Transcripts.get());
         Core.use(SttSettings.ROLE);
+        Core.use(Recordings.ROLE);
+        Core.use(GifVideos.ROLE);
     }
 }
