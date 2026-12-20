@@ -36,7 +36,7 @@ public final class MediaLoading {
                     : I18n.t("media.loadingPercent", Math.round(latest[0] * 100)));
         });
         CompletableFuture<?> loading = load.apply(p -> {
-            latest[0] = Math.max(0, Math.min(1, p));
+            latest[0] = Math.max(latest[0], Math.max(0, Math.min(1, p))); // never back, whoever tells it
             redraw.request();
         });
         if (loading.isDone() && !loading.isCompletedExceptionally()) return; // already here: no ring at all

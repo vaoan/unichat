@@ -158,7 +158,7 @@ class AnimatedImageTest {
             @Override public BufferedImage read(int i) throws IOException { throw new java.io.EOFException(); }
             @Override public void close() { /* the fake ignores it */ }
         };
-        AnimatedImage.RawFrames frames = AnimatedImage.composeWebp(still, 64, 64, failing);
+        AnimatedImage.RawFrames frames = AnimatedImage.composeWebp(still, 64, 64, failing, p -> { });
         assertEquals(1, frames.images().size(), "libwebp read it");
         assertEquals(32, frames.images().getFirst().getWidth());
     }

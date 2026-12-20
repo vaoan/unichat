@@ -348,6 +348,30 @@ class VideoUiTest {
         return m;
     }
 
+    /** A chat's video sticker only span, whatever had arrived: it fills like any other sticker, and a broken one is a file. */
+    @Test
+    void aVideoStickerInTheChatSaysHowMuchOfItIsHere() throws Exception {
+        CompletableFuture<Path> coming = new CompletableFuture<>();
+        MediaSource source = new MediaSource() {
+            @Override public CompletableFuture<Path> media(@Nullable String url, int w, int h) { return coming; }
+            @Override public CompletableFuture<Path> media(@Nullable String url, int w, int h, java.util.function.DoubleConsumer p) {
+                p.accept(0.5);
+                return coming;
+            }
+        };
+        StackPane root = fx(StackPane::new);
+        Stage stage = window(root);
+        app.unichat.model.Message m = webmSticker();
+        FxWait.onFx(() -> root.getChildren().add(new MessageMedia(source, s -> { }, s -> { }, library(), stage::getScene,
+                new AudioPlayback(source, s -> { })).inlineVideoNode(m)));
+        await(() -> root.lookup(".media-loading") instanceof ProgressRing r && String.valueOf(r.getAccessibleText()).contains("40"),
+                "half the download is 40 % of the way: the frames are still to be read");
+        coming.completeExceptionally(new IOException("gone"));
+        await(() -> root.lookup(".file-chip") != null && root.lookup(".media-loading") == null && root.lookup(".media-retry") == null,
+                "what can't be shown is a file, as before");
+        FxWait.onFx(stage::close);
+    }
+
     @Test
     void aStickerLabelledWebmThatIsReallyAGifShowsWithoutAnyConverter() throws Exception {
         Path file = gif();

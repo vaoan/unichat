@@ -2,12 +2,10 @@ package app.unichat.ui.media;
 
 import app.unichat.ui.Formats;
 import app.unichat.ui.Icons;
-import app.unichat.ui.Showing;
 import app.unichat.ui.emoji.MediaItems;
 import app.unichat.ui.timeline.MessageActions;
 import app.unichat.model.Chat;
 import app.unichat.support.I18n;
-import javafx.scene.control.ProgressIndicator;
 import app.unichat.service.MediaSource;
 import app.unichat.model.MediaLibrary;
 import app.unichat.model.LinkMedia;
@@ -217,32 +215,13 @@ public final class MessageMedia {
         view.setFitWidth(width);
         view.setFitHeight(height);
         view.setPreserveRatio(true);
-        ProgressIndicator wait = new ProgressIndicator();
-        wait.setMaxSize(28, 28);
-        wait.setAccessibleText(I18n.t("media.preparingSticker"));
-        Showing.spinWhileSeen(wait);
-        box.getChildren().addAll(view, wait);
+        box.getChildren().add(view);
         int px = (int) (Math.max(width, height) * 2);
-        svc.media(m.mediaUrl(), 0, 0)
-                .thenAcceptAsync(p -> {
-                    AnimatedImage.Frames frames = decoded(p, px);
-                    Platform.runLater(() -> {
-                        box.getChildren().remove(wait);
-                        AnimatedImage.play(view, frames);
-                    });
-                }, AnimatedImage.DECODER)
+        MediaLoading.track(box, progress -> playing(svc.media(m.mediaUrl(), 0, 0, arriving(progress)), view, px, px, progress)
                 .exceptionally(err -> {
                     Platform.runLater(() -> box.getChildren().setAll(fileNode(m)));
                     return null;
-                });
-    }
-
-    private static AnimatedImage.Frames decoded(Path picture, int px) {
-        try {
-            return AnimatedImage.decode(picture, px, px);
-        } catch (java.io.IOException e) {
-            throw new java.io.UncheckedIOException(e);
-        }
+                }));
     }
 
     private static StackPane mediaBox(double w, double h, boolean sticker) {
@@ -304,7 +283,8 @@ public final class MessageMedia {
     }
 
     /**
-     * The same, telling {@code progress} how much of the file has arrived (0 to 1). The future is done once the picture
+     * The same, telling {@code progress} how far it is (0 to 1): an animation's download is {@link #DOWNLOAD_SHARE} of it
+     * and reading its frames the rest (all of it when the file was already here). The future is done once the picture
      * is drawn, and fails when it couldn't be downloaded or opened ({@link MediaLoading} offers to try again).
      */
     public static CompletableFuture<Void> loadMedia(MediaSource svc, ImageView view, Message m, int pxW, int pxH,
@@ -323,9 +303,8 @@ public final class MessageMedia {
         }
         // A sticker comes from the stickers' own room, so photos and videos never push the chats' stickers out.
         boolean sticker = m.type() == MessageType.STICKER;
-        CompletableFuture<Path> fetched = sticker ? svc.sticker(m.mediaUrl(), progress) : svc.media(m.mediaUrl(), 0, 0, progress);
-        // A WebM (Telegram's video stickers) is decoded like any animation (AnimatedImage.decode).
-        CompletableFuture<Path> original = fetched;
+        CompletableFuture<Path> original = sticker ? svc.sticker(m.mediaUrl(), arriving(progress))
+                : svc.media(m.mediaUrl(), 0, 0, arriving(progress));
         if (Platform.isFxApplicationThread() && original.isDone() && !original.isCompletedExceptionally()) {
             AnimatedImage.Frames ready = AnimatedImage.decoded(original.join(), pxW, pxH);
             if (ready != null) {
@@ -337,15 +316,33 @@ public final class MessageMedia {
         // the "thumbnail" is the original file, maybe an animated GIF: only its first frame is used.)
         CompletableFuture<Path> placeholder = sticker ? original : svc.media(m.mediaUrl(), pxW, pxH);
         var _ = placeholder.thenAcceptAsync(p -> showStill(view, m.mediaUrl(), p, pxW, pxH, true, null), AnimatedImage.DECODER);
-        original.thenAcceptAsync(p -> {
+        return playing(original, view, pxW, pxH, progress);
+    }
+
+    /** How much of an animation's ring its download fills, the rest being its frames read: a guess, the network being the slower. */
+    private static final double DOWNLOAD_SHARE = 0.8;
+
+    /** Where an animation's download tells how much has arrived: its share of {@code progress}. */
+    private static DoubleConsumer arriving(DoubleConsumer progress) {
+        return p -> progress.accept(p * DOWNLOAD_SHARE);
+    }
+
+    /**
+     * {@code file}'s frames read ({@link AnimatedImage#decode}: whatever it really is, a WebM or a plain PNG too) and
+     * playing in {@code view}; done then, failed when it couldn't be downloaded or read.
+     */
+    private static CompletableFuture<Void> playing(CompletableFuture<Path> file, ImageView view, int pxW, int pxH, DoubleConsumer progress) {
+        CompletableFuture<Void> shown = new CompletableFuture<>();
+        double before = file.isDone() ? 0 : DOWNLOAD_SHARE; // already here: its frames are all there is to wait for
+        file.thenAcceptAsync(p -> {
             try {
-                AnimatedImage.Frames frames = AnimatedImage.decode(p, pxW, pxH); // labelled as a sticker, maybe a plain PNG/JPEG
+                AnimatedImage.Frames frames = AnimatedImage.decode(p, pxW, pxH, read -> progress.accept(before + (1 - before) * read));
                 Platform.runLater(() -> {
                     AnimatedImage.play(view, frames);
                     shown.complete(null);
                 });
             } catch (Exception e) {
-                System.err.println("Could not decode " + m.mediaUrl() + ": " + e);
+                System.err.println("Could not decode " + p.getFileName() + ": " + e);
                 shown.completeExceptionally(e);
             }
         }, AnimatedImage.DECODER).exceptionally(e -> failed(shown, e));

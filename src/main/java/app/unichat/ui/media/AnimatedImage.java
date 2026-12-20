@@ -33,6 +33,7 @@ import java.util.ArrayList;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Objects;
+import java.util.function.DoubleConsumer;
 
 /**
  * Animated stickers/GIFs, decoded here and played by {@link #play}, which stops when the view leaves the screen.
@@ -152,13 +153,13 @@ public final class AnimatedImage {
      * ({@code video/VideoFrames}), within the same caps as a GIF's. No file in between: each was made a GIF first, up to
      * 21 MB and seconds each. Blocking.
      */
-    public static Frames decodeVideo(Path file, int maxW, int maxH) throws IOException {
+    private static Frames decodeVideo(Path file, int maxW, int maxH, DoubleConsumer progress) throws IOException {
         Frames hit = decoded(file, maxW, maxH);
         if (hit != null) return hit;
-        return remember(file + "|" + maxW + "x" + maxH, video(file, maxW, maxH, MAX_FRAMES));
+        return remember(file + "|" + maxW + "x" + maxH, video(file, maxW, maxH, MAX_FRAMES, progress));
     }
 
-    private static Frames video(Path file, int maxW, int maxH, int maxFrames) throws IOException {
+    private static Frames video(Path file, int maxW, int maxH, int maxFrames, DoubleConsumer progress) throws IOException {
         try {
             app.unichat.video.AnimatedWebp.Probe probe = app.unichat.video.VideoFrames.probe(file);
             if (probe.width() <= 0 || probe.height() <= 0) throw new IOException(I18n.t("image.invalid"));
@@ -170,7 +171,10 @@ public final class AnimatedImage {
             List<Image> images = new ArrayList<>();
             // Capped by bytes too: the probe is what ffmpeg read of the file, and a file can say less than it holds.
             int frames = (int) Math.max(1, Math.min(maxFrames, MAX_ANIMATION_BYTES / ((long) w * h * 4)));
-            int ms = app.unichat.video.VideoFrames.read(file, probe, w, h, frames, rgba -> images.add(fromRgba(rgba, w, h)));
+            int ms = app.unichat.video.VideoFrames.read(file, probe, w, h, frames, rgba -> {
+                images.add(fromRgba(rgba, w, h));
+                progress.accept(Math.min(1, (double) images.size() / Math.min(count, frames)));
+            });
             return new Frames(List.copyOf(images), java.util.Collections.nCopies(images.size(), ms), new Source(file, maxW, maxH));
         } catch (InterruptedException e) {
             Thread.currentThread().interrupt();
@@ -268,7 +272,7 @@ public final class AnimatedImage {
     }
 
     /** Decodes an animated (or still) GIF scaled to fit {@code maxW}x{@code maxH}. Blocking: call off the FX thread. */
-    public static Frames decodeGif(Path file, int maxW, int maxH) throws IOException {
+    private static Frames decodeGif(Path file, int maxW, int maxH, DoubleConsumer progress) throws IOException {
         String key = file + "|" + maxW + "x" + maxH;
         Frames hit = cached(key);
         if (hit != null) return hit;
@@ -291,6 +295,7 @@ public final class AnimatedImage {
                 step[0] = step(count, scaled.getWidth(), scaled.getHeight());
             }
             if (scaled != null) images.add(toFx(scaled));
+            progress.accept(Math.min(1, (double) delays.size() / count));
         });
         if (images.isEmpty()) throw new IOException(I18n.t("image.gifEmpty"));
         return remember(key, new Frames(List.copyOf(images), sample(delays, step[0]), new Source(file, maxW, maxH)));
@@ -301,6 +306,11 @@ public final class AnimatedImage {
      * animated WebP made of it once), or the one of a plain picture, whatever the file claims to be. Blocking.
      */
     public static Frames decode(Path given, int maxW, int maxH) throws IOException {
+        return decode(given, maxW, maxH, p -> { });
+    }
+
+    /** The same, telling {@code progress} how many of its frames are read (0 to 1), on the calling thread. */
+    static Frames decode(Path given, int maxW, int maxH, DoubleConsumer progress) throws IOException {
         Path file = drawable(given);
         boolean webm = app.unichat.support.ImageHeaders.isVideo(file);
         boolean webp = !webm && isWebp(file);
@@ -311,8 +321,8 @@ public final class AnimatedImage {
         // What it may hold while it's decoded: its frames (capped) and the raw ones they're made from.
         long need = 2 * Math.min((long) maxW * maxH * 4 * MAX_FRAMES, MAX_ANIMATION_BYTES);
         try (DecodeBudget.Lease _ = DecodeBudget.SHARED.take(need)) {
-            if (webm) return decodeVideo(file, maxW, maxH);
-            return webp ? decodeWebp(file, maxW, maxH) : decodeGif(file, maxW, maxH);
+            if (webm) return decodeVideo(file, maxW, maxH, progress);
+            return webp ? decodeWebp(file, maxW, maxH, progress) : decodeGif(file, maxW, maxH, progress);
         } catch (InterruptedException e) {
             Thread.currentThread().interrupt();
             throw new IOException(I18n.t("image.invalid"), e);
@@ -325,7 +335,7 @@ public final class AnimatedImage {
      */
     public static Image still(Path given, int maxW, int maxH) throws IOException {
         Path file = drawable(given);
-        if (app.unichat.support.ImageHeaders.isVideo(file)) return video(file, maxW, maxH, 1).images().getFirst();
+        if (app.unichat.support.ImageHeaders.isVideo(file)) return video(file, maxW, maxH, 1, p -> { }).images().getFirst();
         if (isBigWebp(file) || tooBigToDecode(file)) return new Image(shrunk(file).toUri().toString(), maxW, maxH, true, true, false);
         if (isGif(file) || isWebp(file)) { // JavaFX can't read WebP; ImageIO can (TwelveMonkeys), its first frame if animated
             BufferedImage first;
@@ -466,11 +476,11 @@ public final class AnimatedImage {
     record RawFrames(List<BufferedImage> images, List<Integer> durationsMs) {}
 
     /** Decodes a WebP (still or animated) scaled to fit {@code maxW}x{@code maxH}. Blocking: call off the FX thread. */
-    public static Frames decodeWebp(Path file, int maxW, int maxH) throws IOException {
+    private static Frames decodeWebp(Path file, int maxW, int maxH, DoubleConsumer progress) throws IOException {
         String key = file + "|" + maxW + "x" + maxH;
         Frames hit = cached(key);
         if (hit != null) return hit;
-        RawFrames raw = composeWebp(file, maxW, maxH);
+        RawFrames raw = composeWebp(file, maxW, maxH, JAVA_WEBP, progress);
         List<Image> images = new ArrayList<>();
         int count = raw.images().size();
         int w = count == 0 ? 1 : raw.images().get(0).getWidth();
@@ -484,13 +494,13 @@ public final class AnimatedImage {
     }
 
     static RawFrames composeWebp(Path file, int maxW, int maxH) throws IOException {
-        return composeWebp(file, maxW, maxH, JAVA_WEBP);
+        return composeWebp(file, maxW, maxH, JAVA_WEBP, p -> { });
     }
 
     /** {@link #composeWebp} with {@code decoder} as the Java decoder; when it fails, libwebp's anim_dump reads the file. */
-    static RawFrames composeWebp(Path file, int maxW, int maxH, WebpOpener decoder) throws IOException {
+    static RawFrames composeWebp(Path file, int maxW, int maxH, WebpOpener decoder, DoubleConsumer progress) throws IOException {
         try {
-            return composeWithJava(file, maxW, maxH, decoder);
+            return composeWithJava(file, maxW, maxH, decoder, progress);
         } catch (IOException e) {
             // TwelveMonkeys' VP8 decoder runs out of data on some files libwebp reads fine (Discord's link previews):
             // nothing showed at all. libwebp's anim_dump reads them, still ones too.
@@ -533,17 +543,24 @@ public final class AnimatedImage {
         };
     };
 
-    private static RawFrames composeWithJava(Path file, int maxW, int maxH, WebpOpener decoder) throws IOException {
+    private static RawFrames composeWithJava(Path file, int maxW, int maxH, WebpOpener decoder, DoubleConsumer progress)
+            throws IOException {
         if (isBigWebp(file)) { // a phone's photo, not a sticker: never decoded here (see BigPictures)
             BufferedImage small = ImageIO.read(shrunk(file).toFile());
             if (small == null) throw new IOException(I18n.t("image.invalid"));
             return new RawFrames(List.of(scale(small, maxW, maxH)), List.of(0));
         }
         WebpLayout layout = parseLayout(Files.readAllBytes(file));
+        int count = Math.max(1, layout.frames().size());
+        int[] read = {0};
+        java.util.function.UnaryOperator<BufferedImage> sized = f -> {
+            progress.accept(Math.min(1, (double) ++read[0] / count));
+            return scale(f, maxW, maxH);
+        };
         if (!layout.frames().isEmpty()) {
             // libwebp composites it as a browser does; the Java decoder below gets some lossy frames' colours wrong (black
             // blotches over a sticker). It's only the fallback when anim_dump is missing or fails.
-            List<BufferedImage> libwebp = app.unichat.video.AnimDump.frames(file, f -> scale(f, maxW, maxH));
+            List<BufferedImage> libwebp = app.unichat.video.AnimDump.frames(file, sized);
             if (libwebp != null && libwebp.size() == layout.frames().size()) {
                 List<BufferedImage> images = new ArrayList<>();
                 List<Integer> durations = new ArrayList<>();
@@ -559,7 +576,7 @@ public final class AnimatedImage {
             List<BufferedImage> images = new ArrayList<>();
             List<Integer> durations = new ArrayList<>();
             if (layout.frames().isEmpty()) {
-                images.add(scale(reader.read(0), maxW, maxH));
+                images.add(sized.apply(reader.read(0)));
                 durations.add(0);
             } else {
                 BufferedImage canvas = new BufferedImage(layout.canvasWidth(), layout.canvasHeight(), BufferedImage.TYPE_INT_ARGB);
@@ -572,7 +589,7 @@ public final class AnimatedImage {
                     if (f.noBlend()) clear(g, f);
                     g.setComposite(AlphaComposite.SrcOver);
                     g.drawImage(patch, f.x(), f.y(), null);
-                    images.add(scale(canvas, maxW, maxH));
+                    images.add(sized.apply(canvas));
                     // Like browsers: very short/zero durations play at 100 ms.
                     durations.add(f.durationMs() <= 10 ? 100 : f.durationMs());
                     previous = f;

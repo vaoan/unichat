@@ -81,8 +81,8 @@ class MediaLoadingUiTest {
         });
         FxWait.until("its ring shows", () -> w.showsNewest() && ring(newestBubble()) != null);
         assertEquals("Cargando…", FxWait.fx(() -> ring(newestBubble()).getAccessibleText()), "nothing known yet: it goes round");
-        downloads.report(0.4);
-        FxWait.until("the ring says 40 % (and a screen reader hears it)",
+        downloads.report(0.5);
+        FxWait.until("half the download is 40 % of the way, its frames still to be read (and a screen reader hears it)",
                 () -> "Cargando, 40 %".equals(ring(newestBubble()).getAccessibleText()));
         shot(FxWait.fx(this::newestBubble), "ring");
         downloads.release();
