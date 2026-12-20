@@ -42,6 +42,18 @@ What exists only with bridges goes in `BridgeAccess`, which the demo doesn't imp
 `NetworkAccounts`, `ContactDirectory`, `GroupDirectory`, `ChatFolders` (folders), `ArchiveWaking` (what rests while the archive is closed; nothing in the demo) and `OlderChats` ("Load older chats"; only with bridges, and in the demo only for snapshots). A new class asks only for the role it needs: `ImageCache`
 receives `MediaSource`, not the whole service.
 
+## The boundary
+
+The UI is on its way to reaching the core only through `service`, so another window (another toolkit) can one day drive
+the same core over a local protocol (`docs/superpowers/plans/2026-12-20-front-back-split.md`). The core is every package
+but `ui`, `service`, `model` and `support`. `ArchitectureTest.theUiReachesTheCoreOnlyThroughTheServiceOrItsListedDebt`
+lists each class of the core the UI still names (`src/test/resources/app/unichat/ui-reaches.txt`, read from the
+bytecode): a new one fails the build, and one that's gone must come off the list, so it only shrinks.
+
+To take a package off it: `service` declares a small role and the records it needs (no core type in its signatures),
+an adapter in the root package implements it over the core class, `service/Core` holds the roles the root sets at
+startup (each with a `NONE` for tests), and the UI calls the role.
+
 ## `matrix`
 
 `MatrixChatService` is the facade: it keeps the sync loop and hands the rest to its parts.
