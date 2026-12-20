@@ -1,6 +1,5 @@
 package app.unichat.ui.media;
 
-import app.unichat.ui.FxCoalescer;
 import app.unichat.ui.Showing;
 import app.unichat.ui.Theme;
 import app.unichat.support.I18n;
@@ -8,13 +7,9 @@ import app.unichat.support.Threads;
 import app.unichat.gif.GifFrames;
 
 import com.twelvemonkeys.imageio.plugins.webp.WebPImageReaderSpi;
-import javafx.animation.Animation;
-import javafx.animation.KeyFrame;
-import javafx.animation.Timeline;
 import javafx.embed.swing.SwingFXUtils;
 import javafx.scene.image.Image;
 import javafx.scene.image.ImageView;
-import javafx.util.Duration;
 import org.jspecify.annotations.Nullable;
 
 import javax.imageio.ImageIO;
@@ -32,7 +27,6 @@ import java.nio.file.Path;
 import java.util.ArrayList;
 import java.util.LinkedHashMap;
 import java.util.List;
-import java.util.Objects;
 import java.util.function.DoubleConsumer;
 
 /**
@@ -69,15 +63,22 @@ public final class AnimatedImage {
         Frames decode() throws IOException {
             return AnimatedImage.decode(file, maxW, maxH);
         }
+
+        boolean is(Path f, int w, int h) { return file.equals(f) && maxW == w && maxH == h; }
     }
 
     /** How many times an animation's frames were read again from its file (tests). */
     static final java.util.concurrent.atomic.AtomicInteger RELOADS = new java.util.concurrent.atomic.AtomicInteger();
+    /** How many times an animation's frames were read from its file for a first look, nothing decoded holding them. */
+    private static final java.util.concurrent.atomic.AtomicInteger DECODES = new java.util.concurrent.atomic.AtomicInteger();
+
+    /** How many times any animation's frames were read from a file (tests). */
+    public static int framesRead() { return DECODES.get() + RELOADS.get(); }
 
     private static final String TIMELINE = "unichat.animation";
     private static final String COVER = "unichat.cover";
     /** Animations that can be seen now, to look again when a sheet covers their window or leaves. */
-    private static final java.util.Set<Playing> SHOWN = new java.util.HashSet<>();
+    static final java.util.Set<Playing> SHOWN = new java.util.HashSet<>();
 
     /**
      * {@code over} (the window's overlay with a sheet in it) covers {@code scene}, or nothing does (null): what's behind
@@ -88,7 +89,7 @@ public final class AnimatedImage {
         if (scene == null) return;
         if (over == null) scene.getProperties().remove(COVER);
         else scene.getProperties().put(COVER, over);
-        for (Playing p : List.copyOf(SHOWN)) if (p.view.getScene() == scene) p.recheck.request();
+        for (Playing p : List.copyOf(SHOWN)) if (p.inScene(scene)) p.look();
         for (Runnable r : List.copyOf(COVER_WATCHERS)) r.run();
     }
 
@@ -143,9 +144,15 @@ public final class AnimatedImage {
     private static final java.util.SequencedMap<String, Frames> CACHE = new LinkedHashMap<>(16, 0.75f, true);
     private static long cachedBytes;
 
-    /** What's already decoded for this file at this size, or null: shown at once, with no blank moment. */
+    /**
+     * What's already decoded for this file at this size, or null: shown at once, with no blank moment. On the FX thread
+     * also what a view still holds: a row built again (the side panel opening or closing changes the chat's width) asks
+     * for the frames its old row plays, which the decoded cache may have let go meanwhile.
+     */
     static @Nullable Frames decoded(Path file, int maxW, int maxH) {
-        return cached(file + "|" + maxW + "x" + maxH);
+        Frames f = cached(file + "|" + maxW + "x" + maxH);
+        if (f != null || !javafx.application.Platform.isFxApplicationThread()) return f;
+        return Playing.held(file, maxW, maxH);
     }
 
     /**
@@ -320,6 +327,7 @@ public final class AnimatedImage {
         if (hit != null) return hit;
         // What it may hold while it's decoded: its frames (capped) and the raw ones they're made from.
         long need = 2 * Math.min((long) maxW * maxH * 4 * MAX_FRAMES, MAX_ANIMATION_BYTES);
+        DECODES.incrementAndGet();
         try (DecodeBudget.Lease _ = DecodeBudget.SHARED.take(need)) {
             if (webm) return decodeVideo(file, maxW, maxH, progress);
             return webp ? decodeWebp(file, maxW, maxH, progress) : decodeGif(file, maxW, maxH, progress);
@@ -634,157 +642,16 @@ public final class AnimatedImage {
         if (view.getProperties().remove(TIMELINE) instanceof Playing old) old.end();
         view.setImage(frames.images().get(0));
         if (!frames.animated() || Theme.reduceMotion()) return;
-        Playing playing = new Playing(view, frames);
-        view.getProperties().put(TIMELINE, playing);
-        // Only while it can be seen: a closed viewer keeps its scene, and its GIF ran on for good, holding the budget.
-        playing.watch = Showing.whileShowing(view, playing::shown, playing::hidden);
+        view.getProperties().put(TIMELINE, Playing.start(view, frames));
     }
 
     /** Whether {@code view} holds an animation's frames now (moving, or one that can't be read again). */
     static boolean holdsFrames(ImageView view) {
-        return view.getProperties().get(TIMELINE) instanceof Playing p && p.frames != null;
+        return view.getProperties().get(TIMELINE) instanceof Playing p && p.holds();
     }
 
     /** Whether {@code view}'s animation is moving now. */
     static boolean moving(ImageView view) {
-        return view.getProperties().get(TIMELINE) instanceof Playing p && p.timeline != null
-                && p.timeline.getStatus() == Animation.Status.RUNNING;
-    }
-
-    /**
-     * A view's animation: moving while its window shows it on screen and {@link AnimationBudget} has room, its frames let
-     * go otherwise (when they can be read again) and read again on coming back.
-     */
-    private static final class Playing {
-        private final ImageView view;
-        private final @Nullable Source source;
-        private final long bytes;
-        private final FxCoalescer recheck;
-        private final javafx.beans.value.ChangeListener<javafx.scene.transform.Transform> moved;
-        private @Nullable Frames frames;
-        private @Nullable Timeline timeline;
-        private boolean showing;
-        private boolean loading;
-        private boolean ended;
-        /** Budget taken for frames being read again, not yet moving. */
-        private boolean reserved;
-        /** Whether it can be seen; cancelled when the view is handed another animation. */
-        private Showing.@Nullable Watch watch;
-
-        Playing(ImageView view, Frames frames) {
-            this.view = view;
-            this.frames = frames;
-            this.source = frames.source();
-            this.bytes = frames.bytes();
-            this.recheck = new FxCoalescer(this::follow);
-            this.moved = (o, before, now) -> recheck.request();
-        }
-
-        void shown() {
-            showing = true;
-            SHOWN.add(this);
-            view.localToSceneTransformProperty().addListener(moved); // scrolled into or out of view
-            follow();
-        }
-
-        void hidden() {
-            showing = false;
-            SHOWN.remove(this);
-            view.localToSceneTransformProperty().removeListener(moved);
-            follow();
-        }
-
-        /** Moves when it can be seen and fits the budget; otherwise stops, and lets its frames go if they can be read again. */
-        private void follow() {
-            if (ended) return;
-            boolean wanted = showing && seen(view);
-            if (wanted && !running()) {
-                // Its room is taken before its frames are read again: past the budget, every look (a scroll step, a
-                // sheet closing, the window back) read them and threw them away.
-                Frames f = frames;
-                if (f == null) {
-                    if (!reserved && AnimationBudget.SHARED.take(bytes)) {
-                        reserved = true;
-                        reload();
-                    }
-                } else if (reserved || AnimationBudget.SHARED.take(bytes)) {
-                    reserved = false;
-                    timeline(f).play();
-                } else {
-                    letGo();
-                }
-            } else if (!wanted) {
-                if (running() || reserved) AnimationBudget.SHARED.release(bytes);
-                reserved = false;
-                Timeline t = timeline;
-                if (t != null) t.stop();
-                letGo();
-            }
-        }
-
-        private boolean running() {
-            Timeline t = timeline;
-            return t != null && t.getStatus() == Animation.Status.RUNNING;
-        }
-
-        private Timeline timeline(Frames shown) {
-            Timeline made = timeline;
-            if (made != null) return made;
-            Timeline t = new Timeline();
-            timeline = t;
-            double at = 0;
-            for (int i = 0; i < shown.images().size(); i++) {
-                Image img = shown.images().get(i);
-                t.getKeyFrames().add(new KeyFrame(Duration.millis(at), e -> {
-                    // Off screen (scrolled away, hidden tab, window minimized): no new frame, so nothing gets redrawn.
-                    // Every running animation used to repaint the window ~60 times a second (a third of a core).
-                    if (onScreen(view)) view.setImage(img);
-                }));
-                at += shown.durationsMs().get(i);
-            }
-            t.getKeyFrames().add(new KeyFrame(Duration.millis(at)));
-            t.setCycleCount(Timeline.INDEFINITE);
-            return t;
-        }
-
-        /** Keeps only the picture on screen; nothing to let go when the frames can't be read again. */
-        private void letGo() {
-            if (source == null) return;
-            timeline = null;
-            frames = null;
-        }
-
-        private void reload() {
-            if (loading) return;
-            loading = true;
-            RELOADS.incrementAndGet();
-            DECODER.execute(() -> {
-                Frames again;
-                try {
-                    again = Objects.requireNonNull(source, "frames go only when they can be read again").decode();
-                } catch (IOException e) {
-                    again = null; // the file went (cache trimmed): it stays still
-                }
-                Frames read = again;
-                javafx.application.Platform.runLater(() -> {
-                    loading = false;
-                    if (read == null || !read.animated() || ended) {
-                        if (reserved) AnimationBudget.SHARED.release(bytes);
-                        reserved = false;
-                        return;
-                    }
-                    frames = read;
-                    follow();
-                });
-            });
-        }
-
-        /** Replaced by another animation: stopped, and no longer following the view's window. */
-        void end() {
-            Showing.Watch w = watch;
-            if (w != null) w.cancel();
-            hidden();
-            ended = true;
-        }
+        return view.getProperties().get(TIMELINE) instanceof Playing p && p.moving();
     }
 }
