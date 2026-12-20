@@ -18,7 +18,9 @@ import app.unichat.model.Message;
 import app.unichat.model.MessageType;
 import app.unichat.service.ChatService;
 import app.unichat.stt.Transcripts;
+import app.unichat.support.Errors;
 import app.unichat.support.I18n;
+import javafx.application.Platform;
 import javafx.geometry.Pos;
 import javafx.geometry.Side;
 import javafx.scene.Node;
@@ -129,7 +131,7 @@ final class MessageActionsUi {
             if (r.getValue().contains(svc.myUserId())) b.getStyleClass().add("mine");
             b.setTooltip(new javafx.scene.control.Tooltip((Message.isCustomReaction(r.getKey()) ? m.reactionLabel(r.getKey()) + ": " : "")
                     + String.join(", ", r.getValue().stream().map(this::nameOf).toList())));
-            b.setOnAction(e -> { var _ = svc.toggleReaction(chat.get().id(), m.id(), r.getKey()); });
+            b.setOnAction(e -> toggle(m, r.getKey()));
             b.setFocusTraversable(false);
             boolean mine = r.getValue().contains(svc.myUserId());
             b.setAccessibleText(I18n.t(mine ? "message.reactionMine" : "message.reactionOther",
@@ -209,7 +211,15 @@ final class MessageActionsUi {
     void react(Message m, String e) {
         Set<String> who = m.reactions().get(e);
         if (who == null || !who.contains(svc.myUserId())) library.reacted(e);
-        var _ = svc.toggleReaction(chat.get().id(), m.id(), e);
+        toggle(m, e);
+    }
+
+    /** Puts the reaction on or takes it off, and says so when it couldn't be (the network refused it, no connection). */
+    private void toggle(Message m, String emoji) {
+        var _ = svc.toggleReaction(chat.get().id(), m.id(), emoji).exceptionally(err -> {
+            Platform.runLater(() -> toast.accept(Errors.shown(err)));
+            return null;
+        });
     }
 
     /** Same rules as the message menu, for the shortcuts and hover buttons. */

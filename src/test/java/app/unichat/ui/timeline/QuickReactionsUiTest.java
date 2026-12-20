@@ -27,6 +27,49 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 /** The quick reactions are the ones the person reacts with most; taking a reaction away doesn't count. */
 @EnabledIfSystemProperty(named = "unichat.uiTests", matches = "true")
 class QuickReactionsUiTest {
+    /** The network refused it: said on screen, from the quick reactions and from a reaction already under the message. */
+    @Test
+    void aRefusedReactionIsSaid() throws Exception {
+        try {
+            CountDownLatch started = new CountDownLatch(1);
+            Platform.startup(started::countDown);
+            started.await();
+        } catch (IllegalStateException alreadyRunning) {
+            // another UI test started the toolkit
+        }
+        Platform.setImplicitExit(false);
+        java.util.concurrent.atomic.AtomicInteger asked = new java.util.concurrent.atomic.AtomicInteger();
+        MockChatService svc = new MockChatService() {
+            @Override public java.util.concurrent.CompletableFuture<Void> toggleReaction(String chatId, String messageId, String emoji) {
+                return java.util.concurrent.CompletableFuture.failedFuture(new IllegalStateException("refused " + asked.incrementAndGet()));
+            }
+        };
+        Stage[] window = new Stage[1];
+        MainView view = FxWait.fx(() -> {
+            window[0] = new Stage();
+            MainView v = new MainView(svc, window[0], new Notifier(() -> { }, () -> { }, id -> { }, () -> { }), () -> { }, url -> { });
+            window[0].setScene(new Scene(v, 1000, 700));
+            window[0].show();
+            v.openChatId("!family:demo");
+            return v;
+        });
+        try {
+            Message last = svc.messages("!family:demo").getLast();
+            FxWait.onFx(() -> Present.of(find(view)).actions().react(last, "🔥"));
+            FxWait.until("the quick one's refusal", () -> view.lookup(".toast") instanceof javafx.scene.control.Label t && "refused 1".equals(t.getText()));
+            FxWait.until("a reaction under a message", () -> view.lookup(".reaction-pill") != null);
+            FxWait.onFx(() -> ((javafx.scene.control.Button) view.lookup(".reaction-pill")).fire());
+            FxWait.until("the pill's refusal", () -> view.lookup(".toast") instanceof javafx.scene.control.Label t && "refused 2".equals(t.getText()));
+        } finally {
+            svc.stop();
+            FxWait.onFx(() -> {
+                view.dispose();
+                window[0].close();
+            });
+            Files.deleteIfExists(Settings.dataDir().resolve("media-library.json"));
+        }
+    }
+
     @Test
     void theEmojiReactedWithMostComesFirst() throws Exception {
         try {

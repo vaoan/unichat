@@ -428,10 +428,17 @@ final class MessageSender {
                 ? CompletableFuture.supplyAsync(() -> OutgoingPhotos.prepare(file, mime), core.io).thenCompose(p ->
                         sendMedia(chatId, p.file(), replyToId, new Kind(p.mime(), p.width(), p.height(), 0, false, progress), content -> { }, goesAgain))
                 : sendMedia(chatId, file, replyToId, new Kind(mime, 0, 0, 0, as == SendAs.DOCUMENT, progress), content -> { }, goesAgain);
+        return sent.thenCompose(id -> networkHas(chatId, id));
+    }
+
+    /**
+     * Done when the network has {@code eventId} (a batch sends the next file only then), or failed if it refused it; at
+     * once in a chat with no bridge, or with nothing sent.
+     */
+    private CompletableFuture<Void> networkHas(String chatId, @Nullable String eventId) {
         Chat c = core.chat(chatId);
-        if (c == null || c.network() == Network.MATRIX) return sent.thenApply(id -> null);
-        // Bridged: done when the network has it (a batch sends the next file only then), or failed if it refused it.
-        return sent.thenCompose(id -> id == null ? CompletableFuture.completedFuture(null) : core.statuses.await(id, NETWORK_PATIENCE));
+        if (eventId == null || c == null || c.network() == Network.MATRIX) return CompletableFuture.completedFuture(null);
+        return core.statuses.await(eventId, NETWORK_PATIENCE);
     }
 
     private static OutgoingPhotos.Photo moving(Path file) {
@@ -698,11 +705,15 @@ final class MessageSender {
 
     CompletableFuture<Void> toggleReaction(String chatId, String messageId, String emoji) {
         if (messageId.startsWith(SyncProcessor.LOCAL_PREFIX)) return notSentYet();
-        return core.run(() -> {
+        return core.<@Nullable String>call(() -> {
             String own;
+            String refused;
+            String sent = null;
             synchronized (proc) {
                 own = proc.ownReactionEvent(chatId, messageId, emoji);
+                refused = own == null ? proc.forgetRefusedReaction(chatId, messageId, emoji) : null;
             }
+            if (refused != null) redactEvent(chatId, refused);
             if (own != null) {
                 redactEvent(chatId, own);
                 synchronized (proc) {
@@ -713,13 +724,26 @@ final class MessageSender {
                 ObjectNode content = MatrixClient.JSON.createObjectNode();
                 content.putObject("m.relates_to").put("rel_type", "m.annotation").put("event_id", messageId).put("key", emoji);
                 readOnReply(chatId); // reacting is answering: with "Al responder", they see it was read
-                JsonNode resp = client.sendEvent(chatId, "m.reaction", core.newTxnId(), content);
+                sent = client.sendEvent(chatId, "m.reaction", core.newTxnId(), content).path("event_id").asText(null);
                 synchronized (proc) {
-                    proc.registerOwnReaction(chatId, resp.path("event_id").asText(null), messageId, emoji);
+                    proc.registerOwnReaction(chatId, sent, messageId, emoji);
                 }
             }
             core.fire(l -> l.messagesChanged(chatId));
-        });
+            return sent;
+        }).thenCompose(id -> networkHas(chatId, id).exceptionallyCompose(_ -> reactionLost(chatId, id)));
+    }
+
+    /** Why the reaction {@code id} isn't there, in the person's words; nothing when they took it off themselves meanwhile. */
+    private CompletableFuture<Void> reactionLost(String chatId, @Nullable String id) {
+        Chat c = core.chat(chatId);
+        SendFailure why;
+        synchronized (proc) {
+            why = id == null ? null : proc.refusedReaction(chatId, id);
+        }
+        if (c == null || why == null) return CompletableFuture.completedFuture(null);
+        return CompletableFuture.failedFuture(new MatrixException(0, null, why.goesAgain() ? SendFailure.noConnection(c.network())
+                : I18n.t("message.reactionRefused", c.network().displayName())));
     }
 
     private static CompletableFuture<Void> notSentYet() {

@@ -65,6 +65,7 @@ final class SyncProcessor {
     private final String me;
     private final RoomFields fields;
     private final SystemMessages systemMessages;
+    private final Reactions reactions;
     private final Map<String, MatrixRoom> rooms = new LinkedHashMap<>();
     private final Map<String, String> directRoomUser = new HashMap<>();
     private ObjectNode directContent = MatrixClient.JSON.createObjectNode();
@@ -74,6 +75,8 @@ final class SyncProcessor {
         this.me = myUserId;
         this.fields = new RoomFields(me, directRoomUser);
         this.systemMessages = new SystemMessages(fields);
+        this.reactions = new Reactions(me, this::addPending, this::applyPending);
+        this.sendStatus = new SendStatusSync(reactions);
     }
 
     void refresh(MatrixRoom room) { fields.refresh(room); }
@@ -193,6 +196,7 @@ final class SyncProcessor {
         room.timeline.clear();
         room.byId.clear();
         room.reactionEvents.clear();
+        room.refusedReactions.clear();
         room.pending.clear();
         room.editTs.clear();
         for (Message m : keep) {
@@ -344,7 +348,7 @@ final class SyncProcessor {
             takeServerEvent(room, known, ev, r);
             return;
         }
-        if (room.reactionEvents.containsKey(id)) return;
+        if (Reactions.known(room, id)) return;
 
         JsonNode content = ev.path("content");
         boolean redacted = ev.path("unsigned").has("redacted_because");
@@ -380,7 +384,7 @@ final class SyncProcessor {
                 addMessage(room, m, ev, older, live, r);
             }
             case "m.reaction" -> {
-                if (!redacted) applyReaction(room, ev, r);
+                if (!redacted) reactions.apply(room, ev, r);
             }
             case "m.room.redaction" -> applyRedaction(room, ev, r);
             case SendStatusSync.SEND_STATUS -> sendStatus.apply(room, ev, r, this::addPending);
@@ -451,7 +455,7 @@ final class SyncProcessor {
         if (list == null) return;
         for (JsonNode ev : list) {
             switch (String.valueOf(text(ev, "type"))) {
-                case "m.reaction" -> applyReaction(room, ev, r);
+                case "m.reaction" -> reactions.apply(room, ev, r);
                 case SendStatusSync.SEND_STATUS -> sendStatus.apply(room, ev, r, this::addPending);
                 default -> applyEdit(room, ev, r);
             }
@@ -459,7 +463,7 @@ final class SyncProcessor {
     }
 
     /** Our sends as the bridges report them; the sender says which go again. */
-    final SendStatusSync sendStatus = new SendStatusSync();
+    final SendStatusSync sendStatus;
 
     /** Events kept per room waiting for their target; the oldest go past this. */
     static final int MAX_PENDING = 500;
@@ -512,26 +516,6 @@ final class SyncProcessor {
         r.chatsChanged = true;
     }
 
-    private void applyReaction(MatrixRoom room, JsonNode ev, Result r) {
-        JsonNode rel = ev.path("content").path("m.relates_to");
-        String target = text(rel, "event_id");
-        String key = text(rel, "key");
-        String sender = text(ev, "sender");
-        String id = text(ev, "event_id");
-        // id and sender: processEvent lets through, and keeps pending, only events with both.
-        if (target == null || key == null || id == null || sender == null || !"m.annotation".equals(text(rel, "rel_type"))) return;
-        room.reactionEvents.put(id, new MatrixRoom.Reaction(target, key, sender));
-        Message t = room.byId.get(target);
-        if (t == null) {
-            addPending(room, target, ev);
-            return;
-        }
-        String shortcode = text(ev.path("content"), "com.beeper.reaction.shortcode");
-        if (shortcode != null) t.setReactionName(key, shortcode);
-        t.addReaction(key, sender);
-        r.messagesChanged.add(room.id);
-    }
-
     private void applyRedaction(MatrixRoom room, JsonNode ev, Result r) {
         String target = text(ev.path("content"), "redacts");
         if (target == null) target = text(ev, "redacts");
@@ -540,16 +524,7 @@ final class SyncProcessor {
 
     /** Applies a redaction of {@code targetId}: removes a reaction or marks a message deleted. */
     void redact(MatrixRoom room, String targetId, Result r) {
-        MatrixRoom.Reaction re = room.reactionEvents.remove(targetId);
-        if (re != null) {
-            Message t = room.byId.get(re.targetId());
-            boolean stillReacted = room.reactionEvents.values().stream().anyMatch(o -> o.equals(re));
-            if (t != null && !stillReacted) {
-                t.removeReaction(re.key(), re.sender());
-                r.messagesChanged.add(room.id);
-            }
-            return;
-        }
+        if (Reactions.remove(room, targetId, r)) return;
         Message m = room.byId.get(targetId);
         if (m != null && m.outgoing() && (m.status() == MessageStatus.FAILED || m.status() == MessageStatus.SENDING)) {
             // One of ours that never got through, redacted because it went again: it leaves, no "deleted" in its place.
@@ -735,20 +710,26 @@ final class SyncProcessor {
     void registerOwnReaction(String roomId, @Nullable String eventId, String targetId, String key) {
         MatrixRoom room = rooms.get(roomId);
         if (room == null || eventId == null) return;
-        room.reactionEvents.put(eventId, new MatrixRoom.Reaction(targetId, key, me));
-        Message t = room.byId.get(targetId);
-        if (t != null) t.addReaction(key, me);
+        reactions.register(room, eventId, targetId, key);
     }
 
     /** Event id of my reaction {@code key} on {@code targetId}, or null. */
     @Nullable String ownReactionEvent(String roomId, String targetId, String key) {
         MatrixRoom room = rooms.get(roomId);
-        if (room == null) return null;
-        MatrixRoom.Reaction wanted = new MatrixRoom.Reaction(targetId, key, me);
-        for (Map.Entry<String, MatrixRoom.Reaction> e : room.reactionEvents.entrySet()) {
-            if (e.getValue().equals(wanted)) return e.getKey();
-        }
-        return null;
+        return room == null ? null : reactions.own(room, targetId, key);
+    }
+
+    /** {@link Reactions#forgetRefused}. */
+    @Nullable String forgetRefusedReaction(String roomId, String targetId, String key) {
+        MatrixRoom room = rooms.get(roomId);
+        return room == null ? null : reactions.forgetRefused(room, targetId, key);
+    }
+
+    /** Why my reaction {@code eventId} didn't reach the network, or null when it did or isn't there any more. */
+    @Nullable SendFailure refusedReaction(String roomId, String eventId) {
+        MatrixRoom room = rooms.get(roomId);
+        MatrixRoom.Refused refused = room == null ? null : room.refusedReactions.get(eventId);
+        return refused == null ? null : refused.why();
     }
 
     /** Newest server-side event id in the loaded timeline. */

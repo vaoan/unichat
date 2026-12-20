@@ -22,6 +22,10 @@ final class SendStatusSync {
         void add(MatrixRoom room, String targetId, JsonNode ev);
     }
 
+    private final Reactions reactions;
+
+    SendStatusSync(Reactions reactions) { this.reactions = reactions; }
+
     /** Whether a failed event of ours goes again by itself (the sender knows it and has tries left for that failure). */
     private volatile BiPredicate<String, SendFailure> sendsAgain = (id, failure) -> false;
 
@@ -31,6 +35,7 @@ final class SendStatusSync {
      * A message of ours the bridge couldn't pass on to the network shows as failed (the bridge's notice says why); one
      * that goes again by itself ({@link SendFailure#goesAgain}, {@link #sendsAgain}) shows as sending, waiting for the
      * connection; when it won't go again, failed with the reason in the person's words. A success undoes either.
+     * A reaction the network refused comes off its message ({@link Reactions#heard}).
      * Nothing else changes: delivery and reading come from receipts.
      */
     void apply(MatrixRoom room, JsonNode ev, SyncProcessor.Result r, Pending pending) {
@@ -45,6 +50,7 @@ final class SendStatusSync {
         if (again) r.sendAgain.put(target, failure);
         // A success after the failure in the same sync (the bridge's own retry went): nothing goes again.
         if ("SUCCESS".equals(status)) r.sendAgain.remove(target);
+        if (reactions.heard(room, target, failure, status, r)) return;
         Message t = room.byId.get(target);
         if (t == null) {
             pending.add(room, target, ev);

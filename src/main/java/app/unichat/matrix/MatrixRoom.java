@@ -29,6 +29,12 @@ final class MatrixRoom {
     final Map<String, Member> members = new LinkedHashMap<>();
     /** reaction event id -> reaction. */
     final Map<String, Reaction> reactionEvents = new HashMap<>();
+    /** My reactions the network refused, by event id: off their message, and their event again doesn't bring them back. */
+    final Map<String, Refused> refusedReactions = new HashMap<>();
+
+    /** A reaction of mine that didn't reach the network, and why. */
+    record Refused(Reaction reaction, SendFailure why) {}
+
     /** Relation events (edits, reactions) whose target is not loaded yet, by target id; the last added for last. */
     final Map<String, List<JsonNode>> pending = new LinkedHashMap<>();
     /** Timestamp of the newest edit applied per message, so out-of-order edits don't win. */
