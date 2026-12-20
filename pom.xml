@@ -22,10 +22,12 @@
     <!-- JaCoCo's floors, each package's least line coverage (the jacoco-maven-plugin's comment says how they're set);
          headless-ui raises the packages its UI tests reach further. -->
     <jacoco.floor.app.unichat>0.10</jacoco.floor.app.unichat>
+    <jacoco.floor.app.unichat.api>0.90</jacoco.floor.app.unichat.api>
     <jacoco.floor.app.unichat.assist>0.85</jacoco.floor.app.unichat.assist>
     <jacoco.floor.app.unichat.autosave>0.85</jacoco.floor.app.unichat.autosave>
     <jacoco.floor.app.unichat.bridge>0.95</jacoco.floor.app.unichat.bridge>
     <jacoco.floor.app.unichat.cloak>0.65</jacoco.floor.app.unichat.cloak>
+    <jacoco.floor.app.unichat.codec>0.85</jacoco.floor.app.unichat.codec>
     <jacoco.floor.app.unichat.cloud>0.90</jacoco.floor.app.unichat.cloud>
     <jacoco.floor.app.unichat.gif>0.85</jacoco.floor.app.unichat.gif>
     <jacoco.floor.app.unichat.links>0.85</jacoco.floor.app.unichat.links>
@@ -390,10 +392,12 @@
               <haltOnFailure>true</haltOnFailure>
               <rules>
                 <rule><element>PACKAGE</element><includes><include>app.unichat</include></includes><limits><limit><counter>LINE</counter><value>COVEREDRATIO</value><minimum>${jacoco.floor.app.unichat}</minimum></limit></limits></rule>
+                <rule><element>PACKAGE</element><includes><include>app.unichat.api</include></includes><limits><limit><counter>LINE</counter><value>COVEREDRATIO</value><minimum>${jacoco.floor.app.unichat.api}</minimum></limit></limits></rule>
                 <rule><element>PACKAGE</element><includes><include>app.unichat.assist</include></includes><limits><limit><counter>LINE</counter><value>COVEREDRATIO</value><minimum>${jacoco.floor.app.unichat.assist}</minimum></limit></limits></rule>
                 <rule><element>PACKAGE</element><includes><include>app.unichat.autosave</include></includes><limits><limit><counter>LINE</counter><value>COVEREDRATIO</value><minimum>${jacoco.floor.app.unichat.autosave}</minimum></limit></limits></rule>
                 <rule><element>PACKAGE</element><includes><include>app.unichat.bridge</include></includes><limits><limit><counter>LINE</counter><value>COVEREDRATIO</value><minimum>${jacoco.floor.app.unichat.bridge}</minimum></limit></limits></rule>
                 <rule><element>PACKAGE</element><includes><include>app.unichat.cloak</include></includes><limits><limit><counter>LINE</counter><value>COVEREDRATIO</value><minimum>${jacoco.floor.app.unichat.cloak}</minimum></limit></limits></rule>
+                <rule><element>PACKAGE</element><includes><include>app.unichat.codec</include></includes><limits><limit><counter>LINE</counter><value>COVEREDRATIO</value><minimum>${jacoco.floor.app.unichat.codec}</minimum></limit></limits></rule>
                 <rule><element>PACKAGE</element><includes><include>app.unichat.cloud</include></includes><limits><limit><counter>LINE</counter><value>COVEREDRATIO</value><minimum>${jacoco.floor.app.unichat.cloud}</minimum></limit></limits></rule>
                 <rule><element>PACKAGE</element><includes><include>app.unichat.gif</include></includes><limits><limit><counter>LINE</counter><value>COVEREDRATIO</value><minimum>${jacoco.floor.app.unichat.gif}</minimum></limit></limits></rule>
                 <rule><element>PACKAGE</element><includes><include>app.unichat.links</include></includes><limits><limit><counter>LINE</counter><value>COVEREDRATIO</value><minimum>${jacoco.floor.app.unichat.links}</minimum></limit></limits></rule>

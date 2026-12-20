@@ -325,11 +325,13 @@ class BuildRulesTest {
         Map<String, String> m = new TreeMap<>();
         if (plain) {
             m.put("app.unichat", "0.10");
+            m.put("app.unichat.api", "0.90");
             m.put("app.unichat.assist", "0.85");
             m.put("app.unichat.autosave", "0.85");
             m.put("app.unichat.bridge", "0.95");
             m.put("app.unichat.cloak", "0.65");
             m.put("app.unichat.cloud", "0.90");
+            m.put("app.unichat.codec", "0.85");
             m.put("app.unichat.gif", "0.85");
             m.put("app.unichat.links", "0.85");
             m.put("app.unichat.login", "0.70");

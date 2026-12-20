@@ -9,7 +9,6 @@ import javafx.application.Platform;
 import javafx.scene.Scene;
 import javafx.scene.control.Button;
 import javafx.scene.control.Label;
-import javafx.scene.control.PasswordField;
 import javafx.scene.control.TextField;
 import javafx.stage.Stage;
 import org.jspecify.annotations.Nullable;
@@ -113,7 +112,7 @@ class LoginViewUiTest {
             List<TextField> fields = v.lookupAll(".login-field").stream().map(TextField.class::cast).toList();
             fields.get(0).setText("https://matrix.example");
             fields.get(1).setText("ana");
-            ((PasswordField) fields.get(2)).setText("secret");
+            fields.get(2).setText("secret");
             button(v, I18n.t("login.signIn")).orElseThrow().fire();
         });
         Label error = FxWait.fx(() -> (Label) v.lookup(".login-error"));

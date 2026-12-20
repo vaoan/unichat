@@ -38,7 +38,7 @@ final class PrivacyPage {
                 group(I18n.t("settings.privacy.groupUpdates"), row(I18n.t("settings.privacy.checkUpdates"), I18n.t("settings.privacy.checkUpdatesHelp"),
                         toggle(s.checkUpdates(), v -> {
                             s.setCheckUpdates(v);
-                            app.unichat.api.Core.updates().settingChanged();
+                            Core.updates().settingChanged();
                         })),
                         row(I18n.t("settings.privacy.linkPreviews"), I18n.t("settings.privacy.linkPreviewsHelp"),
                                 toggle(s.linkPreviews(), s::setLinkPreviews))));

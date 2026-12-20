@@ -85,7 +85,7 @@ class UpdateBarUiTest {
             assertTrue(updates.listeners.isEmpty(), "disposing stops listening");
             assertFalse(FxWait.fx(bar::isVisible));
         } finally {
-            FxWait.onFx(() -> stage[0].close());
+            FxWait.onFx(stage[0]::close);
         }
     }
 }

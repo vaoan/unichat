@@ -27,7 +27,7 @@ class GifFilesTest {
         MediaLibrary.Item i = g.item();
         assertEquals("https://m/giphy.mp4", i.url());
         assertEquals("video/mp4", i.mime());
-        assertEquals("https://m/200w.gif", app.unichat.model.Gif.preview(i), "an mp4 can't be shown as an Image: keep the GIF preview");
+        assertEquals("https://m/200w.gif", Gif.preview(i), "an mp4 can't be shown as an Image: keep the GIF preview");
         assertEquals("Gato", Present.of(i.info()).path("title").asText());
     }
 
