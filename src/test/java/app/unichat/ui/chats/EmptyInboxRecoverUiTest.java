@@ -142,6 +142,23 @@ class EmptyInboxRecoverUiTest {
             assertTrue(FxWait.fx(() -> recover.getFont().getSize() > 15), "it grew with the setting");
             javafx.scene.control.Label empty = FxWait.fx(() -> (javafx.scene.control.Label) w.view().lookup(".empty-label"));
             assertFalse(FxWait.fx(empty::isTextTruncated), "what it says above it, whole");
+            // Where the two don't fit the list's height (a low window, Linux's taller fonts) the text gave way, losing its
+            // last lines: both stay whole, and Tab brings the button into sight.
+            FxWait.onFx(() -> {
+                empty.setStyle("-fx-font-family: 'Monospaced';");
+                w.stage().setHeight(480);
+            });
+            FxWait.settled();
+            assertFalse(FxWait.fx(empty::isTextTruncated), "whole where there's little height");
+            assertTrue(FxWait.fx(() -> recover.getHeight() >= recover.prefHeight(recover.getWidth()) - 1), "the button too");
+            assertTrue(tabReaches(search, recover), "Tab still reaches it");
+            FxWait.settled();
+            double below = FxWait.fx(() -> {
+                Node list = Present.of(w.view().lookup(".chat-list"));
+                Node text = Present.of(recover.lookup(".text"));
+                return text.localToScene(text.getBoundsInLocal()).getMaxY() - list.localToScene(list.getBoundsInLocal()).getMaxY();
+            });
+            assertTrue(below < 1, "the focused button's text is in sight, not " + below + " px below the list's end");
         } finally {
             closeWindow(w);
             fresh.stop();

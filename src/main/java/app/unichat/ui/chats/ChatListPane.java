@@ -29,6 +29,7 @@ import javafx.scene.control.ContextMenu;
 import javafx.scene.control.Label;
 import javafx.scene.control.ListCell;
 import javafx.scene.control.ListView;
+import javafx.scene.control.ScrollPane;
 import javafx.scene.control.TextField;
 import javafx.scene.control.ToggleButton;
 import javafx.scene.control.ToggleGroup;
@@ -183,6 +184,7 @@ public final class ChatListPane extends VBox {
         });
         empty.getStyleClass().add("empty-label");
         empty.setWrapText(true);
+        empty.setMinHeight(USE_PREF_SIZE);
         recover.getStyleClass().add("secondary-button");
         // The column is narrow: at 160 % (and in Linux's wider fonts) the button wraps inside it, as tall as its lines,
         // never cut.
@@ -200,7 +202,11 @@ public final class ChatListPane extends VBox {
         placeholder.setFillWidth(false);
         placeholder.setPadding(new Insets(0, 12, 0, 12));
         recover.maxWidthProperty().bind(placeholder.widthProperty().subtract(24));
-        list.setPlaceholder(placeholder);
+        // Where the two don't fit (a low window at 160 %) they scroll, never cut. Tab brings the button into sight.
+        ScrollPane scroll = new ScrollPane(placeholder);
+        scroll.setFitToWidth(true);
+        scroll.setHbarPolicy(ScrollPane.ScrollBarPolicy.NEVER);
+        list.setPlaceholder(scroll);
         ChatMenus.onMenuKey(list, this::rowMenu);
         setVgrow(list, Priority.ALWAYS);
     }
