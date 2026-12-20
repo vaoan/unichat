@@ -5,11 +5,8 @@ ui.MainView -> cloak.CloakJob
 ui.MainView -> cloud.Cloud
 ui.MainView -> cloud.Computer
 ui.MainView -> settings.Settings
-ui.MainView -> update.UpdateChecker
 ui.SessionAlerts -> settings.Settings
 ui.Theme -> settings.Settings
-ui.UpdateBar -> update.Release
-ui.UpdateBar -> update.UpdateChecker
 ui.WindowShortcuts -> settings.Settings
 ui.chats.Accounts -> settings.Settings
 ui.chats.ChatLine -> settings.Settings
@@ -76,8 +73,6 @@ ui.media.VideoControls -> autosave.FileNames
 ui.media.VideoViewer -> video.VideoTranscoder
 ui.media.VideoViewer -> video.WebmStickers
 ui.settings.AboutPage -> settings.Settings
-ui.settings.AboutPage -> update.Release
-ui.settings.AboutPage -> update.UpdateChecker
 ui.settings.AiReplyPage -> assist.AiEngine
 ui.settings.AiReplyPage -> assist.AiSettings
 ui.settings.AiReplyPage -> assist.ReadySound
@@ -112,7 +107,6 @@ ui.settings.PasskeyProbeRow -> cloud.PasskeyPage
 ui.settings.PasskeyProbeRow -> cloud.PasskeyProbe
 ui.settings.PrivacyPage -> server.LogFiles
 ui.settings.PrivacyPage -> settings.Settings
-ui.settings.PrivacyPage -> update.UpdateChecker
 ui.settings.RecoverPane -> cloud.Cloud
 ui.settings.RecoverPane -> cloud.CloudAccount
 ui.settings.RecoverPane -> cloud.CloudVault
@@ -126,7 +120,6 @@ ui.settings.SpeechPage -> stt.Transcriber
 ui.settings.SpeechPage -> stt.WhisperModel
 ui.settings.SyncedSettings -> assist.AiSettings
 ui.settings.SyncedSettings -> settings.Settings
-ui.settings.SyncedSettings -> update.UpdateChecker
 ui.settings.VaultOpenForm -> cloud.Cloud
 ui.settings.VaultOpenForm -> cloud.CloudVault
 ui.settings.VaultOpenForm -> cloud.VaultView

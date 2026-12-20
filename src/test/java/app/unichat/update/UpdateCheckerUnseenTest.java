@@ -1,5 +1,7 @@
 package app.unichat.update;
 
+import app.unichat.api.UpdateCheck;
+
 import app.unichat.settings.Settings;
 import app.unichat.support.Seen;
 import org.junit.jupiter.api.AfterEach;
@@ -77,8 +79,8 @@ class UpdateCheckerUnseenTest {
     void aManualCheckIsntHeld() throws Exception {
         UpdateChecker c = checker();
         Seen.reset(false);
-        UpdateChecker.Result r = c.checkNow().get();
+        UpdateCheck r = c.checkNow().get();
         assertEquals(1, calls.get());
-        assertEquals(UpdateChecker.Outcome.NEWER, r.outcome());
+        assertEquals(UpdateCheck.Outcome.NEWER, r.outcome());
     }
 }

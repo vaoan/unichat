@@ -1,9 +1,10 @@
 package app.unichat.ui;
 
+import app.unichat.api.AppUpdates;
+import app.unichat.api.Release;
+
 import app.unichat.ui.chats.AccountAlertBar;
 import app.unichat.support.I18n;
-import app.unichat.update.Release;
-import app.unichat.update.UpdateChecker;
 import javafx.application.Platform;
 import javafx.geometry.Pos;
 import javafx.scene.AccessibleAttribute;
@@ -23,13 +24,13 @@ import java.util.function.Consumer;
  * a window. "Descargar" opens the release page; the cross hides that version for good (a later one shows again).
  */
 final class UpdateBar extends VBox {
-    private final UpdateChecker checker;
+    private final AppUpdates checker;
     private final Consumer<String> openLink;
     @SuppressWarnings("UnnecessaryLambda") // one instance: removeListener takes away what addListener added
     private final Consumer<@Nullable Release> listener = r -> Platform.runLater(() -> show(r));
     private @Nullable Release shown;
 
-    UpdateBar(UpdateChecker checker, Consumer<String> openLink) {
+    UpdateBar(AppUpdates checker, Consumer<String> openLink) {
         this.checker = checker;
         this.openLink = openLink;
         getStyleClass().add("account-alerts");

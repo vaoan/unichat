@@ -4,12 +4,12 @@ import app.unichat.ui.Browser;
 import app.unichat.ui.Clipboards;
 import app.unichat.ui.Labels;
 import app.unichat.ui.Nodes;
-import app.unichat.update.Release;
+import app.unichat.api.Release;
 import app.unichat.settings.Settings;
 import app.unichat.support.AppVersion;
 import app.unichat.support.ErrorReport;
 import app.unichat.support.I18n;
-import app.unichat.update.UpdateChecker;
+import app.unichat.api.Core;
 import javafx.application.Platform;
 import javafx.scene.AccessibleAttribute;
 import javafx.scene.AccessibleRole;
@@ -56,13 +56,13 @@ final class AboutPage {
             say(status, I18n.t("settings.about.checking"));
             Nodes.show(result, true);
             Nodes.show(download, false);
-            var _ = UpdateChecker.get().checkNow().thenAccept(r -> Platform.runLater(() -> {
+            var _ = Core.updates().checkNow().thenAccept(r -> Platform.runLater(() -> {
                 check.setDisable(false);
                 switch (r.outcome()) {
                     case UP_TO_DATE -> say(status, I18n.t("settings.about.upToDate", AppVersion.current()));
                     case FAILED -> say(status, I18n.t("settings.about.checkFailed"));
                     case NEWER -> {
-                        Release newer = Objects.requireNonNull(r.release(), "UpdateChecker gives NEWER with the release it found");
+                        Release newer = Objects.requireNonNull(r.release(), "a check gives NEWER with the release it found");
                         say(status, I18n.t("update.available", newer.shown()));
                         download.setText(I18n.t("settings.about.downloadLink", newer.shown()));
                         download.setOnAction(ev -> Browser.open(newer.url()));

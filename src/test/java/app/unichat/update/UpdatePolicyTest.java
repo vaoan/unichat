@@ -1,5 +1,7 @@
 package app.unichat.update;
 
+import app.unichat.api.Release;
+
 import app.unichat.Present;
 import org.junit.jupiter.api.Test;
 

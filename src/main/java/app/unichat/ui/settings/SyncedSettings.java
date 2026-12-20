@@ -1,5 +1,6 @@
 package app.unichat.ui.settings;
 
+import app.unichat.api.Core;
 import app.unichat.ui.desktop.DockIcon;
 import app.unichat.ui.desktop.NativeBar;
 import app.unichat.ui.desktop.Notifier;
@@ -7,7 +8,6 @@ import app.unichat.ui.timeline.AiReplyButton;
 import app.unichat.assist.AiSettings;
 import app.unichat.settings.Settings;
 import app.unichat.support.I18n;
-import app.unichat.update.UpdateChecker;
 
 /**
  * Settings that changed from outside while Unichat runs (another computer, through the cloud), applied at once, as if
@@ -23,7 +23,7 @@ public final class SyncedSettings {
         NativeBar.applyGlobalShortcut(Settings.get().globalShortcut());
         DockIcon.settingChanged();
         Notifier.notificationsChanged();
-        UpdateChecker.get().settingChanged();
+        Core.updates().settingChanged();
         redraw.run();
         String page = SettingsWindow.currentPage(); // null: no window open
         if (page != null) SettingsWindow.select(page); // its controls show the new values

@@ -1,4 +1,4 @@
-package app.unichat.update;
+package app.unichat.api;
 
 /** A published version: its tag ("v1.2.0") and the page to download it from. */
 public record Release(String version, String url) {

@@ -1,5 +1,9 @@
 package app.unichat.update;
 
+import app.unichat.api.AppUpdates;
+import app.unichat.api.Release;
+import app.unichat.api.UpdateCheck;
+
 import app.unichat.settings.Settings;
 import app.unichat.support.AppVersion;
 import app.unichat.support.Seen;
@@ -28,12 +32,7 @@ import org.jspecify.annotations.Nullable;
  * network, 404 while the repository is private, rate limit) is one line in the log and nothing on screen. While nobody
  * can see Unichat ({@link Seen}) the ticks don't ask; when it's seen again, one check runs if one is due.
  */
-public final class UpdateChecker {
-    public enum Outcome { UP_TO_DATE, NEWER, FAILED }
-
-    /** What a check found: {@code release} is the latest (null when it {@link Outcome#FAILED}). */
-    public record Result(Outcome outcome, @Nullable Release release) {}
-
+public final class UpdateChecker implements AppUpdates {
     static final String LAST_CHECK = "app.update.lastCheck";
     static final String LATEST = "app.update.latest";
     static final String LATEST_URL = "app.update.url";
@@ -96,11 +95,14 @@ public final class UpdateChecker {
     CompletableFuture<Void> idle() { return CompletableFuture.runAsync(() -> { }, worker); }
 
     /** Hears the release to tell the person about, or null when there's none any more; on the worker's thread. */
+    @Override
     public void addListener(Consumer<@Nullable Release> l) { listeners.add(l); }
 
+    @Override
     public void removeListener(Consumer<@Nullable Release> l) { listeners.remove(l); }
 
     /** The newer version last heard of, unless dismissed or checks are off; null otherwise. */
+    @Override
     public @Nullable Release pending() {
         Settings s = Settings.get();
         if (!s.checkUpdates()) return null;
@@ -110,6 +112,7 @@ public final class UpdateChecker {
     }
 
     /** "Not now" for {@code r}: it isn't offered again, a later version will be. */
+    @Override
     public void dismiss(Release r) {
         worker.execute(() -> {
             Settings.get().set(DISMISSED, r.version());
@@ -118,6 +121,7 @@ public final class UpdateChecker {
     }
 
     /** After the setting changed: hide what's shown when turned off, look now when turned on (if a day has passed). */
+    @Override
     public void settingChanged() {
         worker.execute(() -> {
             tell();
@@ -126,7 +130,8 @@ public final class UpdateChecker {
     }
 
     /** Ajustes → Acerca de: asks now, whatever the setting and the last time (the person pressed the button). */
-    public CompletableFuture<Result> checkNow() {
+    @Override
+    public CompletableFuture<UpdateCheck> checkNow() {
         return CompletableFuture.supplyAsync(this::check, worker);
     }
 
@@ -142,19 +147,19 @@ public final class UpdateChecker {
         }
     }
 
-    private Result check() {
+    private UpdateCheck check() {
         Settings s = Settings.get();
         s.set(LAST_CHECK, Long.toString(clock.getAsLong()));
-        Result r;
+        UpdateCheck r;
         try {
             Release latest = UpdatePolicy.parse(fetcher.fetch());
             if (latest == null) throw new IllegalStateException("no release in the answer");
             s.set(LATEST, latest.version());
             s.set(LATEST_URL, latest.url());
-            r = new Result(AppVersion.isNewer(latest.version(), AppVersion.current()) ? Outcome.NEWER : Outcome.UP_TO_DATE, latest);
+            r = new UpdateCheck(AppVersion.isNewer(latest.version(), AppVersion.current()) ? UpdateCheck.Outcome.NEWER : UpdateCheck.Outcome.UP_TO_DATE, latest);
         } catch (Exception e) { // NOPMD: ExceptionAsFlowControl, one failure path for no release and a failed call
             System.err.println("Update check failed: " + e.getMessage());
-            r = new Result(Outcome.FAILED, null);
+            r = new UpdateCheck(UpdateCheck.Outcome.FAILED, null);
         }
         tell();
         return r;

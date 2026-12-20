@@ -1,5 +1,7 @@
 package app.unichat.update;
 
+import app.unichat.api.Release;
+
 import app.unichat.support.AppVersion;
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;

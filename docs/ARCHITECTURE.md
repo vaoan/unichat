@@ -12,6 +12,7 @@ Each package may only depend on the ones below it. `ArchitectureTest` checks thi
 | root (`app.unichat`) | Startup: creates and wires everything. Nothing depends on it | everything |
 | `ui` | JavaFX screens. The only package (besides the root) that uses JavaFX | what's below, except `matrix` |
 | `matrix` | `ChatService` over Matrix | `service`, `bridge`, `gif`, `links`, `login`, `model`, `settings`, `support`, `video` (converting a photo before sending it) |
+| `api` | The boundary: the roles the window uses from the core and the records they carry (`Core` holds them) | `model`, `support` |
 | `service` | The API the UI uses (`ChatService`, `BridgeAccess`) and demo mode | `login`, `model`, `settings` |
 | `server` | Local server: installs, starts and watches tuwunel and the bridges | `bridge`, `settings`, `support` |
 | `stt` | Speech to text | `settings`, `support`, `video` |
@@ -50,9 +51,11 @@ but `ui`, `service`, `model` and `support`. `ArchitectureTest.theUiReachesTheCor
 lists each class of the core the UI still names (`src/test/resources/app/unichat/ui-reaches.txt`, read from the
 bytecode): a new one fails the build, and one that's gone must come off the list, so it only shrinks.
 
-To take a package off it: `service` declares a small role and the records it needs (no core type in its signatures),
-an adapter in the root package implements it over the core class, `service/Core` holds the roles the root sets at
-startup (each with a `NONE` for tests), and the UI calls the role.
+To take a package off it: `api` declares a small role and the plain records it needs (`AppUpdates`, `Release`), the
+core's class implements it (`UpdateChecker implements AppUpdates`), the app sets it at startup (`Core.use(…)`, before
+any window; each role is a harmless `NONE` until then, as in tests), and the UI calls `Core.updates()`. `api` uses only
+`model` and `support` (`ArchitectureTest.theBoundarysRolesKnowOnlyTheModelAndTheUtilities`), so every core package may
+implement its roles; it is what the protocol's schema is written from.
 
 ## `matrix`
 

@@ -148,7 +148,7 @@ public final class MainView extends StackPane {
         folderDialogs = new FolderDialogs(svc, this::showOverlay, this::hideOverlay);
         listPane = new ChatListPane(svc, this::openChat, folderDialogs);
         listPane.setOnNewChat(this::showNewChat);
-        updateBar = new UpdateBar(app.unichat.update.UpdateChecker.get(), openLink);
+        updateBar = new UpdateBar(app.unichat.api.Core.updates(), openLink);
         listPane.setFooter(updateBar);
         listPane.setFooter(accountAlerts);
         listPane.setToast(this::toast);
