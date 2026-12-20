@@ -131,10 +131,7 @@ class SupervisorTest {
         Path log = dir.resolve("x.log");
         s.start("x", dir, fake("stubborn"), log);
         await(() -> contains(log, "started"));
-        CompletableFuture<Void> stopping = CompletableFuture.runAsync(() -> {
-            s.stop("x");
-            changes.changed();
-        });
+        CompletableFuture<Void> stopping = changes.whenDone(CompletableFuture.runAsync(() -> s.stop("x")));
         await(() -> ending.contains("x"));
         s.restart("x");
         upOf(Supervisor.GRACE).complete(null); // its grace is up: killed
@@ -157,10 +154,7 @@ class SupervisorTest {
         s.start("x", dir, fake("stubborn"), log);
         await(() -> contains(log, "started"));
         long pid = pidIn(run.resolve("x.pid"));
-        CompletableFuture<Void> stopping = CompletableFuture.runAsync(() -> {
-            s.stop("x");
-            changes.changed();
-        });
+        CompletableFuture<Void> stopping = changes.whenDone(CompletableFuture.runAsync(() -> s.stop("x")));
         try {
             while (!stopping.isDone()) {
                 await(() -> stopping.isDone() || pendingBut(Supervisor.GRACE));
@@ -214,10 +208,7 @@ class SupervisorTest {
         Duration grace = Duration.ofSeconds(30);
         Supervisor next = noting(run, FIRST_BACKOFF);
         next.grace("homeserver", grace);
-        CompletableFuture<Void> reaping = CompletableFuture.runAsync(() -> {
-            next.reapOrphans();
-            changes.changed();
-        });
+        CompletableFuture<Void> reaping = changes.whenDone(CompletableFuture.runAsync(next::reapOrphans));
         await(() -> graces().contains(grace) || graces().contains(Supervisor.GRACE) || reaping.isDone());
         assertTrue(graces().contains(grace), "its own grace: " + graces());
         assertTrue(ProcessHandle.of(pid).map(ProcessHandle::isAlive).orElse(false), "asked, not killed");
@@ -491,12 +482,16 @@ class SupervisorTest {
     @Test
     void orphansFromAPreviousRunAreStopped() throws Exception {
         Path run = dir.resolve("run");
-        Supervisor first = new Supervisor(FIRST_BACKOFF, MAX_BACKOFF, run, app.unichat.support.Storage.SHARED);
+        // A Unichat that died starts nothing again: this one waits a day before a restart, and is stopped after the test.
+        // With no wait it started the reaped process over, which wrote into the test's folder as JUnit deleted it.
+        Supervisor first = new Supervisor(Duration.ofDays(1), Duration.ofDays(1), run, app.unichat.support.Storage.SHARED);
+        others.add(first);
         first.start("svc", dir, fake("run"), dir.resolve("svc.log"));
         assertTrue(first.isRunning("svc"));
         long orphan = Long.parseLong(Files.readString(run.resolve("svc.pid")).strip().split(" ")[0]);
         // Unichat dies without stopping its children (forced quit, crash): the next run cleans up.
         Supervisor next = new Supervisor(FIRST_BACKOFF, MAX_BACKOFF, run, app.unichat.support.Storage.SHARED);
+        others.add(next);
         next.reapOrphans();
         var left = ProcessHandle.of(orphan);
         if (left.isPresent()) left.orElseThrow().onExit().get();

@@ -145,7 +145,7 @@ class OlderChatLoaderTest {
 
     /** Runs the clock past every quiet wait until the load answers. */
     private Map<Network, Answer> answers(CompletableFuture<Map<Network, Answer>> run) throws InterruptedException, ExecutionException {
-        var _ = run.whenComplete((a, e) -> time.changes.changed());
+        var _ = time.changes.whenDone(run);
         while (!run.isDone()) {
             time.changes.until("the load answered or waits on the clock", () -> run.isDone() || time.scheduled() > 0);
             time.advance(Duration.ofSeconds(45));
@@ -410,8 +410,7 @@ class OlderChatLoaderTest {
             for (int i = 0; i < 12; i++) arrive(Network.TELEGRAM, "!t" + i, START.minus(Duration.ofDays(60)));
             throw new TimeoutException("no reply");
         });
-        CompletableFuture<Map<Network, Answer>> run = loader.load(List.of(Network.TELEGRAM));
-        var _ = run.whenComplete((r, e) -> time.changes.changed());
+        CompletableFuture<Map<Network, Answer>> run = time.changes.whenDone(loader.load(List.of(Network.TELEGRAM)));
         time.changes.until("the quiet wait, or an answer", () -> run.isDone() || time.scheduled() > 0);
         assertFalse(run.isDone(), "the timeout is no end: it waits for what is still arriving");
         arrive(Network.TELEGRAM, "!late", START.minus(Duration.ofDays(90)));

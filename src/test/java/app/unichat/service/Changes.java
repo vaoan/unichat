@@ -1,5 +1,7 @@
 package app.unichat.service;
 
+import java.util.concurrent.CompletableFuture;
+
 import app.unichat.model.Chat;
 import app.unichat.model.ConnectionState;
 import app.unichat.model.Message;
@@ -19,6 +21,15 @@ public final class Changes {
             version++;
             lock.notifyAll();
         }
+    }
+
+    /**
+     * {@code task}, saying a change once it's done: a change said inside the task itself comes before the future is done,
+     * so a wait on {@code isDone()} that looked then waited for good (SupervisorTest, now and then on CI's Linux).
+     */
+    public <T> CompletableFuture<T> whenDone(CompletableFuture<T> task) {
+        var _ = task.whenComplete((v, e) -> changed());
+        return task;
     }
 
     /** One that hears every event of {@code svc}. */

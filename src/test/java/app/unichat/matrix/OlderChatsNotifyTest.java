@@ -234,7 +234,7 @@ class OlderChatsNotifyTest {
         }, io);
         svc.useOlderChats(loader);
 
-        var run = svc.load(List.of(Network.TELEGRAM));
+        var run = time.changes.whenDone(svc.load(List.of(Network.TELEGRAM)));
         time.changes.until("the quiet wait", () -> run.isDone() || time.scheduled() > 0);
         time.advance(OlderChatLoader.QUIET);
         assertEquals(Map.of(Network.TELEGRAM, new OlderChats.Answer.Loaded(1)), run.get());
