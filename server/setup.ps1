@@ -172,10 +172,8 @@ foreach ($b in $Active) {
             ' | .encryption.allow = false | .encryption.default = false | .encryption.require = false' +
             ' | .double_puppet.secrets = {} | .double_puppet.secrets[strenv(DOMAIN)] = "as_token:" + strenv(DP_TOKEN)' +
             ' | .backfill.enabled = true | .backfill.max_initial_messages = 50 | .backfill.max_catchup_messages = 500'
-        # Instagram runs the pinned mautrix-meta v26.07 (last release with Instagram) in instagram mode.
-        # Current mautrix-meta (facebook) has no mode key: its login flows (facebook, messenger, ...) pick it.
         if ($b -eq "instagram") {
-            $expr += ' | .network.mode = "instagram" | .appservice.bot.displayname = "Instagram bridge bot"'
+            $expr += ' | .appservice.bot.displayname = "Instagram bridge bot"'
         }
         # Rooms only for the 50 most recent WhatsApp chats; older ones appear when a message arrives.
         # Chats archived on the phone get Unichat's archive tag (u.archived, see SyncProcessor.TAG_ARCHIVED), also

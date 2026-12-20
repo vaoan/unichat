@@ -158,10 +158,8 @@ for b in $ACTIVE; do
       | .encryption.allow = false | .encryption.default = false | .encryption.require = false
       | .double_puppet.secrets = {} | .double_puppet.secrets[strenv(DOMAIN)] = "as_token:" + strenv(DP_TOKEN)
       | .backfill.enabled = true | .backfill.max_initial_messages = 50 | .backfill.max_catchup_messages = 500'
-    # Instagram runs the pinned mautrix-meta v26.07 (last release with Instagram) in instagram mode.
-    # Current mautrix-meta (facebook) has no mode key: its login flows (facebook, messenger, ...) pick it.
     if [ "$b" = instagram ]; then
-      expr="$expr"' | .network.mode = "instagram" | .appservice.bot.displayname = "Instagram bridge bot"'
+      expr="$expr"' | .appservice.bot.displayname = "Instagram bridge bot"'
     fi
     # Create rooms only for the 50 most recent WhatsApp chats; older ones appear when a message arrives
     # (creating every conversation from history overloads Synapse for many minutes).

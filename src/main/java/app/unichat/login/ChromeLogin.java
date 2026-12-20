@@ -240,8 +240,8 @@ public final class ChromeLogin {
         if (socket == null) throw new IOException(I18n.t("login.chrome.noStart"));
         DevTools tab = new DevTools(http, socket); // NOPMD: CloseResource, kept as siteTab; run() closes it
         siteTab = tab;
-        String agent = params.userAgent();
-        if (agent != null && !agent.isBlank()) tab.call(identity(agent));
+        String agent = BridgeCookies.identity(network, params);
+        if (agent != null) tab.call(identity(agent));
         tab.call(JSON.createObjectNode().put("id", 2).put("method", "Page.navigate")
                 .set("params", JSON.createObjectNode().put("url", params.url())).toString());
     }

@@ -4,6 +4,7 @@ import app.unichat.Present;
 import app.unichat.model.Network;
 import org.junit.jupiter.api.Test;
 
+import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
@@ -48,6 +49,29 @@ class BridgeCookiesTest {
                 null, null);
         assertFalse(BridgeCookies.canCollect(linkedin));
         assertTrue(BridgeCookies.canCollect(INSTAGRAM));
+    }
+
+    /** The browser the bridge's own requests say they are when the login names none (v0.2611.0's defaultBrowserHeaders). */
+    @Test
+    void linkedinIsSignedInAsTheBrowserItsBridgeWillBe() {
+        BridgeLogin.CookieParams silent = new BridgeLogin.CookieParams("https://linkedin.com/login", null, linkedin().fields(), null, null);
+        assertEquals("Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/141.0.0.0 Safari/537.36",
+                BridgeCookies.identity(Network.LINKEDIN, silent), "LinkedIn cancels a session used as another browser");
+        assertEquals("UA", BridgeCookies.identity(Network.LINKEDIN, linkedin()), "what the bridge asks for comes first");
+        assertNull(BridgeCookies.identity(Network.SLACK, silent), "no other network's bridge has one");
+    }
+
+    /** The browser fields v0.2611.0 added are optional: without them the bridge keeps that same identity. */
+    @Test
+    void theBrowserFieldsLinkedinDoesNotRequireAreNotNeeded() {
+        List<BridgeLogin.CookieField> fields = new ArrayList<>(linkedin().fields());
+        fields.add(new BridgeLogin.CookieField("fi.mau.linkedin.login.header.user-agent", false, List.of(
+                new BridgeLogin.Source("request_header", "User-Agent", null),
+                new BridgeLogin.Source("special", "fi.mau.linkedin.login.header.user-agent", null))));
+        BridgeLogin.CookieParams now = new BridgeLogin.CookieParams("https://linkedin.com/login", null, fields, null, null);
+        assertTrue(BridgeCookies.needsWindowCapture(now));
+        Map<String, String> v = Present.of(BridgeCookies.captured(now, "https://www.linkedin.com/feed/", SESSION, SENT));
+        assertFalse(v.containsKey("fi.mau.linkedin.login.header.user-agent"));
     }
 
     /** What mautrix-linkedin asks for. */

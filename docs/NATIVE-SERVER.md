@@ -89,7 +89,7 @@ container names:
 - Telegram: each person uses their own `api_id`/`api_hash` from my.telegram.org; Unichat ships none. It asks for them when
   connecting Telegram and they can be changed in Settings → Networks (`TelegramKeys`, saved in `session.properties`). Without valid
   keys Telegram doesn't start, but the server and the other networks do.
-- Instagram: mautrix-meta v0.2607.0 in instagram mode (the last version that works for Instagram).
+- Instagram: `mautrix-instagram`, a binary of its own in mautrix-meta's releases.
 - **Media on demand (`direct_media`)**: the bridges no longer copy photos, videos or files to the server. Each
   message carries an `mxc://media-<network>.localhost/…` and Unichat asks the bridge itself for it
   (`127.0.0.1:<port>/_matrix/client/v1/media/download/…`, see `LocalServer.directMediaBase`) only when opening it;
@@ -141,9 +141,9 @@ of each file, which the bridges' AGPL asks for):
   `native/patches/<bridge>/*.patch` are applied on top (`git apply --check`, then `git apply`; one that doesn't apply
   fails the build). The release notes link each file's exact commit and each patch. Unichat records them as
   `<tag>+<natives tag>` (`Manifest.version`), so a new build of the same tag replaces the old one, and mautrix's own.
-  Today: X at the head of mautrix/twitter PR #257 (XChat per-message keys), and Discord v0.7.7 with
+  Today: Discord v0.7.7 with
   `resume-subscribe-pace.patch` (on each resume it subscribed to every guild at once and Discord rate-limited it in a
-  loop; now 2 s per guild, one pass at a time), and WhatsApp v0.2610.0 with `sync-history-chats.patch` (the bridge
+  loop; now 2 s per guild, one pass at a time), and WhatsApp v0.2612.0 with `sync-history-chats.patch` (the bridge
   creates rooms only for the newest chats the phone sent at pairing, once; `!whatsapp sync-history-chats <n>` creates
   the next n for "Load older chats", and without it Unichat answers "not possible"). Back to the official build: drop it from `NATIVES_ALL` (and its patches) once a release has the fix.
 

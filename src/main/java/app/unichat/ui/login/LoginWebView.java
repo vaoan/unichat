@@ -117,8 +117,8 @@ public final class LoginWebView {
         Map<String, String> fallbacks = BridgeCookies.headerFallbacks(network, params);
         long[] signedInAt = {0};
         // The bridge will use this session as this browser: signing in as another one can get it closed.
-        String asked = params.userAgent();
-        String agent = asked == null || asked.isBlank() ? LoginUrls.userAgent() : asked;
+        String identity = BridgeCookies.identity(network, params);
+        String agent = identity == null ? LoginUrls.userAgent() : identity;
         openWindow(owner, network, params.url(), agent, (engine, manager) -> {
             Map<String, String> headers;
             try {

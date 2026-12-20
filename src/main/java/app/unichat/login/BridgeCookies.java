@@ -19,6 +19,10 @@ import org.jspecify.annotations.Nullable;
  * found cookies back into the bridge's field ids. Pure logic, tested.
  */
 public final class BridgeCookies {
+    /** mautrix-linkedin's own browser ({@code linkedingo.UserAgent}): checked against its source on every version bump. */
+    private static final String LINKEDIN_BROWSER =
+            "Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/141.0.0.0 Safari/537.36";
+
     private BridgeCookies() {}
 
     /**
@@ -121,6 +125,17 @@ public final class BridgeCookies {
             else if (name.equals("x-li-page-instance")) out.put(f.id(), "urn:li:page:messaging_thread");
         }
         return out;
+    }
+
+    /**
+     * The browser (its user agent) to sign in as: the one the step asks for, or the one the bridge will use the session as;
+     * null when neither is known. LinkedIn cancels a session used under another identity, and mautrix-linkedin
+     * v0.2611.0 names none but keeps its own when the login doesn't send one (pkg/linkedingo/client.go, defaultBrowserHeaders).
+     */
+    public static @Nullable String identity(Network n, BridgeLogin.CookieParams p) {
+        String asked = p.userAgent();
+        if (asked != null && !asked.isBlank()) return asked;
+        return n == Network.LINKEDIN ? LINKEDIN_BROWSER : null;
     }
 
     /** Whether these are a signed-in session: networks have guest cookies too (mautrix/linkedin#67). */

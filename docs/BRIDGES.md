@@ -25,9 +25,9 @@ Unichat recognizes each network by these names (see `Network.java`), so **don't 
 Each bridge also uses the command prefix `!<network>` (`!whatsapp`, `!facebook`, `!twitter`,
 `!gmessages`…): Unichat puts it in front of the commands it sends so they work in any chat with the bot.
 
-**Instagram**: mautrix-meta stopped supporting Instagram after version v26.07, so that
-container is pinned to `v26.07` (`v0.2607.0`). Every other image is pinned to a release and its digest in
-`docker-compose.yml`, the bridges to the versions in `versions.env`.
+**Instagram** and Messenger are two bridges from the same project (mautrix-meta); Instagram's image is the tag with
+`ig-`. Every image is pinned to a release and its digest in `docker-compose.yml`, the bridges to the versions in
+`versions.env`.
 
 ## Requirements
 

@@ -308,7 +308,7 @@ class BridgeConfigTest {
 
     @Test
     void googleMessagesKeepsItsMediaOnTheServer() throws Exception {
-        // Its connector has no direct media: with it on, the bridge stopped at every start ("does not support it").
+        // Its connector had no direct media before v0.2612.0: with it on, the bridge stopped at every start ("does not support it").
         ObjectNode c = BridgeConfig.read(V2 + """
                 direct_media:
                     enabled: true

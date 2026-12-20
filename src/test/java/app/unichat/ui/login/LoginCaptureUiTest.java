@@ -1,5 +1,6 @@
 package app.unichat.ui.login;
 
+import app.unichat.login.BridgeCookies;
 import app.unichat.login.BridgeLogin;
 import app.unichat.model.Network;
 import com.sun.net.httpserver.HttpServer;
@@ -109,7 +110,7 @@ class LoginCaptureUiTest {
         page(server, "/feed", "<p>sin peticiones</p>");
         server.start();
         String base = "http://127.0.0.1:" + server.getAddress().getPort();
-        BridgeLogin.CookieParams params = new BridgeLogin.CookieParams(base + "/login", "UA", List.of(
+        BridgeLogin.CookieParams params = new BridgeLogin.CookieParams(base + "/login", null, List.of(
                 new BridgeLogin.CookieField("cookie_header", true, List.of(new BridgeLogin.Source("request_header", "Cookie", null)), "\\bJSESSIONID=[^;]+"),
                 new BridgeLogin.CookieField("track", true, List.of(new BridgeLogin.Source("request_header", "X-LI-Track", null)), "clientVersion"),
                 new BridgeLogin.CookieField("page", true, List.of(new BridgeLogin.Source("request_header", "X-LI-Page-Instance", null)), "urn:li:page")),
@@ -126,6 +127,7 @@ class LoginCaptureUiTest {
             Map<String, String> v = done.get();
             assertTrue(Present.of(v.get("cookie_header")).contains("JSESSIONID=ajax123"));
             assertTrue(Present.of(v.get("track")).contains("clientVersion"));
+            assertEquals(BridgeCookies.identity(Network.LINKEDIN, params), agent, "the bridge names no browser: the one it uses itself");
         } finally {
             server.stop(0);
             Platform.runLater(() -> { if (owner[0] != null) owner[0].close(); });

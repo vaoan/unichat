@@ -49,27 +49,26 @@ services:
 
   whatsapp:
     <<: *bridge
-    image: dock.mau.dev/mautrix/whatsapp:v0.2610.0@sha256:c807054cb015d0f5c90d20d85aac216d062b4a6f4ae834b931fd5e7f03e27391
+    image: dock.mau.dev/mautrix/whatsapp:v0.2612.0@sha256:c67e6a70c020a17a5802befbddf3dd86d7a76741e4ee0a3d7b76aed834e812d8
     volumes: ["./data/whatsapp:/data"]
 
   telegram:
     <<: *bridge
     # Needs api_id / api_hash from https://my.telegram.org (see docs/BRIDGES.md), so it only runs with the
     # "telegram" profile; setup adds COMPOSE_PROFILES=telegram to .env once TELEGRAM_API_ID/HASH are set.
-    image: dock.mau.dev/mautrix/telegram:v0.2610.0@sha256:ed3f3b39289fae425a875311d8875729271c24f88ba03209bd1bfbaf31e6c78f
+    image: dock.mau.dev/mautrix/telegram:v0.2612.0@sha256:04784a073e0acc32b2a166a402a8ff98c98223a3e25f3f1404151d6f79d0f295
     profiles: [telegram]
     volumes: ["./data/telegram:/data"]
 
   signal:
     <<: *bridge
-    image: dock.mau.dev/mautrix/signal:v0.2610.0@sha256:39afa721aa69472b2e91c75bd7d81a739e47f7e480fc0ff5ac8247af28eb2d0a
+    image: dock.mau.dev/mautrix/signal:v0.2612.0@sha256:53ceb6e558d5385c6ad7462b5918d13bedc0957925f7d918d935ef41f29a0928
     volumes: ["./data/signal:/data"]
 
-  # mautrix-meta runs twice. Instagram support was removed from mautrix-meta after v26.07 (v0.2607.0), so the
-  # instagram instance stays on that release (network.mode: instagram); facebook follows versions.env.
+  # mautrix-meta's releases hold two bridges: Instagram's (image tags with "ig-") and Messenger's.
   instagram:
     <<: *bridge
-    image: dock.mau.dev/mautrix/meta:v0.2607.0@sha256:c65eb7f10a3880933490972bed574678874d780df70458a5ab0568157f9cc15c
+    image: dock.mau.dev/mautrix/meta:ig-v0.2612.0@sha256:c9bf8446153b5bb8da52fd1180c12846069f8e68207d4c948b6365e268de090f
     volumes: ["./data/instagram:/data"]
 
   facebook:
@@ -84,22 +83,22 @@ services:
 
   slack:
     <<: *bridge
-    image: dock.mau.dev/mautrix/slack:v0.2610.0@sha256:0de822d47926b7077322a4fa9f349cd024af13107ab4bc63a0962dc53ef72a63
+    image: dock.mau.dev/mautrix/slack:v0.2612.0@sha256:4fd2aa61b775204e3f10696ec15a7650a1285622ab7de93f46b68840f5f1ca9e
     volumes: ["./data/slack:/data"]
 
   gmessages:
     <<: *bridge
-    image: dock.mau.dev/mautrix/gmessages:v0.2610.0@sha256:afeca2d14a01fac919c8fb94b04bf812db78e29425ceafe042508d7aea9e50a8
+    image: dock.mau.dev/mautrix/gmessages:v0.2612.0@sha256:41bc790326f43adc3a074b20ee42e4a01cd94dba5cbc51e4a830de13f8a6e7e1
     volumes: ["./data/gmessages:/data"]
 
   twitter:
     <<: *bridge
-    image: dock.mau.dev/mautrix/twitter:v0.2609.0@sha256:7f70378b4bd00530f790c9282ff844cefd7900be955c998012b30ebbebc158cd
+    image: dock.mau.dev/mautrix/twitter:v0.2612.0@sha256:55b7e58c537c8406349deefba67532d23b401e890b8c60d5cfcad8b96a9ebef1
     volumes: ["./data/twitter:/data"]
 
   linkedin:
     <<: *bridge
-    image: dock.mau.dev/mautrix/linkedin:v0.2609.0@sha256:db88d8c2c4a0397d00777f856771a7d3174ee4ec0436a1fd5f56330cb91cb6b0
+    image: dock.mau.dev/mautrix/linkedin:v0.2611.0@sha256:46a8317871f73046a3634ec74f52c80046af7d4addfd34d65d2750b92dac3b2c
     volumes: ["./data/linkedin:/data"]
 
 networks:

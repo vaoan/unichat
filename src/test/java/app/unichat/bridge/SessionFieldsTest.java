@@ -90,6 +90,18 @@ class SessionFieldsTest {
     }
 
     @Test
+    void aLinkedinSessionMadeAsAnotherBrowserIsNotShared() {
+        String metadata = """
+                {"cookies":"li_at=at1; JSESSIONID=ajax:123","x_li_track":"{\\"clientVersion\\":\\"1.0\\"}",
+                 "x_li_page_instance":"urn:li:page:p"%s}""";
+        assertTrue(SessionFields.fromMetadata("linkedin", metadata.formatted("")).isPresent());
+        assertTrue(SessionFields.fromMetadata("linkedin", metadata.formatted(",\"browser_headers\":{}")).isPresent());
+        assertEquals(Optional.empty(), SessionFields.fromMetadata("linkedin",
+                metadata.formatted(",\"browser_headers\":{\"User-Agent\":[\"Otro/1.0\"]}")),
+                "the other computer's bridge would use it as its own browser, and LinkedIn would cancel it everywhere");
+    }
+
+    @Test
     void linkedinsOlderCookieStringIsReadToo() {
         String metadata = """
                 {"cookies":"li_at=at1; JSESSIONID=ajax:123","x_li_track":"{\\"clientVersion\\":\\"1.0\\"}",

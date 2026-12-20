@@ -41,7 +41,7 @@ final class OlderChatLoader {
     static final Duration MAX = Duration.ofMinutes(15);
     /** How the WhatsApp patch's reply begins when it ran: "Created <k> chats from history sync". */
     private static final String HISTORY_CHATS_CREATED = "Created ";
-    /** How mautrix-whatsapp's {@code sync groups} answers when it ran (fnSync, v0.2610.0): "Queued syncs for <n> groups". */
+    /** How mautrix-whatsapp's {@code sync groups} answers when it ran (fnSync, v0.2612.0): "Queued syncs for <n> groups". */
     private static final String GROUPS_QUEUED = "Queued syncs for ";
     /** A bridge without the command ("Unknown command, use the `help` command for help."), in any case. */
     private static final java.util.regex.Pattern UNKNOWN_COMMAND = java.util.regex.Pattern.compile("(?i)unknown command");

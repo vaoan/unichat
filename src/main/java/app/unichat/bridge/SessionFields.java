@@ -189,6 +189,9 @@ public final class SessionFields {
     }
 
     private static @Nullable Map<String, String> linkedin(JsonNode m) {
+        // Signed in as a browser of its own (a bot login): the fields don't carry it, and LinkedIn cancels a session
+        // used as another one, on every computer.
+        if (!m.path("browser_headers").isEmpty()) return null;
         JsonNode cookies = m.path("cookies");
         String header;
         if (cookies.isTextual()) {
