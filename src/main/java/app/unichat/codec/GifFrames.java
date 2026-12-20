@@ -1,4 +1,4 @@
-package app.unichat.gif;
+package app.unichat.codec;
 
 import app.unichat.support.I18n;
 import org.w3c.dom.Node;

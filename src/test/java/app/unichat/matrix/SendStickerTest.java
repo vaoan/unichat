@@ -188,8 +188,8 @@ class SendStickerTest {
     @Test
     @SuppressFBWarnings(value = "COMMAND_INJECTION", justification = "a test runs its own tool (ffmpeg, mkfifo, sh, java) with its own fixed arguments; nothing from outside")
     void aTelegramVideoStickerGoesToDiscordAsAnAnimatedWebpThatPlaysByItself(@org.junit.jupiter.api.io.TempDir java.nio.file.Path dir) throws Exception {
-        java.nio.file.Path ffmpeg = Present.orSkip(app.unichat.video.Ffmpeg.find(), "no ffmpeg");
-        org.junit.jupiter.api.Assumptions.assumeTrue(app.unichat.video.AnimatedWebp.img2webp() != null, "no img2webp");
+        java.nio.file.Path ffmpeg = Present.orSkip(app.unichat.codec.Ffmpeg.find(), "no ffmpeg");
+        org.junit.jupiter.api.Assumptions.assumeTrue(app.unichat.codec.AnimatedWebp.img2webp() != null, "no img2webp");
         served = dir.resolve("s.webm");
         Process p = new ProcessBuilder(ffmpeg.toString(), "-y", "-loglevel", "error", "-f", "lavfi", "-i", "testsrc=s=64x64:d=1:r=10",
                 "-c:v", "libvpx-vp9", served.toString()).redirectErrorStream(true).redirectOutput(ProcessBuilder.Redirect.DISCARD).start();
@@ -316,7 +316,7 @@ class SendStickerTest {
     @Test
     @SuppressFBWarnings(value = "COMMAND_INJECTION", justification = "a test runs its own tool (ffmpeg, mkfifo, sh, java) with its own fixed arguments; nothing from outside")
     void aGifThatCameAsAVideoGoesToDiscordAsAnAnimatedWebpAndToTelegramAsItIs(@org.junit.jupiter.api.io.TempDir java.nio.file.Path dir) throws Exception {
-        java.nio.file.Path ffmpeg = Present.orSkip(app.unichat.video.Ffmpeg.find(), "no ffmpeg");
+        java.nio.file.Path ffmpeg = Present.orSkip(app.unichat.codec.Ffmpeg.find(), "no ffmpeg");
         org.junit.jupiter.api.Assumptions.assumeTrue(app.unichat.support.BundledTools.find("unichat.img2webp", null, "img2webp") != null, "no img2webp");
         served = dir.resolve("gif.mp4");
         Process p = new ProcessBuilder(ffmpeg.toString(), "-y", "-loglevel", "error", "-f", "lavfi", "-i", "testsrc=s=64x64:d=1:r=10",
@@ -347,7 +347,7 @@ class SendStickerTest {
     @SuppressFBWarnings(value = "COMMAND_INJECTION", justification = "a test runs its own tool (ffmpeg, mkfifo, sh, java) with its own fixed arguments; nothing from outside")
     void aSavedGifThatIsAnMp4GoesToDiscordAsAnAnimatedWebpAndToTelegramAsItIs(@org.junit.jupiter.api.io.TempDir java.nio.file.Path dir) throws Exception {
         // From the GIF panel (a favourite from Telegram, a provider's MP4): Discord showed it as a video with a play button.
-        java.nio.file.Path ffmpeg = Present.orSkip(app.unichat.video.Ffmpeg.find(), "no ffmpeg");
+        java.nio.file.Path ffmpeg = Present.orSkip(app.unichat.codec.Ffmpeg.find(), "no ffmpeg");
         org.junit.jupiter.api.Assumptions.assumeTrue(app.unichat.support.BundledTools.find("unichat.img2webp", null, "img2webp") != null, "no img2webp");
         java.nio.file.Path mp4 = dir.resolve("gif.mp4");
         Process p = new ProcessBuilder(ffmpeg.toString(), "-y", "-loglevel", "error", "-f", "lavfi", "-i", "testsrc=s=64x64:d=1:r=10",
@@ -444,9 +444,9 @@ class SendStickerTest {
      */
     @Test
     void aFileSentAsAMovingPictureGoesAsAnAnimatedWebpPicture(@org.junit.jupiter.api.io.TempDir java.nio.file.Path dir) throws Exception {
-        org.junit.jupiter.api.Assumptions.assumeTrue(app.unichat.video.LottieStickersTest.tool() != null, "no lottieconverter");
-        org.junit.jupiter.api.Assumptions.assumeTrue(app.unichat.video.AnimatedWebp.img2webp() != null, "no img2webp");
-        java.nio.file.Path tgs = app.unichat.video.LottieStickersTest.tgs(dir, app.unichat.video.LottieStickersTest.json());
+        org.junit.jupiter.api.Assumptions.assumeTrue(app.unichat.codec.LottieStickersTest.tool() != null, "no lottieconverter");
+        org.junit.jupiter.api.Assumptions.assumeTrue(app.unichat.codec.AnimatedWebp.img2webp() != null, "no img2webp");
+        java.nio.file.Path tgs = app.unichat.codec.LottieStickersTest.tgs(dir, app.unichat.codec.LottieStickersTest.json());
         MatrixChatService svc = new MatrixChatService("http://127.0.0.1:" + server.getAddress().getPort(), "@me:example.org", "t");
         svc.sendFile("!c:example.org", tgs, null, app.unichat.service.SendAs.MOVING, p -> { }).get();
         JsonNode sent = MatrixClient.JSON.readTree(body);
@@ -463,7 +463,7 @@ class SendStickerTest {
      */
     @Test
     void aWebmGifGoesToTelegramAndWhatsappAsASilentMp4MarkedAsAGif(@org.junit.jupiter.api.io.TempDir java.nio.file.Path dir) throws Exception {
-        java.nio.file.Path ffmpeg = Present.orSkip(app.unichat.video.Ffmpeg.find(), "no ffmpeg");
+        java.nio.file.Path ffmpeg = Present.orSkip(app.unichat.codec.Ffmpeg.find(), "no ffmpeg");
         java.nio.file.Path webm = webmWithSound(ffmpeg, dir.resolve("gif.webm"));
         for (String network : java.util.List.of("telegram", "whatsapp")) {
             uploaded.set(null);
@@ -486,7 +486,7 @@ class SendStickerTest {
     /** Labels lie: a stranger's WebM that says video/mp4, forwarded to Telegram, is still made the MP4 it says it is. */
     @Test
     void aForwardedGifLabelledMp4ThatIsReallyAWebmIsMadeAnMp4(@org.junit.jupiter.api.io.TempDir java.nio.file.Path dir) throws Exception {
-        java.nio.file.Path ffmpeg = Present.orSkip(app.unichat.video.Ffmpeg.find(), "no ffmpeg");
+        java.nio.file.Path ffmpeg = Present.orSkip(app.unichat.codec.Ffmpeg.find(), "no ffmpeg");
         served = webmWithSound(ffmpeg, dir.resolve("gif.webm"));
         app.unichat.model.Message m = webmGif("gif.mp4", "video/mp4", "labelled-mp4");
         chatOn("telegram").forward("!c:example.org", m, true).get();
@@ -503,7 +503,7 @@ class SendStickerTest {
         served = java.nio.file.Files.write(dir.resolve("gif.webm"), new byte[]{0x1A, 0x45, (byte) 0xDF, (byte) 0xA3, 1, 2, 3});
         String before = System.getProperty("unichat.ffmpeg");
         System.setProperty("unichat.ffmpeg", dir.resolve("no-ffmpeg").toString());
-        app.unichat.video.Ffmpeg.setAutoInstall(false);
+        app.unichat.codec.Ffmpeg.setAutoInstall(false);
         try {
             ExecutionException e = org.junit.jupiter.api.Assertions.assertThrows(ExecutionException.class,
                     () -> chatOn("telegram").forward("!c:example.org", webmGif("gif.webm", "video/webm", "unreadable-webm"), true).get());
@@ -512,7 +512,7 @@ class SendStickerTest {
         } finally {
             if (before == null) System.clearProperty("unichat.ffmpeg");
             else System.setProperty("unichat.ffmpeg", before);
-            app.unichat.video.Ffmpeg.setAutoInstall(true);
+            app.unichat.codec.Ffmpeg.setAutoInstall(true);
         }
         assertNull(uploadedType, "nothing went up");
         assertTrue(puts.isEmpty(), "nothing was sent: " + puts);
@@ -546,7 +546,7 @@ class SendStickerTest {
         java.nio.file.Path webm = java.nio.file.Files.write(dir.resolve("gif.webm"), new byte[]{0x1A, 0x45, (byte) 0xDF, (byte) 0xA3, 1, 2, 3});
         String before = System.getProperty("unichat.ffmpeg");
         System.setProperty("unichat.ffmpeg", dir.resolve("no-ffmpeg").toString());
-        app.unichat.video.Ffmpeg.setAutoInstall(false);
+        app.unichat.codec.Ffmpeg.setAutoInstall(false);
         try {
             ExecutionException e = org.junit.jupiter.api.Assertions.assertThrows(ExecutionException.class,
                     () -> chatOn("telegram").sendGif("!c:example.org", webm, "video/webm", 64, 48, null).get());
@@ -555,7 +555,7 @@ class SendStickerTest {
         } finally {
             if (before == null) System.clearProperty("unichat.ffmpeg");
             else System.setProperty("unichat.ffmpeg", before);
-            app.unichat.video.Ffmpeg.setAutoInstall(true);
+            app.unichat.codec.Ffmpeg.setAutoInstall(true);
         }
         assertNull(uploadedType, "nothing went up");
         assertTrue(puts.isEmpty(), "nothing was sent: " + puts);
@@ -564,7 +564,7 @@ class SendStickerTest {
     /** ffmpeg there but failing (a file that only begins like a WebM): the same, nothing sent. */
     @Test
     void aWebmGifFfmpegCantReadIsNotSentEither(@org.junit.jupiter.api.io.TempDir java.nio.file.Path dir) throws Exception {
-        Present.orSkip(app.unichat.video.Ffmpeg.find(), "no ffmpeg");
+        Present.orSkip(app.unichat.codec.Ffmpeg.find(), "no ffmpeg");
         java.nio.file.Path webm = java.nio.file.Files.write(dir.resolve("gif.webm"), new byte[]{0x1A, 0x45, (byte) 0xDF, (byte) 0xA3, 1, 2, 3});
         ExecutionException e = org.junit.jupiter.api.Assertions.assertThrows(ExecutionException.class,
                 () -> chatOn("whatsapp").sendGif("!c:example.org", webm, "video/webm", 64, 48, null).get());
@@ -576,7 +576,7 @@ class SendStickerTest {
     /** A stranger's GIF video that is a WebM, forwarded to Telegram, goes as the MP4 its bridge takes as a GIF. */
     @Test
     void aForwardedWebmGifGoesToTelegramAsAnMp4(@org.junit.jupiter.api.io.TempDir java.nio.file.Path dir) throws Exception {
-        java.nio.file.Path ffmpeg = Present.orSkip(app.unichat.video.Ffmpeg.find(), "no ffmpeg");
+        java.nio.file.Path ffmpeg = Present.orSkip(app.unichat.codec.Ffmpeg.find(), "no ffmpeg");
         served = webmWithSound(ffmpeg, dir.resolve("gif.webm"));
         chatOn("telegram").forward("!c:example.org", webmGif("gif.webm", "video/webm", "real-webm"), true).get();
         assertEquals("video/mp4", uploadedType);

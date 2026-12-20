@@ -84,9 +84,9 @@ class AnimatedImageTest {
     void gifFramesAreHandedOutOneByOne(@org.junit.jupiter.api.io.TempDir Path dir) throws Exception {
         Path gif = dir.resolve("a.gif");
         writeGif(gif, 5);
-        assertEquals(5, app.unichat.gif.GifFrames.count(gif));
+        assertEquals(5, app.unichat.codec.GifFrames.count(gif));
         int[] seen = {0};
-        app.unichat.gif.GifFrames.read(gif, f -> {
+        app.unichat.codec.GifFrames.read(gif, f -> {
             seen[0]++;
             assertEquals(20, f.image().getWidth());
         });
@@ -138,7 +138,7 @@ class AnimatedImageTest {
             Files.copy(in, f, java.nio.file.StandardCopyOption.REPLACE_EXISTING);
         }
         AnimatedImage.RawFrames raw = AnimatedImage.composeWebp(f, 96, 96);
-        List<BufferedImage> libwebp = Present.of(app.unichat.video.AnimDump.frames(f));
+        List<BufferedImage> libwebp = Present.of(app.unichat.codec.AnimDump.frames(f));
         assertEquals(libwebp.size(), raw.images().size());
         for (int i = 0; i < libwebp.size(); i++) {
             assertEquals(libwebp.get(i).getRGB(40, 32), raw.images().get(i).getRGB(40, 32), "frame " + i + " as libwebp has it");
@@ -152,7 +152,7 @@ class AnimatedImageTest {
      */
     @Test
     void aWebpTheJavaDecoderCantReadIsReadByLibwebp() throws Exception {
-        org.junit.jupiter.api.Assumptions.assumeTrue(app.unichat.video.AnimDump.find() != null, "no anim_dump");
+        org.junit.jupiter.api.Assumptions.assumeTrue(app.unichat.codec.AnimDump.find() != null, "no anim_dump");
         Path still = Path.of(AnimatedImageTest.class.getResource("/app/unichat/ui/still.webp").toURI());
         AnimatedImage.WebpOpener failing = file -> new AnimatedImage.WebpReader() {
             @Override public BufferedImage read(int i) throws IOException { throw new java.io.EOFException(); }

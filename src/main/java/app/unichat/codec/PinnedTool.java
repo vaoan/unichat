@@ -1,4 +1,4 @@
-package app.unichat.video;
+package app.unichat.codec;
 
 import app.unichat.support.Archives;
 import app.unichat.support.Downloads;
@@ -16,7 +16,7 @@ import org.jspecify.annotations.Nullable;
  * A program downloaded on first use, pinned by its checksum.
  * @param entry the end of the executable's path inside the zip it comes in; null: the download is the executable
  */
-record PinnedTool(String url, long size, String sha256, @Nullable String entry) {
+public record PinnedTool(String url, long size, String sha256, @Nullable String entry) {
     /** A first run unpacks itself (yt-dlp's) or is checked by the system: slow once, never this slow. */
     private static final long CHECK_SECONDS = 60;
 
@@ -24,7 +24,7 @@ record PinnedTool(String url, long size, String sha256, @Nullable String entry) 
      * Downloads it (and takes it out of its zip) into {@code target}, which only stays if it answers {@code checkArg}
      * ("--version"). {@code what}: the download as the person reads it.
      */
-    Path install(Path target, String what, String checkArg, DoubleConsumer progress) throws IOException, InterruptedException {
+    public Path install(Path target, String what, String checkArg, DoubleConsumer progress) throws IOException, InterruptedException {
         if (entry == null) {
             Downloads.fetch(url, size, sha256, target, what, progress);
         } else {

@@ -1,4 +1,4 @@
-package app.unichat.video;
+package app.unichat.codec;
 
 import app.unichat.support.I18n;
 import app.unichat.support.Threads;
@@ -33,7 +33,7 @@ public final class WebmStickers {
         @java.io.Serial
         private static final long serialVersionUID = 1L;
 
-        NoConverter() { super(I18n.t("video.noConverter")); }
+        public NoConverter() { super(I18n.t("video.noConverter")); }
     }
 
     /**

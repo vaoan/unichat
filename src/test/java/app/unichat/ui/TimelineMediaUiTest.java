@@ -6,7 +6,7 @@ import app.unichat.model.Message;
 import app.unichat.model.MessageType;
 import app.unichat.service.ScriptedChatService;
 import app.unichat.settings.Settings;
-import app.unichat.video.Ffmpeg;
+import app.unichat.codec.Ffmpeg;
 import com.fasterxml.jackson.databind.node.JsonNodeFactory;
 import com.fasterxml.jackson.databind.node.ObjectNode;
 import java.io.IOException;

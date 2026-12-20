@@ -1,5 +1,8 @@
 package app.unichat.video;
 
+import app.unichat.codec.AnimatedWebp;
+import app.unichat.codec.Ffmpeg;
+
 import app.unichat.Present;
 import app.unichat.model.Message;
 import app.unichat.model.MessageType;
@@ -104,19 +107,6 @@ class GifVideosTest {
         assertEquals("sin extension.webp", GifVideos.webpName("sin extension"));
     }
 
-    /** ffmpeg reads only the file, as an MP4, and takes it as it comes; img2webp gets short names. */
-    @Test
-    void theCommandsReadOnlyTheFileAndLimitTheLongestSide() {
-        String frames = String.join(" ", AnimatedWebp.frames(Path.of("ffmpeg"), Path.of("a.mp4"), AnimatedWebp.Source.MP4, Path.of("d"),
-                AnimatedWebp.AS_IT_COMES, AnimatedWebp.AS_IT_COMES));
-        assertTrue(frames.contains("-protocol_whitelist file") && frames.contains("-f mov"), frames);
-        assertFalse(frames.contains("fps=") || frames.contains("scale="), "as it comes: " + frames);
-        String sticker = String.join(" ", AnimatedWebp.frames(Path.of("ffmpeg"), Path.of("a.webm"), AnimatedWebp.Source.WEBM, Path.of("d"), 30, 512));
-        assertTrue(sticker.contains("min(512,ih)") && sticker.contains("min(512,iw)") && sticker.contains("libvpx-vp9"), "a sticker: limited standing up too");
-        List<String> webp = AnimatedWebp.webp(Path.of("img2webp"), List.of("f00001.pam", "f00002.pam"), 66, 70);
-        assertTrue(webp.containsAll(List.of("-loop", "0", "-lossy", "f00001.pam", "f00002.pam")) && webp.getLast().equals("out.webp"), webp.toString());
-    }
-
     @SuppressFBWarnings(value = "COMMAND_INJECTION", justification = "a test runs its own tool (ffmpeg, mkfifo, sh, java) with its own fixed arguments; nothing from outside")
     private Path mp4(String name, String size, boolean sound) throws IOException, InterruptedException {
         Path ffmpeg = Present.orSkip(Ffmpeg.find(), "no ffmpeg");
@@ -154,13 +144,6 @@ class GifVideosTest {
         assertEquals(List.of(320, 320), List.of(w, h), "its own size");
         assertEquals(30, new String(b, StandardCharsets.ISO_8859_1).split("ANMF", -1).length - 1, "its own 30 frames of a second");
         assertEquals(mp4, GifVideos.webpUnder(mp4, 10), "over 10 bytes: the video goes");
-    }
-
-    @Test
-    void onlyAVeryLongOneGetsFewerFramesASecond() {
-        assertEquals(AnimatedWebp.AS_IT_COMES, AnimatedWebp.rate(AnimatedWebp.AS_IT_COMES, new AnimatedWebp.Probe(false, 3, 30)), "a GIF's few seconds: as it comes");
-        assertEquals(15, AnimatedWebp.rate(AnimatedWebp.AS_IT_COMES, new AnimatedWebp.Probe(false, 60, 30)), "a minute at 30: 900 frames, at most");
-        assertEquals(30, AnimatedWebp.rate(30, new AnimatedWebp.Probe(false, 3, 0)), "a sticker's rate stays");
     }
 
     /** A video with sound would lose it as a picture: marked so by the bridge or found in the file, it stays a video. */

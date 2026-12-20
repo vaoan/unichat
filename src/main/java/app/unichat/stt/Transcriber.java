@@ -6,7 +6,7 @@ import app.unichat.support.I18n;
 import app.unichat.support.Os;
 import app.unichat.support.Processes;
 import app.unichat.settings.Settings;
-import app.unichat.video.Ffmpeg;
+import app.unichat.codec.Ffmpeg;
 import edu.umd.cs.findbugs.annotations.SuppressFBWarnings;
 
 import java.io.IOException;

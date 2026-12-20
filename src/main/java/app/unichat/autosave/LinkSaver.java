@@ -2,7 +2,7 @@ package app.unichat.autosave;
 
 import app.unichat.support.I18n;
 import app.unichat.support.MarkOfTheWeb;
-import app.unichat.video.Ffmpeg;
+import app.unichat.codec.Ffmpeg;
 import app.unichat.video.GalleryDl;
 import app.unichat.video.VideoTranscoder;
 import app.unichat.video.YtDlp;

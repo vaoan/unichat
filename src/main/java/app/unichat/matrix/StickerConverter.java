@@ -1,14 +1,14 @@
 package app.unichat.matrix;
 
-import app.unichat.gif.GifFrames;
+import app.unichat.codec.GifFrames;
 import app.unichat.model.Network;
 import app.unichat.model.RoomFeatures;
 import app.unichat.support.BundledTools;
 import app.unichat.support.ImageHeaders;
 import app.unichat.support.I18n;
 import app.unichat.support.Processes;
-import app.unichat.video.LottieStickers;
-import app.unichat.video.WebmStickers;
+import app.unichat.codec.LottieStickers;
+import app.unichat.codec.WebmStickers;
 import edu.umd.cs.findbugs.annotations.SuppressFBWarnings;
 import org.jspecify.annotations.Nullable;
 

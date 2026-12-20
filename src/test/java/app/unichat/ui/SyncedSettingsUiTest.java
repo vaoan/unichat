@@ -98,7 +98,7 @@ class SyncedSettingsUiTest {
         p.put("stt.model", new Proof("BASE", () -> app.unichat.stt.SttSettings.model().name(), "BASE"));
         p.put("stt.language", new Proof("en", () -> Settings.get().sttLanguage(), "en"));
         p.put("voice.enhance", new Proof("false", app.unichat.voice.VoiceEnhancer::enabled, false));
-        p.put("video.ffmpegAuto", new Proof("false", app.unichat.video.Ffmpeg::autoInstall, false));
+        p.put("video.ffmpegAuto", new Proof("false", app.unichat.codec.Ffmpeg::autoInstall, false));
         p.put("video.gifVideosAsGif", new Proof("false", app.unichat.video.GifVideos::on, false));
         p.put("video.gifLongestSeconds", new Proof("30", app.unichat.video.GifVideos::longestSeconds, 30));
         p.put("video.gifMaxMb", new Proof("50", app.unichat.video.GifVideos::maxMb, 50));

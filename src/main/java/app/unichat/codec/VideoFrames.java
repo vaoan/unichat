@@ -1,4 +1,4 @@
-package app.unichat.video;
+package app.unichat.codec;
 
 import app.unichat.support.I18n;
 import app.unichat.support.Processes;

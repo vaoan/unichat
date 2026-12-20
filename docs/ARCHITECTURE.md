@@ -17,7 +17,8 @@ Each package may only depend on the ones below it. `ArchitectureTest` checks thi
 | `server` | Local server: installs, starts and watches tuwunel and the bridges | `bridge`, `settings`, `support` |
 | `stt` | Speech to text | `settings`, `support`, `video` |
 | `assist` | Reply drafts with the person's AI CLI | `model`, `settings`, `support` |
-| `video` | ffmpeg, yt-dlp and the conversion of WebM stickers | `settings`, `support` |
+| `codec` | Media codecs both sides use: a file's frames (GIF, WebP, WebM, Lottie) or a smaller, playable file, with the bundled ffmpeg, libwebp and rlottie (`Ffmpeg`, `AnimatedWebp`, `VideoFrames`, `GifFrames`…). Stateless tools, not the core: a window in another toolkit brings its own | `settings`, `support` |
+| `video` | Conversions for sending and saving (`VideoTranscoder`, `GifVideos`, `SendablePhotos`), yt-dlp and gallery-dl | `settings`, `support` |
 | `voice` | Recording voice notes, cleaning them up and encoding them | `model`, `settings`, `support`, `video` |
 | `autosave` | Saving everything others send in a chat that has it on (media, and the video behind links with yt-dlp) | `service`, `model`, `settings`, `support`, `video` |
 | `cloud` | The person's own storage account over WebDAV (pCloud, Icedrive, Nextcloud…): settings and what the AI learned kept the same on every computer, applied live; what chats save goes up; `SessionsPart` (the cookie/token networks' sessions, sealed in the vault, merged per account with removals) and `Computers` (a sealed file per computer: its name, what's signed in there, when it was last seen) | `settings`, `support` |

@@ -73,8 +73,8 @@ class StickerConverterTest {
     @Test
     @SuppressFBWarnings(value = "COMMAND_INJECTION", justification = "a test runs its own tool (ffmpeg, mkfifo, sh, java) with its own fixed arguments; nothing from outside")
     void aWebmBecomesAnAnimatedWebpWithItsTransparency() throws Exception {
-        Path ffmpeg = Present.orSkip(app.unichat.video.Ffmpeg.find(), "no ffmpeg");
-        Assumptions.assumeTrue(app.unichat.video.AnimatedWebp.img2webp() != null, "no img2webp");
+        Path ffmpeg = Present.orSkip(app.unichat.codec.Ffmpeg.find(), "no ffmpeg");
+        Assumptions.assumeTrue(app.unichat.codec.AnimatedWebp.img2webp() != null, "no img2webp");
         Path webm = dir.resolve("s.webm");
         Process p = new ProcessBuilder(ffmpeg.toString(), "-y", "-loglevel", "error", "-f", "lavfi", "-i", "testsrc=s=64x64:d=1:r=10,format=yuva420p",
                 "-c:v", "libvpx-vp9", "-pix_fmt", "yuva420p", webm.toString()).redirectErrorStream(true).redirectOutput(ProcessBuilder.Redirect.DISCARD).start();
@@ -93,10 +93,10 @@ class StickerConverterTest {
      */
     @Test
     void aLottieStickerGoesAsAnAnimatedWebpWhereLottieIsntReadAndAsLottieToTelegram() throws Exception {
-        Assumptions.assumeTrue(app.unichat.video.LottieStickersTest.tool() != null, "no lottieconverter");
-        Assumptions.assumeTrue(app.unichat.video.AnimatedWebp.img2webp() != null, "no img2webp");
-        byte[] json = app.unichat.video.LottieStickersTest.json();
-        Path tgs = app.unichat.video.LottieStickersTest.tgs(dir, json);
+        Assumptions.assumeTrue(app.unichat.codec.LottieStickersTest.tool() != null, "no lottieconverter");
+        Assumptions.assumeTrue(app.unichat.codec.AnimatedWebp.img2webp() != null, "no img2webp");
+        byte[] json = app.unichat.codec.LottieStickersTest.json();
+        Path tgs = app.unichat.codec.LottieStickersTest.tgs(dir, json);
         for (Network n : new Network[]{Network.DISCORD, Network.WHATSAPP}) {
             StickerConverter.Result r = StickerConverter.forChat(tgs, "application/x-tgsticker", n, false, RoomFeatures.UNKNOWN, dir);
             assertNotNull(r, n.name());

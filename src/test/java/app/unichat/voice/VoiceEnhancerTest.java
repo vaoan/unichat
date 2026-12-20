@@ -4,7 +4,7 @@ import app.unichat.Present;
 import app.unichat.model.VoiceNote;
 import app.unichat.stt.OggOpus;
 import app.unichat.support.PathParts;
-import app.unichat.video.Ffmpeg;
+import app.unichat.codec.Ffmpeg;
 import java.io.IOException;
 import edu.umd.cs.findbugs.annotations.SuppressFBWarnings;
 import org.junit.jupiter.api.AfterEach;

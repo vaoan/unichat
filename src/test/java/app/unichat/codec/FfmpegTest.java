@@ -1,4 +1,4 @@
-package app.unichat.video;
+package app.unichat.codec;
 
 import app.unichat.Present;
 import app.unichat.support.Downloads;

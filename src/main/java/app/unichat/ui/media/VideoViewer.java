@@ -5,7 +5,7 @@ import javafx.application.Platform;
 import javafx.geometry.Pos;
 import app.unichat.support.I18n;
 import app.unichat.video.VideoTranscoder;
-import app.unichat.video.WebmStickers;
+import app.unichat.codec.WebmStickers;
 import javafx.scene.Scene;
 import javafx.scene.image.ImageView;
 import javafx.scene.control.Button;

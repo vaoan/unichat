@@ -1,6 +1,6 @@
 package app.unichat.matrix;
 
-import app.unichat.gif.GifFrames;
+import app.unichat.codec.GifFrames;
 import app.unichat.model.Network;
 import app.unichat.service.StickerMode;
 import app.unichat.settings.Settings;

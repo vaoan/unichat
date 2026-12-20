@@ -51,12 +51,6 @@ ui.login.LoginWebView -> login.BridgeLogin
 ui.login.LoginWebView -> login.CookieSpec
 ui.login.LoginWebView -> login.SessionCookies
 ui.login.MissingHere -> cloud.Computer
-ui.media.AnimatedImage -> gif.GifFrames
-ui.media.AnimatedImage -> video.AnimDump
-ui.media.AnimatedImage -> video.AnimatedWebp
-ui.media.AnimatedImage -> video.BigPictures
-ui.media.AnimatedImage -> video.LottieStickers
-ui.media.AnimatedImage -> video.VideoFrames
 ui.media.AudioPlayback -> stt.PlayableAudio
 ui.media.MediaOpening -> autosave.LinkVideo
 ui.media.MediaSaver -> autosave.FileNames
@@ -64,7 +58,6 @@ ui.media.MessageMedia -> stt.Transcripts
 ui.media.PictureShapes -> settings.Settings
 ui.media.VideoControls -> autosave.FileNames
 ui.media.VideoViewer -> video.VideoTranscoder
-ui.media.VideoViewer -> video.WebmStickers
 ui.settings.AboutPage -> settings.Settings
 ui.settings.AiReplyPage -> assist.AiEngine
 ui.settings.AiReplyPage -> assist.AiSettings
@@ -82,9 +75,7 @@ ui.settings.CloudTexts -> cloud.Cloud
 ui.settings.CloudTexts -> cloud.VaultView
 ui.settings.ComputerNameRow -> cloud.Cloud
 ui.settings.ComputerNameRow -> cloud.CloudVault
-ui.settings.ConverterSettings -> video.Ffmpeg
 ui.settings.ConverterSettings -> video.GifVideos
-ui.settings.ConverterSettings -> video.WebmStickers
 ui.settings.KeyChangeFlow -> cloud.Cloud
 ui.settings.KeyChangeFlow -> cloud.CloudVault
 ui.settings.KeyChangeFlow -> cloud.VaultView

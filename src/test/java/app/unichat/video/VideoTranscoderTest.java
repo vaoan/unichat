@@ -1,5 +1,7 @@
 package app.unichat.video;
 
+import app.unichat.codec.Ffmpeg;
+
 import app.unichat.Present;
 import app.unichat.support.PathParts;
 import app.unichat.support.Processes;

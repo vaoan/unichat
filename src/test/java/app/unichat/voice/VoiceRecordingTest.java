@@ -111,7 +111,7 @@ class VoiceRecordingTest {
     @Test
     @SuppressFBWarnings(value = "COMMAND_INJECTION", justification = "a test runs its own tool (ffmpeg, mkfifo, sh, java) with its own fixed arguments; nothing from outside")
     void ffmpegAcceptsTheFileWithoutComplaint() throws Exception {
-        Path ffmpeg = Present.orSkip(app.unichat.video.Ffmpeg.find(), "no ffmpeg");
+        Path ffmpeg = Present.orSkip(app.unichat.codec.Ffmpeg.find(), "no ffmpeg");
         VoiceNote note = record(new Tone(48_000, 440, 1));
         Process p = new ProcessBuilder(ffmpeg.toString(), "-v", "error", "-i", note.file().toString(), "-f", "null", "-").redirectErrorStream(true).start();
         String complaints = new String(p.getInputStream().readAllBytes(), UTF_8);

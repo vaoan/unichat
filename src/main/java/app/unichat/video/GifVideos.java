@@ -1,5 +1,9 @@
 package app.unichat.video;
 
+import app.unichat.codec.AnimatedWebp;
+import app.unichat.codec.WebmStickers;
+import app.unichat.codec.Ffmpeg;
+
 import app.unichat.model.Message;
 import app.unichat.model.MessageType;
 import app.unichat.settings.Settings;

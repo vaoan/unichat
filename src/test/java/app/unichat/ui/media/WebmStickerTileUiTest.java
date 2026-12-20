@@ -3,7 +3,7 @@ package app.unichat.ui.media;
 import app.unichat.model.Message;
 import app.unichat.model.MessageType;
 import app.unichat.ui.FxWait;
-import app.unichat.video.Ffmpeg;
+import app.unichat.codec.Ffmpeg;
 import edu.umd.cs.findbugs.annotations.SuppressFBWarnings;
 import javafx.application.Platform;
 import javafx.scene.image.ImageView;
@@ -146,9 +146,9 @@ class WebmStickerTileUiTest {
      */
     @Test
     void aLottieStickerLoadsAsAMovingPicture() throws Exception {
-        assumeTrue(app.unichat.video.LottieStickersTest.tool() != null, "no lottieconverter");
-        assumeTrue(app.unichat.video.AnimatedWebp.img2webp() != null, "no img2webp");
-        Path tgs = app.unichat.video.LottieStickersTest.tgs(dir, app.unichat.video.LottieStickersTest.json());
+        assumeTrue(app.unichat.codec.LottieStickersTest.tool() != null, "no lottieconverter");
+        assumeTrue(app.unichat.codec.AnimatedWebp.img2webp() != null, "no img2webp");
+        Path tgs = app.unichat.codec.LottieStickersTest.tgs(dir, app.unichat.codec.LottieStickersTest.json());
         assertTrue(AnimatedImage.decode(tgs, 64, 64).animated(), "all its frames");
         Message m = new Message("$l", "!c:demo", "@a:demo", "A", false, java.time.Instant.now());
         m.setType(MessageType.STICKER);

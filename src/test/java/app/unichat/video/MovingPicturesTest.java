@@ -1,5 +1,10 @@
 package app.unichat.video;
 
+import app.unichat.codec.LottieStickersTest;
+
+import app.unichat.codec.AnimatedWebp;
+import app.unichat.codec.Ffmpeg;
+
 import app.unichat.Present;
 import edu.umd.cs.findbugs.annotations.SuppressFBWarnings;
 import org.junit.jupiter.api.Test;

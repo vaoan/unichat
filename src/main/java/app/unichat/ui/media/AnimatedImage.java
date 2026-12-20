@@ -4,7 +4,7 @@ import app.unichat.ui.Showing;
 import app.unichat.ui.Theme;
 import app.unichat.support.I18n;
 import app.unichat.support.Threads;
-import app.unichat.gif.GifFrames;
+import app.unichat.codec.GifFrames;
 
 import com.twelvemonkeys.imageio.plugins.webp.WebPImageReaderSpi;
 import javafx.embed.swing.SwingFXUtils;
@@ -168,7 +168,7 @@ public final class AnimatedImage {
 
     private static Frames video(Path file, int maxW, int maxH, int maxFrames, DoubleConsumer progress) throws IOException {
         try {
-            app.unichat.video.AnimatedWebp.Probe probe = app.unichat.video.VideoFrames.probe(file);
+            app.unichat.codec.AnimatedWebp.Probe probe = app.unichat.codec.VideoFrames.probe(file);
             if (probe.width() <= 0 || probe.height() <= 0) throw new IOException(I18n.t("image.invalid"));
             double fit = Math.min(1.0, Math.min((double) maxW / probe.width(), (double) maxH / probe.height()));
             int count = probe.seconds() > 0 ? (int) Math.min(maxFrames, Math.ceil(probe.seconds() * (probe.fps() > 0 ? probe.fps() : 30))) : maxFrames;
@@ -178,7 +178,7 @@ public final class AnimatedImage {
             List<Image> images = new ArrayList<>();
             // Capped by bytes too: the probe is what ffmpeg read of the file, and a file can say less than it holds.
             int frames = (int) Math.max(1, Math.min(maxFrames, MAX_ANIMATION_BYTES / ((long) w * h * 4)));
-            int ms = app.unichat.video.VideoFrames.read(file, probe, w, h, frames, rgba -> {
+            int ms = app.unichat.codec.VideoFrames.read(file, probe, w, h, frames, rgba -> {
                 images.add(fromRgba(rgba, w, h));
                 progress.accept(Math.min(1, (double) images.size() / Math.min(count, frames)));
             });
@@ -361,9 +361,9 @@ public final class AnimatedImage {
 
     /** A Lottie sticker (Telegram's .tgs), which nothing here reads, as the animated WebP made of it; anything else as it is. */
     private static Path drawable(Path file) throws IOException {
-        if (!app.unichat.video.LottieStickers.isLottie(file)) return file;
+        if (!app.unichat.codec.LottieStickers.isLottie(file)) return file;
         try {
-            return app.unichat.video.LottieStickers.asWebp(file);
+            return app.unichat.codec.LottieStickers.asWebp(file);
         } catch (InterruptedException e) {
             Thread.currentThread().interrupt();
             throw new IOException(I18n.t("image.invalid"), e);
@@ -437,7 +437,7 @@ public final class AnimatedImage {
 
     private static Path shrunk(Path file) throws IOException {
         try {
-            return app.unichat.video.BigPictures.shrunk(file);
+            return app.unichat.codec.BigPictures.shrunk(file);
         } catch (InterruptedException e) {
             Thread.currentThread().interrupt();
             throw new IOException(e);
@@ -512,7 +512,7 @@ public final class AnimatedImage {
         } catch (IOException e) {
             // TwelveMonkeys' VP8 decoder runs out of data on some files libwebp reads fine (Discord's link previews):
             // nothing showed at all. libwebp's anim_dump reads them, still ones too.
-            List<BufferedImage> images = app.unichat.video.AnimDump.frames(file, f -> scale(f, maxW, maxH));
+            List<BufferedImage> images = app.unichat.codec.AnimDump.frames(file, f -> scale(f, maxW, maxH));
             if (images == null || images.isEmpty()) throw e;
             int ms = images.size() > 1 ? 100 : 0;
             return new RawFrames(List.copyOf(images), java.util.Collections.nCopies(images.size(), ms));
@@ -568,7 +568,7 @@ public final class AnimatedImage {
         if (!layout.frames().isEmpty()) {
             // libwebp composites it as a browser does; the Java decoder below gets some lossy frames' colours wrong (black
             // blotches over a sticker). It's only the fallback when anim_dump is missing or fails.
-            List<BufferedImage> libwebp = app.unichat.video.AnimDump.frames(file, sized);
+            List<BufferedImage> libwebp = app.unichat.codec.AnimDump.frames(file, sized);
             if (libwebp != null && libwebp.size() == layout.frames().size()) {
                 List<BufferedImage> images = new ArrayList<>();
                 List<Integer> durations = new ArrayList<>();

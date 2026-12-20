@@ -1,5 +1,9 @@
 package app.unichat.video;
 
+import app.unichat.codec.WebmStickers;
+import app.unichat.codec.Ffmpeg;
+import app.unichat.codec.PartFile;
+
 import app.unichat.support.ConvertedFiles;
 import app.unichat.support.I18n;
 import app.unichat.support.PathParts;

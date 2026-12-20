@@ -1,4 +1,4 @@
-package app.unichat.video;
+package app.unichat.codec;
 
 import app.unichat.support.Os;
 import app.unichat.support.PathParts;
@@ -17,9 +17,9 @@ import org.jspecify.annotations.Nullable;
  * whole, so nothing (the media cache, autosave, the cloud) ever takes a half-written one. Each way to make it is tried
  * in turn until one works.
  */
-final class PartFile {
+public final class PartFile {
     /** macOS's own picture tool: always there on a Mac, nothing to download. */
-    static final Path SIPS = sips();
+    public static final Path SIPS = sips();
 
     @SuppressFBWarnings(value = "DMI_HARDCODED_ABSOLUTE_FILENAME", justification = "where macOS keeps its own sips, always")
     private static Path sips() {
@@ -28,13 +28,13 @@ final class PartFile {
 
     /** One way to make it: the command that writes {@code into}; null when this way isn't there (no ffmpeg). */
     @FunctionalInterface
-    interface Way {
+    public interface Way {
         @Nullable List<String> command(Path into) throws IOException, InterruptedException;
     }
 
     /** An ffmpeg command writing {@code into}. */
     @FunctionalInterface
-    interface WithFfmpeg {
+    public interface WithFfmpeg {
         List<String> command(Path ffmpeg, Path into) throws IOException;
     }
 
@@ -44,7 +44,7 @@ final class PartFile {
      * Tries each way in turn, each given {@code timeoutSeconds}; the first that ends well with a file that isn't empty
      * is moved to {@code out}, which is given back. Null when none did.
      */
-    static @Nullable Path firstOf(Path out, long timeoutSeconds, List<Way> ways) throws IOException, InterruptedException {
+    public static @Nullable Path firstOf(Path out, long timeoutSeconds, List<Way> ways) throws IOException, InterruptedException {
         Path part = part(out);
         try {
             for (Way way : ways) {
@@ -65,7 +65,7 @@ final class PartFile {
      * sips on a Mac; ffmpeg from {@code source} only when sips isn't there or failed, since getting it may mean
      * downloading ~28 MB.
      */
-    static List<Way> sipsThenFfmpeg(Way sips, Ffmpeg.Source source, WithFfmpeg ffmpeg) {
+    public static List<Way> sipsThenFfmpeg(Way sips, Ffmpeg.Source source, WithFfmpeg ffmpeg) {
         return List.of(
                 into -> Os.mac() && Files.isExecutable(SIPS) ? sips.command(into) : null,
                 into -> {

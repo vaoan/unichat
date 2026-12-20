@@ -4,7 +4,7 @@ import app.unichat.model.VoiceNote;
 import app.unichat.settings.Settings;
 import app.unichat.support.Downloads;
 import app.unichat.support.I18n;
-import app.unichat.video.Ffmpeg;
+import app.unichat.codec.Ffmpeg;
 
 import java.io.BufferedInputStream;
 import java.io.IOException;

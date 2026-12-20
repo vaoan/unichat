@@ -1,4 +1,4 @@
-package app.unichat.video;
+package app.unichat.codec;
 
 import app.unichat.support.ConvertedFiles;
 import app.unichat.support.I18n;
@@ -26,7 +26,7 @@ public final class BigPictures {
     }
 
     /** {@code ffmpeg}: asked for only when sips can't (there's none, or it failed). */
-    static Path shrunk(Path picture, Ffmpeg.Source ffmpeg) throws IOException, InterruptedException {
+    public static Path shrunk(Path picture, Ffmpeg.Source ffmpeg) throws IOException, InterruptedException {
         Path out = ConvertedFiles.beside(picture, SIDE + ".png");
         if (ConvertedFiles.reuse(out)) return out;
         try {

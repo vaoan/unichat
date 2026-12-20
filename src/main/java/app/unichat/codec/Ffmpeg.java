@@ -1,4 +1,4 @@
-package app.unichat.video;
+package app.unichat.codec;
 
 import app.unichat.settings.Settings;
 import app.unichat.support.BundledTools;
@@ -83,7 +83,7 @@ public final class Ffmpeg {
      * pictures ("image2" is a single picture named .jpg). Never a list of other files (hls, concat, dash), nor anything
      * else ffmpeg can read.
      */
-    static final String FORMATS = "mov,matroska,avi,flv,mpegts,mpeg,asf,ogg,mp3,wav,w64,flac,aac,amr,caf,"
+    public static final String FORMATS = "mov,matroska,avi,flv,mpegts,mpeg,asf,ogg,mp3,wav,w64,flac,aac,amr,caf,"
             + "gif,apng,image2,png_pipe,jpeg_pipe,webp_pipe,tiff_pipe,bmp_pipe,gif_pipe";
 
     /** What image2 takes for a numbered sequence in a path. */
