@@ -1,4 +1,4 @@
-WhatsApp older chats on request (mautrix-whatsapp v0.2610.0).
+WhatsApp older chats on request (mautrix-whatsapp v0.2612.0).
 
 The bridge stores every conversation the phone sends at pairing (history sync) but creates rooms only for the newest
 max_initial_conversations of them, once. Unichat's "Load older chats" needs the rest: `!whatsapp sync-history-chats <n>`
@@ -9,10 +9,10 @@ A bad n replies with usage. history_sync_portals_need_creating is left alone: it
 Applied by .github/workflows/natives.yml (git apply), for macOS and Windows.
 
 diff --git a/pkg/connector/backfill.go b/pkg/connector/backfill.go
-index e582ad1..ae3404c 100644
+index 8bec9f7..e9cc5a6 100644
 --- a/pkg/connector/backfill.go
 +++ b/pkg/connector/backfill.go
-@@ -56,7 +56,7 @@ func (wa *WhatsAppClient) historySyncLoop(ctx context.Context) {
+@@ -69,7 +69,7 @@ func (wa *WhatsAppClient) historySyncLoop(ctx context.Context) {
  			select {
  			case <-dispatchTimer.C:
  				timerPending.Store(false)
@@ -21,9 +21,9 @@ index e582ad1..ae3404c 100644
  			case <-ctx.Done():
  				wa.UserLogin.Log.Debug().Msg("Stopping portal creation history sync loop")
  				return
-@@ -382,7 +382,9 @@ func (wa *WhatsAppClient) handleWAHistorySync(
- 	return nil
- }
+@@ -503,7 +503,9 @@ func (wa *WhatsAppClient) handleWAHistorySync(
+ 
+ const historySyncQueuedTimeout = 10 * time.Minute
  
 -func (wa *WhatsAppClient) createPortalsFromHistorySync(ctx context.Context) {
 +// createPortalsFromHistorySync creates rooms for the limit most recent history sync conversations not synced since
@@ -32,10 +32,10 @@ index e582ad1..ae3404c 100644
  	log := wa.UserLogin.Log.With().
  		Str("action", "create portals from history sync").
  		Logger()
-@@ -394,12 +396,11 @@ func (wa *WhatsAppClient) createPortalsFromHistorySync(ctx context.Context) {
- 		}
- 	}()
- 	ctx = log.WithContext(ctx)
+@@ -518,12 +520,11 @@ func (wa *WhatsAppClient) createPortalsFromHistorySync(ctx context.Context) {
+ 	wa.historySyncPortalLock.Lock()
+ 	gen := wa.historySyncPortalGen
+ 	wa.historySyncPortalLock.Unlock()
 -	limit := wa.Main.Config.HistorySync.MaxInitialConversations
  	loginTS := wa.UserLogin.Metadata.(*waid.UserLoginMetadata).LoggedInAt
  	conversations, err := wa.Main.DB.Conversation.GetRecent(ctx, wa.UserLogin.ID, limit, loginTS)
@@ -46,7 +46,7 @@ index e582ad1..ae3404c 100644
  	}
  	log.Info().
  		Int("limit", limit).
-@@ -412,10 +413,10 @@ func (wa *WhatsAppClient) createPortalsFromHistorySync(ctx context.Context) {
+@@ -536,10 +537,10 @@ func (wa *WhatsAppClient) createPortalsFromHistorySync(ctx context.Context) {
  	for i := 0; i < len(conversations); i++ {
  		if ctx.Err() != nil {
  			log.Warn().Err(ctx.Err()).Msg("Context cancelled, stopping history sync portal creation")
@@ -59,7 +59,7 @@ index e582ad1..ae3404c 100644
  		}
  		conv := conversations[i]
  		if conv.ChatJID == types.StatusBroadcastJID && !wa.Main.Config.EnableStatusBroadcast {
-@@ -431,7 +432,7 @@ func (wa *WhatsAppClient) createPortalsFromHistorySync(ctx context.Context) {
+@@ -558,7 +559,7 @@ func (wa *WhatsAppClient) createPortalsFromHistorySync(ctx context.Context) {
  		case <-time.After(time.Duration(rateLimitErrors) * time.Second):
  		case <-ctx.Done():
  			log.Warn().Err(ctx.Err()).Msg("Context cancelled, stopping history sync portal creation")
@@ -67,8 +67,8 @@ index e582ad1..ae3404c 100644
 +			return queued
  		}
  		wrappedInfo, err := wa.getChatInfo(ctx, conv.ChatJID, conv, true)
- 		if errors.Is(err, whatsmeow.ErrNotInGroup) || errors.Is(err, whatsmeow.ErrGroupNotFound) {
-@@ -457,7 +458,7 @@ func (wa *WhatsAppClient) createPortalsFromHistorySync(ctx context.Context) {
+ 		if errors.Is(err, whatsmeow.ErrNotInGroup) || errors.Is(err, whatsmeow.ErrGroupNotFound) || errors.Is(err, ErrNewsletterNotFound) {
+@@ -584,7 +585,7 @@ func (wa *WhatsAppClient) createPortalsFromHistorySync(ctx context.Context) {
  			case <-time.After(time.Duration(rateLimitErrors) * time.Second):
  			case <-ctx.Done():
  				log.Warn().Err(ctx.Err()).Msg("Context cancelled, stopping history sync portal creation")
@@ -77,9 +77,9 @@ index e582ad1..ae3404c 100644
  			}
  			continue
  		} else if err != nil {
-@@ -488,8 +489,9 @@ func (wa *WhatsAppClient) createPortalsFromHistorySync(ctx context.Context) {
- 		})
+@@ -618,8 +619,9 @@ func (wa *WhatsAppClient) createPortalsFromHistorySync(ctx context.Context) {
  		if !res.Success {
+ 			wa.historySyncQueued.Delete(conv.ChatJID)
  			log.Debug().Msg("Cancelling history sync portal creation loop")
 -			return
 +			return queued
@@ -87,8 +87,8 @@ index e582ad1..ae3404c 100644
 +		queued++
  	}
  	log.Info().Int("conversation_count", len(conversations)).Msg("Finished creating portals from history sync")
- 	go func() {
-@@ -501,6 +503,7 @@ func (wa *WhatsAppClient) createPortalsFromHistorySync(ctx context.Context) {
+ 	wa.historySyncPortalLock.Lock()
+@@ -642,6 +644,7 @@ func (wa *WhatsAppClient) createPortalsFromHistorySync(ctx context.Context) {
  		}
  		log.Info().Msg("Finished processing all history sync chat resync events")
  	}()
@@ -97,7 +97,7 @@ index e582ad1..ae3404c 100644
  
  func (wa *WhatsAppClient) FetchMessages(ctx context.Context, params bridgev2.FetchMessagesParams) (*bridgev2.FetchMessagesResponse, error) {
 diff --git a/pkg/connector/commands.go b/pkg/connector/commands.go
-index 037d24e..5fce129 100644
+index 120d05e..bd90f08 100644
 --- a/pkg/connector/commands.go
 +++ b/pkg/connector/commands.go
 @@ -22,6 +22,7 @@ import (
@@ -108,8 +108,8 @@ index 037d24e..5fce129 100644
  	"strings"
  
  	"github.com/rs/zerolog"
-@@ -174,6 +175,52 @@ func fnSync(ce *commands.Event) {
- 	}
+@@ -212,6 +213,52 @@ func fnResetAppState(ce *commands.Event) {
+ 	ce.Reply("Sent app state reset request. Your phone should log out all linked devices shortly, after which you can log in again.")
  }
  
 +// Unichat's patch: rooms for older chats the history sync stored but didn't bridge, on request.
@@ -190,15 +190,15 @@ index 0000000..fe2cfa3
 +	}
 +}
 diff --git a/pkg/connector/connector.go b/pkg/connector/connector.go
-index d7261d3..0279148 100644
+index 28c4a29..cd0974a 100644
 --- a/pkg/connector/connector.go
 +++ b/pkg/connector/connector.go
-@@ -110,7 +110,7 @@ func (wa *WhatsAppConnector) Init(bridge *bridgev2.Bridge) {
+@@ -112,7 +112,7 @@ func (wa *WhatsAppConnector) Init(bridge *bridgev2.Bridge) {
  	wa.DB = wadb.New(bridge.ID, bridge.DB.Database, bridge.Log.With().Str("db_section", "whatsapp").Logger())
  	wa.MsgConv.DB = wa.DB
  	wa.Bridge.Commands.(*commands.Processor).AddHandlers(
--		cmdAccept, cmdSync, cmdInviteLink, cmdResolveLink, cmdJoin,
-+		cmdAccept, cmdSync, cmdSyncHistoryChats, cmdInviteLink, cmdResolveLink, cmdJoin,
+-		cmdAccept, cmdSync, cmdResetAppState, cmdInviteLink, cmdResolveLink, cmdJoin,
++		cmdAccept, cmdSync, cmdSyncHistoryChats, cmdResetAppState, cmdInviteLink, cmdResolveLink, cmdJoin,
  	)
  	wa.mediaEditCache = make(MediaEditCache)
  	wa.unmigratedDMs = exsync.NewSet[networkid.PortalKey]()
