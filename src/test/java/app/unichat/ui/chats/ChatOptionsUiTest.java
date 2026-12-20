@@ -1,5 +1,7 @@
 package app.unichat.ui.chats;
 
+import app.unichat.support.Folders;
+
 import app.unichat.ui.FxWait;
 import app.unichat.autosave.SaveFolders;
 import app.unichat.model.SaveKind;
@@ -120,7 +122,7 @@ class ChatOptionsUiTest {
         assertEquals(EnumSet.complementOf(EnumSet.of(SaveKind.GIFS)), svc.autoSaves(id), "GIFs left out");
         String where = FxWait.fx(() -> overlay.lookupAll(".label").stream().map(n -> ((javafx.scene.control.Label) n).getText())
                 .filter(t -> t != null && t.startsWith("Carpeta:")).findFirst().orElseThrow());
-        assertTrue(where.contains(SaveFolders.shown(SaveFolders.of(Present.of(svc.chat(id))))) && where.contains("test-autosave"), where);
+        assertTrue(where.contains(Folders.shown(SaveFolders.of(Present.of(svc.chat(id))))) && where.contains("test-autosave"), where);
         FxWait.onFx(on::fire);
         assertTrue(svc.autoSaves(id).isEmpty(), "off");
         CheckBox showMedia = FxWait.fx(() -> overlay.lookupAll(".check-box").stream().map(n -> (CheckBox) n)

@@ -1,5 +1,7 @@
 package app.unichat.autosave;
 
+import app.unichat.model.FileNames;
+
 import app.unichat.model.Chat;
 import app.unichat.support.PathParts;
 import org.jspecify.annotations.Nullable;

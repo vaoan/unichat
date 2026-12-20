@@ -1,6 +1,6 @@
 package app.unichat.ui.timeline;
 
-import app.unichat.autosave.SavedText;
+import app.unichat.model.SavedText;
 import app.unichat.support.Errors;
 import app.unichat.support.I18n;
 import app.unichat.ui.Clipboards;

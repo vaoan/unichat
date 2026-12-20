@@ -1,6 +1,6 @@
 package app.unichat.ui.timeline;
 
-import app.unichat.autosave.SavedText;
+import app.unichat.model.SavedText;
 import org.junit.jupiter.api.Test;
 
 import java.time.Instant;

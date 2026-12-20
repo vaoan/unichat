@@ -1,6 +1,6 @@
 package app.unichat.ui.timeline;
 
-import app.unichat.autosave.KeptLine;
+import app.unichat.model.KeptLine;
 import app.unichat.model.Message;
 import app.unichat.model.MessageType;
 import org.jspecify.annotations.Nullable;

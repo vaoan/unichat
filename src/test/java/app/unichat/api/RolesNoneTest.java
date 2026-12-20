@@ -116,4 +116,9 @@ class RolesNoneTest {
         assertFalse(g.on(), "kept nowhere");
         assertFalse(g.is(new app.unichat.model.Message("m", "c", "s", null, false, java.time.Instant.EPOCH)));
     }
+
+    @Test
+    void noLinkVideoIsDownloaded() {
+        assertTrue(LinkVideos.NONE.of("https://example.invalid/reel").isCompletedExceptionally());
+    }
 }

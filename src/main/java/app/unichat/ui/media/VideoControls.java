@@ -3,7 +3,7 @@ package app.unichat.ui.media;
 import app.unichat.ui.Formats;
 import app.unichat.ui.Icons;
 import app.unichat.ui.Nodes;
-import app.unichat.autosave.FileNames;
+import app.unichat.model.FileNames;
 import app.unichat.support.I18n;
 import edu.umd.cs.findbugs.annotations.SuppressFBWarnings;
 import javafx.animation.PauseTransition;

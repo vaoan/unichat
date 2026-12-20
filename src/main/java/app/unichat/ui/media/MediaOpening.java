@@ -46,7 +46,7 @@ public final class MediaOpening {
      */
     public static void reel(Window owner, String url, @Nullable AudioPlayback audio, Consumer<String> openLink) {
         if (audio != null) audio.pause();
-        CompletableFuture<Path> video = app.unichat.autosave.LinkVideo.of(url);
+        CompletableFuture<Path> video = app.unichat.api.Core.linkVideos().of(url);
         Stage player = VideoViewer.show(owner, video, I18n.t("media.reelTitle"), null,
                 p -> Browser.openFile(p, () -> openLink.accept(url)));
         var _ = video.whenComplete((p, failed) -> {

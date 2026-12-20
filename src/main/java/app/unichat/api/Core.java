@@ -15,6 +15,7 @@ public final class Core {
     private static volatile SpeechSettings speech = SpeechSettings.NONE;
     private static volatile VoiceNotes voice = VoiceNotes.NONE;
     private static volatile GifConversion gifConversion = GifConversion.NONE;
+    private static volatile LinkVideos linkVideos = LinkVideos.NONE;
 
     private Core() {}
 
@@ -57,4 +58,8 @@ public final class Core {
     public static GifConversion gifConversion() { return gifConversion; }
 
     public static void use(GifConversion g) { gifConversion = g; }
+
+    public static LinkVideos linkVideos() { return linkVideos; }
+
+    public static void use(LinkVideos l) { linkVideos = l; }
 }

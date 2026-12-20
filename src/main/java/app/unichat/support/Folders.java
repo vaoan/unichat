@@ -86,4 +86,10 @@ public final class Folders {
             failures.add(e);
         }
     }
+
+    /** {@code folder} as a person reads it: under their home, "~/…". */
+    public static String shown(Path folder) {
+        Path home = Path.of(System.getProperty("user.home"));
+        return folder.startsWith(home) ? "~" + java.io.File.separator + home.relativize(folder) : folder.toString();
+    }
 }

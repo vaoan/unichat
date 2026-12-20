@@ -53,15 +53,15 @@ class ThreadRowsTest {
         assertTrue(((ThreadRows.MessageRow) rows.get(3)).first());
     }
 
-    private static app.unichat.autosave.KeptLine kept(String id, String fromId, Instant at, String machine) {
-        return new app.unichat.autosave.KeptLine(new app.unichat.autosave.SavedText(id, "!c", at, at, fromId, fromId, false, "texto " + id,
+    private static app.unichat.model.KeptLine kept(String id, String fromId, Instant at, String machine) {
+        return new app.unichat.model.KeptLine(new app.unichat.model.SavedText(id, "!c", at, at, fromId, fromId, false, "texto " + id,
                 false), machine);
     }
 
     @Test
     void keptRowsGoAboveOnlyAtTheChatsStart() {
         Instant old = DAY1.minusSeconds(86400 * 30L);
-        List<app.unichat.autosave.KeptLine> kept = List.of(kept("$1", "@a", old, "pc"), kept("$2", "@a", old.plusSeconds(60), "pc"),
+        List<app.unichat.model.KeptLine> kept = List.of(kept("$1", "@a", old, "pc"), kept("$2", "@a", old.plusSeconds(60), "pc"),
                 kept("$3", "@b", old.plusSeconds(120), "pc"));
         List<Message> messages = List.of(msg("@a", DAY1), msg("@b", DAY1.plusSeconds(60)));
         assertEquals(ThreadRows.build(messages, ZoneOffset.UTC), ThreadRows.build(messages, kept, true, ZoneOffset.UTC),
@@ -81,7 +81,7 @@ class ThreadRowsTest {
         assertEquals(new ThreadRows.KeptHeaderRow(2, null), ThreadRows.build(List.of(),
                 List.of(kept("$1", "@a", old, "pc"), kept("$2", "@a", old, "otro")), false, ZoneOffset.UTC).getFirst());
         assertEquals(new ThreadRows.KeptHeaderRow(1, null), ThreadRows.build(List.of(),
-                List.of(new app.unichat.autosave.KeptLine(kept("$1", "@a", old, "pc").text(), null)), false, ZoneOffset.UTC).getFirst(),
+                List.of(new app.unichat.model.KeptLine(kept("$1", "@a", old, "pc").text(), null)), false, ZoneOffset.UTC).getFirst(),
                 "this computer's own");
         assertEquals(List.of(), ThreadRows.build(List.of(), List.of(), false, ZoneOffset.UTC), "nothing kept: no header");
     }
@@ -89,7 +89,7 @@ class ThreadRowsTest {
     @Test
     void keptRowsAreNeverMessageRows() {
         List<Message> messages = List.of(msg("@a", DAY1), msg("@b", DAY1.plusSeconds(60)));
-        List<app.unichat.autosave.KeptLine> kept = List.of(kept("$1", "@a", DAY1.minusSeconds(600), "pc"),
+        List<app.unichat.model.KeptLine> kept = List.of(kept("$1", "@a", DAY1.minusSeconds(600), "pc"),
                 kept("$2", "@b", DAY1.minusSeconds(300), "pc"));
         List<ThreadRows.Row> rows = ThreadRows.build(messages, kept, false, ZoneOffset.UTC);
         assertEquals(messages, rows.stream().filter(r -> r instanceof ThreadRows.MessageRow).map(r -> ((ThreadRows.MessageRow) r).message()).toList(),

@@ -1,10 +1,11 @@
 package app.unichat.ui.chats;
 
+import app.unichat.service.Saving;
+
 import app.unichat.ui.FxCoalescer;
 import app.unichat.ui.Nodes;
 import app.unichat.ui.Icons;
 import app.unichat.ui.TaskBar;
-import app.unichat.autosave.AutoSave;
 import app.unichat.model.Chat;
 import app.unichat.service.ChatReader;
 import app.unichat.support.I18n;
@@ -22,7 +23,7 @@ import java.util.function.Consumer;
  */
 public final class ExploreBar extends TaskBar {
     private final java.util.function.Supplier<List<String>> running;
-    private final java.util.function.Function<String, AutoSave.Exploring> state;
+    private final java.util.function.Function<String, Saving.Exploring> state;
     private final Consumer<Runnable> unlisten;
     private final ChatReader chats;
     private final Button stop;
@@ -31,13 +32,13 @@ public final class ExploreBar extends TaskBar {
     private final Runnable listener = redraw::request;
     private @Nullable String chatId;
 
-    public ExploreBar(AutoSave save, ChatReader chats, Consumer<String> openChat) {
+    public ExploreBar(Saving save, ChatReader chats, Consumer<String> openChat) {
         this(save::exploringChats, save::exploring, save::stopExploring, save::addExploringListener, save::removeExploringListener,
                 chats, openChat);
     }
 
     /** What it shows, as functions: the chats being explored, each one's state, stopping one, hearing of changes. */
-    ExploreBar(java.util.function.Supplier<List<String>> running, java.util.function.Function<String, AutoSave.Exploring> state,
+    ExploreBar(java.util.function.Supplier<List<String>> running, java.util.function.Function<String, Saving.Exploring> state,
                Consumer<String> stopOne, Consumer<Runnable> listen, Consumer<Runnable> unlisten, ChatReader chats,
                Consumer<String> openChat) {
         super("explore-bar");
@@ -80,12 +81,12 @@ public final class ExploreBar extends TaskBar {
         chatId = id;
         Chat c = chats.chat(id);
         where.setText(c == null ? "" : c.title() + (now.size() > 1 ? " " + I18n.t("exploreBar.more", now.size() - 1) : ""));
-        AutoSave.Exploring e = state.apply(id);
+        Saving.Exploring e = state.apply(id);
         stage.setText(ChatOptions.pastState(e).replace("\n", " · "));
-        AutoSave.Now doing = e.now();
-        bar.setProgress(doing != null && doing.doing() == AutoSave.Doing.DOWNLOADING && doing.done() >= 0 ? doing.done()
+        Saving.Now doing = e.now();
+        bar.setProgress(doing != null && doing.doing() == Saving.Doing.DOWNLOADING && doing.done() >= 0 ? doing.done()
                 : ProgressBar.INDETERMINATE_PROGRESS);
-        boolean halting = doing != null && doing.doing() == AutoSave.Doing.STOPPING;
+        boolean halting = doing != null && doing.doing() == Saving.Doing.STOPPING;
         stop.setText(I18n.t(halting ? "chatOptions.pastStopping" : "chatOptions.pastStop"));
         stop.setDisable(halting);
         stop.setAccessibleText(I18n.t("exploreBar.stop", c == null ? "" : c.title()));

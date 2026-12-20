@@ -1,5 +1,13 @@
 package app.unichat;
 
+import app.unichat.autosave.LinkVideo;
+
+import app.unichat.api.LinkVideos;
+
+import app.unichat.service.Savings;
+
+import app.unichat.autosave.AutoSave;
+
 import app.unichat.voice.Recordings;
 
 import app.unichat.video.GifVideos;
@@ -31,5 +39,7 @@ public final class CoreWiring {
         Core.use(SttSettings.ROLE);
         Core.use(Recordings.ROLE);
         Core.use(GifVideos.ROLE);
+        Savings.use(AutoSave::of);
+        Core.use((LinkVideos) LinkVideo::of);
     }
 }

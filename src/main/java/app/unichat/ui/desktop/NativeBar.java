@@ -1,5 +1,6 @@
 package app.unichat.ui.desktop;
 
+
 import app.unichat.ui.Formats;
 import edu.umd.cs.findbugs.annotations.SuppressFBWarnings;
 import org.jspecify.annotations.Nullable;

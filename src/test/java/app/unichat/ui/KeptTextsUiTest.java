@@ -1,8 +1,8 @@
 package app.unichat.ui;
 
 import app.unichat.Present;
-import app.unichat.autosave.KeptLine;
-import app.unichat.autosave.SavedText;
+import app.unichat.model.KeptLine;
+import app.unichat.model.SavedText;
 import app.unichat.model.Message;
 import app.unichat.settings.Settings;
 import app.unichat.ui.timeline.KeptTexts;

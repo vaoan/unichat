@@ -1,8 +1,5 @@
-package app.unichat.autosave;
+package app.unichat.model;
 
-import app.unichat.model.Message;
-import app.unichat.model.MessageStatus;
-import app.unichat.model.MessageType;
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.fasterxml.jackson.databind.node.ObjectNode;
@@ -42,14 +39,14 @@ public record SavedText(String id, String chatId, Instant at, Instant seen, Stri
      * What {@code m} says now, seen {@code seen}; null when there's nothing to keep: deleted, media (auto-save's other
      * kinds), nothing said, or mine still going out (its id is a temporary one).
      */
-    static @Nullable SavedText of(Message m, Instant seen) {
+    public static @Nullable SavedText of(Message m, Instant seen) {
         boolean said = m.type() == MessageType.TEXT || m.type() == MessageType.NOTICE || m.type() == MessageType.EMOTE;
         if (!said || m.deleted() || m.timestamp() == null || m.body().isBlank()) return null;
         if (m.status() == MessageStatus.SENDING || m.status() == MessageStatus.FAILED) return null;
         return new SavedText(m.id(), m.chatId(), m.timestamp(), seen, m.senderName(), m.senderId(), m.outgoing(), m.body(), false);
     }
 
-    String json() {
+    public String json() {
         ObjectNode n = JSON.createObjectNode().put("id", id).put("chat", chatId).put("at", at.toString()).put("seen", seen.toString())
                 .put("from", from).put("fromId", fromId).put("mine", mine).put("text", text);
         if (written) n.put("written", true);
@@ -57,7 +54,7 @@ public record SavedText(String id, String chatId, Instant at, Instant seen, Stri
     }
 
     /** The entry a line holds; null for one that isn't whole (cut short, written by hand, from a later version). */
-    static @Nullable SavedText parse(String line) {
+    public static @Nullable SavedText parse(String line) {
         try {
             JsonNode n = JSON.readTree(line);
             if (n == null || !n.isObject()) return null;

@@ -1,5 +1,7 @@
 package app.unichat.autosave;
 
+import app.unichat.model.FileNames;
+
 import app.unichat.model.Chat;
 import app.unichat.settings.Settings;
 
@@ -67,11 +69,5 @@ public final class SaveFolders {
 
     public static boolean hasOwn(String chatId) {
         return Settings.get().getString(CHAT_KEY + chatId) != null;
-    }
-
-    /** {@code folder} as a person reads it: under their home, "~/…". */
-    public static String shown(Path folder) {
-        Path home = Path.of(System.getProperty("user.home"));
-        return folder.startsWith(home) ? "~" + java.io.File.separator + home.relativize(folder) : folder.toString();
     }
 }

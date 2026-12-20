@@ -1,4 +1,4 @@
-package app.unichat.autosave;
+package app.unichat.model;
 
 import org.jspecify.annotations.Nullable;
 

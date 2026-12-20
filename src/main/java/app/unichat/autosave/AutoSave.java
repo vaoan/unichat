@@ -1,5 +1,15 @@
 package app.unichat.autosave;
 
+import app.unichat.service.Saving.Exploring;
+
+import app.unichat.service.Saving;
+
+import app.unichat.model.KeptLine;
+
+import app.unichat.model.SavedText;
+
+import app.unichat.model.FileNames;
+
 import app.unichat.model.Chat;
 import app.unichat.model.Message;
 import app.unichat.model.SaveKind;
@@ -10,14 +20,12 @@ import app.unichat.service.ChatSession;
 import app.unichat.service.MediaSource;
 import app.unichat.settings.Settings;
 import app.unichat.support.I18n;
-import app.unichat.support.Urls;
 import app.unichat.video.YtDlp;
 
 import java.io.IOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.time.Instant;
-import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
@@ -38,7 +46,7 @@ import org.jspecify.annotations.Nullable;
  * {@link Holds}), exploring the past {@link PastExplorer}, a file written {@link SavedFile}, a folder moved
  * {@link SavedMove}.
  */
-public final class AutoSave implements ChatService.Listener {
+public final class AutoSave implements ChatService.Listener, Saving {
     /** What saving does, apart so tests don't need a server or yt-dlp. */
     interface Saver {
         /**
@@ -151,6 +159,7 @@ public final class AutoSave implements ChatService.Listener {
     }
 
     /** Where a chat's things go ({@link SaveFolders}). */
+    @Override
     public Path folder(Chat chat) {
         return SaveFolders.of(chat);
     }
@@ -160,11 +169,13 @@ public final class AutoSave implements ChatService.Listener {
      * it can hold the person's own things); on the saving thread, so nothing is written meanwhile. Gives how many files
      * moved.
      */
+    @Override
     public java.util.concurrent.CompletableFuture<Integer> setBase(@Nullable Path folder) {
         return onWorker(() -> SavedMove.toBase(chats.chats(), folder));
     }
 
     /** A chat's own folder (null: under the base again), taking along what it saved where it was. */
+    @Override
     public java.util.concurrent.CompletableFuture<Integer> setOwn(Chat chat, @Nullable Path folder) {
         return onWorker(() -> SavedMove.toOwn(chat, folder));
     }
@@ -175,6 +186,7 @@ public final class AutoSave implements ChatService.Listener {
      * later knows it's there. On the saving thread, counted on the menu-bar ring, its failure always told
      * ({@link Progress#failed}, with the message). Gives whether it was saved.
      */
+    @Override
     public java.util.concurrent.CompletableFuture<Boolean> saveLink(Message m, String url) {
         return onWorker(() -> live.saveAsked(m, url) == null);
     }
@@ -196,6 +208,7 @@ public final class AutoSave implements ChatService.Listener {
     }
 
     /** Turned on just now: from here on, not what was there before. */
+    @Override
     public void startNow(String chatId) {
         worker.execute(() -> savedUpTo.startNow(chatId));
     }
@@ -229,6 +242,7 @@ public final class AutoSave implements ChatService.Listener {
      * What {@code m} said, every version kept by any of the person's computers, oldest first; empty when there's no copy.
      * Asks the cloud for what's new first (a few seconds at most, {@link #setTextSync}).
      */
+    @Override
     public java.util.concurrent.CompletableFuture<List<SavedText>> said(Message m) {
         return texts.said(m);
     }
@@ -237,6 +251,7 @@ public final class AutoSave implements ChatService.Listener {
      * What the person's computers kept of {@code chat} from before {@code before} (its oldest message here), each
      * message's latest text, oldest first, with the computer it came from: what's shown above a chat at its start.
      */
+    @Override
     public java.util.concurrent.CompletableFuture<List<KeptLine>> olderThan(Chat chat, Instant before) {
         return texts.olderThan(chat, before);
     }
@@ -253,6 +268,7 @@ public final class AutoSave implements ChatService.Listener {
      * {@code sent} went in {@code chatId} in place of {@code written}, corrected by the AI before it went: what was
      * written is kept as that message's first version ({@link TextKeeping#wroteBefore}).
      */
+    @Override
     public void wroteBefore(String chatId, String sent, String written) {
         texts.wroteBefore(chatId, sent, written);
     }
@@ -264,22 +280,10 @@ public final class AutoSave implements ChatService.Listener {
     }
 
     /** {@code r} runs (on the cloud's thread) each time other computers' texts arrive, until what's returned is run. */
+    @Override
     public Runnable onArrival(Runnable r) {
         arrivals.add(r);
         return () -> arrivals.remove(r);
-    }
-
-    /** The links in what it says, and the page a reel shown as a picture points to: what saving a message's links takes. */
-    public static Set<String> links(Message m) {
-        Set<String> out = new LinkedHashSet<>(Urls.in(m.body()));
-        // A video that came with its page (Instagram's reels) is that page's video: downloading the page again saved
-        // the same reel twice, the second one in VP9, which a Mac doesn't open.
-        String page = m.externalUrl();
-        if (page != null && page.startsWith("http") && m.type() != app.unichat.model.MessageType.VIDEO) out.add(page);
-        // The same page in its text too (a reel one sends comes back as its video, its link written out): that's the
-        // video it already is, and every reel was saved twice.
-        if (m.type() == app.unichat.model.MessageType.VIDEO && page != null) out.removeIf(u -> Urls.samePage(u, page));
-        return out;
     }
 
     /**
@@ -302,45 +306,26 @@ public final class AutoSave implements ChatService.Listener {
         return cause.getMessage() == null ? cause.getClass().getSimpleName() : cause.getMessage();
     }
 
-    /**
-     * Exploring a chat's past, for its options: going on or not, back to when everything was looked at, whether that's
-     * the beginning, what this run looked at, saved and found gone, and what it's doing right now (null when not
-     * running): without that, "Buscando…" for minutes said nothing.
-     */
-    public record Exploring(boolean running, @Nullable Instant back, boolean start, int saved, int unavailable, int looked,
-                            @Nullable Now now) {
-        Exploring counted(boolean ok) {
-            return new Exploring(running, back, start, saved + (ok ? 1 : 0), unavailable + (ok ? 0 : 1), looked, now);
-        }
-    }
-
-    /**
-     * What exploring is doing: going through a message of {@code at}, downloading {@code what} from it ({@code done} of
-     * it, 0 to 1; -1 while unknown), or asking the server for older ones.
-     */
-    public record Now(Doing doing, @Nullable Instant at, @Nullable String what, double done) {
-        public Now(Doing doing, @Nullable Instant at, @Nullable String what) {
-            this(doing, at, what, -1);
-        }
-    }
-
-    public enum Doing { LOOKING, DOWNLOADING, ASKING_OLDER, STOPPING }
 
     /** Where exploring {@code chatId}'s past is. Any thread. */
+    @Override
     public Exploring exploring(String chatId) {
         return past.exploring(chatId);
     }
 
     /** The chats whose past is being explored now. Any thread. */
+    @Override
     public List<String> exploringChats() {
         return past.exploringChats();
     }
 
     /** Runs on any thread whenever exploring changes. */
+    @Override
     public void addExploringListener(Runnable r) {
         past.addListener(r);
     }
 
+    @Override
     public void removeExploringListener(Runnable r) {
         past.removeListener(r);
     }
@@ -350,6 +335,7 @@ public final class AutoSave implements ChatService.Listener {
      * Page by page, each a job of its own, so what arrives meanwhile isn't kept waiting; it continues where an earlier
      * run stopped and never takes what saving as it arrives already did.
      */
+    @Override
     public void explore(String chatId) {
         past.explore(chatId);
     }
@@ -358,6 +344,7 @@ public final class AutoSave implements ChatService.Listener {
      * Stops at once: what's downloading is cut (a long video, yt-dlp too) and not counted, and the options show
      * "Deteniendo…" until it's over. It used to wait for the file going on to end, saying nothing meanwhile.
      */
+    @Override
     public void stopExploring(String chatId) {
         past.stop(chatId);
     }
@@ -391,4 +378,10 @@ public final class AutoSave implements ChatService.Listener {
             }
         };
     }
+
+    @Override public Path baseFolder() { return SaveFolders.base(); }
+
+    @Override public boolean baseChosen() { return SaveFolders.baseChosen(); }
+
+    @Override public boolean hasOwnFolder(String chatId) { return SaveFolders.hasOwn(chatId); }
 }

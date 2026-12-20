@@ -1,6 +1,7 @@
 package app.unichat.ui.timeline;
 
-import app.unichat.autosave.KeptLine;
+
+import app.unichat.model.KeptLine;
 import app.unichat.model.Chat;
 import app.unichat.model.Message;
 import app.unichat.support.I18n;
@@ -15,7 +16,7 @@ import java.util.concurrent.CompletableFuture;
 import java.util.function.Function;
 
 /**
- * Older texts the person's computers kept ({@code autosave/AutoSave.olderThan}), shown above the open chat once it has
+ * Older texts the person's computers kept ({@code Saving.olderThan}), shown above the open chat once it has
  * no older history to load here: asked off the FX thread when that happens or its oldest message changes, drawn again
  * through a coalescer when they come. Rows of their own ({@link ThreadRows.KeptRow}), drawn by {@link KeptRowView} as
  * plain text, so nothing built on messages (menus, replies, forwarding, capture, reactions, unread) ever sees them.
@@ -38,7 +39,7 @@ public final class KeptTexts {
             for (int i = 1; i <= 3; i++) {
                 Instant t = at.plusSeconds(90L * i);
                 boolean mine = i == 3;
-                said.add(new KeptLine(new app.unichat.autosave.SavedText("$demo" + i, chat.id(), t, t, mine ? "" : chat.title(),
+                said.add(new KeptLine(new app.unichat.model.SavedText("$demo" + i, chat.id(), t, t, mine ? "" : chat.title(),
                         mine ? "@me" : "@them", mine, I18n.t("demo.kept." + i), false), "demo"));
             }
             return CompletableFuture.completedFuture(said);

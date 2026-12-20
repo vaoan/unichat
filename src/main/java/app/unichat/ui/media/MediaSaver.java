@@ -1,6 +1,6 @@
 package app.unichat.ui.media;
 
-import app.unichat.autosave.FileNames;
+import app.unichat.model.FileNames;
 import app.unichat.service.MediaSource;
 import app.unichat.model.Message;
 import app.unichat.support.I18n;

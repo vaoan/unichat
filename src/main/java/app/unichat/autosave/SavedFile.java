@@ -1,5 +1,7 @@
 package app.unichat.autosave;
 
+import app.unichat.model.FileNames;
+
 import app.unichat.model.Message;
 import app.unichat.support.MarkOfTheWeb;
 

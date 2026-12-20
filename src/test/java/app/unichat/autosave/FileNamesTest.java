@@ -1,5 +1,9 @@
 package app.unichat.autosave;
 
+import app.unichat.support.Folders;
+
+import app.unichat.model.FileNames;
+
 import edu.umd.cs.findbugs.annotations.SuppressFBWarnings;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
@@ -61,8 +65,8 @@ class FileNamesTest {
     void aFolderUnderHomeReadsFromTilde() {
         Path home = Path.of(System.getProperty("user.home"));
         assertEquals("~" + java.io.File.separator + "Downloads" + java.io.File.separator + "Unichat",
-                SaveFolders.shown(home.resolve("Downloads").resolve("Unichat")));
-        assertEquals(Path.of("/elsewhere/x").toString(), SaveFolders.shown(Path.of("/elsewhere/x")));
+                Folders.shown(home.resolve("Downloads").resolve("Unichat")));
+        assertEquals(Path.of("/elsewhere/x").toString(), Folders.shown(Path.of("/elsewhere/x")));
     }
 
     @Test

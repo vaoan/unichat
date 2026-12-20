@@ -1,7 +1,8 @@
 package app.unichat.ui.chats;
 
+import app.unichat.service.Saving;
+
 import app.unichat.ui.FxWait;
-import app.unichat.autosave.AutoSave;
 import app.unichat.service.MockChatService;
 import javafx.application.Platform;
 import javafx.scene.Scene;
@@ -38,7 +39,7 @@ class ExploreBarUiTest {
         }
         Platform.setImplicitExit(false);
         MockChatService svc = new MockChatService();
-        Map<String, AutoSave.Exploring> states = new ConcurrentHashMap<>();
+        Map<String, Saving.Exploring> states = new ConcurrentHashMap<>();
         List<Runnable> listeners = new CopyOnWriteArrayList<>();
         List<String> stopped = new ArrayList<>();
         Runnable changed = () -> listeners.forEach(Runnable::run);
@@ -55,8 +56,8 @@ class ExploreBarUiTest {
         assertFalse(FxWait.fx(bar::isVisible), "nothing explored: no bar");
 
         Instant nov3 = Instant.parse("2026-11-03T15:00:00Z");
-        states.put("!family:demo", new AutoSave.Exploring(true, nov3, false, 8, 2, 120,
-                new AutoSave.Now(AutoSave.Doing.DOWNLOADING, nov3, "IMG_3944.MOV", 0.45)));
+        states.put("!family:demo", new Saving.Exploring(true, nov3, false, 8, 2, 120,
+                new Saving.Now(Saving.Doing.DOWNLOADING, nov3, "IMG_3944.MOV", 0.45)));
         changed.run();
         FxWait.until("the bar shows", bar::isVisible);
         String text = FxWait.fx(() -> texts(bar).toString());
@@ -69,7 +70,7 @@ class ExploreBarUiTest {
         FxWait.onFx(stop::fire);
         assertEquals(List.of("!family:demo"), stopped);
 
-        states.put("!family:demo", new AutoSave.Exploring(false, nov3, true, 8, 2, 120, null));
+        states.put("!family:demo", new Saving.Exploring(false, nov3, true, 8, 2, 120, null));
         changed.run();
         FxWait.until("over: the bar goes", () -> !bar.isVisible());
         FxWait.onFx(() -> {

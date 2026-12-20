@@ -1,8 +1,16 @@
 package app.unichat.autosave;
 
-import app.unichat.autosave.AutoSave.Doing;
-import app.unichat.autosave.AutoSave.Exploring;
-import app.unichat.autosave.AutoSave.Now;
+
+import app.unichat.service.Saving.Doing;
+
+import app.unichat.service.Saving.Now;
+
+import app.unichat.service.Saving.Exploring;
+
+import app.unichat.model.MessageLinks;
+
+import app.unichat.model.FileNames;
+
 import app.unichat.model.Chat;
 import app.unichat.model.Message;
 import app.unichat.model.SaveKind;
@@ -185,7 +193,7 @@ final class PastExplorer {
             if (!THERE.equals(why)) count(chatId, why == null);
         }
         if (!kinds.contains(SaveKind.LINKS)) return null;
-        for (String url : AutoSave.links(m)) {
+        for (String url : MessageLinks.of(m)) {
             doing(chatId, Doing.DOWNLOADING, m.timestamp(), url);
             String why = linkQuietly(url, m, dir, chatId);
             if (STOPPED.equals(why) || I18n.t("autosave.error.noSpace").equals(why)) return why;

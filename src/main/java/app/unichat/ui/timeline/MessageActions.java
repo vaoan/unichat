@@ -1,6 +1,7 @@
 package app.unichat.ui.timeline;
 
-import app.unichat.autosave.AutoSave;
+import app.unichat.model.MessageLinks;
+
 import app.unichat.model.Message;
 import app.unichat.model.MessageStatus;
 import app.unichat.model.MessageType;
@@ -45,7 +46,7 @@ public final class MessageActions {
         // What a link leads to, saved into the chat's folder as auto-save would: the links auto-save takes. Not while mine
         // has only its temporary id (sending, failed): the name would carry that one, and auto-save save it again.
         boolean onServer = onServer(m);
-        if (onServer && !AutoSave.links(m).isEmpty()) out.add(Action.SAVE_LINK);
+        if (onServer && !MessageLinks.of(m).isEmpty()) out.add(Action.SAVE_LINK);
         // A copy goes, so only what the server has (a file at a media address: the sender chose any other); a join or a
         // new name isn't a message to pass on.
         if (onServer && m.type() != MessageType.SYSTEM && (!m.isMedia() || app.unichat.model.Mxc.parse(m.mediaUrl()) != null)) {

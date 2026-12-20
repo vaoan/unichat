@@ -1,8 +1,5 @@
-package app.unichat.autosave;
+package app.unichat.model;
 
-import app.unichat.model.Message;
-import app.unichat.model.MessageType;
-import app.unichat.model.MimeTypes;
 import app.unichat.support.PathParts;
 
 import java.nio.file.Files;

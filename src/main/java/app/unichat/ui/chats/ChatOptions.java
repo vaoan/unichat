@@ -1,12 +1,17 @@
 package app.unichat.ui.chats;
 
+import app.unichat.service.Savings;
+
+import app.unichat.service.Saving;
+
+import app.unichat.support.Folders;
+
 import app.unichat.ui.Browser;
 import app.unichat.ui.Icons;
 import app.unichat.ui.Labels;
 import app.unichat.ui.Nodes;
 import app.unichat.ui.Showing;
 import app.unichat.autosave.AutoSave;
-import app.unichat.autosave.SaveFolders;
 import app.unichat.model.Chat;
 import app.unichat.service.ChatService;
 import app.unichat.support.I18n;
@@ -51,9 +56,9 @@ public final class ChatOptions {
         title.getStyleClass().add("sheet-title");
         title.setWrapText(true);
         SaveChoice theirs = new SaveChoice(I18n.t("chatOptions.autoSave"), svc.autoSaves(chat.id(), false),
-                k -> { var _ = svc.setAutoSave(chat.id(), false, k); }, () -> AutoSave.of(svc).startNow(chat.id()));
+                k -> { var _ = svc.setAutoSave(chat.id(), false, k); }, () -> Savings.of(svc).startNow(chat.id()));
         SaveChoice mine = new SaveChoice(I18n.t("chatOptions.autoSaveMine"), svc.autoSaves(chat.id(), true),
-                k -> { var _ = svc.setAutoSave(chat.id(), true, k); }, () -> AutoSave.of(svc).startNow(chat.id()));
+                k -> { var _ = svc.setAutoSave(chat.id(), true, k); }, () -> Savings.of(svc).startNow(chat.id()));
         Label help = Labels.help(I18n.t("chatOptions.autoSaveHelp"));
         // What's sent saved and what I send not: one's own photos were left out without a word, and it looked broken.
         Label mineNote = Labels.help(I18n.t("chatOptions.autoSaveMineOff"));
@@ -63,7 +68,7 @@ public final class ChatOptions {
         theirs.on.setAccessibleHelp(help.getText());
         Button openFolder = new Button(I18n.t("chatOptions.openFolder"));
         openFolder.getStyleClass().add("secondary-button");
-        openFolder.setOnAction(e -> openFolder(SaveFolders.of(chat)));
+        openFolder.setOnAction(e -> openFolder(Savings.of(svc).folder(chat)));
         Button done = new Button(I18n.t("chatOptions.done"));
         done.getStyleClass().add("primary-button");
         done.setDefaultButton(true);
@@ -163,11 +168,11 @@ public final class ChatOptions {
 
     /**
      * "Lo anterior": going back through the chat's history to its beginning, saving the kinds chosen of what's still
-     * there ({@link AutoSave#explore}); how far it got, and a way to stop it. Only while saving is on.
+     * there ({@link Saving#explore}); how far it got, and a way to stop it. Only while saving is on.
      * @param on whether the chat saves anything (the button needs something to look for)
      */
     private Node past(Chat chat, javafx.beans.binding.BooleanExpression on) {
-        AutoSave save = AutoSave.of(svc);
+        Saving save = Savings.of(svc);
         Label help = Labels.help(I18n.t("chatOptions.pastHelp"));
         Label state = new Label();
         state.setWrapText(true);
@@ -180,9 +185,9 @@ public final class ChatOptions {
         Showing.spinWhileSeen(working);
         javafx.beans.property.BooleanProperty halting = new javafx.beans.property.SimpleBooleanProperty();
         Runnable redraw = () -> {
-            AutoSave.Exploring e = save.exploring(chat.id());
-            AutoSave.Now now = e.now();
-            boolean stoppingNow = e.running() && now != null && now.doing() == AutoSave.Doing.STOPPING;
+            Saving.Exploring e = save.exploring(chat.id());
+            Saving.Now now = e.now();
+            boolean stoppingNow = e.running() && now != null && now.doing() == Saving.Doing.STOPPING;
             go.setText(I18n.t(stoppingNow ? "chatOptions.pastStopping" : e.running() ? "chatOptions.pastStop"
                     : e.start() ? "chatOptions.pastAgain" : "chatOptions.pastStart"));
             halting.set(stoppingNow);
@@ -209,12 +214,12 @@ public final class ChatOptions {
      * Where exploring is, as a person follows it: what it's doing right now (going through the messages of a day,
      * downloading a file from it, asking the server for older ones), then how many it looked at, saved and found gone.
      */
-    static String pastState(AutoSave.Exploring e) {
+    static String pastState(Saving.Exploring e) {
         String counts = e.looked() + e.saved() + e.unavailable() == 0 ? ""
                 : I18n.t("chatOptions.pastCounts", e.looked(), e.saved(), e.unavailable());
         String doing;
         if (e.running()) {
-            AutoSave.Now now = e.now();
+            Saving.Now now = e.now();
             java.time.Instant at = now == null ? null : now.at();
             doing = now == null ? I18n.t("chatOptions.pastRunning") : switch (now.doing()) {
                 case LOOKING -> I18n.t("chatOptions.pastLooking", day(Objects.requireNonNull(at, MESSAGE_TIME)));
@@ -250,17 +255,17 @@ public final class ChatOptions {
         Button general = new Button(I18n.t("chatOptions.generalFolder"));
         general.getStyleClass().add("secondary-button");
         Runnable redraw = () -> {
-            where.setText(I18n.t("chatOptions.folder", SaveFolders.shown(SaveFolders.of(chat))));
-            Nodes.show(general, SaveFolders.hasOwn(chat.id()));
+            where.setText(I18n.t("chatOptions.folder", Folders.shown(Savings.of(svc).folder(chat))));
+            Nodes.show(general, Savings.of(svc).hasOwnFolder(chat.id()));
         };
         change.setOnAction(e -> {
             javafx.stage.DirectoryChooser dc = new javafx.stage.DirectoryChooser();
             dc.setTitle(I18n.t("chatOptions.changeFolder"));
             java.io.File f = dc.showDialog(change.getScene().getWindow());
             if (f == null) return;
-            FolderMoves.tell(AutoSave.of(svc).setOwn(chat, f.toPath()), redraw, toast);
+            FolderMoves.tell(Savings.of(svc).setOwn(chat, f.toPath()), redraw, toast);
         });
-        general.setOnAction(e -> FolderMoves.tell(AutoSave.of(svc).setOwn(chat, null), redraw, toast));
+        general.setOnAction(e -> FolderMoves.tell(Savings.of(svc).setOwn(chat, null), redraw, toast));
         redraw.run();
         javafx.scene.layout.FlowPane buttons = new javafx.scene.layout.FlowPane(8, 6, change, general);
         return new VBox(6, where, buttons);

@@ -1,5 +1,9 @@
 package app.unichat.autosave;
 
+import app.unichat.model.MessageLinks;
+
+import app.unichat.model.FileNames;
+
 import app.unichat.model.Chat;
 import app.unichat.model.Message;
 import app.unichat.model.SaveKind;
@@ -84,7 +88,7 @@ final class LiveSaving {
         boolean ok = true;
         SaveKind kind = SaveKind.of(m); // null: a sticker, or no media
         if (kind != null && kinds.contains(kind)) ok = step(chat, saveMedia(m, chat, dir));
-        if (kinds.contains(SaveKind.LINKS)) for (String url : AutoSave.links(m)) ok &= step(chat, saveLink(url, m, chat, dir, false));
+        if (kinds.contains(SaveKind.LINKS)) for (String url : MessageLinks.of(m)) ok &= step(chat, saveLink(url, m, chat, dir, false));
         if (!ok && lastTry) {
             System.err.println("Auto-save: gave up on a message of " + chat.id() + " after " + AutoSave.MAX_TIMED_TRIES + " tries");
             return true;
@@ -109,7 +113,7 @@ final class LiveSaving {
     /** How many things {@code m} gives to save. */
     private static int work(Message m, Set<SaveKind> kinds) {
         SaveKind kind = SaveKind.of(m);
-        return (kind != null && kinds.contains(kind) ? 1 : 0) + (kinds.contains(SaveKind.LINKS) ? AutoSave.links(m).size() : 0);
+        return (kind != null && kinds.contains(kind) ? 1 : 0) + (kinds.contains(SaveKind.LINKS) ? MessageLinks.of(m).size() : 0);
     }
 
     /** One thing done, saved or not; the round ends when nothing's left. False: it failed, and may work next time. */

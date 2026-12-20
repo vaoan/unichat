@@ -641,7 +641,6 @@
         <jacoco.floor.app.unichat.ui.timeline>0.85</jacoco.floor.app.unichat.ui.timeline>
         <jacoco.floor.app.unichat.update>0.70</jacoco.floor.app.unichat.update>
         <!-- video at 0.75, not its Mac 0.85: the same tests skip on Linux as in the plain build. -->
-        <jacoco.floor.app.unichat.video>0.75</jacoco.floor.app.unichat.video>
       </properties>
     </profile>
   </profiles>

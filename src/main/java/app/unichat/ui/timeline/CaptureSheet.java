@@ -211,13 +211,13 @@ public final class CaptureSheet {
          */
         CompletableFuture<List<Path>> files(@Nullable Path dir) {
             List<Image> now = pictures;
-            String base = I18n.t("capture.fileName", app.unichat.autosave.FileNames.folder(chat.title()), LocalDate.now(ZoneId.systemDefault()));
+            String base = I18n.t("capture.fileName", app.unichat.model.FileNames.folder(chat.title()), LocalDate.now(ZoneId.systemDefault()));
             return CompletableFuture.supplyAsync(() -> {
                 try {
                     Path into = dir != null ? dir : Files.createDirectories(sending());
                     List<Path> out = new ArrayList<>();
                     for (int i = 0; i < now.size(); i++) {
-                        Path f = app.unichat.autosave.FileNames.free(into, base + (now.size() > 1 ? " (" + (i + 1) + ")" : "") + ".png");
+                        Path f = app.unichat.model.FileNames.free(into, base + (now.size() > 1 ? " (" + (i + 1) + ")" : "") + ".png");
                         javax.imageio.ImageIO.write(SwingFXUtils.fromFXImage(now.get(i), null), "png", f.toFile());
                         out.add(f);
                     }

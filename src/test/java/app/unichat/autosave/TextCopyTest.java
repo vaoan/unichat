@@ -1,5 +1,7 @@
 package app.unichat.autosave;
 
+import app.unichat.model.SavedText;
+
 import app.unichat.model.Chat;
 import app.unichat.model.Network;
 import app.unichat.support.PathParts;

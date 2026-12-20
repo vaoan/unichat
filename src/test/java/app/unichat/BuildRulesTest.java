@@ -367,7 +367,6 @@ class BuildRulesTest {
             m.put("app.unichat.ui.settings", "0.75");
             m.put("app.unichat.ui.timeline", "0.85");
             m.put("app.unichat.update", "0.70");
-            m.put("app.unichat.video", "0.75");
         }
         return m;
     }

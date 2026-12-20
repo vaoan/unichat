@@ -197,7 +197,7 @@ public final class MainView extends StackPane {
         // On disk (this computer's paths, so it stays here like session.properties): a batch survives a restart.
         java.nio.file.Path pendingUploads = Settings.dataDir().resolve(svc instanceof app.unichat.service.MockChatService ? "uploads-demo.json" : "uploads.json");
         uploads = new UploadBar(app.unichat.service.UploadQueue.of(svc, pendingUploads), svc, this::openChatId);
-        exploring = new ExploreBar(app.unichat.autosave.AutoSave.of(svc), svc, this::openChatId);
+        exploring = new ExploreBar(app.unichat.service.Savings.of(svc), svc, this::openChatId);
         resting = app.unichat.ui.chats.RestBar.of(svc, listPane);
         olderChats = app.unichat.ui.chats.OlderChatsBar.of(svc);
         main.setTop(new javafx.scene.layout.VBox(connection, new AudioBar(audio, c -> openChat(c, true)), uploads, forwards, exploring,
@@ -749,7 +749,7 @@ public final class MainView extends StackPane {
         if (cloud == null) {
             thread.kept().use(app.unichat.ui.timeline.KeptTexts.none(), machine -> null);
         } else {
-            app.unichat.autosave.AutoSave a = app.unichat.autosave.AutoSave.of(svc);
+            app.unichat.service.Saving a = app.unichat.service.Savings.of(svc);
             keptStop = a.onArrival(thread.kept()::textsArrived);
             thread.kept().use(a::olderThan, machine -> cloud.computers().stream().filter(x -> x.machine().equals(machine))
                     .map(app.unichat.cloud.Computer::name).findFirst().orElse(null));

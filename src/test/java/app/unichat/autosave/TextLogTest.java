@@ -1,5 +1,7 @@
 package app.unichat.autosave;
 
+import app.unichat.model.SavedText;
+
 import app.unichat.Present;
 import app.unichat.model.Message;
 import app.unichat.model.MessageStatus;

@@ -1,6 +1,7 @@
 package app.unichat.ui.timeline;
 
 
+
 import app.unichat.api.Core;
 
 import app.unichat.ui.Clipboards;
@@ -159,7 +160,7 @@ public final class ThreadPane extends BorderPane {
         sendQueue.tellTo(text -> Platform.runLater(() -> toast.accept(text)));
         // What was written stays as a version. Asked for when it's used: AutoSave runs threads of its own, and made with
         // every window it kept every test's service (and window) alive until the run ran out of memory.
-        sendQueue.onCorrected((chatId, sent, written) -> app.unichat.autosave.AutoSave.of(svc).wroteBefore(chatId, sent, written));
+        sendQueue.onCorrected((chatId, sent, written) -> app.unichat.service.Savings.of(svc).wroteBefore(chatId, sent, written));
         composer.setInTurn(sendQueue::inOrder);
         sendQueueView = new SendQueueView(sendQueue, () -> chat == null ? null : chat.id());
         composer.showAbove(sendQueueView);
@@ -174,7 +175,7 @@ public final class ThreadPane extends BorderPane {
             return mode == app.unichat.assist.AiSettings.FixMode.BEFORE;
         });
         messageActions.setOnSavedText(m -> {
-            if (savedTextSheet != null) savedTextSheet.show(app.unichat.autosave.AutoSave.of(svc).said(m));
+            if (savedTextSheet != null) savedTextSheet.show(app.unichat.service.Savings.of(svc).said(m));
         });
         scroll = new TimelineScroll(list, rows, this, () -> chat != null, this::loadOlder);
         headerButtons = headerButtons();
@@ -486,10 +487,10 @@ public final class ThreadPane extends BorderPane {
         if (savedTextSheet == null || svc.messages(shownChatId()).isEmpty()) return;
         Message m = svc.messages(shownChatId()).getLast();
         Instant at = m.timestamp() == null ? Instant.now() : m.timestamp();
-        List<app.unichat.autosave.SavedText> versions = none ? List.of() : List.of(
-                new app.unichat.autosave.SavedText(m.id(), shownChatId(), at, at, m.senderName(), m.senderId(), m.outgoing(), m.body().toLowerCase(Locale.ROOT), true),
-                new app.unichat.autosave.SavedText(m.id(), shownChatId(), at, at.plusSeconds(5), m.senderName(), m.senderId(), m.outgoing(), m.body() + "…", false),
-                new app.unichat.autosave.SavedText(m.id(), shownChatId(), at, at.plusSeconds(90), m.senderName(), m.senderId(), m.outgoing(), m.body(), false));
+        List<app.unichat.model.SavedText> versions = none ? List.of() : List.of(
+                new app.unichat.model.SavedText(m.id(), shownChatId(), at, at, m.senderName(), m.senderId(), m.outgoing(), m.body().toLowerCase(Locale.ROOT), true),
+                new app.unichat.model.SavedText(m.id(), shownChatId(), at, at.plusSeconds(5), m.senderName(), m.senderId(), m.outgoing(), m.body() + "…", false),
+                new app.unichat.model.SavedText(m.id(), shownChatId(), at, at.plusSeconds(90), m.senderName(), m.senderId(), m.outgoing(), m.body(), false));
         savedTextSheet.show(java.util.concurrent.CompletableFuture.completedFuture(versions));
     }
 

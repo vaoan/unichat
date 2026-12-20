@@ -1,5 +1,14 @@
 package app.unichat.autosave;
 
+import app.unichat.service.Saving;
+
+
+import app.unichat.model.MessageLinks;
+
+import app.unichat.model.SavedText;
+
+import app.unichat.model.FileNames;
+
 import app.unichat.Present;
 import app.unichat.model.Chat;
 import app.unichat.model.Message;
@@ -371,7 +380,7 @@ class AutoSaveTest {
         arrive(media(MessageType.IMAGE, "hoy.jpg", false, later(1))); // saved as it arrived
         exploreAndWait();
         assertEquals(List.of("ayer.jpg", "contrato.pdf", "hoy.jpg", "primera.jpg"), saved(), "no videos: not chosen; hoy.jpg once");
-        AutoSave.Exploring e = save.exploring(chat.id());
+        Saving.Exploring e = save.exploring(chat.id());
         assertTrue(e.start(), "got to the beginning");
         assertEquals(3, e.saved());
         assertTrue(told.contains("finished 3 " + chat.id()), told.toString());
@@ -412,7 +421,7 @@ class AutoSaveTest {
         save.startNow(chat.id());
         List<String> steps = java.util.Collections.synchronizedList(new ArrayList<>());
         Runnable l = () -> {
-            AutoSave.Now now = save.exploring(chat.id()).now();
+            Saving.Now now = save.exploring(chat.id()).now();
             if (now != null) steps.add(now.doing() + (now.what() == null ? "" : " " + now.what()));
         };
         save.addExploringListener(l);
@@ -421,7 +430,7 @@ class AutoSaveTest {
         assertTrue(steps.contains("LOOKING"), steps.toString());
         assertTrue(steps.stream().anyMatch(x -> x.startsWith("DOWNLOADING") && x.contains("contrato")), steps.toString());
         assertTrue(steps.contains("ASKING_OLDER"), "asking the server for older messages: " + steps);
-        AutoSave.Exploring e = save.exploring(chat.id());
+        Saving.Exploring e = save.exploring(chat.id());
         assertEquals(3, e.looked(), "ayer, contrato and the video looked at (the video not saved: not chosen)");
         assertNull(e.now(), "nothing going on once over");
     }
@@ -439,8 +448,8 @@ class AutoSaveTest {
         save.explore(chat.id());
         endlessStarted.await();
         save.stopExploring(chat.id());
-        AutoSave.Now now = save.exploring(chat.id()).now();
-        assertEquals(AutoSave.Doing.STOPPING, now == null ? null : now.doing(), "the button's press shows at once");
+        Saving.Now now = save.exploring(chat.id()).now();
+        assertEquals(Saving.Doing.STOPPING, now == null ? null : now.doing(), "the button's press shows at once");
         over.await(); // without stopping the download, this never comes
         save.removeExploringListener(l);
         assertEquals(0, save.exploring(chat.id()).saved(), "the cut download isn't counted as saved");
@@ -457,7 +466,7 @@ class AutoSaveTest {
         save.startNow(chat.id());
         List<Double> seen = java.util.Collections.synchronizedList(new ArrayList<>());
         Runnable l = () -> {
-            AutoSave.Now now = save.exploring(chat.id()).now();
+            Saving.Now now = save.exploring(chat.id()).now();
             if (now != null && now.done() >= 0 && (seen.isEmpty() || seen.getLast() != now.done())) seen.add(now.done());
         };
         save.addExploringListener(l);
@@ -470,10 +479,10 @@ class AutoSaveTest {
     void aReelThatCameAsVideoIsntDownloadedAgainFromItsPage() {
         Message video = media(MessageType.VIDEO, "AQN8.mp4", false, Instant.now());
         video.setExternalUrl("https://www.instagram.com/reel/DfA9wPsOEt2/");
-        assertTrue(AutoSave.links(video).isEmpty(), "the video is the reel: once is enough");
+        assertTrue(MessageLinks.of(video).isEmpty(), "the video is the reel: once is enough");
         Message picture = media(MessageType.IMAGE, "portada.jpg", false, Instant.now());
         picture.setExternalUrl("https://www.instagram.com/reel/DfA9wPsOEt2/");
-        assertEquals(java.util.Set.of("https://www.instagram.com/reel/DfA9wPsOEt2/"), AutoSave.links(picture),
+        assertEquals(java.util.Set.of("https://www.instagram.com/reel/DfA9wPsOEt2/"), MessageLinks.of(picture),
                 "a reel shown as a picture still gets its video");
     }
 
@@ -486,9 +495,9 @@ class AutoSaveTest {
         Message video = media(MessageType.VIDEO, "AQN8.mp4", true, Instant.now());
         video.setExternalUrl("https://www.instagram.com/reel/DflrCtXgNxQ/?igsh=abc");
         video.setBody("[https://www.instagram.com/reel/DflrCtXgNxQ/](https://www.instagram.com/reel/DflrCtXgNxQ/?igsh=abc) mira esto");
-        assertTrue(AutoSave.links(video).isEmpty(), "the video is that reel: " + AutoSave.links(video));
+        assertTrue(MessageLinks.of(video).isEmpty(), "the video is that reel: " + MessageLinks.of(video));
         video.setBody("https://www.instagram.com/reel/DflrCtXgNxQ/ y https://www.instagram.com/reel/Otro123/");
-        assertEquals(java.util.Set.of("https://www.instagram.com/reel/Otro123/"), AutoSave.links(video), "another page still goes");
+        assertEquals(java.util.Set.of("https://www.instagram.com/reel/Otro123/"), MessageLinks.of(video), "another page still goes");
     }
 
     @Test

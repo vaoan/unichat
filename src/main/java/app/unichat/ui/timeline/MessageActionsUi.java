@@ -1,11 +1,17 @@
 package app.unichat.ui.timeline;
 
+import app.unichat.service.Saving;
+
+import app.unichat.service.Savings;
+
+import app.unichat.support.Folders;
+
+import app.unichat.model.MessageLinks;
+
 import app.unichat.api.Transcript;
 
 import app.unichat.api.Core;
 
-import app.unichat.autosave.AutoSave;
-import app.unichat.autosave.SaveFolders;
 import app.unichat.ui.Clipboards;
 import app.unichat.ui.Icons;
 import app.unichat.ui.chats.ChatMenus;
@@ -247,11 +253,11 @@ final class MessageActionsUi {
 
     /**
      * Saves what {@code url} leads to into the chat's folder, as auto-save would, on or off for this chat; the menu-bar
-     * ring and the notices tell how it went ({@link AutoSave.Progress}), this only where it's going.
+     * ring and the notices tell how it went (the app's saving progress), this only where it's going.
      */
     private void saveLink(Message m, String url) {
-        AutoSave save = AutoSave.of(svc);
-        toast.accept(I18n.t("message.savingLink", SaveFolders.shown(save.folder(chat.get()))));
+        Saving save = Savings.of(svc);
+        toast.accept(I18n.t("message.savingLink", Folders.shown(save.folder(chat.get()))));
         var _ = save.saveLink(m, url);
     }
 
@@ -303,7 +309,7 @@ final class MessageActionsUi {
     private List<MenuItem> itemsFor(MessageActions.Action act, Message m) {
         MessageFixer fix = fixer; // optional (setFixer): the item is offered only with one
         return switch (act) {
-            case SAVE_LINK -> AutoSave.links(m).stream().limit(MENU_LINKS)
+            case SAVE_LINK -> MessageLinks.of(m).stream().limit(MENU_LINKS)
                     .map(url -> ChatMenus.item(I18n.t("message.saveLink", RichText.shown(url, 40)), () -> saveLink(m, url))).toList();
             case REPLY -> AiReplyButton.SHOWN.get()
                     ? List.of(item("message.reply", act, m), ChatMenus.item(I18n.t("message.replyWithAi"), () -> composer.replyWithAi(m)))

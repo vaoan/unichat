@@ -1,5 +1,9 @@
 package app.unichat.autosave;
 
+import app.unichat.model.KeptLine;
+
+import app.unichat.model.SavedText;
+
 import app.unichat.model.Chat;
 import app.unichat.support.Hashes;
 import app.unichat.support.PathParts;
