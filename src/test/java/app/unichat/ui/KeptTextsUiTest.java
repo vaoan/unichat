@@ -1,5 +1,7 @@
 package app.unichat.ui;
 
+import app.unichat.api.CloudSync;
+
 import app.unichat.Present;
 import app.unichat.model.KeptLine;
 import app.unichat.model.SavedText;
@@ -502,7 +504,7 @@ class KeptTextsUiTest {
         try (app.unichat.cloud.VaultFixture account = new app.unichat.cloud.VaultFixture(dir)) {
             file = keptByThePortatil(account, account.otherComputerMadeIt(null)).file();
             account.cloud().vault().forgetHere().get();
-            assertEquals(app.unichat.cloud.Cloud.VaultState.LOCKED, account.cloud().syncNow().get().vault());
+            assertEquals(CloudSync.VaultState.LOCKED, account.cloud().syncNow().get().vault());
             FxWait.onFx(() -> w.view.cloudChanged(account.cloud().status())); // as the app tells the window each round
             FxWait.until("the other computer's text is gone", () -> w.list().getItems().stream()
                     .noneMatch(r -> r instanceof ThreadRows.KeptRow k && k.line().text().id().equals("$1")));
@@ -529,7 +531,7 @@ class KeptTextsUiTest {
         account.anotherComputer(app.unichat.cloud.VaultFixture.OTHER, "Portátil");
         account.computerFile(app.unichat.cloud.VaultFixture.OTHER, "Portátil", List.of());
         account.openHere(code);
-        assertEquals(app.unichat.cloud.Cloud.VaultState.OPEN, account.cloud().syncNow().get().vault());
+        assertEquals(CloudSync.VaultState.OPEN, account.cloud().syncNow().get().vault());
         w = TimelineWindow.open(2, "hola %d");
         Instant at = FxWait.fx(() -> w.svc.messages(CHAT).getFirst().timestamp()).minusSeconds(86_400L * 3);
         java.nio.file.Path folder = java.nio.file.Files.createDirectories(app.unichat.autosave.AutoSave.textsDir()

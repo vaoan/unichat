@@ -1,5 +1,7 @@
 package app.unichat.cloud;
 
+import app.unichat.api.CloudSync;
+
 import app.unichat.settings.Settings;
 import edu.umd.cs.findbugs.annotations.SuppressFBWarnings;
 import org.jspecify.annotations.Nullable;
@@ -16,7 +18,7 @@ import java.util.TreeMap;
  * short anywhere is finished by the next round; each old folder deleted whole once every file in it is confirmed under
  * its new name. The vault's own move is {@link VaultNames}'s (it needs the vault's key).
  * <p>
- * Names from the account are untrusted: only ours (a machine's UUID, a file {@link TextSync} makes, a {@link Cloud.Part}
+ * Names from the account are untrusted: only ours (a machine's UUID, a file {@link TextSync} makes, a {@link CloudSync.Part}
  * file) are moved or deleted, and nothing else in an old folder is touched.
  */
 final class CloudNames {
@@ -139,7 +141,7 @@ final class CloudNames {
     static boolean settingsLeft(Storage dav) {
         if (Settings.get().getBool(DONE, false)) return false;
         try {
-            return dav.list(OLD_SETTINGS).stream().anyMatch(name -> Cloud.Part.of(name) != null);
+            return dav.list(OLD_SETTINGS).stream().anyMatch(name -> CloudSync.Part.of(name) != null);
         } catch (IOException | RuntimeException e) {
             return true;
         }
@@ -149,7 +151,7 @@ final class CloudNames {
     private static boolean settings(Storage dav) throws IOException {
         for (String name : dav.list(OLD_SETTINGS)) {
             String path = OLD_SETTINGS + "/" + name;
-            if (!path.equals(OLD_OFF) && Cloud.Part.of(name) == null) continue; // not ours: left, and the folder kept
+            if (!path.equals(OLD_OFF) && CloudSync.Part.of(name) == null) continue; // not ours: left, and the folder kept
             String target = renamed(path);
             byte[] old = dav.get(path);
             byte[] now = dav.get(target);

@@ -1,5 +1,7 @@
 package app.unichat.ui;
 
+import app.unichat.api.CloudSync;
+
 import app.unichat.ui.chats.AccountAlertBar;
 import app.unichat.ui.chats.AccountAlerts;
 import app.unichat.ui.chats.ChatFilter;
@@ -732,7 +734,7 @@ public final class MainView extends StackPane {
     }
 
     /** What the cloud is doing, on the settings gear. UI thread. */
-    public void cloudChanged(app.unichat.cloud.Cloud.Status s) {
+    public void cloudChanged(CloudSync.Status s) {
         rail.setCloud(s);
         thread.kept().namesChanged(); // the vault locked: the other computers' kept texts go at once
     }
@@ -741,7 +743,7 @@ public final class MainView extends StackPane {
     private Runnable keptStop = () -> { };
 
     /** The person's cloud for Ajustes → Nube; null: none (the demo). */
-    public void useCloud(app.unichat.cloud.@Nullable Cloud cloud) {
+    public void useCloud(@Nullable CloudSync cloud) {
         CloudPage.use(cloud);
         // Older kept texts above a chat: this computer's and the vault's other computers', named as the vault names them.
         keptStop.run();
@@ -752,7 +754,7 @@ public final class MainView extends StackPane {
             app.unichat.service.Saving a = app.unichat.service.Savings.of(svc);
             keptStop = a.onArrival(thread.kept()::textsArrived);
             thread.kept().use(a::olderThan, machine -> cloud.computers().stream().filter(x -> x.machine().equals(machine))
-                    .map(app.unichat.cloud.Computer::name).findFirst().orElse(null));
+                    .map(app.unichat.api.Computer::name).findFirst().orElse(null));
         }
         listPane.setOnRecover(app.unichat.ui.settings.RecoverPane.offered(svc)
                 ? () -> showAccounts().showRecover() : null); // a lambda: one method more and PMD's TooManyMethods fails the view

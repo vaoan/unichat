@@ -1,6 +1,8 @@
 package app.unichat.ui.settings;
 
-import app.unichat.cloud.Cloud;
+import app.unichat.api.CloudService;
+import app.unichat.api.CloudSync;
+
 import app.unichat.cloud.CloudAccount;
 import app.unichat.cloud.VaultFixture;
 import app.unichat.model.Network;
@@ -111,7 +113,7 @@ class RecoverPaneUiTest extends VaultPageTestBase {
         recover();
         connect("p");
         openWith(PASSWORD);
-        FxWait.until("the vault open here", () -> account.cloud().status().vault() == Cloud.VaultState.OPEN);
+        FxWait.until("the vault open here", () -> account.cloud().status().vault() == CloudSync.VaultState.OPEN);
         waitFor(I18n.t("recover.applied"));
         assertEquals("DARK", Settings.get().getString("ui.theme"), "the other computer's theme");
         assertTrue(account.preferencesAdopted().stream().anyMatch(p -> p.contains("telegram:42") && p.contains("favorite")),
@@ -188,7 +190,7 @@ class RecoverPaneUiTest extends VaultPageTestBase {
         account.otherComputerMadeIt(PASSWORD);
         account.cloud().syncNow().get();
         account.cloud().vault().declineVault(true).get();
-        assertEquals(Cloud.VaultState.DECLINED, account.cloud().syncNow().get().vault());
+        assertEquals(CloudSync.VaultState.DECLINED, account.cloud().syncNow().get().vault());
         recover();
         waitFor(I18n.t("settings.vault.declined"));
         FxWait.until("the vault's form", () -> hasField(I18n.t(PASSWORD_FIELD)));
@@ -215,7 +217,7 @@ class RecoverPaneUiTest extends VaultPageTestBase {
         assertEquals("", FxWait.fx(field::getText), "emptied as it went");
         openWith(PASSWORD);
         waitFor(I18n.t("recover.applied"));
-        assertEquals(Cloud.VaultState.OPEN, account.cloud().status().vault());
+        assertEquals(CloudSync.VaultState.OPEN, account.cloud().status().vault());
     }
 
     @Test
@@ -235,13 +237,13 @@ class RecoverPaneUiTest extends VaultPageTestBase {
     @Test
     void aRoundThatFailsSaysWhyAndCanBeTriedAgain() throws Exception {
         account.otherComputerMadeIt(PASSWORD);
-        new CloudAccount(CloudAccount.Service.OTHER, account.url(), "u", "otra").save(); // its password changed since
+        new CloudAccount(CloudService.OTHER, account.url(), "u", "otra").save(); // its password changed since
         recover();
         FxWait.until("the round's failure", () -> hasButton(I18n.t("settings.vault.retry")));
         assertTrue(FxWait.fx(() -> showing().stream().anyMatch(n -> n instanceof Labeled l && l.getText() != null
             && l.getText().startsWith(I18n.t("recover.failed", "").strip()))), "says why");
         assertFalse(FxWait.fx(() -> hasField(I18n.t(PASSWORD_FIELD))));
-        new CloudAccount(CloudAccount.Service.OTHER, account.url(), "u", "p").save();
+        new CloudAccount(CloudService.OTHER, account.url(), "u", "p").save();
         click(I18n.t("settings.vault.retry"));
         FxWait.until("the vault's form", () -> hasField(I18n.t(PASSWORD_FIELD)));
     }
@@ -250,7 +252,7 @@ class RecoverPaneUiTest extends VaultPageTestBase {
     void itsLastStepIsWhatsMissingHereWithItsWayIn() throws Exception {
         account.notConnected();
         account.otherComputerMadeIt(PASSWORD);
-        account.computerFile(VaultFixture.OTHER, "Escritorio", List.of(new app.unichat.cloud.Computer.Signed("whatsapp", "Personal", true)));
+        account.computerFile(VaultFixture.OTHER, "Escritorio", List.of(new app.unichat.api.Computer.Signed("whatsapp", "Personal", true)));
         recover();
         connect("p");
         openWith(PASSWORD);

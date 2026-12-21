@@ -1,5 +1,6 @@
 package app.unichat.cloud;
 
+import app.unichat.api.CloudService;
 import app.unichat.Present;
 import org.junit.jupiter.api.Test;
 
@@ -130,7 +131,7 @@ class PCloudTest {
         assertEquals("APP", asked.get("client_id"));
         assertEquals("token", asked.get("response_type"));
         CloudAccount a = login.get();
-        assertEquals(CloudAccount.Service.PCLOUD, a.service());
+        assertEquals(CloudService.PCLOUD, a.service());
         assertEquals("https://eapi.pcloud.com", a.url(), "the host pCloud named: Europe's here");
         assertEquals("T0K", a.secret());
     }

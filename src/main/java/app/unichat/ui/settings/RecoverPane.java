@@ -1,7 +1,8 @@
 package app.unichat.ui.settings;
 
-import app.unichat.cloud.Cloud;
-import app.unichat.cloud.CloudAccount;
+import app.unichat.api.CloudSync;
+
+import app.unichat.api.Core;
 import app.unichat.model.Network;
 import app.unichat.service.BridgeAccess;
 import app.unichat.service.ChatService;
@@ -38,13 +39,13 @@ import static app.unichat.ui.settings.SettingsForm.stacked;
  * a round it waits for) is never redrawn by a round.
  */
 public final class RecoverPane extends VBox {
-    private final Cloud cloud;
+    private final CloudSync cloud;
     private final ChatService svc;
     private final Consumer<String> toast;
     private final VBox body = new VBox(16);
     private Consumer<Network> again = n -> { };
     /** The state last drawn: a round finding another draws it, unless {@link #inStep}. */
-    private Cloud.@Nullable VaultState shown;
+    private CloudSync.@Nullable VaultState shown;
     private boolean inStep;
     /** Which wait is the last asked for: an older answer draws nothing. */
     private int asked;
@@ -54,7 +55,7 @@ public final class RecoverPane extends VBox {
     /** Its last step: what the other computers have and this one doesn't, while there's any. */
     private final VBox missingBox = new VBox(8);
 
-    public RecoverPane(Cloud cloud, ChatService svc, Consumer<String> toast) {
+    public RecoverPane(CloudSync cloud, ChatService svc, Consumer<String> toast) {
         this.cloud = cloud;
         this.svc = svc;
         this.toast = toast;
@@ -66,7 +67,7 @@ public final class RecoverPane extends VBox {
             cloud.addListener(listener);
             stateMaybeChanged();
         }, () -> cloud.removeListener(listener));
-        if (CloudAccount.saved() == null) connect();
+        if (Core.cloudAccounts().saved() == null) connect();
         else round();
     }
 
@@ -84,11 +85,11 @@ public final class RecoverPane extends VBox {
     public void refresh() {
         SharedSignInLines l = lines;
         MissingHereList m = missing;
-        if (shown == Cloud.VaultState.OPEN && (l == null || !l.typing()) && (m == null || !m.asking())) drawSignIns();
+        if (shown == CloudSync.VaultState.OPEN && (l == null || !l.typing()) && (m == null || !m.asking())) drawSignIns();
     }
 
     private void stateMaybeChanged() {
-        Cloud.Status s = cloud.status();
+        CloudSync.Status s = cloud.status();
         if (!inStep && shown != null && s.connected() && s.vault() != shown) drawState();
     }
 
@@ -114,7 +115,7 @@ public final class RecoverPane extends VBox {
     /** What the cloud's status says now (read here, never one handed from another thread). */
     private void drawState() {
         inStep = false;
-        Cloud.Status s = cloud.status();
+        CloudSync.Status s = cloud.status();
         String error = s.error();
         if (error != null || !s.connected()) {
             shown = null;
@@ -153,7 +154,7 @@ public final class RecoverPane extends VBox {
      */
     private void drawApplied(boolean open) {
         VBox came = new VBox(6);
-        for (CloudTexts.Came p : CloudTexts.came(open, CloudAccount.settings(), CloudAccount.media(), cloud.status().vaultNotice())) {
+        for (CloudTexts.Came p : CloudTexts.came(open, Core.cloudAccounts().settings(), Core.cloudAccounts().media(), cloud.status().vaultNotice())) {
             Label l = new Label(CloudTexts.cameLine(p));
             l.setWrapText(true);
             l.setMinHeight(USE_PREF_SIZE);

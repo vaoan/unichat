@@ -1,5 +1,8 @@
 package app.unichat.cloud;
 
+import app.unichat.api.CloudService;
+import app.unichat.api.CloudSync;
+
 import app.unichat.settings.Settings;
 import org.jspecify.annotations.Nullable;
 
@@ -7,30 +10,13 @@ import org.jspecify.annotations.Nullable;
  * The person's storage account: which service, its WebDAV address, the login and the password or access key. Kept on
  * this computer only, beside the Matrix session ({@code cloud.} keys never leave it, {@link Settings}).
  */
-public record CloudAccount(Service service, String url, String user, String secret) {
-    /** The services with a known address; any other WebDAV is {@link #OTHER}, its address typed by the person. */
-    public enum Service {
-        /** Signed in through the browser ({@link PCloudLogin}): works with two-step verification; {@code url} is its API host. */
-        PCLOUD(null),
-        /** Signed in through the browser ({@link DropboxLogin}); {@code secret} is the lasting permission. */
-        DROPBOX(null),
-        ICEDRIVE("https://webdav.icedrive.io"),
-        OTHER(null);
-
-        /** Null where the person types it, or none is needed. */
-        public final @Nullable String url;
-
-        Service(@Nullable String url) {
-            this.url = url;
-        }
-    }
-
+public record CloudAccount(CloudService service, String url, String user, String secret) {
     /** Where in the account everything goes. */
     public static final String ROOT = "Unichat";
     public static final String MEDIA = ROOT + "/Media";
-    /** Where the parts of the settings go, plain or (logically) in the vault: each part's file is {@link Cloud.Part}'s. */
-    public static final String SETTINGS_DIR = ROOT + "/Settings";
-    public static final String SETTINGS_FILE = Cloud.Part.SETTINGS.path();
+    /** Where the parts of the settings go, plain or (logically) in the vault: each part's file is {@link CloudSync.Part}'s. */
+    public static final String SETTINGS_DIR = CloudSync.Part.DIR;
+    public static final String SETTINGS_FILE = CloudSync.Part.SETTINGS.path();
 
     /** The account saved on this computer, or null when none is connected. */
     public static @Nullable CloudAccount saved() {
@@ -39,7 +25,7 @@ public record CloudAccount(Service service, String url, String user, String secr
         String user = s.getString("cloud.user");
         String secret = s.getString("cloud.secret");
         if (url == null || user == null || secret == null) return null;
-        return new CloudAccount(s.getEnum("cloud.service", Service.OTHER), url, user, secret);
+        return new CloudAccount(s.getEnum("cloud.service", CloudService.OTHER), url, user, secret);
     }
 
     public void save() {

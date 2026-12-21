@@ -1,5 +1,7 @@
 package app.unichat.cloud;
 
+import app.unichat.api.CloudSync;
+
 import app.unichat.Present;
 import app.unichat.settings.Settings;
 import app.unichat.support.Seen;
@@ -90,10 +92,10 @@ class CloudUnseenTest {
     @Test
     void unseenSyncsTheSmallPartsButNoMedia() throws Exception {
         Seen.reset(false);
-        Cloud.Status plain = desk.cloud.syncNow().get();
+        CloudSync.Status plain = desk.cloud.syncNow().get();
         assertNull(plain.error());
         assertTrue(account.log.contains("PUT " + CloudAccount.SETTINGS_FILE), "the settings went: " + account.log);
-        assertTrue(account.log.contains("PUT " + Cloud.Part.AI.path()), "what the AI learned went: " + account.log);
+        assertTrue(account.log.contains("PUT " + CloudSync.Part.AI.path()), "what the AI learned went: " + account.log);
         assertTrue(account.log.contains("PUT " + TextSync.ROOT + "/" + DESK + "/" + TEXT), "the texts went: " + account.log);
         desk.cloud.vault().createVault().get();
         int before = account.log.size();
@@ -124,11 +126,11 @@ class CloudUnseenTest {
         desk.write("Ana/b.jpg", "otra foto");
         CountDownLatch there = new CountDownLatch(1);
         CountDownLatch release = holdPut(PHOTO, there);
-        CompletableFuture<Cloud.Status> round = desk.cloud.syncNow();
+        CompletableFuture<CloudSync.Status> round = desk.cloud.syncNow();
         there.await();
         Seen.reset(false);
         release.countDown();
-        Cloud.Status s = round.get();
+        CloudSync.Status s = round.get();
         assertNull(s.error());
         assertEquals(List.of("PUT " + PHOTO), mediaPuts(), "the file going finished, the next waited");
         assertTrue(account.files.containsKey(PHOTO));
@@ -147,7 +149,7 @@ class CloudUnseenTest {
         CountDownLatch there = new CountDownLatch(1);
         CountDownLatch release = holdPut(SECOND, there);
         long before = rounds();
-        CompletableFuture<Cloud.Status> round = desk.cloud.syncNow();
+        CompletableFuture<CloudSync.Status> round = desk.cloud.syncNow();
         there.await();
         for (int i = 0; i < 5; i++) {
             Seen.reset(false);
@@ -166,7 +168,7 @@ class CloudUnseenTest {
         CountDownLatch there = new CountDownLatch(1);
         CountDownLatch release = holdPut(SECOND, there);
         long before = rounds();
-        CompletableFuture<Cloud.Status> round = desk.cloud.syncNow();
+        CompletableFuture<CloudSync.Status> round = desk.cloud.syncNow();
         there.await();
         for (int i = 0; i < 5; i++) desk.cloud.tick(); // a long upload: the minute passes five times
         Seen.reset(false);
@@ -181,14 +183,14 @@ class CloudUnseenTest {
     void aCheckThatFailsStillCountsWhatWentUpBeforeIt() throws Exception {
         java.util.concurrent.atomic.AtomicBoolean failed = new java.util.concurrent.atomic.AtomicBoolean();
         Runnable breaksTheCheck = () -> {
-            Cloud.Activity a = desk.cloud.status().now();
-            if (a != null && a.step() == Cloud.Step.VERIFYING && failed.compareAndSet(false, true)) {
+            CloudSync.Activity a = desk.cloud.status().now();
+            if (a != null && a.step() == CloudSync.Step.VERIFYING && failed.compareAndSet(false, true)) {
                 throw new IllegalStateException("the check broke");
             }
         };
         desk.cloud.addListener(breaksTheCheck);
         try {
-            Cloud.Status s = desk.cloud.syncNow().get(); // the photo goes up, then the day's check, due, fails
+            CloudSync.Status s = desk.cloud.syncNow().get(); // the photo goes up, then the day's check, due, fails
             assertTrue(failed.get(), "the check began");
             assertNotNull(s.error(), "and its failure is told");
             assertEquals(List.of("PUT " + PHOTO), mediaPuts());
@@ -205,12 +207,12 @@ class CloudUnseenTest {
         Settings.get().set("cloud.lastVerify", old.toString());
         account.put(PHOTO, "fo".getBytes(StandardCharsets.UTF_8)); // cut short there: the check sends it again
         Seen.reset(false);
-        Cloud.Status unseen = desk.cloud.syncNow().get();
+        CloudSync.Status unseen = desk.cloud.syncNow().get();
         assertEquals(old, unseen.lastVerified(), "due, and still due");
         assertEquals(old.toString(), Settings.get().getString("cloud.lastVerify"));
         assertEquals("fo", new String(account.files.get(PHOTO), StandardCharsets.UTF_8), "nothing checked while unseen");
         Seen.reset(true);
-        Cloud.Status seen = desk.cloud.syncNow().get();
+        CloudSync.Status seen = desk.cloud.syncNow().get();
         assertTrue(Present.of(seen.lastVerified()).isAfter(old), "the check ran once seen");
         assertEquals("foto", new String(account.files.get(PHOTO), StandardCharsets.UTF_8), "and repaired it");
     }
@@ -225,7 +227,7 @@ class CloudUnseenTest {
         account.put(SECOND, "otra".getBytes(StandardCharsets.UTF_8));
         CountDownLatch there = new CountDownLatch(1);
         CountDownLatch release = holdPut(PHOTO, there); // the check's repair of the first
-        CompletableFuture<Cloud.Status> round = desk.cloud.syncNow();
+        CompletableFuture<CloudSync.Status> round = desk.cloud.syncNow();
         there.await();
         Seen.reset(false);
         release.countDown();
@@ -265,7 +267,7 @@ class CloudUnseenTest {
     void aRoundThatFailsWhileUnseenStillSaysMediaWaits() throws Exception {
         Seen.reset(false);
         account.failReadOnce.add(Vault.INFO);
-        Cloud.Status s = desk.cloud.syncNow().get();
+        CloudSync.Status s = desk.cloud.syncNow().get();
         assertFalse(account.failReadOnce.contains(Vault.INFO), "the round failed reading the vault");
         assertNotNull(s.error(), "told");
         assertTrue(s.mediaPaused(), "and the photo still waits for being seen");
@@ -277,9 +279,9 @@ class CloudUnseenTest {
         account.put(PHOTO, "fo".getBytes(StandardCharsets.UTF_8));
         CountDownLatch there = new CountDownLatch(1);
         CountDownLatch release = holdPut(PHOTO, there); // the first check's repair
-        CompletableFuture<Cloud.Status> first = desk.cloud.verifyNow();
+        CompletableFuture<CloudSync.Status> first = desk.cloud.verifyNow();
         there.await();
-        CompletableFuture<Cloud.Status> second = desk.cloud.verifyNow(); // pressed while it checks
+        CompletableFuture<CloudSync.Status> second = desk.cloud.verifyNow(); // pressed while it checks
         release.countDown();
         first.get();
         second.get();

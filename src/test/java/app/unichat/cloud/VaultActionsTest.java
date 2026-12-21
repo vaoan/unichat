@@ -1,5 +1,9 @@
 package app.unichat.cloud;
 
+import app.unichat.api.CloudSync;
+
+import app.unichat.api.VaultView;
+
 import app.unichat.Present;
 import app.unichat.settings.Settings;
 import app.unichat.support.I18n;
@@ -92,7 +96,7 @@ class VaultActionsTest {
     void creatingMakesItOpenHereWithNoCodeToKeep() throws Exception {
         assertEquals(VaultView.NONE, view(desk));
         desk.as(desk.cloud.vault()::createVault);
-        assertEquals(Cloud.VaultState.OPEN, desk.round().vault());
+        assertEquals(CloudSync.VaultState.OPEN, desk.round().vault());
         VaultView v = view(desk);
         assertEquals(Set.of(VaultView.Way.ACCOUNT), v.ways(), "the connected account opens it; no code");
         assertFalse(v.codeUnconfirmed(), "nothing to keep");
@@ -126,14 +130,14 @@ class VaultActionsTest {
     void anotherComputerOpensItWithAPassword() throws Exception {
         create(desk);
         as(desk, () -> desk.cloud.vault().addPassword(PASSWORD.toCharArray()));
-        assertEquals(Cloud.VaultState.LOCKED, laptop.round().vault());
+        assertEquals(CloudSync.VaultState.LOCKED, laptop.round().vault());
         VaultView locked = view(laptop);
         assertEquals(Set.of(VaultView.Way.RECOVERY, VaultView.Way.PASSWORD, VaultView.Way.ACCOUNT), locked.ways(), "the ways it can be opened with");
         assertEquals(List.of(), locked.computers(), "nothing more without the key");
         char[] typed = PASSWORD.toCharArray();
         as(laptop, () -> laptop.cloud.vault().openVault(VaultView.Way.PASSWORD, typed));
         assertArrayEquals(new char[typed.length], typed, "the password is cleared once used");
-        assertEquals(Cloud.VaultState.OPEN, laptop.round().vault());
+        assertEquals(CloudSync.VaultState.OPEN, laptop.round().vault());
         assertEquals(2, view(desk).computers().size(), "a computer of the vault now");
     }
 
@@ -154,7 +158,7 @@ class VaultActionsTest {
         before.forEach((p, b) -> assertArrayEquals(b, cloud.files.get(p), p));
         assertNull(laptop.get(VaultParts.ID), "nor kept here");
         as(laptop, () -> laptop.cloud.vault().openVault(VaultView.Way.RECOVERY, code.toCharArray()));
-        assertEquals(Cloud.VaultState.OPEN, laptop.round().vault(), "the right one at once after");
+        assertEquals(CloudSync.VaultState.OPEN, laptop.round().vault(), "the right one at once after");
     }
 
     @Test
@@ -162,22 +166,22 @@ class VaultActionsTest {
         String code = create(desk);
         String typed = code.toLowerCase(java.util.Locale.ROOT).replace("-", " ").replace('0', 'o');
         as(laptop, () -> laptop.cloud.vault().openVault(VaultView.Way.RECOVERY, typed.toCharArray()));
-        assertEquals(Cloud.VaultState.OPEN, laptop.round().vault());
+        assertEquals(CloudSync.VaultState.OPEN, laptop.round().vault());
     }
 
     @Test
     void aWayInLeftFromBeforeTheKeyChangedOpensNothing() throws Exception {
         String old = create(desk);
-        assertEquals(Cloud.VaultState.OPEN, desk.round().vault());
+        assertEquals(CloudSync.VaultState.OPEN, desk.round().vault());
         String oldSlot = cloud.files.keySet().stream().filter(p -> p.startsWith(Vault.SLOTS + "/") && !p.contains(DESK)).findFirst().orElseThrow();
         byte[] stale = Present.of(cloud.files.get(oldSlot));
-        Cloud.KeyChanged changed = as(desk, desk.cloud.vault()::rotateKey);
+        CloudSync.KeyChanged changed = as(desk, desk.cloud.vault()::rotateKey);
         cloud.put(oldSlot, stale); // put back by someone who kept it
         ExecutionException e = assertThrows(ExecutionException.class,
             () -> as(laptop, () -> laptop.cloud.vault().openVault(VaultView.Way.RECOVERY, old.toCharArray())));
         assertEquals(I18n.t("cloud.error.vaultWrongSecret"), message(e), "it would open the old key");
         as(laptop, () -> laptop.cloud.vault().openVault(VaultView.Way.RECOVERY, Present.of(changed.code()).toCharArray()));
-        assertEquals(Cloud.VaultState.OPEN, laptop.round().vault());
+        assertEquals(CloudSync.VaultState.OPEN, laptop.round().vault());
         assertTrue(view(desk).codeUnconfirmed(), "the new code is to be confirmed too");
     }
 
@@ -191,7 +195,7 @@ class VaultActionsTest {
         as(desk, () -> desk.cloud.vault().addPassword(PASSWORD.toCharArray()));
         String slotPath = passwordSlot();
         byte[] stale = cloud.files.get(slotPath);
-        assertEquals(Cloud.VaultState.OPEN, desk.round().vault());
+        assertEquals(CloudSync.VaultState.OPEN, desk.round().vault());
         as(desk, desk.cloud.vault()::rotateKey);
         as(desk, () -> desk.cloud.vault().addPassword(PASSWORD.toCharArray()));
         cloud.files.remove(passwordSlot());
@@ -231,15 +235,15 @@ class VaultActionsTest {
     void goingOnWithoutItIsRememberedAndOpeningLaterEndsIt() throws Exception {
         String code = create(desk);
         as(laptop, () -> laptop.cloud.vault().declineVault(true));
-        assertEquals(Cloud.VaultState.DECLINED, laptop.round().vault());
-        assertEquals(Cloud.VaultState.DECLINED, view(laptop).state());
-        assertEquals(Cloud.VaultState.DECLINED, laptop.round().vault(), "never asked again");
+        assertEquals(CloudSync.VaultState.DECLINED, laptop.round().vault());
+        assertEquals(CloudSync.VaultState.DECLINED, view(laptop).state());
+        assertEquals(CloudSync.VaultState.DECLINED, laptop.round().vault(), "never asked again");
         as(laptop, () -> laptop.cloud.vault().declineVault(false));
-        assertEquals(Cloud.VaultState.LOCKED, laptop.round().vault(), "taken back");
+        assertEquals(CloudSync.VaultState.LOCKED, laptop.round().vault(), "taken back");
         as(laptop, () -> laptop.cloud.vault().declineVault(true));
         as(laptop, () -> laptop.cloud.vault().openVault(VaultView.Way.RECOVERY, code.toCharArray()));
         assertNull(laptop.get(VaultParts.DECLINED));
-        assertEquals(Cloud.VaultState.OPEN, laptop.round().vault());
+        assertEquals(CloudSync.VaultState.OPEN, laptop.round().vault());
     }
 
     @Test
@@ -261,7 +265,7 @@ class VaultActionsTest {
         assertTrue(view(desk).codeUnconfirmed());
         assertThrows(ExecutionException.class, () -> as(laptop, () -> laptop.cloud.vault().openVault(VaultView.Way.RECOVERY, old.toCharArray())));
         as(laptop, () -> laptop.cloud.vault().openVault(VaultView.Way.RECOVERY, code.toCharArray()));
-        assertEquals(Cloud.VaultState.OPEN, laptop.round().vault());
+        assertEquals(CloudSync.VaultState.OPEN, laptop.round().vault());
     }
 
     @Test
@@ -269,14 +273,14 @@ class VaultActionsTest {
         String code = create(desk);
         as(desk, () -> desk.cloud.vault().addPassword(PASSWORD.toCharArray()));
         as(laptop, () -> laptop.cloud.vault().openVault(VaultView.Way.RECOVERY, code.toCharArray()));
-        assertEquals(Cloud.VaultState.OPEN, laptop.round().vault());
-        assertEquals(Cloud.VaultState.OPEN, desk.round().vault());
-        Cloud.KeyChanged changed = as(desk, () -> desk.cloud.vault().removeAndChangeKey(LAPTOP, Set.of(DESK, LAPTOP)));
+        assertEquals(CloudSync.VaultState.OPEN, laptop.round().vault());
+        assertEquals(CloudSync.VaultState.OPEN, desk.round().vault());
+        CloudSync.KeyChanged changed = as(desk, () -> desk.cloud.vault().removeAndChangeKey(LAPTOP, Set.of(DESK, LAPTOP)));
         assertNotNull(RecoveryCode.parse(changed.code()));
         assertEquals(Set.of("PASSWORD"), changed.dropped(), "said, to add again");
         assertEquals(1, Present.of(Vault.info(dav())).generation(), "the key changed");
-        assertEquals(Cloud.VaultState.REMOVED, laptop.round().vault());
-        assertEquals(Cloud.VaultState.OPEN, desk.round().vault());
+        assertEquals(CloudSync.VaultState.REMOVED, laptop.round().vault());
+        assertEquals(CloudSync.VaultState.OPEN, desk.round().vault());
         assertEquals(List.of(DESK), view(desk).computers().stream().map(VaultView.Computer::machine).toList());
     }
 
@@ -332,11 +336,11 @@ class VaultActionsTest {
         as(other, () -> other.cloud.vault().openVault(VaultView.Way.RECOVERY, code.toCharArray()));
         assertNull(desk.round().error());
         // The list showed the laptop; OTHER came after it was shown (or wasn't confirmed).
-        Cloud.KeyChanged changed = as(desk, () -> desk.cloud.vault().rotateKey(Set.of(LAPTOP)));
+        CloudSync.KeyChanged changed = as(desk, () -> desk.cloud.vault().rotateKey(Set.of(LAPTOP)));
         assertEquals(Set.of(OTHER), changed.refused().keySet(), "named");
-        assertEquals(Cloud.VaultState.OPEN, laptop.round().vault());
-        assertEquals(Cloud.VaultState.REMOVED, other.round().vault(), "it got nothing");
-        assertEquals(Cloud.VaultState.OPEN, desk.round().vault(), "this computer always goes on");
+        assertEquals(CloudSync.VaultState.OPEN, laptop.round().vault());
+        assertEquals(CloudSync.VaultState.REMOVED, other.round().vault(), "it got nothing");
+        assertEquals(CloudSync.VaultState.OPEN, desk.round().vault(), "this computer always goes on");
     }
 
     @Test
@@ -394,7 +398,7 @@ class VaultActionsTest {
         as(desk, () -> desk.cloud.vault().renameHere("Casa"));
         assertEquals("Casa", Vault.computers(dav()).get(DESK));
         assertEquals("Casa", desk.get(VaultActions.NAME), "kept as this computer's name");
-        assertEquals(Cloud.VaultState.OPEN, desk.round().vault(), "its key still opens it");
+        assertEquals(CloudSync.VaultState.OPEN, desk.round().vault(), "its key still opens it");
         ExecutionException blank = assertThrows(ExecutionException.class, () -> as(desk, () -> desk.cloud.vault().renameHere(" \n ")));
         assertEquals(I18n.t("cloud.error.computerNameEmpty"), message(blank));
         assertEquals("Casa", Vault.computers(dav()).get(DESK), "a name that isn't one changes nothing");

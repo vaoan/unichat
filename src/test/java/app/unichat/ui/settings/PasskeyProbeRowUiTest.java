@@ -48,12 +48,12 @@ class PasskeyProbeRowUiTest {
         System.clearProperty(PasskeyProbe.FLAG);
     }
 
-    private final AtomicReference<Consumer<PasskeyPage.Finding>> told = new AtomicReference<>();
+    private final AtomicReference<Consumer<String>> told = new AtomicReference<>();
     private final CompletableFuture<Void> session = new CompletableFuture<>();
 
     private static final URI ADDRESS = URI.create("http://localhost:43117/passkey");
 
-    private CompletableFuture<Void> start(Consumer<URI> opened, Consumer<PasskeyPage.Finding> f) {
+    private CompletableFuture<Void> start(Consumer<URI> opened, Consumer<String> f) {
         told.set(f);
         opened.accept(ADDRESS);
         return session;
@@ -96,7 +96,7 @@ class PasskeyProbeRowUiTest {
         assertNotNull(told.get(), "the probe started");
         FxWait.until("says it's open, at which address", () -> says(row, I18n.t("settings.vault.probe.opened", ADDRESS)));
         assertTrue(I18n.t("settings.vault.probe.opened", ADDRESS).contains(ADDRESS.toString()), "on screen, for no browser");
-        told.get().accept(new PasskeyPage.Finding(PasskeyPage.Step.GET, null, 32, "0123456789abcdef", "id", "platform", "UA", ""));
+        told.get().accept(new PasskeyPage.Finding(PasskeyPage.Step.GET, null, 32, "0123456789abcdef", "id", "platform", "UA", "").said());
         FxWait.until("says what it found", () -> says(row, I18n.t("cloud.passkey.gotPrf")));
         FxWait.onFx(stage::close);
     }

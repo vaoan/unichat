@@ -1,5 +1,9 @@
 package app.unichat.cloud;
 
+import app.unichat.api.CloudSync;
+
+import app.unichat.api.VaultView;
+
 import app.unichat.Present;
 import app.unichat.settings.Settings;
 import org.junit.jupiter.api.AfterEach;
@@ -73,8 +77,8 @@ class VaultAccountTest {
     @Test
     void aComputerConnectedToTheAccountOpensTheVaultByItself() throws Exception {
         desk.as(desk.cloud.vault()::createVault);
-        assertEquals(Cloud.VaultState.OPEN, desk.round().vault());
-        assertEquals(Cloud.VaultState.OPEN, laptop.round().vault(), "nothing to type: connected is enough");
+        assertEquals(CloudSync.VaultState.OPEN, desk.round().vault());
+        assertEquals(CloudSync.VaultState.OPEN, laptop.round().vault(), "nothing to type: connected is enough");
         assertNotNull(laptop.get(VaultParts.ID), "it holds the vault from now on");
         assertArrayEquals(keyOf(desk), keyOf(laptop), "the same key");
         assertEquals(2, view(desk).computers().size(), "a computer of the vault, with a slot of its own");
@@ -87,43 +91,43 @@ class VaultAccountTest {
         for (VaultSlot slot : Vault.slots(dav())) {
             if (slot.method() == VaultSlot.Method.ACCOUNT) Vault.removeSlot(dav(), slot.id()); // as vaults were before
         }
-        assertEquals(Cloud.VaultState.LOCKED, laptop.round().vault(), "nothing opens it yet");
+        assertEquals(CloudSync.VaultState.LOCKED, laptop.round().vault(), "nothing opens it yet");
         assertNull(laptop.get(VaultParts.ID));
-        assertEquals(Cloud.VaultState.OPEN, desk.round().vault());
+        assertEquals(CloudSync.VaultState.OPEN, desk.round().vault());
         assertTrue(Vault.slots(dav()).stream().anyMatch(s -> s.method() == VaultSlot.Method.ACCOUNT), "written by the open computer");
-        assertEquals(Cloud.VaultState.OPEN, laptop.round().vault(), "then the other opens by itself");
+        assertEquals(CloudSync.VaultState.OPEN, laptop.round().vault(), "then the other opens by itself");
     }
 
     @Test
     void aComputerThatDeclinedTheVaultStaysWithoutIt() throws Exception {
         desk.as(desk.cloud.vault()::createVault);
         laptop.as(() -> laptop.cloud.vault().declineVault(true));
-        assertEquals(Cloud.VaultState.DECLINED, laptop.round().vault());
+        assertEquals(CloudSync.VaultState.DECLINED, laptop.round().vault());
         assertNull(laptop.get(VaultParts.ID));
     }
 
     @Test
     void aComputerToldToForgetItIsntBroughtBackByItselfButOpensWithTheAccount() throws Exception {
         desk.as(desk.cloud.vault()::createVault);
-        assertEquals(Cloud.VaultState.OPEN, laptop.round().vault());
+        assertEquals(CloudSync.VaultState.OPEN, laptop.round().vault());
         laptop.as(laptop.cloud.vault()::forgetHere);
-        assertEquals(Cloud.VaultState.LOCKED, laptop.round().vault(), "forgotten here: it stays so");
-        assertEquals(Cloud.VaultState.LOCKED, laptop.round().vault());
+        assertEquals(CloudSync.VaultState.LOCKED, laptop.round().vault(), "forgotten here: it stays so");
+        assertEquals(CloudSync.VaultState.LOCKED, laptop.round().vault());
         assertTrue(view(laptop).ways().contains(VaultView.Way.ACCOUNT), "offered on the page");
         laptop.as(() -> laptop.cloud.vault().openVault(VaultView.Way.ACCOUNT, new char[0]));
-        assertEquals(Cloud.VaultState.OPEN, laptop.round().vault());
+        assertEquals(CloudSync.VaultState.OPEN, laptop.round().vault());
         assertNull(laptop.get(VaultParts.FORGOTTEN), "opened again: forgetting it is over");
     }
 
     @Test
     void aRemovedComputerStaysOutUntilTheAccountOpensItThere() throws Exception {
         desk.as(desk.cloud.vault()::createVault);
-        assertEquals(Cloud.VaultState.OPEN, laptop.round().vault());
+        assertEquals(CloudSync.VaultState.OPEN, laptop.round().vault());
         desk.as(() -> desk.cloud.vault().removeAndChangeKey(LAPTOP, Set.of(DESK)));
-        assertEquals(Cloud.VaultState.REMOVED, laptop.round().vault(), "never back by itself");
+        assertEquals(CloudSync.VaultState.REMOVED, laptop.round().vault(), "never back by itself");
         assertTrue(view(laptop).ways().contains(VaultView.Way.ACCOUNT));
         laptop.as(() -> laptop.cloud.vault().openVault(VaultView.Way.ACCOUNT, new char[0]));
-        assertEquals(Cloud.VaultState.OPEN, laptop.round().vault(), "the person opened it there");
+        assertEquals(CloudSync.VaultState.OPEN, laptop.round().vault(), "the person opened it there");
         assertArrayEquals(keyOf(desk), keyOf(laptop), "on the new key");
     }
 
@@ -131,7 +135,7 @@ class VaultAccountTest {
     void aChangeOfKeyKeepsTheAccountsWayInAndMakesNoCodeWhenThereWasNone() throws Exception {
         desk.as(desk.cloud.vault()::createVault);
         byte[] before = keyOf(desk);
-        Cloud.KeyChanged changed = desk.as(() -> desk.cloud.vault().rotateKey(Set.of(DESK)));
+        CloudSync.KeyChanged changed = desk.as(() -> desk.cloud.vault().rotateKey(Set.of(DESK)));
         assertNull(changed.code(), "no code to keep");
         assertEquals(Set.of(), changed.dropped(), "the account's way in isn't dropped");
         byte[] now = keyOf(desk);
@@ -139,17 +143,17 @@ class VaultAccountTest {
         assertFalse(java.util.Arrays.equals(before, now), "a new key");
         assertEquals(1, Vault.slots(dav()).stream().filter(s -> s.method() == VaultSlot.Method.ACCOUNT).count(), "the old one went");
         VaultComputer other = new VaultComputer(cloud, dir, OTHER);
-        assertEquals(Cloud.VaultState.OPEN, other.round().vault(), "a new computer joins the new key by itself");
+        assertEquals(CloudSync.VaultState.OPEN, other.round().vault(), "a new computer joins the new key by itself");
     }
 
     @Test
     void aComputerHoldingAVaultNeverSwitchesToAnotherByItself() throws Exception {
         desk.as(desk.cloud.vault()::createVault);
-        assertEquals(Cloud.VaultState.OPEN, laptop.round().vault());
+        assertEquals(CloudSync.VaultState.OPEN, laptop.round().vault());
         String held = laptop.get(VaultParts.ID);
         cloud.files.keySet().removeIf(p -> p.startsWith(Vault.ROOT + "/"));
         Vault.create(dav(), OTHER, "Otro"); // another vault put there, with the account's way in
-        assertEquals(Cloud.VaultState.LOCKED, laptop.round().vault(), "never left for another by itself");
+        assertEquals(CloudSync.VaultState.LOCKED, laptop.round().vault(), "never left for another by itself");
         assertEquals(held, laptop.get(VaultParts.ID), "the one it holds is kept");
         assertEquals(1, Vault.computers(dav()).size(), "no slot of its in the other");
     }
@@ -158,11 +162,11 @@ class VaultAccountTest {
     void aJoinThatCantBeWrittenLeavesItLockedAndTheRoundGoesOn() throws Exception {
         desk.as(desk.cloud.vault()::createVault);
         cloud.failOnce.add(Vault.SLOTS + "/" + LAPTOP + ".json");
-        Cloud.Status s = laptop.round();
-        assertEquals(Cloud.VaultState.LOCKED, s.vault(), "not joined");
+        CloudSync.Status s = laptop.round();
+        assertEquals(CloudSync.VaultState.LOCKED, s.vault(), "not joined");
         assertNull(s.error(), "the round went on");
         assertNull(laptop.get(VaultParts.ID));
-        assertEquals(Cloud.VaultState.OPEN, laptop.round().vault(), "the next round joins");
+        assertEquals(CloudSync.VaultState.OPEN, laptop.round().vault(), "the next round joins");
     }
 
     @Test

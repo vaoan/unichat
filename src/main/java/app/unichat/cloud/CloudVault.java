@@ -1,5 +1,11 @@
 package app.unichat.cloud;
 
+import app.unichat.api.CloudSync;
+
+import app.unichat.api.VaultView;
+
+import app.unichat.api.VaultControl;
+
 import app.unichat.settings.Settings;
 import app.unichat.support.Errors;
 import app.unichat.support.I18n;
@@ -14,7 +20,7 @@ import java.util.concurrent.CompletableFuture;
  * a round's vault part or the texts alone, and never waiting for a round's media; the page never sees a key, and a secret
  * given is cleared once used.
  */
-public final class CloudVault {
+public final class CloudVault implements VaultControl {
     private final Cloud cloud;
 
     CloudVault(Cloud cloud) {
@@ -30,15 +36,16 @@ public final class CloudVault {
      * A new key for the vault ({@link Vault#rotate}), on the vault's thread: only with the vault open here. This computer
      * then takes it at once, as the others do on their next round; if that fails, its next round does it.
      */
-    CompletableFuture<Cloud.KeyChanged> rotateKey() {
+    CompletableFuture<CloudSync.KeyChanged> rotateKey() {
         return writing(dav -> rotate(dav, id -> true));
     }
 
     /**
      * The same, the new key offered only to the computers in {@code confirmed} (those the person saw listed and said yes
-     * to) and this one; any other, one that came after the list included, gets nothing and is named in {@link Cloud.KeyChanged#refused}.
+     * to) and this one; any other, one that came after the list included, gets nothing and is named in {@link CloudSync.KeyChanged#refused}.
      */
-    public CompletableFuture<Cloud.KeyChanged> rotateKey(java.util.Set<String> confirmed) {
+    @Override
+    public CompletableFuture<CloudSync.KeyChanged> rotateKey(java.util.Set<String> confirmed) {
         java.util.Set<String> asked = java.util.Set.copyOf(confirmed);
         return writing(dav -> rotate(dav, asked::contains));
     }
@@ -47,7 +54,8 @@ public final class CloudVault {
      * Another computer taken out of the vault and the key changed, in one: a removed computer still holds the key, so
      * only a new one shuts it out of anything new. Kept out first, so it's never offered the new key.
      */
-    public CompletableFuture<Cloud.KeyChanged> removeAndChangeKey(String machine, java.util.Set<String> confirmed) {
+    @Override
+    public CompletableFuture<CloudSync.KeyChanged> removeAndChangeKey(String machine, java.util.Set<String> confirmed) {
         java.util.Set<String> asked = java.util.Set.copyOf(confirmed);
         return writing(dav -> {
             Vault.Info before = Vault.info(dav);
@@ -63,7 +71,7 @@ public final class CloudVault {
         });
     }
 
-    private Cloud.KeyChanged rotate(Storage dav, java.util.function.Predicate<String> confirmed) throws IOException {
+    private CloudSync.KeyChanged rotate(Storage dav, java.util.function.Predicate<String> confirmed) throws IOException {
         Vault.Rotated r = withKey(dav, (vault, old) -> {
             VaultPeers peers = VaultPeers.load(vault.info().id());
             String unconfirmed = Settings.get().getString(VaultActions.UNCONFIRMED);
@@ -91,7 +99,7 @@ public final class CloudVault {
             System.err.println("Cloud: the vault's new key: " + Errors.message(e)); // the next round takes it
         }
         RecoveryCode code = r.code();
-        return new Cloud.KeyChanged(code == null ? null : code.shown(), r.dropped().stream().map(Enum::name).collect(java.util.stream.Collectors.toSet()), r.left(), r.refused(), r.resealFailed());
+        return new CloudSync.KeyChanged(code == null ? null : code.shown(), r.dropped().stream().map(Enum::name).collect(java.util.stream.Collectors.toSet()), r.left(), r.refused(), r.resealFailed());
     }
 
     /**
@@ -99,6 +107,7 @@ public final class CloudVault {
      * place of what this computer saw, so the next change of key offers it one. Only with the vault open here, and only a
      * key the vault key sealed.
      */
+    @Override
     public CompletableFuture<@Nullable Void> acceptKey(String machine) {
         return cloud.onWorker(dav -> {
             if (!Ids.ours(machine)) throw new IllegalArgumentException("Not a machine id");
@@ -115,6 +124,7 @@ public final class CloudVault {
     }
 
     /** Another computer's way into the vault taken away, on the vault's thread; this one's own goes by {@link #forgetHere}. */
+    @Override
     public CompletableFuture<@Nullable Void> removeComputer(String machine) {
         return writing(dav -> {
             VaultActions.remove(dav, machine);
@@ -124,13 +134,14 @@ public final class CloudVault {
 
     /**
      * "Volver a sincronizar sin cifrar": the vault this computer holds is gone from the account with nothing saying it was
-     * turned off ({@link Cloud.VaultState#MISSING}), and the person says it was: its hold here forgotten, so the next round
+     * turned off ({@link CloudSync.VaultState#MISSING}), and the person says it was: its hold here forgotten, so the next round
      * is today's plain one. Only in that state: a vault there again is opened or locked as any other.
      */
+    @Override
     public CompletableFuture<@Nullable Void> leaveMissingVault() {
         return cloud.onWorker(dav -> {
             try (VaultParts.Round vault = cloud.stateOf(dav)) {
-                if (vault.state() != Cloud.VaultState.MISSING) throw new IOException(I18n.t("cloud.error.vaultStillThere"));
+                if (vault.state() != CloudSync.VaultState.MISSING) throw new IOException(I18n.t("cloud.error.vaultStillThere"));
             }
             VaultParts.gone();
             return null;
@@ -138,15 +149,16 @@ public final class CloudVault {
     }
 
     /**
-     * "Borrar esta bóveda y empezar de nuevo": a vault this computer holds no key for ({@link Cloud.VaultState#LOCKED})
+     * "Borrar esta bóveda y empezar de nuevo": a vault this computer holds no key for ({@link CloudSync.VaultState#LOCKED})
      * deleted whole, and this computer's hold and "declined" forgotten, so it starts again without one. Nothing in it can
      * be opened again; no mark says it was turned off (that needs its key), so a computer that held it is asked, never
-     * sent plain by itself ({@link Cloud.VaultState#MISSING}). Its file alone goes when its folder won't.
+     * sent plain by itself ({@link CloudSync.VaultState#MISSING}). Its file alone goes when its folder won't.
      */
+    @Override
     public CompletableFuture<@Nullable Void> deleteLockedVault() {
         return cloud.onWorker(dav -> {
             try (VaultParts.Round vault = cloud.stateOf(dav)) {
-                if (vault.state() != Cloud.VaultState.LOCKED) throw new IOException(I18n.t("cloud.error.vaultNotLocked"));
+                if (vault.state() != CloudSync.VaultState.LOCKED) throw new IOException(I18n.t("cloud.error.vaultNotLocked"));
             }
             try {
                 dav.delete(Vault.ROOT);
@@ -162,6 +174,7 @@ public final class CloudVault {
      * The vault forgotten on this computer, on the vault's thread: its slot deleted, then its hold on the vault here (whether
      * it declined is left as it is). The next round finds it locked; it can be opened again later.
      */
+    @Override
     public CompletableFuture<@Nullable Void> forgetHere() {
         return writing(dav -> {
             String held = Settings.get().getString(VaultParts.ID);
@@ -179,6 +192,7 @@ public final class CloudVault {
      * won't go once its file did is told apart ({@code vaultLeftovers}: off all the same, cleared by the next vault). The other
      * computers find it gone on their next round and go back to plain by themselves.
      */
+    @Override
     public CompletableFuture<@Nullable Void> turnOffVault() {
         return writing(dav -> withKey(dav, (vault, vk) -> {
             synchronized (cloud.texts()) { // TextSync.run's own lock: no text of this computer's goes up halfway through
@@ -192,6 +206,7 @@ public final class CloudVault {
     }
 
     /** What Ajustes → Nube → Bóveda shows: the vault as it stands here, its ways in and, open, its computers. */
+    @Override
     public CompletableFuture<VaultView> vaultView() {
         return cloud.onWorker(dav -> {
             try (VaultParts.Round vault = cloud.stateOf(dav)) {
@@ -201,6 +216,7 @@ public final class CloudVault {
     }
 
     /** A new vault, open here; every computer connected to the account opens it by itself. */
+    @Override
     public CompletableFuture<@Nullable Void> createVault() {
         return cloud.onWorker(dav -> {
             VaultActions.create(dav);
@@ -212,6 +228,7 @@ public final class CloudVault {
      * The vault opened here with a way in ({@code secret}: the recovery code as typed, or the password). A
      * secret that opens nothing fails with "wrong" and writes nothing. {@code secret} is cleared once used.
      */
+    @Override
     public CompletableFuture<@Nullable Void> openVault(VaultView.Way way, char[] secret) {
         CompletableFuture<@Nullable Void> f = writing(dav -> {
             try (VaultParts.Round here = cloud.stateOf(dav)) {
@@ -224,6 +241,7 @@ public final class CloudVault {
     }
 
     /** "Seguir sin la bóveda en este equipo" ({@code true}), or taken back. */
+    @Override
     public CompletableFuture<@Nullable Void> declineVault(boolean declined) {
         return cloud.onWorker(dav -> {
             VaultActions.decline(declined);
@@ -232,6 +250,7 @@ public final class CloudVault {
     }
 
     /** A password as one more way in, only with the vault open here; {@code password} is cleared once used. */
+    @Override
     public CompletableFuture<@Nullable Void> addPassword(char[] password) {
         CompletableFuture<@Nullable Void> f = writing(dav -> withKey(dav, (vault, vk) -> {
             VaultActions.addPassword(dav, vk, password);
@@ -242,11 +261,13 @@ public final class CloudVault {
     }
 
     /** A new recovery code in place of the old one (which no longer opens it), only with the vault open here. */
+    @Override
     public CompletableFuture<String> newRecoveryCode() {
         return writing(dav -> withKey(dav, (vault, vk) -> VaultActions.newRecovery(dav, vk, vault.info())));
     }
 
     /** This computer's name in the vault changed to {@code name} (one plain line), only with the vault open here. */
+    @Override
     public CompletableFuture<@Nullable Void> renameHere(String name) {
         return writing(dav -> withKey(dav, (vault, vk) -> {
             VaultActions.renameHere(dav, vault.info(), vk, name);
@@ -255,6 +276,7 @@ public final class CloudVault {
     }
 
     /** The person typed back the groups asked of the latest recovery code: kept. */
+    @Override
     public CompletableFuture<@Nullable Void> codeKept() {
         return cloud.onWorker(dav -> {
             VaultActions.codeKept();
@@ -280,4 +302,12 @@ public final class CloudVault {
         }
     }
 
+
+    @Override
+    public int codeGroups() { return RecoveryCheck.GROUPS; }
+
+    @Override
+    public boolean codeMatches(String code, int group, @Nullable String typed) {
+        return RecoveryCheck.matches(code, group, typed);
+    }
 }

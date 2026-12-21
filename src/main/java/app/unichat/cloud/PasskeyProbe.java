@@ -1,5 +1,6 @@
 package app.unichat.cloud;
 
+import app.unichat.api.PasskeyProbing;
 import app.unichat.settings.Settings;
 import app.unichat.support.Errors;
 import app.unichat.support.I18n;
@@ -25,6 +26,15 @@ import java.util.function.Consumer;
  * {@code <data>/logs/passkey-probe.txt}, which the person sends back, and to the log; never the PRF's bytes.
  */
 public final class PasskeyProbe {
+    /** The probe as the window reaches it. */
+    public static final PasskeyProbing ROLE = new PasskeyProbing() {
+        @Override public boolean asked() { return PasskeyProbe.asked(); }
+        @Override public Path file() { return PasskeyProbe.file(); }
+        @Override public CompletableFuture<Void> run(Consumer<URI> browser, Consumer<String> told) {
+            return PasskeyProbe.run(browser, f -> told.accept(f.said()));
+        }
+    };
+
     public static final String FLAG = "unichat.passkeyProbe";
     public static final String ARGUMENT = "--passkey-probe";
 

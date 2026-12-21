@@ -1,7 +1,8 @@
 package app.unichat.ui.settings;
 
+import app.unichat.api.CloudSync;
+
 import app.unichat.ui.Formats;
-import app.unichat.cloud.Cloud;
 import app.unichat.support.I18n;
 import org.jspecify.annotations.Nullable;
 
@@ -21,8 +22,8 @@ public final class CloudTexts {
     private CloudTexts() {}
 
     /** Ajustes → Nube's line: the step going on (with its file's progress and the speed), or how the last round went. */
-    static String status(Cloud.Status s, Instant now) {
-        Cloud.Activity a = s.now();
+    static String status(CloudSync.Status s, Instant now) {
+        CloudSync.Activity a = s.now();
         if (a != null) return switch (a.step()) {
             case SETTINGS -> I18n.t("settings.cloud.doing.SETTINGS");
             case LEARNED -> I18n.t("settings.cloud.doing.LEARNED");
@@ -44,7 +45,7 @@ public final class CloudTexts {
      * The vault's lines: how it stands here (not open, gone on without, removed), what came into it, the computers still
      * sending plain copies, and what of it didn't open. None without a vault and with nothing to say.
      */
-    public static List<String> vaultLines(Cloud.Status s, Instant now) {
+    public static List<String> vaultLines(CloudSync.Status s, Instant now) {
         List<String> out = new ArrayList<>();
         if (!s.connected() || s.vault() == null) return out;
         switch (s.vault()) {
@@ -56,11 +57,11 @@ public final class CloudTexts {
             case NONE -> { }
             case OPEN -> { }
         }
-        Cloud.Moving m = s.moving();
+        CloudSync.Moving m = s.moving();
         if (m != null && m.files() > 0) out.add(I18n.n("settings.vault.line.moved", m.files(), when(m.at(), now)));
         if (m != null) m.strays().keySet().forEach(machine -> out.add(I18n.t("settings.vault.line.stray", computer(m.strayName(machine)))));
         if (m != null) m.planted().forEach(path -> out.add(I18n.t("settings.vault.line.planted", path)));
-        Cloud.Notice n = s.vaultNotice();
+        CloudSync.Notice n = s.vaultNotice();
         if (n != null) {
             if (!n.replaced().isEmpty()) out.add(I18n.t("settings.vault.line.replaced", parts(n.replaced())));
             if (!n.damaged().isEmpty()) out.add(I18n.t("settings.vault.line.damaged", parts(n.damaged())));
@@ -77,29 +78,29 @@ public final class CloudTexts {
     }
 
     /** That the last round left the photos and videos waiting because nobody could see Unichat; none otherwise. */
-    private static List<String> paused(Cloud.Status s) {
+    private static List<String> paused(CloudSync.Status s) {
         return s.connected() && s.mediaPaused() ? List.of(I18n.t("cloud.media.pausedUnseen")) : List.of();
     }
 
     /**
      * A computer's name in the vault as shown anywhere: from the account, so one plain line of at most 64 characters
-     * ({@link app.unichat.cloud.VaultView#label}); words for one that has none.
+     * ({@link app.unichat.api.VaultView#label}); words for one that has none.
      */
     static String computer(String label) {
-        String clean = app.unichat.cloud.VaultView.label(label);
+        String clean = app.unichat.api.VaultView.label(label);
         return clean.isBlank() ? I18n.t("settings.vault.unnamed") : clean;
     }
 
-    private static String parts(List<Cloud.Part> parts) {
+    private static String parts(List<CloudSync.Part> parts) {
         return String.join(", ", parts.stream().map(p -> I18n.t("settings.vault.part." + p.name())).toList());
     }
 
     /** The tray menu's lines: what it's doing and how fast, the file and how far, how many are left. None without an account. */
-    public static List<String> menuLines(Cloud.Status s, Instant now) {
+    public static List<String> menuLines(CloudSync.Status s, Instant now) {
         List<String> out = new ArrayList<>();
-        Cloud.Activity a = s.now();
+        CloudSync.Activity a = s.now();
         if (a != null) {
-            boolean files = a.step() == Cloud.Step.UPLOADING || a.step() == Cloud.Step.VERIFYING;
+            boolean files = a.step() == CloudSync.Step.UPLOADING || a.step() == CloudSync.Step.VERIFYING;
             out.add(I18n.t("notifier.cloud." + a.step().name(), a.done() + 1, a.total())
                     + (a.bytesPerSecond() > 0 ? " · " + Formats.fileSize(a.bytesPerSecond()) + "/s" : ""));
             if (files && a.item() != null) out.add(a.size() > 0 ? I18n.t("notifier.cloud.file", a.item(), percent(a)) : a.item());
@@ -118,22 +119,22 @@ public final class CloudTexts {
     }
 
     /** How far the round got, for the icon's ring: NaN when nothing is going up, else 0 to 1 (files done and the one going). */
-    public static double ring(Cloud.Status s) {
-        Cloud.Activity a = s.now();
-        if (a == null || (a.step() != Cloud.Step.UPLOADING && a.step() != Cloud.Step.VERIFYING) || a.total() <= 0) return Double.NaN;
+    public static double ring(CloudSync.Status s) {
+        CloudSync.Activity a = s.now();
+        if (a == null || (a.step() != CloudSync.Step.UPLOADING && a.step() != CloudSync.Step.VERIFYING) || a.total() <= 0) return Double.NaN;
         double file = a.size() > 0 ? (double) a.sent() / a.size() : 0;
         return Math.min(1, (a.done() + file) / a.total());
     }
 
-    private static int percent(Cloud.Activity a) {
+    private static int percent(CloudSync.Activity a) {
         return (int) Math.min(100, a.sent() * 100 / Math.max(1, a.size()));
     }
 
-    private static String percentAndSpeed(Cloud.Activity a) {
+    private static String percentAndSpeed(CloudSync.Activity a) {
         return (a.size() > 0 ? " · " + percent(a) + " %" : "") + (a.bytesPerSecond() > 0 ? " · " + Formats.fileSize(a.bytesPerSecond()) + "/s" : "");
     }
 
-    private static String retrying(Cloud.Status s) {
+    private static String retrying(CloudSync.Status s) {
         Instant next = s.nextRetry();
         return s.retrying() > 0 && next != null
                 ? " · " + I18n.n("settings.cloud.retrying", s.retrying(), HOUR.format(next.atZone(ZoneId.systemDefault()))) : "";
@@ -151,20 +152,20 @@ public final class CloudTexts {
      * notice says it didn't open (left as it was, or replaced by this computer's own, so nothing came of it; texts when a
      * computer's didn't); without one, what the switches send plain ({@code settings}: settings and the AI's; {@code media}: texts).
      */
-    public static List<Came> came(boolean open, boolean settings, boolean media, Cloud.@Nullable Notice n) {
-        List<Cloud.Part> unopened = new ArrayList<>();
+    public static List<Came> came(boolean open, boolean settings, boolean media, CloudSync.@Nullable Notice n) {
+        List<CloudSync.Part> unopened = new ArrayList<>();
         if (n != null) {
             unopened.addAll(n.replaced());
             unopened.addAll(n.damaged());
         }
         List<Came> out = new ArrayList<>();
         if (open || settings) {
-            out.add(new Came("settings", !unopened.contains(Cloud.Part.SETTINGS)));
-            out.add(new Came("ai", !unopened.contains(Cloud.Part.AI)));
+            out.add(new Came("settings", !unopened.contains(CloudSync.Part.SETTINGS)));
+            out.add(new Came("ai", !unopened.contains(CloudSync.Part.AI)));
         }
         if (open || media) out.add(new Came("texts", n == null || n.textsDamaged().isEmpty()));
         if (open) {
-            for (Cloud.Part p : List.of(Cloud.Part.SECRETS, Cloud.Part.PINNED, Cloud.Part.TRANSCRIPTS, Cloud.Part.SESSIONS)) {
+            for (CloudSync.Part p : List.of(CloudSync.Part.SECRETS, CloudSync.Part.PINNED, CloudSync.Part.TRANSCRIPTS, CloudSync.Part.SESSIONS)) {
                 out.add(new Came(p.name().toLowerCase(Locale.ROOT), !unopened.contains(p)));
             }
         }

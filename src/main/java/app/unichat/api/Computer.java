@@ -1,4 +1,4 @@
-package app.unichat.cloud;
+package app.unichat.api;
 
 import java.time.Instant;
 import java.util.List;

@@ -1,6 +1,7 @@
 package app.unichat.ui.settings;
 
-import app.unichat.cloud.Cloud;
+import app.unichat.api.CloudSync;
+
 import app.unichat.support.Errors;
 import app.unichat.support.I18n;
 import app.unichat.ui.Labels;
@@ -20,7 +21,7 @@ import static app.unichat.ui.settings.SettingsForm.stacked;
 /** "Agregar contraseña": typed twice, at least 12 characters; both fields emptied once it goes to be added. */
 final class VaultPasswordForm extends VBox {
     /** @param added run on the FX thread once the password opens the vault */
-    VaultPasswordForm(Cloud cloud, Runnable added, Runnable cancel) {
+    VaultPasswordForm(CloudSync cloud, Runnable added, Runnable cancel) {
         PasswordField first = new PasswordField();
         PasswordField again = new PasswordField();
         first.setAccessibleText(I18n.t("settings.vault.password.field"));

@@ -1,5 +1,7 @@
 package app.unichat.ui.login;
 
+import app.unichat.api.CloudSync;
+
 import app.unichat.api.BridgeSignIn;
 
 import app.unichat.api.Core;
@@ -14,7 +16,6 @@ import app.unichat.ui.chats.Accounts;
 import app.unichat.ui.settings.CloudPage;
 import app.unichat.ui.settings.RecoverPane;
 import app.unichat.ui.settings.SettingsRow;
-import app.unichat.cloud.Cloud;
 import javafx.scene.layout.FlowPane;
 import app.unichat.ui.chats.ChatMenus;
 import app.unichat.model.Account;
@@ -108,11 +109,11 @@ public final class AccountsPane extends VBox {
     @SuppressWarnings("UnnecessaryLambda") // one instance: the remove takes away what the add added
     private final Runnable onCloudGiven = () -> Platform.runLater(this::followCloud);
     /** The cloud whose rounds the list follows now; null while none (or while the page can't be seen). */
-    private @Nullable Cloud followed;
+    private @Nullable CloudSync followed;
 
     /** Follows the session's cloud now, and looks at what's missing with it. FX thread. */
     private void followCloud() {
-        Cloud now = CloudPage.current();
+        CloudSync now = CloudPage.current();
         if (now != followed) {
             unfollowCloud();
             if (now != null) now.addListener(onRound);
@@ -122,7 +123,7 @@ public final class AccountsPane extends VBox {
     }
 
     private void unfollowCloud() {
-        Cloud was = followed;
+        CloudSync was = followed;
         if (was != null) was.removeListener(onRound);
         followed = null;
     }
@@ -172,7 +173,7 @@ public final class AccountsPane extends VBox {
 
     /** What the person has on their other computers and not here ({@link MissingHere}); nothing without a cloud. */
     private List<MissingHere.Item> missing() {
-        Cloud cloud = CloudPage.current();
+        CloudSync cloud = CloudPage.current();
         return MissingHere.of(cloud == null ? List.of() : cloud.computers(), svc);
     }
 
@@ -259,7 +260,7 @@ public final class AccountsPane extends VBox {
     /** "Recuperar desde la nube": connect the cloud, open the vault, and what it carries comes here. */
     public void showRecover() {
         dispose();
-        Cloud cloud = CloudPage.current();
+        CloudSync cloud = CloudPage.current();
         if (cloud == null) { // no cloud in this session (the demo): nothing to recover from
             showList();
             return;

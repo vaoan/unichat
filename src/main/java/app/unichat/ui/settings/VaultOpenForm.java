@@ -1,7 +1,8 @@
 package app.unichat.ui.settings;
 
-import app.unichat.cloud.Cloud;
-import app.unichat.cloud.VaultView;
+import app.unichat.api.CloudSync;
+
+import app.unichat.api.VaultView;
 import app.unichat.support.Errors;
 import app.unichat.support.I18n;
 import app.unichat.ui.Labels;
@@ -31,7 +32,7 @@ final class VaultOpenForm extends VBox {
     private final List<Button> buttons = new ArrayList<>();
 
     /** @param opened run on the FX thread once the vault is open here */
-    VaultOpenForm(Cloud cloud, Set<VaultView.Way> ways, Runnable opened) {
+    VaultOpenForm(CloudSync cloud, Set<VaultView.Way> ways, Runnable opened) {
         error.getStyleClass().add("login-error");
         Nodes.show(error, false);
         if (ways.contains(VaultView.Way.ACCOUNT)) getChildren().add(account(cloud, opened));
@@ -51,7 +52,7 @@ final class VaultOpenForm extends VBox {
     }
 
     /** "Abrir con la cuenta conectada": being connected is enough, so nothing is typed. */
-    private javafx.scene.Node account(Cloud cloud, Runnable opened) {
+    private javafx.scene.Node account(CloudSync cloud, Runnable opened) {
         Button open = new Button(I18n.t("settings.vault.open.with.ACCOUNT"));
         open.getStyleClass().add("primary-button");
         buttons.add(open);
@@ -72,7 +73,7 @@ final class VaultOpenForm extends VBox {
         return stacked(I18n.t("settings.vault.open.field.ACCOUNT"), I18n.t("settings.vault.open.help.ACCOUNT"), new FlowPane(8, 6, open));
     }
 
-    private javafx.scene.Node way(Cloud cloud, VaultView.Way way, TextField field, Runnable opened) {
+    private javafx.scene.Node way(CloudSync cloud, VaultView.Way way, TextField field, Runnable opened) {
         String name = way.name();
         field.setAccessibleText(I18n.t("settings.vault.open.field." + name));
         Button open = new Button(I18n.t("settings.vault.open.with." + name));

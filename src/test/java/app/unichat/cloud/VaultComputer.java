@@ -1,5 +1,8 @@
 package app.unichat.cloud;
 
+import app.unichat.api.CloudService;
+import app.unichat.api.CloudSync;
+
 import app.unichat.settings.Settings;
 import app.unichat.support.PathParts;
 import org.jspecify.annotations.Nullable;
@@ -51,7 +54,7 @@ final class VaultComputer {
         data = Files.createDirectories(dir.resolve(machine));
         Path photos = Files.createDirectories(data.resolve("Ana"));
         Files.writeString(photos.resolve("a.jpg"), "foto");
-        CloudAccount a = new CloudAccount(CloudAccount.Service.OTHER, account.url(), "u", "p");
+        CloudAccount a = new CloudAccount(CloudService.OTHER, account.url(), "u", "p");
         app.unichat.service.PreferencesFile chats = withPreferences
             ? new app.unichat.service.PreferencesFile(data.resolve("preferences.json"), data.resolve("server-seen.json")) : null;
         prefs = chats;
@@ -132,7 +135,7 @@ final class VaultComputer {
         }
     }
 
-    Cloud.Status round() throws InterruptedException, java.util.concurrent.ExecutionException {
+    CloudSync.Status round() throws InterruptedException, java.util.concurrent.ExecutionException {
         return as(cloud::syncNow);
     }
 

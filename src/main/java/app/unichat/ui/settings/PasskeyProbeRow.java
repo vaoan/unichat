@@ -1,7 +1,6 @@
 package app.unichat.ui.settings;
 
-import app.unichat.cloud.PasskeyPage;
-import app.unichat.cloud.PasskeyProbe;
+import app.unichat.api.Core;
 import app.unichat.support.Errors;
 import app.unichat.support.I18n;
 import app.unichat.ui.Labels;
@@ -20,7 +19,7 @@ import static app.unichat.ui.settings.SettingsForm.stacked;
 
 /**
  * "Probar llave de acceso (prueba)" under Ajustes → Nube → Bóveda, only when the probe was asked for
- * ({@link PasskeyProbe#asked}): opens the probe's page in the browser and says, under the button, what it found.
+ * ({@link app.unichat.api.PasskeyProbing#asked}): opens the probe's page in the browser and says, under the button, what it found.
  */
 final class PasskeyProbeRow {
     private PasskeyProbeRow() {}
@@ -28,24 +27,24 @@ final class PasskeyProbeRow {
     /** Opens the probe: says its address to {@code opened}, each finding to {@code told}; tests give their own. */
     @FunctionalInterface
     interface Start {
-        CompletableFuture<Void> start(Consumer<URI> opened, Consumer<PasskeyPage.Finding> told);
+        CompletableFuture<Void> start(Consumer<URI> opened, Consumer<String> told);
     }
 
     /** The row when the probe was asked for. */
     static Optional<Node> ifAsked(Start start) {
-        return PasskeyProbe.asked() ? Optional.of(build(start)) : Optional.empty();
+        return Core.passkeyProbe().asked() ? Optional.of(build(start)) : Optional.empty();
     }
 
     static Node build(Start start) {
         Button run = new Button(I18n.t("settings.vault.probe.run"));
         run.setAccessibleText(I18n.t("settings.vault.probe.title")); // stacked names the box it's in, not the button
-        run.setAccessibleHelp(I18n.t("settings.vault.probe.help", PasskeyProbe.file()));
+        run.setAccessibleHelp(I18n.t("settings.vault.probe.help", Core.passkeyProbe().file()));
         Label found = Labels.help("");
         found.setAccessibleRole(javafx.scene.AccessibleRole.TEXT);
         run.setOnAction(e -> {
             // The address on screen too: Browser.open does nothing without a browser.
             var _ = start.start(uri -> Platform.runLater(() -> found.setText(I18n.t("settings.vault.probe.opened", uri))),
-                            f -> Platform.runLater(() -> found.setText(f.said())))
+                            f -> Platform.runLater(() -> found.setText(f)))
                     .whenComplete((ok, err) -> {
                         if (err != null && !(err instanceof java.util.concurrent.CancellationException)) {
                             Platform.runLater(() -> found.setText(Errors.message(Errors.unwrap(err))));
@@ -53,6 +52,6 @@ final class PasskeyProbeRow {
                     });
         });
         return stacked(I18n.t("settings.vault.probe.title"),
-                I18n.t("settings.vault.probe.help", PasskeyProbe.file()), new VBox(8, run, found));
+                I18n.t("settings.vault.probe.help", Core.passkeyProbe().file()), new VBox(8, run, found));
     }
 }

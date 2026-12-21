@@ -1,5 +1,7 @@
 package app.unichat.ui.desktop;
 
+import app.unichat.api.CloudSync;
+
 
 import app.unichat.ui.Formats;
 import app.unichat.ui.settings.CloudTexts;
@@ -312,7 +314,7 @@ public final class Notifier {
      * not clickable), and the icon's ring while files go up and nothing is being saved. AWT thread ({@code ui/CloudShown}
      * reads the status there: one read before posting could land after a newer one).
      */
-    public void setCloud(app.unichat.cloud.Cloud.Status s) {
+    public void setCloud(CloudSync.Status s) {
         PopupMenu m = menu;
         if (m == null) return;
         java.util.List<String> lines = CloudTexts.menuLines(s, java.time.Instant.now());

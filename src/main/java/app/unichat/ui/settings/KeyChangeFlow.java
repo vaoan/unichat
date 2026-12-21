@@ -1,7 +1,9 @@
 package app.unichat.ui.settings;
 
-import app.unichat.cloud.Cloud;
-import app.unichat.cloud.VaultView;
+
+import app.unichat.api.CloudSync;
+
+import app.unichat.api.VaultView;
 import app.unichat.support.Errors;
 import app.unichat.support.I18n;
 import app.unichat.ui.Labels;
@@ -34,7 +36,7 @@ final class KeyChangeFlow {
     private KeyChangeFlow() {}
 
     /** Asks before changing the key; {@code removing} is the computer taken out with it, or null. */
-    static Node confirm(Cloud cloud, VaultView view, VaultView.@Nullable Computer removing, Consumer<Cloud.KeyChanged> done, Runnable cancel) {
+    static Node confirm(CloudSync cloud, VaultView view, VaultView.@Nullable Computer removing, Consumer<CloudSync.KeyChanged> done, Runnable cancel) {
         java.util.Set<String> confirmed = new java.util.HashSet<>(); // those listed here as getting it: no other is offered it
         VBox who = new VBox(6);
         who.getChildren().add(Labels.help(I18n.t("settings.vault.change.receive")));
@@ -87,7 +89,7 @@ final class KeyChangeFlow {
      *
      * @param addPassword "Agregar de nuevo" for a password that went
      */
-    static Node result(Cloud cloud, Cloud.KeyChanged r, Runnable addPassword, Runnable finished) {
+    static Node result(CloudSync cloud, CloudSync.KeyChanged r, Runnable addPassword, Runnable finished) {
         VBox box = new VBox();
         VBox code = new VBox();
         Runnable kept = () -> { var _ = cloud.vault().codeKept().whenComplete((ok, err) -> Platform.runLater(() -> {
@@ -97,7 +99,7 @@ final class KeyChangeFlow {
         })); };
         String newCode = r.code();
         if (newCode != null) {
-            code.getChildren().add(new RecoveryCodeSheet(newCode, kept,
+            code.getChildren().add(new RecoveryCodeSheet(cloud.vault(), newCode, kept,
                 () -> code.getChildren().setAll(actions(warning(I18n.t("settings.vault.code.notKept"))))));
         }
         box.getChildren().add(code);
@@ -129,7 +131,7 @@ final class KeyChangeFlow {
      * {@code why} (its key changed), and its new key accepted only once the person says that computer is theirs: the vault
      * key sealed the key its slot shows, so the next change of key offers it one.
      */
-    static VBox accept(Cloud cloud, VaultView.Computer c, String why, Runnable accepted) {
+    static VBox accept(CloudSync cloud, VaultView.Computer c, String why, Runnable accepted) {
         String name = CloudTexts.computer(c.label());
         VBox row = new VBox(6, warning(why));
         Button accept = new Button(I18n.t("settings.vault.change.accept"));

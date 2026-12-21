@@ -1,5 +1,7 @@
 package app.unichat.cloud;
 
+import app.unichat.api.CloudSync;
+
 import app.unichat.Present;
 import app.unichat.settings.Settings;
 import org.jspecify.annotations.Nullable;
@@ -409,7 +411,7 @@ class VaultMoveTest {
     void aPlainSessionsFilePlantedInTheAccountIsNeverMovedIn(@org.junit.jupiter.api.io.TempDir java.nio.file.Path dir) throws Exception {
         try (VaultFixture f = new VaultFixture(dir)) {
             String code = f.otherComputerMadeIt(null);
-            String path = Cloud.Part.SESSIONS.path();
+            String path = CloudSync.Part.SESSIONS.path();
             app.unichat.support.SharedSession planted = new app.unichat.support.SharedSession("discord", "7", T, false,
                 Map.of("token", "puesto-inventado\n!discord logout"));
             f.plain().mkdirs(CloudAccount.SETTINGS_DIR);
@@ -418,8 +420,8 @@ class VaultMoveTest {
             f.openHere(code);
 
             f.cloud().syncNow().get();
-            Cloud.Status s = f.cloud().syncNow().get(); // the move done: what's left plain is a stray's
-            assertEquals(Cloud.VaultState.OPEN, s.vault());
+            CloudSync.Status s = f.cloud().syncNow().get(); // the move done: what's left plain is a stray's
+            assertEquals(CloudSync.VaultState.OPEN, s.vault());
             assertEquals(Map.of(), f.vaultSessions(), "never moved into the vault");
             assertEquals(List.of(), f.sessionsArrived(), "nor handed on to sign in");
             assertEquals(Set.of(LAPTOP), s.moving().strays().keySet(), "its writer named as a stray");

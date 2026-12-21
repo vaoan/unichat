@@ -1,5 +1,7 @@
 package app.unichat.cloud;
 
+import app.unichat.api.CloudSync;
+
 import app.unichat.settings.Settings;
 import app.unichat.support.Errors;
 import app.unichat.support.Hashes;
@@ -184,7 +186,7 @@ final class VaultMove {
         for (String name : plain.list(SETTINGS_DIR)) {
             // Only the parts' own files: no other name there is moved or deleted. A part only the vault carries was never
             // plain: one there was put in through the account, never taken in nor deleted, its writer named.
-            Cloud.Part part = Cloud.Part.of(name);
+            CloudSync.Part part = CloudSync.Part.of(name);
             if (part != null) (part.plain() ? settings : sealedOnly).add(SETTINGS_DIR + "/" + name);
         }
         Map<String, List<String>> texts = new TreeMap<>();

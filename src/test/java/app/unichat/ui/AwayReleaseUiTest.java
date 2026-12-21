@@ -1,5 +1,7 @@
 package app.unichat.ui;
 
+import app.unichat.api.CloudSync;
+
 import app.unichat.Present;
 import app.unichat.model.Chat;
 import app.unichat.model.Message;
@@ -383,8 +385,8 @@ class AwayReleaseUiTest {
     @Test
     void aViewBuiltAgainShowsWhatTheCloudIsDoing() throws Exception {
         open(Duration.ZERO);
-        app.unichat.cloud.Cloud.Status up = new app.unichat.cloud.Cloud.Status(true, java.time.Instant.now(), null, 0, 9,
-                new app.unichat.cloud.Cloud.Activity(app.unichat.cloud.Cloud.Step.UPLOADING, 2, 12, "foto.jpg", 450, 1000, 2_400_000),
+        CloudSync.Status up = new CloudSync.Status(true, java.time.Instant.now(), null, 0, 9,
+                new CloudSync.Activity(CloudSync.Step.UPLOADING, 2, 12, "foto.jpg", 450, 1000, 2_400_000),
                 0, null, 0, null);
         FxWait.onFx(() -> window.cloudChanged(up)); // told while the view was there
         hideAndLetGo();

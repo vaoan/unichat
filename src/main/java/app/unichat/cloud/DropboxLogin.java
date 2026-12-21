@@ -1,5 +1,6 @@
 package app.unichat.cloud;
 
+import app.unichat.api.CloudService;
 import app.unichat.settings.Settings;
 import app.unichat.support.Errors;
 import app.unichat.support.I18n;
@@ -108,7 +109,7 @@ public final class DropboxLogin {
         try {
             String refresh = exchange(code);
             Loopback.reply(x, 200, "text/html; charset=utf-8", Loopback.page(I18n.t("cloud.dropbox.done")));
-            result.complete(new CloudAccount(CloudAccount.Service.DROPBOX, "", "Dropbox", refresh));
+            result.complete(new CloudAccount(CloudService.DROPBOX, "", "Dropbox", refresh));
         } catch (IOException e) {
             Loopback.reply(x, 200, "text/html; charset=utf-8", page(e));
             result.completeExceptionally(e);

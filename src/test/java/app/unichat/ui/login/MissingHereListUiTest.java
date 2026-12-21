@@ -1,7 +1,8 @@
 package app.unichat.ui.login;
 
-import app.unichat.cloud.Cloud;
-import app.unichat.cloud.Computer;
+import app.unichat.api.CloudSync;
+
+import app.unichat.api.Computer;
 import app.unichat.cloud.VaultFixture;
 import app.unichat.model.Network;
 import app.unichat.service.BridgeDemo;
@@ -246,7 +247,7 @@ class MissingHereListUiTest {
             svc.outcomes = List.of(new SignInOutcome(Network.X, "99", SignInOutcome.State.FAILED, "expired"),
                 new SignInOutcome(Network.INSTAGRAM, "ana", SignInOutcome.State.SIGNING_IN, null));
             account.openHere(code);
-            assertEquals(Cloud.VaultState.OPEN, account.cloud().syncNow().get().vault());
+            assertEquals(CloudSync.VaultState.OPEN, account.cloud().syncNow().get().vault());
             CloudPage.use(account.cloud());
             AccountsPane pane = FxWait.fx(() -> {
                 stage[0] = new Stage();
@@ -289,7 +290,7 @@ class MissingHereListUiTest {
             svc.disconnectAccount(svc.accounts().stream().filter(a -> a.network() == Network.GOOGLE_MESSAGES).findFirst().orElseThrow()).get();
             String code = account.otherComputerMadeIt(null);
             account.openHere(code);
-            assertEquals(Cloud.VaultState.OPEN, account.cloud().syncNow().get().vault());
+            assertEquals(CloudSync.VaultState.OPEN, account.cloud().syncNow().get().vault());
             CloudPage.use(account.cloud());
             AccountsPane pane = FxWait.fx(() -> {
                 stage[0] = new Stage();

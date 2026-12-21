@@ -1,5 +1,8 @@
 package app.unichat.cloud;
 
+import app.unichat.api.CloudSync;
+
+
 import app.unichat.Present;
 import app.unichat.settings.Settings;
 import app.unichat.service.PreferencesFile;
@@ -127,7 +130,7 @@ class EveryFlagTravelsTest {
         }
     }
 
-    private static void assertNullError(Cloud.Status s) {
+    private static void assertNullError(CloudSync.Status s) {
         org.junit.jupiter.api.Assertions.assertNull(s.error(), String.valueOf(s.error()));
     }
 

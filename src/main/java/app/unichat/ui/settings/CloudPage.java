@@ -1,10 +1,12 @@
 package app.unichat.ui.settings;
 
+import app.unichat.api.CloudSync;
+
 import app.unichat.ui.Labels;
 import app.unichat.ui.Nodes;
 import app.unichat.ui.Showing;
-import app.unichat.cloud.Cloud;
-import app.unichat.cloud.CloudAccount;
+import app.unichat.api.CloudAccounts;
+import app.unichat.api.Core;
 import app.unichat.support.I18n;
 import javafx.application.Platform;
 import javafx.scene.Node;
@@ -32,14 +34,14 @@ import static app.unichat.ui.settings.SettingsForm.toggle;
  */
 public final class CloudPage {
     /** The app's sync, given when the window is built; null in a session without one (the demo). */
-    private static @Nullable Cloud cloud;
+    private static @Nullable CloudSync cloud;
 
     private CloudPage() {}
 
     /** Told when the session's cloud is given or taken (any thread): a page open meanwhile follows the new one. */
     private static final List<Runnable> USED = new CopyOnWriteArrayList<>();
 
-    public static void use(@Nullable Cloud c) {
+    public static void use(@Nullable CloudSync c) {
         cloud = c;
         for (Runnable r : USED) r.run();
     }
@@ -54,7 +56,7 @@ public final class CloudPage {
     }
 
     /** The session's cloud, null without one (the demo): what "Recuperar desde la nube" works with. */
-    public static @Nullable Cloud current() {
+    public static @Nullable CloudSync current() {
         return cloud;
     }
 
@@ -64,11 +66,11 @@ public final class CloudPage {
         VBox account = new VBox();
         Runnable[] redraw = {null};
         redraw[0] = () -> {
-            Cloud now = cloud; // the session's now: the page may outlive the one it was built in
+            CloudSync now = cloud; // the session's now: the page may outlive the one it was built in
             if (now == null) return;
-            CloudAccount saved = CloudAccount.saved();
+            CloudAccounts.Connected saved = Core.cloudAccounts().saved();
             if (saved == null) account.getChildren().setAll(CloudConnectForm.build(toast, () -> {
-                Cloud c = cloud; // the session's when it connected
+                CloudSync c = cloud; // the session's when it connected
                 if (c != null) { var _ = c.syncNow(); }
                 redraw[0].run();
             }));
@@ -78,16 +80,16 @@ public final class CloudPage {
         return page(I18n.t("settings.nav.cloud"), intro, account,
                 group(I18n.t("settings.cloud.what"),
                         row(I18n.t("settings.cloud.settings"), I18n.t("settings.cloud.settingsHelp"),
-                                toggle(CloudAccount.settings(), CloudAccount::setSettings)),
+                                toggle(Core.cloudAccounts().settings(), Core.cloudAccounts()::setSettings)),
                         row(I18n.t("settings.cloud.media"), I18n.t("settings.cloud.mediaHelp"),
-                                toggle(CloudAccount.media(), CloudAccount::setMedia))));
+                                toggle(Core.cloudAccounts().media(), Core.cloudAccounts()::setMedia))));
     }
 
     /**
      * Who's connected, how the last round went (kept current while shown), "Sincronizar ahora" and "Desconectar". {@code c} is this
      * page's: the field may be another session's (or none) by the time a round tells.
      */
-    private static Node connected(Cloud c, CloudAccount a, Runnable redraw) {
+    private static Node connected(CloudSync c, CloudAccounts.Connected a, Runnable redraw) {
         Label who = new Label(I18n.t("settings.cloud.as", I18n.t("settings.cloud.service." + a.service().name()), a.user()));
         who.setWrapText(true);
         who.setMinHeight(Region.USE_PREF_SIZE);
@@ -101,11 +103,11 @@ public final class CloudPage {
         Button verify = new Button(I18n.t("settings.cloud.verifyNow"));
         verify.getStyleClass().add("secondary-button");
         Runnable show = () -> {
-            Cloud.Status st = c.status();
+            CloudSync.Status st = c.status();
             state.setText(statusText(st, Instant.now()));
-            Cloud.Activity act = st.now();
+            CloudSync.Activity act = st.now();
             Nodes.show(working, act != null);
-            boolean counted = act != null && (act.step() == Cloud.Step.UPLOADING || act.step() == Cloud.Step.VERIFYING);
+            boolean counted = act != null && (act.step() == CloudSync.Step.UPLOADING || act.step() == CloudSync.Step.VERIFYING);
             if (act != null) working.setProgress(counted && act.total() > 0 ? (double) act.done() / act.total()
                     : javafx.scene.control.ProgressBar.INDETERMINATE_PROGRESS);
             working.setAccessibleText(state.getText());
@@ -134,7 +136,7 @@ public final class CloudPage {
         Button off = new Button(I18n.t("settings.cloud.disconnect"));
         off.getStyleClass().add("secondary-button");
         off.setOnAction(e -> {
-            CloudAccount.forget();
+            Core.cloudAccounts().forget();
             redraw.run();
         });
         return group(I18n.t("settings.cloud.account"), stacked(I18n.t("settings.cloud.connectedTitle"), null,
@@ -142,7 +144,7 @@ public final class CloudPage {
     }
 
     /** "Al día · hace 2 min · 28 archivos subidos", or the step going on (CloudTexts). */
-    static String statusText(Cloud.Status s, Instant now) {
+    static String statusText(CloudSync.Status s, Instant now) {
         return CloudTexts.status(s, now);
     }
 }

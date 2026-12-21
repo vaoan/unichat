@@ -1,5 +1,6 @@
 package app.unichat.cloud;
 
+import app.unichat.api.CloudService;
 import app.unichat.Present;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
@@ -165,7 +166,7 @@ class DropboxTest {
                     + "?code=the-code&state=" + asked.get("state"))).build(), HttpResponse.BodyHandlers.ofString());
             assertEquals(200, back.statusCode());
             CloudAccount a = login.get();
-            assertEquals(CloudAccount.Service.DROPBOX, a.service());
+            assertEquals(CloudService.DROPBOX, a.service());
             assertEquals("REFRESH-1", a.secret(), "the lasting permission, exchanged with the verifier only Unichat had");
         }
     }

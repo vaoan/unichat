@@ -1,5 +1,7 @@
 package app.unichat.ui.chats;
 
+import app.unichat.api.CloudSync;
+
 import app.unichat.ui.Formats;
 import app.unichat.ui.Icons;
 import app.unichat.ui.NetworkIcons;
@@ -132,7 +134,7 @@ public final class Rail extends VBox {
      * What the cloud is doing, on the settings gear: a ring around it filling as files go up (drawn over it: the rail
      * never changes), and in its tooltip what it's doing, how fast and how many are left. UI thread.
      */
-    public void setCloud(app.unichat.cloud.Cloud.Status s) {
+    public void setCloud(CloudSync.Status s) {
         double f = CloudTexts.ring(s);
         cloudActive = !Double.isNaN(f);
         cloudRing.setVisible(cloudActive);

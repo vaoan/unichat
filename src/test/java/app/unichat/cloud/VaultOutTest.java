@@ -1,5 +1,7 @@
 package app.unichat.cloud;
 
+import app.unichat.api.CloudSync;
+
 import app.unichat.Present;
 import app.unichat.settings.Settings;
 import java.io.IOException;
@@ -97,7 +99,7 @@ class VaultOutTest {
     @Test
     void turningOffPutsEverythingBackPlainBeforeDeletingTheVault() throws Exception {
         VaultComputer desk = desk();
-        assertEquals(Cloud.VaultState.OPEN, desk.round().vault());
+        assertEquals(CloudSync.VaultState.OPEN, desk.round().vault());
         offlineLaptopSent("{\"l\":1}\n");
         Map<String, byte[]> before = new HashMap<>(cloud.files);
 
@@ -109,7 +111,7 @@ class VaultOutTest {
         before.forEach((p, b) -> assertArrayEquals(b, cloud.files.get(p), "as it was: " + p));
         assertEquals(before.keySet(), cloud.files.keySet(), "and what was copied plain before the failure taken back");
         assertEquals(made.info().id(), desk.get(VaultParts.ID), "still held here");
-        assertEquals(Cloud.VaultState.OPEN, desk.round().vault(), "and still open: the person can try again");
+        assertEquals(CloudSync.VaultState.OPEN, desk.round().vault(), "and still open: the person can try again");
 
         desk.as(desk.cloud.vault()::turnOffVault); // again: this time it goes through
         assertFalse(anyVault(), "the vault deleted, whole");
@@ -133,9 +135,9 @@ class VaultOutTest {
 
         String own = TextSync.ROOT + "/" + DESK + "/" + TEXT;
         int sent = Present.of(cloud.versions.get(own));
-        Cloud.Status s = desk.round();
+        CloudSync.Status s = desk.round();
         assertNull(s.error());
-        assertEquals(Cloud.VaultState.NONE, s.vault(), "today's plain round");
+        assertEquals(CloudSync.VaultState.NONE, s.vault(), "today's plain round");
         assertEquals(sent, cloud.versions.get(own), "what was just copied isn't sent again");
     }
 
@@ -170,20 +172,20 @@ class VaultOutTest {
     @Test
     void aVaultFolderThatWontGoStillEndsTheVaultEverywhere() throws Exception {
         VaultComputer desk = desk();
-        assertEquals(Cloud.VaultState.OPEN, desk.round().vault());
+        assertEquals(CloudSync.VaultState.OPEN, desk.round().vault());
         cloud.failDeleteOnce.add(Vault.ROOT);
         ExecutionException failed = assertThrows(ExecutionException.class, () -> desk.as(desk.cloud.vault()::turnOffVault));
         assertEquals(app.unichat.support.I18n.t("cloud.error.vaultLeftovers"), Present.of(failed.getCause()).getMessage(), "told apart");
         assertFalse(cloud.files.containsKey(Vault.INFO), "its file gone: no computer finds a vault");
         assertNotNull(cloud.files.get(SETTINGS), "everything plain");
         assertNull(desk.get(VaultParts.ID), "forgotten here all the same");
-        assertEquals(Cloud.VaultState.NONE, desk.round().vault());
+        assertEquals(CloudSync.VaultState.NONE, desk.round().vault());
     }
 
     @Test
     void aVaultThatWontGoAtAllSaysItMayBePartlyGone() throws Exception {
         VaultComputer desk = desk();
-        assertEquals(Cloud.VaultState.OPEN, desk.round().vault());
+        assertEquals(CloudSync.VaultState.OPEN, desk.round().vault());
         cloud.failDeleteOnce.add(Vault.ROOT);
         cloud.failDeleteOnce.add(Vault.INFO);
         ExecutionException failed = assertThrows(ExecutionException.class, () -> desk.as(desk.cloud.vault()::turnOffVault));
@@ -244,26 +246,26 @@ class VaultOutTest {
         Vault.Computer laptopWay = Vault.addComputer(dav(), made.vk(), LAPTOP, "Portátil");
         VaultComputer laptop = new VaultComputer(cloud, dir, LAPTOP).opened(made.info(), laptopWay).write("texts/here/" + TEXT, "{\"l\":1}\n");
         VaultComputer declined = new VaultComputer(cloud, dir, OTHER).set(VaultParts.DECLINED, "true").set("ui.theme", "LIGHT");
-        assertEquals(Cloud.VaultState.OPEN, desk.round().vault());
-        assertEquals(Cloud.VaultState.OPEN, laptop.round().vault());
-        assertEquals(Cloud.VaultState.DECLINED, declined.round().vault());
+        assertEquals(CloudSync.VaultState.OPEN, desk.round().vault());
+        assertEquals(CloudSync.VaultState.OPEN, laptop.round().vault());
+        assertEquals(CloudSync.VaultState.DECLINED, declined.round().vault());
 
         desk.as(desk.cloud.vault()::turnOffVault);
-        Cloud.Status s = laptop.round();
+        CloudSync.Status s = laptop.round();
         assertNull(s.error());
-        assertEquals(Cloud.VaultState.NONE, s.vault(), "it finds the vault gone");
+        assertEquals(CloudSync.VaultState.NONE, s.vault(), "it finds the vault gone");
         assertNull(laptop.get(VaultParts.ID));
         assertNull(laptop.get(VaultParts.KEY), "and forgets its key");
         assertNull(laptop.get(VaultParts.PRIVATE));
         assertEquals("{\"l\":1}\n", plain(TextSync.ROOT + "/" + LAPTOP + "/" + TEXT), "its texts plain");
         assertEquals("DARK", laptop.get("ui.theme"), "the settings, plain, as they were in the vault");
 
-        assertEquals(Cloud.VaultState.MISSING, declined.round().vault(), "one that went on without it holds no key to believe the mark with");
+        assertEquals(CloudSync.VaultState.MISSING, declined.round().vault(), "one that went on without it holds no key to believe the mark with");
         declined.as(declined.cloud.vault()::leaveMissingVault); // asked once
-        assertEquals(Cloud.VaultState.NONE, declined.round().vault(), "then back to plain");
+        assertEquals(CloudSync.VaultState.NONE, declined.round().vault(), "then back to plain");
         assertNull(declined.get(VaultParts.DECLINED), "never declined a vault that's gone");
         Vault.Created later = Vault.create(dav(), DESK, "Escritorio");
-        assertEquals(Cloud.VaultState.LOCKED, declined.round().vault(), "a vault made later is asked about afresh");
+        assertEquals(CloudSync.VaultState.LOCKED, declined.round().vault(), "a vault made later is asked about afresh");
         Arrays.fill(later.vk(), (byte) 0);
     }
 
@@ -271,7 +273,7 @@ class VaultOutTest {
         Vault.Computer laptopWay = Vault.addComputer(dav(), made.vk(), LAPTOP, "Portátil");
         VaultComputer laptop = new VaultComputer(cloud, dir, LAPTOP).opened(made.info(), laptopWay).write("texts/here/" + TEXT, "{\"l\":1}\n")
             .set("ui.theme", "SEPIA");
-        assertEquals(Cloud.VaultState.OPEN, laptop.round().vault());
+        assertEquals(CloudSync.VaultState.OPEN, laptop.round().vault());
         return laptop;
     }
 
@@ -281,8 +283,8 @@ class VaultOutTest {
         cloud.files.remove(Vault.INFO); // someone with only the account
         laptop.write("texts/here/" + TEXT, "{\"l\":1}\n{\"l\":2}\n");
         int puts = cloud.puts.get();
-        Cloud.Status s = laptop.round();
-        assertNotEquals(Cloud.VaultState.NONE, s.vault(), "never back to plain on that alone");
+        CloudSync.Status s = laptop.round();
+        assertNotEquals(CloudSync.VaultState.NONE, s.vault(), "never back to plain on that alone");
         assertEquals(puts, cloud.puts.get(), "nothing sent, plain or sealed");
         assertNull(plain(TextSync.ROOT + "/" + LAPTOP + "/" + TEXT));
         assertEquals(made.info().id(), laptop.get(VaultParts.ID), "its hold kept");
@@ -296,14 +298,14 @@ class VaultOutTest {
         cloud.put("Unichat/Settings/vault-off.json", ("{\"vault\":\"" + made.info().id() + "\",\"generation\":0,\"mac\":\"AAAA\"}")
             .getBytes(StandardCharsets.UTF_8));
         int puts = cloud.puts.get();
-        assertNotEquals(Cloud.VaultState.NONE, laptop.round().vault());
+        assertNotEquals(CloudSync.VaultState.NONE, laptop.round().vault());
         assertEquals(puts, cloud.puts.get());
     }
 
     @Test
     void aVaultTurnedOffLeavesAMarkThatTheNextVaultClears() throws Exception {
         VaultComputer desk = desk();
-        assertEquals(Cloud.VaultState.OPEN, desk.round().vault());
+        assertEquals(CloudSync.VaultState.OPEN, desk.round().vault());
         desk.as(desk.cloud.vault()::turnOffVault);
         assertNotNull(cloud.files.get("Unichat/Settings/vault-off.json"), "turned off, and said so outside the vault");
         Vault.Created later = Vault.create(dav(), DESK, "Escritorio");
@@ -314,34 +316,34 @@ class VaultOutTest {
     @Test
     void aVaultNoComputerHereCanOpenIsDeletedAndTheOthersAreAskedNotSentPlain() throws Exception {
         VaultComputer desk = desk();
-        assertEquals(Cloud.VaultState.OPEN, desk.round().vault());
+        assertEquals(CloudSync.VaultState.OPEN, desk.round().vault());
         assertThrows(ExecutionException.class, () -> desk.as(desk.cloud.vault()::deleteLockedVault), "never one open here");
         assertTrue(anyVault());
 
         VaultComputer other = new VaultComputer(cloud, dir, OTHER);
-        assertEquals(Cloud.VaultState.LOCKED, other.round().vault());
+        assertEquals(CloudSync.VaultState.LOCKED, other.round().vault());
         other.as(other.cloud.vault()::deleteLockedVault);
         assertFalse(anyVault(), "deleted, whole");
-        assertEquals(Cloud.VaultState.NONE, other.round().vault(), "this one starts again without it");
+        assertEquals(CloudSync.VaultState.NONE, other.round().vault(), "this one starts again without it");
         int puts = cloud.puts.get();
-        assertEquals(Cloud.VaultState.MISSING, desk.round().vault(), "one that held it is asked, nothing said it was turned off");
+        assertEquals(CloudSync.VaultState.MISSING, desk.round().vault(), "one that held it is asked, nothing said it was turned off");
         assertEquals(puts, cloud.puts.get(), "and sends nothing meanwhile");
     }
 
     /** A computer that saw the vault and never opened it: the file deleted by hand is no sign it was turned off. */
-    private void neverOpenedFindsTheFileGone(VaultComputer other, Cloud.VaultState was) throws IOException, InterruptedException, ExecutionException {
+    private void neverOpenedFindsTheFileGone(VaultComputer other, CloudSync.VaultState was) throws IOException, InterruptedException, ExecutionException {
         other.write("texts/here/" + TEXT, "{\"o\":1}\n").set("ui.theme", "LIGHT");
         assertEquals(was, other.round().vault());
         cloud.files.remove(Vault.INFO); // someone with only the account
         int puts = cloud.puts.get();
-        assertEquals(Cloud.VaultState.MISSING, other.round().vault(), "never back to plain on that alone");
-        assertEquals(Cloud.VaultState.MISSING, other.round().vault(), "nor the round after");
+        assertEquals(CloudSync.VaultState.MISSING, other.round().vault(), "never back to plain on that alone");
+        assertEquals(CloudSync.VaultState.MISSING, other.round().vault(), "nor the round after");
         assertEquals(puts, cloud.puts.get(), "nothing sent, plain or sealed");
         assertNull(plain(TextSync.ROOT + "/" + OTHER + "/" + TEXT));
         assertNull(cloud.files.get(SETTINGS));
 
         other.as(other.cloud.vault()::leaveMissingVault); // the person says it's gone, asked twice on the page
-        assertEquals(Cloud.VaultState.NONE, other.round().vault(), "then today's plain round");
+        assertEquals(CloudSync.VaultState.NONE, other.round().vault(), "then today's plain round");
         assertEquals("{\"o\":1}\n", plain(TextSync.ROOT + "/" + OTHER + "/" + TEXT), "its texts plain");
         assertNull(other.get(VaultParts.DECLINED));
         assertNull(other.get(VaultParts.SEEN), "the vault it saw forgotten");
@@ -349,37 +351,37 @@ class VaultOutTest {
 
     @Test
     void aComputerThatDeclinedSendsNothingPlainWhenTheVaultsFileIsDeletedByHand() throws Exception {
-        neverOpenedFindsTheFileGone(new VaultComputer(cloud, dir, OTHER).set(VaultParts.DECLINED, "true"), Cloud.VaultState.DECLINED);
+        neverOpenedFindsTheFileGone(new VaultComputer(cloud, dir, OTHER).set(VaultParts.DECLINED, "true"), CloudSync.VaultState.DECLINED);
     }
 
     @Test
     void aComputerThatNeverOpenedTheVaultSendsNothingPlainWhenItsFileIsDeletedByHand() throws Exception {
-        neverOpenedFindsTheFileGone(new VaultComputer(cloud, dir, OTHER), Cloud.VaultState.LOCKED);
+        neverOpenedFindsTheFileGone(new VaultComputer(cloud, dir, OTHER), CloudSync.VaultState.LOCKED);
     }
 
     @Test
     void aComputerThatForgotTheVaultHereStillRemembersItSawOne() throws Exception {
         VaultComputer laptop = laptopOpen();
         laptop.as(laptop.cloud.vault()::forgetHere);
-        assertEquals(Cloud.VaultState.LOCKED, laptop.round().vault());
+        assertEquals(CloudSync.VaultState.LOCKED, laptop.round().vault());
         cloud.files.remove(Vault.INFO);
-        assertEquals(Cloud.VaultState.MISSING, laptop.round().vault(), "forgotten here is not gone from the account");
+        assertEquals(CloudSync.VaultState.MISSING, laptop.round().vault(), "forgotten here is not gone from the account");
     }
 
     @Test
     void aComputerThatNeverSawAVaultIsTodaysRound() throws Exception {
         cloud.files.remove(Vault.INFO);
-        assertEquals(Cloud.VaultState.NONE, new VaultComputer(cloud, dir, OTHER).round().vault());
+        assertEquals(CloudSync.VaultState.NONE, new VaultComputer(cloud, dir, OTHER).round().vault());
     }
 
     @Test
     void anotherVaultSeenReplacesTheOneSeenBefore() throws Exception {
         VaultComputer other = new VaultComputer(cloud, dir, OTHER);
-        assertEquals(Cloud.VaultState.LOCKED, other.round().vault());
+        assertEquals(CloudSync.VaultState.LOCKED, other.round().vault());
         assertEquals(made.info().id(), other.get(VaultParts.SEEN));
         cloud.files.remove(Vault.INFO);
         Vault.Created later = Vault.create(dav(), DESK, "Escritorio");
-        assertEquals(Cloud.VaultState.LOCKED, other.round().vault());
+        assertEquals(CloudSync.VaultState.LOCKED, other.round().vault());
         assertEquals(later.info().id(), other.get(VaultParts.SEEN));
         Arrays.fill(later.vk(), (byte) 0);
     }
@@ -389,7 +391,7 @@ class VaultOutTest {
         VaultComputer desk = desk();
         desk.sessions = Map.of("twitter", java.util.List.of(new app.unichat.support.SharedSession("twitter", "1500",
             java.time.Instant.EPOCH, false, Map.of("auth_token", "valor-inventado"))));
-        assertEquals(Cloud.VaultState.OPEN, desk.round().vault());
+        assertEquals(CloudSync.VaultState.OPEN, desk.round().vault());
         assertTrue(cloud.files.containsKey(Vault.ROOT + "/Settings/unichat-sessions.json"), "sealed in the vault");
         Path kept = desk.data.resolve(SessionsPart.FILE);
         assertTrue(java.nio.file.Files.exists(kept), "kept here");
@@ -403,7 +405,7 @@ class VaultOutTest {
         assertFalse(java.nio.file.Files.exists(kept), "and gone here");
         for (String k : new String[] {SessionsPart.HERE, SessionsPart.BURIED, SessionsPart.BASE}) assertNull(desk.get(k), "forgotten: " + k);
 
-        assertEquals(Cloud.VaultState.NONE, desk.round().vault(), "today's plain round");
+        assertEquals(CloudSync.VaultState.NONE, desk.round().vault(), "today's plain round");
         assertTrue(cloud.files.keySet().stream().noneMatch(p -> p.endsWith("unichat-sessions.json")), "which never sends them");
         assertFalse(java.nio.file.Files.exists(kept));
     }
@@ -414,13 +416,13 @@ class VaultOutTest {
         VaultComputer laptop = laptopOpen();
         laptop.sessions = Map.of("twitter", java.util.List.of(new app.unichat.support.SharedSession("twitter", "1500",
             java.time.Instant.EPOCH, false, Map.of("auth_token", "valor-inventado"))));
-        assertEquals(Cloud.VaultState.OPEN, desk.round().vault());
-        assertEquals(Cloud.VaultState.OPEN, laptop.round().vault());
+        assertEquals(CloudSync.VaultState.OPEN, desk.round().vault());
+        assertEquals(CloudSync.VaultState.OPEN, laptop.round().vault());
         Path kept = laptop.data.resolve(SessionsPart.FILE);
         assertTrue(java.nio.file.Files.exists(kept));
 
         desk.as(desk.cloud.vault()::turnOffVault);
-        assertEquals(Cloud.VaultState.NONE, laptop.round().vault(), "it finds the vault gone");
+        assertEquals(CloudSync.VaultState.NONE, laptop.round().vault(), "it finds the vault gone");
         assertFalse(java.nio.file.Files.exists(kept), "and its sessions go in that same round");
         assertNull(laptop.get(SessionsPart.HERE));
     }

@@ -1,5 +1,7 @@
 package app.unichat.cloud;
 
+import app.unichat.api.CloudSync;
+
 import app.unichat.support.Errors;
 import app.unichat.support.I18n;
 import edu.umd.cs.findbugs.annotations.SuppressFBWarnings;
@@ -26,7 +28,7 @@ import java.util.TreeMap;
  */
 final class VaultOut {
     /** The parts the plain round carries, at their logical paths. */
-    private static final List<String> PARTS = Arrays.stream(Cloud.Part.values()).filter(Cloud.Part::plain).map(Cloud.Part::path).toList();
+    private static final List<String> PARTS = Arrays.stream(CloudSync.Part.values()).filter(CloudSync.Part::plain).map(CloudSync.Part::path).toList();
 
     /** What a run left plain: each path's content, and what was there before each it wrote (null: nothing), to take it back. */
     private static final class Written {

@@ -1,7 +1,8 @@
 package app.unichat.ui.settings;
 
+import app.unichat.api.CloudSync;
+
 import app.unichat.Present;
-import app.unichat.cloud.Cloud;
 import app.unichat.cloud.VaultFixture;
 import app.unichat.gif.GifProviders;
 import app.unichat.service.MockChatService;
@@ -53,7 +54,7 @@ class VaultPageUiTest extends VaultPageTestBase {
         click(I18n.t("settings.vault.decline"));
         FxWait.until("declined", () -> hasButton(I18n.t("settings.vault.openIt")));
         assertFalse(FxWait.fx(() -> hasButton(I18n.t("settings.vault.decline"))));
-        assertEquals(Cloud.VaultState.DECLINED, round());
+        assertEquals(CloudSync.VaultState.DECLINED, round());
 
         page(); // opened again later
         FxWait.until("still declined", () -> hasButton(I18n.t("settings.vault.openIt")));
@@ -63,7 +64,7 @@ class VaultPageUiTest extends VaultPageTestBase {
         type(I18n.t("settings.vault.open.field.RECOVERY"), code);
         click(I18n.t("settings.vault.open.with.RECOVERY"));
         waitOpen();
-        assertEquals(Cloud.VaultState.OPEN, round());
+        assertEquals(CloudSync.VaultState.OPEN, round());
     }
 
     @Test
@@ -72,11 +73,11 @@ class VaultPageUiTest extends VaultPageTestBase {
         String local = Settings.get().getString("server.local");
         try {
             Settings.get().setLocalServer(true); // where Telegram's keys are typed
-            assertEquals(Cloud.VaultState.NONE, round());
+            assertEquals(CloudSync.VaultState.NONE, round());
             keysByHand("none");
             account.otherComputerMadeIt(null);
             account.cloud().vault().declineVault(true).get();
-            assertEquals(Cloud.VaultState.DECLINED, round());
+            assertEquals(CloudSync.VaultState.DECLINED, round());
             keysByHand("declined");
         } finally {
             Settings.get().set("server.local", local);
@@ -193,7 +194,7 @@ class VaultPageUiTest extends VaultPageTestBase {
         assertEquals(0, account.vaultReads() - before, "no reload for a state the page already shows");
         assertTrue(FxWait.fx(() -> says(I18n.t("settings.vault.open"))), "still the open vault");
         last.release();
-        assertEquals(Cloud.VaultState.OPEN, media.get().vault());
+        assertEquals(CloudSync.VaultState.OPEN, media.get().vault());
     }
 
     @Test
@@ -232,7 +233,7 @@ class VaultPageUiTest extends VaultPageTestBase {
         click(I18n.t("settings.vault.open.with.PASSWORD"));
         waitOpen();
         assertTrue(account.computers().containsKey(VaultFixture.HERE));
-        assertEquals(Cloud.VaultState.OPEN, round());
+        assertEquals(CloudSync.VaultState.OPEN, round());
     }
 
     @Test
@@ -246,7 +247,7 @@ class VaultPageUiTest extends VaultPageTestBase {
         assertEquals("", FxWait.fx(() -> field(I18n.t("settings.vault.open.field.PASSWORD")).getText()), "emptied once it went");
         waitFor(I18n.t("cloud.error.vaultWrongSecret"));
         assertTrue(account.same(before), "nothing written");
-        assertEquals(Cloud.VaultState.LOCKED, round());
+        assertEquals(CloudSync.VaultState.LOCKED, round());
         type(I18n.t("settings.vault.open.field.PASSWORD"), PASSWORD); // at once
         click(I18n.t("settings.vault.open.with.PASSWORD"));
         waitOpen();
@@ -260,16 +261,16 @@ class VaultPageUiTest extends VaultPageTestBase {
         type(I18n.t("settings.vault.open.field.RECOVERY"), code.toLowerCase(java.util.Locale.ROOT).replace('-', ' '));
         FxWait.onFx(() -> field(I18n.t("settings.vault.open.field.RECOVERY")).fireEvent(new ActionEvent()));  // Enter
         waitOpen();
-        assertEquals(Cloud.VaultState.OPEN, round());
+        assertEquals(CloudSync.VaultState.OPEN, round());
     }
 
     @Test
     void aComputerRemovedFromTheVaultSaysSoAndOpensAgain() throws Exception {
         String code = account.otherComputerMadeIt(null);
-        account.cloud().vault().openVault(app.unichat.cloud.VaultView.Way.RECOVERY, code.toCharArray()).get();
+        account.cloud().vault().openVault(app.unichat.api.VaultView.Way.RECOVERY, code.toCharArray()).get();
         account.cloud().syncNow().get();
         account.removeHere();
-        assertEquals(Cloud.VaultState.REMOVED, round());
+        assertEquals(CloudSync.VaultState.REMOVED, round());
         page();
         waitFor(I18n.t("settings.vault.removed"));
         assertFalse(FxWait.fx(() -> hasButton(I18n.t("settings.vault.decline"))));
@@ -282,8 +283,8 @@ class VaultPageUiTest extends VaultPageTestBase {
     private String openedWithOthers() throws Exception { // NOPMD: SignatureDeclareThrowsException, it passes on Vault.Exists, which only Exception names outside cloud
         String code = account.otherComputerMadeIt(PASSWORD);
         account.anotherComputer(LAPTOP, "Portátil");
-        account.cloud().vault().openVault(app.unichat.cloud.VaultView.Way.RECOVERY, code.toCharArray()).get();
-        assertEquals(Cloud.VaultState.OPEN, round()); // the others seen, and pinned, here
+        account.cloud().vault().openVault(app.unichat.api.VaultView.Way.RECOVERY, code.toCharArray()).get();
+        assertEquals(CloudSync.VaultState.OPEN, round()); // the others seen, and pinned, here
         return code;
     }
 
@@ -432,13 +433,13 @@ class VaultPageUiTest extends VaultPageTestBase {
     @Test
     void theVaultChangedWhileUnseenShowsOnceSeenAgain() throws Exception {
         String code = account.otherComputerMadeIt(null);
-        account.cloud().vault().openVault(app.unichat.cloud.VaultView.Way.RECOVERY, code.toCharArray()).get();
+        account.cloud().vault().openVault(app.unichat.api.VaultView.Way.RECOVERY, code.toCharArray()).get();
         account.cloud().syncNow().get();
         page();
         waitOpen();
         unseen();
         account.removeHere();
-        assertEquals(Cloud.VaultState.REMOVED, round());
+        assertEquals(CloudSync.VaultState.REMOVED, round());
         FxWait.settled();
         assertFalse(FxWait.fx(() -> says(I18n.t("settings.vault.removed"))), "unseen: nothing heard");
         app.unichat.support.Seen.reset(true);
@@ -561,7 +562,7 @@ class VaultPageUiTest extends VaultPageTestBase {
         click(I18n.t("settings.vault.turnOffYes"));
         FxWait.until("the vault off", () -> hasButton(I18n.t("settings.vault.create")));
         assertFalse(account.vaultThere(), "deleted from the account");
-        assertEquals(Cloud.VaultState.NONE, round());
+        assertEquals(CloudSync.VaultState.NONE, round());
     }
 
     @Test
@@ -592,7 +593,7 @@ class VaultPageUiTest extends VaultPageTestBase {
         FxWait.until("off, and what's left told", () -> hasButton(I18n.t("settings.vault.create"))
             && says(I18n.t("cloud.error.vaultLeftovers")));
         assertFalse(FxWait.fx(() -> says(I18n.t("settings.vault.turnOffFailed"))), "never \"left as it was\"");
-        assertEquals(Cloud.VaultState.NONE, round());
+        assertEquals(CloudSync.VaultState.NONE, round());
         FxWait.settled();
         assertTrue(FxWait.fx(() -> says(I18n.t("cloud.error.vaultLeftovers"))), "a round redrawing the page keeps it");
     }
@@ -678,7 +679,7 @@ class VaultPageUiTest extends VaultPageTestBase {
             Settings.get().setFontScale(1.6);
             bad.addAll(squeezedOnCloudPage(svc, "locked"));
             account.anotherComputer(LAPTOP, "Un portátil con un nombre bastante largo");
-            account.cloud().vault().openVault(app.unichat.cloud.VaultView.Way.RECOVERY, code.toCharArray()).get();
+            account.cloud().vault().openVault(app.unichat.api.VaultView.Way.RECOVERY, code.toCharArray()).get();
             account.cloud().syncNow().get();
             bad.addAll(squeezedOnCloudPage(svc, "open"));
             bad.addAll(squeezedOnCloudPage(svc, "confirmation", I18n.t("settings.vault.changeKey")));

@@ -1,5 +1,9 @@
 package app.unichat.cloud;
 
+import app.unichat.api.Computer;
+
+import app.unichat.api.CloudSync;
+
 import app.unichat.settings.Settings;
 import app.unichat.support.Errors;
 import app.unichat.support.I18n;
@@ -31,134 +35,9 @@ import java.util.function.Supplier;
  * same on every computer connected to it (applied at once, no restart), and what chats save goes up. One round now and
  * then, and one right after something is saved; one at a time, on a thread of its own. Without an account, nothing.
  */
-public final class Cloud {
-    /**
-     * The vault, as this computer stands with it: none in the account (today's plain round); there but not opened here, or
-     * this computer chose to go on without it (nothing personal goes up, plain or sealed); open (everything personal goes
-     * sealed); or this computer's way in was taken away (nothing is sent); or the vault changed in a way nothing this
-     * computer holds vouches for (a generation raised through the account: nothing is sent, its key kept, until a change
-     * it can follow comes or a way in opens it); or the vault this computer holds is gone from the account with nothing
-     * saying it was turned off (its file deleted by hand: nothing is sent, until the person says to go back to plain).
-     * Media goes by its own switch in every one.
-     */
-    public enum VaultState { NONE, LOCKED, DECLINED, OPEN, REMOVED, UNRECOGNIZED, MISSING }
-
-    /**
-     * For the settings page: connected or not, when the last round worked, why the last one didn't, what went up, and
-     * whether the last round left media waiting because nobody could see Unichat ({@link Seen}).
-     */
-    public record Status(boolean connected, @Nullable Instant lastSync, @Nullable String error, int uploaded, int waiting,
-                         @Nullable Activity now, int retrying, @Nullable Instant nextRetry, int conflicts,
-                         @Nullable Instant lastVerified, VaultState vault, Moving moving, @Nullable Notice vaultNotice,
-                         boolean mediaPaused) {
-        static final Status OFF = new Status(false, null, null, 0, 0);
-
-        @SuppressWarnings("PMD.ExcessiveParameterList") // the record's own components, less the last
-        public Status(boolean connected, @Nullable Instant lastSync, @Nullable String error, int uploaded, int waiting,
-                      @Nullable Activity now, int retrying, @Nullable Instant nextRetry, int conflicts,
-                      @Nullable Instant lastVerified, VaultState vault, Moving moving, @Nullable Notice vaultNotice) {
-            this(connected, lastSync, error, uploaded, waiting, now, retrying, nextRetry, conflicts, lastVerified, vault, moving,
-                vaultNotice, false);
-        }
-
-        public Status(boolean connected, @Nullable Instant lastSync, @Nullable String error, int uploaded, int waiting) {
-            this(connected, lastSync, error, uploaded, waiting, null, 0, null, 0, null);
-        }
-
-        @SuppressWarnings("PMD.ExcessiveParameterList") // the record's own components, before the vault's
-        public Status(boolean connected, @Nullable Instant lastSync, @Nullable String error, int uploaded, int waiting,
-                      @Nullable Activity now, int retrying, @Nullable Instant nextRetry, int conflicts,
-                      @Nullable Instant lastVerified) {
-            this(connected, lastSync, error, uploaded, waiting, now, retrying, nextRetry, conflicts, lastVerified, VaultState.NONE, Moving.NONE, null);
-        }
-
-        Status doing(Activity a) {
-            return new Status(connected, lastSync, error, uploaded, waiting, a, retrying, nextRetry, conflicts, lastVerified, vault, moving,
-                vaultNotice, mediaPaused);
-        }
-
-        /** The same, saying the vault's state is {@code v}; another state than this one's drops its notice, as a round does. */
-        Status vault(VaultState v) {
-            return v == vault ? this : new Status(connected, lastSync, error, uploaded, waiting, now, retrying, nextRetry, conflicts,
-                lastVerified, v, moving, null, mediaPaused);
-        }
-    }
-
-    /** A part of what the vault carries, as the person knows it, and its file (the one place its name is said). */
-    public enum Part {
-        SETTINGS("unichat-settings.json"), AI("unichat-ai.json"), SECRETS("unichat-secrets.json"), PINNED("unichat-pinned.json"),
-        TRANSCRIPTS("unichat-transcripts.json"), SESSIONS("unichat-sessions.json");
-
-        private final String file;
-
-        Part(String file) {
-            this.file = file;
-        }
-
-        /** Its logical path in the account. */
-        String path() {
-            return CloudAccount.SETTINGS_DIR + "/" + file;
-        }
-
-        /** Whether it has a plain place in the account (without a vault): the settings and the AI's part, nothing else. */
-        boolean plain() { return this == SETTINGS || this == AI; }
-
-        /** The part kept in {@code file}; null for none of ours. */
-        static @Nullable Part of(String file) {
-            for (Part p : values()) if (p.file.equals(file)) return p;
-            return null;
-        }
-    }
-
-    /**
-     * What the vault left or replaced in a round: its parts that didn't open and went up anew from here, those that didn't
-     * open and are left, and the computers whose texts, or whose own file ({@link Computers}), didn't open (machine → its
-     * name in the vault, "" when it has none).
-     */
-    public record Notice(List<Part> replaced, List<Part> damaged, Map<String, String> textsDamaged, Map<String, String> computersDamaged) {
-        public boolean none() {
-            return replaced.isEmpty() && damaged.isEmpty() && textsDamaged.isEmpty() && computersDamaged.isEmpty();
-        }
-    }
-
-    /**
-     * What came into the vault from the plain copies here (how many files, and when the last did), the computers still
-     * sending plain, each machine with its computer's name in the vault ("" for one that has none there), and the plain
-     * files of parts only the vault carries (their paths in the account: never used, the person's to delete).
-     */
-    public record Moving(int files, @Nullable Instant at, Map<String, String> strays, List<String> planted) {
-        static final Moving NONE = new Moving(0, null, Map.of(), List.of());
-
-        /** A stray's name to show: its computer's in the vault, "" when unknown. */
-        public String strayName(String machine) {
-            return strays.getOrDefault(machine, "");
-        }
-    }
-
-    /**
-     * The vault's key changed: the new recovery code (shown once; its text form never says it; null when the vault had none), the ways in that went (each
-     * method's name: added again by the person), the files that opened with neither key, left as they were, the computers
-     * offered nothing because their key changed since this one saw it (machine → its name in the vault: "the key of … changed"),
-     * and whether some file couldn't be sealed again (each computer seals its own again as it takes the new key).
-     */
-    public record KeyChanged(@Nullable String code, java.util.Set<String> dropped, List<String> left, Map<String, String> refused, boolean resealFailed) {
-        @Override
-        public String toString() {
-            return "Cloud.KeyChanged[" + dropped + ", " + left.size() + " left]";
-        }
-    }
-
+public final class Cloud implements CloudSync {
     /** How often everything uploaded is checked against the account (also on "Verificar ahora"). */
     static final Duration VERIFY_EVERY = Duration.ofDays(1);
-
-    /** What a round is doing right now, for the page to say: checking a part, or uploading file {@code done} of {@code total}. */
-    public record Activity(Step step, int done, int total, @Nullable String item, long sent, long size, long bytesPerSecond) {
-        public Activity(Step step, int done, int total, @Nullable String item) {
-            this(step, done, total, item, 0, 0, 0);
-        }
-    }
-
-    public enum Step { SETTINGS, LEARNED, UPLOADING, VERIFYING }
 
     private static final String STYLE_FILE = "writing-style.md";
 
@@ -290,14 +169,18 @@ public final class Cloud {
         return id;
     }
 
+    @Override
     public Status status() { return status.get(); }
 
     /** The vault's state as the last round found it. */
+    @Override
     public VaultState vaultState() { return status().vault(); }
 
     /** Runs on the cloud's thread after each round. */
+    @Override
     public void addListener(Runnable r) { listeners.add(r); }
 
+    @Override
     public void removeListener(Runnable r) { listeners.remove(r); }
 
     /**
@@ -344,6 +227,7 @@ public final class Cloud {
     }
 
     /** One round with the account; its result once done. */
+    @Override
     public CompletableFuture<Status> syncNow() {
         return CompletableFuture.supplyAsync(this::round, worker);
     }
@@ -558,6 +442,7 @@ public final class Cloud {
      * The texts alone, now, on a thread of their own (a round may be sending a video): what this computer kept goes up,
      * what the others kept comes. Done at once without an account; a failure is the next round's to tell.
      */
+    @Override
     public synchronized CompletableFuture<Void> textsNow() {
         if (textsPending != null) return textsPending;
         CompletableFuture<Void> f = new CompletableFuture<>();
@@ -589,11 +474,13 @@ public final class Cloud {
     }
 
     /** The other computers of the vault as the last round read their files; none unless the vault is open here. */
+    @Override
     public List<Computer> computers() {
         return vaultState() == VaultState.OPEN ? vaultParts.computers().others() : List.of();
     }
 
     /** What Ajustes → Nube → Bóveda does with the vault, each job on the vault's thread ({@link CloudVault}). */
+    @Override
     public CloudVault vault() { return vaultJobs; }
 
     @FunctionalInterface
@@ -671,6 +558,7 @@ public final class Cloud {
     }
 
     /** Checks everything uploaded against the account now, repairing what differs, then the usual round. */
+    @Override
     public CompletableFuture<Status> verifyNow() {
         mediaTurn.verifyAsked();
         return syncNow();

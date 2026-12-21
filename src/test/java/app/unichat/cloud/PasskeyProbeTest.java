@@ -21,6 +21,7 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertInstanceOf;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNull;
+import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 /** Running the passkey probe: asked for by a flag, what it finds kept in a file the person can send. */
@@ -63,7 +64,7 @@ class PasskeyProbeTest {
         assertFalse(probe.isDone());
         assertTrue(log.stream().anyMatch(l -> l.contains(opened[0].toString())), "the address is in the log, for no browser: " + log);
         PasskeyProbe.stop();
-        org.junit.jupiter.api.Assertions.assertThrows(Exception.class, probe::get); // ends once anything was told
+        assertThrows(Exception.class, probe::get); // ends once anything was told
         assertEquals(1, log.size(), "a probe cancelled says nothing more: " + log);
     }
 
@@ -74,7 +75,7 @@ class PasskeyProbeTest {
         try {
             int port = taken.getAddress().getPort();
             CompletableFuture<Void> probe = Present.of(PasskeyProbe.onStart(u -> { }, port, dir.resolve("probe.txt"), log::add));
-            org.junit.jupiter.api.Assertions.assertThrows(java.util.concurrent.ExecutionException.class, probe::get);
+            assertThrows(java.util.concurrent.ExecutionException.class, probe::get);
             assertTrue(log.stream().anyMatch(l -> l.contains(app.unichat.support.I18n.t("settings.cloud.portBusy", port))),
                     "the port busy is told, not swallowed: " + log);
         } finally {
@@ -86,7 +87,7 @@ class PasskeyProbeTest {
     void aProbeLeftToItsDeadlineAtLaunchSaysNothingMore() throws Exception {
         System.setProperty(PasskeyProbe.FLAG, "true");
         CompletableFuture<Void> probe = Present.of(PasskeyProbe.onStart(u -> { }, 0, dir.resolve("probe.txt"), log::add, java.time.Duration.ZERO));
-        assertInstanceOf(Loopback.Expired.class, org.junit.jupiter.api.Assertions.assertThrows(java.util.concurrent.ExecutionException.class, probe::get).getCause());
+        assertInstanceOf(Loopback.Expired.class, assertThrows(java.util.concurrent.ExecutionException.class, probe::get).getCause());
         assertEquals(1, log.size(), "only the address: " + log);
     }
 
@@ -139,5 +140,20 @@ class PasskeyProbeTest {
     @Test
     void theFileIsInTheLogsFolder() {
         assertEquals(app.unichat.settings.Settings.dataDir().resolve("logs").resolve("passkey-probe.txt"), PasskeyProbe.file());
+    }
+
+    @Test
+    void theWindowReachesTheProbeThroughItsRole() {
+        String was = System.getProperty(PasskeyProbe.FLAG);
+        try {
+            System.clearProperty(PasskeyProbe.FLAG);
+            assertFalse(PasskeyProbe.ROLE.asked());
+            System.setProperty(PasskeyProbe.FLAG, "true");
+            assertTrue(PasskeyProbe.ROLE.asked());
+            assertEquals(PasskeyProbe.file(), PasskeyProbe.ROLE.file());
+        } finally {
+            if (was == null) System.clearProperty(PasskeyProbe.FLAG);
+            else System.setProperty(PasskeyProbe.FLAG, was);
+        }
     }
 }

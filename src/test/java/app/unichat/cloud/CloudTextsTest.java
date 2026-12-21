@@ -1,5 +1,8 @@
 package app.unichat.cloud;
 
+import app.unichat.api.CloudService;
+import app.unichat.api.CloudSync;
+
 import org.jspecify.annotations.Nullable;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
@@ -63,7 +66,7 @@ class CloudTextsTest {
     }
 
     private CloudAccount account() {
-        return new CloudAccount(CloudAccount.Service.OTHER, cloud.url(), "u", "p");
+        return new CloudAccount(CloudService.OTHER, cloud.url(), "u", "p");
     }
 
     private void laptopKept(String index) {
@@ -115,7 +118,7 @@ class CloudTextsTest {
         laptopKept("{no es json");
         Path chat = Files.createDirectories(dir.resolve("Ana"));
         Files.writeString(chat.resolve("a.jpg"), "foto");
-        Cloud.Status s = cloud(account(), chat).syncNow().get();
+        CloudSync.Status s = cloud(account(), chat).syncNow().get();
         assertTrue(cloud.files.containsKey(CloudAccount.MEDIA + "/Ana/a.jpg"), "the photo went up all the same");
         assertNotNull(s.error(), "and the texts' failure is told");
     }

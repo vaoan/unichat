@@ -1,5 +1,9 @@
 package app.unichat.cloud;
 
+import app.unichat.api.CloudSync;
+
+import app.unichat.api.VaultView;
+
 import app.unichat.Present;
 import app.unichat.settings.Settings;
 import java.io.IOException;
@@ -144,13 +148,13 @@ class VaultNamesTest {
         assertFalse(anyUnder(Vault.ROOT), "under the old names only, as the person's account is today");
         assertInstanceOf(OldVault.class, VaultNames.at(dav()));
         VaultComputer third = new VaultComputer(cloud, dir, THIRD);
-        assertEquals(Cloud.VaultState.LOCKED, third.round().vault(), "a computer without its key finds the vault under the old names");
+        assertEquals(CloudSync.VaultState.LOCKED, third.round().vault(), "a computer without its key finds the vault under the old names");
         assertFalse(anyUnder(Vault.ROOT), "and moves nothing: it can't seal anything again");
 
         Map<String, byte[]> before = new HashMap<>(cloud.files);
-        Cloud.Status s = laptop.round();
+        CloudSync.Status s = laptop.round();
         assertNull(s.error());
-        assertEquals(Cloud.VaultState.OPEN, s.vault());
+        assertEquals(CloudSync.VaultState.OPEN, s.vault());
         assertFalse(anyUnder(CloudNames.OLD_VAULT), "nothing left under the old names: " + cloud.files.keySet());
         assertFalse(cloud.dirs.contains(CloudNames.OLD_VAULT));
         Map<String, byte[]> now = opened(Vault.ROOT, made.vk(), false);
@@ -170,12 +174,12 @@ class VaultNamesTest {
         Map<String, byte[]> moved = new HashMap<>(cloud.files);
         s = desk.round();
         assertNull(s.error());
-        assertEquals(Cloud.VaultState.OPEN, s.vault(), "the other computer opens it under the new names");
+        assertEquals(CloudSync.VaultState.OPEN, s.vault(), "the other computer opens it under the new names");
         assertEquals("DARK", desk.get("ui.theme"));
         assertEquals("{\"de\":\"portátil\"}\n", desk.read("texts/" + LAPTOP + "/" + TEXT));
         List<String> wrote = cloud.files.keySet().stream().filter(p -> !java.util.Arrays.equals(cloud.files.get(p), moved.get(p))).toList();
         assertEquals(List.of(), wrote, "and nothing goes up again: what it sees is what it sent");
-        assertEquals(Cloud.VaultState.OPEN, third.round().vault(), "the computer without the key finds it under the new names, where the account opens it");
+        assertEquals(CloudSync.VaultState.OPEN, third.round().vault(), "the computer without the key finds it under the new names, where the account opens it");
     }
 
     @Test
@@ -186,22 +190,22 @@ class VaultNamesTest {
         cloud.failOnce.add(drops); // the network drops during the copies
         laptop.set("ui.theme", "LIGHT");
 
-        Cloud.Status s = laptop.round();
+        CloudSync.Status s = laptop.round();
         assertNotNull(s.error(), "told");
-        assertEquals(Cloud.VaultState.OPEN, s.vault(), "and still open, under the old names");
+        assertEquals(CloudSync.VaultState.OPEN, s.vault(), "and still open, under the old names");
         assertTrue(cloud.files.containsKey(CloudNames.OLD_INFO), "the old names are still the vault's");
         assertFalse(cloud.files.containsKey(Vault.INFO));
         assertTrue(cloud.files.containsKey(settings), "halfway: some files copied already");
         cloud.failOnce.add(drops); // and again during the other computer's
         s = desk.round();
-        assertEquals(Cloud.VaultState.OPEN, s.vault(), "another computer opens it halfway too");
+        assertEquals(CloudSync.VaultState.OPEN, s.vault(), "another computer opens it halfway too");
         assertEquals("LIGHT", desk.get("ui.theme"), "and what changed halfway comes through");
         assertFalse(cloud.files.containsKey(Vault.INFO));
 
         cloud.failDeleteOnce.add("Unichat/Bóveda/Ajustes/unichat-ai.json"); // cut short again, after the switch
         s = laptop.round();
         assertNotNull(s.error());
-        assertEquals(Cloud.VaultState.OPEN, s.vault());
+        assertEquals(CloudSync.VaultState.OPEN, s.vault());
         assertTrue(cloud.files.containsKey(Vault.INFO), "switched");
         assertFalse(cloud.files.containsKey(CloudNames.OLD_INFO), "the old names never open again");
         assertTrue(cloud.files.containsKey("Unichat/Bóveda/Ajustes/unichat-ai.json"), "one old file left behind");
@@ -209,7 +213,7 @@ class VaultNamesTest {
 
         s = desk.round();
         assertNull(s.error());
-        assertEquals(Cloud.VaultState.OPEN, s.vault(), "it opens with leftovers under the old names");
+        assertEquals(CloudSync.VaultState.OPEN, s.vault(), "it opens with leftovers under the old names");
         assertFalse(anyUnder(CloudNames.OLD_VAULT), "and finishes them: " + cloud.files.keySet());
         assertEquals(held.keySet(), opened(Vault.ROOT, made.vk(), false).keySet(), "nothing lost");
         assertNull(laptop.round().error());
@@ -221,8 +225,8 @@ class VaultNamesTest {
     void aFileThatDoesntOpenIsLeftUnderItsOldName() throws Exception {
         anOldVault();
         cloud.put("Unichat/Bóveda/Ajustes/unichat-pinned.json", "dañado".getBytes(StandardCharsets.UTF_8));
-        Cloud.Status s = laptop.round();
-        assertEquals(Cloud.VaultState.OPEN, s.vault());
+        CloudSync.Status s = laptop.round();
+        assertEquals(CloudSync.VaultState.OPEN, s.vault());
         assertTrue(cloud.files.containsKey(Vault.INFO), "the rest moved");
         assertTrue(cloud.files.containsKey("Unichat/Bóveda/Ajustes/unichat-pinned.json"), "never deleted: it may be the only copy");
         assertFalse(cloud.files.containsKey(CloudNames.OLD_INFO));
@@ -237,7 +241,7 @@ class VaultNamesTest {
         desk.round();
         assertFalse(cloud.files.containsKey(Vault.INFO));
         cloud.failDeleteOnce.add("Unichat/Bóveda/Textos/" + DESK + "/index.json"); // after the old settings went
-        Cloud.Status s = laptop.round();
+        CloudSync.Status s = laptop.round();
         assertNotNull(s.error());
         assertTrue(cloud.files.containsKey(Vault.INFO), "switched");
         assertEquals("SYSTEM", laptop.get("ui.theme"), "it took the other computer's change, never sending its own older one");
@@ -255,7 +259,7 @@ class VaultNamesTest {
         CountDownLatch go = new CountDownLatch(1);
         cloud.arrived.put(CloudNames.OLD_INFO, read);
         cloud.holdReadOnce.put(CloudNames.OLD_INFO, go); // the job's first look at the vault, under the old names
-        CompletableFuture<Cloud.KeyChanged> job = CompletableFuture.supplyAsync(() -> {
+        CompletableFuture<CloudSync.KeyChanged> job = CompletableFuture.supplyAsync(() -> {
             try {
                 return desk.as(() -> desk.cloud.vault().removeAndChangeKey(LAPTOP, java.util.Set.of(DESK)));
             } catch (Exception e) {
@@ -269,8 +273,8 @@ class VaultNamesTest {
         assertEquals(made.info().generation() + 1, Present.of(Vault.info(dav())).generation(), "the key changed under the new names");
         assertFalse(Vault.computers(dav()).containsKey(LAPTOP), "and the computer removed there");
         assertFalse(anyUnder(CloudNames.OLD_VAULT), "nothing stranded under the old names: " + cloud.files.keySet());
-        assertEquals(Cloud.VaultState.OPEN, desk.round().vault());
-        assertEquals(Cloud.VaultState.REMOVED, laptop.round().vault());
+        assertEquals(CloudSync.VaultState.OPEN, desk.round().vault());
+        assertEquals(CloudSync.VaultState.REMOVED, laptop.round().vault());
     }
 
     @Test
@@ -306,7 +310,7 @@ class VaultNamesTest {
         };
         VaultNames.afterSwitch = () -> switched[0] = cloud.log.size();
         laptop.as(() -> {
-            Cloud.Status s = laptop.cloud.syncNow().get();
+            CloudSync.Status s = laptop.cloud.syncNow().get();
             alone.get().get(); // the texts alone, done with this computer's settings still in
             return CompletableFuture.completedFuture(s);
         });
@@ -341,7 +345,7 @@ class VaultNamesTest {
         assertTrue(Present.message(e).contains("próxima ronda"), Present.message(e));
         assertEquals(made.info().generation(), Present.of(Vault.info(new OldVault(dav()))).generation(), "the key unchanged");
         assertFalse(cloud.files.containsKey(Vault.INFO), "still under the old names, as it opens");
-        assertEquals(Cloud.VaultState.OPEN, desk.round().vault(), "the next round moves it");
+        assertEquals(CloudSync.VaultState.OPEN, desk.round().vault(), "the next round moves it");
         assertTrue(cloud.files.containsKey(Vault.INFO));
     }
 
@@ -349,12 +353,12 @@ class VaultNamesTest {
     void aComputerOpeningTheVaultUnderItsOldNamesMovesItAfter() throws Exception {
         anOldVault();
         VaultComputer third = new VaultComputer(cloud, dir, THIRD);
-        assertEquals(Cloud.VaultState.LOCKED, third.round().vault(), "under the old names the account's way in waits for the move");
+        assertEquals(CloudSync.VaultState.LOCKED, third.round().vault(), "under the old names the account's way in waits for the move");
         third.as(() -> third.cloud.vault().openVault(VaultView.Way.RECOVERY, code.shown().toCharArray()));
         assertTrue(cloud.files.containsKey(Vault.INFO), "opened, then moved in the same job");
         assertFalse(anyUnder(CloudNames.OLD_VAULT), cloud.files.keySet().toString());
         assertTrue(Vault.computers(dav()).containsKey(THIRD), "its way in under the new names");
-        assertEquals(Cloud.VaultState.OPEN, third.round().vault());
+        assertEquals(CloudSync.VaultState.OPEN, third.round().vault());
         assertEquals("DARK", third.get("ui.theme"));
     }
 
@@ -363,7 +367,7 @@ class VaultNamesTest {
         anOldVault();
         cloud.failOnce.add("Unichat/Vault/Texts/" + DESK + "/index.json"); // a move would fail now
         VaultView view = desk.as(() -> desk.cloud.vault().vaultView());
-        assertEquals(Cloud.VaultState.OPEN, view.state(), "it reads the vault where it is");
+        assertEquals(CloudSync.VaultState.OPEN, view.state(), "it reads the vault where it is");
         assertFalse(cloud.files.containsKey(Vault.INFO), "and moves nothing");
         assertFalse(anyUnder(Vault.ROOT), cloud.files.keySet().toString());
         desk.as(() -> desk.cloud.vault().codeKept()); // nor does a job that changes no key or file refuse
@@ -383,8 +387,8 @@ class VaultNamesTest {
         switchedWithTheOldSlotsLeft();
         desk.as(() -> desk.cloud.vault().rotateKey());
         desk.round(); // finishes what the move left
-        assertEquals(Cloud.VaultState.OPEN, desk.round().vault(), "its old slot never went back over the new one");
-        assertEquals(Cloud.VaultState.OPEN, laptop.round().vault());
+        assertEquals(CloudSync.VaultState.OPEN, desk.round().vault(), "its old slot never went back over the new one");
+        assertEquals(CloudSync.VaultState.OPEN, laptop.round().vault());
         assertEquals(made.info().generation() + 1, Present.of(Vault.info(dav())).generation());
         assertFalse(anyUnder(CloudNames.OLD_SLOTS));
     }
@@ -398,7 +402,7 @@ class VaultNamesTest {
         assertEquals(1, Vault.slots(dav()).stream().filter(slot -> slot.method() == VaultSlot.Method.RECOVERY).count(),
             "the old recovery code never comes back");
         assertFalse(Vault.computers(dav()).containsKey(LAPTOP), "nor the computer removed");
-        assertEquals(Cloud.VaultState.REMOVED, laptop.round().vault());
+        assertEquals(CloudSync.VaultState.REMOVED, laptop.round().vault());
     }
 
     @Test
@@ -423,10 +427,10 @@ class VaultNamesTest {
     void aFileThatNeverOpensIsLookedAtOnce() throws Exception {
         anOldVault();
         cloud.put("Unichat/Bóveda/Ajustes/unichat-pinned.json", "dañado".getBytes(StandardCharsets.UTF_8));
-        assertEquals(Cloud.VaultState.OPEN, laptop.round().vault());
+        assertEquals(CloudSync.VaultState.OPEN, laptop.round().vault());
         assertTrue(cloud.files.containsKey("Unichat/Bóveda/Ajustes/unichat-pinned.json"), "left under its old name");
         int asked = cloud.asked.size();
-        assertEquals(Cloud.VaultState.OPEN, laptop.round().vault());
+        assertEquals(CloudSync.VaultState.OPEN, laptop.round().vault());
         assertEquals(List.of(), cloud.asked.subList(asked, cloud.asked.size()).stream()
             .filter(a -> a.contains(CloudNames.OLD_VAULT + "/") && !a.equals("PROPFIND Unichat/Bóveda/Ajustes/unichat-pinned.json")).toList(),
             "the next round doesn't walk what's left again: only that file's stamp is asked");

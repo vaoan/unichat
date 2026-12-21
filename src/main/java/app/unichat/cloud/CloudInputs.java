@@ -1,5 +1,7 @@
 package app.unichat.cloud;
 
+import app.unichat.api.Computer;
+
 import app.unichat.support.SharedSession;
 
 import java.nio.file.Path;

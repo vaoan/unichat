@@ -1,5 +1,9 @@
 package app.unichat.cloud;
 
+import app.unichat.api.CloudSync;
+
+import app.unichat.api.VaultView;
+
 import app.unichat.settings.Settings;
 import app.unichat.support.I18n;
 import org.jspecify.annotations.Nullable;
@@ -39,7 +43,7 @@ final class VaultActions {
 
     /** What the page shows, as {@code round} found the vault here. */
     static VaultView view(Storage dav, VaultParts.Round round) throws IOException {
-        if (round.state() == Cloud.VaultState.NONE) return VaultView.NONE;
+        if (round.state() == CloudSync.VaultState.NONE) return VaultView.NONE;
         Vault.Info info = Vault.info(dav);
         if (info == null) return new VaultView(round.state(), Set.of(), List.of(), false);
         Set<VaultView.Way> ways = EnumSet.noneOf(VaultView.Way.class);
@@ -51,7 +55,7 @@ final class VaultActions {
             for (VaultSlot slot : Vault.slots(dav)) {
                 if (slot.method() != VaultSlot.Method.COMPUTER) {
                     // A change nobody vouches for leaves the ways in from before it as the ones that open the vault.
-                    if (slot.generation() == info.generation() || round.state() == Cloud.VaultState.UNRECOGNIZED) {
+                    if (slot.generation() == info.generation() || round.state() == CloudSync.VaultState.UNRECOGNIZED) {
                         ways.add(VaultView.Way.valueOf(slot.method().name()));
                     }
                 } else if (vk != null) {
@@ -92,7 +96,7 @@ final class VaultActions {
      * own slot opens, so a generation raised by hand locks no one out and a way in put back from before a real change
      * never hands anyone the old key.
      */
-    static void open(Storage dav, VaultView.Way way, char[] secret, Cloud.VaultState here) throws IOException {
+    static void open(Storage dav, VaultView.Way way, char[] secret, CloudSync.VaultState here) throws IOException {
         Vault.Info info = Vault.info(dav);
         if (info == null) throw new IOException(I18n.t("cloud.error.noVault"));
         byte[] vk = null;
@@ -102,7 +106,7 @@ final class VaultActions {
             if (slot.generation() < info.generation()) older.add(slot);
             else if (slot.generation() == info.generation() && vk == null) vk = unwrap(slot, way, secret);
         }
-        if (vk == null && here == Cloud.VaultState.UNRECOGNIZED) vk = heldBefore(dav, info, older, way, secret);
+        if (vk == null && here == CloudSync.VaultState.UNRECOGNIZED) vk = heldBefore(dav, info, older, way, secret);
         if (vk == null) throw new WrongSecret();
         try {
             join(dav, info, vk);

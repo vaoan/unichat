@@ -1,5 +1,9 @@
 package app.unichat.cloud;
 
+import app.unichat.api.CloudSync;
+
+import app.unichat.api.VaultView;
+
 import app.unichat.Present;
 import app.unichat.settings.Settings;
 import java.io.IOException;
@@ -82,10 +86,10 @@ class CloudVaultJobsTest {
         CompletableFuture<?>[] round = {null};
         CountDownLatch release = roundInMedia(desk, round);
         VaultView view = desk.cloud.vault().vaultView().get();
-        assertEquals(Cloud.VaultState.NONE, view.state());
+        assertEquals(CloudSync.VaultState.NONE, view.state());
         assertFalse(round[0].isDone(), "the round still held in its media");
         release.countDown();
-        assertNull(((Cloud.Status) round[0].get()).error());
+        assertNull(((CloudSync.Status) round[0].get()).error());
     }
 
     @Test
@@ -107,9 +111,9 @@ class CloudVaultJobsTest {
         CountDownLatch release = roundInMedia(desk, round);
         desk.cloud.vault().createVault().get();
         release.countDown();
-        Cloud.Status s = (Cloud.Status) round[0].get();
-        assertEquals(Cloud.VaultState.OPEN, s.vault(), "the round read the vault before it was made; the state told is today's");
-        assertEquals(Cloud.VaultState.OPEN, desk.cloud.vaultState());
+        CloudSync.Status s = (CloudSync.Status) round[0].get();
+        assertEquals(CloudSync.VaultState.OPEN, s.vault(), "the round read the vault before it was made; the state told is today's");
+        assertEquals(CloudSync.VaultState.OPEN, desk.cloud.vaultState());
     }
 
     @Test
@@ -119,14 +123,14 @@ class CloudVaultJobsTest {
         CountDownLatch inMedia = new CountDownLatch(1);
         CountDownLatch letSettingsGo = holdPut(CloudAccount.SETTINGS_FILE, inVaultPart);
         CountDownLatch letMediaGo = holdPut(PHOTO, inMedia);
-        CompletableFuture<Cloud.Status> round = desk.cloud.syncNow();
+        CompletableFuture<CloudSync.Status> round = desk.cloud.syncNow();
         inVaultPart.await();
         int before = account.log.size();
         CompletableFuture<VaultView> view = desk.cloud.vault().vaultView();
         while (!desk.cloud.vaultJobWaiting() && !view.isDone()) Thread.onSpinWait(); // asked, and either held or (wrongly) run
         assertFalse(view.isDone(), "the view waited for the round's vault part");
         letSettingsGo.countDown();
-        assertEquals(Cloud.VaultState.NONE, view.get().state());
+        assertEquals(CloudSync.VaultState.NONE, view.get().state());
         assertFalse(round.isDone(), "the view came before the media ended");
         List<String> log = List.copyOf(account.log);
         int viewRead = log.subList(before, log.size()).indexOf("GET " + Vault.INFO) + before;
@@ -140,13 +144,13 @@ class CloudVaultJobsTest {
     }
 
     /** A round held on its first photo; once let go, it holds on the second, its progress told for it in between. */
-    private CompletableFuture<Cloud.Status> roundHeldOnTwoPhotos(VaultComputer desk, CountDownLatch[] second) throws InterruptedException, IOException {
+    private CompletableFuture<CloudSync.Status> roundHeldOnTwoPhotos(VaultComputer desk, CountDownLatch[] second) throws InterruptedException, IOException {
         desk.write("Ana/b.jpg", "otra foto");
         CountDownLatch atFirst = new CountDownLatch(1);
         CountDownLatch atSecond = new CountDownLatch(1);
         CountDownLatch first = holdPut(PHOTO, atFirst);
         second[0] = holdPut(CloudAccount.MEDIA + "/Ana/b.jpg", atSecond);
-        CompletableFuture<Cloud.Status> round = desk.cloud.syncNow();
+        CompletableFuture<CloudSync.Status> round = desk.cloud.syncNow();
         atFirst.await();
         second[1] = atSecond;
         second[2] = first;
@@ -160,7 +164,7 @@ class CloudVaultJobsTest {
         CountDownLatch release = roundInMedia(desk, round);
         desk.cloud.vault().createVault().get();
         desk.cloud.vault().vaultView().get();
-        assertEquals(Cloud.VaultState.OPEN, desk.cloud.status().vault(), "the page reads the status: never the state from before the job");
+        assertEquals(CloudSync.VaultState.OPEN, desk.cloud.status().vault(), "the page reads the status: never the state from before the job");
         release.countDown();
         round[0].get();
     }
@@ -169,15 +173,15 @@ class CloudVaultJobsTest {
     void theRoundsProgressNeverTellsTheStateFromBeforeAJob() throws Exception {
         VaultComputer desk = desk();
         CountDownLatch[] holds = new CountDownLatch[3];
-        CompletableFuture<Cloud.Status> round = roundHeldOnTwoPhotos(desk, holds);
+        CompletableFuture<CloudSync.Status> round = roundHeldOnTwoPhotos(desk, holds);
         desk.cloud.vault().createVault().get();
         desk.cloud.textsNow().get(); // reads the vault's state (open now) and tells no status of its own
         holds[2].countDown();
         holds[1].await(); // the second photo's upload told before it went
-        assertEquals(Cloud.Step.UPLOADING, Present.of(desk.cloud.status().now()).step(), "mid-round");
-        assertEquals(Cloud.VaultState.OPEN, desk.cloud.status().vault(), "each progress tick says the state last read, never the round's first");
+        assertEquals(CloudSync.Step.UPLOADING, Present.of(desk.cloud.status().now()).step(), "mid-round");
+        assertEquals(CloudSync.VaultState.OPEN, desk.cloud.status().vault(), "each progress tick says the state last read, never the round's first");
         holds[0].countDown();
-        assertEquals(Cloud.VaultState.OPEN, round.get().vault());
+        assertEquals(CloudSync.VaultState.OPEN, round.get().vault());
     }
 
     @Test
@@ -189,7 +193,7 @@ class CloudVaultJobsTest {
         desk.cloud.vault().vaultView().get(); // as the page does after making it
         account.failReadOnce.add(Vault.INFO); // the round's look again after media fails
         release.countDown();
-        assertEquals(Cloud.VaultState.OPEN, ((Cloud.Status) round[0].get()).vault(), "the state last read, not the one from before the vault");
+        assertEquals(CloudSync.VaultState.OPEN, ((CloudSync.Status) round[0].get()).vault(), "the state last read, not the one from before the vault");
         assertFalse(account.failReadOnce.contains(Vault.INFO), "the look again was asked, and failed");
     }
 
@@ -198,7 +202,7 @@ class CloudVaultJobsTest {
         VaultComputer desk = desk();
         CountDownLatch inVaultPart = new CountDownLatch(1);
         CountDownLatch letGo = holdPut(CloudAccount.SETTINGS_FILE, inVaultPart);
-        CompletableFuture<Cloud.Status> round = desk.cloud.syncNow();
+        CompletableFuture<CloudSync.Status> round = desk.cloud.syncNow();
         inVaultPart.await();
         CompletableFuture<@org.jspecify.annotations.Nullable Void> made = desk.cloud.vault().createVault();
         while (!desk.cloud.vaultJobWaiting() && !made.isDone()) Thread.onSpinWait();
@@ -227,7 +231,7 @@ class CloudVaultJobsTest {
         desk.cloud.vault().vaultView().get();
         assertTrue(round[0].isDone());
         assertNull(desk.cloud.status().now(), "the round's end stays told: no \"uploading\" left from its middle");
-        assertEquals(Cloud.VaultState.OPEN, desk.cloud.status().vault());
+        assertEquals(CloudSync.VaultState.OPEN, desk.cloud.status().vault());
     }
 
     @Test
@@ -235,12 +239,23 @@ class CloudVaultJobsTest {
         VaultComputer desk = desk();
         desk.cloud.vault().createVault().get();
         account.put(Vault.ROOT + "/Settings/unichat-transcripts.json", "dañado".getBytes(java.nio.charset.StandardCharsets.UTF_8));
-        Cloud.Status s = desk.cloud.syncNow().get();
-        assertEquals(Cloud.VaultState.OPEN, s.vault());
+        CloudSync.Status s = desk.cloud.syncNow().get();
+        assertEquals(CloudSync.VaultState.OPEN, s.vault());
         assertNotNull(s.vaultNotice(), "the damaged part said");
         desk.cloud.vault().forgetHere().get();
         desk.cloud.vault().vaultView().get(); // reads it locked here now
-        assertEquals(Cloud.VaultState.LOCKED, desk.cloud.status().vault());
+        assertEquals(CloudSync.VaultState.LOCKED, desk.cloud.status().vault());
         assertNull(desk.cloud.status().vaultNotice(), "what the open vault left is no longer what the page shows");
+    }
+
+    @Test
+    void aRecoveryCodeIsCheckedGroupByGroup() throws Exception {
+        app.unichat.api.VaultControl vault = desk().cloud.vault();
+        String code = RecoveryCode.random().shown();
+        assertEquals(8, vault.codeGroups());
+        assertTrue(vault.codeMatches(code, 3, code.split("-")[2].toLowerCase(java.util.Locale.ROOT)), "typed in small letters too");
+        assertFalse(vault.codeMatches(code, 3, code.split("-")[1]));
+        assertFalse(vault.codeMatches(code, 9, code.split("-")[1]));
+        assertFalse(vault.codeMatches(code, 1, null));
     }
 }

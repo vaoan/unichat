@@ -1,5 +1,7 @@
 package app.unichat.cloud;
 
+import app.unichat.api.CloudSync;
+
 import app.unichat.settings.Settings;
 import app.unichat.support.SafeFile;
 import app.unichat.support.SharedSession;
@@ -30,7 +32,7 @@ import java.util.regex.Pattern;
 /**
  * The vault's {@code sessions} part: the login values of the cookie and token networks on each of the person's computers
  * ({@link SharedSession}), so another computer of theirs signs in by itself. Only ever sealed: it is one of
- * {@link VaultParts}' parts, synced only in an open round, and never plain ({@link Cloud.Part#plain}). Merged by key in
+ * {@link VaultParts}' parts, synced only in an open round, and never plain ({@link CloudSync.Part#plain}). Merged by key in
  * one total order ({@link #merge}); a removal is an entry of its own ({@code gone}), so a computer still signed in never brings
  * it back ({@link #BURIED}). What this computer holds of it is kept in {@code stored}, owner-only. Its values are live
  * secrets: none of them is ever logged, thrown or shown.
@@ -70,7 +72,7 @@ final class SessionsPart {
         this.stored = stored;
         this.read = read;
         this.arrived = arrived;
-        this.part = SyncedPart.merged(Cloud.Part.SESSIONS.path(), "sessions", this::local, this::adopt);
+        this.part = SyncedPart.merged(CloudSync.Part.SESSIONS.path(), "sessions", this::local, this::adopt);
     }
 
     SyncedPart part() { return part; }

@@ -1,6 +1,6 @@
 package app.unichat.ui.settings;
 
-import app.unichat.cloud.RecoveryCheck;
+import app.unichat.api.VaultControl;
 import app.unichat.support.I18n;
 import app.unichat.support.SafeFile;
 import app.unichat.ui.Labels;
@@ -65,6 +65,7 @@ final class RecoveryCodeSheet extends VBox {
 
     private static final SecureRandom RANDOM = new SecureRandom();
 
+    private final VaultControl vault;
     private final String code;
     private final int[] asked = new int[2];
     private final Label said = Labels.help("");
@@ -75,14 +76,15 @@ final class RecoveryCodeSheet extends VBox {
      * @param kept the person typed back the groups asked
      * @param cancelled they stopped before: the code may not be kept
      */
-    RecoveryCodeSheet(String code, Runnable kept, Runnable cancelled) {
+    RecoveryCodeSheet(VaultControl vault, String code, Runnable kept, Runnable cancelled) {
+        this.vault = vault;
         this.code = code;
         this.kept = kept;
         this.cancelled = cancelled;
         getStyleClass().add("recovery-code-sheet");
-        asked[0] = 1 + RANDOM.nextInt(RecoveryCheck.GROUPS);
+        asked[0] = 1 + RANDOM.nextInt(vault.codeGroups());
         do {
-            asked[1] = 1 + RANDOM.nextInt(RecoveryCheck.GROUPS);
+            asked[1] = 1 + RANDOM.nextInt(vault.codeGroups());
         } while (asked[1] == asked[0]);
         java.util.Arrays.sort(asked);
         Nodes.show(said, false);
@@ -144,7 +146,7 @@ final class RecoveryCodeSheet extends VBox {
         check.getStyleClass().add("primary-button");
         check.setDefaultButton(true);
         check.setOnAction(e -> {
-            if (RecoveryCheck.matches(code, asked[0], first.getText()) && RecoveryCheck.matches(code, asked[1], second.getText())) {
+            if (vault.codeMatches(code, asked[0], first.getText()) && vault.codeMatches(code, asked[1], second.getText())) {
                 forgetCopy();
                 kept.run();
             } else {

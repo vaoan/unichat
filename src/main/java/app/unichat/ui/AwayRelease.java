@@ -1,5 +1,7 @@
 package app.unichat.ui;
 
+import app.unichat.api.CloudSync;
+
 import app.unichat.support.I18n;
 import app.unichat.ui.media.Pictures;
 import javafx.animation.PauseTransition;
@@ -36,7 +38,7 @@ public final class AwayRelease {
     /** The chat that was open when the view was let go, opened again in the next one. */
     private @Nullable String chatLetGo;
     /** What the cloud said last: a view built again shows it on its gear at once, not at the next change. */
-    private app.unichat.cloud.Cloud.@Nullable Status cloud;
+    private CloudSync.@Nullable Status cloud;
     /** What waits for the view being built again (a notification's chat). */
     private final List<Consumer<MainView>> waiting = new ArrayList<>();
     /** Changes with each session and each build asked for, so a build that comes late can tell it isn't wanted. */
@@ -142,7 +144,7 @@ public final class AwayRelease {
     }
 
     /** What the cloud is doing, for the view's gear: now if there's one, and on each built again. UI thread. */
-    public void cloudChanged(app.unichat.cloud.Cloud.Status s) {
+    public void cloudChanged(CloudSync.Status s) {
         cloud = s;
         MainView v = view;
         if (v != null) v.cloudChanged(s);
@@ -162,7 +164,7 @@ public final class AwayRelease {
         view = v;
         scene.setRoot(v);
         Theme.applyAll();
-        app.unichat.cloud.Cloud.Status c = cloud;
+        CloudSync.Status c = cloud;
         if (c != null) v.cloudChanged(c);
         if (chat != null) v.openChatId(chat);
         List<Consumer<MainView>> then = List.copyOf(waiting);

@@ -1,6 +1,7 @@
 package app.unichat.ui;
 
-import app.unichat.cloud.Cloud;
+import app.unichat.api.CloudSync;
+
 import org.junit.jupiter.api.Test;
 
 import java.util.ArrayList;
@@ -14,14 +15,14 @@ import static org.junit.jupiter.api.Assertions.assertSame;
 class CloudShownTest {
     @Test
     void theLatestStatusIsShownThoughTheOlderOnesPostingRunsLast() {
-        Cloud.Status older = new Cloud.Status(true, null, null, 1, 5);
-        Cloud.Status newer = new Cloud.Status(true, null, null, 2, 4);
-        AtomicReference<Cloud.Status> status = new AtomicReference<>(older);
+        CloudSync.Status older = new CloudSync.Status(true, null, null, 1, 5);
+        CloudSync.Status newer = new CloudSync.Status(true, null, null, 2, 4);
+        AtomicReference<CloudSync.Status> status = new AtomicReference<>(older);
         // both threads held: what's posted waits
         List<Runnable> awt = new ArrayList<>();
         List<Runnable> fx = new ArrayList<>();
-        AtomicReference<Cloud.Status> onTray = new AtomicReference<>();
-        AtomicReference<Cloud.Status> onGear = new AtomicReference<>();
+        AtomicReference<CloudSync.Status> onTray = new AtomicReference<>();
+        AtomicReference<CloudSync.Status> onGear = new AtomicReference<>();
         CloudShown shown = new CloudShown(status::get, onTray::set, awt::add, onGear::set, fx::add);
         shown.run(); // a vault job told the older one
         status.set(newer);

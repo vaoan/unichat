@@ -1,10 +1,8 @@
 package app.unichat.ui.settings;
 
-import app.unichat.cloud.Cloud;
-import app.unichat.cloud.CloudAccount;
-import app.unichat.cloud.CloudAccount.Service;
-import app.unichat.cloud.DropboxLogin;
-import app.unichat.cloud.PCloudLogin;
+import app.unichat.api.CloudAccounts;
+import app.unichat.api.CloudService;
+import app.unichat.api.Core;
 import app.unichat.settings.Settings;
 import app.unichat.support.Errors;
 import app.unichat.support.I18n;
@@ -19,9 +17,9 @@ import javafx.scene.control.PasswordField;
 import javafx.scene.control.TextField;
 import javafx.scene.layout.FlowPane;
 import javafx.scene.layout.VBox;
-import org.jspecify.annotations.Nullable;
 
 import java.util.List;
+import java.util.concurrent.CompletableFuture;
 import java.util.function.Consumer;
 
 import static app.unichat.ui.settings.SettingsForm.actions;
@@ -42,32 +40,31 @@ final class CloudConnectForm {
      * and said, then {@code connected} runs (on the FX thread).
      */
     static Node build(Consumer<String> toast, Runnable connected) {
-        Service[] chosen = {Service.PCLOUD};
+        CloudService[] chosen = {CloudService.PCLOUD};
         Label status = Labels.help("");
         Nodes.show(status, false);
-        Consumer<CloudAccount> tryIt = a -> {
+        Consumer<CloudAccounts.Connected> done = ok -> {
+            toast.accept(I18n.t("settings.cloud.connected", I18n.t("settings.cloud.service." + ok.service().name())));
+            connected.run();
+        };
+        Consumer<CompletableFuture<CloudAccounts.Connected>> tried = c -> {
             say(status, I18n.t("settings.cloud.trying"));
-            var _ = Cloud.verify(a).whenComplete((ok, err) -> Platform.runLater(() -> {
-                if (err != null) {
-                    say(status, I18n.t("settings.cloud.failed", Errors.message(Errors.unwrap(err))));
-                    return;
-                }
-                ok.save();
-                toast.accept(I18n.t("settings.cloud.connected", I18n.t("settings.cloud.service." + ok.service().name())));
-                connected.run();
+            var _ = c.whenComplete((ok, err) -> Platform.runLater(() -> {
+                if (err != null) say(status, I18n.t("settings.cloud.failed", Errors.message(Errors.unwrap(err))));
+                else done.accept(ok);
             }));
         };
-        Node pcloud = signInForm(PCLOUD, status, tryIt);
-        Node dropbox = signInForm(DROPBOX, status, tryIt);
-        Node dav = davForm(chosen, status, tryIt);
-        Node services = chips(I18n.t("settings.cloud.service"), List.of(Service.values()),
-                s -> I18n.t("settings.cloud.service." + s.name()), Service.PCLOUD, s -> {
+        Node pcloud = signInForm(PCLOUD, status, done);
+        Node dropbox = signInForm(DROPBOX, status, done);
+        Node dav = davForm(chosen, status, tried);
+        Node services = chips(I18n.t("settings.cloud.service"), List.of(CloudService.values()),
+                s -> I18n.t("settings.cloud.service." + s.name()), CloudService.PCLOUD, s -> {
                     chosen[0] = s;
-                    Nodes.show(pcloud, s == Service.PCLOUD);
-                    Nodes.show(dropbox, s == Service.DROPBOX);
-                    Nodes.show(dav, s == Service.ICEDRIVE || s == Service.OTHER);
+                    Nodes.show(pcloud, s == CloudService.PCLOUD);
+                    Nodes.show(dropbox, s == CloudService.DROPBOX);
+                    Nodes.show(dav, s == CloudService.ICEDRIVE || s == CloudService.OTHER);
                     if (dav.lookup(".cloud-url") instanceof TextField url) {
-                        url.setDisable(s != Service.OTHER);
+                        url.setDisable(s != CloudService.OTHER);
                         url.setText(s.url == null ? "" : s.url);
                     }
                     if (dav.lookup(".cloud-secret-help") instanceof Label help) help.setText(I18n.t("settings.cloud.secretHelp." + s.name()));
@@ -85,28 +82,23 @@ final class CloudConnectForm {
      * A service signed in to through the browser: its app's key (until Unichat's own is set), the page where the person
      * gets one (null: only said in the help), and how to start.
      */
-    private record SignIn(Service service, String keySetting, java.util.function.Supplier<String> key, @Nullable String keyPage, Start start) {}
+    private record SignIn(CloudService service, String keySetting) {}
 
-    @FunctionalInterface
-    private interface Start {
-        java.util.concurrent.CompletableFuture<CloudAccount> start(String key, Consumer<java.net.URI> browser) throws java.io.IOException;
-    }
-
-    private static final SignIn PCLOUD = new SignIn(Service.PCLOUD, "cloud.pcloudClientId", PCloudLogin::clientId, null, PCloudLogin::start);
-    private static final SignIn DROPBOX = new SignIn(Service.DROPBOX, "cloud.dropboxAppKey", DropboxLogin::appKey, DropboxLogin.APPS,
-            DropboxLogin::start);
+    private static final SignIn PCLOUD = new SignIn(CloudService.PCLOUD, "cloud.pcloudClientId");
+    private static final SignIn DROPBOX = new SignIn(CloudService.DROPBOX, "cloud.dropboxAppKey");
 
     /**
      * "Conectar con …": the browser opens the service's page; "Cancelar" while it waits there. Without the app's key it
      * opens the page where the person gets one instead, and says so.
      */
-    private static Node signInForm(SignIn how, Label status, Consumer<CloudAccount> tryIt) {
+    private static Node signInForm(SignIn how, Label status, Consumer<CloudAccounts.Connected> done) {
+        CloudAccounts accounts = Core.cloudAccounts();
         String name = how.service().name();
         TextField key = new TextField(Settings.get().getString(how.keySetting(), ""));
         key.setAccessibleText(I18n.t("settings.cloud.appKey." + name));
-        String redirect = how.service() == Service.DROPBOX ? DropboxLogin.REDIRECT : PCloudLogin.REDIRECT;
+        String redirect = accounts.redirect(how.service());
         Node keyRow = stacked(I18n.t("settings.cloud.appKey." + name), I18n.t("settings.cloud.appKeyHelp." + name, redirect), key);
-        Nodes.show(keyRow, how.key().get().isEmpty() || !Settings.get().getString(how.keySetting(), "").isEmpty());
+        Nodes.show(keyRow, accounts.appKey(how.service()).isEmpty() || !Settings.get().getString(how.keySetting(), "").isEmpty());
         Button connect = new Button(I18n.t("settings.cloud.connectWith", I18n.t("settings.cloud.service." + name)));
         connect.getStyleClass().add("primary-button");
         Button cancel = new Button(I18n.t("folders.dialog.cancel"));
@@ -115,13 +107,16 @@ final class CloudConnectForm {
         java.util.concurrent.CompletableFuture<?>[] waiting = {null};
         connect.setOnAction(e -> {
             Settings.get().set(how.keySetting(), key.getText().isBlank() ? null : key.getText().strip());
-            if (how.key().get().isEmpty()) {
+            String appKey = accounts.appKey(how.service());
+            if (appKey.isEmpty()) {
                 say(status, I18n.t("settings.cloud.noAppKey." + name));
-                if (how.keyPage() != null) browser.accept(how.keyPage());
+                String keyPage = accounts.keyPage(how.service());
+                if (keyPage != null) browser.accept(keyPage);
                 return;
             }
             try {
-                var login = how.start().start(how.key().get(), uri -> browser.accept(uri.toString()));
+                var login = accounts.signIn(how.service(), appKey, uri -> browser.accept(uri.toString()),
+                        () -> Platform.runLater(() -> say(status, I18n.t("settings.cloud.trying"))));
                 waiting[0] = login;
                 connect.setDisable(true);
                 Nodes.show(cancel, true);
@@ -131,10 +126,10 @@ final class CloudConnectForm {
                     Nodes.show(cancel, false);
                     if (err instanceof java.util.concurrent.CancellationException) say(status, "");
                     else if (err != null) say(status, I18n.t("settings.cloud.failed", Errors.message(Errors.unwrap(err))));
-                    else tryIt.accept(a);
+                    else done.accept(a);
                 }));
             } catch (java.io.IOException ex) {
-                say(status, I18n.t("settings.cloud.portBusy", PCloudLogin.PORT));
+                say(status, I18n.t("settings.cloud.portBusy", accounts.port()));
             }
         });
         cancel.setOnAction(e -> {
@@ -158,7 +153,7 @@ final class CloudConnectForm {
     }
 
     /** Address, login and password or key for a WebDAV service; "Conectar" tries them. */
-    private static Node davForm(Service[] chosen, Label status, Consumer<CloudAccount> tryIt) {
+    private static Node davForm(CloudService[] chosen, Label status, Consumer<CompletableFuture<CloudAccounts.Connected>> tried) {
         TextField url = new TextField();
         url.getStyleClass().add("cloud-url");
         url.setPromptText("https://…");
@@ -170,12 +165,13 @@ final class CloudConnectForm {
         Button connect = new Button(I18n.t("settings.cloud.connect"));
         connect.getStyleClass().add("primary-button");
         connect.setOnAction(e -> {
-            CloudAccount a = new CloudAccount(chosen[0], url.getText().strip(), user.getText().strip(), secret.getText());
-            if (a.url().isEmpty() || a.user().isEmpty() || a.secret().isEmpty()) {
+            String at = url.getText().strip();
+            String who = user.getText().strip();
+            if (at.isEmpty() || who.isEmpty() || secret.getText().isEmpty()) {
                 say(status, I18n.t("settings.cloud.missing"));
                 return;
             }
-            tryIt.accept(a);
+            tried.accept(Core.cloudAccounts().connect(chosen[0], at, who, secret.getText()));
         });
         url.setAccessibleText(I18n.t("settings.cloud.url"));
         user.setAccessibleText(I18n.t("settings.cloud.user"));

@@ -1,5 +1,9 @@
 package app.unichat.cloud;
 
+import app.unichat.api.CloudSync;
+
+import app.unichat.api.VaultView;
+
 import app.unichat.Present;
 import app.unichat.settings.Settings;
 import com.fasterxml.jackson.databind.node.ObjectNode;
@@ -82,7 +86,7 @@ class VaultRotateTest {
         return new WebDav(cloud.url(), "u", "p");
     }
 
-    private Cloud.KeyChanged rotate(VaultComputer c) throws InterruptedException, ExecutionException {
+    private CloudSync.KeyChanged rotate(VaultComputer c) throws InterruptedException, ExecutionException {
         return c.as(c.cloud.vault()::rotateKey);
     }
 
@@ -121,7 +125,7 @@ class VaultRotateTest {
 
     @Test
     void anotherComputerGoesOnAfterTheKeyChanges() throws Exception {
-        Cloud.KeyChanged changed = rotate(desk);
+        CloudSync.KeyChanged changed = rotate(desk);
         assertNotNull(changed.code());
         assertEquals(1, Present.of(Vault.info(dav())).generation(), "the generation rises");
         assertEquals(1, slot(DESK).generation(), "the one that changed it took it at once");
@@ -130,9 +134,9 @@ class VaultRotateTest {
         assertEquals(0, slot(LAPTOP).generation());
 
         String laptopKey = laptop.get(VaultParts.KEY);
-        Cloud.Status s = laptop.round();
+        CloudSync.Status s = laptop.round();
         assertNull(s.error());
-        assertEquals(Cloud.VaultState.OPEN, s.vault(), "it goes on, never opened again by hand");
+        assertEquals(CloudSync.VaultState.OPEN, s.vault(), "it goes on, never opened again by hand");
         assertEquals(1, slot(LAPTOP).generation(), "its own slot taken to the new generation");
         assertFalse(slot(LAPTOP).params().has("next"), "and the offer gone");
         assertEquals(laptopKey, laptop.get(VaultParts.KEY), "its own key unchanged");
@@ -163,8 +167,8 @@ class VaultRotateTest {
 
         Map<String, byte[]> before = new HashMap<>(cloud.files);
         int puts = cloud.puts.get();
-        Cloud.Status s = laptop.write("texts/here/" + TEXT, "{}\n{\"más\":1}\n").set("ui.theme", "SEPIA").round();
-        assertEquals(Cloud.VaultState.REMOVED, s.vault());
+        CloudSync.Status s = laptop.write("texts/here/" + TEXT, "{}\n{\"más\":1}\n").set("ui.theme", "SEPIA").round();
+        assertEquals(CloudSync.VaultState.REMOVED, s.vault());
         assertEquals(puts, cloud.puts.get(), "it sends nothing");
         assertEquals(before.keySet(), cloud.files.keySet(), "and deletes nothing");
     }
@@ -176,7 +180,7 @@ class VaultRotateTest {
         for (var e : before.entrySet()) plainBefore.put(e.getKey(), VaultCrypto.open(made.vk(), e.getKey(), e.getValue()));
         assertFalse(before.isEmpty());
 
-        Cloud.KeyChanged changed = rotate(desk);
+        CloudSync.KeyChanged changed = rotate(desk);
         assertEquals(List.of(), changed.left(), "every file re-sealed");
         assertFalse(changed.resealFailed());
         byte[] vk = keyOf(desk);
@@ -198,16 +202,16 @@ class VaultRotateTest {
         assertNotNull(slotOrNull(DESK), "the other's stays");
         for (String k : new String[] {VaultParts.ID, VaultParts.KEY, VaultParts.PRIVATE, VaultPeers.KEY, VaultMove.MOVED_AT}) assertNull(laptop.get(k), k);
         assertEquals("true", laptop.get(VaultParts.DECLINED), "declining is left as it was");
-        assertEquals(Cloud.VaultState.DECLINED, laptop.round().vault(), "closed here, never removed: it can open again later");
+        assertEquals(CloudSync.VaultState.DECLINED, laptop.round().vault(), "closed here, never removed: it can open again later");
         laptop.set(VaultParts.DECLINED, null);
-        assertEquals(Cloud.VaultState.LOCKED, laptop.round().vault());
-        assertEquals(Cloud.VaultState.OPEN, desk.round().vault());
+        assertEquals(CloudSync.VaultState.LOCKED, laptop.round().vault());
+        assertEquals(CloudSync.VaultState.OPEN, desk.round().vault());
     }
 
     @Test
     void theWaysInWithASecretOfTheirOwnAreDroppedAndSaidSoAndTheCodeIsNew() throws Exception {
         Vault.addPassword(dav(), made.vk(), "una clave bien larga".toCharArray());
-        Cloud.KeyChanged changed = rotate(desk);
+        CloudSync.KeyChanged changed = rotate(desk);
         assertEquals(Set.of("PASSWORD"), changed.dropped(), "the password can't be wrapped again without it");
         assertFalse(changed.toString().contains(changed.code()), "nothing secret in its text form");
         List<VaultSlot> slots = Vault.slots(dav());
@@ -228,7 +232,7 @@ class VaultRotateTest {
             was.generation(), params, was.wrapped()).toJson());
         rotate(desk);
         assertFalse(slot(LAPTOP).params().has("next"), "someone who can write to the account never gets the new key");
-        assertEquals(Cloud.VaultState.REMOVED, laptop.round().vault());
+        assertEquals(CloudSync.VaultState.REMOVED, laptop.round().vault());
     }
 
     @Test
@@ -258,9 +262,9 @@ class VaultRotateTest {
         // A computer removed before the change still has the old key and the account.
         new SealedStorage(dav(), () -> made.vk().clone()).put(VaultParts.SECRETS_FILE,
             Bundle.of(OTHER, java.time.Instant.now().plusSeconds(60), Map.of("gif.giphy.key", "falsa"), null).toBytes());
-        Cloud.Status s = laptop.round();
+        CloudSync.Status s = laptop.round();
         assertNull(s.error(), "a part that doesn't open never stops the round");
-        assertEquals(new Cloud.Notice(List.of(Cloud.Part.SECRETS), List.of(), Map.of(), Map.of()), s.vaultNotice(), "said");
+        assertEquals(new CloudSync.Notice(List.of(CloudSync.Part.SECRETS), List.of(), Map.of(), Map.of()), s.vaultNotice(), "said");
         assertNull(desk.round().error());
         assertNotEquals(laptop.get("gif.giphy.key"), "falsa", "no computer of the vault takes it in");
         assertNotEquals(desk.get("gif.giphy.key"), "falsa");
@@ -288,7 +292,7 @@ class VaultRotateTest {
         cloud.dirs.add(folder);
         cloud.put(folder + "/index.json", "dañado".getBytes(StandardCharsets.UTF_8));
         int before = cloud.puts.get();
-        Cloud.Status s = desk.round();
+        CloudSync.Status s = desk.round();
         assertNull(s.error());
         assertEquals(Map.of(OTHER, ""), Present.of(s.vaultNotice()).textsDamaged(), "named: " + s.vaultNotice());
         assertArrayEquals("dañado".getBytes(StandardCharsets.UTF_8), cloud.files.get(folder + "/index.json"), "never written over");
@@ -320,7 +324,7 @@ class VaultRotateTest {
     @Test
     void aSlotGoneAndPutBackWithAnotherKeyIsRefused() throws Exception {
         goneAndPutBackWithAnotherKey();
-        Cloud.KeyChanged changed = rotate(desk);
+        CloudSync.KeyChanged changed = rotate(desk);
         assertEquals(Map.of(LAPTOP, "Portátil"), changed.refused(), "pinned as first seen, though its slot was gone a while");
         assertFalse(slot(LAPTOP).params().has("next"));
     }
@@ -346,7 +350,7 @@ class VaultRotateTest {
         desk.as(() -> desk.cloud.vault().removeComputer(LAPTOP));
         cloud.put(Vault.SLOTS + "/" + LAPTOP + ".json", laptopSlot.toJson()); // put back as it was, by whoever kept a copy
         assertNull(desk.round().error());
-        Cloud.KeyChanged changed = rotate(desk);
+        CloudSync.KeyChanged changed = rotate(desk);
         assertEquals(Map.of(LAPTOP, "Portátil"), changed.refused());
         assertFalse(slot(LAPTOP).params().has("next"));
     }
@@ -362,7 +366,7 @@ class VaultRotateTest {
     @Test
     void aKeyPutInByOneHoldingTheVaultKeyIsRefusedAndNamed() throws Exception {
         tamper(LAPTOP);
-        Cloud.KeyChanged changed = rotate(desk);
+        CloudSync.KeyChanged changed = rotate(desk);
         assertEquals(Map.of(LAPTOP, "Portátil"), changed.refused(), "its key isn't the one this computer saw: said, by name");
         assertFalse(slot(LAPTOP).params().has("next"), "the one who put it in is offered nothing");
     }
@@ -373,9 +377,9 @@ class VaultRotateTest {
         assertNull(laptop.round().error());
         assertArrayEquals(laptopWay.pair().getPublic().getEncoded(),
             Base64.getDecoder().decode(slot(LAPTOP).params().get("x25519").asText()), "its own key back in its slot");
-        Cloud.KeyChanged changed = rotate(desk);
+        CloudSync.KeyChanged changed = rotate(desk);
         assertEquals(Map.of(), changed.refused());
-        assertEquals(Cloud.VaultState.OPEN, laptop.round().vault());
+        assertEquals(CloudSync.VaultState.OPEN, laptop.round().vault());
         assertArrayEquals(keyOf(desk), keyOf(laptop));
     }
 
@@ -396,20 +400,20 @@ class VaultRotateTest {
         VaultNext.bind(params, made.vk(), made.info().id(), OTHER, lowOrder);
         cloud.put(Vault.SLOTS + "/" + OTHER + ".json", VaultSlot.wrap(made.info().id(), OTHER, VaultSlot.Method.COMPUTER, "Raro", 0,
             VaultCrypto.randomKey(), params, made.vk()).toJson());
-        Cloud.KeyChanged changed = rotate(desk);
+        CloudSync.KeyChanged changed = rotate(desk);
         assertEquals(Map.of(OTHER, "Raro"), changed.refused());
         assertEquals(1, Present.of(Vault.info(dav())).generation(), "the change went on for the others");
-        assertEquals(Cloud.VaultState.OPEN, laptop.round().vault());
+        assertEquals(CloudSync.VaultState.OPEN, laptop.round().vault());
     }
 
     @Test
     void aStrayEntryInTheVaultNeverHoldsTheChangeBack() throws Exception {
         cloud.filesAreNoFolders = true; // as Dropbox answers a listing of a file (path/not_folder)
         cloud.put(Vault.ROOT + "/raro", "x".getBytes(StandardCharsets.UTF_8));
-        Cloud.KeyChanged changed = rotate(desk);
+        CloudSync.KeyChanged changed = rotate(desk);
         assertTrue(changed.resealFailed(), "said");
-        Cloud.Status s = laptop.round();
-        assertEquals(Cloud.VaultState.OPEN, s.vault());
+        CloudSync.Status s = laptop.round();
+        assertEquals(CloudSync.VaultState.OPEN, s.vault());
         assertNull(s.error());
         assertEquals(1, slot(LAPTOP).generation(), "it took the new key all the same");
         assertNull(desk.round().error());
@@ -425,7 +429,7 @@ class VaultRotateTest {
     void aFileThatDoesntOpenWithTheOldKeyIsLeftAndSaid() throws Exception {
         String stored = Vault.ROOT + "/Settings/unichat-otro.json";
         cloud.put(stored, "no es nuestro".getBytes(StandardCharsets.UTF_8));
-        Cloud.KeyChanged changed = rotate(desk);
+        CloudSync.KeyChanged changed = rotate(desk);
         assertEquals(List.of(CloudAccount.ROOT + "/Settings/unichat-otro.json"), changed.left());
         assertArrayEquals("no es nuestro".getBytes(StandardCharsets.UTF_8), cloud.files.get(stored), "left as it was");
     }
@@ -449,13 +453,13 @@ class VaultRotateTest {
     @Test
     void aComputerOffThroughAChangeOfKeyAndATurnOffAsksOnce() throws Exception {
         rotate(desk); // the laptop, off, still holds the mark's key of generation 0
-        assertEquals(Cloud.VaultState.OPEN, desk.round().vault());
+        assertEquals(CloudSync.VaultState.OPEN, desk.round().vault());
         desk.as(desk.cloud.vault()::turnOffVault);
         int puts = cloud.puts.get();
-        assertEquals(Cloud.VaultState.MISSING, laptop.round().vault(), "the mark is generation 1's: its key can't believe it");
+        assertEquals(CloudSync.VaultState.MISSING, laptop.round().vault(), "the mark is generation 1's: its key can't believe it");
         assertEquals(puts, cloud.puts.get(), "nothing sent meanwhile");
         laptop.as(laptop.cloud.vault()::leaveMissingVault);
-        assertEquals(Cloud.VaultState.NONE, laptop.round().vault(), "asked once, then plain");
+        assertEquals(CloudSync.VaultState.NONE, laptop.round().vault(), "asked once, then plain");
     }
 
     @Test
@@ -465,9 +469,9 @@ class VaultRotateTest {
         assertEquals(0, Present.of(Vault.info(dav())).generation());
         assertTrue(Vault.slots(dav()).stream().noneMatch(s -> s.params().has("next")), "its offers taken back");
         assertEquals(1, Vault.slots(dav()).stream().filter(s -> s.method() == VaultSlot.Method.RECOVERY).count(), "and its new code");
-        assertEquals(Cloud.VaultState.OPEN, desk.round().vault());
+        assertEquals(CloudSync.VaultState.OPEN, desk.round().vault());
         assertNull(desk.round().error());
-        assertEquals(Cloud.VaultState.OPEN, laptop.round().vault());
+        assertEquals(CloudSync.VaultState.OPEN, laptop.round().vault());
         assertNull(laptop.round().error());
         assertArrayEquals(made.vk(), keyOf(laptop));
         assertTrue(Vault.slots(dav()).stream().anyMatch(s -> s.method() == VaultSlot.Method.RECOVERY
@@ -486,10 +490,10 @@ class VaultRotateTest {
     @Test
     void aChangeWhoseGenerationRoseWithItsAnswerLostIsDone() throws Exception {
         cloud.failAfterOnce.add(Vault.INFO);
-        Cloud.KeyChanged changed = rotate(desk);
+        CloudSync.KeyChanged changed = rotate(desk);
         assertNotNull(changed.code(), "the new code is shown");
         assertEquals(1, Present.of(Vault.info(dav())).generation());
-        assertEquals(Cloud.VaultState.OPEN, laptop.round().vault());
+        assertEquals(CloudSync.VaultState.OPEN, laptop.round().vault());
         assertArrayEquals(keyOf(desk), keyOf(laptop));
     }
 
@@ -498,9 +502,9 @@ class VaultRotateTest {
         rotate(desk);
         rotate(desk);
         assertEquals(2, Present.of(Vault.info(dav())).generation());
-        Cloud.Status s = laptop.round();
+        CloudSync.Status s = laptop.round();
         assertNull(s.error());
-        assertEquals(Cloud.VaultState.OPEN, s.vault());
+        assertEquals(CloudSync.VaultState.OPEN, s.vault());
         assertArrayEquals(keyOf(desk), keyOf(laptop));
     }
 
@@ -510,7 +514,7 @@ class VaultRotateTest {
         assertNull(laptop.round().error());
         rotate(laptop);
         assertEquals(2, Present.of(Vault.info(dav())).generation());
-        assertEquals(Cloud.VaultState.OPEN, desk.round().vault());
+        assertEquals(CloudSync.VaultState.OPEN, desk.round().vault());
         assertArrayEquals(keyOf(laptop), keyOf(desk));
     }
 
@@ -576,7 +580,7 @@ class VaultRotateTest {
         new SealedStorage(dav(), () -> made.vk().clone()).put("Unichat/Texts/" + LAPTOP + "/" + first,
             ("{}\n" + forged).getBytes(StandardCharsets.UTF_8));
 
-        Cloud.Status s = desk.round();
+        CloudSync.Status s = desk.round();
         assertNull(s.error());
         assertEquals("{}\n{\"b\":1}\n", desk.read("texts/" + LAPTOP + "/" + second), "the one after it still comes");
         assertEquals("{}\n", desk.read("texts/" + LAPTOP + "/" + first), "the forged one never");
@@ -618,9 +622,9 @@ class VaultRotateTest {
     void aPartThatDoesntOpenAndHasNothingOfOursToReplaceItIsSaidDamaged() throws Exception {
         String stored = Vault.ROOT + "/Settings/unichat-transcripts.json";
         cloud.put(stored, "dañado".getBytes(StandardCharsets.UTF_8));
-        Cloud.Status s = desk.round(); // no transcripts here: nothing goes up in its place
+        CloudSync.Status s = desk.round(); // no transcripts here: nothing goes up in its place
         assertArrayEquals("dañado".getBytes(StandardCharsets.UTF_8), cloud.files.get(stored));
-        assertEquals(new Cloud.Notice(List.of(), List.of(Cloud.Part.TRANSCRIPTS), Map.of(), Map.of()), s.vaultNotice());
+        assertEquals(new CloudSync.Notice(List.of(), List.of(CloudSync.Part.TRANSCRIPTS), Map.of(), Map.of()), s.vaultNotice());
     }
 
     @Test
@@ -651,8 +655,8 @@ class VaultRotateTest {
             was.generation(), params, was.wrapped()).toJson());
         raiseByHand(1);
         int puts = cloud.puts.get();
-        Cloud.Status s = laptop.write("texts/here/" + TEXT, "{}\n{\"más\":1}\n").round();
-        assertEquals(Cloud.VaultState.UNRECOGNIZED, s.vault(), "their key is never taken");
+        CloudSync.Status s = laptop.write("texts/here/" + TEXT, "{}\n{\"más\":1}\n").round();
+        assertEquals(CloudSync.VaultState.UNRECOGNIZED, s.vault(), "their key is never taken");
         assertEquals(puts, cloud.puts.get(), "nothing sealed with it, nothing sent");
         sealedFiles().forEach((p, d) -> assertFalse(opens(theirs, p, d), "nothing opens with their key: " + p));
         assertEquals(0, slot(LAPTOP).generation(), "its slot left on the key it had");
@@ -662,12 +666,12 @@ class VaultRotateTest {
     void aGenerationRaisedByHandLocksNobodyOut() throws Exception {
         raiseByHand(1);
         int puts = cloud.puts.get();
-        Cloud.Status s = laptop.write("texts/here/" + TEXT, "{}\n{\"más\":1}\n").set("ui.theme", "SEPIA").round();
-        assertEquals(Cloud.VaultState.UNRECOGNIZED, s.vault(), "never removed for a change nobody vouches for");
+        CloudSync.Status s = laptop.write("texts/here/" + TEXT, "{}\n{\"más\":1}\n").set("ui.theme", "SEPIA").round();
+        assertEquals(CloudSync.VaultState.UNRECOGNIZED, s.vault(), "never removed for a change nobody vouches for");
         assertEquals(puts, cloud.puts.get(), "it sends nothing new");
         assertNotNull(laptop.get(VaultParts.KEY), "and keeps its key");
         laptop.as(() -> laptop.cloud.vault().openVault(VaultView.Way.RECOVERY, code.shown().toCharArray()));
-        assertEquals(Cloud.VaultState.OPEN, laptop.round().vault(), "the recovery code still opens it");
+        assertEquals(CloudSync.VaultState.OPEN, laptop.round().vault(), "the recovery code still opens it");
         assertArrayEquals(made.vk(), keyOf(laptop), "on the key it always had");
     }
 
@@ -677,8 +681,8 @@ class VaultRotateTest {
         assertNull(third.round().error());
         assertNull(desk.round().error()); // pinned here
         desk.as(() -> desk.cloud.vault().rotateKey(Set.of(OTHER))); // the laptop not confirmed: offered nothing
-        assertEquals(Cloud.VaultState.REMOVED, laptop.round().vault(), "the third one's offer says the change is real");
-        assertEquals(Cloud.VaultState.OPEN, third.round().vault());
+        assertEquals(CloudSync.VaultState.REMOVED, laptop.round().vault(), "the third one's offer says the change is real");
+        assertEquals(CloudSync.VaultState.OPEN, third.round().vault());
     }
 
     @Test
@@ -692,14 +696,14 @@ class VaultRotateTest {
         cloud.put(Vault.SLOTS + "/" + LAPTOP + ".json", new VaultSlot(was.id(), was.vault(), was.method(), was.label(), was.created(),
             was.generation(), params, was.wrapped()).toJson());
         raiseByHand(2);
-        assertEquals(Cloud.VaultState.UNRECOGNIZED, laptop.round().vault());
+        assertEquals(CloudSync.VaultState.UNRECOGNIZED, laptop.round().vault());
         assertEquals(0, slot(LAPTOP).generation(), "nothing taken");
     }
 
     @Test
     void theVaultUnreadableRightAfterTheChangeStillShowsTheNewCode() throws Exception {
         cloud.unreadableAfterPut.add(Vault.INFO); // the generation rose, and then the account stopped answering for it
-        Cloud.KeyChanged changed = rotate(desk);
+        CloudSync.KeyChanged changed = rotate(desk);
         assertNotNull(changed.code(), "the new code is shown: it's the only time it can be");
         assertEquals(made.info().id(), desk.get(VaultActions.UNCONFIRMED), "and is to be confirmed as kept");
         cloud.unreadableAfterPut.clear();

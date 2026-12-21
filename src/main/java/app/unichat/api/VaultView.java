@@ -1,4 +1,4 @@
-package app.unichat.cloud;
+package app.unichat.api;
 
 import app.unichat.support.Lines;
 import org.jspecify.annotations.Nullable;
@@ -12,7 +12,7 @@ import java.util.Set;
  * is the account's to write, so it is never what names a way in), its computers while it is open here, and whether
  * the person hasn't yet confirmed they kept its latest recovery code.
  */
-public record VaultView(Cloud.VaultState state, Set<Way> ways, List<Computer> computers, boolean codeUnconfirmed) {
+public record VaultView(CloudSync.VaultState state, Set<Way> ways, List<Computer> computers, boolean codeUnconfirmed) {
     /** A way in other than a computer's own. */
     public enum Way { RECOVERY, PASSWORD, GOOGLE, PASSKEY, ACCOUNT }
 
@@ -54,5 +54,5 @@ public record VaultView(Cloud.VaultState state, Set<Way> ways, List<Computer> co
         return chars.next() == java.text.BreakIterator.DONE ? one : one.substring(0, end) + "…";
     }
 
-    static final VaultView NONE = new VaultView(Cloud.VaultState.NONE, Set.of(), List.of(), false);
+    public static final VaultView NONE = new VaultView(CloudSync.VaultState.NONE, Set.of(), List.of(), false);
 }

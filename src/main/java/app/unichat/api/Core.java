@@ -20,6 +20,8 @@ public final class Core {
     private static volatile Assistant assistant = Assistant.NONE;
     private static volatile StyleStore style = StyleStore.NONE;
     private static volatile BrowserSignIn browserSignIn = BrowserSignIn.NONE;
+    private static volatile CloudAccounts cloudAccounts = CloudAccounts.NONE;
+    private static volatile PasskeyProbing passkeyProbe = PasskeyProbing.NONE;
 
     private Core() {}
 
@@ -82,4 +84,12 @@ public final class Core {
     public static BrowserSignIn browserSignIn() { return browserSignIn; }
 
     public static void use(BrowserSignIn b) { browserSignIn = b; }
+
+    public static CloudAccounts cloudAccounts() { return cloudAccounts; }
+
+    public static void use(CloudAccounts c) { cloudAccounts = c; }
+
+    public static PasskeyProbing passkeyProbe() { return passkeyProbe; }
+
+    public static void use(PasskeyProbing p) { passkeyProbe = p; }
 }

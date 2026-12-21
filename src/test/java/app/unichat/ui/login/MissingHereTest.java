@@ -1,7 +1,7 @@
 package app.unichat.ui.login;
 
 import app.unichat.bridge.SessionFields;
-import app.unichat.cloud.Computer;
+import app.unichat.api.Computer;
 import app.unichat.model.Account;
 import app.unichat.model.AccountStatus;
 import app.unichat.model.Network;

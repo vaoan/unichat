@@ -1,5 +1,12 @@
 package app.unichat.cloud;
 
+import app.unichat.api.CloudService;
+import app.unichat.api.CloudSync;
+
+import app.unichat.api.VaultView;
+
+import app.unichat.api.Computer;
+
 import app.unichat.Present;
 import app.unichat.settings.Settings;
 import app.unichat.support.SharedSession;
@@ -55,7 +62,7 @@ public final class VaultFixture implements AutoCloseable {
         Settings.get().set("cloud.machine", HERE);
         VaultParts.accountOpens = false; // NOPMD: AssignmentToNonFinalStatic, the seam is the whole test's, put back by close(); a vault the account alone doesn't open unless a test says so
         Settings.get().set("cloud.media", "false");
-        new CloudAccount(CloudAccount.Service.OTHER, dav.url(), "u", "p").save();
+        new CloudAccount(CloudService.OTHER, dav.url(), "u", "p").save();
         data = Files.createDirectories(dir.resolve("here"));
         photos = data.resolve("Fotos");
         cloud = Cloud.create(data, () -> null, b -> preferencesAdopted.add(new String(b, UTF_8)), () -> { },
@@ -159,12 +166,12 @@ public final class VaultFixture implements AutoCloseable {
     public void sessionsFrom(String machine, List<SharedSession> sessions) throws IOException {
         Storage sealed = sealed();
         sealed.mkdirs(CloudAccount.SETTINGS_DIR);
-        sealed.put(Cloud.Part.SESSIONS.path(), SessionsPart.bundle(machine, java.time.Instant.parse("2026-12-01T09:00:00Z"), sessions).toBytes());
+        sealed.put(CloudSync.Part.SESSIONS.path(), SessionsPart.bundle(machine, java.time.Instant.parse("2026-12-01T09:00:00Z"), sessions).toBytes());
     }
 
     /** The vault's sessions part as it is now, by key; empty when there's none. */
     public Map<String, SharedSession> vaultSessions() throws IOException {
-        Bundle b = Bundle.parse(sealed().get(Cloud.Part.SESSIONS.path()));
+        Bundle b = Bundle.parse(sealed().get(CloudSync.Part.SESSIONS.path()));
         return b == null ? Map.of() : SessionsPart.entries(b);
     }
 

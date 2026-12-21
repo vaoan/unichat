@@ -190,4 +190,29 @@ class RolesNoneTest {
         assertNull(run.run());
         run.cancel();
     }
+
+    @Test
+    void noCloudAccountToConnect() {
+        CloudAccounts a = CloudAccounts.NONE;
+        assertNull(a.saved());
+        a.forget();
+        a.setSettings(true);
+        a.setMedia(true);
+        assertFalse(a.settings());
+        assertFalse(a.media());
+        assertThrows(java.util.concurrent.ExecutionException.class, () -> a.connect(CloudService.OTHER, "https://x", "u", "p").get());
+        assertThrows(java.io.IOException.class, () -> a.signIn(CloudService.PCLOUD, "k", u -> { }, () -> { }));
+        assertEquals("", a.appKey(CloudService.PCLOUD));
+        assertEquals("", a.redirect(CloudService.PCLOUD));
+        assertNull(a.keyPage(CloudService.DROPBOX));
+        assertEquals(0, a.port());
+    }
+
+    @Test
+    void noPasskeyProbe() {
+        PasskeyProbing p = PasskeyProbing.NONE;
+        assertFalse(p.asked());
+        assertEquals(Path.of(""), p.file());
+        assertThrows(java.util.concurrent.ExecutionException.class, () -> p.run(u -> { }, s -> { }).get());
+    }
 }

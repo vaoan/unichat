@@ -1,8 +1,10 @@
 package app.unichat.ui.settings;
 
-import app.unichat.cloud.Cloud;
-import app.unichat.cloud.PasskeyProbe;
-import app.unichat.cloud.VaultView;
+
+import app.unichat.api.CloudSync;
+
+import app.unichat.api.Core;
+import app.unichat.api.VaultView;
 import app.unichat.support.Errors;
 import app.unichat.support.I18n;
 import app.unichat.ui.Browser;
@@ -26,28 +28,28 @@ import static app.unichat.ui.settings.SettingsForm.stacked;
 /**
  * Ajustes → Nube → Bóveda, shown once an account is connected: make the vault (any computer connected to the account
  * then opens it by itself), open it on a new computer or go on without it, and, open, its ways in and computers, a new recovery code, a
- * new key, and forgetting it here. Everything goes through {@link Cloud} on its own thread; this page never sees the
+ * new key, and forgetting it here. Everything goes through {@link CloudSync} on its own thread; this page never sees the
  * vault's key, and a secret typed here is cleared once it goes.
  */
 final class VaultPage {
-    private final Cloud cloud;
+    private final CloudSync cloud;
     private final VBox body = new VBox();
     /** The state last drawn; a round finding another redraws the page, unless a step is under way (a code on screen). */
-    private Cloud.@Nullable VaultState shown;
+    private CloudSync.@Nullable VaultState shown;
     private boolean inStep;
     /** Which reload is the last asked for: an older answer, or one landing on a step begun since, draws nothing. */
     private int asked;
     /** Why turning the vault off ended as it did, said above the page while it shows {@link #noticeFor}: a redraw keeps it. */
     private @Nullable String notice;
-    private Cloud.@Nullable VaultState noticeFor;
+    private CloudSync.@Nullable VaultState noticeFor;
 
-    private VaultPage(Cloud cloud) {
+    private VaultPage(CloudSync cloud) {
         this.cloud = cloud;
         body.getStyleClass().add("vault-page");
     }
 
     /** The section, kept current while it shows. */
-    static Node build(Cloud cloud) {
+    static Node build(CloudSync cloud) {
         VaultPage page = new VaultPage(cloud);
         Runnable listener = () -> Platform.runLater(page::stateMaybeChanged);
         // Seen again (restored, unlocked): what changed while it heard nothing is drawn at once.
@@ -57,7 +59,7 @@ final class VaultPage {
         }, () -> cloud.removeListener(listener));
         page.reload();
         // Only with the probe asked for (-Dunichat.passkeyProbe=true or --passkey-probe): a test for phase 3's passkey.
-        return PasskeyProbeRow.ifAsked((opened, told) -> PasskeyProbe.run(uri -> {
+        return PasskeyProbeRow.ifAsked((opened, told) -> Core.passkeyProbe().run(uri -> {
                     opened.accept(uri);
                     Browser.open(uri.toString());
                 }, told))
@@ -66,7 +68,7 @@ final class VaultPage {
     }
 
     private void stateMaybeChanged() {
-        Cloud.Status s = cloud.status();
+        CloudSync.Status s = cloud.status();
         if (!inStep && shown != null && s.connected() && s.vault() != shown) reload();
     }
 
@@ -126,7 +128,7 @@ final class VaultPage {
     /** A code to keep, shown once and asked back; then the vault as it is now. */
     private void showCode(String code, String before) {
         inStep = true;
-        show(line(before), new RecoveryCodeSheet(code, () -> { var _ = cloud.vault().codeKept().whenComplete((ok, err) -> Platform.runLater(() -> {
+        show(line(before), new RecoveryCodeSheet(cloud.vault(), code, () -> { var _ = cloud.vault().codeKept().whenComplete((ok, err) -> Platform.runLater(() -> {
             if (err == null) reload();
             else show(actions(KeyChangeFlow.warning(I18n.t("settings.vault.code.keptFailed", Errors.message(Errors.unwrap(err))))), retry());
         })); }, this::reload));
@@ -280,7 +282,7 @@ final class VaultPage {
         inStep = true;
         show(line(I18n.t("settings.vault.reading")));
         var _ = cloud.vault().vaultView().whenComplete((now, err) -> Platform.runLater(() -> {
-            if (err != null || now.state() != Cloud.VaultState.OPEN) {
+            if (err != null || now.state() != CloudSync.VaultState.OPEN) {
                 show(line(err != null ? I18n.t("settings.vault.unreadable", Errors.message(Errors.unwrap(err))) : I18n.t("cloud.error.vaultNotOpen")), retry());
                 return;
             }
@@ -351,7 +353,7 @@ final class VaultPage {
             }
             String why = Errors.message(Errors.unwrap(err));
             var _ = cloud.vault().vaultView().whenComplete((v, unread) -> Platform.runLater(() -> {
-                if (v != null && v.state() != Cloud.VaultState.OPEN) {
+                if (v != null && v.state() != CloudSync.VaultState.OPEN) {
                     notice = why;
                     noticeFor = v.state();
                     shown = v.state();

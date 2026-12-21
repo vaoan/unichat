@@ -484,8 +484,8 @@ public final class UnichatApp extends Application {
     }
 
     /** What is signed in on this computer, for its file in the vault: each account's network, its name here, and whether it works. */
-    private static java.util.List<app.unichat.cloud.Computer.Signed> signedHere(ChatService svc) {
-        return svc.accounts().stream().map(a -> new app.unichat.cloud.Computer.Signed(a.network().protocolId(),
+    private static java.util.List<app.unichat.api.Computer.Signed> signedHere(ChatService svc) {
+        return svc.accounts().stream().map(a -> new app.unichat.api.Computer.Signed(a.network().protocolId(),
                 app.unichat.ui.chats.Accounts.name(a), a.status() == app.unichat.model.AccountStatus.CONNECTED)).toList();
     }
 }

@@ -1,6 +1,7 @@
 package app.unichat.ui.settings;
 
-import app.unichat.cloud.Cloud;
+import app.unichat.api.CloudSync;
+
 import app.unichat.cloud.VaultFixture;
 import app.unichat.support.I18n;
 import app.unichat.ui.FxWait;
@@ -192,7 +193,7 @@ abstract class VaultPageTestBase { // NOPMD: AbstractClassWithoutAbstractMethod,
         waitFor(I18n.t("settings.vault.open"));
     }
 
-    protected Cloud.VaultState round() throws InterruptedException, ExecutionException {
+    protected CloudSync.VaultState round() throws InterruptedException, ExecutionException {
         return account.cloud().syncNow().get().vault();
     }
 

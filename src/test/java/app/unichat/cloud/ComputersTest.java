@@ -1,5 +1,11 @@
 package app.unichat.cloud;
 
+import app.unichat.api.CloudSync;
+
+import app.unichat.api.VaultView;
+
+import app.unichat.api.Computer;
+
 import app.unichat.Present;
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
@@ -53,7 +59,7 @@ class ComputersTest {
     }
 
     /** This computer opened the vault another computer made, and ran a round. */
-    private Cloud.Status openedHere() throws Exception { // NOPMD: SignatureDeclareThrowsException, Vault.Exists among them
+    private CloudSync.Status openedHere() throws Exception { // NOPMD: SignatureDeclareThrowsException, Vault.Exists among them
         String code = account.otherComputerMadeIt(null);
         account.openHere(code);
         return account.cloud().syncNow().get();
@@ -156,7 +162,7 @@ class ComputersTest {
         account.computerFile(LAPTOP, "Oficina", List.of(WHATSAPP));
         account.damageComputerFile(OTHER);
         account.openHere(code);
-        Cloud.Status s = account.cloud().syncNow().get();
+        CloudSync.Status s = account.cloud().syncNow().get();
         assertNull(s.error(), "the round goes on");
         assertEquals(List.of(LAPTOP), account.cloud().computers().stream().map(Computer::machine).toList());
         assertEquals(Map.of(OTHER, "Portátil"), Present.of(s.vaultNotice()).computersDamaged(), "named: " + s.vaultNotice());
@@ -200,12 +206,12 @@ class ComputersTest {
     @Test
     void notOpenNothingIsWrittenOrRead() throws Exception {
         account.signedHere(List.of(WHATSAPP));
-        assertEquals(Cloud.VaultState.NONE, account.cloud().syncNow().get().vault());
+        assertEquals(CloudSync.VaultState.NONE, account.cloud().syncNow().get().vault());
         assertTrue(account.requests().stream().noneMatch(r -> r.contains("Computers")), "none: " + account.requests());
         String code = account.otherComputerMadeIt(null);
         account.computerFile(OTHER, "Escritorio", List.of(GMESSAGES));
         int before = account.requests().size();
-        assertEquals(Cloud.VaultState.LOCKED, account.cloud().syncNow().get().vault());
+        assertEquals(CloudSync.VaultState.LOCKED, account.cloud().syncNow().get().vault());
         assertTrue(account.requests().subList(before, account.requests().size()).stream().noneMatch(r -> r.contains("Computers")),
             "locked: " + account.requests());
         assertTrue(account.cloud().computers().isEmpty());
@@ -213,7 +219,7 @@ class ComputersTest {
         account.cloud().syncNow().get();
         assertEquals(1, account.cloud().computers().size());
         account.cloud().vault().forgetHere().get();
-        assertEquals(Cloud.VaultState.LOCKED, account.cloud().syncNow().get().vault());
+        assertEquals(CloudSync.VaultState.LOCKED, account.cloud().syncNow().get().vault());
         assertTrue(account.cloud().computers().isEmpty(), "what was read while open goes with it");
     }
 }

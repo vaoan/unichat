@@ -1,5 +1,6 @@
 package app.unichat.cloud;
 
+import app.unichat.api.CloudService;
 import app.unichat.settings.Settings;
 import app.unichat.support.I18n;
 import app.unichat.support.Urls;
@@ -102,7 +103,7 @@ public final class PCloudLogin {
             return;
         }
         Loopback.reply(x, 200, "text/plain; charset=utf-8", I18n.t("cloud.pcloud.done"));
-        result.complete(new CloudAccount(CloudAccount.Service.PCLOUD, api, "pCloud", token));
+        result.complete(new CloudAccount(CloudService.PCLOUD, api, "pCloud", token));
     }
 
 }

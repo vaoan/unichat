@@ -1,5 +1,7 @@
 package app.unichat.cloud;
 
+import app.unichat.api.CloudSync;
+
 import app.unichat.Present;
 import app.unichat.settings.Settings;
 import app.unichat.support.SharedSession;
@@ -33,7 +35,7 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
  */
 class SessionsPartTest {
     private static final String SEALED = Vault.ROOT + "/Settings/unichat-sessions.json";
-    private static final String PLAIN = Cloud.Part.SESSIONS.path();
+    private static final String PLAIN = CloudSync.Part.SESSIONS.path();
     private static final String X = "twitter/1500";
     private static final String IG = "instagram/42";
     private static final Instant T = Instant.parse("2026-12-01T10:00:00Z");
@@ -61,7 +63,7 @@ class SessionsPartTest {
     }
 
     private static void round(VaultFixture f) throws InterruptedException, ExecutionException {
-        assertEquals(Cloud.VaultState.OPEN, f.cloud().syncNow().get().vault());
+        assertEquals(CloudSync.VaultState.OPEN, f.cloud().syncNow().get().vault());
     }
 
     @Test
@@ -175,11 +177,11 @@ class SessionsPartTest {
 
     @Test
     void nothingIsSentOrAppliedUnlessOpen() throws Exception {
-        for (Cloud.VaultState state : List.of(Cloud.VaultState.NONE, Cloud.VaultState.LOCKED, Cloud.VaultState.DECLINED,
-            Cloud.VaultState.REMOVED, Cloud.VaultState.UNRECOGNIZED, Cloud.VaultState.MISSING)) {
+        for (CloudSync.VaultState state : List.of(CloudSync.VaultState.NONE, CloudSync.VaultState.LOCKED, CloudSync.VaultState.DECLINED,
+            CloudSync.VaultState.REMOVED, CloudSync.VaultState.UNRECOGNIZED, CloudSync.VaultState.MISSING)) {
             try (VaultFixture f = new VaultFixture(Files.createDirectories(dir.resolve(state.name())))) {
                 f.sessionsHere(x(login("twitter", "1500", "valor-inventado")));
-                if (state != Cloud.VaultState.NONE) {
+                if (state != CloudSync.VaultState.NONE) {
                     String code = f.otherComputerMadeIt(null);
                     f.sessionsFrom(VaultFixture.OTHER, List.of(new SharedSession("instagram", "42", T, false, Map.of("sessionid", "otro"))));
                     switch (state) {
@@ -222,7 +224,7 @@ class SessionsPartTest {
             assertNotNull(held);
             Settings.get().set(SharedSession.REFUSED, "{\"twitter/1500\":\"hash\"}"); // a refusal the sign-in kept
             f.removeHere();
-            assertEquals(Cloud.VaultState.REMOVED, f.cloud().syncNow().get().vault());
+            assertEquals(CloudSync.VaultState.REMOVED, f.cloud().syncNow().get().vault());
             assertFalse(Files.exists(kept), "the sessions kept here are gone");
             for (String k : List.of(SessionsPart.HERE, SessionsPart.BURIED, SessionsPart.BASE, SharedSession.REFUSED)) assertNull(Settings.get().getString(k), k);
             assertEquals(held, Settings.get().getString(VaultParts.ID), "the vault's id kept: it may let this computer back in");

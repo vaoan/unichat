@@ -1,5 +1,8 @@
 package app.unichat.cloud;
 
+import app.unichat.api.VaultView;
+
+
 import app.unichat.support.I18n;
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;

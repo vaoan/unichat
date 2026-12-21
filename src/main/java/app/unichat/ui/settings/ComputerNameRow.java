@@ -1,6 +1,7 @@
 package app.unichat.ui.settings;
 
-import app.unichat.cloud.Cloud;
+import app.unichat.api.CloudSync;
+
 import app.unichat.support.Errors;
 import app.unichat.support.I18n;
 import app.unichat.ui.Labels;
@@ -20,7 +21,7 @@ import java.util.List;
  * (Enter saves, Esc leaves it as it was). The name shown comes from the account: through {@link CloudTexts#computer}.
  */
 final class ComputerNameRow extends VBox {
-    private final Cloud cloud;
+    private final CloudSync cloud;
     private final Runnable renamed;
     private final FlowPane row = new FlowPane(8, 6);
     private final Label error = Labels.help("");
@@ -30,7 +31,7 @@ final class ComputerNameRow extends VBox {
      * @param name this computer's name in the vault now
      * @param renamed after the name changed (the page draws itself again)
      */
-    ComputerNameRow(Cloud cloud, String name, Runnable renamed) {
+    ComputerNameRow(CloudSync cloud, String name, Runnable renamed) {
         super(6);
         this.cloud = cloud;
         this.renamed = renamed;

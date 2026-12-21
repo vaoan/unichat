@@ -1,7 +1,8 @@
 package app.unichat.ui.settings;
 
-import app.unichat.cloud.Cloud;
-import app.unichat.cloud.VaultView;
+import app.unichat.api.CloudSync;
+
+import app.unichat.api.VaultView;
 import app.unichat.settings.Settings;
 import app.unichat.support.I18n;
 import app.unichat.ui.FxWait;
@@ -24,25 +25,25 @@ class VaultStatesUiTest extends VaultPageTestBase {
     void aChangeNobodyVouchesForIsSaidAndAWayInStillOpensIt() throws Exception {
         String code = account.otherComputerMadeIt(null);
         account.cloud().vault().openVault(VaultView.Way.RECOVERY, code.toCharArray()).get();
-        assertEquals(Cloud.VaultState.OPEN, round());
+        assertEquals(CloudSync.VaultState.OPEN, round());
         account.raiseGenerationByHand();
-        assertEquals(Cloud.VaultState.UNRECOGNIZED, round());
+        assertEquals(CloudSync.VaultState.UNRECOGNIZED, round());
         page();
         waitFor(I18n.t("settings.vault.unrecognized"));
         assertTrue(FxWait.fx(() -> !hasButton(I18n.t("settings.vault.decline"))), "nothing to decline: it's this computer's vault");
         type(I18n.t("settings.vault.open.field.RECOVERY"), code);
         click(I18n.t("settings.vault.open.with.RECOVERY"));
         waitOpen();
-        assertEquals(Cloud.VaultState.OPEN, round());
+        assertEquals(CloudSync.VaultState.OPEN, round());
     }
 
     @Test
     void aVaultFileGoneByHandSendsNothingUntilThePersonSaysAskedTwice() throws Exception {
         String code = account.otherComputerMadeIt(null);
         account.cloud().vault().openVault(VaultView.Way.RECOVERY, code.toCharArray()).get();
-        assertEquals(Cloud.VaultState.OPEN, round());
+        assertEquals(CloudSync.VaultState.OPEN, round());
         account.deleteVaultFileByHand();
-        assertEquals(Cloud.VaultState.MISSING, round());
+        assertEquals(CloudSync.VaultState.MISSING, round());
         page();
         waitFor(I18n.t("settings.vault.missing"));
         assertNotNull(Settings.get().getString("cloud.vault.key"), "its key kept meanwhile");
@@ -50,22 +51,22 @@ class VaultStatesUiTest extends VaultPageTestBase {
         waitFor(I18n.t("settings.vault.missingAsk"));
         click(I18n.t("folders.dialog.cancel"));
         waitFor(I18n.t("settings.vault.missing"));
-        assertEquals(Cloud.VaultState.MISSING, round(), "cancelled: nothing changed");
+        assertEquals(CloudSync.VaultState.MISSING, round(), "cancelled: nothing changed");
         click(I18n.t("settings.vault.missingLeave"));
         click(I18n.t("settings.vault.turnOffNext"));
         waitFor(I18n.t("settings.vault.missingWhat"));
         click(I18n.t("settings.vault.missingYes"));
         FxWait.until("no vault", () -> hasButton(I18n.t("settings.vault.create")));
-        assertEquals(Cloud.VaultState.NONE, round(), "back to plain, as the person said");
+        assertEquals(CloudSync.VaultState.NONE, round(), "back to plain, as the person said");
     }
 
     @Test
     void aComputerThatDeclinedIsAskedBeforeSendingPlainWhenTheVaultsFileIsGone() throws Exception {
         account.otherComputerMadeIt(null);
         account.cloud().vault().declineVault(true).get();
-        assertEquals(Cloud.VaultState.DECLINED, round());
+        assertEquals(CloudSync.VaultState.DECLINED, round());
         account.deleteVaultFileByHand();
-        assertEquals(Cloud.VaultState.MISSING, round(), "it holds no key to believe the vault was turned off");
+        assertEquals(CloudSync.VaultState.MISSING, round(), "it holds no key to believe the vault was turned off");
         page();
         waitFor(I18n.t("settings.vault.missing"));
         click(I18n.t("settings.vault.missingLeave"));
@@ -74,7 +75,7 @@ class VaultStatesUiTest extends VaultPageTestBase {
         waitFor(I18n.t("settings.vault.missingWhat"));
         click(I18n.t("settings.vault.missingYes"));
         FxWait.until("no vault", () -> hasButton(I18n.t("settings.vault.create")));
-        assertEquals(Cloud.VaultState.NONE, round(), "back to plain, as the person said");
+        assertEquals(CloudSync.VaultState.NONE, round(), "back to plain, as the person said");
     }
 
     @Test
@@ -85,7 +86,7 @@ class VaultStatesUiTest extends VaultPageTestBase {
         assertTrue(FxWait.fx(() -> says(I18n.t("settings.vault.open.help.ACCOUNT"))), "said what opens it");
         click(I18n.t("settings.vault.open.with.ACCOUNT"));
         waitOpen();
-        assertEquals(Cloud.VaultState.OPEN, round());
+        assertEquals(CloudSync.VaultState.OPEN, round());
     }
 
     @Test
@@ -127,6 +128,6 @@ class VaultStatesUiTest extends VaultPageTestBase {
         click(I18n.t("settings.vault.deleteLockedYes"));
         FxWait.until("no vault", () -> hasButton(I18n.t("settings.vault.create")));
         assertFalse(account.vaultThere());
-        assertEquals(Cloud.VaultState.NONE, round());
+        assertEquals(CloudSync.VaultState.NONE, round());
     }
 }

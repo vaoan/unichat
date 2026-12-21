@@ -1,5 +1,7 @@
 package app.unichat.cloud;
 
+import app.unichat.api.CloudSync;
+
 import app.unichat.settings.Settings;
 import app.unichat.support.I18n;
 import app.unichat.support.PathParts;
@@ -50,9 +52,9 @@ final class VaultParts {
     private static volatile @Nullable String accountThere;
     /** Whether the account's own way in opens the vault here by itself and is written back (false: a seam the tests of a locked vault use). */
     static volatile boolean accountOpens = true; // NOPMD: MutableStaticState, a seam tests swap
-    static final String SECRETS_FILE = Cloud.Part.SECRETS.path();
-    static final String PINNED_FILE = Cloud.Part.PINNED.path();
-    static final String TRANSCRIPTS_FILE = Cloud.Part.TRANSCRIPTS.path();
+    static final String SECRETS_FILE = CloudSync.Part.SECRETS.path();
+    static final String PINNED_FILE = CloudSync.Part.PINNED.path();
+    static final String TRANSCRIPTS_FILE = CloudSync.Part.TRANSCRIPTS.path();
     private static final String PINNED = "pinned-messages.json";
     /** A transcript's file as {@code stt.Transcripts} names it (the audio's SHA-256): no other name from the account becomes a path. */
     private static final Pattern TRANSCRIPT = Pattern.compile("[0-9a-f]{64}\\.txt");
@@ -103,7 +105,7 @@ final class VaultParts {
     }
 
     /**
-     * This computer found removed from the vault ({@link Cloud.VaultState#REMOVED}): the sessions it kept of it go, while
+     * This computer found removed from the vault ({@link CloudSync.VaultState#REMOVED}): the sessions it kept of it go, while
      * the vault's id stays (a way in may let it back). Never throws.
      */
     void removedHere() {
@@ -143,12 +145,12 @@ final class VaultParts {
     }
 
     /**
-     * This round's hold on the vault: its state, and the vault's key while {@link Cloud.VaultState#OPEN}, in memory only
+     * This round's hold on the vault: its state, and the vault's key while {@link CloudSync.VaultState#OPEN}, in memory only
      * until {@link #close} clears it.
      */
     static final class Round implements AutoCloseable {
-        private final Cloud.VaultState state;
-        /** Both null unless {@link Cloud.VaultState#OPEN}. */
+        private final CloudSync.VaultState state;
+        /** Both null unless {@link CloudSync.VaultState#OPEN}. */
         private final byte @Nullable [] vk;
         private final Vault.@Nullable Info vault;
         // The vault's parts that didn't open this round (their logical paths), and those of them that went up anew
@@ -156,19 +158,19 @@ final class VaultParts {
         private final Set<String> damaged = new java.util.concurrent.CopyOnWriteArraySet<>();
         private final Set<String> replaced = new java.util.concurrent.CopyOnWriteArraySet<>();
 
-        private Round(Cloud.VaultState state, byte @Nullable [] vk) {
+        private Round(CloudSync.VaultState state, byte @Nullable [] vk) {
             this(state, vk, null);
         }
 
-        private Round(Cloud.VaultState state, byte @Nullable [] vk, Vault.@Nullable Info vault) {
+        private Round(CloudSync.VaultState state, byte @Nullable [] vk, Vault.@Nullable Info vault) {
             this.state = state;
             this.vk = vk;
             this.vault = vault;
         }
 
-        Cloud.VaultState state() { return state; }
+        CloudSync.VaultState state() { return state; }
 
-        boolean open() { return state == Cloud.VaultState.OPEN; }
+        boolean open() { return state == CloudSync.VaultState.OPEN; }
 
         /** A copy of the vault's key while open, for its holder to clear. */
         byte[] key() {
@@ -231,7 +233,7 @@ final class VaultParts {
 
     /** A vault there and not this computer's to open: locked, or declined if this computer chose to go on without it. */
     private static Round closed(Settings s) {
-        return new Round(s.getBool(DECLINED, false) ? Cloud.VaultState.DECLINED : Cloud.VaultState.LOCKED, null);
+        return new Round(s.getBool(DECLINED, false) ? CloudSync.VaultState.DECLINED : CloudSync.VaultState.LOCKED, null);
     }
 
     /**
@@ -257,9 +259,9 @@ final class VaultParts {
         if (info == null) {
             // Its file deleted is no sign it was turned off: only the mark that opens with this computer's key is, and a
             // computer that saw the vault without holding it has no key to believe a mark with.
-            if (held != null ? !VaultOff.says(plain, held) : s.getString(SEEN) != null) return new Round(Cloud.VaultState.MISSING, null);
+            if (held != null ? !VaultOff.says(plain, held) : s.getString(SEEN) != null) return new Round(CloudSync.VaultState.MISSING, null);
             if (held != null || s.getBool(DECLINED, false)) gone();
-            return new Round(Cloud.VaultState.NONE, null);
+            return new Round(CloudSync.VaultState.NONE, null);
         }
         seen(info);
         if (!info.id().equals(held)) VaultMove.forget(); // another vault than the one moved into: it's moved into afresh
@@ -268,12 +270,12 @@ final class VaultParts {
             return mayJoin && joined(plain, info, s) ? open(plain, sentHere, keyTaken, false) : closed(s);
         }
         VaultSlot slot = Vault.slot(plain, info, Cloud.machine());
-        if (slot == null || slot.method() != VaultSlot.Method.COMPUTER) return new Round(Cloud.VaultState.REMOVED, null);
+        if (slot == null || slot.method() != VaultSlot.Method.COMPUTER) return new Round(CloudSync.VaultState.REMOVED, null);
         byte[] slotKey;
         try {
             slotKey = Base64.getDecoder().decode(key);
         } catch (IllegalArgumentException e) {
-            return new Round(Cloud.VaultState.REMOVED, null);
+            return new Round(CloudSync.VaultState.REMOVED, null);
         }
         try {
             if (info.generation() > slot.generation()) return taken(plain, info, slot, slotKey, s, sentHere, keyTaken);
@@ -281,9 +283,9 @@ final class VaultParts {
             ownKeyBack(plain, info, slot, slotKey, vk, s);
             accountBack(plain, info, vk);
             VaultOff.remember(info, vk);
-            return new Round(Cloud.VaultState.OPEN, vk, info);
+            return new Round(CloudSync.VaultState.OPEN, vk, info);
         } catch (VaultCrypto.Broken e) {
-            return new Round(Cloud.VaultState.REMOVED, null);
+            return new Round(CloudSync.VaultState.REMOVED, null);
         } finally {
             Arrays.fill(slotKey, (byte) 0);
         }
@@ -425,20 +427,20 @@ final class VaultParts {
         try {
             old = slot.unwrap(slotKey);
         } catch (VaultCrypto.Broken e) {
-            return new Round(Cloud.VaultState.REMOVED, null);
+            return new Round(CloudSync.VaultState.REMOVED, null);
         }
         byte[] vk = null;
         try {
             vk = offered(slot, info, s, old);
             if (vk == null) {
-                return new Round(Vault.vouched(plain, info, old) ? Cloud.VaultState.REMOVED : Cloud.VaultState.UNRECOGNIZED, null);
+                return new Round(Vault.vouched(plain, info, old) ? CloudSync.VaultState.REMOVED : CloudSync.VaultState.UNRECOGNIZED, null);
             }
             // What can't be read is left: a stray entry never holds this computer on the old key.
             VaultReseal.run(plain, old, vk, sentHere);
             keyTaken.run();
             Vault.rewrap(plain, info, slot, slotKey, vk, ownPublicKey(s));
             VaultOff.remember(info, vk);
-            return new Round(Cloud.VaultState.OPEN, vk, info);
+            return new Round(CloudSync.VaultState.OPEN, vk, info);
         } catch (IOException | RuntimeException e) {
             if (vk != null) Arrays.fill(vk, (byte) 0);
             throw e;

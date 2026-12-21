@@ -1,9 +1,10 @@
 package app.unichat.ui;
 
+import app.unichat.api.CloudSync;
+
 import app.unichat.Present;
 import app.unichat.ui.desktop.Notifier;
 import app.unichat.ui.settings.SettingsWindow;
-import app.unichat.cloud.Cloud;
 import app.unichat.service.MockChatService;
 import javafx.application.Platform;
 import javafx.geometry.Bounds;
@@ -53,8 +54,8 @@ class RailCloudUiTest {
         Bounds listBefore = FxWait.fx(() -> timeline.localToScene(timeline.getBoundsInLocal()));
         assertFalse(FxWait.fx(ring::isVisible), "nothing going up: no ring");
 
-        Cloud.Status up = new Cloud.Status(true, Instant.now(), null, 0, 9,
-                new Cloud.Activity(Cloud.Step.UPLOADING, 2, 12, "foto.jpg", 450, 1000, 2_400_000), 0, null, 0, null);
+        CloudSync.Status up = new CloudSync.Status(true, Instant.now(), null, 0, 9,
+                new CloudSync.Activity(CloudSync.Step.UPLOADING, 2, 12, "foto.jpg", 450, 1000, 2_400_000), 0, null, 0, null);
         FxWait.onFx(() -> view.cloudChanged(up));
         FxWait.settled();
         assertTrue(FxWait.fx(ring::isVisible));
@@ -66,7 +67,7 @@ class RailCloudUiTest {
         FxWait.until("Ajustes opens on Nube", () -> "cloud".equals(SettingsWindow.currentPage()));
         FxWait.onFx(() -> {
             Present.of(SettingsWindow.current()).close();
-            view.cloudChanged(new Cloud.Status(true, Instant.now(), null, 12, 0));
+            view.cloudChanged(new CloudSync.Status(true, Instant.now(), null, 12, 0));
         });
         assertFalse(FxWait.fx(ring::isVisible), "done: the ring goes");
         assertEquals("Ajustes", FxWait.fx(() -> gear.getTooltip().getText()));
