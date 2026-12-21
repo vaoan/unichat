@@ -1,5 +1,9 @@
 package app.unichat.login;
 
+import app.unichat.api.SessionCookies;
+
+import app.unichat.api.CookieSpec;
+
 import app.unichat.model.Network;
 import java.net.URISyntaxException;
 import org.junit.jupiter.api.Test;

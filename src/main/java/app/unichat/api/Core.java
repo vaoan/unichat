@@ -19,6 +19,7 @@ public final class Core {
     private static volatile AiPreferences ai = AiPreferences.NONE;
     private static volatile Assistant assistant = Assistant.NONE;
     private static volatile StyleStore style = StyleStore.NONE;
+    private static volatile BrowserSignIn browserSignIn = BrowserSignIn.NONE;
 
     private Core() {}
 
@@ -77,4 +78,8 @@ public final class Core {
     public static StyleStore style() { return style; }
 
     public static void use(StyleStore s) { style = s; }
+
+    public static BrowserSignIn browserSignIn() { return browserSignIn; }
+
+    public static void use(BrowserSignIn b) { browserSignIn = b; }
 }

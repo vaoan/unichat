@@ -1,6 +1,6 @@
 package app.unichat.ui.login;
 
-import app.unichat.login.BrowserSession;
+import app.unichat.api.BrowserSession;
 import app.unichat.model.Network;
 import org.junit.jupiter.api.Test;
 
@@ -11,7 +11,7 @@ import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 class LoginTextsTest {
-    private static final app.unichat.login.SessionCookies NO_COOKIES = new app.unichat.login.SessionCookies(Network.INSTAGRAM, java.util.Map.of());
+    private static final app.unichat.api.SessionCookies NO_COOKIES = new app.unichat.api.SessionCookies(Network.INSTAGRAM, java.util.Map.of());
 
     @Test
     void missingMessageNamesCookiesAndNetwork() {

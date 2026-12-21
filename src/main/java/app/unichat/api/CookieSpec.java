@@ -1,4 +1,4 @@
-package app.unichat.login;
+package app.unichat.api;
 
 import app.unichat.model.Network;
 import edu.umd.cs.findbugs.annotations.SuppressFBWarnings;

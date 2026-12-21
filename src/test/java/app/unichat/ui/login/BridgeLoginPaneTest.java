@@ -1,6 +1,7 @@
 package app.unichat.ui.login;
 
-import app.unichat.login.BridgeLogin;
+import app.unichat.api.BridgeSignIn;
+
 import com.google.zxing.BinaryBitmap;
 import com.google.zxing.LuminanceSource;
 import com.google.zxing.RGBLuminanceSource;
@@ -19,8 +20,8 @@ import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 class BridgeLoginPaneTest {
-    private static BridgeLogin.Field field(String type, @Nullable String pattern) {
-        return new BridgeLogin.Field(type, "f", "Field", "", null, false, pattern, List.of());
+    private static BridgeSignIn.Field field(String type, @Nullable String pattern) {
+        return new BridgeSignIn.Field(type, "f", "Field", "", null, false, pattern, List.of());
     }
 
     @Test

@@ -1,5 +1,9 @@
 package app.unichat.login;
 
+import app.unichat.api.SessionCookies;
+
+import app.unichat.api.CookieSpec;
+
 import java.io.IOException;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;

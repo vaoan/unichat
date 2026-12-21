@@ -15,7 +15,7 @@ import java.util.Map;
 
 import static org.junit.jupiter.api.Assertions.assertArrayEquals;
 import static org.junit.jupiter.api.Assertions.assertEquals;
-import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertNotSame;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 /** The window's AI is this package's: the same prompts, the same choices. */
@@ -50,7 +50,7 @@ class AssistanceTest {
 
     @Test
     void eachDraftTrackerIsNew() {
-        assertFalse(ai.drafts() == ai.drafts());
+        assertNotSame(ai.drafts(), ai.drafts());
         var d = ai.drafts();
         d.drafted("c", "Nos vemos mañana a las cinco");
         var c = d.corrected("c", "Nos vemos mañana a las seis", List.of());

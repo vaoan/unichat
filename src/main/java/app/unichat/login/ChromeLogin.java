@@ -1,5 +1,11 @@
 package app.unichat.login;
 
+import app.unichat.api.BrowserSignIn;
+
+import app.unichat.api.BridgeCookies;
+
+import app.unichat.api.BridgeSignIn;
+
 import app.unichat.support.Requests;
 import app.unichat.support.Errors;
 import app.unichat.support.I18n;
@@ -43,7 +49,7 @@ import org.jspecify.annotations.Nullable;
  * nothing is attached to it, so it sees Chrome as it is, because Google refuses a browser that contradicts itself. The session is
  * read once the page reaches the end of the login, and the profile, signed-in Google included, is then deleted.
  */
-public final class ChromeLogin {
+public final class ChromeLogin implements BrowserSignIn.ChromeRun {
     private static final ObjectMapper JSON = new ObjectMapper();
     private static final Duration POLL = Duration.ofMillis(1_500);
     /**
@@ -57,7 +63,7 @@ public final class ChromeLogin {
     private static final String BLANK = "about:blank";
 
     private final Network network;
-    private final BridgeLogin.CookieParams params;
+    private final BridgeSignIn.CookieParams params;
     private final Path chrome;
     private final Path profile;
     private final boolean headless;
@@ -71,15 +77,15 @@ public final class ChromeLogin {
     /** Opened by {@link #cancel}: every wait here ends at once, so Chrome closes now, not at the next look. */
     private final CountDownLatch cancelSignal = new CountDownLatch(1);
 
-    public ChromeLogin(Network network, BridgeLogin.CookieParams params, Path chrome, Path profile) {
+    public ChromeLogin(Network network, BridgeSignIn.CookieParams params, Path chrome, Path profile) {
         this(network, params, chrome, profile, false);
     }
 
-    ChromeLogin(Network network, BridgeLogin.CookieParams params, Path chrome, Path profile, boolean headless) {
+    ChromeLogin(Network network, BridgeSignIn.CookieParams params, Path chrome, Path profile, boolean headless) {
         this(network, params, chrome, profile, headless, MAX_WAIT, POLL);
     }
 
-    ChromeLogin(Network network, BridgeLogin.CookieParams params, Path chrome, Path profile, boolean headless, Duration maxWait,
+    ChromeLogin(Network network, BridgeSignIn.CookieParams params, Path chrome, Path profile, boolean headless, Duration maxWait,
                 Duration poll) {
         this.maxWait = maxWait;
         this.poll = poll;
@@ -167,6 +173,7 @@ public final class ChromeLogin {
 
     /** Blocks until signed in: the step's values, or null if the person closed Chrome or {@link #cancel cancelled}. */
     @SuppressFBWarnings(value = "COMMAND_INJECTION", justification = "Chrome found at its install place, with our profile folder, a port and fixed flags, as a list, no shell")
+    @Override
     public @Nullable Map<String, String> run() throws IOException, InterruptedException {
         Folders.deleteQuietly(profile);
         Files.createDirectories(profile);
@@ -255,6 +262,7 @@ public final class ChromeLogin {
     }
 
     /** Stops waiting now: {@link #run} closes Chrome (and its debugging port) and returns null. */
+    @Override
     public void cancel() {
         cancelled = true;
         cancelSignal.countDown();

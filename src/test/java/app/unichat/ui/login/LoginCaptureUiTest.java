@@ -1,7 +1,8 @@
 package app.unichat.ui.login;
 
-import app.unichat.login.BridgeCookies;
-import app.unichat.login.BridgeLogin;
+import app.unichat.api.BridgeSignIn;
+
+import app.unichat.api.BridgeCookies;
 import app.unichat.model.Network;
 import com.sun.net.httpserver.HttpServer;
 import javafx.application.Platform;
@@ -77,10 +78,10 @@ class LoginCaptureUiTest {
         page(server, "/api", "{}");
         server.start();
         String base = "http://127.0.0.1:" + server.getAddress().getPort();
-        BridgeLogin.CookieParams params = new BridgeLogin.CookieParams(base + "/login", "UA", List.of(
-                new BridgeLogin.CookieField("cookie_header", true, List.of(new BridgeLogin.Source("request_header", "Cookie", null)), "\\bJSESSIONID=[^;]+"),
-                new BridgeLogin.CookieField("track", true, List.of(new BridgeLogin.Source("request_header", "X-LI-Track", null)), "clientVersion"),
-                new BridgeLogin.CookieField("page", true, List.of(new BridgeLogin.Source("request_header", "X-LI-Page-Instance", null)), "urn:li:page")),
+        BridgeSignIn.CookieParams params = new BridgeSignIn.CookieParams(base + "/login", "UA", List.of(
+                new BridgeSignIn.CookieField("cookie_header", true, List.of(new BridgeSignIn.Source("request_header", "Cookie", null)), "\\bJSESSIONID=[^;]+"),
+                new BridgeSignIn.CookieField("track", true, List.of(new BridgeSignIn.Source("request_header", "X-LI-Track", null)), "clientVersion"),
+                new BridgeSignIn.CookieField("page", true, List.of(new BridgeSignIn.Source("request_header", "X-LI-Page-Instance", null)), "urn:li:page")),
                 null, ".*/feed.*");
         CompletableFuture<Map<String, String>> done = new CompletableFuture<>();
         Stage[] owner = new Stage[1];
@@ -110,10 +111,10 @@ class LoginCaptureUiTest {
         page(server, "/feed", "<p>sin peticiones</p>");
         server.start();
         String base = "http://127.0.0.1:" + server.getAddress().getPort();
-        BridgeLogin.CookieParams params = new BridgeLogin.CookieParams(base + "/login", null, List.of(
-                new BridgeLogin.CookieField("cookie_header", true, List.of(new BridgeLogin.Source("request_header", "Cookie", null)), "\\bJSESSIONID=[^;]+"),
-                new BridgeLogin.CookieField("track", true, List.of(new BridgeLogin.Source("request_header", "X-LI-Track", null)), "clientVersion"),
-                new BridgeLogin.CookieField("page", true, List.of(new BridgeLogin.Source("request_header", "X-LI-Page-Instance", null)), "urn:li:page")),
+        BridgeSignIn.CookieParams params = new BridgeSignIn.CookieParams(base + "/login", null, List.of(
+                new BridgeSignIn.CookieField("cookie_header", true, List.of(new BridgeSignIn.Source("request_header", "Cookie", null)), "\\bJSESSIONID=[^;]+"),
+                new BridgeSignIn.CookieField("track", true, List.of(new BridgeSignIn.Source("request_header", "X-LI-Track", null)), "clientVersion"),
+                new BridgeSignIn.CookieField("page", true, List.of(new BridgeSignIn.Source("request_header", "X-LI-Page-Instance", null)), "urn:li:page")),
                 null, ".*/feed.*");
         CompletableFuture<Map<String, String>> done = new CompletableFuture<>();
         Stage[] owner = new Stage[1];

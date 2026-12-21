@@ -1,5 +1,9 @@
 package app.unichat.ui.login;
 
+import app.unichat.api.BridgeSignIn;
+
+import app.unichat.api.Core;
+
 import app.unichat.ui.Icons;
 import app.unichat.ui.Labels;
 import app.unichat.ui.LoadingView;
@@ -13,7 +17,6 @@ import app.unichat.ui.settings.SettingsRow;
 import app.unichat.cloud.Cloud;
 import javafx.scene.layout.FlowPane;
 import app.unichat.ui.chats.ChatMenus;
-import app.unichat.login.CookieLogin;
 import app.unichat.model.Account;
 import app.unichat.model.AccountStatus;
 import app.unichat.model.Network;
@@ -38,7 +41,6 @@ import javafx.scene.layout.Region;
 import javafx.scene.layout.StackPane;
 import javafx.scene.layout.VBox;
 import org.jspecify.annotations.Nullable;
-import app.unichat.login.BridgeLogin;
 
 import java.time.Instant;
 import java.util.List;
@@ -453,7 +455,7 @@ public final class AccountsPane extends VBox {
                 m.prepareBridge(n);
                 Platform.runLater(() -> {
                     if (getScene() == null) return;
-                    BridgeLogin api = m.bridgeLogin(n);
+                    BridgeSignIn api = m.bridgeLogin(n);
                     if (api == null) { // gone once prepared: said as a failed login step says it
                         loading.fail(I18n.t("login.pane.failed", n.displayName()));
                         return;
@@ -496,7 +498,7 @@ public final class AccountsPane extends VBox {
                 w.cancel();
                 showPicker();
             };
-            if (CookieLogin.isCookieNetwork(n)) {
+            if (Core.browserSignIn().isCookieNetwork(n)) {
                 choosers.showCookieSources(n, botChatId, cancel);
             } else if (n == Network.DISCORD) {
                 choosers.showDiscordChoice(n, botChatId, cancel);

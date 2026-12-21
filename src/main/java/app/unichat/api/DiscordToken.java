@@ -1,4 +1,4 @@
-package app.unichat.login;
+package app.unichat.api;
 
 import app.unichat.support.DiscordTokens;
 import org.jspecify.annotations.Nullable;

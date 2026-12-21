@@ -1,6 +1,6 @@
 package app.unichat.ui.login;
 
-import app.unichat.login.BrowserSession;
+import app.unichat.api.BrowserSession;
 import app.unichat.model.Network;
 import app.unichat.support.Errors;
 import app.unichat.support.I18n;

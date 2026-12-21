@@ -1,5 +1,7 @@
 package app.unichat.login;
 
+import app.unichat.api.BridgeSignIn;
+
 import app.unichat.Present;
 import app.unichat.model.Network;
 import com.fasterxml.jackson.databind.JsonNode;
@@ -48,11 +50,11 @@ class ChromeLoginTest {
 
     @TempDir Path dir;
 
-    private static BridgeLogin.CookieParams params(String url) {
-        return new BridgeLogin.CookieParams(url, "Agente-Del-Puente/1.0", List.of(
-                new BridgeLogin.CookieField("cookie_header", true, List.of(new BridgeLogin.Source("request_header", "Cookie", null)), "\\bJSESSIONID=[^;]+"),
-                new BridgeLogin.CookieField("track", true, List.of(new BridgeLogin.Source("request_header", "X-LI-Track", null)), "clientVersion"),
-                new BridgeLogin.CookieField("page", true, List.of(new BridgeLogin.Source("request_header", "X-LI-Page-Instance", null)), "urn:li:page")),
+    private static BridgeSignIn.CookieParams params(String url) {
+        return new BridgeSignIn.CookieParams(url, "Agente-Del-Puente/1.0", List.of(
+                new BridgeSignIn.CookieField("cookie_header", true, List.of(new BridgeSignIn.Source("request_header", "Cookie", null)), "\\bJSESSIONID=[^;]+"),
+                new BridgeSignIn.CookieField("track", true, List.of(new BridgeSignIn.Source("request_header", "X-LI-Track", null)), "clientVersion"),
+                new BridgeSignIn.CookieField("page", true, List.of(new BridgeSignIn.Source("request_header", "X-LI-Page-Instance", null)), "urn:li:page")),
                 null, ".*/feed.*");
     }
 

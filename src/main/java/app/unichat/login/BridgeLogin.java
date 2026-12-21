@@ -1,5 +1,7 @@
 package app.unichat.login;
 
+import app.unichat.api.BridgeSignIn;
+
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.fasterxml.jackson.databind.node.ObjectNode;
@@ -19,67 +21,8 @@ import static app.unichat.support.Urls.enc;
  * which login methods it has and what each step needs, so Unichat never hardcodes them. Authenticated with the
  * user's Matrix access token. Blocking calls: use off the FX thread.
  */
-public final class BridgeLogin {
+public final class BridgeLogin implements BridgeSignIn {
     private static final ObjectMapper JSON = new ObjectMapper();
-
-    /** A login method offered by the bridge (e.g. WhatsApp "qr" and "phone"). */
-    public record Flow(String id, String name, String description) {}
-
-    /** One input of a {@code user_input} step. {@code type}: phone_number, 2fa_code, password, username, email, token, url, domain, select, captcha_code. */
-    public record Field(String type, String id, String name, String description, @Nullable String defaultValue, boolean optional,
-                        @Nullable String pattern, List<String> options) {}
-
-    /** Where a cookie-step value comes from; {@code type} is cookie, local_storage, request_header, request_body or special. */
-    public record Source(String type, String name, @Nullable String cookieDomain) {}
-
-    public record CookieField(String id, boolean required, List<Source> sources, @Nullable String pattern) {
-        public CookieField(String id, boolean required, List<Source> sources) {
-            this(id, required, sources, null);
-        }
-    }
-
-    public record CookieParams(String url, @Nullable String userAgent, List<CookieField> fields, @Nullable String extractJs,
-                               @Nullable String waitForUrlPattern) {}
-
-    /** What to show while the bridge waits: {@code type} qr, emoji, code or nothing. */
-    public record Display(String type, @Nullable String data, @Nullable String imageUrl, boolean canCancel) {}
-
-    /**
-     * One step of a login. {@code type}: user_input, cookies, display_and_wait, complete (client_http and webauthn
-     * are not supported by Unichat). Exactly the params matching {@code type} are set.
-     */
-    public record Step(String loginId, String type, String stepId, String instructions, List<Field> fields,
-                       @Nullable Display display, @Nullable CookieParams cookies, @Nullable String userLoginId) {
-        public boolean isComplete() { return "complete".equals(type); }
-    }
-
-    /** The bridge refused a request; {@code errcode} like M_FORBIDDEN, message from the bridge. */
-    public static final class BridgeLoginException extends IOException {
-        @java.io.Serial
-        private static final long serialVersionUID = 1L;
-
-        private final String errcode;
-        /** The bridge's HTTP status; 0 when it isn't one (a check of Unichat's own). */
-        private final int status;
-
-        public BridgeLoginException(String errcode, String message) {
-            this(errcode, message, 0);
-        }
-
-        public BridgeLoginException(String errcode, String message, int status) {
-            super(message);
-            this.errcode = errcode;
-            this.status = status;
-        }
-
-        public String errcode() { return errcode; }
-
-        /**
-         * Whether the bridge refused what it was given (a 4xx), not its own trouble: a 5xx (the network, the bridge), a
-         * timeout (408) or a rate limit (429), which go again later.
-         */
-        public boolean refused() { return status >= 400 && status < 500 && status != 408 && status != 429; }
-    }
 
     private final String base;
     private final String accessToken;
@@ -93,10 +36,9 @@ public final class BridgeLogin {
         this.userId = userId;
     }
 
-    /** An account signed in on this bridge; {@code state} like CONNECTED, CONNECTING, BAD_CREDENTIALS. */
-    public record Account(String id, @Nullable String name, @Nullable String state) {}
 
     /** The accounts signed in on this bridge (whoami): the source of truth, no bot chat needed. */
+    @Override
     public List<Account> accounts() throws IOException, InterruptedException {
         List<Account> out = new ArrayList<>();
         for (JsonNode l : call("GET", "/v3/whoami", null, Duration.ofSeconds(30)).path("logins")) {
@@ -109,6 +51,7 @@ public final class BridgeLogin {
         return out;
     }
 
+    @Override
     public List<Flow> flows() throws IOException, InterruptedException {
         List<Flow> out = new ArrayList<>();
         for (JsonNode f : call("GET", "/v3/login/flows", null, Duration.ofSeconds(30)).path("flows")) {
@@ -117,11 +60,13 @@ public final class BridgeLogin {
         return out;
     }
 
+    @Override
     public Step start(String flowId) throws IOException, InterruptedException {
         return step(call("POST", "/v3/login/start/" + enc(flowId), JSON.createObjectNode(), Duration.ofSeconds(60)));
     }
 
     /** Sends a user_input or cookies step: values keyed by field id. */
+    @Override
     public Step submit(Step step, Map<String, String> values) throws IOException, InterruptedException {
         ObjectNode body = JSON.createObjectNode();
         values.forEach(body::put);
@@ -130,11 +75,13 @@ public final class BridgeLogin {
     }
 
     /** For display_and_wait: returns when the user did the thing (scanned the QR…) or the step changed (new QR). */
+    @Override
     public Step await(Step step) throws IOException, InterruptedException {
         return step(call("POST", "/v3/login/step/" + enc(step.loginId()) + "/" + enc(step.stepId()) + "/display_and_wait",
                 JSON.createObjectNode(), Duration.ofMinutes(10)));
     }
 
+    @Override
     public void cancel(Step step) {
         try {
             call("POST", "/v3/login/cancel/" + enc(step.loginId()), JSON.createObjectNode(), Duration.ofSeconds(10));

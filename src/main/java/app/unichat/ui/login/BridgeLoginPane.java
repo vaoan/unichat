@@ -1,18 +1,19 @@
 package app.unichat.ui.login;
 
+import app.unichat.api.BrowserSignIn;
+
+import app.unichat.api.Core;
+
+import app.unichat.api.BridgeSignIn;
+
 import app.unichat.ui.Clipboards;
 import app.unichat.ui.Icons;
 import app.unichat.ui.Labels;
 import app.unichat.ui.Nodes;
-import app.unichat.login.BridgeCookies;
-import app.unichat.login.ChromeLogin;
-import app.unichat.settings.Settings;
-import app.unichat.login.BridgeLogin;
-import app.unichat.login.BrowserSession;
-import app.unichat.login.CookieLogin;
-import app.unichat.login.CookieSpec;
-import app.unichat.login.LoginCopy;
-import app.unichat.login.SessionCookies;
+import app.unichat.api.BridgeCookies;
+import app.unichat.api.BrowserSession;
+import app.unichat.api.CookieSpec;
+import app.unichat.api.SessionCookies;
 import app.unichat.model.Network;
 import app.unichat.support.I18n;
 import com.google.zxing.BarcodeFormat;
@@ -48,19 +49,19 @@ import java.util.function.Supplier;
 import java.util.regex.Pattern;
 
 /**
- * Dynamic login: asks the network's bridge which login methods and steps it has (BridgeLogin) and shows each step
+ * Dynamic login: asks the network's bridge which login methods and steps it has (BridgeSignIn) and shows each step
  * with its own screen (QR, code, emoji, form, cookies) and translated copy (LoginCopy). Nothing per network is
  * hardcoded here, so new or changed bridge login methods show up by themselves.
  */
 final class BridgeLoginPane extends StackPane {
     private final Network network;
-    private final BridgeLogin api;
+    private final BridgeSignIn api;
     private final Supplier<@Nullable Window> owner;
     private final Runnable onConnected;
     private final Runnable onUseBotChat;
     private volatile boolean closed;
-    private volatile @Nullable ChromeLogin chromeLogin;
-    private volatile BridgeLogin.@Nullable Step current;
+    private volatile BrowserSignIn.@Nullable ChromeRun chromeLogin;
+    private volatile BridgeSignIn.@Nullable Step current;
     private @Nullable String lastStepId;
     private int stepNumber;
 
@@ -68,7 +69,7 @@ final class BridgeLoginPane extends StackPane {
      * @param onConnected  the login finished ("Listo")
      * @param onUseBotChat the bridge asked for something Unichat can't collect: fall back to the bot chat
      */
-    BridgeLoginPane(Network network, BridgeLogin api, Supplier<@Nullable Window> owner, Runnable onConnected, Runnable onUseBotChat) {
+    BridgeLoginPane(Network network, BridgeSignIn api, Supplier<@Nullable Window> owner, Runnable onConnected, Runnable onUseBotChat) {
         this.network = network;
         this.api = api;
         this.owner = owner;
@@ -81,9 +82,9 @@ final class BridgeLoginPane extends StackPane {
     /** Leaving the screen: stop waiting and cancel the login on the bridge. */
     void dispose() {
         closed = true;
-        ChromeLogin chrome = chromeLogin;
+        BrowserSignIn.ChromeRun chrome = chromeLogin;
         if (chrome != null) chrome.cancel();
-        BridgeLogin.Step s = current;
+        BridgeSignIn.Step s = current;
         if (s != null && !s.isComplete()) Thread.ofVirtual().start(() -> api.cancel(s));
     }
 
@@ -154,19 +155,19 @@ final class BridgeLoginPane extends StackPane {
         return card;
     }
 
-    private void begin(BridgeLogin.Flow flow) {
+    private void begin(BridgeSignIn.Flow flow) {
         show(waiting(I18n.t("login.pane.preparing")));
         stepNumber = 0;
         lastStepId = null;
         background(() -> {
-            BridgeLogin.Step s = api.start(flow.id());
+            BridgeSignIn.Step s = api.start(flow.id());
             Platform.runLater(() -> render(s));
         });
     }
 
     // ---------------------------------------------------------------- steps
 
-    private void render(BridgeLogin.Step s) {
+    private void render(BridgeSignIn.Step s) {
         if (closed) return;
         current = s;
         if (!s.stepId().equals(lastStepId)) stepNumber++; // a refreshed QR is the same step
@@ -193,8 +194,8 @@ final class BridgeLoginPane extends StackPane {
         show(scroll(box));
     }
 
-    private Node displayAndWait(BridgeLogin.Step s) {
-        BridgeLogin.Display d = s.display();
+    private Node displayAndWait(BridgeSignIn.Step s) {
+        BridgeSignIn.Display d = s.display();
         String data = d == null ? null : d.data();
         Node shown;
         if (d != null && "qr".equals(d.type()) && data != null) {
@@ -228,16 +229,16 @@ final class BridgeLoginPane extends StackPane {
         HBox waitingRow = new HBox(8, spinner(16), Labels.help(I18n.t("login.pane.waitingPhone")));
         waitingRow.setAlignment(Pos.CENTER_LEFT);
         background(() -> {
-            BridgeLogin.Step next = api.await(s);
+            BridgeSignIn.Step next = api.await(s);
             Platform.runLater(() -> render(next));
         });
         return new VBox(14, shown, waitingRow);
     }
 
-    private Node form(BridgeLogin.Step s) {
+    private Node form(BridgeSignIn.Step s) {
         VBox box = new VBox(10);
-        Map<BridgeLogin.Field, Object> inputs = new LinkedHashMap<>();
-        for (BridgeLogin.Field f : s.fields()) {
+        Map<BridgeSignIn.Field, Object> inputs = new LinkedHashMap<>();
+        for (BridgeSignIn.Field f : s.fields()) {
             Label l = new Label(f.optional() ? I18n.t("login.field.optional", LoginCopy.fieldLabel(f)) : LoginCopy.fieldLabel(f));
             l.getStyleClass().add("settings-label");
             Node input = input(f);
@@ -256,7 +257,7 @@ final class BridgeLoginPane extends StackPane {
         next.setOnAction(e -> {
             Map<String, String> values = new LinkedHashMap<>();
             for (var en : inputs.entrySet()) {
-                BridgeLogin.Field f = en.getKey();
+                BridgeSignIn.Field f = en.getKey();
                 String v = en.getValue() instanceof ComboBox<?> cb ? String.valueOf(cb.getValue())
                         : ((TextInputControl) en.getValue()).getText().strip();
                 if ("phone_number".equals(f.type())) v = v.replaceAll("[\\s()\\-]", "");
@@ -280,7 +281,7 @@ final class BridgeLoginPane extends StackPane {
     }
 
     /** Where field {@code f} is answered: a list to choose from, or a box to type in. */
-    private static Node input(BridgeLogin.Field f) {
+    private static Node input(BridgeSignIn.Field f) {
         if ("select".equals(f.type()) && !f.options().isEmpty()) {
             ComboBox<String> cb = new ComboBox<>();
             cb.getItems().setAll(f.options());
@@ -311,7 +312,7 @@ final class BridgeLoginPane extends StackPane {
     }
 
     /** Translated reason a value isn't accepted, or null. */
-    static @Nullable String invalid(BridgeLogin.Field f, String v) {
+    static @Nullable String invalid(BridgeSignIn.Field f, String v) {
         if (v.isEmpty()) return I18n.t("login.pane.fillField", LoginCopy.fieldLabel(f));
         if ("phone_number".equals(f.type()) && !v.matches("\\+\\d{6,15}")) {
             return I18n.t("login.pane.phoneFormat");
@@ -327,8 +328,8 @@ final class BridgeLoginPane extends StackPane {
         return null;
     }
 
-    private Node cookies(BridgeLogin.Step s) {
-        BridgeLogin.CookieParams params = s.cookies();
+    private Node cookies(BridgeSignIn.Step s) {
+        BridgeSignIn.CookieParams params = s.cookies();
         if (params == null) return unsupported(); // nothing to collect
         if (BridgeCookies.needsWindowCapture(params)) return capture(s, params);
         if (!BridgeCookies.canCollect(params)) return unsupported();
@@ -345,11 +346,11 @@ final class BridgeLoginPane extends StackPane {
         here.setMaxWidth(Double.MAX_VALUE);
         here.setAccessibleText(I18n.t("login.pane.openWindowA11y", network.displayName()));
         here.setOnAction(e -> LoginWebView.open(owner.get(), network, spec, send, () -> { }));
-        Button file = CookieFileButton.create(network, path -> CookieLogin.fromCookieTxt(path, spec), send, text -> {
+        Button file = CookieFileButton.create(network, path -> Core.browserSignIn().fromCookieTxt(path, spec), send, text -> {
             status.setText(text);
             Nodes.show(status, true);
         });
-        var _ = CookieLogin.findBrowserSessions(spec).whenComplete((sessions, err) -> Platform.runLater(() -> {
+        var _ = Core.browserSignIn().findSessions(spec).whenComplete((sessions, err) -> Platform.runLater(() -> {
             if (closed) return;
             found.getChildren().clear();
             List<BrowserSession> list = err != null || sessions == null ? List.of() : sessions;
@@ -367,14 +368,14 @@ final class BridgeLoginPane extends StackPane {
     }
 
     /** This network needs what its page sends while you use it: only signing in here can get that. */
-    private Node capture(BridgeLogin.Step s, BridgeLogin.CookieParams params) {
+    private Node capture(BridgeSignIn.Step s, BridgeSignIn.CookieParams params) {
         Label why = Labels.help(I18n.t("login.pane.captureWhy", network.displayName()));
         Button here = new Button(I18n.t("login.pane.signInTo", network.displayName()));
         here.getStyleClass().add("primary-button");
         here.setMaxWidth(Double.MAX_VALUE);
         here.setAccessibleText(I18n.t("login.pane.openWindowA11y", network.displayName()));
         here.setOnAction(e -> openCapture(s, params));
-        java.nio.file.Path browser = ChromeLogin.usefulFor(network) ? ChromeLogin.findChrome() : null;
+        java.nio.file.Path browser = Core.browserSignIn().chromeFor(network);
         if (browser == null) return new VBox(10, why, here);
         why.setText(I18n.t("login.pane.chromeWhy", network.displayName()));
         Button chrome = new Button(I18n.t("login.pane.signInChrome"));
@@ -387,8 +388,8 @@ final class BridgeLoginPane extends StackPane {
         return new VBox(10, why, chrome, here);
     }
 
-    private void signInWithChrome(BridgeLogin.Step s, BridgeLogin.CookieParams params, java.nio.file.Path browser) {
-        ChromeLogin login = new ChromeLogin(network, params, browser, Settings.get().cacheDir().resolve("login-chrome"));
+    private void signInWithChrome(BridgeSignIn.Step s, BridgeSignIn.CookieParams params, java.nio.file.Path browser) {
+        BrowserSignIn.ChromeRun login = Core.browserSignIn().chrome(network, params, browser);
         chromeLogin = login;
         Label wait = Labels.help(I18n.t("login.pane.chromeWait"));
         Button cancel = new Button(I18n.t("common.cancel"));
@@ -411,7 +412,7 @@ final class BridgeLoginPane extends StackPane {
         });
     }
 
-    private void openCapture(BridgeLogin.Step s, BridgeLogin.CookieParams params) {
+    private void openCapture(BridgeSignIn.Step s, BridgeSignIn.CookieParams params) {
         LoginWebView.openCapturing(owner.get(), network, params, values -> {
             show(waiting(I18n.t("login.pane.connecting")));
             submit(s, values);
@@ -419,9 +420,9 @@ final class BridgeLoginPane extends StackPane {
     }
 
     /** Sends a step's answers and shows what the bridge asks next. */
-    private void submit(BridgeLogin.Step s, Map<String, String> values) {
+    private void submit(BridgeSignIn.Step s, Map<String, String> values) {
         background(() -> {
-            BridgeLogin.Step after = api.submit(s, values);
+            BridgeSignIn.Step after = api.submit(s, values);
             Platform.runLater(() -> render(after));
         });
     }
@@ -454,7 +455,7 @@ final class BridgeLoginPane extends StackPane {
 
     private void error(String message, @Nullable Throwable cause) {
         if (closed) return;
-        String detail = cause instanceof BridgeLogin.BridgeLoginException b ? b.getMessage()
+        String detail = cause instanceof BridgeSignIn.BridgeLoginException b ? b.getMessage()
                 : cause != null ? LoginTexts.rootMessage(cause) : null;
         Label what = new Label(message);
         what.getStyleClass().add("wizard-instructions");

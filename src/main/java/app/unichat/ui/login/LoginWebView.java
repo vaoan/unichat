@@ -1,11 +1,12 @@
 package app.unichat.ui.login;
 
+import app.unichat.api.BridgeSignIn;
+
 import app.unichat.ui.Labels;
 import app.unichat.ui.Theme;
-import app.unichat.login.BridgeCookies;
-import app.unichat.login.BridgeLogin;
-import app.unichat.login.CookieSpec;
-import app.unichat.login.SessionCookies;
+import app.unichat.api.BridgeCookies;
+import app.unichat.api.CookieSpec;
+import app.unichat.api.SessionCookies;
 import app.unichat.model.Network;
 import app.unichat.support.Folders;
 import app.unichat.support.I18n;
@@ -110,7 +111,7 @@ public final class LoginWebView {
      * outgoing headers, but scripts on the page can see the ones the page sets, so it notes those as they go by, and
      * builds the Cookie header from the cookie store, which HttpOnly cookies are in as well.
      */
-    public static void openCapturing(@Nullable Window owner, Network network, BridgeLogin.CookieParams params,
+    public static void openCapturing(@Nullable Window owner, Network network, BridgeSignIn.CookieParams params,
                                      Consumer<Map<String, String>> onDone, Runnable onCancel) {
         String domain = BridgeCookies.cookieDomain(params);
         String hook = headerHook(BridgeCookies.headersToWatch(params));

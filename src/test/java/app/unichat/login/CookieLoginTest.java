@@ -1,5 +1,9 @@
 package app.unichat.login;
 
+import app.unichat.api.CookieTxtResult;
+
+import app.unichat.api.BrowserSession;
+
 import app.unichat.Present;
 import app.unichat.model.Network;
 import org.junit.jupiter.api.Test;
@@ -27,8 +31,8 @@ class CookieLoginTest {
     @Test
     void sampleCookiesTxtIsOk() throws Exception {
         Path f = Path.of(getClass().getResource("/app/unichat/login/sample-cookies.txt").toURI());
-        CookieLogin.TxtResult r = CookieLogin.fromCookieTxt(f, Network.INSTAGRAM);
-        assertEquals(CookieLogin.TxtResult.Kind.OK, r.kind());
+        CookieTxtResult r = CookieLogin.fromCookieTxt(f, Network.INSTAGRAM);
+        assertEquals(CookieTxtResult.Kind.OK, r.kind());
         assertTrue(Present.of(r.cookies()).complete());
     }
 
@@ -37,8 +41,8 @@ class CookieLoginTest {
         Path f = Files.createTempFile("cookies", ".txt");
         try {
             Files.writeString(f, ".instagram.com\tTRUE\t/\tTRUE\t0\tcsrftoken\tT\n");
-            CookieLogin.TxtResult r = CookieLogin.fromCookieTxt(f, Network.INSTAGRAM);
-            assertEquals(CookieLogin.TxtResult.Kind.MISSING, r.kind());
+            CookieTxtResult r = CookieLogin.fromCookieTxt(f, Network.INSTAGRAM);
+            assertEquals(CookieTxtResult.Kind.MISSING, r.kind());
             assertEquals(List.of("sessionid"), r.missing());
         } finally {
             Files.deleteIfExists(f);
@@ -47,8 +51,8 @@ class CookieLoginTest {
 
     @Test
     void unreadableFileIsError() {
-        CookieLogin.TxtResult r = CookieLogin.fromCookieTxt(Path.of("no-such-file.txt"), Network.INSTAGRAM);
-        assertEquals(CookieLogin.TxtResult.Kind.ERROR, r.kind());
+        CookieTxtResult r = CookieLogin.fromCookieTxt(Path.of("no-such-file.txt"), Network.INSTAGRAM);
+        assertEquals(CookieTxtResult.Kind.ERROR, r.kind());
         assertFalse(Present.of(r.message()).isBlank());
     }
 

@@ -1,7 +1,8 @@
 package app.unichat.ui.login;
 
-import app.unichat.login.CookieLogin;
-import app.unichat.login.SessionCookies;
+import app.unichat.api.CookieTxtResult;
+
+import app.unichat.api.SessionCookies;
 import app.unichat.model.Network;
 import app.unichat.support.I18n;
 import javafx.scene.control.Button;
@@ -21,7 +22,7 @@ final class CookieFileButton {
      * @param onCookies gets the session when the file has it
      * @param onProblem gets what to tell the person when it hasn't
      */
-    static Button create(Network network, Function<Path, CookieLogin.TxtResult> read, Consumer<SessionCookies> onCookies, Consumer<String> onProblem) {
+    static Button create(Network network, Function<Path, CookieTxtResult> read, Consumer<SessionCookies> onCookies, Consumer<String> onProblem) {
         Button file = new Button(I18n.t("login.cookieFile.choose"));
         file.getStyleClass().add("secondary-button");
         file.setMaxWidth(Double.MAX_VALUE);
@@ -32,7 +33,7 @@ final class CookieFileButton {
                     new FileChooser.ExtensionFilter(I18n.t("common.allFiles"), "*.*"));
             File f = fc.showOpenDialog(file.getScene().getWindow());
             if (f == null) return;
-            CookieLogin.TxtResult r = read.apply(f.toPath());
+            CookieTxtResult r = read.apply(f.toPath());
             switch (r.kind()) {
                 case OK -> onCookies.accept(r.cookies());
                 case MISSING -> onProblem.accept(LoginTexts.missingMessage(network, r.missing()));

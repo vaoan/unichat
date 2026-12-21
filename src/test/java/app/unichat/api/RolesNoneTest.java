@@ -177,4 +177,17 @@ class RolesNoneTest {
         d.forget("c");
         assertNull(d.corrected("c", "draft", List.of()));
     }
+
+    @Test
+    void noBrowserToSignInWith() throws Exception {
+        BrowserSignIn b = BrowserSignIn.NONE;
+        app.unichat.model.Network n = app.unichat.model.Network.INSTAGRAM;
+        assertFalse(b.isCookieNetwork(n));
+        assertEquals(List.of(), b.findSessions(n).get());
+        assertEquals(CookieTxtResult.Kind.ERROR, b.fromCookieTxt(Path.of("c.txt"), n).kind());
+        assertNull(b.chromeFor(n));
+        BrowserSignIn.ChromeRun run = b.chrome(n, new BridgeSignIn.CookieParams("https://example.invalid", null, List.of(), null, null), Path.of("chrome"));
+        assertNull(run.run());
+        run.cancel();
+    }
 }

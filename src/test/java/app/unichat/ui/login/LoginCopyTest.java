@@ -1,4 +1,6 @@
-package app.unichat.login;
+package app.unichat.ui.login;
+
+import app.unichat.api.BridgeSignIn;
 
 import app.unichat.model.Network;
 import org.junit.jupiter.api.Test;
@@ -11,8 +13,8 @@ import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 class LoginCopyTest {
-    private static BridgeLogin.Flow flow(String id, String name) {
-        return new BridgeLogin.Flow(id, name, name + " description");
+    private static BridgeSignIn.Flow flow(String id, String name) {
+        return new BridgeSignIn.Flow(id, name, name + " description");
     }
 
     @Test
@@ -37,7 +39,7 @@ class LoginCopyTest {
 
     @Test
     void metaShowsEachNetworkItsOwnFlows() {
-        List<BridgeLogin.Flow> meta = List.of(flow("facebook", "facebook.com"), flow("messenger", "messenger.com"),
+        List<BridgeSignIn.Flow> meta = List.of(flow("facebook", "facebook.com"), flow("messenger", "messenger.com"),
                 flow("instagram", "instagram.com"), flow("messenger-lite", "Messenger iOS"));
         assertEquals(List.of("instagram"), LoginCopy.choices(Network.INSTAGRAM, meta).stream().map(x -> x.flow().id()).toList());
         assertEquals(List.of("facebook", "messenger"), LoginCopy.choices(Network.MESSENGER, meta).stream().map(x -> x.flow().id()).toList());
@@ -45,46 +47,46 @@ class LoginCopyTest {
 
     @Test
     void knownStepsGetSpanishSteps() {
-        BridgeLogin.Step qr = new BridgeLogin.Step("L", "display_and_wait", "fi.mau.whatsapp.login.qr", "Scan the QR code",
-                List.of(), new BridgeLogin.Display("qr", "2@x", null, false), null, null);
+        BridgeSignIn.Step qr = new BridgeSignIn.Step("L", "display_and_wait", "fi.mau.whatsapp.login.qr", "Scan the QR code",
+                List.of(), new BridgeSignIn.Display("qr", "2@x", null, false), null, null);
         LoginCopy.StepText t = LoginCopy.step(Network.WHATSAPP, qr);
         assertEquals("Escanea el código con tu teléfono", t.title());
         assertEquals(3, t.steps().size());
         assertTrue(t.steps().get(1).contains("Dispositivos vinculados"));
 
-        BridgeLogin.Step pwd = new BridgeLogin.Step("L", "user_input", "fi.mau.telegram.login.password.incorrect", "Incorrect password",
+        BridgeSignIn.Step pwd = new BridgeSignIn.Step("L", "user_input", "fi.mau.telegram.login.password.incorrect", "Incorrect password",
                 List.of(), null, null, null);
         assertEquals("La contraseña no es correcta", LoginCopy.step(Network.TELEGRAM, pwd).title());
     }
 
     @Test
     void unknownStepsShowTheBridgesInstructions() {
-        BridgeLogin.Step s = new BridgeLogin.Step("L", "user_input", "fi.mau.new.thing", "Enter the magic word", List.of(), null, null, null);
+        BridgeSignIn.Step s = new BridgeSignIn.Step("L", "user_input", "fi.mau.new.thing", "Enter the magic word", List.of(), null, null, null);
         assertEquals(List.of("Enter the magic word"), LoginCopy.step(Network.SLACK, s).steps());
     }
 
     @Test
     void fieldLabelsInSpanish() {
-        assertEquals("Número de teléfono", LoginCopy.fieldLabel(new BridgeLogin.Field("phone_number", "p", "Phone number", "", null, false, null, List.of())));
-        assertEquals("Workspace", LoginCopy.fieldLabel(new BridgeLogin.Field("select", "ws", "Workspace", "", null, false, null, List.of("a"))));
+        assertEquals("Número de teléfono", LoginCopy.fieldLabel(new BridgeSignIn.Field("phone_number", "p", "Phone number", "", null, false, null, List.of())));
+        assertEquals("Workspace", LoginCopy.fieldLabel(new BridgeSignIn.Field("select", "ws", "Workspace", "", null, false, null, List.of("a"))));
     }
 
     @Test
     void xChatPinIsExplained() {
-        BridgeLogin.Step create = new BridgeLogin.Step("L", "user_input", "fi.mau.twitter.login.juicebox_pin",
+        BridgeSignIn.Step create = new BridgeSignIn.Step("L", "user_input", "fi.mau.twitter.login.juicebox_pin",
                 "No PIN code is registered yet. Create your X Chat PIN below.",
-                List.of(new BridgeLogin.Field("2fa_code", "pin", "PIN", "", null, false, "^[0-9]{4}$", List.of())), null, null, null);
+                List.of(new BridgeSignIn.Field("2fa_code", "pin", "PIN", "", null, false, "^[0-9]{4}$", List.of())), null, null, null);
         LoginCopy.StepText t = LoginCopy.step(Network.X, create);
         assertEquals("Crea tu PIN de X Chat", t.title());
         assertTrue(t.steps().get(1).contains("Inventa uno"));
         assertEquals("PIN de 4 dígitos", LoginCopy.fieldLabel(create.fields().get(0)));
-        BridgeLogin.Step enter = new BridgeLogin.Step("L", "user_input", "fi.mau.twitter.login.juicebox_pin", "Enter your X Chat PIN.",
+        BridgeSignIn.Step enter = new BridgeSignIn.Step("L", "user_input", "fi.mau.twitter.login.juicebox_pin", "Enter your X Chat PIN.",
                 List.of(), null, null, null);
         assertEquals("Escribe tu PIN de X Chat", LoginCopy.step(Network.X, enter).title());
     }
 
-    private static BridgeLogin.Field pin(@Nullable String pattern) {
-        return new BridgeLogin.Field("password", "pin", "PIN", "", null, true, pattern, List.of());
+    private static BridgeSignIn.Field pin(@Nullable String pattern) {
+        return new BridgeSignIn.Field("password", "pin", "PIN", "", null, true, pattern, List.of());
     }
 
     @Test
@@ -96,7 +98,7 @@ class LoginCopyTest {
 
     @Test
     void messengersHistoryPinExplainsThatItCanBeLeftEmpty() {
-        BridgeLogin.Step step = new BridgeLogin.Step("L", "user_input", "fi.mau.meta.history_pin",
+        BridgeSignIn.Step step = new BridgeSignIn.Step("L", "user_input", "fi.mau.meta.history_pin",
                 "Enter your Messenger secure storage PIN to restore encrypted chat history. Leave it empty to continue without restoring history.",
                 List.of(pin("^[0-9]{6}$")), null, null, null);
         LoginCopy.StepText t = LoginCopy.step(Network.MESSENGER, step);

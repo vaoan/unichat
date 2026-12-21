@@ -1,5 +1,7 @@
 package app.unichat.login;
 
+import app.unichat.api.BridgeSignIn;
+
 import app.unichat.Present;
 import com.sun.net.httpserver.HttpServer;
 import org.junit.jupiter.api.AfterEach;
@@ -93,8 +95,8 @@ class BridgeLoginTest {
 
     @Test
     void listsTheBridgesOwnFlows() throws Exception {
-        List<BridgeLogin.Flow> flows = api().flows();
-        assertEquals(List.of("qr", "phone"), flows.stream().map(BridgeLogin.Flow::id).toList());
+        List<BridgeSignIn.Flow> flows = api().flows();
+        assertEquals(List.of("qr", "phone"), flows.stream().map(BridgeSignIn.Flow::id).toList());
         assertEquals("Scan a QR code", flows.get(0).description());
         assertTrue(requests.get(0).contains("user_id=@yo:localhost"), requests.get(0));
         assertTrue(requests.get(0).contains("auth=Bearer syt_tok"), "authenticated with the Matrix token");
@@ -102,23 +104,23 @@ class BridgeLoginTest {
 
     @Test
     void qrFlowWaitsUntilComplete() throws Exception {
-        BridgeLogin.Step s = api().start("qr");
+        BridgeSignIn.Step s = api().start("qr");
         assertEquals("display_and_wait", s.type());
         assertEquals("qr", Present.of(s.display()).type());
         assertEquals("2@abc,def", Present.of(s.display()).data());
-        BridgeLogin.Step done = api().await(s);
+        BridgeSignIn.Step done = api().await(s);
         assertTrue(done.isComplete());
         assertEquals("573001112233", done.userLoginId());
     }
 
     @Test
     void phoneFlowSubmitsTheFormThenShowsTheCode() throws Exception {
-        BridgeLogin.Step s = api().start("phone");
-        BridgeLogin.Field f = s.fields().get(0);
+        BridgeSignIn.Step s = api().start("phone");
+        BridgeSignIn.Field f = s.fields().get(0);
         assertEquals("phone_number", f.type());
         assertEquals("^\\+[0-9]+$", f.pattern());
         assertFalse(f.optional());
-        BridgeLogin.Step code = api().submit(s, Map.of("phone_number", "+573001112233"));
+        BridgeSignIn.Step code = api().submit(s, Map.of("phone_number", "+573001112233"));
         assertEquals("code", Present.of(code.display()).type());
         assertEquals("ABCD-EFGH", Present.of(code.display()).data());
         assertTrue(requests.get(requests.size() - 1).endsWith("{\"phone_number\":\"+573001112233\"}"));
@@ -132,25 +134,25 @@ class BridgeLoginTest {
 
     @Test
     void cookieStepListsWhatTheBridgeNeeds() throws Exception {
-        BridgeLogin.Step s = api().start("cookie");
+        BridgeSignIn.Step s = api().start("cookie");
         assertEquals("https://www.instagram.com/", Present.of(s.cookies()).url());
-        assertEquals(List.of("sessionid", "csrftoken"), Present.of(s.cookies()).fields().stream().map(BridgeLogin.CookieField::id).toList());
+        assertEquals(List.of("sessionid", "csrftoken"), Present.of(s.cookies()).fields().stream().map(BridgeSignIn.CookieField::id).toList());
         assertEquals("instagram.com", Present.of(s.cookies()).fields().get(0).sources().get(0).cookieDomain());
         assertNull(s.display());
     }
 
     @Test
     void bridgeErrorsKeepTheirMessage() {
-        BridgeLogin.BridgeLoginException e = assertThrows(BridgeLogin.BridgeLoginException.class, () -> api().start("broken"));
+        BridgeSignIn.BridgeLoginException e = assertThrows(BridgeSignIn.BridgeLoginException.class, () -> api().start("broken"));
         assertEquals("M_FORBIDDEN", e.errcode());
         assertEquals("You don't have permission to log in", e.getMessage());
     }
 
     @Test
     void accountsComeFromWhoami() throws Exception {
-        List<BridgeLogin.Account> a = api().accounts();
+        List<BridgeSignIn.Account> a = api().accounts();
         assertEquals(2, a.size());
-        assertEquals(new BridgeLogin.Account("573001112233", "+57 300 111 2233", "CONNECTED"), a.get(0));
+        assertEquals(new BridgeSignIn.Account("573001112233", "+57 300 111 2233", "CONNECTED"), a.get(0));
         assertEquals("Trabajo", a.get(1).name(), "falls back to the profile name");
         assertEquals("BAD_CREDENTIALS", a.get(1).state());
     }

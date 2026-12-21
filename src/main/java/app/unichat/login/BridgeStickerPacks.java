@@ -1,5 +1,7 @@
 package app.unichat.login;
 
+import app.unichat.api.BridgeSignIn;
+
 import app.unichat.model.MediaLibrary;
 import app.unichat.model.Mxc;
 import app.unichat.model.StickerPack;
@@ -45,7 +47,7 @@ public final class BridgeStickerPacks {
 
     public StickerPack pack(String url) throws IOException, InterruptedException {
         JsonNode j = raw(url);
-        if (j == null) throw new BridgeLogin.BridgeLoginException("M_UNRECOGNIZED", "no sticker sets");
+        if (j == null) throw new BridgeSignIn.BridgeLoginException("M_UNRECOGNIZED", "no sticker sets");
         return pack(j, url);
     }
 

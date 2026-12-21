@@ -1,5 +1,7 @@
 package app.unichat.matrix;
 
+import app.unichat.api.BridgeSignIn;
+
 import app.unichat.login.BridgeLogin;
 import app.unichat.model.Account;
 import app.unichat.model.AccountStatus;
@@ -365,7 +367,7 @@ final class BridgeAccounts {
         if (api != null) {
             // The bridge's own API (local server): no bot chat needed, and it carries each account's state.
             parsed = new ArrayList<>();
-            for (BridgeLogin.Account a : api.accounts()) parsed.add(new Login(a.id(), a.name(), a.state()));
+            for (BridgeSignIn.Account a : api.accounts()) parsed.add(new Login(a.id(), a.name(), a.state()));
         } else {
             String reply = bots.ask(n, statusCommand(n));
             if (reply == null) return null;

@@ -1,4 +1,5 @@
-package app.unichat.login;
+package app.unichat.api;
+
 
 import app.unichat.model.Network;
 import edu.umd.cs.findbugs.annotations.SuppressFBWarnings;
@@ -29,9 +30,9 @@ public final class BridgeCookies {
      * True when every required field can come from a cookie. Other sources (request headers, local storage,
      * request bodies) need a browser-level capture Unichat doesn't have; those logins use the bot chat instead.
      */
-    public static boolean canCollect(BridgeLogin.@Nullable CookieParams p) {
+    public static boolean canCollect(BridgeSignIn.@Nullable CookieParams p) {
         if (p == null || p.fields().isEmpty()) return false;
-        for (BridgeLogin.CookieField f : p.fields()) {
+        for (BridgeSignIn.CookieField f : p.fields()) {
             if (f.required() && cookieSource(f) == null) return false;
         }
         return true;
@@ -41,28 +42,28 @@ public final class BridgeCookies {
      * True when it takes the login window, watching the page's own requests: some field wants a request header (LinkedIn
      * wants Cookie, X-LI-Track and X-LI-Page-Instance), which no browser profile or cookies.txt holds.
      */
-    public static boolean needsWindowCapture(BridgeLogin.@Nullable CookieParams p) {
+    public static boolean needsWindowCapture(BridgeSignIn.@Nullable CookieParams p) {
         if (p == null || p.fields().isEmpty() || canCollect(p)) return false;
-        for (BridgeLogin.CookieField f : p.fields()) {
+        for (BridgeSignIn.CookieField f : p.fields()) {
             if (f.required() && cookieSource(f) == null && headerSource(f) == null) return false;
         }
         return true;
     }
 
     /** The request headers to watch for, lower case; the Cookie header is built from the cookies instead. */
-    public static Set<String> headersToWatch(BridgeLogin.CookieParams p) {
+    public static Set<String> headersToWatch(BridgeSignIn.CookieParams p) {
         Set<String> out = new LinkedHashSet<>();
-        for (BridgeLogin.CookieField f : p.fields()) {
-            BridgeLogin.Source s = headerSource(f);
+        for (BridgeSignIn.CookieField f : p.fields()) {
+            BridgeSignIn.Source s = headerSource(f);
             if (s != null && !isCookieHeader(s)) out.add(s.name().toLowerCase(Locale.ROOT));
         }
         return out;
     }
 
     /** The domain whose cookies make up the Cookie header. */
-    public static String cookieDomain(BridgeLogin.CookieParams p) {
-        for (BridgeLogin.CookieField f : p.fields()) {
-            BridgeLogin.Source s = headerSource(f);
+    public static String cookieDomain(BridgeSignIn.CookieParams p) {
+        for (BridgeSignIn.CookieField f : p.fields()) {
+            BridgeSignIn.Source s = headerSource(f);
             String domain = s == null || !isCookieHeader(s) ? null : s.cookieDomain();
             if (domain != null) return stripDots(domain);
         }
@@ -82,7 +83,7 @@ public final class BridgeCookies {
      *
      * @param headers what the page sent, by lower-case name
      */
-    public static @Nullable Map<String, String> captured(BridgeLogin.CookieParams p, @Nullable String location, Map<String, String> cookies,
+    public static @Nullable Map<String, String> captured(BridgeSignIn.CookieParams p, @Nullable String location, Map<String, String> cookies,
                                                          Map<String, String> headers) {
         return captured(p, location, cookies, headers, Map.of());
     }
@@ -92,12 +93,12 @@ public final class BridgeCookies {
      *
      * @param fallbacks by field id, for what the page didn't send ({@link #headerFallbacks})
      */
-    public static @Nullable Map<String, String> captured(BridgeLogin.CookieParams p, @Nullable String location, Map<String, String> cookies,
+    public static @Nullable Map<String, String> captured(BridgeSignIn.CookieParams p, @Nullable String location, Map<String, String> cookies,
                                                          Map<String, String> headers, Map<String, String> fallbacks) {
         String until = p.waitForUrlPattern();
         if (until != null && (location == null || !Pattern.compile(until).matcher(location).find())) return null;
         Map<String, String> out = new HashMap<>();
-        for (BridgeLogin.CookieField f : p.fields()) {
+        for (BridgeSignIn.CookieField f : p.fields()) {
             String v = value(f, cookies, headers);
             if ((v == null || v.isBlank()) && fallbacks.containsKey(f.id())) v = fallbacks.get(f.id());
             String shape = f.pattern();
@@ -114,11 +115,11 @@ public final class BridgeCookies {
      * (pkg/linkedingo/client.go): so this doesn't pretend to be any browser, it asks for those defaults. Empty elsewhere.
      */
     @SuppressFBWarnings(value = "IMPROPER_UNICODE", justification = "header names a bridge's login step gives, matched to choose a default value; nothing is allowed by it")
-    public static Map<String, String> headerFallbacks(Network n, BridgeLogin.CookieParams p) {
+    public static Map<String, String> headerFallbacks(Network n, BridgeSignIn.CookieParams p) {
         if (n != Network.LINKEDIN) return Map.of();
         Map<String, String> out = new HashMap<>();
-        for (BridgeLogin.CookieField f : p.fields()) {
-            BridgeLogin.Source h = headerSource(f);
+        for (BridgeSignIn.CookieField f : p.fields()) {
+            BridgeSignIn.Source h = headerSource(f);
             if (h == null || isCookieHeader(h)) continue;
             String name = h.name().toLowerCase(Locale.ROOT);
             if (name.equals("x-li-track")) out.put(f.id(), "{\"clientVersion\":\"\"}");
@@ -132,7 +133,7 @@ public final class BridgeCookies {
      * null when neither is known. LinkedIn cancels a session used under another identity, and mautrix-linkedin
      * v0.2611.0 names none but keeps its own when the login doesn't send one (pkg/linkedingo/client.go, defaultBrowserHeaders).
      */
-    public static @Nullable String identity(Network n, BridgeLogin.CookieParams p) {
+    public static @Nullable String identity(Network n, BridgeSignIn.CookieParams p) {
         String asked = p.userAgent();
         if (asked != null && !asked.isBlank()) return asked;
         return n == Network.LINKEDIN ? LINKEDIN_BROWSER : null;
@@ -143,10 +144,10 @@ public final class BridgeCookies {
         return CookieSpec.find(n).map(s -> s.missing(cookies).isEmpty()).orElse(true);
     }
 
-    private static @Nullable String value(BridgeLogin.CookieField f, Map<String, String> cookies, Map<String, String> headers) {
-        BridgeLogin.Source h = headerSource(f);
+    private static @Nullable String value(BridgeSignIn.CookieField f, Map<String, String> cookies, Map<String, String> headers) {
+        BridgeSignIn.Source h = headerSource(f);
         if (h != null) return isCookieHeader(h) ? cookieHeader(cookies) : headers.get(h.name().toLowerCase(Locale.ROOT));
-        BridgeLogin.Source c = cookieSource(f);
+        BridgeSignIn.Source c = cookieSource(f);
         return c == null ? null : cookies.get(c.name());
     }
 
@@ -155,19 +156,19 @@ public final class BridgeCookies {
     }
 
     @SuppressFBWarnings(value = "IMPROPER_UNICODE", justification = "a header name a bridge's login step gives, matched to know where the cookies go; nothing is allowed by it")
-    private static boolean isCookieHeader(BridgeLogin.Source s) { return "Cookie".equalsIgnoreCase(s.name()); }
+    private static boolean isCookieHeader(BridgeSignIn.Source s) { return "Cookie".equalsIgnoreCase(s.name()); }
 
-    private static BridgeLogin.@Nullable Source headerSource(BridgeLogin.CookieField f) {
-        for (BridgeLogin.Source s : f.sources()) if ("request_header".equals(s.type()) && !s.name().isBlank()) return s;
+    private static BridgeSignIn.@Nullable Source headerSource(BridgeSignIn.CookieField f) {
+        for (BridgeSignIn.Source s : f.sources()) if ("request_header".equals(s.type()) && !s.name().isBlank()) return s;
         return null;
     }
 
-    public static CookieSpec spec(Network n, BridgeLogin.CookieParams p) {
+    public static CookieSpec spec(Network n, BridgeSignIn.CookieParams p) {
         Set<String> required = new LinkedHashSet<>();
         Set<String> optional = new LinkedHashSet<>();
         Set<String> domains = new LinkedHashSet<>();
-        for (BridgeLogin.CookieField f : p.fields()) {
-            BridgeLogin.Source s = cookieSource(f);
+        for (BridgeSignIn.CookieField f : p.fields()) {
+            BridgeSignIn.Source s = cookieSource(f);
             if (s == null) continue;
             (f.required() ? required : optional).add(s.name());
             String domain = s.cookieDomain();
@@ -180,10 +181,10 @@ public final class BridgeCookies {
     }
 
     /** The cookies found, keyed by the bridge's field ids (what the step submission expects). */
-    public static Map<String, String> values(BridgeLogin.CookieParams p, SessionCookies found) {
+    public static Map<String, String> values(BridgeSignIn.CookieParams p, SessionCookies found) {
         Map<String, String> out = new HashMap<>();
-        for (BridgeLogin.CookieField f : p.fields()) {
-            BridgeLogin.Source s = cookieSource(f);
+        for (BridgeSignIn.CookieField f : p.fields()) {
+            BridgeSignIn.Source s = cookieSource(f);
             if (s == null) continue;
             String v = found.values().get(s.name());
             if (v != null && !v.isBlank()) out.put(f.id(), v);
@@ -191,8 +192,8 @@ public final class BridgeCookies {
         return out;
     }
 
-    private static BridgeLogin.@Nullable Source cookieSource(BridgeLogin.CookieField f) {
-        for (BridgeLogin.Source s : f.sources()) if ("cookie".equals(s.type()) && !s.name().isBlank()) return s;
+    private static BridgeSignIn.@Nullable Source cookieSource(BridgeSignIn.CookieField f) {
+        for (BridgeSignIn.Source s : f.sources()) if ("cookie".equals(s.type()) && !s.name().isBlank()) return s;
         return null;
     }
 

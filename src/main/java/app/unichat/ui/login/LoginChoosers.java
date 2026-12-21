@@ -1,12 +1,13 @@
 package app.unichat.ui.login;
 
+import app.unichat.api.Core;
+
 import app.unichat.ui.Labels;
 import app.unichat.ui.Nodes;
-import app.unichat.login.BrowserSession;
-import app.unichat.login.CookieLogin;
-import app.unichat.login.CookieSpec;
-import app.unichat.login.DiscordToken;
-import app.unichat.login.SessionCookies;
+import app.unichat.api.BrowserSession;
+import app.unichat.api.CookieSpec;
+import app.unichat.api.DiscordToken;
+import app.unichat.api.SessionCookies;
 import app.unichat.model.Network;
 import app.unichat.service.ChatMessaging;
 import app.unichat.support.I18n;
@@ -147,7 +148,7 @@ final class LoginChoosers {
         heading.getStyleClass().add("wizard-instructions");
 
         Button other = otherAccountButton(n, sendSession);
-        Button file = CookieFileButton.create(n, path -> CookieLogin.fromCookieTxt(path, n), sendSession, text -> showStatus(status, text));
+        Button file = CookieFileButton.create(n, path -> Core.browserSignIn().fromCookieTxt(path, n), sendSession, text -> showStatus(status, text));
 
         Button paste = new Button(I18n.t("login.cookies.paste"));
         paste.getStyleClass().add("link-button");
@@ -165,7 +166,7 @@ final class LoginChoosers {
         w.chooserActive = true;
         views.show(I18n.t("login.connectTitle", net), scroll, cancel);
 
-        var _ = CookieLogin.findBrowserSessions(n).whenComplete((sessions, err) -> Platform.runLater(() -> {
+        var _ = Core.browserSignIn().findSessions(n).whenComplete((sessions, err) -> Platform.runLater(() -> {
             if (wizard.get() != w) return; // user left the screen meanwhile
             top.getChildren().remove(searchRow);
             showSessions(net, err != null || sessions == null ? List.of() : sessions, found, sendSession);

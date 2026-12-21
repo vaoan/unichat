@@ -1,5 +1,11 @@
 package app.unichat.login;
 
+import app.unichat.api.BrowserSession;
+
+import app.unichat.api.SessionCookies;
+
+import app.unichat.api.CookieSpec;
+
 import app.unichat.support.PathParts;
 import app.unichat.support.Processes;
 import edu.umd.cs.findbugs.annotations.SuppressFBWarnings;

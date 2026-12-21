@@ -1,6 +1,7 @@
 package app.unichat.service;
 
-import app.unichat.login.BridgeLogin;
+import app.unichat.api.BridgeSignIn;
+
 import app.unichat.model.Network;
 import app.unichat.support.SharedSession;
 import org.jspecify.annotations.Nullable;
@@ -17,7 +18,7 @@ public interface BridgeAccess {
      * The bridge's own login API for {@code n} (dynamic login: the bridge says which methods and steps it has),
      * or null when only the bot chat can be used (external servers). Call {@link #prepareBridge} first.
      */
-    @Nullable BridgeLogin bridgeLogin(Network n);
+    @Nullable BridgeSignIn bridgeLogin(Network n);
 
     /** Installs and starts {@code n}'s bridge when the local server provides it. Blocking. */
     void prepareBridge(Network n) throws Exception; // NOPMD: SignatureDeclareThrowsException, passes on what BridgeProvisioner throws

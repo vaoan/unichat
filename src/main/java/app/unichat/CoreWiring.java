@@ -1,5 +1,7 @@
 package app.unichat;
 
+import app.unichat.login.BrowserSignIns;
+
 import app.unichat.assist.WritingStyle;
 
 import app.unichat.assist.Assistance;
@@ -49,6 +51,7 @@ public final class CoreWiring {
         Core.use(AiSettings.ROLE);
         Core.use(new Assistance());
         Core.use(WritingStyle.ROLE);
+        Core.use(BrowserSignIns.ROLE);
         Core.use((LinkVideos) LinkVideo::of);
     }
 }

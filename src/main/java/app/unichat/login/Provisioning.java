@@ -1,5 +1,7 @@
 package app.unichat.login;
 
+import app.unichat.api.BridgeSignIn;
+
 import app.unichat.support.Requests;
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
@@ -20,9 +22,9 @@ final class Provisioning {
 
     record Answer(int status, JsonNode json) {
         /** The body, or the bridge's own error. */
-        JsonNode orThrow() throws BridgeLogin.BridgeLoginException {
+        JsonNode orThrow() throws BridgeSignIn.BridgeLoginException {
             if (status < 400) return json;
-            throw new BridgeLogin.BridgeLoginException(json.path("errcode").asText("M_UNKNOWN"), json.path("error").asText("HTTP " + status),
+            throw new BridgeSignIn.BridgeLoginException(json.path("errcode").asText("M_UNKNOWN"), json.path("error").asText("HTTP " + status),
                     status);
         }
     }

@@ -1,5 +1,13 @@
 package app.unichat.login;
 
+import app.unichat.api.SessionCookies;
+
+import app.unichat.api.BridgeCookies;
+
+import app.unichat.api.CookieSpec;
+
+import app.unichat.api.BridgeSignIn;
+
 import app.unichat.Present;
 import app.unichat.model.Network;
 import org.junit.jupiter.api.Test;
@@ -16,11 +24,11 @@ import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 class BridgeCookiesTest {
-    private static BridgeLogin.CookieField cookie(String id, String name, @Nullable String domain, boolean required) {
-        return new BridgeLogin.CookieField(id, required, List.of(new BridgeLogin.Source("cookie", name, domain)));
+    private static BridgeSignIn.CookieField cookie(String id, String name, @Nullable String domain, boolean required) {
+        return new BridgeSignIn.CookieField(id, required, List.of(new BridgeSignIn.Source("cookie", name, domain)));
     }
 
-    private static final BridgeLogin.CookieParams INSTAGRAM = new BridgeLogin.CookieParams("https://www.instagram.com/", null,
+    private static final BridgeSignIn.CookieParams INSTAGRAM = new BridgeSignIn.CookieParams("https://www.instagram.com/", null,
             List.of(cookie("sessionid", "sessionid", ".instagram.com", true), cookie("csrftoken", "csrftoken", "instagram.com", true),
                     cookie("mid", "mid", null, false)), null, null);
 
@@ -35,7 +43,7 @@ class BridgeCookiesTest {
 
     @Test
     void foundCookiesGoBackUnderTheBridgesFieldIds() {
-        BridgeLogin.CookieParams p = new BridgeLogin.CookieParams("https://x.com", null,
+        BridgeSignIn.CookieParams p = new BridgeSignIn.CookieParams("https://x.com", null,
                 List.of(cookie("auth", "auth_token", "x.com", true)), null, null);
         Map<String, String> v = BridgeCookies.values(p, new SessionCookies(Network.X, Map.of("auth_token", "abc", "other", "z")));
         assertEquals(Map.of("auth", "abc"), v, "keyed by field id, only what was asked");
@@ -43,9 +51,9 @@ class BridgeCookiesTest {
 
     @Test
     void headerOnlyFieldsCantBeCollectedFromCookies() {
-        BridgeLogin.CookieParams linkedin = new BridgeLogin.CookieParams("https://www.linkedin.com/", null, List.of(
+        BridgeSignIn.CookieParams linkedin = new BridgeSignIn.CookieParams("https://www.linkedin.com/", null, List.of(
                 cookie("cookie", "li_at", "linkedin.com", true),
-                new BridgeLogin.CookieField("x-li-track", true, List.of(new BridgeLogin.Source("request_header", "X-LI-Track", null)))),
+                new BridgeSignIn.CookieField("x-li-track", true, List.of(new BridgeSignIn.Source("request_header", "X-LI-Track", null)))),
                 null, null);
         assertFalse(BridgeCookies.canCollect(linkedin));
         assertTrue(BridgeCookies.canCollect(INSTAGRAM));
@@ -54,7 +62,7 @@ class BridgeCookiesTest {
     /** The browser the bridge's own requests say they are when the login names none (v0.2611.0's defaultBrowserHeaders). */
     @Test
     void linkedinIsSignedInAsTheBrowserItsBridgeWillBe() {
-        BridgeLogin.CookieParams silent = new BridgeLogin.CookieParams("https://linkedin.com/login", null, linkedin().fields(), null, null);
+        BridgeSignIn.CookieParams silent = new BridgeSignIn.CookieParams("https://linkedin.com/login", null, linkedin().fields(), null, null);
         assertEquals("Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/141.0.0.0 Safari/537.36",
                 BridgeCookies.identity(Network.LINKEDIN, silent), "LinkedIn cancels a session used as another browser");
         assertEquals("UA", BridgeCookies.identity(Network.LINKEDIN, linkedin()), "what the bridge asks for comes first");
@@ -64,22 +72,22 @@ class BridgeCookiesTest {
     /** The browser fields v0.2611.0 added are optional: without them the bridge keeps that same identity. */
     @Test
     void theBrowserFieldsLinkedinDoesNotRequireAreNotNeeded() {
-        List<BridgeLogin.CookieField> fields = new ArrayList<>(linkedin().fields());
-        fields.add(new BridgeLogin.CookieField("fi.mau.linkedin.login.header.user-agent", false, List.of(
-                new BridgeLogin.Source("request_header", "User-Agent", null),
-                new BridgeLogin.Source("special", "fi.mau.linkedin.login.header.user-agent", null))));
-        BridgeLogin.CookieParams now = new BridgeLogin.CookieParams("https://linkedin.com/login", null, fields, null, null);
+        List<BridgeSignIn.CookieField> fields = new ArrayList<>(linkedin().fields());
+        fields.add(new BridgeSignIn.CookieField("fi.mau.linkedin.login.header.user-agent", false, List.of(
+                new BridgeSignIn.Source("request_header", "User-Agent", null),
+                new BridgeSignIn.Source("special", "fi.mau.linkedin.login.header.user-agent", null))));
+        BridgeSignIn.CookieParams now = new BridgeSignIn.CookieParams("https://linkedin.com/login", null, fields, null, null);
         assertTrue(BridgeCookies.needsWindowCapture(now));
         Map<String, String> v = Present.of(BridgeCookies.captured(now, "https://www.linkedin.com/feed/", SESSION, SENT));
         assertFalse(v.containsKey("fi.mau.linkedin.login.header.user-agent"));
     }
 
     /** What mautrix-linkedin asks for. */
-    private static BridgeLogin.CookieParams linkedin() {
-        return new BridgeLogin.CookieParams("https://linkedin.com/login", "UA", List.of(
-                new BridgeLogin.CookieField("cookie_header", true, List.of(new BridgeLogin.Source("request_header", "Cookie", null)), "\\bJSESSIONID=[^;]+"),
-                new BridgeLogin.CookieField("track", true, List.of(new BridgeLogin.Source("request_header", "X-LI-Track", null)), "clientVersion"),
-                new BridgeLogin.CookieField("page", true, List.of(new BridgeLogin.Source("request_header", "X-LI-Page-Instance", null)), "urn:li:page")),
+    private static BridgeSignIn.CookieParams linkedin() {
+        return new BridgeSignIn.CookieParams("https://linkedin.com/login", "UA", List.of(
+                new BridgeSignIn.CookieField("cookie_header", true, List.of(new BridgeSignIn.Source("request_header", "Cookie", null)), "\\bJSESSIONID=[^;]+"),
+                new BridgeSignIn.CookieField("track", true, List.of(new BridgeSignIn.Source("request_header", "X-LI-Track", null)), "clientVersion"),
+                new BridgeSignIn.CookieField("page", true, List.of(new BridgeSignIn.Source("request_header", "X-LI-Page-Instance", null)), "urn:li:page")),
                 null, "^https://www\\.linkedin\\.com/feed.*$");
     }
 

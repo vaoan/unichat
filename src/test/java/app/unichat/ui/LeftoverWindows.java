@@ -21,13 +21,17 @@ import java.util.concurrent.CompletableFuture;
  * After every test (registered for all, `META-INF/services`): a window or context menu the test opened and left
  * showing is closed (and said on stderr). Ones left open on Linux (its run order differs) were taken by later tests
  * looking for "the menu showing" or "the media viewer" and failed them, turning CI red. Windows a test class keeps
- * across its tests were there before each test: they're left alone.
+ * across its tests were there before each test: they're left alone. Before each test, closing the last window is
+ * told not to end the toolkit.
  */
 public final class LeftoverWindows implements BeforeEachCallback, AfterEachCallback {
     private static final ExtensionContext.Namespace HERE = ExtensionContext.Namespace.create(LeftoverWindows.class);
 
     @Override
     public void beforeEach(ExtensionContext context) throws Exception {
+        // Closing a test's last window (here or in the test) never ends the toolkit: a class that didn't say so ran
+        // first on its own and every UI test after it waited for a toolkit that was gone.
+        Platform.setImplicitExit(false);
         Set<Window> before = onFx(() -> {
             Set<Window> open = Collections.newSetFromMap(new IdentityHashMap<>());
             Window.getWindows().stream().filter(Window::isShowing).forEach(open::add);

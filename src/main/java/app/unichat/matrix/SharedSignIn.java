@@ -1,5 +1,7 @@
 package app.unichat.matrix;
 
+import app.unichat.api.BridgeSignIn;
+
 import app.unichat.bridge.SessionFields;
 import app.unichat.login.BridgeLogin;
 import app.unichat.model.Network;
@@ -75,9 +77,9 @@ final class SharedSignIn implements SignsInShared {
      *
      * @param hash the vault values' hash, kept so a cancel remembers them as refused
      */
-    private record Waiting(BridgeLogin api, BridgeLogin.Step step, SharedSession session, Network network,
+    private record Waiting(BridgeLogin api, BridgeSignIn.Step step, SharedSession session, Network network,
                            SessionFields.FollowUp pin, String hash) {
-        Waiting at(BridgeLogin.Step now) {
+        Waiting at(BridgeSignIn.Step now) {
             return new Waiting(api, now, session, network, pin, hash);
         }
     }
@@ -294,14 +296,14 @@ final class SharedSignIn implements SignsInShared {
             throws IOException, InterruptedException {
         String flow = SessionFields.flow(s.bridge(), s.fields()).orElse(null);
         if (flow == null || api.flows().stream().noneMatch(f -> f.id().equals(flow))) return refusedValues(s, n, hash, null);
-        BridgeLogin.Step step = api.start(flow);
+        BridgeSignIn.Step step = api.start(flow);
         try {
             Map<String, String> values = valuesFor(step, s.fields());
             if (values == null) {
                 api.cancel(step);
                 return refusedValues(s, n, hash, null);
             }
-            BridgeLogin.Step next = skipHistoryPin(api, s.bridge(), api.submit(step, values));
+            BridgeSignIn.Step next = skipHistoryPin(api, s.bridge(), api.submit(step, values));
             SessionFields.FollowUp asked = personsPin(s.bridge(), next);
             if (asked != null) {
                 Waiting w = new Waiting(api, next, s, n, asked, hash);
@@ -314,7 +316,7 @@ final class SharedSignIn implements SignsInShared {
             api.cancel(step); // the exception cleared the interrupt: the started login is cancelled, then it goes on
             Thread.currentThread().interrupt();
             throw e;
-        } catch (BridgeLogin.BridgeLoginException e) {
+        } catch (BridgeSignIn.BridgeLoginException e) {
             api.cancel(step);
             if (!e.refused()) throw e; // the bridge's own trouble (a 5xx): tried again, never kept as refused
             String why = scrub(e.getMessage(), s);
@@ -329,7 +331,7 @@ final class SharedSignIn implements SignsInShared {
      * The step after everything was submitted ({@code pin}: the person's, when it was): signed in, or one only the person
      * can do (cancelled, never waited for), the bridge's words without a value or the PIN.
      */
-    private SignInOutcome after(BridgeLogin api, SharedSession s, Network n, String hash, BridgeLogin.Step next, @Nullable String pin)
+    private SignInOutcome after(BridgeLogin api, SharedSession s, Network n, String hash, BridgeSignIn.Step next, @Nullable String pin)
             throws IOException, InterruptedException {
         if (next.isComplete()) return signedIn(api, s, n, next);
         api.cancel(next);
@@ -338,7 +340,7 @@ final class SharedSignIn implements SignsInShared {
     }
 
     /** The PIN step {@code next} is, when it's the one only the person can fill (X Chat's); null otherwise. */
-    private static SessionFields.@Nullable FollowUp personsPin(String bridge, BridgeLogin.Step next) {
+    private static SessionFields.@Nullable FollowUp personsPin(String bridge, BridgeSignIn.Step next) {
         SessionFields.FollowUp f = SessionFields.followUp(bridge).orElse(null);
         return f != null && f.typedByThePerson() && "user_input".equals(next.type()) && f.stepId().equals(next.stepId()) ? f : null;
     }
@@ -374,10 +376,10 @@ final class SharedSignIn implements SignsInShared {
     private SignInOutcome pinTo(Waiting w, String pin, boolean mayStartAgain) throws IOException, InterruptedException {
         SharedSession s = w.session();
         Network n = w.network();
-        BridgeLogin.Step next;
+        BridgeSignIn.Step next;
         try {
             next = w.api().submit(w.step(), Map.of(w.pin().fieldId(), pin));
-        } catch (BridgeLogin.BridgeLoginException e) {
+        } catch (BridgeSignIn.BridgeLoginException e) {
             if (LOGIN_GONE.equals(e.errcode())) {
                 waiting.remove(s.key());
                 if (mayStartAgain) return fromStart(w.api(), s, n, w.hash(), pin);
@@ -398,13 +400,13 @@ final class SharedSignIn implements SignsInShared {
      * The values {@code step} asks for, by its own field ids, taken from {@code fields}; null when it's not a step values
      * fill or one it requires isn't there (a new bridge version: signed in again by hand).
      */
-    private static @Nullable Map<String, String> valuesFor(BridgeLogin.Step step, Map<String, String> fields) {
+    private static @Nullable Map<String, String> valuesFor(BridgeSignIn.Step step, Map<String, String> fields) {
         Map<String, Boolean> asked = new LinkedHashMap<>();
-        BridgeLogin.CookieParams cookies = step.cookies();
+        BridgeSignIn.CookieParams cookies = step.cookies();
         if ("cookies".equals(step.type()) && cookies != null) {
-            for (BridgeLogin.CookieField f : cookies.fields()) asked.put(f.id(), f.required());
+            for (BridgeSignIn.CookieField f : cookies.fields()) asked.put(f.id(), f.required());
         } else if ("user_input".equals(step.type())) {
-            for (BridgeLogin.Field f : step.fields()) asked.put(f.id(), !f.optional());
+            for (BridgeSignIn.Field f : step.fields()) asked.put(f.id(), !f.optional());
         } else {
             return null;
         }
@@ -418,7 +420,7 @@ final class SharedSignIn implements SignsInShared {
     }
 
     /** Meta's encrypted-history PIN, when it asks: submitted empty to skip it, as the person would. */
-    private static BridgeLogin.Step skipHistoryPin(BridgeLogin api, String bridge, BridgeLogin.Step next) throws IOException, InterruptedException {
+    private static BridgeSignIn.Step skipHistoryPin(BridgeLogin api, String bridge, BridgeSignIn.Step next) throws IOException, InterruptedException {
         SessionFields.FollowUp f = SessionFields.followUp(bridge).orElse(null);
         if (f == null || f.typedByThePerson() || !"user_input".equals(next.type()) || !f.stepId().equals(next.stepId())) return next;
         return api.submit(next, Map.of(f.fieldId(), ""));
@@ -475,13 +477,13 @@ final class SharedSignIn implements SignsInShared {
     }
 
     /** Signed in: named as the bridge's whoami calls it, when it does. */
-    private SignInOutcome signedIn(BridgeLogin api, SharedSession s, Network n, BridgeLogin.Step complete) throws InterruptedException {
+    private SignInOutcome signedIn(BridgeLogin api, SharedSession s, Network n, BridgeSignIn.Step complete) throws InterruptedException {
         kept.forget(s.key());
         settle(s.key(), s.valuesHash());
         String id = complete.userLoginId() != null ? complete.userLoginId() : s.account();
         String name = null;
         try {
-            for (BridgeLogin.Account a : api.accounts()) if (a.id().equals(id)) name = a.name();
+            for (BridgeSignIn.Account a : api.accounts()) if (a.id().equals(id)) name = a.name();
         } catch (IOException e) {
             // Its id stands in for its name.
         }

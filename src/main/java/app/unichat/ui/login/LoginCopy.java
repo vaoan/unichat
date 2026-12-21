@@ -1,4 +1,6 @@
-package app.unichat.login;
+package app.unichat.ui.login;
+
+import app.unichat.api.BridgeSignIn;
 
 import app.unichat.model.Network;
 import app.unichat.support.I18n;
@@ -20,7 +22,7 @@ public final class LoginCopy {
     private LoginCopy() {}
 
     /** A flow as shown to the user. {@code advanced}: listed under "More options". */
-    public record Choice(BridgeLogin.Flow flow, String title, String subtitle, boolean advanced) {}
+    public record Choice(BridgeSignIn.Flow flow, String title, String subtitle, boolean advanced) {}
 
     /** Text for a step: a title and numbered instructions (empty when there's nothing to explain). */
     public record StepText(String title, List<String> steps) {}
@@ -60,11 +62,11 @@ public final class LoginCopy {
             Network.MESSENGER, Set.of("instagram", "messenger-lite"));
 
     /** The bridge's flows to offer, curated ones first in our order, unknown ones last as advanced. */
-    public static List<Choice> choices(Network n, List<BridgeLogin.Flow> flows) {
+    public static List<Choice> choices(Network n, List<BridgeSignIn.Flow> flows) {
         Map<String, Known> known = FLOWS.getOrDefault(n, Map.of());
         Set<String> hidden = HIDDEN.getOrDefault(n, Set.of());
         List<Choice> out = new ArrayList<>();
-        for (BridgeLogin.Flow f : flows) {
+        for (BridgeSignIn.Flow f : flows) {
             if (hidden.contains(f.id())) continue;
             Known k = known.get(f.id());
             if (k != null) out.add(new Choice(f, I18n.t(k.title()), I18n.t(k.subtitle()), false));
@@ -77,9 +79,9 @@ public final class LoginCopy {
     }
 
     /** Translated title and steps for a step we know; otherwise the bridge's instructions. */
-    public static StepText step(Network n, BridgeLogin.Step s) {
+    public static StepText step(Network n, BridgeSignIn.Step s) {
         String net = n.displayName();
-        BridgeLogin.Display display = s.display();
+        BridgeSignIn.Display display = s.display();
         StepText shown = display == null ? null : shown(n, display.type());
         if (shown != null) return shown;
         String id = s.stepId() == null ? "" : s.stepId();
@@ -119,7 +121,7 @@ public final class LoginCopy {
     }
 
     /** What the bridge asks for, by how its step's id ends: a new step a bridge asks is one more line. */
-    private record Asked(List<String> ends, java.util.function.BiFunction<Network, BridgeLogin.Step, StepText> text) {}
+    private record Asked(List<String> ends, java.util.function.BiFunction<Network, BridgeSignIn.Step, StepText> text) {}
 
     private static final List<Asked> ASKED = List.of(
             new Asked(List.of(".history_pin"), (n, s) -> historyPin(s)),
@@ -133,12 +135,12 @@ public final class LoginCopy {
                     I18n.t(incorrect(s) ? "login.step.password.incorrect" : "login.step.password.title"),
                     List.of(I18n.t("login.step.password.help", n.displayName())))));
 
-    private static boolean incorrect(BridgeLogin.Step s) {
+    private static boolean incorrect(BridgeSignIn.Step s) {
         return s.stepId().endsWith(".incorrect");
     }
 
     /** It comes back with the bridge's reason first when the last attempt failed. */
-    private static StepText historyPin(BridgeLogin.Step s) {
+    private static StepText historyPin(BridgeSignIn.Step s) {
         String[] parts = s.instructions().split("\n\n", 2);
         List<String> lines = new ArrayList<>();
         if (parts.length == 2) lines.add(parts[0]);
@@ -148,7 +150,7 @@ public final class LoginCopy {
     }
 
     /** X's encrypted chats ("X Chat") are protected with a 4-digit PIN the user chooses. */
-    private static StepText juiceboxPin(BridgeLogin.Step s) {
+    private static StepText juiceboxPin(BridgeSignIn.Step s) {
         if (!s.instructions().contains("No PIN code is registered")) {
             return new StepText(I18n.t("login.step.juicebox.enter.title"), List.of(I18n.t("login.step.juicebox.enter.help")));
         }
@@ -164,7 +166,7 @@ public final class LoginCopy {
     }
 
     /** Translated label for an input field, by its type (the bridge's name when we don't know it). */
-    public static String fieldLabel(BridgeLogin.Field f) {
+    public static String fieldLabel(BridgeSignIn.Field f) {
         if ("pin".equals(f.id())) {
             // How long depends on the network (X asks for 4, Messenger for 6): the bridge's pattern says.
             int digits = digits(f.pattern());
