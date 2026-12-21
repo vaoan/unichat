@@ -29,7 +29,8 @@ class WireOtherLanguageTest {
         ChatService svc = new MockChatService();
         svc.start();
         try (WireServer core = WireServer.start(CoreRoles.web(svc))) {
-            Process p = new ProcessBuilder(python.toString(), "-I", script.toString(), core.address().toString(), core.token())
+            Process p = new ProcessBuilder(python.toString(), "-I", script.toString(), core.address().toString(), core.token(),
+                    Path.of(Contract.FILE).toAbsolutePath().toString())
                     .redirectErrorStream(true).start();
             String out = new String(p.getInputStream().readAllBytes(), StandardCharsets.UTF_8);
             assertEquals(0, p.waitFor(), out);

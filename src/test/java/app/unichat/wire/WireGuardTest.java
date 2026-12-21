@@ -38,11 +38,17 @@ class WireGuardTest {
     }
 
     private String post(String host, String origin, String token, String body) throws IOException {
+        return postAs(Contract.CURRENT.toString(), host, origin, token, body);
+    }
+
+    /** A call from a window built for {@code contract} ({@code ""}: one that says nothing). */
+    private String postAs(String contract, String host, String origin, String token, String body) throws IOException {
         int port = server.address().getPort();
         try (Socket s = plain(InetAddress.getLoopbackAddress(), port)) {
             byte[] b = body.getBytes(StandardCharsets.UTF_8);
             String head = "POST /rpc HTTP/1.1\r\nHost: " + host + "\r\n" + (origin.isEmpty() ? "" : "Origin: " + origin + "\r\n")
                     + (token.isEmpty() ? "" : "Authorization: Bearer " + token + "\r\n")
+                    + (contract.isEmpty() ? "" : WireServer.CONTRACT + ": " + contract + "\r\n")
                     + "Content-Type: application/json\r\nContent-Length: " + b.length + "\r\nConnection: close\r\n\r\n";
             s.getOutputStream().write(head.getBytes(StandardCharsets.US_ASCII));
             s.getOutputStream().write(b);
@@ -55,6 +61,87 @@ class WireGuardTest {
 
     private String here() {
         return "127.0.0.1:" + server.address().getPort();
+    }
+
+    /** A role that counts the calls that reach it. */
+    @FunctionalInterface
+    interface Counted {
+        void hit();
+    }
+
+    private WireServer counting(java.util.concurrent.atomic.AtomicInteger hits) throws IOException {
+        server.close();
+        server = WireServer.start(Map.of("counted", new WireServer.Role(Counted.class, (Counted) hits::incrementAndGet)));
+        return server;
+    }
+
+    private static final String HIT = "{\"role\":\"counted\",\"method\":\"hit\",\"args\":[]}";
+
+    @Test
+    void aWindowOfAnotherMajorIsRefusedFirst() throws IOException {
+        java.util.concurrent.atomic.AtomicInteger hits = new java.util.concurrent.atomic.AtomicInteger();
+        counting(hits);
+        String r = postAs("99.0", here(), "", server.token(), HIT);
+        assertTrue(r.startsWith("HTTP/1.1 426"), r);
+        assertTrue(r.contains("\"type\":\"contract\""), r);
+        assertTrue(r.contains("This window was built for contract 99; the core speaks " + Contract.CURRENT.major()), r);
+        assertEquals(0, hits.get(), "refused before the role is reached");
+    }
+
+    @Test
+    void aWindowOfAnOlderMinorIsServed() throws IOException {
+        java.util.concurrent.atomic.AtomicInteger hits = new java.util.concurrent.atomic.AtomicInteger();
+        counting(hits);
+        String r = postAs(Contract.CURRENT.major() + ".0", here(), "", server.token(), HIT);
+        assertTrue(r.startsWith("HTTP/1.1 200"), r);
+        assertEquals(1, hits.get());
+    }
+
+    @Test
+    void aWindowThatSaysNothingIsRefused() throws IOException {
+        java.util.concurrent.atomic.AtomicInteger hits = new java.util.concurrent.atomic.AtomicInteger();
+        counting(hits);
+        assertTrue(postAs("", here(), "", server.token(), HIT).startsWith("HTTP/1.1 426"));
+        assertTrue(postAs("one.two", here(), "", server.token(), HIT).startsWith("HTTP/1.1 426"), "nor one that says it badly");
+        assertEquals(0, hits.get());
+    }
+
+    private String get(String path, String token) throws IOException {
+        int port = server.address().getPort();
+        try (Socket s = plain(InetAddress.getLoopbackAddress(), port)) {
+            s.getOutputStream().write(("GET " + path + " HTTP/1.1\r\nHost: " + here() + "\r\n"
+                    + (token.isEmpty() ? "" : "Authorization: Bearer " + token + "\r\n") + "Connection: close\r\n\r\n")
+                    .getBytes(StandardCharsets.US_ASCII));
+            s.getOutputStream().flush();
+            return new String(s.getInputStream().readAllBytes(), StandardCharsets.UTF_8);
+        }
+    }
+
+    @Test
+    void theRolesAreReadableWithTheToken() throws IOException {
+        String r = get("/roles", server.token());
+        assertTrue(r.startsWith("HTTP/1.1 200"), r);
+        assertTrue(r.contains("\"version\" : \"" + Contract.CURRENT + "\"") || r.contains("\"version\":\"" + Contract.CURRENT + "\""), r);
+        assertTrue(r.contains("\"hear\""), "the served role's methods: " + r);
+        assertTrue(get("/roles", "").startsWith("HTTP/1.1 401"));
+        assertTrue(get("/roles", "0".repeat(64)).startsWith("HTTP/1.1 401"));
+    }
+
+    @Test
+    void theWindowSaysWhatItCanPlayAndTheCoreKeepsIt() throws IOException {
+        int port = server.address().getPort();
+        byte[] b = CALL.getBytes(StandardCharsets.UTF_8);
+        try (Socket s = plain(InetAddress.getLoopbackAddress(), port)) {
+            s.getOutputStream().write(("POST /rpc HTTP/1.1\r\nHost: " + here() + "\r\nAuthorization: Bearer " + server.token()
+                    + "\r\n" + WireServer.CONTRACT + ": " + Contract.CURRENT + "\r\n" + WireServer.WINDOW + ": w7\r\n"
+                    + WireServer.PLAYS + ": webm, ogg,webp-animated,,lottie\r\nContent-Type: application/json\r\nContent-Length: "
+                    + b.length + "\r\nConnection: close\r\n\r\n").getBytes(StandardCharsets.US_ASCII));
+            s.getOutputStream().write(b);
+            s.getOutputStream().flush();
+            assertTrue(new String(s.getInputStream().readAllBytes(), StandardCharsets.UTF_8).startsWith("HTTP/1.1 200"));
+        }
+        assertEquals(java.util.Set.of("webm", "ogg", "webp-animated", "lottie"), server.plays("w7"));
+        assertEquals(java.util.Set.of(), server.plays("another"), "a window that said nothing plays nothing special");
     }
 
     @Test
@@ -140,7 +227,7 @@ class WireGuardTest {
         try (Socket sock = plain(InetAddress.getLoopbackAddress(), port)) {
             byte[] b = body.getBytes(StandardCharsets.UTF_8);
             String head = "POST /rpc HTTP/1.1\r\nHost: 127.0.0.1:" + port + "\r\nAuthorization: Bearer " + s.token()
-                    + "\r\nContent-Type: application/json\r\nContent-Length: " + b.length + "\r\nConnection: close\r\n\r\n";
+                    + "\r\n" + WireServer.CONTRACT + ": " + Contract.CURRENT + "\r\nContent-Type: application/json\r\nContent-Length: " + b.length + "\r\nConnection: close\r\n\r\n";
             sock.getOutputStream().write(head.getBytes(StandardCharsets.US_ASCII));
             sock.getOutputStream().write(b);
             return new String(sock.getInputStream().readAllBytes(), StandardCharsets.UTF_8);
@@ -163,7 +250,7 @@ class WireGuardTest {
         try (WireServer s = loud(told, new WireServer.Limits(1 << 20, 1000, java.time.Duration.ofMinutes(1), 10, java.time.Duration.ofMinutes(1)));
              Socket stuck = plain(InetAddress.getLoopbackAddress(), s.address().getPort())) {
             stuck.getOutputStream().write(("GET /events HTTP/1.1\r\nHost: 127.0.0.1:" + s.address().getPort() + "\r\nAuthorization: Bearer "
-                    + s.token() + "\r\n\r\n").getBytes(StandardCharsets.US_ASCII));
+                    + s.token() + "\r\n" + WireServer.CONTRACT + ": " + Contract.CURRENT + "\r\n\r\n").getBytes(StandardCharsets.US_ASCII));
             stuck.getOutputStream().flush();
             assertTrue(post(s, "{\"role\":\"loud\",\"method\":\"add\",\"args\":[{\"callback\":\"c1\"}]}").contains("\"ok\":true"));
             String big = "x".repeat(64 * 1024);

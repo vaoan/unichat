@@ -42,6 +42,8 @@ class ContractTest {
         CompletableFuture<Note> write(String text, Consumer<Double> progress);
 
         Shape shape();
+
+        void file(String in, boolean delete, String let);
     }
 
     private static ObjectNode contract() {
@@ -135,5 +137,22 @@ class ContractTest {
             assertTrue(c.path("examples").has(name), "an example of " + name);
         }
         assertEquals("text", c.path("examples").path("ContractTest.Note").path("text").asText());
+    }
+
+    @Test
+    void aParameterNamedLikeAJavaScriptWordIsRenamedInTheScript() {
+        String js = Contract.javascript(contract());
+        assertTrue(js.contains("export function notes_file(in_, delete_, let_) { return call('notes', 'file', [in_, delete_, let_]"), js);
+    }
+
+    @Test
+    @edu.umd.cs.findbugs.annotations.SuppressFBWarnings(value = "COMMAND_INJECTION", justification = "node checks a copy of the repo's own generated file")
+    void theCommittedScriptIsJavaScript(@org.junit.jupiter.api.io.TempDir Path dir) throws Exception {
+        Path node = app.unichat.Present.orSkip(app.unichat.support.BundledTools.onPath("node"), "no node here");
+        Path copy = dir.resolve("contract.mjs"); // .mjs: read as a module
+        Files.copy(Path.of(Contract.SCRIPT), copy);
+        Process p = new ProcessBuilder(node.toString(), "--check", copy.toString()).redirectErrorStream(true).start();
+        String out = new String(p.getInputStream().readAllBytes(), StandardCharsets.UTF_8);
+        assertEquals(0, p.waitFor(), out);
     }
 }

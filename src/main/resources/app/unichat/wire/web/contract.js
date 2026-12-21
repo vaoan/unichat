@@ -1051,10 +1051,10 @@ export function chat_setFolderFavorite(id, favorite) { return call('chat', 'setF
 /**
  * @param {string} folderId
  * @param {Chat} chat
- * @param {boolean} in
+ * @param {boolean} in_
  * @returns {Promise<null>}
  */
-export function chat_setInFolder(folderId, chat, in) { return call('chat', 'setInFolder', [folderId, chat, in], ["java.lang.String","app.unichat.model.Chat","boolean"]); }
+export function chat_setInFolder(folderId, chat, in_) { return call('chat', 'setInFolder', [folderId, chat, in_], ["java.lang.String","app.unichat.model.Chat","boolean"]); }
 /**
  * @param {string} chatId
  * @param {boolean} lowPriority
@@ -1771,12 +1771,12 @@ export function protection_installed() { return call('protection', 'installed', 
  */
 export function protection_removeListener(l) { return call('protection', 'removeListener', [l], ["java.lang.Runnable"]); }
 /**
- * @param {Handle} in
+ * @param {Handle} in_
  * @param {Handle} out
  * @param {ProtectionLevel} level
  * @returns {Promise<Handle|null>}
  */
-export function protection_start(in, out, level) { return call('protection', 'start', [in, out, level], ["java.nio.file.Path","java.nio.file.Path","app.unichat.api.ProtectionLevel"]); }
+export function protection_start(in_, out, level) { return call('protection', 'start', [in_, out, level], ["java.nio.file.Path","java.nio.file.Path","app.unichat.api.ProtectionLevel"]); }
 /**
  * @returns {Promise<Protection>}
  */

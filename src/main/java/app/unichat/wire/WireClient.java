@@ -119,7 +119,7 @@ public final class WireClient implements AutoCloseable {
         Type[] params = m.getGenericParameterTypes();
         for (int i = 0; i < args.length; i++) values.add(argument(args[i], params[i]));
         HttpRequest.Builder asked = HttpRequest.newBuilder(base.resolve("rpc")).header("Authorization", "Bearer " + token)
-                .header(WireServer.WINDOW, window).header("Content-Type", "application/json").POST(HttpRequest.BodyPublishers.ofByteArray(JSON.writeValueAsBytes(call)));
+                .header(WireServer.WINDOW, window).header(WireServer.CONTRACT, Contract.CURRENT.toString()).header("Content-Type", "application/json").POST(HttpRequest.BodyPublishers.ofByteArray(JSON.writeValueAsBytes(call)));
         // A plain call waits for its answer so long; a future's job takes what it takes (the core's own patience).
         HttpRequest request = (m.getReturnType() == CompletableFuture.class ? asked : asked.timeout(patience)).build();
         Type returns = m.getGenericReturnType();
@@ -206,7 +206,8 @@ public final class WireClient implements AutoCloseable {
 
     /** Hears the core's events, and tells each to its callback in order. */
     private void listen() throws IOException {
-        HttpRequest request = HttpRequest.newBuilder(base.resolve("events?window=" + window)).header("Authorization", "Bearer " + token).GET().build();
+        HttpRequest request = HttpRequest.newBuilder(base.resolve("events?window=" + window)).header("Authorization", "Bearer " + token)
+                .header(WireServer.CONTRACT, Contract.CURRENT.toString()).GET().build();
         CountDownLatch ready = new CountDownLatch(1);
         HttpResponse<Stream<String>> r;
         try {

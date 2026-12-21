@@ -1,23 +1,15 @@
 // A window for Unichat in the browser: the same core and the same protocol as the desktop window (app.unichat.wire).
 // Everything strangers write is put in as text (textContent), never as HTML.
-"use strict";
+import { signIn, call as callCore, events } from './client.js';
 
 // The address carries a one-time code, not the token: traded once for it, then gone from the address bar.
 const code = decodeURIComponent(location.hash.slice(1));
 history.replaceState(null, "", location.pathname);
-let token = "";
 const texts = {};
 let current = null;
 
-async function call(role, method, ...args) {
-  const r = await fetch("rpc", {
-    method: "POST",
-    headers: {"Authorization": "Bearer " + token, "Content-Type": "application/json"},
-    body: JSON.stringify({role, method, args}),
-  });
-  const answer = await r.json();
-  if (!answer.ok) throw new Error(answer.error.type + ": " + answer.error.message);
-  return answer.value;
+function call(role, method, ...args) {
+  return callCore(role, method, args);
 }
 
 function element(tag, cls, text) {
@@ -66,9 +58,7 @@ async function loadMessages() {
 }
 
 async function start() {
-  const session = await fetch("session", {method: "POST", headers: {"Content-Type": "application/json"}, body: JSON.stringify({code})});
-  if (!session.ok) throw new Error("This address was already used: open the web window from Unichat again.");
-  token = (await session.json()).token;
+  await signIn(code);
   for (const key of ["web.title", "web.chats", "web.messages", "web.write", "web.send", "web.pick", "web.me", "web.lost"]) {
     texts[key] = await call("texts", "text", key);
   }
@@ -87,14 +77,11 @@ async function start() {
     input.value = "";
     await call("chat", "sendText", current, text, null);
   });
-  const events = new EventSource("events?token=" + encodeURIComponent(token));
-  events.onmessage = e => {
-    const event = JSON.parse(e.data);
+  events(event => {
     if (event.callback !== "web") return;
     if (event.method === "chatsChanged") loadChats();
     if (event.method === "messagesChanged" && event.args[0] === current) loadMessages();
-  };
-  events.onerror = () => { document.getElementById("status").textContent = texts["web.lost"]; };
+  }, () => { document.getElementById("status").textContent = texts["web.lost"]; });
   await call("chat", "addListener", {callback: "web"});
   await loadChats();
   document.body.dataset.ready = "true";

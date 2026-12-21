@@ -20,6 +20,10 @@ final class WindowCallbacks {
     /** Window and "role.method" to the callback id the "on…" holds ({@link WireMethods#places}). */
     private final Map<String, String> placed = new ConcurrentHashMap<>();
     private final Map<String, Runnable> undo = new ConcurrentHashMap<>();
+    /** At most this many windows' {@link #plays} are kept: a caller can't make the core keep a name per request. */
+    private static final int MAX_WINDOWS = 1000;
+    /** What each window said it can show. */
+    private final Map<String, java.util.Set<String>> plays = new ConcurrentHashMap<>();
 
     /** The window a request says it comes from, or the nameless one ("" also for a name that isn't one). */
     static String window(@Nullable String said) {
@@ -53,6 +57,22 @@ final class WindowCallbacks {
         if (before != null && !before.equals(now)) forget(window, before);
     }
 
+    /** Keeps what {@code window} says it can show ({@code "webm,ogg"}); nothing said keeps what it said before. */
+    void plays(String window, @Nullable String said) {
+        if (said == null || (!plays.containsKey(window) && plays.size() >= MAX_WINDOWS)) return;
+        java.util.Set<String> kinds = new java.util.TreeSet<>();
+        for (String k : said.split(",", 32)) {
+            String kind = k.trim();
+            if (NAME.matcher(kind).matches()) kinds.add(kind);
+        }
+        plays.put(window, java.util.Set.copyOf(kinds));
+    }
+
+    /** What {@code window} said it can show; nothing when it said nothing. */
+    java.util.Set<String> plays(String window) {
+        return plays.getOrDefault(window, java.util.Set.of());
+    }
+
     /** The window went: every registration it left is undone, and it holds nothing here any more. */
     void gone(String window) {
         String prefix = key(window, "");
@@ -67,5 +87,6 @@ final class WindowCallbacks {
         }
         callbacks.keySet().removeIf(k -> k.startsWith(prefix));
         placed.keySet().removeIf(k -> k.startsWith(prefix));
+        plays.remove(window);
     }
 }

@@ -1,6 +1,6 @@
 """A window in another language: lists the demo's chats, sends a text, hears the core say so.
 
-Run by WireOtherLanguageTest as `python3 -I client.py <address> <token>`; prints what it saw, one fact a line.
+Run by WireOtherLanguageTest as `python3 -I client.py <address> <token> <contract.json>`; prints what it saw, one fact a line.
 Only the standard library: the protocol needs nothing else.
 """
 import json
@@ -9,11 +9,14 @@ import threading
 import urllib.request
 
 base, token = sys.argv[1], sys.argv[2]
+with open(sys.argv[3], encoding="utf-8") as f:
+    contract = json.load(f)["version"]  # the contract this window was built for
+headers = {"Authorization": "Bearer " + token, "X-Unichat-Contract": contract}
 
 
 def call(role, method, *args):
     body = json.dumps({"role": role, "method": method, "args": list(args)}).encode()
-    req = urllib.request.Request(base + "rpc", body, {"Authorization": "Bearer " + token, "Content-Type": "application/json"})
+    req = urllib.request.Request(base + "rpc", body, {**headers, "Content-Type": "application/json"})
     with urllib.request.urlopen(req, timeout=30) as r:
         answer = json.load(r)
     if not answer["ok"]:
@@ -26,7 +29,7 @@ seen = []
 
 
 def listen():
-    req = urllib.request.Request(base + "events", headers={"Authorization": "Bearer " + token})
+    req = urllib.request.Request(base + "events", headers=headers)
     with urllib.request.urlopen(req, timeout=60) as r:
         for raw in r:
             line = raw.decode().strip()

@@ -66,6 +66,10 @@ public final class WireServer implements AutoCloseable {
 
     /** The header a window names itself with on each call ({@code ?window=} for its events). */
     static final String WINDOW = "X-Unichat-Window";
+    /** The contract a window was built for, {@code "M.m"} ({@link Contract.Version}); {@code ?contract=} for events. */
+    public static final String CONTRACT = "X-Unichat-Contract";
+    /** What a window can show, comma-separated ({@code webm,ogg,webp-animated,lottie}): kept per window, see {@link #plays}. */
+    public static final String PLAYS = "X-Unichat-Plays";
 
     private static final byte[] END = new byte[0];
     private static final SecureRandom RANDOM = new SecureRandom();
@@ -75,6 +79,8 @@ public final class WireServer implements AutoCloseable {
     private final ExecutorService threads = Executors.newVirtualThreadPerTaskExecutor();
     private final String token;
     private final Map<String, Role> roles = new ConcurrentHashMap<>();
+    /** The roles served by name (not those handed out): what {@code GET /roles} describes. */
+    private final Map<String, Role> served;
     /** Each object handed out, by identity, and its handle: asked for again, it is the same one. */
     private final java.util.IdentityHashMap<Object, String> handles = new java.util.IdentityHashMap<>(); // NOPMD: LooseCoupling, Error Prone wants the identity map typed as one
     private final WindowCallbacks callbacks = new WindowCallbacks();
@@ -87,6 +93,7 @@ public final class WireServer implements AutoCloseable {
         this.http = http;
         this.token = token;
         this.roles.putAll(roles);
+        this.served = Map.copyOf(roles);
         this.limits = limits;
     }
 
@@ -103,6 +110,7 @@ public final class WireServer implements AutoCloseable {
         http.createContext("/rpc", s::rpc);
         http.createContext("/events", s::events);
         http.createContext("/session", s::session);
+        http.createContext("/roles", s::described);
         http.start();
         return s;
     }
@@ -136,6 +144,11 @@ public final class WireServer implements AutoCloseable {
         http.createContext(path, x -> StaticFiles.serve(x, path, root));
     }
 
+    /** What {@code window} said it can show ({@link #PLAYS}); nothing for one that said nothing. */
+    public java.util.Set<String> plays(String window) {
+        return callbacks.plays(window);
+    }
+
     /** How many of a window's callbacks the core may call now. */
     int callbacksHeld() { return callbacks.size(); }
 
@@ -151,13 +164,15 @@ public final class WireServer implements AutoCloseable {
 
     private void rpc(HttpExchange x) throws IOException {
         try (x) {
-            if (!allowed(x, false) || !"POST".equals(x.getRequestMethod())) return;
+            if (!allowed(x, false) || !contracted(x) || !"POST".equals(x.getRequestMethod())) return;
+            String window = WindowCallbacks.window(x.getRequestHeaders().getFirst(WINDOW));
+            callbacks.plays(window, x.getRequestHeaders().getFirst(PLAYS));
             byte[] read = body(x);
             if (read == null) return;
             ObjectNode answer = JSON.createObjectNode();
             try {
                 JsonNode call = JSON.readTree(read);
-                answered(answer, call(call, WindowCallbacks.window(x.getRequestHeaders().getFirst(WINDOW))));
+                answered(answer, call(call, window));
             } catch (Exception e) {
                 failed(answer, e);
             }
@@ -336,7 +351,7 @@ public final class WireServer implements AutoCloseable {
     }
 
     private void events(HttpExchange x) throws IOException {
-        if (!allowed(x, true)) {
+        if (!allowed(x, true) || !contracted(x)) {
             x.close();
             return;
         }
@@ -400,6 +415,36 @@ public final class WireServer implements AutoCloseable {
         if (ours && holder) return true;
         x.sendResponseHeaders(ours ? 401 : 403, -1);
         return false;
+    }
+
+    /**
+     * Whether the window was built for this core's contract major ({@link #CONTRACT}, or {@code ?contract=} where a
+     * browser can't set headers: events); otherwise 426 with why, before anything is read or called.
+     */
+    private boolean contracted(HttpExchange x) throws IOException {
+        String said = x.getRequestHeaders().getFirst(CONTRACT);
+        if (said == null) said = WireMethods.query(x.getRequestURI(), "contract");
+        Contract.Version v = Contract.Version.parse(said);
+        if (v != null && v.major() == Contract.CURRENT.major()) return true;
+        ObjectNode answer = JSON.createObjectNode().put("ok", false);
+        answer.putObject("error").put("type", "contract").put("message", "This window was built for contract "
+                + (v == null ? "none" : String.valueOf(v.major())) + "; the core speaks " + Contract.CURRENT.major());
+        byte[] body = JSON.writeValueAsBytes(answer);
+        x.getResponseHeaders().set("Content-Type", "application/json; charset=utf-8");
+        x.sendResponseHeaders(426, body.length);
+        x.getResponseBody().write(body);
+        return false;
+    }
+
+    /** {@code GET /roles}: the contract of the roles served, to the token's holder (no version needed: it's how one is learned). */
+    private void described(HttpExchange x) throws IOException {
+        try (x) {
+            if (!allowed(x, false) || !"GET".equals(x.getRequestMethod())) return;
+            byte[] body = JSON.writeValueAsBytes(Contract.of(served));
+            x.getResponseHeaders().set("Content-Type", "application/json; charset=utf-8");
+            x.sendResponseHeaders(200, body.length);
+            x.getResponseBody().write(body);
+        }
     }
 
     /** Sent to this server by its own address, and from no other site's page (Host and Origin). */

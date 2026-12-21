@@ -66,7 +66,7 @@ final class ContractScript {
             doc.append(" * @param {string} ref the handed-out ").append(role).append('\n');
         }
         for (JsonNode p : form.path("params")) {
-            String n = p.path("x-name").asText("arg");
+            String n = safe(p.path("x-name").asText("arg"));
             if (!params.isEmpty()) params.append(", ");
             params.append(n);
             if (!values.isEmpty()) values.append(", ");
@@ -86,6 +86,18 @@ final class ContractScript {
         int before = 0;
         for (int k = 0; k < i; k++) if (forms.get(k).path("params").size() == arity) before++;
         return before == 0 ? "" : "_" + (char) ('a' + before);
+    }
+
+    /** JavaScript's reserved words and the two a module may not bind, as a Java parameter may be named. */
+    private static final java.util.Set<String> RESERVED = java.util.Set.of("arguments", "await", "break", "case", "catch",
+            "class", "const", "continue", "debugger", "default", "delete", "do", "else", "enum", "eval", "export", "extends",
+            "false", "finally", "for", "function", "if", "implements", "import", "in", "instanceof", "interface", "let", "new",
+            "null", "package", "private", "protected", "public", "return", "static", "super", "switch", "this", "throw",
+            "true", "try", "typeof", "var", "void", "while", "with", "yield");
+
+    /** A parameter's name as JavaScript may bind it: a reserved word gets {@code _} after it. */
+    static String safe(String name) {
+        return RESERVED.contains(name) ? name + "_" : name;
     }
 
     /** A name usable in JavaScript: dots joined with underscores. */
