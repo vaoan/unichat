@@ -66,6 +66,9 @@ final class Playing {
     static Playing start(ImageView view, Frames frames) {
         Playing p = new Playing(view, frames);
         p.watch = Showing.whileShowing(view, p::shown, p::hidden);
+        // Not seen yet (built away from the screen, or never shown): it goes the way of one out of sight, or nothing
+        // would ever let its frames go (49 stickers held 258 MB). Shown in time, it keeps them.
+        if (!p.showing) p.follow();
         return p;
     }
 
