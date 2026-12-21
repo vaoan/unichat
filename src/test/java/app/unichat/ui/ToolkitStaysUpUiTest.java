@@ -9,7 +9,6 @@ import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.condition.EnabledIfSystemProperty;
 
 import java.util.concurrent.CountDownLatch;
-import java.util.concurrent.TimeUnit;
 
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
@@ -33,18 +32,15 @@ class ToolkitStaysUpUiTest {
 
     @Test
     void closingTheLastWindowLeavesTheToolkitRunning() throws Exception {
-        CountDownLatch closed = new CountDownLatch(1);
-        Platform.runLater(() -> {
+        FxWait.onFx(() -> {
             Stage s = new Stage();
             s.setOpacity(0);
             s.setScene(new Scene(new Pane(), 10, 10));
             s.show();
             s.close();
-            closed.countDown();
         });
-        assertTrue(closed.await(10, TimeUnit.SECONDS), "the window opened and closed");
-        CountDownLatch after = new CountDownLatch(1);
-        Platform.runLater(after::countDown);
-        assertTrue(after.await(10, TimeUnit.SECONDS), "the toolkit still runs what it's given");
+        boolean[] ran = {false};
+        FxWait.onFx(() -> ran[0] = true); // a toolkit that ended never runs it: the test's time runs out
+        assertTrue(ran[0], "the toolkit still runs what it's given");
     }
 }
