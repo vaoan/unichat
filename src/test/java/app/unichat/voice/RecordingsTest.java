@@ -24,7 +24,7 @@ class RecordingsTest {
         public int read(short[] into) {
             if (left <= 0) return -1;
             int n = Math.min(into.length, left);
-            for (int i = 0; i < n; i++) into[i] = (short) ((i / 20) % 2 == 0 ? 8_000 : -8_000);
+            for (int i = 0; i < n; i++) into[i] = (short) (i / 20 % 2 == 0 ? 8_000 : -8_000);
             left -= n;
             return n;
         }

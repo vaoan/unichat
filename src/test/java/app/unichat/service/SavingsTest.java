@@ -11,8 +11,8 @@ import java.util.List;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertSame;
-import static org.junit.jupiter.api.Assertions.assertTrue;
 
 /** Saving as the window sees it before the app sets the core's: nothing saved, nothing explored, nothing thrown. */
 class SavingsTest {
@@ -53,6 +53,6 @@ class SavingsTest {
         s.removeExploringListener(() -> { });
         s.explore("c");
         s.stopExploring("c");
-        assertTrue(e.now() == null);
+        assertNull(e.now());
     }
 }
