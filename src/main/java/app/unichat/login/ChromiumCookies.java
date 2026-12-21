@@ -152,7 +152,7 @@ public final class ChromiumCookies {
         return FirefoxCookies.rootsOverride();
     }
 
-    private static List<Path> profiles(Path root) {
+    static List<Path> profiles(Path root) {
         if (!Files.isDirectory(root)) return List.of();
         try (Stream<Path> s = Files.list(root)) {
             return s.filter(Files::isDirectory)
@@ -167,7 +167,7 @@ public final class ChromiumCookies {
     }
 
     /** Newer Chromium keeps the DB in {@code Network/Cookies}, older versions directly in the profile. */
-    private static @Nullable Path cookiesFile(Path profile) {
+    static @Nullable Path cookiesFile(Path profile) {
         Path network = profile.resolve("Network").resolve("Cookies");
         if (Files.isRegularFile(network)) return network;
         Path legacy = profile.resolve("Cookies");
@@ -190,7 +190,7 @@ public final class ChromiumCookies {
         }
     }
 
-    private static SessionCookies read(Path dbCopy, CookieSpec spec, byte[] key) {
+    static SessionCookies read(Path dbCopy, CookieSpec spec, byte[] key) {
         Map<String, String> all = new HashMap<>();
         // expires_utc is microseconds since 1601-01-01; 0 means a session cookie.
         long nowChromium = (System.currentTimeMillis() + 11_644_473_600_000L) * 1000L;

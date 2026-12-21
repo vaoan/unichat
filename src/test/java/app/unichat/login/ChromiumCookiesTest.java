@@ -1,6 +1,9 @@
 package app.unichat.login;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertNull;
+import static org.junit.jupiter.api.Assertions.assertThrows;
+import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import java.nio.charset.StandardCharsets;
 import java.security.InvalidAlgorithmParameterException;
@@ -14,7 +17,21 @@ import javax.crypto.NoSuchPaddingException;
 import javax.crypto.spec.IvParameterSpec;
 import javax.crypto.spec.SecretKeySpec;
 import edu.umd.cs.findbugs.annotations.SuppressFBWarnings;
+import app.unichat.api.CookieSpec;
+import app.unichat.api.SessionCookies;
+import app.unichat.model.Network;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.io.TempDir;
+
+import java.nio.file.Files;
+import java.nio.file.Path;
+import java.sql.Connection;
+import java.sql.DriverManager;
+import java.sql.PreparedStatement;
+import java.sql.SQLException;
+import java.sql.Statement;
+import java.util.List;
+import java.util.Map;
 
 class ChromiumCookiesTest {
     private static final byte[] KEY = "0123456789abcdef".getBytes(StandardCharsets.US_ASCII); // NOPMD: HardCodedCryptoKey, a fixture's
@@ -54,5 +71,56 @@ class ChromiumCookiesTest {
         System.arraycopy(hash, 0, withHash, 0, hash.length);
         System.arraycopy(plain, 0, withHash, hash.length, plain.length);
         assertEquals("synthetic-session-value", ChromiumCookies.decryptValue(encryptV10(withHash), KEY));
+    }
+
+    @Test
+    void aProfilesDatabaseGivesItsLiveCookiesForTheNetwork(@TempDir Path dir) throws Exception {
+        Path db = dir.resolve("Cookies");
+        long future = (System.currentTimeMillis() + 11_644_473_600_000L + 86_400_000L) * 1000L;
+        try (Connection c = DriverManager.getConnection("jdbc:sqlite:" + db);
+             Statement st = c.createStatement()) {
+            st.execute("CREATE TABLE cookies (host_key TEXT, name TEXT, encrypted_value BLOB, expires_utc INTEGER)");
+            try (PreparedStatement ps = c.prepareStatement("INSERT INTO cookies VALUES (?, ?, ?, ?)")) {
+                row(ps, ".instagram.com", "sessionid", encryptV10("abc".getBytes(StandardCharsets.UTF_8)), future);
+                row(ps, "www.instagram.com", "csrftoken", encryptV10("tok".getBytes(StandardCharsets.UTF_8)), 0);
+                row(ps, ".instagram.com", "mid", encryptV10("old".getBytes(StandardCharsets.UTF_8)), 1);
+                row(ps, ".example.com", "ds_user_id", encryptV10("other".getBytes(StandardCharsets.UTF_8)), 0);
+                row(ps, ".instagram.com", "ig_did", new byte[0], 0);
+                row(ps, ".instagram.com", "rur", "v20abc".getBytes(StandardCharsets.US_ASCII), 0);
+            }
+        }
+        SessionCookies got = ChromiumCookies.read(db, CookieSpec.forNetwork(Network.INSTAGRAM), KEY);
+        assertEquals(Map.of("sessionid", "abc", "csrftoken", "tok"), got.values(), "expired, elsewhere, empty and app-bound ones left out");
+        assertTrue(got.complete());
+    }
+
+    @Test
+    void aDatabaseThatIsntOneCantBeRead(@TempDir Path dir) throws Exception {
+        Path db = dir.resolve("Cookies");
+        Files.writeString(db, "not a database");
+        assertThrows(IllegalStateException.class, () -> ChromiumCookies.read(db, CookieSpec.forNetwork(Network.INSTAGRAM), KEY));
+    }
+
+    @Test
+    void theProfilesAreDefaultAndNumberedOnesWithTheirDatabaseWhereverItIs(@TempDir Path root) throws Exception {
+        Path main = Files.createDirectories(root.resolve("Default").resolve("Network"));
+        Files.writeString(main.resolve("Cookies"), "");
+        Path second = Files.createDirectories(root.resolve("Profile 2"));
+        Files.writeString(second.resolve("Cookies"), "");
+        Files.createDirectories(root.resolve("Profile 3"));
+        Files.createDirectories(root.resolve("System Profile"));
+        assertEquals(List.of(root.resolve("Default"), second, root.resolve("Profile 3")), ChromiumCookies.profiles(root));
+        assertEquals(main.resolve("Cookies"), ChromiumCookies.cookiesFile(root.resolve("Default")));
+        assertEquals(second.resolve("Cookies"), ChromiumCookies.cookiesFile(second));
+        assertNull(ChromiumCookies.cookiesFile(root.resolve("Profile 3")));
+        assertEquals(List.of(), ChromiumCookies.profiles(root.resolve("none")));
+    }
+
+    private static void row(PreparedStatement ps, String host, String name, byte[] value, long expires) throws SQLException {
+        ps.setString(1, host);
+        ps.setString(2, name);
+        ps.setBytes(3, value);
+        ps.setLong(4, expires);
+        ps.executeUpdate();
     }
 }

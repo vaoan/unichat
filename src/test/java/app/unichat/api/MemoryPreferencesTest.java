@@ -58,4 +58,37 @@ class MemoryPreferencesTest {
         assertEquals(Path.of("datos", "cache"), p.cacheDir());
         p.flush();
     }
+
+    @Test
+    void everyPreferenceSetIsTheOneRead() throws Exception {
+        int pairs = 0;
+        for (java.lang.reflect.Method set : Preferences.class.getMethods()) {
+            if (!set.getName().startsWith("set") || set.getParameterCount() != 1 || set.getName().equals("set")) continue;
+            String name = Character.toLowerCase(set.getName().charAt(3)) + set.getName().substring(4);
+            java.lang.reflect.Method get = Preferences.class.getMethod(name);
+            Class<?> type = set.getParameterTypes()[0];
+            Object[] values = type == boolean.class ? new Object[] {true, false}
+                    : type == int.class ? new Object[] {142, 143} // above every one's least
+                    : type == double.class ? new Object[] {1.2, 1.3}
+                    : type == String.class ? new Object[] {"es", "en"}
+                    : type.getEnumConstants();
+            for (Object v : values) {
+                set.invoke(p, v);
+                assertEquals(v, get.invoke(p), name);
+            }
+            pairs++;
+        }
+        assertTrue(pairs > 30, "the window's preferences: " + pairs);
+    }
+
+    @Test
+    void theAppsSessionIsReadButNotWritten() {
+        assertNull(p.backend());
+        assertNull(p.homeserver());
+        p.set("session.backend", "demo");
+        p.set("matrix.homeserver", "https://matrix.example");
+        assertEquals("demo", p.backend());
+        assertEquals("https://matrix.example", p.homeserver());
+        assertFalse(p.favoritesRebuilt());
+    }
 }
