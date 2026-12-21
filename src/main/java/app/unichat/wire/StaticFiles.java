@@ -23,7 +23,7 @@ final class StaticFiles {
             if (rest.isEmpty() || rest.equals("/")) rest = "index.html";
             if (rest.startsWith("/")) rest = rest.substring(1);
             String ext = rest.substring(rest.lastIndexOf('.') + 1);
-            if (!rest.matches("([a-z0-9-]+/)?[a-z0-9-]+(\\.[a-z0-9-]+)*\\.[a-z]+") || !TYPES.containsKey(ext) || !"GET".equals(x.getRequestMethod())) {
+            if (!servable(rest) || !TYPES.containsKey(ext) || !"GET".equals(x.getRequestMethod())) {
                 x.sendResponseHeaders(404, -1);
                 return;
             }
@@ -41,5 +41,32 @@ final class StaticFiles {
                 x.getResponseBody().write(body);
             }
         }
+    }
+
+    /**
+     * Whether {@code rest} names a page's file: an optional folder, then a name of dot-separated parts with a letters-only
+     * extension; lowercase letters, digits and dashes, nothing else (no "..", no second folder). One pass, no pattern.
+     */
+    static boolean servable(CharSequence rest) {
+        int n = rest.length();
+        int slash = -1;
+        int partStart = 0;
+        int dots = 0;
+        boolean extLetters = true;
+        for (int i = 0; i < n; i++) {
+            char c = rest.charAt(i);
+            if (c == '/' || c == '.') {
+                if (i == partStart || (c == '/' && (slash >= 0 || dots > 0))) return false;
+                if (c == '/') slash = i;
+                else dots++;
+                partStart = i + 1;
+                extLetters = true;
+            } else if ((c >= '0' && c <= '9') || c == '-') {
+                extLetters = false;
+            } else if (c < 'a' || c > 'z') {
+                return false;
+            }
+        }
+        return dots > 0 && partStart < n && extLetters;
     }
 }

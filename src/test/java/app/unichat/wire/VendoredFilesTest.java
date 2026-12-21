@@ -27,7 +27,7 @@ class VendoredFilesTest {
         return out;
     }
 
-    static Map<String, String> present(Path dir) throws Exception {
+    static Map<String, String> present(Path dir) throws IOException, java.security.NoSuchAlgorithmException {
         Map<String, String> out = new TreeMap<>();
         try (Stream<Path> files = Files.list(dir)) {
             for (Path f : files.filter(p -> p.toString().endsWith(".js")).toList()) {
