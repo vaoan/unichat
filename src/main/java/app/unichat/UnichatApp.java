@@ -56,6 +56,8 @@ public final class UnichatApp extends Application {
     private @Nullable SessionAlerts alerts;
     /** The person's own storage, kept up to date while a real session runs; null in the demo. */
     private app.unichat.cloud.@Nullable Cloud cloud;
+    /** The page in the browser asked for with --web-front, while a session runs. */
+    private app.unichat.wire.@Nullable WireServer webFront;
 
     public static void main(String[] args) {
         if (System.getProperty("unichat.snapshot") != null) {
@@ -293,6 +295,7 @@ public final class UnichatApp extends Application {
         alerts = a;
         a.start();
         svc.start();
+        webFront = WebFront.openIfAsked(svc, Browser::open);
     }
 
     /**
@@ -319,6 +322,8 @@ public final class UnichatApp extends Application {
         if (svc == null) return;
         if (cloud != null) cloud.stop();
         cloud = null;
+        if (webFront != null) webFront.close();
+        webFront = null;
         // Off the UI thread: what's waiting goes first (seconds at most), then the session ends.
         var _ = java.util.concurrent.CompletableFuture.runAsync(() -> sendWhatsWaiting(svc)).thenCompose(v -> svc.logout()).whenComplete((v, err) -> Platform.runLater(() -> {
             svc.stop();

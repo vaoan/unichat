@@ -28,6 +28,7 @@ Each package may only depend on the ones below it. `ArchitectureTest` checks thi
 | `login` | Logging in to the bridges and browser cookies | `model`, `support` |
 | `update` | Asks GitHub whether there is a new version of Unichat (`UpdateChecker`; the rules without network in `UpdatePolicy`) | `settings`, `support` |
 | `settings` | Preferences (implements `api.Preferences`) | `support`, `api` |
+| `wire` | The boundary on HTTP for a window in another process or language: `WireServer` (the core's side), `WireClient` (a window's), `CoreRoles` (what is served), `WireJson` (the encoding; `@type` only names the app's classes) | `api`, `service`, `model`, `support` |
 | `model`, `support`, `bridge` | Domain data; utilities (`Os`, `Hashes`, `Redactor`, `BundledTools`, `Urls`, `Errors`, `Folders`, `Processes`, `Threads`, `ConvertedFiles`, `AppVersion`, `ErrorReport`, `PathParts`, `BoundedMap`, `LighterPictures`: a server thumbnail kept as the lightest file, `SharedSession`: one network's login as the vault carries it to another computer, `DiscordTokens`: the shape of a Discord user token); what `matrix` and `server` share about the bridges (`BridgeStates`, `BridgePorts`, `LoginsCache`, `ChatLimits`: how many chats each bridge was asked for, `SessionFields`: which login values each cookie/token bridge keeps and which step field each fills) | nothing in the project (`bridge`: `support` only) |
 
 Signing in creates the service, so the first screen gets a `service.SignIn` (the root's `SignInFlow`, the one place
@@ -48,6 +49,12 @@ The UI reaches the core only through the boundary's roles (`api`), `service`, `m
 `support`, so another window (another toolkit) can drive the same core over a local protocol
 (`docs/superpowers/plans/2026-12-20-front-back-split.md`). `ArchitectureTest.theUiReachesTheCoreOnlyThroughItsRoles`
 fails the build on any other class of the core the UI names (read from the bytecode).
+
+On a wire: `wire` serves those roles over HTTP on this computer (`WireServer`: `POST /rpc` calls one, `GET /events`
+tells callbacks, a token and the loopback address only, another site's Host or Origin refused) and calls them from a
+window as if they were here (`WireClient`). Any window speaks the same JSON: the web page `--web-front` opens
+(`src/main/resources/app/unichat/wire/web`), a Python client in the tests (`WireOtherLanguageTest`). `wire` knows only
+`api`, `service`, `model` and `support` (`ArchitectureTest.theWireKnowsOnlyTheBoundary`).
 
 A new need of the window: `api` declares a small role and the plain records it needs (`AppUpdates`, `Release`), the
 core's class implements it (`UpdateChecker implements AppUpdates`), the app sets it at startup (`Core.use(…)`, before

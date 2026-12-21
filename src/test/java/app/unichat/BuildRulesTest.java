@@ -353,6 +353,7 @@ class BuildRulesTest {
             m.put("app.unichat.update", "0.60");
             m.put("app.unichat.video", "0.70");
             m.put("app.unichat.voice", "0.80");
+            m.put("app.unichat.wire", "0.80");
         } else {
             m.put("app.unichat.assist", "0.90");
             m.put("app.unichat.service", "0.90");

@@ -120,6 +120,16 @@ class ArchitectureTest {
                 .check(APP);
     }
 
+    /** The wire carries the boundary's roles and nothing else of the core: a window on it sees what this one sees. */
+    @Test
+    void theWireKnowsOnlyTheBoundary() {
+        noClasses().that().resideInAPackage("app.unichat.wire..")
+                .should().dependOnClassesThat(JavaClass.Predicates.resideInAPackage("app.unichat..")
+                        .and(JavaClass.Predicates.resideOutsideOfPackages("app.unichat.wire..", "app.unichat.api..", "app.unichat.service..",
+                                "app.unichat.model..", "app.unichat.support..")))
+                .check(APP);
+    }
+
     @Test
     void theMediaCodecsKnowOnlyTheUtilitiesAndSettings() {
         noClasses().that().resideInAPackage("app.unichat.codec..")

@@ -1,0 +1,203 @@
+package app.unichat.wire;
+
+import com.fasterxml.jackson.databind.JavaType;
+import com.fasterxml.jackson.databind.JsonNode;
+import com.fasterxml.jackson.databind.ObjectMapper;
+import com.fasterxml.jackson.databind.node.ArrayNode;
+import com.fasterxml.jackson.databind.node.ObjectNode;
+import org.jspecify.annotations.Nullable;
+
+import java.io.IOException;
+import java.io.UncheckedIOException;
+import java.lang.reflect.Method;
+import java.lang.reflect.ParameterizedType;
+import java.lang.reflect.Proxy;
+import java.lang.reflect.Type;
+import java.net.URI;
+import java.net.http.HttpClient;
+import java.net.http.HttpRequest;
+import java.net.http.HttpResponse;
+import java.util.IdentityHashMap;
+import java.util.Map;
+import java.util.concurrent.CompletableFuture;
+import java.util.concurrent.ConcurrentHashMap;
+import java.util.concurrent.CountDownLatch;
+import java.util.concurrent.ExecutorService;
+import java.util.concurrent.Executors;
+import java.util.concurrent.TimeUnit;
+import java.util.concurrent.atomic.AtomicLong;
+import java.util.stream.Stream;
+
+/**
+ * The window's side of the wire: each role of the core as an object of its interface whose calls go to
+ * {@link WireServer}. A callback handed to one stays here and hears what the core tells it, in order, on a thread of
+ * its own; a role the core hands out is called there too. A future ends as the core's did, a failure is the one the
+ * method declares when it can be made here.
+ */
+public final class WireClient implements AutoCloseable {
+    private static final ObjectMapper JSON = WireJson.mapper();
+    private final HttpClient http = HttpClient.newBuilder().version(HttpClient.Version.HTTP_1_1).build();
+    private final URI base;
+    private final String token;
+    private final IdentityHashMap<Object, String> callbackIds = new IdentityHashMap<>(); // NOPMD: LooseCoupling, Error Prone wants the identity map typed as one
+    private final Map<String, Callback> callbacks = new ConcurrentHashMap<>();
+    private final AtomicLong ids = new AtomicLong();
+    private final ExecutorService heard = Executors.newSingleThreadExecutor(r -> {
+        Thread t = new Thread(r, "wire-events");
+        t.setDaemon(true);
+        return t;
+    });
+    private volatile @Nullable Stream<String> events;
+
+    private record Callback(Object target, Class<?> type) {}
+
+    private WireClient(URI base, String token) {
+        this.base = base;
+        this.token = token;
+    }
+
+    /** Connected to the core at {@code base}, its events already heard when this returns. */
+    public static WireClient connect(URI base, String token) throws IOException {
+        WireClient c = new WireClient(base, token);
+        c.listen();
+        return c;
+    }
+
+    /** The core's role {@code name}, called through {@code type}. */
+    public <T> T role(String name, Class<T> type) {
+        return type.cast(Proxy.newProxyInstance(type.getClassLoader(), // NOPMD: UseProperClassLoader, the proxy lives where its interface does
+                new Class<?>[] {type}, (proxy, m, args) -> switch (m.getName()) {
+            case "equals" -> args != null && proxy == args[0];
+            case "hashCode" -> System.identityHashCode(proxy);
+            case "toString" -> "the core's " + name;
+            default -> call(name, m, args == null ? new Object[0] : args);
+        }));
+    }
+
+    @Override
+    public void close() {
+        Stream<String> e = events;
+        if (e != null) e.close();
+        heard.shutdownNow();
+        http.close();
+    }
+
+    @SuppressWarnings("FutureReturnValueIgnored") // a future the role declares is what the proxy gives its caller
+    private @Nullable Object call(String role, Method m, Object[] args) throws Exception { // NOPMD: SignatureDeclareThrowsException, throws what the core's method threw
+        ObjectNode call = JSON.createObjectNode().put("role", role).put("method", m.getName());
+        ArrayNode types = call.putArray("types");
+        for (Class<?> p : m.getParameterTypes()) types.add(p.getName());
+        ArrayNode values = call.putArray("args");
+        Type[] params = m.getGenericParameterTypes();
+        for (int i = 0; i < args.length; i++) values.add(argument(args[i], params[i]));
+        HttpRequest request = HttpRequest.newBuilder(base.resolve("rpc")).header("Authorization", "Bearer " + token)
+                .header("Content-Type", "application/json").POST(HttpRequest.BodyPublishers.ofByteArray(JSON.writeValueAsBytes(call))).build();
+        Type returns = m.getGenericReturnType();
+        if (m.getReturnType() == CompletableFuture.class) {
+            Type inner = returns instanceof ParameterizedType p ? p.getActualTypeArguments()[0] : Object.class;
+            return http.<byte[]>sendAsync(request, HttpResponse.BodyHandlers.ofByteArray()).thenApply(r -> {
+                try {
+                    return answer(r.body(), inner, m);
+                } catch (Throwable t) {
+                    throw new java.util.concurrent.CompletionException(t);
+                }
+            });
+        }
+        HttpResponse<byte[]> r = http.send(request, HttpResponse.BodyHandlers.ofByteArray());
+        return answer(r.body(), returns, m);
+    }
+
+    private JsonNode argument(@Nullable Object value, Type type) throws IOException {
+        if (value != null && WireJson.staysThere(WireMethods.raw(type))) {
+            String id;
+            synchronized (callbackIds) {
+                id = callbackIds.computeIfAbsent(value, v -> "c" + ids.incrementAndGet());
+            }
+            callbacks.putIfAbsent(id, new Callback(value, WireMethods.raw(type)));
+            return JSON.createObjectNode().put("callback", id);
+        }
+        return WireMethods.tree(JSON, value, type);
+    }
+
+    private @Nullable Object answer(byte[] body, Type type, Method m) throws Exception { // NOPMD: SignatureDeclareThrowsException, throws what the core's method threw
+        JsonNode a = JSON.readTree(body);
+        if (a == null || !a.has("ok")) throw new IOException("The core answered something else (" + body.length + " bytes)");
+        if (!a.get("ok").asBoolean()) {
+            Throwable t = failure(a.path("error"), m);
+            if (t instanceof Error e) throw e;
+            throw t instanceof Exception e ? e : new WireException(t.getClass().getName(), String.valueOf(t.getMessage()));
+        }
+        if (a.has("ref")) return role(a.get("ref").asText(), WireMethods.raw(type));
+        if (type == void.class || type == Void.class) return null;
+        JavaType t = JSON.getTypeFactory().constructType(type);
+        return JSON.convertValue(a.get("value"), t);
+    }
+
+    /** The failure as the method declares it (or as Java's own), else a {@link WireException} with the core's words. */
+    private static Throwable failure(JsonNode error, Method m) {
+        String type = error.path("type").asText();
+        String message = error.path("message").asText();
+        try {
+            Class<?> c = Class.forName(type, false, WireClient.class.getClassLoader()); // NOPMD: UseProperClassLoader, the app's own classes
+            boolean known = type.startsWith("java.") || type.startsWith(WireJson.APP);
+            boolean declared = Stream.of(m.getExceptionTypes()).anyMatch(d -> d.isAssignableFrom(c));
+            if (Throwable.class.isAssignableFrom(c) && (known || declared)) {
+                return (Throwable) c.getConstructor(String.class).newInstance(message);
+            }
+        } catch (ReflectiveOperationException | LinkageError e) {
+            // not one this side can make
+        }
+        return new WireException(type, message);
+    }
+
+    /** Hears the core's events, and tells each to its callback in order. */
+    private void listen() throws IOException {
+        HttpRequest request = HttpRequest.newBuilder(base.resolve("events")).header("Authorization", "Bearer " + token).GET().build();
+        CountDownLatch ready = new CountDownLatch(1);
+        HttpResponse<Stream<String>> r;
+        try {
+            r = http.send(request, HttpResponse.BodyHandlers.ofLines());
+        } catch (InterruptedException e) {
+            Thread.currentThread().interrupt();
+            throw new IOException("Interrupted connecting to the core", e);
+        }
+        if (r.statusCode() != 200) throw new IOException("The core refused the events: " + r.statusCode());
+        Stream<String> lines = r.body();
+        events = lines;
+        Thread reader = new Thread(() -> {
+            try {
+                lines.forEach(line -> {
+                    if (line.startsWith(": ready")) ready.countDown();
+                    else if (line.startsWith("data: ")) heard.execute(() -> tell(line.substring(6)));
+                });
+            } catch (UncheckedIOException closed) {
+                // the core went away or this closed
+            }
+        }, "wire-events-reader");
+        reader.setDaemon(true);
+        reader.start();
+        try {
+            if (!ready.await(30, TimeUnit.SECONDS)) throw new IOException("The core didn't open its events");
+        } catch (InterruptedException e) {
+            Thread.currentThread().interrupt();
+            throw new IOException("Interrupted waiting for the core", e);
+        }
+    }
+
+    private void tell(String data) {
+        try {
+            JsonNode event = JSON.readTree(data);
+            Callback c = callbacks.get(event.path("callback").asText());
+            if (c == null) return;
+            JsonNode args = event.path("args");
+            Method m = WireMethods.find(c.type(), event.path("method").asText(), args.size(), event.path("types"));
+            Type[] params = m.getGenericParameterTypes();
+            Object[] values = new Object[params.length];
+            for (int i = 0; i < params.length; i++) values[i] = JSON.convertValue(args.get(i), JSON.getTypeFactory().constructType(params[i]));
+            m.setAccessible(true); // NOPMD: AvoidAccessibilityAlteration, a window's callback interface may be package-private
+            m.invoke(c.target(), values);
+        } catch (Exception e) {
+            System.err.println("A callback from the core failed: " + e);
+        }
+    }
+}

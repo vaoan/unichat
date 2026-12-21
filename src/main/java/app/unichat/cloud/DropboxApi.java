@@ -5,7 +5,6 @@ import com.fasterxml.jackson.core.json.JsonWriteFeature;
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.json.JsonMapper;
 import com.fasterxml.jackson.databind.node.ObjectNode;
-import edu.umd.cs.findbugs.annotations.SuppressFBWarnings;
 import org.jspecify.annotations.Nullable;
 
 import java.io.IOException;
@@ -30,7 +29,6 @@ public final class DropboxApi implements Storage {
     /** Its header takes JSON in plain ASCII only: "Ñandú.jpg" goes as \\u escapes. */
     private static final JsonMapper JSON = json();
 
-    @SuppressFBWarnings(value = "BC_UNCONFIRMED_CAST_OF_RETURN_VALUE", justification = "Jackson's builder is generic over the mapper it builds; JsonMapper.builder() builds a JsonMapper")
     private static JsonMapper json() {
         return JsonMapper.builder().enable(JsonWriteFeature.ESCAPE_NON_ASCII).build();
     }

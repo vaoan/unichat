@@ -1,0 +1,26 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Unichat</title>
+  <link rel="stylesheet" href="style.css">
+  <script src="app.js" defer></script>
+</head>
+<body>
+  <nav aria-labelledby="chats-title">
+    <h1 id="chats-title"></h1>
+    <ul id="chats"></ul>
+  </nav>
+  <main>
+    <h2 id="chat-title"></h2>
+    <ol id="messages" aria-live="polite"></ol>
+    <form id="composer" hidden>
+      <label for="text" id="text-label"></label>
+      <input id="text" autocomplete="off">
+      <button id="send" type="submit"></button>
+    </form>
+    <p id="status" role="status"></p>
+  </main>
+</body>
+</html>

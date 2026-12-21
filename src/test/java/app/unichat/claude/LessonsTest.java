@@ -30,6 +30,7 @@ class LessonsTest {
             Map.entry("copy-then-read-live-size", new String[] {"src/test/java/X.java", "        List.copyOf(server.log).subList(from, server.log.size());"}), // lesson-ok: copy-then-read-live-size
             Map.entry("test-sleep", new String[] {"src/test/java/X.java", "        Thread.sleep(200);"}), // lesson-ok: test-sleep
             Map.entry("test-timed-wait", new String[] {"src/test/java/X.java", "        assertTrue(done.await(5, TimeUnit.SECONDS));"}), // lesson-ok: test-timed-wait
+            Map.entry("test-implicit-exit", new String[] {"src/test/java/X.java", "        Platform.setImplicitExit(true);"}), // lesson-ok: test-implicit-exit
             Map.entry("static-text", new String[] {"src/main/java/X.java", "    private static final String TITLE = I18n.t(\"x\");"}),
             Map.entry("gif-as-image", new String[] {"src/main/java/X.java", "        view.setImage(new Image(file + \".gif\"));"}),
             Map.entry("stop-on-scene-null", new String[] {"src/main/java/app/unichat/ui/X.java", "            if (scene == null) ticks.stop();"}),

@@ -1,0 +1,233 @@
+package app.unichat.wire;
+
+import app.unichat.api.Transcript;
+import edu.umd.cs.findbugs.annotations.SuppressFBWarnings;
+import org.junit.jupiter.api.AfterEach;
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Test;
+
+import java.io.IOException;
+import java.net.InetAddress;
+import java.net.Socket;
+import java.nio.charset.StandardCharsets;
+import java.util.Map;
+
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertThrows;
+import static org.junit.jupiter.api.Assertions.assertTrue;
+
+/** Only the token's holder on this computer calls the core: not another site through the browser, not another class through the JSON. */
+class WireGuardTest {
+    /** A role that takes one of a family. */
+    @FunctionalInterface
+    interface Ear {
+        String hear(Transcript t);
+    }
+
+    private WireServer server;
+
+    @BeforeEach
+    void start() throws IOException {
+        server = WireServer.start(Map.of("ear", new WireServer.Role(Ear.class, (Ear) t -> t.getClass().getSimpleName())));
+    }
+
+    @AfterEach
+    void stop() {
+        server.close();
+    }
+
+    private String post(String host, String origin, String token, String body) throws IOException {
+        int port = server.address().getPort();
+        try (Socket s = plain(InetAddress.getLoopbackAddress(), port)) {
+            byte[] b = body.getBytes(StandardCharsets.UTF_8);
+            String head = "POST /rpc HTTP/1.1\r\nHost: " + host + "\r\n" + (origin.isEmpty() ? "" : "Origin: " + origin + "\r\n")
+                    + (token.isEmpty() ? "" : "Authorization: Bearer " + token + "\r\n")
+                    + "Content-Type: application/json\r\nContent-Length: " + b.length + "\r\nConnection: close\r\n\r\n";
+            s.getOutputStream().write(head.getBytes(StandardCharsets.US_ASCII));
+            s.getOutputStream().write(b);
+            s.getOutputStream().flush();
+            return new String(s.getInputStream().readAllBytes(), StandardCharsets.UTF_8); // closed with the socket
+        }
+    }
+
+    private static final String CALL = "{\"role\":\"ear\",\"method\":\"hear\",\"args\":[{\"@type\":\"app.unichat.api.Transcript$Done\",\"text\":\"x\"}]}";
+
+    private String here() {
+        return "127.0.0.1:" + server.address().getPort();
+    }
+
+    @Test
+    void theTokensHolderIsAnswered() throws IOException {
+        String r = post(here(), "", server.token(), CALL);
+        assertTrue(r.startsWith("HTTP/1.1 200"), r);
+        assertTrue(r.contains("\"value\":\"Done\""), r);
+    }
+
+    @Test
+    void noTokenOrAnotherIsRefused() throws IOException {
+        assertTrue(post(here(), "", "", CALL).startsWith("HTTP/1.1 401"));
+        assertTrue(post(here(), "", "0".repeat(64), CALL).startsWith("HTTP/1.1 401"));
+    }
+
+    @Test
+    void anotherSiteThroughTheBrowserIsRefusedEvenWithTheToken() throws IOException {
+        assertTrue(post("evil.example:" + server.address().getPort(), "", server.token(), CALL).startsWith("HTTP/1.1 403"), "DNS rebinding");
+        assertTrue(post(here(), "http://evil.example", server.token(), CALL).startsWith("HTTP/1.1 403"), "another site's page");
+    }
+
+    @Test
+    void theJsonNeverNamesAClassOutsideTheApp() throws IOException {
+        String gadget = CALL.replace("app.unichat.api.Transcript$Done", "java.util.concurrent.atomic.AtomicReference");
+        String r = post(here(), "", server.token(), gadget);
+        assertTrue(r.contains("\"ok\":false"), r);
+    }
+
+    @Test
+    void itListensOnThisComputerOnly() throws IOException {
+        assertEquals("127.0.0.1", server.address().getHost()); // NOPMD: AvoidUsingHardCodedIP, the loopback address is what is checked
+        InetAddress outside = java.util.Collections.list(java.net.NetworkInterface.getNetworkInterfaces()).stream()
+                .flatMap(i -> java.util.Collections.list(i.getInetAddresses()).stream())
+                .filter(a -> !a.isLoopbackAddress() && a instanceof java.net.Inet4Address).findFirst().orElse(null);
+        if (outside == null) return; // no other address here to try
+        assertThrows(IOException.class, () -> {
+            try (Socket s = plain(outside, server.address().getPort())) {
+                s.getOutputStream().write(0);
+            }
+        });
+    }
+
+    /** A role that tells its listeners at once, as the sync thread does. */
+    interface Loud {
+        void add(Hearing h);
+
+        void shout(String what);
+
+        Hearing hearing();
+    }
+
+    /** A role whose answer never comes. */
+    @FunctionalInterface
+    interface Slow {
+        java.util.concurrent.CompletableFuture<String> never();
+    }
+
+    @FunctionalInterface
+    interface Hearing {
+        void heard(String what);
+    }
+
+    /** An app class that is a callback: what a call could ask the JSON to build in place of one. */
+    static final class Recorder implements Hearing {
+        @Override public void heard(String what) { /* nothing: being built is the harm */ }
+    }
+
+    private static WireServer loud(java.util.List<Hearing> told, WireServer.Limits limits) throws IOException {
+        Loud role = new Loud() {
+            @Override public void add(Hearing h) { told.add(h); }
+            @Override public void shout(String what) { for (Hearing h : told) h.heard(what); }
+            @Override public Hearing hearing() { return w -> { }; }
+        };
+        return WireServer.start(Map.of("loud", new WireServer.Role(Loud.class, role)), 0, limits);
+    }
+
+    private static String post(WireServer s, String body) throws IOException {
+        int port = s.address().getPort();
+        try (Socket sock = plain(InetAddress.getLoopbackAddress(), port)) {
+            byte[] b = body.getBytes(StandardCharsets.UTF_8);
+            String head = "POST /rpc HTTP/1.1\r\nHost: 127.0.0.1:" + port + "\r\nAuthorization: Bearer " + s.token()
+                    + "\r\nContent-Type: application/json\r\nContent-Length: " + b.length + "\r\nConnection: close\r\n\r\n";
+            sock.getOutputStream().write(head.getBytes(StandardCharsets.US_ASCII));
+            sock.getOutputStream().write(b);
+            return new String(sock.getInputStream().readAllBytes(), StandardCharsets.UTF_8);
+        }
+    }
+
+    @Test
+    void aCallbackIsOnlyEverACallbackNeverAnObjectTheJsonMakes() throws IOException {
+        java.util.List<Hearing> told = new java.util.concurrent.CopyOnWriteArrayList<>();
+        try (WireServer s = loud(told, WireServer.Limits.DEFAULT)) {
+            String r = post(s, "{\"role\":\"loud\",\"method\":\"add\",\"args\":[{\"@type\":\"app.unichat.wire.WireGuardTest$Recorder\"}]}");
+            assertTrue(r.contains("\"ok\":false"), r);
+            assertTrue(told.isEmpty());
+        }
+    }
+
+    @Test
+    void aWindowThatStopsReadingNeverHoldsTheCoreUp() throws Exception {
+        java.util.List<Hearing> told = new java.util.concurrent.CopyOnWriteArrayList<>();
+        try (WireServer s = loud(told, new WireServer.Limits(1 << 20, 1000, java.time.Duration.ofMinutes(1), 10));
+             Socket stuck = plain(InetAddress.getLoopbackAddress(), s.address().getPort())) {
+            stuck.getOutputStream().write(("GET /events HTTP/1.1\r\nHost: 127.0.0.1:" + s.address().getPort() + "\r\nAuthorization: Bearer "
+                    + s.token() + "\r\n\r\n").getBytes(StandardCharsets.US_ASCII));
+            stuck.getOutputStream().flush();
+            assertTrue(post(s, "{\"role\":\"loud\",\"method\":\"add\",\"args\":[{\"callback\":\"c1\"}]}").contains("\"ok\":true"));
+            String big = "x".repeat(64 * 1024);
+            for (int i = 0; i < 400; i++) told.getFirst().heard(big); // 25 MB to a socket never read: each returns at once
+            assertTrue(post(s, "{\"role\":\"loud\",\"method\":\"shout\",\"args\":[\"still here\"]}").contains("\"ok\":true"));
+        }
+    }
+
+    @Test
+    void whatItKeepsForAWindowHasALimit() throws IOException {
+        java.util.List<Hearing> told = new java.util.concurrent.CopyOnWriteArrayList<>();
+        try (WireServer s = loud(told, new WireServer.Limits(1 << 20, 3, java.time.Duration.ofMinutes(1), 10))) {
+            for (int i = 0; i < 3; i++) {
+                assertTrue(post(s, "{\"role\":\"loud\",\"method\":\"add\",\"args\":[{\"callback\":\"c" + i + "\"}]}").contains("\"ok\":true"));
+            }
+            assertTrue(post(s, "{\"role\":\"loud\",\"method\":\"add\",\"args\":[{\"callback\":\"c9\"}]}").contains("\"ok\":false"), "callbacks");
+            assertEquals(3, told.size());
+        }
+        try (WireServer s = loud(told, new WireServer.Limits(1 << 20, 3, java.time.Duration.ofMinutes(1), 10))) {
+            for (int i = 0; i < 3; i++) assertTrue(post(s, "{\"role\":\"loud\",\"method\":\"hearing\",\"args\":[]}").contains("\"ref\""));
+            assertTrue(post(s, "{\"role\":\"loud\",\"method\":\"hearing\",\"args\":[]}").contains("\"ok\":false"), "roles handed out");
+        }
+    }
+
+    @Test
+    void aCallTooBigIsRefusedUnread() throws IOException {
+        try (WireServer s = loud(new java.util.ArrayList<>(), new WireServer.Limits(1024, 1000, java.time.Duration.ofMinutes(1), 10))) {
+            String r = post(s, "{\"role\":\"loud\",\"method\":\"shout\",\"args\":[\"" + "x".repeat(4096) + "\"]}");
+            assertTrue(r.startsWith("HTTP/1.1 413"), r);
+        }
+    }
+
+    @Test
+    void aFutureThatNeverEndsIsGivenUpOn() throws IOException {
+        Slow slow = java.util.concurrent.CompletableFuture::new;
+        try (WireServer s = WireServer.start(Map.of("slow", new WireServer.Role(Slow.class, slow)), 0,
+                new WireServer.Limits(1 << 20, 1000, java.time.Duration.ofMillis(200), 10))) {
+            String r = post(s, "{\"role\":\"slow\",\"method\":\"never\",\"args\":[]}");
+            assertTrue(r.contains("TimeoutException"), r);
+        }
+    }
+
+    @Test
+    void theCodeInTheAddressOpensOneSessionOnceAndSoon() throws Exception {
+        String code = server.oneTimeCode(java.time.Duration.ofMinutes(1));
+        assertEquals(server.token(), session(code), "the page gets the token for its code");
+        assertTrue(session(code).isEmpty(), "never twice");
+        String late = server.oneTimeCode(java.time.Duration.ZERO);
+        assertTrue(session(late).isEmpty(), "never late");
+        assertTrue(session("0".repeat(64)).isEmpty(), "never one it didn't give");
+    }
+
+    private String session(String code) throws IOException {
+        String r;
+        int port = server.address().getPort();
+        try (Socket sock = plain(InetAddress.getLoopbackAddress(), port)) {
+            byte[] b = ("{\"code\":\"" + code + "\"}").getBytes(StandardCharsets.UTF_8);
+            String head = "POST /session HTTP/1.1\r\nHost: 127.0.0.1:" + port + "\r\nOrigin: http://127.0.0.1:" + port
+                    + "\r\nContent-Type: application/json\r\nContent-Length: " + b.length + "\r\nConnection: close\r\n\r\n";
+            sock.getOutputStream().write(head.getBytes(StandardCharsets.US_ASCII));
+            sock.getOutputStream().write(b);
+            r = new String(sock.getInputStream().readAllBytes(), StandardCharsets.UTF_8);
+        }
+        int at = r.indexOf("\"token\":\"");
+        return at < 0 ? "" : r.substring(at + 9, r.indexOf('"', at + 9));
+    }
+
+    @SuppressFBWarnings(value = "UNENCRYPTED_SOCKET", justification = "plain HTTP to the test's own server, as a browser on this computer speaks to it")
+    private static Socket plain(InetAddress at, int port) throws IOException {
+        return new Socket(at, port);
+    }
+}

@@ -1,0 +1,91 @@
+package app.unichat.wire;
+
+import com.fasterxml.jackson.databind.JsonNode;
+import com.fasterxml.jackson.databind.ObjectMapper;
+import org.jspecify.annotations.Nullable;
+
+import java.io.IOException;
+import java.lang.reflect.Method;
+import java.lang.reflect.ParameterizedType;
+import java.lang.reflect.Type;
+import java.lang.reflect.TypeVariable;
+import java.lang.reflect.WildcardType;
+import java.net.URI;
+import java.net.URLDecoder;
+import java.nio.charset.StandardCharsets;
+import java.util.ArrayList;
+import java.util.Arrays;
+import java.util.List;
+
+/** What both sides of the wire agree on about a role's methods: which one a call names, and how its values are written. */
+final class WireMethods {
+    private WireMethods() {}
+
+    /**
+     * The method {@code name} of {@code role} taking {@code count} values; among several, the one whose parameter types
+     * are {@code types} (class names, as a Java caller sends them). A caller in another language names a method that
+     * has one form for that count.
+     */
+    static Method find(Class<?> role, String name, int count, JsonNode types) {
+        List<Method> found = new ArrayList<>();
+        for (Method m : role.getMethods()) {
+            if (m.getName().equals(name) && m.getParameterCount() == count && !java.lang.reflect.Modifier.isStatic(m.getModifiers())) found.add(m);
+        }
+        // The same method inherited through several interfaces (ChatService's roles) is one.
+        java.util.Map<List<Class<?>>, Method> bySignature = new java.util.LinkedHashMap<>();
+        for (Method m : found) bySignature.merge(List.of(m.getParameterTypes()), m, (a, b) -> a.getDeclaringClass().isAssignableFrom(b.getDeclaringClass()) ? b : a);
+        found = new ArrayList<>(bySignature.values());
+        if (found.size() > 1 && types.isArray()) {
+            found.removeIf(m -> !Arrays.equals(Arrays.stream(m.getParameterTypes()).map(Class::getName).toArray(), names(types)));
+        }
+        if (found.size() != 1) {
+            throw new IllegalArgumentException(found.isEmpty() ? "No method " + name + " with " + count + " values in " + role.getSimpleName()
+                    : "Several methods " + name + " with " + count + " values in " + role.getSimpleName() + ": name their types");
+        }
+        return found.getFirst();
+    }
+
+    private static Object[] names(JsonNode types) {
+        Object[] out = new Object[types.size()];
+        for (int i = 0; i < out.length; i++) out[i] = types.get(i).asText();
+        return out;
+    }
+
+    /** The class a declared type is of: {@code List} for {@code List<String>}. */
+    static Class<?> raw(Type t) {
+        return switch (t) {
+            case Class<?> c -> c;
+            case ParameterizedType p -> raw(p.getRawType());
+            case WildcardType w -> raw(w.getUpperBounds()[0]);
+            case TypeVariable<?> v -> raw(v.getBounds()[0]);
+            default -> Object.class;
+        };
+    }
+
+    /** What a callback that can't wait for the window's answer gives back: nothing, or zero. */
+    static @Nullable Object zero(Class<?> type) {
+        if (type == boolean.class) return false;
+        if (type == int.class || type == short.class || type == byte.class) return 0;
+        if (type == long.class) return 0L;
+        if (type == double.class) return 0.0;
+        if (type == float.class) return 0f;
+        if (type == char.class) return '\0';
+        return null;
+    }
+
+    /** {@code value} written as JSON for its declared {@code type} (so one of a family carries its class). */
+    static JsonNode tree(ObjectMapper json, @Nullable Object value, Type type) throws IOException {
+        return json.readTree(json.writerFor(json.getTypeFactory().constructType(type)).writeValueAsString(value));
+    }
+
+    /** One value of a query string, or null. */
+    static @Nullable String query(URI uri, String key) {
+        String q = uri.getRawQuery();
+        if (q == null) return null;
+        for (String part : q.split("&")) {
+            int eq = part.indexOf('=');
+            if (eq > 0 && part.substring(0, eq).equals(key)) return URLDecoder.decode(part.substring(eq + 1), StandardCharsets.UTF_8);
+        }
+        return null;
+    }
+}

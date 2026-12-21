@@ -55,6 +55,7 @@
     <jacoco.floor.app.unichat.update>0.60</jacoco.floor.app.unichat.update>
     <!-- video at 0.70, not its Mac 0.80: on Linux Ubuntu's ffmpeg lacks encoders some tests need and there's no lottieconverter, 0.74 there (CI). -->
     <jacoco.floor.app.unichat.video>0.70</jacoco.floor.app.unichat.video>
+    <jacoco.floor.app.unichat.wire>0.80</jacoco.floor.app.unichat.wire>
     <jacoco.floor.app.unichat.voice>0.80</jacoco.floor.app.unichat.voice>
   </properties>
 
@@ -419,6 +420,7 @@
                 <rule><element>PACKAGE</element><includes><include>app.unichat.ui.timeline</include></includes><limits><limit><counter>LINE</counter><value>COVEREDRATIO</value><minimum>${jacoco.floor.app.unichat.ui.timeline}</minimum></limit></limits></rule>
                 <rule><element>PACKAGE</element><includes><include>app.unichat.update</include></includes><limits><limit><counter>LINE</counter><value>COVEREDRATIO</value><minimum>${jacoco.floor.app.unichat.update}</minimum></limit></limits></rule>
                 <rule><element>PACKAGE</element><includes><include>app.unichat.video</include></includes><limits><limit><counter>LINE</counter><value>COVEREDRATIO</value><minimum>${jacoco.floor.app.unichat.video}</minimum></limit></limits></rule>
+                <rule><element>PACKAGE</element><includes><include>app.unichat.wire</include></includes><limits><limit><counter>LINE</counter><value>COVEREDRATIO</value><minimum>${jacoco.floor.app.unichat.wire}</minimum></limit></limits></rule>
                 <rule><element>PACKAGE</element><includes><include>app.unichat.voice</include></includes><limits><limit><counter>LINE</counter><value>COVEREDRATIO</value><minimum>${jacoco.floor.app.unichat.voice}</minimum></limit></limits></rule>
               </rules>
             </configuration>
