@@ -17,6 +17,10 @@ Native builds and the no-Docker stack, and the macOS menu-bar helper (the Java s
   and the person sees "not possible: needs the next Unichat update" (`whatsappWithoutThePatchIsNotPossible`).
   Chats the bridge skips (status broadcast, PSA, a chat-info error) are never marked synced and keep their place among
   the newest, so in rare cases a "Created 0" can end WhatsApp's older chats early (Unichat stores "nothing more").
+  Messenger's `redirect-keeps-session.patch` (`facebook` in `NATIVES_ALL`): messagix sets the session as a Cookie
+  header by hand, and Go drops it when a redirect leaves the first host, so Facebook's regional www → web.facebook.com
+  redirect reached the login page; `checkHTTPRedirect` sets it again for another host of the same Meta site
+  (facebook.com, messenger.com, instagram.com; never a lookalike or another site), with Go tests in the patch.
   Bridges run with `direct_media` (`mxc://media-<bridge>.localhost/…`, nothing copied to the server); Unichat
   downloads those from the bridge's port (`LocalServer.directMediaBase`).
   `server/MediaPrune` deletes Discord attachments older than `discord.mediaDays` (default 30, 0 = never; Ajustes →
@@ -32,3 +36,4 @@ Native builds and the no-Docker stack, and the macOS menu-bar helper (the Java s
 ## Lessons
 - Appending to a generated YAML without a trailing newline glued `rc_message:` to a comment line (Synapse test config). Use `printf '\n...'` when appending.
 - A notification's first click often didn't open its chat (no "Notification click" line in the log: it never reached Unichat): each message posted a notification of its own, so a busy chat stacked them, and the first click on a stack only unfolds it. One request per chat now (`identifier: chat`), which replaces the last and alerts again: nothing to unfold. Only a real click can check it.
+- Messenger said "Got logged out immediately" with cookies that were still valid (curl with them got the inbox at web.facebook.com): Facebook began redirecting www.facebook.com to web.facebook.com for this region, and Go's client drops a hand-set Cookie header on a redirect to a host that isn't the first one or its subdomain. Before blaming the cookies, replay them against the URL the bridge's log says it was redirected to; a fix to how a bridge speaks HTTP is a patch with a Go test (`patches/facebook/redirect-keeps-session.patch`).

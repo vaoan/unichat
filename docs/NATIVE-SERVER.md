@@ -145,7 +145,9 @@ of each file, which the bridges' AGPL asks for):
   `resume-subscribe-pace.patch` (on each resume it subscribed to every guild at once and Discord rate-limited it in a
   loop; now 2 s per guild, one pass at a time), and WhatsApp v0.2612.0 with `sync-history-chats.patch` (the bridge
   creates rooms only for the newest chats the phone sent at pairing, once; `!whatsapp sync-history-chats <n>` creates
-  the next n for "Load older chats", and without it Unichat answers "not possible"). Back to the official build: drop it from `NATIVES_ALL` (and its patches) once a release has the fix.
+  the next n for "Load older chats", and without it Unichat answers "not possible"), and Messenger (mautrix-meta
+  v0.2612.0) with `redirect-keeps-session.patch` (Go dropped the session's Cookie header on Facebook's regional
+  www → web.facebook.com redirect, so a valid session reached the login page). Back to the official build: drop it from `NATIVES_ALL` (and its patches) once a release has the fix.
 
 To update a bridge or tuwunel: change its version in `versions.env`, bump `NATIVES` (`natives-2`…) and push to
 `main`; the workflow only runs if that release doesn't exist. Once it has published, run `native/pin-hashes.sh`

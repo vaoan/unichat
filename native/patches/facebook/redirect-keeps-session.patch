@@ -1,0 +1,128 @@
+diff --git a/pkg/messagix/httpclient/http.go b/pkg/messagix/httpclient/http.go
+index e07e18d..7642781 100644
+--- a/pkg/messagix/httpclient/http.go
++++ b/pkg/messagix/httpclient/http.go
+@@ -489,6 +489,13 @@ func (c *HTTPClient) checkHTTPRedirect(req *http.Request, via []*http.Request) e
+ 	if len(via) > 5 {
+ 		return ErrTooManyRedirects
+ 	}
++	// Go drops a Cookie header set by hand when a redirect leaves the first request's host (and its subdomains), so
++	// www.facebook.com -> web.facebook.com (Facebook's regional redirect) arrived without the session and was sent
++	// to the login page. Carry it to another host of the same Meta site only.
++	if first := via[0]; req.Header.Get("Cookie") == "" && first.Header.Get("Cookie") != "" &&
++		sameMetaSite(first.URL.Hostname(), req.URL.Hostname()) {
++		req.Header.Set("Cookie", first.Header.Get("Cookie"))
++	}
+ 	challengeRedirect, checkpointRedirect := accountVerificationPath(req.URL.Path)
+ 	if !strings.HasSuffix(req.URL.Hostname(), "fbcdn.net") && !strings.HasSuffix(req.URL.Hostname(), "facebookcooa4ldbat4g7iacswl3p2zrf5nuylvnhxn6kqolvojixwid.onion") {
+ 		logEvent := c.log.Warn()
+@@ -774,3 +781,17 @@ func (c *HTTPClient) addInstagramHeaders(h *http.Header) {
+ 	}
+ 	h.Set("X-IG-Max-Touch-Points", "0")
+ }
++
++var metaSites = []string{"facebook.com", "messenger.com", "instagram.com"}
++
++// sameMetaSite reports whether both hosts belong to the same one of Meta's sites (the site itself or a subdomain).
++func sameMetaSite(a, b string) bool {
++	a, b = strings.ToLower(a), strings.ToLower(b)
++	for _, site := range metaSites {
++		in := func(h string) bool { return h == site || strings.HasSuffix(h, "."+site) }
++		if in(a) && in(b) {
++			return true
++		}
++	}
++	return false
++}
+diff --git a/pkg/messagix/httpclient/redirect_cookies_test.go b/pkg/messagix/httpclient/redirect_cookies_test.go
+new file mode 100644
+index 0000000..11d0dce
+--- /dev/null
++++ b/pkg/messagix/httpclient/redirect_cookies_test.go
+@@ -0,0 +1,86 @@
++package httpclient
++
++import (
++	"io"
++	"net/http"
++	"strings"
++	"testing"
++
++	"github.com/rs/zerolog"
++)
++
++// meta answers like Facebook in a region it sends to web.facebook.com: www redirects there, and a page there
++// without the session's cookies redirects to the login page.
++type meta struct{ seen map[string]string }
++
++func (m meta) RoundTrip(r *http.Request) (*http.Response, error) {
++	m.seen[r.URL.Host] = r.Header.Get("Cookie")
++	resp := &http.Response{StatusCode: 200, Header: http.Header{}, Body: io.NopCloser(strings.NewReader("")), Request: r}
++	switch {
++	case r.URL.Host == "www.facebook.com":
++		resp.StatusCode = 302
++		resp.Header.Set("Location", "https://web.facebook.com/messages?_rdc=1&_rdr")
++	case r.URL.Host == "evil.example" || r.URL.Path == "/elsewhere":
++	case r.Header.Get("Cookie") == "":
++		resp.StatusCode = 302
++		resp.Header.Set("Location", "https://web.facebook.com/login.php")
++	}
++	return resp, nil
++}
++
++func clientFor(m meta) *http.Client {
++	log := zerolog.Nop()
++	c := &HTTPClient{log: &log}
++	return &http.Client{Transport: m, CheckRedirect: c.checkHTTPRedirect}
++}
++
++func TestTheSessionFollowsARedirectToAnotherFacebookHost(t *testing.T) {
++	m := meta{seen: map[string]string{}}
++	req, _ := http.NewRequest(http.MethodGet, "https://www.facebook.com/messages", nil)
++	req.Header.Set("cookie", "c_user=1; xs=2")
++	resp, err := clientFor(m).Do(req)
++	if err != nil {
++		t.Fatalf("redirect to web.facebook.com lost the session: %v", err)
++	}
++	if resp.StatusCode != 200 || m.seen["web.facebook.com"] != "c_user=1; xs=2" {
++		t.Fatalf("web.facebook.com got %q (status %d)", m.seen["web.facebook.com"], resp.StatusCode)
++	}
++}
++
++func TestTheSessionNeverFollowsARedirectOutOfMeta(t *testing.T) {
++	m := meta{seen: map[string]string{}}
++	req, _ := http.NewRequest(http.MethodGet, "https://web.facebook.com/out", nil)
++	req.Header.Set("cookie", "c_user=1; xs=2")
++	client := clientFor(m)
++	m2 := meta{seen: m.seen}
++	client.Transport = roundTripFunc(func(r *http.Request) (*http.Response, error) {
++		if r.URL.Host == "web.facebook.com" {
++			return &http.Response{StatusCode: 302, Header: http.Header{"Location": {"https://evil.example/"}}, Body: io.NopCloser(strings.NewReader("")), Request: r}, nil
++		}
++		return m2.RoundTrip(r)
++	})
++	if _, err := client.Do(req); err != nil {
++		t.Fatal(err)
++	}
++	if got := m.seen["evil.example"]; got != "" {
++		t.Fatalf("evil.example got the session: %q", got)
++	}
++}
++
++func TestTheSessionNeverFollowsToALookalikeHost(t *testing.T) {
++	for _, host := range []string{"notfacebook.com", "facebook.com.evil.example", "evilfacebook.com"} {
++		if sameMetaSite("www.facebook.com", host) {
++			t.Fatalf("%s counted as Facebook", host)
++		}
++	}
++	if !sameMetaSite("www.facebook.com", "web.facebook.com") || !sameMetaSite("www.instagram.com", "instagram.com") {
++		t.Fatal("a Meta host of the same site was refused")
++	}
++	if sameMetaSite("www.facebook.com", "www.instagram.com") {
++		t.Fatal("Facebook's session went to Instagram")
++	}
++}
++
++type roundTripFunc func(*http.Request) (*http.Response, error)
++
++func (f roundTripFunc) RoundTrip(r *http.Request) (*http.Response, error) { return f(r) }
