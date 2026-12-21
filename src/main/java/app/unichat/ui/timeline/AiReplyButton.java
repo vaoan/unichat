@@ -243,7 +243,7 @@ public final class AiReplyButton {
                 java.time.Duration left = java.time.Duration.ofNanos(deadline - System.nanoTime());
                 if (left.isNegative()) break;
                 String url = java.util.Objects.requireNonNull(m.mediaUrl(), "voiceNotesToHear gives only notes with an address");
-                String text = transcripts.await(url, () -> svc.media(url, 0, 0), left);
+                String text = transcripts.await(url, left);
                 if (text != null) out.put(m.id(), text);
             }
         } catch (InterruptedException e) {

@@ -3,6 +3,7 @@ package app.unichat.service;
 import app.unichat.model.Message;
 import app.unichat.model.MessageType;
 import app.unichat.model.PinnedMessage;
+import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
 
@@ -18,6 +19,19 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 /** A chat's pinned messages: kept with what they said, newest pin first, and still there after a restart. */
 class PinnedMessagesTest {
     @TempDir Path dir;
+    /** Every one made here: each saves in the background, and its folder goes only once each has written. */
+    private final List<PinnedMessages> made = new ArrayList<>();
+
+    @AfterEach
+    void written() {
+        made.forEach(PinnedMessages::flush);
+    }
+
+    private PinnedMessages pins(Path file) {
+        PinnedMessages p = new PinnedMessages(file);
+        made.add(p);
+        return p;
+    }
 
     private static Message message(String id, String body, Instant at) {
         Message m = new Message(id, "!c", "@ana", "Ana", false, at);
@@ -28,7 +42,7 @@ class PinnedMessagesTest {
 
     @Test
     void aPinKeepsWhatTheMessageSaidSoItShowsEvenWhenTheMessageIsntLoaded() throws Exception {
-        PinnedMessages pins = new PinnedMessages(dir.resolve("pinned-messages.json"));
+        PinnedMessages pins = pins(dir.resolve("pinned-messages.json"));
         List<String> changed = new ArrayList<>();
         pins.addListener(changed::add);
         Instant longAgo = Instant.parse("2025-01-02T03:04:05Z");
@@ -44,7 +58,7 @@ class PinnedMessagesTest {
         assertEquals(List.of("!c", "!c"), changed, "each change is told, with its chat");
 
         pins.flush();
-        PinnedMessages again = new PinnedMessages(dir.resolve("pinned-messages.json"));
+        PinnedMessages again = pins(dir.resolve("pinned-messages.json"));
         assertEquals(List.of("$new", "$old"), again.of("!c").stream().map(PinnedMessage::messageId).toList(), "after a restart");
 
         again.unpin("!c", "$new");
@@ -56,7 +70,7 @@ class PinnedMessagesTest {
     @Test
     void anotherComputersPinsTakeTheirPlaceAndTheirChatsAreTold() throws Exception {
         Path file = dir.resolve("pinned-messages.json");
-        PinnedMessages pins = new PinnedMessages(file);
+        PinnedMessages pins = pins(file);
         pins.pin("!mine", message("$a", "hola", Instant.now()));
         List<String> changed = new ArrayList<>();
         pins.addListener(changed::add);
@@ -68,7 +82,7 @@ class PinnedMessagesTest {
         assertEquals(java.util.Set.of("!mine", "!theirs"), new java.util.HashSet<>(changed), "both chats' bars redraw");
         pins.flush();
         assertEquals(new String(pins.json(), java.nio.charset.StandardCharsets.UTF_8),
-            new String(new PinnedMessages(file).json(), java.nio.charset.StandardCharsets.UTF_8), "written through its own writer");
+            new String(pins(file).json(), java.nio.charset.StandardCharsets.UTF_8), "written through its own writer");
 
         pins.adopt(new byte[0]);
         assertEquals(List.of(), pins.of("!theirs"), "nothing is no pins");
@@ -79,7 +93,7 @@ class PinnedMessagesTest {
 
     @Test
     void pinningTwiceKeepsOneAndALongPreviewIsCut() {
-        PinnedMessages pins = new PinnedMessages(dir.resolve("p.json"));
+        PinnedMessages pins = pins(dir.resolve("p.json"));
         Message m = message("$a", "x".repeat(1000), Instant.now());
         pins.pin("!c", m);
         pins.pin("!c", m);
@@ -91,15 +105,15 @@ class PinnedMessagesTest {
     @Test
     void aDamagedFileIsNoPinsNotAFailure() throws Exception {
         Path f = java.nio.file.Files.writeString(dir.resolve("p.json"), "{ esto no es json");
-        assertEquals(List.of(), new PinnedMessages(f).of("!c"));
+        assertEquals(List.of(), pins(f).of("!c"));
     }
 
     @Test
     void aPinMadeOnAnotherComputerIsKnownByWhenItWasSentAndWhatItSaid() {
-        PinnedMessages mac = new PinnedMessages(dir.resolve("mac.json"));
+        PinnedMessages mac = pins(dir.resolve("mac.json"));
         Instant at = Instant.parse("2026-11-01T10:00:00Z");
         mac.pin("telegram:2", message("$mac", "nos vemos el sábado", at));
-        PinnedMessages pc = new PinnedMessages(dir.resolve("pc.json"));
+        PinnedMessages pc = pins(dir.resolve("pc.json"));
         pc.adopt(mac.json());
         Message there = message("$pc", "nos vemos el sábado", at); // its own server's id
         assertTrue(pc.isPinned("telegram:2", there), "the same message, another id");
@@ -111,7 +125,7 @@ class PinnedMessagesTest {
 
     @Test
     void pinsKeptUnderTheRoomMoveToTheChatsKeyThatEveryComputerShares() {
-        PinnedMessages pins = new PinnedMessages(dir.resolve("p.json"));
+        PinnedMessages pins = pins(dir.resolve("p.json"));
         pins.pin("!room:localhost", message("$a", "hola", Instant.parse("2026-11-01T10:00:00Z")));
         app.unichat.model.Chat chat = new app.unichat.model.Chat("!room:localhost");
         chat.setPrefKey("telegram:2");

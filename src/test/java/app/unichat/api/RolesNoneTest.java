@@ -31,7 +31,7 @@ class RolesNoneTest {
         ImageProtection p = ImageProtection.NONE;
         assertSame(Protection.IDLE, p.status());
         assertFalse(p.status().busy());
-        assertFalse(p.start(Path.of("a.png"), Path.of("b.png"), ProtectionLevel.LIGHT, out -> { }));
+        assertNull(p.start(Path.of("a.png"), Path.of("b.png"), ProtectionLevel.LIGHT).getNow(Path.of("x")));
         assertFalse(p.canInstall());
         assertFalse(p.installed());
         assertEquals(0, p.downloadMb());
@@ -83,9 +83,9 @@ class RolesNoneTest {
         Transcription t = Transcription.NONE;
         assertNull(t.state("demo://a.ogg"));
         assertNull(t.state(null));
-        t.request("demo://a.ogg", () -> { throw new AssertionError("never fetched"); });
-        t.requestAhead("demo://a.ogg", () -> { throw new AssertionError("never fetched"); });
-        assertNull(t.await("demo://a.ogg", () -> { throw new AssertionError("never fetched"); }, Duration.ofMillis(1)));
+        t.request("demo://a.ogg");
+        t.requestAhead("demo://a.ogg");
+        assertNull(t.await("demo://a.ogg", Duration.ofMillis(1)));
         t.addListener(() -> { });
         t.removeListener(() -> { });
         SpeechSettings s = SpeechSettings.NONE;

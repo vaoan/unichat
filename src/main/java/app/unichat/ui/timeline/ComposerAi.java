@@ -183,7 +183,7 @@ final class ComposerAi {
         Transcription transcripts = Core.transcription();
         for (Message m : Core.assistant().voiceNotesToHear(svc.messages(chatId), null)) {
             String url = java.util.Objects.requireNonNull(m.mediaUrl(), "voiceNotesToHear gives only notes with an address");
-            transcripts.requestAhead(url, () -> svc.media(url, 0, 0));
+            transcripts.requestAhead(url);
         }
     }
 

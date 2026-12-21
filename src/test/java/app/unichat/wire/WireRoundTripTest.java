@@ -21,6 +21,7 @@ import java.util.concurrent.LinkedBlockingQueue;
 import java.util.function.Consumer;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertInstanceOf;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertNull;
@@ -59,6 +60,15 @@ class WireRoundTripTest {
         void shout(String what);
 
         Till till();
+
+        /** Answers once the shop lets it ({@code RealShop.hold}): a core that hangs. */
+        String held() throws InterruptedException;
+
+        /** Whether {@code t} is the till this shop handed out. */
+        boolean ours(Till t);
+
+        /** Asks {@code what} for a word: a callback that answers, which the wire can't carry. */
+        void ask(java.util.function.Supplier<String> what);
 
         java.util.Optional<Chat> maybe(boolean there);
 
@@ -116,9 +126,29 @@ class WireRoundTripTest {
         @Override public Transcript transcript(boolean done) { return done ? new Transcript.Done("texto") : new Transcript.Working("oyendo"); }
         @Override public Map<String, Instant> when(Path p) { return Map.of(p.toString(), Instant.ofEpochSecond(5)); }
         @Override public void addListener(Consumer<String> l) { listeners.add(l); }
-        @Override public void removeListener(Consumer<String> l) { listeners.remove(l); }
+        /** Counted down by each listener the core takes away. */
+        volatile java.util.concurrent.CountDownLatch removed = new java.util.concurrent.CountDownLatch(0);
+
+        @Override public void removeListener(Consumer<String> l) {
+            listeners.remove(l);
+            removed.countDown();
+        }
         @Override public void shout(String what) { for (Consumer<String> l : listeners) l.accept(what); }
-        @Override public Till till() { return () -> 42; }
+        private final Till till = () -> 42;
+
+        @Override public Till till() { return till; }
+
+        @Override public boolean ours(Till t) { return t == till; }
+
+        /** Let go to answer {@link #held}. */
+        final java.util.concurrent.CountDownLatch hold = new java.util.concurrent.CountDownLatch(1);
+
+        @Override public String held() throws InterruptedException {
+            hold.await();
+            return "ya";
+        }
+
+        @Override public void ask(java.util.function.Supplier<String> what) { var _ = what.get(); }
     }
 
     private final RealShop real = new RealShop();
@@ -241,5 +271,82 @@ class WireRoundTripTest {
         assertNull(real.trouble, "null reaches the core as null");
         assertEquals(0, client.callbacksHeld());
         assertEquals(0, server.callbacksHeld());
+    }
+
+    /** A role the core handed out, given back, is the core's own (an AI program to learn with), not a callback to the window. */
+    @Test
+    void aRoleHandedOutComesBackAsItself() {
+        assertTrue(shop.ours(shop.till()));
+    }
+
+    /** A callback runs where it was made and the core hears nothing back: one that answers is refused, loudly, at once. */
+    @Test
+    void aCallbackThatAnswersIsRefused() {
+        assertThrows(IllegalArgumentException.class, () -> shop.ask(() -> "hola"));
+    }
+
+    /** The same role asked for again (a page reloaded) is one handle: handles are never freed, so they must not pile up. */
+    @Test
+    void theSameRoleHandedOutAgainIsOneHandle() {
+        for (int i = 0; i < 5; i++) assertEquals(42, shop.till().total());
+        assertEquals(1L, server.rolesHandedOut());
+    }
+
+    /**
+     * A window that goes (quits, crashes) takes its callbacks with it: the core lets go of what it left registered,
+     * and another window on the same core, whose callbacks have the same ids, still hears its own.
+     */
+    @Test
+    void aWindowThatGoesTakesItsCallbacksWithIt() throws Exception {
+        try (WireServer s = WireServer.start(Map.of("shop", new WireServer.Role(Shop.class, real)), 0,
+                new WireServer.Limits(1 << 20, 1000, java.time.Duration.ofMinutes(1), 10, java.time.Duration.ofMillis(20)))) {
+            WireClient staying = WireClient.connect(s.address(), s.token()); // NOPMD: CloseResource, closed at the end: the test is about when
+            WireClient going = WireClient.connect(s.address(), s.token()); // NOPMD: CloseResource, its closing is what the test does
+            java.util.concurrent.BlockingQueue<String> heard = new LinkedBlockingQueue<>();
+            staying.role("shop", Shop.class).addListener(heard::add);
+            going.role("shop", Shop.class).addListener(x -> heard.add("the window that went: " + x));
+            going.role("shop", Shop.class).onTrouble(x -> { });
+            assertEquals(2, real.listeners.size());
+            real.removed = new java.util.concurrent.CountDownLatch(1);
+            going.close();
+            real.removed.await();
+            assertEquals(1, real.listeners.size());
+            assertNull(real.trouble, "what it set with on… is taken away too");
+            assertEquals(1, s.callbacksHeld(), "only the staying window's");
+            real.shout("hola");
+            assertEquals("hola", heard.take());
+            staying.close();
+        }
+    }
+
+    /** A core that ends (killed, crashed) is noticed by its window at once, to tell the person and close. */
+    @Test
+    void aCoreThatGoesIsNoticed() throws Exception {
+        CompletableFuture<Void> lost = new CompletableFuture<>();
+        client.onLost(() -> lost.complete(null));
+        server.close();
+        lost.get();
+    }
+
+    /** A window that ends by itself was not left by its core: nothing to tell. */
+    @Test
+    void aWindowClosedByItselfLosesNothing() throws Exception {
+        WireClient other = WireClient.connect(server.address(), server.token()); // NOPMD: CloseResource, its closing is what the test does
+        boolean[] lost = new boolean[1];
+        other.onLost(() -> lost[0] = true);
+        other.close();
+        server.close(); // would tell, were it still listening
+        assertFalse(lost[0]);
+    }
+
+    /** A core that hangs doesn't hang its window: a call that gets no answer ends with a failure. */
+    @Test
+    void aCallTheCoreNeverAnswersEnds() throws Exception {
+        try (WireClient impatient = WireClient.connect(server.address(), server.token(), java.time.Duration.ofMillis(200))) {
+            Shop s = impatient.role("shop", Shop.class);
+            assertThrows(Exception.class, s::held);
+        } finally {
+            real.hold.countDown();
+        }
     }
 }

@@ -106,4 +106,32 @@ final class WireMethods {
         return m.getName().startsWith("on") && m.getReturnType() == void.class && m.getParameterCount() == 1
                 && WireJson.staysThere(m.getParameterTypes()[0]);
     }
+
+    /**
+     * Whether a callback of {@code type} answers something (a {@code Supplier}): it runs where it was made and the core
+     * hears nothing back, so one that answers can't cross the wire.
+     */
+    static boolean answers(Class<?> type) {
+        for (Method m : type.getMethods()) {
+            if (java.lang.reflect.Modifier.isAbstract(m.getModifiers()) && m.getReturnType() != void.class) return true;
+        }
+        return false;
+    }
+
+    /** Refuses a callback of {@code type} that answers ({@link #answers}). */
+    static void callable(Class<?> type) {
+        if (answers(type)) {
+            throw new IllegalArgumentException("A " + type.getSimpleName() + " answers: a callback over the wire can't; pass what it would give");
+        }
+    }
+
+    /** The "remove…" that undoes {@code add} ({@code addListener}, {@code removeListener}, same parameters), or null. */
+    static @Nullable Method remover(Class<?> type, Method add) {
+        if (!add.getName().startsWith("add")) return null;
+        try {
+            return type.getMethod("remove" + add.getName().substring(3), add.getParameterTypes());
+        } catch (NoSuchMethodException none) {
+            return null;
+        }
+    }
 }

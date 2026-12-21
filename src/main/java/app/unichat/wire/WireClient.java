@@ -36,11 +36,16 @@ import java.util.stream.Stream;
  */
 public final class WireClient implements AutoCloseable {
     private static final ObjectMapper JSON = WireJson.mapper();
+    private static final java.security.SecureRandom RANDOM = new java.security.SecureRandom();
+    /** How long a call waits for its answer: a core that hangs doesn't hang the window (a future's job waits on). */
+    static final java.time.Duration PATIENCE = java.time.Duration.ofMinutes(1);
     private final HttpClient http = HttpClient.newBuilder().version(HttpClient.Version.HTTP_1_1).build();
     private final URI base;
     private final String token;
     private final IdentityHashMap<Object, String> callbackIds = new IdentityHashMap<>(); // NOPMD: LooseCoupling, Error Prone wants the identity map typed as one
     private final Map<String, Callback> callbacks = new ConcurrentHashMap<>();
+    /** The core's roles as this window holds them, by their name there: one given back goes as itself (a weak hold). */
+    private final Map<Object, String> handedOut = java.util.Collections.synchronizedMap(new java.util.WeakHashMap<>());
     /** What each "on…" method holds now (role.method), to let the one before go ({@link WireMethods#places}). */
     private final Map<String, Object> placed = new ConcurrentHashMap<>();
     private final AtomicLong ids = new AtomicLong();
@@ -50,12 +55,27 @@ public final class WireClient implements AutoCloseable {
         return t;
     });
     private volatile @Nullable Stream<String> events;
+    private volatile Runnable lost = () -> { };
+    private volatile boolean closing;
+    private volatile java.time.Duration patience = PATIENCE;
+    /** How this window names itself to the core: its callbacks are its own, and go with it. */
+    private final String window = Long.toHexString(RANDOM.nextLong());
 
     private record Callback(Object target, Class<?> type) {}
 
     private WireClient(URI base, String token) {
         this.base = base;
         this.token = token;
+    }
+
+    /** Tells {@code r} when the core goes (its events end) while this window still listens. */
+    public void onLost(Runnable r) { lost = r; }
+
+    /** {@link #connect(URI, String)}, giving up on a call after {@code patience} (a future the core answers is waited for). */
+    public static WireClient connect(URI base, String token, java.time.Duration patience) throws IOException {
+        WireClient c = connect(base, token);
+        c.patience = patience;
+        return c;
     }
 
     /** Connected to the core at {@code base}, its events already heard when this returns. */
@@ -67,13 +87,15 @@ public final class WireClient implements AutoCloseable {
 
     /** The core's role {@code name}, called through {@code type}. */
     public <T> T role(String name, Class<T> type) {
-        return type.cast(Proxy.newProxyInstance(type.getClassLoader(), // NOPMD: UseProperClassLoader, the proxy lives where its interface does
+        T made = type.cast(Proxy.newProxyInstance(type.getClassLoader(), // NOPMD: UseProperClassLoader, the proxy lives where its interface does
                 new Class<?>[] {type}, (proxy, m, args) -> switch (m.getName()) {
             case "equals" -> args != null && proxy == args[0];
             case "hashCode" -> System.identityHashCode(proxy);
             case "toString" -> "the core's " + name;
             default -> call(name, m, args == null ? new Object[0] : args);
         }));
+        handedOut.put(made, name);
+        return made;
     }
 
     /** How many of the window's callbacks it holds for the core to call. */
@@ -81,6 +103,7 @@ public final class WireClient implements AutoCloseable {
 
     @Override
     public void close() {
+        closing = true;
         Stream<String> e = events;
         if (e != null) e.close();
         heard.shutdownNow();
@@ -95,8 +118,10 @@ public final class WireClient implements AutoCloseable {
         ArrayNode values = call.putArray("args");
         Type[] params = m.getGenericParameterTypes();
         for (int i = 0; i < args.length; i++) values.add(argument(args[i], params[i]));
-        HttpRequest request = HttpRequest.newBuilder(base.resolve("rpc")).header("Authorization", "Bearer " + token)
-                .header("Content-Type", "application/json").POST(HttpRequest.BodyPublishers.ofByteArray(JSON.writeValueAsBytes(call))).build();
+        HttpRequest.Builder asked = HttpRequest.newBuilder(base.resolve("rpc")).header("Authorization", "Bearer " + token)
+                .header(WireServer.WINDOW, window).header("Content-Type", "application/json").POST(HttpRequest.BodyPublishers.ofByteArray(JSON.writeValueAsBytes(call)));
+        // A plain call waits for its answer so long; a future's job takes what it takes (the core's own patience).
+        HttpRequest request = (m.getReturnType() == CompletableFuture.class ? asked : asked.timeout(patience)).build();
         Type returns = m.getGenericReturnType();
         if (m.getReturnType() == CompletableFuture.class) {
             Type inner = returns instanceof ParameterizedType p ? p.getActualTypeArguments()[0] : Object.class;
@@ -118,7 +143,10 @@ public final class WireClient implements AutoCloseable {
     }
 
     private JsonNode argument(@Nullable Object value, Type type) throws IOException {
+        String ref = value == null ? null : handedOut.get(value);
+        if (ref != null) return JSON.createObjectNode().put("ref", ref); // the core's own role, given back
         if (value != null && WireJson.staysThere(WireMethods.raw(type))) {
+            WireMethods.callable(WireMethods.raw(type));
             String id;
             synchronized (callbackIds) {
                 id = callbackIds.computeIfAbsent(value, v -> "c" + ids.incrementAndGet());
@@ -178,7 +206,7 @@ public final class WireClient implements AutoCloseable {
 
     /** Hears the core's events, and tells each to its callback in order. */
     private void listen() throws IOException {
-        HttpRequest request = HttpRequest.newBuilder(base.resolve("events")).header("Authorization", "Bearer " + token).GET().build();
+        HttpRequest request = HttpRequest.newBuilder(base.resolve("events?window=" + window)).header("Authorization", "Bearer " + token).GET().build();
         CountDownLatch ready = new CountDownLatch(1);
         HttpResponse<Stream<String>> r;
         try {
@@ -199,6 +227,7 @@ public final class WireClient implements AutoCloseable {
             } catch (UncheckedIOException closed) {
                 // the core went away or this closed
             }
+            if (!closing) lost.run(); // the core went: its window is told
         }, "wire-events-reader");
         reader.setDaemon(true);
         reader.start();

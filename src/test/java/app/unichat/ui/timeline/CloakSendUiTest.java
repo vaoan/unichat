@@ -17,7 +17,6 @@ import java.nio.file.Path;
 import java.util.List;
 import java.util.concurrent.CopyOnWriteArrayList;
 import java.util.concurrent.CountDownLatch;
-import java.util.function.Consumer;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertTrue;
@@ -32,7 +31,9 @@ class CloakSendUiTest {
         }
         @Override public void addListener(Runnable l) { /* never changes */ }
         @Override public void removeListener(Runnable l) { /* never changes */ }
-        @Override public boolean start(Path in, Path out, ProtectionLevel level, Consumer<Path> onDone) { return false; }
+        @Override public java.util.concurrent.CompletableFuture<@org.jspecify.annotations.Nullable Path> start(Path in, Path out, ProtectionLevel level) {
+            return java.util.concurrent.CompletableFuture.completedFuture(null);
+        }
         @Override public void cancel() { /* nothing */ }
         @Override public void dismiss() { /* nothing */ }
         @Override public boolean installed() { return true; }

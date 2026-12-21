@@ -49,4 +49,51 @@ class SessionCoreTest {
             core.stop();
         }
     }
+
+    /** A voice note is transcribed by the core, which downloads it itself: the window, alone, only names it. */
+    @Test
+    void theCoreDownloadsTheNotesItTranscribes() throws Exception {
+        Settings.get().setBackend("demo");
+        java.nio.file.Path audio = java.nio.file.Path.of("nota.ogg");
+        SessionCore core = SessionCore.start(new MockChatService() {
+            @Override
+            public CompletableFuture<java.nio.file.Path> media(@org.jspecify.annotations.Nullable String url, int w, int h) {
+                return "mxc://s/nota".equals(url) ? CompletableFuture.completedFuture(audio) : super.media(url, w, h);
+            }
+        });
+        assertEquals(audio, app.unichat.stt.Transcripts.get().download("mxc://s/nota").get());
+        core.logout().get();
+    }
+
+    /** The core asks GitHub for a newer Unichat, with its own settings; never for the demo, a snapshot or a window alone. */
+    @Test
+    void theCoreOfARealSessionLooksForUpdates() {
+        assertFalse(SessionCore.looksForUpdates(new MockChatService()), "the demo");
+        assertTrue(SessionCore.looksForUpdates(new MockChatService() {
+            @Override public boolean demo() { return false; }
+        }));
+    }
+
+    /** A core alone ends after signing out: only once the local server and its bridges have stopped, never before. */
+    @Test
+    void whatComesAfterSigningOutWaitsForTheLocalServerToStop() throws Exception {
+        java.util.concurrent.CountDownLatch stopping = new java.util.concurrent.CountDownLatch(1);
+        java.util.concurrent.CountDownLatch letStop = new java.util.concurrent.CountDownLatch(1);
+        CompletableFuture<Void> after = new CompletableFuture<>();
+        SessionCore.thenAfter(() -> {
+            stopping.countDown();
+            try {
+                letStop.await();
+            } catch (InterruptedException e) {
+                Thread.currentThread().interrupt();
+            }
+        }, () -> after.complete(null));
+        stopping.await();
+        assertFalse(after.isDone(), "the core ended with its bridges still running");
+        letStop.countDown();
+        after.get();
+        CompletableFuture<Void> alone = new CompletableFuture<>();
+        SessionCore.thenAfter(null, () -> alone.complete(null));
+        assertTrue(alone.isDone(), "with no local server, at once");
+    }
 }

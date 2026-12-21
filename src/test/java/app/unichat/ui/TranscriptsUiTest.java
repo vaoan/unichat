@@ -10,13 +10,10 @@ import org.jspecify.annotations.Nullable;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.condition.EnabledIfSystemProperty;
 
-import java.nio.file.Path;
 import java.util.List;
 import java.util.Map;
-import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.CopyOnWriteArrayList;
-import java.util.function.Supplier;
 
 import static app.unichat.ui.TimelineWindow.CHAT;
 import static org.junit.jupiter.api.Assertions.assertEquals;
@@ -35,9 +32,9 @@ class TranscriptsUiTest {
         @Override public @Nullable Transcript state(@Nullable String mediaUrl) { return mediaUrl == null ? null : states.get(mediaUrl); }
         @Override public void addListener(Runnable l) { listeners.add(l); }
         @Override public void removeListener(Runnable l) { listeners.remove(l); }
-        @Override public void request(String mediaUrl, Supplier<CompletableFuture<Path>> audio) { requested.add(mediaUrl); }
-        @Override public void requestAhead(String mediaUrl, Supplier<CompletableFuture<Path>> audio) { request(mediaUrl, audio); }
-        @Override public @Nullable String await(String mediaUrl, Supplier<CompletableFuture<Path>> audio, java.time.Duration timeout) { return null; }
+        @Override public void request(String mediaUrl) { requested.add(mediaUrl); }
+        @Override public void requestAhead(String mediaUrl) { request(mediaUrl); }
+        @Override public @Nullable String await(String mediaUrl, java.time.Duration timeout) { return null; }
 
         void becomes(Transcript t) {
             states.put(NOTE, t);

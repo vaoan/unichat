@@ -126,4 +126,16 @@ class RemoteCoreTest {
 
         @Override public void stop() { /* nothing runs */ }
     }
+
+    /** The core gone (killed, crashed), the window hears it, to tell the person and close. */
+    @Test
+    void theWindowHearsItsCoreGo() throws Exception {
+        WireServer server = WireServer.start(CoreRoles.full(new MockChatService()));
+        try (RemoteCore core = RemoteCore.use(WireClient.connect(server.address(), server.token()))) {
+            java.util.concurrent.CompletableFuture<Void> lost = new java.util.concurrent.CompletableFuture<>();
+            core.onLost(() -> lost.complete(null));
+            server.close();
+            lost.get();
+        }
+    }
 }

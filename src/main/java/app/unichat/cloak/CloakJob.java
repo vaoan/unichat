@@ -14,7 +14,7 @@ import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.List;
 import java.util.concurrent.CopyOnWriteArrayList;
-import java.util.function.Consumer;
+import java.util.concurrent.CompletableFuture;
 import java.util.function.DoubleConsumer;
 import org.jspecify.annotations.Nullable;
 
@@ -60,18 +60,17 @@ public final class CloakJob implements ImageProtection {
     @Override
     public void removeListener(Runnable l) { listeners.remove(l); }
 
-    /**
-     * Starts protecting {@code in} into {@code out}; false, doing nothing, while another is going.
-     * @param onDone gets {@code out} once it's written, on the worker thread
-     */
+    /** Starts protecting {@code in} into {@code out}: {@code out} once written, null while busy, cancelled or failed. */
     @Override
-    public synchronized boolean start(Path in, Path out, ProtectionLevel level, Consumer<Path> onDone) {
-        if (status.busy()) return false;
+    public synchronized CompletableFuture<@Nullable Path> start(Path in, Path out, ProtectionLevel level) {
+        if (status.busy()) return CompletableFuture.completedFuture(null);
+        CompletableFuture<@Nullable Path> done = new CompletableFuture<>();
         String name = PathParts.name(in);
         long id = ++job;
         set(new Protection(Protection.Phase.INSTALLING, name, level, "cloak.install.checking", -1, System.currentTimeMillis(), null));
-        worker = Thread.ofPlatform().daemon().name("cloak").start(() -> work(id, in, out, CloakLevel.of(level), onDone, name));
-        return true;
+        worker = Thread.ofPlatform().daemon().name("cloak")
+                .start(() -> done.complete(work(id, in, out, CloakLevel.of(level), name) ? out : null));
+        return done;
     }
 
     /** Stops what's going; the bar then goes away. */
@@ -97,20 +96,21 @@ public final class CloakJob implements ImageProtection {
     @Override
     public long downloadMb() { return CloakTool.downloadMb(); }
 
-    private void work(long id, Path in, Path out, CloakLevel level, Consumer<Path> onDone, String name) {
+    /** Whether {@code out} was written: not when cancelled, failed or overtaken (its status says which). */
+    private boolean work(long id, Path in, Path out, CloakLevel level, String name) {
         try {
             runner.install((key, f) -> update(id, new Protection(Protection.Phase.INSTALLING, name, level.level(), key, f, status.startedMs(), null)));
             long started = System.currentTimeMillis();
             update(id, new Protection(Protection.Phase.PROTECTING, name, level.level(), null, 0, started, null));
             runner.protect(in, out, level, f -> update(id, new Protection(Protection.Phase.PROTECTING, name, level.level(), null, f, started, null)));
-            if (!update(id, new Protection(Protection.Phase.DONE, name, level.level(), null, 1, 0, null))) return;
-            onDone.accept(out);
+            return update(id, new Protection(Protection.Phase.DONE, name, level.level(), null, 1, 0, null));
         } catch (InterruptedException e) {
-            // Cancelled: the status already says so.
+            return false; // cancelled: the status already says so
         } catch (IOException | RuntimeException e) {
             String why = e.getMessage();
             System.err.println("Image protection failed: " + why);
             update(id, new Protection(Protection.Phase.FAILED, name, level.level(), null, 0, 0, why == null ? I18n.t("cloak.error.run") : why));
+            return false;
         }
     }
 

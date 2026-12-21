@@ -70,9 +70,34 @@ public final class SessionCore implements Session {
         }
         SessionCore core = new SessionCore(svc);
         AutoSave.of(svc).setProgress(core.saving());
+        app.unichat.stt.Transcripts.get().audioFrom(url -> svc.media(url, 0, 0)); // the core downloads what it transcribes
+        if (looksForUpdates(svc)) app.unichat.update.UpdateChecker.get().start(); // with the core's settings, a window alone or not
         if (!svc.demo() || System.getProperty("unichat.snapshot") != null) core.startCloud();
         svc.start();
         return core;
+    }
+
+    /**
+     * Stops the local server, if one, off the calling thread, then runs {@code after}: a core alone ends only once its
+     * bridges have stopped.
+     */
+    static void thenAfter(@Nullable Runnable stopLocal, Runnable after) {
+        if (stopLocal == null) {
+            after.run();
+            return;
+        }
+        Thread.ofVirtual().start(() -> {
+            try {
+                stopLocal.run();
+            } finally {
+                after.run();
+            }
+        });
+    }
+
+    /** Whether this session's core asks GitHub for a newer Unichat. */
+    static boolean looksForUpdates(ChatService svc) {
+        return !svc.demo() && System.getProperty("unichat.snapshot") == null; // diagnostics never ask GitHub
     }
 
     /** {@code r} runs once the session signed out (a core alone then ends). */
@@ -89,13 +114,13 @@ public final class SessionCore implements Session {
             if (err != null) System.err.println("Signing out: " + err);
             svc.stop();
             Settings.get().clearSession();
+            LocalServer local = null;
             if (Settings.get().localServer()) {
                 Settings.get().setLocalServer(false);
                 MatrixChatService.setBridgeProvisioner(null);
-                LocalServer local = LocalServer.get();
-                if (local != null) Thread.ofVirtual().start(local::stop);
+                local = LocalServer.get();
             }
-            afterLogout.run();
+            thenAfter(local == null ? null : local::stop, afterLogout);
             return null;
         });
     }

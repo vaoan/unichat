@@ -150,7 +150,7 @@ final class VoiceRecording {
                     if (told[0]) return;
                     told[0] = true;
                     Platform.runLater(() -> onError.accept(I18n.t("composer.installingEnhancer")));
-                }, () -> Platform.runLater(() -> onError.accept(I18n.t("composer.voiceNotCleaned"))));
+                }, () -> Platform.runLater(() -> onError.accept(I18n.t("composer.voiceNotCleaned")))).get();
                 r.deleteRaw();
                 box.inTurn(toChat, () -> svc.sendVoice(toChat, improved, reply).exceptionally(err -> {
                     Platform.runLater(() -> onError.accept(I18n.t("composer.voiceSendFailed")));

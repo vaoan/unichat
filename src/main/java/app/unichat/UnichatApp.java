@@ -26,7 +26,6 @@ import app.unichat.ui.MainView;
 import app.unichat.ui.SessionAlerts;
 import app.unichat.ui.desktop.Notifier;
 import app.unichat.ui.Theme;
-import app.unichat.update.UpdateChecker;
 import edu.umd.cs.findbugs.annotations.SuppressFBWarnings;
 import javafx.application.Application;
 import javafx.application.Platform;
@@ -174,7 +173,6 @@ public final class UnichatApp extends Application {
         }
         String snapshot = System.getProperty("unichat.snapshot");
         if (snapshot != null) new SnapshotRun(window.view(), scene, this::quit).start(snapshot);
-        else UpdateChecker.get().start(); // diagnostics never ask GitHub
         // The passkey probe, only when asked for (-Dunichat.passkeyProbe=true or --passkey-probe), never in a snapshot.
         if (snapshot == null) { var _ = app.unichat.cloud.PasskeyProbe.onStart(uri -> Browser.open(uri.toString())); }
     }
@@ -247,13 +245,22 @@ public final class UnichatApp extends Application {
         java.nio.file.Path coreDir = CoreWindow.coreDir();
         if (coreDir == null) return true;
         try {
-            remote = CoreWindow.connect(coreDir);
+            RemoteCore r = CoreWindow.connect(coreDir); // NOPMD: CloseResource, held in remote for as long as the window runs
+            remote = r;
+            r.onLost(() -> Platform.runLater(this::coreLost)); // after start(): the notifier is there by then
             return true;
         } catch (java.io.IOException e) {
             System.err.println("No core to speak to: " + e.getMessage() + ". Start it with --core.");
             Platform.exit();
             return false;
         }
+    }
+
+    /** The core went (killed, crashed): the window can do nothing without it, so it says so and closes. */
+    private void coreLost() {
+        System.err.println("The core this window spoke to stopped.");
+        notifier.coreLost();
+        quit();
     }
 
     /** What the session tells, shown: on the tray, the window and the settings gear. */

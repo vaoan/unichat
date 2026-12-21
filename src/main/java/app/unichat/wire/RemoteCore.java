@@ -47,6 +47,9 @@ public final class RemoteCore implements AutoCloseable {
     /** What the session's chats save, called through the wire. */
     public Saving saving() { return saving; }
 
+    /** Tells {@code r} when the core goes while the window speaks to it (not when the window closes it). */
+    public void onLost(Runnable r) { client.onLost(r); }
+
     /** The window stops speaking to the core: the connection ends, the core goes on. */
     @Override
     public void close() { client.close(); }

@@ -34,7 +34,6 @@ import java.util.concurrent.Executors;
 import java.util.concurrent.BlockingQueue;
 import java.util.concurrent.LinkedBlockingQueue;
 import java.util.concurrent.TimeUnit;
-import java.util.concurrent.TimeoutException;
 import java.util.concurrent.atomic.AtomicLong;
 import java.time.Duration;
 import java.time.Instant;
@@ -54,15 +53,19 @@ public final class WireServer implements AutoCloseable {
 
     /**
      * What a window may cost the core: a call's size in bytes, how many callbacks and handed-out roles it keeps, how
-     * long a call's future is waited for, and how many events wait for a window that reads slowly before it is dropped.
+     * long a call's future is waited for, how many events wait for a window that reads slowly before it is dropped, and
+     * how often a quiet window is pinged (a window gone is only noticed by writing to it).
      */
-    public record Limits(int bodyBytes, int kept, Duration patience, int queued) {
-        /** A megabyte, a thousand, two minutes, 256. */
-        public static final Limits DEFAULT = new Limits(1 << 20, 1000, Duration.ofMinutes(2), 256);
+    public record Limits(int bodyBytes, int kept, Duration patience, int queued, Duration ping) {
+        /** A megabyte, a thousand, an hour (a sign-in waits on the person's phone), 256, fifteen seconds. */
+        public static final Limits DEFAULT = new Limits(1 << 20, 1000, Duration.ofHours(1), 256, Duration.ofSeconds(15));
     }
 
     /** One window reading events: what waits for it; the end mark is an empty line. */
-    private record Listener(BlockingQueue<byte[]> queue) {}
+    private record Listener(BlockingQueue<byte[]> queue, String window) {}
+
+    /** The header a window names itself with on each call ({@code ?window=} for its events). */
+    static final String WINDOW = "X-Unichat-Window";
 
     private static final byte[] END = new byte[0];
     private static final SecureRandom RANDOM = new SecureRandom();
@@ -72,9 +75,9 @@ public final class WireServer implements AutoCloseable {
     private final ExecutorService threads = Executors.newVirtualThreadPerTaskExecutor();
     private final String token;
     private final Map<String, Role> roles = new ConcurrentHashMap<>();
-    private final Map<String, Object> callbacks = new ConcurrentHashMap<>();
-    /** The callback id each "on…" method holds now (role.method), to let the one before go. */
-    private final Map<String, String> placed = new ConcurrentHashMap<>();
+    /** Each object handed out, by identity, and its handle: asked for again, it is the same one. */
+    private final java.util.IdentityHashMap<Object, String> handles = new java.util.IdentityHashMap<>(); // NOPMD: LooseCoupling, Error Prone wants the identity map typed as one
+    private final WindowCallbacks callbacks = new WindowCallbacks();
     private final List<Listener> listeners = new CopyOnWriteArrayList<>();
     private final Map<String, Instant> codes = new ConcurrentHashMap<>();
     private final AtomicLong refs = new AtomicLong();
@@ -136,6 +139,9 @@ public final class WireServer implements AutoCloseable {
     /** How many of a window's callbacks the core may call now. */
     int callbacksHeld() { return callbacks.size(); }
 
+    /** How many roles it handed out (each object once). */
+    long rolesHandedOut() { return refs.get(); }
+
     @Override
     public void close() {
         for (Listener l : listeners) end(l);
@@ -151,7 +157,7 @@ public final class WireServer implements AutoCloseable {
             ObjectNode answer = JSON.createObjectNode();
             try {
                 JsonNode call = JSON.readTree(read);
-                answered(answer, call(call));
+                answered(answer, call(call, WindowCallbacks.window(x.getRequestHeaders().getFirst(WINDOW))));
             } catch (Exception e) {
                 failed(answer, e);
             }
@@ -198,7 +204,7 @@ public final class WireServer implements AutoCloseable {
     /** A call's value and the type it was declared with, the future's waited for. */
     private record Value(@Nullable Object value, Type type) {}
 
-    private Value call(JsonNode call) throws Exception { // NOPMD: SignatureDeclareThrowsException, throws what the role threw
+    private Value call(JsonNode call, String window) throws Exception { // NOPMD: SignatureDeclareThrowsException, throws what the role threw
         Role role = roles.get(call.path("role").asText());
         if (role == null) throw new IllegalArgumentException("No role " + call.path("role").asText());
         String name = call.path("method").asText();
@@ -206,24 +212,21 @@ public final class WireServer implements AutoCloseable {
         Method m = WireMethods.find(role.type(), name, args.size(), call.path("types"));
         Type[] params = m.getGenericParameterTypes();
         @Nullable Object[] values = new Object[params.length];
-        for (int i = 0; i < params.length; i++) values[i] = argument(args.get(i), params[i]);
+        for (int i = 0; i < params.length; i++) values[i] = argument(args.get(i), params[i], window);
         Object out;
         try {
             out = m.invoke(role.impl(), values);
         } catch (InvocationTargetException e) {
             throw unwrap(e.getCause() == null ? e : e.getCause());
         }
-        if (WireMethods.places(m)) replaced(call.path("role").asText() + "." + name, args.path(0).path("callback").asText(null));
+        held(role, m, args, values, window);
         boolean job = out instanceof CompletableFuture<?>;
-        if (WireMethods.lets(name) || job) for (JsonNode a : args) if (a.path("callback").isTextual()) callbacks.remove(a.get("callback").asText());
+        if (WireMethods.lets(name) || job) for (JsonNode a : args) if (a.path("callback").isTextual()) callbacks.forget(window, a.get("callback").asText());
         Type type = m.getGenericReturnType();
         if (out instanceof CompletableFuture<?> f) {
             try {
                 out = f.get(limits.patience().toMillis(), TimeUnit.MILLISECONDS);
-            } catch (TimeoutException late) {
-                f.cancel(true);
-                throw late;
-            } catch (ExecutionException e) {
+            } catch (ExecutionException e) { // a TimeoutException goes as it is: given up on here, the job goes on in the core
                 throw unwrap(e.getCause() == null ? e : e.getCause()); // NOPMD: PreserveStackTrace, the cause is what's thrown, with its own
             }
             type = type instanceof ParameterizedType p ? p.getActualTypeArguments()[0] : Object.class;
@@ -231,29 +234,55 @@ public final class WireServer implements AutoCloseable {
         return new Value(out, type);
     }
 
-    /** The callback id {@code key} holds now is {@code now}: the one before it, if another, is let go. */
-    private void replaced(String key, @Nullable String now) {
-        String before = now == null ? placed.remove(key) : placed.put(key, now);
-        if (before != null && !before.equals(now)) callbacks.remove(before);
+    /**
+     * What the window registered with this call, and how to undo it should the window go: an "add…" by its
+     * "remove…", an "on…" by null in its place.
+     */
+    private void held(Role role, Method m, JsonNode args, @Nullable Object[] values, String window) {
+        if (WireMethods.places(m)) {
+            String now = args.path(0).path("callback").asText(null);
+            callbacks.replaced(window, m.getDeclaringClass().getName() + "." + m.getName(), now);
+            if (now != null) callbacks.undo(window, now, () -> invoke(m, role.impl(), new @Nullable Object[] {null}));
+            return;
+        }
+        Method remover = WireMethods.remover(role.type(), m);
+        if (remover == null) return;
+        for (JsonNode a : args) {
+            if (a.path("callback").isTextual()) callbacks.undo(window, a.get("callback").asText(), () -> invoke(remover, role.impl(), values));
+        }
     }
 
-    private @Nullable Object argument(@Nullable JsonNode node, Type type) {
+    private static void invoke(Method m, Object on, @Nullable Object[] values) {
+        try {
+            m.invoke(on, values);
+        } catch (ReflectiveOperationException e) {
+            throw new IllegalStateException("Couldn't call " + m.getName(), e);
+        }
+    }
+
+    private @Nullable Object argument(@Nullable JsonNode node, Type type, String window) {
         if (node == null || node.isNull()) return null;
         Class<?> raw = WireMethods.raw(type);
+        if (WireJson.staysThere(raw) && node.isObject() && node.size() == 1 && node.path("ref").isTextual()) {
+            Role given = roles.get(node.get("ref").asText()); // one of this core's roles, given back: itself
+            if (given == null || !raw.isInstance(given.impl())) throw new IllegalArgumentException("No such " + raw.getSimpleName() + " here");
+            return given.impl();
+        }
         if (WireJson.staysThere(raw)) {
+            WireMethods.callable(raw);
             // Only ever a callback: an object the JSON describes would be one the core then calls.
             if (!node.isObject() || node.size() != 1 || !node.path("callback").isTextual()) {
                 throw new IllegalArgumentException("A " + raw.getSimpleName() + " is passed as {\"callback\": id}");
             }
             String id = node.get("callback").asText();
-            if (!callbacks.containsKey(id) && callbacks.size() >= limits.kept()) throw new IllegalStateException("Too many callbacks");
-            return callbacks.computeIfAbsent(id, k -> callback(k, raw));
+            if (!callbacks.has(window, id) && callbacks.size() >= limits.kept()) throw new IllegalStateException("Too many callbacks");
+            return callbacks.get(window, id, () -> callback(id, raw, window));
         }
         return JSON.convertValue(node, JSON.getTypeFactory().constructType(type));
     }
 
     /** What the core calls in place of the window's callback: each call goes out as an event. */
-    private Object callback(String id, Class<?> type) {
+    private Object callback(String id, Class<?> type, String window) {
         return Proxy.newProxyInstance(type.getClassLoader(), new Class<?>[] {type}, (proxy, m, args) -> { // NOPMD: UseProperClassLoader, where its interface is
             switch (m.getName()) {
                 case "equals" -> { return args != null && proxy == args[0]; }
@@ -265,9 +294,22 @@ public final class WireServer implements AutoCloseable {
             ArrayNode list = event.putArray("args");
             Type[] params = m.getGenericParameterTypes();
             for (int i = 0; args != null && i < args.length; i++) list.add(WireMethods.tree(JSON, args[i], params[i]));
-            publish(event);
+            publish(event, window);
             return WireMethods.zero(m.getReturnType());
         });
+    }
+
+    /** {@code value}'s handle: the one it got before, else a new one within {@link Limits#kept}. */
+    private String handOut(Class<?> type, Object value) {
+        synchronized (handles) {
+            String known = handles.get(value);
+            if (known != null) return known;
+            if (refs.get() >= limits.kept()) throw new IllegalStateException("Too many roles handed out");
+            String ref = "r" + refs.incrementAndGet();
+            roles.put(ref, new Role(type, value));
+            handles.put(value, ref);
+            return ref;
+        }
     }
 
     private void answered(ObjectNode answer, Value v) throws IOException {
@@ -275,10 +317,7 @@ public final class WireServer implements AutoCloseable {
         Object value = v.value();
         Class<?> raw = WireMethods.raw(v.type());
         if (value != null && WireJson.staysThere(raw)) {
-            if (refs.get() >= limits.kept()) throw new IllegalStateException("Too many roles handed out");
-            String ref = "r" + refs.incrementAndGet();
-            roles.put(ref, new Role(raw, value));
-            answer.put("ref", ref);
+            answer.put("ref", handOut(raw, value));
         } else {
             answer.set("value", WireMethods.tree(JSON, value, v.type()));
         }
@@ -306,12 +345,14 @@ public final class WireServer implements AutoCloseable {
         x.sendResponseHeaders(200, 0);
         // This thread writes for this window alone: the core only queues (publish), so a window that reads slowly or
         // never holds up nobody else, and is dropped when its queue is full.
-        Listener me = new Listener(new LinkedBlockingQueue<>(limits.queued()));
+        String window = WindowCallbacks.window(WireMethods.query(x.getRequestURI(), "window"));
+        Listener me = new Listener(new LinkedBlockingQueue<>(limits.queued()), window);
         listeners.add(me);
         try (x; OutputStream out = x.getResponseBody()) {
             out.write(": ready\n\n".getBytes(StandardCharsets.UTF_8));
             out.flush();
-            for (byte[] line = me.queue().take(); line != END; line = me.queue().take()) {
+            // A window gone is only noticed by writing to it: a quiet one is pinged.
+            for (byte[] line = next(me); line != END; line = next(me)) {
                 out.write(line);
                 out.flush();
             }
@@ -319,12 +360,23 @@ public final class WireServer implements AutoCloseable {
             // the window went, or the server closes
         } finally {
             listeners.remove(me);
+            if (listeners.stream().noneMatch(l -> l.window().equals(window))) callbacks.gone(window);
         }
     }
 
-    private void publish(ObjectNode event) throws IOException {
+    private static final byte[] PING = ": ping\n\n".getBytes(StandardCharsets.UTF_8);
+
+    /** What the listener's writer sends next: an event, the end mark, or a ping after {@link Limits#ping} of quiet. */
+    private byte[] next(Listener l) throws InterruptedException {
+        byte[] line = l.queue().poll(limits.ping().toMillis(), TimeUnit.MILLISECONDS);
+        return line == null ? PING : line;
+    }
+
+    /** Tells {@code window} the event: its callbacks are its own. */
+    private void publish(ObjectNode event, String window) throws IOException {
         byte[] line = ("data: " + JSON.writeValueAsString(event) + "\n\n").getBytes(StandardCharsets.UTF_8);
         for (Listener l : List.copyOf(listeners)) {
+            if (!l.window().equals(window)) continue;
             if (!l.queue().offer(line)) { // too far behind: dropped, told to end once its writer gets there
                 listeners.remove(l);
                 end(l);

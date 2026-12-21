@@ -37,7 +37,7 @@ final class CoreMain {
     static int run(PrintStream console) throws IOException, InterruptedException {
         CoreLink.forget(Settings.dataDir()); // left by a core that died: this one holds the folder now
         CoreWiring.useTheRealCore();
-        I18n.use(Settings.get().language()); // what the core says (toasts, notices) in the language chosen
+        var _ = followLanguage(Settings.get()); // what the core says (toasts, notices) in the language chosen, as it changes
         ChatService svc = SessionCore.restore();
         if (svc == null) {
             console.println("No session to run: sign in with Unichat's window first.");
@@ -62,7 +62,17 @@ final class CoreMain {
         return 0;
     }
 
-    /** Signed out: the core alone ends, on a thread of its own so the call that signed out gets its answer first. */
+    /** Speaks the language {@code s} holds, now and whenever it changes (chosen in a window, alone or not): the listener. */
+    static java.util.function.Consumer<@org.jspecify.annotations.Nullable String> followLanguage(Settings s) {
+        I18n.use(s.language());
+        java.util.function.Consumer<@org.jspecify.annotations.Nullable String> l = k -> {
+            if (k == null || "ui.language".equals(k)) I18n.use(s.language());
+        };
+        s.addListener(l);
+        return l;
+    }
+
+        /** Signed out: the core alone ends, on a thread of its own so the call that signed out gets its answer first. */
     private static void endSignedOut() {
         Thread.ofPlatform().name("core-signed-out").start(CoreMain::exit);
     }

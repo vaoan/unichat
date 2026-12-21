@@ -25,13 +25,18 @@ public final class Launcher {
         start.waitForThePrevious(); // started again by Recovery: the run before must be gone first
         // Tests and snapshot runs keep their output on the console only, and never start again by themselves.
         if (System.getProperty("unichat.snapshot") == null) {
-            // Opened again while it runs (Windows, with the first in the tray): the first shows its window and this one
-            // ends. macOS already brings the running app forward, and is left as it was.
-            if (!app.unichat.support.Os.mac() && !OneInstance.first(app.unichat.settings.Settings.dataDir())) return;
+            // Opened again while it runs (Windows, with the first in the tray), or beside a core alone: the first shows
+            // its window and this one ends.
+            if (secondOn(app.unichat.settings.Settings.dataDir())) return;
             AppLog.install();
             Recovery.install(start);
         }
         UnichatApp.main(start.args());
+    }
+
+    /** Whether another Unichat holds {@code dir}: this one ends, and that one was asked to show its window. */
+    static boolean secondOn(java.nio.file.Path dir) {
+        return !OneInstance.first(dir); // macOS too: a core alone beside the app ran the session twice
     }
 
     /** The core alone ({@code --core}): one per data folder, its output in the log, said ready on the console. */

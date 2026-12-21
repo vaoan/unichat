@@ -21,7 +21,6 @@ import java.util.List;
 import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.CopyOnWriteArrayList;
 import java.util.concurrent.atomic.AtomicInteger;
-import java.util.function.Consumer;
 import javax.imageio.ImageIO;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
@@ -110,7 +109,9 @@ class CloakBarUiTest {
         @Override public Protection status() { return status; }
         @Override public void addListener(Runnable l) { listeners.add(l); }
         @Override public void removeListener(Runnable l) { listeners.remove(l); }
-        @Override public boolean start(Path in, Path out, ProtectionLevel level, Consumer<Path> onDone) { return false; }
+        @Override public java.util.concurrent.CompletableFuture<@org.jspecify.annotations.Nullable Path> start(Path in, Path out, ProtectionLevel level) {
+            return java.util.concurrent.CompletableFuture.completedFuture(null);
+        }
         @Override public void cancel() { cancelled.incrementAndGet(); }
         @Override public void dismiss() { /* nothing finished */ }
         @Override public boolean canInstall() { return true; }

@@ -1,7 +1,9 @@
 package app.unichat.api;
 
 import java.nio.file.Path;
-import java.util.function.Consumer;
+import java.util.concurrent.CompletableFuture;
+
+import org.jspecify.annotations.Nullable;
 
 /** Protecting a picture from AI training before sending it: one at a time for the whole app. */
 public interface ImageProtection {
@@ -10,7 +12,9 @@ public interface ImageProtection {
         @Override public Protection status() { return Protection.IDLE; }
         @Override public void addListener(Runnable l) { /* never changes */ }
         @Override public void removeListener(Runnable l) { /* never changes */ }
-        @Override public boolean start(Path in, Path out, ProtectionLevel level, Consumer<Path> onDone) { return false; }
+        @Override public CompletableFuture<@Nullable Path> start(Path in, Path out, ProtectionLevel level) {
+            return CompletableFuture.completedFuture(null);
+        }
         @Override public void cancel() { /* nothing going */ }
         @Override public void dismiss() { /* nothing shown */ }
         @Override public boolean canInstall() { return false; }
@@ -26,10 +30,10 @@ public interface ImageProtection {
     void removeListener(Runnable l);
 
     /**
-     * Starts protecting {@code in} into {@code out}; false, doing nothing, while another is going.
-     * @param onDone gets {@code out} once it's written, on the core's thread
+     * Starts protecting {@code in} into {@code out}: {@code out} once it's written; null, at once, while another is
+     * going, and null when it's cancelled or fails ({@link #status()} says why). It always ends: whoever waits lets go.
      */
-    boolean start(Path in, Path out, ProtectionLevel level, Consumer<Path> onDone);
+    CompletableFuture<@Nullable Path> start(Path in, Path out, ProtectionLevel level);
 
     /** Stops what's going; the bar then goes away. */
     void cancel();

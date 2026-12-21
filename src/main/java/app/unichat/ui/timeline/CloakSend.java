@@ -111,9 +111,13 @@ public final class CloakSend {
         File f = fc.showOpenDialog(w);
         if (f == null) return;
         Path out = output(f.toPath());
-        boolean started = Core.protection().start(f.toPath(), out, level, done ->
-                UploadQueue.of(svc).addAll(List.of(new UploadQueue.Upload(chatId, done, null, SendAs.DOCUMENT))));
-        if (!started) toast.accept(I18n.t("cloak.busy"));
+        if (Core.protection().status().busy()) {
+            toast.accept(I18n.t("cloak.busy"));
+            return;
+        }
+        var _ = Core.protection().start(f.toPath(), out, level).thenAccept(done -> { // null: cancelled or failed, the bar says so
+            if (done != null) UploadQueue.of(svc).addAll(List.of(new UploadQueue.Upload(chatId, done, null, SendAs.DOCUMENT)));
+        });
     }
 
     /** With the photos made for sending (deleted after a day), under the picture's own name as a PNG. */

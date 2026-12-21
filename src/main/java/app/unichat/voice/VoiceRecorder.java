@@ -1,5 +1,6 @@
 package app.unichat.voice;
 
+import java.util.concurrent.CompletableFuture;
 import java.util.function.DoubleConsumer;
 
 import app.unichat.api.Recording;
@@ -121,7 +122,12 @@ public final class VoiceRecorder implements Recording {
     }
 
     @Override
-    public VoiceNote improve(VoiceNote note, DoubleConsumer installing, Runnable failed) throws InterruptedException {
-        return VoiceEnhancer.improve(note, raw(), rate(), installing, failed);
+    public CompletableFuture<VoiceNote> improve(VoiceNote note, DoubleConsumer installing, Runnable failed) {
+        try {
+            return CompletableFuture.completedFuture(VoiceEnhancer.improve(note, raw(), rate(), installing, failed));
+        } catch (InterruptedException e) {
+            Thread.currentThread().interrupt();
+            return CompletableFuture.failedFuture(e);
+        }
     }
 }

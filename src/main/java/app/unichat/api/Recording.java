@@ -3,6 +3,7 @@ package app.unichat.api;
 import app.unichat.model.VoiceNote;
 
 import java.io.IOException;
+import java.util.concurrent.CompletableFuture;
 import java.util.function.DoubleConsumer;
 
 /** A voice note being recorded from the microphone: started once, then sent ({@link #stop}) or thrown away. */
@@ -25,9 +26,9 @@ public interface Recording {
 
     /**
      * {@code note} cleaned of noise when that's on; {@code installing} hears the cleaner's download, {@code failed} that
-     * it couldn't, and the note goes as it was.
+     * it couldn't, and the note goes as it was. A future, so the two are let go when it ends.
      */
-    VoiceNote improve(VoiceNote note, DoubleConsumer installing, Runnable failed) throws InterruptedException;
+    CompletableFuture<VoiceNote> improve(VoiceNote note, DoubleConsumer installing, Runnable failed);
 
     /** The uncompressed copy kept for {@link #improve}, once it's no longer needed. */
     void deleteRaw() throws IOException;

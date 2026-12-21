@@ -467,7 +467,7 @@ public final class MessageMedia {
 
     public void transcribe(Message m) {
         String url = Objects.requireNonNull(m.mediaUrl(), "transcribing is offered only for audio with its address (MessageActions)");
-        Core.transcription().request(url, () -> svc.media(url, 0, 0));
+        Core.transcription().request(url);
     }
 
     /** The player inside the message; music and such keep their name, a voice note needs none. */

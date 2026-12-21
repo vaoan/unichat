@@ -21,7 +21,7 @@ import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.CopyOnWriteArrayList;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
-import java.util.function.Supplier;
+import java.util.function.Function;
 import org.jspecify.annotations.Nullable;
 
 /**
@@ -29,6 +29,10 @@ import org.jspecify.annotations.Nullable;
  * note is transcribed once. One at a time (Whisper uses several cores). Listeners run on the worker thread.
  */
 public final class Transcripts implements Transcription {
+    /** Downloads a note's audio: none until a session says where ({@link #audioFrom}). */
+    private volatile Function<String, CompletableFuture<Path>> audio =
+            url -> CompletableFuture.failedFuture(new IllegalStateException("No session to download the note from"));
+
 
     @FunctionalInterface
     public interface Engine {
@@ -80,14 +84,20 @@ public final class Transcripts implements Transcription {
      * that failed isn't tried again here; the transcribe button and a draft still can.
      */
     @Override
-    public void requestAhead(String mediaUrl, Supplier<CompletableFuture<Path>> audio) {
+    public void requestAhead(String mediaUrl) {
         if (state(mediaUrl) instanceof Transcript.Failed) return;
-        request(mediaUrl, audio);
+        request(mediaUrl);
     }
 
-    /** Starts transcribing unless it's done or under way; {@code audio} downloads the file when its turn comes. */
+    /** Where a note's audio comes from: the session's service ({@code SessionCore}); none before a session starts. */
+    public void audioFrom(Function<String, CompletableFuture<Path>> download) { audio = download; }
+
+    /** The note's audio, from where {@link #audioFrom} says. */
+    public CompletableFuture<Path> download(String mediaUrl) { return audio.apply(mediaUrl); }
+
+    /** Starts transcribing unless it's done or under way; {@link #audioFrom} downloads the note when its turn comes. */
     @Override
-    public void request(String mediaUrl, Supplier<CompletableFuture<Path>> audio) {
+    public void request(String mediaUrl) {
         state(mediaUrl); // what's on disk counts as done
         Transcript queued = new Transcript.Working(I18n.t("stt.queued"));
         // Checked and claimed in one step: asked from two threads at once, both saw nothing and both transcribed it.
@@ -96,7 +106,7 @@ public final class Transcripts implements Transcription {
         worker.execute(() -> {
             try {
                 set(mediaUrl, new Transcript.Working(I18n.t("stt.downloadingAudio")));
-                Path p = audio.get().get();
+                Path p = download(mediaUrl).get();
                 String text = engine.transcribe(p, what -> set(mediaUrl, new Transcript.Working(what)));
                 Files.createDirectories(dir);
                 Files.writeString(file(mediaUrl), text, StandardCharsets.UTF_8);
@@ -112,7 +122,7 @@ public final class Transcripts implements Transcription {
      * {@code timeout} (it carries on, and the next ask finds it).
      */
     @Override
-    public @Nullable String await(String mediaUrl, Supplier<CompletableFuture<Path>> audio, java.time.Duration timeout) throws InterruptedException {
+    public @Nullable String await(String mediaUrl, java.time.Duration timeout) throws InterruptedException {
         CompletableFuture<@Nullable String> text = new CompletableFuture<>();
         Runnable check = () -> {
             Transcript s = state(mediaUrl);
@@ -123,7 +133,7 @@ public final class Transcripts implements Transcription {
         try {
             Transcript before = state(mediaUrl);
             if (before instanceof Transcript.Done d) return d.text();
-            request(mediaUrl, audio);
+            request(mediaUrl);
             check.run();
             return text.get(timeout.toMillis(), java.util.concurrent.TimeUnit.MILLISECONDS);
         } catch (java.util.concurrent.ExecutionException | java.util.concurrent.TimeoutException e) {

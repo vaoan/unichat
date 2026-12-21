@@ -14,6 +14,7 @@ import java.util.Map;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertThrows;
+import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 /** Only the token's holder on this computer calls the core: not another site through the browser, not another class through the JSON. */
@@ -125,7 +126,11 @@ class WireGuardTest {
         Loud role = new Loud() {
             @Override public void add(Hearing h) { told.add(h); }
             @Override public void shout(String what) { for (Hearing h : told) h.heard(what); }
-            @Override public Hearing hearing() { return w -> { }; }
+            @Override public Hearing hearing() { // a new one each time: the same one is one handle
+                return new Hearing() {
+                    @Override public void heard(String what) { /* nobody */ }
+                };
+            }
         };
         return WireServer.start(Map.of("loud", new WireServer.Role(Loud.class, role)), 0, limits);
     }
@@ -155,7 +160,7 @@ class WireGuardTest {
     @Test
     void aWindowThatStopsReadingNeverHoldsTheCoreUp() throws Exception {
         java.util.List<Hearing> told = new java.util.concurrent.CopyOnWriteArrayList<>();
-        try (WireServer s = loud(told, new WireServer.Limits(1 << 20, 1000, java.time.Duration.ofMinutes(1), 10));
+        try (WireServer s = loud(told, new WireServer.Limits(1 << 20, 1000, java.time.Duration.ofMinutes(1), 10, java.time.Duration.ofMinutes(1)));
              Socket stuck = plain(InetAddress.getLoopbackAddress(), s.address().getPort())) {
             stuck.getOutputStream().write(("GET /events HTTP/1.1\r\nHost: 127.0.0.1:" + s.address().getPort() + "\r\nAuthorization: Bearer "
                     + s.token() + "\r\n\r\n").getBytes(StandardCharsets.US_ASCII));
@@ -170,14 +175,14 @@ class WireGuardTest {
     @Test
     void whatItKeepsForAWindowHasALimit() throws IOException {
         java.util.List<Hearing> told = new java.util.concurrent.CopyOnWriteArrayList<>();
-        try (WireServer s = loud(told, new WireServer.Limits(1 << 20, 3, java.time.Duration.ofMinutes(1), 10))) {
+        try (WireServer s = loud(told, new WireServer.Limits(1 << 20, 3, java.time.Duration.ofMinutes(1), 10, java.time.Duration.ofMinutes(1)))) {
             for (int i = 0; i < 3; i++) {
                 assertTrue(post(s, "{\"role\":\"loud\",\"method\":\"add\",\"args\":[{\"callback\":\"c" + i + "\"}]}").contains("\"ok\":true"));
             }
             assertTrue(post(s, "{\"role\":\"loud\",\"method\":\"add\",\"args\":[{\"callback\":\"c9\"}]}").contains("\"ok\":false"), "callbacks");
             assertEquals(3, told.size());
         }
-        try (WireServer s = loud(told, new WireServer.Limits(1 << 20, 3, java.time.Duration.ofMinutes(1), 10))) {
+        try (WireServer s = loud(told, new WireServer.Limits(1 << 20, 3, java.time.Duration.ofMinutes(1), 10, java.time.Duration.ofMinutes(1)))) {
             for (int i = 0; i < 3; i++) assertTrue(post(s, "{\"role\":\"loud\",\"method\":\"hearing\",\"args\":[]}").contains("\"ref\""));
             assertTrue(post(s, "{\"role\":\"loud\",\"method\":\"hearing\",\"args\":[]}").contains("\"ok\":false"), "roles handed out");
         }
@@ -185,17 +190,35 @@ class WireGuardTest {
 
     @Test
     void aCallTooBigIsRefusedUnread() throws IOException {
-        try (WireServer s = loud(new java.util.ArrayList<>(), new WireServer.Limits(1024, 1000, java.time.Duration.ofMinutes(1), 10))) {
+        try (WireServer s = loud(new java.util.ArrayList<>(), new WireServer.Limits(1024, 1000, java.time.Duration.ofMinutes(1), 10, java.time.Duration.ofMinutes(1)))) {
             String r = post(s, "{\"role\":\"loud\",\"method\":\"shout\",\"args\":[\"" + "x".repeat(4096) + "\"]}");
             assertTrue(r.startsWith("HTTP/1.1 413"), r);
         }
+    }
+
+    /** A job waited for too long is given up on, not stopped: a sign-in waiting on the person goes on in the core. */
+    @Test
+    void aJobGivenUpOnGoesOn() throws IOException {
+        java.util.concurrent.CompletableFuture<String> job = new java.util.concurrent.CompletableFuture<>();
+        Slow slow = () -> job;
+        try (WireServer s = WireServer.start(Map.of("slow", new WireServer.Role(Slow.class, slow)), 0,
+                new WireServer.Limits(1 << 20, 1000, java.time.Duration.ofMillis(200), 10, java.time.Duration.ofMinutes(1)))) {
+            assertTrue(post(s, "{\"role\":\"slow\",\"method\":\"never\",\"args\":[]}").contains("TimeoutException"));
+            assertFalse(job.isDone(), "the job itself goes on");
+        }
+    }
+
+    /** A sign-in with a code from the phone, a big download: the window waits for them as long as a person might. */
+    @Test
+    void aWindowWaitsForAJobAsLongAsAPersonMight() {
+        assertTrue(WireServer.Limits.DEFAULT.patience().compareTo(java.time.Duration.ofMinutes(30)) >= 0);
     }
 
     @Test
     void aFutureThatNeverEndsIsGivenUpOn() throws IOException {
         Slow slow = java.util.concurrent.CompletableFuture::new;
         try (WireServer s = WireServer.start(Map.of("slow", new WireServer.Role(Slow.class, slow)), 0,
-                new WireServer.Limits(1 << 20, 1000, java.time.Duration.ofMillis(200), 10))) {
+                new WireServer.Limits(1 << 20, 1000, java.time.Duration.ofMillis(200), 10, java.time.Duration.ofMinutes(1)))) {
             String r = post(s, "{\"role\":\"slow\",\"method\":\"never\",\"args\":[]}");
             assertTrue(r.contains("TimeoutException"), r);
         }

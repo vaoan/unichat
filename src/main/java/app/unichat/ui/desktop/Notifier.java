@@ -391,6 +391,11 @@ public final class Notifier {
                 : TrayIcon.MessageType.WARNING);
     }
 
+    /** The core this window spoke to stopped: the window closes, and says why. Any thread. */
+    public void coreLost() {
+        system("", I18n.t("notifier.coreLost.title"), I18n.t("notifier.coreLost.body"), TrayIcon.MessageType.ERROR);
+    }
+
     /** What needs the person (a failure, a PIN to type) is always told; a sign-in only with notices on; one under way never. */
     static boolean tellsSharedSignIn(app.unichat.service.SignInOutcome.State state, boolean notificationsOn) {
         return switch (state) {
