@@ -139,7 +139,7 @@ public final class WireServer implements AutoCloseable {
     @Override
     public void close() {
         for (Listener l : listeners) end(l);
-        http.stop(0);
+        http.stop(1); // a call being answered gets its answer (signing out, which ends a core alone): a second at most
         threads.shutdownNow();
     }
 

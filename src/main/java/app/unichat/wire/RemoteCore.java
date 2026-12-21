@@ -3,6 +3,7 @@ package app.unichat.wire;
 import app.unichat.api.Core;
 import app.unichat.service.ChatService;
 import app.unichat.service.Saving;
+import app.unichat.service.Session;
 
 import java.lang.reflect.Method;
 
@@ -10,13 +11,17 @@ import java.lang.reflect.Method;
  * A window's side of {@link CoreRoles#full}: every role of {@link Core} set to the core's, called through the wire, and
  * the session's service and what it saves as the window holds them.
  */
-public final class RemoteCore {
+public final class RemoteCore implements AutoCloseable {
     private final ChatService chat;
     private final Saving saving;
+    private final Session session;
+    private final WireClient client;
 
-    private RemoteCore(ChatService chat, Saving saving) {
+    private RemoteCore(WireClient client, ChatService chat, Saving saving, Session session) {
+        this.client = client;
         this.chat = chat;
         this.saving = saving;
+        this.session = session;
     }
 
     /** Sets {@link Core}'s roles to the core's behind {@code client}, and gives the session's service and saving. */
@@ -28,7 +33,12 @@ public final class RemoteCore {
                 throw new IllegalStateException("Core.use(" + getter.getReturnType().getSimpleName() + ")", e);
             }
         }
-        return new RemoteCore(client.role(CoreRoles.CHAT, ChatService.class), client.role(CoreRoles.SAVING, Saving.class));
+        RemoteCore core = new RemoteCore(client, client.role(CoreRoles.CHAT, ChatService.class), client.role(CoreRoles.SAVING, Saving.class),
+                client.role(CoreRoles.SESSION, Session.class));
+        // What the window's service saves is the core's, through the wire; any other service's as before.
+        java.util.function.Function<ChatService, Saving> before = app.unichat.service.Savings.current();
+        app.unichat.service.Savings.use(s -> s == core.chat ? core.saving : before.apply(s));
+        return core;
     }
 
     /** The session's service, called through the wire. */
@@ -36,4 +46,11 @@ public final class RemoteCore {
 
     /** What the session's chats save, called through the wire. */
     public Saving saving() { return saving; }
+
+    /** The window stops speaking to the core: the connection ends, the core goes on. */
+    @Override
+    public void close() { client.close(); }
+
+    /** The session as the core runs it, called through the wire (served by {@link CoreRoles#full(ChatService, Session)}). */
+    public Session session() { return session; }
 }

@@ -2,7 +2,6 @@ package app.unichat.settings;
 
 import app.unichat.api.Preferences;
 import app.unichat.support.BackgroundWriter;
-import app.unichat.support.Os;
 import app.unichat.support.SafeFile;
 import edu.umd.cs.findbugs.annotations.SuppressFBWarnings;
 import org.jspecify.annotations.Nullable;
@@ -92,18 +91,7 @@ public final class Settings implements Preferences {
 
     public static Settings get() { return INSTANCE; } // lgtm[java/unsynchronized-getter] the one instance, a final field: not the getter of set(key, value)
 
-    public static Path dataDir() {
-        String override = System.getProperty("unichat.dataDir");
-        if (override != null) return Path.of(override);
-        String home = System.getProperty("user.home");
-        if (Os.windows()) {
-            String appData = System.getenv("APPDATA");
-            return Path.of(appData != null ? appData : home, "Unichat");
-        }
-        if (Os.mac()) return Path.of(home, "Library", "Application Support", "Unichat");
-        String xdg = System.getenv("XDG_CONFIG_HOME");
-        return Path.of(xdg != null ? xdg : home + "/.config", "unichat");
-    }
+    public static Path dataDir() { return app.unichat.support.DataDir.of(); }
 
     @Override
     public Path dir() { return dir; }

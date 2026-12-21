@@ -1,8 +1,6 @@
 package app.unichat;
 
 import app.unichat.service.ChatService;
-import app.unichat.service.Saving;
-import app.unichat.service.Savings;
 import app.unichat.service.WindowSide;
 import app.unichat.wire.CoreRoles;
 import app.unichat.wire.RemoteCore;
@@ -17,7 +15,6 @@ import java.io.UncheckedIOException;
 import java.lang.reflect.Proxy;
 import java.util.List;
 import java.util.concurrent.CopyOnWriteArrayList;
-import java.util.function.Function;
 import java.util.function.UnaryOperator;
 
 /**
@@ -60,9 +57,7 @@ public final class OverTheWire implements BeforeEachCallback, AfterEachCallback 
         try {
             WireServer server = WireServer.start(CoreRoles.full(svc)); // NOPMD: CloseResource, held in HELD and closed after each test
             WireClient client = WireClient.connect(server.address(), server.token()); // NOPMD: CloseResource, held in HELD and closed after each test
-            RemoteCore core = RemoteCore.use(client);
-            Function<ChatService, Saving> before = Savings.current();
-            Savings.use(s -> s == core.chat() ? core.saving() : before.apply(s));
+            RemoteCore core = RemoteCore.use(client); // NOPMD: CloseResource, its client is held in HELD and closed after each test
             HELD.add(new Held(svc, core.chat(), server, client));
             return core.chat();
         } catch (IOException e) {

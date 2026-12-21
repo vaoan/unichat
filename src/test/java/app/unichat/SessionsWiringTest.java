@@ -26,8 +26,8 @@ class SessionsWiringTest {
         MockChatService demo = new MockChatService();
         BridgeDemo bridges = new BridgeDemo();
         try {
-            UnichatApp.signInFrom(demo, o -> { }).accept(List.of(IG, SLACK)); // the demo signs nothing in, and nothing breaks
-            UnichatApp.signInFrom(bridges, o -> { }).accept(List.of(IG, SLACK));
+            SessionCore.signInFrom(demo, o -> { }).accept(List.of(IG, SLACK)); // the demo signs nothing in, and nothing breaks
+            SessionCore.signInFrom(bridges, o -> { }).accept(List.of(IG, SLACK));
             assertEquals(List.of(IG, SLACK), bridges.asked.stream().flatMap(List::stream).toList());
             assertEquals(List.of(java.util.Set.of(IG.key(), SLACK.key())), bridges.vaultCarried, "every key it carries, told once before them");
         } finally {
@@ -42,7 +42,7 @@ class SessionsWiringTest {
         try {
             bridges.answer = List.of(new SignInOutcome(Network.INSTAGRAM, "4242", SignInOutcome.State.SIGNED_IN, null));
             List<SignInOutcome> told = new CopyOnWriteArrayList<>();
-            UnichatApp.signInFrom(bridges, told::add).accept(List.of(IG));
+            SessionCore.signInFrom(bridges, told::add).accept(List.of(IG));
             assertEquals(bridges.answer, told);
         } finally {
             bridges.stop();
@@ -57,7 +57,7 @@ class SessionsWiringTest {
                     new SignInOutcome(Network.X, "99", SignInOutcome.State.NEEDS_PIN, null));
             List<String> toasts = new CopyOnWriteArrayList<>();
             List<String> notices = new CopyOnWriteArrayList<>();
-            UnichatApp.signInFrom(bridges, new SignInTold(toasts::add, (title, body, state) -> notices.add(state + " " + title + " | " + body)))
+            SessionCore.signInFrom(bridges, new SignInTold(toasts::add, (title, body, state) -> notices.add(state + " " + title + " | " + body)))
                     .accept(List.of(IG));
             assertEquals(List.of("Instagram · Ana: Sesión iniciada desde la bóveda", "X · 99: Falta tu PIN de X Chat para terminar"), toasts);
             assertEquals(List.of("SIGNED_IN Sesión iniciada desde la bóveda | Instagram · Ana",

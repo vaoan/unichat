@@ -60,6 +60,21 @@ final class OneInstance implements AutoCloseable {
         if (mine != null) mine.onShow(show);
     }
 
+    /** Whether a Unichat holds {@code dir} now; it asks nothing of that one (no {@link #SHOW} left). */
+    static boolean held(Path dir) {
+        Path lock = dir.resolve(LOCK);
+        if (!Files.exists(lock)) return false;
+        try (FileChannel channel = FileChannel.open(lock, StandardOpenOption.WRITE)) {
+            try (java.nio.channels.FileLock probe = channel.tryLock()) {
+                return probe == null; // taken here: nobody held it, and it goes with the try
+            }
+        } catch (OverlappingFileLockException heldByThisProcess) {
+            return true;
+        } catch (IOException e) {
+            return false; // a lock that can't be read holds nothing
+        }
+    }
+
     /** The claim on {@code dir}, or null when another Unichat holds it: {@code show.request} was left for that one. */
     static @Nullable OneInstance claim(Path dir) throws IOException {
         Files.createDirectories(dir);

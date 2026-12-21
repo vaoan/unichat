@@ -1,15 +1,13 @@
 package app.unichat;
 
-import app.unichat.matrix.MatrixLogin;
-import app.unichat.matrix.BridgeProvisioner;
-import app.unichat.matrix.MatrixChatService;
 import app.unichat.model.Network;
-import app.unichat.bridge.BridgeStates;
 import app.unichat.server.LocalServer;
 import app.unichat.server.LogFiles;
+import app.unichat.api.CloudSync;
 import app.unichat.service.ChatService;
-import app.unichat.service.MockChatService;
-import app.unichat.service.PreferencesFile;
+import app.unichat.wire.RemoteCore;
+import app.unichat.service.Session;
+import app.unichat.service.SignInOutcome;
 import app.unichat.settings.Settings;
 import app.unichat.support.I18n;
 import app.unichat.support.Os;
@@ -54,8 +52,10 @@ public final class UnichatApp extends Application {
     private AwayRelease window;
     /** The session's notifications and unread count, with the window's view or without it; null on the login screen. */
     private @Nullable SessionAlerts alerts;
-    /** The person's own storage, kept up to date while a real session runs; null in the demo. */
-    private app.unichat.cloud.@Nullable Cloud cloud;
+    /** The core running as its own program, when this is a window alone ({@code --window}); null: the core runs here. */
+    private @Nullable RemoteCore remote;
+    /** The session as the core runs it; null on the login screen. */
+    private @Nullable Session session;
     /** The page in the browser asked for with --web-front, while a session runs. */
     private app.unichat.wire.@Nullable WireServer webFront;
 
@@ -76,12 +76,13 @@ public final class UnichatApp extends Application {
     public void start(Stage primary) {
         stage = primary;
         CoreWiring.useTheRealCore(); // the core's roles, before any window asks for them
+        if (!speakToTheCoreElsewhere()) return;
         Recovery.watchUi(); // a window that stops answering starts Unichat again
         // A full disk stops messages with no other sign. Not for a snapshot: the screen it shows mustn't hang on this disk.
         if (System.getProperty("unichat.snapshot") == null) app.unichat.support.Storage.SHARED.watch(Settings.dataDir());
         Thread.ofVirtual().name("anim-sweep").start(app.unichat.codec.AnimDump::sweep); // what a restart mid-decode left
         // -Dunichat.language (tests, snapshots) wins over what was chosen in Ajustes.
-        I18n.use(System.getProperty("unichat.language", Settings.get().language()));
+        I18n.use(System.getProperty("unichat.language", app.unichat.api.Core.preferences().language())); // the core's, also from a window alone
         stage.setTitle("Unichat");
         stage.setMinWidth(760);
         stage.setMinHeight(480);
@@ -138,17 +139,11 @@ public final class UnichatApp extends Application {
         // Ending any other way than quit() (logging out of the computer, kill): what was chosen last still reaches the disk.
         Runtime.getRuntime().addShutdownHook(new Thread(() -> {
             ChatService svc = service;
-            if (svc != null) svc.stop();
+            if (svc != null && remote == null) svc.stop(); // a core elsewhere goes on
             Settings.get().flush(); // last: stopping may still change a setting
         }, "preferences-shutdown"));
         LogFiles.scheduleCleanup();
-        if (s.localServer()) startLocalServer();
-        String backend = s.backend();
-        ChatService restored = switch (backend == null ? "" : backend) {
-            case "demo" -> demoService();
-            case "matrix" -> MatrixLogin.fromSettings();
-            default -> null;
-        };
+        ChatService restored = remote != null ? remote.chat() : SessionCore.restore();
         if (restored != null) showMain(restored);
         else showLogin();
         if (System.getProperty("unichat.snapshot") != null) {
@@ -184,12 +179,6 @@ public final class UnichatApp extends Application {
         if (snapshot == null) { var _ = app.unichat.cloud.PasskeyProbe.onStart(uri -> Browser.open(uri.toString())); }
     }
 
-    /** The demo keeps its choices and folders in the same files as the real service. */
-    private static MockChatService demoService() {
-        return app.unichat.service.DemoOlderChats.of(new PreferencesFile(
-                Settings.dataDir().resolve("preferences.json"), Settings.dataDir().resolve("server-seen.json")));
-    }
-
     private void showLogin() {
         SessionAlerts a = alerts;
         if (a != null) a.stop();
@@ -197,95 +186,17 @@ public final class UnichatApp extends Application {
         window.clear();
         scene.setRoot(new LoginView(new SignInFlow(), this::showMain, () -> {
             Settings.get().setBackend("demo");
-            showMain(demoService());
+            showMain(SessionCore.demo());
         }, Browser::open));
         Theme.applyAll();
     }
 
-    /**
-     * Installs whatever is missing and starts the local server in the background; the chat list shows from cache
-     * meanwhile and the sync connects as soon as the server answers.
-     */
-    private void startLocalServer() {
-        LocalServer local = LocalServer.get();
-        if (local == null) return;
-        Thread.ofVirtual().name("local-server").start(() -> {
-            try {
-                local.ensureRunning(msg -> { });
-            } catch (Exception e) {
-                System.err.println("Local server failed to start: " + e);
-            }
-        });
-    }
-
-    /** Adding a network on the local server installs and starts its bridge first. */
-    private static BridgeProvisioner provisioner(LocalServer local) {
-        return new BridgeProvisioner() {
-            @Override public void ensure(Network n) throws Exception {
-                local.ensureBridge(n.protocolId(), n.displayName(), msg -> { });
-            }
-
-            @Override public boolean provides(Network n) {
-                return local.provides(n.protocolId());
-            }
-
-            @Override public @Nullable String provisioningUrl(Network n) {
-                return local.provisioningUrl(n.protocolId());
-            }
-
-            @Override public BridgeStates states() {
-                return local.states();
-            }
-
-            @Override public void loggedOut(Network n) {
-                local.loggedOut(n.protocolId());
-            }
-
-            @Override public void reconfigure(Network n, java.util.function.Consumer<String> progress) throws Exception {
-                local.reconfigureBridge(n.protocolId(), n.displayName(), progress);
-            }
-
-            @Override public void rewrite(Network n) throws Exception {
-                local.rewriteBridgeConfig(n.protocolId());
-            }
-        };
-    }
-
     private void showMain(ChatService svc) {
-        if (Settings.get().localServer()) {
-            LocalServer local = LocalServer.get();
-            if (local != null) MatrixChatService.setBridgeProvisioner(provisioner(local));
-        }
         service = svc;
-        // Chats that save what they receive do it from the first sync, window shown or not; the menu-bar icon shows it.
-        app.unichat.autosave.AutoSave.of(svc).setProgress(new app.unichat.autosave.AutoSave.Progress() {
-            @Override public void changed(int done, int total) { notifier.setDownloadProgress(done, total); }
-            @Override public void finished(int saved, app.unichat.model.Chat chat) {
-                notifier.downloadsDone(saved, chat);
-                if (cloud != null) { var _ = cloud.syncNow(); } // what was just saved goes up now, not at the next round
-            }
-            @Override public void failed(String what, app.unichat.model.Chat chat, @Nullable String messageId, String why) {
-                notifier.downloadFailed(what, chat, messageId, why);
-            }
-        });
-        // Never in the demo (its made-up chats would reach the person's account), but for a snapshot of Ajustes → Nube.
-        if (!(svc instanceof MockChatService) || System.getProperty("unichat.snapshot") != null) {
-            cloud = app.unichat.cloud.Cloud.create(Settings.dataDir(), svc::preferencesJson, svc::adoptPreferences,
-                    () -> Platform.runLater(window::settingsSynced),
-                    () -> app.unichat.autosave.AutoSave.of(svc).folders(),
-                    new app.unichat.cloud.CloudInputs.Texts(app.unichat.autosave.AutoSave.textsDir(), app.unichat.autosave.AutoSave::isTextCopy,
-                            app.unichat.autosave.AutoSave.of(svc)::textsArrived),
-                    new app.unichat.cloud.CloudInputs.Personal(app.unichat.service.PinnedMessages.get()::json,
-                            app.unichat.service.PinnedMessages.get()::adopt, Settings.get().dir().resolve("transcripts"), () -> signedHere(svc),
-                            UnichatApp::sharedSessions, signInFrom(svc, new SignInTold(this::toast, notifier::sharedSignIn))));
-            app.unichat.cloud.Cloud c = cloud;
-            // What a chat says goes up as soon as it's kept, and looking at a deleted message asks the other computers first.
-            app.unichat.autosave.AutoSave.of(svc).setTextSync(() -> { var _ = c.textsNow(); }, c::textsNow);
-            // What it's doing: on the tray (its menu's lines and ring) and on the settings gear.
-            c.addListener(new app.unichat.ui.CloudShown(c::status, notifier::setCloud, java.awt.EventQueue::invokeLater,
-                    window::cloudChanged, Platform::runLater));
-            cloud.start(java.time.Duration.ofMinutes(1));
-        }
+        Session core = remote != null ? remote.session() : SessionCore.start(svc); // a core elsewhere runs its session already
+        session = core;
+        CloudSync cloud = core.cloud();
+        core.onShown(shown(cloud));
         window.start(() -> {
             MainView view = new MainView(svc, stage, notifier, this::logout, Browser::open);
             view.useCloud(cloud);
@@ -294,7 +205,6 @@ public final class UnichatApp extends Application {
         SessionAlerts a = new SessionAlerts(svc, stage, notifier, window::currentChatId, this::logout);
         alerts = a;
         a.start();
-        svc.start();
         webFront = WebFront.openIfAsked(svc, Browser::open);
     }
 
@@ -318,24 +228,49 @@ public final class UnichatApp extends Application {
 
     private void logout() {
         ChatService svc = service;
+        Session ending = session;
         service = null;
-        if (svc == null) return;
-        if (cloud != null) cloud.stop();
-        cloud = null;
+        session = null;
+        if (svc == null || ending == null) return;
         if (webFront != null) webFront.close();
         webFront = null;
         // Off the UI thread: what's waiting goes first (seconds at most), then the session ends.
-        var _ = java.util.concurrent.CompletableFuture.runAsync(() -> sendWhatsWaiting(svc)).thenCompose(v -> svc.logout()).whenComplete((v, err) -> Platform.runLater(() -> {
-            svc.stop();
-            Settings.get().clearSession();
-            if (Settings.get().localServer()) {
-                Settings.get().setLocalServer(false);
-                MatrixChatService.setBridgeProvisioner(null);
-                LocalServer local = LocalServer.get();
-                if (local != null) Thread.ofVirtual().start(local::stop);
+        var _ = java.util.concurrent.CompletableFuture.runAsync(() -> sendWhatsWaiting(svc)).thenCompose(v -> ending.logout())
+                .whenComplete((v, err) -> Platform.runLater(remote == null ? this::showLogin : this::quit)); // a window alone signs in nobody
+    }
+
+    /**
+     * A window alone ({@code --window}) speaks to the core running elsewhere from here on; false when none answers, and
+     * the window ends saying so.
+     */
+    private boolean speakToTheCoreElsewhere() {
+        java.nio.file.Path coreDir = CoreWindow.coreDir();
+        if (coreDir == null) return true;
+        try {
+            remote = CoreWindow.connect(coreDir);
+            return true;
+        } catch (java.io.IOException e) {
+            System.err.println("No core to speak to: " + e.getMessage() + ". Start it with --core.");
+            Platform.exit();
+            return false;
+        }
+    }
+
+    /** What the session tells, shown: on the tray, the window and the settings gear. */
+    private Session.Shown shown(@Nullable CloudSync cloud) {
+        Runnable cloudShown = cloud == null ? () -> { } : new app.unichat.ui.CloudShown(cloud::status, notifier::setCloud,
+                java.awt.EventQueue::invokeLater, window::cloudChanged, Platform::runLater);
+        return new Session.Shown() {
+            @Override public void downloads(int done, int total) { notifier.setDownloadProgress(done, total); }
+            @Override public void downloadsDone(int saved, app.unichat.model.Chat chat) { notifier.downloadsDone(saved, chat); }
+            @Override public void downloadFailed(String what, app.unichat.model.Chat chat, @Nullable String messageId, String why) {
+                notifier.downloadFailed(what, chat, messageId, why);
             }
-            showLogin();
-        }));
+            @Override public void settingsSynced() { Platform.runLater(window::settingsSynced); }
+            @Override public void cloudChanged() { cloudShown.run(); }
+            @Override public void toast(String line) { UnichatApp.this.toast(line); }
+            @Override public void signInNotice(String title, String body, SignInOutcome.State state) { notifier.sharedSignIn(title, body, state); }
+        };
     }
 
     private long hiddenAt;
@@ -375,7 +310,7 @@ public final class UnichatApp extends Application {
     }
 
     private boolean toTray() {
-        return notifier.hasTray() && Settings.get().minimizeToTray();
+        return notifier.hasTray() && app.unichat.api.Core.preferences().minimizeToTray();
     }
 
     private void hideToTray() {
@@ -442,13 +377,13 @@ public final class UnichatApp extends Application {
             if (stage.isShowing()) saveGeometry();
             stage.hide();
             notifier.dispose();
-            app.unichat.cloud.Cloud c = cloud;
+            Session c = session;
             ChatService s = service;
-            LocalServer local = Settings.get().localServer() ? LocalServer.get() : null;
+            boolean ownCore = remote == null; // a core elsewhere goes on when its window ends
+            LocalServer local = ownCore && Settings.get().localServer() ? LocalServer.get() : null;
             java.util.List<Runnable> stops = new java.util.ArrayList<>();
-            if (c != null) stops.add(c::stop);
             if (s != null) stops.add(() -> sendWhatsWaiting(s)); // before the service stops: it sends them
-            if (s != null) stops.add(s::stop);
+            if (c != null && ownCore) stops.add(c::stop);
             if (local != null) stops.add(local::stop);
             // Exit off the FX thread: System.exit on it can deadlock with AWT's shutdown on macOS.
             var _ = Shutdown.stopThenEnd(stops, () -> {
@@ -458,39 +393,11 @@ public final class UnichatApp extends Application {
         });
     }
 
-    /** What the vault carries, handed to a service that signs in through bridges (the demo has none); each end told. */
-    static java.util.function.Consumer<java.util.List<app.unichat.support.SharedSession>> signInFrom(ChatService svc,
-            java.util.function.Consumer<app.unichat.service.SignInOutcome> ended) {
-        return sessions -> {
-            if (!(svc instanceof app.unichat.service.BridgeAccess b)) return;
-            b.sharedSignIn().carried(sessions.stream().map(app.unichat.support.SharedSession::key).collect(java.util.stream.Collectors.toSet()));
-            // One by one, so each is told as it ends (the service signs them in one at a time, in this order).
-            for (app.unichat.support.SharedSession s : sessions) {
-                var _ = b.signInShared(java.util.List.of(s)).thenAccept(outcomes -> outcomes.forEach(ended));
-            }
-        };
-    }
-
     /** A line in the window's toast, when there's a view to show it. Any thread. */
     private void toast(String line) {
         Platform.runLater(() -> {
             MainView v = window.view();
             if (v != null) v.toast(line);
         });
-    }
-
-    /**
-     * Each cookie/token bridge's logins on this computer's own server, for the vault's sessions; none without one (a
-     * bridge left out is never read as signed out).
-     */
-    private static java.util.Map<String, java.util.List<app.unichat.support.SharedSession>> sharedSessions() {
-        LocalServer local = Settings.get().localServer() ? LocalServer.get() : null;
-        return local == null ? java.util.Map.of() : local.sharedSessions();
-    }
-
-    /** What is signed in on this computer, for its file in the vault: each account's network, its name here, and whether it works. */
-    private static java.util.List<app.unichat.api.Computer.Signed> signedHere(ChatService svc) {
-        return svc.accounts().stream().map(a -> new app.unichat.api.Computer.Signed(a.network().protocolId(),
-                app.unichat.ui.chats.Accounts.name(a), a.status() == app.unichat.model.AccountStatus.CONNECTED)).toList();
     }
 }

@@ -49,4 +49,15 @@ class OneInstanceTest {
         }
         assertFalse(Files.exists(dir.resolve(OneInstance.SHOW)), "nobody was asked to show anything");
     }
+
+    /** Whether a Unichat holds the folder, asked without asking it for anything (no show.request left). */
+    @Test
+    void whetherItIsHeldIsAskedWithoutDisturbingIt() throws Exception {
+        assertFalse(OneInstance.held(dir), "nothing ran here");
+        try (OneInstance first = OneInstance.claim(dir)) {
+            assertTrue(first != null && OneInstance.held(dir), "held while it runs");
+            assertFalse(Files.exists(dir.resolve(OneInstance.SHOW)), "and not asked to show its window");
+        }
+        assertFalse(OneInstance.held(dir), "free once it ended");
+    }
 }

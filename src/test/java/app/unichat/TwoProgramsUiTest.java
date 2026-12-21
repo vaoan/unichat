@@ -1,0 +1,62 @@
+package app.unichat;
+
+import app.unichat.support.Os;
+import app.unichat.wire.RemoteCore;
+import edu.umd.cs.findbugs.annotations.SuppressFBWarnings;
+import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.condition.EnabledIfSystemProperty;
+import org.junit.jupiter.api.io.TempDir;
+
+import java.nio.file.Files;
+import java.nio.file.Path;
+import java.util.ArrayList;
+import java.util.List;
+
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertNotNull;
+import static org.junit.jupiter.api.Assertions.assertTrue;
+
+/**
+ * Unichat as two programs: the core alone ({@code --core}) and the window alone ({@code --window}, here a headless
+ * snapshot), each its own process. The window draws the core's chats, and ending it leaves the core running.
+ */
+@EnabledIfSystemProperty(named = "unichat.uiTests", matches = "true")
+class TwoProgramsUiTest {
+    @TempDir Path dir;
+
+    @Test
+    @SuppressFBWarnings(value = "COMMAND_INJECTION", justification = "this JVM's own java and class path, in a test")
+    void theWindowAloneDrawsTheCoresChatsAndEndingItLeavesTheCoreRunning() throws Exception {
+        Files.writeString(dir.resolve("session.properties"), "session.backend=demo\n");
+        Process core = new ProcessBuilder(java("-Djava.awt.headless=true", CoreMain.ARGUMENT)).redirectErrorStream(true).start();
+        try {
+            String line = CoreProcessTest.ready(core);
+            assertNotNull(line, "the core serves");
+            Path png = dir.resolve("window.png");
+            Process window = new ProcessBuilder(java("-Dunichat.snapshot=" + png, "-Dunichat.openChat=!family:demo", CoreWindow.ARGUMENT))
+                    .redirectErrorStream(true).redirectOutput(dir.resolve("window.log").toFile()).start();
+            assertEquals(0, window.waitFor(), "the window drew and ended");
+            assertTrue(Files.size(png) > 0, "what it drew");
+            assertTrue(Files.exists(dir.resolve("window").resolve("settings.properties")), "its own settings, beside the core's");
+            assertTrue(core.isAlive(), "the core goes on without its window");
+            try (RemoteCore remote = CoreWindow.connect(dir)) {
+                assertFalse(remote.chat().chats().isEmpty(), "and still serves its chats");
+            }
+        } finally {
+            core.destroy();
+            core.waitFor();
+        }
+    }
+
+    /** A Unichat of its own: this JVM's java and class path, this test's data folder, and {@code args}. */
+    private List<String> java(String... args) {
+        List<String> line = new ArrayList<>(List.of(Path.of(System.getProperty("java.home"), "bin", Os.windows() ? "java.exe" : "java").toString(),
+                "-cp", System.getProperty("java.class.path"), "-Dunichat.dataDir=" + dir, "-Dapple.awt.UIElement=true"));
+        List<String> all = List.of(args);
+        line.addAll(all.stream().filter(a -> a.startsWith("-D")).toList());
+        line.add(Launcher.class.getName());
+        line.addAll(all.stream().filter(a -> !a.startsWith("-D")).toList());
+        return line;
+    }
+}

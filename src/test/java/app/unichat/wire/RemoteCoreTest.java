@@ -11,6 +11,7 @@ import java.lang.reflect.Proxy;
 import java.util.List;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 /** The app's own window over the wire: the whole service and each of the core's roles, as they are in one program. */
@@ -88,5 +89,41 @@ class RemoteCoreTest {
             assertEquals(scale, Core.preferences().fontScale());
             assertEquals(CoreRoles.coreGetters().size(), CoreRoles.full(new MockChatService()).size() - 3, "chat, texts and saving besides");
         }
+    }
+
+    /** The session runs in the core and a window watches it from the other side: what it tells comes over, and it ends it. */
+    @Test
+    void theWindowWatchesTheSessionAndEndsIt() throws Exception {
+        Watched session = new Watched();
+        try (WireServer server = WireServer.start(CoreRoles.full(new MockChatService(), session));
+             WireClient client = WireClient.connect(server.address(), server.token())) {
+            app.unichat.service.Session remote = RemoteCore.use(client).session();
+            java.util.concurrent.CompletableFuture<String> toast = new java.util.concurrent.CompletableFuture<>();
+            remote.onShown(new app.unichat.service.Session.Shown() {
+                @Override public void toast(String line) { toast.complete(line); }
+            });
+            Present.of(session.shown).toast("hola");
+            assertEquals("hola", toast.get());
+            assertNull(remote.cloud(), "the demo's: none");
+            remote.logout().get();
+            assertTrue(session.ended, "ended in the core");
+        }
+    }
+
+    /** A session the test watches from the core's side. */
+    static final class Watched implements app.unichat.service.Session {
+        volatile app.unichat.service.Session.@org.jspecify.annotations.Nullable Shown shown;
+        volatile boolean ended;
+
+        @Override public app.unichat.api.@org.jspecify.annotations.Nullable CloudSync cloud() { return null; }
+
+        @Override public void onShown(app.unichat.service.Session.@org.jspecify.annotations.Nullable Shown s) { shown = s; }
+
+        @Override public java.util.concurrent.CompletableFuture<Void> logout() {
+            ended = true;
+            return java.util.concurrent.CompletableFuture.completedFuture(null);
+        }
+
+        @Override public void stop() { /* nothing runs */ }
     }
 }
