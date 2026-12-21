@@ -1,0 +1,139 @@
+package app.unichat.wire;
+
+import app.unichat.service.MockChatService;
+import com.fasterxml.jackson.databind.JsonNode;
+import com.fasterxml.jackson.databind.ObjectMapper;
+import com.fasterxml.jackson.databind.node.ObjectNode;
+import org.jspecify.annotations.Nullable;
+import org.junit.jupiter.api.Test;
+
+import java.nio.charset.StandardCharsets;
+import java.nio.file.Files;
+import java.nio.file.Path;
+import java.time.Duration;
+import java.time.Instant;
+import java.util.List;
+import java.util.Map;
+import java.util.concurrent.CompletableFuture;
+import java.util.function.Consumer;
+
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertTrue;
+
+/** The contract: generated from the roles, closed and exact about null, kept in sync, and versioned by what breaks. */
+class ContractTest {
+    private static final ObjectMapper JSON = new ObjectMapper();
+
+    /** A value with a field that may be null and one that may not. */
+    record Note(String text, @Nullable String author, Instant at, Duration took, Path file) {}
+
+    /** A family of values. */
+    sealed interface Shape permits Round, Square {}
+
+    record Round(int radius) implements Shape {}
+
+    record Square(int side) implements Shape {}
+
+    /** A role of the test's. */
+    interface Notes {
+        List<Note> notes();
+
+        CompletableFuture<Note> write(String text, Consumer<Double> progress);
+
+        Shape shape();
+    }
+
+    private static ObjectNode contract() {
+        return Contract.of(Map.of("notes", new WireServer.Role(Notes.class, new Object())));
+    }
+
+    @Test
+    void everyRecordIsClosedAndSaysWhatMayBeNull() {
+        JsonNode note = contract().path("$defs").path("ContractTest.Note");
+        assertFalse(note.path("additionalProperties").asBoolean(true), "closed: no field outside the contract");
+        assertEquals(JSON.createArrayNode().add("string").add("null"), note.path("properties").path("author").path("type"));
+        List<String> required = JSON.convertValue(note.path("required"), JSON.getTypeFactory().constructCollectionType(List.class, String.class));
+        assertTrue(required.containsAll(List.of("text", "at", "took", "file")), required.toString());
+        assertFalse(required.contains("author"));
+    }
+
+    @Test
+    void aFamilyCarriesItsKind() {
+        JsonNode shape = contract().path("$defs").path("ContractTest.Shape");
+        assertEquals(2, shape.path("oneOf").size());
+        assertEquals("app.unichat.wire.ContractTest$Round",
+                contract().path("$defs").path("ContractTest.Round").path("properties").path("@type").path("const").asText());
+    }
+
+    @Test
+    void datesDurationsAndPathsAreText() {
+        JsonNode p = contract().path("$defs").path("ContractTest.Note").path("properties");
+        assertEquals("date-time", p.path("at").path("format").asText());
+        assertEquals("duration", p.path("took").path("format").asText());
+        assertEquals("string", p.path("file").path("type").asText());
+        assertTrue(p.path("file").path("x-handle").asBoolean(), "a path is a file handle on the wire");
+    }
+
+    @Test
+    void aCallbackParameterIsACallbackIdAndItsMethodsAreListed() {
+        ObjectNode c = contract();
+        JsonNode write = c.path("roles").path("notes").path("write").get(0);
+        assertEquals("Consumer", write.path("params").get(1).path("x-role").asText());
+        assertTrue(write.path("result").path("x-job").asBoolean(), "a future is a job");
+        assertTrue(c.path("handedOut").path("Consumer").has("accept"), "what the callback hears is listed");
+    }
+
+    @Test
+    void theCommittedContractIsTheCodes() throws Exception {
+        Map<String, WireServer.Role> roles = CoreRoles.full(new MockChatService(), null);
+        String fix = "The roles changed: run ./mvnw -q compile exec:java -Dexec.mainClass=app.unichat.wire.Contract and commit " + Contract.FILE + " and " + Contract.SCRIPT;
+        assertEquals(Contract.text(roles), Files.readString(Path.of(Contract.FILE), StandardCharsets.UTF_8), fix);
+        assertEquals(Contract.javascript(Contract.of(roles)), Files.readString(Path.of(Contract.SCRIPT), StandardCharsets.UTF_8), fix);
+    }
+
+    @Test
+    void aBreakingChangeNeedsANewMajor() throws Exception {
+        JsonNode before = JSON.readTree("""
+                {"roles":{"r":{"m":[{"types":["java.lang.String"],"params":[{"type":"string"}],"result":{"type":"null"}}],
+                               "gone":[{"types":[],"params":[],"result":{"type":"null"}}]}},
+                 "$defs":{"V":{"type":"object","properties":{"a":{"type":"string"},"b":{"type":"integer"},"c":{"type":["string","null"]}},
+                               "required":["a","b"]}}}""");
+        JsonNode after = JSON.readTree("""
+                {"roles":{"r":{"m":[{"types":["java.lang.String","int"],"params":[{"type":"string"},{"type":"integer"}],"result":{"type":"null"}}],
+                               "added":[{"types":[],"params":[],"result":{"type":"null"}}]}},
+                 "$defs":{"V":{"type":"object","properties":{"a":{"type":"integer"},"c":{"type":"string"},"d":{"type":["string","null"]}},
+                               "required":["a","c"]}}}""");
+        List<String> found = Contract.breaking(before, after);
+        assertTrue(found.stream().anyMatch(s -> s.startsWith("r.m")), "a parameter added: " + found);
+        assertTrue(found.contains("r.gone[] removed or changed"), "a method removed: " + found);
+        assertTrue(found.contains("V.b removed"), found.toString());
+        assertTrue(found.contains("V.a changed type"), found.toString());
+        assertTrue(found.contains("V.c is now required"), found.toString());
+        assertTrue(found.stream().noneMatch(s -> s.contains("added") || s.contains("V.d")), "adding never breaks: " + found);
+        assertEquals(List.of(), Contract.breaking(before, before));
+
+        // The committed contract against the last commit's: breaking changes only with a greater major.
+        Process git = new ProcessBuilder("git", "show", "HEAD:" + Contract.FILE).redirectErrorStream(true).start();
+        String last = new String(git.getInputStream().readAllBytes(), StandardCharsets.UTF_8);
+        if (git.waitFor() == 0) {
+            JsonNode was = JSON.readTree(last);
+            JsonNode now = JSON.readTree(Files.readString(Path.of(Contract.FILE)));
+            List<String> broken = Contract.breaking(was, now);
+            Contract.Version before0 = Contract.Version.parse(was.path("version").asText());
+            Contract.Version now0 = Contract.Version.parse(now.path("version").asText());
+            assertTrue(broken.isEmpty() || before0 == null || now0 == null || now0.major() > before0.major(),
+                    "These break windows; raise Contract.CURRENT's major: " + broken);
+        }
+    }
+
+    @Test
+    void everyRecordHasAnExample() {
+        ObjectNode c = contract();
+        for (var it = c.path("$defs").fieldNames(); it.hasNext(); ) {
+            String name = it.next();
+            assertTrue(c.path("examples").has(name), "an example of " + name);
+        }
+        assertEquals("text", c.path("examples").path("ContractTest.Note").path("text").asText());
+    }
+}
