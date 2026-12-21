@@ -6,9 +6,13 @@ import java.io.IOException;
 import java.io.InputStream;
 import java.util.Map;
 
-/** A page that speaks the protocol, served from the class path: only its own files, never a path out of its folder. */
+/**
+ * A page that speaks the protocol, served from the class path: only its own files and one level of subfolders (its
+ * vendored modules), never a path out of its folder.
+ */
 final class StaticFiles {
     private static final Map<String, String> TYPES = Map.of("html", "text/html; charset=utf-8", "js", "text/javascript; charset=utf-8",
+            "mjs", "text/javascript; charset=utf-8",
             "css", "text/css; charset=utf-8", "svg", "image/svg+xml");
 
     private StaticFiles() {}
@@ -19,7 +23,7 @@ final class StaticFiles {
             if (rest.isEmpty() || rest.equals("/")) rest = "index.html";
             if (rest.startsWith("/")) rest = rest.substring(1);
             String ext = rest.substring(rest.lastIndexOf('.') + 1);
-            if (!rest.matches("[a-z0-9-]+\\.[a-z]+") || !TYPES.containsKey(ext) || !"GET".equals(x.getRequestMethod())) {
+            if (!rest.matches("([a-z0-9-]+/)?[a-z0-9-]+(\\.[a-z0-9-]+)*\\.[a-z]+") || !TYPES.containsKey(ext) || !"GET".equals(x.getRequestMethod())) {
                 x.sendResponseHeaders(404, -1);
                 return;
             }

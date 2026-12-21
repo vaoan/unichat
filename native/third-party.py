@@ -100,6 +100,9 @@ COMPONENTS = [
     ("Bouncy Castle (bcprov)", "1.87", "MIT", "the vault's password key (Argon2id)", [("LICENSE", BC_LICENSE)]),
     ("InstaTray core (instatray.core)", "core-1.0.2", "0BSD", "saving what links in chats lead to (sites, cookies, yt-dlp/gallery-dl)",
      [("LICENSE", fetch(GH + "vaoan/InstaTray/core-1.0.2/LICENSE"))]),
+    ("Preact (web window, vendored module)", "10.25.4", "MIT", "the web window's components",
+     [("LICENSE", fetch(GH + "preactjs/preact/10.25.4/LICENSE"))]),
+    ("htm (web window, vendored module)", "3.1.1", "Apache-2.0", "the web window's templates", [("LICENSE", fetch("https://www.apache.org/licenses/LICENSE-2.0.txt"))]),
 ]
 APACHE = fetch("https://www.apache.org/licenses/LICENSE-2.0.txt")
 

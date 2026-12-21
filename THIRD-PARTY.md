@@ -27,6 +27,8 @@ Unichat's own code is [0BSD](LICENSE). Unichat's packages also carry the compone
 | Concentus | 1.0.2 | BSD-3-Clause | decoding Opus voice notes |
 | Bouncy Castle (bcprov) | 1.87 | MIT | the vault's password key (Argon2id) |
 | InstaTray core (instatray.core) | core-1.0.2 | 0BSD | saving what links in chats lead to (sites, cookies, yt-dlp/gallery-dl) |
+| Preact (web window, vendored module) | 10.25.4 | MIT | the web window's components |
+| htm (web window, vendored module) | 3.1.1 | Apache-2.0 | the web window's templates |
 | Rust crates inside tuwunel | see list | several, see below | local Matrix server |
 | OpenJDK (Java runtime) | that of the packaging JDK | GPL-2.0 with classpath exception | running the app |
 
