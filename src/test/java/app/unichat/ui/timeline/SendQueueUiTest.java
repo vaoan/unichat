@@ -173,7 +173,8 @@ class SendQueueUiTest {
         FxWait.onFx(() -> button("Cancelar el envío de «uno q sí»").fire());
         assertEquals(List.of("Corrigiendo antes de enviar: «dos q no»"), rows());
         FxWait.onFx(() -> button("Enviar sin corregir «dos q no»").fire());
-        assertEquals(List.of("dos q no"), mine(before), "as written, at once; the cancelled one never");
+        // At once, not after the correction: in another process the send still takes its trip to the core.
+        FxWait.until("as written, at once; the cancelled one never", () -> List.of("dos q no").equals(mine(before)));
         assertEquals(List.of(), rows());
     }
 

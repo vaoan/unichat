@@ -22,6 +22,7 @@ import java.util.function.Consumer;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertInstanceOf;
+import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertSame;
 import static org.junit.jupiter.api.Assertions.assertThrows;
@@ -59,6 +60,15 @@ class WireRoundTripTest {
 
         Till till();
 
+        java.util.Optional<Chat> maybe(boolean there);
+
+        CompletableFuture<Integer> job(java.util.function.DoubleConsumer progress);
+
+        /** The one told of trouble: another replaces it, null takes it away. */
+        void onTrouble(@Nullable Consumer<String> told);
+
+        CompletableFuture<java.util.Optional<String>> maybeLater(boolean there);
+
         default String twice(String s) { return greet(s) + greet(s); }
     }
 
@@ -68,6 +78,21 @@ class WireRoundTripTest {
     }
 
     static final class RealShop implements Shop {
+        @Nullable Consumer<String> trouble;
+
+        @Override public void onTrouble(@Nullable Consumer<String> told) { trouble = told; }
+
+        @Override public CompletableFuture<Integer> job(java.util.function.DoubleConsumer progress) {
+            progress.accept(0.5);
+            return CompletableFuture.completedFuture(7);
+        }
+
+        @Override public java.util.Optional<Chat> maybe(boolean there) { return there ? java.util.Optional.of(new Chat("!x")) : java.util.Optional.empty(); }
+
+        @Override public CompletableFuture<java.util.Optional<String>> maybeLater(boolean there) {
+            return CompletableFuture.completedFuture(there ? java.util.Optional.of("hola") : java.util.Optional.empty());
+        }
+
         final List<Consumer<String>> listeners = new CopyOnWriteArrayList<>();
 
         @Override public String greet(String name) { return "hola " + name; }
@@ -168,10 +193,53 @@ class WireRoundTripTest {
         assertTrue(real.listeners.isEmpty(), "the same listener removed there");
     }
 
+    /** A window let go is freed: a callback it removed is held by neither side, or the window it belongs to stays in memory. */
+    @Test
+    void aRemovedListenerIsHeldByNeitherSide() {
+        Consumer<String> l = x -> { };
+        shop.addListener(l);
+        assertEquals(1, client.callbacksHeld());
+        assertEquals(1, server.callbacksHeld());
+        shop.removeListener(l);
+        assertEquals(0, client.callbacksHeld(), "the window's side");
+        assertEquals(0, server.callbacksHeld(), "the core's side");
+    }
+
     @Test
     void aRoleHandedOutIsCalledThereToo() {
         Till t = shop.till();
         assertEquals(42, t.total());
         assertSame(t, t, "a proxy");
+    }
+
+    /** What may be there or not (a link's preview) goes as it is, there or not, also in a future. */
+    @Test
+    void whatMayBeThereOrNotGoesAsItIs() throws Exception {
+        assertEquals("!x", shop.maybe(true).orElseThrow().id());
+        assertTrue(shop.maybe(false).isEmpty());
+        assertEquals(java.util.Optional.of("hola"), shop.maybeLater(true).get());
+        assertEquals(java.util.Optional.empty(), shop.maybeLater(false).get());
+    }
+
+    /** A callback for a job (its progress) is held while the job runs: each picture asks with one, and none may stay. */
+    @Test
+    void aJobsCallbackIsLetGoWhenTheJobEnds() throws Exception {
+        assertEquals(7, shop.job(p -> { }).get());
+        assertEquals(0, server.callbacksHeld(), "the core's side");
+        assertEquals(0, client.callbacksHeld(), "the window's side");
+    }
+
+    /** A callback set with "on…" is the only one there: the one it replaces, or that null takes away, is held by nobody. */
+    @Test
+    void aCallbackSetInPlaceOfAnotherLetsTheOtherGo() {
+        shop.onTrouble(x -> { });
+        shop.onTrouble(x -> { });
+        assertEquals(1, client.callbacksHeld(), "the window's side holds the latest");
+        assertEquals(1, server.callbacksHeld(), "so does the core's");
+        assertNotNull(real.trouble, "the core holds it");
+        shop.onTrouble(null);
+        assertNull(real.trouble, "null reaches the core as null");
+        assertEquals(0, client.callbacksHeld());
+        assertEquals(0, server.callbacksHeld());
     }
 }

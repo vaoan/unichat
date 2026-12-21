@@ -119,6 +119,15 @@ final class TimelineWindow {
         return null;
     }
 
+    /**
+     * The message the window draws for {@code m}, or null when it isn't drawn: the window's own copy in another process,
+     * which a test waits on to see what the window shows, not what the core has.
+     */
+    @Nullable Message shown(Message m) {
+        javafx.scene.control.ListCell<?> c = cellOf(m);
+        return c != null && c.getItem() instanceof ThreadRows.MessageRow mr ? mr.message() : null;
+    }
+
     /** The item {@code text} of {@code m}'s menu, opened from the keys as a person would (Enter on it). */
     javafx.scene.control.MenuItem menuItem(Message m, String text) throws InterruptedException {
         return FxWait.fx(() -> {

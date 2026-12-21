@@ -158,10 +158,12 @@ class SidePanelUiTest {
 
         // A network that rejects stickers: shown dimmed, with the reason, and nothing is sent.
         FxWait.onFx(() -> {
-            Present.of(svc.chat("!family:demo")).setFeatures(app.unichat.model.RoomFeatures.parse(
-                    new com.fasterxml.jackson.databind.ObjectMapper().readTree("{\"id\":\"gm\",\"file\":{\"m.image\":{\"mime_types\":{\"image/*\":2}}}}")));
-            view[0].showPanel(SidePanel.Tab.STICKERS);
+            app.unichat.model.RoomFeatures gm = app.unichat.model.RoomFeatures.parse(
+                    new com.fasterxml.jackson.databind.ObjectMapper().readTree("{\"id\":\"gm\",\"file\":{\"m.image\":{\"mime_types\":{\"image/*\":2}}}}"));
+            app.unichat.service.ChatChanges.change(svc, "!family:demo", c -> c.setFeatures(gm)); // as a sync brings it: announced, so a window of copies hears it
         });
+        FxWait.until("the window heard it", () -> !Present.of(view[0].thread().chat()).features().accepts(app.unichat.model.RoomFeatures.STICKER));
+        FxWait.onFx(() -> view[0].showPanel(SidePanel.Tab.STICKERS));
         FxWait.until("the tile tells why it's dimmed",
                 () -> shown(scene).lookup(".sticker-tile").getAccessibleText().contains("no acepta stickers"));
         String text = fx(() -> shown(scene).lookup(".sticker-tile").getAccessibleText());

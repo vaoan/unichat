@@ -11,11 +11,9 @@ import app.unichat.ui.FxCoalescer;
 import app.unichat.ui.Icons;
 import app.unichat.ui.Nodes;
 import app.unichat.ui.Shortcuts;
-import app.unichat.ui.chats.Accounts;
 import app.unichat.ui.chats.Avatar;
 import app.unichat.ui.chats.ChatMenus;
 import app.unichat.ui.chats.FolderDialogs;
-import app.unichat.ui.chats.SpaceTree;
 import app.unichat.ui.chats.TypingDots;
 import app.unichat.ui.media.AudioPlayback;
 import app.unichat.ui.media.MessageMedia;
@@ -33,14 +31,12 @@ import javafx.geometry.Pos;
 import javafx.geometry.Side;
 import javafx.scene.Node;
 import javafx.scene.control.Button;
-import javafx.scene.control.Hyperlink;
 import javafx.scene.control.Label;
 import javafx.scene.control.ListCell;
 import javafx.scene.control.ListView;
 import javafx.scene.control.ToggleButton;
 import javafx.scene.layout.BorderPane;
 import javafx.scene.layout.HBox;
-import javafx.scene.layout.Priority;
 import javafx.scene.layout.StackPane;
 import javafx.scene.layout.VBox;
 import org.jspecify.annotations.Nullable;
@@ -78,11 +74,7 @@ public final class ThreadPane extends BorderPane {
     private final MessageRowView messageRows;
     private final Runnable toggleInfo;
     private final ToggleButton infoButton = new ToggleButton();
-    private final Avatar headerAvatar = new Avatar(34);
-    private final Label headerTitle = new Label();
-    private final Label headerSubtitle = new Label();
-    /** The server a channel belongs to ("Servidor Unichat ›"): opens its channels in the list. */
-    private final Hyperlink serverLink = new Hyperlink();
+    private final ThreadTitle titleRow;
     private Consumer<String> onShowServer = id -> { };
     private final Button favButton;
     private final Button archiveButton;
@@ -121,6 +113,7 @@ public final class ThreadPane extends BorderPane {
         this.folderDialogs = folderDialogs;
         this.svc = svc;
         this.toggleInfo = toggleInfo;
+        this.titleRow = new ThreadTitle(svc);
         this.toast = toast;
         getStyleClass().add("thread-pane");
         composer = new Composer(svc, toast);
@@ -178,7 +171,7 @@ public final class ThreadPane extends BorderPane {
         });
         scroll = new TimelineScroll(list, rows, this, () -> chat != null, this::loadOlder);
         headerButtons = headerButtons();
-        header = buildHeader(headerButtons);
+        header = titleRow.row(headerButtons, toggleInfo, id -> onShowServer.accept(id)); // NOPMD: LambdaCanBeMethodReference, the field is set later (setOnShowServer)
         messageRows = new MessageRowView(svc, media, messageActions, openLink, () -> chat, this::member, scroll::jumpTo);
         redrawOnTranscriptProgress();
         StackPane.setAlignment(scroll.indicator(), Pos.BOTTOM_RIGHT);
@@ -218,30 +211,6 @@ public final class ThreadPane extends BorderPane {
 
     private final HBox header;
     private final HBox headerButtons;
-
-    private HBox buildHeader(HBox buttons) {
-        headerTitle.getStyleClass().add("thread-title");
-        headerSubtitle.getStyleClass().add("thread-subtitle");
-        serverLink.getStyleClass().add("thread-server");
-        Nodes.show(serverLink, false);
-        // Its own click: the title area underneath toggles the info panel.
-        serverLink.addEventHandler(javafx.scene.input.MouseEvent.MOUSE_CLICKED, javafx.event.Event::consume);
-        serverLink.setOnAction(e -> {
-            if (serverLink.getUserData() instanceof String id) onShowServer.accept(id);
-        });
-        HBox subtitleRow = new HBox(4, serverLink, headerSubtitle);
-        subtitleRow.setAlignment(Pos.CENTER_LEFT);
-        headerSubtitle.setMinWidth(0);
-        VBox titles = new VBox(1, headerTitle, subtitleRow);
-        titles.setAlignment(Pos.CENTER_LEFT);
-        HBox.setHgrow(titles, Priority.ALWAYS);
-        titles.setMinWidth(0);
-        HBox row = new HBox(10, headerAvatar, titles, buttons);
-        row.getStyleClass().add("thread-header");
-        row.setAlignment(Pos.CENTER_LEFT);
-        titles.setOnMouseClicked(e -> toggleInfo.run());
-        return row;
-    }
 
     /** The header's buttons: following, favourite, archive, the info panel and the chat's menu. */
     private HBox headerButtons() {
@@ -541,28 +510,17 @@ public final class ThreadPane extends BorderPane {
 
 
     public void refreshHeader() {
-        if (chat == null) return;
-        headerAvatar.set(chat.title(), chat.id(), chat.avatarUrl(), svc);
-        headerAvatar.setNetwork(chat.network(), Core.preferences().showNetworkBadges());
-        headerTitle.setText(chat.title());
-        Chat server = SpaceTree.serverOf(chat, svc.chats());
-        Nodes.show(serverLink, server != null);
-        if (server != null) {
-            serverLink.setText(server.title() + " ›");
-            serverLink.setUserData(server.id());
-            serverLink.setAccessibleText(I18n.t("thread.viewChannels", server.title()));
-            serverLink.setTooltip(new javafx.scene.control.Tooltip(I18n.t("thread.viewChannels", server.title())));
-        }
-        StringBuilder sub = new StringBuilder(chat.network().displayName());
-        String account = Accounts.forChat(svc, chat);
-        if (account != null) sub.append(" · ").append(account);
-        if (chat.group()) sub.append(" · ").append(I18n.t("thread.participants", chat.members().size()));
-        if (chat.muted()) sub.append(" · ").append(I18n.t("thread.muted"));
-        headerSubtitle.setText(sub.toString());
-        Nodes.style(favButton, "active", chat.favorite());
-        Nodes.style(archiveButton, "active", chat.archived());
-        TypingDots.show(typing, chat.typing().isEmpty() ? null : Formats.typing(chat.typing()));
-        Nodes.show(typing, !chat.typing().isEmpty());
+        Chat held = chat;
+        if (held == null) return;
+        // The core's chat as it is now: a window in another process holds a copy, which a change never reaches.
+        Chat now = svc.chat(held.id());
+        Chat c = now != null ? now : held;
+        chat = c;
+        titleRow.show(c);
+        Nodes.style(favButton, "active", c.favorite());
+        Nodes.style(archiveButton, "active", c.archived());
+        TypingDots.show(typing, c.typing().isEmpty() ? null : Formats.typing(c.typing()));
+        Nodes.show(typing, !c.typing().isEmpty());
     }
 
     /** Re-reads the messages of the open chat. Keeps the viewport pinned to the bottom if it was there. */

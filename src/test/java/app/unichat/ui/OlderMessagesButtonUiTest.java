@@ -183,7 +183,7 @@ class OlderMessagesButtonUiTest {
         int before = count();
 
         press();
-        assertTrue(w.svc.historyAsked(CHAT), "the click asks for the history");
+        FxWait.until("the click asks for the history", () -> w.svc.historyAsked(CHAT)); // a trip to the core when it's another process
         FxWait.settled();
         assertEquals(LOADING, FxWait.fx(() -> button().getText()), "it says it's working");
         assertEquals(LOADING, FxWait.fx(() -> button().getAccessibleText()), "a screen reader hears it too");

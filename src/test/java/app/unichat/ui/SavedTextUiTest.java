@@ -51,13 +51,13 @@ class SavedTextUiTest {
         Message said = w.newest();
         FxWait.until("it's listed", () -> w.cellOf(said) != null);
         w.svc.rewrite(CHAT, said.id(), Message::markDeleted); // deleted by its sender
-        FxWait.until("shown as deleted", said::deleted);
+        FxWait.until("shown as deleted", () -> Present.of(w.shown(said)).deleted());
 
         TimelineWindow.fire(w.menuItem(said, "Ver lo que decía…"));
         FxWait.until("what it said", () -> sheetTexts().contains("mañana no puedo ir"));
 
         w.svc.rewrite(CHAT, never.id(), Message::markDeleted); // arrived before the chat kept its texts
-        FxWait.until("shown as deleted", never::deleted);
+        FxWait.until("shown as deleted", () -> Present.of(w.shown(never)).deleted());
         TimelineWindow.fire(w.menuItem(never, "Ver lo que decía…"));
         FxWait.until("no copy", () -> sheetTexts().stream().anyMatch(t -> t.startsWith("No hay copia de este mensaje")));
         assertTrue(sheetTexts().contains("Lo que decía"));
@@ -75,7 +75,7 @@ class SavedTextUiTest {
             m.setBody("mañana sí puedo");
             m.setEdited(true);
         });
-        FxWait.until("edited", said::edited);
+        FxWait.until("shown as edited", () -> Present.of(w.shown(said)).edited());
         TimelineWindow.fire(w.menuItem(said, "Ver versiones…"));
         FxWait.until("both versions", () -> sheetTexts().containsAll(List.of("mañana no puedo", "mañana sí puedo")));
         List<String> texts = sheetTexts();

@@ -41,6 +41,8 @@ public final class WireClient implements AutoCloseable {
     private final String token;
     private final IdentityHashMap<Object, String> callbackIds = new IdentityHashMap<>(); // NOPMD: LooseCoupling, Error Prone wants the identity map typed as one
     private final Map<String, Callback> callbacks = new ConcurrentHashMap<>();
+    /** What each "on…" method holds now (role.method), to let the one before go ({@link WireMethods#places}). */
+    private final Map<String, Object> placed = new ConcurrentHashMap<>();
     private final AtomicLong ids = new AtomicLong();
     private final ExecutorService heard = Executors.newSingleThreadExecutor(r -> {
         Thread t = new Thread(r, "wire-events");
@@ -74,6 +76,9 @@ public final class WireClient implements AutoCloseable {
         }));
     }
 
+    /** How many of the window's callbacks it holds for the core to call. */
+    int callbacksHeld() { return callbacks.size(); }
+
     @Override
     public void close() {
         Stream<String> e = events;
@@ -101,10 +106,15 @@ public final class WireClient implements AutoCloseable {
                 } catch (Throwable t) {
                     throw new java.util.concurrent.CompletionException(t);
                 }
+            }).whenComplete((v, e) -> { // a job's callbacks (its progress) live as long as the job
+                for (Object a : args) forget(a);
             });
         }
         HttpResponse<byte[]> r = http.send(request, HttpResponse.BodyHandlers.ofByteArray());
-        return answer(r.body(), returns, m);
+        Object value = answer(r.body(), returns, m);
+        if (WireMethods.lets(m.getName())) for (Object a : args) forget(a);
+        if (WireMethods.places(m)) replaced(role + "." + m.getName(), args[0]);
+        return value;
     }
 
     private JsonNode argument(@Nullable Object value, Type type) throws IOException {
@@ -117,6 +127,22 @@ public final class WireClient implements AutoCloseable {
             return JSON.createObjectNode().put("callback", id);
         }
         return WireMethods.tree(JSON, value, type);
+    }
+
+    /** The callback {@code key} holds now is {@code now}: the one before it, if another, is let go. */
+    private void replaced(String key, @Nullable Object now) {
+        Object before = now == null ? placed.remove(key) : placed.put(key, now);
+        if (before != null && before != now) forget(before);
+    }
+
+    /** A callback the core let go ({@link WireMethods#lets}): the window's side lets it go too. */
+    private void forget(@Nullable Object value) {
+        if (value == null) return;
+        String id;
+        synchronized (callbackIds) {
+            id = callbackIds.remove(value);
+        }
+        if (id != null) callbacks.remove(id);
     }
 
     private @Nullable Object answer(byte[] body, Type type, Method m) throws Exception { // NOPMD: SignatureDeclareThrowsException, throws what the core's method threw

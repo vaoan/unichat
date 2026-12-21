@@ -315,6 +315,16 @@ public final class MessageMedia {
                 return CompletableFuture.completedFuture(null);
             }
         }
+        String url = m.mediaUrl();
+        Path known = sticker && url != null && Platform.isFxApplicationThread() ? StickerFiles.get(url) : null;
+        AnimatedImage.Frames playing = known == null ? null : AnimatedImage.decoded(known, pxW, pxH);
+        if (playing != null) { // its file comes later (from the core over the wire), but where it is was told before
+            AnimatedImage.play(view, playing);
+            return CompletableFuture.completedFuture(null);
+        }
+        if (sticker && url != null) {
+            var _ = original.thenAccept(p -> StickerFiles.put(url, p));
+        }
         // Placeholder: a still picture shows at once; decoding a long animation takes seconds. (With direct media
         // the "thumbnail" is the original file, maybe an animated GIF: only its first frame is used.)
         CompletableFuture<Path> placeholder = sticker ? original : svc.media(m.mediaUrl(), pxW, pxH);

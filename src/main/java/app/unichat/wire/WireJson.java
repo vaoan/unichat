@@ -53,6 +53,7 @@ public final class WireJson {
         m.setDefaultTyping(new Families(onlyTheApps));
         m.registerModule(texts());
         m.registerModule(ModelCopies.module());
+        m.registerModule(Optionals.module());
         return m;
     }
 

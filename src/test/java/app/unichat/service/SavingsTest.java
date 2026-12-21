@@ -48,7 +48,8 @@ class SavingsTest {
         assertEquals(1, e.counted(false).unavailable());
         s.startNow("c");
         s.wroteBefore("c", "sent", "written");
-        s.onArrival(() -> { }).run();
+        s.addArrivalListener(() -> { });
+        s.removeArrivalListener(() -> { });
         s.addExploringListener(() -> { });
         s.removeExploringListener(() -> { });
         s.explore("c");

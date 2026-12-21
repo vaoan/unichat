@@ -10,6 +10,7 @@ import java.util.List;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertInstanceOf;
+import static org.junit.jupiter.api.Assertions.assertNotEquals;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 
@@ -96,5 +97,22 @@ class ThreadRowsTest {
                 "every message row is one of the chat's");
         assertEquals(kept, rows.stream().filter(r -> r instanceof ThreadRows.KeptRow).map(r -> ((ThreadRows.KeptRow) r).line()).toList(),
                 "the kept ones only as kept rows");
+    }
+
+    /** A window in another process gets a new copy of each message every time it asks: a row is the same by its content. */
+    @Test
+    void aCopyOfTheSameMessageIsTheSameRowSoNothingIsDrawnAgain() {
+        Instant at = Instant.parse("2026-12-20T10:00:00Z");
+        Message here = new Message("$1", "!c", "@a", "Ana", false, at);
+        Message copy = new Message("$1", "!c", "@a", "Ana", false, at);
+        here.setBody("hola");
+        copy.setBody("hola");
+        var a = new ThreadRows.MessageRow(here, true, true, here.revision());
+        var b = new ThreadRows.MessageRow(copy, true, true, copy.revision());
+        assertEquals(a, b);
+        assertEquals(a.hashCode(), b.hashCode());
+        copy.setBody("chao");
+        assertNotEquals(a, new ThreadRows.MessageRow(copy, true, true, copy.revision()), "a changed one is drawn again");
+        assertNotEquals(a, new ThreadRows.MessageRow(here, true, false, here.revision()), "so is one whose place in its group changed");
     }
 }

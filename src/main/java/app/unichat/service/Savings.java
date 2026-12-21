@@ -11,4 +11,7 @@ public final class Savings {
     public static Saving of(ChatService svc) { return of.apply(svc); }
 
     public static void use(Function<ChatService, Saving> f) { of = f; }
+
+    /** What it answers now: for a window that answers its own service and leaves the rest as they were. */
+    public static Function<ChatService, Saving> current() { return of; }
 }

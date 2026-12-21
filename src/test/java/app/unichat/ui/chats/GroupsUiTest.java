@@ -237,7 +237,7 @@ class GroupsUiTest {
     @Test
     void discordServersNotInUnichatYetAreRowsLikeAnyChat() throws Exception {
         Scene scene = open(null); // Todos, with every contact
-        svc.dropDemoServer(); // like a fresh Discord login: the bridge brings no server by itself
+        app.unichat.service.ChatChanges.dropDemoServer(svc); // like a fresh Discord login: the bridge brings no server by itself
         String offer = Spaces.OFFER_PREFIX + MockChatService.OFFERED_GUILD_ID;
         var list = fx(() -> chatList(scene));
         FxWait.until("the server to add listed", () -> list.getItems().stream().anyMatch(c -> c.id().equals(offer)));

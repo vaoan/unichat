@@ -24,4 +24,18 @@ class AutoSaveRoleTest {
         assertEquals(SaveFolders.baseChosen(), s.baseChosen());
         assertFalse(s.hasOwnFolder("no-such-chat"));
     }
+
+    /** What other computers' texts arriving is told to, until it's removed: an add and a remove, as any window can. */
+    @Test
+    void anArrivalIsToldToEachListenerUntilItsRemoved() {
+        AutoSave a = AutoSave.of(new MockChatService());
+        int[] told = new int[1];
+        Runnable l = () -> told[0]++;
+        a.addArrivalListener(l);
+        a.textsArrived(java.util.Set.of());
+        assertEquals(1, told[0]);
+        a.removeArrivalListener(l);
+        a.textsArrived(java.util.Set.of());
+        assertEquals(1, told[0], "not after it's removed");
+    }
 }

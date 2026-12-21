@@ -106,8 +106,9 @@ public final class SettingsWindow {
         }
     }
 
-    public static void show(Window owner, ChatService svc, Runnable onAppearanceChanged, Runnable onLogout,
+    public static void show(Window owner, ChatService given, Runnable onAppearanceChanged, Runnable onLogout,
                             Consumer<String> openChatId, Consumer<String> toast) {
+        ChatService svc = app.unichat.service.WindowSide.of(given); // the core, as this window speaks to it
         Stage shown = open;
         if (shown != null) {
             shown.toFront();

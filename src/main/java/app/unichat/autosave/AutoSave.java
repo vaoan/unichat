@@ -278,12 +278,12 @@ public final class AutoSave implements ChatService.Listener, Saving {
         arrivals.forEach(Runnable::run);
     }
 
-    /** {@code r} runs (on the cloud's thread) each time other computers' texts arrive, until what's returned is run. */
+    /** {@code r} runs (on the cloud's thread) each time other computers' texts arrive, until it's removed. */
     @Override
-    public Runnable onArrival(Runnable r) {
-        arrivals.add(r);
-        return () -> arrivals.remove(r);
-    }
+    public void addArrivalListener(Runnable r) { arrivals.add(r); }
+
+    @Override
+    public void removeArrivalListener(Runnable r) { arrivals.remove(r); }
 
     /**
      * Why it failed, as a person reads it. No room is told by the space left where it was going (the system's own

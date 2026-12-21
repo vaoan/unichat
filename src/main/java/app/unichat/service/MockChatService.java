@@ -90,6 +90,9 @@ public class MockChatService implements ChatService, FolderForwarding {
     @Override public void removeListener(Listener l) { listeners.remove(l); }
 
     @Override
+    public boolean demo() { return true; }
+
+    @Override
     public synchronized void start() {
         if (scheduler != null) return;
         scheduler = Executors.newSingleThreadScheduledExecutor(r -> {
@@ -154,12 +157,6 @@ public class MockChatService implements ChatService, FolderForwarding {
 
     /** A demo Discord server you're in that doesn't come into Unichat until you add it. */
     public static final String OFFERED_GUILD_ID = "900000000000000001";
-
-    /** Demo/tests: no Discord server in Unichat yet, like right after logging in. */
-    public void dropDemoServer() {
-        for (String id : List.of("!server:demo", "!srv-general:demo", "!srv-memes:demo")) chats.remove(id);
-        fireChats();
-    }
 
     private volatile boolean offerAdded;
 

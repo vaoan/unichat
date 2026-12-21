@@ -136,51 +136,51 @@ public final class MainView extends StackPane {
         // A message's notification, a reminder and the unread count are SessionAlerts': they go on with the view let go.
     };
 
-    public MainView(ChatService svc, Stage stage, Notifier notifier, Runnable onLogout, Consumer<String> openLink) {
-        this.svc = svc;
+    public MainView(ChatService given, Stage stage, Notifier notifier, Runnable onLogout, Consumer<String> openLink) {
+        this.svc = app.unichat.service.WindowSide.of(given); // the core, as this window speaks to it
         this.stage = stage;
         this.notifier = notifier;
-        this.audio = new AudioPlayback(svc, this::toast);
+        this.audio = new AudioPlayback(this.svc, this::toast);
         this.onLogout = () -> {
             audio.stop();
             onLogout.run();
         };
         getStyleClass().add("main-root");
 
-        folderDialogs = new FolderDialogs(svc, this::showOverlay, this::hideOverlay);
-        listPane = new ChatListPane(svc, this::openChat, folderDialogs);
+        folderDialogs = new FolderDialogs(this.svc, this::showOverlay, this::hideOverlay);
+        listPane = new ChatListPane(this.svc, this::openChat, folderDialogs);
         listPane.setOnNewChat(this::showNewChat);
         updateBar = new UpdateBar(Core.updates(), openLink);
         listPane.setFooter(updateBar);
         listPane.setFooter(accountAlerts);
         listPane.setToast(this::toast);
-        thread = new ThreadPane(svc, openLink, this::toggleInfo, this::toast, audio, folderDialogs, library);
-        info = new InfoPane(svc, this::toggleInfo, this::toast);
+        thread = new ThreadPane(this.svc, openLink, this::toggleInfo, this::toast, audio, folderDialogs, library);
+        info = new InfoPane(this.svc, this::toggleInfo, this::toast);
         info.setAudio(audio);
         panel = new SidePanel(info);
         thread.setOnShowServer(id -> {
             listPane.showSpace(id);
             listPane.setSelected(currentChatId());
         });
-        stickers = new StickerGrid(svc, library, thread::chat, thread::takeReply, this::toast);
-        MediaItems.keepCached(svc, library);
-        library.addListener(() -> MediaItems.keepCached(svc, library));
+        stickers = new StickerGrid(this.svc, library, thread::chat, thread::takeReply, this::toast);
+        MediaItems.keepCached(this.svc, library);
+        library.addListener(() -> MediaItems.keepCached(this.svc, library));
         panel.setContent(SidePanel.Tab.STICKERS, stickers, stickers::refresh);
         suggestStickers();
         thread.setOnShowStickerSet(this::showStickerSet);
-        GifGrid gifs = new GifGrid(svc, library, thread::chat, thread::takeReply, this::toast);
+        GifGrid gifs = new GifGrid(this.svc, library, thread::chat, thread::takeReply, this::toast);
         panel.setContent(SidePanel.Tab.GIFS, gifs, gifs::refresh);
         EmojiGrid.Tab emojis = EmojiGrid.panel(library, text -> thread.composer().insert(text), this::toast);
         panel.setContent(SidePanel.Tab.EMOJIS, emojis.node(), emojis.refresh());
         FavoritesPane favorites = new FavoritesPane(library, stickers, gifs, text -> thread.composer().insert(text), this::toast);
         panel.setContent(SidePanel.Tab.FAVORITES, favorites, favorites::refresh);
         thread.composer().setOnPanel(this::togglePanel);
-        offerProtectedPhotos(svc);
-        forwards = new app.unichat.ui.timeline.ForwardBar(svc, this::openChatId);
-        sheets(svc);
-        offerChatOptions(svc);
-        olderLauncher = app.unichat.ui.chats.OlderChatsLauncher.of(svc, this::showOverlay, this::hideOverlay);
-        rail = new Rail(svc, listPane, this::showAccounts, this::addAccount, this::gearClicked, olderLauncher);
+        offerProtectedPhotos(this.svc);
+        forwards = new app.unichat.ui.timeline.ForwardBar(this.svc, this::openChatId);
+        sheets(this.svc);
+        offerChatOptions(this.svc);
+        olderLauncher = app.unichat.ui.chats.OlderChatsLauncher.of(this.svc, this::showOverlay, this::hideOverlay);
+        rail = new Rail(this.svc, listPane, this::showAccounts, this::addAccount, this::gearClicked, olderLauncher);
         threadArea.setCenter(thread);
         SplitPane split = new SplitPane(listPane, threadArea);
         split.setDividerPositions(0.3);
@@ -197,11 +197,11 @@ public final class MainView extends StackPane {
         BorderPane main = new BorderPane(split);
         main.setLeft(rail);
         // On disk (this computer's paths, so it stays here like session.properties): a batch survives a restart.
-        java.nio.file.Path pendingUploads = Core.preferences().dir().resolve(svc instanceof app.unichat.service.MockChatService ? "uploads-demo.json" : "uploads.json");
-        uploads = new UploadBar(app.unichat.service.UploadQueue.of(svc, pendingUploads), svc, this::openChatId);
-        exploring = new ExploreBar(app.unichat.service.Savings.of(svc), svc, this::openChatId);
-        resting = app.unichat.ui.chats.RestBar.of(svc, listPane);
-        olderChats = app.unichat.ui.chats.OlderChatsBar.of(svc);
+        java.nio.file.Path pendingUploads = Core.preferences().dir().resolve(this.svc.demo() ? "uploads-demo.json" : "uploads.json");
+        uploads = new UploadBar(app.unichat.service.UploadQueue.of(this.svc, pendingUploads), this.svc, this::openChatId);
+        exploring = new ExploreBar(app.unichat.service.Savings.of(this.svc), this.svc, this::openChatId);
+        resting = app.unichat.ui.chats.RestBar.of(this.svc, listPane);
+        olderChats = app.unichat.ui.chats.OlderChatsBar.of(this.svc);
         main.setTop(new javafx.scene.layout.VBox(connection, new AudioBar(audio, c -> openChat(c, true)), uploads, forwards, exploring,
                 resting, new CloakBar(Core.protection()), olderChats));
 
@@ -220,21 +220,21 @@ public final class MainView extends StackPane {
         thread.composer().layoutBoundsProperty().addListener((o, a, b) -> { if (toast.isVisible()) placeToast(); });
 
         getChildren().addAll(main, overlay, toast);
-        WindowShortcuts shortcuts = new WindowShortcuts(this, svc, rail, listPane, thread, panel);
+        WindowShortcuts shortcuts = new WindowShortcuts(this, this.svc, rail, listPane, thread, panel);
         addEventFilter(KeyEvent.KEY_PRESSED, shortcuts);
         addEventHandler(KeyEvent.KEY_PRESSED, shortcuts::typeIntoComposer); // a handler: after anything that used the key
         addEventFilter(KeyEvent.KEY_RELEASED, e -> thread.composer().aiKeyReleased(e.getCode()));
         stage.showingProperty().addListener(onShowing);
         stage.focusedProperty().addListener(onFocused);
 
-        svc.addListener(listener);
+        this.svc.addListener(listener);
         app.unichat.support.Storage.SHARED.addListener(onStorage);
-        showConnection(svc.connectionState());
+        showConnection(this.svc.connectionState());
         showAccountAlerts();
         refreshAll();
-        String warning = svc.preferencesWarning();
+        String warning = this.svc.preferencesWarning();
         if (warning != null) toast(warning);
-        svc.onSaveFailure(text -> Platform.runLater(() -> toast(text)));
+        this.svc.onSaveFailure(text -> Platform.runLater(() -> toast(text)));
     }
 
     /**
@@ -304,7 +304,8 @@ public final class MainView extends StackPane {
             threadThrottle.ran();
             thread.rebuild(false);
             thread.refreshHeader();
-            if (stage.isFocused() && open.isUnread()) svc.markRead(chatId);
+            Chat now = thread.chat(); // asked again by the header: the one held before is a copy the change never reached
+            if (stage.isFocused() && now != null && now.isUnread()) svc.markRead(chatId);
             if (infoVisible) panel.refresh();
         }
     }
@@ -752,7 +753,9 @@ public final class MainView extends StackPane {
             thread.kept().use(app.unichat.ui.timeline.KeptTexts.none(), machine -> null);
         } else {
             app.unichat.service.Saving a = app.unichat.service.Savings.of(svc);
-            keptStop = a.onArrival(thread.kept()::textsArrived);
+            Runnable arrived = thread.kept()::textsArrived; // the same one is removed: an add and a remove, as on the wire
+            a.addArrivalListener(arrived);
+            keptStop = () -> a.removeArrivalListener(arrived);
             thread.kept().use(a::olderThan, machine -> cloud.computers().stream().filter(x -> x.machine().equals(machine))
                     .map(app.unichat.api.Computer::name).findFirst().orElse(null));
         }

@@ -53,7 +53,8 @@ public final class OlderChatsBar extends TaskBar {
 
     /** For the window: the bar follows the service's run; a service without older chats gets a bar that never shows. */
     public static OlderChatsBar of(app.unichat.service.ChatService svc) {
-        if (!(svc instanceof OlderChats older)) return new OlderChatsBar(() -> null, l -> { }, l -> { }, OlderChatsBar::afterAMoment);
+        OlderChats older = svc.olderChats();
+        if (older == null) return new OlderChatsBar(() -> null, l -> { }, l -> { }, OlderChatsBar::afterAMoment);
         return new OlderChatsBar(older);
     }
 

@@ -29,7 +29,8 @@ public interface Saving {
         @Override public CompletableFuture<List<SavedText>> said(Message m) { return CompletableFuture.completedFuture(List.of()); }
         @Override public CompletableFuture<List<KeptLine>> olderThan(Chat chat, Instant before) { return CompletableFuture.completedFuture(List.of()); }
         @Override public void wroteBefore(String chatId, String sent, String written) { /* nothing kept */ }
-        @Override public Runnable onArrival(Runnable r) { return () -> { }; }
+        @Override public void addArrivalListener(Runnable r) { /* nothing arrives */ }
+        @Override public void removeArrivalListener(Runnable r) { /* nothing was added */ }
         @Override public Exploring exploring(String chatId) { return new Exploring(false, null, false, 0, 0, 0, null); }
         @Override public List<String> exploringChats() { return List.of(); }
         @Override public void addExploringListener(Runnable r) { /* never changes */ }
@@ -73,8 +74,10 @@ public interface Saving {
     /** {@code written} was corrected by the AI into {@code sent} before it went: both are kept. */
     void wroteBefore(String chatId, String sent, String written);
 
-    /** {@code r} runs (on the cloud's thread) each time other computers' texts arrive, until what's returned is run. */
-    Runnable onArrival(Runnable r);
+    /** {@code r} runs (on the cloud's thread) each time other computers' texts arrive, until it's removed. */
+    void addArrivalListener(Runnable r);
+
+    void removeArrivalListener(Runnable r);
 
     /** Where exploring {@code chatId}'s past is. Any thread. */
     Exploring exploring(String chatId);

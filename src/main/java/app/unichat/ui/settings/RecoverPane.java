@@ -73,7 +73,7 @@ public final class RecoverPane extends VBox {
 
     /** Whether there's anything to recover into: a session with its own cloud and bridges (never the demo). */
     public static boolean offered(ChatService svc) {
-        return svc instanceof BridgeAccess && CloudPage.current() != null;
+        return svc.bridgeAccess() != null && CloudPage.current() != null;
     }
 
     /** What "Iniciar sesión de nuevo" on an account that failed to sign in by itself starts. */
@@ -181,7 +181,8 @@ public final class RecoverPane extends VBox {
     private void drawSignIns() {
         lines = null;
         signIns.getChildren().clear();
-        if (svc instanceof BridgeAccess m && !m.sharedSignIns().isEmpty()) {
+        BridgeAccess m = svc.bridgeAccess();
+        if (m != null && !m.sharedSignIns().isEmpty()) {
             SharedSignInLines l = new SharedSignInLines(m.sharedSignIns(), again, m.sharedSignIn(), toast);
             lines = l;
             signIns.getChildren().add(l);

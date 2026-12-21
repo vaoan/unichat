@@ -29,7 +29,20 @@ public final class ThreadRows {
     public record DayRow(Instant day) implements Row {}
 
     /** {@code first}/{@code last}: position in the sender group; {@code revision}: another value means drawing it again. */
-    public record MessageRow(Message message, boolean first, boolean last, int revision) implements Row {}
+    public record MessageRow(Message message, boolean first, boolean last, int revision) implements Row {
+        /**
+         * The same row by what it draws: its message's id, its place and its revision, whichever copy holds it. A window
+         * in another process gets new copies each time it asks, and only what changed is drawn again.
+         */
+        @Override
+        public boolean equals(Object o) {
+            return o instanceof MessageRow r && r.message.id().equals(message.id()) && r.first == first && r.last == last
+                    && r.revision == revision;
+        }
+
+        @Override
+        public int hashCode() { return java.util.Objects.hash(message.id(), first, last, revision); }
+    }
 
     /**
      * Above the kept texts ({@link KeptRow}): how many, and the machine they all came from ({@code texts/<machine>/}); null

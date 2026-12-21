@@ -232,7 +232,8 @@ public final class AccountsPane extends VBox {
         VBox content = new VBox(12, sub, scroll, buttons);
         // What signed in by itself from the vault, and what couldn't, above the accounts while there's any.
         sharedLines = null;
-        if (svc instanceof BridgeAccess m && !m.sharedSignIns().isEmpty()) {
+        BridgeAccess m = svc.bridgeAccess();
+        if (m != null && !m.sharedSignIns().isEmpty()) {
             SharedSignInLines lines = new SharedSignInLines(m.sharedSignIns(), this::startLogin, m.sharedSignIn(), toast);
             sharedLines = lines;
             content.getChildren().add(1, lines);
@@ -290,7 +291,8 @@ public final class AccountsPane extends VBox {
         actions.setAlignment(Pos.CENTER_LEFT);
         HBox who = new HBox(12, icon, text);
         who.setAlignment(Pos.CENTER_LEFT);
-        if (a.network() == Network.DISCORD && svc instanceof BridgeAccess m) {
+        BridgeAccess m = svc.bridgeAccess();
+        if (a.network() == Network.DISCORD && m != null) {
             // Discord bridges no server by default: choosing them is part of connecting Discord.
             Button servers = new Button(I18n.t("accounts.servers"));
             servers.getStyleClass().add("secondary-button");
@@ -435,7 +437,8 @@ public final class AccountsPane extends VBox {
     public void startLogin(Network n) {
         dispose();
         // Local server: the bridge itself says how to log in (always up to date). Otherwise: the bot chat.
-        if (svc instanceof BridgeAccess m && m.bridgeLogin(n) != null) {
+        BridgeAccess m = svc.bridgeAccess();
+        if (m != null && m.bridgeLogin(n) != null) {
             if (n == Network.TELEGRAM && !Core.telegramKeys().saved()) {
                 // Telegram won't run without the person's own keys: ask here, not as an error afterwards.
                 setView(I18n.t("login.connectTitle", "Telegram"), new TelegramKeysForm(I18n.t("accounts.saveContinue"), () -> startBridgeLogin(m, n)), this::showPicker);

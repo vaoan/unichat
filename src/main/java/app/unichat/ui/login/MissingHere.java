@@ -70,7 +70,8 @@ public final class MissingHere {
      * signs in through bridges.
      */
     public static List<Item> of(List<Computer> others, ChatService svc) {
-        return of(others, svc.accounts(), svc instanceof BridgeAccess b ? b.sharedSignIns() : List.of());
+        BridgeAccess b = svc.bridgeAccess();
+        return of(others, svc.accounts(), b != null ? b.sharedSignIns() : List.of());
     }
 
     /**

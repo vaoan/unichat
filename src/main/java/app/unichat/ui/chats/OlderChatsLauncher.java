@@ -27,7 +27,8 @@ public final class OlderChatsLauncher {
 
     /** For a service that has older chats, with the window's overlay ({@code show} and {@code hide}); else none. */
     public static @Nullable OlderChatsLauncher of(ChatService svc, Consumer<Node> show, Runnable hide) {
-        return svc instanceof OlderChats older ? new OlderChatsLauncher(older, new OlderChatsSheet(show, hide)) : null;
+        OlderChats older = svc.olderChats();
+        return older != null ? new OlderChatsLauncher(older, new OlderChatsSheet(show, hide)) : null;
     }
 
     /** Some of {@code nets} has a step to run. */

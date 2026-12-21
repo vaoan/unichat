@@ -19,6 +19,7 @@
     <maven.build.timestamp.format>yyyyMMdd-HHmmss-SSS</maven.build.timestamp.format>
     <!-- The headless-ui profile sets it; surefire adds the temp folder to it. -->
     <argLine></argLine>
+    <!-- -Dunichat.overTheWire=true with -Pover-the-wire: the window speaks to the core through the protocol (OverTheWire). -->
     <!-- JaCoCo's floors, each package's least line coverage (the jacoco-maven-plugin's comment says how they're set);
          headless-ui raises the packages its UI tests reach further. -->
     <jacoco.floor.app.unichat>0.10</jacoco.floor.app.unichat>
@@ -643,6 +644,14 @@
         <jacoco.floor.app.unichat.ui.timeline>0.85</jacoco.floor.app.unichat.ui.timeline>
         <jacoco.floor.app.unichat.update>0.70</jacoco.floor.app.unichat.update>
         <!-- video at 0.75, not its Mac 0.85: the same tests skip on Linux as in the plain build. -->
+      </properties>
+    </profile>
+    <profile>
+      <!-- Instead of headless-ui: the whole UI suite, headless, with the window speaking to the core through app.unichat.wire,
+           as a window in another process or language would (app.unichat.OverTheWire). For tests only, not verify. -->
+      <id>over-the-wire</id>
+      <properties>
+        <argLine>-Dunichat.uiTests=true -Dunichat.headless=true -Dglass.platform=Headless -Dprism.order=sw -Djava.awt.headless=true -Dunichat.overTheWire=true -Djunit.jupiter.execution.timeout.default=60s</argLine>
       </properties>
     </profile>
   </profiles>

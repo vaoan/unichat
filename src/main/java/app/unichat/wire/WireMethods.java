@@ -88,4 +88,22 @@ final class WireMethods {
         }
         return null;
     }
+
+    /**
+     * Whether a method lets go of the callbacks it's given ({@code removeListener}, {@code removeX}): once it returns,
+     * neither side holds them, so the window they belong to can be freed. A method that answers with a future holds its
+     * callbacks (a job's progress) until the future ends, whatever its name.
+     */
+    static boolean lets(String method) {
+        return method.startsWith("remove");
+    }
+
+    /**
+     * Whether a method puts its callback in place of the one before ({@code onSaveFailure(c)}: named "on…", one
+     * callback, nothing answered): the one replaced, or taken away by null, is held by neither side any more.
+     */
+    static boolean places(Method m) {
+        return m.getName().startsWith("on") && m.getReturnType() == void.class && m.getParameterCount() == 1
+                && WireJson.staysThere(m.getParameterTypes()[0]);
+    }
 }

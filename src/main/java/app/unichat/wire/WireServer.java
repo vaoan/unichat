@@ -73,6 +73,8 @@ public final class WireServer implements AutoCloseable {
     private final String token;
     private final Map<String, Role> roles = new ConcurrentHashMap<>();
     private final Map<String, Object> callbacks = new ConcurrentHashMap<>();
+    /** The callback id each "on…" method holds now (role.method), to let the one before go. */
+    private final Map<String, String> placed = new ConcurrentHashMap<>();
     private final List<Listener> listeners = new CopyOnWriteArrayList<>();
     private final Map<String, Instant> codes = new ConcurrentHashMap<>();
     private final AtomicLong refs = new AtomicLong();
@@ -130,6 +132,9 @@ public final class WireServer implements AutoCloseable {
     public void page(String path, String root) {
         http.createContext(path, x -> StaticFiles.serve(x, path, root));
     }
+
+    /** How many of a window's callbacks the core may call now. */
+    int callbacksHeld() { return callbacks.size(); }
 
     @Override
     public void close() {
@@ -208,6 +213,9 @@ public final class WireServer implements AutoCloseable {
         } catch (InvocationTargetException e) {
             throw unwrap(e.getCause() == null ? e : e.getCause());
         }
+        if (WireMethods.places(m)) replaced(call.path("role").asText() + "." + name, args.path(0).path("callback").asText(null));
+        boolean job = out instanceof CompletableFuture<?>;
+        if (WireMethods.lets(name) || job) for (JsonNode a : args) if (a.path("callback").isTextual()) callbacks.remove(a.get("callback").asText());
         Type type = m.getGenericReturnType();
         if (out instanceof CompletableFuture<?> f) {
             try {
@@ -221,6 +229,12 @@ public final class WireServer implements AutoCloseable {
             type = type instanceof ParameterizedType p ? p.getActualTypeArguments()[0] : Object.class;
         }
         return new Value(out, type);
+    }
+
+    /** The callback id {@code key} holds now is {@code now}: the one before it, if another, is let go. */
+    private void replaced(String key, @Nullable String now) {
+        String before = now == null ? placed.remove(key) : placed.put(key, now);
+        if (before != null && !before.equals(now)) callbacks.remove(before);
     }
 
     private @Nullable Object argument(@Nullable JsonNode node, Type type) {

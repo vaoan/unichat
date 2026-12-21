@@ -40,6 +40,18 @@ class StickersKeptUiTest {
         }
     }
 
+    /** The same with the window on the wire: a sticker's file comes later, and what still plays is used, not read again. */
+    @Test
+    void aStickersFileThatComesLaterIsNotReadAgain() throws Exception {
+        app.unichat.OverTheWire.on();
+        TimelineWindow w = TimelineWindow.open(5);
+        try {
+            check(w);
+        } finally {
+            w.close();
+        }
+    }
+
     private static void check(TimelineWindow w) throws IOException, InterruptedException {
         Files.createDirectories(Settings.dataDir());
         for (int i = 0; i < 3; i++) {
