@@ -1,5 +1,6 @@
 package app.unichat.matrix;
 
+import app.unichat.api.Preferences;
 import app.unichat.service.Changes;
 import app.unichat.settings.Settings;
 import com.sun.net.httpserver.HttpServer;
@@ -30,7 +31,7 @@ class ReadOnReplyTest {
     private HttpServer server;
     /** The messages each public read receipt went for, in order. */
     private final List<String> receipts = new CopyOnWriteArrayList<>();
-    private Settings.ReadReceipts was;
+    private Preferences.ReadReceipts was;
     @SuppressWarnings("NullAway.Init") // each test makes it before use; @AfterEach stops it only if made
     private MatrixChatService svc;
 
@@ -62,7 +63,7 @@ class ReadOnReplyTest {
         Settings.get().setReadReceipts(was);
     }
 
-    private void open(Settings.ReadReceipts when) throws InterruptedException {
+    private void open(Preferences.ReadReceipts when) throws InterruptedException {
         Settings.get().setReadReceipts(when);
         svc = new MatrixChatService("http://127.0.0.1:" + server.getAddress().getPort(), "@me:example.org", "read-on-reply-" + when);
         Changes changes = new Changes();
@@ -73,14 +74,14 @@ class ReadOnReplyTest {
 
     @Test
     void answeringSaysItWasRead() throws Exception {
-        open(Settings.ReadReceipts.ON_REPLY);
+        open(Preferences.ReadReceipts.ON_REPLY);
         svc.sendText(ROOM, "sí", null).get();
         assertEquals(List.of("$1"), receipts);
     }
 
     @Test
     void reactingIsAnsweringTooAndTakingItAwaySaysNothingMore() throws Exception {
-        open(Settings.ReadReceipts.ON_REPLY);
+        open(Preferences.ReadReceipts.ON_REPLY);
         svc.toggleReaction(ROOM, "$1", "👍").get();
         assertEquals(List.of("$1"), receipts, "a reaction is an answer");
         svc.toggleReaction(ROOM, "$1", "👍").get();
@@ -89,7 +90,7 @@ class ReadOnReplyTest {
 
     @Test
     void neverIsNever() throws Exception {
-        open(Settings.ReadReceipts.NEVER);
+        open(Preferences.ReadReceipts.NEVER);
         svc.toggleReaction(ROOM, "$1", "👍").get();
         svc.sendText(ROOM, "sí", null).get();
         assertEquals(List.of(), receipts);

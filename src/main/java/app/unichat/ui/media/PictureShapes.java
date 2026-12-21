@@ -1,6 +1,6 @@
 package app.unichat.ui.media;
 
-import app.unichat.settings.Settings;
+import app.unichat.api.Core;
 import app.unichat.support.BackgroundWriter;
 import app.unichat.support.BoundedMap;
 import app.unichat.support.SafeFile;
@@ -43,7 +43,7 @@ public final class PictureShapes {
     public static synchronized PictureShapes get() {
         PictureShapes s = shared;
         if (s == null) {
-            s = new PictureShapes(Settings.get().cacheDir().resolve("picture-shapes.tsv"));
+            s = new PictureShapes(Core.preferences().cacheDir().resolve("picture-shapes.tsv"));
             shared = s;
         }
         return s;

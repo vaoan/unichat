@@ -1,5 +1,6 @@
 package app.unichat.matrix;
 
+import app.unichat.api.Preferences;
 import app.unichat.model.Chat;
 import app.unichat.model.ConnectionState;
 import app.unichat.model.Message;
@@ -194,7 +195,7 @@ class OlderChatsNotifyTest {
     @Test
     void aLoadLeavesTheUnreadBadgeAsItWas() throws Exception {
         @Nullable String receipts = app.unichat.settings.Settings.get().getString("privacy.readReceiptsWhen");
-        app.unichat.settings.Settings.get().setReadReceipts(app.unichat.settings.Settings.ReadReceipts.ALWAYS);
+        app.unichat.settings.Settings.get().setReadReceipts(Preferences.ReadReceipts.ALWAYS);
         try {
             loadLeavesTheBadge();
         } finally {

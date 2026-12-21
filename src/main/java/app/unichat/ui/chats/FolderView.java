@@ -1,5 +1,6 @@
 package app.unichat.ui.chats;
 
+import app.unichat.api.Core;
 import app.unichat.ui.Formats;
 import app.unichat.ui.FxCoalescer;
 import app.unichat.ui.Icons;
@@ -402,7 +403,7 @@ final class FolderView extends VBox {
             badge.setText(Formats.badge(n));
             Nodes.show(badge, n > 0);
             // The chats' own spacing (ChatRowCell), compact list included.
-            setPadding(app.unichat.settings.Settings.get().compactList() ? new Insets(4, 10, 4, 10) : new Insets(8, 10, 8, 10));
+            setPadding(Core.preferences().compactList() ? new Insets(4, 10, 4, 10) : new Insets(8, 10, 8, 10));
             setGraphic(root);
             setAccessibleText(f.name() + ", " + I18n.n("folders.chatCount", size) + (n == 0 ? "" : ", " + I18n.n("rail.unread", n))
                     + (newest == null ? "" : ", " + lastLine(newest)));

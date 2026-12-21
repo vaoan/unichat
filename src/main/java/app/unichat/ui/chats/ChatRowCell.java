@@ -1,5 +1,6 @@
 package app.unichat.ui.chats;
 
+import app.unichat.api.Core;
 import app.unichat.ui.A11yText;
 import app.unichat.ui.Formats;
 import app.unichat.ui.Icons;
@@ -7,7 +8,6 @@ import app.unichat.ui.ListRows;
 import app.unichat.ui.Nodes;
 import app.unichat.model.Chat;
 import app.unichat.service.ChatService;
-import app.unichat.settings.Settings;
 import app.unichat.support.I18n;
 import javafx.geometry.Insets;
 import javafx.geometry.Pos;
@@ -112,7 +112,7 @@ final class ChatRowCell extends ListCell<Chat> implements ListRows.Redrawable {
             pseudoClassStateChanged(javafx.css.PseudoClass.getPseudoClass("current"), false);
             return;
         }
-        boolean compact = Settings.get().compactList();
+        boolean compact = Core.preferences().compactList();
         pseudoClassStateChanged(javafx.css.PseudoClass.getPseudoClass("compact"), compact);
         String a11y = drawChat(c);
         boolean unjoined = pane.channels().isUnjoined(c);
@@ -132,7 +132,7 @@ final class ChatRowCell extends ListCell<Chat> implements ListRows.Redrawable {
     /** What every row starts from. Returns what a screen reader says for it. */
     private String drawChat(Chat c) {
         avatar.set(c.title(), c.id(), c.avatarUrl(), svc);
-        avatar.setNetwork(c.network(), Settings.get().showNetworkBadges());
+        avatar.setNetwork(c.network(), Core.preferences().showNetworkBadges());
         name.setText(c.title());
         String account = pane.filterProperty().get().accountId() == null ? Accounts.forChat(pane.accounts(), c) : null;
         // Several accounts on this network: a tiny avatar says which one (full name on hover / screen reader).

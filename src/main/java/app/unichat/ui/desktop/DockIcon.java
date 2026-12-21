@@ -1,6 +1,6 @@
 package app.unichat.ui.desktop;
 
-import app.unichat.settings.Settings;
+import app.unichat.api.Core;
 import app.unichat.support.Os;
 
 import com.sun.jna.Function;
@@ -100,7 +100,7 @@ public final class DockIcon {
     }
 
     private static void apply() {
-        setPolicy(regular(mainShowing, otherWindows, Settings.get().showInDock(), trayAvailable) ? POLICY_REGULAR : POLICY_ACCESSORY);
+        setPolicy(regular(mainShowing, otherWindows, Core.preferences().showInDock(), trayAvailable) ? POLICY_REGULAR : POLICY_ACCESSORY);
     }
 
     private static boolean setPolicy(long policy) {

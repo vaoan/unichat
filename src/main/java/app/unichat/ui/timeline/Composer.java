@@ -1,5 +1,6 @@
 package app.unichat.ui.timeline;
 
+import app.unichat.api.Core;
 import app.unichat.ui.FxCoalescer;
 import app.unichat.ui.Icons;
 import app.unichat.ui.Nodes;
@@ -9,7 +10,6 @@ import app.unichat.model.Chat;
 import app.unichat.support.I18n;
 import app.unichat.model.Message;
 import app.unichat.service.ChatService;
-import app.unichat.settings.Settings;
 import app.unichat.support.Errors;
 import javafx.animation.PauseTransition;
 import javafx.application.Platform;
@@ -473,7 +473,7 @@ public final class Composer extends VBox {
 
     /** Enter sends or breaks the line, as the setting says; with a modifier, the other one. */
     private void onEnter(KeyEvent e) {
-        boolean sendOnEnter = Settings.get().sendOnEnter();
+        boolean sendOnEnter = Core.preferences().sendOnEnter();
         boolean modifier = e.isShortcutDown();
         if ((sendOnEnter && !e.isShiftDown() && !e.isAltDown()) || (!sendOnEnter && modifier)) {
             e.consume();
@@ -594,7 +594,7 @@ public final class Composer extends VBox {
     }
 
     private void onTyped(String text) {
-        if (chatId == null || editing != null || !Settings.get().sendTypingNotifications()) return;
+        if (chatId == null || editing != null || !Core.preferences().sendTypingNotifications()) return;
         if (text.isEmpty()) {
             stopTyping();
             return;

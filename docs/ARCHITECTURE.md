@@ -27,7 +27,7 @@ Each package may only depend on the ones below it. `ArchitectureTest` checks thi
 | `gif` | GIF search providers and frame reading | `model`, `settings`, `support` |
 | `login` | Logging in to the bridges and browser cookies | `model`, `support` |
 | `update` | Asks GitHub whether there is a new version of Unichat (`UpdateChecker`; the rules without network in `UpdatePolicy`) | `settings`, `support` |
-| `settings` | Preferences | `support` |
+| `settings` | Preferences (implements `api.Preferences`) | `support`, `api` |
 | `model`, `support`, `bridge` | Domain data; utilities (`Os`, `Hashes`, `Redactor`, `BundledTools`, `Urls`, `Errors`, `Folders`, `Processes`, `Threads`, `ConvertedFiles`, `AppVersion`, `ErrorReport`, `PathParts`, `BoundedMap`, `LighterPictures`: a server thumbnail kept as the lightest file, `SharedSession`: one network's login as the vault carries it to another computer, `DiscordTokens`: the shape of a Discord user token); what `matrix` and `server` share about the bridges (`BridgeStates`, `BridgePorts`, `LoginsCache`, `ChatLimits`: how many chats each bridge was asked for, `SessionFields`: which login values each cookie/token bridge keeps and which step field each fills) | nothing in the project (`bridge`: `support` only) |
 
 Signing in creates the service, so the first screen gets a `service.SignIn` (the root's `SignInFlow`, the one place
@@ -44,13 +44,12 @@ receives `MediaSource`, not the whole service.
 
 ## The boundary
 
-The UI is on its way to reaching the core only through `service`, so another window (another toolkit) can one day drive
-the same core over a local protocol (`docs/superpowers/plans/2026-12-20-front-back-split.md`). The core is every package
-but `ui`, `service`, `model` and `support`. `ArchitectureTest.theUiReachesTheCoreOnlyThroughTheServiceOrItsListedDebt`
-lists each class of the core the UI still names (`src/test/resources/app/unichat/ui-reaches.txt`, read from the
-bytecode): a new one fails the build, and one that's gone must come off the list, so it only shrinks.
+The UI reaches the core only through the boundary's roles (`api`), `service`, `model`, the media codecs (`codec`) and
+`support`, so another window (another toolkit) can drive the same core over a local protocol
+(`docs/superpowers/plans/2026-12-20-front-back-split.md`). `ArchitectureTest.theUiReachesTheCoreOnlyThroughItsRoles`
+fails the build on any other class of the core the UI names (read from the bytecode).
 
-To take a package off it: `api` declares a small role and the plain records it needs (`AppUpdates`, `Release`), the
+A new need of the window: `api` declares a small role and the plain records it needs (`AppUpdates`, `Release`), the
 core's class implements it (`UpdateChecker implements AppUpdates`), the app sets it at startup (`Core.use(…)`, before
 any window; each role is a harmless `NONE` until then, as in tests), and the UI calls `Core.updates()`. `api` uses only
 `model` and `support` (`ArchitectureTest.theBoundarysRolesKnowOnlyTheModelAndTheUtilities`), so every core package may

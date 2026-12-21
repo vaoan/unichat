@@ -1,5 +1,6 @@
 package app.unichat.ui.settings;
 
+import app.unichat.api.Preferences;
 import app.unichat.api.SpeechModel;
 
 import app.unichat.api.SpeechEngine;
@@ -7,7 +8,6 @@ import app.unichat.api.SpeechEngine;
 import app.unichat.api.Core;
 
 import app.unichat.ui.Labels;
-import app.unichat.settings.Settings;
 import app.unichat.support.I18n;
 import javafx.scene.Node;
 import javafx.scene.control.Label;
@@ -27,7 +27,7 @@ final class SpeechPage {
 
     /** Voice notes to text with what's on this computer: the bundled Whisper or the user's own command. */
     static Node build() {
-        Settings s = Settings.get();
+        Preferences s = Core.preferences();
         Label intro = Labels.help(I18n.t("settings.speech.intro"));
 
         Label modelState = Labels.help("");

@@ -22,6 +22,7 @@ public final class Core {
     private static volatile BrowserSignIn browserSignIn = BrowserSignIn.NONE;
     private static volatile CloudAccounts cloudAccounts = CloudAccounts.NONE;
     private static volatile PasskeyProbing passkeyProbe = PasskeyProbing.NONE;
+    private static volatile Preferences preferences = new MemoryPreferences(java.nio.file.Path.of(System.getProperty("java.io.tmpdir"), "unichat"));
 
     private Core() {}
 
@@ -92,4 +93,9 @@ public final class Core {
     public static PasskeyProbing passkeyProbe() { return passkeyProbe; }
 
     public static void use(PasskeyProbing p) { passkeyProbe = p; }
+
+    /** The person's preferences (the core's settings). */
+    public static Preferences preferences() { return preferences; }
+
+    public static void use(Preferences p) { preferences = p; }
 }

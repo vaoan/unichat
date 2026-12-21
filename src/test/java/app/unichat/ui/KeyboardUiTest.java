@@ -1,5 +1,6 @@
 package app.unichat.ui;
 
+import app.unichat.api.Preferences;
 import app.unichat.Present;
 import app.unichat.ui.chats.ChatListPane;
 import app.unichat.ui.chats.Rail;
@@ -104,7 +105,7 @@ class KeyboardUiTest {
 
         double before = Settings.get().fontScale();
         press(scene, KeyCode.EQUALS, false, true);
-        assertEquals(Math.min(Settings.MAX_FONT_SCALE, before + 0.1), Settings.get().fontScale(), 0.001);
+        assertEquals(Math.min(Preferences.MAX_FONT_SCALE, before + 0.1), Settings.get().fontScale(), 0.001);
         press(scene, KeyCode.DIGIT0, false, true);
         assertEquals(1.0, Settings.get().fontScale(), 0.001);
         svc.stop();

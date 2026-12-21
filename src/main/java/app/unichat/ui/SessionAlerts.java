@@ -1,10 +1,10 @@
 package app.unichat.ui;
 
+import app.unichat.api.Core;
 import app.unichat.model.Chat;
 import app.unichat.model.ConnectionState;
 import app.unichat.model.Message;
 import app.unichat.service.ChatService;
-import app.unichat.settings.Settings;
 import app.unichat.support.I18n;
 import app.unichat.ui.chats.ChatFilter;
 import app.unichat.ui.desktop.NotificationPolicy;
@@ -77,13 +77,13 @@ public final class SessionAlerts {
 
     private void incoming(Chat chat, Message m) {
         boolean viewing = stage.isFocused() && stage.isShowing() && chat.id().equals(openChat.get());
-        var settings = Settings.get();
+        var settings = Core.preferences();
         if (NotificationPolicy.shouldNotify(chat.archived(), settings.notifyArchived(), viewing)) notifier.notify(chat, m);
         if (settings.speakMessages() && (!chat.archived() || settings.notifyArchived())) Speaker.say(A11yText.spoken(chat, m, settings.notificationPreview()));
     }
 
     private void reminder(Chat chat) {
         notifier.reminder(chat);
-        if (Settings.get().speakMessages()) Speaker.say(I18n.t("main.reminderSpoken", chat.title()));
+        if (Core.preferences().speakMessages()) Speaker.say(I18n.t("main.reminderSpoken", chat.title()));
     }
 }

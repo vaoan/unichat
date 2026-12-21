@@ -1,5 +1,6 @@
 package app.unichat.ui.emoji;
 
+import app.unichat.api.Core;
 import app.unichat.ui.Labels;
 import app.unichat.ui.media.MediaTile;
 import app.unichat.ui.media.MediaLoading;
@@ -13,7 +14,6 @@ import app.unichat.model.Network;
 import app.unichat.model.StickerPack;
 import app.unichat.service.ChatService;
 import app.unichat.service.FavoriteRefresh;
-import app.unichat.settings.Settings;
 import app.unichat.ui.Icons;
 import app.unichat.ui.SearchFields;
 import app.unichat.support.I18n;
@@ -209,7 +209,7 @@ public final class StickerGrid extends ScrollPane {
      * set could be brought.
      */
     public void rebuildOnce(List<Account> accounts) {
-        if (Settings.get().favoritesRebuilt() || System.currentTimeMillis() < notBefore) return;
+        if (Core.preferences().favoritesRebuilt() || System.currentTimeMillis() < notBefore) return;
         if (accounts.stream().noneMatch(a -> a.network() == Network.TELEGRAM && a.status() == AccountStatus.CONNECTED)) return;
         rebuild(true);
     }
@@ -226,7 +226,7 @@ public final class StickerGrid extends ScrollPane {
                 if (!once) toast.accept(I18n.t("library.rebuildFailed"));
                 return;
             }
-            if (r.failedSets() == 0) Settings.get().setFavoritesRebuilt(true);
+            if (r.failedSets() == 0) Core.preferences().setFavoritesRebuilt(true);
             else notBefore = System.currentTimeMillis() + RETRY_MS;
             if (!once || r.rebuilt() > 0) toast.accept(I18n.n("library.rebuilt", r.rebuilt()));
         }));

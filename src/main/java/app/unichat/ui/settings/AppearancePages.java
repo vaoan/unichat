@@ -1,9 +1,10 @@
 package app.unichat.ui.settings;
 
+import app.unichat.api.Core;
+import app.unichat.api.Preferences;
 import app.unichat.ui.Shortcuts;
 import app.unichat.ui.Speaker;
 import app.unichat.ui.Theme;
-import app.unichat.settings.Settings;
 import app.unichat.support.I18n;
 import edu.umd.cs.findbugs.annotations.SuppressFBWarnings;
 import javafx.geometry.Pos;
@@ -34,8 +35,8 @@ final class AppearancePages {
 
     @SuppressFBWarnings(value = "IMPROPER_UNICODE", justification = "an accent colour in hex from our own list")
     static Node appearance(Runnable changed) {
-        Settings s = Settings.get();
-        Node themes = plainChips(I18n.t("settings.appearance.mode"), List.of(Settings.Theme.values()), t -> switch (t) {
+        Preferences s = Core.preferences();
+        Node themes = plainChips(I18n.t("settings.appearance.mode"), List.of(Preferences.Theme.values()), t -> switch (t) {
             case SYSTEM -> I18n.t("settings.option.system");
             case LIGHT -> I18n.t("settings.theme.light");
             case DARK -> I18n.t("settings.theme.dark");
@@ -98,8 +99,8 @@ final class AppearancePages {
     }
 
     private static Slider fontSlider(Runnable changed) {
-        Settings s = Settings.get();
-        Slider font = new Slider(Settings.MIN_FONT_SCALE, Settings.MAX_FONT_SCALE, s.fontScale());
+        Preferences s = Core.preferences();
+        Slider font = new Slider(Preferences.MIN_FONT_SCALE, Preferences.MAX_FONT_SCALE, s.fontScale());
         font.setMajorTickUnit(0.15);
         font.setSnapToTicks(false);
         font.setPrefWidth(200);
@@ -126,8 +127,8 @@ final class AppearancePages {
     }
 
     /** Three chips: System / On / Off. */
-    private static Node modeChips(String accessible, Settings.Mode current, Consumer<Settings.Mode> save) {
-        return plainChips(accessible, List.of(Settings.Mode.values()), m -> switch (m) {
+    private static Node modeChips(String accessible, Preferences.Mode current, Consumer<Preferences.Mode> save) {
+        return plainChips(accessible, List.of(Preferences.Mode.values()), m -> switch (m) {
             case SYSTEM -> I18n.t("settings.option.system");
             case ON -> I18n.t("settings.option.on");
             case OFF -> I18n.t("settings.option.off");
@@ -140,7 +141,7 @@ final class AppearancePages {
     }
 
     static Node accessibility(Runnable changed) {
-        Settings s = Settings.get();
+        Preferences s = Core.preferences();
         Button test = new Button(I18n.t("settings.a11y.testVoice"));
         test.getStyleClass().add("secondary-button");
         test.setOnAction(e -> Speaker.say(I18n.t("settings.a11y.testVoiceSample")));

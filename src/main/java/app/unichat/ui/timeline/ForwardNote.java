@@ -1,8 +1,9 @@
 package app.unichat.ui.timeline;
 
+import app.unichat.api.Preferences;
+import app.unichat.api.Core;
 import app.unichat.model.Chat;
 import app.unichat.model.Message;
-import app.unichat.settings.Settings;
 import org.jspecify.annotations.Nullable;
 
 import java.time.ZoneId;
@@ -21,7 +22,7 @@ record ForwardNote(boolean who, boolean where, boolean when) {
 
     /** The choices Ajustes starts each forward with. */
     static ForwardNote saved() {
-        Settings s = Settings.get();
+        Preferences s = Core.preferences();
         return new ForwardNote(s.forwardSaysWho(), s.forwardSaysWhere(), s.forwardSaysWhen());
     }
 

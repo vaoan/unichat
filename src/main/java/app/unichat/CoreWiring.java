@@ -3,6 +3,7 @@ package app.unichat;
 import app.unichat.cloud.CloudAccountsRole;
 import app.unichat.cloud.PasskeyProbe;
 import app.unichat.login.BrowserSignIns;
+import app.unichat.settings.Settings;
 
 import app.unichat.assist.WritingStyle;
 
@@ -56,6 +57,7 @@ public final class CoreWiring {
         Core.use(BrowserSignIns.ROLE);
         Core.use(CloudAccountsRole.ROLE);
         Core.use(PasskeyProbe.ROLE);
+        Core.use(Settings.get());
         Core.use((LinkVideos) LinkVideo::of);
     }
 }

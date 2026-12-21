@@ -5,7 +5,6 @@ import app.unichat.api.ProtectionLevel;
 import app.unichat.service.ChatMessaging;
 import app.unichat.service.SendAs;
 import app.unichat.service.UploadQueue;
-import app.unichat.settings.Settings;
 import app.unichat.support.I18n;
 import app.unichat.support.PathParts;
 import javafx.application.Platform;
@@ -87,7 +86,7 @@ public final class CloakSend {
         cancel.setMinWidth(Region.USE_PREF_SIZE);
         go.setOnAction(e -> {
             ProtectionLevel level = (ProtectionLevel) levels.getSelectedToggle().getUserData();
-            Settings.get().set(LEVEL_KEY, level.name());
+            Core.preferences().set(LEVEL_KEY, level.name());
             javafx.stage.Window w = go.getScene().getWindow();
             hide.run();
             choosePicture(w, chatId, level);
@@ -122,13 +121,13 @@ public final class CloakSend {
         String name = PathParts.name(in);
         int dot = name.lastIndexOf('.');
         String base = dot > 0 ? name.substring(0, dot) : name;
-        return Settings.dataDir().resolve("cache").resolve("sending").resolve("protected-" + System.currentTimeMillis())
+        return Core.preferences().dir().resolve("cache").resolve("sending").resolve("protected-" + System.currentTimeMillis())
                 .resolve(base + ".png");
     }
 
     private static ProtectionLevel chosenLevel() {
         try {
-            return ProtectionLevel.valueOf(Settings.get().getString(LEVEL_KEY, ProtectionLevel.MEDIUM.name()));
+            return ProtectionLevel.valueOf(Core.preferences().getString(LEVEL_KEY, ProtectionLevel.MEDIUM.name()));
         } catch (IllegalArgumentException e) {
             return ProtectionLevel.MEDIUM;
         }

@@ -1,5 +1,7 @@
 package app.unichat.ui.desktop;
 
+import app.unichat.api.Preferences;
+import app.unichat.api.Core;
 import app.unichat.api.CloudSync;
 
 
@@ -7,7 +9,6 @@ import app.unichat.ui.Formats;
 import app.unichat.ui.settings.CloudTexts;
 import app.unichat.model.Chat;
 import app.unichat.model.Message;
-import app.unichat.settings.Settings;
 import app.unichat.support.I18n;
 import app.unichat.support.Os;
 import app.unichat.support.PathParts;
@@ -64,7 +65,7 @@ public final class Notifier {
         windowItem.addActionListener(e -> (windowShown ? onHide : onShow).run());
         notificationsItem = new MenuItem();
         notificationsItem.addActionListener(e -> {
-            Settings.get().setNotificationsEnabled(!Settings.get().notificationsEnabled());
+            Core.preferences().setNotificationsEnabled(!Core.preferences().notificationsEnabled());
             relabel();
         });
         quitItem = new MenuItem();
@@ -141,7 +142,7 @@ public final class Notifier {
         MenuItem quit = quitItem;
         if (window == null || notifications == null || quit == null) return; // built with the menu, before any call
         window.setLabel(I18n.t(windowShown ? "notifier.hide" : "notifier.open"));
-        notifications.setLabel(I18n.t(Settings.get().notificationsEnabled() ? "notifier.mute" : "notifier.unmute"));
+        notifications.setLabel(I18n.t(Core.preferences().notificationsEnabled() ? "notifier.mute" : "notifier.unmute"));
         quit.setLabel(I18n.t("notifier.quit"));
     }
 
@@ -175,7 +176,7 @@ public final class Notifier {
         }), onOpen, onShow);
         if (b == null) return false;
         bar = b;
-        b.setGlobalShortcut(Settings.get().globalShortcut());
+        b.setGlobalShortcut(Core.preferences().globalShortcut());
         b.setLeftClickMenu(windowShown && windowFocused);
         EventQueue.invokeLater(() -> {
             b.setTooltip(tooltip);
@@ -233,7 +234,7 @@ public final class Notifier {
     @Nullable String lastChatId() { return lastChatId; }
 
     public void notify(Chat chat, Message m) {
-        Settings s = Settings.get();
+        Preferences s = Core.preferences();
         if (!s.notificationsEnabled()) return;
         lastChatId = chat.id();
         String title = chat.group() ? m.senderName() + " · " + chat.title() : chat.title();
@@ -252,7 +253,7 @@ public final class Notifier {
         lastChatId = chat.id();
         NativeBar b = bar;
         if (b != null && Boolean.TRUE.equals(b.notificationsAllowed())) {
-            b.notify(chat.id(), I18n.t("notifier.reminder"), chat.title(), Settings.get().notificationSound());
+            b.notify(chat.id(), I18n.t("notifier.reminder"), chat.title(), Core.preferences().notificationSound());
             return;
         }
         show(I18n.t("notifier.reminder"), chat.title(), chat.id(), TrayIcon.MessageType.INFO);
@@ -318,7 +319,7 @@ public final class Notifier {
         PopupMenu m = menu;
         if (m == null) return;
         java.util.List<String> lines = CloudTexts.menuLines(s, java.time.Instant.now());
-        double ring = Settings.get().getBool(TRAY_PROGRESS, true) ? CloudTexts.ring(s) : Double.NaN;
+        double ring = Core.preferences().getBool(TRAY_PROGRESS, true) ? CloudTexts.ring(s) : Double.NaN;
         if (!lines.equals(cloudLines)) {
             cloudItems.forEach(m::remove);
             cloudItems.clear();
@@ -356,7 +357,7 @@ public final class Notifier {
      * the first is done); total 0 puts the icon back. Off in Ajustes, the icon stays as it is. Any thread.
      */
     public void setDownloadProgress(int done, int total) {
-        double f = total <= 0 || !Settings.get().getBool(TRAY_PROGRESS, true) ? Double.NaN : done == 0 ? -1 : (double) done / total;
+        double f = total <= 0 || !Core.preferences().getBool(TRAY_PROGRESS, true) ? Double.NaN : done == 0 ? -1 : (double) done / total;
         awt(() -> {
             if (Double.compare(f, download) == 0) return;
             download = f;
@@ -366,7 +367,7 @@ public final class Notifier {
 
     /** A round of saving ended: how many, and the chat of the last (clicking the notice opens it). Any thread. */
     public void downloadsDone(int saved, Chat chat) {
-        Settings s = Settings.get();
+        Preferences s = Core.preferences();
         if (!s.notificationsEnabled() || !s.getBool(NOTIFY_DONE, true)) return;
         system(chat.id(), I18n.t("notifier.downloadsDone"), I18n.n("notifier.downloadsSaved", saved, chat.title()), TrayIcon.MessageType.INFO);
     }
@@ -385,7 +386,7 @@ public final class Notifier {
      * ({@link #tellsSharedSignIn}). Clicking it shows Unichat. Any thread.
      */
     public void sharedSignIn(String title, String body, app.unichat.service.SignInOutcome.State state) {
-        if (!tellsSharedSignIn(state, Settings.get().notificationsEnabled())) return;
+        if (!tellsSharedSignIn(state, Core.preferences().notificationsEnabled())) return;
         system("", title, body, state == app.unichat.service.SignInOutcome.State.SIGNED_IN ? TrayIcon.MessageType.INFO
                 : TrayIcon.MessageType.WARNING);
     }

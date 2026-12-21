@@ -5,7 +5,6 @@ import app.unichat.ui.desktop.DockIcon;
 import app.unichat.ui.desktop.NativeBar;
 import app.unichat.ui.desktop.Notifier;
 import app.unichat.ui.timeline.AiReplyButton;
-import app.unichat.settings.Settings;
 import app.unichat.support.I18n;
 
 /**
@@ -19,13 +18,13 @@ public final class SyncedSettings {
     /** On the UI thread. {@code redraw}: the window, as Ajustes redraws it (theme, lists, the open chat). */
     public static void apply(Runnable redraw) {
         AiReplyButton.SHOWN.set(Core.ai().enabled());
-        NativeBar.applyGlobalShortcut(Settings.get().globalShortcut());
+        NativeBar.applyGlobalShortcut(Core.preferences().globalShortcut());
         DockIcon.settingChanged();
         Notifier.notificationsChanged();
         Core.updates().settingChanged();
         redraw.run();
         String page = SettingsWindow.currentPage(); // null: no window open
         if (page != null) SettingsWindow.select(page); // its controls show the new values
-        I18n.use(System.getProperty("unichat.language", Settings.get().language()));
+        I18n.use(System.getProperty("unichat.language", Core.preferences().language()));
     }
 }

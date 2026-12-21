@@ -3,7 +3,6 @@ package app.unichat.ui.settings;
 import app.unichat.api.CloudAccounts;
 import app.unichat.api.CloudService;
 import app.unichat.api.Core;
-import app.unichat.settings.Settings;
 import app.unichat.support.Errors;
 import app.unichat.support.I18n;
 import app.unichat.ui.Browser;
@@ -94,19 +93,19 @@ final class CloudConnectForm {
     private static Node signInForm(SignIn how, Label status, Consumer<CloudAccounts.Connected> done) {
         CloudAccounts accounts = Core.cloudAccounts();
         String name = how.service().name();
-        TextField key = new TextField(Settings.get().getString(how.keySetting(), ""));
+        TextField key = new TextField(Core.preferences().getString(how.keySetting(), ""));
         key.setAccessibleText(I18n.t("settings.cloud.appKey." + name));
         String redirect = accounts.redirect(how.service());
         Node keyRow = stacked(I18n.t("settings.cloud.appKey." + name), I18n.t("settings.cloud.appKeyHelp." + name, redirect), key);
-        Nodes.show(keyRow, accounts.appKey(how.service()).isEmpty() || !Settings.get().getString(how.keySetting(), "").isEmpty());
+        Nodes.show(keyRow, accounts.appKey(how.service()).isEmpty() || !Core.preferences().getString(how.keySetting(), "").isEmpty());
         Button connect = new Button(I18n.t("settings.cloud.connectWith", I18n.t("settings.cloud.service." + name)));
         connect.getStyleClass().add("primary-button");
         Button cancel = new Button(I18n.t("folders.dialog.cancel"));
         cancel.getStyleClass().add("secondary-button");
         Nodes.show(cancel, false);
-        java.util.concurrent.CompletableFuture<?>[] waiting = {null};
+        CompletableFuture<?>[] waiting = {null};
         connect.setOnAction(e -> {
-            Settings.get().set(how.keySetting(), key.getText().isBlank() ? null : key.getText().strip());
+            Core.preferences().set(how.keySetting(), key.getText().isBlank() ? null : key.getText().strip());
             String appKey = accounts.appKey(how.service());
             if (appKey.isEmpty()) {
                 say(status, I18n.t("settings.cloud.noAppKey." + name));

@@ -1,5 +1,6 @@
 package app.unichat.ui.chats;
 
+import app.unichat.api.Core;
 import app.unichat.ui.A11yText;
 import app.unichat.ui.Chips;
 import app.unichat.ui.Formats;
@@ -13,7 +14,6 @@ import app.unichat.model.AccountStatus;
 import app.unichat.model.Chat;
 import app.unichat.model.Network;
 import app.unichat.service.ChatService;
-import app.unichat.settings.Settings;
 import app.unichat.support.I18n;
 import javafx.beans.property.BooleanProperty;
 import javafx.beans.property.ObjectProperty;
@@ -326,7 +326,7 @@ public final class ChatListPane extends VBox {
      * a chat marks it read), and new tiles repaint every avatar. The selection and the unread dot change on the tiles there.
      */
     private void showFavorites(List<Chat> favs, List<app.unichat.service.Folder> folders, List<Chat> all) {
-        StringBuilder shown = new StringBuilder(Settings.get().showNetworkBadges() ? "b" : "");
+        StringBuilder shown = new StringBuilder(Core.preferences().showNetworkBadges() ? "b" : "");
         for (Chat c : favs) {
             shown.append('|').append(c.id()).append(c.title()).append(c.avatarUrl()).append(c.network());
         }
@@ -490,7 +490,7 @@ public final class ChatListPane extends VBox {
     private Node favoriteTile(Chat c) {
         Avatar a = new Avatar(44);
         a.set(c.title(), c.id(), c.avatarUrl(), svc);
-        a.setNetwork(c.network(), Settings.get().showNetworkBadges());
+        a.setNetwork(c.network(), Core.preferences().showNetworkBadges());
         Label name = favoriteName(Formats.favoriteName(c.title()), c.title());
         StackPane dot = new StackPane();
         dot.getStyleClass().add("unread-dot");

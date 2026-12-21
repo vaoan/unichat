@@ -1,5 +1,6 @@
 package app.unichat.ui.timeline;
 
+import app.unichat.api.Core;
 import app.unichat.model.Chat;
 import app.unichat.service.ChatService;
 import app.unichat.service.SendAs;
@@ -54,7 +55,7 @@ public final class CaptureSheet {
 
     /** Where what's made for sending goes (swept after a day, `OutgoingPhotos.prune`): a folder for each capture. */
     private static Path sending() {
-        Path root = app.unichat.settings.Settings.dataDir().resolve("cache").resolve("sending");
+        Path root = Core.preferences().dir().resolve("cache").resolve("sending");
         app.unichat.support.Folders.deleteOlderThan(root, java.time.Duration.ofDays(1)); // also when no photo is sent
         return root.resolve("capture-" + System.nanoTime());
     }

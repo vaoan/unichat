@@ -25,7 +25,6 @@ import app.unichat.model.Member;
 import app.unichat.model.Message;
 import app.unichat.model.MessageType;
 import app.unichat.service.ChatService;
-import app.unichat.settings.Settings;
 import app.unichat.support.I18n;
 import javafx.application.Platform;
 import javafx.collections.FXCollections;
@@ -378,7 +377,7 @@ public final class ThreadPane extends BorderPane {
     Node captureHeader(Chat c) {
         Avatar avatar = new Avatar(34);
         avatar.set(c.title(), c.id(), c.avatarUrl(), svc);
-        avatar.setNetwork(c.network(), Settings.get().showNetworkBadges());
+        avatar.setNetwork(c.network(), Core.preferences().showNetworkBadges());
         Label title = new Label(c.title());
         title.getStyleClass().add("thread-title");
         Label sub = new Label(captureSubtitle(c));
@@ -544,7 +543,7 @@ public final class ThreadPane extends BorderPane {
     public void refreshHeader() {
         if (chat == null) return;
         headerAvatar.set(chat.title(), chat.id(), chat.avatarUrl(), svc);
-        headerAvatar.setNetwork(chat.network(), Settings.get().showNetworkBadges());
+        headerAvatar.setNetwork(chat.network(), Core.preferences().showNetworkBadges());
         headerTitle.setText(chat.title());
         Chat server = SpaceTree.serverOf(chat, svc.chats());
         Nodes.show(serverLink, server != null);

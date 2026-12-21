@@ -1,5 +1,6 @@
 package app.unichat.settings;
 
+import app.unichat.api.Preferences;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
 
@@ -42,22 +43,22 @@ class SettingsValuesTest {
     @Test
     void anUnknownEnumNameIsTheDefault() {
         Settings s = made(new Settings(dir));
-        assertEquals(Settings.Mode.SYSTEM, s.getEnum("m", Settings.Mode.SYSTEM));
+        assertEquals(Preferences.Mode.SYSTEM, s.getEnum("m", Preferences.Mode.SYSTEM));
         s.set("m", "ON");
-        assertEquals(Settings.Mode.ON, s.getEnum("m", Settings.Mode.SYSTEM));
+        assertEquals(Preferences.Mode.ON, s.getEnum("m", Preferences.Mode.SYSTEM));
         s.set("m", "NOPE");
-        assertEquals(Settings.Mode.OFF, s.getEnum("m", Settings.Mode.OFF));
+        assertEquals(Preferences.Mode.OFF, s.getEnum("m", Preferences.Mode.OFF));
     }
 
     @Test
     void theOldReadReceiptsSwitchDecidesUntilAChoiceIsMade() {
         Settings s = made(new Settings(dir));
-        assertEquals(Settings.ReadReceipts.ALWAYS, s.readReceipts());
+        assertEquals(Preferences.ReadReceipts.ALWAYS, s.readReceipts());
         s.set("privacy.readReceipts", "false");
-        assertEquals(Settings.ReadReceipts.NEVER, s.readReceipts());
-        s.setReadReceipts(Settings.ReadReceipts.ON_REPLY);
+        assertEquals(Preferences.ReadReceipts.NEVER, s.readReceipts());
+        s.setReadReceipts(Preferences.ReadReceipts.ON_REPLY);
         s.flush();
-        assertEquals(Settings.ReadReceipts.ON_REPLY, made(new Settings(dir)).readReceipts());
+        assertEquals(Preferences.ReadReceipts.ON_REPLY, made(new Settings(dir)).readReceipts());
     }
 
     @Test

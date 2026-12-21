@@ -1,5 +1,6 @@
 package app.unichat.ui.timeline;
 
+import app.unichat.api.Core;
 import app.unichat.ui.emoji.EmojiInline;
 import app.unichat.support.I18n;
 import app.unichat.support.Urls;
@@ -97,7 +98,7 @@ public final class RichText {
     }
 
     private static int urlLimit(double width) {
-        double chars = width / (URL_CHAR_WIDTH * app.unichat.settings.Settings.get().fontScale());
+        double chars = width / (URL_CHAR_WIDTH * Core.preferences().fontScale());
         return (int) Math.max(MIN_SHOWN_URL, Math.min(MAX_SHOWN_URL, chars));
     }
 

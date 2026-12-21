@@ -1,8 +1,8 @@
 package app.unichat.ui.chats;
 
+import app.unichat.api.Core;
 import app.unichat.model.Chat;
 import app.unichat.service.MediaSource;
-import app.unichat.settings.Settings;
 import javafx.geometry.Pos;
 import javafx.scene.control.Label;
 import javafx.scene.layout.HBox;
@@ -30,7 +30,7 @@ public final class ChatLine extends HBox {
 
     public void show(Chat c, String hintText) {
         avatar.set(c.title(), c.id(), c.avatarUrl(), media);
-        avatar.setNetwork(c.network(), Settings.get().showNetworkBadges());
+        avatar.setNetwork(c.network(), Core.preferences().showNetworkBadges());
         name.setText(c.title());
         hint.setText(hintText);
     }

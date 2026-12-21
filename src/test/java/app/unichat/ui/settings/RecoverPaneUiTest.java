@@ -1,5 +1,6 @@
 package app.unichat.ui.settings;
 
+import app.unichat.api.Preferences;
 import app.unichat.api.CloudService;
 import app.unichat.api.CloudSync;
 
@@ -165,8 +166,8 @@ class RecoverPaneUiTest extends VaultPageTestBase {
         assertTrue(FxWait.fx(() -> says("✓ " + I18n.t("recover.part.settings"))), "what opened is ticked");
         Labeled marked = FxWait.fx(() -> (Labeled) stage.getScene().getRoot().lookup(".recover-unopened"));
         try {
-            for (Settings.Theme theme : List.of(Settings.Theme.LIGHT, Settings.Theme.DARK)) {
-                for (Settings.Mode contrast : List.of(Settings.Mode.OFF, Settings.Mode.ON)) {
+            for (Preferences.Theme theme : List.of(Preferences.Theme.LIGHT, Preferences.Theme.DARK)) {
+                for (Preferences.Mode contrast : List.of(Preferences.Mode.OFF, Preferences.Mode.ON)) {
                     Settings.get().setTheme(theme);
                     Settings.get().setHighContrast(contrast);
                     FxWait.onFx(Theme::applyAll);
@@ -178,8 +179,8 @@ class RecoverPaneUiTest extends VaultPageTestBase {
                 }
             }
         } finally {
-            Settings.get().setTheme(Settings.Theme.SYSTEM);
-            Settings.get().setHighContrast(Settings.Mode.SYSTEM);
+            Settings.get().setTheme(Preferences.Theme.SYSTEM);
+            Settings.get().setHighContrast(Preferences.Mode.SYSTEM);
             FxWait.onFx(Theme::applyAll);
         }
     }
@@ -270,7 +271,7 @@ class RecoverPaneUiTest extends VaultPageTestBase {
         String contrast = Settings.get().getString("a11y.highContrast");
         try {
             Settings.get().setFontScale(1.6);
-            Settings.get().setHighContrast(Settings.Mode.ON);
+            Settings.get().setHighContrast(Preferences.Mode.ON);
             account.notConnected();
             account.otherComputerMadeIt(PASSWORD);
             svc.outcomes = List.of(new SignInOutcome(Network.X, "99", SignInOutcome.State.FAILED, null));

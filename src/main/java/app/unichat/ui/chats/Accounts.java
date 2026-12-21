@@ -1,11 +1,11 @@
 package app.unichat.ui.chats;
 
+import app.unichat.api.Core;
 import app.unichat.service.NetworkAccounts;
 import app.unichat.model.Account;
 import app.unichat.model.AccountStatus;
 import app.unichat.model.Chat;
 import app.unichat.model.Network;
-import app.unichat.settings.Settings;
 import org.jspecify.annotations.Nullable;
 
 import java.util.List;
@@ -16,7 +16,7 @@ public final class Accounts {
 
     /** The user's alias for the account ("Trabajo"), else the bridge label (phone, username). */
     public static String name(Account a) {
-        String alias = Settings.get().accountAlias(a.id());
+        String alias = Core.preferences().accountAlias(a.id());
         return alias != null ? alias : a.label();
     }
 

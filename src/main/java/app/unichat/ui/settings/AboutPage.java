@@ -5,7 +5,6 @@ import app.unichat.ui.Clipboards;
 import app.unichat.ui.Labels;
 import app.unichat.ui.Nodes;
 import app.unichat.api.Release;
-import app.unichat.settings.Settings;
 import app.unichat.support.AppVersion;
 import app.unichat.support.ErrorReport;
 import app.unichat.support.I18n;
@@ -76,7 +75,7 @@ final class AboutPage {
     }
 
     private static Node errorsGroup() {
-        Path logs = Settings.dataDir().resolve("logs");
+        Path logs = Core.preferences().dir().resolve("logs");
         Button open = new Button(I18n.t("settings.about.openLogs"));
         open.getStyleClass().add("secondary-button");
         open.setAccessibleText(open.getText());

@@ -1,7 +1,7 @@
 package app.unichat.ui.timeline;
 
+import app.unichat.api.Core;
 import app.unichat.service.SendAs;
-import app.unichat.settings.Settings;
 import javafx.embed.swing.SwingFXUtils;
 import javafx.scene.image.Image;
 import javafx.scene.input.Clipboard;
@@ -38,7 +38,7 @@ final class Pasting {
 
     /** Where pictures from the clipboard are saved: with the photos made for sending, deleted after a day. */
     static Path folder() {
-        return Settings.dataDir().resolve("cache").resolve("sending").resolve("pasted-" + System.currentTimeMillis());
+        return Core.preferences().dir().resolve("cache").resolve("sending").resolve("pasted-" + System.currentTimeMillis());
     }
 
     /**

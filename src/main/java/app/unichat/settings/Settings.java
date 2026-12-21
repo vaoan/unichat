@@ -1,5 +1,6 @@
 package app.unichat.settings;
 
+import app.unichat.api.Preferences;
 import app.unichat.support.BackgroundWriter;
 import app.unichat.support.Os;
 import app.unichat.support.SafeFile;
@@ -21,20 +22,7 @@ import java.util.Properties;
  * A change never waits for the disk: it's written on a thread of its own, once for many changes in a row
  * ({@link #flush} waits for it, and quitting must call it).
  */
-@SuppressWarnings({"PMD.ExcessivePublicCount", "PMD.TooManyMethods"}) // the preferences' one door: a getter and a setter for each
-public final class Settings {
-    public enum Theme { SYSTEM, LIGHT, DARK }
-
-    /** Tri-state accessibility switch: follow the OS, or force on/off. */
-    public enum Mode { SYSTEM, ON, OFF }
-    /**
-     * When others see that you read their messages: on opening the chat, only once you send something in it (reading
-     * stays private until then), or never.
-     */
-    public enum ReadReceipts { ALWAYS, ON_REPLY, NEVER }
-
-    public static final double MIN_FONT_SCALE = 0.85;
-    public static final double MAX_FONT_SCALE = 1.6;
+public final class Settings implements Preferences {
 
     private static final Settings INSTANCE = new Settings(dataDir());
 
@@ -117,8 +105,8 @@ public final class Settings {
         return Path.of(xdg != null ? xdg : home + "/.config", "unichat");
     }
 
+    @Override
     public Path dir() { return dir; }
-    public Path cacheDir() { return dir.resolve("cache"); }
 
     /**
      * Files there that couldn't be read (on Windows an antivirus or OneDrive holds one for a moment): taken as empty,
@@ -161,6 +149,7 @@ public final class Settings {
      * Returns once every change so far is on disk, or failed to be (logged as ever): for quitting and for tests that read
      * the files. Blocks, so never on the UI thread during normal use.
      */
+    @Override
     public void flush() { writer.flush(); }
 
     /**
@@ -244,16 +233,20 @@ public final class Settings {
         changed(null);
     }
 
+    @Override
     public synchronized String getString(String key, String def) { return holder(key).getProperty(key, def); }
 
     /** The stored value, or null when there's none. */
+    @Override
     public synchronized @Nullable String getString(String key) { return holder(key).getProperty(key); }
 
     /** {@code key} unset, if it's set: looked at and changed under one lock (nothing written or told when it isn't). */
+    @Override
     public synchronized void clear(String key) {
         if (holder(key).getProperty(key) != null) set(key, null);
     }
 
+    @Override
     public synchronized void set(String key, @Nullable String value) {
         if (value == null) holder(key).remove(key);
         else holder(key).setProperty(key, value);
@@ -267,38 +260,14 @@ public final class Settings {
      * Told each key that changes, or null when many may have (settings from the cloud). Called with this object's lock
      * held: a listener only schedules its work, never waits on another lock.
      */
+    @Override
     public void addListener(java.util.function.Consumer<@Nullable String> l) { listeners.add(l); }
 
+    @Override
     public void removeListener(java.util.function.Consumer<@Nullable String> l) { listeners.remove(l); }
 
     private void changed(@Nullable String key) {
         for (java.util.function.Consumer<@Nullable String> l : listeners) l.accept(key);
-    }
-
-    public boolean getBool(String key, boolean def) {
-        String v = getString(key);
-        return v == null ? def : Boolean.parseBoolean(v);
-    }
-
-    public void setBool(String key, boolean value) { set(key, Boolean.toString(value)); }
-
-    /** A number of at least {@code min}; {@code def} when missing or not a number. */
-    public int getInt(String key, int def, int min) {
-        try {
-            String v = getString(key);
-            return v == null ? def : Math.max(min, Integer.parseInt(v.strip()));
-        } catch (NumberFormatException e) {
-            return def;
-        }
-    }
-
-    /** {@code def} when missing or not one of the enum's names. */
-    public <E extends Enum<E>> E getEnum(String key, E def) {
-        try {
-            return Enum.valueOf(def.getDeclaringClass(), getString(key, def.name()));
-        } catch (IllegalArgumentException e) {
-            return def;
-        }
     }
 
     /** The values of a comma-separated setting, in the order they were added; a copy. */
@@ -319,20 +288,7 @@ public final class Settings {
         if (now.remove(value)) set(key, now.isEmpty() ? null : String.join(",", now));
     }
 
-    public double getDouble(String key, double def) {
-        try {
-            String v = getString(key);
-            return v == null ? def : Double.parseDouble(v);
-        } catch (NumberFormatException e) {
-            return def;
-        }
-    }
-
-    // --- Session ---
-    /** "matrix" or "demo"; null when not logged in. */
-    public @Nullable String backend() { return getString("session.backend"); }
     public void setBackend(@Nullable String backend) { set("session.backend", backend); }
-    public @Nullable String homeserver() { return getString("matrix.homeserver"); }
     public @Nullable String userId() { return getString("matrix.userId"); }
     public @Nullable String accessToken() { return getString("matrix.accessToken"); }
     public @Nullable String deviceId() { return getString("matrix.deviceId"); }
@@ -362,125 +318,4 @@ public final class Settings {
         save();
     }
 
-    // --- Appearance & behaviour ---
-    /** The language chosen in Ajustes, or {@link app.unichat.support.I18n#AUTO} (the system's). */
-    public String language() { return getString("ui.language", app.unichat.support.I18n.AUTO); }
-    public void setLanguage(String code) { set("ui.language", code); }
-
-    public Theme theme() { return getEnum("ui.theme", Theme.SYSTEM); }
-    public void setTheme(Theme theme) { set("ui.theme", theme.name()); }
-    /** Accent color as CSS hex. */
-    public String accent() { return getString("ui.accent", "#5B5BD6"); }
-    public void setAccent(String hex) { set("ui.accent", hex); }
-    /** {@link #MIN_FONT_SCALE} .. {@link #MAX_FONT_SCALE} */
-    public double fontScale() { return clampScale(getDouble("ui.fontScale", 1.0)); }
-    public void setFontScale(double scale) { set("ui.fontScale", Double.toString(clampScale(scale))); }
-
-    static double clampScale(double s) {
-        return Math.max(MIN_FONT_SCALE, Math.min(MAX_FONT_SCALE, Math.round(s * 100) / 100.0));
-    }
-    /** The favourite stickers were rebuilt from their sets once by themselves ({@code service/FavoriteRefresh}). */
-    public boolean favoritesRebuilt() { return getBool("library.favoritesRebuilt", false); }
-    public void setFavoritesRebuilt(boolean v) { setBool("library.favoritesRebuilt", v); }
-    public boolean compactList() { return getBool("ui.compact", false); }
-    public void setCompactList(boolean v) { setBool("ui.compact", v); }
-    public boolean showNetworkBadges() { return getBool("ui.networkBadges", true); }
-    public void setShowNetworkBadges(boolean v) { setBool("ui.networkBadges", v); }
-    /** What a forward says about where it came from (who, the chat, when): none by default, changed per forward too. */
-    public boolean forwardSaysWho() { return getBool("forward.who", false); }
-    public void setForwardSaysWho(boolean v) { setBool("forward.who", v); }
-    public boolean forwardSaysWhere() { return getBool("forward.where", false); }
-    public void setForwardSaysWhere(boolean v) { setBool("forward.where", v); }
-    public boolean forwardSaysWhen() { return getBool("forward.when", false); }
-    public void setForwardSaysWhen(boolean v) { setBool("forward.when", v); }
-    /** A message box holding one emoji alone shows the stickers of that emoji above it (on unless turned off). */
-    public boolean suggestStickers() { return getBool("compose.suggestStickers", true); }
-    public void setSuggestStickers(boolean v) { setBool("compose.suggestStickers", v); }
-    public boolean sendOnEnter() { return getBool("compose.sendOnEnter", true); }
-    public void setSendOnEnter(boolean v) { setBool("compose.sendOnEnter", v); }
-    public boolean notificationsEnabled() { return getBool("notify.enabled", true); }
-    public void setNotificationsEnabled(boolean v) { setBool("notify.enabled", v); }
-    public boolean notificationPreview() { return getBool("notify.preview", true); }
-    public void setNotificationPreview(boolean v) { setBool("notify.preview", v); }
-    public boolean notificationSound() { return getBool("notify.sound", true); }
-    public void setNotificationSound(boolean v) { setBool("notify.sound", v); }
-    /** Logs older than this are deleted (Ajustes → Privacidad). */
-    public int logRetentionDays() { return getInt("logs.retentionDays", 7, 1); }
-    public void setLogRetentionDays(int days) { set("logs.retentionDays", Integer.toString(days)); }
-    /** Photos and videos of Discord channels older than this are deleted; 0 = never (Ajustes → Redes). */
-    public int discordMediaDays() { return getInt("discord.mediaDays", 30, 0); }
-    public void setDiscordMediaDays(int days) { set("discord.mediaDays", Integer.toString(days)); }
-
-    /** Size limit of the downloaded media (photos, videos, files) in MB; the least recently seen go first. */
-    public int mediaCacheMb() { return getInt("cache.mediaMb", 1024, 100); }
-    public void setMediaCacheMb(int mb) { set("cache.mediaMb", Integer.toString(mb)); }
-    /** Stickers have their own room, apart from photos and videos: the newest seen this many at most… */
-    public int stickerCacheCount() { return getInt("cache.stickerCount", 500, 50); }
-    public void setStickerCacheCount(int n) { set("cache.stickerCount", Integer.toString(n)); }
-    /** …and this many MB at most (Telegram's animated ones arrive as GIFs of several MB). */
-    public int stickerCacheMb() { return getInt("cache.stickerMb", 1024, 50); }
-    public void setStickerCacheMb(int mb) { set("cache.stickerMb", Integer.toString(mb)); }
-
-    // Voice notes to text (engine and model: stt/SttSettings).
-    /** Whisper language code ("es", "en"…) or "auto". */
-    public String sttLanguage() { return getString("stt.language", "auto"); }
-    public void setSttLanguage(String lang) { set("stt.language", lang); }
-    public String sttCommand() { return getString("stt.command", ""); }
-    public void setSttCommand(String cmd) { set("stt.command", cmd); }
-
-    /** The session is on the server Unichat runs on this computer (app.unichat.server.LocalServer). */
-    public boolean localServer() { return getBool("server.local", false); }
-    public void setLocalServer(boolean v) { setBool("server.local", v); }
-    /**
-     * Archived chats notify too; while on, archived Discord rooms never rest out of the sync. Off by default: archiving
-     * a chat means it shouldn't interrupt you.
-     */
-    public static final String NOTIFY_ARCHIVED = "notify.archived";
-    public boolean notifyArchived() { return getBool(NOTIFY_ARCHIVED, false); }
-    public void setNotifyArchived(boolean v) { setBool(NOTIFY_ARCHIVED, v); }
-    /** {@code privacy.readReceipts} was an on/off switch before; it still decides until a choice is made. */
-    public ReadReceipts readReceipts() {
-        return getEnum("privacy.readReceiptsWhen", getBool("privacy.readReceipts", true) ? ReadReceipts.ALWAYS : ReadReceipts.NEVER);
-    }
-    public void setReadReceipts(ReadReceipts v) { set("privacy.readReceiptsWhen", v.name()); }
-    public boolean sendTypingNotifications() { return getBool("privacy.typing", true); }
-    public void setSendTypingNotifications(boolean v) { setBool("privacy.typing", v); }
-    // --- Accounts ---
-    /** User-chosen name for an account ("Trabajo"), or null. */
-    public @Nullable String accountAlias(String accountId) { return getString("account.alias." + accountId); }
-    public void setAccountAlias(String accountId, @Nullable String alias) {
-        set("account.alias." + accountId, alias == null || alias.isBlank() ? null : alias.strip());
-    }
-
-    // --- Accessibility ---
-    public Mode highContrast() { return getEnum("a11y.highContrast", Mode.SYSTEM); }
-    public void setHighContrast(Mode m) { set("a11y.highContrast", m.name()); }
-    public Mode reduceMotion() { return getEnum("a11y.reduceMotion", Mode.SYSTEM); }
-    public void setReduceMotion(Mode m) { set("a11y.reduceMotion", m.name()); }
-    public boolean strongFocus() { return getBool("a11y.strongFocus", false); }
-    public void setStrongFocus(boolean v) { setBool("a11y.strongFocus", v); }
-    public boolean readableFont() { return getBool("a11y.readableFont", false); }
-    public void setReadableFont(boolean v) { setBool("a11y.readableFont", v); }
-    public boolean wideSpacing() { return getBool("a11y.wideSpacing", false); }
-    public void setWideSpacing(boolean v) { setBool("a11y.wideSpacing", v); }
-    public boolean alwaysShowMessageActions() { return getBool("a11y.messageActions", false); }
-    public void setAlwaysShowMessageActions(boolean v) { setBool("a11y.messageActions", v); }
-    public boolean speakMessages() { return getBool("a11y.speak", false); }
-    public void setSpeakMessages(boolean v) { setBool("a11y.speak", v); }
-
-    public boolean minimizeToTray() { return getBool("app.minimizeToTray", true); }
-    /** macOS: ⌃⌥U brings Unichat to the front from any app, which ⌘Tab can't without a Dock icon. */
-    public boolean globalShortcut() { return getBool("app.globalShortcut", true); }
-    public void setGlobalShortcut(boolean v) { setBool("app.globalShortcut", v); }
-    /** macOS: an icon in the Dock while the window is open; off, Unichat lives only in the menu bar. */
-    public boolean showInDock() { return getBool("app.showInDock", false); }
-    public void setShowInDock(boolean v) { setBool("app.showInDock", v); }
-    public void setMinimizeToTray(boolean v) { setBool("app.minimizeToTray", v); }
-    /** Opens the links in messages to show their video (links/LinkInspector): it visits sites nobody chose. */
-    public boolean linkPreviews() { return getBool("privacy.linkPreviews", true); }
-    public void setLinkPreviews(boolean v) { setBool("privacy.linkPreviews", v); }
-
-    /** Ask GitHub once a day whether there's a newer Unichat (update/UpdateChecker). */
-    public boolean checkUpdates() { return getBool("app.checkUpdates", true); }
-    public void setCheckUpdates(boolean v) { setBool("app.checkUpdates", v); }
 }

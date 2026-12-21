@@ -201,7 +201,7 @@ class RolesNoneTest {
         assertFalse(a.settings());
         assertFalse(a.media());
         assertThrows(java.util.concurrent.ExecutionException.class, () -> a.connect(CloudService.OTHER, "https://x", "u", "p").get());
-        assertThrows(java.io.IOException.class, () -> a.signIn(CloudService.PCLOUD, "k", u -> { }, () -> { }));
+        assertThrows(IOException.class, () -> a.signIn(CloudService.PCLOUD, "k", u -> { }, () -> { }));
         assertEquals("", a.appKey(CloudService.PCLOUD));
         assertEquals("", a.redirect(CloudService.PCLOUD));
         assertNull(a.keyPage(CloudService.DROPBOX));

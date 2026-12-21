@@ -1,5 +1,6 @@
 package app.unichat.ui.settings;
 
+import app.unichat.api.Preferences;
 import app.unichat.api.GifProviderInfo;
 
 import app.unichat.api.Core;
@@ -15,7 +16,6 @@ import app.unichat.ui.desktop.NativeBar;
 import app.unichat.ui.desktop.Notifier;
 import app.unichat.ui.login.AccountsPane;
 import app.unichat.service.ChatService;
-import app.unichat.settings.Settings;
 import app.unichat.support.I18n;
 import edu.umd.cs.findbugs.annotations.SuppressFBWarnings;
 import javafx.geometry.Pos;
@@ -43,7 +43,7 @@ import static app.unichat.ui.settings.SettingsForm.page;
 import static app.unichat.ui.settings.SettingsForm.row;
 import static app.unichat.ui.settings.SettingsForm.toggle;
 
-/** Preferences window (⌘, / Ctrl+,). Every control writes through to {@link Settings} immediately. */
+/** Preferences window (⌘, / Ctrl+,). Every control writes through to {@link Preferences} immediately. */
 public final class SettingsWindow {
     private static @Nullable Stage open;
 
@@ -183,9 +183,9 @@ public final class SettingsWindow {
         name.getStyleClass().add("settings-title");
         Label id = new Label(svc.myUserId());
         id.getStyleClass().add("settings-help");
-        Label backend = Labels.help("demo".equals(Settings.get().backend())
+        Label backend = Labels.help("demo".equals(Core.preferences().backend())
                 ? I18n.t("settings.profile.demo")
-                : I18n.t("settings.profile.server", Settings.get().homeserver()));
+                : I18n.t("settings.profile.server", Core.preferences().homeserver()));
         HBox who = new HBox(16, a, new VBox(4, name, id, backend));
         who.setAlignment(Pos.CENTER_LEFT);
         Button out = new Button(I18n.t("settings.profile.logout"));
@@ -196,7 +196,7 @@ public final class SettingsWindow {
     }
 
     private static Node notificationsPage() {
-        Settings s = Settings.get();
+        Preferences s = Core.preferences();
         @Nullable Node[] rows = {
                 row(I18n.t("settings.nav.notifications"), I18n.t("settings.notifications.help"),
                         toggle(s.notificationsEnabled(), v -> {
@@ -221,7 +221,7 @@ public final class SettingsWindow {
     }
 
     /** Without a Dock icon a Mac app isn't in ⌘Tab; null elsewhere. */
-    private static @Nullable Node shortcutRow(Settings s) {
+    private static @Nullable Node shortcutRow(Preferences s) {
         if (!MainView.MAC) return null;
         return row(I18n.t("settings.notifications.globalShortcut"), I18n.t("settings.notifications.globalShortcutHelp"),
                 toggle(s.globalShortcut(), v -> {
@@ -231,7 +231,7 @@ public final class SettingsWindow {
     }
 
     /** Only a Mac has one; null elsewhere. */
-    private static @Nullable Node dockRow(Settings s) {
+    private static @Nullable Node dockRow(Preferences s) {
         if (!MainView.MAC) return null;
         return row(I18n.t("settings.notifications.dock"), I18n.t("settings.notifications.dockHelp"),
                         toggle(s.showInDock(), v -> {
@@ -245,7 +245,7 @@ public final class SettingsWindow {
      * Adding a provider = an adapter + a line in the core's GifProviders.
      */
     private static Node gifsPage() {
-        Settings s = Settings.get();
+        Preferences s = Core.preferences();
         List<Node> groups = new java.util.ArrayList<>();
         Label intro = Labels.help(I18n.t("settings.gifs.intro"));
         groups.add(intro);

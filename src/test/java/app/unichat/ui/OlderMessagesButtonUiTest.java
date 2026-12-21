@@ -1,5 +1,6 @@
 package app.unichat.ui;
 
+import app.unichat.api.Preferences;
 import app.unichat.service.ScriptedChatService;
 import app.unichat.settings.Settings;
 import javafx.scene.Node;
@@ -34,7 +35,7 @@ class OlderMessagesButtonUiTest {
     void close() throws Exception {
         if (w != null) w.close();
         Settings.get().setFontScale(1.0);
-        Settings.get().setHighContrast(Settings.Mode.SYSTEM);
+        Settings.get().setHighContrast(Preferences.Mode.SYSTEM);
     }
 
     private Button button() { return (Button) w.scene.getRoot().lookup(".older-load"); }
@@ -264,7 +265,7 @@ class OlderMessagesButtonUiTest {
     @Test
     void nothingIsCutAtTheBiggestTextInHighContrast() throws Exception {
         Settings.get().setFontScale(1.6);
-        Settings.get().setHighContrast(Settings.Mode.ON);
+        Settings.get().setHighContrast(Preferences.Mode.ON);
         w = TimelineWindow.open(30, "mensaje %d", svc -> svc.olderToLoad(CHAT, 20));
         FxWait.settled();
         assertTrue(FxWait.fx(() -> w.scene.getRoot().getStyleClass().contains("contrast")), "precondition: high contrast");

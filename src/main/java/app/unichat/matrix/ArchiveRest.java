@@ -1,5 +1,6 @@
 package app.unichat.matrix;
 
+import app.unichat.api.Preferences;
 import app.unichat.model.Network;
 import app.unichat.service.ArchiveWaking.Step;
 import app.unichat.service.ArchiveWaking.Waking;
@@ -63,7 +64,7 @@ final class ArchiveRest {
     private final List<Runnable> listeners = new CopyOnWriteArrayList<>();
     @SuppressWarnings("UnnecessaryLambda") // one instance: removeListener takes away what addListener added
     private final Consumer<@Nullable String> onSetting = key -> {
-        if (key == null || key.equals(Settings.NOTIFY_ARCHIVED)) { var _ = update(); }
+        if (key == null || key.equals(Preferences.NOTIFY_ARCHIVED)) { var _ = update(); }
     };
     private volatile boolean archiveOpen;
     private volatile @Nullable String openChat;

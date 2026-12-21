@@ -23,7 +23,6 @@ import app.unichat.model.AccountStatus;
 import app.unichat.model.Network;
 import app.unichat.service.BridgeAccess;
 import app.unichat.service.ChatService;
-import app.unichat.settings.Settings;
 import app.unichat.support.I18n;
 import javafx.application.Platform;
 import javafx.geometry.Pos;
@@ -361,7 +360,7 @@ public final class AccountsPane extends VBox {
     }
 
     private void showRename(Account a) {
-        TextField field = new TextField(Settings.get().accountAlias(a.id()) == null ? "" : Settings.get().accountAlias(a.id()));
+        TextField field = new TextField(Core.preferences().accountAlias(a.id()) == null ? "" : Core.preferences().accountAlias(a.id()));
         field.setPromptText(I18n.t("accounts.renamePrompt"));
         field.setAccessibleText(I18n.t("accounts.nameTitle"));
         Label hint = Labels.help(I18n.t("accounts.renameHint", a.network().displayName(), a.label()));
@@ -369,7 +368,7 @@ public final class AccountsPane extends VBox {
         save.getStyleClass().add("primary-button");
         save.setDefaultButton(true);
         save.setOnAction(e -> {
-            Settings.get().setAccountAlias(a.id(), field.getText());
+            Core.preferences().setAccountAlias(a.id(), field.getText());
             showList();
         });
         VBox content = new VBox(12, field, hint, save);
@@ -437,7 +436,7 @@ public final class AccountsPane extends VBox {
         dispose();
         // Local server: the bridge itself says how to log in (always up to date). Otherwise: the bot chat.
         if (svc instanceof BridgeAccess m && m.bridgeLogin(n) != null) {
-            if (n == Network.TELEGRAM && !app.unichat.api.Core.telegramKeys().saved()) {
+            if (n == Network.TELEGRAM && !Core.telegramKeys().saved()) {
                 // Telegram won't run without the person's own keys: ask here, not as an error afterwards.
                 setView(I18n.t("login.connectTitle", "Telegram"), new TelegramKeysForm(I18n.t("accounts.saveContinue"), () -> startBridgeLogin(m, n)), this::showPicker);
                 return;

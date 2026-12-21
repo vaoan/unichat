@@ -1,7 +1,7 @@
 package app.unichat.ui.emoji;
 
+import app.unichat.api.Core;
 import app.unichat.model.MediaLibrary;
-import app.unichat.settings.Settings;
 import app.unichat.support.I18n;
 import app.unichat.ui.FxCoalescer;
 import app.unichat.ui.Nodes;
@@ -75,7 +75,7 @@ public final class StickerSuggestions {
     }
 
     private void redraw() {
-        String emoji = Settings.get().suggestStickers() && !editing.getAsBoolean() ? oneEmoji(typed.getValue()) : null;
+        String emoji = Core.preferences().suggestStickers() && !editing.getAsBoolean() ? oneEmoji(typed.getValue()) : null;
         List<MediaLibrary.Item> found = emoji == null ? List.of() : grid.withEmoji(emoji);
         found = found.subList(0, Math.min(MOST, found.size()));
         boolean accepted = grid.accepts();

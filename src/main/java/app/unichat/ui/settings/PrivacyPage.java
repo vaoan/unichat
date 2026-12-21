@@ -1,8 +1,8 @@
 package app.unichat.ui.settings;
 
+import app.unichat.api.Preferences;
 import app.unichat.api.Core;
 
-import app.unichat.settings.Settings;
 import app.unichat.support.I18n;
 import app.unichat.ui.Labels;
 import javafx.scene.Node;
@@ -23,7 +23,7 @@ final class PrivacyPage {
     private PrivacyPage() {}
 
     static Node build() {
-        Settings s = Settings.get();
+        Preferences s = Core.preferences();
         return page(I18n.t("settings.nav.privacy"), group(I18n.t("settings.privacy.groupIndicators"),
                 row(I18n.t("settings.privacy.readReceipts"), I18n.t("settings.privacy.readReceiptsHelp"),
                         readReceiptsChoice(s)),
@@ -44,13 +44,13 @@ final class PrivacyPage {
                                 toggle(s.linkPreviews(), s::setLinkPreviews))));
     }
 
-    private static Node readReceiptsChoice(Settings s) {
-        return chips(I18n.t("settings.privacy.readReceipts"), List.of(Settings.ReadReceipts.values()),
+    private static Node readReceiptsChoice(Preferences s) {
+        return chips(I18n.t("settings.privacy.readReceipts"), List.of(Preferences.ReadReceipts.values()),
                 v -> I18n.t("settings.privacy.readReceipts." + v.name()), s.readReceipts(), s::setReadReceipts);
     }
 
     private static Node mediaCacheChoice() {
-        Settings s = Settings.get();
+        Preferences s = Core.preferences();
         Function<Integer, String> label = mb -> mb < 1024 ? mb + " MB" : mb / 1024 + " GB";
         return chips(I18n.t("settings.privacy.mediaSpaceAccessible"), List.of(500, 1024, 5120), label,
                 mb -> I18n.t("settings.privacy.mediaSpaceUse", label.apply(mb)), s.mediaCacheMb(), s::setMediaCacheMb);
@@ -58,7 +58,7 @@ final class PrivacyPage {
 
     /** The stickers' own room: how many of the newest seen, and how many MB at most. */
     private static Node stickerCacheChoice() {
-        Settings s = Settings.get();
+        Preferences s = Core.preferences();
         Function<Integer, String> size = mb -> mb < 1024 ? mb + " MB" : mb / 1024 + " GB";
         Node count = chips(I18n.t("settings.privacy.stickerCountAccessible"), List.of(200, 500, 1000, 2000), String::valueOf,
                 n -> I18n.t("settings.privacy.stickerCountUse", n), s.stickerCacheCount(), s::setStickerCacheCount);
@@ -69,7 +69,7 @@ final class PrivacyPage {
     }
 
     /** Logs never hold personal data (Redactor) and are deleted after the chosen days. */
-    private static Node logsGroup(Settings s) {
+    private static Node logsGroup(Preferences s) {
         Function<Integer, String> label = d -> I18n.n("common.days", d);
         Node days = chips(I18n.t("settings.privacy.logsAfter"), List.of(1, 7, 30), label,
                 d -> I18n.t("settings.privacy.logsAfterDays", label.apply(d)), s.logRetentionDays(), d -> {

@@ -1,6 +1,7 @@
 package app.unichat.ui;
 
-import app.unichat.settings.Settings;
+import app.unichat.api.Preferences;
+import app.unichat.api.Core;
 import app.unichat.support.Numbers;
 import app.unichat.support.Os;
 import app.unichat.support.Processes;
@@ -64,7 +65,7 @@ public final class Theme {
     }
 
     public static boolean isDark() {
-        return switch (Settings.get().theme()) {
+        return switch (Core.preferences().theme()) {
             case DARK -> true;
             case LIGHT -> false;
             case SYSTEM -> systemDark();
@@ -72,7 +73,7 @@ public final class Theme {
     }
 
     public static boolean highContrast() {
-        return switch (Settings.get().highContrast()) {
+        return switch (Core.preferences().highContrast()) {
             case ON -> true;
             case OFF -> false;
             case SYSTEM -> systemHighContrast();
@@ -80,7 +81,7 @@ public final class Theme {
     }
 
     public static boolean reduceMotion() {
-        return switch (Settings.get().reduceMotion()) {
+        return switch (Core.preferences().reduceMotion()) {
             case ON -> true;
             case OFF -> false;
             case SYSTEM -> systemReducedMotion();
@@ -89,13 +90,13 @@ public final class Theme {
 
     /** Extra line spacing for message text, in px, when "wider line spacing" is on. */
     public static double lineSpacing() {
-        return Settings.get().wideSpacing() ? Math.round(5 * Settings.get().fontScale()) : 0;
+        return Core.preferences().wideSpacing() ? Math.round(5 * Core.preferences().fontScale()) : 0;
     }
 
     private static void apply(Scene scene) {
         Parent root = scene.getRoot();
         if (root == null) return;
-        Settings s = Settings.get();
+        Preferences s = Core.preferences();
         Nodes.style(root, "dark", isDark());
         Nodes.style(root, "contrast", highContrast());
         Nodes.style(root, "strong-focus", s.strongFocus());

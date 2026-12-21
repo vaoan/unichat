@@ -1,5 +1,6 @@
 package app.unichat.ui;
 
+import app.unichat.api.Core;
 import app.unichat.api.CloudSync;
 
 import app.unichat.ui.chats.AccountAlertBar;
@@ -39,7 +40,6 @@ import app.unichat.model.ConnectionState;
 import app.unichat.model.MediaLibrary;
 import app.unichat.model.Network;
 import app.unichat.service.ChatService;
-import app.unichat.settings.Settings;
 import app.unichat.support.I18n;
 import app.unichat.support.Os;
 import javafx.animation.FadeTransition;
@@ -103,7 +103,7 @@ public final class MainView extends StackPane {
     private StickerSuggestions suggestions;
     /** Favourite and recent stickers/GIFs, shared by every chat. */
     private final MediaLibrary library =
-            new MediaLibrary(Settings.dataDir().resolve("media-library.json"));
+            new MediaLibrary(Core.preferences().dir().resolve("media-library.json"));
 
     public MediaLibrary library() { return library; }
 
@@ -150,7 +150,7 @@ public final class MainView extends StackPane {
         folderDialogs = new FolderDialogs(svc, this::showOverlay, this::hideOverlay);
         listPane = new ChatListPane(svc, this::openChat, folderDialogs);
         listPane.setOnNewChat(this::showNewChat);
-        updateBar = new UpdateBar(app.unichat.api.Core.updates(), openLink);
+        updateBar = new UpdateBar(Core.updates(), openLink);
         listPane.setFooter(updateBar);
         listPane.setFooter(accountAlerts);
         listPane.setToast(this::toast);
@@ -197,13 +197,13 @@ public final class MainView extends StackPane {
         BorderPane main = new BorderPane(split);
         main.setLeft(rail);
         // On disk (this computer's paths, so it stays here like session.properties): a batch survives a restart.
-        java.nio.file.Path pendingUploads = Settings.dataDir().resolve(svc instanceof app.unichat.service.MockChatService ? "uploads-demo.json" : "uploads.json");
+        java.nio.file.Path pendingUploads = Core.preferences().dir().resolve(svc instanceof app.unichat.service.MockChatService ? "uploads-demo.json" : "uploads.json");
         uploads = new UploadBar(app.unichat.service.UploadQueue.of(svc, pendingUploads), svc, this::openChatId);
         exploring = new ExploreBar(app.unichat.service.Savings.of(svc), svc, this::openChatId);
         resting = app.unichat.ui.chats.RestBar.of(svc, listPane);
         olderChats = app.unichat.ui.chats.OlderChatsBar.of(svc);
         main.setTop(new javafx.scene.layout.VBox(connection, new AudioBar(audio, c -> openChat(c, true)), uploads, forwards, exploring,
-                resting, new CloakBar(app.unichat.api.Core.protection()), olderChats));
+                resting, new CloakBar(Core.protection()), olderChats));
 
         overlay.getStyleClass().add("overlay");
         overlay.setVisible(false);

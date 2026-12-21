@@ -57,11 +57,11 @@ public interface CloudAccounts {
 
     CloudAccounts NONE = new CloudAccounts() {
         @Override public @Nullable Connected saved() { return null; }
-        @Override public void forget() { }
+        @Override public void forget() { /* nothing kept */ }
         @Override public boolean settings() { return false; }
-        @Override public void setSettings(boolean on) { }
+        @Override public void setSettings(boolean on) { /* nothing goes up */ }
         @Override public boolean media() { return false; }
-        @Override public void setMedia(boolean on) { }
+        @Override public void setMedia(boolean on) { /* nothing goes up */ }
         @Override public CompletableFuture<Connected> connect(CloudService service, String url, String user, String secret) {
             return CompletableFuture.failedFuture(new IOException("no cloud"));
         }

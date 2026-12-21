@@ -6,14 +6,8 @@ import com.tngtech.archunit.core.importer.ClassFileImporter;
 import com.tngtech.archunit.core.importer.ImportOption;
 import org.junit.jupiter.api.Test;
 
-import java.io.IOException;
-import java.io.InputStream;
-import java.nio.charset.StandardCharsets;
-import java.util.Arrays;
-import java.util.Objects;
 import java.util.Set;
 import java.util.TreeSet;
-import java.util.stream.Collectors;
 
 import static com.tngtech.archunit.lang.syntax.ArchRuleDefinition.noClasses;
 import static org.junit.jupiter.api.Assertions.assertTrue;
@@ -118,11 +112,6 @@ class ArchitectureTest {
                 .check(APP);
     }
 
-    /**
-     * The UI reaches the core only through {@code service}: every class of the core it still names is listed in
-     * {@code ui-reaches.txt}, which can only shrink (docs/ARCHITECTURE.md, "The boundary"). Read from the bytecode, so a
-     * fully qualified name counts as much as an import.
-     */
     @Test
     void theBoundarysRolesKnowOnlyTheModelAndTheUtilities() {
         noClasses().that().resideInAPackage("app.unichat.api..")
@@ -139,25 +128,19 @@ class ArchitectureTest {
                 .check(APP);
     }
 
+    /**
+     * The UI reaches the core only through the boundary's roles ({@code api}), the service, the model, the media codecs
+     * and the utilities (docs/ARCHITECTURE.md, "The boundary"): another window can take its place. Read from the
+     * bytecode, so a fully qualified name counts as much as an import.
+     */
     @Test
-    void theUiReachesTheCoreOnlyThroughTheServiceOrItsListedDebt() throws IOException {
-        Set<String> now = new TreeSet<>();
+    void theUiReachesTheCoreOnlyThroughItsRoles() {
+        Set<String> reaches = new TreeSet<>();
         APP.stream().filter(c -> inUi(c.getPackageName())).forEach(c -> c.getDirectDependenciesFromSelf().stream()
                 .map(d -> d.getTargetClass().getBaseComponentType())
                 .filter(t -> inCore(t.getPackageName()))
-                .forEach(t -> now.add(top(c) + " -> " + top(t))));
-        Set<String> listed;
-        try (InputStream in = Objects.requireNonNull(ArchitectureTest.class.getResourceAsStream("ui-reaches.txt"), "ui-reaches.txt")) {
-            listed = Arrays.stream(new String(in.readAllBytes(), StandardCharsets.UTF_8).split("\n"))
-                    .map(String::strip).filter(l -> !l.isEmpty()).collect(Collectors.toCollection(TreeSet::new));
-        }
-        Set<String> added = new TreeSet<>(now);
-        added.removeAll(listed);
-        Set<String> gone = new TreeSet<>(listed);
-        gone.removeAll(now);
-        assertTrue(added.isEmpty() && gone.isEmpty(),
-                (added.isEmpty() ? "" : "A new reach of the UI into the core: go through a service role\n" + String.join("\n", added) + "\n")
-                        + (gone.isEmpty() ? "" : "Gone: take it off ui-reaches.txt\n" + String.join("\n", gone)));
+                .forEach(t -> reaches.add(top(c) + " -> " + top(t))));
+        assertTrue(reaches.isEmpty(), "A reach of the UI into the core: go through a role in api\n" + String.join("\n", reaches));
     }
 
     private static boolean inUi(String pkg) {

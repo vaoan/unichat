@@ -1,6 +1,6 @@
 package app.unichat.ui.timeline;
 
-import app.unichat.settings.Settings;
+import app.unichat.api.Core;
 import javafx.scene.Node;
 import javafx.scene.control.ListCell;
 import javafx.scene.layout.HBox;
@@ -28,7 +28,7 @@ final class MessageLine extends HBox {
 
     /** Never while picking messages ({@link MessageSelection}): a click there only picks. */
     void showActions(boolean selected) {
-        actions.setVisible(!picking() && (selected || Settings.get().alwaysShowMessageActions() || hovered));
+        actions.setVisible(!picking() && (selected || Core.preferences().alwaysShowMessageActions() || hovered));
     }
 
     private boolean picking() {

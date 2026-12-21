@@ -1,5 +1,6 @@
 package app.unichat.ui;
 
+import app.unichat.api.Core;
 import app.unichat.ui.chats.ChatFilter;
 import app.unichat.ui.chats.ChatListPane;
 import app.unichat.ui.chats.Rail;
@@ -7,7 +8,6 @@ import app.unichat.ui.chats.SidePanel;
 import app.unichat.ui.timeline.ThreadPane;
 import app.unichat.model.Chat;
 import app.unichat.service.ChatService;
-import app.unichat.settings.Settings;
 import app.unichat.support.I18n;
 import javafx.event.EventHandler;
 import javafx.scene.Node;
@@ -36,7 +36,7 @@ final class WindowShortcuts implements EventHandler<KeyEvent> {
 
     /** Text size: delta 0 resets to 100 %. */
     private void zoom(double delta) {
-        var s = Settings.get();
+        var s = Core.preferences();
         s.setFontScale(delta == 0 ? 1.0 : s.fontScale() + delta);
         Theme.applyAll();
         listPane.refresh();

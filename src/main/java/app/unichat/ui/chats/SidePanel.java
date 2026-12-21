@@ -1,9 +1,9 @@
 package app.unichat.ui.chats;
 
+import app.unichat.api.Core;
 import app.unichat.ui.Chips;
 import app.unichat.ui.Labels;
 import app.unichat.model.Chat;
-import app.unichat.settings.Settings;
 import app.unichat.support.I18n;
 import javafx.scene.Node;
 import javafx.scene.control.Label;
@@ -64,7 +64,7 @@ public final class SidePanel extends VBox {
         setVgrow(body, Priority.ALWAYS);
         getChildren().addAll(tabs, body);
         try {
-            current = Tab.valueOf(Settings.get().getString("panel.tab", Tab.PROFILE.name()));
+            current = Tab.valueOf(Core.preferences().getString("panel.tab", Tab.PROFILE.name()));
         } catch (IllegalArgumentException ignored) {
             current = Tab.PROFILE;
         }
@@ -87,14 +87,14 @@ public final class SidePanel extends VBox {
         Runnable r = onShow.get(t);
         if (r != null) r.run();
         body.getChildren().setAll(content.get(t));
-        Settings.get().set("panel.tab", t.name());
-        if (t != Tab.PROFILE) Settings.get().set(MEDIA_TAB, t.name());
+        Core.preferences().set("panel.tab", t.name());
+        if (t != Tab.PROFILE) Core.preferences().set(MEDIA_TAB, t.name());
     }
 
     /** Where the composer's emoji button opens: the media tab used last (Favoritos, Emojis, Stickers or GIFs), else Emojis. */
     public static Tab lastMediaTab() {
         try {
-            Tab t = Tab.valueOf(Settings.get().getString(MEDIA_TAB, Tab.EMOJIS.name()));
+            Tab t = Tab.valueOf(Core.preferences().getString(MEDIA_TAB, Tab.EMOJIS.name()));
             return t == Tab.PROFILE ? Tab.EMOJIS : t;
         } catch (IllegalArgumentException e) {
             return Tab.EMOJIS;

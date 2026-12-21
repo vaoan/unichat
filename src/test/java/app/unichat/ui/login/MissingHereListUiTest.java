@@ -1,5 +1,6 @@
 package app.unichat.ui.login;
 
+import app.unichat.api.Preferences;
 import app.unichat.api.CloudSync;
 
 import app.unichat.api.Computer;
@@ -212,7 +213,7 @@ class MissingHereListUiTest {
         String contrast = Settings.get().getString("a11y.highContrast");
         try {
             Settings.get().setFontScale(1.6);
-            Settings.get().setHighContrast(Settings.Mode.ON);
+            Settings.get().setHighContrast(Preferences.Mode.ON);
             MissingHereList l = list(WHATSAPP, TELEGRAM, MESSAGES);
             FxWait.onFx(Theme::applyAll);
             FxWait.settled();

@@ -1,5 +1,6 @@
 package app.unichat.ui.settings;
 
+import app.unichat.api.Preferences;
 import app.unichat.service.Savings;
 
 import app.unichat.support.Folders;
@@ -11,7 +12,6 @@ import app.unichat.ui.login.TelegramKeysForm;
 import app.unichat.model.Network;
 import app.unichat.api.Core;
 import app.unichat.service.StickerMode;
-import app.unichat.settings.Settings;
 import app.unichat.support.I18n;
 import javafx.scene.Node;
 import javafx.scene.control.Button;
@@ -88,7 +88,7 @@ final class NetworksPage {
 
     /** The person's own Telegram keys; only the local server uses them (other servers keep theirs in their setup). */
     private static Node telegramGroup() {
-        if (!Settings.get().localServer()) {
+        if (!Core.preferences().localServer()) {
             Region none = new Region();
             none.setManaged(false); // no gap in the page where it would be
             return none;
@@ -125,7 +125,7 @@ final class NetworksPage {
     }
 
     private static Node discordMediaChoice() {
-        Settings s = Settings.get();
+        Preferences s = Core.preferences();
         return chips(I18n.t("settings.networks.discordWhen"), List.of(7, 30, 90, 0),
                 d -> d == 0 ? I18n.t("common.never") : I18n.n("common.days", d),
                 d -> d == 0 ? I18n.t("settings.networks.discordNever")
@@ -134,7 +134,7 @@ final class NetworksPage {
     }
 
     private static Node stickerModeChoice(Network n) {
-        Settings s = Settings.get();
+        Preferences s = Core.preferences();
         String key = StickerMode.key(n);
         Function<StickerMode, String> label = m -> switch (m) {
             case STICKER -> I18n.t("settings.networks.modeSticker");

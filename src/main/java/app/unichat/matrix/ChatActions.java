@@ -1,5 +1,6 @@
 package app.unichat.matrix;
 
+import app.unichat.api.Preferences;
 import app.unichat.model.Chat;
 import app.unichat.service.ChatReader;
 import app.unichat.service.ChatService.Listener;
@@ -60,7 +61,7 @@ final class ChatActions {
      * itself: bridges never see it.
      */
     void markRead(String chatId) {
-        markRead(chatId, Settings.get().readReceipts() == Settings.ReadReceipts.ALWAYS);
+        markRead(chatId, Settings.get().readReceipts() == Preferences.ReadReceipts.ALWAYS);
     }
 
     /**

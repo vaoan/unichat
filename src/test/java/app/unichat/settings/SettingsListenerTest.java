@@ -1,5 +1,6 @@
 package app.unichat.settings;
 
+import app.unichat.api.Preferences;
 import org.jspecify.annotations.Nullable;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.Test;
@@ -33,7 +34,7 @@ class SettingsListenerTest {
         s.setNotifyArchived(true);
         s.removeListener(l);
         s.setNotifyArchived(false);
-        assertEquals(List.of(Settings.NOTIFY_ARCHIVED), heard, "heard once, until it stopped listening");
+        assertEquals(List.of(Preferences.NOTIFY_ARCHIVED), heard, "heard once, until it stopped listening");
     }
 
     @Test
@@ -41,7 +42,7 @@ class SettingsListenerTest {
         s = new Settings(dir);
         List<@Nullable String> heard = new ArrayList<>();
         s.addListener(heard::add);
-        s.replacePortable(Map.of(Settings.NOTIFY_ARCHIVED, "true"), k -> false);
+        s.replacePortable(Map.of(Preferences.NOTIFY_ARCHIVED, "true"), k -> false);
         assertEquals(Arrays.asList((String) null), heard, "null: any key may have changed");
     }
 
@@ -51,11 +52,11 @@ class SettingsListenerTest {
         s = new Settings(dir);
         List<@Nullable String> heard = new ArrayList<>();
         s.addListener(heard::add);
-        s.clear(Settings.NOTIFY_ARCHIVED);
+        s.clear(Preferences.NOTIFY_ARCHIVED);
         assertEquals(List.of(), heard, "not set: nothing");
         s.setNotifyArchived(true);
-        s.clear(Settings.NOTIFY_ARCHIVED);
-        assertEquals(List.of(Settings.NOTIFY_ARCHIVED, Settings.NOTIFY_ARCHIVED), heard);
-        org.junit.jupiter.api.Assertions.assertNull(s.getString(Settings.NOTIFY_ARCHIVED));
+        s.clear(Preferences.NOTIFY_ARCHIVED);
+        assertEquals(List.of(Preferences.NOTIFY_ARCHIVED, Preferences.NOTIFY_ARCHIVED), heard);
+        org.junit.jupiter.api.Assertions.assertNull(s.getString(Preferences.NOTIFY_ARCHIVED));
     }
 }

@@ -1,5 +1,6 @@
 package app.unichat.matrix;
 
+import app.unichat.api.Preferences;
 
 import app.unichat.bridge.BridgePorts;
 import app.unichat.model.VoiceNote;
@@ -386,11 +387,11 @@ final class MessageSender {
     private final Map<String, String> readOnReply = new ConcurrentHashMap<>();
 
     /**
-     * With {@link Settings.ReadReceipts#ON_REPLY}, others see you read their messages once you write or react: a public m.read
+     * With {@link Preferences.ReadReceipts#ON_REPLY}, others see you read their messages once you write or react: a public m.read
      * for the newest one of theirs, before the message goes. A failure only costs the receipt.
      */
     private void readOnReply(String chatId) {
-        if (Settings.get().readReceipts() != Settings.ReadReceipts.ON_REPLY) return;
+        if (Settings.get().readReceipts() != Preferences.ReadReceipts.ON_REPLY) return;
         String last;
         synchronized (proc) {
             last = proc.lastIncomingEventId(chatId);

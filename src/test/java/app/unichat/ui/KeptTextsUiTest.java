@@ -1,5 +1,6 @@
 package app.unichat.ui;
 
+import app.unichat.api.Preferences;
 import app.unichat.api.CloudSync;
 
 import app.unichat.Present;
@@ -57,8 +58,8 @@ class KeptTextsUiTest {
     void close() throws Exception {
         if (w != null && !closed) w.close();
         Settings.get().setFontScale(1.0);
-        Settings.get().setHighContrast(Settings.Mode.SYSTEM);
-        Settings.get().setTheme(Settings.Theme.SYSTEM);
+        Settings.get().setHighContrast(Preferences.Mode.SYSTEM);
+        Settings.get().setTheme(Preferences.Theme.SYSTEM);
     }
 
     private ThreadPane thread() { return (ThreadPane) w.scene.getRoot().lookup(".thread-pane"); }
@@ -341,17 +342,17 @@ class KeptTextsUiTest {
     @Test
     void fineAt160PercentInLightDarkAndHighContrast() throws Exception {
         Settings.get().setFontScale(1.6);
-        for (Settings.Theme theme : List.of(Settings.Theme.LIGHT, Settings.Theme.DARK)) {
-            for (Settings.Mode contrast : List.of(Settings.Mode.OFF, Settings.Mode.ON)) {
+        for (Preferences.Theme theme : List.of(Preferences.Theme.LIGHT, Preferences.Theme.DARK)) {
+            for (Preferences.Mode contrast : List.of(Preferences.Mode.OFF, Preferences.Mode.ON)) {
                 Settings.get().setTheme(theme);
                 Settings.get().setHighContrast(contrast);
-                String where = theme + (contrast == Settings.Mode.ON ? " high contrast" : "");
+                String where = theme + (contrast == Preferences.Mode.ON ? " high contrast" : "");
                 w = TimelineWindow.open(2, "hola %d");
                 closed = false;
                 keep(CompletableFuture.completedFuture(said(3, "lo de la semana pasada, con bastante texto para ocupar más de una línea si hace falta")));
                 untilShown();
                 toTop();
-                assertEquals(contrast == Settings.Mode.ON, FxWait.fx(() -> w.scene.getRoot().getStyleClass().contains("contrast")), where);
+                assertEquals(contrast == Preferences.Mode.ON, FxWait.fx(() -> w.scene.getRoot().getStyleClass().contains("contrast")), where);
                 List<Label> labels = FxWait.fx(() -> java.util.stream.Stream.concat(w.list().lookupAll(".kept-header .label").stream(),
                         w.list().lookupAll(".kept-row .label").stream()).map(n -> (Label) n).toList());
                 assertTrue(labels.size() >= 4, where + ": " + labels.size());
@@ -362,7 +363,7 @@ class KeptTextsUiTest {
                 Label text = FxWait.fx(() -> (Label) w.list().lookup(".kept-text"));
                 Region bubble = FxWait.fx(() -> (Region) w.list().lookup(".kept-bubble"));
                 double ratio = FxWait.fx(() -> contrast((Color) text.getTextFill(), background(bubble)));
-                assertTrue(ratio >= (contrast == Settings.Mode.ON ? 7 : 4.5), where + ": the text on its bubble, " + ratio + ":1");
+                assertTrue(ratio >= (contrast == Preferences.Mode.ON ? 7 : 4.5), where + ": the text on its bubble, " + ratio + ":1");
                 w.close();
                 closed = true;
             }
