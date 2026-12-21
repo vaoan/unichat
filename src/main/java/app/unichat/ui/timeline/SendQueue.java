@@ -1,6 +1,9 @@
 package app.unichat.ui.timeline;
 
-import app.unichat.assist.AiSettings;
+import app.unichat.api.AiPreferences;
+
+import app.unichat.api.Core;
+
 import app.unichat.model.Chat;
 import app.unichat.model.Message;
 import app.unichat.service.ChatService;
@@ -28,7 +31,7 @@ import java.util.function.Supplier;
  * the chat sends meanwhile (a file, a voice note) waits its turn behind them ({@link #inOrder}). Nothing waits for it:
  * the box, sending more, other chats. Any can be cancelled (stopped, nothing goes) or sent as written. A correction that
  * fails goes as written, said; quitting sends what's waiting as written ({@link #drain}): a message is never lost. If
- * others wrote while it waited, it answers what was last said when it was written ({@link AiSettings#keepThread}).
+ * others wrote while it waited, it answers what was last said when it was written ({@link AiPreferences#keepThread}).
  * One per service, so a window rebuilt (a language change) shows and controls the same queue.
  */
 public final class SendQueue {
@@ -150,7 +153,7 @@ public final class SendQueue {
     /** {@code text} waits in {@code chatId}'s queue while it's corrected; returns at once. */
     Pending submit(String chatId, String text, @Nullable String replyToId) {
         Message last = lastSaid(chatId);
-        String would = replyToId == null && last != null && AiSettings.keepThread()
+        String would = replyToId == null && last != null && Core.ai().keepThread()
                 ? last.senderName() + ": «" + preview(last.body()) + "»" : null;
         Pending p = new Pending(next.getAndIncrement(), chatId, text, replyToId, would);
         Text e = new Text(p, writers.get(), last);
@@ -290,7 +293,7 @@ public final class SendQueue {
         String chosen = e.p.replyToId();
         if (chosen != null) return chosen;
         Message lastSaid = e.lastSaid;
-        if (lastSaid == null || !AiSettings.keepThread()) return null;
+        if (lastSaid == null || !Core.ai().keepThread()) return null;
         Chat chat = svc.chat(e.p.chatId());
         if (chat == null || !(chat.features().replies() || chat.features().isUnknown())) return null;
         List<Message> all = svc.messages(e.p.chatId());

@@ -1,5 +1,7 @@
 package app.unichat.assist;
 
+import app.unichat.api.ReadyTone;
+
 import java.util.function.Consumer;
 import javax.sound.sampled.AudioFormat;
 import javax.sound.sampled.AudioSystem;
@@ -11,7 +13,6 @@ import javax.sound.sampled.SourceDataLine;
  * sounds the same on every system and there's no file to ship.
  */
 public final class ReadySound {
-    public enum Tone { CHIME, SOFT, BELL, OFF }
 
     static final int RATE = 44_100;
     private static final AudioFormat FORMAT = new AudioFormat(RATE, 16, 1, true, false);
@@ -25,16 +26,16 @@ public final class ReadySound {
         play(AiSettings.readyTone(), AiSettings.readyVolume());
     }
 
-    public static void play(Tone tone, int volume) {
+    public static void play(ReadyTone tone, int volume) {
         short[] s = samples(tone, volume);
         if (s.length == 0) return;
         Consumer<short[]> p = player;
         Thread.ofVirtual().name("ready-sound").start(() -> p.accept(s));
     }
 
-    /** 16-bit mono at {@link #RATE}; empty for {@link Tone#OFF} or volume 0. */
-    static short[] samples(Tone tone, int volume) {
-        if (tone == Tone.OFF || volume <= 0) return new short[0];
+    /** 16-bit mono at {@link #RATE}; empty for {@link ReadyTone#OFF} or volume 0. */
+    static short[] samples(ReadyTone tone, int volume) {
+        if (tone == ReadyTone.OFF || volume <= 0) return new short[0];
         double v = Math.min(volume, 100) / 100.0;
         double amp = v * v * 0.45 * Short.MAX_VALUE; // squared: the slider then feels even to the ear
         return switch (tone) {

@@ -1,7 +1,10 @@
 package app.unichat.ui.settings;
 
-import app.unichat.assist.StyleDiff;
-import app.unichat.assist.WritingStyle;
+import app.unichat.api.StyleStore;
+
+import app.unichat.api.LastLearned;
+
+import app.unichat.api.StyleDiff;
 import app.unichat.support.I18n;
 import app.unichat.ui.Formats;
 import app.unichat.ui.Labels;
@@ -22,7 +25,7 @@ import java.util.function.Consumer;
  * added and removed, a way to undo it, and how many corrections wait for the next draft.
  */
 final class LastLearnedBox {
-    private final WritingStyle style;
+    private final StyleStore style;
     private final Consumer<String> restored;
     private final Label when = new Label();
     private final Label added = Labels.help("");
@@ -32,7 +35,7 @@ final class LastLearnedBox {
     private final Node node;
 
     /** {@code restored}: told the file's text after an undo, to show it. */
-    LastLearnedBox(WritingStyle style, Consumer<String> restored) {
+    LastLearnedBox(StyleStore style, Consumer<String> restored) {
         this.style = style;
         this.restored = restored;
         when.getStyleClass().add("settings-label");
@@ -56,7 +59,7 @@ final class LastLearnedBox {
 
     /** Shows the file's history as it is now. */
     void refresh() {
-        WritingStyle.LastLearned last = style.lastLearned();
+        LastLearned last = style.lastLearned();
         if (last == null) {
             when.setText(I18n.t("settings.ai.lastLearnedNone"));
             show(added, null, List.of());
@@ -69,7 +72,7 @@ final class LastLearnedBox {
             show(removed, changes.removed().isEmpty() ? null : I18n.t("settings.ai.lastRemoved"), changes.removed());
         }
         undo.setDisable(last == null);
-        pending.setText(I18n.n("settings.ai.pending", style.pending().size()));
+        pending.setText(I18n.n("settings.ai.pending", style.pendingCount()));
     }
 
     private void undo() {

@@ -1,5 +1,7 @@
 package app.unichat.assist;
 
+import app.unichat.api.StyleCorrection;
+
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
 
@@ -23,7 +25,7 @@ class WritingStyleTest {
         WritingStyle s = new WritingStyle(dir);
         for (int i = 0; i < 25; i++) s.addCorrection("borrador " + i, "enviado " + i);
         assertEquals(20, s.pending().size());
-        assertEquals(new StylePrompt.Correction("borrador 5", "enviado 5"), s.pending().get(0));
+        assertEquals(new StyleCorrection("borrador 5", "enviado 5"), s.pending().get(0));
         assertEquals(s.pending(), new WritingStyle(dir).pending());
     }
 
@@ -31,9 +33,9 @@ class WritingStyleTest {
     void correctionsKeepTheirContextAndOldOnesWithoutItStillLoad() throws Exception {
         java.nio.file.Files.writeString(dir.resolve("writing-style-corrections.json"), "[{\"draft\":\"jajaja\",\"sent\":\"hahaha\"}]");
         WritingStyle s = new WritingStyle(dir);
-        assertEquals(java.util.List.of(new StylePrompt.Correction("jajaja", "hahaha")), s.pending());
-        s.addCorrection(new StylePrompt.Correction(" Claro, voy ", "Claro, ya voy", "¿vienes?"));
-        assertEquals(new StylePrompt.Correction("Claro, voy", "Claro, ya voy", "¿vienes?"), new WritingStyle(dir).pending().get(1));
+        assertEquals(java.util.List.of(new StyleCorrection("jajaja", "hahaha")), s.pending());
+        s.addCorrection(new StyleCorrection(" Claro, voy ", "Claro, ya voy", "¿vienes?"));
+        assertEquals(new StyleCorrection("Claro, voy", "Claro, ya voy", "¿vienes?"), new WritingStyle(dir).pending().get(1));
     }
 
     @Test
@@ -41,7 +43,7 @@ class WritingStyleTest {
         WritingStyle s = new WritingStyle(dir);
         for (int i = 0; i < 3; i++) s.addCorrection("b" + i, "e" + i);
         s.used(2);
-        assertEquals(java.util.List.of(new StylePrompt.Correction("b2", "e2")), s.pending());
+        assertEquals(java.util.List.of(new StyleCorrection("b2", "e2")), s.pending());
         s.save("- x");
         assertEquals("- x", new WritingStyle(dir).text());
         s.forget();
@@ -57,13 +59,13 @@ class WritingStyleTest {
     @Test
     void correctionsLearnedFromAreKeptAsExamplesTheChatsOwnFirst() {
         WritingStyle s = new WritingStyle(dir);
-        s.addCorrection(new StylePrompt.Correction("Dale 👀", "Dale", "¿vamos?", "!ana"));
-        s.addCorrection(new StylePrompt.Correction("Sí, me parece bien", "sip", "¿te sirve?", "!beto"));
-        s.addCorrection(new StylePrompt.Correction("Claro que sí", "claro", "¿mañana?", "!ana"));
+        s.addCorrection(new StyleCorrection("Dale 👀", "Dale", "¿vamos?", "!ana"));
+        s.addCorrection(new StyleCorrection("Sí, me parece bien", "sip", "¿te sirve?", "!beto"));
+        s.addCorrection(new StyleCorrection("Claro que sí", "claro", "¿mañana?", "!ana"));
         s.used(2); // learning took the two oldest
         assertEquals(1, s.pending().size());
-        java.util.List<StylePrompt.Correction> forAna = new WritingStyle(dir).examples("!ana", 6);
-        assertEquals(java.util.List.of("claro", "Dale", "sip"), forAna.stream().map(StylePrompt.Correction::sent).toList(),
+        java.util.List<StyleCorrection> forAna = new WritingStyle(dir).examples("!ana", 6);
+        assertEquals(java.util.List.of("claro", "Dale", "sip"), forAna.stream().map(StyleCorrection::sent).toList(),
                 "the chat's own first (newest first), learned or not, then the others");
         assertEquals(2, new WritingStyle(dir).examples("!ana", 2).size(), "a few, not all");
         s.forget();
@@ -74,10 +76,10 @@ class WritingStyleTest {
     void onlyTheNewestLearnedAreKept() {
         WritingStyle s = new WritingStyle(dir);
         for (int i = 0; i < WritingStyle.MAX_LEARNED + 5; i++) {
-            s.addCorrection(new StylePrompt.Correction("borrador " + i, "enviado " + i, null, "!c"));
+            s.addCorrection(new StyleCorrection("borrador " + i, "enviado " + i, null, "!c"));
             s.used(1);
         }
-        java.util.List<StylePrompt.Correction> all = s.examples("!c", 1000);
+        java.util.List<StyleCorrection> all = s.examples("!c", 1000);
         assertEquals(WritingStyle.MAX_LEARNED, all.size());
         assertEquals("enviado " + (WritingStyle.MAX_LEARNED + 4), all.get(0).sent(), "newest first");
     }

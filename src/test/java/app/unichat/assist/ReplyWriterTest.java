@@ -1,5 +1,7 @@
 package app.unichat.assist;
 
+import app.unichat.api.AiFailure;
+
 import app.unichat.Present;
 import java.io.IOException;
 import edu.umd.cs.findbugs.annotations.SuppressFBWarnings;
@@ -94,10 +96,10 @@ class ReplyWriterTest {
     @DisabledOnOs(OS.WINDOWS)
     void itSaysWhyWhenItFails() throws Exception {
         Path bin = script("echo 'Not logged in' >&2\nexit 1");
-        ReplyWriter.Failure f = assertThrows(ReplyWriter.Failure.class, () -> new ReplyWriter().run(AiEngine.CLAUDE, bin, null, "x"));
+        AiFailure f = assertThrows(AiFailure.class, () -> new ReplyWriter().run(AiEngine.CLAUDE, bin, null, "x"));
         assertTrue(Present.of(f.getMessage()).contains("Not logged in"));
         Path empty = script("cat > /dev/null");
-        assertThrows(ReplyWriter.Failure.class, () -> new ReplyWriter().run(AiEngine.CLAUDE, empty, null, "x"));
+        assertThrows(AiFailure.class, () -> new ReplyWriter().run(AiEngine.CLAUDE, empty, null, "x"));
     }
 
     @Test
@@ -132,7 +134,7 @@ class ReplyWriterTest {
         Thread t = Thread.ofPlatform().start(() -> {
             try {
                 got.set(new ReplyWriter(java.time.Duration.ofDays(1)).run(AiEngine.CLAUDE, bin, null, "x"));
-            } catch (ReplyWriter.Failure e) {
+            } catch (AiFailure e) {
                 got.set(e.getMessage());
             }
         });
@@ -149,8 +151,8 @@ class ReplyWriterTest {
 
     @Test
     void aMissingFolderIsSaid() {
-        assertThrows(ReplyWriter.Failure.class, () -> {
-            if (AiEngine.CLAUDE.find() == null) throw new ReplyWriter.Failure("no instalado");
+        assertThrows(AiFailure.class, () -> {
+            if (AiEngine.CLAUDE.find() == null) throw new AiFailure("no instalado");
             new ReplyWriter().write(AiEngine.CLAUDE, dir.resolve("no-existe"), "x");
         });
     }
@@ -163,13 +165,13 @@ class ReplyWriterTest {
     }
 
     /** The real text a program answers with; null when it isn't signed in here, so there's nothing to learn from it. */
-    private static @Nullable String corrected(AiEngine engine, String text) throws ReplyWriter.Failure {
+    private static @Nullable String corrected(AiEngine engine, String text) throws AiFailure {
         if (engine.find() == null) return null;
         try {
             String reply = new ReplyWriter().write(engine, null, FixPrompt.build(text));
             System.out.println(engine + " -> " + reply);
             return reply;
-        } catch (ReplyWriter.Failure e) {
+        } catch (AiFailure e) {
             String why = Present.of(e.getMessage());
             if (why.contains("401") || why.contains("Not logged in")) return null;
             throw e;

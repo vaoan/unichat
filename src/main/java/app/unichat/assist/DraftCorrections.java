@@ -1,5 +1,9 @@
 package app.unichat.assist;
 
+import app.unichat.api.DraftTracker;
+
+import app.unichat.api.StyleCorrection;
+
 import app.unichat.model.Message;
 import app.unichat.model.MessageType;
 import edu.umd.cs.findbugs.annotations.SuppressFBWarnings;
@@ -18,7 +22,7 @@ import org.jspecify.annotations.Nullable;
  * {@link WritingStyle} (or nothing, if they're the same, or if what was sent is another message altogether). A draft is
  * only matched in its own chat. Pure.
  */
-public final class DraftCorrections {
+public final class DraftCorrections implements DraftTracker {
     /**
      * Below this {@link #similarity}, what was sent is another message, not the draft corrected. Restyled drafts measured
      * 0.46 to 0.86 ("Claro, voy" → "Claro, ya voy" 0.86; a greeting cut to half, or "Lo siento mucho, no podré ir hoy." →
@@ -34,11 +38,13 @@ public final class DraftCorrections {
 
     private final Map<String, String> drafts = new ConcurrentHashMap<>();
 
+    @Override
     public void drafted(String chatId, String draft) {
         drafts.put(chatId, draft);
     }
 
     /** The person emptied the box: that draft wasn't sent, and what comes next isn't a correction of it. */
+    @Override
     public void forget(@Nullable String chatId) {
         if (chatId != null) drafts.remove(chatId);
     }
@@ -47,10 +53,10 @@ public final class DraftCorrections {
      * The draft and what was sent instead, with {@code context} (what it answered), if there was a draft in that chat
      * and what was sent is that draft changed rather than another message; the draft is used up either way.
      */
-    public StylePrompt.@Nullable Correction sent(String chatId, @Nullable String text, @Nullable String context) {
+    public @Nullable StyleCorrection sent(String chatId, @Nullable String text, @Nullable String context) {
         String draft = drafts.remove(chatId);
         if (draft == null || text == null || similarity(draft, text) < MIN_SIMILARITY) return null;
-        return new StylePrompt.Correction(draft, text, context, chatId);
+        return new StyleCorrection(draft, text, context, chatId);
     }
 
     /** The newest messages from others before {@code chat}'s last ones of mine, oldest first, one line each; null with none. */
@@ -97,5 +103,10 @@ public final class DraftCorrections {
         String n = Normalizer.normalize(s, Normalizer.Form.NFD).replaceAll("\\p{M}", "").toLowerCase(Locale.ROOT)
                 .replaceAll("\\s+", " ").strip();
         return n.length() > COMPARED_CHARS ? n.substring(0, COMPARED_CHARS) : n;
+    }
+
+    @Override
+    public @Nullable StyleCorrection corrected(String chatId, @Nullable String text, List<Message> chat) {
+        return sent(chatId, text, context(chat));
     }
 }

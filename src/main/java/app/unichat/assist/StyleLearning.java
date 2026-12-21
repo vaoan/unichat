@@ -1,5 +1,7 @@
 package app.unichat.assist;
 
+import app.unichat.api.AiProgram;
+
 import app.unichat.model.Message;
 import app.unichat.support.Seen;
 import edu.umd.cs.findbugs.annotations.SuppressFBWarnings;
@@ -38,7 +40,7 @@ public final class StyleLearning {
     /** Requests made while unseen, the newest per chat; its future is the one every earlier request got. */
     private final Map<String, Job> held = new LinkedHashMap<>();
 
-    private record Job(String chatId, List<Message> chat, StyleLearner.Program program, CompletableFuture<Void> done) {}
+    private record Job(String chatId, List<Message> chat, AiProgram program, CompletableFuture<Void> done) {}
 
     @SuppressFBWarnings(value = "SING_SINGLETON_HAS_NONPRIVATE_CONSTRUCTOR", justification = "package-private for the tests, which each make their own")
     StyleLearning(Supplier<WritingStyle> store) {
@@ -68,7 +70,7 @@ public final class StyleLearning {
      * Learns from {@code chat} (a copy, taken by the caller) in the background. The future completes when a run that
      * started after this request ends.
      */
-    public CompletableFuture<Void> request(String chatId, List<Message> chat, StyleLearner.Program program) {
+    public CompletableFuture<Void> request(String chatId, List<Message> chat, AiProgram program) {
         Job job;
         synchronized (this) {
             if (!Seen.get().now()) {

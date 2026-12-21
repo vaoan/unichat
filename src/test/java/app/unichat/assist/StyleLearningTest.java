@@ -1,5 +1,7 @@
 package app.unichat.assist;
 
+import app.unichat.api.AiProgram;
+
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
 
@@ -26,7 +28,7 @@ class StyleLearningTest {
         CountDownLatch inside = new CountDownLatch(1);
         CountDownLatch release = new CountDownLatch(1);
         List<String> prompts = new CopyOnWriteArrayList<>();
-        StyleLearner.Program program = p -> {
+        AiProgram program = p -> {
             most.accumulateAndGet(now.incrementAndGet(), Math::max);
             prompts.add(p);
             inside.countDown();

@@ -1,5 +1,7 @@
 package app.unichat.assist;
 
+import app.unichat.api.StyleCorrection;
+
 import app.unichat.model.Message;
 import app.unichat.model.MessageType;
 import java.time.Duration;
@@ -62,7 +64,7 @@ public final class ReplyPrompt {
 
     /** {@code examples}: how earlier drafts were corrected ({@link StylePrompt#examplesSection}). */
     public static String build(String instructions, boolean canReadFolder, List<Message> chat, @Nullable Message target,
-                               @Nullable String idea, Map<String, String> heard, @Nullable String style, List<StylePrompt.Correction> examples) {
+                               @Nullable String idea, Map<String, String> heard, @Nullable String style, List<StyleCorrection> examples) {
         return build(instructions, canReadFolder, chat, target, idea, heard, style, examples, ZonedDateTime.now(ZoneId.systemDefault()));
     }
 
@@ -74,7 +76,7 @@ public final class ReplyPrompt {
 
     public static String build(String instructions, boolean canReadFolder, List<Message> chat, @Nullable Message target,
                                @Nullable String written, Map<String, String> heard, @Nullable String style,
-                               List<StylePrompt.Correction> examples, ZonedDateTime now) {
+                               List<StyleCorrection> examples, ZonedDateTime now) {
         String mark = "chat-" + UUID.randomUUID(); // a message can't fake the end of the chat without knowing it
         StringBuilder p = new StringBuilder("Draft the message the owner of this account (\"Me\" in the conversation) will reply with.\n\n");
         if (!instructions.isBlank()) p.append("Their instructions:\n").append(instructions.strip()).append("\n\n");

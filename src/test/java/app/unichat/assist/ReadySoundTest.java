@@ -1,5 +1,7 @@
 package app.unichat.assist;
 
+import app.unichat.api.ReadyTone;
+
 import org.junit.jupiter.api.Test;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
@@ -14,14 +16,14 @@ class ReadySoundTest {
 
     @Test
     void offOrSilentMakesNoSound() {
-        assertEquals(0, ReadySound.samples(ReadySound.Tone.OFF, 80).length);
-        assertEquals(0, ReadySound.samples(ReadySound.Tone.CHIME, 0).length);
+        assertEquals(0, ReadySound.samples(ReadyTone.OFF, 80).length);
+        assertEquals(0, ReadySound.samples(ReadyTone.CHIME, 0).length);
     }
 
     @Test
     void everyToneIsShortAndNeverClips() {
-        for (ReadySound.Tone t : ReadySound.Tone.values()) {
-            if (t == ReadySound.Tone.OFF) continue;
+        for (ReadyTone t : ReadyTone.values()) {
+            if (t == ReadyTone.OFF) continue;
             short[] s = ReadySound.samples(t, 100);
             assertTrue(s.length > 0 && s.length < ReadySound.RATE, t + " is under a second");
             assertTrue(peak(s) < Short.MAX_VALUE, t + " stays within range");
@@ -31,7 +33,7 @@ class ReadySoundTest {
 
     @Test
     void theVolumeMakesItLouder() {
-        assertTrue(peak(ReadySound.samples(ReadySound.Tone.BELL, 90)) > peak(ReadySound.samples(ReadySound.Tone.BELL, 30)));
+        assertTrue(peak(ReadySound.samples(ReadyTone.BELL, 90)) > peak(ReadySound.samples(ReadyTone.BELL, 30)));
     }
 
     @Test

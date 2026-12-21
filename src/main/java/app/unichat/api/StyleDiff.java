@@ -1,4 +1,4 @@
-package app.unichat.assist;
+package app.unichat.api;
 
 import java.util.ArrayList;
 import java.util.LinkedHashSet;

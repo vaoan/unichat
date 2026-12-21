@@ -121,4 +121,60 @@ class RolesNoneTest {
     void noLinkVideoIsDownloaded() {
         assertTrue(LinkVideos.NONE.of("https://example.invalid/reel").isCompletedExceptionally());
     }
+
+    @Test
+    void noAiNoStyleNoDrafts() throws Exception {
+        AiPreferences a = AiPreferences.NONE;
+        assertFalse(a.enabled());
+        assertEquals(List.of(), a.programs());
+        assertEquals("X", a.programLabel("X"));
+        assertEquals("", a.program());
+        assertFalse(a.programInstalled());
+        assertEquals("", a.instructions());
+        assertFalse(a.hearVoiceNotes());
+        assertFalse(a.learnStyle());
+        assertEquals(FixMode.OFF, a.fixMode());
+        assertFalse(a.keepThread());
+        assertEquals(ReadyTone.OFF, a.readyTone());
+        assertEquals(0, a.readyVolume());
+        assertNull(a.folder());
+        a.setEnabled(true);
+        a.setProgram("CLAUDE");
+        a.setInstructions("x");
+        a.setHearVoiceNotes(true);
+        a.setLearnStyle(true);
+        a.setFixMode(FixMode.BEFORE);
+        a.setKeepThread(true);
+        a.setReadyTone(ReadyTone.BELL);
+        a.setReadyVolume(50);
+        a.setFolder(Path.of("x"));
+        a.playReady();
+        assertFalse(a.enabled(), "kept nowhere");
+
+        StyleStore s = StyleStore.NONE;
+        assertEquals("", s.text());
+        assertEquals(0, s.pendingCount());
+        assertFalse(s.undoLast());
+        assertNull(s.lastLearned());
+        assertEquals(List.of(), s.examples("c", 3));
+        s.save("x");
+        s.forget();
+        s.addCorrection(new StyleCorrection("a", "b"));
+        s.writtenByAi("a");
+
+        Assistant ai = Assistant.NONE;
+        assertThrows(AiFailure.class, () -> ai.run(false, false).write("hi"));
+        assertEquals("idea", ai.replyPrompt(List.of(), null, "idea", java.util.Map.of(), "", List.of()));
+        assertEquals("t", ai.fixPrompt("t", ""));
+        assertEquals("b", ai.keepWrapping("a", "b"));
+        assertFalse(ai.addsWhatWasntThere("a", "b"));
+        assertEquals(List.of(), ai.voiceNotesToHear(List.of(), null));
+        assertFalse(ai.hasGaps("x"));
+        assertNull(ai.firstGap("x"));
+        ai.learn("c", List.of(), p -> null);
+        DraftTracker d = ai.drafts();
+        d.drafted("c", "draft");
+        d.forget("c");
+        assertNull(d.corrected("c", "draft", List.of()));
+    }
 }

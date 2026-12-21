@@ -1,5 +1,13 @@
 package app.unichat.assist;
 
+import app.unichat.api.StyleStore;
+
+import app.unichat.api.StyleDiff;
+
+import app.unichat.api.LastLearned;
+
+import app.unichat.api.StyleCorrection;
+
 import app.unichat.settings.Settings;
 import app.unichat.support.SafeFile;
 import com.fasterxml.jackson.core.type.TypeReference;
@@ -10,7 +18,6 @@ import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.time.Clock;
-import java.time.Instant;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
@@ -22,7 +29,7 @@ import org.jspecify.annotations.Nullable;
  * drafts not learned from yet ({@code writing-style-corrections.json}, this computer's; the last {@link #MAX_PENDING}),
  * with the versions learning replaced ({@link StyleHistory}, this computer's too).
  */
-public final class WritingStyle {
+public final class WritingStyle implements StyleStore {
     static final int MAX_PENDING = 20;
     /** Corrections once learned from, kept as examples for drafts ({@code writing-style-learned.json}, this computer's). */
     static final int MAX_LEARNED = 40;
@@ -32,17 +39,14 @@ public final class WritingStyle {
 
     private final Path styleFile;
     private final Path correctionsFile;
-    private final List<StylePrompt.Correction> pending;
+    private final List<StyleCorrection> pending;
     private final Path learnedFile;
-    private final List<StylePrompt.Correction> learned;
+    private final List<StyleCorrection> learned;
     private final StyleHistory history;
     /** Per chat, the newest message of mine already learned from; kept in memory, so a restart learns once again. */
     private final Map<String, String> learnedUpTo = new ConcurrentHashMap<>();
     /** What was sent from drafts lately; in memory. */
     private final java.util.Set<String> aiTexts = new java.util.LinkedHashSet<>();
-
-    /** What learning changed last: {@code when}, and the traits it added and removed since (hand edits count too). */
-    public record LastLearned(Instant when, StyleDiff changes) {}
 
     WritingStyle(Path dir) { this(dir, Clock.systemUTC()); }
 
@@ -61,6 +65,7 @@ public final class WritingStyle {
     }
 
     /** Empty when nothing was learned yet. */
+    @Override
     public synchronized String text() {
         try {
             return Files.exists(styleFile) ? Files.readString(styleFile, StandardCharsets.UTF_8) : "";
@@ -69,31 +74,33 @@ public final class WritingStyle {
         }
     }
 
+    @Override
     public synchronized void save(String text) {
         write(styleFile, text == null ? "" : text);
     }
 
     /** What the person sent instead of {@code draft}; the same text, give or take spaces, teaches nothing. */
-    public void addCorrection(String draft, String sent) { addCorrection(new StylePrompt.Correction(draft, sent)); }
+    public void addCorrection(String draft, String sent) { addCorrection(new StyleCorrection(draft, sent)); }
 
     /** As {@link #addCorrection(String, String)}, with what the draft answered. */
-    public synchronized void addCorrection(StylePrompt.Correction c) {
+    @Override
+    public synchronized void addCorrection(StyleCorrection c) {
         String draft = c.draft();
         String sent = c.sent();
         if (draft == null || sent == null || draft.strip().equals(sent.strip())) return;
-        pending.add(new StylePrompt.Correction(draft.strip(), sent.strip(), c.context(), c.chatId()));
+        pending.add(new StyleCorrection(draft.strip(), sent.strip(), c.context(), c.chatId()));
         while (pending.size() > MAX_PENDING) pending.remove(0);
         savePending();
     }
 
     /** Oldest first. A copy. */
-    public synchronized List<StylePrompt.Correction> pending() {
+    public synchronized List<StyleCorrection> pending() {
         return List.copyOf(pending);
     }
 
     /** The oldest {@code n} were learned from: kept as examples for drafts, no longer pending. */
     public synchronized void used(int n) {
-        List<StylePrompt.Correction> done = pending.subList(0, Math.min(n, pending.size()));
+        List<StyleCorrection> done = pending.subList(0, Math.min(n, pending.size()));
         learned.addAll(done);
         while (learned.size() > MAX_LEARNED) learned.remove(0);
         done.clear();
@@ -105,17 +112,19 @@ public final class WritingStyle {
      * Up to {@code max} corrections for a draft in {@code chatId}: that chat's first, then the rest, newest first each,
      * learned from or still pending. Learned ones were dropped before, and drafts only ever saw the style's summary.
      */
-    public synchronized List<StylePrompt.Correction> examples(String chatId, int max) {
-        List<StylePrompt.Correction> all = new ArrayList<>(learned);
+    @Override
+    public synchronized List<StyleCorrection> examples(String chatId, int max) {
+        List<StyleCorrection> all = new ArrayList<>(learned);
         all.addAll(pending);
         java.util.Collections.reverse(all);
-        List<StylePrompt.Correction> out = new ArrayList<>();
-        for (StylePrompt.Correction c : all) if (out.size() < max && chatId != null && chatId.equals(c.chatId())) out.add(c);
-        for (StylePrompt.Correction c : all) if (out.size() < max && !out.contains(c)) out.add(c);
+        List<StyleCorrection> out = new ArrayList<>();
+        for (StyleCorrection c : all) if (out.size() < max && chatId != null && chatId.equals(c.chatId())) out.add(c);
+        for (StyleCorrection c : all) if (out.size() < max && !out.contains(c)) out.add(c);
         return out;
     }
 
     /** Everything learned and pending goes. */
+    @Override
     public synchronized void forget() {
         save("");
         history.clear();
@@ -128,6 +137,7 @@ public final class WritingStyle {
     }
 
     /** Sent from a draft: the AI's words, not the person's, so they're never learned from as their writing. */
+    @Override
     public synchronized void writtenByAi(@Nullable String text) {
         if (text == null) return;
         aiTexts.add(text.strip());
@@ -152,6 +162,7 @@ public final class WritingStyle {
     }
 
     /** The last change learning made, against the file as it is now; null when there's none kept. */
+    @Override
     public synchronized @Nullable LastLearned lastLearned() {
         StyleHistory.Version v = history.lastLearned();
         return v == null ? null : new LastLearned(v.when(), StyleDiff.between(v.text(), text()));
@@ -161,6 +172,7 @@ public final class WritingStyle {
      * Back to the version before the last learning; the one undone stays in the history (as undone), so nothing is
      * lost. False when there's nothing to undo.
      */
+    @Override
     public synchronized boolean undoLast() {
         StyleHistory.Version v = history.lastLearned();
         if (v == null) return false;
@@ -195,9 +207,9 @@ public final class WritingStyle {
         }
     }
 
-    private static List<StylePrompt.Correction> load(Path f) {
+    private static List<StyleCorrection> load(Path f) {
         try {
-            return Files.exists(f) ? JSON.readValue(f.toFile(), new TypeReference<List<StylePrompt.Correction>>() { }) : List.of();
+            return Files.exists(f) ? JSON.readValue(f.toFile(), new TypeReference<List<StyleCorrection>>() { }) : List.of();
         } catch (IOException e) {
             return List.of(); // damaged: start over, it's only what wasn't learned yet
         }
@@ -211,4 +223,19 @@ public final class WritingStyle {
             System.err.println("Could not save " + f.getFileName() + ": " + e.getClass().getSimpleName());
         }
     }
+
+    @Override public synchronized int pendingCount() { return pending().size(); }
+
+    /** The window's style: whichever {@link #get} is, asked each time. */
+    public static final StyleStore ROLE = new StyleStore() {
+        @Override public String text() { return get().text(); }
+        @Override public void save(String text) { get().save(text); }
+        @Override public void forget() { get().forget(); }
+        @Override public int pendingCount() { return get().pendingCount(); }
+        @Override public boolean undoLast() { return get().undoLast(); }
+        @Override public @Nullable LastLearned lastLearned() { return get().lastLearned(); }
+        @Override public void addCorrection(StyleCorrection c) { get().addCorrection(c); }
+        @Override public void writtenByAi(@Nullable String text) { get().writtenByAi(text); }
+        @Override public List<StyleCorrection> examples(String chatId, int max) { return get().examples(chatId, max); }
+    };
 }

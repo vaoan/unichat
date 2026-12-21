@@ -1,5 +1,7 @@
 package app.unichat.ui.timeline;
 
+import app.unichat.api.FixMode;
+
 import app.unichat.Present;
 import app.unichat.assist.AiSettings;
 import app.unichat.model.Message;
@@ -66,7 +68,7 @@ class SendQueueUiTest {
         svc = new MockChatService();
         svc.noAutoReplies();
         AiReplyButton.SHOWN.set(true);
-        AiSettings.setFixMode(AiSettings.FixMode.BEFORE);
+        AiSettings.setFixMode(FixMode.BEFORE);
         thread = FxWait.fx(() -> {
             stage = new Stage();
             stage.setOpacity(0);
@@ -90,7 +92,7 @@ class SendQueueUiTest {
     @AfterEach
     void close() throws Exception {
         gates.values().forEach(CountDownLatch::countDown);
-        AiSettings.setFixMode(AiSettings.FixMode.OFF);
+        AiSettings.setFixMode(FixMode.OFF);
         AiReplyButton.SHOWN.set(false);
         svc.stop();
         FxWait.onFx(() -> {

@@ -1,7 +1,8 @@
 package app.unichat.ui.timeline;
 
+import app.unichat.api.AiFailure;
+
 import app.unichat.Present;
-import app.unichat.assist.ReplyWriter;
 import app.unichat.model.Message;
 import app.unichat.service.MockChatService;
 import java.util.concurrent.ExecutionException;
@@ -26,14 +27,14 @@ class MessageFixerTest {
     private final List<String> prompts = new CopyOnWriteArrayList<>();
     /** What the AI answers for a text it's given: by default each "q" becomes "que". */
     private volatile java.util.function.UnaryOperator<String> answer = t -> t.replace(" q ", " que ");
-    private volatile ReplyWriter.@Nullable Failure failure;
+    private volatile @Nullable AiFailure failure;
     private MessageFixer fixer;
 
     @BeforeEach
     void start() {
         svc = new MockChatService();
         fixer = new MessageFixer(svc, () -> new AiReplyButton.Writer() {
-            @Override public String write(String prompt) throws ReplyWriter.Failure {
+            @Override public String write(String prompt) throws AiFailure {
                 prompts.add(prompt);
                 if (failure != null) throw failure;
                 String text = prompt.substring(prompt.indexOf(">\n") + 2, prompt.indexOf("\n</"));
@@ -95,7 +96,7 @@ class MessageFixerTest {
     @Test
     void aFailureSaysWhyAndEditsNothing() throws Exception {
         Message m = sent("creo q sí");
-        failure = new ReplyWriter.Failure("Claude Code no está instalado");
+        failure = new AiFailure("Claude Code no está instalado");
         fixer.fix(m).get();
         assertFalse(m.edited());
         assertEquals(List.of("No se pudo corregir el mensaje: Claude Code no está instalado"), told);
@@ -163,7 +164,7 @@ class MessageFixerTest {
 
     @Test
     void aMessageCorrectedByItselfThatFailsSaysSo() throws Exception {
-        failure = new ReplyWriter.Failure("sin red");
+        failure = new AiFailure("sin red");
         fixer.expect(CHAT, "creo q sí");
         svc.sendText(CHAT, "creo q sí", null).get();
         svc.messages(CHAT).getLast().setStatus(app.unichat.model.MessageStatus.SENT);

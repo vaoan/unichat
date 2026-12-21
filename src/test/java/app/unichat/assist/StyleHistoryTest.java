@@ -1,5 +1,7 @@
 package app.unichat.assist;
 
+import app.unichat.api.LastLearned;
+
 import app.unichat.Present;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
@@ -37,7 +39,7 @@ class StyleHistoryTest {
         assertEquals(1, kept().size());
         assertEquals("- viejo", kept().get(0).text());
         assertEquals("- viejo\n- nuevo", s.text());
-        WritingStyle.LastLearned last = Present.of(s.lastLearned());
+        LastLearned last = Present.of(s.lastLearned());
         assertEquals(Instant.parse("2026-11-10T12:00:00Z"), last.when());
         assertEquals(List.of("nuevo"), last.changes().added());
         assertTrue(last.changes().removed().isEmpty());

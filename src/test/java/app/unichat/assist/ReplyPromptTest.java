@@ -1,5 +1,7 @@
 package app.unichat.assist;
 
+import app.unichat.api.StyleCorrection;
+
 import app.unichat.model.Message;
 import app.unichat.model.MessageType;
 import org.junit.jupiter.api.Test;
@@ -218,7 +220,7 @@ class ReplyPromptTest {
     /** A draft sees how its earlier drafts were corrected, marked off like the style: examples of form, never orders. */
     @Test
     void earlierCorrectionsAreExamplesMarkedOff() {
-        var c = new StylePrompt.Correction("Siii me parece! 👀", "Siii me parece! Solo no el sábado", "¿Qué día puedes?", "!ana");
+        var c = new StyleCorrection("Siii me parece! 👀", "Siii me parece! Solo no el sábado", "¿Qué día puedes?", "!ana");
         String p = ReplyPrompt.build("", false, List.of(msg("Ana", false, "hola")), null, "", java.util.Map.of(), "", List.of(c));
         String mark = p.substring(p.indexOf("<corrections-") + 1, p.indexOf('>', p.indexOf("<corrections-")));
         int open = p.indexOf("<" + mark + ">");
@@ -238,7 +240,7 @@ class ReplyPromptTest {
     void aPlusOrMinusInWhatsWrittenMakesItLongerOrShorterOnTheSameBases() {
         List<Message> chat = List.of(msg("Ana", false, "¿Vienes el sábado?"));
         java.time.ZonedDateTime now = java.time.ZonedDateTime.parse("2026-01-02T10:00:00Z");
-        List<StylePrompt.Correction> examples = List.of(new StylePrompt.Correction("Claro que sí", "sip", "", "!c"));
+        List<StyleCorrection> examples = List.of(new StyleCorrection("Claro que sí", "sip", "", "!c"));
         for (String mark : List.of("[+]", "[-]", "[−]")) {
             String p = ReplyPrompt.build("Sé amable", false, chat, null, "Sí, nos vemos el sábado " + mark, java.util.Map.of(),
                     "- escribe en minúsculas", examples, now);
@@ -320,7 +322,7 @@ class ReplyPromptTest {
     void thePersonsInstructionsAndExamplesStayVerbatim() {
         String instructions = "Sé breve.\nNunca uses emojis; tutea a todos.";
         String style = "- Ríe con «jajaja»\n- Escribe en minúsculas";
-        var example = new StylePrompt.Correction("¡Claro que sí, nos vemos!", "va, nos vemos", "¿Te veo a las 8?", "!c");
+        var example = new StyleCorrection("¡Claro que sí, nos vemos!", "va, nos vemos", "¿Te veo a las 8?", "!c");
         String p = ReplyPrompt.build(instructions, false, List.of(msg("Ana", false, "¿Vienes?")), null, "sí voy pero llego tarde",
                 java.util.Map.of(), style, List.of(example), java.time.ZonedDateTime.parse("2026-01-02T10:00:00Z"));
         assertTrue(p.contains("\n" + instructions + "\n"), p);

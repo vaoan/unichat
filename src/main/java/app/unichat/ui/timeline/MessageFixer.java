@@ -1,6 +1,7 @@
 package app.unichat.ui.timeline;
 
-import app.unichat.assist.WritingStyle;
+import app.unichat.api.Core;
+
 import app.unichat.model.Chat;
 import app.unichat.model.Message;
 import app.unichat.service.ChatService;
@@ -170,11 +171,11 @@ final class MessageFixer implements ChatService.Listener {
             if (e != null) tell.accept(I18n.t("messageFix.failed", Errors.message(e)));
             else {
                 // What the person wrote is learned from, not what the AI made of it.
-                Thread.ofVirtual().start(() -> WritingStyle.get().writtenByAi(corrected));
+                Thread.ofVirtual().start(() -> Core.style().writtenByAi(corrected));
             }
             if (e == null && !quiet) {
                 tell.accept(I18n.t("messageFix.done"));
-                app.unichat.assist.ReadySound.play(); // as ⌘O's: the person may be looking elsewhere
+                Core.ai().playReady(); // as ⌘O's: the person may be looking elsewhere
             }
             return null;
         });

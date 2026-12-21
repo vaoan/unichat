@@ -16,6 +16,9 @@ public final class Core {
     private static volatile VoiceNotes voice = VoiceNotes.NONE;
     private static volatile GifConversion gifConversion = GifConversion.NONE;
     private static volatile LinkVideos linkVideos = LinkVideos.NONE;
+    private static volatile AiPreferences ai = AiPreferences.NONE;
+    private static volatile Assistant assistant = Assistant.NONE;
+    private static volatile StyleStore style = StyleStore.NONE;
 
     private Core() {}
 
@@ -62,4 +65,16 @@ public final class Core {
     public static LinkVideos linkVideos() { return linkVideos; }
 
     public static void use(LinkVideos l) { linkVideos = l; }
+
+    public static AiPreferences ai() { return ai; }
+
+    public static void use(AiPreferences a) { ai = a; }
+
+    public static Assistant assistant() { return assistant; }
+
+    public static void use(Assistant a) { assistant = a; }
+
+    public static StyleStore style() { return style; }
+
+    public static void use(StyleStore s) { style = s; }
 }

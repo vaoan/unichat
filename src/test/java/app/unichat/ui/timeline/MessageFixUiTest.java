@@ -1,5 +1,7 @@
 package app.unichat.ui.timeline;
 
+import app.unichat.api.FixMode;
+
 import app.unichat.Present;
 import app.unichat.model.Message;
 import app.unichat.service.MockChatService;
@@ -145,7 +147,7 @@ class MessageFixUiTest {
     @Test
     void withCorrectingEverythingOnWhatsSentGoesAtOnceAndIsCorrectedAfter() throws Exception {
         thread.fixer().useWriter(() -> prompt -> prompt.substring(prompt.indexOf(">\n") + 2, prompt.indexOf("\n</")).replace(" q ", " que "));
-        app.unichat.assist.AiSettings.setFixMode(app.unichat.assist.AiSettings.FixMode.AFTER);
+        app.unichat.assist.AiSettings.setFixMode(FixMode.AFTER);
         try {
             TextArea box = FxWait.fx(() -> (TextArea) thread.lookup(".composer .text-area"));
             FxWait.onFx(() -> {
@@ -157,14 +159,14 @@ class MessageFixUiTest {
             assertEquals(List.of(true), expectedWhenSent, "told before it went, not after");
             FxWait.until("corrected once the server had it", () -> m.body().equals("creo que sí") && m.edited());
         } finally {
-            app.unichat.assist.AiSettings.setFixMode(app.unichat.assist.AiSettings.FixMode.OFF);
+            app.unichat.assist.AiSettings.setFixMode(FixMode.OFF);
         }
     }
 
     @Test
     void withCorrectingEverythingOnAnEmoteIsCorrectedToo() throws Exception {
         thread.fixer().useWriter(() -> prompt -> prompt.substring(prompt.indexOf(">\n") + 2, prompt.indexOf("\n</")).replace(" q ", " que "));
-        app.unichat.assist.AiSettings.setFixMode(app.unichat.assist.AiSettings.FixMode.AFTER);
+        app.unichat.assist.AiSettings.setFixMode(FixMode.AFTER);
         try {
             TextArea box = FxWait.fx(() -> (TextArea) thread.lookup(".composer .text-area"));
             FxWait.onFx(() -> {
@@ -175,7 +177,7 @@ class MessageFixUiTest {
             assertEquals("dice q sí", m.body(), "sent without the command");
             FxWait.until("corrected", () -> m.body().equals("dice que sí"));
         } finally {
-            app.unichat.assist.AiSettings.setFixMode(app.unichat.assist.AiSettings.FixMode.OFF);
+            app.unichat.assist.AiSettings.setFixMode(FixMode.OFF);
         }
     }
 

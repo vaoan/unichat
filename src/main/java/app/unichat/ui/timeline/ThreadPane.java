@@ -1,5 +1,6 @@
 package app.unichat.ui.timeline;
 
+import app.unichat.api.FixMode;
 
 
 import app.unichat.api.Core;
@@ -168,11 +169,10 @@ public final class ThreadPane extends BorderPane {
             // A command ("!wa sync" to a bridge, "/…") goes as typed: an AI's version of it would run unseen.
             String said = Message.withoutEmoteCommand(text);
             boolean command = said.startsWith("!") || said.startsWith("/");
-            app.unichat.assist.AiSettings.FixMode mode = AiReplyButton.SHOWN.get() && !command ? app.unichat.assist.AiSettings.fixMode()
-                    : app.unichat.assist.AiSettings.FixMode.OFF;
-            if (mode == app.unichat.assist.AiSettings.FixMode.BEFORE) sendQueue.submit(chatId, text, replyId);
-            else if (mode == app.unichat.assist.AiSettings.FixMode.AFTER) messageFixer.expect(chatId, Message.withoutEmoteCommand(text));
-            return mode == app.unichat.assist.AiSettings.FixMode.BEFORE;
+            FixMode mode = AiReplyButton.SHOWN.get() && !command ? Core.ai().fixMode() : FixMode.OFF;
+            if (mode == FixMode.BEFORE) sendQueue.submit(chatId, text, replyId);
+            else if (mode == FixMode.AFTER) messageFixer.expect(chatId, Message.withoutEmoteCommand(text));
+            return mode == FixMode.BEFORE;
         });
         messageActions.setOnSavedText(m -> {
             if (savedTextSheet != null) savedTextSheet.show(app.unichat.service.Savings.of(svc).said(m));

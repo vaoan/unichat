@@ -1,5 +1,7 @@
 package app.unichat;
 
+import app.unichat.api.FixMode;
+
 import app.unichat.assist.AiSettings;
 import app.unichat.model.Message;
 import app.unichat.service.MockChatService;
@@ -19,7 +21,7 @@ class QuitSendsWhatsWaitingTest {
             assertEquals("creo q sí", svc.messages("!family:demo").stream().filter(Message::outgoing).toList().getLast().body());
         } finally {
             svc.stop();
-            AiSettings.setFixMode(AiSettings.FixMode.OFF);
+            AiSettings.setFixMode(FixMode.OFF);
         }
     }
 }

@@ -1,7 +1,10 @@
 package app.unichat.ui.timeline;
 
+import app.unichat.api.StyleCorrection;
+
+import app.unichat.api.AiFailure;
+
 import app.unichat.ui.FxWait;
-import app.unichat.assist.ReplyWriter;
 import app.unichat.service.MockChatService;
 import javafx.application.Platform;
 import javafx.scene.Scene;
@@ -358,7 +361,7 @@ class AiReplyUiTest {
     void pressedAgainItCancelsAndFailuresAreSaid() throws Exception {
         CountDownLatch cancelled = new CountDownLatch(1);
         writer(new AiReplyButton.Writer() {
-            @Override public @Nullable String write(String p) throws ReplyWriter.Failure {
+            @Override public @Nullable String write(String p) throws AiFailure {
                 try {
                     cancelled.await();
                 } catch (InterruptedException ignored) {
@@ -376,7 +379,7 @@ class AiReplyUiTest {
         assertEquals("", text());
         assertTrue(errors.isEmpty());
 
-        writer(p -> { throw new ReplyWriter.Failure("Claude Code no pudo responder: Not logged in"); });
+        writer(p -> { throw new AiFailure("Claude Code no pudo responder: Not logged in"); });
         press();
         FxWait.until("a message about how it went", () -> !errors.isEmpty());
         assertTrue(errors.get(0).contains("Not logged in"));
@@ -453,7 +456,7 @@ class AiReplyUiTest {
             send();
             FxWait.until("the real correction saved", () -> !style.pending().isEmpty());
             assertEquals(1, style.pending().size(), "no false correction: " + style.pending());
-            app.unichat.assist.StylePrompt.Correction c = style.pending().get(0);
+            StyleCorrection c = style.pending().get(0);
             assertEquals(List.of("Claro, voy", "Claro, ya voy"), List.of(c.draft(), c.sent()));
             assertTrue(c.context() != null && !c.context().isBlank(), "what it answered goes with it");
         } finally {
@@ -509,7 +512,7 @@ class AiReplyUiTest {
             send();
             FxWait.until("the real correction saved", () -> !style.pending().isEmpty());
             assertEquals(List.of("perfecto, nos vemos a las 5 en el café!!"), style.pending().stream()
-                    .map(app.unichat.assist.StylePrompt.Correction::sent).toList(), "the other message isn't a correction");
+                    .map(StyleCorrection::sent).toList(), "the other message isn't a correction");
         } finally {
             app.unichat.assist.AiSettings.setLearnStyle(learns);
             style.forget();
@@ -534,7 +537,7 @@ class AiReplyUiTest {
             FxWait.until("the corrected text in the box", () -> text().equals("Hola"));
             FxWait.until("two sounds", () -> played.get() >= 2);
             assertEquals(2, played.get(), "one for the draft, one for the fix");
-            pressFix(p -> { throw new ReplyWriter.Failure("no anda"); });
+            pressFix(p -> { throw new AiFailure("no anda"); });
             FxWait.until("the failure said", () -> errors.contains("no anda"));
             // A sound plays off the FX thread, so "none" is only known once a later one arrives: another fix.
             write("ola");

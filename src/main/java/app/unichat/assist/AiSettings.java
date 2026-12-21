@@ -1,5 +1,13 @@
 package app.unichat.assist;
 
+import java.util.List;
+
+import app.unichat.api.AiPreferences;
+
+import app.unichat.api.ReadyTone;
+
+import app.unichat.api.FixMode;
+
 import app.unichat.settings.Settings;
 import app.unichat.support.I18n;
 import java.nio.file.Path;
@@ -44,16 +52,6 @@ public final class AiSettings {
 
     public static void setLearnStyle(boolean on) { Settings.get().setBool("ai.learnStyle", on); }
 
-    /** Whether, and when, what's sent from the message box is corrected by itself. */
-    public enum FixMode {
-        /** As written. */
-        OFF,
-        /** It goes at once and is edited once corrected (many networks mark it as edited). */
-        AFTER,
-        /** It waits in its chat's queue while corrected, then goes corrected (the person can cancel or send it as is). */
-        BEFORE
-    }
-
     public static FixMode fixMode() { return Settings.get().getEnum("ai.fixMode", FixMode.OFF); }
 
     public static void setFixMode(FixMode mode) { Settings.get().set("ai.fixMode", mode.name()); }
@@ -67,9 +65,9 @@ public final class AiSettings {
     public static void setKeepThread(boolean on) { Settings.get().setBool("ai.keepThread", on); }
 
     /** The sound when a draft or a fix is ready. */
-    public static ReadySound.Tone readyTone() { return Settings.get().getEnum("ai.readySound", ReadySound.Tone.CHIME); }
+    public static ReadyTone readyTone() { return Settings.get().getEnum("ai.readySound", ReadyTone.CHIME); }
 
-    public static void setReadyTone(ReadySound.Tone t) { Settings.get().set("ai.readySound", t.name()); }
+    public static void setReadyTone(ReadyTone t) { Settings.get().set("ai.readySound", t.name()); }
 
     /** 0–100. */
     public static int readyVolume() { return Math.min(100, Settings.get().getInt("ai.readyVolume", 60, 0)); }
@@ -83,4 +81,32 @@ public final class AiSettings {
     }
 
     public static void setFolder(@Nullable Path folder) { Settings.get().set("ai.folder", folder == null ? "" : folder.toString()); }
+
+    /** These choices as the window asks for them. */
+    public static final AiPreferences ROLE = new AiPreferences() {
+        @Override public boolean enabled() { return AiSettings.enabled(); }
+        @Override public void setEnabled(boolean on) { AiSettings.setEnabled(on); }
+        @Override public List<String> programs() { return java.util.Arrays.stream(AiEngine.values()).map(Enum::name).toList(); }
+        @Override public String programLabel(String program) { return AiEngine.valueOf(program).label(); }
+        @Override public String program() { return engine().name(); }
+        @Override public void setProgram(String program) { setEngine(AiEngine.valueOf(program)); }
+        @Override public boolean programInstalled() { return engine().find() != null; }
+        @Override public String instructions() { return AiSettings.instructions(); }
+        @Override public void setInstructions(String text) { AiSettings.setInstructions(text); }
+        @Override public boolean hearVoiceNotes() { return AiSettings.hearVoiceNotes(); }
+        @Override public void setHearVoiceNotes(boolean on) { AiSettings.setHearVoiceNotes(on); }
+        @Override public boolean learnStyle() { return AiSettings.learnStyle(); }
+        @Override public void setLearnStyle(boolean on) { AiSettings.setLearnStyle(on); }
+        @Override public FixMode fixMode() { return AiSettings.fixMode(); }
+        @Override public void setFixMode(FixMode mode) { AiSettings.setFixMode(mode); }
+        @Override public boolean keepThread() { return AiSettings.keepThread(); }
+        @Override public void setKeepThread(boolean on) { AiSettings.setKeepThread(on); }
+        @Override public ReadyTone readyTone() { return AiSettings.readyTone(); }
+        @Override public void setReadyTone(ReadyTone tone) { AiSettings.setReadyTone(tone); }
+        @Override public int readyVolume() { return AiSettings.readyVolume(); }
+        @Override public void setReadyVolume(int volume) { AiSettings.setReadyVolume(volume); }
+        @Override public @Nullable Path folder() { return AiSettings.folder(); }
+        @Override public void setFolder(@Nullable Path folder) { AiSettings.setFolder(folder); }
+        @Override public void playReady() { ReadySound.play(); }
+    };
 }

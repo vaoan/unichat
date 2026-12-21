@@ -1,5 +1,7 @@
 package app.unichat.assist;
 
+import app.unichat.api.StyleCorrection;
+
 import org.junit.jupiter.api.Test;
 
 import java.util.List;
@@ -15,7 +17,7 @@ class StylePromptTest {
     @Test
     void theLearningPromptCarriesTheFileMyMessagesAndCorrectionsAndItsLimits() {
         String p = StylePrompt.learn("- Ríe con hahaha", List.of("hahaha sí", "nos vemos"),
-                List.of(new StylePrompt.Correction("jajaja qué chido", "hahaha qué bien")), Locale.forLanguageTag("es"));
+                List.of(new StyleCorrection("jajaja qué chido", "hahaha qué bien")), Locale.forLanguageTag("es"));
         assertTrue(p.contains("- Ríe con hahaha"));
         assertTrue(p.contains("hahaha sí") && p.contains("nos vemos"));
         assertTrue(p.indexOf("jajaja qué chido") < p.indexOf("hahaha qué bien"));
@@ -26,8 +28,8 @@ class StylePromptTest {
     @Test
     void aCorrectionShowsWhatItAnsweredThenTheDraftThenWhatWasSent() {
         String p = StylePrompt.learn("", List.of(), List.of(
-                new StylePrompt.Correction("Claro, nos vemos a las 5", "va, a las 5", "¿nos vemos hoy?\n¿a qué hora?"),
-                new StylePrompt.Correction("jajaja", "hahaha")), Locale.forLanguageTag("es"));
+                new StyleCorrection("Claro, nos vemos a las 5", "va, a las 5", "¿nos vemos hoy?\n¿a qué hora?"),
+                new StyleCorrection("jajaja", "hahaha")), Locale.forLanguageTag("es"));
         assertTrue(p.contains("- «¿nos vemos hoy? ¿a qué hora?» → «Claro, nos vemos a las 5» → «va, a las 5»"), p);
         assertTrue(p.contains("- «jajaja» → «hahaha»"), "an old one, with no context: " + p);
         assertTrue(p.contains("tell style from content"), "what the context is for");

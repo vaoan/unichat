@@ -1,5 +1,7 @@
 package app.unichat.assist;
 
+import app.unichat.api.StyleDiff;
+
 import org.junit.jupiter.api.Test;
 
 import java.util.List;

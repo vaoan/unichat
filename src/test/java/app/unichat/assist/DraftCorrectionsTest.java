@@ -1,5 +1,7 @@
 package app.unichat.assist;
 
+import app.unichat.api.StyleCorrection;
+
 import app.unichat.Present;
 import app.unichat.model.Message;
 import app.unichat.model.MessageType;
@@ -18,7 +20,7 @@ class DraftCorrectionsTest {
         DraftCorrections d = new DraftCorrections();
         d.drafted("A", "hola");
         assertNull(d.sent("B", "x", null));
-        assertEquals(new StylePrompt.Correction("hola", "hola!", "¿hay alguien?", "A"), d.sent("A", "hola!", "¿hay alguien?"));
+        assertEquals(new StyleCorrection("hola", "hola!", "¿hay alguien?", "A"), d.sent("A", "hola!", "¿hay alguien?"));
         assertNull(d.sent("A", "hola!!", null), "used once");
     }
 

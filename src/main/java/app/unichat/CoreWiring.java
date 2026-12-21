@@ -1,5 +1,11 @@
 package app.unichat;
 
+import app.unichat.assist.WritingStyle;
+
+import app.unichat.assist.Assistance;
+
+import app.unichat.assist.AiSettings;
+
 import app.unichat.autosave.LinkVideo;
 
 import app.unichat.api.LinkVideos;
@@ -40,6 +46,9 @@ public final class CoreWiring {
         Core.use(Recordings.ROLE);
         Core.use(GifVideos.ROLE);
         Savings.use(AutoSave::of);
+        Core.use(AiSettings.ROLE);
+        Core.use(new Assistance());
+        Core.use(WritingStyle.ROLE);
         Core.use((LinkVideos) LinkVideo::of);
     }
 }

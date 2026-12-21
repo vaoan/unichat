@@ -1,5 +1,11 @@
 package app.unichat.ui.timeline;
 
+import app.unichat.api.AiProgram;
+
+import app.unichat.api.StyleCorrection;
+
+import app.unichat.api.AiFailure;
+
 import app.unichat.api.Transcription;
 
 import app.unichat.api.Transcript;
@@ -9,10 +15,6 @@ import app.unichat.api.Core;
 import app.unichat.ui.Icons;
 import app.unichat.ui.Shortcuts;
 import app.unichat.ui.WorkingLine;
-import app.unichat.assist.AiEngine;
-import app.unichat.assist.AiSettings;
-import app.unichat.assist.ReplyPrompt;
-import app.unichat.assist.ReplyWriter;
 import app.unichat.support.I18n;
 import java.util.function.Consumer;
 import java.util.function.Supplier;
@@ -69,7 +71,7 @@ public final class AiReplyButton {
     /** Writes a draft, or null if cancelled. Tests put their own in place of the real program. */
     @FunctionalInterface
     interface Writer {
-        @Nullable String write(String prompt) throws ReplyWriter.Failure;
+        @Nullable String write(String prompt) throws AiFailure;
 
         /** The same writer, allowed to search the web; the ones that can't search stay as they are. */
         default Writer searching() { return this; }
@@ -78,7 +80,7 @@ public final class AiReplyButton {
     }
 
     /** Ajustes turns it on or off for the open window. */
-    public static final BooleanProperty SHOWN = new SimpleBooleanProperty(AiSettings.enabled());
+    public static final BooleanProperty SHOWN = new SimpleBooleanProperty(Core.ai().enabled());
 
     private final Look look;
     private final Button button;
@@ -121,7 +123,7 @@ public final class AiReplyButton {
 
     private void showWorking(boolean on, boolean web) {
         if (!on) status.stop();
-        else status.start(web ? look.searching(AiSettings.engine().label()) : look.working(AiSettings.engine().label()));
+        else status.start(web ? look.searching(Core.ai().programLabel(Core.ai().program())) : look.working(Core.ai().programLabel(Core.ai().program())));
     }
 
     private void pressed() {
@@ -146,7 +148,7 @@ public final class AiReplyButton {
             String failure = null;
             try {
                 text = w.write(r.prompt().get());
-            } catch (ReplyWriter.Failure e) {
+            } catch (AiFailure e) {
                 failure = e.getMessage();
             }
             String draft = text;
@@ -158,7 +160,7 @@ public final class AiReplyButton {
                 if (error != null) onError.accept(error);
                 else if (draft != null) {
                     onDraft.accept(r.chatId(), draft);
-                    app.unichat.assist.ReadySound.play(); // the person may be in another window meanwhile
+                    Core.ai().playReady(); // the person may be in another window meanwhile
                 }
                 onDone.accept(r.chatId());
             });
@@ -174,27 +176,26 @@ public final class AiReplyButton {
     }
 
     static Writer replyWriter() {
-        return realWriter(AiSettings.folder());
+        return realWriter(true);
     }
 
     /** Correcting needs no files. */
     static Writer fixWriter() {
-        return realWriter(null);
+        return realWriter(false);
     }
 
-    private static Writer realWriter(java.nio.file.@Nullable Path folder) {
-        return realWriter(folder, false);
+    private static Writer realWriter(boolean readFolder) {
+        return realWriter(readFolder, false);
     }
 
-    private static Writer realWriter(java.nio.file.@Nullable Path folder, boolean web) {
-        ReplyWriter writer = new ReplyWriter();
-        AiEngine engine = AiSettings.engine();
+    private static Writer realWriter(boolean readFolder, boolean web) {
+        AiProgram program = Core.assistant().run(readFolder, web);
         return new Writer() {
-            @Override public @Nullable String write(String prompt) throws ReplyWriter.Failure { return writer.write(engine, folder, prompt, web); }
+            @Override public @Nullable String write(String prompt) throws AiFailure { return program.write(prompt); }
 
-            @Override public void cancel() { writer.cancel(); }
+            @Override public void cancel() { program.cancel(); }
 
-            @Override public Writer searching() { return web ? this : realWriter(folder, true); }
+            @Override public Writer searching() { return web ? this : realWriter(readFolder, true); }
         };
     }
 
@@ -216,8 +217,8 @@ public final class AiReplyButton {
 
     /** {@code examples}: how earlier drafts were corrected, the chat's own first. */
     static String prompt(java.util.List<app.unichat.model.Message> chat, app.unichat.model.@Nullable Message target, String idea,
-                         java.util.Map<String, String> heard, String style, java.util.List<app.unichat.assist.StylePrompt.Correction> examples) {
-        return ReplyPrompt.build(AiSettings.instructions(), AiSettings.folder() != null, chat, target, idea, heard, style, examples);
+                         java.util.Map<String, String> heard, String style, java.util.List<StyleCorrection> examples) {
+        return Core.assistant().replyPrompt(chat, target, idea, heard, style, examples);
     }
 
 

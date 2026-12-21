@@ -1,5 +1,7 @@
 package app.unichat.assist;
 
+import app.unichat.api.AiProgram;
+
 import app.unichat.model.Message;
 import app.unichat.model.MessageType;
 import app.unichat.support.Seen;
@@ -70,7 +72,7 @@ class StyleLearningUnseenTest {
     void onlyTheLatestPerChatIsKept() throws Exception {
         StyleLearning learning = learning();
         List<String> prompts = new CopyOnWriteArrayList<>();
-        StyleLearner.Program program = p -> {
+        AiProgram program = p -> {
             prompts.add(p);
             return "- tutea";
         };
@@ -89,7 +91,7 @@ class StyleLearningUnseenTest {
     void eachChatKeepsItsOwnLatest() throws Exception {
         StyleLearning learning = learning();
         List<String> prompts = new CopyOnWriteArrayList<>();
-        StyleLearner.Program program = p -> {
+        AiProgram program = p -> {
             prompts.add(p);
             return "- tutea";
         };
@@ -126,7 +128,7 @@ class StyleLearningUnseenTest {
         List<CompletableFuture<Void>> asked = new CopyOnWriteArrayList<>();
         CompletableFuture<Void> go = new CompletableFuture<>();
         AtomicInteger aRuns = new AtomicInteger();
-        StyleLearner.Program[] a = new StyleLearner.Program[1];
+        AiProgram[] a = new AiProgram[1];
         a[0] = p -> {
             int n = aRuns.incrementAndGet();
             order.add("a");

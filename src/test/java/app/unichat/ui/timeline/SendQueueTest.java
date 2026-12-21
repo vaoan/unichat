@@ -1,7 +1,8 @@
 package app.unichat.ui.timeline;
 
+import app.unichat.api.AiFailure;
+
 import app.unichat.Present;
-import app.unichat.assist.ReplyWriter;
 import app.unichat.model.Message;
 import app.unichat.service.ScriptedChatService;
 import edu.umd.cs.findbugs.annotations.SuppressFBWarnings;
@@ -33,7 +34,7 @@ class SendQueueTest {
     private final AtomicInteger cancelled = new AtomicInteger();
     /** How many corrections were asked for: each one's number, from 0. */
     private final AtomicInteger asked = new AtomicInteger();
-    private volatile ReplyWriter.@Nullable Failure failure;
+    private volatile @Nullable AiFailure failure;
     private volatile String added = "";
     /** What the AI answers instead of a correction (null: as when it was cancelled); unset: it corrects. */
     private volatile boolean answersNothing;
@@ -58,7 +59,7 @@ class SendQueueTest {
             }
         };
         queue = new SendQueue(svc, () -> new AiReplyButton.Writer() {
-            @Override public @Nullable String write(String prompt) throws ReplyWriter.Failure {
+            @Override public @Nullable String write(String prompt) throws AiFailure {
                 if (failure != null) throw failure;
                 if (answersNothing) return null;
                 return prompt.substring(prompt.indexOf(">\n") + 2, prompt.indexOf("\n</")).replace(" q ", " que ") + added;
@@ -134,7 +135,7 @@ class SendQueueTest {
 
     @Test
     void aFailedCorrectionSendsItAsWrittenAndSaysWhy() {
-        failure = new ReplyWriter.Failure("sin red");
+        failure = new AiFailure("sin red");
         queue.submit(CHAT, "creo q sí", null);
         answer(0);
         assertEquals("creo q sí", sent().getLast(), "never lost");
@@ -232,7 +233,7 @@ class SendQueueTest {
         answer(0);
         queue.submit(CHAT, "todo bien", null);
         answer(1);
-        failure = new ReplyWriter.Failure("sin red");
+        failure = new AiFailure("sin red");
         queue.submit(CHAT, "dijo q no", null);
         answer(2);
         assertEquals(List.of(CHAT + "|creo que sí|creo q sí"), handed, "only where it changed");

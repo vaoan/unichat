@@ -1,5 +1,7 @@
 package app.unichat.assist;
 
+import app.unichat.api.AiFailure;
+
 import app.unichat.support.Folders;
 import app.unichat.support.I18n;
 import app.unichat.support.Processes;
@@ -27,43 +29,30 @@ public final class ReplyWriter {
         this.timeout = timeout;
     }
 
-    /** Said to the person as it is. */
-    public static final class Failure extends Exception {
-        private static final long serialVersionUID = 1L;
-
-        public Failure(String message) {
-            super(message);
-        }
-
-        public Failure(String message, Throwable cause) {
-            super(message, cause);
-        }
-    }
-
     /** The thread waiting for the program, which {@link #cancel} interrupts; both guarded by this. */
     private @Nullable Thread waiting;
     private boolean cancelled;
 
     /** Blocks until it answers. Null if {@link #cancel} stopped it. */
-    public @Nullable String write(AiEngine engine, @Nullable Path folder, String prompt) throws Failure {
+    public @Nullable String write(AiEngine engine, @Nullable Path folder, String prompt) throws AiFailure {
         return write(engine, folder, prompt, false);
     }
 
     /** {@code web}: it may search the web ({@link AiEngine#command(Path, Path, Path, Path, boolean)}). */
-    public @Nullable String write(AiEngine engine, @Nullable Path folder, String prompt, boolean web) throws Failure {
+    public @Nullable String write(AiEngine engine, @Nullable Path folder, String prompt, boolean web) throws AiFailure {
         Path bin = engine.find();
-        if (bin == null) throw new Failure(I18n.t("ai.failure.notInstalled", engine.label()));
-        if (folder != null && !Files.isDirectory(folder)) throw new Failure(I18n.t("ai.failure.noFolder", folder));
+        if (bin == null) throw new AiFailure(I18n.t("ai.failure.notInstalled", engine.label()));
+        if (folder != null && !Files.isDirectory(folder)) throw new AiFailure(I18n.t("ai.failure.noFolder", folder));
         return run(engine, bin, folder, prompt, web);
     }
 
-    @Nullable String run(AiEngine engine, Path bin, @Nullable Path folder, String prompt) throws Failure {
+    @Nullable String run(AiEngine engine, Path bin, @Nullable Path folder, String prompt) throws AiFailure {
         return run(engine, bin, folder, prompt, false);
     }
 
     /** Stopped (cancelled, or its thread interrupted), the program goes with its children ({@link Processes}). */
     @SuppressFBWarnings(value = "COMMAND_INJECTION", justification = "the AI program with arguments of ours as a list (AiEngine.command: its path, the folder, flags); the chat's text goes on stdin, never in an argument")
-    @Nullable String run(AiEngine engine, Path bin, @Nullable Path folder, String prompt, boolean web) throws Failure {
+    @Nullable String run(AiEngine engine, Path bin, @Nullable Path folder, String prompt, boolean web) throws AiFailure {
         synchronized (this) {
             if (cancelled) return null;
             waiting = Thread.currentThread();
@@ -80,13 +69,13 @@ public final class ReplyWriter {
             b.environment().putIfAbsent("LC_CTYPE", "en_US.UTF-8"); // a Mac app opened from Finder has no locale: accents would break
             Processes.Result r = Processes.capture(b, Processes.Limit.of(timeout.toSeconds()), prompt, null);
             if (isCancelled()) return null;
-            if (!r.finished()) throw new Failure(I18n.t("ai.failure.timeout", engine.label()));
-            if (r.exit() != 0) throw new Failure(I18n.t("ai.failure.failed", engine.label(), reason(err, r.out())));
+            if (!r.finished()) throw new AiFailure(I18n.t("ai.failure.timeout", engine.label()));
+            if (r.exit() != 0) throw new AiFailure(I18n.t("ai.failure.failed", engine.label(), reason(err, r.out())));
             String text = ReplyPrompt.clean(Files.exists(reply) ? Files.readString(reply, StandardCharsets.UTF_8) : r.out());
-            if (text.isEmpty()) throw new Failure(I18n.t("ai.failure.empty", engine.label()));
+            if (text.isEmpty()) throw new AiFailure(I18n.t("ai.failure.empty", engine.label()));
             return text;
         } catch (IOException e) {
-            throw new Failure(I18n.t("ai.failure.open", engine.label()), e);
+            throw new AiFailure(I18n.t("ai.failure.open", engine.label()), e);
         } catch (InterruptedException e) {
             if (!isCancelled()) Thread.currentThread().interrupt(); // someone else's interrupt stays theirs
             return null;

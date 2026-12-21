@@ -1,5 +1,9 @@
 package app.unichat.assist;
 
+import app.unichat.api.StyleDiff;
+
+import app.unichat.api.AiFailure;
+
 import app.unichat.Present;
 import app.unichat.model.Message;
 import app.unichat.model.MessageType;
@@ -58,7 +62,7 @@ class StyleLearnerTest {
         WritingStyle s = new WritingStyle(dir);
         s.save("- viejo");
         s.addCorrection("a", "b");
-        StyleLearner l = new StyleLearner(s, p -> { throw new ReplyWriter.Failure("no"); });
+        StyleLearner l = new StyleLearner(s, p -> { throw new AiFailure("no"); });
         assertEquals("- viejo", l.learn("!c", CHAT));
         assertEquals(1, s.pending().size());
     }

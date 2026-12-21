@@ -1,5 +1,13 @@
 package app.unichat.assist;
 
+import app.unichat.api.StyleDiff;
+
+import app.unichat.api.StyleCorrection;
+
+import app.unichat.api.AiProgram;
+
+import app.unichat.api.AiFailure;
+
 import app.unichat.model.Message;
 import app.unichat.model.MessageType;
 
@@ -18,31 +26,22 @@ public final class StyleLearner {
     static final int MY_MESSAGES = 30;
     private static final Duration TIMEOUT = Duration.ofMinutes(2);
 
-    /** The AI program; tests use their own. */
-    @FunctionalInterface
-    public interface Program {
-        @Nullable String write(String prompt) throws ReplyWriter.Failure;
-
-        /** The draft was cancelled: stop learning too. */
-        default void cancel() { /* nothing by default */ }
-    }
-
     /** One learning at a time: they all share the file. Not the file's own lock, which the AI call would hold for minutes. */
     private static final Object LEARNING = new Object();
 
     private final WritingStyle store;
-    private final Program program;
+    private final AiProgram program;
 
-    public StyleLearner(WritingStyle store, Program program) {
+    public StyleLearner(WritingStyle store, AiProgram program) {
         this.store = store;
         this.program = program;
     }
 
     /** The person's program, with no folder to read (as a fix). */
-    public static Program program(AiEngine engine) {
+    public static AiProgram program(AiEngine engine) {
         ReplyWriter writer = new ReplyWriter(TIMEOUT);
-        return new Program() {
-            @Override public @Nullable String write(String prompt) throws ReplyWriter.Failure { return writer.write(engine, null, prompt); }
+        return new AiProgram() {
+            @Override public @Nullable String write(String prompt) throws AiFailure { return writer.write(engine, null, prompt); }
 
             @Override public void cancel() { writer.cancel(); }
         };
@@ -53,7 +52,7 @@ public final class StyleLearner {
         synchronized (LEARNING) {
             List<Message> mine = mine(chat);
             String newest = mine.isEmpty() ? null : mine.get(mine.size() - 1).id();
-            List<StylePrompt.Correction> corrections = store.pending();
+            List<StyleCorrection> corrections = store.pending();
             boolean fresh = newest != null && !newest.equals(store.learnedUpTo(chatId));
             String current = store.text();
             if (corrections.isEmpty() && !fresh) return current;
@@ -78,7 +77,7 @@ public final class StyleLearner {
                 }
                 System.out.println(learned(StyleDiff.between(current, file), corrections.size(), mine.size()));
                 return file;
-            } catch (ReplyWriter.Failure e) {
+            } catch (AiFailure e) {
                 System.err.println("Writing style not learned: the AI program failed");
                 return current;
             }

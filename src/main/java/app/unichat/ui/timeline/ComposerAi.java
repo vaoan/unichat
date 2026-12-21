@@ -1,18 +1,20 @@
 package app.unichat.ui.timeline;
 
+import app.unichat.api.DraftTracker;
+
+import app.unichat.api.StyleStore;
+
+import app.unichat.api.StyleCorrection;
+
+import app.unichat.api.AiProgram;
+
+import app.unichat.api.AiFailure;
+
 import app.unichat.api.Transcription;
 
 import app.unichat.api.Core;
 
 import app.unichat.ui.Shortcuts;
-import app.unichat.assist.AiSettings;
-import app.unichat.assist.DraftCorrections;
-import app.unichat.assist.FixPrompt;
-import app.unichat.assist.ReplyPrompt;
-import app.unichat.assist.StyleLearner;
-import app.unichat.assist.StyleLearning;
-import app.unichat.assist.StylePrompt;
-import app.unichat.assist.WritingStyle;
 import app.unichat.model.Message;
 import app.unichat.service.ChatService;
 import app.unichat.support.I18n;
@@ -56,9 +58,9 @@ final class ComposerAi {
     private final Consumer<String> onError;
     private final Box box;
     /** The AI's draft in each chat, to compare with what's sent. */
-    private final DraftCorrections aiDrafts = new DraftCorrections();
+    private final DraftTracker aiDrafts = Core.assistant().drafts();
     /** The program that learns how the person writes; tests put theirs, as for drafts. */
-    private volatile Supplier<StyleLearner.Program> learning = () -> StyleLearner.program(AiSettings.engine());
+    private volatile Supplier<AiProgram> learning = () -> Core.assistant().run(false, false);
     private AiReplyButton ai;
     private AiReplyButton fix;
     private @Nullable String fixing;
@@ -87,8 +89,8 @@ final class ComposerAi {
     void useAiWriter(Supplier<AiReplyButton.Writer> writers) {
         learning = () -> {
             AiReplyButton.Writer w = writers.get();
-            return new StyleLearner.Program() {
-                @Override public @Nullable String write(String prompt) throws app.unichat.assist.ReplyWriter.Failure { return w.write(prompt); }
+            return new AiProgram() {
+                @Override public @Nullable String write(String prompt) throws AiFailure { return w.write(prompt); }
 
                 @Override public void cancel() { w.cancel(); }
             };
@@ -120,13 +122,13 @@ final class ComposerAi {
         if (chatId == null || input.getText().isBlank()) return null;
         fixing = input.getText();
         String text = fixing;
-        return new AiReplyButton.Request(chatId, () -> FixPrompt.build(text, WritingStyle.get().text()));
+        return new AiReplyButton.Request(chatId, () -> Core.assistant().fixPrompt(text, Core.style().text()));
     }
 
     /** Replaces the text only if it's still what was sent: the person may have kept writing. ⌘Z brings it back. */
     private void fixed(String forChat, String result) {
         String sent = java.util.Objects.requireNonNull(fixing, "a fix answers fixRequest(), which kept the text it sent");
-        String corrected = FixPrompt.keepWrapping(sent, result);
+        String corrected = Core.assistant().keepWrapping(sent, result);
         if (!forChat.equals(box.chatId())) {
             if (sent.equals(drafts.get(forChat))) {
                 drafts.put(forChat, corrected);
@@ -152,10 +154,10 @@ final class ComposerAi {
         Message target = box.replyTo();
         String idea = input.getText();
         // Voice notes being answered are transcribed first (Whisper, here), so the draft knows what they said.
-        List<Message> toHear = AiSettings.hearVoiceNotes() ? ReplyPrompt.voiceNotesToHear(chat, target) : List.of();
+        List<Message> toHear = Core.ai().hearVoiceNotes() ? Core.assistant().voiceNotesToHear(chat, target) : List.of();
         // The style learned so far: learning takes a call of its own (~10 s), so it comes after the draft (learnAfter).
         return new AiReplyButton.Request(chatId, () -> AiReplyButton.prompt(chat, target, idea, AiReplyButton.heard(svc, chat, toHear),
-                WritingStyle.get().text(), WritingStyle.get().examples(chatId, EXAMPLES)), () -> { }, ReplyPrompt.hasGaps(idea));
+                Core.style().text(), Core.style().examples(chatId, EXAMPLES)), () -> { }, Core.assistant().hasGaps(idea));
     }
 
     /**
@@ -168,7 +170,7 @@ final class ComposerAi {
     }
 
     private void learnFrom(String chatId, List<Message> chat) {
-        if (AiSettings.learnStyle()) { var _ = StyleLearning.shared().request(chatId, chat, learning.get()); }
+        if (Core.ai().learnStyle()) Core.assistant().learn(chatId, chat, learning.get());
     }
 
     /**
@@ -177,9 +179,9 @@ final class ComposerAi {
      */
     void hearAhead() {
         String chatId = box.chatId();
-        if (chatId == null || !AiReplyButton.SHOWN.get() || !AiSettings.hearVoiceNotes()) return;
+        if (chatId == null || !AiReplyButton.SHOWN.get() || !Core.ai().hearVoiceNotes()) return;
         Transcription transcripts = Core.transcription();
-        for (Message m : ReplyPrompt.voiceNotesToHear(svc.messages(chatId), null)) {
+        for (Message m : Core.assistant().voiceNotesToHear(svc.messages(chatId), null)) {
             String url = java.util.Objects.requireNonNull(m.mediaUrl(), "voiceNotesToHear gives only notes with an address");
             transcripts.requestAhead(url, () -> svc.media(url, 0, 0));
         }
@@ -200,7 +202,7 @@ final class ComposerAi {
         // As an edit, not setText (which forgets the undo history): ⌘Z brings back what was written before, since a
         // draft built on it can still change what the person meant.
         input.replaceText(0, input.getLength(), draft);
-        int[] gap = ReplyPrompt.firstGap(draft); // one it couldn't fill: selected, to type it in
+        int[] gap = Core.assistant().firstGap(draft); // one it couldn't fill: selected, to type it in
         if (gap != null) input.selectRange(gap[0], gap[1]);
         else input.positionCaret(input.getLength());
         onError.accept(I18n.t("composer.draftReady", Shortcuts.key("Z")));
@@ -219,9 +221,9 @@ final class ComposerAi {
     void sent(String chatId, String text) {
         // What it answered goes with it, so learning can tell how they write from what they meant to say.
         List<Message> chat = List.copyOf(svc.messages(chatId));
-        StylePrompt.Correction c = aiDrafts.sent(chatId, text, DraftCorrections.context(chat));
+        StyleCorrection c = aiDrafts.corrected(chatId, text, chat);
         if (c != null) Thread.ofVirtual().start(() -> {
-            WritingStyle style = WritingStyle.get();
+            StyleStore style = Core.style();
             style.addCorrection(c);
             style.writtenByAi(c.sent()); // came from a draft: not to be learned from as their own writing
             learnFrom(chatId, chat); // now, not at the next draft

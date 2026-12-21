@@ -1,5 +1,7 @@
 package app.unichat.ui.settings;
 
+import app.unichat.api.FixMode;
+
 import app.unichat.assist.AiSettings;
 import javafx.application.Platform;
 import javafx.scene.Parent;
@@ -47,7 +49,7 @@ class AutoFixSettingUiTest {
         onFx(() -> {
             if (stage != null) stage.close();
         });
-        AiSettings.setFixMode(AiSettings.FixMode.OFF);
+        AiSettings.setFixMode(FixMode.OFF);
         AiSettings.setKeepThread(true);
     }
 
@@ -68,15 +70,15 @@ class AutoFixSettingUiTest {
 
     @Test
     void whenWhatsSentIsCorrectedIsChosenAmongThree() throws Exception {
-        assertEquals(AiSettings.FixMode.OFF, AiSettings.fixMode(), "off unless chosen");
+        assertEquals(FixMode.OFF, AiSettings.fixMode(), "off unless chosen");
         Parent root = page();
         assertTrue(fx(() -> chip(root, "Apagado").isSelected()));
         onFx(() -> chip(root, "Antes de enviar").fire());
-        assertEquals(AiSettings.FixMode.BEFORE, AiSettings.fixMode());
+        assertEquals(FixMode.BEFORE, AiSettings.fixMode());
         onFx(() -> chip(root, "Después de enviar").fire());
-        assertEquals(AiSettings.FixMode.AFTER, AiSettings.fixMode());
+        assertEquals(FixMode.AFTER, AiSettings.fixMode());
         onFx(() -> chip(root, "Apagado").fire());
-        assertEquals(AiSettings.FixMode.OFF, AiSettings.fixMode());
+        assertEquals(FixMode.OFF, AiSettings.fixMode());
     }
 
     @Test
