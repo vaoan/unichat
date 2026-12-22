@@ -185,10 +185,11 @@ class CaptureUiTest {
     private void captureLast(int n) throws InterruptedException {
         List<Message> all = chat();
         // The window shows new messages a moment later (MainView paces its redraws), and one still going out can't be an
-        // end (its id is a temporary one): pick once the newest is listed and the server has it.
-        FxWait.until("the newest is listed and sent", () -> all.getLast().status() != app.unichat.model.MessageStatus.SENDING
-                && FxWait.fx(() -> list().getItems().stream()
-                .anyMatch(r -> r instanceof ThreadRows.MessageRow mr && mr.message().id().equals(all.getLast().id()))));
+        // end (its id is a temporary one): pick once the newest is listed as sent in the window's own copy, which over the
+        // wire hears it after the core does.
+        FxWait.until("the newest is listed and sent", () -> FxWait.fx(() -> list().getItems().stream()
+                .anyMatch(r -> r instanceof ThreadRows.MessageRow mr && mr.message().id().equals(all.getLast().id())
+                        && mr.message().status() != app.unichat.model.MessageStatus.SENDING)));
         start(all.get(all.size() - n));
         press(all.getLast());
         Button go = FxWait.fx(() -> thread.lookupAll(".selection-bar .button").stream().map(x -> (Button) x)
@@ -211,7 +212,8 @@ class CaptureUiTest {
                 .filter(t -> "Varias para teléfono".equals(t.getText())).findFirst().orElseThrow());
         FxWait.onFx(phone::fire);
         List<ImageView> pieces = pictures(); // shown small: 380 wide, each a phone's screen tall
-        assertTrue(pieces.size() > 1, "a dozen messages are more than a screen: " + pieces.size() + " pieces of " + whole);
+        assertTrue(pieces.size() > 1, "a dozen messages are more than a screen: " + pieces.size() + " pieces of " + whole
+                + " (" + FxWait.fx(() -> ((Label) sheet().lookup(".sheet-title")).getText()) + ")");
         double width = pieces.getFirst().getImage().getWidth();
         for (ImageView p : pieces) assertEquals(width * 16 / 9, p.getImage().getHeight(), 2, "all one size");
         assertTrue(pieces.size() * width * 16 / 9 >= whole, "nothing lost");

@@ -56,6 +56,11 @@ to set one up with Docker in one command ([docs/BRIDGES.md](docs/BRIDGES.md)).
 Just want to see it? On the start screen click **Try demo mode**: sample data in
 memory, with simulated incoming messages, "typing…" and read receipts.
 
+Unichat's core can also run on its own, with no window (`--core`), and be used from your browser: `--core --web-front`
+opens the web window, which signs in, lists your chats, opens them and sends text through the same core. It is
+growing to do everything the desktop window does (what it lacks, and when it comes: [docs/WEB-PARITY.md](docs/WEB-PARITY.md)).
+Any other window can speak to the core the same way ([docs/PROTOCOL.md](docs/PROTOCOL.md)).
+
 ## Features
 
 - **Unified inbox** with a network badge on each avatar, pinned chats on top, favorites in a grid.

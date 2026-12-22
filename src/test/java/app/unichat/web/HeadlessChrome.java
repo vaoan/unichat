@@ -79,6 +79,9 @@ public final class HeadlessChrome implements AutoCloseable {
     /** The process, for whoever checks that it ends. */
     public ProcessHandle handle() { return process.toHandle(); }
 
+    /** The browser's own debugging socket. */
+    public String browserSocket() { return browserSocket.toString(); }
+
     /** Its profile, deleted when it ends. */
     public Path profile() { return profile; }
 

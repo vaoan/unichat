@@ -67,6 +67,12 @@ shows the sign-in or the chats as the core's `welcome` says, and follows it sign
 core running; signing out leaves the core waiting for the next sign-in. The whole UI suite runs this
 way with `-Pover-the-wire`; `CoreProcessTest` and `TwoProgramsUiTest` start the real processes.
 
+Many windows, one contract: `docs/PROTOCOL.md` is what any window needs (the endpoints, the handshake: a one-time code
+traded at `/session`, the contract's major in every request, each window's id; files as handles; callbacks and their
+release; each window's place and every draft kept in the core). `contract.json` and `web/contract.js` are generated
+from the roles (`wire/Contract`), what each window calls is held to it (`docs/protocol/uses-*.txt`, `WebUsageTest`), and
+what the web window still lacks is `docs/WEB-PARITY.md`.
+
 A new need of the window: `api` declares a small role and the plain records it needs (`AppUpdates`, `Release`), the
 core's class implements it (`UpdateChecker implements AppUpdates`), the app sets it at startup (`Core.use(…)`, before
 any window; each role is a harmless `NONE` until then, as in tests), and the UI calls `Core.updates()`. `api` uses only

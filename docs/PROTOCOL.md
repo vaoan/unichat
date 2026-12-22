@@ -1,0 +1,97 @@
+# The protocol: how any window speaks to Unichat's core
+
+Unichat is a core with many windows: the Java window, the web window, and any other (a terminal, a phone, Qt). Every
+window is only a window. It draws what the core gives it and tells the core what the person did. Everything Unichat
+does lives in the core and reaches windows through roles: the interfaces in `app.unichat.api` and `app.unichat.service`,
+served on HTTP by `app.unichat.wire.WireServer`. This page is all a new window needs. The contract
+(`src/main/resources/app/unichat/wire/contract.json`) is the machine-readable half.
+
+## Where the core is
+
+- A core alone (`Unichat --core`) serves on `127.0.0.1` at a random port. Its address and token are in
+  `<data>/core-link.json`, readable by the computer's owner only. A window on this disk reads that file. The link
+  counts only while the core holds `<data>/unichat.lock`.
+- A page opened by address (the web window, `--core --web-front`) gets a one-time code after `#`, never the token.
+- Requests from another site (a `Host` or `Origin` that isn't the core's own address) are refused.
+
+## Endpoints
+
+| Endpoint | What it does |
+|---|---|
+| `POST /session` `{"code"}` | Trades a one-time code, once and within its time, for `{"token", "again"}`. `again` is the code for the next session (a reload); it is rotated at each use and lasts 12 hours. Keep the token in memory only. |
+| `POST /rpc` `{"role", "method", "args", "types"?}` | Calls a role's method. `types` names an overload's Java parameter types, as the contract lists them. Answer: `{"ok": true, "value"}` or `{"ok": false, "error": {"type", "message"}}`. A role the core hands out comes back as `{"ref": id}` and is called with that id as its role. |
+| `GET /events?token=…&contract=…&window=…` | Server-sent events: `{"callback", "method", "args"}` for a callback, and `{"event": "roles"}` when the core serves or withdraws roles (signing in or out). A quiet window is pinged; a window that stops reading is dropped. |
+| `GET /roles` | The contract the core speaks now, as `contract.json`. |
+| `GET` or `HEAD /file/<handle>?window=…&token=…` | A file the core handed this window, with `Range`. Only pictures, video and sound are shown inline. Anything else is an attachment, and every answer is `CSP: sandbox` and `nosniff`. |
+| `POST /upload` | A file for the core, its name in `X-Unichat-Name` (URL-encoded). Answered `{"ok": true, "value": handle}`; 413 past the core's size limit or without a length. |
+
+## Headers on every request
+
+- `Authorization: Bearer <token>` (in the query, as `token`, for `/events` and `/file`, where a browser can't set headers).
+- `X-Unichat-Contract: <major.minor>`, the contract the window was built for. Another major gets 426 before anything
+  is read.
+- `X-Unichat-Window: <id>`, the window's own id (`[A-Za-z0-9_-]{1,64}`, not a secret). The core keeps each window's
+  callbacks, files and place by it. A tab keeps its id across reloads.
+- `X-Unichat-Files: handles` (the default): every path the window gets is a handle of its own, and a path it sends
+  names nothing. Only the Java window on the core's own disk says `paths`.
+- `X-Unichat-Plays: <formats>`, what the window can show, so the core gives media in a form it plays.
+
+## The contract
+
+`contract.json` lists every role and method: its parameters (`x-role` marks one the core calls back), Java `types`,
+the result as JSON Schema (`x-job` marks a future the call waits for), the roles it hands out (`handedOut`), every
+record and enum (`$defs`) and an example of each (`examples`). `web/contract.js` is the same contract as JavaScript: one
+function per method (`chat_chats()`), JSDoc types, `VERSION` and `CONTRACT`.
+
+- Regenerate both after changing a role:
+  `./mvnw -q compile exec:java -Dexec.mainClass=app.unichat.wire.Contract`. Commit both (`ContractTest`).
+- Removing or changing a method is a new major (`ContractTest.aBreakingChangeNeedsANewMajor`); adding one is not.
+- Answers can be checked against it: the Java window does it in tests, and the web window with `?check`.
+- What each window calls is written in `docs/protocol/uses-web.txt` and `uses-java.txt`, and held to the contract
+  (`WebUsageTest`).
+
+## Callbacks
+
+A parameter the core calls back is passed as `{"callback": id}`, an id the window chooses. What it hears arrives on
+`/events` with that id. Single-method callbacks get their arguments; a listener gets the method's name.
+
+When the core lets go of a callback:
+- a `remove…` call lets go of its arguments;
+- a call that answers a future holds its callbacks (a job's progress) until the future ends;
+- `on…(callback)` keeps only the latest, and `null` takes it away;
+- when a window's events end, the core undoes everything it registered.
+
+A callback that answers (a `Supplier`) is refused: pass what it would give.
+
+## A window's state
+
+The core keeps each window's place (`window` role: the list shown, the search, the chat open, the side panel's tab)
+and every chat's draft. A window closed, or its process ended, and opened again finds it as it was. A window tells the
+core what the person did (`window_open`, `window_setDraft`) and draws what `window_place` and `onPlace` say.
+
+## Signing in
+
+`welcome` and `texts` are served always. Signed in, the core serves the session's roles (`chat`, `session`, …) and
+tells every window (`{"event": "roles"}`, `welcome.onSignedIn`). Signing out withdraws them, and the core waits for
+the next sign-in.
+
+## Errors
+
+- 403: a code used, late or unknown, a missing or wrong token, or another site.
+- 404: no such page or file.
+- 413: an upload too big, or without its length.
+- 426: another contract major (`error.type` is `contract`).
+- `{"ok": false, "error": {"type", "message"}}`: the role failed. `type` is the exception's class, or `contract` when an
+  argument or answer doesn't match the contract.
+
+## Starting a new window
+
+1. Read `contract.json` (or `GET /roles`) and generate calls from it, as `Contract.javascript` does for the web.
+2. Find the core (`core-link.json`, or a one-time code), trade the code at `/session`, and send the headers above.
+3. Open `/events` with your window id, then register your callbacks.
+4. Ask `welcome.signedIn()`: show the sign-in or the chats, and follow `onSignedIn` and `onSignedOut`.
+5. Take every text from `texts.text(key)`, every list and its names from the roles, and keep nothing of your own:
+   if a window needs something only another window has, it belongs in the core first.
+
+`WireOtherLanguageTest` is a window in Python with the standard library only. The web window
+(`src/main/resources/app/unichat/wire/web`) is one in JavaScript.

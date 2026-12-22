@@ -1,0 +1,137 @@
+# The web window's parity list
+
+What a person can do in the Java window (the inventory's Part 1: `docs/superpowers/specs/2026-12-21-web-window-inventory.md`),
+one row per feature, with the test that shows the web window doing it, or `—` and the phase that brings it (the spec's
+"Order": `docs/superpowers/specs/2026-12-21-web-window-design.md`). Each phase's plan starts from its rows here and ends
+with a test in each. `ParityListTest` checks that every feature has its row and that every test named exists.
+
+What phase 1 already shows beyond these rows: the chats listed in the core's order
+(`WebShellUiTest.itListsTheCoresChats`), a chat opened, its messages as text and a text sent
+(`aChatOpensAndWhatsSentReachesTheCoreAndComesBack`), strangers' text never read as markup
+(`whatAStrangerWritesIsShownAsTextNeverAsMarkup`), a reload back where it was with the chat's draft
+(`aReloadComesBackWhereItWas`), each tab its own place (`twoTabsKeepTheirOwnPlace`) and the person's language
+(`itSpeaksThePersonsLanguage`).
+
+| Area | Feature | Web test | Phase |
+|---|---|---|---|
+| Window frame, bars, toasts | Three columns: rail, chat list (260 to 480 px), open chat with its side panel. | WebShellUiTest.itListsTheCoresChats | 1 |
+| Window frame, bars, toasts | Connection banner: connecting, syncing, offline, logged out, "Syncing <networks>…", disk low or failing, server | — | 2 |
+| Window frame, bars, toasts | Task bars, one above the other: | — | 2 |
+| Window frame, bars, toasts | Update bar: download or dismiss (`Core.updates().pending/dismiss`). | — | 2 |
+| Window frame, bars, toasts | Account alerts at the foot of the list (session closed, with a link to fix it; `addAccount`). | — | 2 |
+| Window frame, bars, toasts | Toast above the composer, shown for 3 s (5 s with reduced motion). | — | 2 |
+| Window frame, bars, toasts | Preferences warning (`svc.preferencesWarning`, `onSaveFailure`). | — | 2 |
+| Window frame, bars, toasts | The chat is marked read when the window gets the focus (`markRead`). | — | 2 |
+| Window frame, bars, toasts | A chat opened from a notice before it synced: waits 20 s, then says it is slow. | — | 2 |
+| Window frame, bars, toasts | Sheets: a click outside or Esc closes them. | — | 2 |
+| Rail | Buttons: inbox, archived, folders, add account, settings. | — | 2 |
+| Rail | The inbox badge counts unread chats (`ChatFilter.inboxUnread`). | — | 2 |
+| Rail | One button per network in use, with: | — | 2 |
+| Rail | A network's menu: | — | 2 |
+| Rail | The gear opens Settings, straight on Cloud while files are going up. | — | 2 |
+| Chat list | New chat, accounts, and a search box with a clear button. | — | 2 |
+| Chat list | Filters: all, unread, favorites, low priority. | — | 2 |
+| Chat list | Views: inbox, unread, favorites, low priority, archived, folders. Each has its title and its empty state. | — | 2 |
+| Chat list | A favorites row of tiles for favorite chats and folders, with "+N" for the rest. | — | 2 |
+| Chat list | Each row shows: | — | 2 |
+| Chat list | Discord servers: | — | 2 |
+| Chat list | An empty inbox offers "Recover from cloud" (RecoverPane). | — | 2 |
+| Chat list | Archive open (`ArchiveWaking.setArchiveOpen`, `archivedChatOpened`, `setOpenChat`). | — | 2 |
+| Chat list | A chat's menu: | — | 2 |
+| Chat list | A server's menu: favorite, pin, mute, archive, folders. | — | 2 |
+| Chat list | Folders: | — | 2 |
+| Command bar ⌘K | Commands: | — | 8 |
+| Command bar ⌘K | Chat search: 6 chats with no query, 30 otherwise, bridge bots included. | — | 8 |
+| New chat ⌘N | Choose a connected network and account, then a contact (`contactSupport`, `contacts`). | — | 2 |
+| New chat ⌘N | Local matches show at once; the bridge's search follows after a 300 ms pause (`searchContacts`). | — | 2 |
+| New chat ⌘N | A typed number or username is looked up (`resolveContact`), then opened (`openDm`), waiting up to 30 s for the room. | — | 2 |
+| Load older chats | A sheet per network says what will happen: | — | 2 |
+| Load older chats | It runs `OlderChats.plans/load/loading`; each result shows for 6 s. | — | 2 |
+| Side panel and info | Tabs: profile, emojis, stickers, GIFs, favorites. The last one is remembered (`panel.tab`, `panel.mediaTab`). | — | 3 |
+| Side panel and info | Profile: | — | 3 |
+| Side panel and info | Shared media: photos, videos, audio, links, files, with "Go to message". It can be hidden per chat (`mediaHidden`). | — | 3 |
+| Side panel and info | Chat options, General: | — | 3 |
+| Side panel and info | Chat options, Danger: leave or delete, asked twice. | — | 3 |
+| Open chat | Header: | — | 3 |
+| Open chat | Typing line. | — | 3 |
+| Open chat | Pinned bar: "1 of 3", go to the pin (loading history page by page), unpin (`PinnedMessages.get().of/unpin`). | — | 3 |
+| Open chat | "Load older messages" (`hasOlder`, `loadOlder`); it loads by itself when there are fewer than 20 messages. | — | 3 |
+| Open chat | Texts kept from other computers, above the start (`Saving.olderThan`, `addArrivalListener`, `CloudSync.computers`). | — | 3 |
+| Open chat | Day separators; consecutive messages grouped. | — | 3 |
+| Open chat | A message shows: | — | 3 |
+| Open chat | Reaction pills say who reacted; a click toggles yours (`toggleReaction`). | — | 3 |
+| Open chat | Hover: react (six quick reactions and "more"), reply, menu. | — | 3 |
+| Open chat | A message's menu, in order: | — | 3 |
+| Open chat | Selection modes (forward, delete, capture): | — | 3 |
+| Open chat | Forward sheet: | — | 3 |
+| Open chat | Delete: asked twice, then one by one (`deleteMessage`). | — | 3 |
+| Open chat | Capture: | — | 3 |
+| Open chat | Saved texts: each version, with copy. | — | 3 |
+| Open chat | Files dropped on the chat are sent (`sendFile`, `UploadQueue`). | — | 3 |
+| Open chat | With no chat open, an empty state with key hints. | — | 3 |
+| Composer | The box grows up to 40 % of the window; its placeholder changes with AI on; a reply or edit banner. | — | 4 |
+| Composer | Sending: | — | 4 |
+| Composer | Typing notices (`sendTyping`), stopped after 4 s. | — | 4 |
+| Composer | A draft per chat. | — | 4 |
+| Composer | Attach: | — | 4 |
+| Composer | Pasting: | — | 4 |
+| Composer | Right-click: undo, redo, cut, copy, paste, delete, select all. | — | 4 |
+| Composer | Formats per network: bold ⌘B, underline ⌘U, strike ⌘⇧X, italic, code… (`RoomFeatures.formats`). | — | 4 |
+| Composer | The media button opens the side panel on its last tab. | — | 4 |
+| Composer | The microphone replaces Send when the box is empty and the chat takes voice notes. | — | 4 |
+| Composer | Sticker suggestions when the box holds one emoji (`suggestStickers`). | — | 4 |
+| Composer | Correct-before-send queue: a wheel per message, send as written, cancel. | — | 4 |
+| AI | ⌘I writes a draft (`Assistant.replyPrompt`, `run`) from: | — | 5 |
+| AI | The first gap of the draft is selected; ⌘Z undoes it. | — | 5 |
+| AI | ⌘O fixes the box (`fixPrompt`, `keepWrapping`). | — | 5 |
+| AI | Press again to cancel; "Writing with X… N s"; a ready sound (`AiPreferences.playReady`). | — | 5 |
+| AI | "Reply with AI" from a message. | — | 5 |
+| AI | Learning the style (`DraftTracker`, `StyleStore`, `Assistant.learn`). | — | 5 |
+| AI | Fix mode, off, after or before: | — | 5 |
+| AI | Voice notes heard ahead (`Transcription.requestAhead/await`). | — | 5 |
+| Voice notes and transcripts | Record (`Core.voice().record()`) with a level meter; discard or send: | — | 5 |
+| Voice notes and transcripts | Play and pause, one player per window, which survives changing chat (`AudioPlayback`, `AudioBar`). | — | 5 |
+| Voice notes and transcripts | Under a note: transcribe, progress, text, retry (`Transcription.request/state`). | — | 5 |
+| Viewers | Photos: | — | 3 |
+| Viewers | Videos: | — | 3 |
+| Viewers | Videos and GIFs play inline, muted and looping. | — | 3 |
+| Viewers | Reels (`Core.linkVideos().of`), link videos (`linkMedia`), link previews (`linkPreview`). | — | 3 |
+| Viewers | Open a file in its app. | — | 3 |
+| Emoji, stickers, GIFs | Emojis: | — | 4 |
+| Emoji, stickers, GIFs | Stickers: | — | 4 |
+| Emoji, stickers, GIFs | GIFs: | — | 4 |
+| Emoji, stickers, GIFs | Favorites tab. | — | 4 |
+| Emoji, stickers, GIFs | An item's menu: enlarge, favorite, remove from recents, see the set. | — | 4 |
+| Settings | **Accounts**: | — | 6 |
+| Settings | **Profile**: avatar, name, id, server; log out. | — | 6 |
+| Settings | **Appearance**: | — | 6 |
+| Settings | **Accessibility**: | — | 6 |
+| Settings | **Notifications**: | — | 6 |
+| Settings | **Privacy**: | — | 6 |
+| Settings | **Networks**: | — | 6 |
+| Settings | **Cloud**: | — | 6 |
+| Settings | **Vault**: | — | 6 |
+| Settings | **Speech**: engine, model, language, own command (`Core.speech()`). | — | 6 |
+| Settings | **AI**: | — | 6 |
+| Settings | **GIFs**: each provider on or off, its key, "get a key". | — | 6 |
+| Settings | **Shortcuts**: a table. | — | 6 |
+| Settings | **About**: | — | 6 |
+| Signing in | First screen: server, user and password (`SignIn.login`); "Use this computer" (`useLocal/localAvailable`); demo. | WebShellUiTest.theWebWindowSignsInSignsOutAndInAgain | 1 |
+| Signing in | Through a bridge's API (`BridgeSignIn.flows/start/submit/await/cancel`): | — | 7 |
+| Signing in | Through a bot chat (`addAccount`, `LoginWizard`): | — | 7 |
+| Signing in | Cookie networks (Instagram, Messenger, X, LinkedIn, Google Messages): sessions found, in-app web login, paste, | — | 7 |
+| Signing in | Discord: discord.com inside the app; the token goes as a bot command. | — | 7 |
+| Signing in | Telegram: your own API keys first. | — | 7 |
+| Notices, tray, desktop | A notice per message: | — | 1b |
+| Notices, tray, desktop | Reminders: a notice, and speech. | — | 1b |
+| Notices, tray, desktop | The unread count in the title and the tray. | — | 1b |
+| Notices, tray, desktop | A session ended elsewhere logs out. | — | 1b |
+| Notices, tray, desktop | The tray menu: show or hide, mute notices, quit. | — | 1b |
+| Notices, tray, desktop | A notice's click opens its chat; reading a chat clears its notices. | — | 1b |
+| Notices, tray, desktop | Download and cloud progress ring; downloads done or failed; shared sign-ins; core lost. | — | 1b |
+| Keys | **Window**: | — | 8 |
+| Keys | **Timeline**: R reply, T transcribe, E edit, P play, ⌘C copy, Enter, Space or the menu key for the menu, Esc to the | — | 8 |
+| Keys | **Composer**: Enter and ⇧Enter, ↑ edits, ⇧↑/↓ and ⇧⌘↑/↓ select lines, Esc, ⌘B/U/⇧X. | — | 8 |
+| Accessibility | Screen-reader texts (`A11yText`). | — | 9 |
+| Accessibility | An accessible text on every icon; F6 zones. | WebShellUiTest.itIsUsableByKeyboardAlone | 1 |
+| Accessibility | High contrast, strong focus and wide spacing; it follows the system's contrast and reduced motion. | — | 9 |

@@ -91,6 +91,18 @@ class HeadlessChromeTest {
         }
     }
 
+    /** An answer that doesn't come in time is the socket's own failure (one that never opens: DevToolsTest). */
+    @Test
+    void theSocketSaysWhyItFailed() throws Exception {
+        try (HeadlessChrome chrome = HeadlessChrome.start(); java.net.http.HttpClient http = java.net.http.HttpClient.newHttpClient();
+             app.unichat.support.DevTools browser = app.unichat.support.DevTools.connect(http, chrome.browserSocket())) {
+            String answer = browser.call("{\"id\":1,\"method\":\"Browser.getVersion\"}", java.time.Duration.ofDays(1));
+            assertTrue(HeadlessChrome.JSON.readTree(answer).path("result").has("product"), "an answer in time: " + answer);
+            assertThrows(app.unichat.support.DevTools.Silent.class,
+                    () -> browser.call("{\"id\":2,\"method\":\"Browser.getVersion\"}", java.time.Duration.ZERO));
+        }
+    }
+
     @Test
     void modulesLoad() throws Exception {
         try (HeadlessChrome chrome = HeadlessChrome.start(); WebPage p = chrome.page()) {

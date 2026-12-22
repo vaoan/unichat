@@ -56,6 +56,12 @@ para montarlo con Docker en un comando ([docs/BRIDGES.md](docs/BRIDGES.md)).
 ¿Solo quieres verla? En la pantalla de inicio pulsa **Probar el modo demo**: datos de ejemplo en
 memoria, con mensajes entrantes, "escribiendo…" y confirmaciones de lectura simulados.
 
+El núcleo de Unichat también puede correr solo, sin ninguna ventana (`--core`), y usarse desde tu navegador:
+`--core --web-front` abre la ventana web, que inicia sesión, lista tus chats, los abre y envía texto con el mismo
+núcleo. Va camino de hacer todo lo que hace la ventana de escritorio (lo que le falta, y cuándo llega:
+[docs/WEB-PARITY.md](docs/WEB-PARITY.md)). Cualquier otra ventana puede hablar con el núcleo de la misma forma
+([docs/PROTOCOL.md](docs/PROTOCOL.md)).
+
 ## Funciones
 
 - **Bandeja unificada** con insignia de red en cada avatar, fijados arriba, favoritos en cuadrícula.
