@@ -20,6 +20,8 @@ final class WindowCallbacks {
     /** Window and "role.method" to the callback id the "on…" holds ({@link WireMethods#places}). */
     private final Map<String, String> placed = new ConcurrentHashMap<>();
     private final Map<String, Runnable> undo = new ConcurrentHashMap<>();
+    /** Each callback's served role: withdrawn, it takes them along ({@link #withdrawn}). */
+    private final Map<String, String> owners = new ConcurrentHashMap<>();
     /** At most this many windows' {@link #plays} are kept: a caller can't make the core keep a name per request. */
     private static final int MAX_WINDOWS = 1000;
     /** What each window said it can show. */
@@ -36,8 +38,9 @@ final class WindowCallbacks {
 
     boolean has(String window, String id) { return callbacks.containsKey(key(window, id)); }
 
-    /** The window's callback {@code id}, made the first time. */
-    Object get(String window, String id, Supplier<Object> make) {
+    /** The window's callback {@code id}, made the first time, handed to the served role {@code owner}. */
+    Object get(String window, String id, String owner, Supplier<Object> make) {
+        owners.put(key(window, id), owner);
         return callbacks.computeIfAbsent(key(window, id), k -> make.get());
     }
 
@@ -45,6 +48,22 @@ final class WindowCallbacks {
     void forget(String window, String id) {
         callbacks.remove(key(window, id));
         undo.remove(key(window, id));
+        owners.remove(key(window, id));
+    }
+
+    /** How many callbacks the served role {@code owner} holds. */
+    int of(String owner) {
+        return (int) owners.values().stream().filter(owner::equals).count();
+    }
+
+    /** The served role {@code owner} was withdrawn: its callbacks go, with nothing to undo (it is gone). */
+    void withdrawn(String owner) {
+        for (Map.Entry<String, String> e : java.util.List.copyOf(owners.entrySet())) {
+            if (!e.getValue().equals(owner)) continue;
+            owners.remove(e.getKey());
+            callbacks.remove(e.getKey());
+            undo.remove(e.getKey());
+        }
     }
 
     /** How to take {@code id} out of the role it was given to, should its window go. */
@@ -86,6 +105,7 @@ final class WindowCallbacks {
             }
         }
         callbacks.keySet().removeIf(k -> k.startsWith(prefix));
+        owners.keySet().removeIf(k -> k.startsWith(prefix));
         placed.keySet().removeIf(k -> k.startsWith(prefix));
         plays.remove(window);
     }

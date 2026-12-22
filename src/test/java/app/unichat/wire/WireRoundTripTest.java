@@ -371,6 +371,45 @@ class WireRoundTripTest {
         }
     }
 
+    @Test
+    void aRoleServedLaterCanBeCalled() {
+        Shop later = client.role("later", Shop.class);
+        assertThrows(RuntimeException.class, () -> later.greet("Ana"), "not served yet");
+        server.serve("later", new WireServer.Role(Shop.class, real));
+        assertEquals(shop.greet("Ana"), later.greet("Ana"));
+    }
+
+    @Test
+    void aRoleWithdrawnIsGoneAndItsCallbacksToo() throws InterruptedException {
+        RealShop other = new RealShop();
+        server.serve("other", new WireServer.Role(Shop.class, other));
+        Shop mine = client.role("other", Shop.class);
+        java.util.concurrent.BlockingQueue<String> heard = new LinkedBlockingQueue<>();
+        mine.addListener(heard::add);
+        other.shout("uno");
+        assertEquals("uno", heard.take());
+        server.withdraw("other");
+        assertThrows(RuntimeException.class, () -> mine.greet("Ana"), "gone");
+        assertEquals(0, server.callbacksOf("other"), "its callbacks went with it");
+    }
+
+    @Test
+    void everyWindowHearsTheRolesChange() throws IOException, InterruptedException {
+        try (WireClient second = WireClient.connect(server.address(), server.token())) {
+            java.util.concurrent.BlockingQueue<String> first = new LinkedBlockingQueue<>();
+            java.util.concurrent.BlockingQueue<String> other = new LinkedBlockingQueue<>();
+            client.onRoles(() -> first.add("roles"));
+            second.onRoles(() -> other.add("roles"));
+            shop.addListener(s -> { }); // both have their events open
+            second.role("shop", Shop.class).addListener(s -> { });
+            server.serve("later", new WireServer.Role(Shop.class, real));
+            assertEquals("roles", first.take());
+            assertEquals("roles", other.take());
+            server.withdraw("later");
+            assertEquals("roles", first.take());
+        }
+    }
+
     /** Each window over the wire has its own place in the core, and only it hears its place change. */
     @Test
     void twoWindowsOverTheWireKeepTheirOwnPlace(@org.junit.jupiter.api.io.TempDir Path dir) throws Exception {

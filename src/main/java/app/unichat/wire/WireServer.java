@@ -117,7 +117,10 @@ public final class WireServer implements AutoCloseable {
     private final String token;
     private final Map<String, Role> roles = new ConcurrentHashMap<>();
     /** The roles served by name (not those handed out): what {@code GET /roles} describes. */
-    private final Map<String, Role> served;
+    private final Map<String, Role> served = new ConcurrentHashMap<>();
+    /** Each role handed out, by its handle: the served role it came from, which takes it along when withdrawn. */
+    private final Map<String, String> handedOutBy = new ConcurrentHashMap<>();
+
     /** Each object handed out, by identity, and its handle: asked for again, it is the same one. */
     private final java.util.IdentityHashMap<Object, String> handles = new java.util.IdentityHashMap<>(); // NOPMD: LooseCoupling, Error Prone wants the identity map typed as one
     private final WindowCallbacks callbacks = new WindowCallbacks();
@@ -132,7 +135,7 @@ public final class WireServer implements AutoCloseable {
         this.http = http;
         this.token = token;
         this.roles.putAll(roles);
-        this.served = Map.copyOf(roles);
+        this.served.putAll(roles);
         this.limits = limits;
         this.files = new FileHandles(limits.files(), limits.fileLife(), java.time.Clock.systemUTC());
         this.uploads = new Uploads(uploads);
@@ -267,11 +270,13 @@ public final class WireServer implements AutoCloseable {
     }
 
     /** A call's value and the type it was declared with, the future's waited for. */
-    private record Value(@Nullable Object value, Type type, Method method) {}
+    private record Value(@Nullable Object value, Type type, Method method, String owner) {}
 
     private Value call(JsonNode call, String window, WireJson.@Nullable FileNames names) throws Exception { // NOPMD: SignatureDeclareThrowsException, throws what the role threw
-        Role role = roles.get(call.path("role").asText());
-        if (role == null) throw new IllegalArgumentException("No role " + call.path("role").asText());
+        String called = call.path("role").asText();
+        Role role = roles.get(called);
+        if (role == null) throw new IllegalArgumentException("No role " + called);
+        String owner = handedOutBy.getOrDefault(called, called); // the served role it belongs to
         String name = call.path("method").asText();
         JsonNode args = call.path("args");
         Method m = WireMethods.find(role.type(), name, args.size(), call.path("types"));
@@ -281,7 +286,7 @@ public final class WireServer implements AutoCloseable {
         ContractCheck.arguments(m, args); // a stranger's input: checked always, before anything is made of it
         Type[] params = m.getGenericParameterTypes();
         @Nullable Object[] values = new Object[params.length];
-        for (int i = 0; i < params.length; i++) values[i] = argument(args.get(i), params[i], window, names);
+        for (int i = 0; i < params.length; i++) values[i] = argument(args.get(i), params[i], window, names, owner);
         Object out;
         try {
             out = m.invoke(role.implFor(window), values);
@@ -300,7 +305,7 @@ public final class WireServer implements AutoCloseable {
             }
             type = type instanceof ParameterizedType p ? p.getActualTypeArguments()[0] : Object.class;
         }
-        return new Value(out, type, m);
+        return new Value(out, type, m, owner);
     }
 
     /**
@@ -329,7 +334,8 @@ public final class WireServer implements AutoCloseable {
         }
     }
 
-    private @Nullable Object argument(@Nullable JsonNode node, Type type, String window, WireJson.@Nullable FileNames names) throws IOException {
+    private @Nullable Object argument(@Nullable JsonNode node, Type type, String window, WireJson.@Nullable FileNames names, String owner)
+            throws IOException {
         if (node == null || node.isNull()) return null;
         Class<?> raw = WireMethods.raw(type);
         if (WireJson.staysThere(raw) && node.isObject() && node.size() == 1 && node.path("ref").isTextual()) {
@@ -345,7 +351,7 @@ public final class WireServer implements AutoCloseable {
             }
             String id = node.get("callback").asText();
             if (!callbacks.has(window, id) && callbacks.size() >= limits.kept()) throw new IllegalStateException("Too many callbacks");
-            return callbacks.get(window, id, () -> callback(id, raw, window, names));
+            return callbacks.get(window, id, owner, () -> callback(id, raw, window, names));
         }
         return JSON.readerFor(JSON.getTypeFactory().constructType(type)).withAttribute(WireJson.FILES, names).readValue(node);
     }
@@ -369,7 +375,7 @@ public final class WireServer implements AutoCloseable {
     }
 
     /** {@code value}'s handle: the one it got before, else a new one within {@link Limits#kept}. */
-    private String handOut(Class<?> type, Object value) {
+    private String handOut(Class<?> type, Object value, String owner) {
         synchronized (handles) {
             String known = handles.get(value);
             if (known != null) return known;
@@ -377,6 +383,7 @@ public final class WireServer implements AutoCloseable {
             String ref = "r" + refs.incrementAndGet();
             roles.put(ref, new Role(type, value));
             handles.put(value, ref);
+            handedOutBy.put(ref, owner);
             return ref;
         }
     }
@@ -386,7 +393,7 @@ public final class WireServer implements AutoCloseable {
         Class<?> raw = WireMethods.raw(v.type());
         if (value != null && WireJson.staysThere(raw)) {
             answer.put("ok", true);
-            answer.put("ref", handOut(raw, value));
+            answer.put("ref", handOut(raw, value, v.owner()));
         } else {
             JsonNode tree = WireMethods.tree(JSON, value, v.type(), names);
             ContractCheck.answer(v.method(), tree);
@@ -445,6 +452,44 @@ public final class WireServer implements AutoCloseable {
     private byte[] next(Listener l) throws InterruptedException {
         byte[] line = l.queue().poll(limits.ping().toMillis(), TimeUnit.MILLISECONDS);
         return line == null ? PING : line;
+    }
+
+    /** Serves {@code role} as {@code name} from now on (in place of one by that name); every window hears it. */
+    public void serve(String name, Role role) {
+        roles.put(name, role);
+        served.put(name, role);
+        rolesChanged();
+    }
+
+    /** Serves {@code name} no more: the roles it handed out and the callbacks it held go with it; every window hears it. */
+    public void withdraw(String name) {
+        roles.remove(name);
+        served.remove(name);
+        callbacks.withdrawn(name);
+        synchronized (handles) {
+            for (Map.Entry<String, String> e : List.copyOf(handedOutBy.entrySet())) {
+                if (!e.getValue().equals(name)) continue;
+                handedOutBy.remove(e.getKey());
+                Role gone = roles.remove(e.getKey());
+                if (gone != null) handles.remove(gone.impl());
+                callbacks.withdrawn(e.getKey());
+            }
+        }
+        rolesChanged();
+    }
+
+    /** How many callbacks the served role {@code name} holds (tests). */
+    int callbacksOf(String name) { return callbacks.of(name); }
+
+    /** Every window hears {@code {"event":"roles"}}, and reads {@code /roles} again. */
+    private void rolesChanged() {
+        byte[] line = "data: {\"event\":\"roles\"}\n\n".getBytes(StandardCharsets.UTF_8);
+        for (Listener l : List.copyOf(listeners)) {
+            if (!l.queue().offer(line)) {
+                listeners.remove(l);
+                end(l);
+            }
+        }
     }
 
     /** Tells {@code window} the event: its callbacks are its own. */

@@ -72,6 +72,11 @@ public final class WireClient implements AutoCloseable {
     /** Tells {@code r} when the core goes (its events end) while this window still listens. */
     public void onLost(Runnable r) { lost = r; }
 
+    private volatile Runnable rolesChanged = () -> { };
+
+    /** Runs {@code r} each time the core serves or withdraws a role (its events must be open: a callback handed over). */
+    public void onRoles(Runnable r) { rolesChanged = r; }
+
     /** {@link #connect(URI, String)}, giving up on a call after {@code patience} (a future the core answers is waited for). */
     public static WireClient connect(URI base, String token, java.time.Duration patience) throws IOException {
         WireClient c = connect(base, token);
@@ -250,6 +255,10 @@ public final class WireClient implements AutoCloseable {
     private void tell(String data) {
         try {
             JsonNode event = JSON.readTree(data);
+            if ("roles".equals(event.path("event").asText())) {
+                rolesChanged.run();
+                return;
+            }
             Callback c = callbacks.get(event.path("callback").asText());
             if (c == null) return;
             JsonNode args = event.path("args");
