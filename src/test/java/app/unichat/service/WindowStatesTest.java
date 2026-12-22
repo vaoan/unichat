@@ -18,9 +18,18 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 /** Each window's place and every chat's draft live in the core: a window closed and opened again finds them as they were. */
 class WindowStatesTest {
     @TempDir Path dir;
+    /** Every keeper a test made: each is waited for before the folder goes. */
+    private final List<WindowStates> made = new ArrayList<>();
 
     private WindowStates states() {
-        return new WindowStates(dir.resolve("windows.json"));
+        WindowStates s = new WindowStates(dir.resolve("windows.json"));
+        made.add(s);
+        return s;
+    }
+
+    @org.junit.jupiter.api.AfterEach
+    void written() {
+        made.forEach(WindowStates::flush);
     }
 
     @Test

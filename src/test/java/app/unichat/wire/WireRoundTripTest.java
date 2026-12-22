@@ -395,6 +395,8 @@ class WireRoundTripTest {
             assertEquals("!three", heardByB.take().chatId());
             mine.setDraft("!one", "hola");
             assertEquals("hola", theirs.draft("!one"), "a draft is the chat's");
+        } finally {
+            states.flush(); // its writer is done before the folder goes
         }
     }
 
