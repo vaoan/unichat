@@ -43,6 +43,20 @@ class CoreMainTest {
         }
     }
 
+    /** Asked to open its window (the tray, a notice, Unichat opened again), the core starts one when none is there. */
+    @Test
+    void theCoreStartsItsWindowWhenNoneIsThere() throws Exception {
+        java.util.concurrent.atomic.AtomicInteger started = new java.util.concurrent.atomic.AtomicInteger();
+        try (CoreMain.Running core = new CoreMain.Running(null, app.unichat.api.SystemNotices.NONE, () -> {
+            started.incrementAndGet();
+            return () -> true;
+        })) {
+            core.opener().open(null);
+            core.opener().open(null);
+            assertEquals(1, started.get(), "one window, on its way");
+        }
+    }
+
     /** What the core told the computer. */
     static final class Told implements app.unichat.api.SystemNotices {
         final java.util.concurrent.BlockingQueue<app.unichat.api.Notice> shown = new java.util.concurrent.LinkedBlockingQueue<>();

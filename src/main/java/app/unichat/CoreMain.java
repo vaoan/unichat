@@ -34,12 +34,18 @@ final class CoreMain {
         CoreLink.forget(Settings.dataDir()); // left by a core that died: this one holds the folder now
         CoreWiring.useTheRealCore();
         var _ = followLanguage(Settings.get()); // what the core says (toasts, notices) in the language chosen, as it changes
-        Running core = new Running(SessionCore.restore()); // NOPMD: CloseResource, served until the process ends (its end closes it)
+        // The tray and the menu bar are the core's: they stay with no window, and open one when asked.
+        java.util.concurrent.atomic.AtomicReference<app.unichat.api.WindowOpener> opens = new java.util.concurrent.atomic.AtomicReference<>(id -> { });
+        app.unichat.desk.Tray tray = new app.unichat.desk.Tray(() -> opens.get().open(null), () -> opens.get().open(null),
+                id -> opens.get().open(id), CoreMain::quit);
+        Running core = new Running(SessionCore.restore(), tray); // NOPMD: CloseResource, served until the process ends (its end closes it)
+        opens.set(core.opener());
         Path dir = Settings.dataDir();
         CoreLink.write(dir, core.server());
         Runtime.getRuntime().addShutdownHook(new Thread(() -> {
             CoreLink.forget(dir); // first: no window finds a core that's going
             core.close();
+            tray.dispose();
             app.unichat.server.LocalServer local = Settings.get().localServer() ? app.unichat.server.LocalServer.get() : null;
             if (local != null) local.stop();
             Settings.get().flush();
@@ -49,6 +55,8 @@ final class CoreMain {
             WebFront.open(core.server(), app.unichat.ui.Browser::open);
             OneInstance claim = OneInstance.current(); // NOPMD: CloseResource, this run's claim, held until it ends
             if (claim != null) WebFront.openEachTimeAsked(claim, core.server(), app.unichat.ui.Browser::open);
+        } else {
+            OneInstance.whenAsked(() -> core.opener().open(null)); // Unichat opened again: its window
         }
         new CountDownLatch(1).await(); // until the process is ended
         return 0;
@@ -66,21 +74,35 @@ final class CoreMain {
         private @org.jspecify.annotations.Nullable SessionCore session;
         private app.unichat.service.@org.jspecify.annotations.Nullable Notices notices;
 
+        private final app.unichat.service.JavaWindowOpener opener;
+
         Running(@org.jspecify.annotations.Nullable ChatService restored) throws IOException {
             this(restored, app.unichat.api.SystemNotices.NONE);
         }
 
-        /** {@code system}: the computer's side of what the session tells, with or without a window. */
         Running(@org.jspecify.annotations.Nullable ChatService restored, app.unichat.api.SystemNotices system) throws IOException {
+            this(restored, system, CoreMain::startWindow);
+        }
+
+        /**
+         * {@code system}: the computer's side of what the session tells, with or without a window; {@code startWindow}:
+         * starts the Java window's program, giving whether it is still alive (null when it couldn't start).
+         */
+        Running(@org.jspecify.annotations.Nullable ChatService restored, app.unichat.api.SystemNotices system,
+                java.util.function.Supplier<java.util.function.@org.jspecify.annotations.Nullable BooleanSupplier> startWindow) throws IOException {
             this.system = system;
             welcome = new CoreWelcome(this::signedIn);
             server = WireServer.start(CoreRoles.always(welcome, welcome::forWindow));
             server.onGone(app.unichat.service.WindowStates.shared()::gone); // a window killed has no focus nor notices left
+            opener = new app.unichat.service.JavaWindowOpener(app.unichat.service.WindowStates.shared(), server::listens, startWindow);
             WebFront.serve(server); // the web window, whoever opens it
             if (restored != null) { var _ = welcome.began(restored); }
         }
 
         WireServer server() { return server; }
+
+        /** Opens the Java window: the one there, or a new one. */
+        app.unichat.api.WindowOpener opener() { return opener; }
 
         private synchronized void signedIn(ChatService svc) {
             SessionCore s = SessionCore.start(svc);
@@ -123,6 +145,31 @@ final class CoreMain {
             }
             if (n != null) n.stop();
             if (s != null) s.stop();
+        }
+    }
+
+    /** "Salir" from the tray: the whole Unichat ends, off the thread that asked (the shutdown hook closes what's open). */
+    @edu.umd.cs.findbugs.annotations.SuppressFBWarnings(value = "DM_EXIT", justification = "quitting the core is ending its process")
+    static void quit() {
+        Thread end = new Thread(() -> System.exit(0), "core-quit"); // NOPMD: DoNotTerminateVM, quitting the core is ending its process
+        end.start();
+    }
+
+    /** Starts the Java window as a program of its own, this one's command with {@code --window}; null when it can't. */
+    @edu.umd.cs.findbugs.annotations.SuppressFBWarnings(value = "COMMAND_INJECTION", justification = "this same program's own command from ProcessHandle.info(), with --window, as a list: no shell")
+    static java.util.function.@org.jspecify.annotations.Nullable BooleanSupplier startWindow() {
+        java.util.List<String> self = app.unichat.support.SelfCommand.current();
+        if (self.isEmpty()) {
+            System.err.println("The window can't be started: the system doesn't say how this program was.");
+            return null;
+        }
+        try {
+            Process p = new ProcessBuilder(app.unichat.support.SelfCommand.withArguments(self, java.util.List.of(CoreWindow.ARGUMENT)))
+                    .inheritIO().start();
+            return p::isAlive;
+        } catch (IOException e) {
+            System.err.println("The window couldn't start: " + e);
+            return null;
         }
     }
 
