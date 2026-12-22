@@ -107,7 +107,12 @@ public final class WireClient implements AutoCloseable {
         Stream<String> e = events;
         if (e != null) e.close();
         heard.shutdownNow();
-        http.close();
+        http.shutdownNow(); // close() waits for every answer, and a job the core never ends would hold the window for good
+        try {
+            http.awaitTermination(java.time.Duration.ZERO);
+        } catch (InterruptedException stopped) {
+            Thread.currentThread().interrupt();
+        }
     }
 
     @SuppressWarnings("FutureReturnValueIgnored") // a future the role declares is what the proxy gives its caller
@@ -182,6 +187,7 @@ public final class WireClient implements AutoCloseable {
             throw t instanceof Exception e ? e : new WireException(t.getClass().getName(), String.valueOf(t.getMessage()));
         }
         if (a.has("ref")) return role(a.get("ref").asText(), WireMethods.raw(type));
+        if (ContractCheck.strict()) ContractCheck.answer(m, a.path("value")); // the core's side checks too; here only in tests
         if (type == void.class || type == Void.class) return null;
         JavaType t = JSON.getTypeFactory().constructType(type);
         return JSON.convertValue(a.get("value"), t);

@@ -51,43 +51,49 @@ class AiShortcutUiTest {
         }
         Platform.setImplicitExit(false);
         CountDownLatch wrote = new CountDownLatch(1);
-        Scene scene = fx(() -> {
-            AiReplyButton.SHOWN.set(true);
-            Stage stage = new Stage();
-            MainView view = new MainView(new MockChatService(), stage, new Notifier(() -> { }, () -> { }, id -> { }, () -> { }), () -> { }, url -> { });
-            Scene sc = new Scene(view, 1100, 700);
-            Theme.register(sc);
-            stage.setScene(sc);
-            stage.show();
-            view.openChatId("!family:demo");
-            view.lookupAll("*").stream().filter(Composer.class::isInstance).map(Composer.class::cast).findFirst().orElseThrow()
-                    .useAiWriter(() -> p -> {
-                        wrote.countDown();
-                        return "Borrador";
-                    });
-            return sc;
-        });
-        FxWait.until("the chat list and the text box show",
-                () -> scene.getRoot().lookup(".chat-cell") != null && scene.getRoot().lookup(".composer-row .text-area") != null);
-        FxWait.settled();
-        TextArea box = fx(() -> (TextArea) scene.getRoot().lookup(".composer-row .text-area"));
-        assertFalse(infoOpen(scene));
+        AiReplyButton.Writer writer = p -> {
+            wrote.countDown();
+            return "Borrador";
+        };
+        app.unichat.api.Assistant was = AiStandIn.learningWith(writer); // learning runs in the core, with its own program
+        try {
+            Scene scene = fx(() -> {
+                AiReplyButton.SHOWN.set(true);
+                Stage stage = new Stage();
+                MainView view = new MainView(new MockChatService(), stage, new Notifier(() -> { }, () -> { }, id -> { }, () -> { }), () -> { }, url -> { });
+                Scene sc = new Scene(view, 1100, 700);
+                Theme.register(sc);
+                stage.setScene(sc);
+                stage.show();
+                view.openChatId("!family:demo");
+                view.lookupAll("*").stream().filter(Composer.class::isInstance).map(Composer.class::cast).findFirst().orElseThrow()
+                        .useAiWriter(() -> writer);
+                return sc;
+            });
+            FxWait.until("the chat list and the text box show",
+                    () -> scene.getRoot().lookup(".chat-cell") != null && scene.getRoot().lookup(".composer-row .text-area") != null);
+            FxWait.settled();
+            TextArea box = fx(() -> (TextArea) scene.getRoot().lookup(".composer-row .text-area"));
+            assertFalse(infoOpen(scene));
 
-        Node elsewhere = fx(() -> scene.getRoot().lookup(".chat-cell"));
-        FxWait.onFx(elsewhere::requestFocus);
-        press(elsewhere, false);
-        wrote.await(); // from anywhere in the window
-        assertFalse(infoOpen(scene), "the info panel stays as it was");
-        FxWait.until("the draft in the box", () -> "Borrador".equals(box.getText()));
-        FxWait.until("the focus in the box, ready for Enter", () -> box.isFocused() || scene.getFocusOwner() == box);
+            Node elsewhere = fx(() -> scene.getRoot().lookup(".chat-cell"));
+            FxWait.onFx(elsewhere::requestFocus);
+            press(elsewhere, false);
+            wrote.await(); // from anywhere in the window
+            assertFalse(infoOpen(scene), "the info panel stays as it was");
+            FxWait.until("the draft in the box", () -> "Borrador".equals(box.getText()));
+            FxWait.until("the focus in the box, ready for Enter", () -> box.isFocused() || scene.getFocusOwner() == box);
 
-        press(scene.getRoot(), true);
-        assertTrue(infoOpen(scene), "the info panel has its own key");
-        press(box, true);
-        assertFalse(infoOpen(scene), "also from the text box");
+            press(scene.getRoot(), true);
+            assertTrue(infoOpen(scene), "the info panel has its own key");
+            press(box, true);
+            assertFalse(infoOpen(scene), "also from the text box");
 
-        FxWait.onFx(() -> AiReplyButton.SHOWN.set(false));
-        press(box, false);
-        assertFalse(infoOpen(scene), "with the AI off, nothing");
+            FxWait.onFx(() -> AiReplyButton.SHOWN.set(false));
+            press(box, false);
+            assertFalse(infoOpen(scene), "with the AI off, nothing");
+        } finally {
+            app.unichat.api.Core.use(was);
+        }
     }
 }

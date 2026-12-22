@@ -63,8 +63,14 @@ class AiReplyUiTest {
         });
     }
 
+    /** The assistant before a test's writer took over learning, put back after. */
+    private app.unichat.api.@Nullable Assistant was;
+
     @AfterEach
     void close() throws Exception {
+        app.unichat.api.Assistant before = was;
+        if (before != null) app.unichat.api.Core.use(before);
+        was = null;
         FxWait.onFx(() -> {
             stage.close();
             AiReplyButton.SHOWN.set(false);
@@ -73,6 +79,8 @@ class AiReplyUiTest {
 
     private void writer(AiReplyButton.Writer w) throws InterruptedException {
         FxWait.onFx(() -> composer.useAiWriter(() -> w));
+        app.unichat.api.Assistant replaced = AiStandIn.learningWith(w); // learning runs in the core, with its own program
+        if (was == null) was = replaced;
     }
 
     private void press() throws InterruptedException {

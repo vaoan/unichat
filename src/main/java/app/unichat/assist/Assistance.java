@@ -13,6 +13,19 @@ import java.util.Map;
 
 /** The window's AI: this package's prompts, programs and learning, with the person's choices from {@link AiSettings}. */
 public final class Assistance implements Assistant {
+    /** The program learning runs: the core's own, never one a window hands over. */
+    private final java.util.function.Supplier<AiProgram> learner;
+
+    /** Learning with the person's chosen program, without the folder or the web. */
+    public Assistance() {
+        this.learner = () -> run(false, false);
+    }
+
+    /** Learning with {@code learner} (tests: a stand-in for the AI). */
+    public Assistance(java.util.function.Supplier<AiProgram> learner) {
+        this.learner = learner;
+    }
+
     @Override
     public AiProgram run(boolean readFolder, boolean web) {
         ReplyWriter writer = new ReplyWriter();
@@ -44,8 +57,8 @@ public final class Assistance implements Assistant {
     @Override public int @Nullable [] firstGap(@Nullable String text) { return ReplyPrompt.firstGap(text); }
 
     @Override
-    public void learn(String chatId, List<Message> chat, AiProgram program) {
-        var _ = StyleLearning.shared().request(chatId, chat, program);
+    public void learn(String chatId, List<Message> chat) {
+        var _ = StyleLearning.shared().request(chatId, chat, learner.get());
     }
 
     @Override public DraftTracker drafts() { return new DraftCorrections(); }

@@ -217,7 +217,7 @@ public final class WireServer implements AutoCloseable {
     }
 
     /** A call's value and the type it was declared with, the future's waited for. */
-    private record Value(@Nullable Object value, Type type) {}
+    private record Value(@Nullable Object value, Type type, Method method) {}
 
     private Value call(JsonNode call, String window) throws Exception { // NOPMD: SignatureDeclareThrowsException, throws what the role threw
         Role role = roles.get(call.path("role").asText());
@@ -225,6 +225,7 @@ public final class WireServer implements AutoCloseable {
         String name = call.path("method").asText();
         JsonNode args = call.path("args");
         Method m = WireMethods.find(role.type(), name, args.size(), call.path("types"));
+        ContractCheck.arguments(m, args); // a stranger's input: checked always, before anything is made of it
         Type[] params = m.getGenericParameterTypes();
         @Nullable Object[] values = new Object[params.length];
         for (int i = 0; i < params.length; i++) values[i] = argument(args.get(i), params[i], window);
@@ -246,7 +247,7 @@ public final class WireServer implements AutoCloseable {
             }
             type = type instanceof ParameterizedType p ? p.getActualTypeArguments()[0] : Object.class;
         }
-        return new Value(out, type);
+        return new Value(out, type, m);
     }
 
     /**
@@ -328,19 +329,22 @@ public final class WireServer implements AutoCloseable {
     }
 
     private void answered(ObjectNode answer, Value v) throws IOException {
-        answer.put("ok", true);
         Object value = v.value();
         Class<?> raw = WireMethods.raw(v.type());
         if (value != null && WireJson.staysThere(raw)) {
+            answer.put("ok", true);
             answer.put("ref", handOut(raw, value));
         } else {
-            answer.set("value", WireMethods.tree(JSON, value, v.type()));
+            JsonNode tree = WireMethods.tree(JSON, value, v.type());
+            ContractCheck.answer(v.method(), tree);
+            answer.put("ok", true);
+            answer.set("value", tree);
         }
     }
 
     private static void failed(ObjectNode answer, Throwable e) {
         answer.put("ok", false);
-        answer.putObject("error").put("type", e.getClass().getName()).put("message", String.valueOf(e.getMessage()));
+        answer.putObject("error").put("type", e instanceof ContractCheck.Broken ? "contract" : e.getClass().getName()).put("message", String.valueOf(e.getMessage()));
     }
 
     private static Exception unwrap(Throwable t) {

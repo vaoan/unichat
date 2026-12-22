@@ -6,9 +6,7 @@ import app.unichat.api.StyleStore;
 
 import app.unichat.api.StyleCorrection;
 
-import app.unichat.api.AiProgram;
 
-import app.unichat.api.AiFailure;
 
 import app.unichat.api.Transcription;
 
@@ -60,7 +58,6 @@ final class ComposerAi {
     /** The AI's draft in each chat, to compare with what's sent. */
     private final DraftTracker aiDrafts = Core.assistant().drafts();
     /** The program that learns how the person writes; tests put theirs, as for drafts. */
-    private volatile Supplier<AiProgram> learning = () -> Core.assistant().run(false, false);
     private AiReplyButton ai;
     private AiReplyButton fix;
     private @Nullable String fixing;
@@ -87,14 +84,6 @@ final class ComposerAi {
 
     /** Tests: a stand-in for the AI program. */
     void useAiWriter(Supplier<AiReplyButton.Writer> writers) {
-        learning = () -> {
-            AiReplyButton.Writer w = writers.get();
-            return new AiProgram() {
-                @Override public @Nullable String write(String prompt) throws AiFailure { return w.write(prompt); }
-
-                @Override public void cancel() { w.cancel(); }
-            };
-        };
         AiReplyButton was = ai;
         ai = new AiReplyButton(AiReplyButton.REPLY, this::aiRequest, this::aiDraft, onError, this::aiDone, writers);
         replace(was, ai);
@@ -170,7 +159,7 @@ final class ComposerAi {
     }
 
     private void learnFrom(String chatId, List<Message> chat) {
-        if (Core.ai().learnStyle()) Core.assistant().learn(chatId, chat, learning.get());
+        if (Core.ai().learnStyle()) Core.assistant().learn(chatId, chat); // with the core's own program
     }
 
     /**

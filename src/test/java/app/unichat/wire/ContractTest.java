@@ -137,6 +137,12 @@ class ContractTest {
             assertTrue(c.path("examples").has(name), "an example of " + name);
         }
         assertEquals("text", c.path("examples").path("ContractTest.Note").path("text").asText());
+        ObjectNode whole = Contract.of(CoreRoles.full(new MockChatService(), null));
+        for (var it = whole.path("$defs").fieldNames(); it.hasNext(); ) {
+            String name = it.next();
+            assertEquals(List.of(), ContractCheck.problems(whole.path("examples").path(name), whole.path("$defs").path(name), whole.path("$defs")),
+                    "the example of " + name + " is as the contract says");
+        }
     }
 
     @Test

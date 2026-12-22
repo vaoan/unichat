@@ -66,7 +66,10 @@ final class ContractExamples {
         Set<String> required = new HashSet<>();
         for (JsonNode r : s.path("required")) required.add(r.asText());
         for (Map.Entry<String, JsonNode> prop : s.path("properties").properties()) {
-            if ("@type".equals(prop.getKey())) continue;
+            if ("@type".equals(prop.getKey())) {
+                o.set("@type", prop.getValue().get("const")); // a kind of a family says which, as Jackson writes it
+                continue;
+            }
             o.set(prop.getKey(), required.contains(prop.getKey()) ? value(prop.getValue(), defs, making) : NODES.nullNode());
         }
         return o;

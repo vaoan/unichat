@@ -348,6 +348,8 @@
             <unichat.language>es</unichat.language>
             <!-- No sounds through the speakers. -->
             <unichat.silent>true</unichat.silent>
+            <!-- what crosses the wire and breaks the contract fails the test, instead of being logged -->
+            <unichat.contractChecks>strict</unichat.contractChecks>
           </systemPropertyVariables>
         </configuration>
       </plugin>

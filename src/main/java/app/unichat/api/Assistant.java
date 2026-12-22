@@ -19,7 +19,7 @@ public interface Assistant {
         @Override public List<Message> voiceNotesToHear(List<Message> chat, @Nullable Message target) { return List.of(); }
         @Override public boolean hasGaps(@Nullable String idea) { return false; }
         @Override public int @Nullable [] firstGap(@Nullable String text) { return null; }
-        @Override public void learn(String chatId, List<Message> chat, AiProgram program) { /* nothing learns */ }
+        @Override public void learn(String chatId, List<Message> chat) { /* nothing learns */ }
         @Override public DraftTracker drafts() {
             return new DraftTracker() {
                 @Override public void drafted(String chatId, String draft) { /* nothing kept */ }
@@ -57,8 +57,8 @@ public interface Assistant {
     /** The first gap the draft left, start and end; null with none. */
     int @Nullable [] firstGap(@Nullable String text);
 
-    /** Learns how the person writes from what's new in the chat; in the background, one at a time. */
-    void learn(String chatId, List<Message> chat, AiProgram program);
+    /** Learns how the person writes from what's new in the chat, with the core's own program; in the background, one at a time. */
+    void learn(String chatId, List<Message> chat);
 
     /** A new tracker of each chat's draft. */
     DraftTracker drafts();

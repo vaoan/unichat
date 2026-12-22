@@ -80,7 +80,19 @@ class WireRoundTripTest {
         CompletableFuture<java.util.Optional<String>> maybeLater(boolean there);
 
         default String twice(String s) { return greet(s) + greet(s); }
+
+        /** Sends {@code text}: what a window could send a number for. */
+        void sendText(String chatId, String text);
+
+        /** A receipt the shop gets wrong: its id null where the contract says never. */
+        Receipt broken();
+
+        /** A job the shop never finishes. */
+        CompletableFuture<Integer> never();
     }
+
+    /** A value whose id is never null. */
+    record Receipt(String id) {}
 
     @FunctionalInterface
     interface Till {
@@ -88,6 +100,15 @@ class WireRoundTripTest {
     }
 
     static final class RealShop implements Shop {
+        final List<String> sent = new CopyOnWriteArrayList<>();
+
+        @Override public void sendText(String chatId, String text) { sent.add(text); }
+
+        @Override public CompletableFuture<Integer> never() { return new CompletableFuture<>(); }
+
+        @SuppressWarnings("NullAway") // the broken answer the test wants the contract to catch
+        @Override public Receipt broken() { return new Receipt(null); }
+
         @Nullable Consumer<String> trouble;
 
         @Override public void onTrouble(@Nullable Consumer<String> told) { trouble = told; }
@@ -348,5 +369,34 @@ class WireRoundTripTest {
         } finally {
             real.hold.countDown();
         }
+    }
+
+    @Test
+    void anArgumentThatBreaksTheContractIsRefusedBeforeTheCore() throws IOException, InterruptedException {
+        String body = "{\"role\":\"shop\",\"method\":\"sendText\",\"args\":[\"!c\",42]}";
+        java.net.http.HttpResponse<String> r;
+        try (java.net.http.HttpClient http = java.net.http.HttpClient.newBuilder().version(java.net.http.HttpClient.Version.HTTP_1_1).build()) {
+            r = http.send(java.net.http.HttpRequest.newBuilder(server.address().resolve("rpc"))
+                .header("Authorization", "Bearer " + server.token()).header(WireServer.CONTRACT, Contract.CURRENT.toString())
+                .POST(java.net.http.HttpRequest.BodyPublishers.ofString(body)).build(), java.net.http.HttpResponse.BodyHandlers.ofString());
+        }
+        assertTrue(r.body().contains("\"type\":\"contract\""), r.body());
+        assertTrue(r.body().contains("$.args[1]: expected string, got number"), r.body());
+        assertTrue(real.sent.isEmpty(), "the role never ran");
+    }
+
+    @Test
+    void inTestsAnAnswerThatBreaksTheContractFailsLoudly() {
+        assertTrue(ContractCheck.strict(), "surefire runs the checks strict");
+        RuntimeException e = assertThrows(RuntimeException.class, shop::broken);
+        assertTrue(String.valueOf(e.getMessage()).contains("$.value.id: expected string, got null"), String.valueOf(e.getMessage()));
+    }
+
+    @Test
+    void aWindowThatClosesWhileAJobIsPendingClosesAtOnce() throws IOException {
+        WireClient leaving = WireClient.connect(server.address(), server.token()); // NOPMD: CloseResource, its closing is what the test does
+        CompletableFuture<Integer> pending = leaving.role("shop", Shop.class).never();
+        leaving.close(); // hung for good while the core held the job's answer
+        assertThrows(ExecutionException.class, pending::get, "the job's answer will never come: it fails");
     }
 }

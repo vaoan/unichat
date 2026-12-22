@@ -1,6 +1,6 @@
 {
   "$schema" : "https://json-schema.org/draft/2020-12/schema",
-  "version" : "1.0",
+  "version" : "2.0",
   "roles" : {
     "ai" : {
       "enabled" : [ {
@@ -290,11 +290,8 @@
             "$ref" : "#/$defs/Message"
           },
           "x-name" : "chat"
-        }, {
-          "x-role" : "AiProgram",
-          "x-name" : "program"
         } ],
-        "types" : [ "java.lang.String", "java.util.List", "app.unichat.api.AiProgram" ],
+        "types" : [ "java.lang.String", "java.util.List" ],
         "result" : {
           "type" : "null"
         }
@@ -5697,6 +5694,7 @@
   },
   "examples" : {
     "Account" : {
+      "@type" : "app.unichat.model.Account",
       "id" : "text",
       "network" : "WHATSAPP",
       "label" : "text",
@@ -5706,28 +5704,33 @@
     "AccountStatus" : "CONNECTED",
     "ArchiveWaking.Step" : "SERVER",
     "ArchiveWaking.Waking" : {
+      "@type" : "app.unichat.service.ArchiveWaking$Waking",
       "step" : "SERVER",
       "done" : 0,
       "total" : 0,
       "server" : null
     },
     "BridgeAccess.DiscordGuild" : {
+      "@type" : "app.unichat.service.BridgeAccess$DiscordGuild",
       "id" : "text",
       "name" : "text",
       "bridged" : false
     },
     "BridgeSignIn.Account" : {
+      "@type" : "app.unichat.api.BridgeSignIn$Account",
       "id" : "text",
       "name" : null,
       "state" : null
     },
     "BridgeSignIn.CookieField" : {
+      "@type" : "app.unichat.api.BridgeSignIn$CookieField",
       "id" : "text",
       "required" : false,
       "sources" : [ ],
       "pattern" : null
     },
     "BridgeSignIn.CookieParams" : {
+      "@type" : "app.unichat.api.BridgeSignIn$CookieParams",
       "url" : "text",
       "userAgent" : null,
       "fields" : [ ],
@@ -5735,12 +5738,14 @@
       "waitForUrlPattern" : null
     },
     "BridgeSignIn.Display" : {
+      "@type" : "app.unichat.api.BridgeSignIn$Display",
       "type" : "text",
       "data" : null,
       "imageUrl" : null,
       "canCancel" : false
     },
     "BridgeSignIn.Field" : {
+      "@type" : "app.unichat.api.BridgeSignIn$Field",
       "type" : "text",
       "id" : "text",
       "name" : "text",
@@ -5751,16 +5756,19 @@
       "options" : [ ]
     },
     "BridgeSignIn.Flow" : {
+      "@type" : "app.unichat.api.BridgeSignIn$Flow",
       "id" : "text",
       "name" : "text",
       "description" : "text"
     },
     "BridgeSignIn.Source" : {
+      "@type" : "app.unichat.api.BridgeSignIn$Source",
       "type" : "text",
       "name" : "text",
       "cookieDomain" : null
     },
     "BridgeSignIn.Step" : {
+      "@type" : "app.unichat.api.BridgeSignIn$Step",
       "loginId" : "text",
       "type" : "text",
       "stepId" : "text",
@@ -5771,14 +5779,17 @@
       "userLoginId" : null
     },
     "BrowserSession" : {
+      "@type" : "app.unichat.api.BrowserSession",
       "browser" : "text",
       "profile" : "text",
       "cookies" : {
+        "@type" : "app.unichat.api.SessionCookies",
         "network" : "WHATSAPP",
         "values" : { }
       }
     },
     "Chat" : {
+      "@type" : "app.unichat.model.Chat",
       "id" : "text",
       "network" : "WHATSAPP",
       "accountId" : null,
@@ -5804,6 +5815,7 @@
       "topic" : null,
       "bridgeBot" : false,
       "features" : {
+        "@type" : "app.unichat.model.RoomFeatures",
         "unrestricted" : false,
         "edit" : 0,
         "editMaxAgeSec" : 0,
@@ -5827,20 +5839,24 @@
       "typing" : [ ]
     },
     "ChatService.ContactSupport" : {
+      "@type" : "app.unichat.service.ChatService$ContactSupport",
       "list" : false,
       "search" : false
     },
     "ChatService.GroupOffer" : {
+      "@type" : "app.unichat.service.ChatService$GroupOffer",
       "id" : "text",
       "name" : "text"
     },
     "CloudAccounts.Connected" : {
+      "@type" : "app.unichat.api.CloudAccounts$Connected",
       "service" : "PCLOUD",
       "user" : "text"
     },
     "CloudService" : "PCLOUD",
     "ConnectionState" : "CONNECTING",
     "Contact" : {
+      "@type" : "app.unichat.model.Contact",
       "id" : "text",
       "name" : "text",
       "identifiers" : [ ],
@@ -5848,12 +5864,14 @@
       "dmRoomId" : null
     },
     "CookieSpec" : {
+      "@type" : "app.unichat.api.CookieSpec",
       "network" : "WHATSAPP",
       "required" : [ ],
       "optional" : [ ],
       "domains" : [ ]
     },
     "CookieTxtResult" : {
+      "@type" : "app.unichat.api.CookieTxtResult",
       "kind" : "OK",
       "cookies" : null,
       "missing" : [ ],
@@ -5862,12 +5880,14 @@
     "CookieTxtResult.Kind" : "OK",
     "FixMode" : "OFF",
     "Folder" : {
+      "@type" : "app.unichat.service.Folder",
       "id" : "text",
       "name" : "text",
       "chatKeys" : [ ],
       "favorite" : false
     },
     "Gif" : {
+      "@type" : "app.unichat.model.Gif",
       "provider" : "text",
       "id" : "text",
       "title" : "text",
@@ -5878,12 +5898,15 @@
       "height" : 0
     },
     "GifProviderInfo" : {
+      "@type" : "app.unichat.api.GifProviderInfo",
       "id" : "text",
       "name" : "text",
       "keyUrl" : "text"
     },
     "KeptLine" : {
+      "@type" : "app.unichat.model.KeptLine",
       "text" : {
+        "@type" : "app.unichat.model.SavedText",
         "id" : "text",
         "chatId" : "text",
         "at" : "2026-12-21T12:00:00Z",
@@ -5897,13 +5920,16 @@
       "machine" : null
     },
     "LastLearned" : {
+      "@type" : "app.unichat.api.LastLearned",
       "when" : "2026-12-21T12:00:00Z",
       "changes" : {
+        "@type" : "app.unichat.api.StyleDiff",
         "added" : [ ],
         "removed" : [ ]
       }
     },
     "LinkMedia" : {
+      "@type" : "app.unichat.model.LinkMedia",
       "kind" : "VIDEO",
       "url" : "text",
       "mimeType" : null,
@@ -5911,6 +5937,7 @@
     },
     "LinkMedia.Kind" : "VIDEO",
     "LinkPreview" : {
+      "@type" : "app.unichat.model.LinkPreview",
       "url" : "text",
       "site" : "text",
       "title" : "text",
@@ -5922,6 +5949,7 @@
       "gif" : false
     },
     "MediaLibrary.Item" : {
+      "@type" : "app.unichat.model.MediaLibrary$Item",
       "kind" : "STICKER",
       "url" : "text",
       "mime" : null,
@@ -5931,11 +5959,13 @@
     },
     "MediaLibrary.Kind" : "STICKER",
     "Member" : {
+      "@type" : "app.unichat.model.Member",
       "id" : "text",
       "name" : null,
       "avatarUrl" : null
     },
     "Message" : {
+      "@type" : "app.unichat.model.Message",
       "id" : "text",
       "chatId" : "text",
       "senderId" : "text",
@@ -5969,16 +5999,22 @@
     "MessageType" : "TEXT",
     "Network" : "WHATSAPP",
     "OlderChats.Answer" : {
+      "@type" : "app.unichat.service.OlderChats$Answer$Loaded",
       "chats" : 0
     },
     "OlderChats.Answer.Loaded" : {
+      "@type" : "app.unichat.service.OlderChats$Answer$Loaded",
       "chats" : 0
     },
     "OlderChats.Answer.NotPossible" : {
+      "@type" : "app.unichat.service.OlderChats$Answer$NotPossible",
       "reason" : "text"
     },
-    "OlderChats.Answer.NothingMore" : { },
+    "OlderChats.Answer.NothingMore" : {
+      "@type" : "app.unichat.service.OlderChats$Answer$NothingMore"
+    },
     "OlderChats.Loading" : {
+      "@type" : "app.unichat.service.OlderChats$Loading",
       "network" : "WHATSAPP",
       "stage" : "RESTARTING",
       "newChats" : 0,
@@ -5987,6 +6023,7 @@
       "answers" : { }
     },
     "OlderChats.Plan" : {
+      "@type" : "app.unichat.service.OlderChats$Plan",
       "network" : "WHATSAPP",
       "chats" : 0,
       "restarts" : false,
@@ -5999,6 +6036,7 @@
     "Preferences.ReadReceipts" : "ALWAYS",
     "Preferences.Theme" : "SYSTEM",
     "Protection" : {
+      "@type" : "app.unichat.api.Protection",
       "phase" : "IDLE",
       "file" : null,
       "level" : null,
@@ -6011,10 +6049,12 @@
     "ProtectionLevel" : "LIGHT",
     "ReadyTone" : "CHIME",
     "Release" : {
+      "@type" : "app.unichat.api.Release",
       "version" : "text",
       "url" : "text"
     },
     "RoomFeatures" : {
+      "@type" : "app.unichat.model.RoomFeatures",
       "unrestricted" : false,
       "edit" : 0,
       "editMaxAgeSec" : 0,
@@ -6032,6 +6072,7 @@
     },
     "SaveKind" : "PHOTOS",
     "SavedText" : {
+      "@type" : "app.unichat.model.SavedText",
       "id" : "text",
       "chatId" : "text",
       "at" : "2026-12-21T12:00:00Z",
@@ -6044,6 +6085,7 @@
     },
     "Saving.Doing" : "LOOKING",
     "Saving.Exploring" : {
+      "@type" : "app.unichat.service.Saving$Exploring",
       "running" : false,
       "back" : null,
       "start" : false,
@@ -6053,6 +6095,7 @@
       "now" : null
     },
     "Saving.Now" : {
+      "@type" : "app.unichat.service.Saving$Now",
       "doing" : "LOOKING",
       "at" : null,
       "what" : null,
@@ -6060,10 +6103,12 @@
     },
     "SendAs" : "AS_IS",
     "SessionCookies" : {
+      "@type" : "app.unichat.api.SessionCookies",
       "network" : "WHATSAPP",
       "values" : { }
     },
     "SharedSession" : {
+      "@type" : "app.unichat.support.SharedSession",
       "bridge" : "text",
       "account" : "text",
       "at" : "2026-12-21T12:00:00Z",
@@ -6071,6 +6116,7 @@
       "fields" : { }
     },
     "SignInOutcome" : {
+      "@type" : "app.unichat.service.SignInOutcome",
       "network" : "WHATSAPP",
       "account" : "text",
       "state" : "SIGNING_IN",
@@ -6081,43 +6127,53 @@
     "SpeechEngine" : "WHISPER",
     "SpeechModel" : "BASE",
     "StickerPack" : {
+      "@type" : "app.unichat.model.StickerPack",
       "title" : "text",
       "url" : "text",
       "stickers" : [ ]
     },
     "StickerPack.Ref" : {
+      "@type" : "app.unichat.model.StickerPack$Ref",
       "title" : "text",
       "url" : "text"
     },
     "StyleCorrection" : {
+      "@type" : "app.unichat.api.StyleCorrection",
       "draft" : "text",
       "sent" : "text",
       "context" : null,
       "chatId" : null
     },
     "StyleDiff" : {
+      "@type" : "app.unichat.api.StyleDiff",
       "added" : [ ],
       "removed" : [ ]
     },
     "TextFormat" : "BOLD",
     "Transcript" : {
+      "@type" : "app.unichat.api.Transcript$Done",
       "text" : "text"
     },
     "Transcript.Done" : {
+      "@type" : "app.unichat.api.Transcript$Done",
       "text" : "text"
     },
     "Transcript.Failed" : {
+      "@type" : "app.unichat.api.Transcript$Failed",
       "error" : "text"
     },
     "Transcript.Working" : {
+      "@type" : "app.unichat.api.Transcript$Working",
       "what" : "text"
     },
     "UpdateCheck" : {
+      "@type" : "app.unichat.api.UpdateCheck",
       "outcome" : "UP_TO_DATE",
       "release" : null
     },
     "UpdateCheck.Outcome" : "UP_TO_DATE",
     "VoiceNote" : {
+      "@type" : "app.unichat.model.VoiceNote",
       "file" : "f1",
       "durationMs" : 0,
       "waveform" : [ ]

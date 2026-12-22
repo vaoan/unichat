@@ -171,7 +171,7 @@ class RolesNoneTest {
         assertEquals(List.of(), ai.voiceNotesToHear(List.of(), null));
         assertFalse(ai.hasGaps("x"));
         assertNull(ai.firstGap("x"));
-        ai.learn("c", List.of(), p -> null);
+        ai.learn("c", List.of());
         DraftTracker d = ai.drafts();
         d.drafted("c", "draft");
         d.forget("c");
