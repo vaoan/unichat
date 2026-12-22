@@ -1,6 +1,6 @@
 {
   "$schema" : "https://json-schema.org/draft/2020-12/schema",
-  "version" : "2.0",
+  "version" : "3.0",
   "roles" : {
     "ai" : {
       "enabled" : [ {
@@ -372,23 +372,6 @@
       } ]
     },
     "browserSignIn" : {
-      "chrome" : [ {
-        "params" : [ {
-          "$ref" : "#/$defs/Network",
-          "x-name" : "n"
-        }, {
-          "$ref" : "#/$defs/BridgeSignIn.CookieParams",
-          "x-name" : "params"
-        }, {
-          "type" : "string",
-          "x-handle" : true,
-          "x-name" : "chrome"
-        } ],
-        "types" : [ "app.unichat.model.Network", "app.unichat.api.BridgeSignIn$CookieParams", "java.nio.file.Path" ],
-        "result" : {
-          "x-role" : "BrowserSignIn.ChromeRun"
-        }
-      } ],
       "chromeFor" : [ {
         "params" : [ {
           "$ref" : "#/$defs/Network",
@@ -2018,14 +2001,6 @@
           "type" : [ "string", "null" ]
         }
       } ],
-      "cacheDir" : [ {
-        "params" : [ ],
-        "types" : [ ],
-        "result" : {
-          "type" : "string",
-          "x-handle" : true
-        }
-      } ],
       "checkUpdates" : [ {
         "params" : [ ],
         "types" : [ ],
@@ -2033,29 +2008,11 @@
           "type" : "boolean"
         }
       } ],
-      "clear" : [ {
-        "params" : [ {
-          "type" : "string",
-          "x-name" : "key"
-        } ],
-        "types" : [ "java.lang.String" ],
-        "result" : {
-          "type" : "null"
-        }
-      } ],
       "compactList" : [ {
         "params" : [ ],
         "types" : [ ],
         "result" : {
           "type" : "boolean"
-        }
-      } ],
-      "dir" : [ {
-        "params" : [ ],
-        "types" : [ ],
-        "result" : {
-          "type" : "string",
-          "x-handle" : true
         }
       } ],
       "discordMediaDays" : [ {
@@ -2105,80 +2062,6 @@
         "types" : [ ],
         "result" : {
           "type" : "boolean"
-        }
-      } ],
-      "getBool" : [ {
-        "params" : [ {
-          "type" : "string",
-          "x-name" : "key"
-        }, {
-          "type" : "boolean",
-          "x-name" : "def"
-        } ],
-        "types" : [ "java.lang.String", "boolean" ],
-        "result" : {
-          "type" : "boolean"
-        }
-      } ],
-      "getDouble" : [ {
-        "params" : [ {
-          "type" : "string",
-          "x-name" : "key"
-        }, {
-          "type" : "number",
-          "x-name" : "def"
-        } ],
-        "types" : [ "java.lang.String", "double" ],
-        "result" : {
-          "type" : "number"
-        }
-      } ],
-      "getEnum" : [ {
-        "params" : [ {
-          "type" : "string",
-          "x-name" : "key"
-        }, {
-          "x-name" : "def"
-        } ],
-        "types" : [ "java.lang.String", "java.lang.Enum" ],
-        "result" : { }
-      } ],
-      "getInt" : [ {
-        "params" : [ {
-          "type" : "string",
-          "x-name" : "key"
-        }, {
-          "type" : "integer",
-          "x-name" : "def"
-        }, {
-          "type" : "integer",
-          "x-name" : "min"
-        } ],
-        "types" : [ "java.lang.String", "int", "int" ],
-        "result" : {
-          "type" : "integer"
-        }
-      } ],
-      "getString" : [ {
-        "params" : [ {
-          "type" : "string",
-          "x-name" : "key"
-        } ],
-        "types" : [ "java.lang.String" ],
-        "result" : {
-          "type" : [ "string", "null" ]
-        }
-      }, {
-        "params" : [ {
-          "type" : "string",
-          "x-name" : "key"
-        }, {
-          "type" : "string",
-          "x-name" : "def"
-        } ],
-        "types" : [ "java.lang.String", "java.lang.String" ],
-        "result" : {
-          "type" : "string"
         }
       } ],
       "globalShortcut" : [ {
@@ -2317,19 +2200,6 @@
           "type" : "boolean"
         }
       } ],
-      "set" : [ {
-        "params" : [ {
-          "type" : "string",
-          "x-name" : "key"
-        }, {
-          "type" : [ "string", "null" ],
-          "x-name" : "value"
-        } ],
-        "types" : [ "java.lang.String", "java.lang.String" ],
-        "result" : {
-          "type" : "null"
-        }
-      } ],
       "setAccent" : [ {
         "params" : [ {
           "type" : "string",
@@ -2359,19 +2229,6 @@
           "x-name" : "v"
         } ],
         "types" : [ "boolean" ],
-        "result" : {
-          "type" : "null"
-        }
-      } ],
-      "setBool" : [ {
-        "params" : [ {
-          "type" : "string",
-          "x-name" : "key"
-        }, {
-          "type" : "boolean",
-          "x-name" : "value"
-        } ],
-        "types" : [ "java.lang.String", "boolean" ],
         "result" : {
           "type" : "null"
         }
@@ -3594,25 +3451,6 @@
             "$ref" : "#/$defs/SignInOutcome"
           },
           "x-job" : true
-        }
-      } ]
-    },
-    "BrowserSignIn.ChromeRun" : {
-      "cancel" : [ {
-        "params" : [ ],
-        "types" : [ ],
-        "result" : {
-          "type" : "null"
-        }
-      } ],
-      "run" : [ {
-        "params" : [ ],
-        "types" : [ ],
-        "result" : {
-          "type" : [ "object", "null" ],
-          "additionalProperties" : {
-            "type" : "string"
-          }
         }
       } ]
     },

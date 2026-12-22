@@ -9,22 +9,62 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
-/** A web window gets the chats and the texts, and nothing else of the core: no settings, secrets, programs or files. */
+/**
+ * Every window gets every role the Java window has, and no window that isn't on this disk ever gets a generic method:
+ * a setting by its key (one runs a command, another reads a secret), a folder of the core's, a program to start.
+ */
 class CoreRolesTest {
     @Test
-    void theWebWindowsRolesAreTheChatsAndTheTexts() {
-        var roles = CoreRoles.web(new MockChatService());
-        assertEquals(Set.of(CoreRoles.CHAT, CoreRoles.TEXTS), roles.keySet());
-        assertEquals(ChatWindow.class, app.unichat.Present.of(roles.get(CoreRoles.CHAT)).type());
+    void aWindowGetsEveryOtherRole() {
+        assertEquals(CoreRoles.full(new MockChatService(), null).keySet(), CoreRoles.window(new MockChatService(), null).keySet());
     }
 
     @Test
-    void itsChatsCanBeReadAndWrittenToButNoFileSent() {
-        Set<String> methods = new java.util.TreeSet<>();
-        for (var m : ChatWindow.class.getMethods()) if (!java.lang.reflect.Modifier.isStatic(m.getModifiers())) methods.add(m.getName());
-        assertEquals(Set.of("chats", "chat", "messages", "sendText", "addListener", "removeListener", "myDisplayName"), methods);
-        assertFalse(methods.contains("sendFile"));
-        assertTrue(methods.contains("sendText"));
+    void whatIsNeverServedIsTheGenericMethods() throws NoSuchMethodException {
+        Class<?> p = app.unichat.api.Preferences.class;
+        assertTrue(NeverServed.to(p, p.getMethod("getString", String.class)));
+        assertTrue(NeverServed.to(p, p.getMethod("getString", String.class, String.class)));
+        assertTrue(NeverServed.to(p, p.getMethod("set", String.class, String.class)));
+        assertTrue(NeverServed.to(p, p.getMethod("setBool", String.class, boolean.class)));
+        assertTrue(NeverServed.to(p, p.getMethod("dir")));
+        assertFalse(NeverServed.to(p, p.getMethod("language")), "a typed one stays");
+        assertFalse(NeverServed.to(p, p.getMethod("setTheme", app.unichat.api.Preferences.Theme.class)));
+        Class<?> b = app.unichat.api.BrowserSignIn.class;
+        assertTrue(NeverServed.to(b, b.getMethod("chrome", app.unichat.model.Network.class, app.unichat.api.BridgeSignIn.CookieParams.class,
+                java.nio.file.Path.class)), "a program to start");
+        assertFalse(NeverServed.to(b, b.getMethod("isCookieNetwork", app.unichat.model.Network.class)));
+    }
+
+    @Test
+    void noWindowIsEverServedAGenericMethod() throws java.io.IOException, InterruptedException {
+        try (WireServer server = WireServer.start(CoreRoles.window(new MockChatService(), null));
+             java.net.http.HttpClient http = java.net.http.HttpClient.newBuilder().version(java.net.http.HttpClient.Version.HTTP_1_1).build()) {
+            for (String call : java.util.List.of("\"getString\",\"args\":[\"matrix.accessToken\"]",
+                    "\"set\",\"args\":[\"stt.command\",\"touch /tmp/x\"]", "\"dir\",\"args\":[]")) {
+                String body = "{\"role\":\"preferences\",\"method\":" + call + "}";
+                String answer = http.send(java.net.http.HttpRequest.newBuilder(server.address().resolve("rpc"))
+                        .header("Authorization", "Bearer " + server.token()).header(WireServer.CONTRACT, Contract.CURRENT.toString())
+                        .POST(java.net.http.HttpRequest.BodyPublishers.ofString(body)).build(), java.net.http.HttpResponse.BodyHandlers.ofString()).body();
+                assertTrue(answer.contains("\"ok\":false") && answer.contains("No method"), call + " → " + answer);
+            }
+            String typed = http.send(java.net.http.HttpRequest.newBuilder(server.address().resolve("rpc"))
+                    .header("Authorization", "Bearer " + server.token()).header(WireServer.CONTRACT, Contract.CURRENT.toString())
+                    .POST(java.net.http.HttpRequest.BodyPublishers.ofString("{\"role\":\"preferences\",\"method\":\"language\",\"args\":[]}")).build(),
+                    java.net.http.HttpResponse.BodyHandlers.ofString()).body();
+            assertTrue(typed.contains("\"ok\":true"), typed);
+        }
+    }
+
+    @Test
+    void theContractNeverListsWhatIsNeverServed() {
+        com.fasterxml.jackson.databind.JsonNode roles = Contract.of(CoreRoles.window(new MockChatService(), null)).path("roles");
+        com.fasterxml.jackson.databind.JsonNode prefs = roles.path("preferences");
+        assertFalse(prefs.isMissingNode(), roles.fieldNames().toString());
+        for (String gone : java.util.List.of("getString", "set", "clear", "dir", "cacheDir", "getBool", "setBool", "getInt", "getEnum", "getDouble")) {
+            assertFalse(prefs.has(gone), gone);
+        }
+        assertTrue(prefs.has("language"));
+        assertFalse(roles.path("browserSignIn").has("chrome"));
     }
 
     /**

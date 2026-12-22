@@ -11,7 +11,7 @@ import java.util.function.Consumer;
 
 /**
  * Another window on the same core, asked for with {@code --web-front}: a page in the browser that speaks the protocol
- * ({@code app.unichat.wire}) and sees only the chats ({@link CoreRoles#web}). Its address carries a one-time code after
+ * ({@code app.unichat.wire}) and gets every role a window gets ({@link CoreRoles#window}). Its address carries a one-time code after
  * {@code #}, never the token: the page trades it for the token once, so an address the browser or the system keeps
  * lets nobody in.
  */
@@ -33,7 +33,7 @@ final class WebFront {
     static @Nullable WireServer openIfAsked(ChatService svc, Consumer<String> browser) {
         if (!Boolean.getBoolean(FLAG)) return null;
         try {
-            WireServer s = WireServer.start(CoreRoles.web(svc));
+            WireServer s = WireServer.start(CoreRoles.window(svc, null));
             s.page("/", PAGE);
             System.out.println("The web window is at " + s.address()); // not its token
             browser.accept(s.address() + "#" + s.oneTimeCode(CODE_VALID));

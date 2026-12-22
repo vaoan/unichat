@@ -27,7 +27,7 @@ import java.util.TreeMap;
  */
 public final class Contract {
     /** Raise the major for a change that breaks windows ({@link #breaking}); the minor for one that only adds. */
-    public static final Version CURRENT = new Version(2, 0);
+    public static final Version CURRENT = new Version(3, 0);
     /** Where the contract is committed (and read from the class path at run time). */
     public static final String FILE = "src/main/resources/app/unichat/wire/contract.json";
     /** Where the web window's generated module is committed. */
@@ -83,6 +83,7 @@ public final class Contract {
         List<Method> all = new ArrayList<>();
         for (Method m : type.getMethods()) {
             if (Modifier.isStatic(m.getModifiers()) || m.getDeclaringClass() == Object.class || m.isSynthetic()) continue;
+            if (NeverServed.to(type, m)) continue; // a window built from the contract never even sees it
             all.add(m);
         }
         all.sort(Comparator.comparing(Method::getName).thenComparingInt(Method::getParameterCount)

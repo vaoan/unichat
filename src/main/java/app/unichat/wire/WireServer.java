@@ -261,6 +261,9 @@ public final class WireServer implements AutoCloseable {
         String name = call.path("method").asText();
         JsonNode args = call.path("args");
         Method m = WireMethods.find(role.type(), name, args.size(), call.path("types"));
+        if (names != null && NeverServed.to(role.type(), m)) { // as if it weren't there
+            throw new IllegalArgumentException("No method " + name + " with " + args.size() + " values in " + role.type().getSimpleName());
+        }
         ContractCheck.arguments(m, args); // a stranger's input: checked always, before anything is made of it
         Type[] params = m.getGenericParameterTypes();
         @Nullable Object[] values = new Object[params.length];

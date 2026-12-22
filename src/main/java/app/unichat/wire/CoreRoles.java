@@ -12,10 +12,9 @@ import java.util.LinkedHashMap;
 import java.util.Map;
 
 /**
- * What the core serves to a window on the wire, by name: least of all. A web window gets the chats as
- * {@link ChatWindow} ({@code "chat"}) and the texts in the person's language ({@code "texts"}); never the settings, the
- * sign-ins, the keys or the files, since a token that leaks must give no more than the chats. The app's own window
- * gets {@link #full}: everything it reaches today, its token kept where only the person can read it.
+ * What the core serves to a window on the wire, by name. Every window gets every role ({@link #window}): a window can do
+ * all Unichat does. What none that isn't on this disk is served is the generic methods ({@link NeverServed}): a
+ * setting by its key, a program to start; and a file it names is only ever one of its handles ({@link FileHandles}).
  */
 public final class CoreRoles {
     /** The chats. */
@@ -29,12 +28,9 @@ public final class CoreRoles {
 
     private CoreRoles() {}
 
-    /** A web window's roles for the session {@code svc}. */
-    public static Map<String, WireServer.Role> web(ChatService svc) {
-        Map<String, WireServer.Role> roles = new LinkedHashMap<>();
-        roles.put(CHAT, new WireServer.Role(ChatWindow.class, ChatWindow.of(svc)));
-        roles.put(TEXTS, new WireServer.Role(Texts.class, Texts.CORE));
-        return roles;
+    /** Any window's roles for the session {@code svc}: the same as {@link #full}, less what is never served. */
+    public static Map<String, WireServer.Role> window(ChatService svc, app.unichat.service.@org.jspecify.annotations.Nullable Session session) {
+        return full(svc, session);
     }
 
     /**

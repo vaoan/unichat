@@ -47,7 +47,7 @@ class WebFrontUiTest {
     @BeforeEach
     void start() throws Exception {
         svc.start();
-        core = WireServer.start(CoreRoles.web(svc));
+        core = WireServer.start(CoreRoles.window(svc, null));
         core.page("/", "app/unichat/wire/web");
         String page = core.address() + "#" + core.oneTimeCode(java.time.Duration.ofMinutes(1));
         web = FxWait.fx(() -> {

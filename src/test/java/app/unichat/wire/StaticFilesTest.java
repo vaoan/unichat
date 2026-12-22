@@ -20,7 +20,7 @@ class StaticFilesTest {
     }
 
     private static WireServer served() throws java.io.IOException {
-        WireServer s = WireServer.start(CoreRoles.web(new MockChatService()));
+        WireServer s = WireServer.start(CoreRoles.window(new MockChatService(), null));
         s.page("/", "app/unichat/wire/web");
         return s;
     }
