@@ -11,6 +11,7 @@ import app.unichat.support.Errors;
 import app.unichat.support.I18n;
 import app.unichat.support.Os;
 import app.unichat.model.Network;
+import app.unichat.support.DevTools;
 import app.unichat.support.Folders;
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
@@ -23,7 +24,6 @@ import java.net.ServerSocket;
 import java.net.URI;
 import java.net.http.HttpClient;
 import java.net.http.HttpResponse;
-import java.net.http.WebSocket;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.time.Duration;
@@ -31,12 +31,8 @@ import java.util.ArrayList;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
-import java.util.concurrent.CompletableFuture;
-import java.util.concurrent.CompletionStage;
 import java.util.concurrent.CountDownLatch;
-import java.util.concurrent.ExecutionException;
 import java.util.concurrent.TimeUnit;
-import java.util.concurrent.TimeoutException;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 import org.jspecify.annotations.Nullable;
@@ -108,7 +104,7 @@ public final class ChromeLogin implements BrowserSignIn.ChromeRun {
     }
 
     @SuppressFBWarnings(value = "DMI_HARDCODED_ABSOLUTE_FILENAME", justification = "where Chrome, Edge and Brave install on a Mac, looked in to find the person's browser")
-    private static List<Path> candidates() {
+    static List<Path> candidates() {
         List<Path> out = new ArrayList<>();
         if (Os.windows()) {
             for (String env : List.of("ProgramFiles", "ProgramFiles(x86)", "LOCALAPPDATA")) {
@@ -118,10 +114,14 @@ public final class ChromeLogin implements BrowserSignIn.ChromeRun {
                 out.add(Path.of(base, "Microsoft", "Edge", "Application", "msedge.exe"));
                 out.add(Path.of(base, "BraveSoftware", "Brave-Browser", "Application", "brave.exe"));
             }
-        } else {
+        } else if (Os.mac()) {
             out.add(Path.of("/Applications/Google Chrome.app/Contents/MacOS/Google Chrome"));
             out.add(Path.of("/Applications/Microsoft Edge.app/Contents/MacOS/Microsoft Edge"));
             out.add(Path.of("/Applications/Brave Browser.app/Contents/MacOS/Brave Browser"));
+        } else {
+            for (String name : List.of("google-chrome", "google-chrome-stable", "chromium", "chromium-browser", "microsoft-edge", "brave-browser")) {
+                out.add(Path.of("/usr/bin", name));
+            }
         }
         return out;
     }
@@ -245,11 +245,11 @@ public final class ChromeLogin implements BrowserSignIn.ChromeRun {
             if (socket == null) pause(Duration.ofMillis(100));
         }
         if (socket == null) throw new IOException(I18n.t("login.chrome.noStart"));
-        DevTools tab = new DevTools(http, socket); // NOPMD: CloseResource, kept as siteTab; run() closes it
+        DevTools tab = connect(socket); // NOPMD: CloseResource, kept as siteTab; run() closes it
         siteTab = tab;
         String agent = BridgeCookies.identity(network, params);
-        if (agent != null) tab.call(identity(agent));
-        tab.call(JSON.createObjectNode().put("id", 2).put("method", "Page.navigate")
+        if (agent != null) { var _ = ask(tab, identity(agent)); }
+        var _ = ask(tab, JSON.createObjectNode().put("id", 2).put("method", "Page.navigate")
                 .set("params", JSON.createObjectNode().put("url", params.url())).toString());
     }
 
@@ -346,56 +346,26 @@ public final class ChromeLogin implements BrowserSignIn.ChromeRun {
 
     /** One request to the browser over its debugging socket, connected only for this. */
     private String send(int port, String message) throws IOException, InterruptedException {
-        try (DevTools browser = new DevTools(http, JSON.readTree(get(port, "/json/version")).path("webSocketDebuggerUrl").asText())) {
-            return browser.call(message);
+        try (DevTools browser = connect(JSON.readTree(get(port, "/json/version")).path("webSocketDebuggerUrl").asText())) {
+            return ask(browser, message);
         }
     }
 
-    /** A debugging connection, one request at a time: no events are asked for, so all that arrives is the answer. */
-    private static final class DevTools implements WebSocket.Listener, AutoCloseable {
-        private final StringBuilder text = new StringBuilder(); // NOPMD: AvoidStringBufferField, one message's parts, emptied once it is whole
-        private final WebSocket socket;
-        private volatile CompletableFuture<String> answer = new CompletableFuture<>();
-
-        DevTools(HttpClient http, String url) throws IOException, InterruptedException {
-            try {
-                socket = http.newWebSocketBuilder().buildAsync(URI.create(url), this).get(5, TimeUnit.SECONDS);
-            } catch (ExecutionException | TimeoutException e) {
-                throw failure("login.chrome.noConnect", e);
-            }
+    /** A debugging connection, or a failure said in the person's words. */
+    private DevTools connect(String url) throws IOException, InterruptedException {
+        try {
+            return DevTools.connect(http, url);
+        } catch (DevTools.Unreachable e) {
+            throw failure("login.chrome.noConnect", e);
         }
+    }
 
-        String call(String message) throws IOException, InterruptedException {
-            answer = new CompletableFuture<>();
-            var _ = socket.sendText(message, true);
-            try {
-                return answer.get(10, TimeUnit.SECONDS);
-            } catch (ExecutionException | TimeoutException e) {
-                throw failure("login.chrome.noAnswer", e);
-            }
-        }
-
-        @Override public @Nullable CompletionStage<?> onText(WebSocket w, CharSequence data, boolean last) {
-            text.append(data);
-            if (last) {
-                answer.complete(text.toString());
-                text.setLength(0);
-            }
-            w.request(1);
-            return null;
-        }
-
-        @Override public @Nullable CompletionStage<?> onClose(WebSocket w, int code, String reason) {
-            answer.completeExceptionally(new IOException("closed"));
-            return null;
-        }
-
-        @Override public void onError(WebSocket w, Throwable e) {
-            answer.completeExceptionally(e);
-        }
-
-        @Override public void close() {
-            socket.abort();
+    /** One request and its answer within 10 seconds, or a failure said in the person's words. */
+    private static String ask(DevTools to, String message) throws IOException, InterruptedException {
+        try {
+            return to.call(message, Duration.ofSeconds(10));
+        } catch (DevTools.Silent e) {
+            throw failure("login.chrome.noAnswer", e);
         }
     }
 

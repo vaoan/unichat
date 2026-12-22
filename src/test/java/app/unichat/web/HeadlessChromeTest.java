@@ -1,0 +1,122 @@
+package app.unichat.web;
+
+import com.sun.net.httpserver.HttpServer;
+import java.io.IOException;
+import java.net.InetAddress;
+import java.net.InetSocketAddress;
+import java.net.URI;
+import java.nio.charset.StandardCharsets;
+import java.nio.file.Files;
+import java.nio.file.Path;
+import java.util.List;
+import java.util.Map;
+import org.junit.jupiter.api.AfterEach;
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.condition.EnabledIfSystemProperty;
+import org.junit.jupiter.api.io.TempDir;
+
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertThrows;
+import static org.junit.jupiter.api.Assertions.assertTrue;
+
+/** The web window's tests drive a Chrome of their own, headless: pages, modules, input, permissions, files, its end. */
+@EnabledIfSystemProperty(named = "unichat.uiTests", matches = "true")
+class HeadlessChromeTest {
+    private static final Map<String, String> FILES = Map.of(
+            "/index.html", """
+                    <!doctype html><html><body>
+                    <h1 id="title">Hello</h1>
+                    <button id="b" onclick="document.body.dataset.clicked = 'yes'">Press</button>
+                    <input id="t" onkeydown="if (event.key === 'Enter') document.body.dataset.sent = this.value">
+                    <input id="f" type="file" multiple onchange="document.body.dataset.chosen = [...this.files].map(f => f.name).join(',')">
+                    <div id="drop" style="width:200px;height:200px" ondragover="event.preventDefault()"
+                         ondrop="event.preventDefault(); document.body.dataset.dropped = [...event.dataTransfer.files].map(f => f.name).join(',')">drop</div>
+                    <script type="module" src="a.js"></script>
+                    </body></html>""",
+            "/a.js", "import { word } from './b.js'; document.body.dataset.module = word;",
+            "/b.js", "export const word = 'imported';");
+
+    @SuppressWarnings("NullAway.Init") // serve() sets it before every test
+    private HttpServer server;
+    private URI page = URI.create("about:blank");
+    @TempDir Path dir;
+
+    @BeforeEach
+    void serve() throws IOException {
+        server = HttpServer.create(new InetSocketAddress(InetAddress.getLoopbackAddress(), 0), 0);
+        server.createContext("/", x -> {
+            String body = FILES.get(x.getRequestURI().getPath());
+            byte[] bytes = (body == null ? "" : body).getBytes(StandardCharsets.UTF_8);
+            x.getResponseHeaders().set("Content-Type", x.getRequestURI().getPath().endsWith(".js") ? "text/javascript" : "text/html");
+            x.sendResponseHeaders(body == null ? 404 : 200, bytes.length == 0 ? -1 : bytes.length);
+            try (var out = x.getResponseBody()) {
+                out.write(bytes);
+            }
+        });
+        server.start();
+        page = URI.create("http://127.0.0.1:" + server.getAddress().getPort() + "/index.html");
+    }
+
+    @AfterEach
+    void stop() {
+        server.stop(0);
+    }
+
+    @Test
+    void itLoadsAPageAndReadsIt() throws Exception {
+        try (HeadlessChrome chrome = HeadlessChrome.start(); WebPage p = chrome.page()) {
+            p.open(page);
+            assertEquals("Hello", p.text("#title"));
+            p.click("#b");
+            p.waitFor("document.body.dataset.clicked === 'yes'");
+            p.type("#t", "hola");
+            p.key("Enter");
+            p.waitFor("document.body.dataset.sent === 'hola'");
+            assertThrows(IOException.class, () -> p.waitFor("missing.thing"), "a condition that throws ends the wait");
+        }
+    }
+
+    @Test
+    void modulesLoad() throws Exception {
+        try (HeadlessChrome chrome = HeadlessChrome.start(); WebPage p = chrome.page()) {
+            p.open(page);
+            p.waitFor("document.body.dataset.module === 'imported'");
+        }
+    }
+
+    @Test
+    void notificationsCanBeGranted() throws Exception {
+        try (HeadlessChrome chrome = HeadlessChrome.start(); WebPage p = chrome.page()) {
+            p.open(page);
+            p.grant("notifications");
+            assertEquals("granted", p.eval("Notification.permission"));
+        }
+    }
+
+    @Test
+    void filesCanBeDroppedAndChosen() throws Exception {
+        Path a = Files.writeString(dir.resolve("a.txt"), "a");
+        Path b = Files.writeString(dir.resolve("b.txt"), "b");
+        try (HeadlessChrome chrome = HeadlessChrome.start(); WebPage p = chrome.page()) {
+            p.open(page);
+            p.setFiles("#f", List.of(a, b));
+            p.waitFor("document.body.dataset.chosen === 'a.txt,b.txt'");
+            p.dropFiles("#drop", List.of(b));
+            p.waitFor("document.body.dataset.dropped === 'b.txt'");
+        }
+    }
+
+    @Test
+    void itEndsWithNothingLeftRunning() throws Exception {
+        HeadlessChrome chrome = HeadlessChrome.start(); // NOPMD: CloseResource, closing it is what this test checks
+        ProcessHandle main = chrome.handle();
+        List<ProcessHandle> all = main.descendants().toList();
+        assertFalse(all.isEmpty(), "Chrome starts helpers of its own");
+        chrome.close();
+        assertFalse(main.isAlive());
+        assertTrue(all.stream().noneMatch(ProcessHandle::isAlive), "and they end with it");
+        assertFalse(Files.exists(chrome.profile()), "its profile goes too");
+    }
+}

@@ -153,6 +153,15 @@ class ChromeLoginTest {
         assertNull(waiting(Duration.ofDays(1)).waitForLogin(() -> ChromeLogin.CLOSED));
     }
 
+    /** On Linux (CI's computers among them) Chrome and the browsers built on it are looked for where packages put them. */
+    @Test
+    @SuppressFBWarnings(value = "DMI_HARDCODED_ABSOLUTE_FILENAME", justification = "the places Linux packages put Chrome, as the code looks there")
+    void onLinuxChromeIsLookedForWherePackagesPutIt() {
+        org.junit.jupiter.api.Assumptions.assumeFalse(app.unichat.support.Os.mac() || app.unichat.support.Os.windows(), "Linux only");
+        assertTrue(ChromeLogin.candidates().contains(Path.of("/usr/bin/google-chrome")), ChromeLogin.candidates().toString());
+        assertTrue(ChromeLogin.candidates().contains(Path.of("/usr/bin/chromium")), ChromeLogin.candidates().toString());
+    }
+
     /** With the real browser, off screen: nothing of the person's is touched. */
     @Test
     @EnabledIfSystemProperty(named = "unichat.chromeTests", matches = "true")

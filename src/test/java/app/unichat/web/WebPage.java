@@ -1,0 +1,155 @@
+package app.unichat.web;
+
+import app.unichat.support.DevTools;
+import com.fasterxml.jackson.databind.JsonNode;
+import com.fasterxml.jackson.databind.node.ArrayNode;
+import com.fasterxml.jackson.databind.node.ObjectNode;
+import java.io.IOException;
+import java.net.URI;
+import java.net.http.HttpClient;
+import java.nio.file.Path;
+import java.util.List;
+import java.util.Map;
+import java.util.concurrent.atomic.AtomicInteger;
+import org.jspecify.annotations.Nullable;
+
+/**
+ * A test's view of one tab of {@link HeadlessChrome}: it opens pages, runs script, and acts as a person would (the
+ * mouse, the keyboard, files dropped or chosen) through the browser's own input, not the page's script.
+ */
+public final class WebPage implements AutoCloseable {
+    /** Keys by name, with what the browser needs to act on them. */
+    private static final Map<String, Integer> KEY_CODES = Map.of("Enter", 13, "Escape", 27, "Tab", 9, "Backspace", 8,
+            "ArrowUp", 38, "ArrowDown", 40, "ArrowLeft", 37, "ArrowRight", 39);
+
+    private final DevTools tab;
+    private final DevTools browser;
+    private final AtomicInteger ids = new AtomicInteger();
+
+    WebPage(HttpClient http, String tabSocket, String browserSocket) throws IOException, InterruptedException {
+        tab = DevTools.connect(http, tabSocket);
+        browser = DevTools.connect(http, browserSocket);
+        var _ = call(tab, "Runtime.enable", obj()); // its events arrive between the answers, and are passed over
+    }
+
+    private static ObjectNode obj() { return HeadlessChrome.JSON.createObjectNode(); }
+
+    private JsonNode call(DevTools to, String method, ObjectNode params) throws IOException, InterruptedException {
+        ObjectNode m = obj().put("id", ids.incrementAndGet()).put("method", method);
+        m.set("params", params);
+        JsonNode answer = HeadlessChrome.JSON.readTree(to.call(m.toString()));
+        if (answer.has("error")) throw new IOException(method + ": " + answer.path("error"));
+        return answer.path("result");
+    }
+
+    /** Opens {@code address} and gives back once it has loaded. */
+    public void open(URI address) throws IOException, InterruptedException {
+        var _ = call(tab, "Page.navigate", obj().put("url", address.toString()));
+        waitFor("document.readyState === 'complete' && location.href === " + quote(address.toString()));
+    }
+
+    /** What {@code js} comes to (awaited if a promise), as text; null for null or undefined. */
+    public @Nullable String eval(String js) throws IOException, InterruptedException {
+        JsonNode r = call(tab, "Runtime.evaluate", obj().put("expression", js).put("returnByValue", true).put("awaitPromise", true));
+        if (r.has("exceptionDetails")) throw new IOException("The page threw: " + r.path("exceptionDetails").path("exception").path("description").asText(r.path("exceptionDetails").toString()));
+        JsonNode v = r.path("result").path("value");
+        return v.isMissingNode() || v.isNull() ? null : v.isTextual() ? v.asText() : v.toString();
+    }
+
+    /** The text of the first element {@code selector} finds; null when none does. */
+    public @Nullable String text(String selector) throws IOException, InterruptedException {
+        return eval("document.querySelector(" + quote(selector) + ")?.textContent ?? null");
+    }
+
+    /** Waits, in the page, until {@code condition} holds; a condition that throws ends the wait with what it threw. */
+    public void waitFor(String condition) throws IOException, InterruptedException {
+        var _ = eval("new Promise((done, failed) => { const look = () => { try { if (" + condition
+                + ") done(true); else setTimeout(look, 20); } catch (e) { failed(e); } }; look(); })");
+    }
+
+    /** Clicks the middle of the first element {@code selector} finds, with the mouse. */
+    public void click(String selector) throws IOException, InterruptedException {
+        double[] at = middle(selector);
+        for (String type : List.of("mousePressed", "mouseReleased")) {
+            var _ = call(tab, "Input.dispatchMouseEvent", obj().put("type", type).put("x", at[0]).put("y", at[1])
+                    .put("button", "left").put("clickCount", 1));
+        }
+    }
+
+    /** Puts the keyboard in the first element {@code selector} finds and types {@code text} there. */
+    public void type(String selector, String text) throws IOException, InterruptedException {
+        var _ = eval(element(selector) + ".focus()");
+        var _ = call(tab, "Input.insertText", obj().put("text", text));
+    }
+
+    /** Presses and lets go of {@code key} ("Enter", "Escape", "Tab", an arrow, or one character). */
+    public void key(String key) throws IOException, InterruptedException {
+        Integer code = KEY_CODES.get(key);
+        for (String type : List.of("keyDown", "keyUp")) {
+            ObjectNode e = obj().put("type", type).put("key", key);
+            if (code != null) e.put("windowsVirtualKeyCode", code).put("code", key);
+            if (type.equals("keyDown") && ("Enter".equals(key) || key.length() == 1)) e.put("text", "Enter".equals(key) ? "\r" : key);
+            var _ = call(tab, "Input.dispatchKeyEvent", e);
+        }
+    }
+
+    /** Lets the page use {@code permission} ("notifications", "clipboardReadWrite", …) without asking. */
+    public void grant(String permission) throws IOException, InterruptedException {
+        ObjectNode p = obj().put("origin", Answered.text(eval("location.origin")));
+        p.putArray("permissions").add(permission);
+        var _ = call(browser, "Browser.grantPermissions", p);
+    }
+
+    /** Drops {@code files} on the first element {@code selector} finds, as from the desktop. */
+    public void dropFiles(String selector, List<Path> files) throws IOException, InterruptedException {
+        double[] at = middle(selector);
+        for (String type : List.of("dragEnter", "dragOver", "drop")) {
+            ObjectNode data = obj().put("dragOperationsMask", 1);
+            data.putArray("items");
+            ArrayNode names = data.putArray("files");
+            files.forEach(f -> names.add(f.toAbsolutePath().toString()));
+            ObjectNode e = obj().put("type", type).put("x", at[0]).put("y", at[1]);
+            e.set("data", data);
+            var _ = call(tab, "Input.dispatchDragEvent", e);
+        }
+    }
+
+    /** Chooses {@code files} in the file input {@code selector} finds, as its dialog would. */
+    public void setFiles(String selector, List<Path> files) throws IOException, InterruptedException {
+        JsonNode r = call(tab, "Runtime.evaluate", obj().put("expression", element(selector)));
+        ObjectNode p = obj().put("objectId", r.path("result").path("objectId").asText());
+        ArrayNode names = p.putArray("files");
+        files.forEach(f -> names.add(f.toAbsolutePath().toString()));
+        var _ = call(tab, "DOM.setFileInputFiles", p); // the browser fires the input's change itself
+    }
+
+    private double[] middle(String selector) throws IOException, InterruptedException {
+        JsonNode box = HeadlessChrome.JSON.readTree(Answered.text(eval("JSON.stringify((() => { const r = " + element(selector)
+                + ".getBoundingClientRect(); return [r.x + r.width / 2, r.y + r.height / 2]; })())")));
+        return new double[] {box.get(0).asDouble(), box.get(1).asDouble()};
+    }
+
+    /** The element, or a throw that names the selector (so a wait or a click says what was missing). */
+    private static String element(String selector) {
+        return "(document.querySelector(" + quote(selector) + ") ?? (() => { throw new Error('nothing matches ' + "
+                + quote(selector) + "); })())";
+    }
+
+    static String quote(String text) {
+        return HeadlessChrome.JSON.getNodeFactory().textNode(text).toString();
+    }
+
+    @Override
+    public void close() {
+        tab.close();
+        browser.close();
+    }
+
+    /** What a page answered that must be there. */
+    private static final class Answered {
+        static String text(@Nullable String s) throws IOException {
+            if (s == null) throw new IOException("The page answered nothing");
+            return s;
+        }
+    }
+}
