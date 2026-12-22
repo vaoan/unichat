@@ -8,7 +8,7 @@ import app.unichat.model.Message;
 import app.unichat.service.MockChatService;
 import app.unichat.support.I18n;
 import app.unichat.ui.chats.ChatFilter;
-import app.unichat.ui.desktop.Notifier;
+import app.unichat.desk.Tray;
 import app.unichat.ui.media.ImageCache;
 import edu.umd.cs.findbugs.annotations.SuppressFBWarnings;
 import javafx.application.Platform;
@@ -55,7 +55,7 @@ class AwayReleaseUiTest {
     @SuppressWarnings("NullAway.Init") // open() sets it first, in every test
     private MockChatService svc;
     @SuppressWarnings("NullAway.Init") // open() sets it first, in every test
-    private Notifier notifier;
+    private Tray notifier;
     @SuppressWarnings("NullAway.Init") // open() sets it first, in every test
     private Scene scene;
     @SuppressWarnings("NullAway.Init") // open() sets it first, in every test
@@ -104,7 +104,7 @@ class AwayReleaseUiTest {
             scene = new Scene(new StackPane(), 1000, 700);
             Theme.register(scene);
             stage.setScene(scene);
-            notifier = new Notifier(() -> { }, () -> { }, id -> { }, () -> { });
+            notifier = new Tray(() -> { }, () -> { }, id -> { }, () -> { });
             window = new AwayRelease(stage, scene, after);
             window.start(() -> { // its logout counts too
                 if (buildFails) throw new IllegalStateException("broken (test)");
@@ -467,7 +467,7 @@ class AwayReleaseUiTest {
         String chat = notifying();
         hideAndLetGo();
         scripted.receive(chat, "¿Estás?");
-        FxWait.until("the notification posted", () -> chat.equals(app.unichat.ui.desktop.NotifierAccess.lastChatId(notifier)));
+        FxWait.until("the notification posted", () -> chat.equals(app.unichat.desk.TrayAccess.lastChatId(notifier)));
         assertNull(FxWait.fx(window::view), "with no view built for it");
     }
 
@@ -477,7 +477,7 @@ class AwayReleaseUiTest {
         String chat = notifying();
         hideAndLetGo();
         scripted.remindNow(chat).get();
-        FxWait.until("the reminder posted", () -> chat.equals(app.unichat.ui.desktop.NotifierAccess.lastChatId(notifier)));
+        FxWait.until("the reminder posted", () -> chat.equals(app.unichat.desk.TrayAccess.lastChatId(notifier)));
         assertNull(FxWait.fx(window::view), "with no view built for it");
     }
 
@@ -494,7 +494,7 @@ class AwayReleaseUiTest {
         assertTrue(FxWait.fx(stage()::isFocused), "the window has the focus, as the person reading");
         scripted.receive(chat, "¿Estás?");
         FxWait.settled(); // the service's listener has handed it to the FX thread, which ran it
-        assertNull(FxWait.fx(() -> app.unichat.ui.desktop.NotifierAccess.lastChatId(notifier)), "nothing posted for it");
+        assertNull(FxWait.fx(() -> app.unichat.desk.TrayAccess.lastChatId(notifier)), "nothing posted for it");
     }
 
     /** The same chat with the window let go: nobody is reading it, so it notifies. */
@@ -509,7 +509,7 @@ class AwayReleaseUiTest {
         FxWait.settled();
         hideAndLetGo();
         scripted.receive(chat, "¿Estás?");
-        FxWait.until("the notification posted", () -> chat.equals(app.unichat.ui.desktop.NotifierAccess.lastChatId(notifier)));
+        FxWait.until("the notification posted", () -> chat.equals(app.unichat.desk.TrayAccess.lastChatId(notifier)));
     }
 
     /** The window over a demo where the test plays the others: nothing arrives unless it says so. */
@@ -536,7 +536,7 @@ class AwayReleaseUiTest {
             stages.add(card);
             card.setOpacity(0);
             card.setScene(new Scene(new StackPane(), 200, 80));
-            card.getProperties().put(app.unichat.ui.desktop.AppWindows.NOT_LOOKED_AT, true); // as DesktopToast marks it
+            card.getProperties().put(app.unichat.ui.desktop.AppWindows.NOT_LOOKED_AT, true); // a window nobody looks at
             card.show();
             javafx.stage.Popup popup = new javafx.stage.Popup();
             popup.getContent().add(new StackPane());

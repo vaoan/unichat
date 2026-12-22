@@ -7,7 +7,7 @@ import app.unichat.service.MockChatService;
 import app.unichat.ui.FxWait;
 import app.unichat.ui.MainView;
 import app.unichat.ui.chats.SidePanel;
-import app.unichat.ui.desktop.Notifier;
+import app.unichat.desk.Tray;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import javafx.application.Platform;
 import javafx.scene.Node;
@@ -48,7 +48,7 @@ class StickerSetMenuUiTest {
         MainView view = FxWait.fx(() -> {
             window[0] = new Stage();
             window[0].setOpacity(0);
-            MainView v = new MainView(svc, window[0], new Notifier(() -> { }, () -> { }, id -> { }, () -> { }), () -> { }, url -> { });
+            MainView v = new MainView(svc, window[0], new Tray(() -> { }, () -> { }, id -> { }, () -> { }), () -> { }, url -> { });
             window[0].setScene(new Scene(v, 1000, 700));
             window[0].show();
             v.openChatId("!family:demo");

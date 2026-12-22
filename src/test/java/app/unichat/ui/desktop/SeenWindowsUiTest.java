@@ -1,5 +1,6 @@
 package app.unichat.ui.desktop;
 
+import app.unichat.desk.Tray;
 import app.unichat.service.ScriptedChatService;
 import app.unichat.support.Seen;
 import app.unichat.ui.FxWait;
@@ -121,30 +122,11 @@ class SeenWindowsUiTest {
         }), "a menu left over a minimised window isn't a window on screen");
     }
 
-    @Test
-    void aNotificationCardWithTheMainWindowInTheTrayIsNotSeen() throws Exception {
-        Stage main = FxWait.fx(() -> stage("main"));
-        watchFromNothing();
-        DesktopToast toast = FxWait.fx(() -> new DesktopToast(id -> { }));
-        try {
-            assertFalse(FxWait.fx(() -> {
-                main.show();
-                main.hide();
-                toast.show("Andrés", "¿Estás?", "!andres:demo");
-                return Seen.get().now();
-            }), "a card nobody looks at isn't someone seeing Unichat");
-        } finally {
-            FxWait.onFx(() -> {
-                toast.hide();
-            });
-        }
-    }
-
     /** Notifications come from the session ({@link SessionAlerts}, as the app starts it), not from the window's view. */
     @Test
     void aMessageWhileNotSeenStillNotifies() throws Exception {
         ScriptedChatService svc = new ScriptedChatService();
-        Notifier notifier = FxWait.fx(() -> new Notifier(() -> { }, () -> { }, id -> { }, () -> { }));
+        Tray notifier = FxWait.fx(() -> new Tray(() -> { }, () -> { }, id -> { }, () -> { }));
         SessionAlerts[] alerts = new SessionAlerts[1];
         MainView view = FxWait.fx(() -> {
             Stage stage = stage("main");
@@ -162,7 +144,7 @@ class SeenWindowsUiTest {
             });
             Seen.reset(false);
             svc.receive("!andres:demo", "¿Estás?");
-            FxWait.until("the notification posted", () -> "!andres:demo".equals(notifier.lastChatId()));
+            FxWait.until("the notification posted", () -> "!andres:demo".equals(app.unichat.desk.TrayAccess.lastChatId(notifier)));
         } finally {
             FxWait.onFx(() -> {
                 alerts[0].stop();

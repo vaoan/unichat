@@ -3,7 +3,7 @@ package app.unichat.ui;
 import app.unichat.Present;
 import app.unichat.model.Message;
 import app.unichat.service.ScriptedChatService;
-import app.unichat.ui.desktop.Notifier;
+import app.unichat.desk.Tray;
 import app.unichat.ui.timeline.Composer;
 import app.unichat.ui.timeline.ThreadRows;
 import java.util.concurrent.ExecutionException;
@@ -90,7 +90,7 @@ final class TimelineWindow {
         TimelineWindow w = FxWait.fx(() -> {
             Stage window = new Stage();
             window.setOpacity(0);
-            MainView main = new MainView(svc, window, new Notifier(() -> { }, () -> { }, id -> { }, () -> { }), () -> { }, url -> { });
+            MainView main = new MainView(svc, window, new Tray(() -> { }, () -> { }, id -> { }, () -> { }), () -> { }, url -> { });
             Scene sc = new Scene(main, 1000, height);
             Theme.register(sc);
             window.setScene(sc);

@@ -1,7 +1,7 @@
 package app.unichat.ui;
 
 import app.unichat.Present;
-import app.unichat.ui.desktop.Notifier;
+import app.unichat.desk.Tray;
 import app.unichat.service.MockChatService;
 import javafx.application.Platform;
 import javafx.geometry.Bounds;
@@ -56,7 +56,7 @@ class NotificationOpenUiTest {
         svc = new MockChatService();
         scene = FxWait.fx(() -> {
             stage = new Stage();
-            view = new MainView(svc, stage, new Notifier(() -> { }, () -> { }, id -> { }, () -> { }), () -> { }, url -> { });
+            view = new MainView(svc, stage, new Tray(() -> { }, () -> { }, id -> { }, () -> { }), () -> { }, url -> { });
             Scene sc = new Scene(view, 1100, 760);
             Theme.register(sc);
             stage.setScene(sc);

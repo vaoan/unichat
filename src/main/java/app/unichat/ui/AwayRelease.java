@@ -124,8 +124,8 @@ public final class AwayRelease {
      * when it was let go (the loading screen meanwhile); the log says what it led to.
      */
     public void openNotified(String target) {
-        String id = app.unichat.ui.desktop.NotificationTarget.chat(target);
-        String message = app.unichat.ui.desktop.NotificationTarget.message(target);
+        String id = app.unichat.desk.NotificationTarget.chat(target);
+        String message = app.unichat.desk.NotificationTarget.message(target);
         Platform.runLater(() -> whenBuilt(v -> { // queued after the window's showing, which starts the build
             v.openChatId(id);
             if (message != null) v.showMessage(id, message); // a notice about one message (a file not saved)

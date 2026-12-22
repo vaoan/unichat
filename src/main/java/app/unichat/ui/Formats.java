@@ -57,7 +57,7 @@ public final class Formats {
 
     /** A count on a badge. */
     public static String badge(long count) {
-        return count > 99 ? "99+" : Long.toString(count);
+        return app.unichat.support.Counts.badge(count);
     }
 
     /** "1:05", or "1:02:05" past an hour: where a video or an audio is. */

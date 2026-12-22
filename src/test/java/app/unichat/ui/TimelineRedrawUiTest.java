@@ -1,6 +1,6 @@
 package app.unichat.ui;
 
-import app.unichat.ui.desktop.Notifier;
+import app.unichat.desk.Tray;
 import app.unichat.model.Message;
 import app.unichat.service.MockChatService;
 import javafx.application.Platform;
@@ -60,7 +60,7 @@ class TimelineRedrawUiTest {
         svc.sendText(CHAT, "intermedio", null).get();
         Scene scene = fx(() -> {
             Stage stage = new Stage();
-            MainView view = new MainView(svc, stage, new Notifier(() -> { }, () -> { }, id -> { }, () -> { }), () -> { }, u -> { });
+            MainView view = new MainView(svc, stage, new Tray(() -> { }, () -> { }, id -> { }, () -> { }), () -> { }, u -> { });
             Scene sc = new Scene(view, 1000, 800);
             Theme.register(sc);
             stage.setScene(sc);

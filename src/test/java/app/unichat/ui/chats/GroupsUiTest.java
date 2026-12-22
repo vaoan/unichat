@@ -4,7 +4,7 @@ import app.unichat.Present;
 import app.unichat.ui.FxWait;
 import app.unichat.ui.MainView;
 import app.unichat.ui.Theme;
-import app.unichat.ui.desktop.Notifier;
+import app.unichat.desk.Tray;
 import app.unichat.ui.timeline.ThreadPane;
 import app.unichat.model.Network;
 import app.unichat.service.ChatService;
@@ -55,7 +55,7 @@ class GroupsUiTest {
         Scene scene = fx(() -> {
             Stage stage = new Stage();
             stage.setOpacity(0);
-            view = new MainView(svc, stage, new Notifier(() -> { }, () -> { }, id -> { }, () -> { }), () -> { }, url -> { });
+            view = new MainView(svc, stage, new Tray(() -> { }, () -> { }, id -> { }, () -> { }), () -> { }, url -> { });
             Scene sc = new Scene(view, 1100, 760);
             Theme.register(sc);
             stage.setScene(sc);

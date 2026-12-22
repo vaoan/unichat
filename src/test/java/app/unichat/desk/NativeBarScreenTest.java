@@ -1,4 +1,4 @@
-package app.unichat.ui.desktop;
+package app.unichat.desk;
 
 import app.unichat.support.Seen;
 import java.io.IOException;

@@ -3,7 +3,7 @@ package app.unichat.ui;
 import app.unichat.Present;
 import app.unichat.ui.chats.ChatFilter;
 import app.unichat.ui.chats.Rail;
-import app.unichat.ui.desktop.Notifier;
+import app.unichat.desk.Tray;
 import app.unichat.service.MockChatService;
 import java.util.concurrent.ExecutionException;
 import javafx.application.Platform;
@@ -61,7 +61,7 @@ class HiddenWindowUiTest {
         scene = fx(() -> {
             stage = new Stage();
             stage.setOpacity(0);
-            Notifier notifier = new Notifier(() -> { }, () -> { }, id -> { }, () -> { });
+            Tray notifier = new Tray(() -> { }, () -> { }, id -> { }, () -> { });
             MainView view = new MainView(svc, stage, notifier, () -> { }, url -> { });
             alerts = new SessionAlerts(svc, stage, notifier, view::currentChatId, () -> { }); // the count and title, as the app has them
             alerts.start();

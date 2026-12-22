@@ -7,7 +7,7 @@ import app.unichat.model.Message;
 import app.unichat.service.MockChatService;
 import app.unichat.ui.FxWait;
 import app.unichat.ui.MainView;
-import app.unichat.ui.desktop.Notifier;
+import app.unichat.desk.Tray;
 import javafx.application.Platform;
 import javafx.scene.Node;
 import javafx.scene.Parent;
@@ -73,7 +73,7 @@ class MessageFixUiTest {
         thread = FxWait.fx(() -> {
             stage = new Stage();
             stage.setOpacity(0);
-            view = new MainView(svc, stage, new Notifier(() -> { }, () -> { }, id -> { }, () -> { }), () -> { }, url -> { });
+            view = new MainView(svc, stage, new Tray(() -> { }, () -> { }, id -> { }, () -> { }), () -> { }, url -> { });
             stage.setScene(new Scene(view, 900, 700));
             stage.show();
             view.openChatId(CHAT);

@@ -5,10 +5,9 @@ import app.unichat.model.Chat;
 import app.unichat.model.ConnectionState;
 import app.unichat.model.Message;
 import app.unichat.service.ChatService;
-import app.unichat.support.I18n;
 import app.unichat.ui.chats.ChatFilter;
 import app.unichat.service.NotificationPolicy;
-import app.unichat.ui.desktop.Notifier;
+import app.unichat.desk.Tray;
 import javafx.application.Platform;
 import javafx.stage.Stage;
 import org.jspecify.annotations.Nullable;
@@ -26,7 +25,7 @@ public final class SessionAlerts {
 
     private final ChatService svc;
     private final Stage stage;
-    private final Notifier notifier;
+    private final Tray notifier;
     private final Supplier<@Nullable String> openChat;
     private final Runnable loggedOut;
     private final Throttle counting = new Throttle(COUNT_GAP_MS);
@@ -49,7 +48,7 @@ public final class SessionAlerts {
      * {@code openChat}: the chat open in the window, null when none or the window was let go. {@code loggedOut}: the
      * session ended elsewhere (revoked on another device), with or without a view: the app logs out.
      */
-    public SessionAlerts(ChatService svc, Stage stage, Notifier notifier, Supplier<@Nullable String> openChat, Runnable loggedOut) {
+    public SessionAlerts(ChatService svc, Stage stage, Tray notifier, Supplier<@Nullable String> openChat, Runnable loggedOut) {
         this.svc = svc;
         this.stage = stage;
         this.notifier = notifier;
@@ -79,11 +78,11 @@ public final class SessionAlerts {
         boolean viewing = stage.isFocused() && stage.isShowing() && chat.id().equals(openChat.get());
         var settings = Core.preferences();
         if (NotificationPolicy.shouldNotify(chat.archived(), settings.notifyArchived(), viewing)) notifier.notify(chat, m);
-        if (settings.speakMessages() && (!chat.archived() || settings.notifyArchived())) Speaker.say(app.unichat.service.NoticeTexts.spoken(chat, m, settings.notificationPreview()));
+        if (settings.speakMessages() && (!chat.archived() || settings.notifyArchived())) notifier.say(app.unichat.service.NoticeTexts.spoken(chat, m, settings.notificationPreview()));
     }
 
     private void reminder(Chat chat) {
         notifier.reminder(chat);
-        if (Core.preferences().speakMessages()) Speaker.say(I18n.t("main.reminderSpoken", chat.title()));
+        if (Core.preferences().speakMessages()) notifier.say(app.unichat.service.NoticeTexts.reminderSpoken(chat));
     }
 }

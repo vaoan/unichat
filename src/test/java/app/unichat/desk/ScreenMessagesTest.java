@@ -1,13 +1,13 @@
-package app.unichat.ui.desktop;
+package app.unichat.desk;
 
 import org.junit.jupiter.api.Test;
 import org.jspecify.annotations.Nullable;
 
-import static app.unichat.ui.desktop.ScreenMessages.PBT_POWERSETTINGCHANGE;
-import static app.unichat.ui.desktop.ScreenMessages.WM_POWERBROADCAST;
-import static app.unichat.ui.desktop.ScreenMessages.WM_WTSSESSION_CHANGE;
-import static app.unichat.ui.desktop.ScreenMessages.WTS_SESSION_LOCK;
-import static app.unichat.ui.desktop.ScreenMessages.WTS_SESSION_UNLOCK;
+import static app.unichat.desk.ScreenMessages.PBT_POWERSETTINGCHANGE;
+import static app.unichat.desk.ScreenMessages.WM_POWERBROADCAST;
+import static app.unichat.desk.ScreenMessages.WM_WTSSESSION_CHANGE;
+import static app.unichat.desk.ScreenMessages.WTS_SESSION_LOCK;
+import static app.unichat.desk.ScreenMessages.WTS_SESSION_UNLOCK;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertNull;
 

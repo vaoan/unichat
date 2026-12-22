@@ -12,6 +12,13 @@ import java.util.function.Consumer;
  */
 @SuppressWarnings("PMD.ExcessivePublicCount") // the preferences' one door: a getter and a setter for each
 public interface Preferences {
+    /** Notices on or off (the tray's menu and Ajustes → Notificaciones). */
+    String NOTIFY_ENABLED = "notify.enabled";
+    /** Ajustes → Notificaciones: the tray's icon shows downloads going on. On unless turned off. */
+    String TRAY_PROGRESS = "downloads.trayProgress";
+    /** Ajustes → Notificaciones: a notice when downloads are done. On unless turned off. */
+    String NOTIFY_DONE = "downloads.notifyDone";
+
     @Nullable String getString(String key);
 
     String getString(String key, String def);
@@ -123,8 +130,8 @@ public interface Preferences {
     default void setSuggestStickers(boolean v) { setBool("compose.suggestStickers", v); }
     default boolean sendOnEnter() { return getBool("compose.sendOnEnter", true); }
     default void setSendOnEnter(boolean v) { setBool("compose.sendOnEnter", v); }
-    default boolean notificationsEnabled() { return getBool("notify.enabled", true); }
-    default void setNotificationsEnabled(boolean v) { setBool("notify.enabled", v); }
+    default boolean notificationsEnabled() { return getBool(NOTIFY_ENABLED, true); }
+    default void setNotificationsEnabled(boolean v) { setBool(NOTIFY_ENABLED, v); }
     default boolean notificationPreview() { return getBool("notify.preview", true); }
     default void setNotificationPreview(boolean v) { setBool("notify.preview", v); }
     default boolean notificationSound() { return getBool("notify.sound", true); }

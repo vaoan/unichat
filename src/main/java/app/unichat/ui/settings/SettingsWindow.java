@@ -12,8 +12,7 @@ import app.unichat.ui.Shortcuts;
 import app.unichat.ui.Theme;
 import app.unichat.ui.chats.Avatar;
 import app.unichat.ui.desktop.DockIcon;
-import app.unichat.ui.desktop.NativeBar;
-import app.unichat.ui.desktop.Notifier;
+import app.unichat.desk.NativeBar;
 import app.unichat.ui.login.AccountsPane;
 import app.unichat.service.ChatService;
 import app.unichat.support.I18n;
@@ -200,10 +199,7 @@ public final class SettingsWindow {
         Preferences s = Core.preferences();
         @Nullable Node[] rows = {
                 row(I18n.t("settings.nav.notifications"), I18n.t("settings.notifications.help"),
-                        toggle(s.notificationsEnabled(), v -> {
-                            s.setNotificationsEnabled(v);
-                            Notifier.notificationsChanged();
-                        })),
+                        toggle(s.notificationsEnabled(), s::setNotificationsEnabled)),
                 row(I18n.t("settings.notifications.preview"), I18n.t("settings.notifications.previewHelp"), toggle(s.notificationPreview(), s::setNotificationPreview)),
                 row(I18n.t("settings.notifications.sound"), null, toggle(s.notificationSound(), s::setNotificationSound)),
                 row(I18n.t("settings.notifications.archived"), I18n.t("settings.notifications.archivedHelp"),
@@ -216,9 +212,9 @@ public final class SettingsWindow {
         return page(I18n.t("settings.nav.notifications"), group(I18n.t("settings.notifications.desktop"), java.util.Arrays.stream(rows).filter(java.util.Objects::nonNull).toArray(Node[]::new)),
                 group(I18n.t("settings.notifications.downloads"),
                         row(I18n.t("settings.notifications.downloadsRing"), I18n.t("settings.notifications.downloadsRingHelp"),
-                                toggle(s.getBool(Notifier.TRAY_PROGRESS, true), v -> s.setBool(Notifier.TRAY_PROGRESS, v))),
+                                toggle(s.getBool(Preferences.TRAY_PROGRESS, true), v -> s.setBool(Preferences.TRAY_PROGRESS, v))),
                         row(I18n.t("settings.notifications.downloadsDone"), I18n.t("settings.notifications.downloadsDoneHelp"),
-                                toggle(s.getBool(Notifier.NOTIFY_DONE, true), v -> s.setBool(Notifier.NOTIFY_DONE, v)))));
+                                toggle(s.getBool(Preferences.NOTIFY_DONE, true), v -> s.setBool(Preferences.NOTIFY_DONE, v)))));
     }
 
     /** Without a Dock icon a Mac app isn't in ⌘Tab; null elsewhere. */

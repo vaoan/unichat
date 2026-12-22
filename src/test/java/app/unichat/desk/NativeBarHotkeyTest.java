@@ -1,4 +1,4 @@
-package app.unichat.ui.desktop;
+package app.unichat.desk;
 
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.condition.DisabledOnOs;

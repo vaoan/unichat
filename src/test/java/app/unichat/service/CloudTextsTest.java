@@ -1,9 +1,9 @@
-package app.unichat.ui.settings;
+package app.unichat.service;
 
 import app.unichat.api.CloudSync;
 
-import app.unichat.ui.Formats;
 import app.unichat.support.I18n;
+import app.unichat.support.Sizes;
 import org.junit.jupiter.api.Test;
 import org.jspecify.annotations.Nullable;
 
@@ -28,7 +28,7 @@ class CloudTextsTest {
     @Test
     void whileUploadingWhatHowFastTheFileAndHowManyAreLeft() {
         List<String> lines = CloudTexts.menuLines(uploading(2, 12, 450, 1000, 2_400_000), NOW);
-        assertEquals("Nube: subiendo 3 de 12 · " + Formats.fileSize(2_400_000) + "/s", lines.get(0));
+        assertEquals("Nube: subiendo 3 de 12 · " + Sizes.text(2_400_000) + "/s", lines.get(0));
         assertEquals("foto.jpg — 45 %", lines.get(1));
         assertEquals("Faltan 10", lines.get(2));
     }

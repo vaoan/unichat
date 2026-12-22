@@ -332,6 +332,7 @@ class BuildRulesTest {
             m.put("app.unichat.cloak", "0.65");
             m.put("app.unichat.cloud", "0.90");
             m.put("app.unichat.codec", "0.85");
+            m.put("app.unichat.desk", "0.40");
             m.put("app.unichat.gif", "0.85");
             m.put("app.unichat.links", "0.85");
             m.put("app.unichat.login", "0.70");
@@ -344,7 +345,7 @@ class BuildRulesTest {
             m.put("app.unichat.support", "0.90");
             m.put("app.unichat.ui", "0.05");
             m.put("app.unichat.ui.chats", "0.05");
-            m.put("app.unichat.ui.desktop", "0.20");
+            m.put("app.unichat.ui.desktop", "0.05");
             m.put("app.unichat.ui.emoji", "0.05");
             m.put("app.unichat.ui.login", "0.00");
             m.put("app.unichat.ui.media", "0.10");

@@ -2,7 +2,7 @@ package app.unichat.ui;
 
 import app.unichat.model.Message;
 import app.unichat.service.MockChatService;
-import app.unichat.ui.desktop.Notifier;
+import app.unichat.desk.Tray;
 import javafx.application.Platform;
 import javafx.event.Event;
 import javafx.scene.Scene;
@@ -73,7 +73,7 @@ class ComposerEditUiTest {
         FxWait.onFx(() -> {
             stage = new Stage();
             stage.setOpacity(0);
-            view = new MainView(svc, stage, new Notifier(() -> { }, () -> { }, id -> { }, () -> { }), () -> { }, url -> { });
+            view = new MainView(svc, stage, new Tray(() -> { }, () -> { }, id -> { }, () -> { }), () -> { }, url -> { });
             stage.setScene(new Scene(view, 900, 700));
             stage.show();
             view.openChatId(chat);

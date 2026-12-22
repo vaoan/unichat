@@ -4,7 +4,7 @@ import app.unichat.api.Preferences;
 import app.unichat.Present;
 import app.unichat.ui.chats.ChatListPane;
 import app.unichat.ui.chats.Rail;
-import app.unichat.ui.desktop.Notifier;
+import app.unichat.desk.Tray;
 import app.unichat.ui.emoji.EmojiPicker;
 import app.unichat.ui.timeline.Composer;
 import app.unichat.model.Message;
@@ -51,7 +51,7 @@ class KeyboardUiTest {
         MockChatService svc = new MockChatService();
         Scene scene = fx(() -> {
             Stage stage = new Stage();
-            Notifier notifier = new Notifier(() -> { }, () -> { }, id -> { }, () -> { });
+            Tray notifier = new Tray(() -> { }, () -> { }, id -> { }, () -> { });
             MainView view = new MainView(svc, stage, notifier, () -> { }, url -> { });
             Scene sc = new Scene(view, 1100, 700);
             Theme.register(sc);
@@ -126,7 +126,7 @@ class KeyboardUiTest {
                 new com.fasterxml.jackson.databind.ObjectMapper().readTree("{\"reply\":0,\"edit\":0,\"reaction\":0}")));
         Scene scene = fx(() -> {
             Stage stage = new Stage();
-            MainView view = new MainView(svc, stage, new Notifier(() -> { }, () -> { }, id -> { }, () -> { }), () -> { }, url -> { });
+            MainView view = new MainView(svc, stage, new Tray(() -> { }, () -> { }, id -> { }, () -> { }), () -> { }, url -> { });
             Scene sc = new Scene(view, 1100, 700);
             Theme.register(sc);
             stage.setScene(sc);

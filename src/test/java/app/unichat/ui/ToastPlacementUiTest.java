@@ -1,6 +1,6 @@
 package app.unichat.ui;
 
-import app.unichat.ui.desktop.Notifier;
+import app.unichat.desk.Tray;
 import app.unichat.service.MockChatService;
 import javafx.application.Platform;
 import javafx.geometry.Bounds;
@@ -36,7 +36,7 @@ class ToastPlacementUiTest {
         Stage[] stage = new Stage[1];
         Scene scene = FxWait.fx(() -> {
             stage[0] = new Stage();
-            MainView view = new MainView(svc, stage[0], new Notifier(() -> { }, () -> { }, id -> { }, () -> { }), () -> { }, url -> { });
+            MainView view = new MainView(svc, stage[0], new Tray(() -> { }, () -> { }, id -> { }, () -> { }), () -> { }, url -> { });
             Scene sc = new Scene(view, 1100, 760);
             Theme.register(sc);
             stage[0].setScene(sc);

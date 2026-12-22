@@ -2,7 +2,7 @@
 
 Startup and wiring: `Launcher` (main of the package), `UnichatApp` (the JavaFX application: window, tray, quitting, language changes), `SnapshotRun` (the `snapshot` skill), `AppLog` (stdout/stderr to `<data>/logs/unichat.log`, through `Redactor`), `Shutdown` (quitting off the UI thread), `OneInstance` (one Unichat per data folder, every system: a core alone too).
 
-Quitting, the tray, the Dock and the menu bar: `ui/desktop/CLAUDE.md`.
+Quitting, the Dock and window switching: `ui/desktop/CLAUDE.md`. The tray, the menu-bar helper, system notices, the badge and the screen-away sources: `desk/CLAUDE.md` (no JavaFX: the core owns them).
 
 Signing in is the core's `welcome` (`CoreWelcome`, `api.Welcome`), the one way for the app in one program, a window alone and the web window: a core alone with no session waits for a sign-in, serves the session's roles once one runs (`CoreMain.Running`, `WireServer.serve`), and after signing out withdraws them and waits for the next; it never ends for want of a session.
 

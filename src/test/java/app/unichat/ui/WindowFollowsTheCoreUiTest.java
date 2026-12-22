@@ -4,7 +4,7 @@ import app.unichat.OverTheWire;
 import app.unichat.Present;
 import app.unichat.service.MockChatService;
 import app.unichat.support.I18n;
-import app.unichat.ui.desktop.Notifier;
+import app.unichat.desk.Tray;
 import javafx.application.Platform;
 import javafx.scene.Node;
 import javafx.scene.Scene;
@@ -56,7 +56,7 @@ class WindowFollowsTheCoreUiTest {
         MainView view = FxWait.fx(() -> {
             Stage s = new Stage();
             stage = s;
-            MainView v = new MainView(svc, s, new Notifier(() -> { }, () -> { }, x -> { }, () -> { }), () -> { }, url -> { });
+            MainView v = new MainView(svc, s, new Tray(() -> { }, () -> { }, x -> { }, () -> { }), () -> { }, url -> { });
             s.setScene(new Scene(v, 1100, 760));
             s.show();
             v.openChatId(id);

@@ -5,7 +5,7 @@ import app.unichat.api.CloudSync;
 import app.unichat.ui.Formats;
 import app.unichat.ui.Icons;
 import app.unichat.ui.NetworkIcons;
-import app.unichat.ui.settings.CloudTexts;
+import app.unichat.service.CloudTexts;
 import app.unichat.model.Account;
 import app.unichat.model.AccountStatus;
 import app.unichat.model.Chat;

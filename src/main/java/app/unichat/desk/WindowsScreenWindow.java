@@ -1,4 +1,4 @@
-package app.unichat.ui.desktop;
+package app.unichat.desk;
 
 import com.sun.jna.Memory;
 import com.sun.jna.Native;

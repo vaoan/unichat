@@ -1,4 +1,4 @@
-package app.unichat.ui.desktop;
+package app.unichat.desk;
 
 import org.jspecify.annotations.Nullable;
 

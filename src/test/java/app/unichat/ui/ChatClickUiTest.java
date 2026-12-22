@@ -1,7 +1,7 @@
 package app.unichat.ui;
 
 import app.unichat.ui.chats.ChatListPane;
-import app.unichat.ui.desktop.Notifier;
+import app.unichat.desk.Tray;
 import app.unichat.model.Chat;
 import app.unichat.service.MockChatService;
 import javafx.application.Platform;
@@ -76,7 +76,7 @@ class ChatClickUiTest {
             Thread.currentThread().setUncaughtExceptionHandler((t, e) -> failures.add(e));
             stage = new Stage();
             stage.setOpacity(0);
-            view = new MainView(svc, stage, new Notifier(() -> { }, () -> { }, id -> { }, () -> { }), () -> { }, url -> { });
+            view = new MainView(svc, stage, new Tray(() -> { }, () -> { }, id -> { }, () -> { }), () -> { }, url -> { });
             Scene sc = new Scene(view, 1100, 760);
             Theme.register(sc);
             stage.setScene(sc);

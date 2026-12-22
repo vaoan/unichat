@@ -157,7 +157,6 @@ preferences.setGlobalShortcut
 preferences.setHighContrast
 preferences.setLanguage
 preferences.setLogRetentionDays
-preferences.setNotificationsEnabled
 preferences.setReadableFont
 preferences.setReduceMotion
 preferences.setShowInDock

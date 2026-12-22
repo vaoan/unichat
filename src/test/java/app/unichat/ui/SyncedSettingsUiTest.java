@@ -1,6 +1,5 @@
 package app.unichat.ui;
 
-import app.unichat.ui.desktop.Notifier;
 import app.unichat.ui.settings.SyncedSettings;
 import app.unichat.ui.timeline.AiReplyButton;
 import app.unichat.assist.AiSettings;
@@ -84,8 +83,8 @@ class SyncedSettingsUiTest {
         p.put("notify.archived", new Proof("true", () -> Settings.get().notifyArchived(), true));
         p.put("a11y.speak", new Proof("true", () -> Settings.get().speakMessages(), true));
         p.put("app.minimizeToTray", new Proof("false", () -> Settings.get().minimizeToTray(), false));
-        p.put("downloads.trayProgress", new Proof("false", () -> Settings.get().getBool(Notifier.TRAY_PROGRESS, true), false));
-        p.put("downloads.notifyDone", new Proof("false", () -> Settings.get().getBool(Notifier.NOTIFY_DONE, true), false));
+        p.put("downloads.trayProgress", new Proof("false", () -> Settings.get().getBool(app.unichat.api.Preferences.TRAY_PROGRESS, true), false));
+        p.put("downloads.notifyDone", new Proof("false", () -> Settings.get().getBool(app.unichat.api.Preferences.NOTIFY_DONE, true), false));
         p.put("ai.engine", new Proof("CODEX", () -> AiSettings.engine().name(), "CODEX"));
         p.put("ai.instructions", new Proof("Breve.", AiSettings::instructions, "Breve."));
         p.put("ai.voiceNotes", new Proof("false", AiSettings::hearVoiceNotes, false));

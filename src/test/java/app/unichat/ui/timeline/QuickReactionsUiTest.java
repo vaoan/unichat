@@ -3,7 +3,7 @@ package app.unichat.ui.timeline;
 import app.unichat.Present;
 import app.unichat.ui.FxWait;
 import app.unichat.ui.MainView;
-import app.unichat.ui.desktop.Notifier;
+import app.unichat.desk.Tray;
 import app.unichat.ui.emoji.EmojiPicker;
 import app.unichat.model.Message;
 import app.unichat.service.MockChatService;
@@ -47,7 +47,7 @@ class QuickReactionsUiTest {
         Stage[] window = new Stage[1];
         MainView view = FxWait.fx(() -> {
             window[0] = new Stage();
-            MainView v = new MainView(svc, window[0], new Notifier(() -> { }, () -> { }, id -> { }, () -> { }), () -> { }, url -> { });
+            MainView v = new MainView(svc, window[0], new Tray(() -> { }, () -> { }, id -> { }, () -> { }), () -> { }, url -> { });
             window[0].setScene(new Scene(v, 1000, 700));
             window[0].show();
             v.openChatId("!family:demo");
@@ -89,7 +89,7 @@ class QuickReactionsUiTest {
             ThreadPane thread = FxWait.fx(() -> {
                 window[0] = new Stage();
                 Stage stage = window[0];
-                MainView view = new MainView(svc, stage, new Notifier(() -> { }, () -> { }, id -> { }, () -> { }), () -> { }, url -> { });
+                MainView view = new MainView(svc, stage, new Tray(() -> { }, () -> { }, id -> { }, () -> { }), () -> { }, url -> { });
                 stage.setScene(new Scene(view, 1100, 700));
                 stage.show();
                 view.openChatId("!family:demo");

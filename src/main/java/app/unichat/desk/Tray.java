@@ -1,15 +1,17 @@
-package app.unichat.ui.desktop;
+package app.unichat.desk;
 
 import app.unichat.api.Preferences;
 import app.unichat.api.Core;
 import app.unichat.api.CloudSync;
-
-
-import app.unichat.ui.Formats;
-import app.unichat.ui.settings.CloudTexts;
+import app.unichat.api.Notice;
+import app.unichat.api.SystemNotices;
+import app.unichat.service.CloudTexts;
+import app.unichat.service.NoticeTexts;
+import app.unichat.support.Counts;
 import app.unichat.model.Chat;
 import app.unichat.model.Message;
 import app.unichat.support.I18n;
+import app.unichat.support.Speech;
 import app.unichat.support.Os;
 import app.unichat.support.PathParts;
 import org.jspecify.annotations.Nullable;
@@ -29,25 +31,29 @@ import java.util.function.Consumer;
 import java.util.Objects;
 
 /**
- * Desktop notifications and unread badge through AWT: a tray icon (Windows notification area /
- * macOS menu bar) with balloon messages, plus the dock/taskbar badge where supported.
+ * Desktop notifications and unread badge through AWT, with no window in it: a tray icon (Windows notification area /
+ * macOS menu bar, or the menu-bar helper there) with balloon messages, the dock/taskbar badge where supported, and the
+ * computer's voice. The computer's side of what the core tells the person ({@link SystemNotices}).
  */
-public final class Notifier {
+public final class Tray implements SystemNotices {
     private static final boolean MAC = Os.mac();
 
-    private volatile @Nullable TrayIcon tray;
+    private volatile @Nullable TrayIcon awtIcon;
     private volatile @Nullable String lastChatId;
-    private final @Nullable DesktopToast toast;
+    /** A notice found nowhere to show it (no tray icon, the helper's notices not allowed): said once in the log. */
+    private volatile boolean saidNothingShown;
+    /** What the tray listens to in the preferences: the same one to add and to remove. */
+    private final Consumer<@Nullable String> preferencesListener = this::preferenceChanged;
 
     /**
      * {@code onOpen} receives a chat id when the user clicks a notification, or the tray icon after one ({@code onShow}
      * before any); {@code onHide}
      * puts the window away in the tray. The menu, as Telegram's: the window (open or put away), notifications on or off, quit.
      */
-    public Notifier(Runnable onShow, Runnable onHide, Consumer<String> onOpen, Runnable onQuit) {
-        toast = MAC ? new DesktopToast(onOpen) : null;
+    public Tray(Runnable onShow, Runnable onHide, Consumer<String> onOpen, Runnable onQuit) {
         this.onOpen = onOpen;
         this.onShow = onShow;
+        Core.preferences().addListener(preferencesListener);
         awt(() -> build(onHide, onQuit));
     }
 
@@ -64,17 +70,14 @@ public final class Notifier {
         windowItem = new MenuItem();
         windowItem.addActionListener(e -> (windowShown ? onHide : onShow).run());
         notificationsItem = new MenuItem();
-        notificationsItem.addActionListener(e -> {
-            Core.preferences().setNotificationsEnabled(!Core.preferences().notificationsEnabled());
-            relabel();
-        });
+        // The setting's listener relabels the menu.
+        notificationsItem.addActionListener(e -> Core.preferences().setNotificationsEnabled(!Core.preferences().notificationsEnabled()));
         quitItem = new MenuItem();
         quitItem.addActionListener(e -> onQuit.run());
         popup.add(windowItem);
         popup.add(notificationsItem);
         popup.add(quitItem);
         menu = popup;
-        current = this;
         labelNow();
         // macOS: the native item (narrow, real menu, like Apple's own); the AWT TrayIcon if it's missing or dies.
         if (!MAC || !startNativeBar(popup)) addAwtTray();
@@ -87,9 +90,6 @@ public final class Notifier {
      */
     public java.util.concurrent.CompletableFuture<Boolean> ready() { return ready; }
 
-    /** Ajustes → Notificaciones: the icon shows downloads going on; a notice when they're done. On unless turned off. */
-    public static final String TRAY_PROGRESS = "downloads.trayProgress";
-    public static final String NOTIFY_DONE = "downloads.notifyDone";
     private static final int BADGED_SIZE = 32;
     /** What saving is doing, as the icon shows it: NaN nothing, -1 going with nothing done yet, else 0..1. AWT thread. */
     private double download = Double.NaN;
@@ -117,8 +117,11 @@ public final class Notifier {
     private volatile boolean disposed;
     private volatile boolean windowShown;
     private volatile boolean windowFocused;
-    /** The one in use, for Ajustes to reach; null in tests without a display. */
-    private static volatile @Nullable Notifier current;
+
+    /** Notifications turned on or off elsewhere (Ajustes, another computer; null: many keys): the menu says the other one. */
+    private void preferenceChanged(@Nullable String key) {
+        if (key == null || Preferences.NOTIFY_ENABLED.equals(key)) relabel();
+    }
 
     /** The tray and menu-bar menu in the current language and state. Any thread. */
     public void relabel() {
@@ -128,12 +131,6 @@ public final class Notifier {
             NativeBar b = bar;
             if (b != null) b.syncMenu();
         });
-    }
-
-    /** Notifications were turned on or off elsewhere (Ajustes): the menu says the other one. Any thread. */
-    public static void notificationsChanged() {
-        Notifier n = current;
-        if (n != null) n.relabel();
     }
 
     private void labelNow() {
@@ -172,7 +169,7 @@ public final class Notifier {
     private boolean startNativeBar(PopupMenu popup) {
         NativeBar b = NativeBar.start(barHelper(), popup, () -> EventQueue.invokeLater(() -> {
             bar = null;
-            if (tray == null && !disposed) addAwtTray(); // the helper died: keep a tray icon
+            if (awtIcon == null && !disposed) addAwtTray(); // the helper died: keep a tray icon
         }), onOpen, onShow);
         if (b == null) return false;
         bar = b;
@@ -201,11 +198,11 @@ public final class Notifier {
 
     private void addAwtTray() {
         if (!SystemTray.isSupported()) return;
-        try (InputStream in = Notifier.class.getResourceAsStream("/app/unichat/icons/tray.png")) {
+        try (InputStream in = Tray.class.getResourceAsStream("/app/unichat/icons/tray.png")) {
             BufferedImage img = in == null ? new BufferedImage(16, 16, BufferedImage.TYPE_INT_ARGB) : ImageIO.read(in);
             trayIcon = img;
             TrayIcon t = new TrayIcon(withCount(img, unread), tooltip, menu);
-            tray = t;
+            awtIcon = t;
             t.setImageAutoSize(true);
             t.addActionListener(e -> openLast());
             t.addMouseListener(new java.awt.event.MouseAdapter() {
@@ -216,12 +213,12 @@ public final class Notifier {
             });
             SystemTray.getSystemTray().add(t);
         } catch (Exception e) {
-            tray = null;
+            awtIcon = null;
             System.err.println("Tray not available: " + e);
         }
     }
 
-    public boolean hasTray() { return tray != null || bar != null; }
+    public boolean hasTray() { return awtIcon != null || bar != null; }
 
     /** A click on the tray icon: the chat of the last notice, or the window alone while there was none. */
     void openLast() {
@@ -234,29 +231,50 @@ public final class Notifier {
     @Nullable String lastChatId() { return lastChatId; }
 
     public void notify(Chat chat, Message m) {
-        Preferences s = Core.preferences();
-        if (!s.notificationsEnabled()) return;
-        lastChatId = chat.id();
-        String title = chat.group() ? m.senderName() + " · " + chat.title() : chat.title();
-        String body = s.notificationPreview() ? m.preview() : I18n.t("notifier.newMessage", chat.network().displayName());
-        NativeBar b = bar;
-        if (b != null && Boolean.TRUE.equals(b.notificationsAllowed())) {
-            // macOS's own notification: never takes the keyboard, follows Do Not Disturb and Focus.
-            b.notify(chat.id(), title, body, s.notificationSound());
-            return;
-        }
-        show(title, body, chat.id(), TrayIcon.MessageType.NONE);
-        if (s.notificationSound()) awt(() -> Toolkit.getDefaultToolkit().beep());
+        show(NoticeTexts.message(chat, m, Core.preferences().notificationPreview()));
     }
 
     public void reminder(Chat chat) {
-        lastChatId = chat.id();
+        show(NoticeTexts.reminder(chat));
+    }
+
+    /**
+     * A message (only with notices on), a reminder (always), or a chat read (its notices go). Where a click on the tray
+     * goes is the chat of the last message or reminder. Any thread.
+     */
+    @Override
+    public void show(Notice n) {
+        switch (n.kind()) {
+            case MESSAGE -> {
+                if (Core.preferences().notificationsEnabled()) post(n, TrayIcon.MessageType.NONE, true);
+            }
+            case REMINDER -> post(n, TrayIcon.MessageType.INFO, false);
+            case CLEAR -> clear(n.chatId());
+        }
+    }
+
+    /** {@code beep}: the tray's balloon has no sound of its own, so a message beeps with it (when sound is on). */
+    private void post(Notice n, TrayIcon.MessageType type, boolean beep) {
+        lastChatId = n.chatId();
+        boolean sound = Core.preferences().notificationSound();
         NativeBar b = bar;
         if (b != null && Boolean.TRUE.equals(b.notificationsAllowed())) {
-            b.notify(chat.id(), I18n.t("notifier.reminder"), chat.title(), Core.preferences().notificationSound());
+            // macOS's own notification: never takes the keyboard, follows Do Not Disturb and Focus.
+            b.notify(n.chatId(), n.title(), n.body(), sound);
             return;
         }
-        show(I18n.t("notifier.reminder"), chat.title(), chat.id(), TrayIcon.MessageType.INFO);
+        balloon(n.title(), n.body(), type);
+        if (beep && sound) awt(() -> Toolkit.getDefaultToolkit().beep());
+    }
+
+    @Override
+    public void count(int inbox) {
+        setUnread(inbox);
+    }
+
+    @Override
+    public void say(String text) {
+        Speech.say(text);
     }
 
     /** {@code chatId} was read: its notifications leave Notification Center (macOS). */
@@ -265,18 +283,24 @@ public final class Notifier {
         if (b != null && chatId != null) b.clear(chatId);
     }
 
-    /** Call on the FX thread. Windows: native balloon (clicking it fires the tray action). macOS: own card. */
-    private void show(String title, String body, String chatId, TrayIcon.MessageType type) {
-        DesktopToast card = toast;
-        if (card != null) {
-            card.show(title, body, chatId);
-            return;
-        }
+    /**
+     * The tray icon's balloon (clicking it fires the tray action). macOS drops it from a plain {@code java} process,
+     * so there only the helper shows notices: without it, or with its notices not allowed, none is shown, and the log
+     * says so once. Any thread.
+     */
+    private void balloon(String title, String body, TrayIcon.MessageType type) {
         awt(() -> {
-            TrayIcon t = tray;
+            TrayIcon t = awtIcon;
             if (t != null) t.displayMessage(title, body, type);
+            else if (!saidNothingShown) {
+                saidNothingShown = true;
+                System.err.println("No notice shown: no tray icon, and the menu bar helper's notices aren't allowed");
+            }
         });
     }
+
+    /** Whether a notice found nowhere to be shown (said once in the log). AWT thread. */
+    boolean saidNothingShown() { return saidNothingShown; }
 
     /** The unread count the menu bar shows (set on AWT's thread). */
     public int unread() {
@@ -291,7 +315,7 @@ public final class Notifier {
         boolean changed = count != unread;
         unread = count;
         tooltip = count > 0 ? I18n.t("notifier.tooltipUnread", count) : "Unichat";
-        TrayIcon t = tray;
+        TrayIcon t = awtIcon;
         if (t != null) {
             t.setToolTip(tooltip);
             if (changed) t.setImage(icon());
@@ -319,7 +343,7 @@ public final class Notifier {
         PopupMenu m = menu;
         if (m == null) return;
         java.util.List<String> lines = CloudTexts.menuLines(s, java.time.Instant.now());
-        double ring = Core.preferences().getBool(TRAY_PROGRESS, true) ? CloudTexts.ring(s) : Double.NaN;
+        double ring = Core.preferences().getBool(Preferences.TRAY_PROGRESS, true) ? CloudTexts.ring(s) : Double.NaN;
         if (!lines.equals(cloudLines)) {
             cloudItems.forEach(m::remove);
             cloudItems.clear();
@@ -346,7 +370,7 @@ public final class Notifier {
     }
 
     private void showProgress() {
-        TrayIcon t = tray;
+        TrayIcon t = awtIcon;
         if (t != null) t.setImage(icon());
         NativeBar b = bar;
         if (b != null) b.setProgress(progress());
@@ -357,7 +381,7 @@ public final class Notifier {
      * the first is done); total 0 puts the icon back. Off in Ajustes, the icon stays as it is. Any thread.
      */
     public void setDownloadProgress(int done, int total) {
-        double f = total <= 0 || !Core.preferences().getBool(TRAY_PROGRESS, true) ? Double.NaN : done == 0 ? -1 : (double) done / total;
+        double f = total <= 0 || !Core.preferences().getBool(Preferences.TRAY_PROGRESS, true) ? Double.NaN : done == 0 ? -1 : (double) done / total;
         awt(() -> {
             if (Double.compare(f, download) == 0) return;
             download = f;
@@ -368,7 +392,7 @@ public final class Notifier {
     /** A round of saving ended: how many, and the chat of the last (clicking the notice opens it). Any thread. */
     public void downloadsDone(int saved, Chat chat) {
         Preferences s = Core.preferences();
-        if (!s.notificationsEnabled() || !s.getBool(NOTIFY_DONE, true)) return;
+        if (!s.notificationsEnabled() || !s.getBool(Preferences.NOTIFY_DONE, true)) return;
         system(chat.id(), I18n.t("notifier.downloadsDone"), I18n.n("notifier.downloadsSaved", saved, chat.title()), TrayIcon.MessageType.INFO);
     }
 
@@ -405,14 +429,14 @@ public final class Notifier {
         };
     }
 
-    /** A notice of Unichat's own (not a message): macOS's own when allowed, else the card or the tray's balloon. */
+    /** A notice of Unichat's own (not a message): macOS's own when allowed, else the tray's balloon. */
     private void system(String chatId, String title, String body, TrayIcon.MessageType type) {
         NativeBar b = bar;
         if (b != null && Boolean.TRUE.equals(b.notificationsAllowed())) {
             b.notify(chatId, title, body, false);
             return;
         }
-        javafx.application.Platform.runLater(() -> show(title, body, chatId, type));
+        balloon(title, body, type);
     }
 
     private BufferedImage icon() {
@@ -450,7 +474,7 @@ public final class Notifier {
         g.setRenderingHint(java.awt.RenderingHints.KEY_TEXT_ANTIALIASING, java.awt.RenderingHints.VALUE_TEXT_ANTIALIAS_ON);
         g.setRenderingHint(java.awt.RenderingHints.KEY_INTERPOLATION, java.awt.RenderingHints.VALUE_INTERPOLATION_BICUBIC);
         g.drawImage(icon, 0, 0, BADGED_SIZE, BADGED_SIZE, null);
-        String text = Formats.badge(count);
+        String text = Counts.badge(count);
         g.setFont(new java.awt.Font(java.awt.Font.SANS_SERIF, java.awt.Font.BOLD, text.length() > 2 ? 15 : 19));
         java.awt.FontMetrics fm = g.getFontMetrics();
         int w = Math.max(BADGE_HEIGHT, fm.stringWidth(text) + 6);
@@ -467,12 +491,13 @@ public final class Notifier {
     /** After the tray was built, if it's still being built: both on AWT's thread. */
     public void dispose() {
         disposed = true;
+        Core.preferences().removeListener(preferencesListener);
         awt(() -> {
             NativeBar b = bar;
             bar = null;
             if (b != null) b.close();
-            TrayIcon t = tray;
-            tray = null;
+            TrayIcon t = awtIcon;
+            awtIcon = null;
             if (t != null) SystemTray.getSystemTray().remove(t);
         });
     }

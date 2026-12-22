@@ -1,7 +1,7 @@
 package app.unichat.ui;
 
 import app.unichat.Present;
-import app.unichat.ui.desktop.Notifier;
+import app.unichat.desk.Tray;
 import app.unichat.service.MockChatService;
 import app.unichat.settings.Settings;
 import java.io.IOException;
@@ -61,7 +61,7 @@ class FavoritesRowUiTest {
         svc.setFavorite("!gaming:demo", true).get();
         Scene scene = FxWait.fx(() -> {
             stage = new Stage();
-            MainView view = new MainView(svc, stage, new Notifier(() -> { }, () -> { }, id -> { }, () -> { }), () -> { }, url -> { });
+            MainView view = new MainView(svc, stage, new Tray(() -> { }, () -> { }, id -> { }, () -> { }), () -> { }, url -> { });
             Scene sc = new Scene(view, 1100, 760);
             Theme.register(sc);
             stage.setScene(sc);

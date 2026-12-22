@@ -7,7 +7,7 @@ import java.util.function.Consumer;
 
 /**
  * Each account that ended signing in by itself from the vault, or that waits for the person's PIN: one line as a toast in
- * the window and a desktop notice (which decides by its kind whether to show: {@code Notifier.sharedSignIn}); the same
+ * the window and a desktop notice (which decides by its kind whether to show: {@code desk.Tray.sharedSignIn}); the same
  * outcome again for an account is told once.
  */
 final class SignInTold implements Consumer<SignInOutcome> {

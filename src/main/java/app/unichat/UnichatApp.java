@@ -16,15 +16,15 @@ import app.unichat.support.Seen;
 import app.unichat.ui.AwayRelease;
 import app.unichat.ui.Browser;
 import app.unichat.ui.desktop.DockIcon;
-import app.unichat.ui.desktop.MacScreen;
+import app.unichat.desk.MacScreen;
 import app.unichat.ui.desktop.TrayReopen;
-import app.unichat.ui.desktop.WindowsScreen;
+import app.unichat.desk.WindowsScreen;
 import app.unichat.ui.login.LoginView;
 import app.unichat.ui.settings.SettingsWindow;
 import app.unichat.ui.desktop.MacQuit;
 import app.unichat.ui.MainView;
 import app.unichat.ui.SessionAlerts;
-import app.unichat.ui.desktop.Notifier;
+import app.unichat.desk.Tray;
 import app.unichat.ui.Theme;
 import edu.umd.cs.findbugs.annotations.SuppressFBWarnings;
 import javafx.application.Application;
@@ -43,7 +43,7 @@ public final class UnichatApp extends Application {
     @SuppressWarnings("NullAway.Init") // start() sets it first: JavaFX calls nothing of this class before start()
     private Scene scene;
     @SuppressWarnings("NullAway.Init") // start() sets it first: JavaFX calls nothing of this class before start()
-    private Notifier notifier;
+    private Tray notifier;
     /** The session's service; null on the login screen and after logging out. */
     private volatile @Nullable ChatService service;
     /** The main window's view, let go while the window is closed a while and built again on opening. */
@@ -101,8 +101,8 @@ public final class UnichatApp extends Application {
             stage.setY(y);
         }
 
-        // Tray/balloon clicks arrive on the AWT thread; the macOS card on the FX thread.
-        notifier = new Notifier(this::showWindow, () -> Platform.runLater(() -> {
+        // Tray/balloon clicks arrive on the AWT thread, the helper's on its reader: each hops to FX itself.
+        notifier = new Tray(this::showWindow, () -> Platform.runLater(() -> {
             saveGeometry();
             hideToTray();
         }), this::openFromNotification, this::quit);

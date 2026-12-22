@@ -15,6 +15,7 @@ Each package may only depend on the ones below it. `ArchitectureTest` checks thi
 | `api` | The boundary: the roles the window uses from the core and the records they carry (`Core` holds them) | `model`, `support` |
 | `service` | The API the UI uses (`ChatService`, `BridgeAccess`) and demo mode | `login`, `model`, `settings` |
 | `server` | Local server: installs, starts and watches tuwunel and the bridges | `bridge`, `settings`, `support` |
+| `desk` | The computer's side of notices, owned by the core with or without a window: the tray (`Tray`, implements `api.SystemNotices`), the macOS menu-bar helper (`NativeBar`), the Dock/taskbar badge, and the screen-away sources (`MacScreen`, `WindowsScreen`). AWT and JNA, no JavaFX (`ArchitectureTest.deskHasNoWindowInIt`) | `api`, `service`, `model`, `support` |
 | `stt` | Speech to text | `settings`, `support`, `video` |
 | `assist` | Reply drafts with the person's AI CLI | `model`, `settings`, `support` |
 | `codec` | Media codecs both sides use: a file's frames (GIF, WebP, WebM, Lottie) or a smaller, playable file, with the bundled ffmpeg, libwebp and rlottie (`Ffmpeg`, `AnimatedWebp`, `VideoFrames`, `GifFrames`…). Stateless tools, not the core: a window in another toolkit brings its own | `settings`, `support` |
@@ -29,7 +30,7 @@ Each package may only depend on the ones below it. `ArchitectureTest` checks thi
 | `update` | Asks GitHub whether there is a new version of Unichat (`UpdateChecker`; the rules without network in `UpdatePolicy`) | `settings`, `support` |
 | `settings` | Preferences (implements `api.Preferences`) | `support`, `api` |
 | `wire` | The boundary on HTTP for a window in another process or language: `WireServer` (the core's side), `WireClient` (a window's), `CoreRoles` (what is served), `WireJson` (the encoding; `@type` only names the app's classes) | `api`, `service`, `model`, `support` |
-| `model`, `support`, `bridge` | Domain data; utilities (`Os`, `Hashes`, `Redactor`, `BundledTools`, `Urls`, `Errors`, `Folders`, `Processes`, `Threads`, `ConvertedFiles`, `AppVersion`, `ErrorReport`, `PathParts`, `BoundedMap`, `LighterPictures`: a server thumbnail kept as the lightest file, `SharedSession`: one network's login as the vault carries it to another computer, `DiscordTokens`: the shape of a Discord user token); what `matrix` and `server` share about the bridges (`BridgeStates`, `BridgePorts`, `LoginsCache`, `ChatLimits`: how many chats each bridge was asked for, `SessionFields`: which login values each cookie/token bridge keeps and which step field each fills) | nothing in the project (`bridge`: `support` only) |
+| `model`, `support`, `bridge` | Domain data; utilities (`Os`, `Hashes`, `Redactor`, `BundledTools`, `Urls`, `Errors`, `Folders`, `Processes`, `Threads`, `Speech`: the computer's voice, `Counts`: a count as a badge shows it, `ConvertedFiles`, `AppVersion`, `ErrorReport`, `PathParts`, `BoundedMap`, `LighterPictures`: a server thumbnail kept as the lightest file, `SharedSession`: one network's login as the vault carries it to another computer, `DiscordTokens`: the shape of a Discord user token); what `matrix` and `server` share about the bridges (`BridgeStates`, `BridgePorts`, `LoginsCache`, `ChatLimits`: how many chats each bridge was asked for, `SessionFields`: which login values each cookie/token bridge keeps and which step field each fills) | nothing in the project (`bridge`: `support` only) |
 
 Signing in creates the service, so the first screen gets a `service.SignIn` (the root's `SignInFlow`, the one place
 that names Matrix and the local server together) and never names `matrix`.
@@ -116,7 +117,7 @@ the areas use it, and `MainView` puts them together. A member is `public` only w
 | `ui.media` | Photos, video, audio and animations: viewers, players, caches, tiles, the profile's media |
 | `ui.emoji` | Emoji picker, search and inline pictures, reactions, sticker and GIF grids, the media library |
 | `ui.settings` | `SettingsWindow`, `SettingsForm` and the pages (`NetworksPage`, `AiReplyPage`…); settings applied live from the cloud |
-| `ui.desktop` | Dock, tray, menu bar, notifications, window switching, quitting |
+| `ui.desktop` | Dock, window switching, menus, quitting (the tray and notices are `desk`) |
 | `ui.login` | Signing in, bridge logins, accounts, Telegram keys, Discord servers |
 
 ## `server`

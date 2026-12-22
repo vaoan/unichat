@@ -1,9 +1,9 @@
-package app.unichat.ui.settings;
+package app.unichat.service;
 
 import app.unichat.api.CloudSync;
 
-import app.unichat.ui.Formats;
 import app.unichat.support.I18n;
+import app.unichat.support.Sizes;
 import org.jspecify.annotations.Nullable;
 
 import java.time.Duration;
@@ -22,7 +22,7 @@ public final class CloudTexts {
     private CloudTexts() {}
 
     /** Ajustes → Nube's line: the step going on (with its file's progress and the speed), or how the last round went. */
-    static String status(CloudSync.Status s, Instant now) {
+    public static String status(CloudSync.Status s, Instant now) {
         CloudSync.Activity a = s.now();
         if (a != null) return switch (a.step()) {
             case SETTINGS -> I18n.t("settings.cloud.doing.SETTINGS");
@@ -86,7 +86,7 @@ public final class CloudTexts {
      * A computer's name in the vault as shown anywhere: from the account, so one plain line of at most 64 characters
      * ({@link app.unichat.api.VaultView#label}); words for one that has none.
      */
-    static String computer(String label) {
+    public static String computer(String label) {
         String clean = app.unichat.api.VaultView.label(label);
         return clean.isBlank() ? I18n.t("settings.vault.unnamed") : clean;
     }
@@ -102,7 +102,7 @@ public final class CloudTexts {
         if (a != null) {
             boolean files = a.step() == CloudSync.Step.UPLOADING || a.step() == CloudSync.Step.VERIFYING;
             out.add(I18n.t("notifier.cloud." + a.step().name(), a.done() + 1, a.total())
-                    + (a.bytesPerSecond() > 0 ? " · " + Formats.fileSize(a.bytesPerSecond()) + "/s" : ""));
+                    + (a.bytesPerSecond() > 0 ? " · " + Sizes.text(a.bytesPerSecond()) + "/s" : ""));
             if (files && a.item() != null) out.add(a.size() > 0 ? I18n.t("notifier.cloud.file", a.item(), percent(a)) : a.item());
             if (files) out.add(I18n.n("notifier.cloud.left", a.total() - a.done()) + retrying(s));
             return out;
@@ -131,7 +131,7 @@ public final class CloudTexts {
     }
 
     private static String percentAndSpeed(CloudSync.Activity a) {
-        return (a.size() > 0 ? " · " + percent(a) + " %" : "") + (a.bytesPerSecond() > 0 ? " · " + Formats.fileSize(a.bytesPerSecond()) + "/s" : "");
+        return (a.size() > 0 ? " · " + percent(a) + " %" : "") + (a.bytesPerSecond() > 0 ? " · " + Sizes.text(a.bytesPerSecond()) + "/s" : "");
     }
 
     private static String retrying(CloudSync.Status s) {

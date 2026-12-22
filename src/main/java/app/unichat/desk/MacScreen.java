@@ -1,4 +1,4 @@
-package app.unichat.ui.desktop;
+package app.unichat.desk;
 
 import app.unichat.support.ScreenAway;
 import java.util.function.Consumer;

@@ -29,6 +29,8 @@
     <jacoco.floor.app.unichat.bridge>0.95</jacoco.floor.app.unichat.bridge>
     <jacoco.floor.app.unichat.cloak>0.65</jacoco.floor.app.unichat.cloak>
     <jacoco.floor.app.unichat.codec>0.85</jacoco.floor.app.unichat.codec>
+    <!-- desk at 0.40, under its Mac 0.47: without a display there's no tray to build, only its thread, texts and helper. -->
+    <jacoco.floor.app.unichat.desk>0.40</jacoco.floor.app.unichat.desk>
     <jacoco.floor.app.unichat.cloud>0.90</jacoco.floor.app.unichat.cloud>
     <jacoco.floor.app.unichat.gif>0.85</jacoco.floor.app.unichat.gif>
     <jacoco.floor.app.unichat.links>0.85</jacoco.floor.app.unichat.links>
@@ -46,8 +48,9 @@
     <!-- ui.chats at 0.05 (floors go by 0.05): its screens are tested headless (0.90 there); "Load older chats" (sheet, button, bar) grew it
          with code only those tests reach, ~0.09 on Linux without them. -->
     <jacoco.floor.app.unichat.ui.chats>0.05</jacoco.floor.app.unichat.ui.chats>
-    <!-- ui.desktop at 0.20, not its Mac 0.26: on Linux the macOS-only tests (DockIconTest, MacScreen's) don't run, ~0.245 there. -->
-    <jacoco.floor.app.unichat.ui.desktop>0.20</jacoco.floor.app.unichat.ui.desktop>
+    <!-- ui.desktop at 0.05, not its Mac 0.12: the tray and the screen-away classes its plain tests reached went to desk, and
+         on Linux the macOS-only DockIconTest case doesn't run. Its UI tests reach it (0.60 headless). -->
+    <jacoco.floor.app.unichat.ui.desktop>0.05</jacoco.floor.app.unichat.ui.desktop>
     <jacoco.floor.app.unichat.ui.emoji>0.05</jacoco.floor.app.unichat.ui.emoji>
     <jacoco.floor.app.unichat.ui.login>0.00</jacoco.floor.app.unichat.ui.login>
     <jacoco.floor.app.unichat.ui.media>0.10</jacoco.floor.app.unichat.ui.media>
@@ -404,6 +407,7 @@
                 <rule><element>PACKAGE</element><includes><include>app.unichat.cloak</include></includes><limits><limit><counter>LINE</counter><value>COVEREDRATIO</value><minimum>${jacoco.floor.app.unichat.cloak}</minimum></limit></limits></rule>
                 <rule><element>PACKAGE</element><includes><include>app.unichat.codec</include></includes><limits><limit><counter>LINE</counter><value>COVEREDRATIO</value><minimum>${jacoco.floor.app.unichat.codec}</minimum></limit></limits></rule>
                 <rule><element>PACKAGE</element><includes><include>app.unichat.cloud</include></includes><limits><limit><counter>LINE</counter><value>COVEREDRATIO</value><minimum>${jacoco.floor.app.unichat.cloud}</minimum></limit></limits></rule>
+                <rule><element>PACKAGE</element><includes><include>app.unichat.desk</include></includes><limits><limit><counter>LINE</counter><value>COVEREDRATIO</value><minimum>${jacoco.floor.app.unichat.desk}</minimum></limit></limits></rule>
                 <rule><element>PACKAGE</element><includes><include>app.unichat.gif</include></includes><limits><limit><counter>LINE</counter><value>COVEREDRATIO</value><minimum>${jacoco.floor.app.unichat.gif}</minimum></limit></limits></rule>
                 <rule><element>PACKAGE</element><includes><include>app.unichat.links</include></includes><limits><limit><counter>LINE</counter><value>COVEREDRATIO</value><minimum>${jacoco.floor.app.unichat.links}</minimum></limit></limits></rule>
                 <rule><element>PACKAGE</element><includes><include>app.unichat.login</include></includes><limits><limit><counter>LINE</counter><value>COVEREDRATIO</value><minimum>${jacoco.floor.app.unichat.login}</minimum></limit></limits></rule>
@@ -636,7 +640,7 @@
         <jacoco.floor.app.unichat.stt>0.85</jacoco.floor.app.unichat.stt>
         <jacoco.floor.app.unichat.ui>0.80</jacoco.floor.app.unichat.ui>
         <jacoco.floor.app.unichat.ui.chats>0.90</jacoco.floor.app.unichat.ui.chats>
-        <!-- ui.desktop at 0.40, not its Mac 0.52: on Linux the macOS-only tests (DockIconTest, MacScreen's) don't run. -->
+        <!-- ui.desktop at 0.40, not its Mac 0.60: on Linux the macOS-only tests (DockIconTest's, the Dock's) don't run. -->
         <jacoco.floor.app.unichat.ui.desktop>0.40</jacoco.floor.app.unichat.ui.desktop>
         <!-- ui.emoji at 0.70, under its Linux figure (0.73 on CI): EmojiPickerUiTest and EmojiInlineUiTest run on macOS only. -->
         <jacoco.floor.app.unichat.ui.emoji>0.70</jacoco.floor.app.unichat.ui.emoji>

@@ -3,7 +3,7 @@ package app.unichat.ui.chats;
 import app.unichat.ui.FxWait;
 import app.unichat.ui.MainView;
 import app.unichat.ui.Theme;
-import app.unichat.ui.desktop.Notifier;
+import app.unichat.desk.Tray;
 import app.unichat.model.Chat;
 import app.unichat.service.MockChatService;
 import edu.umd.cs.findbugs.annotations.SuppressFBWarnings;
@@ -86,7 +86,7 @@ class TypingDotsUiTest {
         Stage[] stage = new Stage[1];
         MainView view = fx(() -> {
             stage[0] = new Stage();
-            MainView v = new MainView(svc, stage[0], new Notifier(() -> { }, () -> { }, id -> { }, () -> { }), () -> { }, url -> { });
+            MainView v = new MainView(svc, stage[0], new Tray(() -> { }, () -> { }, id -> { }, () -> { }), () -> { }, url -> { });
             Scene sc = new Scene(v, 1100, 760);
             Theme.register(sc);
             stage[0].setScene(sc);

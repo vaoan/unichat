@@ -1,6 +1,6 @@
-package app.unichat.ui.desktop;
+package app.unichat.desk;
 
-import app.unichat.ui.Formats;
+import app.unichat.support.Counts;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.condition.DisabledOnOs;
 import org.junit.jupiter.api.condition.OS;
@@ -24,12 +24,12 @@ class TrayCountTest {
     @Test
     void theIconCarriesTheCountOnlyWhenThereIsOne() {
         BufferedImage icon = new BufferedImage(16, 16, BufferedImage.TYPE_INT_ARGB);
-        assertSame(icon, Notifier.withCount(icon, 0));
-        BufferedImage one = Notifier.withCount(icon, 3);
-        BufferedImage many = Notifier.withCount(icon, 12345);
+        assertSame(icon, Tray.withCount(icon, 0));
+        BufferedImage one = Tray.withCount(icon, 3);
+        BufferedImage many = Tray.withCount(icon, 12345);
         assertTrue((one.getRGB(one.getWidth() - 3, one.getHeight() - 10) >>> 24) > 0, "a badge in the corner");
         assertEquals(0, many.getRGB(0, 0) >>> 24, "the rest stays the icon");
-        assertEquals("99+", Formats.badge(12345));
+        assertEquals("99+", Counts.badge(12345));
     }
 
     @SuppressWarnings("NullAway") // headless: no AWT menu can be made, and this helper is never asked for one

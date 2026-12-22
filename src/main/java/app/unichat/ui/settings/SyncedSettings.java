@@ -2,8 +2,7 @@ package app.unichat.ui.settings;
 
 import app.unichat.api.Core;
 import app.unichat.ui.desktop.DockIcon;
-import app.unichat.ui.desktop.NativeBar;
-import app.unichat.ui.desktop.Notifier;
+import app.unichat.desk.NativeBar;
 import app.unichat.ui.timeline.AiReplyButton;
 import app.unichat.support.I18n;
 
@@ -20,7 +19,6 @@ public final class SyncedSettings {
         AiReplyButton.SHOWN.set(Core.ai().enabled());
         NativeBar.applyGlobalShortcut(Core.preferences().globalShortcut());
         DockIcon.settingChanged();
-        Notifier.notificationsChanged();
         Core.updates().settingChanged();
         redraw.run();
         String page = SettingsWindow.currentPage(); // null: no window open

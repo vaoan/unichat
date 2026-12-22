@@ -32,9 +32,9 @@ A bug fixed is a lesson; keep it where it will be seen next time, in the same ch
 The `learn` skill walks through it. Don't keep a lesson here, nor one that the code already makes impossible.
 
 ## Where the details are
-- `src/main/java/app/unichat/<package>/CLAUDE.md` — each package's notes (ui, matrix, service, server, model, support, bridge, video, voice, stt, assist, cloak, autosave, cloud, login, links, gif, update, settings).
+- `src/main/java/app/unichat/<package>/CLAUDE.md` — each package's notes (ui, matrix, service, server, model, support, bridge, desk, video, voice, stt, assist, cloak, autosave, cloud, login, links, gif, update, settings).
 - `src/test/CLAUDE.md` — how tests wait, UI tests headless, CI on Linux.
-- `src/main/java/app/unichat/ui/*/CLAUDE.md` — each UI area's notes: `chats`, `timeline` (message HTML), `media` (viewers, animations), `emoji`, `settings` (the window), `desktop` (macOS window/tray/Dock, quitting), `login`.
+- `src/main/java/app/unichat/ui/*/CLAUDE.md` — each UI area's notes: `chats`, `timeline` (message HTML), `media` (viewers, animations), `emoji`, `settings` (the window), `desktop` (macOS window/Dock, quitting; the tray is `desk`), `login`.
 - `.claude/rules/` — topics across folders: i18n, CSS and icons, Java comments.
 - `native/`, `server/`, `packaging/`, `.github/` — the no-Docker stack and native builds; the Docker server; packages, releases and signing; CI.
 - `.claude/agents/` (reviewer, security-reviewer), `.claude/skills/` (snapshot, learn, health), `.claude/settings.json` (hooks) — how Claude works here.

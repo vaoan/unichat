@@ -1,0 +1,246 @@
+package app.unichat.desk;
+
+import app.unichat.api.Core;
+import app.unichat.api.MemoryPreferences;
+import app.unichat.api.Notice;
+import app.unichat.api.Preferences;
+import app.unichat.model.Chat;
+import app.unichat.model.Message;
+import app.unichat.model.MessageType;
+import app.unichat.model.Network;
+import app.unichat.service.NoticeTexts;
+import app.unichat.service.SignInOutcome.State;
+import org.jspecify.annotations.Nullable;
+import org.junit.jupiter.api.AfterEach;
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.io.TempDir;
+
+import java.awt.EventQueue;
+import java.awt.image.BufferedImage;
+import java.lang.reflect.InvocationTargetException;
+import java.nio.file.Path;
+import java.time.Instant;
+import java.util.List;
+import java.util.concurrent.CompletableFuture;
+import java.util.concurrent.CopyOnWriteArrayList;
+import java.util.concurrent.CountDownLatch;
+import java.util.concurrent.atomic.AtomicInteger;
+import java.util.function.Consumer;
+
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertNotEquals;
+import static org.junit.jupiter.api.Assertions.assertNull;
+import static org.junit.jupiter.api.Assertions.assertSame;
+import static org.junit.jupiter.api.Assertions.assertTrue;
+
+/**
+ * The tray with no window in it: built on AWT's own thread (on macOS it shares the main thread with JavaFX, and AWT
+ * called from the FX one hung the app), the core's notices, the count. Headless (surefire sets {@code java.awt.headless}):
+ * there is no tray here, what's seen is the thread, where a click goes and what is told.
+ */
+class TrayTest {
+    @TempDir Path dir;
+    private final Preferences before = Core.preferences();
+    private final MemoryPreferences prefs = new MemoryPreferences(Path.of("unused"));
+
+    @BeforeEach
+    void ownPreferences() {
+        Core.use(prefs);
+    }
+
+    @AfterEach
+    void theirPreferences() {
+        Core.use(before);
+    }
+
+    private static Tray tray() {
+        return new Tray(() -> { }, () -> { }, id -> { }, () -> { });
+    }
+
+    /** What AWT's thread had queued before this has run. */
+    private static void awtDone() throws InterruptedException, InvocationTargetException {
+        EventQueue.invokeAndWait(() -> { });
+    }
+
+    private static Chat chat(String id) {
+        Chat c = new Chat(id);
+        c.setTitle("Laura");
+        c.setNetwork(Network.WHATSAPP);
+        return c;
+    }
+
+    private static Message message(String chatId) {
+        Message m = new Message("$1", chatId, "@laura", "Laura", false, Instant.parse("2030-01-01T12:00:00Z"));
+        m.setType(MessageType.TEXT);
+        m.setBody("hola");
+        return m;
+    }
+
+    @Test
+    void theTrayIsBuiltOnAwtsThreadAndSaysWhenItExists() throws Exception {
+        CountDownLatch release = new CountDownLatch(1);
+        CompletableFuture<Void> holding = new CompletableFuture<>();
+        EventQueue.invokeLater(() -> { // AWT's thread busy: the tray waits for it
+            holding.complete(null);
+            try {
+                release.await();
+            } catch (InterruptedException e) {
+                Thread.currentThread().interrupt();
+            }
+        });
+        holding.get();
+        Tray n = tray();
+        CompletableFuture<Boolean> ready = n.ready();
+        assertFalse(ready.isDone(), "built on AWT's thread, not the one that made the Tray");
+        CompletableFuture<Boolean> onAwt = ready.thenApply(tray -> EventQueue.isDispatchThread());
+        release.countDown();
+        assertFalse(ready.get(), "no tray without a display");
+        assertTrue(onAwt.get(), "it says so from AWT's thread: whoever listens hops to theirs");
+        n.dispose();
+    }
+
+    /** A click on the tray before any notice handed the window a null chat, and opening it threw. */
+    @Test
+    void theTrayClickedBeforeAnyNoticeBringsTheWindowAlone() {
+        AtomicInteger shown = new AtomicInteger();
+        List<String> opened = new CopyOnWriteArrayList<>();
+        Tray n = new Tray(shown::incrementAndGet, () -> { }, opened::add, () -> { });
+        try {
+            n.openLast(); // what the tray's click runs: no TrayIcon can be built headless to click
+            assertEquals(1, shown.get(), "the window comes");
+            assertEquals(List.of(), opened, "no chat to open");
+        } finally {
+            n.dispose();
+        }
+    }
+
+    @Test
+    void aMessageNoticeIsWhereTheTrayClickGoesAndAClearIsNot() throws Exception {
+        List<String> opened = new CopyOnWriteArrayList<>();
+        Tray n = new Tray(() -> { }, () -> { }, opened::add, () -> { });
+        try {
+            n.show(new Notice(Notice.Kind.MESSAGE, "!a", "Laura", "hola"));
+            n.show(NoticeTexts.cleared("!b"));
+            assertEquals("!a", n.lastChatId(), "a chat read doesn't move where the click goes");
+            n.openLast();
+            assertEquals(List.of("!a"), opened);
+        } finally {
+            n.dispose();
+        }
+    }
+
+    @Test
+    void withNoticesOffAMessageIsLeftOutAndAReminderStillComes() {
+        prefs.setNotificationsEnabled(false);
+        Tray n = tray();
+        try {
+            n.notify(chat("!a"), message("!a"));
+            assertNull(n.lastChatId(), "no message notice with notices off");
+            n.reminder(chat("!r"));
+            assertEquals("!r", n.lastChatId(), "a reminder is asked for: it comes anyway");
+        } finally {
+            n.dispose();
+        }
+    }
+
+    @Test
+    void aMessageThePersonGetsIsTheCoresNotice() {
+        Tray n = tray();
+        try {
+            n.notify(chat("!a"), message("!a"));
+            assertEquals("!a", n.lastChatId(), "posted through the same notice as show(Notice)");
+        } finally {
+            n.dispose();
+        }
+    }
+
+    /** macOS without the helper's notices allowed, or no tray: nothing to show it, and the log says so (once). */
+    @Test
+    void aNoticeWithNowhereToShowItIsSaidInTheLog() throws Exception {
+        Tray n = tray();
+        try {
+            awtDone();
+            assertFalse(n.saidNothingShown());
+            n.show(NoticeTexts.reminder(chat("!r")));
+            awtDone();
+            assertTrue(n.saidNothingShown(), "no tray headless: the notice went nowhere, and the log said so");
+        } finally {
+            n.dispose();
+        }
+    }
+
+    @Test
+    void theCountIsTheTraysUnread() throws Exception {
+        Tray n = tray();
+        try {
+            n.count(3);
+            awtDone();
+            assertEquals(3, n.unread());
+            n.count(0);
+            awtDone();
+            assertEquals(0, n.unread());
+        } finally {
+            n.dispose();
+        }
+    }
+
+    /** Ajustes or another computer turning notices on or off relabel the menu: the tray hears the setting itself. */
+    @Test
+    void theTrayHearsNoticesTurnedOnOrOffUntilItGoes() {
+        Counted counted = new Counted(new MemoryPreferences(dir));
+        Core.use(counted);
+        Tray n = tray();
+        assertEquals(1, counted.listeners.get(), "listening from the start");
+        counted.setNotificationsEnabled(false); // relabels; nothing to label headless, and nothing throws
+        n.dispose();
+        assertEquals(0, counted.listeners.get(), "and no more once it's gone");
+    }
+
+    /** Preferences that count who listens. */
+    private static final class Counted implements Preferences {
+        private final Preferences in;
+        final AtomicInteger listeners = new AtomicInteger();
+
+        Counted(Preferences in) { this.in = in; }
+
+        @Override public @Nullable String getString(String key) { return in.getString(key); }
+        @Override public String getString(String key, String def) { return in.getString(key, def); }
+        @Override public void set(String key, @Nullable String value) { in.set(key, value); }
+        @Override public void clear(String key) { in.clear(key); }
+        @Override public void flush() { in.flush(); }
+        @Override public Path dir() { return in.dir(); }
+
+        @Override public void addListener(Consumer<@Nullable String> l) {
+            listeners.incrementAndGet();
+            in.addListener(l);
+        }
+
+        @Override public void removeListener(Consumer<@Nullable String> l) {
+            listeners.decrementAndGet();
+            in.removeListener(l);
+        }
+    }
+
+    @Test
+    void theIconCarriesARingWhileSavingAndIsItselfOtherwise() {
+        BufferedImage icon = new BufferedImage(32, 32, BufferedImage.TYPE_INT_ARGB);
+        assertSame(icon, Tray.withProgress(icon, Double.NaN), "nothing going on: as it is");
+        BufferedImage half = Tray.withProgress(icon, 0.5);
+        assertNotEquals(0, half.getRGB(4, 24) >>> 24, "the ring, in the lower left corner");
+        assertEquals(0, half.getRGB(28, 4) >>> 24, "the rest of the icon untouched");
+        assertNotEquals(0, Tray.withProgress(icon, -1).getRGB(8, 18) >>> 24, "still unknown: a ring too");
+    }
+
+    @Test
+    void aSignInFromTheVaultThatNeedsThePersonIsAlwaysToldASuccessOnlyWithNotices() {
+        for (boolean on : new boolean[] {true, false}) {
+            assertTrue(Tray.tellsSharedSignIn(State.FAILED, on), "a failure, notices " + on);
+            assertTrue(Tray.tellsSharedSignIn(State.NEEDS_PIN, on), "a PIN to type, notices " + on);
+            assertFalse(Tray.tellsSharedSignIn(State.SIGNING_IN, on), "under way, notices " + on);
+        }
+        assertTrue(Tray.tellsSharedSignIn(State.SIGNED_IN, true));
+        assertFalse(Tray.tellsSharedSignIn(State.SIGNED_IN, false));
+    }
+}

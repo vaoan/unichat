@@ -1,6 +1,6 @@
 package app.unichat.ui;
 
-import app.unichat.ui.desktop.Notifier;
+import app.unichat.desk.Tray;
 import app.unichat.service.MockChatService;
 import javafx.application.Platform;
 import javafx.event.Event;
@@ -39,7 +39,7 @@ class MediaClickUiTest {
         Scene scene = fx(() -> {
             Stage stage = new Stage();
             stage.setOpacity(0);
-            MainView view = new MainView(new MockChatService(), stage, new Notifier(() -> { }, () -> { }, id -> { }, () -> { }), () -> { }, url -> { });
+            MainView view = new MainView(new MockChatService(), stage, new Tray(() -> { }, () -> { }, id -> { }, () -> { }), () -> { }, url -> { });
             Scene sc = new Scene(view, 1100, 800);
             Theme.register(sc);
             stage.setScene(sc);

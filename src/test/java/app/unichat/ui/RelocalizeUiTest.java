@@ -1,6 +1,6 @@
 package app.unichat.ui;
 
-import app.unichat.ui.desktop.Notifier;
+import app.unichat.desk.Tray;
 import app.unichat.service.MockChatService;
 import edu.umd.cs.findbugs.annotations.SuppressFBWarnings;
 import javafx.application.Platform;
@@ -38,7 +38,7 @@ class RelocalizeUiTest {
     }
 
     private static MainView view(MockChatService svc, Stage stage) {
-        return new MainView(svc, stage, new Notifier(() -> { }, () -> { }, id -> { }, () -> { }), () -> { }, url -> { });
+        return new MainView(svc, stage, new Tray(() -> { }, () -> { }, id -> { }, () -> { }), () -> { }, url -> { });
     }
 
     @Test

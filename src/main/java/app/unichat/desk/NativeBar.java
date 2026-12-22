@@ -1,7 +1,7 @@
-package app.unichat.ui.desktop;
+package app.unichat.desk;
 
 
-import app.unichat.ui.Formats;
+import app.unichat.support.Counts;
 import edu.umd.cs.findbugs.annotations.SuppressFBWarnings;
 import org.jspecify.annotations.Nullable;
 import java.awt.CheckboxMenuItem;
@@ -123,7 +123,7 @@ public final class NativeBar {
 
     /** The count beside the icon; 0 shows none. */
     void setCount(int count) {
-        send("count\t" + (count > 0 ? Formats.badge(count) : "") + "\n");
+        send("count\t" + (count > 0 ? Counts.badge(count) : "") + "\n");
     }
 
     /** Saving going on: a ring on the icon, filled {@code f} (spinning while -1); NaN takes it away. */

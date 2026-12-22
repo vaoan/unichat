@@ -1,7 +1,7 @@
 package app.unichat;
 
-import app.unichat.ui.desktop.MacScreen;
-import app.unichat.ui.desktop.WindowsScreen;
+import app.unichat.desk.MacScreen;
+import app.unichat.desk.WindowsScreen;
 import org.junit.jupiter.api.Test;
 
 import java.util.ArrayList;

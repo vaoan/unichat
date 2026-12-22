@@ -3,7 +3,7 @@ package app.unichat.ui.settings;
 import app.unichat.api.Core;
 import app.unichat.api.Preferences;
 import app.unichat.ui.Shortcuts;
-import app.unichat.ui.Speaker;
+import app.unichat.support.Speech;
 import app.unichat.ui.Theme;
 import app.unichat.support.I18n;
 import edu.umd.cs.findbugs.annotations.SuppressFBWarnings;
@@ -144,7 +144,7 @@ final class AppearancePages {
         Preferences s = Core.preferences();
         Button test = new Button(I18n.t("settings.a11y.testVoice"));
         test.getStyleClass().add("secondary-button");
-        test.setOnAction(e -> Speaker.say(I18n.t("settings.a11y.testVoiceSample")));
+        test.setOnAction(e -> Speech.say(I18n.t("settings.a11y.testVoiceSample")));
         HBox speak = new HBox(10, test, toggle(s.speakMessages(), s::setSpeakMessages));
         speak.setAlignment(Pos.CENTER_RIGHT);
         speak.getChildren().get(1).setAccessibleText(I18n.t("settings.a11y.speakAccessible"));

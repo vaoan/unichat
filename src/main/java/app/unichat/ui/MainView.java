@@ -16,7 +16,7 @@ import app.unichat.ui.chats.NewChatPane;
 import app.unichat.ui.chats.Rail;
 import app.unichat.ui.chats.SidePanel;
 import app.unichat.ui.chats.SpaceTree;
-import app.unichat.ui.desktop.Notifier;
+import app.unichat.desk.Tray;
 import app.unichat.ui.emoji.EmojiGrid;
 import app.unichat.ui.emoji.FavoritesPane;
 import app.unichat.ui.emoji.GifGrid;
@@ -66,7 +66,7 @@ public final class MainView extends StackPane {
 
     private final ChatService svc;
     private final Stage stage;
-    private final Notifier notifier;
+    private final Tray notifier;
     private final ChatListPane listPane;
     private final ThreadPane thread;
     private final InfoPane info;
@@ -136,7 +136,7 @@ public final class MainView extends StackPane {
         // A message's notification, a reminder and the unread count are SessionAlerts': they go on with the view let go.
     };
 
-    public MainView(ChatService given, Stage stage, Notifier notifier, Runnable onLogout, Consumer<String> openLink) {
+    public MainView(ChatService given, Stage stage, Tray notifier, Runnable onLogout, Consumer<String> openLink) {
         this.svc = app.unichat.service.WindowSide.of(given); // the core, as this window speaks to it
         this.stage = stage;
         this.notifier = notifier;

@@ -1,5 +1,6 @@
 package app.unichat.ui.settings;
 
+import app.unichat.service.CloudTexts;
 import app.unichat.api.CloudSync;
 
 import app.unichat.ui.Labels;
