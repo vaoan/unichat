@@ -116,6 +116,11 @@ public final class WireServer implements AutoCloseable {
     private final HttpServer http;
     private final ExecutorService threads = Executors.newVirtualThreadPerTaskExecutor();
     private final String token;
+    /**
+     * What a page's session holds ({@code /session}): everything the token gives but paths and what is never served,
+     * which only the Java window on this disk asks for, its token read from the owner-only link.
+     */
+    private final String pageToken = secret();
     private final Map<String, Role> roles = new ConcurrentHashMap<>();
     /** The roles served by name (not those handed out): what {@code GET /roles} describes. */
     private final Map<String, Role> served = new ConcurrentHashMap<>();
@@ -224,7 +229,7 @@ public final class WireServer implements AutoCloseable {
             if (!allowed(x, false) || !contracted(x) || !"POST".equals(x.getRequestMethod())) return;
             String window = WindowCallbacks.window(x.getRequestHeaders().getFirst(WINDOW));
             callbacks.plays(window, x.getRequestHeaders().getFirst(PLAYS));
-            WireJson.@Nullable FileNames names = "paths".equals(x.getRequestHeaders().getFirst(FILES)) ? null : names(window);
+            WireJson.@Nullable FileNames names = "paths".equals(x.getRequestHeaders().getFirst(FILES)) && owner(x) ? null : names(window);
             byte[] read = body(x);
             if (read == null) return;
             ObjectNode answer = JSON.createObjectNode();
@@ -267,7 +272,7 @@ public final class WireServer implements AutoCloseable {
                 return;
             }
             // The token lives only in the page's memory; a reload trades "again" (kept in the tab) for the next session.
-            byte[] answer = JSON.writeValueAsBytes(JSON.createObjectNode().put("token", token).put("again", oneTimeCode(AGAIN)));
+            byte[] answer = JSON.writeValueAsBytes(JSON.createObjectNode().put("token", pageToken).put("again", oneTimeCode(AGAIN)));
             x.getResponseHeaders().set("Content-Type", "application/json; charset=utf-8");
             x.getResponseHeaders().set("Cache-Control", "no-store");
             x.sendResponseHeaders(200, answer.length);
@@ -432,7 +437,14 @@ public final class WireServer implements AutoCloseable {
         // never holds up nobody else, and is dropped when its queue is full.
         String window = WindowCallbacks.window(WireMethods.query(x.getRequestURI(), "window"));
         Listener me = new Listener(new LinkedBlockingQueue<>(limits.queued()), window);
+        List<Listener> before = window.isEmpty() ? List.of() : listeners.stream().filter(l -> l.window().equals(window)).toList();
         listeners.add(me);
+        if (!before.isEmpty()) {
+            // A reload (a tab keeps its id) opens its events before the core notices the old page went, on its next
+            // write: the old page's streams end now, and what it registered is let go before the new page registers.
+            for (Listener old : before) end(old);
+            callbacks.gone(window);
+        }
         try (x; OutputStream out = x.getResponseBody()) {
             out.write(": ready\n\n".getBytes(StandardCharsets.UTF_8));
             out.flush();
@@ -522,10 +534,20 @@ public final class WireServer implements AutoCloseable {
         if (given != null && given.startsWith("Bearer ")) given = given.substring(7);
         else if (inQuery) given = WireMethods.query(x.getRequestURI(), "token");
         else given = null;
-        boolean holder = given != null && MessageDigest.isEqual(given.getBytes(StandardCharsets.UTF_8), token.getBytes(StandardCharsets.UTF_8));
+        boolean holder = given != null && (same(given, token) || same(given, pageToken));
         if (ours && holder) return true;
         x.sendResponseHeaders(ours ? 401 : 403, -1);
         return false;
+    }
+
+    /** Whether the call carries the owner's token (the Java window's), not a page's session. */
+    private boolean owner(HttpExchange x) {
+        String given = x.getRequestHeaders().getFirst("Authorization");
+        return given != null && given.startsWith("Bearer ") && same(given.substring(7), token);
+    }
+
+    private static boolean same(String given, String secret) {
+        return MessageDigest.isEqual(given.getBytes(StandardCharsets.UTF_8), secret.getBytes(StandardCharsets.UTF_8));
     }
 
     /**

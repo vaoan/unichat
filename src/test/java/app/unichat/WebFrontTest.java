@@ -14,6 +14,7 @@ import java.util.List;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertNotEquals;
 import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
@@ -30,6 +31,25 @@ class WebFrontTest {
         assertNull(WebFront.openIfAsked(app.unichat.wire.CoreRoles.window(new MockChatService(), null), u -> { throw new AssertionError("nothing opened"); }));
     }
 
+    /**
+     * A tab that lost its code (a browser restarted, a tab duplicated, the address typed) gets in again by opening
+     * Unichat again: the core already running opens a new page, with a new code, each time it is asked.
+     */
+    @Test
+    void openingUnichatAgainOpensANewPageWithANewCode(@org.junit.jupiter.api.io.TempDir java.nio.file.Path dir) throws Exception {
+        java.util.concurrent.BlockingQueue<String> opened = new java.util.concurrent.LinkedBlockingQueue<>();
+        try (OneInstance first = Present.of(OneInstance.claim(dir));
+             WireServer s = WireServer.start(app.unichat.wire.CoreRoles.window(new MockChatService(), null))) {
+            WebFront.openEachTimeAsked(first, s, opened::add);
+            assertNull(OneInstance.claim(dir), "a second Unichat on the folder");
+            String one = opened.take();
+            assertNull(OneInstance.claim(dir), "and a third");
+            String two = opened.take();
+            assertTrue(one.startsWith(s.address() + "#") && two.startsWith(s.address() + "#"), one + " " + two);
+            assertNotEquals(one, two, "a code each time");
+        }
+    }
+
     @Test
     void askedForThePageOpensWithItsTokenInTheFragment() throws Exception {
         WebFront.fromArguments(new String[] {"--web-front"});
@@ -43,7 +63,8 @@ class WebFrontTest {
             HttpResponse<String> session = http.send(HttpRequest.newBuilder(URI.create(s.address() + "session"))
                     .header("Origin", s.address().toString().replaceAll("/$", ""))
                     .POST(HttpRequest.BodyPublishers.ofString("{\"code\":\"" + code + "\"}")).build(), HttpResponse.BodyHandlers.ofString());
-            assertTrue(session.body().contains(s.token()), "the page trades its code for the token");
+            assertTrue(session.body().contains("\"token\""), "the page trades its code for a session: " + session.body());
+            assertFalse(session.body().contains(s.token()), "its own, never the owner's");
             HttpResponse<String> page = http.send(HttpRequest.newBuilder(s.address()).build(), HttpResponse.BodyHandlers.ofString());
             assertEquals(200, page.statusCode());
             assertTrue(page.body().contains("ui.js"));

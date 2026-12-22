@@ -340,6 +340,42 @@ class WireRoundTripTest {
         }
     }
 
+    /**
+     * A tab reloaded keeps its window id and opens its events again before the core notices the old ones went: what the
+     * page before the reload registered is let go then, never kept for a page that's gone (each reload added a listener).
+     */
+    @Test
+    void aReloadLetsGoOfWhatThePageBeforeItRegistered() throws Exception {
+        java.net.http.HttpClient http = java.net.http.HttpClient.newHttpClient(); // NOPMD: CloseResource, shutdownNow in finally: close() waits for open streams
+        try (WireServer s = WireServer.start(Map.of("shop", new WireServer.Role(Shop.class, real)))) {
+            var _ = events(http, s, "tab"); // the page before the reload: its stream stays open
+            rpc(http, s, "tab", "{\"role\":\"shop\",\"method\":\"addListener\",\"args\":[{\"callback\":\"load-1\"}]}");
+            assertEquals(1, real.listeners.size());
+            var _ = events(http, s, "tab"); // the reload, while the old stream is still open
+            assertEquals(0, real.listeners.size(), "the page before it registered nothing that stays");
+            assertEquals(0, s.callbacksHeld());
+            rpc(http, s, "tab", "{\"role\":\"shop\",\"method\":\"addListener\",\"args\":[{\"callback\":\"load-2\"}]}");
+            assertEquals(1, real.listeners.size(), "the new page's own");
+        } finally {
+            http.shutdownNow();
+        }
+    }
+
+    private static java.net.http.HttpResponse<java.io.InputStream> events(java.net.http.HttpClient http, WireServer s, String window)
+            throws IOException, InterruptedException {
+        var r = http.send(java.net.http.HttpRequest.newBuilder(java.net.URI.create(s.address() + "events?window=" + window
+                + "&token=" + s.token() + "&contract=" + Contract.CURRENT)).build(), java.net.http.HttpResponse.BodyHandlers.ofInputStream());
+        var _ = r.body().readNBytes(": ready\n\n".length()); // open, and the core has done what opening does
+        return r;
+    }
+
+    private static void rpc(java.net.http.HttpClient http, WireServer s, String window, String call) throws IOException, InterruptedException {
+        var r = http.send(java.net.http.HttpRequest.newBuilder(s.address().resolve("rpc")).header("Authorization", "Bearer " + s.token())
+                .header(WireServer.CONTRACT, Contract.CURRENT.toString()).header(WireServer.WINDOW, window)
+                .POST(java.net.http.HttpRequest.BodyPublishers.ofString(call)).build(), java.net.http.HttpResponse.BodyHandlers.ofString());
+        assertTrue(r.body().contains("\"ok\":true"), r.body());
+    }
+
     /** A core that ends (killed, crashed) is noticed by its window at once, to tell the person and close. */
     @Test
     void aCoreThatGoesIsNoticed() throws Exception {

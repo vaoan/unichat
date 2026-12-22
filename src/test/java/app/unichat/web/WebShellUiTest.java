@@ -86,6 +86,61 @@ class WebShellUiTest {
         }
     }
 
+    /** A send the core refuses says why, and what was written stays in the box and in the chat's draft. */
+    @Test
+    void aSendThatFailsKeepsWhatWasWritten() throws Exception {
+        MockChatService refusing = new MockChatService() {
+            @Override
+            public java.util.concurrent.CompletableFuture<Void> sendText(String chatId, String text, @Nullable String replyToId) {
+                return java.util.concurrent.CompletableFuture.failedFuture(new IllegalStateException("offline"));
+            }
+        };
+        Chat first = refusing.chats().getFirst();
+        try (CoreAlone core = CoreAlone.start(refusing); HeadlessChrome chrome = HeadlessChrome.start(); WebPage p = chrome.page()) {
+            ready(p, core);
+            p.click(".chats .chat[data-id=" + quoted(first.id()) + "]");
+            p.waitFor("document.getElementById('chat-title').textContent === " + quoted(first.title()));
+            p.type("#text", "hola");
+            p.key("Enter");
+            p.waitFor("document.getElementById('error') !== null");
+            settled(p);
+            assertEquals("hola", p.eval("document.getElementById('text').value"), "the box keeps it");
+            assertEquals("hola", WindowStates.shared().of("test").draft(first.id()), "and so does the draft");
+        }
+    }
+
+    /** What is typed reaches the core in the order typed, however its answers come back: the last keystroke wins. */
+    @Test
+    void draftsReachTheCoreInTheOrderTyped() throws Exception {
+        Chat first = svc.chats().getFirst();
+        try (CoreAlone core = CoreAlone.start(svc); HeadlessChrome chrome = HeadlessChrome.start(); WebPage p = chrome.page()) {
+            ready(p, core);
+            p.click(".chats .chat[data-id=" + quoted(first.id()) + "]");
+            p.waitFor("document.getElementById('chat-title').textContent === " + quoted(first.title()));
+            settled(p);
+            var _ = p.eval("""
+                    (() => {
+                      window.__answered = 0;
+                      const real = window.fetch;
+                      window.fetch = async (url, init) => {
+                        const draft = String(init?.body ?? '').includes('"setDraft"');
+                        if (draft && !window.__holding) {
+                          window.__holding = true;
+                          await new Promise(r => { window.__release = r; });
+                        }
+                        const answer = await real(url, init);
+                        if (draft) window.__answered++;
+                        return answer;
+                      };
+                    })()""");
+            p.type("#text", "a"); // its draft is held on its way
+            p.type("#text", "b");
+            var _ = p.eval("window.__release()");
+            p.waitFor("window.__answered === 2");
+            assertEquals("ab", WindowStates.shared().of("test").draft(first.id()), "the last keystroke's, never an earlier one");
+        }
+    }
+
     @Test
     void whatAStrangerWritesIsShownAsTextNeverAsMarkup() throws Exception {
         Chat first = svc.chats().getFirst();
@@ -112,6 +167,30 @@ class WebShellUiTest {
             p.open(URI.create(core.address() + "?check")); // a reload: the code is gone from the address
             p.waitFor("document.getElementById('chat-title')?.textContent === " + quoted(second.title()));
             p.waitFor("document.getElementById('text')?.value === 'hola'");
+        }
+    }
+
+    /**
+     * A tab duplicated copies the first's session storage: it must not take the first's window (its place, its events)
+     * nor the code the first's next reload needs. The duplicate gets in by a new page instead (Unichat opened again).
+     */
+    @Test
+    void aDuplicatedTabTakesNothingOfTheFirst() throws Exception {
+        try (CoreAlone core = CoreAlone.start(svc); HeadlessChrome chrome = HeadlessChrome.start();
+             WebPage one = chrome.page(); WebPage two = chrome.newPage()) {
+            ready(one, core);
+            settled(one);
+            String stored = one.eval("JSON.stringify(Object.assign({}, sessionStorage))");
+            two.open(URI.create(core.address() + "style.css")); // the same site, without the page: its storage is set first
+            var _ = two.eval("Object.entries(" + stored + ").forEach(([k, v]) => sessionStorage.setItem(k, v))");
+            try {
+                two.open(URI.create(core.address() + "?check"));
+                two.waitFor("document.querySelectorAll('.chats .chat').length > 0");
+            } catch (java.io.IOException refused) {
+                // no code of its own: it shows why, and the first is untouched
+            }
+            one.open(URI.create(core.address() + "?check")); // the first's reload
+            one.waitFor("document.querySelectorAll('.chats .chat').length > 0");
         }
     }
 

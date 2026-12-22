@@ -13,24 +13,30 @@ const rolesHeard = [];
 let token = '';
 let nextCallback = 0;
 
+// Taken out of the tab's storage while the page lives, and put back only as it goes (a reload): a tab duplicated copies
+// the storage, and would otherwise take this tab's window (its place, its events) and the code its reload needs.
+const kept = {window: sessionStorage.getItem(WINDOW_KEY), again: sessionStorage.getItem(AGAIN_KEY)};
+sessionStorage.removeItem(WINDOW_KEY);
+sessionStorage.removeItem(AGAIN_KEY);
+addEventListener('pagehide', () => {
+  sessionStorage.setItem(WINDOW_KEY, windowId);
+  if (kept.again) sessionStorage.setItem(AGAIN_KEY, kept.again);
+});
+
 /** This tab's window id: the same after a reload, its own in every tab. */
-export const windowId = sessionStorage.getItem(WINDOW_KEY) ?? (() => {
-  const id = crypto.randomUUID();
-  sessionStorage.setItem(WINDOW_KEY, id);
-  return id;
-})();
+export const windowId = kept.window ?? crypto.randomUUID();
 
 /** Trades the code from the address (or a reload's) for the token. */
 export async function signIn() {
   const fromAddress = decodeURIComponent(location.hash.slice(1));
   history.replaceState(null, '', location.pathname + location.search);
-  const code = fromAddress || sessionStorage.getItem(AGAIN_KEY) || '';
-  sessionStorage.removeItem(AGAIN_KEY);
+  const code = fromAddress || kept.again || '';
+  kept.again = null;
   const r = await fetch('session', {method: 'POST', headers: {'Content-Type': 'application/json'}, body: JSON.stringify({code})});
   if (!r.ok) throw new Error('session ' + r.status);
   const answer = await r.json();
   token = answer.token;
-  sessionStorage.setItem(AGAIN_KEY, answer.again);
+  kept.again = answer.again;
 }
 
 function headers(more) {

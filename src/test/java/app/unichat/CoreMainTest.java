@@ -64,6 +64,44 @@ class CoreMainTest {
         }
     }
 
+    /**
+     * Two windows signing in at once (a slow sign-in in one, the demo in another) must not start two sessions: the one
+     * that comes while another is on its way is refused, and once that one failed the next goes ahead.
+     */
+    @Test
+    void aSignInWhileAnotherIsOnItsWayIsRefused() throws Exception {
+        java.util.concurrent.CountDownLatch asked = new java.util.concurrent.CountDownLatch(1);
+        java.util.concurrent.CountDownLatch answer = new java.util.concurrent.CountDownLatch(1);
+        com.sun.net.httpserver.HttpServer slow = com.sun.net.httpserver.HttpServer.create(
+                new java.net.InetSocketAddress(java.net.InetAddress.getLoopbackAddress(), 0), 0);
+        slow.createContext("/", x -> {
+            asked.countDown();
+            try {
+                answer.await();
+            } catch (InterruptedException e) {
+                Thread.currentThread().interrupt();
+            }
+            x.sendResponseHeaders(403, -1);
+            x.close();
+        });
+        slow.start();
+        try (CoreMain.Running core = new CoreMain.Running(null);
+             WireClient one = WireClient.connect(core.server().address(), core.server().token());
+             WireClient two = WireClient.connect(core.server().address(), core.server().token())) {
+            var onItsWay = one.role(CoreRoles.WELCOME, Welcome.class)
+                    .login("http://127.0.0.1:" + slow.getAddress().getPort(), "ana", "secreta");
+            asked.await();
+            Welcome other = two.role(CoreRoles.WELCOME, Welcome.class);
+            assertThrows(java.util.concurrent.ExecutionException.class, () -> other.demo().get(), "one sign-in at a time");
+            answer.countDown();
+            assertThrows(java.util.concurrent.ExecutionException.class, onItsWay::get, "the slow one failed");
+            assertTrue(other.demo().get().signedIn(), "and the next goes ahead");
+        } finally {
+            answer.countDown();
+            slow.stop(0);
+        }
+    }
+
     @Test
     void signingOutLeavesTheCoreWaitingForTheNext() throws Exception {
         try (CoreMain.Running core = new CoreMain.Running(null);

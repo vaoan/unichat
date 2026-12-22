@@ -40,6 +40,14 @@ final class WebFront {
         browser.accept(s.address() + "#" + s.oneTimeCode(CODE_VALID));
     }
 
+    /**
+     * Opens a new page, with a new code, each time Unichat is opened again on this folder ({@code claim}'s show
+     * requests): the way back in for a tab that lost its code (a browser restarted, a tab duplicated, the address typed).
+     */
+    static void openEachTimeAsked(OneInstance claim, WireServer s, Consumer<String> browser) {
+        claim.onShow(() -> open(s, browser));
+    }
+
     /** Serves {@code roles} and the page, and opens it, when asked for; null otherwise or when it can't start. */
     static @Nullable WireServer openIfAsked(Map<String, WireServer.Role> roles, Consumer<String> browser) {
         if (!asked()) return null;

@@ -15,6 +15,7 @@ import java.util.Map;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertNotEquals;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 /** Only the token's holder on this computer calls the core: not another site through the browser, not another class through the JSON. */
@@ -314,7 +315,9 @@ class WireGuardTest {
     @Test
     void theCodeInTheAddressOpensOneSessionOnceAndSoon() throws Exception {
         String code = server.oneTimeCode(java.time.Duration.ofMinutes(1));
-        assertEquals(server.token(), session(code), "the page gets the token for its code");
+        String page = session(code);
+        assertFalse(page.isEmpty(), "the page gets a session for its code");
+        assertNotEquals(server.token(), page, "its own, never the owner's (FileHandlesTest.aPagesSessionNeverGetsPathsByAskingForThem)");
         assertTrue(session(code).isEmpty(), "never twice");
         String late = server.oneTimeCode(java.time.Duration.ZERO);
         assertTrue(session(late).isEmpty(), "never late");
@@ -327,7 +330,7 @@ class WireGuardTest {
         String first = server.oneTimeCode(java.time.Duration.ofMinutes(1));
         String again = answer(first, "again");
         assertFalse(again.isEmpty(), "a code for a reload");
-        assertEquals(server.token(), answer(again, "token"), "it opens a session");
+        assertFalse(answer(again, "token").isEmpty(), "it opens a session");
         assertTrue(answer(again, "token").isEmpty(), "once");
     }
 

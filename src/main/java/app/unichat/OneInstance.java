@@ -54,6 +54,9 @@ final class OneInstance implements AutoCloseable {
         return true;
     }
 
+    /** This run's claim on its folder, or null when it has none (tests, a folder that couldn't be locked). */
+    static @Nullable OneInstance current() { return current; }
+
     /** {@code show} runs each time another Unichat was opened on this run's folder; nothing without a claim. */
     static void whenAsked(Runnable show) {
         OneInstance mine = current; // NOPMD: CloseResource, this run's claim, held until it ends

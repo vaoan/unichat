@@ -26,10 +26,13 @@ import java.util.function.Consumer;
  */
 public final class WindowStates {
     private static final ObjectMapper JSON = new ObjectMapper();
+    /** How many windows' places are kept: every tab ever opened is a window of its own; the latest ones are kept. */
+    static final int PLACES_KEPT = 100;
     private static @Nullable WindowStates shared;
 
     private final Path file;
-    private final Map<String, Place> places = new LinkedHashMap<>();
+    /** In the order last used, the oldest first: past {@link #PLACES_KEPT}, the one used longest ago goes. */
+    private final Map<String, Place> places = app.unichat.support.BoundedMap.byAge(PLACES_KEPT); // a move puts it back last
     private final Map<String, String> drafts = new LinkedHashMap<>();
     private final Map<String, Consumer<Place>> listeners = new HashMap<>();
     private final Map<String, Boolean> notifies = new HashMap<>();
@@ -137,6 +140,7 @@ public final class WindowStates {
                 Place before = places.getOrDefault(window, Place.START);
                 now = change.apply(before);
                 if (now.equals(before)) return;
+                places.remove(window); // put back last: the latest used
                 places.put(window, now);
             }
             writer.request();

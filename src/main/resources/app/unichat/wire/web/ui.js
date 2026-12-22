@@ -80,6 +80,23 @@ export class App extends Component {
   }
 
   /** The core's answer to something the person did: a failure is said, the busy state ends. */
+  // One draft on its way at a time, in the order typed: answers can come back in any order, and the last keystroke wins.
+  drafts = Promise.resolve();
+
+  saveDraft(chatId, text) {
+    this.drafts = this.drafts.then(() => window_setDraft(chatId, text)).catch(reportError);
+    return this.drafts;
+  }
+
+  // Sent first, emptied after: a send the core refuses says why, and what was written stays.
+  async send(chatId, text) {
+    await this.ask(async () => {
+      await chat_sendText(chatId, text, null);
+      this.setState({draft: ''});
+      await this.saveDraft(chatId, '');
+    });
+  }
+
   async ask(work) {
     this.setState({busy: true, error: ''});
     try { await work(); } catch (e) { this.setState({error: e.message}); } finally { this.setState({busy: false}); }
@@ -102,8 +119,9 @@ export class App extends Component {
       <main class="chat">
         <${Chat} t=${t} chat=${chat} messages=${s.messages}/>
         ${chat && html`<${Composer} t=${t} draft=${s.draft}
-          onDraft=${text => { this.setState({draft: text}); window_setDraft(chat.id, text); }}
-          onSend=${async text => { this.setState({draft: ''}); await window_setDraft(chat.id, ''); await chat_sendText(chat.id, text, null); }}/>`}
+          onDraft=${text => { this.setState({draft: text}); this.saveDraft(chat.id, text); }}
+          onSend=${text => this.send(chat.id, text)}/>`}
+        ${s.error && html`<p id="error" role="alert" class="status">${s.error}</p>`}
       </main>
     </div>`;
   }

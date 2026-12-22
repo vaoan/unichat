@@ -70,8 +70,12 @@ class FileHandlesTest {
     }
 
     private HttpResponse<String> call(String window, String files, String method, String args) throws IOException, InterruptedException {
+        return call(server.token(), window, files, method, args);
+    }
+
+    private HttpResponse<String> call(String token, String window, String files, String method, String args) throws IOException, InterruptedException {
         HttpRequest.Builder b = HttpRequest.newBuilder(server.address().resolve("rpc"))
-                .header("Authorization", "Bearer " + server.token()).header(WireServer.CONTRACT, Contract.CURRENT.toString())
+                .header("Authorization", "Bearer " + token).header(WireServer.CONTRACT, Contract.CURRENT.toString())
                 .header(WireServer.WINDOW, window)
                 .POST(HttpRequest.BodyPublishers.ofString("{\"role\":\"album\",\"method\":\"" + method + "\",\"args\":[" + args + "]}"));
         if (!files.isEmpty()) b.header(WireServer.FILES, files);
@@ -185,6 +189,24 @@ class FileHandlesTest {
         try (WireClient c = WireClient.connect(server.address(), server.token())) {
             assertEquals(photo, c.role("album", Album.class).photo());
         }
+    }
+
+    /**
+     * Paths are only for the Java window on this disk, whose token is in the core's owner-only link: a page's session
+     * (a code traded at {@code /session}) asking for them still gets handles, and what is never served stays so.
+     */
+    @Test
+    void aPagesSessionNeverGetsPathsByAskingForThem() throws IOException, InterruptedException {
+        String code = server.oneTimeCode(Duration.ofMinutes(1));
+        HttpResponse<String> traded = http.send(HttpRequest.newBuilder(server.address().resolve("session"))
+                .header("Origin", server.address().toString().replaceAll("/$", ""))
+                .POST(HttpRequest.BodyPublishers.ofString("{\"code\":\"" + code + "\"}")).build(), HttpResponse.BodyHandlers.ofString());
+        String token = JSON.readTree(traded.body()).path("token").asText();
+        assertFalse(token.isEmpty(), traded.body());
+        String given = JSON.readTree(call(token, "w1", "paths", "photo", "").body()).path("value").asText();
+        assertFalse(given.contains(photo.getFileName().toString()), "a handle, never the path: " + given);
+        assertFalse(JSON.readTree(call(token, "w1", "paths", "isThePhoto", JSON.writeValueAsString(photo.toString())).body())
+                .path("value").asBoolean(), "a path it sends names nothing");
     }
 
     /** A clock the test moves. */

@@ -45,7 +45,11 @@ final class CoreMain {
             Settings.get().flush();
         }, "core-end"));
         console.println(READY + core.server().address());
-        if (WebFront.asked()) WebFront.open(core.server(), app.unichat.ui.Browser::open);
+        if (WebFront.asked()) {
+            WebFront.open(core.server(), app.unichat.ui.Browser::open);
+            OneInstance claim = OneInstance.current(); // NOPMD: CloseResource, this run's claim, held until it ends
+            if (claim != null) WebFront.openEachTimeAsked(claim, core.server(), app.unichat.ui.Browser::open);
+        }
         new CountDownLatch(1).await(); // until the process is ended
         return 0;
     }

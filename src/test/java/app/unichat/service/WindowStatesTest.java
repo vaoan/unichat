@@ -41,6 +41,20 @@ class WindowStatesTest {
         assertTrue(views.stream().noneMatch(v -> v.name().contains("chatList.")), views.toString());
     }
 
+    /** Every tab ever opened is a window of its own: only the places of the latest ones are kept, never all for good. */
+    @Test
+    void onlyTheLatestWindowsPlacesAreKept() {
+        WindowStates s = states();
+        s.of("oldest").open("!one");
+        for (int i = 0; i < WindowStates.PLACES_KEPT; i++) s.of("w" + i).open("!two");
+        assertEquals(Place.START, s.of("oldest").place(), "the one used longest ago went");
+        assertEquals("!two", s.of("w0").place().chatId(), "the latest are kept");
+        s.of("w0").show(View.UNREAD); // used again: it's among the latest now
+        s.of("newest").open("!one");
+        assertEquals(View.UNREAD, s.of("w0").place().view());
+        assertEquals(Place.START, s.of("w1").place(), "the next longest ago went instead");
+    }
+
     @Test
     void twoWindowsKeepTheirOwnPlace() {
         WindowStates s = states();

@@ -15,11 +15,13 @@ import java.util.function.Consumer;
 /**
  * The core's {@link Welcome}, the one way to sign in: over Matrix, to the local server or to the demo; it hands
  * the service made to whoever runs sessions ({@code began}); told when that session signed out ({@link #ended}). One
- * session at a time: a sign-in while one runs is refused.
+ * session at a time: a sign-in while one runs, or while another is on its way (two windows at once), is refused.
  */
 final class CoreWelcome implements Welcome {
     private final Consumer<ChatService> began;
     private volatile boolean signedIn;
+    /** A sign-in on its way (the local server installing, Matrix answering): another meanwhile would start a second session. */
+    private final java.util.concurrent.atomic.AtomicBoolean signingIn = new java.util.concurrent.atomic.AtomicBoolean();
     /** Each window's listeners, by its id ("" for the app in one program): every window hears every sign-in. */
     private final java.util.Map<String, Runnable> signedInHeard = new java.util.concurrent.ConcurrentHashMap<>();
     private final java.util.Map<String, Runnable> signedOutHeard = new java.util.concurrent.ConcurrentHashMap<>();
@@ -35,13 +37,13 @@ final class CoreWelcome implements Welcome {
 
     @Override
     public CompletableFuture<Started> login(String server, String user, String password) {
-        if (signedIn) return already();
-        return MatrixLogin.login(server, user, password).thenApply(this::began);
+        if (!starting()) return already();
+        return ending(MatrixLogin.login(server, user, password).thenApply(this::began));
     }
 
     @Override
     public CompletableFuture<Started> useLocal(Consumer<String> progress) {
-        if (signedIn) return already();
+        if (!starting()) return already();
         CompletableFuture<Started> done = new CompletableFuture<>();
         Thread.ofVirtual().name("sign-in-local").start(() -> {
             try {
@@ -53,14 +55,18 @@ final class CoreWelcome implements Welcome {
                 done.completeExceptionally(e);
             }
         });
-        return done;
+        return ending(done);
     }
 
     @Override
     public CompletableFuture<Started> demo() {
-        if (signedIn) return already();
-        Settings.get().setBackend("demo");
-        return CompletableFuture.completedFuture(began(SessionCore.demo()));
+        if (!starting()) return already();
+        try {
+            Settings.get().setBackend("demo");
+            return CompletableFuture.completedFuture(began(SessionCore.demo()));
+        } finally {
+            signingIn.set(false);
+        }
     }
 
     @Override public void onSignedIn(@Nullable Runnable l) { hear(signedInHeard, "", l); }
@@ -109,6 +115,19 @@ final class CoreWelcome implements Welcome {
         ChatService svc = MatrixLogin.login(LocalServer.URL, cred[0], cred[1]).join(); // its failure ends useLocal's future
         Settings.get().setLocalServer(true);
         return svc;
+    }
+
+    /** Whether a sign-in may start now: none runs and none is on its way; it's on its way from here. */
+    private boolean starting() {
+        if (signedIn || !signingIn.compareAndSet(false, true)) return false;
+        if (!signedIn) return true;
+        signingIn.set(false); // signed in between the two looks
+        return false;
+    }
+
+    /** {@code attempt}, after which another sign-in may start (signed in by then, or failed). */
+    private CompletableFuture<Started> ending(CompletableFuture<Started> attempt) {
+        return attempt.whenComplete((r, e) -> signingIn.set(false));
     }
 
     private static CompletableFuture<Started> already() {
