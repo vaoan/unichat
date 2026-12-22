@@ -60,6 +60,41 @@ class WebShellUiTest {
                 + condition + "; })()");
     }
 
+    /** A message the core gives this window (it can show notices and had the focus last) is shown by the browser. */
+    @Test
+    void aNoticeFromTheCoreIsShown() throws Exception {
+        app.unichat.service.ScriptedChatService scripted = new app.unichat.service.ScriptedChatService();
+        Chat quiet = scripted.chats().stream().filter(c -> !c.archived() && !c.muted() && !c.space() && !c.bridgeBot()).findFirst().orElseThrow();
+        try (CoreAlone core = CoreAlone.start(scripted); HeadlessChrome chrome = HeadlessChrome.start(); WebPage p = chrome.page()) {
+            ready(p, core);
+            p.waitFor("document.getElementById('allow-notices') !== null");
+            p.grant("notifications");
+            p.waitFor("document.documentElement.dataset.notices === 'granted' && document.getElementById('allow-notices') === null");
+            // What the browser shows, kept for the test: the page builds notices as the browser has them.
+            p.eval("window.shown = []; window.Notification = class { constructor(title, o) { window.shown.push({title, body: o.body, tag: o.tag}); }"
+                    + " close() { window.shown.push({closed: true}); } }; 0");
+            p.eval("window.dispatchEvent(new Event('focus')); 0");
+            settled(p);
+            scripted.receive(quiet.id(), "hola");
+            p.waitFor("window.shown.length === 1 && window.shown[0].body === 'hola' && window.shown[0].tag === " + quoted(quiet.id()));
+        }
+    }
+
+    /** The page's title carries the unread count as the core says it, and follows it. */
+    @Test
+    void theTitleCarriesTheCoresCount() throws Exception {
+        app.unichat.service.ScriptedChatService scripted = new app.unichat.service.ScriptedChatService();
+        Chat read = scripted.chats().stream().filter(c -> !c.archived() && !c.muted() && !c.space() && !c.bridgeBot()
+                && !c.lowPriority() && !c.isUnread()).findFirst().orElseThrow();
+        int unread = app.unichat.service.UnreadCount.of(scripted.chats());
+        try (CoreAlone core = CoreAlone.start(scripted); HeadlessChrome chrome = HeadlessChrome.start(); WebPage p = chrome.page()) {
+            ready(p, core);
+            p.waitFor("document.title === " + quoted(WindowStates.title(unread)));
+            scripted.receive(read.id(), "hola");
+            p.waitFor("document.title === " + quoted(WindowStates.title(unread + 1)));
+        }
+    }
+
     @Test
     void itListsTheCoresChats() throws Exception {
         try (CoreAlone core = CoreAlone.start(svc); HeadlessChrome chrome = HeadlessChrome.start(); WebPage p = chrome.page()) {
@@ -231,7 +266,7 @@ class WebShellUiTest {
         try (CoreAlone core = CoreAlone.start(svc); HeadlessChrome chrome = HeadlessChrome.start(); WebPage p = chrome.page()) {
             ready(p, core);
             assertEquals("es", p.eval("document.documentElement.lang"));
-            assertEquals(I18n.t("web.title"), p.eval("document.title"));
+            p.waitFor("document.title === " + quoted(WindowStates.title(app.unichat.service.UnreadCount.of(svc.chats())))); // the core's, in its language
             assertEquals(I18n.t("chatList.title.unread"), p.text(".rail [data-view=UNREAD]"), "the lists as the core names them");
             p.click(".chats .chat");
             p.waitFor("document.getElementById('send') !== null");

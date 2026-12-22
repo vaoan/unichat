@@ -43,6 +43,7 @@ public final class WindowStates {
     private final Map<String, Consumer<Notice>> noticeListeners = new HashMap<>();
     private final Map<String, Consumer<Integer>> countListeners = new HashMap<>();
     private final Map<String, Consumer<String>> bringListeners = new HashMap<>();
+    private final Map<String, Consumer<String>> titleListeners = new HashMap<>();
     /** The windows that have the focus now (each says so; a computer gives it to one, a test may give it to two). */
     private final Set<String> focusedNow = new HashSet<>();
     private @Nullable String focusedLast;
@@ -102,6 +103,7 @@ public final class WindowStates {
         noticeListeners.remove(window);
         countListeners.remove(window);
         bringListeners.remove(window);
+        titleListeners.remove(window);
         focusedNow.remove(window);
         if (window.equals(focusedLast)) focusedLast = null;
     }
@@ -167,11 +169,20 @@ public final class WindowStates {
     /** The unread count changed: every window that listens hears it, and one that listens later hears it first. */
     public void tellCount(int unread) {
         List<Consumer<Integer>> all;
+        List<Consumer<String>> titled;
         synchronized (this) {
             count = unread;
             all = List.copyOf(countListeners.values());
+            titled = List.copyOf(titleListeners.values());
         }
         all.forEach(l -> l.accept(unread));
+        String t = title(unread);
+        titled.forEach(l -> l.accept(t));
+    }
+
+    /** Every window's title: Unichat, with the unread count when there is one. */
+    public static String title(int unread) {
+        return unread > 0 ? app.unichat.support.I18n.t("window.titleUnread", unread) : app.unichat.support.I18n.t("window.title");
     }
 
     /** Waits for what was changed to be written. */
@@ -275,6 +286,20 @@ public final class WindowStates {
                 if (listener == null) noticeListeners.remove(window);
                 else noticeListeners.put(window, listener);
             }
+        }
+
+        @Override
+        public void onTitle(@Nullable Consumer<String> listener) {
+            int now;
+            synchronized (WindowStates.this) {
+                if (listener == null) {
+                    titleListeners.remove(window);
+                    return;
+                }
+                titleListeners.put(window, listener);
+                now = count;
+            }
+            listener.accept(title(Math.max(0, now)));
         }
 
         @Override

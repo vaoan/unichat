@@ -12,8 +12,12 @@ welcome.onSignedIn
 welcome.onSignedOut
 welcome.signedIn
 welcome.useLocal
+window.canNotify
 window.draft
+window.focus
+window.onNotice
 window.onPlace
+window.onTitle
 window.open
 window.place
 window.setDraft

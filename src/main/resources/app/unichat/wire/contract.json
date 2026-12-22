@@ -3547,6 +3547,20 @@
           "type" : "null"
         }
       } ],
+      "onTitle" : [ {
+        "params" : [ {
+          "anyOf" : [ {
+            "x-role" : "Consumer"
+          }, {
+            "type" : "null"
+          } ],
+          "x-name" : "listener"
+        } ],
+        "types" : [ "java.util.function.Consumer" ],
+        "result" : {
+          "type" : "null"
+        }
+      } ],
       "open" : [ {
         "params" : [ {
           "type" : [ "string", "null" ],

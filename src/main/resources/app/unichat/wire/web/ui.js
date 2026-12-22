@@ -6,7 +6,8 @@ import { signIn, events, listener } from './client.js';
 import {
   texts_text, texts_language, welcome_signedIn, welcome_onSignedIn, welcome_onSignedOut, welcome_localAvailable,
   welcome_login, welcome_useLocal, welcome_demo, window_views, window_place, window_onPlace, window_show, window_open,
-  window_draft, window_setDraft, chat_chats, chat_messages, chat_addListener, chat_sendText, session_logout,
+  window_draft, window_setDraft, window_focus, window_canNotify, window_onNotice, window_onTitle, chat_chats, chat_messages,
+  chat_addListener, chat_sendText, session_logout,
 } from './contract.js';
 import { SignIn } from './views/signin.js';
 import { Rail } from './views/rail.js';
@@ -22,11 +23,11 @@ export function cls(...names) { return names.filter(Boolean).join(' '); }
 const KEYS = ['web.title', 'web.views', 'web.chats', 'web.messages', 'web.write', 'web.send', 'web.pick', 'web.me',
   'web.lost', 'main.cmd.logout', 'login.welcome', 'login.subtitle', 'login.server.prompt', 'login.user.prompt',
   'login.password.prompt', 'login.signIn', 'login.useLocal', 'login.localInfo', 'login.orOwnServer', 'login.or',
-  'login.tryDemo'];
+  'login.tryDemo', 'web.allowNotices'];
 
 export class App extends Component {
   state = {stage: 'starting', t: {}, lost: false, error: '', busy: false, local: false, progress: '',
-    views: [], place: null, chats: [], messages: [], draft: ''};
+    views: [], place: null, chats: [], messages: [], draft: '', notices: ''};
 
   async componentDidMount() {
     try {
@@ -53,9 +54,50 @@ export class App extends Component {
       messagesChanged: id => { if (id === this.state.place?.chatId) this.refreshMessages(); },
     }));
     await window_onPlace(listener(p => this.moved(p)));
+    await window_onNotice(listener(n => this.notice(n)));
+    await window_onTitle(listener(title => { document.title = title; }));
+    await this.followNotices();
+    await this.followFocus();
     const [views, chats] = await Promise.all([window_views(), chat_chats()]);
     this.setState({stage: 'main', views, chats, busy: false, error: ''});
     await this.moved(await window_place());
+  }
+
+  // Whether the browser lets this page show notices, told to the core as it changes: the core sends this window a
+  // message's notice only when it can show it.
+  async followNotices() {
+    const allowed = await navigator.permissions.query({name: 'notifications'});
+    const tell = async () => {
+      document.documentElement.dataset.notices = allowed.state;
+      this.setState({notices: allowed.state});
+      await window_canNotify(allowed.state === 'granted');
+    };
+    allowed.onchange = () => tell().catch(reportError);
+    await tell();
+  }
+
+  // The focus, told to the core: notices go to the window that had it last, and none for a chat it shows focused.
+  focusFollowed = false;
+
+  async followFocus() {
+    if (!this.focusFollowed) {
+      this.focusFollowed = true;
+      addEventListener('focus', () => window_focus(true).catch(reportError));
+      addEventListener('blur', () => window_focus(false).catch(reportError));
+    }
+    await window_focus(document.hasFocus());
+  }
+
+  // The browser's notices this page shows, by chat: a newer one or the chat read takes the one before away.
+  shown = new Map();
+
+  notice(n) {
+    this.shown.get(n.chatId)?.close();
+    this.shown.delete(n.chatId);
+    if (n.kind === 'CLEAR') return;
+    const shown = new Notification(n.title, {body: n.body, tag: n.chatId});
+    shown.onclick = () => { focus(); window_open(n.chatId).catch(reportError); };
+    this.shown.set(n.chatId, shown);
   }
 
   async leave() {
@@ -113,7 +155,9 @@ export class App extends Component {
         onDemo=${() => this.ask(() => welcome_demo())}/>`;
     }
     const chat = s.chats.find(c => c.id === s.place?.chatId);
-    return html`${lost}<div class="shell">
+    const allow = s.notices === 'prompt' && html`<button id="allow-notices" class="allow-notices"
+      onClick=${() => Notification.requestPermission()}>${t['web.allowNotices']}</button>`;
+    return html`${lost}${allow}<div class="shell">
       <${Rail} t=${t} views=${s.views} place=${s.place} onShow=${v => window_show(v)} onSignOut=${() => this.ask(() => session_logout())}/>
       <${Chats} t=${t} chats=${s.chats} place=${s.place} onOpen=${id => window_open(id)}/>
       <main class="chat">
