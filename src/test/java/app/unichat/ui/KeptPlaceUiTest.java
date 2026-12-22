@@ -2,7 +2,6 @@ package app.unichat.ui;
 
 import app.unichat.Present;
 import app.unichat.api.WindowState;
-import app.unichat.desk.Tray;
 import app.unichat.model.Message;
 import app.unichat.service.ScriptedChatService;
 import app.unichat.service.WindowStates;
@@ -67,7 +66,7 @@ class KeptPlaceUiTest {
         Window w = FxWait.fx(() -> {
             Stage stage = new Stage();
             stage.setOpacity(0);
-            MainView view = new MainView(svc, stage, new Tray(() -> { }, () -> { }, id -> { }, () -> { }), state, () -> { }, url -> { });
+            MainView view = new MainView(svc, stage, state, () -> { }, url -> { });
             Scene scene = new Scene(view, 1000, TimelineWindow.HEIGHT);
             Theme.register(scene);
             stage.setScene(scene);
@@ -124,27 +123,25 @@ class KeptPlaceUiTest {
         }
     }
 
-    /** A language change (or the window let go and opened again) builds the view again where it was, scroll included. */
+    /** A language change builds the view again in the same window (`UnichatApp.relocalize`): where it was, scroll included. */
     @Test
     void aViewBuiltAgainInTheSameWindowIsWhereTheLastOneWas() throws Exception {
         WindowState state = states.of("java");
         Stage[] stage = new Stage[1];
         Scene[] scene = new Scene[1];
-        AwayRelease window = FxWait.fx(() -> {
+        MainView one = FxWait.fx(() -> {
             stage[0] = new Stage();
             stage[0].setOpacity(0);
-            scene[0] = new Scene(new javafx.scene.layout.StackPane(), 1000, TimelineWindow.HEIGHT);
+            MainView v = new MainView(svc, stage[0], state, () -> { }, url -> { });
+            scene[0] = new Scene(v, 1000, TimelineWindow.HEIGHT);
             Theme.register(scene[0]);
             stage[0].setScene(scene[0]);
-            AwayRelease w = new AwayRelease(stage[0], scene[0], java.time.Duration.ofDays(1));
-            Tray tray = new Tray(() -> { }, () -> { }, id -> { }, () -> { });
-            w.start(() -> new MainView(svc, stage[0], tray, state, () -> { }, url -> { }));
             stage[0].show();
-            return w;
+            return v;
         });
+        MainView[] two = new MainView[1];
         try {
             FxWait.settled();
-            MainView one = Present.of(FxWait.fx(window::view));
             FxWait.onFx(() -> one.openChatId(CHAT));
             FxWait.settled();
             Message m = svc.messages(CHAT).get(10);
@@ -152,14 +149,19 @@ class KeptPlaceUiTest {
             FxWait.settled();
             String top = Present.of(FxWait.fx(() -> one.thread().readingAt()));
             assertNotEquals("", top, "reading an older message");
-            MainView two = Present.of(FxWait.fx(window::rebuild));
+            two[0] = FxWait.fx(() -> {
+                one.dispose();
+                MainView v = new MainView(svc, stage[0], state, () -> { }, url -> { });
+                scene[0].setRoot(v);
+                return v;
+            });
             FxWait.settled();
-            assertEquals(CHAT, FxWait.fx(two::currentChatId));
-            assertEquals(top, FxWait.fx(() -> two.thread().readingAt()), "where it was read, not its newest");
+            assertEquals(CHAT, FxWait.fx(two[0]::currentChatId));
+            assertEquals(top, FxWait.fx(() -> two[0].thread().readingAt()), "where it was read, not its newest");
             assertEquals(top, state.scrolled(CHAT), "and the core still has it");
         } finally {
             FxWait.onFx(() -> {
-                window.clear();
+                if (two[0] != null) two[0].dispose();
                 stage[0].close();
                 scene[0].setRoot(new javafx.scene.layout.Pane());
             });

@@ -3,7 +3,6 @@ package app.unichat.ui.timeline;
 import app.unichat.ui.FxWait;
 import app.unichat.ui.MainView;
 import app.unichat.ui.Theme;
-import app.unichat.desk.Tray;
 import app.unichat.service.MockChatService;
 import javafx.application.Platform;
 import javafx.event.Event;
@@ -60,7 +59,7 @@ class AiShortcutUiTest {
             Scene scene = fx(() -> {
                 AiReplyButton.SHOWN.set(true);
                 Stage stage = new Stage();
-                MainView view = new MainView(new MockChatService(), stage, new Tray(() -> { }, () -> { }, id -> { }, () -> { }), () -> { }, url -> { });
+                MainView view = new MainView(new MockChatService(), stage, () -> { }, url -> { });
                 Scene sc = new Scene(view, 1100, 700);
                 Theme.register(sc);
                 stage.setScene(sc);

@@ -15,7 +15,7 @@ Each package may only depend on the ones below it. `ArchitectureTest` checks thi
 | `api` | The boundary: the roles the window uses from the core and the records they carry (`Core` holds them) | `model`, `support` |
 | `service` | The API the UI uses (`ChatService`, `BridgeAccess`) and demo mode | `login`, `model`, `settings` |
 | `server` | Local server: installs, starts and watches tuwunel and the bridges | `bridge`, `settings`, `support` |
-| `desk` | The computer's side of notices, owned by the core with or without a window: the tray (`Tray`, implements `api.SystemNotices`), the macOS menu-bar helper (`NativeBar`), the Dock/taskbar badge, and the screen-away sources (`MacScreen`, `WindowsScreen`). AWT and JNA, no JavaFX (`ArchitectureTest.deskHasNoWindowInIt`) | `api`, `service`, `model`, `support` |
+| `desk` | The computer's side of notices, owned by the core with or without a window: the tray (`Tray`, implements `api.SystemNotices`), the macOS menu-bar helper (`NativeBar`), the Dock/taskbar badge, and the screen-away sources (`MacScreen`, `WindowsScreen`). AWT and JNA, no JavaFX (`ArchitectureTest.deskHasNoWindowInIt`); no window reaches it (`theUiNeverReachesTheComputersSide`) | `api`, `service`, `model`, `support` |
 | `stt` | Speech to text | `settings`, `support`, `video` |
 | `assist` | Reply drafts with the person's AI CLI | `model`, `settings`, `support` |
 | `codec` | Media codecs both sides use: a file's frames (GIF, WebP, WebM, Lottie) or a smaller, playable file, with the bundled ffmpeg, libwebp and rlottie (`Ffmpeg`, `AnimatedWebp`, `VideoFrames`, `GifFrames`…). Stateless tools, not the core: a window in another toolkit brings its own | `settings`, `support` |

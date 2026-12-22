@@ -171,6 +171,54 @@ class TrayTest {
         }
     }
 
+    /** What a session tells the computer reaches the tray with no window: a file not saved is a notice of its own. */
+    @Test
+    void whatASessionTellsTheComputerReachesTheTray() throws Exception {
+        Tray n = tray();
+        try {
+            awtDone();
+            app.unichat.service.Session.Shown shown = n.shown(new app.unichat.service.Session() {
+                @Override public app.unichat.api.@Nullable CloudSync cloud() { return null; }
+                @Override public void onShown(app.unichat.service.Session.@Nullable Shown s) { /* none here */ }
+                @Override public CompletableFuture<Void> logout() { return CompletableFuture.completedFuture(null); }
+                @Override public void stop() { /* nothing runs */ }
+            });
+            shown.cloudChanged(); // no cloud: nothing to show, and nothing throws
+            shown.downloadFailed("foto.jpg", chat("!d"), "$m", "disco lleno");
+            awtDone();
+            assertTrue(n.saidNothingShown(), "told as a notice: no tray headless, so the log said it went nowhere");
+        } finally {
+            n.dispose();
+        }
+    }
+
+    /**
+     * The shortcut that brings Unichat forward follows its setting, changed in a window or on another computer: the
+     * core's tray hears it and tells the menu-bar helper (a script standing in for it records what it's told).
+     */
+    @org.junit.jupiter.api.condition.DisabledOnOs(org.junit.jupiter.api.condition.OS.WINDOWS)
+    @SuppressWarnings("NullAway") // headless: no AWT menu can be made, and this helper is never asked for one
+    @Test
+    void theGlobalShortcutFollowsItsSettingInTheCore() throws Exception {
+        Path told = dir.resolve("told.txt");
+        // Records the first line it's told, then says the key was pressed, so the test knows it was heard.
+        Path helper = java.nio.file.Files.writeString(dir.resolve("helper"),
+                "#!/bin/sh\nread a; echo \"$a\" > '" + told + "'\necho hotkey\ncat >/dev/null\n");
+        assertTrue(helper.toFile().setExecutable(true));
+        CountDownLatch heard = new CountDownLatch(1);
+        NativeBar bar = app.unichat.Present.of(NativeBar.start(helper, null, () -> { }, id -> { }, heard::countDown));
+        Tray n = tray();
+        try {
+            n.useBar(bar);
+            prefs.setGlobalShortcut(false);
+            heard.await();
+            assertEquals("hotkey\t0", java.nio.file.Files.readString(told).strip());
+        } finally {
+            n.dispose();
+            bar.close();
+        }
+    }
+
     @Test
     void theCountIsTheTraysUnread() throws Exception {
         Tray n = tray();

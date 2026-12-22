@@ -8,7 +8,6 @@ import app.unichat.model.RoomFeatures;
 import app.unichat.model.StickerPack;
 import app.unichat.service.MockChatService;
 import app.unichat.settings.Settings;
-import app.unichat.desk.Tray;
 import javafx.application.Platform;
 import javafx.event.Event;
 import javafx.scene.Node;
@@ -71,7 +70,7 @@ class StickerSuggestionsUiTest {
         FxWait.onFx(() -> {
             stage = new Stage();
             stage.setOpacity(0);
-            view = new MainView(svc, stage, new Tray(() -> { }, () -> { }, id -> { }, () -> { }), () -> { }, url -> { });
+            view = new MainView(svc, stage, () -> { }, url -> { });
             stage.setScene(new Scene(view, 900, 700));
             stage.show();
             view.openChatId(chat);

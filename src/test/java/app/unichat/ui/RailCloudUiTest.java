@@ -3,7 +3,6 @@ package app.unichat.ui;
 import app.unichat.api.CloudSync;
 
 import app.unichat.Present;
-import app.unichat.desk.Tray;
 import app.unichat.ui.settings.SettingsWindow;
 import app.unichat.service.MockChatService;
 import javafx.application.Platform;
@@ -40,7 +39,7 @@ class RailCloudUiTest {
         MainView view = FxWait.fx(() -> {
             stage[0] = new Stage();
             stage[0].setOpacity(0);
-            MainView v = new MainView(svc, stage[0], new Tray(() -> { }, () -> { }, id -> { }, () -> { }), () -> { }, u -> { });
+            MainView v = new MainView(svc, stage[0], () -> { }, u -> { });
             stage[0].setScene(new Scene(v, 1000, 700));
             stage[0].show();
             return v;

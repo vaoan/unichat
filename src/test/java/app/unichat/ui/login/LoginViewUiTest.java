@@ -56,6 +56,7 @@ class LoginViewUiTest {
         @Override public CompletableFuture<Started> demo() { return answer("demo"); }
         @Override public void onSignedIn(@Nullable Runnable l) { /* the window that shows the chats hears it */ }
         @Override public void onSignedOut(@Nullable Runnable l) { /* nor this */ }
+        @Override public void quit() { asked.add("quit"); }
     }
 
     @BeforeAll

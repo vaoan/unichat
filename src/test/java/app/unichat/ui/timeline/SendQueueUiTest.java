@@ -8,7 +8,6 @@ import app.unichat.model.Message;
 import app.unichat.service.MockChatService;
 import app.unichat.ui.FxWait;
 import app.unichat.ui.MainView;
-import app.unichat.desk.Tray;
 import javafx.application.Platform;
 import javafx.scene.Node;
 import javafx.scene.Parent;
@@ -72,7 +71,7 @@ class SendQueueUiTest {
         thread = FxWait.fx(() -> {
             stage = new Stage();
             stage.setOpacity(0);
-            view = new MainView(svc, stage, new Tray(() -> { }, () -> { }, id -> { }, () -> { }), () -> { }, url -> { });
+            view = new MainView(svc, stage, () -> { }, url -> { });
             stage.setScene(new Scene(view, 900, 700));
             stage.show();
             view.openChatId(CHAT);
@@ -269,7 +268,7 @@ class SendQueueUiTest {
         send("uno q sí");
         Stage other = FxWait.fx(Stage::new);
         MainView second = FxWait.fx(() -> {
-            MainView v = new MainView(svc, other, new Tray(() -> { }, () -> { }, id -> { }, () -> { }), () -> { }, url -> { });
+            MainView v = new MainView(svc, other, () -> { }, url -> { });
             other.setOpacity(0);
             other.setScene(new Scene(v, 900, 700));
             other.show();

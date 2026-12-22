@@ -3,7 +3,6 @@ package app.unichat.ui.chats;
 import app.unichat.ui.FxWait;
 import app.unichat.ui.MainView;
 import app.unichat.ui.Theme;
-import app.unichat.desk.Tray;
 import app.unichat.model.Network;
 import app.unichat.service.MockChatService;
 import javafx.application.Platform;
@@ -43,8 +42,7 @@ class FilterUiTest {
         Scene scene = fx(() -> {
             Stage stage = new Stage();
             stage.setOpacity(0);
-            MainView view = new MainView(new MockChatService(), stage, new Tray(() -> { }, () -> { }, id -> { }, () -> { }),
-                    () -> { }, url -> { });
+            MainView view = new MainView(new MockChatService(), stage, () -> { }, url -> { });
             Scene sc = new Scene(view, 1100, 700);
             Theme.register(sc);
             stage.setScene(sc);

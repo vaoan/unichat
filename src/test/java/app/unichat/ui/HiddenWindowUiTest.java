@@ -1,9 +1,7 @@
 package app.unichat.ui;
 
 import app.unichat.Present;
-import app.unichat.ui.chats.ChatFilter;
 import app.unichat.ui.chats.Rail;
-import app.unichat.desk.Tray;
 import app.unichat.service.MockChatService;
 import java.util.concurrent.ExecutionException;
 import javafx.application.Platform;
@@ -39,8 +37,6 @@ class HiddenWindowUiTest {
     @SuppressWarnings("NullAway.Init") // the @BeforeEach sets it on the FX thread
     private Stage stage;
     private Scene scene;
-    @SuppressWarnings("NullAway.Init") // the @BeforeEach sets it on the FX thread
-    private SessionAlerts alerts;
 
     @BeforeAll
     static void toolkit() throws Exception {
@@ -61,10 +57,7 @@ class HiddenWindowUiTest {
         scene = fx(() -> {
             stage = new Stage();
             stage.setOpacity(0);
-            Tray notifier = new Tray(() -> { }, () -> { }, id -> { }, () -> { });
-            MainView view = new MainView(svc, stage, notifier, () -> { }, url -> { });
-            alerts = new SessionAlerts(svc, stage, notifier, view::currentChatId, () -> { }); // the count and title, as the app has them
-            alerts.start();
+            MainView view = new MainView(svc, stage, () -> { }, url -> { });
             Scene sc = new Scene(view, 1100, 760);
             Theme.register(sc);
             stage.setScene(sc);
@@ -77,7 +70,6 @@ class HiddenWindowUiTest {
 
     @AfterEach
     void closeWindow() throws Exception {
-        alerts.stop();
         svc.stop();
         FxWait.onFx(() -> {
             stage.close();
@@ -134,19 +126,6 @@ class HiddenWindowUiTest {
         int expected = tiles + (was ? -1 : 1);
         FxWait.until("the favorites row brought up to date on opening",
                 () -> scene.getRoot().lookupAll(".favorite-tile").size() == expected);
-    }
-
-    @Test
-    void theMenuBarCountStaysCurrentWithTheWindowClosed() throws Exception {
-        FxWait.onFx(() -> {
-            stage.hide();
-        });
-        FxWait.settled();
-        var _ = svc.setMarkedUnread(FAMILIA, false);
-        svc.markRead(FAMILIA);
-        long unread = svc.chats().stream().filter(ChatFilter::inboxUnread).count();
-        String expected = unread > 0 ? "Unichat (" + unread + ")" : "Unichat";
-        FxWait.until("the title counts " + unread + " unread", () -> expected.equals(stage.getTitle()));
     }
 
     @Test

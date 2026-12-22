@@ -77,6 +77,9 @@ the person did (`window_open`, `window_setDraft`) and draws what `window_place` 
 tells every window (`{"event": "roles"}`, `welcome.onSignedIn`). Signing out withdraws them, and the core waits for
 the next sign-in.
 
+Closing a window ends only that window: the core goes on as the whole Unichat. `welcome.quit()` ("Salir") ends the
+core, and with it every window (their events end).
+
 ## Errors
 
 - 403: a code used, late or unknown, a missing or wrong token, or another site.

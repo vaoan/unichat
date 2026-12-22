@@ -7,8 +7,8 @@ import javafx.scene.control.ProgressIndicator;
 import javafx.scene.layout.VBox;
 
 /**
- * A spinner and what it's waiting for, until the wait ends or fails: a login being prepared, the window being built
- * again after it was let go ({@link AwayRelease}). A screen reader reads what it waits for.
+ * A spinner and what it's waiting for, until the wait ends or fails: a login being prepared, a network's servers being
+ * read. A screen reader reads what it waits for.
  */
 public final class LoadingView extends VBox {
     private final ProgressIndicator spin = new ProgressIndicator();

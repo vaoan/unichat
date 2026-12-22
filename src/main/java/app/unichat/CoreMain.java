@@ -1,6 +1,7 @@
 package app.unichat;
 
 import app.unichat.service.ChatService;
+import app.unichat.service.Session;
 import app.unichat.settings.Settings;
 import app.unichat.support.I18n;
 import app.unichat.wire.CoreLink;
@@ -38,7 +39,7 @@ final class CoreMain {
         java.util.concurrent.atomic.AtomicReference<app.unichat.api.WindowOpener> opens = new java.util.concurrent.atomic.AtomicReference<>(id -> { });
         app.unichat.desk.Tray tray = new app.unichat.desk.Tray(() -> opens.get().open(null), () -> opens.get().open(null),
                 id -> opens.get().open(id), CoreMain::quit);
-        Running core = new Running(SessionCore.restore(), tray); // NOPMD: CloseResource, served until the process ends (its end closes it)
+        Running core = new Running(SessionCore.restore(), new Side(tray, tray::shown, CoreMain::quit), CoreMain::startWindow); // NOPMD: CloseResource, served until the process ends (its end closes it)
         opens.set(core.opener());
         Path dir = Settings.dataDir();
         CoreLink.write(dir, core.server());
@@ -71,9 +72,8 @@ final class CoreMain {
         private final WireServer server;
         private final CoreWelcome welcome;
         private final java.util.List<String> sessionRoles = new java.util.ArrayList<>();
-        private final app.unichat.api.SystemNotices system;
-        private @org.jspecify.annotations.Nullable SessionCore session;
-        private app.unichat.service.@org.jspecify.annotations.Nullable Notices notices;
+        private final Side side;
+        private @org.jspecify.annotations.Nullable CoreSession session;
 
         private final app.unichat.service.JavaWindowOpener opener;
 
@@ -85,14 +85,20 @@ final class CoreMain {
             this(restored, system, CoreMain::startWindow);
         }
 
-        /**
-         * {@code system}: the computer's side of what the session tells, with or without a window; {@code startWindow}:
-         * starts the Java window's program, giving whether it is still alive (null when it couldn't start).
-         */
         Running(@org.jspecify.annotations.Nullable ChatService restored, app.unichat.api.SystemNotices system,
                 java.util.function.Supplier<java.util.function.@org.jspecify.annotations.Nullable BooleanSupplier> startWindow) throws IOException {
-            this.system = system;
-            welcome = new CoreWelcome(this::signedIn);
+            this(restored, new Side(system, s -> new Session.Shown() { }, () -> { }), startWindow);
+        }
+
+        /**
+         * {@code side}: the computer's side of what the session tells, with or without a window, and the whole
+         * Unichat's end; {@code startWindow}: starts the Java window's program, giving whether it is still alive (null
+         * when it couldn't start).
+         */
+        Running(@org.jspecify.annotations.Nullable ChatService restored, Side side,
+                java.util.function.Supplier<java.util.function.@org.jspecify.annotations.Nullable BooleanSupplier> startWindow) throws IOException {
+            this.side = side;
+            welcome = new CoreWelcome(this::signedIn, side.quit());
             server = WireServer.start(CoreRoles.always(welcome, welcome::forWindow));
             server.onGone(app.unichat.service.WindowStates.shared()::gone); // a window killed has no focus nor notices left
             opener = new app.unichat.service.JavaWindowOpener(app.unichat.service.WindowStates.shared(), server::listens, startWindow);
@@ -106,15 +112,10 @@ final class CoreMain {
         app.unichat.api.WindowOpener opener() { return opener; }
 
         private synchronized void signedIn(ChatService svc) {
-            SessionCore s = SessionCore.start(svc);
-            session = s;
-            app.unichat.service.Notices n = new app.unichat.service.Notices(svc, app.unichat.service.WindowStates.shared(), system,
-                    app.unichat.api.Core.preferences());
-            notices = n;
-            n.start(() -> { var _ = s.logout(); }); // revoked elsewhere: signed out here too
             // Signed out from a window: its roles go, and the core waits for the next sign-in.
-            s.afterLogout(this::signedOut);
-            for (java.util.Map.Entry<String, WireServer.Role> r : CoreRoles.window(svc, s).entrySet()) {
+            CoreSession s = CoreSession.start(svc, side.notices(), side.shown(), this::signedOut);
+            session = s;
+            for (java.util.Map.Entry<String, WireServer.Role> r : CoreRoles.window(svc, s.session()).entrySet()) {
                 if (CoreRoles.WELCOME.equals(r.getKey()) || CoreRoles.TEXTS.equals(r.getKey())) continue; // served always
                 server.serve(r.getKey(), r.getValue());
                 sessionRoles.add(r.getKey());
@@ -123,10 +124,9 @@ final class CoreMain {
 
         private void signedOut() {
             synchronized (this) {
+                CoreSession s = session;
                 session = null;
-                app.unichat.service.Notices n = notices;
-                notices = null;
-                if (n != null) n.stop();
+                if (s != null) s.signedOut();
                 for (String name : sessionRoles) server.withdraw(name);
                 sessionRoles.clear();
             }
@@ -136,18 +136,21 @@ final class CoreMain {
         @Override
         public void close() {
             server.close();
-            SessionCore s;
-            app.unichat.service.Notices n;
+            CoreSession s;
             synchronized (this) {
                 s = session;
                 session = null;
-                n = notices;
-                notices = null;
             }
-            if (n != null) n.stop();
             if (s != null) s.stop();
         }
     }
+
+    /**
+     * The computer's side of a core: where notices go with no window to show them ({@code notices}, the tray), what else
+     * a session tells it ({@code shown}, made for each session: the downloads' ring and notices, the cloud's lines), and
+     * how the whole Unichat ends ({@code quit}, "Salir" in the tray or a window).
+     */
+    record Side(app.unichat.api.SystemNotices notices, java.util.function.Function<Session, Session.Shown> shown, Runnable quit) {}
 
     /** "Salir" from the tray: the whole Unichat ends, off the thread that asked (the shutdown hook closes what's open). */
     @edu.umd.cs.findbugs.annotations.SuppressFBWarnings(value = "DM_EXIT", justification = "quitting the core is ending its process")

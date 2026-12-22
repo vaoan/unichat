@@ -153,7 +153,6 @@ preferences.setCheckUpdates
 preferences.setCompactList
 preferences.setFavoritesRebuilt
 preferences.setFontScale
-preferences.setGlobalShortcut
 preferences.setHighContrast
 preferences.setLanguage
 preferences.setLogRetentionDays
@@ -238,10 +237,13 @@ voice.record
 welcome.demo
 welcome.localAvailable
 welcome.login
+welcome.quit
 welcome.useLocal
 window.canNotify
 window.draft
 window.focus
+window.onBring
+window.onTitle
 window.open
 window.place
 window.scrolled

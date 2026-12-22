@@ -7,20 +7,16 @@ import java.util.Map;
 
 /**
  * macOS: JavaFX turns "Salir" (⌘Q, app menu, Dock, logging out) into "close every window", and closing the window
- * only hides Unichat in the tray, so it never quit. This wraps JavaFX's own glass event handler: the quit action
+ * ends only the window (the core goes on), so it never quit. This wraps JavaFX's own glass event handler: the quit action
  * runs {@code onQuit}, everything else goes to the original handler. Internal JavaFX API (reachable because
  * JavaFX is on the classpath); if it changes, Unichat keeps the old behaviour instead of failing.
  */
 public final class MacQuit {
     private MacQuit() {}
 
-    /**
-     * Call on the FX thread after the toolkit started. No-op off macOS.
-     *
-     * @param onActive the app was activated: the Dock icon clicked, or the app opened again
-     */
+    /** Call on the FX thread after the toolkit started. No-op off macOS. */
     @SuppressWarnings("lgtm[java/jdk-internal-api-access]") // JavaFX has no public way to hear macOS's Quit; a change of it is caught below
-    public static void install(Runnable onQuit, Runnable onActive) {
+    public static void install(Runnable onQuit) {
         if (!MainView.MAC) return;
         try {
             Application app = Application.GetApplication();
@@ -32,10 +28,7 @@ public final class MacQuit {
                 @Override public void handleWillFinishLaunchingAction(Application a, long t) { original.handleWillFinishLaunchingAction(a, t); }
                 @Override public void handleDidFinishLaunchingAction(Application a, long t) { original.handleDidFinishLaunchingAction(a, t); }
                 @Override public void handleWillBecomeActiveAction(Application a, long t) { original.handleWillBecomeActiveAction(a, t); }
-                @Override public void handleDidBecomeActiveAction(Application a, long t) {
-                    original.handleDidBecomeActiveAction(a, t);
-                    onActive.run();
-                }
+                @Override public void handleDidBecomeActiveAction(Application a, long t) { original.handleDidBecomeActiveAction(a, t); }
                 @Override public void handleWillResignActiveAction(Application a, long t) { original.handleWillResignActiveAction(a, t); }
                 @Override public void handleDidResignActiveAction(Application a, long t) { original.handleDidResignActiveAction(a, t); }
                 @Override public void handleDidReceiveMemoryWarning(Application a, long t) { original.handleDidReceiveMemoryWarning(a, t); }

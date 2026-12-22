@@ -37,7 +37,10 @@ public final class SessionCore implements Session {
 
     private final ChatService svc;
     private volatile @Nullable Cloud cloud;
+    /** The window watching; NOBODY with none. */
     private volatile Shown shown = NOBODY;
+    /** The computer's side (the tray), told with a window or without: set by whoever runs the session. */
+    private volatile Shown system = NOBODY;
     private volatile Runnable afterLogout = () -> { };
 
     private SessionCore(ChatService svc) {
@@ -64,11 +67,20 @@ public final class SessionCore implements Session {
 
     /** {@code svc}'s session running: its bridges, what it saves, its cloud (never the demo's, but for a snapshot), the service. */
     public static SessionCore start(ChatService svc) {
+        return start(svc, s -> NOBODY);
+    }
+
+    /**
+     * {@code svc}'s session running, with {@code system} told what it tells whether a window watches or not: the
+     * computer's side (the tray's ring, the downloads' and sign-ins' notices, the cloud's lines), made for this session.
+     */
+    public static SessionCore start(ChatService svc, java.util.function.Function<Session, Shown> system) {
         if (Settings.get().localServer()) {
             LocalServer local = LocalServer.get();
             if (local != null) MatrixChatService.setBridgeProvisioner(provisioner(local));
         }
         SessionCore core = new SessionCore(svc);
+        core.system = system.apply(core); // before the first thing told: the cloud's first round, the first download
         AutoSave.of(svc).setProgress(core.saving());
         app.unichat.stt.Transcripts.get().audioFrom(url -> svc.media(url, 0, 0)); // the core downloads what it transcribes
         if (looksForUpdates(svc)) app.unichat.update.UpdateChecker.get().start(); // with the core's settings, a window alone or not
@@ -142,6 +154,12 @@ public final class SessionCore implements Session {
         svc.stop();
     }
 
+    /** {@code what} told to the computer's side, then to the window watching (the one there now). */
+    private void tell(Consumer<Shown> what) {
+        what.accept(system);
+        what.accept(shown);
+    }
+
     private void stopCloud() {
         Cloud c = cloud;
         cloud = null;
@@ -151,24 +169,24 @@ public final class SessionCore implements Session {
     /** What the chats save, told to the window; what was just saved goes up now, not at the cloud's next round. */
     AutoSave.Progress saving() {
         return new AutoSave.Progress() {
-            @Override public void changed(int done, int total) { shown.downloads(done, total); }
+            @Override public void changed(int done, int total) { tell(s -> s.downloads(done, total)); }
 
             @Override public void finished(int saved, Chat chat) {
-                shown.downloadsDone(saved, chat);
+                tell(s -> s.downloadsDone(saved, chat));
                 Cloud c = cloud;
                 if (c != null) { var _ = c.syncNow(); }
             }
 
             @Override public void failed(String what, Chat chat, @Nullable String messageId, String why) {
-                shown.downloadFailed(what, chat, messageId, why);
+                tell(s -> s.downloadFailed(what, chat, messageId, why));
             }
         };
     }
 
     private void startCloud() {
         AutoSave save = AutoSave.of(svc);
-        SignInTold told = new SignInTold(line -> shown.toast(line), (title, body, state) -> shown.signInNotice(title, body, state)); // NOPMD: LambdaCanBeMethodReference, read when told: the window watching changes (onShown)
-        Cloud c = Cloud.create(Settings.dataDir(), svc::preferencesJson, svc::adoptPreferences, () -> shown.settingsSynced(), // NOPMD: LambdaCanBeMethodReference, read when told: the window watching changes (onShown)
+        SignInTold told = new SignInTold(line -> tell(s -> s.toast(line)), (title, body, state) -> tell(s -> s.signInNotice(title, body, state)));
+        Cloud c = Cloud.create(Settings.dataDir(), svc::preferencesJson, svc::adoptPreferences, () -> tell(Shown::settingsSynced),
                 save::folders,
                 new CloudInputs.Texts(AutoSave.textsDir(), AutoSave::isTextCopy, save::textsArrived),
                 new CloudInputs.Personal(app.unichat.service.PinnedMessages.get()::json, app.unichat.service.PinnedMessages.get()::adopt,
@@ -177,7 +195,7 @@ public final class SessionCore implements Session {
         cloud = c;
         // What a chat says goes up as soon as it's kept, and looking at a deleted message asks the other computers first.
         save.setTextSync(() -> { var _ = c.textsNow(); }, c::textsNow);
-        c.addListener(() -> shown.cloudChanged()); // NOPMD: LambdaCanBeMethodReference, read when told: the window watching changes (onShown)
+        c.addListener(() -> tell(Shown::cloudChanged));
         c.start(Duration.ofMinutes(1));
     }
 

@@ -86,14 +86,9 @@ public final class NativeBar {
 
     private volatile java.util.function.Consumer<String> onOpenChat = id -> { };
     private volatile Runnable onShow = () -> { };
-    /** The one running, for Ajustes to reach; null when there's none. */
+    /** The one running, for the screen-away source to reach; null when there's none. */
     private static volatile @Nullable NativeBar current;
 
-    /** Applies the setting at once, if the helper is running. */
-    public static void applyGlobalShortcut(boolean on) {
-        NativeBar b = current;
-        if (b != null) b.setGlobalShortcut(on);
-    }
     /** Whether macOS lets the helper post notifications: null until it says, then true or false. */
     private volatile @Nullable Boolean notificationsAllowed;
 

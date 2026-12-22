@@ -12,7 +12,6 @@ import app.unichat.ui.Shortcuts;
 import app.unichat.ui.Theme;
 import app.unichat.ui.chats.Avatar;
 import app.unichat.ui.desktop.DockIcon;
-import app.unichat.desk.NativeBar;
 import app.unichat.ui.login.AccountsPane;
 import app.unichat.service.ChatService;
 import app.unichat.support.I18n;
@@ -221,10 +220,7 @@ public final class SettingsWindow {
     private static @Nullable Node shortcutRow(Preferences s) {
         if (!MainView.MAC) return null;
         return row(I18n.t("settings.notifications.globalShortcut"), I18n.t("settings.notifications.globalShortcutHelp"),
-                toggle(s.globalShortcut(), v -> {
-                    s.setGlobalShortcut(v);
-                    NativeBar.applyGlobalShortcut(v);
-                }));
+                toggle(s.globalShortcut(), s::setGlobalShortcut)); // the core's tray hears it and tells the menu-bar helper
     }
 
     /** Only a Mac has one; null elsewhere. */

@@ -1,6 +1,5 @@
 package app.unichat.ui;
 
-import app.unichat.desk.Tray;
 import app.unichat.service.MockChatService;
 import app.unichat.service.PreferencesFile;
 import edu.umd.cs.findbugs.annotations.SuppressFBWarnings;
@@ -44,7 +43,7 @@ class SaveFailureToastUiTest {
         Scene scene = fx(() -> {
             Stage stage = new Stage();
             stage.setOpacity(0);
-            Scene sc = new Scene(new MainView(svc, stage, new Tray(() -> { }, () -> { }, id -> { }, () -> { }), () -> { }, url -> { }), 1100, 760);
+            Scene sc = new Scene(new MainView(svc, stage, () -> { }, url -> { }), 1100, 760);
             Theme.register(sc);
             stage.setScene(sc);
             stage.show();

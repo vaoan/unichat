@@ -118,9 +118,22 @@ public final class Tray implements SystemNotices {
     private volatile boolean windowShown;
     private volatile boolean windowFocused;
 
-    /** Notifications turned on or off elsewhere (Ajustes, another computer; null: many keys): the menu says the other one. */
+    /**
+     * Notifications turned on or off elsewhere (Ajustes, another computer; null: many keys): the menu says the other one.
+     * The global shortcut likewise: the helper is told.
+     */
     private void preferenceChanged(@Nullable String key) {
         if (key == null || Preferences.NOTIFY_ENABLED.equals(key)) relabel();
+        // The shortcut that brings Unichat forward: chosen in a window's Ajustes or on another computer, applied here.
+        if (key == null || Preferences.GLOBAL_SHORTCUT.equals(key)) {
+            NativeBar b = bar;
+            if (b != null) b.setGlobalShortcut(Core.preferences().globalShortcut());
+        }
+    }
+
+    /** {@code b} as this tray's menu-bar helper (tests: a script standing in for it, the tray headless). */
+    void useBar(NativeBar b) {
+        bar = b;
     }
 
     /** The tray and menu-bar menu in the current language and state. Any thread. */
@@ -336,7 +349,7 @@ public final class Tray implements SystemNotices {
 
     /**
      * What the cloud is doing: its lines at the top of the menu (what, how fast, how far, how many left; informative,
-     * not clickable), and the icon's ring while files go up and nothing is being saved. AWT thread ({@code ui/CloudShown}
+     * not clickable), and the icon's ring while files go up and nothing is being saved. AWT thread ({@link #shown}
      * reads the status there: one read before posting could land after a newer one).
      */
     public void setCloud(CloudSync.Status s) {
@@ -401,7 +414,7 @@ public final class Tray implements SystemNotices {
      * {@code messageId}: where the click goes (null: the chat).
      */
     public void downloadFailed(String what, Chat chat, @Nullable String messageId, String why) {
-        system(NotificationTarget.of(chat.id(), messageId), I18n.t("notifier.downloadFailed", what), why + " · " + chat.title(),
+        system(app.unichat.api.NotificationTarget.of(chat.id(), messageId), I18n.t("notifier.downloadFailed", what), why + " · " + chat.title(),
                 TrayIcon.MessageType.ERROR);
     }
 
@@ -415,9 +428,28 @@ public final class Tray implements SystemNotices {
                 : TrayIcon.MessageType.WARNING);
     }
 
-    /** The core this window spoke to stopped: the window closes, and says why. Any thread. */
-    public void coreLost() {
-        system("", I18n.t("notifier.coreLost.title"), I18n.t("notifier.coreLost.body"), TrayIcon.MessageType.ERROR);
+    /**
+     * What {@code session} tells the computer, with a window or without one: the ring of what the chats save and its
+     * notices, the vault's sign-ins, and the cloud's lines in the menu (its status read on AWT's thread, so one read
+     * before posting never lands after a newer one).
+     */
+    public app.unichat.service.Session.Shown shown(app.unichat.service.Session session) {
+        return new app.unichat.service.Session.Shown() {
+            @Override public void downloads(int done, int total) { setDownloadProgress(done, total); }
+            @Override public void downloadsDone(int saved, Chat chat) { Tray.this.downloadsDone(saved, chat); }
+            @Override public void downloadFailed(String what, Chat chat, @Nullable String messageId, String why) {
+                Tray.this.downloadFailed(what, chat, messageId, why);
+            }
+            @Override public void signInNotice(String title, String body, app.unichat.service.SignInOutcome.State state) {
+                sharedSignIn(title, body, state);
+            }
+            @Override public void cloudChanged() {
+                awt(() -> {
+                    CloudSync c = session.cloud();
+                    if (c != null) setCloud(c.status());
+                });
+            }
+        };
     }
 
     /** What needs the person (a failure, a PIN to type) is always told; a sign-in only with notices on; one under way never. */

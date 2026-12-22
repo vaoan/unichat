@@ -3,7 +3,6 @@ package app.unichat.ui.chats;
 import app.unichat.ui.FxWait;
 import app.unichat.ui.MainView;
 import app.unichat.ui.Theme;
-import app.unichat.desk.Tray;
 import app.unichat.ui.timeline.ThreadPane;
 import app.unichat.service.Folder;
 import app.unichat.model.Chat;
@@ -79,7 +78,7 @@ class FoldersUiTest {
         scene = fx(() -> {
             Stage stage = new Stage();
             stage.setOpacity(0);
-            MainView view = new MainView(svc, stage, new Tray(() -> { }, () -> { }, id -> { }, () -> { }), () -> { }, url -> { });
+            MainView view = new MainView(svc, stage, () -> { }, url -> { });
             Scene sc = new Scene(view, 1100, 760);
             Theme.register(sc);
             stage.setScene(sc);

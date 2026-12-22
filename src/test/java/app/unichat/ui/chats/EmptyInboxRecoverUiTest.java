@@ -10,7 +10,6 @@ import app.unichat.service.MockChatService;
 import app.unichat.support.I18n;
 import app.unichat.ui.FxWait;
 import app.unichat.ui.MainView;
-import app.unichat.desk.Tray;
 import app.unichat.ui.login.AccountsPane;
 import app.unichat.ui.settings.CloudPage;
 import app.unichat.ui.settings.RecoverPane;
@@ -229,7 +228,7 @@ class EmptyInboxRecoverUiTest {
         Window w = FxWait.fx(() -> {
             Stage s = new Stage();
             s.setOpacity(0);
-            MainView v = new MainView(svc, s, new Tray(() -> { }, () -> { }, id -> { }, () -> { }), () -> { }, u -> { });
+            MainView v = new MainView(svc, s, () -> { }, u -> { });
             v.useCloud(account.cloud());
             Scene scene = new Scene(v, 1000, 700);
             app.unichat.ui.Theme.register(scene); // the text's size, as the app's window has it

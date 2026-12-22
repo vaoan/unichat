@@ -7,9 +7,19 @@ package app.unichat;
 public final class Launcher {
     private Launcher() {}
 
-    public static void main(String[] args) {
+    public static void main(String[] given) {
+        String[] args = given;
         app.unichat.cloud.PasskeyProbe.fromArguments(args); // the installed app takes arguments, not -D
         WebFront.fromArguments(args);
+        if (CoreStart.wanted(args, System.getProperty("unichat.snapshot") != null, Boolean.getBoolean("unichat.oneProgram"),
+                WebFront.asked())) {
+            // The plain start: the core is a program of its own, and this one is only its window.
+            switch (CoreStart.on(app.unichat.support.DataDir.of()).run()) {
+                case SHOWN -> { return; } // the core there opens its window
+                case FAILED -> exit(1);
+                case WINDOW -> args = withWindow(args);
+            }
+        }
         CoreWindow.fromArguments(args); // a window alone: its own folder from here on, the core's kept
         if (CoreMain.asked(args)) {
             runCore();
@@ -34,6 +44,17 @@ public final class Launcher {
         UnichatApp.main(start.args());
     }
 
+    /** {@code args} with {@link CoreWindow#ARGUMENT}: this start goes on as the core's window. */
+    static String[] withWindow(String[] args) {
+        String[] w = java.util.Arrays.copyOf(args, args.length + 1);
+        w[args.length] = CoreWindow.ARGUMENT;
+        return w;
+    }
+
+    private static void exit(int code) {
+        System.exit(code); // NOPMD: DoNotTerminateVM, the launcher ends with its code when no core came up
+    }
+
     /** Whether another Unichat holds {@code dir}: this one ends, and that one was asked to show its window. */
     static boolean secondOn(java.nio.file.Path dir) {
         return !OneInstance.first(dir); // macOS too: a core alone beside the app ran the session twice
@@ -42,6 +63,8 @@ public final class Launcher {
     /** The core alone ({@code --core}): one per data folder, its output in the log, said ready on the console. */
     @edu.umd.cs.findbugs.annotations.SuppressFBWarnings(value = "DM_EXIT", justification = "the core's process ends with its code")
     private static void runCore() {
+        // macOS: the core is no app of its own on screen (no Dock icon, no app menu): only its tray, through AWT.
+        System.setProperty("apple.awt.UIElement", "true");
         java.io.PrintStream console = System.out; // NOPMD: CloseResource, the console, before the log takes System.out
         if (!OneInstance.first(app.unichat.settings.Settings.dataDir())) {
             console.println("Unichat already runs for this data folder.");

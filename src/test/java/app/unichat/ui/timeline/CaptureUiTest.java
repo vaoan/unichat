@@ -7,7 +7,6 @@ import app.unichat.service.MockChatService;
 import app.unichat.support.PathParts;
 import app.unichat.ui.FxWait;
 import app.unichat.ui.MainView;
-import app.unichat.desk.Tray;
 import java.io.IOException;
 import javafx.application.Platform;
 import javafx.event.Event;
@@ -77,7 +76,7 @@ class CaptureUiTest {
         thread = FxWait.fx(() -> {
             stage = new Stage();
             stage.setOpacity(0);
-            view = new MainView(svc, stage, new Tray(() -> { }, () -> { }, id -> { }, () -> { }), () -> { }, url -> { });
+            view = new MainView(svc, stage, () -> { }, url -> { });
             stage.setScene(new Scene(view, 900, 700));
             stage.show();
             view.openChatId(CHAT);

@@ -34,7 +34,8 @@ public final class JavaWindowOpener implements WindowOpener {
 
     @Override
     public synchronized void open(@Nullable String chatId) {
-        if (chatId != null) states.of(ID).open(chatId);
+        // A notice's target may name one message in the chat: the chat is the place, the window gets the whole target.
+        if (chatId != null) states.of(ID).open(app.unichat.api.NotificationTarget.chat(chatId));
         if (listening.test(ID) && states.tellBring(ID, chatId == null ? "" : chatId)) return;
         BooleanSupplier alive = starting;
         if (alive != null && alive.getAsBoolean()) return; // on its way: it opens at the place just kept

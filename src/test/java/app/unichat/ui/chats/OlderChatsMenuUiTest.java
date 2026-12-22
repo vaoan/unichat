@@ -8,7 +8,6 @@ import app.unichat.service.OlderChats;
 import app.unichat.support.I18n;
 import app.unichat.ui.FxWait;
 import app.unichat.ui.MainView;
-import app.unichat.desk.Tray;
 import javafx.application.Platform;
 import javafx.event.Event;
 import javafx.scene.Node;
@@ -118,7 +117,7 @@ class OlderChatsMenuUiTest {
         Win w = FxWait.fx(() -> {
             Stage stage = new Stage();
             stage.setOpacity(0);
-            MainView v = new MainView(service, stage, new Tray(() -> { }, () -> { }, id -> { }, () -> { }), () -> { }, u -> { });
+            MainView v = new MainView(service, stage, () -> { }, u -> { });
             stage.setScene(new Scene(v, 1000, 700));
             stage.show();
             return new Win(v, stage);

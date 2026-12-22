@@ -19,6 +19,8 @@ import java.util.function.Consumer;
  */
 final class CoreWelcome implements Welcome {
     private final Consumer<ChatService> began;
+    /** Ends the whole Unichat: its owner's quit. */
+    private final Runnable quit;
     private volatile boolean signedIn;
     /** A sign-in on its way (the local server installing, Matrix answering): another meanwhile would start a second session. */
     private final java.util.concurrent.atomic.AtomicBoolean signingIn = new java.util.concurrent.atomic.AtomicBoolean();
@@ -26,9 +28,13 @@ final class CoreWelcome implements Welcome {
     private final java.util.Map<String, Runnable> signedInHeard = new java.util.concurrent.ConcurrentHashMap<>();
     private final java.util.Map<String, Runnable> signedOutHeard = new java.util.concurrent.ConcurrentHashMap<>();
 
-    /** @param began runs each session signed in to (the core serves its roles) */
-    CoreWelcome(Consumer<ChatService> began) {
+    /**
+     * @param began runs each session signed in to (the core serves its roles)
+     * @param quit ends the whole Unichat, when a window asks ({@link #quit})
+     */
+    CoreWelcome(Consumer<ChatService> began, Runnable quit) {
         this.began = began;
+        this.quit = quit;
     }
 
     @Override public boolean signedIn() { return signedIn; }
@@ -73,6 +79,8 @@ final class CoreWelcome implements Welcome {
 
     @Override public void onSignedOut(@Nullable Runnable l) { hear(signedOutHeard, "", l); }
 
+    @Override public void quit() { quit.run(); }
+
     private static void hear(java.util.Map<String, Runnable> heard, String window, @Nullable Runnable l) {
         if (l == null) heard.remove(window);
         else heard.put(window, l);
@@ -89,6 +97,7 @@ final class CoreWelcome implements Welcome {
             @Override public CompletableFuture<Started> demo() { return all.demo(); }
             @Override public void onSignedIn(@Nullable Runnable l) { hear(signedInHeard, window, l); }
             @Override public void onSignedOut(@Nullable Runnable l) { hear(signedOutHeard, window, l); }
+            @Override public void quit() { all.quit(); }
         };
     }
 

@@ -19,19 +19,13 @@ public final class DockIcon {
     private static final long POLICY_ACCESSORY = 1;
     private static final boolean MAC = Os.mac();
     private static volatile boolean broken;
-    private static volatile boolean trayAvailable = true;
+    /**
+     * The menu-bar icon is the core's, in a program of its own: the window takes it to be there (without it, the Dock
+     * would be the only way back).
+     */
+    private static final boolean TRAY = true;
 
     private DockIcon() {}
-
-    /**
-     * Whether the menu bar icon exists; without it the Dock is the only way back to a hidden window. Known once the tray
-     * is built (after the window may have shown), so the Dock icon follows it then.
-     */
-    public static void setTrayAvailable(boolean available) {
-        if (available == trayAvailable) return;
-        trayAvailable = available;
-        if (mainShowing) apply();
-    }
 
     /** Whether the Dock icon goes with the window: the person's choice, unless it's the only way in. */
     static boolean wanted(boolean setting, boolean tray) { return setting || !tray; }
@@ -53,14 +47,6 @@ public final class DockIcon {
         mainShowing = true;
         apply();
         activate();
-    }
-
-    /** Window hidden: remove the Dock icon unless another window is open; the menu bar icon stays. */
-    public static void hide() {
-        mainShowing = false;
-        apply();
-        // Otherwise it stays the active app, and a click on the Dock icon wouldn't activate it: nothing would happen.
-        if (!otherWindows) send("deactivate", 0L);
     }
 
     /** Makes Unichat the active app (macOS), as a click on its window would; without it, its open menu can't be closed. */
@@ -100,7 +86,7 @@ public final class DockIcon {
     }
 
     private static void apply() {
-        setPolicy(regular(mainShowing, otherWindows, Core.preferences().showInDock(), trayAvailable) ? POLICY_REGULAR : POLICY_ACCESSORY);
+        setPolicy(regular(mainShowing, otherWindows, Core.preferences().showInDock(), TRAY) ? POLICY_REGULAR : POLICY_ACCESSORY);
     }
 
     private static boolean setPolicy(long policy) {

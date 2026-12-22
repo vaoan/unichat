@@ -51,6 +51,16 @@ class ArchitectureTest {
                 .should().dependOnClassesThat().resideInAnyPackage("javafx..", "app.unichat.ui..").check(APP);
     }
 
+    /**
+     * The tray, the menu-bar helper, system notices and the badge are the core's, which goes on with no window: a window
+     * never reaches them (it asks the core). The one program (root: {@code UnichatApp} in one program) may hold them.
+     */
+    @Test
+    void theUiNeverReachesTheComputersSide() {
+        noClasses().that().resideInAPackage("app.unichat.ui..")
+                .should().dependOnClassesThat().resideInAPackage("app.unichat.desk..").check(APP);
+    }
+
     @Test
     void theUiTalksToChatServiceNotToMatrix() {
         noClasses().that().resideInAPackage("..ui..")
@@ -166,13 +176,13 @@ class ArchitectureTest {
 
     /**
      * The core: what's under the root but not the UI, the boundary's roles ({@code api}), the media codecs both sides use,
-     * the service API, the model or the utilities. {@code desk} too for now: the Java window still hands the tray its
-     * events until the core owns it (phase 1b's plan, after Task 2), and then it leaves this list.
+     * the service API, the model or the utilities. {@code desk} is the core's too, and never the UI's
+     * ({@link #theUiNeverReachesTheComputersSide}).
      */
     private static boolean inCore(String pkg) {
         if (!pkg.startsWith(ROOT + ".")) return false;
         String first = pkg.substring(ROOT.length() + 1).split("\\.")[0];
-        return !Set.of("ui", "api", "codec", "service", "model", "support", "desk").contains(first);
+        return !Set.of("ui", "api", "codec", "service", "model", "support").contains(first);
     }
 
     /** A class's top-level class, without the root: {@code cloud.Cloud} for {@code app.unichat.cloud.Cloud$Account}. */

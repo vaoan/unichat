@@ -69,6 +69,32 @@ class SessionCoreTest {
         }
     }
 
+    /**
+     * The computer's side (the tray: the downloads' ring, their notices, the cloud's lines) is told with no window
+     * watching, and still with one: a window watching never takes it away.
+     */
+    @Test
+    void whatTheChatsSaveReachesTheComputerWithOrWithoutAWindow() throws Exception {
+        MockChatService svc = new MockChatService();
+        java.util.concurrent.BlockingQueue<String> computer = new java.util.concurrent.LinkedBlockingQueue<>();
+        java.util.concurrent.BlockingQueue<String> window = new java.util.concurrent.LinkedBlockingQueue<>();
+        SessionCore core = SessionCore.start(svc, s -> new Session.Shown() {
+            @Override public void downloads(int done, int total) { computer.add(done + "/" + total); }
+        });
+        try {
+            core.saving().changed(1, 3);
+            assertEquals("1/3", computer.take(), "with no window");
+            core.onShown(new Session.Shown() {
+                @Override public void downloads(int done, int total) { window.add(done + "/" + total); }
+            });
+            core.saving().changed(2, 3);
+            assertEquals("2/3", computer.take(), "a window watching too");
+            assertEquals("2/3", window.take());
+        } finally {
+            core.stop();
+        }
+    }
+
     /** A voice note is transcribed by the core, which downloads it itself: the window, alone, only names it. */
     @Test
     void theCoreDownloadsTheNotesItTranscribes() throws Exception {

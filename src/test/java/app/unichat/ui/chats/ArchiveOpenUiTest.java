@@ -4,7 +4,6 @@ import app.unichat.service.MockChatService;
 import app.unichat.ui.FxWait;
 import app.unichat.ui.MainView;
 import app.unichat.ui.Theme;
-import app.unichat.desk.Tray;
 import javafx.application.Platform;
 import javafx.scene.Node;
 import javafx.scene.Scene;
@@ -47,7 +46,7 @@ class ArchiveOpenUiTest {
         Stage stage = FxWait.fx(Stage::new);
         MainView view = FxWait.fx(() -> {
             stage.setOpacity(0);
-            MainView v = new MainView(svc, stage, new Tray(() -> { }, () -> { }, id -> { }, () -> { }), () -> { }, url -> { });
+            MainView v = new MainView(svc, stage, () -> { }, url -> { });
             Scene sc = new Scene(v, 1100, 700);
             Theme.register(sc);
             stage.setScene(sc);

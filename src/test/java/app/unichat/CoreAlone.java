@@ -19,6 +19,17 @@ public final class CoreAlone implements AutoCloseable {
         return new CoreAlone(new CoreMain.Running(restored));
     }
 
+    /** The same, its whole Unichat's end ("Salir" in a window) running {@code quit}. */
+    public static CoreAlone start(@Nullable ChatService restored, Runnable quit) throws IOException {
+        return new CoreAlone(new CoreMain.Running(restored, new CoreMain.Side(app.unichat.api.SystemNotices.NONE,
+                s -> new app.unichat.service.Session.Shown() { }, quit), () -> () -> true));
+    }
+
+    /** A window of the core's, named {@code window}, over the wire as a window alone speaks to it. */
+    public app.unichat.wire.WireClient connect(String window) throws IOException {
+        return app.unichat.wire.WireClient.connect(address(), core.server().token(), window);
+    }
+
     public URI address() { return core.server().address(); }
 
     /** A code for the web window's address, traded once for the token. */

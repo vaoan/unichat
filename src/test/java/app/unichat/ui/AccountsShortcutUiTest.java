@@ -3,7 +3,6 @@ package app.unichat.ui;
 import app.unichat.Present;
 import app.unichat.service.MockChatService;
 import app.unichat.support.I18n;
-import app.unichat.desk.Tray;
 import app.unichat.ui.settings.SettingsWindow;
 import javafx.application.Platform;
 import javafx.scene.Scene;
@@ -38,7 +37,7 @@ class AccountsShortcutUiTest {
                 MainView view = FxWait.fx(() -> {
                     stage[0] = new Stage();
                     stage[0].setOpacity(0);
-                    MainView v = new MainView(svc, stage[0], new Tray(() -> { }, () -> { }, id -> { }, () -> { }), () -> { }, u -> { });
+                    MainView v = new MainView(svc, stage[0], () -> { }, u -> { });
                     stage[0].setScene(new Scene(v, 1000, 700));
                     stage[0].show();
                     return v;

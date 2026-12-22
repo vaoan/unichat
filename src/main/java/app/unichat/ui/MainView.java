@@ -16,7 +16,6 @@ import app.unichat.ui.chats.NewChatPane;
 import app.unichat.ui.chats.Rail;
 import app.unichat.ui.chats.SidePanel;
 import app.unichat.ui.chats.SpaceTree;
-import app.unichat.desk.Tray;
 import app.unichat.ui.emoji.EmojiGrid;
 import app.unichat.ui.emoji.FavoritesPane;
 import app.unichat.ui.emoji.GifGrid;
@@ -66,7 +65,6 @@ public final class MainView extends StackPane {
 
     private final ChatService svc;
     private final Stage stage;
-    private final Tray notifier;
     /** Where this window is, as the core keeps it. */
     private final KeptPlace place;
     private final ChatListPane listPane;
@@ -135,20 +133,19 @@ public final class MainView extends StackPane {
             });
         }
         @Override public void connectionChanged(ConnectionState s) { Platform.runLater(() -> showConnection(s)); }
-        // A message's notification, a reminder and the unread count are SessionAlerts': they go on with the view let go.
+        // A message's notice, a reminder and the unread count are the core's (service/Notices): they go on with no window.
     };
 
     /** A window whose place is kept nowhere but in memory, its own (tests: none shares or leaves a place). */
-    public MainView(ChatService given, Stage stage, Tray notifier, Runnable onLogout, Consumer<String> openLink) {
-        this(given, stage, notifier, app.unichat.service.WindowStates.inMemory().of("test"), onLogout, openLink);
+    public MainView(ChatService given, Stage stage, Runnable onLogout, Consumer<String> openLink) {
+        this(given, stage, app.unichat.service.WindowStates.inMemory().of("test"), onLogout, openLink);
     }
 
     /** {@code kept}: this window's place in the core, where it opens and what it tells as the person moves. */
-    public MainView(ChatService given, Stage stage, Tray notifier, app.unichat.api.WindowState kept, Runnable onLogout, Consumer<String> openLink) {
+    public MainView(ChatService given, Stage stage, app.unichat.api.WindowState kept, Runnable onLogout, Consumer<String> openLink) {
         this.svc = app.unichat.service.WindowSide.of(given); // the core, as this window speaks to it
         this.place = new KeptPlace(kept);
         this.stage = stage;
-        this.notifier = notifier;
         this.audio = new AudioPlayback(this.svc, this::toast);
         this.onLogout = () -> {
             audio.stop();
@@ -261,11 +258,6 @@ public final class MainView extends StackPane {
     private void focusChanged(javafx.beans.value.ObservableValue<? extends Boolean> o, Boolean was, Boolean focused) { // NOPMD: UnusedFormalParameter, a ChangeListener by method reference
         String open = currentChatId();
         if (focused && open != null) svc.markRead(open);
-    }
-
-    /** Something going on that letting the view go would cut: audio playing (or loading), a voice note recording. */
-    public boolean busy() {
-        return audio.playing() || thread.composer().recording();
     }
 
     public void dispose() {
@@ -414,7 +406,7 @@ public final class MainView extends StackPane {
         connection.getStyleClass().removeAll("error");
         if (storage != null || s == ConnectionState.OFFLINE || s == ConnectionState.LOGGED_OUT) connection.getStyleClass().add("error");
         Nodes.show(connection, text != null);
-        // A session ended elsewhere logs out through SessionAlerts, view or not: once.
+        // A session ended elsewhere is signed out by the core (service/Notices), and every window follows: once.
     }
 
     // ------------------------------------------------------------------ navigation
@@ -441,8 +433,7 @@ public final class MainView extends StackPane {
         listPane.setSelected(c.id());
         thread.open(c);
         if (infoVisible) panel.show(c, panel.current());
-        svc.markRead(c.id());
-        notifier.clear(c.id());
+        svc.markRead(c.id()); // the core's notices clear the chat's own once it's read
         listPane.refresh();
     }
 
@@ -486,6 +477,18 @@ public final class MainView extends StackPane {
         Chat open = thread.chat();
         return kind + "; " + (open == null ? "nothing open" : open.id().equals(id) ? "opened" : "another chat open (" + open.network()
                 + (SpaceTree.serverOf(open, svc.chats()) != null ? " channel" : " chat") + ")");
+    }
+
+    /**
+     * A notice's click, or the core bringing this window to a chat: its chat open (and its message, for a notice about one
+     * message: {@link app.unichat.api.NotificationTarget}); the log says what it led to (after the open's own runLaters).
+     */
+    public void openNotified(String target) {
+        String id = app.unichat.api.NotificationTarget.chat(target);
+        String message = app.unichat.api.NotificationTarget.message(target);
+        openChatId(id);
+        if (message != null) showMessage(id, message); // a notice about one message (a file not saved)
+        Platform.runLater(() -> System.err.println("Notification click: " + openOutcome(id)));
     }
 
     /** Goes to message {@code messageId} of the open chat {@code chatId}, if it's loaded (a notice about it was clicked). */

@@ -1,7 +1,6 @@
 package app.unichat.ui;
 
 import app.unichat.Present;
-import app.unichat.desk.Tray;
 import app.unichat.ui.timeline.ThreadPane;
 import app.unichat.service.ChatService;
 import app.unichat.service.MockChatService;
@@ -100,7 +99,7 @@ class NewChatUiTest {
         Scene scene = fx(() -> {
             Stage stage = new Stage();
             stage.setOpacity(0);
-            MainView view = new MainView(svc, stage, new Tray(() -> { }, () -> { }, id -> { }, () -> { }), () -> { }, url -> { });
+            MainView view = new MainView(svc, stage, () -> { }, url -> { });
             Scene sc = new Scene(view, 1100, 760);
             Theme.register(sc);
             stage.setScene(sc);

@@ -1,4 +1,4 @@
-package app.unichat.desk;
+package app.unichat.api;
 
 import org.junit.jupiter.api.Test;
 

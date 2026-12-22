@@ -3441,6 +3441,13 @@
           "type" : "null"
         }
       } ],
+      "quit" : [ {
+        "params" : [ ],
+        "types" : [ ],
+        "result" : {
+          "type" : "null"
+        }
+      } ],
       "signedIn" : [ {
         "params" : [ ],
         "types" : [ ],

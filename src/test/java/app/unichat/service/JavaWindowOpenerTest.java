@@ -75,6 +75,18 @@ class JavaWindowOpenerTest {
         assertEquals(0, starts.get());
     }
 
+    /** A notice about one message ({@code <chat>#<message>}): the chat is the place, the whole target goes to the window. */
+    @Test
+    void aNoticesTargetKeepsItsChatAsThePlace() {
+        WindowStates states = states();
+        List<String> brought = new CopyOnWriteArrayList<>();
+        states.of(JavaWindowOpener.ID).onBring(brought::add);
+        listening.add(JavaWindowOpener.ID);
+        opener(states).open("!chat#$event");
+        assertEquals("!chat", states.of(JavaWindowOpener.ID).place().chatId());
+        assertEquals(List.of("!chat#$event"), brought);
+    }
+
     @Test
     void twoOpensInARowStartOneWindow() {
         WindowStates states = states();

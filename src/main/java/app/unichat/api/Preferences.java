@@ -14,6 +14,8 @@ import java.util.function.Consumer;
 public interface Preferences {
     /** Notices on or off (the tray's menu and Ajustes → Notificaciones). */
     String NOTIFY_ENABLED = "notify.enabled";
+    /** macOS: the shortcut that brings Unichat forward from any app (the menu-bar helper's). On unless turned off. */
+    String GLOBAL_SHORTCUT = "app.globalShortcut";
     /** Ajustes → Notificaciones: the tray's icon shows downloads going on. On unless turned off. */
     String TRAY_PROGRESS = "downloads.trayProgress";
     /** Ajustes → Notificaciones: a notice when downloads are done. On unless turned off. */
@@ -202,8 +204,8 @@ public interface Preferences {
 
     default boolean minimizeToTray() { return getBool("app.minimizeToTray", true); }
     /** macOS: ⌃⌥U brings Unichat to the front from any app, which ⌘Tab can't without a Dock icon. */
-    default boolean globalShortcut() { return getBool("app.globalShortcut", true); }
-    default void setGlobalShortcut(boolean v) { setBool("app.globalShortcut", v); }
+    default boolean globalShortcut() { return getBool(GLOBAL_SHORTCUT, true); }
+    default void setGlobalShortcut(boolean v) { setBool(GLOBAL_SHORTCUT, v); }
     /** macOS: an icon in the Dock while the window is open; off, Unichat lives only in the menu bar. */
     default boolean showInDock() { return getBool("app.showInDock", false); }
     default void setShowInDock(boolean v) { setBool("app.showInDock", v); }

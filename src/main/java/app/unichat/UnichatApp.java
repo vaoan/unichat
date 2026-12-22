@@ -7,23 +7,20 @@ import app.unichat.api.CloudSync;
 import app.unichat.service.ChatService;
 import app.unichat.wire.RemoteCore;
 import app.unichat.service.Session;
-import app.unichat.service.SignInOutcome;
 import app.unichat.settings.Settings;
 import app.unichat.support.I18n;
 import app.unichat.support.Os;
 import app.unichat.support.ScreenAway;
 import app.unichat.support.Seen;
-import app.unichat.ui.AwayRelease;
 import app.unichat.ui.Browser;
 import app.unichat.ui.desktop.DockIcon;
 import app.unichat.desk.MacScreen;
-import app.unichat.ui.desktop.TrayReopen;
 import app.unichat.desk.WindowsScreen;
 import app.unichat.ui.login.LoginView;
 import app.unichat.ui.settings.SettingsWindow;
 import app.unichat.ui.desktop.MacQuit;
 import app.unichat.ui.MainView;
-import app.unichat.ui.SessionAlerts;
+import app.unichat.ui.WindowLife;
 import app.unichat.desk.Tray;
 import app.unichat.ui.Theme;
 import edu.umd.cs.findbugs.annotations.SuppressFBWarnings;
@@ -36,30 +33,35 @@ import org.jspecify.annotations.Nullable;
 
 import java.io.InputStream;
 
-/** Chooses login vs. main view, owns the window, tray icon and the active {@link ChatService}. */
+/**
+ * The Java window: chooses the sign-in screen or the chats and owns the window. Opened the plain way it is a program of
+ * its own beside the core ({@code --window}), and closing it ends only it; in one program (snapshots, tests,
+ * {@code -Dunichat.oneProgram=true}) the core runs here too, with its tray, and closing the window quits everything.
+ */
 public final class UnichatApp extends Application {
     @SuppressWarnings("NullAway.Init") // start() sets it first: JavaFX calls nothing of this class before start()
     private Stage stage;
     @SuppressWarnings("NullAway.Init") // start() sets it first: JavaFX calls nothing of this class before start()
     private Scene scene;
     @SuppressWarnings("NullAway.Init") // start() sets it first: JavaFX calls nothing of this class before start()
-    private Tray notifier;
+    private WindowLife life;
+    /** The core's tray, when the core runs in this program; null for a window alone (its core has its own). */
+    private @Nullable Tray tray;
     /** The session's service; null on the login screen and after logging out. */
     private volatile @Nullable ChatService service;
-    /** The main window's view, let go while the window is closed a while and built again on opening. */
-    @SuppressWarnings("NullAway.Init") // start() sets it first: JavaFX calls nothing of this class before start()
-    private AwayRelease window;
-    /** The session's notifications and unread count, with the window's view or without it; null on the login screen. */
-    private @Nullable SessionAlerts alerts;
+    /** The chats' view; null on the login screen. */
+    private volatile @Nullable MainView view;
     /** The core running as its own program, when this is a window alone ({@code --window}); null: the core runs here. */
     private @Nullable RemoteCore remote;
     /** The session as the core runs it; null on the login screen. */
     private @Nullable Session session;
+    /** The session and its notices, when the core runs here; null otherwise and on the login screen. */
+    private @Nullable CoreSession ownSession;
     /** Signing in when the core runs here: the one way, as a core alone signs in ({@link CoreMain}). */
     private final CoreWelcome ownWelcome = new CoreWelcome(svc -> {
         if (Platform.isFxApplicationThread()) showMain(svc);
         else Platform.runLater(() -> showMain(svc));
-    });
+    }, this::quit);
     /** The page in the browser asked for with --web-front, while a session runs. */
     private app.unichat.wire.@Nullable WireServer webFront;
 
@@ -91,54 +93,44 @@ public final class UnichatApp extends Application {
         stage.setMinWidth(760);
         stage.setMinHeight(480);
         loadIcons();
-        Settings s = Settings.get();
-        stage.setWidth(s.getDouble("window.width", 1180));
-        stage.setHeight(s.getDouble("window.height", 760));
-        double x = s.getDouble("window.x", Double.NaN);
-        double y = s.getDouble("window.y", Double.NaN);
-        if (!Double.isNaN(x) && !Double.isNaN(y)) {
-            stage.setX(x);
-            stage.setY(y);
-        }
+        placeWindow();
 
-        // Tray/balloon clicks arrive on the AWT thread, the helper's on its reader: each hops to FX itself.
-        notifier = new Tray(this::showWindow, () -> Platform.runLater(() -> {
-            saveGeometry();
-            hideToTray();
-        }), this::openFromNotification, this::quit);
-        OneInstance.whenAsked(this::showWindow); // opened again while running: this window comes forward
-        // The tray is built on AWT's thread: what depends on it waits until it exists.
-        var _ = notifier.ready().thenAccept(tray -> Platform.runLater(() -> {
-            Platform.setImplicitExit(!tray);
-            DockIcon.setTrayAvailable(tray);
-        }));
-        javafx.beans.InvalidationListener shown = o -> notifier.setWindowShown(stage.isShowing() && !stage.isIconified());
-        stage.showingProperty().addListener(shown);
-        stage.iconifiedProperty().addListener(shown);
-        watchFocus();
-        // macOS "Salir" (⌘Q, app menu, Dock, logout) quits for real; closing the window only hides it in the tray.
-        MacQuit.install(this::quit, () -> {
-            if (TrayReopen.shouldShow(stage.isShowing(), System.currentTimeMillis() - hiddenAt)) showWindow();
-        });
+        RemoteCore r = remote; // NOPMD: CloseResource, the window's link to its core, closed when the window ends
+        // Where the window is lives in the core, under the Java window's name: a window built again, or started again, finds it.
+        app.unichat.api.WindowState kept = r != null ? r.window()
+                : app.unichat.service.WindowStates.shared().of(app.unichat.service.JavaWindowOpener.ID);
+        boolean snapshot = System.getProperty("unichat.snapshot") != null;
+        // Diagnostics never take the person's keyboard: a snapshot's window is never made the active app.
+        life = new WindowLife(stage, kept, () -> view, snapshot ? () -> { } : DockIcon::show);
+        life.follow(); // the core's title (its unread count) and the core bringing this window forward
+        OneInstance.whenAsked(() -> Platform.runLater(() -> life.bring(""))); // opened again on this program's folder
+        Runnable quitting;
+        if (r != null) {
+            // A window alone: closing it, or its core going, ends this program; the core goes on as the whole Unichat.
+            Platform.setImplicitExit(true);
+            life.endOnClose(this::endWindow);
+            life.endWhenLost(r::onLost);
+            quitting = () -> Thread.ofVirtual().name("quit").start(() -> life.quit(r.welcome())); // the core answers off the FX thread
+        } else {
+            // One program: the core's tray is here, and closing the window quits everything. Its clicks arrive on AWT's
+            // thread (the helper's on its reader): each hops to FX.
+            tray = new Tray(() -> Platform.runLater(() -> life.bring("")), () -> { }, target -> Platform.runLater(() -> life.bring(target)),
+                    this::quit);
+            life.endOnClose(this::quit);
+            quitting = this::quit;
+        }
+        app.unichat.ui.desktop.AppWindows.install(stage);
+        // macOS "Salir" (⌘Q, app menu, Dock, logout) ends the whole Unichat: the core first.
+        MacQuit.install(quitting);
 
         I18n.onChange(() -> Platform.runLater(this::relocalize));
 
         scene = new Scene(new javafx.scene.layout.StackPane(), stage.getWidth(), stage.getHeight());
         Theme.register(scene);
         stage.setScene(scene);
-        window = new AwayRelease(stage, scene);
         // Without a Dock icon there's no app menu either, and ⌘Q lives in that menu.
         if (MainView.MAC) scene.getAccelerators().put(new javafx.scene.input.KeyCodeCombination(javafx.scene.input.KeyCode.Q,
-                javafx.scene.input.KeyCombination.SHORTCUT_DOWN), this::quit);
-        stage.setOnCloseRequest(e -> {
-            saveGeometry();
-            if (toTray()) {
-                e.consume();
-                hideToTray();
-            } else {
-                quit();
-            }
-        });
+                javafx.scene.input.KeyCombination.SHORTCUT_DOWN), quitting);
 
         // Ending any other way than quit() (logging out of the computer, kill): what was chosen last still reaches the disk.
         Runtime.getRuntime().addShutdownHook(new Thread(() -> {
@@ -149,7 +141,6 @@ public final class UnichatApp extends Application {
             Settings.get().flush(); // last: stopping may still change a setting
         }, "preferences-shutdown"));
         LogFiles.scheduleCleanup();
-        RemoteCore r = remote; // NOPMD: CloseResource, the window's link to its core, closed when the window ends
         if (r != null) {
             // A core elsewhere signs in and out by itself (from this window, another one, or none): this one follows.
             r.welcome().onSignedIn(() -> Platform.runLater(() -> showMain(r.chat())));
@@ -157,16 +148,30 @@ public final class UnichatApp extends Application {
             if (r.welcome().signedIn()) showMain(r.chat());
             else showLogin();
         } else {
+            ownWelcome.onSignedOut(() -> Platform.runLater(this::showLogin)); // from this window, or revoked elsewhere
             ChatService restored = SessionCore.restore();
             if (restored != null) { var _ = ownWelcome.began(restored); } // shows the chats, on this thread
             else showLogin();
         }
-        if (System.getProperty("unichat.snapshot") != null) {
+        if (snapshot) {
             // Diagnostics run: invisible and behind other windows so it never takes the user's keyboard.
             stage.setOpacity(0);
             stage.setX(-10000);
         }
         showStage();
+    }
+
+    /** The window where it was last, at the size it had. */
+    private void placeWindow() {
+        Settings s = Settings.get();
+        stage.setWidth(s.getDouble("window.width", 1180));
+        stage.setHeight(s.getDouble("window.height", 760));
+        double x = s.getDouble("window.x", Double.NaN);
+        double y = s.getDouble("window.y", Double.NaN);
+        if (!Double.isNaN(x) && !Double.isNaN(y)) {
+            stage.setX(x);
+            stage.setY(y);
+        }
     }
 
     /** The window shown, then what follows it: the login asked for, the snapshot, the update check, the passkey probe. */
@@ -178,26 +183,28 @@ public final class UnichatApp extends Application {
         if (System.getProperty("unichat.snapshot") != null) stage.toBack();
         // -Dunichat.startLogin=<protocol id>: open Ajustes > Cuentas with that network's login wizard.
         String startLogin = System.getProperty("unichat.startLogin");
-        if (startLogin != null && window.view() != null) {
+        if (startLogin != null && view != null) {
             javafx.animation.PauseTransition wait = new javafx.animation.PauseTransition(javafx.util.Duration.seconds(3));
             wait.setOnFinished(e -> {
-                MainView view = window.view();
+                MainView v = view;
                 Network n = Network.fromProtocolId(startLogin); // an unknown id opens no login
-                if (view != null && n != null) view.addAccount(n);
+                if (v != null && n != null) v.addAccount(n);
             });
             wait.play();
         }
         String snapshot = System.getProperty("unichat.snapshot");
-        if (snapshot != null) new SnapshotRun(window.view(), scene, this::quit).start(snapshot);
+        // A snapshot of a window alone ends only the window: its core goes on.
+        if (snapshot != null) new SnapshotRun(view, scene, remote != null ? life::end : this::quit).start(snapshot);
         // The passkey probe, only when asked for (-Dunichat.passkeyProbe=true or --passkey-probe), never in a snapshot.
         if (snapshot == null) { var _ = app.unichat.cloud.PasskeyProbe.onStart(uri -> Browser.open(uri.toString())); }
     }
 
+    /** The sign-in screen: signed out (here, from another window, or revoked elsewhere), or never signed in. FX thread. */
     private void showLogin() {
-        SessionAlerts a = alerts;
-        if (a != null) a.stop();
-        alerts = null;
-        window.clear();
+        service = null;
+        session = null;
+        ownSession = null;
+        dropView();
         RemoteCore r = remote; // NOPMD: CloseResource, the window's link to its core, closed when the window ends
         scene.setRoot(new LoginView(r != null ? r.welcome() : ownWelcome, Browser::open));
         Theme.applyAll();
@@ -205,22 +212,26 @@ public final class UnichatApp extends Application {
 
     private void showMain(ChatService svc) {
         service = svc;
-        Session core = remote != null ? remote.session() : SessionCore.start(svc); // a core elsewhere runs its session already
+        Session core;
+        RemoteCore r = remote; // NOPMD: CloseResource, the window's link to its core, closed when the window ends
+        if (r != null) {
+            core = r.session(); // a core elsewhere runs its session already, with its notices
+        } else {
+            Tray t = java.util.Objects.requireNonNull(tray, "the core's tray, built with the window in one program");
+            CoreSession own = CoreSession.start(svc, t, t::shown, () -> {
+                CoreSession ending = ownSession;
+                if (ending != null) ending.signedOut();
+                ownWelcome.ended(); // the window follows (onSignedOut)
+            });
+            ownSession = own;
+            core = own.session();
+        }
         session = core;
         CloudSync cloud = core.cloud();
         core.onShown(shown(cloud));
-        // Where the window is lives in the core, under the Java window's name: a window built again, or started again, finds it.
-        app.unichat.api.WindowState kept = remote != null ? remote.window()
-                : app.unichat.service.WindowStates.shared().of(app.unichat.service.JavaWindowOpener.ID);
-        window.start(() -> {
-            MainView view = new MainView(svc, stage, notifier, kept, this::logout, Browser::open);
-            view.useCloud(cloud);
-            return view;
-        });
-        SessionAlerts a = new SessionAlerts(svc, stage, notifier, window::currentChatId, this::logout);
-        alerts = a;
-        a.start();
-        if (remote == null) { // a window alone leaves it to its core (--core --web-front)
+        dropView();
+        putView(svc, cloud);
+        if (r == null) { // a window alone leaves it to its core (--core --web-front)
             java.util.Map<String, app.unichat.wire.WireServer.Role> roles =
                     new java.util.LinkedHashMap<>(app.unichat.wire.CoreRoles.always(ownWelcome, ownWelcome::forWindow));
             roles.putAll(app.unichat.wire.CoreRoles.window(svc, core));
@@ -228,20 +239,44 @@ public final class UnichatApp extends Application {
         }
     }
 
+    /** A new view of the chats, where the core keeps this window's place (the chat open, its scroll, the list). FX thread. */
+    private MainView putView(ChatService svc, @Nullable CloudSync cloud) {
+        app.unichat.api.WindowState kept = remote != null ? remote.window()
+                : app.unichat.service.WindowStates.shared().of(app.unichat.service.JavaWindowOpener.ID);
+        MainView v = new MainView(svc, stage, kept, this::logout, Browser::open);
+        v.useCloud(cloud);
+        if (cloud != null) v.cloudChanged(cloud.status()); // what the cloud is doing now, not at its next change
+        view = v;
+        scene.setRoot(v);
+        Theme.applyAll();
+        return v;
+    }
+
+    /** The view gone (what it registered on the stage and the app's singletons too). FX thread. */
+    private void dropView() {
+        MainView old = view;
+        view = null;
+        if (old != null) old.dispose(); // waits until the core heard where it was: the next view opens there
+    }
+
     /**
-     * Rebuilds the window in the language just chosen: the same chat stays open, and the settings window, where the
-     * change was made, reopens on the same page. Texts already built (open viewers, the demo's chats) keep the old one.
-     * A view let go is built in the new language on opening.
+     * Rebuilds the window in the language just chosen: the same chat stays open (the place is the core's), and the
+     * settings window, where the change was made, reopens on the same page. Texts already built (open viewers, the
+     * demo's chats) keep the old one.
      */
     private void relocalize() {
-        notifier.relabel();
-        if (window.view() == null || service == null) return;
+        Tray t = tray;
+        if (t != null) t.relabel();
+        ChatService svc = service;
+        Session s = session;
+        if (view == null || svc == null || s == null) return;
         String page = SettingsWindow.currentPage();
         Stage settings = SettingsWindow.current();
         if (settings != null) settings.close();
-        MainView view = window.rebuild();
-        if (view != null && page != null) {
-            view.showSettings();
+        dropView();
+        MainView v = putView(svc, s.cloud());
+        if (page != null) {
+            v.showSettings();
             SettingsWindow.select(page);
         }
     }
@@ -254,12 +289,12 @@ public final class UnichatApp extends Application {
         if (svc == null || ending == null) return;
         if (webFront != null) webFront.close();
         webFront = null;
-        // Off the UI thread: what's waiting goes first (seconds at most), then the session ends.
+        // Off the UI thread: what's waiting goes first (seconds at most), then the session ends. The core says it signed
+        // out (onSignedOut), and the window shows the sign-in.
         var _ = java.util.concurrent.CompletableFuture.runAsync(() -> sendWhatsWaiting(svc)).thenCompose(v -> ending.logout())
-                .whenComplete((v, err) -> Platform.runLater(() -> {
-                    if (remote == null) ownWelcome.ended(); // a core elsewhere says so itself (onSignedOut)
-                    showLogin();
-                }));
+                .whenComplete((v, err) -> {
+                    if (err != null) System.err.println("Signing out: " + err);
+                });
     }
 
     /**
@@ -270,9 +305,7 @@ public final class UnichatApp extends Application {
         java.nio.file.Path coreDir = CoreWindow.coreDir();
         if (coreDir == null) return true;
         try {
-            RemoteCore r = CoreWindow.connect(coreDir); // NOPMD: CloseResource, held in remote for as long as the window runs
-            remote = r;
-            r.onLost(() -> Platform.runLater(this::coreLost)); // after start(): the notifier is there by then
+            remote = CoreWindow.connect(coreDir); // held for as long as the window runs, closed when it ends
             return true;
         } catch (java.io.IOException e) {
             System.err.println("No core to speak to: " + e.getMessage() + ". Start it with --core.");
@@ -281,31 +314,26 @@ public final class UnichatApp extends Application {
         }
     }
 
-    /** The core went (killed, crashed): the window can do nothing without it, so it says so and closes. */
-    private void coreLost() {
-        System.err.println("The core this window spoke to stopped.");
-        notifier.coreLost();
-        quit();
-    }
-
-    /** What the session tells, shown: on the tray, the window and the settings gear. */
+    /** What the session tells this window: the toast, settings adopted from another computer, the cloud on the gear. */
     private Session.Shown shown(@Nullable CloudSync cloud) {
-        Runnable cloudShown = cloud == null ? () -> { } : new app.unichat.ui.CloudShown(cloud::status, notifier::setCloud,
-                java.awt.EventQueue::invokeLater, window::cloudChanged, Platform::runLater);
         return new Session.Shown() {
-            @Override public void downloads(int done, int total) { notifier.setDownloadProgress(done, total); }
-            @Override public void downloadsDone(int saved, app.unichat.model.Chat chat) { notifier.downloadsDone(saved, chat); }
-            @Override public void downloadFailed(String what, app.unichat.model.Chat chat, @Nullable String messageId, String why) {
-                notifier.downloadFailed(what, chat, messageId, why);
+            @Override public void settingsSynced() {
+                Platform.runLater(() -> {
+                    MainView v = view;
+                    if (v != null) v.settingsSynced();
+                    else app.unichat.ui.settings.SyncedSettings.apply(() -> { });
+                });
             }
-            @Override public void settingsSynced() { Platform.runLater(window::settingsSynced); }
-            @Override public void cloudChanged() { cloudShown.run(); }
+            @Override public void cloudChanged() {
+                if (cloud == null) return;
+                Platform.runLater(() -> { // read on the UI thread, where it's shown: one read before could land after a newer one
+                    MainView v = view;
+                    if (v != null) v.cloudChanged(cloud.status());
+                });
+            }
             @Override public void toast(String line) { UnichatApp.this.toast(line); }
-            @Override public void signInNotice(String title, String body, SignInOutcome.State state) { notifier.sharedSignIn(title, body, state); }
         };
     }
-
-    private long hiddenAt;
 
     private void loadIcons() {
         for (String size : new String[]{"16", "32", "64", "128", "256"}) {
@@ -319,8 +347,7 @@ public final class UnichatApp extends Application {
 
     /**
      * From the window shown on: whether anyone can see Unichat. {@code Seen} starts true, as Unichat always starts with
-     * its window shown (never in the tray), so nothing that listens before this hears a change. A snapshot is seen,
-     * whatever its windows do.
+     * its window shown, so nothing that listens before this hears a change. A snapshot is seen, whatever its windows do.
      */
     private void followSeen() {
         if (System.getProperty("unichat.snapshot") != null) {
@@ -341,49 +368,6 @@ public final class UnichatApp extends Application {
         return ScreenAway.none();
     }
 
-    private boolean toTray() {
-        return notifier.hasTray() && app.unichat.api.Core.preferences().minimizeToTray();
-    }
-
-    private void hideToTray() {
-        hiddenAt = System.currentTimeMillis();
-        stage.hide();
-        DockIcon.hide();
-    }
-
-    /**
-     * Tells the menu-bar icon whether any Unichat window has the focus (the settings or a photo count too). Each window
-     * is watched while it's on screen: hidden ones leave {@code Window.getWindows()}, and come back when shown.
-     */
-    private void watchFocus() {
-        app.unichat.ui.desktop.AppWindows.install(stage);
-        javafx.beans.value.ChangeListener<Boolean> focus = (o, a, b) -> Platform.runLater(() ->
-                notifier.setWindowFocused(javafx.stage.Window.getWindows().stream().anyMatch(javafx.stage.Window::isFocused)));
-        for (javafx.stage.Window w : javafx.stage.Window.getWindows()) w.focusedProperty().addListener(focus);
-        javafx.stage.Window.getWindows().addListener((javafx.collections.ListChangeListener<javafx.stage.Window>) c -> {
-            while (c.next()) {
-                for (javafx.stage.Window w : c.getRemoved()) w.focusedProperty().removeListener(focus);
-                for (javafx.stage.Window w : c.getAddedSubList()) w.focusedProperty().addListener(focus);
-            }
-        });
-    }
-
-    /** A notification's click: the window, then its chat; the log says what it led to (after the open's own runLaters). */
-    private void openFromNotification(String target) {
-        showWindow();
-        window.openNotified(target); // after the showing: a view let go is built again first
-    }
-
-    private void showWindow() {
-        Platform.runLater(() -> {
-            DockIcon.show();
-            stage.show();
-            stage.setIconified(false);
-            stage.toFront();
-            stage.requestFocus();
-        });
-    }
-
     private void saveGeometry() {
         Settings s = Settings.get();
         if (stage.isIconified() || stage.isMaximized()) return;
@@ -402,20 +386,43 @@ public final class UnichatApp extends Application {
         }
     }
 
-    /** The window goes at once; what has to stop stops off the UI thread (it can take seconds per bridge), then the app ends. */
+    /**
+     * A window alone ends: the window goes at once; what's waiting is sent, what it told its place reaches the core,
+     * then the link closes and this program ends (off the UI thread). The core goes on.
+     */
+    @SuppressFBWarnings(value = "DM_EXIT", justification = "a window alone ends its own program (as its NOPMD says)")
+    private void endWindow() {
+        Platform.runLater(() -> {
+            if (stage.isShowing()) saveGeometry();
+            stage.hide();
+            ChatService s = service;
+            RemoteCore r = remote; // closed on the way out, below
+            java.util.List<Runnable> stops = s == null ? java.util.List.of() : java.util.List.of(() -> sendWhatsWaiting(s));
+            var _ = Shutdown.stopThenEnd(stops, () -> { // its place told to the core before the link closes
+                if (r != null) r.close();
+                Platform.exit();
+                System.exit(0); // NOPMD: DoNotTerminateVM, a window alone ends its own program
+            });
+        });
+    }
+
+    /**
+     * The whole Unichat in one program quits: the window goes at once; what has to stop stops off the UI thread (it can
+     * take seconds per bridge), then the app ends.
+     */
     @SuppressFBWarnings(value = "DM_EXIT", justification = "quitting the app (as its NOPMD says)")
     private void quit() {
         Platform.runLater(() -> {
             if (stage.isShowing()) saveGeometry();
             stage.hide();
-            notifier.dispose();
-            Session c = session;
+            Tray t = tray;
+            if (t != null) t.dispose();
+            CoreSession c = ownSession;
             ChatService s = service;
-            boolean ownCore = remote == null; // a core elsewhere goes on when its window ends
-            LocalServer local = ownCore && Settings.get().localServer() ? LocalServer.get() : null;
+            LocalServer local = remote == null && Settings.get().localServer() ? LocalServer.get() : null;
             java.util.List<Runnable> stops = new java.util.ArrayList<>();
             if (s != null) stops.add(() -> sendWhatsWaiting(s)); // before the service stops: it sends them
-            if (c != null && ownCore) stops.add(c::stop);
+            if (c != null) stops.add(c::stop);
             if (local != null) stops.add(local::stop);
             // Exit off the FX thread: System.exit on it can deadlock with AWT's shutdown on macOS.
             var _ = Shutdown.stopThenEnd(stops, () -> {
@@ -428,7 +435,7 @@ public final class UnichatApp extends Application {
     /** A line in the window's toast, when there's a view to show it. Any thread. */
     private void toast(String line) {
         Platform.runLater(() -> {
-            MainView v = window.view();
+            MainView v = view;
             if (v != null) v.toast(line);
         });
     }

@@ -29,6 +29,8 @@ public interface Welcome {
 
         @Override public void onSignedOut(@Nullable Runnable l) { /* nothing signs out */ }
 
+        @Override public void quit() { /* nothing to end */ }
+
         private CompletableFuture<Started> none() { return CompletableFuture.failedFuture(new IllegalStateException("No core")); }
     };
 
@@ -51,4 +53,10 @@ public interface Welcome {
 
     /** Hears each sign-out; null stops. */
     void onSignedOut(@Nullable Runnable l);
+
+    /**
+     * Ends the whole Unichat ("Salir" in a window): the core, and with it every window. Closing a window ends only that
+     * window; this is the one way a window ends the core.
+     */
+    void quit();
 }

@@ -57,6 +57,37 @@ class CoreMainTest {
         }
     }
 
+    /** "Salir" in a window ends the whole Unichat: the window asks the core, and the core's quit runs. */
+    @Test
+    void aWindowAsksTheCoreToQuit() throws Exception {
+        java.util.concurrent.CountDownLatch quit = new java.util.concurrent.CountDownLatch(1);
+        CoreMain.Side side = new CoreMain.Side(app.unichat.api.SystemNotices.NONE, s -> new Session.Shown() { }, quit::countDown);
+        try (CoreMain.Running core = new CoreMain.Running(null, side, () -> () -> true);
+             WireClient window = WireClient.connect(core.server().address(), core.server().token())) {
+            window.role(CoreRoles.WELCOME, Welcome.class).quit();
+            quit.await();
+        }
+    }
+
+    /** What the chats save is told to the computer's side (the tray) with no window at all. */
+    @Test
+    void whatTheChatsSaveReachesTheComputerWithNoWindow() throws Exception {
+        java.util.concurrent.BlockingQueue<String> told = new java.util.concurrent.LinkedBlockingQueue<>();
+        java.util.concurrent.atomic.AtomicReference<@Nullable Session> watched = new java.util.concurrent.atomic.AtomicReference<>();
+        CoreMain.Side side = new CoreMain.Side(app.unichat.api.SystemNotices.NONE, s -> {
+            watched.set(s);
+            return new Session.Shown() {
+                @Override public void downloads(int done, int total) { told.add(done + "/" + total); }
+            };
+        }, () -> { });
+        app.unichat.service.MockChatService svc = new app.unichat.service.MockChatService();
+        try (CoreMain.Running _ = new CoreMain.Running(svc, side, () -> () -> true)) {
+            SessionCore session = (SessionCore) java.util.Objects.requireNonNull(watched.get(), "the session's computer side");
+            session.saving().changed(1, 3);
+            assertEquals("1/3", told.take());
+        }
+    }
+
     /** What the core told the computer. */
     static final class Told implements app.unichat.api.SystemNotices {
         final java.util.concurrent.BlockingQueue<app.unichat.api.Notice> shown = new java.util.concurrent.LinkedBlockingQueue<>();

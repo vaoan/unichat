@@ -1,7 +1,6 @@
 package app.unichat.ui;
 
 import app.unichat.Present;
-import app.unichat.desk.Tray;
 import app.unichat.model.Message;
 import app.unichat.model.MessageType;
 import app.unichat.service.MockChatService;
@@ -312,7 +311,7 @@ class ScrollPerfUiTest {
         Thread ui = fx(Thread::currentThread);
         FxWait.onFx(() -> {
             Stage stage = new Stage();
-            view[0] = new MainView(svc, stage, new Tray(() -> { }, () -> { }, id -> { }, () -> { }), () -> { }, u -> { });
+            view[0] = new MainView(svc, stage, () -> { }, u -> { });
             scene[0] = new Scene(view[0], 1280, 860);
             Theme.register(scene[0]);
             stage.setScene(scene[0]);

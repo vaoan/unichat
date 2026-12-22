@@ -2,7 +2,6 @@ package app.unichat.ui;
 
 import app.unichat.Present;
 import app.unichat.ui.chats.InfoPane;
-import app.unichat.desk.Tray;
 import app.unichat.service.MockChatService;
 import java.util.concurrent.ExecutionException;
 import javafx.application.Platform;
@@ -89,7 +88,7 @@ class SearchKeysUiTest {
         Platform.setImplicitExit(false);
         Scene scene = fx(() -> {
             Stage stage = new Stage();
-            MainView view = new MainView(new MockChatService(), stage, new Tray(() -> { }, () -> { }, id -> { }, () -> { }), () -> { }, url -> { });
+            MainView view = new MainView(new MockChatService(), stage, () -> { }, url -> { });
             Scene sc = new Scene(view, 1100, 700);
             Theme.register(sc);
             stage.setScene(sc);
