@@ -288,6 +288,20 @@ These stay with the Java window and the macOS menu-bar helper. The web window sh
   Windows (the runners have it), so CI never skips.
 - `WebFrontUiTest` moves to Chrome too.
 
+### 10. No window at all (the person's ask, 2026-12-21)
+- Closing the last window can end its process entirely (the Java window included): the core alone goes on as the
+  whole Unichat. It receives, notifies, counts unread, speaks, keeps the tray or menu bar icon, syncs and saves.
+- Opening a window again (the tray, the Dock, a notification, launching the app) starts one that finds everything as
+  it was: the chat that was open, drafts, where each chat was scrolled to, what was selected, settings, the queue.
+- So nothing a closed window used to do lives in a window:
+  - notices, the unread count and speech go from the core to the system (the native helper on macOS, Windows' own
+    toasts); a window only says it is there and has the focus, so the core can leave a notice out
+  - what a window shows is kept in the core per window kind (section 8's state, saved), never only in the window
+- `ui/SessionAlerts` and `ui/AwayRelease` stop being needed: the first moves to the core, and the second gives way
+  to ending the window's process.
+- Its proof is a test that runs the core alone with no window, delivers a message (a notice and a count with no
+  window), then opens a window and finds the same chat, draft and place.
+
 ## Order (phases; each ends with the whole suite green and is pushed)
 1. **Foundations:**
    - `/file` and `/upload`, handles on the wire, `/roles`
@@ -299,6 +313,8 @@ These stay with the Java window and the macOS menu-bar helper. The web window sh
      validation in tests and at the boundary, each window's usage list (section 1c)
    - the web window's shell (rail, list, chat, composer for text) on Preact, with its tests and the parity file
    - `--core --web-front`
+1b. **No window at all (section 10):** notices, count, speech and the tray in the core; each window's place kept in
+   the core; the app starts as the core plus a window process, and closing the window ends that process.
 2. **Chat list:** its Part 2 decisions to the core, and the web chat list complete.
 3. **Open chat and message content:** timeline rows, the message tree (HTML and rich text), actions and menus, pins,
    history, shared media, the viewers.

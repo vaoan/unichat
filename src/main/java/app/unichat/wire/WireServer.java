@@ -56,15 +56,24 @@ public final class WireServer implements AutoCloseable {
      * What a window may cost the core: a call's size in bytes, how many callbacks and handed-out roles it keeps, how
      * long a call's future is waited for, how many events wait for a window that reads slowly before it is dropped, and
      * how often a quiet window is pinged (a window gone is only noticed by writing to it), how many file handles it
-     * keeps and how long one lives after its last use.
+     * keeps and how long one lives after its last use, and the most an upload may weigh.
      */
-    public record Limits(int bodyBytes, int kept, Duration patience, int queued, Duration ping, int files, Duration fileLife) {
-        /** A megabyte, a thousand, an hour (a sign-in waits on the person's phone), 256, fifteen seconds, 4096, an hour. */
+    public record Limits(int bodyBytes, int kept, Duration patience, int queued, Duration ping, int files, Duration fileLife,
+                         long uploadBytes) {
+        /**
+         * A megabyte, a thousand, an hour (a sign-in waits on the person's phone), 256, fifteen seconds, 4096, an hour,
+         * 2 GiB (more than any network takes).
+         */
         public static final Limits DEFAULT = new Limits(1 << 20, 1000, Duration.ofHours(1), 256, Duration.ofSeconds(15));
 
         /** With the default files' limits. */
         public Limits(int bodyBytes, int kept, Duration patience, int queued, Duration ping) {
-            this(bodyBytes, kept, patience, queued, ping, 4096, Duration.ofHours(1));
+            this(bodyBytes, kept, patience, queued, ping, 4096, Duration.ofHours(1), 2L << 30);
+        }
+
+        /** These, with uploads up to {@code bytes}. */
+        public Limits withUploadBytes(long bytes) {
+            return new Limits(bodyBytes, kept, patience, queued, ping, files, fileLife, bytes);
         }
     }
 
@@ -82,6 +91,8 @@ public final class WireServer implements AutoCloseable {
      * {@code GET /file/<id>} and gives back, never a path) or {@code paths} (the Java window, on this computer).
      */
     public static final String FILES = "X-Unichat-Files";
+    /** An upload's name, percent-encoded ({@code POST /upload}). */
+    public static final String NAME = "X-Unichat-Name";
 
     private static final byte[] END = new byte[0];
     private static final SecureRandom RANDOM = new SecureRandom();
@@ -101,14 +112,16 @@ public final class WireServer implements AutoCloseable {
     private final AtomicLong refs = new AtomicLong();
     private final Limits limits;
     private final FileHandles files;
+    private final Uploads uploads;
 
-    private WireServer(HttpServer http, String token, Map<String, Role> roles, Limits limits) {
+    private WireServer(HttpServer http, String token, Map<String, Role> roles, Limits limits, Path uploads) {
         this.http = http;
         this.token = token;
         this.roles.putAll(roles);
         this.served = Map.copyOf(roles);
         this.limits = limits;
         this.files = new FileHandles(limits.files(), limits.fileLife(), java.time.Clock.systemUTC());
+        this.uploads = new Uploads(uploads);
     }
 
     /** Serves {@code roles} on a free port of the loopback address. */
@@ -118,14 +131,21 @@ public final class WireServer implements AutoCloseable {
 
     /** Serves {@code roles} on {@code port} of the loopback address (0: a free one). */
     public static WireServer start(Map<String, Role> roles, int port, Limits limits) throws IOException {
+        return start(roles, port, limits, app.unichat.support.DataDir.of().resolve("cache").resolve("uploads"));
+    }
+
+    /** As {@link #start(Map, int, Limits)}, keeping uploads in {@code uploads} (those past a day go now). */
+    public static WireServer start(Map<String, Role> roles, int port, Limits limits, Path uploads) throws IOException {
+        Uploads.tidy(uploads, java.time.Clock.systemUTC());
         HttpServer http = HttpServer.create(new InetSocketAddress(java.net.InetAddress.getLoopbackAddress(), port), 0);
-        WireServer s = new WireServer(http, secret(), roles, limits);
+        WireServer s = new WireServer(http, secret(), roles, limits, uploads);
         http.setExecutor(s.threads);
         http.createContext("/rpc", s::rpc);
         http.createContext("/events", s::events);
         http.createContext("/session", s::session);
         http.createContext("/roles", s::described);
         http.createContext("/file/", s::file);
+        http.createContext("/upload", s::upload);
         http.start();
         return s;
     }
@@ -489,6 +509,41 @@ public final class WireServer implements AutoCloseable {
                 return;
             }
             FileServing.send(x, opened);
+        }
+    }
+
+    /**
+     * {@code POST /upload} ({@link #NAME}, the bytes as the body): kept for the core, answered with the window's handle
+     * to it; one past {@link Limits#uploadBytes}, or without its length, is refused before a byte is read (413).
+     */
+    private void upload(HttpExchange x) throws IOException {
+        try (x) {
+            if (!allowed(x, false) || !contracted(x) || !"POST".equals(x.getRequestMethod())) return;
+            String header = x.getRequestHeaders().getFirst("Content-Length");
+            Long length = header == null ? null : Numbers.longOf(header.trim());
+            if (length == null || length < 0 || length > limits.uploadBytes()) {
+                x.sendResponseHeaders(413, -1);
+                return;
+            }
+            String window = WindowCallbacks.window(x.getRequestHeaders().getFirst(WINDOW));
+            String said = x.getRequestHeaders().getFirst(NAME);
+            String name;
+            try {
+                name = said == null ? "" : java.net.URLDecoder.decode(said, StandardCharsets.UTF_8);
+            } catch (IllegalArgumentException badlyEncoded) {
+                name = "";
+            }
+            ObjectNode answer = JSON.createObjectNode();
+            try {
+                Path file = uploads.store(x.getRequestBody(), length, name);
+                answer.put("ok", true).put("value", files.handle(window, file));
+            } catch (IOException e) {
+                failed(answer, e);
+            }
+            byte[] body = JSON.writeValueAsBytes(answer);
+            x.getResponseHeaders().set("Content-Type", "application/json; charset=utf-8");
+            x.sendResponseHeaders(200, body.length);
+            x.getResponseBody().write(body);
         }
     }
 
