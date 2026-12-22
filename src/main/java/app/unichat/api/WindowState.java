@@ -1,0 +1,47 @@
+package app.unichat.api;
+
+import org.jspecify.annotations.Nullable;
+
+import java.util.function.Consumer;
+
+/**
+ * One window's place, kept in the core so a window closed (its process ended, even) and opened again finds it as it
+ * was: which list it shows, what it searched, the chat open and the side panel's tab; and every chat's draft, which is
+ * the chat's and so the same in every window. A window tells it what the person did; it never keeps any of it alone.
+ */
+public interface WindowState {
+    /** Which chats the list shows. */
+    enum View { INBOX, UNREAD, FAVORITES, LOW_PRIORITY, ARCHIVED, FOLDERS }
+
+    /** Where a window is: its list, its search, the chat open (null for none) and the side panel's tab ("" for none). */
+    record Place(View view, String search, @Nullable String chatId, String sideTab) {
+        /** A window that has never been anywhere. */
+        public static final Place START = new Place(View.INBOX, "", null, "");
+    }
+
+    Place place();
+
+    void show(View view);
+
+    void search(String text);
+
+    /** Opens {@code chatId}, or none with null; an id the core doesn't know yet is kept as it is (the next sync may bring it). */
+    void open(@Nullable String chatId);
+
+    void sideTab(String tab);
+
+    /** What was written in {@code chatId} and not sent; "" for nothing. */
+    String draft(String chatId);
+
+    /** Keeps {@code text} as {@code chatId}'s draft; "" lets it go. */
+    void setDraft(String chatId, String text);
+
+    /** The window has the focus, or lost it: notices go to the one that had it last. */
+    void focus(boolean focused);
+
+    /** Whether the window can show notices itself (a browser's permission). */
+    void canNotify(boolean can);
+
+    /** Hears this window's place each time it changes; null stops. */
+    void onPlace(@Nullable Consumer<Place> listener);
+}

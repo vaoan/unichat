@@ -3337,6 +3337,112 @@
           "type" : "null"
         }
       } ]
+    },
+    "window" : {
+      "canNotify" : [ {
+        "params" : [ {
+          "type" : "boolean",
+          "x-name" : "can"
+        } ],
+        "types" : [ "boolean" ],
+        "result" : {
+          "type" : "null"
+        }
+      } ],
+      "draft" : [ {
+        "params" : [ {
+          "type" : "string",
+          "x-name" : "chatId"
+        } ],
+        "types" : [ "java.lang.String" ],
+        "result" : {
+          "type" : "string"
+        }
+      } ],
+      "focus" : [ {
+        "params" : [ {
+          "type" : "boolean",
+          "x-name" : "focused"
+        } ],
+        "types" : [ "boolean" ],
+        "result" : {
+          "type" : "null"
+        }
+      } ],
+      "onPlace" : [ {
+        "params" : [ {
+          "anyOf" : [ {
+            "x-role" : "Consumer"
+          }, {
+            "type" : "null"
+          } ],
+          "x-name" : "listener"
+        } ],
+        "types" : [ "java.util.function.Consumer" ],
+        "result" : {
+          "type" : "null"
+        }
+      } ],
+      "open" : [ {
+        "params" : [ {
+          "type" : [ "string", "null" ],
+          "x-name" : "chatId"
+        } ],
+        "types" : [ "java.lang.String" ],
+        "result" : {
+          "type" : "null"
+        }
+      } ],
+      "place" : [ {
+        "params" : [ ],
+        "types" : [ ],
+        "result" : {
+          "$ref" : "#/$defs/WindowState.Place"
+        }
+      } ],
+      "search" : [ {
+        "params" : [ {
+          "type" : "string",
+          "x-name" : "text"
+        } ],
+        "types" : [ "java.lang.String" ],
+        "result" : {
+          "type" : "null"
+        }
+      } ],
+      "setDraft" : [ {
+        "params" : [ {
+          "type" : "string",
+          "x-name" : "chatId"
+        }, {
+          "type" : "string",
+          "x-name" : "text"
+        } ],
+        "types" : [ "java.lang.String", "java.lang.String" ],
+        "result" : {
+          "type" : "null"
+        }
+      } ],
+      "show" : [ {
+        "params" : [ {
+          "$ref" : "#/$defs/WindowState.View",
+          "x-name" : "view"
+        } ],
+        "types" : [ "app.unichat.api.WindowState$View" ],
+        "result" : {
+          "type" : "null"
+        }
+      } ],
+      "sideTab" : [ {
+        "params" : [ {
+          "type" : "string",
+          "x-name" : "tab"
+        } ],
+        "types" : [ "java.lang.String" ],
+        "result" : {
+          "type" : "null"
+        }
+      } ]
     }
   },
   "handedOut" : {
@@ -5528,6 +5634,33 @@
         }
       },
       "required" : [ "file", "durationMs", "waveform" ]
+    },
+    "WindowState.Place" : {
+      "x-java" : "app.unichat.api.WindowState$Place",
+      "type" : "object",
+      "additionalProperties" : false,
+      "properties" : {
+        "@type" : {
+          "const" : "app.unichat.api.WindowState$Place"
+        },
+        "view" : {
+          "$ref" : "#/$defs/WindowState.View"
+        },
+        "search" : {
+          "type" : "string"
+        },
+        "chatId" : {
+          "type" : [ "string", "null" ]
+        },
+        "sideTab" : {
+          "type" : "string"
+        }
+      },
+      "required" : [ "view", "search", "sideTab" ]
+    },
+    "WindowState.View" : {
+      "x-java" : "app.unichat.api.WindowState$View",
+      "enum" : [ "INBOX", "UNREAD", "FAVORITES", "LOW_PRIORITY", "ARCHIVED", "FOLDERS" ]
     }
   },
   "examples" : {
@@ -6015,6 +6148,14 @@
       "file" : "f1",
       "durationMs" : 0,
       "waveform" : [ ]
-    }
+    },
+    "WindowState.Place" : {
+      "@type" : "app.unichat.api.WindowState$Place",
+      "view" : "INBOX",
+      "search" : "text",
+      "chatId" : null,
+      "sideTab" : "text"
+    },
+    "WindowState.View" : "INBOX"
   }
 }

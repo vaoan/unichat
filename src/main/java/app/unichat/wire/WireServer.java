@@ -49,8 +49,22 @@ import java.time.Instant;
  * the token: {@code POST /session {"code"}} trades it once, within its time, for the token.
  */
 public final class WireServer implements AutoCloseable {
-    /** A role served: the interface it's called through and what answers. */
-    public record Role(Class<?> type, Object impl) {}
+    /**
+     * A role served: the interface it's called through and what answers; or, with {@code perWindow}, what answers each
+     * window (its own place, say), by the window's id ({@code impl} then answers a call that names no window).
+     */
+    public record Role(Class<?> type, Object impl, java.util.function.@Nullable Function<String, Object> perWindow) {
+        /** One that answers every window alike. */
+        public Role(Class<?> type, Object impl) {
+            this(type, impl, null);
+        }
+
+        /** What answers {@code window}. */
+        Object implFor(String window) {
+            java.util.function.Function<String, Object> each = perWindow;
+            return each == null || window.isEmpty() ? impl : each.apply(window);
+        }
+    }
 
     /**
      * What a window may cost the core: a call's size in bytes, how many callbacks and handed-out roles it keeps, how
@@ -270,7 +284,7 @@ public final class WireServer implements AutoCloseable {
         for (int i = 0; i < params.length; i++) values[i] = argument(args.get(i), params[i], window, names);
         Object out;
         try {
-            out = m.invoke(role.impl(), values);
+            out = m.invoke(role.implFor(window), values);
         } catch (InvocationTargetException e) {
             throw unwrap(e.getCause() == null ? e : e.getCause());
         }
@@ -297,13 +311,13 @@ public final class WireServer implements AutoCloseable {
         if (WireMethods.places(m)) {
             String now = args.path(0).path("callback").asText(null);
             callbacks.replaced(window, m.getDeclaringClass().getName() + "." + m.getName(), now);
-            if (now != null) callbacks.undo(window, now, () -> invoke(m, role.impl(), new @Nullable Object[] {null}));
+            if (now != null) callbacks.undo(window, now, () -> invoke(m, role.implFor(window), new @Nullable Object[] {null}));
             return;
         }
         Method remover = WireMethods.remover(role.type(), m);
         if (remover == null) return;
         for (JsonNode a : args) {
-            if (a.path("callback").isTextual()) callbacks.undo(window, a.get("callback").asText(), () -> invoke(remover, role.impl(), values));
+            if (a.path("callback").isTextual()) callbacks.undo(window, a.get("callback").asText(), () -> invoke(remover, role.implFor(window), values));
         }
     }
 

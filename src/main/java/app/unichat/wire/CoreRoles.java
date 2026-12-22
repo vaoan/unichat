@@ -23,6 +23,8 @@ public final class CoreRoles {
     public static final String TEXTS = "texts";
     /** What the session's chats save ({@link Savings}). */
     public static final String SAVING = "saving";
+    /** Each window's place, and every chat's draft ({@link app.unichat.api.WindowState}): its own, by its id. */
+    public static final String WINDOW = "window";
     /** The session as the core runs it: its cloud, what it tells a window, its end. */
     public static final String SESSION = "session";
 
@@ -46,6 +48,8 @@ public final class CoreRoles {
         roles.put(CHAT, new WireServer.Role(ChatService.class, svc));
         roles.put(TEXTS, new WireServer.Role(Texts.class, Texts.CORE));
         roles.put(SAVING, new WireServer.Role(Saving.class, Savings.of(svc)));
+        app.unichat.service.WindowStates states = app.unichat.service.WindowStates.shared();
+        roles.put(WINDOW, new WireServer.Role(app.unichat.api.WindowState.class, states.of("unnamed"), states::of));
         for (Method getter : coreGetters()) {
             try {
                 roles.put(getter.getName(), new WireServer.Role(getter.getReturnType(), getter.invoke(null)));

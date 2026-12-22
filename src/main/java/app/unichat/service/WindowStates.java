@@ -1,0 +1,214 @@
+package app.unichat.service;
+
+import app.unichat.api.WindowState;
+import app.unichat.api.WindowState.Place;
+import app.unichat.api.WindowState.View;
+import app.unichat.settings.Settings;
+import app.unichat.support.BackgroundWriter;
+import app.unichat.support.SafeFile;
+import com.fasterxml.jackson.databind.JsonNode;
+import com.fasterxml.jackson.databind.ObjectMapper;
+import com.fasterxml.jackson.databind.node.ObjectNode;
+import org.jspecify.annotations.Nullable;
+
+import java.io.IOException;
+import java.nio.file.Files;
+import java.nio.file.Path;
+import java.util.HashMap;
+import java.util.LinkedHashMap;
+import java.util.Map;
+import java.util.function.Consumer;
+
+/**
+ * Every window's {@link WindowState}, by its id, and every chat's draft: {@code windows.json} in the data folder (the
+ * owner's only: drafts are what the person wrote), saved in the background. A window gone keeps its place for when it
+ * comes back; a chat gone takes its draft and its place in every window with it.
+ */
+public final class WindowStates {
+    private static final ObjectMapper JSON = new ObjectMapper();
+    private static @Nullable WindowStates shared;
+
+    private final Path file;
+    private final Map<String, Place> places = new LinkedHashMap<>();
+    private final Map<String, String> drafts = new LinkedHashMap<>();
+    private final Map<String, Consumer<Place>> listeners = new HashMap<>();
+    private final Map<String, Boolean> notifies = new HashMap<>();
+    private @Nullable String focusedLast;
+    private final BackgroundWriter writer;
+
+    public WindowStates(Path file) {
+        this.file = file;
+        this.writer = new BackgroundWriter("window-states", this, this::save);
+        try {
+            if (Files.isRegularFile(file)) read(JSON.readTree(file.toFile()));
+        } catch (IOException | RuntimeException e) {
+            System.err.println("Window states not read (" + e.getClass().getSimpleName() + "): starting with none");
+            places.clear();
+            drafts.clear();
+        }
+    }
+
+    /** The core's, in its data folder. */
+    public static synchronized WindowStates shared() {
+        WindowStates s = shared;
+        if (s == null) {
+            s = new WindowStates(Settings.dataDir().resolve("windows.json"));
+            shared = s;
+        }
+        return s;
+    }
+
+    /** {@code window}'s state. */
+    public WindowState of(String window) {
+        return new Of(window);
+    }
+
+    /** The window that had the focus last, or null. */
+    public synchronized @Nullable String focusedLast() { return focusedLast; }
+
+    /** Whether {@code window} said it can show notices. */
+    public synchronized boolean canNotify(String window) { return notifies.getOrDefault(window, false); }
+
+    /** {@code window} went (its events ended): its place stays for when it's back, nobody hears it meanwhile. */
+    public synchronized void gone(String window) {
+        listeners.remove(window);
+        notifies.remove(window);
+        if (window.equals(focusedLast)) focusedLast = null;
+    }
+
+    /** {@code chatId} is no more: its draft goes, and every window that had it open has none. */
+    public void chatGone(String chatId) {
+        Map<String, Place> moved = new HashMap<>();
+        synchronized (this) {
+            drafts.remove(chatId);
+            for (Map.Entry<String, Place> e : places.entrySet()) {
+                Place p = e.getValue();
+                if (chatId.equals(p.chatId())) {
+                    Place now = new Place(p.view(), p.search(), null, p.sideTab());
+                    e.setValue(now);
+                    moved.put(e.getKey(), now);
+                }
+            }
+        }
+        writer.request();
+        moved.forEach(this::tell);
+    }
+
+    /** Waits for what was changed to be written. */
+    public void flush() { writer.flush(); }
+
+    private void tell(String window, Place place) {
+        Consumer<Place> l;
+        synchronized (this) {
+            l = listeners.get(window);
+        }
+        if (l != null) l.accept(place);
+    }
+
+    private final class Of implements WindowState {
+        private final String window;
+
+        Of(String window) {
+            this.window = window;
+        }
+
+        @Override
+        public Place place() {
+            synchronized (WindowStates.this) {
+                return places.getOrDefault(window, Place.START);
+            }
+        }
+
+        private void move(java.util.function.UnaryOperator<Place> change) {
+            Place now;
+            synchronized (WindowStates.this) {
+                Place before = places.getOrDefault(window, Place.START);
+                now = change.apply(before);
+                if (now.equals(before)) return;
+                places.put(window, now);
+            }
+            writer.request();
+            tell(window, now);
+        }
+
+        @Override public void show(View view) { move(p -> new Place(view, p.search(), p.chatId(), p.sideTab())); }
+
+        @Override public void search(String text) { move(p -> new Place(p.view(), text, p.chatId(), p.sideTab())); }
+
+        @Override public void open(@Nullable String chatId) { move(p -> new Place(p.view(), p.search(), chatId, p.sideTab())); }
+
+        @Override public void sideTab(String tab) { move(p -> new Place(p.view(), p.search(), p.chatId(), tab)); }
+
+        @Override
+        public String draft(String chatId) {
+            synchronized (WindowStates.this) {
+                return drafts.getOrDefault(chatId, "");
+            }
+        }
+
+        @Override
+        public void setDraft(String chatId, String text) {
+            synchronized (WindowStates.this) {
+                if (text.equals(drafts.getOrDefault(chatId, ""))) return;
+                if (text.isEmpty()) drafts.remove(chatId);
+                else drafts.put(chatId, text);
+            }
+            writer.request();
+        }
+
+        @Override
+        public void focus(boolean focused) {
+            synchronized (WindowStates.this) {
+                if (focused) focusedLast = window;
+            }
+        }
+
+        @Override
+        public void canNotify(boolean can) {
+            synchronized (WindowStates.this) {
+                notifies.put(window, can);
+            }
+        }
+
+        @Override
+        public void onPlace(@Nullable Consumer<Place> listener) {
+            synchronized (WindowStates.this) {
+                if (listener == null) listeners.remove(window);
+                else listeners.put(window, listener);
+            }
+        }
+    }
+
+    private void read(JsonNode root) {
+        root.path("places").properties().forEach(e -> {
+            JsonNode p = e.getValue();
+            View view;
+            try {
+                view = View.valueOf(p.path("view").asText(View.INBOX.name()));
+            } catch (IllegalArgumentException unknown) {
+                view = View.INBOX;
+            }
+            places.put(e.getKey(), new Place(view, p.path("search").asText(""), p.path("chatId").isTextual() ? p.get("chatId").asText() : null,
+                    p.path("sideTab").asText("")));
+        });
+        root.path("drafts").properties().forEach(e -> {
+            if (e.getValue().isTextual() && !e.getValue().asText().isEmpty()) drafts.put(e.getKey(), e.getValue().asText());
+        });
+    }
+
+    private void save() {
+        ObjectNode root = JSON.createObjectNode();
+        synchronized (this) {
+            ObjectNode p = root.putObject("places");
+            places.forEach((w, place) -> p.putObject(w).put("view", place.view().name()).put("search", place.search())
+                    .put("chatId", place.chatId()).put("sideTab", place.sideTab()));
+            ObjectNode d = root.putObject("drafts");
+            drafts.forEach(d::put);
+        }
+        try {
+            SafeFile.at(file).ownerOnly().write(JSON.writeValueAsBytes(root));
+        } catch (IOException e) {
+            System.err.println("Window states not saved: " + e.getMessage());
+        }
+    }
+}

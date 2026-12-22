@@ -61,7 +61,8 @@ public final class WireClient implements AutoCloseable {
     /** How this window names itself to the core: its callbacks are its own, and go with it. */
     private final String window = Long.toHexString(RANDOM.nextLong());
 
-    private record Callback(Object target, Class<?> type) {}
+    /** A callback handed to the core: what it calls, its interface, and the type it was passed as ({@code Consumer<Place>}). */
+    private record Callback(Object target, Class<?> type, Type declared) {}
 
     private WireClient(URI base, String token) {
         this.base = base;
@@ -156,7 +157,7 @@ public final class WireClient implements AutoCloseable {
             synchronized (callbackIds) {
                 id = callbackIds.computeIfAbsent(value, v -> "c" + ids.incrementAndGet());
             }
-            callbacks.putIfAbsent(id, new Callback(value, WireMethods.raw(type)));
+            callbacks.putIfAbsent(id, new Callback(value, WireMethods.raw(type), type));
             return JSON.createObjectNode().put("callback", id);
         }
         return WireMethods.tree(JSON, value, type);
@@ -255,7 +256,9 @@ public final class WireClient implements AutoCloseable {
             Method m = WireMethods.find(c.type(), event.path("method").asText(), args.size(), event.path("types"));
             Type[] params = m.getGenericParameterTypes();
             Object[] values = new Object[params.length];
-            for (int i = 0; i < params.length; i++) values[i] = JSON.convertValue(args.get(i), JSON.getTypeFactory().constructType(params[i]));
+            // A generic callback's T is what it was passed as: Consumer<Place> hears a Place, not a map.
+            com.fasterxml.jackson.databind.type.TypeBindings bound = JSON.getTypeFactory().constructType(c.declared()).getBindings();
+            for (int i = 0; i < params.length; i++) values[i] = JSON.convertValue(args.get(i), JSON.getTypeFactory().resolveMemberType(params[i], bound));
             m.setAccessible(true); // NOPMD: AvoidAccessibilityAlteration, a window's callback interface may be package-private
             m.invoke(c.target(), values);
         } catch (Exception e) {

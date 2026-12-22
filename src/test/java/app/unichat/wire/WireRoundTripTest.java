@@ -371,6 +371,33 @@ class WireRoundTripTest {
         }
     }
 
+    /** Each window over the wire has its own place in the core, and only it hears its place change. */
+    @Test
+    void twoWindowsOverTheWireKeepTheirOwnPlace(@org.junit.jupiter.api.io.TempDir Path dir) throws Exception {
+        app.unichat.service.WindowStates states = new app.unichat.service.WindowStates(dir.resolve("windows.json"));
+        try (WireServer s = WireServer.start(Map.of(CoreRoles.WINDOW,
+                     new WireServer.Role(app.unichat.api.WindowState.class, states.of("unnamed"), states::of)));
+             WireClient a = WireClient.connect(s.address(), s.token());
+             WireClient b = WireClient.connect(s.address(), s.token())) {
+            app.unichat.api.WindowState mine = a.role(CoreRoles.WINDOW, app.unichat.api.WindowState.class);
+            app.unichat.api.WindowState theirs = b.role(CoreRoles.WINDOW, app.unichat.api.WindowState.class);
+            java.util.concurrent.BlockingQueue<app.unichat.api.WindowState.Place> heard = new LinkedBlockingQueue<>();
+            java.util.concurrent.BlockingQueue<app.unichat.api.WindowState.Place> heardByB = new LinkedBlockingQueue<>();
+            mine.onPlace(heard::add);
+            theirs.onPlace(heardByB::add);
+            theirs.open("!two");
+            mine.open("!one");
+            assertEquals("!one", heard.take().chatId());
+            assertEquals("!one", mine.place().chatId());
+            assertEquals("!two", theirs.place().chatId());
+            assertEquals("!two", heardByB.take().chatId());
+            theirs.open("!three"); // B's next is its own: A's change never came in between
+            assertEquals("!three", heardByB.take().chatId());
+            mine.setDraft("!one", "hola");
+            assertEquals("hola", theirs.draft("!one"), "a draft is the chat's");
+        }
+    }
+
     @Test
     void anArgumentThatBreaksTheContractIsRefusedBeforeTheCore() throws IOException, InterruptedException {
         String body = "{\"role\":\"shop\",\"method\":\"sendText\",\"args\":[\"!c\",42]}";
