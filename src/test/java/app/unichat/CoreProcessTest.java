@@ -12,7 +12,6 @@ import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.List;
 
-import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
@@ -44,25 +43,48 @@ class CoreProcessTest {
         if (!Os.windows()) assertFalse(Files.exists(dir.resolve(CoreLink.FILE)), "its link goes with it");
     }
 
-    /** Signing out from a window ends the core too: a core with no session would only be found by the next window. */
+    /** Signing out from a window leaves the core up, waiting for the next sign-in: it is the whole Unichat, window or not. */
     @Test
-    @SuppressFBWarnings(value = "COMMAND_INJECTION", justification = "this JVM's own java and class path, in a test")
-    void signingOutFromTheWindowEndsTheCore() throws Exception {
+    void signingOutFromTheWindowLeavesTheCoreWaiting() throws Exception {
         Files.writeString(dir.resolve("session.properties"), "session.backend=demo\n");
-        String java = Path.of(System.getProperty("java.home"), "bin", Os.windows() ? "java.exe" : "java").toString();
-        Process core = new ProcessBuilder(List.of(java, "-cp", System.getProperty("java.class.path"), "-Dunichat.dataDir=" + dir,
-                "-Djava.awt.headless=true", "-Dapple.awt.UIElement=true", Launcher.class.getName(), CoreMain.ARGUMENT))
-                .redirectErrorStream(true).start();
+        Process core = core();
         try {
             assertNotNull(ready(core), "it says when it serves");
             try (RemoteCore remote = CoreWindow.connect(dir)) {
                 remote.session().logout().get();
             }
-            assertEquals(0, core.waitFor(), "it ended by itself, as asked");
-            assertFalse(Files.exists(dir.resolve(CoreLink.FILE)), "its link with it");
+            try (RemoteCore again = CoreWindow.connect(dir)) {
+                assertFalse(again.welcome().signedIn(), "up, and signed out");
+            }
+            assertTrue(core.isAlive());
         } finally {
             core.destroy();
+            core.waitFor();
         }
+    }
+
+    /** With nothing saved it starts all the same, says it's ready, and waits for a sign-in. */
+    @Test
+    void theCoreAloneStartsWithNoSessionAndSaysItIsReady() throws Exception {
+        Process core = core();
+        try {
+            assertNotNull(ready(core), "ready with no session");
+            try (RemoteCore remote = CoreWindow.connect(dir)) {
+                assertFalse(remote.welcome().signedIn());
+                assertTrue(remote.welcome().demo().get().signedIn());
+            }
+        } finally {
+            core.destroy();
+            core.waitFor();
+        }
+    }
+
+    @SuppressFBWarnings(value = "COMMAND_INJECTION", justification = "this JVM's own java and class path, in a test")
+    private Process core() throws java.io.IOException {
+        String java = Path.of(System.getProperty("java.home"), "bin", Os.windows() ? "java.exe" : "java").toString();
+        return new ProcessBuilder(List.of(java, "-cp", System.getProperty("java.class.path"), "-Dunichat.dataDir=" + dir,
+                "-Djava.awt.headless=true", "-Dapple.awt.UIElement=true", Launcher.class.getName(), CoreMain.ARGUMENT))
+                .redirectErrorStream(true).start();
     }
 
     /** What the core says until it serves: its ready line, or null if it ended first. */

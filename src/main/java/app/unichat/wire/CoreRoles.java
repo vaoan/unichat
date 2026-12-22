@@ -23,12 +23,22 @@ public final class CoreRoles {
     public static final String TEXTS = "texts";
     /** What the session's chats save ({@link Savings}). */
     public static final String SAVING = "saving";
+    /** Signing in, served always ({@link app.unichat.api.Welcome}). */
+    public static final String WELCOME = "welcome";
     /** Each window's place, and every chat's draft ({@link app.unichat.api.WindowState}): its own, by its id. */
     public static final String WINDOW = "window";
     /** The session as the core runs it: its cloud, what it tells a window, its end. */
     public static final String SESSION = "session";
 
     private CoreRoles() {}
+
+    /** What a core serves with no session as with one: signing in, and the texts in the person's language. */
+    public static Map<String, WireServer.Role> always(app.unichat.api.Welcome welcome) {
+        Map<String, WireServer.Role> roles = new LinkedHashMap<>();
+        roles.put(WELCOME, new WireServer.Role(app.unichat.api.Welcome.class, welcome));
+        roles.put(TEXTS, new WireServer.Role(Texts.class, Texts.CORE));
+        return roles;
+    }
 
     /** Any window's roles for the session {@code svc}: the same as {@link #full}, less what is never served. */
     public static Map<String, WireServer.Role> window(ChatService svc, app.unichat.service.@org.jspecify.annotations.Nullable Session session) {

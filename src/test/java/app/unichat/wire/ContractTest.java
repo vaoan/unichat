@@ -1,6 +1,5 @@
 package app.unichat.wire;
 
-import app.unichat.service.MockChatService;
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.fasterxml.jackson.databind.node.ObjectNode;
@@ -88,7 +87,7 @@ class ContractTest {
 
     @Test
     void theCommittedContractIsTheCodes() throws Exception {
-        Map<String, WireServer.Role> roles = CoreRoles.full(new MockChatService(), null);
+        Map<String, WireServer.Role> roles = Contract.served();
         String fix = "The roles changed: run ./mvnw -q compile exec:java -Dexec.mainClass=app.unichat.wire.Contract and commit " + Contract.FILE + " and " + Contract.SCRIPT;
         assertEquals(Contract.text(roles), Files.readString(Path.of(Contract.FILE), StandardCharsets.UTF_8), fix);
         assertEquals(Contract.javascript(Contract.of(roles)), Files.readString(Path.of(Contract.SCRIPT), StandardCharsets.UTF_8), fix);
@@ -137,7 +136,7 @@ class ContractTest {
             assertTrue(c.path("examples").has(name), "an example of " + name);
         }
         assertEquals("text", c.path("examples").path("ContractTest.Note").path("text").asText());
-        ObjectNode whole = Contract.of(CoreRoles.full(new MockChatService(), null));
+        ObjectNode whole = Contract.of(Contract.served());
         for (var it = whole.path("$defs").fieldNames(); it.hasNext(); ) {
             String name = it.next();
             assertEquals(List.of(), ContractCheck.problems(whole.path("examples").path(name), whole.path("$defs").path(name), whole.path("$defs")),

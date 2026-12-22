@@ -3338,6 +3338,86 @@
         }
       } ]
     },
+    "welcome" : {
+      "demo" : [ {
+        "params" : [ ],
+        "types" : [ ],
+        "result" : {
+          "$ref" : "#/$defs/Welcome.Started",
+          "x-job" : true
+        }
+      } ],
+      "localAvailable" : [ {
+        "params" : [ ],
+        "types" : [ ],
+        "result" : {
+          "type" : "boolean"
+        }
+      } ],
+      "login" : [ {
+        "params" : [ {
+          "type" : "string",
+          "x-name" : "server"
+        }, {
+          "type" : "string",
+          "x-name" : "user"
+        }, {
+          "type" : "string",
+          "x-name" : "password"
+        } ],
+        "types" : [ "java.lang.String", "java.lang.String", "java.lang.String" ],
+        "result" : {
+          "$ref" : "#/$defs/Welcome.Started",
+          "x-job" : true
+        }
+      } ],
+      "onSignedIn" : [ {
+        "params" : [ {
+          "anyOf" : [ {
+            "x-role" : "Runnable"
+          }, {
+            "type" : "null"
+          } ],
+          "x-name" : "l"
+        } ],
+        "types" : [ "java.lang.Runnable" ],
+        "result" : {
+          "type" : "null"
+        }
+      } ],
+      "onSignedOut" : [ {
+        "params" : [ {
+          "anyOf" : [ {
+            "x-role" : "Runnable"
+          }, {
+            "type" : "null"
+          } ],
+          "x-name" : "l"
+        } ],
+        "types" : [ "java.lang.Runnable" ],
+        "result" : {
+          "type" : "null"
+        }
+      } ],
+      "signedIn" : [ {
+        "params" : [ ],
+        "types" : [ ],
+        "result" : {
+          "type" : "boolean"
+        }
+      } ],
+      "useLocal" : [ {
+        "params" : [ {
+          "x-role" : "Consumer",
+          "x-name" : "progress"
+        } ],
+        "types" : [ "java.util.function.Consumer" ],
+        "result" : {
+          "$ref" : "#/$defs/Welcome.Started",
+          "x-job" : true
+        }
+      } ]
+    },
     "window" : {
       "canNotify" : [ {
         "params" : [ {
@@ -5635,6 +5715,20 @@
       },
       "required" : [ "file", "durationMs", "waveform" ]
     },
+    "Welcome.Started" : {
+      "x-java" : "app.unichat.api.Welcome$Started",
+      "type" : "object",
+      "additionalProperties" : false,
+      "properties" : {
+        "@type" : {
+          "const" : "app.unichat.api.Welcome$Started"
+        },
+        "signedIn" : {
+          "type" : "boolean"
+        }
+      },
+      "required" : [ "signedIn" ]
+    },
     "WindowState.Place" : {
       "x-java" : "app.unichat.api.WindowState$Place",
       "type" : "object",
@@ -6148,6 +6242,10 @@
       "file" : "f1",
       "durationMs" : 0,
       "waveform" : [ ]
+    },
+    "Welcome.Started" : {
+      "@type" : "app.unichat.api.Welcome$Started",
+      "signedIn" : false
     },
     "WindowState.Place" : {
       "@type" : "app.unichat.api.WindowState$Place",

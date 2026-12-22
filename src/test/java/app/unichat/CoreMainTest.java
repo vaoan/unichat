@@ -5,12 +5,74 @@ import app.unichat.support.I18n;
 import org.jspecify.annotations.Nullable;
 import org.junit.jupiter.api.Test;
 
+import app.unichat.api.Welcome;
+import app.unichat.service.ChatService;
+import app.unichat.service.Session;
+import app.unichat.wire.CoreRoles;
+import app.unichat.wire.WireClient;
+import org.junit.jupiter.api.AfterEach;
+
 import java.util.function.Consumer;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertThrows;
+import static org.junit.jupiter.api.Assertions.assertTrue;
 
-/** The core alone, in-process: what it follows of the person's choices. */
+/** The core alone, in-process: what it follows of the person's choices, and signing in and out with no window. */
 class CoreMainTest {
+    @AfterEach
+    void noSessionLeft() {
+        Settings.get().clearSession(); // the demo signed in here is no later test's session
+    }
+
+    @Test
+    void withNoSessionTheCoreWaitsForASignIn() throws Exception {
+        try (CoreMain.Running core = new CoreMain.Running(null);
+             WireClient window = WireClient.connect(core.server().address(), core.server().token())) {
+            assertFalse(window.role(CoreRoles.WELCOME, Welcome.class).signedIn());
+            ChatService chat = window.role(CoreRoles.CHAT, ChatService.class);
+            assertThrows(RuntimeException.class, chat::chats, "no chats served before a sign-in");
+        }
+    }
+
+    @Test
+    void aSignInServesTheSessionsRoles() throws Exception {
+        try (CoreMain.Running core = new CoreMain.Running(null);
+             WireClient window = WireClient.connect(core.server().address(), core.server().token())) {
+            Welcome welcome = window.role(CoreRoles.WELCOME, Welcome.class);
+            assertTrue(welcome.demo().get().signedIn());
+            assertTrue(welcome.signedIn());
+            assertFalse(window.role(CoreRoles.CHAT, ChatService.class).chats().isEmpty(), "the session's chats");
+        }
+    }
+
+    @Test
+    void signingOutLeavesTheCoreWaitingForTheNext() throws Exception {
+        try (CoreMain.Running core = new CoreMain.Running(null);
+             WireClient window = WireClient.connect(core.server().address(), core.server().token())) {
+            Welcome welcome = window.role(CoreRoles.WELCOME, Welcome.class);
+            java.util.concurrent.BlockingQueue<String> heard = new java.util.concurrent.LinkedBlockingQueue<>();
+            welcome.onSignedOut(() -> heard.add("out"));
+            welcome.demo().get();
+            window.role(CoreRoles.SESSION, Session.class).logout().get();
+            assertEquals("out", heard.take());
+            assertFalse(welcome.signedIn());
+            assertThrows(RuntimeException.class, () -> window.role(CoreRoles.CHAT, ChatService.class).chats(), "withdrawn");
+            welcome.demo().get();
+            assertFalse(window.role(CoreRoles.CHAT, ChatService.class).chats().isEmpty(), "the next sign-in serves them again");
+        }
+    }
+
+    @Test
+    void aSessionSavedIsRunAtOnce() throws Exception {
+        try (CoreMain.Running core = new CoreMain.Running(SessionCore.demo());
+             WireClient window = WireClient.connect(core.server().address(), core.server().token())) {
+            assertTrue(window.role(CoreRoles.WELCOME, Welcome.class).signedIn());
+            assertFalse(window.role(CoreRoles.CHAT, ChatService.class).chats().isEmpty());
+        }
+    }
+
     /** The language chosen in a window alone is the core's setting: the core speaks it from then on (its toasts, notices). */
     @Test
     void theCoreSpeaksTheLanguageJustChosen() {

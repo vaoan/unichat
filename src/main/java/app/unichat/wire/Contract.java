@@ -97,6 +97,13 @@ public final class Contract {
         return out;
     }
 
+    /** Every role a core serves: those it always does, and a session's (what the contract describes). */
+    static Map<String, WireServer.Role> served() {
+        Map<String, WireServer.Role> roles = new java.util.LinkedHashMap<>(CoreRoles.always(app.unichat.api.Welcome.NONE));
+        roles.putAll(CoreRoles.full(new app.unichat.service.MockChatService(), null));
+        return roles;
+    }
+
     /** The web window's {@code contract.js}: one function per method form, JSDoc for the values, the contract itself. */
     public static String javascript(ObjectNode contract) {
         StringBuilder js = new StringBuilder(4096);
@@ -172,7 +179,7 @@ public final class Contract {
 
     /** Writes {@link #FILE} and {@link #SCRIPT} from the window's roles (the {@code contract} execution of the build). */
     public static void main(String[] args) throws IOException {
-        Map<String, WireServer.Role> roles = CoreRoles.full(new app.unichat.service.MockChatService(), null);
+        Map<String, WireServer.Role> roles = served();
         ObjectNode contract = of(roles);
         Files.writeString(Path.of(FILE), JSON.writeValueAsString(contract) + "\n", StandardCharsets.UTF_8);
         Files.writeString(Path.of(SCRIPT), javascript(contract), StandardCharsets.UTF_8);
