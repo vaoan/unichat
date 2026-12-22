@@ -75,7 +75,12 @@ final class WireMethods {
 
     /** {@code value} written as JSON for its declared {@code type} (so one of a family carries its class). */
     static JsonNode tree(ObjectMapper json, @Nullable Object value, Type type) throws IOException {
-        return json.readTree(json.writerFor(json.getTypeFactory().constructType(type)).writeValueAsString(value));
+        return tree(json, value, type, null);
+    }
+
+    /** {@code value} as {@code type} says, its files named by handle when {@code files} is given. */
+    static JsonNode tree(ObjectMapper json, @Nullable Object value, Type type, WireJson.@Nullable FileNames files) throws IOException {
+        return json.readTree(json.writerFor(json.getTypeFactory().constructType(type)).withAttribute(WireJson.FILES, files).writeValueAsString(value));
     }
 
     /** One value of a query string, or null. */

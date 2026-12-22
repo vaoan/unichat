@@ -67,14 +67,45 @@ public final class WireJson {
             @Serial private static final long serialVersionUID = 1L;
 
             @Override public void serialize(Object value, JsonGenerator gen, SerializerProvider provider) throws IOException {
-                gen.writeString(value.toString());
+                gen.writeString(provider.getAttribute(FILES) instanceof FileNames names ? names.id((Path) value) : value.toString());
             }
         });
         mod.addDeserializer(Instant.class, new FromText<>(Instant.class, Instant::parse));
         mod.addDeserializer(Duration.class, new FromText<>(Duration.class, Duration::parse));
         mod.addDeserializer(LocalDate.class, new FromText<>(LocalDate.class, LocalDate::parse));
-        mod.addDeserializer(Path.class, new FromText<>(Path.class, Path::of));
+        mod.addDeserializer(Path.class, new PathIn());
         return mod;
+    }
+
+    /** The attribute a call is written and read with when its window names files by handle ({@link FileNames}). */
+    static final String FILES = "unichat.files";
+
+    /** How a window that isn't on this disk names files: by handle, both ways ({@link FileHandles}). */
+    interface FileNames {
+        /** The handle the window gets for {@code file}. */
+        String id(Path file);
+
+        /** The file the window's handle names; refused when it names none of its own (a path it made up). */
+        Path path(String id);
+    }
+
+    /** A path from a window: as it is, or the file its handle names. */
+    private static final class PathIn extends StdDeserializer<Path> {
+        @Serial private static final long serialVersionUID = 1L;
+
+        PathIn() {
+            super(Path.class);
+        }
+
+        @Override
+        public Path deserialize(JsonParser p, DeserializationContext ctxt) throws IOException {
+            String text = p.getValueAsString();
+            try {
+                return ctxt.getAttribute(FILES) instanceof FileNames names ? names.path(text) : Path.of(text);
+            } catch (RuntimeException e) {
+                return ctxt.reportInputMismatch(Path.class, "not a file here: %s", text);
+            }
+        }
     }
 
     /** How a value is read from its text; serializable, as the deserializer holding it is. */

@@ -19,6 +19,7 @@ import java.lang.reflect.Type;
 import java.net.InetSocketAddress;
 import java.net.URI;
 import java.nio.charset.StandardCharsets;
+import java.nio.file.Path;
 import java.security.MessageDigest;
 import java.security.SecureRandom;
 import java.util.HexFormat;
@@ -54,11 +55,17 @@ public final class WireServer implements AutoCloseable {
     /**
      * What a window may cost the core: a call's size in bytes, how many callbacks and handed-out roles it keeps, how
      * long a call's future is waited for, how many events wait for a window that reads slowly before it is dropped, and
-     * how often a quiet window is pinged (a window gone is only noticed by writing to it).
+     * how often a quiet window is pinged (a window gone is only noticed by writing to it), how many file handles it
+     * keeps and how long one lives after its last use.
      */
-    public record Limits(int bodyBytes, int kept, Duration patience, int queued, Duration ping) {
-        /** A megabyte, a thousand, an hour (a sign-in waits on the person's phone), 256, fifteen seconds. */
+    public record Limits(int bodyBytes, int kept, Duration patience, int queued, Duration ping, int files, Duration fileLife) {
+        /** A megabyte, a thousand, an hour (a sign-in waits on the person's phone), 256, fifteen seconds, 4096, an hour. */
         public static final Limits DEFAULT = new Limits(1 << 20, 1000, Duration.ofHours(1), 256, Duration.ofSeconds(15));
+
+        /** With the default files' limits. */
+        public Limits(int bodyBytes, int kept, Duration patience, int queued, Duration ping) {
+            this(bodyBytes, kept, patience, queued, ping, 4096, Duration.ofHours(1));
+        }
     }
 
     /** One window reading events: what waits for it; the end mark is an empty line. */
@@ -70,6 +77,11 @@ public final class WireServer implements AutoCloseable {
     public static final String CONTRACT = "X-Unichat-Contract";
     /** What a window can show, comma-separated ({@code webm,ogg,webp-animated,lottie}): kept per window, see {@link #plays}. */
     public static final String PLAYS = "X-Unichat-Plays";
+    /**
+     * How a window names files: {@code handles} (the default: a window that isn't on this disk gets an id it fetches at
+     * {@code GET /file/<id>} and gives back, never a path) or {@code paths} (the Java window, on this computer).
+     */
+    public static final String FILES = "X-Unichat-Files";
 
     private static final byte[] END = new byte[0];
     private static final SecureRandom RANDOM = new SecureRandom();
@@ -88,6 +100,7 @@ public final class WireServer implements AutoCloseable {
     private final Map<String, Instant> codes = new ConcurrentHashMap<>();
     private final AtomicLong refs = new AtomicLong();
     private final Limits limits;
+    private final FileHandles files;
 
     private WireServer(HttpServer http, String token, Map<String, Role> roles, Limits limits) {
         this.http = http;
@@ -95,6 +108,7 @@ public final class WireServer implements AutoCloseable {
         this.roles.putAll(roles);
         this.served = Map.copyOf(roles);
         this.limits = limits;
+        this.files = new FileHandles(limits.files(), limits.fileLife(), java.time.Clock.systemUTC());
     }
 
     /** Serves {@code roles} on a free port of the loopback address. */
@@ -111,6 +125,7 @@ public final class WireServer implements AutoCloseable {
         http.createContext("/events", s::events);
         http.createContext("/session", s::session);
         http.createContext("/roles", s::described);
+        http.createContext("/file/", s::file);
         http.start();
         return s;
     }
@@ -167,12 +182,13 @@ public final class WireServer implements AutoCloseable {
             if (!allowed(x, false) || !contracted(x) || !"POST".equals(x.getRequestMethod())) return;
             String window = WindowCallbacks.window(x.getRequestHeaders().getFirst(WINDOW));
             callbacks.plays(window, x.getRequestHeaders().getFirst(PLAYS));
+            WireJson.@Nullable FileNames names = "paths".equals(x.getRequestHeaders().getFirst(FILES)) ? null : names(window);
             byte[] read = body(x);
             if (read == null) return;
             ObjectNode answer = JSON.createObjectNode();
             try {
                 JsonNode call = JSON.readTree(read);
-                answered(answer, call(call, window));
+                answered(answer, call(call, window, names), names);
             } catch (Exception e) {
                 failed(answer, e);
             }
@@ -219,7 +235,7 @@ public final class WireServer implements AutoCloseable {
     /** A call's value and the type it was declared with, the future's waited for. */
     private record Value(@Nullable Object value, Type type, Method method) {}
 
-    private Value call(JsonNode call, String window) throws Exception { // NOPMD: SignatureDeclareThrowsException, throws what the role threw
+    private Value call(JsonNode call, String window, WireJson.@Nullable FileNames names) throws Exception { // NOPMD: SignatureDeclareThrowsException, throws what the role threw
         Role role = roles.get(call.path("role").asText());
         if (role == null) throw new IllegalArgumentException("No role " + call.path("role").asText());
         String name = call.path("method").asText();
@@ -228,7 +244,7 @@ public final class WireServer implements AutoCloseable {
         ContractCheck.arguments(m, args); // a stranger's input: checked always, before anything is made of it
         Type[] params = m.getGenericParameterTypes();
         @Nullable Object[] values = new Object[params.length];
-        for (int i = 0; i < params.length; i++) values[i] = argument(args.get(i), params[i], window);
+        for (int i = 0; i < params.length; i++) values[i] = argument(args.get(i), params[i], window, names);
         Object out;
         try {
             out = m.invoke(role.impl(), values);
@@ -276,7 +292,7 @@ public final class WireServer implements AutoCloseable {
         }
     }
 
-    private @Nullable Object argument(@Nullable JsonNode node, Type type, String window) {
+    private @Nullable Object argument(@Nullable JsonNode node, Type type, String window, WireJson.@Nullable FileNames names) throws IOException {
         if (node == null || node.isNull()) return null;
         Class<?> raw = WireMethods.raw(type);
         if (WireJson.staysThere(raw) && node.isObject() && node.size() == 1 && node.path("ref").isTextual()) {
@@ -292,13 +308,13 @@ public final class WireServer implements AutoCloseable {
             }
             String id = node.get("callback").asText();
             if (!callbacks.has(window, id) && callbacks.size() >= limits.kept()) throw new IllegalStateException("Too many callbacks");
-            return callbacks.get(window, id, () -> callback(id, raw, window));
+            return callbacks.get(window, id, () -> callback(id, raw, window, names));
         }
-        return JSON.convertValue(node, JSON.getTypeFactory().constructType(type));
+        return JSON.readerFor(JSON.getTypeFactory().constructType(type)).withAttribute(WireJson.FILES, names).readValue(node);
     }
 
     /** What the core calls in place of the window's callback: each call goes out as an event. */
-    private Object callback(String id, Class<?> type, String window) {
+    private Object callback(String id, Class<?> type, String window, WireJson.@Nullable FileNames names) {
         return Proxy.newProxyInstance(type.getClassLoader(), new Class<?>[] {type}, (proxy, m, args) -> { // NOPMD: UseProperClassLoader, where its interface is
             switch (m.getName()) {
                 case "equals" -> { return args != null && proxy == args[0]; }
@@ -309,7 +325,7 @@ public final class WireServer implements AutoCloseable {
             ObjectNode event = JSON.createObjectNode().put("callback", id).put("method", m.getName());
             ArrayNode list = event.putArray("args");
             Type[] params = m.getGenericParameterTypes();
-            for (int i = 0; args != null && i < args.length; i++) list.add(WireMethods.tree(JSON, args[i], params[i]));
+            for (int i = 0; args != null && i < args.length; i++) list.add(WireMethods.tree(JSON, args[i], params[i], names));
             publish(event, window);
             return WireMethods.zero(m.getReturnType());
         });
@@ -328,14 +344,14 @@ public final class WireServer implements AutoCloseable {
         }
     }
 
-    private void answered(ObjectNode answer, Value v) throws IOException {
+    private void answered(ObjectNode answer, Value v, WireJson.@Nullable FileNames names) throws IOException {
         Object value = v.value();
         Class<?> raw = WireMethods.raw(v.type());
         if (value != null && WireJson.staysThere(raw)) {
             answer.put("ok", true);
             answer.put("ref", handOut(raw, value));
         } else {
-            JsonNode tree = WireMethods.tree(JSON, value, v.type());
+            JsonNode tree = WireMethods.tree(JSON, value, v.type(), names);
             ContractCheck.answer(v.method(), tree);
             answer.put("ok", true);
             answer.set("value", tree);
@@ -379,7 +395,10 @@ public final class WireServer implements AutoCloseable {
             // the window went, or the server closes
         } finally {
             listeners.remove(me);
-            if (listeners.stream().noneMatch(l -> l.window().equals(window))) callbacks.gone(window);
+            if (listeners.stream().noneMatch(l -> l.window().equals(window))) {
+                callbacks.gone(window);
+                files.gone(window);
+            }
         }
     }
 
@@ -438,6 +457,39 @@ public final class WireServer implements AutoCloseable {
         x.sendResponseHeaders(426, body.length);
         x.getResponseBody().write(body);
         return false;
+    }
+
+    /** How {@code window} names files: by its own handles; one it doesn't hold names nothing. */
+    private WireJson.FileNames names(String window) {
+        return new WireJson.FileNames() {
+            @Override public String id(Path file) { return files.handle(window, file); }
+
+            @Override
+            public Path path(String id) {
+                FileHandles.Opened o = files.open(window, id);
+                if (o == null) throw new IllegalArgumentException("No such file");
+                return o.path();
+            }
+        };
+    }
+
+    /**
+     * {@code GET /file/<id>?window=}: the file the window's handle names (the token in the query as for events: an
+     * {@code <img>} can't send headers); 404 alike for another window's, an expired or a made-up one.
+     */
+    private void file(HttpExchange x) throws IOException {
+        try (x) {
+            if (!allowed(x, true)) return;
+            String method = x.getRequestMethod();
+            String id = x.getRequestURI().getPath().substring("/file/".length());
+            String window = WindowCallbacks.window(WireMethods.query(x.getRequestURI(), "window"));
+            FileHandles.Opened opened = "GET".equals(method) || "HEAD".equals(method) ? files.open(window, id) : null;
+            if (opened == null || !java.nio.file.Files.isRegularFile(opened.path())) {
+                x.sendResponseHeaders(404, -1);
+                return;
+            }
+            FileServing.send(x, opened);
+        }
     }
 
     /** {@code GET /roles}: the contract of the roles served, to the token's holder (no version needed: it's how one is learned). */
