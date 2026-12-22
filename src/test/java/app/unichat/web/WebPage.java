@@ -30,6 +30,12 @@ public final class WebPage implements AutoCloseable {
         tab = DevTools.connect(http, tabSocket);
         browser = DevTools.connect(http, browserSocket);
         var _ = call(tab, "Runtime.enable", obj()); // its events arrive between the answers, and are passed over
+        // What a page throws and nobody catches (or reports) ends any wait with it, instead of a wait to JUnit's limit.
+        var _ = call(tab, "Page.enable", obj()); // a script for each new document needs the domain on
+        var _ = call(tab, "Page.addScriptToEvaluateOnNewDocument", obj().put("source", """
+                window.__failures = [];
+                addEventListener('error', e => __failures.push(String(e.error?.stack ?? e.message)), true);
+                addEventListener('unhandledrejection', e => __failures.push(String(e.reason?.stack ?? e.reason)));"""));
     }
 
     private static ObjectNode obj() { return HeadlessChrome.JSON.createObjectNode(); }
@@ -45,7 +51,8 @@ public final class WebPage implements AutoCloseable {
     /** Opens {@code address} and gives back once it has loaded. */
     public void open(URI address) throws IOException, InterruptedException {
         var _ = call(tab, "Page.navigate", obj().put("url", address.toString()));
-        waitFor("document.readyState === 'complete' && location.href === " + quote(address.toString()));
+        String page = address.toString().split("#", 2)[0]; // a page may take its fragment out of the address bar
+        waitFor("document.readyState === 'complete' && location.href.split('#')[0] === " + quote(page));
     }
 
     /** What {@code js} comes to (awaited if a promise), as text; null for null or undefined. */
@@ -63,8 +70,14 @@ public final class WebPage implements AutoCloseable {
 
     /** Waits, in the page, until {@code condition} holds; a condition that throws ends the wait with what it threw. */
     public void waitFor(String condition) throws IOException, InterruptedException {
-        var _ = eval("new Promise((done, failed) => { const look = () => { try { if (" + condition
+        var _ = eval("new Promise((done, failed) => { const look = () => { try { if (window.__failures?.length) failed(new Error(__failures.join('; '))); else if (" + condition
                 + ") done(true); else setTimeout(look, 20); } catch (e) { failed(e); } }; look(); })");
+    }
+
+    /** What the tab shows now, as a PNG in {@code file} (to look at a change: never on the person's screen). */
+    public void screenshot(Path file) throws IOException, InterruptedException {
+        JsonNode r = call(tab, "Page.captureScreenshot", obj().put("format", "png"));
+        java.nio.file.Files.write(file, java.util.Base64.getDecoder().decode(r.path("data").asText()));
     }
 
     /** Clicks the middle of the first element {@code selector} finds, with the mouse. */
@@ -124,8 +137,9 @@ public final class WebPage implements AutoCloseable {
     }
 
     private double[] middle(String selector) throws IOException, InterruptedException {
-        JsonNode box = HeadlessChrome.JSON.readTree(Answered.text(eval("JSON.stringify((() => { const r = " + element(selector)
-                + ".getBoundingClientRect(); return [r.x + r.width / 2, r.y + r.height / 2]; })())")));
+        // Brought into view first, as a person scrolls to it: the mouse acts only inside the viewport.
+        JsonNode box = HeadlessChrome.JSON.readTree(Answered.text(eval("JSON.stringify((() => { const e = " + element(selector)
+                + "; e.scrollIntoView({block: 'center', inline: 'center'}); const r = e.getBoundingClientRect(); return [r.x + r.width / 2, r.y + r.height / 2]; })())")));
         return new double[] {box.get(0).asDouble(), box.get(1).asDouble()};
     }
 

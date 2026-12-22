@@ -47,6 +47,23 @@ class CoreMainTest {
         }
     }
 
+    /** Two windows on one core: a sign-in from either is heard by both (each window's listener is its own). */
+    @Test
+    void everyWindowHearsTheSignIn() throws Exception {
+        try (CoreMain.Running core = new CoreMain.Running(null);
+             WireClient one = WireClient.connect(core.server().address(), core.server().token());
+             WireClient two = WireClient.connect(core.server().address(), core.server().token())) {
+            java.util.concurrent.BlockingQueue<String> heard = new java.util.concurrent.LinkedBlockingQueue<>();
+            one.role(CoreRoles.WELCOME, Welcome.class).onSignedIn(() -> heard.add("one"));
+            two.role(CoreRoles.WELCOME, Welcome.class).onSignedIn(() -> heard.add("two"));
+            two.role(CoreRoles.WELCOME, Welcome.class).demo().get();
+            java.util.List<String> both = new java.util.ArrayList<>(java.util.List.of(heard.take()));
+            both.add(heard.take());
+            both.sort(java.util.Comparator.naturalOrder());
+            assertEquals(java.util.List.of("one", "two"), both);
+        }
+    }
+
     @Test
     void signingOutLeavesTheCoreWaitingForTheNext() throws Exception {
         try (CoreMain.Running core = new CoreMain.Running(null);

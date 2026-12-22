@@ -321,7 +321,21 @@ class WireGuardTest {
         assertTrue(session("0".repeat(64)).isEmpty(), "never one it didn't give");
     }
 
+    /** A tab reloaded has lost its token (kept only in memory): the code each trade gives back opens the next session, once. */
+    @Test
+    void eachSessionGivesTheCodeForTheNextOnce() throws Exception {
+        String first = server.oneTimeCode(java.time.Duration.ofMinutes(1));
+        String again = answer(first, "again");
+        assertFalse(again.isEmpty(), "a code for a reload");
+        assertEquals(server.token(), answer(again, "token"), "it opens a session");
+        assertTrue(answer(again, "token").isEmpty(), "once");
+    }
+
     private String session(String code) throws IOException {
+        return answer(code, "token");
+    }
+
+    private String answer(String code, String field) throws IOException {
         String r;
         int port = server.address().getPort();
         try (Socket sock = plain(InetAddress.getLoopbackAddress(), port)) {
@@ -332,8 +346,9 @@ class WireGuardTest {
             sock.getOutputStream().write(b);
             r = new String(sock.getInputStream().readAllBytes(), StandardCharsets.UTF_8);
         }
-        int at = r.indexOf("\"token\":\"");
-        return at < 0 ? "" : r.substring(at + 9, r.indexOf('"', at + 9));
+        String key = "\"" + field + "\":\"";
+        int at = r.indexOf(key);
+        return at < 0 ? "" : r.substring(at + key.length(), r.indexOf('"', at + key.length()));
     }
 
     @SuppressFBWarnings(value = "UNENCRYPTED_SOCKET", justification = "plain HTTP to the test's own server, as a browser on this computer speaks to it")

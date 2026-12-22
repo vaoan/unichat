@@ -2972,6 +2972,48 @@
         }
       } ]
     },
+    "session" : {
+      "cloud" : [ {
+        "params" : [ ],
+        "types" : [ ],
+        "result" : {
+          "anyOf" : [ {
+            "x-role" : "CloudSync"
+          }, {
+            "type" : "null"
+          } ]
+        }
+      } ],
+      "logout" : [ {
+        "params" : [ ],
+        "types" : [ ],
+        "result" : {
+          "type" : "null",
+          "x-job" : true
+        }
+      } ],
+      "onShown" : [ {
+        "params" : [ {
+          "anyOf" : [ {
+            "x-role" : "Session.Shown"
+          }, {
+            "type" : "null"
+          } ],
+          "x-name" : "shown"
+        } ],
+        "types" : [ "app.unichat.service.Session$Shown" ],
+        "result" : {
+          "type" : "null"
+        }
+      } ],
+      "stop" : [ {
+        "params" : [ ],
+        "types" : [ ],
+        "result" : {
+          "type" : "null"
+        }
+      } ]
+    },
     "speech" : {
       "command" : [ {
         "params" : [ ],
@@ -3522,6 +3564,16 @@
         "result" : {
           "type" : "null"
         }
+      } ],
+      "views" : [ {
+        "params" : [ ],
+        "types" : [ ],
+        "result" : {
+          "type" : "array",
+          "items" : {
+            "$ref" : "#/$defs/WindowState.Named"
+          }
+        }
       } ]
     }
   },
@@ -3696,6 +3748,83 @@
         "types" : [ "app.unichat.model.Chat" ],
         "result" : {
           "type" : "null"
+        }
+      } ]
+    },
+    "CloudSync" : {
+      "addListener" : [ {
+        "params" : [ {
+          "x-role" : "Runnable",
+          "x-name" : "r"
+        } ],
+        "types" : [ "java.lang.Runnable" ],
+        "result" : {
+          "type" : "null"
+        }
+      } ],
+      "computers" : [ {
+        "params" : [ ],
+        "types" : [ ],
+        "result" : {
+          "type" : "array",
+          "items" : {
+            "$ref" : "#/$defs/Computer"
+          }
+        }
+      } ],
+      "removeListener" : [ {
+        "params" : [ {
+          "x-role" : "Runnable",
+          "x-name" : "r"
+        } ],
+        "types" : [ "java.lang.Runnable" ],
+        "result" : {
+          "type" : "null"
+        }
+      } ],
+      "status" : [ {
+        "params" : [ ],
+        "types" : [ ],
+        "result" : {
+          "$ref" : "#/$defs/CloudSync.Status"
+        }
+      } ],
+      "syncNow" : [ {
+        "params" : [ ],
+        "types" : [ ],
+        "result" : {
+          "$ref" : "#/$defs/CloudSync.Status",
+          "x-job" : true
+        }
+      } ],
+      "textsNow" : [ {
+        "params" : [ ],
+        "types" : [ ],
+        "result" : {
+          "type" : "null",
+          "x-job" : true
+        }
+      } ],
+      "vault" : [ {
+        "params" : [ ],
+        "types" : [ ],
+        "result" : {
+          "x-role" : "VaultControl"
+        }
+      } ],
+      "vaultState" : [ {
+        "params" : [ ],
+        "types" : [ ],
+        "result" : {
+          "$ref" : "#/$defs/CloudSync.VaultState"
+        }
+      } ],
+      "verifyNow" : [ {
+        "params" : [ ],
+        "types" : [ ],
+        "result" : {
+          "$ref" : "#/$defs/CloudSync.Status",
+          "x-job" : true
         }
       } ]
     },
@@ -3946,6 +4075,93 @@
         }
       } ]
     },
+    "Session.Shown" : {
+      "cloudChanged" : [ {
+        "params" : [ ],
+        "types" : [ ],
+        "result" : {
+          "type" : "null"
+        }
+      } ],
+      "downloadFailed" : [ {
+        "params" : [ {
+          "type" : "string",
+          "x-name" : "what"
+        }, {
+          "$ref" : "#/$defs/Chat",
+          "x-name" : "chat"
+        }, {
+          "type" : [ "string", "null" ],
+          "x-name" : "messageId"
+        }, {
+          "type" : "string",
+          "x-name" : "why"
+        } ],
+        "types" : [ "java.lang.String", "app.unichat.model.Chat", "java.lang.String", "java.lang.String" ],
+        "result" : {
+          "type" : "null"
+        }
+      } ],
+      "downloads" : [ {
+        "params" : [ {
+          "type" : "integer",
+          "x-name" : "done"
+        }, {
+          "type" : "integer",
+          "x-name" : "total"
+        } ],
+        "types" : [ "int", "int" ],
+        "result" : {
+          "type" : "null"
+        }
+      } ],
+      "downloadsDone" : [ {
+        "params" : [ {
+          "type" : "integer",
+          "x-name" : "saved"
+        }, {
+          "$ref" : "#/$defs/Chat",
+          "x-name" : "chat"
+        } ],
+        "types" : [ "int", "app.unichat.model.Chat" ],
+        "result" : {
+          "type" : "null"
+        }
+      } ],
+      "settingsSynced" : [ {
+        "params" : [ ],
+        "types" : [ ],
+        "result" : {
+          "type" : "null"
+        }
+      } ],
+      "signInNotice" : [ {
+        "params" : [ {
+          "type" : "string",
+          "x-name" : "title"
+        }, {
+          "type" : "string",
+          "x-name" : "body"
+        }, {
+          "$ref" : "#/$defs/SignInOutcome.State",
+          "x-name" : "state"
+        } ],
+        "types" : [ "java.lang.String", "java.lang.String", "app.unichat.service.SignInOutcome$State" ],
+        "result" : {
+          "type" : "null"
+        }
+      } ],
+      "toast" : [ {
+        "params" : [ {
+          "type" : "string",
+          "x-name" : "line"
+        } ],
+        "types" : [ "java.lang.String" ],
+        "result" : {
+          "type" : "null"
+        }
+      } ]
+    },
     "BridgeSignIn" : {
       "accounts" : [ {
         "params" : [ ],
@@ -4084,6 +4300,203 @@
         "types" : [ "app.unichat.model.Network", "java.lang.String", "java.lang.String" ],
         "result" : {
           "$ref" : "#/$defs/SignInOutcome",
+          "x-job" : true
+        }
+      } ]
+    },
+    "VaultControl" : {
+      "acceptKey" : [ {
+        "params" : [ {
+          "type" : "string",
+          "x-name" : "machine"
+        } ],
+        "types" : [ "java.lang.String" ],
+        "result" : {
+          "type" : [ "null", "null" ],
+          "x-job" : true
+        }
+      } ],
+      "addPassword" : [ {
+        "params" : [ {
+          "type" : "array",
+          "items" : {
+            "type" : "string"
+          },
+          "x-name" : "password"
+        } ],
+        "types" : [ "[C" ],
+        "result" : {
+          "type" : [ "null", "null" ],
+          "x-job" : true
+        }
+      } ],
+      "codeGroups" : [ {
+        "params" : [ ],
+        "types" : [ ],
+        "result" : {
+          "type" : "integer"
+        }
+      } ],
+      "codeKept" : [ {
+        "params" : [ ],
+        "types" : [ ],
+        "result" : {
+          "type" : [ "null", "null" ],
+          "x-job" : true
+        }
+      } ],
+      "codeMatches" : [ {
+        "params" : [ {
+          "type" : "string",
+          "x-name" : "code"
+        }, {
+          "type" : "integer",
+          "x-name" : "group"
+        }, {
+          "type" : [ "string", "null" ],
+          "x-name" : "typed"
+        } ],
+        "types" : [ "java.lang.String", "int", "java.lang.String" ],
+        "result" : {
+          "type" : "boolean"
+        }
+      } ],
+      "createVault" : [ {
+        "params" : [ ],
+        "types" : [ ],
+        "result" : {
+          "type" : [ "null", "null" ],
+          "x-job" : true
+        }
+      } ],
+      "declineVault" : [ {
+        "params" : [ {
+          "type" : "boolean",
+          "x-name" : "declined"
+        } ],
+        "types" : [ "boolean" ],
+        "result" : {
+          "type" : [ "null", "null" ],
+          "x-job" : true
+        }
+      } ],
+      "deleteLockedVault" : [ {
+        "params" : [ ],
+        "types" : [ ],
+        "result" : {
+          "type" : [ "null", "null" ],
+          "x-job" : true
+        }
+      } ],
+      "forgetHere" : [ {
+        "params" : [ ],
+        "types" : [ ],
+        "result" : {
+          "type" : [ "null", "null" ],
+          "x-job" : true
+        }
+      } ],
+      "leaveMissingVault" : [ {
+        "params" : [ ],
+        "types" : [ ],
+        "result" : {
+          "type" : [ "null", "null" ],
+          "x-job" : true
+        }
+      } ],
+      "newRecoveryCode" : [ {
+        "params" : [ ],
+        "types" : [ ],
+        "result" : {
+          "type" : "string",
+          "x-job" : true
+        }
+      } ],
+      "openVault" : [ {
+        "params" : [ {
+          "$ref" : "#/$defs/VaultView.Way",
+          "x-name" : "way"
+        }, {
+          "type" : "array",
+          "items" : {
+            "type" : "string"
+          },
+          "x-name" : "secret"
+        } ],
+        "types" : [ "app.unichat.api.VaultView$Way", "[C" ],
+        "result" : {
+          "type" : [ "null", "null" ],
+          "x-job" : true
+        }
+      } ],
+      "removeAndChangeKey" : [ {
+        "params" : [ {
+          "type" : "string",
+          "x-name" : "machine"
+        }, {
+          "type" : "array",
+          "items" : {
+            "type" : "string"
+          },
+          "uniqueItems" : true,
+          "x-name" : "confirmed"
+        } ],
+        "types" : [ "java.lang.String", "java.util.Set" ],
+        "result" : {
+          "$ref" : "#/$defs/CloudSync.KeyChanged",
+          "x-job" : true
+        }
+      } ],
+      "removeComputer" : [ {
+        "params" : [ {
+          "type" : "string",
+          "x-name" : "machine"
+        } ],
+        "types" : [ "java.lang.String" ],
+        "result" : {
+          "type" : [ "null", "null" ],
+          "x-job" : true
+        }
+      } ],
+      "renameHere" : [ {
+        "params" : [ {
+          "type" : "string",
+          "x-name" : "name"
+        } ],
+        "types" : [ "java.lang.String" ],
+        "result" : {
+          "type" : [ "null", "null" ],
+          "x-job" : true
+        }
+      } ],
+      "rotateKey" : [ {
+        "params" : [ {
+          "type" : "array",
+          "items" : {
+            "type" : "string"
+          },
+          "uniqueItems" : true,
+          "x-name" : "confirmed"
+        } ],
+        "types" : [ "java.util.Set" ],
+        "result" : {
+          "$ref" : "#/$defs/CloudSync.KeyChanged",
+          "x-job" : true
+        }
+      } ],
+      "turnOffVault" : [ {
+        "params" : [ ],
+        "types" : [ ],
+        "result" : {
+          "type" : [ "null", "null" ],
+          "x-job" : true
+        }
+      } ],
+      "vaultView" : [ {
+        "params" : [ ],
+        "types" : [ ],
+        "result" : {
+          "$ref" : "#/$defs/VaultView",
           "x-job" : true
         }
       } ]
@@ -4583,6 +4996,262 @@
     "CloudService" : {
       "x-java" : "app.unichat.api.CloudService",
       "enum" : [ "PCLOUD", "DROPBOX", "ICEDRIVE", "OTHER" ]
+    },
+    "CloudSync.Activity" : {
+      "x-java" : "app.unichat.api.CloudSync$Activity",
+      "type" : "object",
+      "additionalProperties" : false,
+      "properties" : {
+        "@type" : {
+          "const" : "app.unichat.api.CloudSync$Activity"
+        },
+        "step" : {
+          "$ref" : "#/$defs/CloudSync.Step"
+        },
+        "done" : {
+          "type" : "integer"
+        },
+        "total" : {
+          "type" : "integer"
+        },
+        "item" : {
+          "type" : [ "string", "null" ]
+        },
+        "sent" : {
+          "type" : "integer"
+        },
+        "size" : {
+          "type" : "integer"
+        },
+        "bytesPerSecond" : {
+          "type" : "integer"
+        }
+      },
+      "required" : [ "step", "done", "total", "sent", "size", "bytesPerSecond" ]
+    },
+    "CloudSync.KeyChanged" : {
+      "x-java" : "app.unichat.api.CloudSync$KeyChanged",
+      "type" : "object",
+      "additionalProperties" : false,
+      "properties" : {
+        "@type" : {
+          "const" : "app.unichat.api.CloudSync$KeyChanged"
+        },
+        "code" : {
+          "type" : [ "string", "null" ]
+        },
+        "dropped" : {
+          "type" : "array",
+          "items" : {
+            "type" : "string"
+          },
+          "uniqueItems" : true
+        },
+        "left" : {
+          "type" : "array",
+          "items" : {
+            "type" : "string"
+          }
+        },
+        "refused" : {
+          "type" : "object",
+          "additionalProperties" : {
+            "type" : "string"
+          }
+        },
+        "resealFailed" : {
+          "type" : "boolean"
+        }
+      },
+      "required" : [ "dropped", "left", "refused", "resealFailed" ]
+    },
+    "CloudSync.Moving" : {
+      "x-java" : "app.unichat.api.CloudSync$Moving",
+      "type" : "object",
+      "additionalProperties" : false,
+      "properties" : {
+        "@type" : {
+          "const" : "app.unichat.api.CloudSync$Moving"
+        },
+        "files" : {
+          "type" : "integer"
+        },
+        "at" : {
+          "type" : [ "string", "null" ],
+          "format" : "date-time"
+        },
+        "strays" : {
+          "type" : "object",
+          "additionalProperties" : {
+            "type" : "string"
+          }
+        },
+        "planted" : {
+          "type" : "array",
+          "items" : {
+            "type" : "string"
+          }
+        }
+      },
+      "required" : [ "files", "strays", "planted" ]
+    },
+    "CloudSync.Notice" : {
+      "x-java" : "app.unichat.api.CloudSync$Notice",
+      "type" : "object",
+      "additionalProperties" : false,
+      "properties" : {
+        "@type" : {
+          "const" : "app.unichat.api.CloudSync$Notice"
+        },
+        "replaced" : {
+          "type" : "array",
+          "items" : {
+            "$ref" : "#/$defs/CloudSync.Part"
+          }
+        },
+        "damaged" : {
+          "type" : "array",
+          "items" : {
+            "$ref" : "#/$defs/CloudSync.Part"
+          }
+        },
+        "textsDamaged" : {
+          "type" : "object",
+          "additionalProperties" : {
+            "type" : "string"
+          }
+        },
+        "computersDamaged" : {
+          "type" : "object",
+          "additionalProperties" : {
+            "type" : "string"
+          }
+        }
+      },
+      "required" : [ "replaced", "damaged", "textsDamaged", "computersDamaged" ]
+    },
+    "CloudSync.Part" : {
+      "x-java" : "app.unichat.api.CloudSync$Part",
+      "enum" : [ "SETTINGS", "AI", "SECRETS", "PINNED", "TRANSCRIPTS", "SESSIONS" ]
+    },
+    "CloudSync.Status" : {
+      "x-java" : "app.unichat.api.CloudSync$Status",
+      "type" : "object",
+      "additionalProperties" : false,
+      "properties" : {
+        "@type" : {
+          "const" : "app.unichat.api.CloudSync$Status"
+        },
+        "connected" : {
+          "type" : "boolean"
+        },
+        "lastSync" : {
+          "type" : [ "string", "null" ],
+          "format" : "date-time"
+        },
+        "error" : {
+          "type" : [ "string", "null" ]
+        },
+        "uploaded" : {
+          "type" : "integer"
+        },
+        "waiting" : {
+          "type" : "integer"
+        },
+        "now" : {
+          "anyOf" : [ {
+            "$ref" : "#/$defs/CloudSync.Activity"
+          }, {
+            "type" : "null"
+          } ]
+        },
+        "retrying" : {
+          "type" : "integer"
+        },
+        "nextRetry" : {
+          "type" : [ "string", "null" ],
+          "format" : "date-time"
+        },
+        "conflicts" : {
+          "type" : "integer"
+        },
+        "lastVerified" : {
+          "type" : [ "string", "null" ],
+          "format" : "date-time"
+        },
+        "vault" : {
+          "$ref" : "#/$defs/CloudSync.VaultState"
+        },
+        "moving" : {
+          "$ref" : "#/$defs/CloudSync.Moving"
+        },
+        "vaultNotice" : {
+          "anyOf" : [ {
+            "$ref" : "#/$defs/CloudSync.Notice"
+          }, {
+            "type" : "null"
+          } ]
+        },
+        "mediaPaused" : {
+          "type" : "boolean"
+        }
+      },
+      "required" : [ "connected", "uploaded", "waiting", "retrying", "conflicts", "vault", "moving", "mediaPaused" ]
+    },
+    "CloudSync.Step" : {
+      "x-java" : "app.unichat.api.CloudSync$Step",
+      "enum" : [ "SETTINGS", "LEARNED", "UPLOADING", "VERIFYING" ]
+    },
+    "CloudSync.VaultState" : {
+      "x-java" : "app.unichat.api.CloudSync$VaultState",
+      "enum" : [ "NONE", "LOCKED", "DECLINED", "OPEN", "REMOVED", "UNRECOGNIZED", "MISSING" ]
+    },
+    "Computer" : {
+      "x-java" : "app.unichat.api.Computer",
+      "type" : "object",
+      "additionalProperties" : false,
+      "properties" : {
+        "@type" : {
+          "const" : "app.unichat.api.Computer"
+        },
+        "machine" : {
+          "type" : "string"
+        },
+        "name" : {
+          "type" : "string"
+        },
+        "seen" : {
+          "type" : "string",
+          "format" : "date-time"
+        },
+        "signed" : {
+          "type" : "array",
+          "items" : {
+            "$ref" : "#/$defs/Computer.Signed"
+          }
+        }
+      },
+      "required" : [ "machine", "name", "seen", "signed" ]
+    },
+    "Computer.Signed" : {
+      "x-java" : "app.unichat.api.Computer$Signed",
+      "type" : "object",
+      "additionalProperties" : false,
+      "properties" : {
+        "@type" : {
+          "const" : "app.unichat.api.Computer$Signed"
+        },
+        "network" : {
+          "type" : "string"
+        },
+        "account" : {
+          "type" : "string"
+        },
+        "working" : {
+          "type" : "boolean"
+        }
+      },
+      "required" : [ "network", "account", "working" ]
     },
     "ConnectionState" : {
       "x-java" : "app.unichat.model.ConnectionState",
@@ -5691,6 +6360,73 @@
       "x-java" : "app.unichat.api.UpdateCheck$Outcome",
       "enum" : [ "UP_TO_DATE", "NEWER", "FAILED" ]
     },
+    "VaultView" : {
+      "x-java" : "app.unichat.api.VaultView",
+      "type" : "object",
+      "additionalProperties" : false,
+      "properties" : {
+        "@type" : {
+          "const" : "app.unichat.api.VaultView"
+        },
+        "state" : {
+          "$ref" : "#/$defs/CloudSync.VaultState"
+        },
+        "ways" : {
+          "type" : "array",
+          "items" : {
+            "$ref" : "#/$defs/VaultView.Way"
+          },
+          "uniqueItems" : true
+        },
+        "computers" : {
+          "type" : "array",
+          "items" : {
+            "$ref" : "#/$defs/VaultView.Computer"
+          }
+        },
+        "codeUnconfirmed" : {
+          "type" : "boolean"
+        }
+      },
+      "required" : [ "state", "ways", "computers", "codeUnconfirmed" ]
+    },
+    "VaultView.Computer" : {
+      "x-java" : "app.unichat.api.VaultView$Computer",
+      "type" : "object",
+      "additionalProperties" : false,
+      "properties" : {
+        "@type" : {
+          "const" : "app.unichat.api.VaultView$Computer"
+        },
+        "machine" : {
+          "type" : "string"
+        },
+        "label" : {
+          "type" : "string"
+        },
+        "firstSeen" : {
+          "type" : [ "string", "null" ],
+          "format" : "date-time"
+        },
+        "here" : {
+          "type" : "boolean"
+        },
+        "keyChanged" : {
+          "type" : "boolean"
+        },
+        "newSinceRemoval" : {
+          "type" : "boolean"
+        },
+        "unseen" : {
+          "type" : "boolean"
+        }
+      },
+      "required" : [ "machine", "label", "here", "keyChanged", "newSinceRemoval", "unseen" ]
+    },
+    "VaultView.Way" : {
+      "x-java" : "app.unichat.api.VaultView$Way",
+      "enum" : [ "RECOVERY", "PASSWORD", "GOOGLE", "PASSKEY", "ACCOUNT" ]
+    },
     "VoiceNote" : {
       "x-java" : "app.unichat.model.VoiceNote",
       "type" : "object",
@@ -5728,6 +6464,23 @@
         }
       },
       "required" : [ "signedIn" ]
+    },
+    "WindowState.Named" : {
+      "x-java" : "app.unichat.api.WindowState$Named",
+      "type" : "object",
+      "additionalProperties" : false,
+      "properties" : {
+        "@type" : {
+          "const" : "app.unichat.api.WindowState$Named"
+        },
+        "view" : {
+          "$ref" : "#/$defs/WindowState.View"
+        },
+        "name" : {
+          "type" : "string"
+        }
+      },
+      "required" : [ "view", "name" ]
     },
     "WindowState.Place" : {
       "x-java" : "app.unichat.api.WindowState$Place",
@@ -5919,6 +6672,77 @@
       "user" : "text"
     },
     "CloudService" : "PCLOUD",
+    "CloudSync.Activity" : {
+      "@type" : "app.unichat.api.CloudSync$Activity",
+      "step" : "SETTINGS",
+      "done" : 0,
+      "total" : 0,
+      "item" : null,
+      "sent" : 0,
+      "size" : 0,
+      "bytesPerSecond" : 0
+    },
+    "CloudSync.KeyChanged" : {
+      "@type" : "app.unichat.api.CloudSync$KeyChanged",
+      "code" : null,
+      "dropped" : [ ],
+      "left" : [ ],
+      "refused" : { },
+      "resealFailed" : false
+    },
+    "CloudSync.Moving" : {
+      "@type" : "app.unichat.api.CloudSync$Moving",
+      "files" : 0,
+      "at" : null,
+      "strays" : { },
+      "planted" : [ ]
+    },
+    "CloudSync.Notice" : {
+      "@type" : "app.unichat.api.CloudSync$Notice",
+      "replaced" : [ ],
+      "damaged" : [ ],
+      "textsDamaged" : { },
+      "computersDamaged" : { }
+    },
+    "CloudSync.Part" : "SETTINGS",
+    "CloudSync.Status" : {
+      "@type" : "app.unichat.api.CloudSync$Status",
+      "connected" : false,
+      "lastSync" : null,
+      "error" : null,
+      "uploaded" : 0,
+      "waiting" : 0,
+      "now" : null,
+      "retrying" : 0,
+      "nextRetry" : null,
+      "conflicts" : 0,
+      "lastVerified" : null,
+      "vault" : "NONE",
+      "moving" : {
+        "@type" : "app.unichat.api.CloudSync$Moving",
+        "files" : 0,
+        "at" : null,
+        "strays" : { },
+        "planted" : [ ]
+      },
+      "vaultNotice" : null,
+      "mediaPaused" : false
+    },
+    "CloudSync.Step" : "SETTINGS",
+    "CloudSync.VaultState" : "NONE",
+    "Computer" : {
+      "@type" : "app.unichat.api.Computer",
+      "machine" : "text",
+      "name" : "text",
+      "seen" : "2026-12-21T12:00:00Z",
+      "signed" : [ ]
+    },
+    "Computer.Signed" : {
+      "@type" : "app.unichat.api.Computer$Signed",
+      "network" : "text",
+      "account" : "text",
+      "working" : false
+    },
     "ConnectionState" : "CONNECTING",
     "Contact" : {
       "@type" : "app.unichat.model.Contact",
@@ -6237,6 +7061,24 @@
       "release" : null
     },
     "UpdateCheck.Outcome" : "UP_TO_DATE",
+    "VaultView" : {
+      "@type" : "app.unichat.api.VaultView",
+      "state" : "NONE",
+      "ways" : [ ],
+      "computers" : [ ],
+      "codeUnconfirmed" : false
+    },
+    "VaultView.Computer" : {
+      "@type" : "app.unichat.api.VaultView$Computer",
+      "machine" : "text",
+      "label" : "text",
+      "firstSeen" : null,
+      "here" : false,
+      "keyChanged" : false,
+      "newSinceRemoval" : false,
+      "unseen" : false
+    },
+    "VaultView.Way" : "RECOVERY",
     "VoiceNote" : {
       "@type" : "app.unichat.model.VoiceNote",
       "file" : "f1",
@@ -6246,6 +7088,11 @@
     "Welcome.Started" : {
       "@type" : "app.unichat.api.Welcome$Started",
       "signedIn" : false
+    },
+    "WindowState.Named" : {
+      "@type" : "app.unichat.api.WindowState$Named",
+      "view" : "INBOX",
+      "name" : "text"
     },
     "WindowState.Place" : {
       "@type" : "app.unichat.api.WindowState$Place",

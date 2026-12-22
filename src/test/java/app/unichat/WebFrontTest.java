@@ -27,14 +27,14 @@ class WebFrontTest {
     @Test
     void onlyWhenAskedFor() {
         WebFront.fromArguments(new String[] {"--other"});
-        assertNull(WebFront.openIfAsked(new MockChatService(), u -> { throw new AssertionError("nothing opened"); }));
+        assertNull(WebFront.openIfAsked(app.unichat.wire.CoreRoles.window(new MockChatService(), null), u -> { throw new AssertionError("nothing opened"); }));
     }
 
     @Test
     void askedForThePageOpensWithItsTokenInTheFragment() throws Exception {
         WebFront.fromArguments(new String[] {"--web-front"});
         List<String> opened = new ArrayList<>();
-        WireServer s = Present.of(WebFront.openIfAsked(new MockChatService(), opened::add));
+        WireServer s = Present.of(WebFront.openIfAsked(app.unichat.wire.CoreRoles.window(new MockChatService(), null), opened::add));
         try (s; HttpClient http = HttpClient.newHttpClient()) {
             assertEquals(1, opened.size());
             String code = opened.getFirst().substring(opened.getFirst().indexOf('#') + 1);
@@ -46,7 +46,7 @@ class WebFrontTest {
             assertTrue(session.body().contains(s.token()), "the page trades its code for the token");
             HttpResponse<String> page = http.send(HttpRequest.newBuilder(s.address()).build(), HttpResponse.BodyHandlers.ofString());
             assertEquals(200, page.statusCode());
-            assertTrue(page.body().contains("app.js"));
+            assertTrue(page.body().contains("ui.js"));
             String policy = page.headers().firstValue("Content-Security-Policy").orElse("");
             assertTrue(policy.contains("default-src 'self'") && policy.contains("frame-ancestors 'none'"), policy);
             assertEquals("no-referrer", page.headers().firstValue("Referrer-Policy").orElse(""));

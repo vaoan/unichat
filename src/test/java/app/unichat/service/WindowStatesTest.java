@@ -32,6 +32,15 @@ class WindowStatesTest {
         made.forEach(WindowStates::flush);
     }
 
+    /** A window draws the lists it offers as the core names them, in the person's language (tests run in Spanish). */
+    @Test
+    void everyListComesWithItsName() {
+        List<WindowState.Named> views = states().of("a").views();
+        assertEquals(List.of(View.values()), views.stream().map(WindowState.Named::view).toList());
+        assertEquals(app.unichat.support.I18n.t("chatList.title.unread"), views.get(1).name());
+        assertTrue(views.stream().noneMatch(v -> v.name().contains("chatList.")), views.toString());
+    }
+
     @Test
     void twoWindowsKeepTheirOwnPlace() {
         WindowStates s = states();

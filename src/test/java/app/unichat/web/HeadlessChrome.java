@@ -96,6 +96,16 @@ public final class HeadlessChrome implements AutoCloseable {
         return new WebPage(http, tab, browserSocket.toString());
     }
 
+    /** A new tab of its own (its own session storage: another window). */
+    public WebPage newPage() throws IOException, InterruptedException {
+        String id;
+        try (app.unichat.support.DevTools b = app.unichat.support.DevTools.connect(http, browserSocket.toString())) {
+            JsonNode r = JSON.readTree(b.call("{\"id\":1,\"method\":\"Target.createTarget\",\"params\":{\"url\":\"about:blank\"}}"));
+            id = r.path("result").path("targetId").asText();
+        }
+        return new WebPage(http, "ws://" + browserSocket.getAuthority() + "/devtools/page/" + id, browserSocket.toString());
+    }
+
     /** Ends the process and every one it started, and deletes the profile. */
     @Override
     @SuppressFBWarnings(value = "RV_RETURN_VALUE_IGNORED_NO_SIDE_EFFECT", justification = "destroyForcibly kills the process; what it answers is the same one")

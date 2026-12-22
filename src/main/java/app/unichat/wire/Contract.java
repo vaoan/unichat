@@ -100,7 +100,12 @@ public final class Contract {
     /** Every role a core serves: those it always does, and a session's (what the contract describes). */
     static Map<String, WireServer.Role> served() {
         Map<String, WireServer.Role> roles = new java.util.LinkedHashMap<>(CoreRoles.always(app.unichat.api.Welcome.NONE));
-        roles.putAll(CoreRoles.full(new app.unichat.service.MockChatService(), null));
+        // Every window of a core alone gets the session as a role too (signing out, among others): its types are what's described.
+        app.unichat.service.Session described = (app.unichat.service.Session) java.lang.reflect.Proxy.newProxyInstance(
+                Thread.currentThread().getContextClassLoader(), new Class<?>[] {app.unichat.service.Session.class}, (proxy, method, args) -> {
+                    throw new UnsupportedOperationException("only described");
+                });
+        roles.putAll(CoreRoles.full(new app.unichat.service.MockChatService(), described));
         return roles;
     }
 

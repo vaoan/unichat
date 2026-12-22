@@ -46,7 +46,8 @@ import java.time.Instant;
  * hands out); a callback passed in is {@code {"callback": id}}, and what it hears goes out on {@code GET /events} as
  * server-sent events ({@code {"callback", "method", "args"}}). Anything from another site (its Host or Origin) is
  * refused, so a web page can't reach it through the browser. A page opened by address gets a one-time code there, not
- * the token: {@code POST /session {"code"}} trades it once, within its time, for the token.
+ * the token: {@code POST /session {"code"}} trades it once, within its time, for the token and {@code "again"}, the
+ * code for the next session (a reload: the page keeps the code, never the token).
  */
 public final class WireServer implements AutoCloseable {
     /**
@@ -126,6 +127,8 @@ public final class WireServer implements AutoCloseable {
     private final WindowCallbacks callbacks = new WindowCallbacks();
     private final List<Listener> listeners = new CopyOnWriteArrayList<>();
     private final Map<String, Instant> codes = new ConcurrentHashMap<>();
+    /** How long a tab can wait before a reload and still come back without a new address. */
+    static final Duration AGAIN = Duration.ofHours(12);
     private final AtomicLong refs = new AtomicLong();
     private final Limits limits;
     private final FileHandles files;
@@ -186,6 +189,8 @@ public final class WireServer implements AutoCloseable {
      * address is kept by the browser and seen by others on this computer; a used or late code lets nobody in.
      */
     public String oneTimeCode(Duration valid) {
+        Instant now = Instant.now();
+        codes.values().removeIf(until -> !now.isBefore(until)); // late ones let nobody in: they go
         String code = secret();
         codes.put(code, Instant.now().plus(valid));
         return code;
@@ -261,7 +266,8 @@ public final class WireServer implements AutoCloseable {
                 x.sendResponseHeaders(403, -1);
                 return;
             }
-            byte[] answer = JSON.writeValueAsBytes(JSON.createObjectNode().put("token", token));
+            // The token lives only in the page's memory; a reload trades "again" (kept in the tab) for the next session.
+            byte[] answer = JSON.writeValueAsBytes(JSON.createObjectNode().put("token", token).put("again", oneTimeCode(AGAIN)));
             x.getResponseHeaders().set("Content-Type", "application/json; charset=utf-8");
             x.getResponseHeaders().set("Cache-Control", "no-store");
             x.sendResponseHeaders(200, answer.length);

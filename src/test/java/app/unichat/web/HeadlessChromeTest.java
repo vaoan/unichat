@@ -36,7 +36,8 @@ class HeadlessChromeTest {
                     <script type="module" src="a.js"></script>
                     </body></html>""",
             "/a.js", "import { word } from './b.js'; document.body.dataset.module = word;",
-            "/b.js", "export const word = 'imported';");
+            "/b.js", "export const word = 'imported';",
+            "/throws.html", "<!doctype html><script type=\"module\">await Promise.resolve(); throw new Error('broken page');</script>");
 
     @SuppressWarnings("NullAway.Init") // serve() sets it before every test
     private HttpServer server;
@@ -75,6 +76,18 @@ class HeadlessChromeTest {
             p.key("Enter");
             p.waitFor("document.body.dataset.sent === 'hola'");
             assertThrows(IOException.class, () -> p.waitFor("missing.thing"), "a condition that throws ends the wait");
+        }
+    }
+
+    /** A page that throws ends a wait at once, saying what it threw: never a wait to JUnit's limit. */
+    @Test
+    void whatAPageThrowsEndsTheWait() throws Exception {
+        try (HeadlessChrome chrome = HeadlessChrome.start(); WebPage p = chrome.page()) {
+            IOException e = assertThrows(IOException.class, () -> {
+                p.open(URI.create(page.toString().replace("index.html", "throws.html")));
+                p.waitFor("false");
+            });
+            assertTrue(String.valueOf(e.getMessage()).contains("broken page"), e.getMessage());
         }
     }
 

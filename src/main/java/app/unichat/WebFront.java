@@ -1,12 +1,12 @@
 package app.unichat;
 
-import app.unichat.service.ChatService;
 import app.unichat.wire.CoreRoles;
 import app.unichat.wire.WireServer;
 import org.jspecify.annotations.Nullable;
 
 import java.io.IOException;
 import java.util.Arrays;
+import java.util.Map;
 import java.util.function.Consumer;
 
 /**
@@ -29,14 +29,24 @@ final class WebFront {
         if (Arrays.asList(args).contains(ARGUMENT)) System.setProperty(FLAG, "true");
     }
 
-    /** Serves the session's roles and the page, and opens it, when asked for; null otherwise or when it can't start. */
-    static @Nullable WireServer openIfAsked(ChatService svc, Consumer<String> browser) {
-        if (!Boolean.getBoolean(FLAG)) return null;
+    static boolean asked() { return Boolean.getBoolean(FLAG); }
+
+    /** Serves the page from {@code s} too (its files need no token: the page asks for one). */
+    static void serve(WireServer s) { s.page("/", PAGE); }
+
+    /** Opens the page {@code s} serves, with a one-time code where only the page reads it. */
+    static void open(WireServer s, Consumer<String> browser) {
+        System.out.println("The web window is at " + s.address()); // not its code
+        browser.accept(s.address() + "#" + s.oneTimeCode(CODE_VALID));
+    }
+
+    /** Serves {@code roles} and the page, and opens it, when asked for; null otherwise or when it can't start. */
+    static @Nullable WireServer openIfAsked(Map<String, WireServer.Role> roles, Consumer<String> browser) {
+        if (!asked()) return null;
         try {
-            WireServer s = WireServer.start(CoreRoles.window(svc, null));
-            s.page("/", PAGE);
-            System.out.println("The web window is at " + s.address()); // not its token
-            browser.accept(s.address() + "#" + s.oneTimeCode(CODE_VALID));
+            WireServer s = WireServer.start(roles);
+            serve(s);
+            open(s, browser);
             return s;
         } catch (IOException e) {
             System.err.println("The web window couldn't start: " + e.getMessage());

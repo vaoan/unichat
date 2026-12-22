@@ -33,9 +33,13 @@ public final class CoreRoles {
     private CoreRoles() {}
 
     /** What a core serves with no session as with one: signing in, and the texts in the person's language. */
-    public static Map<String, WireServer.Role> always(app.unichat.api.Welcome welcome) {
+    public static Map<String, WireServer.Role> always(app.unichat.api.Welcome welcome) { return always(welcome, null); }
+
+    /** The same, each window getting the welcome as {@code perWindow} gives it (its own listeners). */
+    public static Map<String, WireServer.Role> always(app.unichat.api.Welcome welcome,
+                                                      java.util.function.@org.jspecify.annotations.Nullable Function<String, Object> perWindow) {
         Map<String, WireServer.Role> roles = new LinkedHashMap<>();
-        roles.put(WELCOME, new WireServer.Role(app.unichat.api.Welcome.class, welcome));
+        roles.put(WELCOME, new WireServer.Role(app.unichat.api.Welcome.class, welcome, perWindow));
         roles.put(TEXTS, new WireServer.Role(Texts.class, Texts.CORE));
         return roles;
     }

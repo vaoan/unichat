@@ -215,7 +215,12 @@ public final class UnichatApp extends Application {
         SessionAlerts a = new SessionAlerts(svc, stage, notifier, window::currentChatId, this::logout);
         alerts = a;
         a.start();
-        webFront = WebFront.openIfAsked(svc, Browser::open);
+        if (remote == null) { // a window alone leaves it to its core (--core --web-front)
+            java.util.Map<String, app.unichat.wire.WireServer.Role> roles =
+                    new java.util.LinkedHashMap<>(app.unichat.wire.CoreRoles.always(ownWelcome, ownWelcome::forWindow));
+            roles.putAll(app.unichat.wire.CoreRoles.window(svc, core));
+            webFront = WebFront.openIfAsked(roles, Browser::open);
+        }
     }
 
     /**

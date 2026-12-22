@@ -19,6 +19,12 @@ public interface WindowState {
         public static final Place START = new Place(View.INBOX, "", null, "");
     }
 
+    /** A list a window can show, and its name in the person's language. */
+    record Named(View view, String name) {}
+
+    /** The lists a window offers, in order, each with its name: a window draws them as they come. */
+    java.util.List<Named> views();
+
     Place place();
 
     void show(View view);

@@ -36,6 +36,18 @@ public final class WindowStates {
     private @Nullable String focusedLast;
     private final BackgroundWriter writer;
 
+    /** Each list's name: the one the Java window's list shows over it. */
+    private static String title(View v) {
+        return app.unichat.support.I18n.t(switch (v) {
+            case INBOX -> "chatList.title.inbox";
+            case UNREAD -> "chatList.title.unread";
+            case FAVORITES -> "chatList.title.favorites";
+            case LOW_PRIORITY -> "chatList.title.lowPriority";
+            case ARCHIVED -> "chatList.title.archived";
+            case FOLDERS -> "chatList.title.folders";
+        });
+    }
+
     public WindowStates(Path file) {
         this.file = file;
         this.writer = new BackgroundWriter("window-states", this, this::save);
@@ -129,6 +141,11 @@ public final class WindowStates {
             }
             writer.request();
             tell(window, now);
+        }
+
+        @Override
+        public java.util.List<Named> views() {
+            return java.util.Arrays.stream(View.values()).map(v -> new Named(v, title(v))).toList();
         }
 
         @Override public void show(View view) { move(p -> new Place(view, p.search(), p.chatId(), p.sideTab())); }

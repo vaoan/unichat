@@ -20,8 +20,9 @@ import java.util.function.Consumer;
 final class CoreWelcome implements Welcome {
     private final Consumer<ChatService> began;
     private volatile boolean signedIn;
-    private volatile @Nullable Runnable signedInHeard;
-    private volatile @Nullable Runnable signedOutHeard;
+    /** Each window's listeners, by its id ("" for the app in one program): every window hears every sign-in. */
+    private final java.util.Map<String, Runnable> signedInHeard = new java.util.concurrent.ConcurrentHashMap<>();
+    private final java.util.Map<String, Runnable> signedOutHeard = new java.util.concurrent.ConcurrentHashMap<>();
 
     /** @param began runs each session signed in to (the core serves its roles) */
     CoreWelcome(Consumer<ChatService> began) {
@@ -62,24 +63,41 @@ final class CoreWelcome implements Welcome {
         return CompletableFuture.completedFuture(began(SessionCore.demo()));
     }
 
-    @Override public void onSignedIn(@Nullable Runnable l) { signedInHeard = l; }
+    @Override public void onSignedIn(@Nullable Runnable l) { hear(signedInHeard, "", l); }
 
-    @Override public void onSignedOut(@Nullable Runnable l) { signedOutHeard = l; }
+    @Override public void onSignedOut(@Nullable Runnable l) { hear(signedOutHeard, "", l); }
+
+    private static void hear(java.util.Map<String, Runnable> heard, String window, @Nullable Runnable l) {
+        if (l == null) heard.remove(window);
+        else heard.put(window, l);
+    }
+
+    /** The same welcome as {@code window} sees it: its listeners are its own, beside every other window's. */
+    Welcome forWindow(String window) {
+        CoreWelcome all = this;
+        return new Welcome() {
+            @Override public boolean signedIn() { return all.signedIn(); }
+            @Override public boolean localAvailable() { return all.localAvailable(); }
+            @Override public CompletableFuture<Started> login(String server, String user, String password) { return all.login(server, user, password); }
+            @Override public CompletableFuture<Started> useLocal(Consumer<String> progress) { return all.useLocal(progress); }
+            @Override public CompletableFuture<Started> demo() { return all.demo(); }
+            @Override public void onSignedIn(@Nullable Runnable l) { hear(signedInHeard, window, l); }
+            @Override public void onSignedOut(@Nullable Runnable l) { hear(signedOutHeard, window, l); }
+        };
+    }
 
     /** A session saved was run: signed in, as if just now. */
     Started began(ChatService svc) {
         signedIn = true;
         began.accept(svc);
-        Runnable l = signedInHeard;
-        if (l != null) l.run();
+        signedInHeard.values().forEach(Runnable::run);
         return new Started(true);
     }
 
     /** The session signed out: the core waits for the next sign-in. */
     void ended() {
         signedIn = false;
-        Runnable l = signedOutHeard;
-        if (l != null) l.run();
+        signedOutHeard.values().forEach(Runnable::run);
     }
 
     /** Installs and starts the server on this computer if needed, then signs in to it; blocking. */

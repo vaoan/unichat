@@ -45,6 +45,7 @@ final class CoreMain {
             Settings.get().flush();
         }, "core-end"));
         console.println(READY + core.server().address());
+        if (WebFront.asked()) WebFront.open(core.server(), app.unichat.ui.Browser::open);
         new CountDownLatch(1).await(); // until the process is ended
         return 0;
     }
@@ -61,7 +62,8 @@ final class CoreMain {
 
         Running(@org.jspecify.annotations.Nullable ChatService restored) throws IOException {
             welcome = new CoreWelcome(this::signedIn);
-            server = WireServer.start(CoreRoles.always(welcome));
+            server = WireServer.start(CoreRoles.always(welcome, welcome::forWindow));
+            WebFront.serve(server); // the web window, whoever opens it
             if (restored != null) { var _ = welcome.began(restored); }
         }
 
@@ -73,7 +75,7 @@ final class CoreMain {
             // Signed out from a window: its roles go, and the core waits for the next sign-in.
             s.afterLogout(this::signedOut);
             for (java.util.Map.Entry<String, WireServer.Role> r : CoreRoles.window(svc, s).entrySet()) {
-                if (CoreRoles.always(welcome).containsKey(r.getKey())) continue;
+                if (CoreRoles.WELCOME.equals(r.getKey()) || CoreRoles.TEXTS.equals(r.getKey())) continue; // served always
                 server.serve(r.getKey(), r.getValue());
                 sessionRoles.add(r.getKey());
             }
