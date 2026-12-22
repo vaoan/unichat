@@ -56,12 +56,15 @@ window as if they were here (`WireClient`). Any window speaks the same JSON: the
 (`src/main/resources/app/unichat/wire/web`), a Python client in the tests (`WireOtherLanguageTest`). `wire` knows only
 `api`, `service`, `model` and `support` (`ArchitectureTest.theWireKnowsOnlyTheBoundary`).
 
-Two programs: the core alone (`--core`, `CoreMain`: no JavaFX) runs the session saved through `SessionCore` (the local
-server's bridges, what the chats save, the cloud, the service; the same class the app uses in one program) and serves
-`CoreRoles.full` with the session as a role (`service.Session`); it leaves its address and token in `<data>/core-link.json`,
-the owner's only (`wire/CoreLink`). The window alone (`--window`, `CoreWindow`) reads that link, sets every role to the
-core's (`RemoteCore`) and keeps its own settings and log in `<data>/window`; ending it leaves the core running, signing
-out ends both the session and the window. Signing in stays the window's in one program. The whole UI suite runs this
+Two programs: the core alone (`--core`, `CoreMain`: no JavaFX) always serves `welcome` (`api.Welcome`, signing in:
+`CoreWelcome`, the one way for every window and for the app in one program) and the texts; with a session (the one
+saved, or the next signed in to) it runs it through `SessionCore` (the local server's bridges, what the chats save, the
+cloud, the service; the same class the app uses in one program) and serves `CoreRoles.window` with the session as a role
+(`service.Session`), withdrawn when it signs out (`WireServer.serve`/`withdraw`, every window told). It leaves its address
+and token in `<data>/core-link.json`, the owner's only (`wire/CoreLink`). The window alone (`--window`, `CoreWindow`)
+reads that link, sets every role to the core's (`RemoteCore`) and keeps its own settings and log in `<data>/window`; it
+shows the sign-in or the chats as the core's `welcome` says, and follows it signing in and out. Ending it leaves the
+core running; signing out leaves the core waiting for the next sign-in. The whole UI suite runs this
 way with `-Pover-the-wire`; `CoreProcessTest` and `TwoProgramsUiTest` start the real processes.
 
 A new need of the window: `api` declares a small role and the plain records it needs (`AppUpdates`, `Release`), the

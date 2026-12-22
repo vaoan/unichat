@@ -4,6 +4,8 @@ Startup and wiring: `Launcher` (main of the package), `UnichatApp` (the JavaFX a
 
 Quitting, the tray, the Dock and the menu bar: `ui/desktop/CLAUDE.md`.
 
+Signing in is the core's `welcome` (`CoreWelcome`, `api.Welcome`), the one way for the app in one program, a window alone and the web window: a core alone with no session waits for a sign-in, serves the session's roles once one runs (`CoreMain.Running`, `WireServer.serve`), and after signing out withdraws them and waits for the next; it never ends for want of a session.
+
 `SessionCore` runs a session (the local server's bridges, what the chats save, the cloud, the service, logging out) with a window or without one: `UnichatApp` starts it in one program, `CoreMain` (`--core`) alone, and a window alone (`CoreWindow`, `--window`) only watches it through `service.Session` (`onShown`). Anything a session does that isn't drawing goes there, never in `UnichatApp`.
 
 `UnichatApp` holds the window's view through `ui/AwayRelease` (let go while closed a while, built again on opening; `ui/CLAUDE.md`), and the session's notifications and count through `ui/SessionAlerts`, which outlive the view: never reach `MainView` for something that must go on with the window closed.

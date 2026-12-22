@@ -1,8 +1,6 @@
 package app.unichat.ui.login;
 
-import app.unichat.service.ChatService;
-import app.unichat.service.MockChatService;
-import app.unichat.service.SignIn;
+import app.unichat.api.Welcome;
 import app.unichat.support.I18n;
 import app.unichat.ui.FxWait;
 import javafx.application.Platform;
@@ -25,18 +23,15 @@ import java.util.concurrent.CountDownLatch;
 import java.util.function.Consumer;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
-import static org.junit.jupiter.api.Assertions.assertFalse;
-import static org.junit.jupiter.api.Assertions.assertSame;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
-/** The first screen signs in only through {@link SignIn}: its own server, this computer's, or neither. */
+/** The first screen signs in only through the core's {@link Welcome}: its own server, this computer's, the demo. */
 @EnabledIfSystemProperty(named = "unichat.uiTests", matches = "true")
 class LoginViewUiTest {
-    /** A sign-in that answers with what the test gives it, and records what it was asked. */
-    private static final class Fake implements SignIn {
+    /** A welcome that answers with what the test gives it, and records what it was asked. */
+    private static final class Fake implements Welcome {
         final boolean local;
         final @Nullable String fails;
-        final ChatService session = new MockChatService();
         final List<String> asked = new CopyOnWriteArrayList<>();
 
         Fake(boolean local, @Nullable String fails) {
@@ -44,20 +39,24 @@ class LoginViewUiTest {
             this.fails = fails;
         }
 
-        @Override public boolean localAvailable() { return local; }
-        @Override public CompletableFuture<ChatService> login(String server, String user, String password) {
-            asked.add(server + " " + user + " " + password);
-            return fails == null ? CompletableFuture.completedFuture(session) : CompletableFuture.failedFuture(new IOException(fails));
+        private CompletableFuture<Started> answer(String what) {
+            asked.add(what);
+            return fails == null ? CompletableFuture.completedFuture(new Started(true)) : CompletableFuture.failedFuture(new IOException(fails));
         }
-        @Override public ChatService useLocal(Consumer<String> progress) throws IOException {
-            asked.add("local");
-            progress.accept("installing");
-            if (fails != null) throw new IOException(fails);
-            return session;
-        }
-    }
 
-    private final List<ChatService> signedIn = new CopyOnWriteArrayList<>();
+        @Override public boolean signedIn() { return false; }
+        @Override public boolean localAvailable() { return local; }
+        @Override public CompletableFuture<Started> login(String server, String user, String password) {
+            return answer(server + " " + user + " " + password);
+        }
+        @Override public CompletableFuture<Started> useLocal(Consumer<String> progress) {
+            progress.accept("installing");
+            return answer("local");
+        }
+        @Override public CompletableFuture<Started> demo() { return answer("demo"); }
+        @Override public void onSignedIn(@Nullable Runnable l) { /* the window that shows the chats hears it */ }
+        @Override public void onSignedOut(@Nullable Runnable l) { /* nor this */ }
+    }
 
     @BeforeAll
     static void toolkit() throws InterruptedException {
@@ -71,9 +70,9 @@ class LoginViewUiTest {
         Platform.setImplicitExit(false);
     }
 
-    private LoginView open(SignIn signIn) throws InterruptedException {
+    private LoginView open(Welcome welcome) throws InterruptedException {
         return FxWait.fx(() -> {
-            LoginView v = new LoginView(signIn, signedIn::add, () -> { }, u -> { });
+            LoginView v = new LoginView(welcome, u -> { });
             Stage s = new Stage();
             s.setOpacity(0);
             s.setScene(new Scene(v, 700, 800));
@@ -91,9 +90,16 @@ class LoginViewUiTest {
         Fake fake = new Fake(true, null);
         LoginView v = open(fake);
         FxWait.onFx(() -> button(v, I18n.t("login.useLocal")).orElseThrow().fire());
-        FxWait.until("signed in", () -> signedIn.size() == 1);
-        assertSame(fake.session, signedIn.getFirst());
-        assertEquals(List.of("local"), fake.asked);
+        FxWait.until("asked the core", () -> fake.asked.equals(List.of("local")));
+        FxWait.onFx(() -> v.getScene().getWindow().hide());
+    }
+
+    @Test
+    void theDemoIsTheCoresToo() throws InterruptedException {
+        Fake fake = new Fake(false, null);
+        LoginView v = open(fake);
+        FxWait.onFx(() -> button(v, I18n.t("login.tryDemo")).orElseThrow().fire());
+        FxWait.until("asked the core", () -> fake.asked.equals(List.of("demo")));
         FxWait.onFx(() -> v.getScene().getWindow().hide());
     }
 
@@ -119,7 +125,6 @@ class LoginViewUiTest {
         FxWait.until("the error shown", error::isVisible);
         assertTrue(FxWait.fx(error::getText).contains("wrong password"), FxWait.fx(error::getText));
         assertEquals(List.of("https://matrix.example ana secret"), fake.asked);
-        assertFalse(signedIn.stream().findAny().isPresent());
         FxWait.onFx(() -> v.getScene().getWindow().hide());
     }
 }

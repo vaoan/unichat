@@ -55,6 +55,11 @@ public final class UnichatApp extends Application {
     private @Nullable RemoteCore remote;
     /** The session as the core runs it; null on the login screen. */
     private @Nullable Session session;
+    /** Signing in when the core runs here: the one way, as a core alone signs in ({@link CoreMain}). */
+    private final CoreWelcome ownWelcome = new CoreWelcome(svc -> {
+        if (Platform.isFxApplicationThread()) showMain(svc);
+        else Platform.runLater(() -> showMain(svc));
+    });
     /** The page in the browser asked for with --web-front, while a session runs. */
     private app.unichat.wire.@Nullable WireServer webFront;
 
@@ -142,9 +147,18 @@ public final class UnichatApp extends Application {
             Settings.get().flush(); // last: stopping may still change a setting
         }, "preferences-shutdown"));
         LogFiles.scheduleCleanup();
-        ChatService restored = remote != null ? remote.chat() : SessionCore.restore();
-        if (restored != null) showMain(restored);
-        else showLogin();
+        RemoteCore r = remote; // NOPMD: CloseResource, the window's link to its core, closed when the window ends
+        if (r != null) {
+            // A core elsewhere signs in and out by itself (from this window, another one, or none): this one follows.
+            r.welcome().onSignedIn(() -> Platform.runLater(() -> showMain(r.chat())));
+            r.welcome().onSignedOut(() -> Platform.runLater(this::showLogin));
+            if (r.welcome().signedIn()) showMain(r.chat());
+            else showLogin();
+        } else {
+            ChatService restored = SessionCore.restore();
+            if (restored != null) { var _ = ownWelcome.began(restored); } // shows the chats, on this thread
+            else showLogin();
+        }
         if (System.getProperty("unichat.snapshot") != null) {
             // Diagnostics run: invisible and behind other windows so it never takes the user's keyboard.
             stage.setOpacity(0);
@@ -182,10 +196,8 @@ public final class UnichatApp extends Application {
         if (a != null) a.stop();
         alerts = null;
         window.clear();
-        scene.setRoot(new LoginView(new SignInFlow(), this::showMain, () -> {
-            Settings.get().setBackend("demo");
-            showMain(SessionCore.demo());
-        }, Browser::open));
+        RemoteCore r = remote; // NOPMD: CloseResource, the window's link to its core, closed when the window ends
+        scene.setRoot(new LoginView(r != null ? r.welcome() : ownWelcome, Browser::open));
         Theme.applyAll();
     }
 
@@ -234,7 +246,10 @@ public final class UnichatApp extends Application {
         webFront = null;
         // Off the UI thread: what's waiting goes first (seconds at most), then the session ends.
         var _ = java.util.concurrent.CompletableFuture.runAsync(() -> sendWhatsWaiting(svc)).thenCompose(v -> ending.logout())
-                .whenComplete((v, err) -> Platform.runLater(remote == null ? this::showLogin : this::quit)); // a window alone signs in nobody
+                .whenComplete((v, err) -> Platform.runLater(() -> {
+                    if (remote == null) ownWelcome.ended(); // a core elsewhere says so itself (onSignedOut)
+                    showLogin();
+                }));
     }
 
     /**

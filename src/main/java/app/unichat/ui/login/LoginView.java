@@ -2,8 +2,7 @@ package app.unichat.ui.login;
 
 import app.unichat.ui.Icons;
 import app.unichat.ui.Nodes;
-import app.unichat.service.ChatService;
-import app.unichat.service.SignIn;
+import app.unichat.api.Welcome;
 import app.unichat.support.I18n;
 import javafx.application.Platform;
 import javafx.geometry.Pos;
@@ -20,7 +19,8 @@ import java.util.function.Consumer;
 
 /** First screen: sign in to a Matrix homeserver (with bridges) or open the offline demo. */
 public final class LoginView extends StackPane {
-    public LoginView(SignIn signIn, Consumer<ChatService> onLoggedIn, Runnable onDemo, Consumer<String> openLink) {
+    /** Signs in through the core's {@code welcome}; whoever shows the chats hears the sign-in from it, not from here. */
+    public LoginView(Welcome welcome, Consumer<String> openLink) {
         getStyleClass().add("login-root");
 
         javafx.scene.Node logo = Icons.logo(84);
@@ -58,17 +58,16 @@ public final class LoginView extends StackPane {
             login.setDisable(true);
             spin.setVisible(true);
             Nodes.show(error, false);
-            var _ = signIn.login(server.getText().trim(), user.getText().trim(), pass.getText())
-                    .whenComplete((svc, err) -> Platform.runLater(() -> {
+            var _ = welcome.login(server.getText().trim(), user.getText().trim(), pass.getText())
+                    .whenComplete((started, err) -> Platform.runLater(() -> {
                         login.setDisable(false);
                         spin.setVisible(false);
                         if (err != null) showError(error, LoginTexts.rootMessage(err));
-                        else onLoggedIn.accept(svc);
                     }));
         });
 
         // Recommended path: Unichat installs and runs its own server on this computer (no Docker, no passwords).
-        boolean local = signIn.localAvailable();
+        boolean local = welcome.localAvailable();
         Button useLocal = new Button(I18n.t("login.useLocal"));
         useLocal.getStyleClass().add("primary-button");
         useLocal.setMaxWidth(Double.MAX_VALUE);
@@ -76,13 +75,13 @@ public final class LoginView extends StackPane {
         localStatus.getStyleClass().add("login-subtitle");
         localStatus.setWrapText(true);
         if (local) { // without it the button isn't shown
-            useLocal.setOnAction(e -> startLocalServer(signIn, useLocal, login, localStatus, error, onLoggedIn));
+            useLocal.setOnAction(e -> startLocalServer(welcome, useLocal, login, localStatus, error));
             login.getStyleClass().setAll("button", "secondary-button");
             login.setDefaultButton(false);
             useLocal.setDefaultButton(true);
         }
 
-        Button demo = demoButton(onDemo);
+        Button demo = demoButton(welcome, error);
         Hyperlink help = helpLink(openLink);
 
         StackPane loginRow = new StackPane(login, spin);
@@ -96,31 +95,29 @@ public final class LoginView extends StackPane {
         getChildren().add(card);
     }
 
-    private static void startLocalServer(SignIn signIn, Button useLocal, Button login, Label localStatus, Label error,
-                                         Consumer<ChatService> onLoggedIn) {
+    private static void startLocalServer(Welcome welcome, Button useLocal, Button login, Label localStatus, Label error) {
         useLocal.setDisable(true);
         login.setDisable(true);
         Nodes.show(error, false);
-        Thread.ofVirtual().name("local-server-setup").start(() -> {
-            try {
-                ChatService svc = signIn.useLocal(msg -> Platform.runLater(() -> localStatus.setText(msg)));
-                Platform.runLater(() -> onLoggedIn.accept(svc));
-            } catch (Exception ex) {
-                Platform.runLater(() -> {
+        var _ = welcome.useLocal(msg -> Platform.runLater(() -> localStatus.setText(msg)))
+                .whenComplete((started, err) -> Platform.runLater(() -> {
+                    if (err == null) return; // whoever shows the chats heard the sign-in
                     useLocal.setDisable(false);
                     login.setDisable(false);
                     localStatus.setText("");
-                    showError(error, LoginTexts.rootMessage(ex));
-                });
-            }
-        });
+                    showError(error, LoginTexts.rootMessage(err));
+                }));
     }
 
-    private static Button demoButton(Runnable onDemo) {
+    private static Button demoButton(Welcome welcome, Label error) {
         Button demo = new Button(I18n.t("login.tryDemo"));
         demo.getStyleClass().add("secondary-button");
         demo.setMaxWidth(Double.MAX_VALUE);
-        demo.setOnAction(e -> onDemo.run());
+        demo.setOnAction(e -> {
+            var _ = welcome.demo().whenComplete((started, err) -> {
+                if (err != null) Platform.runLater(() -> showError(error, LoginTexts.rootMessage(err)));
+            });
+        });
         return demo;
     }
 
