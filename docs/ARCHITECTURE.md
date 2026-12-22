@@ -68,6 +68,13 @@ shows the sign-in or the chats as the core's `welcome` says, and follows it sign
 core running; signing out leaves the core waiting for the next sign-in. The whole UI suite runs this
 way with `-Pover-the-wire`; `CoreProcessTest` and `TwoProgramsUiTest` start the real processes.
 
+Opened the plain way, Unichat is these two programs (`CoreStart`): the launcher starts the core, waits for its link,
+and goes on as its window. The core alone is the whole Unichat: it receives, notices (`service/Notices`, to the system
+through `desk` or to the window that had the focus last), counts, speaks, keeps the tray and opens the window when asked
+(`service/JavaWindowOpener`). Closing the window ends its program; each window's place, drafts and scroll are the
+core's (`service/WindowStates`), so the next window finds them (`NoWindowAtAllTest`). Snapshots and tests run one
+program (`-Dunichat.oneProgram=true`).
+
 Many windows, one contract: `docs/PROTOCOL.md` is what any window needs (the endpoints, the handshake: a one-time code
 traded at `/session`, the contract's major in every request, each window's id; files as handles; callbacks and their
 release; each window's place and every draft kept in the core). `contract.json` and `web/contract.js` are generated

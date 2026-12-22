@@ -56,7 +56,11 @@ para montarlo con Docker en un comando ([docs/BRIDGES.md](docs/BRIDGES.md)).
 ¿Solo quieres verla? En la pantalla de inicio pulsa **Probar el modo demo**: datos de ejemplo en
 memoria, con mensajes entrantes, "escribiendo…" y confirmaciones de lectura simulados.
 
-El núcleo de Unichat también puede correr solo, sin ninguna ventana (`--core`), y usarse desde tu navegador:
+Unichat corre como dos programas: el núcleo, que recibe, avisa, cuenta los no leídos y mantiene el ícono de la
+bandeja, y la ventana. Cerrar la ventana termina solo la ventana; abrir Unichat otra vez (la bandeja, un aviso, la app)
+la trae de vuelta donde la dejaste, con tus borradores.
+
+El núcleo también puede usarse desde tu navegador:
 `--core --web-front` abre la ventana web, que inicia sesión, lista tus chats, los abre y envía texto con el mismo
 núcleo. Va camino de hacer todo lo que hace la ventana de escritorio (lo que le falta, y cuándo llega:
 [docs/WEB-PARITY.md](docs/WEB-PARITY.md)). Cualquier otra ventana puede hablar con el núcleo de la misma forma
@@ -148,7 +152,7 @@ núcleo. Va camino de hacer todo lo que hace la ventana de escritorio (lo que le
   varias cuentas de cada red (p. ej. WhatsApp personal y de trabajo), con alias, etiqueta en cada chat, filtro
   por cuenta y desconexión individual.
 - **⌘K / Ctrl+K**: saltar a cualquier chat o ejecutar comandos.
-- Notificaciones de escritorio y contador en la bandeja del sistema / dock; se queda en segundo plano al cerrar.
+- Notificaciones de escritorio y contador en la bandeja del sistema / barra de menús; el núcleo se queda en segundo plano al cerrar la ventana.
 - Ajustes: tema claro/oscuro/sistema, color de acento, tamaño de letra, lista compacta,
   notificaciones, privacidad (confirmaciones de lectura, "escribiendo"), atajos.
 

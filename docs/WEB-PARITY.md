@@ -122,13 +122,13 @@ What phase 1 already shows beyond these rows: the chats listed in the core's ord
 | Signing in | Cookie networks (Instagram, Messenger, X, LinkedIn, Google Messages): sessions found, in-app web login, paste, | — | 7 |
 | Signing in | Discord: discord.com inside the app; the token goes as a bot command. | — | 7 |
 | Signing in | Telegram: your own API keys first. | — | 7 |
-| Notices, tray, desktop | A notice per message: | — | 1b |
-| Notices, tray, desktop | Reminders: a notice, and speech. | — | 1b |
-| Notices, tray, desktop | The unread count in the title and the tray. | — | 1b |
-| Notices, tray, desktop | A session ended elsewhere logs out. | — | 1b |
-| Notices, tray, desktop | The tray menu: show or hide, mute notices, quit. | — | 1b |
-| Notices, tray, desktop | A notice's click opens its chat; reading a chat clears its notices. | — | 1b |
-| Notices, tray, desktop | Download and cloud progress ring; downloads done or failed; shared sign-ins; core lost. | — | 1b |
+| Notices, tray, desktop | A notice per message: | WebShellUiTest.aNoticeFromTheCoreIsShown | 1b |
+| Notices, tray, desktop | Reminders: a notice, and speech. | NoticesTest.aReminderIsShownAndSpoken | 1b |
+| Notices, tray, desktop | The unread count in the title and the tray. | WebShellUiTest.theTitleCarriesTheCoresCount | 1b |
+| Notices, tray, desktop | A session ended elsewhere logs out. | NoticesTest.aLoggedOutSessionIsSignedOut | 1b |
+| Notices, tray, desktop | The tray menu: show or hide, mute notices, quit. | TrayTest.theTrayHearsNoticesTurnedOnOrOffUntilItGoes | 1b |
+| Notices, tray, desktop | A notice's click opens its chat; reading a chat clears its notices. | NoticesTest.readingAChatClearsItsNotices | 1b |
+| Notices, tray, desktop | Download and cloud progress ring; downloads done or failed; shared sign-ins; core lost. | TrayTest.whatASessionTellsTheComputerReachesTheTray | 1b |
 | Keys | **Window**: | — | 8 |
 | Keys | **Timeline**: R reply, T transcribe, E edit, P play, ⌘C copy, Enter, Space or the menu key for the menu, Esc to the | — | 8 |
 | Keys | **Composer**: Enter and ⇧Enter, ↑ edits, ⇧↑/↓ and ⇧⌘↑/↓ select lines, Esc, ⌘B/U/⇧X. | — | 8 |

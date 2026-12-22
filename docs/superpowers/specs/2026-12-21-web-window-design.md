@@ -289,6 +289,8 @@ These stay with the Java window and the macOS menu-bar helper. The web window sh
 - `WebFrontUiTest` moves to Chrome too.
 
 ### 10. No window at all (the person's ask, 2026-12-21)
+**Built** in phase 1b (`docs/superpowers/plans/2026-12-22-web-window-phase-1b-no-window.md`; proof:
+`NoWindowAtAllTest.theCoreAloneIsUnichat`).
 - Closing the last window can end its process entirely (the Java window included): the core alone goes on as the
   whole Unichat. It receives, notifies, counts unread, speaks, keeps the tray or menu bar icon, syncs and saves.
 - Opening a window again (the tray, the Dock, a notification, launching the app) starts one that finds everything as

@@ -56,7 +56,11 @@ to set one up with Docker in one command ([docs/BRIDGES.md](docs/BRIDGES.md)).
 Just want to see it? On the start screen click **Try demo mode**: sample data in
 memory, with simulated incoming messages, "typing…" and read receipts.
 
-Unichat's core can also run on its own, with no window (`--core`), and be used from your browser: `--core --web-front`
+Unichat runs as two programs: the core, which receives, notifies, counts unread and keeps the tray icon, and the
+window. Closing the window ends only the window; opening Unichat again (the tray, a notification, the app) brings it
+back where you left it, with your drafts.
+
+The core can also be used from your browser: `--core --web-front`
 opens the web window, which signs in, lists your chats, opens them and sends text through the same core. It is
 growing to do everything the desktop window does (what it lacks, and when it comes: [docs/WEB-PARITY.md](docs/WEB-PARITY.md)).
 Any other window can speak to the core the same way ([docs/PROTOCOL.md](docs/PROTOCOL.md)).
@@ -145,7 +149,7 @@ Any other window can speak to the core the same way ([docs/PROTOCOL.md](docs/PRO
   several accounts of each network (e.g. personal and work WhatsApp), with an alias, a tag on each chat, a filter
   by account and disconnecting each one separately.
 - **⌘K / Ctrl+K**: jump to any chat or run commands.
-- Desktop notifications and a counter in the system tray / Dock; it stays in the background when closed.
+- Desktop notifications and a counter in the system tray / menu bar; the core stays in the background when the window is closed.
 - Settings: light/dark/system theme, accent color, font size, compact list,
   notifications, privacy (read receipts, "typing"), shortcuts.
 
