@@ -131,6 +131,8 @@ public final class WireServer implements AutoCloseable {
     private final java.util.IdentityHashMap<Object, String> handles = new java.util.IdentityHashMap<>(); // NOPMD: LooseCoupling, Error Prone wants the identity map typed as one
     private final WindowCallbacks callbacks = new WindowCallbacks();
     private final List<Listener> listeners = new CopyOnWriteArrayList<>();
+    /** Told each window that went, however it went. */
+    private volatile java.util.function.Consumer<String> whenGone = w -> { };
     private final Map<String, Instant> codes = new ConcurrentHashMap<>();
     /** How long a tab can wait before a reload and still come back without a new address. */
     static final Duration AGAIN = Duration.ofHours(12);
@@ -443,7 +445,7 @@ public final class WireServer implements AutoCloseable {
             // A reload (a tab keeps its id) opens its events before the core notices the old page went, on its next
             // write: the old page's streams end now, and what it registered is let go before the new page registers.
             for (Listener old : before) end(old);
-            callbacks.gone(window);
+            gone(window);
         }
         try (x; OutputStream out = x.getResponseBody()) {
             out.write(": ready\n\n".getBytes(StandardCharsets.UTF_8));
@@ -458,10 +460,30 @@ public final class WireServer implements AutoCloseable {
         } finally {
             listeners.remove(me);
             if (listeners.stream().noneMatch(l -> l.window().equals(window))) {
-                callbacks.gone(window);
+                gone(window);
                 files.gone(window);
             }
         }
+    }
+
+    /** {@code window} went: what it registered is undone, and the core hears it. */
+    private void gone(String window) {
+        callbacks.gone(window);
+        try {
+            whenGone.accept(window);
+        } catch (RuntimeException e) {
+            System.err.println("A window's going wasn't heard: " + e);
+        }
+    }
+
+    /** Whether {@code window}'s events are open: it is there. */
+    public boolean listens(String window) {
+        return listeners.stream().anyMatch(l -> l.window().equals(window));
+    }
+
+    /** Tells {@code l} each window that goes (its events ended: closed, killed, reloaded). */
+    public void onGone(java.util.function.Consumer<String> l) {
+        whenGone = l;
     }
 
     private static final byte[] PING = ": ping\n\n".getBytes(StandardCharsets.UTF_8);

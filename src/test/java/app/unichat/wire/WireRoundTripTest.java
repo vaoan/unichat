@@ -361,6 +361,27 @@ class WireRoundTripTest {
         }
     }
 
+    /** The core knows which windows are there, and hears each one go, however it goes (closed, killed). */
+    @Test
+    void aWindowIsThereWhileItsEventsAreOpenAndItsGoingIsTold() throws Exception {
+        java.net.http.HttpClient http = java.net.http.HttpClient.newHttpClient(); // NOPMD: CloseResource, shutdownNow in finally: close() waits for open streams
+        // A window gone is noticed by writing to it: a quick ping notices it soon.
+        try (WireServer s = WireServer.start(Map.of("shop", new WireServer.Role(Shop.class, real)), 0,
+                new WireServer.Limits(1 << 20, 1000, java.time.Duration.ofMinutes(1), 10, java.time.Duration.ofMillis(20)))) {
+            CompletableFuture<String> gone = new CompletableFuture<>();
+            s.onGone(gone::complete);
+            assertFalse(s.listens("win"));
+            var stream = events(http, s, "win");
+            assertTrue(s.listens("win"));
+            assertFalse(s.listens("other"));
+            stream.body().close(); // the window's program ended
+            assertEquals("win", gone.get());
+            assertFalse(s.listens("win"));
+        } finally {
+            http.shutdownNow();
+        }
+    }
+
     private static java.net.http.HttpResponse<java.io.InputStream> events(java.net.http.HttpClient http, WireServer s, String window)
             throws IOException, InterruptedException {
         var r = http.send(java.net.http.HttpRequest.newBuilder(java.net.URI.create(s.address() + "events?window=" + window

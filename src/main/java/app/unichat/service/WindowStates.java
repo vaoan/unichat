@@ -42,6 +42,7 @@ public final class WindowStates {
     private final Map<String, Boolean> notifies = new HashMap<>();
     private final Map<String, Consumer<Notice>> noticeListeners = new HashMap<>();
     private final Map<String, Consumer<Integer>> countListeners = new HashMap<>();
+    private final Map<String, Consumer<String>> bringListeners = new HashMap<>();
     /** The windows that have the focus now (each says so; a computer gives it to one, a test may give it to two). */
     private final Set<String> focusedNow = new HashSet<>();
     private @Nullable String focusedLast;
@@ -100,6 +101,7 @@ public final class WindowStates {
         notifies.remove(window);
         noticeListeners.remove(window);
         countListeners.remove(window);
+        bringListeners.remove(window);
         focusedNow.remove(window);
         if (window.equals(focusedLast)) focusedLast = null;
     }
@@ -139,6 +141,17 @@ public final class WindowStates {
         }
         if (l == null) return false;
         l.accept(n);
+        return true;
+    }
+
+    /** Asks {@code window} to come forward at {@code chatId} ("" for where it is); false when it doesn't listen. */
+    public boolean tellBring(String window, String chatId) {
+        Consumer<String> l;
+        synchronized (this) {
+            l = bringListeners.get(window);
+        }
+        if (l == null) return false;
+        l.accept(chatId);
         return true;
     }
 
@@ -261,6 +274,14 @@ public final class WindowStates {
             synchronized (WindowStates.this) {
                 if (listener == null) noticeListeners.remove(window);
                 else noticeListeners.put(window, listener);
+            }
+        }
+
+        @Override
+        public void onBring(@Nullable Consumer<String> listener) {
+            synchronized (WindowStates.this) {
+                if (listener == null) bringListeners.remove(window);
+                else bringListeners.put(window, listener);
             }
         }
 

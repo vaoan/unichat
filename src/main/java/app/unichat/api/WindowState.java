@@ -59,4 +59,7 @@ public interface WindowState {
 
     /** Hears the unread count every window shows: as it is now, then each time it changes; null stops. */
     void onCount(@Nullable Consumer<Integer> listener);
+
+    /** Hears the core asking this window to come forward, at a chat ("" for where it is); null stops. */
+    void onBring(@Nullable Consumer<String> listener);
 }

@@ -7,6 +7,7 @@ import app.unichat.api.WindowState;
 import app.unichat.model.Chat;
 import app.unichat.model.ConnectionState;
 import app.unichat.model.Message;
+import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
@@ -36,6 +37,11 @@ class NoticesTest {
         windows = new WindowStates(dir.resolve("windows.json"));
         notices = new Notices(svc, windows, system, prefs);
         notices.start(() -> { });
+    }
+
+    @AfterEach
+    void written() {
+        windows.flush(); // its writer works in the test's folder
     }
 
     private Chat aChat() {
