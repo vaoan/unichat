@@ -62,11 +62,20 @@ final class CoreMain {
         private final WireServer server;
         private final CoreWelcome welcome;
         private final java.util.List<String> sessionRoles = new java.util.ArrayList<>();
+        private final app.unichat.api.SystemNotices system;
         private @org.jspecify.annotations.Nullable SessionCore session;
+        private app.unichat.service.@org.jspecify.annotations.Nullable Notices notices;
 
         Running(@org.jspecify.annotations.Nullable ChatService restored) throws IOException {
+            this(restored, app.unichat.api.SystemNotices.NONE);
+        }
+
+        /** {@code system}: the computer's side of what the session tells, with or without a window. */
+        Running(@org.jspecify.annotations.Nullable ChatService restored, app.unichat.api.SystemNotices system) throws IOException {
+            this.system = system;
             welcome = new CoreWelcome(this::signedIn);
             server = WireServer.start(CoreRoles.always(welcome, welcome::forWindow));
+            server.onGone(app.unichat.service.WindowStates.shared()::gone); // a window killed has no focus nor notices left
             WebFront.serve(server); // the web window, whoever opens it
             if (restored != null) { var _ = welcome.began(restored); }
         }
@@ -76,6 +85,10 @@ final class CoreMain {
         private synchronized void signedIn(ChatService svc) {
             SessionCore s = SessionCore.start(svc);
             session = s;
+            app.unichat.service.Notices n = new app.unichat.service.Notices(svc, app.unichat.service.WindowStates.shared(), system,
+                    app.unichat.api.Core.preferences());
+            notices = n;
+            n.start(() -> { var _ = s.logout(); }); // revoked elsewhere: signed out here too
             // Signed out from a window: its roles go, and the core waits for the next sign-in.
             s.afterLogout(this::signedOut);
             for (java.util.Map.Entry<String, WireServer.Role> r : CoreRoles.window(svc, s).entrySet()) {
@@ -88,6 +101,9 @@ final class CoreMain {
         private void signedOut() {
             synchronized (this) {
                 session = null;
+                app.unichat.service.Notices n = notices;
+                notices = null;
+                if (n != null) n.stop();
                 for (String name : sessionRoles) server.withdraw(name);
                 sessionRoles.clear();
             }
@@ -98,10 +114,14 @@ final class CoreMain {
         public void close() {
             server.close();
             SessionCore s;
+            app.unichat.service.Notices n;
             synchronized (this) {
                 s = session;
                 session = null;
+                n = notices;
+                notices = null;
             }
+            if (n != null) n.stop();
             if (s != null) s.stop();
         }
     }

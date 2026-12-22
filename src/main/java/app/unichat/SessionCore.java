@@ -107,10 +107,17 @@ public final class SessionCore implements Session {
 
     @Override public void onShown(@Nullable Shown s) { shown = s == null ? NOBODY : s; }
 
+    /** The sign-out on its way: asked again meanwhile (the "signed out" it tells makes listeners ask), it is this one. */
+    private @Nullable CompletableFuture<Void> loggingOut;
+
     @Override
-    public CompletableFuture<Void> logout() {
+    public synchronized CompletableFuture<Void> logout() {
+        CompletableFuture<Void> going = loggingOut;
+        if (going != null) return going;
+        CompletableFuture<Void> started = new CompletableFuture<>();
+        loggingOut = started;
         stopCloud();
-        return svc.logout().handle((v, err) -> {
+        var _ = svc.logout().<@Nullable Void>handle((v, err) -> {
             if (err != null) System.err.println("Signing out: " + err);
             svc.stop();
             Settings.get().clearSession();
@@ -122,7 +129,11 @@ public final class SessionCore implements Session {
             }
             thenAfter(local == null ? null : local::stop, afterLogout);
             return null;
+        }).whenComplete((v, err) -> {
+            if (err != null) started.completeExceptionally(err);
+            else started.complete(null);
         });
+        return started;
     }
 
     @Override

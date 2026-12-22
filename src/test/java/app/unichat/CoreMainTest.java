@@ -26,6 +26,33 @@ class CoreMainTest {
         Settings.get().clearSession(); // the demo signed in here is no later test's session
     }
 
+    /** With no window at all, a message is still noticed and counted: the core is the whole Unichat. */
+    @Test
+    void aMessageWithNoWindowIsNoticedAndCounted() throws Exception {
+        app.unichat.service.ScriptedChatService svc = new app.unichat.service.ScriptedChatService();
+        Told system = new Told();
+        try (CoreMain.Running _ = new CoreMain.Running(svc, system)) {
+            app.unichat.model.Chat chat = svc.chats().stream().filter(c -> !c.archived() && !c.muted() && !c.space()
+                    && !c.bridgeBot() && !c.lowPriority() && !c.isUnread()).findFirst().orElseThrow();
+            int before = system.counts.take();
+            svc.receive(chat.id(), "hola");
+            app.unichat.api.Notice n = system.shown.take();
+            assertEquals(chat.id(), n.chatId());
+            assertEquals(app.unichat.api.Notice.Kind.MESSAGE, n.kind());
+            assertEquals(before + 1, system.counts.take(), "the count follows");
+        }
+    }
+
+    /** What the core told the computer. */
+    static final class Told implements app.unichat.api.SystemNotices {
+        final java.util.concurrent.BlockingQueue<app.unichat.api.Notice> shown = new java.util.concurrent.LinkedBlockingQueue<>();
+        final java.util.concurrent.BlockingQueue<Integer> counts = new java.util.concurrent.LinkedBlockingQueue<>();
+
+        @Override public void show(app.unichat.api.Notice n) { shown.add(n); }
+        @Override public void count(int unread) { counts.add(unread); }
+        @Override public void say(String text) { /* not heard here */ }
+    }
+
     @Test
     void withNoSessionTheCoreWaitsForASignIn() throws Exception {
         try (CoreMain.Running core = new CoreMain.Running(null);

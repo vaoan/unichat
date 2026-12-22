@@ -27,6 +27,25 @@ class SessionCoreTest {
         assertNull(Settings.get().backend(), "nothing is restored on the next start");
     }
 
+    /** Signing out tells "signed out" to whoever listens, and one of them may ask to sign out again: it is the same one. */
+    @Test
+    void aLogoutAskedAgainOnItsWayIsTheSameOne() throws Exception {
+        Settings.get().setBackend("demo");
+        MockChatService svc = new MockChatService();
+        SessionCore core = SessionCore.start(svc);
+        java.util.concurrent.atomic.AtomicInteger after = new java.util.concurrent.atomic.AtomicInteger();
+        core.afterLogout(after::incrementAndGet);
+        java.util.List<CompletableFuture<Void>> again = new java.util.concurrent.CopyOnWriteArrayList<>();
+        svc.addListener(new app.unichat.service.ChatService.Listener() {
+            @Override public void connectionChanged(app.unichat.model.ConnectionState s) {
+                if (s == app.unichat.model.ConnectionState.LOGGED_OUT) again.add(core.logout());
+            }
+        });
+        core.logout().get();
+        for (var f : again) f.get();
+        assertEquals(1, after.get(), "signed out once");
+    }
+
     /** What the chats save is told to whoever watches, and to the last one only. */
     @Test
     void whatTheChatsSaveIsToldToTheWindowWatching() throws Exception {
