@@ -116,4 +116,26 @@ class ShutdownTest {
             settings.flush();
         }
     }
+
+    /** What the window told its place last (a draft typed as it quit) is on disk before the end: both are written on daemon threads. */
+    @Test
+    void theWindowsPlaceIsOnDiskBeforeTheEnd() throws Exception {
+        app.unichat.service.WindowStates states = app.unichat.service.WindowStates.shared();
+        app.unichat.ui.KeptPlace kept = new app.unichat.ui.KeptPlace(states.of("shutdown-test"));
+        String value = UUID.randomUUID().toString();
+        CompletableFuture<String> onDiskAtTheEnd = new CompletableFuture<>();
+        try {
+            var _ = Shutdown.stopThenEnd(List.of(() -> kept.setDraft("!shutdown-test", value)), () -> {
+                try {
+                    onDiskAtTheEnd.complete(Files.readString(Settings.get().dir().resolve("windows.json")));
+                } catch (IOException e) {
+                    onDiskAtTheEnd.completeExceptionally(e);
+                }
+            });
+            assertTrue(onDiskAtTheEnd.get().contains(value));
+        } finally {
+            states.of("shutdown-test").setDraft("!shutdown-test", "");
+            states.flush();
+        }
+    }
 }

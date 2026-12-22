@@ -303,4 +303,30 @@ final class TimelineScroll {
         list.getSelectionModel().select(i);
         list.scrollTo(Math.max(0, i - 2));
     }
+
+    /**
+     * The message drawn first in the list (its top in view), "" at the newest (following it), or null when that can't be
+     * told: nothing drawn yet (a chat opened before its first layout).
+     */
+    @Nullable String topShown() {
+        if (pinnedBottom) return "";
+        if (!(list.lookup(".virtual-flow") instanceof VirtualFlow<?> flow)) return null;
+        IndexedCell<?> first = flow.getFirstVisibleCell();
+        IndexedCell<?> last = flow.getLastVisibleCell();
+        if (first == null || last == null) return null;
+        for (int i = first.getIndex(); i <= last.getIndex(); i++) {
+            IndexedCell<?> c = flow.getVisibleCell(i);
+            if (c != null && c.getItem() instanceof ThreadRows.MessageRow mr && top(c, flow) >= -0.5) return mr.message().id();
+        }
+        return null;
+    }
+
+    /** {@code id}'s message first in the list, as the person left it; nothing when it isn't loaded. */
+    void showAtTop(String id) {
+        int i = indexOf(id);
+        if (i < 0) return;
+        unpin(); // or the next layout brings the list straight back down; where it lands is held
+        moved = true;
+        list.scrollTo(i);
+    }
 }

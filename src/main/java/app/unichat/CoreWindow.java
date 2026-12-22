@@ -41,7 +41,7 @@ final class CoreWindow {
             CoreLink.forget(coreDir); // left by a core that died: its port may be anyone's now
             throw new IOException("No Unichat core is running for " + coreDir);
         }
-        return RemoteCore.use(CoreLink.connect(coreDir));
+        return RemoteCore.use(CoreLink.connect(coreDir, app.unichat.service.JavaWindowOpener.ID)); // its place is kept under it
     }
 
     /** Whether a core alone runs on {@code dir}: its link there, and the folder's lock held (a core that died holds none). */

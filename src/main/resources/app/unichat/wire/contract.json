@@ -3578,6 +3578,29 @@
           "$ref" : "#/$defs/WindowState.Place"
         }
       } ],
+      "scrolled" : [ {
+        "params" : [ {
+          "type" : "string",
+          "x-name" : "chatId"
+        } ],
+        "types" : [ "java.lang.String" ],
+        "result" : {
+          "type" : "string"
+        }
+      } ],
+      "scrolledTo" : [ {
+        "params" : [ {
+          "type" : "string",
+          "x-name" : "chatId"
+        }, {
+          "type" : "string",
+          "x-name" : "messageId"
+        } ],
+        "types" : [ "java.lang.String", "java.lang.String" ],
+        "result" : {
+          "type" : "null"
+        }
+      } ],
       "search" : [ {
         "params" : [ {
           "type" : "string",

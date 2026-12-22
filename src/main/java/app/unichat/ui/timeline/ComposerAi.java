@@ -23,7 +23,6 @@ import javafx.scene.layout.Pane;
 import org.jspecify.annotations.Nullable;
 
 import java.util.List;
-import java.util.Map;
 import java.util.function.Consumer;
 import java.util.function.Supplier;
 
@@ -51,8 +50,8 @@ final class ComposerAi {
 
     private final ChatService svc;
     private final TextArea input;
-    /** The box's drafts per chat: an answer for a chat left meanwhile goes there. */
-    private final Map<String, String> drafts;
+    /** The box's drafts per chat, the core's: an answer for a chat left meanwhile goes there. */
+    private final app.unichat.ui.KeptPlace drafts;
     private final Consumer<String> onError;
     private final Box box;
     /** The AI's draft in each chat, to compare with what's sent. */
@@ -64,7 +63,7 @@ final class ComposerAi {
     /** Holding a key repeats it, and each press after the first would cancel. */
     private @Nullable KeyCode aiKeyHeld;
 
-    ComposerAi(ChatService svc, TextArea input, Map<String, String> drafts, Consumer<String> onError, Box box) {
+    ComposerAi(ChatService svc, TextArea input, app.unichat.ui.KeptPlace drafts, Consumer<String> onError, Box box) {
         this.svc = svc;
         this.input = input;
         this.drafts = drafts;
@@ -119,8 +118,8 @@ final class ComposerAi {
         String sent = java.util.Objects.requireNonNull(fixing, "a fix answers fixRequest(), which kept the text it sent");
         String corrected = Core.assistant().keepWrapping(sent, result);
         if (!forChat.equals(box.chatId())) {
-            if (sent.equals(drafts.get(forChat))) {
-                drafts.put(forChat, corrected);
+            if (sent.equals(drafts.draft(forChat))) {
+                drafts.setDraft(forChat, corrected);
                 onError.accept(I18n.t("composer.fixedElsewhere"));
             }
         } else if (!input.getText().equals(sent)) {
@@ -184,7 +183,7 @@ final class ComposerAi {
         aiDrafts.drafted(forChat, draft); // what's sent instead teaches how the person writes
         learnAfter(forChat);
         if (!forChat.equals(box.chatId())) {
-            drafts.put(forChat, draft);
+            drafts.setDraft(forChat, draft);
             onError.accept(I18n.t("composer.draftElsewhere"));
             return;
         }

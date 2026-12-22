@@ -144,4 +144,38 @@ class WindowStatesTest {
         a.focus(true);
         assertEquals("a", s.focusedLast());
     }
+
+    /** Where the person was reading each chat is the core's: written to the file, read back, and gone with its chat. */
+    @Test
+    void theScrollIsKept() {
+        WindowStates s = states();
+        assertEquals("", s.of("java").scrolled("!one"), "nothing kept: the bottom");
+        s.of("java").scrolledTo("!one", "$m12");
+        s.of("java").scrolledTo("!two", "$m3");
+        s.of("java").scrolledTo("!two", ""); // back at the bottom
+        s.flush();
+        WindowStates again = states();
+        assertEquals("$m12", again.of("java").scrolled("!one"));
+        assertEquals("", again.of("java").scrolled("!two"));
+        again.chatGone("!one");
+        assertEquals("", again.of("java").scrolled("!one"), "a chat gone takes its place with it");
+    }
+
+    /** Tests build windows on a keeper of their own that never touches a file, nor shares a place with another test. */
+    @Test
+    void inMemoryNeverWrites() throws java.io.IOException {
+        Path file = dir.resolve("windows.json");
+        WindowStates s = WindowStates.inMemory();
+        s.of("test").open("!one");
+        s.of("test").setDraft("!one", "hola");
+        s.of("test").scrolledTo("!one", "$m1");
+        s.flush();
+        assertFalse(java.nio.file.Files.exists(file));
+        assertEquals("hola", s.of("test").draft("!one"));
+        assertEquals("$m1", s.of("test").scrolled("!one"));
+        assertEquals(Place.START, WindowStates.inMemory().of("test").place(), "each its own");
+        try (var files = java.nio.file.Files.list(dir)) {
+            assertEquals(0, files.count(), "nothing written anywhere it could be seen");
+        }
+    }
 }

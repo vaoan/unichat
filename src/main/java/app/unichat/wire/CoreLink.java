@@ -3,6 +3,7 @@ package app.unichat.wire;
 import app.unichat.support.SafeFile;
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
+import org.jspecify.annotations.Nullable;
 
 import java.io.IOException;
 import java.net.URI;
@@ -31,6 +32,11 @@ public final class CoreLink {
 
     /** Connects to the core whose link is in {@code dataDir}; an {@link IOException} when there's none or it doesn't answer. */
     public static WireClient connect(Path dataDir) throws IOException {
+        return connect(dataDir, null);
+    }
+
+    /** {@link #connect(Path)} as the window {@code window} (null: a name of its own). */
+    public static WireClient connect(Path dataDir, @Nullable String window) throws IOException {
         JsonNode link;
         try {
             link = JSON.readTree(Files.readString(dataDir.resolve(FILE), StandardCharsets.UTF_8));
@@ -40,7 +46,7 @@ public final class CoreLink {
         String address = link.path("address").asText("");
         String token = link.path("token").asText("");
         if (address.isEmpty() || token.isEmpty()) throw new IOException("The core's link in " + dataDir + " is not one");
-        return WireClient.connect(URI.create(address), token);
+        return window == null ? WireClient.connect(URI.create(address), token) : WireClient.connect(URI.create(address), token, window);
     }
 
     /** The core ended: its link goes. */

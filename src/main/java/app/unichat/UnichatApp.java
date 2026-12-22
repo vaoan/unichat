@@ -144,6 +144,8 @@ public final class UnichatApp extends Application {
         Runtime.getRuntime().addShutdownHook(new Thread(() -> {
             ChatService svc = service;
             if (svc != null && remote == null) svc.stop(); // a core elsewhere goes on
+            app.unichat.ui.KeptPlace.flush(); // what the window told its place reaches the core, and its disk
+            app.unichat.service.WindowStates.flushShared();
             Settings.get().flush(); // last: stopping may still change a setting
         }, "preferences-shutdown"));
         LogFiles.scheduleCleanup();
@@ -207,8 +209,11 @@ public final class UnichatApp extends Application {
         session = core;
         CloudSync cloud = core.cloud();
         core.onShown(shown(cloud));
+        // Where the window is lives in the core, under the Java window's name: a window built again, or started again, finds it.
+        app.unichat.api.WindowState kept = remote != null ? remote.window()
+                : app.unichat.service.WindowStates.shared().of(app.unichat.service.JavaWindowOpener.ID);
         window.start(() -> {
-            MainView view = new MainView(svc, stage, notifier, this::logout, Browser::open);
+            MainView view = new MainView(svc, stage, notifier, kept, this::logout, Browser::open);
             view.useCloud(cloud);
             return view;
         });

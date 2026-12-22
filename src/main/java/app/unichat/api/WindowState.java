@@ -42,6 +42,15 @@ public interface WindowState {
     /** Keeps {@code text} as {@code chatId}'s draft; "" lets it go. */
     void setDraft(String chatId, String text);
 
+    /**
+     * Keeps where {@code chatId} was being read: the message at the top of what the window showed, "" for its newest (the
+     * bottom, following what arrives).
+     */
+    void scrolledTo(String chatId, String messageId);
+
+    /** Where {@code chatId} was being read: a message's id, or "" for its newest. */
+    String scrolled(String chatId);
+
     /** The window has the focus, or lost it: notices go to the one that had it last, and none for a chat it shows focused. */
     void focus(boolean focused);
 

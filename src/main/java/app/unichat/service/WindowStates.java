@@ -32,12 +32,17 @@ public final class WindowStates {
     private static final ObjectMapper JSON = new ObjectMapper();
     /** How many windows' places are kept: every tab ever opened is a window of its own; the latest ones are kept. */
     static final int PLACES_KEPT = 100;
+    /** How many chats' reading places are kept: the ones read latest. */
+    static final int SCROLLS_KEPT = 1000;
     private static @Nullable WindowStates shared;
 
-    private final Path file;
+    /** Null in memory only ({@link #inMemory}): nothing is read or written. */
+    private final @Nullable Path file;
     /** In the order last used, the oldest first: past {@link #PLACES_KEPT}, the one used longest ago goes. */
     private final Map<String, Place> places = app.unichat.support.BoundedMap.byAge(PLACES_KEPT); // a move puts it back last
     private final Map<String, String> drafts = new LinkedHashMap<>();
+    /** Where each chat was being read (a message's id), by chat; a chat at its newest has none. */
+    private final Map<String, String> scrolls = app.unichat.support.BoundedMap.byAge(SCROLLS_KEPT); // a move puts it back last
     private final Map<String, Consumer<Place>> listeners = new HashMap<>();
     private final Map<String, Boolean> notifies = new HashMap<>();
     private final Map<String, Consumer<Notice>> noticeListeners = new HashMap<>();
@@ -72,7 +77,18 @@ public final class WindowStates {
             System.err.println("Window states not read (" + e.getClass().getSimpleName() + "): starting with none");
             places.clear();
             drafts.clear();
+            scrolls.clear();
         }
+    }
+
+    private WindowStates() {
+        this.file = null;
+        this.writer = new BackgroundWriter("window-states", this, this::save);
+    }
+
+    /** Kept in memory only, never read from nor written to a file: a window of a test's own. */
+    public static WindowStates inMemory() {
+        return new WindowStates();
     }
 
     /** The core's, in its data folder. */
@@ -83,6 +99,15 @@ public final class WindowStates {
             shared = s;
         }
         return s;
+    }
+
+    /** Waits for the core's places to be written, if it ever had any (quitting: the writer's thread doesn't outlive it). */
+    public static void flushShared() {
+        WindowStates s;
+        synchronized (WindowStates.class) {
+            s = shared;
+        }
+        if (s != null) s.flush();
     }
 
     /** {@code window}'s state. */
@@ -113,6 +138,7 @@ public final class WindowStates {
         Map<String, Place> moved = new HashMap<>();
         synchronized (this) {
             drafts.remove(chatId);
+            scrolls.remove(chatId);
             for (Map.Entry<String, Place> e : places.entrySet()) {
                 Place p = e.getValue();
                 if (chatId.equals(p.chatId())) {
@@ -254,6 +280,23 @@ public final class WindowStates {
         }
 
         @Override
+        public void scrolledTo(String chatId, String messageId) {
+            synchronized (WindowStates.this) {
+                if (messageId.equals(scrolls.getOrDefault(chatId, ""))) return;
+                scrolls.remove(chatId); // put back last: the latest read
+                if (!messageId.isEmpty()) scrolls.put(chatId, messageId);
+            }
+            writer.request();
+        }
+
+        @Override
+        public String scrolled(String chatId) {
+            synchronized (WindowStates.this) {
+                return scrolls.getOrDefault(chatId, "");
+            }
+        }
+
+        @Override
         public void focus(boolean focused) {
             synchronized (WindowStates.this) {
                 if (focused) {
@@ -340,9 +383,14 @@ public final class WindowStates {
         root.path("drafts").properties().forEach(e -> {
             if (e.getValue().isTextual() && !e.getValue().asText().isEmpty()) drafts.put(e.getKey(), e.getValue().asText());
         });
+        root.path("scrolls").properties().forEach(e -> {
+            if (e.getValue().isTextual() && !e.getValue().asText().isEmpty()) scrolls.put(e.getKey(), e.getValue().asText());
+        });
     }
 
     private void save() {
+        Path to = file;
+        if (to == null) return; // in memory only
         ObjectNode root = JSON.createObjectNode();
         synchronized (this) {
             ObjectNode p = root.putObject("places");
@@ -350,9 +398,11 @@ public final class WindowStates {
                     .put("chatId", place.chatId()).put("sideTab", place.sideTab()));
             ObjectNode d = root.putObject("drafts");
             drafts.forEach(d::put);
+            ObjectNode r = root.putObject("scrolls");
+            scrolls.forEach(r::put);
         }
         try {
-            SafeFile.at(file).ownerOnly().write(JSON.writeValueAsBytes(root));
+            SafeFile.at(to).ownerOnly().write(JSON.writeValueAsBytes(root));
         } catch (IOException e) {
             System.err.println("Window states not saved: " + e.getMessage());
         }

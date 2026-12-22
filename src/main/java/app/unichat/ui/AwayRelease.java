@@ -166,7 +166,7 @@ public final class AwayRelease {
         Theme.applyAll();
         CloudSync.Status c = cloud;
         if (c != null) v.cloudChanged(c);
-        if (chat != null) v.openChatId(chat);
+        if (chat != null && !chat.equals(v.currentChatId())) v.openChatId(chat); // opened again, it would start at its newest
         List<Consumer<MainView>> then = List.copyOf(waiting);
         waiting.clear();
         then.forEach(t -> t.accept(v));

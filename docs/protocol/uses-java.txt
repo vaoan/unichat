@@ -239,3 +239,13 @@ welcome.demo
 welcome.localAvailable
 welcome.login
 welcome.useLocal
+window.canNotify
+window.draft
+window.focus
+window.open
+window.place
+window.scrolled
+window.scrolledTo
+window.search
+window.setDraft
+window.show

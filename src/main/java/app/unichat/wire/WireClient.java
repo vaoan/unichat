@@ -58,15 +58,16 @@ public final class WireClient implements AutoCloseable {
     private volatile Runnable lost = () -> { };
     private volatile boolean closing;
     private volatile java.time.Duration patience = PATIENCE;
-    /** How this window names itself to the core: its callbacks are its own, and go with it. */
-    private final String window = Long.toHexString(RANDOM.nextLong());
+    /** How this window names itself to the core: its callbacks and its place are its own, and go with it. */
+    private final String window;
 
     /** A callback handed to the core: what it calls, its interface, and the type it was passed as ({@code Consumer<Place>}). */
     private record Callback(Object target, Class<?> type, Type declared) {}
 
-    private WireClient(URI base, String token) {
+    private WireClient(URI base, String token, String window) {
         this.base = base;
         this.token = token;
+        this.window = window;
     }
 
     /** Tells {@code r} when the core goes (its events end) while this window still listens. */
@@ -84,9 +85,18 @@ public final class WireClient implements AutoCloseable {
         return c;
     }
 
-    /** Connected to the core at {@code base}, its events already heard when this returns. */
+    /** Connected to the core at {@code base} under a name of its own, its events already heard when this returns. */
     public static WireClient connect(URI base, String token) throws IOException {
-        WireClient c = new WireClient(base, token);
+        return connect(base, token, Long.toHexString(RANDOM.nextLong()));
+    }
+
+    /**
+     * Connected to the core at {@code base} as {@code window} (the Java window is always the same one, so its place is
+     * found again), its events already heard when this returns; a name the core wouldn't take is refused here.
+     */
+    public static WireClient connect(URI base, String token, String window) throws IOException {
+        if (!WindowCallbacks.named(window)) throw new IllegalArgumentException("Not a window's name: letters, digits, _ and -, at most 64");
+        WireClient c = new WireClient(base, token, window);
         c.listen();
         return c;
     }

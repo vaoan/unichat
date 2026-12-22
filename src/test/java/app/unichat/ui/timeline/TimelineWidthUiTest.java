@@ -76,7 +76,7 @@ class TimelineWidthUiTest {
         Stage[] stage = new Stage[1];
         ThreadPane thread = FxWait.fx(() -> {
             ThreadPane t = new ThreadPane(svc, u -> { }, () -> { }, x -> { }, new AudioPlayback(svc, x -> { }),
-                    new FolderDialogs(svc, n -> { }, () -> { }), new MediaLibrary(dir.resolve("media-library.json")));
+                    new FolderDialogs(svc, n -> { }, () -> { }), new MediaLibrary(dir.resolve("media-library.json")), app.unichat.ui.KeptPlace.alone());
             stage[0] = new Stage();
             stage[0].setOpacity(0);
             stage[0].setScene(new Scene(t, 1000, 800));
@@ -103,7 +103,7 @@ class TimelineWidthUiTest {
         Stage[] stage = new Stage[1];
         ThreadPane thread = FxWait.fx(() -> {
             ThreadPane t = new ThreadPane(svc, u -> { }, () -> { }, x -> { }, new AudioPlayback(svc, x -> { }),
-                    new FolderDialogs(svc, n -> { }, () -> { }), new MediaLibrary(dir.resolve("media-library.json")));
+                    new FolderDialogs(svc, n -> { }, () -> { }), new MediaLibrary(dir.resolve("media-library.json")), app.unichat.ui.KeptPlace.alone());
             stage[0] = new Stage();
             stage[0].setOpacity(0);
             stage[0].setScene(new Scene(t, 900, 800));

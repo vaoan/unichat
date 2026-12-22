@@ -234,6 +234,11 @@ public final class ChatListPane extends VBox {
 
     public void setToast(Consumer<String> toast) { spaces.setToast(toast); }
 
+    /** Searches for {@code q}, as typed in the search box (a place kept in the core put back). */
+    void searchFor(String q) {
+        search.setText(q);
+    }
+
     public void focusSearch() {
         search.requestFocus();
         search.selectAll();

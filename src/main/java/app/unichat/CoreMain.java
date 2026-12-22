@@ -48,6 +48,7 @@ final class CoreMain {
             tray.dispose();
             app.unichat.server.LocalServer local = Settings.get().localServer() ? app.unichat.server.LocalServer.get() : null;
             if (local != null) local.stop();
+            app.unichat.service.WindowStates.flushShared(); // every window's place and draft
             Settings.get().flush();
         }, "core-end"));
         console.println(READY + core.server().address());

@@ -27,11 +27,13 @@ final class Shutdown {
 
     /**
      * Runs {@code stops} one after another on a new thread (one failing doesn't keep the rest from stopping), then waits
-     * for the settings to be on disk (they're written on a daemon thread, and stopping may change them), then {@code end};
+     * for the window's place (drafts too) and the settings to be on disk (they're written on a daemon thread, and stopping may change them), then {@code end};
      * after {@code limit}, {@code end} runs anyway, and only once either way. Done when both the stopping and the wait are over.
      */
     static CompletableFuture<Void> stopThenEnd(List<Runnable> stops, Runnable end, Duration limit) {
         List<Runnable> all = new java.util.ArrayList<>(stops);
+        all.add(app.unichat.ui.KeptPlace::flush); // what the window told its place, then the place on disk
+        all.add(app.unichat.service.WindowStates::flushShared);
         all.add(Settings.get()::flush);
         AtomicBoolean ended = new AtomicBoolean();
         Runnable endOnce = () -> {

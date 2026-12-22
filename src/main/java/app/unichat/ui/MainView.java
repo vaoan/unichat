@@ -67,6 +67,8 @@ public final class MainView extends StackPane {
     private final ChatService svc;
     private final Stage stage;
     private final Tray notifier;
+    /** Where this window is, as the core keeps it. */
+    private final KeptPlace place;
     private final ChatListPane listPane;
     private final ThreadPane thread;
     private final InfoPane info;
@@ -136,8 +138,15 @@ public final class MainView extends StackPane {
         // A message's notification, a reminder and the unread count are SessionAlerts': they go on with the view let go.
     };
 
+    /** A window whose place is kept nowhere but in memory, its own (tests: none shares or leaves a place). */
     public MainView(ChatService given, Stage stage, Tray notifier, Runnable onLogout, Consumer<String> openLink) {
+        this(given, stage, notifier, app.unichat.service.WindowStates.inMemory().of("test"), onLogout, openLink);
+    }
+
+    /** {@code kept}: this window's place in the core, where it opens and what it tells as the person moves. */
+    public MainView(ChatService given, Stage stage, Tray notifier, app.unichat.api.WindowState kept, Runnable onLogout, Consumer<String> openLink) {
         this.svc = app.unichat.service.WindowSide.of(given); // the core, as this window speaks to it
+        this.place = new KeptPlace(kept);
         this.stage = stage;
         this.notifier = notifier;
         this.audio = new AudioPlayback(this.svc, this::toast);
@@ -154,7 +163,7 @@ public final class MainView extends StackPane {
         listPane.setFooter(updateBar);
         listPane.setFooter(accountAlerts);
         listPane.setToast(this::toast);
-        thread = new ThreadPane(this.svc, openLink, this::toggleInfo, this::toast, audio, folderDialogs, library);
+        thread = new ThreadPane(this.svc, openLink, this::toggleInfo, this::toast, audio, folderDialogs, library, place);
         info = new InfoPane(this.svc, this::toggleInfo, this::toast);
         info.setAudio(audio);
         panel = new SidePanel(info);
@@ -196,8 +205,7 @@ public final class MainView extends StackPane {
 
         BorderPane main = new BorderPane(split);
         main.setLeft(rail);
-        // On disk (this computer's paths, so it stays here like session.properties): a batch survives a restart.
-        java.nio.file.Path pendingUploads = Core.preferences().dir().resolve(this.svc.demo() ? "uploads-demo.json" : "uploads.json");
+        java.nio.file.Path pendingUploads = Core.preferences().dir().resolve(this.svc.demo() ? "uploads-demo.json" : "uploads.json"); // on disk (this computer's paths, so it stays here like session.properties): a batch survives a restart
         uploads = new UploadBar(app.unichat.service.UploadQueue.of(this.svc, pendingUploads), this.svc, this::openChatId);
         exploring = new ExploreBar(app.unichat.service.Savings.of(this.svc), this.svc, this::openChatId);
         resting = app.unichat.ui.chats.RestBar.of(this.svc, listPane);
@@ -216,8 +224,7 @@ public final class MainView extends StackPane {
         toast.setMouseTransparent(true);
         setAlignment(toast, Pos.BOTTOM_CENTER);
         toast.setTranslateY(-90);
-        // Above the message box, whatever its height: at a fixed place it covered a box grown to several lines.
-        thread.composer().layoutBoundsProperty().addListener((o, a, b) -> { if (toast.isVisible()) placeToast(); });
+        thread.composer().layoutBoundsProperty().addListener((o, a, b) -> { if (toast.isVisible()) placeToast(); }); // above the box, whatever its height: at a fixed place it covered a box grown to several lines
 
         getChildren().addAll(main, overlay, toast);
         WindowShortcuts shortcuts = new WindowShortcuts(this, this.svc, rail, listPane, thread, panel);
@@ -235,6 +242,7 @@ public final class MainView extends StackPane {
         String warning = this.svc.preferencesWarning();
         if (warning != null) toast(warning);
         this.svc.onSaveFailure(text -> Platform.runLater(() -> toast(text)));
+        place.restore(this, id -> this.svc.chat(id) != null, stage.focusedProperty());
     }
 
     /**
@@ -275,6 +283,7 @@ public final class MainView extends StackPane {
         app.unichat.support.Storage.SHARED.removeListener(onStorage);
         svc.onSaveFailure(null);
         keptStop.run();
+        place.leave(); // after the thread's: where it was read is told, and the next view reads it
     }
 
     /** The disk ran low or had room again, or a process of the server couldn't write: told on another thread. */

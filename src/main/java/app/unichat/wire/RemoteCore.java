@@ -57,6 +57,9 @@ public final class RemoteCore implements AutoCloseable {
     /** Signing in, served by a core with no session as with one. */
     public app.unichat.api.Welcome welcome() { return client.role(CoreRoles.WELCOME, app.unichat.api.Welcome.class); }
 
+    /** This window's place in the core (where it is, drafts, where each chat was read), called through the wire. */
+    public app.unichat.api.WindowState window() { return client.role(CoreRoles.WINDOW, app.unichat.api.WindowState.class); }
+
     /** The session as the core runs it, called through the wire (served by {@link CoreRoles#full(ChatService, Session)}). */
     public Session session() { return session; }
 }

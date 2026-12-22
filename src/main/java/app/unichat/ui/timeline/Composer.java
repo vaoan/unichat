@@ -3,6 +3,7 @@ package app.unichat.ui.timeline;
 import app.unichat.api.Core;
 import app.unichat.ui.FxCoalescer;
 import app.unichat.ui.Icons;
+import app.unichat.ui.KeptPlace;
 import app.unichat.ui.Nodes;
 import app.unichat.ui.chats.SidePanel;
 import app.unichat.ui.emoji.EmojiPicker;
@@ -35,13 +36,12 @@ import org.jspecify.annotations.Nullable;
 
 import java.io.File;
 import java.util.List;
-import java.util.Map;
 import java.util.function.Consumer;
 
 /**
  * Message input: auto-growing text area, reply/edit banner, attach + emoji + send buttons.
  * Enter sends (Shift+Enter newline) unless the user switched it off in settings. ↑ on an empty
- * input edits your last message, Esc cancels reply/edit. Drafts are kept per chat.
+ * input edits your last message, Esc cancels reply/edit. Drafts are kept per chat, in the core ({@link KeptPlace}).
  */
 public final class Composer extends VBox {
     private final ChatService svc;
@@ -62,8 +62,10 @@ public final class Composer extends VBox {
     private final VBox statuses = new VBox();
     private final Label bannerTitle = new Label();
     private final Label bannerText = new Label();
-    /** The session's, not this box's: a window built again finds what was being written. */
-    private final Map<String, String> drafts;
+    /** The core's, not this box's: a window built again (or another window) finds what was being written. */
+    private final KeptPlace drafts;
+    /** A chat's draft being put in the box: nothing new to tell the core. */
+    private boolean loadingDraft;
     private final PauseTransition typingStop = new PauseTransition(Duration.seconds(4));
     private final Consumer<String> onError;
     /** Where a file or a voice note goes in its chat's turn; by default at once. */
@@ -104,9 +106,15 @@ public final class Composer extends VBox {
     /** The rounded box, or the voice bar while recording: what's in its place. */
     private Node boxShown;
 
+    /** A box whose drafts are kept nowhere but in memory (a test's, alone). */
     public Composer(ChatService svc, Consumer<String> onError) {
+        this(svc, onError, KeptPlace.alone());
+    }
+
+    /** {@code drafts}: the window's place in the core, where each chat's draft is kept as it's typed. */
+    public Composer(ChatService svc, Consumer<String> onError, KeptPlace drafts) {
         this.svc = svc;
-        this.drafts = Drafts.of(svc);
+        this.drafts = drafts;
         this.onError = onError;
         getStyleClass().add("composer");
 
@@ -133,6 +141,7 @@ public final class Composer extends VBox {
         lineSelection = new LineSelection(input);
         input.setContextMenu(FormatMenu.of(input, this::features));
         input.textProperty().addListener((o, a, t) -> onTyped(t));
+        input.textProperty().addListener((o, a, t) -> keepTyped(t));
 
         HBox.setHgrow(input, Priority.ALWAYS);
 
@@ -222,7 +231,12 @@ public final class Composer extends VBox {
         replyTo = null;
         editing = null;
         updateBanner();
-        input.setText(drafts.getOrDefault(chatId, ""));
+        loadingDraft = true; // NOPMD: UnusedAssignment, read by the text's listener the change below fires
+        try {
+            input.setText(chatId == null ? "" : drafts.draft(chatId));
+        } finally {
+            loadingDraft = false;
+        }
         input.positionCaret(input.getLength());
         hearAhead();
     }
@@ -235,7 +249,13 @@ public final class Composer extends VBox {
         String open = chatId;
         if (open == null) return;
         stopTyping();
-        drafts.put(open, editing == null ? input.getText() : "");
+        drafts.setDraft(open, editing == null ? input.getText() : "");
+    }
+
+    /** What's typed is the open chat's draft at once: the window may end any moment (its process closed). */
+    private void keepTyped(String text) {
+        String open = chatId;
+        if (open != null && editing == null && !loadingDraft) drafts.setDraft(open, text);
     }
 
     public void focus() { input.requestFocus(); }
@@ -500,18 +520,19 @@ public final class Composer extends VBox {
 
     private void send() {
         String text = input.getText().strip();
-        if (text.isEmpty() || chatId == null) return;
+        String open = chatId;
+        if (text.isEmpty() || open == null) return;
         if (editing != null) {
             // Always: the same text confirmed makes the bridge rewrite it on the network as written.
-            svc.editMessage(chatId, editing.id(), text).exceptionally(this::fail);
+            svc.editMessage(open, editing.id(), text).exceptionally(this::fail);
         } else {
             // Told before it goes: the server may confirm it before the next line runs.
             String replyId = replyTo == null ? null : replyTo.id();
-            if (!sending.before(chatId, text, replyId)) svc.sendText(chatId, text, replyId).exceptionally(this::fail);
-            ai.sent(chatId, text);
+            if (!sending.before(open, text, replyId)) svc.sendText(open, text, replyId).exceptionally(this::fail);
+            ai.sent(open, text);
         }
         input.clear();
-        drafts.remove(chatId);
+        drafts.setDraft(open, "");
         cancelMode();
         stopTyping();
     }
@@ -541,7 +562,7 @@ public final class Composer extends VBox {
         return () -> {
             if (editing == null && java.util.Objects.equals(chat, chatId) && text.equals(input.getText())) {
                 input.clear();
-                drafts.remove(chatId);
+                if (chat != null) drafts.setDraft(chat, "");
             }
         };
     }

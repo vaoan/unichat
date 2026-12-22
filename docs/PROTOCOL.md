@@ -66,8 +66,10 @@ A callback that answers (a `Supplier`) is refused: pass what it would give.
 ## A window's state
 
 The core keeps each window's place (`window` role: the list shown, the search, the chat open, the side panel's tab)
-and every chat's draft. A window closed, or its process ended, and opened again finds it as it was. A window tells the
-core what the person did (`window_open`, `window_setDraft`) and draws what `window_place` and `onPlace` say.
+and every chat's draft and where it was being read (`window_scrolledTo`, `window_scrolled`: the message at the top, "" at
+the newest). A window closed, or its process ended, and opened again finds it as it was. A window tells the core what
+the person did (`window_open`, `window_setDraft`) and draws what `window_place` and `onPlace` say. A window names itself
+(`X-Unichat-Window`); the Java window is always `java`, so a new process of it finds the last one's place.
 
 ## Signing in
 

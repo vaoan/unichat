@@ -1,0 +1,259 @@
+package app.unichat.ui;
+
+import app.unichat.Present;
+import app.unichat.api.WindowState;
+import app.unichat.desk.Tray;
+import app.unichat.model.Message;
+import app.unichat.service.ScriptedChatService;
+import app.unichat.service.WindowStates;
+import app.unichat.ui.chats.ChatFilter;
+import javafx.scene.Scene;
+import javafx.scene.control.TextArea;
+import javafx.stage.Stage;
+import org.jspecify.annotations.Nullable;
+import org.junit.jupiter.api.AfterEach;
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.condition.EnabledIfSystemProperty;
+import org.junit.jupiter.api.io.TempDir;
+
+import java.nio.file.Path;
+import java.util.ArrayList;
+import java.util.List;
+
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertNotEquals;
+import static org.junit.jupiter.api.Assertions.assertNull;
+import static org.junit.jupiter.api.Assertions.assertTrue;
+
+/**
+ * The Java window keeps its place in the core ({@link WindowState}), never in itself: a window that ends and starts again
+ * finds the same list, search, chat, draft and the message it was reading.
+ */
+@EnabledIfSystemProperty(named = "unichat.uiTests", matches = "true")
+class KeptPlaceUiTest {
+    private static final String CHAT = TimelineWindow.CHAT; // a favourite of the demo's
+
+    @TempDir Path dir;
+    @SuppressWarnings("NullAway.Init") // set by the @BeforeEach every test runs after
+    private WindowStates states;
+    @SuppressWarnings("NullAway.Init") // set by the @BeforeEach every test runs after
+    private ScriptedChatService svc;
+    /** Every window a test opened: each is disposed and taken out of its scene after it. */
+    private final List<Window> opened = new ArrayList<>();
+
+    /** One window: its stage, its scene and the view on it. */
+    private record Window(Stage stage, Scene scene, MainView view) {
+        TextArea input() { return (TextArea) scene.getRoot().lookup(".composer .text-area"); }
+    }
+
+    @BeforeEach
+    void core() throws Exception {
+        TimelineWindow.toolkit();
+        states = new WindowStates(dir.resolve("windows.json"));
+        svc = new ScriptedChatService();
+        for (int i = 0; i < 40; i++) svc.sendText(CHAT, "Mensaje largo " + i + "\nsegunda línea\ntercera línea", null).get();
+    }
+
+    @AfterEach
+    void closeAll() throws InterruptedException {
+        for (Window w : List.copyOf(opened)) close(w);
+        svc.stop();
+        states.flush(); // its writer is done before the folder goes
+    }
+
+    private Window open(WindowState state) throws InterruptedException {
+        Window w = FxWait.fx(() -> {
+            Stage stage = new Stage();
+            stage.setOpacity(0);
+            MainView view = new MainView(svc, stage, new Tray(() -> { }, () -> { }, id -> { }, () -> { }), state, () -> { }, url -> { });
+            Scene scene = new Scene(view, 1000, TimelineWindow.HEIGHT);
+            Theme.register(scene);
+            stage.setScene(scene);
+            stage.show();
+            return new Window(stage, scene, view);
+        });
+        opened.add(w);
+        FxWait.settled();
+        return w;
+    }
+
+    private void close(Window w) throws InterruptedException {
+        if (!opened.remove(w)) return; // closed already
+        FxWait.onFx(() -> {
+            w.view.dispose();
+            w.stage.close();
+            w.scene.setRoot(new javafx.scene.layout.Pane());
+        });
+    }
+
+    /** The message drawn at the top of {@code w}'s timeline, or null when none is. */
+    private static @Nullable String topDrawn(Window w) {
+        return w.view.thread().readingAt();
+    }
+
+    @Test
+    void aNewWindowOpensWhereTheLastOneWas() throws Exception {
+        WindowState state = states.of("java");
+        Window one = open(state);
+        FxWait.onFx(() -> {
+            one.view.list().goTo(ChatFilter.DEFAULT.withView(ChatFilter.View.FAVORITES));
+            one.view.openChatId(CHAT);
+        });
+        FxWait.settled();
+        FxWait.onFx(() -> one.input().setText("hola"));
+        Message m = svc.messages(CHAT).get(10);
+        FxWait.onFx(() -> one.view.showMessage(CHAT, m.id()));
+        FxWait.settled();
+        String top = Present.of(FxWait.fx(() -> topDrawn(one)));
+        assertNotEquals("", top, "reading an older message, not the newest");
+        close(one);
+        states.flush();
+
+        WindowStates afterRestart = new WindowStates(dir.resolve("windows.json")); // the core started again, too
+        Window two = open(afterRestart.of("java"));
+        try {
+            assertEquals(ChatFilter.View.FAVORITES, FxWait.fx(() -> two.view.list().filterProperty().get().view()));
+            assertEquals(CHAT, FxWait.fx(two.view::currentChatId));
+            assertEquals("hola", FxWait.fx(() -> two.input().getText()));
+            assertEquals(top, FxWait.fx(() -> topDrawn(two)), "the message read last is at the top");
+        } finally {
+            close(two);
+            afterRestart.flush(); // its writer is done before the folder goes
+        }
+    }
+
+    /** A language change (or the window let go and opened again) builds the view again where it was, scroll included. */
+    @Test
+    void aViewBuiltAgainInTheSameWindowIsWhereTheLastOneWas() throws Exception {
+        WindowState state = states.of("java");
+        Stage[] stage = new Stage[1];
+        Scene[] scene = new Scene[1];
+        AwayRelease window = FxWait.fx(() -> {
+            stage[0] = new Stage();
+            stage[0].setOpacity(0);
+            scene[0] = new Scene(new javafx.scene.layout.StackPane(), 1000, TimelineWindow.HEIGHT);
+            Theme.register(scene[0]);
+            stage[0].setScene(scene[0]);
+            AwayRelease w = new AwayRelease(stage[0], scene[0], java.time.Duration.ofDays(1));
+            Tray tray = new Tray(() -> { }, () -> { }, id -> { }, () -> { });
+            w.start(() -> new MainView(svc, stage[0], tray, state, () -> { }, url -> { }));
+            stage[0].show();
+            return w;
+        });
+        try {
+            FxWait.settled();
+            MainView one = Present.of(FxWait.fx(window::view));
+            FxWait.onFx(() -> one.openChatId(CHAT));
+            FxWait.settled();
+            Message m = svc.messages(CHAT).get(10);
+            FxWait.onFx(() -> one.showMessage(CHAT, m.id()));
+            FxWait.settled();
+            String top = Present.of(FxWait.fx(() -> one.thread().readingAt()));
+            assertNotEquals("", top, "reading an older message");
+            MainView two = Present.of(FxWait.fx(window::rebuild));
+            FxWait.settled();
+            assertEquals(CHAT, FxWait.fx(two::currentChatId));
+            assertEquals(top, FxWait.fx(() -> two.thread().readingAt()), "where it was read, not its newest");
+            assertEquals(top, state.scrolled(CHAT), "and the core still has it");
+        } finally {
+            FxWait.onFx(() -> {
+                window.clear();
+                stage[0].close();
+                scene[0].setRoot(new javafx.scene.layout.Pane());
+            });
+        }
+    }
+
+    @Test
+    void theSearchAndTheUnreadListAreKept() throws Exception {
+        WindowState state = states.of("java");
+        Window one = open(state);
+        FxWait.onFx(() -> one.view.setView(ChatFilter.View.INBOX, true));
+        FxWait.settled();
+        assertEquals(WindowState.View.UNREAD, state.place().view());
+        FxWait.onFx(() -> one.view.list().focusSearch());
+        FxWait.onFx(() -> ((javafx.scene.control.TextField) one.scene.getRoot().lookup(".search-field")).setText("and"));
+        FxWait.settled();
+        assertEquals("and", state.place().search());
+        close(one);
+        Window two = open(state);
+        ChatFilter f = FxWait.fx(() -> two.view.list().filterProperty().get());
+        assertEquals(ChatFilter.View.INBOX, f.view());
+        assertTrue(f.unreadOnly(), "the unread list");
+        assertEquals("and", f.query());
+    }
+
+    /** A chat kept that this session doesn't have (the demo's, or one gone meanwhile) opens nothing and says nothing. */
+    @Test
+    void aChatTheSessionDoesntHaveOpensNothing() throws Exception {
+        WindowState state = states.of("java");
+        state.open("!not-in-this-session:demo");
+        Window one = open(state);
+        assertNull(FxWait.fx(one.view::currentChatId));
+        assertFalse(FxWait.fx(() -> one.scene.getRoot().lookup(".toast").isVisible()), "no \"opening the chat…\" notice");
+    }
+
+    @Test
+    void theFoldersAreKept() throws Exception {
+        WindowState state = states.of("java");
+        Window one = open(state);
+        FxWait.onFx(() -> one.view.list().showFolders());
+        FxWait.settled();
+        assertEquals(WindowState.View.FOLDERS, state.place().view());
+        close(one);
+        Window two = open(state);
+        assertTrue(FxWait.fx(() -> two.view.list().foldersOpen()));
+    }
+
+    @Test
+    void closingTheChatKeepsNone() throws Exception {
+        WindowState state = states.of("java");
+        Window one = open(state);
+        FxWait.onFx(() -> one.view.openChatId(CHAT));
+        FxWait.settled();
+        assertEquals(CHAT, state.place().chatId());
+        svc.leaveChat(CHAT).get(); // gone from the core: the window shows none
+        FxWait.until("no chat open", () -> one.view.currentChatId() == null);
+        FxWait.settled();
+        assertNull(state.place().chatId());
+    }
+
+    /** Losing the focus while open is {@code KeptPlaceTest}'s: a headless window never loses it. */
+    @Test
+    void theWindowTellsTheCoreItsFocus() throws Exception {
+        WindowState state = states.of("java");
+        Window one = open(state);
+        FxWait.onFx(() -> {
+            one.view.openChatId(CHAT);
+            one.stage.requestFocus();
+        });
+        FxWait.settled();
+        assertTrue(FxWait.fx(one.stage::isFocused), "the window has the focus, as the person reading");
+        assertTrue(states.viewing(CHAT), "the core knows the chat is being read");
+        assertEquals("java", states.focusedLast());
+        assertFalse(states.canNotify("java"), "the computer shows the Java window's notices");
+        close(one);
+        assertFalse(states.viewing(CHAT), "a window that went reads nothing");
+    }
+
+    @Test
+    void aDraftIsTheCoresAcrossWindows() throws Exception {
+        WindowState state = states.of("java");
+        Window one = open(state);
+        FxWait.onFx(() -> one.view.openChatId(CHAT));
+        FxWait.settled();
+        FxWait.onFx(() -> one.input().setText("mañana voy"));
+        FxWait.until("typed is the core's", () -> "mañana voy".equals(states.of("web").draft(CHAT)));
+        close(one);
+        states.of("web").setDraft(CHAT, "escrito en el navegador");
+        Window two = open(state);
+        FxWait.onFx(() -> two.view.openChatId(CHAT));
+        FxWait.settled();
+        assertEquals("escrito en el navegador", FxWait.fx(() -> two.input().getText()));
+        FxWait.onFx(() -> two.input().setText(""));
+        FxWait.until("an emptied box lets the draft go", () -> states.of("web").draft(CHAT).isEmpty());
+        assertNotEquals("mañana voy", state.draft(CHAT));
+    }
+}

@@ -496,6 +496,30 @@ class WireRoundTripTest {
         }
     }
 
+    /** A window named by its creator (the Java window is "java") finds its place under that name in the core, as it left it. */
+    @Test
+    void aWindowNamedByItsCreatorKeepsItsPlaceUnderThatName(@org.junit.jupiter.api.io.TempDir Path dir) throws Exception {
+        app.unichat.service.WindowStates states = new app.unichat.service.WindowStates(dir.resolve("windows.json"));
+        try (WireServer s = WireServer.start(Map.of(CoreRoles.WINDOW,
+                     new WireServer.Role(app.unichat.api.WindowState.class, states.of("unnamed"), states::of)))) {
+            try (WireClient java = WireClient.connect(s.address(), s.token(), "java")) {
+                app.unichat.api.WindowState mine = java.role(CoreRoles.WINDOW, app.unichat.api.WindowState.class);
+                mine.open("!one");
+                mine.scrolledTo("!one", "$m7");
+            }
+            assertEquals("!one", states.of("java").place().chatId(), "kept under the name the window was given");
+            try (WireClient again = WireClient.connect(s.address(), s.token(), "java")) {
+                app.unichat.api.WindowState mine = again.role(CoreRoles.WINDOW, app.unichat.api.WindowState.class);
+                assertEquals("!one", mine.place().chatId(), "the next window of that name finds it");
+                assertEquals("$m7", mine.scrolled("!one"));
+            }
+            assertThrows(IllegalArgumentException.class, () -> WireClient.connect(s.address(), s.token(), "no spaces/or slashes"));
+            assertThrows(IllegalArgumentException.class, () -> WireClient.connect(s.address(), s.token(), ""));
+        } finally {
+            states.flush(); // its writer is done before the folder goes
+        }
+    }
+
     @Test
     void anArgumentThatBreaksTheContractIsRefusedBeforeTheCore() throws IOException, InterruptedException {
         String body = "{\"role\":\"shop\",\"method\":\"sendText\",\"args\":[\"!c\",42]}";

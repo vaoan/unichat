@@ -29,7 +29,12 @@ final class WindowCallbacks {
 
     /** The window a request says it comes from, or the nameless one ("" also for a name that isn't one). */
     static String window(@Nullable String said) {
-        return said != null && NAME.matcher(said).matches() ? said : "";
+        return said != null && named(said) ? said : "";
+    }
+
+    /** Whether {@code name} is one a window may go by. */
+    static boolean named(String name) {
+        return NAME.matcher(name).matches();
     }
 
     private static String key(String window, String id) { return window + " " + id; }

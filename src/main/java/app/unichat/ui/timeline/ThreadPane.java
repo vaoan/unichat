@@ -106,9 +106,11 @@ public final class ThreadPane extends BorderPane {
     private final MessageSelection.Purpose capturing;
     private @Nullable CaptureSheet captureSheet;
     private final Consumer<String> toast;
+    private final app.unichat.ui.KeptPlace place;
 
-    public ThreadPane(ChatService svc, Consumer<String> openLink, Runnable toggleInfo, Consumer<String> toast, AudioPlayback audio,
-                      FolderDialogs folderDialogs, MediaLibrary library) {
+    /** {@code place}: the window's place in the core, told the chat open, its draft and where it was read. */
+    public ThreadPane(ChatService svc, Consumer<String> openLink, Runnable toggleInfo, Consumer<String> toast, AudioPlayback audio, FolderDialogs folderDialogs, MediaLibrary library, app.unichat.ui.KeptPlace place) {
+        this.place = place;
         this.audio = audio;
         this.folderDialogs = folderDialogs;
         this.svc = svc;
@@ -116,7 +118,7 @@ public final class ThreadPane extends BorderPane {
         this.titleRow = new ThreadTitle(svc);
         this.toast = toast;
         getStyleClass().add("thread-pane");
-        composer = new Composer(svc, toast);
+        composer = new Composer(svc, toast, place);
         composer.setBeforeRecording(audio::pause);
         media = new MessageMedia(svc, openLink, toast, library, this::getScene, audio);
         messageActions = new MessageActionsUi(svc, toast, composer, media, () -> chat, library, this::getScene, this::member,
@@ -177,7 +179,6 @@ public final class ThreadPane extends BorderPane {
         StackPane.setAlignment(scroll.indicator(), Pos.BOTTOM_RIGHT);
         StackPane timeline = new StackPane(list, scroll.indicator());
         composer.acceptDrops(timeline);
-
         typing.getStyleClass().add("typing-line");
         VBox bottom = new VBox(typing, composer);
 
@@ -256,6 +257,7 @@ public final class ThreadPane extends BorderPane {
     /** Stops listening to what outlives this pane (the transcripts are the app's): the window is being rebuilt. */
     public void dispose() {
         composer.keepDraft(); // the next window's box finds it
+        keepWhereRead();
         Core.transcription().removeListener(onTranscript);
         messageFixer.removeListener(onTranscript);
         svc.removeListener(messageFixer);
@@ -292,6 +294,20 @@ public final class ThreadPane extends BorderPane {
 
     /** Selects and shows {@code target} (the message a reply quotes). */
     private void jumpTo(Message target) { scroll.jumpTo(target); }
+
+    /** Where the open chat is being read: its message drawn first, "" at its newest, null when nothing's drawn to tell. */
+    public @Nullable String readingAt() { return scroll.topShown(); }
+
+    /** The open chat's message {@code id} first in the list, as it was left (a window built again). */
+    public void showFromTop(String id) { scroll.showAtTop(id); }
+
+    /** The core keeps where the open chat was read, for the next time it's shown (this window or the next). */
+    private void keepWhereRead() {
+        Chat open = chat;
+        if (open == null) return;
+        String top = readingAt();
+        if (top != null) place.scrolledTo(open.id(), top); // nothing drawn yet: what the core has stays
+    }
 
     /** Shows {@code m} in the timeline, selected (from the profile's media); the keys work from there. */
     public void jumpToMessage(Message m) {
@@ -485,6 +501,7 @@ public final class ThreadPane extends BorderPane {
     public void setInfoSelected(boolean selected) { infoButton.setSelected(selected); }
 
     public void open(@Nullable Chat c) {
+        keepWhereRead();
         selection.end();
         chat = c;
         reachedStart = false;
@@ -494,6 +511,7 @@ public final class ThreadPane extends BorderPane {
         showOlderBar();
         scroll.pin();
         setCenter(c == null ? emptyState : content);
+        place.open(c == null ? null : c.id());
         composer.setChat(c == null ? null : c.id());
         sendQueueView.refresh(); // the new chat's own queue
         if (c == null) return;

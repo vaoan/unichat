@@ -106,9 +106,11 @@ class AwayReleaseUiTest {
             stage.setScene(scene);
             notifier = new Tray(() -> { }, () -> { }, id -> { }, () -> { });
             window = new AwayRelease(stage, scene, after);
+            // One place in the core for every view built, as the app gives them: what one view left, the next finds.
+            app.unichat.api.WindowState kept = app.unichat.service.WindowStates.inMemory().of("java");
             window.start(() -> { // its logout counts too
                 if (buildFails) throw new IllegalStateException("broken (test)");
-                return new MainView(svc, stage, notifier, logouts::incrementAndGet, url -> { });
+                return new MainView(svc, stage, notifier, kept, logouts::incrementAndGet, url -> { });
             });
             SessionAlerts a = new SessionAlerts(svc, stage, notifier, window::currentChatId, logouts::incrementAndGet);
             alerts = a;
