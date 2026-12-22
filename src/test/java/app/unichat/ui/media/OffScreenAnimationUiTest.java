@@ -46,6 +46,27 @@ class OffScreenAnimationUiTest {
         Platform.setImplicitExit(false);
     }
 
+    /**
+     * A sticker grid built away from the screen, or a row dropped before its window showed it: its animation was never
+     * seen, so it never "went out of sight", and its frames stayed for good (258 MB of 49 such stickers after 11 minutes).
+     */
+    @Test
+    void oneNeverShownLetsGoOfItsFramesAndReadsThemWhenShown() throws Exception {
+        AnimatedImage.Frames frames = AnimatedImage.decode(TestPictures.gif(dir.resolve("never.gif"), SIDE, SIDE, 4), SIDE, SIDE);
+        ImageView view = FxWait.fx(ImageView::new);
+        FxWait.onFx(() -> AnimatedImage.play(view, frames));
+        FxWait.until("never shown: its frames let go", () -> !AnimatedImage.holdsFrames(view));
+        Stage stage = FxWait.fx(() -> {
+            Stage s = new Stage();
+            s.setOpacity(0);
+            s.setScene(new Scene(new VBox(view), SIDE * 2, SIDE * 2));
+            s.show();
+            return s;
+        });
+        FxWait.until("shown at last: read again and moving", () -> AnimatedImage.moving(view));
+        FxWait.onFx(stage::close);
+    }
+
     @Test
     void scrolledAwayTheyLetGoOfTheirFramesAndReadThemAgainWhenBack() throws Exception {
         List<AnimatedImage.Frames> decoded = new ArrayList<>();
