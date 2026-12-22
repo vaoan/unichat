@@ -45,7 +45,7 @@ public record ChatFilter(View view, @Nullable Network network, @Nullable String 
      * low-priority and bridge-bot chats don't count.
      */
     public static boolean inboxUnread(Chat c) {
-        return c.isUnread() && !c.space() && !c.archived() && !c.muted() && !c.lowPriority() && !c.bridgeBot();
+        return app.unichat.service.UnreadCount.inboxUnread(c); // the core's: the menu bar counts the same
     }
 
     public boolean matches(Chat c) {

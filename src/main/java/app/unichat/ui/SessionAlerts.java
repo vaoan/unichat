@@ -7,7 +7,7 @@ import app.unichat.model.Message;
 import app.unichat.service.ChatService;
 import app.unichat.support.I18n;
 import app.unichat.ui.chats.ChatFilter;
-import app.unichat.ui.desktop.NotificationPolicy;
+import app.unichat.service.NotificationPolicy;
 import app.unichat.ui.desktop.Notifier;
 import javafx.application.Platform;
 import javafx.stage.Stage;
@@ -79,7 +79,7 @@ public final class SessionAlerts {
         boolean viewing = stage.isFocused() && stage.isShowing() && chat.id().equals(openChat.get());
         var settings = Core.preferences();
         if (NotificationPolicy.shouldNotify(chat.archived(), settings.notifyArchived(), viewing)) notifier.notify(chat, m);
-        if (settings.speakMessages() && (!chat.archived() || settings.notifyArchived())) Speaker.say(A11yText.spoken(chat, m, settings.notificationPreview()));
+        if (settings.speakMessages() && (!chat.archived() || settings.notifyArchived())) Speaker.say(app.unichat.service.NoticeTexts.spoken(chat, m, settings.notificationPreview()));
     }
 
     private void reminder(Chat chat) {

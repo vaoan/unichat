@@ -82,11 +82,4 @@ public final class A11yText {
     public static String unjoined(Chat c) {
         return I18n.t("a11y.unjoined", c.title());
     }
-
-    /** "Mensaje de Laura en Familia, WhatsApp: hola" (only the sender when previews are hidden). */
-    static String spoken(Chat chat, Message m, boolean showPreview) {
-        String who = chat.group() ? I18n.t("a11y.senderIn", m.senderName(), chat.title()) : chat.title();
-        String head = I18n.t("a11y.messageFrom", who, chat.network().displayName());
-        return showPreview ? head + ": " + m.preview() : head;
-    }
 }

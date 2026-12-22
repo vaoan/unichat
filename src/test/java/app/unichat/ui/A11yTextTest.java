@@ -133,16 +133,6 @@ class A11yTextTest {
     }
 
     @Test
-    void spokenHidesThePreviewWhenAsked() {
-        Chat group = chat("Familia", Network.WHATSAPP);
-        group.setGroup(true);
-        Message m = message(false, "hola");
-        assertEquals("Mensaje de Laura en Familia, WhatsApp: " + m.preview(), A11yText.spoken(group, m, true));
-        assertEquals("Mensaje de Laura en Familia, WhatsApp", A11yText.spoken(group, m, false));
-        assertEquals("Mensaje de Ana, Telegram", A11yText.spoken(chat("Ana", Network.TELEGRAM), m, false));
-    }
-
-    @Test
     void aPhotosTextIsSaidAfterItsName() {
         Message m = message(false, "Three styles to choose from");
         m.setType(MessageType.IMAGE);

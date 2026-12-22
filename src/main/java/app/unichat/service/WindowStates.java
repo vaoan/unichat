@@ -1,5 +1,6 @@
 package app.unichat.service;
 
+import app.unichat.api.Notice;
 import app.unichat.api.WindowState;
 import app.unichat.api.WindowState.Place;
 import app.unichat.api.WindowState.View;
@@ -15,8 +16,11 @@ import java.io.IOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.HashMap;
+import java.util.HashSet;
 import java.util.LinkedHashMap;
+import java.util.List;
 import java.util.Map;
+import java.util.Set;
 import java.util.function.Consumer;
 
 /**
@@ -36,7 +40,13 @@ public final class WindowStates {
     private final Map<String, String> drafts = new LinkedHashMap<>();
     private final Map<String, Consumer<Place>> listeners = new HashMap<>();
     private final Map<String, Boolean> notifies = new HashMap<>();
+    private final Map<String, Consumer<Notice>> noticeListeners = new HashMap<>();
+    private final Map<String, Consumer<Integer>> countListeners = new HashMap<>();
+    /** The windows that have the focus now (each says so; a computer gives it to one, a test may give it to two). */
+    private final Set<String> focusedNow = new HashSet<>();
     private @Nullable String focusedLast;
+    /** The unread count as told last; -1 before the first. */
+    private int count = -1;
     private final BackgroundWriter writer;
 
     /** Each list's name: the one the Java window's list shows over it. */
@@ -88,6 +98,9 @@ public final class WindowStates {
     public synchronized void gone(String window) {
         listeners.remove(window);
         notifies.remove(window);
+        noticeListeners.remove(window);
+        countListeners.remove(window);
+        focusedNow.remove(window);
         if (window.equals(focusedLast)) focusedLast = null;
     }
 
@@ -107,6 +120,45 @@ public final class WindowStates {
         }
         writer.request();
         moved.forEach(this::tell);
+    }
+
+    /** Whether a window that has the focus now shows {@code chatId}: the person is reading it. */
+    public synchronized boolean viewing(String chatId) {
+        for (String w : focusedNow) {
+            Place p = places.get(w);
+            if (p != null && chatId.equals(p.chatId())) return true;
+        }
+        return false;
+    }
+
+    /** Tells {@code window} {@code n}; false when it doesn't listen (gone, or never asked). */
+    public boolean tellNotice(String window, Notice n) {
+        Consumer<Notice> l;
+        synchronized (this) {
+            l = noticeListeners.get(window);
+        }
+        if (l == null) return false;
+        l.accept(n);
+        return true;
+    }
+
+    /** Tells every window that listens {@code n} (a chat read: its notices go everywhere). */
+    public void tellEveryone(Notice n) {
+        List<Consumer<Notice>> all;
+        synchronized (this) {
+            all = List.copyOf(noticeListeners.values());
+        }
+        all.forEach(l -> l.accept(n));
+    }
+
+    /** The unread count changed: every window that listens hears it, and one that listens later hears it first. */
+    public void tellCount(int unread) {
+        List<Consumer<Integer>> all;
+        synchronized (this) {
+            count = unread;
+            all = List.copyOf(countListeners.values());
+        }
+        all.forEach(l -> l.accept(unread));
     }
 
     /** Waits for what was changed to be written. */
@@ -148,7 +200,7 @@ public final class WindowStates {
         }
 
         @Override
-        public java.util.List<Named> views() {
+        public List<Named> views() {
             return java.util.Arrays.stream(View.values()).map(v -> new Named(v, title(v))).toList();
         }
 
@@ -180,7 +232,12 @@ public final class WindowStates {
         @Override
         public void focus(boolean focused) {
             synchronized (WindowStates.this) {
-                if (focused) focusedLast = window;
+                if (focused) {
+                    focusedLast = window;
+                    WindowStates.this.focusedNow.add(window);
+                } else {
+                    WindowStates.this.focusedNow.remove(window);
+                }
             }
         }
 
@@ -197,6 +254,28 @@ public final class WindowStates {
                 if (listener == null) listeners.remove(window);
                 else listeners.put(window, listener);
             }
+        }
+
+        @Override
+        public void onNotice(@Nullable Consumer<Notice> listener) {
+            synchronized (WindowStates.this) {
+                if (listener == null) noticeListeners.remove(window);
+                else noticeListeners.put(window, listener);
+            }
+        }
+
+        @Override
+        public void onCount(@Nullable Consumer<Integer> listener) {
+            int now;
+            synchronized (WindowStates.this) {
+                if (listener == null) {
+                    countListeners.remove(window);
+                    return;
+                }
+                countListeners.put(window, listener);
+                now = count;
+            }
+            if (now >= 0) listener.accept(now);
         }
     }
 

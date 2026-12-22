@@ -42,7 +42,7 @@ public interface WindowState {
     /** Keeps {@code text} as {@code chatId}'s draft; "" lets it go. */
     void setDraft(String chatId, String text);
 
-    /** The window has the focus, or lost it: notices go to the one that had it last. */
+    /** The window has the focus, or lost it: notices go to the one that had it last, and none for a chat it shows focused. */
     void focus(boolean focused);
 
     /** Whether the window can show notices itself (a browser's permission). */
@@ -50,4 +50,13 @@ public interface WindowState {
 
     /** Hears this window's place each time it changes; null stops. */
     void onPlace(@Nullable Consumer<Place> listener);
+
+    /**
+     * Hears the core's notices for this window: a message or reminder when it can show notices and had the focus last,
+     * and every chat read (its notices go); null stops.
+     */
+    void onNotice(@Nullable Consumer<Notice> listener);
+
+    /** Hears the unread count every window shows: as it is now, then each time it changes; null stops. */
+    void onCount(@Nullable Consumer<Integer> listener);
 }

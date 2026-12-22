@@ -1,4 +1,4 @@
-package app.unichat.ui.desktop;
+package app.unichat.service;
 
 /** Whether an incoming message (already filtered for muted chats) produces a desktop notification. */
 public final class NotificationPolicy {

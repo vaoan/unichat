@@ -1,0 +1,211 @@
+package app.unichat.service;
+
+import app.unichat.api.MemoryPreferences;
+import app.unichat.api.Notice;
+import app.unichat.api.SystemNotices;
+import app.unichat.api.WindowState;
+import app.unichat.model.Chat;
+import app.unichat.model.ConnectionState;
+import app.unichat.model.Message;
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.io.TempDir;
+
+import java.nio.file.Path;
+import java.time.Instant;
+import java.util.List;
+import java.util.concurrent.CopyOnWriteArrayList;
+import java.util.concurrent.atomic.AtomicBoolean;
+
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertTrue;
+
+/** The core tells the person what arrives, with or without a window: {@link Notices}. */
+class NoticesTest {
+    @TempDir Path dir;
+
+    private final MockChatService svc = new MockChatService();
+    private final MemoryPreferences prefs = new MemoryPreferences(Path.of("unused"));
+    private final Recorder system = new Recorder();
+    private WindowStates windows = new WindowStates(Path.of("unused"));
+    private Notices notices = new Notices(svc, windows, system, prefs);
+
+    @BeforeEach
+    void start() {
+        windows = new WindowStates(dir.resolve("windows.json"));
+        notices = new Notices(svc, windows, system, prefs);
+        notices.start(() -> { });
+    }
+
+    private Chat aChat() {
+        return svc.chats().stream().filter(c -> !c.archived() && !c.group() && !c.space() && !c.bridgeBot()).findFirst().orElseThrow();
+    }
+
+    private static Message from(Chat chat) {
+        Message m = new Message("m-" + System.nanoTime(), chat.id(), "@them", "Them", false, Instant.now());
+        m.setBody("hola");
+        return m;
+    }
+
+    @Test
+    void aMessageWithNoWindowReachesTheSystem() {
+        Chat chat = aChat();
+        notices.listener.incomingMessage(chat, from(chat));
+        assertEquals(1, system.shown.size());
+        Notice n = system.shown.getFirst();
+        assertEquals(Notice.Kind.MESSAGE, n.kind());
+        assertEquals(chat.id(), n.chatId());
+        assertEquals(chat.title(), n.title());
+        assertEquals("hola", n.body());
+    }
+
+    @Test
+    void withoutPreviewTheBodySaysOnlyWhere() {
+        prefs.setBool("notify.preview", false);
+        Chat chat = aChat();
+        notices.listener.incomingMessage(chat, from(chat));
+        assertFalse(system.shown.getFirst().body().contains("hola"));
+    }
+
+    @Test
+    void noticesTurnedOffShowNothing() {
+        prefs.setBool("notify.enabled", false);
+        Chat chat = aChat();
+        notices.listener.incomingMessage(chat, from(chat));
+        assertTrue(system.shown.isEmpty());
+    }
+
+    @Test
+    void aFocusedWindowShowingTheChatLeavesItOut() {
+        Chat chat = aChat();
+        WindowState w = windows.of("w");
+        w.open(chat.id());
+        w.focus(true);
+        notices.listener.incomingMessage(chat, from(chat));
+        assertTrue(system.shown.isEmpty());
+    }
+
+    @Test
+    void aChatOpenInAWindowWithoutTheFocusIsNotified() {
+        Chat chat = aChat();
+        WindowState w = windows.of("w");
+        w.open(chat.id());
+        w.focus(true);
+        w.focus(false);
+        notices.listener.incomingMessage(chat, from(chat));
+        assertEquals(1, system.shown.size());
+    }
+
+    @Test
+    void theLastFocusedWindowThatCanNotifyGetsItAlone() {
+        Chat chat = aChat();
+        WindowState w = windows.of("w");
+        List<Notice> got = new CopyOnWriteArrayList<>();
+        w.onNotice(got::add);
+        w.canNotify(true);
+        w.focus(true);
+        w.focus(false);
+        notices.listener.incomingMessage(chat, from(chat));
+        assertEquals(1, got.size());
+        assertTrue(system.shown.isEmpty());
+    }
+
+    @Test
+    void aWindowThatCanNotifyButIsGoneLeavesItToTheSystem() {
+        Chat chat = aChat();
+        WindowState w = windows.of("w");
+        w.onNotice(n -> { });
+        w.canNotify(true);
+        w.focus(true);
+        windows.gone("w");
+        notices.listener.incomingMessage(chat, from(chat));
+        assertEquals(1, system.shown.size());
+    }
+
+    @Test
+    void anArchivedChatIsLeftOutUnlessAsked() {
+        Chat chat = aChat();
+        chat.setArchived(true);
+        notices.listener.incomingMessage(chat, from(chat));
+        assertTrue(system.shown.isEmpty());
+        prefs.setBool(app.unichat.api.Preferences.NOTIFY_ARCHIVED, true);
+        notices.listener.incomingMessage(chat, from(chat));
+        assertEquals(1, system.shown.size());
+    }
+
+    @Test
+    void theCountReachesTheSystemAndEveryWindow() {
+        long unread = svc.chats().stream().filter(UnreadCount::inboxUnread).count();
+        assertEquals((int) unread, system.count);
+        List<Integer> heard = new CopyOnWriteArrayList<>();
+        windows.of("w").onCount(heard::add);
+        assertEquals(List.of((int) unread), heard, "a window listening late hears the count as it is");
+        Chat chat = svc.chats().stream().filter(c -> !UnreadCount.inboxUnread(c) && !c.archived() && !c.space()
+                && !c.muted() && !c.lowPriority() && !c.bridgeBot()).findFirst().orElseThrow();
+        chat.setUnreadCount(3);
+        notices.listener.chatsChanged();
+        assertEquals((int) unread + 1, system.count);
+        assertEquals((int) unread + 1, heard.getLast());
+    }
+
+    @Test
+    void readingAChatClearsItsNotices() {
+        Chat chat = aChat();
+        chat.setUnreadCount(1);
+        List<Notice> heard = new CopyOnWriteArrayList<>();
+        windows.of("w").onNotice(heard::add);
+        notices.listener.incomingMessage(chat, from(chat));
+        chat.setUnreadCount(0);
+        chat.setMarkedUnread(false);
+        notices.listener.chatsChanged();
+        assertEquals(Notice.Kind.CLEAR, system.shown.getLast().kind());
+        assertEquals(chat.id(), system.shown.getLast().chatId());
+        assertEquals(Notice.Kind.CLEAR, heard.getLast().kind());
+        int before = system.shown.size();
+        notices.listener.chatsChanged();
+        assertEquals(before, system.shown.size(), "cleared once");
+    }
+
+    @Test
+    void speechFollowsTheSetting() {
+        Chat chat = aChat();
+        Message m = from(chat);
+        notices.listener.incomingMessage(chat, m);
+        assertTrue(system.said.isEmpty());
+        prefs.setBool("a11y.speak", true);
+        notices.listener.incomingMessage(chat, m);
+        assertEquals(List.of(NoticeTexts.spoken(chat, m, true)), system.said);
+    }
+
+    @Test
+    void aReminderIsShownAndSpoken() {
+        prefs.setBool("a11y.speak", true);
+        Chat chat = aChat();
+        notices.listener.reminderDue(chat);
+        assertEquals(Notice.Kind.REMINDER, system.shown.getFirst().kind());
+        assertEquals(chat.title(), system.shown.getFirst().body());
+        assertEquals(1, system.said.size());
+    }
+
+    @Test
+    void aLoggedOutSessionIsSignedOut() {
+        AtomicBoolean out = new AtomicBoolean();
+        Notices n = new Notices(svc, windows, system, prefs);
+        n.start(() -> out.set(true));
+        n.listener.connectionChanged(ConnectionState.LOGGED_OUT);
+        assertTrue(out.get());
+        n.stop();
+    }
+
+    /** The system's side, as told. */
+    static final class Recorder implements SystemNotices {
+        final List<Notice> shown = new CopyOnWriteArrayList<>();
+        final List<String> said = new CopyOnWriteArrayList<>();
+        volatile int count = -1;
+
+        @Override public void show(Notice n) { shown.add(n); }
+        @Override public void count(int unread) { count = unread; }
+        @Override public void say(String text) { said.add(text); }
+    }
+}
