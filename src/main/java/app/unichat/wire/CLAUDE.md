@@ -22,6 +22,7 @@ The boundary (`api`, `service`) on HTTP, so a window can live in another process
 - A core alone serves the page always; `--core --web-front` opens it (`WebFront.open`). Tests: `web/WebShellUiTest` on `CoreAlone` and `HeadlessChrome`.
 
 ## Lessons
+- `WebUsageTest` read only imports from `./contract.js` or `../contract.js`: a view two folders down (`views/signin/sheet.js`, `../../contract.js`) called the core and no uses list said so. Its pattern takes any depth now (`(?:\./|(?:\.\./)+)`); a new folder of views is listed in `docs/protocol/uses-web.txt` the first time it calls the core.
 - The first `CoreRoles` served every getter of `Core` to any token holder, and `WebFront` opened `…/#<token>`: a leaked address (another user reading the browser's arguments) gave running programs and the Matrix token. The security reviewer found it before it shipped; `CoreRolesTest`, `WireGuardTest.theCodeInTheAddressOpensOneSessionOnceAndSoon`, `WebFrontTest`.
 - `publish` wrote each event to every `/events` socket from the core's callback, so a window that never read held the sync thread for good once the socket's buffer was full (`WireGuardTest.aWindowThatStopsReadingNeverHoldsTheCoreUp`, which hangs without the queue).
 - A test meant to prove "callbacks only" passed without the fix: it named an interface (`Texts`), which Jackson can't build anyway. The harm needs a concrete app class implementing the callback (`WireGuardTest.Recorder`). Break the fix and watch the test fail before trusting it.

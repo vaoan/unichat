@@ -162,6 +162,11 @@ public final class WindowStates {
         placeListeners.add(l);
     }
 
+    /** {@code l} no longer hears the places. */
+    public void removePlaceListener(BiConsumer<String, Place> l) {
+        placeListeners.remove(l);
+    }
+
     /** {@code l} hears each window taking or losing the focus, with the window's id; on the thread that told it. */
     public void addFocusListener(BiConsumer<String, Boolean> l) {
         focusListeners.add(l);

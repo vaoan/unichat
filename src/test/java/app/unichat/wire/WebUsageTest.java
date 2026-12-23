@@ -31,7 +31,7 @@ class WebUsageTest {
     private static final Path WEB = Path.of("src/main/resources/app/unichat/wire/web");
     static final Path USES_WEB = Path.of("docs/protocol/uses-web.txt");
     static final Path USES_JAVA = Path.of("docs/protocol/uses-java.txt");
-    private static final Pattern IMPORTS = Pattern.compile("import\\s*\\{([^}]*)}\\s*from\\s*'(?:\\.\\./|\\./)contract\\.js'");
+    private static final Pattern IMPORTS = Pattern.compile("import\\s*\\{([^}]*)}\\s*from\\s*'(?:\\./|(?:\\.\\./)+)contract\\.js'"); // from any folder's depth
     private static final Pattern ROLE_METHOD = Pattern.compile("\\b([a-z][A-Za-z]*)_([a-z][A-Za-z]*)\\b");
     private static final JsonNode CONTRACT = contract();
 

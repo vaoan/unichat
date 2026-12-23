@@ -10,6 +10,12 @@ chat.chats
 chat.messages
 chat.sendText
 session.logout
+signIns.back
+signIns.choose
+signIns.onChanged
+signIns.submit
+signIns.useCookieFile
+signIns.view
 texts.language
 texts.text
 welcome.demo
@@ -21,6 +27,7 @@ welcome.onSignedOut
 welcome.signedIn
 welcome.useLocal
 window.canNotify
+window.closeSheet
 window.draft
 window.focus
 window.onNotice

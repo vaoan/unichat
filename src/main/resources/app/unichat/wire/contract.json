@@ -1,6 +1,6 @@
 {
   "$schema" : "https://json-schema.org/draft/2020-12/schema",
-  "version" : "4.1",
+  "version" : "4.2",
   "roles" : {
     "ai" : {
       "enabled" : [ {
@@ -3090,6 +3090,107 @@
         "types" : [ ],
         "result" : {
           "type" : "null"
+        }
+      } ]
+    },
+    "signIns" : {
+      "back" : [ {
+        "params" : [ ],
+        "types" : [ ],
+        "result" : {
+          "type" : "null"
+        }
+      } ],
+      "canEmbedSites" : [ {
+        "params" : [ {
+          "type" : "boolean",
+          "x-name" : "yes"
+        } ],
+        "types" : [ "boolean" ],
+        "result" : {
+          "type" : "null"
+        }
+      } ],
+      "captured" : [ {
+        "params" : [ {
+          "type" : "object",
+          "additionalProperties" : {
+            "type" : "string"
+          },
+          "x-name" : "values"
+        } ],
+        "types" : [ "java.util.Map" ],
+        "result" : {
+          "type" : "null"
+        }
+      } ],
+      "choose" : [ {
+        "params" : [ {
+          "type" : "string",
+          "x-name" : "choiceId"
+        } ],
+        "types" : [ "java.lang.String" ],
+        "result" : {
+          "type" : "null"
+        }
+      } ],
+      "onChanged" : [ {
+        "params" : [ {
+          "anyOf" : [ {
+            "x-role" : "Runnable"
+          }, {
+            "type" : "null"
+          } ],
+          "x-name" : "l"
+        } ],
+        "types" : [ "java.lang.Runnable" ],
+        "result" : {
+          "type" : "null"
+        }
+      } ],
+      "start" : [ {
+        "params" : [ {
+          "anyOf" : [ {
+            "$ref" : "#/$defs/Network"
+          }, {
+            "type" : "null"
+          } ],
+          "x-name" : "n"
+        } ],
+        "types" : [ "app.unichat.model.Network" ],
+        "result" : {
+          "type" : "null"
+        }
+      } ],
+      "submit" : [ {
+        "params" : [ {
+          "type" : "object",
+          "additionalProperties" : {
+            "type" : "string"
+          },
+          "x-name" : "values"
+        } ],
+        "types" : [ "java.util.Map" ],
+        "result" : {
+          "type" : "null"
+        }
+      } ],
+      "useCookieFile" : [ {
+        "params" : [ {
+          "type" : "string",
+          "x-handle" : true,
+          "x-name" : "file"
+        } ],
+        "types" : [ "java.nio.file.Path" ],
+        "result" : {
+          "type" : "null"
+        }
+      } ],
+      "view" : [ {
+        "params" : [ ],
+        "types" : [ ],
+        "result" : {
+          "$ref" : "#/$defs/SignIns.View"
         }
       } ]
     },
@@ -6503,6 +6604,256 @@
       "x-java" : "app.unichat.service.SignInOutcome$State",
       "enum" : [ "SIGNING_IN", "SIGNED_IN", "FAILED", "NEEDS_PIN" ]
     },
+    "SignIns.Choice" : {
+      "x-java" : "app.unichat.api.SignIns$Choice",
+      "type" : "object",
+      "additionalProperties" : false,
+      "properties" : {
+        "@type" : {
+          "const" : "app.unichat.api.SignIns$Choice"
+        },
+        "id" : {
+          "type" : "string"
+        },
+        "title" : {
+          "type" : "string"
+        },
+        "detail" : {
+          "type" : "string"
+        },
+        "look" : {
+          "$ref" : "#/$defs/SignIns.Look"
+        },
+        "enabled" : {
+          "type" : "boolean"
+        },
+        "more" : {
+          "type" : "boolean"
+        },
+        "badge" : {
+          "type" : "string"
+        },
+        "a11y" : {
+          "type" : "string"
+        },
+        "chat" : {
+          "type" : "string"
+        }
+      },
+      "required" : [ "id", "title", "detail", "look", "enabled", "more", "badge", "a11y", "chat" ]
+    },
+    "SignIns.Embed" : {
+      "x-java" : "app.unichat.api.SignIns$Embed",
+      "type" : "object",
+      "additionalProperties" : false,
+      "properties" : {
+        "@type" : {
+          "const" : "app.unichat.api.SignIns$Embed"
+        },
+        "mode" : {
+          "$ref" : "#/$defs/SignIns.Embed.Mode"
+        },
+        "network" : {
+          "$ref" : "#/$defs/Network"
+        },
+        "params" : {
+          "anyOf" : [ {
+            "$ref" : "#/$defs/BridgeSignIn.CookieParams"
+          }, {
+            "type" : "null"
+          } ]
+        }
+      },
+      "required" : [ "mode", "network" ]
+    },
+    "SignIns.Embed.Mode" : {
+      "x-java" : "app.unichat.api.SignIns$Embed$Mode",
+      "enum" : [ "COOKIES", "CAPTURE", "TOKEN" ]
+    },
+    "SignIns.Field" : {
+      "x-java" : "app.unichat.api.SignIns$Field",
+      "type" : "object",
+      "additionalProperties" : false,
+      "properties" : {
+        "@type" : {
+          "const" : "app.unichat.api.SignIns$Field"
+        },
+        "id" : {
+          "type" : "string"
+        },
+        "label" : {
+          "type" : "string"
+        },
+        "input" : {
+          "$ref" : "#/$defs/SignIns.Input"
+        },
+        "placeholder" : {
+          "type" : "string"
+        },
+        "initial" : {
+          "type" : "string"
+        },
+        "options" : {
+          "type" : "array",
+          "items" : {
+            "type" : "string"
+          }
+        },
+        "help" : {
+          "type" : "string"
+        }
+      },
+      "required" : [ "id", "label", "input", "placeholder", "initial", "options", "help" ]
+    },
+    "SignIns.Input" : {
+      "x-java" : "app.unichat.api.SignIns$Input",
+      "enum" : [ "TEXT", "PASSWORD", "PHONE", "CODE", "EMAIL", "CHOICE", "LONG_TEXT" ]
+    },
+    "SignIns.Look" : {
+      "x-java" : "app.unichat.api.SignIns$Look",
+      "enum" : [ "PRIMARY", "SECONDARY", "LINK", "CARD", "FILE" ]
+    },
+    "SignIns.Qr" : {
+      "x-java" : "app.unichat.api.SignIns$Qr",
+      "type" : "object",
+      "additionalProperties" : false,
+      "properties" : {
+        "@type" : {
+          "const" : "app.unichat.api.SignIns$Qr"
+        },
+        "size" : {
+          "type" : "integer"
+        },
+        "rows" : {
+          "type" : "array",
+          "items" : {
+            "type" : "string"
+          }
+        }
+      },
+      "required" : [ "size", "rows" ]
+    },
+    "SignIns.Screen" : {
+      "x-java" : "app.unichat.api.SignIns$Screen",
+      "enum" : [ "NONE", "PICKER", "TELEGRAM_KEYS", "WORKING", "FLOWS", "STEP", "COOKIES", "DISCORD", "BOT_CHAT", "DONE", "FAILED" ]
+    },
+    "SignIns.Shown" : {
+      "x-java" : "app.unichat.api.SignIns$Shown",
+      "type" : "object",
+      "additionalProperties" : false,
+      "properties" : {
+        "@type" : {
+          "const" : "app.unichat.api.SignIns$Shown"
+        },
+        "kind" : {
+          "$ref" : "#/$defs/SignIns.Shown.Kind"
+        },
+        "qr" : {
+          "anyOf" : [ {
+            "$ref" : "#/$defs/SignIns.Qr"
+          }, {
+            "type" : "null"
+          } ]
+        },
+        "picture" : {
+          "type" : [ "string", "null" ],
+          "x-handle" : true
+        },
+        "text" : {
+          "type" : "string"
+        },
+        "a11y" : {
+          "type" : "string"
+        },
+        "copy" : {
+          "type" : "string"
+        },
+        "note" : {
+          "type" : "string"
+        }
+      },
+      "required" : [ "kind", "text", "a11y", "copy", "note" ]
+    },
+    "SignIns.Shown.Kind" : {
+      "x-java" : "app.unichat.api.SignIns$Shown$Kind",
+      "enum" : [ "QR", "CODE", "EMOJI" ]
+    },
+    "SignIns.View" : {
+      "x-java" : "app.unichat.api.SignIns$View",
+      "type" : "object",
+      "additionalProperties" : false,
+      "properties" : {
+        "@type" : {
+          "const" : "app.unichat.api.SignIns$View"
+        },
+        "screen" : {
+          "$ref" : "#/$defs/SignIns.Screen"
+        },
+        "title" : {
+          "type" : "string"
+        },
+        "back" : {
+          "type" : [ "string", "null" ]
+        },
+        "heading" : {
+          "type" : "string"
+        },
+        "step" : {
+          "type" : "string"
+        },
+        "lines" : {
+          "type" : "array",
+          "items" : {
+            "type" : "string"
+          }
+        },
+        "note" : {
+          "type" : "string"
+        },
+        "shown" : {
+          "anyOf" : [ {
+            "$ref" : "#/$defs/SignIns.Shown"
+          }, {
+            "type" : "null"
+          } ]
+        },
+        "fields" : {
+          "type" : "array",
+          "items" : {
+            "$ref" : "#/$defs/SignIns.Field"
+          }
+        },
+        "submit" : {
+          "type" : "string"
+        },
+        "choices" : {
+          "type" : "array",
+          "items" : {
+            "$ref" : "#/$defs/SignIns.Choice"
+          }
+        },
+        "status" : {
+          "type" : "string"
+        },
+        "busy" : {
+          "type" : "boolean"
+        },
+        "problem" : {
+          "type" : "string"
+        },
+        "problemField" : {
+          "type" : [ "string", "null" ]
+        },
+        "embed" : {
+          "anyOf" : [ {
+            "$ref" : "#/$defs/SignIns.Embed"
+          }, {
+            "type" : "null"
+          } ]
+        }
+      },
+      "required" : [ "screen", "title", "heading", "step", "lines", "note", "fields", "submit", "choices", "status", "busy", "problem" ]
+    },
     "SpeechEngine" : {
       "x-java" : "app.unichat.api.SpeechEngine",
       "enum" : [ "WHISPER", "CUSTOM" ]
@@ -7400,6 +7751,73 @@
       "name" : null
     },
     "SignInOutcome.State" : "SIGNING_IN",
+    "SignIns.Choice" : {
+      "@type" : "app.unichat.api.SignIns$Choice",
+      "id" : "text",
+      "title" : "text",
+      "detail" : "text",
+      "look" : "PRIMARY",
+      "enabled" : false,
+      "more" : false,
+      "badge" : "text",
+      "a11y" : "text",
+      "chat" : "text"
+    },
+    "SignIns.Embed" : {
+      "@type" : "app.unichat.api.SignIns$Embed",
+      "mode" : "COOKIES",
+      "network" : "WHATSAPP",
+      "params" : null
+    },
+    "SignIns.Embed.Mode" : "COOKIES",
+    "SignIns.Field" : {
+      "@type" : "app.unichat.api.SignIns$Field",
+      "id" : "text",
+      "label" : "text",
+      "input" : "TEXT",
+      "placeholder" : "text",
+      "initial" : "text",
+      "options" : [ ],
+      "help" : "text"
+    },
+    "SignIns.Input" : "TEXT",
+    "SignIns.Look" : "PRIMARY",
+    "SignIns.Qr" : {
+      "@type" : "app.unichat.api.SignIns$Qr",
+      "size" : 0,
+      "rows" : [ ]
+    },
+    "SignIns.Screen" : "NONE",
+    "SignIns.Shown" : {
+      "@type" : "app.unichat.api.SignIns$Shown",
+      "kind" : "QR",
+      "qr" : null,
+      "picture" : null,
+      "text" : "text",
+      "a11y" : "text",
+      "copy" : "text",
+      "note" : "text"
+    },
+    "SignIns.Shown.Kind" : "QR",
+    "SignIns.View" : {
+      "@type" : "app.unichat.api.SignIns$View",
+      "screen" : "NONE",
+      "title" : "text",
+      "back" : null,
+      "heading" : "text",
+      "step" : "text",
+      "lines" : [ ],
+      "note" : "text",
+      "shown" : null,
+      "fields" : [ ],
+      "submit" : "text",
+      "choices" : [ ],
+      "status" : "text",
+      "busy" : false,
+      "problem" : "text",
+      "problemField" : null,
+      "embed" : null
+    },
     "SpeechEngine" : "WHISPER",
     "SpeechModel" : "BASE",
     "StickerPack" : {

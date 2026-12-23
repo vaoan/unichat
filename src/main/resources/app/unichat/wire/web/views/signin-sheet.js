@@ -1,0 +1,55 @@
+// Signing in to a network (signIns): the core runs every step and says what to draw; this draws it over the window
+// and tells the core what the person did. Every text, choice and check is the core's.
+import { Component } from '../vendor/preact.module.js';
+import { html } from '../ui.js';
+import { listener, latest, upload } from '../client.js';
+import {
+  signIns_view, signIns_onChanged, signIns_choose, signIns_submit, signIns_back, signIns_useCookieFile, window_closeSheet,
+} from '../contract.js';
+import { Choices, Fields, Shown, Problem, Status } from './signin-parts.js';
+
+export class SignInSheet extends Component {
+  state = {view: null};
+
+  refresh = latest(async () => this.setState({view: await signIns_view()}));
+
+  async componentDidMount() {
+    await signIns_onChanged(listener(() => this.refresh()));
+    await this.refresh();
+  }
+
+  componentWillUnmount() {
+    signIns_onChanged(null).catch(reportError);
+  }
+
+  // A choice the person pressed; a FILE one is answered with the file they pick, sent to the core first.
+  async choose(choice, file) {
+    if (file) await signIns_useCookieFile(await upload(file));
+    else await signIns_choose(choice.id);
+  }
+
+  render({ t, ask }, { view }) {
+    if (!view || view.screen === 'NONE') return null;
+    return html`<section id="sign-in" class="sign-in" role="dialog" aria-modal="true" aria-labelledby="sign-in-title"
+        data-screen=${view.screen}>
+      <header>
+        ${view.back !== null && html`<button type="button" class="back" aria-label=${view.back} title=${view.back}
+          onClick=${() => ask(() => signIns_back())}>‹</button>`}
+        <h2 id="sign-in-title">${view.title}</h2>
+        <button type="button" class="close" aria-label=${t['common.close']} title=${t['common.close']}
+          onClick=${() => ask(() => window_closeSheet())}>✕</button>
+      </header>
+      <div class="sheet-body">
+        ${view.step && html`<p class="step">${view.step}</p>`}
+        ${view.heading && html`<p class="heading">${view.heading}</p>`}
+        ${view.lines.length > 0 && html`<ol class="lines">${view.lines.map((l, i) => html`<li key=${i}>${l}</li>`)}</ol>`}
+        ${view.note && html`<p class="note">${view.note}</p>`}
+        <${Shown} shown=${view.shown}/>
+        <${Fields} view=${view} onSubmit=${values => ask(() => signIns_submit(values))}/>
+        <${Problem} view=${view}/>
+        <${Status} view=${view}/>
+        <${Choices} t=${t} choices=${view.choices} busy=${view.busy} onChoose=${(c, file) => ask(() => this.choose(c, file))}/>
+      </div>
+    </section>`;
+  }
+}

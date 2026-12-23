@@ -3,6 +3,7 @@ package app.unichat.service;
 import app.unichat.api.AppUpdates;
 import app.unichat.api.Bars;
 import app.unichat.api.Core;
+import app.unichat.api.SignIns;
 import app.unichat.api.WindowRoles;
 import app.unichat.support.Later;
 import app.unichat.support.Storage;
@@ -12,6 +13,7 @@ import java.time.Clock;
 import java.time.ZoneId;
 import java.util.Map;
 import java.util.WeakHashMap;
+import java.util.concurrent.Executor;
 import java.util.function.Supplier;
 
 /**
@@ -30,8 +32,11 @@ public final class WindowViews {
     private final Supplier<AppUpdates> updates;
     private final Toasts toasts;
     private final BarChanges changes;
+    private final Executor work;
+    private final SignInWindows signIns;
 
-    private WindowViews(ChatService svc, WindowStates states, Later later, Clock clock, Storage disk, Supplier<AppUpdates> updates) {
+    private WindowViews(ChatService svc, WindowStates states, Later later, Clock clock, Storage disk, Supplier<AppUpdates> updates,
+                        Executor work) {
         this.svc = svc;
         this.states = states;
         this.later = later;
@@ -40,6 +45,8 @@ public final class WindowViews {
         this.updates = updates;
         this.toasts = new Toasts(svc::preferencesWarning);
         this.changes = new BarChanges(svc, disk, updates);
+        this.work = work;
+        this.signIns = new SignInWindows(this);
     }
 
     /** {@code svc}'s, made the first time it's asked: every window's place in {@link WindowStates#shared}, the real clock in this computer's zone. */
@@ -54,11 +61,21 @@ public final class WindowViews {
         return start(svc, states, later, clock, Storage.SHARED, Core::updates);
     }
 
+    /** The same, the core's blocking work (a sign-in's calls to a bridge, Chrome) run on {@code work} (tests: at once). */
+    public static WindowViews start(ChatService svc, WindowStates states, Later later, Clock clock, Executor work) {
+        return start(svc, states, later, clock, Storage.SHARED, Core::updates, work);
+    }
+
     /** The same, the banner reading {@code disk} and the update line {@code updates} (tests). */
-    static synchronized WindowViews start(ChatService svc, WindowStates states, Later later, Clock clock, Storage disk,
-                                          Supplier<AppUpdates> updates) {
+    static WindowViews start(ChatService svc, WindowStates states, Later later, Clock clock, Storage disk,
+                             Supplier<AppUpdates> updates) {
+        return start(svc, states, later, clock, disk, updates, r -> Thread.ofVirtual().name("core-work").start(r));
+    }
+
+    private static synchronized WindowViews start(ChatService svc, WindowStates states, Later later, Clock clock, Storage disk,
+                                                  Supplier<AppUpdates> updates, Executor work) {
         forget(svc);
-        WindowViews views = new WindowViews(svc, states, later, clock, disk, updates);
+        WindowViews views = new WindowViews(svc, states, later, clock, disk, updates, work);
         BY_SERVICE.put(svc, new WeakReference<>(views));
         svc.onSaveFailure(views.toasts::tellAll); // the session holds these views while it saves
         return views;
@@ -71,12 +88,24 @@ public final class WindowViews {
         if (views == null) return;
         svc.onSaveFailure(null);
         views.changes.stop();
+        views.signIns.stop();
     }
 
-    /** {@code window}'s roles: its place and its bars. */
+    /** {@code window}'s roles: its place, its bars and its sign-in. */
     public WindowRoles roles(String window) {
-        return new WindowRoles(states.of(window), bars(window));
+        return new WindowRoles(states.of(window), bars(window), signIns(window));
     }
+
+    /** {@code window}'s sign-in: it runs while the window's sheet is the settings' {@code addAccount} page. */
+    public SignIns signIns(String window) {
+        return signIns.of(window);
+    }
+
+    /** Whether {@code window} has a sign-in running. */
+    boolean signingIn(String window) { return signIns.signingIn(window); }
+
+    /** Where the core's blocking work runs. */
+    Executor work() { return work; }
 
     /** {@code window}'s bars. */
     public Bars bars(String window) {

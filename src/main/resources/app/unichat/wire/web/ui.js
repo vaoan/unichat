@@ -16,6 +16,7 @@ import { Chats } from './views/chats.js';
 import { Chat } from './views/chat.js';
 import { Composer } from './views/composer.js';
 import { Bars, Toast } from './views/bars.js';
+import { SignInSheet } from './views/signin-sheet.js';
 
 export const html = htm.bind(h);
 
@@ -25,7 +26,7 @@ export function cls(...names) { return names.filter(Boolean).join(' '); }
 const KEYS = ['web.title', 'web.views', 'web.chats', 'web.messages', 'web.write', 'web.send', 'web.pick', 'web.me',
   'web.lost', 'main.cmd.logout', 'login.welcome', 'login.subtitle', 'login.server.prompt', 'login.user.prompt',
   'login.password.prompt', 'login.signIn', 'login.useLocal', 'login.localInfo', 'login.orOwnServer', 'login.or',
-  'login.tryDemo', 'login.noServerHelp', 'web.allowNotices'];
+  'login.tryDemo', 'login.noServerHelp', 'web.allowNotices', 'common.close', 'login.pane.moreOptions'];
 
 const NO_BARS = {banner: null, alerts: [], update: null};
 
@@ -217,8 +218,14 @@ export class App extends Component {
           onSend=${text => this.send(chat.id, text)}/>`}
         ${s.error && html`<p id="error" role="alert" class="status">${s.error}</p>`}
       </main>
+      ${signingIn(s.place) && html`<${SignInSheet} t=${t} ask=${work => this.ask(work)}/>`}
     </div>`;
   }
+}
+
+// Whether the place's sheet is a sign-in (the settings' addAccount page): the core runs it while it is.
+function signingIn(place) {
+  return place?.sheet?.kind === 'SETTINGS' && place.sheet.page === 'addAccount';
 }
 
 render(h(App, null), document.body);

@@ -1,0 +1,167 @@
+package app.unichat.service;
+
+import app.unichat.api.SignIns;
+import app.unichat.api.WindowState;
+import app.unichat.model.Network;
+import app.unichat.support.I18n;
+import app.unichat.support.ManualLater;
+import org.junit.jupiter.api.Test;
+
+import java.time.Clock;
+import java.time.ZoneId;
+import java.util.List;
+import java.util.concurrent.CopyOnWriteArrayList;
+
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertNull;
+import static org.junit.jupiter.api.Assertions.assertTrue;
+
+/** Each window's sign-in, run by the core: it starts and ends with the window's place, and goes on while the window is away. */
+class SignInsTest {
+    private static final WindowState.Sheet.Kind SETTINGS = WindowState.Sheet.Kind.SETTINGS;
+    private final WindowStates states = WindowStates.inMemory();
+    private final BridgeDemo svc = new BridgeDemo() {
+        @Override public List<Network> availableNetworks() {
+            return super.availableNetworks().stream().filter(n -> n != Network.LINKEDIN).toList();
+        }
+    };
+    private final WindowViews views = WindowViews.start(svc, states, new ManualLater(), Clock.system(ZoneId.systemDefault()), Runnable::run);
+
+    private WindowState.Sheet sheet(String window) {
+        return states.of(window).place().sheet();
+    }
+
+    @Test
+    void startingWithNoNetworkShowsThePicker() {
+        SignIns a = views.signIns("a");
+        a.start(null);
+        assertEquals(new WindowState.Sheet(SETTINGS, null, "addAccount"), sheet("a"));
+        SignIns.View v = a.view();
+        assertEquals(SignIns.Screen.PICKER, v.screen());
+        assertEquals(I18n.t("accounts.add"), v.title());
+        assertEquals(I18n.t("accounts.pickNetwork"), v.heading());
+        assertEquals(I18n.t("accounts.riskNotice"), v.note());
+        assertEquals(I18n.t("common.back"), v.back());
+        List<Network> bridged = java.util.Arrays.stream(Network.values()).filter(Network::isBridged).toList();
+        assertEquals(bridged.stream().map(n -> "network:" + n.name()).toList(), v.choices().stream().map(SignIns.Choice::id).toList());
+        SignIns.Choice whatsapp = v.choices().get(0);
+        assertEquals("WhatsApp", whatsapp.title());
+        assertEquals(SignInTexts.method(Network.WHATSAPP), whatsapp.detail());
+        assertEquals(SignIns.Look.CARD, whatsapp.look());
+        assertTrue(whatsapp.enabled());
+        SignIns.Choice linkedin = v.choices().stream().filter(c -> c.id().equals("network:LINKEDIN")).findFirst().orElseThrow();
+        assertFalse(linkedin.enabled(), "its bridge is missing");
+        assertEquals(I18n.t("accounts.bridgeMissing"), linkedin.detail());
+        assertEquals("LinkedIn, " + I18n.t("accounts.bridgeMissing"), linkedin.a11y());
+        int count = Accounts.of(svc, Network.WHATSAPP).size();
+        if (count > 0) {
+            assertEquals(I18n.n("accounts.connectedCount", count), whatsapp.badge());
+            assertEquals("WhatsApp, " + whatsapp.detail() + ", " + I18n.t("accounts.connectedA11y", count), whatsapp.a11y());
+        }
+    }
+
+    @Test
+    void choosingANetworkStartsIt() {
+        SignIns a = views.signIns("a");
+        a.start(null);
+        a.choose("network:SIGNAL");
+        assertEquals(new WindowState.Sheet(SETTINGS, Network.SIGNAL, "addAccount"), sheet("a"));
+        assertEquals(SignIns.Screen.WORKING, a.view().screen());
+    }
+
+    @Test
+    void aSheetSetFromElsewhereStartsTheSignIn() {
+        states.of("a").showSheet(new WindowState.Sheet(SETTINGS, Network.SIGNAL, "addAccount"));
+        SignIns.View v = views.signIns("a").view();
+        assertEquals(SignIns.Screen.WORKING, v.screen());
+        assertEquals(I18n.t("login.connectTitle", "Signal"), v.title());
+        assertEquals(I18n.t("accounts.preparing", "Signal"), v.status());
+        assertTrue(v.busy());
+    }
+
+    @Test
+    void eachWindowHasItsOwnSignIn() {
+        views.signIns("a").start(Network.SIGNAL);
+        views.signIns("b").start(null);
+        assertEquals(SignIns.Screen.WORKING, views.signIns("a").view().screen());
+        assertEquals(SignIns.Screen.PICKER, views.signIns("b").view().screen());
+        assertEquals(SignIns.Screen.NONE, views.signIns("c").view().screen());
+    }
+
+    @Test
+    void aWindowThatComesBackFindsItsSignInWhereItWas() {
+        views.signIns("a").start(Network.SIGNAL);
+        SignIns.View before = views.signIns("a").view();
+        states.gone("a"); // the window's program ended, or its tab closed
+        assertEquals(before, views.signIns("a").view());
+    }
+
+    @Test
+    void startingTheSameNetworkAgainKeepsTheRunning() {
+        List<SignIns.View> told = new CopyOnWriteArrayList<>();
+        SignIns a = views.signIns("a");
+        a.start(Network.SIGNAL);
+        a.onChanged(() -> told.add(a.view()));
+        a.start(Network.SIGNAL);
+        assertEquals(List.of(), told, "the same sign-in, not a new one");
+        assertEquals(SignIns.Screen.WORKING, a.view().screen());
+    }
+
+    @Test
+    void leavingTheSheetEndsTheSignIn() {
+        SignIns a = views.signIns("a");
+        a.start(Network.SIGNAL);
+        assertTrue(views.signingIn("a"));
+        states.of("a").closeSheet();
+        assertEquals(SignIns.Screen.NONE, a.view().screen());
+        assertFalse(views.signingIn("a"), "nothing kept for a window not signing in");
+    }
+
+    @Test
+    void backFromThePickerIsTheAccountsPage() {
+        SignIns a = views.signIns("a");
+        a.start(null);
+        a.back();
+        assertEquals(new WindowState.Sheet(SETTINGS, null, "accounts"), sheet("a"));
+        assertEquals(SignIns.Screen.NONE, a.view().screen());
+        a.start(Network.SIGNAL);
+        a.back();
+        assertEquals(new WindowState.Sheet(SETTINGS, null, "addAccount"), sheet("a"), "a network's back is the picker");
+        assertEquals(SignIns.Screen.PICKER, a.view().screen());
+    }
+
+    @Test
+    void everyChangeIsTold() {
+        List<SignIns.Screen> told = new CopyOnWriteArrayList<>();
+        SignIns a = views.signIns("a");
+        a.onChanged(() -> told.add(a.view().screen()));
+        a.start(null);
+        a.choose("network:SIGNAL");
+        states.of("a").closeSheet();
+        assertEquals(List.of(SignIns.Screen.PICKER, SignIns.Screen.WORKING, SignIns.Screen.NONE), told);
+        a.onChanged(null);
+        a.start(null);
+        assertEquals(3, told.size(), "no one listens any more");
+        assertNull(views.signIns("b").view().embed());
+    }
+
+    /** The places are every session's: following them never keeps a session alive once nothing else holds it. */
+    @Test
+    @edu.umd.cs.findbugs.annotations.SuppressFBWarnings(value = "DM_GC", justification = "it measures what is kept after a collection (as its NOPMD says)")
+    void followingThePlacesNeverKeepsTheSessionAlive() {
+        java.lang.ref.WeakReference<ChatService> gone = startedThenDropped();
+        for (int collections = 0; gone.get() != null; collections++) { // collected once only the places' listeners could hold it
+            assertTrue(collections < 200, "the places' listeners keep the session alive");
+            System.gc(); // NOPMD: DoNotCallGarbageCollectionExplicitly, it measures what is kept after a collection
+        }
+        states.of("z").showSheet(new WindowState.Sheet(SETTINGS, Network.SIGNAL, "addAccount")); // its listener lets go
+    }
+
+    private java.lang.ref.WeakReference<ChatService> startedThenDropped() {
+        MockChatService other = new MockChatService();
+        WindowViews.start(other, states, new ManualLater(), Clock.system(ZoneId.systemDefault()), Runnable::run).signIns("y").start(null);
+        states.of("y").closeSheet();
+        return new java.lang.ref.WeakReference<>(other);
+    }
+}
