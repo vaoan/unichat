@@ -129,6 +129,32 @@ class WebBotSignInUiTest {
         }
     }
 
+    @Test
+    void discordSignsInThroughChromeAndItsTokenGoesAsTheBotsCommand() throws Exception {
+        String token = "MTIzNDU2Nzg5MDEyMzQ1Njc4OQ.GaBcDe.abcdefghijklmnopqrstuvwxyz0123456789AB";
+        app.unichat.login.FakeBrowserSignIn browser = new app.unichat.login.FakeBrowserSignIn();
+        browser.installed = java.nio.file.Path.of("chrome");
+        browser.chromeAnswer = java.util.Map.of("token", token);
+        browser.letChromeAnswer();
+        app.unichat.api.BrowserSignIn before = app.unichat.api.Core.browserSignIn();
+        app.unichat.api.Core.use(browser);
+        app.unichat.service.BotPlayer player = new app.unichat.service.BotPlayer(Network.DISCORD);
+        try (CoreAlone core = CoreAlone.start(player); HeadlessChrome chrome = HeadlessChrome.start(); WebPage p = chrome.page()) {
+            ready(p, core);
+            SignIns signIns = WindowViews.of(player).signIns(windowId(p));
+            signIns.start(Network.DISCORD);
+            p.waitFor("document.querySelector(\"#sign-in[data-screen=DISCORD] .choice[data-id=chrome]\") !== null");
+            assertEquals(I18n.t("login.discord.connect"), p.text("#sign-in .heading"));
+            p.click("#sign-in .choice[data-id=chrome]");
+            p.waitFor("document.querySelector('#sign-in .heading')?.textContent === " + quoted(I18n.t("login.wizard.sessionSent")));
+            assertEquals(java.util.List.of(app.unichat.service.BotCommands.discordToken(Network.DISCORD, token)), player.sent());
+            assertFalse(String.valueOf(p.eval("document.documentElement.outerHTML")).contains(token), "the token is nowhere in the page");
+        } finally {
+            app.unichat.api.Core.use(before);
+            WindowViews.forget(player);
+        }
+    }
+
     /** How many times the bot got the cookies holding {@code value}. */
     private static long botHeard(app.unichat.service.BotPlayer bot, String value) {
         return bot.sent().stream().filter(m -> m.contains(value)).count();

@@ -1,8 +1,5 @@
 package app.unichat.service;
 
-import app.unichat.api.CookieSpec;
-import app.unichat.api.CookieTxtResult;
-import app.unichat.api.SessionCookies;
 import app.unichat.api.SignIns;
 import app.unichat.model.Network;
 import app.unichat.support.Errors;
@@ -19,14 +16,13 @@ import java.util.function.Consumer;
 import java.util.function.Supplier;
 
 /**
- * A cookie network signed in through its bot: first where the session comes from (one the person's browsers have, the
- * window's own site, Chrome, a cookies.txt, or pasting it), then the bot's chat once it's sent. The cookies go from here
- * to the bot; a window only ever sees their labels. While the person chooses, what the bot says waits.
+ * A network signed in through its bot, the secret first ({@link BotWays}: a cookie network's session, Discord's token),
+ * then the bot's chat once it's sent. The secret goes from here to the bot; a window only ever sees labels. While the
+ * person chooses, what the bot says waits; with nothing to choose, the bot's own way shows at once.
  */
-final class CookieBotRun implements SignInRun {
-    private final Network n;
+final class BotWaysRun implements SignInRun {
     private final Consumer<SignIns.View> show;
-    private final CookieSources sources;
+    private final BotWays ways;
     private final Executor work;
     private final ViewText text;
     private final BotChatRun bot;
@@ -42,11 +38,10 @@ final class CookieBotRun implements SignInRun {
     /** Held from making a screen until it's shown: one made before the person's last move never lands after it. */
     private final Object showing = new Object();
 
-    CookieBotRun(ChatService svc, Network n, Supplier<Instant> now, Consumer<SignIns.View> show, BotChatRun.Moves moves,
-                 CookieSources sources, Executor work) {
-        this.n = n;
+    BotWaysRun(ChatService svc, Network n, Supplier<Instant> now, Consumer<SignIns.View> show, BotChatRun.Moves moves,
+               BotWays ways, Executor work) {
         this.show = show;
-        this.sources = sources;
+        this.ways = ways;
         this.work = work;
         this.text = new ViewText(n);
         this.bot = new BotChatRun(svc, n, now, this::fromBot, moves);
@@ -54,18 +49,20 @@ final class CookieBotRun implements SignInRun {
 
     @Override
     public void begin() {
+        String looking = ways.looking();
         synchronized (this) {
-            choosing = true;
+            choosing = !ways.choices().isEmpty(); // nothing to choose: the bot's own way
             ready = false;
             busy = false;
             embedOpen = false;
-            status = I18n.t("login.cookies.searching", n.displayName());
+            status = looking;
         }
         bot.begin();
+        if (looking.isEmpty()) return;
         work.execute(() -> {
-            sources.lookForBot();
+            ways.look();
             synchronized (this) {
-                if (status.equals(I18n.t("login.cookies.searching", n.displayName()))) status = "";
+                if (status.equals(looking)) status = "";
             }
             showChoices(null);
         });
@@ -114,12 +111,12 @@ final class CookieBotRun implements SignInRun {
                     embedOpen = true;
                     busy = false;
                 }
-                showChoices(sources.botEmbed());
+                showChoices(ways.embed());
             }
             case "chrome" -> chrome();
-            case "cancel" -> sources.stopChrome();
+            case "cancel" -> ways.stopChrome();
             default -> {
-                SessionCookies found = sources.session(id);
+                Map<String, String> found = ways.found(id);
                 if (found == null) release(null);
                 else send(found);
             }
@@ -134,16 +131,20 @@ final class CookieBotRun implements SignInRun {
     @Override
     public boolean useCookieFile(Path file) {
         synchronized (this) {
-            if (!choosing || busy || cancelled || !ready) return false;
+            boolean offered = screen.choices().stream().anyMatch(c -> c.look() == SignIns.Look.FILE && c.enabled());
+            if (!choosing || busy || cancelled || !ready || !offered) return false;
             busy = true;
         }
         showChoices(null);
         work.execute(() -> {
-            CookieTxtResult r = sources.readForBot(file);
-            SessionCookies cookies = r.cookies();
-            if (r.kind() == CookieTxtResult.Kind.OK && cookies != null) send(cookies);
-            else release(r.kind() == CookieTxtResult.Kind.MISSING ? SignInTexts.missingMessage(n, r.missing())
-                    : Objects.requireNonNullElse(r.message(), ""));
+            Map<String, String> values;
+            try {
+                values = ways.read(file);
+            } catch (IllegalArgumentException none) {
+                release(Objects.requireNonNullElse(none.getMessage(), ""));
+                return;
+            }
+            send(values);
         });
         return true;
     }
@@ -155,7 +156,7 @@ final class CookieBotRun implements SignInRun {
             embedOpen = false;
             busy = true;
         }
-        send(CookieSpec.forNetwork(n).select(values));
+        send(ways.fromSite(values));
     }
 
     @Override
@@ -163,7 +164,7 @@ final class CookieBotRun implements SignInRun {
         synchronized (this) {
             cancelled = true;
         }
-        sources.cancel();
+        ways.cancel();
         bot.cancel();
     }
 
@@ -171,17 +172,17 @@ final class CookieBotRun implements SignInRun {
         synchronized (showing) {
             show.accept(text.chromeWait());
         }
-        sources.chromeForBot((values, problem) -> {
+        ways.chrome((values, problem) -> {
             if (values == null) release(problem); // closed: the same choices again
-            else send(new SessionCookies(n, values));
+            else send(values);
         });
     }
 
-    /** The session goes to the bot as its cookies command; the bot's chat then waits for its answer. */
-    private void send(SessionCookies cookies) {
+    /** The secret goes to the bot as its command; the bot's chat then waits for its answer. */
+    private void send(Map<String, String> values) {
         String command;
         try {
-            command = BotCommands.cookies(cookies);
+            command = ways.command(values);
         } catch (IllegalArgumentException refused) {
             release(Objects.requireNonNullElse(refused.getMessage(), ""));
             return;
@@ -214,7 +215,7 @@ final class CookieBotRun implements SignInRun {
             SignIns.View v;
             synchronized (this) {
                 if (cancelled || !choosing) return;
-                v = text.botCookies(sources.botNote(), ready ? sources.botChoices() : List.of(), status, busy || !ready, embed);
+                v = ways.view(ready ? ways.choices() : List.of(), status, busy || !ready, embed);
                 screen = v;
             }
             show.accept(v);

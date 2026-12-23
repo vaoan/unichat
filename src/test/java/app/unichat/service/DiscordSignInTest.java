@@ -1,0 +1,99 @@
+package app.unichat.service;
+
+import app.unichat.api.SignIns;
+import app.unichat.login.FakeBrowserSignIn;
+import app.unichat.model.Network;
+import app.unichat.support.I18n;
+import org.junit.jupiter.api.Test;
+
+import java.nio.file.Path;
+import java.time.Instant;
+import java.util.List;
+import java.util.Map;
+import java.util.concurrent.CopyOnWriteArrayList;
+
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertTrue;
+
+/** Discord signed in through its bot: the token comes from discord.com, in the window or in Chrome, and goes as a command. */
+class DiscordSignInTest {
+    private static final Instant START = Instant.parse("2026-12-23T10:00:00Z");
+    static final String TOKEN = "MTIzNDU2Nzg5MDEyMzQ1Njc4OQ.GaBcDe.abcdefghijklmnopqrstuvwxyz0123456789AB";
+    private final BotPlayer svc = new BotPlayer(Network.DISCORD);
+    private final FakeBrowserSignIn browser = new FakeBrowserSignIn();
+    private final List<SignIns.View> shown = new CopyOnWriteArrayList<>();
+
+    private BotWaysRun run(boolean embeds) {
+        return new BotWaysRun(svc, Network.DISCORD, () -> START, shown::add, new BotChatRun.Moves() {
+            @Override public void picker() { /* where the window goes isn't this test's */ }
+            @Override public void accounts() { /* idem */ }
+            @Override public void openChat(String chatId) { /* idem */ }
+            @Override public void toast(String text) { /* idem */ }
+        }, new DiscordWays(new CookieSources(Network.DISCORD, browser, embeds, Runnable::run)), Runnable::run);
+    }
+
+    private SignIns.View last() { return shown.getLast(); }
+
+    private List<String> ids() { return last().choices().stream().map(SignIns.Choice::id).toList(); }
+
+    @Test
+    void theTokenGoesAsTheBotsCommandOnly() {
+        browser.installed = Path.of("chrome");
+        browser.chromeAnswer = Map.of("token", TOKEN);
+        browser.letChromeAnswer();
+        BotWaysRun run = run(false);
+        run.begin();
+        assertEquals(SignIns.Screen.DISCORD, last().screen());
+        assertEquals(I18n.t("login.discord.connect"), last().heading());
+        assertEquals(I18n.t("login.discord.help"), last().note());
+        run.choose("chrome");
+        assertEquals(List.of(BotCommands.discordToken(Network.DISCORD, TOKEN)), svc.sent());
+        assertEquals(SignIns.Screen.BOT_CHAT, last().screen());
+        assertFalse(shown.toString().contains(TOKEN), "the token is on no screen");
+    }
+
+    @Test
+    void aCapturedValueThatIsntATokenIsRefused() {
+        BotWaysRun run = run(true);
+        run.begin();
+        run.captured(Map.of("token", TOKEN));
+        assertEquals(List.of(), svc.sent(), "nothing was opened to give it");
+        run.choose("here");
+        assertEquals(new SignIns.Embed(SignIns.Embed.Mode.TOKEN, Network.DISCORD, null), last().embed());
+        run.captured(Map.of("token", TOKEN + "\n!discord logout"));
+        assertEquals(List.of(), svc.sent(), "a second command never reaches the bot");
+        assertEquals(I18n.t("login.discord.badToken"), last().status());
+        assertFalse(shown.toString().contains("logout"), "what the page gave isn't repeated");
+        run.choose("here");
+        run.captured(Map.of("token", TOKEN));
+        assertEquals(List.of(BotCommands.discordToken(Network.DISCORD, TOKEN)), svc.sent());
+    }
+
+    @Test
+    void aSendThatFailsComesBackToDiscordsScreen() {
+        svc.sendFails = true;
+        BotWaysRun run = run(true);
+        run.begin();
+        run.choose("here");
+        run.captured(Map.of("token", TOKEN));
+        assertEquals(SignIns.Screen.DISCORD, last().screen());
+        assertTrue(last().status().startsWith(I18n.t("login.sendFailed", "").strip()), last().status());
+        assertEquals(List.of("here"), ids());
+    }
+
+    @Test
+    void aWindowThatEmbedsGetsHereAndOneThatCantGetsChrome() {
+        BotWaysRun inWindow = run(true);
+        inWindow.begin();
+        assertEquals(List.of("here"), ids());
+        browser.installed = Path.of("chrome");
+        BotWaysRun withChrome = run(false);
+        withChrome.begin();
+        assertEquals(List.of("chrome"), ids());
+        browser.installed = null;
+        BotWaysRun neither = run(false);
+        neither.begin();
+        assertEquals(SignIns.Screen.BOT_CHAT, last().screen(), "the bot's own way, as before");
+    }
+}

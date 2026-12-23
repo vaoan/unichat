@@ -23,4 +23,14 @@ class DiscordTokenTest {
         assertFalse(DiscordToken.isToken("a.b.c"));
         assertFalse(DiscordToken.isToken("MTIz.GaBcDe.abc def"), "no spaces (it goes into a bot command)");
     }
+
+    @Test
+    void chromeAsksForTheTokenThePageHolds() {
+        app.unichat.api.BridgeSignIn.CookieParams p = DiscordToken.chromeParams();
+        assertTrue(p.url().equals(DiscordToken.LOGIN_URL) && DiscordToken.EXTRACT_JS.equals(p.extractJs()), "discord.com, read by the page's script");
+        var f = p.fields().getFirst();
+        assertTrue(p.fields().size() == 1 && "token".equals(f.id()) && f.required(), "one field, the token");
+        assertTrue("special".equals(f.sources().getFirst().type()) && app.unichat.support.DiscordTokens.PATTERN.equals(f.pattern()),
+                "filled from the page, only in a token's shape");
+    }
 }

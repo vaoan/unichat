@@ -90,6 +90,12 @@ final class ViewText {
                 null, List.of(), "", choices, status, busy, "", null, embed);
     }
 
+    /** Where Discord's token comes from: discord.com in the window or in Chrome. */
+    SignIns.View discord(List<SignIns.Choice> choices, String status, boolean busy, SignIns.@Nullable Embed embed) {
+        return new SignIns.View(SignIns.Screen.DISCORD, title(), back(), I18n.t("login.discord.connect"), "", List.of(), I18n.t("login.discord.help"),
+                null, List.of(), "", choices, status, busy, "", null, embed);
+    }
+
     /** Signed in through the bot: what it said, and where to go next. */
     SignIns.View botDone(String heading, List<String> lines, List<SignIns.Choice> choices) {
         return new SignIns.View(SignIns.Screen.DONE, title(), null, heading, "", lines, "", null, List.of(), "", choices, "", false, "", null, null);

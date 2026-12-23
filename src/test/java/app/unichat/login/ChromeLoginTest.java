@@ -99,6 +99,27 @@ class ChromeLoginTest {
         assertEquals(Map.of("JSESSIONID", "\"ajax:1\"", "li_at", "x"), c);
     }
 
+    static final String TOKEN = "MTIzNDU2Nzg5MDEyMzQ1Njc4OQ.GaBcDe.abcdefghijklmnopqrstuvwxyz0123456789AB";
+
+    @Test
+    @SuppressFBWarnings(value = "DMI_HARDCODED_ABSOLUTE_FILENAME", justification = "a fixed path the test passes in as input; nothing is read or written there")
+    void aTokenThePageHoldsFillsTheSpecialField() {
+        ChromeLogin login = new ChromeLogin(Network.DISCORD, app.unichat.api.DiscordToken.chromeParams(), Path.of("/x"), dir);
+        String app = "https://discord.com/channels/@me";
+        assertEquals(Map.of("token", TOKEN), login.values(app, Map.of(), TOKEN));
+        assertNull(login.values(app, Map.of(), null), "not signed in yet");
+        assertNull(login.values(app, Map.of(), TOKEN + "\n!discord logout"), "only a token's shape, nothing after it");
+        assertNull(login.values(app, Map.of("token", TOKEN), null), "a cookie isn't the page's token");
+    }
+
+    @Test
+    void whatThePageSaidIsReadAsText() throws Exception {
+        assertEquals(TOKEN, ChromeLogin.evaluatedIn("{\"id\":3,\"result\":{\"result\":{\"type\":\"string\",\"value\":\"" + TOKEN + "\"}}}"));
+        assertNull(ChromeLogin.evaluatedIn("{\"id\":3,\"result\":{\"result\":{\"type\":\"object\",\"subtype\":\"null\",\"value\":null}}}"));
+        assertNull(ChromeLogin.evaluatedIn("{\"id\":3,\"result\":{\"result\":{\"type\":\"number\",\"value\":4}}}"), "only a string");
+        assertNull(ChromeLogin.evaluatedIn("{\"id\":3,\"result\":{\"exceptionDetails\":{}}}"));
+    }
+
     @Test
     @SuppressFBWarnings(value = "DMI_HARDCODED_ABSOLUTE_FILENAME", justification = "a fixed path the test passes in as input; nothing is read or written there")
     void aGuestSessionIsNotASession() {

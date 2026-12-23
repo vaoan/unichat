@@ -144,8 +144,8 @@ final class CookieSources {
         }
         if (embeds) {
             out.add(choice("here", I18n.t("login.cookies.otherAccount"), SignIns.Look.SECONDARY, I18n.t("login.pane.openWindowA11y", n.displayName())));
-        } else if (browser.installedChrome() != null) {
-            out.add(choice("chrome", I18n.t("login.pane.signInChrome"), SignIns.Look.PRIMARY, I18n.t("login.pane.chromeA11y", n.displayName())));
+        } else if (chromeInstalled()) {
+            out.add(chromeChoice());
         }
         out.add(choice("file", I18n.t("login.cookieFile.choose"), SignIns.Look.FILE, I18n.t("login.cookieFile.choose")));
         out.add(choice("paste", I18n.t("login.cookies.paste"), SignIns.Look.LINK, I18n.t("login.cookies.paste")));
@@ -185,9 +185,23 @@ final class CookieSources {
         }
     }
 
-    /** Signs in to {@code n} with the Chrome on this computer, for its cookies; {@code then} hears them, by name. */
-    void chromeForBot(ChromeDone then) {
-        chrome(browser.installedChrome(), BridgeCookies.paramsFor(n, CookieSpec.forNetwork(n)), then);
+    /** Signs in to {@code n} with the Chrome on this computer, for {@code params}; {@code then} hears the values, by name. */
+    void chromeForBot(BridgeSignIn.CookieParams params, ChromeDone then) {
+        chrome(browser.installedChrome(), params, then);
+    }
+
+    /** The network signed in to. */
+    Network network() { return n; }
+
+    /** Whether the window can open the network's site inside itself. */
+    boolean embeds() { return embeds; }
+
+    /** Whether this computer has a Chrome to sign in with. */
+    boolean chromeInstalled() { return browser.installedChrome() != null; }
+
+    /** Signing in with that Chrome, as a choice. */
+    SignIns.Choice chromeChoice() {
+        return choice("chrome", I18n.t("login.pane.signInChrome"), SignIns.Look.PRIMARY, I18n.t("login.pane.chromeA11y", n.displayName()));
     }
 
     private void chrome(@Nullable Path at, BridgeSignIn.CookieParams params, ChromeDone then) {

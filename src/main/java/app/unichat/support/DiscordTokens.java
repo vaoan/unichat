@@ -13,8 +13,8 @@ public final class DiscordTokens {
     private DiscordTokens() {}
 
     /** user-id.timestamp.hmac (base64url parts), or the older "mfa." form. */
-    private static final Pattern USER_TOKEN =
-            Pattern.compile("[A-Za-z0-9_-]{20,}\\.[A-Za-z0-9_-]{4,}\\.[A-Za-z0-9_-]{20,}|mfa\\.[A-Za-z0-9_-]{40,}");
+    public static final String PATTERN = "[A-Za-z0-9_-]{20,}\\.[A-Za-z0-9_-]{4,}\\.[A-Za-z0-9_-]{20,}|mfa\\.[A-Za-z0-9_-]{40,}";
+    private static final Pattern USER_TOKEN = Pattern.compile(PATTERN);
 
     public static boolean isUserToken(@Nullable String s) {
         return s != null && USER_TOKEN.matcher(s).matches();

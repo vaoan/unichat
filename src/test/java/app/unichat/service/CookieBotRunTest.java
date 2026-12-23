@@ -33,17 +33,17 @@ class CookieBotRunTest {
     private final List<SignIns.View> shown = new CopyOnWriteArrayList<>();
     private final List<String> moves = new CopyOnWriteArrayList<>();
 
-    private CookieBotRun run(boolean embeds, Executor work) {
+    private BotWaysRun run(boolean embeds, Executor work) {
         return run(embeds, work, shown::add);
     }
 
-    private CookieBotRun run(boolean embeds, Executor work, java.util.function.Consumer<SignIns.View> show) {
-        return new CookieBotRun(svc, Network.INSTAGRAM, () -> START, show, new BotChatRun.Moves() {
+    private BotWaysRun run(boolean embeds, Executor work, java.util.function.Consumer<SignIns.View> show) {
+        return new BotWaysRun(svc, Network.INSTAGRAM, () -> START, show, new BotChatRun.Moves() {
             @Override public void picker() { moves.add("picker"); }
             @Override public void accounts() { moves.add("accounts"); }
             @Override public void openChat(String chatId) { moves.add("chat:" + chatId); }
             @Override public void toast(String text) { moves.add("toast:" + text); }
-        }, new CookieSources(Network.INSTAGRAM, browser, embeds, work), work);
+        }, new CookieWays(new CookieSources(Network.INSTAGRAM, browser, embeds, work)), work);
     }
 
     private SignIns.View last() { return shown.getLast(); }
@@ -54,7 +54,7 @@ class CookieBotRunTest {
     void aSessionFoundGoesToTheBotAsTheCookiesJson() {
         browser.sessions = List.of(new app.unichat.api.BrowserSession("Firefox", "default", COOKIES));
         ManualWork work = new ManualWork();
-        CookieBotRun run = run(false, work);
+        BotWaysRun run = run(false, work);
         run.begin();
         assertEquals(SignIns.Screen.COOKIES, last().screen());
         assertEquals(I18n.t("login.cookies.choose", "Instagram"), last().heading());
@@ -77,7 +77,7 @@ class CookieBotRunTest {
         Map<String, String> values = Map.of("sessionid", "from-chrome", "csrftoken", "c");
         browser.chromeAnswer = values;
         ManualWork work = new ManualWork();
-        CookieBotRun run = run(false, work);
+        BotWaysRun run = run(false, work);
         run.begin();
         work.runAll();
         run.choose("chrome");
@@ -92,7 +92,7 @@ class CookieBotRunTest {
     void aSendThatFailsComesBackToTheChoices() {
         browser.sessions = List.of(new app.unichat.api.BrowserSession("Firefox", "", COOKIES));
         svc.sendFails = true;
-        CookieBotRun run = run(false, Runnable::run);
+        BotWaysRun run = run(false, Runnable::run);
         run.begin();
         run.choose("session:0");
         assertEquals(SignIns.Screen.COOKIES, last().screen());
@@ -105,7 +105,7 @@ class CookieBotRunTest {
     @Test
     void aCookieFileGoesTooAndIsGone() throws Exception {
         browser.cookieTxt = CookieTxtResult.ok(COOKIES);
-        CookieBotRun run = run(false, Runnable::run);
+        BotWaysRun run = run(false, Runnable::run);
         run.begin();
         Path folder = Files.createDirectories(UploadFolder.path().resolve("t" + System.nanoTime()));
         Path file = Files.writeString(folder.resolve("cookies.txt"), "# Netscape HTTP Cookie File\n");
@@ -113,7 +113,7 @@ class CookieBotRunTest {
         assertEquals(List.of(BotCommands.cookies(COOKIES)), svc.sent());
         assertFalse(Files.exists(file));
         browser.cookieTxt = CookieTxtResult.missing(List.of("sessionid"));
-        CookieBotRun again = run(false, Runnable::run);
+        BotWaysRun again = run(false, Runnable::run);
         again.begin();
         Path other = Files.writeString(Files.createDirectories(folder).resolve("c.txt"), "x");
         assertTrue(again.useCookieFile(other));
@@ -127,7 +127,7 @@ class CookieBotRunTest {
         java.util.concurrent.CountDownLatch made = new java.util.concurrent.CountDownLatch(1);
         java.util.concurrent.CountDownLatch go = new java.util.concurrent.CountDownLatch(1);
         Thread[] worker = new Thread[1];
-        CookieBotRun[] run = new CookieBotRun[1];
+        BotWaysRun[] run = new BotWaysRun[1];
         run[0] = run(false, r -> {
             worker[0] = new Thread(r, "work");
             worker[0].start();
@@ -156,7 +156,7 @@ class CookieBotRunTest {
 
     @Test
     void pastingShowsTheAnswerField() {
-        CookieBotRun run = run(false, Runnable::run);
+        BotWaysRun run = run(false, Runnable::run);
         run.begin();
         run.choose("paste");
         assertEquals(SignIns.Screen.BOT_CHAT, last().screen());
@@ -167,7 +167,7 @@ class CookieBotRunTest {
 
     @Test
     void theWindowsOwnSiteGivesTheCookiesOnlyOnceOpened() {
-        CookieBotRun run = run(true, Runnable::run);
+        BotWaysRun run = run(true, Runnable::run);
         run.begin();
         assertEquals(List.of("here", "file", "paste"), ids());
         run.captured(Map.of("sessionid", "made-up"));
@@ -186,7 +186,7 @@ class CookieBotRunTest {
     void leavingClosesChromeAndCancelsTheLogin() {
         browser.installed = Path.of("chrome");
         ManualWork work = new ManualWork();
-        CookieBotRun run = run(false, work);
+        BotWaysRun run = run(false, work);
         run.begin();
         work.runAll();
         run.choose("chrome");

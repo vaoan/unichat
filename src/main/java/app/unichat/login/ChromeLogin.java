@@ -196,7 +196,7 @@ public final class ChromeLogin implements BrowserSignIn.ChromeRun {
                 if (noTabs[0] >= NO_TABS_LIMIT) return CLOSED;
                 for (String url : tabs) {
                     if (!end.matcher(url).find()) continue;
-                    Map<String, String> values = values(url, readCookies(port, domain));
+                    Map<String, String> values = values(url, readCookies(port, domain), evaluated());
                     if (values != null) return values;
                 }
                 return null;
@@ -270,8 +270,45 @@ public final class ChromeLogin implements BrowserSignIn.ChromeRun {
 
     /** The step's values from these cookies, or null while the session isn't there yet. */
     @Nullable Map<String, String> values(String url, Map<String, String> cookies) {
+        return values(url, cookies, null);
+    }
+
+    /**
+     * The step's values, or null while the session isn't there yet. With a script to run in the page, they are what it
+     * gave ({@code extracted}), in every field filled from the page, and only in the shape the field asks for.
+     */
+    @Nullable Map<String, String> values(String url, Map<String, String> cookies, @Nullable String extracted) {
+        if (params.extractJs() != null) return fromPage(extracted);
         if (!BridgeCookies.signedIn(network, cookies)) return null;
         return BridgeCookies.captured(params, url, cookies, Map.of(), BridgeCookies.headerFallbacks(network, params));
+    }
+
+    private @Nullable Map<String, String> fromPage(@Nullable String extracted) {
+        if (extracted == null) return null;
+        Map<String, String> out = new LinkedHashMap<>();
+        for (BridgeSignIn.CookieField f : params.fields()) {
+            if (f.sources().stream().noneMatch(s -> "special".equals(s.type()))) continue;
+            String shape = f.pattern();
+            // A value a page gave goes into a bot's command: with no shape to check it against, it isn't taken.
+            if (shape == null || !Pattern.compile(shape).matcher(extracted).matches()) return null;
+            out.put(f.id(), extracted);
+        }
+        return out.isEmpty() ? null : out;
+    }
+
+    /** What the step's script says in the site's tab; null with no script, no tab or no text. */
+    private @Nullable String evaluated() throws IOException, InterruptedException {
+        String js = params.extractJs();
+        DevTools tab = siteTab;
+        if (js == null || tab == null) return null;
+        return evaluatedIn(ask(tab, JSON.createObjectNode().put("id", 3).put("method", "Runtime.evaluate")
+                .set("params", JSON.createObjectNode().put("expression", js).put("returnByValue", true)).toString()));
+    }
+
+    /** The text a {@code Runtime.evaluate} answer holds; null for anything else. */
+    static @Nullable String evaluatedIn(String response) throws IOException {
+        JsonNode value = JSON.readTree(response).path("result").path("result").path("value");
+        return value.isTextual() ? value.asText() : null;
     }
 
     @SuppressFBWarnings(value = "UNENCRYPTED_SERVER_SOCKET", justification = "opened on 127.0.0.1 only to find a free port and closed at once; nothing is sent over it")

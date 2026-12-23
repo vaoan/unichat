@@ -134,8 +134,9 @@ final class WindowSignIns {
             case BRIDGE_API -> new BridgeFlowRun(n, java.util.Objects.requireNonNull(access, "planned with one"), all.work(), show,
                     () -> finished(n), () -> replace(n, SignInPlans.Plan.BOT_PLAIN), all.cookies(window, n));
             case BOT_PLAIN -> new BotChatRun(all.service(), n, all.clock()::instant, show, moves());
-            case BOT_COOKIES -> new CookieBotRun(all.service(), n, all.clock()::instant, show, moves(), all.cookies(window, n), all.work());
-            case TELEGRAM_KEYS_FIRST, BOT_DISCORD -> preparing(n, show);
+            case BOT_COOKIES -> new BotWaysRun(all.service(), n, all.clock()::instant, show, moves(), new CookieWays(all.cookies(window, n)), all.work());
+            case BOT_DISCORD -> new BotWaysRun(all.service(), n, all.clock()::instant, show, moves(), new DiscordWays(all.cookies(window, n)), all.work());
+            case TELEGRAM_KEYS_FIRST -> preparing(n, show);
         };
     }
 

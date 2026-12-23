@@ -3,6 +3,8 @@ package app.unichat.api;
 import app.unichat.support.DiscordTokens;
 import org.jspecify.annotations.Nullable;
 
+import java.util.List;
+
 /**
  * Discord's account token, taken from discord.com after the user logs in inside Unichat's window (where they can
  * solve Discord's captcha, which the bridge's QR login can't show). Handed to the bridge with
@@ -32,4 +34,10 @@ public final class DiscordToken {
     }
 
     public static final String LOGIN_URL = "https://discord.com/login";
+
+    /** Chrome signs in at discord.com, and the token is read from the page (its shape checked) once it's there. */
+    public static BridgeSignIn.CookieParams chromeParams() {
+        return new BridgeSignIn.CookieParams(LOGIN_URL, null, List.of(new BridgeSignIn.CookieField("token", true,
+                List.of(new BridgeSignIn.Source("special", "token", null)), DiscordTokens.PATTERN)), EXTRACT_JS, null);
+    }
 }
