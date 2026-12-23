@@ -37,8 +37,7 @@ final class StaticFiles {
                 x.getResponseHeaders().set("Content-Security-Policy", "default-src 'self'; img-src 'self' data:; connect-src 'self'; frame-ancestors 'none'; base-uri 'none'; form-action 'none'");
                 x.getResponseHeaders().set("Referrer-Policy", "no-referrer");
                 x.getResponseHeaders().set("X-Content-Type-Options", "nosniff");
-                x.sendResponseHeaders(200, body.length);
-                x.getResponseBody().write(body);
+                SlicedWrites.send(x, 200, body);
             }
         }
     }

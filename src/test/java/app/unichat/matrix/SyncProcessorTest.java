@@ -463,11 +463,12 @@ class SyncProcessorTest {
         proc.confirmLocalEcho(room, "t1", "$real");
         assertEquals(1, messages(room).size());
 
-        sync(room, """
+        SyncProcessor.Result typingSaid = sync(room, """
                 {'ephemeral':{'events':[{'type':'m.receipt','content':{'$real':{'m.read':{'@bob:example.org':{'ts':10}}}}},
                   {'type':'m.typing','content':{'user_ids':['@bob:example.org','@me:example.org']}}]}}""", true);
         assertEquals(MessageStatus.READ, real.status());
         assertEquals(Set.of("bob"), Present.of(proc.room(room)).chat.typing());
+        assertEquals(Set.of(room), typingSaid.typingHeard, "heard now: typing whose end never comes goes after a while");
     }
 
     @Test
