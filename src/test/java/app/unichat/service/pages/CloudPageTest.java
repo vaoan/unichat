@@ -187,4 +187,33 @@ class CloudPageTest {
         }
         assertEquals(0, cloud.listening(), "the session ended");
     }
+
+    @Test
+    void thePasskeyProbeIsThereOnlyWhenAskedForAndSaysWhatItFound() throws Exception {
+        accounts.saved(new CloudAccounts.Connected(CloudService.PCLOUD, "ana@example.org"));
+        assertFalse(draw().has("vault.passkey"), "not asked for");
+        app.unichat.api.PasskeyProbing probeBefore = Core.passkeyProbe();
+        CompletableFuture<Void> running = new CompletableFuture<>();
+        Core.use(new app.unichat.api.PasskeyProbing() {
+            @Override public boolean asked() { return true; }
+
+            @Override public Path file() { return dir.resolve("probe.html"); }
+
+            @Override public CompletableFuture<Void> run(java.util.function.Consumer<java.net.URI> browser,
+                                                         java.util.function.Consumer<String> told) {
+                browser.accept(java.net.URI.create("http://127.0.0.1:1/probe"));
+                told.accept("encontrada");
+                return running;
+            }
+        });
+        try {
+            draw().press("vault.passkey", "").get();
+            assertEquals(List.of("http://127.0.0.1:1/probe"), opened());
+            assertEquals("encontrada", draw().item("vault.passkey.said").label());
+            running.completeExceptionally(new java.io.IOException("se cerró"));
+            assertEquals("se cerró", draw().item("vault.passkey.said").label());
+        } finally {
+            Core.use(probeBefore);
+        }
+    }
 }

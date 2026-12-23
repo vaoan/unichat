@@ -18,6 +18,7 @@ import java.util.concurrent.CompletableFuture;
  */
 final class CloudPage implements PageMaker {
     private final CloudConnect connect = new CloudConnect();
+    private final VaultGroup vault = new VaultGroup("cloud");
 
     @Override public String id() { return "cloud"; }
 
@@ -44,6 +45,7 @@ final class CloudPage implements PageMaker {
         f.toggle("cloud.settings", I18n.t("settings.cloud.settings"), I18n.t("settings.cloud.settingsHelp"), accounts.settings(),
                 accounts::setSettings);
         f.toggle("cloud.media", I18n.t("settings.cloud.media"), I18n.t("settings.cloud.mediaHelp"), accounts.media(), accounts::setMedia);
+        if (saved != null) vault.add(f, c, cloud);
         return f.done();
     }
 
