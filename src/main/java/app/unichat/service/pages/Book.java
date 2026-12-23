@@ -27,7 +27,7 @@ public final class Book {
                 new NetworksPage(),
                 new Pending("cloud", "settings.nav.cloud"),
                 new SpeechPage(),
-                new Pending("ai", "settings.nav.ai"),
+                new AiPage(),
                 new GifsPage(),
                 new ShortcutsPage(),
                 new AboutPage()));

@@ -123,7 +123,7 @@ the areas use it, and `MainView` puts them together. A member is `public` only w
 | `ui.timeline` | The open chat (`ThreadPane`, `TimelineScroll`, `MessageRowView`, `MessageLine`), message HTML, the composer and its parts, message actions |
 | `ui.media` | Photos, video, audio and animations: viewers, players, caches, tiles, the profile's media |
 | `ui.emoji` | Emoji picker, search and inline pictures, reactions, sticker and GIF grids, the media library |
-| `ui.settings` | `SettingsWindow`, `SettingsForm` and the pages (`NetworksPage`, `AiReplyPage`…); settings applied live from the cloud |
+| `ui.settings` | `SettingsWindow`, `SettingsForm`, `PageView` drawing the core's pages (`service.pages`), `LookFollower` applying the core's look |
 | `ui.desktop` | Dock, window switching, menus, quitting (the tray and notices are `desk`) |
 | `ui.login` | Signing in, bridge logins, accounts, Telegram keys, Discord servers |
 

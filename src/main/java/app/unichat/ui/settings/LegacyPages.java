@@ -27,14 +27,11 @@ final class LegacyPages {
     private LegacyPages() {}
 
     static Node build(String id, ChatService svc, Stage stage, Runnable onLogout, Consumer<String> toast) {
-        return switch (id) {
-            case "cloud" -> CloudPage.build(toast);
-            case "ai" -> AiReplyPage.build();
-            default -> accountPage(svc, () -> {
-                stage.close();
-                onLogout.run();
-            });
-        };
+        if ("cloud".equals(id)) return CloudPage.build(toast);
+        return accountPage(svc, () -> {
+            stage.close();
+            onLogout.run();
+        });
     }
 
     private static Node accountPage(ChatService svc, Runnable logout) {
