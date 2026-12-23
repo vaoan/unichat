@@ -118,7 +118,10 @@ final class SyncProcessor {
     // ---------------------------------------------------------------- /sync
 
     /** Wakes whoever waits on this object for what the next sync brings (a bot's reply: {@code BotChat}). */
-    Result process(JsonNode sync, boolean live) {
+    Result process(JsonNode sync, boolean live) { return process(SyncParts.of(sync), live); }
+
+    /** The same for an answer in parts: a whole sync streamed from disk a room at a time ({@link SyncFile}). */
+    Result process(SyncParts sync, boolean live) {
         Result r = process(sync, live, true);
         synchronized (this) {
             notifyAll();
@@ -127,22 +130,18 @@ final class SyncProcessor {
     }
 
     /** The sync saved on disk: everything shows at once, but preferences only count when the server answers. */
-    Result replay(JsonNode cached) { return process(cached, false, false); }
+    Result replay(JsonNode cached) { return replay(SyncParts.of(cached)); }
 
-    private Result process(JsonNode sync, boolean live, boolean serverAnswered) {
+    Result replay(SyncParts cached) { return process(cached, false, false); }
+
+    private Result process(SyncParts sync, boolean live, boolean serverAnswered) {
         Result r = new Result();
-        for (JsonNode ev : sync.path("account_data").path("events")) applyGlobalAccountData(ev, r);
-
-        JsonNode roomsNode = sync.path("rooms");
-        for (Map.Entry<String, JsonNode> e : roomsNode.path("join").properties()) {
-            processJoined(e.getKey(), e.getValue(), live, r);
-        }
-        for (Map.Entry<String, JsonNode> e : roomsNode.path("invite").properties()) {
-            processInvite(e.getKey(), e.getValue(), r);
-        }
-        for (Iterator<String> it = roomsNode.path("leave").fieldNames(); it.hasNext(); ) {
-            if (rooms.remove(it.next()) != null) r.chatsChanged = true;
-        }
+        for (JsonNode ev : sync.accountData()) applyGlobalAccountData(ev, r);
+        sync.rooms("join", (id, room) -> processJoined(id, room, live, r));
+        sync.rooms("invite", (id, room) -> processInvite(id, room, r));
+        sync.rooms("leave", (id, room) -> {
+            if (rooms.remove(id) != null) r.chatsChanged = true;
+        });
         // Last: m.bridge state (the key), tags and the global rules are all in by now.
         if (preferences.settle(rooms.values(), serverAnswered)) r.chatsChanged = true;
         return r;

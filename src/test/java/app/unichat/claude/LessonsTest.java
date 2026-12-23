@@ -25,6 +25,7 @@ class LessonsTest {
     /** A line each lesson must catch, and the file it would be in. A new lesson comes with one. */
     private static final Map<String, String[]> CAUGHT = Map.ofEntries(
             Map.entry("connect-timeout-keeps-body", new String[] {"src/main/java/app/unichat/matrix/X.java", "        HttpClient.newBuilder().connectTimeout(Duration.ofSeconds(15)).build();"}), // lesson-ok: connect-timeout-keeps-body
+            Map.entry("whole-sync-tree", new String[] {"src/main/java/app/unichat/matrix/SyncCache.java", "        JsonNode sync = MatrixClient.JSON.readTree(file().toFile());"}), // lesson-ok: whole-sync-tree
             Map.entry("httpclient-close-waits", new String[] {"src/main/java/app/unichat/wire/X.java", "        http.close();"}),
             Map.entry("plain-http-request", new String[] {"src/main/java/app/unichat/server/X.java", "        http.send(HttpRequest.newBuilder(uri).build(), handler);"}),
             Map.entry("process-destroy-closes-output",new String[] {"src/main/java/app/unichat/server/X.java", "        p.destroy();"}),

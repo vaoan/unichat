@@ -96,7 +96,7 @@ implement its roles; it is what the protocol's schema is written from.
 | `MatrixChatService` | Lifecycle, sync and queries |
 | `MatrixCore` | What the parts share: connection, rooms, threads and listeners |
 | `MatrixLogin` | Logging in and restoring a saved session |
-| `SyncCache` | The last sync on disk, without the content of chats with bots |
+| `SyncCache`, `SyncFile`, `SyncParts` | The last sync on disk, without the content of chats with bots; a whole sync streamed, read a room at a time |
 | `SyncProcessor`, `RoomFields`, `SystemMessages`, `SyncEvents` | `/sync` → model (logic without network) |
 | `MessageSender` | What goes out in a chat |
 | `ChatActions` | What you change about a chat |
