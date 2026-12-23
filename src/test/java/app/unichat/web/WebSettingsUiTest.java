@@ -64,6 +64,18 @@ class WebSettingsUiTest {
     }
 
     @Test
+    void theProfileSaysWhoAndLogsOut() throws Exception {
+        try (CoreAlone core = CoreAlone.start(svc); HeadlessChrome chrome = HeadlessChrome.start(); WebPage p = chrome.page()) {
+            WebSettingsSteps.open(p, core, views, "profile");
+            assertEquals(app.unichat.support.Formats.initials(svc.myDisplayName()),
+                    Present.of(p.text(WebSettingsSteps.item("profile.avatar") + " .avatar")));
+            assertEquals(svc.myDisplayName(), Present.of(p.text(WebSettingsSteps.item("profile.name") + " .line")));
+            p.click(WebSettingsSteps.item("profile.logout") + " button");
+            p.waitFor("document.querySelector('main.signin') !== null");
+        }
+    }
+
+    @Test
     void theShortcutsAreTheCoresTable() throws Exception {
         try (CoreAlone core = CoreAlone.start(svc); HeadlessChrome chrome = HeadlessChrome.start(); WebPage p = chrome.page()) {
             WebSettingsSteps.open(p, core, views, "shortcuts");

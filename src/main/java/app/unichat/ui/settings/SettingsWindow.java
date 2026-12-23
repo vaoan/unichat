@@ -18,7 +18,6 @@ import javafx.stage.Stage;
 import javafx.stage.Window;
 import org.jspecify.annotations.Nullable;
 
-import java.util.Objects;
 import java.util.Set;
 import java.util.function.Consumer;
 
@@ -28,8 +27,11 @@ import java.util.function.Consumer;
  * again whenever the core says the page changed.
  */
 public final class SettingsWindow {
-    /** Pages this window still draws itself, until each moves to the core. */
-    private static final Set<String> OWN = Set.of("accounts", "profile", "cloud");
+    /**
+     * Pages this window still draws itself, until each moves to the core: the accounts' list until the vault's sign-ins
+     * join it, the sign-in ("addAccount") until it is the core's, and the cloud.
+     */
+    private static final Set<String> OWN = Set.of("accounts", "addAccount", "cloud");
 
     private static @Nullable Stage open;
     private static @Nullable SettingsPages pages;
@@ -62,8 +64,8 @@ public final class SettingsWindow {
     }
 
     /** Opens the window (or brings it forward) on this window's settings, {@code roles}'. */
-    public static void show(Window owner, ChatService given, WindowRoles roles, Runnable onLogout,
-                            Consumer<String> openChatId, Consumer<String> toast) {
+    public static void show(Window owner, ChatService given, WindowRoles roles, Consumer<String> openChatId,
+                            Consumer<String> toast) {
         Stage shown = open;
         if (shown != null) {
             shown.toFront();
@@ -85,7 +87,7 @@ public final class SettingsWindow {
                 setText(empty || item == null ? null : item.title());
             }
         });
-        Legacy legacy = new Legacy(svc, stage, onLogout, openChatId, toast);
+        Legacy legacy = new Legacy(svc, stage, roles, openChatId, toast);
         Drawn drawn = new Drawn(settings, content, nav, legacy);
         nav.getSelectionModel().selectedItemProperty().addListener((o, a, chosen) -> {
             if (chosen != null && !drawn.drawing && !chosen.id().equals(settings.page().id())) {
@@ -142,7 +144,8 @@ public final class SettingsWindow {
                 var list = settings.nav();
                 if (!list.equals(nav.getItems())) nav.getItems().setAll(list);
                 list.stream().filter(SettingsPages.Nav::current).findFirst().ifPresent(n -> nav.getSelectionModel().select(n));
-                String id = settings.page().id();
+                String asked = legacy.roles().place().place().sheet().page(); // a page the core has none of yet ("addAccount")
+                String id = OWN.contains(asked) ? asked : settings.page().id();
                 PageView v = view;
                 if (id.equals(page)) { // the same page: its values again; one this window still builds keeps itself
                     if (v != null) v.refresh();
@@ -172,20 +175,22 @@ public final class SettingsWindow {
     }
 
     /** The pages this window still draws itself, as it did before they move to the core. */
-    private record Legacy(ChatService svc, Stage stage, Runnable onLogout,
-                          Consumer<String> openChatId, Consumer<String> toast) {
+    private record Legacy(ChatService svc, Stage stage, WindowRoles roles, Consumer<String> openChatId, Consumer<String> toast) {
         Node page(String id) {
             dispose();
-            if ("accounts".equals(id)) {
-                AccountsPane pane = new AccountsPane(svc, toast, chat -> {
-                    stage.close();
-                    openChatId.accept(chat);
-                });
-                accounts = pane;
-                pane.getStyleClass().add("settings-page");
-                return pane;
+            if ("cloud".equals(id)) return scrolled(CloudPage.build(toast));
+            AccountsPane pane = new AccountsPane(svc, toast, chat -> {
+                stage.close();
+                openChatId.accept(chat);
+            });
+            accounts = pane;
+            pane.getStyleClass().add("settings-page");
+            if ("addAccount".equals(id)) { // the sign-in, for the network the core was asked for, or the picker
+                app.unichat.model.Network n = roles.place().place().sheet().network();
+                if (n != null) pane.startLogin(n);
+                else pane.showPicker();
             }
-            return scrolled(Objects.requireNonNull(LegacyPages.build(id, svc, stage, onLogout, toast)));
+            return pane;
         }
 
         void dispose() {
@@ -193,5 +198,11 @@ public final class SettingsWindow {
             if (old != null) old.dispose();
             accounts = null;
         }
+    }
+
+    /** The window closes, if open (the session signed out: the window shows its sign-in). */
+    public static void close() {
+        Stage shown = open;
+        if (shown != null) shown.close();
     }
 }

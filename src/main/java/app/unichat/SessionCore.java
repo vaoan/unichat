@@ -85,6 +85,7 @@ public final class SessionCore implements Session {
         app.unichat.stt.Transcripts.get().audioFrom(url -> svc.media(url, 0, 0)); // the core downloads what it transcribes
         if (looksForUpdates(svc)) app.unichat.update.UpdateChecker.get().start(); // with the core's settings, a window alone or not
         if (!svc.demo() || System.getProperty("unichat.snapshot") != null) core.startCloud();
+        app.unichat.service.WindowViews.of(svc).useSession(core); // the settings sign out of it and draw its cloud
         svc.start();
         return core;
     }
@@ -130,7 +131,9 @@ public final class SessionCore implements Session {
         loggingOut = started;
         app.unichat.service.WindowViews.forget(svc); // the windows' bars hear nothing of a session signing out: their roles go with it
         stopCloud();
-        var _ = svc.logout().<@Nullable Void>handle((v, err) -> {
+        // What's still waiting to go is sent first (seconds at most), whoever asked to sign out.
+        var _ = CompletableFuture.runAsync(app.unichat.service.SignOutWaits::finishAll, r -> Thread.ofVirtual().start(r))
+                .thenCompose(v -> svc.logout()).<@Nullable Void>handle((v, err) -> {
             if (err != null) System.err.println("Signing out: " + err);
             svc.stop();
             Settings.get().clearSession();

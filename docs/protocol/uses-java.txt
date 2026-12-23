@@ -56,7 +56,6 @@ chat.media
 chat.mediaHidden
 chat.message
 chat.messages
-chat.myDisplayName
 chat.myUserId
 chat.olderChats
 chat.openDm
@@ -103,7 +102,6 @@ passkeyProbe.run
 preferences.accent
 preferences.accountAlias
 preferences.alwaysShowMessageActions
-preferences.backend
 preferences.compactList
 preferences.favoritesRebuilt
 preferences.fontScale
@@ -111,7 +109,6 @@ preferences.forwardSaysWhen
 preferences.forwardSaysWhere
 preferences.forwardSaysWho
 preferences.highContrast
-preferences.homeserver
 preferences.readableFont
 preferences.reduceMotion
 preferences.sendOnEnter

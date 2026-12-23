@@ -51,7 +51,7 @@ class SettingsLayoutUiTest {
                     Stage o = new Stage();
                     o.setOpacity(0);
                     o.show();
-                    SettingsWindow.show(o, svc, roles, () -> { }, id -> { }, t -> { });
+                    SettingsWindow.show(o, svc, roles, id -> { }, t -> { });
                     Theme.applyAll();
                     return o;
                 });

@@ -20,6 +20,14 @@ final class Contexts {
         return telling(() -> { });
     }
 
+    /** A context of {@code svc} and its {@code session}, whose page runs {@code changed} when what it shows changes on its own. */
+    static Context of(app.unichat.service.ChatService svc, app.unichat.service.@org.jspecify.annotations.Nullable Session session,
+                      Runnable changed) {
+        TOASTS.clear();
+        return new Context(svc, "w", WindowStates.inMemory().of("w"), TOASTS::add, session,
+                new ManualLater(), Clock.system(ZoneId.systemDefault()), new Steps(), changed);
+    }
+
     /** A context whose page runs {@code changed} when what it shows changes on its own. */
     static Context telling(Runnable changed) {
         TOASTS.clear();

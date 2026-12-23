@@ -170,8 +170,12 @@ export class App extends Component {
   inSettings() { return this.state.place?.sheet?.kind === 'SETTINGS'; }
 
   refreshSettings = latest(async () => {
-    const [nav, page] = await Promise.all([settings_nav(), settings_page()]);
-    if (this.inSettings()) this.setState({settings: {nav, page}});
+    try {
+      const [nav, page] = await Promise.all([settings_nav(), settings_page()]);
+      if (this.inSettings()) this.setState({settings: {nav, page}});
+    } catch (e) {
+      if (await welcome_signedIn()) throw e; // signed out meanwhile (Perfil's "log out"): its settings went with it
+    }
   });
 
   refreshMessages = latest(async () => {

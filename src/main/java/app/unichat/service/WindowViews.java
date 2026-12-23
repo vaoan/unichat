@@ -2,6 +2,7 @@ package app.unichat.service;
 
 import app.unichat.api.AppUpdates;
 import app.unichat.api.Bars;
+import app.unichat.api.CloudSync;
 import app.unichat.api.Core;
 import app.unichat.api.SettingsPages;
 import app.unichat.api.WindowRoles;
@@ -9,6 +10,7 @@ import app.unichat.service.pages.Book;
 import app.unichat.service.pages.Steps;
 import app.unichat.support.Later;
 import app.unichat.support.Storage;
+import org.jspecify.annotations.Nullable;
 
 import java.lang.ref.WeakReference;
 import java.time.Clock;
@@ -39,6 +41,10 @@ public final class WindowViews {
     private final SettingsChanges lookChanges;
     private final Book book = Book.standard();
     private final Map<String, Steps> steps = new ConcurrentHashMap<>();
+    private volatile @Nullable Session session;
+    private volatile @Nullable CloudSync cloudFollowed;
+    /** One instance: removeListener takes away what addListener added. */
+    private final Runnable onCloud;
 
     private WindowViews(ChatService svc, WindowStates states, Later later, Clock clock, Storage disk, Supplier<AppUpdates> updates) {
         this.svc = svc;
@@ -49,7 +55,8 @@ public final class WindowViews {
         this.updates = updates;
         this.toasts = new Toasts(svc::preferencesWarning);
         this.changes = new BarChanges(svc, disk, updates);
-        this.settingsChanges = new SettingsChanges(later);
+        this.settingsChanges = new SettingsChanges(later, svc);
+        this.onCloud = settingsChanges::tell;
         this.lookChanges = new SettingsChanges(later);
     }
 
@@ -85,7 +92,24 @@ public final class WindowViews {
         views.settingsChanges.stop();
         views.lookChanges.stop();
         views.steps.values().forEach(Steps::clear);
+        views.useSession(null);
     }
+
+    /**
+     * The session these views' settings sign out of and whose cloud they draw, from now (null: none); each window's
+     * settings are drawn again when its cloud changes.
+     */
+    public void useSession(@Nullable Session s) {
+        CloudSync was = cloudFollowed;
+        if (was != null) was.removeListener(onCloud);
+        session = s;
+        CloudSync cloud = s == null ? null : s.cloud();
+        cloudFollowed = cloud;
+        if (cloud != null) cloud.addListener(onCloud);
+    }
+
+    /** The session, if one was given. */
+    @Nullable Session session() { return session; }
 
     /** {@code window}'s roles: its place and its bars. */
     public WindowRoles roles(String window) {

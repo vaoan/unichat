@@ -686,7 +686,7 @@ public final class MainView extends StackPane {
     }
 
     public void showSettings() {
-        SettingsWindow.show(stage, svc, roles, onLogout, this::openChatId, this::toast);
+        SettingsWindow.show(stage, svc, roles, this::openChatId, this::toast);
     }
 
     /** The stickers of the one emoji typed, above the message box. */

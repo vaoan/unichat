@@ -24,7 +24,9 @@ import java.util.concurrent.CountDownLatch;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertSame;
+import static org.junit.jupiter.api.Assertions.assertTrue;
 
 /** The settings window over the core's pages: what it draws again when the core says something changed. */
 @EnabledIfSystemProperty(named = "unichat.uiTests", matches = "true")
@@ -58,16 +60,27 @@ class SettingsWindowUiTest {
     }
 
     private void open(String page) throws InterruptedException {
-        WindowViews.start(svc, WindowStates.inMemory(), later, Clock.system(ZoneId.systemDefault()));
+        open(page, null);
+    }
+
+    /** Opens on {@code page} of the core's views, as the app does, or on {@code sheet} when given. */
+    private void open(String page, app.unichat.api.WindowState.@Nullable Sheet sheet) throws InterruptedException {
+        app.unichat.api.WindowRoles roles = WindowViews.start(svc, WindowStates.inMemory(), later, Clock.system(ZoneId.systemDefault()))
+                .roles("test-window");
+        if (sheet != null) roles.place().showSheet(sheet);
         FxWait.onFx(() -> {
             Stage o = new Stage();
             o.setOpacity(0);
             o.show();
             owner = o;
-            SettingsWindow.show(o, svc, WindowOfItsOwn.of(svc), () -> { }, id -> { }, t -> { });
-            SettingsWindow.select(page);
+            SettingsWindow.show(o, svc, roles, id -> { }, t -> { });
+            if (sheet == null) SettingsWindow.select(page);
         });
         FxWait.settled();
+    }
+
+    private static String heading() throws InterruptedException {
+        return FxWait.fx(() -> ((javafx.scene.control.Labeled) Present.of(Present.of(SettingsWindow.accountsPage()).lookup(".sheet-title"))).getText());
     }
 
     private static Node centre() {
@@ -101,5 +114,29 @@ class SettingsWindowUiTest {
             assertFalse(shown.isSelected());
         });
         assertEquals("notifications", SettingsWindow.currentPage());
+    }
+
+    /** Perfil is the core's: who, where and "log out" as a danger button; the window goes with the session. */
+    @Test
+    void theProfileIsTheCoresAndTheWindowGoesWithTheSession() throws Exception {
+        open("profile");
+        FxWait.onFx(() -> {
+            javafx.scene.control.Button out = (javafx.scene.control.Button) ((ScrollPane) centre()).getContent().lookupAll(".button").stream()
+                    .filter(n -> "profile.logout".equals(n.getProperties().get("settings-item"))).findFirst().orElseThrow();
+            assertTrue(out.getStyleClass().contains("danger-button"));
+            SettingsWindow.close();
+        });
+        assertNull(SettingsWindow.current(), "signed out: closed");
+    }
+
+    /** Adding an account, asked of the core, shows this window's sign-in: the networks, or the one asked for. */
+    @Test
+    void addingAnAccountShowsTheNetworksOrTheOneAsked() throws Exception {
+        open("addAccount");
+        assertEquals(app.unichat.support.I18n.t("accounts.add"), heading());
+        FxWait.onFx(() -> Present.of(SettingsWindow.current()).close());
+        open("", new app.unichat.api.WindowState.Sheet(app.unichat.api.WindowState.Sheet.Kind.SETTINGS,
+                app.unichat.model.Network.TELEGRAM, "addAccount"));
+        assertEquals(app.unichat.support.I18n.t("login.connectTitle", "Telegram"), heading());
     }
 }

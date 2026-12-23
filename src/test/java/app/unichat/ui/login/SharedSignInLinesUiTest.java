@@ -69,7 +69,7 @@ class SharedSignInLinesUiTest {
                     Stage o = new Stage();
                     o.setOpacity(0);
                     o.show();
-                    SettingsWindow.show(o, svc, app.unichat.ui.settings.WindowOfItsOwn.of(svc), () -> { }, id -> { }, t -> { });
+                    SettingsWindow.show(o, svc, app.unichat.ui.settings.WindowOfItsOwn.of(svc), id -> { }, t -> { });
                     SettingsWindow.select("accounts");
                     Theme.applyAll();
                     return o;

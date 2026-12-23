@@ -324,6 +324,30 @@ class SendQueueTest {
         assertEquals(2, sent().size() - before, "and send nothing more");
     }
 
+    /** Signing out, asked from any window or the core's settings, sends what waits in a service's queue first. */
+    @Test
+    void signingOutSendsWhatsWaitingAsWritten() {
+        SendQueue q = SendQueue.of(svc);
+        java.util.concurrent.CountDownLatch cancelledNow = new java.util.concurrent.CountDownLatch(1);
+        q.useWriter(() -> new AiReplyButton.Writer() {
+            @Override public @Nullable String write(String prompt) {
+                try {
+                    cancelledNow.await(); // the correction takes as long as it's let
+                } catch (InterruptedException e) {
+                    Thread.currentThread().interrupt();
+                }
+                return null;
+            }
+
+            @Override public void cancel() { cancelledNow.countDown(); }
+        });
+        int before = sent().size();
+        q.submit(CHAT, "me voy q ya", null);
+        assertEquals(before, sent().size(), "waiting for its correction");
+        app.unichat.service.SignOutWaits.finishAll();
+        assertEquals(List.of("me voy q ya"), sent().subList(before, sent().size()), "sent as written before signing out");
+    }
+
     @Test
     void whileOneIsBeingSentTheQueueCanStillBeLookedAtAndAddedTo() throws Exception {
         sendGate = new java.util.concurrent.CountDownLatch(1);

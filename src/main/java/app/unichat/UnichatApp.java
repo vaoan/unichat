@@ -205,6 +205,7 @@ public final class UnichatApp extends Application {
         service = null;
         session = null;
         ownSession = null;
+        SettingsWindow.close(); // signed out from its profile page, or anywhere: it goes with the session
         dropView();
         RemoteCore r = remote; // NOPMD: CloseResource, the window's link to its core, closed when the window ends
         scene.setRoot(new LoginView(r != null ? r.welcome() : ownWelcome, Browser::open));

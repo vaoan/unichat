@@ -59,10 +59,7 @@ final class LoginTexts {
     }
 
     static boolean qrNetwork(Network n) {
-        return switch (n) {
-            case WHATSAPP, SIGNAL, TELEGRAM, DISCORD -> true;
-            default -> false;
-        };
+        return n.qrLogin();
     }
 
     /**

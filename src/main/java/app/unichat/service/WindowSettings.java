@@ -89,6 +89,6 @@ final class WindowSettings implements SettingsPages {
 
     private Context context() {
         return new Context(views.service(), window, views.states().of(window), text -> views.toasts().tell(window, text),
-                null, views.later(), views.clock(), steps(), views.settingsChanges()::tell);
+                views.session(), views.later(), views.clock(), steps(), views.settingsChanges()::tell);
     }
 }
