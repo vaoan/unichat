@@ -42,8 +42,12 @@ final class WindowSettings implements SettingsPages {
     public void show(String pageId) {
         String id = pageId.isEmpty() ? book.listed().getFirst().id() : pageId; // "": the first, a gear needn't know which
         if (!book.knows(id)) throw new IllegalArgumentException(I18n.t("settings.refused"));
+        PageMaker was = shown();
         steps().clear();
         views.states().of(window).showSheet(new Sheet(Sheet.Kind.SETTINGS, null, id));
+        PageMaker now = book.page(id);
+        if (was != now) was.left(window);
+        views.showsCloud(window, now.followsCloud());
         views.settingsChanges().tell();
     }
 
@@ -72,6 +76,9 @@ final class WindowSettings implements SettingsPages {
     @Override
     public void onChanged(@Nullable Runnable listener) {
         views.settingsChanges().listen(window, listener);
+        PageMaker page = shown();
+        if (listener == null) page.left(window); // the window closed its settings
+        views.showsCloud(window, listener != null && page.followsCloud());
     }
 
     private PageMaker shown() {

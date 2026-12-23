@@ -10,4 +10,12 @@ public interface PageMaker {
     boolean listed();
 
     Drawn draw(Context c);
+
+    /** Whether it draws the cloud as it goes: the core hears the cloud only while some window shows such a page. */
+    default boolean followsCloud() { return false; }
+
+    /** {@code window} shows another page now, or none: what it left waiting there stops (a sign-in in the browser). */
+    default void left(String window) {
+        // Most pages leave nothing waiting.
+    }
 }

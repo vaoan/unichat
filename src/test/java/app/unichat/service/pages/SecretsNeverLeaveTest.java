@@ -51,4 +51,28 @@ class SecretsNeverLeaveTest {
             assertFalse(sent.contains(TELEGRAM_HASH), m.id() + " sends Telegram's saved hash");
         }
     }
+
+    /** The cloud page: the WebDAV password typed, and the person's own app key, saved or typed, are never sent back. */
+    @Test
+    void theCloudPageCarriesNoPasswordNorAppKey() throws Exception {
+        app.unichat.api.CloudAccounts accountsBefore = Core.cloudAccounts();
+        Core.use(new app.unichat.service.FakeCloudAccounts());
+        try {
+            CloudPage page = new CloudPage();
+            Context c = Contexts.of(new app.unichat.service.MockChatService(),
+                    new app.unichat.service.FakeSession(new app.unichat.service.FakeCloud()), () -> { });
+            Core.preferences().set("cloud.dropboxAppKey", "saved-app-key-42");
+            page.draw(c).set("cloud.service", "DROPBOX");
+            page.draw(c).set("cloud.appKey", "typed-app-key-43");
+            String dropbox = app.unichat.wire.WireJson.mapper().writeValueAsString(page.draw(c).page());
+            assertFalse(dropbox.contains("saved-app-key-42"), "the app key saved");
+            assertFalse(dropbox.contains("typed-app-key-43"), "the app key typed");
+            page.draw(c).set("cloud.service", "OTHER");
+            page.draw(c).set("cloud.secret", "dav-password-44");
+            String webdav = app.unichat.wire.WireJson.mapper().writeValueAsString(page.draw(c).page());
+            assertFalse(webdav.contains("dav-password-44"), "the WebDAV password typed");
+        } finally {
+            Core.use(accountsBefore);
+        }
+    }
 }

@@ -38,4 +38,43 @@ class SystemLookTest {
         assertTrue(SystemLook.highContrast());
         assertEquals(2, asked.size());
     }
+
+    /** Each computer is asked in its own words, and its "yes" understood: Windows' registry, GNOME's gsettings. */
+    @Test
+    void windowsAndLinuxAreAskedInTheirOwnWords() {
+        List<String> firsts = new ArrayList<>();
+        SystemLook.probe(cmd -> {
+            firsts.add(cmd.getFirst());
+            return switch (cmd.getLast()) {
+                case "AppsUseLightTheme" -> "    AppsUseLightTheme    REG_DWORD    0x0";
+                case "Flags" -> "    Flags    REG_SZ    127";
+                case "MinAnimate" -> "    MinAnimate    REG_SZ    0";
+                case "color-scheme" -> "'prefer-dark'";
+                case "enable-animations" -> "false";
+                default -> "true";
+            };
+        });
+        assertEquals(List.of(true, true, true), OsAs.on("Windows 11", SystemLookTest::all));
+        assertEquals(List.of("reg", "reg", "reg"), firsts);
+        firsts.clear();
+        assertEquals(List.of(true, true, true), OsAs.on("Linux", SystemLookTest::all));
+        assertEquals(List.of("gsettings", "gsettings", "gsettings"), firsts);
+    }
+
+    @Test
+    void anInterruptedQuestionSaysOffAndKeepsTheInterrupt() {
+        SystemLook.probe(cmd -> { throw new InterruptedException(); });
+        try {
+            assertFalse(SystemLook.dark());
+            assertTrue(Thread.interrupted(), "the interrupt kept (and cleared here)");
+        } finally {
+            var _ = Thread.interrupted();
+        }
+    }
+
+    /** Dark, more contrast and less motion, asked again. */
+    private static List<Boolean> all() {
+        SystemLook.askAgain();
+        return List.of(SystemLook.dark(), SystemLook.highContrast(), SystemLook.reducedMotion());
+    }
 }

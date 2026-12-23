@@ -16,6 +16,7 @@ import java.lang.ref.WeakReference;
 import java.time.Clock;
 import java.time.ZoneId;
 import java.util.Map;
+import java.util.Set;
 import java.util.WeakHashMap;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.function.Supplier;
@@ -42,7 +43,9 @@ public final class WindowViews {
     private final Book book = Book.standard();
     private final Map<String, Steps> steps = new ConcurrentHashMap<>();
     private volatile @Nullable Session session;
-    private volatile @Nullable CloudSync cloudFollowed;
+    /** The windows showing a page that draws the cloud as it goes; the cloud is heard only while there's one. */
+    private final Set<String> onCloudPages = ConcurrentHashMap.newKeySet();
+    private @Nullable CloudSync cloudFollowed; // guarded by this
     /** One instance: removeListener takes away what addListener added. */
     private final Runnable onCloud;
 
@@ -96,17 +99,34 @@ public final class WindowViews {
     }
 
     /**
-     * The session these views' settings sign out of and whose cloud they draw, from now (null: none); each window's
-     * settings are drawn again when its cloud changes.
+     * The session these views' settings sign out of and whose cloud they draw, from now (null: none); while a window
+     * shows a page that draws the cloud, the settings are drawn again when it changes.
      */
     public void useSession(@Nullable Session s) {
-        CloudSync was = cloudFollowed;
-        if (was != null) was.removeListener(onCloud);
         session = s;
-        CloudSync cloud = s == null ? null : s.cloud();
-        cloudFollowed = cloud;
-        if (cloud != null) cloud.addListener(onCloud);
+        followCloud();
     }
+
+    /** Whether {@code window} shows a page that draws the cloud as it goes ({@code PageMaker.followsCloud}). */
+    void showsCloud(String window, boolean shows) {
+        if (shows) onCloudPages.add(window);
+        else onCloudPages.remove(window);
+        followCloud();
+    }
+
+    /** The cloud heard only while a window shows it and there's a session: nobody looking, nothing listens. */
+    private synchronized void followCloud() {
+        Session s = session;
+        CloudSync want = onCloudPages.isEmpty() || s == null ? null : s.cloud();
+        CloudSync was = cloudFollowed;
+        if (want == was) return;
+        if (was != null) was.removeListener(onCloud);
+        cloudFollowed = want;
+        if (want != null) want.addListener(onCloud);
+    }
+
+    /** Whether the cloud is heard now (tests). */
+    synchronized boolean followsCloud() { return cloudFollowed != null; }
 
     /** The session, if one was given. */
     @Nullable Session session() { return session; }
