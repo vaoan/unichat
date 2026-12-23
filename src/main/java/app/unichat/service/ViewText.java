@@ -77,6 +77,18 @@ final class ViewText {
                 "", false, "", null, null);
     }
 
+    /** The bot's chat as a screen: what to do, its QR, what it said, the answer it asks for. */
+    SignIns.View botChat(String heading, SignIns.@Nullable Shown shown, String status, List<SignIns.Field> fields, String submit,
+                         List<SignIns.Choice> choices, String problem, @Nullable String problemField) {
+        return new SignIns.View(SignIns.Screen.BOT_CHAT, title(), back(), heading, "", List.of(), "", shown, fields, submit, choices,
+                status, false, problem, problemField, null);
+    }
+
+    /** Signed in through the bot: what it said, and where to go next. */
+    SignIns.View botDone(String heading, List<String> lines, List<SignIns.Choice> choices) {
+        return new SignIns.View(SignIns.Screen.DONE, title(), null, heading, "", lines, "", null, List.of(), "", choices, "", false, "", null, null);
+    }
+
     /** Signed in. */
     SignIns.View done(BridgeSignIn.Step s) {
         return new SignIns.View(SignIns.Screen.DONE, title(), null, SignInCopy.step(n, s).title(), "", List.of(), I18n.t("login.pane.chatsComing"),

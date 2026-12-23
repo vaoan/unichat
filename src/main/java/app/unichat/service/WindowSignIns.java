@@ -87,7 +87,7 @@ final class WindowSignIns {
         synchronized (this) {
             fromPicker = picking;
         }
-        if (fromPicker) all.states().of(window).showSheet(new WindowState.Sheet(WindowState.Sheet.Kind.SETTINGS, null, SignInWindows.ACCOUNTS));
+        if (fromPicker) accounts();
         else all.show(window, null);
     }
 
@@ -132,14 +132,37 @@ final class WindowSignIns {
         return switch (plan) {
             case BRIDGE_API -> new BridgeFlowRun(n, java.util.Objects.requireNonNull(access, "planned with one"), all.work(), show,
                     () -> finished(n), () -> replace(n, SignInPlans.Plan.BOT_PLAIN), all.cookies(window, n));
-            case TELEGRAM_KEYS_FIRST, BOT_COOKIES, BOT_DISCORD, BOT_PLAIN -> preparing(n, show);
+            case BOT_PLAIN -> new BotChatRun(all.service(), n, all.clock()::instant, show, moves());
+            case TELEGRAM_KEYS_FIRST, BOT_COOKIES, BOT_DISCORD -> preparing(n, show);
         };
     }
 
     /** Signed in to {@code n}: the window is told, and goes back to its accounts. */
     private void finished(Network n) {
         all.toast(window, I18n.t("login.wizard.connected", n.displayName()));
+        accounts();
+    }
+
+    private void accounts() {
         all.states().of(window).showSheet(new WindowState.Sheet(WindowState.Sheet.Kind.SETTINGS, null, SignInWindows.ACCOUNTS));
+    }
+
+    /** Where a run takes this window. */
+    private BotChatRun.Moves moves() {
+        return new BotChatRun.Moves() {
+            @Override public void picker() { all.show(window, null); }
+
+            @Override public void accounts() { WindowSignIns.this.accounts(); }
+
+            @Override
+            public void openChat(String chatId) {
+                WindowState place = all.states().of(window);
+                place.open(chatId);
+                place.closeSheet();
+            }
+
+            @Override public void toast(String text) { all.toast(window, text); }
+        };
     }
 
     /** {@code n}'s sign-in goes on another way ({@code plan}): the bot's chat when the bridge's own can't. */

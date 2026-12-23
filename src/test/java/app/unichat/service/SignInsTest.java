@@ -25,6 +25,11 @@ class SignInsTest {
         @Override public List<Network> availableNetworks() {
             return super.availableNetworks().stream().filter(n -> n != Network.LINKEDIN).toList();
         }
+
+        // The bot never answers: each sign-in stays on its first screen, the one these tests look at.
+        @Override public java.util.concurrent.CompletableFuture<String> addAccount(Network network) {
+            return new java.util.concurrent.CompletableFuture<>();
+        }
     };
     private final WindowViews views = WindowViews.start(svc, states, new ManualLater(), Clock.system(ZoneId.systemDefault()), Runnable::run);
 
@@ -76,7 +81,7 @@ class SignInsTest {
         SignIns.View v = views.signIns("a").view();
         assertEquals(SignIns.Screen.WORKING, v.screen());
         assertEquals(I18n.t("login.connectTitle", "Signal"), v.title());
-        assertEquals(I18n.t("accounts.preparing", "Signal"), v.status());
+        assertEquals(I18n.t("accounts.preparingLogin", "Signal"), v.status());
         assertTrue(v.busy());
     }
 

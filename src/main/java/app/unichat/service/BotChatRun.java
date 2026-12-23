@@ -1,0 +1,300 @@
+package app.unichat.service;
+
+import app.unichat.api.SignIns;
+import app.unichat.model.Message;
+import app.unichat.model.MessageType;
+import app.unichat.model.Network;
+import app.unichat.support.Errors;
+import app.unichat.support.I18n;
+import org.jspecify.annotations.Nullable;
+
+import java.nio.charset.StandardCharsets;
+import java.nio.file.Path;
+import java.time.Instant;
+import java.util.List;
+import java.util.Map;
+import java.util.function.Consumer;
+import java.util.function.Supplier;
+import java.util.regex.Matcher;
+import java.util.regex.Pattern;
+
+/**
+ * A sign-in through the bridge's bot chat: the login is asked for ({@code addAccount}), and what the bot says in its chat
+ * since then becomes the screen — its QR, its words, a field when it asks for something, the end. The person's answers
+ * go to the bot. Leaving before the end cancels the login, once.
+ */
+final class BotChatRun implements SignInRun, ChatService.Listener {
+    /** Where the person goes from here: the window's place and toasts. */
+    interface Moves {
+        void picker();
+
+        void accounts();
+
+        /** Leaves the sheet for this chat, the login still going. */
+        void openChat(String chatId);
+
+        void toast(String text);
+    }
+
+    /** The most an answer may be: what a bot is ever asked for is far smaller. */
+    static final int MOST_BYTES = 64 * 1024;
+    static final String ANSWER = "answer";
+    private static final Pattern LOGGED_IN_AS = Pattern.compile("(?i)successfully logged in as");
+
+    private final ChatService svc;
+    private final Network n;
+    private final Supplier<Instant> now;
+    private final Consumer<SignIns.View> show;
+    private final Moves moves;
+    private final ViewText text;
+    private @Nullable String bot;
+    private Instant since = Instant.EPOCH;
+    private @Nullable String qrUrl;
+    private @Nullable Path qr;
+    private boolean sent;
+    private Instant sentAt = Instant.EPOCH;
+    private String problem = "";
+    /** The login ended (signed in, refused) or was left on purpose: nothing cancels it. */
+    private boolean over;
+    private boolean cancelled;
+    private boolean listening;
+    /** Each {@link #begin} makes the last one's answer stale. */
+    private int turn;
+
+    BotChatRun(ChatService svc, Network n, Supplier<Instant> now, Consumer<SignIns.View> show, Moves moves) {
+        this.svc = svc;
+        this.n = n;
+        this.now = now;
+        this.show = show;
+        this.moves = moves;
+        this.text = new ViewText(n);
+    }
+
+    @Override
+    public void begin() {
+        int at;
+        synchronized (this) {
+            if (cancelled) return;
+            at = ++turn;
+            since = now.get().minusSeconds(2);
+            bot = null;
+            qrUrl = null;
+            qr = null;
+            sent = false;
+            over = false;
+            problem = "";
+        }
+        show(text.working(I18n.t("accounts.preparingLogin", n.displayName())));
+        var _ = svc.addAccount(n).whenComplete((chatId, err) -> started(at, chatId, err));
+    }
+
+    private void started(int at, @Nullable String chatId, @Nullable Throwable err) {
+        boolean left;
+        synchronized (this) {
+            if (at != turn) return;
+            left = cancelled;
+            if (err == null && chatId != null) bot = chatId;
+        }
+        if (err != null || chatId == null) {
+            if (!left) failed(I18n.t("accounts.startFailed", err == null ? "" : Errors.shown(err)), "");
+            return;
+        }
+        if (left) { // left while it started: the login it started is cancelled now
+            var _ = svc.cancelLogin(n, chatId);
+            return;
+        }
+        listen(true);
+        update();
+    }
+
+    @Override
+    public void messagesChanged(String chatId) {
+        if (chatId.equals(botChat())) update();
+    }
+
+    @Override
+    public void choose(String id) {
+        String chat = botChat();
+        switch (id) {
+            case "technicalChat" -> {
+                if (chat == null) return;
+                synchronized (this) {
+                    over = true; // the person goes on in the bot's chat
+                }
+                listen(false);
+                moves.openChat(chat);
+            }
+            case "another" -> { if (ended()) moves.picker(); }
+            case "done" -> { if (ended()) moves.accounts(); }
+            case "retry" -> { if (ended()) begin(); }
+            default -> { /* not offered */ }
+        }
+    }
+
+    @Override
+    public void submit(Map<String, String> values) {
+        String chat = botChat();
+        String answer = values.getOrDefault(ANSWER, "").strip();
+        if (chat == null || answer.isEmpty()) return;
+        if (answer.getBytes(StandardCharsets.UTF_8).length > MOST_BYTES) {
+            synchronized (this) {
+                problem = I18n.t("login.wizard.tooLong");
+            }
+            update();
+            return;
+        }
+        synchronized (this) {
+            problem = "";
+        }
+        var _ = svc.sendText(chat, answer, null).whenComplete((ok, err) -> {
+            if (err != null) moves.toast(I18n.t("login.sendFailed", Errors.shown(err)));
+        });
+    }
+
+    /** A session (cookies, a token) was sent to the bot: the field hides until it asks again. */
+    void sent() {
+        synchronized (this) {
+            sent = true;
+            sentAt = now.get();
+            problem = "";
+        }
+        update();
+    }
+
+    /** Sending a session failed ({@code why}): back to asking for one. */
+    void sendFailed(String why) {
+        synchronized (this) {
+            sent = false;
+            problem = why;
+        }
+        update();
+    }
+
+    @Override
+    public void cancel() {
+        String chat;
+        boolean cancel;
+        synchronized (this) {
+            if (cancelled) return;
+            cancelled = true;
+            chat = bot;
+            cancel = !over && chat != null;
+        }
+        listen(false);
+        if (cancel) {
+            var _ = svc.cancelLogin(n, java.util.Objects.requireNonNull(chat));
+        }
+    }
+
+    /** Draws what the bot said last, since the start: its QR, its words, the end. */
+    private void update() {
+        String chat = botChat();
+        if (chat == null || stopped()) return;
+        Instant from;
+        synchronized (this) {
+            from = since;
+        }
+        String lastQr = null;
+        Message lastText = null;
+        for (Message m : svc.messages(chat)) {
+            if (m.outgoing() || m.deleted() || m.timestamp().isBefore(from)) continue;
+            String image = m.mediaUrl();
+            if (m.type() == MessageType.IMAGE && image != null) lastQr = image;
+            else if (!m.body().isBlank()) lastText = m;
+        }
+        if (lastText != null && SignInTexts.loggedIn(lastText.body())) {
+            succeeded(lastText.body());
+            return;
+        }
+        if (lastText != null && SignInTexts.failed(lastText.body())) {
+            failed(I18n.t("login.wizard.failed", n.displayName()), I18n.t("login.wizard.bridgeAnswered", lastText.body()));
+            return;
+        }
+        if (lastQr != null) fetch(lastQr);
+        show(screen(chat, lastText));
+    }
+
+    private SignIns.View screen(String chat, @Nullable Message said) {
+        boolean asks;
+        String heading;
+        Path picture;
+        String problemNow;
+        synchronized (this) {
+            // After a session was sent, only a prompt newer than the send asks again.
+            asks = said == null ? !sent && !SignInTexts.qrNetwork(n)
+                    : SignInTexts.asksInput(said.body(), n) && (!sent || said.timestamp().isAfter(sentAt));
+            heading = sent ? I18n.t("login.wizard.sessionSent") : SignInTexts.instructions(n);
+            picture = qr;
+            problemNow = problem;
+        }
+        SignIns.Shown shown = picture == null ? null : new SignIns.Shown(SignIns.Shown.Kind.QR, null, picture, "",
+                I18n.t("login.wizard.qrA11y", n.displayName()), "", "");
+        List<SignIns.Field> fields = asks ? List.of(new SignIns.Field(ANSWER, SignInTexts.promptFor(n), SignIns.Input.LONG_TEXT,
+                SignInTexts.promptFor(n), "", List.of(), "")) : List.of();
+        String status = said == null ? "" : I18n.t("login.wizard.bridgeSays", said.body());
+        SignIns.Choice technical = new SignIns.Choice("technicalChat", I18n.t("login.wizard.technicalChat"), "", SignIns.Look.LINK,
+                true, false, "", I18n.t("login.wizard.technicalChat"), chat);
+        return text.botChat(heading, shown, status, fields, I18n.t("login.wizard.send"), List.of(technical), problemNow,
+                problemNow.isEmpty() ? null : ANSWER);
+    }
+
+    /** The bot's latest QR, fetched once; shown if it is still the latest when it arrives. */
+    private void fetch(String url) {
+        synchronized (this) {
+            if (url.equals(qrUrl)) return;
+            qrUrl = url;
+        }
+        var _ = svc.media(url, 0, 0).thenAccept(p -> {
+            synchronized (this) {
+                if (!url.equals(qrUrl)) return;
+                qr = p;
+            }
+            update();
+        });
+    }
+
+    private void succeeded(String said) {
+        if (!end()) return;
+        String who = LOGGED_IN_AS.matcher(said).replaceAll(Matcher.quoteReplacement(I18n.t("login.wizard.loggedInAs")));
+        show(text.botDone(I18n.t("login.wizard.connected", n.displayName()), List.of(who, I18n.t("login.wizard.chatsComing")),
+                List.of(ViewText.choice("another", I18n.t("login.wizard.addAnother"), SignIns.Look.SECONDARY),
+                        ViewText.choice("done", I18n.t("common.done"), SignIns.Look.PRIMARY))));
+    }
+
+    private void failed(String heading, String why) {
+        if (!end()) return;
+        show(text.failed(heading, why));
+    }
+
+    /** The login is over: nothing it says later changes the screen. False when it already was, or was left. */
+    private boolean end() {
+        synchronized (this) {
+            if (over || cancelled) return false;
+            over = true;
+        }
+        listen(false);
+        return true;
+    }
+
+    private void listen(boolean on) {
+        synchronized (this) {
+            if (listening == on) return;
+            listening = on;
+        }
+        if (on) svc.addListener(this);
+        else svc.removeListener(this);
+    }
+
+    private synchronized @Nullable String botChat() { return bot; }
+
+    private synchronized boolean ended() { return over && !cancelled; }
+
+    private synchronized boolean stopped() { return over || cancelled; }
+
+    private void show(SignIns.View v) {
+        synchronized (this) {
+            if (cancelled) return;
+        }
+        show.accept(v);
+    }
+}

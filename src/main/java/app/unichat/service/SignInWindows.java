@@ -53,6 +53,9 @@ final class SignInWindows {
 
     SignInPlans.Plan plan(Network n) { return SignInPlans.plan(views.service(), n, Core.telegramKeys(), Core.browserSignIn()); }
 
+    /** The core's clock. */
+    java.time.Clock clock() { return views.clock(); }
+
     /** Where the core's blocking work runs. */
     java.util.concurrent.Executor work() { return views.work(); }
 
