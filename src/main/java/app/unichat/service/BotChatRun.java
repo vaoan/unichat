@@ -62,6 +62,8 @@ final class BotChatRun implements SignInRun, ChatService.Listener {
     private boolean over;
     private boolean cancelled;
     private boolean listening;
+    /** The last send to the bot, done or on its way: a cancel goes after it, never before. */
+    private java.util.concurrent.CompletableFuture<?> sending = java.util.concurrent.CompletableFuture.completedFuture(null);
     /** Each {@link #begin} makes the last one's answer stale. */
     private int turn;
 
@@ -151,17 +153,29 @@ final class BotChatRun implements SignInRun, ChatService.Listener {
         synchronized (this) {
             problem = "";
         }
-        secrets.add(List.of(answer));
-        var _ = svc.sendText(chat, answer, null).whenComplete((ok, err) -> {
+        var _ = sendToBot(answer, List.of(answer)).whenComplete((ok, err) -> {
             if (err != null) moves.toast(I18n.t("login.sendFailed", Errors.shown(err)));
         });
     }
 
-    /** Sends {@code answer} to the bot as the person's; failed when there's no bot chat yet, or the login is over or left. */
-    java.util.concurrent.CompletableFuture<Void> sendToBot(String answer) {
-        String chat = botChat();
-        if (chat == null || stopped()) return java.util.concurrent.CompletableFuture.failedFuture(new IllegalStateException("No login waits"));
-        return svc.sendText(chat, answer, null);
+    /**
+     * Sends {@code answer} to the bot as the person's, {@code hidden} hidden in the bot's words from now on (it may answer
+     * before the send is done); failed when there's no bot chat yet, or the login is over or left.
+     */
+    java.util.concurrent.CompletableFuture<Void> sendToBot(String answer, java.util.Collection<String> hidden) {
+        secrets.add(hidden);
+        java.util.concurrent.CompletableFuture<Void> done = new java.util.concurrent.CompletableFuture<>();
+        String chat;
+        synchronized (this) {
+            chat = bot;
+            if (chat == null || over || cancelled) return java.util.concurrent.CompletableFuture.failedFuture(new IllegalStateException("No login waits"));
+            sending = done;
+        }
+        var _ = svc.sendText(chat, answer, null).whenComplete((ok, err) -> {
+            if (err == null) done.complete(null);
+            else done.completeExceptionally(err);
+        });
+        return done;
     }
 
     /** The person will paste what the bot needs: the field shows until something is sent. */
@@ -172,9 +186,8 @@ final class BotChatRun implements SignInRun, ChatService.Listener {
         update();
     }
 
-    /** A session (cookies, a token) made of {@code values} was sent to the bot: the field hides until it asks again. */
-    void sent(java.util.Collection<String> values) {
-        secrets.add(values);
+    /** A session (cookies, a token) was sent to the bot: the field hides until it asks again. */
+    void sent() {
         synchronized (this) {
             sent = true;
             sentAt = now.get();
@@ -196,15 +209,18 @@ final class BotChatRun implements SignInRun, ChatService.Listener {
     public void cancel() {
         String chat;
         boolean cancel;
+        java.util.concurrent.CompletableFuture<?> before;
         synchronized (this) {
             if (cancelled) return;
             cancelled = true;
             chat = bot;
             cancel = !over && chat != null;
+            before = sending;
         }
         listen(false);
         if (cancel) {
-            var _ = svc.cancelLogin(n, java.util.Objects.requireNonNull(chat));
+            // After a send on its way: cancelled first, the bridge would keep the secret as an unknown command.
+            var _ = before.handle((ok, err) -> null).thenCompose(x -> svc.cancelLogin(n, java.util.Objects.requireNonNull(chat)));
         }
     }
 

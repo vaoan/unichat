@@ -20,6 +20,9 @@ The API the UI uses, demo mode, and what the person keeps (preferences, folders)
 - Muting and archiving are each their own (`SpaceRule`): mute silences the chat and leaves it in the inbox (only the mute rule goes to the server); archive moves it to Archivados (whether it notifies there is `notify.archived`). A server carries its channels along in each, and a channel arriving in an archived or muted server follows it as a rule, not a choice; one channel never moves its server. A mute from the phone no longer archives.
 
 ## Lessons
+- `SentValues` hid values in any order: Instagram's user id, hidden first, left the rest of its session (which starts with it) readable. It hides the longest first, and each value also bare of its quotes and escaped as in JSON.
+- `BotChatRun` learned what to hide only once a send was done: a bot answering sooner showed the value. `sendToBot(answer, secrets)` keeps them before sending; and a cancel waits for a send on its way, or the bridge gets the secret after its login was cancelled.
+- A login that ended left its Chrome open (its debugging port too), and a second Chrome orphaned the first: `BotWaysRun` closes Chrome when the login ends, and `CookieSources` keeps one at a time.
 - `BotChatRun` showed the bot's words as they came, and a bridge quotes the value it refuses ("Invalid value for sessionid: `…`"): a cookie the core sent reached the window. Every run hides what it sent in the bridge's words (`SentValues`, shared with `BridgeFlowRun`).
 - A session sent after the person left stayed in the bot's chat for good (the bridge cancelled the login, so it was an unknown command, never deleted): `BotWaysRun.send` and `BotChatRun.sendToBot` send nothing once left or over.
 - `BotWaysRun` took `retry` whenever it wasn't choosing, offered or not: every id a window sends, `retry` too, is taken only while the screen shown offers it.

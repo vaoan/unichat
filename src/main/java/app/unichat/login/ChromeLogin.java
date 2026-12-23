@@ -175,10 +175,12 @@ public final class ChromeLogin implements BrowserSignIn.ChromeRun {
     @SuppressFBWarnings(value = "COMMAND_INJECTION", justification = "Chrome found at its install place, with our profile folder, a port and fixed flags, as a list, no shell")
     @Override
     public @Nullable Map<String, String> run() throws IOException, InterruptedException {
+        if (cancelled) return null; // left before it ran: no Chrome starts
         Folders.deleteQuietly(profile);
         Files.createDirectories(profile);
         try { // NOPMD: UseTryWithResources, the finally stops Chrome and its tab, not one stream
             int port = freePort();
+            if (cancelled) return null;
             Process started = new ProcessBuilder(launched(command(chrome, profile, port, headless)))
                     .redirectOutput(ProcessBuilder.Redirect.DISCARD).redirectError(ProcessBuilder.Redirect.DISCARD).start();
             process = started;
@@ -298,17 +300,26 @@ public final class ChromeLogin implements BrowserSignIn.ChromeRun {
 
     /** What the step's script says in the site's tab; null with no script, no tab or no text. */
     private @Nullable String evaluated() throws IOException, InterruptedException {
-        String js = params.extractJs();
         DevTools tab = siteTab;
-        if (js == null || tab == null) return null;
+        if (params.extractJs() == null || tab == null) return null;
         return evaluatedIn(ask(tab, JSON.createObjectNode().put("id", 3).put("method", "Runtime.evaluate")
-                .set("params", JSON.createObjectNode().put("expression", js).put("returnByValue", true)).toString()));
+                .set("params", JSON.createObjectNode().put("expression", script(params)).put("returnByValue", true)).toString()));
     }
 
-    /** The text a {@code Runtime.evaluate} answer holds; null for anything else. */
+    /** The step's script, run only while the tab is on the sign-in's own site: another site would choose what it says. */
+    static String script(BridgeSignIn.CookieParams p) {
+        URI u = URI.create(p.url());
+        String origin = u.getScheme() + "://" + u.getHost() + (u.getPort() < 0 ? "" : ":" + u.getPort());
+        return "(location.origin === " + JSON.getNodeFactory().textNode(origin) + ") ? (" + p.extractJs() + ") : null";
+    }
+
+    /** The most a page's answer may hold: what a step reads is a token, a few hundred characters. */
+    static final int MOST_PAGE_CHARS = 4096;
+
+    /** The text a {@code Runtime.evaluate} answer holds; null for anything else, or anything far too long. */
     static @Nullable String evaluatedIn(String response) throws IOException {
         JsonNode value = JSON.readTree(response).path("result").path("result").path("value");
-        return value.isTextual() ? value.asText() : null;
+        return value.isTextual() && value.asText().length() <= MOST_PAGE_CHARS ? value.asText() : null;
     }
 
     @SuppressFBWarnings(value = "UNENCRYPTED_SERVER_SOCKET", justification = "opened on 127.0.0.1 only to find a free port and closed at once; nothing is sent over it")

@@ -256,4 +256,27 @@ class CookieBotRunTest {
         assertEquals(List.of("cancel"), ids(), "Chrome can still be closed from the sheet");
         withChrome.cancel();
     }
+
+    @Test
+    void aReplyBeforeTheSendIsDoneHidesTheValueToo() {
+        browser.sessions = List.of(new app.unichat.api.BrowserSession("Firefox", "default", COOKIES));
+        svc.onSend = text -> svc.botSays(START.plusSeconds(2), "Invalid value for sessionid: `" + CookieSourcesTest.SECRET + "`");
+        BotWaysRun run = run(false, Runnable::run);
+        run.begin();
+        run.choose("session:0");
+        assertEquals(SignIns.Screen.FAILED, last().screen());
+        assertFalse(shown.toString().contains(CookieSourcesTest.SECRET), "hidden from the moment it is sent");
+    }
+
+    @Test
+    void chromeClosesWhenTheLoginEnds() {
+        browser.installed = Path.of("chrome");
+        ManualWork work = new ManualWork();
+        BotWaysRun run = run(false, work);
+        run.begin();
+        work.runNext(); // the search
+        run.choose("chrome"); // Chrome waits for the person, on the work queued
+        svc.botSays(START.plusSeconds(2), "Login failed: timed out");
+        assertEquals(1, browser.chromeCancelled(), "the login is over: its Chrome closes, never left open with its debugging port");
+    }
 }

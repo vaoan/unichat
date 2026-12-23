@@ -113,6 +113,27 @@ class ChromeLoginTest {
     }
 
     @Test
+    @SuppressFBWarnings(value = "DMI_HARDCODED_ABSOLUTE_FILENAME", justification = "a fixed path the test passes in as input; nothing is run there")
+    void leftBeforeItRunsNoChromeStarts() throws Exception {
+        ChromeLogin login = new ChromeLogin(Network.DISCORD, app.unichat.api.DiscordToken.chromeParams(), Path.of("/x"), dir);
+        login.cancel();
+        assertNull(login.run(), "nothing is started (here, /x would have failed to start)");
+    }
+
+    @Test
+    void thePagesScriptRunsOnlyOnTheSignInSite() {
+        String js = ChromeLogin.script(app.unichat.api.DiscordToken.chromeParams());
+        assertTrue(js.startsWith("(location.origin === \"https://discord.com\") ? ("), js);
+        assertTrue(js.contains(app.unichat.api.DiscordToken.EXTRACT_JS));
+    }
+
+    @Test
+    void aPageAnswerFarTooLongIsntRead() throws Exception {
+        String huge = "a".repeat(ChromeLogin.MOST_PAGE_CHARS + 1);
+        assertNull(ChromeLogin.evaluatedIn("{\"id\":3,\"result\":{\"result\":{\"type\":\"string\",\"value\":\"" + huge + "\"}}}"));
+    }
+
+    @Test
     void whatThePageSaidIsReadAsText() throws Exception {
         assertEquals(TOKEN, ChromeLogin.evaluatedIn("{\"id\":3,\"result\":{\"result\":{\"type\":\"string\",\"value\":\"" + TOKEN + "\"}}}"));
         assertNull(ChromeLogin.evaluatedIn("{\"id\":3,\"result\":{\"result\":{\"type\":\"object\",\"subtype\":\"null\",\"value\":null}}}"));

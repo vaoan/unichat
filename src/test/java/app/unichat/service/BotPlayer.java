@@ -23,6 +23,12 @@ public final class BotPlayer extends ScriptedChatService {
     final AtomicInteger added = new AtomicInteger();
     final AtomicInteger cancels = new AtomicInteger();
     volatile boolean sendFails;
+    /** Runs as a message is sent, before its send is done: the bot may answer that soon. */
+    volatile java.util.function.Consumer<String> onSend = text -> { };
+    /** When set, a send to the bot is done only once this is. */
+    volatile @Nullable CompletableFuture<Void> sendHeld;
+    /** Sends and cancels, in the order they reached the bridge. */
+    final List<String> reached = new CopyOnWriteArrayList<>();
     volatile boolean addFails;
     volatile @Nullable CompletableFuture<String> held;
     private final Network network;
@@ -65,6 +71,7 @@ public final class BotPlayer extends ScriptedChatService {
     @Override
     public CompletableFuture<Void> cancelLogin(Network n, String botChatId) {
         cancels.incrementAndGet();
+        reached.add("cancel");
         return CompletableFuture.completedFuture(null);
     }
 
@@ -72,6 +79,12 @@ public final class BotPlayer extends ScriptedChatService {
     public CompletableFuture<Void> sendText(String chatId, String text, @Nullable String replyToId) {
         if (sendFails) return CompletableFuture.failedFuture(new java.io.IOException("offline"));
         if (chatId.equals(bot())) sent.add(text);
-        return CompletableFuture.completedFuture(null);
+        onSend.accept(text);
+        CompletableFuture<Void> until = sendHeld;
+        if (until == null) {
+            reached.add("send");
+            return CompletableFuture.completedFuture(null);
+        }
+        return until.thenRun(() -> reached.add("send"));
     }
 }

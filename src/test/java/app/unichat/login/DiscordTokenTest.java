@@ -33,4 +33,13 @@ class DiscordTokenTest {
         assertTrue("special".equals(f.sources().getFirst().type()) && app.unichat.support.DiscordTokens.PATTERN.equals(f.pattern()),
                 "filled from the page, only in a token's shape");
     }
+
+    @Test
+    void chromeIsReadOnlyOnceDiscordsOwnAppIsOpen() {
+        java.util.regex.Pattern end = java.util.regex.Pattern.compile(java.util.Objects.requireNonNull(DiscordToken.chromeParams().waitForUrlPattern()));
+        assertTrue(end.matcher("https://discord.com/channels/@me").find());
+        assertTrue(end.matcher("https://discord.com/app").find());
+        assertFalse(end.matcher("https://discord.com/login").find(), "not signed in yet");
+        assertFalse(end.matcher("https://evil.example/https://discord.com/channels/").find(), "only discord.com itself");
+    }
 }

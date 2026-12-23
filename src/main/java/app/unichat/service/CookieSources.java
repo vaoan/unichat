@@ -38,7 +38,10 @@ final class CookieSources {
     private final boolean embeds;
     private final Executor work;
     private volatile List<BrowserSession> sessions = List.of();
-    private volatile BrowserSignIn.@Nullable ChromeRun chrome;
+    /** Chromes closed because another took their place. */
+    private final java.util.Set<BrowserSignIn.ChromeRun> replaced = java.util.concurrent.ConcurrentHashMap.newKeySet();
+    /** The Chrome open, one at a time. */
+    private final java.util.concurrent.atomic.AtomicReference<BrowserSignIn.@Nullable ChromeRun> chrome = new java.util.concurrent.atomic.AtomicReference<>();
     private volatile boolean cancelled;
     private volatile boolean looked;
 
@@ -210,9 +213,13 @@ final class CookieSources {
             return;
         }
         BrowserSignIn.ChromeRun run = browser.chrome(n, params, at);
-        chrome = run;
+        BrowserSignIn.ChromeRun was = chrome.getAndSet(run);
+        if (was != null) { // never two: the one before would stay open with its debugging port
+            replaced.add(was);
+            was.cancel();
+        }
         if (cancelled) { // left while it was made ready: it never starts
-            chrome = null;
+            chrome.compareAndSet(run, null);
             then.got(null, "");
             return;
         }
@@ -226,14 +233,15 @@ final class CookieSources {
             } catch (IOException | RuntimeException e) {
                 problem = Errors.shown(e);
             }
-            chrome = null;
+            chrome.compareAndSet(run, null);
+            if (replaced.remove(run)) return; // another took its place: what it says is no one's news
             then.got(cancelled ? null : values, problem);
         });
     }
 
     /** Chrome, if it is open, closes now. */
     void stopChrome() {
-        BrowserSignIn.ChromeRun run = chrome;
+        BrowserSignIn.ChromeRun run = chrome.getAndSet(null);
         if (run != null) run.cancel();
     }
 

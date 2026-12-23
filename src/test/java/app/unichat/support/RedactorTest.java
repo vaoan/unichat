@@ -98,4 +98,10 @@ class RedactorTest {
         assertFalse(out.contains("Ab3dEfGh"), out);
         assertTrue(out.contains("java.net.ConnectException"), out);
     }
+
+    @Test
+    void aDiscordTokenIsHidden() {
+        hidden("sent !discord login-token user MTIzNDU2Nzg5MDEyMzQ1" + "Njc4OQ.GaBcDe.abcdefghijklmnopqrstuvwxyzABCDEFGH",
+                "abcdefghijklmnopqrstuvwxyzABCDEFGH", "MTIzNDU2Nzg5MDEyMzQ1Njc4OQ");
+    }
 }

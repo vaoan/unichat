@@ -119,7 +119,7 @@ class BotChatRunTest {
         svc.botSays(START.plusSeconds(1), "Send the code");
         assertEquals(1, last().fields().size());
         clock = Clock.fixed(START.plusSeconds(5), ZoneOffset.UTC);
-        run.sent(List.of());
+        run.sent();
         assertEquals(I18n.t("login.wizard.sessionSent"), last().heading());
         assertEquals(List.of(), last().fields());
         svc.botSays(START.plusSeconds(4), "Send the code again");
@@ -208,5 +208,24 @@ class BotChatRunTest {
         } finally {
             WindowViews.forget(svc);
         }
+    }
+
+    @Test
+    void leavingWhileASendIsOnItsWayCancelsAfterIt() {
+        BotPlayer bot = new BotPlayer(Network.SIGNAL);
+        CompletableFuture<Void> held = new CompletableFuture<>();
+        bot.sendHeld = held;
+        BotChatRun run = new BotChatRun(bot, Network.SIGNAL, () -> Instant.parse("2026-12-23T10:00:00Z"), v -> { }, new BotChatRun.Moves() {
+            @Override public void picker() { /* not this test's */ }
+            @Override public void accounts() { /* idem */ }
+            @Override public void openChat(String chatId) { /* idem */ }
+            @Override public void toast(String text) { /* idem */ }
+        });
+        run.begin();
+        var _ = run.sendToBot("{\"sessionid\":\"abc\"}", List.of());
+        run.cancel();
+        assertEquals(List.of(), bot.reached, "the cancel waits for the send on its way");
+        held.complete(null);
+        assertEquals(List.of("send", "cancel"), bot.reached, "the bridge never gets a secret after its login was cancelled");
     }
 }

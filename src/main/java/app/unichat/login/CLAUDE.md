@@ -7,6 +7,7 @@ Logging in to the bridges and browser cookies.
 - Browser cookies (`ChromiumCookies`, `FirefoxCookies`) are read from a copy of the database and its `-wal` log (`CookieDbCopy`): the browser keeps the original locked.
 
 ## Lessons
+- `ChromeLogin.run` started Chrome even when cancelled before it ran: it looks first, and again before starting the process. Its page script runs only on the sign-in's own origin (`script`), an answer over `MOST_PAGE_CHARS` isn't read, and `DevTools` drops an answer over `MOST_CHARS`: another site, or a huge answer, never decides a sign-in.
 - `CookieTxt.read` read the whole file, and a window may hand over a 2 GiB upload: it refuses one over `MOST_BYTES` (1 MiB) before reading (`CookieTxtTest.aFileFarTooBigForCookiesIsRefusedUnread`).
 - `ChromeLogin` left Chrome's debugging port (any local program can drive the browser through it) open up to 15 minutes, and a cancel waited for the next look. Now `MAX_WAIT` is 5 minutes and `cancel` wakes every wait at once, so `run` closes Chrome right away (`ChromeLoginTest`).
 - Keeping a cause for the log changed what the login screen said: ChromeLogin's "can't connect to Chrome" got its socket error as cause (Error Prone's UnusedException), and the screen, which shows the deepest cause (`Errors.shown`), said "Connection refused". An exception whose message is the person's text implements `Errors.Told`: `shown` stops there and the cause stays for the log (`ChromeLoginTest.aSocketThatFailsSaysSoInThePersonsWordsAndKeepsItsCauseForTheLog`).

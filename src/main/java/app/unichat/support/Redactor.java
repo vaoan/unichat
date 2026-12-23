@@ -31,6 +31,8 @@ public final class Redactor {
     /** Query or form parameters: {@code ?token=…}, {@code &refresh_token=…}. */
     private static final Pattern QUERY_SECRET = Pattern.compile("(?i)((?<![\\w.\\-])" + SECRET_KEY + "=)[^&\\s\"';,]+");
     private static final Pattern BEARER = Pattern.compile("(?i)(bearer\\s+)[^&\\s\"]+");
+    /** A Discord user's token, wherever it stands (a bot command, an error). */
+    private static final Pattern DISCORD_TOKEN = Pattern.compile("(?<![A-Za-z0-9_.\\-])(?:" + DiscordTokens.PATTERN + ")");
     private static final Pattern MXC = Pattern.compile("mxc://([^/\\s\"]+)/[A-Za-z0-9_\\-]+");
     private static final Pattern MATRIX_ID = Pattern.compile("([@!$#+])[A-Za-z0-9._=/+\\-]+:([A-Za-z0-9.\\-]+(?::\\d+)?)");
     /** Room ids from room version 12 and event ids (v3+) have no ":server" part: an opaque 20+ char hash. */
@@ -53,6 +55,7 @@ public final class Redactor {
         s = YAML_SECRET.matcher(s).replaceAll(m -> Matcher.quoteReplacement(m.group(1) + "…"));
         s = QUERY_SECRET.matcher(s).replaceAll(m -> Matcher.quoteReplacement(m.group(1) + "…"));
         s = BEARER.matcher(s).replaceAll(m -> Matcher.quoteReplacement(m.group(1) + "…"));
+        s = DISCORD_TOKEN.matcher(s).replaceAll("…");
         s = MXC.matcher(s).replaceAll(m -> Matcher.quoteReplacement("mxc://" + m.group(1) + "/…"));
         s = MATRIX_ID.matcher(s).replaceAll(m -> Matcher.quoteReplacement(m.group(1) + "…:" + m.group(2)));
         s = BARE_ID.matcher(s).replaceAll(m -> Matcher.quoteReplacement(m.group(1) + "…"));

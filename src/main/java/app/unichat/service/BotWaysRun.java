@@ -75,6 +75,7 @@ final class BotWaysRun implements SignInRun {
     private void fromBot(SignIns.View v) {
         // Leaving holds the window's lock, which showing waits for: once left, nothing waits to show.
         if (isCancelled()) return;
+        boolean ended;
         synchronized (showing) {
             boolean wait;
             synchronized (this) {
@@ -82,11 +83,16 @@ final class BotWaysRun implements SignInRun {
                 if (v.screen() == SignIns.Screen.BOT_CHAT) ready = true;
                 wait = choosing && (v.screen() == SignIns.Screen.BOT_CHAT || v.screen() == SignIns.Screen.WORKING);
                 if (!wait) screen = v;
-                if (v.screen() == SignIns.Screen.FAILED || v.screen() == SignIns.Screen.DONE) choosing = false; // the login ended
+                ended = v.screen() == SignIns.Screen.FAILED || v.screen() == SignIns.Screen.DONE;
+                if (ended) {
+                    choosing = false; // the login ended
+                    chromeOpen = false;
+                }
             }
             if (wait) showChoices();
             else show.accept(v);
         }
+        if (ended) ways.stopChrome(); // a Chrome still open waits for nobody, its debugging port open
     }
 
     @Override
@@ -200,7 +206,7 @@ final class BotWaysRun implements SignInRun {
             release(Objects.requireNonNullElse(refused.getMessage(), ""));
             return;
         }
-        var _ = bot.sendToBot(command).whenComplete((ok, err) -> {
+        var _ = bot.sendToBot(command, values.values()).whenComplete((ok, err) -> {
             if (err != null) {
                 release(I18n.t("login.sendFailed", Errors.shown(err)));
                 return;
@@ -210,7 +216,7 @@ final class BotWaysRun implements SignInRun {
                 choosing = false;
                 busy = false;
             }
-            bot.sent(values.values());
+            bot.sent();
         });
     }
 

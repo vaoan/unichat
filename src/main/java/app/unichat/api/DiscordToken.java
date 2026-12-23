@@ -35,9 +35,12 @@ public final class DiscordToken {
 
     public static final String LOGIN_URL = "https://discord.com/login";
 
+    /** Where discord.com goes once signed in: its app, on discord.com itself. */
+    static final String SIGNED_IN = "^https://discord\\.com/(channels|app)(/|$)";
+
     /** Chrome signs in at discord.com, and the token is read from the page (its shape checked) once it's there. */
     public static BridgeSignIn.CookieParams chromeParams() {
         return new BridgeSignIn.CookieParams(LOGIN_URL, null, List.of(new BridgeSignIn.CookieField("token", true,
-                List.of(new BridgeSignIn.Source("special", "token", null)), DiscordTokens.PATTERN)), EXTRACT_JS, null);
+                List.of(new BridgeSignIn.Source("special", "token", null)), DiscordTokens.PATTERN)), EXTRACT_JS, SIGNED_IN);
     }
 }

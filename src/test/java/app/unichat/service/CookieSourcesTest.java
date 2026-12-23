@@ -157,4 +157,15 @@ class CookieSourcesTest {
         assertEquals(0, fake.chromeRuns(), "no Chrome waits for a sign-in nobody will finish");
         assertEquals(List.of("null"), heard);
     }
+
+    @Test
+    void aSecondChromeClosesTheFirst() {
+        FakeBrowserSignIn fake = new FakeBrowserSignIn();
+        fake.installed = Path.of("chrome");
+        CookieSources sources = new CookieSources(Network.INSTAGRAM, fake, false, new ManualWork());
+        var params = BridgeCookies.paramsFor(Network.INSTAGRAM, app.unichat.api.CookieSpec.forNetwork(Network.INSTAGRAM));
+        sources.chromeForBot(params, (values, problem) -> { });
+        sources.chromeForBot(params, (values, problem) -> { });
+        assertEquals(1, fake.chromeCancelled(), "one Chrome at a time: none is left open with its debugging port");
+    }
 }
