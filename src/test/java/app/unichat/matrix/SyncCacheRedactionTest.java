@@ -1,18 +1,30 @@
 package app.unichat.matrix;
 
+import com.fasterxml.jackson.core.JsonGenerator;
+import com.fasterxml.jackson.core.JsonParser;
 import com.fasterxml.jackson.databind.JsonNode;
 import org.junit.jupiter.api.Test;
 
+import java.io.ByteArrayOutputStream;
+import java.io.IOException;
 import java.util.Set;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
-import static org.junit.jupiter.api.Assertions.assertSame;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 class SyncCacheRedactionTest {
 
-    private static final String SYNC = """
+    /** The streaming redaction, read back as a tree. */
+    static JsonNode redact(JsonNode in, Set<String> botRoomIds) throws IOException {
+        var out = new ByteArrayOutputStream();
+        try (JsonParser p = in.traverse(MatrixClient.JSON); JsonGenerator g = MatrixClient.JSON.createGenerator(out)) {
+            SyncCache.redact(p, g, botRoomIds);
+        }
+        return MatrixClient.JSON.readTree(out.toByteArray());
+    }
+
+    static final String SYNC = """
             {"next_batch":"s123","account_data":{"events":[{"type":"x","content":{"a":1}}]},
              "rooms":{"join":{
                "!bot:s":{"unread_notifications":{"notification_count":2},
@@ -30,7 +42,7 @@ class SyncCacheRedactionTest {
     @Test
     void redactsBotRoomButKeepsEverythingElse() throws Exception {
         JsonNode in = MatrixClient.JSON.readTree(SYNC);
-        JsonNode out = SyncCache.redact(in, Set.of("!bot:s"));
+        JsonNode out = redact(in, Set.of("!bot:s"));
         String s = MatrixClient.JSON.writeValueAsString(out);
         assertFalse(s.contains("SECRETVALUE"));
         assertFalse(s.contains("login sessionid"));
@@ -40,9 +52,7 @@ class SyncCacheRedactionTest {
         assertEquals("join", out.at("/rooms/join/!bot:s/state/events/0/content/membership").asText());
         assertEquals(2, out.at("/rooms/join/!bot:s/unread_notifications/notification_count").asInt());
         assertTrue(MatrixClient.JSON.writeValueAsString(in).contains("SECRETVALUE"));
-        // Thousands of rooms: only the bot room is copied, the rest is shared (a full copy exhausted the heap).
-        assertSame(in.at("/rooms/join/!ok:s"), out.at("/rooms/join/!ok:s"));
-        assertSame(in, SyncCache.redact(in, Set.of("!other:s")));
+        assertEquals(in, redact(in, Set.of("!other:s")));
     }
 
     @Test
@@ -53,7 +63,7 @@ class SyncCacheRedactionTest {
                   {"type":"m.room.name","state_key":"","content":{"name":"Instagram bridge"}},
                   {"type":"m.room.message","content":{"body":"cookie sessionid=SECRETVALUE"}}]}}}}}
                 """;
-        JsonNode out = SyncCache.redact(MatrixClient.JSON.readTree(json), Set.of("!bot:s"));
+        JsonNode out = redact(MatrixClient.JSON.readTree(json), Set.of("!bot:s"));
         String s = MatrixClient.JSON.writeValueAsString(out);
         assertTrue(s.contains("Bridge Bot"));
         assertTrue(s.contains("Instagram bridge"));

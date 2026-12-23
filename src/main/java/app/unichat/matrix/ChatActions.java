@@ -339,6 +339,25 @@ final class ChatActions {
         client.put(CLIENT + "/user/" + enc(userId) + "/rooms/" + enc(chatId) + "/account_data/" + enc(type), content);
     }
 
+    /** When each chat's typing was last heard: typing whose end never comes goes after a while. */
+    private final app.unichat.service.TypingTimeout typing = new app.unichat.service.TypingTimeout();
+
+    /** The server said who types in these chats, now. */
+    void typingHeard(java.util.Collection<String> chatIds) {
+        typing.heard(chatIds, Instant.now());
+    }
+
+    /** Typing whose end the server never said goes after a while ({@link app.unichat.service.TypingTimeout}). */
+    void endUnsaidTyping() {
+        boolean ended;
+        synchronized (proc) {
+            List<Chat> all = new ArrayList<>();
+            for (MatrixRoom r : proc.rooms()) all.add(r.chat);
+            ended = typing.expire(all, Instant.now());
+        }
+        if (ended) core.fire(Listener::chatsChanged);
+    }
+
     void checkReminders() {
         if (!core.initialSyncDone) return;
         Instant now = Instant.now();

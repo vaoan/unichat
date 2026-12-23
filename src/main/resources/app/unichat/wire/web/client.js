@@ -71,6 +71,38 @@ export async function call(role, method, args, types) {
   return answer.value;
 }
 
+/**
+ * {@code ask} made one at a time: asked again while it is on its way, it is made once more when that one ends, however
+ * many times it was asked meanwhile. A burst of changes costs the core two answers, not one each (a chat list is
+ * megabytes), and the last answer drawn is always one asked for after the last change. One that fails is reported, and
+ * a change heard meanwhile still asks again.
+ */
+export function latest(ask) {
+  let running = null;
+  let again = false;
+  return () => {
+    if (running) {
+      again = true;
+      return running;
+    }
+    running = (async () => {
+      try {
+        do {
+          again = false;
+          try {
+            await ask();
+          } catch (e) {
+            reportError(e);
+          }
+        } while (again);
+      } finally {
+        running = null;
+      }
+    })();
+    return running;
+  };
+}
+
 // How many calls are on their way, on the page (a wait that says what it waits for: the tests read it too).
 let inFlight = 0;
 function calls(change) {
