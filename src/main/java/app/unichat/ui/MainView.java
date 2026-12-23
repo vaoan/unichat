@@ -229,7 +229,7 @@ public final class MainView extends StackPane {
         addEventFilter(KeyEvent.KEY_RELEASED, e -> thread.composer().aiKeyReleased(e.getCode()));
         stage.showingProperty().addListener(onShowing);
         stage.focusedProperty().addListener(onFocused);
-        unfollowLook = LookFollower.follow(roles.look(), this::appearanceChanged);
+        unfollowLook = LookFollower.followWhileSeen(this, roles.look(), this::appearanceChanged); // seen only: a closed one hears none
 
         this.svc.addListener(listener);
         refreshAll();

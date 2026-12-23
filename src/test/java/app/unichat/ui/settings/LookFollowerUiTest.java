@@ -48,7 +48,7 @@ class LookFollowerUiTest {
 
     /** A core that keeps the window's listener, to tell it a look by hand. */
     private static final class Told implements Appearance {
-        @Nullable Consumer<Look> heard;
+        volatile @Nullable Consumer<Look> heard;
 
         @Override public Look look() { return LookFollowerUiTest.look("es", false); }
 
@@ -72,7 +72,7 @@ class LookFollowerUiTest {
         });
         Told core = new Told();
         AtomicInteger drawn = new AtomicInteger();
-        Runnable stop = LookFollower.follow(core, drawn::incrementAndGet);
+        Runnable stop = FxWait.fx(() -> LookFollower.followWhileSeen(root, core, drawn::incrementAndGet));
         try {
             Core.ai().setEnabled(!shown); // the core agrees with the look told: any window following it hears the same
             Core.preferences().setTheme(Preferences.Theme.DARK);
@@ -86,7 +86,7 @@ class LookFollowerUiTest {
                 assertEquals(1, drawn.get(), "drawn again once");
             });
         } finally {
-            stop.run();
+            FxWait.onFx(stop::run);
             assertNull(core.heard, "stopped, nothing listens");
             Core.preferences().setTheme(theme);
             Core.ai().setEnabled(enabled);
@@ -96,6 +96,46 @@ class LookFollowerUiTest {
                 Theme.applyAll();
                 stage.close();
             });
+        }
+    }
+
+    /** A look told while nobody sees the window waits: a window left behind never puts back a language changed since. */
+    @Test
+    void aLookToldWhileTheWindowIsntSeenWaitsUntilItIs() throws Exception {
+        boolean shown = AiReplyButton.SHOWN.get();
+        VBox root = new VBox();
+        Stage stage = FxWait.fx(() -> {
+            Stage s = new Stage();
+            s.setOpacity(0);
+            s.setScene(new Scene(root, 200, 100));
+            s.show();
+            return s;
+        });
+        Told core = new Told();
+        AtomicInteger drawn = new AtomicInteger();
+        Runnable stop = FxWait.fx(() -> LookFollower.followWhileSeen(root, core, drawn::incrementAndGet));
+        try {
+            FxWait.onFx(stage::hide);
+            Consumer<Appearance.Look> told = app.unichat.Present.of(core.heard);
+            told.accept(look(I18n.locale().getLanguage(), shown));
+            told.accept(look(I18n.locale().getLanguage(), !shown));
+            FxWait.settled();
+            FxWait.onFx(() -> {
+                assertEquals(0, drawn.get(), "not seen: nothing applied");
+                assertEquals(shown, AiReplyButton.SHOWN.get());
+            });
+            FxWait.onFx(stage::show);
+            FxWait.onFx(() -> {
+                assertEquals(!shown, AiReplyButton.SHOWN.get(), "seen again: the last look told");
+                assertEquals(1, drawn.get(), "applied once");
+            });
+        } finally {
+            FxWait.onFx(() -> {
+                stop.run();
+                AiReplyButton.SHOWN.set(shown); // lesson-ok: ai-buttons-by-hand, the window's own, put back
+                stage.close();
+            });
+            assertNull(core.heard, "stopped, nothing listens");
         }
     }
 }
