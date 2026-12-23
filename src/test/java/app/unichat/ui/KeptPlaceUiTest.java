@@ -66,7 +66,7 @@ class KeptPlaceUiTest {
 
     /** The window's roles with its place in {@code state}. */
     private app.unichat.api.WindowRoles roles(WindowState state) {
-        return new app.unichat.api.WindowRoles(state, app.unichat.service.WindowSide.roles(svc, "java").bars());
+        return app.unichat.service.WindowSide.roles(svc, "java").withPlace(state);
     }
 
     private Window open(WindowState state) throws InterruptedException {

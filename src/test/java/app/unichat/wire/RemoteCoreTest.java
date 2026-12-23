@@ -87,7 +87,7 @@ class RemoteCoreTest {
             RemoteCore.use(client);
             assertTrue(Proxy.isProxyClass(Core.preferences().getClass()));
             assertEquals(scale, Core.preferences().fontScale());
-            assertEquals(CoreRoles.coreGetters().size(), CoreRoles.full(new MockChatService()).size() - 5, "chat, texts, saving, window and bars besides");
+            assertEquals(CoreRoles.coreGetters().size(), CoreRoles.full(new MockChatService()).size() - 6, "chat, texts, saving, window, bars and settings besides");
         }
     }
 

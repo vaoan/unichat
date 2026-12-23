@@ -136,8 +136,8 @@ public final class MainView extends StackPane {
 
     private static app.unichat.api.WindowRoles testRoles(ChatService given) {
         String window = "test-" + java.util.UUID.randomUUID();
-        return new app.unichat.api.WindowRoles(app.unichat.service.WindowStates.inMemory().of(window),
-                app.unichat.service.WindowSide.roles(given, window).bars());
+        return app.unichat.service.WindowSide.roles(given, window)
+                .withPlace(app.unichat.service.WindowStates.inMemory().of(window));
     }
 
     /** {@code roles}: this window's in the core: its place, where it opens and what it tells as the person moves, and its bars. */

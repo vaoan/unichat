@@ -3,7 +3,10 @@ package app.unichat.service;
 import app.unichat.api.AppUpdates;
 import app.unichat.api.Bars;
 import app.unichat.api.Core;
+import app.unichat.api.SettingsPages;
 import app.unichat.api.WindowRoles;
+import app.unichat.service.pages.Book;
+import app.unichat.service.pages.Steps;
 import app.unichat.support.Later;
 import app.unichat.support.Storage;
 
@@ -12,6 +15,7 @@ import java.time.Clock;
 import java.time.ZoneId;
 import java.util.Map;
 import java.util.WeakHashMap;
+import java.util.concurrent.ConcurrentHashMap;
 import java.util.function.Supplier;
 
 /**
@@ -30,6 +34,9 @@ public final class WindowViews {
     private final Supplier<AppUpdates> updates;
     private final Toasts toasts;
     private final BarChanges changes;
+    private final SettingsChanges settingsChanges;
+    private final Book book = Book.standard();
+    private final Map<String, Steps> steps = new ConcurrentHashMap<>();
 
     private WindowViews(ChatService svc, WindowStates states, Later later, Clock clock, Storage disk, Supplier<AppUpdates> updates) {
         this.svc = svc;
@@ -40,6 +47,7 @@ public final class WindowViews {
         this.updates = updates;
         this.toasts = new Toasts(svc::preferencesWarning);
         this.changes = new BarChanges(svc, disk, updates);
+        this.settingsChanges = new SettingsChanges(later);
     }
 
     /** {@code svc}'s, made the first time it's asked: every window's place in {@link WindowStates#shared}, the real clock in this computer's zone. */
@@ -71,16 +79,23 @@ public final class WindowViews {
         if (views == null) return;
         svc.onSaveFailure(null);
         views.changes.stop();
+        views.settingsChanges.stop();
+        views.steps.values().forEach(Steps::clear);
     }
 
     /** {@code window}'s roles: its place and its bars. */
     public WindowRoles roles(String window) {
-        return new WindowRoles(states.of(window), bars(window));
+        return new WindowRoles(states.of(window), bars(window), settings(window));
     }
 
     /** {@code window}'s bars. */
     public Bars bars(String window) {
         return new WindowBars(this, window);
+    }
+
+    /** {@code window}'s settings: the pages, the one it shows, and the step it is on. */
+    public SettingsPages settings(String window) {
+        return new WindowSettings(this, window, book);
     }
 
     /** What the core says to its windows as toasts. */
@@ -101,4 +116,9 @@ public final class WindowViews {
     AppUpdates updates() { return updates.get(); }
 
     BarChanges changes() { return changes; }
+
+    SettingsChanges settingsChanges() { return settingsChanges; }
+
+    /** {@code window}'s steps, kept while this session runs. */
+    Steps steps(String window) { return steps.computeIfAbsent(window, w -> new Steps()); }
 }
