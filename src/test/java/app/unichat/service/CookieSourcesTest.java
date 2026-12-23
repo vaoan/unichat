@@ -144,4 +144,17 @@ class CookieSourcesTest {
         assertEquals(Map.of("li_at", "from-chrome"), got.get());
         assertEquals(0, browser.chromeCancelled());
     }
+
+    @Test
+    void chromeLeftAsItIsMadeReadyNeverStarts() {
+        FakeBrowserSignIn fake = new FakeBrowserSignIn();
+        fake.installed = Path.of("chrome");
+        CookieSources sources = new CookieSources(Network.INSTAGRAM, fake, false, Runnable::run);
+        fake.onChrome = sources::cancel;
+        List<String> heard = new java.util.ArrayList<>();
+        sources.chromeForBot(BridgeCookies.paramsFor(Network.INSTAGRAM, app.unichat.api.CookieSpec.forNetwork(Network.INSTAGRAM)),
+                (values, problem) -> heard.add(String.valueOf(values)));
+        assertEquals(0, fake.chromeRuns(), "no Chrome waits for a sign-in nobody will finish");
+        assertEquals(List.of("null"), heard);
+    }
 }

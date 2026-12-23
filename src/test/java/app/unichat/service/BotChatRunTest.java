@@ -119,7 +119,7 @@ class BotChatRunTest {
         svc.botSays(START.plusSeconds(1), "Send the code");
         assertEquals(1, last().fields().size());
         clock = Clock.fixed(START.plusSeconds(5), ZoneOffset.UTC);
-        run.sent();
+        run.sent(List.of());
         assertEquals(I18n.t("login.wizard.sessionSent"), last().heading());
         assertEquals(List.of(), last().fields());
         svc.botSays(START.plusSeconds(4), "Send the code again");

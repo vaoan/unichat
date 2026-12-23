@@ -33,6 +33,8 @@ final class BotWaysRun implements SignInRun {
     private boolean busy;
     private boolean cancelled;
     private boolean embedOpen;
+    /** Chrome is open for the person to sign in: its waiting screen stays until it gives or closes. */
+    private boolean chromeOpen;
     private String status = "";
     private SignIns.View screen = SignIns.View.NONE;
     /** Held from making a screen until it's shown: one made before the person's last move never lands after it. */
@@ -55,6 +57,7 @@ final class BotWaysRun implements SignInRun {
             ready = false;
             busy = false;
             embedOpen = false;
+            chromeOpen = false;
             status = looking;
         }
         bot.begin();
@@ -64,7 +67,7 @@ final class BotWaysRun implements SignInRun {
             synchronized (this) {
                 if (status.equals(looking)) status = "";
             }
-            showChoices(null);
+            showChoices();
         });
     }
 
@@ -81,7 +84,7 @@ final class BotWaysRun implements SignInRun {
                 if (!wait) screen = v;
                 if (v.screen() == SignIns.Screen.FAILED || v.screen() == SignIns.Screen.DONE) choosing = false; // the login ended
             }
-            if (wait) showChoices(null);
+            if (wait) showChoices();
             else show.accept(v);
         }
     }
@@ -94,8 +97,11 @@ final class BotWaysRun implements SignInRun {
             if (mine && !claim(id)) return;
         }
         if (!mine) {
-            if ("retry".equals(id)) begin(); // from the start, choices first
-            else bot.choose(id);
+            if ("retry".equals(id)) {
+                if (offered(id)) begin(); // from the start, choices first
+            } else {
+                bot.choose(id);
+            }
             return;
         }
         switch (id) {
@@ -111,7 +117,7 @@ final class BotWaysRun implements SignInRun {
                     embedOpen = true;
                     busy = false;
                 }
-                showChoices(ways.embed());
+                showChoices();
             }
             case "chrome" -> chrome();
             case "cancel" -> ways.stopChrome();
@@ -135,7 +141,7 @@ final class BotWaysRun implements SignInRun {
             if (!choosing || busy || cancelled || !ready || !offered) return false;
             busy = true;
         }
-        showChoices(null);
+        showChoices();
         work.execute(() -> {
             Map<String, String> values;
             try {
@@ -169,10 +175,14 @@ final class BotWaysRun implements SignInRun {
     }
 
     private void chrome() {
-        synchronized (showing) {
-            show.accept(text.chromeWait());
+        synchronized (this) {
+            chromeOpen = true;
         }
+        showChoices();
         ways.chrome((values, problem) -> {
+            synchronized (this) {
+                chromeOpen = false;
+            }
             if (values == null) release(problem); // closed: the same choices again
             else send(values);
         });
@@ -180,6 +190,9 @@ final class BotWaysRun implements SignInRun {
 
     /** The secret goes to the bot as its command; the bot's chat then waits for its answer. */
     private void send(Map<String, String> values) {
+        synchronized (this) {
+            if (cancelled) return; // left: the bot's login is cancelled, and the secret would stay in its chat
+        }
         String command;
         try {
             command = ways.command(values);
@@ -197,7 +210,7 @@ final class BotWaysRun implements SignInRun {
                 choosing = false;
                 busy = false;
             }
-            bot.sent();
+            bot.sent(values.values());
         });
     }
 
@@ -207,15 +220,16 @@ final class BotWaysRun implements SignInRun {
             busy = false;
             if (why != null) status = why;
         }
-        showChoices(null);
+        showChoices();
     }
 
-    private void showChoices(SignIns.@Nullable Embed embed) {
+    private void showChoices() {
         synchronized (showing) {
             SignIns.View v;
             synchronized (this) {
                 if (cancelled || !choosing) return;
-                v = ways.view(ready ? ways.choices() : List.of(), status, busy || !ready, embed);
+                // An open site or Chrome stays on screen whatever else changes, until it gives or is closed.
+                v = chromeOpen ? text.chromeWait() : ways.view(ready ? ways.choices() : List.of(), status, busy || !ready, embedOpen ? ways.embed() : null);
                 screen = v;
             }
             show.accept(v);
@@ -232,6 +246,11 @@ final class BotWaysRun implements SignInRun {
     }
 
     private synchronized boolean isChoosing() { return choosing; }
+
+    /** Whether the screen shown offers {@code id}. */
+    private synchronized boolean offered(String id) {
+        return screen.choices().stream().anyMatch(c -> c.id().equals(id) && c.enabled());
+    }
 
     private synchronized boolean isCancelled() { return cancelled; }
 }

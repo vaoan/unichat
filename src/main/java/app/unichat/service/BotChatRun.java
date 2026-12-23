@@ -47,6 +47,8 @@ final class BotChatRun implements SignInRun, ChatService.Listener {
     private final Consumer<SignIns.View> show;
     private final Moves moves;
     private final ViewText text;
+    /** What was sent to the bot, hidden in its words. */
+    private final SentValues secrets = new SentValues();
     private @Nullable String bot;
     private Instant since = Instant.EPOCH;
     private @Nullable String qrUrl;
@@ -149,15 +151,16 @@ final class BotChatRun implements SignInRun, ChatService.Listener {
         synchronized (this) {
             problem = "";
         }
+        secrets.add(List.of(answer));
         var _ = svc.sendText(chat, answer, null).whenComplete((ok, err) -> {
             if (err != null) moves.toast(I18n.t("login.sendFailed", Errors.shown(err)));
         });
     }
 
-    /** Sends {@code answer} to the bot as the person's; failed when there's no bot chat yet. */
+    /** Sends {@code answer} to the bot as the person's; failed when there's no bot chat yet, or the login is over or left. */
     java.util.concurrent.CompletableFuture<Void> sendToBot(String answer) {
         String chat = botChat();
-        if (chat == null) return java.util.concurrent.CompletableFuture.failedFuture(new IllegalStateException("No bot chat yet"));
+        if (chat == null || stopped()) return java.util.concurrent.CompletableFuture.failedFuture(new IllegalStateException("No login waits"));
         return svc.sendText(chat, answer, null);
     }
 
@@ -169,8 +172,9 @@ final class BotChatRun implements SignInRun, ChatService.Listener {
         update();
     }
 
-    /** A session (cookies, a token) was sent to the bot: the field hides until it asks again. */
-    void sent() {
+    /** A session (cookies, a token) made of {@code values} was sent to the bot: the field hides until it asks again. */
+    void sent(java.util.Collection<String> values) {
+        secrets.add(values);
         synchronized (this) {
             sent = true;
             sentAt = now.get();
@@ -221,11 +225,11 @@ final class BotChatRun implements SignInRun, ChatService.Listener {
             else if (!m.body().isBlank()) lastText = m;
         }
         if (lastText != null && SignInTexts.loggedIn(lastText.body())) {
-            succeeded(lastText.body());
+            succeeded(secrets.hide(lastText.body()));
             return;
         }
         if (lastText != null && SignInTexts.failed(lastText.body())) {
-            failed(I18n.t("login.wizard.failed", n.displayName()), I18n.t("login.wizard.bridgeAnswered", lastText.body()));
+            failed(I18n.t("login.wizard.failed", n.displayName()), I18n.t("login.wizard.bridgeAnswered", secrets.hide(lastText.body())));
             return;
         }
         if (lastQr != null) fetch(lastQr);
@@ -250,7 +254,7 @@ final class BotChatRun implements SignInRun, ChatService.Listener {
                 I18n.t("login.wizard.qrA11y", n.displayName()), "", "");
         List<SignIns.Field> fields = asks ? List.of(new SignIns.Field(ANSWER, SignInTexts.promptFor(n), SignIns.Input.LONG_TEXT,
                 SignInTexts.promptFor(n), "", List.of(), "")) : List.of();
-        String status = said == null ? "" : I18n.t("login.wizard.bridgeSays", said.body());
+        String status = said == null ? "" : I18n.t("login.wizard.bridgeSays", secrets.hide(said.body()));
         SignIns.Choice technical = new SignIns.Choice("technicalChat", I18n.t("login.wizard.technicalChat"), "", SignIns.Look.LINK,
                 true, false, "", I18n.t("login.wizard.technicalChat"), chat);
         return text.botChat(heading, shown, status, fields, I18n.t("login.wizard.send"), List.of(technical), problemNow,

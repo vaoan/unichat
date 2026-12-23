@@ -149,8 +149,8 @@ class CookieBotRunTest {
         // Either it chose already, or it waits for the screen on its way: never both at once.
         while (person.getState() != Thread.State.TERMINATED && person.getState() != Thread.State.BLOCKED) Thread.onSpinWait();
         go.countDown();
-        person.join();
-        worker[0].join();
+        person.join(); // lesson-ok: test-future-join (a Thread's join)
+        worker[0].join(); // lesson-ok: test-future-join (a Thread's join)
         assertEquals(List.of(BotChatRun.ANSWER), last().fields().stream().map(SignIns.Field::id).toList(), "the answer field, shown last");
     }
 
@@ -195,5 +195,65 @@ class CookieBotRunTest {
         assertEquals(1, svc.cancels.get());
         work.runAll();
         assertEquals(List.of(), svc.sent());
+    }
+
+    @Test
+    void aBotReplyRepeatingWhatWasSentNeverShowsIt() {
+        browser.sessions = List.of(new app.unichat.api.BrowserSession("Firefox", "default", COOKIES));
+        BotWaysRun run = run(false, Runnable::run);
+        run.begin();
+        run.choose("session:0");
+        svc.botSays(START.plusSeconds(2), "Got " + CookieSourcesTest.SECRET + ", checking");
+        assertFalse(last().status().contains(CookieSourcesTest.SECRET), last().status());
+        svc.botSays(START.plusSeconds(3), "Invalid value for sessionid: `" + CookieSourcesTest.SECRET + "` doesn't match regex `x`");
+        assertEquals(SignIns.Screen.FAILED, last().screen());
+        assertFalse(shown.toString().contains(CookieSourcesTest.SECRET), "the bridge's words never carry a value sent");
+    }
+
+    @Test
+    void leavingWhileAFileIsReadSendsNothing() throws Exception {
+        browser.cookieTxt = CookieTxtResult.ok(COOKIES);
+        ManualWork work = new ManualWork();
+        BotWaysRun run = run(false, work);
+        run.begin();
+        work.runAll();
+        assertTrue(run.useCookieFile(Files.createTempFile("cookies", ".txt")));
+        run.cancel();
+        work.runAll();
+        assertEquals(List.of(), svc.sent(), "the session never lands in a bot chat nobody signs in with");
+    }
+
+    @Test
+    void retryIsTakenOnlyWhenOffered() {
+        BotWaysRun run = run(false, Runnable::run);
+        run.begin();
+        run.choose("paste");
+        run.choose("retry");
+        assertEquals(1, svc.added.get(), "pasting offers no retry");
+        svc.botSays(START.plusSeconds(2), "Login failed: invalid cookies");
+        assertEquals(SignIns.Screen.FAILED, last().screen());
+        run.choose("retry");
+        assertEquals(2, svc.added.get());
+    }
+
+    @Test
+    void theOpenSiteOrChromeStaysWhenTheSearchEnds() {
+        ManualWork work = new ManualWork();
+        BotWaysRun inWindow = run(true, work);
+        inWindow.begin();
+        inWindow.choose("here");
+        work.runAll(); // the browsers' search ends now
+        assertNotNull(last().embed(), "the site stays open");
+        inWindow.captured(COOKIES.values());
+        assertEquals(List.of(BotCommands.cookies(COOKIES)), svc.sent());
+
+        browser.installed = Path.of("chrome");
+        ManualWork later = new ManualWork();
+        BotWaysRun withChrome = run(false, later);
+        withChrome.begin();
+        withChrome.choose("chrome");
+        later.runNext(); // the search, before Chrome's own work
+        assertEquals(List.of("cancel"), ids(), "Chrome can still be closed from the sheet");
+        withChrome.cancel();
     }
 }

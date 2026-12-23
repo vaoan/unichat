@@ -211,6 +211,11 @@ final class CookieSources {
         }
         BrowserSignIn.ChromeRun run = browser.chrome(n, params, at);
         chrome = run;
+        if (cancelled) { // left while it was made ready: it never starts
+            chrome = null;
+            then.got(null, "");
+            return;
+        }
         work.execute(() -> {
             Map<String, String> values = null;
             String problem = "";

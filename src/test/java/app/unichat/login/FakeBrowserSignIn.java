@@ -28,12 +28,18 @@ public final class FakeBrowserSignIn implements BrowserSignIn {
     public volatile @Nullable Map<String, String> chromeAnswer;
     public volatile CookieTxtResult cookieTxt = CookieTxtResult.error("nothing scripted");
     public volatile List<Network> cookieNetworks = List.of(Network.INSTAGRAM, Network.MESSENGER, Network.X, Network.LINKEDIN, Network.GOOGLE_MESSAGES);
+    /** Runs as Chrome is made ready, before it starts: a test leaves the sign-in there. */
+    public volatile Runnable onChrome = () -> { };
+    private final java.util.concurrent.atomic.AtomicInteger chromeRuns = new java.util.concurrent.atomic.AtomicInteger();
     private final List<Path> readFiles = new CopyOnWriteArrayList<>();
     private final CountDownLatch chromeLetGo = new CountDownLatch(1);
     private final java.util.concurrent.atomic.AtomicInteger chromeCancelled = new java.util.concurrent.atomic.AtomicInteger();
 
     /** The files read as cookies.txt, in order. */
     public List<Path> readFiles() { return List.copyOf(readFiles); }
+
+    /** How many times Chrome was started. */
+    public int chromeRuns() { return chromeRuns.get(); }
 
     /** How many Chrome sign-ins were cancelled. */
     public int chromeCancelled() { return chromeCancelled.get(); }
@@ -65,11 +71,13 @@ public final class FakeBrowserSignIn implements BrowserSignIn {
 
     @Override
     public ChromeRun chrome(Network n, BridgeSignIn.CookieParams params, Path chromePath) {
+        onChrome.run();
         return new ChromeRun() {
             private volatile boolean cancelled;
 
             @Override
             public @Nullable Map<String, String> run() throws InterruptedException {
+                chromeRuns.incrementAndGet();
                 chromeLetGo.await(); // until the test lets it answer, or it is cancelled
                 return cancelled ? null : chromeAnswer;
             }

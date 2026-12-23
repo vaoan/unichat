@@ -13,8 +13,6 @@ import java.nio.file.Path;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
-import java.util.Set;
-import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.Executor;
 import java.util.function.Consumer;
 
@@ -34,7 +32,7 @@ final class BridgeFlowRun implements SignInRun {
     private final CookieSources cookies;
     private final ViewText text;
     /** Every value sent in this run, hidden wherever the bridge's words repeat it. */
-    private final Set<String> typed = ConcurrentHashMap.newKeySet();
+    private final SentValues typed = new SentValues();
     private @Nullable BridgeSignIn api;
     private volatile BridgeSignIn.@Nullable Step current;
     private @Nullable String lastStepId;
@@ -303,7 +301,7 @@ final class BridgeFlowRun implements SignInRun {
     /** Sends a step's answers and shows what the bridge asks next. */
     private void send(BridgeSignIn.Step s, Map<String, String> values) {
         BridgeSignIn signIn = signIn();
-        values.values().stream().filter(v -> v.length() >= 3).forEach(typed::add);
+        typed.add(values.values());
         later(() -> signIn.submit(s, values), this::render, e -> failed(I18n.t("login.pane.failed", n.displayName()), e));
     }
 
@@ -314,9 +312,7 @@ final class BridgeFlowRun implements SignInRun {
 
     /** {@code said} with every value sent in this run hidden. */
     private String hide(String said) {
-        String out = said;
-        for (String v : typed) out = out.replace(v, "…");
-        return out;
+        return typed.hide(said);
     }
 
     private synchronized BridgeSignIn signIn() {

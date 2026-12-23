@@ -101,9 +101,13 @@ class RecoverPaneUiTest extends VaultPageTestBase {
     /** The password typed in the vault's form and sent with Enter. */
     private void openWith(String password) throws InterruptedException {
         FxWait.until("the vault's form", () -> hasField(I18n.t(PASSWORD_FIELD)));
-        TextInputControl field = FxWait.fx(() -> field(I18n.t(PASSWORD_FIELD)));
-        FxWait.onFx(() -> field.setText(password));
-        enter(field);
+        // Found, typed in and entered in one turn: the page may draw its form again between turns, and keys sent to the
+        // form it replaced reach nothing.
+        FxWait.onFx(() -> {
+            TextInputControl field = field(I18n.t(PASSWORD_FIELD));
+            field.setText(password);
+            Event.fireEvent(field, new KeyEvent(KeyEvent.KEY_PRESSED, "", "", KeyCode.ENTER, false, false, false, false));
+        });
     }
 
     @Test
