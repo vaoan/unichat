@@ -22,7 +22,7 @@ final class NeverServed {
                     "dir", "cacheDir"),
             // Starts the program it's given: the core chooses its browser itself (chromeFor). The others give the person's
             // cookies, for any site a window names, or where the core finds a browser: a sign-in keeps them in the core.
-            BrowserSignIn.class, Set.of("chrome", "findSessions", "fromCookieTxt", "chromeFor"),
+            BrowserSignIn.class, Set.of("chrome", "findSessions", "fromCookieTxt", "chromeFor", "installedChrome"),
             // The key itself: a window shows whether it is saved and what's wrong with it, never the key.
             TelegramApiKeys.class, Set.of("apiHash"));
 

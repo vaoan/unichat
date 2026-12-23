@@ -84,6 +84,12 @@ final class ViewText {
                 status, false, problem, problemField, null);
     }
 
+    /** Where a cookie network's session comes from, on the bot's path. */
+    SignIns.View botCookies(String note, List<SignIns.Choice> choices, String status, boolean busy, SignIns.@Nullable Embed embed) {
+        return new SignIns.View(SignIns.Screen.COOKIES, title(), back(), I18n.t("login.cookies.choose", n.displayName()), "", List.of(), note,
+                null, List.of(), "", choices, status, busy, "", null, embed);
+    }
+
     /** Signed in through the bot: what it said, and where to go next. */
     SignIns.View botDone(String heading, List<String> lines, List<SignIns.Choice> choices) {
         return new SignIns.View(SignIns.Screen.DONE, title(), null, heading, "", lines, "", null, List.of(), "", choices, "", false, "", null, null);

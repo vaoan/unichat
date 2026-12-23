@@ -17,6 +17,7 @@ import static app.unichat.web.WebSignInUiTest.windowId;
 import static app.unichat.web.WebSteps.quoted;
 import static app.unichat.web.WebSteps.ready;
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 /** The web window through a sign-in in the bridge bot's chat: the core reads the bot, the page draws what it says. */
@@ -71,5 +72,65 @@ class WebBotSignInUiTest {
             p.waitFor("document.querySelector('#sign-in[data-screen=PICKER]') !== null");
             cancelled.get(); // the bot hears the login was cancelled
         }
+    }
+
+    @Test
+    void aCookieNetworkSignsInWithASessionFoundOrACookieFile(@org.junit.jupiter.api.io.TempDir java.nio.file.Path dir) throws Exception {
+        String secret = "s3cr3t-session-value";
+        app.unichat.api.SessionCookies cookies = new app.unichat.api.SessionCookies(Network.INSTAGRAM, java.util.Map.of("sessionid", secret, "csrftoken", "tok-9"));
+        app.unichat.login.FakeBrowserSignIn browser = new app.unichat.login.FakeBrowserSignIn();
+        app.unichat.api.BrowserSession session = new app.unichat.api.BrowserSession("Firefox", "default", cookies);
+        browser.sessions = java.util.List.of(session);
+        browser.cookieTxt = app.unichat.api.CookieTxtResult.ok(cookies);
+        browser.installed = java.nio.file.Path.of("chrome");
+        browser.chromeAnswer = cookies.values();
+        browser.letChromeAnswer();
+        app.unichat.api.BrowserSignIn before = app.unichat.api.Core.browserSignIn();
+        app.unichat.api.Core.use(browser);
+        String sent = I18n.t("login.wizard.sessionSent");
+        app.unichat.service.BotPlayer player = new app.unichat.service.BotPlayer(Network.INSTAGRAM); // a bot that answers nothing
+        try (CoreAlone core = CoreAlone.start(player); HeadlessChrome chrome = HeadlessChrome.start(); WebPage p = chrome.page()) {
+            ready(p, core);
+            SignIns signIns = WindowViews.of(player).signIns(windowId(p));
+            app.unichat.api.WindowState place = WindowStates.shared().of(windowId(p));
+
+            signIns.start(Network.INSTAGRAM);
+            p.waitFor("document.querySelector(\"#sign-in .choice[data-id='session:0']\") !== null");
+            assertEquals(app.unichat.service.SignInTexts.sessionLabel("Instagram", session), p.text("#sign-in .choice[data-id='session:0'] .title"));
+            assertFalse(String.valueOf(p.eval("document.body.innerHTML")).contains(secret), "no cookie value on the page");
+            p.click("#sign-in .choice[data-id='session:0']");
+            p.waitFor("document.querySelector('#sign-in .heading')?.textContent === " + quoted(sent));
+            assertEquals(1, botHeard(player, secret));
+
+            place.closeSheet();
+            signIns.start(Network.INSTAGRAM);
+            p.waitFor("document.querySelector('#sign-in .choice.file input[type=file]') !== null");
+            java.nio.file.Path file = java.nio.file.Files.writeString(dir.resolve("cookies.txt"), "# Netscape HTTP Cookie File\n");
+            p.setFiles("#sign-in .choice.file input[type=file]", java.util.List.of(file));
+            p.waitFor("document.querySelector('#sign-in .heading')?.textContent === " + quoted(sent));
+            assertEquals(2, botHeard(player, secret));
+            assertFalse(java.nio.file.Files.exists(browser.readFiles().getLast()), "the upload is gone");
+
+            place.closeSheet();
+            signIns.start(Network.INSTAGRAM);
+            p.waitFor("document.querySelector('#sign-in .choice[data-id=chrome]') !== null");
+            p.click("#sign-in .choice[data-id=chrome]");
+            p.waitFor("document.querySelector('#sign-in .heading')?.textContent === " + quoted(sent));
+            assertEquals(3, botHeard(player, secret));
+
+            place.closeSheet();
+            signIns.start(Network.INSTAGRAM);
+            p.waitFor("document.querySelector('#sign-in .choice[data-id=paste]') !== null");
+            p.click("#sign-in .choice[data-id=paste]");
+            p.waitFor("document.getElementById('field-answer') !== null");
+        } finally {
+            app.unichat.api.Core.use(before);
+            WindowViews.forget(player);
+        }
+    }
+
+    /** How many times the bot got the cookies holding {@code value}. */
+    private static long botHeard(app.unichat.service.BotPlayer bot, String value) {
+        return bot.sent().stream().filter(m -> m.contains(value)).count();
     }
 }

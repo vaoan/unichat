@@ -27,6 +27,7 @@ public interface BrowserSignIn {
         @Override public CookieTxtResult fromCookieTxt(Path file, Network n) { return CookieTxtResult.error("no browser sign-in"); }
         @Override public CookieTxtResult fromCookieTxt(Path file, CookieSpec spec) { return CookieTxtResult.error("no browser sign-in"); }
         @Override public @Nullable Path chromeFor(Network n) { return null; }
+        @Override public @Nullable Path installedChrome() { return null; }
         @Override public ChromeRun chrome(Network n, BridgeSignIn.CookieParams params, Path chrome) {
             return new ChromeRun() {
                 @Override public @Nullable Map<String, String> run() { return null; }
@@ -52,6 +53,9 @@ public interface BrowserSignIn {
 
     /** Chrome, for signing in to {@code n} where it helps; null where it doesn't or there's none. */
     @Nullable Path chromeFor(Network n);
+
+    /** Chrome on this computer, for signing in to any network where the window can't open the site itself; null if none. */
+    @Nullable Path installedChrome();
 
     /** Chrome signing in to {@code n} as the bridge's cookie step asks, in a profile of its own. */
     ChromeRun chrome(Network n, BridgeSignIn.CookieParams params, Path chrome);

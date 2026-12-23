@@ -66,7 +66,11 @@ class TranscriptsTest {
         // Held until released: with no time left to wait it can't be there, whatever the machine's speed.
         assertNull(t.await("mxc://s/slow", java.time.Duration.ZERO));
         release.countDown();
-        t.audioFrom(u -> { throw new AssertionError("done already"); });
+        // Only the one done already may not be fetched again: the slow one, queued behind, may not have fetched its audio yet.
+        t.audioFrom(u -> {
+            if (u.endsWith("/ok")) throw new AssertionError("done already");
+            return audio(u);
+        });
         assertEquals("nos vemos", t.await("mxc://s/ok", wait));
         // The slow one still finishes and writes its file: waited for, or it raced the folder's deletion (a flaky test).
         await(t, "mxc://s/slow");

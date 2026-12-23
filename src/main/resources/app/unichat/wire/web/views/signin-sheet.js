@@ -8,18 +8,25 @@ import {
 } from '../contract.js';
 import { Choices, Fields, Shown, Problem, Status } from './signin-parts.js';
 
+// The core's news of this page's sign-in, heard once for the page's life and passed to the sheet shown. A sheet that
+// stopped hearing when closed raced the next one's start: its stop could reach the core last, and the page heard no more.
+let shownSheet = null;
+let hearing = null;
+
 export class SignInSheet extends Component {
   state = {view: null};
 
   refresh = latest(async () => this.setState({view: await signIns_view()}));
 
   async componentDidMount() {
-    await signIns_onChanged(listener(() => this.refresh()));
+    shownSheet = this;
+    hearing ??= signIns_onChanged(listener(() => shownSheet?.refresh())).catch(e => { hearing = null; throw e; });
+    await hearing;
     await this.refresh();
   }
 
   componentWillUnmount() {
-    signIns_onChanged(null).catch(reportError);
+    if (shownSheet === this) shownSheet = null;
   }
 
   // A choice the person pressed; a FILE one is answered with the file they pick, sent to the core first.

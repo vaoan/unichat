@@ -52,6 +52,8 @@ final class BotChatRun implements SignInRun, ChatService.Listener {
     private @Nullable String qrUrl;
     private @Nullable Path qr;
     private boolean sent;
+    /** The person chose to paste the session: the field shows whatever the bot said. */
+    private boolean pasting;
     private Instant sentAt = Instant.EPOCH;
     private String problem = "";
     /** The login ended (signed in, refused) or was left on purpose: nothing cancels it. */
@@ -81,6 +83,7 @@ final class BotChatRun implements SignInRun, ChatService.Listener {
             qrUrl = null;
             qr = null;
             sent = false;
+            pasting = false;
             over = false;
             problem = "";
         }
@@ -149,6 +152,21 @@ final class BotChatRun implements SignInRun, ChatService.Listener {
         var _ = svc.sendText(chat, answer, null).whenComplete((ok, err) -> {
             if (err != null) moves.toast(I18n.t("login.sendFailed", Errors.shown(err)));
         });
+    }
+
+    /** Sends {@code answer} to the bot as the person's; failed when there's no bot chat yet. */
+    java.util.concurrent.CompletableFuture<Void> sendToBot(String answer) {
+        String chat = botChat();
+        if (chat == null) return java.util.concurrent.CompletableFuture.failedFuture(new IllegalStateException("No bot chat yet"));
+        return svc.sendText(chat, answer, null);
+    }
+
+    /** The person will paste what the bot needs: the field shows until something is sent. */
+    void paste() {
+        synchronized (this) {
+            pasting = true;
+        }
+        update();
     }
 
     /** A session (cookies, a token) was sent to the bot: the field hides until it asks again. */
@@ -223,6 +241,7 @@ final class BotChatRun implements SignInRun, ChatService.Listener {
             // After a session was sent, only a prompt newer than the send asks again.
             asks = said == null ? !sent && !SignInTexts.qrNetwork(n)
                     : SignInTexts.asksInput(said.body(), n) && (!sent || said.timestamp().isAfter(sentAt));
+            asks = asks || (pasting && !sent);
             heading = sent ? I18n.t("login.wizard.sessionSent") : SignInTexts.instructions(n);
             picture = qr;
             problemNow = problem;

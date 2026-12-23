@@ -27,6 +27,17 @@ public final class BridgeCookies {
     private BridgeCookies() {}
 
     /**
+     * What a cookie network's bot needs, as a bridge's cookie step would ask it: its sign-in page, and each required
+     * cookie on the network's first domain. For Chrome, on the networks signed in through the bot.
+     */
+    public static BridgeSignIn.CookieParams paramsFor(Network n, CookieSpec spec) {
+        String domain = spec.domains().stream().sorted().findFirst().orElse("");
+        java.util.List<BridgeSignIn.CookieField> fields = spec.required().stream().sorted()
+                .map(name -> new BridgeSignIn.CookieField(name, true, java.util.List.of(new BridgeSignIn.Source("cookie", name, domain)))).toList();
+        return new BridgeSignIn.CookieParams(LoginUrls.startUrl(n), null, fields, null, null);
+    }
+
+    /**
      * True when every required field can come from a cookie. Other sources (request headers, local storage,
      * request bodies) need a browser-level capture Unichat doesn't have; those logins use the bot chat instead.
      */

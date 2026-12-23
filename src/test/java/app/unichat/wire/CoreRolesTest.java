@@ -65,6 +65,7 @@ class CoreRolesTest {
                     "\"browserSignIn\",\"method\":\"fromCookieTxt\",\"types\":[\"java.nio.file.Path\",\"app.unichat.api.CookieSpec\"],\"args\":[\"x\"," + spec + "]",
                     "\"browserSignIn\",\"method\":\"fromCookieTxt\",\"types\":[\"java.nio.file.Path\",\"app.unichat.model.Network\"],\"args\":[\"x\",\"INSTAGRAM\"]",
                     "\"browserSignIn\",\"method\":\"chromeFor\",\"args\":[\"LINKEDIN\"]",
+                    "\"browserSignIn\",\"method\":\"installedChrome\",\"args\":[]",
                     "\"telegramKeys\",\"method\":\"apiHash\",\"args\":[]")) {
                 String body = "{\"role\":" + call + "}";
                 String answer = http.send(java.net.http.HttpRequest.newBuilder(server.address().resolve("rpc"))
@@ -74,7 +75,7 @@ class CoreRolesTest {
             }
         }
         com.fasterxml.jackson.databind.JsonNode roles = Contract.of(CoreRoles.full(new MockChatService())).path("roles");
-        for (String gone : java.util.List.of("findSessions", "fromCookieTxt", "chromeFor")) {
+        for (String gone : java.util.List.of("findSessions", "fromCookieTxt", "chromeFor", "installedChrome")) {
             assertFalse(roles.path("browserSignIn").has(gone), gone);
         }
         assertFalse(roles.path("telegramKeys").has("apiHash"));

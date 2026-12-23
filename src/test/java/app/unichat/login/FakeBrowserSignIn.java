@@ -23,6 +23,8 @@ import java.util.concurrent.CountDownLatch;
 public final class FakeBrowserSignIn implements BrowserSignIn {
     public volatile List<BrowserSession> sessions = List.of();
     public volatile @Nullable Path chrome;
+    /** Chrome on this computer, for any network. */
+    public volatile @Nullable Path installed;
     public volatile @Nullable Map<String, String> chromeAnswer;
     public volatile CookieTxtResult cookieTxt = CookieTxtResult.error("nothing scripted");
     public volatile List<Network> cookieNetworks = List.of(Network.INSTAGRAM, Network.MESSENGER, Network.X, Network.LINKEDIN, Network.GOOGLE_MESSAGES);
@@ -58,6 +60,8 @@ public final class FakeBrowserSignIn implements BrowserSignIn {
     }
 
     @Override public @Nullable Path chromeFor(Network n) { return chrome; }
+
+    @Override public @Nullable Path installedChrome() { return installed; }
 
     @Override
     public ChromeRun chrome(Network n, BridgeSignIn.CookieParams params, Path chromePath) {

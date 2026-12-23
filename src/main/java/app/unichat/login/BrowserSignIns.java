@@ -31,6 +31,8 @@ public final class BrowserSignIns implements BrowserSignIn {
 
     @Override public @Nullable Path chromeFor(Network n) { return ChromeLogin.usefulFor(n) ? ChromeLogin.findChrome() : null; }
 
+    @Override public @Nullable Path installedChrome() { return ChromeLogin.findChrome(); }
+
     @Override
     public ChromeRun chrome(Network n, BridgeSignIn.CookieParams params, Path chrome) {
         return new ChromeLogin(n, params, chrome, Settings.get().cacheDir().resolve("login-chrome"));

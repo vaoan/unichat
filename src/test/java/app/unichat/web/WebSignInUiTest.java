@@ -100,4 +100,29 @@ class WebSignInUiTest {
             p.waitFor("document.getElementById('sign-in') === null");
         }
     }
+
+    @Test
+    void aSheetClosedAndOpenedAgainStillHearsTheCore() throws Exception {
+        try (CoreAlone core = CoreAlone.start(svc); HeadlessChrome chrome = HeadlessChrome.start(); WebPage p = chrome.page()) {
+            ready(p, core);
+            String window = windowId(p);
+            SignIns signIns = WindowViews.of(svc).signIns(window);
+            // The page's calls may reach the core in any order: one that would stop hearing is held until the sheet is back.
+            var _ = p.eval("(() => { const f = window.fetch; window.held = []; window.holding = 0;"
+                    + " window.fetch = (u, o) => { if (o && typeof o.body === 'string' && o.body.includes('\"onChanged\"') && o.body.includes('[null]')) {"
+                    + " window.holding++; return new Promise(r => window.held.push(() => r(f(u, o).finally(() => window.holding--)))); }"
+                    + " return f(u, o); }; return true; })()");
+            signIns.start(null);
+            p.waitFor("document.querySelector('#sign-in .choice') !== null");
+            WindowStates.shared().of(window).closeSheet();
+            p.waitFor("document.getElementById('sign-in') === null");
+            signIns.start(null);
+            p.waitFor("document.querySelector('#sign-in .choice') !== null");
+            var _ = p.eval("window.held.splice(0).forEach(go => go()); true");
+            p.waitFor("window.holding === 0");
+            signIns.start(Network.X);
+            String title = signIns.view().title();
+            p.waitFor("document.querySelector('#sign-in h2')?.textContent === " + quoted(title));
+        }
+    }
 }

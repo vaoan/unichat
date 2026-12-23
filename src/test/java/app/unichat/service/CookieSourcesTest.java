@@ -61,6 +61,29 @@ class CookieSourcesTest {
     }
 
     @Test
+    void aWindowThatCantEmbedIsOfferedChromeForAnyCookieNetwork() {
+        browser.installed = Path.of("chrome");
+        browser.sessions = List.of(new BrowserSession("Firefox", "default", COOKIES));
+        CookieSources cant = new CookieSources(Network.INSTAGRAM, browser, false, Runnable::run);
+        cant.lookForBot();
+        List<SignIns.Choice> choices = cant.botChoices();
+        assertEquals(List.of("session:0", "chrome", "file", "paste"), ids(choices));
+        assertEquals(app.unichat.support.I18n.t("login.pane.signInChrome"), choices.get(1).title());
+        assertEquals(app.unichat.support.I18n.t("login.pane.chromeA11y", "Instagram"), choices.get(1).a11y());
+        assertEquals(SignInTexts.sessionLabel("Instagram", browser.sessions.getFirst()), choices.getFirst().title());
+        assertEquals(SignIns.Look.LINK, choices.getLast().look());
+        assertEquals(COOKIES, cant.session("session:0"));
+        assertFalse(choices.toString().contains(SECRET));
+        CookieSources can = new CookieSources(Network.INSTAGRAM, browser, true, Runnable::run);
+        can.lookForBot();
+        assertEquals(List.of("session:0", "here", "file", "paste"), ids(can.botChoices()), "its own site rather than Chrome");
+        browser.sessions = List.of();
+        CookieSources none = new CookieSources(Network.INSTAGRAM, browser, false, Runnable::run);
+        none.lookForBot();
+        assertEquals(List.of("chrome", "file", "paste"), ids(none.botChoices()));
+    }
+
+    @Test
     void hereOnlyForAWindowThatEmbeds() {
         CookieSources cant = new CookieSources(Network.INSTAGRAM, browser, false, Runnable::run);
         cant.look(INSTAGRAM);

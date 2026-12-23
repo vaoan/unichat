@@ -2,14 +2,10 @@ package app.unichat.service;
 
 import app.unichat.api.SignIns;
 import app.unichat.api.WindowState;
-import app.unichat.model.Chat;
-import app.unichat.model.Member;
-import app.unichat.model.Message;
 import app.unichat.model.MessageType;
 import app.unichat.model.Network;
 import app.unichat.support.I18n;
 import app.unichat.support.ManualLater;
-import org.jspecify.annotations.Nullable;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
 
@@ -18,12 +14,9 @@ import java.nio.file.Path;
 import java.time.Clock;
 import java.time.Instant;
 import java.time.ZoneOffset;
-import java.util.ArrayList;
 import java.util.List;
-import java.util.UUID;
 import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.CopyOnWriteArrayList;
-import java.util.concurrent.atomic.AtomicInteger;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
@@ -32,7 +25,7 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 /** A sign-in through the bridge's bot chat, run by the core: what the bot says becomes the screens, and answers go to it. */
 class BotChatRunTest {
     private static final Instant START = Instant.parse("2026-12-23T10:00:00Z");
-    private final BotPlayer svc = new BotPlayer();
+    private final BotPlayer svc = new BotPlayer(Network.SIGNAL);
     private final List<SignIns.View> shown = new CopyOnWriteArrayList<>();
     private final List<String> moves = new CopyOnWriteArrayList<>();
     private Clock clock = Clock.fixed(START, ZoneOffset.UTC);
@@ -73,9 +66,9 @@ class BotChatRunTest {
         SignIns.Choice technical = last().choices().stream().filter(c -> c.id().equals("technicalChat")).findFirst().orElseThrow();
         assertEquals(svc.bot(), technical.chat());
         run.submit(java.util.Map.of("answer", " pw "));
-        assertEquals(List.of("pw"), svc.sent);
+        assertEquals(List.of("pw"), svc.sent());
         run.submit(java.util.Map.of("answer", "   "));
-        assertEquals(List.of("pw"), svc.sent, "a blank answer isn't sent");
+        assertEquals(List.of("pw"), svc.sent(), "a blank answer isn't sent");
     }
 
     @Test
@@ -146,9 +139,9 @@ class BotChatRunTest {
         run.submit(java.util.Map.of("answer", "x".repeat(64 * 1024 + 1)));
         assertEquals(I18n.t("login.wizard.tooLong"), last().problem());
         assertEquals("answer", last().problemField());
-        assertEquals(List.of(), svc.sent);
+        assertEquals(List.of(), svc.sent());
         run.submit(java.util.Map.of("answer", "é".repeat(32 * 1024 + 1)));
-        assertEquals(List.of(), svc.sent, "counted in bytes");
+        assertEquals(List.of(), svc.sent(), "counted in bytes");
     }
 
     @Test
@@ -214,59 +207,6 @@ class BotChatRunTest {
             assertEquals(SignIns.Screen.NONE, a.view().screen());
         } finally {
             WindowViews.forget(svc);
-        }
-    }
-
-    /** The demo with the test playing Signal's bridge bot: what it says and when, and what it was asked. */
-    static final class BotPlayer extends ScriptedChatService {
-        final List<String> sent = new CopyOnWriteArrayList<>();
-        final AtomicInteger added = new AtomicInteger();
-        final AtomicInteger cancels = new AtomicInteger();
-        volatile boolean sendFails;
-        volatile boolean addFails;
-        volatile @Nullable CompletableFuture<String> held;
-
-        String bot() {
-            return chats.computeIfAbsent("!bot-signal:demo", id -> {
-                Chat chat = new Chat(id);
-                chat.setNetwork(Network.SIGNAL);
-                chat.setTitle("Signal bridge bot");
-                chat.setBridgeBot(true);
-                chat.setMembers(List.of(new Member("@signalbot:demo", "Signal bridge bot", null)));
-                messages.put(id, new ArrayList<>());
-                return chat;
-            }).id();
-        }
-
-        void botSays(Instant at, String text) {
-            botSends(at, m -> m.setBody(text));
-        }
-
-        void botSends(Instant at, java.util.function.Consumer<Message> fill) {
-            Message m = new Message(UUID.randomUUID().toString(), bot(), "@signalbot:demo", "Signal bridge bot", false, at);
-            fill.accept(m);
-            append(app.unichat.Present.of(chats.get(bot())), m);
-        }
-
-        @Override
-        public CompletableFuture<String> addAccount(Network network) {
-            added.incrementAndGet();
-            if (addFails) return CompletableFuture.failedFuture(new java.io.IOException("bridge offline"));
-            CompletableFuture<String> wait = held;
-            return wait != null ? wait : CompletableFuture.completedFuture(bot());
-        }
-
-        @Override
-        public CompletableFuture<Void> cancelLogin(Network network, String botChatId) {
-            cancels.incrementAndGet();
-            return CompletableFuture.completedFuture(null);
-        }
-
-        @Override
-        public CompletableFuture<Void> sendText(String chatId, String text, @Nullable String replyToId) {
-            if (sendFails) return CompletableFuture.failedFuture(new java.io.IOException("offline"));
-            if (chatId.equals(bot())) sent.add(text);
-            return CompletableFuture.completedFuture(null);
         }
     }
 }

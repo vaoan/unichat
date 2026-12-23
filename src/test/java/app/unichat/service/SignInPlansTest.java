@@ -30,6 +30,7 @@ class SignInPlansTest {
         @Override public app.unichat.api.CookieTxtResult fromCookieTxt(java.nio.file.Path f, Network n) { return NONE.fromCookieTxt(f, n); }
         @Override public app.unichat.api.CookieTxtResult fromCookieTxt(java.nio.file.Path f, app.unichat.api.CookieSpec s) { return NONE.fromCookieTxt(f, s); }
         @Override public java.nio.file.@Nullable Path chromeFor(Network n) { return null; }
+        @Override public java.nio.file.@Nullable Path installedChrome() { return null; }
         @Override public ChromeRun chrome(Network n, app.unichat.api.BridgeSignIn.CookieParams p, java.nio.file.Path c) { return NONE.chrome(n, p, c); }
     }
 

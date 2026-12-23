@@ -6,6 +6,7 @@ import app.unichat.api.BrowserSession;
 import app.unichat.api.BrowserSignIn;
 import app.unichat.api.CookieSpec;
 import app.unichat.api.CookieTxtResult;
+import app.unichat.api.SessionCookies;
 import app.unichat.api.SignIns;
 import app.unichat.model.Network;
 import app.unichat.support.Errors;
@@ -39,6 +40,7 @@ final class CookieSources {
     private volatile List<BrowserSession> sessions = List.of();
     private volatile BrowserSignIn.@Nullable ChromeRun chrome;
     private volatile boolean cancelled;
+    private volatile boolean looked;
 
     CookieSources(Network n, BrowserSignIn browser, boolean embeds, Executor work) {
         this.n = n;
@@ -117,7 +119,78 @@ final class CookieSources {
 
     /** Signs in with Chrome, run on the core's work; {@code then} hears what it gave. */
     void chrome(BridgeSignIn.CookieParams params, ChromeDone then) {
-        Path at = browser.chromeFor(n);
+        chrome(browser.chromeFor(n), params, then);
+    }
+
+    // The bot's path: what a cookie network signs in with, from the person's browsers, a file, Chrome or a site.
+
+    /** Looks for the sessions the person's browsers have for {@code n}; blocking. */
+    void lookForBot() {
+        try {
+            sessions = browser.findSessions(n).join();
+        } catch (RuntimeException none) {
+            sessions = List.of(); // where it can't look, it found nothing
+        }
+        looked = true;
+    }
+
+    /** The ways to give the bot a session: each found, the window's own site or else Chrome, a file, or pasting it. */
+    List<SignIns.Choice> botChoices() {
+        List<SignIns.Choice> out = new ArrayList<>();
+        List<BrowserSession> found = sessions;
+        for (int i = 0; i < found.size(); i++) {
+            String title = SignInTexts.sessionLabel(n.displayName(), found.get(i));
+            out.add(choice("session:" + i, title, SignIns.Look.PRIMARY, title));
+        }
+        if (embeds) {
+            out.add(choice("here", I18n.t("login.cookies.otherAccount"), SignIns.Look.SECONDARY, I18n.t("login.pane.openWindowA11y", n.displayName())));
+        } else if (browser.installedChrome() != null) {
+            out.add(choice("chrome", I18n.t("login.pane.signInChrome"), SignIns.Look.PRIMARY, I18n.t("login.pane.chromeA11y", n.displayName())));
+        }
+        out.add(choice("file", I18n.t("login.cookieFile.choose"), SignIns.Look.FILE, I18n.t("login.cookieFile.choose")));
+        out.add(choice("paste", I18n.t("login.cookies.paste"), SignIns.Look.LINK, I18n.t("login.cookies.paste")));
+        return out;
+    }
+
+    /** What to read above them: that the Mac may ask, and that no session was found once looked. */
+    String botNote() {
+        List<String> notes = new ArrayList<>();
+        if (app.unichat.support.Os.mac()) notes.add(I18n.t("login.cookies.macNotice"));
+        if (looked && sessions.isEmpty()) notes.add(I18n.t("login.cookies.noneFound"));
+        return String.join(" ", notes);
+    }
+
+    /** Whether the person's browsers were looked in yet. */
+    boolean looked() { return looked; }
+
+    /** The cookies of the session {@code choiceId} names; null for none. */
+    @Nullable SessionCookies session(String choiceId) {
+        if (!choiceId.startsWith("session:")) return null;
+        Integer i = app.unichat.support.Numbers.intOf(choiceId.substring("session:".length()));
+        List<BrowserSession> found = sessions;
+        return i == null || i < 0 || i >= found.size() ? null : found.get(i).cookies();
+    }
+
+    /** The window's own site, for the network's cookies. */
+    SignIns.Embed botEmbed() {
+        return new SignIns.Embed(SignIns.Embed.Mode.COOKIES, n, null);
+    }
+
+    /** Reads {@code file} as {@code n}'s cookies.txt; an uploaded one is deleted, read well or not. Blocking. */
+    CookieTxtResult readForBot(Path file) {
+        try {
+            return browser.fromCookieTxt(file, n);
+        } finally {
+            UploadFolder.discard(file);
+        }
+    }
+
+    /** Signs in to {@code n} with the Chrome on this computer, for its cookies; {@code then} hears them, by name. */
+    void chromeForBot(ChromeDone then) {
+        chrome(browser.installedChrome(), BridgeCookies.paramsFor(n, CookieSpec.forNetwork(n)), then);
+    }
+
+    private void chrome(@Nullable Path at, BridgeSignIn.CookieParams params, ChromeDone then) {
         if (at == null || cancelled) {
             then.got(null, "");
             return;
