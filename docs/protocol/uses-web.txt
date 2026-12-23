@@ -10,6 +10,13 @@ chat.chats
 chat.messages
 chat.sendText
 session.logout
+settings.back
+settings.nav
+settings.onChanged
+settings.page
+settings.press
+settings.set
+settings.show
 texts.language
 texts.text
 welcome.demo
@@ -20,6 +27,7 @@ welcome.onSignedOut
 welcome.signedIn
 welcome.useLocal
 window.canNotify
+window.closeSheet
 window.draft
 window.focus
 window.onNotice

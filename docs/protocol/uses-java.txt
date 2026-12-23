@@ -131,7 +131,6 @@ preferences.fontScale
 preferences.forwardSaysWhen
 preferences.forwardSaysWhere
 preferences.forwardSaysWho
-preferences.globalShortcut
 preferences.highContrast
 preferences.homeserver
 preferences.language
@@ -139,11 +138,6 @@ preferences.linkPreviews
 preferences.localServer
 preferences.logRetentionDays
 preferences.mediaCacheMb
-preferences.minimizeToTray
-preferences.notificationPreview
-preferences.notificationSound
-preferences.notificationsEnabled
-preferences.notifyArchived
 preferences.readReceipts
 preferences.readableFont
 preferences.reduceMotion
@@ -161,7 +155,6 @@ preferences.setLanguage
 preferences.setLogRetentionDays
 preferences.setReadableFont
 preferences.setReduceMotion
-preferences.setShowInDock
 preferences.setShowNetworkBadges
 preferences.setStrongFocus
 preferences.setSttCommand
@@ -203,6 +196,12 @@ saving.setOwn
 saving.startNow
 saving.stopExploring
 saving.wroteBefore
+settings.nav
+settings.onChanged
+settings.page
+settings.press
+settings.set
+settings.show
 speech.command
 speech.engine
 speech.model
@@ -239,6 +238,7 @@ welcome.login
 welcome.quit
 welcome.useLocal
 window.canNotify
+window.closeSheet
 window.draft
 window.focus
 window.onBring

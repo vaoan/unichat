@@ -22,9 +22,6 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
  */
 @EnabledIfSystemProperty(named = "unichat.uiTests", matches = "true")
 class SettingsLayoutUiTest {
-    private static final List<String> PAGES = List.of("accounts", "profile", "appearance", "accessibility", "notifications", "privacy",
-            "networks", "cloud", "speech", "ai", "gifs", "shortcuts", "about");
-
     @Test
     void noTextIsCutNorSqueezedOnAnyPage() throws Exception {
         try {
@@ -36,6 +33,8 @@ class SettingsLayoutUiTest {
         }
         Platform.setImplicitExit(false);
         MockChatService svc = new MockChatService();
+        app.unichat.api.WindowRoles roles = WindowOfItsOwn.of(svc);
+        List<String> pages = roles.settings().nav().stream().map(app.unichat.api.SettingsPages.Nav::id).toList(); // every page, the core's
         String scale = Settings.get().getString("ui.fontScale");
         List<String> bad = new ArrayList<>();
         // Something learned, so Escribir con IA shows its last change filled in (dates, traits, pending corrections).
@@ -52,11 +51,11 @@ class SettingsLayoutUiTest {
                     Stage o = new Stage();
                     o.setOpacity(0);
                     o.show();
-                    SettingsWindow.show(o, svc, () -> { }, () -> { }, id -> { }, t -> { });
+                    SettingsWindow.show(o, svc, roles, () -> { }, () -> { }, id -> { }, t -> { });
                     Theme.applyAll();
                     return o;
                 });
-                for (String page : PAGES) {
+                for (String page : pages) {
                     FxWait.onFx(() -> SettingsWindow.select(page));
                     FxWait.settled();
                     bad.addAll(FxWait.fx(() -> Squeezed.under(Present.of(SettingsWindow.current()).getScene().getRoot(), page + " @" + fontScale)));

@@ -64,6 +64,7 @@ public final class MainView extends StackPane {
     private final Stage stage;
     /** Where this window is, as the core keeps it. */
     private final KeptPlace place;
+    private final app.unichat.api.WindowRoles roles; // this window's in the core: its settings too
     private final ChatListPane listPane;
     private final ThreadPane thread;
     private final InfoPane info;
@@ -143,6 +144,7 @@ public final class MainView extends StackPane {
     /** {@code roles}: this window's in the core: its place, where it opens and what it tells as the person moves, and its bars. */
     public MainView(ChatService given, Stage stage, app.unichat.api.WindowRoles roles, Runnable onLogout, Consumer<String> openLink) {
         this.svc = app.unichat.service.WindowSide.of(given); // the core, as this window speaks to it
+        this.roles = roles;
         this.place = new KeptPlace(roles.place());
         this.stage = stage;
         this.audio = new AudioPlayback(this.svc, this::toast);
@@ -680,7 +682,7 @@ public final class MainView extends StackPane {
     }
 
     public void showSettings() {
-        SettingsWindow.show(stage, svc, this::appearanceChanged, onLogout, this::openChatId, this::toast);
+        SettingsWindow.show(stage, svc, roles, this::appearanceChanged, onLogout, this::openChatId, this::toast);
     }
 
     /** The stickers of the one emoji typed, above the message box. */

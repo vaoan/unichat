@@ -1,0 +1,122 @@
+package app.unichat.web;
+
+import app.unichat.CoreAlone;
+import app.unichat.Present;
+import app.unichat.api.Core;
+import app.unichat.api.SettingsPages;
+import app.unichat.api.WindowState;
+import app.unichat.service.MockChatService;
+import app.unichat.service.WindowStates;
+import app.unichat.service.WindowViews;
+import app.unichat.settings.Settings;
+import app.unichat.support.I18n;
+import app.unichat.support.ManualLater;
+import org.junit.jupiter.api.AfterEach;
+import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.condition.EnabledIfSystemProperty;
+
+import java.time.Clock;
+import java.time.ZoneId;
+import java.util.List;
+
+import static app.unichat.web.WebSteps.quoted;
+import static app.unichat.web.WebSteps.settled;
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertTrue;
+
+/** Settings in the web window: the core's pages ({@code settings}), drawn as it says and set through it. */
+@EnabledIfSystemProperty(named = "unichat.uiTests", matches = "true")
+class WebSettingsUiTest {
+    private final MockChatService svc = new MockChatService();
+    private final ManualLater later = new ManualLater();
+    private final WindowViews views = WindowViews.start(svc, WindowStates.shared(), later, Clock.system(ZoneId.systemDefault()));
+    private final boolean preview = Core.preferences().notificationPreview();
+
+    @AfterEach
+    void clean() {
+        Core.preferences().setNotificationPreview(preview);
+        WindowViews.forget(svc);
+        WindowStates.shared().flush();
+        Settings.get().clearSession();
+    }
+
+    @Test
+    void notificationsAreSetAndDesktopOnlyRowsSaySo() throws Exception {
+        Core.preferences().setNotificationPreview(true);
+        try (CoreAlone core = CoreAlone.start(svc); HeadlessChrome chrome = HeadlessChrome.start(); WebPage p = chrome.page()) {
+            WebSettingsSteps.open(p, core, views, "notifications");
+            p.click(WebSettingsSteps.item("notifications.preview") + " input");
+            settled(p);
+            assertFalse(Core.preferences().notificationPreview(), "the core has it");
+            String help = Present.of(p.text(WebSettingsSteps.item("notifications.tray") + " .help"));
+            assertTrue(help.endsWith(I18n.t("settings.desktopOnly")), help);
+            SettingsPages.Page page = views.settings(WebSettingsSteps.windowId(p)).page();
+            List<String> names = page.groups().stream().flatMap(g -> g.items().stream())
+                    .filter(i -> i.kind() == SettingsPages.Kind.TOGGLE).map(SettingsPages.Item::a11y).toList();
+            p.eval("document.querySelector('#settings-close').focus(); 0");
+            for (String name : names) {
+                p.key("Tab");
+                p.waitFor("document.activeElement?.getAttribute('role') === 'switch' && document.activeElement.getAttribute('aria-label') === "
+                        + quoted(name));
+            }
+        }
+    }
+
+    @Test
+    void theShortcutsAreTheCoresTable() throws Exception {
+        try (CoreAlone core = CoreAlone.start(svc); HeadlessChrome chrome = HeadlessChrome.start(); WebPage p = chrome.page()) {
+            WebSettingsSteps.open(p, core, views, "shortcuts");
+            SettingsPages.Page page = views.settings(WebSettingsSteps.windowId(p)).page();
+            List<String> keys = page.groups().stream().flatMap(g -> g.items().stream()).map(SettingsPages.Item::value).toList();
+            assertEquals(String.join("\n", keys), p.eval("[...document.querySelectorAll('#settings kbd')].map(k => k.textContent).join('\\n')"));
+        }
+    }
+
+    @Test
+    void theNavShowsEveryPageAndKeepsThePlace() throws Exception {
+        try (CoreAlone core = CoreAlone.start(svc); HeadlessChrome chrome = HeadlessChrome.start(); WebPage p = chrome.page()) {
+            WebSettingsSteps.open(p, core, views, "notifications");
+            String window = WebSettingsSteps.windowId(p);
+            assertEquals(views.settings(window).nav().size(), Integer.parseInt(Present.of(p.eval("document.querySelectorAll('.settings-nav button').length"))));
+            p.click(".settings-nav button[data-page=privacy]");
+            p.waitFor("document.querySelector('#settings')?.dataset.page === 'privacy'");
+            assertEquals("privacy", WindowStates.shared().of(window).place().sheet().page());
+            p.eval("location.reload(); 0");
+            p.waitFor("document.querySelector('#settings')?.dataset.page === 'privacy'");
+        }
+    }
+
+    @Test
+    void aChangeFromElsewhereIsDrawn() throws Exception {
+        Core.preferences().setNotificationPreview(true);
+        try (CoreAlone core = CoreAlone.start(svc); HeadlessChrome chrome = HeadlessChrome.start(); WebPage p = chrome.page()) {
+            WebSettingsSteps.open(p, core, views, "notifications");
+            Core.preferences().setNotificationPreview(false);
+            later.runAll(); // the changes' pause
+            p.waitFor(WebSettingsSteps.itemQuery("notifications.preview") + ".querySelector('input').checked === false");
+        }
+    }
+
+    @Test
+    void theGearOpensSettingsOnTheFirstPage() throws Exception {
+        try (CoreAlone core = CoreAlone.start(svc); HeadlessChrome chrome = HeadlessChrome.start(); WebPage p = chrome.page()) {
+            WebSteps.ready(p, core);
+            p.click("#open-settings");
+            String first = views.settings(WebSettingsSteps.windowId(p)).nav().getFirst().id();
+            p.waitFor("document.querySelector('#settings')?.dataset.page === " + quoted(first));
+            assertEquals(views.settings(WebSettingsSteps.windowId(p)).page().title(), p.text("#settings-title"));
+        }
+    }
+
+    @Test
+    void closingTheSheetLeavesSettings() throws Exception {
+        try (CoreAlone core = CoreAlone.start(svc); HeadlessChrome chrome = HeadlessChrome.start(); WebPage p = chrome.page()) {
+            WebSettingsSteps.open(p, core, views, "notifications");
+            p.key("Escape");
+            p.waitFor("document.getElementById('settings') === null");
+            assertEquals(WindowState.Sheet.Kind.NONE,
+                    WindowStates.shared().of(WebSettingsSteps.windowId(p)).place().sheet().kind());
+        }
+    }
+}

@@ -8,7 +8,7 @@ import {
   welcome_login, welcome_useLocal, welcome_demo, window_views, window_place, window_onPlace, window_show, window_open,
   window_draft, window_setDraft, window_focus, window_canNotify, window_onNotice, window_onTitle, chat_chats, chat_messages,
   chat_addListener, chat_sendText, session_logout, bars_banner, bars_alerts, bars_update, bars_dismissUpdate, bars_fixAlert,
-  bars_onChanged, bars_onToast,
+  bars_onChanged, bars_onToast, settings_nav, settings_page, settings_onChanged, settings_show,
 } from './contract.js';
 import { SignIn } from './views/signin.js';
 import { Rail } from './views/rail.js';
@@ -16,6 +16,7 @@ import { Chats } from './views/chats.js';
 import { Chat } from './views/chat.js';
 import { Composer } from './views/composer.js';
 import { Bars, Toast } from './views/bars.js';
+import { SettingsFrame } from './views/settings-frame.js';
 
 export const html = htm.bind(h);
 
@@ -25,13 +26,13 @@ export function cls(...names) { return names.filter(Boolean).join(' '); }
 const KEYS = ['web.title', 'web.views', 'web.chats', 'web.messages', 'web.write', 'web.send', 'web.pick', 'web.me',
   'web.lost', 'main.cmd.logout', 'login.welcome', 'login.subtitle', 'login.server.prompt', 'login.user.prompt',
   'login.password.prompt', 'login.signIn', 'login.useLocal', 'login.localInfo', 'login.orOwnServer', 'login.or',
-  'login.tryDemo', 'web.allowNotices'];
+  'login.tryDemo', 'web.allowNotices', 'settings.title', 'settings.close'];
 
 const NO_BARS = {banner: null, alerts: [], update: null};
 
 export class App extends Component {
   state = {stage: 'starting', t: {}, lost: false, error: '', busy: false, local: false, progress: '',
-    views: [], place: null, chats: [], messages: [], draft: '', notices: '', bars: NO_BARS, toast: null};
+    views: [], place: null, chats: [], messages: [], draft: '', notices: '', bars: NO_BARS, toast: null, settings: null};
 
   async componentDidMount() {
     try {
@@ -62,6 +63,7 @@ export class App extends Component {
     await window_onTitle(listener(title => { document.title = title; }));
     await bars_onChanged(listener(() => this.refreshBars().catch(reportError)));
     await bars_onToast(listener(t => this.toast(t)));
+    await settings_onChanged(listener(() => { if (this.inSettings()) this.refreshSettings(); }));
     await this.refreshBars();
     await this.followNotices();
     await this.followFocus();
@@ -135,6 +137,7 @@ export class App extends Component {
   async moved(place) {
     const before = this.state.place?.chatId;
     this.setState({place});
+    if (place.sheet.kind === 'SETTINGS') this.refreshSettings(); // this.state has it only once drawn
     if (place.chatId === before && this.state.messages.length) return;
     if (place.chatId === null) { this.setState({messages: [], draft: ''}); return; }
     const [messages, draft] = await Promise.all([chat_messages(place.chatId), window_draft(place.chatId)]);
@@ -158,6 +161,14 @@ export class App extends Component {
       this.setState({error: e.message});
       throw e;
     }
+  });
+
+  // Settings, while the place is the settings sheet: the core's pages and the one shown, asked again as it changes.
+  inSettings() { return this.state.place?.sheet?.kind === 'SETTINGS'; }
+
+  refreshSettings = latest(async () => {
+    const [nav, page] = await Promise.all([settings_nav(), settings_page()]);
+    if (this.inSettings()) this.setState({settings: {nav, page}});
   });
 
   refreshMessages = latest(async () => {
@@ -204,7 +215,8 @@ export class App extends Component {
     const allow = s.notices === 'prompt' && html`<button id="allow-notices" class="allow-notices"
       onClick=${() => Notification.requestPermission()}>${t['web.allowNotices']}</button>`;
     return html`${lost}${allow}<div class="shell">
-      <${Rail} t=${t} views=${s.views} place=${s.place} onShow=${v => window_show(v)} onSignOut=${() => this.ask(() => session_logout())}/>
+      <${Rail} t=${t} views=${s.views} place=${s.place} onShow=${v => window_show(v)} onSignOut=${() => this.ask(() => session_logout())}
+        onSettings=${() => this.ask(() => settings_show(''))}/>
       <div class="list">
         <${Bars} bars=${s.bars} onDismiss=${() => this.ask(() => bars_dismissUpdate())} onFix=${n => this.ask(() => bars_fixAlert(n))}/>
         <${Chats} t=${t} chats=${s.chats} place=${s.place} onOpen=${id => window_open(id)}/>
@@ -217,7 +229,7 @@ export class App extends Component {
           onSend=${text => this.send(chat.id, text)}/>`}
         ${s.error && html`<p id="error" role="alert" class="status">${s.error}</p>`}
       </main>
-    </div>`;
+    </div>${this.inSettings() && s.settings && html`<${SettingsFrame} t=${t} settings=${s.settings} onDone=${() => this.refreshSettings()}/>`}`;
   }
 }
 

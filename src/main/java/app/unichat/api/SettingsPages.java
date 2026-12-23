@@ -65,7 +65,7 @@ public interface SettingsPages {
     /** The page (or its step) this window shows. */
     Page page();
 
-    /** Shows page {@code pageId}, ending any step; an id that isn't a page is refused. */
+    /** Shows page {@code pageId} ("" for the first), ending any step; an id that isn't a page is refused. */
     void show(String pageId);
 
     /** Leaves the step shown; nothing on a page. */

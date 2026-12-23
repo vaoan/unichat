@@ -1,53 +1,43 @@
 package app.unichat.ui.settings;
 
-import app.unichat.api.Preferences;
-import app.unichat.api.GifProviderInfo;
-
-import app.unichat.api.Core;
-
-import app.unichat.ui.Browser;
-import app.unichat.ui.Labels;
-import app.unichat.ui.MainView;
-import app.unichat.ui.Shortcuts;
-import app.unichat.ui.Theme;
-import app.unichat.ui.chats.Avatar;
-import app.unichat.ui.desktop.DockIcon;
-import app.unichat.ui.login.AccountsPane;
+import app.unichat.api.SettingsPages;
+import app.unichat.api.WindowRoles;
 import app.unichat.service.ChatService;
+import app.unichat.ui.Showing;
+import app.unichat.ui.Theme;
+import app.unichat.ui.login.AccountsPane;
 import app.unichat.support.I18n;
-import edu.umd.cs.findbugs.annotations.SuppressFBWarnings;
-import javafx.geometry.Pos;
+import javafx.application.Platform;
 import javafx.scene.Node;
 import javafx.scene.Scene;
-import javafx.scene.control.Button;
-import javafx.scene.control.Label;
-import javafx.scene.control.PasswordField;
+import javafx.scene.control.ListCell;
 import javafx.scene.control.ListView;
 import javafx.scene.control.ScrollPane;
 import javafx.scene.layout.BorderPane;
-import javafx.scene.layout.GridPane;
-import javafx.scene.layout.HBox;
-import javafx.scene.layout.Region;
-import javafx.scene.layout.VBox;
 import javafx.stage.Stage;
 import javafx.stage.Window;
 import org.jspecify.annotations.Nullable;
 
-import java.util.List;
+import java.util.Objects;
+import java.util.Set;
 import java.util.function.Consumer;
 
-import static app.unichat.ui.settings.SettingsForm.group;
-import static app.unichat.ui.settings.SettingsForm.page;
-import static app.unichat.ui.settings.SettingsForm.row;
-import static app.unichat.ui.settings.SettingsForm.toggle;
-
-/** Preferences window (⌘, / Ctrl+,). Every control writes through to {@link Preferences} immediately. */
+/**
+ * The settings window (⌘, / Ctrl+,): the core's pages ({@link SettingsPages}) listed on the left, the one the core says
+ * this window shows on the right, drawn by {@link PageView}. Every change goes to the core at once, and the window draws
+ * again whenever the core says the page changed.
+ */
 public final class SettingsWindow {
+    /** Pages this window still draws itself, until each moves to the core. */
+    private static final Set<String> OWN = Set.of("accounts", "profile", "appearance", "accessibility", "privacy", "networks",
+            "cloud", "speech", "ai", "gifs", "about");
+
     private static @Nullable Stage open;
+    private static @Nullable SettingsPages pages;
+    private static @Nullable AccountsPane accounts;
+    private static @Nullable Drawn drawnNow;
 
     private SettingsWindow() {}
-
-    private static @Nullable AccountsPane accounts;
 
     /** The open settings window, if any (used by the snapshot diagnostics). */
     public static @Nullable Stage current() { return open; }
@@ -55,108 +45,54 @@ public final class SettingsWindow {
     /** The accounts page while it is showing, else null. */
     public static @Nullable AccountsPane accountsPage() { return accounts; }
 
-    /** The pages, in order: an id and the key of its title. */
-    private record Page(String id, String key) {
-        String title() { return I18n.t(key); }
-    }
-
-    private static final List<Page> PAGES = List.of(
-            new Page("accounts", "settings.nav.accounts"),
-            new Page("profile", "settings.nav.profile"),
-            new Page("appearance", "settings.nav.appearance"),
-            new Page("accessibility", "settings.nav.accessibility"),
-            new Page("notifications", "settings.nav.notifications"),
-            new Page("privacy", "settings.nav.privacy"),
-            new Page("networks", "settings.nav.networks"),
-            new Page("cloud", "settings.nav.cloud"),
-            new Page("speech", "settings.nav.speech"),
-            new Page("ai", "settings.nav.ai"),
-            new Page("gifs", "settings.nav.gifs"),
-            new Page("shortcuts", "settings.nav.shortcuts"),
-            new Page("about", "settings.nav.about"));
-
     /** The id of the page showing ("appearance"), or null when the window is closed. */
-    @SuppressWarnings("unchecked") // lookup() gives a Node: ".settings-nav" is the ListView<String> built above
     public static @Nullable String currentPage() {
-        Stage shown = open;
-        if (shown == null) return null;
-        Node nav = shown.getScene().getRoot().lookup(".settings-nav");
-        int i = nav instanceof ListView<?> lv ? ((ListView<String>) lv).getSelectionModel().getSelectedIndex() : -1;
-        return i < 0 ? null : PAGES.get(i).id();
+        SettingsPages p = pages;
+        return open == null || p == null ? null : p.page().id();
     }
 
-    /** Selects the page named {@code page}: its id ("accessibility") or the start of its shown title. */
-    @SuppressWarnings("unchecked") // as above
-    @SuppressFBWarnings(value = "IMPROPER_UNICODE", justification = "a page id of ours, asked by our own code")
+    /** Shows the page named {@code page}: its id ("accessibility") or the start of its shown title. */
     public static void select(String page) {
-        Stage shown = open;
-        if (shown == null) return;
-        Node nav = shown.getScene().getRoot().lookup(".settings-nav");
-        if (nav instanceof ListView<?> lv) {
-            ListView<String> l = (ListView<String>) lv;
-            for (int i = 0; i < PAGES.size(); i++) {
-                Page p = PAGES.get(i);
-                if (p.id().equalsIgnoreCase(page) || p.title().startsWith(page)) {
-                    l.getSelectionModel().select(i);
-                    return;
-                }
-            }
-        }
+        SettingsPages p = pages;
+        if (open == null || p == null) return;
+        String id = p.nav().stream().filter(n -> n.id().equals(page) || n.title().startsWith(page))
+                .map(SettingsPages.Nav::id).findFirst().orElse(page); // else one reached from another: the core says whether it is
+        p.show(id);
+        Drawn d = drawnNow;
+        if (d != null) d.redraw();
     }
 
-    public static void show(Window owner, ChatService given, Runnable onAppearanceChanged, Runnable onLogout,
+    /** Opens the window (or brings it forward) on this window's settings, {@code roles}'. */
+    public static void show(Window owner, ChatService given, WindowRoles roles, Runnable onAppearanceChanged, Runnable onLogout,
                             Consumer<String> openChatId, Consumer<String> toast) {
-        ChatService svc = app.unichat.service.WindowSide.of(given); // the core, as this window speaks to it
         Stage shown = open;
         if (shown != null) {
             shown.toFront();
             return;
         }
+        ChatService svc = app.unichat.service.WindowSide.of(given); // the core, as this window speaks to it
+        SettingsPages settings = roles.settings();
+        if (roles.place().place().sheet().kind() != app.unichat.api.WindowState.Sheet.Kind.SETTINGS) settings.show("accounts");
         Stage stage = new Stage();
         stage.initOwner(owner);
         stage.setTitle(I18n.t("settings.title"));
-
         BorderPane content = new BorderPane();
         content.getStyleClass().add("settings-content");
-        ListView<String> nav = new ListView<>();
-        PAGES.forEach(p -> nav.getItems().add(p.title()));
+        ListView<SettingsPages.Nav> nav = new ListView<>();
         nav.getStyleClass().add("settings-nav");
-        nav.getSelectionModel().selectedIndexProperty().addListener((o, a, idx) -> {
-            AccountsPane old = accounts;
-            if (old != null) old.dispose();
-            accounts = null; // NOPMD: UnusedAssignment, stays null when another page is chosen
-            String s = idx.intValue() < 0 ? null : PAGES.get(idx.intValue()).id();
-            if ("accounts".equals(s) || s == null) {
-                AccountsPane pane = new AccountsPane(svc, toast, id -> {
-                    stage.close();
-                    openChatId.accept(id);
-                });
-                accounts = pane;
-                pane.getStyleClass().add("settings-page");
-                content.setCenter(pane);
-                return;
+        nav.setCellFactory(l -> new ListCell<>() {
+            @Override protected void updateItem(SettingsPages.@Nullable Nav item, boolean empty) {
+                super.updateItem(item, empty);
+                setText(empty || item == null ? null : item.title());
             }
-            Node page = switch (s) {
-                case "appearance" -> AppearancePages.appearance(onAppearanceChanged);
-                case "accessibility" -> AppearancePages.accessibility(onAppearanceChanged);
-                case "notifications" -> notificationsPage();
-                case "privacy" -> PrivacyPage.build();
-                case "networks" -> NetworksPage.build(svc, toast);
-                case "cloud" -> CloudPage.build(toast);
-                case "speech" -> SpeechPage.build();
-                case "ai" -> AiReplyPage.build();
-                case "gifs" -> gifsPage();
-                case "shortcuts" -> shortcutsPage();
-                case "about" -> AboutPage.build();
-                default -> accountPage(svc, () -> {
-                    stage.close();
-                    onLogout.run();
-                });
-            };
-            ScrollPane sp = new ScrollPane(page);
-            sp.setFitToWidth(true);
-            sp.getStyleClass().add("settings-scroll");
-            content.setCenter(sp);
+        });
+        Legacy legacy = new Legacy(svc, stage, onAppearanceChanged, onLogout, openChatId, toast);
+        Drawn drawn = new Drawn(settings, content, nav, legacy);
+        nav.getSelectionModel().selectedItemProperty().addListener((o, a, chosen) -> {
+            if (chosen != null && !drawn.drawing && !chosen.id().equals(settings.page().id())) {
+                settings.show(chosen.id());
+                drawn.redraw();
+            }
         });
         BorderPane root = new BorderPane(content);
         root.setLeft(nav);
@@ -164,142 +100,99 @@ public final class SettingsWindow {
         Scene scene = new Scene(root, 820, 580);
         Theme.register(scene);
         stage.setScene(scene);
+        var _ = Showing.whileShowing(root, () -> {
+            settings.onChanged(() -> Platform.runLater(drawn::redraw));
+            drawn.redraw();
+        }, () -> settings.onChanged(null));
         stage.setOnHidden(e -> {
-            AccountsPane old = accounts;
-            if (old != null) old.dispose();
+            settings.onChanged(null);
+            legacy.dispose();
             accounts = null;
             open = null;
+            pages = null;
+            drawnNow = null;
+            roles.place().closeSheet();
         });
         open = stage;
-        nav.getSelectionModel().select(0);
+        pages = settings;
+        drawnNow = drawn;
+        drawn.redraw();
         stage.show();
     }
 
-    private static Node accountPage(ChatService svc, Runnable logout) {
-        Avatar a = new Avatar(64);
-        a.set(svc.myDisplayName(), svc.myUserId(), null, svc);
-        Label name = new Label(svc.myDisplayName());
-        name.getStyleClass().add("settings-title");
-        Label id = new Label(svc.myUserId());
-        id.getStyleClass().add("settings-help");
-        Label backend = Labels.help("demo".equals(Core.preferences().backend())
-                ? I18n.t("settings.profile.demo")
-                : I18n.t("settings.profile.server", Core.preferences().homeserver()));
-        HBox who = new HBox(16, a, new VBox(4, name, id, backend));
-        who.setAlignment(Pos.CENTER_LEFT);
-        Button out = new Button(I18n.t("settings.profile.logout"));
-        out.getStyleClass().add("danger-button");
-        out.setOnAction(e -> logout.run());
-        return page(I18n.t("settings.nav.profile"), who, group(I18n.t("settings.profile.session"), row(I18n.t("settings.profile.logoutRow"),
-                I18n.t("settings.profile.logoutHelp"), out)));
-    }
+    /** What the window shows now, drawn again as the core says. */
+    private static final class Drawn {
+        private final SettingsPages settings;
+        private final BorderPane content;
+        private final ListView<SettingsPages.Nav> nav;
+        private final Legacy legacy;
+        private @Nullable String page;
+        private @Nullable PageView view;
+        boolean drawing;
 
-    private static Node notificationsPage() {
-        Preferences s = Core.preferences();
-        @Nullable Node[] rows = {
-                row(I18n.t("settings.nav.notifications"), I18n.t("settings.notifications.help"),
-                        toggle(s.notificationsEnabled(), s::setNotificationsEnabled)),
-                row(I18n.t("settings.notifications.preview"), I18n.t("settings.notifications.previewHelp"), toggle(s.notificationPreview(), s::setNotificationPreview)),
-                row(I18n.t("settings.notifications.sound"), null, toggle(s.notificationSound(), s::setNotificationSound)),
-                row(I18n.t("settings.notifications.archived"), I18n.t("settings.notifications.archivedHelp"),
-                        toggle(s.notifyArchived(), s::setNotifyArchived)),
-                row(I18n.t("settings.notifications.tray"), I18n.t("settings.notifications.trayHelp"),
-                        toggle(s.minimizeToTray(), s::setMinimizeToTray)),
-                dockRow(s),
-                shortcutRow(s),
-        };
-        return page(I18n.t("settings.nav.notifications"), group(I18n.t("settings.notifications.desktop"), java.util.Arrays.stream(rows).filter(java.util.Objects::nonNull).toArray(Node[]::new)),
-                group(I18n.t("settings.notifications.downloads"),
-                        row(I18n.t("settings.notifications.downloadsRing"), I18n.t("settings.notifications.downloadsRingHelp"),
-                                toggle(s.getBool(Preferences.TRAY_PROGRESS, true), v -> s.setBool(Preferences.TRAY_PROGRESS, v))),
-                        row(I18n.t("settings.notifications.downloadsDone"), I18n.t("settings.notifications.downloadsDoneHelp"),
-                                toggle(s.getBool(Preferences.NOTIFY_DONE, true), v -> s.setBool(Preferences.NOTIFY_DONE, v)))));
-    }
-
-    /** Without a Dock icon a Mac app isn't in ⌘Tab; null elsewhere. */
-    private static @Nullable Node shortcutRow(Preferences s) {
-        if (!MainView.MAC) return null;
-        return row(I18n.t("settings.notifications.globalShortcut"), I18n.t("settings.notifications.globalShortcutHelp"),
-                toggle(s.globalShortcut(), s::setGlobalShortcut)); // the core's tray hears it and tells the menu-bar helper
-    }
-
-    /** Only a Mac has one; null elsewhere. */
-    private static @Nullable Node dockRow(Preferences s) {
-        if (!MainView.MAC) return null;
-        return row(I18n.t("settings.notifications.dock"), I18n.t("settings.notifications.dockHelp"),
-                        toggle(s.showInDock(), v -> {
-                            s.setShowInDock(v);
-                            DockIcon.show();
-                        }));
-    }
-
-    /**
-     * GIF search providers: each one on/off with the user's own free key. Only the search text goes to them.
-     * Adding a provider = an adapter + a line in the core's GifProviders.
-     */
-    private static Node gifsPage() {
-        Preferences s = Core.preferences();
-        List<Node> groups = new java.util.ArrayList<>();
-        Label intro = Labels.help(I18n.t("settings.gifs.intro"));
-        groups.add(intro);
-        for (GifProviderInfo k : Core.gifs().providers()) {
-            String enabledKey = "gif." + k.id() + ".enabled";
-            String keyKey = "gif." + k.id() + ".key";
-            PasswordField key = new PasswordField();
-            key.setText(s.getString(keyKey, ""));
-            key.setPromptText(I18n.t("settings.gifs.keyPrompt"));
-            key.setAccessibleText(I18n.t("settings.gifs.keyOf", k.name()));
-            key.textProperty().addListener((o, a, b) -> s.set(keyKey, b.strip()));
-            javafx.scene.control.Hyperlink get = new javafx.scene.control.Hyperlink(I18n.t("settings.gifs.getKey"));
-            get.setAccessibleText(I18n.t("settings.gifs.getKeyOf", k.name()));
-            get.setOnAction(e -> Browser.open(k.keyUrl())); // the address is in the tooltip too
-            get.setTooltip(new javafx.scene.control.Tooltip(k.keyUrl()));
-            groups.add(group(k.name(),
-                    row(I18n.t("settings.gifs.use", k.name()), null, toggle("true".equals(s.getString(enabledKey, "false")), v -> s.set(enabledKey, v.toString()))),
-                    row(I18n.t("settings.gifs.key"), null, key),
-                    row(I18n.t("settings.gifs.noKey"), k.keyUrl(), get)));
+        Drawn(SettingsPages settings, BorderPane content, ListView<SettingsPages.Nav> nav, Legacy legacy) {
+            this.settings = settings;
+            this.content = content;
+            this.nav = nav;
+            this.legacy = legacy;
         }
-        return page(I18n.t("settings.nav.gifs"), groups.toArray(new Node[0]));
+
+        void redraw() {
+            drawing = true;
+            try {
+                var list = settings.nav();
+                if (!list.equals(nav.getItems())) nav.getItems().setAll(list);
+                list.stream().filter(SettingsPages.Nav::current).findFirst().ifPresent(n -> nav.getSelectionModel().select(n));
+                String id = settings.page().id();
+                PageView v = view;
+                if (id.equals(page)) { // the same page: its values again; one this window still builds keeps itself
+                    if (v != null) v.refresh();
+                    return;
+                }
+                page = id;
+                view = null;
+                if (OWN.contains(id)) {
+                    content.setCenter(legacy.page(id));
+                    return;
+                }
+                legacy.dispose();
+                PageView fresh = new PageView(settings, this::redraw);
+                view = fresh;
+                content.setCenter(scrolled(fresh));
+            } finally {
+                drawing = false;
+            }
+        }
     }
 
-    private static Node shortcutsPage() {
-        String[][] keys = {
-                {Shortcuts.key("K"), I18n.t("settings.shortcuts.searchChats")},
-                {Shortcuts.key("L"), I18n.t("settings.shortcuts.composer")},
-                {"F6 / Shift+F6", I18n.t("settings.shortcuts.jumpZones")},
-                {I18n.t("settings.shortcuts.walkKeys"), I18n.t("settings.shortcuts.walk")},
-                {I18n.t("settings.shortcuts.actionKeys"), I18n.t("settings.shortcuts.actions")},
-                {I18n.t("settings.shortcuts.reactKeys"), I18n.t("settings.shortcuts.react")},
-                {Shortcuts.zoomKeys(), I18n.t("settings.shortcuts.zoom")},
-                {"Alt+↑ / Alt+↓", I18n.t("settings.shortcuts.prevNext")},
-                {"Alt+Shift+↑ / ↓", I18n.t("settings.shortcuts.prevNextUnread")},
-                {Shortcuts.key("E"), I18n.t("settings.shortcuts.archive")},
-                {Shortcuts.key("Shift+U"), I18n.t("settings.shortcuts.markRead")},
-                {Shortcuts.key("1") + " … " + Shortcuts.key("4"), I18n.t("settings.shortcuts.filters")},
-                {Shortcuts.key("Shift+I"), I18n.t("settings.shortcuts.info")},
-                {Shortcuts.key(","), I18n.t("settings.shortcuts.settings")},
-                {Shortcuts.key("I"), I18n.t("settings.shortcuts.aiDraft")},
-                {Shortcuts.key("O"), I18n.t("settings.shortcuts.aiFix")},
-                {I18n.t("settings.shortcuts.selectKeys"), I18n.t("settings.shortcuts.select")},
-                {I18n.t("settings.shortcuts.editLastKeys"), I18n.t("settings.shortcuts.editLast")},
-                {"Esc", I18n.t("settings.shortcuts.cancel")},
-                {"Esc", I18n.t("settings.shortcuts.clearSearch")},
-                {I18n.t("settings.shortcuts.doubleClickKeys"), I18n.t("settings.shortcuts.doubleClick")},
-        };
-        if (MainView.MAC) {
-            keys = java.util.Arrays.copyOf(keys, keys.length + 1);
-            keys[keys.length - 1] = new String[]{"⌃⌥U", I18n.t("settings.shortcuts.bringFront")};
+    static Node scrolled(Node page) {
+        ScrollPane sp = new ScrollPane(page);
+        sp.setFitToWidth(true);
+        sp.getStyleClass().add("settings-scroll");
+        return sp;
+    }
+
+    /** The pages this window still draws itself, as it did before they move to the core. */
+    private record Legacy(ChatService svc, Stage stage, Runnable onAppearanceChanged, Runnable onLogout,
+                          Consumer<String> openChatId, Consumer<String> toast) {
+        Node page(String id) {
+            dispose();
+            if ("accounts".equals(id)) {
+                AccountsPane pane = new AccountsPane(svc, toast, chat -> {
+                    stage.close();
+                    openChatId.accept(chat);
+                });
+                accounts = pane;
+                pane.getStyleClass().add("settings-page");
+                return pane;
+            }
+            return scrolled(Objects.requireNonNull(LegacyPages.build(id, svc, stage, onAppearanceChanged, onLogout, toast)));
         }
-        GridPane grid = new GridPane();
-        grid.setHgap(24);
-        grid.setVgap(10);
-        for (int i = 0; i < keys.length; i++) {
-            Label k = new Label(keys[i][0]);
-            k.getStyleClass().add("kbd");
-            k.setMinWidth(Region.USE_PREF_SIZE);
-            grid.add(k, 0, i);
-            grid.add(new Label(keys[i][1]), 1, i);
+
+        void dispose() {
+            AccountsPane old = accounts;
+            if (old != null) old.dispose();
+            accounts = null;
         }
-        return page(I18n.t("settings.nav.shortcuts"), grid);
     }
 }

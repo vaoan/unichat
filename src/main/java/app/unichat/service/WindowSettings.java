@@ -40,9 +40,10 @@ final class WindowSettings implements SettingsPages {
 
     @Override
     public void show(String pageId) {
-        if (!book.knows(pageId)) throw new IllegalArgumentException(I18n.t("settings.refused"));
+        String id = pageId.isEmpty() ? book.listed().getFirst().id() : pageId; // "": the first, a gear needn't know which
+        if (!book.knows(id)) throw new IllegalArgumentException(I18n.t("settings.refused"));
         steps().clear();
-        views.states().of(window).showSheet(new Sheet(Sheet.Kind.SETTINGS, null, pageId));
+        views.states().of(window).showSheet(new Sheet(Sheet.Kind.SETTINGS, null, id));
         views.settingsChanges().tell();
     }
 

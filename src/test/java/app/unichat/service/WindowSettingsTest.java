@@ -76,6 +76,14 @@ class WindowSettingsTest {
         assertEquals(I18n.t("settings.refused"), e.getMessage());
     }
 
+    /** Opening settings with no page named (a window's gear) shows the first: the window needn't know which. */
+    @Test
+    void showingNoPageShowsTheFirst() {
+        WindowViews views = views();
+        views.settings("w").show("");
+        assertEquals(new Sheet(Sheet.Kind.SETTINGS, null, "accounts"), states.of("w").place().sheet());
+    }
+
     @Test
     void aSetIsHeardByEveryWindowOnce() {
         WindowViews views = views();

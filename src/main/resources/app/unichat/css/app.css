@@ -1033,6 +1033,15 @@
 .converter-status.ready .icon { -fx-background-color: #12B76A; }
 /* Ajustes → Redes: "Para todas las redes" above "De cada red". */
 .settings-section-title { -fx-font-size: 1.15em; -fx-font-weight: bold; -fx-text-fill: -text; -fx-padding: 0.6em 0 0 0; }
+/* A line the core draws on a page (PageView): plain, or saying how something went; a bar beside, not colour alone. */
+.settings-line { -fx-text-fill: -text-2; }
+.settings-ok, .settings-warning, .settings-error { -fx-text-fill: -text; -fx-border-width: 0 0 0 3; -fx-padding: 0.2em 0 0.2em 0.6em; }
+.settings-ok { -fx-border-color: -success; }
+.settings-warning { -fx-border-color: -warning; }
+.settings-error { -fx-border-color: -danger; }
+.root.contrast .settings-ok, .root.contrast .settings-warning, .root.contrast .settings-error { -fx-border-color: -text; -fx-font-weight: bold; }
+.settings-keys { -fx-alignment: center-left; -fx-padding: 0.3em 0; }
+.settings-avatar { -fx-text-fill: white; -fx-font-size: 1.4em; -fx-font-weight: bold; -fx-alignment: center; -fx-background-radius: 50%; }
 .profile-audio { -fx-padding: 4 8; -fx-background-radius: 8; }
 .profile-audio:hover { -fx-background-color: -surface-2; }
 /* The settings gear while files go up to the cloud: a ring filling around it, over it (the rail never moves). */

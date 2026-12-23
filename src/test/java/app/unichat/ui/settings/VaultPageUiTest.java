@@ -93,7 +93,7 @@ class VaultPageUiTest extends VaultPageTestBase {
                 Stage o = new Stage();
                 o.setOpacity(0);
                 o.show();
-                SettingsWindow.show(o, svc, () -> { }, () -> { }, id -> { }, t -> { });
+                SettingsWindow.show(o, svc, WindowOfItsOwn.of(svc), () -> { }, () -> { }, id -> { }, t -> { });
                 return o;
             });
             FxWait.onFx(() -> SettingsWindow.select("networks"));
@@ -709,7 +709,7 @@ class VaultPageUiTest extends VaultPageTestBase {
             Stage o = new Stage();
             o.setOpacity(0);
             o.show();
-            SettingsWindow.show(o, svc, () -> { }, () -> { }, id -> { }, t -> { });
+            SettingsWindow.show(o, svc, WindowOfItsOwn.of(svc), () -> { }, () -> { }, id -> { }, t -> { });
             Theme.applyAll();
             SettingsWindow.select("cloud");
             return o;
