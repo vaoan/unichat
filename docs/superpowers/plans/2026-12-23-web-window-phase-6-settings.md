@@ -15,7 +15,7 @@ everything the 14 phase-6 rows of `docs/WEB-PARITY.md` list.
 - The pages live in a new package `service.pages`, one class per page, each drawing a `Form` that pairs every item
   with what applies it. A window's `set` or `press` is checked against the page drawn again, so a value outside an
   item's choices, an item no longer shown or a kind that takes no value is refused (as phase 2's menus do).
-- Multi-screen flows (asking twice, the vault's steps, a recovery code, the folder picker, renaming an account) are
+- Multi-screen flows (asking twice, the vault's steps, a recovery code, the web's folder picker, renaming an account) are
   per-window `Step`s in the core. A reload or another window kind comes back to the same step.
 - The look the person chose (theme, accent, text size, contrast, motion, focus, spacing, compact list, language) is a
   second per-window role, `api/Appearance` (served as `look`). Both windows apply it, and `ui/settings/SyncedSettings`
@@ -56,6 +56,11 @@ or `web/views/settings`. These shared files change, and only as said:
 | Generated: `contract.json`, `web/contract.js`, `docs/protocol/uses-web.txt`, `uses-java.txt` | regenerated in each task | never merged by hand: regenerate after the merge |
 | Docs: `docs/WEB-PARITY.md` (the 14 rows), `docs/PROTOCOL.md` (a section "Settings"), `docs/ARCHITECTURE.md` (`service.pages`), the spec's Order item 6 | Task 12 | keep both sides' rows and sections |
 
+## Rulings since the plan was written
+- The coordinator overruled the core-only folder picker: the Java window keeps its native folder dialog (choosing a
+  folder is drawing). A `FOLDER` item takes a path from any window and the core validates it; the web window, which
+  has no folder dialog, uses the core's `FolderStep` (`press(id, "browse")`).
+
 ## Global Constraints
 - Every window is only a window. No page, item, rule, list, wording, validation or meaningful timer goes in `web/` or
   stays in `ui/settings`. A decision copied into the core while the Java window keeps its own is not done: the Java
@@ -75,6 +80,7 @@ or `web/views/settings`. These shared files change, and only as said:
   - `TOGGLE`: `true` or `false`
   - `CHOICE`: one of its options' ids
   - `SLIDER`: a number within its `Range`, rounded to its step
+  - `FOLDER`: an absolute path to an existing directory, taken as its real path
   - `FIELD` and `SECRET`: at most 1024 characters
   - `AREA`: at most 32768 characters
   - `TEXT`, `KEYS`, `AVATAR`, `LINK`, `PROGRESS`, `BUTTON`, `MENU`, `CODE`: take no value
@@ -177,7 +183,7 @@ No row yet: the role, the form, the first two pages (Notifications and Shortcuts
     - `record Item(String id, Kind kind, String label, String help, String value, String detail, List<Option> options, Range range, boolean enabled, Tone tone, String a11y)`
     - `record Option(String id, String label, String a11y, String color)`: `color` is a `#RRGGBB` swatch, or `""`
     - `record Range(double min, double max, double step)`, with `static final Range NONE = new Range(0, 0, 0)`
-    - `enum Kind { TEXT, KEYS, AVATAR, TOGGLE, CHOICE, SLIDER, FIELD, SECRET, AREA, BUTTON, MENU, LINK, PROGRESS, CODE }`
+    - `enum Kind { TEXT, KEYS, AVATAR, TOGGLE, CHOICE, SLIDER, FIELD, SECRET, AREA, BUTTON, MENU, LINK, PROGRESS, CODE, FOLDER }`
     - `enum Tone { PLAIN, HELP, OK, WARNING, ERROR, PRIMARY, DANGER }`
   - What each kind's fields mean (written in the role's Javadoc and in `docs/PROTOCOL.md`):
     - `TEXT`: `label` is the line, with `tone`.
@@ -187,6 +193,10 @@ No row yet: the role, the form, the first two pages (Notifications and Shortcuts
     - `FIELD`, `SECRET`, `AREA`: `value` is the current text (`""` for `SECRET`), and `detail` the placeholder.
     - `LINK`: `detail` is an `https` address the window opens in the browser.
     - `PROGRESS`: `value` is a fraction from `0` to `1`, or `""` while unknown.
+    - `FOLDER`: `value` is the folder chosen as it is shown, `""` for none. A window chooses a folder its own way
+      and sends the path with `set`: the Java window with its native dialog, the web window through the core's
+      picker (`press(id, "browse")`, a `FolderStep` that ends in the same setter). The core takes only an absolute
+      path to an existing directory (its real path), whoever sends it.
     - `CODE`: `value` is a recovery code, `detail` the file name to save it as, and `options` the ids `copy`, `save` and
       `print` with their labels.
   - `interface PageMaker { String id(); String titleKey(); boolean listed(); Drawn draw(Context c); }`
@@ -510,7 +520,8 @@ Row: Networks.
 **Files:**
 - Create:
   - `service/pages/NetworksPage.java`
-  - `service/pages/FolderStep.java`: the core's folder picker, a `Step` any page uses
+  - `service/pages/FolderStep.java`: the core's folder picker for a window that has none (the web), a `Step` a
+    `FOLDER` item's `browse` opens; the Java window keeps its native `DirectoryChooser` and sends the path
   - `service/pages/ConverterGroup.java`: `ConverterSettings.state`, its words, and installing with progress
   - `service/pages/TelegramKeysGroup.java`: saving the keys (`TelegramKeyFormat` checks), restarting the bridge, and
     `restartFailed`'s wording. Phase 7's "Telegram keys first" uses this same group.
@@ -527,7 +538,7 @@ Row: Networks.
 - Produces:
   - Networks' items:
     - for every network:
-      - `networks.folder` as `TEXT`, with `networks.folder.change` (opens `FolderStep`) and `networks.folder.reset`
+      - `networks.folder` as `FOLDER` (`set` a path, or `browse` for `FolderStep`), and `networks.folder.reset`
         (only while one is chosen)
       - `networks.enhance`
       - the converter group: `converter.state` `TEXT`, `converter.install` with the size, `converter.progress` while
@@ -561,6 +572,9 @@ Row: Networks.
     - `itListsTheSubfoldersSortedAndGoesUp`.
     - `nothingOutsideTheHomeIsListedOrChosen` (Review Focus 4): `up` from the home stays there. A link to `/tmp` in
       the home isn't listed. `press` on an id made up from `../../etc` fails with `settings.gone`.
+  - `NetworksPageTest.aFolderSentByAWindowMustBeAnExistingDirectory`: `set("networks.folder", …)` with a relative
+    path, a missing one or a file fails with `settings.refused`; an existing directory (the Java dialog's answer) is
+    taken as its real path.
   - `TelegramKeysGroupTest`:
     - `aWrongIdOrHashSaysWhy`.
     - `savedKeysRestartTheBridgeAndAFailureSaysWhy`: `BridgeRefused`'s message as it is, anything else
@@ -598,7 +612,7 @@ Row: AI.
   - AI's items:
     - `ai.show`
     - `ai.program`: `Core.ai().programs()`, named by `programLabel`, with an installed or not-installed line
-    - `ai.folder` as `TEXT`, with `ai.folder.choose` (`FolderStep` from the folder, or the home) and `ai.folder.remove`
+    - `ai.folder` as `FOLDER` (`browse` starts from the folder, or the home), and `ai.folder.remove`
     - `ai.voiceNotes`, `ai.learnStyle`
     - `ai.fixMode`: FixMode's values
     - `ai.keepThread`
