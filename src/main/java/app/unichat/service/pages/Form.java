@@ -145,7 +145,12 @@ public final class Form {
 
     /** A line said with {@code tone}. */
     public Form text(String label, Tone tone) {
-        add(pageId + ".text" + texts++, Kind.TEXT, label, "", "", "", List.of(), Range.NONE);
+        return text(pageId + ".text" + texts++, label, "", tone);
+    }
+
+    /** A line of its own id, with {@code help} under it, said with {@code tone}. */
+    public Form text(String id, String label, String help, Tone tone) {
+        add(id, Kind.TEXT, label, help, "", "", List.of(), Range.NONE);
         last(i -> with(i, tone));
         return this;
     }

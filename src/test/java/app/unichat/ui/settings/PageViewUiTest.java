@@ -16,6 +16,7 @@ import javafx.scene.control.Button;
 import javafx.scene.control.ButtonBase;
 import javafx.scene.control.CheckBox;
 import javafx.scene.control.Labeled;
+import javafx.scene.control.PasswordField;
 import javafx.scene.control.TextField;
 import javafx.scene.input.Clipboard;
 import javafx.stage.Stage;
@@ -219,5 +220,30 @@ class PageViewUiTest {
             assertTrue(control(v, "field").isFocused(), "the focus stays");
         });
         assertFalse(core.told.contains("set toggle=false"), "showing the core's value tells it nothing: " + Arrays.toString(core.told.toArray()));
+    }
+
+    /** A key saved changes the page (a "remove" button, a "saved" line): the one being typed keeps its text and focus. */
+    @Test
+    void aPageRedrawnWhileTypingKeepsWhatIsTyped() throws Exception {
+        Recorded core = new Recorded(everyKind());
+        PageView v = shown(core);
+        FxWait.onFx(() -> {
+            PasswordField f = (PasswordField) control(v, "secret");
+            f.requestFocus();
+            f.setText("abc");
+        });
+        Page p = core.page;
+        List<Item> more = new ArrayList<>(p.groups().getFirst().items().stream()
+                .map(i -> "secret".equals(i.id()) ? new Item(i.id(), i.kind(), i.label(), "A key is saved", "", i.detail(), i.options(),
+                        i.range(), i.enabled(), i.tone(), i.a11y()) : i).toList());
+        more.add(item("removeKey", Kind.BUTTON, "", List.of()));
+        core.page = new Page(p.id(), p.title(), p.back(), List.of(new Group("Group", "", false, more)));
+        FxWait.onFx(v::refresh);
+        FxWait.onFx(() -> {
+            PasswordField f = (PasswordField) control(v, "secret");
+            assertEquals("abc", f.getText(), "what is typed stays when the page is drawn again");
+            assertTrue(f.isFocused(), "the focus stays");
+        });
+        assertEquals(List.of("set secret=abc"), core.told, "drawing it again tells the core nothing");
     }
 }

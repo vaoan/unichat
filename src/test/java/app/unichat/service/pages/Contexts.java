@@ -17,8 +17,13 @@ final class Contexts {
     static final List<String> TOASTS = new ArrayList<>();
 
     static Context plain() {
+        return telling(() -> { });
+    }
+
+    /** A context whose page runs {@code changed} when what it shows changes on its own. */
+    static Context telling(Runnable changed) {
         TOASTS.clear();
         return new Context(new MockChatService(), "w", WindowStates.inMemory().of("w"), TOASTS::add, null,
-                new ManualLater(), Clock.system(ZoneId.systemDefault()), new Steps(), () -> { });
+                new ManualLater(), Clock.system(ZoneId.systemDefault()), new Steps(), changed);
     }
 }

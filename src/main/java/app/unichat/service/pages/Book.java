@@ -23,14 +23,14 @@ public final class Book {
                 new AppearancePage(),
                 new AccessibilityPage(),
                 new NotificationsPage(),
-                new Pending("privacy", "settings.nav.privacy"),
+                new PrivacyPage(),
                 new Pending("networks", "settings.nav.networks"),
                 new Pending("cloud", "settings.nav.cloud"),
-                new Pending("speech", "settings.nav.speech"),
+                new SpeechPage(),
                 new Pending("ai", "settings.nav.ai"),
-                new Pending("gifs", "settings.nav.gifs"),
+                new GifsPage(),
                 new ShortcutsPage(),
-                new Pending("about", "settings.nav.about")));
+                new AboutPage()));
     }
 
     /** The pages the list shows, in order. */

@@ -66,11 +66,26 @@ public final class PageView extends VBox implements ItemControls.Acts {
             return;
         }
         String focused = focusedItem();
+        Control was = focused == null ? null : controls.get(focused);
+        String typed = was != null && was.node() instanceof javafx.scene.control.TextInputControl t ? t.getText() : null;
         draw(p);
-        if (focused != null) {
-            Control c = controls.get(focused);
-            if (c != null) c.node().requestFocus();
+        if (focused == null) return;
+        Control now = controls.get(focused);
+        if (now == null) return;
+        Item item = itemOf(p, focused);
+        if (typed != null && item != null) {
+            // what's being typed stays (a key saved draws the page again, with its field empty)
+            now.update().accept(new Item(item.id(), item.kind(), item.label(), item.help(), typed, item.detail(), item.options(),
+                    item.range(), item.enabled(), item.tone(), item.a11y()));
         }
+        now.node().requestFocus();
+    }
+
+    private static @Nullable Item itemOf(Page p, String id) {
+        for (Group g : p.groups()) {
+            for (Item i : g.items()) if (i.id().equals(id)) return i;
+        }
+        return null;
     }
 
     /** The page shown now. */

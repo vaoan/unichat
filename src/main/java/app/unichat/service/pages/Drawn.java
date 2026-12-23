@@ -24,6 +24,9 @@ public record Drawn(Page page, Map<String, Consumer<String>> setters,
         return found;
     }
 
+    /** Whether the page has item {@code id} now. */
+    public boolean has(String id) { return find(id) != null; }
+
     /** Applies {@code value} to item {@code id}, as {@link app.unichat.api.SettingsPages#set} says. */
     public void set(String id, String value) {
         Item it = item(id);

@@ -1,6 +1,5 @@
 package app.unichat.ui;
 
-import edu.umd.cs.findbugs.annotations.SuppressFBWarnings;
 import org.jspecify.annotations.Nullable;
 
 /** The person's web browser, and the system's file manager. */
@@ -40,51 +39,13 @@ public final class Browser {
         }));
     }
 
-    /** How a file is opened with the system's app; tests put a recorder here. Runs on AWT's thread. */
-    @FunctionalInterface
-    interface Opener {
-        void open(java.nio.file.Path file) throws Exception; // NOPMD: SignatureDeclareThrowsException, a callback: a test's recorder or the system, failing as they do
-    }
-
-    static Opener opener = Browser::systemOpen; // NOPMD: MutableStaticState, a seam tests swap
-
-    /**
-     * Opens {@code file} with the system's app for it, through AWT's own thread (mistakes.md): called from wherever a
-     * download finished, it did nothing at all on macOS. {@code failed} on the FX thread when there's no way.
-     */
+    /** Opens {@code file} with the system's app for it ({@code support/Opening}); {@code failed} on the FX thread. */
     public static void openFile(java.nio.file.Path file, Runnable failed) {
-        java.awt.EventQueue.invokeLater(() -> {
-            try {
-                opener.open(file);
-            } catch (Exception e) {
-                javafx.application.Platform.runLater(failed);
-            }
-        });
+        app.unichat.support.Opening.file(file, () -> javafx.application.Platform.runLater(failed));
     }
 
-    /** AWT's Desktop; where it can't (it isn't supported), the system's own command: open, start, xdg-open. */
-    @SuppressFBWarnings(value = "COMMAND_INJECTION", justification = "the system's opener with one absolute path of ours (it starts with / or a drive, so it can't pass for an option), as a list, no shell")
-    private static void systemOpen(java.nio.file.Path file) throws java.io.IOException {
-        if (java.awt.Desktop.isDesktopSupported() && java.awt.Desktop.getDesktop().isSupported(java.awt.Desktop.Action.OPEN)) {
-            java.awt.Desktop.getDesktop().open(file.toFile());
-            return;
-        }
-        String f = file.toString();
-        java.util.List<String> cmd = app.unichat.support.Os.mac() ? java.util.List.of("open", f)
-                : app.unichat.support.Os.windows() ? java.util.List.of("rundll32", "url.dll,FileProtocolHandler", f)
-                : java.util.List.of("xdg-open", f);
-        new ProcessBuilder(cmd).start();
-    }
-
-    /** Shows {@code folder} in Finder / Explorer (created if missing), through AWT's thread; {@code failed} on the FX thread. */
+    /** Shows {@code folder} in Finder / Explorer (made if missing); {@code failed} on the FX thread. */
     public static void openFolder(java.nio.file.Path folder, Runnable failed) {
-        java.awt.EventQueue.invokeLater(() -> {
-            try {
-                java.nio.file.Files.createDirectories(folder);
-                java.awt.Desktop.getDesktop().open(folder.toFile());
-            } catch (Exception e) {
-                javafx.application.Platform.runLater(failed);
-            }
-        });
+        app.unichat.support.Opening.folder(folder, () -> javafx.application.Platform.runLater(failed));
     }
 }

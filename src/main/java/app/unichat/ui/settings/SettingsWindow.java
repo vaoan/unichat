@@ -29,8 +29,7 @@ import java.util.function.Consumer;
  */
 public final class SettingsWindow {
     /** Pages this window still draws itself, until each moves to the core. */
-    private static final Set<String> OWN = Set.of("accounts", "profile", "privacy", "networks",
-            "cloud", "speech", "ai", "gifs", "about");
+    private static final Set<String> OWN = Set.of("accounts", "profile", "networks", "cloud", "ai");
 
     private static @Nullable Stage open;
     private static @Nullable SettingsPages pages;
