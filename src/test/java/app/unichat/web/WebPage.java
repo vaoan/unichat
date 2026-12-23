@@ -48,6 +48,11 @@ public final class WebPage implements AutoCloseable {
         return answer.path("result");
     }
 
+    /** Runs {@code js} in each page this tab opens from now on, before the page's own scripts (to watch what it asks). */
+    public void beforeEachLoad(String js) throws IOException, InterruptedException {
+        var _ = call(tab, "Page.addScriptToEvaluateOnNewDocument", obj().put("source", js));
+    }
+
     /** Opens {@code address} and gives back once it has loaded. */
     public void open(URI address) throws IOException, InterruptedException {
         var _ = call(tab, "Page.navigate", obj().put("url", address.toString()));

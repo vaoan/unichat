@@ -2,7 +2,7 @@
 // the core's (texts), every list and place too (window, chat); what strangers write is put in as text, never markup.
 import { h, render, Component } from './vendor/preact.module.js';
 import htm from './vendor/htm.module.js';
-import { signIn, events, listener } from './client.js';
+import { signIn, events, listener, latest } from './client.js';
 import {
   texts_text, texts_language, welcome_signedIn, welcome_onSignedIn, welcome_onSignedOut, welcome_localAvailable,
   welcome_login, welcome_useLocal, welcome_demo, window_views, window_place, window_onPlace, window_show, window_open,
@@ -58,8 +58,9 @@ export class App extends Component {
     await window_onTitle(listener(title => { document.title = title; }));
     await this.followNotices();
     await this.followFocus();
-    const [views, chats] = await Promise.all([window_views(), chat_chats()]);
-    this.setState({stage: 'main', views, chats, busy: false, error: ''});
+    this.setState({error: ''});
+    const [views] = await Promise.all([window_views(), this.refreshChats()]); // with any change heard meanwhile
+    this.setState({stage: 'main', views, busy: false});
     await this.moved(await window_place());
   }
 
@@ -111,15 +112,34 @@ export class App extends Component {
     if (place.chatId === before && this.state.messages.length) return;
     if (place.chatId === null) { this.setState({messages: [], draft: ''}); return; }
     const [messages, draft] = await Promise.all([chat_messages(place.chatId), window_draft(place.chatId)]);
-    this.setState({messages, draft});
+    if (this.isOpen(place.chatId)) this.setState({messages, draft});
   }
 
-  async refreshChats() { this.setState({chats: await chat_chats()}); }
+  // Whether {@code id} is still the chat open: what was asked for one left meanwhile is never drawn under another.
+  isOpen(id) { return this.state.place?.chatId === id; }
 
-  async refreshMessages() {
+  // On a change, asked again one at a time (client.js latest): a burst of changes asks twice, and draws the newest.
+  // A list that fails is said on the page, as a call the person made, until a list comes again.
+  listError = '';
+
+  refreshChats = latest(async () => {
+    try {
+      const chats = await chat_chats();
+      this.setState(s => ({chats, error: s.error === this.listError ? '' : s.error}));
+      this.listError = '';
+    } catch (e) {
+      this.listError = e.message;
+      this.setState({error: e.message});
+      throw e;
+    }
+  });
+
+  refreshMessages = latest(async () => {
     const id = this.state.place?.chatId;
-    if (id) this.setState({messages: await chat_messages(id)});
-  }
+    if (!id) return;
+    const messages = await chat_messages(id);
+    if (this.isOpen(id)) this.setState({messages});
+  });
 
   /** The core's answer to something the person did: a failure is said, the busy state ends. */
   // One draft on its way at a time, in the order typed: answers can come back in any order, and the last keystroke wins.

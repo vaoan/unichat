@@ -18,6 +18,7 @@ import org.junit.jupiter.api.condition.EnabledIfSystemProperty;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 /**
@@ -142,6 +143,180 @@ class WebShellUiTest {
             assertEquals("hola", p.eval("document.getElementById('text').value"), "the box keeps it");
             assertEquals("hola", WindowStates.shared().of("test").draft(first.id()), "and so does the draft");
         }
+    }
+
+    /**
+     * What the page asks for its chats ({@code lists}) and a chat's messages ({@code timeline}), watched before its own
+     * scripts run: how many asks, how many on their way now and at most; while {@code holding}, each answer, as the core gave it,
+     * waits on its way back until {@code release()} (the last held first with {@code release(true)}); with
+     * {@code failNext}, the next one to come back fails. What the page reports is kept in {@code reported}; with
+     * {@code expectingFailure}, it ends no wait (a failure the test makes), else it is reported on as always.
+     */
+    private static final String WATCHED = """
+            const watch = method => ({method, asked: 0, now: 0, most: 0, held: [], holding: false, failNext: false,
+              release(lastFirst) { this.holding = false; const held = this.held.splice(0); (lastFirst ? held.reverse() : held).forEach(r => r()); }});
+            window.lists = watch('chats');
+            window.timeline = watch('messages');
+            window.reported = [];
+            const report = window.reportError;
+            window.reportError = e => { window.reported.push(String(e?.message ?? e)); if (!window.expectingFailure) report(e); };
+            const real = window.fetch;
+            window.fetch = async (url, init) => {
+              const body = String(init?.body ?? '');
+              const w = [window.lists, window.timeline].find(w => body.includes('"method":"' + w.method + '"'));
+              if (!w) return real(url, init);
+              w.asked++; w.now++; w.most = Math.max(w.most, w.now);
+              try {
+                const answer = await real(url, init);
+                if (w.holding) await new Promise(r => w.held.push(r));
+                if (w.failNext) { w.failNext = false; throw new Error('the list failed on its way'); }
+                return answer;
+              } finally { w.now--; }
+            };""";
+
+    /** Chats of {@code s} that count as unread when a message arrives, and are read now. */
+    private static List<Chat> readChats(app.unichat.service.ScriptedChatService s) {
+        return s.chats().stream().filter(c -> !c.archived() && !c.muted() && !c.space() && !c.bridgeBot() && !c.lowPriority()
+                && !c.isUnread()).toList();
+    }
+
+    /**
+     * {@code times} messages arrive in {@code busy}, then one in {@code marker}; gives back once the page shows the title
+     * the last one makes, which the core says after every change before it: the page has heard them all.
+     */
+    private static void burst(WebPage p, app.unichat.service.ScriptedChatService s, Chat busy, Chat marker, int times)
+            throws java.io.IOException, InterruptedException {
+        for (int i = 0; i < times; i++) s.receive(busy.id(), "hola " + i);
+        s.receive(marker.id(), "y aquí");
+        p.waitFor("document.title === " + quoted(WindowStates.title(app.unichat.service.UnreadCount.of(s.chats()))));
+    }
+
+    /** The list as the page shows it now has {@code c}'s unread count as the core has it. */
+    private static void showsNewest(WebPage p, app.unichat.service.ScriptedChatService s, Chat c) throws java.io.IOException, InterruptedException {
+        Chat newest = java.util.Objects.requireNonNull(s.chat(c.id()));
+        assertEquals(String.valueOf(newest.unreadCount()), p.text(".chats .chat[data-id=" + quoted(c.id()) + "] .unread"), "the newest list");
+    }
+
+    /**
+     * A burst of changes (a sync at start changes the list dozens of times a second) has the page ask for the list one
+     * call at a time, never once each (each answer is megabytes for a big account), and it ends showing the newest.
+     */
+    @Test
+    void aBurstOfChangesAsksForTheListOneAtATimeAndShowsTheNewest() throws Exception {
+        app.unichat.service.ScriptedChatService scripted = new app.unichat.service.ScriptedChatService();
+        List<Chat> read = readChats(scripted);
+        try (CoreAlone core = CoreAlone.start(scripted); HeadlessChrome chrome = HeadlessChrome.start(); WebPage p = chrome.page()) {
+            p.beforeEachLoad(WATCHED);
+            ready(p, core);
+            settled(p);
+            var _ = p.eval("Object.assign(window.lists, {holding: true, most: 0}) && 0");
+            burst(p, scripted, read.get(0), read.get(1), 20);
+            assertEquals("1", p.eval("String(window.lists.most)"), "one list on its way, however many changes");
+            var _ = p.eval("window.lists.release()");
+            settled(p);
+            showsNewest(p, scripted, read.get(0));
+            assertEquals("1", p.eval("String(window.lists.most)"));
+        }
+    }
+
+    /** A change heard while the page asks for its first list (at sign-in, mid-sync) waits for it and asks once more. */
+    @Test
+    void aChangeWhileTheFirstListIsOnItsWayAsksAgainAfterIt() throws Exception {
+        app.unichat.service.ScriptedChatService scripted = new app.unichat.service.ScriptedChatService();
+        List<Chat> read = readChats(scripted);
+        try (CoreAlone core = CoreAlone.start(scripted); HeadlessChrome chrome = HeadlessChrome.start(); WebPage p = chrome.page()) {
+            p.beforeEachLoad(WATCHED + "window.lists.holding = true;");
+            p.open(page(core));
+            p.waitFor("window.lists.asked === 1");
+            burst(p, scripted, read.get(0), read.get(1), 3);
+            assertEquals("1", p.eval("String(window.lists.most)"), "the first list and the change's: one at a time");
+            var _ = p.eval("window.lists.release()");
+            settled(p);
+            showsNewest(p, scripted, read.get(0));
+        }
+    }
+
+    /** A list that fails on its way is said, and a change heard meanwhile still asks again: the newest is shown. */
+    @Test
+    void aListThatFailsStillAsksAgainForAChangeHeardMeanwhile() throws Exception {
+        app.unichat.service.ScriptedChatService scripted = new app.unichat.service.ScriptedChatService();
+        List<Chat> read = readChats(scripted);
+        try (CoreAlone core = CoreAlone.start(scripted); HeadlessChrome chrome = HeadlessChrome.start(); WebPage p = chrome.page()) {
+            p.beforeEachLoad(WATCHED);
+            ready(p, core);
+            settled(p);
+            var _ = p.eval("Object.assign(window.lists, {holding: true, failNext: true}) && (window.expectingFailure = true) && 0");
+            burst(p, scripted, read.get(0), read.get(1), 3);
+            var _ = p.eval("window.lists.release()");
+            settled(p);
+            assertEquals("[\"the list failed on its way\"]", p.eval("JSON.stringify(window.reported)"));
+            showsNewest(p, scripted, read.get(0));
+            assertNull(p.text("#error"), "said, and gone once a list came");
+        }
+    }
+
+    /** The first list failing at sign-in is said on the page, as a call the person made would be. */
+    @Test
+    void aFirstListThatFailsIsSaid() throws Exception {
+        try (CoreAlone core = CoreAlone.start(svc); HeadlessChrome chrome = HeadlessChrome.start(); WebPage p = chrome.page()) {
+            p.beforeEachLoad(WATCHED + "window.lists.failNext = true; window.expectingFailure = true;");
+            p.open(page(core));
+            p.waitFor("document.querySelector('.shell') !== null && document.documentElement.dataset.calls === '0'");
+            assertEquals("the list failed on its way", p.text("#error"));
+            assertEquals("[\"the list failed on its way\"]", p.eval("JSON.stringify(window.reported)"));
+        }
+    }
+
+    /** A chat's messages asked for again before another chat was opened never show under the other one. */
+    @Test
+    void messagesOfTheChatLeftNeverShowUnderTheOneOpened() throws Exception {
+        app.unichat.service.ScriptedChatService scripted = new app.unichat.service.ScriptedChatService();
+        List<Chat> read = readChats(scripted);
+        Chat left = read.get(0);
+        Chat opened = read.get(1);
+        try (CoreAlone core = CoreAlone.start(scripted); HeadlessChrome chrome = HeadlessChrome.start(); WebPage p = chrome.page()) {
+            p.beforeEachLoad(WATCHED);
+            ready(p, core);
+            p.click(".chats .chat[data-id=" + quoted(left.id()) + "]");
+            p.waitFor("document.getElementById('chat-title').textContent === " + quoted(left.title()));
+            settled(p);
+            var _ = p.eval("window.timeline.holding = true");
+            scripted.receive(left.id(), "solo en la que se deja"); // its messages are asked for again, and held
+            p.waitFor("window.timeline.held.length === 1");
+            p.click(".chats .chat[data-id=" + quoted(opened.id()) + "]");
+            p.waitFor("window.timeline.held.length === 2"); // the chat opened's own, held too
+            var _ = p.eval("window.timeline.release(true)"); // the one left comes back last
+            settled(p);
+            showsItsOwn(p, scripted, opened);
+        }
+    }
+
+    /** Two chats opened one after the other: the first one's messages, come back last, never show under the second. */
+    @Test
+    void theFirstOfTwoChatsOpenedNeverShowsUnderTheSecond() throws Exception {
+        app.unichat.service.ScriptedChatService scripted = new app.unichat.service.ScriptedChatService();
+        List<Chat> read = readChats(scripted);
+        try (CoreAlone core = CoreAlone.start(scripted); HeadlessChrome chrome = HeadlessChrome.start(); WebPage p = chrome.page()) {
+            p.beforeEachLoad(WATCHED);
+            ready(p, core);
+            settled(p);
+            var _ = p.eval("window.timeline.holding = true");
+            p.click(".chats .chat[data-id=" + quoted(read.get(0).id()) + "]");
+            p.waitFor("window.timeline.held.length === 1");
+            p.click(".chats .chat[data-id=" + quoted(read.get(1).id()) + "]");
+            p.waitFor("window.timeline.held.length === 2");
+            var _ = p.eval("window.timeline.release(true)"); // the first comes back last
+            settled(p);
+            showsItsOwn(p, scripted, read.get(1));
+        }
+    }
+
+    /** The chat open is {@code c}, with its own messages, none of another's. */
+    private static void showsItsOwn(WebPage p, app.unichat.service.ScriptedChatService s, Chat c) throws java.io.IOException, InterruptedException {
+        assertEquals(c.title(), p.text("#chat-title"));
+        List<String> bodies = s.messages(c.id()).stream().map(app.unichat.model.Message::body).toList();
+        String shown = p.eval("JSON.stringify([...document.querySelectorAll('#messages .message .body')].map(b => b.textContent))");
+        assertEquals(HeadlessChrome.JSON.valueToTree(bodies).toString(), shown, "its own messages");
     }
 
     /** What is typed reaches the core in the order typed, however its answers come back: the last keystroke wins. */

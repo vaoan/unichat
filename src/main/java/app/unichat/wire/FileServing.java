@@ -49,7 +49,7 @@ final class FileServing {
             return;
         }
         x.sendResponseHeaders(status, range.length() == 0 ? -1 : range.length());
-        try (InputStream in = Files.newInputStream(file.path()); OutputStream out = x.getResponseBody()) {
+        try (InputStream in = Files.newInputStream(file.path()); OutputStream out = x.getResponseBody()) { // 64 KiB at a time: lesson-ok: http-answer-whole
             in.skipNBytes(range.first());
             byte[] buffer = new byte[64 * 1024];
             long left = range.length();
