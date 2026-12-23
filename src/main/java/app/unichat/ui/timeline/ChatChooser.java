@@ -4,7 +4,7 @@ import app.unichat.model.Chat;
 import app.unichat.service.ChatService;
 import app.unichat.support.I18n;
 import app.unichat.ui.SearchFields;
-import app.unichat.ui.chats.ChatFilter;
+import app.unichat.service.ChatFilter;
 import app.unichat.ui.chats.ChatLine;
 import javafx.collections.FXCollections;
 import javafx.collections.ObservableList;

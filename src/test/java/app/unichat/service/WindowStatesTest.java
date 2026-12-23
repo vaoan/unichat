@@ -2,7 +2,9 @@ package app.unichat.service;
 
 import app.unichat.api.WindowState;
 import app.unichat.api.WindowState.Place;
+import app.unichat.api.WindowState.Sheet;
 import app.unichat.api.WindowState.View;
+import app.unichat.model.Network;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
 
@@ -63,7 +65,7 @@ class WindowStatesTest {
         s.of("b").show(View.UNREAD);
         assertEquals("!one", s.of("a").place().chatId());
         assertEquals(View.INBOX, s.of("a").place().view());
-        assertEquals(new Place(View.UNREAD, "", "!two", ""), s.of("b").place());
+        assertEquals(Place.START.withView(View.UNREAD).withChat("!two"), s.of("b").place());
     }
 
     @Test
@@ -73,7 +75,7 @@ class WindowStatesTest {
         s.of("a").search("ana");
         s.of("a").sideTab("media");
         s.gone("a");
-        assertEquals(new Place(View.INBOX, "ana", "!one", "media"), s.of("a").place());
+        assertEquals(Place.START.withSearch("ana").withChat("!one").withSideTab("media"), s.of("a").place());
     }
 
     @Test
@@ -94,7 +96,7 @@ class WindowStatesTest {
         s.of("web").setDraft("!two", "mañana voy");
         s.flush();
         WindowStates again = states();
-        assertEquals(new Place(View.ARCHIVED, "", "!one", ""), again.of("java").place());
+        assertEquals(Place.START.withView(View.ARCHIVED).withChat("!one"), again.of("java").place());
         assertEquals("mañana voy", again.of("java").draft("!two"));
     }
 
@@ -106,7 +108,7 @@ class WindowStatesTest {
         s.of("a").onPlace(heardByA::add);
         s.of("b").onPlace(heardByB::add);
         s.of("a").open("!one");
-        assertEquals(List.of(new Place(View.INBOX, "", "!one", "")), heardByA);
+        assertEquals(List.of(Place.START.withChat("!one")), heardByA);
         assertEquals(List.of(), heardByB);
         s.of("a").onPlace(null);
         s.of("a").open("!two");
@@ -127,7 +129,7 @@ class WindowStatesTest {
     @Test
     void aFileThatDoesntReadStartsEmpty() throws java.io.IOException {
         java.nio.file.Files.writeString(dir.resolve("windows.json"), "{not json");
-        assertEquals(new Place(View.INBOX, "", null, ""), states().of("a").place());
+        assertEquals(Place.START, states().of("a").place());
     }
 
     @Test
@@ -177,5 +179,103 @@ class WindowStatesTest {
         try (var files = java.nio.file.Files.list(dir)) {
             assertEquals(0, files.count(), "nothing written anywhere it could be seen");
         }
+    }
+
+    /** The list's whole place is the core's: the network and account shown, the server open and the sheet over it. */
+    @Test
+    void theListsWholePlaceIsKept() {
+        WindowStates s = states();
+        WindowState w = s.of("java");
+        w.showNetwork(Network.TELEGRAM, "a2");
+        w.openSpace("s");
+        w.showSheet(new Sheet(Sheet.Kind.OLDER_CHATS, Network.TELEGRAM, ""));
+        Place kept = w.place();
+        assertEquals(Network.TELEGRAM, kept.network());
+        assertEquals("a2", kept.accountId());
+        assertEquals("s", kept.spaceId());
+        assertEquals(new Sheet(Sheet.Kind.OLDER_CHATS, Network.TELEGRAM, ""), kept.sheet());
+        s.flush();
+        assertEquals(kept, states().of("java").place(), "read back as it was");
+        w.closeSheet();
+        assertEquals(Sheet.NONE, w.place().sheet());
+    }
+
+    /** A {@code windows.json} written before the list was the core's reads with the list at its start. */
+    @Test
+    void aFileFromBeforeReadsWithTheListAtItsStart() throws java.io.IOException {
+        java.nio.file.Files.writeString(dir.resolve("windows.json"), """
+                {"places": {"java": {"view": "ARCHIVED", "search": "ana", "chatId": "!one", "sideTab": "media"}}}
+                """);
+        Place p = states().of("java").place();
+        assertEquals(Place.START.withView(View.ARCHIVED).withSearch("ana").withChat("!one").withSideTab("media"), p);
+        assertNull(p.network());
+        assertNull(p.accountId());
+        assertNull(p.folderId());
+        assertNull(p.spaceId());
+        assertEquals(Sheet.NONE, p.sheet());
+    }
+
+    /** Going to a list leaves the server and folder open; choosing a network leaves the archive and the folders. */
+    @Test
+    void navigationLeavesTheServerAndTheArchive() {
+        WindowState w = states().of("a");
+        w.openSpace("s");
+        w.show(View.INBOX);
+        assertNull(w.place().spaceId(), "the inbox again, out of the server");
+        w.show(View.ARCHIVED);
+        w.showNetwork(Network.DISCORD, null);
+        assertEquals(View.INBOX, w.place().view(), "the archive is a place of its own");
+        assertEquals(Network.DISCORD, w.place().network());
+        w.show(View.FOLDERS);
+        w.openFolder("f");
+        assertEquals("f", w.place().folderId());
+        w.showNetwork(Network.DISCORD, null);
+        assertEquals(View.INBOX, w.place().view());
+        assertNull(w.place().folderId());
+    }
+
+    /**
+     * The folders show every network, unsearched; a folder opened is among them; a search covers every list, so it
+     * leaves the folders and the server; going back from a folder keeps the folders.
+     */
+    @Test
+    void theFoldersAndASearchFollowTheListsRules() {
+        WindowState w = states().of("a");
+        w.showNetwork(Network.TELEGRAM, "a2");
+        w.search("ana");
+        w.show(View.FOLDERS);
+        assertEquals(Place.START.withView(View.FOLDERS), w.place(), "every network, unsearched");
+        w.show(View.ARCHIVED);
+        w.openFolder("f");
+        w.openSpace("s");
+        assertEquals(Place.START.withView(View.FOLDERS).withFolder("f").withSpace("s"), w.place(), "a folder opened is the folders'");
+        w.openFolder(null);
+        assertEquals(Place.START.withView(View.FOLDERS), w.place(), "back to the folders' names");
+        w.openFolder("f");
+        w.search("ana");
+        assertEquals(Place.START.withSearch("ana"), w.place(), "a search leaves the folders");
+        w.openSpace("s");
+        w.search("");
+        assertEquals("s", w.place().spaceId(), "an empty search moves nothing");
+        w.search("b");
+        assertNull(w.place().spaceId(), "a search leaves the server");
+    }
+
+    /** The core hears every window's moves and knows which windows are there, until each is gone. */
+    @Test
+    void everyPresentWindowsPlaceIsHeard() {
+        WindowStates s = states();
+        List<String> heard = new ArrayList<>();
+        s.addPlaceListener((window, place) -> heard.add(window + " " + place.view()));
+        List<String> focus = new ArrayList<>();
+        s.addFocusListener((window, focused) -> focus.add(window + " " + focused));
+        s.of("w").show(View.UNREAD);
+        s.of("w").show(View.ARCHIVED);
+        s.of("w").focus(true);
+        assertEquals(List.of("w UNREAD", "w ARCHIVED"), heard);
+        assertEquals(List.of("w true"), focus);
+        assertEquals(java.util.Set.of("w"), s.present());
+        s.gone("w");
+        assertEquals(java.util.Set.of(), s.present());
     }
 }

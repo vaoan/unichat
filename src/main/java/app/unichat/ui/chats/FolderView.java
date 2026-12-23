@@ -1,7 +1,8 @@
 package app.unichat.ui.chats;
 
+import app.unichat.service.FolderRows;
 import app.unichat.api.Core;
-import app.unichat.ui.Formats;
+import app.unichat.support.Formats;
 import app.unichat.ui.FxCoalescer;
 import app.unichat.ui.Icons;
 import app.unichat.ui.ListRows;
@@ -60,6 +61,8 @@ final class FolderView extends VBox {
     private final Map<String, Integer> sizes = new HashMap<>();
     private final FolderDialogs dialogs;
     private @Nullable Runnable onLeave;
+    /** Told each time the person opens a folder or goes back to the names (one deleted is the list's redraw to tell). */
+    private Runnable onMoved = () -> { };
     /** The folder whose chats are showing, or null for the names. */
     private @Nullable String openId;
     private @Nullable String selectedChatId;
@@ -110,6 +113,12 @@ final class FolderView extends VBox {
 
     /** Esc on the names: out of folders. */
     void setOnLeave(Runnable onLeave) { this.onLeave = onLeave; }
+
+    /** {@code l} is told each time the folder open changes: the core keeps which it is. */
+    void setOnMoved(Runnable l) { this.onMoved = l; }
+
+    /** The folder whose chats are showing, or null for the names. */
+    @Nullable String openId() { return openId; }
 
     ListView<Chat> chatList() { return chatList; }
 
@@ -172,6 +181,7 @@ final class FolderView extends VBox {
         selectFolder(was);
         nameList.scrollTo(Math.max(0, nameList.getSelectionModel().getSelectedIndex()));
         focus();
+        onMoved.run();
     }
 
     void openFolder(String id) {
@@ -180,6 +190,7 @@ final class FolderView extends VBox {
         focus();
         // After the layout: the list was hidden and empty until now, so it can't yet tell how far a row is.
         revealOpen.request();
+        onMoved.run();
     }
 
     /** Back from a server: on its row, though a channel of it is what's open. */
@@ -395,7 +406,7 @@ final class FolderView extends VBox {
             int size = Objects.requireNonNullElse(sizes.get(f.id()), 0);
             name.setText(f.name());
             Nodes.style(name, "unread", n > 0);
-            tile.setStyle("-fx-background-color: " + Avatar.colorFor(f.name()) + ";");
+            tile.setStyle("-fx-background-color: " + Formats.color(f.name()) + ";");
             stamp.setText(newest == null || newest.lastActivity() == null ? ""
                     : Formats.listStamp(newest.lastActivity(), java.time.Instant.now(), java.time.ZoneId.systemDefault()));
             preview.setText(newest == null ? I18n.t("folders.emptyRow") : lastLine(newest));

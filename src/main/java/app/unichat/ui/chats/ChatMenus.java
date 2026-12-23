@@ -1,6 +1,7 @@
 package app.unichat.ui.chats;
 
-import app.unichat.ui.Formats;
+import app.unichat.service.FolderRows;
+import app.unichat.support.Formats;
 import app.unichat.service.Folder;
 import app.unichat.model.Chat;
 import app.unichat.service.ChatPreferences;

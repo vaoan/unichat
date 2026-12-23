@@ -5,7 +5,7 @@ import app.unichat.api.WindowState;
 import app.unichat.model.Message;
 import app.unichat.service.ScriptedChatService;
 import app.unichat.service.WindowStates;
-import app.unichat.ui.chats.ChatFilter;
+import app.unichat.service.ChatFilter;
 import javafx.scene.Scene;
 import javafx.scene.control.TextArea;
 import javafx.stage.Stage;
@@ -33,6 +33,8 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 @EnabledIfSystemProperty(named = "unichat.uiTests", matches = "true")
 class KeptPlaceUiTest {
     private static final String CHAT = TimelineWindow.CHAT; // a favourite of the demo's
+    /** The demo's Discord server. */
+    private static final String SERVER = "!server:demo";
 
     @TempDir Path dir;
     @SuppressWarnings("NullAway.Init") // set by the @BeforeEach every test runs after
@@ -207,6 +209,55 @@ class KeptPlaceUiTest {
         close(one);
         Window two = open(state);
         assertTrue(FxWait.fx(() -> two.view.list().foldersOpen()));
+    }
+
+    /** The network chosen in the rail and the server open over the list are the core's too, as the list is. */
+    @Test
+    void theNetworkAndTheServerOpenAreKept() throws Exception {
+        WindowState state = states.of("java");
+        Window one = open(state);
+        FxWait.onFx(() -> one.view.list().goTo(ChatFilter.DEFAULT.switchTo(app.unichat.model.Network.DISCORD, null)));
+        FxWait.onFx(() -> one.view.list().showSpace(SERVER));
+        FxWait.settled();
+        assertEquals(app.unichat.model.Network.DISCORD, state.place().network());
+        assertEquals(SERVER, state.place().spaceId());
+        close(one);
+        Window two = open(state);
+        assertEquals(app.unichat.model.Network.DISCORD, FxWait.fx(() -> two.view.list().filterProperty().get().network()));
+        assertTrue(FxWait.fx(() -> two.view.list().spaceOpen()), "the server open again");
+        FxWait.onFx(() -> two.view.list().goTo(ChatFilter.DEFAULT));
+        FxWait.settled();
+        assertNull(state.place().spaceId(), "the inbox again: out of the server");
+        assertNull(state.place().network());
+    }
+
+    /** A folder open is kept; one deleted while the window was away opens its names instead, and the core hears it. */
+    @Test
+    void aFolderOpenIsKeptAndOneGoneIsLetGo() throws Exception {
+        String folder = svc.createFolder("Trabajo");
+        WindowState state = states.of("java");
+        Window one = open(state);
+        FxWait.onFx(() -> one.view.showFolders("Trabajo"));
+        FxWait.settled();
+        assertEquals(WindowState.View.FOLDERS, state.place().view());
+        assertEquals(folder, state.place().folderId());
+        close(one);
+        Window two = open(state);
+        assertEquals("Trabajo", FxWait.fx(() -> ((javafx.scene.control.Label) Present.of(two.scene.getRoot().lookup(".folder-title"))).getText()));
+        assertTrue(FxWait.fx(() -> shown(Present.of(two.scene.getRoot().lookup(".folder-title")))), "inside the folder");
+        close(two);
+        svc.deleteFolder(folder);
+        Window three = open(state);
+        assertTrue(FxWait.fx(() -> three.view.list().foldersOpen()), "among the folders still");
+        assertNull(state.place().folderId(), "the core let the folder go");
+    }
+
+    /** Whether {@code n} and every node it's in are visible. */
+    private static boolean shown(javafx.scene.Node n) {
+        for (javafx.scene.Node at = n; at != null; at = at.getParent()) {
+            if (!at.isVisible()) return false;
+        }
+        return true;
     }
 
     @Test

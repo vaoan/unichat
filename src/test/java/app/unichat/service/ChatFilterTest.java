@@ -1,4 +1,4 @@
-package app.unichat.ui.chats;
+package app.unichat.service;
 
 import app.unichat.model.Chat;
 import app.unichat.model.Member;
@@ -161,5 +161,22 @@ class ChatFilterTest {
         s.setSpace(true);
         s.setUnreadCount(3);
         assertFalse(ChatFilter.inboxUnread(s));
+    }
+
+    /** A window's place is its filter: the core's lists read as the inbox, unread or the archive, over its network and search. */
+    @Test
+    void aPlaceIsItsFilter() {
+        app.unichat.api.WindowState.Place unread = app.unichat.api.WindowState.Place.START
+                .withView(app.unichat.api.WindowState.View.UNREAD).withNetwork(Network.TELEGRAM, "a2").withSearch("q");
+        assertEquals(new ChatFilter(ChatFilter.View.INBOX, Network.TELEGRAM, "a2", true, "q"), ChatFilter.of(unread));
+        assertEquals(ChatFilter.View.ARCHIVE, ChatFilter.of(app.unichat.api.WindowState.Place.START
+                .withView(app.unichat.api.WindowState.View.ARCHIVED)).view());
+        assertEquals(ChatFilter.DEFAULT, ChatFilter.of(app.unichat.api.WindowState.Place.START
+                .withView(app.unichat.api.WindowState.View.FOLDERS)), "the folders cover an unfiltered inbox");
+        for (app.unichat.api.WindowState.View v : app.unichat.api.WindowState.View.values()) {
+            if (v != app.unichat.api.WindowState.View.FOLDERS) {
+                assertEquals(v, ChatFilter.of(app.unichat.api.WindowState.Place.START.withView(v)).listView(), "both ways: " + v);
+            }
+        }
     }
 }

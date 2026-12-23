@@ -1,5 +1,6 @@
 package app.unichat.ui;
 
+import app.unichat.support.Formats;
 import app.unichat.api.Preferences;
 import app.unichat.api.CloudSync;
 

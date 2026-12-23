@@ -1,5 +1,6 @@
-package app.unichat.ui.chats;
+package app.unichat.service;
 
+import app.unichat.api.WindowState;
 import app.unichat.model.Chat;
 import app.unichat.model.Network;
 import edu.umd.cs.findbugs.annotations.SuppressFBWarnings;
@@ -20,6 +21,31 @@ public record ChatFilter(View view, @Nullable Network network, @Nullable String 
     public enum View { INBOX, LOW_PRIORITY, ARCHIVE, FAVORITES }
 
     public static final ChatFilter DEFAULT = new ChatFilter(View.INBOX, null, null, false, "");
+
+    /**
+     * The chats {@code p} shows: its list over its network, account and search. Unread is the inbox's unread ones; the
+     * folders cover an unfiltered inbox (they show every network, unsearched).
+     */
+    public static ChatFilter of(WindowState.Place p) {
+        if (p.view() == WindowState.View.FOLDERS) return DEFAULT;
+        View v = switch (p.view()) {
+            case INBOX, UNREAD, FOLDERS -> View.INBOX;
+            case FAVORITES -> View.FAVORITES;
+            case LOW_PRIORITY -> View.LOW_PRIORITY;
+            case ARCHIVED -> View.ARCHIVE;
+        };
+        return new ChatFilter(v, p.network(), p.accountId(), p.view() == WindowState.View.UNREAD, p.search());
+    }
+
+    /** The core's list this filter shows ({@link #of}'s other way): the unread inbox is Unread. */
+    public WindowState.View listView() {
+        return switch (view) {
+            case INBOX -> unreadOnly ? WindowState.View.UNREAD : WindowState.View.INBOX;
+            case FAVORITES -> WindowState.View.FAVORITES;
+            case LOW_PRIORITY -> WindowState.View.LOW_PRIORITY;
+            case ARCHIVE -> WindowState.View.ARCHIVED;
+        };
+    }
 
     public ChatFilter withView(View v) { return new ChatFilter(v, network, accountId, unreadOnly, query); }
     /** Filters by network (all its accounts). */
@@ -45,7 +71,7 @@ public record ChatFilter(View view, @Nullable Network network, @Nullable String 
      * low-priority and bridge-bot chats don't count.
      */
     public static boolean inboxUnread(Chat c) {
-        return app.unichat.service.UnreadCount.inboxUnread(c); // the core's: the menu bar counts the same
+        return UnreadCount.inboxUnread(c); // the core's: the menu bar counts the same
     }
 
     public boolean matches(Chat c) {

@@ -234,7 +234,7 @@ public final class SessionCore implements Session {
     /** What is signed in on this computer, for its file in the vault: each account's network, its name here, and whether it works. */
     private static List<app.unichat.api.Computer.Signed> signedHere(ChatService svc) {
         return svc.accounts().stream().map(a -> new app.unichat.api.Computer.Signed(a.network().protocolId(),
-                app.unichat.ui.chats.Accounts.name(a), a.status() == app.unichat.model.AccountStatus.CONNECTED)).toList();
+                app.unichat.service.Accounts.name(a), a.status() == app.unichat.model.AccountStatus.CONNECTED)).toList();
     }
 
     /** Adding a network on the local server installs and starts its bridge first. */

@@ -5,7 +5,7 @@ import app.unichat.api.Transcript;
 import app.unichat.api.Core;
 
 import app.unichat.ui.A11yText;
-import app.unichat.ui.Formats;
+import app.unichat.support.Formats;
 import app.unichat.ui.Icons;
 import app.unichat.ui.Theme;
 import app.unichat.ui.chats.Avatar;

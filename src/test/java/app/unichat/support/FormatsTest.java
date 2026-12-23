@@ -1,6 +1,5 @@
-package app.unichat.ui;
+package app.unichat.support;
 
-import app.unichat.support.I18n;
 import org.junit.jupiter.api.Test;
 
 import java.time.Instant;
@@ -8,6 +7,7 @@ import java.time.ZoneOffset;
 import java.util.List;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertTrue;
 
 class FormatsTest {
     private static final Instant NOW = Instant.parse("2026-10-26T15:00:00Z"); // Monday
@@ -96,5 +96,14 @@ class FormatsTest {
         } finally {
             I18n.use("es");
         }
+    }
+
+    /** A picture without one takes its colour from its seed: the same in every window, one of the palette's. */
+    @Test
+    void aSeedAlwaysHasTheSameColour() {
+        assertEquals(Formats.color("!room:x"), Formats.color("!room:x"));
+        assertTrue(Formats.color("!room:x").matches("#[0-9A-F]{6}"), Formats.color("!room:x"));
+        assertTrue(java.util.stream.IntStream.range(0, 50).mapToObj(i -> Formats.color("seed" + i)).distinct().count() > 1,
+                "seeds share the palette");
     }
 }

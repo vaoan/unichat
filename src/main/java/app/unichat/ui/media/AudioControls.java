@@ -1,6 +1,6 @@
 package app.unichat.ui.media;
 
-import app.unichat.ui.Formats;
+import app.unichat.support.Formats;
 import app.unichat.ui.Icons;
 import app.unichat.model.Message;
 import app.unichat.support.I18n;

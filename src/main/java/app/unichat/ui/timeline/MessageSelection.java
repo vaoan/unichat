@@ -256,7 +256,7 @@ final class MessageSelection {
             Message m = message(start ? range.start() : range.end());
             if (m == null) continue;
             String said = I18n.t(start ? "select.rangeFrom" : "select.rangeTo", m.senderName(),
-                    app.unichat.ui.Formats.time(m.timestamp(), java.time.ZoneId.systemDefault()));
+                    app.unichat.support.Formats.time(m.timestamp(), java.time.ZoneId.systemDefault()));
             Label l = new Label(said);
             l.getStyleClass().add("range-end-label");
             Button x = app.unichat.ui.Icons.iconButton(app.unichat.ui.Icons.CLOSE, I18n.t("select.rangeRemove", said), () -> {

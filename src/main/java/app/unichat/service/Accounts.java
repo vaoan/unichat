@@ -1,7 +1,6 @@
-package app.unichat.ui.chats;
+package app.unichat.service;
 
 import app.unichat.api.Core;
-import app.unichat.service.NetworkAccounts;
 import app.unichat.model.Account;
 import app.unichat.model.AccountStatus;
 import app.unichat.model.Chat;
@@ -26,7 +25,7 @@ public final class Accounts {
     }
 
     /** Same, from an accounts list already fetched (computing it walks every room). */
-    static List<Account> of(List<Account> accounts, Network n) {
+    public static List<Account> of(List<Account> accounts, Network n) {
         return accounts.stream().filter(a -> a.network() == n && a.status() != AccountStatus.NEEDS_LOGIN).toList();
     }
 
@@ -36,7 +35,7 @@ public final class Accounts {
     }
 
     /** Same, from an accounts list already fetched (list cells: computing it walks every room). */
-    static @Nullable String forChat(List<Account> accounts, Chat c) {
+    public static @Nullable String forChat(List<Account> accounts, Chat c) {
         if (c.accountId() == null) return null;
         List<Account> list = of(accounts, c.network());
         if (list.size() < 2) return null;

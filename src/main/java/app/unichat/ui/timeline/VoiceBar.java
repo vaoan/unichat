@@ -3,7 +3,7 @@ package app.unichat.ui.timeline;
 import app.unichat.api.Recording;
 
 import app.unichat.ui.Showing;
-import app.unichat.ui.Formats;
+import app.unichat.support.Formats;
 import app.unichat.ui.Icons;
 import app.unichat.support.I18n;
 import app.unichat.support.Os;

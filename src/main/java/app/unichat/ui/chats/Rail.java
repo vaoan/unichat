@@ -1,8 +1,10 @@
 package app.unichat.ui.chats;
 
+import app.unichat.service.Accounts;
+import app.unichat.service.ChatFilter;
 import app.unichat.api.CloudSync;
 
-import app.unichat.ui.Formats;
+import app.unichat.support.Formats;
 import app.unichat.ui.Icons;
 import app.unichat.ui.NetworkIcons;
 import app.unichat.service.CloudTexts;

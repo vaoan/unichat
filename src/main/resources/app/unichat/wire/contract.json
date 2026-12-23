@@ -1,6 +1,6 @@
 {
   "$schema" : "https://json-schema.org/draft/2020-12/schema",
-  "version" : "3.0",
+  "version" : "4.0",
   "roles" : {
     "ai" : {
       "enabled" : [ {
@@ -3478,6 +3478,13 @@
           "type" : "null"
         }
       } ],
+      "closeSheet" : [ {
+        "params" : [ ],
+        "types" : [ ],
+        "result" : {
+          "type" : "null"
+        }
+      } ],
       "draft" : [ {
         "params" : [ {
           "type" : "string",
@@ -3592,6 +3599,26 @@
           "type" : "null"
         }
       } ],
+      "openFolder" : [ {
+        "params" : [ {
+          "type" : [ "string", "null" ],
+          "x-name" : "folderId"
+        } ],
+        "types" : [ "java.lang.String" ],
+        "result" : {
+          "type" : "null"
+        }
+      } ],
+      "openSpace" : [ {
+        "params" : [ {
+          "type" : [ "string", "null" ],
+          "x-name" : "spaceId"
+        } ],
+        "types" : [ "java.lang.String" ],
+        "result" : {
+          "type" : "null"
+        }
+      } ],
       "place" : [ {
         "params" : [ ],
         "types" : [ ],
@@ -3651,6 +3678,33 @@
           "x-name" : "view"
         } ],
         "types" : [ "app.unichat.api.WindowState$View" ],
+        "result" : {
+          "type" : "null"
+        }
+      } ],
+      "showNetwork" : [ {
+        "params" : [ {
+          "anyOf" : [ {
+            "$ref" : "#/$defs/Network"
+          }, {
+            "type" : "null"
+          } ],
+          "x-name" : "n"
+        }, {
+          "type" : [ "string", "null" ],
+          "x-name" : "accountId"
+        } ],
+        "types" : [ "app.unichat.model.Network", "java.lang.String" ],
+        "result" : {
+          "type" : "null"
+        }
+      } ],
+      "showSheet" : [ {
+        "params" : [ {
+          "$ref" : "#/$defs/WindowState.Sheet",
+          "x-name" : "s"
+        } ],
+        "types" : [ "app.unichat.api.WindowState$Sheet" ],
         "result" : {
           "type" : "null"
         }
@@ -6611,9 +6665,56 @@
         },
         "sideTab" : {
           "type" : "string"
+        },
+        "network" : {
+          "anyOf" : [ {
+            "$ref" : "#/$defs/Network"
+          }, {
+            "type" : "null"
+          } ]
+        },
+        "accountId" : {
+          "type" : [ "string", "null" ]
+        },
+        "folderId" : {
+          "type" : [ "string", "null" ]
+        },
+        "spaceId" : {
+          "type" : [ "string", "null" ]
+        },
+        "sheet" : {
+          "$ref" : "#/$defs/WindowState.Sheet"
         }
       },
-      "required" : [ "view", "search", "sideTab" ]
+      "required" : [ "view", "search", "sideTab", "sheet" ]
+    },
+    "WindowState.Sheet" : {
+      "x-java" : "app.unichat.api.WindowState$Sheet",
+      "type" : "object",
+      "additionalProperties" : false,
+      "properties" : {
+        "@type" : {
+          "const" : "app.unichat.api.WindowState$Sheet"
+        },
+        "kind" : {
+          "$ref" : "#/$defs/WindowState.Sheet.Kind"
+        },
+        "network" : {
+          "anyOf" : [ {
+            "$ref" : "#/$defs/Network"
+          }, {
+            "type" : "null"
+          } ]
+        },
+        "page" : {
+          "type" : "string"
+        }
+      },
+      "required" : [ "kind", "page" ]
+    },
+    "WindowState.Sheet.Kind" : {
+      "x-java" : "app.unichat.api.WindowState$Sheet$Kind",
+      "enum" : [ "NONE", "NEW_CHAT", "OLDER_CHATS", "SETTINGS" ]
     },
     "WindowState.View" : {
       "x-java" : "app.unichat.api.WindowState$View",
@@ -7209,8 +7310,25 @@
       "view" : "INBOX",
       "search" : "text",
       "chatId" : null,
-      "sideTab" : "text"
+      "sideTab" : "text",
+      "network" : null,
+      "accountId" : null,
+      "folderId" : null,
+      "spaceId" : null,
+      "sheet" : {
+        "@type" : "app.unichat.api.WindowState$Sheet",
+        "kind" : "NONE",
+        "network" : null,
+        "page" : "text"
+      }
     },
+    "WindowState.Sheet" : {
+      "@type" : "app.unichat.api.WindowState$Sheet",
+      "kind" : "NONE",
+      "network" : null,
+      "page" : "text"
+    },
+    "WindowState.Sheet.Kind" : "NONE",
     "WindowState.View" : "INBOX"
   }
 }

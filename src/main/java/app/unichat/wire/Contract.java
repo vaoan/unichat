@@ -27,7 +27,7 @@ import java.util.TreeMap;
  */
 public final class Contract {
     /** Raise the major for a change that breaks windows ({@link #breaking}); the minor for one that only adds. */
-    public static final Version CURRENT = new Version(3, 0);
+    public static final Version CURRENT = new Version(4, 0);
     /** Where the contract is committed (and read from the class path at run time). */
     public static final String FILE = "src/main/resources/app/unichat/wire/contract.json";
     /** Where the web window's generated module is committed. */

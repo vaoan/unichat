@@ -12,7 +12,7 @@ import app.unichat.ui.LoadingView;
 import app.unichat.ui.NetworkIcons;
 import app.unichat.ui.Nodes;
 import app.unichat.ui.Showing;
-import app.unichat.ui.chats.Accounts;
+import app.unichat.service.Accounts;
 import app.unichat.ui.settings.CloudPage;
 import app.unichat.ui.settings.RecoverPane;
 import app.unichat.ui.settings.SettingsRow;

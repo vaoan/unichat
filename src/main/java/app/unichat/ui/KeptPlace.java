@@ -2,7 +2,6 @@ package app.unichat.ui;
 
 import app.unichat.api.WindowState;
 import app.unichat.service.WindowStates;
-import app.unichat.ui.chats.KeptView;
 import org.jspecify.annotations.Nullable;
 
 import java.util.HashMap;
@@ -14,7 +13,7 @@ import java.util.function.Consumer;
 
 /**
  * This window's place as the core keeps it ({@link WindowState}): what the window tells it as the person moves (the
- * list, its search, the chat open, a chat's draft, where a chat was read, the focus), and what a view built again reads
+ * list, its search, network, folder and server, the chat open, a chat's draft, where a chat was read, the focus), and what a view built again reads
  * back. The window keeps none of it itself. What it tells goes in order on a thread of its own, never on the FX thread:
  * a window alone speaks to its core over the wire. Until a draft has gone it's read from here, so the box never shows an
  * older one.
@@ -71,11 +70,25 @@ public final class KeptPlace {
         }
     }
 
-    /** The list shown ({@code view}) and what's searched in it ("" for nothing). */
-    public void list(WindowState.View view, String search) {
+    /** Where the core keeps this window now: what a view built again reads to put itself back. */
+    public WindowState.Place place() {
+        return state.place();
+    }
+
+    /**
+     * The list moved from {@code was} to {@code now} (its list, search, network and account, folder and server): tells
+     * the core what changed, in an order its rules keep (a network chosen leaves the archive, a list shown leaves the
+     * server and folder, so those come back after).
+     */
+    public void listMoved(WindowState.Place was, WindowState.Place now) {
+        boolean network = !java.util.Objects.equals(was.network(), now.network()) || !java.util.Objects.equals(was.accountId(), now.accountId());
+        boolean list = network || was.view() != now.view();
         tell(s -> {
-            s.show(view);
-            s.search(search);
+            if (network) s.showNetwork(now.network(), now.accountId());
+            if (list) s.show(now.view());
+            if (list || !was.search().equals(now.search())) s.search(now.search());
+            if (list || !java.util.Objects.equals(was.folderId(), now.folderId())) s.openFolder(now.folderId());
+            if (list || !java.util.Objects.equals(was.spaceId(), now.spaceId())) s.openSpace(now.spaceId());
         });
     }
 
@@ -141,21 +154,19 @@ public final class KeptPlace {
     }
 
     /**
-     * Puts {@code view} where the core kept this window: its list and search, the chat open if this session {@code has}
-     * it (a demo's chat in the real session, or one gone meanwhile, opens nothing and says nothing), its draft in the box
-     * and the message it was read at; then tells the core each move. The Java window shows no notices itself: the
+     * Puts {@code view} where the core kept this window (its list put itself back when it was built): the chat open if
+     * this session {@code has} it (a demo's chat in the real session, or one gone meanwhile, opens nothing and says
+     * nothing), its draft in the box and the message it was read at; then tells the core each move. The Java window shows no notices itself: the
      * computer does.
      */
     void restore(MainView view, java.util.function.Predicate<String> has, javafx.beans.value.ObservableValue<Boolean> focused) {
         WindowState.Place was = state.place();
-        if (was.view() != WindowState.View.INBOX || !was.search().isEmpty()) KeptView.put(view.list(), was);
         String chat = was.chatId();
         if (chat != null && has.test(chat)) {
             view.openChatId(chat);
             String at = state.scrolled(chat);
             if (!at.isEmpty() && chat.equals(view.currentChatId())) view.thread().showFromTop(at);
         }
-        KeptView.follow(view.list(), this);
         followFocus(focused);
     }
 

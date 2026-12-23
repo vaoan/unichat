@@ -1,5 +1,6 @@
 package app.unichat.ui.chats;
 
+import app.unichat.service.ChatFilter;
 import app.unichat.service.ArchiveWaking;
 import app.unichat.service.ArchiveWaking.Step;
 import app.unichat.service.ArchiveWaking.Waking;

@@ -1,6 +1,6 @@
 package app.unichat.ui.chats;
 
-import app.unichat.ui.Formats;
+import app.unichat.support.Formats;
 import app.unichat.ui.NetworkIcons;
 import app.unichat.ui.media.ImageCache;
 import app.unichat.model.Network;
@@ -16,10 +16,6 @@ import org.jspecify.annotations.Nullable;
 
 /** Round avatar: image if available, otherwise colored initials; optional network badge bottom-right. */
 public final class Avatar extends StackPane {
-    private static final String[] COLORS = {
-            "#E5484D", "#F76B15", "#FFB224", "#46A758", "#12A594", "#0090FF", "#3E63DD", "#8E4EC6", "#D6409F", "#978365"
-    };
-
     private final double size;
     private final Label initials = new Label();
     private final ImageView image = new ImageView();
@@ -57,15 +53,10 @@ public final class Avatar extends StackPane {
         getChildren().addAll(initials, image, badge);
     }
 
-    /** The color used for {@code key}'s initials (also used for your accounts' tiny avatars). */
-    static String colorFor(String key) {
-        return COLORS[Math.floorMod(key.hashCode(), COLORS.length)];
-    }
-
     /** Shows {@code name}'s initials and loads {@code url} through the service (may be null). */
     public void set(String name, @Nullable String key, @Nullable String url, MediaSource service) {
         initials.setText(Formats.initials(name));
-        String color = COLORS[Math.floorMod((key == null ? name : key).hashCode(), COLORS.length)];
+        String color = Formats.color(key == null ? name : key);
         initials.setStyle("-fx-font-size: " + Math.round(size * 0.38) + "px; -fx-background-color: " + color + ";");
         if (url == null) {
             loadedUrl = null;

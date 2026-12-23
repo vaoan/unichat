@@ -3,7 +3,7 @@ package app.unichat.ui.timeline;
 import app.unichat.model.SavedText;
 import app.unichat.support.I18n;
 import app.unichat.support.Lines;
-import app.unichat.ui.Formats;
+import app.unichat.support.Formats;
 import javafx.geometry.Pos;
 import javafx.scene.Node;
 import javafx.scene.control.Label;

@@ -1,5 +1,6 @@
 package app.unichat.ui.chats;
 
+import app.unichat.service.ChatFilter;
 import app.unichat.ui.SearchFields;
 import app.unichat.model.Chat;
 import app.unichat.service.ChatReader;

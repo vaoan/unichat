@@ -3,7 +3,9 @@ package app.unichat.service;
 import app.unichat.api.Notice;
 import app.unichat.api.WindowState;
 import app.unichat.api.WindowState.Place;
+import app.unichat.api.WindowState.Sheet;
 import app.unichat.api.WindowState.View;
+import app.unichat.model.Network;
 import app.unichat.settings.Settings;
 import app.unichat.support.BackgroundWriter;
 import app.unichat.support.SafeFile;
@@ -21,6 +23,8 @@ import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
+import java.util.concurrent.CopyOnWriteArrayList;
+import java.util.function.BiConsumer;
 import java.util.function.Consumer;
 
 /**
@@ -58,6 +62,11 @@ public final class WindowStates {
     /** The windows that have the focus now (each says so; a computer gives it to one, a test may give it to two). */
     private final Set<String> focusedNow = new HashSet<>();
     private @Nullable String focusedLast;
+    /** The windows there: each from when it first tells anything until it's {@link #gone}. */
+    private final Set<String> present = new HashSet<>();
+    /** The core's own parts that follow every window's place and focus (what's awake, what's read). */
+    private final List<BiConsumer<String, Place>> placeListeners = new CopyOnWriteArrayList<>();
+    private final List<BiConsumer<String, Boolean>> focusListeners = new CopyOnWriteArrayList<>();
     /** The unread count as told last; -1 before the first. */
     private int count = -1;
     private final BackgroundWriter writer;
@@ -138,8 +147,24 @@ public final class WindowStates {
         quitListeners.remove(window);
         focusedNow.remove(window);
         hidden.remove(window);
+        present.remove(window);
         if (window.equals(focusedLast)) focusedLast = null;
         shownChanged();
+    }
+
+    /** The windows there now: each from when it first told anything until it went. */
+    public synchronized Set<String> present() {
+        return Set.copyOf(present);
+    }
+
+    /** {@code l} hears each window's place as it moves, with the window's id; on the thread that moved it. */
+    public void addPlaceListener(BiConsumer<String, Place> l) {
+        placeListeners.add(l);
+    }
+
+    /** {@code l} hears each window taking or losing the focus, with the window's id; on the thread that told it. */
+    public void addFocusListener(BiConsumer<String, Boolean> l) {
+        focusListeners.add(l);
     }
 
     /** Whether some window is there and shown (not said hidden), and whether one of them has the focus. */
@@ -184,7 +209,7 @@ public final class WindowStates {
             for (Map.Entry<String, Place> e : places.entrySet()) {
                 Place p = e.getValue();
                 if (chatId.equals(p.chatId())) {
-                    Place now = new Place(p.view(), p.search(), null, p.sideTab());
+                    Place now = p.withChat(null);
                     e.setValue(now);
                     moved.put(e.getKey(), now);
                 }
@@ -285,6 +310,7 @@ public final class WindowStates {
             l = listeners.get(window);
         }
         if (l != null) l.accept(place);
+        for (BiConsumer<String, Place> each : placeListeners) each.accept(window, place);
     }
 
     private final class Of implements WindowState {
@@ -304,6 +330,7 @@ public final class WindowStates {
         private void move(java.util.function.UnaryOperator<Place> change) {
             Place now;
             synchronized (WindowStates.this) {
+                present.add(window);
                 Place before = places.getOrDefault(window, Place.START);
                 now = change.apply(before);
                 if (now.equals(before)) return;
@@ -319,13 +346,44 @@ public final class WindowStates {
             return java.util.Arrays.stream(View.values()).map(v -> new Named(v, title(v))).toList();
         }
 
-        @Override public void show(View view) { move(p -> new Place(view, p.search(), p.chatId(), p.sideTab())); }
+        @Override
+        public void show(View view) {
+            move(p -> {
+                Place shown = p.withView(view).withFolder(null).withSpace(null);
+                return view == View.FOLDERS ? shown.withNetwork(null, null).withSearch("") : shown;
+            });
+        }
 
-        @Override public void search(String text) { move(p -> new Place(p.view(), text, p.chatId(), p.sideTab())); }
+        @Override
+        public void showNetwork(@Nullable Network n, @Nullable String accountId) {
+            move(p -> p.withView(p.view() == View.ARCHIVED || p.view() == View.FOLDERS ? View.INBOX : p.view())
+                    .withNetwork(n, accountId).withFolder(null).withSpace(null));
+        }
 
-        @Override public void open(@Nullable String chatId) { move(p -> new Place(p.view(), p.search(), chatId, p.sideTab())); }
+        @Override
+        public void openFolder(@Nullable String folderId) {
+            move(p -> folderId == null ? p.withFolder(null).withSpace(null)
+                    : p.withView(View.FOLDERS).withNetwork(null, null).withSearch("").withFolder(folderId).withSpace(null));
+        }
 
-        @Override public void sideTab(String tab) { move(p -> new Place(p.view(), p.search(), p.chatId(), tab)); }
+        @Override public void openSpace(@Nullable String spaceId) { move(p -> p.withSpace(spaceId)); }
+
+        @Override public void showSheet(Sheet s) { move(p -> p.withSheet(s)); }
+
+        @Override public void closeSheet() { move(p -> p.withSheet(Sheet.NONE)); }
+
+        @Override
+        public void search(String text) {
+            move(p -> {
+                if (text.isBlank()) return p.withSearch(text);
+                Place searched = p.withSearch(text).withSpace(null);
+                return p.view() == View.FOLDERS ? searched.withView(View.INBOX).withFolder(null) : searched;
+            });
+        }
+
+        @Override public void open(@Nullable String chatId) { move(p -> p.withChat(chatId)); }
+
+        @Override public void sideTab(String tab) { move(p -> p.withSideTab(tab)); }
 
         @Override
         public String draft(String chatId) {
@@ -337,6 +395,7 @@ public final class WindowStates {
         @Override
         public void setDraft(String chatId, String text) {
             synchronized (WindowStates.this) {
+                present.add(window);
                 if (text.equals(drafts.getOrDefault(chatId, ""))) return;
                 if (text.isEmpty()) drafts.remove(chatId);
                 else drafts.put(chatId, text);
@@ -347,6 +406,7 @@ public final class WindowStates {
         @Override
         public void scrolledTo(String chatId, String messageId) {
             synchronized (WindowStates.this) {
+                present.add(window);
                 if (messageId.equals(scrolls.getOrDefault(chatId, ""))) return;
                 scrolls.remove(chatId); // put back last: the latest read
                 if (!messageId.isEmpty()) scrolls.put(chatId, messageId);
@@ -364,6 +424,7 @@ public final class WindowStates {
         @Override
         public void focus(boolean focused) {
             synchronized (WindowStates.this) {
+                present.add(window);
                 if (focused) {
                     focusedLast = window;
                     WindowStates.this.focusedNow.add(window);
@@ -372,11 +433,13 @@ public final class WindowStates {
                 }
                 shownChanged();
             }
+            for (BiConsumer<String, Boolean> l : focusListeners) l.accept(window, focused);
         }
 
         @Override
         public void shown(boolean shown) {
             synchronized (WindowStates.this) {
+                present.add(window);
                 if (shown) hidden.remove(window);
                 else hidden.add(window);
                 shownChanged();
@@ -386,6 +449,7 @@ public final class WindowStates {
         @Override
         public void canNotify(boolean can) {
             synchronized (WindowStates.this) {
+                present.add(window);
                 notifies.put(window, can);
             }
         }
@@ -393,6 +457,7 @@ public final class WindowStates {
         @Override
         public void onPlace(@Nullable Consumer<Place> listener) {
             synchronized (WindowStates.this) {
+                present.add(window);
                 if (listener == null) listeners.remove(window);
                 else listeners.put(window, listener);
                 shownChanged();
@@ -402,6 +467,7 @@ public final class WindowStates {
         @Override
         public void onNotice(@Nullable Consumer<Notice> listener) {
             synchronized (WindowStates.this) {
+                present.add(window);
                 if (listener == null) noticeListeners.remove(window);
                 else noticeListeners.put(window, listener);
                 shownChanged();
@@ -412,6 +478,7 @@ public final class WindowStates {
         public void onTitle(@Nullable Consumer<String> listener) {
             int now;
             synchronized (WindowStates.this) {
+                present.add(window);
                 if (listener == null) {
                     titleListeners.remove(window);
                     shownChanged();
@@ -427,6 +494,7 @@ public final class WindowStates {
         @Override
         public void onBring(@Nullable Consumer<String> listener) {
             synchronized (WindowStates.this) {
+                present.add(window);
                 if (listener == null) bringListeners.remove(window);
                 else bringListeners.put(window, listener);
                 shownChanged();
@@ -436,6 +504,7 @@ public final class WindowStates {
         @Override
         public void onQuit(@Nullable Runnable listener) {
             synchronized (WindowStates.this) {
+                present.add(window);
                 if (listener == null) quitListeners.remove(window);
                 else quitListeners.put(window, listener);
                 shownChanged();
@@ -446,6 +515,7 @@ public final class WindowStates {
         public void onCount(@Nullable Consumer<Integer> listener) {
             int now;
             synchronized (WindowStates.this) {
+                present.add(window);
                 if (listener == null) {
                     countListeners.remove(window);
                     shownChanged();
@@ -468,8 +538,10 @@ public final class WindowStates {
             } catch (IllegalArgumentException unknown) {
                 view = View.INBOX;
             }
-            places.put(e.getKey(), new Place(view, p.path("search").asText(""), p.path("chatId").isTextual() ? p.get("chatId").asText() : null,
-                    p.path("sideTab").asText("")));
+            places.put(e.getKey(), Place.START.withView(view).withSearch(p.path("search").asText(""))
+                    .withChat(text(p, "chatId")).withSideTab(p.path("sideTab").asText(""))
+                    .withNetwork(network(p.path("network")), text(p, "accountId")).withFolder(text(p, "folderId"))
+                    .withSpace(text(p, "spaceId")).withSheet(sheet(p.path("sheet"))));
         });
         root.path("drafts").properties().forEach(e -> {
             if (e.getValue().isTextual() && !e.getValue().asText().isEmpty()) drafts.put(e.getKey(), e.getValue().asText());
@@ -479,14 +551,49 @@ public final class WindowStates {
         });
     }
 
+    /** {@code p}'s field {@code name} when it's text; null when it's missing or anything else (a file from before). */
+    private static @Nullable String text(JsonNode p, String name) {
+        JsonNode v = p.path(name);
+        return v.isTextual() ? v.asText() : null;
+    }
+
+    /** The network {@code v} names; null for none, or one this version doesn't know. */
+    private static @Nullable Network network(JsonNode v) {
+        if (!v.isTextual()) return null;
+        try {
+            return Network.valueOf(v.asText());
+        } catch (IllegalArgumentException unknown) {
+            return null;
+        }
+    }
+
+    /** The sheet {@code v} says; none for a file from before, or a sheet this version doesn't know. */
+    private static Sheet sheet(JsonNode v) {
+        try {
+            Sheet.Kind kind = Sheet.Kind.valueOf(v.path("kind").asText(Sheet.Kind.NONE.name()));
+            return kind == Sheet.Kind.NONE ? Sheet.NONE : new Sheet(kind, network(v.path("network")), v.path("page").asText(""));
+        } catch (IllegalArgumentException unknown) {
+            return Sheet.NONE;
+        }
+    }
+
+    private static void written(ObjectNode to, Place place) {
+        Network n = place.network();
+        Network sheetFor = place.sheet().network();
+        to.put("view", place.view().name()).put("search", place.search()).put("chatId", place.chatId())
+                .put("sideTab", place.sideTab()).put("network", n == null ? null : n.name()).put("accountId", place.accountId())
+                .put("folderId", place.folderId()).put("spaceId", place.spaceId());
+        to.putObject("sheet").put("kind", place.sheet().kind().name()).put("network", sheetFor == null ? null : sheetFor.name())
+                .put("page", place.sheet().page());
+    }
+
     private void save() {
         Path to = file;
         if (to == null) return; // in memory only
         ObjectNode root = JSON.createObjectNode();
         synchronized (this) {
             ObjectNode p = root.putObject("places");
-            places.forEach((w, place) -> p.putObject(w).put("view", place.view().name()).put("search", place.search())
-                    .put("chatId", place.chatId()).put("sideTab", place.sideTab()));
+            places.forEach((w, place) -> written(p.putObject(w), place));
             ObjectNode d = root.putObject("drafts");
             drafts.forEach(d::put);
             ObjectNode r = root.putObject("scrolls");

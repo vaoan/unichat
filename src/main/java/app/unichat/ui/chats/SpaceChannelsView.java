@@ -1,5 +1,7 @@
 package app.unichat.ui.chats;
 
+import app.unichat.service.InboxRows;
+import app.unichat.service.ChatFilter;
 import app.unichat.ui.Icons;
 import app.unichat.ui.ListRows;
 import app.unichat.ui.Nodes;

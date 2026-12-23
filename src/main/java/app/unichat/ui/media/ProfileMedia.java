@@ -1,7 +1,7 @@
 package app.unichat.ui.media;
 
 import app.unichat.ui.Browser;
-import app.unichat.ui.Formats;
+import app.unichat.support.Formats;
 import app.unichat.ui.Icons;
 import app.unichat.ui.chats.ChatMenus;
 import app.unichat.ui.timeline.RichText;

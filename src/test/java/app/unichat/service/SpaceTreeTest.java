@@ -1,4 +1,4 @@
-package app.unichat.ui.chats;
+package app.unichat.service;
 
 import app.unichat.model.Chat;
 import app.unichat.model.Network;

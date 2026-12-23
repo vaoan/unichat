@@ -118,7 +118,7 @@ the areas use it, and `MainView` puts them together. A member is `public` only w
 
 | Package | What it holds |
 |---|---|
-| `ui` | `MainView` (the window and its layers), `WindowShortcuts` (keys of the whole window, F6 and zoom), `Throttle`, `Redraws`, `FxCoalescer`; shared bits: `Nodes`, `Icons`, `Labels`, `Chips`, `Theme`, `Formats`, `A11yText` (what the screen reader and the voice say), `ListRows`, `SearchFields`, `WorkingLine`, `Browser` |
+| `ui` | `MainView` (the window and its layers), `WindowShortcuts` (keys of the whole window, F6 and zoom), `Throttle`, `Redraws`, `FxCoalescer`; shared bits: `Nodes`, `Icons`, `Labels`, `Chips`, `Theme`, `A11yText` (what the screen reader and the voice say), `ListRows`, `SearchFields`, `WorkingLine`, `Browser` |
 | `ui.chats` | The chat column (`ChatListPane`, `ChatRowCell`, `SpaceChannelsView`), rail, folders, favorites, new chat, avatars; the info and side panels |
 | `ui.timeline` | The open chat (`ThreadPane`, `TimelineScroll`, `MessageRowView`, `MessageLine`), message HTML, the composer and its parts, message actions |
 | `ui.media` | Photos, video, audio and animations: viewers, players, caches, tiles, the profile's media |

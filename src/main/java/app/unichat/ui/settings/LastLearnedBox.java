@@ -6,7 +6,7 @@ import app.unichat.api.LastLearned;
 
 import app.unichat.api.StyleDiff;
 import app.unichat.support.I18n;
-import app.unichat.ui.Formats;
+import app.unichat.support.Formats;
 import app.unichat.ui.Labels;
 import javafx.scene.Node;
 import javafx.scene.control.Button;

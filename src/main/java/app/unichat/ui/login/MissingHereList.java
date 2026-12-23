@@ -2,7 +2,7 @@ package app.unichat.ui.login;
 
 import app.unichat.model.Network;
 import app.unichat.support.I18n;
-import app.unichat.ui.Formats;
+import app.unichat.support.Formats;
 import app.unichat.ui.Labels;
 import app.unichat.ui.Nodes;
 import app.unichat.ui.login.MissingHere.Item;

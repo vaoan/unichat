@@ -4,8 +4,8 @@ import app.unichat.api.Core;
 import app.unichat.api.CloudSync;
 
 import app.unichat.ui.chats.AccountAlertBar;
-import app.unichat.ui.chats.AccountAlerts;
-import app.unichat.ui.chats.ChatFilter;
+import app.unichat.service.AccountAlerts;
+import app.unichat.service.ChatFilter;
 import app.unichat.ui.chats.ChatListPane;
 import app.unichat.ui.chats.ChatOptions;
 import app.unichat.ui.chats.CommandBar;
@@ -15,7 +15,7 @@ import app.unichat.ui.chats.InfoPane;
 import app.unichat.ui.chats.NewChatPane;
 import app.unichat.ui.chats.Rail;
 import app.unichat.ui.chats.SidePanel;
-import app.unichat.ui.chats.SpaceTree;
+import app.unichat.service.SpaceTree;
 import app.unichat.ui.emoji.EmojiGrid;
 import app.unichat.ui.emoji.FavoritesPane;
 import app.unichat.ui.emoji.GifGrid;
@@ -154,7 +154,7 @@ public final class MainView extends StackPane {
         getStyleClass().add("main-root");
 
         folderDialogs = new FolderDialogs(this.svc, this::showOverlay, this::hideOverlay);
-        listPane = new ChatListPane(this.svc, this::openChat, folderDialogs);
+        listPane = new ChatListPane(this.svc, place, this::openChat, folderDialogs);
         listPane.setOnNewChat(this::showNewChat);
         updateBar = new UpdateBar(Core.updates(), openLink);
         listPane.setFooter(updateBar);

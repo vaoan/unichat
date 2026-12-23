@@ -1,5 +1,6 @@
 package app.unichat.ui.chats;
 
+import app.unichat.service.AccountAlerts;
 import app.unichat.ui.NetworkIcons;
 import app.unichat.model.Network;
 import app.unichat.support.I18n;

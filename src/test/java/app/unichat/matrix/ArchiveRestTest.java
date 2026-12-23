@@ -610,8 +610,9 @@ class ArchiveRestTest {
         rest.update().get();
         server.filterGate = new CountDownLatch(1);
         archive(true, "!open:x");
-        CompletableFuture<Void> round = rest.update();
+        // Counted before the round starts: counted after, a post already asked is in the count and none comes after it.
         int asked = (int) server.log.stream().filter(l -> l.equals("filter asked")).count();
+        CompletableFuture<Void> round = rest.update();
         server.changes.until("the post asked", () -> server.log.stream().filter(l -> l.equals("filter asked")).count() > asked);
         int before = interruptsLeft.get();
         Present.of(loopThread).interrupt();

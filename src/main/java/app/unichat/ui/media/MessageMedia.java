@@ -4,7 +4,7 @@ import app.unichat.api.Transcript;
 
 import app.unichat.api.Core;
 
-import app.unichat.ui.Formats;
+import app.unichat.support.Formats;
 import app.unichat.ui.Icons;
 import app.unichat.ui.emoji.MediaItems;
 import app.unichat.ui.timeline.MessageActions;

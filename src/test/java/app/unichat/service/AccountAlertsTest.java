@@ -1,4 +1,4 @@
-package app.unichat.ui.chats;
+package app.unichat.service;
 
 import app.unichat.model.Account;
 import app.unichat.model.AccountStatus;

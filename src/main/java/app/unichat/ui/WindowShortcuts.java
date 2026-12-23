@@ -1,7 +1,7 @@
 package app.unichat.ui;
 
 import app.unichat.api.Core;
-import app.unichat.ui.chats.ChatFilter;
+import app.unichat.service.ChatFilter;
 import app.unichat.ui.chats.ChatListPane;
 import app.unichat.ui.chats.Rail;
 import app.unichat.ui.chats.SidePanel;

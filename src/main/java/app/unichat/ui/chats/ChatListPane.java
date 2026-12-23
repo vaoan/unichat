@@ -1,9 +1,15 @@
 package app.unichat.ui.chats;
 
+import app.unichat.service.Accounts;
+import app.unichat.service.FolderRows;
+import app.unichat.service.InboxRows;
+import app.unichat.service.ChatFilter;
 import app.unichat.api.Core;
+import app.unichat.api.WindowState;
+import app.unichat.ui.KeptPlace;
 import app.unichat.ui.A11yText;
 import app.unichat.ui.Chips;
-import app.unichat.ui.Formats;
+import app.unichat.support.Formats;
 import app.unichat.ui.Icons;
 import app.unichat.ui.ListRows;
 import app.unichat.ui.Nodes;
@@ -86,9 +92,15 @@ public final class ChatListPane extends VBox {
     private final FolderView folderView;
     /** In folders (the names, one folder, or a server opened from one). */
     private final BooleanProperty inFolders = new SimpleBooleanProperty();
+    /** Where the list is kept: the core's, read when built and told each move. */
+    private final KeptPlace kept;
+    /** The list's place as last told to the core; null until it's put back where the core kept it. */
+    private WindowState.@Nullable Place told;
 
-    public ChatListPane(ChatService svc, Consumer<Chat> onOpen, FolderDialogs folderDialogs) {
+    /** {@code kept}: where the core keeps this window; the list opens where it was and tells it each move. */
+    public ChatListPane(ChatService svc, KeptPlace kept, Consumer<Chat> onOpen, FolderDialogs folderDialogs) {
         this.svc = svc;
+        this.kept = kept;
         this.onOpen = onOpen;
         this.folderDialogs = folderDialogs;
         this.spaces = new Spaces(svc, this::open);
@@ -110,11 +122,49 @@ public final class ChatListPane extends VBox {
             goTo(filter.get().switchTo(null, null));
             list.requestFocus();
         });
+        folderView.setOnMoved(this::tellMoves);
         ChatMenus.onMenuKey(folderView.chatList(), this::rowMenu);
         setVgrow(folderView, Priority.ALWAYS);
         getChildren().addAll(header, searchBox, filterBar, accountRow, favorites, list, channels, folderView);
         filter.addListener((o, a, b) -> refresh());
         refresh();
+        putBack(kept.place());
+    }
+
+    /**
+     * Puts the list where the core kept it ({@code was}): its list, network and search, the folder and the server open
+     * if they're still there; then tells the core whatever didn't come back (a server or folder gone meanwhile).
+     */
+    private void putBack(WindowState.Place was) {
+        if (was.view() == WindowState.View.FOLDERS) {
+            showFolders();
+            String folder = was.folderId();
+            if (folder != null) folderView.openFolder(folder);
+        } else {
+            goTo(ChatFilter.of(was));
+            searchFor(was.search());
+        }
+        String space = was.spaceId();
+        if (space != null && svc.chat(space) != null) openSpace(space);
+        told = was;
+        tellMoves();
+    }
+
+    /** The list's place now: its list (the folders over it), search, network and account, folder and server. */
+    private WindowState.Place listPlace() {
+        ChatFilter f = filter.get();
+        return WindowState.Place.START.withView(foldersOpen() ? WindowState.View.FOLDERS : f.listView()).withSearch(f.query()).withNetwork(f.network(), f.accountId())
+                .withFolder(foldersOpen() ? folderView.openId() : null).withSpace(channels.openId());
+    }
+
+    /** Tells the core where the list moved since it was last told; nothing before it was put back. */
+    private void tellMoves() {
+        WindowState.Place was = told;
+        if (was == null) return;
+        WindowState.Place now = listPlace();
+        if (now.equals(was)) return;
+        told = now;
+        kept.listMoved(was, now);
     }
 
     /** Goes under the list, whether the inbox or a server's channels are showing. */
@@ -289,6 +339,7 @@ public final class ChatListPane extends VBox {
         channels.redraw();
         refreshTitles(f);
         refreshFavorites(f, all);
+        tellMoves();
     }
 
     /** The title, the account row, and what an empty list says, for {@code f}. */
@@ -559,15 +610,17 @@ public final class ChatListPane extends VBox {
         return channels.isOpen();
     }
 
-    /** Shows the list of folders. A network filter would leave out part of what a folder's servers count, so it goes. */
+    /**
+     * Shows the list of folders, over an unfiltered inbox as the core keeps it ({@link ChatFilter#of}): a network filter
+     * would leave out part of what a folder's servers count, so it goes.
+     */
     public void showFolders() {
         channels.close();
         search.clear();
         folderView.reset();
         inFolders.set(true);
-        ChatFilter all = filter.get().switchTo(null, null);
-        if (all.equals(filter.get())) refresh();
-        else filter.set(all);
+        if (filter.get().equals(ChatFilter.DEFAULT)) refresh();
+        else filter.set(ChatFilter.DEFAULT);
         folderView.focus();
     }
 

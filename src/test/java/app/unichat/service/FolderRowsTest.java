@@ -1,6 +1,5 @@
-package app.unichat.ui.chats;
+package app.unichat.service;
 
-import app.unichat.service.Folder;
 import app.unichat.model.Chat;
 import app.unichat.model.Network;
 import org.junit.jupiter.api.Test;

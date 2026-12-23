@@ -1,5 +1,6 @@
 package app.unichat.ui.chats;
 
+import app.unichat.service.ChatFilter;
 import app.unichat.ui.FxWait;
 import app.unichat.ui.MainView;
 import app.unichat.ui.Theme;

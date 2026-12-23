@@ -7,7 +7,7 @@ import app.unichat.model.Network;
 import app.unichat.service.BridgeAccess;
 import app.unichat.service.ChatService;
 import app.unichat.service.SignInOutcome;
-import app.unichat.ui.chats.Accounts;
+import app.unichat.service.Accounts;
 import org.jspecify.annotations.Nullable;
 
 import java.time.Instant;

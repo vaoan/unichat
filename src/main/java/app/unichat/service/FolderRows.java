@@ -1,6 +1,5 @@
-package app.unichat.ui.chats;
+package app.unichat.service;
 
-import app.unichat.service.Folder;
 import app.unichat.model.Chat;
 import app.unichat.model.Network;
 import org.jspecify.annotations.Nullable;
@@ -14,19 +13,19 @@ import java.util.Map;
 import java.util.Set;
 
 /** What a folder shows: everything the person put in it that exists here. Pure (no JavaFX). */
-final class FolderRows {
+public final class FolderRows {
     private FolderRows() {}
 
     /**
      * The chats of one refresh with their servers' channels, shared by every folder: a tree covers every server of a
      * network, so it's built once and only if a folder holds one of its servers.
      */
-    static final class Servers {
+    public static final class Servers {
         private final List<Chat> all;
         private final Map<Network, List<SpaceTree.Node>> trees = new EnumMap<>(Network.class);
         private final Map<String, InboxRows.Rows> channels = new HashMap<>();
 
-        Servers(List<Chat> all) { this.all = all; }
+        public Servers(List<Chat> all) { this.all = all; }
 
         InboxRows.Rows channels(Chat server) {
             return channels.computeIfAbsent(server.id(), id -> InboxRows.channels(tree(server.network()), server));
@@ -40,14 +39,14 @@ final class FolderRows {
     }
 
     /** Bridge bots, the personal space and invitations (no lasting identity yet) don't go in folders. */
-    static boolean canHold(Chat c) {
+    public static boolean canHold(Chat c) {
         return c.prefKey() != null && !c.bridgeBot() && !c.personalSpace() && !c.invite();
     }
 
-    static List<Chat> chatsIn(Folder folder, List<Chat> all) { return chatsIn(folder, new Servers(all)); }
+    public static List<Chat> chatsIn(Folder folder, List<Chat> all) { return chatsIn(folder, new Servers(all)); }
 
     /** Archived chats stay: if it's in a folder, the person wants it there. Same order as the inbox. */
-    static List<Chat> chatsIn(Folder folder, Servers servers) {
+    public static List<Chat> chatsIn(Folder folder, Servers servers) {
         Set<String> keys = new HashSet<>(folder.chatKeys());
         Map<String, Instant> activity = new HashMap<>();
         List<Chat> in = servers.all.stream().filter(c -> canHold(c) && keys.contains(c.prefKey())).toList();
@@ -59,7 +58,7 @@ final class FolderRows {
     }
 
     /** The chat in it with the most recent activity, for the folder's row (its time and last message); null if empty. */
-    static @Nullable Chat latest(List<Chat> in) {
+    public static @Nullable Chat latest(List<Chat> in) {
         Chat best = null;
         for (Chat c : in) {
             if (c.lastActivity() == null) continue;
@@ -68,10 +67,10 @@ final class FolderRows {
         return best != null ? best : in.isEmpty() ? null : in.get(0);
     }
 
-    static long unread(Folder folder, List<Chat> all) { return unread(folder, new Servers(all)); }
+    public static long unread(Folder folder, List<Chat> all) { return unread(folder, new Servers(all)); }
 
     /** Chats with something unread, as the inbox counts them. A channel reached twice (alone and through its server) counts once. */
-    static long unread(Folder folder, Servers servers) {
+    public static long unread(Folder folder, Servers servers) {
         Set<String> unread = new HashSet<>();
         for (Chat c : chatsIn(folder, servers)) {
             if (ChatFilter.inboxUnread(c)) unread.add(c.id());

@@ -10,7 +10,7 @@ import app.unichat.service.BridgeDemo;
 import app.unichat.service.SignInOutcome;
 import app.unichat.settings.Settings;
 import app.unichat.support.I18n;
-import app.unichat.ui.Formats;
+import app.unichat.support.Formats;
 import app.unichat.ui.FxWait;
 import app.unichat.ui.Theme;
 import app.unichat.ui.login.MissingHere.Item;

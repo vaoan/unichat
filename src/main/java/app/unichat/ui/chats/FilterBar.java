@@ -1,5 +1,6 @@
 package app.unichat.ui.chats;
 
+import app.unichat.service.ChatFilter;
 import app.unichat.support.I18n;
 import app.unichat.ui.Icons;
 import javafx.beans.property.ObjectProperty;

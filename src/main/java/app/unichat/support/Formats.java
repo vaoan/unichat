@@ -1,6 +1,5 @@
-package app.unichat.ui;
+package app.unichat.support;
 
-import app.unichat.support.I18n;
 import org.jspecify.annotations.Nullable;
 
 import java.time.Duration;
@@ -12,9 +11,19 @@ import java.time.format.DateTimeFormatter;
 import java.time.format.TextStyle;
 import java.util.Locale;
 
-/** Date/size formatting used across the UI, in the chosen language. Pure functions, unit-tested. */
+/** Date/size formatting used across every window, in the chosen language. Pure functions, unit-tested. */
 public final class Formats {
     private Formats() {}
+
+    /** The colours a picture without one takes: one per name or id, the same in every window. */
+    private static final String[] COLORS = {
+            "#E5484D", "#F76B15", "#FFB224", "#46A758", "#12A594", "#0090FF", "#3E63DD", "#8E4EC6", "#D6409F", "#978365"
+    };
+
+    /** The colour of {@code seed}'s initials (a chat's id, an account's, a folder's name): always the same for it. */
+    public static String color(String seed) {
+        return COLORS[Math.floorMod(seed.hashCode(), COLORS.length)];
+    }
 
     private static final DateTimeFormatter TIME = DateTimeFormatter.ofPattern("HH:mm", Locale.ROOT);
     private static final DateTimeFormatter SHORT_DATE = DateTimeFormatter.ofPattern("d/M/yy", Locale.ROOT);
@@ -57,7 +66,7 @@ public final class Formats {
 
     /** A count on a badge. */
     public static String badge(long count) {
-        return app.unichat.support.Counts.badge(count);
+        return Counts.badge(count);
     }
 
     /** "1:05", or "1:02:05" past an hour: where a video or an audio is. */
@@ -68,7 +77,7 @@ public final class Formats {
     }
 
     public static String fileSize(long bytes) {
-        return app.unichat.support.Sizes.text(bytes);
+        return Sizes.text(bytes);
     }
 
     /** Up to two initials for avatars: "Ana María" -> "AM", "#development" -> "D", "" -> "?". */

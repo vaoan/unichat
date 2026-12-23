@@ -1,8 +1,9 @@
 package app.unichat.ui.chats;
 
+import app.unichat.service.Accounts;
 import app.unichat.api.Core;
 import app.unichat.ui.A11yText;
-import app.unichat.ui.Formats;
+import app.unichat.support.Formats;
 import app.unichat.ui.Icons;
 import app.unichat.ui.ListRows;
 import app.unichat.ui.Nodes;
@@ -140,7 +141,7 @@ final class ChatRowCell extends ListCell<Chat> implements ListRows.Redrawable {
             accountDrawn = true;
             shownAccount = account;
             accountTag.setText(account == null ? "" : Formats.accountShort(account));
-            accountTag.setStyle(account == null ? "" : "-fx-background-color: " + Avatar.colorFor(account) + ";");
+            accountTag.setStyle(account == null ? "" : "-fx-background-color: " + Formats.color(account) + ";");
             accountTag.setTooltip(account == null ? null : new javafx.scene.control.Tooltip(I18n.t("chatRow.account", account)));
             Nodes.show(accountTag, account != null);
         }

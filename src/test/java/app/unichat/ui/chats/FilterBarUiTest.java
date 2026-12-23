@@ -1,5 +1,6 @@
 package app.unichat.ui.chats;
 
+import app.unichat.service.ChatFilter;
 import app.unichat.service.MockChatService;
 import app.unichat.support.I18n;
 import app.unichat.ui.FxWait;
@@ -222,7 +223,7 @@ class FilterBarUiTest {
         toolkit();
         ChatListPane pane = FxWait.fx(() -> {
             Icons.SCALE.set(scale);
-            ChatListPane p = new ChatListPane(svc, c -> { }, new FolderDialogs(svc, n -> { }, () -> { }));
+            ChatListPane p = new ChatListPane(svc, app.unichat.ui.KeptPlace.alone(), c -> { }, new FolderDialogs(svc, n -> { }, () -> { }));
             Scene scene = new Scene(p, width, 700);
             scene.getStylesheets().add(FilterBarUiTest.class.getResource("/app/unichat/css/app.css").toExternalForm());
             if (!look.isEmpty()) p.getStyleClass().add(look);

@@ -1,4 +1,4 @@
-package app.unichat.ui.chats;
+package app.unichat.service;
 
 import app.unichat.model.Account;
 import app.unichat.model.AccountStatus;
@@ -54,7 +54,7 @@ public final class AccountAlerts {
     }
 
     /** One short line for everything that's fixing itself: its size mustn't grow with the number of networks. */
-    static String recoveringLine(List<Alert> recovering) {
+    public static String recoveringLine(List<Alert> recovering) {
         return line(recovering, "alerts.reconnecting");
     }
 
@@ -70,7 +70,7 @@ public final class AccountAlerts {
      */
     public static @Nullable String storageLine(boolean serverStopped, boolean low, long free, boolean failing) {
         if (serverStopped) return app.unichat.support.Storage.serverStoppedText(free);
-        if (low) return I18n.t("main.diskLow", free <= 0 ? "0 B" : app.unichat.ui.Formats.fileSize(free));
+        if (low) return I18n.t("main.diskLow", free <= 0 ? "0 B" : app.unichat.support.Formats.fileSize(free));
         return failing ? I18n.t("main.diskFailing") : null;
     }
 

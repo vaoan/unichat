@@ -248,10 +248,13 @@ window.onNotice
 window.onQuit
 window.onTitle
 window.open
+window.openFolder
+window.openSpace
 window.place
 window.scrolled
 window.scrolledTo
 window.search
 window.setDraft
 window.show
+window.showNetwork
 window.shown

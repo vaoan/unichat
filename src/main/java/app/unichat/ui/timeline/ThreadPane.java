@@ -6,7 +6,7 @@ import app.unichat.api.FixMode;
 import app.unichat.api.Core;
 
 import app.unichat.ui.Clipboards;
-import app.unichat.ui.Formats;
+import app.unichat.support.Formats;
 import app.unichat.ui.FxCoalescer;
 import app.unichat.ui.Icons;
 import app.unichat.ui.Nodes;

@@ -1,5 +1,6 @@
 package app.unichat.ui;
 
+import app.unichat.support.Formats;
 import app.unichat.model.Chat;
 import app.unichat.model.Message;
 import app.unichat.model.MessageStatus;
