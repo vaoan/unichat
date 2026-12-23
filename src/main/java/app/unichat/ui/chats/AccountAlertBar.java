@@ -1,9 +1,8 @@
 package app.unichat.ui.chats;
 
-import app.unichat.service.AccountAlerts;
+import app.unichat.api.Bars;
 import app.unichat.ui.NetworkIcons;
 import app.unichat.model.Network;
-import app.unichat.support.I18n;
 import javafx.geometry.Pos;
 import javafx.scene.AccessibleAttribute;
 import javafx.scene.AccessibleRole;
@@ -20,16 +19,15 @@ import java.util.stream.Collectors;
 
 /**
  * The accounts that aren't working, at the foot of the chat list so the chats above don't jump when a bridge flickers.
- * What needs the person gets a row and a button; what fixes itself shares one quiet line.
+ * It draws the core's lines ({@link Bars#alerts}): one that needs the person gets its button, one that fixes itself none.
  */
 public final class AccountAlertBar extends VBox {
-    private static final int MAX_ICONS = 3;
+    private final Consumer<Network> fix;
+    private List<Bars.AccountAlert> shown = List.of();
 
-    private final Consumer<Network> relink;
-    private List<AccountAlerts.Alert> shown = List.of();
-
-    public AccountAlertBar(Consumer<Network> relink) {
-        this.relink = relink;
+    /** {@code fix}: the person pressed an alert's button. */
+    public AccountAlertBar(Consumer<Network> fix) {
+        this.fix = fix;
         getStyleClass().add("account-alerts");
         setAccessibleRole(AccessibleRole.TEXT);
         setMinHeight(USE_PREF_SIZE);
@@ -38,47 +36,33 @@ public final class AccountAlertBar extends VBox {
     }
 
     /** Rebuilds the bar; screen readers hear it when it changes. */
-    public void show(List<AccountAlerts.Alert> alerts) {
+    public void show(List<Bars.AccountAlert> alerts) {
         if (alerts.equals(shown)) return;
         shown = alerts;
         getChildren().clear();
-        alerts.stream().filter(AccountAlerts.Alert::relink).forEach(a -> getChildren().add(relinkRow(a)));
-        List<AccountAlerts.Alert> recovering = alerts.stream().filter(a -> !a.relink()).toList();
-        if (!recovering.isEmpty()) getChildren().add(recoveringRow(recovering));
+        alerts.forEach(a -> getChildren().add(row(a)));
         setVisible(!alerts.isEmpty());
         setManaged(!alerts.isEmpty());
-        String spoken = alerts.stream().map(AccountAlerts.Alert::text).collect(Collectors.joining(" "));
+        String spoken = alerts.stream().map(Bars.AccountAlert::detail).collect(Collectors.joining(" "));
         setAccessibleText(spoken.isEmpty() ? null : spoken);
         if (!spoken.isEmpty()) notifyAccessibleAttributeChanged(AccessibleAttribute.TEXT);
     }
 
-    private HBox relinkRow(AccountAlerts.Alert a) {
-        Label text = line(I18n.t("alerts.sessionClosed", a.who()), a.text());
-        Button fix = new Button(I18n.t("alerts.link"));
-        fix.getStyleClass().add("alert-action");
-        fix.setMinWidth(USE_PREF_SIZE);
-        fix.setAccessibleText(I18n.t("alerts.relinkA11y", a.network().displayName()));
-        fix.setOnAction(e -> relink.accept(a.network()));
-        return row("relink", NetworkIcons.tile(a.network(), 16, "alert-network"), text, fix);
-    }
-
-    private HBox recoveringRow(List<AccountAlerts.Alert> recovering) {
-        HBox icons = new HBox(2);
-        icons.setMinWidth(USE_PREF_SIZE);
-        recovering.stream().limit(MAX_ICONS).forEach(a -> icons.getChildren().add(NetworkIcons.tile(a.network(), 14, "alert-network")));
-        String details = recovering.stream().map(AccountAlerts.Alert::text).collect(Collectors.joining("\n"));
-        return row("recovering", icons, line(AccountAlerts.recoveringLine(recovering), details));
-    }
-
-    private static Label line(String text, String details) {
-        Label l = new Label(text);
-        l.setWrapText(true);
-        l.setMinWidth(0);
-        l.setMinHeight(USE_PREF_SIZE);
-        l.setMaxWidth(Double.MAX_VALUE);
-        l.setTooltip(new Tooltip(details));
-        HBox.setHgrow(l, Priority.ALWAYS);
-        return l;
+    private HBox row(Bars.AccountAlert a) {
+        Label text = new Label(a.line());
+        text.setWrapText(true);
+        text.setMinWidth(0);
+        text.setMinHeight(USE_PREF_SIZE);
+        text.setMaxWidth(Double.MAX_VALUE);
+        text.setTooltip(new Tooltip(a.detail()));
+        HBox.setHgrow(text, Priority.ALWAYS);
+        if (a.fix().isEmpty()) return row("recovering", NetworkIcons.tile(a.network(), 14, "alert-network"), text);
+        Button button = new Button(a.fix());
+        button.getStyleClass().add("alert-action");
+        button.setMinWidth(USE_PREF_SIZE);
+        button.setAccessibleText(a.fixA11y());
+        button.setOnAction(e -> fix.accept(a.network()));
+        return row("relink", NetworkIcons.tile(a.network(), 16, "alert-network"), text, button);
     }
 
     private static HBox row(String kind, javafx.scene.Node... nodes) {

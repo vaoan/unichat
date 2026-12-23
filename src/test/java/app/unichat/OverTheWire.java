@@ -15,12 +15,12 @@ import java.io.UncheckedIOException;
 import java.lang.reflect.Proxy;
 import java.util.List;
 import java.util.concurrent.CopyOnWriteArrayList;
-import java.util.function.UnaryOperator;
 
 /**
  * With {@code -Pover-the-wire} ({@code unichat.overTheWire}): the window a test builds speaks to the core through the
  * protocol, as one in another process would. The service it's given is served on the loopback address
- * ({@link CoreRoles#full}) and the window holds a {@link WireClient}'s proxy of it, and of each of the core's roles.
+ * ({@link CoreRoles#full}) and the window holds a {@link WireClient}'s proxy of it, and of each of the core's roles;
+ * each window's own roles ({@code WindowSide.roles}) come through a link named after that window.
  * Without the flag it does nothing.
  */
 public final class OverTheWire implements BeforeEachCallback, AfterEachCallback {
@@ -30,6 +30,8 @@ public final class OverTheWire implements BeforeEachCallback, AfterEachCallback 
     private record Held(ChatService real, ChatService remote, WireServer server, WireClient client) {}
 
     private static final List<Held> HELD = new CopyOnWriteArrayList<>();
+    /** Each window's own link to the core, named after it, as a window in another process speaks for itself. */
+    private static final List<WireClient> WINDOWS = new CopyOnWriteArrayList<>();
 
     @Override
     public void beforeEach(ExtensionContext context) {
@@ -38,17 +40,35 @@ public final class OverTheWire implements BeforeEachCallback, AfterEachCallback 
 
     /** From here to the test's end, the windows it builds speak to the core through the protocol, flag or not. */
     public static void on() {
-        WindowSide.use(OverTheWire::through);
+        WindowSide.use(OverTheWire::through, OverTheWire::roles);
     }
 
     @Override
     public void afterEach(ExtensionContext context) {
-        WindowSide.use(UnaryOperator.identity());
+        WindowSide.inProcess();
+        WINDOWS.forEach(WireClient::close);
+        WINDOWS.clear();
         for (Held h : HELD) {
             h.client().close();
             h.server().close();
         }
         HELD.clear();
+    }
+
+    /** Window {@code window}'s roles in the core serving {@code svc}, through a link of its own named after it. */
+    private static synchronized app.unichat.api.WindowRoles roles(ChatService svc, String window) {
+        ChatService remote = through(svc);
+        for (Held h : HELD) {
+            if (h.remote() != remote) continue;
+            try {
+                WireClient client = WireClient.connect(h.server().address(), h.server().token(), window);
+                WINDOWS.add(client);
+                return RemoteCore.windowRoles(client);
+            } catch (IOException e) {
+                throw new UncheckedIOException(e);
+            }
+        }
+        throw new IllegalStateException("no core serves " + svc);
     }
 
     private static synchronized ChatService through(ChatService svc) {

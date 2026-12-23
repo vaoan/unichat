@@ -3,8 +3,6 @@ package app.unichat.ui;
 import app.unichat.api.Core;
 import app.unichat.api.CloudSync;
 
-import app.unichat.ui.chats.AccountAlertBar;
-import app.unichat.service.AccountAlerts;
 import app.unichat.service.ChatFilter;
 import app.unichat.ui.chats.ChatListPane;
 import app.unichat.ui.chats.ChatOptions;
@@ -35,7 +33,6 @@ import app.unichat.ui.timeline.Composer;
 import app.unichat.ui.timeline.ThreadPane;
 import app.unichat.ui.timeline.UploadBar;
 import app.unichat.model.Chat;
-import app.unichat.model.ConnectionState;
 import app.unichat.model.MediaLibrary;
 import app.unichat.model.Network;
 import app.unichat.service.ChatService;
@@ -77,13 +74,8 @@ public final class MainView extends StackPane {
     private Runnable protectPhoto = () -> { };
     private Consumer<Chat> chatOptions = c -> { };
     private final Label toast = new Label();
-    private final Label connection = new Label();
-    private ConnectionState state = ConnectionState.CONNECTING;
-    /** What the top bar says once the server is connected, while networks reconnect (null: nothing). */
-    private @Nullable String syncingNetworks;
-    private final AccountAlertBar accountAlerts = new AccountAlertBar(this::addAccount);
-    /** A newer Unichat, above the account alerts. */
-    private final UpdateBar updateBar;
+    /** What this window's core says around the list: the banner, the account alerts, a newer Unichat, the toasts. */
+    private final BarsView barsView;
     private final Runnable onLogout;
     /** The one audio playing, whichever chat is open. */
     private final AudioPlayback audio;
@@ -128,23 +120,30 @@ public final class MainView extends StackPane {
             Platform.runLater(() -> {
                 AccountsPane accounts = SettingsWindow.accountsPage();
                 if (accounts != null) accounts.refresh();
-                if (stage.isShowing()) showAccountAlerts();
                 stickers.rebuildOnce(svc.accounts());
             });
         }
-        @Override public void connectionChanged(ConnectionState s) { Platform.runLater(() -> showConnection(s)); }
         // A message's notice, a reminder and the unread count are the core's (service/Notices): they go on with no window.
     };
 
-    /** A window whose place is kept nowhere but in memory, its own (tests: none shares or leaves a place). */
+    /**
+     * A window of its own (tests): its place kept nowhere but in memory (none shares or leaves a place), and its bars the
+     * core's under an id no other view has.
+     */
     public MainView(ChatService given, Stage stage, Runnable onLogout, Consumer<String> openLink) {
-        this(given, stage, app.unichat.service.WindowStates.inMemory().of("test"), onLogout, openLink);
+        this(given, stage, testRoles(given), onLogout, openLink);
     }
 
-    /** {@code kept}: this window's place in the core, where it opens and what it tells as the person moves. */
-    public MainView(ChatService given, Stage stage, app.unichat.api.WindowState kept, Runnable onLogout, Consumer<String> openLink) {
+    private static app.unichat.api.WindowRoles testRoles(ChatService given) {
+        String window = "test-" + java.util.UUID.randomUUID();
+        return new app.unichat.api.WindowRoles(app.unichat.service.WindowStates.inMemory().of(window),
+                app.unichat.service.WindowSide.roles(given, window).bars());
+    }
+
+    /** {@code roles}: this window's in the core: its place, where it opens and what it tells as the person moves, and its bars. */
+    public MainView(ChatService given, Stage stage, app.unichat.api.WindowRoles roles, Runnable onLogout, Consumer<String> openLink) {
         this.svc = app.unichat.service.WindowSide.of(given); // the core, as this window speaks to it
-        this.place = new KeptPlace(kept);
+        this.place = new KeptPlace(roles.place());
         this.stage = stage;
         this.audio = new AudioPlayback(this.svc, this::toast);
         this.onLogout = () -> {
@@ -156,9 +155,9 @@ public final class MainView extends StackPane {
         folderDialogs = new FolderDialogs(this.svc, this::showOverlay, this::hideOverlay);
         listPane = new ChatListPane(this.svc, place, this::openChat, folderDialogs);
         listPane.setOnNewChat(this::showNewChat);
-        updateBar = new UpdateBar(Core.updates(), openLink);
-        listPane.setFooter(updateBar);
-        listPane.setFooter(accountAlerts);
+        barsView = new BarsView(roles.bars(), stage, this::addAccount, openLink, this::showToast);
+        listPane.setFooter(barsView.update());
+        listPane.setFooter(barsView.alerts());
         listPane.setToast(this::toast);
         thread = new ThreadPane(this.svc, openLink, this::toggleInfo, this::toast, audio, folderDialogs, library, place);
         info = new InfoPane(this.svc, this::toggleInfo, this::toast);
@@ -196,10 +195,6 @@ public final class MainView extends StackPane {
         listPane.setPrefWidth(340);
         split.getStyleClass().add("main-split");
 
-        connection.getStyleClass().add("connection-banner");
-        connection.setMaxWidth(Double.MAX_VALUE);
-        Nodes.show(connection, false);
-
         BorderPane main = new BorderPane(split);
         main.setLeft(rail);
         java.nio.file.Path pendingUploads = Core.preferences().dir().resolve(this.svc.demo() ? "uploads-demo.json" : "uploads.json"); // on disk (this computer's paths, so it stays here like session.properties): a batch survives a restart
@@ -207,7 +202,7 @@ public final class MainView extends StackPane {
         exploring = new ExploreBar(app.unichat.service.Savings.of(this.svc), this.svc, this::openChatId);
         resting = app.unichat.ui.chats.RestBar.of(this.svc, listPane);
         olderChats = app.unichat.ui.chats.OlderChatsBar.of(this.svc);
-        main.setTop(new javafx.scene.layout.VBox(connection, new AudioBar(audio, c -> openChat(c, true)), uploads, forwards, exploring,
+        main.setTop(new javafx.scene.layout.VBox(barsView.banner(), new AudioBar(audio, c -> openChat(c, true)), uploads, forwards, exploring,
                 resting, new CloakBar(Core.protection()), olderChats));
 
         overlay.getStyleClass().add("overlay");
@@ -232,13 +227,7 @@ public final class MainView extends StackPane {
         stage.focusedProperty().addListener(onFocused);
 
         this.svc.addListener(listener);
-        app.unichat.support.Storage.SHARED.addListener(onStorage);
-        showConnection(this.svc.connectionState());
-        showAccountAlerts();
         refreshAll();
-        String warning = this.svc.preferencesWarning();
-        if (warning != null) toast(warning);
-        this.svc.onSaveFailure(text -> Platform.runLater(() -> toast(text)));
         place.restore(this, id -> this.svc.chat(id) != null, stage.focusedProperty());
     }
 
@@ -270,17 +259,11 @@ public final class MainView extends StackPane {
         exploring.dispose();
         resting.dispose();
         olderChats.dispose();
-        updateBar.dispose();
+        barsView.dispose();
         svc.removeListener(listener);
-        app.unichat.support.Storage.SHARED.removeListener(onStorage);
-        svc.onSaveFailure(null);
         keptStop.run();
         place.leave(); // after the thread's: where it was read is told, and the next view reads it
     }
-
-    /** The disk ran low or had room again, or a process of the server couldn't write: told on another thread. */
-    @SuppressWarnings("UnnecessaryLambda") // one instance: removeListener takes away what addListener added
-    private final Runnable onStorage = () -> Platform.runLater(() -> showConnection(state));
 
     // ------------------------------------------------------------------ updates (coalesced)
 
@@ -338,8 +321,8 @@ public final class MainView extends StackPane {
         if (staleWhileHidden) {
             staleWhileHidden = false;
             refreshAll();
-            showAccountAlerts();
         }
+        barsView.catchUp();
         if (threadStale) {
             threadStale = false;
             thread.rebuild(false);
@@ -376,37 +359,6 @@ public final class MainView extends StackPane {
                 if (infoVisible) panel.refresh();
             }
         }
-    }
-
-    private void showAccountAlerts() {
-        java.util.Set<Network> inUse = java.util.EnumSet.noneOf(Network.class);
-        for (Chat c : svc.chats()) if (!c.bridgeBot() && !c.space()) inUse.add(c.network());
-        List<AccountAlerts.Alert> alerts = AccountAlerts.of(svc.accounts(), inUse);
-        // Reconnecting is "Sincronizando…" at the top, with the connection; the foot keeps what needs a hand.
-        accountAlerts.show(alerts.stream().filter(a -> !a.syncing()).toList());
-        syncingNetworks = AccountAlerts.syncingLine(alerts);
-        showConnection(state);
-    }
-
-    /** Chats are up to date only when both the server and every network are: until then the top bar says what's behind. */
-    private void showConnection(ConnectionState s) {
-        state = s;
-        app.unichat.support.Storage disk = app.unichat.support.Storage.SHARED;
-        // A full disk first: with it nothing new arrives while the server and bridges still answer, so nothing else says so.
-        String storage = s == ConnectionState.LOGGED_OUT ? null : AccountAlerts.storageLine(disk.serverStopped(), disk.low(), disk.free(),
-                !disk.failing().isEmpty());
-        String text = storage != null ? storage : s == ConnectionState.ONLINE ? syncingNetworks : switch (s) {
-            case CONNECTING -> I18n.t("main.connecting");
-            case SYNCING -> I18n.t("main.syncing");
-            case OFFLINE -> I18n.t("main.offline");
-            case LOGGED_OUT -> I18n.t("main.loggedOut");
-            case ONLINE -> null;
-        };
-        connection.setText(text);
-        connection.getStyleClass().removeAll("error");
-        if (storage != null || s == ConnectionState.OFFLINE || s == ConnectionState.LOGGED_OUT) connection.getStyleClass().add("error");
-        Nodes.show(connection, text != null);
-        // A session ended elsewhere is signed out by the core (service/Notices), and every window follows: once.
     }
 
     // ------------------------------------------------------------------ navigation
@@ -641,15 +593,22 @@ public final class MainView extends StackPane {
         protectPhoto.run();
     }
 
+    /** A line this window says itself, for as long as the core's toasts last. */
     public void toast(String text) {
+        showToast(app.unichat.service.Toasts.of(text));
+    }
+
+    /** {@code t} above the message box, for the time it gives. */
+    private void showToast(app.unichat.api.Bars.Toast t) {
         placeToast();
-        toast.setText(text);
-        toast.setAccessibleText(text);
+        toast.setText(t.text());
+        toast.setAccessibleText(t.text());
         toast.setVisible(true);
         toast.setOpacity(1);
         FadeTransition out = new FadeTransition(Duration.millis(Theme.reduceMotion() ? 1 : 400), toast);
         out.setToValue(0);
-        SequentialTransition seq = new SequentialTransition(new PauseTransition(Duration.seconds(Theme.reduceMotion() ? 5 : 3)), out);
+        SequentialTransition seq = new SequentialTransition(
+                new PauseTransition(Duration.millis((double) (Theme.reduceMotion() ? t.reducedMotionMillis() : t.millis()))), out);
         seq.setOnFinished(e -> toast.setVisible(false));
         seq.play();
     }

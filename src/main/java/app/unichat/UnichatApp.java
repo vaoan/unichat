@@ -242,9 +242,9 @@ public final class UnichatApp extends Application {
 
     /** A new view of the chats, where the core keeps this window's place (the chat open, its scroll, the list). FX thread. */
     private MainView putView(ChatService svc, @Nullable CloudSync cloud) {
-        app.unichat.api.WindowState kept = remote != null ? remote.window()
-                : app.unichat.service.WindowStates.shared().of(app.unichat.service.JavaWindowOpener.ID);
-        MainView v = new MainView(svc, stage, kept, this::logout, Browser::open);
+        app.unichat.api.WindowRoles roles = remote != null ? remote.windowRoles()
+                : app.unichat.service.WindowViews.of(svc).roles(app.unichat.service.JavaWindowOpener.ID);
+        MainView v = new MainView(svc, stage, roles, this::logout, Browser::open);
         v.useCloud(cloud);
         if (cloud != null) v.cloudChanged(cloud.status()); // what the cloud is doing now, not at its next change
         view = v;

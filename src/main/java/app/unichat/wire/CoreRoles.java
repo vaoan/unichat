@@ -29,6 +29,8 @@ public final class CoreRoles {
     public static final String WINDOW = "window";
     /** The session as the core runs it: its cloud, what it tells a window, its end. */
     public static final String SESSION = "session";
+    /** What each window shows around its list ({@link app.unichat.api.Bars}): its own, by its id. */
+    public static final String BARS = "bars";
 
     private CoreRoles() {}
 
@@ -64,6 +66,8 @@ public final class CoreRoles {
         roles.put(SAVING, new WireServer.Role(Saving.class, Savings.of(svc)));
         app.unichat.service.WindowStates states = app.unichat.service.WindowStates.shared();
         roles.put(WINDOW, new WireServer.Role(app.unichat.api.WindowState.class, states.of("unnamed"), states::of));
+        app.unichat.service.WindowViews views = app.unichat.service.WindowViews.of(svc);
+        roles.put(BARS, new WireServer.Role(app.unichat.api.Bars.class, views.bars("unnamed"), views::bars));
         for (Method getter : coreGetters()) {
             try {
                 roles.put(getter.getName(), new WireServer.Role(getter.getReturnType(), getter.invoke(null)));

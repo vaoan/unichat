@@ -61,7 +61,7 @@ class WindowLifeUiTest {
             coreQuit.countDown();
         });
         client = core.connect(WINDOW);
-        WindowState kept = client.role(CoreRoles.WINDOW, WindowState.class);
+        app.unichat.api.WindowRoles kept = app.unichat.wire.RemoteCore.windowRoles(client);
         stage = FxWait.fx(() -> {
             Stage s = new Stage();
             s.setOpacity(0);

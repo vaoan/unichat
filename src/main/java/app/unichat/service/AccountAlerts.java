@@ -1,5 +1,6 @@
 package app.unichat.service;
 
+import app.unichat.api.Bars;
 import app.unichat.model.Account;
 import app.unichat.model.AccountStatus;
 import app.unichat.model.Network;
@@ -50,6 +51,29 @@ public final class AccountAlerts {
             }
         }
         out.sort((a, b) -> Boolean.compare(b.relink(), a.relink()));
+        return out;
+    }
+
+    /**
+     * The lines at the list's foot for {@code alerts}, reconnecting left out (the banner says it): one for each account
+     * only a new sign-in fixes, with its button, then one quiet line for all that fix themselves, named after the first.
+     */
+    public static List<Bars.AccountAlert> foot(List<Alert> alerts) {
+        List<Bars.AccountAlert> out = new ArrayList<>();
+        List<Alert> recovering = new ArrayList<>();
+        for (Alert a : alerts) {
+            if (a.syncing()) continue;
+            if (a.relink()) {
+                out.add(new Bars.AccountAlert(a.network(), I18n.t("alerts.sessionClosed", a.who()), a.text(), I18n.t("alerts.link"),
+                        I18n.t("alerts.relinkA11y", a.network().displayName())));
+            } else {
+                recovering.add(a);
+            }
+        }
+        if (!recovering.isEmpty()) {
+            out.add(new Bars.AccountAlert(recovering.getFirst().network(), recoveringLine(recovering),
+                    String.join("\n", recovering.stream().map(Alert::text).toList()), "", ""));
+        }
         return out;
     }
 

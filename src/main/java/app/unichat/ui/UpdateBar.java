@@ -1,11 +1,8 @@
 package app.unichat.ui;
 
-import app.unichat.api.AppUpdates;
-import app.unichat.api.Release;
+import app.unichat.api.Bars;
 
 import app.unichat.ui.chats.AccountAlertBar;
-import app.unichat.support.I18n;
-import javafx.application.Platform;
 import javafx.geometry.Pos;
 import javafx.scene.AccessibleAttribute;
 import javafx.scene.AccessibleRole;
@@ -21,58 +18,50 @@ import java.util.function.Consumer;
 
 /**
  * "Unichat 1.2 is available", at the foot of the chat list like {@link AccountAlertBar}: never over the chats, never
- * a window. "Descargar" opens the release page; the cross hides that version for good (a later one shows again).
+ * a window. It draws the core's line ({@link Bars#update}): "Descargar" opens its page, the cross dismisses it.
  */
 final class UpdateBar extends VBox {
-    private final AppUpdates checker;
+    private final Runnable dismiss;
     private final Consumer<String> openLink;
-    @SuppressWarnings("UnnecessaryLambda") // one instance: removeListener takes away what addListener added
-    private final Consumer<@Nullable Release> listener = r -> Platform.runLater(() -> show(r));
-    private @Nullable Release shown;
+    private Bars.@Nullable UpdateLine shown;
 
-    UpdateBar(AppUpdates checker, Consumer<String> openLink) {
-        this.checker = checker;
+    UpdateBar(Runnable dismiss, Consumer<String> openLink) {
+        this.dismiss = dismiss;
         this.openLink = openLink;
         getStyleClass().add("account-alerts");
         setAccessibleRole(AccessibleRole.TEXT);
         setMinHeight(USE_PREF_SIZE);
         Nodes.show(this, false);
-        checker.addListener(listener);
-        show(checker.pending());
     }
 
-    void dispose() {
-        checker.removeListener(listener);
-    }
-
-    private void show(@Nullable Release r) {
-        if (Objects.equals(r, shown)) return;
-        shown = r;
+    /** Shows {@code u}, or nothing with null. */
+    void show(Bars.@Nullable UpdateLine u) {
+        if (Objects.equals(u, shown)) return;
+        shown = u;
         getChildren().clear();
-        Nodes.show(this, r != null);
-        if (r == null) {
+        Nodes.show(this, u != null);
+        if (u == null) {
             setAccessibleText(null);
             return;
         }
-        String text = I18n.t("update.available", r.shown());
-        Label line = new Label(text);
+        Label line = new Label(u.text());
         line.setWrapText(true);
         line.setMinWidth(0);
         line.setMinHeight(USE_PREF_SIZE);
         line.setMaxWidth(Double.MAX_VALUE);
         HBox.setHgrow(line, Priority.ALWAYS);
-        Button download = new Button(I18n.t("update.download"));
+        Button download = new Button(u.download());
         download.getStyleClass().add("alert-action");
         download.setMinWidth(USE_PREF_SIZE);
-        download.setAccessibleText(I18n.t("update.downloadA11y", r.shown()));
-        download.setOnAction(e -> openLink.accept(r.url()));
-        Button later = Icons.iconButton(Icons.CLOSE, I18n.t("update.dismiss", r.shown()), () -> checker.dismiss(r));
+        download.setAccessibleText(u.downloadA11y());
+        download.setOnAction(e -> openLink.accept(u.address()));
+        Button later = Icons.iconButton(Icons.CLOSE, u.dismiss(), dismiss);
         later.setMinWidth(USE_PREF_SIZE);
         HBox row = new HBox(8, Icons.icon(Icons.DOWNLOAD, 16), line, download, later);
         row.setAlignment(Pos.CENTER_LEFT);
         row.getStyleClass().addAll("account-alert", "update");
         getChildren().add(row);
-        setAccessibleText(text);
+        setAccessibleText(u.text());
         notifyAccessibleAttributeChanged(AccessibleAttribute.TEXT);
     }
 }

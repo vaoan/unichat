@@ -7,13 +7,15 @@ import {
   texts_text, texts_language, welcome_signedIn, welcome_onSignedIn, welcome_onSignedOut, welcome_localAvailable,
   welcome_login, welcome_useLocal, welcome_demo, window_views, window_place, window_onPlace, window_show, window_open,
   window_draft, window_setDraft, window_focus, window_canNotify, window_onNotice, window_onTitle, chat_chats, chat_messages,
-  chat_addListener, chat_sendText, session_logout,
+  chat_addListener, chat_sendText, session_logout, bars_banner, bars_alerts, bars_update, bars_dismissUpdate, bars_fixAlert,
+  bars_onChanged, bars_onToast,
 } from './contract.js';
 import { SignIn } from './views/signin.js';
 import { Rail } from './views/rail.js';
 import { Chats } from './views/chats.js';
 import { Chat } from './views/chat.js';
 import { Composer } from './views/composer.js';
+import { Bars, Toast } from './views/bars.js';
 
 export const html = htm.bind(h);
 
@@ -25,9 +27,11 @@ const KEYS = ['web.title', 'web.views', 'web.chats', 'web.messages', 'web.write'
   'login.password.prompt', 'login.signIn', 'login.useLocal', 'login.localInfo', 'login.orOwnServer', 'login.or',
   'login.tryDemo', 'web.allowNotices'];
 
+const NO_BARS = {banner: null, alerts: [], update: null};
+
 export class App extends Component {
   state = {stage: 'starting', t: {}, lost: false, error: '', busy: false, local: false, progress: '',
-    views: [], place: null, chats: [], messages: [], draft: '', notices: ''};
+    views: [], place: null, chats: [], messages: [], draft: '', notices: '', bars: NO_BARS, toast: null};
 
   async componentDidMount() {
     try {
@@ -56,6 +60,9 @@ export class App extends Component {
     await window_onPlace(listener(p => this.moved(p)));
     await window_onNotice(listener(n => this.notice(n)));
     await window_onTitle(listener(title => { document.title = title; }));
+    await bars_onChanged(listener(() => this.refreshBars().catch(reportError)));
+    await bars_onToast(listener(t => this.toast(t)));
+    await this.refreshBars();
     await this.followNotices();
     await this.followFocus();
     const [views, chats] = await Promise.all([window_views(), chat_chats()]);
@@ -100,9 +107,28 @@ export class App extends Component {
     this.shown.set(n.chatId, shown);
   }
 
+  // The bars as the core says them now; an answer older than the last one asked changes nothing.
+  barsAsked = 0;
+
+  async refreshBars() {
+    const asked = ++this.barsAsked;
+    const [banner, alerts, update] = await Promise.all([bars_banner(), bars_alerts(), bars_update()]);
+    if (asked === this.barsAsked) this.setState({bars: {banner, alerts, update}});
+  }
+
+  // A toast for as long as the core says, the longer time where the person reduced motion.
+  toastTimer = 0;
+
+  toast(t) {
+    const millis = matchMedia('(prefers-reduced-motion: reduce)').matches ? t.reducedMotionMillis : t.millis;
+    clearTimeout(this.toastTimer);
+    this.setState({toast: {text: t.text, millis}});
+    this.toastTimer = setTimeout(() => this.setState({toast: null}), millis);
+  }
+
   async leave() {
     const local = await welcome_localAvailable();
-    this.setState({stage: 'signin', local, busy: false, progress: '', place: null, chats: [], messages: [], draft: ''});
+    this.setState({stage: 'signin', local, busy: false, progress: '', place: null, chats: [], messages: [], draft: '', bars: NO_BARS});
   }
 
   async moved(place) {
@@ -159,9 +185,13 @@ export class App extends Component {
       onClick=${() => Notification.requestPermission()}>${t['web.allowNotices']}</button>`;
     return html`${lost}${allow}<div class="shell">
       <${Rail} t=${t} views=${s.views} place=${s.place} onShow=${v => window_show(v)} onSignOut=${() => this.ask(() => session_logout())}/>
-      <${Chats} t=${t} chats=${s.chats} place=${s.place} onOpen=${id => window_open(id)}/>
+      <div class="list">
+        <${Bars} bars=${s.bars} onDismiss=${() => this.ask(() => bars_dismissUpdate())} onFix=${n => this.ask(() => bars_fixAlert(n))}/>
+        <${Chats} t=${t} chats=${s.chats} place=${s.place} onOpen=${id => window_open(id)}/>
+      </div>
       <main class="chat">
         <${Chat} t=${t} chat=${chat} messages=${s.messages}/>
+        <${Toast} toast=${s.toast}/>
         ${chat && html`<${Composer} t=${t} draft=${s.draft}
           onDraft=${text => { this.setState({draft: text}); this.saveDraft(chat.id, text); }}
           onSend=${text => this.send(chat.id, text)}/>`}

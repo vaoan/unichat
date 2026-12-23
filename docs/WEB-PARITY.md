@@ -15,12 +15,12 @@ What phase 1 already shows beyond these rows: the chats listed in the core's ord
 | Area | Feature | Web test | Phase |
 |---|---|---|---|
 | Window frame, bars, toasts | Three columns: rail, chat list (260 to 480 px), open chat with its side panel. | WebShellUiTest.itListsTheCoresChats | 1 |
-| Window frame, bars, toasts | Connection banner: connecting, syncing, offline, logged out, "Syncing <networks>…", disk low or failing, server | — | 2 |
+| Window frame, bars, toasts | Connection banner: connecting, syncing, offline, logged out, "Syncing <networks>…", disk low or failing, server | WebBarsUiTest.theBannerSaysWhatTheCoreSays | 2 |
 | Window frame, bars, toasts | Task bars, one above the other: | — | 2 |
-| Window frame, bars, toasts | Update bar: download or dismiss (`Core.updates().pending/dismiss`). | — | 2 |
-| Window frame, bars, toasts | Account alerts at the foot of the list (session closed, with a link to fix it; `addAccount`). | — | 2 |
-| Window frame, bars, toasts | Toast above the composer, shown for 3 s (5 s with reduced motion). | — | 2 |
-| Window frame, bars, toasts | Preferences warning (`svc.preferencesWarning`, `onSaveFailure`). | — | 2 |
+| Window frame, bars, toasts | Update bar: download or dismiss (`Core.updates().pending/dismiss`). | WebBarsUiTest.anUpdateCanBeDownloadedOrDismissed | 2 |
+| Window frame, bars, toasts | Account alerts at the foot of the list (session closed, with a link to fix it; `addAccount`). | WebBarsUiTest.aClosedSessionIsSaidAtTheFootWithItsFix | 2 |
+| Window frame, bars, toasts | Toast above the composer, shown for 3 s (5 s with reduced motion). | WebBarsUiTest.aToastShowsForTheTimeTheCoreSays | 2 |
+| Window frame, bars, toasts | Preferences warning (`svc.preferencesWarning`, `onSaveFailure`). | WebBarsUiTest.aPreferencesWarningIsShownAsAToast | 2 |
 | Window frame, bars, toasts | The chat is marked read when the window gets the focus (`markRead`). | — | 2 |
 | Window frame, bars, toasts | A chat opened from a notice before it synced: waits 20 s, then says it is slow. | — | 2 |
 | Window frame, bars, toasts | Sheets: a click outside or Esc closes them. | — | 2 |

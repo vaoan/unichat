@@ -19,6 +19,11 @@ import org.junit.jupiter.api.condition.EnabledIfSystemProperty;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;
+import static app.unichat.web.WebSteps.page;
+import static app.unichat.web.WebSteps.quoted;
+import static app.unichat.web.WebSteps.ready;
+import static app.unichat.web.WebSteps.settled;
+import static app.unichat.web.WebSteps.until;
 
 /**
  * The web window on a core alone, in a Chrome of the test's own: it shows what the core gives it and tells the core
@@ -34,30 +39,6 @@ class WebShellUiTest {
         for (Chat c : svc.chats()) states.of("test").setDraft(c.id(), "");
         states.flush();
         Settings.get().clearSession();
-    }
-
-    /** The page's address with a fresh code, answers checked against the contract. */
-    private static URI page(CoreAlone core) {
-        return URI.create(core.address() + "?check#" + core.oneTimeCode());
-    }
-
-    /** The page opened and drawn, its chats listed. */
-    private static void ready(WebPage p, CoreAlone core) throws java.io.IOException, InterruptedException {
-        p.open(page(core));
-        p.waitFor("document.querySelectorAll('.chats .chat').length > 0");
-    }
-
-    /** Waits until the page has no call on its way to the core. */
-    private static void settled(WebPage p) throws java.io.IOException, InterruptedException {
-        p.waitFor("document.documentElement.dataset.calls === '0'");
-    }
-
-    private static String quoted(String text) { return WebPage.quote(text); }
-
-    /** Waits for {@code condition}, or ends with the error the page shows (a sign-in refused, a call failed). */
-    private static void until(WebPage p, String condition) throws java.io.IOException, InterruptedException {
-        p.waitFor("(() => { const e = document.getElementById('error'); if (e) throw new Error('the page says: ' + e.textContent); return "
-                + condition + "; })()");
     }
 
     /** A message the core gives this window (it can show notices and had the focus last) is shown by the browser. */

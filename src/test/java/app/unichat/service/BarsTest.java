@@ -1,0 +1,150 @@
+package app.unichat.service;
+
+import app.unichat.api.Bars;
+import app.unichat.api.Release;
+import app.unichat.api.WindowState;
+import app.unichat.model.Account;
+import app.unichat.model.AccountStatus;
+import app.unichat.model.Chat;
+import app.unichat.model.ConnectionState;
+import app.unichat.model.Network;
+import app.unichat.support.Formats;
+import app.unichat.support.I18n;
+import app.unichat.support.ManualLater;
+import app.unichat.support.Storage;
+import org.junit.jupiter.api.AfterEach;
+import org.junit.jupiter.api.Test;
+
+import java.time.Clock;
+import java.time.ZoneId;
+import java.util.Arrays;
+import java.util.List;
+import java.util.concurrent.atomic.AtomicInteger;
+
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertNull;
+
+/** The banner, the account alerts and the update line each window shows, as the core words them. */
+class BarsTest {
+    private final ToldService svc = new ToldService();
+    private final Storage disk = new Storage(() -> Long.MAX_VALUE, () -> 0);
+    private final FakeUpdates updates = new FakeUpdates();
+    private final WindowStates states = WindowStates.inMemory();
+
+    private WindowViews views() {
+        return WindowViews.start(svc, states, new ManualLater(), Clock.system(ZoneId.systemDefault()), disk, () -> updates);
+    }
+
+    @AfterEach
+    void stop() {
+        WindowViews.forget(svc);
+        svc.stop();
+    }
+
+    @Test
+    void theBannerSaysTheConnectionAndTheDiskOverIt() {
+        Bars bars = views().bars("w");
+        svc.connection(ConnectionState.CONNECTING, false);
+        assertEquals(new Bars.Banner(I18n.t("main.connecting"), false), bars.banner());
+        svc.connection(ConnectionState.OFFLINE, false);
+        assertEquals(new Bars.Banner(I18n.t("main.offline"), true), bars.banner());
+        svc.connection(ConnectionState.ONLINE, false);
+        assertNull(bars.banner(), "online with nothing behind: no banner");
+        long free = 1L << 20;
+        Storage low = new Storage(() -> free, () -> 0);
+        low.check();
+        WindowViews.forget(svc);
+        Bars onLowDisk = WindowViews.start(svc, states, new ManualLater(), Clock.system(ZoneId.systemDefault()), low, () -> updates).bars("w");
+        assertEquals(new Bars.Banner(I18n.t("main.diskLow", Formats.fileSize(free)), true), onLowDisk.banner());
+        svc.connection(ConnectionState.LOGGED_OUT, false);
+        assertEquals(new Bars.Banner(I18n.t("main.loggedOut"), true), onLowDisk.banner(), "signed out, the disk is no news");
+    }
+
+    @Test
+    void aNetworkReconnectingIsTheBannersAndAClosedSessionTheFoots() {
+        Bars bars = views().bars("w");
+        svc.connection(ConnectionState.ONLINE, false);
+        svc.accounts(new Account("t", Network.TELEGRAM, "Telegram", AccountStatus.CONNECTING, null));
+        assertEquals(new Bars.Banner(I18n.t("main.syncingNetworks.one", "Telegram"), false), bars.banner());
+        assertEquals(List.of(), bars.alerts(), "reconnecting is said on top only");
+
+        Network withChats = svc.chats().stream().filter(c -> !c.bridgeBot() && !c.space()).map(Chat::network).findFirst().orElseThrow();
+        svc.accounts(new Account("a", withChats, "Personal", AccountStatus.NEEDS_LOGIN, null));
+        List<Bars.AccountAlert> alerts = bars.alerts();
+        assertEquals(1, alerts.size(), "one alert: " + alerts);
+        Bars.AccountAlert a = alerts.getFirst();
+        assertEquals(withChats, a.network());
+        assertEquals(I18n.t("alerts.sessionClosed", withChats.displayName()), a.line());
+        assertEquals(I18n.t("alerts.needsLogin", withChats.displayName()), a.detail());
+        assertEquals(I18n.t("alerts.link"), a.fix());
+        assertEquals(I18n.t("alerts.relinkA11y", withChats.displayName()), a.fixA11y());
+        assertNull(bars.banner());
+
+        Network without = Arrays.stream(Network.values())
+                .filter(n -> svc.chats().stream().noneMatch(c -> c.network() == n)).findFirst().orElseThrow();
+        svc.accounts(new Account("b", without, "Personal", AccountStatus.NEEDS_LOGIN, null));
+        assertEquals(List.of(), bars.alerts(), "a network without chats that was never signed in to is no news");
+    }
+
+    @Test
+    void anAccountFixingItselfIsOneQuietLineWithoutAButton() {
+        Bars bars = views().bars("w");
+        svc.accounts(new Account("a", Network.TELEGRAM, "Telegram", AccountStatus.ERROR, null),
+                new Account("b", Network.SIGNAL, "Signal", AccountStatus.ERROR, null));
+        List<Bars.AccountAlert> alerts = bars.alerts();
+        assertEquals(1, alerts.size(), "one line for all that fix themselves: " + alerts);
+        assertEquals(I18n.t("alerts.reconnecting.two", "Telegram", "Signal"), alerts.getFirst().line());
+        assertEquals(I18n.t("alerts.error", "Telegram") + "\n" + I18n.t("alerts.error", "Signal"), alerts.getFirst().detail());
+        assertEquals("", alerts.getFirst().fix(), "nothing for the person to press");
+    }
+
+    @Test
+    void anUpdateIsSaidUntilDismissed() {
+        Bars bars = views().bars("w");
+        Release r = app.unichat.Present.of(updates.pending());
+        assertEquals(new Bars.UpdateLine(I18n.t("update.available", r.shown()), I18n.t("update.download"),
+                I18n.t("update.downloadA11y", r.shown()), I18n.t("update.dismiss", r.shown()), r.url()), bars.update());
+        bars.dismissUpdate();
+        assertEquals(List.of(r), updates.dismissed());
+        assertNull(bars.update());
+        bars.dismissUpdate();
+        assertEquals(List.of(r), updates.dismissed(), "nothing more to dismiss");
+    }
+
+    @Test
+    void fixingAnAlertOpensItsAccountSheet() {
+        Bars bars = views().bars("w");
+        bars.fixAlert(Network.WHATSAPP);
+        assertEquals(new WindowState.Sheet(WindowState.Sheet.Kind.SETTINGS, Network.WHATSAPP, "addAccount"), states.of("w").place().sheet());
+        assertEquals(WindowState.Sheet.NONE, states.of("other").place().sheet(), "only that window's");
+    }
+
+    @Test
+    void eachChangeIsToldToEveryWindow() {
+        WindowViews views = views();
+        AtomicInteger first = new AtomicInteger();
+        AtomicInteger second = new AtomicInteger();
+        views.bars("one").onChanged(first::incrementAndGet);
+        views.bars("two").onChanged(second::incrementAndGet);
+        disk.serverStopped(true);
+        assertEquals(1, first.get(), "the disk");
+        assertEquals(1, second.get());
+        svc.accounts(new Account("t", Network.TELEGRAM, "Telegram", AccountStatus.CONNECTING, null));
+        svc.connection(ConnectionState.OFFLINE, true);
+        updates.dismiss(FakeUpdates.RELEASE);
+        assertEquals(4, first.get(), "the accounts, the connection and the update too");
+        assertEquals(4, second.get());
+    }
+
+    @Test
+    void nobodyListeningLetsTheSessionAndTheDiskGo() {
+        WindowViews views = views();
+        int before = svc.listening();
+        views.bars("one").onChanged(() -> { });
+        views.bars("one").onChanged(null);
+        assertEquals(before, svc.listening(), "the service no longer holds the bars");
+        assertFalse(updates.heard(), "nor the update check");
+        disk.serverStopped(true); // told to nobody, and nothing fails
+    }
+}

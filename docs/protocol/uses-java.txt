@@ -28,6 +28,12 @@ assistant.learn
 assistant.replyPrompt
 assistant.run
 assistant.voiceNotesToHear
+bars.alerts
+bars.banner
+bars.fixAlert
+bars.onChanged
+bars.onToast
+bars.update
 browserSignIn.chromeFor
 browserSignIn.findSessions
 browserSignIn.fromCookieTxt
@@ -42,7 +48,6 @@ chat.bridgeAccess
 chat.cancelLogin
 chat.chat
 chat.chats
-chat.connectionState
 chat.contactSupport
 chat.contacts
 chat.deleteMessage
@@ -66,9 +71,7 @@ chat.messages
 chat.myDisplayName
 chat.myUserId
 chat.olderChats
-chat.onSaveFailure
 chat.openDm
-chat.preferencesWarning
 chat.removeListener
 chat.resolveContact
 chat.searchContacts
@@ -226,11 +229,7 @@ transcription.removeListener
 transcription.request
 transcription.requestAhead
 transcription.state
-updates.addListener
 updates.checkNow
-updates.dismiss
-updates.pending
-updates.removeListener
 updates.settingChanged
 voice.enhancerOn
 voice.record

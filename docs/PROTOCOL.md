@@ -76,6 +76,13 @@ Moving follows the core's rules, so a window only says where the person went: `w
 folder open (the folders show every network, unsearched), `window_showNetwork` leaves the archive and the folders,
 `window_search` with text leaves the folders and the server, and `window_openFolder` goes into the folders.
 
+What a window says around its list is the core's too (`bars` role, per window like `window`): the banner on top
+(`bars_banner`: the connection, the disk first, networks reconnecting; `error` for one to fix), the account alerts at
+the list's foot (`bars_alerts`, each with its fix's words), a newer Unichat (`bars_update`, with the page to download it
+from; `bars_dismissUpdate`), and toasts (`bars_onToast`: the text and how long it shows, longer with reduced motion; the
+preferences' warning comes first). `bars_onChanged` says when to ask again; `bars_fixAlert` puts the settings' sheet
+for that network's new account in the window's place.
+
 ## Signing in
 
 `welcome` and `texts` are served always. Signed in, the core serves the session's roles (`chat`, `session`, …) and

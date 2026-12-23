@@ -35,3 +35,13 @@ main.chat { display: flex; flex-direction: column; min-height: 0; }
 #composer { display: flex; gap: .5rem; padding: 1rem; align-items: center; }
 #composer input { flex: 1; padding: .5rem .7rem; }
 #composer button { background: var(--accent); color: white; border: 0; border-radius: .4rem; padding: .5rem 1rem; }
+
+.list { display: flex; flex-direction: column; min-height: 0; border-right: 1px solid var(--line); }
+.list .chats { flex: 1; border-right: 0; }
+.banner { margin: 0; padding: .5rem 1rem; background: color-mix(in srgb, var(--accent) 15%, transparent); }
+.banner.error { background: color-mix(in srgb, #c0392b 15%, transparent); }
+.update, .alerts .alert { display: flex; gap: .5rem; align-items: center; padding: .5rem 1rem; border-bottom: 1px solid var(--line); }
+.update .text, .alerts .line { flex: 1; overflow-wrap: anywhere; }
+.update .dismiss, .alerts .fix { border: 1px solid var(--line); border-radius: .4rem; background: none; padding: .2rem .6rem; cursor: pointer; }
+.toast { align-self: center; margin: .5rem 1rem 0; padding: .5rem 1rem; border-radius: .6rem; max-width: 35rem;
+  background: color-mix(in srgb, currentColor 85%, transparent); color: Canvas; overflow-wrap: anywhere; }

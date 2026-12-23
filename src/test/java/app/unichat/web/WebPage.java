@@ -113,6 +113,13 @@ public final class WebPage implements AutoCloseable {
         var _ = call(browser, "Browser.grantPermissions", p);
     }
 
+    /** The page sees motion reduced ({@code prefers-reduced-motion: reduce}), as the system's setting would say, or not. */
+    public void reducedMotion(boolean reduced) throws IOException, InterruptedException {
+        ObjectNode p = obj();
+        p.putArray("features").addObject().put("name", "prefers-reduced-motion").put("value", reduced ? "reduce" : "no-preference");
+        var _ = call(tab, "Emulation.setEmulatedMedia", p);
+    }
+
     /** Drops {@code files} on the first element {@code selector} finds, as from the desktop. */
     public void dropFiles(String selector, List<Path> files) throws IOException, InterruptedException {
         double[] at = middle(selector);

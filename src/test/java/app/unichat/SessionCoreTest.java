@@ -3,6 +3,7 @@ package app.unichat;
 import app.unichat.model.Chat;
 import app.unichat.service.MockChatService;
 import app.unichat.service.Session;
+import app.unichat.service.WindowViews;
 import app.unichat.settings.Settings;
 import org.junit.jupiter.api.Test;
 
@@ -10,6 +11,7 @@ import java.util.concurrent.CompletableFuture;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertNotSame;
 import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
@@ -25,6 +27,24 @@ class SessionCoreTest {
         core.logout().get();
         assertTrue(after[0], "what comes after (a core alone ends) once it's signed out");
         assertNull(Settings.get().backend(), "nothing is restored on the next start");
+    }
+
+    @Test
+    void aSessionEndingTakesItsWindowsBarsAndToastsWithIt() throws Exception {
+        Settings.get().setBackend("demo");
+        MockChatService stopped = new MockChatService();
+        SessionCore core = SessionCore.start(stopped);
+        WindowViews before = WindowViews.of(stopped);
+        core.stop();
+        assertNotSame(before, WindowViews.of(stopped), "stopped: its windows' views are let go");
+        WindowViews.forget(stopped);
+
+        MockChatService signedOut = new MockChatService();
+        SessionCore other = SessionCore.start(signedOut);
+        WindowViews kept = WindowViews.of(signedOut);
+        other.logout().get();
+        assertNotSame(kept, WindowViews.of(signedOut), "signed out: the same");
+        WindowViews.forget(signedOut);
     }
 
     /** Signing out tells "signed out" to whoever listens, and one of them may ask to sign out again: it is the same one. */

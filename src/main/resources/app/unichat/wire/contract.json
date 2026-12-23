@@ -371,6 +371,85 @@
         }
       } ]
     },
+    "bars" : {
+      "alerts" : [ {
+        "params" : [ ],
+        "types" : [ ],
+        "result" : {
+          "type" : "array",
+          "items" : {
+            "$ref" : "#/$defs/Bars.AccountAlert"
+          }
+        }
+      } ],
+      "banner" : [ {
+        "params" : [ ],
+        "types" : [ ],
+        "result" : {
+          "anyOf" : [ {
+            "$ref" : "#/$defs/Bars.Banner"
+          }, {
+            "type" : "null"
+          } ]
+        }
+      } ],
+      "dismissUpdate" : [ {
+        "params" : [ ],
+        "types" : [ ],
+        "result" : {
+          "type" : "null"
+        }
+      } ],
+      "fixAlert" : [ {
+        "params" : [ {
+          "$ref" : "#/$defs/Network",
+          "x-name" : "n"
+        } ],
+        "types" : [ "app.unichat.model.Network" ],
+        "result" : {
+          "type" : "null"
+        }
+      } ],
+      "onChanged" : [ {
+        "params" : [ {
+          "anyOf" : [ {
+            "x-role" : "Runnable"
+          }, {
+            "type" : "null"
+          } ],
+          "x-name" : "listener"
+        } ],
+        "types" : [ "java.lang.Runnable" ],
+        "result" : {
+          "type" : "null"
+        }
+      } ],
+      "onToast" : [ {
+        "params" : [ {
+          "anyOf" : [ {
+            "x-role" : "Consumer"
+          }, {
+            "type" : "null"
+          } ],
+          "x-name" : "listener"
+        } ],
+        "types" : [ "java.util.function.Consumer" ],
+        "result" : {
+          "type" : "null"
+        }
+      } ],
+      "update" : [ {
+        "params" : [ ],
+        "types" : [ ],
+        "result" : {
+          "anyOf" : [ {
+            "$ref" : "#/$defs/Bars.UpdateLine"
+          }, {
+            "type" : "null"
+          } ]
+        }
+      } ]
+    },
     "browserSignIn" : {
       "chromeFor" : [ {
         "params" : [ {
@@ -4724,6 +4803,75 @@
       },
       "required" : [ "step", "done", "total" ]
     },
+    "Bars.AccountAlert" : {
+      "x-java" : "app.unichat.api.Bars$AccountAlert",
+      "type" : "object",
+      "additionalProperties" : false,
+      "properties" : {
+        "@type" : {
+          "const" : "app.unichat.api.Bars$AccountAlert"
+        },
+        "network" : {
+          "$ref" : "#/$defs/Network"
+        },
+        "line" : {
+          "type" : "string"
+        },
+        "detail" : {
+          "type" : "string"
+        },
+        "fix" : {
+          "type" : "string"
+        },
+        "fixA11y" : {
+          "type" : "string"
+        }
+      },
+      "required" : [ "network", "line", "detail", "fix", "fixA11y" ]
+    },
+    "Bars.Banner" : {
+      "x-java" : "app.unichat.api.Bars$Banner",
+      "type" : "object",
+      "additionalProperties" : false,
+      "properties" : {
+        "@type" : {
+          "const" : "app.unichat.api.Bars$Banner"
+        },
+        "text" : {
+          "type" : "string"
+        },
+        "error" : {
+          "type" : "boolean"
+        }
+      },
+      "required" : [ "text", "error" ]
+    },
+    "Bars.UpdateLine" : {
+      "x-java" : "app.unichat.api.Bars$UpdateLine",
+      "type" : "object",
+      "additionalProperties" : false,
+      "properties" : {
+        "@type" : {
+          "const" : "app.unichat.api.Bars$UpdateLine"
+        },
+        "text" : {
+          "type" : "string"
+        },
+        "download" : {
+          "type" : "string"
+        },
+        "downloadA11y" : {
+          "type" : "string"
+        },
+        "dismiss" : {
+          "type" : "string"
+        },
+        "address" : {
+          "type" : "string"
+        }
+      },
+      "required" : [ "text", "download", "downloadA11y", "dismiss", "address" ]
+    },
     "BridgeAccess.DiscordGuild" : {
       "x-java" : "app.unichat.service.BridgeAccess$DiscordGuild",
       "type" : "object",
@@ -6738,6 +6886,27 @@
       "done" : 0,
       "total" : 0,
       "server" : null
+    },
+    "Bars.AccountAlert" : {
+      "@type" : "app.unichat.api.Bars$AccountAlert",
+      "network" : "WHATSAPP",
+      "line" : "text",
+      "detail" : "text",
+      "fix" : "text",
+      "fixA11y" : "text"
+    },
+    "Bars.Banner" : {
+      "@type" : "app.unichat.api.Bars$Banner",
+      "text" : "text",
+      "error" : false
+    },
+    "Bars.UpdateLine" : {
+      "@type" : "app.unichat.api.Bars$UpdateLine",
+      "text" : "text",
+      "download" : "text",
+      "downloadA11y" : "text",
+      "dismiss" : "text",
+      "address" : "text"
     },
     "BridgeAccess.DiscordGuild" : {
       "@type" : "app.unichat.service.BridgeAccess$DiscordGuild",
