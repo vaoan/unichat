@@ -28,7 +28,6 @@ final class LegacyPages {
 
     static Node build(String id, ChatService svc, Stage stage, Runnable onLogout, Consumer<String> toast) {
         return switch (id) {
-            case "networks" -> NetworksPage.build(svc, toast);
             case "cloud" -> CloudPage.build(toast);
             case "ai" -> AiReplyPage.build();
             default -> accountPage(svc, () -> {

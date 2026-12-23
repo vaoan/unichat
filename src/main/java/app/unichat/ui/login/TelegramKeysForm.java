@@ -18,8 +18,6 @@ import javafx.scene.layout.VBox;
  * Used when connecting Telegram for the first time and in Ajustes → Redes.
  */
 public final class TelegramKeysForm extends VBox {
-    /** Where the person makes their keys. */
-    static final String URL = "https://my.telegram.org";
     private final TextField id = new TextField(Core.telegramKeys().apiId());
     private final PasswordField hash = new PasswordField();
     private final Label error = new Label();
@@ -33,7 +31,7 @@ public final class TelegramKeysForm extends VBox {
         Label steps = help(I18n.t("settings.telegram.steps"));
         Hyperlink open = new Hyperlink(I18n.t("settings.telegram.open"));
         open.setAccessibleText(I18n.t("settings.telegram.openAccessible"));
-        open.setOnAction(e -> Browser.open(URL)); // the address is in the steps above too
+        open.setOnAction(e -> Browser.open(app.unichat.api.TelegramApiKeys.WHERE)); // the address is in the steps above too
         hash.setText(Core.telegramKeys().apiHash());
         id.setPromptText(I18n.t("settings.telegram.idPrompt"));
         id.setAccessibleText(I18n.t("settings.telegram.idAccessible"));

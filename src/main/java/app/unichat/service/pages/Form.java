@@ -9,6 +9,8 @@ import app.unichat.api.SettingsPages.Range;
 import app.unichat.api.SettingsPages.Tone;
 import app.unichat.support.I18n;
 
+import java.nio.file.Files;
+import java.nio.file.Path;
 import java.util.ArrayList;
 import java.util.LinkedHashMap;
 import java.util.List;
@@ -17,6 +19,8 @@ import java.util.concurrent.CompletableFuture;
 import java.util.function.Consumer;
 import java.util.function.DoubleConsumer;
 import java.util.function.Function;
+import java.util.function.IntConsumer;
+import java.util.function.IntFunction;
 import java.util.function.Supplier;
 import java.util.function.UnaryOperator;
 
@@ -26,6 +30,9 @@ import java.util.function.UnaryOperator;
  * options, a slider a number in its range, text up to its length; nothing else takes a value).
  */
 public final class Form {
+    /** A folder item's option for the core's own picker. */
+    public static final String BROWSE = "browse";
+
     /** The longest text a field or a secret takes. */
     static final int FIELD_MAX = 1024;
     /** The longest text an area takes. */
@@ -91,6 +98,19 @@ public final class Form {
         return this;
     }
 
+    /** A choice among numbers, each shown as {@code shown} and said as {@code said}. */
+    public Form numbers(String id, String label, String help, List<Integer> values, IntFunction<String> shown,
+                        IntFunction<String> said, int now, IntConsumer apply) {
+        List<Option> options = values.stream().map(v -> new Option(String.valueOf(v), shown.apply(v), said.apply(v), "")).toList();
+        return choice(id, label, help, options, String.valueOf(now), v -> apply.accept(Integer.parseInt(v)));
+    }
+
+    /** The same, said as shown. */
+    public Form numbers(String id, String label, String help, List<Integer> values, IntFunction<String> shown, int now,
+                        IntConsumer apply) {
+        return numbers(id, label, help, values, shown, shown, now, apply);
+    }
+
     public Form slider(String id, String label, String help, Range r, double now, DoubleConsumer apply) {
         add(id, Kind.SLIDER, label, help, number(now), "", List.of(), r);
         setters.put(id, v -> {
@@ -141,6 +161,35 @@ public final class Form {
             return run.apply(option);
         });
         return this;
+    }
+
+    /**
+     * A folder, shown as {@code shown}: a window sends the absolute path of an existing folder it chose (anything else is
+     * refused, and the folder is taken as its real path), or presses it with "browse" for the core's own picker.
+     */
+    public Form folder(String id, String label, String help, String shown, Consumer<Path> apply,
+                       Supplier<CompletableFuture<String>> browse) {
+        add(id, Kind.FOLDER, label, help, shown, "", List.of(new Option(BROWSE, I18n.t("chatOptions.changeFolder"),
+                I18n.t("chatOptions.changeFolder") + ": " + label, "")), Range.NONE);
+        setters.put(id, v -> apply.accept(existingFolder(v)));
+        pressers.put(id, option -> {
+            if (!BROWSE.equals(option)) throw Drawn.refused();
+            return browse.get();
+        });
+        return this;
+    }
+
+    /** The real path of {@code v}, when it names an existing folder by its whole path. */
+    private static Path existingFolder(String v) {
+        try {
+            Path p = Path.of(v);
+            if (!p.isAbsolute() || !Files.isDirectory(p)) throw Drawn.refused();
+            return p.toRealPath();
+        } catch (java.nio.file.InvalidPathException | java.io.IOException e) {
+            IllegalArgumentException refused = Drawn.refused();
+            refused.initCause(e);
+            throw refused;
+        }
     }
 
     /** A line said with {@code tone}. */

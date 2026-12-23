@@ -97,8 +97,11 @@ class VaultPageUiTest extends VaultPageTestBase {
                 return o;
             });
             FxWait.onFx(() -> SettingsWindow.select("networks"));
-            FxWait.until("Telegram's keys", () -> Present.of(SettingsWindow.current()).getScene().getRoot().lookup(".telegram-api-id") != null);
-            TextField id = FxWait.fx(() -> (TextField) Present.of(SettingsWindow.current()).getScene().getRoot().lookup(".telegram-api-id"));
+            String idName = I18n.t("settings.telegram.idAccessible");
+            FxWait.until("Telegram's keys", () -> Present.of(SettingsWindow.current()).getScene().getRoot().lookupAll(".text-field").stream()
+                    .anyMatch(n -> idName.equals(n.getAccessibleText())));
+            TextField id = FxWait.fx(() -> Present.of(SettingsWindow.current()).getScene().getRoot().lookupAll(".text-field").stream()
+                    .filter(n -> idName.equals(n.getAccessibleText())).map(n -> (TextField) n).findFirst().orElseThrow());
             assertTrue(FxWait.fx(() -> id.isEditable() && !id.isDisabled()), where + ": Telegram's keys typed here");
             FxWait.onFx(() -> SettingsWindow.select("gifs"));
             String keyOf = I18n.t("settings.gifs.keyOf", gif.name());

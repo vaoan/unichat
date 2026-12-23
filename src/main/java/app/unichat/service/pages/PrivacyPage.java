@@ -2,14 +2,12 @@ package app.unichat.service.pages;
 
 import app.unichat.api.Core;
 import app.unichat.api.Preferences;
-import app.unichat.api.SettingsPages.Option;
 import app.unichat.api.SettingsPages.Tone;
 import app.unichat.support.I18n;
 
 import java.time.Duration;
 import java.util.List;
 import java.util.concurrent.CompletableFuture;
-import java.util.function.IntConsumer;
 import java.util.function.IntFunction;
 
 /** Ajustes → Privacidad: what others see of you, and what stays on this computer. */
@@ -38,14 +36,14 @@ final class PrivacyPage implements PageMaker {
                 s.sendTypingNotifications(), s::setSendTypingNotifications);
         f.group(I18n.t("settings.privacy.groupLocal"));
         f.text("privacy.dataFolder", I18n.t("settings.privacy.dataFolder"), s.dir().toString(), Tone.PLAIN);
-        numbers(f, "privacy.media", I18n.t("settings.privacy.mediaSpace"), I18n.t("settings.privacy.mediaSpaceHelp"),
+        f.numbers("privacy.media", I18n.t("settings.privacy.mediaSpace"), I18n.t("settings.privacy.mediaSpaceHelp"),
                 List.of(500, 1024, 5120), PrivacyPage::size, mb -> I18n.t("settings.privacy.mediaSpaceUse", size(mb)),
                 s.mediaCacheMb(), s::setMediaCacheMb);
         f.section(I18n.t("settings.privacy.stickerSpace"));
         f.text(I18n.t("settings.privacy.stickerSpaceHelp"), Tone.HELP);
-        numbers(f, "privacy.stickerCount", I18n.t("settings.privacy.stickerCount"), "", List.of(200, 500, 1000, 2000),
+        f.numbers("privacy.stickerCount", I18n.t("settings.privacy.stickerCount"), "", List.of(200, 500, 1000, 2000),
                 String::valueOf, n -> I18n.t("settings.privacy.stickerCountUse", n), s.stickerCacheCount(), s::setStickerCacheCount);
-        numbers(f, "privacy.stickerMb", I18n.t("settings.privacy.stickerMb"), "", List.of(256, 1024, 2048, 5120),
+        f.numbers("privacy.stickerMb", I18n.t("settings.privacy.stickerMb"), "", List.of(256, 1024, 2048, 5120),
                 PrivacyPage::size, mb -> I18n.t("settings.privacy.stickerMbUse", size(mb)), s.stickerCacheMb(), s::setStickerCacheMb);
         logs(f, s, c);
         f.group(I18n.t("settings.privacy.groupUpdates"));
@@ -64,7 +62,7 @@ final class PrivacyPage implements PageMaker {
     private void logs(Form f, Preferences s, Context c) {
         f.group(I18n.t("settings.privacy.groupLogs"));
         IntFunction<String> days = d -> I18n.n("common.days", d);
-        numbers(f, "privacy.logsAfter", I18n.t("settings.privacy.logsAfter"), I18n.t("settings.privacy.logsAfterHelp"),
+        f.numbers("privacy.logsAfter", I18n.t("settings.privacy.logsAfter"), I18n.t("settings.privacy.logsAfterHelp"),
                 List.of(1, 7, 30), days, d -> I18n.t("settings.privacy.logsAfterDays", days.apply(d)), s.logRetentionDays(), d -> {
                     s.setLogRetentionDays(d);
                     Core.logs().deleteOlderThan(Duration.ofDays(d));
@@ -89,13 +87,6 @@ final class PrivacyPage implements PageMaker {
             return CompletableFuture.completedFuture("");
         }).a11y(I18n.t("settings.privacy.clearNow"));
         if (clearing == Clearing.RUNNING) f.disabled();
-    }
-
-    /** A choice among numbers, each shown and said its own way. */
-    private static void numbers(Form f, String id, String label, String help, List<Integer> values, IntFunction<String> shown,
-                                IntFunction<String> said, int now, IntConsumer apply) {
-        List<Option> options = values.stream().map(v -> new Option(String.valueOf(v), shown.apply(v), said.apply(v), "")).toList();
-        f.choice(id, label, help, options, String.valueOf(now), v -> apply.accept(Integer.parseInt(v)));
     }
 
     /** 500 MB, 1 GB, 5 GB. */

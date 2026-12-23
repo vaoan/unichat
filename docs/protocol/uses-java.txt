@@ -102,17 +102,12 @@ cloudAccounts.redirect
 cloudAccounts.saved
 cloudAccounts.settings
 cloudAccounts.signIn
-gifConversion.largestSide
-gifConversion.longestSeconds
-gifConversion.maxMb
 gifConversion.on
 gifs.active
 gifs.download
 gifs.search
 gifs.trending
 linkVideos.of
-localBridges.available
-localBridges.restartBridge
 look.onChanged
 passkeyProbe.asked
 passkeyProbe.file
@@ -122,7 +117,6 @@ preferences.accountAlias
 preferences.alwaysShowMessageActions
 preferences.backend
 preferences.compactList
-preferences.discordMediaDays
 preferences.favoritesRebuilt
 preferences.fontScale
 preferences.forwardSaysWhen
@@ -130,7 +124,6 @@ preferences.forwardSaysWhere
 preferences.forwardSaysWho
 preferences.highContrast
 preferences.homeserver
-preferences.localServer
 preferences.readableFont
 preferences.reduceMotion
 preferences.sendOnEnter
@@ -154,8 +147,6 @@ protection.start
 protection.status
 saving.addArrivalListener
 saving.addExploringListener
-saving.baseChosen
-saving.baseFolder
 saving.explore
 saving.exploring
 saving.folder
@@ -164,7 +155,6 @@ saving.removeArrivalListener
 saving.removeExploringListener
 saving.said
 saving.saveLink
-saving.setBase
 saving.setOwn
 saving.startNow
 saving.stopExploring
@@ -195,7 +185,6 @@ transcription.removeListener
 transcription.request
 transcription.requestAhead
 transcription.state
-voice.enhancerOn
 voice.record
 welcome.demo
 welcome.localAvailable
