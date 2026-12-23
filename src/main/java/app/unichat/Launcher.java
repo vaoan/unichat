@@ -88,14 +88,16 @@ public final class Launcher {
         /** Started again by itself when it can't go on, as the core. */
         void recover(Recovery.Start start);
 
-        /** Runs the core until it ends, giving its exit code. */
-        int run(java.io.PrintStream console) throws java.io.IOException, InterruptedException;
+        /** Runs the core until it ends, giving its exit code; {@code openWindow}: it opens its window once it serves. */
+        int run(java.io.PrintStream console, boolean openWindow) throws java.io.IOException, InterruptedException;
 
         CoreSteps REAL = new CoreSteps() {
             @Override public boolean first() { return OneInstance.first(app.unichat.settings.Settings.dataDir()); }
             @Override public void log() { AppLog.install(); }
             @Override public void recover(Recovery.Start start) { Recovery.install(start, CoreMain.ARGUMENT); }
-            @Override public int run(java.io.PrintStream console) throws java.io.IOException, InterruptedException { return CoreMain.run(console); }
+            @Override public int run(java.io.PrintStream console, boolean openWindow) throws java.io.IOException, InterruptedException {
+                return CoreMain.run(console, openWindow);
+            }
         };
     }
 
@@ -111,7 +113,7 @@ public final class Launcher {
         steps.log();
         steps.recover(start);
         try {
-            return steps.run(console);
+            return steps.run(console, start.reopensWindow());
         } catch (java.io.IOException | InterruptedException | RuntimeException e) {
             console.println("The core couldn't start: " + e);
             return 1;

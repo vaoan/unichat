@@ -30,8 +30,11 @@ final class CoreMain {
 
     static boolean asked(String[] args) { return Arrays.asList(args).contains(ARGUMENT); }
 
-    /** Runs the core until the process is ended, telling {@code console} when it serves. */
-    static int run(PrintStream console) throws IOException, InterruptedException {
+    /**
+     * Runs the core until the process is ended, telling {@code console} when it serves; {@code openWindow}: started again
+     * while its window was open ({@code Recovery}), it opens one, as that window ended with the core before.
+     */
+    static int run(PrintStream console, boolean openWindow) throws IOException, InterruptedException {
         CoreLink.forget(Settings.dataDir()); // left by a core that died: this one holds the folder now
         CoreWiring.useTheRealCore();
         var _ = followLanguage(Settings.get()); // what the core says (toasts, notices) in the language chosen, as it changes
@@ -66,6 +69,8 @@ final class CoreMain {
         } else {
             OneInstance.whenAsked(() -> core.opener().open(null)); // Unichat opened again: its window
             var _ = app.unichat.desk.Reopen.onMac(() -> core.opener().open(null)); // macOS: opened again reaches this program
+            Recovery.windowOpenWhen(() -> core.server().listens(app.unichat.service.JavaWindowOpener.ID));
+            if (openWindow) core.opener().open(null);
         }
         new CountDownLatch(1).await(); // until the process is ended
         return 0;

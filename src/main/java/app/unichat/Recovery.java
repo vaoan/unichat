@@ -30,6 +30,8 @@ final class Recovery {
     /** Share of the old generation still in use after a collection that means the heap is about to run out. */
     static final double NEARLY_FULL = 0.95;
     private static final String MARK = "--unichat-after=";
+    /** Said to a core started again while its window was open: that window ended with the core before, so it opens one. */
+    static final String REOPEN = "--reopen-window";
     /**
      * When an exit that hangs is cut short. The shutdown hook stops the local server meanwhile (its bridges, then tuwunel
      * with its grace: {@code LocalServer.LONGEST_STOP}); 20 s cut tuwunel off mid-write.
@@ -41,6 +43,8 @@ final class Recovery {
     private static volatile boolean installed;
     /** What this program is to its pair ({@code --core}, {@code --window}), kept when it starts again; null for one program. */
     private static volatile @Nullable String asRole;
+    /** Whether a window of this program's is open right now, asked when it starts again (the core's: its Java window). */
+    private static volatile java.util.function.BooleanSupplier windowOpen = () -> false;
 
     private Recovery() { }
 
@@ -68,6 +72,9 @@ final class Recovery {
             return new Start(after, restarts, rest.toArray(String[]::new));
         }
 
+        /** Whether this run was started again while its window was open, and opens one. */
+        boolean reopensWindow() { return java.util.Arrays.asList(args).contains(REOPEN); }
+
         /** Waits for the run that started this one to end: two never share the data folder or the server's ports. */
         void waitForThePrevious() {
             if (waitFor >= 0) ProcessHandle.of(waitFor).ifPresent(p -> p.onExit().join());
@@ -85,6 +92,9 @@ final class Recovery {
         Thread.setDefaultUncaughtExceptionHandler((t, e) -> uncaught(t, e, Recovery::restart));
         watchMemory();
     }
+
+    /** Asked when starting again: whether this program's window is open (the core's Java window), so the next opens one. */
+    static void windowOpenWhen(java.util.function.BooleanSupplier open) { windowOpen = open; }
 
     /** What a thread's error does: said, and a start again when it's fatal. */
     @SuppressFBWarnings(value = "INFORMATION_EXPOSURE_THROUGH_AN_ERROR_MESSAGE", justification = "the trace goes to stderr, which is the person's own log (AppLog, through Redactor), never to anyone else")
@@ -122,10 +132,16 @@ final class Recovery {
      * {@code role} ({@code --core}, {@code --window}; null for one program) when the system's command line lacks it.
      */
     static List<String> command(String program, List<String> args, @Nullable String role, long pid, int restarts) {
+        return command(program, args, role, false, pid, restarts);
+    }
+
+    /** As above; {@code reopen}: its window was open, so the next run opens one (said again only while it is). */
+    static List<String> command(String program, List<String> args, @Nullable String role, boolean reopen, long pid, int restarts) {
         List<String> c = new ArrayList<>();
         c.add(program);
-        for (String a : args) if (!a.startsWith(MARK)) c.add(a);
+        for (String a : args) if (!a.startsWith(MARK) && !REOPEN.equals(a)) c.add(a);
         if (role != null && !args.contains(role)) c.add(role); // a plain start that went on as a window has it in memory only
+        if (reopen) c.add(REOPEN);
         c.add(MARK + pid + ":" + restarts);
         return c;
     }
@@ -144,7 +160,7 @@ final class Recovery {
         List<String> self = app.unichat.support.SelfCommand.current();
         if (mayRestart(restartsSoFar, uptime) && !self.isEmpty()) {
             try {
-                new ProcessBuilder(command(self.getFirst(), self.subList(1, self.size()), asRole, ProcessHandle.current().pid(),
+                new ProcessBuilder(command(self.getFirst(), self.subList(1, self.size()), asRole, windowOpen.getAsBoolean(), ProcessHandle.current().pid(),
                         nextCount(restartsSoFar, uptime))).inheritIO().start();
             } catch (Exception e) {
                 System.err.println("Recovery: could not start again: " + e);

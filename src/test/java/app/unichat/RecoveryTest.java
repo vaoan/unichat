@@ -50,6 +50,21 @@ class RecoveryTest {
         assertEquals(List.of(app, CoreMain.ARGUMENT, "--unichat-after=42:1"), Recovery.command(app, List.of(), CoreMain.ARGUMENT, 42, 1));
     }
 
+    /**
+     * The core started again opens its window when one was open: that window ended with the core before it, and nothing
+     * else would bring it back. One that wasn't open stays closed, also after an earlier restart that reopened one.
+     */
+    @Test
+    void aCoreWithItsWindowOpenStartsAgainOpeningIt() {
+        String app = "/Applications/Unichat.app/Contents/MacOS/Unichat";
+        assertEquals(List.of(app, CoreMain.ARGUMENT, Recovery.REOPEN, "--unichat-after=42:1"),
+                Recovery.command(app, List.of(CoreMain.ARGUMENT), CoreMain.ARGUMENT, true, 42, 1));
+        assertEquals(List.of(app, CoreMain.ARGUMENT, "--unichat-after=42:2"),
+                Recovery.command(app, List.of(CoreMain.ARGUMENT, Recovery.REOPEN, "--unichat-after=9:1"), CoreMain.ARGUMENT, false, 42, 2));
+        assertTrue(Recovery.Start.of(new String[] {CoreMain.ARGUMENT, Recovery.REOPEN}).reopensWindow());
+        assertFalse(Recovery.Start.of(new String[] {CoreMain.ARGUMENT}).reopensWindow());
+    }
+
     @Test
     void theMarkIsReadAndLeftOutOfTheAppsArguments() {
         Recovery.Start s = Recovery.Start.of(new String[] {"--unichat-after=42:2", "other"});

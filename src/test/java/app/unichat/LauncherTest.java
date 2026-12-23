@@ -119,8 +119,8 @@ class LauncherTest {
             }
             @Override public void log() { did.add("log"); }
             @Override public void recover(Recovery.Start start) { did.add("recovery after " + start.waitFor() + ", " + start.restarts() + " in a row"); }
-            @Override public int run(PrintStream console) {
-                did.add("core runs");
+            @Override public int run(PrintStream console, boolean openWindow) {
+                did.add(openWindow ? "core runs, opening its window" : "core runs");
                 return 0;
             }
         };
@@ -135,6 +135,14 @@ class LauncherTest {
         Recovery.Start start = Recovery.Start.of(new String[] {CoreMain.ARGUMENT, "--unichat-after=42:2"});
         assertEquals(0, Launcher.core(start, new PrintStream(said, true, StandardCharsets.UTF_8), steps(true)));
         assertEquals(List.of("folder taken", "log", "recovery after 42, 2 in a row", "core runs"), did);
+    }
+
+    /** A core started again while its window was open opens it once it runs: that window ended with the core before. */
+    @Test
+    void aCoreStartedAgainWithItsWindowOpenOpensIt() {
+        Recovery.Start start = Recovery.Start.of(new String[] {CoreMain.ARGUMENT, Recovery.REOPEN, "--unichat-after=42:1"});
+        assertEquals(0, Launcher.core(start, new PrintStream(said, true, StandardCharsets.UTF_8), steps(true)));
+        assertEquals("core runs, opening its window", did.getLast());
     }
 
     @Test
