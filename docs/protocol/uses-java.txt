@@ -81,7 +81,6 @@ chat.syncChats
 chat.toggleReaction
 cloudAccounts.appKey
 cloudAccounts.connect
-cloudAccounts.forget
 cloudAccounts.keyPage
 cloudAccounts.media
 cloudAccounts.port
@@ -96,9 +95,6 @@ gifs.search
 gifs.trending
 linkVideos.of
 look.onChanged
-passkeyProbe.asked
-passkeyProbe.file
-passkeyProbe.run
 preferences.accent
 preferences.accountAlias
 preferences.alwaysShowMessageActions

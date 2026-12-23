@@ -14,7 +14,8 @@
   border-top: 1px solid var(--line); }
 .settings-group .item:first-of-type { border-top: 0; }
 .settings-group .item > .help, .settings-group .item.kind-area > textarea, .settings-group .item.kind-text > .line,
-  .settings-group .item.kind-folder > .folder, .settings-group .item.kind-progress > progress { grid-column: 1 / -1; }
+  .settings-group .item.kind-folder > .folder, .settings-group .item.kind-progress > progress,
+  .settings-group .item.kind-code > .code { grid-column: 1 / -1; }
 .settings-group .item.kind-keys { grid-template-columns: minmax(8rem, auto) 1fr; }
 .settings-group .help, .settings-page > .help { font-size: .85rem; opacity: .8; margin: 0; }
 .settings-group .item.off { opacity: .6; }
@@ -39,6 +40,16 @@
 .settings-group .menu [role=menuitem] { display: block; width: 100%; text-align: left; padding: .4rem .8rem; border: 0; background: none; }
 .settings-group .folder { display: flex; flex-wrap: wrap; gap: .5rem; align-items: center; }
 .settings-group .folder .path { overflow-wrap: anywhere; font-family: ui-monospace, monospace; font-size: .85rem; }
+.settings-group .vault-code { font-family: ui-monospace, monospace; font-size: 1.15rem; letter-spacing: .05em; margin: .3rem 0;
+  padding: .5rem .8rem; border: 1px solid var(--line); border-radius: .4rem; user-select: all; white-space: pre; overflow-x: auto; }
+.settings-group .code-actions { display: flex; flex-wrap: wrap; gap: .5rem; }
+.code-print { display: none; }
+/* Printing a code shows only the code and what it is (the page hidden, the code's own text over it). */
+@media print {
+  body.printing-code * { visibility: hidden; }
+  body.printing-code .code-print { display: block; visibility: visible; position: fixed; inset: 0; margin: 2cm; white-space: pre-wrap;
+    font: 14pt ui-monospace, monospace; color: black; }
+}
 #settings-error { border-left: 3px solid; padding-left: .6rem; }
 @media (forced-colors: active) {
   .settings-group .chip[aria-checked=true] { outline: 2px solid Highlight; }

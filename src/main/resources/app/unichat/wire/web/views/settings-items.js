@@ -2,6 +2,7 @@
 // and tells the core what the person typed, chose or pressed; nothing here decides what an item offers.
 import { html, cls } from '../ui.js';
 import { Component, createRef } from '../vendor/preact.module.js';
+import { Code } from './settings-code.js';
 
 /** A text input the core fills, which keeps what is being typed while it has the focus. */
 class Typed extends Component {
@@ -38,7 +39,7 @@ class Menu extends Component {
   }
 }
 
-function control(item, acts) {
+function control(item, acts, t) {
   const off = !item.enabled;
   switch (item.kind) {
     case 'TOGGLE':
@@ -66,6 +67,7 @@ function control(item, acts) {
     case 'KEYS': return html`<kbd>${item.value}</kbd> <span>${item.label}</span>`;
     case 'AVATAR':
       return html`<span class="avatar" role="img" aria-label=${item.a11y} style=${{'--c': item.detail}}>${item.value}</span>`;
+    case 'CODE': return html`<${Code} item=${item} t=${t}/>`;
     case 'FOLDER':
       return html`<span class="folder"><span class="path">${item.value}</span>${item.options.map(o => html`<button type="button"
         key=${o.id} data-option=${o.id} aria-label=${o.a11y} disabled=${off} onClick=${() => acts.press(item.id, o.id)}>${o.label}</button>`)}</span>`;
@@ -77,14 +79,14 @@ function control(item, acts) {
 }
 
 /** One item: its label (for those that take something) and help around its control. */
-export function Item({ item, acts }) {
+export function Item({ item, acts, t }) {
   const labelled = ['TOGGLE', 'SLIDER', 'FIELD', 'SECRET', 'AREA'].includes(item.kind);
-  const titled = labelled || ['CHOICE', 'FOLDER'].includes(item.kind);
+  const titled = labelled || ['CHOICE', 'FOLDER', 'CODE'].includes(item.kind);
   return html`<div class=${cls('item', 'kind-' + item.kind.toLowerCase(), !item.enabled && 'off')} data-item=${item.id}>
     ${titled && (labelled
       ? html`<label for=${'in-' + item.id}>${item.label}</label>`
       : html`<span class="label">${item.label}</span>`)}
-    ${control(item, acts)}
+    ${control(item, acts, t)}
     ${item.help && html`<p class="help">${item.help}</p>`}
   </div>`;
 }

@@ -455,4 +455,26 @@ class WebShellUiTest {
     private static String text(@Nullable String s) {
         return app.unichat.Present.of(s);
     }
+
+    /**
+     * A place the core tells while the window still asks where it is wins: the answer, older, drew the place before it
+     * over the one told (a settings sheet the test opened at once never showed).
+     */
+    @Test
+    void aPlaceToldWhileTheFirstIsAskedIsTheOneShown() throws Exception {
+        Chat first = svc.chats().stream().filter(c -> !c.archived() && !c.space() && !c.bridgeBot()).findFirst().orElseThrow();
+        try (CoreAlone core = CoreAlone.start(svc); HeadlessChrome chrome = HeadlessChrome.start(); WebPage p = chrome.page()) {
+            // The first "where is this window" held on its way back until the test lets it go.
+            p.beforeEachLoad("const sent = window.fetch; window.fetch = async (url, o) => { const r = await sent(url, o);"
+                    + " if (url === 'rpc' && !window.placeHeld && JSON.parse(o.body).method === 'place' && JSON.parse(o.body).role === 'window') {"
+                    + " window.placeHeld = true; await new Promise(go => { window.letPlaceGo = go; }); } return r; };");
+            p.open(page(core));
+            p.waitFor("window.letPlaceGo !== undefined");
+            WindowStates.shared().of(WebSettingsSteps.windowId(p)).open(first.id());
+            p.waitFor("document.querySelectorAll('#messages .message').length > 0");
+            var _ = p.eval("window.letPlaceGo(); 0");
+            settled(p);
+            assertTrue(Boolean.parseBoolean(p.eval("document.querySelectorAll('#messages .message').length > 0")), "the chat told stays open");
+        }
+    }
 }

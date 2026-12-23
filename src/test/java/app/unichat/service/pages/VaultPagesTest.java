@@ -3,19 +3,11 @@ package app.unichat.service.pages;
 import app.unichat.api.CloudSync;
 import app.unichat.api.VaultView;
 import app.unichat.cloud.VaultFixture;
-import app.unichat.service.FakeSession;
-import app.unichat.service.MockChatService;
 import app.unichat.support.I18n;
-import org.junit.jupiter.api.AfterEach;
-import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
-import org.junit.jupiter.api.io.TempDir;
 
-import java.nio.file.Path;
 import java.util.Map;
 import java.util.concurrent.ExecutionException;
-import java.util.concurrent.Semaphore;
-import java.util.function.BooleanSupplier;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
@@ -26,69 +18,7 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
  * computer or going on without it, a wrong secret, the states a vault can be in here, forgetting it, turning it off,
  * this computer's name; a step under way outlives a round, and a press on one the vault no longer fits is refused.
  */
-class VaultPagesTest {
-    private static final String PASSWORD = "una contraseña larga";
-    private static final String LAPTOP = "2c7b4a4f-1e2d-4d1f-8b62-7a3e8d2f3c55";
-    @TempDir
-    Path dir;
-    private VaultFixture account;
-    private final CloudPage page = new CloudPage();
-    /** Released each time the page says what it shows changed on its own (a read landed, a step ended). */
-    private final Semaphore told = new Semaphore(0);
-    private Context c;
-
-    @BeforeEach
-    void account() throws Exception {
-        account = new VaultFixture(dir);
-        c = window("w");
-    }
-
-    @AfterEach
-    void close() throws Exception {
-        account.close();
-    }
-
-    private Context window(String id) {
-        Context any = Contexts.of(new MockChatService(), new FakeSession(account.cloud()), told::release);
-        return new Context(any.svc(), id, any.place(), any.toast(), any.session(), any.later(), any.clock(), new Steps(), any.changed());
-    }
-
-    /** The page as {@code w}'s window sees it: its step, if one is under way, else the page. */
-    private static Drawn drawn(CloudPage page, Context w) {
-        Step step = w.steps().step(page.id());
-        return step != null ? step.draw(w) : page.draw(w);
-    }
-
-    private Drawn draw() { return drawn(page, c); }
-
-    private boolean says(Drawn d, String text) {
-        return d.page().groups().stream().flatMap(g -> g.items().stream())
-                .anyMatch(i -> i.label().contains(text) || i.help().contains(text));
-    }
-
-    private boolean says(String text) { return says(draw(), text); }
-
-    /** Waits until {@code ready}, woken by each change the page tells (never by time). */
-    private void until(BooleanSupplier ready) throws InterruptedException {
-        while (!ready.getAsBoolean()) told.acquire();
-    }
-
-    private void waitFor(String text) throws InterruptedException {
-        until(() -> says(text));
-    }
-
-    private void waitOpen() throws InterruptedException {
-        waitFor(I18n.t("settings.vault.open"));
-    }
-
-    private void press(String id) throws ExecutionException, InterruptedException {
-        var _ = draw().press(id, "").get();
-    }
-
-    private CloudSync.VaultState round() throws InterruptedException, ExecutionException {
-        return account.cloud().syncNow().get().vault();
-    }
-
+class VaultPagesTest extends VaultTestBase {
     @Test
     void aNewComputerCanGoOnWithoutTheVault() throws Exception {
         String code = account.otherComputerMadeIt(null);
@@ -168,14 +98,6 @@ class VaultPagesTest {
         draw().set("vault.open.RECOVERY.secret", code);
         press("vault.open.RECOVERY");
         waitOpen();
-    }
-
-    /** This computer opened the vault another made, with a password and a laptop besides. */
-    private void openedWithOthers() throws Exception { // NOPMD: SignatureDeclareThrowsException, it passes on Vault.Exists, which only Exception names outside cloud
-        String code = account.otherComputerMadeIt(PASSWORD);
-        account.anotherComputer(LAPTOP, "Portátil");
-        account.cloud().vault().openVault(VaultView.Way.RECOVERY, code.toCharArray()).get();
-        assertEquals(CloudSync.VaultState.OPEN, round());
     }
 
     @Test
@@ -384,5 +306,31 @@ class VaultPagesTest {
         assertTrue(drawn(opened, c).has("rename.name"), "the step still there, not the page drawn over it");
         c.steps().end(opened.id());
         assertTrue(says(drawn(opened, c), I18n.t("settings.vault.open")), "the read landed: the page, once the step ended");
+    }
+
+    /**
+     * A vault made while media went up: the round's progress kept telling the state from before it, and the page read
+     * the vault again at each tick (hours of a day's check: a request a tick, and the page drawn again under the person).
+     */
+    @Test
+    void aVaultMadeWhileMediaGoesUpIsntReadAgainAtEachProgressTick() throws Exception {
+        round(); // connected: the page follows the rounds
+        account.photos(6);
+        VaultFixture.Held first = account.holdPhoto(0);
+        VaultFixture.Held last = account.holdPhoto(5);
+        var media = account.cloud().syncNow();
+        first.arrived();
+        until(() -> draw().has("vault.create"));
+        press("vault.create");
+        waitOpen();
+        account.vaultJobsDone();
+        long before = account.vaultReads();
+        first.release();
+        last.arrived(); // photos 1 to 4 went, each told as it went
+        for (int tick = 0; tick < 4; tick++) assertTrue(says(I18n.t("settings.vault.open")), "drawn again at a tick: still open");
+        account.vaultJobsDone();
+        assertEquals(0, account.vaultReads() - before, "no read for a state the page already shows");
+        last.release();
+        assertEquals(CloudSync.VaultState.OPEN, media.get().vault());
     }
 }

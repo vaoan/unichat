@@ -63,7 +63,8 @@ final class ItemControls {
             case KEYS -> keys(it);
             case AVATAR -> avatar(it);
             case FOLDER -> folder(it, acts);
-            case CODE, TEXT -> line(it);
+            case CODE -> CodeActions.of(it);
+            case TEXT -> line(it);
         };
         Node n = c.node();
         n.setAccessibleText(it.a11y());

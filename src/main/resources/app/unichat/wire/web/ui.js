@@ -27,7 +27,8 @@ export function cls(...names) { return names.filter(Boolean).join(' '); }
 const KEYS = ['web.title', 'web.views', 'web.chats', 'web.messages', 'web.write', 'web.send', 'web.pick', 'web.me',
   'web.lost', 'main.cmd.logout', 'login.welcome', 'login.subtitle', 'login.server.prompt', 'login.user.prompt',
   'login.password.prompt', 'login.signIn', 'login.useLocal', 'login.localInfo', 'login.orOwnServer', 'login.or',
-  'login.tryDemo', 'web.allowNotices', 'settings.title', 'settings.close'];
+  'login.tryDemo', 'web.allowNotices', 'settings.title', 'settings.close',
+  'settings.vault.code.copied'];
 
 const NO_BARS = {banner: null, alerts: [], update: null};
 
@@ -59,7 +60,7 @@ export class App extends Component {
       chatsChanged: () => this.refreshChats(),
       messagesChanged: id => { if (id === this.state.place?.chatId) this.refreshMessages(); },
     }));
-    await window_onPlace(listener(p => this.moved(p)));
+    await window_onPlace(listener(p => { this.placesTold++; this.moved(p); }));
     await window_onNotice(listener(n => this.notice(n)));
     await window_onTitle(listener(title => { document.title = title; }));
     await bars_onChanged(listener(() => this.refreshBars().catch(reportError)));
@@ -73,8 +74,13 @@ export class App extends Component {
     this.setState({error: ''});
     const [views] = await Promise.all([window_views(), this.refreshChats()]); // with any change heard meanwhile
     this.setState({stage: 'main', views, busy: false});
-    await this.moved(await window_place());
+    // The place as it is, unless the core told another while it was asked: that one is newer.
+    const told = this.placesTold;
+    const place = await window_place();
+    if (told === this.placesTold) await this.moved(place);
   }
+
+  placesTold = 0;
 
   // Whether the browser lets this page show notices, told to the core as it changes: the core sends this window a
   // message's notice only when it can show it.

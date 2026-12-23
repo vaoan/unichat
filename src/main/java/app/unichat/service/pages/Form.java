@@ -222,6 +222,19 @@ public final class Form {
         return this;
     }
 
+    /**
+     * A recovery code ({@code code}) the window copies, saves as a text file or prints its own way; {@code file} is what
+     * it saves and prints. Its options are those three, by id ({@code copy}, {@code save}, {@code print}), with their words.
+     */
+    public Form code(String id, String label, String help, String code, String file) {
+        List<Option> actions = List.of(
+                new Option("copy", I18n.t("settings.vault.code.copy"), I18n.t("settings.vault.code.copy"), ""),
+                new Option("save", I18n.t("settings.vault.code.save"), I18n.t("settings.vault.code.fileName"), ""),
+                new Option("print", I18n.t("settings.vault.code.print"), I18n.t("settings.vault.code.print"), ""));
+        add(id, Kind.CODE, label, help, code, file, actions, Range.NONE);
+        return this;
+    }
+
     /** Initials on a colour. */
     public Form avatar(String id, String label, String initials, String color) {
         add(id, Kind.AVATAR, label, "", initials, color, List.of(), Range.NONE);

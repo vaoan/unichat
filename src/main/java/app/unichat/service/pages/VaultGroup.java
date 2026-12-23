@@ -12,6 +12,7 @@ import app.unichat.support.Opening;
 import java.time.ZoneId;
 import java.time.format.DateTimeFormatter;
 import java.time.format.FormatStyle;
+import java.util.Random;
 import java.util.concurrent.CompletableFuture;
 
 /**
@@ -21,13 +22,16 @@ import java.util.concurrent.CompletableFuture;
  */
 final class VaultGroup {
     private final String pageId;
+    private final Random random;
     private final VaultReads reads = new VaultReads();
     private final VaultWaysIn waysIn = new VaultWaysIn();
     /** What the passkey probe said last (only when it was asked for). */
     private volatile String probeSaid = "";
 
-    VaultGroup(String pageId) {
+    /** @param random what picks the groups of a recovery code asked back */
+    VaultGroup(String pageId, Random random) {
         this.pageId = pageId;
+        this.random = random;
     }
 
     /** The vault's group for {@code c}'s window, its account connected to {@code cloud}. */
@@ -100,19 +104,54 @@ final class VaultGroup {
             f.button("vault.rename", I18n.t("settings.vault.rename"), Tone.PLAIN,
                     () -> begin(c, new VaultRenameStep(pageId, vault, here.label())));
         });
-        f.group(I18n.t("settings.vault.ways"), I18n.t("settings.vault.waysHelp"));
-        for (VaultView.Way w : VaultView.Way.values()) {
-            if (v.ways().contains(w)) f.text("vault.way." + w.name(), I18n.t("settings.vault.way." + w.name()), "", Tone.PLAIN);
-        }
-        f.group(I18n.t("settings.vault.computers"), I18n.t("settings.vault.computersHelp"));
-        for (VaultView.Computer m : v.computers()) {
-            f.text("vault.computer." + m.machine(), name(m), "", Tone.PLAIN);
-        }
+        ways(f, c, vault, v);
+        computers(f, c, vault, v);
         f.group(I18n.t("settings.vault.keyTitle"), I18n.t("settings.vault.keyHelp"));
+        f.button("vault.changeKey", I18n.t("settings.vault.changeKey"), Tone.PLAIN,
+                () -> begin(c, new KeyChangeStep(pageId, vault, null, random, c)));
         f.button("vault.forget", I18n.t("settings.vault.forget"), Tone.DANGER, () -> begin(c, new VaultForgetStep(pageId, vault, v)));
         f.button("vault.turnOff", I18n.t("settings.vault.turnOff"), Tone.DANGER, () -> begin(c,
                 new VaultAskTwice(pageId, vault, CloudSync.VaultState.OPEN, words("turnOffTitle", "turnOffAsk", "turnOffSure",
                         "turnOffWhat", "turnOffYes", "turnOffWorking", "turnOffFailed"), () -> vault.cloud().vault().turnOffVault())));
+    }
+
+    /** The ways in, by method (never by a slot's own label); a new recovery code, and a password to add. */
+    private void ways(Form f, Context c, VaultUse vault, VaultView v) {
+        f.group(I18n.t("settings.vault.ways"), I18n.t("settings.vault.waysHelp"));
+        for (VaultView.Way w : VaultView.Way.values()) {
+            if (v.ways().contains(w)) f.text("vault.way." + w.name(), I18n.t("settings.vault.way." + w.name()), "", Tone.PLAIN);
+        }
+        f.button("vault.newCode", I18n.t("settings.vault.newCode"), Tone.PLAIN, () -> vault.still(CloudSync.VaultState.OPEN, c, pageId,
+                () -> vault.cloud().vault().newRecoveryCode().handle((code, err) -> {
+                    if (err != null) throw VaultUse.failure(err);
+                    c.steps().begin(pageId, new CodeStep(pageId, vault, code, I18n.t("settings.vault.newCodeMade"), random));
+                    return "";
+                })));
+        if (!v.ways().contains(VaultView.Way.PASSWORD)) {
+            f.button("vault.addPassword", I18n.t("settings.vault.password.add"), Tone.PLAIN, () -> begin(c, new PasswordStep(pageId, vault)));
+        }
+    }
+
+    /** Each computer by its name, what to look at in it, and what can be done with it. */
+    private void computers(Form f, Context c, VaultUse vault, VaultView v) {
+        f.group(I18n.t("settings.vault.computers"), I18n.t("settings.vault.computersHelp"));
+        for (VaultView.Computer m : v.computers()) {
+            String name = CloudTexts.computer(m.label());
+            String flag = m.newSinceRemoval() ? I18n.t("settings.vault.change.newSince", name)
+                    : m.unseen() ? I18n.t("settings.vault.change.unseen", name) : "";
+            f.text("vault.computer." + m.machine(), name(m), flag, flag.isEmpty() ? Tone.PLAIN : Tone.WARNING);
+            if (m.keyChanged()) {
+                f.text("vault.computer." + m.machine() + ".keyChanged", I18n.t("settings.vault.change.keyChanged", name), "", Tone.WARNING);
+                f.button("vault.computer." + m.machine() + ".accept", I18n.t("settings.vault.change.accept"), Tone.PLAIN,
+                        () -> begin(c, new VaultAcceptStep(pageId, vault, m, () -> { }, null)));
+                f.a11y(I18n.t("settings.vault.change.acceptOf", name));
+            }
+            if (!m.here()) {
+                f.button("vault.computer." + m.machine() + ".remove", I18n.t("settings.vault.computer.remove"), Tone.DANGER,
+                        () -> begin(c, new KeyChangeStep(pageId, vault, m, random, c)));
+                f.a11y(I18n.t("settings.vault.computer.removeOf", name));
+            }
+        }
     }
 
     /** A computer by its name (text from the account, one line of 64 at most), with when this one first saw it. */

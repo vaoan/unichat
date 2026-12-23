@@ -26,9 +26,9 @@ public interface SettingsPages {
      * <li>{@code BUTTON}: pressed with option ""; {@code MENU}: pressed with one of its {@code options}.</li>
      * <li>{@code LINK}: an https address ({@code detail}) the window opens in the browser.</li>
      * <li>{@code PROGRESS}: a fraction from 0 to 1 ({@code value}), "" while unknown.</li>
-     * <li>{@code CODE}: a recovery code ({@code value}) the window can copy, save as {@code detail} or print
-     * ({@code options}: copy, save, print, with their labels); once it is gone, a window takes what it copied of it off
-     * its clipboard.</li>
+     * <li>{@code CODE}: a recovery code ({@code value}) the window can copy, save as a text file or print, the file's
+     * text being {@code detail} ({@code options}: copy, save, print, with their labels; save's {@code a11y} is the file's
+     * name); once it is gone, a window takes what it copied of it off its clipboard.</li>
      * <li>{@code FOLDER}: the folder chosen as shown ({@code value}, "" for none). A window that can choose a folder
      * sends its absolute path; one that can't presses it with option "browse" for the core's own picker.</li>
      * </ul>

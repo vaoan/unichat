@@ -9,6 +9,7 @@ import app.unichat.service.Session;
 import app.unichat.support.I18n;
 import org.jspecify.annotations.Nullable;
 
+import java.security.SecureRandom;
 import java.util.concurrent.CompletableFuture;
 
 /**
@@ -18,7 +19,8 @@ import java.util.concurrent.CompletableFuture;
  */
 final class CloudPage implements PageMaker {
     private final CloudConnect connect = new CloudConnect();
-    private final VaultGroup vault = new VaultGroup("cloud");
+    /** The groups of a recovery code asked back are picked by a strong random: nobody guesses which. */
+    private final VaultGroup vault = new VaultGroup("cloud", new SecureRandom());
 
     @Override public String id() { return "cloud"; }
 

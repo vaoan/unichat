@@ -95,6 +95,9 @@ sends only what the item offers: `settings_set(item, value)` for what is typed o
 for a button or a menu (its answer, when not empty, is text to copy), `settings_show(page)` (`""` for the first) and
 `settings_back` for a step's back button. Anything else is refused with a sentence to show. `settings_onChanged` says
 when to ask again (changes in a row told once, 100 ms after the first); after its own action a window asks at once.
+A recovery code (`CODE`) is the one item a window acts on alone: it copies the code, saves its `detail` as a text file
+(the `save` option's `a11y` is the file's name) or prints it, and tells the core nothing. Once no `CODE` item is shown,
+the window takes the code off the clipboard if the clipboard still holds it, and never touches anything copied since.
 
 How a window looks is the core's too (`look` role, per window): `look_look` gives the theme, accent, text size,
 contrast and motion (each `SYSTEM`, `ON` or `OFF`, with what the computer says), focus, spacing, font, list density, the

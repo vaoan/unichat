@@ -48,7 +48,7 @@ export class SettingsFrame extends Component {
           : html`<div key=${'g' + i} class="settings-group" role="group" aria-label=${g.title || null}>
               ${g.title && html`<h4>${g.title}</h4>`}
               ${g.help && html`<p class="help">${g.help}</p>`}
-              ${g.items.map(item => html`<${Item} key=${item.id} item=${item} acts=${this.acts}/>`)}
+              ${g.items.map(item => html`<${Item} key=${item.id} item=${item} acts=${this.acts} t=${t}/>`)}
             </div>`)}
         ${error && html`<p id="settings-error" role="alert" class="error">${error}</p>`}
       </section>

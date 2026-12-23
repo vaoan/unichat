@@ -29,9 +29,9 @@ import java.util.function.Consumer;
 public final class SettingsWindow {
     /**
      * Pages this window still draws itself, until each moves to the core: the accounts' list until the vault's sign-ins
-     * join it, the sign-in ("addAccount") until it is the core's, and the cloud.
+     * join it, and the sign-in ("addAccount") until it is the core's.
      */
-    private static final Set<String> OWN = Set.of("accounts", "addAccount", "cloud");
+    private static final Set<String> OWN = Set.of("accounts", "addAccount");
 
     private static @Nullable Stage open;
     private static @Nullable SettingsPages pages;
@@ -178,7 +178,6 @@ public final class SettingsWindow {
     private record Legacy(ChatService svc, Stage stage, WindowRoles roles, Consumer<String> openChatId, Consumer<String> toast) {
         Node page(String id) {
             dispose();
-            if ("cloud".equals(id)) return scrolled(CloudPage.build(toast));
             AccountsPane pane = new AccountsPane(svc, toast, chat -> {
                 stage.close();
                 openChatId.accept(chat);

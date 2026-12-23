@@ -156,4 +156,17 @@ class FormTest {
         assertEquals(I18n.t("common.back"), new Form("p", "Step").back().done().page().back());
         assertEquals("", new Form("p", "Page").done().page().back());
     }
+
+    @Test
+    void aCodeOffersItsThreeWaysToKeepItAndTakesNothingBack() {
+        Drawn d = new Form("p", "Page").code("k", "Code", "Keep it.", "AAAA-BBBB", "The file AAAA-BBBB").done();
+        Item code = d.item("k");
+        assertEquals(Kind.CODE, code.kind());
+        assertEquals("AAAA-BBBB", code.value());
+        assertEquals("The file AAAA-BBBB", code.detail(), "what is saved and printed");
+        assertEquals(List.of("copy", "save", "print"), code.options().stream().map(Option::id).toList());
+        assertEquals(I18n.t("settings.vault.code.fileName"), code.options().get(1).a11y(), "the file's name");
+        refused(() -> d.set("k", "x"));
+        refused(() -> d.press("k", "copy"));
+    }
 }
