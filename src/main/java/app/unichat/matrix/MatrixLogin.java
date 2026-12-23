@@ -97,7 +97,7 @@ public final class MatrixLogin {
                     case "M_UNKNOWN", "M_BAD_JSON", "M_INVALID_USERNAME" -> I18n.t("matrix.login.badUser");
                     default -> I18n.t("matrix.login.failed", e.getMessage());
                 };
-                throw new MatrixException(e.status(), e.errcode(), msg); // NOPMD: PreserveStackTrace, the login screen shows the deepest cause (LoginTexts.rootMessage): this message, not the server's
+                throw new MatrixException(e.status(), e.errcode(), msg); // NOPMD: PreserveStackTrace, the login screen shows the deepest cause (Errors.shown): this message, not the server's
             }
             String token = resp.path("access_token").asText(null);
             String uid = resp.path("user_id").asText(null);

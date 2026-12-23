@@ -1,5 +1,7 @@
 package app.unichat.ui.login;
 
+import app.unichat.support.Errors;
+
 import app.unichat.ui.Labels;
 import app.unichat.ui.LoadingView;
 import app.unichat.ui.SearchFields;
@@ -44,7 +46,7 @@ final class DiscordServersPage extends StackPane {
         LoadingView loading = new LoadingView(I18n.t("discord.servers.loading"));
         getChildren().setAll(loading);
         var _ = bridge.discordGuilds().whenComplete((guilds, err) -> Platform.runLater(() -> {
-            if (err != null) loading.fail(I18n.t("discord.servers.readFailed", LoginTexts.rootMessage(err)));
+            if (err != null) loading.fail(I18n.t("discord.servers.readFailed", Errors.shown(err)));
             else show(guilds);
         }));
     }
@@ -107,7 +109,7 @@ final class DiscordServersPage extends StackPane {
                 sw.setDisable(false);
                 if (ex != null) {
                     sw.setSelected(!want);
-                    toast.accept(I18n.t("discord.servers.changeFailed", g.name(), LoginTexts.rootMessage(ex)));
+                    toast.accept(I18n.t("discord.servers.changeFailed", g.name(), Errors.shown(ex)));
                 } else {
                     if (want) on.add(g.id());
                     else on.remove(g.id());

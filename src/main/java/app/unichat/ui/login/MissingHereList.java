@@ -1,5 +1,7 @@
 package app.unichat.ui.login;
 
+import app.unichat.service.SignInTexts;
+
 import app.unichat.model.Network;
 import app.unichat.support.I18n;
 import app.unichat.support.Formats;
@@ -78,7 +80,7 @@ public final class MissingHereList extends VBox {
     /** What the row says to do, or where the account is. */
     private String what(Item i) {
         return switch (i.kind()) {
-            case LINK_HERE -> LoginTexts.method(i.network());
+            case LINK_HERE -> SignInTexts.method(i.network());
             case GOOGLE_MESSAGES_ELSEWHERE -> {
                 Instant seen = i.seen();
                 yield I18n.t("missingHere.elsewhere", computer(i), seen == null ? "" : Formats.ago(seen, now));

@@ -1,4 +1,4 @@
-package app.unichat.ui.login;
+package app.unichat.service;
 
 import app.unichat.api.BridgeSignIn;
 
@@ -18,8 +18,8 @@ import org.jspecify.annotations.Nullable;
  * the flows and steps we know. The bridge stays the source of truth: a flow or step we don't know yet is still
  * offered (under "More options") with the bridge's own text, so Unichat never falls behind. Pure logic, tested.
  */
-public final class LoginCopy {
-    private LoginCopy() {}
+public final class SignInCopy {
+    private SignInCopy() {}
 
     /** A flow as shown to the user. {@code advanced}: listed under "More options". */
     public record Choice(BridgeSignIn.Flow flow, String title, String subtitle, boolean advanced) {}

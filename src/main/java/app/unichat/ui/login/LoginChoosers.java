@@ -1,5 +1,9 @@
 package app.unichat.ui.login;
 
+import app.unichat.service.SignInTexts;
+import app.unichat.support.Errors;
+import app.unichat.service.BotCommands;
+
 import app.unichat.api.Core;
 
 import app.unichat.ui.Labels;
@@ -86,7 +90,7 @@ final class LoginChoosers {
                     if (wizard.get() != w || w.finished) return;
                     w.sessionFailed();
                     views.show(I18n.t("login.connectTitle", n.displayName()), scroll, cancel);
-                    status.setText(I18n.t("login.sendFailed", LoginTexts.rootMessage(err)));
+                    status.setText(I18n.t("login.sendFailed", Errors.shown(err)));
                 });
                 return null;
             });
@@ -95,7 +99,7 @@ final class LoginChoosers {
             if (LoginWebView.isOpen() || scene.get() == null) return;
             LoginWebView.openForToken(scene.get().getWindow(), n, DiscordToken.LOGIN_URL,
                     DiscordToken.EXTRACT_JS, DiscordToken::isToken,
-                    token -> send.accept("!" + n.protocolId() + " login-token user " + token), () -> { });
+                    token -> send.accept(BotCommands.discordToken(n, token)), () -> { });
         });
         w.chooserActive = true;
         views.show(I18n.t("login.connectTitle", n.displayName()), scroll, cancel);
@@ -128,11 +132,18 @@ final class LoginChoosers {
 
         ScrollPane[] chooser = new ScrollPane[1];
         Consumer<SessionCookies> sendSession = cookies -> {
+            String json;
+            try {
+                json = BotCommands.cookies(cookies);
+            } catch (IllegalArgumentException refused) {
+                toast.accept(refused.getMessage());
+                return;
+            }
             views.show(I18n.t("login.connectTitle", net), w.root, cancel);
             w.sessionSent();
-            svc.sendText(botChatId, cookies.toBridgeJson(), null).exceptionally(err -> {
+            svc.sendText(botChatId, json, null).exceptionally(err -> {
                 Platform.runLater(() -> {
-                    toast.accept(I18n.t("login.sendFailed", LoginTexts.rootMessage(err)));
+                    toast.accept(I18n.t("login.sendFailed", Errors.shown(err)));
                     // undo the waiting state so the user can retry from the chooser
                     if (wizard.get() == w && !w.finished) {
                         w.sessionFailed();
@@ -191,7 +202,7 @@ final class LoginChoosers {
             found.getChildren().add(none);
         }
         for (BrowserSession s : list) {
-            String label = LoginTexts.sessionLabel(net, s);
+            String label = SignInTexts.sessionLabel(net, s);
             Label l = new Label(label);
             l.setWrapText(true);
             l.getStyleClass().add("settings-label");

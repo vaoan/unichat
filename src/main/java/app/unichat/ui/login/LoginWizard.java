@@ -1,5 +1,8 @@
 package app.unichat.ui.login;
 
+import app.unichat.service.SignInTexts;
+import app.unichat.support.Errors;
+
 import app.unichat.ui.Labels;
 import app.unichat.ui.Nodes;
 import app.unichat.model.Message;
@@ -65,7 +68,7 @@ final class LoginWizard implements ChatService.Listener {
         this.network = network;
         this.botChatId = botChatId;
         this.since = since;
-        instructions.setText(LoginTexts.instructions(network));
+        instructions.setText(SignInTexts.instructions(network));
         instructions.setWrapText(true);
         instructions.setMinHeight(Region.USE_PREF_SIZE);
         instructions.getStyleClass().add("wizard-instructions");
@@ -84,10 +87,10 @@ final class LoginWizard implements ChatService.Listener {
         botText.setMinHeight(Region.USE_PREF_SIZE);
         botText.getStyleClass().add("wizard-bot");
 
-        input.setPromptText(LoginTexts.promptFor(network));
+        input.setPromptText(SignInTexts.promptFor(network));
         input.setWrapText(true);
         input.setPrefRowCount(3);
-        input.setAccessibleText(LoginTexts.promptFor(network));
+        input.setAccessibleText(SignInTexts.promptFor(network));
         HBox.setHgrow(input, Priority.ALWAYS);
         send.getStyleClass().add("primary-button");
         send.setOnAction(e -> submit());
@@ -97,7 +100,7 @@ final class LoginWizard implements ChatService.Listener {
         });
         inputRow = new HBox(8, input, send);
         inputRow.setAlignment(Pos.BOTTOM_LEFT);
-        boolean needsInput = !LoginTexts.qrNetwork(network);
+        boolean needsInput = !SignInTexts.qrNetwork(network);
         Nodes.show(inputRow, needsInput);
 
         Button details = new Button(I18n.t("login.wizard.technicalChat"));
@@ -127,7 +130,7 @@ final class LoginWizard implements ChatService.Listener {
     void sessionFailed() {
         sent = false;
         chooserActive = true;
-        instructions.setText(LoginTexts.instructions(network));
+        instructions.setText(SignInTexts.instructions(network));
         Nodes.show(inputRow, true);
     }
 
@@ -150,7 +153,7 @@ final class LoginWizard implements ChatService.Listener {
         if (text.isEmpty()) return;
         input.clear();
         svc.sendText(botChatId, text, null).exceptionally(err -> {
-            Platform.runLater(() -> toast.accept(I18n.t("login.sendFailed", LoginTexts.rootMessage(err))));
+            Platform.runLater(() -> toast.accept(I18n.t("login.sendFailed", Errors.shown(err))));
             return null;
         });
     }
@@ -169,16 +172,16 @@ final class LoginWizard implements ChatService.Listener {
             else if (!m.body().isBlank()) lastText = m;
         }
         if (lastText != null) {
-            if (LoginTexts.loggedIn(lastText.body())) {
+            if (SignInTexts.loggedIn(lastText.body())) {
                 success(lastText.body());
                 return;
             }
-            if (LoginTexts.failed(lastText.body())) {
+            if (SignInTexts.failed(lastText.body())) {
                 failure(lastText.body());
                 return;
             }
             botText.setText(I18n.t("login.wizard.bridgeSays", lastText.body()));
-            boolean asksInput = LoginTexts.asksInput(lastText.body(), network);
+            boolean asksInput = SignInTexts.asksInput(lastText.body(), network);
             // after a session was sent, only a prompt newer than that send re-opens the input
             boolean showInput = asksInput && (!sent || lastText.timestamp().isAfter(sentAt));
             Nodes.show(inputRow, showInput);

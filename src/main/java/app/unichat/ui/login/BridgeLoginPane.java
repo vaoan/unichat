@@ -1,5 +1,11 @@
 package app.unichat.ui.login;
 
+import app.unichat.api.SignIns;
+import app.unichat.service.QrCodes;
+import app.unichat.service.SignInCopy;
+import app.unichat.service.SignInFields;
+import app.unichat.support.Errors;
+
 import app.unichat.api.BrowserSignIn;
 
 import app.unichat.api.Core;
@@ -16,10 +22,6 @@ import app.unichat.api.CookieSpec;
 import app.unichat.api.SessionCookies;
 import app.unichat.model.Network;
 import app.unichat.support.I18n;
-import com.google.zxing.BarcodeFormat;
-import com.google.zxing.EncodeHintType;
-import com.google.zxing.common.BitMatrix;
-import com.google.zxing.qrcode.QRCodeWriter;
 import javafx.application.Platform;
 import javafx.geometry.Pos;
 import javafx.scene.Node;
@@ -46,11 +48,10 @@ import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.function.Supplier;
-import java.util.regex.Pattern;
 
 /**
  * Dynamic login: asks the network's bridge which login methods and steps it has (BridgeSignIn) and shows each step
- * with its own screen (QR, code, emoji, form, cookies) and translated copy (LoginCopy). Nothing per network is
+ * with its own screen (QR, code, emoji, form, cookies) and translated copy (SignInCopy). Nothing per network is
  * hardcoded here, so new or changed bridge login methods show up by themselves.
  */
 final class BridgeLoginPane extends StackPane {
@@ -93,7 +94,7 @@ final class BridgeLoginPane extends StackPane {
     private void loadFlows() {
         show(waiting(I18n.t("login.pane.findingFlows", network.displayName())));
         background(() -> {
-            List<LoginCopy.Choice> choices = LoginCopy.choices(network, api.flows());
+            List<SignInCopy.Choice> choices = SignInCopy.choices(network, api.flows());
             Platform.runLater(() -> {
                 if (closed) return;
                 if (choices.isEmpty()) error(I18n.t("login.pane.noFlows"), null); // NOPMD: GuardLogStatement, error() shows it on screen; no logger
@@ -103,13 +104,13 @@ final class BridgeLoginPane extends StackPane {
         });
     }
 
-    private void showChoices(List<LoginCopy.Choice> choices) {
+    private void showChoices(List<SignInCopy.Choice> choices) {
         Label heading = new Label(I18n.t("login.pane.howToConnect", network.displayName()));
         heading.getStyleClass().add("wizard-instructions");
         heading.setWrapText(true);
         VBox list = new VBox(8, heading);
         VBox more = new VBox(8);
-        for (LoginCopy.Choice c : choices) (c.advanced() ? more : list).getChildren().add(choiceCard(c));
+        for (SignInCopy.Choice c : choices) (c.advanced() ? more : list).getChildren().add(choiceCard(c));
         if (!more.getChildren().isEmpty()) {
             Nodes.show(more, false);
             Button toggle = new Button(I18n.t("login.pane.moreOptions"));
@@ -128,7 +129,7 @@ final class BridgeLoginPane extends StackPane {
      * A whole-width card that wraps its text (a Button's graphic can't follow the width): focusable, announced as a
      * button, and activated by click, Enter or Space.
      */
-    private HBox choiceCard(LoginCopy.Choice c) {
+    private HBox choiceCard(SignInCopy.Choice c) {
         Label title = new Label(c.title());
         title.getStyleClass().add("settings-label");
         title.setWrapText(true);
@@ -172,7 +173,7 @@ final class BridgeLoginPane extends StackPane {
         current = s;
         if (!s.stepId().equals(lastStepId)) stepNumber++; // a refreshed QR is the same step
         lastStepId = s.stepId();
-        LoginCopy.StepText text = LoginCopy.step(network, s);
+        SignInCopy.StepText text = SignInCopy.step(network, s);
         if (s.isComplete()) {
             showComplete(text);
             return;
@@ -239,7 +240,7 @@ final class BridgeLoginPane extends StackPane {
         VBox box = new VBox(10);
         Map<BridgeSignIn.Field, Object> inputs = new LinkedHashMap<>();
         for (BridgeSignIn.Field f : s.fields()) {
-            Label l = new Label(f.optional() ? I18n.t("login.field.optional", LoginCopy.fieldLabel(f)) : LoginCopy.fieldLabel(f));
+            Label l = new Label(SignInFields.label(f));
             l.getStyleClass().add("settings-label");
             Node input = input(f);
             inputs.put(f, input);
@@ -258,11 +259,10 @@ final class BridgeLoginPane extends StackPane {
             Map<String, String> values = new LinkedHashMap<>();
             for (var en : inputs.entrySet()) {
                 BridgeSignIn.Field f = en.getKey();
-                String v = en.getValue() instanceof ComboBox<?> cb ? String.valueOf(cb.getValue())
-                        : ((TextInputControl) en.getValue()).getText().strip();
-                if ("phone_number".equals(f.type())) v = v.replaceAll("[\\s()\\-]", "");
+                String v = SignInFields.cleaned(f, en.getValue() instanceof ComboBox<?> cb ? String.valueOf(cb.getValue())
+                        : ((TextInputControl) en.getValue()).getText());
                 if (v.isEmpty() && f.optional()) continue;
-                String why = invalid(f, v);
+                String why = SignInFields.invalid(f, v);
                 if (why != null) {
                     problem.setText(why);
                     Nodes.show(problem, true);
@@ -282,50 +282,23 @@ final class BridgeLoginPane extends StackPane {
 
     /** Where field {@code f} is answered: a list to choose from, or a box to type in. */
     private static Node input(BridgeSignIn.Field f) {
-        if ("select".equals(f.type()) && !f.options().isEmpty()) {
+        SignIns.Input kind = SignInFields.input(f);
+        if (kind == SignIns.Input.CHOICE) {
             ComboBox<String> cb = new ComboBox<>();
             cb.getItems().setAll(f.options());
             String given = f.defaultValue();
             cb.setValue(given != null ? given : f.options().get(0));
-            cb.setAccessibleText(LoginCopy.fieldLabel(f));
+            cb.setAccessibleText(SignInCopy.fieldLabel(f));
             return cb;
         }
-        TextInputControl t = "password".equals(f.type()) ? new PasswordField() : new TextField();
+        TextInputControl t = kind == SignIns.Input.PASSWORD ? new PasswordField() : new TextField();
         t.getStyleClass().add("login-field");
-        if ("2fa_code".equals(f.type())) t.getStyleClass().add("login-code-input");
+        if (kind == SignIns.Input.CODE) t.getStyleClass().add("login-code-input");
         String given = f.defaultValue();
         if (given != null) t.setText(given);
-        t.setPromptText(switch (f.type()) {
-            case "phone_number" -> "+57 300 123 4567";
-            case "2fa_code" -> sampleDigits(f.pattern());
-            case "email" -> I18n.t("login.field.emailExample");
-            default -> "";
-        });
-        t.setAccessibleText(LoginCopy.fieldLabel(f));
+        t.setPromptText(SignInFields.placeholder(f));
+        t.setAccessibleText(SignInCopy.fieldLabel(f));
         return t;
-    }
-
-    /** "1234" for a pattern like ^[0-9]{4}$, else "123456" (the usual code length). */
-    static String sampleDigits(@Nullable String pattern) {
-        int n = LoginCopy.digits(pattern) > 0 ? LoginCopy.digits(pattern) : 6;
-        return "1234567890".repeat(2).substring(0, Math.max(1, Math.min(n, 12)));
-    }
-
-    /** Translated reason a value isn't accepted, or null. */
-    static @Nullable String invalid(BridgeSignIn.Field f, String v) {
-        if (v.isEmpty()) return I18n.t("login.pane.fillField", LoginCopy.fieldLabel(f));
-        if ("phone_number".equals(f.type()) && !v.matches("\\+\\d{6,15}")) {
-            return I18n.t("login.pane.phoneFormat");
-        }
-        String pattern = f.pattern();
-        if (pattern != null) {
-            try {
-                if (!Pattern.compile(pattern).matcher(v).find()) return I18n.t("login.pane.badFormat", LoginCopy.fieldLabel(f));
-            } catch (RuntimeException ignored) {
-                // A pattern Java can't read: let the bridge validate.
-            }
-        }
-        return null;
     }
 
     private Node cookies(BridgeSignIn.Step s) {
@@ -435,7 +408,7 @@ final class BridgeLoginPane extends StackPane {
         return new VBox(10, why, bot);
     }
 
-    private void showComplete(LoginCopy.StepText text) {
+    private void showComplete(SignInCopy.StepText text) {
         Label check = new Label("✓");
         check.getStyleClass().add("login-done");
         Label title = new Label(text.title());
@@ -456,7 +429,7 @@ final class BridgeLoginPane extends StackPane {
     private void error(String message, @Nullable Throwable cause) {
         if (closed) return;
         String detail = cause instanceof BridgeSignIn.BridgeLoginException b ? b.getMessage()
-                : cause != null ? LoginTexts.rootMessage(cause) : null;
+                : cause != null ? Errors.shown(cause) : null;
         Label what = new Label(message);
         what.getStyleClass().add("wizard-instructions");
         what.setWrapText(true);
@@ -526,18 +499,16 @@ final class BridgeLoginPane extends StackPane {
     }
 
 
-    /** QR as black modules on white, {@code size} px. */
+    /** QR as black modules on white, about {@code size} px (whole pixels per module). */
     static WritableImage qr(String data, int size) {
-        try {
-            BitMatrix m = new QRCodeWriter().encode(data, BarcodeFormat.QR_CODE, size, size, Map.of(EncodeHintType.MARGIN, 1));
-            WritableImage img = new WritableImage(m.getWidth(), m.getHeight());
-            PixelWriter w = img.getPixelWriter();
-            for (int y = 0; y < m.getHeight(); y++) {
-                for (int x = 0; x < m.getWidth(); x++) w.setColor(x, y, m.get(x, y) ? Color.BLACK : Color.WHITE);
-            }
-            return img;
-        } catch (Exception e) {
-            throw new IllegalArgumentException("Bad QR data", e);
+        SignIns.Qr m = QrCodes.modules(data);
+        int scale = Math.max(1, size / m.size());
+        WritableImage img = new WritableImage(m.size() * scale, m.size() * scale);
+        PixelWriter w = img.getPixelWriter();
+        for (int y = 0; y < m.size() * scale; y++) {
+            String row = m.rows().get(y / scale);
+            for (int x = 0; x < m.size() * scale; x++) w.setColor(x, y, row.charAt(x / scale) == '1' ? Color.BLACK : Color.WHITE);
         }
+        return img;
     }
 }

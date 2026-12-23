@@ -1,18 +1,17 @@
-package app.unichat.ui.login;
+package app.unichat.service;
 
 import app.unichat.api.BrowserSession;
 import app.unichat.model.Network;
-import app.unichat.support.Errors;
 import app.unichat.support.I18n;
 
 import java.util.List;
 import java.util.Locale;
 
 /** What the login screens say, and which way each network signs in. */
-final class LoginTexts {
-    private LoginTexts() {}
+public final class SignInTexts {
+    private SignInTexts() {}
 
-    static String method(Network n) {
+    public static String method(Network n) {
         return switch (n) {
             case WHATSAPP, SIGNAL, TELEGRAM, DISCORD -> I18n.t("login.method.qr");
             case INSTAGRAM, MESSENGER, X, LINKEDIN -> I18n.t("login.method.browser");
@@ -23,7 +22,7 @@ final class LoginTexts {
     }
 
     /** What to do on the phone / in the browser. */
-    static String instructions(Network n) {
+    public static String instructions(Network n) {
         return switch (n) {
             case WHATSAPP -> I18n.t("login.instr.whatsapp");
             case SIGNAL -> I18n.t("login.instr.signal");
@@ -47,18 +46,18 @@ final class LoginTexts {
     }
 
     /** Card caption for a browser session, e.g. "Use your Instagram session from Firefox (default)". */
-    static String sessionLabel(String net, BrowserSession s) {
+    public static String sessionLabel(String net, BrowserSession s) {
         String profile = s.profile() == null || s.profile().isBlank() ? "" : s.profile();
         return profile.isEmpty() ? I18n.t("login.session.label", net, s.browser())
                 : I18n.t("login.session.labelProfile", net, s.browser(), profile);
     }
 
     /** Message shown when a cookies.txt lacks required cookies. */
-    static String missingMessage(Network n, List<String> missing) {
+    public static String missingMessage(Network n, List<String> missing) {
         return I18n.t("login.cookies.missing", String.join(", ", missing), n.displayName());
     }
 
-    static boolean qrNetwork(Network n) {
+    public static boolean qrNetwork(Network n) {
         return switch (n) {
             case WHATSAPP, SIGNAL, TELEGRAM, DISCORD -> true;
             default -> false;
@@ -69,32 +68,27 @@ final class LoginTexts {
      * Whether a bridge's reply says the login went through. The mautrix bridges answer only in English (their login
      * steps' texts), so only their words are read: "Successfully logged in as …", "Login failed: …", "… timed out".
      */
-    static boolean loggedIn(String reply) {
+    public static boolean loggedIn(String reply) {
         return reply.toLowerCase(Locale.ROOT).contains("successfully logged in");
     }
 
     /** Whether a bridge's reply says the login failed, was cancelled or ran out of time. */
-    static boolean failed(String reply) {
+    public static boolean failed(String reply) {
         String b = reply.toLowerCase(Locale.ROOT);
         return b.contains("login failed") || b.contains("login cancelled") || b.contains("invalid") || b.contains("timed out");
     }
 
     /** Whether a bridge's reply asks for something typed: always off a QR network, a password or a code (not the QR's) on one. */
-    static boolean asksInput(String reply, Network n) {
+    public static boolean asksInput(String reply, Network n) {
         String b = reply.toLowerCase(Locale.ROOT);
         return !qrNetwork(n) || b.contains("password") || (b.contains("code") && !b.contains("qr"));
     }
 
-    static String promptFor(Network n) {
+    public static String promptFor(Network n) {
         return switch (n) {
             case SLACK -> I18n.t("login.prompt.slack");
             case INSTAGRAM, MESSENGER, X, LINKEDIN, GOOGLE_MESSAGES -> I18n.t("login.prompt.curl");
             default -> I18n.t("login.prompt.default");
         };
-    }
-
-    /** What these screens show of a failure: {@link Errors#shown}. */
-    static String rootMessage(Throwable t) {
-        return Errors.shown(t);
     }
 }

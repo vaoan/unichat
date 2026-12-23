@@ -1,5 +1,7 @@
 package app.unichat.ui.login;
 
+import app.unichat.service.SignInTexts;
+
 import app.unichat.api.CookieTxtResult;
 
 import app.unichat.api.SessionCookies;
@@ -36,7 +38,7 @@ final class CookieFileButton {
             CookieTxtResult r = read.apply(f.toPath());
             switch (r.kind()) {
                 case OK -> onCookies.accept(r.cookies());
-                case MISSING -> onProblem.accept(LoginTexts.missingMessage(network, r.missing()));
+                case MISSING -> onProblem.accept(SignInTexts.missingMessage(network, r.missing()));
                 default -> onProblem.accept(r.message());
             }
         });

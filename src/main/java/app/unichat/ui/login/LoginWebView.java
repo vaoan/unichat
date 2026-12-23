@@ -1,5 +1,7 @@
 package app.unichat.ui.login;
 
+import app.unichat.api.LoginUrls;
+
 import app.unichat.api.BridgeSignIn;
 
 import app.unichat.ui.Labels;

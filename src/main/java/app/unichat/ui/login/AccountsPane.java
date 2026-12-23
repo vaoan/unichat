@@ -1,5 +1,8 @@
 package app.unichat.ui.login;
 
+import app.unichat.service.SignInTexts;
+import app.unichat.support.Errors;
+
 import app.unichat.api.CloudSync;
 
 import app.unichat.api.BridgeSignIn;
@@ -341,7 +344,7 @@ public final class AccountsPane extends VBox {
         Label q = new Label(I18n.t("accounts.disconnectQ", a.network().displayName(), Accounts.name(a)));
         q.getStyleClass().add("sheet-title");
         q.setWrapText(true);
-        Label info = Labels.help(I18n.t(LoginTexts.qrNetwork(a.network()) ? "accounts.disconnectInfoQr" : "accounts.disconnectInfo"));
+        Label info = Labels.help(I18n.t(SignInTexts.qrNetwork(a.network()) ? "accounts.disconnectInfoQr" : "accounts.disconnectInfo"));
         Button cancel = new Button(I18n.t("common.cancel"));
         cancel.getStyleClass().add("secondary-button");
         cancel.setCancelButton(true);
@@ -351,7 +354,7 @@ public final class AccountsPane extends VBox {
         confirm.setOnAction(e -> {
             confirm.setDisable(true);
             var _ = svc.disconnectAccount(a).whenComplete((v, err) -> Platform.runLater(() -> {
-                toast.accept(err == null ? I18n.t("accounts.disconnected", Accounts.name(a)) : I18n.t("accounts.disconnectFailed", LoginTexts.rootMessage(err)));
+                toast.accept(err == null ? I18n.t("accounts.disconnected", Accounts.name(a)) : I18n.t("accounts.disconnectFailed", Errors.shown(err)));
                 showList();
             }));
         });
@@ -392,7 +395,7 @@ public final class AccountsPane extends VBox {
             Label icon = networkIcon(n, 34);
             Label name = new Label(n.displayName());
             name.getStyleClass().add("settings-label");
-            Label method = new Label(ok ? LoginTexts.method(n) : I18n.t("accounts.bridgeMissing"));
+            Label method = new Label(ok ? SignInTexts.method(n) : I18n.t("accounts.bridgeMissing"));
             method.getStyleClass().add("settings-help");
             VBox text = new VBox(2, name, method);
             HBox.setHgrow(text, Priority.ALWAYS);
@@ -481,7 +484,7 @@ public final class AccountsPane extends VBox {
                     });
                 });
             } catch (Exception e) {
-                Platform.runLater(() -> loading.fail(I18n.t("accounts.prepareFailed", n.displayName(), LoginTexts.rootMessage(e))));
+                Platform.runLater(() -> loading.fail(I18n.t("accounts.prepareFailed", n.displayName(), Errors.shown(e))));
             }
         });
     }
@@ -492,7 +495,7 @@ public final class AccountsPane extends VBox {
         Instant since = Instant.now().minusSeconds(2);
         var _ = svc.addAccount(n).whenComplete((botChatId, err) -> Platform.runLater(() -> {
             if (err != null) {
-                loading.fail(I18n.t("accounts.startFailed", LoginTexts.rootMessage(err)));
+                loading.fail(I18n.t("accounts.startFailed", Errors.shown(err)));
                 return;
             }
             LoginWizard w = new LoginWizard(svc, toast, navigation, n, botChatId, since);

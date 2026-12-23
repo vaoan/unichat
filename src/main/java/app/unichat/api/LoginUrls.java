@@ -1,4 +1,4 @@
-package app.unichat.ui.login;
+package app.unichat.api;
 
 import app.unichat.model.Network;
 
