@@ -72,11 +72,9 @@ final class BarsView {
 
     /** The view goes: the core tells it nothing more. A core already gone (its window ending after it) has nothing to stop. */
     void dispose() {
-        try {
+        LetGo.quietly("The bars", () -> {
             bars.onChanged(null);
             bars.onToast(null);
-        } catch (RuntimeException gone) {
-            System.err.println("The bars not let go: " + gone);
-        }
+        });
     }
 }

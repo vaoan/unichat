@@ -60,6 +60,7 @@ class LookFollowerUiTest {
         Preferences.Theme theme = Core.preferences().theme();
         String language = I18n.locale().getLanguage();
         boolean shown = AiReplyButton.SHOWN.get();
+        boolean enabled = Core.ai().enabled();
         VBox root = new VBox();
         Stage stage = FxWait.fx(() -> {
             Stage s = new Stage();
@@ -73,6 +74,7 @@ class LookFollowerUiTest {
         AtomicInteger drawn = new AtomicInteger();
         Runnable stop = LookFollower.follow(core, drawn::incrementAndGet);
         try {
+            Core.ai().setEnabled(!shown); // the core agrees with the look told: any window following it hears the same
             Core.preferences().setTheme(Preferences.Theme.DARK);
             Consumer<Appearance.Look> told = app.unichat.Present.of(core.heard); // the window listens
             told.accept(look("en", !shown));
@@ -87,9 +89,10 @@ class LookFollowerUiTest {
             stop.run();
             assertNull(core.heard, "stopped, nothing listens");
             Core.preferences().setTheme(theme);
+            Core.ai().setEnabled(enabled);
             FxWait.onFx(() -> {
                 I18n.use(language);
-                AiReplyButton.SHOWN.set(shown);
+                AiReplyButton.SHOWN.set(shown); // lesson-ok: ai-buttons-by-hand, put back with the core's setting above
                 Theme.applyAll();
                 stage.close();
             });

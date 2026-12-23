@@ -66,7 +66,7 @@ class SendQueueUiTest {
     void open() throws Exception {
         svc = new MockChatService();
         svc.noAutoReplies();
-        AiReplyButton.SHOWN.set(true);
+        AiButtons.show(true);
         AiSettings.setFixMode(FixMode.BEFORE);
         thread = FxWait.fx(() -> {
             stage = new Stage();
@@ -92,7 +92,7 @@ class SendQueueUiTest {
     void close() throws Exception {
         gates.values().forEach(CountDownLatch::countDown);
         AiSettings.setFixMode(FixMode.OFF);
-        AiReplyButton.SHOWN.set(false);
+        AiButtons.show(false);
         svc.stop();
         FxWait.onFx(() -> {
             view.dispose();

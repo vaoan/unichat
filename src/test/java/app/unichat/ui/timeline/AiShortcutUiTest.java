@@ -57,7 +57,7 @@ class AiShortcutUiTest {
         app.unichat.api.Assistant was = AiStandIn.learningWith(writer); // learning runs in the core, with its own program
         try {
             Scene scene = fx(() -> {
-                AiReplyButton.SHOWN.set(true);
+                AiButtons.show(true);
                 Stage stage = new Stage();
                 MainView view = new MainView(new MockChatService(), stage, () -> { }, url -> { });
                 Scene sc = new Scene(view, 1100, 700);
@@ -88,7 +88,7 @@ class AiShortcutUiTest {
             press(box, true);
             assertFalse(infoOpen(scene), "also from the text box");
 
-            FxWait.onFx(() -> AiReplyButton.SHOWN.set(false));
+            FxWait.onFx(() -> AiButtons.show(false));
             press(box, false);
             assertFalse(infoOpen(scene), "with the AI off, nothing");
         } finally {

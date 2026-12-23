@@ -194,7 +194,7 @@ class SyncedSettingsUiTest {
             if (forced != null) System.setProperty("unichat.language", forced);
             FxWait.onFx(() -> {
                 I18n.use(language);
-                AiReplyButton.SHOWN.set(AiSettings.enabled());
+                AiReplyButton.SHOWN.set(AiSettings.enabled()); // lesson-ok: ai-buttons-by-hand, the core's setting itself
                 Theme.applyAll();
                 stage.close();
             });
