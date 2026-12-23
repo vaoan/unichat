@@ -62,6 +62,10 @@ final class BotChatRun implements SignInRun, ChatService.Listener {
     private boolean over;
     private boolean cancelled;
     private boolean listening;
+    /** A secret was sent in this run, when, and the network's logins then: left after, it may still sign in. */
+    private boolean secretSent;
+    private Instant secretAt = Instant.EPOCH;
+    private java.util.Set<String> loginsBefore = java.util.Set.of();
     /** The last send to the bot, done or on its way: a cancel goes after it, never before. */
     private java.util.concurrent.CompletableFuture<?> sending = java.util.concurrent.CompletableFuture.completedFuture(null);
     /** Each {@link #begin} makes the last one's answer stale. */
@@ -165,11 +169,19 @@ final class BotChatRun implements SignInRun, ChatService.Listener {
     java.util.concurrent.CompletableFuture<Void> sendToBot(String answer, java.util.Collection<String> hidden) {
         secrets.add(hidden);
         java.util.concurrent.CompletableFuture<Void> done = new java.util.concurrent.CompletableFuture<>();
+        java.util.Set<String> logins = svc.accounts().stream().filter(a -> a.network() == n).map(app.unichat.model.Account::id)
+                .collect(java.util.stream.Collectors.toUnmodifiableSet());
+        Instant at = now.get();
         String chat;
         synchronized (this) {
             chat = bot;
             if (chat == null || over || cancelled) return java.util.concurrent.CompletableFuture.failedFuture(new IllegalStateException("No login waits"));
             sending = done;
+            if (!secretSent) {
+                secretSent = true;
+                secretAt = at;
+                loginsBefore = logins;
+            }
         }
         var _ = svc.sendText(chat, answer, null).whenComplete((ok, err) -> {
             if (err == null) done.complete(null);
@@ -210,14 +222,17 @@ final class BotChatRun implements SignInRun, ChatService.Listener {
         String chat;
         boolean cancel;
         java.util.concurrent.CompletableFuture<?> before;
+        LeftSignIn left;
         synchronized (this) {
             if (cancelled) return;
             cancelled = true;
             chat = bot;
             cancel = !over && chat != null;
             before = sending;
+            left = cancel && secretSent ? new LeftSignIn(svc, n, java.util.Objects.requireNonNull(chat), secretAt, loginsBefore) : null;
         }
         listen(false);
+        if (left != null) left.watch(); // the secret went: what the bridge makes of it is undone, unseen
         if (cancel) {
             // After a send on its way: cancelled first, the bridge would keep the secret as an unknown command.
             var _ = before.handle((ok, err) -> null).thenCompose(x -> svc.cancelLogin(n, java.util.Objects.requireNonNull(chat)));

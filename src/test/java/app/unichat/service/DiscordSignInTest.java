@@ -1,6 +1,8 @@
 package app.unichat.service;
 
 import app.unichat.api.SignIns;
+import app.unichat.model.Account;
+import app.unichat.model.AccountStatus;
 import app.unichat.login.FakeBrowserSignIn;
 import app.unichat.model.Network;
 import app.unichat.support.I18n;
@@ -95,5 +97,41 @@ class DiscordSignInTest {
         BotWaysRun neither = run(false);
         neither.begin();
         assertEquals(SignIns.Screen.BOT_CHAT, last().screen(), "the bot's own way, as before");
+    }
+
+    @Test
+    void aSignInThePersonLeftIsUndoneWhenTheBridgeConfirmsIt() {
+        Account older = new Account("discord:1", Network.DISCORD, "an older login", AccountStatus.CONNECTED, null);
+        svc.logins.add(older);
+        java.util.concurrent.CompletableFuture<Void> held = new java.util.concurrent.CompletableFuture<>();
+        svc.sendHeld = held;
+        BotWaysRun run = run(true);
+        run.begin();
+        run.choose("here");
+        run.captured(Map.of("token", TOKEN)); // on its way
+        int screens = shown.size();
+        run.cancel();
+        held.complete(null);
+        svc.botSays(START.plusSeconds(2), "Successfully logged in as someone");
+        Account came = new Account("discord:2", Network.DISCORD, "someone", AccountStatus.CONNECTED, null);
+        svc.signsIn(came);
+        assertEquals(List.of(came), svc.disconnected, "the login the person left is undone, the older one kept");
+        assertEquals(screens, shown.size(), "and no window is told");
+    }
+
+    @Test
+    void aSignInThePersonLeftThatTheBridgeRefusedLeavesNothingToUndo() {
+        java.util.concurrent.CompletableFuture<Void> held = new java.util.concurrent.CompletableFuture<>();
+        svc.sendHeld = held;
+        BotWaysRun run = run(true);
+        run.begin();
+        run.choose("here");
+        run.captured(Map.of("token", TOKEN));
+        run.cancel();
+        held.complete(null);
+        svc.botSays(START.plusSeconds(2), "Login failed: invalid token");
+        svc.botSays(START.plusSeconds(3), "Successfully logged in as someone else"); // a later login of the person's own
+        svc.signsIn(new Account("discord:3", Network.DISCORD, "someone else", AccountStatus.CONNECTED, null));
+        assertEquals(List.of(), svc.disconnected, "the bridge's first answer said it: nothing came of it");
     }
 }

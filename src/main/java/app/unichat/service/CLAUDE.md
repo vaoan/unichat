@@ -20,6 +20,7 @@ The API the UI uses, demo mode, and what the person keeps (preferences, folders)
 - Muting and archiving are each their own (`SpaceRule`): mute silences the chat and leaves it in the inbox (only the mute rule goes to the server); archive moves it to Archivados (whether it notifies there is `notify.archived`). A server carries its channels along in each, and a channel arriving in an archived or muted server follows it as a rule, not a choice; one channel never moves its server. A mute from the phone no longer archives.
 
 ## Lessons
+- A person who left as their Discord token went still got signed in (`login-token` is a command of its own; a cancel can't stop it): once a secret went, leaving starts a `LeftSignIn`, which logs out what the bridge then brings (its first answer decides) and tells no window.
 - `SentValues` hid values in any order: Instagram's user id, hidden first, left the rest of its session (which starts with it) readable. It hides the longest first, and each value also bare of its quotes and escaped as in JSON.
 - `BotChatRun` learned what to hide only once a send was done: a bot answering sooner showed the value. `sendToBot(answer, secrets)` keeps them before sending; and a cancel waits for a send on its way, or the bridge gets the secret after its login was cancelled.
 - A login that ended left its Chrome open (its debugging port too), and a second Chrome orphaned the first: `BotWaysRun` closes Chrome when the login ends, and `CookieSources` keeps one at a time.

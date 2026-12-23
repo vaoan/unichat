@@ -27,6 +27,10 @@ public final class BotPlayer extends ScriptedChatService {
     volatile java.util.function.Consumer<String> onSend = text -> { };
     /** When set, a send to the bot is done only once this is. */
     volatile @Nullable CompletableFuture<Void> sendHeld;
+    /** The bridge's logins, as the bot leaves them. */
+    final List<app.unichat.model.Account> logins = new CopyOnWriteArrayList<>();
+    /** The logins Unichat logged out, in order. */
+    final List<app.unichat.model.Account> disconnected = new CopyOnWriteArrayList<>();
     /** Sends and cancels, in the order they reached the bridge. */
     final List<String> reached = new CopyOnWriteArrayList<>();
     volatile boolean addFails;
@@ -58,6 +62,21 @@ public final class BotPlayer extends ScriptedChatService {
         Message m = new Message(UUID.randomUUID().toString(), bot(), "@bot:demo", network.displayName() + " bridge bot", false, at);
         fill.accept(m);
         append(app.unichat.Present.of(chats.get(bot())), m);
+    }
+
+    /** The bridge has one more login: every listener hears it. */
+    void signsIn(app.unichat.model.Account a) {
+        logins.add(a);
+        fireAccounts();
+    }
+
+    @Override public List<app.unichat.model.Account> accounts() { return List.copyOf(logins); }
+
+    @Override
+    public CompletableFuture<Void> disconnectAccount(app.unichat.model.Account a) {
+        disconnected.add(a);
+        logins.remove(a);
+        return CompletableFuture.completedFuture(null);
     }
 
     @Override
