@@ -188,7 +188,7 @@ public final class SessionCore implements Session {
     private void startCloud() {
         AutoSave save = AutoSave.of(svc);
         SignInTold told = new SignInTold(line -> tell(s -> s.toast(line)), (title, body, state) -> tell(s -> s.signInNotice(title, body, state)));
-        Cloud c = Cloud.create(Settings.dataDir(), svc::preferencesJson, svc::adoptPreferences, () -> tell(Shown::settingsSynced),
+        Cloud c = Cloud.create(Settings.dataDir(), svc::preferencesJson, svc::adoptPreferences, app.unichat.service.SettingsAdopted::apply,
                 save::folders,
                 new CloudInputs.Texts(AutoSave.textsDir(), AutoSave::isTextCopy, save::textsArrived),
                 new CloudInputs.Personal(app.unichat.service.PinnedMessages.get()::json, app.unichat.service.PinnedMessages.get()::adopt,

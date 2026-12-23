@@ -31,7 +31,7 @@ class WebSettingsUiTest {
     private final MockChatService svc = new MockChatService();
     private final ManualLater later = new ManualLater();
     private final WindowViews views = WindowViews.start(svc, WindowStates.shared(), later, Clock.system(ZoneId.systemDefault()));
-    private final boolean preview = Core.preferences().notificationPreview();
+    private final boolean preview = Settings.get().notificationPreview();
 
     @AfterEach
     void clean() {

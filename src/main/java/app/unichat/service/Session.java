@@ -20,8 +20,11 @@ public interface Session {
 
         default void downloadFailed(String what, Chat chat, @Nullable String messageId, String why) { /* not shown */ }
 
-        /** The settings changed on another computer and came through the cloud. */
-        default void settingsSynced() { /* not shown */ }
+        /**
+         * Never told any more: settings from another computer reach every window in its look ({@code api/Appearance}).
+         * Kept while the contract's major stays, so a window built for it still finds it.
+         */
+        default void settingsSynced() { /* not told */ }
 
         /** The cloud's status changed ({@link CloudSync#status}). */
         default void cloudChanged() { /* not shown */ }

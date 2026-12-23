@@ -20,8 +20,8 @@ public final class Book {
         return new Book(List.of(
                 new Pending("accounts", "settings.nav.accounts"),
                 new Pending("profile", "settings.nav.profile"),
-                new Pending("appearance", "settings.nav.appearance"),
-                new Pending("accessibility", "settings.nav.accessibility"),
+                new AppearancePage(),
+                new AccessibilityPage(),
                 new NotificationsPage(),
                 new Pending("privacy", "settings.nav.privacy"),
                 new Pending("networks", "settings.nav.networks"),

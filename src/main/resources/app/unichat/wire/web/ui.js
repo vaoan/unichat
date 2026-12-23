@@ -8,8 +8,9 @@ import {
   welcome_login, welcome_useLocal, welcome_demo, window_views, window_place, window_onPlace, window_show, window_open,
   window_draft, window_setDraft, window_focus, window_canNotify, window_onNotice, window_onTitle, chat_chats, chat_messages,
   chat_addListener, chat_sendText, session_logout, bars_banner, bars_alerts, bars_update, bars_dismissUpdate, bars_fixAlert,
-  bars_onChanged, bars_onToast, settings_nav, settings_page, settings_onChanged, settings_show,
+  bars_onChanged, bars_onToast, settings_nav, settings_page, settings_onChanged, settings_show, look_look, look_onChanged,
 } from './contract.js';
+import { apply as applyLook } from './look.js';
 import { SignIn } from './views/signin.js';
 import { Rail } from './views/rail.js';
 import { Chats } from './views/chats.js';
@@ -64,6 +65,8 @@ export class App extends Component {
     await bars_onChanged(listener(() => this.refreshBars().catch(reportError)));
     await bars_onToast(listener(t => this.toast(t)));
     await settings_onChanged(listener(() => { if (this.inSettings()) this.refreshSettings(); }));
+    await look_onChanged(listener(applyLook));
+    applyLook(await look_look());
     await this.refreshBars();
     await this.followNotices();
     await this.followFocus();

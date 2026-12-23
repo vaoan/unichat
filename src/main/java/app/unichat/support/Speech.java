@@ -7,6 +7,7 @@ import java.nio.charset.StandardCharsets;
 import java.util.List;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
+import java.util.function.Consumer;
 
 /**
  * Reads text aloud with the OS speech engine: SAPI via PowerShell on Windows, {@code say} on macOS,
@@ -16,11 +17,23 @@ import java.util.concurrent.Executors;
 public final class Speech {
     private static final ExecutorService QUEUE = Executors.newSingleThreadExecutor(Threads.daemon("speaker"));
 
+    /** What speaks: the system's voice, one text at a time. */
+    private static volatile Consumer<String> speaker = Speech::queued; // a seam tests swap
+
     private Speech() {}
 
     public static void say(String text) {
         if (text == null || text.isBlank()) return;
-        String clean = clip(text);
+        speaker.accept(clip(text));
+    }
+
+    /** Speaks with {@code v} from now instead of the system's voice (tests: nothing is heard on the computer). */
+    public static void speakWith(Consumer<String> v) { speaker = v; }
+
+    /** The system's voice again. */
+    public static void systemVoice() { speaker = Speech::queued; }
+
+    private static void queued(String clean) {
         var _ = QUEUE.submit(() -> speakNow(clean));
     }
 

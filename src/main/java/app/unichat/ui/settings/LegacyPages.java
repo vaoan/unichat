@@ -32,10 +32,8 @@ import static app.unichat.ui.settings.SettingsForm.toggle;
 final class LegacyPages {
     private LegacyPages() {}
 
-    static Node build(String id, ChatService svc, Stage stage, Runnable onAppearanceChanged, Runnable onLogout, Consumer<String> toast) {
+    static Node build(String id, ChatService svc, Stage stage, Runnable onLogout, Consumer<String> toast) {
         return switch (id) {
-            case "appearance" -> AppearancePages.appearance(onAppearanceChanged);
-            case "accessibility" -> AppearancePages.accessibility(onAppearanceChanged);
             case "privacy" -> PrivacyPage.build();
             case "networks" -> NetworksPage.build(svc, toast);
             case "cloud" -> CloudPage.build(toast);

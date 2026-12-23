@@ -35,6 +35,8 @@ public final class WindowViews {
     private final Toasts toasts;
     private final BarChanges changes;
     private final SettingsChanges settingsChanges;
+    /** The look's changes, told apart from the settings' (each window has one listener of each). */
+    private final SettingsChanges lookChanges;
     private final Book book = Book.standard();
     private final Map<String, Steps> steps = new ConcurrentHashMap<>();
 
@@ -48,6 +50,7 @@ public final class WindowViews {
         this.toasts = new Toasts(svc::preferencesWarning);
         this.changes = new BarChanges(svc, disk, updates);
         this.settingsChanges = new SettingsChanges(later);
+        this.lookChanges = new SettingsChanges(later);
     }
 
     /** {@code svc}'s, made the first time it's asked: every window's place in {@link WindowStates#shared}, the real clock in this computer's zone. */
@@ -80,18 +83,22 @@ public final class WindowViews {
         svc.onSaveFailure(null);
         views.changes.stop();
         views.settingsChanges.stop();
+        views.lookChanges.stop();
         views.steps.values().forEach(Steps::clear);
     }
 
     /** {@code window}'s roles: its place and its bars. */
     public WindowRoles roles(String window) {
-        return new WindowRoles(states.of(window), bars(window), settings(window));
+        return new WindowRoles(states.of(window), bars(window), settings(window), look(window));
     }
 
     /** {@code window}'s bars. */
     public Bars bars(String window) {
         return new WindowBars(this, window);
     }
+
+    /** {@code window}'s look. */
+    public app.unichat.api.Appearance look(String window) { return new WindowLook(lookChanges, window); }
 
     /** {@code window}'s settings: the pages, the one it shows, and the step it is on. */
     public SettingsPages settings(String window) {

@@ -1,6 +1,6 @@
 package app.unichat.ui;
 
-import app.unichat.ui.settings.SyncedSettings;
+import app.unichat.ui.settings.LookFollower;
 import app.unichat.ui.timeline.AiReplyButton;
 import app.unichat.assist.AiSettings;
 import app.unichat.settings.Settings;
@@ -38,6 +38,7 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
  */
 @EnabledIfSystemProperty(named = "unichat.uiTests", matches = "true")
 class SyncedSettingsUiTest {
+    private static final app.unichat.service.MockChatService SVC = new app.unichat.service.MockChatService();
     /** A setting's value from the cloud, and what in the running app shows it took effect. */
     private record Proof(String value, Supplier<Object> effect, Object expected) {}
 
@@ -47,7 +48,7 @@ class SyncedSettingsUiTest {
     /** Each key: the value another computer chose, and where it shows here. Prefixes end with ".". */
     private static Map<String, Proof> proofs() {
         Map<String, Proof> p = new LinkedHashMap<>();
-        // Read once, then applied (SyncedSettings): the window shows them.
+        // Read once, then applied (the core's look, LookFollower): the window shows them.
         p.put("ui.theme", new Proof("DARK", () -> root.getStyleClass().contains("dark"), true));
         p.put("a11y.highContrast", new Proof("ON", () -> root.getStyleClass().contains("contrast"), true));
         p.put("a11y.strongFocus", new Proof("true", () -> root.getStyleClass().contains("strong-focus"), true));
@@ -57,7 +58,7 @@ class SyncedSettingsUiTest {
         p.put("ui.accent", new Proof("#E5484D", () -> root.getStyle().contains("-accent: " + Theme.accessibleAccent("#E5484D")), true));
         p.put("ai.enabled", new Proof("true", AiReplyButton.SHOWN::get, true));
         p.put("ui.language", new Proof("en", () -> I18n.locale().getLanguage(), "en"));
-        // Read when drawn: the window is drawn again (SyncedSettings → Ajustes' own redraw).
+        // Read when drawn: the window is drawn again (LookFollower's redraw).
         p.put("ui.compact", new Proof("true", () -> Settings.get().compactList(), true));
         p.put("ui.networkBadges", new Proof("false", () -> Settings.get().showNetworkBadges(), false));
         p.put("a11y.messageActions", new Proof("true", () -> Settings.get().alwaysShowMessageActions(), true));
@@ -179,7 +180,8 @@ class SyncedSettingsUiTest {
             proofs().forEach((k, proof) -> remote.put(k.endsWith(".") ? k + (k.equals("gif.") ? "giphy.enabled" : "x") : k, proof.value()));
             Settings.get().replacePortable(remote, k -> k.startsWith("panel."));
             FxWait.onFx(() -> {
-                SyncedSettings.apply(Theme::applyAll);
+                app.unichat.service.SettingsAdopted.apply(); // what the core does with settings from the cloud
+                LookFollower.apply(app.unichat.service.WindowViews.of(SVC).look("synced").look(), Theme::applyAll); // and each window
             });
             List<String> wrong = new ArrayList<>();
             for (var e : proofs().entrySet()) {

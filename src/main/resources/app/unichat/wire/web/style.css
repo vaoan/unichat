@@ -45,3 +45,20 @@ main.chat { display: flex; flex-direction: column; min-height: 0; }
 .update .dismiss, .alerts .fix { border: 1px solid var(--line); border-radius: .4rem; background: none; padding: .2rem .6rem; cursor: pointer; }
 .toast { align-self: center; margin: .5rem 1rem 0; padding: .5rem 1rem; border-radius: .6rem; max-width: 35rem;
   background: color-mix(in srgb, currentColor 85%, transparent); color: Canvas; overflow-wrap: anywhere; }
+
+/* The look the core gives the window (look.js): SYSTEM leaves the browser's media queries in charge. */
+:root[data-theme=LIGHT] { color-scheme: light; }
+:root[data-theme=DARK] { color-scheme: dark; }
+:root[data-contrast=ON] { --line: currentColor; }
+:root[data-contrast=ON] button, :root[data-contrast=ON] input, :root[data-contrast=ON] textarea { border: 2px solid currentColor; }
+@media (prefers-contrast: more) {
+  :root[data-contrast=SYSTEM] { --line: currentColor; }
+}
+:root[data-motion=ON] *, :root[data-motion=ON] *::before, :root[data-motion=ON] *::after { animation: none !important; transition: none !important; scroll-behavior: auto !important; }
+@media (prefers-reduced-motion: reduce) {
+  :root[data-motion=SYSTEM] *, :root[data-motion=SYSTEM] *::before, :root[data-motion=SYSTEM] *::after { animation: none !important; transition: none !important; }
+}
+:root[data-focus=on] :focus-visible { outline: 4px solid var(--accent) !important; outline-offset: 2px !important; }
+:root[data-spacing=on] body { line-height: 1.8; letter-spacing: .02em; word-spacing: .08em; }
+:root[data-font=on] body { font-family: Verdana, "Atkinson Hyperlegible", Tahoma, sans-serif; }
+:root[data-compact=on] .chats .chat { padding: .3rem 1rem; }

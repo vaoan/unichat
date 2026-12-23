@@ -2007,6 +2007,29 @@
         }
       } ]
     },
+    "look" : {
+      "look" : [ {
+        "params" : [ ],
+        "types" : [ ],
+        "result" : {
+          "$ref" : "#/$defs/Appearance.Look"
+        }
+      } ],
+      "onChanged" : [ {
+        "params" : [ {
+          "anyOf" : [ {
+            "x-role" : "Consumer"
+          }, {
+            "type" : "null"
+          } ],
+          "x-name" : "l"
+        } ],
+        "types" : [ "java.util.function.Consumer" ],
+        "result" : {
+          "type" : "null"
+        }
+      } ]
+    },
     "passkeyProbe" : {
       "asked" : [ {
         "params" : [ ],
@@ -4853,6 +4876,65 @@
       "x-java" : "app.unichat.model.AccountStatus",
       "enum" : [ "CONNECTED", "CONNECTING", "NEEDS_LOGIN", "ERROR", "NOT_AVAILABLE" ]
     },
+    "Appearance.Look" : {
+      "x-java" : "app.unichat.api.Appearance$Look",
+      "type" : "object",
+      "additionalProperties" : false,
+      "properties" : {
+        "@type" : {
+          "const" : "app.unichat.api.Appearance$Look"
+        },
+        "language" : {
+          "type" : "string"
+        },
+        "theme" : {
+          "$ref" : "#/$defs/Preferences.Theme"
+        },
+        "accent" : {
+          "type" : "string"
+        },
+        "textScale" : {
+          "type" : "number"
+        },
+        "highContrast" : {
+          "$ref" : "#/$defs/Preferences.Mode"
+        },
+        "systemHighContrast" : {
+          "type" : "boolean"
+        },
+        "readableFont" : {
+          "type" : "boolean"
+        },
+        "wideSpacing" : {
+          "type" : "boolean"
+        },
+        "reduceMotion" : {
+          "$ref" : "#/$defs/Preferences.Mode"
+        },
+        "systemReducedMotion" : {
+          "type" : "boolean"
+        },
+        "strongFocus" : {
+          "type" : "boolean"
+        },
+        "compactList" : {
+          "type" : "boolean"
+        },
+        "networkBadges" : {
+          "type" : "boolean"
+        },
+        "alwaysShowActions" : {
+          "type" : "boolean"
+        },
+        "aiButtons" : {
+          "type" : "boolean"
+        },
+        "showInDock" : {
+          "type" : "boolean"
+        }
+      },
+      "required" : [ "language", "theme", "accent", "textScale", "highContrast", "systemHighContrast", "readableFont", "wideSpacing", "reduceMotion", "systemReducedMotion", "strongFocus", "compactList", "networkBadges", "alwaysShowActions", "aiButtons", "showInDock" ]
+    },
     "ArchiveWaking.Step" : {
       "x-java" : "app.unichat.service.ArchiveWaking$Step",
       "enum" : [ "SERVER", "CHATS", "RETRYING", "DONE" ]
@@ -7126,6 +7208,25 @@
       "detail" : null
     },
     "AccountStatus" : "CONNECTED",
+    "Appearance.Look" : {
+      "@type" : "app.unichat.api.Appearance$Look",
+      "language" : "text",
+      "theme" : "SYSTEM",
+      "accent" : "text",
+      "textScale" : 0.0,
+      "highContrast" : "SYSTEM",
+      "systemHighContrast" : false,
+      "readableFont" : false,
+      "wideSpacing" : false,
+      "reduceMotion" : "SYSTEM",
+      "systemReducedMotion" : false,
+      "strongFocus" : false,
+      "compactList" : false,
+      "networkBadges" : false,
+      "alwaysShowActions" : false,
+      "aiButtons" : false,
+      "showInDock" : false
+    },
     "ArchiveWaking.Step" : "SERVER",
     "ArchiveWaking.Waking" : {
       "@type" : "app.unichat.service.ArchiveWaking$Waking",

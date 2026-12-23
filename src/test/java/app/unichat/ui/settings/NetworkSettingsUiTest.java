@@ -54,7 +54,7 @@ class NetworkSettingsUiTest {
             owner.setOpacity(0);
             owner.show();
             MockChatService svc = new MockChatService();
-            SettingsWindow.show(owner, svc, WindowOfItsOwn.of(svc), () -> { }, () -> { }, id -> { }, t -> { });
+            SettingsWindow.show(owner, svc, WindowOfItsOwn.of(svc), () -> { }, id -> { }, t -> { });
             SettingsWindow.select("networks");
         });
         FxWait.until("the WhatsApp options show", () -> option("Enviar stickers animados de WhatsApp como Sticker") != null);
@@ -73,7 +73,7 @@ class NetworkSettingsUiTest {
             owner.setOpacity(0);
             owner.show();
             MockChatService svc = new MockChatService();
-            SettingsWindow.show(owner, svc, WindowOfItsOwn.of(svc), () -> { }, () -> { }, id -> { }, t -> { });
+            SettingsWindow.show(owner, svc, WindowOfItsOwn.of(svc), () -> { }, id -> { }, t -> { });
             SettingsWindow.select("networks");
         });
         FxWait.until("the page shows", () -> !Present.of(SettingsWindow.current()).getScene().getRoot().lookupAll(".settings-label").isEmpty());

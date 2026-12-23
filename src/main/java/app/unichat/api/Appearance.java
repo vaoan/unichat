@@ -1,0 +1,33 @@
+package app.unichat.api;
+
+import org.jspecify.annotations.Nullable;
+
+import java.util.function.Consumer;
+
+/**
+ * How a window looks, as the core says from the person's settings and their computer's: every window applies it the
+ * same, and hears it again when it changes (a choice in any window, or one from another computer through the cloud).
+ */
+public interface Appearance {
+    /**
+     * Everything that changes how a window looks.
+     *
+     * @param language the language in use, its code ("es"), never "auto"
+     * @param accent the accent colour, "#RRGGBB"
+     * @param textScale the text size, 1 being the usual
+     * @param systemHighContrast whether the computer asks for more contrast (what {@code SYSTEM} follows)
+     * @param systemReducedMotion whether the computer asks for less motion (what {@code SYSTEM} follows)
+     * @param aiButtons whether the AI's buttons are shown beside the message box
+     * @param showInDock whether the app shows in the Dock (a Mac's)
+     */
+    record Look(String language, Preferences.Theme theme, String accent, double textScale, Preferences.Mode highContrast,
+                boolean systemHighContrast, boolean readableFont, boolean wideSpacing, Preferences.Mode reduceMotion,
+                boolean systemReducedMotion, boolean strongFocus, boolean compactList, boolean networkBadges,
+                boolean alwaysShowActions, boolean aiButtons, boolean showInDock) {}
+
+    /** How the window looks now. */
+    Look look();
+
+    /** {@code l} hears each new look (changes in a row told once), or nothing more with null; on any thread. */
+    void onChanged(@Nullable Consumer<Look> l);
+}

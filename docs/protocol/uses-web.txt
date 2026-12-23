@@ -9,6 +9,8 @@ chat.addListener
 chat.chats
 chat.messages
 chat.sendText
+look.look
+look.onChanged
 session.logout
 settings.back
 settings.nav

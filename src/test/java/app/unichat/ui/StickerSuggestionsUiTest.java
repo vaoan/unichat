@@ -40,6 +40,7 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 @EnabledIfSystemProperty(named = "unichat.uiTests", matches = "true")
 class StickerSuggestionsUiTest {
     private MockChatService svc;
+    private final app.unichat.support.ManualLater later = new app.unichat.support.ManualLater();
     @SuppressWarnings("NullAway.Init") // the @BeforeEach sets it
     private Stage stage;
     @SuppressWarnings("NullAway.Init") // the @BeforeEach sets it
@@ -66,6 +67,8 @@ class StickerSuggestionsUiTest {
     private void openWith(MockChatService service) throws InterruptedException {
         svc = service;
         svc.noAutoReplies();
+        app.unichat.service.WindowViews.start(svc, app.unichat.service.WindowStates.inMemory(), later,
+                java.time.Clock.system(java.time.ZoneId.systemDefault())); // the core's pause, run by hand
         chat = svc.chats().stream().filter(c -> c.features().accepts(RoomFeatures.STICKER)).findFirst().orElseThrow().id();
         FxWait.onFx(() -> {
             stage = new Stage();
@@ -81,6 +84,7 @@ class StickerSuggestionsUiTest {
     @AfterEach
     void close() throws Exception {
         Settings.get().setSuggestStickers(true);
+        app.unichat.service.WindowViews.forget(svc);
         svc.stop();
         FxWait.onFx(() -> {
             view.dispose();
@@ -164,7 +168,7 @@ class StickerSuggestionsUiTest {
         type("😂");
         FxWait.until("offered while on", () -> offered().size() == 1);
         Settings.get().setSuggestStickers(false);
-        FxWait.onFx(view::settingsSynced);  // as Ajustes and the cloud apply a change
+        later.runAll(); // the core tells the window's look, as for any change
         FxWait.settled();
         assertTrue(offered().isEmpty(), "the row showing went at once, not at the next key");
         type("🙏");

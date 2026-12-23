@@ -26,7 +26,7 @@ import app.unichat.ui.media.AudioPlayback;
 import app.unichat.ui.media.ImageCache;
 import app.unichat.ui.settings.CloudPage;
 import app.unichat.ui.settings.SettingsWindow;
-import app.unichat.ui.settings.SyncedSettings;
+import app.unichat.ui.settings.LookFollower;
 import app.unichat.ui.timeline.CloakBar;
 import app.unichat.ui.timeline.CloakSend;
 import app.unichat.ui.timeline.Composer;
@@ -65,6 +65,8 @@ public final class MainView extends StackPane {
     /** Where this window is, as the core keeps it. */
     private final KeptPlace place;
     private final app.unichat.api.WindowRoles roles; // this window's in the core: its settings too
+    /** Stops following the core's look (a view replaced keeps nothing listening). */
+    private final Runnable unfollowLook;
     private final ChatListPane listPane;
     private final ThreadPane thread;
     private final InfoPane info;
@@ -227,6 +229,7 @@ public final class MainView extends StackPane {
         addEventFilter(KeyEvent.KEY_RELEASED, e -> thread.composer().aiKeyReleased(e.getCode()));
         stage.showingProperty().addListener(onShowing);
         stage.focusedProperty().addListener(onFocused);
+        unfollowLook = LookFollower.follow(roles.look(), this::appearanceChanged);
 
         this.svc.addListener(listener);
         refreshAll();
@@ -252,6 +255,7 @@ public final class MainView extends StackPane {
     }
 
     public void dispose() {
+        unfollowLook.run();
         stage.showingProperty().removeListener(onShowing);
         stage.focusedProperty().removeListener(onFocused);
         thread.dispose();
@@ -682,7 +686,7 @@ public final class MainView extends StackPane {
     }
 
     public void showSettings() {
-        SettingsWindow.show(stage, svc, roles, this::appearanceChanged, onLogout, this::openChatId, this::toast);
+        SettingsWindow.show(stage, svc, roles, onLogout, this::openChatId, this::toast);
     }
 
     /** The stickers of the one emoji typed, above the message box. */
@@ -736,8 +740,4 @@ public final class MainView extends StackPane {
                 ? () -> showAccounts().showRecover() : null); // a lambda: one method more and PMD's TooManyMethods fails the view
     }
 
-    /** The settings changed on another computer and came through the cloud: applied now, as Ajustes would. UI thread. */
-    public void settingsSynced() {
-        SyncedSettings.apply(this::appearanceChanged);
-    }
 }

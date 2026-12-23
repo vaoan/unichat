@@ -89,6 +89,18 @@ from; `bars_dismissUpdate`), and toasts (`bars_onToast`: the text and how long i
 preferences' warning comes first). `bars_onChanged` says when to ask again; `bars_fixAlert` puts the settings' sheet
 for that network's new account in the window's place.
 
+Settings are the core's pages (`settings` role, per window): `settings_nav` lists them, `settings_page` is the one the
+window's place shows (`window` sheet `SETTINGS`), as groups of typed items. A window draws each item by its kind and
+sends only what the item offers: `settings_set(item, value)` for what is typed or chosen, `settings_press(item, option)`
+for a button or a menu (its answer, when not empty, is text to copy), `settings_show(page)` (`""` for the first) and
+`settings_back` for a step's back button. Anything else is refused with a sentence to show. `settings_onChanged` says
+when to ask again (changes in a row told once, 100 ms after the first); after its own action a window asks at once.
+
+How a window looks is the core's too (`look` role, per window): `look_look` gives the theme, accent, text size,
+contrast and motion (each `SYSTEM`, `ON` or `OFF`, with what the computer says), focus, spacing, font, list density, the
+AI's buttons and the language in use; `look_onChanged` tells each new look, a choice in any window or one from another
+computer through the cloud. A window whose language differs draws itself again in the new one.
+
 ## Signing in
 
 `welcome` and `texts` are served always. Signed in, the core serves the session's roles (`chat`, `session`, …) and

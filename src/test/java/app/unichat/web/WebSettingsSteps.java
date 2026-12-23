@@ -20,6 +20,23 @@ final class WebSettingsSteps {
         p.waitFor("document.querySelector('#settings')?.dataset.page === " + quoted(page));
     }
 
+    /** Marks the page as it is now: {@link #untilReloaded} waits for another. */
+    static void markPage(WebPage p) throws IOException, InterruptedException {
+        var _ = p.eval("window.marked = true; 0");
+    }
+
+    /** Waits for a page loaded since {@link #markPage}, where {@code condition} holds; a wait cut by the reload goes on. */
+    static void untilReloaded(WebPage p, String condition) throws IOException, InterruptedException {
+        while (true) {
+            try {
+                p.waitFor("!window.marked && " + condition);
+                return;
+            } catch (IOException cut) {
+                if (!String.valueOf(cut.getMessage()).contains("navigated")) throw cut;
+            }
+        }
+    }
+
     /** The selector of item {@code id}'s row. */
     static String item(String id) { return "[data-item=" + quoted(id) + "]"; }
 

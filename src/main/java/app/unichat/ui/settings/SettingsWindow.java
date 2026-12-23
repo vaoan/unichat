@@ -29,7 +29,7 @@ import java.util.function.Consumer;
  */
 public final class SettingsWindow {
     /** Pages this window still draws itself, until each moves to the core. */
-    private static final Set<String> OWN = Set.of("accounts", "profile", "appearance", "accessibility", "privacy", "networks",
+    private static final Set<String> OWN = Set.of("accounts", "profile", "privacy", "networks",
             "cloud", "speech", "ai", "gifs", "about");
 
     private static @Nullable Stage open;
@@ -63,7 +63,7 @@ public final class SettingsWindow {
     }
 
     /** Opens the window (or brings it forward) on this window's settings, {@code roles}'. */
-    public static void show(Window owner, ChatService given, WindowRoles roles, Runnable onAppearanceChanged, Runnable onLogout,
+    public static void show(Window owner, ChatService given, WindowRoles roles, Runnable onLogout,
                             Consumer<String> openChatId, Consumer<String> toast) {
         Stage shown = open;
         if (shown != null) {
@@ -86,7 +86,7 @@ public final class SettingsWindow {
                 setText(empty || item == null ? null : item.title());
             }
         });
-        Legacy legacy = new Legacy(svc, stage, onAppearanceChanged, onLogout, openChatId, toast);
+        Legacy legacy = new Legacy(svc, stage, onLogout, openChatId, toast);
         Drawn drawn = new Drawn(settings, content, nav, legacy);
         nav.getSelectionModel().selectedItemProperty().addListener((o, a, chosen) -> {
             if (chosen != null && !drawn.drawing && !chosen.id().equals(settings.page().id())) {
@@ -173,7 +173,7 @@ public final class SettingsWindow {
     }
 
     /** The pages this window still draws itself, as it did before they move to the core. */
-    private record Legacy(ChatService svc, Stage stage, Runnable onAppearanceChanged, Runnable onLogout,
+    private record Legacy(ChatService svc, Stage stage, Runnable onLogout,
                           Consumer<String> openChatId, Consumer<String> toast) {
         Node page(String id) {
             dispose();
@@ -186,7 +186,7 @@ public final class SettingsWindow {
                 pane.getStyleClass().add("settings-page");
                 return pane;
             }
-            return scrolled(Objects.requireNonNull(LegacyPages.build(id, svc, stage, onAppearanceChanged, onLogout, toast)));
+            return scrolled(Objects.requireNonNull(LegacyPages.build(id, svc, stage, onLogout, toast)));
         }
 
         void dispose() {
