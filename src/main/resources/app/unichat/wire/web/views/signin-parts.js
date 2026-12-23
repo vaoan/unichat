@@ -85,7 +85,7 @@ export function Shown({ shown }) {
   if (!shown) return null;
   return html`<figure class=${cls('shown', shown.kind.toLowerCase())}>
     ${shown.qr && qr(shown.qr, shown.a11y)}
-    ${!shown.qr && shown.picture && html`<img src=${fileAddress(shown.picture)} alt=${shown.a11y}/>`}
+    ${!shown.qr && shown.picture && html`<img class="qr" src=${fileAddress(shown.picture)} alt=${shown.a11y}/>`}
     ${shown.text && html`<p class="code" aria-label=${shown.a11y}>${shown.text}</p>`}
     ${shown.copy && html`<button type="button" class="copy" onClick=${() => navigator.clipboard.writeText(shown.text)}>${shown.copy}</button>`}
     ${shown.note && html`<figcaption>${shown.note}</figcaption>`}
