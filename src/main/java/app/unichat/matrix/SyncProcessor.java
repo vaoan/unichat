@@ -46,6 +46,8 @@ final class SyncProcessor {
     static final class Result {
         boolean chatsChanged;
         final Set<String> messagesChanged = new LinkedHashSet<>();
+        /** Chats whose typing the server said in this round (its end isn't always said: {@code service.TypingTimeout}). */
+        final Set<String> typingHeard = new LinkedHashSet<>();
         /** New incoming live messages (not outgoing, not system), candidates for notifications. */
         final List<Message> newMessages = new ArrayList<>();
         /** Per room, the time up to which I've read (my own receipts, e.g. read on the phone). */
@@ -555,6 +557,7 @@ final class SyncProcessor {
                 if (!uid.equals(me)) typing.add(fields.nameOf(room, uid));
             }
             room.chat.setTyping(typing);
+            r.typingHeard.add(room.chat.id());
             r.chatsChanged = true;
         } else if ("m.receipt".equals(type)) {
             for (Map.Entry<String, JsonNode> e : c.properties()) {

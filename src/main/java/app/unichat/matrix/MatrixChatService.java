@@ -152,6 +152,7 @@ public final class MatrixChatService implements ChatService, BridgeAccess, Folde
         io.execute(profiles::loadMine);
         io.execute(bridges::checkBridges);
         var _ = timer.scheduleWithFixedDelay(chatActions::checkReminders, 10, 10, TimeUnit.SECONDS);
+        var _ = timer.scheduleWithFixedDelay(chatActions::endUnsaidTyping, 10, 10, TimeUnit.SECONDS);
         bridges.watchLiveStates();
         sender.again().follow(bridges.liveStates(), id -> {
             Chat c = core.chat(id);
@@ -488,6 +489,7 @@ public final class MatrixChatService implements ChatService, BridgeAccess, Folde
         if (r.chatsChanged || !r.messagesChanged.isEmpty()) olderChats.arrivals().roomsChanged();
         // Read elsewhere (the phone, another client): nothing up to there is news any more.
         r.readByMe.forEach(notifyGate::seen);
+        chatActions.typingHeard(r.typingHeard);
         if (!notify) {
             // Initial sync or catch-up: everything there is counts as seen, so it can't be announced later.
             synchronized (proc) {
