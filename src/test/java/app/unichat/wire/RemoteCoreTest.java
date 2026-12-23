@@ -87,7 +87,9 @@ class RemoteCoreTest {
             RemoteCore.use(client);
             assertTrue(Proxy.isProxyClass(Core.preferences().getClass()));
             assertEquals(scale, Core.preferences().fontScale());
-            assertEquals(CoreRoles.coreGetters().size(), CoreRoles.full(new MockChatService()).size() - 5, "chat, texts, saving, window and bars besides");
+            // Beside the getters: chat, texts, saving, and each of a window's own roles (its place, bars, sign-ins…).
+            int windows = app.unichat.api.WindowRoles.class.getRecordComponents().length;
+            assertEquals(CoreRoles.coreGetters().size() + 3 + windows, CoreRoles.full(new MockChatService()).size());
         }
     }
 
