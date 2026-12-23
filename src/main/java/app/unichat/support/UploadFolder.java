@@ -11,6 +11,25 @@ public final class UploadFolder {
         return DataDir.of().resolve("cache").resolve("uploads");
     }
 
+    /**
+     * Deletes {@code file} if it is one of them (and its own folder, once empty); a file of the person's own is never
+     * touched. Uploads hold what's private (a cookies.txt): one nobody reads goes at once, not a day later.
+     */
+    public static void discard(Path file) {
+        if (!holds(file)) return;
+        try {
+            java.nio.file.Files.deleteIfExists(file);
+            Path folder = file.getParent();
+            if (folder != null && holds(folder) && !folder.toRealPath().equals(path().toRealPath())) {
+                try (var left = java.nio.file.Files.list(folder)) {
+                    if (left.findAny().isEmpty()) java.nio.file.Files.deleteIfExists(folder);
+                }
+            }
+        } catch (java.io.IOException e) {
+            // the uploads' own tidying takes it within a day
+        }
+    }
+
     /** Whether {@code file} is one of them: its real place under the uploads' folder (a link elsewhere isn't). */
     public static boolean holds(Path file) {
         try {

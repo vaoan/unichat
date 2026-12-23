@@ -71,9 +71,10 @@ final class WindowSignIns {
         if (now != null) now.submit(values);
     }
 
+    /** The file goes to the step that asked for one; an upload no step took is deleted at once. */
     void useCookieFile(Path file) {
         SignInRun now = current();
-        if (now != null) now.useCookieFile(file);
+        if (now == null || !now.useCookieFile(file)) app.unichat.support.UploadFolder.discard(file);
     }
 
     void captured(Map<String, String> values) {

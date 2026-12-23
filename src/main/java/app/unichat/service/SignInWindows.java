@@ -161,6 +161,7 @@ final class SignInWindows {
         public void useCookieFile(Path file) {
             WindowSignIns now = current(window);
             if (now != null) now.useCookieFile(file);
+            else app.unichat.support.UploadFolder.discard(file); // no sign-in asked for it
         }
 
         @Override

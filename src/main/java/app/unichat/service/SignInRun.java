@@ -15,7 +15,7 @@ interface SignInRun {
     default void submit(Map<String, String> values) { /* no fields on this screen */ }
 
     /** The person picked a cookies.txt. */
-    default void useCookieFile(Path file) { /* no file asked for */ }
+    default boolean useCookieFile(Path file) { return false; }
 
     /** The window's embedded site gave these. */
     default void captured(Map<String, String> values) { /* no site open */ }

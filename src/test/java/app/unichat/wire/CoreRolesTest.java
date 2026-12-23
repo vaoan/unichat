@@ -56,6 +56,32 @@ class CoreRolesTest {
     }
 
     @Test
+    void secretGettersAreNeverServedToAPage() throws java.io.IOException, InterruptedException {
+        try (WireServer server = WireServer.start(CoreRoles.full(new MockChatService()));
+             java.net.http.HttpClient http = java.net.http.HttpClient.newBuilder().version(java.net.http.HttpClient.Version.HTTP_1_1).build()) {
+            String spec = "{\"network\":\"INSTAGRAM\",\"required\":[\"sessionid\"],\"optional\":[],\"domains\":[\"instagram.com\"]}";
+            for (String call : java.util.List.of(
+                    "\"browserSignIn\",\"method\":\"findSessions\",\"types\":[\"app.unichat.api.CookieSpec\"],\"args\":[" + spec + "]",
+                    "\"browserSignIn\",\"method\":\"fromCookieTxt\",\"types\":[\"java.nio.file.Path\",\"app.unichat.api.CookieSpec\"],\"args\":[\"x\"," + spec + "]",
+                    "\"browserSignIn\",\"method\":\"fromCookieTxt\",\"types\":[\"java.nio.file.Path\",\"app.unichat.model.Network\"],\"args\":[\"x\",\"INSTAGRAM\"]",
+                    "\"browserSignIn\",\"method\":\"chromeFor\",\"args\":[\"LINKEDIN\"]",
+                    "\"telegramKeys\",\"method\":\"apiHash\",\"args\":[]")) {
+                String body = "{\"role\":" + call + "}";
+                String answer = http.send(java.net.http.HttpRequest.newBuilder(server.address().resolve("rpc"))
+                        .header("Authorization", "Bearer " + server.token()).header(WireServer.CONTRACT, Contract.CURRENT.toString())
+                        .POST(java.net.http.HttpRequest.BodyPublishers.ofString(body)).build(), java.net.http.HttpResponse.BodyHandlers.ofString()).body();
+                assertTrue(answer.contains("\"ok\":false") && answer.contains("No method"), call + " → " + answer);
+            }
+        }
+        com.fasterxml.jackson.databind.JsonNode roles = Contract.of(CoreRoles.full(new MockChatService())).path("roles");
+        for (String gone : java.util.List.of("findSessions", "fromCookieTxt", "chromeFor")) {
+            assertFalse(roles.path("browserSignIn").has(gone), gone);
+        }
+        assertFalse(roles.path("telegramKeys").has("apiHash"));
+        assertTrue(roles.path("telegramKeys").has("saved"), "what a window needs stays");
+    }
+
+    @Test
     void theContractNeverListsWhatIsNeverServed() {
         com.fasterxml.jackson.databind.JsonNode roles = Contract.of(CoreRoles.window(new MockChatService(), null)).path("roles");
         com.fasterxml.jackson.databind.JsonNode prefs = roles.path("preferences");

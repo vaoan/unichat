@@ -85,38 +85,55 @@ final class BridgeFlowRun implements SignInRun {
     public void choose(String id) {
         BridgeSignIn.Step step;
         synchronized (this) {
-            if (cancelled || (busy && !"cancel".equals(id))) return;
+            if (!claim(id)) return; // only what the screen offers, one at a time
             step = current;
         }
+        if (!act(id, step)) release();
+    }
+
+    /** Does what {@code id} says on {@code step}; false when it did nothing after all. */
+    private boolean act(String id, BridgeSignIn.@Nullable Step step) {
         BridgeSignIn.CookieParams params = step == null ? null : step.cookies();
         switch (id) {
             case "done" -> {
-                if (step == null || !step.isComplete()) return;
+                if (step == null || !step.isComplete()) return false;
                 access.loginFinished(n);
                 done.run();
             }
             case "retry" -> retry();
             case "botChat" -> useBotChat.run();
             case "chrome" -> {
-                if (step != null && params != null) chrome(step, params);
+                if (step == null || params == null) return false;
+                chrome(step, params);
             }
             case "cancel" -> cookies.stopChrome();
             case "here" -> {
-                if (params == null) return;
+                if (params == null) return false;
                 synchronized (this) {
                     embedOpen = true;
                 }
                 show(shownWith(cookies.embed(params)));
             }
             default -> {
-                if (id.startsWith("flow:")) {
-                    offered().stream().filter(f -> id.equals("flow:" + f.id())).findFirst().ifPresent(this::start);
-                } else if (id.startsWith("session:") && step != null && params != null) {
-                    Map<String, String> values = cookies.values(params, id);
-                    if (values != null) send(step, values);
-                }
+                return other(id, step, params);
             }
         }
+        return true;
+    }
+
+    /** A flow or a session found. */
+    private boolean other(String id, BridgeSignIn.@Nullable Step step, BridgeSignIn.@Nullable CookieParams params) {
+        if (id.startsWith("flow:")) {
+            BridgeSignIn.Flow flow = offered().stream().filter(f -> id.equals("flow:" + f.id())).findFirst().orElse(null);
+            if (flow == null) return false;
+            start(flow);
+            return true;
+        }
+        Map<String, String> values = step == null || params == null ? null : cookies.values(params, id);
+        if (step == null || values == null) return false;
+        show(text.sending(shownNow(), I18n.t("login.pane.connecting")));
+        send(step, values);
+        return true;
     }
 
     @Override
@@ -124,7 +141,8 @@ final class BridgeFlowRun implements SignInRun {
         BridgeSignIn.Step step;
         synchronized (this) {
             step = current;
-            if (cancelled || busy || step == null || !"user_input".equals(step.type())) return;
+            if (cancelled || busy || step == null || !"user_input".equals(step.type()) || shown.fields().isEmpty()) return;
+            busy = true; // until the problem or the answer shows
         }
         Map<String, String> answers = new LinkedHashMap<>();
         for (BridgeSignIn.Field f : step.fields()) {
@@ -142,10 +160,10 @@ final class BridgeFlowRun implements SignInRun {
     }
 
     @Override
-    public void useCookieFile(Path file) {
-        BridgeSignIn.Step step = cookieStep();
+    public boolean useCookieFile(Path file) {
+        BridgeSignIn.Step step = claimCookieStep(SignIns.Look.FILE);
         BridgeSignIn.CookieParams params = step == null ? null : step.cookies();
-        if (step == null || params == null) return;
+        if (step == null || params == null) return false; // no file was asked for: not taken
         show(text.sending(shownNow(), I18n.t("login.pane.connecting")));
         later(() -> cookies.read(params, file), r -> {
             CookieTxtResult.Kind kind = r.kind();
@@ -156,13 +174,15 @@ final class BridgeFlowRun implements SignInRun {
                         : java.util.Objects.requireNonNullElse(r.message(), ""));
             }
         }, e -> failed(I18n.t("login.pane.failed", n.displayName()), e));
+        return true;
     }
 
     @Override
     public void captured(Map<String, String> values) {
-        BridgeSignIn.Step step = cookieStep();
+        BridgeSignIn.Step step;
         synchronized (this) {
-            if (step == null || !embedOpen) return; // nothing was opened to give these
+            step = embedOpen ? claimCookieStep(null) : null;
+            if (step == null) return; // nothing was opened to give these, or an answer is on its way
             embedOpen = false;
         }
         show(text.working(I18n.t("login.pane.connecting")));
@@ -303,10 +323,28 @@ final class BridgeFlowRun implements SignInRun {
         return java.util.Objects.requireNonNull(api, "the bridge was made ready first");
     }
 
-    private synchronized BridgeSignIn.@Nullable Step cookieStep() {
+    /**
+     * The cookie step on screen, now busy with what the person gave; null (and nothing claimed) when there is none, an
+     * answer is already on its way, or the screen offers no {@code look} choice (null: any).
+     */
+    private synchronized BridgeSignIn.@Nullable Step claimCookieStep(SignIns.@Nullable Look look) {
         BridgeSignIn.Step s = current;
-        return !cancelled && !busy && s != null && "cookies".equals(s.type()) ? s : null;
+        if (cancelled || busy || s == null || !"cookies".equals(s.type())) return null;
+        if (look != null && shown.choices().stream().noneMatch(c -> c.look() == look && c.enabled())) return null;
+        busy = true;
+        return s;
     }
+
+    /** Whether {@code id} may be done now: the screen offers it, and nothing else is on its way (but closing Chrome). */
+    private synchronized boolean claim(String id) {
+        if (cancelled) return false;
+        if ("cancel".equals(id)) return busy && shown.choices().stream().anyMatch(c -> "cancel".equals(c.id()));
+        if (busy || shown.choices().stream().noneMatch(c -> c.id().equals(id) && c.enabled())) return false;
+        busy = true;
+        return true;
+    }
+
+    private synchronized void release() { busy = false; }
 
     private synchronized List<BridgeSignIn.Flow> offered() { return flows; }
 
@@ -334,8 +372,12 @@ final class BridgeFlowRun implements SignInRun {
         int at;
         synchronized (this) {
             at = ++turn;
+            busy = true; // until its answer is shown
         }
         work.execute(() -> {
+            synchronized (this) {
+                if (cancelled || at != turn) return; // left, or something newer came, before it ran
+            }
             T got;
             try {
                 got = call.call();
@@ -350,9 +392,8 @@ final class BridgeFlowRun implements SignInRun {
         });
     }
 
+    /** Whether the answer of the call made on {@code at} may still show (it stays busy until what it leads to shows). */
     private synchronized boolean live(int at) {
-        if (cancelled || at != turn) return false;
-        busy = false;
-        return true;
+        return !cancelled && at == turn;
     }
 }

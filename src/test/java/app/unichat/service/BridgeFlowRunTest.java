@@ -18,6 +18,7 @@ import static app.unichat.service.ScriptedBridgeSignIn.step;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
+import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 /** A bridge's own sign-in, run by the core step by step; the window only draws each screen and says what was done. */
@@ -240,5 +241,62 @@ class BridgeFlowRunTest {
         assertEquals(before, shown.size(), "nothing shown after leaving");
         run.choose("done");
         assertFalse(svc.finished().contains(Network.WHATSAPP));
+    }
+
+    private final app.unichat.login.FakeBrowserSignIn browser = new app.unichat.login.FakeBrowserSignIn();
+
+    /** A run whose bridge asks for {@code params} first, with the fake's sessions; {@code embeds} as the window said. */
+    private BridgeFlowRun cookieRun(Network n, BridgeSignIn.CookieParams params, boolean embeds, Executor work) {
+        bridge.flows = List.of(new BridgeSignIn.Flow("cookies", "Cookies", ""));
+        bridge.starts.put("cookies", step("cookies", "fi.mau.cookies", List.of(), null, params));
+        browser.sessions = List.of(new app.unichat.api.BrowserSession("Firefox", "", CookieSourcesTest.COOKIES));
+        return new BridgeFlowRun(n, svc, work, shown::add, done::incrementAndGet, botChat::incrementAndGet,
+                new CookieSources(n, browser, embeds, work));
+    }
+
+    private static java.nio.file.Path uploaded() throws java.io.IOException {
+        java.nio.file.Path folder = java.nio.file.Files.createDirectories(app.unichat.support.UploadFolder.path().resolve("t" + System.nanoTime()));
+        return java.nio.file.Files.writeString(folder.resolve("cookies.txt"), "# Netscape HTTP Cookie File\n");
+    }
+
+    @Test
+    void onlyWhatWasOfferedIsTaken() throws java.io.IOException {
+        BridgeFlowRun run = cookieRun(Network.INSTAGRAM, CookieSourcesTest.INSTAGRAM, false, Runnable::run);
+        run.begin();
+        assertEquals(List.of("session:0", "file"), last().choices().stream().map(SignIns.Choice::id).toList());
+        run.choose("here");
+        assertNull(last().embed(), "a window that can't embed was never offered one");
+        run.captured(Map.of("sessionid", "made-up"));
+        assertEquals(List.of(), bridge.submitted());
+
+        BridgeFlowRun capture = cookieRun(Network.LINKEDIN, CookieSourcesTest.LINKEDIN, true, Runnable::run);
+        capture.begin();
+        assertEquals(List.of("here"), last().choices().stream().map(SignIns.Choice::id).toList());
+        java.nio.file.Path file = uploaded();
+        assertFalse(capture.useCookieFile(file), "no file was asked for");
+        assertEquals(List.of(), browser.readFiles());
+    }
+
+    @Test
+    void oneAnswerPerStepAndNoneAfterLeaving() {
+        ManualWork work = new ManualWork();
+        BridgeFlowRun run = cookieRun(Network.INSTAGRAM, CookieSourcesTest.INSTAGRAM, false, work);
+        run.begin();
+        work.runAll();
+        assertEquals(SignIns.Screen.COOKIES, last().screen());
+        run.choose("session:0");
+        run.choose("session:0");
+        run.submit(Map.of());
+        work.runAll();
+        assertEquals(1, bridge.submitted().size(), "one answer for the step");
+
+        BridgeFlowRun left = cookieRun(Network.INSTAGRAM, CookieSourcesTest.INSTAGRAM, false, work);
+        int before = bridge.submitted().size();
+        left.begin();
+        work.runAll();
+        left.choose("session:0");
+        left.cancel();
+        work.runAll();
+        assertEquals(before, bridge.submitted().size(), "nothing sent once the person left");
     }
 }

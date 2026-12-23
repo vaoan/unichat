@@ -15,6 +15,8 @@ import java.util.Map;
 /** Reads a Netscape-format cookies.txt file into a {@link SessionCookies}. */
 public final class CookieTxt {
     private static final String HTTP_ONLY = "#HttpOnly_";
+    /** The most a cookies.txt is read: one far bigger isn't one. */
+    public static final int MOST_BYTES = 1 << 20;
 
     private CookieTxt() {}
 
@@ -24,6 +26,8 @@ public final class CookieTxt {
      * @throws IOException if the file cannot be read
      */
     public static SessionCookies read(Path file, CookieSpec spec, Instant now) throws IOException {
+        long size = Files.size(file);
+        if (size > MOST_BYTES) throw new IOException("A cookies.txt this big is too big to be one: " + size + " bytes");
         long nowSec = now.getEpochSecond();
         Map<String, String> byName = new HashMap<>();
         for (String raw : Files.readAllLines(file, StandardCharsets.UTF_8)) {

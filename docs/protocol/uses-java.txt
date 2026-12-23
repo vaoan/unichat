@@ -34,9 +34,6 @@ bars.fixAlert
 bars.onChanged
 bars.onToast
 bars.update
-browserSignIn.chromeFor
-browserSignIn.findSessions
-browserSignIn.fromCookieTxt
 browserSignIn.isCookieNetwork
 chat.accounts
 chat.addAccount
@@ -218,7 +215,6 @@ style.save
 style.text
 style.undoLast
 style.writtenByAi
-telegramKeys.apiHash
 telegramKeys.apiId
 telegramKeys.problem
 telegramKeys.save

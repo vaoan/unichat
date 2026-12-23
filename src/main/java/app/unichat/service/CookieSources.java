@@ -14,7 +14,6 @@ import app.unichat.support.UploadFolder;
 import org.jspecify.annotations.Nullable;
 
 import java.io.IOException;
-import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.ArrayList;
 import java.util.List;
@@ -109,11 +108,10 @@ final class CookieSources {
 
     /** Reads {@code file} as a cookies.txt for {@code params}; an uploaded one is deleted, read well or not. Blocking. */
     CookieTxtResult read(BridgeSignIn.CookieParams params, Path file) {
-        boolean uploaded = UploadFolder.holds(file);
         try {
             return browser.fromCookieTxt(file, spec(params));
         } finally {
-            if (uploaded) delete(file);
+            UploadFolder.discard(file);
         }
     }
 
@@ -159,19 +157,5 @@ final class CookieSources {
 
     private static SignIns.Choice choice(String id, String title, SignIns.Look look, String a11y) {
         return new SignIns.Choice(id, title, "", look, true, false, "", a11y, "");
-    }
-
-    private static void delete(Path file) {
-        try {
-            Files.deleteIfExists(file);
-            Path folder = file.getParent();
-            if (folder != null && UploadFolder.holds(folder) && !folder.equals(UploadFolder.path())) {
-                try (var left = Files.list(folder)) {
-                    if (left.findAny().isEmpty()) Files.deleteIfExists(folder);
-                }
-            }
-        } catch (IOException e) {
-            // the uploads' own tidying takes it within a day
-        }
     }
 }

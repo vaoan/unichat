@@ -1,6 +1,6 @@
 {
   "$schema" : "https://json-schema.org/draft/2020-12/schema",
-  "version" : "4.2",
+  "version" : "5.0",
   "roles" : {
     "ai" : {
       "enabled" : [ {
@@ -451,71 +451,6 @@
       } ]
     },
     "browserSignIn" : {
-      "chromeFor" : [ {
-        "params" : [ {
-          "$ref" : "#/$defs/Network",
-          "x-name" : "n"
-        } ],
-        "types" : [ "app.unichat.model.Network" ],
-        "result" : {
-          "type" : [ "string", "null" ],
-          "x-handle" : true
-        }
-      } ],
-      "findSessions" : [ {
-        "params" : [ {
-          "$ref" : "#/$defs/CookieSpec",
-          "x-name" : "spec"
-        } ],
-        "types" : [ "app.unichat.api.CookieSpec" ],
-        "result" : {
-          "type" : "array",
-          "items" : {
-            "$ref" : "#/$defs/BrowserSession"
-          },
-          "x-job" : true
-        }
-      }, {
-        "params" : [ {
-          "$ref" : "#/$defs/Network",
-          "x-name" : "n"
-        } ],
-        "types" : [ "app.unichat.model.Network" ],
-        "result" : {
-          "type" : "array",
-          "items" : {
-            "$ref" : "#/$defs/BrowserSession"
-          },
-          "x-job" : true
-        }
-      } ],
-      "fromCookieTxt" : [ {
-        "params" : [ {
-          "type" : "string",
-          "x-handle" : true,
-          "x-name" : "file"
-        }, {
-          "$ref" : "#/$defs/CookieSpec",
-          "x-name" : "spec"
-        } ],
-        "types" : [ "java.nio.file.Path", "app.unichat.api.CookieSpec" ],
-        "result" : {
-          "$ref" : "#/$defs/CookieTxtResult"
-        }
-      }, {
-        "params" : [ {
-          "type" : "string",
-          "x-handle" : true,
-          "x-name" : "file"
-        }, {
-          "$ref" : "#/$defs/Network",
-          "x-name" : "n"
-        } ],
-        "types" : [ "java.nio.file.Path", "app.unichat.model.Network" ],
-        "result" : {
-          "$ref" : "#/$defs/CookieTxtResult"
-        }
-      } ],
       "isCookieNetwork" : [ {
         "params" : [ {
           "$ref" : "#/$defs/Network",
@@ -3339,13 +3274,6 @@
       } ]
     },
     "telegramKeys" : {
-      "apiHash" : [ {
-        "params" : [ ],
-        "types" : [ ],
-        "result" : {
-          "type" : "string"
-        }
-      } ],
       "apiId" : [ {
         "params" : [ ],
         "types" : [ ],
@@ -5222,26 +5150,6 @@
       },
       "required" : [ "loginId", "type", "stepId", "instructions", "fields" ]
     },
-    "BrowserSession" : {
-      "x-java" : "app.unichat.api.BrowserSession",
-      "type" : "object",
-      "additionalProperties" : false,
-      "properties" : {
-        "@type" : {
-          "const" : "app.unichat.api.BrowserSession"
-        },
-        "browser" : {
-          "type" : "string"
-        },
-        "profile" : {
-          "type" : "string"
-        },
-        "cookies" : {
-          "$ref" : "#/$defs/SessionCookies"
-        }
-      },
-      "required" : [ "browser", "profile", "cookies" ]
-    },
     "Chat" : {
       "x-java" : "app.unichat.model.Chat",
       "type" : "object",
@@ -5705,75 +5613,6 @@
         }
       },
       "required" : [ "id", "name", "identifiers" ]
-    },
-    "CookieSpec" : {
-      "x-java" : "app.unichat.api.CookieSpec",
-      "type" : "object",
-      "additionalProperties" : false,
-      "properties" : {
-        "@type" : {
-          "const" : "app.unichat.api.CookieSpec"
-        },
-        "network" : {
-          "$ref" : "#/$defs/Network"
-        },
-        "required" : {
-          "type" : "array",
-          "items" : {
-            "type" : "string"
-          },
-          "uniqueItems" : true
-        },
-        "optional" : {
-          "type" : "array",
-          "items" : {
-            "type" : "string"
-          },
-          "uniqueItems" : true
-        },
-        "domains" : {
-          "type" : "array",
-          "items" : {
-            "type" : "string"
-          },
-          "uniqueItems" : true
-        }
-      },
-      "required" : [ "network", "required", "optional", "domains" ]
-    },
-    "CookieTxtResult" : {
-      "x-java" : "app.unichat.api.CookieTxtResult",
-      "type" : "object",
-      "additionalProperties" : false,
-      "properties" : {
-        "@type" : {
-          "const" : "app.unichat.api.CookieTxtResult"
-        },
-        "kind" : {
-          "$ref" : "#/$defs/CookieTxtResult.Kind"
-        },
-        "cookies" : {
-          "anyOf" : [ {
-            "$ref" : "#/$defs/SessionCookies"
-          }, {
-            "type" : "null"
-          } ]
-        },
-        "missing" : {
-          "type" : "array",
-          "items" : {
-            "type" : "string"
-          }
-        },
-        "message" : {
-          "type" : [ "string", "null" ]
-        }
-      },
-      "required" : [ "kind", "missing" ]
-    },
-    "CookieTxtResult.Kind" : {
-      "x-java" : "app.unichat.api.CookieTxtResult$Kind",
-      "enum" : [ "OK", "MISSING", "ERROR" ]
     },
     "FixMode" : {
       "x-java" : "app.unichat.api.FixMode",
@@ -6523,26 +6362,6 @@
     "SendAs" : {
       "x-java" : "app.unichat.service.SendAs",
       "enum" : [ "AS_IS", "PHOTO", "DOCUMENT", "MOVING" ]
-    },
-    "SessionCookies" : {
-      "x-java" : "app.unichat.api.SessionCookies",
-      "type" : "object",
-      "additionalProperties" : false,
-      "properties" : {
-        "@type" : {
-          "const" : "app.unichat.api.SessionCookies"
-        },
-        "network" : {
-          "$ref" : "#/$defs/Network"
-        },
-        "values" : {
-          "type" : "object",
-          "additionalProperties" : {
-            "type" : "string"
-          }
-        }
-      },
-      "required" : [ "network", "values" ]
     },
     "SharedSession" : {
       "x-java" : "app.unichat.support.SharedSession",
@@ -7334,16 +7153,6 @@
       "cookies" : null,
       "userLoginId" : null
     },
-    "BrowserSession" : {
-      "@type" : "app.unichat.api.BrowserSession",
-      "browser" : "text",
-      "profile" : "text",
-      "cookies" : {
-        "@type" : "app.unichat.api.SessionCookies",
-        "network" : "WHATSAPP",
-        "values" : { }
-      }
-    },
     "Chat" : {
       "@type" : "app.unichat.model.Chat",
       "id" : "text",
@@ -7490,21 +7299,6 @@
       "mxid" : null,
       "dmRoomId" : null
     },
-    "CookieSpec" : {
-      "@type" : "app.unichat.api.CookieSpec",
-      "network" : "WHATSAPP",
-      "required" : [ ],
-      "optional" : [ ],
-      "domains" : [ ]
-    },
-    "CookieTxtResult" : {
-      "@type" : "app.unichat.api.CookieTxtResult",
-      "kind" : "OK",
-      "cookies" : null,
-      "missing" : [ ],
-      "message" : null
-    },
-    "CookieTxtResult.Kind" : "OK",
     "FixMode" : "OFF",
     "Folder" : {
       "@type" : "app.unichat.service.Folder",
@@ -7729,11 +7523,6 @@
       "done" : 0.0
     },
     "SendAs" : "AS_IS",
-    "SessionCookies" : {
-      "@type" : "app.unichat.api.SessionCookies",
-      "network" : "WHATSAPP",
-      "values" : { }
-    },
     "SharedSession" : {
       "@type" : "app.unichat.support.SharedSession",
       "bridge" : "text",

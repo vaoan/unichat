@@ -1,5 +1,7 @@
 package app.unichat.wire;
 
+import app.unichat.support.Folders;
+
 import java.io.IOException;
 import java.io.InputStream;
 import java.io.OutputStream;
@@ -34,7 +36,8 @@ final class Uploads {
     Path store(InputStream in, long length, String name) throws IOException {
         byte[] random = new byte[16];
         RANDOM.nextBytes(random);
-        Path own = Files.createDirectories(folder.resolve(HexFormat.of().formatHex(random)));
+        Folders.ownerOnly(folder); // what's uploaded may be private (a cookies.txt): no other account reads it
+        Path own = Folders.ownerOnly(folder.resolve(HexFormat.of().formatHex(random)));
         Path file = own.resolve(clean(name));
         boolean whole = false;
         try (OutputStream out = Files.newOutputStream(file)) {

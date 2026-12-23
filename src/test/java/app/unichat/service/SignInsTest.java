@@ -169,4 +169,20 @@ class SignInsTest {
         states.of("y").closeSheet();
         return new java.lang.ref.WeakReference<>(other);
     }
+
+    @Test
+    void anUploadNoStepTookIsDeleted(@org.junit.jupiter.api.io.TempDir java.nio.file.Path own) throws java.io.IOException {
+        java.nio.file.Path folder = java.nio.file.Files.createDirectories(app.unichat.support.UploadFolder.path().resolve("t" + System.nanoTime()));
+        java.nio.file.Path uploaded = java.nio.file.Files.writeString(folder.resolve("cookies.txt"), "# Netscape HTTP Cookie File\n");
+        java.nio.file.Path mine = java.nio.file.Files.writeString(own.resolve("cookies.txt"), "# Netscape HTTP Cookie File\n");
+        SignIns a = views.signIns("a");
+        a.useCookieFile(uploaded);
+        a.useCookieFile(mine);
+        assertFalse(java.nio.file.Files.exists(uploaded), "no sign-in: the upload goes");
+        assertTrue(java.nio.file.Files.exists(mine), "the person's own file stays");
+        a.start(Network.SIGNAL);
+        java.nio.file.Path another = java.nio.file.Files.writeString(java.nio.file.Files.createDirectories(folder).resolve("again.txt"), "x");
+        a.useCookieFile(another);
+        assertFalse(java.nio.file.Files.exists(another), "a run that asked for no file: it goes too");
+    }
 }

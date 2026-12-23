@@ -2,6 +2,7 @@ package app.unichat.wire;
 
 import app.unichat.api.BrowserSignIn;
 import app.unichat.api.Preferences;
+import app.unichat.api.TelegramApiKeys;
 
 import java.lang.reflect.Method;
 import java.util.Map;
@@ -19,8 +20,11 @@ final class NeverServed {
             // The typed getters and setters stay; so do the core's own folders, which a window has no use for.
             Preferences.class, Set.of("getString", "set", "clear", "getBool", "setBool", "getInt", "getEnum", "getDouble",
                     "dir", "cacheDir"),
-            // Starts the program it's given: the core chooses its browser itself (chromeFor).
-            BrowserSignIn.class, Set.of("chrome"));
+            // Starts the program it's given: the core chooses its browser itself (chromeFor). The others give the person's
+            // cookies, for any site a window names, or where the core finds a browser: a sign-in keeps them in the core.
+            BrowserSignIn.class, Set.of("chrome", "findSessions", "fromCookieTxt", "chromeFor"),
+            // The key itself: a window shows whether it is saved and what's wrong with it, never the key.
+            TelegramApiKeys.class, Set.of("apiHash"));
 
     private NeverServed() {}
 
