@@ -56,7 +56,7 @@ class TrayTest {
     }
 
     private static Tray tray() {
-        return new Tray(() -> { }, () -> { }, id -> { }, () -> { });
+        return new Tray(() -> { }, id -> { }, () -> { });
     }
 
     /** What AWT's thread had queued before this has run. */
@@ -106,7 +106,7 @@ class TrayTest {
     void theTrayClickedBeforeAnyNoticeBringsTheWindowAlone() {
         AtomicInteger shown = new AtomicInteger();
         List<String> opened = new CopyOnWriteArrayList<>();
-        Tray n = new Tray(shown::incrementAndGet, () -> { }, opened::add, () -> { });
+        Tray n = new Tray(shown::incrementAndGet, opened::add, () -> { });
         try {
             n.openLast(); // what the tray's click runs: no TrayIcon can be built headless to click
             assertEquals(1, shown.get(), "the window comes");
@@ -119,7 +119,7 @@ class TrayTest {
     @Test
     void aMessageNoticeIsWhereTheTrayClickGoesAndAClearIsNot() throws Exception {
         List<String> opened = new CopyOnWriteArrayList<>();
-        Tray n = new Tray(() -> { }, () -> { }, opened::add, () -> { });
+        Tray n = new Tray(() -> { }, opened::add, () -> { });
         try {
             n.show(new Notice(Notice.Kind.MESSAGE, "!a", "Laura", "hola"));
             n.show(NoticeTexts.cleared("!b"));
@@ -163,7 +163,7 @@ class TrayTest {
         try {
             awtDone();
             assertFalse(n.saidNothingShown());
-            n.show(NoticeTexts.reminder(chat("!r")));
+            assertFalse(n.show(NoticeTexts.reminder(chat("!r"))), "nowhere to show it: a window may draw it");
             awtDone();
             assertTrue(n.saidNothingShown(), "no tray headless: the notice went nowhere, and the log said so");
         } finally {
@@ -290,5 +290,33 @@ class TrayTest {
         }
         assertTrue(Tray.tellsSharedSignIn(State.SIGNED_IN, true));
         assertFalse(Tray.tellsSharedSignIn(State.SIGNED_IN, false));
+    }
+
+    /**
+     * The menu-bar icon's left click follows the windows the core knows (any program's): with one shown and focused it
+     * opens the menu, otherwise it brings the window. Nothing in the core told the tray, so it only ever brought it.
+     */
+    @Test
+    void theLeftClickFollowsTheWindowsTheCoreKnows() {
+        app.unichat.service.WindowStates states = app.unichat.service.WindowStates.inMemory();
+        Tray n = tray();
+        try {
+            n.follow(states);
+            assertFalse(n.leftClickOpensMenu(), "no window: the click brings one");
+            app.unichat.api.WindowState w = states.of("java");
+            w.onTitle(t -> { }); // the window connects
+            w.focus(true);
+            assertTrue(n.leftClickOpensMenu(), "shown and focused: the menu");
+            w.focus(false);
+            assertFalse(n.leftClickOpensMenu(), "behind another app: the click brings it");
+            w.focus(true);
+            w.shown(false);
+            assertFalse(n.leftClickOpensMenu(), "minimised: the click brings it");
+            w.shown(true);
+            states.gone("java");
+            assertFalse(n.leftClickOpensMenu(), "its program ended");
+        } finally {
+            n.dispose();
+        }
     }
 }

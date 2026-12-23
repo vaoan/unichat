@@ -18,6 +18,8 @@ final class CoreWindow {
     static final String ARGUMENT = "--window";
     /** The core's data folder, where its link is; set only for a window alone. */
     static final String CORE_DIR = "unichat.coreDir";
+    /** The window's own folder inside the core's: its settings, its log, and its lock while its program runs. */
+    static final String FOLDER = "window";
 
     private CoreWindow() {}
 
@@ -26,7 +28,7 @@ final class CoreWindow {
         if (!Arrays.asList(args).contains(ARGUMENT)) return;
         Path core = DataDir.of(); // not Settings: its one instance would stay on the core's folder
         System.setProperty(CORE_DIR, core.toString());
-        System.setProperty("unichat.dataDir", core.resolve("window").toString());
+        System.setProperty("unichat.dataDir", core.resolve(FOLDER).toString());
     }
 
     /** The core's folder when this is a window alone; null when the core runs in this program. */

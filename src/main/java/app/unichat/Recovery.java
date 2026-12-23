@@ -39,6 +39,8 @@ final class Recovery {
     private static final AtomicBoolean RESTARTING = new AtomicBoolean();
     private static volatile int restartsSoFar;
     private static volatile boolean installed;
+    /** What this program is to its pair ({@code --core}, {@code --window}), kept when it starts again; null for one program. */
+    private static volatile @Nullable String asRole;
 
     private Recovery() { }
 
@@ -72,8 +74,12 @@ final class Recovery {
         }
     }
 
-    /** From now on, an error that leaves Unichat unable to go on starts it again. */
-    static void install(Start start) {
+    /**
+     * From now on, an error that leaves Unichat unable to go on starts it again, as {@code role} ({@code --core},
+     * {@code --window}; null for one program).
+     */
+    static void install(Start start, @Nullable String role) {
+        asRole = role;
         restartsSoFar = start.restarts();
         installed = true;
         Thread.setDefaultUncaughtExceptionHandler((t, e) -> uncaught(t, e, Recovery::restart));
@@ -111,11 +117,15 @@ final class Recovery {
         return uptime.compareTo(HEALTHY) >= 0 ? 1 : restarts + 1;
     }
 
-    /** The command that starts this program again: as it was started, without the previous mark, plus the new one. */
-    static List<String> command(String program, List<String> args, long pid, int restarts) {
+    /**
+     * The command that starts this program again: as it was started, without the previous mark, plus the new one; with
+     * {@code role} ({@code --core}, {@code --window}; null for one program) when the system's command line lacks it.
+     */
+    static List<String> command(String program, List<String> args, @Nullable String role, long pid, int restarts) {
         List<String> c = new ArrayList<>();
         c.add(program);
         for (String a : args) if (!a.startsWith(MARK)) c.add(a);
+        if (role != null && !args.contains(role)) c.add(role); // a plain start that went on as a window has it in memory only
         c.add(MARK + pid + ":" + restarts);
         return c;
     }
@@ -134,7 +144,7 @@ final class Recovery {
         List<String> self = app.unichat.support.SelfCommand.current();
         if (mayRestart(restartsSoFar, uptime) && !self.isEmpty()) {
             try {
-                new ProcessBuilder(command(self.getFirst(), self.subList(1, self.size()), ProcessHandle.current().pid(),
+                new ProcessBuilder(command(self.getFirst(), self.subList(1, self.size()), asRole, ProcessHandle.current().pid(),
                         nextCount(restartsSoFar, uptime))).inheritIO().start();
             } catch (Exception e) {
                 System.err.println("Recovery: could not start again: " + e);

@@ -8,7 +8,10 @@ public final class Launcher {
     private Launcher() {}
 
     public static void main(String[] given) {
-        String[] args = given;
+        // Started again by Recovery: the run before must be gone first, before this start asks anything of the folder
+        // (a plain start would find the dying one and only ask it to show).
+        Recovery.Start start = afterThePrevious(given, Recovery.Start::waitForThePrevious);
+        String[] args = start.args();
         app.unichat.cloud.PasskeyProbe.fromArguments(args); // the installed app takes arguments, not -D
         WebFront.fromArguments(args);
         if (CoreStart.wanted(args, System.getProperty("unichat.snapshot") != null, Boolean.getBoolean("unichat.oneProgram"),
@@ -22,7 +25,7 @@ public final class Launcher {
         }
         CoreWindow.fromArguments(args); // a window alone: its own folder from here on, the core's kept
         if (CoreMain.asked(args)) {
-            runCore();
+            runCore(start);
             return;
         }
         if (CoreWindow.coreDir() == null && System.getProperty("unichat.snapshot") == null
@@ -31,17 +34,22 @@ public final class Launcher {
             System.err.println("A Unichat core runs for this data folder: open its window with " + CoreWindow.ARGUMENT + ".");
             return;
         }
-        Recovery.Start start = Recovery.Start.of(args);
-        start.waitForThePrevious(); // started again by Recovery: the run before must be gone first
         // Tests and snapshot runs keep their output on the console only, and never start again by themselves.
         if (System.getProperty("unichat.snapshot") == null) {
             // Opened again while it runs (Windows, with the first in the tray), or beside a core alone: the first shows
             // its window and this one ends.
             if (secondOn(app.unichat.settings.Settings.dataDir())) return;
             AppLog.install();
-            Recovery.install(start);
+            Recovery.install(start, CoreWindow.coreDir() != null ? CoreWindow.ARGUMENT : null); // a window starts again as one
         }
-        UnichatApp.main(start.args());
+        UnichatApp.main(args);
+    }
+
+    /** This start's mark read, and the run that left it ({@code waitFor}) gone before anything else. */
+    static Recovery.Start afterThePrevious(String[] given, java.util.function.Consumer<Recovery.Start> waitFor) {
+        Recovery.Start start = Recovery.Start.of(given);
+        waitFor.accept(start);
+        return start;
     }
 
     /** {@code args} with {@link CoreWindow#ARGUMENT}: this start goes on as the core's window. */
@@ -62,22 +70,51 @@ public final class Launcher {
 
     /** The core alone ({@code --core}): one per data folder, its output in the log, said ready on the console. */
     @edu.umd.cs.findbugs.annotations.SuppressFBWarnings(value = "DM_EXIT", justification = "the core's process ends with its code")
-    private static void runCore() {
+    private static void runCore(Recovery.Start start) {
         // macOS: the core is no app of its own on screen (no Dock icon, no app menu): only its tray, through AWT.
         System.setProperty("apple.awt.UIElement", "true");
         java.io.PrintStream console = System.out; // NOPMD: CloseResource, the console, before the log takes System.out
-        if (!OneInstance.first(app.unichat.settings.Settings.dataDir())) {
+        System.exit(core(start, console, CoreSteps.REAL)); // NOPMD: DoNotTerminateVM, the core's process ends with its code
+    }
+
+    /** What the core's start does, in order: the real steps, or a test's. */
+    interface CoreSteps {
+        /** Whether this run holds the data folder (another holding it was asked to show its window). */
+        boolean first();
+
+        /** Output to the log from here on. */
+        void log();
+
+        /** Started again by itself when it can't go on, as the core. */
+        void recover(Recovery.Start start);
+
+        /** Runs the core until it ends, giving its exit code. */
+        int run(java.io.PrintStream console) throws java.io.IOException, InterruptedException;
+
+        CoreSteps REAL = new CoreSteps() {
+            @Override public boolean first() { return OneInstance.first(app.unichat.settings.Settings.dataDir()); }
+            @Override public void log() { AppLog.install(); }
+            @Override public void recover(Recovery.Start start) { Recovery.install(start, CoreMain.ARGUMENT); }
+            @Override public int run(java.io.PrintStream console) throws java.io.IOException, InterruptedException { return CoreMain.run(console); }
+        };
+    }
+
+    /**
+     * The core's start: it takes the folder, logs, starts again by itself when it can't go on (it holds the sync, which
+     * running out of memory once killed for good), then runs; its exit code.
+     */
+    static int core(Recovery.Start start, java.io.PrintStream console, CoreSteps steps) {
+        if (!steps.first()) {
             console.println("Unichat already runs for this data folder.");
-            System.exit(1); // NOPMD: DoNotTerminateVM, the core's process ends with its code
+            return 1;
         }
-        AppLog.install();
-        int code;
+        steps.log();
+        steps.recover(start);
         try {
-            code = CoreMain.run(console);
-        } catch (Exception e) {
+            return steps.run(console);
+        } catch (java.io.IOException | InterruptedException | RuntimeException e) {
             console.println("The core couldn't start: " + e);
-            code = 1;
+            return 1;
         }
-        System.exit(code); // NOPMD: DoNotTerminateVM, the core's process ends with its code
     }
 }

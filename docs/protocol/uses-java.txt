@@ -243,6 +243,9 @@ window.canNotify
 window.draft
 window.focus
 window.onBring
+window.onCount
+window.onNotice
+window.onQuit
 window.onTitle
 window.open
 window.place
@@ -251,3 +254,4 @@ window.scrolledTo
 window.search
 window.setDraft
 window.show
+window.shown

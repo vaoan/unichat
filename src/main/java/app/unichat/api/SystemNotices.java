@@ -7,12 +7,16 @@ package app.unichat.api;
 public interface SystemNotices {
     /** Nothing shown, counted or said (no tray, tests). */
     SystemNotices NONE = new SystemNotices() {
-        @Override public void show(Notice n) { /* nowhere to show it */ }
+        @Override public boolean show(Notice n) { return false; } // nowhere to show it
         @Override public void count(int unread) { /* nowhere to count it */ }
         @Override public void say(String text) { /* no voice */ }
     };
 
-    void show(Notice n);
+    /**
+     * Shows {@code n}; false when the computer has nowhere to show it (no tray icon, a Mac where the helper's notices
+     * aren't allowed): a window then draws it, if one is there.
+     */
+    boolean show(Notice n);
 
     /** The inbox's unread chats, each time it changes. */
     void count(int unread);

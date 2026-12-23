@@ -32,6 +32,7 @@ final class CoreStart {
     }
 
     private final BooleanSupplier runs;
+    private final BooleanSupplier held;
     private final Runnable askToShow;
     private final Supplier<@Nullable BooleanSupplier> start;
     private final Supplier<Instant> clock;
@@ -39,13 +40,15 @@ final class CoreStart {
     private final PrintStream err;
 
     /**
-     * {@code runs}: whether a core serves the folder; {@code askToShow}: asks that one to open its window; {@code start}:
+     * {@code runs}: whether a core serves the folder; {@code held}: whether a core holds it (serving, starting or still
+     * ending); {@code askToShow}: asks that one to open its window; {@code start}:
      * starts the core's program, giving whether it is still alive (null when it couldn't start); {@code pause}: a short
      * wait between looks, against {@code clock}.
      */
-    CoreStart(BooleanSupplier runs, Runnable askToShow, Supplier<@Nullable BooleanSupplier> start, Supplier<Instant> clock,
-              Runnable pause, PrintStream err) {
+    CoreStart(BooleanSupplier runs, BooleanSupplier held, Runnable askToShow, Supplier<@Nullable BooleanSupplier> start,
+              Supplier<Instant> clock, Runnable pause, PrintStream err) {
         this.runs = runs;
+        this.held = held;
         this.askToShow = askToShow;
         this.start = start;
         this.clock = clock;
@@ -55,8 +58,11 @@ final class CoreStart {
 
     /** The real start on {@code dir}: its lock and link, this program's own command, the system's clock. */
     static CoreStart on(Path dir) {
-        return new CoreStart(() -> CoreWindow.coreRuns(dir), () -> Launcher.secondOn(dir), CoreStart::startCore,
-                Instant::now, CoreStart::pause, System.err);
+        return new CoreStart(() -> CoreWindow.coreRuns(dir), () -> OneInstance.held(dir), () -> Launcher.secondOn(dir), () -> {
+            // This start's window takes its folder before its core runs: a tray click meanwhile finds it on its way.
+            var _ = OneInstance.first(dir.resolve(CoreWindow.FOLDER));
+            return startCore();
+        }, Instant::now, CoreStart::pause, System.err);
     }
 
     /**
@@ -70,6 +76,15 @@ final class CoreStart {
     }
 
     Outcome run() {
+        Instant deadline = clock.get().plus(PATIENCE);
+        // A core that holds the folder without serving is starting (another start's) or still ending (quit just now).
+        while (!runs.getAsBoolean() && held.getAsBoolean()) {
+            if (!clock.get().isBefore(deadline)) {
+                err.println("Unichat's last core is still ending after " + PATIENCE.toSeconds() + " s: its log says why.");
+                return Outcome.FAILED;
+            }
+            pause.run();
+        }
         if (runs.getAsBoolean()) {
             askToShow.run();
             return Outcome.SHOWN;
@@ -79,7 +94,7 @@ final class CoreStart {
             err.println("Unichat couldn't start its core.");
             return Outcome.FAILED;
         }
-        Instant deadline = clock.get().plus(PATIENCE);
+        deadline = clock.get().plus(PATIENCE);
         while (!runs.getAsBoolean()) {
             if (!alive.getAsBoolean()) {
                 err.println("Unichat's core ended before it was ready: its log says why.");

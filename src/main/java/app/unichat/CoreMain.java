@@ -37,10 +37,14 @@ final class CoreMain {
         var _ = followLanguage(Settings.get()); // what the core says (toasts, notices) in the language chosen, as it changes
         // The tray and the menu bar are the core's: they stay with no window, and open one when asked.
         java.util.concurrent.atomic.AtomicReference<app.unichat.api.WindowOpener> opens = new java.util.concurrent.atomic.AtomicReference<>(id -> { });
-        app.unichat.desk.Tray tray = new app.unichat.desk.Tray(() -> opens.get().open(null), () -> opens.get().open(null),
-                id -> opens.get().open(id), CoreMain::quit);
+        // "Salir" in the tray: an open window finishes its own work first, then asks for the end itself.
+        java.util.concurrent.atomic.AtomicReference<Runnable> quits = new java.util.concurrent.atomic.AtomicReference<>(CoreMain::quit);
+        app.unichat.desk.Tray tray = new app.unichat.desk.Tray(() -> opens.get().open(null), id -> opens.get().open(id),
+                () -> quits.get().run());
+        tray.follow(app.unichat.service.WindowStates.shared()); // its left click: a window shown and focused opens the menu
         Running core = new Running(SessionCore.restore(), new Side(tray, tray::shown, CoreMain::quit), CoreMain::startWindow); // NOPMD: CloseResource, served until the process ends (its end closes it)
         opens.set(core.opener());
+        quits.set(() -> core.opener().quit(CoreMain::quit, CoreMain::quitLater));
         Path dir = Settings.dataDir();
         CoreLink.write(dir, core.server());
         Runtime.getRuntime().addShutdownHook(new Thread(() -> {
@@ -52,6 +56,8 @@ final class CoreMain {
             app.unichat.service.WindowStates.flushShared(); // every window's place and draft
             Settings.get().flush();
         }, "core-end"));
+        followSeen(app.unichat.service.WindowStates.shared(),
+                app.unichat.desk.Screens.away(app.unichat.support.Os.mac(), app.unichat.support.Os.windows()));
         console.println(READY + core.server().address());
         if (WebFront.asked()) {
             WebFront.open(core.server(), app.unichat.ui.Browser::open);
@@ -59,6 +65,7 @@ final class CoreMain {
             if (claim != null) WebFront.openEachTimeAsked(claim, core.server(), app.unichat.ui.Browser::open);
         } else {
             OneInstance.whenAsked(() -> core.opener().open(null)); // Unichat opened again: its window
+            var _ = app.unichat.desk.Reopen.onMac(() -> core.opener().open(null)); // macOS: opened again reaches this program
         }
         new CountDownLatch(1).await(); // until the process is ended
         return 0;
@@ -101,15 +108,16 @@ final class CoreMain {
             welcome = new CoreWelcome(this::signedIn, side.quit());
             server = WireServer.start(CoreRoles.always(welcome, welcome::forWindow));
             server.onGone(app.unichat.service.WindowStates.shared()::gone); // a window killed has no focus nor notices left
-            opener = new app.unichat.service.JavaWindowOpener(app.unichat.service.WindowStates.shared(), server::listens, startWindow);
+            opener = new app.unichat.service.JavaWindowOpener(app.unichat.service.WindowStates.shared(), server::listens,
+                    () -> OneInstance.held(Settings.dataDir().resolve(CoreWindow.FOLDER)), startWindow); // a window's program holds its folder
             WebFront.serve(server); // the web window, whoever opens it
             if (restored != null) { var _ = welcome.began(restored); }
         }
 
         WireServer server() { return server; }
 
-        /** Opens the Java window: the one there, or a new one. */
-        app.unichat.api.WindowOpener opener() { return opener; }
+        /** Opens the Java window: the one there, or a new one; and asks it to quit first. */
+        app.unichat.service.JavaWindowOpener opener() { return opener; }
 
         private synchronized void signedIn(ChatService svc) {
             // Signed out from a window: its roles go, and the core waits for the next sign-in.
@@ -159,6 +167,22 @@ final class CoreMain {
         end.start();
     }
 
+    /** How long the tray's "Salir" waits for an open window to finish its work and ask for the end itself. */
+    static final java.time.Duration WINDOW_PATIENCE = java.time.Duration.ofSeconds(30);
+
+    /** The whole Unichat ends after {@link #WINDOW_PATIENCE} if the window asked to quit never asks for the end. */
+    private static void quitLater(Runnable end) {
+        Thread.ofVirtual().name("core-quit-fallback").start(() -> {
+            try {
+                Thread.sleep(WINDOW_PATIENCE); // the window's own work has its limits well within this
+            } catch (InterruptedException e) {
+                Thread.currentThread().interrupt();
+            }
+            System.err.println("Quitting: the window didn't finish within " + WINDOW_PATIENCE.toSeconds() + " s; ending anyway.");
+            end.run();
+        });
+    }
+
     /** Starts the Java window as a program of its own, this one's command with {@code --window}; null when it can't. */
     @edu.umd.cs.findbugs.annotations.SuppressFBWarnings(value = "COMMAND_INJECTION", justification = "this same program's own command from ProcessHandle.info(), with --window, as a list: no shell")
     static java.util.function.@org.jspecify.annotations.Nullable BooleanSupplier startWindow() {
@@ -175,6 +199,16 @@ final class CoreMain {
             System.err.println("The window couldn't start: " + e);
             return null;
         }
+    }
+
+    /**
+     * Whether anyone can see Unichat ({@link app.unichat.support.Seen}), in the core alone: some window there that hasn't
+     * said it's hidden ({@code windows}), and the screen here ({@code away}, its source started).
+     */
+    static void followSeen(app.unichat.service.WindowStates windows, app.unichat.support.ScreenAway away) {
+        app.unichat.support.Seen seen = app.unichat.support.Seen.get();
+        windows.addPresenceListener(p -> seen.windows(p.shown()));
+        away.start(seen::screenAway);
     }
 
     /** Speaks the language {@code s} holds, now and whenever it changes (chosen in a window, alone or not): the listener. */

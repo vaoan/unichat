@@ -54,6 +54,12 @@ public interface WindowState {
     /** The window has the focus, or lost it: notices go to the one that had it last, and none for a chat it shows focused. */
     void focus(boolean focused);
 
+    /**
+     * Whether the window is on screen (not minimised, not hidden): a window there counts as shown until it says it isn't,
+     * and nobody seeing any window pauses what only matters to someone looking (the cloud's media).
+     */
+    void shown(boolean shown);
+
     /** Whether the window can show notices itself (a browser's permission). */
     void canNotify(boolean can);
 
@@ -74,4 +80,10 @@ public interface WindowState {
 
     /** Hears the core asking this window to come forward, at a chat ("" for where it is); null stops. */
     void onBring(@Nullable Consumer<String> listener);
+
+    /**
+     * Hears the core asking this window to quit the whole Unichat ("Salir" in the tray): the window finishes its own work
+     * (what's waiting is sent), then asks for the end itself ({@link Welcome#quit}); null stops.
+     */
+    void onQuit(@Nullable Runnable listener);
 }

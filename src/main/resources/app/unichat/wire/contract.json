@@ -3554,6 +3554,20 @@
           "type" : "null"
         }
       } ],
+      "onQuit" : [ {
+        "params" : [ {
+          "anyOf" : [ {
+            "x-role" : "Runnable"
+          }, {
+            "type" : "null"
+          } ],
+          "x-name" : "listener"
+        } ],
+        "types" : [ "java.lang.Runnable" ],
+        "result" : {
+          "type" : "null"
+        }
+      } ],
       "onTitle" : [ {
         "params" : [ {
           "anyOf" : [ {
@@ -3637,6 +3651,16 @@
           "x-name" : "view"
         } ],
         "types" : [ "app.unichat.api.WindowState$View" ],
+        "result" : {
+          "type" : "null"
+        }
+      } ],
+      "shown" : [ {
+        "params" : [ {
+          "type" : "boolean",
+          "x-name" : "shown"
+        } ],
+        "types" : [ "boolean" ],
         "result" : {
           "type" : "null"
         }

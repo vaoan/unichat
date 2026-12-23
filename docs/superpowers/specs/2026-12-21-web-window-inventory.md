@@ -303,9 +303,10 @@ What the JavaFX window does, and what it still decides, read from `src/main/java
 - Reminders: a notice, and speech.
 - The unread count in the title and the tray.
 - A session ended elsewhere logs out.
-- The tray menu: show or hide, mute notices, quit.
+- The tray menu: open the window, mute notices, quit.
 - A notice's click opens its chat; reading a chat clears its notices.
-- Download and cloud progress ring; downloads done or failed; shared sign-ins; core lost.
+- Download and cloud progress ring; downloads done or failed; shared sign-ins.
+- The core lost: the window ends.
 
 ### Keys
 - **Window**:

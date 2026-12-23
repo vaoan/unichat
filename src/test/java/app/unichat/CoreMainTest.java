@@ -93,7 +93,7 @@ class CoreMainTest {
         final java.util.concurrent.BlockingQueue<app.unichat.api.Notice> shown = new java.util.concurrent.LinkedBlockingQueue<>();
         final java.util.concurrent.BlockingQueue<Integer> counts = new java.util.concurrent.LinkedBlockingQueue<>();
 
-        @Override public void show(app.unichat.api.Notice n) { shown.add(n); }
+        @Override public boolean show(app.unichat.api.Notice n) { return shown.add(n); }
         @Override public void count(int unread) { counts.add(unread); }
         @Override public void say(String text) { /* not heard here */ }
     }

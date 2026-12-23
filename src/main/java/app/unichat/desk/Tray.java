@@ -22,7 +22,6 @@ import java.awt.GraphicsEnvironment;
 import java.awt.MenuItem;
 import java.awt.PopupMenu;
 import java.awt.SystemTray;
-import java.awt.Taskbar;
 import java.awt.Toolkit;
 import java.awt.TrayIcon;
 import java.awt.image.BufferedImage;
@@ -31,9 +30,10 @@ import java.util.function.Consumer;
 import java.util.Objects;
 
 /**
- * Desktop notifications and unread badge through AWT, with no window in it: a tray icon (Windows notification area /
- * macOS menu bar, or the menu-bar helper there) with balloon messages, the dock/taskbar badge where supported, and the
- * computer's voice. The computer's side of what the core tells the person ({@link SystemNotices}).
+ * Desktop notifications and the unread count through AWT, with no window in it: a tray icon (Windows notification area /
+ * macOS menu bar, or the menu-bar helper there) with balloon messages, and the computer's voice. The Dock badge is the
+ * window's ({@code ui/desktop/DockBadge}): the core has no Dock icon. The computer's side of what the core tells the
+ * person ({@link SystemNotices}).
  */
 public final class Tray implements SystemNotices {
     private static final boolean MAC = Os.mac();
@@ -47,28 +47,28 @@ public final class Tray implements SystemNotices {
 
     /**
      * {@code onOpen} receives a chat id when the user clicks a notification, or the tray icon after one ({@code onShow}
-     * before any); {@code onHide}
-     * puts the window away in the tray. The menu, as Telegram's: the window (open or put away), notifications on or off, quit.
+     * before any). The menu: open the window (brought forward when it's there), notifications on or off, quit. A window
+     * is put away by closing it: the core goes on.
      */
-    public Tray(Runnable onShow, Runnable onHide, Consumer<String> onOpen, Runnable onQuit) {
+    public Tray(Runnable onShow, Consumer<String> onOpen, Runnable onQuit) {
         this.onOpen = onOpen;
         this.onShow = onShow;
         Core.preferences().addListener(preferencesListener);
-        awt(() -> build(onHide, onQuit));
+        awt(() -> build(onQuit));
     }
 
     /**
      * The menu and the icon, on AWT's thread (on macOS it shares the main thread with JavaFX: AWT called from the FX
      * thread hung the app). Then {@link #ready} says whether there is a tray.
      */
-    private void build(Runnable onHide, Runnable onQuit) {
+    private void build(Runnable onQuit) {
         if (GraphicsEnvironment.isHeadless() || disposed) { // tests, snapshot runs: no tray, and AWT menus can't be built
             ready.complete(false);
             return;
         }
         PopupMenu popup = new PopupMenu();
         windowItem = new MenuItem();
-        windowItem.addActionListener(e -> (windowShown ? onHide : onShow).run());
+        windowItem.addActionListener(e -> onShow.run());
         notificationsItem = new MenuItem();
         // The setting's listener relabels the menu.
         notificationsItem.addActionListener(e -> Core.preferences().setNotificationsEnabled(!Core.preferences().notificationsEnabled()));
@@ -151,7 +151,7 @@ public final class Tray implements SystemNotices {
         MenuItem notifications = notificationsItem;
         MenuItem quit = quitItem;
         if (window == null || notifications == null || quit == null) return; // built with the menu, before any call
-        window.setLabel(I18n.t(windowShown ? "notifier.hide" : "notifier.open"));
+        window.setLabel(I18n.t("notifier.open"));
         notifications.setLabel(I18n.t(Core.preferences().notificationsEnabled() ? "notifier.mute" : "notifier.unmute"));
         quit.setLabel(I18n.t("notifier.quit"));
     }
@@ -164,8 +164,21 @@ public final class Tray implements SystemNotices {
         if (shown == windowShown) return;
         windowShown = shown;
         syncLeftClick();
-        relabel();
     }
+
+    /**
+     * From now on the left click follows the windows as the core knows them ({@code windows}: some shown, one focused),
+     * whichever program draws them.
+     */
+    public void follow(app.unichat.service.WindowStates windows) {
+        windows.addPresenceListener(p -> {
+            setWindowShown(p.shown());
+            setWindowFocused(p.focused());
+        });
+    }
+
+    /** Whether a left click on the menu-bar icon opens the menu (a window shown and focused) rather than bringing it. */
+    boolean leftClickOpensMenu() { return windowShown && windowFocused; }
 
     /** Whether one of Unichat's windows has the focus: behind other apps, a click brings it to the front. Any thread. */
     public void setWindowFocused(boolean focused) {
@@ -176,7 +189,7 @@ public final class Tray implements SystemNotices {
 
     private void syncLeftClick() {
         NativeBar b = bar;
-        if (b != null) b.setLeftClickMenu(windowShown && windowFocused);
+        if (b != null) b.setLeftClickMenu(leftClickOpensMenu());
     }
 
     private boolean startNativeBar(PopupMenu popup) {
@@ -187,7 +200,7 @@ public final class Tray implements SystemNotices {
         if (b == null) return false;
         bar = b;
         b.setGlobalShortcut(Core.preferences().globalShortcut());
-        b.setLeftClickMenu(windowShown && windowFocused);
+        b.setLeftClickMenu(leftClickOpensMenu());
         EventQueue.invokeLater(() -> {
             b.setTooltip(tooltip);
             b.setCount(unread);
@@ -256,28 +269,33 @@ public final class Tray implements SystemNotices {
      * goes is the chat of the last message or reminder. Any thread.
      */
     @Override
-    public void show(Notice n) {
-        switch (n.kind()) {
-            case MESSAGE -> {
-                if (Core.preferences().notificationsEnabled()) post(n, TrayIcon.MessageType.NONE, true);
-            }
+    public boolean show(Notice n) {
+        return switch (n.kind()) {
+            case MESSAGE -> !Core.preferences().notificationsEnabled() || post(n, TrayIcon.MessageType.NONE, true);
             case REMINDER -> post(n, TrayIcon.MessageType.INFO, false);
-            case CLEAR -> clear(n.chatId());
-        }
+            case CLEAR -> {
+                clear(n.chatId());
+                yield true;
+            }
+        };
     }
 
-    /** {@code beep}: the tray's balloon has no sound of its own, so a message beeps with it (when sound is on). */
-    private void post(Notice n, TrayIcon.MessageType type, boolean beep) {
+    /**
+     * {@code beep}: the tray's balloon has no sound of its own, so a message beeps with it (when sound is on). False when
+     * there's nowhere to show it.
+     */
+    private boolean post(Notice n, TrayIcon.MessageType type, boolean beep) {
         lastChatId = n.chatId();
         boolean sound = Core.preferences().notificationSound();
         NativeBar b = bar;
         if (b != null && Boolean.TRUE.equals(b.notificationsAllowed())) {
             // macOS's own notification: never takes the keyboard, follows Do Not Disturb and Focus.
             b.notify(n.chatId(), n.title(), n.body(), sound);
-            return;
+            return true;
         }
-        balloon(n.title(), n.body(), type);
+        if (!balloon(n.title(), n.body(), type)) return false;
         if (beep && sound) awt(() -> Toolkit.getDefaultToolkit().beep());
+        return true;
     }
 
     @Override
@@ -298,18 +316,22 @@ public final class Tray implements SystemNotices {
 
     /**
      * The tray icon's balloon (clicking it fires the tray action). macOS drops it from a plain {@code java} process,
-     * so there only the helper shows notices: without it, or with its notices not allowed, none is shown, and the log
-     * says so once. Any thread.
+     * so there only the helper shows notices: without it, or with its notices not allowed, the computer shows none (a
+     * window draws it, if one is there) and the log says so once. Any thread; false when it wasn't shown.
      */
-    private void balloon(String title, String body, TrayIcon.MessageType type) {
+    private boolean balloon(String title, String body, TrayIcon.MessageType type) {
+        if (awtIcon == null) {
+            if (!saidNothingShown) {
+                saidNothingShown = true;
+                System.err.println("No notice shown by the computer: no tray icon, and the menu bar helper's notices aren't allowed");
+            }
+            return false;
+        }
         awt(() -> {
             TrayIcon t = awtIcon;
             if (t != null) t.displayMessage(title, body, type);
-            else if (!saidNothingShown) {
-                saidNothingShown = true;
-                System.err.println("No notice shown: no tray icon, and the menu bar helper's notices aren't allowed");
-            }
         });
+        return true;
     }
 
     /** Whether a notice found nowhere to be shown (said once in the log). AWT thread. */
@@ -337,13 +359,6 @@ public final class Tray implements SystemNotices {
         if (b != null) {
             b.setTooltip(tooltip);
             if (changed) b.setCount(count);
-        }
-        try {
-            if (Taskbar.isTaskbarSupported() && Taskbar.getTaskbar().isSupported(Taskbar.Feature.ICON_BADGE_NUMBER)) {
-                Taskbar.getTaskbar().setIconBadge(count > 0 ? Integer.toString(count) : null);
-            }
-        } catch (Exception ignored) {
-            // Badge is cosmetic.
         }
     }
 

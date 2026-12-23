@@ -46,13 +46,20 @@ class WindowLifeUiTest {
     private final AtomicInteger ended = new AtomicInteger();
     private final CountDownLatch endedOnce = new CountDownLatch(1);
     private final CountDownLatch coreQuit = new CountDownLatch(1);
+    /** What the window's Dock badge was asked to show, in order. */
+    private final java.util.concurrent.BlockingQueue<Integer> badge = new java.util.concurrent.LinkedBlockingQueue<>();
+    /** What the window and its core did, in order. */
+    private final java.util.List<String> did = new java.util.concurrent.CopyOnWriteArrayList<>();
 
     @BeforeEach
     void windowAndCore() throws Exception {
         TimelineWindow.toolkit();
         svc = new MockChatService();
         WindowStates.shared().of(WINDOW).open(null); // a place left by an earlier run opens no chat here
-        core = CoreAlone.start(svc, coreQuit::countDown);
+        core = CoreAlone.start(svc, () -> {
+            did.add("core quit");
+            coreQuit.countDown();
+        });
         client = core.connect(WINDOW);
         WindowState kept = client.role(CoreRoles.WINDOW, WindowState.class);
         stage = FxWait.fx(() -> {
@@ -80,20 +87,23 @@ class WindowLifeUiTest {
         core.close();
         WindowStates.flushShared(); // the core's places are on disk before the next test
         app.unichat.settings.Settings.get().clearSession();
+        app.unichat.settings.Settings.get().clear("app.minimizeToTray");
     }
 
     /** The window's life as the app gives it, its program's end counted. */
     private WindowLife life() throws InterruptedException {
         WindowLife life = FxWait.fx(() -> {
             WindowLife l = new WindowLife(stage, client.role(CoreRoles.WINDOW, WindowState.class), () -> view, () -> { });
-            l.endOnClose(() -> {
+            l.endOnClose(then -> Thread.ofVirtual().start(() -> { // as the app's: its work, then what it's handed, off FX
+                did.add("the window's work done");
+                then.run();
                 ended.incrementAndGet();
                 endedOnce.countDown();
-            });
+            }));
             return l;
         });
         life.endWhenLost(client::onLost);
-        life.follow();
+        life.follow(badge::add);
         return life;
     }
 
@@ -158,5 +168,77 @@ class WindowLifeUiTest {
         life();
         FxWait.until("the title counts what the core counts",
                 () -> WindowStates.title(app.unichat.service.UnreadCount.of(svc.chats())).equals(stage.getTitle()));
+    }
+
+    /** "Salir": the window sends what's waiting and tells its place before the core is asked to end (finding: it lost them). */
+    @Test
+    void quittingFinishesTheWindowsWorkBeforeTheCoreQuits() throws Exception {
+        WindowLife life = life();
+        life.quit(client.role(CoreRoles.WELCOME, Welcome.class));
+        coreQuit.await();
+        endedOnce.await();
+        assertEquals(java.util.List.of("the window's work done", "core quit"), did);
+    }
+
+    /** "Salir" in the tray: the core asks the window, which finishes its work and then asks the core to end. */
+    @Test
+    void theTraysQuitIsTheWindowsToFinishFirst() throws Exception {
+        WindowLife life = life();
+        life.quitWhenAsked(client.role(CoreRoles.WELCOME, Welcome.class), () -> false);
+        FxWait.settled();
+        assertTrue(WindowStates.shared().tellQuit(WINDOW), "the window listens");
+        coreQuit.await();
+        endedOnce.await();
+        assertEquals(java.util.List.of("the window's work done", "core quit"), did);
+    }
+
+    /** "Keep running in the tray" off: closing the window quits the whole Unichat, the window's work first. */
+    @Test
+    void closingWithTheTrayOffQuitsEverything() throws Exception {
+        app.unichat.settings.Settings.get().setMinimizeToTray(false);
+        WindowLife life = life();
+        life.quitWhenAsked(client.role(CoreRoles.WELCOME, Welcome.class), () -> !app.unichat.settings.Settings.get().minimizeToTray());
+        FxWait.onFx(() -> stage.fireEvent(new WindowEvent(stage, WindowEvent.WINDOW_CLOSE_REQUEST)));
+        coreQuit.await();
+        endedOnce.await();
+        assertEquals(java.util.List.of("the window's work done", "core quit"), did);
+    }
+
+    /** "Keep running in the tray" on (the default): closing ends only the window. */
+    @Test
+    void closingWithTheTrayOnEndsOnlyTheWindow() throws Exception {
+        WindowLife life = life();
+        life.quitWhenAsked(client.role(CoreRoles.WELCOME, Welcome.class), () -> !app.unichat.settings.Settings.get().minimizeToTray());
+        FxWait.onFx(() -> stage.fireEvent(new WindowEvent(stage, WindowEvent.WINDOW_CLOSE_REQUEST)));
+        endedOnce.await();
+        assertEquals(java.util.List.of("the window's work done"), did);
+        assertEquals(1, coreQuit.getCount(), "the core goes on");
+    }
+
+    /** The core has no Dock icon: the window's badge shows the core's count, as it is and as it changes. */
+    @Test
+    void theDockBadgeShowsTheCoresCount() throws Exception {
+        life();
+        WindowStates.shared().tellCount(7);
+        Integer told;
+        do {
+            told = badge.take();
+        } while (told != 7);
+        WindowStates.shared().tellCount(0);
+        assertEquals(0, badge.take(), "none left: no badge");
+    }
+
+    /** A notice the computer couldn't show (a Mac where the helper's notices aren't allowed) is drawn in the window. */
+    @Test
+    void aNoticeTheComputerCouldntShowIsDrawnInTheWindow() throws Exception {
+        life();
+        FxWait.settled();
+        assertTrue(WindowStates.shared().tellNotice(WINDOW, new app.unichat.api.Notice(app.unichat.api.Notice.Kind.MESSAGE, aChat().id(),
+                "Laura", "hola")), "the window listens");
+        FxWait.until("the notice is in the window", () -> {
+            javafx.scene.Node toast = stage.getScene().getRoot().lookup(".toast");
+            return toast instanceof javafx.scene.control.Label l && toast.isVisible() && l.getText().contains("Laura")
+                    && l.getText().contains("hola");
+        });
     }
 }

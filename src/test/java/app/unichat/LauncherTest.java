@@ -39,7 +39,13 @@ class LauncherTest {
     private Instant now = Instant.parse("2030-01-01T00:00:00Z");
 
     private CoreStart start(java.util.function.BooleanSupplier runs, java.util.function.BooleanSupplier alive) {
-        return new CoreStart(runs, () -> did.add("asked to show"), () -> {
+        return start(runs, () -> false, alive);
+    }
+
+    /** {@code held}: whether a core holds the folder (one still ending holds it without serving). */
+    private CoreStart start(java.util.function.BooleanSupplier runs, java.util.function.BooleanSupplier held,
+                            java.util.function.BooleanSupplier alive) {
+        return new CoreStart(runs, held, () -> did.add("asked to show"), () -> {
             did.add("core started");
             return alive;
         }, () -> now, () -> now = now.plusSeconds(1), new PrintStream(said, true, StandardCharsets.UTF_8));
@@ -82,7 +88,7 @@ class LauncherTest {
 
     @Test
     void aCoreThatCouldNotStartIsSaid() {
-        CoreStart s = new CoreStart(() -> false, () -> { }, () -> null, () -> now, () -> now = now.plusSeconds(1),
+        CoreStart s = new CoreStart(() -> false, () -> false, () -> { }, () -> null, () -> now, () -> now = now.plusSeconds(1),
                 new PrintStream(said, true, StandardCharsets.UTF_8));
         assertEquals(CoreStart.Outcome.FAILED, s.run());
         assertTrue(said.toString(StandardCharsets.UTF_8).contains("couldn't start"), said.toString(StandardCharsets.UTF_8));
@@ -102,5 +108,76 @@ class LauncherTest {
     @Test
     void afterTheCoreTheStartGoesOnAsItsWindow() {
         assertEquals(List.of("--passkey-probe", CoreWindow.ARGUMENT), List.of(Launcher.withWindow(new String[]{"--passkey-probe"})));
+    }
+
+    /** The core's steps, recorded; {@code holds}: whether it gets the folder. */
+    private Launcher.CoreSteps steps(boolean holds) {
+        return new Launcher.CoreSteps() {
+            @Override public boolean first() {
+                did.add("folder taken");
+                return holds;
+            }
+            @Override public void log() { did.add("log"); }
+            @Override public void recover(Recovery.Start start) { did.add("recovery after " + start.waitFor() + ", " + start.restarts() + " in a row"); }
+            @Override public int run(PrintStream console) {
+                did.add("core runs");
+                return 0;
+            }
+        };
+    }
+
+    /**
+     * The core holds the sync, which running out of memory once killed for good: it starts again by itself as the window
+     * does, counting the restarts it was started with.
+     */
+    @Test
+    void theCoreStartsAgainByItselfWhenItCantGoOn() {
+        Recovery.Start start = Recovery.Start.of(new String[] {CoreMain.ARGUMENT, "--unichat-after=42:2"});
+        assertEquals(0, Launcher.core(start, new PrintStream(said, true, StandardCharsets.UTF_8), steps(true)));
+        assertEquals(List.of("folder taken", "log", "recovery after 42, 2 in a row", "core runs"), did);
+    }
+
+    @Test
+    void aCoreOnAFolderHeldEndsBeforeAnythingElse() {
+        assertEquals(1, Launcher.core(Recovery.Start.of(new String[] {CoreMain.ARGUMENT}), new PrintStream(said, true, StandardCharsets.UTF_8),
+                steps(false)));
+        assertEquals(List.of("folder taken"), did);
+    }
+
+    /** A start Recovery made waits for the run before it first of all, the plain start too, and goes on without the mark. */
+    @Test
+    void aStartAgainWaitsForTheRunBeforeFirst() {
+        Recovery.Start start = Launcher.afterThePrevious(new String[] {"--unichat-after=42:1"}, s -> did.add("waited for " + s.waitFor()));
+        assertEquals(List.of("waited for 42"), did);
+        assertEquals(List.of(), List.of(start.args()));
+    }
+
+    /**
+     * Quit, then opened again while the old core still stops (its folder still held, no longer serving): the start waits
+     * for it to end, then starts a new one. It started a second core that found the folder held and ended with 1.
+     */
+    @Test
+    void aCoreStillEndingIsWaitedForThenANewOneStarts() {
+        AtomicInteger looks = new AtomicInteger();
+        java.util.concurrent.atomic.AtomicBoolean started = new java.util.concurrent.atomic.AtomicBoolean();
+        CoreStart s = new CoreStart(started::get, () -> started.get() || looks.incrementAndGet() <= 3, () -> did.add("asked to show"), () -> {
+            did.add("core started");
+            started.set(true);
+            return () -> true;
+        }, () -> now, () -> now = now.plusSeconds(1), new PrintStream(said, true, StandardCharsets.UTF_8));
+        Instant before = now;
+        assertEquals(CoreStart.Outcome.WINDOW, s.run());
+        assertEquals(List.of("core started"), did);
+        assertEquals(Duration.ofSeconds(3), Duration.between(before, now), "it waited for the old one to let the folder go");
+    }
+
+    @Test
+    void aCoreThatNeverEndsIsSaidAndNoSecondStarts() {
+        Instant before = now;
+        CoreStart s = start(() -> false, () -> true, () -> true);
+        assertEquals(CoreStart.Outcome.FAILED, s.run());
+        assertEquals(List.of(), did, "no second core on a folder held");
+        assertEquals(CoreStart.PATIENCE, Duration.between(before, now));
+        assertTrue(said.toString(StandardCharsets.UTF_8).contains("still ending"), said.toString(StandardCharsets.UTF_8));
     }
 }

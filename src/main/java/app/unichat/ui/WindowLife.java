@@ -7,6 +7,7 @@ import javafx.stage.Stage;
 import org.jspecify.annotations.Nullable;
 
 import java.util.concurrent.atomic.AtomicBoolean;
+import java.util.function.BooleanSupplier;
 import java.util.function.Consumer;
 import java.util.function.Supplier;
 
@@ -22,7 +23,12 @@ public final class WindowLife {
     private final Supplier<@Nullable MainView> view;
     private final Runnable activate;
     private final AtomicBoolean ended = new AtomicBoolean();
-    private Runnable end = () -> { };
+    /** The window's program ending: it finishes its own work, runs what it's given, then ends. */
+    private Consumer<Runnable> end = Runnable::run;
+    /** Whether closing the window quits the whole Unichat ("Salir"); false: only the window ends. */
+    private BooleanSupplier quitsOnClose = () -> false;
+    /** The core to ask to end everything, once the window may quit it. */
+    private @Nullable Welcome quitsWith;
 
     /**
      * {@code kept}: this window's place in the core, where it hears the title and being brought forward; {@code view}:
@@ -36,9 +42,26 @@ public final class WindowLife {
         this.activate = activate;
     }
 
-    /** From now on the window carries the core's title and comes forward when the core asks. Any thread. */
-    public void follow() {
+    /** A notice the computer couldn't show, drawn in the window; a chat read (its notices go) needs nothing here. */
+    private void draw(app.unichat.api.Notice n) {
+        if (n.kind() == app.unichat.api.Notice.Kind.CLEAR) return;
+        Platform.runLater(() -> {
+            MainView v = view.get();
+            if (v != null) v.toast(app.unichat.support.I18n.t("notice.inWindow", n.title(), n.body()));
+        });
+    }
+
+    /** This window's place in the core. */
+    public WindowState kept() { return kept; }
+
+    /**
+     * From now on the window carries the core's title, its Dock badge ({@code badge}) shows the core's count, and it comes
+     * forward when the core asks. Any thread.
+     */
+    public void follow(Consumer<Integer> badge) {
         kept.onTitle(t -> Platform.runLater(() -> stage.setTitle(t)));
+        kept.onCount(badge); // the core has no Dock icon of its own
+        kept.onNotice(this::draw); // only what the computer couldn't show: the Java window shows no notices of its own
         kept.onBring(target -> Platform.runLater(() -> bring(target)));
     }
 
@@ -56,13 +79,30 @@ public final class WindowLife {
         if (v != null && !target.isEmpty()) v.openNotified(target);
     }
 
-    /** Closing the window runs {@code ending} (once, whatever else ends it too): the window's program ends. FX thread. */
-    public void endOnClose(Runnable ending) {
+    /**
+     * Closing the window runs {@code ending} (once, whatever else ends it too): the window's program ends. {@code ending}
+     * finishes the window's own work (sends what's waiting, tells the core its place), then runs what it's handed, off
+     * the FX thread, before its link to the core closes. FX thread.
+     */
+    public void endOnClose(Consumer<Runnable> ending) {
         end = ending;
         stage.setOnCloseRequest(e -> {
             e.consume(); // the window goes with its program, not before what it told is out
-            end();
+            Welcome c = quitsWith;
+            if (c != null && quitsOnClose.getAsBoolean()) quit(c);
+            else end();
         });
+    }
+
+    /**
+     * From now on the core may ask this window to quit the whole Unichat ("Salir" in the tray): it finishes its own work
+     * first, then asks {@code core} to end. Closing the window quits too while {@code closingQuits} says so (the person
+     * turned "keep running in the tray" off). Any thread.
+     */
+    public void quitWhenAsked(Welcome core, BooleanSupplier closingQuits) {
+        quitsWith = core;
+        quitsOnClose = closingQuits;
+        kept.onQuit(() -> Platform.runLater(() -> quit(core)));
     }
 
     /** The core going ends the window: {@code onLost} is told what to run then (any thread). */
@@ -74,18 +114,24 @@ public final class WindowLife {
         }));
     }
 
-    /** "Salir": the core is asked to end the whole Unichat, then this window ends (its core going says so too, once). */
+    /**
+     * "Salir": this window finishes its own work (what's waiting is sent, its place told), then asks the core to end the
+     * whole Unichat, then ends (its core going says so too, once). A core ending first would lose what the window had
+     * waiting.
+     */
     public void quit(Welcome core) {
-        try {
-            core.quit();
-        } catch (RuntimeException gone) {
-            System.err.println("Quitting: the core didn't answer (" + gone.getMessage() + "); the window ends.");
-        }
-        end();
+        if (!ended.compareAndSet(false, true)) return;
+        end.accept(() -> {
+            try {
+                core.quit();
+            } catch (RuntimeException gone) {
+                System.err.println("Quitting: the core didn't answer (" + gone.getMessage() + "); the window ends.");
+            }
+        });
     }
 
     /** The window's program ends: once, whoever asks first. */
     public void end() {
-        if (ended.compareAndSet(false, true)) end.run();
+        if (ended.compareAndSet(false, true)) end.accept(() -> { });
     }
 }

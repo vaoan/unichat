@@ -49,6 +49,12 @@ public final class WindowStates {
     private final Map<String, Consumer<Integer>> countListeners = new HashMap<>();
     private final Map<String, Consumer<String>> bringListeners = new HashMap<>();
     private final Map<String, Consumer<String>> titleListeners = new HashMap<>();
+    private final Map<String, Runnable> quitListeners = new HashMap<>();
+    /** The windows that said they're hidden (minimised): there, but nobody sees them. */
+    private final Set<String> hidden = new HashSet<>();
+    /** Hear whether some window is there and shown, and focused, as it changes; and what they heard last. */
+    private final List<Consumer<Presence>> presenceListeners = new java.util.ArrayList<>();
+    private Presence presenceTold = new Presence(false, false);
     /** The windows that have the focus now (each says so; a computer gives it to one, a test may give it to two). */
     private final Set<String> focusedNow = new HashSet<>();
     private @Nullable String focusedLast;
@@ -129,8 +135,44 @@ public final class WindowStates {
         countListeners.remove(window);
         bringListeners.remove(window);
         titleListeners.remove(window);
+        quitListeners.remove(window);
         focusedNow.remove(window);
+        hidden.remove(window);
         if (window.equals(focusedLast)) focusedLast = null;
+        shownChanged();
+    }
+
+    /** Whether some window is there and shown (not said hidden), and whether one of them has the focus. */
+    public record Presence(boolean shown, boolean focused) {}
+
+    /**
+     * {@code l} hears whether some window is there (it listens to the core: its events are open) and hasn't said it's
+     * hidden, and whether one has the focus: now, then as it changes. Called under this object's lock, so it only hands
+     * the value on.
+     */
+    public synchronized void addPresenceListener(Consumer<Presence> l) {
+        presenceListeners.add(l);
+        presenceTold = presence();
+        l.accept(presenceTold);
+    }
+
+    private Presence presence() {
+        Set<String> there = new HashSet<>();
+        for (Map<String, ?> m : List.of(listeners, noticeListeners, countListeners, bringListeners, titleListeners, quitListeners)) {
+            there.addAll(m.keySet());
+        }
+        there.removeAll(hidden);
+        Set<String> focused = new HashSet<>(focusedNow);
+        focused.retainAll(there);
+        return new Presence(!there.isEmpty(), !focused.isEmpty());
+    }
+
+    /** Tells the listeners when the windows' presence changed. Under the lock. */
+    private void shownChanged() {
+        Presence now = presence();
+        if (now.equals(presenceTold)) return;
+        presenceTold = now;
+        for (Consumer<Presence> l : presenceListeners) l.accept(now);
     }
 
     /** {@code chatId} is no more: its draft goes, and every window that had it open has none. */
@@ -180,6 +222,29 @@ public final class WindowStates {
         }
         if (l == null) return false;
         l.accept(chatId);
+        return true;
+    }
+
+    /** Tells one window that listens {@code n}: {@code first} if it does, else any; false when none listens. */
+    public boolean tellSomeone(Notice n, @Nullable String first) {
+        Consumer<Notice> l;
+        synchronized (this) {
+            l = first == null ? null : noticeListeners.get(first);
+            if (l == null && !noticeListeners.isEmpty()) l = noticeListeners.values().iterator().next();
+        }
+        if (l == null) return false;
+        l.accept(n);
+        return true;
+    }
+
+    /** Asks {@code window} to quit the whole Unichat once its own work is done; false when it doesn't listen. */
+    public boolean tellQuit(String window) {
+        Runnable l;
+        synchronized (this) {
+            l = quitListeners.get(window);
+        }
+        if (l == null) return false;
+        l.run();
         return true;
     }
 
@@ -305,6 +370,16 @@ public final class WindowStates {
                 } else {
                     WindowStates.this.focusedNow.remove(window);
                 }
+                shownChanged();
+            }
+        }
+
+        @Override
+        public void shown(boolean shown) {
+            synchronized (WindowStates.this) {
+                if (shown) hidden.remove(window);
+                else hidden.add(window);
+                shownChanged();
             }
         }
 
@@ -320,6 +395,7 @@ public final class WindowStates {
             synchronized (WindowStates.this) {
                 if (listener == null) listeners.remove(window);
                 else listeners.put(window, listener);
+                shownChanged();
             }
         }
 
@@ -328,6 +404,7 @@ public final class WindowStates {
             synchronized (WindowStates.this) {
                 if (listener == null) noticeListeners.remove(window);
                 else noticeListeners.put(window, listener);
+                shownChanged();
             }
         }
 
@@ -337,9 +414,11 @@ public final class WindowStates {
             synchronized (WindowStates.this) {
                 if (listener == null) {
                     titleListeners.remove(window);
+                    shownChanged();
                     return;
                 }
                 titleListeners.put(window, listener);
+                shownChanged();
                 now = count;
             }
             listener.accept(title(Math.max(0, now)));
@@ -350,6 +429,16 @@ public final class WindowStates {
             synchronized (WindowStates.this) {
                 if (listener == null) bringListeners.remove(window);
                 else bringListeners.put(window, listener);
+                shownChanged();
+            }
+        }
+
+        @Override
+        public void onQuit(@Nullable Runnable listener) {
+            synchronized (WindowStates.this) {
+                if (listener == null) quitListeners.remove(window);
+                else quitListeners.put(window, listener);
+                shownChanged();
             }
         }
 
@@ -359,9 +448,11 @@ public final class WindowStates {
             synchronized (WindowStates.this) {
                 if (listener == null) {
                     countListeners.remove(window);
+                    shownChanged();
                     return;
                 }
                 countListeners.put(window, listener);
+                shownChanged();
                 now = count;
             }
             if (now >= 0) listener.accept(now);

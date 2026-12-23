@@ -60,4 +60,20 @@ class OneInstanceTest {
         }
         assertFalse(OneInstance.held(dir), "free once it ended");
     }
+
+    /**
+     * The plain start takes its window's folder before it starts the core (a tray click meanwhile finds the window on its
+     * way); the window it goes on as takes it again and goes on, asking no one to show.
+     */
+    @Test
+    void aRunThatHoldsItsFolderGoesOnWhenItAsksAgain() throws Exception {
+        try {
+            assertTrue(OneInstance.first(dir));
+            assertTrue(OneInstance.first(dir), "the same run, its own folder");
+            assertFalse(Files.exists(dir.resolve(OneInstance.SHOW)), "no one asked to show");
+            assertTrue(OneInstance.held(dir));
+        } finally {
+            OneInstance.letGo();
+        }
+    }
 }

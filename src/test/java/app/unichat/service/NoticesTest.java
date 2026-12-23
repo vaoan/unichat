@@ -204,13 +204,49 @@ class NoticesTest {
         n.stop();
     }
 
+    /**
+     * The computer can't show a notice (a Mac where the helper's notices aren't allowed: none at all once the window's own
+     * card went): a window there draws it, the one focused last first, though it doesn't show notices otherwise.
+     */
+    @Test
+    void aNoticeTheComputerCantShowIsDrawnByAWindow() {
+        system.canShow = false;
+        List<Notice> other = new CopyOnWriteArrayList<>();
+        List<Notice> java = new CopyOnWriteArrayList<>();
+        windows.of("web").onNotice(other::add);
+        WindowState w = windows.of("java");
+        w.onNotice(java::add);
+        w.focus(true);
+        w.focus(false);
+        Chat chat = aChat();
+        notices.listener.incomingMessage(chat, from(chat));
+        assertEquals(1, system.shown.size(), "the computer was asked first");
+        assertEquals(1, java.size(), "the window focused last draws it");
+        assertEquals(List.of(), other, "one notice, never two");
+    }
+
+    @Test
+    void aNoticeTheComputerShowsIsNoWindows() {
+        List<Notice> java = new CopyOnWriteArrayList<>();
+        windows.of("java").onNotice(java::add);
+        Chat chat = aChat();
+        notices.listener.incomingMessage(chat, from(chat));
+        assertEquals(1, system.shown.size());
+        assertEquals(List.of(), java);
+    }
+
     /** The system's side, as told. */
     static final class Recorder implements SystemNotices {
         final List<Notice> shown = new CopyOnWriteArrayList<>();
         final List<String> said = new CopyOnWriteArrayList<>();
         volatile int count = -1;
+        /** Whether the computer can show a notice (a Mac whose helper's notices aren't allowed can't). */
+        volatile boolean canShow = true;
 
-        @Override public void show(Notice n) { shown.add(n); }
+        @Override public boolean show(Notice n) {
+            shown.add(n);
+            return canShow;
+        }
         @Override public void count(int unread) { count = unread; }
         @Override public void say(String text) { said.add(text); }
     }

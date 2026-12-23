@@ -10,12 +10,10 @@ import app.unichat.service.Session;
 import app.unichat.settings.Settings;
 import app.unichat.support.I18n;
 import app.unichat.support.Os;
-import app.unichat.support.ScreenAway;
 import app.unichat.support.Seen;
 import app.unichat.ui.Browser;
+import app.unichat.ui.desktop.DockBadge;
 import app.unichat.ui.desktop.DockIcon;
-import app.unichat.desk.MacScreen;
-import app.unichat.desk.WindowsScreen;
 import app.unichat.ui.login.LoginView;
 import app.unichat.ui.settings.SettingsWindow;
 import app.unichat.ui.desktop.MacQuit;
@@ -102,7 +100,7 @@ public final class UnichatApp extends Application {
         boolean snapshot = System.getProperty("unichat.snapshot") != null;
         // Diagnostics never take the person's keyboard: a snapshot's window is never made the active app.
         life = new WindowLife(stage, kept, () -> view, snapshot ? () -> { } : DockIcon::show);
-        life.follow(); // the core's title (its unread count) and the core bringing this window forward
+        life.follow(DockBadge::show); // the core's title and count (its unread chats), and the core bringing this window forward
         OneInstance.whenAsked(() -> Platform.runLater(() -> life.bring(""))); // opened again on this program's folder
         Runnable quitting;
         if (r != null) {
@@ -110,13 +108,16 @@ public final class UnichatApp extends Application {
             Platform.setImplicitExit(true);
             life.endOnClose(this::endWindow);
             life.endWhenLost(r::onLost);
-            quitting = () -> Thread.ofVirtual().name("quit").start(() -> life.quit(r.welcome())); // the core answers off the FX thread
+            // "Salir" here or in the tray, or closing with "keep running in the tray" off: the window's work first, then the core.
+            life.quitWhenAsked(r.welcome(), () -> !app.unichat.api.Core.preferences().minimizeToTray());
+            quitting = () -> life.quit(r.welcome()); // the core is asked off the FX thread, once the window's work is done
         } else {
             // One program: the core's tray is here, and closing the window quits everything. Its clicks arrive on AWT's
             // thread (the helper's on its reader): each hops to FX.
-            tray = new Tray(() -> Platform.runLater(() -> life.bring("")), () -> { }, target -> Platform.runLater(() -> life.bring(target)),
+            tray = new Tray(() -> Platform.runLater(() -> life.bring("")), target -> Platform.runLater(() -> life.bring(target)),
                     this::quit);
-            life.endOnClose(this::quit);
+            tray.follow(app.unichat.service.WindowStates.shared()); // the window tells its place there: focus, shown
+            life.endOnClose(then -> quit()); // the core is this program: it ends with it
             quitting = this::quit;
         }
         app.unichat.ui.desktop.AppWindows.install(stage);
@@ -354,18 +355,13 @@ public final class UnichatApp extends Application {
             Seen.reset(true);
             return;
         }
-        app.unichat.ui.desktop.AppWindows.watchShown(Seen.get()::windows);
-        screenAway(Os.mac(), Os.windows()).start(Seen.get()::screenAway);
-    }
-
-    /**
-     * Who says the screen is locked or asleep: the menu-bar helper on macOS, a message-only window on Windows, nobody
-     * where there's no way to know.
-     */
-    static ScreenAway screenAway(boolean mac, boolean windows) {
-        if (mac) return new MacScreen();
-        if (windows) return new WindowsScreen();
-        return ScreenAway.none();
+        // A window alone tells its core too: the core alone knows whether anyone sees Unichat by its windows.
+        app.unichat.ui.KeptPlace told = new app.unichat.ui.KeptPlace(life.kept());
+        app.unichat.ui.desktop.AppWindows.watchShown(shown -> {
+            Seen.get().windows(shown);
+            told.shown(shown);
+        });
+        app.unichat.desk.Screens.away(Os.mac(), Os.windows()).start(Seen.get()::screenAway);
     }
 
     private void saveGeometry() {
@@ -388,10 +384,11 @@ public final class UnichatApp extends Application {
 
     /**
      * A window alone ends: the window goes at once; what's waiting is sent, what it told its place reaches the core,
-     * then the link closes and this program ends (off the UI thread). The core goes on.
+     * then {@code then} runs (quitting: the core is asked to end everything), the link closes and this program ends
+     * (off the UI thread). Closing only the window, the core goes on.
      */
     @SuppressFBWarnings(value = "DM_EXIT", justification = "a window alone ends its own program (as its NOPMD says)")
-    private void endWindow() {
+    private void endWindow(Runnable then) {
         Platform.runLater(() -> {
             if (stage.isShowing()) saveGeometry();
             stage.hide();
@@ -399,6 +396,7 @@ public final class UnichatApp extends Application {
             RemoteCore r = remote; // closed on the way out, below
             java.util.List<Runnable> stops = s == null ? java.util.List.of() : java.util.List.of(() -> sendWhatsWaiting(s));
             var _ = Shutdown.stopThenEnd(stops, () -> { // its place told to the core before the link closes
+                then.run();
                 if (r != null) r.close();
                 Platform.exit();
                 System.exit(0); // NOPMD: DoNotTerminateVM, a window alone ends its own program

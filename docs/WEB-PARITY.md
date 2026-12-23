@@ -126,9 +126,10 @@ What phase 1 already shows beyond these rows: the chats listed in the core's ord
 | Notices, tray, desktop | Reminders: a notice, and speech. | NoticesTest.aReminderIsShownAndSpoken | 1b |
 | Notices, tray, desktop | The unread count in the title and the tray. | WebShellUiTest.theTitleCarriesTheCoresCount | 1b |
 | Notices, tray, desktop | A session ended elsewhere logs out. | NoticesTest.aLoggedOutSessionIsSignedOut | 1b |
-| Notices, tray, desktop | The tray menu: show or hide, mute notices, quit. | TrayTest.theTrayHearsNoticesTurnedOnOrOffUntilItGoes | 1b |
+| Notices, tray, desktop | The tray menu: open the window, mute notices, quit. | TrayTest.theTrayHearsNoticesTurnedOnOrOffUntilItGoes | 1b |
 | Notices, tray, desktop | A notice's click opens its chat; reading a chat clears its notices. | NoticesTest.readingAChatClearsItsNotices | 1b |
-| Notices, tray, desktop | Download and cloud progress ring; downloads done or failed; shared sign-ins; core lost. | TrayTest.whatASessionTellsTheComputerReachesTheTray | 1b |
+| Notices, tray, desktop | Download and cloud progress ring; downloads done or failed; shared sign-ins. | TrayTest.whatASessionTellsTheComputerReachesTheTray | 1b |
+| Notices, tray, desktop | The core lost: the window ends. | WindowLifeUiTest.theCoreGoingEndsTheWindow | 1b |
 | Keys | **Window**: | — | 8 |
 | Keys | **Timeline**: R reply, T transcribe, E edit, P play, ⌘C copy, Enter, Space or the menu key for the menu, Esc to the | — | 8 |
 | Keys | **Composer**: Enter and ⇧Enter, ↑ edits, ⇧↑/↓ and ⇧⌘↑/↓ select lines, Esc, ⌘B/U/⇧X. | — | 8 |

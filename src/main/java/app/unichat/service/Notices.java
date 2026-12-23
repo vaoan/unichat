@@ -86,7 +86,7 @@ public final class Notices {
         }
         for (String id : read) {
             Notice n = NoticeTexts.cleared(id);
-            system.show(n);
+            var _ = system.show(n);
             windows.tellEveryone(n);
         }
     }
@@ -105,13 +105,16 @@ public final class Notices {
         if (prefs.speakMessages()) system.say(NoticeTexts.reminderSpoken(chat));
     }
 
-    /** To the window that had the focus last when it can show it, else to the computer. */
+    /**
+     * To the window that had the focus last when it can show it, else to the computer; one the computer can't show (a Mac
+     * where the helper's notices aren't allowed) a window there draws itself, the one focused last first.
+     */
     private void deliver(Notice n) {
         synchronized (this) {
             out.add(n.chatId());
         }
         @Nullable String last = windows.focusedLast();
         if (last != null && windows.canNotify(last) && windows.tellNotice(last, n)) return;
-        system.show(n);
+        if (!system.show(n)) { var _ = windows.tellSomeone(n, last); }
     }
 }

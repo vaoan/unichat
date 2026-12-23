@@ -20,10 +20,34 @@ class RecoveryTest {
     @Test
     void itStartsAgainAsItWasStartedAfterTheOldOneEnds() {
         assertEquals(List.of("/Applications/Unichat.app/Contents/MacOS/Unichat", "--unichat-after=42:1"),
-                Recovery.command("/Applications/Unichat.app/Contents/MacOS/Unichat", List.of(), 42, 1));
+                Recovery.command("/Applications/Unichat.app/Contents/MacOS/Unichat", List.of(), null, 42, 1));
         // From sources: the same java line; the previous restart's mark is replaced, not piled.
         assertEquals(List.of("/usr/bin/java", "-cp", "x.jar", "app.unichat.Launcher", "--unichat-after=7:2"),
-                Recovery.command("/usr/bin/java", List.of("-cp", "x.jar", "app.unichat.Launcher", "--unichat-after=3:1"), 7, 2));
+                Recovery.command("/usr/bin/java", List.of("-cp", "x.jar", "app.unichat.Launcher", "--unichat-after=3:1"), null, 7, 2));
+    }
+
+    /**
+     * A window alone that the plain start became (its {@code --window} only in memory, never on the system's command
+     * line) starts again as a window: as a plain start it only asked the core to show and came back as nothing.
+     */
+    @Test
+    void aWindowStartsAgainAsAWindow() {
+        String app = "/Applications/Unichat.app/Contents/MacOS/Unichat";
+        assertEquals(List.of(app, CoreWindow.ARGUMENT, "--unichat-after=42:1"), Recovery.command(app, List.of(), CoreWindow.ARGUMENT, 42, 1));
+        assertEquals(List.of(app, CoreWindow.ARGUMENT, "--unichat-after=42:1"),
+                Recovery.command(app, List.of(CoreWindow.ARGUMENT), CoreWindow.ARGUMENT, 42, 1), "one, never two");
+        String[] again = Recovery.Start.of(Recovery.command(app, List.of(), CoreWindow.ARGUMENT, 42, 1).subList(1, 3)
+                .toArray(String[]::new)).args();
+        assertFalse(CoreStart.wanted(again, false, false, false), "a window, not a plain start that only asks the core to show");
+    }
+
+    /** The core starts again as the core ({@code --core} kept), the window's way of speaking to it unchanged. */
+    @Test
+    void theCoreStartsAgainAsTheCore() {
+        String app = "/Applications/Unichat.app/Contents/MacOS/Unichat";
+        assertEquals(List.of(app, CoreMain.ARGUMENT, "--unichat-after=42:2"),
+                Recovery.command(app, List.of(CoreMain.ARGUMENT, "--unichat-after=9:1"), CoreMain.ARGUMENT, 42, 2));
+        assertEquals(List.of(app, CoreMain.ARGUMENT, "--unichat-after=42:1"), Recovery.command(app, List.of(), CoreMain.ARGUMENT, 42, 1));
     }
 
     @Test

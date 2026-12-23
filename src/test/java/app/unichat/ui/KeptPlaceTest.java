@@ -81,4 +81,30 @@ class KeptPlaceTest {
         assertEquals("x", kept.draft("!one"));
         assertEquals("x", core.draft("!one"), "the core has the latest");
     }
+
+    /**
+     * The core failing one draft while a newer one waits (a call over the wire cut short) never leaves the chat stuck:
+     * the next text told reaches the core.
+     */
+    @Test
+    void aDraftTheCoreFailedNeverStopsTheNextOne() {
+        app.unichat.api.WindowState core = WindowStates.inMemory().of("java");
+        java.util.concurrent.atomic.AtomicReference<KeptPlace> kept = new java.util.concurrent.atomic.AtomicReference<>();
+        java.util.concurrent.atomic.AtomicBoolean failed = new java.util.concurrent.atomic.AtomicBoolean();
+        app.unichat.api.WindowState failsOnce = (app.unichat.api.WindowState) java.lang.reflect.Proxy.newProxyInstance(
+                getClass().getClassLoader(), new Class<?>[] {app.unichat.api.WindowState.class}, (proxy, m, args) -> { // NOPMD: UseProperClassLoader, the proxy lives where its interface does
+                    if (m.getName().equals("setDraft") && failed.compareAndSet(false, true)) {
+                        kept.get().setDraft("!one", "newer"); // typed while the first went
+                        throw new IllegalStateException("the core didn't answer");
+                    }
+                    return m.invoke(core, args);
+                });
+        kept.set(new KeptPlace(failsOnce));
+        kept.get().setDraft("!one", "first");
+        KeptPlace.flush();
+        assertTrue(failed.get());
+        kept.get().setDraft("!one", "latest");
+        KeptPlace.flush();
+        assertEquals("latest", core.draft("!one"), "the next text reached the core");
+    }
 }

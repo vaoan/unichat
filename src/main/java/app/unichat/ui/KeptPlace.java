@@ -116,12 +116,23 @@ public final class KeptPlace {
             if (latest == null) return;
             try {
                 s.setDraft(chatId, latest);
-            } finally {
+            } catch (RuntimeException failed) {
+                // Nothing goes on sending it: the chat waits for no one, and the next text told queues again.
                 synchronized (unsent) {
-                    if (latest.equals(unsent.get(chatId))) unsent.remove(chatId); // the core has the latest (or never will: gone)
+                    unsent.remove(chatId);
                 }
+                System.err.println("The window's place not told: " + failed);
+                return;
+            }
+            synchronized (unsent) {
+                if (latest.equals(unsent.get(chatId))) unsent.remove(chatId); // the core has the latest
             }
         }
+    }
+
+    /** Whether the window is on screen (shown and not minimised): the core knows by it whether anyone sees Unichat. */
+    public void shown(boolean shown) {
+        tell(s -> s.shown(shown));
     }
 
     /** {@code chatId} was left reading {@code messageId} at the top ("" at its newest). */

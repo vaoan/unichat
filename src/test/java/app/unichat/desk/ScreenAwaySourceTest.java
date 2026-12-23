@@ -1,7 +1,5 @@
-package app.unichat;
+package app.unichat.desk;
 
-import app.unichat.desk.MacScreen;
-import app.unichat.desk.WindowsScreen;
 import org.junit.jupiter.api.Test;
 
 import java.util.ArrayList;
@@ -15,17 +13,17 @@ import static org.junit.jupiter.api.Assertions.assertInstanceOf;
 class ScreenAwaySourceTest {
     @Test
     void onMacTheMenuBarHelperSays() {
-        assertInstanceOf(MacScreen.class, UnichatApp.screenAway(true, false));
+        assertInstanceOf(MacScreen.class, Screens.away(true, false));
     }
 
     @Test
     void onWindowsTheSessionAndDisplayWatchSays() {
-        assertInstanceOf(WindowsScreen.class, UnichatApp.screenAway(false, true));
+        assertInstanceOf(WindowsScreen.class, Screens.away(false, true));
     }
 
     @Test
     void elsewhereNobodySaysAndTheScreenIsAlwaysHere() {
-        var source = UnichatApp.screenAway(false, false);
+        var source = Screens.away(false, false);
         assertFalse(source instanceof MacScreen);
         assertFalse(source instanceof WindowsScreen);
         List<Boolean> told = new ArrayList<>();

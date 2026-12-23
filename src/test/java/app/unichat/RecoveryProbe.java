@@ -12,7 +12,7 @@ public final class RecoveryProbe {
         Recovery.Start start = Recovery.Start.of(args);
         long previous = start.waitFor();
         start.waitForThePrevious();
-        Recovery.install(start);
+        Recovery.install(start, null);
         if (start.restarts() == 0) {
             System.out.println("first run " + ProcessHandle.current().pid());
             System.out.flush();

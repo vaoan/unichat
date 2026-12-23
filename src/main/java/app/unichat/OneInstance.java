@@ -44,6 +44,8 @@ final class OneInstance implements AutoCloseable {
      * window. A folder that can't be locked doesn't keep Unichat from opening.
      */
     static boolean first(Path dir) {
+        OneInstance held = current; // NOPMD: CloseResource, this run's claim, held until it ends
+        if (held != null && held.dir.toAbsolutePath().normalize().equals(dir.toAbsolutePath().normalize())) return true; // this run took it already: the plain start, before its core
         try {
             OneInstance mine = claim(dir); // NOPMD: CloseResource, held for as long as Unichat runs: that is the claim
             if (mine == null) return false;
@@ -52,6 +54,13 @@ final class OneInstance implements AutoCloseable {
             System.err.println("Could not check for another Unichat: " + e);
         }
         return true;
+    }
+
+    /** Lets this run's claim go (tests: a run's claim is held until it ends). */
+    static void letGo() throws IOException {
+        OneInstance held = current; // NOPMD: CloseResource, closed on the next line
+        current = null;
+        if (held != null) held.close();
     }
 
     /** This run's claim on its folder, or null when it has none (tests, a folder that couldn't be locked). */
