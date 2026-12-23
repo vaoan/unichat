@@ -1,6 +1,6 @@
 {
   "$schema" : "https://json-schema.org/draft/2020-12/schema",
-  "version" : "4.0",
+  "version" : "4.1",
   "roles" : {
     "ai" : {
       "enabled" : [ {
@@ -3466,6 +3466,13 @@
         "result" : {
           "$ref" : "#/$defs/Welcome.Started",
           "x-job" : true
+        }
+      } ],
+      "helpAddress" : [ {
+        "params" : [ ],
+        "types" : [ ],
+        "result" : {
+          "type" : "string"
         }
       } ],
       "localAvailable" : [ {

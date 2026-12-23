@@ -57,6 +57,7 @@ class LoginViewUiTest {
         @Override public void onSignedIn(@Nullable Runnable l) { /* the window that shows the chats hears it */ }
         @Override public void onSignedOut(@Nullable Runnable l) { /* nor this */ }
         @Override public void quit() { asked.add("quit"); }
+        @Override public String helpAddress() { return "https://help.example/bridges"; }
     }
 
     @BeforeAll
@@ -72,8 +73,12 @@ class LoginViewUiTest {
     }
 
     private LoginView open(Welcome welcome) throws InterruptedException {
+        return open(welcome, u -> { });
+    }
+
+    private LoginView open(Welcome welcome, Consumer<String> openLink) throws InterruptedException {
         return FxWait.fx(() -> {
-            LoginView v = new LoginView(welcome, u -> { });
+            LoginView v = new LoginView(welcome, openLink);
             Stage s = new Stage();
             s.setOpacity(0);
             s.setScene(new Scene(v, 700, 800));
@@ -126,6 +131,29 @@ class LoginViewUiTest {
         FxWait.until("the error shown", error::isVisible);
         assertTrue(FxWait.fx(error::getText).contains("wrong password"), FxWait.fx(error::getText));
         assertEquals(List.of("https://matrix.example ana secret"), fake.asked);
+        FxWait.onFx(() -> v.getScene().getWindow().hide());
+    }
+
+    /** The help link goes where the core says, the same page the web window links to. */
+    @Test
+    void theHelpLinkOpensTheCoresAddress() throws InterruptedException {
+        List<String> opened = new CopyOnWriteArrayList<>();
+        LoginView v = open(new Fake(false, null), opened::add);
+        FxWait.onFx(() -> ((javafx.scene.control.Hyperlink) v.lookup(".login-help")).fire());
+        assertEquals(List.of("https://help.example/bridges"), opened);
+        FxWait.onFx(() -> v.getScene().getWindow().hide());
+    }
+
+    /** A blank field is the core's to refuse: the window asks, and shows the core's words. */
+    @Test
+    void aBlankFieldIsAskedOfTheCoreAndItsWordsShown() throws InterruptedException {
+        Fake fake = new Fake(false, "the core's own words");
+        LoginView v = open(fake);
+        FxWait.onFx(() -> button(v, I18n.t("login.signIn")).orElseThrow().fire());
+        Label error = FxWait.fx(() -> (Label) v.lookup(".login-error"));
+        FxWait.until("the error shown", error::isVisible);
+        assertEquals("the core's own words", FxWait.fx(error::getText));
+        assertEquals(List.of("  "), fake.asked);
         FxWait.onFx(() -> v.getScene().getWindow().hide());
     }
 }

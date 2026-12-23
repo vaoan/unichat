@@ -234,6 +234,7 @@ updates.settingChanged
 voice.enhancerOn
 voice.record
 welcome.demo
+welcome.helpAddress
 welcome.localAvailable
 welcome.login
 welcome.quit

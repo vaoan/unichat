@@ -13,6 +13,7 @@ session.logout
 texts.language
 texts.text
 welcome.demo
+welcome.helpAddress
 welcome.localAvailable
 welcome.login
 welcome.onSignedIn

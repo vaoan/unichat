@@ -5,7 +5,7 @@ import htm from './vendor/htm.module.js';
 import { signIn, events, listener, latest } from './client.js';
 import {
   texts_text, texts_language, welcome_signedIn, welcome_onSignedIn, welcome_onSignedOut, welcome_localAvailable,
-  welcome_login, welcome_useLocal, welcome_demo, window_views, window_place, window_onPlace, window_show, window_open,
+  welcome_login, welcome_useLocal, welcome_demo, welcome_helpAddress, window_views, window_place, window_onPlace, window_show, window_open,
   window_draft, window_setDraft, window_focus, window_canNotify, window_onNotice, window_onTitle, chat_chats, chat_messages,
   chat_addListener, chat_sendText, session_logout, bars_banner, bars_alerts, bars_update, bars_dismissUpdate, bars_fixAlert,
   bars_onChanged, bars_onToast,
@@ -25,7 +25,7 @@ export function cls(...names) { return names.filter(Boolean).join(' '); }
 const KEYS = ['web.title', 'web.views', 'web.chats', 'web.messages', 'web.write', 'web.send', 'web.pick', 'web.me',
   'web.lost', 'main.cmd.logout', 'login.welcome', 'login.subtitle', 'login.server.prompt', 'login.user.prompt',
   'login.password.prompt', 'login.signIn', 'login.useLocal', 'login.localInfo', 'login.orOwnServer', 'login.or',
-  'login.tryDemo', 'web.allowNotices'];
+  'login.tryDemo', 'login.noServerHelp', 'web.allowNotices'];
 
 const NO_BARS = {banner: null, alerts: [], update: null};
 
@@ -128,8 +128,8 @@ export class App extends Component {
   }
 
   async leave() {
-    const local = await welcome_localAvailable();
-    this.setState({stage: 'signin', local, busy: false, progress: '', place: null, chats: [], messages: [], draft: '', bars: NO_BARS});
+    const [local, help] = await Promise.all([welcome_localAvailable(), welcome_helpAddress()]);
+    this.setState({stage: 'signin', local, help, busy: false, progress: '', place: null, chats: [], messages: [], draft: '', bars: NO_BARS});
   }
 
   async moved(place) {
@@ -195,7 +195,7 @@ export class App extends Component {
     if (s.stage === 'starting') return html`<p role="status" class="status">${s.error}</p>`;
     const lost = s.lost && html`<p role="alert" class="status">${t['web.lost']}</p>`;
     if (s.stage === 'signin') {
-      return html`${lost}<${SignIn} t=${t} local=${s.local} progress=${s.progress} error=${s.error} busy=${s.busy}
+      return html`${lost}<${SignIn} t=${t} local=${s.local} help=${s.help} progress=${s.progress} error=${s.error} busy=${s.busy}
         onLogin=${(server, user, password) => this.ask(() => welcome_login(server, user, password))}
         onLocal=${() => this.ask(() => welcome_useLocal(listener(progress => this.setState({progress}))))}
         onDemo=${() => this.ask(() => welcome_demo())}/>`;
