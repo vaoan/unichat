@@ -116,7 +116,8 @@ class ChatClickUiTest {
             assertEquals(clicked, fx(view::currentChatId), "the clicked chat opens");
         }
         FxWait.settled(); // whatever the clicks set off has run: an error would be in by now
-        assertTrue(failures.isEmpty(), "no errors on the UI thread: " + failures);
+        // The first one is the cause, so a rare failure says where it came from the one time it happens.
+        if (!failures.isEmpty()) org.junit.jupiter.api.Assertions.fail("errors on the UI thread: " + failures, failures.getFirst());
     }
 
     /** A chat that opens on a click (not a server row, whose click shows its channels). */

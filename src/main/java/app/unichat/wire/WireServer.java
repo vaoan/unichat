@@ -167,7 +167,7 @@ public final class WireServer implements AutoCloseable {
 
     /** Serves {@code roles} on {@code port} of the loopback address (0: a free one). */
     public static WireServer start(Map<String, Role> roles, int port, Limits limits) throws IOException {
-        return start(roles, port, limits, app.unichat.support.DataDir.of().resolve("cache").resolve("uploads"));
+        return start(roles, port, limits, app.unichat.support.UploadFolder.path());
     }
 
     /** As {@link #start(Map, int, Limits)}, keeping uploads in {@code uploads} (those past a day go now). */

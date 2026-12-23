@@ -53,6 +53,17 @@ final class SignInWindows {
 
     SignInPlans.Plan plan(Network n) { return SignInPlans.plan(views.service(), n, Core.telegramKeys(), Core.browserSignIn()); }
 
+    /** Where the core's blocking work runs. */
+    java.util.concurrent.Executor work() { return views.work(); }
+
+    /** Says {@code text} to {@code window} as a toast. */
+    void toast(String window, String text) { views.toasts().tell(window, text); }
+
+    /** The sources of a cookie step for {@code window}'s sign-in to {@code n}. */
+    CookieSources cookies(String window, Network n) {
+        return new CookieSources(n, Core.browserSignIn(), embeds(window), views.work());
+    }
+
     /** Whether {@code window} said it can sign in to a site inside itself. */
     boolean embeds(String window) { return embeds.getOrDefault(window, false); }
 

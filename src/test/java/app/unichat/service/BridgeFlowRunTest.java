@@ -1,0 +1,244 @@
+package app.unichat.service;
+
+import app.unichat.api.BridgeSignIn;
+import app.unichat.api.BrowserSignIn;
+import app.unichat.api.SignIns;
+import app.unichat.model.Network;
+import app.unichat.support.I18n;
+import org.junit.jupiter.api.Test;
+
+import java.util.List;
+import java.util.Map;
+import java.util.concurrent.CopyOnWriteArrayList;
+import java.util.concurrent.Executor;
+import java.util.concurrent.atomic.AtomicInteger;
+
+import static app.unichat.service.ScriptedBridgeSignIn.complete;
+import static app.unichat.service.ScriptedBridgeSignIn.step;
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertNotNull;
+import static org.junit.jupiter.api.Assertions.assertTrue;
+
+/** A bridge's own sign-in, run by the core step by step; the window only draws each screen and says what was done. */
+class BridgeFlowRunTest {
+    static final BridgeSignIn.Flow QR = new BridgeSignIn.Flow("qr", "QR", "Scan a QR");
+    static final BridgeSignIn.Flow PHONE = new BridgeSignIn.Flow("phone", "Phone", "Pair with a code");
+    static final BridgeSignIn.Field PHONE_FIELD = new BridgeSignIn.Field("phone_number", "phone_number", "Phone", "", null, false, null, List.of());
+
+    private final BridgeDemo svc = new BridgeDemo();
+    private final ScriptedBridgeSignIn bridge = new ScriptedBridgeSignIn();
+    private final List<SignIns.View> shown = new CopyOnWriteArrayList<>();
+    private final AtomicInteger done = new AtomicInteger();
+    private final AtomicInteger botChat = new AtomicInteger();
+
+    BridgeFlowRunTest() {
+        svc.signIn = bridge;
+    }
+
+    private BridgeFlowRun run(Network n, Executor work) {
+        return new BridgeFlowRun(n, svc, work, shown::add, done::incrementAndGet, botChat::incrementAndGet,
+                new CookieSources(n, BrowserSignIn.NONE, false, work));
+    }
+
+    private SignIns.View last() { return shown.getLast(); }
+
+    private static BridgeSignIn.Step qrStep(String data) {
+        return step("display_and_wait", "fi.mau.qr", List.of(), new BridgeSignIn.Display("qr", data, null, true), null);
+    }
+
+    @Test
+    void twoFlowsAreOfferedAndOneGoesStraightIn() {
+        bridge.flows = List.of(PHONE, QR);
+        run(Network.WHATSAPP, Runnable::run).begin();
+        assertEquals(SignIns.Screen.WORKING, shown.getFirst().screen(), "first it gets the bridge ready");
+        assertEquals(SignIns.Screen.FLOWS, last().screen());
+        assertEquals(I18n.t("login.pane.howToConnect", "WhatsApp"), last().heading());
+        assertEquals(List.of("flow:qr", "flow:phone"), last().choices().stream().map(SignIns.Choice::id).toList());
+        assertEquals(SignIns.Look.CARD, last().choices().getFirst().look());
+
+        shown.clear();
+        bridge.flows = List.of(new BridgeSignIn.Flow("bot", "Bot", "a bot"), QR);
+        bridge.starts.put("qr", qrStep("2@abc"));
+        ManualWork work = new ManualWork();
+        run(Network.TELEGRAM, work).begin();
+        work.runNext(); // ready
+        work.runNext(); // the flows: one left once the hidden one goes, so straight in
+        work.runNext(); // started
+        assertEquals(List.of("qr"), bridge.started());
+        assertEquals(SignIns.Screen.STEP, last().screen());
+    }
+
+    @Test
+    void aQrWaitsThenTheLoginEnds() {
+        bridge.flows = List.of(QR);
+        bridge.starts.put("qr", qrStep("2@abc"));
+        ManualWork work = new ManualWork();
+        BridgeFlowRun run = run(Network.WHATSAPP, work);
+        run.begin();
+        work.runNext();
+        work.runNext();
+        work.runNext();
+        SignIns.View qr = last();
+        assertEquals(SignIns.Screen.STEP, qr.screen());
+        assertEquals(I18n.t("login.pane.step", 1), qr.step());
+        SignIns.Shown s = qr.shown();
+        assertNotNull(s);
+        assertEquals(SignIns.Shown.Kind.QR, s.kind());
+        assertEquals(QrCodes.modules("2@abc"), s.qr());
+        assertEquals(I18n.t("login.wizard.qrA11y", "WhatsApp"), s.a11y());
+        assertEquals(I18n.t("login.pane.waitingPhone"), qr.status());
+        assertTrue(qr.busy());
+        bridge.release(complete());
+        work.runAll();
+        assertEquals(SignIns.Screen.DONE, last().screen());
+        assertEquals(List.of("done"), last().choices().stream().map(SignIns.Choice::id).toList());
+        run.choose("done");
+        assertEquals(List.of(Network.WHATSAPP), svc.finished());
+        assertEquals(1, done.get());
+    }
+
+    @Test
+    void aRefreshedQrKeepsItsStepNumber() {
+        bridge.flows = List.of(QR);
+        bridge.starts.put("qr", qrStep("2@abc"));
+        ManualWork work = new ManualWork();
+        run(Network.WHATSAPP, work).begin();
+        for (int i = 0; i < 3; i++) work.runNext();
+        bridge.release(qrStep("2@def"));
+        work.runNext();
+        assertEquals(I18n.t("login.pane.step", 1), last().step());
+        assertEquals(QrCodes.modules("2@def"), java.util.Objects.requireNonNull(last().shown()).qr());
+        bridge.release(step("user_input", "fi.mau.password", List.of(PHONE_FIELD), null, null));
+        work.runNext();
+        assertEquals(I18n.t("login.pane.step", 2), last().step());
+    }
+
+    @Test
+    void aPhoneIsCheckedThenSentCleaned() {
+        bridge.flows = List.of(PHONE);
+        bridge.starts.put("phone", step("user_input", "fi.mau.phone", List.of(PHONE_FIELD), null, null));
+        bridge.afterSubmit.add(step("display_and_wait", "fi.mau.code", List.of(), new BridgeSignIn.Display("code", "ABCD-1234", null, true), null));
+        ManualWork work = new ManualWork();
+        BridgeFlowRun run = run(Network.WHATSAPP, work);
+        run.begin();
+        work.runAll();
+        SignIns.View form = last();
+        assertEquals(List.of("phone_number"), form.fields().stream().map(SignIns.Field::id).toList());
+        assertEquals(SignIns.Input.PHONE, form.fields().getFirst().input());
+        assertEquals(I18n.t("common.continue"), form.submit());
+        run.submit(Map.of("phone_number", "300"));
+        assertEquals(I18n.t("login.pane.phoneFormat"), last().problem());
+        assertEquals("phone_number", last().problemField());
+        assertEquals(0, work.pending(), "nothing sent");
+        run.submit(Map.of("phone_number", "+57 300 123-4567"));
+        assertTrue(last().busy());
+        work.runNext();
+        assertEquals(List.of(Map.of("phone_number", "+573001234567")), bridge.submitted());
+        SignIns.Shown code = java.util.Objects.requireNonNull(last().shown());
+        assertEquals(SignIns.Shown.Kind.CODE, code.kind());
+        assertEquals("ABCD-1234", code.text());
+        assertEquals(I18n.t("common.copy"), code.copy());
+        assertEquals(I18n.t("login.pane.codeA11y", "ABCD-1234"), code.a11y());
+    }
+
+    @Test
+    void aSecondSubmitWhileTheFirstIsOnItsWayIsIgnored() {
+        bridge.flows = List.of(PHONE);
+        bridge.starts.put("phone", step("user_input", "fi.mau.phone", List.of(PHONE_FIELD), null, null));
+        bridge.afterSubmit.add(complete());
+        ManualWork work = new ManualWork();
+        BridgeFlowRun run = run(Network.WHATSAPP, work);
+        run.begin();
+        work.runAll();
+        run.submit(Map.of("phone_number", "+573001234567"));
+        run.submit(Map.of("phone_number", "+573001234567"));
+        run.choose("flow:qr");
+        work.runAll();
+        assertEquals(1, bridge.submitted().size());
+        assertEquals(SignIns.Screen.DONE, last().screen());
+    }
+
+    @Test
+    void anUnknownStepOffersTheBotChat() {
+        bridge.flows = List.of(QR);
+        bridge.starts.put("qr", step("webauthn", "fi.mau.passkey", List.of(), null, null));
+        BridgeFlowRun run = run(Network.WHATSAPP, Runnable::run);
+        run.begin();
+        assertEquals(I18n.t("login.pane.unsupported"), last().note());
+        assertEquals(List.of("botChat"), last().choices().stream().map(SignIns.Choice::id).toList());
+        assertEquals(I18n.t("login.pane.useBotChat"), last().choices().getFirst().title());
+        run.choose("botChat");
+        assertEquals(1, botChat.get());
+    }
+
+    @Test
+    void flowsTheBridgeWontListSayWhyAndRetry() {
+        bridge.flowsFail = new java.io.IOException("bridge down");
+        BridgeFlowRun run = run(Network.WHATSAPP, Runnable::run);
+        run.begin();
+        assertEquals(SignIns.Screen.FAILED, last().screen());
+        assertTrue(last().problem().contains("bridge down"), last().problem());
+        bridge.flowsFail = null;
+        bridge.flows = List.of(QR, PHONE);
+        run.choose("retry");
+        assertEquals(SignIns.Screen.FLOWS, last().screen());
+    }
+
+    @Test
+    void aFailureSaysTheBridgesWordsAndRetries() {
+        bridge.flows = List.of(QR);
+        bridge.startFail = new BridgeSignIn.BridgeLoginException("M_FORBIDDEN", "nope");
+        BridgeFlowRun run = run(Network.WHATSAPP, Runnable::run);
+        run.begin();
+        assertEquals(SignIns.Screen.FAILED, last().screen());
+        assertEquals(I18n.t("login.pane.failed", "WhatsApp"), last().heading());
+        assertTrue(last().problem().contains("nope"), last().problem());
+        assertEquals(List.of("retry"), last().choices().stream().map(SignIns.Choice::id).toList());
+        int asked = bridge.flowsAsked();
+        bridge.startFail = null;
+        bridge.starts.put("qr", step("user_input", "fi.mau.phone", List.of(PHONE_FIELD), null, null));
+        run.choose("retry");
+        assertEquals(asked + 1, bridge.flowsAsked());
+        assertEquals(SignIns.Screen.STEP, last().screen());
+    }
+
+    @Test
+    void aBridgeGoneOncePreparedOrNotPreparedSaysSo() {
+        svc.signIn = null;
+        BridgeFlowRun run = run(Network.WHATSAPP, Runnable::run);
+        run.begin();
+        assertEquals(SignIns.Screen.FAILED, last().screen());
+        assertEquals(I18n.t("login.pane.failed", "WhatsApp"), last().heading());
+        BridgeDemo failing = new BridgeDemo() {
+            @Override public void prepareBridge(Network n) throws Exception { throw new java.io.IOException("no disk"); }
+        };
+        failing.signIn = bridge;
+        new BridgeFlowRun(Network.WHATSAPP, failing, Runnable::run, shown::add, () -> { }, () -> { },
+                new CookieSources(Network.WHATSAPP, BrowserSignIn.NONE, false, Runnable::run)).begin();
+        assertEquals(I18n.t("accounts.prepareFailed", "WhatsApp", "no disk"), last().heading());
+        svc.signIn = bridge;
+        bridge.flows = List.of();
+        run(Network.WHATSAPP, Runnable::run).begin();
+        assertEquals(I18n.t("login.pane.noFlows"), last().heading());
+    }
+
+    @Test
+    void leavingCancelsTheLoginAndALateAnswerChangesNothing() {
+        bridge.flows = List.of(QR);
+        bridge.starts.put("qr", qrStep("2@abc"));
+        ManualWork work = new ManualWork();
+        BridgeFlowRun run = run(Network.WHATSAPP, work);
+        run.begin();
+        for (int i = 0; i < 3; i++) work.runNext();
+        int before = shown.size();
+        run.cancel();
+        bridge.release(complete());
+        work.runAll();
+        assertEquals(1, bridge.cancelled().size());
+        assertEquals("fi.mau.qr", bridge.cancelled().getFirst().stepId());
+        assertEquals(before, shown.size(), "nothing shown after leaving");
+        run.choose("done");
+        assertFalse(svc.finished().contains(Network.WHATSAPP));
+    }
+}

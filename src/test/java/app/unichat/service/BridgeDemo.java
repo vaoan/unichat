@@ -28,8 +28,14 @@ public class BridgeDemo extends MockChatService implements BridgeAccess {
     @Override public void prepareBridge(Network n) throws Exception {
         // nothing to prepare in the demo
     }
+    /** Each network whose login was told finished. */
+    private final List<Network> finished = new CopyOnWriteArrayList<>();
+
+    /** Each network whose login was told finished, in order. */
+    public List<Network> finished() { return List.copyOf(finished); }
+
     @Override public void loginFinished(Network n) {
-        // nothing to read again in the demo
+        finished.add(n);
     }
     @Override public CompletableFuture<List<DiscordGuild>> discordGuilds() { return CompletableFuture.completedFuture(List.of()); }
     @Override public CompletableFuture<Void> setDiscordGuildBridged(String guildId, boolean bridged) { return CompletableFuture.completedFuture(null); }

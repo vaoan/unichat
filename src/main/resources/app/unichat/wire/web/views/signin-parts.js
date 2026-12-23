@@ -43,10 +43,10 @@ function ids(view) { return view.fields.map(f => f.id).join(); }
 
 function input(f, wrong) {
   if (f.input === 'CHOICE') {
-    return html`<select name=${f.id} aria-invalid=${wrong}>${f.options.map(o => html`<option key=${o} selected=${o === f.initial}>${o}</option>`)}</select>`;
+    return html`<select id=${'field-' + f.id} name=${f.id} aria-invalid=${wrong}>${f.options.map(o => html`<option key=${o} selected=${o === f.initial}>${o}</option>`)}</select>`;
   }
-  if (f.input === 'LONG_TEXT') return html`<textarea name=${f.id} aria-invalid=${wrong} placeholder=${f.placeholder}>${f.initial}</textarea>`;
-  return html`<input name=${f.id} type=${TYPES[f.input]} aria-invalid=${wrong} placeholder=${f.placeholder} value=${f.initial}
+  if (f.input === 'LONG_TEXT') return html`<textarea id=${'field-' + f.id} name=${f.id} aria-invalid=${wrong} placeholder=${f.placeholder}>${f.initial}</textarea>`;
+  return html`<input id=${'field-' + f.id} name=${f.id} type=${TYPES[f.input]} aria-invalid=${wrong} placeholder=${f.placeholder} value=${f.initial}
     autocomplete=${COMPLETE[f.input] ?? 'off'} inputmode=${f.input === 'CODE' ? 'numeric' : undefined}/>`;
 }
 
@@ -57,10 +57,14 @@ export class Choices extends Component {
   render({ t, choices, busy, onChoose }, { more }) {
     const shown = choices.filter(c => !c.more);
     const hidden = choices.filter(c => c.more);
-    return html`${shown.length > 0 && html`<div class="choices">${shown.map(c => choice(c, busy, onChoose))}</div>`}
+    if (choices.length === 0) return null;
+    // One root: a component whose several roots come and go breaks the page's redraw.
+    return html`<div class="choice-list">
+      ${shown.length > 0 && html`<div class="choices">${shown.map(c => choice(c, busy, onChoose))}</div>`}
       ${hidden.length > 0 && html`<button type="button" class="more" aria-expanded=${more}
-        onClick=${() => this.setState({more: !more})}>${t['login.pane.moreOptions']}</button>
-        ${more && html`<div class="choices more">${hidden.map(c => choice(c, busy, onChoose))}</div>`}`}`;
+        onClick=${() => this.setState({more: !more})}>${t['login.pane.moreOptions']}</button>`}
+      ${hidden.length > 0 && more && html`<div class="choices more">${hidden.map(c => choice(c, busy, onChoose))}</div>`}
+    </div>`;
   }
 }
 
@@ -96,9 +100,9 @@ function qr({ size, rows }, label) {
 }
 
 export function Problem({ view }) {
-  return view.problem && html`<p class="problem" role="alert">${view.problem}</p>`;
+  return !view.problem ? null : html`<p id="problem" class="problem" role="alert">${view.problem}</p>`;
 }
 
 export function Status({ view }) {
-  return view.status && html`<p class=${cls('status', view.busy && 'busy')} role="status">${view.status}</p>`;
+  return !view.status ? null : html`<p class=${cls('status', view.busy && 'busy')} role="status">${view.status}</p>`;
 }

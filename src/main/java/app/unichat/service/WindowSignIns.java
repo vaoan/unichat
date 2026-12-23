@@ -124,9 +124,34 @@ final class WindowSignIns {
 
     /** {@code n}'s way in. */
     private SignInRun runFor(Network n, Consumer<SignIns.View> show) {
-        return switch (all.plan(n)) {
-            case BRIDGE_API, TELEGRAM_KEYS_FIRST, BOT_COOKIES, BOT_DISCORD, BOT_PLAIN -> preparing(n, show);
+        return runOf(all.plan(n), n, show);
+    }
+
+    private SignInRun runOf(SignInPlans.Plan plan, Network n, Consumer<SignIns.View> show) {
+        BridgeAccess access = all.service().bridgeAccess();
+        return switch (plan) {
+            case BRIDGE_API -> new BridgeFlowRun(n, java.util.Objects.requireNonNull(access, "planned with one"), all.work(), show,
+                    () -> finished(n), () -> replace(n, SignInPlans.Plan.BOT_PLAIN), all.cookies(window, n));
+            case TELEGRAM_KEYS_FIRST, BOT_COOKIES, BOT_DISCORD, BOT_PLAIN -> preparing(n, show);
         };
+    }
+
+    /** Signed in to {@code n}: the window is told, and goes back to its accounts. */
+    private void finished(Network n) {
+        all.toast(window, I18n.t("login.wizard.connected", n.displayName()));
+        all.states().of(window).showSheet(new WindowState.Sheet(WindowState.Sheet.Kind.SETTINGS, null, SignInWindows.ACCOUNTS));
+    }
+
+    /** {@code n}'s sign-in goes on another way ({@code plan}): the bot's chat when the bridge's own can't. */
+    private void replace(Network n, SignInPlans.Plan plan) {
+        SignInRun begun;
+        synchronized (this) {
+            if (network != n) return;
+            stop();
+            begun = runOf(plan, n, shower(turn));
+            run = begun;
+        }
+        begun.begin();
     }
 
     /** A way in still being made ready. */
