@@ -129,7 +129,7 @@ final class BotWaysRun implements SignInRun {
                 showChoices();
             }
             case "chrome" -> chrome();
-            case "cancel" -> ways.stopChrome();
+            case SignInRun.CANCEL -> ways.stopChrome();
             default -> {
                 Map<String, String> found = ways.found(id);
                 if (found == null) release(null);
@@ -247,10 +247,8 @@ final class BotWaysRun implements SignInRun {
 
     /** Whether {@code id} may be done now: on the screen, and nothing else on its way (but closing Chrome). */
     private boolean claim(String id) {
-        if (cancelled) return false;
-        if ("cancel".equals(id)) return busy;
-        if (busy || !ready || screen.choices().stream().noneMatch(c -> c.id().equals(id) && c.enabled())) return false;
-        busy = true;
+        if (cancelled || (!ready && !SignInRun.CANCEL.equals(id)) || !SignInRun.mayPress(id, screen, busy)) return false;
+        busy = true; // closing Chrome finds it so already
         return true;
     }
 

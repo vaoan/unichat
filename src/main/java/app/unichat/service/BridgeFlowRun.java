@@ -104,7 +104,7 @@ final class BridgeFlowRun implements SignInRun {
                 if (step == null || params == null) return false;
                 chrome(step, params);
             }
-            case "cancel" -> cookies.stopChrome();
+            case SignInRun.CANCEL -> cookies.stopChrome();
             case "here" -> {
                 if (params == null) return false;
                 int asked;
@@ -347,10 +347,8 @@ final class BridgeFlowRun implements SignInRun {
 
     /** Whether {@code id} may be done now: the screen offers it, and nothing else is on its way (but closing Chrome). */
     private synchronized boolean claim(String id) {
-        if (cancelled) return false;
-        if ("cancel".equals(id)) return busy && shown.choices().stream().anyMatch(c -> "cancel".equals(c.id()));
-        if (busy || shown.choices().stream().noneMatch(c -> c.id().equals(id) && c.enabled())) return false;
-        busy = true;
+        if (cancelled || !SignInRun.mayPress(id, shown, busy)) return false;
+        busy = true; // closing Chrome finds it so already
         return true;
     }
 

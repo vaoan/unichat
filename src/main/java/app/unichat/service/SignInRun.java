@@ -1,5 +1,6 @@
 package app.unichat.service;
 
+import app.unichat.api.SignIns;
 import app.unichat.service.pages.Drawn;
 
 import java.nio.file.Path;
@@ -31,4 +32,16 @@ interface SignInRun {
 
     /** The person left: everything waited for stops, and nothing it hears later is shown. */
     void cancel();
+
+    /** The choice that closes the core's Chrome: the one pressed while something is on its way. */
+    String CANCEL = "cancel";
+
+    /**
+     * Whether {@code id} may be pressed now: {@code shown} offers it, enabled, and nothing else is on its way
+     * ({@code busy}); {@link #CANCEL}, only while something is.
+     */
+    static boolean mayPress(String id, SignIns.View shown, boolean busy) {
+        boolean offered = shown.choices().stream().anyMatch(c -> c.id().equals(id) && c.enabled());
+        return offered && (CANCEL.equals(id) == busy);
+    }
 }

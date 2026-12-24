@@ -36,7 +36,7 @@ final class ViewText {
     /** Chrome open, with a way to close it. */
     SignIns.View chromeWait() {
         return new SignIns.View(SignIns.Screen.WORKING, title(), back(), "", "", List.of(), "", null, List.of(), "",
-                List.of(choice("cancel", I18n.t("common.cancel"), SignIns.Look.SECONDARY)), I18n.t("login.pane.chromeWait"), true, "", null, null, null);
+                List.of(choice(SignInRun.CANCEL, I18n.t("common.cancel"), SignIns.Look.SECONDARY)), I18n.t("login.pane.chromeWait"), true, "", null, null, null);
     }
 
     /** The bridge's ways in, those it doesn't know under "More options". */
