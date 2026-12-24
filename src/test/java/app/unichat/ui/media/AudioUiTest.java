@@ -116,14 +116,70 @@ class AudioUiTest {
         FxWait.onFx(playback::stop);
     }
 
+    /**
+     * The end as the player says it: its end-of-media event, then the time it reports reaching the end (a seek that lands
+     * there may never get the event). Told by the test, not waited for: the note playing to its end ran on the computer's
+     * sound clock, and on a busy Mac the end, or the FX thread, never came (it waited to JUnit's limit, 2026-12-23).
+     */
     @Test
     void atTheEndItsGone() throws Exception {
         Message a = audio("$a", "mxc://s/a");
         FxWait.onFx(() -> playback.toggle(a, null));
         awaitPlaying(a);
-        FxWait.onFx(() -> playback.seek(0.97));
-        await(() -> playback.current() == null, "finished");
+        FxWait.onFx(() -> Present.of(Present.of(playback.player()).getOnEndOfMedia()).run());
+        assertNull(fx(playback::current), "the end of the media ends it");
         assertNull(fx(playback::state));
+
+        FxWait.onFx(() -> playback.toggle(a, null));
+        awaitPlaying(a);
+        FxWait.onFx(() -> {
+            javafx.scene.media.MediaPlayer p = Present.of(playback.player());
+            playback.reached(p, p.getTotalDuration());
+        });
+        await(() -> playback.current() == null, "the time at its end ends it too");
+    }
+
+    /** An end heard late from a player already let go never stops the next one. */
+    @Test
+    void anOldPlayersEndLeavesTheNextOnePlaying() throws Exception {
+        Message a = audio("$a", "mxc://s/a");
+        Message b = audio("$b", "mxc://s/b");
+        FxWait.onFx(() -> playback.toggle(a, null));
+        awaitPlaying(a);
+        Runnable oldEnd = fx(() -> Present.of(Present.of(playback.player()).getOnEndOfMedia()));
+        FxWait.onFx(() -> playback.toggle(b, null));
+        awaitPlaying(b);
+        FxWait.onFx(oldEnd::run);
+        assertTrue(fx(() -> playback.isCurrent(b)), "b plays on");
+        FxWait.onFx(playback::stop);
+    }
+
+    /**
+     * A player is let go off the FX thread: a native player's end can take its time (the sound device), and the window
+     * waited on it with every frame.
+     */
+    @Test
+    void aPlayerIsLetGoOffTheFxThread() throws Exception {
+        Message a = audio("$a", "mxc://s/a");
+        FxWait.onFx(() -> playback.toggle(a, null));
+        awaitPlaying(a);
+        javafx.scene.media.MediaPlayer p = fx(() -> Present.of(playback.player()));
+        java.util.concurrent.CountDownLatch hold = new java.util.concurrent.CountDownLatch(1);
+        MediaPlayers.LET_GO.execute(() -> {
+            try {
+                hold.await();
+            } catch (InterruptedException e) {
+                Thread.currentThread().interrupt();
+            }
+        });
+        try {
+            FxWait.onFx(playback::stop);
+            assertNull(fx(playback::current), "stopped at once");
+            assertTrue(fx(() -> p.getStatus() != javafx.scene.media.MediaPlayer.Status.DISPOSED), "its player not let go on the FX thread");
+        } finally {
+            hold.countDown();
+        }
+        await(() -> p.getStatus() == javafx.scene.media.MediaPlayer.Status.DISPOSED, "then let go");
     }
 
     @Test

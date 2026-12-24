@@ -103,7 +103,7 @@ final class InlineVideo extends StackPane {
         visibility.stop();
         AnimatedImage.unwatchCover(coverChanged);
         view.setMediaPlayer(null);
-        if (player != null) player.dispose();
+        if (player != null) MediaPlayers.letGo(player);
         player = null;
     }
 }

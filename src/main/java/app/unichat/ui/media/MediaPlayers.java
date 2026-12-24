@@ -13,7 +13,16 @@ import java.nio.file.Path;
 final class MediaPlayers {
     private static final Duration READY_WITHIN = Duration.seconds(5);
 
+    /** Letting players go: never on the FX thread, which waited on a native player's end with every frame. */
+    static final java.util.concurrent.ExecutorService LET_GO =
+            java.util.concurrent.Executors.newSingleThreadExecutor(app.unichat.support.Threads.daemon("media-let-go"));
+
     private MediaPlayers() {}
+
+    /** {@code p} is let go, off the FX thread: a native player's end can take its time (the sound device). */
+    static void letGo(MediaPlayer p) {
+        LET_GO.execute(p::dispose); // lesson-ok: player-dispose-on-fx, this is the thread it's for
+    }
 
     /** Returns the player, or null after calling {@code onFailure} (which may also run later, on the FX thread). */
     static @Nullable MediaPlayer open(Path file, Runnable onFailure) {

@@ -203,7 +203,7 @@ final class VideoViewer {
         controls = null;
         MediaPlayer p = player;
         if (p == null) return;
-        p.dispose();
+        MediaPlayers.letGo(p);
         player = null;
     }
 }

@@ -54,6 +54,9 @@ public final class AudioPlayback {
     void addListener(Runnable l) { listeners.add(l); }
     void removeListener(Runnable l) { listeners.remove(l); }
 
+    /** The player of what's current, or null (none yet, or loading). */
+    @Nullable MediaPlayer player() { return player; }
+
     /** Seconds played of the current audio. */
     double position() { return player == null ? 0 : player.getCurrentTime().toSeconds(); }
 
@@ -106,8 +109,9 @@ public final class AudioPlayback {
 
     public void stop() {
         generation++;
-        if (player != null) player.dispose();
+        MediaPlayer was = player;
         player = null;
+        if (was != null) MediaPlayers.letGo(was);
         boolean had = current != null;
         current = null;
         chat = null;
@@ -137,14 +141,12 @@ public final class AudioPlayback {
         if (p == null) return;
         player = p;
         p.setVolume(volume);
-        p.setOnEndOfMedia(this::stop);
+        p.setOnEndOfMedia(() -> {
+            if (p == player) stop(); // heard late from a player let go, it's not the one playing
+        });
         p.currentTimeProperty().addListener((o, a, now) -> {
             fire();
-            // A seek that lands on the very end may never get its end-of-media call.
-            Duration total = p.getTotalDuration();
-            if (total != null && total.toMillis() > 0 && now.greaterThanOrEqualTo(total)) Platform.runLater(() -> {
-                if (mine == generation) stop();
-            });
+            reached(p, now);
         });
         p.statusProperty().addListener((o, a, st) -> {
             if (st == MediaPlayer.Status.PLAYING) state = State.PLAYING;
@@ -154,6 +156,14 @@ public final class AudioPlayback {
         p.setOnReady(() -> {
             p.seek(Duration.ZERO);
             p.play();
+        });
+    }
+
+    /** {@code p} says it's at {@code now}: a seek that lands on the very end may never get its end-of-media call. */
+    void reached(MediaPlayer p, Duration now) {
+        Duration total = p.getTotalDuration();
+        if (total != null && total.toMillis() > 0 && now.greaterThanOrEqualTo(total)) Platform.runLater(() -> {
+            if (p == player) stop();
         });
     }
 
