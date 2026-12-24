@@ -25,6 +25,8 @@ class DiscordSignInTest {
     private final BotPlayer svc = new BotPlayer(Network.DISCORD);
     private final FakeBrowserSignIn browser = new FakeBrowserSignIn();
     private final List<SignIns.View> shown = new CopyOnWriteArrayList<>();
+    private final app.unichat.support.ManualLater later = new app.unichat.support.ManualLater();
+    private final LeftSignIns lefts = new LeftSignIns(later);
 
     private BotWaysRun run(boolean embeds) {
         return new BotWaysRun(svc, Network.DISCORD, () -> START, shown::add, new BotChatRun.Moves() {
@@ -32,7 +34,7 @@ class DiscordSignInTest {
             @Override public void accounts() { /* idem */ }
             @Override public void openChat(String chatId) { /* idem */ }
             @Override public void toast(String text) { /* idem */ }
-        }, new DiscordWays(new CookieSources(Network.DISCORD, browser, embeds, Runnable::run)), Runnable::run);
+        }, new DiscordWays(new CookieSources(Network.DISCORD, browser, embeds, Runnable::run)), Runnable::run, lefts);
     }
 
     private SignIns.View last() { return shown.getLast(); }
@@ -133,5 +135,40 @@ class DiscordSignInTest {
         svc.botSays(START.plusSeconds(3), "Successfully logged in as someone else"); // a later login of the person's own
         svc.signsIn(new Account("discord:3", Network.DISCORD, "someone else", AccountStatus.CONNECTED, null));
         assertEquals(List.of(), svc.disconnected, "the bridge's first answer said it: nothing came of it");
+    }
+
+    /** A token sent, then left: the run that left it watching, with its logins as they were. */
+    private BotWaysRun leftWithItsTokenSent() {
+        java.util.concurrent.CompletableFuture<Void> held = new java.util.concurrent.CompletableFuture<>();
+        svc.sendHeld = held;
+        BotWaysRun run = run(true);
+        run.begin();
+        run.choose("here");
+        run.captured(Map.of("token", TOKEN));
+        run.cancel();
+        held.complete(null);
+        svc.sendHeld = null;
+        return run;
+    }
+
+    /** The person signs in again: the bot's "logged in" then is the new sign-in's, never undone as the one left. */
+    @Test
+    void aNewSignInEndsTheWatchOfTheOneLeft() {
+        leftWithItsTokenSent();
+        run(true).begin();
+        svc.botSays(START.plusSeconds(2), "Successfully logged in as someone");
+        svc.signsIn(new Account("discord:2", Network.DISCORD, "someone", AccountStatus.CONNECTED, null));
+        assertEquals(List.of(), svc.disconnected, "the new sign-in stays");
+    }
+
+    /** A bridge that never answers ends the watch at its deadline: nothing keeps listening for the whole session. */
+    @Test
+    void theWatchEndsAtItsDeadline() {
+        leftWithItsTokenSent();
+        assertEquals(1, later.pending(), "the watch's deadline");
+        later.runAll();
+        svc.botSays(START.plusSeconds(2), "Successfully logged in as someone");
+        svc.signsIn(new Account("discord:2", Network.DISCORD, "someone", AccountStatus.CONNECTED, null));
+        assertEquals(List.of(), svc.disconnected, "the watch had ended");
     }
 }

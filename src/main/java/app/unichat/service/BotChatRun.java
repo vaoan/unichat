@@ -70,8 +70,11 @@ final class BotChatRun implements SignInRun, ChatService.Listener {
     private java.util.concurrent.CompletableFuture<?> sending = java.util.concurrent.CompletableFuture.completedFuture(null);
     /** Each {@link #begin} makes the last one's answer stale. */
     private int turn;
+    /** Where a sign-in left with its secret sent is watched. */
+    private final LeftSignIns lefts;
 
-    BotChatRun(ChatService svc, Network n, Supplier<Instant> now, Consumer<SignIns.View> show, Moves moves) {
+    BotChatRun(ChatService svc, Network n, Supplier<Instant> now, Consumer<SignIns.View> show, Moves moves, LeftSignIns lefts) {
+        this.lefts = lefts;
         this.svc = svc;
         this.n = n;
         this.now = now;
@@ -95,6 +98,7 @@ final class BotChatRun implements SignInRun, ChatService.Listener {
             over = false;
             problem = "";
         }
+        lefts.endFor(n); // what the bot says from now on is this sign-in's
         show(text.working(I18n.t("accounts.preparingLogin", n.displayName())));
         var _ = svc.addAccount(n).whenComplete((chatId, err) -> started(at, chatId, err));
     }
@@ -222,17 +226,17 @@ final class BotChatRun implements SignInRun, ChatService.Listener {
         String chat;
         boolean cancel;
         java.util.concurrent.CompletableFuture<?> before;
-        LeftSignIn left;
+        boolean left;
         synchronized (this) {
             if (cancelled) return;
             cancelled = true;
             chat = bot;
             cancel = !over && chat != null;
             before = sending;
-            left = cancel && secretSent ? new LeftSignIn(svc, n, java.util.Objects.requireNonNull(chat), secretAt, loginsBefore) : null;
+            left = cancel && secretSent;
         }
         listen(false);
-        if (left != null) left.watch(); // the secret went: what the bridge makes of it is undone, unseen
+        if (left) lefts.watch(svc, n, java.util.Objects.requireNonNull(chat), secretAt, loginsBefore); // undone, unseen
         if (cancel) {
             // After a send on its way: cancelled first, the bridge would keep the secret as an unknown command.
             var _ = before.handle((ok, err) -> null).thenCompose(x -> svc.cancelLogin(n, java.util.Objects.requireNonNull(chat)));

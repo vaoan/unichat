@@ -32,10 +32,16 @@ final class SignInWindows {
     /** Telegram's keys as each window types them on its sign-in: the Networks page's group, an instance of its own. */
     private final TelegramKeysGroup telegramKeys = new TelegramKeysGroup();
 
+    /** The sign-ins left with a secret sent, every window's. */
+    private final LeftSignIns lefts;
+
     /** The places are heard for these sign-ins by their views ({@link WindowViews}), which tell {@link #placed}. */
     SignInWindows(WindowViews views) {
         this.views = views;
+        this.lefts = new LeftSignIns(views.later());
     }
+
+    LeftSignIns lefts() { return lefts; }
 
     /** {@code window}'s sign-in, as the window calls it. */
     SignIns of(String window) { return new ForWindow(window); }

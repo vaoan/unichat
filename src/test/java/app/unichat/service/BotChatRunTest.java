@@ -36,7 +36,7 @@ class BotChatRunTest {
             @Override public void accounts() { moves.add("accounts"); }
             @Override public void openChat(String chatId) { moves.add("chat:" + chatId); }
             @Override public void toast(String text) { moves.add("toast:" + text); }
-        });
+        }, new LeftSignIns(new app.unichat.support.ManualLater()));
     }
 
     private SignIns.View last() { return shown.getLast(); }
@@ -220,7 +220,7 @@ class BotChatRunTest {
             @Override public void accounts() { /* idem */ }
             @Override public void openChat(String chatId) { /* idem */ }
             @Override public void toast(String text) { /* idem */ }
-        });
+        }, new LeftSignIns(new app.unichat.support.ManualLater()));
         run.begin();
         var _ = run.sendToBot("{\"sessionid\":\"abc\"}", List.of());
         run.cancel();

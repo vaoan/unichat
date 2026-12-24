@@ -43,7 +43,7 @@ class CookieBotRunTest {
             @Override public void accounts() { moves.add("accounts"); }
             @Override public void openChat(String chatId) { moves.add("chat:" + chatId); }
             @Override public void toast(String text) { moves.add("toast:" + text); }
-        }, new CookieWays(new CookieSources(Network.INSTAGRAM, browser, embeds, work)), work);
+        }, new CookieWays(new CookieSources(Network.INSTAGRAM, browser, embeds, work)), work, new LeftSignIns(new app.unichat.support.ManualLater()));
     }
 
     private SignIns.View last() { return shown.getLast(); }

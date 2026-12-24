@@ -73,6 +73,13 @@ final class LeftSignIn implements ChatService.Listener {
         }
     }
 
+    Network network() { return n; }
+
+    /** Ends the watch, whatever came of it (its deadline, or a new sign-in to the network). */
+    void end() {
+        var _ = stop();
+    }
+
     /** Ends the watch; false when it already had. */
     private boolean stop() {
         synchronized (this) {
@@ -83,5 +90,5 @@ final class LeftSignIn implements ChatService.Listener {
         return true;
     }
 
-    private synchronized boolean isDone() { return done; }
+    synchronized boolean isDone() { return done; }
 }

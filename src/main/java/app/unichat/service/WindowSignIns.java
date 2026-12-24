@@ -159,9 +159,11 @@ final class WindowSignIns {
         return switch (plan) {
             case BRIDGE_API -> new BridgeFlowRun(n, java.util.Objects.requireNonNull(access, "planned with one"), all.work(), show,
                     () -> finished(n), () -> replace(n, SignInPlans.Plan.BOT_PLAIN, at), all.cookies(window, n));
-            case BOT_PLAIN -> new BotChatRun(all.service(), n, all.clock()::instant, show, moves());
-            case BOT_COOKIES -> new BotWaysRun(all.service(), n, all.clock()::instant, show, moves(), new CookieWays(all.cookies(window, n)), all.work());
-            case BOT_DISCORD -> new BotWaysRun(all.service(), n, all.clock()::instant, show, moves(), new DiscordWays(all.cookies(window, n)), all.work());
+            case BOT_PLAIN -> new BotChatRun(all.service(), n, all.clock()::instant, show, moves(), all.lefts());
+            case BOT_COOKIES -> new BotWaysRun(all.service(), n, all.clock()::instant, show, moves(), new CookieWays(all.cookies(window, n)), all.work(),
+                    all.lefts());
+            case BOT_DISCORD -> new BotWaysRun(all.service(), n, all.clock()::instant, show, moves(), new DiscordWays(all.cookies(window, n)), all.work(),
+                    all.lefts());
             case TELEGRAM_KEYS_FIRST -> new TelegramKeysRun(window, all.telegramKeys(), changed -> all.context(window, changed), show,
                     () -> replace(n, all.plan(n), at));
         };

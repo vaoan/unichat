@@ -41,12 +41,12 @@ final class BotWaysRun implements SignInRun {
     private final Object showing = new Object();
 
     BotWaysRun(ChatService svc, Network n, Supplier<Instant> now, Consumer<SignIns.View> show, BotChatRun.Moves moves,
-               BotWays ways, Executor work) {
+               BotWays ways, Executor work, LeftSignIns lefts) {
         this.show = show;
         this.ways = ways;
         this.work = work;
         this.text = new ViewText(n);
-        this.bot = new BotChatRun(svc, n, now, this::fromBot, moves);
+        this.bot = new BotChatRun(svc, n, now, this::fromBot, moves, lefts);
     }
 
     @Override
