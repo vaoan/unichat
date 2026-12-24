@@ -29,7 +29,7 @@ final class SignInWindows {
     private final Map<String, WindowSignIns> running = new ConcurrentHashMap<>();
     private final Map<String, Runnable> heard = new ConcurrentHashMap<>();
     private final Map<String, Boolean> embeds = new ConcurrentHashMap<>();
-    /** Telegram's keys as each window types them, the Networks page's group. */
+    /** Telegram's keys as each window types them on its sign-in: the Networks page's group, an instance of its own. */
     private final TelegramKeysGroup telegramKeys = new TelegramKeysGroup();
 
     /** The places are heard for these sign-ins by their views ({@link WindowViews}), which tell {@link #placed}. */

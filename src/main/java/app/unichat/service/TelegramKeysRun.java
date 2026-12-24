@@ -1,6 +1,5 @@
 package app.unichat.service;
 
-import app.unichat.api.Core;
 import app.unichat.api.SignIns;
 import app.unichat.model.Network;
 import app.unichat.service.pages.Context;
@@ -50,10 +49,10 @@ final class TelegramKeysRun implements SignInRun {
 
     @Override
     public CompletableFuture<String> press(String itemId, String option) {
-        boolean before = Core.telegramKeys().saved();
         CompletableFuture<String> done = shown().press(itemId, option);
         return done.thenApply(copy -> {
-            if (SAVE.equals(itemId) && !before && Core.telegramKeys().saved()) waitForTelegram();
+            // Kept by this Save, or already by another window's: either way the bridge's sign-in goes on with them.
+            if (SAVE.equals(itemId) && group.kept(window)) waitForTelegram();
             else draw();
             return copy;
         });

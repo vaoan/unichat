@@ -39,6 +39,12 @@ public final class TelegramKeysGroup {
         return t == null ? CompletableFuture.completedFuture(null) : t.applied;
     }
 
+    /** Whether {@code window}'s last save kept the keys (said nothing wrong). */
+    public boolean kept(String window) {
+        Typed t = byWindow.get(window);
+        return t != null && t.tone == Tone.OK;
+    }
+
     /** The group, its save button saying {@code saveLabelKey}'s text. */
     public void add(Form f, Context c, String saveLabelKey) {
         TelegramApiKeys keys = Core.telegramKeys();

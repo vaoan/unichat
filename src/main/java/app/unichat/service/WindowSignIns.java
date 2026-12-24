@@ -36,19 +36,21 @@ final class WindowSignIns {
     /** The window's sheet is the picker ({@code n} null) or {@code n}'s way in: it goes on if it already is. */
     void enter(@Nullable Network n) {
         SignInRun begun;
+        @Nullable SignInRun was;
         synchronized (this) {
             if (n == null ? picking : n == network && run != null) return;
-            stop();
+            was = stop();
             picking = n == null;
             network = n;
             if (n == null) {
                 view = PickerView.of(all.service());
                 begun = null;
             } else {
-                begun = runFor(n, shower(turn));
+                begun = runOf(all.plan(n), n, turn);
                 run = begun;
             }
         }
+        cancel(was);
         if (begun != null) begun.begin();
         else all.tell(window);
     }
@@ -105,12 +107,14 @@ final class WindowSignIns {
 
     /** The window left the sheet: the run stops and the window is told there's nothing to show. */
     void end() {
+        @Nullable SignInRun was;
         synchronized (this) {
-            stop();
+            was = stop();
             picking = false;
             network = null;
             view = SignIns.View.NONE;
         }
+        cancel(was);
         all.tell(window);
     }
 
@@ -122,10 +126,18 @@ final class WindowSignIns {
         return now;
     }
 
-    private void stop() {
+    /**
+     * Makes the run's screens stale and hands it back, to be cancelled once this lock is let go: a run shows under its
+     * own lock, which then takes this one, so cancelling here would wait for it while it waits for this.
+     */
+    private @Nullable SignInRun stop() {
         turn++;
         SignInRun was = run;
         run = null;
+        return was;
+    }
+
+    private static void cancel(@Nullable SignInRun was) {
         if (was != null) was.cancel();
     }
 
@@ -140,21 +152,18 @@ final class WindowSignIns {
         };
     }
 
-    /** {@code n}'s way in. */
-    private SignInRun runFor(Network n, Consumer<SignIns.View> show) {
-        return runOf(all.plan(n), n, show);
-    }
-
-    private SignInRun runOf(SignInPlans.Plan plan, Network n, Consumer<SignIns.View> show) {
+    /** {@code n}'s way in by {@code plan}, started on turn {@code at}: it shows, and goes on another way, only on its turn. */
+    private SignInRun runOf(SignInPlans.Plan plan, Network n, int at) {
+        Consumer<SignIns.View> show = shower(at);
         BridgeAccess access = all.service().bridgeAccess();
         return switch (plan) {
             case BRIDGE_API -> new BridgeFlowRun(n, java.util.Objects.requireNonNull(access, "planned with one"), all.work(), show,
-                    () -> finished(n), () -> replace(n, SignInPlans.Plan.BOT_PLAIN), all.cookies(window, n));
+                    () -> finished(n), () -> replace(n, SignInPlans.Plan.BOT_PLAIN, at), all.cookies(window, n));
             case BOT_PLAIN -> new BotChatRun(all.service(), n, all.clock()::instant, show, moves());
             case BOT_COOKIES -> new BotWaysRun(all.service(), n, all.clock()::instant, show, moves(), new CookieWays(all.cookies(window, n)), all.work());
             case BOT_DISCORD -> new BotWaysRun(all.service(), n, all.clock()::instant, show, moves(), new DiscordWays(all.cookies(window, n)), all.work());
             case TELEGRAM_KEYS_FIRST -> new TelegramKeysRun(window, all.telegramKeys(), changed -> all.context(window, changed), show,
-                    () -> replace(n, all.plan(n)));
+                    () -> replace(n, all.plan(n), at));
         };
     }
 
@@ -186,15 +195,20 @@ final class WindowSignIns {
         };
     }
 
-    /** {@code n}'s sign-in goes on another way ({@code plan}): the bot's chat when the bridge's own can't. */
-    private void replace(Network n, SignInPlans.Plan plan) {
+    /**
+     * {@code n}'s sign-in goes on another way ({@code plan}): the bot's chat when the bridge's own can't. Only the run
+     * of turn {@code at} may ask: one already left, or replaced, changes nothing.
+     */
+    private void replace(Network n, SignInPlans.Plan plan, int at) {
         SignInRun begun;
+        @Nullable SignInRun was;
         synchronized (this) {
-            if (network != n) return;
-            stop();
-            begun = runOf(plan, n, shower(turn));
+            if (network != n || turn != at) return;
+            was = stop();
+            begun = runOf(plan, n, turn);
             run = begun;
         }
+        cancel(was);
         begun.begin();
     }
 

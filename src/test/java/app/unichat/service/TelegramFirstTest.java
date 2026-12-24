@@ -123,6 +123,43 @@ class TelegramFirstTest {
         assertNull(v.keys());
     }
 
+    /** Keys kept elsewhere (Redes, another window) while this screen showed: its Save goes on with them. */
+    @Test
+    void keysKeptElsewhereGoOnWhenSaveIsPressed() throws Exception {
+        SignIns s = telegram();
+        keys.save("123", HASH);
+        s.press("telegram.save", "").get();
+        assertEquals(SignIns.Screen.FLOWS, s.view().screen(), "the bridge's own sign-in");
+    }
+
+    /**
+     * Leaving while the keys' screen is being drawn (the run's lock held, about to show) ends both: the window's
+     * sign-in stops its run outside its own lock, so neither waits for the other.
+     */
+    @Test
+    void leavingWhileTheKeysAreDrawnLocksNothing() throws Exception {
+        SignIns s = telegram();
+        CountDownLatch reading = new CountDownLatch(1);
+        CountDownLatch release = new CountDownLatch(1);
+        keys.onRead = () -> {
+            keys.onRead = null;
+            reading.countDown();
+            try {
+                release.await();
+            } catch (InterruptedException e) {
+                Thread.currentThread().interrupt();
+            }
+        };
+        Thread typing = Thread.ofPlatform().daemon().start(() -> s.set("telegram.id", "1"));
+        reading.await();
+        Thread leaving = Thread.ofPlatform().daemon().start(s::back);
+        while (leaving.getState() != Thread.State.BLOCKED && leaving.isAlive()) Thread.onSpinWait();
+        release.countDown();
+        typing.join();
+        leaving.join();
+        assertEquals(SignIns.Screen.PICKER, s.view().screen());
+    }
+
     @Test
     void anItemNotDrawnIsRefused() {
         SignIns s = telegram();
