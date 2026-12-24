@@ -41,7 +41,7 @@ class ChromeLoginTest {
     void aSocketThatFailsSaysSoInThePersonsWordsAndKeepsItsCauseForTheLog() {
         java.net.ConnectException refused = new java.net.ConnectException("Connection refused");
         for (String key : List.of("login.chrome.noConnect", "login.chrome.noAnswer")) {
-            java.io.IOException e = ChromeLogin.failure(key, refused);
+            IOException e = ChromeLogin.failure(key, refused);
             assertEquals(app.unichat.support.I18n.t(key), app.unichat.support.Errors.shown(e));
             assertEquals(refused, e.getCause(), "the cause stays, for the log");
         }

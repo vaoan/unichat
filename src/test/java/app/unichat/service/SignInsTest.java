@@ -145,15 +145,15 @@ class SignInsTest {
     /** The picker is made each time it is asked: in the language now, with the networks and accounts as they are now. */
     @Test
     void thePickerIsMadeEachTimeItIsAsked() {
-        String before = app.unichat.support.I18n.locale().getLanguage();
+        String before = I18n.locale().getLanguage();
         try {
-            app.unichat.support.I18n.use("es");
+            I18n.use("es");
             SignIns a = views.signIns("a");
             a.start(null);
-            app.unichat.support.I18n.use("en");
-            assertEquals(app.unichat.support.I18n.t("accounts.add"), a.view().title(), "in the language now");
+            I18n.use("en");
+            assertEquals(I18n.t("accounts.add"), a.view().title(), "in the language now");
         } finally {
-            app.unichat.support.I18n.use(before);
+            I18n.use(before);
         }
     }
 

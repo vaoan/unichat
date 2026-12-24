@@ -242,6 +242,8 @@ final class BotChatRun implements SignInRun, ChatService.Listener {
         boolean cancel;
         java.util.concurrent.CompletableFuture<?> before;
         boolean left;
+        Instant at;
+        java.util.Set<String> logins;
         synchronized (this) {
             if (cancelled) return;
             cancelled = true;
@@ -249,9 +251,11 @@ final class BotChatRun implements SignInRun, ChatService.Listener {
             cancel = !over && chat != null;
             before = sending;
             left = cancel && secretSent;
+            at = secretAt;
+            logins = loginsBefore;
         }
         listen(false);
-        if (left) lefts.watch(svc, n, java.util.Objects.requireNonNull(chat), secretAt, loginsBefore); // undone, unseen
+        if (left) lefts.watch(svc, n, java.util.Objects.requireNonNull(chat), at, logins); // undone, unseen
         if (cancel) {
             // After a send on its way: cancelled first, the bridge would keep the secret as an unknown command.
             var _ = before.handle((ok, err) -> null).thenCompose(x -> svc.cancelLogin(n, java.util.Objects.requireNonNull(chat)));

@@ -103,7 +103,7 @@ final class BridgeFlowRun implements SignInRun {
                 if (step == null || params == null) return false;
                 chrome(step, params);
             }
-            case SignInRun.CANCEL -> cookies.stopChrome();
+            case CANCEL -> cookies.stopChrome();
             case "here" -> {
                 if (params == null) return false;
                 int asked;

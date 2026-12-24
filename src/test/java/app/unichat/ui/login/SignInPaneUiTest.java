@@ -198,7 +198,12 @@ class SignInPaneUiTest {
         java.util.concurrent.atomic.AtomicReference<Runnable> heard = new java.util.concurrent.atomic.AtomicReference<>();
         SignIns real = s.signIns;
         SignIns counting = new SignIns() {
-            @Override public View view() { asked.incrementAndGet(); return real.view(); }
+            @Override
+            public View view() {
+                asked.incrementAndGet();
+                return real.view();
+            }
+
             @Override public void start(@Nullable Network n) { real.start(n); }
             @Override public void choose(String choiceId) { real.choose(choiceId); }
             @Override public void submit(Map<String, String> values) { real.submit(values); }
@@ -228,7 +233,7 @@ class SignInPaneUiTest {
             FxWait.settled();
             assertEquals(1, asked.get(), "one redraw for three changes");
         } finally {
-            FxWait.onFx(() -> stage[0].close());
+            FxWait.onFx(stage[0]::close);
         }
     }
 

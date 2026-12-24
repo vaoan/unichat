@@ -27,18 +27,20 @@ final class SentValues {
         if (v.indexOf('%') < 0) return v;
         StringBuilder out = new StringBuilder();
         java.io.ByteArrayOutputStream bytes = new java.io.ByteArrayOutputStream(); // a run of %XX, one UTF-8 text
-        for (int i = 0; i < v.length(); i++) {
+        int i = 0;
+        while (i < v.length()) {
             char c = v.charAt(i);
             if (c != '%') {
                 out.append(bytes.toString(java.nio.charset.StandardCharsets.UTF_8)).append(c);
                 bytes.reset();
+                i++;
                 continue;
             }
             int hi = i + 2 < v.length() ? Character.digit(v.charAt(i + 1), 16) : -1;
             int lo = hi < 0 ? -1 : Character.digit(v.charAt(i + 2), 16);
             if (lo < 0) return v; // not something Go decodes: the bridge quotes it as sent
             bytes.write(hi * 16 + lo);
-            i += 2;
+            i += 3;
         }
         return out.append(bytes.toString(java.nio.charset.StandardCharsets.UTF_8)).toString();
     }
