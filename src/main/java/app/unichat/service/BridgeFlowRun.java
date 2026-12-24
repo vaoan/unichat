@@ -107,10 +107,12 @@ final class BridgeFlowRun implements SignInRun {
             case "cancel" -> cookies.stopChrome();
             case "here" -> {
                 if (params == null) return false;
+                int asked;
                 synchronized (this) {
                     embedOpen = true;
+                    asked = ViewText.nextAsk();
                 }
-                show(shownWith(cookies.embed(params)));
+                show(shownWith(cookies.embed(params).asked(asked)));
             }
             default -> {
                 return other(id, step, params);

@@ -22,11 +22,11 @@ public final class BotPlayer extends ScriptedChatService {
     public List<String> sent() { return List.copyOf(sent); }
     final AtomicInteger added = new AtomicInteger();
     final AtomicInteger cancels = new AtomicInteger();
-    volatile boolean sendFails;
+    public volatile boolean sendFails;
     /** Runs as a message is sent, before its send is done: the bot may answer that soon. */
     volatile java.util.function.Consumer<String> onSend = text -> { };
     /** When set, a send to the bot is done only once this is. */
-    volatile @Nullable CompletableFuture<Void> sendHeld;
+    public volatile @Nullable CompletableFuture<Void> sendHeld;
     /** The bridge's logins, as the bot leaves them. */
     final List<app.unichat.model.Account> logins = new CopyOnWriteArrayList<>();
     /** The logins Unichat logged out, in order. */

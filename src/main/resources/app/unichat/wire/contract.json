@@ -6837,9 +6837,12 @@
           }, {
             "type" : "null"
           } ]
+        },
+        "asked" : {
+          "type" : "integer"
         }
       },
-      "required" : [ "mode", "network" ]
+      "required" : [ "mode", "network", "asked" ]
     },
     "SignIns.Embed.Mode" : {
       "x-java" : "app.unichat.api.SignIns$Embed$Mode",
@@ -7992,7 +7995,8 @@
       "@type" : "app.unichat.api.SignIns$Embed",
       "mode" : "COOKIES",
       "network" : "WHATSAPP",
-      "params" : null
+      "params" : null,
+      "asked" : 0
     },
     "SignIns.Embed.Mode" : "COOKIES",
     "SignIns.Field" : {

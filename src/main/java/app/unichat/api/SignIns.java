@@ -62,10 +62,20 @@ public interface SignIns extends ItemActions {
      * A site the window signs in to inside itself, when it can ({@link #canEmbedSites}), and what it hands back
      * ({@link #captured}): {@code COOKIES}, the site's cookies by name once {@link #spec} has them all; {@code CAPTURE},
      * what its pages send, by the bridge's field ids ({@code params}'); {@code TOKEN}, Discord's token as {@link #TOKEN}.
+     * {@code asked} is new each time the person asks for it (0 before): a window opens the site when it isn't the one it
+     * opened last, never on a redraw nor on another choice.
      */
-    record Embed(Mode mode, Network network, BridgeSignIn.@Nullable CookieParams params) {
+    record Embed(Mode mode, Network network, BridgeSignIn.@Nullable CookieParams params, int asked) {
         /** The name a {@code TOKEN} site's token is handed back under. */
         public static final String TOKEN = "token";
+
+        /** The site, not asked for yet. */
+        public Embed(Mode mode, Network network, BridgeSignIn.@Nullable CookieParams params) {
+            this(mode, network, params, 0);
+        }
+
+        /** The same site, asked for as {@code n}. */
+        public Embed asked(int n) { return new Embed(mode, network, params, n); }
 
         /** What the site gives. */
         public enum Mode { COOKIES, CAPTURE, TOKEN }

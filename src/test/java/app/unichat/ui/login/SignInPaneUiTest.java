@@ -126,13 +126,39 @@ class SignInPaneUiTest {
         FxWait.until("the window's own sign-in offered", () -> FxWait.fx(() -> s.choice("here") != null && !Present.of(s.choice("here")).isDisabled()));
         s.press("here");
         SignIns.Embed discord = new SignIns.Embed(SignIns.Embed.Mode.TOKEN, Network.DISCORD, null);
-        assertEquals(List.of(discord), s.embeds, "the window opens its own");
+        assertEquals(List.of(discord), unasked(s.embeds), "the window opens its own");
         FxWait.onFx(s.pane()::refresh); // drawn again, nothing pressed
         assertEquals(1, s.embeds.size(), "opened once for one press");
         s.press("here"); // its window closed without signing in: asked again
-        assertEquals(List.of(discord, discord), s.embeds);
+        assertEquals(List.of(discord, discord), unasked(s.embeds));
         s.signIns.captured(Map.of(SignIns.Embed.TOKEN, TOKEN));
         FxWait.until("the token sent", () -> svc.sent().equals(List.of(BotCommands.discordToken(Network.DISCORD, TOKEN))));
+    }
+
+    private static List<SignIns.Embed> unasked(List<SignIns.Embed> opened) {
+        return opened.stream().map(e -> e.asked(0)).toList();
+    }
+
+    /**
+     * Another choice pressed while the site is asked for (the person's Firefox session, whose send fails, so the same
+     * choices come back with the site still asked for) never opens the site again.
+     */
+    @Test
+    void anotherChoiceNeverOpensTheSiteAgain() throws Exception {
+        browser.sessions = List.of(new app.unichat.api.BrowserSession("Firefox", "default",
+                new app.unichat.api.SessionCookies(Network.INSTAGRAM, Map.of("sessionid", "made-up", "csrftoken", "t"))));
+        BotPlayer svc = new BotPlayer(Network.INSTAGRAM);
+        svc.sendFails = true;
+        SignInStage s = open(svc, Network.INSTAGRAM);
+        s.until(SignIns.Screen.COOKIES);
+        FxWait.until("the window's own sign-in offered", () -> FxWait.fx(() -> s.choice("here") != null && !Present.of(s.choice("here")).isDisabled()));
+        s.press("here");
+        assertEquals(1, s.embeds.size(), "the site opened");
+        FxWait.until("the session offered", () -> FxWait.fx(() -> s.choice("session:0") != null && !Present.of(s.choice("session:0")).isDisabled()));
+        s.press("session:0");
+        FxWait.until("the send's failure said", () -> !s.signIns.view().status().isEmpty() && s.signIns.view().embed() != null);
+        FxWait.settled();
+        assertEquals(1, s.embeds.size(), "another choice pressed: the site isn't opened again");
     }
 
     @Test

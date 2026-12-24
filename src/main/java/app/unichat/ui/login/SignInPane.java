@@ -68,7 +68,8 @@ public final class SignInPane extends StackPane {
     private @Nullable PageView keys;
     private @Nullable Node form;
     private @Nullable Button submit;
-    private boolean embedAsked;
+    /** The ask the site was last opened for ({@code Embed.asked}): opened again only for a new one. */
+    private int openedAsk;
     private @Nullable Node focusWhenShown;
 
     /**
@@ -132,7 +133,7 @@ public final class SignInPane extends StackPane {
         put(STATUS, v.status().isEmpty() ? null : SignInParts.status(v.status(), v.busy()));
         put(CHOICES, v.choices().isEmpty() ? null : SignInParts.choices(v.choices(), v.busy(), this::choose));
         focus(was, v, sameForm, focused);
-        openEmbed(was, v);
+        openEmbed(v);
     }
 
     /** Puts {@code part} in its place, none for null; one already there stays. */
@@ -238,16 +239,15 @@ public final class SignInPane extends StackPane {
             if (f != null) act(() -> signIns.useCookieFile(f.toPath()));
             return;
         }
-        embedAsked = true; // a site it opens is opened again, though the screen asking for it is the same
         act(() -> signIns.choose(c.id()));
         if (!c.chat().isEmpty()) openChat.accept(c.chat());
     }
 
-    /** The site the core asks for, opened when it first asks or the person pressed for it again. */
-    private void openEmbed(SignIns.View was, SignIns.View v) {
+    /** The site the core asks for, opened once for each time the person asked for it ({@code Embed.asked}). */
+    private void openEmbed(SignIns.View v) {
         SignIns.Embed embed = v.embed();
-        if (embed == null || (was.embed() != null && !embedAsked)) return;
-        embedAsked = false;
+        if (embed == null || embed.asked() == openedAsk) return;
+        openedAsk = embed.asked();
         openEmbed.accept(embed);
     }
 

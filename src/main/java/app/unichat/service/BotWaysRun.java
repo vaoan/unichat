@@ -33,6 +33,8 @@ final class BotWaysRun implements SignInRun {
     private boolean busy;
     private boolean cancelled;
     private boolean embedOpen;
+    /** The person's last ask for the window's own site: it opens for each new one ({@code SignIns.Embed.asked}). */
+    private int asked; // guarded by this
     /** Chrome is open for the person to sign in: its waiting screen stays until it gives or closes. */
     private boolean chromeOpen;
     private String status = "";
@@ -121,6 +123,7 @@ final class BotWaysRun implements SignInRun {
             case "here" -> {
                 synchronized (this) {
                     embedOpen = true;
+                    asked = ViewText.nextAsk();
                     busy = false;
                 }
                 showChoices();
@@ -235,7 +238,7 @@ final class BotWaysRun implements SignInRun {
             synchronized (this) {
                 if (cancelled || !choosing) return;
                 // An open site or Chrome stays on screen whatever else changes, until it gives or is closed.
-                v = chromeOpen ? text.chromeWait() : ways.view(ready ? ways.choices() : List.of(), status, busy || !ready, embedOpen ? ways.embed() : null);
+                v = chromeOpen ? text.chromeWait() : ways.view(ready ? ways.choices() : List.of(), status, busy || !ready, embedOpen ? ways.embed().asked(asked) : null);
                 screen = v;
             }
             show.accept(v);

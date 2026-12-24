@@ -64,7 +64,9 @@ class DiscordSignInTest {
         run.captured(Map.of("token", TOKEN));
         assertEquals(List.of(), svc.sent(), "nothing was opened to give it");
         run.choose("here");
-        assertEquals(new SignIns.Embed(SignIns.Embed.Mode.TOKEN, Network.DISCORD, null), last().embed());
+        SignIns.Embed asked = java.util.Objects.requireNonNull(last().embed());
+        assertEquals(new SignIns.Embed(SignIns.Embed.Mode.TOKEN, Network.DISCORD, null), asked.asked(0), "Discord's site");
+        assertTrue(asked.asked() > 0, "as the person asked for it");
         run.captured(Map.of("token", TOKEN + "\n!discord logout"));
         assertEquals(List.of(), svc.sent(), "a second command never reaches the bot");
         assertEquals(I18n.t("login.discord.badToken"), last().status());
