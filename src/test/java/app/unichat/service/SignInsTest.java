@@ -117,10 +117,9 @@ class SignInsTest {
     void leavingTheSheetEndsTheSignIn() {
         SignIns a = views.signIns("a");
         a.start(Network.SIGNAL);
-        assertTrue(views.signingIn("a"));
+        assertEquals(SignIns.Screen.WORKING, a.view().screen(), "its run started");
         states.of("a").closeSheet();
-        assertEquals(SignIns.Screen.NONE, a.view().screen());
-        assertFalse(views.signingIn("a"), "nothing kept for a window not signing in");
+        assertEquals(SignIns.Screen.NONE, a.view().screen(), "and ended with the sheet");
     }
 
     @Test

@@ -46,9 +46,6 @@ final class SignInWindows {
     /** {@code window}'s sign-in, as the window calls it. */
     SignIns of(String window) { return new ForWindow(window); }
 
-    /** Whether {@code window} has a sign-in running. */
-    boolean signingIn(String window) { return running.containsKey(window); }
-
     /** The session ended: every sign-in stops. */
     void stop() {
         running.values().forEach(WindowSignIns::end);

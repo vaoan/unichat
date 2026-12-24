@@ -267,9 +267,6 @@ public final class WindowViews {
         return signIns.of(window);
     }
 
-    /** Whether {@code window} has a sign-in running. */
-    boolean signingIn(String window) { return signIns.signingIn(window); }
-
     /** Where the core's blocking work runs. */
     Executor work() { return work; }
 
