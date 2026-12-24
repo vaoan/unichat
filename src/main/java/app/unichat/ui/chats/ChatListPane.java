@@ -302,14 +302,7 @@ public final class ChatListPane extends VBox {
         Place p = kept.place();
         ChatList.ChatListView v = chatList.view();
         place.set(p);
-        if (!typing && !search.getText().equals(p.search())) {
-            echoing = true; // NOPMD: UnusedAssignment, read by the listener the change below fires
-            try {
-                search.setText(p.search());
-            } finally {
-                echoing = false;
-            }
-        }
+        if (!typing) echoSearch(p.search());
         boolean folders = p.view() == View.FOLDERS;
         String server = v.header() != null && p.spaceId() != null ? p.spaceId() : null;
         updating = true;
@@ -319,9 +312,8 @@ public final class ChatListPane extends VBox {
         } finally {
             updating = false;
         }
-        if (folders && server == null) folderView.draw(p.folderId(), v.header(), v.rows(), v.empty());
-        if (folders && server == null && v.header() == null) folderView.drawActions(chatList.menu(ChatList.HEADER));
-        else if (!folders) folderView.draw(null, null, List.of(), "");
+        if (!folders) folderView.draw(null, null, List.of(), "");
+        else if (server == null) drawFolders(p, v);
         title.setText(v.title());
         newChat.setVisible(v.offersNewChat());
         empty.setText(v.empty());
@@ -336,6 +328,23 @@ public final class ChatListPane extends VBox {
         afterDrawn = null;
         if (after != null) after.run();
         onDrawn.run();
+    }
+
+    /** The search box as the place has it, written without telling the core again. */
+    private void echoSearch(String text) {
+        if (search.getText().equals(text)) return;
+        echoing = true; // NOPMD: UnusedAssignment, read by the listener the change below fires
+        try {
+            search.setText(text);
+        } finally {
+            echoing = false;
+        }
+    }
+
+    /** The folders' names, with the list's own actions among them, or one folder's chats. */
+    private void drawFolders(Place p, ChatList.ChatListView v) {
+        folderView.draw(p.folderId(), v.header(), v.rows(), v.empty());
+        if (v.header() == null) folderView.drawActions(chatList.menu(ChatList.HEADER));
     }
 
     /** "Todas · Personal · Trabajo" chips, as the core offers them. */

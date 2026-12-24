@@ -7,7 +7,6 @@ import javafx.scene.Group;
 import javafx.scene.Node;
 import javafx.scene.Scene;
 import javafx.scene.control.Button;
-import javafx.scene.control.TextField;
 import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.condition.EnabledIfSystemProperty;
@@ -89,7 +88,7 @@ class AskSheetUiTest {
         });
         FxWait.onFx(() -> button("Guardar").fire());
         refused.completeExceptionally(new IllegalArgumentException("Escribe el nombre de la carpeta."));
-        FxWait.until("the field says why", () -> "Escribe el nombre de la carpeta.".equals(((TextField) card().lookup(".text-field")).getAccessibleHelp()));
+        FxWait.until("the field says why", () -> "Escribe el nombre de la carpeta.".equals(card().lookup(".text-field").getAccessibleHelp()));
 
         Ask yesNo = new Ask("¿Borrar «Trabajo»?", null, "", "Borrar", "Cancelar", true);
         CompletableFuture<Void> no = new CompletableFuture<>();
