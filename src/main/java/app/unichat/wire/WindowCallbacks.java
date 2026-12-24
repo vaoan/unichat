@@ -100,6 +100,12 @@ final class WindowCallbacks {
     /** The window went: every registration it left is undone, and it holds nothing here any more. */
     void gone(String window) {
         String prefix = key(window, "");
+        // What it holds goes first, then what it registered is undone: whoever hears an undo (the role's remove…) finds
+        // the window already let go, never half of it.
+        callbacks.keySet().removeIf(k -> k.startsWith(prefix));
+        owners.keySet().removeIf(k -> k.startsWith(prefix));
+        placed.keySet().removeIf(k -> k.startsWith(prefix));
+        plays.remove(window);
         for (String k : java.util.List.copyOf(undo.keySet())) {
             Runnable how = k.startsWith(prefix) ? undo.remove(k) : null;
             if (how == null) continue;
@@ -109,9 +115,5 @@ final class WindowCallbacks {
                 System.err.println("Undoing what a window left failed: " + e);
             }
         }
-        callbacks.keySet().removeIf(k -> k.startsWith(prefix));
-        owners.keySet().removeIf(k -> k.startsWith(prefix));
-        placed.keySet().removeIf(k -> k.startsWith(prefix));
-        plays.remove(window);
     }
 }

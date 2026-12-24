@@ -111,7 +111,10 @@ class WireRoundTripTest {
 
         @Nullable Consumer<String> trouble;
 
-        @Override public void onTrouble(@Nullable Consumer<String> told) { trouble = told; }
+        @Override public void onTrouble(@Nullable Consumer<String> told) {
+            trouble = told;
+            if (told == null) removed.countDown();
+        }
 
         @Override public CompletableFuture<Integer> job(java.util.function.DoubleConsumer progress) {
             progress.accept(0.5);
@@ -147,7 +150,7 @@ class WireRoundTripTest {
         @Override public Transcript transcript(boolean done) { return done ? new Transcript.Done("texto") : new Transcript.Working("oyendo"); }
         @Override public Map<String, Instant> when(Path p) { return Map.of(p.toString(), Instant.ofEpochSecond(5)); }
         @Override public void addListener(Consumer<String> l) { listeners.add(l); }
-        /** Counted down by each listener the core takes away. */
+        /** Counted down by each listener the core takes away (a listener removed, the one told of trouble set to null). */
         volatile java.util.concurrent.CountDownLatch removed = new java.util.concurrent.CountDownLatch(0);
 
         @Override public void removeListener(Consumer<String> l) {
@@ -328,7 +331,7 @@ class WireRoundTripTest {
             going.role("shop", Shop.class).addListener(x -> heard.add("the window that went: " + x));
             going.role("shop", Shop.class).onTrouble(x -> { });
             assertEquals(2, real.listeners.size());
-            real.removed = new java.util.concurrent.CountDownLatch(1);
+            real.removed = new java.util.concurrent.CountDownLatch(2); // both of the window's: its listener, its on…
             going.close();
             real.removed.await();
             assertEquals(1, real.listeners.size());
