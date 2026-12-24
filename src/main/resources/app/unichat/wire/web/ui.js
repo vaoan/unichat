@@ -9,6 +9,7 @@ import {
   window_draft, window_setDraft, window_focus, window_canNotify, window_onNotice, window_onTitle, chat_chats, chat_messages,
   chat_addListener, chat_sendText, session_logout, bars_banner, bars_alerts, bars_update, bars_dismissUpdate, bars_fixAlert,
   bars_onChanged, bars_onToast, settings_nav, settings_page, settings_onChanged, settings_show, look_look, look_onChanged,
+  signIns_PAGE,
 } from './contract.js';
 import { apply as applyLook } from './look.js';
 import { SignIn } from './views/signin.js';
@@ -249,9 +250,9 @@ export class App extends Component {
   }
 }
 
-// Whether the place's sheet is a sign-in (the settings' addAccount page): the core runs it while it is.
+// Whether the place's sheet is a sign-in (the settings' page the core names signIns_PAGE): the core runs it while it is.
 function signingIn(place) {
-  return place?.sheet?.kind === 'SETTINGS' && place.sheet.page === 'addAccount';
+  return place?.sheet?.kind === 'SETTINGS' && place.sheet.page === signIns_PAGE;
 }
 
 render(h(App, null), document.body);

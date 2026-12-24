@@ -70,11 +70,32 @@ public final class Contract {
                 if (!others.has(r.getKey())) others.set(r.getKey(), methods(schemas, r.getValue()));
             }
         }
+        ObjectNode constants = doc.putObject("constants");
+        for (Map.Entry<String, WireServer.Role> r : new TreeMap<>(served).entrySet()) constants(constants, r.getKey(), r.getValue().type());
+        for (Map.Entry<String, Class<?>> r : new TreeMap<>(schemas.roles()).entrySet()) constants(constants, r.getKey(), r.getValue());
         ObjectNode defs = doc.putObject("$defs");
         new TreeMap<>(schemas.defs()).forEach(defs::set);
         ObjectNode examples = doc.putObject("examples");
         for (String name : new TreeMap<>(schemas.defs()).keySet()) examples.set(name, ContractExamples.of(defs.get(name), defs));
         return doc;
+    }
+
+    /**
+     * A role's text constants ({@code SignIns.PAGE}), as {@code <role>_<NAME>}: a window names what the core names with
+     * them, never with a copy of the text.
+     */
+    private static void constants(ObjectNode out, String role, Class<?> type) {
+        List<java.lang.reflect.Field> fields = new ArrayList<>(List.of(type.getFields()));
+        fields.sort(Comparator.comparing(java.lang.reflect.Field::getName));
+        for (java.lang.reflect.Field f : fields) {
+            int mod = f.getModifiers();
+            if (f.getType() != String.class || !Modifier.isStatic(mod) || !Modifier.isFinal(mod) || f.getDeclaringClass() != type) continue;
+            try {
+                out.put(role + "_" + f.getName(), (String) f.get(null));
+            } catch (IllegalAccessException e) {
+                throw new IllegalStateException(e);
+            }
+        }
     }
 
     /** A role's methods by name; each name holds its forms (one usually; overloads by their Java parameter types). */
@@ -116,6 +137,10 @@ public final class Contract {
           .append("// Run ./mvnw -q compile exec:java -Dexec.mainClass=app.unichat.wire.Contract after changing a role, and commit this file with contract.json.\n")
           .append("import { call } from './client.js';\n\n")
           .append("export const VERSION = '").append(contract.path("version").asText()).append("';\n\n");
+        for (Map.Entry<String, JsonNode> c : contract.path("constants").properties()) {
+            js.append("export const ").append(c.getKey()).append(" = ").append(c.getValue().toString()).append(";\n");
+        }
+        if (!contract.path("constants").isEmpty()) js.append('\n');
         for (Map.Entry<String, JsonNode> d : contract.path("$defs").properties()) {
             js.append(ContractScript.typedef(d.getKey(), d.getValue()));
         }

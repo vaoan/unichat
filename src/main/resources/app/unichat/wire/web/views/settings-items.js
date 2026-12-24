@@ -3,9 +3,7 @@
 import { html, cls } from '../ui.js';
 import { Component, createRef } from '../vendor/preact.module.js';
 import { Code } from './settings-code.js';
-
-/** A SECRET's value while the core holds what was typed in it (SettingsPages.HELD), never the text. */
-const HELD = '•';
+import { settings_HELD as HELD } from '../contract.js'; // a SECRET's value while the core holds what was typed in it
 
 /** A text input the core fills, which keeps what is being typed while it has the focus. */
 class Typed extends Component {

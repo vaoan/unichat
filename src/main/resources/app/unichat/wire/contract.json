@@ -4908,6 +4908,16 @@
       } ]
     }
   },
+  "constants" : {
+    "preferences_GLOBAL_SHORTCUT" : "app.globalShortcut",
+    "preferences_NOTIFY_ARCHIVED" : "notify.archived",
+    "preferences_NOTIFY_DONE" : "downloads.notifyDone",
+    "preferences_NOTIFY_ENABLED" : "notify.enabled",
+    "preferences_TRAY_PROGRESS" : "downloads.trayProgress",
+    "settings_HELD" : "•",
+    "signIns_PAGE" : "addAccount",
+    "telegramKeys_WHERE" : "https://my.telegram.org"
+  },
   "$defs" : {
     "Account" : {
       "x-java" : "app.unichat.model.Account",
