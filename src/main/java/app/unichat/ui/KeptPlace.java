@@ -44,14 +44,14 @@ public final class KeptPlace {
 
     /** Tells the core, after everything told before. A core that can't hear it (gone) is said on stderr. */
     void tell(Consumer<WindowState> told) {
-        Redraws.PENDING.incrementAndGet(); // a test's FxWait.settled waits for the core to have heard it too
+        Redraws.ask(); // a test's FxWait.settled waits for the core to have heard it too
         OUT.execute(() -> { // the queue is never shut down: every task runs
             try {
                 told.accept(state);
             } catch (RuntimeException e) {
                 System.err.println("The window's place not told: " + e);
             } finally {
-                Redraws.PENDING.decrementAndGet();
+                Redraws.done();
             }
         });
     }

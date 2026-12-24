@@ -121,14 +121,19 @@ public final class FxWait {
 
     /**
      * Until the window has done all it was asked: what's queued on the FX thread so far has run, no redraw is waiting
-     * ({@link Redraws}), and a pulse has laid it out. The point to check that something did <em>not</em> happen.
+     * ({@link Redraws}), and two pulses have laid it out with no redraw asked meanwhile. The point to check that something did <em>not</em> happen.
      */
     public static void settled() throws InterruptedException {
         fx(() -> null);
+        boolean again;
         do {
             until("the window's redraws to run", () -> Redraws.PENDING.get() == 0);
+            long asked = Redraws.ASKED.get();
             pulses(2); // the first may have started before the last change; the second lays it out
-        } while (fx(() -> Redraws.PENDING.get() != 0)); // a layout in those pulses asked for another (a rewrap)
+            // A layout in those pulses asked for another (a rewrap): still waiting, or already run with no pulse after it
+            // (the last pulse's layout asked, its redraw ran before this look). Either way it needs a pulse of its own.
+            again = fx(() -> Redraws.PENDING.get() != 0 || Redraws.ASKED.get() != asked);
+        } while (again);
     }
 
     /** Until {@code n} pulses have run from now. */
