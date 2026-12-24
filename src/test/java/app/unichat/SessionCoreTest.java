@@ -47,6 +47,50 @@ class SessionCoreTest {
         WindowViews.forget(signedOut);
     }
 
+    /** Messages still waiting go before the session signs out, whoever asked for it: nothing waiting is lost. */
+    @Test
+    void signingOutWaitsForWhatIsStillGoing() throws Exception {
+        Settings.get().setBackend("demo");
+        java.util.List<String> order = new java.util.concurrent.CopyOnWriteArrayList<>();
+        MockChatService svc = new MockChatService() {
+            @Override public CompletableFuture<Void> logout() {
+                order.add("signed out");
+                return super.logout();
+            }
+        };
+        SessionCore core = SessionCore.start(svc);
+        CompletableFuture<Void> sending = new CompletableFuture<>();
+        CompletableFuture<Void> asked = new CompletableFuture<>();
+        app.unichat.service.SignOutWaits.Work work = () -> {
+            order.add("asked to finish");
+            asked.complete(null);
+            return sending;
+        };
+        app.unichat.service.SignOutWaits.add(work);
+        CompletableFuture<Void> out = core.logout();
+        asked.get(); // the asking runs on a thread of its own: what's still going finishes once it's asked
+        order.add("sent");
+        sending.complete(null);
+        out.get();
+        assertEquals(java.util.List.of("asked to finish", "sent", "signed out"), order);
+    }
+
+    /** The core's settings sign out of the session they run in, and draw its cloud. */
+    @Test
+    void theSettingsKnowTheirSession() throws Exception {
+        Settings.get().setBackend("demo");
+        MockChatService svc = new MockChatService();
+        SessionCore.start(svc);
+        try {
+            app.unichat.api.SettingsPages pages = WindowViews.of(svc).settings("w");
+            pages.show("profile");
+            pages.press("profile.logout", "").get();
+            assertNull(Settings.get().backend(), "the profile's \"log out\" ended the session");
+        } finally {
+            WindowViews.forget(svc);
+        }
+    }
+
     /** Signing out tells "signed out" to whoever listens, and one of them may ask to sign out again: it is the same one. */
     @Test
     void aLogoutAskedAgainOnItsWayIsTheSameOne() throws Exception {

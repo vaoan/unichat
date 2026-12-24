@@ -274,7 +274,7 @@ final class BotChatRun implements SignInRun, ChatService.Listener {
         String problemNow;
         synchronized (this) {
             // After a session was sent, only a prompt newer than the send asks again.
-            asks = said == null ? !sent && !SignInTexts.qrNetwork(n)
+            asks = said == null ? !sent && !n.qrLogin()
                     : SignInTexts.asksInput(said.body(), n) && (!sent || said.timestamp().isAfter(sentAt));
             asks = asks || (pasting && !sent);
             heading = sent ? I18n.t("login.wizard.sessionSent") : SignInTexts.instructions(n);

@@ -67,6 +67,7 @@ public final class WindowStates {
     /** The core's own parts that follow every window's place and focus (what's awake, what's read). */
     private final List<BiConsumer<String, Place>> placeListeners = new CopyOnWriteArrayList<>();
     private final List<BiConsumer<String, Boolean>> focusListeners = new CopyOnWriteArrayList<>();
+    private final List<Consumer<String>> goneListeners = new CopyOnWriteArrayList<>();
     /** The unread count as told last; -1 before the first. */
     private int count = -1;
     private final BackgroundWriter writer;
@@ -133,11 +134,26 @@ public final class WindowStates {
     /** The window that had the focus last, or null. */
     public synchronized @Nullable String focusedLast() { return focusedLast; }
 
+    /** In one program, the Java window is the one on this disk: a web tab is served by a server of its own. */
+    private static final java.util.function.Predicate<String> IN_PROCESS = JavaWindowOpener.ID::equals;
+    private volatile java.util.function.Predicate<String> onThisDisk = IN_PROCESS;
+
+    /** Who says whether a window is on this disk (a core's server: the windows speaking with its owner's token); null: the Java window only. */
+    public void onThisDiskAre(java.util.function.@Nullable Predicate<String> which) { onThisDisk = which != null ? which : IN_PROCESS; }
+
+    /** Whether {@code window} is on this disk, so a path it names is this computer's (a folder it chose). */
+    public boolean onThisDisk(String window) { return onThisDisk.test(window); }
+
     /** Whether {@code window} said it can show notices. */
     public synchronized boolean canNotify(String window) { return notifies.getOrDefault(window, false); }
 
     /** {@code window} went (its events ended): its place stays for when it's back, nobody hears it meanwhile. */
-    public synchronized void gone(String window) {
+    public void gone(String window) {
+        forget(window);
+        for (Consumer<String> l : goneListeners) l.accept(window);
+    }
+
+    private synchronized void forget(String window) {
         listeners.remove(window);
         notifies.remove(window);
         noticeListeners.remove(window);
@@ -162,9 +178,22 @@ public final class WindowStates {
         placeListeners.add(l);
     }
 
-    /** {@code l} no longer hears the places. */
+    /** {@code l} hears no more places. */
     public void removePlaceListener(BiConsumer<String, Place> l) {
         placeListeners.remove(l);
+    }
+
+    /** {@code l} hears each window that goes ({@link #gone}), after it went. */
+    public void addGoneListener(Consumer<String> l) {
+        goneListeners.add(l);
+    }
+
+    /** How many hear the places and the windows going (tests). */
+    int heard() { return placeListeners.size() + goneListeners.size(); }
+
+    /** {@code l} hears no more windows going. */
+    public void removeGoneListener(Consumer<String> l) {
+        goneListeners.remove(l);
     }
 
     /** {@code l} hears each window taking or losing the focus, with the window's id; on the thread that told it. */

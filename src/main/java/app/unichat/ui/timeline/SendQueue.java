@@ -34,7 +34,7 @@ import java.util.function.Supplier;
  * others wrote while it waited, it answers what was last said when it was written ({@link AiPreferences#keepThread}).
  * One per service, so a window rebuilt (a language change) shows and controls the same queue.
  */
-public final class SendQueue {
+public final class SendQueue implements app.unichat.service.SignOutWaits.Work {
     /**
      * A text waiting: which chat, what it says, what it answers (the person's choice, or null), and what it would answer
      * if the chat moves on meanwhile ("Ana: «¿vienes?»"; null when it won't).
@@ -117,9 +117,14 @@ public final class SendQueue {
             q = new SendQueue(svc, AiReplyButton::fixWriter, System.err::println,
                     r -> Thread.ofPlatform().daemon().name("ai-fix-queued").start(r));
             BY_SERVICE.put(svc, new java.lang.ref.WeakReference<>(q));
+            app.unichat.service.SignOutWaits.add(q); // signing out, from any window, sends what's waiting first
         }
         return q;
     }
+
+    /** Signing out: what's waiting goes as written ({@link #drain}). */
+    @Override
+    public CompletableFuture<Void> finish() { return drain(); }
 
     /** Where what came of it is told: the window showing the queue now. */
     void tellTo(Consumer<String> to) {

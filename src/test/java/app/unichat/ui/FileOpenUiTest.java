@@ -51,12 +51,12 @@ class FileOpenUiTest {
         Path[] opened = {null};
         boolean[] onAwt = {false};
         CountDownLatch done = new CountDownLatch(1);
-        Browser.Opener before = Browser.opener;
-        Browser.opener = file -> {
+        app.unichat.support.Opening.Opener before = app.unichat.support.Opening.opener();
+        app.unichat.support.Opening.openWith(file -> {
             opened[0] = file;
             onAwt[0] = java.awt.EventQueue.isDispatchThread();
             done.countDown();
-        };
+        });
         try {
             Stage[] stage = new Stage[1];
             Node chip = FxWait.fx(() -> {
@@ -84,7 +84,7 @@ class FileOpenUiTest {
             assertTrue(onAwt[0], "opened on AWT's thread, not the download's");
             FxWait.onFx(stage[0]::close);
         } finally {
-            Browser.opener = before;
+            app.unichat.support.Opening.openWith(before);
         }
     }
 }

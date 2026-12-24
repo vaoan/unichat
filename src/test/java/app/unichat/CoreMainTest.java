@@ -57,6 +57,18 @@ class CoreMainTest {
         }
     }
 
+    /** The core opening its window asks the computer's side to bring it to the front (macOS: the menu-bar helper). */
+    @Test
+    void theCoreOpeningItsWindowAsksTheComputerToBringIt() throws Exception {
+        java.util.concurrent.atomic.AtomicInteger forward = new java.util.concurrent.atomic.AtomicInteger();
+        CoreMain.Side side = new CoreMain.Side(app.unichat.api.SystemNotices.NONE, s -> new Session.Shown() { }, () -> { },
+                forward::incrementAndGet);
+        try (CoreMain.Running core = new CoreMain.Running(null, side, () -> () -> true)) {
+            core.opener().open(null);
+            assertEquals(1, forward.get());
+        }
+    }
+
     /** "Salir" in a window ends the whole Unichat: the window asks the core, and the core's quit runs. */
     @Test
     void aWindowAsksTheCoreToQuit() throws Exception {
@@ -96,6 +108,21 @@ class CoreMainTest {
         @Override public boolean show(app.unichat.api.Notice n) { return shown.add(n); }
         @Override public void count(int unread) { counts.add(unread); }
         @Override public void say(String text) { /* not heard here */ }
+    }
+
+    /** Only the core's own windows (the owner's token, with paths) name a folder by its path; in one program, the Java window. */
+    @Test
+    void onlyTheCoresOwnWindowsAreOnThisDisk() throws Exception {
+        try (CoreMain.Running core = new CoreMain.Running(null);
+             WireClient window = WireClient.connect(core.server().address(), core.server().token(), "another-java")) {
+            assertFalse(app.unichat.service.WindowStates.shared().onThisDisk("another-java"), "not before it speaks");
+            assertFalse(window.role(CoreRoles.WELCOME, Welcome.class).signedIn());
+            assertTrue(app.unichat.service.WindowStates.shared().onThisDisk("another-java"), "the owner's token, with paths");
+            assertTrue(app.unichat.service.WindowStates.shared().onThisDisk(app.unichat.service.JavaWindowOpener.ID), "reserved");
+            assertFalse(app.unichat.service.WindowStates.shared().onThisDisk("tab-1"));
+        }
+        assertTrue(app.unichat.service.WindowStates.shared().onThisDisk(app.unichat.service.JavaWindowOpener.ID), "one program again");
+        assertFalse(app.unichat.service.WindowStates.shared().onThisDisk("tab-1"), "a tab is served by a server of its own");
     }
 
     @Test

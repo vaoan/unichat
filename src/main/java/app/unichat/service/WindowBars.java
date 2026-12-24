@@ -76,11 +76,8 @@ final class WindowBars implements Bars {
 
     @Override
     public void fixAlert(Network n) {
-        views.states().of(window).showSheet(new WindowState.Sheet(WindowState.Sheet.Kind.SETTINGS, n, ADD_ACCOUNT));
+        views.states().of(window).showSheet(new WindowState.Sheet(WindowState.Sheet.Kind.SETTINGS, n, app.unichat.api.SignIns.PAGE));
     }
-
-    /** The settings' page that adds an account, as the sheet names it. */
-    static final String ADD_ACCOUNT = "addAccount";
 
     @Override
     public void onChanged(@Nullable Runnable listener) {

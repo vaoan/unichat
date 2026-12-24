@@ -9,7 +9,16 @@ chat.addListener
 chat.chats
 chat.messages
 chat.sendText
+look.look
+look.onChanged
 session.logout
+settings.back
+settings.nav
+settings.onChanged
+settings.page
+settings.press
+settings.set
+settings.show
 signIns.back
 signIns.choose
 signIns.onChanged

@@ -100,7 +100,7 @@ final class LoginWizard implements ChatService.Listener {
         });
         inputRow = new HBox(8, input, send);
         inputRow.setAlignment(Pos.BOTTOM_LEFT);
-        boolean needsInput = !SignInTexts.qrNetwork(network);
+        boolean needsInput = !network.qrLogin();
         Nodes.show(inputRow, needsInput);
 
         Button details = new Button(I18n.t("login.wizard.technicalChat"));

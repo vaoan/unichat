@@ -45,7 +45,7 @@ final class CoreMain {
         app.unichat.desk.Tray tray = new app.unichat.desk.Tray(() -> opens.get().open(null), id -> opens.get().open(id),
                 () -> quits.get().run());
         tray.follow(app.unichat.service.WindowStates.shared()); // its left click: a window shown and focused opens the menu
-        Running core = new Running(SessionCore.restore(), new Side(tray, tray::shown, CoreMain::quit), CoreMain::startWindow); // NOPMD: CloseResource, served until the process ends (its end closes it)
+        Running core = new Running(SessionCore.restore(), new Side(tray, tray::shown, CoreMain::quit, tray::bringWindowForward), CoreMain::startWindow); // NOPMD: CloseResource, served until the process ends (its end closes it)
         opens.set(core.opener());
         quits.set(() -> core.opener().quit(CoreMain::quit, CoreMain::quitLater));
         Path dir = Settings.dataDir();
@@ -112,9 +112,9 @@ final class CoreMain {
             this.side = side;
             welcome = new CoreWelcome(this::signedIn, side.quit());
             server = WireServer.start(CoreRoles.always(welcome, welcome::forWindow));
-            server.onGone(app.unichat.service.WindowStates.shared()::gone); // a window killed has no focus nor notices left
+            app.unichat.service.WindowStates.shared().onThisDiskAre(server::onThisDisk); // only these name a folder by its path
             opener = new app.unichat.service.JavaWindowOpener(app.unichat.service.WindowStates.shared(), server::listens,
-                    () -> OneInstance.held(Settings.dataDir().resolve(CoreWindow.FOLDER)), startWindow); // a window's program holds its folder
+                    () -> OneInstance.held(Settings.dataDir().resolve(CoreWindow.FOLDER)), side.forward(), startWindow); // a window's program holds its folder
             WebFront.serve(server); // the web window, whoever opens it
             if (restored != null) { var _ = welcome.began(restored); }
         }
@@ -148,6 +148,7 @@ final class CoreMain {
 
         @Override
         public void close() {
+            app.unichat.service.WindowStates.shared().onThisDiskAre(null); // its server answers no more
             server.close();
             CoreSession s;
             synchronized (this) {
@@ -160,10 +161,17 @@ final class CoreMain {
 
     /**
      * The computer's side of a core: where notices go with no window to show them ({@code notices}, the tray), what else
-     * a session tells it ({@code shown}, made for each session: the downloads' ring and notices, the cloud's lines), and
-     * how the whole Unichat ends ({@code quit}, "Salir" in the tray or a window).
+     * a session tells it ({@code shown}, made for each session: the downloads' ring and notices, the cloud's lines), how
+     * the whole Unichat ends ({@code quit}, "Salir" in the tray or a window), and how its window, a program of its own, is
+     * brought to the front ({@code forward}: on macOS the menu-bar helper hands it the turn).
      */
-    record Side(app.unichat.api.SystemNotices notices, java.util.function.Function<Session, Session.Shown> shown, Runnable quit) {}
+    record Side(app.unichat.api.SystemNotices notices, java.util.function.Function<Session, Session.Shown> shown, Runnable quit,
+                Runnable forward) {
+        /** A side with nothing to bring a window forward (tests). */
+        Side(app.unichat.api.SystemNotices notices, java.util.function.Function<Session, Session.Shown> shown, Runnable quit) {
+            this(notices, shown, quit, () -> { });
+        }
+    }
 
     /** "Salir" from the tray: the whole Unichat ends, off the thread that asked (the shutdown hook closes what's open). */
     @edu.umd.cs.findbugs.annotations.SuppressFBWarnings(value = "DM_EXIT", justification = "quitting the core is ending its process")

@@ -38,8 +38,11 @@ class JavaWindowOpenerTest {
         made.forEach(WindowStates::flush);
     }
 
+    /** Each time the computer was asked to bring the window to the front (macOS: the menu-bar helper hands it the turn). */
+    private final List<String> forward = new CopyOnWriteArrayList<>();
+
     private JavaWindowOpener opener(WindowStates states) {
-        return new JavaWindowOpener(states, listening::contains, windowRuns::get, () -> {
+        return new JavaWindowOpener(states, listening::contains, windowRuns::get, () -> forward.add("forward"), () -> {
             starts.incrementAndGet();
             FakeProcess p = new FakeProcess();
             started.add(p);
@@ -124,7 +127,7 @@ class JavaWindowOpenerTest {
     void aWindowThatCouldNotStartIsTriedAgainNextTime() {
         WindowStates states = states();
         AtomicInteger tries = new AtomicInteger();
-        JavaWindowOpener o = new JavaWindowOpener(states, listening::contains, windowRuns::get, () -> {
+        JavaWindowOpener o = new JavaWindowOpener(states, listening::contains, windowRuns::get, () -> { }, () -> {
             tries.incrementAndGet();
             return null;
         });
@@ -132,6 +135,67 @@ class JavaWindowOpenerTest {
         o.open(null);
         assertEquals(2, tries.get());
         assertNull(states.of(JavaWindowOpener.ID).place().chatId());
+    }
+
+    /**
+     * The window there is brought forward: the computer is asked to hand it the turn before the window is told to come
+     * (macOS: the window can't bring itself, and the core, which has no window, can't hand it over).
+     */
+    @Test
+    void bringingTheWindowThereAsksTheComputerFirst() {
+        WindowStates states = states();
+        List<String> did = forward;
+        states.of(JavaWindowOpener.ID).onBring(target -> did.add("bring " + target));
+        listening.add(JavaWindowOpener.ID);
+        windowRuns.set(true);
+        opener(states).open("!chat");
+        assertEquals(List.of("forward", "bring !chat"), did);
+    }
+
+    /**
+     * Asking the computer (it writes to the menu-bar helper) holds no lock: a second open, from another thread, starts
+     * the window while the first ask still hangs.
+     */
+    @Test
+    void askingTheComputerHoldsNoLock() throws Exception {
+        WindowStates states = states();
+        java.util.concurrent.CountDownLatch asking = new java.util.concurrent.CountDownLatch(1);
+        java.util.concurrent.CountDownLatch release = new java.util.concurrent.CountDownLatch(1);
+        AtomicInteger asks = new AtomicInteger();
+        JavaWindowOpener o = new JavaWindowOpener(states, listening::contains, windowRuns::get, () -> {
+            if (asks.getAndIncrement() > 0) return;
+            asking.countDown();
+            try {
+                release.await(); // the first ask hangs until the test is done
+            } catch (InterruptedException e) {
+                Thread.currentThread().interrupt();
+            }
+        }, () -> {
+            starts.incrementAndGet();
+            return () -> true;
+        });
+        Thread first = Thread.ofPlatform().start(() -> o.open(null));
+        asking.await();
+        Thread second = Thread.ofPlatform().start(() -> o.open("!chat"));
+        // It ends, or waits on the opener's lock, which the first holds while it asks: whichever comes, it's seen.
+        while (second.isAlive() && second.getState() != Thread.State.BLOCKED) Thread.onSpinWait();
+        Thread.State seen = second.getState();
+        release.countDown();
+        first.join(); // lesson-ok: test-future-join, a Thread's join
+        second.join(); // lesson-ok: test-future-join, a Thread's join
+        assertEquals(Thread.State.TERMINATED, seen, "the second open waited for the first's ask");
+        assertEquals(1, starts.get());
+    }
+
+    /** A window started now, or on its way, is let come to the front too when it shows. */
+    @Test
+    void aWindowStartedOrOnItsWayIsLetComeForward() {
+        WindowStates states = states();
+        JavaWindowOpener o = opener(states);
+        o.open(null);
+        assertEquals(1, starts.get());
+        o.open("!chat");
+        assertEquals(List.of("forward", "forward"), forward);
     }
 
     /** A window's program, alive until the test says. */

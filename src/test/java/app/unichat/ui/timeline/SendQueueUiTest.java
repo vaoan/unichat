@@ -66,7 +66,7 @@ class SendQueueUiTest {
     void open() throws Exception {
         svc = new MockChatService();
         svc.noAutoReplies();
-        AiReplyButton.SHOWN.set(true);
+        AiButtons.show(true);
         AiSettings.setFixMode(FixMode.BEFORE);
         thread = FxWait.fx(() -> {
             stage = new Stage();
@@ -92,7 +92,7 @@ class SendQueueUiTest {
     void close() throws Exception {
         gates.values().forEach(CountDownLatch::countDown);
         AiSettings.setFixMode(FixMode.OFF);
-        AiReplyButton.SHOWN.set(false);
+        AiButtons.show(false);
         svc.stop();
         FxWait.onFx(() -> {
             view.dispose();
@@ -143,9 +143,16 @@ class SendQueueUiTest {
         return (int) svc.messages(CHAT).stream().filter(Message::outgoing).count();
     }
 
+    /** A row's button, once its row is drawn (a redraw after the send: never looked up at once). */
     private Button button(String accessible) throws InterruptedException {
-        return FxWait.fx(() -> thread.lookupAll(".send-queue-row .button").stream().map(n -> (Button) n)
-                .filter(b -> accessible.equals(b.getAccessibleText())).findFirst().orElseThrow());
+        FxWait.until("the row's button " + accessible, () -> buttonNow(accessible) != null);
+        return Present.of(FxWait.fx(() -> buttonNow(accessible)));
+    }
+
+    /** That button as the window shows it now; null while its row isn't drawn. Call on the FX thread. */
+    private @Nullable Button buttonNow(String accessible) {
+        return thread.lookupAll(".send-queue-row .button").stream().map(n -> (Button) n)
+                .filter(b -> accessible.equals(b.getAccessibleText())).findFirst().orElse(null);
     }
 
     @Test
@@ -169,9 +176,9 @@ class SendQueueUiTest {
         int before = sentSoFar();
         send("uno q sí");
         send("dos q no");
-        FxWait.onFx(() -> button("Cancelar el envío de «uno q sí»").fire());
+        FxWait.onFx(button("Cancelar el envío de «uno q sí»")::fire);
         assertEquals(List.of("Corrigiendo antes de enviar: «dos q no»"), rows());
-        FxWait.onFx(() -> button("Enviar sin corregir «dos q no»").fire());
+        FxWait.onFx(button("Enviar sin corregir «dos q no»")::fire);
         // At once, not after the correction: in another process the send still takes its trip to the core.
         FxWait.until("as written, at once; the cancelled one never", () -> List.of("dos q no").equals(mine(before)));
         assertEquals(List.of(), rows());
@@ -231,6 +238,8 @@ class SendQueueUiTest {
     void eachRowSaysWhatItWouldAnswerIfTheChatMovesOn() throws Exception {
         String last = svc.messages(CHAT).stream().filter(m -> !m.outgoing()).toList().getLast().body();
         send("creo q sí");
+        // Its row is drawn after the send (a redraw of its own): waited for on screen, never read at once.
+        FxWait.until("the row says what it would answer", () -> thread.lookup(".send-queue-answers") != null);
         String answers = FxWait.fx(() -> ((Label) thread.lookup(".send-queue-answers")).getText());
         assertTrue(answers.startsWith("Si la conversación avanza, responderá a ") && answers.contains(last.substring(0, Math.min(20, last.length()))),
                 answers);

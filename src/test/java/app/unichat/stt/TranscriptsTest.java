@@ -53,8 +53,12 @@ class TranscriptsTest {
     @Test
     void awaitingGivesTheTextOrNullOnFailureOrDelay(@TempDir Path dir) throws Exception {
         CountDownLatch release = new CountDownLatch(1);
+        CountDownLatch slowDownloaded = new CountDownLatch(1);
         Transcripts t = new Transcripts(dir, (audio, status) -> {
-            if (audio.endsWith("slow.ogg")) release.await();
+            if (audio.endsWith("slow.ogg")) {
+                slowDownloaded.countDown(); // its audio is in hand: a download asked for later isn't its
+                release.await();
+            }
             if (audio.endsWith("bad.ogg")) throw new java.io.IOException("no");
             return "nos vemos";
         });
@@ -65,12 +69,10 @@ class TranscriptsTest {
         assertNull(t.await("mxc://s/bad", wait));
         // Held until released: with no time left to wait it can't be there, whatever the machine's speed.
         assertNull(t.await("mxc://s/slow", java.time.Duration.ZERO));
+        // Only once the slow one has its audio: swapped before, the worker downloaded it from the throwing one.
+        slowDownloaded.await();
+        t.audioFrom(u -> { throw new AssertionError("done already"); });
         release.countDown();
-        // Only the one done already may not be fetched again: the slow one, queued behind, may not have fetched its audio yet.
-        t.audioFrom(u -> {
-            if (u.endsWith("/ok")) throw new AssertionError("done already");
-            return audio(u);
-        });
         assertEquals("nos vemos", t.await("mxc://s/ok", wait));
         // The slow one still finishes and writes its file: waited for, or it raced the folder's deletion (a flaky test).
         await(t, "mxc://s/slow");
@@ -96,6 +98,24 @@ class TranscriptsTest {
         t.requestAhead("mxc://s/ok");
         assertEquals(before, runs.get());
         assertInstanceOf(Transcript.Failed.class, t.state("mxc://s/bad"));
+    }
+
+    /**
+     * A download or an engine that throws an Error (an AssertionError, a native library's LinkageError) leaves the note
+     * failed, never "working" for good: the worker caught only Exceptions, and an await on it never ended.
+     */
+    @Test
+    void anErrorLeavesTheNoteFailedAndTheNextOneGoesOn(@TempDir Path dir) throws Exception {
+        Transcripts t = new Transcripts(dir, (audio, status) -> {
+            if (audio.endsWith("broken.ogg")) throw new LinkageError("no whisper library");
+            return "sigue";
+        });
+        t.audioFrom(TranscriptsTest::audio);
+        t.request("mxc://s/broken");
+        t.request("mxc://s/next"); // after it on the one worker: once it's done, the broken one is too
+        await(t, "mxc://s/next");
+        assertEquals("no whisper library", assertInstanceOf(Transcript.Failed.class, t.state("mxc://s/broken")).error());
+        assertEquals("sigue", assertInstanceOf(Transcript.Done.class, t.state("mxc://s/next")).text());
     }
 
     @Test

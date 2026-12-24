@@ -20,13 +20,11 @@ import app.unichat.ui.emoji.GifGrid;
 import app.unichat.ui.emoji.MediaItems;
 import app.unichat.ui.emoji.StickerGrid;
 import app.unichat.ui.emoji.StickerSuggestions;
-import app.unichat.ui.login.AccountsPane;
 import app.unichat.ui.media.AudioBar;
 import app.unichat.ui.media.AudioPlayback;
 import app.unichat.ui.media.ImageCache;
-import app.unichat.ui.settings.CloudPage;
 import app.unichat.ui.settings.SettingsWindow;
-import app.unichat.ui.settings.SyncedSettings;
+import app.unichat.ui.settings.LookFollower;
 import app.unichat.ui.timeline.CloakBar;
 import app.unichat.ui.timeline.CloakSend;
 import app.unichat.ui.timeline.Composer;
@@ -64,6 +62,9 @@ public final class MainView extends StackPane {
     private final Stage stage;
     /** Where this window is, as the core keeps it. */
     private final KeptPlace place;
+    private final app.unichat.api.WindowRoles roles; // this window's in the core: its settings too
+    /** Stops following the core's look (a view replaced keeps nothing listening). */
+    private final Runnable unfollowLook;
     private final ChatListPane listPane;
     private final ThreadPane thread;
     private final InfoPane info;
@@ -117,11 +118,7 @@ public final class MainView extends StackPane {
         @Override public void messagesChanged(String chatId) { scheduleThread(chatId); }
         @Override public void accountsChanged() {
             scheduleChats();
-            Platform.runLater(() -> {
-                AccountsPane accounts = SettingsWindow.accountsPage();
-                if (accounts != null) accounts.refresh();
-                stickers.rebuildOnce(svc.accounts());
-            });
+            Platform.runLater(() -> stickers.rebuildOnce(svc.accounts())); // Ajustes → Cuentas is the core's: it redraws itself
         }
         // A message's notice, a reminder and the unread count are the core's (service/Notices): they go on with no window.
     };
@@ -136,13 +133,14 @@ public final class MainView extends StackPane {
 
     private static app.unichat.api.WindowRoles testRoles(ChatService given) {
         String window = "test-" + java.util.UUID.randomUUID();
-        app.unichat.api.WindowRoles own = app.unichat.service.WindowSide.roles(given, window);
-        return new app.unichat.api.WindowRoles(app.unichat.service.WindowStates.inMemory().of(window), own.bars(), own.signIns());
+        return app.unichat.service.WindowSide.roles(given, window)
+                .withPlace(app.unichat.service.WindowStates.inMemory().of(window));
     }
 
     /** {@code roles}: this window's in the core: its place, where it opens and what it tells as the person moves, and its bars. */
     public MainView(ChatService given, Stage stage, app.unichat.api.WindowRoles roles, Runnable onLogout, Consumer<String> openLink) {
         this.svc = app.unichat.service.WindowSide.of(given); // the core, as this window speaks to it
+        this.roles = roles;
         this.place = new KeptPlace(roles.place());
         this.stage = stage;
         this.audio = new AudioPlayback(this.svc, this::toast);
@@ -225,6 +223,7 @@ public final class MainView extends StackPane {
         addEventFilter(KeyEvent.KEY_RELEASED, e -> thread.composer().aiKeyReleased(e.getCode()));
         stage.showingProperty().addListener(onShowing);
         stage.focusedProperty().addListener(onFocused);
+        unfollowLook = LookFollower.followWhileSeen(this, roles.look(), this::appearanceChanged); // seen only: a closed one hears none
 
         this.svc.addListener(listener);
         refreshAll();
@@ -250,6 +249,7 @@ public final class MainView extends StackPane {
     }
 
     public void dispose() {
+        unfollowLook.run();
         stage.showingProperty().removeListener(onShowing);
         stage.focusedProperty().removeListener(onFocused);
         thread.dispose();
@@ -648,7 +648,7 @@ public final class MainView extends StackPane {
                 new CommandBar.Command(I18n.t("main.cmd.folders"), "", listPane::showFolders),
                 new CommandBar.Command(I18n.t("main.cmd.newChat"), Shortcuts.key("N"), this::showNewChat),
                 new CommandBar.Command(I18n.t("main.cmd.accounts"), "", this::showAccounts),
-                new CommandBar.Command(I18n.t("main.cmd.addAccount"), "", () -> showAccounts().showPicker()),
+                new CommandBar.Command(I18n.t("main.cmd.addAccount"), "", () -> addAccount(null)),
                 new CommandBar.Command(I18n.t("main.cmd.settings"), Shortcuts.key(","), this::showSettings),
                 new CommandBar.Command(I18n.t("main.cmd.logout"), "", onLogout)
         ));
@@ -662,11 +662,10 @@ public final class MainView extends StackPane {
         listPane.goTo(listPane.filterProperty().get().withView(v).withUnreadOnly(unread).withQuery(""));
     }
 
-    /** Opens Settings → Accounts (list of accounts, add account, login wizard). */
-    public AccountsPane showAccounts() {
+    /** Opens Settings → Accounts. */
+    public void showAccounts() {
         showSettings();
         SettingsWindow.select("accounts");
-        return java.util.Objects.requireNonNull(SettingsWindow.accountsPage(), "selecting the accounts page builds it");
     }
 
     /** Filters the inbox to one network (all its accounts). */
@@ -674,13 +673,14 @@ public final class MainView extends StackPane {
         listPane.goTo(listPane.filterProperty().get().switchTo(n, null));
     }
 
-    /** Starts the login of one more account on {@code n} and opens its bridge-bot chat. */
-    public void addAccount(Network n) {
-        showAccounts().startLogin(n);
+    /** Starts the login of one more account on {@code n}, or offers the networks to pick from (null). */
+    public void addAccount(@Nullable Network n) {
+        showSettings();
+        SettingsWindow.signIn(roles, n);
     }
 
     public void showSettings() {
-        SettingsWindow.show(stage, svc, this::appearanceChanged, onLogout, this::openChatId, this::toast);
+        SettingsWindow.show(stage, svc, roles, this::openChatId, this::toast);
     }
 
     /** The stickers of the one emoji typed, above the message box. */
@@ -716,7 +716,6 @@ public final class MainView extends StackPane {
 
     /** The person's cloud for Ajustes → Nube; null: none (the demo). */
     public void useCloud(@Nullable CloudSync cloud) {
-        CloudPage.use(cloud);
         // Older kept texts above a chat: this computer's and the vault's other computers', named as the vault names them.
         keptStop.run();
         keptStop = () -> { };
@@ -730,12 +729,10 @@ public final class MainView extends StackPane {
             thread.kept().use(a::olderThan, machine -> cloud.computers().stream().filter(x -> x.machine().equals(machine))
                     .map(app.unichat.api.Computer::name).findFirst().orElse(null));
         }
-        listPane.setOnRecover(app.unichat.ui.settings.RecoverPane.offered(svc)
-                ? () -> showAccounts().showRecover() : null); // a lambda: one method more and PMD's TooManyMethods fails the view
+        listPane.setOnRecover(app.unichat.service.CloudRecovery.offered(svc, cloud) ? () -> { // a lambda: PMD's TooManyMethods
+            showSettings();
+            SettingsWindow.select(app.unichat.service.CloudRecovery.PAGE);
+        } : null);
     }
 
-    /** The settings changed on another computer and came through the cloud: applied now, as Ajustes would. UI thread. */
-    public void settingsSynced() {
-        SyncedSettings.apply(this::appearanceChanged);
-    }
 }

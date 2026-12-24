@@ -101,7 +101,6 @@ public final class UnichatApp extends Application {
         // Diagnostics never take the person's keyboard: a snapshot's window is never made the active app.
         life = new WindowLife(stage, kept, () -> view, snapshot ? () -> { } : DockIcon::show);
         life.follow(DockBadge::show); // the core's title and count (its unread chats), and the core bringing this window forward
-        OneInstance.whenAsked(() -> Platform.runLater(() -> life.bring(""))); // opened again on this program's folder
         Runnable quitting;
         if (r != null) {
             // A window alone: closing it, or its core going, ends this program; the core goes on as the whole Unichat.
@@ -114,12 +113,13 @@ public final class UnichatApp extends Application {
         } else {
             // One program: the core's tray is here, and closing the window quits everything. Its clicks arrive on AWT's
             // thread (the helper's on its reader): each hops to FX.
-            tray = new Tray(() -> Platform.runLater(() -> life.bring("")), target -> Platform.runLater(() -> life.bring(target)),
-                    this::quit);
+            tray = Tray.withTheWindowHere(target -> Platform.runLater(() -> life.bring(target)), this::quit);
             tray.follow(app.unichat.service.WindowStates.shared()); // the window tells its place there: focus, shown
             life.endOnClose(then -> quit()); // the core is this program: it ends with it
             quitting = this::quit;
         }
+        Tray here = tray;
+        OneInstance.whenAsked(openedAgain(here == null ? null : here::bringHere, target -> Platform.runLater(() -> life.bring(target))));
         app.unichat.ui.desktop.AppWindows.install(stage);
         // macOS "Salir" (⌘Q, app menu, Dock, logout) ends the whole Unichat: the core first.
         MacQuit.install(quitting);
@@ -205,6 +205,7 @@ public final class UnichatApp extends Application {
         service = null;
         session = null;
         ownSession = null;
+        SettingsWindow.close(); // signed out from its profile page, or anywhere: it goes with the session
         dropView();
         RemoteCore r = remote; // NOPMD: CloseResource, the window's link to its core, closed when the window ends
         scene.setRoot(new LoginView(r != null ? r.welcome() : ownWelcome, Browser::open));
@@ -315,16 +316,9 @@ public final class UnichatApp extends Application {
         }
     }
 
-    /** What the session tells this window: the toast, settings adopted from another computer, the cloud on the gear. */
+    /** What the session tells this window: the toast and the cloud on the gear. */
     private Session.Shown shown(@Nullable CloudSync cloud) {
         return new Session.Shown() {
-            @Override public void settingsSynced() {
-                Platform.runLater(() -> {
-                    MainView v = view;
-                    if (v != null) v.settingsSynced();
-                    else app.unichat.ui.settings.SyncedSettings.apply(() -> { });
-                });
-            }
             @Override public void cloudChanged() {
                 if (cloud == null) return;
                 Platform.runLater(() -> { // read on the UI thread, where it's shown: one read before could land after a newer one
@@ -437,4 +431,16 @@ public final class UnichatApp extends Application {
             if (v != null) v.toast(line);
         });
     }
+
+    /**
+     * Unichat opened again on this program's folder: with the core's tray here (one program) it brings the window as the
+     * tray's click does, this program to the front too ({@code trayHere}, {@code Tray.bringHere}); a window alone just
+     * comes ({@code bring}: its core brings it forward when the core is opened again).
+     */
+    static Runnable openedAgain(java.util.function.@Nullable Consumer<String> trayHere, java.util.function.Consumer<String> bring) {
+        if (trayHere == null) return () -> bring.accept("");
+        java.util.function.Consumer<String> here = trayHere;
+        return () -> here.accept("");
+    }
+
 }

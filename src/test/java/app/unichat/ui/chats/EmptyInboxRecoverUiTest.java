@@ -10,9 +10,6 @@ import app.unichat.service.MockChatService;
 import app.unichat.support.I18n;
 import app.unichat.ui.FxWait;
 import app.unichat.ui.MainView;
-import app.unichat.ui.login.AccountsPane;
-import app.unichat.ui.settings.CloudPage;
-import app.unichat.ui.settings.RecoverPane;
 import app.unichat.ui.settings.SettingsWindow;
 import javafx.application.Platform;
 import javafx.event.Event;
@@ -37,7 +34,6 @@ import java.util.concurrent.CountDownLatch;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
-import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
@@ -100,7 +96,6 @@ class EmptyInboxRecoverUiTest {
             Stage s = SettingsWindow.current();
             if (s != null) s.close();
         });
-        CloudPage.use(null);
         account.close();
         app.unichat.settings.Settings.get().setFontScale(1.0);
     }
@@ -178,50 +173,6 @@ class EmptyInboxRecoverUiTest {
         }
     }
 
-    @Test
-    void theAccountsListOfferIsReachedByTabAndFitsAt160Percent() throws Exception {
-        app.unichat.settings.Settings.get().setFontScale(1.6);
-        Fresh fresh = new Fresh();
-        Stage[] stage = new Stage[1];
-        CloudPage.use(account.cloud());
-        AccountsPane pane = FxWait.fx(() -> {
-            stage[0] = new Stage();
-            stage[0].setOpacity(0);
-            AccountsPane p = new AccountsPane(fresh, t -> { }, id -> { });
-            Scene scene = new Scene(p, 700, 600);
-            app.unichat.ui.Theme.register(scene);
-            stage[0].setScene(scene);
-            stage[0].show();
-            return p;
-        });
-        try {
-            FxWait.settled();
-            Button recover = Present.of(FxWait.fx(() -> recoverIn(pane)));
-            Button add = Present.of(FxWait.fx(() -> addIn(pane)));
-            assertTrue(tabReaches(add, recover), "Tab from Agregar cuenta reaches it");
-            assertFalse(FxWait.fx(recover::isTextTruncated), "its text whole at 160 %");
-            // Linux's fonts are wider than the Mac's: the button lost its end there, in CI only. A wide font shows it here.
-            FxWait.onFx(() -> recover.setStyle("-fx-font-family: 'Monospaced';"));
-            FxWait.settled();
-            assertFalse(FxWait.fx(recover::isTextTruncated), "its text whole at 160 % in a wide font");
-            assertTrue(FxWait.fx(() -> recover.getHeight() >= recover.prefHeight(recover.getWidth()) - 1), "never cut in height either");
-            assertTrue(FxWait.fx(() -> recover.getFont().getSize() > 15), "it grew with the setting");
-            List<String> squeezed = FxWait.fx(() -> app.unichat.ui.settings.Squeezed.under(pane, "accounts @160 %"));
-            assertTrue(squeezed.isEmpty(), "cut or squeezed:\n" + String.join("\n", squeezed));
-        } finally {
-            FxWait.onFx(() -> {
-                pane.dispose();
-                stage[0].close();
-            });
-            fresh.stop();
-        }
-    }
-
-    private static @Nullable Button addIn(Parent root) {
-        return root.lookupAll(".button").stream().filter(n -> n instanceof Button b && b.isVisible()
-                && I18n.t("accounts.add").equals(b.getText())).map(n -> (Button) n).findFirst().orElse(null);
-    }
-
     private record Window(Stage stage, MainView view) {}
 
     private Window window(ChatService svc) throws InterruptedException {
@@ -264,8 +215,7 @@ class EmptyInboxRecoverUiTest {
     }
 
     private static boolean recoverShowing() {
-        Stage s = SettingsWindow.current();
-        return s != null && s.getScene().getRoot().lookup(".recover-pane") instanceof RecoverPane;
+        return "recover".equals(SettingsWindow.currentPage());
     }
 
     @Test
@@ -278,8 +228,7 @@ class EmptyInboxRecoverUiTest {
             Button recover = Present.of(FxWait.fx(() -> recoverIn(w.view())));
             assertEquals(I18n.t("recover.button"), FxWait.fx(recover::getAccessibleText));
             enter(recover);
-            FxWait.until("Ajustes → Cuentas on the recovery", EmptyInboxRecoverUiTest::recoverShowing);
-            assertEquals("accounts", SettingsWindow.currentPage());
+            FxWait.until("Ajustes on the recovery", EmptyInboxRecoverUiTest::recoverShowing);
         } finally {
             closeWindow(w);
             fresh.stop();
@@ -292,42 +241,6 @@ class EmptyInboxRecoverUiTest {
                 closeWindow(o);
                 other.stop();
             }
-        }
-    }
-
-    @Test
-    void theEmptyAccountsListOffersItToo() throws Exception {
-        Fresh fresh = new Fresh();
-        Stage[] stage = new Stage[1];
-        CloudPage.use(account.cloud());
-        AccountsPane pane = FxWait.fx(() -> {
-            stage[0] = new Stage();
-            stage[0].setOpacity(0);
-            AccountsPane p = new AccountsPane(fresh, t -> { }, id -> { });
-            stage[0].setScene(new Scene(p, 700, 600));
-            stage[0].show();
-            return p;
-        });
-        try {
-            FxWait.settled();
-            Button recover = Present.of(FxWait.fx(() -> recoverIn(pane)));
-            Button add = Present.of(FxWait.fx(() -> addIn(pane)));
-            assertTrue(FxWait.fx(() -> recover.getParent() == add.getParent()), "beside Agregar cuenta");
-            enter(recover);
-            FxWait.until("the recovery", () -> pane.lookup(".recover-pane") != null);
-            assertEquals(I18n.t("recover.title"), FxWait.fx(() -> ((javafx.scene.control.Label) pane.lookup(".sheet-title")).getText()));
-            FxWait.onFx(pane::showList); // back
-            CloudPage.use(null);
-            FxWait.onFx(pane::showList);
-            assertNull(FxWait.fx(() -> recoverIn(pane)), "no cloud in this session: nothing to recover from");
-            assertNotNull(FxWait.fx(() -> addIn(pane)), "Agregar cuenta still offered");
-            assertFalse(FxWait.fx(() -> pane.lookup(".recover-pane") != null));
-        } finally {
-            FxWait.onFx(() -> {
-                pane.dispose();
-                stage[0].close();
-            });
-            fresh.stop();
         }
     }
 }

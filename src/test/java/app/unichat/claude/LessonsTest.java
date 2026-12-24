@@ -44,14 +44,19 @@ class LessonsTest {
             Map.entry("oauth-state-equals", new String[] {"src/main/java/app/unichat/cloud/X.java", "        if (!state.equals(q.get(\"state\"))) {"}),
             Map.entry("http-client-per-call", new String[] {"src/main/java/X.java", "        HttpClient http = HttpClient.newBuilder().build();"}),
             Map.entry("test-future-join", new String[] {"src/test/java/X.java", "        svc.send(m).join();"}), // lesson-ok: test-future-join
+            Map.entry("test-field-core-call", new String[] {"src/test/java/X.java", "    private final boolean shown = Core.preferences().notificationPreview();"}), // lesson-ok: test-field-core-call
+            Map.entry("ai-buttons-by-hand", new String[] {"src/test/java/X.java", "        AiReplyButton.SHOWN.set(true);"}), // lesson-ok: ai-buttons-by-hand
             Map.entry("extend-selection", new String[] {"src/main/java/X.java", "        input.extendSelection(0);"}), // lesson-ok: extend-selection
             Map.entry("own-process", new String[] {"src/main/java/app/unichat/stt/X.java", "        Process p = new ProcessBuilder(cmd).start();"}),
+            Map.entry("redraws-by-hand", new String[] {"src/main/java/app/unichat/ui/X.java",
+                    "        Redraws.PENDING.incrementAndGet();"}), // lesson-ok: redraws-by-hand
             Map.entry("fx-coalesce-by-hand", new String[] {"src/main/java/app/unichat/ui/X.java",
                     "        if (scheduled.compareAndSet(false, true)) Platform.runLater(() -> {"}),
             Map.entry("script-spanish", new String[] {"native/x.sh", "  echo \"Descargando $asset $tag...\""}),
             Map.entry("ffmpeg-raw-input", new String[] {"src/main/java/X.java", "        List.of(ffmpeg, \"-i\", picture.toString(), out)"}),
             Map.entry("bounded-map", new String[] {"src/main/java/X.java", "        @Override protected boolean removeEldestEntry(Map.Entry<K, V> e) {"}),
-            Map.entry("atomic-move",new String[] {"src/main/java/X.java", "        Files.move(tmp, file, REPLACE_EXISTING, ATOMIC_MOVE);"}));
+            Map.entry("atomic-move",new String[] {"src/main/java/X.java", "        Files.move(tmp, file, REPLACE_EXISTING, ATOMIC_MOVE);"}),
+            Map.entry("helper-activates-the-core", new String[] {"native/X.swift", "    guard let url = unichat.bundleURL, url.pathExtension == \"app\" else {"}));
 
     @Test
     void theRepositoryKeepsEveryLesson() throws IOException {

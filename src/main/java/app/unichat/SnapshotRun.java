@@ -81,8 +81,11 @@ final class SnapshotRun {
         else if (overlay.equals("newchat")) view.showNewChat();
         else if (overlay.equals("add")) view.showAccounts();
         else if (overlay.startsWith("folder")) view.showFolderDialog(overlay.equals("folderDelete"));
-        else if (overlay.equals("picker")) view.showAccounts().showPicker();
-        else if (overlay.equals("recover")) view.showAccounts().showRecover();
+        else if (overlay.equals("picker")) view.addAccount(null);
+        else if (overlay.equals("recover")) {
+            view.showSettings();
+            SettingsWindow.select(app.unichat.service.CloudRecovery.PAGE);
+        }
         else if (overlay.equals("cloak")) view.showProtectPhoto();
         else if (overlay.equals("chatOptions")) view.showChatOptions();
         else if (overlay.equals("forward") || overlay.equals("select")) view.showForwarding(overlay.equals("select"));

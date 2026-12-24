@@ -50,4 +50,15 @@ class SpeechTest {
     void aMacSpeaksWithSayFromStdin() {
         assertEquals(List.of("say", "-f", "-"), Speech.command());
     }
+
+    @Test
+    void windowsAndLinuxSpeakWithTheirOwnVoiceFromStdin() {
+        List<String> windows = OsAs.on("Windows 11", Speech::command);
+        assertEquals("powershell", windows.getFirst());
+        assertTrue(windows.getLast().contains("[Console]::In.ReadToEnd()"), "the text comes on stdin, never as an argument");
+        assertEquals(List.of("say", "-f", "-"), OsAs.on("Mac OS X", Speech::command));
+        List<String> linux = OsAs.on("Linux", Speech::command);
+        assertEquals(List.of("sh", "-c"), linux.subList(0, 2));
+        assertTrue(linux.getLast().contains("espeak --stdin"));
+    }
 }

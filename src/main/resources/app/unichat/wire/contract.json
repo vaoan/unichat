@@ -1942,6 +1942,29 @@
         }
       } ]
     },
+    "look" : {
+      "look" : [ {
+        "params" : [ ],
+        "types" : [ ],
+        "result" : {
+          "$ref" : "#/$defs/Appearance.Look"
+        }
+      } ],
+      "onChanged" : [ {
+        "params" : [ {
+          "anyOf" : [ {
+            "x-role" : "Consumer"
+          }, {
+            "type" : "null"
+          } ],
+          "x-name" : "l"
+        } ],
+        "types" : [ "java.util.function.Consumer" ],
+        "result" : {
+          "type" : "null"
+        }
+      } ]
+    },
     "passkeyProbe" : {
       "asked" : [ {
         "params" : [ ],
@@ -3023,6 +3046,83 @@
       "stop" : [ {
         "params" : [ ],
         "types" : [ ],
+        "result" : {
+          "type" : "null"
+        }
+      } ]
+    },
+    "settings" : {
+      "back" : [ {
+        "params" : [ ],
+        "types" : [ ],
+        "result" : {
+          "type" : "null"
+        }
+      } ],
+      "nav" : [ {
+        "params" : [ ],
+        "types" : [ ],
+        "result" : {
+          "type" : "array",
+          "items" : {
+            "$ref" : "#/$defs/SettingsPages.Nav"
+          }
+        }
+      } ],
+      "onChanged" : [ {
+        "params" : [ {
+          "anyOf" : [ {
+            "x-role" : "Runnable"
+          }, {
+            "type" : "null"
+          } ],
+          "x-name" : "listener"
+        } ],
+        "types" : [ "java.lang.Runnable" ],
+        "result" : {
+          "type" : "null"
+        }
+      } ],
+      "page" : [ {
+        "params" : [ ],
+        "types" : [ ],
+        "result" : {
+          "$ref" : "#/$defs/SettingsPages.Page"
+        }
+      } ],
+      "press" : [ {
+        "params" : [ {
+          "type" : "string",
+          "x-name" : "itemId"
+        }, {
+          "type" : "string",
+          "x-name" : "option"
+        } ],
+        "types" : [ "java.lang.String", "java.lang.String" ],
+        "result" : {
+          "type" : "string",
+          "x-job" : true
+        }
+      } ],
+      "set" : [ {
+        "params" : [ {
+          "type" : "string",
+          "x-name" : "itemId"
+        }, {
+          "type" : "string",
+          "x-name" : "value"
+        } ],
+        "types" : [ "java.lang.String", "java.lang.String" ],
+        "result" : {
+          "type" : "null"
+        }
+      } ],
+      "show" : [ {
+        "params" : [ {
+          "type" : "string",
+          "x-name" : "pageId"
+        } ],
+        "types" : [ "java.lang.String" ],
         "result" : {
           "type" : "null"
         }
@@ -4812,6 +4912,65 @@
       "x-java" : "app.unichat.model.AccountStatus",
       "enum" : [ "CONNECTED", "CONNECTING", "NEEDS_LOGIN", "ERROR", "NOT_AVAILABLE" ]
     },
+    "Appearance.Look" : {
+      "x-java" : "app.unichat.api.Appearance$Look",
+      "type" : "object",
+      "additionalProperties" : false,
+      "properties" : {
+        "@type" : {
+          "const" : "app.unichat.api.Appearance$Look"
+        },
+        "language" : {
+          "type" : "string"
+        },
+        "theme" : {
+          "$ref" : "#/$defs/Preferences.Theme"
+        },
+        "accent" : {
+          "type" : "string"
+        },
+        "textScale" : {
+          "type" : "number"
+        },
+        "highContrast" : {
+          "$ref" : "#/$defs/Preferences.Mode"
+        },
+        "systemHighContrast" : {
+          "type" : "boolean"
+        },
+        "readableFont" : {
+          "type" : "boolean"
+        },
+        "wideSpacing" : {
+          "type" : "boolean"
+        },
+        "reduceMotion" : {
+          "$ref" : "#/$defs/Preferences.Mode"
+        },
+        "systemReducedMotion" : {
+          "type" : "boolean"
+        },
+        "strongFocus" : {
+          "type" : "boolean"
+        },
+        "compactList" : {
+          "type" : "boolean"
+        },
+        "networkBadges" : {
+          "type" : "boolean"
+        },
+        "alwaysShowActions" : {
+          "type" : "boolean"
+        },
+        "aiButtons" : {
+          "type" : "boolean"
+        },
+        "showInDock" : {
+          "type" : "boolean"
+        }
+      },
+      "required" : [ "language", "theme", "accent", "textScale", "highContrast", "systemHighContrast", "readableFont", "wideSpacing", "reduceMotion", "systemReducedMotion", "strongFocus", "compactList", "networkBadges", "alwaysShowActions", "aiButtons", "showInDock" ]
+    },
     "ArchiveWaking.Step" : {
       "x-java" : "app.unichat.service.ArchiveWaking$Step",
       "enum" : [ "SERVER", "CHATS", "RETRYING", "DONE" ]
@@ -6363,6 +6522,176 @@
       "x-java" : "app.unichat.service.SendAs",
       "enum" : [ "AS_IS", "PHOTO", "DOCUMENT", "MOVING" ]
     },
+    "SettingsPages.Group" : {
+      "x-java" : "app.unichat.api.SettingsPages$Group",
+      "type" : "object",
+      "additionalProperties" : false,
+      "properties" : {
+        "@type" : {
+          "const" : "app.unichat.api.SettingsPages$Group"
+        },
+        "title" : {
+          "type" : "string"
+        },
+        "help" : {
+          "type" : "string"
+        },
+        "section" : {
+          "type" : "boolean"
+        },
+        "items" : {
+          "type" : "array",
+          "items" : {
+            "$ref" : "#/$defs/SettingsPages.Item"
+          }
+        }
+      },
+      "required" : [ "title", "help", "section", "items" ]
+    },
+    "SettingsPages.Item" : {
+      "x-java" : "app.unichat.api.SettingsPages$Item",
+      "type" : "object",
+      "additionalProperties" : false,
+      "properties" : {
+        "@type" : {
+          "const" : "app.unichat.api.SettingsPages$Item"
+        },
+        "id" : {
+          "type" : "string"
+        },
+        "kind" : {
+          "$ref" : "#/$defs/SettingsPages.Kind"
+        },
+        "label" : {
+          "type" : "string"
+        },
+        "help" : {
+          "type" : "string"
+        },
+        "value" : {
+          "type" : "string"
+        },
+        "detail" : {
+          "type" : "string"
+        },
+        "options" : {
+          "type" : "array",
+          "items" : {
+            "$ref" : "#/$defs/SettingsPages.Option"
+          }
+        },
+        "range" : {
+          "$ref" : "#/$defs/SettingsPages.Range"
+        },
+        "enabled" : {
+          "type" : "boolean"
+        },
+        "tone" : {
+          "$ref" : "#/$defs/SettingsPages.Tone"
+        },
+        "a11y" : {
+          "type" : "string"
+        }
+      },
+      "required" : [ "id", "kind", "label", "help", "value", "detail", "options", "range", "enabled", "tone", "a11y" ]
+    },
+    "SettingsPages.Kind" : {
+      "x-java" : "app.unichat.api.SettingsPages$Kind",
+      "enum" : [ "TEXT", "KEYS", "AVATAR", "TOGGLE", "CHOICE", "SLIDER", "FIELD", "SECRET", "AREA", "BUTTON", "MENU", "LINK", "PROGRESS", "CODE", "FOLDER" ]
+    },
+    "SettingsPages.Nav" : {
+      "x-java" : "app.unichat.api.SettingsPages$Nav",
+      "type" : "object",
+      "additionalProperties" : false,
+      "properties" : {
+        "@type" : {
+          "const" : "app.unichat.api.SettingsPages$Nav"
+        },
+        "id" : {
+          "type" : "string"
+        },
+        "title" : {
+          "type" : "string"
+        },
+        "current" : {
+          "type" : "boolean"
+        }
+      },
+      "required" : [ "id", "title", "current" ]
+    },
+    "SettingsPages.Option" : {
+      "x-java" : "app.unichat.api.SettingsPages$Option",
+      "type" : "object",
+      "additionalProperties" : false,
+      "properties" : {
+        "@type" : {
+          "const" : "app.unichat.api.SettingsPages$Option"
+        },
+        "id" : {
+          "type" : "string"
+        },
+        "label" : {
+          "type" : "string"
+        },
+        "a11y" : {
+          "type" : "string"
+        },
+        "color" : {
+          "type" : "string"
+        }
+      },
+      "required" : [ "id", "label", "a11y", "color" ]
+    },
+    "SettingsPages.Page" : {
+      "x-java" : "app.unichat.api.SettingsPages$Page",
+      "type" : "object",
+      "additionalProperties" : false,
+      "properties" : {
+        "@type" : {
+          "const" : "app.unichat.api.SettingsPages$Page"
+        },
+        "id" : {
+          "type" : "string"
+        },
+        "title" : {
+          "type" : "string"
+        },
+        "back" : {
+          "type" : "string"
+        },
+        "groups" : {
+          "type" : "array",
+          "items" : {
+            "$ref" : "#/$defs/SettingsPages.Group"
+          }
+        }
+      },
+      "required" : [ "id", "title", "back", "groups" ]
+    },
+    "SettingsPages.Range" : {
+      "x-java" : "app.unichat.api.SettingsPages$Range",
+      "type" : "object",
+      "additionalProperties" : false,
+      "properties" : {
+        "@type" : {
+          "const" : "app.unichat.api.SettingsPages$Range"
+        },
+        "min" : {
+          "type" : "number"
+        },
+        "max" : {
+          "type" : "number"
+        },
+        "step" : {
+          "type" : "number"
+        }
+      },
+      "required" : [ "min", "max", "step" ]
+    },
+    "SettingsPages.Tone" : {
+      "x-java" : "app.unichat.api.SettingsPages$Tone",
+      "enum" : [ "PLAIN", "HELP", "OK", "WARNING", "ERROR", "PRIMARY", "DANGER" ]
+    },
     "SharedSession" : {
       "x-java" : "app.unichat.support.SharedSession",
       "type" : "object",
@@ -7056,6 +7385,25 @@
       "detail" : null
     },
     "AccountStatus" : "CONNECTED",
+    "Appearance.Look" : {
+      "@type" : "app.unichat.api.Appearance$Look",
+      "language" : "text",
+      "theme" : "SYSTEM",
+      "accent" : "text",
+      "textScale" : 0.0,
+      "highContrast" : "SYSTEM",
+      "systemHighContrast" : false,
+      "readableFont" : false,
+      "wideSpacing" : false,
+      "reduceMotion" : "SYSTEM",
+      "systemReducedMotion" : false,
+      "strongFocus" : false,
+      "compactList" : false,
+      "networkBadges" : false,
+      "alwaysShowActions" : false,
+      "aiButtons" : false,
+      "showInDock" : false
+    },
     "ArchiveWaking.Step" : "SERVER",
     "ArchiveWaking.Waking" : {
       "@type" : "app.unichat.service.ArchiveWaking$Waking",
@@ -7523,6 +7871,60 @@
       "done" : 0.0
     },
     "SendAs" : "AS_IS",
+    "SettingsPages.Group" : {
+      "@type" : "app.unichat.api.SettingsPages$Group",
+      "title" : "text",
+      "help" : "text",
+      "section" : false,
+      "items" : [ ]
+    },
+    "SettingsPages.Item" : {
+      "@type" : "app.unichat.api.SettingsPages$Item",
+      "id" : "text",
+      "kind" : "TEXT",
+      "label" : "text",
+      "help" : "text",
+      "value" : "text",
+      "detail" : "text",
+      "options" : [ ],
+      "range" : {
+        "@type" : "app.unichat.api.SettingsPages$Range",
+        "min" : 0.0,
+        "max" : 0.0,
+        "step" : 0.0
+      },
+      "enabled" : false,
+      "tone" : "PLAIN",
+      "a11y" : "text"
+    },
+    "SettingsPages.Kind" : "TEXT",
+    "SettingsPages.Nav" : {
+      "@type" : "app.unichat.api.SettingsPages$Nav",
+      "id" : "text",
+      "title" : "text",
+      "current" : false
+    },
+    "SettingsPages.Option" : {
+      "@type" : "app.unichat.api.SettingsPages$Option",
+      "id" : "text",
+      "label" : "text",
+      "a11y" : "text",
+      "color" : "text"
+    },
+    "SettingsPages.Page" : {
+      "@type" : "app.unichat.api.SettingsPages$Page",
+      "id" : "text",
+      "title" : "text",
+      "back" : "text",
+      "groups" : [ ]
+    },
+    "SettingsPages.Range" : {
+      "@type" : "app.unichat.api.SettingsPages$Range",
+      "min" : 0.0,
+      "max" : 0.0,
+      "step" : 0.0
+    },
+    "SettingsPages.Tone" : "PLAIN",
     "SharedSession" : {
       "@type" : "app.unichat.support.SharedSession",
       "bridge" : "text",

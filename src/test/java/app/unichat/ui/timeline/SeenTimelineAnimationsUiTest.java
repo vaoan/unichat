@@ -58,7 +58,7 @@ class SeenTimelineAnimationsUiTest {
         FxWait.onFx(() -> {
             if (bar != null) bar.dispose();
             stages.forEach(Stage::close);
-            AiReplyButton.SHOWN.set(false);
+            AiButtons.show(false);
         });
     }
 
@@ -86,7 +86,7 @@ class SeenTimelineAnimationsUiTest {
         CountDownLatch release = new CountDownLatch(1);
         after.add(release::countDown);
         Composer composer = FxWait.fx(() -> {
-            AiReplyButton.SHOWN.set(true);
+            AiButtons.show(true);
             Composer c = new Composer(new MockChatService(), e -> { });
             c.setChat("!family:demo");
             return c;

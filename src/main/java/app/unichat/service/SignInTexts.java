@@ -7,10 +7,35 @@ import app.unichat.support.I18n;
 import java.util.List;
 import java.util.Locale;
 
-/** What the login screens say, and which way each network signs in. */
+/**
+ * What every window says of a sign-in: how one from the vault went, who it was, which way a network signs in and what
+ * its screens say.
+ */
 public final class SignInTexts {
     private SignInTexts() {}
 
+    /** How it went, in the person's words (a notice's title). */
+    public static String state(SignInOutcome o) {
+        return switch (o.state()) {
+            case SIGNING_IN -> I18n.t("sharedSignIn.signingIn");
+            case SIGNED_IN -> I18n.t("sharedSignIn.signedIn");
+            case FAILED -> I18n.t("sharedSignIn.failed");
+            case NEEDS_PIN -> I18n.t("sharedSignIn.needsPin");
+        };
+    }
+
+    /** One outcome as one line (a toast, a screen reader): network, account, how it went, why. */
+    public static String said(SignInOutcome o) {
+        String why = o.why();
+        return who(o) + ": " + state(o) + (why == null ? "" : " (" + why + ")");
+    }
+
+    /** Who it was, for a notice's body: network and account, by its name where the bridge gave one. */
+    public static String who(SignInOutcome o) {
+        return o.network().displayName() + " · " + o.shown();
+    }
+
+    /** Which way {@code n} signs in (a QR, the browser…), "" for a network with none. */
     public static String method(Network n) {
         return switch (n) {
             case WHATSAPP, SIGNAL, TELEGRAM, DISCORD -> I18n.t("login.method.qr");
@@ -57,13 +82,6 @@ public final class SignInTexts {
         return I18n.t("login.cookies.missing", String.join(", ", missing), n.displayName());
     }
 
-    public static boolean qrNetwork(Network n) {
-        return switch (n) {
-            case WHATSAPP, SIGNAL, TELEGRAM, DISCORD -> true;
-            default -> false;
-        };
-    }
-
     /**
      * Whether a bridge's reply says the login went through. The mautrix bridges answer only in English (their login
      * steps' texts), so only their words are read: "Successfully logged in as …", "Login failed: …", "… timed out".
@@ -81,7 +99,7 @@ public final class SignInTexts {
     /** Whether a bridge's reply asks for something typed: always off a QR network, a password or a code (not the QR's) on one. */
     public static boolean asksInput(String reply, Network n) {
         String b = reply.toLowerCase(Locale.ROOT);
-        return !qrNetwork(n) || b.contains("password") || (b.contains("code") && !b.contains("qr"));
+        return !n.qrLogin() || b.contains("password") || (b.contains("code") && !b.contains("qr"));
     }
 
     public static String promptFor(Network n) {

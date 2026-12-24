@@ -9,7 +9,6 @@ import org.jspecify.annotations.Nullable;
 import java.nio.file.Path;
 import java.util.Map;
 import java.util.concurrent.ConcurrentHashMap;
-import java.util.function.BiConsumer;
 
 /**
  * Every window's sign-in for one session's views: it follows the places, so a sign-in starts when a window's sheet
@@ -25,12 +24,10 @@ final class SignInWindows {
     private final Map<String, WindowSignIns> running = new ConcurrentHashMap<>();
     private final Map<String, Runnable> heard = new ConcurrentHashMap<>();
     private final Map<String, Boolean> embeds = new ConcurrentHashMap<>();
-    private final BiConsumer<String, WindowState.Place> placed;
 
+    /** The places are heard for these sign-ins by their views ({@link WindowViews}), which tell {@link #placed}. */
     SignInWindows(WindowViews views) {
         this.views = views;
-        this.placed = new Following(this, views.states());
-        views.states().addPlaceListener(placed);
     }
 
     /** {@code window}'s sign-in, as the window calls it. */
@@ -39,9 +36,8 @@ final class SignInWindows {
     /** Whether {@code window} has a sign-in running. */
     boolean signingIn(String window) { return running.containsKey(window); }
 
-    /** The session ended: no place is followed and every sign-in stops. */
+    /** The session ended: every sign-in stops. */
     void stop() {
-        views.states().removePlaceListener(placed);
         running.values().forEach(WindowSignIns::end);
         running.clear();
         heard.clear();
@@ -72,7 +68,7 @@ final class SignInWindows {
 
     /** {@code window}'s sheet becomes the sign-in to {@code n} (the picker for null). */
     void show(String window, @Nullable Network n) {
-        views.states().of(window).showSheet(new WindowState.Sheet(WindowState.Sheet.Kind.SETTINGS, n, WindowBars.ADD_ACCOUNT));
+        views.states().of(window).showSheet(new WindowState.Sheet(WindowState.Sheet.Kind.SETTINGS, n, SignIns.PAGE));
     }
 
     /** {@code window}'s view changed. */
@@ -82,10 +78,11 @@ final class SignInWindows {
     }
 
     private static boolean adding(WindowState.Sheet s) {
-        return s.kind() == WindowState.Sheet.Kind.SETTINGS && WindowBars.ADD_ACCOUNT.equals(s.page());
+        return s.kind() == WindowState.Sheet.Kind.SETTINGS && SignIns.PAGE.equals(s.page());
     }
 
-    private void placed(String window, WindowState.Place place) {
+    /** {@code window} moved to {@code place}: on the sign-in's page it runs, off it it ends. */
+    void placed(String window, WindowState.Place place) {
         if (adding(place.sheet())) {
             running.computeIfAbsent(window, w -> new WindowSignIns(w, this)).enter(place.sheet().network());
         } else {
@@ -102,27 +99,6 @@ final class SignInWindows {
         if (!adding(place.sheet())) return null;
         placed(window, place);
         return running.get(window);
-    }
-
-    /**
-     * Hears the places for these sign-ins without holding them: the places are every session's, and a session's views
-     * never live longer than the session ({@link WindowViews}). Once they are gone it stops listening.
-     */
-    private static final class Following implements BiConsumer<String, WindowState.Place> {
-        private final java.lang.ref.WeakReference<SignInWindows> of;
-        private final WindowStates states;
-
-        Following(SignInWindows of, WindowStates states) {
-            this.of = new java.lang.ref.WeakReference<>(of);
-            this.states = states;
-        }
-
-        @Override
-        public void accept(String window, WindowState.Place place) {
-            SignInWindows all = of.get();
-            if (all == null) states.removePlaceListener(this);
-            else all.placed(window, place);
-        }
     }
 
     /** One window's calls. */

@@ -4,7 +4,7 @@
 
 - A key that holds a secret, a path of this computer, or anything that is run (a command, an engine that runs one) stays on this machine: from the cloud, whoever can write there would choose it for every computer (`SettingsSplitTest`).
 - `cloud.vault.*` (the vault's id, key, private key, pins, markers) are machine-only: never in the synced settings, never in the vault (`Settings.staysOnThisMachine`). `Settings.VAULT_SECRETS` (+ `gif.<id>.key`, `Settings.vaultSecret`) are the opposite case: personal secrets (Telegram's id and hash, the cloud apps' keys, each GIF service's key) that stay out of the plain cloud but travel inside the vault, merged by `Settings.vaultSecrets`/`adoptVaultSecrets`; a new secret of the person's goes in that list, anything of this computer (a path, a session, a command) never does (`cloud/CLAUDE.md`).
-- The settings window and a new key's proof that it applies live: `ui/settings/CLAUDE.md`.
+- The settings window: `ui/settings/CLAUDE.md`; its pages are the core's (`service/pages/CLAUDE.md`). A new key's proof that it applies live in every window is in `service/WindowLookTest` for the look's keys and `ui/SyncedSettingsUiTest` for the cloud.
 
 ## Lessons
 - A settings file that couldn't be read at start (a lock by antivirus or OneDrive on Windows) was taken as empty, and the first `set()` wrote that over the session and every setting. `Settings.save` never writes a file that failed to load: it reads it again first and keeps both, or leaves it alone (`SettingsSplitTest.aFileThatCouldntBeReadIsNeverWrittenOver`).

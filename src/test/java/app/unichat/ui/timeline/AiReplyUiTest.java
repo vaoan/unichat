@@ -54,7 +54,7 @@ class AiReplyUiTest {
     void open() throws Exception {
         svc = new MockChatService();
         FxWait.onFx(() -> {
-            AiReplyButton.SHOWN.set(true);
+            AiButtons.show(true);
             composer = new Composer(svc, errors::add);
             composer.setChat(CHAT);
             stage = new Stage();
@@ -73,7 +73,7 @@ class AiReplyUiTest {
         was = null;
         FxWait.onFx(() -> {
             stage.close();
-            AiReplyButton.SHOWN.set(false);
+            AiButtons.show(false);
         });
     }
 
@@ -209,7 +209,7 @@ class AiReplyUiTest {
     void theEmptyBoxSaysWhatTheMarksDoWhileTheAiIsOn() throws Exception {
         String on = fx(() -> ((TextArea) composer.lookup(".text-area")).getPromptText());
         assertTrue(on.contains("[+]") && on.contains("[-]"), on);
-        FxWait.onFx(() -> AiReplyButton.SHOWN.set(false));
+        FxWait.onFx(() -> AiButtons.show(false));
         assertEquals("Escribe un mensaje", fx(() -> ((TextArea) composer.lookup(".text-area")).getPromptText()));
     }
 
@@ -560,7 +560,7 @@ class AiReplyUiTest {
     @Test
     void itsHiddenUnlessTurnedOn() throws Exception {
         assertTrue(fx(() -> button().isVisible()));
-        FxWait.onFx(() -> AiReplyButton.SHOWN.set(false));
+        FxWait.onFx(() -> AiButtons.show(false));
         assertFalse(fx(() -> button().isVisible()));
     }
 

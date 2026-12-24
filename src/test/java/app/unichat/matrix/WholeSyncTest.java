@@ -3,7 +3,6 @@ package app.unichat.matrix;
 import app.unichat.Present;
 import app.unichat.service.Changes;
 import app.unichat.support.PathParts;
-import app.unichat.support.SafeFile;
 import com.sun.net.httpserver.HttpServer;
 import org.jspecify.annotations.Nullable;
 import org.junit.jupiter.api.AfterEach;
@@ -35,14 +34,13 @@ class WholeSyncTest {
     private @Nullable MatrixChatService svc;
     private final Changes changes = new Changes();
     /**
-     * Each /sync asked: its {@code since} ("" for a whole one) and whether a download, or half of one, was on disk then:
-     * looked at as it's asked, since once answered the client writes the new download through that same half.
+     * Each /sync asked: its {@code since} ("" for a whole one) and whether a download, or half of one, was on disk then
+     * (seen as it's asked: once answered, the download's own half is being written).
      */
     private final BlockingQueue<String> syncs = new LinkedBlockingQueue<>();
     private final CountDownLatch testOver = new CountDownLatch(1);
 
     private HttpServer fakeHomeserver(byte[] whole, Path download) throws IOException {
-        Path half = SafeFile.at(download).part();
         HttpServer made = HttpServer.create(new InetSocketAddress(InetAddress.getLoopbackAddress(), 0), 0);
         server = made;
         made.createContext("/", ex -> {
@@ -52,7 +50,7 @@ class WholeSyncTest {
                 String q = ex.getRequestURI().getQuery();
                 boolean since = q != null && q.contains("since=");
                 syncs.add((since ? q.replaceAll(".*since=([^&]*).*", "$1") : "") + " download=" + Files.exists(download)
-                        + " half=" + Files.exists(half));
+                        + " half=" + Files.exists(download.resolveSibling(PathParts.name(download) + ".tmp")));
                 if (since) {
                     try {
                         testOver.await(); // seen what it asked for: nothing more to answer
@@ -96,7 +94,8 @@ class WholeSyncTest {
         Files.deleteIfExists(snapshot);
         // A run cut short left its download, or half of one, with a bot chat's messages in it.
         Files.writeString(download, "{\"next_batch\":\"old\",\"x\":\"" + SyncFixture.SECRET + "\"}");
-        Files.writeString(SafeFile.at(download).part(), "{\"x\":\"" + SyncFixture.SECRET);
+        Path half = Files.writeString(download.resolveSibling(PathParts.name(download) + ".tmp"), "{\"x\":\"" + SyncFixture.SECRET);
+        assertTrue(Files.exists(half), "a half left by a run cut short");
         HttpServer homeserver = fakeHomeserver(SyncFixture.small().json().getBytes(StandardCharsets.UTF_8), download);
         MatrixChatService service = new MatrixChatService("http://127.0.0.1:" + homeserver.getAddress().getPort(), SyncFixture.ME, "token-whole");
         svc = service;

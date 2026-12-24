@@ -15,6 +15,9 @@ import java.util.Map;
  * label, a refusal never repeats a value.
  */
 public interface SignIns {
+    /** The settings page a sign-in lives on: a window's sheet {@code (SETTINGS, network, PAGE)} is its sign-in. */
+    String PAGE = "addAccount";
+
     /** Which screen a window draws. */
     enum Screen { NONE, PICKER, TELEGRAM_KEYS, WORKING, FLOWS, STEP, COOKIES, DISCORD, BOT_CHAT, DONE, FAILED }
 

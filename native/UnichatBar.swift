@@ -6,6 +6,8 @@
 //   menu <n>              followed by n lines, each "item <tag> <enabled 0|1> <checked -1|0|1> <label>" or "sep"
 //   open                  opens the menu as a right click would, or closes it if it is open (for tests)
 //   press                 acts as a left click (for tests)
+//   front <0|1>           brings Unichat's window to the front (bringUnichatForward): 0 its windows are programs of
+//                         their own (Unichat is the core), 1 the window is in Unichat's own program
 //   leftmenu <0|1>        1: a left click opens the menu too (the window is open and focused); 0: it brings the window ("show")
 //   notify <chat id> <sound 0|1> <title> <body>   a system notification (Notification Center, Do Not Disturb…)
 //   clear <chat id>       removes that chat's notifications (it was read)
@@ -33,16 +35,23 @@ func emit(_ line: String) {
 }
 
 /**
- * Brings Unichat (this helper's parent, the Java process) to the front after a click on a notification or the icon.
- * Since macOS 14 an app can't bring itself forward and only the active app can yield its turn, and a click on the icon
- * doesn't make this helper active: the window opened its chat behind the app in use. LaunchServices can:
- * `openApplication` on Unichat's own running bundle activates it (and yields for us), no new copy. Says how it went.
+ * Brings Unichat's window to the front, when Unichat asks ("front"): after a click on the icon, a notification or the
+ * shortcut, or Unichat opened again. Since macOS 14 an app can't bring itself forward: only the active app can hand its
+ * turn to another (`yieldActivation`), and a click on the icon doesn't make this helper active. LaunchServices can make
+ * an app active, but Unichat is two programs of one bundle (the core, this helper's parent, which has no window, and the
+ * window's): opening Unichat's bundle activated the core and left the window behind. So LaunchServices opens this
+ * helper's own bundle (no new copy: it makes this one active), and the helper, now active, hands its turn to the window:
+ * to each program of Unichat's bundle besides the core (`windowHere` 0), or to the parent itself when the window is in it
+ * (one program, `windowHere` 1), and to whichever of Unichat's starts next (a window on its way activates itself when it
+ * shows). Then it says which app is in front ("bring forward: …"), the proof a real click needs.
  */
-func bringUnichatForward() {
-    guard let unichat = NSRunningApplication(processIdentifier: getppid()) else { return }
-    if #available(macOS 14.0, *) { NSApp.yieldActivation(to: unichat) } // when this helper is the active one, it helps
-    guard let url = unichat.bundleURL, url.pathExtension == "app" else {
-        unichat.activate(options: []) // run from sources: a plain java, no bundle to open
+func bringUnichatForward(windowHere: Bool) {
+    guard let parent = NSRunningApplication(processIdentifier: getppid()) else { return }
+    let bundle = windowHere ? nil : unichatBundle(parent)
+    let windows = windowHere ? [parent] : unichatWindows(of: bundle, besides: parent)
+    let me = Bundle.main.bundleURL
+    guard me.pathExtension == "app" else { // a bare helper: nothing for LaunchServices to open, the turn is handed if it's ours
+        handTurn(to: windows, bundle: bundle, parent: parent, opened: "no bundle")
         return
     }
     let config = NSWorkspace.OpenConfiguration()
@@ -50,8 +59,54 @@ func bringUnichatForward() {
     config.createsNewApplicationInstance = false
     config.addsToRecentItems = false
     config.promptsUserIfNeeded = false
-    NSWorkspace.shared.openApplication(at: url, configuration: config) { app, error in
-        emit("log\tbring forward: \(error.map { "\($0.localizedDescription)" } ?? "ok"), active \(app?.isActive ?? false)")
+    NSWorkspace.shared.openApplication(at: me, configuration: config) { _, error in
+        DispatchQueue.main.async {
+            handTurn(to: windows, bundle: bundle, parent: parent,
+                     opened: error.map { "helper not activated (\($0.localizedDescription))" } ?? "helper activated")
+        }
+    }
+}
+
+/**
+ * Unichat's bundle id, when the core runs from Unichat.app; nil from sources: a plain `java` carries the JDK's own id
+ * (net.java.openjdk.java), and every Java program on screen would be handed the turn.
+ */
+func unichatBundle(_ core: NSRunningApplication) -> String? {
+    core.bundleURL?.pathExtension == "app" ? core.bundleIdentifier : nil // lesson-ok: helper-activates-the-core, only reads whether the core runs from Unichat.app; opens nothing
+}
+
+/** The programs of Unichat's bundle (`bundle`) other than the core (this helper's parent): its windows. */
+func unichatWindows(of bundle: String?, besides core: NSRunningApplication) -> [NSRunningApplication] {
+    guard let bundle else { return [] }
+    return NSRunningApplication.runningApplications(withBundleIdentifier: bundle).filter { $0.processIdentifier != core.processIdentifier }
+}
+
+/**
+ * This helper, active, hands its turn to `windows` and asks for each (the yield first, then the request: the order
+ * macOS 14 wants), and to any program of `bundle` that asks later (a window still starting). macOS 13 has no turns: the
+ * old request still works there. Logs, half a second later, which app came to the front.
+ */
+func handTurn(to windows: [NSRunningApplication], bundle: String?, parent: NSRunningApplication, opened: String) {
+    let helperActive = NSRunningApplication.current.isActive
+    var asked: [String] = []
+    if #available(macOS 14.0, *) {
+        if let bundle { NSApp.yieldActivation(toApplicationWithBundleIdentifier: bundle) }
+        for w in windows {
+            NSApp.yieldActivation(to: w)
+            asked.append("\(w.processIdentifier) \(w.activate(from: NSRunningApplication.current, options: []) ? "allowed" : "refused")")
+        }
+    } else {
+        for w in windows { asked.append("\(w.processIdentifier) \(w.activate(options: [.activateIgnoringOtherApps]) ? "allowed" : "refused")") }
+    }
+    let windowPids = Set(windows.map { $0.processIdentifier })
+    DispatchQueue.main.asyncAfter(deadline: .now() + 0.5) {
+        let front = NSWorkspace.shared.frontmostApplication
+        let pid = front?.processIdentifier ?? 0
+        let who = windowPids.contains(pid) ? "Unichat's window"
+            : pid == parent.processIdentifier ? "Unichat's core, not its window"
+            : pid == NSRunningApplication.current.processIdentifier ? "this helper"
+            : "another app (\(front?.localizedName ?? "none"))"
+        emit("log\tbring forward: \(opened), helper active \(helperActive), windows asked [\(asked.joined(separator: ", "))], in front now \(pid): \(who)")
     }
 }
 
@@ -112,8 +167,7 @@ final class Notes: NSObject, UNUserNotificationCenterDelegate {
     func userNotificationCenter(_ center: UNUserNotificationCenter, didReceive response: UNNotificationResponse,
                                 withCompletionHandler done: @escaping () -> Void) {
         if let chat = response.notification.request.content.userInfo["chat"] as? String {
-            emit("open\t\(chat)")
-            bringUnichatForward()
+            emit("open\t\(chat)") // Unichat opens the chat and asks for "front"
         }
         done()
     }
@@ -332,8 +386,7 @@ final class Bar: NSObject, NSMenuDelegate {
         if leftOpensMenu || event?.type == .rightMouseUp || event?.modifierFlags.contains(.control) == true {
             showMenu()
         } else {
-            emit("show")
-            bringUnichatForward()
+            emit("show") // Unichat brings its window and asks for "front"
         }
     }
 
@@ -349,6 +402,8 @@ final class Bar: NSObject, NSMenuDelegate {
             if isOpen { menu.cancelTracking() } else { showMenu() }
         case "press":
             item.button?.performClick(nil)
+        case "front":
+            bringUnichatForward(windowHere: parts.count > 1 && parts[1] == "1")
         case "leftmenu":
             leftOpensMenu = parts.count > 1 && parts[1] == "1"
         case "count":

@@ -111,7 +111,7 @@ public final class Transcripts implements Transcription {
                 Files.createDirectories(dir);
                 Files.writeString(file(mediaUrl), text, StandardCharsets.UTF_8);
                 set(mediaUrl, new Transcript.Done(text));
-            } catch (Exception e) {
+            } catch (Exception | Error e) { // an Error too (a native library's LinkageError): else the note stayed "working" for good
                 set(mediaUrl, new Transcript.Failed(Errors.message(e)));
             }
         });

@@ -452,8 +452,7 @@ class FoldersUiTest {
         svc.setInFolder(work, Present.of(svc.chat(SERVER)), true);
         svc.setInFolder(work, Present.of(svc.chat(FAMILIA)), true);
 
-        List<String> inbox = menuKeyOn(inboxListNow(), SERVER);
-        assertTrue(inbox.contains("Carpetas"), "the inbox, on a server: never opens in the thread " + inbox);
+        assertTrue(menuKeyOn(inboxListNow(), SERVER).contains("Carpetas"), "the inbox, on a server: never opens in the thread");
 
         fire(railButton("Carpetas"));
         clickCell(".folder-list", "Trabajo");
@@ -590,10 +589,11 @@ class FoldersUiTest {
         return fx(this::inboxList);
     }
 
-    /** Selects {@code chatId} and presses the menu key: what the menu that opens offers. */
+    /**
+     * Selects {@code chatId} and presses the menu key, in one turn of the FX thread: a redraw the core sends (over the
+     * wire, a moment later) would otherwise land between the two and clear a selection made with the focus elsewhere.
+     */
     private List<String> menuKeyOn(ListView<Chat> list, String chatId) throws InterruptedException {
-        // Selected and pressed in one turn of the FX thread: over the wire, a list the core's news redraws in between
-        // would lose the selection, and the key would open nothing.
         return fx(() -> {
             int row = -1;
             for (int i = 0; i < list.getItems().size(); i++) if (list.getItems().get(i).id().equals(chatId)) row = i;
@@ -603,12 +603,11 @@ class FoldersUiTest {
         });
     }
 
-    /** The keyboard's context menu event lands on the focused list, not on a row. */
     private List<String> menuKey(Node target) throws InterruptedException {
         return fx(() -> menuKeyNow(target));
     }
 
-    /** {@link #menuKey}, on the FX thread already: the texts of the menus it opened (closed again). */
+    /** The keyboard's context menu event lands on the focused list, not on a row. FX thread. */
     private static List<String> menuKeyNow(Node target) {
         Event.fireEvent(target, new ContextMenuEvent(ContextMenuEvent.CONTEXT_MENU_REQUESTED, 0, 0, 0, 0, true, null));
         List<ContextMenu> open = Window.getWindows().stream().filter(w -> w instanceof ContextMenu && w.isShowing())

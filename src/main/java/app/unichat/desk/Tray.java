@@ -131,9 +131,71 @@ public final class Tray implements SystemNotices {
         }
     }
 
+    /**
+     * The tray of one program, the window's own ({@code -Dunichat.oneProgram}, snapshots): a click on the icon, a notice
+     * or the shortcut brings the window here ({@code bring}, a notice's target or "" for where it was; any thread) and has
+     * this very program brought to the front.
+     */
+    public static Tray withTheWindowHere(Consumer<String> bring, Runnable onQuit) {
+        java.util.concurrent.atomic.AtomicReference<@Nullable Tray> made = new java.util.concurrent.atomic.AtomicReference<>();
+        Consumer<String> here = target -> {
+            Tray t = made.get();
+            if (t != null) t.bringHere(target);
+        };
+        Tray t = new Tray(() -> here.accept(""), here, onQuit);
+        t.windowHere = bring;
+        made.set(t);
+        return t;
+    }
+
+    /** One program's window ({@link #withTheWindowHere}); null when the windows are programs of their own. */
+    private volatile @Nullable Consumer<String> windowHere;
+
+    /**
+     * One program: the window here comes ({@code target}: a notice's, or "" for where it was), and this program is brought
+     * to the front (Unichat opened again, as the tray's clicks do). Nothing for a core's tray. Any thread.
+     */
+    public void bringHere(String target) {
+        Consumer<String> here = windowHere;
+        if (here == null) return;
+        bringForward(true);
+        here.accept(target);
+    }
+
+    /**
+     * The core brings its window, a program of its own, to the front: on macOS the menu-bar helper hands it the turn; with
+     * no helper there's nothing to do (elsewhere the window comes by itself). Any thread.
+     */
+    public void bringWindowForward() {
+        bringForward(false);
+    }
+
+    /**
+     * Asked before the helper is there (the core opening its window as it starts, while the tray is still being built):
+     * kept, and asked of the helper once it is; null when nothing waits. True: the window is in this program.
+     */
+    private final java.util.concurrent.atomic.AtomicReference<@Nullable Boolean> frontWaiting = new java.util.concurrent.atomic.AtomicReference<>();
+
+    private void bringForward(boolean here) {
+        NativeBar b = bar;
+        if (b != null) {
+            b.bringForward(here);
+            return;
+        }
+        frontWaiting.set(here);
+        if (bar != null) askWaiting(); // the helper came in between: it may have looked before this was kept
+    }
+
+    private void askWaiting() {
+        NativeBar b = bar;
+        Boolean here = frontWaiting.getAndSet(null);
+        if (b != null && here != null) b.bringForward(here);
+    }
+
     /** {@code b} as this tray's menu-bar helper (tests: a script standing in for it, the tray headless). */
     void useBar(NativeBar b) {
         bar = b;
+        askWaiting();
     }
 
     /** The tray and menu-bar menu in the current language and state. Any thread. */
@@ -198,7 +260,7 @@ public final class Tray implements SystemNotices {
             if (awtIcon == null && !disposed) addAwtTray(); // the helper died: keep a tray icon
         }), onOpen, onShow);
         if (b == null) return false;
-        bar = b;
+        useBar(b); // and what was asked before it was there
         b.setGlobalShortcut(Core.preferences().globalShortcut());
         b.setLeftClickMenu(leftClickOpensMenu());
         EventQueue.invokeLater(() -> {
