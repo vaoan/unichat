@@ -93,6 +93,7 @@ class TypingDotsUiTest {
             v.openChatId("!family:demo");
             return v;
         });
+        FxWait.settled(); // the core opens the chat, then the window draws it
         Chat chat = Present.of(svc.chat("!family:demo"));
         FxWait.onFx(() -> {
             chat.setTyping(Set.of("Laura"));

@@ -207,6 +207,7 @@ class StickerSuggestionsUiTest {
         going.obtrudeValue(null);
         press(offered().getFirst());
         FxWait.onFx(() -> view.openChatId(other));
+        FxWait.settled(); // the other chat drawn before writing in it
         type("nos vemos a las 5");
         FxWait.until("the second sent", () -> stickersSent().size() == 2);
         FxWait.settled();
@@ -221,8 +222,10 @@ class StickerSuggestionsUiTest {
                     .readTree("{\"id\":\"gm\",\"file\":{\"m.image\":{\"mime_types\":{\"image/*\":2}}}}")));
             view.openChatId(refusing);
         });
+        FxWait.settled();
         type("😂");
         FxWait.onFx(() -> view.openChatId(chat));
+        FxWait.settled();
         type("😂");
         FxWait.until("offered here", () -> offered().size() == 1 && FxWait.fx(() -> offered().getFirst().getAccessibleText()).endsWith(", enviar"));
         FxWait.onFx(() -> view.openChatId(refusing));  // its draft is the same "😂": the text doesn't change

@@ -1,6 +1,7 @@
 package app.unichat.web;
 
 import app.unichat.CoreAlone;
+import app.unichat.api.WindowState;
 import app.unichat.model.Chat;
 import app.unichat.service.MockChatService;
 import app.unichat.service.WindowStates;
@@ -25,6 +26,7 @@ import static app.unichat.web.WebSteps.quoted;
 import static app.unichat.web.WebSteps.ready;
 import static app.unichat.web.WebSteps.settled;
 import static app.unichat.web.WebSteps.until;
+import static app.unichat.web.WebSteps.windowId;
 
 /**
  * The web window on a core alone, in a Chrome of the test's own: it shows what the core gives it and tells the core
@@ -62,6 +64,32 @@ class WebShellUiTest {
         }
     }
 
+    /** A notice's click opens its chat as the core opens one from outside the list: a server's channel inside its server. */
+    @Test
+    void aNoticesClickOpensAChannelInsideItsServer() throws Exception {
+        app.unichat.service.ScriptedChatService scripted = new app.unichat.service.ScriptedChatService();
+        String channel = "!srv-memes:demo";
+        try (CoreAlone core = CoreAlone.start(scripted); HeadlessChrome chrome = HeadlessChrome.start(); WebPage p = chrome.page()) {
+            ready(p, core);
+            p.waitFor("document.getElementById('allow-notices') !== null");
+            p.grant("notifications");
+            p.waitFor("document.documentElement.dataset.notices === 'granted' && document.getElementById('allow-notices') === null");
+            // The notices the page builds, kept so the test can click one as the person would.
+            p.eval("window.shown = []; window.Notification = class { constructor(title, o) { this.tag = o.tag; window.shown.push(this); }"
+                    + " close() {} }; 0");
+            p.eval("window.dispatchEvent(new Event('focus')); 0");
+            settled(p);
+            scripted.receive(channel, "hola");
+            p.waitFor("window.shown.some(n => n.tag === " + quoted(channel) + ")");
+            p.eval("window.shown.find(n => n.tag === " + quoted(channel) + ").onclick(); 0");
+            p.waitFor("document.getElementById('chat-title').textContent === '#memes'");
+            settled(p);
+            WindowState.Place place = WindowStates.shared().of(windowId(p)).place();
+            assertEquals(channel, place.chatId());
+            assertEquals("!server:demo", place.spaceId(), "inside its server, so it's clear where it came from");
+        }
+    }
+
     /** The page's title carries the unread count as the core says it, and follows it. */
     @Test
     void theTitleCarriesTheCoresCount() throws Exception {
@@ -81,7 +109,7 @@ class WebShellUiTest {
     void itListsTheCoresChats() throws Exception {
         try (CoreAlone core = CoreAlone.start(svc); HeadlessChrome chrome = HeadlessChrome.start(); WebPage p = chrome.page()) {
             ready(p, core);
-            List<String> rows = app.unichat.service.WindowViews.of(svc).list(WebSteps.windowId(p)).view().rows().stream()
+            List<String> rows = app.unichat.service.WindowViews.of(svc).list(windowId(p)).view().rows().stream()
                     .map(app.unichat.api.ChatList.Row::id).toList();
             p.waitFor("JSON.stringify([...document.querySelectorAll('.rows .row')].map(r => r.dataset.id)) === "
                     + quoted(HeadlessChrome.JSON.writeValueAsString(rows)));
@@ -158,9 +186,9 @@ class WebShellUiTest {
               } finally { w.now--; }
             };""";
 
-    /** Chats of {@code s} that count as unread when a message arrives, and are read now. */
+    /** Chats of {@code s} that count as unread when a message arrives, and are read now: rows of the inbox of their own. */
     private static List<Chat> readChats(app.unichat.service.ScriptedChatService s) {
-        return s.chats().stream().filter(c -> !c.archived() && !c.muted() && !c.space() && !c.bridgeBot() && !c.lowPriority()
+        return WebSteps.inboxChats(s).stream().filter(c -> !c.muted() && !c.bridgeBot() && !c.lowPriority()
                 && !c.isUnread()).toList();
     }
 
@@ -175,10 +203,14 @@ class WebShellUiTest {
         p.waitFor("document.title === " + quoted(WindowStates.title(app.unichat.service.UnreadCount.of(s.chats()))));
     }
 
-    /** The list as the page shows it now has {@code c}'s unread count as the core has it. */
+    /**
+     * The list comes to show {@code c}'s unread count as the core has it: the row is the core's drawing, redrawn a moment
+     * after the change (`service/ListChanges`), so it's waited for, not read at once.
+     */
     private static void showsNewest(WebPage p, app.unichat.service.ScriptedChatService s, Chat c) throws java.io.IOException, InterruptedException {
         Chat newest = java.util.Objects.requireNonNull(s.chat(c.id()));
-        assertEquals(String.valueOf(newest.unreadCount()), p.text(".chats .chat[data-id=" + quoted(c.id()) + "] .unread"), "the newest list");
+        p.waitFor("document.querySelector(" + quoted(".rows .row[data-id=" + quoted(c.id()) + "] .badge") + ")?.textContent === "
+                + quoted(String.valueOf(newest.unreadCount())));
     }
 
     /**
@@ -261,13 +293,13 @@ class WebShellUiTest {
         try (CoreAlone core = CoreAlone.start(scripted); HeadlessChrome chrome = HeadlessChrome.start(); WebPage p = chrome.page()) {
             p.beforeEachLoad(WATCHED);
             ready(p, core);
-            p.click(".chats .chat[data-id=" + quoted(left.id()) + "]");
+            p.click(".rows .row[data-id=" + quoted(left.id()) + "]");
             p.waitFor("document.getElementById('chat-title').textContent === " + quoted(left.title()));
             settled(p);
             var _ = p.eval("window.timeline.holding = true");
             scripted.receive(left.id(), "solo en la que se deja"); // its messages are asked for again, and held
             p.waitFor("window.timeline.held.length === 1");
-            p.click(".chats .chat[data-id=" + quoted(opened.id()) + "]");
+            p.click(".rows .row[data-id=" + quoted(opened.id()) + "]");
             p.waitFor("window.timeline.held.length === 2"); // the chat opened's own, held too
             var _ = p.eval("window.timeline.release(true)"); // the one left comes back last
             settled(p);
@@ -285,9 +317,9 @@ class WebShellUiTest {
             ready(p, core);
             settled(p);
             var _ = p.eval("window.timeline.holding = true");
-            p.click(".chats .chat[data-id=" + quoted(read.get(0).id()) + "]");
+            p.click(".rows .row[data-id=" + quoted(read.get(0).id()) + "]");
             p.waitFor("window.timeline.held.length === 1");
-            p.click(".chats .chat[data-id=" + quoted(read.get(1).id()) + "]");
+            p.click(".rows .row[data-id=" + quoted(read.get(1).id()) + "]");
             p.waitFor("window.timeline.held.length === 2");
             var _ = p.eval("window.timeline.release(true)"); // the first comes back last
             settled(p);

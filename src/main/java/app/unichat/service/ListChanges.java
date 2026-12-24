@@ -13,7 +13,9 @@ import java.util.function.BiConsumer;
 /**
  * Tells every window listening that its chat list changed: the session's chats or accounts (many changes in a row once
  * per {@link #GAP_MS}: a busy account changes chats many times a second) and the servers' offers and names, at once
- * when the window itself moved. It follows the session and the places only while a window listens.
+ * when the window itself moved. It follows the session and the places only while a window listens, and so do the
+ * {@link WindowFollower}s it tells of each window that starts or stops listening: the windows listening are the
+ * session's windows.
  */
 final class ListChanges {
     /** Changes of the session closer than this are told once. */
@@ -23,6 +25,7 @@ final class ListChanges {
     private final ChatService svc;
     private final WindowStates states;
     private final Later later;
+    private final List<WindowFollower> followers;
     private boolean following;
     /** The coalesced tell on its way, if any. */
     private @Nullable Runnable waiting;
@@ -40,16 +43,17 @@ final class ListChanges {
         if (l != null) l.run();
     };
 
-    ListChanges(ChatService svc, WindowStates states, Later later) {
+    ListChanges(ChatService svc, WindowStates states, Later later, List<WindowFollower> followers) {
         this.svc = svc;
         this.states = states;
         this.later = later;
+        this.followers = List.copyOf(followers);
     }
 
     /** {@code window} hears each change with {@code l} from now, or nothing more with null. */
     synchronized void listen(String window, @Nullable Runnable l) {
-        if (l == null) listening.remove(window);
-        else listening.put(window, l);
+        boolean was = l == null ? listening.remove(window) != null : listening.put(window, l) != null;
+        if (was != (l != null)) for (WindowFollower f : followers) f.listening(window, l != null);
         if (listening.isEmpty()) unfollow();
         else if (!following) {
             following = true;
@@ -62,6 +66,7 @@ final class ListChanges {
     synchronized void stop() {
         listening.clear();
         unfollow();
+        followers.forEach(WindowFollower::stop);
     }
 
     /** Something every list shows changed: told within {@link #GAP_MS}, once however many come meanwhile. */

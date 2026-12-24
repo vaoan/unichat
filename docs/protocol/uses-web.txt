@@ -12,6 +12,7 @@ chat.sendText
 chatList.choose
 chatList.onChanged
 chatList.open
+chatList.openChat
 chatList.view
 session.logout
 texts.language
@@ -31,7 +32,6 @@ window.onNotice
 window.onPlace
 window.onTitle
 window.open
-window.openFolder
 window.openSpace
 window.place
 window.search

@@ -67,6 +67,7 @@ public final class WindowStates {
     /** The core's own parts that follow every window's place and focus (what's awake, what's read). */
     private final List<BiConsumer<String, Place>> placeListeners = new CopyOnWriteArrayList<>();
     private final List<BiConsumer<String, Boolean>> focusListeners = new CopyOnWriteArrayList<>();
+    private final List<Consumer<String>> goneListeners = new CopyOnWriteArrayList<>();
     /** The unread count as told last; -1 before the first. */
     private int count = -1;
     private final BackgroundWriter writer;
@@ -137,7 +138,12 @@ public final class WindowStates {
     public synchronized boolean canNotify(String window) { return notifies.getOrDefault(window, false); }
 
     /** {@code window} went (its events ended): its place stays for when it's back, nobody hears it meanwhile. */
-    public synchronized void gone(String window) {
+    public void gone(String window) {
+        forget(window);
+        for (Consumer<String> l : goneListeners) l.accept(window); // outside the lock: a listener asks what's present
+    }
+
+    private synchronized void forget(String window) {
         listeners.remove(window);
         notifies.remove(window);
         noticeListeners.remove(window);
@@ -170,6 +176,26 @@ public final class WindowStates {
     /** {@code l} hears each window taking or losing the focus, with the window's id; on the thread that told it. */
     public void addFocusListener(BiConsumer<String, Boolean> l) {
         focusListeners.add(l);
+    }
+
+    /** {@code l} hears no more focus. */
+    public void removeFocusListener(BiConsumer<String, Boolean> l) {
+        focusListeners.remove(l);
+    }
+
+    /** {@code l} hears each window that {@linkplain #gone went}, with its id, once it's no longer {@link #present}. */
+    public void addGoneListener(Consumer<String> l) {
+        goneListeners.add(l);
+    }
+
+    /** {@code l} hears no more windows going. */
+    public void removeGoneListener(Consumer<String> l) {
+        goneListeners.remove(l);
+    }
+
+    /** Whether {@code window} has the focus now. */
+    public synchronized boolean focused(String window) {
+        return focusedNow.contains(window);
     }
 
     /** Whether some window is there and shown (not said hidden), and whether one of them has the focus. */

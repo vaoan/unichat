@@ -13,6 +13,7 @@ import org.jspecify.annotations.Nullable;
 import java.lang.ref.WeakReference;
 import java.time.Clock;
 import java.time.ZoneId;
+import java.util.List;
 import java.util.Map;
 import java.util.WeakHashMap;
 import java.util.function.Supplier;
@@ -35,6 +36,8 @@ public final class WindowViews {
     private final BarChanges changes;
     private final ListChanges listChanges;
     private final SpaceOffers offers;
+    private final ChatOpening opening;
+    private final SpaceJoins joins;
     /** The session's cloud, or null for none: an empty inbox offers to recover from it. */
     private volatile @Nullable CloudSync cloud;
 
@@ -47,8 +50,11 @@ public final class WindowViews {
         this.updates = updates;
         this.toasts = new Toasts(svc::preferencesWarning);
         this.changes = new BarChanges(svc, disk, updates);
-        this.listChanges = new ListChanges(svc, states, later);
+        this.listChanges = new ListChanges(svc, states, later, List.of(new Reading(svc, states), new ArchiveOpen(svc, states, later),
+                new OpenChatGone(svc, states)));
         this.offers = new SpaceOffers(svc, later, toasts, listChanges::soon);
+        this.opening = new ChatOpening(this);
+        this.joins = new SpaceJoins(this);
     }
 
     /** {@code svc}'s, made the first time it's asked: every window's place in {@link WindowStates#shared}, the real clock in this computer's zone. */
@@ -93,6 +99,7 @@ public final class WindowViews {
         svc.onSaveFailure(null);
         views.changes.stop();
         views.listChanges.stop();
+        views.opening.stop();
     }
 
     /** {@code window}'s roles: its place, its bars and its chat list. */
@@ -138,6 +145,10 @@ public final class WindowViews {
     ListChanges listChanges() { return listChanges; }
 
     SpaceOffers offers() { return offers; }
+
+    ChatOpening opening() { return opening; }
+
+    SpaceJoins joins() { return joins; }
 
     @Nullable CloudSync cloud() { return cloud; }
 }

@@ -15,6 +15,7 @@ import org.junit.jupiter.api.condition.EnabledIfSystemProperty;
 import java.util.concurrent.CountDownLatch;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertTrue;
 
 /**
  * A notification's click brings the window back and opens its chat (UnichatApp: show, then openChatId). The message box
@@ -181,7 +182,7 @@ class NotificationOpenUiTest {
             if ("!srv-memes:demo".equals(view.currentChatId())) return true;
             throw new AssertionError("open: " + view.currentChatId()); // what a failure says
         });
-        assertEquals("DISCORD channel of a server; opened", FxWait.fx(() -> view.openOutcome("!srv-memes:demo")));
+        assertTrue(FxWait.fx(() -> view.list().spaceOpen()), "inside its server, so it's clear where it came from");
     }
 
     /**
@@ -192,10 +193,7 @@ class NotificationOpenUiTest {
     void aNoticeAboutAMessageGoesToThatMessage() throws Exception {
         open();
         String older = FxWait.fx(() -> svc.messages("!mom:demo").get(0).id()); // far from the newest the chat opens at
-        FxWait.onFx(() -> {
-            view.openChatId("!mom:demo");
-            view.showMessage("!mom:demo", older);
-        });
+        FxWait.onFx(() -> view.openNotified(app.unichat.api.NotificationTarget.of("!mom:demo", older)));
         FxWait.settled();
         FxWait.until("the message is selected", () -> {
             var m = view.thread().selectedMessage();

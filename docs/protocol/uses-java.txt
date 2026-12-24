@@ -55,16 +55,13 @@ chat.chats
 chat.contactSupport
 chat.contacts
 chat.deleteMessage
-chat.demo
 chat.disconnectAccount
 chat.editMessage
 chat.folders
 chat.hasOlder
-chat.joinChat
 chat.leaveChat
 chat.linkMedia
 chat.linkPreview
-chat.loadAllChannels
 chat.loadOlder
 chat.markRead
 chat.media
@@ -97,6 +94,8 @@ chat.toggleReaction
 chatList.choose
 chatList.onChanged
 chatList.open
+chatList.openChat
+chatList.recentPictures
 chatList.view
 cloudAccounts.appKey
 cloudAccounts.connect
@@ -284,7 +283,6 @@ window.onCount
 window.onNotice
 window.onQuit
 window.onTitle
-window.open
 window.openFolder
 window.openSpace
 window.place

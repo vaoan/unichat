@@ -9,8 +9,6 @@ import app.unichat.ui.Icons;
 import app.unichat.ui.Nodes;
 import app.unichat.ui.TaskBar;
 import javafx.animation.PauseTransition;
-import javafx.beans.value.ChangeListener;
-import javafx.beans.value.ObservableValue;
 import javafx.scene.AccessibleRole;
 import javafx.util.Duration;
 import org.jspecify.annotations.Nullable;
@@ -19,10 +17,9 @@ import java.util.function.Consumer;
 import java.util.function.Supplier;
 
 /**
- * Tells the service when the archive is open and what's opened in it, and on top of the window while what rested
- * wakes (archived Discord servers and channels, {@link ArchiveWaking}): chats catching up, N of M; a server opened in
- * the archive receiving everything again; a catch-up that couldn't finish; then "Al día" for a few seconds. Hidden
- * otherwise. Reachable with Tab, and a screen reader says it all.
+ * On top of the window while what rested wakes (archived Discord servers and channels, {@link ArchiveWaking}): chats
+ * catching up, N of M; a server opened in the archive receiving everything again; a catch-up that couldn't finish; then
+ * "Al día" for a few seconds. Hidden otherwise. Reachable with Tab, and a screen reader says it all.
  */
 public final class RestBar extends TaskBar {
     /** How long "Al día" stays. */
@@ -31,10 +28,6 @@ public final class RestBar extends TaskBar {
     private final Supplier<@Nullable Waking> state;
     private final Consumer<Runnable> unlisten;
     private final Consumer<Runnable> later;
-    private final ObservableValue<Boolean> archiveOpen;
-    private final Consumer<String> tellOpened;
-    private final Consumer<String> tellShown;
-    private final ChangeListener<Boolean> onOpen;
     /** Changes come from the service's thread: one redraw per frame. */
     private final FxCoalescer redraw = new FxCoalescer(this::refresh);
     private final Runnable listener = redraw::request;
@@ -44,65 +37,35 @@ public final class RestBar extends TaskBar {
     private @Nullable Waking saying;
     private boolean disposed;
 
-    /** {@code archiveOpen}: the archive showing in the window; kept here, so a binding passed in lives as long as the bar. */
-    public RestBar(ArchiveWaking svc, ObservableValue<Boolean> archiveOpen) {
-        this(svc::waking, svc::addWakingListener, svc::removeWakingListener, svc::setArchiveOpen, svc::archivedChatOpened,
-                svc::setOpenChat, archiveOpen, RestBar::afterAMoment);
-    }
-
     /**
-     * For the window: the archive is open while Archivados shows in the list, and a server opened there is told. A hidden window doesn't leave it (unseen, the
-     * app is quiet already, and every show woke it all again).
+     * What wakes in the session: whether the archive is open, and what's opened in it, is the core's to tell
+     * ({@code service/ArchiveOpen}), from what every window shows.
      */
-    public static RestBar of(ArchiveWaking svc, ChatListPane list) {
-        ObservableValue<app.unichat.api.WindowState.Place> place = list.placeProperty();
-        RestBar bar = new RestBar(svc, javafx.beans.binding.Bindings.createBooleanBinding(
-                () -> place.getValue().view() == app.unichat.api.WindowState.View.ARCHIVED, place));
-        list.setOnSpaceOpened(bar::serverOpened);
-        return bar;
+    public RestBar(ArchiveWaking svc) {
+        this(svc::waking, svc::addWakingListener, svc::removeWakingListener, RestBar::afterAMoment);
     }
 
-    /** What it shows and tells, as functions; {@code later} runs a job once "Al día" has been seen long enough. */
-    RestBar(Supplier<@Nullable Waking> state, Consumer<Runnable> listen, Consumer<Runnable> unlisten, Consumer<Boolean> tellOpen,
-            Consumer<String> tellOpened, Consumer<String> tellShown, ObservableValue<Boolean> archiveOpen, Consumer<Runnable> later) {
+    /** What it shows, as functions; {@code later} runs a job once "Al día" has been seen long enough. */
+    RestBar(Supplier<@Nullable Waking> state, Consumer<Runnable> listen, Consumer<Runnable> unlisten, Consumer<Runnable> later) {
         super("rest-bar");
         this.state = state;
         this.unlisten = unlisten;
         this.later = later;
-        this.archiveOpen = archiveOpen;
-        this.tellOpened = tellOpened;
-        this.tellShown = tellShown;
         lead.getChildren().setAll(Icons.icon(Icons.ARCHIVE, 20));
         stage.setWrapText(true);
         what.setWrapText(true);
         setFocusTraversable(true);
         setAccessibleRole(AccessibleRole.TEXT);
-        onOpen = (o, was, open) -> tellOpen.accept(open);
-        archiveOpen.addListener(onOpen);
-        tellOpen.accept(archiveOpen.getValue());
         listen.accept(listener);
         Waking now = state.get();
         sawWaking = now != null && now.step() != Step.DONE;
         refresh();
     }
 
-    /** A chat shown in the window: it never rests; in the archive, an archived one brings its server back. */
-    public void chatOpened(app.unichat.model.Chat c) {
-        if (c == null) return;
-        tellShown.accept(c.id());
-        serverOpened(c);
-    }
-
-    /** A server or group whose channels are shown: in the archive, an archived one comes back at the bridge. */
-    void serverOpened(app.unichat.model.Chat c) {
-        if (c != null && c.archived() && Boolean.TRUE.equals(archiveOpen.getValue())) tellOpened.accept(c.id());
-    }
-
     /** The service outlives this bar (the window is rebuilt on a language change). */
     public void dispose() {
         disposed = true;
         unlisten.accept(listener);
-        archiveOpen.removeListener(onOpen);
     }
 
     private static void afterAMoment(Runnable job) {

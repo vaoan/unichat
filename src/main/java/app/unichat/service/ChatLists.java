@@ -72,7 +72,7 @@ final class ChatLists implements ChatList {
 
     /** A server's channels over the list: the ones you're in, newest first, then those to join. */
     private ChatListView channels(String title, Chat server, Place p, ChatFilter f, List<Chat> all, ChatRows.Context x) {
-        views.offers().ensureNames(server.id());
+        views.offers().opened(server.id());
         InboxRows.Rows in = InboxRows.channels(all, server.id(), f.accountId(), views.offers().names());
         List<Row> rows = in.rows().stream().map(c -> in.unjoined().contains(c.id()) ? ChatRows.unjoined(c, x) : ChatRows.chat(c, x)).toList();
         String back = I18n.t(p.view() == View.FOLDERS ? "chatList.backToFolder" : "chatList.backToInbox");
@@ -202,8 +202,26 @@ final class ChatLists implements ChatList {
 
     @Override
     public void open(String rowId) {
-        if (!rowId.startsWith(SpaceOffers.OFFER_PREFIX)) return;
-        views.offers().add(window, rowId.substring(SpaceOffers.OFFER_PREFIX.length()));
+        views.opening().open(window, rowId);
+    }
+
+    @Override
+    public void openChat(String chatId) {
+        views.opening().openChat(window, chatId);
+    }
+
+    /** How many of the most recent chats' pictures a window has ready. */
+    static final int PICTURES_READY = 150;
+
+    @Override
+    public List<String> recentPictures() {
+        List<String> out = new ArrayList<>();
+        for (Chat c : views.service().chats().stream().filter(c -> !c.bridgeBot() && c.avatarUrl() != null).sorted(ChatFilter.ORDER)
+                .limit(PICTURES_READY).toList()) {
+            String url = c.avatarUrl();
+            if (url != null) out.add(url);
+        }
+        return List.copyOf(out);
     }
 
     @Override

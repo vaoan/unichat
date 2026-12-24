@@ -44,9 +44,13 @@ final class SpaceOffers {
         return names;
     }
 
-    /** Asks {@code spaceId}'s hierarchy for its channels' names, once. */
-    void ensureNames(String spaceId) {
+    /**
+     * Server {@code spaceId} is open in a window: its channels are all asked for (Discord brings them as people write in
+     * them) and its hierarchy for the names of those you aren't in, once each.
+     */
+    void opened(String spaceId) {
         if (!namesAsked.add(spaceId)) return;
+        var _ = svc.loadAllChannels(spaceId).exceptionally(e -> null);
         var _ = svc.spaceNames(spaceId).thenAccept(m -> {
             names.putAll(m);
             if (!m.isEmpty()) changed.run();

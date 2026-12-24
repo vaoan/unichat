@@ -4,7 +4,6 @@ import app.unichat.service.ArchiveWaking.Step;
 import app.unichat.service.ArchiveWaking.Waking;
 import app.unichat.ui.FxWait;
 import javafx.application.Platform;
-import javafx.beans.property.SimpleBooleanProperty;
 import javafx.scene.Node;
 import javafx.scene.Scene;
 import javafx.scene.control.Labeled;
@@ -33,12 +32,8 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 class RestBarUiTest {
     private final AtomicReference<Waking> state = new AtomicReference<>();
     private final List<Runnable> listeners = new CopyOnWriteArrayList<>();
-    private final List<Boolean> told = new CopyOnWriteArrayList<>();
-    private final List<String> opened = new CopyOnWriteArrayList<>();
-    private final List<String> shown = new CopyOnWriteArrayList<>();
     /** The bar's "a few seconds" go by when the test says. */
     private final List<Runnable> later = new CopyOnWriteArrayList<>();
-    private final SimpleBooleanProperty archiveOpen = new SimpleBooleanProperty(false);
 
     private static void toolkit() throws InterruptedException {
         try {
@@ -57,7 +52,7 @@ class RestBarUiTest {
 
     private RestBar show(double px, boolean contrast) throws InterruptedException {
         return FxWait.fx(() -> {
-            RestBar b = new RestBar(state::get, listeners::add, listeners::remove, told::add, opened::add, shown::add, archiveOpen, later::add);
+            RestBar b = new RestBar(state::get, listeners::add, listeners::remove, later::add);
             VBox root = new VBox(b);
             root.getStyleClass().add("root");
             if (contrast) root.getStyleClass().add("contrast");
@@ -84,18 +79,14 @@ class RestBarUiTest {
         });
     }
 
+    /** Whether the archive is open, and what's opened there, is the core's (service/ArchiveOpenTest); the bar only shows. */
     @Test
-    void openingAndLeavingTheArchiveIsTold() throws Exception {
+    void aBarGoneStopsListening() throws Exception {
         toolkit();
         RestBar bar = show(13);
-        assertEquals(List.of(false), told, "where the window starts");
-        FxWait.onFx(() -> archiveOpen.set(true));
-        FxWait.onFx(() -> archiveOpen.set(false));
-        assertEquals(List.of(false, true, false), told);
+        assertEquals(1, listeners.size());
         close(bar);
-        FxWait.onFx(() -> archiveOpen.set(true));
-        assertEquals(3, told.size(), "a bar gone tells nothing");
-        assertTrue(listeners.isEmpty(), "and stops listening");
+        assertTrue(listeners.isEmpty());
     }
 
     @Test
@@ -136,27 +127,6 @@ class RestBarUiTest {
         set(new Waking(Step.RETRYING, 100, 3699));
         FxWait.until("the failure", () -> texts(bar).contains("No se pudo terminar de ponerse al día: se intentará de nuevo en breve"));
         assertTrue(FxWait.fx(() -> texts(bar).contains("100 de 3699")));
-        close(bar);
-    }
-
-    @Test
-    void anArchivedChatOpenedInTheArchiveIsTold() throws Exception {
-        toolkit();
-        RestBar bar = show(13);
-        app.unichat.model.Chat archived = new app.unichat.model.Chat("!c1:x");
-        archived.setArchived(true);
-        app.unichat.model.Chat inbox = new app.unichat.model.Chat("!n:x");
-        FxWait.onFx(() -> bar.chatOpened(archived));
-        assertTrue(opened.isEmpty(), "outside the archive: no server comes back");
-        assertEquals(List.of("!c1:x"), shown, "but the chat shown never rests, however it was opened");
-        FxWait.onFx(() -> {
-            archiveOpen.set(true);
-            bar.chatOpened(inbox);
-            bar.chatOpened(archived);
-            bar.serverOpened(archived);
-        });
-        assertEquals(List.of("!c1:x", "!c1:x"), opened, "only the archived one, in the archive, as a chat or a server");
-        assertEquals(List.of("!c1:x", "!n:x", "!c1:x"), shown, "a server's channels showing isn't a chat shown");
         close(bar);
     }
 

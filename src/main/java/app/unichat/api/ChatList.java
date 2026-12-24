@@ -71,8 +71,23 @@ public interface ChatList {
      */
     void choose(String choiceId);
 
-    /** The person clicked row {@code rowId}: a server to add is added, saying so in this window's toasts. */
+    /**
+     * The person opened row {@code rowId}: a chat opens (an archived one in the archive, unless a search or the folders
+     * show it where it is) and is read; a server shows its channels, all asked for once; a server to add is added and a
+     * channel to join joined, saying so in this window's toasts, the channel opened once the bridge has it (after 30 s it
+     * only says it joined); a folder shows its chats. An id that is none of them changes nothing.
+     */
     void open(String rowId);
+
+    /**
+     * Chat {@code chatId} opened from outside the list (a notice, the core bringing the window, a new chat's room): a
+     * channel inside its server, the list left as it is (no move to the archive). One the session doesn't have yet is
+     * said to be opening and opens when it arrives; after 20 s the window is told it's slow, and it never opens later.
+     */
+    void openChat(String chatId);
+
+    /** The pictures of the most recent chats (newest first, at most 150), for a window to have ready before they're shown. */
+    List<String> recentPictures();
 
     /** Hears that the list changed (ask {@link #view} again): at most once per 250 ms, and at once when the window moves; null stops. */
     void onChanged(@Nullable Runnable listener);

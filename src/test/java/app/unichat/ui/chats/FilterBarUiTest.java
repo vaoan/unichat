@@ -225,8 +225,7 @@ class FilterBarUiTest {
             Icons.SCALE.set(scale);
             // The core's roles under an id of this pane's own: its place and its list agree.
             app.unichat.api.WindowRoles roles = app.unichat.service.WindowSide.roles(svc, "test-" + java.util.UUID.randomUUID());
-            ChatListPane p = new ChatListPane(svc, new app.unichat.ui.KeptPlace(roles.place()), roles.list(), c -> { },
-                    new FolderDialogs(svc, n -> { }, () -> { }));
+            ChatListPane p = new ChatListPane(svc, new app.unichat.ui.KeptPlace(roles.place()), roles.list(), new FolderDialogs(svc, n -> { }, () -> { }));
             Scene scene = new Scene(p, width, 700);
             scene.getStylesheets().add(FilterBarUiTest.class.getResource("/app/unichat/css/app.css").toExternalForm());
             if (!look.isEmpty()) p.getStyleClass().add(look);

@@ -77,6 +77,7 @@ class SendQueueUiTest {
             view.openChatId(CHAT);
             return Present.of(find(view));
         });
+        FxWait.settled(); // the core opens the chat, then the window draws it
         thread.sendQueue().useWriter(() -> prompt -> {
             String text = prompt.substring(prompt.indexOf(">\n") + 2, prompt.indexOf("\n</"));
             try {
@@ -188,6 +189,7 @@ class SendQueueUiTest {
     void eachChatShowsItsOwnQueueAndAnotherChatsKeepsGoing() throws Exception {
         send("uno q sí");
         FxWait.onFx(() -> view.openChatId("!mom:demo"));
+        FxWait.settled();
         assertEquals(List.of(), rows(), "not this chat's");
         release("uno q sí");
         FxWait.until("it went while another chat was open", () -> svc.messages(CHAT).getLast().body().equals("uno que sí"));
@@ -284,6 +286,7 @@ class SendQueueUiTest {
             v.openChatId(CHAT); // as a language change rebuilds the window, on the same chat
             return v;
         });
+        FxWait.settled();
         try {
             assertTrue(FxWait.fx(() -> Present.of(find(second)).sendQueue() == thread.sendQueue()), "one per service: still controllable");
             FxWait.until("its row shows there too", () -> FxWait.fx(() -> Present.of(find(second)).lookupAll(".send-queue-text").stream()

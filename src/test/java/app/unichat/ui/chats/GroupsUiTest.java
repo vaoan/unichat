@@ -50,7 +50,13 @@ class GroupsUiTest {
     }
 
     private Scene open(@Nullable Network n) throws InterruptedException {
+        return open(n, null);
+    }
+
+    /** With {@code later} (null for the real clock), the core's timers for this window: the test runs them itself. */
+    private Scene open(@Nullable Network n, app.unichat.support.@Nullable ManualLater later) throws InterruptedException {
         svc = new MockChatService();
+        if (later != null) app.unichat.service.WindowViews.start(svc, app.unichat.service.WindowStates.inMemory(), later, java.time.Clock.systemUTC());
         Scene scene = fx(() -> {
             Stage stage = new Stage();
             stage.setOpacity(0);
@@ -194,25 +200,30 @@ class GroupsUiTest {
 
     @Test
     void aJoinThatArrivesTooLateDoesNotOpenByItself() throws Exception {
-        Scene scene = open(Network.DISCORD);
-        // The order the test sets, not two timers: the app stops waiting first, then the room arrives.
-        Spaces.joinWaitMs = 0;
+        app.unichat.support.ManualLater later = new app.unichat.support.ManualLater();
+        Scene scene = open(Network.DISCORD, later);
         try {
+            // The order the test sets, not two timers: the core stops waiting first (its timers run by hand), then the room arrives.
             Runnable letTheRoomIn = svc.holdBridge();
             FxWait.onFx(() -> view.openChatId("!family:demo"));
+            FxWait.until("the family's chat open", () -> thread(scene).chat() != null);
             enter(fx(() -> chatList(scene)), "!server:demo");
             CompletableFuture<Void> arrived = arrival(svc, MockChatService.UNJOINED_CHANNEL_ID);
             enter(fx(() -> spaceList(scene)), MockChatService.UNJOINED_CHANNEL_ID);
+            FxWait.until("the toast that it's joining", () -> toastText(scene).startsWith("Uniéndote"));
+            FxWait.settled(); // the core is waiting for it before its timers run
+            later.runAll(); // the join's wait ends
             FxWait.until("the toast that it will show up later", () -> toastText(scene).contains("aparecerá"));
             letTheRoomIn.run();
             arrived.get(); // the room came in after all, and every listener heard of it
+            later.runAll(); // the list's redraw for it
             FxWait.settled(); // and what they asked the window to do has run
             assertEquals("!family:demo", fx(() -> Present.of(thread(scene).chat()).id()), "no surprise jump minutes later");
             assertTrue(toastText(scene).contains("aparecerá"), toastText(scene));
         } finally {
-            Spaces.joinWaitMs = 30_000;
+            app.unichat.service.WindowViews.forget(svc);
+            svc.stop();
         }
-        svc.stop();
     }
 
     @Test

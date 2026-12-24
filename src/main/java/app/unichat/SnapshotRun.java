@@ -24,12 +24,15 @@ import java.io.File;
  */
 final class SnapshotRun {
     private final @Nullable MainView mainView;
+    /** Whether the session has a chat, by its id. */
+    private final java.util.function.Predicate<String> has;
     private final Scene scene;
     private final Runnable quit;
 
     /** {@code mainView} null: logged out, the window is shot as it is. */
-    SnapshotRun(@Nullable MainView mainView, Scene scene, Runnable quit) {
+    SnapshotRun(@Nullable MainView mainView, java.util.function.Predicate<String> has, Scene scene, Runnable quit) {
         this.mainView = mainView;
+        this.has = has;
         this.scene = scene;
         this.quit = quit;
     }
@@ -49,7 +52,15 @@ final class SnapshotRun {
 
     private void setUp(MainView view) {
         String chatId = System.getProperty("unichat.openChat");
-        if (chatId != null) view.openChatId(chatId);
+        if (chatId != null && has.test(chatId)) {
+            view.openChatId(chatId, () -> withTheChat(view)); // the core opens it: the rest once it's drawn
+            return;
+        }
+        if (chatId != null) System.err.println("Snapshot: no chat " + chatId + " in this session; the rest is set up without it");
+        withTheChat(view);
+    }
+
+    private void withTheChat(MainView view) {
         if (Boolean.getBoolean("unichat.info")) view.toggleInfo();
         String panelTab = System.getProperty("unichat.panel");
         if (panelTab != null) view.showPanel(SidePanel.Tab.valueOf(panelTab));

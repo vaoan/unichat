@@ -443,6 +443,7 @@ class FoldersUiTest {
         FxWait.onFx(() -> {
             pane.move(1, false);
         });
+        FxWait.settled(); // the core opens it, the window draws it
         assertEquals(FAMILIA, fx(() -> Present.of(thread().chat()).id()));
     }
 

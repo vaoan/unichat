@@ -98,11 +98,6 @@ public final class KeptPlace {
         moved = heard;
     }
 
-    /** The chat open, or none. */
-    public void open(@Nullable String chatId) {
-        move(s -> s.open(chatId));
-    }
-
     /** What was written in {@code chatId} and not sent; "" for nothing. */
     public String draft(String chatId) {
         synchronized (unsent) {
@@ -161,15 +156,14 @@ public final class KeptPlace {
 
     /**
      * Puts {@code view} where the core kept this window (its list put itself back when it was built): the chat open if
-     * this session {@code has} it (a demo's chat in the real session, or one gone meanwhile, opens nothing and says
-     * nothing), its draft in the box and the message it was read at; then tells the core each move. The Java window shows no notices itself: the
+     * this session has it (a demo's chat in the real session, or one gone meanwhile, opens nothing and says nothing),
+     * its draft in the box and the message it was read at; then tells the core each move. The Java window shows no notices itself: the
      * computer does.
      */
-    void restore(MainView view, java.util.function.Predicate<String> has, javafx.beans.value.ObservableValue<Boolean> focused) {
-        WindowState.Place was = state.place();
-        String chat = was.chatId();
-        if (chat != null && has.test(chat)) {
-            view.openChatId(chat);
+    void restore(MainView view, javafx.beans.value.ObservableValue<Boolean> focused) {
+        String chat = state.place().chatId();
+        if (chat != null) {
+            view.showChat(chat); // the place has it already: the window draws it (its first list drawn may have)
             String at = state.scrolled(chat);
             if (!at.isEmpty() && chat.equals(view.currentChatId())) view.thread().showFromTop(at);
         }

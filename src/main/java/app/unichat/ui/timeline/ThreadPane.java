@@ -510,8 +510,7 @@ public final class ThreadPane extends BorderPane {
         pinnedBar.show(c == null ? null : app.unichat.service.PinnedMessages.get().keyFor(c));
         showOlderBar();
         scroll.pin();
-        setCenter(c == null ? emptyState : content);
-        place.open(c == null ? null : c.id());
+        setCenter(c == null ? emptyState : content); // which chat is open is the core's place: this only draws it
         composer.setChat(c == null ? null : c.id());
         sendQueueView.refresh(); // the new chat's own queue
         if (c == null) return;

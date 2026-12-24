@@ -195,7 +195,7 @@ public final class UnichatApp extends Application {
         }
         String snapshot = System.getProperty("unichat.snapshot");
         // A snapshot of a window alone ends only the window: its core goes on.
-        if (snapshot != null) new SnapshotRun(view, scene, remote != null ? life::end : this::quit).start(snapshot);
+        if (snapshot != null) new SnapshotRun(view, this::hasChat, scene, remote != null ? life::end : this::quit).start(snapshot);
         // The passkey probe, only when asked for (-Dunichat.passkeyProbe=true or --passkey-probe), never in a snapshot.
         if (snapshot == null) { var _ = app.unichat.cloud.PasskeyProbe.onStart(uri -> Browser.open(uri.toString())); }
     }
@@ -238,6 +238,12 @@ public final class UnichatApp extends Application {
             roles.putAll(app.unichat.wire.CoreRoles.window(svc, core));
             webFront = WebFront.openIfAsked(roles, Browser::open);
         }
+    }
+
+    /** Whether the session running has chat {@code id}. */
+    private boolean hasChat(String id) {
+        ChatService svc = service;
+        return svc != null && svc.chat(id) != null;
     }
 
     /** A new view of the chats, where the core keeps this window's place (the chat open, its scroll, the list). FX thread. */

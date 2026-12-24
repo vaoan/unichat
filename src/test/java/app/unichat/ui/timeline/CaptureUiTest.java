@@ -48,7 +48,7 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 @EnabledIfSystemProperty(named = "unichat.uiTests", matches = "true")
 class CaptureUiTest {
     private static final String CHAT = "!family:demo";
-    private MockChatService svc;
+    private Demo svc;
     @SuppressWarnings("NullAway.Init") // the @BeforeEach sets it on the FX thread
     private Stage stage;
     @SuppressWarnings("NullAway.Init") // the @BeforeEach sets it on the FX thread
@@ -71,7 +71,7 @@ class CaptureUiTest {
 
     @BeforeEach
     void open() throws Exception {
-        svc = new MockChatService();
+        svc = new Demo();
         svc.noAutoReplies();
         thread = FxWait.fx(() -> {
             stage = new Stage();
@@ -82,6 +82,7 @@ class CaptureUiTest {
             view.openChatId(CHAT);
             return Present.of(find(view));
         });
+        FxWait.settled(); // the core opens the chat, then the window draws it
     }
 
     @AfterEach
@@ -92,6 +93,13 @@ class CaptureUiTest {
             stage.close();
             stage.getScene().setRoot(new javafx.scene.layout.Pane());
         });
+    }
+
+    /** The demo, telling the window that a message the test changed changed. */
+    private static final class Demo extends MockChatService {
+        void changed(String chatId) {
+            fireMessages(chatId);
+        }
     }
 
     private static @Nullable ThreadPane find(Node n) {
@@ -378,8 +386,13 @@ class CaptureUiTest {
     void anEndStillGoingOutCantBePicked() throws Exception {
         // A message of the chat marked as still going out, not one sent here: the demo moves a sent one on to SENT
         // 300 ms later, and in a loaded run the press came after that (the range took 3).
+        // Told as the demo tells its own changes: over the wire the window has its own copy, which only hears it so.
         Message going = chat().getLast();
         going.setStatus(app.unichat.model.MessageStatus.SENDING);
+        svc.changed(CHAT);
+        FxWait.until("the window has it going out", () -> ((ListView<?>) thread.lookup(".timeline")).getItems().stream()
+                .anyMatch(r -> r instanceof ThreadRows.MessageRow mr && mr.message().id().equals(going.id())
+                        && mr.message().status() == app.unichat.model.MessageStatus.SENDING));
         start(chat().get(chat().size() - 3));
         press(going);
         assertEquals("Capturando 1 mensaje", count(), "its id is a temporary one: the range would empty when it arrives");

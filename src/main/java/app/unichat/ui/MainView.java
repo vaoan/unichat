@@ -13,7 +13,6 @@ import app.unichat.ui.chats.InfoPane;
 import app.unichat.ui.chats.NewChatPane;
 import app.unichat.ui.chats.Rail;
 import app.unichat.ui.chats.SidePanel;
-import app.unichat.service.SpaceTree;
 import app.unichat.ui.emoji.EmojiGrid;
 import app.unichat.ui.emoji.FavoritesPane;
 import app.unichat.ui.emoji.GifGrid;
@@ -91,8 +90,13 @@ public final class MainView extends StackPane {
     private final app.unichat.ui.chats.OlderChatsBar olderChats;
     /** "Load older chats" from the rail's network menu and ⌘K; none when the service has no older chats. */
     private final app.unichat.ui.chats.@Nullable OlderChatsLauncher olderLauncher;
-    private @Nullable String pendingOpenId;
-    private long pendingOpenUntil;
+    /**
+     * The chat this window last asked the core to open, and what to do once it's shown (where a notice's message is,
+     * where it was read): drawn again at its newest even if it's the one open, as the core's place may never have shown
+     * the chats between (a quick switch away and back).
+     */
+    private @Nullable String asked;
+    private @Nullable Runnable whenShown;
     private boolean infoVisible;
     private final SidePanel panel;
     private final StickerGrid stickers;
@@ -159,11 +163,11 @@ public final class MainView extends StackPane {
         getStyleClass().add("main-root");
 
         folderDialogs = new FolderDialogs(this.svc, this::showOverlay, this::hideOverlay);
-        listPane = new ChatListPane(this.svc, place, chatList, this::openChat, folderDialogs);
+        listPane = new ChatListPane(this.svc, place, chatList, folderDialogs);
+        listPane.setOnChatAsked(id -> expect(id, null));
         barsView = new BarsView(roles.bars(), stage, openLink, this::showToast);
         listPane.setFooter(barsView.update());
         listPane.setFooter(barsView.alerts());
-        listPane.setToast(this::toast);
         thread = new ThreadPane(this.svc, openLink, this::toggleInfo, this::toast, audio, folderDialogs, library, place);
         info = new InfoPane(this.svc, this::toggleInfo, this::toast);
         info.setAudio(audio);
@@ -198,7 +202,11 @@ public final class MainView extends StackPane {
         }, n -> {
             if (olderLauncher != null) olderLauncher.open(n == null ? listPane.olderChatsNetworks() : List.of(n));
         }, this::hideOverlay));
-        listPane.setOnDrawn(() -> sheets.follow(listPane.placeProperty().get().sheet()));
+        listPane.setOnDrawn(() -> {
+            app.unichat.api.WindowState.Place now = listPane.placeProperty().get();
+            sheets.follow(now.sheet());
+            showChat(now.chatId());
+        });
         threadArea.setCenter(thread);
         SplitPane split = new SplitPane(listPane, threadArea);
         split.setDividerPositions(0.3);
@@ -212,9 +220,9 @@ public final class MainView extends StackPane {
         main.setLeft(rail);
         uploads = new UploadBar(app.unichat.service.UploadQueue.of(this.svc, uploadsKept), this.svc, this::openChatId);
         exploring = new ExploreBar(app.unichat.service.Savings.of(this.svc), this.svc, this::openChatId);
-        resting = app.unichat.ui.chats.RestBar.of(this.svc, listPane);
+        resting = new app.unichat.ui.chats.RestBar(this.svc);
         olderChats = app.unichat.ui.chats.OlderChatsBar.of(this.svc);
-        main.setTop(new javafx.scene.layout.VBox(barsView.banner(), new AudioBar(audio, c -> openChat(c, true)), uploads, forwards, exploring,
+        main.setTop(new javafx.scene.layout.VBox(barsView.banner(), new AudioBar(audio, c -> openChatId(c.id())), uploads, forwards, exploring,
                 resting, new CloakBar(Core.protection()), olderChats));
 
         overlay.getStyleClass().add("overlay");
@@ -236,19 +244,17 @@ public final class MainView extends StackPane {
         addEventHandler(KeyEvent.KEY_PRESSED, shortcuts::typeIntoComposer); // a handler: after anything that used the key
         addEventFilter(KeyEvent.KEY_RELEASED, e -> thread.composer().aiKeyReleased(e.getCode()));
         stage.showingProperty().addListener(onShowing);
-        stage.focusedProperty().addListener(onFocused);
 
         this.svc.addListener(listener);
         refreshAll();
-        place.restore(this, id -> this.svc.chat(id) != null, stage.focusedProperty());
+        place.restore(this, stage.focusedProperty());
     }
 
     /**
      * The stage outlives this view (a language change or a logout builds another on it): what this view listens to
-     * there is removed in {@link #dispose}, or it kept marking its chat read on each focus and stayed in memory.
+     * there is removed in {@link #dispose}, or it stayed in memory.
      */
     private final javafx.beans.value.ChangeListener<Boolean> onShowing = this::showingChanged;
-    private final javafx.beans.value.ChangeListener<Boolean> onFocused = this::focusChanged;
 
     private void showingChanged(javafx.beans.value.ObservableValue<? extends Boolean> o, Boolean was, Boolean showing) { // NOPMD: UnusedFormalParameter, a ChangeListener by method reference
         if (showing) catchingUp.request(); // the window shown again is brought up to date: a redraw to come
@@ -256,14 +262,8 @@ public final class MainView extends StackPane {
 
     private final FxCoalescer catchingUp = new FxCoalescer(this::catchUp);
 
-    private void focusChanged(javafx.beans.value.ObservableValue<? extends Boolean> o, Boolean was, Boolean focused) { // NOPMD: UnusedFormalParameter, a ChangeListener by method reference
-        String open = currentChatId();
-        if (focused && open != null) svc.markRead(open);
-    }
-
     public void dispose() {
         stage.showingProperty().removeListener(onShowing);
-        stage.focusedProperty().removeListener(onFocused);
         thread.dispose();
         audio.stop();
         uploads.dispose();
@@ -300,9 +300,7 @@ public final class MainView extends StackPane {
             }
             threadThrottle.ran();
             thread.rebuild(false);
-            thread.refreshHeader();
-            Chat now = thread.chat(); // asked again by the header: the one held before is a copy the change never reached
-            if (stage.isFocused() && now != null && now.isUnread()) svc.markRead(chatId);
+            thread.refreshHeader(); // what arrives in a chat a focused window shows is read by the core (service/Reading)
             if (infoVisible) panel.refresh();
         }
     }
@@ -312,14 +310,10 @@ public final class MainView extends StackPane {
     /** Warms the photo cache with the most recent chats, so even the first open of a chat shows no initials. */
     private void preloadAvatars() {
         if (avatarsPreloaded) return;
-        List<Chat> recent = svc.chats().stream().filter(c -> !c.bridgeBot() && c.avatarUrl() != null)
-                .sorted(ChatFilter.ORDER).limit(150).toList();
+        List<String> recent = chatList.recentPictures();
         if (recent.isEmpty()) return;
         avatarsPreloaded = true;
-        for (Chat c : recent) {
-            String url = c.avatarUrl();
-            if (url != null) { var _ = ImageCache.load(url, svc, ImageCache.Tier.SMALL); }
-        }
+        for (String url : recent) { var _ = ImageCache.load(url, svc, ImageCache.Tier.SMALL); }
     }
 
     /**
@@ -349,29 +343,13 @@ public final class MainView extends StackPane {
             return;
         }
         preloadAvatars();
-        if (pendingOpenId != null) {
-            Chat pending = svc.chat(pendingOpenId);
-            if (pending != null) {
-                pendingOpenId = null;
-                openChat(pending);
-            } else if (System.currentTimeMillis() > pendingOpenUntil) {
-                pendingOpenId = null;
-                toast(I18n.t("main.chatSlow"));
-            }
-        }
         listPane.refresh();
         rail.refresh();
         Chat open = thread.chat();
-        if (open != null) {
-            Chat current = svc.chat(open.id());
-            if (current == null) {
-                thread.open(null);
-                listPane.setSelected(null);
-                setInfo(false);
-            } else {
-                thread.refreshHeader();
-                if (infoVisible) panel.refresh();
-            }
+        // A chat shown that's gone (left, deleted) leaves the place in the core (service/OpenChatGone): the window follows.
+        if (open != null && svc.chat(open.id()) != null) {
+            thread.refreshHeader();
+            if (infoVisible) panel.refresh();
         }
     }
 
@@ -383,25 +361,32 @@ public final class MainView extends StackPane {
 
     public ChatListPane list() { return listPane; }
 
-    public void openChat(Chat c) {
-        openChat(c, false);
+    /**
+     * Shows the chat the core's place has ({@code id}, null for none): what the window draws once the core moved it
+     * (opened from the list, from outside, a chat that arrived late). A chat this session doesn't have yet shows nothing.
+     */
+    void showChat(@Nullable String id) {
+        Chat c = id == null ? null : svc.chat(id);
+        if (id != null && c == null) return;
+        boolean wanted = id != null && id.equals(asked);
+        if (wanted || !java.util.Objects.equals(id, currentChatId())) {
+            if (c != null) hideOverlay();
+            listPane.setSelected(id);
+            thread.open(c);
+            if (infoVisible && c != null) panel.show(c, panel.current());
+            if (c == null) setInfo(false);
+        }
+        if (!wanted) return;
+        Runnable then = whenShown;
+        asked = null;
+        whenShown = null;
+        if (then != null) then.run();
     }
 
-    /** {@code keepFilters}: open the chat even if the current filters hide it in the list (notification clicks). */
-    private void openChat(Chat c, boolean keepFilters) {
-        if (c == null) return;
-        hideOverlay();
-        ChatFilter shown = listPane.filter();
-        if (!keepFilters && c.archived() && shown.view() != ChatFilter.View.ARCHIVE && !shown.searching()
-                && !listPane.foldersOpen()) { // a folder shows its archived chats: the filter it covers stays put
-            listPane.show(app.unichat.api.WindowState.View.ARCHIVED);
-        }
-        resting.chatOpened(c);
-        listPane.setSelected(c.id());
-        thread.open(c);
-        if (infoVisible) panel.show(c, panel.current());
-        svc.markRead(c.id()); // the core's notices clear the chat's own once it's read
-        listPane.refresh();
+    /** Chat {@code chatId} asked of the core: once its place shows it, it's drawn here, then {@code then} (none: nothing). */
+    void expect(String chatId, @Nullable Runnable then) {
+        asked = chatId;
+        whenShown = then;
     }
 
     /** Shows the folders, or inside the one called {@code name} (snapshot diagnostics). */
@@ -432,30 +417,13 @@ public final class MainView extends StackPane {
     }
 
     /**
-     * What a notification's click led to, for the log (no ids: the kind of chat, whether it was known, what's open now).
-     * Clicks on some Discord channels' notifications left another chat open; this says which and why.
-     */
-    public String openOutcome(String id) {
-        Chat c = svc.chat(id);
-        if (c == null) return "a chat not loaded yet" + (pendingOpenId != null ? " (waiting for it)" : "");
-        Chat server = SpaceTree.serverOf(c, svc.chats());
-        String kind = c.network() + (c.space() ? " server" : server != null ? " channel of a server" : " chat")
-                + (c.archived() ? ", archived" : "") + (server != null && server.archived() ? ", its server archived" : "");
-        Chat open = thread.chat();
-        return kind + "; " + (open == null ? "nothing open" : open.id().equals(id) ? "opened" : "another chat open (" + open.network()
-                + (SpaceTree.serverOf(open, svc.chats()) != null ? " channel" : " chat") + ")");
-    }
-
-    /**
      * A notice's click, or the core bringing this window to a chat: its chat open (and its message, for a notice about one
-     * message: {@link app.unichat.api.NotificationTarget}); the log says what it led to (after the open's own runLaters).
+     * message: {@link app.unichat.api.NotificationTarget}). The core opens it and logs what it led to.
      */
     public void openNotified(String target) {
         String id = app.unichat.api.NotificationTarget.chat(target);
         String message = app.unichat.api.NotificationTarget.message(target);
-        openChatId(id);
-        if (message != null) showMessage(id, message); // a notice about one message (a file not saved)
-        Platform.runLater(() -> System.err.println("Notification click: " + openOutcome(id)));
+        openChatId(id, message == null ? null : () -> showMessage(id, message)); // a notice about one message (a file not saved)
     }
 
     /** Goes to message {@code messageId} of the open chat {@code chatId}, if it's loaded (a notice about it was clicked). */
@@ -464,21 +432,18 @@ public final class MainView extends StackPane {
         svc.messages(chatId).stream().filter(m -> messageId.equals(m.id())).findFirst().ifPresent(thread::jumpToMessage);
     }
 
+    /**
+     * Chat {@code id} opened from outside the list (a notice, a new chat's room, a bar's "go to chat"): the core opens it,
+     * a channel inside its server, and one not here yet once it arrives; the window follows its place.
+     */
     public void openChatId(String id) {
-        if (id == null) return;
-        Chat c = svc.chat(id);
-        if (c != null) {
-            pendingOpenId = null;
-            // From a notification: a channel shows inside its server, so it's clear where it came from.
-            Chat server = SpaceTree.serverOf(c, svc.chats());
-            if (server != null) listPane.showSpace(server.id());
-            openChat(c, true);
-            return;
-        }
-        // The room (e.g. a just-created bridge-bot chat) hasn't arrived through sync yet: open it when it does.
-        pendingOpenId = id;
-        pendingOpenUntil = System.currentTimeMillis() + 20_000;
-        toast(I18n.t("main.openingChat"));
+        openChatId(id, null);
+    }
+
+    /** {@link #openChatId(String)}, then {@code then} once it's drawn here (none: nothing). */
+    public void openChatId(String id, @Nullable Runnable then) {
+        expect(id, then);
+        place.ask(() -> chatList.openChat(id));
     }
 
     /** ⓘ button / ⌘⇧I: the side panel on its Perfil tab. */
@@ -667,7 +632,7 @@ public final class MainView extends StackPane {
                 new CommandBar.Command(I18n.t("main.cmd.logout"), "", onLogout)
         ));
         if (olderLauncher != null) commands.addAll(olderLauncher.commands(listPane::olderChatsNetworks));
-        CommandBar bar = new CommandBar(svc, svc, commands, this::openChat, this::hideOverlay);
+        CommandBar bar = new CommandBar(svc, svc, commands, c -> listPane.openChatRow(c.id()), this::hideOverlay);
         showOverlay(bar);
         Platform.runLater(bar::focus);
     }

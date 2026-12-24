@@ -44,6 +44,9 @@ class ArchiveOpenUiTest {
             @Override public void archivedChatOpened(String chatId) { opened.add(chatId); }
             @Override public void setOpenChat(String chatId) { shown.add(chatId); }
         };
+        // The core's timers run by hand: the archive rests a moment after the last window leaves it (service/ArchiveOpen).
+        app.unichat.support.ManualLater later = new app.unichat.support.ManualLater();
+        app.unichat.service.WindowViews.start(svc, app.unichat.service.WindowStates.inMemory(), later, java.time.Clock.systemUTC());
         Stage stage = FxWait.fx(Stage::new);
         MainView view = FxWait.fx(() -> {
             stage.setOpacity(0);
@@ -55,11 +58,12 @@ class ArchiveOpenUiTest {
             return v;
         });
         FxWait.settled();
-        assertEquals(false, told.getLast(), "the inbox: closed");
+        assertEquals(List.of(), told, "the inbox: never woken");
 
         click(rail(view, "Archivados"));
         assertEquals(true, told.getLast(), "the rail opens it");
         click(rail(view, "Bandeja unificada"));
+        later.runAll();
         assertEquals(false, told.getLast(), "and leaving closes it");
 
         ChatListPane list = FxWait.fx(() -> (ChatListPane) view.lookupAll("*").stream()
@@ -68,21 +72,26 @@ class ArchiveOpenUiTest {
         FxWait.settled();
         assertEquals(true, told.getLast(), "any way to the archive (the command bar, an archived chat opened)");
         app.unichat.model.Chat archived = svc.chats().stream().filter(c -> c.archived() && !c.space()).findFirst().orElseThrow();
-        FxWait.onFx(() -> view.openChat(archived));
+        FxWait.onFx(() -> view.list().openChatRow(archived.id()));
+        FxWait.settled(); // the core opens it and tells the service
         assertEquals(List.of(archived.id()), opened, "an archived chat opened in the archive");
         assertEquals(archived.id(), shown.getLast(), "the chat shown never rests");
         app.unichat.model.Chat space = svc.chats().stream().filter(app.unichat.model.Chat::space).findFirst().orElseThrow();
         svc.setArchived(space.id(), true).get();
+        later.runAll(); // the list's redraw for it
         FxWait.settled();
         FxWait.onFx(() -> list.openRow(Present.of(list.row(space.id()))));
+        FxWait.settled();
         assertEquals(space.id(), opened.getLast(), "a server opened in the archive");
         FxWait.settled();
         assertEquals(true, told.getLast(), "still in the archive, its server's channels showing: " + told);
         int toldBefore = told.size();
         FxWait.onFx(stage::hide);
         FxWait.settled();
+        later.runAll();
         assertEquals(toldBefore, told.size(), "a hidden window doesn't leave the archive: " + told);
         FxWait.onFx(view::dispose);
+        app.unichat.service.WindowViews.forget(svc);
         svc.stop();
     }
 

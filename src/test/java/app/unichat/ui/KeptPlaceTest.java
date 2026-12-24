@@ -17,7 +17,7 @@ class KeptPlaceTest {
     void theCoreHearsTheWindowsFocusAsItChanges() {
         WindowStates states = WindowStates.inMemory();
         KeptPlace kept = new KeptPlace(states.of("java"));
-        kept.open("!one");
+        states.of("java").open("!one"); // the core opened it
         SimpleBooleanProperty focused = new SimpleBooleanProperty(true);
         kept.followFocus(focused);
         KeptPlace.flush();

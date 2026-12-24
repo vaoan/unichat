@@ -1716,6 +1716,26 @@
           "type" : "null"
         }
       } ],
+      "openChat" : [ {
+        "params" : [ {
+          "type" : "string",
+          "x-name" : "chatId"
+        } ],
+        "types" : [ "java.lang.String" ],
+        "result" : {
+          "type" : "null"
+        }
+      } ],
+      "recentPictures" : [ {
+        "params" : [ ],
+        "types" : [ ],
+        "result" : {
+          "type" : "array",
+          "items" : {
+            "type" : "string"
+          }
+        }
+      } ],
       "view" : [ {
         "params" : [ ],
         "types" : [ ],

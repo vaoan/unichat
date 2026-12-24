@@ -21,9 +21,7 @@ import javafx.scene.layout.Priority;
 import javafx.scene.layout.VBox;
 import org.jspecify.annotations.Nullable;
 
-import java.util.HashSet;
 import java.util.List;
-import java.util.Set;
 import java.util.function.Consumer;
 import java.util.function.Function;
 import java.util.function.Supplier;
@@ -38,7 +36,6 @@ final class SpaceChannelsView extends VBox {
     private final Label empty = new Label();
     private final Button markRead = Icons.iconButton(Icons.CHECK_DOUBLE, I18n.t("spaceChannels.markAllRead"), this::markRead);
     private final Button back;
-    private final Set<String> channelsAsked = new HashSet<>();
     /** The server showing, or null. */
     private @Nullable String openId;
     private boolean updating;
@@ -90,11 +87,6 @@ final class SpaceChannelsView extends VBox {
     @Nullable String openId() { return openId; }
 
     boolean isOpen() { return openId != null; }
-
-    /** Server {@code id} is being opened: Discord brings a server's channels as people write in them, so all are asked for, once. */
-    void opening(String id) {
-        if (channelsAsked.add(id)) svc.loadAllChannels(id).exceptionally(e -> null);
-    }
 
     /**
      * Shows server {@code id} (null: none) as the core drew it, its header and rows, and runs {@code select}: what a

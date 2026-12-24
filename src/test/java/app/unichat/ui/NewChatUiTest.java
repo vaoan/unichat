@@ -131,6 +131,7 @@ class NewChatUiTest {
         Scene scene = start(svc);
         FxWait.onFx(() -> scene.getRoot().lookupAll("*").stream().filter(n -> n instanceof MainView).map(n -> (MainView) n)
                 .findFirst().orElseThrow().openChatId("!family:demo"));
+        FxWait.settled(); // the core opens it and the window draws it: drawn later, it would close the pane ⌘N opens
         shortcutN(scene);
         chooseNetwork(scene, "WhatsApp");
         type(scene, "Pedro");

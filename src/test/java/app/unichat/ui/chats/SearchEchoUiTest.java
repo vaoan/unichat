@@ -83,7 +83,7 @@ class SearchEchoUiTest {
                 });
         KeptPlace kept = new KeptPlace(late);
         ChatListPane pane = FxWait.fx(() -> {
-            ChatListPane p = new ChatListPane(svc, kept, roles.list(), c -> { }, new FolderDialogs(svc, n -> { }, () -> { }));
+            ChatListPane p = new ChatListPane(svc, kept, roles.list(), new FolderDialogs(svc, n -> { }, () -> { }));
             Stage s = new Stage();
             s.setOpacity(0);
             s.setScene(new Scene(p, 400, 700));

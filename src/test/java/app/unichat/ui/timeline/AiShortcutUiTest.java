@@ -65,10 +65,11 @@ class AiShortcutUiTest {
                 stage.setScene(sc);
                 stage.show();
                 view.openChatId("!family:demo");
-                view.lookupAll("*").stream().filter(Composer.class::isInstance).map(Composer.class::cast).findFirst().orElseThrow()
-                        .useAiWriter(() -> writer);
                 return sc;
             });
+            FxWait.settled(); // the core opens the chat, then the window draws it with its message box
+            FxWait.onFx(() -> scene.getRoot().lookupAll("*").stream().filter(Composer.class::isInstance).map(Composer.class::cast)
+                    .findFirst().orElseThrow().useAiWriter(() -> writer));
             FxWait.until("the chat list and the text box show",
                     () -> scene.getRoot().lookup(".chat-cell") != null && scene.getRoot().lookup(".composer-row .text-area") != null);
             FxWait.settled();

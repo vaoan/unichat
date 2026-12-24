@@ -45,7 +45,6 @@ import org.jspecify.annotations.Nullable;
 
 import java.util.List;
 import java.util.concurrent.atomic.AtomicInteger;
-import java.util.function.Consumer;
 
 /**
  * Left column: the chat list as the core draws it ({@link ChatList}): title, search, quick filters ({@link FilterBar}),
@@ -72,9 +71,7 @@ public final class ChatListPane extends VBox {
     /** Searches told and not yet taken by the core: what's typed wins over an older place drawn meanwhile. */
     private final AtomicInteger searching = new AtomicInteger();
     private boolean echoing;
-    private final Spaces spaces;
     private final FilterBar filterBar;
-    private final Consumer<Chat> onOpen;
     private @Nullable String selectedId;
     private boolean updating;
     /** The server row the keyboard is on, if any (it opens on Enter, not on arrowing). */
@@ -96,15 +93,12 @@ public final class ChatListPane extends VBox {
      * {@code kept}: where the core keeps this window, told each move; {@code chatList}: the window's list in the core,
      * drawn as it says.
      */
-    public ChatListPane(ChatService svc, KeptPlace kept, ChatList chatList, Consumer<Chat> onOpen, FolderDialogs folderDialogs) {
+    public ChatListPane(ChatService svc, KeptPlace kept, ChatList chatList, FolderDialogs folderDialogs) {
         this.svc = svc;
         this.kept = kept;
         this.chatList = chatList;
-        this.onOpen = onOpen;
         this.folderDialogs = folderDialogs;
-        this.spaces = new Spaces(svc, onOpen);
-        this.tiles = new FavoriteTiles(svc, t -> open(t.rowId(), t.kind(), t.whole()), this::chatMenu);
-        spaces.setOnChanged(this::refresh);
+        this.tiles = new FavoriteTiles(svc, t -> open(t.rowId(), t.kind()), this::chatMenu);
         getStyleClass().add("chat-list-pane");
 
         Node header = buildHeader();
@@ -268,8 +262,6 @@ public final class ChatListPane extends VBox {
         kept.move(s -> s.show(v));
     }
 
-    public void setToast(Consumer<String> toast) { spaces.setToast(toast); }
-
     public void focusSearch() {
         search.requestFocus();
         search.selectAll();
@@ -312,7 +304,6 @@ public final class ChatListPane extends VBox {
         Place p = kept.place();
         ChatList.ChatListView v = chatList.view();
         place.set(p);
-        spaces.checkPending();
         if (!typing && !search.getText().equals(p.search())) {
             echoing = true; // NOPMD: UnusedAssignment, read by the listener the change below fires
             try {
@@ -395,7 +386,6 @@ public final class ChatListPane extends VBox {
     /** Shows a server's channels over the list, the keyboard on them once drawn. */
     private void openSpace(String id) {
         arrowedRow = id;
-        channels.opening(id);
         afterDrawn = channels::focusOnOpening;
         kept.move(s -> s.openSpace(id));
     }
@@ -471,38 +461,36 @@ public final class ChatListPane extends VBox {
         return c == null ? null : menuFor(c);
     }
 
-    private Consumer<Chat> onSpaceOpened = c -> { };
+    private java.util.function.Consumer<String> onChatAsked = id -> { };
 
-    /** Told each server or group opened in the list (its channels shown). */
-    public void setOnSpaceOpened(Consumer<Chat> l) { onSpaceOpened = l; }
+    /** Told each chat row chosen, before the core is asked to open it (the window draws it again, at its newest). */
+    public void setOnChatAsked(java.util.function.Consumer<String> l) { onChatAsked = l; }
 
-    /** Row {@code r} clicked or chosen: a chat opens, a server shows its channels, a folder its chats; the others join or add. */
-    void openRow(ChatList.Row r) {
-        open(r.id(), r.kind(), r.title());
+    /** Chat {@code id} chosen as from the list (the command bar's search): the core opens it, an archived one in the archive. */
+    public void openChatRow(String id) {
+        open(id, ChatList.Kind.CHAT);
     }
 
-    /** Row {@code id} of {@code kind}, called {@code name}, opened (a row or a favorite). */
-    private void open(String id, ChatList.Kind kind, String name) {
+    /** Row {@code r} clicked or chosen: the core opens it (a chat, a server's channels, a folder's chats; joins or adds the others). */
+    void openRow(ChatList.Row r) {
+        open(r.id(), r.kind());
+    }
+
+    /** Row {@code id} of {@code kind} opened (a row or a favorite): told to the core, the keyboard where it leads once drawn. */
+    private void open(String id, ChatList.Kind kind) {
         switch (kind) {
             case SERVER -> {
-                Chat s = svc.chat(id);
-                if (s != null) onSpaceOpened.accept(s);
-                openSpace(id);
+                arrowedRow = id;
+                afterDrawn = channels::focusOnOpening;
             }
-            case OFFER -> kept.ask(() -> chatList.open(id));
-            case UNJOINED -> spaces.join(id, name);
-            case FOLDER -> {
-                String folder = id.substring(FolderView.PREFIX.length());
-                afterDrawn = folderView::focus;
-                kept.move(s -> s.openFolder(folder));
-            }
+            case FOLDER -> afterDrawn = folderView::focus;
             case CHAT -> {
-                Chat c = svc.chat(id);
-                if (c == null) return;
-                selectedId = c.id();
-                onOpen.accept(c);
+                selectedId = id;
+                onChatAsked.accept(id);
             }
+            case OFFER, UNJOINED -> { } // nothing moves here: the core says what comes of it
         }
+        kept.ask(() -> chatList.open(id));
     }
 
     /** Opens the next/previous visible chat (Alt+↓ / Alt+↑). */

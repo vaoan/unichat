@@ -8,8 +8,8 @@ import {
   welcome_login, welcome_useLocal, welcome_demo, window_views, window_place, window_onPlace, window_show, window_open,
   window_draft, window_setDraft, window_focus, window_canNotify, window_onNotice, window_onTitle, chat_chats, chat_messages,
   chat_addListener, chat_sendText, session_logout, bars_banner, bars_alerts, bars_update, bars_dismissUpdate, bars_fixAlert,
-  bars_onChanged, bars_onToast, chatList_view, chatList_choose, chatList_open, chatList_onChanged, window_search,
-  window_openSpace, window_openFolder, window_closeSheet,
+  bars_onChanged, bars_onToast, chatList_view, chatList_choose, chatList_open, chatList_openChat, chatList_onChanged,
+  window_search, window_openSpace, window_closeSheet,
 } from './contract.js';
 import { SignIn } from './views/signin.js';
 import { Rail } from './views/rail.js';
@@ -109,7 +109,7 @@ export class App extends Component {
     this.shown.delete(n.chatId);
     if (n.kind === 'CLEAR') return;
     const shown = new Notification(n.title, {body: n.body, tag: n.chatId});
-    shown.onclick = () => { focus(); window_open(n.chatId).catch(reportError); };
+    shown.onclick = () => { focus(); chatList_openChat(n.chatId).catch(reportError); };
     this.shown.set(n.chatId, shown);
   }
 
@@ -141,13 +141,9 @@ export class App extends Component {
     this.searches = this.searches.then(() => window_search(text)).catch(reportError).finally(() => { this.searching--; });
   }
 
-  // A row chosen: a chat opens, a server or a folder shows what's in it, a server to add is the core's to add.
+  // A row chosen: the core opens it, whatever it is (a chat, a server, a folder, one to add or join).
   open(row) {
-    const id = row.id;
-    this.ask(() => row.kind === 'CHAT' ? window_open(id)
-      : row.kind === 'SERVER' ? window_openSpace(id)
-      : row.kind === 'FOLDER' ? window_openFolder(id.slice(id.indexOf(':') + 1))
-      : chatList_open(id));
+    this.ask(() => chatList_open(row.id));
   }
 
   // A toast for as long as the core says, the longer time where the person reduced motion.
