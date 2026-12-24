@@ -38,7 +38,7 @@ class ThreadsTest {
     @Test
     void oneTimerLetsItsThreadGoWhenIdle() throws Exception {
         ScheduledExecutorService timer = Threads.oneTimer("t-timer"); // NOPMD: CloseResource, shut down below
-        assertEquals("later", timer.schedule(() -> "later", 1, TimeUnit.MILLISECONDS).get());
+        assertEquals("later", timer.schedule(() -> "later", 0, TimeUnit.MILLISECONDS).get());
         ScheduledThreadPoolExecutor pool = (ScheduledThreadPoolExecutor) timer; // NOPMD: CloseResource, the same timer
         assertTrue(pool.allowsCoreThreadTimeOut(), "its thread ends when idle");
         assertTrue(pool.getRemoveOnCancelPolicy(), "a task cancelled holds nothing");
