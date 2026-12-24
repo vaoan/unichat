@@ -32,11 +32,18 @@ public final class FakeUpdates implements AppUpdates {
         listeners.forEach(l -> l.accept(null));
     }
 
-    @Override public CompletableFuture<UpdateCheck> checkNow() {
-        return CompletableFuture.completedFuture(new UpdateCheck(UpdateCheck.Outcome.UP_TO_DATE, null));
-    }
+    private volatile CompletableFuture<UpdateCheck> next = CompletableFuture.completedFuture(new UpdateCheck(UpdateCheck.Outcome.UP_TO_DATE, null));
+    private final java.util.concurrent.atomic.AtomicInteger settingChanges = new java.util.concurrent.atomic.AtomicInteger();
 
-    @Override public void settingChanged() { /* nothing to look at */ }
+    /** What the next check answers (held until completed, if it isn't yet). */
+    public void answer(CompletableFuture<UpdateCheck> check) { next = check; }
+
+    /** How many times the setting was said to have changed. */
+    public int settingChanges() { return settingChanges.get(); }
+
+    @Override public CompletableFuture<UpdateCheck> checkNow() { return next; }
+
+    @Override public void settingChanged() { settingChanges.incrementAndGet(); }
 
     @Override public void addListener(Consumer<@Nullable Release> l) { listeners.add(l); }
 

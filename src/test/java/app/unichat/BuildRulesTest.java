@@ -340,6 +340,7 @@ class BuildRulesTest {
             m.put("app.unichat.model", "0.95");
             m.put("app.unichat.server", "0.70");
             m.put("app.unichat.service", "0.75");
+            m.put("app.unichat.service.pages", "0.85");
             m.put("app.unichat.settings", "0.65");
             m.put("app.unichat.stt", "0.80");
             m.put("app.unichat.support", "0.90");

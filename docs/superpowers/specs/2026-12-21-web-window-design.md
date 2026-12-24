@@ -323,7 +323,8 @@ These stay with the Java window and the macOS menu-bar helper. The web window sh
 4. **Composer and sending:** drafts, typing, attaching and uploads, pasting and dropping, forwarding, deleting,
    capturing, voice notes, emoji, stickers and GIFs.
 5. **AI and transcripts:** the send queue, fixing, the AI draft job, style learning, transcription.
-6. **Settings:** every page, the vault and the cloud included.
+6. **Settings:** every page, the vault and the cloud included. Built: every page is the core's (`service/pages`), the
+   web window draws them all, and `docs/WEB-PARITY.md` names each row's test; adding an account stays phase 7's.
 7. **Signing in:** first screen, bridge flows, the bot wizard, cookies, Discord, Telegram keys, shared sign-ins.
 8. **Notices and keys:** alerts, count, speech, and every shortcut.
 9. **Parity sweep:**

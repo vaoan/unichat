@@ -1,7 +1,7 @@
 package app.unichat;
 
 import app.unichat.service.SignInOutcome;
-import app.unichat.ui.login.SharedSignInLines;
+import app.unichat.service.SignInTexts;
 
 import java.util.function.Consumer;
 
@@ -31,7 +31,7 @@ final class SignInTold implements Consumer<SignInOutcome> {
     public void accept(SignInOutcome o) {
         // "Signing in" is no news, nor what it's measured against: a failure tried again is told once.
         if (o.state() == SignInOutcome.State.SIGNING_IN || o.equals(told.put(o.network().protocolId() + "/" + o.account(), o))) return;
-        toast.accept(SharedSignInLines.said(o));
-        notice.show(SharedSignInLines.state(o), SharedSignInLines.who(o), o.state());
+        toast.accept(SignInTexts.said(o));
+        notice.show(SignInTexts.state(o), SignInTexts.who(o), o.state());
     }
 }

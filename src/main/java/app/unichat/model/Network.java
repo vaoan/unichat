@@ -58,6 +58,14 @@ public enum Network {
         };
     }
 
+    /** Whether its login links this computer as a device (a QR code or a code typed on the phone). */
+    public boolean qrLogin() {
+        return switch (this) {
+            case WHATSAPP, SIGNAL, TELEGRAM, DISCORD -> true;
+            default -> false;
+        };
+    }
+
     /** Initial letter shown in the small network badge. */
     public String badgeLetter() { return displayName.substring(0, 1).toUpperCase(Locale.ROOT); }
 

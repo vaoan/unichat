@@ -10,7 +10,9 @@ import {
   chat_addListener, chat_sendText, session_logout, bars_banner, bars_alerts, bars_update, bars_dismissUpdate, bars_fixAlert,
   bars_onChanged, bars_onToast, chatList_view, chatList_choose, chatList_open, chatList_openChat, chatList_onChanged,
   window_search, window_openSpace, window_closeSheet, chatList_menu, chatList_act,
+  settings_nav, settings_page, settings_onChanged, settings_show, look_look, look_onChanged,
 } from './contract.js';
+import { apply as applyLook } from './look.js';
 import { SignIn } from './views/signin.js';
 import { Rail } from './views/rail.js';
 import { Chats } from './views/chats.js';
@@ -19,6 +21,7 @@ import { Composer } from './views/composer.js';
 import { Bars, Toast } from './views/bars.js';
 import { Sheet, Ask } from './views/sheet.js';
 import { Menu } from './views/menu.js';
+import { SettingsFrame } from './views/settings-frame.js';
 
 export const html = htm.bind(h);
 
@@ -29,13 +32,15 @@ const KEYS = ['web.title', 'web.views', 'web.chats', 'web.messages', 'web.write'
   'web.lost', 'main.cmd.logout', 'login.welcome', 'login.subtitle', 'login.server.prompt', 'login.user.prompt',
   'login.password.prompt', 'login.signIn', 'login.useLocal', 'login.localInfo', 'login.orOwnServer', 'login.or',
   'login.tryDemo', 'web.allowNotices', 'chatList.newChat', 'chatList.searchLabel', 'search.clear', 'chatList.filters',
-  'chatList.accounts', 'chatList.favoritesMore', 'recover.button', 'common.close', 'settings.title', 'web.rowMenu'];
+  'chatList.accounts', 'chatList.favoritesMore', 'recover.button', 'common.close', 'settings.title', 'web.rowMenu',
+  'settings.close', 'settings.vault.code.copied'];
 
 const NO_BARS = {banner: null, alerts: [], update: null};
 
 export class App extends Component {
   state = {stage: 'starting', t: {}, lost: false, error: '', busy: false, local: false, progress: '',
-    views: [], place: null, chats: [], list: null, actions: [], menu: null, asking: null, search: '', messages: [], draft: '', notices: '', bars: NO_BARS, toast: null};
+    views: [], place: null, chats: [], list: null, actions: [], menu: null, asking: null, search: '', messages: [], draft: '',
+    notices: '', bars: NO_BARS, toast: null, settings: null};
 
   async componentDidMount() {
     try {
@@ -61,12 +66,15 @@ export class App extends Component {
       chatsChanged: () => this.refreshChats(),
       messagesChanged: id => { if (id === this.state.place?.chatId) this.refreshMessages(); },
     }));
-    await window_onPlace(listener(p => this.moved(p)));
+    await window_onPlace(listener(p => { this.placesTold++; this.moved(p); }));
     await window_onNotice(listener(n => this.notice(n)));
     await window_onTitle(listener(title => { document.title = title; }));
     await bars_onChanged(listener(() => this.refreshBars().catch(reportError)));
     await chatList_onChanged(listener(() => this.refreshList().catch(reportError)));
     await bars_onToast(listener(t => this.toast(t)));
+    await settings_onChanged(listener(() => { if (this.inSettings()) this.refreshSettings(); }));
+    await look_onChanged(listener(applyLook));
+    applyLook(await look_look());
     await this.refreshBars();
     await this.refreshList();
     await this.followNotices();
@@ -74,8 +82,13 @@ export class App extends Component {
     this.setState({error: ''});
     const [views] = await Promise.all([window_views(), this.refreshChats()]); // with any change heard meanwhile
     this.setState({stage: 'main', views, busy: false});
-    await this.moved(await window_place());
+    // The place as it is, unless the core told another while it was asked: that one is newer.
+    const told = this.placesTold;
+    const place = await window_place();
+    if (told === this.placesTold) await this.moved(place);
   }
+
+  placesTold = 0;
 
   // Whether the browser lets this page show notices, told to the core as it changes: the core sends this window a
   // message's notice only when it can show it.
@@ -188,6 +201,7 @@ export class App extends Component {
   async moved(place) {
     const before = this.state.place?.chatId;
     this.setState(this.searching ? {place} : {place, search: place.search});
+    if (place.sheet.kind === 'SETTINGS') this.refreshSettings(); // this.state has it only once drawn
     if (place.chatId === before && this.state.messages.length) return;
     if (place.chatId === null) { this.setState({messages: [], draft: ''}); return; }
     const [messages, draft] = await Promise.all([chat_messages(place.chatId), window_draft(place.chatId)]);
@@ -210,6 +224,18 @@ export class App extends Component {
       this.listError = e.message;
       this.setState({error: e.message});
       throw e;
+    }
+  });
+
+  // Settings, while the place is the settings sheet: the core's pages and the one shown, asked again as it changes.
+  inSettings() { return this.state.place?.sheet?.kind === 'SETTINGS'; }
+
+  refreshSettings = latest(async () => {
+    try {
+      const [nav, page] = await Promise.all([settings_nav(), settings_page()]);
+      if (this.inSettings()) this.setState({settings: {nav, page}});
+    } catch (e) {
+      if (await welcome_signedIn()) throw e; // signed out meanwhile (Perfil's "log out"): its settings went with it
     }
   });
 
@@ -257,7 +283,8 @@ export class App extends Component {
     const allow = s.notices === 'prompt' && html`<button id="allow-notices" class="allow-notices"
       onClick=${() => Notification.requestPermission()}>${t['web.allowNotices']}</button>`;
     return html`${lost}${allow}<div class="shell">
-      <${Rail} t=${t} views=${s.views} place=${s.place} onShow=${v => window_show(v)} onSignOut=${() => this.ask(() => session_logout())}/>
+      <${Rail} t=${t} views=${s.views} place=${s.place} onShow=${v => window_show(v)} onSignOut=${() => this.ask(() => session_logout())}
+        onSettings=${() => this.ask(() => settings_show(''))}/>
       <div class="list">
         <${Bars} bars=${s.bars} onDismiss=${() => this.ask(() => bars_dismissUpdate())} onFix=${n => this.ask(() => bars_fixAlert(n))}/>
         <${Chats} t=${t} list=${s.list} actions=${s.actions} search=${s.search} onSearch=${text => this.search(text)}
@@ -274,6 +301,7 @@ export class App extends Component {
       </main>
     </div>
     <${Sheet} t=${t} sheet=${s.place?.sheet} onClose=${() => this.ask(() => window_closeSheet())}/>
+    ${this.inSettings() && s.settings && html`<${SettingsFrame} t=${t} settings=${s.settings} onDone=${() => this.refreshSettings()}/>`}
     ${s.menu && html`<${Menu} menu=${s.menu} onClose=${() => this.setState({menu: null})}
       onChoose=${item => this.choose(s.menu.rowId, item, s.menu.opener)}/>`}
     ${s.asking && html`<${Ask} ask=${s.asking} onClose=${() => this.setState({asking: null})}

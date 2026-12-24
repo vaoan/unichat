@@ -5,7 +5,6 @@ import app.unichat.api.AiFailure;
 import app.unichat.Present;
 import app.unichat.model.Message;
 import app.unichat.service.ScriptedChatService;
-import edu.umd.cs.findbugs.annotations.SuppressFBWarnings;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -324,6 +323,30 @@ class SendQueueTest {
         assertEquals(2, sent().size() - before, "and send nothing more");
     }
 
+    /** Signing out, asked from any window or the core's settings, sends what waits in a service's queue first. */
+    @Test
+    void signingOutSendsWhatsWaitingAsWritten() {
+        SendQueue q = SendQueue.of(svc);
+        java.util.concurrent.CountDownLatch cancelledNow = new java.util.concurrent.CountDownLatch(1);
+        q.useWriter(() -> new AiReplyButton.Writer() {
+            @Override public @Nullable String write(String prompt) {
+                try {
+                    cancelledNow.await(); // the correction takes as long as it's let
+                } catch (InterruptedException e) {
+                    Thread.currentThread().interrupt();
+                }
+                return null;
+            }
+
+            @Override public void cancel() { cancelledNow.countDown(); }
+        });
+        int before = sent().size();
+        q.submit(CHAT, "me voy q ya", null);
+        assertEquals(before, sent().size(), "waiting for its correction");
+        app.unichat.service.SignOutWaits.finishAll();
+        assertEquals(List.of("me voy q ya"), sent().subList(before, sent().size()), "sent as written before signing out");
+    }
+
     @Test
     void whileOneIsBeingSentTheQueueCanStillBeLookedAtAndAddedTo() throws Exception {
         sendGate = new java.util.concurrent.CountDownLatch(1);
@@ -348,12 +371,8 @@ class SendQueueTest {
     }
 
     @Test
-    @SuppressFBWarnings(value = "DM_GC", justification = "it measures what is kept after a collection (as its NOPMD says)")
     void aQueueNeverKeepsItsServiceAlive() {
         java.lang.ref.WeakReference<app.unichat.service.ChatService> gone = queuedThenDropped();
-        while (gone.get() != null) { // collected once nothing but the queue's registry holds it
-            System.gc(); // NOPMD: DoNotCallGarbageCollectionExplicitly, it measures what is kept after a collection
-            Thread.onSpinWait();
-        }
+        assertTrue(app.unichat.Collected.collected(gone), "collected once nothing but the queue's registry holds it");
     }
 }

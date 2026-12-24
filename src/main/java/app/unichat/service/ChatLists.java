@@ -67,7 +67,7 @@ final class ChatLists implements ChatList {
                 : noNetwork ? I18n.t("chatList.empty.noNetwork")
                 : I18n.t("chatList.empty.none");
         // A fresh computer, as Ajustes → Cuentas offers it: a bridge to sign in through and a cloud to bring them from.
-        boolean recover = noNetwork && accounts.isEmpty() && svc.bridgeAccess() != null && views.cloud() != null;
+        boolean recover = noNetwork && accounts.isEmpty() && CloudRecovery.offered(svc, views.cloud());
         return new ChatListView(title, true, filters(p), accountChoices(p, f, all, accounts), favorites(p, f, all, inbox, x), null,
                 List.copyOf(rows), empty, recover);
     }
@@ -187,15 +187,12 @@ final class ChatLists implements ChatList {
         } else {
             switch (choiceId) {
                 case "newChat" -> s.showSheet(new Sheet(Sheet.Kind.NEW_CHAT, p.network(), ""));
-                case "recover" -> s.showSheet(new Sheet(Sheet.Kind.SETTINGS, null, RECOVER));
+                case "recover" -> s.showSheet(new Sheet(Sheet.Kind.SETTINGS, null, CloudRecovery.PAGE));
                 case "back" -> back(s, p);
                 default -> { } // a choice this list doesn't know (an older window's) changes nothing
             }
         }
     }
-
-    /** The settings' page that recovers from the cloud, as the sheet names it. */
-    static final String RECOVER = "recover";
 
     private static void back(WindowState s, Place p) {
         if (p.spaceId() != null) s.openSpace(null);

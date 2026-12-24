@@ -20,13 +20,11 @@ import app.unichat.ui.emoji.GifGrid;
 import app.unichat.ui.emoji.MediaItems;
 import app.unichat.ui.emoji.StickerGrid;
 import app.unichat.ui.emoji.StickerSuggestions;
-import app.unichat.ui.login.AccountsPane;
 import app.unichat.ui.media.AudioBar;
 import app.unichat.ui.media.AudioPlayback;
 import app.unichat.ui.media.ImageCache;
-import app.unichat.ui.settings.CloudPage;
 import app.unichat.ui.settings.SettingsWindow;
-import app.unichat.ui.settings.SyncedSettings;
+import app.unichat.ui.settings.LookFollower;
 import app.unichat.ui.timeline.CloakBar;
 import app.unichat.ui.timeline.CloakSend;
 import app.unichat.ui.timeline.Composer;
@@ -64,10 +62,11 @@ public final class MainView extends StackPane {
     private final Stage stage;
     /** Where this window is, as the core keeps it. */
     private final KeptPlace place;
-    /** This window's chat list in the core. */
-    private final app.unichat.api.ChatList chatList;
     /** The sheet the core puts over the window, drawn from its place. */
     private final PlaceSheet sheets;
+    private final app.unichat.api.WindowRoles roles; // this window's in the core: its list and its settings too
+    /** Stops following the core's look (a view replaced keeps nothing listening). */
+    private final Runnable unfollowLook;
     private final ChatListPane listPane;
     private final ThreadPane thread;
     private final InfoPane info;
@@ -126,11 +125,7 @@ public final class MainView extends StackPane {
         @Override public void messagesChanged(String chatId) { scheduleThread(chatId); }
         @Override public void accountsChanged() {
             scheduleChats();
-            Platform.runLater(() -> {
-                AccountsPane accounts = SettingsWindow.accountsPage();
-                if (accounts != null) accounts.refresh();
-                stickers.rebuildOnce(svc.accounts());
-            });
+            Platform.runLater(() -> stickers.rebuildOnce(svc.accounts())); // Ajustes → Cuentas is the core's: it redraws itself
         }
         // A message's notice, a reminder and the unread count are the core's (service/Notices): they go on with no window.
     };
@@ -153,8 +148,8 @@ public final class MainView extends StackPane {
     public MainView(ChatService given, Stage stage, app.unichat.api.WindowRoles roles, java.nio.file.@Nullable Path uploadsKept,
                     Runnable onLogout, Consumer<String> openLink) {
         this.svc = app.unichat.service.WindowSide.of(given); // the core, as this window speaks to it
+        this.roles = roles;
         this.place = new KeptPlace(roles.place());
-        this.chatList = roles.list();
         this.stage = stage;
         this.audio = new AudioPlayback(this.svc, this::toast);
         this.onLogout = () -> {
@@ -163,7 +158,7 @@ public final class MainView extends StackPane {
         };
         getStyleClass().add("main-root");
 
-        menus = new RowMenus(chatList, new AskSheet(this::showOverlay, this::hideOverlay, this::toast));
+        menus = new RowMenus(roles.list(), new AskSheet(this::showOverlay, this::hideOverlay, this::toast));
         listPane = new ChatListPane(this.svc, place, menus);
         listPane.setOnChatAsked(id -> expect(id, null));
         barsView = new BarsView(roles.bars(), stage, openLink, this::showToast);
@@ -245,6 +240,7 @@ public final class MainView extends StackPane {
         addEventHandler(KeyEvent.KEY_PRESSED, shortcuts::typeIntoComposer); // a handler: after anything that used the key
         addEventFilter(KeyEvent.KEY_RELEASED, e -> thread.composer().aiKeyReleased(e.getCode()));
         stage.showingProperty().addListener(onShowing);
+        unfollowLook = LookFollower.followWhileSeen(this, roles.look(), this::appearanceChanged); // seen only: a closed one hears none
 
         this.svc.addListener(listener);
         refreshAll();
@@ -264,6 +260,7 @@ public final class MainView extends StackPane {
     private final FxCoalescer catchingUp = new FxCoalescer(this::catchUp);
 
     public void dispose() {
+        unfollowLook.run();
         stage.showingProperty().removeListener(onShowing);
         thread.dispose();
         audio.stop();
@@ -311,7 +308,7 @@ public final class MainView extends StackPane {
     /** Warms the photo cache with the most recent chats, so even the first open of a chat shows no initials. */
     private void preloadAvatars() {
         if (avatarsPreloaded) return;
-        List<String> recent = chatList.recentPictures();
+        List<String> recent = roles.list().recentPictures();
         if (recent.isEmpty()) return;
         avatarsPreloaded = true;
         for (String url : recent) { var _ = ImageCache.load(url, svc, ImageCache.Tier.SMALL); }
@@ -449,7 +446,7 @@ public final class MainView extends StackPane {
     /** {@link #openChatId(String)}, then {@code then} once it's drawn here (none: nothing). */
     public void openChatId(String id, @Nullable Runnable then) {
         expect(id, then);
-        place.ask(() -> chatList.openChat(id));
+        place.ask(() -> roles.list().openChat(id));
     }
 
     /** ⓘ button / ⌘⇧I: the side panel on its Perfil tab. */
@@ -620,7 +617,7 @@ public final class MainView extends StackPane {
 
     /** Nuevo chat (⌘N / Ctrl+N): the core puts its sheet over the window, for the network the list shows. */
     public void showNewChat() {
-        place.ask(() -> chatList.choose("newChat"));
+        place.ask(() -> roles.list().choose("newChat"));
     }
 
     public void showCommandBar() {
@@ -633,7 +630,7 @@ public final class MainView extends StackPane {
                 new CommandBar.Command(I18n.t("main.cmd.folders"), "", listPane::showFolders),
                 new CommandBar.Command(I18n.t("main.cmd.newChat"), Shortcuts.key("N"), this::showNewChat),
                 new CommandBar.Command(I18n.t("main.cmd.accounts"), "", this::showAccounts),
-                new CommandBar.Command(I18n.t("main.cmd.addAccount"), "", () -> showAccounts().showPicker()),
+                new CommandBar.Command(I18n.t("main.cmd.addAccount"), "", () -> addAccount(null)),
                 new CommandBar.Command(I18n.t("main.cmd.settings"), Shortcuts.key(","), this::showSettings),
                 new CommandBar.Command(I18n.t("main.cmd.logout"), "", onLogout)
         ));
@@ -650,11 +647,10 @@ public final class MainView extends StackPane {
         });
     }
 
-    /** Opens Settings → Accounts (list of accounts, add account, login wizard). */
-    public AccountsPane showAccounts() {
+    /** Opens Settings → Accounts. */
+    public void showAccounts() {
         showSettings();
         SettingsWindow.select("accounts");
-        return java.util.Objects.requireNonNull(SettingsWindow.accountsPage(), "selecting the accounts page builds it");
     }
 
     /** Filters the inbox to one network (all its accounts). */
@@ -662,13 +658,14 @@ public final class MainView extends StackPane {
         listPane.showNetwork(n, null);
     }
 
-    /** Starts the login of one more account on {@code n} and opens its bridge-bot chat. */
-    public void addAccount(Network n) {
-        showAccounts().startLogin(n);
+    /** Starts the login of one more account on {@code n}, or offers the networks to pick from (null). */
+    public void addAccount(@Nullable Network n) {
+        showSettings();
+        SettingsWindow.signIn(roles, n);
     }
 
     public void showSettings() {
-        SettingsWindow.show(stage, svc, this::appearanceChanged, onLogout, this::openChatId, this::toast);
+        SettingsWindow.show(stage, svc, roles, this::openChatId, this::toast);
     }
 
     /** The stickers of the one emoji typed, above the message box. */
@@ -704,7 +701,6 @@ public final class MainView extends StackPane {
 
     /** The person's cloud for Ajustes → Nube; null: none (the demo). */
     public void useCloud(@Nullable CloudSync cloud) {
-        CloudPage.use(cloud);
         // Older kept texts above a chat: this computer's and the vault's other computers', named as the vault names them.
         keptStop.run();
         keptStop = () -> { };
@@ -720,8 +716,4 @@ public final class MainView extends StackPane {
         }
     }
 
-    /** The settings changed on another computer and came through the cloud: applied now, as Ajustes would. UI thread. */
-    public void settingsSynced() {
-        SyncedSettings.apply(this::appearanceChanged);
-    }
 }

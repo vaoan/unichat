@@ -1,6 +1,5 @@
 package app.unichat.matrix;
 
-import edu.umd.cs.findbugs.annotations.SuppressFBWarnings;
 import com.sun.net.httpserver.HttpServer;
 import org.junit.jupiter.api.Test;
 
@@ -30,7 +29,6 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
  */
 class SyncBodyNotKeptTest {
     @Test
-    @SuppressFBWarnings(value = "DM_GC", justification = "it measures what is kept after a collection (as its NOPMD says)")
     void aBodyAlreadyReadIsNotKeptByTheConnectionTheNextRequestReuses() throws Exception {
         HttpServer server = HttpServer.create(new InetSocketAddress(InetAddress.getLoopbackAddress(), 0), 0);
         Set<Integer> clientPorts = ConcurrentHashMap.newKeySet();
@@ -65,13 +63,10 @@ class SyncBodyNotKeptTest {
             CompletableFuture<HttpResponse<String>> poll = http.sendAsync(
                     HttpRequest.newBuilder(base.resolve("/poll")).timeout(Duration.ofMinutes(1)).GET().build(),
                     HttpResponse.BodyHandlers.ofString());
-            boolean cleared = false;
+            boolean cleared;
             try {
                 longPollArrived.await();
-                for (int round = 0; round < 50 && !cleared; round++) {
-                    System.gc(); // NOPMD: DoNotCallGarbageCollectionExplicitly, it measures what is kept after a collection
-                    cleared = body.get() == null;
-                }
+                cleared = app.unichat.Collected.collected(body);
             } finally {
                 release.countDown(); // before the client closes: close() waits for the held poll
             }

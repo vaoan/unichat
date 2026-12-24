@@ -3,10 +3,7 @@ package app.unichat.ui;
 import app.unichat.api.Preferences;
 import app.unichat.api.Core;
 import app.unichat.support.Numbers;
-import app.unichat.support.Os;
-import app.unichat.support.Processes;
-import java.io.IOException;
-import edu.umd.cs.findbugs.annotations.SuppressFBWarnings;
+import app.unichat.support.SystemLook;
 import javafx.scene.Parent;
 import javafx.scene.Scene;
 import org.jspecify.annotations.Nullable;
@@ -22,10 +19,6 @@ public final class Theme {
 
     private static final List<Scene> SCENES = new ArrayList<>();
     private static final String CSS = Objects.requireNonNull(Theme.class.getResource("/app/unichat/css/app.css")).toExternalForm();
-    /** What the system says, asked once until {@link #applyAll}; null: not asked yet. */
-    private static @Nullable Boolean systemDark;
-    private static @Nullable Boolean systemContrast;
-    private static @Nullable Boolean systemReducedMotion;
 
     /**
      * Styles {@code scene} and keeps it in step with theme changes while its window shows. A closed window keeps its
@@ -58,9 +51,7 @@ public final class Theme {
     static int registered() { return SCENES.size(); }
 
     public static void applyAll() {
-        systemDark = null;
-        systemContrast = null;
-        systemReducedMotion = null;
+        SystemLook.askAgain(); // what the system says, asked once until the next applyAll
         SCENES.forEach(Theme::apply);
     }
 
@@ -150,66 +141,12 @@ public final class Theme {
         return cur;
     }
 
-    /** Windows high-contrast theme / macOS "Aumentar contraste". */
-    @SuppressFBWarnings(value = "LI_LAZY_INIT_STATIC", justification = "on the FX thread only, like the rest of Theme")
-    public static boolean systemHighContrast() {
-        if (systemContrast != null) return systemContrast;
-        try {
-            if (Os.windows()) {
-                String out = run("reg", "query", "HKCU\\Control Panel\\Accessibility\\HighContrast", "/v", "Flags");
-                java.util.regex.Matcher m = java.util.regex.Pattern.compile("REG_SZ\\s+(\\d+)").matcher(out);
-                systemContrast = m.find() && (Integer.parseInt(m.group(1)) & 1) == 1;
-            } else if (Os.mac()) {
-                systemContrast = run("defaults", "read", "com.apple.universalaccess", "increaseContrast").trim().equals("1");
-            } else {
-                systemContrast = run("gsettings", "get", "org.gnome.desktop.a11y.interface", "high-contrast").contains("true");
-            }
-        } catch (Exception e) {
-            systemContrast = false;
-        }
-        return systemContrast;
-    }
+    /** Windows high-contrast theme / macOS "Aumentar contraste" ({@link SystemLook}). */
+    public static boolean systemHighContrast() { return SystemLook.highContrast(); }
 
-    /** Windows "Mostrar animaciones" off / macOS "Reducir movimiento". */
-    @SuppressFBWarnings(value = "LI_LAZY_INIT_STATIC", justification = "on the FX thread only, like the rest of Theme")
-    public static boolean systemReducedMotion() {
-        if (systemReducedMotion != null) return systemReducedMotion;
-        try {
-            if (Os.windows()) {
-                String out = run("reg", "query", "HKCU\\Control Panel\\Desktop\\WindowMetrics", "/v", "MinAnimate");
-                systemReducedMotion = out.matches("(?s).*REG_SZ\\s+0\\b.*");
-            } else if (Os.mac()) {
-                systemReducedMotion = run("defaults", "read", "com.apple.universalaccess", "reduceMotion").trim().equals("1");
-            } else {
-                systemReducedMotion = run("gsettings", "get", "org.gnome.desktop.interface", "enable-animations").contains("false");
-            }
-        } catch (Exception e) {
-            systemReducedMotion = false;
-        }
-        return systemReducedMotion;
-    }
+    /** Windows "Mostrar animaciones" off / macOS "Reducir movimiento" ({@link SystemLook}). */
+    public static boolean systemReducedMotion() { return SystemLook.reducedMotion(); }
 
-    /** Reads the OS appearance once per {@link #applyAll()}: Windows registry / macOS defaults / GTK theme. */
-    @SuppressFBWarnings(value = {"IMPROPER_UNICODE", "LI_LAZY_INIT_STATIC"}, justification = "macOS's own defaults output; it only picks dark or light; on the FX thread only, like the rest of Theme")
-    static boolean systemDark() {
-        if (systemDark != null) return systemDark;
-        try {
-            if (Os.windows()) {
-                String out = run("reg", "query", "HKCU\\Software\\Microsoft\\Windows\\CurrentVersion\\Themes\\Personalize",
-                        "/v", "AppsUseLightTheme");
-                systemDark = out.contains("0x0");
-            } else if (Os.mac()) {
-                systemDark = run("defaults", "read", "-g", "AppleInterfaceStyle").trim().equalsIgnoreCase("dark");
-            } else {
-                systemDark = run("gsettings", "get", "org.gnome.desktop.interface", "color-scheme").contains("dark");
-            }
-        } catch (Exception e) {
-            systemDark = false;
-        }
-        return systemDark;
-    }
-
-    private static String run(String... cmd) throws IOException, InterruptedException {
-        return Processes.capture(List.of(cmd), 3).out();
-    }
+    /** The system's dark mode ({@link SystemLook}). */
+    static boolean systemDark() { return SystemLook.dark(); }
 }

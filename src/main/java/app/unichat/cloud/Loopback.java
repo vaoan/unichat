@@ -34,8 +34,15 @@ final class Loopback {
 
     private Loopback() {}
 
+    /**
+     * The server, its answers worked out off its dispatcher: stopping it (a sign-in cancelled, a session ending) joins
+     * the dispatcher, which would otherwise wait for a token exchange still going (30 s at most, with every lock its
+     * caller holds).
+     */
     static HttpServer server(int port) throws IOException {
-        return HttpServer.create(new InetSocketAddress(InetAddress.getLoopbackAddress(), port), 0);
+        HttpServer s = HttpServer.create(new InetSocketAddress(InetAddress.getLoopbackAddress(), port), 0);
+        s.setExecutor(java.util.concurrent.Executors.newVirtualThreadPerTaskExecutor());
+        return s;
     }
 
     /** The browser left past the deadline: nothing went wrong, the person didn't finish. */

@@ -24,7 +24,7 @@ final class Throttle {
         synchronized (waiting) {
             if (!waiting.add(key)) return;
         }
-        Redraws.PENDING.incrementAndGet();
+        Redraws.ask();
         Platform.runLater(() -> {
             long wait = gapMs - (System.currentTimeMillis() - lastRun);
             if (wait <= 0) {
@@ -47,7 +47,7 @@ final class Throttle {
         try {
             job.run();
         } finally {
-            Redraws.PENDING.decrementAndGet();
+            Redraws.done();
         }
     }
 }

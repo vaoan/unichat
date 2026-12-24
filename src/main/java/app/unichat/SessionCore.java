@@ -85,6 +85,7 @@ public final class SessionCore implements Session {
         app.unichat.stt.Transcripts.get().audioFrom(url -> svc.media(url, 0, 0)); // the core downloads what it transcribes
         if (looksForUpdates(svc)) app.unichat.update.UpdateChecker.get().start(); // with the core's settings, a window alone or not
         if (!svc.demo() || System.getProperty("unichat.snapshot") != null) core.startCloud();
+        app.unichat.service.WindowViews.of(svc).useSession(core); // the settings sign out of it and draw its cloud
         svc.start();
         return core;
     }
@@ -131,7 +132,9 @@ public final class SessionCore implements Session {
         app.unichat.service.WindowViews.forget(svc); // the windows' bars hear nothing of a session signing out: their roles go with it
         app.unichat.service.UploadQueue.forget(svc); // its batch is tried no more through the service going, and stays for the next start
         stopCloud();
-        var _ = svc.logout().<@Nullable Void>handle((v, err) -> {
+        // What's still waiting to go is sent first (seconds at most), whoever asked to sign out.
+        var _ = CompletableFuture.runAsync(app.unichat.service.SignOutWaits::finishAll, r -> Thread.ofVirtual().start(r))
+                .thenCompose(v -> svc.logout()).<@Nullable Void>handle((v, err) -> {
             if (err != null) System.err.println("Signing out: " + err);
             svc.stop();
             Settings.get().clearSession();
@@ -190,14 +193,13 @@ public final class SessionCore implements Session {
     private void startCloud() {
         AutoSave save = AutoSave.of(svc);
         SignInTold told = new SignInTold(line -> tell(s -> s.toast(line)), (title, body, state) -> tell(s -> s.signInNotice(title, body, state)));
-        Cloud c = Cloud.create(Settings.dataDir(), svc::preferencesJson, svc::adoptPreferences, () -> tell(Shown::settingsSynced),
+        Cloud c = Cloud.create(Settings.dataDir(), svc::preferencesJson, svc::adoptPreferences, app.unichat.service.SettingsAdopted::apply,
                 save::folders,
                 new CloudInputs.Texts(AutoSave.textsDir(), AutoSave::isTextCopy, save::textsArrived),
                 new CloudInputs.Personal(app.unichat.service.PinnedMessages.get()::json, app.unichat.service.PinnedMessages.get()::adopt,
                         Settings.get().dir().resolve("transcripts"), () -> signedHere(svc), SessionCore::sharedSessions,
                         signInFrom(svc, told)));
         cloud = c;
-        app.unichat.service.WindowViews.of(svc).useCloud(c); // an empty inbox offers to recover from it, in every window
         // What a chat says goes up as soon as it's kept, and looking at a deleted message asks the other computers first.
         save.setTextSync(() -> { var _ = c.textsNow(); }, c::textsNow);
         c.addListener(() -> tell(Shown::cloudChanged));

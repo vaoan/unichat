@@ -19,13 +19,13 @@ public final class FxCoalescer {
 
     public void request() {
         if (!queued.compareAndSet(false, true)) return;
-        Redraws.PENDING.incrementAndGet();
+        Redraws.ask();
         Platform.runLater(() -> {
             queued.set(false);
             try {
                 job.run();
             } finally {
-                Redraws.PENDING.decrementAndGet();
+                Redraws.done();
             }
         });
     }

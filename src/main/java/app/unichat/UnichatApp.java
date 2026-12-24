@@ -205,6 +205,7 @@ public final class UnichatApp extends Application {
         service = null;
         session = null;
         ownSession = null;
+        SettingsWindow.close(); // signed out from its profile page, or anywhere: it goes with the session
         dropView();
         RemoteCore r = remote; // NOPMD: CloseResource, the window's link to its core, closed when the window ends
         scene.setRoot(new LoginView(r != null ? r.welcome() : ownWelcome, Browser::open));
@@ -321,16 +322,9 @@ public final class UnichatApp extends Application {
         }
     }
 
-    /** What the session tells this window: the toast, settings adopted from another computer, the cloud on the gear. */
+    /** What the session tells this window: the toast and the cloud on the gear. */
     private Session.Shown shown(@Nullable CloudSync cloud) {
         return new Session.Shown() {
-            @Override public void settingsSynced() {
-                Platform.runLater(() -> {
-                    MainView v = view;
-                    if (v != null) v.settingsSynced();
-                    else app.unichat.ui.settings.SyncedSettings.apply(() -> { });
-                });
-            }
             @Override public void cloudChanged() {
                 if (cloud == null) return;
                 Platform.runLater(() -> { // read on the UI thread, where it's shown: one read before could land after a newer one

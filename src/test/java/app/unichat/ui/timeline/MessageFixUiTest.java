@@ -68,7 +68,7 @@ class MessageFixUiTest {
                 return super.sendText(chatId, text, replyToId);
             }
         };
-        AiReplyButton.SHOWN.set(true);
+        AiButtons.show(true);
         thread = FxWait.fx(() -> {
             stage = new Stage();
             stage.setOpacity(0);
@@ -82,7 +82,7 @@ class MessageFixUiTest {
 
     @AfterEach
     void close() throws Exception {
-        AiReplyButton.SHOWN.set(false);
+        AiButtons.show(false);
         svc.stop();
         FxWait.onFx(() -> { // the view goes with its window: disposed and out of its scene (src/test/CLAUDE.md)
             view.dispose();
@@ -207,7 +207,7 @@ class MessageFixUiTest {
         Message m = svc.messages(CHAT).getLast();
         m.setStatus(app.unichat.model.MessageStatus.SENT);
         assertTrue(menu(m).contains("Corregir con IA"));
-        AiReplyButton.SHOWN.set(false);
+        AiButtons.show(false);
         assertFalse(menu(m).contains("Corregir con IA"));
     }
 }

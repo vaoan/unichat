@@ -76,13 +76,8 @@ final class PlaceSheet {
 
     /** The settings on {@code s}'s page; their window closing is told back once. */
     private void settings(Sheet s) {
-        Network n = s.network();
         switch (s.page()) {
-            case "recover" -> view.showAccounts().showRecover();
-            case "addAccount" -> {
-                if (n != null) view.addAccount(n);
-                else view.showAccounts();
-            }
+            case "addAccount" -> view.addAccount(s.network());
             case "" -> view.showSettings();
             default -> {
                 view.showSettings();

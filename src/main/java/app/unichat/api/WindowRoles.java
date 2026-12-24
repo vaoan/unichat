@@ -2,6 +2,12 @@ package app.unichat.api;
 
 /**
  * Everything the core serves one window that is that window's own: its place ({@link WindowState}), what it shows
- * around its list ({@link Bars}) and the list itself ({@link ChatList}).
+ * around its list ({@link Bars}), the list itself ({@link ChatList}), its settings ({@link SettingsPages}) and how it
+ * looks ({@link Appearance}).
  */
-public record WindowRoles(WindowState place, Bars bars, ChatList list) {}
+public record WindowRoles(WindowState place, Bars bars, ChatList list, SettingsPages settings, Appearance look) {
+    /** The same roles, the window's place kept in {@code p} instead (a test's window of its own). */
+    public WindowRoles withPlace(WindowState p) {
+        return new WindowRoles(p, bars, list, settings, look);
+    }
+}

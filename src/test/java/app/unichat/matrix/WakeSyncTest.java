@@ -30,10 +30,14 @@ class WakeSyncTest {
     private final Changes changes = new Changes();
     /** Holds the long poll open until the test ends. */
     private final CountDownLatch hang = new CountDownLatch(1);
+    /** Holds the catch-up after waking until the test has looked at the state it leaves meanwhile. */
+    private final CountDownLatch catchUp = new CountDownLatch(1);
+    private final java.util.concurrent.atomic.AtomicBoolean woken = new java.util.concurrent.atomic.AtomicBoolean();
 
     @AfterEach
     void stop() {
         hang.countDown();
+        catchUp.countDown();
         if (svc != null) svc.stop();
         if (server != null) server.stop(0);
     }
@@ -50,12 +54,11 @@ class WakeSyncTest {
                 syncs.add(q);
                 changes.changed();
                 // The long poll (timeout=30000) hangs, like one left open before the computer slept.
-                if (q.contains("timeout=30000")) {
-                    try {
-                        hang.await();
-                    } catch (InterruptedException e) {
-                        return;
-                    }
+                try {
+                    if (q.contains("timeout=30000")) hang.await();
+                    else if (woken.get()) catchUp.await(); // the catch-up after waking
+                } catch (InterruptedException e) {
+                    return;
                 }
             }
             byte[] b = (path.endsWith("/sync") ? "{\"next_batch\":\"b" + syncs.size() + "\"}" : "{}").getBytes(StandardCharsets.UTF_8);
@@ -74,9 +77,12 @@ class WakeSyncTest {
         changes.until(() -> syncs.stream().anyMatch(q -> q.contains("timeout=30000")));
         int before = syncs.size();
 
+        woken.set(true);
         svc.wake();
         assertEquals(ConnectionState.CONNECTING, svc.connectionState(), "shown until the catch-up is in");
         changes.until(() -> syncs.size() > before && syncs.get(before).contains("timeout=0"));
+        assertEquals(ConnectionState.CONNECTING, svc.connectionState(), "still, while the catch-up is asked");
+        catchUp.countDown();
         changes.until(() -> svc.connectionState() == ConnectionState.ONLINE);
         assertTrue(syncs.get(before).contains("since="), "a catch-up, not a full sync: " + syncs.get(before));
     }

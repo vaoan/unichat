@@ -162,7 +162,7 @@ class ChatListsTest {
         assertFalse(list.view().offersRecover(), "no bridge, no cloud");
         svc.bridged(true);
         assertFalse(list.view().offersRecover(), "no cloud");
-        views.useCloud(ListedService.aCloud());
+        views.useSession(new FakeSession(ListedService.aCloud()));
         assertTrue(list.view().offersRecover(), "a fresh computer with a cloud");
         svc.setAccounts(account("w", Network.WHATSAPP, AccountStatus.NEEDS_LOGIN));
         assertFalse(list.view().offersRecover(), "an account waiting to sign in again: not a fresh computer");
@@ -170,7 +170,7 @@ class ChatListsTest {
         svc.bridged(false);
         assertFalse(list.view().offersRecover(), "nothing to sign in through");
         svc.bridged(true);
-        views.useCloud(null);
+        views.useSession(new FakeSession());
         assertFalse(list.view().offersRecover());
     }
 

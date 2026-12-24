@@ -4,6 +4,9 @@ import org.jspecify.annotations.Nullable;
 
 /** The person's own Telegram API keys (my.telegram.org), which Telegram's bridge needs. */
 public interface TelegramApiKeys {
+    /** Where the person makes their keys. */
+    String WHERE = "https://my.telegram.org";
+
     /** None saved, none taken: until the app sets the real one, and in tests. */
     TelegramApiKeys NONE = new TelegramApiKeys() {
         @Override public String apiId() { return ""; }

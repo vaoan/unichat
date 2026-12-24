@@ -13,7 +13,7 @@ Each package may only depend on the ones below it. `ArchitectureTest` checks thi
 | `ui` | JavaFX screens. The only package (besides the root) that uses JavaFX | what's below, except `matrix` |
 | `matrix` | `ChatService` over Matrix | `service`, `bridge`, `gif`, `links`, `login`, `model`, `settings`, `support`, `video` (converting a photo before sending it) |
 | `api` | The boundary: the roles the window uses from the core and the records they carry (`Core` holds them) | `model`, `support` |
-| `service` | The API the UI uses (`ChatService`, `BridgeAccess`) and demo mode | `login`, `model`, `settings` |
+| `service` | The API the UI uses (`ChatService`, `BridgeAccess`), the windows' state and settings' pages (`service.pages`) and demo mode | `api`, `codec` (the converter's page), `login`, `model`, `settings`, `support` |
 | `server` | Local server: installs, starts and watches tuwunel and the bridges | `bridge`, `settings`, `support` |
 | `desk` | The computer's side of notices, owned by the core with or without a window: the tray (`Tray`, implements `api.SystemNotices`), the macOS menu-bar helper (`NativeBar`), the Dock/taskbar badge, and the screen-away sources (`MacScreen`, `WindowsScreen`). AWT and JNA, no JavaFX (`ArchitectureTest.deskHasNoWindowInIt`); no window reaches it (`theUiNeverReachesTheComputersSide`) | `api`, `service`, `model`, `support` |
 | `stt` | Speech to text | `settings`, `support`, `video` |
@@ -39,6 +39,10 @@ What exists only with bridges goes in `BridgeAccess`, which the demo doesn't imp
 `svc instanceof BridgeAccess` instead of naming `MatrixChatService`.
 
 ## `service`: small interfaces
+
+The settings' pages are `service.pages` (each page a `PageMaker` drawing a `Form`, a window's step a `Step`), served to
+every window by `service.WindowSettings` through the `settings` role: what each page shows, offers and refuses is
+decided there, never in a window.
 
 `ChatService` brings together interfaces by role: `ChatSession`, `ChatReader`, `MediaSource`, `ChatMessaging`, `ChatPreferences`,
 `NetworkAccounts`, `ContactDirectory`, `GroupDirectory`, `ChatFolders` (folders), `ArchiveWaking` (what rests while the archive is closed; nothing in the demo) and `OlderChats` ("Load older chats"; only with bridges, and in the demo only for snapshots). A new class asks only for the role it needs: `ImageCache`
@@ -123,9 +127,9 @@ the areas use it, and `MainView` puts them together. A member is `public` only w
 | `ui.timeline` | The open chat (`ThreadPane`, `TimelineScroll`, `MessageRowView`, `MessageLine`), message HTML, the composer and its parts, message actions |
 | `ui.media` | Photos, video, audio and animations: viewers, players, caches, tiles, the profile's media |
 | `ui.emoji` | Emoji picker, search and inline pictures, reactions, sticker and GIF grids, the media library |
-| `ui.settings` | `SettingsWindow`, `SettingsForm` and the pages (`NetworksPage`, `AiReplyPage`…); settings applied live from the cloud |
+| `ui.settings` | `SettingsWindow`, `PageView` (with `SettingsForm`, `SettingsRow` and `ItemControls`) drawing the core's pages (`service.pages`), `CodeActions` (a recovery code copied, saved or printed), `LookFollower` applying the core's look |
 | `ui.desktop` | Dock, window switching, menus, quitting (the tray and notices are `desk`) |
-| `ui.login` | Signing in, bridge logins, accounts, Telegram keys, Discord servers |
+| `ui.login` | Signing in, bridge logins, adding an account (the networks and their sign-in, until phase 7 makes them the core's), Telegram keys |
 
 ## `server`
 

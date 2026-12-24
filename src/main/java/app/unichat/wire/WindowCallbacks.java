@@ -112,7 +112,7 @@ final class WindowCallbacks {
             try {
                 how.run();
             } catch (RuntimeException e) {
-                System.err.println("Undoing what a window left failed: " + e);
+                System.err.println("Undoing what a window left failed: " + e + (e.getCause() == null ? "" : " (" + e.getCause() + ")"));
             }
         }
     }

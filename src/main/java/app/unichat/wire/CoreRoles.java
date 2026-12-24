@@ -33,6 +33,10 @@ public final class CoreRoles {
     public static final String BARS = "bars";
     /** Each window's chat list as the core draws it ({@link app.unichat.api.ChatList}): its own, by its id. */
     public static final String CHAT_LIST = "chatList";
+    /** Each window's settings ({@link app.unichat.api.SettingsPages}): its own, by its id. */
+    public static final String SETTINGS = "settings";
+    /** How each window looks ({@link app.unichat.api.Appearance}). */
+    public static final String LOOK = "look";
 
     private CoreRoles() {}
 
@@ -76,6 +80,8 @@ public final class CoreRoles {
         roles.put(WINDOW, perWindow(app.unichat.api.WindowState.class, svc, app.unichat.api.WindowRoles::place));
         roles.put(BARS, perWindow(app.unichat.api.Bars.class, svc, app.unichat.api.WindowRoles::bars));
         roles.put(CHAT_LIST, perWindow(app.unichat.api.ChatList.class, svc, app.unichat.api.WindowRoles::list));
+        roles.put(SETTINGS, perWindow(app.unichat.api.SettingsPages.class, svc, app.unichat.api.WindowRoles::settings));
+        roles.put(LOOK, perWindow(app.unichat.api.Appearance.class, svc, app.unichat.api.WindowRoles::look));
         for (Method getter : coreGetters()) {
             try {
                 roles.put(getter.getName(), new WireServer.Role(getter.getReturnType(), getter.invoke(null)));

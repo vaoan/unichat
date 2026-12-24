@@ -3,7 +3,6 @@
 // the keyboard back to what was focused before it.
 import { Component } from '../vendor/preact.module.js';
 import { html } from '../ui.js';
-import { Settings } from './settings.js';
 
 // The frame every sheet shares: over a backdrop, Esc anywhere and a click outside close it, the focus starts inside.
 class Frame extends Component {
@@ -29,13 +28,13 @@ class Frame extends Component {
   }
 }
 
+// Settings are drawn by their own frame (settings-frame.js), from the settings role.
 export function Sheet({ t, sheet, onClose }) {
-  if (!sheet || sheet.kind === 'NONE') return null;
+  if (!sheet || sheet.kind === 'NONE' || sheet.kind === 'SETTINGS') return null;
   return html`<${Frame} id="sheet" kind=${sheet.kind} page=${sheet.page} onClose=${onClose}>
     <button type="button" id="sheet-close" class="close" aria-label=${t['common.close']} title=${t['common.close']}
       onClick=${onClose}>✕</button>
-    ${sheet.kind === 'SETTINGS' ? html`<${Settings} t=${t} page=${sheet.page}/>`
-      : sheet.kind === 'NEW_CHAT' ? html`<h2>${t['chatList.newChat']}</h2>` : null}
+    ${sheet.kind === 'NEW_CHAT' ? html`<h2>${t['chatList.newChat']}</h2>` : null}
   </${Frame}>`;
 }
 

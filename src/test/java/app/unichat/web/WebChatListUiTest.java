@@ -238,15 +238,15 @@ class WebChatListUiTest {
     @Test
     void anEmptyInboxOffersRecoverFromTheCloud() throws Exception {
         svc.bridged(true);
-        views.useCloud(ListedService.aCloud());
         try (CoreAlone core = CoreAlone.start(svc); HeadlessChrome chrome = HeadlessChrome.start(); WebPage p = chrome.page()) {
+            views.useSession(new app.unichat.service.FakeSession(new app.unichat.service.FakeCloud())); // after the core's start, which gives the demo's session; a cloud the recover page can draw
             p.open(WebSteps.page(core));
             p.waitFor("document.getElementById('recover') !== null");
             ChatList.ChatListView v = list(p).view();
             assertTrue(v.offersRecover());
             assertEquals(v.empty(), p.text(".empty"));
             p.click("#recover");
-            p.waitFor("document.querySelector('#sheet[data-kind=SETTINGS][data-page=recover]') !== null");
+            p.waitFor("document.querySelector('#settings[data-page=recover]') !== null");
             assertEquals(new WindowState.Sheet(WindowState.Sheet.Kind.SETTINGS, null, "recover"), place(p).sheet());
         }
     }

@@ -728,8 +728,6 @@
 .settings-help.risk-notice { -fx-text-fill: -text-2; -fx-background-color: -surface-2; -fx-background-radius: 8; -fx-padding: 0.6em 0.8em; -fx-border-color: -warning; -fx-border-width: 0 0 0 3; }
 .root.contrast .settings-help.risk-notice { -fx-text-fill: -text; -fx-border-color: -text; -fx-border-width: 1 1 1 3; }
 /* A part of the vault that didn't open (Recuperar desde la nube): its ✗ and words say so; a bar and bold set it apart without colour. */
-.recover-unopened { -fx-font-weight: bold; -fx-text-fill: -text; -fx-border-color: -danger; -fx-border-width: 0 0 0 3; -fx-padding: 0 0 0 0.6em; }
-.root.contrast .recover-unopened { -fx-border-color: -text; }
 /* Ajustes → Apariencia: each colour a circle with a fine outline (the graphite one shows on dark too); the chosen
    one inside a ring, with room around it. In em, so it grows with the text. */
 .accent-swatch {
@@ -1027,12 +1025,17 @@
 .media-tab.danger-tab:selected .icon { -fx-background-color: #D92D20; }
 .media-tab.danger-tab:selected { -fx-text-fill: #D92D20; }
 /* Ajustes → Redes, the converter: its state at a glance, green when ready. */
-.converter-status { -fx-font-weight: bold; -fx-text-fill: -text-2; -fx-graphic-text-gap: 0.4em; }
-.converter-status .icon { -fx-background-color: -text-2; }
-.converter-status.ready { -fx-text-fill: #12B76A; }
-.converter-status.ready .icon { -fx-background-color: #12B76A; }
 /* Ajustes → Redes: "Para todas las redes" above "De cada red". */
 .settings-section-title { -fx-font-size: 1.15em; -fx-font-weight: bold; -fx-text-fill: -text; -fx-padding: 0.6em 0 0 0; }
+/* A line the core draws on a page (PageView): plain, or saying how something went; a bar beside, not colour alone. */
+.settings-line { -fx-text-fill: -text-2; }
+.settings-ok, .settings-warning, .settings-error { -fx-text-fill: -text; -fx-border-width: 0 0 0 3; -fx-padding: 0.2em 0 0.2em 0.6em; }
+.settings-ok { -fx-border-color: -success; }
+.settings-warning { -fx-border-color: -warning; }
+.settings-error { -fx-border-color: -danger; -fx-font-weight: bold; } /* never its colour alone: a part that didn't open */
+.root.contrast .settings-ok, .root.contrast .settings-warning, .root.contrast .settings-error { -fx-border-color: -text; -fx-font-weight: bold; }
+.settings-keys { -fx-alignment: center-left; -fx-padding: 0.3em 0; }
+.settings-avatar { -fx-text-fill: white; -fx-font-size: 1.4em; -fx-font-weight: bold; -fx-alignment: center; -fx-background-radius: 50%; }
 .profile-audio { -fx-padding: 4 8; -fx-background-radius: 8; }
 .profile-audio:hover { -fx-background-color: -surface-2; }
 /* The settings gear while files go up to the cloud: a ring filling around it, over it (the rail never moves). */

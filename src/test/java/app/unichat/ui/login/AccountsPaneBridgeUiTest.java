@@ -55,7 +55,7 @@ class AccountsPaneBridgeUiTest {
         AccountsPane pane = FxWait.fx(() -> {
             stage[0] = new Stage();
             stage[0].setOpacity(0);
-            AccountsPane p = new AccountsPane(svc, t -> { }, id -> { });
+            AccountsPane p = new AccountsPane(svc, t -> { }, id -> { }, () -> { });
             Scene sc = new Scene(p, 700, 600);
             Theme.register(sc);
             stage[0].setScene(sc);

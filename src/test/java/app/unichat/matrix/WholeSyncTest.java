@@ -33,7 +33,10 @@ class WholeSyncTest {
     private @Nullable HttpServer server;
     private @Nullable MatrixChatService svc;
     private final Changes changes = new Changes();
-    /** Each /sync asked: its {@code since} ("" for a whole one) and whether a download, and its half, were on disk then. */
+    /**
+     * Each /sync asked: its {@code since} ("" for a whole one) and whether a download, or half of one, was on disk then
+     * (seen as it's asked: once answered, the download's own half is being written).
+     */
     private final BlockingQueue<String> syncs = new LinkedBlockingQueue<>();
     private final CountDownLatch testOver = new CountDownLatch(1);
 
@@ -46,7 +49,6 @@ class WholeSyncTest {
             if (path.endsWith("/sync")) {
                 String q = ex.getRequestURI().getQuery();
                 boolean since = q != null && q.contains("since=");
-                // Looked at as it's asked: once the answer streams, the half is the new download's own part.
                 syncs.add((since ? q.replaceAll(".*since=([^&]*).*", "$1") : "") + " download=" + Files.exists(download)
                         + " half=" + Files.exists(download.resolveSibling(PathParts.name(download) + ".tmp")));
                 if (since) {
@@ -92,7 +94,8 @@ class WholeSyncTest {
         Files.deleteIfExists(snapshot);
         // A run cut short left its download, or half of one, with a bot chat's messages in it.
         Files.writeString(download, "{\"next_batch\":\"old\",\"x\":\"" + SyncFixture.SECRET + "\"}");
-        Files.writeString(download.resolveSibling(PathParts.name(download) + ".tmp"), "{\"x\":\"" + SyncFixture.SECRET);
+        Path half = Files.writeString(download.resolveSibling(PathParts.name(download) + ".tmp"), "{\"x\":\"" + SyncFixture.SECRET);
+        assertTrue(Files.exists(half), "a half left by a run cut short");
         HttpServer homeserver = fakeHomeserver(SyncFixture.small().json().getBytes(StandardCharsets.UTF_8), download);
         MatrixChatService service = new MatrixChatService("http://127.0.0.1:" + homeserver.getAddress().getPort(), SyncFixture.ME, "token-whole");
         svc = service;

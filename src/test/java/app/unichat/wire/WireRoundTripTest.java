@@ -109,7 +109,7 @@ class WireRoundTripTest {
         @SuppressWarnings("NullAway") // the broken answer the test wants the contract to catch
         @Override public Receipt broken() { return new Receipt(null); }
 
-        @Nullable Consumer<String> trouble;
+        volatile @Nullable Consumer<String> trouble;
 
         @Override public void onTrouble(@Nullable Consumer<String> told) {
             trouble = told;

@@ -44,12 +44,23 @@ class WireGuardTest {
 
     /** A call from a window built for {@code contract} ({@code ""}: one that says nothing). */
     private String postAs(String contract, String host, String origin, String token, String body) throws IOException {
+        return postWith(contract, host, origin, token, "", body);
+    }
+
+    /** The same with {@code headers} (whole lines) besides. */
+    private String postWith(String contract, String host, String origin, String token, String headers, String body) throws IOException {
+        return postAt("/rpc", contract, host, origin, token, headers, body);
+    }
+
+    /** The same, to {@code path}. */
+    private String postAt(String path, String contract, String host, String origin, String token, String headers, String body)
+            throws IOException {
         int port = server.address().getPort();
         try (Socket s = plain(InetAddress.getLoopbackAddress(), port)) {
             byte[] b = body.getBytes(StandardCharsets.UTF_8);
-            String head = "POST /rpc HTTP/1.1\r\nHost: " + host + "\r\n" + (origin.isEmpty() ? "" : "Origin: " + origin + "\r\n")
+            String head = "POST " + path + " HTTP/1.1\r\nHost: " + host + "\r\n" + (origin.isEmpty() ? "" : "Origin: " + origin + "\r\n")
                     + (token.isEmpty() ? "" : "Authorization: Bearer " + token + "\r\n")
-                    + (contract.isEmpty() ? "" : WireServer.CONTRACT + ": " + contract + "\r\n")
+                    + (contract.isEmpty() ? "" : WireServer.CONTRACT + ": " + contract + "\r\n") + headers
                     + "Content-Type: application/json\r\nContent-Length: " + b.length + "\r\nConnection: close\r\n\r\n";
             s.getOutputStream().write(head.getBytes(StandardCharsets.US_ASCII));
             s.getOutputStream().write(b);
@@ -310,6 +321,47 @@ class WireGuardTest {
             String r = post(s, "{\"role\":\"slow\",\"method\":\"never\",\"args\":[]}");
             assertTrue(r.contains("TimeoutException"), r);
         }
+    }
+
+    /** A page's session never speaks as a window on this disk (the Java window: its steps, a recovery code shown in it). */
+    @Test
+    void aPageNeverSpeaksAsAWindowOnThisDisk() throws Exception {
+        String page = session(server.oneTimeCode(java.time.Duration.ofMinutes(1)));
+        String origin = "http://" + here();
+        String java = WireServer.WINDOW + ": java\r\n";
+        String c = Contract.CURRENT.toString();
+        assertTrue(postWith(c, here(), origin, page, java, CALL).startsWith("HTTP/1.1 200"), "nobody holds it yet");
+        assertFalse(server.onThisDisk("java"));
+        assertTrue(postWith(c, here(), "", server.token(), java + WireServer.FILES + ": paths\r\n", CALL).startsWith("HTTP/1.1 200"));
+        assertTrue(server.onThisDisk("java"), "it names files by their paths, with the owner's token");
+        assertTrue(postWith(c, here(), origin, page, java, CALL).startsWith("HTTP/1.1 403"), "a page naming it is refused");
+        assertTrue(postWith(c, here(), origin, page, WireServer.WINDOW + ": tab-1\r\n", CALL).startsWith("HTTP/1.1 200"), "its own it may");
+        assertFalse(server.onThisDisk("tab-1"));
+    }
+
+    /** The window of the core's own program (it never calls here) is reserved: no page speaks as it. */
+    @Test
+    void aWindowInTheCoresProgramIsReserved() throws Exception {
+        server.reserve("java");
+        String page = session(server.oneTimeCode(java.time.Duration.ofMinutes(1)));
+        assertTrue(postWith(Contract.CURRENT.toString(), here(), "http://" + here(), page, WireServer.WINDOW + ": java\r\n", CALL)
+                .startsWith("HTTP/1.1 403"));
+        assertTrue(server.onThisDisk("java"));
+    }
+
+    /** Nor does a page name a window on this disk to fetch a file or to upload one. */
+    @Test
+    void aPageFetchesAndUploadsOnlyAsItsOwnWindows() throws Exception {
+        server.reserve("java");
+        String page = session(server.oneTimeCode(java.time.Duration.ofMinutes(1)));
+        String c = Contract.CURRENT.toString();
+        String origin = "http://" + here();
+        assertTrue(postAt("/upload", c, here(), origin, page, WireServer.WINDOW + ": java\r\n", "x").startsWith("HTTP/1.1 403"));
+        String own = postAt("/upload", c, here(), origin, page, WireServer.WINDOW + ": tab-1\r\n", "x");
+        assertTrue(own.startsWith("HTTP/1.1 200"), "its own it may: " + own);
+        assertTrue(get("/file/none?window=java", page).startsWith("HTTP/1.1 403"));
+        String mine = get("/file/none?window=tab-1", page);
+        assertTrue(mine.startsWith("HTTP/1.1 404"), "its own: only not there: " + mine);
     }
 
     @Test

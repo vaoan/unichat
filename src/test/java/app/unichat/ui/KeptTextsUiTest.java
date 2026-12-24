@@ -445,7 +445,6 @@ class KeptTextsUiTest {
             assertTrue(rows().stream().noneMatch(r -> r instanceof ThreadRows.KeptRow k && k.line().text().id().equals("$1")),
                     "never shown, nor named another computer");
         } finally {
-            app.unichat.ui.settings.CloudPage.use(null);
             if (file != null) java.nio.file.Files.deleteIfExists(file);
         }
     }
@@ -494,7 +493,6 @@ class KeptTextsUiTest {
             FxWait.until("what arrived is shown", () -> w.list().getItems().stream()
                     .anyMatch(r -> r instanceof ThreadRows.KeptRow k && k.line().text().id().equals("$2")));
         } finally {
-            app.unichat.ui.settings.CloudPage.use(null);
             if (file != null) java.nio.file.Files.deleteIfExists(file);
         }
     }
@@ -511,7 +509,6 @@ class KeptTextsUiTest {
             FxWait.until("the other computer's text is gone", () -> w.list().getItems().stream()
                     .noneMatch(r -> r instanceof ThreadRows.KeptRow k && k.line().text().id().equals("$1")));
         } finally {
-            app.unichat.ui.settings.CloudPage.use(null);
             if (file != null) java.nio.file.Files.deleteIfExists(file);
         }
     }
