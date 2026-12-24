@@ -44,6 +44,13 @@ The settings' pages are `service.pages` (each page a `PageMaker` drawing a `Form
 every window by `service.WindowSettings` through the `settings` role: what each page shows, offers and refuses is
 decided there, never in a window.
 
+Adding an account is the `signIns` role (`api.SignIns`), served per window by `service.SignInWindows`: it follows each
+window's place and runs a `WindowSignIns` while the sheet is `addAccount`. The picker is `PickerView`; each network's
+way in is `SignInPlans`, run by a `SignInRun` (`BridgeFlowRun` for a bridge's own sign-in, `BotChatRun` and
+`BotWaysRun` with `CookieWays` or `DiscordWays` for a bot's chat, `TelegramKeysRun` for Telegram's keys first), its
+screens written by `ViewText`, and its rules in `SignInTexts`, `SignInCopy`, `SignInFields`, `QrCodes` and
+`BotCommands`.
+
 `ChatService` brings together interfaces by role: `ChatSession`, `ChatReader`, `MediaSource`, `ChatMessaging`, `ChatPreferences`,
 `NetworkAccounts`, `ContactDirectory`, `GroupDirectory`, `ChatFolders` (folders), `ArchiveWaking` (what rests while the archive is closed; nothing in the demo) and `OlderChats` ("Load older chats"; only with bridges, and in the demo only for snapshots). A new class asks only for the role it needs: `ImageCache`
 receives `MediaSource`, not the whole service.
@@ -129,7 +136,7 @@ the areas use it, and `MainView` puts them together. A member is `public` only w
 | `ui.emoji` | Emoji picker, search and inline pictures, reactions, sticker and GIF grids, the media library |
 | `ui.settings` | `SettingsWindow`, `PageView` (with `SettingsForm`, `SettingsRow` and `ItemControls`) drawing the core's pages (`service.pages`), `CodeActions` (a recovery code copied, saved or printed), `LookFollower` applying the core's look |
 | `ui.desktop` | Dock, window switching, menus, quitting (the tray and notices are `desk`) |
-| `ui.login` | Signing in, bridge logins, adding an account (the networks and their sign-in, until phase 7 makes them the core's), Telegram keys |
+| `ui.login` | The Matrix sign-in (`LoginView`); adding an account as the core's `signIns` role draws it (`SignInPane`, `SignInParts`), and the window's own site sign-in (`LoginWebView`, `SignInEmbeds`) |
 
 ## `server`
 

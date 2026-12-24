@@ -124,6 +124,18 @@ computer through the cloud. A window whose language differs draws itself again i
 tells every window (`{"event": "roles"}`, `welcome.onSignedIn`). Signing out withdraws them, and the core waits for
 the next sign-in.
 
+Adding an account is each window's `signIns` role, run by the core. `signIns_start(network)` (null: the networks to
+pick from) moves the window's sheet to `addAccount`; leaving that sheet ends the sign-in, and a window that goes away
+finds it where it was. `signIns_view()` gives the screen to draw: its title, back button, heading, step, lines, what is
+shown to scan or type (a QR as modules), the fields with their kind (`TEXT`, `PASSWORD`, `PHONE`, `CODE`, `EMAIL`,
+`CHOICE`, `LONG_TEXT`), the choices with their look, a status, a problem and the field it is about, and Telegram's own
+keys as a settings group. `signIns_onChanged` tells each change. The window tells what the person did: `choose`,
+`submit` (the fields by id), `back`, `useCookieFile` (an uploaded file's handle), and `set`/`press` for the keys'
+items. A window that can sign in to a site inside itself says so with `canEmbedSites(true)` before a sign-in starts;
+the view's `embed` then names the site, and the window hands what it got to `captured` (cookies by name, or what the
+pages send, or Discord's token as `token`). A window that says nothing is never asked to. Every check and every text
+is the core's; what a bot or a bridge wrote is text, never markup, and no cookie, token or key ever reaches a window.
+
 Closing a window ends only that window: the core goes on as the whole Unichat. `welcome.quit()` ("Salir") ends the
 core, and with it every window (their events end).
 
