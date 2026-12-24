@@ -51,7 +51,8 @@ class LessonsTest {
             Map.entry("script-spanish", new String[] {"native/x.sh", "  echo \"Descargando $asset $tag...\""}),
             Map.entry("ffmpeg-raw-input", new String[] {"src/main/java/X.java", "        List.of(ffmpeg, \"-i\", picture.toString(), out)"}),
             Map.entry("bounded-map", new String[] {"src/main/java/X.java", "        @Override protected boolean removeEldestEntry(Map.Entry<K, V> e) {"}),
-            Map.entry("atomic-move",new String[] {"src/main/java/X.java", "        Files.move(tmp, file, REPLACE_EXISTING, ATOMIC_MOVE);"}));
+            Map.entry("atomic-move",new String[] {"src/main/java/X.java", "        Files.move(tmp, file, REPLACE_EXISTING, ATOMIC_MOVE);"}),
+            Map.entry("helper-activates-the-core", new String[] {"native/X.swift", "    guard let url = unichat.bundleURL, url.pathExtension == \"app\" else {"}));
 
     @Test
     void theRepositoryKeepsEveryLesson() throws IOException {

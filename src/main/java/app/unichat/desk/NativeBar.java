@@ -111,6 +111,15 @@ public final class NativeBar {
         send("open\n");
     }
 
+    /**
+     * Brings Unichat's window to the front: the helper, made active by LaunchServices, hands it the turn (since macOS 14
+     * only the active app can, and neither the core, which has no window, nor the window can bring itself). {@code here}:
+     * the window is in this program (one program); otherwise its windows are programs of their own, besides this core.
+     */
+    void bringForward(boolean here) {
+        send("front\t" + (here ? 1 : 0) + "\n");
+    }
+
     /** True while the window is open: a left click then opens the menu instead of bringing the window. */
     void setLeftClickMenu(boolean on) {
         send("leftmenu\t" + (on ? 1 : 0) + "\n");
