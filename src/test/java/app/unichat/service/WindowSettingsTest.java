@@ -5,6 +5,7 @@ import app.unichat.api.MemoryPreferences;
 import app.unichat.api.Preferences;
 import app.unichat.api.SettingsPages;
 import app.unichat.api.WindowState;
+import app.unichat.api.WindowState.Place;
 import app.unichat.api.WindowState.Sheet;
 import app.unichat.service.pages.Book;
 import app.unichat.service.pages.Context;
@@ -217,6 +218,56 @@ class WindowSettingsTest {
         s.press("go", "").get();
         states.of("w").showSheet(new Sheet(Sheet.Kind.NEW_CHAT, null, ""));
         assertTrue(probe.wiped.get(), "another sheet in its place ends the step");
+    }
+
+    /** A window already on a page when the core started (its place restored, a tab reloaded on it) leaves it when it moves. */
+    @Test
+    void aPageShownBeforeAnyMoveIsLeftToo() throws Exception {
+        states.of("w").showSheet(new Sheet(Sheet.Kind.SETTINGS, null, "to")); // before these views hear anything
+        WindowViews views = views();
+        Hop to = new Hop("to");
+        SettingsPages s = pages(views, "w", new Book(List.of(new Hop("from"), to)));
+        assertEquals("to", s.page().id());
+        s.show("from");
+        assertEquals(List.of("w"), to.left);
+    }
+
+    /** A tab on its chats listens to its settings from the start: it hears no cloud until it shows a page that follows it. */
+    @Test
+    void listeningOffSettingsHearsNoCloud() {
+        WindowViews views = views();
+        FakeCloud cloud = new FakeCloud();
+        views.useSession(new FakeSession(cloud));
+        SettingsPages s = pages(views, "w", new Book(List.of(new Hop("to"))));
+        s.onChanged(() -> { });
+        assertEquals(0, cloud.listening(), "the chat list shows, not a page");
+    }
+
+    /** A move told late (two threads) settles on the place as it is now, never the one it carried. */
+    @Test
+    void aMoveToldLateSettlesOnThePlaceNow() {
+        WindowViews views = views();
+        Hop from = new Hop("from");
+        Hop to = new Hop("to");
+        SettingsPages s = pages(views, "w", new Book(List.of(from, to)));
+        s.show("from");
+        s.show("to");
+        Place stale = states.of("w").place().withSheet(new Sheet(Sheet.Kind.SETTINGS, null, "from"));
+        views.heard().accept("w", stale);
+        assertEquals(List.of(), to.left, "\"to\" is still the page shown");
+        s.show("from");
+        assertEquals(List.of("w"), to.left);
+    }
+
+    /** The shared places hold no session's views: once they're let go, what heard for them takes itself away. */
+    @Test
+    void viewsLetGoAreHeardNoMore() {
+        int heardBefore = states.heard();
+        WindowViews.Heard heard = new WindowViews.Heard(new java.lang.ref.WeakReference<>(null), states);
+        heard.hear();
+        assertEquals(heardBefore + 2, states.heard());
+        states.of("w").showSheet(new Sheet(Sheet.Kind.SETTINGS, null, "accounts"));
+        assertEquals(heardBefore, states.heard(), "the first thing heard takes it away, from the places and the windows going");
     }
 
     /** A window gone (a tab closed) takes its steps with it: nothing it was shown, a recovery code, outlives it. */

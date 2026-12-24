@@ -54,10 +54,8 @@ public final class WindowViews {
     private final Runnable onCloud;
     /** The settings page each window shows while its sheet is Settings: moving off it or going leaves that page. */
     private final Map<String, String> settingsShown = new ConcurrentHashMap<>();
-    @SuppressWarnings("UnnecessaryLambda") // one instance: removePlaceListener takes away what addPlaceListener added
-    private final BiConsumer<String, Place> onPlace = this::placed;
-    @SuppressWarnings("UnnecessaryLambda") // the same, for removeGoneListener
-    private final Consumer<String> onGone = this::leftSettings;
+    /** What hears the shared places for these views, holding them weakly: the places outlive every session. */
+    private final Heard heard;
 
     private WindowViews(ChatService svc, WindowStates states, Later later, Clock clock, Storage disk, Supplier<AppUpdates> updates) {
         this.svc = svc;
@@ -71,6 +69,45 @@ public final class WindowViews {
         this.settingsChanges = new SettingsChanges(later, svc);
         this.onCloud = settingsChanges::tell;
         this.lookChanges = new SettingsChanges(later);
+        this.heard = new Heard(new WeakReference<>(this), states);
+    }
+
+    /**
+     * The places and windows gone, heard for views it holds weakly (the shared places would otherwise keep every
+     * session's views, and its service, for good): once they're let go, it takes itself away.
+     */
+    static final class Heard implements BiConsumer<String, Place>, Consumer<String> {
+        private final WeakReference<WindowViews> views;
+        private final WindowStates states;
+
+        Heard(WeakReference<WindowViews> views, WindowStates states) {
+            this.views = views;
+            this.states = states;
+        }
+
+        @Override
+        public void accept(String window, Place place) {
+            WindowViews v = views.get();
+            if (v == null) unhear();
+            else v.placed(window);
+        }
+
+        @Override
+        public void accept(String window) {
+            WindowViews v = views.get();
+            if (v == null) unhear();
+            else v.leftSettings(window);
+        }
+
+        void hear() {
+            states.addPlaceListener(this);
+            states.addGoneListener(this);
+        }
+
+        void unhear() {
+            states.removePlaceListener(this);
+            states.removeGoneListener(this);
+        }
     }
 
     /** {@code svc}'s, made the first time it's asked: every window's place in {@link WindowStates#shared}, the real clock in this computer's zone. */
@@ -92,8 +129,7 @@ public final class WindowViews {
         WindowViews views = new WindowViews(svc, states, later, clock, disk, updates);
         BY_SERVICE.put(svc, new WeakReference<>(views));
         svc.onSaveFailure(views.toasts::tellAll); // the session holds these views while it saves
-        states.addPlaceListener(views.onPlace);
-        states.addGoneListener(views.onGone);
+        views.heard.hear();
         return views;
     }
 
@@ -103,8 +139,7 @@ public final class WindowViews {
         WindowViews views = kept == null ? null : kept.get();
         if (views == null) return;
         svc.onSaveFailure(null);
-        views.states.removePlaceListener(views.onPlace);
-        views.states.removeGoneListener(views.onGone);
+        views.heard.unhear();
         views.changes.stop();
         views.settingsChanges.stop();
         views.lookChanges.stop();
@@ -130,10 +165,11 @@ public final class WindowViews {
 
     /**
      * {@code window} moved: another settings page shown leaves the one before, and a sheet that isn't Settings any more
-     * (closed, or another sheet) leaves Settings, whichever window or role moved it.
+     * (closed, or another sheet) leaves Settings, whichever window or role moved it. It reads the place as it is now, so
+     * moves told out of order (two threads) settle on the last.
      */
-    private void placed(String window, Place place) {
-        Sheet sheet = place.sheet();
+    private synchronized void placed(String window) {
+        Sheet sheet = states.of(window).place().sheet();
         if (sheet.kind() != Sheet.Kind.SETTINGS) {
             leftSettings(window);
             return;
@@ -143,8 +179,13 @@ public final class WindowViews {
         showsCloud(window, settingsChanges.listens(window) && book.page(sheet.page()).followsCloud());
     }
 
+    /** {@code window} shows Settings on {@code pageId}, though no move said so yet (a place restored, a tab reloaded on it). */
+    void shows(String window, String pageId) {
+        settingsShown.putIfAbsent(window, pageId);
+    }
+
     /** {@code window} left Settings, or went: what its page waited for stops, and its steps end and are wiped. */
-    private void leftSettings(String window) {
+    private synchronized void leftSettings(String window) {
         String was = settingsShown.remove(window);
         if (was != null) book.page(was).left(window);
         showsCloud(window, false);
@@ -162,6 +203,9 @@ public final class WindowViews {
         cloudFollowed = want;
         if (want != null) want.addListener(onCloud);
     }
+
+    /** What hears the places for these views (tests). */
+    Heard heard() { return heard; }
 
     /** Whether the cloud is heard now (tests). */
     synchronized boolean followsCloud() { return cloudFollowed != null; }

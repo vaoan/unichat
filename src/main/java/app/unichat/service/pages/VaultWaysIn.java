@@ -36,7 +36,7 @@ final class VaultWaysIn {
             String key = c.window() + " " + way.name();
             f.secret("vault.open." + way.name() + ".secret", I18n.t("settings.vault.open.field." + way.name()),
                     I18n.t("settings.vault.open.help." + way.name()), way == VaultView.Way.RECOVERY ? "ABCD-EFGH-…" : "",
-                    v -> typed.put(key, v));
+                    typed.containsKey(key), v -> typed.put(key, v));
             f.button("vault.open." + way.name(), I18n.t("settings.vault.open.with." + way.name()), Tone.PRIMARY, () -> {
                 String secret = typed.remove(key);
                 if (secret == null || secret.isEmpty()) return CompletableFuture.completedFuture("");

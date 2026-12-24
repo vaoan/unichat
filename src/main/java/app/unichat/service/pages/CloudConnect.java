@@ -64,6 +64,8 @@ final class CloudConnect {
     /** What {@code window} typed goes (its account connected, or the session ended). */
     void forget(String window) { byWindow.remove(window); }
 
+    private static boolean typed(@Nullable String secret) { return secret != null && !secret.isEmpty(); }
+
     static String serviceName(CloudService s) { return I18n.t("settings.cloud.service." + s.name()); }
 
     private void browserSignIn(Form f, Context c, Typed t, CloudService s, Consumer<CloudAccounts.Connected> connected) {
@@ -73,7 +75,7 @@ final class CloudConnect {
         if (accounts.appKey(s).isEmpty() || !own.isEmpty()) {
             String help = I18n.t("settings.cloud.appKeyHelp." + s.name(), accounts.redirect(s));
             f.secret("cloud.appKey", I18n.t("settings.cloud.appKey." + s.name()),
-                    own.isEmpty() ? help : help + " " + I18n.t("settings.cloud.appKeySaved"), "", v -> t.appKey = v);
+                    own.isEmpty() ? help : help + " " + I18n.t("settings.cloud.appKeySaved"), "", typed(t.appKey), v -> t.appKey = v);
             if (!own.isEmpty()) {
                 f.button("cloud.appKey.remove", I18n.t("settings.cloud.appKeyRemove"), Tone.PLAIN, () -> {
                     Core.preferences().set(setting, null);
@@ -131,7 +133,7 @@ final class CloudConnect {
         if (s != CloudService.OTHER) f.disabled();
         f.field("cloud.user", I18n.t("settings.cloud.user"), "", t.user, I18n.t("settings.cloud.userPrompt"), v -> t.user = v);
         f.secret("cloud.secret", I18n.t("settings.cloud.secret"), I18n.t("settings.cloud.secretHelp." + s.name()), "",
-                v -> t.secret = v);
+                typed(t.secret), v -> t.secret = v);
         f.button("cloud.connect", I18n.t("settings.cloud.connect"), Tone.PRIMARY, () -> connect(c, t, s, connected));
         if (t.trying) f.disabled();
     }

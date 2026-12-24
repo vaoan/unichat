@@ -1,5 +1,6 @@
 package app.unichat.ui.settings;
 
+import app.unichat.api.SettingsPages;
 import app.unichat.api.SettingsPages.Item;
 import app.unichat.api.SettingsPages.Option;
 import app.unichat.ui.Chips;
@@ -41,9 +42,6 @@ final class ItemControls {
         void open(String address);
 
         void chooseFolder(Item folder);
-
-        /** How many presses were told so far: a press uses up what was typed in a secret, which then shows empty. */
-        default long presses() { return 0; }
     }
 
     /** A control and how it shows a newer value. */
@@ -135,24 +133,18 @@ final class ItemControls {
     }
 
     private static Control text(TextInputControl field, Item it, Acts acts) {
-        field.setText(it.value());
+        field.setText(SettingsPages.HELD.equals(it.value()) && field instanceof PasswordField ? "" : it.value()); // never shown
         field.setPromptText(it.detail());
         if (field instanceof TextField f) f.setPrefColumnCount(16);
         boolean[] quiet = {false};
         field.textProperty().addListener((o, a, b) -> {
             if (!quiet[0]) acts.set(it.id(), b);
         });
-        long[] pressed = {acts.presses()};
         return new Control(field, now -> {
             String shown = now.value();
-            if (field.isFocused()) return;
-            if (field instanceof PasswordField) {
-                // A secret's value is always "": a refresh never empties what was typed, a press (which used it) does;
-                // a value given is the typed text kept across a new shape (PageView).
-                boolean pressedSince = acts.presses() != pressed[0];
-                pressed[0] = acts.presses();
-                if (shown.isEmpty() && !pressedSince) return;
-            }
+            // A secret held by the core keeps what it shows; "" (nothing held) empties it. PageView may hand on the text
+            // typed into a field of the page before it.
+            if (field.isFocused() || (field instanceof PasswordField && SettingsPages.HELD.equals(shown))) return;
             if (field.getText().equals(shown)) return;
             quiet[0] = true;
             field.setText(shown);

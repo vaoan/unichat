@@ -333,6 +333,16 @@ class WireGuardTest {
         assertFalse(server.onThisDisk("tab-1"));
     }
 
+    /** The window of the core's own program (it never calls here) is reserved: no page speaks as it. */
+    @Test
+    void aWindowInTheCoresProgramIsReserved() throws Exception {
+        server.reserve("java");
+        String page = session(server.oneTimeCode(java.time.Duration.ofMinutes(1)));
+        assertTrue(postWith(Contract.CURRENT.toString(), here(), "http://" + here(), page, WireServer.WINDOW + ": java\r\n", CALL)
+                .startsWith("HTTP/1.1 403"));
+        assertTrue(server.onThisDisk("java"));
+    }
+
     @Test
     void theCodeInTheAddressOpensOneSessionOnceAndSoon() throws Exception {
         String code = server.oneTimeCode(java.time.Duration.ofMinutes(1));

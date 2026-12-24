@@ -97,9 +97,9 @@ for a button or a menu (its answer, when not empty, is text to copy), `settings_
 when to ask again (changes in a row told once, 100 ms after the first); after its own action a window asks at once.
 What each kind's fields mean is in `api/SettingsPages.Kind`: a `TEXT` line with its tone, `KEYS`, an `AVATAR`'s
 initials and colour, a `TOGGLE`'s "true" or "false", a `CHOICE`'s option id, a `SLIDER`'s number within its range, the
-text of a `FIELD` or an `AREA`, a `SECRET` (whose `value` is always `""`: a secret typed goes to the core and never
-comes back, not to that window nor to any other; a window keeps what was typed in one across a refresh and empties it
-after a press, which uses it up), a `BUTTON` or a `MENU`'s option, a `LINK` (an `https` address the
+text of a `FIELD` or an `AREA`, a `SECRET` (a secret typed goes to the core and its text never comes back, not to that window nor to any other:
+its `value` is `"•"` (`SettingsPages.HELD`) while the core holds what was typed, and the window keeps what it shows,
+and `""` once it holds nothing, when the window empties it), a `BUTTON` or a `MENU`'s option, a `LINK` (an `https` address the
 window opens in the browser), a `PROGRESS` fraction (`""` while unknown), a `CODE` and a `FOLDER` (the folder as shown;
 a window on this disk that can choose one sends its absolute path, which the core takes only when it is an existing directory, and
 one that can't presses it with `browse` for the core's own picker). The core refuses a value of the wrong shape (not

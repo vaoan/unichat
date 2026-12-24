@@ -86,12 +86,14 @@ class SharedSignInsGroupTest {
         assertEquals(I18n.t("sharedSignIn.pinA11y", "X"), draw().item("signIn.0.pin").a11y());
         assertEquals(I18n.t("sharedSignIn.pinShape"), refused("signIn.0.send"), "nothing typed");
         draw().set("signIn.0.pin", "12a4");
+        assertEquals(app.unichat.api.SettingsPages.HELD, draw().item("signIn.0.pin").value(), "held, never shown");
         assertEquals(I18n.t("sharedSignIn.pinShape"), refused("signIn.0.send"));
+        assertEquals("", draw().item("signIn.0.pin").value(), "used up: the window empties it");
         draw().set("signIn.0.pin", "12345");
         assertEquals(I18n.t("sharedSignIn.pinShape"), refused("signIn.0.send"));
         assertTrue(svc.pins.isEmpty(), "never sent: " + svc.pins);
         draw().set("signIn.0.pin", "1234");
-        assertEquals("", draw().item("signIn.0.pin").value(), "a secret is never drawn back");
+        assertEquals(app.unichat.api.SettingsPages.HELD, draw().item("signIn.0.pin").value(), "a secret is never drawn back, only held");
         var _ = draw().press("signIn.0.send", "").get();
         assertEquals(List.of("X 99 1234"), svc.pins);
         assertEquals(List.of("X · 99: " + I18n.t("sharedSignIn.signedIn")), Contexts.TOASTS, "how it went is said");

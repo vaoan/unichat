@@ -85,7 +85,7 @@ class WebCloudUiTest {
             p.type(item("cloud.user") + " input", "ana"); // the focus left the secret, and each key is told and drawn again
             settled(p);
             assertEquals("s3cret", p.eval(itemQuery("cloud.secret") + ".querySelector('input').value"),
-                    "a secret's value is always \"\": a refresh never empties what was typed");
+                    "held by the core: a refresh never empties what was typed");
             p.click(item("cloud.connect") + " button");
             p.waitFor(itemQuery("cloud.as") + " !== null");
             assertEquals(List.of("OTHER https://dav.example/ ana s3cret"), accounts.tries());

@@ -60,16 +60,17 @@ class SessionCoreTest {
         };
         SessionCore core = SessionCore.start(svc);
         CompletableFuture<Void> sending = new CompletableFuture<>();
+        CompletableFuture<Void> asked = new CompletableFuture<>();
         app.unichat.service.SignOutWaits.Work work = () -> {
             order.add("asked to finish");
+            asked.complete(null);
             return sending;
         };
         app.unichat.service.SignOutWaits.add(work);
         CompletableFuture<Void> out = core.logout();
-        Thread.ofVirtual().start(() -> {
-            order.add("sent");
-            sending.complete(null);
-        }).join(); // lesson-ok: test-future-join (a Thread, which JUnit's timeout can interrupt)
+        asked.get(); // the asking runs on a thread of its own: what's still going finishes once it's asked
+        order.add("sent");
+        sending.complete(null);
         out.get();
         assertEquals(java.util.List.of("asked to finish", "sent", "signed out"), order);
     }

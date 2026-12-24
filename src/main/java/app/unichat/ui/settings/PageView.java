@@ -37,7 +37,6 @@ public final class PageView extends VBox implements ItemControls.Acts {
     private final Label error = new Label();
     private @Nullable Page shown;
     private final Map<String, Control> controls = new HashMap<>();
-    private long presses; // on FX's thread
 
     public PageView(SettingsPages settings) { this(settings, null); }
 
@@ -146,11 +145,7 @@ public final class PageView extends VBox implements ItemControls.Acts {
     }
 
     @Override
-    public long presses() { return presses; }
-
-    @Override
     public void press(String id, String option) {
-        presses++;
         error.setText("");
         try {
             var _ = settings.press(id, option).whenComplete((copy, e) -> Platform.runLater(() -> {

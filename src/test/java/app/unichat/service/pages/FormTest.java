@@ -151,12 +151,28 @@ class FormTest {
         assertThrows(IllegalStateException.class, () -> d.set("nowhere", "x"));
     }
 
-    /** A link is only ever a web address, whoever wrote it: a window opens it as given. */
+    /** A secret's text never comes back: the core says only whether it holds what was typed. */
+    @Test
+    void aSecretSaysOnlyWhetherItIsHeld() {
+        Form f = new Form("p", "Page");
+        f.secret("held", "Key", "", "", true, v -> { });
+        f.secret("none", "Key", "", "", false, v -> { });
+        Drawn d = f.done();
+        assertEquals(SettingsPages.HELD, d.item("held").value());
+        assertEquals("", d.item("none").value());
+    }
+
+    /** A link is only ever a web address, whoever wrote it (a window opens it as given): anything else is only its words. */
     @Test
     void aLinkIsOnlyAWebAddress() {
         Form f = new Form("p", "Page");
-        for (String bad : List.of("javascript:alert(1)", "file:///etc/passwd", "smb://host/share", "https://", "ftp://example.org")) {
-            assertThrows(IllegalArgumentException.class, () -> f.link("l", "Site", bad), bad);
+        List<String> bad = List.of("javascript:alert(1)", "file:///etc/passwd", "smb://host/share", "https://", "ftp://example.org", "not a uri");
+        for (int i = 0; i < bad.size(); i++) f.link("l" + i, "Site", bad.get(i)).a11y("Site " + i);
+        Drawn d = f.done();
+        for (int i = 0; i < bad.size(); i++) {
+            assertEquals(Kind.TEXT, d.item("l" + i).kind(), bad.get(i));
+            assertEquals("", d.item("l" + i).detail(), "nothing to open");
+            assertEquals("Site " + i, d.item("l" + i).a11y());
         }
     }
 

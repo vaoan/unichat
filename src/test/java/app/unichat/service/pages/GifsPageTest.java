@@ -55,7 +55,7 @@ class GifsPageTest {
         new GifsPage().draw(Contexts.plain()).set("gifs.klipy.key", "  abc123  ");
         assertEquals("abc123", Core.preferences().getString("gif.klipy.key", ""));
         Drawn saved = new GifsPage().draw(Contexts.plain());
-        assertEquals("", saved.item("gifs.klipy.key").value(), "a saved key never goes to a window");
+        assertEquals(app.unichat.api.SettingsPages.HELD, saved.item("gifs.klipy.key").value(), "a saved key never goes to a window, only that it is held");
         assertEquals(I18n.t("settings.gifs.keySaved"), saved.item("gifs.klipy.key").help());
         assertTrue(saved.has("gifs.klipy.removeKey"));
         saved.press("gifs.klipy.removeKey", "").get();

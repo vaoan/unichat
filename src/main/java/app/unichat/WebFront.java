@@ -32,7 +32,10 @@ final class WebFront {
     static boolean asked() { return Boolean.getBoolean(FLAG); }
 
     /** Serves the page from {@code s} too (its files need no token: the page asks for one). */
-    static void serve(WireServer s) { s.page("/", PAGE); }
+    static void serve(WireServer s) {
+        s.page("/", PAGE);
+        s.reserve(app.unichat.service.JavaWindowOpener.ID); // the Java window's id: a tab never speaks as it
+    }
 
     /** Opens the page {@code s} serves, with a one-time code where only the page reads it. */
     static void open(WireServer s, Consumer<String> browser) {

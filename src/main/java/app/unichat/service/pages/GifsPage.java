@@ -33,7 +33,7 @@ final class GifsPage implements PageMaker {
             f.toggle("gifs." + k.id() + ".on", I18n.t("settings.gifs.use", k.name()), "",
                     Boolean.parseBoolean(s.getString(on, "false")), v -> s.set(on, v.toString()));
             f.secret("gifs." + k.id() + ".key", I18n.t("settings.gifs.key"), saved ? I18n.t("settings.gifs.keySaved") : "",
-                    I18n.t("settings.gifs.keyPrompt"), v -> s.set(key, v.strip())).a11y(I18n.t("settings.gifs.keyOf", k.name()));
+                    I18n.t("settings.gifs.keyPrompt"), saved, v -> s.set(key, v.strip())).a11y(I18n.t("settings.gifs.keyOf", k.name()));
             if (saved) {
                 f.button("gifs." + k.id() + ".removeKey", I18n.t("settings.gifs.removeKey"), Tone.DANGER, () -> {
                     s.set(key, "");

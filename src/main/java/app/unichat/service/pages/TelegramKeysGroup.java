@@ -40,9 +40,10 @@ final class TelegramKeysGroup {
         String id = t.id;
         f.field("telegram.id", I18n.t("settings.telegram.idLabel"), "", id != null ? id : keys.apiId(),
                 I18n.t("settings.telegram.idPrompt"), v -> t.id = v.strip()).a11y(I18n.t("settings.telegram.idAccessible"));
+        String hashTyped = t.hash;
         f.secret("telegram.hash", I18n.t("settings.telegram.hashLabel"),
                 keys.apiHash().isEmpty() ? "" : I18n.t("settings.telegram.hashSaved"), I18n.t("settings.telegram.hashPrompt"),
-                v -> t.hash = v.strip()).a11y(I18n.t("settings.telegram.hashAccessible"));
+                hashTyped != null && !hashTyped.isEmpty(), v -> t.hash = v.strip()).a11y(I18n.t("settings.telegram.hashAccessible"));
         f.button("telegram.save", I18n.t(saveLabelKey), Tone.PRIMARY, () -> save(t, c));
         if (!t.result.isEmpty()) f.text("telegram.result", t.result, "", t.tone);
     }

@@ -23,8 +23,8 @@ final class PasswordStep implements Step {
     public Drawn draw(Context c) {
         Form f = new Form(pageId, I18n.t("settings.vault.password.add")).back();
         f.secret("vault.password.field", I18n.t("settings.vault.password.field"), I18n.t("settings.vault.password.help"), "",
-                v -> first = v);
-        f.secret("vault.password.again", I18n.t("settings.vault.password.again"), "", "", v -> again = v);
+                !first.isEmpty(), v -> first = v);
+        f.secret("vault.password.again", I18n.t("settings.vault.password.again"), "", "", !again.isEmpty(), v -> again = v);
         f.button("vault.password.add", I18n.t("settings.vault.password.add"), Tone.PRIMARY, () -> add(c));
         f.button("vault.cancel", I18n.t("folders.dialog.cancel"), Tone.PLAIN, () -> {
             c.steps().end(pageId);

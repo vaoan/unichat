@@ -98,6 +98,21 @@ class CoreMainTest {
         @Override public void say(String text) { /* not heard here */ }
     }
 
+    /** Only the core's own windows (the owner's token, with paths) name a folder by its path; in one program, the Java window. */
+    @Test
+    void onlyTheCoresOwnWindowsAreOnThisDisk() throws Exception {
+        try (CoreMain.Running core = new CoreMain.Running(null);
+             WireClient window = WireClient.connect(core.server().address(), core.server().token(), "another-java")) {
+            assertFalse(app.unichat.service.WindowStates.shared().onThisDisk("another-java"), "not before it speaks");
+            assertFalse(window.role(CoreRoles.WELCOME, Welcome.class).signedIn());
+            assertTrue(app.unichat.service.WindowStates.shared().onThisDisk("another-java"), "the owner's token, with paths");
+            assertTrue(app.unichat.service.WindowStates.shared().onThisDisk(app.unichat.service.JavaWindowOpener.ID), "reserved");
+            assertFalse(app.unichat.service.WindowStates.shared().onThisDisk("tab-1"));
+        }
+        assertTrue(app.unichat.service.WindowStates.shared().onThisDisk(app.unichat.service.JavaWindowOpener.ID), "one program again");
+        assertFalse(app.unichat.service.WindowStates.shared().onThisDisk("tab-1"), "a tab is served by a server of its own");
+    }
+
     @Test
     void withNoSessionTheCoreWaitsForASignIn() throws Exception {
         try (CoreMain.Running core = new CoreMain.Running(null);

@@ -589,27 +589,32 @@ class FoldersUiTest {
         return fx(this::inboxList);
     }
 
-    /** Selects {@code chatId} and presses the menu key: what the menu that opens offers. */
+    /**
+     * Selects {@code chatId} and presses the menu key, in one turn of the FX thread: a redraw the core sends (over the
+     * wire, a moment later) would otherwise land between the two and clear a selection made with the focus elsewhere.
+     */
     private List<String> menuKeyOn(ListView<Chat> list, String chatId) throws InterruptedException {
-        FxWait.onFx(() -> {
+        return fx(() -> {
             int row = -1;
             for (int i = 0; i < list.getItems().size(); i++) if (list.getItems().get(i).id().equals(chatId)) row = i;
             assertTrue(row >= 0, "no row " + chatId);
             list.getSelectionModel().select(row);
+            return menuKeyNow(list);
         });
-        return menuKey(list);
     }
 
-    /** The keyboard's context menu event lands on the focused list, not on a row. */
     private List<String> menuKey(Node target) throws InterruptedException {
-        return fx(() -> {
-            Event.fireEvent(target, new ContextMenuEvent(ContextMenuEvent.CONTEXT_MENU_REQUESTED, 0, 0, 0, 0, true, null));
-            List<ContextMenu> open = Window.getWindows().stream().filter(w -> w instanceof ContextMenu && w.isShowing())
-                    .map(ContextMenu.class::cast).toList();
-            List<String> texts = open.stream().flatMap(m -> m.getItems().stream()).map(MenuItem::getText).toList();
-            open.forEach(ContextMenu::hide);
-            return texts;
-        });
+        return fx(() -> menuKeyNow(target));
+    }
+
+    /** The keyboard's context menu event lands on the focused list, not on a row. FX thread. */
+    private static List<String> menuKeyNow(Node target) {
+        Event.fireEvent(target, new ContextMenuEvent(ContextMenuEvent.CONTEXT_MENU_REQUESTED, 0, 0, 0, 0, true, null));
+        List<ContextMenu> open = Window.getWindows().stream().filter(w -> w instanceof ContextMenu && w.isShowing())
+                .map(ContextMenu.class::cast).toList();
+        List<String> texts = open.stream().flatMap(m -> m.getItems().stream()).map(MenuItem::getText).toList();
+        open.forEach(ContextMenu::hide);
+        return texts;
     }
 
     private ContextMenu chatMenu(Chat c) {

@@ -12,6 +12,9 @@ import java.util.concurrent.CompletableFuture;
  * may send, and the core refuses anything else.
  */
 public interface SettingsPages {
+    /** A {@code SECRET}'s value while the core holds what was typed in it: never the text itself. */
+    String HELD = "•";
+
     /**
      * What an item is, and so how a window draws it and what it may send for it.
      * <ul>
@@ -21,8 +24,9 @@ public interface SettingsPages {
      * <li>{@code TOGGLE}: {@code value} "true" or "false"; sends either.</li>
      * <li>{@code CHOICE}: one of {@code options} ({@code value} its id); sends an option's id.</li>
      * <li>{@code SLIDER}: a number ({@code value}) within {@code range}; sends a number.</li>
-     * <li>{@code FIELD}, {@code SECRET}, {@code AREA}: text ({@code value}, always "" for a secret), {@code detail} its
-     * placeholder; sends text.</li>
+     * <li>{@code FIELD}, {@code SECRET}, {@code AREA}: text ({@code value}), {@code detail} its placeholder; sends text. A
+     * secret's typed text never comes back: its {@code value} is {@link #HELD} while the core holds what was typed (the
+     * window keeps what it shows) and "" once it holds nothing (the window empties it).</li>
      * <li>{@code BUTTON}: pressed with option ""; {@code MENU}: pressed with one of its {@code options}.</li>
      * <li>{@code LINK}: an https address ({@code detail}) the window opens in the browser.</li>
      * <li>{@code PROGRESS}: a fraction from 0 to 1 ({@code value}), "" while unknown.</li>

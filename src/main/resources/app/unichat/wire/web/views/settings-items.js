@@ -4,22 +4,19 @@ import { html, cls } from '../ui.js';
 import { Component, createRef } from '../vendor/preact.module.js';
 import { Code } from './settings-code.js';
 
+/** A SECRET's value while the core holds what was typed in it (SettingsPages.HELD), never the text. */
+const HELD = '•';
+
 /** A text input the core fills, which keeps what is being typed while it has the focus. */
 class Typed extends Component {
   ref = createRef();
 
-  componentDidMount() {
-    this.ref.current.value = this.props.item.value;
-    this.pressed = this.props.acts.presses;
-  }
+  componentDidMount() { this.ref.current.value = this.props.item.value === HELD ? '' : this.props.item.value; }
 
   componentDidUpdate() {
     const el = this.ref.current;
-    if (this.props.as === 'secret') { // its value is always "": a refresh never empties what was typed, a press (which used it) does
-      if (this.pressed !== this.props.acts.presses) el.value = '';
-      this.pressed = this.props.acts.presses;
-      return;
-    }
+    // A secret the core holds keeps what it shows (its text never comes back); "" means it holds nothing: emptied.
+    if (this.props.as === 'secret' && this.props.item.value === HELD) return;
     if (document.activeElement !== el && el.value !== this.props.item.value) el.value = this.props.item.value;
   }
 

@@ -127,8 +127,8 @@ public final class Form {
     }
 
     /** A secret: its value never goes to a window. */
-    public Form secret(String id, String label, String help, String placeholder, Consumer<String> apply) {
-        return text(id, Kind.SECRET, label, help, "", placeholder, FIELD_MAX, apply);
+    public Form secret(String id, String label, String help, String placeholder, boolean held, Consumer<String> apply) {
+        return text(id, Kind.SECRET, label, help, held ? app.unichat.api.SettingsPages.HELD : "", placeholder, FIELD_MAX, apply);
     }
 
     public Form area(String id, String label, String help, String now, String placeholder, Consumer<String> apply) {
@@ -225,9 +225,9 @@ public final class Form {
 
     /** An https address a window opens in the browser. */
     public Form link(String id, String label, String address) {
-        String web = app.unichat.support.Opening.webAddress(address).map(java.net.URI::toString)
-                .orElseThrow(() -> new IllegalArgumentException("not a web address: " + address)); // a window opens it as given
-        add(id, Kind.LINK, label, "", "", web, List.of(), Range.NONE);
+        // A window opens it as given: anything but a web address is only its words, and the page is drawn as ever.
+        String web = app.unichat.support.Opening.webAddress(address).map(java.net.URI::toString).orElse("");
+        add(id, web.isEmpty() ? Kind.TEXT : Kind.LINK, label, "", "", web, List.of(), Range.NONE);
         return this;
     }
 

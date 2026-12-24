@@ -53,7 +53,7 @@ final class SharedSignInsGroup {
             }).a11y(I18n.t("sharedSignIn.againA11y", network));
         } else if (o.state() == SignInOutcome.State.NEEDS_PIN) {
             String key = c.window() + " " + id;
-            f.secret(id + ".pin", I18n.t("sharedSignIn.pinPrompt"), "", "", v -> pins.put(key, v))
+            f.secret(id + ".pin", I18n.t("sharedSignIn.pinPrompt"), "", "", pins.containsKey(key), v -> pins.put(key, v))
                     .a11y(I18n.t("sharedSignIn.pinA11y", network));
             f.button(id + ".send", I18n.t("sharedSignIn.sendPin"), Tone.PRIMARY, () -> send(c, bridge, o, key));
             f.button(id + ".cancel", I18n.t("common.cancel"), Tone.PLAIN, () -> {

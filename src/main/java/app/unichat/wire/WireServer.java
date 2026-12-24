@@ -609,6 +609,9 @@ public final class WireServer implements AutoCloseable {
         return true;
     }
 
+    /** {@code window} is on this disk, though it never calls here (a window in the core's own program): no page names it. */
+    public void reserve(String window) { local.add(window); }
+
     /** Whether {@code window} is on this disk: it names files by their paths, with the owner's token. */
     public boolean onThisDisk(String window) { return local.contains(window); }
 

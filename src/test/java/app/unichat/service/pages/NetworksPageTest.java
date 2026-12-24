@@ -107,6 +107,8 @@ class NetworksPageTest {
         }
         assertFalse(Form.network(home.toString()));
         Drawn d = new NetworksPage().draw(Contexts.plain());
+        assertThrows(IllegalArgumentException.class, () -> d.set("networks.folder", "//host/share"), "refused, never looked at");
+        if (!home.toString().startsWith("/")) return; // what follows is a POSIX root
         assertThrows(IllegalArgumentException.class, () -> d.set("networks.folder", "/" + home), "// is a network root, even to this disk");
         assertTrue(savings.asked().isEmpty());
     }

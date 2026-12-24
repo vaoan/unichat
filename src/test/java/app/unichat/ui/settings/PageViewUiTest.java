@@ -273,13 +273,18 @@ class PageViewUiTest {
         assertEquals(List.of("set secret=abc"), core.told, "drawing it again tells the core nothing");
     }
 
-    /** A secret typed keeps its text when the page is drawn again after the focus left it (its value is always ""), until a press. */
-    @Test
-    void aSecretTypedStaysAfterTheFocusLeftIt() throws Exception {
-        Page every = everyKind();
-        Recorded core = new Recorded(new Page(every.id(), every.title(), every.back(), List.of(new Group("Group", "", false,
+    /** {@code every} with its secret's value {@code value}, as the core sends it: {@code HELD} or "". */
+    private static Page secretAs(Page every, String value) {
+        return new Page(every.id(), every.title(), every.back(), List.of(new Group("Group", "", false,
                 every.groups().getFirst().items().stream().map(i -> "secret".equals(i.id()) ? new Item(i.id(), i.kind(), i.label(),
-                        i.help(), "", i.detail(), i.options(), i.range(), i.enabled(), i.tone(), i.a11y()) : i).toList())))); // as the core sends it
+                        i.help(), value, i.detail(), i.options(), i.range(), i.enabled(), i.tone(), i.a11y()) : i).toList())));
+    }
+
+    /** A secret the core holds keeps what was typed when the page is drawn again; once it holds nothing, it shows empty. */
+    @Test
+    void aSecretTypedStaysWhileTheCoreHoldsIt() throws Exception {
+        Page every = everyKind();
+        Recorded core = new Recorded(secretAs(every, ""));
         PageView v = shown(core);
         FxWait.onFx(() -> {
             PasswordField f = (PasswordField) control(v, "secret");
@@ -287,10 +292,11 @@ class PageViewUiTest {
             f.setText("abc");
             control(v, "field").requestFocus(); // on to "type it again"
         });
+        core.page = secretAs(every, SettingsPages.HELD);
         FxWait.onFx(v::refresh);
         FxWait.onFx(() -> assertEquals("abc", ((PasswordField) control(v, "secret")).getText(), "the core holds it: never emptied on screen"));
-        FxWait.onFx(() -> v.press("button", ""));
+        core.page = secretAs(every, "");
         FxWait.onFx(v::refresh);
-        FxWait.onFx(() -> assertEquals("", ((PasswordField) control(v, "secret")).getText(), "a press used it up: it shows empty"));
+        FxWait.onFx(() -> assertEquals("", ((PasswordField) control(v, "secret")).getText(), "it holds nothing (sent, or dropped): empty"));
     }
 }
