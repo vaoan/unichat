@@ -46,11 +46,29 @@ final class SignInWindows {
     /** {@code window}'s sign-in, as the window calls it. */
     SignIns of(String window) { return new ForWindow(window); }
 
+    /** How long a window gone keeps its sign-in for when it comes back (a tab reloaded, its program started again). */
+    static final long KEPT_MS = 10 * 60_000L;
+    /** What stops each gone window's sign-in at its deadline, until it's back. */
+    private final Map<String, Runnable> leaving = new ConcurrentHashMap<>();
+
+    /** {@code window} went: its sign-in waits {@link #KEPT_MS} for it, and ends if it isn't back by then. */
+    void gone(String window) {
+        Runnable was = leaving.put(window, views.later().after(KEPT_MS, () -> {
+            leaving.remove(window);
+            if (views.states().present().contains(window)) return; // back: it goes on
+            WindowSignIns s = running.remove(window);
+            if (s != null) s.end();
+        }));
+        if (was != null) was.run(); // gone again: the deadline counts from now
+    }
+
     /** The session ended: every sign-in stops. */
     void stop() {
         running.values().forEach(WindowSignIns::end);
         running.clear();
         heard.clear();
+        leaving.values().forEach(Runnable::run); // no deadline left waiting
+        leaving.clear();
     }
 
     ChatService service() { return views.service(); }

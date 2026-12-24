@@ -103,7 +103,7 @@ public final class WindowViews {
         public void accept(String window) {
             WindowViews v = views.get();
             if (v == null) unhear();
-            else v.leftSettings(window);
+            else v.gone(window);
         }
 
         void hear() {
@@ -226,6 +226,12 @@ public final class WindowViews {
     private void hearsCloud(String window, Sheet sheet) {
         showsCloud(window, sheet.kind() == Sheet.Kind.SETTINGS && settingsChanges.listens(window)
                 && book.page(sheet.page()).followsCloud());
+    }
+
+    /** {@code window} went: its settings are left, and its sign-in kept only for a while ({@link SignInWindows#gone}). */
+    private void gone(String window) {
+        leftSettings(window);
+        signIns.gone(window);
     }
 
     /** {@code window} left Settings, or went: what its page waited for stops, and its steps end and are wiped. */

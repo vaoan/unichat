@@ -17,7 +17,10 @@ import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
-/** Each window's sign-in, run by the core: it starts and ends with the window's place, and goes on while the window is away. */
+/**
+ * Each window's sign-in, run by the core: it starts and ends with the window's place, and goes on while the window is
+ * away, until the deadline of one that never comes back.
+ */
 class SignInsTest {
     private static final WindowState.Sheet.Kind SETTINGS = WindowState.Sheet.Kind.SETTINGS;
     private final WindowStates states = WindowStates.inMemory();
@@ -28,10 +31,14 @@ class SignInsTest {
 
         // The bot never answers: each sign-in stays on its first screen, the one these tests look at.
         @Override public java.util.concurrent.CompletableFuture<String> addAccount(Network network) {
+            adds.incrementAndGet();
             return new java.util.concurrent.CompletableFuture<>();
         }
     };
-    private final WindowViews views = WindowViews.start(svc, states, new ManualLater(), Clock.system(ZoneId.systemDefault()), Runnable::run);
+    /** How many bot sign-ins began. */
+    private final java.util.concurrent.atomic.AtomicInteger adds = new java.util.concurrent.atomic.AtomicInteger();
+    private final ManualLater later = new ManualLater();
+    private final WindowViews views = WindowViews.start(svc, states, later, Clock.system(ZoneId.systemDefault()), Runnable::run);
 
     private WindowState.Sheet sheet(String window) {
         return states.of(window).place().sheet();
@@ -100,6 +107,28 @@ class SignInsTest {
         SignIns.View before = views.signIns("a").view();
         states.gone("a"); // the window's program ended, or its tab closed
         assertEquals(before, views.signIns("a").view());
+    }
+
+    /** A window gone for good (a tab closed) lets its sign-in go once it hasn't come back by the deadline. */
+    @Test
+    void aWindowThatNeverComesBackLetsItsSignInGo() {
+        views.signIns("a").start(Network.SIGNAL);
+        assertEquals(1, adds.get());
+        states.gone("a");
+        later.runAll(); // the deadline
+        assertEquals(SignIns.Screen.WORKING, views.signIns("a").view().screen(), "back after it: its kept place starts it again");
+        assertEquals(2, adds.get(), "a new sign-in: the one before had ended");
+    }
+
+    /** Back before the deadline, the window finds the same sign-in. */
+    @Test
+    void aWindowBackBeforeTheDeadlineKeepsItsSignIn() {
+        views.signIns("a").start(Network.SIGNAL);
+        states.gone("a");
+        states.of("a").showSheet(sheet("a")); // the window tells something again: it's back
+        later.runAll();
+        var _ = views.signIns("a").view();
+        assertEquals(1, adds.get(), "the same sign-in");
     }
 
     @Test
