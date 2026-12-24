@@ -31,6 +31,8 @@ final class ChatOpening {
         @Override public void chatsChanged() { arrivals(); }
     };
     private boolean following;
+    /** The session ended: nothing is waited for from now on. */
+    private boolean stopped;
 
     ChatOpening(WindowViews views) {
         this.views = views;
@@ -65,8 +67,8 @@ final class ChatOpening {
             drop(window);
             show(window, c, true);
         } else {
-            await(window, chatId, WAIT_MS, I18n.t("main.chatSlow"), true, false); // waiting before it's said
-            views.toasts().tell(window, I18n.t("main.openingChat"));
+            // Waiting before it's said; a session ended waits for nothing, and says nothing.
+            if (await(window, chatId, WAIT_MS, I18n.t("main.chatSlow"), true, false)) views.toasts().tell(window, I18n.t("main.openingChat"));
         }
         System.err.println("Opened from outside: " + outcome(window, chatId)); // which kind and where, never the chat
     }
@@ -99,12 +101,13 @@ final class ChatOpening {
     /**
      * {@code window} waits {@code ms} for {@code chatId} to arrive and opens it then (from outside, or as its row), else
      * says {@code slow}. A newer open in the window takes the place of the one waiting. {@code join}: a channel being
-     * joined, which a server's row isn't yet.
+     * joined, which a server's row isn't yet. False when the session has ended, which waits for nothing.
      */
-    void await(String window, String chatId, long ms, String slow, boolean outside, boolean join) {
-        register(window, chatId, ms, slow, outside, join, false);
+    boolean await(String window, String chatId, long ms, String slow, boolean outside, boolean join) {
+        if (!register(window, chatId, ms, slow, outside, join, false)) return false;
         followIfWaiting();
         arrivals(); // it may have come meanwhile
+        return true;
     }
 
     /**
@@ -120,7 +123,7 @@ final class ChatOpening {
 
     private synchronized boolean register(String window, String chatId, long ms, String slow, boolean outside, boolean join,
             boolean unlessJoining) {
-        if (unlessJoining && joining(window)) return false;
+        if (stopped || (unlessJoining && joining(window))) return false;
         Runnable[] cancel = new Runnable[1];
         Waiting w = new Waiting(chatId, outside, join, slow, () -> cancel[0].run()); // NOPMD: LambdaCanBeMethodReference, cancel[0] is set below
         cancel[0] = views.later().after(ms, () -> {
@@ -171,8 +174,11 @@ final class ChatOpening {
         else views.service().removeListener(onChats);
     }
 
-    /** Nothing is waited for any more (the session ended). */
+    /** Nothing is waited for any more (the session ended), nor will be. */
     void stop() {
+        synchronized (this) {
+            stopped = true;
+        }
         for (String window : List.copyOf(waiting.keySet())) drop(window);
     }
 

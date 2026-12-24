@@ -4,6 +4,7 @@ import app.unichat.model.Network;
 import org.jspecify.annotations.Nullable;
 
 import java.util.List;
+import java.util.concurrent.CompletableFuture;
 
 /**
  * One window's chat list as the core draws it ({@link #view}): its title, the choices above it (filters, accounts),
@@ -24,7 +25,7 @@ public interface ChatList {
     /** Something to choose: its id for {@link #choose}, its label, whether it's the one chosen, its name for a screen reader. */
     record Choice(String id, String label, boolean on, String a11y) {}
 
-    /** Over a server's channels or a folder's chats: its title, the back button's name and its actions. */
+    /** Over a server's channels or a folder's chats: its title, the back button's name and its actions ({@link #menu} of {@code "header"}). */
     record Header(String title, String back, List<MenuItem> actions) {}
 
     /** What a row is: a chat, a server (its channels inside), a server still to add, a channel still to join, a folder. */
@@ -85,6 +86,20 @@ public interface ChatList {
      * said to be opening and opens when it arrives; after 20 s the window is told it's slow, and it never opens later.
      */
     void openChat(String chatId);
+
+    /**
+     * Row {@code rowId}'s menu as the core offers it now: a chat's or a server's (by its id), a folder's
+     * ({@code folder:<id>}), or the list's own ({@code "header"}: a server's channels all read, a new folder among the
+     * folders). None for a row without one. Each item's id is the core's, to give back to {@link #act}.
+     */
+    List<MenuItem> menu(String rowId);
+
+    /**
+     * The person chose item {@code itemId} of row {@code rowId}'s menu, answering its question with {@code text} ("" for
+     * none). The core works the menu out again first: an item it no longer offers, or offers disabled, fails with the
+     * reason to show ("menu.gone"), and so does a blank name.
+     */
+    CompletableFuture<Void> act(String rowId, String itemId, String text);
 
     /** The pictures of the most recent chats (newest first, at most 150), for a window to have ready before they're shown. */
     List<String> recentPictures();

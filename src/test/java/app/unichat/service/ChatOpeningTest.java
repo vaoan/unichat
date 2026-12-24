@@ -264,14 +264,24 @@ class ChatOpeningTest {
         assertEquals(folder, place.place().folderId());
     }
 
-    /** Review: an open asked while an older one arrives is the one that stays waiting, and opens when it comes. */
+    /**
+     * Review: an open asked while an older one arrives is the one that stays waiting, and opens when it comes: asked as the
+     * arrival of !x is looked up (before it's taken out of the waits), and as it's shown (after).
+     */
     @Test
     void anOpenAskedWhileAnotherArrivesStaysAndOpensLast() {
         list.openChat("!x");
-        svc.whenChatsAsked(() -> list.openChat("!y")); // asked as the arrival of !x shows it
+        svc.put(unread("!w", Network.TELEGRAM, "Uve")); // !x isn't here: arrivals look it up and find nothing
+        svc.whenChatLooked("!x", () -> list.openChat("!y"));
         svc.put(unread("!x", Network.TELEGRAM, "Equis"));
+        assertNull(place.place().chatId(), "the older open, replaced as it arrived, opens nothing");
         svc.put(unread("!y", Network.TELEGRAM, "Ye"));
         assertEquals("!y", place.place().chatId(), "the newer open wins");
+        list.openChat("!v");
+        svc.whenChatsAsked(() -> list.openChat("!z")); // asked as the arrival of !v shows it
+        svc.put(unread("!v", Network.TELEGRAM, "Ve"));
+        svc.put(unread("!z", Network.TELEGRAM, "Zeta"));
+        assertEquals("!z", place.place().chatId(), "the newer open wins here too");
     }
 
     /** Review: whoever hears "opening" may end the wait at once (a test's timers): the wait is there before it's said. */
@@ -299,10 +309,20 @@ class ChatOpeningTest {
         assertTrue(svc.listening() > before);
         WindowViews.forget(svc);
         assertEquals(0, svc.listening(), "neither opening, reading, the archive nor the list hear the session");
+        assertEquals(0, later.pending(), "and no wait of theirs is left to run");
         svc.put(unread("!late", Network.TELEGRAM, "Tarde"));
         assertNull(place.place().chatId());
         later.runAll();
         assertEquals(List.of(I18n.t("main.openingChat")), toasts, "and nothing is said slow after");
+    }
+
+    /** Review: a window still holding its list after the session ended (its page not told yet) opens nothing more through it. */
+    @Test
+    void anOpenAskedAfterTheSessionEndedWaitsForNothing() {
+        WindowViews.forget(svc);
+        list.openChat("!late");
+        assertEquals(0, svc.listening(), "the ended session isn't heard again");
+        assertEquals(0, later.pending(), "nor waited on");
     }
 
     @Test
@@ -312,12 +332,13 @@ class ChatOpeningTest {
             c.setAvatarUrl("mxc://s/" + i);
             svc.put(c);
         }
+        for (int i = 0; i < 5; i++) svc.put(chat("!none" + i, Network.TELEGRAM, "N" + i, Instant.parse("2030-03-06T12:00:00Z").plusSeconds(i)));
         Chat bot = chat("!bot", Network.TELEGRAM, "Bot", Instant.parse("2030-03-05T12:00:00Z"));
         bot.setAvatarUrl("mxc://s/bot");
         bot.setBridgeBot(true);
         svc.put(bot);
         List<String> ready = list.recentPictures();
-        assertEquals(ChatLists.PICTURES_READY, ready.size());
+        assertEquals(ChatLists.PICTURES_READY, ready.size(), "the newest chats without a picture take no place");
         assertFalse(ready.contains("mxc://s/bot"));
         assertEquals("mxc://s/" + (ChatLists.PICTURES_READY + 4), ready.getFirst(), "the newest first");
     }

@@ -1682,6 +1682,23 @@
       } ]
     },
     "chatList" : {
+      "act" : [ {
+        "params" : [ {
+          "type" : "string",
+          "x-name" : "rowId"
+        }, {
+          "type" : "string",
+          "x-name" : "itemId"
+        }, {
+          "type" : "string",
+          "x-name" : "text"
+        } ],
+        "types" : [ "java.lang.String", "java.lang.String", "java.lang.String" ],
+        "result" : {
+          "type" : "null",
+          "x-job" : true
+        }
+      } ],
       "choose" : [ {
         "params" : [ {
           "type" : "string",
@@ -1690,6 +1707,19 @@
         "types" : [ "java.lang.String" ],
         "result" : {
           "type" : "null"
+        }
+      } ],
+      "menu" : [ {
+        "params" : [ {
+          "type" : "string",
+          "x-name" : "rowId"
+        } ],
+        "types" : [ "java.lang.String" ],
+        "result" : {
+          "type" : "array",
+          "items" : {
+            "$ref" : "#/$defs/MenuItem"
+          }
         }
       } ],
       "onChanged" : [ {

@@ -2,6 +2,7 @@ package app.unichat.service;
 
 import app.unichat.api.ChatList;
 import app.unichat.api.Core;
+import app.unichat.api.MenuItem;
 import app.unichat.api.WindowState;
 import app.unichat.api.WindowState.Place;
 import app.unichat.api.WindowState.Sheet;
@@ -16,6 +17,7 @@ import org.jspecify.annotations.Nullable;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.List;
+import java.util.concurrent.CompletableFuture;
 
 /**
  * One window's {@link ChatList}: its list drawn from where the window is ({@link WindowState.Place}) and the session's
@@ -76,7 +78,7 @@ final class ChatLists implements ChatList {
         InboxRows.Rows in = InboxRows.channels(all, server.id(), f.accountId(), views.offers().names());
         List<Row> rows = in.rows().stream().map(c -> in.unjoined().contains(c.id()) ? ChatRows.unjoined(c, x) : ChatRows.chat(c, x)).toList();
         String back = I18n.t(p.view() == View.FOLDERS ? "chatList.backToFolder" : "chatList.backToInbox");
-        return new ChatListView(title, p.view() != View.FOLDERS, List.of(), List.of(), List.of(), new Header(server.title(), back, List.of()),
+        return new ChatListView(title, p.view() != View.FOLDERS, List.of(), List.of(), List.of(), new Header(server.title(), back, ChatMenus.serverActions(rows)),
                 rows, I18n.t("spaceChannels.loading"), false);
     }
 
@@ -208,6 +210,16 @@ final class ChatLists implements ChatList {
     @Override
     public void openChat(String chatId) {
         views.opening().openChat(window, chatId);
+    }
+
+    @Override
+    public List<MenuItem> menu(String rowId) {
+        return new ChatMenus(views, window).menu(rowId);
+    }
+
+    @Override
+    public CompletableFuture<Void> act(String rowId, String itemId, String text) {
+        return new ChatMenus(views, window).act(rowId, itemId, text);
     }
 
     /** How many of the most recent chats' pictures a window has ready. */

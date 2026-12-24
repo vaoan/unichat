@@ -92,6 +92,17 @@ public class OpeningService extends ListedService {
         return super.chats();
     }
 
+    private final java.util.Map<String, Runnable> onChatLooked = new java.util.concurrent.ConcurrentHashMap<>();
+
+    /** The next time chat {@code id} is looked up, {@code r} runs first (something else happening between a look and what follows). */
+    public void whenChatLooked(String id, Runnable r) { onChatLooked.put(id, r); }
+
+    @Override public @org.jspecify.annotations.Nullable Chat chat(String chatId) {
+        Runnable r = onChatLooked.remove(chatId);
+        if (r != null) r.run();
+        return super.chat(chatId);
+    }
+
     /** What was asked that starts with {@code what}. */
     public List<String> calls(String what) {
         return calls.stream().filter(a -> a.startsWith(what)).toList();
