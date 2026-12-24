@@ -75,7 +75,7 @@ final class SignInStage {
         WindowStates states = WindowStates.inMemory();
         WindowViews views = WindowViews.start(svc, states, new ManualLater(), Clock.system(java.time.ZoneId.systemDefault()));
         SignIns signIns = views.signIns(WINDOW);
-        signIns.canEmbedSites(true); // as the settings window says before any sign-in starts
+        signIns.canEmbedSites(true); // as the Java window says when it is made (MainView)
         start.accept(signIns);
         SignInStage made = FxWait.fx(() -> new SignInStage(svc, states, signIns, width));
         FxWait.settled();

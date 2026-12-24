@@ -141,6 +141,8 @@ public final class MainView extends StackPane {
     public MainView(ChatService given, Stage stage, app.unichat.api.WindowRoles roles, Runnable onLogout, Consumer<String> openLink) {
         this.svc = app.unichat.service.WindowSide.of(given); // the core, as this window speaks to it
         this.roles = roles;
+        // Said as the window is made, before any sign-in starts (an alert's fix too): a run offers the site as it starts.
+        roles.signIns().canEmbedSites(true); // this window signs in to a site inside itself (login/SignInEmbeds)
         this.place = new KeptPlace(roles.place());
         this.stage = stage;
         this.audio = new AudioPlayback(this.svc, this::toast);

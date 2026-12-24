@@ -77,6 +77,7 @@ class SettingsWindowUiTest {
         WindowViews views = WindowViews.start(svc, WindowStates.inMemory(), later, Clock.system(ZoneId.systemDefault()));
         if (book != null) app.unichat.service.OwnPages.use(views, book);
         roles = views.roles("test-window");
+        roles.signIns().canEmbedSites(true); // as the Java window says when it is made (MainView)
         if (sheet != null) roles.place().showSheet(sheet);
         FxWait.onFx(() -> {
             Stage o = new Stage();

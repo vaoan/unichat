@@ -76,7 +76,6 @@ public final class SettingsWindow {
             return;
         }
         SettingsPages settings = roles.settings();
-        roles.signIns().canEmbedSites(true); // said before a sign-in starts: a run offers the site as it starts (SignInEmbeds)
         if (roles.place().place().sheet().kind() != Sheet.Kind.SETTINGS) settings.show("accounts");
         Stage stage = new Stage();
         stage.initOwner(owner);

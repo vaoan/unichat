@@ -14,6 +14,7 @@ import java.util.concurrent.CountDownLatch;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
+import static org.junit.jupiter.api.Assertions.assertTrue;
 
 /** "Add an account" opens Settings on the accounts page by its English id, whatever the UI language. */
 @EnabledIfSystemProperty(named = "unichat.uiTests", matches = "true")
@@ -60,6 +61,36 @@ class AccountsShortcutUiTest {
             }
         } finally {
             I18n.use(before);
+            svc.stop();
+        }
+    }
+
+    /**
+     * The window says it signs in to a site inside itself as it is made: a sign-in the core starts before Ajustes ever
+     * opened (an alert's fix) offers that site too.
+     */
+    @Test
+    void aSignInStartedBeforeSettingsOpenedOffersTheWindowsOwnSite() throws Exception {
+        try {
+            CountDownLatch started = new CountDownLatch(1);
+            Platform.startup(started::countDown);
+            started.await();
+        } catch (IllegalStateException alreadyRunning) {
+            // another UI test started the toolkit
+        }
+        app.unichat.api.Core.use(new app.unichat.login.FakeBrowserSignIn()); // no real browser is read
+        MockChatService svc = new MockChatService();
+        app.unichat.api.WindowRoles roles = app.unichat.service.WindowSide.roles(svc, "own-site");
+        try {
+            MainView view = FxWait.fx(() -> new MainView(svc, new Stage(), roles, () -> { }, u -> { }));
+            roles.signIns().start(app.unichat.model.Network.DISCORD);
+            FxWait.until("Discord's first screen", () -> roles.signIns().view().screen() != app.unichat.api.SignIns.Screen.WORKING
+                    && roles.signIns().view().screen() != app.unichat.api.SignIns.Screen.NONE);
+            assertEquals(app.unichat.api.SignIns.Screen.DISCORD, roles.signIns().view().screen(), "its ways in, not the bot's chat");
+            assertTrue(roles.signIns().view().choices().stream().anyMatch(c -> c.id().equals("here")), roles.signIns().view().toString());
+            FxWait.onFx(view::dispose);
+        } finally {
+            app.unichat.service.WindowViews.forget(svc);
             svc.stop();
         }
     }
