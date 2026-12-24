@@ -52,8 +52,9 @@ class CookieSourcesTest {
         sources.look(INSTAGRAM);
         List<SignIns.Choice> choices = sources.choices(INSTAGRAM);
         assertEquals(List.of("session:0", "session:1", "file"), ids(choices));
-        assertEquals(app.unichat.support.I18n.t("login.pane.useMySessionProfile", "Firefox", "default"), choices.get(0).title());
-        assertEquals(app.unichat.support.I18n.t("login.pane.useMySession", "Chrome"), choices.get(1).title());
+        // One label for a session whichever way in shows it: the bridge's own sign-in and the bot's.
+        assertEquals(SignInTexts.sessionLabel("Instagram", browser.sessions.get(0)), choices.get(0).title());
+        assertEquals(SignInTexts.sessionLabel("Instagram", browser.sessions.get(1)), choices.get(1).title());
         assertEquals(SignIns.Look.FILE, choices.get(2).look());
         assertFalse(choices.toString().contains(SECRET), "no value in what a window is given");
         assertEquals(BridgeCookies.values(INSTAGRAM, COOKIES), sources.values(INSTAGRAM, "session:0"));
@@ -64,23 +65,23 @@ class CookieSourcesTest {
     void aWindowThatCantEmbedIsOfferedChromeForAnyCookieNetwork() {
         browser.installed = Path.of("chrome");
         browser.sessions = List.of(new BrowserSession("Firefox", "default", COOKIES));
-        CookieSources cant = new CookieSources(Network.INSTAGRAM, browser, false, Runnable::run);
-        cant.lookForBot();
-        List<SignIns.Choice> choices = cant.botChoices();
+        CookieWays cant = new CookieWays(new CookieSources(Network.INSTAGRAM, browser, false, Runnable::run));
+        cant.look();
+        List<SignIns.Choice> choices = cant.choices();
         assertEquals(List.of("session:0", "chrome", "file", "paste"), ids(choices));
         assertEquals(app.unichat.support.I18n.t("login.pane.signInChrome"), choices.get(1).title());
         assertEquals(app.unichat.support.I18n.t("login.pane.chromeA11y", "Instagram"), choices.get(1).a11y());
         assertEquals(SignInTexts.sessionLabel("Instagram", browser.sessions.getFirst()), choices.getFirst().title());
         assertEquals(SignIns.Look.LINK, choices.getLast().look());
-        assertEquals(COOKIES, cant.session("session:0"));
+        assertEquals(COOKIES.values(), cant.found("session:0"));
         assertFalse(choices.toString().contains(SECRET));
-        CookieSources can = new CookieSources(Network.INSTAGRAM, browser, true, Runnable::run);
-        can.lookForBot();
-        assertEquals(List.of("session:0", "here", "file", "paste"), ids(can.botChoices()), "its own site rather than Chrome");
+        CookieWays can = new CookieWays(new CookieSources(Network.INSTAGRAM, browser, true, Runnable::run));
+        can.look();
+        assertEquals(List.of("session:0", "here", "file", "paste"), ids(can.choices()), "its own site rather than Chrome");
         browser.sessions = List.of();
-        CookieSources none = new CookieSources(Network.INSTAGRAM, browser, false, Runnable::run);
-        none.lookForBot();
-        assertEquals(List.of("chrome", "file", "paste"), ids(none.botChoices()));
+        CookieWays none = new CookieWays(new CookieSources(Network.INSTAGRAM, browser, false, Runnable::run));
+        none.look();
+        assertEquals(List.of("chrome", "file", "paste"), ids(none.choices()));
     }
 
     @Test
@@ -106,11 +107,11 @@ class CookieSourcesTest {
         Path folder = Files.createDirectories(UploadFolder.path().resolve("test-" + System.nanoTime()));
         Path uploaded = Files.writeString(folder.resolve("cookies.txt"), "# Netscape HTTP Cookie File\n");
         browser.cookieTxt = CookieTxtResult.error("unreadable");
-        assertEquals(CookieTxtResult.Kind.ERROR, sources.read(INSTAGRAM, uploaded).kind());
+        assertEquals(CookieTxtResult.Kind.ERROR, sources.read(sources.spec(INSTAGRAM), uploaded).kind());
         assertFalse(Files.exists(uploaded), "gone even when it couldn't be read");
         Path mine = Files.writeString(own.resolve("cookies.txt"), "# Netscape HTTP Cookie File\n");
         browser.cookieTxt = CookieTxtResult.ok(COOKIES);
-        assertEquals(CookieTxtResult.Kind.OK, sources.read(INSTAGRAM, mine).kind());
+        assertEquals(CookieTxtResult.Kind.OK, sources.read(sources.spec(INSTAGRAM), mine).kind());
         assertTrue(Files.exists(mine), "a file on the person's own disk is theirs");
         assertEquals(List.of(uploaded, mine), browser.readFiles());
     }

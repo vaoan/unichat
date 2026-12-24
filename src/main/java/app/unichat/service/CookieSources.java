@@ -54,31 +54,40 @@ final class CookieSources {
 
     /** Looks for the sessions the person's browsers have for {@code params} (none for a capture); blocking. */
     void look(BridgeSignIn.CookieParams params) {
-        if (BridgeCookies.needsWindowCapture(params)) return;
+        if (!BridgeCookies.needsWindowCapture(params)) look(spec(params));
+    }
+
+    /** Looks for the sessions the person's browsers have with {@code spec}'s cookies; blocking. */
+    void look(CookieSpec spec) {
         try {
-            sessions = browser.findSessions(BridgeCookies.spec(n, params)).join();
+            sessions = browser.findSessions(spec).join();
         } catch (RuntimeException none) {
             sessions = List.of(); // where it can't look, it found nothing
         }
+        looked = true;
     }
+
+    /** Each session found, as a choice ({@code session:<i>}). */
+    List<SignIns.Choice> sessionChoices() {
+        List<SignIns.Choice> out = new ArrayList<>();
+        List<BrowserSession> found = sessions;
+        for (int i = 0; i < found.size(); i++) {
+            String title = SignInTexts.sessionLabel(n.displayName(), found.get(i));
+            out.add(choice("session:" + i, title, SignIns.Look.PRIMARY, title));
+        }
+        return out;
+    }
+
+    /** Whether the person's browsers were looked in and had no session. */
+    boolean noneFound() { return looked && sessions.isEmpty(); }
 
     /** The ways to give the cookies: each session found, Chrome, the window's own site, a file. */
     List<SignIns.Choice> choices(BridgeSignIn.CookieParams params) {
         boolean capture = BridgeCookies.needsWindowCapture(params);
         boolean withChrome = browser.chromeFor(n) != null;
         List<SignIns.Choice> out = new ArrayList<>();
-        if (!capture) {
-            List<BrowserSession> found = sessions;
-            for (int i = 0; i < found.size(); i++) {
-                BrowserSession s = found.get(i);
-                String title = s.profile() == null || s.profile().isBlank() ? I18n.t("login.pane.useMySession", s.browser())
-                        : I18n.t("login.pane.useMySessionProfile", s.browser(), s.profile());
-                out.add(choice("session:" + i, title, SignIns.Look.PRIMARY, title));
-            }
-        }
-        if (withChrome) {
-            out.add(choice("chrome", I18n.t("login.pane.signInChrome"), SignIns.Look.PRIMARY, I18n.t("login.pane.chromeA11y", n.displayName())));
-        }
+        if (!capture) out.addAll(sessionChoices());
+        if (withChrome) out.add(chromeChoice());
         if (embeds) {
             String title = !capture ? I18n.t("login.pane.signInHere")
                     : withChrome ? I18n.t("login.pane.emailPasswordHere") : I18n.t("login.pane.signInTo", n.displayName());
@@ -99,22 +108,31 @@ final class CookieSources {
 
     /** The values of the session {@code choiceId} names, by the bridge's field ids; null for none. */
     @Nullable Map<String, String> values(BridgeSignIn.CookieParams params, String choiceId) {
+        SessionCookies found = found(choiceId);
+        return found == null ? null : BridgeCookies.values(params, found);
+    }
+
+    /** The cookies of the session {@code choiceId} names; null for none. */
+    @Nullable SessionCookies found(String choiceId) {
         if (!choiceId.startsWith("session:")) return null;
         Integer i = app.unichat.support.Numbers.intOf(choiceId.substring("session:".length()));
         List<BrowserSession> found = sessions;
-        if (i == null || i < 0 || i >= found.size()) return null;
-        return BridgeCookies.values(params, found.get(i).cookies());
+        return i == null || i < 0 || i >= found.size() ? null : found.get(i).cookies();
     }
 
-    /** The site the window opens to sign in: its cookies, or what its pages send when the bridge needs that. */
-    SignIns.Embed embed(BridgeSignIn.CookieParams params) {
-        return new SignIns.Embed(BridgeCookies.needsWindowCapture(params) ? SignIns.Embed.Mode.CAPTURE : SignIns.Embed.Mode.COOKIES, n, params);
+    /**
+     * The site the window opens to sign in: its cookies, or what its pages send when the bridge needs that; the
+     * network's own cookies with no {@code params} (the bot's way).
+     */
+    SignIns.Embed embed(BridgeSignIn.@Nullable CookieParams params) {
+        boolean capture = params != null && BridgeCookies.needsWindowCapture(params);
+        return new SignIns.Embed(capture ? SignIns.Embed.Mode.CAPTURE : SignIns.Embed.Mode.COOKIES, n, params);
     }
 
-    /** Reads {@code file} as a cookies.txt for {@code params}; an uploaded one is deleted, read well or not. Blocking. */
-    CookieTxtResult read(BridgeSignIn.CookieParams params, Path file) {
+    /** Reads {@code file} as a cookies.txt with {@code spec}'s cookies; an uploaded one is deleted, read well or not. Blocking. */
+    CookieTxtResult read(CookieSpec spec, Path file) {
         try {
-            return browser.fromCookieTxt(file, spec(params));
+            return browser.fromCookieTxt(file, spec);
         } finally {
             UploadFolder.discard(file);
         }
@@ -123,69 +141,6 @@ final class CookieSources {
     /** Signs in with Chrome, run on the core's work; {@code then} hears what it gave. */
     void chrome(BridgeSignIn.CookieParams params, ChromeDone then) {
         chrome(browser.chromeFor(n), params, then);
-    }
-
-    // The bot's path: what a cookie network signs in with, from the person's browsers, a file, Chrome or a site.
-
-    /** Looks for the sessions the person's browsers have for {@code n}; blocking. */
-    void lookForBot() {
-        try {
-            sessions = browser.findSessions(n).join();
-        } catch (RuntimeException none) {
-            sessions = List.of(); // where it can't look, it found nothing
-        }
-        looked = true;
-    }
-
-    /** The ways to give the bot a session: each found, the window's own site or else Chrome, a file, or pasting it. */
-    List<SignIns.Choice> botChoices() {
-        List<SignIns.Choice> out = new ArrayList<>();
-        List<BrowserSession> found = sessions;
-        for (int i = 0; i < found.size(); i++) {
-            String title = SignInTexts.sessionLabel(n.displayName(), found.get(i));
-            out.add(choice("session:" + i, title, SignIns.Look.PRIMARY, title));
-        }
-        if (embeds) {
-            out.add(choice("here", I18n.t("login.cookies.otherAccount"), SignIns.Look.SECONDARY, I18n.t("login.pane.openWindowA11y", n.displayName())));
-        } else if (chromeInstalled()) {
-            out.add(chromeChoice());
-        }
-        out.add(choice("file", I18n.t("login.cookieFile.choose"), SignIns.Look.FILE, I18n.t("login.cookieFile.choose")));
-        out.add(choice("paste", I18n.t("login.cookies.paste"), SignIns.Look.LINK, I18n.t("login.cookies.paste")));
-        return out;
-    }
-
-    /** What to read above them: that the Mac may ask, and that no session was found once looked. */
-    String botNote() {
-        List<String> notes = new ArrayList<>();
-        if (app.unichat.support.Os.mac()) notes.add(I18n.t("login.cookies.macNotice"));
-        if (looked && sessions.isEmpty()) notes.add(I18n.t("login.cookies.noneFound"));
-        return String.join(" ", notes);
-    }
-
-    /** Whether the person's browsers were looked in yet. */
-    boolean looked() { return looked; }
-
-    /** The cookies of the session {@code choiceId} names; null for none. */
-    @Nullable SessionCookies session(String choiceId) {
-        if (!choiceId.startsWith("session:")) return null;
-        Integer i = app.unichat.support.Numbers.intOf(choiceId.substring("session:".length()));
-        List<BrowserSession> found = sessions;
-        return i == null || i < 0 || i >= found.size() ? null : found.get(i).cookies();
-    }
-
-    /** The window's own site, for the network's cookies. */
-    SignIns.Embed botEmbed() {
-        return new SignIns.Embed(SignIns.Embed.Mode.COOKIES, n, null);
-    }
-
-    /** Reads {@code file} as {@code n}'s cookies.txt; an uploaded one is deleted, read well or not. Blocking. */
-    CookieTxtResult readForBot(Path file) {
-        try {
-            return browser.fromCookieTxt(file, n);
-        } finally {
-            UploadFolder.discard(file);
-        }
     }
 
     /** Signs in to {@code n} with the Chrome on this computer, for {@code params}; {@code then} hears the values, by name. */
@@ -251,11 +206,13 @@ final class CookieSources {
         stopChrome();
     }
 
-    private CookieSpec spec(BridgeSignIn.CookieParams params) {
+    /** The cookies a bridge's {@code params} ask for. */
+    CookieSpec spec(BridgeSignIn.CookieParams params) {
         return BridgeCookies.spec(n, params);
     }
 
-    private static SignIns.Choice choice(String id, String title, SignIns.Look look, String a11y) {
+    /** A choice of a cookie step: its id, title, look and accessible text. */
+    static SignIns.Choice choice(String id, String title, SignIns.Look look, String a11y) {
         return new SignIns.Choice(id, title, "", look, true, false, "", a11y, "");
     }
 }

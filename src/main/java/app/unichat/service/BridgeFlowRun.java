@@ -165,7 +165,7 @@ final class BridgeFlowRun implements SignInRun {
         BridgeSignIn.CookieParams params = step == null ? null : step.cookies();
         if (step == null || params == null) return false; // no file was asked for: not taken
         show(text.sending(shownNow(), I18n.t("login.pane.connecting")));
-        later(() -> cookies.read(params, file), () -> app.unichat.support.UploadFolder.discard(file), r -> {
+        later(() -> cookies.read(cookies.spec(params), file), () -> app.unichat.support.UploadFolder.discard(file), r -> {
             CookieTxtResult.Kind kind = r.kind();
             if (kind == CookieTxtResult.Kind.OK && r.cookies() != null) {
                 send(step, BridgeCookies.values(params, java.util.Objects.requireNonNull(r.cookies())));

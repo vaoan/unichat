@@ -10,6 +10,7 @@ import app.unichat.support.I18n;
 import org.jspecify.annotations.Nullable;
 
 import java.nio.file.Path;
+import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
@@ -26,22 +27,43 @@ final class CookieWays implements BotWays {
         this.text = new ViewText(n);
     }
 
-    @Override public void look() { sources.lookForBot(); }
+    @Override public void look() { sources.look(CookieSpec.forNetwork(n)); }
 
     @Override public String looking() { return I18n.t("login.cookies.searching", n.displayName()); }
 
-    @Override public List<SignIns.Choice> choices() { return sources.botChoices(); }
+    /** Each session found, the window's own site or else Chrome, a file, or pasting it. */
+    @Override
+    public List<SignIns.Choice> choices() {
+        List<SignIns.Choice> out = new ArrayList<>(sources.sessionChoices());
+        if (sources.embeds()) {
+            out.add(CookieSources.choice("here", I18n.t("login.cookies.otherAccount"), SignIns.Look.SECONDARY,
+                    I18n.t("login.pane.openWindowA11y", n.displayName())));
+        } else if (sources.chromeInstalled()) {
+            out.add(sources.chromeChoice());
+        }
+        out.add(CookieSources.choice("file", I18n.t("login.cookieFile.choose"), SignIns.Look.FILE, I18n.t("login.cookieFile.choose")));
+        out.add(CookieSources.choice("paste", I18n.t("login.cookies.paste"), SignIns.Look.LINK, I18n.t("login.cookies.paste")));
+        return out;
+    }
 
     @Override
     public SignIns.View view(List<SignIns.Choice> choices, String status, boolean busy, SignIns.@Nullable Embed embed) {
-        return text.botCookies(sources.botNote(), choices, status, busy, embed);
+        return text.botCookies(note(), choices, status, busy, embed);
     }
 
-    @Override public SignIns.Embed embed() { return sources.botEmbed(); }
+    /** What to read above the choices: that the Mac may ask, and that no session was found once looked. */
+    private String note() {
+        List<String> notes = new ArrayList<>();
+        if (app.unichat.support.Os.mac()) notes.add(I18n.t("login.cookies.macNotice"));
+        if (sources.noneFound()) notes.add(I18n.t("login.cookies.noneFound"));
+        return String.join(" ", notes);
+    }
+
+    @Override public SignIns.Embed embed() { return sources.embed(null); }
 
     @Override
     public @Nullable Map<String, String> found(String choiceId) {
-        SessionCookies found = sources.session(choiceId);
+        SessionCookies found = sources.found(choiceId);
         return found == null ? null : found.values();
     }
 
@@ -49,7 +71,7 @@ final class CookieWays implements BotWays {
 
     @Override
     public Map<String, String> read(Path file) {
-        CookieTxtResult r = sources.readForBot(file);
+        CookieTxtResult r = sources.read(CookieSpec.forNetwork(n), file);
         SessionCookies cookies = r.cookies();
         if (r.kind() == CookieTxtResult.Kind.OK && cookies != null) return cookies.values();
         throw new IllegalArgumentException(r.kind() == CookieTxtResult.Kind.MISSING ? SignInTexts.missingMessage(n, r.missing())
