@@ -1,5 +1,6 @@
 package app.unichat.service.pages;
 
+import app.unichat.api.CloudSync;
 import app.unichat.api.SettingsPages.Tone;
 import app.unichat.api.VaultView;
 import app.unichat.support.I18n;
@@ -8,6 +9,7 @@ import java.util.Map;
 import java.util.Set;
 import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.ConcurrentHashMap;
+import java.util.function.Consumer;
 
 /**
  * "Open the vault": the connected account's own way in (one button, nothing to type), and a secret field for each way
@@ -19,8 +21,8 @@ final class VaultWaysIn {
     /** What each window typed, by window and way ("w RECOVERY"). */
     private final Map<String, String> typed = new ConcurrentHashMap<>();
 
-    /** The form's items for {@code c}'s window; {@code opened} runs once it opened. */
-    void add(Form f, Context c, VaultUse vault, Set<VaultView.Way> ways, Runnable opened) {
+    /** The form's items for {@code c}'s window; {@code opened} is handed the round asked once it opened. */
+    void add(Form f, Context c, VaultUse vault, Set<VaultView.Way> ways, Consumer<CompletableFuture<CloudSync.Status>> opened) {
         boolean any = false;
         if (ways.contains(VaultView.Way.ACCOUNT)) {
             any = true;
@@ -49,10 +51,8 @@ final class VaultWaysIn {
         typed.keySet().removeIf(k -> k.startsWith(window + " "));
     }
 
-    private static CompletableFuture<String> open(Context c, VaultUse vault, VaultView.Way way, char[] secret, Runnable opened) {
-        return vault.then(c, vault.cloud().vault().openVault(way, secret)).thenApply(s -> {
-            opened.run();
-            return s;
-        });
+    private static CompletableFuture<String> open(Context c, VaultUse vault, VaultView.Way way, char[] secret,
+                                                  Consumer<CompletableFuture<CloudSync.Status>> opened) {
+        return vault.then(c, vault.cloud().vault().openVault(way, secret), opened);
     }
 }

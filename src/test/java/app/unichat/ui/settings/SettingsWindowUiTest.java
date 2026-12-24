@@ -59,14 +59,16 @@ class SettingsWindowUiTest {
         WindowViews.forget(svc);
     }
 
+    @SuppressWarnings("NullAway.Init") // open() sets it, each test opens first
+    private app.unichat.api.WindowRoles roles;
+
     private void open(String page) throws InterruptedException {
         open(page, null);
     }
 
     /** Opens on {@code page} of the core's views, as the app does, or on {@code sheet} when given. */
     private void open(String page, app.unichat.api.WindowState.@Nullable Sheet sheet) throws InterruptedException {
-        app.unichat.api.WindowRoles roles = WindowViews.start(svc, WindowStates.inMemory(), later, Clock.system(ZoneId.systemDefault()))
-                .roles("test-window");
+        roles = WindowViews.start(svc, WindowStates.inMemory(), later, Clock.system(ZoneId.systemDefault())).roles("test-window");
         if (sheet != null) roles.place().showSheet(sheet);
         FxWait.onFx(() -> {
             Stage o = new Stage();
@@ -138,5 +140,20 @@ class SettingsWindowUiTest {
         open("", new app.unichat.api.WindowState.Sheet(app.unichat.api.WindowState.Sheet.Kind.SETTINGS,
                 app.unichat.model.Network.TELEGRAM, "addAccount"));
         assertEquals(app.unichat.support.I18n.t("login.connectTitle", "Telegram"), heading());
+    }
+
+    /** Cuentas is the core's page; the sign-in this window still draws goes back to it, done or left. */
+    @Test
+    void theAccountsAreTheCoresAndTheSignInGoesBackToThem() throws Exception {
+        open("accounts");
+        assertNull(SettingsWindow.accountsPage(), "no list of this window's own");
+        assertTrue(FxWait.fx(() -> centre() instanceof ScrollPane sp && sp.getContent() instanceof PageView), "the core's page");
+        FxWait.onFx(() -> SettingsWindow.signIn(roles, null));
+        assertEquals(app.unichat.support.I18n.t("accounts.add"), heading());
+        FxWait.onFx(() -> SettingsWindow.signIn(roles, app.unichat.model.Network.TELEGRAM));
+        assertEquals(app.unichat.support.I18n.t("login.connectTitle", "Telegram"), heading(), "another network asked: built again");
+        FxWait.onFx(() -> Present.of(SettingsWindow.accountsPage()).showList());
+        assertEquals("accounts", SettingsWindow.currentPage());
+        assertNull(SettingsWindow.accountsPage(), "back on the core's list");
     }
 }

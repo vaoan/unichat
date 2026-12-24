@@ -1,4 +1,4 @@
-package app.unichat.ui.login;
+package app.unichat.service.pages;
 
 import app.unichat.api.Computer;
 import app.unichat.model.Account;
@@ -20,15 +20,15 @@ import java.util.Map;
  * What the person has on another computer and not on this one, each with what to do about it: a device network
  * (WhatsApp, Telegram, Signal) is linked here again; Google Messages, one web session at a time, says where it works and
  * when that computer was last seen. A cookie network the vault signs in by itself is left out once it's being tried here
- * (how that goes is in the sign-in lines above the accounts, {@code SharedSignInLines}); with no sign-in of it here (the
+ * (how that goes is in the sign-in lines above the accounts, {@code SharedSignInsGroup}); with no sign-in of it here (the
  * vault doesn't carry it, or refused it on an earlier launch) it's linked here too. Pure: from the other computers' files
  * ({@code Cloud.computers}), the accounts here and this session's sign-ins from the vault.
  */
-public final class MissingHere {
+final class MissingHere {
     private MissingHere() {}
 
     /** What the person can do about an item. */
-    public enum Kind {
+    enum Kind {
         /** Linked again here, its own way (a QR, a code). */
         LINK_HERE,
         /** Google Messages works on another computer: "Traer aquí", behind a warning. */
@@ -42,13 +42,13 @@ public final class MissingHere {
      * @param computer where Google Messages works, for {@link Kind#GOOGLE_MESSAGES_ELSEWHERE}; null otherwise
      * @param seen     when that computer last said it was there; null with no computer
      */
-    public record Item(Network network, String account, Kind kind, @Nullable String computer, @Nullable Instant seen) {}
+    record Item(Network network, String account, Kind kind, @Nullable String computer, @Nullable Instant seen) {}
 
     /**
      * The items, once each (by network and account), in the networks' order. Where computers disagree, the one seen
      * last says how it is: an older file saying Google Messages works there is out of date.
      */
-    public static List<Item> of(List<Computer> others, List<Account> here, List<SignInOutcome> signIns) {
+    static List<Item> of(List<Computer> others, List<Account> here, List<SignInOutcome> signIns) {
         Map<String, Item> items = new LinkedHashMap<>();
         for (Computer c : others.stream().sorted(Comparator.comparing(Computer::seen).reversed()).toList()) {
             for (Computer.Signed s : c.signed()) {
@@ -69,7 +69,7 @@ public final class MissingHere {
      * What {@code svc} misses that the person has on {@code others}: its accounts, and its sign-ins from the vault when it
      * signs in through bridges.
      */
-    public static List<Item> of(List<Computer> others, ChatService svc) {
+    static List<Item> of(List<Computer> others, ChatService svc) {
         BridgeAccess b = svc.bridgeAccess();
         return of(others, svc.accounts(), b != null ? b.sharedSignIns() : List.of());
     }

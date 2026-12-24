@@ -19,6 +19,8 @@ public final class FakeCloud implements CloudSync {
     private final List<Runnable> listeners = new CopyOnWriteArrayList<>();
     private final List<String> asked = new CopyOnWriteArrayList<>();
     private volatile Status status = Status.OFF;
+    /** The other computers, as their files say (none until a test gives some). */
+    public volatile List<Computer> computers = List.of();
     private volatile CompletableFuture<Status> round = new CompletableFuture<>();
     private volatile Supplier<CompletableFuture<VaultView>> views = () -> CompletableFuture.completedFuture(VaultView.NONE);
     private final VaultControl vault = (VaultControl) Proxy.newProxyInstance(Thread.currentThread().getContextClassLoader(),
@@ -59,7 +61,7 @@ public final class FakeCloud implements CloudSync {
 
     @Override public CompletableFuture<Void> textsNow() { return CompletableFuture.completedFuture(null); }
 
-    @Override public List<Computer> computers() { return List.of(); }
+    @Override public List<Computer> computers() { return computers; }
 
     @Override public VaultControl vault() { return vault; }
 

@@ -6,6 +6,7 @@ import app.unichat.support.I18n;
 
 import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.CompletionException;
+import java.util.function.Consumer;
 import java.util.function.Supplier;
 
 /**
@@ -16,17 +17,27 @@ import java.util.function.Supplier;
 record VaultUse(CloudSync cloud, VaultReads reads) {
     /** {@code step} done: a round, and the vault read again; failed: why, as the press's failure. */
     CompletableFuture<String> then(Context c, CompletableFuture<?> step) {
+        return then(c, step, round -> { });
+    }
+
+    /** The same, {@code rounded} handed the round asked after it (what came is that round's: "Recuperar desde la nube"). */
+    CompletableFuture<String> then(Context c, CompletableFuture<?> step, Consumer<CompletableFuture<CloudSync.Status>> rounded) {
         return step.handle((ok, err) -> {
             if (err != null) throw failure(err);
-            done(c);
+            rounded.accept(round(c));
             return "";
         });
     }
 
     /** Something changed the vault: a round so the account says it, and the page reads it again. */
     void done(Context c) {
-        var _ = cloud.syncNow();
+        var _ = round(c);
+    }
+
+    private CompletableFuture<CloudSync.Status> round(Context c) {
+        CompletableFuture<CloudSync.Status> round = cloud.syncNow();
         reads.read(cloud, c.changed());
+        return round;
     }
 
     /**

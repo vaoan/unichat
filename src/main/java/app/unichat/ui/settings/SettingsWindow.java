@@ -2,6 +2,8 @@ package app.unichat.ui.settings;
 
 import app.unichat.api.SettingsPages;
 import app.unichat.api.WindowRoles;
+import app.unichat.api.WindowState.Sheet;
+import app.unichat.model.Network;
 import app.unichat.service.ChatService;
 import app.unichat.ui.Showing;
 import app.unichat.ui.Theme;
@@ -18,7 +20,6 @@ import javafx.stage.Stage;
 import javafx.stage.Window;
 import org.jspecify.annotations.Nullable;
 
-import java.util.Set;
 import java.util.function.Consumer;
 
 /**
@@ -27,11 +28,8 @@ import java.util.function.Consumer;
  * again whenever the core says the page changed.
  */
 public final class SettingsWindow {
-    /**
-     * Pages this window still draws itself, until each moves to the core: the accounts' list until the vault's sign-ins
-     * join it, and the sign-in ("addAccount") until it is the core's.
-     */
-    private static final Set<String> OWN = Set.of("accounts", "addAccount");
+    /** The page this window still draws itself until the sign-in is the core's: adding an account ("addAccount"). */
+    private static final String OWN = "addAccount";
 
     private static @Nullable Stage open;
     private static @Nullable SettingsPages pages;
@@ -43,8 +41,16 @@ public final class SettingsWindow {
     /** The open settings window, if any (used by the snapshot diagnostics). */
     public static @Nullable Stage current() { return open; }
 
-    /** The accounts page while it is showing, else null. */
+    /** The sign-in while it is showing, else null. */
     public static @Nullable AccountsPane accountsPage() { return accounts; }
+
+    /** Shows adding an account, on {@code network}'s sign-in or the networks to pick from (null), in the open window. */
+    public static void signIn(WindowRoles roles, @Nullable Network network) {
+        roles.settings().show(OWN);
+        roles.place().showSheet(new Sheet(Sheet.Kind.SETTINGS, network, OWN)); // the network asked, or none
+        Drawn d = drawnNow;
+        if (d != null) d.redraw();
+    }
 
     /** The id of the page showing ("appearance"), or null when the window is closed. */
     public static @Nullable String currentPage() {
@@ -73,7 +79,7 @@ public final class SettingsWindow {
         }
         ChatService svc = app.unichat.service.WindowSide.of(given); // the core, as this window speaks to it
         SettingsPages settings = roles.settings();
-        if (roles.place().place().sheet().kind() != app.unichat.api.WindowState.Sheet.Kind.SETTINGS) settings.show("accounts");
+        if (roles.place().place().sheet().kind() != Sheet.Kind.SETTINGS) settings.show("accounts");
         Stage stage = new Stage();
         stage.initOwner(owner);
         stage.setTitle(I18n.t("settings.title"));
@@ -144,8 +150,10 @@ public final class SettingsWindow {
                 var list = settings.nav();
                 if (!list.equals(nav.getItems())) nav.getItems().setAll(list);
                 list.stream().filter(SettingsPages.Nav::current).findFirst().ifPresent(n -> nav.getSelectionModel().select(n));
-                String asked = legacy.roles().place().place().sheet().page(); // a page the core has none of yet ("addAccount")
-                String id = OWN.contains(asked) ? asked : settings.page().id();
+                Sheet asked = legacy.roles().place().place().sheet(); // a page the core has none of yet ("addAccount")
+                boolean own = OWN.equals(asked.page());
+                Network on = asked.network();
+                String id = own ? OWN + "/" + (on == null ? "" : on.name()) : settings.page().id(); // another network: built again
                 PageView v = view;
                 if (id.equals(page)) { // the same page: its values again; one this window still builds keeps itself
                     if (v != null) v.refresh();
@@ -153,8 +161,8 @@ public final class SettingsWindow {
                 }
                 page = id;
                 view = null;
-                if (OWN.contains(id)) {
-                    content.setCenter(legacy.page(id));
+                if (own) {
+                    content.setCenter(legacy.page(on));
                     return;
                 }
                 legacy.dispose();
@@ -176,19 +184,16 @@ public final class SettingsWindow {
 
     /** The pages this window still draws itself, as it did before they move to the core. */
     private record Legacy(ChatService svc, Stage stage, WindowRoles roles, Consumer<String> openChatId, Consumer<String> toast) {
-        Node page(String id) {
+        /** The sign-in, for {@code network} or the networks to pick from; done or left, the core's accounts page. */
+        Node page(@Nullable Network network) {
             dispose();
             AccountsPane pane = new AccountsPane(svc, toast, chat -> {
                 stage.close();
                 openChatId.accept(chat);
-            });
+            }, () -> select("accounts"));
             accounts = pane;
             pane.getStyleClass().add("settings-page");
-            if ("addAccount".equals(id)) { // the sign-in, for the network the core was asked for, or the picker
-                app.unichat.model.Network n = roles.place().place().sheet().network();
-                if (n != null) pane.startLogin(n);
-                else pane.showPicker();
-            }
+            if (network != null) pane.startLogin(network);
             return pane;
         }
 

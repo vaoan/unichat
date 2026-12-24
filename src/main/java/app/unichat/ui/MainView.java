@@ -20,11 +20,9 @@ import app.unichat.ui.emoji.GifGrid;
 import app.unichat.ui.emoji.MediaItems;
 import app.unichat.ui.emoji.StickerGrid;
 import app.unichat.ui.emoji.StickerSuggestions;
-import app.unichat.ui.login.AccountsPane;
 import app.unichat.ui.media.AudioBar;
 import app.unichat.ui.media.AudioPlayback;
 import app.unichat.ui.media.ImageCache;
-import app.unichat.ui.settings.CloudPage;
 import app.unichat.ui.settings.SettingsWindow;
 import app.unichat.ui.settings.LookFollower;
 import app.unichat.ui.timeline.CloakBar;
@@ -120,11 +118,7 @@ public final class MainView extends StackPane {
         @Override public void messagesChanged(String chatId) { scheduleThread(chatId); }
         @Override public void accountsChanged() {
             scheduleChats();
-            Platform.runLater(() -> {
-                AccountsPane accounts = SettingsWindow.accountsPage();
-                if (accounts != null) accounts.refresh();
-                stickers.rebuildOnce(svc.accounts());
-            });
+            Platform.runLater(() -> stickers.rebuildOnce(svc.accounts())); // Ajustes → Cuentas is the core's: it redraws itself
         }
         // A message's notice, a reminder and the unread count are the core's (service/Notices): they go on with no window.
     };
@@ -654,7 +648,7 @@ public final class MainView extends StackPane {
                 new CommandBar.Command(I18n.t("main.cmd.folders"), "", listPane::showFolders),
                 new CommandBar.Command(I18n.t("main.cmd.newChat"), Shortcuts.key("N"), this::showNewChat),
                 new CommandBar.Command(I18n.t("main.cmd.accounts"), "", this::showAccounts),
-                new CommandBar.Command(I18n.t("main.cmd.addAccount"), "", () -> showAccounts().showPicker()),
+                new CommandBar.Command(I18n.t("main.cmd.addAccount"), "", () -> addAccount(null)),
                 new CommandBar.Command(I18n.t("main.cmd.settings"), Shortcuts.key(","), this::showSettings),
                 new CommandBar.Command(I18n.t("main.cmd.logout"), "", onLogout)
         ));
@@ -668,11 +662,10 @@ public final class MainView extends StackPane {
         listPane.goTo(listPane.filterProperty().get().withView(v).withUnreadOnly(unread).withQuery(""));
     }
 
-    /** Opens Settings → Accounts (list of accounts, add account, login wizard). */
-    public AccountsPane showAccounts() {
+    /** Opens Settings → Accounts. */
+    public void showAccounts() {
         showSettings();
         SettingsWindow.select("accounts");
-        return java.util.Objects.requireNonNull(SettingsWindow.accountsPage(), "selecting the accounts page builds it");
     }
 
     /** Filters the inbox to one network (all its accounts). */
@@ -680,9 +673,10 @@ public final class MainView extends StackPane {
         listPane.goTo(listPane.filterProperty().get().switchTo(n, null));
     }
 
-    /** Starts the login of one more account on {@code n} and opens its bridge-bot chat. */
-    public void addAccount(Network n) {
-        showAccounts().startLogin(n);
+    /** Starts the login of one more account on {@code n}, or offers the networks to pick from (null). */
+    public void addAccount(@Nullable Network n) {
+        showSettings();
+        SettingsWindow.signIn(roles, n);
     }
 
     public void showSettings() {
@@ -722,7 +716,6 @@ public final class MainView extends StackPane {
 
     /** The person's cloud for Ajustes → Nube; null: none (the demo). */
     public void useCloud(@Nullable CloudSync cloud) {
-        CloudPage.use(cloud);
         // Older kept texts above a chat: this computer's and the vault's other computers', named as the vault names them.
         keptStop.run();
         keptStop = () -> { };
@@ -736,8 +729,10 @@ public final class MainView extends StackPane {
             thread.kept().use(a::olderThan, machine -> cloud.computers().stream().filter(x -> x.machine().equals(machine))
                     .map(app.unichat.api.Computer::name).findFirst().orElse(null));
         }
-        listPane.setOnRecover(app.unichat.ui.settings.RecoverPane.offered(svc)
-                ? () -> showAccounts().showRecover() : null); // a lambda: one method more and PMD's TooManyMethods fails the view
+        listPane.setOnRecover(app.unichat.service.CloudRecovery.offered(svc, cloud) ? () -> { // a lambda: PMD's TooManyMethods
+            showSettings();
+            SettingsWindow.select(app.unichat.service.CloudRecovery.PAGE);
+        } : null);
     }
 
 }

@@ -30,7 +30,8 @@ public final class Book {
                 new AiPage(),
                 new GifsPage(),
                 new ShortcutsPage(),
-                new AboutPage()));
+                new AboutPage(),
+                new RecoverPage()));
     }
 
     /** The pages the list shows, in order. */

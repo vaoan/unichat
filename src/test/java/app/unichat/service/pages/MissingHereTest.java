@@ -1,4 +1,4 @@
-package app.unichat.ui.login;
+package app.unichat.service.pages;
 
 import app.unichat.bridge.SessionFields;
 import app.unichat.api.Computer;
@@ -6,18 +6,25 @@ import app.unichat.model.Account;
 import app.unichat.model.AccountStatus;
 import app.unichat.model.Network;
 import app.unichat.service.SignInOutcome;
-import app.unichat.ui.login.MissingHere.Item;
-import app.unichat.ui.login.MissingHere.Kind;
+import app.unichat.service.pages.MissingHere.Item;
+import app.unichat.service.pages.MissingHere.Kind;
+import app.unichat.api.SettingsPages.Tone;
+import app.unichat.api.WindowState.Sheet;
+import app.unichat.support.I18n;
 import org.junit.jupiter.api.Test;
 
 import java.time.Instant;
 import java.util.List;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertNull;
+import static org.junit.jupiter.api.Assertions.assertTrue;
 
 /** What another computer has and this one doesn't, each with what to do about it. */
 class MissingHereTest {
     private static final Instant SEEN = Instant.parse("2026-12-01T09:00:00Z");
+    private static final Instant NOW = SEEN.plusSeconds(3 * 3600);
     private static final Computer.Signed WHATSAPP = new Computer.Signed("whatsapp", "Personal", true);
 
     private static Computer computer(String name, Instant seen, Computer.Signed... signed) {
@@ -106,5 +113,74 @@ class MissingHereTest {
         assertEquals(List.of(new Item(Network.INSTAGRAM, "ana", Kind.LINK_HERE, null, null)),
                 MissingHere.of(List.of(computer("Escritorio", SEEN, ig, slack)), List.of(), tried),
                 "no sign-in from the vault for it (refused on an earlier launch, or the vault doesn't carry it): the person's way in");
+    }
+
+    /** Ajustes → Cuentas of {@code svc}, with the other computers {@code others}, seen from {@link #NOW}. */
+    private static Context accounts(app.unichat.service.AccountsDemo svc, Computer... others) {
+        app.unichat.service.FakeCloud cloud = new app.unichat.service.FakeCloud();
+        cloud.computers = List.of(others);
+        Context any = Contexts.of(svc, new app.unichat.service.FakeSession(cloud), () -> { });
+        return new Context(svc, any.window(), any.place(), any.toast(), any.session(), any.later(),
+                java.time.Clock.fixed(NOW, java.time.ZoneOffset.UTC), any.steps(), any.changed());
+    }
+
+    @Test
+    void theAccountsPageListsItUnderTheAccountsWithItsWayIn() throws Exception {
+        app.unichat.service.AccountsDemo svc = new app.unichat.service.AccountsDemo(here(Network.TELEGRAM, "+57 300", AccountStatus.CONNECTED));
+        try {
+            Context c = accounts(svc, computer("Escritorio", SEEN, WHATSAPP));
+            AccountsPage page = new AccountsPage();
+            Drawn d = page.draw(c);
+            List<String> ids = d.page().groups().stream().flatMap(g -> g.items().stream()).map(app.unichat.api.SettingsPages.Item::id).toList();
+            assertTrue(ids.indexOf("missing.0") > ids.indexOf("account.telegram:+57 300.status"), "under the accounts: " + ids);
+            assertEquals("WhatsApp · Personal", d.item("missing.0").label());
+            assertEquals(app.unichat.service.SignInTexts.method(Network.WHATSAPP), d.item("missing.0").help());
+            assertEquals(I18n.t("missingHere.linkHereA11y", "WhatsApp", "Personal"), d.item("missing.0.link").a11y());
+            var _ = d.press("missing.0.link", "").get();
+            assertEquals(new Sheet(Sheet.Kind.SETTINGS, Network.WHATSAPP, AccountsPage.ADD), c.place().place().sheet(), "that network's sign-in, as by hand");
+            assertTrue(page.followsCloud(), "a round may bring another computer's file: the page follows the cloud");
+        } finally {
+            svc.stop();
+        }
+    }
+
+    @Test
+    void nothingMissingShowsNoGroup() {
+        app.unichat.service.AccountsDemo svc = new app.unichat.service.AccountsDemo();
+        try {
+            assertFalse(new AccountsPage().draw(accounts(svc)).page().groups().stream().anyMatch(g -> g.title().equals(I18n.t("missingHere.title"))));
+        } finally {
+            svc.stop();
+        }
+    }
+
+    @Test
+    void bringingGoogleMessagesHereWarnsFirstAndSaysWhenItWasSeen() throws Exception {
+        app.unichat.service.AccountsDemo svc = new app.unichat.service.AccountsDemo();
+        try {
+            Context c = accounts(svc, computer("Portátil", SEEN, new Computer.Signed("gmessages", "+57 300", true)));
+            AccountsPage page = new AccountsPage();
+            Drawn d = page.draw(c);
+            assertEquals(I18n.t("missingHere.elsewhere", "Portátil", app.unichat.support.Formats.ago(SEEN, NOW)), d.item("missing.0").help(),
+                    "where, and when that computer was seen, in words");
+            var _ = d.press("missing.0.bring", "").get();
+            Drawn asked = app.unichat.Present.of(c.steps().step(page.id())).draw(c);
+            String warns = I18n.t("missingHere.bringWarning", "Portátil");
+            assertEquals(warns, asked.item("missing.warning").label());
+            assertEquals(Tone.WARNING, asked.item("missing.warning").tone());
+            assertEquals(warns + " " + I18n.t("common.cancel"), asked.item("missing.cancel").a11y(), "a screen reader hears the warning first");
+            assertEquals(Tone.DANGER, asked.item("missing.bring").tone());
+            List<String> order = asked.page().groups().stream().flatMap(g -> g.items().stream()).map(app.unichat.api.SettingsPages.Item::id).toList();
+            assertTrue(order.indexOf("missing.cancel") < order.indexOf("missing.bring"), "Cancelar first: " + order);
+            var _ = asked.press("missing.cancel", "").get();
+            assertNull(c.steps().step(page.id()), "cancelled: the page again");
+            assertEquals(Sheet.Kind.NONE, c.place().place().sheet().kind(), "and no sign-in");
+            var _ = page.draw(c).press("missing.0.bring", "").get();
+            var _ = app.unichat.Present.of(c.steps().step(page.id())).draw(c).press("missing.bring", "").get();
+            assertNull(c.steps().step(page.id()));
+            assertEquals(new Sheet(Sheet.Kind.SETTINGS, Network.GOOGLE_MESSAGES, AccountsPage.ADD), c.place().place().sheet());
+        } finally {
+            svc.stop();
+        }
     }
 }

@@ -45,17 +45,26 @@ final class WindowSettings implements SettingsPages {
         PageMaker was = shown();
         steps().clear();
         views.states().of(window).showSheet(new Sheet(Sheet.Kind.SETTINGS, null, id));
-        PageMaker now = book.page(id);
+        moved(was);
+        views.settingsChanges().tell();
+    }
+
+    /** The window may show another page than {@code was} now: what it left waits no more, and the cloud is heard for it. */
+    private void moved(PageMaker was) {
+        PageMaker now = shown();
         if (was != now) was.left(window);
         views.showsCloud(window, now.followsCloud());
-        views.settingsChanges().tell();
     }
 
     @Override
     public void back() {
         String id = shown().id();
         Step step = steps().step(id);
-        if (step == null) return;
+        if (step == null) {
+            String to = shown().backTo();
+            if (!to.isEmpty()) show(to); // a page reached from another goes back to it
+            return;
+        }
         step.back(steps(), id);
         views.settingsChanges().tell();
     }
@@ -68,7 +77,9 @@ final class WindowSettings implements SettingsPages {
 
     @Override
     public CompletableFuture<String> press(String itemId, String option) {
+        PageMaker was = shown();
         CompletableFuture<String> done = drawn().press(itemId, option);
+        moved(was); // a press that shows another page ("Recuperar desde la nube") is a move like show's
         views.settingsChanges().tell();
         return done.whenComplete((v, e) -> views.settingsChanges().tell());
     }

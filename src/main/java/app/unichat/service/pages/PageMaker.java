@@ -14,6 +14,9 @@ public interface PageMaker {
     /** Whether it draws the cloud as it goes: the core hears the cloud only while some window shows such a page. */
     default boolean followsCloud() { return false; }
 
+    /** The page its back button goes to, a page reached from another ("recover" from Cuentas); "" for one with none. */
+    default String backTo() { return ""; }
+
     /** {@code window} shows another page now, or none: what it left waiting there stops (a sign-in in the browser). */
     default void left(String window) {
         // Most pages leave nothing waiting.

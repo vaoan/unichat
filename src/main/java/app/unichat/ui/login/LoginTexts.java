@@ -8,19 +8,9 @@ import app.unichat.support.I18n;
 import java.util.List;
 import java.util.Locale;
 
-/** What the login screens say, and which way each network signs in. */
+/** What the login screens say (which way each network signs in is {@code service/SignInTexts.method}). */
 final class LoginTexts {
     private LoginTexts() {}
-
-    static String method(Network n) {
-        return switch (n) {
-            case WHATSAPP, SIGNAL, TELEGRAM, DISCORD -> I18n.t("login.method.qr");
-            case INSTAGRAM, MESSENGER, X, LINKEDIN -> I18n.t("login.method.browser");
-            case GOOGLE_MESSAGES -> I18n.t("login.method.google");
-            case SLACK -> I18n.t("login.method.slack");
-            default -> "";
-        };
-    }
 
     /** What to do on the phone / in the browser. */
     static String instructions(Network n) {

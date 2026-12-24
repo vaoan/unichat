@@ -147,6 +147,32 @@ class PageViewUiTest {
         });
     }
 
+    /** An ERROR line (a part of the vault that didn't open) is set apart by a bar and bold, never by its colour alone. */
+    @Test
+    void anErrorLineIsSetApartByMoreThanItsColour() throws Exception {
+        Item error = new Item("line", Kind.TEXT, "✗ couldn't be opened", "", "", "", List.of(), Range.NONE, true, Tone.ERROR, "couldn't be opened");
+        PageView v = shown(new Recorded(new Page("probe", "Probe", "", List.of(new Group("Group", "", false, List.of(error))))));
+        FxWait.onFx(() -> app.unichat.ui.Theme.register(v.getScene()));
+        Labeled marked = FxWait.fx(() -> (Labeled) control(v, "line"));
+        try {
+            for (app.unichat.api.Preferences.Theme theme : List.of(app.unichat.api.Preferences.Theme.LIGHT, app.unichat.api.Preferences.Theme.DARK)) {
+                for (app.unichat.api.Preferences.Mode contrast : List.of(app.unichat.api.Preferences.Mode.OFF, app.unichat.api.Preferences.Mode.ON)) {
+                    app.unichat.settings.Settings.get().setTheme(theme);
+                    app.unichat.settings.Settings.get().setHighContrast(contrast);
+                    FxWait.onFx(app.unichat.ui.Theme::applyAll);
+                    FxWait.settled();
+                    String where = theme + " " + contrast;
+                    assertTrue(FxWait.fx(() -> marked.getBorder() != null && !marked.getBorder().getStrokes().isEmpty()), where + ": a bar");
+                    assertTrue(FxWait.fx(() -> marked.getFont().getStyle().toLowerCase(java.util.Locale.ROOT).contains("bold")), where + ": bold");
+                }
+            }
+        } finally {
+            app.unichat.settings.Settings.get().setTheme(app.unichat.api.Preferences.Theme.SYSTEM);
+            app.unichat.settings.Settings.get().setHighContrast(app.unichat.api.Preferences.Mode.SYSTEM);
+            FxWait.onFx(app.unichat.ui.Theme::applyAll);
+        }
+    }
+
     @Test
     void aToggleSetsAndAButtonPresses() throws Exception {
         Recorded core = new Recorded(everyKind());

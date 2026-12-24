@@ -85,7 +85,7 @@ final class VaultGroup {
     /** Not open here: why, its ways in, and (locked, not removed) going on without it, or deleting it to start again. */
     private void locked(Form f, Context c, VaultUse vault, VaultView v, String why, boolean offerDecline) {
         f.text("vault.why", why, "", Tone.PLAIN);
-        waysIn.add(f, c, vault, v.ways(), () -> { });
+        waysIn.add(f, c, vault, v.ways(), round -> { });
         if (!offerDecline) return;
         f.text(I18n.t("settings.vault.declineHelp"), Tone.HELP);
         f.button("vault.decline", I18n.t("settings.vault.decline"), Tone.PLAIN, () -> vault.then(c, vault.cloud().vault().declineVault(true)));

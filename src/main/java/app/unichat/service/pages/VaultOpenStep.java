@@ -27,7 +27,7 @@ final class VaultOpenStep implements Step {
     public Drawn draw(Context c) {
         Form f = new Form(pageId, I18n.t("settings.vault.openIt")).back();
         f.text("vault.declined", I18n.t("settings.vault.declined"), "", Tone.PLAIN);
-        waysIn.add(f, c, vault, ways, () -> c.steps().end(pageId));
+        waysIn.add(f, c, vault, ways, round -> c.steps().end(pageId));
         f.button("vault.cancel", I18n.t("folders.dialog.cancel"), Tone.PLAIN, () -> {
             c.steps().end(pageId);
             return CompletableFuture.completedFuture("");

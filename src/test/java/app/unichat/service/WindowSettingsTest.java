@@ -138,6 +138,60 @@ class WindowSettingsTest {
         }
     }
 
+    /** Two pages of the test's own: "from" hops to "to" with a press; "to" follows the cloud and goes back to "from". */
+    private static final class Hop implements PageMaker {
+        private final String id;
+        final List<String> left = new java.util.concurrent.CopyOnWriteArrayList<>();
+
+        Hop(String id) { this.id = id; }
+
+        @Override public String id() { return id; }
+
+        @Override public String titleKey() { return "settings.title"; }
+
+        @Override public boolean listed() { return true; }
+
+        @Override public boolean followsCloud() { return "to".equals(id); }
+
+        @Override public String backTo() { return "to".equals(id) ? "from" : ""; }
+
+        @Override public void left(String window) { left.add(window); }
+
+        @Override
+        public Drawn draw(Context c) {
+            Form f = new Form(id, id);
+            f.button("hop", "Hop", SettingsPages.Tone.PLAIN, () -> {
+                c.place().showSheet(new Sheet(Sheet.Kind.SETTINGS, null, "to"));
+                return CompletableFuture.completedFuture("");
+            });
+            return f.done();
+        }
+    }
+
+    /** A press that shows another page ("Recuperar desde la nube") moves as show does; its back button goes back. */
+    @Test
+    void aPressThatShowsAnotherPageMovesThereAndBackComesBack() throws Exception {
+        WindowViews views = views();
+        FakeCloud cloud = new FakeCloud();
+        views.useSession(new FakeSession(cloud));
+        Hop from = new Hop("from");
+        Hop to = new Hop("to");
+        SettingsPages s = new WindowSettings(views, "w", new Book(List.of(from, to)));
+        s.onChanged(() -> { });
+        s.show("from");
+        assertEquals(0, cloud.listening());
+        s.press("hop", "").get();
+        assertEquals("to", s.page().id());
+        assertEquals(List.of("w"), from.left, "what the page left waits no more");
+        assertEquals(1, cloud.listening(), "the page shown now follows the cloud");
+        s.back();
+        assertEquals("from", s.page().id(), "back to the page it was reached from");
+        assertEquals(List.of("w"), to.left);
+        assertEquals(0, cloud.listening());
+        s.back(); // a page reached from none: nothing
+        assertEquals("from", s.page().id());
+    }
+
     @Test
     void aPressOnAnItemNoLongerShownIsRefused() {
         WindowViews views = views();

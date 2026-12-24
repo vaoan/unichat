@@ -1,5 +1,6 @@
 package app.unichat.service.pages;
 
+import app.unichat.api.CloudSync;
 import app.unichat.api.SettingsPages.Option;
 import app.unichat.api.SettingsPages.Tone;
 import app.unichat.api.WindowState.Sheet;
@@ -8,6 +9,7 @@ import app.unichat.model.AccountStatus;
 import app.unichat.model.Network;
 import app.unichat.service.Accounts;
 import app.unichat.service.BridgeAccess;
+import app.unichat.service.Session;
 import app.unichat.support.I18n;
 import org.jspecify.annotations.Nullable;
 
@@ -18,14 +20,17 @@ import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.ConcurrentHashMap;
 
 /**
- * Ajustes → Cuentas: each account signed in, with its state and what can be done with it (Discord's servers, Telegram's
- * sync, rename, add another, disconnect), then adding one. Adding opens the sign-in ({@code Sheet(SETTINGS, network,
+ * Ajustes → Cuentas: what the vault signed in by itself ({@link SharedSignInsGroup}), each account signed in, with its
+ * state and what can be done with it (Discord's servers, Telegram's sync, rename, add another, disconnect), what the
+ * other computers have and this one doesn't ({@link MissingHereGroup}), then adding one, or recovering from the cloud
+ * on a computer with no account yet. Adding opens the sign-in ({@code Sheet(SETTINGS, network,
  * "addAccount")}), which is the window's until the core's sign-in arrives.
  */
 final class AccountsPage implements PageMaker {
     static final String ADD = "addAccount";
     /** Telegram's accounts going through their chats again: one at a time, in every window. */
     private final Set<String> syncing = ConcurrentHashMap.newKeySet();
+    private final SharedSignInsGroup signIns = new SharedSignInsGroup();
 
     @Override public String id() { return "accounts"; }
 
@@ -33,16 +38,31 @@ final class AccountsPage implements PageMaker {
 
     @Override public boolean listed() { return true; }
 
+    /** What's missing here changes with the other computers' files, which a round brings. */
+    @Override public boolean followsCloud() { return true; }
+
+    @Override public void left(String window) { signIns.forget(window); }
+
     @Override
     public Drawn draw(Context c) {
         List<Account> accounts = c.svc().accounts().stream().filter(a -> a.status() != AccountStatus.NEEDS_LOGIN)
                 .sorted(Comparator.comparing(Account::network).thenComparing(Accounts::name)).toList();
         Form f = new Form(id(), I18n.t("accounts.title"));
+        signIns.add(f, c); // what signed in by itself from the vault, and what couldn't, above the accounts
         f.group(I18n.n("accounts.count", accounts.size()));
         if (accounts.isEmpty()) f.text("accounts.empty", I18n.t("accounts.empty"), "", Tone.HELP);
         for (Account a : accounts) account(f, c, a);
+        Session s = c.session();
+        CloudSync cloud = s == null ? null : s.cloud();
+        if (cloud != null) MissingHereGroup.add(f, c, id(), cloud); // what the other computers have and this one doesn't
         f.group("");
         f.button("accounts.add", I18n.t("accounts.add"), Tone.PRIMARY, () -> adding(c, null));
+        if (accounts.isEmpty() && RecoverPage.offered(c.svc(), s)) {
+            f.button("accounts.recover", I18n.t("recover.button"), Tone.PLAIN, () -> {
+                c.place().showSheet(new Sheet(Sheet.Kind.SETTINGS, null, RecoverPage.ID));
+                return CompletableFuture.completedFuture("");
+            });
+        }
         return f.done();
     }
 
