@@ -29,7 +29,7 @@ import java.util.function.Consumer;
  */
 public final class SettingsWindow {
     /** The page this window still draws itself until the sign-in is the core's: adding an account ("addAccount"). */
-    private static final String OWN = "addAccount";
+    static final String OWN = "addAccount";
 
     private static @Nullable Stage open;
     private static @Nullable SettingsPages pages;
@@ -119,6 +119,7 @@ public final class SettingsWindow {
             pages = null;
             drawnNow = null;
             roles.place().closeSheet();
+            scene.setRoot(new javafx.scene.layout.Pane()); // a closed stage keeps its scene: the page leaves it (a code copied goes off the clipboard)
         });
         open = stage;
         pages = settings;

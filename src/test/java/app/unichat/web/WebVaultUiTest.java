@@ -42,7 +42,9 @@ class WebVaultUiTest {
     private static final String WATCH = "window.clip = null; navigator.clipboard.writeText = t => { window.clip = t; return Promise.resolve(); };"
             + " navigator.clipboard.readText = () => Promise.resolve(window.clip);"
             + " window.blobs = []; const made = URL.createObjectURL; URL.createObjectURL = b => { blobs.push(b); return made(b); };"
-            + " window.saved = []; HTMLAnchorElement.prototype.click = function () { saved.push(this.download); };"
+            + " window.revoked = []; const gone = URL.revokeObjectURL; URL.revokeObjectURL = u => { revoked.push(u); gone(u); };"
+            + " window.saved = []; HTMLAnchorElement.prototype.click = function () { saved.push(this.download);"
+            + " queueMicrotask(() => { window.revokedRightAfter = revoked.length; }); };"
             + " window.printed = []; window.print = () => printed.push(document.body.classList.contains('printing-code')); 0";
     @TempDir
     Path dir;
@@ -117,6 +119,8 @@ class WebVaultUiTest {
             p.click(option("vault.code", "save"));
             assertEquals(I18n.t("settings.vault.code.fileName"), p.eval("saved[0]"), "downloaded as a text file");
             assertEquals(I18n.t("settings.vault.code.file", code), p.eval("blobs[0].text()"), "with the code and what it is");
+            p.waitFor("window.revoked.length === 1");
+            assertEquals("0", p.eval("String(window.revokedRightAfter)"), "its address lives past the click's tick: the download starts after it");
             p.click(option("vault.code", "print"));
             assertEquals("[true]", p.eval("JSON.stringify(printed)"), "printed with only the code shown");
             assertFalse(Boolean.parseBoolean(p.eval("document.body.classList.contains('printing-code')")), "the page back after");

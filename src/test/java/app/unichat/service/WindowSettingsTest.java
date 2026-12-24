@@ -45,6 +45,12 @@ class WindowSettingsTest {
         return WindowViews.start(svc, states, later, Clock.system(ZoneId.systemDefault()));
     }
 
+    /** Window {@code window}'s settings over {@code book}, pages of the test's own. */
+    private static SettingsPages pages(WindowViews views, String window, Book book) {
+        views.useBook(book);
+        return views.settings(window);
+    }
+
     @AfterEach
     void stop() {
         WindowViews.forget(svc);
@@ -176,7 +182,7 @@ class WindowSettingsTest {
         views.useSession(new FakeSession(cloud));
         Hop from = new Hop("from");
         Hop to = new Hop("to");
-        SettingsPages s = new WindowSettings(views, "w", new Book(List.of(from, to)));
+        SettingsPages s = pages(views, "w", new Book(List.of(from, to)));
         s.onChanged(() -> { });
         s.show("from");
         assertEquals(0, cloud.listening());
@@ -192,11 +198,45 @@ class WindowSettingsTest {
         assertEquals("from", s.page().id());
     }
 
+    /** The sheet moved off Settings by any role (the web's ✕, another sheet): the page is left, the cloud unheard, its step wiped. */
+    @Test
+    void movingOffSettingsLeavesThePageAndEndsItsStep() throws Exception {
+        WindowViews views = views();
+        FakeCloud cloud = new FakeCloud();
+        views.useSession(new FakeSession(cloud));
+        Hop to = new Hop("to");
+        Probe probe = new Probe();
+        SettingsPages s = pages(views, "w", new Book(List.of(to, probe)));
+        s.onChanged(() -> { });
+        s.show("to");
+        assertEquals(1, cloud.listening());
+        states.of("w").closeSheet();
+        assertEquals(List.of("w"), to.left, "what the page waited for stops (a browser sign-in holds a port)");
+        assertEquals(0, cloud.listening(), "nobody looking, the cloud is unheard");
+        s.show("probe");
+        s.press("go", "").get();
+        states.of("w").showSheet(new Sheet(Sheet.Kind.NEW_CHAT, null, ""));
+        assertTrue(probe.wiped.get(), "another sheet in its place ends the step");
+    }
+
+    /** A window gone (a tab closed) takes its steps with it: nothing it was shown, a recovery code, outlives it. */
+    @Test
+    void aWindowGoneTakesItsStepsWithIt() throws Exception {
+        WindowViews views = views();
+        Probe probe = new Probe();
+        SettingsPages s = pages(views, "w", new Book(List.of(probe)));
+        s.show("probe");
+        s.press("go", "").get();
+        states.gone("w");
+        assertTrue(probe.wiped.get(), "its secrets went with it");
+        assertEquals("Probe", s.page().title(), "back, it shows the page itself");
+    }
+
     @Test
     void aPressOnAnItemNoLongerShownIsRefused() {
         WindowViews views = views();
         Probe probe = new Probe();
-        SettingsPages s = new WindowSettings(views, "w", new Book(List.of(probe)));
+        SettingsPages s = pages(views, "w", new Book(List.of(probe)));
         s.show("probe");
         assertEquals("go", s.page().groups().getFirst().items().getFirst().id());
         probe.shown.set(false);
@@ -208,7 +248,7 @@ class WindowSettingsTest {
     void showingAnotherPageEndsTheStepAndWipesIt() throws Exception {
         WindowViews views = views();
         Probe probe = new Probe();
-        SettingsPages s = new WindowSettings(views, "w", new Book(List.of(probe)));
+        SettingsPages s = pages(views, "w", new Book(List.of(probe)));
         s.show("probe");
         s.press("go", "").get();
         assertEquals("Step", s.page().title());
@@ -223,7 +263,7 @@ class WindowSettingsTest {
     void backLeavesTheStep() throws Exception {
         WindowViews views = views();
         Probe probe = new Probe();
-        SettingsPages s = new WindowSettings(views, "w", new Book(List.of(probe)));
+        SettingsPages s = pages(views, "w", new Book(List.of(probe)));
         s.show("probe");
         s.press("go", "").get();
         s.back();
@@ -238,8 +278,8 @@ class WindowSettingsTest {
         WindowViews views = views();
         Probe probe = new Probe();
         Book book = new Book(List.of(probe));
-        SettingsPages one = new WindowSettings(views, "w1", book);
-        SettingsPages two = new WindowSettings(views, "w2", book);
+        SettingsPages one = pages(views, "w1", book);
+        SettingsPages two = pages(views, "w2", book);
         one.show("probe");
         two.show("probe");
         one.press("go", "").get();

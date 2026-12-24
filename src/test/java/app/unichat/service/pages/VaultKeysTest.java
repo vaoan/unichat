@@ -86,6 +86,16 @@ class VaultKeysTest extends VaultTestBase {
         until(() -> says(I18n.t("settings.vault.way.RECOVERY")));
     }
 
+    /** A code's step wiped (its window went, or showed another page) holds nothing of the code any more. */
+    @Test
+    void aCodesStepWipedHoldsNothingOfIt() throws Exception {
+        String code = createThenNewCode();
+        Step step = app.unichat.Present.of(c.steps().step(page.id()));
+        assertEquals(code, step.draw(c).item("vault.code").value());
+        step.wipe();
+        assertEquals("", step.draw(c).item("vault.code").value(), "nothing of it outlives the step");
+    }
+
     @Test
     void aPasswordIsAddedTypedTwice() throws Exception {
         until(() -> draw().has("vault.create"));
@@ -285,12 +295,12 @@ class VaultKeysTest extends VaultTestBase {
     }
 
     /** Draws the numbers given, in order: which groups are asked is the point, not chance. */
-    @SuppressFBWarnings(value = "PREDICTABLE_RANDOM", justification = "a test's draws, given in order")
     private static final class Drawn extends Random {
         private static final long serialVersionUID = 1L;
         private final int[] next;
         private int i;
 
+        @SuppressFBWarnings(value = "PREDICTABLE_RANDOM", justification = "a test's draws, given in order")
         Drawn(int... next) { this.next = next.clone(); }
 
         @Override public int nextInt(int bound) { return next[i++]; }

@@ -25,6 +25,7 @@ import java.util.function.Function;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertInstanceOf;
 import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
@@ -98,6 +99,31 @@ class NetworksPageTest {
         assertEquals(List.of(home.toRealPath()), savings.asked(), "taken as its real path");
     }
 
+    /** Another computer's folder is refused before it is looked at: looking would hand that host this computer's sign-in. */
+    @Test
+    void aNetworkFolderIsRefusedBeforeItIsReached() {
+        for (String share : List.of("\\\\host\\share", "//host/share", "\\\\?\\UNC\\host\\share", "\\/host/share")) {
+            assertTrue(Form.network(share), share);
+        }
+        assertFalse(Form.network(home.toString()));
+        Drawn d = new NetworksPage().draw(Contexts.plain());
+        assertThrows(IllegalArgumentException.class, () -> d.set("networks.folder", "/" + home), "// is a network root, even to this disk");
+        assertTrue(savings.asked().isEmpty());
+    }
+
+    /** A window that isn't on this disk names no folder by its path (a page could probe which exist): it browses the core's. */
+    @Test
+    void aWindowElsewhereChoosesOnlyWithTheCoresPicker() throws Exception {
+        Context here = Contexts.plain();
+        Context elsewhere = new Context(here.svc(), here.window(), here.place(), here.toast(), here.session(), here.later(),
+                here.clock(), here.steps(), here.changed(), false);
+        Drawn d = new NetworksPage().draw(elsewhere);
+        assertThrows(IllegalArgumentException.class, () -> d.set("networks.folder", home.toString()));
+        assertTrue(savings.asked().isEmpty());
+        d.press("networks.folder", "browse").get();
+        assertInstanceOf(FolderStep.class, elsewhere.steps().step("networks"), "its picker is the core's");
+    }
+
     /** A converter as a test says: found or not, and an install the test feeds. */
     private static final class Fake implements ConverterGroup.Converter {
         volatile @org.jspecify.annotations.Nullable Path found;
@@ -162,6 +188,17 @@ class NetworksPageTest {
         Core.preferences().setBool("server.local", true);
         Drawn d = new NetworksPage().draw(Contexts.plain());
         assertTrue(d.has("telegram.id") && d.has("telegram.hash") && d.has("telegram.save"));
+    }
+
+    /** Telegram's hash typed and the page left: it stays no longer than the page. */
+    @Test
+    void leavingThePageForgetsTheTelegramKeysTyped() {
+        Core.preferences().setBool("server.local", true);
+        NetworksPage page = new NetworksPage();
+        page.draw(Contexts.plain()).set("telegram.id", "12345");
+        assertEquals("12345", page.draw(Contexts.plain()).item("telegram.id").value());
+        page.left("w");
+        assertEquals(Core.telegramKeys().apiId(), page.draw(Contexts.plain()).item("telegram.id").value(), "what was typed went");
     }
 
     @Test

@@ -25,13 +25,13 @@ final class Contexts {
                       Runnable changed) {
         TOASTS.clear();
         return new Context(svc, "w", WindowStates.inMemory().of("w"), TOASTS::add, session,
-                new ManualLater(), Clock.system(ZoneId.systemDefault()), new Steps(), changed);
+                new ManualLater(), Clock.system(ZoneId.systemDefault()), new Steps(), changed, true);
     }
 
     /** A context whose page runs {@code changed} when what it shows changes on its own. */
     static Context telling(Runnable changed) {
         TOASTS.clear();
         return new Context(new MockChatService(), "w", WindowStates.inMemory().of("w"), TOASTS::add, null,
-                new ManualLater(), Clock.system(ZoneId.systemDefault()), new Steps(), changed);
+                new ManualLater(), Clock.system(ZoneId.systemDefault()), new Steps(), changed, true);
     }
 }

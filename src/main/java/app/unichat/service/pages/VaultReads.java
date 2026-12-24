@@ -19,6 +19,16 @@ final class VaultReads {
     private @Nullable String notice; // guarded by this
     private CloudSync.@Nullable VaultState noticeFor; // guarded by this
 
+    /** Nothing read any more (another account): a read on its way lands nowhere, and the next draw reads afresh. */
+    synchronized void forget() {
+        asked++;
+        reading = false;
+        view = null;
+        unreadable = null;
+        notice = null;
+        noticeFor = null;
+    }
+
     /** The vault as last read, or null before the first read landed. */
     synchronized @Nullable VaultView view() { return view; }
 

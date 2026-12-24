@@ -98,15 +98,20 @@ when to ask again (changes in a row told once, 100 ms after the first); after it
 What each kind's fields mean is in `api/SettingsPages.Kind`: a `TEXT` line with its tone, `KEYS`, an `AVATAR`'s
 initials and colour, a `TOGGLE`'s "true" or "false", a `CHOICE`'s option id, a `SLIDER`'s number within its range, the
 text of a `FIELD` or an `AREA`, a `SECRET` (whose `value` is always `""`: a secret typed goes to the core and never
-comes back, not to that window nor to any other), a `BUTTON` or a `MENU`'s option, a `LINK` (an `https` address the
+comes back, not to that window nor to any other; a window keeps what was typed in one across a refresh and empties it
+after a press, which uses it up), a `BUTTON` or a `MENU`'s option, a `LINK` (an `https` address the
 window opens in the browser), a `PROGRESS` fraction (`""` while unknown), a `CODE` and a `FOLDER` (the folder as shown;
-a window that can choose one sends its absolute path, which the core takes only when it is an existing directory, and
+a window on this disk that can choose one sends its absolute path, which the core takes only when it is an existing directory, and
 one that can't presses it with `browse` for the core's own picker). The core refuses a value of the wrong shape (not
 an option, out of range, too long), an item no longer on the page and a disabled one, with a sentence to show. A row
 that only matters to the desktop window (closing to the tray, the Dock) says so in its help and is set from any window.
 A recovery code (`CODE`) is the one item a window acts on alone: it copies the code, saves its `detail` as a text file
 (the `save` option's `a11y` is the file's name) or prints it, and tells the core nothing. Once no `CODE` item is shown,
-the window takes the code off the clipboard if the clipboard still holds it, and never touches anything copied since.
+the window takes the code off the clipboard if the clipboard still holds it, and never touches anything copied since; one
+that can't read the clipboard (a browser without the leave) leaves it as it is, and the copied line asks the person to
+clear it. A web window's saved file is a browser download, with the browser's permissions, not owner-only. A `FOLDER`
+named by its path is taken only from a window on this disk (the Java window: the owner's token with paths); any other
+presses `browse`, and a page's session never speaks as a window on this disk (403).
 
 How a window looks is the core's too (`look` role, per window): `look_look` gives the theme, accent, text size,
 contrast and motion (each `SYSTEM`, `ON` or `OFF`, with what the computer says), focus, spacing, font, list density, the

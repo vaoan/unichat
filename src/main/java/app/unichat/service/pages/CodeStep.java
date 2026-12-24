@@ -19,7 +19,7 @@ import java.util.concurrent.ConcurrentHashMap;
 final class CodeStep implements Step {
     private final String pageId;
     private final VaultUse vault;
-    private final String code;
+    private volatile String code; // "" once wiped: nothing of it outlives the step
     private final String before;
     private final int[] asked;
     private final Map<Integer, String> typed = new ConcurrentHashMap<>();
@@ -111,7 +111,10 @@ final class CodeStep implements Step {
     int[] asked() { return asked.clone(); }
 
     @Override
-    public void wipe() { typed.clear(); }
+    public void wipe() {
+        typed.clear();
+        code = "";
+    }
 
     /** Nothing of the code in a log. */
     @Override

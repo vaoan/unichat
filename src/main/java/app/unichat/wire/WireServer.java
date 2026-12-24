@@ -140,6 +140,8 @@ public final class WireServer implements AutoCloseable {
     /** Told each window that went, however it went. */
     private volatile java.util.function.Consumer<String> whenGone = w -> { };
     private final Map<String, Instant> codes = new ConcurrentHashMap<>();
+    /** The windows on this disk: named by the owner's token with paths. A page's session can never speak as one. */
+    private final java.util.Set<String> local = ConcurrentHashMap.newKeySet();
     /** How long a tab can wait before a reload and still come back without a new address. */
     static final Duration AGAIN = Duration.ofHours(12);
     private final AtomicLong refs = new AtomicLong();
@@ -242,8 +244,10 @@ public final class WireServer implements AutoCloseable {
         try (x) {
             if (!allowed(x, false) || !contracted(x) || !"POST".equals(x.getRequestMethod())) return;
             String window = WindowCallbacks.window(x.getRequestHeaders().getFirst(WINDOW));
+            boolean paths = "paths".equals(x.getRequestHeaders().getFirst(FILES)) && owner(x);
+            if (!speaksAs(x, window, paths)) return;
             callbacks.plays(window, x.getRequestHeaders().getFirst(PLAYS));
-            WireJson.@Nullable FileNames names = "paths".equals(x.getRequestHeaders().getFirst(FILES)) && owner(x) ? null : names(window);
+            WireJson.@Nullable FileNames names = paths ? null : names(window);
             byte[] read = body(x);
             if (read == null) return;
             byte[] body = answer(read, window, names);
@@ -456,7 +460,8 @@ public final class WireServer implements AutoCloseable {
     }
 
     private void events(HttpExchange x) throws IOException {
-        if (!allowed(x, true) || !contracted(x)) {
+        if (!allowed(x, true) || !contracted(x)
+                || !speaksAs(x, WindowCallbacks.window(WireMethods.query(x.getRequestURI(), "window")), false)) {
             x.close();
             return;
         }
@@ -589,6 +594,23 @@ public final class WireServer implements AutoCloseable {
         x.sendResponseHeaders(ours ? 401 : 403, -1);
         return false;
     }
+
+    /**
+     * Whether this call may speak as {@code window}: a window on this disk ({@code paths}, the owner's) holds its id from
+     * its first call, and a page's session that names it (to read its step, a recovery code, or act on it) is refused.
+     */
+    private boolean speaksAs(HttpExchange x, String window, boolean paths) throws IOException {
+        if (window.isEmpty()) return true;
+        if (paths) local.add(window);
+        else if (local.contains(window) && !owner(x)) {
+            x.sendResponseHeaders(403, -1);
+            return false;
+        }
+        return true;
+    }
+
+    /** Whether {@code window} is on this disk: it names files by their paths, with the owner's token. */
+    public boolean onThisDisk(String window) { return local.contains(window); }
 
     /** Whether the call carries the owner's token (the Java window's), not a page's session. */
     private boolean owner(HttpExchange x) {

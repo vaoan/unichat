@@ -8,10 +8,18 @@ import { Code } from './settings-code.js';
 class Typed extends Component {
   ref = createRef();
 
-  componentDidMount() { this.ref.current.value = this.props.item.value; }
+  componentDidMount() {
+    this.ref.current.value = this.props.item.value;
+    this.pressed = this.props.acts.presses;
+  }
 
   componentDidUpdate() {
     const el = this.ref.current;
+    if (this.props.as === 'secret') { // its value is always "": a refresh never empties what was typed, a press (which used it) does
+      if (this.pressed !== this.props.acts.presses) el.value = '';
+      this.pressed = this.props.acts.presses;
+      return;
+    }
     if (document.activeElement !== el && el.value !== this.props.item.value) el.value = this.props.item.value;
   }
 

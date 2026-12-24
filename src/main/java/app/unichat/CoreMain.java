@@ -113,6 +113,7 @@ final class CoreMain {
             welcome = new CoreWelcome(this::signedIn, side.quit());
             server = WireServer.start(CoreRoles.always(welcome, welcome::forWindow));
             server.onGone(app.unichat.service.WindowStates.shared()::gone); // a window killed has no focus nor notices left
+            app.unichat.service.WindowStates.shared().onThisDisk(server::onThisDisk); // only these name a folder by its path
             opener = new app.unichat.service.JavaWindowOpener(app.unichat.service.WindowStates.shared(), server::listens,
                     () -> OneInstance.held(Settings.dataDir().resolve(CoreWindow.FOLDER)), startWindow); // a window's program holds its folder
             WebFront.serve(server); // the web window, whoever opens it

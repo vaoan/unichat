@@ -18,10 +18,15 @@ export class SettingsFrame extends Component {
   }
 
   acts = {
+    presses: 0, // a press uses up what was typed in a secret, which then shows empty (settings-items.js)
     set: (id, value) => this.send(() => settings_set(id, value)),
     press: (id, option) => this.send(async () => {
-      const copy = await settings_press(id, option);
-      if (copy) await navigator.clipboard.writeText(copy);
+      try {
+        const copy = await settings_press(id, option);
+        if (copy) await navigator.clipboard.writeText(copy);
+      } finally {
+        this.acts.presses++;
+      }
     }),
   };
 

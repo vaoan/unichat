@@ -6,6 +6,8 @@ import app.unichat.api.CloudSync;
 import app.unichat.api.Core;
 import app.unichat.api.SettingsPages;
 import app.unichat.api.WindowRoles;
+import app.unichat.api.WindowState.Place;
+import app.unichat.api.WindowState.Sheet;
 import app.unichat.service.pages.Book;
 import app.unichat.service.pages.Steps;
 import app.unichat.support.Later;
@@ -19,6 +21,8 @@ import java.util.Map;
 import java.util.Set;
 import java.util.WeakHashMap;
 import java.util.concurrent.ConcurrentHashMap;
+import java.util.function.BiConsumer;
+import java.util.function.Consumer;
 import java.util.function.Supplier;
 
 /**
@@ -40,7 +44,7 @@ public final class WindowViews {
     private final SettingsChanges settingsChanges;
     /** The look's changes, told apart from the settings' (each window has one listener of each). */
     private final SettingsChanges lookChanges;
-    private final Book book = Book.standard();
+    private volatile Book book = Book.standard();
     private final Map<String, Steps> steps = new ConcurrentHashMap<>();
     private volatile @Nullable Session session;
     /** The windows showing a page that draws the cloud as it goes; the cloud is heard only while there's one. */
@@ -48,6 +52,12 @@ public final class WindowViews {
     private @Nullable CloudSync cloudFollowed; // guarded by this
     /** One instance: removeListener takes away what addListener added. */
     private final Runnable onCloud;
+    /** The settings page each window shows while its sheet is Settings: moving off it or going leaves that page. */
+    private final Map<String, String> settingsShown = new ConcurrentHashMap<>();
+    @SuppressWarnings("UnnecessaryLambda") // one instance: removePlaceListener takes away what addPlaceListener added
+    private final BiConsumer<String, Place> onPlace = this::placed;
+    @SuppressWarnings("UnnecessaryLambda") // the same, for removeGoneListener
+    private final Consumer<String> onGone = this::leftSettings;
 
     private WindowViews(ChatService svc, WindowStates states, Later later, Clock clock, Storage disk, Supplier<AppUpdates> updates) {
         this.svc = svc;
@@ -82,6 +92,8 @@ public final class WindowViews {
         WindowViews views = new WindowViews(svc, states, later, clock, disk, updates);
         BY_SERVICE.put(svc, new WeakReference<>(views));
         svc.onSaveFailure(views.toasts::tellAll); // the session holds these views while it saves
+        states.addPlaceListener(views.onPlace);
+        states.addGoneListener(views.onGone);
         return views;
     }
 
@@ -91,6 +103,8 @@ public final class WindowViews {
         WindowViews views = kept == null ? null : kept.get();
         if (views == null) return;
         svc.onSaveFailure(null);
+        views.states.removePlaceListener(views.onPlace);
+        views.states.removeGoneListener(views.onGone);
         views.changes.stop();
         views.settingsChanges.stop();
         views.lookChanges.stop();
@@ -112,6 +126,30 @@ public final class WindowViews {
         if (shows) onCloudPages.add(window);
         else onCloudPages.remove(window);
         followCloud();
+    }
+
+    /**
+     * {@code window} moved: another settings page shown leaves the one before, and a sheet that isn't Settings any more
+     * (closed, or another sheet) leaves Settings, whichever window or role moved it.
+     */
+    private void placed(String window, Place place) {
+        Sheet sheet = place.sheet();
+        if (sheet.kind() != Sheet.Kind.SETTINGS) {
+            leftSettings(window);
+            return;
+        }
+        String was = settingsShown.put(window, sheet.page());
+        if (was != null && !was.equals(sheet.page())) book.page(was).left(window);
+        showsCloud(window, settingsChanges.listens(window) && book.page(sheet.page()).followsCloud());
+    }
+
+    /** {@code window} left Settings, or went: what its page waited for stops, and its steps end and are wiped. */
+    private void leftSettings(String window) {
+        String was = settingsShown.remove(window);
+        if (was != null) book.page(was).left(window);
+        showsCloud(window, false);
+        Steps left = steps.remove(window);
+        if (left != null) left.clear();
     }
 
     /** The cloud heard only while a window shows it and there's a session: nobody looking, nothing listens. */
@@ -146,11 +184,17 @@ public final class WindowViews {
 
     /** {@code window}'s settings: the pages, the one it shows, and the step it is on. */
     public SettingsPages settings(String window) {
-        return new WindowSettings(this, window, book);
+        return new WindowSettings(this, window);
     }
 
     /** What the core says to its windows as toasts. */
     public Toasts toasts() { return toasts; }
+
+    /** The pages from now (tests: pages of their own). */
+    void useBook(Book pages) { book = pages; }
+
+    /** The pages every window's settings show. */
+    Book book() { return book; }
 
     /** The timers every part of these views runs on. */
     Later later() { return later; }
@@ -170,6 +214,6 @@ public final class WindowViews {
 
     SettingsChanges settingsChanges() { return settingsChanges; }
 
-    /** {@code window}'s steps, kept while this session runs. */
+    /** {@code window}'s steps, kept while it shows Settings. */
     Steps steps(String window) { return steps.computeIfAbsent(window, w -> new Steps()); }
 }

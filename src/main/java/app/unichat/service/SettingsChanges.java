@@ -48,6 +48,9 @@ final class SettingsChanges {
         else if (followed == null) follow();
     }
 
+    /** Whether {@code window} hears the changes now (its settings are open). */
+    synchronized boolean listens(String window) { return listening.containsKey(window); }
+
     /** Something changed: every window listening hears it once the pause is over. */
     synchronized void tell() {
         if (pending || listening.isEmpty()) return;

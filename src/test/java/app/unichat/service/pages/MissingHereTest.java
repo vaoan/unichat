@@ -121,7 +121,7 @@ class MissingHereTest {
         cloud.computers = List.of(others);
         Context any = Contexts.of(svc, new app.unichat.service.FakeSession(cloud), () -> { });
         return new Context(svc, any.window(), any.place(), any.toast(), any.session(), any.later(),
-                java.time.Clock.fixed(NOW, java.time.ZoneOffset.UTC), any.steps(), any.changed());
+                java.time.Clock.fixed(NOW, java.time.ZoneOffset.UTC), any.steps(), any.changed(), true);
     }
 
     @Test

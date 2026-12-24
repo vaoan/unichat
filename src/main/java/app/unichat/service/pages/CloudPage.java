@@ -30,7 +30,12 @@ final class CloudPage implements PageMaker {
 
     @Override public boolean followsCloud() { return true; }
 
-    @Override public void left(String window) { connect.left(window); }
+    @Override
+    public void left(String window) {
+        connect.left(window);
+        connect.forget(window); // what it typed (an app key, a password) stays no longer than the page
+        vault.left(window);
+    }
 
     @Override
     public Drawn draw(Context c) {
@@ -47,7 +52,7 @@ final class CloudPage implements PageMaker {
         f.toggle("cloud.settings", I18n.t("settings.cloud.settings"), I18n.t("settings.cloud.settingsHelp"), accounts.settings(),
                 accounts::setSettings);
         f.toggle("cloud.media", I18n.t("settings.cloud.media"), I18n.t("settings.cloud.mediaHelp"), accounts.media(), accounts::setMedia);
-        if (saved != null) vault.add(f, c, cloud);
+        if (saved != null) vault.add(f, c, cloud, saved);
         return f.done();
     }
 

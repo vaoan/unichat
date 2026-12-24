@@ -92,12 +92,23 @@ class SettingsWindowUiTest {
     /** A page this window still builds itself is never built again on a change: what's typed in it would go. */
     @Test
     void aPageStillBuiltHereStaysOnAChange() throws Exception {
-        open("cloud");
+        open("", new app.unichat.api.WindowState.Sheet(app.unichat.api.WindowState.Sheet.Kind.SETTINGS, null, SettingsWindow.OWN));
         Node before = FxWait.fx(SettingsWindowUiTest::centre);
         app.unichat.settings.Settings.get().setNotificationPreview(!preview);
         later.runAll(); // the core's pause before it tells
         FxWait.settled();
         assertSame(before, FxWait.fx(SettingsWindowUiTest::centre));
+    }
+
+    /** Closed, the window's page leaves its scene (a closed stage keeps it): a recovery code copied goes off the clipboard. */
+    @Test
+    void closingTheWindowTakesItsPageOffTheScene() throws Exception {
+        open("notifications");
+        Node page = FxWait.fx(SettingsWindowUiTest::centre);
+        FxWait.onFx(() -> Present.of(SettingsWindow.current()).close());
+        FxWait.settled();
+        assertTrue(FxWait.fx(() -> page.getScene() == null), "CodeActions takes the code off the clipboard as its box leaves the scene");
+        assertEquals(app.unichat.api.WindowState.Sheet.NONE, roles.place().place().sheet(), "and the core's settings are left");
     }
 
     /** A page of the core's shows a change made elsewhere, on the same controls. */

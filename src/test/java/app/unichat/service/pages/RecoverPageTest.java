@@ -250,7 +250,7 @@ class RecoverPageTest {
         account.notConnected();
         draw().set("cloud.service", "OTHER");
         draw().set("cloud.url", "https://typed.example/");
-        Context other = new Context(c.svc(), "w2", c.place(), c.toast(), c.session(), c.later(), c.clock(), new Steps(), c.changed());
+        Context other = new Context(c.svc(), "w2", c.place(), c.toast(), c.session(), c.later(), c.clock(), new Steps(), c.changed(), true);
         page.draw(other).set("cloud.service", "OTHER");
         assertEquals("", page.draw(other).item("cloud.url").value(), "another window's typing is its own");
         assertEquals("https://typed.example/", draw().item("cloud.url").value());

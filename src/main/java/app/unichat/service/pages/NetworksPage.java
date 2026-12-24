@@ -31,6 +31,8 @@ final class NetworksPage implements PageMaker {
 
     @Override public boolean listed() { return true; }
 
+    @Override public void left(String window) { telegram.forget(window); }
+
     @Override
     public Drawn draw(Context c) {
         Preferences s = Core.preferences();
@@ -60,7 +62,7 @@ final class NetworksPage implements PageMaker {
     private void folder(Form f, Context c) {
         Saving saving = Savings.of(c.svc());
         f.folder("networks.folder", I18n.t("settings.networks.autoSaveFolder"), I18n.t("settings.networks.autoSaveFolderHelp"),
-                Folders.shown(saving.baseFolder()), chosen -> moveTo(chosen, c), () -> {
+                Folders.shown(saving.baseFolder()), c.onThisDisk(), chosen -> moveTo(chosen, c), () -> {
                     c.steps().begin(id(), new FolderStep(id(), Path.of(System.getProperty("user.home")), saving.baseFolder(),
                             chosen -> moveTo(chosen, c)));
                     return CompletableFuture.completedFuture("");

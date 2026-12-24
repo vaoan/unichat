@@ -1,5 +1,6 @@
 package app.unichat.service.pages;
 
+import app.unichat.api.CloudAccounts;
 import app.unichat.api.CloudSync;
 import app.unichat.api.Core;
 import app.unichat.api.SettingsPages.Tone;
@@ -8,11 +9,15 @@ import app.unichat.service.CloudTexts;
 import app.unichat.support.Errors;
 import app.unichat.support.I18n;
 import app.unichat.support.Opening;
+import org.jspecify.annotations.Nullable;
 
 import java.time.ZoneId;
 import java.time.format.DateTimeFormatter;
 import java.time.format.FormatStyle;
+import java.util.Map;
+import java.util.Objects;
 import java.util.Random;
+import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.CompletableFuture;
 
 /**
@@ -25,8 +30,10 @@ final class VaultGroup {
     private final Random random;
     private final VaultReads reads = new VaultReads();
     private final VaultWaysIn waysIn = new VaultWaysIn();
-    /** What the passkey probe said last (only when it was asked for). */
-    private volatile String probeSaid = "";
+    /** What the passkey probe said last to each window (only when that window asked for it). */
+    private final Map<String, String> probeSaid = new ConcurrentHashMap<>();
+    /** The account the vault was read for: another one's vault is read afresh, never shown from the last. */
+    private volatile CloudAccounts.@Nullable Connected readFor;
 
     /** @param random what picks the groups of a recovery code asked back */
     VaultGroup(String pageId, Random random) {
@@ -34,8 +41,18 @@ final class VaultGroup {
         this.random = random;
     }
 
-    /** The vault's group for {@code c}'s window, its account connected to {@code cloud}. */
-    void add(Form f, Context c, CloudSync cloud) {
+    /** {@code window} left the page: what the probe said to it and the way in it typed go. */
+    void left(String window) {
+        probeSaid.remove(window);
+        waysIn.forget(window);
+    }
+
+    /** The vault's group for {@code c}'s window, its account {@code account} connected to {@code cloud}. */
+    void add(Form f, Context c, CloudSync cloud, CloudAccounts.Connected account) {
+        if (!Objects.equals(readFor, account)) { // disconnected and another account connected
+            reads.forget();
+            readFor = account;
+        }
         VaultUse vault = new VaultUse(cloud, reads);
         f.group(I18n.t("settings.vault.title"));
         reads.readIfStale(cloud, c.changed());
@@ -179,12 +196,12 @@ final class VaultGroup {
             });
             return CompletableFuture.completedFuture("");
         });
-        String said = probeSaid;
+        String said = probeSaid.getOrDefault(c.window(), "");
         if (!said.isEmpty()) f.text("vault.passkey.said", said, "", Tone.HELP);
     }
 
     private void said(Context c, String text) {
-        probeSaid = text;
+        probeSaid.put(c.window(), text);
         c.changed().run();
     }
 

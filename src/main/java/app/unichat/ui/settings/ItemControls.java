@@ -41,6 +41,9 @@ final class ItemControls {
         void open(String address);
 
         void chooseFolder(Item folder);
+
+        /** How many presses were told so far: a press uses up what was typed in a secret, which then shows empty. */
+        default long presses() { return 0; }
     }
 
     /** A control and how it shows a newer value. */
@@ -139,10 +142,20 @@ final class ItemControls {
         field.textProperty().addListener((o, a, b) -> {
             if (!quiet[0]) acts.set(it.id(), b);
         });
+        long[] pressed = {acts.presses()};
         return new Control(field, now -> {
-            if (field.isFocused() || field.getText().equals(now.value())) return;
+            String shown = now.value();
+            if (field.isFocused()) return;
+            if (field instanceof PasswordField) {
+                // A secret's value is always "": a refresh never empties what was typed, a press (which used it) does;
+                // a value given is the typed text kept across a new shape (PageView).
+                boolean pressedSince = acts.presses() != pressed[0];
+                pressed[0] = acts.presses();
+                if (shown.isEmpty() && !pressedSince) return;
+            }
+            if (field.getText().equals(shown)) return;
             quiet[0] = true;
-            field.setText(now.value());
+            field.setText(shown);
             quiet[0] = false;
         });
     }

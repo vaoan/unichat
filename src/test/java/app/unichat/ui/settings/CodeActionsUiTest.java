@@ -65,9 +65,9 @@ class CodeActionsUiTest {
     private final List<String> offeredNames = new ArrayList<>();
     @SuppressWarnings("NullAway.Init") // the @BeforeEach keeps them, the @AfterEach puts them back
     private BiFunction<javafx.stage.@Nullable Window, String, @Nullable File> saveWas;
-    @SuppressWarnings("NullAway.Init")
+    @SuppressWarnings("NullAway.Init") // the same
     private BiPredicate<javafx.stage.@Nullable Window, String> printWas;
-    @SuppressWarnings("NullAway.Init")
+    @SuppressWarnings("NullAway.Init") // the same
     private CodeActions.Clip clipWas;
 
     @BeforeAll

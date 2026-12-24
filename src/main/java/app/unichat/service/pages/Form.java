@@ -164,14 +164,18 @@ public final class Form {
     }
 
     /**
-     * A folder, shown as {@code shown}: a window sends the absolute path of an existing folder it chose (anything else is
-     * refused, and the folder is taken as its real path), or presses it with "browse" for the core's own picker.
+     * A folder, shown as {@code shown}: a window on this disk ({@code onThisDisk}) sends the absolute path of an existing
+     * folder it chose (anything else is refused, a network one before it is ever reached, and the folder is taken as its
+     * real path); any window presses it with "browse" for the core's own picker, the only way for one elsewhere.
      */
-    public Form folder(String id, String label, String help, String shown, Consumer<Path> apply,
+    public Form folder(String id, String label, String help, String shown, boolean onThisDisk, Consumer<Path> apply,
                        Supplier<CompletableFuture<String>> browse) {
         add(id, Kind.FOLDER, label, help, shown, "", List.of(new Option(BROWSE, I18n.t("chatOptions.changeFolder"),
                 I18n.t("chatOptions.changeFolder") + ": " + label, "")), Range.NONE);
-        setters.put(id, v -> apply.accept(existingFolder(v)));
+        setters.put(id, v -> {
+            if (!onThisDisk) throw Drawn.refused(); // its path names nothing here, and would say which folders exist
+            apply.accept(existingFolder(v));
+        });
         pressers.put(id, option -> {
             if (!BROWSE.equals(option)) throw Drawn.refused();
             return browse.get();
@@ -179,8 +183,17 @@ public final class Form {
         return this;
     }
 
-    /** The real path of {@code v}, when it names an existing folder by its whole path. */
+    /**
+     * Whether {@code v} names another computer's folder ({@code \\host\share}, {@code //host/share}): only looking at
+     * one sends this computer's sign-in to that host (Windows' NTLM), so it is refused before.
+     */
+    static boolean network(String v) {
+        return v.startsWith("\\\\") || v.startsWith("//") || v.startsWith("\\/") || v.startsWith("/\\");
+    }
+
+    /** The real path of {@code v}, when it names an existing folder of this computer by its whole path. */
     private static Path existingFolder(String v) {
+        if (network(v)) throw Drawn.refused();
         try {
             Path p = Path.of(v);
             if (!p.isAbsolute() || !Files.isDirectory(p)) throw Drawn.refused();
@@ -212,7 +225,9 @@ public final class Form {
 
     /** An https address a window opens in the browser. */
     public Form link(String id, String label, String address) {
-        add(id, Kind.LINK, label, "", "", address, List.of(), Range.NONE);
+        String web = app.unichat.support.Opening.webAddress(address).map(java.net.URI::toString)
+                .orElseThrow(() -> new IllegalArgumentException("not a web address: " + address)); // a window opens it as given
+        add(id, Kind.LINK, label, "", "", web, List.of(), Range.NONE);
         return this;
     }
 

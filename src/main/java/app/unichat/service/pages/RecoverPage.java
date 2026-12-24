@@ -58,6 +58,7 @@ final class RecoverPage implements PageMaker {
     public void left(String window) {
         ways.remove(window);
         connect.left(window);
+        connect.forget(window);
         waysIn.forget(window);
         signIns.forget(window);
     }

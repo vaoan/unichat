@@ -27,6 +27,9 @@ final class TelegramKeysGroup {
 
     private final Map<String, Typed> byWindow = new ConcurrentHashMap<>();
 
+    /** What {@code window} typed goes (it left the page): the hash stays no longer than the page. */
+    void forget(String window) { byWindow.remove(window); }
+
     void add(Form f, Context c, String saveLabelKey) {
         TelegramApiKeys keys = Core.telegramKeys();
         Typed t = byWindow.computeIfAbsent(c.window(), w -> new Typed());

@@ -42,7 +42,7 @@ abstract class VaultTestBase { // NOPMD: AbstractClassWithoutAbstractMethod, a b
 
     protected Context window(String id) {
         Context any = Contexts.of(new MockChatService(), new FakeSession(account.cloud()), told::release);
-        return new Context(any.svc(), id, any.place(), any.toast(), any.session(), any.later(), any.clock(), new Steps(), any.changed());
+        return new Context(any.svc(), id, any.place(), any.toast(), any.session(), any.later(), any.clock(), new Steps(), any.changed(), true);
     }
 
     /** The page as {@code w}'s window sees it: its step, if one is under way, else the page. */

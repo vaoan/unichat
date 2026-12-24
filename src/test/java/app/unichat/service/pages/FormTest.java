@@ -151,6 +151,15 @@ class FormTest {
         assertThrows(IllegalStateException.class, () -> d.set("nowhere", "x"));
     }
 
+    /** A link is only ever a web address, whoever wrote it: a window opens it as given. */
+    @Test
+    void aLinkIsOnlyAWebAddress() {
+        Form f = new Form("p", "Page");
+        for (String bad : List.of("javascript:alert(1)", "file:///etc/passwd", "smb://host/share", "https://", "ftp://example.org")) {
+            assertThrows(IllegalArgumentException.class, () -> f.link("l", "Site", bad), bad);
+        }
+    }
+
     @Test
     void aStepHasABackButton() {
         assertEquals(I18n.t("common.back"), new Form("p", "Step").back().done().page().back());

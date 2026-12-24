@@ -114,6 +114,38 @@ class CloudPageTest {
         assertEquals(I18n.t("settings.cloud.portBusy", accounts.port()), draw().item("cloud.said").label());
     }
 
+    /** What a window typed (an address, a password, an app key) stays no longer than the page. */
+    @Test
+    void leavingThePageForgetsWhatWasTyped() {
+        draw().set("cloud.service", "OTHER");
+        draw().set("cloud.user", "ana");
+        draw().set("cloud.secret", "s3cret");
+        assertEquals("ana", draw().item("cloud.user").value());
+        page.left("w");
+        assertEquals("PCLOUD", draw().item("cloud.service").value(), "the form starts afresh");
+        draw().set("cloud.service", "OTHER");
+        assertEquals("", draw().item("cloud.user").value(), "gone with the page");
+    }
+
+    /** Another account connected after one disconnected: its vault is read afresh, never shown from the last one's. */
+    @Test
+    void anotherAccountsVaultIsReadAfresh() {
+        java.util.concurrent.atomic.AtomicInteger reads = new java.util.concurrent.atomic.AtomicInteger();
+        cloud.vaultViews(() -> {
+            reads.incrementAndGet();
+            return CompletableFuture.completedFuture(app.unichat.api.VaultView.NONE);
+        });
+        accounts.saved(new CloudAccounts.Connected(CloudService.PCLOUD, "ana@example.org"));
+        draw();
+        draw();
+        assertEquals(1, reads.get(), "read once, while nothing changed");
+        accounts.saved(null);
+        draw();
+        accounts.saved(new CloudAccounts.Connected(CloudService.PCLOUD, "otra@example.org"));
+        draw();
+        assertEquals(2, reads.get(), "the other account's own vault");
+    }
+
     @Test
     void withoutTheAppsKeyThePersonsKeyIsAskedAndItsPageLinked() throws Exception {
         assertEquals(Kind.SECRET, draw().item("cloud.appKey").kind());
@@ -138,7 +170,7 @@ class CloudPageTest {
         accounts.saved(new CloudAccounts.Connected(CloudService.PCLOUD, "ana@example.org"));
         Instant at = Instant.parse("2026-12-23T10:00:00Z");
         c = new Context(c.svc(), c.window(), c.place(), c.toast(), c.session(), c.later(), Clock.fixed(at, ZoneOffset.UTC),
-                c.steps(), c.changed());
+                c.steps(), c.changed(), true);
         CloudSync.Status s = new CloudSync.Status(true, at, null, 3, 1,
                 new CloudSync.Activity(CloudSync.Step.UPLOADING, 1, 4, "a.jpg", 0, 10, 0), 0, null, 0, null,
                 CloudSync.VaultState.NONE, CloudSync.Moving.NONE, null);
@@ -210,6 +242,9 @@ class CloudPageTest {
             draw().press("vault.passkey", "").get();
             assertEquals(List.of("http://127.0.0.1:1/probe"), opened());
             assertEquals("encontrada", draw().item("vault.passkey.said").label());
+            Context other = new Context(c.svc(), "w2", c.place(), c.toast(), c.session(), c.later(), c.clock(), new Steps(),
+                    c.changed(), true);
+            assertFalse(page.draw(other).has("vault.passkey.said"), "what it found is said to the window that asked");
             running.completeExceptionally(new java.io.IOException("se cerró"));
             assertEquals("se cerró", draw().item("vault.passkey.said").label());
         } finally {

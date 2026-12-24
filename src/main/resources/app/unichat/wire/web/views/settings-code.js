@@ -30,10 +30,11 @@ export class Code extends Component {
         e => this.setState({said: e.message}));
     } else if (option.id === 'save') {
       const a = document.createElement('a');
-      a.href = URL.createObjectURL(new Blob([item.detail], {type: 'text/plain;charset=utf-8'}));
+      const href = URL.createObjectURL(new Blob([item.detail], {type: 'text/plain;charset=utf-8'}));
+      a.href = href;
       a.download = option.a11y;
       a.click();
-      URL.revokeObjectURL(a.href);
+      setTimeout(() => URL.revokeObjectURL(href), 0); // some browsers start the download after this tick
     } else if (option.id === 'print') {
       document.body.classList.add('printing-code');
       try { window.print(); } finally { document.body.classList.remove('printing-code'); }

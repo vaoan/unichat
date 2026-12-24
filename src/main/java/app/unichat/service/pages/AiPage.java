@@ -70,7 +70,7 @@ final class AiPage implements PageMaker {
         Path now = ai.folder();
         Path home = Path.of(System.getProperty("user.home"));
         f.folder("ai.folder", I18n.t("settings.ai.folder"), I18n.t("settings.ai.folderHelp"),
-                now == null ? I18n.t("settings.ai.none") : Folders.shown(now), ai::setFolder, () -> {
+                now == null ? I18n.t("settings.ai.none") : Folders.shown(now), c.onThisDisk(), ai::setFolder, () -> {
                     c.steps().begin(id(), new FolderStep(id(), home, now != null ? now : home, ai::setFolder));
                     return CompletableFuture.completedFuture("");
                 });

@@ -272,4 +272,25 @@ class PageViewUiTest {
         });
         assertEquals(List.of("set secret=abc"), core.told, "drawing it again tells the core nothing");
     }
+
+    /** A secret typed keeps its text when the page is drawn again after the focus left it (its value is always ""), until a press. */
+    @Test
+    void aSecretTypedStaysAfterTheFocusLeftIt() throws Exception {
+        Page every = everyKind();
+        Recorded core = new Recorded(new Page(every.id(), every.title(), every.back(), List.of(new Group("Group", "", false,
+                every.groups().getFirst().items().stream().map(i -> "secret".equals(i.id()) ? new Item(i.id(), i.kind(), i.label(),
+                        i.help(), "", i.detail(), i.options(), i.range(), i.enabled(), i.tone(), i.a11y()) : i).toList())))); // as the core sends it
+        PageView v = shown(core);
+        FxWait.onFx(() -> {
+            PasswordField f = (PasswordField) control(v, "secret");
+            f.requestFocus();
+            f.setText("abc");
+            control(v, "field").requestFocus(); // on to "type it again"
+        });
+        FxWait.onFx(v::refresh);
+        FxWait.onFx(() -> assertEquals("abc", ((PasswordField) control(v, "secret")).getText(), "the core holds it: never emptied on screen"));
+        FxWait.onFx(() -> v.press("button", ""));
+        FxWait.onFx(v::refresh);
+        FxWait.onFx(() -> assertEquals("", ((PasswordField) control(v, "secret")).getText(), "a press used it up: it shows empty"));
+    }
 }
