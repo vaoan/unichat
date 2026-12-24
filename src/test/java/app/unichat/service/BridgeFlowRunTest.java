@@ -275,6 +275,21 @@ class BridgeFlowRunTest {
         assertEquals(List.of(Map.of("session", CookieSourcesTest.SECRET, "csrf", "tok-9")), bridge.submitted());
     }
 
+    /** What the window's site gave reaches the bridge only as the step's own fields, each in the shape the bridge asks. */
+    @Test
+    void aSiteGivesTheBridgeOnlyTheStepsFieldsInTheirShape() {
+        BridgeSignIn.CookieParams params = new BridgeSignIn.CookieParams("https://www.linkedin.com/", null, List.of(
+                new BridgeSignIn.CookieField("cookie", true, List.of(new BridgeSignIn.Source("cookie", "li_at", "linkedin.com")), "^li_at="),
+                new BridgeSignIn.CookieField("x-li-track", true, List.of(new BridgeSignIn.Source("request_header", "X-LI-Track", null)), "^\\{")),
+                null, null);
+        BridgeFlowRun run = cookieRun(Network.LINKEDIN, params, true, Runnable::run);
+        run.begin();
+        run.choose("here");
+        assertEquals(SignIns.Embed.Mode.CAPTURE, java.util.Objects.requireNonNull(last().embed()).mode());
+        run.captured(Map.of("cookie", "li_at=abc", "x-li-track", "not json", "extra", "!command"));
+        assertEquals(List.of(Map.of("cookie", "li_at=abc")), bridge.submitted(), "no field it didn't ask for, none out of shape");
+    }
+
     @Test
     void onlyWhatWasOfferedIsTaken() throws java.io.IOException {
         BridgeFlowRun run = cookieRun(Network.INSTAGRAM, CookieSourcesTest.INSTAGRAM, false, Runnable::run);

@@ -25,6 +25,15 @@ class SentValuesTest {
         assertFalse(sent.hide("{\"JSESSIONID\":\"\\\"ajax:5551234\\\"\"}").contains("ajax:5551234"));
     }
 
+    /** A bridge decodes a cookie (Go's PathUnescape: %XX only) before it quotes the one it refuses. */
+    @Test
+    void aValueIsHiddenAsTheBridgeDecodesIt() {
+        SentValues sent = new SentValues();
+        sent.add(List.of("123%3Aabc+def%3Axyz"));
+        String said = sent.hide("Invalid value for sessionid: `123:abc+def:xyz` doesn't match regex");
+        assertFalse(said.contains("abc+def"), said);
+    }
+
     @Test
     void aShortValueIsntKept() {
         SentValues sent = new SentValues();

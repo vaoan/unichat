@@ -203,6 +203,33 @@ public final class BridgeCookies {
         return out;
     }
 
+    /** The longest value a bridge's field is sent: a session's cookie or a header is far shorter. */
+    public static final int MOST_VALUE_CHARS = 4096;
+
+    /**
+     * Of {@code given}, only what {@code p} asks for: its fields' ids, each value no longer than {@link #MOST_VALUE_CHARS}
+     * and in its field's shape (a pattern Java can't read is left to the bridge), whatever gave them (a site, a browser,
+     * a file).
+     */
+    public static Map<String, String> checked(BridgeSignIn.CookieParams p, Map<String, String> given) {
+        Map<String, String> out = new HashMap<>();
+        for (BridgeSignIn.CookieField f : p.fields()) {
+            String v = given.get(f.id());
+            if (v != null && !v.isEmpty() && v.length() <= MOST_VALUE_CHARS && shaped(f, v)) out.put(f.id(), v);
+        }
+        return out;
+    }
+
+    private static boolean shaped(BridgeSignIn.CookieField f, String v) {
+        String pattern = f.pattern();
+        if (pattern == null) return true;
+        try {
+            return Pattern.compile(pattern).matcher(v).find();
+        } catch (RuntimeException unreadable) {
+            return true; // a pattern Java can't read: the bridge checks it
+        }
+    }
+
     private static BridgeSignIn.@Nullable Source cookieSource(BridgeSignIn.CookieField f) {
         for (BridgeSignIn.Source s : f.sources()) if ("cookie".equals(s.type()) && !s.name().isBlank()) return s;
         return null;

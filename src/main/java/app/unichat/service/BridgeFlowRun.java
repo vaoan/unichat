@@ -309,9 +309,11 @@ final class BridgeFlowRun implements SignInRun {
     }
 
     /** Sends a step's answers and shows what the bridge asks next. */
-    private void send(BridgeSignIn.Step s, Map<String, String> values) {
+    private void send(BridgeSignIn.Step s, Map<String, String> given) {
         BridgeSignIn signIn = signIn();
-        typed.add(values.values());
+        BridgeSignIn.CookieParams params = s.cookies();
+        Map<String, String> values = params == null ? given : BridgeCookies.checked(params, given); // only what the step asks
+        typed.add(given.values());
         later(() -> signIn.submit(s, values), this::render, e -> failed(I18n.t("login.pane.failed", n.displayName()), e));
     }
 
