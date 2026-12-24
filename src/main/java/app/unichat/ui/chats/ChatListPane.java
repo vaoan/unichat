@@ -4,11 +4,9 @@ import app.unichat.api.ChatList;
 import app.unichat.api.WindowState.Place;
 import app.unichat.api.WindowState.View;
 import app.unichat.model.Account;
-import app.unichat.model.Chat;
 import app.unichat.model.Network;
 import app.unichat.service.ChatFilter;
 import app.unichat.service.ChatService;
-import app.unichat.service.Folder;
 import app.unichat.support.I18n;
 import app.unichat.ui.Chips;
 import app.unichat.ui.FxCoalescer;
@@ -79,7 +77,7 @@ public final class ChatListPane extends VBox {
     /** A server's channels, covering the list while open. */
     private final SpaceChannelsView channels;
     private final javafx.scene.control.Button newChat = Icons.iconButton(Icons.PLUS, I18n.t("chatList.newChat"), () -> choose("newChat"));
-    private final FolderDialogs folderDialogs;
+    private final RowMenus menus;
     private final FolderView folderView;
     /** The drawing asked for: once per change, whatever asked (the core, a move told, the window's own redraw). */
     private final FxCoalescer redraw = new FxCoalescer(this::refresh);
@@ -90,15 +88,15 @@ public final class ChatListPane extends VBox {
     private boolean staleWhileHidden;
 
     /**
-     * {@code kept}: where the core keeps this window, told each move; {@code chatList}: the window's list in the core,
-     * drawn as it says.
+     * {@code kept}: where the core keeps this window, told each move; {@code menus}: the window's list in the core,
+     * drawn as it says, with its menus.
      */
-    public ChatListPane(ChatService svc, KeptPlace kept, ChatList chatList, FolderDialogs folderDialogs) {
+    public ChatListPane(ChatService svc, KeptPlace kept, RowMenus menus) {
         this.svc = svc;
         this.kept = kept;
-        this.chatList = chatList;
-        this.folderDialogs = folderDialogs;
-        this.tiles = new FavoriteTiles(svc, t -> open(t.rowId(), t.kind()), this::chatMenu);
+        this.chatList = menus.list();
+        this.menus = menus;
+        this.tiles = new FavoriteTiles(svc, t -> open(t.rowId(), t.kind()), menus::menu);
         getStyleClass().add("chat-list-pane");
 
         Node header = buildHeader();
@@ -107,8 +105,8 @@ public final class ChatListPane extends VBox {
         configureList();
         accountRow.getStyleClass().addAll("chip-row", "account-row");
         accountRow.setAccessibleText(I18n.t("chatList.accounts"));
-        channels = new SpaceChannelsView(svc, this::newCell, this::openRow, this::rowMenu, this::closeSpace);
-        folderView = new FolderView(svc, folderDialogs, this::newCell, this::openRow,
+        channels = new SpaceChannelsView(menus, this::newCell, this::openRow, this::rowMenu, this::closeSpace);
+        folderView = new FolderView(menus, this::newCell, this::openRow,
                 id -> kept.move(s -> s.openFolder(id)), this::rowMenu);
         folderView.setOnLeave(() -> {
             afterDrawn = list::requestFocus;
@@ -322,6 +320,7 @@ public final class ChatListPane extends VBox {
             updating = false;
         }
         if (folders && server == null) folderView.draw(p.folderId(), v.header(), v.rows(), v.empty());
+        if (folders && server == null && v.header() == null) folderView.drawActions(chatList.menu(ChatList.HEADER));
         else if (!folders) folderView.draw(null, null, List.of(), "");
         title.setText(v.title());
         newChat.setVisible(v.offersNewChat());
@@ -440,25 +439,17 @@ public final class ChatListPane extends VBox {
 
     public boolean foldersOpen() { return place.get().view() == View.FOLDERS; }
 
-    ContextMenu menuFor(Chat c) {
-        ContextMenu menu = c.space() ? ChatMenus.forSpace(c, svc, folderDialogs) : ChatMenus.forChat(c, svc, folderDialogs, null);
-        if (!channels.isOpen() && foldersOpen()) folderView.offerRemoval(menu, c);
-        return menu;
+    /**
+     * Row {@code rowId}'s menu as the core offers it now, or null for none (a channel to join, a server to add, one gone);
+     * a folder's question gives the keyboard back to the folders.
+     */
+    @Nullable ContextMenu menuFor(String rowId) {
+        return menus.menu(rowId, rowId.startsWith(ChatList.FOLDER_PREFIX) ? folderView::focus : () -> { });
     }
 
-    /** The menu of a row, if it has one: a channel to join or a server to add aren't chats yet. */
+    /** The menu of a row, if it has one. */
     @Nullable ContextMenu rowMenu(ChatList.Row r) {
-        if (r.kind() == ChatList.Kind.FOLDER) {
-            Folder f = folderView.folder(r);
-            return f == null ? null : folderView.folderMenu(f);
-        }
-        return r.kind() == ChatList.Kind.CHAT || r.kind() == ChatList.Kind.SERVER ? chatMenu(r.id()) : null;
-    }
-
-    /** A chat's or server's menu, by its id; none for one gone meanwhile. */
-    private @Nullable ContextMenu chatMenu(String id) {
-        Chat c = svc.chat(id);
-        return c == null ? null : menuFor(c);
+        return menuFor(r.id());
     }
 
     private java.util.function.Consumer<String> onChatAsked = id -> { };

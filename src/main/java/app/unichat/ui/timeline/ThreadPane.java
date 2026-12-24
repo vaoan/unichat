@@ -12,8 +12,7 @@ import app.unichat.ui.Icons;
 import app.unichat.ui.Nodes;
 import app.unichat.ui.Shortcuts;
 import app.unichat.ui.chats.Avatar;
-import app.unichat.ui.chats.ChatMenus;
-import app.unichat.ui.chats.FolderDialogs;
+import app.unichat.ui.chats.RowMenus;
 import app.unichat.ui.chats.TypingDots;
 import app.unichat.ui.media.AudioPlayback;
 import app.unichat.ui.media.MessageMedia;
@@ -92,7 +91,7 @@ public final class ThreadPane extends BorderPane {
     private int drawnWith;
     /** Newest message shown, to notice your own new message (always jumps to it). */
 
-    private final FolderDialogs folderDialogs;
+    private final RowMenus menus;
     /** Picking messages to forward several at once. */
     private final MessageSelection selection;
     private @Nullable ForwardSheet forwardSheet;
@@ -109,10 +108,10 @@ public final class ThreadPane extends BorderPane {
     private final app.unichat.ui.KeptPlace place;
 
     /** {@code place}: the window's place in the core, told the chat open, its draft and where it was read. */
-    public ThreadPane(ChatService svc, Consumer<String> openLink, Runnable toggleInfo, Consumer<String> toast, AudioPlayback audio, FolderDialogs folderDialogs, MediaLibrary library, app.unichat.ui.KeptPlace place) {
+    public ThreadPane(ChatService svc, Consumer<String> openLink, Runnable toggleInfo, Consumer<String> toast, AudioPlayback audio, RowMenus menus, MediaLibrary library, app.unichat.ui.KeptPlace place) {
         this.place = place;
         this.audio = audio;
-        this.folderDialogs = folderDialogs;
+        this.menus = menus;
         this.svc = svc;
         this.toggleInfo = toggleInfo;
         this.titleRow = new ThreadTitle(svc);
@@ -223,7 +222,8 @@ public final class ThreadPane extends BorderPane {
         Button more = Icons.iconButton(Icons.MORE, I18n.t("thread.moreOptions"), null);
         more.setOnAction(e -> {
             Chat c = chat;
-            if (c != null) ChatMenus.forChat(c, svc, folderDialogs, null).show(more, Side.BOTTOM, 0, 4);
+            javafx.scene.control.ContextMenu m = c == null ? null : menus.menu(c.id(), more::requestFocus);
+            if (m != null) m.show(more, Side.BOTTOM, 0, 4);
         });
         HBox buttons = new HBox(10, scroll.following(), favButton, archiveButton, infoButton, more);
         buttons.setAlignment(Pos.CENTER_LEFT);

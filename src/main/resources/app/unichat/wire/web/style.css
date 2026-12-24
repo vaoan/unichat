@@ -1,4 +1,4 @@
-:root { color-scheme: light dark; font-family: system-ui, sans-serif; --accent: #5b5bd6; --line: color-mix(in srgb, currentColor 15%, transparent); }
+:root { color-scheme: light dark; font-family: system-ui, sans-serif; --accent: #5b5bd6; --danger: light-dark(#c62828, #ff8a80); --line: color-mix(in srgb, currentColor 15%, transparent); }
 body { margin: 0; height: 100vh; }
 ul, ol { list-style: none; margin: 0; padding: 0; }
 h1, h2 { font-size: 1.1rem; margin: 1rem; }
@@ -85,3 +85,28 @@ main.chat { display: flex; flex-direction: column; min-height: 0; }
 .sheet { background: Canvas; color: CanvasText; border-radius: .8rem; min-width: 20rem; max-width: 90vw; max-height: 90vh; overflow: auto;
   padding: 1rem; position: relative; }
 .sheet .close { position: absolute; top: .5rem; right: .5rem; border: 0; background: none; cursor: pointer; font-size: 1.1rem; }
+.rows .row-item { display: flex; align-items: center; }
+.rows .row-item .row { flex: 1; min-width: 0; }
+.row-menu { border: 0; background: none; cursor: pointer; padding: .3rem .5rem; font-size: 1.1rem; opacity: .7; }
+.row-menu:hover, .row-menu:focus-visible { opacity: 1; }
+.list-actions { display: flex; flex-wrap: wrap; gap: .4rem; padding: 0 .7rem .4rem; }
+.list-action { border: 1px solid var(--line); border-radius: .4rem; background: none; cursor: pointer; padding: .2rem .6rem; }
+.menu-backdrop { position: fixed; inset: 0; }
+.menu { position: fixed; background: Canvas; color: CanvasText; border: 1px solid var(--line); border-radius: .5rem;
+  box-shadow: 0 .3rem 1rem color-mix(in srgb, black 25%, transparent); padding: .3rem 0; min-width: 14rem; max-width: 22rem;
+  max-height: 80vh; overflow: auto; }
+.menu-item { display: flex; gap: .5rem; align-items: center; width: 100%; padding: .35rem .8rem; border: 0; background: none;
+  color: inherit; text-align: left; cursor: pointer; font: inherit; }
+.menu-item:hover:not([disabled]), .menu-item:focus-visible { background: color-mix(in srgb, var(--accent) 15%, transparent); }
+.menu-item[disabled] { opacity: .5; cursor: default; }
+.menu-item .label { flex: 1; overflow-wrap: anywhere; }
+.menu-item .tick { width: 1em; }
+.menu-item.danger, button.danger { color: var(--danger); }
+.submenu { padding-left: 1rem; }
+.menu-entry.lined { border-top: 1px solid var(--line); margin-top: .3rem; padding-top: .3rem; }
+.ask { display: flex; flex-direction: column; gap: .7rem; max-width: 26rem; }
+.ask h2 { margin: 0; font-size: 1.05rem; overflow-wrap: anywhere; }
+.ask .buttons { display: flex; justify-content: flex-end; gap: .5rem; }
+.ask button { padding: .4rem .9rem; border-radius: .4rem; border: 1px solid var(--line); background: none; cursor: pointer; }
+.ask button.primary { border: 0; }
+@media (forced-colors: active) { .menu-item:focus-visible, .menu-item:hover { outline: 2px solid Highlight; } .menu-item.danger { color: LinkText; } }

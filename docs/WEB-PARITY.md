@@ -37,9 +37,9 @@ What phase 1 already shows beyond these rows: the chats listed in the core's ord
 | Chat list | Discord servers: | — | 2 |
 | Chat list | An empty inbox offers "Recover from cloud" (RecoverPane). | WebChatListUiTest.anEmptyInboxOffersRecoverFromTheCloud, ChatListsTest.recoverIsOfferedOnlyWithNoAccountAndACloud | 2 |
 | Chat list | Archive open (`ArchiveWaking.setArchiveOpen`, `archivedChatOpened`, `setOpenChat`). | — | 2 |
-| Chat list | A chat's menu: | — | 2 |
-| Chat list | A server's menu: favorite, pin, mute, archive, folders. | — | 2 |
-| Chat list | Folders: | — | 2 |
+| Chat list | A chat's menu: | WebMenusUiTest.aChatsMenuDoesWhatItSays, WebMenusUiTest.aChoiceTheCoreRefusesIsSaidAndALateAnswerClosesNothing, ChatMenusTest.aChatsMenuIsInItsOrder | 2 |
+| Chat list | A server's menu: favorite, pin, mute, archive, folders. | WebMenusUiTest.aServersMenuDoesWhatItSays, WebMenusUiTest.aServersHeaderAndAFavoriteTileOfferTheCoresToo, ChatMenusTest.aServersMenuHasNoReadNorLeave | 2 |
+| Chat list | Folders: | WebMenusUiTest.foldersAreMadeFilledRenamedAndDeleted, ChatMenusTest.aFolderRowRenamesFavoritesAndDeletesAfterAsking | 2 |
 | Command bar ⌘K | Commands: | — | 8 |
 | Command bar ⌘K | Chat search: 6 chats with no query, 30 otherwise, bridge bots included. | — | 8 |
 | New chat ⌘N | Choose a connected network and account, then a contact (`contactSupport`, `contacts`). | — | 2 |

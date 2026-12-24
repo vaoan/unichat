@@ -9,7 +9,7 @@ import {
   window_draft, window_setDraft, window_focus, window_canNotify, window_onNotice, window_onTitle, chat_chats, chat_messages,
   chat_addListener, chat_sendText, session_logout, bars_banner, bars_alerts, bars_update, bars_dismissUpdate, bars_fixAlert,
   bars_onChanged, bars_onToast, chatList_view, chatList_choose, chatList_open, chatList_openChat, chatList_onChanged,
-  window_search, window_openSpace, window_closeSheet,
+  window_search, window_openSpace, window_closeSheet, chatList_menu, chatList_act,
 } from './contract.js';
 import { SignIn } from './views/signin.js';
 import { Rail } from './views/rail.js';
@@ -17,7 +17,8 @@ import { Chats } from './views/chats.js';
 import { Chat } from './views/chat.js';
 import { Composer } from './views/composer.js';
 import { Bars, Toast } from './views/bars.js';
-import { Sheet } from './views/sheet.js';
+import { Sheet, Ask } from './views/sheet.js';
+import { Menu } from './views/menu.js';
 
 export const html = htm.bind(h);
 
@@ -28,13 +29,13 @@ const KEYS = ['web.title', 'web.views', 'web.chats', 'web.messages', 'web.write'
   'web.lost', 'main.cmd.logout', 'login.welcome', 'login.subtitle', 'login.server.prompt', 'login.user.prompt',
   'login.password.prompt', 'login.signIn', 'login.useLocal', 'login.localInfo', 'login.orOwnServer', 'login.or',
   'login.tryDemo', 'web.allowNotices', 'chatList.newChat', 'chatList.searchLabel', 'search.clear', 'chatList.filters',
-  'chatList.accounts', 'chatList.favoritesMore', 'recover.button', 'common.close', 'settings.title'];
+  'chatList.accounts', 'chatList.favoritesMore', 'recover.button', 'common.close', 'settings.title', 'web.rowMenu'];
 
 const NO_BARS = {banner: null, alerts: [], update: null};
 
 export class App extends Component {
   state = {stage: 'starting', t: {}, lost: false, error: '', busy: false, local: false, progress: '',
-    views: [], place: null, chats: [], list: null, search: '', messages: [], draft: '', notices: '', bars: NO_BARS, toast: null};
+    views: [], place: null, chats: [], list: null, actions: [], menu: null, asking: null, search: '', messages: [], draft: '', notices: '', bars: NO_BARS, toast: null};
 
   async componentDidMount() {
     try {
@@ -128,7 +129,29 @@ export class App extends Component {
   async refreshList() {
     const asked = ++this.listAsked;
     const list = await chatList_view();
-    if (asked === this.listAsked) this.setState({list});
+    // A header (a server's channels) carries its own actions; otherwise the list's own menu says what it offers, and
+    // a menu that failed leaves the list drawn, with its reason said.
+    let actions = list.header ? list.header.actions : [];
+    if (!list.header) {
+      try { actions = await chatList_menu('header'); } catch (e) { this.setState({error: e.message}); }
+    }
+    if (asked === this.listAsked) this.setState({list, actions});
+  }
+
+  // A row's menu, as the core offers it now, at where it was asked; none shows nothing.
+  async openMenu(rowId, opener, x, y) {
+    try {
+      const items = await chatList_menu(rowId);
+      if (items.length > 0) this.setState({menu: {rowId, items, opener, x, y, label: this.state.t['web.rowMenu']}});
+    } catch (e) { this.setState({error: e.message}); }
+  }
+
+  // An item chosen (from a menu, or one of the list's own actions): its question first, if it asks one, then the core
+  // does it; what the core refuses is said.
+  choose(rowId, item, opener) {
+    this.setState({menu: null});
+    if (item.ask) this.setState({asking: {rowId, item, ask: item.ask, back: opener}});
+    else this.ask(() => chatList_act(rowId, item.id, ''));
   }
 
   // What's typed in the search, told in order; the core's search is shown only once none is on its way.
@@ -158,8 +181,8 @@ export class App extends Component {
 
   async leave() {
     const local = await welcome_localAvailable();
-    this.setState({stage: 'signin', local, busy: false, progress: '', place: null, chats: [], list: null, search: '', messages: [],
-      draft: '', bars: NO_BARS});
+    this.setState({stage: 'signin', local, busy: false, progress: '', place: null, chats: [], list: null, actions: [], menu: null, asking: null,
+      search: '', messages: [], draft: '', bars: NO_BARS});
   }
 
   async moved(place) {
@@ -237,8 +260,9 @@ export class App extends Component {
       <${Rail} t=${t} views=${s.views} place=${s.place} onShow=${v => window_show(v)} onSignOut=${() => this.ask(() => session_logout())}/>
       <div class="list">
         <${Bars} bars=${s.bars} onDismiss=${() => this.ask(() => bars_dismissUpdate())} onFix=${n => this.ask(() => bars_fixAlert(n))}/>
-        <${Chats} t=${t} list=${s.list} search=${s.search} onSearch=${text => this.search(text)}
-          onChoose=${id => this.ask(() => chatList_choose(id))} onOpen=${row => this.open(row)}/>
+        <${Chats} t=${t} list=${s.list} actions=${s.actions} search=${s.search} onSearch=${text => this.search(text)}
+          onChoose=${id => this.ask(() => chatList_choose(id))} onOpen=${row => this.open(row)}
+          onMenu=${(id, opener, x, y) => this.openMenu(id, opener, x, y)} onAction=${(a, opener) => this.choose('header', a, opener)}/>
       </div>
       <main class="chat">
         <${Chat} t=${t} chat=${chat} messages=${s.messages}/>
@@ -249,7 +273,11 @@ export class App extends Component {
         ${s.error && html`<p id="error" role="alert" class="status">${s.error}</p>`}
       </main>
     </div>
-    <${Sheet} t=${t} sheet=${s.place?.sheet} onClose=${() => this.ask(() => window_closeSheet())}/>`;
+    <${Sheet} t=${t} sheet=${s.place?.sheet} onClose=${() => this.ask(() => window_closeSheet())}/>
+    ${s.menu && html`<${Menu} menu=${s.menu} onClose=${() => this.setState({menu: null})}
+      onChoose=${item => this.choose(s.menu.rowId, item, s.menu.opener)}/>`}
+    ${s.asking && html`<${Ask} ask=${s.asking} onClose=${() => this.setState({asking: null})}
+      onLate=${error => this.setState({error})} onAnswer=${text => chatList_act(s.asking.rowId, s.asking.item.id, text)}/>`}`;
   }
 }
 

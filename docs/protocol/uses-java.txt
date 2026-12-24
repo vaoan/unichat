@@ -91,7 +91,9 @@ chat.setMuted
 chat.setPinned
 chat.syncChats
 chat.toggleReaction
+chatList.act
 chatList.choose
+chatList.menu
 chatList.onChanged
 chatList.open
 chatList.openChat

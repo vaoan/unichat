@@ -1,7 +1,8 @@
 package app.unichat.ui.timeline;
 
 import app.unichat.ui.FxWait;
-import app.unichat.ui.chats.FolderDialogs;
+import app.unichat.ui.chats.AskSheet;
+import app.unichat.ui.chats.RowMenus;
 import app.unichat.ui.media.AudioPlayback;
 import app.unichat.ui.media.MessageMedia;
 import app.unichat.model.MediaLibrary;
@@ -76,7 +77,7 @@ class TimelineWidthUiTest {
         Stage[] stage = new Stage[1];
         ThreadPane thread = FxWait.fx(() -> {
             ThreadPane t = new ThreadPane(svc, u -> { }, () -> { }, x -> { }, new AudioPlayback(svc, x -> { }),
-                    new FolderDialogs(svc, n -> { }, () -> { }), new MediaLibrary(dir.resolve("media-library.json")), app.unichat.ui.KeptPlace.alone());
+                    new RowMenus(app.unichat.service.WindowViews.ofItsOwn(svc).list("timeline-width"), new AskSheet(n -> { }, () -> { }, said -> { })), new MediaLibrary(dir.resolve("media-library.json")), app.unichat.ui.KeptPlace.alone());
             stage[0] = new Stage();
             stage[0].setOpacity(0);
             stage[0].setScene(new Scene(t, 1000, 800));
@@ -103,7 +104,7 @@ class TimelineWidthUiTest {
         Stage[] stage = new Stage[1];
         ThreadPane thread = FxWait.fx(() -> {
             ThreadPane t = new ThreadPane(svc, u -> { }, () -> { }, x -> { }, new AudioPlayback(svc, x -> { }),
-                    new FolderDialogs(svc, n -> { }, () -> { }), new MediaLibrary(dir.resolve("media-library.json")), app.unichat.ui.KeptPlace.alone());
+                    new RowMenus(app.unichat.service.WindowViews.ofItsOwn(svc).list("timeline-width"), new AskSheet(n -> { }, () -> { }, said -> { })), new MediaLibrary(dir.resolve("media-library.json")), app.unichat.ui.KeptPlace.alone());
             stage[0] = new Stage();
             stage[0].setOpacity(0);
             stage[0].setScene(new Scene(t, 900, 800));

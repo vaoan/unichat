@@ -9,7 +9,9 @@ chat.addListener
 chat.chats
 chat.messages
 chat.sendText
+chatList.act
 chatList.choose
+chatList.menu
 chatList.onChanged
 chatList.open
 chatList.openChat

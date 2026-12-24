@@ -13,6 +13,12 @@ import java.util.concurrent.CompletableFuture;
  * strangers wrote (names, previews) is in it as text.
  */
 public interface ChatList {
+    /** The row id of the list's own menu ({@link #menu}): what a server's channels or the folders' names offer. */
+    String HEADER = "header";
+
+    /** A folder's row id is this and the folder's id. */
+    String FOLDER_PREFIX = "folder:";
+
     /**
      * The whole list: its {@code title}, whether it offers a new chat, the {@code filters} and {@code accounts} to
      * choose from (none when not offered), the {@code favorites}, the {@code header} of a server or folder open (null

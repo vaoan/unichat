@@ -1,5 +1,6 @@
 package app.unichat.service;
 
+import app.unichat.api.ChatList;
 import app.unichat.api.ChatList.AccountTag;
 import app.unichat.api.ChatList.Badge;
 import app.unichat.api.ChatList.Kind;
@@ -75,15 +76,12 @@ final class ChatRows {
     /** A folder's row: its newest chat's time and line ({@code newest}, null when empty), its size and what's unread in it. */
     static Row folder(Folder f, long unread, @Nullable Chat newest, int size, Context x) {
         String last = newest == null ? null : lastLine(newest);
-        return new Row(FOLDER_PREFIX + f.id(), Kind.FOLDER, f.name(), new Picture("", Formats.color(f.name()), null, null), null,
+        return new Row(ChatList.FOLDER_PREFIX + f.id(), Kind.FOLDER, f.name(), new Picture("", Formats.color(f.name()), null, null), null,
                 newest == null ? "" : stamp(newest.lastActivity(), x), last == null ? I18n.t("folders.emptyRow") : last, false, unread > 0,
                 NO_MARKS, unread > 0 ? new Badge(Formats.badge(unread), false, false) : null, false,
                 f.name() + ", " + I18n.n("folders.chatCount", size) + (unread == 0 ? "" : ", " + I18n.n("rail.unread", unread))
                         + (last == null ? "" : ", " + last));
     }
-
-    /** List ids of folders. */
-    static final String FOLDER_PREFIX = "folder:";
 
     /**
      * A favorite chat or server, {@code index} of {@code size} on the favorites row: its first name, its unread dot
@@ -97,7 +95,7 @@ final class ChatRows {
 
     /** A favorite folder, {@code index} of {@code size} on the favorites row, with what's unread in it. */
     static Tile tile(Folder f, long unread, int index, int size) {
-        return new Tile(FOLDER_PREFIX + f.id(), Kind.FOLDER, f.name(), f.name(), new Picture("", Formats.color(f.name()), null, null),
+        return new Tile(ChatList.FOLDER_PREFIX + f.id(), Kind.FOLDER, f.name(), f.name(), new Picture("", Formats.color(f.name()), null, null),
                 unread > 0, false, I18n.t("chatList.favoriteFolderA11y", f.name(), unread > 0 ? ", " + I18n.n("rail.unread", unread) : ""),
                 more(index, size));
     }

@@ -88,9 +88,24 @@ public final class WebPage implements AutoCloseable {
     /** Clicks the middle of the first element {@code selector} finds, with the mouse. */
     public void click(String selector) throws IOException, InterruptedException {
         double[] at = middle(selector);
+        press(at[0], at[1], "left");
+    }
+
+    /** Clicks the middle of the first element {@code selector} finds with the mouse's other button (its menu). */
+    public void rightClick(String selector) throws IOException, InterruptedException {
+        double[] at = middle(selector);
+        press(at[0], at[1], "right");
+    }
+
+    /** Clicks the page at {@code x}, {@code y} (in its viewport), whatever is there: a click outside what's open. */
+    public void clickAt(double x, double y) throws IOException, InterruptedException {
+        press(x, y, "left");
+    }
+
+    private void press(double x, double y, String button) throws IOException, InterruptedException {
         for (String type : List.of("mousePressed", "mouseReleased")) {
-            var _ = call(tab, "Input.dispatchMouseEvent", obj().put("type", type).put("x", at[0]).put("y", at[1])
-                    .put("button", "left").put("clickCount", 1));
+            var _ = call(tab, "Input.dispatchMouseEvent", obj().put("type", type).put("x", x).put("y", y)
+                    .put("button", button).put("clickCount", 1));
         }
     }
 
@@ -122,6 +137,13 @@ public final class WebPage implements AutoCloseable {
     public void reducedMotion(boolean reduced) throws IOException, InterruptedException {
         ObjectNode p = obj();
         p.putArray("features").addObject().put("name", "prefers-reduced-motion").put("value", reduced ? "reduce" : "no-preference");
+        var _ = call(tab, "Emulation.setEmulatedMedia", p);
+    }
+
+    /** The page sees the system's dark colours ({@code prefers-color-scheme: dark}), or its light ones. */
+    public void darkScheme(boolean dark) throws IOException, InterruptedException {
+        ObjectNode p = obj();
+        p.putArray("features").addObject().put("name", "prefers-color-scheme").put("value", dark ? "dark" : "light");
         var _ = call(tab, "Emulation.setEmulatedMedia", p);
     }
 

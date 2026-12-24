@@ -23,6 +23,7 @@ import java.util.List;
 import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.CopyOnWriteArrayList;
 import java.util.concurrent.ExecutionException;
+import java.util.concurrent.atomic.AtomicInteger;
 
 import static app.unichat.service.ListedService.chat;
 import static org.junit.jupiter.api.Assertions.assertEquals;
@@ -50,6 +51,14 @@ class ChatMenusTest {
         @Override public CompletableFuture<Void> setReminder(String id, @Nullable Instant at) {
             calls.add("remind " + id + " " + at);
             return super.setReminder(id, at);
+        }
+
+        /** Every time the chats are read: what drawing the list costs. */
+        final AtomicInteger listed = new AtomicInteger();
+
+        @Override public List<Chat> chats() {
+            listed.incrementAndGet();
+            return super.chats();
         }
     }
 
@@ -172,6 +181,13 @@ class ChatMenusTest {
         list.act("!g", "unfolder:" + work, "").get();
         assertFalse(svc.folders().getFirst().chatKeys().contains("telegram:!g"));
         assertFalse(has(list.menu("!bot"), "folders"), "a bridge bot is in no folder");
+        Chat personal = server("!me", "Yo");
+        personal.setPersonalSpace(true);
+        Chat invited = group("!inv", "Invitación");
+        invited.setInvite(true);
+        svc.put(personal, invited);
+        assertFalse(has(list.menu("!me"), "folders"), "nor the personal space");
+        assertFalse(has(list.menu("!inv"), "folders"), "nor an invitation");
     }
 
     @Test
@@ -263,6 +279,15 @@ class ChatMenusTest {
         svc.leaveChat("!g").get();
         assertEquals(I18n.t("menu.gone"), refusal(list.act("!g", "unfavorite", "")).getMessage(), "the chat left");
         assertEquals(List.of(), svc.calls);
+    }
+
+    @Test
+    void theListsOwnMenuIsAnsweredWithoutDrawingTheListOutsideAServer() {
+        svc.listed.set(0);
+        assertEquals(List.of(), list.menu(ChatList.HEADER), "the inbox offers nothing of its own");
+        place.show(View.FOLDERS);
+        assertEquals(List.of("newFolder"), list.menu(ChatList.HEADER).stream().map(MenuItem::id).toList());
+        assertEquals(0, svc.listed.get(), "nor reads every chat to say so");
     }
 
     @Test

@@ -1,5 +1,6 @@
 package app.unichat.service;
 
+import app.unichat.api.ChatList;
 import app.unichat.api.WindowState;
 import app.unichat.api.WindowState.Place;
 import app.unichat.api.WindowState.View;
@@ -45,9 +46,9 @@ final class ChatOpening {
         ChatService svc = views.service();
         if (rowId.startsWith(SpaceOffers.OFFER_PREFIX)) {
             views.offers().add(window, rowId.substring(SpaceOffers.OFFER_PREFIX.length()));
-        } else if (rowId.startsWith(ChatRows.FOLDER_PREFIX)) {
+        } else if (rowId.startsWith(ChatList.FOLDER_PREFIX)) {
             drop(window);
-            state(window).openFolder(rowId.substring(ChatRows.FOLDER_PREFIX.length()));
+            state(window).openFolder(rowId.substring(ChatList.FOLDER_PREFIX.length()));
         } else {
             Chat c = svc.chat(rowId);
             String toJoin = c == null ? views.offers().names().get(rowId) : null;

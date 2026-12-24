@@ -8,7 +8,8 @@ import app.unichat.ui.chats.ChatListPane;
 import app.unichat.ui.chats.ChatOptions;
 import app.unichat.ui.chats.CommandBar;
 import app.unichat.ui.chats.ExploreBar;
-import app.unichat.ui.chats.FolderDialogs;
+import app.unichat.ui.chats.AskSheet;
+import app.unichat.ui.chats.RowMenus;
 import app.unichat.ui.chats.InfoPane;
 import app.unichat.ui.chats.NewChatPane;
 import app.unichat.ui.chats.Rail;
@@ -71,7 +72,7 @@ public final class MainView extends StackPane {
     private final ThreadPane thread;
     private final InfoPane info;
     private final Rail rail;
-    private final FolderDialogs folderDialogs;
+    private final RowMenus menus;
     private final BorderPane threadArea = new BorderPane();
     private final StackPane overlay = new StackPane();
     private Runnable protectPhoto = () -> { };
@@ -162,13 +163,13 @@ public final class MainView extends StackPane {
         };
         getStyleClass().add("main-root");
 
-        folderDialogs = new FolderDialogs(this.svc, this::showOverlay, this::hideOverlay);
-        listPane = new ChatListPane(this.svc, place, chatList, folderDialogs);
+        menus = new RowMenus(chatList, new AskSheet(this::showOverlay, this::hideOverlay, this::toast));
+        listPane = new ChatListPane(this.svc, place, menus);
         listPane.setOnChatAsked(id -> expect(id, null));
         barsView = new BarsView(roles.bars(), stage, openLink, this::showToast);
         listPane.setFooter(barsView.update());
         listPane.setFooter(barsView.alerts());
-        thread = new ThreadPane(this.svc, openLink, this::toggleInfo, this::toast, audio, folderDialogs, library, place);
+        thread = new ThreadPane(this.svc, openLink, this::toggleInfo, this::toast, audio, menus, library, place);
         info = new InfoPane(this.svc, this::toggleInfo, this::toast);
         info.setAudio(audio);
         panel = new SidePanel(info);
@@ -395,10 +396,15 @@ public final class MainView extends StackPane {
         else listPane.showFolder(name);
     }
 
-    /** Asks for a new folder's name, or to delete the second folder (snapshot diagnostics). */
+    /**
+     * Asks for a new folder's name (the open chat's, else the folders' own), or to delete the second folder (snapshot
+     * diagnostics); throws when the core offers it nowhere here, so a snapshot never shows a question that isn't there.
+     */
     public void showFolderDialog(boolean delete) {
-        if (delete) folderDialogs.delete(svc.folders().get(1), () -> { });
-        else folderDialogs.create(() -> { });
+        String chat = currentChatId();
+        boolean offered = delete ? menus.chooseById(app.unichat.api.ChatList.FOLDER_PREFIX + svc.folders().get(1).id(), "delete", () -> { })
+                : menus.chooseById(chat != null ? chat : app.unichat.api.ChatList.HEADER, "newFolder", () -> { });
+        if (!offered) throw new IllegalStateException("The core offers no " + (delete ? "folder to delete" : "new folder") + " here");
     }
 
     /** Shows a server's channels over the chat list (snapshot diagnostics). */

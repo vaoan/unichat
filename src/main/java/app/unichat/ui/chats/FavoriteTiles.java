@@ -16,8 +16,8 @@ import javafx.scene.layout.VBox;
 import org.jspecify.annotations.Nullable;
 
 import java.util.List;
+import java.util.function.BiFunction;
 import java.util.function.Consumer;
-import java.util.function.Function;
 
 /**
  * The favorites' tiles as the core drew them ({@link ChatList.Tile}), in a {@link FavoritesRow}: built again only when
@@ -27,12 +27,15 @@ import java.util.function.Function;
 final class FavoriteTiles {
     private final MediaSource svc;
     private final Consumer<ChatList.Tile> open;
-    private final Function<String, @Nullable ContextMenu> menu;
+    private final BiFunction<String, Runnable, @Nullable ContextMenu> menu;
     /** What the tiles were built from. */
     private List<ChatList.Tile> built = List.of();
 
-    /** {@code open}: a tile chosen; {@code menu}: a chat's menu by its id. */
-    FavoriteTiles(MediaSource svc, Consumer<ChatList.Tile> open, Function<String, @Nullable ContextMenu> menu) {
+    /**
+     * {@code open}: a tile chosen; {@code menu}: a row's menu by its id (the core's, a chat's or a folder's), and where
+     * the focus goes back when a question it asks closes (the tile).
+     */
+    FavoriteTiles(MediaSource svc, Consumer<ChatList.Tile> open, BiFunction<String, Runnable, @Nullable ContextMenu> menu) {
         this.svc = svc;
         this.open = open;
         this.menu = menu;
@@ -98,8 +101,8 @@ final class FavoriteTiles {
         tile.setOnKeyPressed(e -> {
             if (e.getCode() == KeyCode.ENTER || e.getCode() == KeyCode.SPACE) open.accept(t);
         });
-        if (!folder) tile.setOnContextMenuRequested(e -> {
-            ContextMenu m = menu.apply(t.rowId());
+        tile.setOnContextMenuRequested(e -> {
+            ContextMenu m = menu.apply(t.rowId(), tile::requestFocus);
             if (m != null) m.show(owner, e.getScreenX(), e.getScreenY());
         });
         return tile;

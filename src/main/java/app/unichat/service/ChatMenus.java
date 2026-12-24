@@ -1,6 +1,6 @@
 package app.unichat.service;
 
-import app.unichat.api.ChatList.ChatListView;
+import app.unichat.api.ChatList;
 import app.unichat.api.ChatList.Header;
 import app.unichat.api.ChatList.Kind;
 import app.unichat.api.ChatList.Row;
@@ -27,13 +27,11 @@ import java.util.concurrent.CompletableFuture;
 
 /**
  * The menus of one window's list, for every window alike: a chat's or a server's, a folder's, and the list's own
- * ({@link #HEADER}: mark a server's channels read, a new folder among the folders), with the questions their items ask.
+ * ({@link ChatList#HEADER}: mark a server's channels read, a new folder among the folders), with the questions their items ask.
  * What an item does is worked out again when it's chosen, from the chat as it is then: an item no longer offered is
  * refused, never done from what the window drew.
  */
 final class ChatMenus {
-    /** The row id of the list's own menu: the header over a server's channels, or the folders' names. */
-    static final String HEADER = "header";
     /** A name longer than this is cut in a menu, which doesn't shorten its items by itself. */
     static final int NAME_MAX = 40;
     private static final String REMIND = "remind:";
@@ -52,9 +50,9 @@ final class ChatMenus {
 
     /** Row {@code rowId}'s menu as it is now; none for a row that has none (a server to add, a channel to join, one gone). */
     List<MenuItem> menu(String rowId) {
-        if (HEADER.equals(rowId)) return header();
-        if (rowId.startsWith(ChatRows.FOLDER_PREFIX)) {
-            Folder f = folder(rowId.substring(ChatRows.FOLDER_PREFIX.length()));
+        if (ChatList.HEADER.equals(rowId)) return header();
+        if (rowId.startsWith(ChatList.FOLDER_PREFIX)) {
+            Folder f = folder(rowId.substring(ChatList.FOLDER_PREFIX.length()));
             return f == null ? List.of() : folderMenu(f);
         }
         Chat c = svc().chat(rowId);
@@ -68,7 +66,7 @@ final class ChatMenus {
      * for a blank name.
      */
     CompletableFuture<Void> act(String rowId, String itemId, String text) {
-        MenuItem item = find(menu(rowId), itemId);
+        MenuItem item = MenuItem.find(menu(rowId), itemId);
         if (item == null || !item.enabled() || !item.items().isEmpty()) {
             return CompletableFuture.failedFuture(new IllegalStateException(I18n.t("menu.gone")));
         }
@@ -76,9 +74,9 @@ final class ChatMenus {
         if (ask != null && ask.field() != null && text.isBlank()) {
             return CompletableFuture.failedFuture(new IllegalArgumentException(I18n.t("folders.dialog.nameNeeded")));
         }
-        if (HEADER.equals(rowId)) return header(itemId, text);
-        if (rowId.startsWith(ChatRows.FOLDER_PREFIX)) {
-            Folder f = folder(rowId.substring(ChatRows.FOLDER_PREFIX.length()));
+        if (ChatList.HEADER.equals(rowId)) return header(itemId, text);
+        if (rowId.startsWith(ChatList.FOLDER_PREFIX)) {
+            Folder f = folder(rowId.substring(ChatList.FOLDER_PREFIX.length()));
             return f == null ? gone() : folder(f, itemId, text);
         }
         Chat c = svc().chat(rowId);
@@ -87,15 +85,6 @@ final class ChatMenus {
 
     private static CompletableFuture<Void> gone() {
         return CompletableFuture.failedFuture(new IllegalStateException(I18n.t("menu.gone")));
-    }
-
-    private static @Nullable MenuItem find(List<MenuItem> items, String id) {
-        for (MenuItem i : items) {
-            if (i.id().equals(id)) return i;
-            MenuItem inside = find(i.items(), id);
-            if (inside != null) return inside;
-        }
-        return null;
     }
 
     // ---- what's offered
@@ -154,7 +143,7 @@ final class ChatMenus {
             items.add(new MenuItem((in ? OUT_OF_FOLDER : IN_FOLDER) + f.id(), shortName(f.name()), true, in ? Check.ON : Check.OFF,
                     false, false, null, List.of()));
         }
-        items.add(newFolder(!items.isEmpty()));
+        items.add(newFolder("chatMenu.newFolder", !items.isEmpty()));
         out.add(new MenuItem("folders", I18n.t("chatMenu.folders"), true, Check.NONE, false, false, null, List.copyOf(items)));
         Folder open = openFolder();
         if (open != null && open.chatKeys().contains(c.prefKey())) out.add(plain("removeFromFolder", I18n.t("folders.removeFromThis"), false));
@@ -179,10 +168,10 @@ final class ChatMenus {
 
     /** The list's own: over a server's channels its header's, among the folders' names a new folder. */
     private List<MenuItem> header() {
-        ChatListView v = views.list(window).view();
-        Header h = v.header();
-        if (h != null) return h.actions();
-        return views.states().of(window).place().view() == View.FOLDERS ? List.of(newFolder(false)) : List.of();
+        Place p = views.states().of(window).place();
+        if (p.spaceId() == null && p.folderId() == null) return p.view() == View.FOLDERS ? List.of(newFolder("folders.new", false)) : List.of();
+        Header h = views.list(window).view().header(); // a header's actions follow its rows (a server's channels unread): only then is the list built
+        return h == null ? List.of() : h.actions();
     }
 
     /** A server's header: its channels read at once, offered while one is unread. */
@@ -191,8 +180,9 @@ final class ChatMenus {
         return List.of(new MenuItem("markAllRead", I18n.t("spaceChannels.markAllRead"), unread, Check.NONE, false, false, null, List.of()));
     }
 
-    private static MenuItem newFolder(boolean separated) {
-        return new MenuItem("newFolder", I18n.t("chatMenu.newFolder"), true, Check.NONE, false, separated,
+    /** A new folder, named as where it's offered ({@code label}'s key): in a chat's folders, or over the folders' names. */
+    private static MenuItem newFolder(String label, boolean separated) {
+        return new MenuItem("newFolder", I18n.t(label), true, Check.NONE, false, separated,
                 nameAsk("", I18n.t("folders.dialog.create")), List.of());
     }
 

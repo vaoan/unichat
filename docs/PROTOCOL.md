@@ -103,6 +103,17 @@ says when to ask again: at most every 250 ms for the chats, accounts and connect
 place moved. A row's photo is the core's file through `chat_media` (a handle; a browser loads it from
 `/file/<handle>?window=…&token=…`).
 
+A row's menu is the core's too: `chatList_menu(rowId)` gives a chat's or a server's (by its id), a folder's
+(`folder:<id>`) or the list's own (`header`: a server's channels all read, a new folder among the folders) as items in
+order, each with its id, label, whether it's enabled, its tick (`NONE`, `ON`, `OFF`), whether it's dangerous, a line
+before it, the question it asks first (`ask`: the question, a field's prompt or null for a yes or no, the first text,
+the answers' words, whether yes destroys something) and its own items (a submenu). The window draws them and gives the
+choice back with `chatList_act(rowId, itemId, text)`, `text` being the answer to the question ("" for none). The core
+works the menu out again first: an item it no longer offers (the chat changed meanwhile) or offers disabled fails with
+the words to show, and so does a blank name; nothing is done from what the window drew. Item ids are the core's and say
+what the item does now (`favorite` or `unfavorite`, `folder:<id>` or `unfolder:<id>`); a window reads none of them,
+except to give a key of its own to the item it names (F2 `rename`, Delete `delete`).
+
 ## Signing in
 
 `welcome` and `texts` are served always. Signed in, the core serves the session's roles (`chat`, `session`, …) and

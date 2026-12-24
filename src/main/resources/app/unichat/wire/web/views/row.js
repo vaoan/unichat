@@ -43,12 +43,14 @@ export class Picture extends Component {
   }
 }
 
-export function Row({ row, onOpen }) {
+// One row and its "⋯": both open the row's menu as the core offers it (a right click, the menu key, the button).
+export function Row({ t, row, onOpen, onMenu }) {
   const m = row.marks;
-  return html`<li key=${row.id}>
-    <button type="button" class=${cls('row', row.kind.toLowerCase(), row.unread && 'unread', row.current && 'current')}
+  const named = 'row:' + row.id;
+  return html`<li key=${row.id} class="row-item">
+    <button type="button" id=${named} class=${cls('row', row.kind.toLowerCase(), row.unread && 'unread', row.current && 'current')}
       data-id=${row.id} data-kind=${row.kind} aria-label=${row.a11y} aria-current=${row.current ? 'true' : null}
-      onClick=${() => onOpen(row)}>
+      onClick=${() => onOpen(row)} onContextMenu=${e => { e.preventDefault(); onMenu(row.id, e.currentTarget, e.clientX, e.clientY); }}>
       <${Picture} picture=${row.picture}/>
       <span class="text">
         <span class="top">
@@ -65,5 +67,7 @@ export function Row({ row, onOpen }) {
         </span>
       </span>
     </button>
+    <button type="button" class="row-menu" aria-label=${t['web.rowMenu']} aria-describedby=${named} title=${t['web.rowMenu']}
+      aria-haspopup="menu" onClick=${e => { const r = e.currentTarget.getBoundingClientRect(); onMenu(row.id, e.currentTarget, r.left, r.bottom); }}>⋯</button>
   </li>`;
 }

@@ -1,9 +1,7 @@
 package app.unichat.ui.chats;
 
 import app.unichat.api.ChatList;
-import app.unichat.model.Chat;
-import app.unichat.service.ChatFolders;
-import app.unichat.service.Folder;
+import app.unichat.api.MenuItem;
 import app.unichat.support.I18n;
 import app.unichat.ui.FxCoalescer;
 import app.unichat.ui.Icons;
@@ -18,8 +16,6 @@ import javafx.scene.control.ContextMenu;
 import javafx.scene.control.Label;
 import javafx.scene.control.ListCell;
 import javafx.scene.control.ListView;
-import javafx.scene.control.Menu;
-import javafx.scene.control.SeparatorMenuItem;
 import javafx.scene.input.KeyCode;
 import javafx.scene.input.KeyEvent;
 import javafx.scene.layout.HBox;
@@ -37,10 +33,7 @@ import java.util.function.Supplier;
  * and, on clicking one, the list is replaced by its chats (not an accordion).
  */
 final class FolderView extends VBox {
-    /** List ids of folders' rows. */
-    static final String PREFIX = "folder:";
-
-    private final ChatFolders folders;
+    private final RowMenus menus;
     private final Consumer<ChatList.Row> open;
     private final Consumer<@Nullable String> openFolder;
     private final ObservableList<ChatList.Row> names = FXCollections.observableArrayList();
@@ -54,7 +47,6 @@ final class FolderView extends VBox {
     private final Button create;
     private final VBox namesView;
     private final VBox insideView;
-    private final FolderDialogs dialogs;
     private @Nullable Runnable onLeave;
     /** The folder whose chats are showing, or null for the names. */
     private @Nullable String openId;
@@ -67,19 +59,17 @@ final class FolderView extends VBox {
      * {@code open}: a chat or server row clicked; {@code openFolder}: the person opened a folder, or went back to the
      * names with null (told to the core, which keeps it).
      */
-    FolderView(ChatFolders folders, FolderDialogs dialogs, Supplier<ListCell<ChatList.Row>> cells, Consumer<ChatList.Row> open,
+    FolderView(RowMenus menus, Supplier<ListCell<ChatList.Row>> cells, Consumer<ChatList.Row> open,
                Consumer<@Nullable String> openFolder, Function<ChatList.Row, @Nullable ContextMenu> rowMenu) {
-        this.folders = folders;
-        this.dialogs = dialogs;
+        this.menus = menus;
         this.open = open;
         this.openFolder = openFolder;
         getStyleClass().add("folder-view");
 
-        create = new Button(I18n.t("folders.new"));
+        create = new Button();
         create.setGraphic(Icons.icon(Icons.PLUS, 16));
         create.getStyleClass().addAll("secondary-button", "folder-new");
         create.setMaxWidth(Double.MAX_VALUE);
-        create.setOnAction(e -> dialogs.create(this::focus));
         configureNames(cells, rowMenu);
         namesView = new VBox(8, create, nameList);
         namesView.getStyleClass().add("folder-names");
@@ -126,12 +116,11 @@ final class FolderView extends VBox {
         nameList.setPlaceholder(none);
         nameList.setOnKeyPressed(e -> {
             ChatList.Row r = nameList.getSelectionModel().getSelectedItem();
-            Folder f = r == null ? null : folder(r);
-            if (r == null || f == null) return;
+            if (r == null) return;
             switch (e.getCode()) {
                 case ENTER, RIGHT -> open.accept(r);
-                case F2 -> dialogs.rename(f, this::focus);
-                case DELETE, BACK_SPACE -> dialogs.delete(f, this::focus);
+                case F2 -> menus.chooseById(r.id(), "rename", this::focus);
+                case DELETE, BACK_SPACE -> menus.chooseById(r.id(), "delete", this::focus);
                 default -> { return; }
             }
             e.consume();
@@ -167,13 +156,6 @@ final class FolderView extends VBox {
         setVgrow(chatList, Priority.ALWAYS);
     }
 
-    /** The folder a row names, or null (one deleted meanwhile, or another kind of row). */
-    @Nullable Folder folder(ChatList.Row r) {
-        if (r.kind() != ChatList.Kind.FOLDER) return null;
-        String id = r.id().substring(PREFIX.length());
-        return folders.folders().stream().filter(f -> f.id().equals(id)).findFirst().orElse(null);
-    }
-
     /** Back to the names: told to the core, which draws them (on the folder you came from). */
     void showNames() {
         openFolder.accept(null);
@@ -193,7 +175,7 @@ final class FolderView extends VBox {
             if (inside == null || header == null) {
                 ChatList.Row selected = nameList.getSelectionModel().getSelectedItem();
                 ListRows.show(names, rows, ChatList.Row::id);
-                selectIn(nameList, was != null ? PREFIX + was : selected == null ? null : selected.id());
+                selectIn(nameList, was != null ? ChatList.FOLDER_PREFIX + was : selected == null ? null : selected.id());
                 none.setText(empty);
                 // Focus on a button doesn't read the list's placeholder, so the button says it.
                 create.setAccessibleHelp(rows.isEmpty() ? empty : null);
@@ -270,29 +252,19 @@ final class FolderView extends VBox {
 
     void reveal(int row) { ListRows.scrollTo(chatList, row); }
 
-    /** Inside a folder, a chat's menu can also take it out, right after the Carpetas submenu. */
-    void offerRemoval(ContextMenu menu, Chat c) {
-        Folder current = folders.folders().stream().filter(f -> f.id().equals(openId)).findFirst().orElse(null);
-        if (current == null || !current.chatKeys().contains(c.prefKey())) return;
-        int at = 0;
-        for (int i = 0; i < menu.getItems().size(); i++) if (menu.getItems().get(i) instanceof Menu) at = i + 1;
-        menu.getItems().add(at, ChatMenus.item(I18n.t("folders.removeFromThis"), () -> folders.setInFolder(current.id(), c, false)));
-    }
-
     private void showCurrent() {
         boolean inside = openId != null;
         Nodes.show(namesView, !inside);
         Nodes.show(insideView, inside);
     }
 
-    /** A folder's menu: rename, favorite, delete. */
-    ContextMenu folderMenu(Folder f) {
-        ContextMenu menu = new ContextMenu();
-        menu.getItems().addAll(
-                ChatMenus.item(I18n.t("folders.rename"), () -> dialogs.rename(f, this::focus)),
-                ChatMenus.item(I18n.t(f.favorite() ? "folders.unfavorite" : "folders.favorite"), () -> folders.setFolderFavorite(f.id(), !f.favorite())),
-                new SeparatorMenuItem(),
-                ChatMenus.danger(ChatMenus.item(I18n.t("folders.delete"), () -> dialogs.delete(f, this::focus))));
-        return menu;
+    /** The folders' own actions (a new folder), as the core offers them over the names; none hides the button. */
+    void drawActions(List<MenuItem> actions) {
+        Nodes.show(create, !actions.isEmpty());
+        if (actions.isEmpty()) return;
+        MenuItem make = actions.getFirst();
+        create.setText(make.label());
+        create.setDisable(!make.enabled());
+        create.setOnAction(e -> menus.choose(ChatList.HEADER, make, this::focus));
     }
 }

@@ -1,7 +1,7 @@
 package app.unichat.ui.chats;
 
 import app.unichat.api.ChatList;
-import app.unichat.service.ChatService;
+import app.unichat.api.MenuItem;
 import app.unichat.support.I18n;
 import app.unichat.ui.Icons;
 import app.unichat.ui.ListRows;
@@ -28,21 +28,22 @@ import java.util.function.Supplier;
 
 /** A server's channels as the core drew them, which slide over the chat list like a Telegram forum's topics. */
 final class SpaceChannelsView extends VBox {
-    private final ChatService svc;
+    private final RowMenus menus;
     private final Consumer<ChatList.Row> open;
     private final ObservableList<ChatList.Row> items = FXCollections.observableArrayList();
     private final ListView<ChatList.Row> list = new ListView<>(items);
     private final Label title = new Label();
     private final Label empty = new Label();
-    private final Button markRead = Icons.iconButton(Icons.CHECK_DOUBLE, I18n.t("spaceChannels.markAllRead"), this::markRead);
+    /** The header's action (its channels all read), as the core offers it. */
+    private final Button markRead = Icons.iconButton(Icons.CHECK_DOUBLE, I18n.t("spaceChannels.markAllRead"), null);
     private final Button back;
     /** The server showing, or null. */
     private @Nullable String openId;
     private boolean updating;
 
-    SpaceChannelsView(ChatService svc, Supplier<ListCell<ChatList.Row>> cells, Consumer<ChatList.Row> open,
+    SpaceChannelsView(RowMenus menus, Supplier<ListCell<ChatList.Row>> cells, Consumer<ChatList.Row> open,
                       Function<ChatList.Row, @Nullable ContextMenu> rowMenu, Runnable onBack) {
-        this.svc = svc;
+        this.menus = menus;
         this.open = open;
         back = Icons.iconButton(Icons.CHEVRON_LEFT, I18n.t("spaceChannels.back"), onBack);
         title.getStyleClass().add("space-title");
@@ -108,7 +109,7 @@ final class SpaceChannelsView extends VBox {
         } finally {
             updating = false;
         }
-        markRead.setDisable(items.stream().noneMatch(r -> r.kind() == ChatList.Kind.CHAT && r.unread()));
+        drawAction(header == null ? List.of() : header.actions());
         Nodes.show(this, openId != null);
     }
 
@@ -145,9 +146,17 @@ final class SpaceChannelsView extends VBox {
         }
     }
 
-    /** Clears the unread state of every channel of the open server. */
-    private void markRead() {
-        for (ChatList.Row r : List.copyOf(items)) if (r.kind() == ChatList.Kind.CHAT && r.unread()) svc.markRead(r.id());
-        list.requestFocus();
+    /** The header's action from the core (the server's channels all read): its words, whether it's offered, told back. */
+    private void drawAction(List<MenuItem> actions) {
+        Nodes.show(markRead, !actions.isEmpty());
+        if (actions.isEmpty()) return;
+        MenuItem action = actions.getFirst();
+        markRead.setAccessibleText(action.label());
+        markRead.getTooltip().setText(action.label());
+        markRead.setDisable(!action.enabled());
+        markRead.setOnAction(e -> {
+            menus.choose(ChatList.HEADER, action, list::requestFocus);
+            list.requestFocus();
+        });
     }
 }

@@ -1,6 +1,7 @@
 package app.unichat.ui.chats;
 
 import app.unichat.service.ChatFilter;
+import app.unichat.support.I18n;
 import app.unichat.ui.FxWait;
 import app.unichat.ui.MainView;
 import app.unichat.ui.Theme;
@@ -275,30 +276,16 @@ class FoldersUiTest {
             item.fire();
         });
         String key = Present.of(svc.chat(FAMILIA)).prefKey();
-        assertTrue(folder(work).chatKeys().contains(key));
+        eventually("the core put it in", () -> folder(work).chatKeys().contains(key));
 
         FxWait.onFx(() -> {
             CheckMenuItem item = check(menu, "Casa");
             item.setSelected(false);
             item.fire();
         });
-        assertFalse(folder(home).chatKeys().contains(key));
+        eventually("and took it out", () -> !folder(home).chatKeys().contains(key));
 
-        assertNotNull(fx(() -> foldersMenu(pane.menuFor(Present.of(svc.chat(SERVER))))), "a server can be in a folder");
-
-        Chat bot = new Chat("!bot:demo");
-        bot.setBridgeBot(true);
-        bot.setPrefKey("bot");
-        assertNull(fx(() -> foldersMenu(chatMenu(bot))), "not for bridge bots");
-        Chat personal = new Chat("!me:demo");
-        personal.setSpace(true);
-        personal.setPersonalSpace(true);
-        personal.setPrefKey("me");
-        assertNull(fx(() -> foldersMenu(pane.menuFor(personal))), "not for the personal space");
-        Chat invited = new Chat("!invited:demo");
-        invited.setInvite(true);
-        invited.setPrefKey("matrix:!invited:demo");
-        assertNull(fx(() -> foldersMenu(chatMenu(invited))), "not for invitations");
+        assertNotNull(fx(() -> foldersMenu(chatMenu(Present.of(svc.chat(SERVER))))), "a server can be in a folder");
     }
 
     @Test
@@ -321,14 +308,14 @@ class FoldersUiTest {
     void insideAFolderTheMenuCanTakeTheChatOut() throws Exception {
         String work = svc.createFolder("Trabajo");
         svc.setInFolder(work, Present.of(svc.chat(FAMILIA)), true);
-        assertNull(fx(() -> itemNamed(pane.menuFor(Present.of(svc.chat(FAMILIA))), "Quitar de esta carpeta")), "outside a folder");
+        assertNull(fx(() -> itemNamed(chatMenu(Present.of(svc.chat(FAMILIA))), "Quitar de esta carpeta")), "outside a folder");
 
         fire(railButton("Carpetas"));
         clickCell(".folder-list", "Trabajo");
         FxWait.onFx(() -> {
-            Present.of(itemNamed(pane.menuFor(Present.of(svc.chat(FAMILIA))), "Quitar de esta carpeta")).fire();
+            Present.of(itemNamed(chatMenu(Present.of(svc.chat(FAMILIA))), "Quitar de esta carpeta")).fire();
         });
-        assertTrue(folder(work).chatKeys().isEmpty());
+        eventually("the core took it out", () -> folder(work).chatKeys().isEmpty());
         eventually("it leaves the list", () -> folderChats().getItems().isEmpty());
         assertNotNull(svc.chat(FAMILIA));
     }
@@ -338,14 +325,16 @@ class FoldersUiTest {
         fire(railButton("Carpetas"));
         fire(fx(() -> buttons("Nueva carpeta").get(0)));
         Button save = fx(() -> buttons("Crear").get(0));
-        assertTrue(fx(save::isDisabled), "a folder needs a name");
+        fire(save);
+        eventually("a blank name is refused, saying why", () -> buttons("Crear").size() == 1 && scene.getRoot().lookupAll(".login-error").stream()
+                .anyMatch(n -> n instanceof Label l && l.isVisible() && l.getText().equals(I18n.t("folders.dialog.nameNeeded"))));
+        assertTrue(svc.folders().isEmpty(), "nothing made");
         FxWait.onFx(() -> {
             nameField().setText("  Amigos  ");
         });
-        assertFalse(fx(save::isDisabled));
         fire(save);
-        assertEquals("Amigos", svc.folders().get(0).name());
-        assertFalse(fx(() -> scene.getRoot().lookup(".overlay").isVisible()), "the dialog closes");
+        eventually("made", () -> !svc.folders().isEmpty() && "Amigos".equals(svc.folders().get(0).name()));
+        eventually("the dialog closes", () -> !scene.getRoot().lookup(".overlay").isVisible());
         eventually("the name shows", () -> texts0(".folder-list").stream().anyMatch(t -> t.startsWith("Amigos")));
     }
 
@@ -358,7 +347,8 @@ class FoldersUiTest {
             nameField().setText("Amigos");
         });
         fire(fx(() -> buttons("Crear").get(0)));
-        assertEquals(List.of(Present.of(svc.chat(FAMILIA)).prefKey()), svc.folders().get(0).chatKeys());
+        eventually("made with the chat in it", () -> !svc.folders().isEmpty()
+                && List.of(Present.of(svc.chat(FAMILIA)).prefKey()).equals(svc.folders().get(0).chatKeys()));
     }
 
     @Test
@@ -375,7 +365,8 @@ class FoldersUiTest {
             nameField().setText("Oficina");
         });
         fire(fx(() -> buttons("Guardar").get(0)));
-        assertEquals("Oficina", svc.folders().get(0).name());
+        eventually("renamed", () -> "Oficina".equals(svc.folders().get(0).name()));
+        eventually("the dialog closes", () -> !scene.getRoot().lookup(".overlay").isVisible());
 
         FxWait.onFx(() -> {
             folderList().getSelectionModel().select(0);
@@ -391,7 +382,7 @@ class FoldersUiTest {
         });
         key(fx(this::folderList), KeyCode.DELETE);
         fire(fx(() -> buttons("Eliminar").get(0)));
-        assertTrue(svc.folders().isEmpty());
+        eventually("deleted", () -> svc.folders().isEmpty());
         assertNotNull(svc.chat(FAMILIA), "the chats aren't deleted");
     }
 
@@ -617,7 +608,7 @@ class FoldersUiTest {
     }
 
     private ContextMenu chatMenu(Chat c) {
-        return pane.menuFor(c);
+        return Present.of(pane.menuFor(c.id()));
     }
 
     private static @Nullable Menu foldersMenu(ContextMenu menu) {
