@@ -20,24 +20,34 @@ public final class JavaWindowOpener implements WindowOpener {
     private final Predicate<String> listening;
     private final BooleanSupplier windowRuns;
     private final Supplier<@Nullable BooleanSupplier> start;
+    private final Runnable forward;
     /** Whether the window's program last started is still alive (on its way, or there); null before any. */
     private @Nullable BooleanSupplier starting;
 
     /**
      * {@code listening}: whether a window's events are open (it is there); {@code windowRuns}: whether a Java window's
      * program holds its folder (there, or on its way, whoever started it); {@code start}: starts a window's program and
-     * gives whether it is still alive ({@code process::isAlive}), null when it couldn't start.
+     * gives whether it is still alive ({@code process::isAlive}), null when it couldn't start; {@code forward}: the
+     * computer lets the window come to the front (macOS: only the active app can hand it the turn, never the core).
      */
     public JavaWindowOpener(WindowStates states, Predicate<String> listening, BooleanSupplier windowRuns,
-                            Supplier<@Nullable BooleanSupplier> start) {
+                            Runnable forward, Supplier<@Nullable BooleanSupplier> start) {
         this.states = states;
         this.listening = listening;
         this.windowRuns = windowRuns;
+        this.forward = forward;
         this.start = start;
     }
 
     @Override
-    public synchronized void open(@Nullable String chatId) {
+    public void open(@Nullable String chatId) {
+        // First, and outside the lock (it writes to the computer's side): the computer hands the window its turn by itself,
+        // so the window's own ask needn't win a race with it.
+        forward.run();
+        openOrBring(chatId);
+    }
+
+    private synchronized void openOrBring(@Nullable String chatId) {
         // A notice's target may name one message in the chat: the chat is the place, the window gets the whole target.
         if (chatId != null) states.of(ID).open(app.unichat.api.NotificationTarget.chat(chatId));
         // A window's program that ended (killed, crashed) lets its folder go at once; its events only end at the next write.

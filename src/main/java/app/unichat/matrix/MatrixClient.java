@@ -73,6 +73,33 @@ final class MatrixClient {
 
     /** Sends a JSON request; {@code path} starts with {@code /_matrix/...}. Throws {@link MatrixException} on non-2xx. */
     JsonNode request(String method, String path, @Nullable Object given, Duration timeout) throws IOException {
+        HttpResponse<byte[]> resp = send(build(method, path, given, timeout), HttpResponse.BodyHandlers.ofByteArray());
+        return parse(resp.statusCode(), resp.body());
+    }
+
+    /** What reads an answer's body as it arrives. */
+    @FunctionalInterface
+    interface BodyReader { void read(InputStream body) throws IOException; }
+
+    /**
+     * A GET as {@link #request}, its answer handed to {@code reader} as it arrives, never whole in memory (a whole
+     * /sync is tens of MB, and a tree of it hundreds). A refusal throws {@link MatrixException} as there.
+     */
+    void stream(String path, Duration timeout, BodyReader reader) throws IOException {
+        HttpResponse<InputStream> resp = send(build("GET", path, null, timeout), HttpResponse.BodyHandlers.ofInputStream());
+        try (InputStream in = resp.body()) {
+            requireOk(resp.statusCode(), in);
+            reader.read(in);
+        } catch (InterruptedIOException e) {
+            throw e;
+        } catch (IOException e) {
+            // An interrupt while the body arrives (waking, stopping) is said as send() says one before it.
+            if (Thread.currentThread().isInterrupted()) throw new InterruptedIOException("interrupted"); // NOPMD: PreserveStackTrace, as send()
+            throw e;
+        }
+    }
+
+    private HttpRequest build(String method, String path, @Nullable Object given, Duration timeout) throws IOException {
         HttpRequest.Builder b = Requests.to(URI.create(baseUrl + path))
                 .timeout(timeout)
                 .header("Accept", "application/json");
@@ -84,8 +111,14 @@ final class MatrixClient {
         } else {
             b.method(method, HttpRequest.BodyPublishers.noBody());
         }
-        HttpResponse<byte[]> resp = send(b.build(), HttpResponse.BodyHandlers.ofByteArray());
-        return parse(resp.statusCode(), resp.body());
+        return b.build();
+    }
+
+    /** A refusal read from a body that streams: thrown as {@link #parse} throws it. */
+    private static void requireOk(int status, InputStream in) throws IOException {
+        if (status / 100 == 2) return;
+        parse(status, in.readAllBytes());
+        throw new MatrixException(status, null, "HTTP " + status);
     }
 
     /** Uploads raw bytes to the media repository; returns the mxc:// content URI. */
@@ -123,10 +156,7 @@ final class MatrixClient {
         if (authenticated && accessToken != null) b.header("Authorization", "Bearer " + accessToken);
         HttpResponse<InputStream> resp = send(b.build(), HttpResponse.BodyHandlers.ofInputStream());
         try (InputStream in = resp.body()) {
-            if (resp.statusCode() / 100 != 2) {
-                parse(resp.statusCode(), in.readAllBytes());
-                throw new MatrixException(resp.statusCode(), null, "HTTP " + resp.statusCode());
-            }
+            requireOk(resp.statusCode(), in);
             Files.createDirectories(PathParts.parent(target));
             Path tmp = target.resolveSibling(target.getFileName() + ".part" + Thread.currentThread().threadId());
             long size = resp.headers().firstValueAsLong("Content-Length").orElse(-1);

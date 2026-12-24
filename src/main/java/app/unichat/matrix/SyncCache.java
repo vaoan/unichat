@@ -4,16 +4,24 @@ import app.unichat.settings.Settings;
 import app.unichat.support.Hashes;
 import app.unichat.support.PathParts;
 import app.unichat.support.SafeFile;
+import com.fasterxml.jackson.core.JsonGenerator;
+import com.fasterxml.jackson.core.JsonParser;
+import com.fasterxml.jackson.core.JsonToken;
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.node.ObjectNode;
 
 import java.io.IOException;
+import java.io.InputStream;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.time.Duration;
+import java.util.HashSet;
 import java.util.Set;
+import java.util.function.BiConsumer;
 
 
-/** The last full /sync on disk, shown instantly on the next start. Bot chats' messages never reach it ({@link #redact}). */
+/** The last full /sync on disk, shown instantly on the next start. Bot chats' messages never reach it ({@link #redact}).
+ * Never whole in memory, written or read: a whole account's sync is tens of MB, a tree of it hundreds. */
 final class SyncCache {
     private final SyncProcessor proc;
     private final String serverName;
@@ -37,41 +45,140 @@ final class SyncCache {
     /** Removes every session's cached sync (called on sign-in: the new session builds its own). */
     static void drop() {
         try (var files = Files.list(Settings.get().cacheDir())) {
-            for (Path f : files.filter(x -> PathParts.name(x).matches("sync-.*\\.json")).toList()) Files.deleteIfExists(f);
+            for (Path f : files.filter(x -> PathParts.name(x).matches("sync-.*\\.json(\\.whole)?(\\.tmp)?")).toList()) Files.deleteIfExists(f);
         } catch (IOException ignored) {
             // No cache dir yet.
         }
     }
 
     /**
-     * A /sync response with bridge-bot room message content blanked, so login credentials (cookies, tokens, QR
-     * data) sent in those DMs never reach the on-disk cache. Input is not mutated, and it isn't copied whole either
-     * (a full sync of thousands of rooms is hundreds of MB as a tree; a deep copy ran the heap out at startup): only
-     * the path down to each bot room is new, everything else is shared.
+     * Shows the snapshot: replayed into the model a room at a time ({@link SyncFile}; a tree of the whole file ran the
+     * core out of memory, 2026-12-22, 85 MB of JSON), then {@code shown} has its token and what changed. False when
+     * there's none to go on from. A download left by a run cut short goes first: it holds bot chats' messages.
      */
-    static JsonNode redact(JsonNode fullSync, Set<String> botRoomIds) {
-        if (!(fullSync instanceof ObjectNode root) || !(fullSync.path("rooms") instanceof ObjectNode rooms)) return fullSync;
-        ObjectNode outRooms = null;
-        for (String section : new String[]{"join", "invite", "leave"}) {
-            if (!(rooms.path(section) instanceof ObjectNode sec)) continue;
-            ObjectNode outSec = null;
-            for (String id : botRoomIds) {
-                if (!(sec.get(id) instanceof ObjectNode room)) continue;
-                if (outSec == null) outSec = sec.objectNode().setAll(sec);
-                ObjectNode copy = room.deepCopy();
-                blank(copy.path("timeline").path("events"));
-                blank(copy.path("state").path("events"));
-                blank(copy.path("invite_state").path("events"));
-                outSec.set(id, copy);
+    boolean replay(BiConsumer<String, SyncProcessor.Result> shown) {
+        dropDownload();
+        Path f = file();
+        if (!Files.exists(f)) return false;
+        try (SyncFile snapshot = SyncFile.open(f)) {
+            String token = snapshot.nextBatch();
+            if (token == null) return false;
+            SyncProcessor.Result r;
+            synchronized (proc) {
+                r = proc.replay(snapshot);
             }
-            if (outSec == null) continue;
-            if (outRooms == null) outRooms = rooms.objectNode().setAll(rooms);
-            outRooms.set(section, outSec);
+            shown.accept(token, r);
+            return true;
+        } catch (Exception e) {
+            System.err.println("Ignoring unreadable sync cache: " + e);
+            return false;
         }
-        if (outRooms == null) return fullSync;
-        ObjectNode out = root.objectNode().setAll(root);
-        out.set("rooms", outRooms);
-        return out;
+    }
+
+    /** Replaces the snapshot with a fresh whole sync as it arrives: never a tree nor bytes of it whole. */
+    void refresh(MatrixClient client, String path) throws IOException {
+        client.stream(path, Duration.ofMinutes(5), this::save);
+    }
+
+    /** Where a whole /sync is downloaded before it's taken in ({@link #download}): this session's, and never left behind. */
+    Path download() { return file().resolveSibling(PathParts.name(file()) + ".whole"); }
+
+    /**
+     * Downloads a whole /sync to disk as it arrives, never whole in memory: the next step reads it a room at a time
+     * ({@link SyncFile}), then {@link #keepDownload} makes it the snapshot. It holds bot chats' messages as they came, so it's
+     * the owner's only, deleted once taken in, and a leftover of a run cut short goes at the next start ({@link #dropDownload}).
+     */
+    SyncFile download(MatrixClient client, String path, Duration timeout) throws IOException {
+        Path whole = download();
+        client.stream(path, timeout, in -> SafeFile.at(whole).ownerOnly().copy(in));
+        return SyncFile.download(whole);
+    }
+
+    /** A whole /sync downloaded and taken in becomes the snapshot, with what the model now knows of bot chats. */
+    void keepDownload() {
+        try (InputStream in = Files.newInputStream(download())) {
+            save(in);
+        } catch (IOException e) {
+            System.err.println("Could not save sync cache: " + e);
+        }
+    }
+
+    /** The download and its half (a run killed while it arrived): both hold bot chats' messages as they came. */
+    void dropDownload() {
+        try {
+            Files.deleteIfExists(SafeFile.at(download()).part());
+            Files.deleteIfExists(download());
+        } catch (IOException e) {
+            System.err.println("Could not delete a sync download: " + e);
+        }
+    }
+
+    /**
+     * A whole /sync becomes the snapshot as it streams, bot chats blanked ({@link #redact}), never a tree nor bytes of
+     * it whole. Written beside it and moved into place: a sync cut off mid-way keeps the snapshot there was.
+     */
+    void save(InputStream body) throws IOException {
+        Set<String> botRoomIds = new HashSet<>();
+        synchronized (proc) {
+            for (MatrixRoom r : proc.rooms()) if (r.chat.bridgeBot()) botRoomIds.add(r.id);
+        }
+        SafeFile.at(file()).ownerOnly().write(out -> {
+            try (JsonParser in = MatrixClient.JSON.createParser(body);
+                 JsonGenerator gen = MatrixClient.JSON.createGenerator(out)) {
+                redact(in, gen, botRoomIds);
+            }
+        });
+    }
+
+    /**
+     * Copies a /sync from {@code in} to {@code out} with bridge-bot rooms' message content blanked, so login credentials
+     * (cookies, tokens, QR data) sent in those DMs never reach the on-disk cache. Streamed: only a bot room is ever a
+     * tree; everything else passes through token by token.
+     */
+    static void redact(JsonParser in, JsonGenerator out, Set<String> botRoomIds) throws IOException {
+        if (in.nextToken() != JsonToken.START_OBJECT) {
+            if (in.currentToken() != null) out.copyCurrentStructure(in);
+            return;
+        }
+        out.writeStartObject();
+        while (in.nextToken() == JsonToken.FIELD_NAME) {
+            String name = in.currentName();
+            out.writeFieldName(name);
+            if (in.nextToken() == JsonToken.START_OBJECT && "rooms".equals(name)) rooms(in, out, botRoomIds);
+            else out.copyCurrentStructure(in);
+        }
+        out.writeEndObject();
+    }
+
+    /** Inside {@code rooms}: the bot rooms of each section blanked, the rest copied. */
+    private static void rooms(JsonParser in, JsonGenerator out, Set<String> botRoomIds) throws IOException {
+        out.writeStartObject();
+        while (in.nextToken() == JsonToken.FIELD_NAME) {
+            String section = in.currentName();
+            out.writeFieldName(section);
+            if (in.nextToken() != JsonToken.START_OBJECT || !SECTIONS.contains(section)) {
+                out.copyCurrentStructure(in);
+                continue;
+            }
+            out.writeStartObject();
+            while (in.nextToken() == JsonToken.FIELD_NAME) {
+                String id = in.currentName();
+                out.writeFieldName(id);
+                if (in.nextToken() == JsonToken.START_OBJECT && botRoomIds.contains(id)) out.writeTree(blanked(in.readValueAsTree()));
+                else out.copyCurrentStructure(in);
+            }
+            out.writeEndObject();
+        }
+        out.writeEndObject();
+    }
+
+    private static final Set<String> SECTIONS = Set.of("join", "invite", "leave");
+
+    private static JsonNode blanked(JsonNode room) {
+        blank(room.path("timeline").path("events"));
+        blank(room.path("state").path("events"));
+        blank(room.path("invite_state").path("events"));
+        return room;
     }
 
     /** Blanks message-type events (no state_key); state events keep their content so the room still resolves. */
@@ -81,20 +188,6 @@ final class SyncCache {
             if (!(ev instanceof ObjectNode o)) continue;
             if (o.has("state_key")) continue;
             o.set("content", MatrixClient.JSON.createObjectNode());
-        }
-    }
-
-    void save(JsonNode fullSync) {
-        try {
-            Path f = file();
-            Files.createDirectories(PathParts.parent(f));
-            Set<String> botRoomIds = new java.util.HashSet<>();
-            synchronized (proc) {
-                for (MatrixRoom r : proc.rooms()) if (r.chat.bridgeBot()) botRoomIds.add(r.id);
-            }
-            SafeFile.replace(f, MatrixClient.JSON.writeValueAsBytes(redact(fullSync, botRoomIds)), true);
-        } catch (Exception e) {
-            System.err.println("Could not save sync cache: " + e);
         }
     }
 }

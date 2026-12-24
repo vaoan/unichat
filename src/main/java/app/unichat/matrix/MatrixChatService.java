@@ -36,7 +36,6 @@ import java.util.Map;
 import java.util.Set;
 import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.ConcurrentHashMap;
-import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 import java.util.concurrent.ScheduledExecutorService;
 import java.util.concurrent.TimeUnit;
@@ -73,7 +72,6 @@ public final class MatrixChatService implements ChatService, BridgeAccess, Folde
     private final Runnable onWake = this::wake;
 
     private final MatrixCore core;
-    private final ExecutorService io;
     private final SyncCache cache;
     private final MediaDownloader media;
     private final MessageSender sender;
@@ -107,11 +105,10 @@ public final class MatrixChatService implements ChatService, BridgeAccess, Folde
         this.proc = new SyncProcessor(userId);
         proc.setPreferences(prefs);
         this.core = new MatrixCore(client, proc, userId, serverName, accessToken);
-        this.io = core.io;
         this.folders = new FolderActions(prefs, () -> core.fire(Listener::chatsChanged));
         // The key distinguishes this sign-in's cache from earlier sessions of the same user.
         this.cache = new SyncCache(proc, serverName, userId, Hashes.sha256(accessToken).substring(0, 8));
-        this.media = new MediaDownloader(client, io);
+        this.media = new MediaDownloader(client, core.io);
         this.sender = new MessageSender(core, media);
         var bots = new BotChat(core, sender);
         this.discord = new DiscordServers(core, bots, this::accounts);
@@ -127,7 +124,7 @@ public final class MatrixChatService implements ChatService, BridgeAccess, Folde
         this.profiles = new Profiles(core);
         this.invites = new Invites(core);
         this.fetched = new FetchedMessages(core);
-        this.olderChats = OlderChatLoader.of(bridges, this::roomIdsOf, chatActions::markReadHere, this::newestOf, io);
+        this.olderChats = OlderChatLoader.of(bridges, this::roomIdsOf, chatActions::markReadHere, this::newestOf, core.io);
     }
 
     // ---------------------------------------------------------------- folders
@@ -149,9 +146,10 @@ public final class MatrixChatService implements ChatService, BridgeAccess, Folde
         syncThread.setDaemon(true);
         syncThread.start();
         WakeWatch.onWake(onWake);
-        io.execute(profiles::loadMine);
-        io.execute(bridges::checkBridges);
+        core.io.execute(profiles::loadMine);
+        core.io.execute(bridges::checkBridges);
         var _ = timer.scheduleWithFixedDelay(chatActions::checkReminders, 10, 10, TimeUnit.SECONDS);
+        var _ = timer.scheduleWithFixedDelay(chatActions::endUnsaidTyping, 10, 10, TimeUnit.SECONDS);
         bridges.watchLiveStates();
         sender.again().follow(bridges.liveStates(), id -> {
             Chat c = core.chat(id);
@@ -184,46 +182,34 @@ public final class MatrixChatService implements ChatService, BridgeAccess, Folde
                 System.err.println("Matrix logout failed: " + e);
             }
             Settings.get().clearSession();
+            cache.dropDownload();
             try {
                 Files.deleteIfExists(cache.file());
             } catch (IOException ignored) {
                 // best effort
             }
             setState(ConnectionState.LOGGED_OUT);
-        }, io);
+        }, core.io);
     }
 
     // ---------------------------------------------------------------- sync loop
 
     /** Shows the cached snapshot right away; the network sync then only fetches what changed since. */
     private boolean loadSyncCache() {
-        Path f = cache.file();
-        if (!Files.exists(f)) return false;
-        try {
-            JsonNode resp = MatrixClient.JSON.readTree(f.toFile());
-            String token = resp.path("next_batch").asText(null);
-            if (token == null) return false;
-            SyncProcessor.Result r;
-            synchronized (proc) {
-                r = proc.replay(resp);
-            }
+        return cache.replay((token, r) -> {
             nextBatch = token;
             dispatch(r, false);
-            return true;
-        } catch (Exception e) {
-            System.err.println("Ignoring unreadable sync cache: " + e);
-            return false;
-        }
+        });
     }
 
     /** Replaces the snapshot with a fresh full sync, in the background, so catch-ups stay small. */
     private void refreshSyncCache() {
-        io.execute(() -> {
+        core.io.execute(() -> {
             try {
                 Thread.sleep(30_000);
                 if (!core.running) return;
                 String path = CLIENT + "/sync?filter=" + enc(SyncFilter.BASE) + "&timeout=0";
-                cache.save(client.request("GET", path, null, Duration.ofMinutes(5)));
+                cache.refresh(client, path);
             } catch (Exception e) {
                 System.err.println("Sync cache refresh failed: " + e);
             }
@@ -285,7 +271,7 @@ public final class MatrixChatService implements ChatService, BridgeAccess, Folde
                     longPolling = timeout > 0; // before the filter is read: a change from here on drops this poll
                 }
                 String filterParam = syncFilter.forRequest(initial);
-                JsonNode resp;
+                SyncParts resp;
                 try {
                     resp = poll(filterParam, timeout, since, catchUp);
                 } catch (MatrixException e) {
@@ -296,11 +282,14 @@ public final class MatrixChatService implements ChatService, BridgeAccess, Folde
                 } finally {
                     dropped = pollEnded();
                 }
-                if (!core.running) return;
-                forgotJustNow = false;
                 // Missed messages during the catch-up don't notify, like the initial sync.
                 boolean live = core.initialSyncDone && !catchUp;
-                SyncProcessor.Result r = take(resp, initial, catchUp, live);
+                SyncProcessor.Result r;
+                try (resp) { // a whole sync's download goes once taken in
+                    if (!core.running) return;
+                    forgotJustNow = false;
+                    r = take(resp, initial, catchUp, live);
+                }
                 boolean firstRound = !core.initialSyncDone;
                 catchUp = false;
                 quick = false;
@@ -327,11 +316,15 @@ public final class MatrixChatService implements ChatService, BridgeAccess, Folde
         }
     }
 
-    /** One /sync request: the first or a catch-up may take minutes to answer. */
-    private JsonNode poll(String filterParam, int timeout, @Nullable String since, boolean catchUp) throws IOException {
+    /**
+     * One /sync request: the first or a catch-up may take minutes to answer. A whole one (no {@code since}) is the
+     * whole account's, tens of MB: it goes to disk as it arrives and is read a room at a time, never a tree.
+     */
+    private SyncParts poll(String filterParam, int timeout, @Nullable String since, boolean catchUp) throws IOException {
         String path = CLIENT + "/sync?filter=" + enc(filterParam) + "&timeout=" + timeout
                 + (since == null ? "" : "&since=" + enc(since));
-        return client.request("GET", path, null, Duration.ofSeconds(since == null || catchUp ? 180 : 75));
+        if (since == null) return cache.download(client, path, Duration.ofMinutes(3));
+        return SyncParts.of(client.request("GET", path, null, Duration.ofSeconds(catchUp ? 180 : 75)));
     }
 
     /** How long this round's request may wait for news: 0 to come back at once. */
@@ -384,14 +377,14 @@ public final class MatrixChatService implements ChatService, BridgeAccess, Folde
     }
 
     /** A sync's answer taken in: the model, the quiet rules, the next token and the cache. */
-    private SyncProcessor.Result take(JsonNode resp, boolean initial, boolean catchUp, boolean live) {
+    private SyncProcessor.Result take(SyncParts resp, boolean initial, boolean catchUp, boolean live) {
         SyncProcessor.Result r;
         synchronized (proc) {
             r = proc.process(resp, live);
         }
         applySpaceRules();
-        nextBatch = resp.path("next_batch").asText(null);
-        if (initial) cache.save(resp);
+        nextBatch = resp.nextBatch();
+        if (initial) cache.keepDownload(); // bot chats blanked with what the model now knows of them
         else if (catchUp) refreshSyncCache();
         return r;
     }
@@ -488,6 +481,7 @@ public final class MatrixChatService implements ChatService, BridgeAccess, Folde
         if (r.chatsChanged || !r.messagesChanged.isEmpty()) olderChats.arrivals().roomsChanged();
         // Read elsewhere (the phone, another client): nothing up to there is news any more.
         r.readByMe.forEach(notifyGate::seen);
+        chatActions.typingHeard(r.typingHeard);
         if (!notify) {
             // Initial sync or catch-up: everything there is counts as seen, so it can't be announced later.
             synchronized (proc) {
@@ -580,7 +574,7 @@ public final class MatrixChatService implements ChatService, BridgeAccess, Folde
         CompletableFuture<Boolean> f = new CompletableFuture<>();
         CompletableFuture<Boolean> prev = historyInFlight.putIfAbsent(chatId, f);
         if (prev != null) return prev;
-        io.execute(() -> {
+        core.io.execute(() -> {
             try {
                 String from;
                 synchronized (proc) {

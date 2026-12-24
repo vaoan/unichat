@@ -71,24 +71,30 @@ public final class WireServer implements AutoCloseable {
      * What a window may cost the core: a call's size in bytes, how many callbacks and handed-out roles it keeps, how
      * long a call's future is waited for, how many events wait for a window that reads slowly before it is dropped, and
      * how often a quiet window is pinged (a window gone is only noticed by writing to it), how many file handles it
-     * keeps and how long one lives after its last use, and the most an upload may weigh.
+     * keeps and how long one lives after its last use, the most an upload may weigh, and how many answers are built at
+     * once (each a tree and its bytes: a chat list is megabytes, and however many calls arrive, the rest wait their turn).
      */
     public record Limits(int bodyBytes, int kept, Duration patience, int queued, Duration ping, int files, Duration fileLife,
-                         long uploadBytes) {
+                         long uploadBytes, int answering) {
         /**
          * A megabyte, a thousand, an hour (a sign-in waits on the person's phone), 256, fifteen seconds, 4096, an hour,
-         * 2 GiB (more than any network takes).
+         * 2 GiB (more than any network takes), two.
          */
         public static final Limits DEFAULT = new Limits(1 << 20, 1000, Duration.ofHours(1), 256, Duration.ofSeconds(15));
 
-        /** With the default files' limits. */
+        /** With the default files' limits and answers two at a time. */
         public Limits(int bodyBytes, int kept, Duration patience, int queued, Duration ping) {
-            this(bodyBytes, kept, patience, queued, ping, 4096, Duration.ofHours(1), 2L << 30);
+            this(bodyBytes, kept, patience, queued, ping, 4096, Duration.ofHours(1), 2L << 30, 2);
         }
 
         /** These, with uploads up to {@code bytes}. */
         public Limits withUploadBytes(long bytes) {
-            return new Limits(bodyBytes, kept, patience, queued, ping, files, fileLife, bytes);
+            return new Limits(bodyBytes, kept, patience, queued, ping, files, fileLife, bytes, answering);
+        }
+
+        /** These, with {@code at} answers built at once. */
+        public Limits withAnswering(int at) {
+            return new Limits(bodyBytes, kept, patience, queued, ping, files, fileLife, uploadBytes, at);
         }
     }
 
@@ -138,6 +144,8 @@ public final class WireServer implements AutoCloseable {
     static final Duration AGAIN = Duration.ofHours(12);
     private final AtomicLong refs = new AtomicLong();
     private final Limits limits;
+    /** The answers being built ({@link Limits#answering}). */
+    private final Turns answering;
     private final FileHandles files;
     private final Uploads uploads;
 
@@ -147,6 +155,7 @@ public final class WireServer implements AutoCloseable {
         this.roles.putAll(roles);
         this.served.putAll(roles);
         this.limits = limits;
+        this.answering = new Turns(limits.answering());
         this.files = new FileHandles(limits.files(), limits.fileLife(), java.time.Clock.systemUTC());
         this.uploads = new Uploads(uploads);
     }
@@ -216,6 +225,9 @@ public final class WireServer implements AutoCloseable {
     /** How many of a window's callbacks the core may call now. */
     int callbacksHeld() { return callbacks.size(); }
 
+    /** How many calls wait for their turn to have their answer built. */
+    int waitingToAnswer() { return answering.waiting(); }
+
     /** How many roles it handed out (each object once). */
     long rolesHandedOut() { return refs.get(); }
 
@@ -234,18 +246,35 @@ public final class WireServer implements AutoCloseable {
             WireJson.@Nullable FileNames names = "paths".equals(x.getRequestHeaders().getFirst(FILES)) && owner(x) ? null : names(window);
             byte[] read = body(x);
             if (read == null) return;
-            ObjectNode answer = JSON.createObjectNode();
+            byte[] body = answer(read, window, names);
+            x.getResponseHeaders().set("Content-Type", "application/json; charset=utf-8");
+            SlicedWrites.send(x, 200, body);
+        }
+    }
+
+    /**
+     * The call made and its answer's bytes. Calls run as they come (one may wait an hour for a sign-in), but what an
+     * answer costs while it's built (its tree, checked, then its bytes: a chat list is megabytes) is paid
+     * {@link Limits#answering} at a time. The turn ends before the bytes are written, so a window that reads slowly keeps
+     * no other waiting: each connection then holds its own answer's bytes until they're written.
+     */
+    private byte[] answer(byte[] read, String window, WireJson.@Nullable FileNames names) throws IOException {
+        ObjectNode answer = JSON.createObjectNode();
+        Value v;
+        try {
+            v = call(JSON.readTree(read), window, names);
+        } catch (Exception e) {
+            failed(answer, e);
+            return JSON.writeValueAsBytes(answer);
+        }
+        return answering.take(() -> {
             try {
-                JsonNode call = JSON.readTree(read);
-                answered(answer, call(call, window, names), names);
-            } catch (Exception e) {
+                answered(answer, v, names);
+            } catch (IOException | RuntimeException e) {
                 failed(answer, e);
             }
-            byte[] body = JSON.writeValueAsBytes(answer);
-            x.getResponseHeaders().set("Content-Type", "application/json; charset=utf-8");
-            x.sendResponseHeaders(200, body.length);
-            x.getResponseBody().write(body);
-        }
+            return JSON.writeValueAsBytes(answer);
+        });
     }
 
     /** The call's bytes, or null after refusing one bigger than {@link Limits#bodyBytes} (413), before reading it. */
@@ -277,8 +306,7 @@ public final class WireServer implements AutoCloseable {
             byte[] answer = JSON.writeValueAsBytes(JSON.createObjectNode().put("token", pageToken).put("again", oneTimeCode(AGAIN)));
             x.getResponseHeaders().set("Content-Type", "application/json; charset=utf-8");
             x.getResponseHeaders().set("Cache-Control", "no-store");
-            x.sendResponseHeaders(200, answer.length);
-            x.getResponseBody().write(answer);
+            SlicedWrites.send(x, 200, answer);
         }
     }
 
@@ -447,7 +475,7 @@ public final class WireServer implements AutoCloseable {
             for (Listener old : before) end(old);
             gone(window);
         }
-        try (x; OutputStream out = x.getResponseBody()) {
+        try (x; OutputStream out = x.getResponseBody()) { // chunked, in the JDK's own pieces: lesson-ok: http-answer-whole
             out.write(": ready\n\n".getBytes(StandardCharsets.UTF_8));
             out.flush();
             // A window gone is only noticed by writing to it: a quiet one is pinged.
@@ -586,8 +614,7 @@ public final class WireServer implements AutoCloseable {
                 + (v == null ? "none" : String.valueOf(v.major())) + "; the core speaks " + Contract.CURRENT.major());
         byte[] body = JSON.writeValueAsBytes(answer);
         x.getResponseHeaders().set("Content-Type", "application/json; charset=utf-8");
-        x.sendResponseHeaders(426, body.length);
-        x.getResponseBody().write(body);
+        SlicedWrites.send(x, 426, body);
         return false;
     }
 
@@ -654,8 +681,7 @@ public final class WireServer implements AutoCloseable {
             }
             byte[] body = JSON.writeValueAsBytes(answer);
             x.getResponseHeaders().set("Content-Type", "application/json; charset=utf-8");
-            x.sendResponseHeaders(200, body.length);
-            x.getResponseBody().write(body);
+            SlicedWrites.send(x, 200, body);
         }
     }
 
@@ -665,8 +691,7 @@ public final class WireServer implements AutoCloseable {
             if (!allowed(x, false) || !"GET".equals(x.getRequestMethod())) return;
             byte[] body = JSON.writeValueAsBytes(Contract.of(served));
             x.getResponseHeaders().set("Content-Type", "application/json; charset=utf-8");
-            x.sendResponseHeaders(200, body.length);
-            x.getResponseBody().write(body);
+            SlicedWrites.send(x, 200, body);
         }
     }
 

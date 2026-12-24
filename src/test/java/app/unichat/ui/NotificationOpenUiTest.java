@@ -145,7 +145,7 @@ class NotificationOpenUiTest {
 
     /**
      * A notification's click opens its chat ready to answer: the cursor in that chat's message box, wherever it was
-     * before. (On macOS the window must also become the active app's: see UnichatBar.swift's yieldActivation.)
+     * before. (On macOS the window must also become the active app: see UnichatBar.swift's bringUnichatForward.)
      */
     @Test
     void theNotificationsChatOpensWithTheCursorInItsBox() throws Exception {

@@ -25,7 +25,9 @@ class LessonsTest {
     /** A line each lesson must catch, and the file it would be in. A new lesson comes with one. */
     private static final Map<String, String[]> CAUGHT = Map.ofEntries(
             Map.entry("connect-timeout-keeps-body", new String[] {"src/main/java/app/unichat/matrix/X.java", "        HttpClient.newBuilder().connectTimeout(Duration.ofSeconds(15)).build();"}), // lesson-ok: connect-timeout-keeps-body
+            Map.entry("whole-sync-tree", new String[] {"src/main/java/app/unichat/matrix/SyncCache.java", "        JsonNode sync = MatrixClient.JSON.readTree(file().toFile());"}), // lesson-ok: whole-sync-tree
             Map.entry("httpclient-close-waits", new String[] {"src/main/java/app/unichat/wire/X.java", "        http.close();"}),
+            Map.entry("http-answer-whole", new String[] {"src/main/java/app/unichat/wire/X.java", "        x.getResponseBody().write(body);"}),
             Map.entry("plain-http-request", new String[] {"src/main/java/app/unichat/server/X.java", "        http.send(HttpRequest.newBuilder(uri).build(), handler);"}),
             Map.entry("process-destroy-closes-output",new String[] {"src/main/java/app/unichat/server/X.java", "        p.destroy();"}),
             Map.entry("copy-then-read-live-size", new String[] {"src/test/java/X.java", "        List.copyOf(server.log).subList(from, server.log.size());"}), // lesson-ok: copy-then-read-live-size
@@ -49,7 +51,8 @@ class LessonsTest {
             Map.entry("script-spanish", new String[] {"native/x.sh", "  echo \"Descargando $asset $tag...\""}),
             Map.entry("ffmpeg-raw-input", new String[] {"src/main/java/X.java", "        List.of(ffmpeg, \"-i\", picture.toString(), out)"}),
             Map.entry("bounded-map", new String[] {"src/main/java/X.java", "        @Override protected boolean removeEldestEntry(Map.Entry<K, V> e) {"}),
-            Map.entry("atomic-move",new String[] {"src/main/java/X.java", "        Files.move(tmp, file, REPLACE_EXISTING, ATOMIC_MOVE);"}));
+            Map.entry("atomic-move",new String[] {"src/main/java/X.java", "        Files.move(tmp, file, REPLACE_EXISTING, ATOMIC_MOVE);"}),
+            Map.entry("helper-activates-the-core", new String[] {"native/X.swift", "    guard let url = unichat.bundleURL, url.pathExtension == \"app\" else {"}));
 
     @Test
     void theRepositoryKeepsEveryLesson() throws IOException {

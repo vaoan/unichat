@@ -94,7 +94,7 @@ final class Loopback {
         byte[] b = body.getBytes(StandardCharsets.UTF_8);
         x.getResponseHeaders().set("Content-Type", type);
         x.sendResponseHeaders(code, b.length);
-        try (var out = x.getResponseBody()) {
+        try (var out = x.getResponseBody()) { // a page of a few KB: lesson-ok: http-answer-whole
             out.write(b);
         }
     }

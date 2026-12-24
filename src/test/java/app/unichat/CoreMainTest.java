@@ -57,6 +57,18 @@ class CoreMainTest {
         }
     }
 
+    /** The core opening its window asks the computer's side to bring it to the front (macOS: the menu-bar helper). */
+    @Test
+    void theCoreOpeningItsWindowAsksTheComputerToBringIt() throws Exception {
+        java.util.concurrent.atomic.AtomicInteger forward = new java.util.concurrent.atomic.AtomicInteger();
+        CoreMain.Side side = new CoreMain.Side(app.unichat.api.SystemNotices.NONE, s -> new Session.Shown() { }, () -> { },
+                forward::incrementAndGet);
+        try (CoreMain.Running core = new CoreMain.Running(null, side, () -> () -> true)) {
+            core.opener().open(null);
+            assertEquals(1, forward.get());
+        }
+    }
+
     /** "Salir" in a window ends the whole Unichat: the window asks the core, and the core's quit runs. */
     @Test
     void aWindowAsksTheCoreToQuit() throws Exception {

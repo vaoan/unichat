@@ -63,6 +63,12 @@ When the core lets go of a callback:
 
 A callback that answers (a `Supplier`) is refused: pass what it would give.
 
+A change heard (`chatsChanged`, `messagesChanged`) is asked about one call at a time: while an answer is on its way,
+later changes ask once more when it comes, never once each. A sync changes the list dozens of times a second and the
+whole list is megabytes for a big account; answers asked for at once can also come back in any order, and only the last
+one asked is the newest (the web window's `latest`, `client.js`). The core builds a few answers at a time
+(`Limits.answering`) and makes the rest wait their turn.
+
 ## A window's state
 
 The core keeps each window's place (`window` role: the list shown, the search, the chat open, the side panel's tab,

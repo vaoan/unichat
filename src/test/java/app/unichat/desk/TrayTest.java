@@ -197,16 +197,11 @@ class TrayTest {
      * core's tray hears it and tells the menu-bar helper (a script standing in for it records what it's told).
      */
     @org.junit.jupiter.api.condition.DisabledOnOs(org.junit.jupiter.api.condition.OS.WINDOWS)
-    @SuppressWarnings("NullAway") // headless: no AWT menu can be made, and this helper is never asked for one
     @Test
     void theGlobalShortcutFollowsItsSettingInTheCore() throws Exception {
         Path told = dir.resolve("told.txt");
-        // Records the first line it's told, then says the key was pressed, so the test knows it was heard.
-        Path helper = java.nio.file.Files.writeString(dir.resolve("helper"),
-                "#!/bin/sh\nread a; echo \"$a\" > '" + told + "'\necho hotkey\ncat >/dev/null\n");
-        assertTrue(helper.toFile().setExecutable(true));
         CountDownLatch heard = new CountDownLatch(1);
-        NativeBar bar = app.unichat.Present.of(NativeBar.start(helper, null, () -> { }, id -> { }, heard::countDown));
+        NativeBar bar = FakeHelper.recording(dir, told, "hotkey", heard::countDown);
         Tray n = tray();
         try {
             n.useBar(bar);
@@ -217,6 +212,81 @@ class TrayTest {
             n.dispose();
             bar.close();
         }
+    }
+
+    /**
+     * What the helper read first, with {@code early} run before {@code n} has it and {@code late} once it has: a line
+     * is sent after both ({@code hotkey 1}), so without an ask that one is the first and the test fails at once.
+     */
+    private String firstLine(Tray n, Runnable early, Runnable late) throws java.io.IOException, InterruptedException {
+        Path told = dir.resolve("told.txt");
+        CountDownLatch read = new CountDownLatch(1);
+        NativeBar bar = FakeHelper.recording(dir, told, "hotkey", read::countDown);
+        try {
+            early.run();
+            n.useBar(bar); // what was asked before the helper was there is asked of it now
+            late.run();
+            bar.setGlobalShortcut(true);
+            read.await();
+            return java.nio.file.Files.readString(told).strip();
+        } finally {
+            n.dispose();
+            bar.close();
+        }
+    }
+
+    /**
+     * The core brings its window (a program of its own): the menu-bar helper is asked to hand the window the turn, since
+     * the core, which has no window, can't (macOS 14 lets only the active app hand it over).
+     */
+    @org.junit.jupiter.api.condition.DisabledOnOs(org.junit.jupiter.api.condition.OS.WINDOWS)
+    @Test
+    void theCoreBringingItsWindowAsksTheHelperForTheWindowsElsewhere() throws Exception {
+        Tray n = tray();
+        assertEquals("front\t0", firstLine(n, () -> { }, n::bringWindowForward));
+    }
+
+    /**
+     * The core opening its window as it starts (a restart), before the helper is there: the ask is kept and made once it
+     * is, else that window stayed behind the app in use.
+     */
+    @org.junit.jupiter.api.condition.DisabledOnOs(org.junit.jupiter.api.condition.OS.WINDOWS)
+    @Test
+    void aBringAskedBeforeTheHelperIsThereIsAskedOnceItIs() throws Exception {
+        Tray n = tray();
+        assertEquals("front\t0", firstLine(n, n::bringWindowForward, () -> { }));
+    }
+
+    /** One program: the tray's click brings the window here, and the helper is asked to bring this very program. */
+    @org.junit.jupiter.api.condition.DisabledOnOs(org.junit.jupiter.api.condition.OS.WINDOWS)
+    @Test
+    void inOneProgramTheTraysClickAsksTheHelperForThisProgram() throws Exception {
+        List<String> brought = new CopyOnWriteArrayList<>();
+        Tray n = Tray.withTheWindowHere(brought::add, () -> { });
+        assertEquals("front\t1", firstLine(n, () -> { }, () -> {
+            n.openLast(); // the icon's click before any notice
+            n.show(new Notice(Notice.Kind.MESSAGE, "!a", "Laura", "hola"));
+            n.openLast(); // and after one
+        }));
+        assertEquals(List.of("", "!a"), brought, "the window here comes, at the notice's chat once there is one");
+    }
+
+    /** One program, Unichat opened again: the window here comes and this program is brought to the front, as from the tray. */
+    @org.junit.jupiter.api.condition.DisabledOnOs(org.junit.jupiter.api.condition.OS.WINDOWS)
+    @Test
+    void inOneProgramOpenedAgainAsksTheHelperForThisProgram() throws Exception {
+        List<String> brought = new CopyOnWriteArrayList<>();
+        Tray n = Tray.withTheWindowHere(brought::add, () -> { });
+        assertEquals("front\t1", firstLine(n, () -> { }, () -> n.bringHere("")));
+        assertEquals(List.of(""), brought);
+    }
+
+    /** A core's tray has no window here: bringing one here asks the helper nothing (the core's opener brings its windows). */
+    @org.junit.jupiter.api.condition.DisabledOnOs(org.junit.jupiter.api.condition.OS.WINDOWS)
+    @Test
+    void aCoresTrayBringsNoWindowHere() throws Exception {
+        Tray n = tray();
+        assertEquals("hotkey\t1", firstLine(n, () -> { }, () -> n.bringHere("!a")));
     }
 
     @Test
