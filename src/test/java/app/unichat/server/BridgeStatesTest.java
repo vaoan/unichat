@@ -64,6 +64,28 @@ class BridgeStatesTest {
         assertTrue(heard[0] > 0);
     }
 
+    /** mautrix-discord v0.7.7's startup retries (user.go startupTryConnect): CONNECTING, then the failure, six times. */
+    private static final String REFUSED = "{\"state_event\":\"TRANSIENT_DISCONNECT\",\"remote_id\":\"9\",\"error\":\"dc-unknown-websocket-error\","
+            + "\"message\":\"HTTP 403 Forbidden, {\\\"message\\\": \\\"internal network error\\\", \\\"code\\\": 40333}\"}";
+
+    @Test
+    void anAccountsTroubleStandsThroughItsAttemptsAndARestartUntilItConnects() throws Exception {
+        report("discord", REFUSED, 1_000);
+        report("discord", "{\"state_event\":\"CONNECTING\",\"remote_id\":\"9\"}", 3_000);
+        BridgeStates.State st = s.accounts("discord").get(0);
+        assertEquals("CONNECTING", st.event());
+        assertEquals("dc-unknown-websocket-error", st.error(), "an attempt says nothing new");
+        assertTrue(st.message().contains("40333"), st.message());
+        s.restarting("discord", 50_000);
+        assertTrue(s.accounts("discord").get(0).message().contains("40333"), "a restart doesn't fix it either");
+        report("discord", "{\"state_event\":\"TRANSIENT_DISCONNECT\",\"remote_id\":\"9\",\"error\":\"dc-transient-disconnect\"}", 55_000);
+        assertEquals("dc-transient-disconnect", s.accounts("discord").get(0).error(), "a new error is the bridge's new word");
+        assertEquals("", s.accounts("discord").get(0).message(), "with its own message, none");
+        report("discord", "{\"state_event\":\"CONNECTED\",\"remote_id\":\"9\"}", 60_000);
+        report("discord", "{\"state_event\":\"CONNECTING\",\"remote_id\":\"9\"}", 70_000);
+        assertEquals("", s.accounts("discord").get(0).message(), "connected: the trouble is over");
+    }
+
     @Test
     void thePingAnswerCarriesEveryAccount() throws Exception {
         report("telegram", "{\"state_event\":\"RUNNING\",\"remoteState\":{\"a\":{\"state_event\":\"CONNECTED\",\"remote_id\":\"a\"},"

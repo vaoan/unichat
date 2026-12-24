@@ -20,8 +20,10 @@ public final class BridgeStates {
     /**
      * One account (or the bridge itself, {@code remoteId} empty).
      *
-     * @param event  mautrix state: CONNECTED, CONNECTING, TRANSIENT_DISCONNECT, BAD_CREDENTIALS, LOGGED_OUT…
-     * @param since  when this state began (an update with the same state keeps it)
+     * @param event   mautrix state: CONNECTED, CONNECTING, TRANSIENT_DISCONNECT, BAD_CREDENTIALS, LOGGED_OUT…
+     * @param error   with {@code message}, the bridge's last word on what's wrong: kept through its attempts and a
+     *                restart (which say nothing new) until the account connects
+     * @param since   when this state began (an update with the same state keeps it)
      */
     public record State(String bridge, String remoteId, String remoteName, String event, String error, String message,
                         long since) {
@@ -63,7 +65,14 @@ public final class BridgeStates {
         long since = old != null && old.event().equals(event) ? old.since() : now;
         String name = s.path("remote_name").asText("");
         if (name.isEmpty() && old != null) name = old.remoteName();
-        states.put(key, new State(bridge, remote, name, event, s.path("error").asText(""), s.path("message").asText(""), since));
+        String error = s.path("error").asText("");
+        String message = s.path("message").asText("");
+        // A reconnect attempt (CONNECTING) says nothing new: the trouble before it stands until the account connects.
+        if (error.isEmpty() && message.isEmpty() && old != null && RECOVERABLE.contains(event) && RECOVERABLE.contains(old.event())) {
+            error = old.error();
+            message = old.message();
+        }
+        states.put(key, new State(bridge, remote, name, event, error, message, since));
         if (event.equals("TRANSIENT_DISCONNECT") && (old == null || !old.event().equals(event))) {
             drops.computeIfAbsent(bridge, k -> new ArrayDeque<>()).addLast(now);
         }
@@ -109,12 +118,13 @@ public final class BridgeStates {
 
     /**
      * {@code bridge} is being restarted: its accounts show as connecting (not their last state, which no longer
-     * holds) until it reports again, and its count of disconnections starts over.
+     * holds) until it reports again, with their trouble (a restart doesn't fix it), and its count of disconnections
+     * starts over.
      */
     public void restarting(String bridge, long now) {
         synchronized (this) {
             states.replaceAll((k, s) -> !s.bridge().equals(bridge) ? s : !s.account() ? null
-                    : new State(s.bridge(), s.remoteId(), s.remoteName(), "CONNECTING", "", "", now));
+                    : new State(s.bridge(), s.remoteId(), s.remoteName(), "CONNECTING", s.error(), s.message(), now));
             states.values().removeIf(java.util.Objects::isNull);
             drops.remove(bridge);
         }

@@ -32,8 +32,7 @@ import static app.unichat.matrix.BridgeProtocol.Login;
 import static app.unichat.matrix.BridgeProtocol.accountId;
 import static app.unichat.matrix.BridgeProtocol.botCommand;
 import static app.unichat.matrix.BridgeProtocol.inferFromBotChat;
-import static app.unichat.matrix.BridgeProtocol.liveDetail;
-import static app.unichat.matrix.BridgeProtocol.liveStatus;
+import static app.unichat.matrix.BridgeProtocol.liveAccount;
 import static app.unichat.matrix.BridgeProtocol.loginCommand;
 import static app.unichat.matrix.BridgeProtocol.loginStatus;
 import static app.unichat.matrix.BridgeProtocol.needsChatResync;
@@ -192,8 +191,7 @@ final class BridgeAccounts {
         List<Account> out = new ArrayList<>();
         for (BridgeStates.State st : reported) {
             String name = st.remoteName().isBlank() ? keptName(n, st.remoteId()) : st.remoteName();
-            AccountStatus status = liveStatus(st.event(), st.since(), now);
-            out.add(new Account(accountId(n, st.remoteId()), n, name.isBlank() ? st.remoteId() : name, status, liveDetail(status)));
+            out.add(liveAccount(n, name.isBlank() ? st.remoteId() : name, st, now));
         }
         return out;
     }
