@@ -37,7 +37,8 @@ import java.util.function.Consumer;
 public final class SignInPane extends StackPane {
     /** The property a choice's node holds its id in. */
     static final String CHOICE = "sign-in-choice";
-    private static final String FIELD = "sign-in-field";
+    /** The key a part's focus is kept by across redraws. */
+    static final String FIELD = "sign-in-field";
     private static final String BACK = "sign-in-back";
     private static final String SUBMIT = "sign-in-submit";
 
@@ -68,6 +69,9 @@ public final class SignInPane extends StackPane {
     private @Nullable PageView keys;
     private @Nullable Node form;
     private @Nullable Button submit;
+    private final app.unichat.ui.FxCoalescer redraw = new app.unichat.ui.FxCoalescer(this::refresh);
+    /** Whether the person opened "More options": a redraw keeps it so. */
+    private boolean moreOpen;
     /** The ask the site was last opened for ({@code Embed.asked}): opened again only for a new one. */
     private int openedAsk;
     private @Nullable Node focusWhenShown;
@@ -95,7 +99,7 @@ public final class SignInPane extends StackPane {
         setAlignment(Pos.TOP_LEFT);
         getChildren().setAll(scroll);
         var _ = Showing.whileShowing(this, () -> {
-            signIns.onChanged(() -> Platform.runLater(this::refresh));
+            signIns.onChanged(redraw::request); // one redraw for changes heard together, counted for the tests' waits
             refresh();
             Platform.runLater(this::focusAsked); // after the window's own first focus
         }, () -> signIns.onChanged(null));
@@ -125,13 +129,15 @@ public final class SignInPane extends StackPane {
         put(LINES, v.lines().isEmpty() ? null : SignInParts.lines(v.lines()));
         put(NOTE, v.note().isEmpty() ? null : Labels.help(v.note()));
         SignIns.Shown s = v.shown();
-        put(SHOWN, s == null ? null : SignInParts.shown(s));
+        // The same thing shown stays: a picture isn't read again, a focused Copy keeps its focus.
+        put(SHOWN, s == null ? null : s.equals(was.shown()) ? body.getChildren().get(SHOWN) : SignInParts.shown(s));
         put(KEYS, keys(v, was));
         boolean sameForm = sameForm(was, v);
         put(FIELDS, fields(v, sameForm));
         put(PROBLEM, v.problem().isEmpty() ? null : problem(v.problem()));
         put(STATUS, v.status().isEmpty() ? null : SignInParts.status(v.status(), v.busy()));
-        put(CHOICES, v.choices().isEmpty() ? null : SignInParts.choices(v.choices(), v.busy(), this::choose));
+        if (v.screen() != was.screen()) moreOpen = false; // another screen's options start closed
+        put(CHOICES, v.choices().isEmpty() ? null : SignInParts.choices(v.choices(), v.busy(), this::choose, moreOpen, open -> moreOpen = open));
         focus(was, v, sameForm, focused);
         openEmbed(v);
     }

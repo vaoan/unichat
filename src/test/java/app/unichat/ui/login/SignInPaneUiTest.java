@@ -37,6 +37,7 @@ import java.util.Map;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
+import static org.junit.jupiter.api.Assertions.assertSame;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 /** The Java window draws the core's sign-in: every screen, choice and text is the core's, and what the person does goes back. */
@@ -159,6 +160,76 @@ class SignInPaneUiTest {
         FxWait.until("the send's failure said", () -> !s.signIns.view().status().isEmpty() && s.signIns.view().embed() != null);
         FxWait.settled();
         assertEquals(1, s.embeds.size(), "another choice pressed: the site isn't opened again");
+    }
+
+    /** A redraw keeps "More options" open, keeps what is shown (read once), and keeps the focus on its Copy button. */
+    @Test
+    void aRedrawKeepsWhatThePersonOpenedAndFocused() throws Exception {
+        BridgeDemo svc = new BridgeDemo();
+        ScriptedBridgeSignIn bridge = new ScriptedBridgeSignIn();
+        bridge.flows = List.of(new BridgeSignIn.Flow("phone", "Phone", "Pair with a code"), new BridgeSignIn.Flow("odd", "Odd", "Another way"));
+        bridge.starts.put("phone", ScriptedBridgeSignIn.step("display_and_wait", "fi.mau.code", List.of(),
+                new BridgeSignIn.Display("code", "ABCD-1234", null, true), null));
+        svc.signIn = bridge;
+        SignInStage s = open(svc, Network.WHATSAPP);
+        s.until(SignIns.Screen.FLOWS);
+        Button more = FxWait.fx(() -> Present.of(s.button(I18n.t("login.pane.moreOptions"))));
+        FxWait.onFx(more::fire);
+        FxWait.onFx(s.pane()::refresh); // drawn again, nothing pressed
+        assertTrue(FxWait.fx(() -> Present.of(s.choice("flow:odd")).getParent().isVisible()), "more options stay open");
+        s.press("flow:phone");
+        s.until(SignIns.Screen.STEP);
+        FxWait.until("the code", () -> FxWait.fx(() -> s.button(I18n.t("common.copy")) != null));
+        Node code = FxWait.fx(() -> Present.of(s.pane().lookup(".login-code")));
+        Button copy = FxWait.fx(() -> Present.of(s.button(I18n.t("common.copy"))));
+        FxWait.onFx(copy::requestFocus);
+        FxWait.onFx(s.pane()::refresh);
+        assertSame(code, FxWait.fx(() -> s.pane().lookup(".login-code")), "what is shown is kept, not made again");
+        assertEquals(copy, FxWait.fx(() -> s.scene().getFocusOwner()), "the focus stays on Copy");
+    }
+
+    /** Changes heard together are drawn once: the core's view is asked for once for the lot, and tests can wait for it. */
+    @Test
+    void changesHeardTogetherAreDrawnOnce() throws Exception {
+        BridgeDemo svc = new BridgeDemo();
+        SignInStage s = open(svc, null);
+        s.until(SignIns.Screen.PICKER);
+        java.util.concurrent.atomic.AtomicInteger asked = new java.util.concurrent.atomic.AtomicInteger();
+        java.util.concurrent.atomic.AtomicReference<Runnable> heard = new java.util.concurrent.atomic.AtomicReference<>();
+        SignIns real = s.signIns;
+        SignIns counting = new SignIns() {
+            @Override public View view() { asked.incrementAndGet(); return real.view(); }
+            @Override public void start(@Nullable Network n) { real.start(n); }
+            @Override public void choose(String choiceId) { real.choose(choiceId); }
+            @Override public void submit(Map<String, String> values) { real.submit(values); }
+            @Override public void useCookieFile(java.nio.file.Path file) { real.useCookieFile(file); }
+            @Override public void captured(Map<String, String> values) { real.captured(values); }
+            @Override public void back() { real.back(); }
+            @Override public void canEmbedSites(boolean yes) { real.canEmbedSites(yes); }
+            @Override public void onChanged(@Nullable Runnable l) { if (l != null) heard.set(l); }
+            @Override public void set(String itemId, String value) { real.set(itemId, value); }
+            @Override public java.util.concurrent.CompletableFuture<String> press(String itemId, String option) { return real.press(itemId, option); }
+        };
+        javafx.stage.Stage[] stage = new javafx.stage.Stage[1];
+        FxWait.onFx(() -> {
+            stage[0] = new javafx.stage.Stage();
+            stage[0].setOpacity(0);
+            stage[0].setScene(new javafx.scene.Scene(new SignInPane(counting, chat -> { }, embed -> { }, () -> { }), 400, 400));
+            stage[0].show();
+        });
+        try {
+            FxWait.until("heard", () -> heard.get() != null);
+            FxWait.settled();
+            asked.set(0);
+            Runnable l = Present.of(heard.get());
+            l.run();
+            l.run();
+            l.run();
+            FxWait.settled();
+            assertEquals(1, asked.get(), "one redraw for three changes");
+        } finally {
+            FxWait.onFx(() -> stage[0].close());
+        }
     }
 
     @Test

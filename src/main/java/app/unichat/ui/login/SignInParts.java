@@ -102,6 +102,7 @@ final class SignInParts {
                 Button copy = new Button(s.copy());
                 copy.getStyleClass().add("secondary-button");
                 copy.setOnAction(e -> Clipboards.copy(s.text()));
+                copy.getProperties().put(SignInPane.FIELD, "copy");
                 row.getChildren().add(copy);
             }
             box.getChildren().add(row);
@@ -127,18 +128,24 @@ final class SignInParts {
      * The choices, those under "More options" behind a toggle; {@code onChoose} hears the one pressed. Busy, none can be
      * pressed.
      */
-    static Node choices(List<SignIns.Choice> choices, boolean busy, Consumer<SignIns.Choice> onChoose) {
+    static Node choices(List<SignIns.Choice> choices, boolean busy, Consumer<SignIns.Choice> onChoose, boolean moreOpen,
+                        Consumer<Boolean> toggled) {
         VBox list = new VBox(8);
         VBox more = new VBox(8);
         for (SignIns.Choice c : choices) (c.more() ? more : list).getChildren().add(choice(c, busy, onChoose));
         if (!more.getChildren().isEmpty()) {
-            Nodes.show(more, false);
-            Button toggle = new Button(I18n.t("login.pane.moreOptions"));
+            Button toggle = new Button();
             toggle.getStyleClass().add("link-button");
-            toggle.setOnAction(e -> {
-                boolean open = !more.isVisible();
+            toggle.getProperties().put(SignInPane.FIELD, "more");
+            Consumer<Boolean> show = open -> {
                 Nodes.show(more, open);
                 toggle.setText(I18n.t(open ? "login.pane.fewerOptions" : "login.pane.moreOptions"));
+            };
+            show.accept(moreOpen);
+            toggle.setOnAction(e -> {
+                boolean open = !more.isVisible();
+                show.accept(open);
+                toggled.accept(open);
             });
             list.getChildren().addAll(toggle, more);
         }
