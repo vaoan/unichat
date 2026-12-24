@@ -52,10 +52,12 @@ class ChatClickUiTest {
 
     @AfterEach
     void close() throws Exception {
-        svc.stop();
         FxWait.onFx(() -> {
+            view.dispose(); // nothing of it hears the core once its link is gone (an upload tried again, a redraw)
             stage.close();
+            stage.getScene().setRoot(new javafx.scene.layout.Pane());
         });
+        svc.stop();
     }
 
     @Test
@@ -94,7 +96,7 @@ class ChatClickUiTest {
         if (unreadOnly) {
             FxWait.onFx(() -> {
                 ChatListPane pane = (ChatListPane) scene.getRoot().lookup(".chat-list-pane");
-                pane.filterProperty().set(pane.filterProperty().get().withUnreadOnly(true));
+                pane.show(app.unichat.api.WindowState.View.UNREAD);
             });
             FxWait.settled();
         }
@@ -103,10 +105,11 @@ class ChatClickUiTest {
             String wanted = unreadOnly ? List.of("!mom:demo", "!family:demo").get(i) : null;
             String clicked = fx(() -> {
                 List<ListCell<?>> cells = scene.getRoot().lookupAll(".chat-list .list-cell").stream()
-                        .<ListCell<?>>map(n -> (ListCell<?>) n).filter(c -> c.getItem() instanceof Chat ch && !ch.space() && plainChat(ch)).toList();
+                        .<ListCell<?>>map(n -> (ListCell<?>) n).filter(c -> c.getItem() instanceof app.unichat.api.ChatList.Row r && r.kind() == app.unichat.api.ChatList.Kind.CHAT
+                                && plainChat(r.id())).toList();
                 ListCell<?> cell = wanted == null ? cells.get(row)
-                        : cells.stream().filter(c -> wanted.equals(((Chat) c.getItem()).id())).findFirst().orElseThrow();
-                String id = ((Chat) cell.getItem()).id(); // the cell may show another chat once this one is read
+                        : cells.stream().filter(c -> wanted.equals(((app.unichat.api.ChatList.Row) c.getItem()).id())).findFirst().orElseThrow();
+                String id = ((app.unichat.api.ChatList.Row) cell.getItem()).id(); // the cell may show another chat once this one is read
                 Event.fireEvent(cell, mouse(MouseEvent.MOUSE_PRESSED));
                 Event.fireEvent(cell, mouse(MouseEvent.MOUSE_RELEASED));
                 Event.fireEvent(cell, mouse(MouseEvent.MOUSE_CLICKED));
@@ -120,9 +123,9 @@ class ChatClickUiTest {
     }
 
     /** A chat that opens on a click (not a server row, whose click shows its channels). */
-    private boolean plainChat(Chat ch) {
-        Chat real = svc.chat(ch.id());
-        return real != null && !real.space() && svc.chats().stream().noneMatch(o -> o.spaceParents().contains(ch.id()));
+    private boolean plainChat(String id) {
+        Chat real = svc.chat(id);
+        return real != null && !real.space() && svc.chats().stream().noneMatch(o -> o.spaceParents().contains(id));
     }
 
     private static MouseEvent mouse(javafx.event.EventType<MouseEvent> type) {

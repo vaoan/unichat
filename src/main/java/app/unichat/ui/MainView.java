@@ -64,6 +64,10 @@ public final class MainView extends StackPane {
     private final Stage stage;
     /** Where this window is, as the core keeps it. */
     private final KeptPlace place;
+    /** This window's chat list in the core. */
+    private final app.unichat.api.ChatList chatList;
+    /** The sheet the core puts over the window, drawn from its place. */
+    private final PlaceSheet sheets;
     private final ChatListPane listPane;
     private final ThreadPane thread;
     private final InfoPane info;
@@ -126,24 +130,21 @@ public final class MainView extends StackPane {
         // A message's notice, a reminder and the unread count are the core's (service/Notices): they go on with no window.
     };
 
-    /**
-     * A window of its own (tests): its place kept nowhere but in memory (none shares or leaves a place), and its bars the
-     * core's under an id no other view has.
-     */
+    /** A window of its own (tests): its roles the core's under an id no other view has, so none shares a place. */
     public MainView(ChatService given, Stage stage, Runnable onLogout, Consumer<String> openLink) {
         this(given, stage, testRoles(given), onLogout, openLink);
     }
 
     private static app.unichat.api.WindowRoles testRoles(ChatService given) {
-        String window = "test-" + java.util.UUID.randomUUID();
-        return new app.unichat.api.WindowRoles(app.unichat.service.WindowStates.inMemory().of(window),
-                app.unichat.service.WindowSide.roles(given, window).bars());
+        app.unichat.service.WindowViews.ofItsOwn(given); // its places in memory, unless the test gave it its own
+        return app.unichat.service.WindowSide.roles(given, "test-" + java.util.UUID.randomUUID());
     }
 
     /** {@code roles}: this window's in the core: its place, where it opens and what it tells as the person moves, and its bars. */
     public MainView(ChatService given, Stage stage, app.unichat.api.WindowRoles roles, Runnable onLogout, Consumer<String> openLink) {
         this.svc = app.unichat.service.WindowSide.of(given); // the core, as this window speaks to it
         this.place = new KeptPlace(roles.place());
+        this.chatList = roles.list();
         this.stage = stage;
         this.audio = new AudioPlayback(this.svc, this::toast);
         this.onLogout = () -> {
@@ -153,9 +154,8 @@ public final class MainView extends StackPane {
         getStyleClass().add("main-root");
 
         folderDialogs = new FolderDialogs(this.svc, this::showOverlay, this::hideOverlay);
-        listPane = new ChatListPane(this.svc, place, this::openChat, folderDialogs);
-        listPane.setOnNewChat(this::showNewChat);
-        barsView = new BarsView(roles.bars(), stage, this::addAccount, openLink, this::showToast);
+        listPane = new ChatListPane(this.svc, place, chatList, this::openChat, folderDialogs);
+        barsView = new BarsView(roles.bars(), stage, openLink, this::showToast);
         listPane.setFooter(barsView.update());
         listPane.setFooter(barsView.alerts());
         listPane.setToast(this::toast);
@@ -186,6 +186,14 @@ public final class MainView extends StackPane {
         offerChatOptions(this.svc);
         olderLauncher = app.unichat.ui.chats.OlderChatsLauncher.of(this.svc, this::showOverlay, this::hideOverlay);
         rail = new Rail(this.svc, listPane, this::showAccounts, this::addAccount, this::gearClicked, olderLauncher);
+        sheets = new PlaceSheet(place, this, new PlaceSheet.Overlays(n -> {
+            NewChatPane pane = new NewChatPane(this.svc, n, this::openChatId, this::hideOverlay, this::toast);
+            showOverlay(pane);
+            Platform.runLater(pane::focus);
+        }, n -> {
+            if (olderLauncher != null) olderLauncher.open(n == null ? listPane.olderChatsNetworks() : List.of(n));
+        }, this::hideOverlay));
+        listPane.setOnDrawn(() -> sheets.follow(listPane.placeProperty().get().sheet()));
         threadArea.setCenter(thread);
         SplitPane split = new SplitPane(listPane, threadArea);
         split.setDividerPositions(0.3);
@@ -260,6 +268,7 @@ public final class MainView extends StackPane {
         resting.dispose();
         olderChats.dispose();
         barsView.dispose();
+        listPane.dispose();
         svc.removeListener(listener);
         keptStop.run();
         place.leave(); // after the thread's: where it was read is told, and the next view reads it
@@ -323,6 +332,7 @@ public final class MainView extends StackPane {
             refreshAll();
         }
         barsView.catchUp();
+        listPane.catchUp();
         if (threadStale) {
             threadStale = false;
             thread.rebuild(false);
@@ -377,9 +387,10 @@ public final class MainView extends StackPane {
     private void openChat(Chat c, boolean keepFilters) {
         if (c == null) return;
         hideOverlay();
-        if (!keepFilters && c.archived() && listPane.filterProperty().get().view() != ChatFilter.View.ARCHIVE && !listPane.filterProperty().get().searching()
+        ChatFilter shown = listPane.filter();
+        if (!keepFilters && c.archived() && shown.view() != ChatFilter.View.ARCHIVE && !shown.searching()
                 && !listPane.foldersOpen()) { // a folder shows its archived chats: the filter it covers stays put
-            listPane.filterProperty().set(listPane.filterProperty().get().withView(ChatFilter.View.ARCHIVE));
+            listPane.show(app.unichat.api.WindowState.View.ARCHIVED);
         }
         resting.chatOpened(c);
         listPane.setSelected(c.id());
@@ -625,17 +636,16 @@ public final class MainView extends StackPane {
     boolean overlayOpen() { return overlay.isVisible(); }
 
     void hideOverlay() {
+        sheets.overlayClosed();
         overlay.setVisible(false);
         overlay.getChildren().clear();
         app.unichat.ui.media.AnimatedImage.cover(getScene(), null);
         if (thread.chat() != null) thread.composer().focus();
     }
 
-    /** Nuevo chat (⌘N / Ctrl+N): any contact of a network, starting with the one the list shows. */
+    /** Nuevo chat (⌘N / Ctrl+N): the core puts its sheet over the window, for the network the list shows. */
     public void showNewChat() {
-        NewChatPane pane = new NewChatPane(svc, listPane.filterProperty().get().network(), this::openChatId, this::hideOverlay, this::toast);
-        showOverlay(pane);
-        Platform.runLater(pane::focus);
+        place.ask(() -> chatList.choose("newChat"));
     }
 
     public void showCommandBar() {
@@ -659,7 +669,10 @@ public final class MainView extends StackPane {
     }
 
     void setView(ChatFilter.View v, boolean unread) {
-        listPane.goTo(listPane.filterProperty().get().withView(v).withUnreadOnly(unread).withQuery(""));
+        place.move(s -> { // one statement: PMD's TooManyMethods counts a setter of more
+            s.show(new ChatFilter(v, null, null, unread, "").listView());
+            s.search("");
+        });
     }
 
     /** Opens Settings → Accounts (list of accounts, add account, login wizard). */
@@ -671,7 +684,7 @@ public final class MainView extends StackPane {
 
     /** Filters the inbox to one network (all its accounts). */
     public void showNetwork(@Nullable Network n) {
-        listPane.goTo(listPane.filterProperty().get().switchTo(n, null));
+        listPane.showNetwork(n, null);
     }
 
     /** Starts the login of one more account on {@code n} and opens its bridge-bot chat. */
@@ -730,8 +743,6 @@ public final class MainView extends StackPane {
             thread.kept().use(a::olderThan, machine -> cloud.computers().stream().filter(x -> x.machine().equals(machine))
                     .map(app.unichat.api.Computer::name).findFirst().orElse(null));
         }
-        listPane.setOnRecover(app.unichat.ui.settings.RecoverPane.offered(svc)
-                ? () -> showAccounts().showRecover() : null); // a lambda: one method more and PMD's TooManyMethods fails the view
     }
 
     /** The settings changed on another computer and came through the cloud: applied now, as Ajustes would. UI thread. */

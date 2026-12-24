@@ -104,7 +104,7 @@ class ListRepaintUiTest {
         // Two chats already on screen, so opening the second doesn't scroll the list (what other tests saved can
         // change its order): the first opened, the second marked unread so opening it changes the list.
         List<String> onScreen = FxWait.fx(() -> scene.getRoot().lookupAll(".chat-list .list-cell").stream()
-                .filter(n -> n instanceof ChatRowCell c && n.isVisible() && c.getItem() != null && !c.getItem().space())
+                .filter(n -> n instanceof ChatRowCell c && n.isVisible() && c.getItem() != null && c.getItem().kind() == app.unichat.api.ChatList.Kind.CHAT)
                 .map(n -> ((ChatRowCell) n).getItem().id()).distinct().limit(2).toList());
         assertEquals(2, onScreen.size(), "two chats on screen: " + onScreen);
         svc.setMarkedUnread(onScreen.get(1), true).get();

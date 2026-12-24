@@ -85,8 +85,12 @@ class WebUsageTest {
         java.util.Set<String> uses = new TreeSet<>();
         List<String> missing = new ArrayList<>();
         for (var c : ui) {
-            for (JavaMethodCall call : c.getMethodCallsFromSelf()) {
-                String owner = call.getTargetOwner().getName();
+            // A method reference (bars::fixAlert) uses the role as a call does.
+            List<com.tngtech.archunit.core.domain.AccessTarget.CodeUnitAccessTarget> targets = new ArrayList<>();
+            for (JavaMethodCall call : c.getMethodCallsFromSelf()) targets.add(call.getTarget());
+            for (var ref : c.getMethodReferencesFromSelf()) targets.add(ref.getTarget());
+            for (var call : targets) {
+                String owner = call.getOwner().getName();
                 for (Map.Entry<Class<?>, String> r : roles.entrySet()) {
                     if (!r.getKey().getName().equals(owner)) continue;
                     String method = call.getName();

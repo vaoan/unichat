@@ -1,20 +1,17 @@
 package app.unichat.ui.chats;
 
-import app.unichat.service.FolderRows;
-import app.unichat.api.Core;
-import app.unichat.support.Formats;
-import app.unichat.ui.FxCoalescer;
-import app.unichat.ui.Icons;
-import app.unichat.ui.ListRows;
-import app.unichat.ui.Nodes;
+import app.unichat.api.ChatList;
 import app.unichat.model.Chat;
 import app.unichat.service.ChatFolders;
 import app.unichat.service.Folder;
 import app.unichat.support.I18n;
+import app.unichat.ui.FxCoalescer;
+import app.unichat.ui.Icons;
+import app.unichat.ui.ListRows;
+import app.unichat.ui.Nodes;
 import javafx.application.Platform;
 import javafx.collections.FXCollections;
 import javafx.collections.ObservableList;
-import javafx.geometry.Insets;
 import javafx.geometry.Pos;
 import javafx.scene.control.Button;
 import javafx.scene.control.ContextMenu;
@@ -25,56 +22,57 @@ import javafx.scene.control.Menu;
 import javafx.scene.control.SeparatorMenuItem;
 import javafx.scene.input.KeyCode;
 import javafx.scene.input.KeyEvent;
-import javafx.scene.input.MouseButton;
 import javafx.scene.layout.HBox;
 import javafx.scene.layout.Priority;
-import javafx.scene.layout.Region;
-import javafx.scene.layout.StackPane;
 import javafx.scene.layout.VBox;
 import org.jspecify.annotations.Nullable;
 
-import java.util.HashMap;
 import java.util.List;
-import java.util.Map;
-import java.util.Objects;
 import java.util.function.Consumer;
+import java.util.function.Function;
 import java.util.function.Supplier;
 
 /**
- * The chat column while in folders, like Discord's servers or Telegram's folders: the list of names and, on clicking
- * one, the list is replaced by its chats (not an accordion).
+ * The chat column while in folders, like Discord's servers or Telegram's folders, as the core drew it: the list of names
+ * and, on clicking one, the list is replaced by its chats (not an accordion).
  */
 final class FolderView extends VBox {
+    /** List ids of folders' rows. */
+    static final String PREFIX = "folder:";
+
     private final ChatFolders folders;
-    private final Consumer<Chat> open;
-    private final ObservableList<Folder> names = FXCollections.observableArrayList();
-    private final ListView<Folder> nameList = new ListView<>(names);
-    private final ObservableList<Chat> chats = FXCollections.observableArrayList();
-    private final ListView<Chat> chatList = new ListView<>(chats);
+    private final Consumer<ChatList.Row> open;
+    private final Consumer<@Nullable String> openFolder;
+    private final ObservableList<ChatList.Row> names = FXCollections.observableArrayList();
+    private final ListView<ChatList.Row> nameList = new ListView<>(names);
+    private final ObservableList<ChatList.Row> chats = FXCollections.observableArrayList();
+    private final ListView<ChatList.Row> chatList = new ListView<>(chats);
     private final Label folderTitle = new Label();
+    private final Label none = new Label();
+    private final Label emptyFolder = new Label();
+    private final Button back;
     private final Button create;
     private final VBox namesView;
     private final VBox insideView;
-    private final Map<String, Long> unread = new HashMap<>();
-    /** Per folder, its chat with the latest activity (null: empty) and how many chats it holds, for its row. */
-    private final Map<String, Chat> latest = new HashMap<>();
-    private final Map<String, Integer> sizes = new HashMap<>();
     private final FolderDialogs dialogs;
     private @Nullable Runnable onLeave;
-    /** Told each time the person opens a folder or goes back to the names (one deleted is the list's redraw to tell). */
-    private Runnable onMoved = () -> { };
     /** The folder whose chats are showing, or null for the names. */
     private @Nullable String openId;
     private @Nullable String selectedChatId;
     private boolean updating;
-    private List<Chat> all = List.of();
     /** The open chat brought into view, later (counted, so tests wait for it). */
     private final FxCoalescer revealOpen = new FxCoalescer(() -> reveal(Math.max(0, chatList.getSelectionModel().getSelectedIndex())));
 
-    FolderView(ChatFolders folders, FolderDialogs dialogs, Supplier<ListCell<Chat>> cells, Consumer<Chat> open) {
+    /**
+     * {@code open}: a chat or server row clicked; {@code openFolder}: the person opened a folder, or went back to the
+     * names with null (told to the core, which keeps it).
+     */
+    FolderView(ChatFolders folders, FolderDialogs dialogs, Supplier<ListCell<ChatList.Row>> cells, Consumer<ChatList.Row> open,
+               Consumer<@Nullable String> openFolder, Function<ChatList.Row, @Nullable ContextMenu> rowMenu) {
         this.folders = folders;
         this.dialogs = dialogs;
         this.open = open;
+        this.openFolder = openFolder;
         getStyleClass().add("folder-view");
 
         create = new Button(I18n.t("folders.new"));
@@ -82,7 +80,7 @@ final class FolderView extends VBox {
         create.getStyleClass().addAll("secondary-button", "folder-new");
         create.setMaxWidth(Double.MAX_VALUE);
         create.setOnAction(e -> dialogs.create(this::focus));
-        configureNames();
+        configureNames(cells, rowMenu);
         namesView = new VBox(8, create, nameList);
         namesView.getStyleClass().add("folder-names");
         // A filter: the list would take Esc for itself. Left stays with the list, inside a folder it means back.
@@ -94,7 +92,7 @@ final class FolderView extends VBox {
             }
         });
 
-        Button back = Icons.iconButton(Icons.CHEVRON_LEFT, I18n.t("folders.back"), this::showNames);
+        back = Icons.iconButton(Icons.CHEVRON_LEFT, I18n.t("folders.back"), this::showNames);
         folderTitle.getStyleClass().addAll("space-title", "folder-title");
         folderTitle.setMinWidth(0);
         folderTitle.setMaxWidth(Double.MAX_VALUE);
@@ -102,7 +100,7 @@ final class FolderView extends VBox {
         HBox header = new HBox(8, back, folderTitle);
         header.setAlignment(Pos.CENTER_LEFT);
         header.getStyleClass().add("space-header");
-        configureChats(cells);
+        configureChats(cells, rowMenu);
         insideView = new VBox(6, header, chatList);
 
         for (VBox v : List.of(namesView, insideView)) setVgrow(v, Priority.ALWAYS);
@@ -110,52 +108,48 @@ final class FolderView extends VBox {
         showCurrent();
     }
 
-
     /** Esc on the names: out of folders. */
     void setOnLeave(Runnable onLeave) { this.onLeave = onLeave; }
-
-    /** {@code l} is told each time the folder open changes: the core keeps which it is. */
-    void setOnMoved(Runnable l) { this.onMoved = l; }
 
     /** The folder whose chats are showing, or null for the names. */
     @Nullable String openId() { return openId; }
 
-    ListView<Chat> chatList() { return chatList; }
+    ListView<ChatList.Row> chatList() { return chatList; }
 
-    private void configureNames() {
+    private void configureNames(Supplier<ListCell<ChatList.Row>> cells, Function<ChatList.Row, @Nullable ContextMenu> rowMenu) {
         nameList.getStyleClass().addAll("chat-list", "folder-list");
         nameList.setAccessibleText(I18n.t("folders.title"));
         nameList.setAccessibleHelp(I18n.t("folders.listHelp"));
-        nameList.setCellFactory(v -> new FolderCell());
-        Label none = new Label(I18n.t("folders.none"));
+        nameList.setCellFactory(v -> cells.get());
         none.getStyleClass().add("empty-label");
         none.setWrapText(true);
         nameList.setPlaceholder(none);
         nameList.setOnKeyPressed(e -> {
-            Folder f = nameList.getSelectionModel().getSelectedItem();
-            if (f == null) return;
+            ChatList.Row r = nameList.getSelectionModel().getSelectedItem();
+            Folder f = r == null ? null : folder(r);
+            if (r == null || f == null) return;
             switch (e.getCode()) {
-                case ENTER, RIGHT -> openFolder(f.id());
+                case ENTER, RIGHT -> open.accept(r);
                 case F2 -> dialogs.rename(f, this::focus);
                 case DELETE, BACK_SPACE -> dialogs.delete(f, this::focus);
                 default -> { return; }
             }
             e.consume();
         });
-        ChatMenus.onMenuKey(nameList, this::folderMenu);
+        ChatMenus.onMenuKey(nameList, rowMenu);
         setVgrow(nameList, Priority.ALWAYS);
     }
 
-    private void configureChats(Supplier<ListCell<Chat>> cells) {
+    private void configureChats(Supplier<ListCell<ChatList.Row>> cells, Function<ChatList.Row, @Nullable ContextMenu> rowMenu) {
         chatList.getStyleClass().addAll("chat-list", "folder-chats");
         chatList.setCellFactory(v -> cells.get());
-        Label none = new Label(I18n.t("folders.empty"));
-        none.getStyleClass().add("empty-label");
-        none.setWrapText(true);
-        chatList.setPlaceholder(none);
+        emptyFolder.getStyleClass().add("empty-label");
+        emptyFolder.setWrapText(true);
+        chatList.setPlaceholder(emptyFolder);
+        ChatMenus.onMenuKey(chatList, rowMenu);
         chatList.setOnKeyPressed(e -> {
-            Chat sel = chatList.getSelectionModel().getSelectedItem();
-            if (e.getCode() == KeyCode.ENTER || (e.getCode() == KeyCode.RIGHT && sel != null && sel.space())) {
+            ChatList.Row sel = chatList.getSelectionModel().getSelectedItem();
+            if (e.getCode() == KeyCode.ENTER || (e.getCode() == KeyCode.RIGHT && sel != null && sel.kind() == ChatList.Kind.SERVER)) {
                 if (sel != null) open.accept(sel);
                 e.consume();
             } else if (e.getCode() == KeyCode.ESCAPE || e.getCode() == KeyCode.LEFT) {
@@ -166,103 +160,73 @@ final class FolderView extends VBox {
         // Arrowing onto a chat opens it; a server waits for Enter or a click, as in the inbox.
         chatList.getSelectionModel().selectedItemProperty().addListener((o, a, c) -> {
             // After the list has finished selecting (see ChatListPane).
-            if (!updating && c != null && chatList.isFocused() && !c.space()) Platform.runLater(() -> {
+            if (!updating && c != null && chatList.isFocused() && c.kind() == ChatList.Kind.CHAT) Platform.runLater(() -> {
                 if (chatList.getSelectionModel().getSelectedItem() == c) open.accept(c);
             });
         });
         setVgrow(chatList, Priority.ALWAYS);
     }
 
-    /** Back to the names, on the folder you came from. */
-    void showNames() {
-        String was = openId;
-        openId = null;
-        refresh(all);
-        selectFolder(was);
-        nameList.scrollTo(Math.max(0, nameList.getSelectionModel().getSelectedIndex()));
-        focus();
-        onMoved.run();
+    /** The folder a row names, or null (one deleted meanwhile, or another kind of row). */
+    @Nullable Folder folder(ChatList.Row r) {
+        if (r.kind() != ChatList.Kind.FOLDER) return null;
+        String id = r.id().substring(PREFIX.length());
+        return folders.folders().stream().filter(f -> f.id().equals(id)).findFirst().orElse(null);
     }
 
-    void openFolder(String id) {
-        openId = id;
-        refresh(all);
-        focus();
-        // After the layout: the list was hidden and empty until now, so it can't yet tell how far a row is.
-        revealOpen.request();
-        onMoved.run();
+    /** Back to the names: told to the core, which draws them (on the folder you came from). */
+    void showNames() {
+        openFolder.accept(null);
+    }
+
+    /**
+     * Shows the folders as the core drew them: the names ({@code header} null) or folder {@code folderId}'s chats, under its
+     * header; {@code empty} when there are none.
+     */
+    void draw(@Nullable String folderId, ChatList.@Nullable Header header, List<ChatList.Row> rows, String empty) {
+        String was = openId;
+        String inside = header == null ? null : folderId;
+        openId = inside;
+        boolean hadFocus = chatList.isFocused();
+        updating = true;
+        try {
+            if (inside == null || header == null) {
+                ChatList.Row selected = nameList.getSelectionModel().getSelectedItem();
+                ListRows.show(names, rows, ChatList.Row::id);
+                selectIn(nameList, was != null ? PREFIX + was : selected == null ? null : selected.id());
+                none.setText(empty);
+                // Focus on a button doesn't read the list's placeholder, so the button says it.
+                create.setAccessibleHelp(rows.isEmpty() ? empty : null);
+            } else {
+                ChatList.Row keep = chatList.getSelectionModel().getSelectedItem();
+                ListRows.show(chats, rows, ChatList.Row::id);
+                selectIn(chatList, keep == null || !inside.equals(was) ? selectedChatId : keep.id());
+                emptyFolder.setText(empty);
+                folderTitle.setText(header.title());
+                back.setAccessibleText(header.back());
+                back.getTooltip().setText(header.back());
+                chatList.setAccessibleText(I18n.t("folders.chatsOf", header.title()));
+            }
+        } finally {
+            updating = false;
+        }
+        showCurrent();
+        if (inside != null && !inside.equals(was)) {
+            // After the layout: the list was hidden and empty until now, so it can't yet tell how far a row is.
+            revealOpen.request();
+        }
+        if (was != null && inside == null && hadFocus) focus();
     }
 
     /** Back from a server: on its row, though a channel of it is what's open. */
     void focusOn(@Nullable String chatId) {
         updating = true;
         try {
-            selectChat(chats.stream().anyMatch(c -> c.id().equals(chatId)) ? chatId : selectedChatId);
+            selectIn(chatList, chats.stream().anyMatch(c -> c.id().equals(chatId)) ? chatId : selectedChatId);
         } finally {
             updating = false;
         }
         focus();
-    }
-
-    /** Opens the folder called {@code name}, if any (snapshot diagnostics). */
-    void openNamed(String name) {
-        folders.folders().stream().filter(f -> f.name().equals(name)).findFirst().ifPresent(f -> openFolder(f.id()));
-    }
-
-    /** Leaves whatever folder was open, without touching the focus: the view is about to hide or to fill up. */
-    void reset() {
-        openId = null;
-        showCurrent();
-    }
-
-    /** Redraws from the service; the open folder may have just been deleted. */
-    void refresh(List<Chat> allChats) {
-        all = allChats;
-        List<Folder> now = folders.folders();
-        Folder current = now.stream().filter(f -> f.id().equals(openId)).findFirst().orElse(null);
-        boolean lost = openId != null && current == null;
-        boolean hadFocus = chatList.isFocused();
-        if (lost) openId = null;
-        // Focus on a button doesn't read the list's placeholder, so the button says it.
-        create.setAccessibleHelp(now.isEmpty() ? I18n.t("folders.none") : null);
-        unread.clear();
-        FolderRows.Servers servers = new FolderRows.Servers(all);
-        latest.clear();
-        sizes.clear();
-        if (current == null) {
-            for (Folder f : now) {
-                unread.put(f.id(), FolderRows.unread(f, servers));
-                List<Chat> in = FolderRows.chatsIn(f, servers);
-                sizes.put(f.id(), in.size());
-                Chat newest = FolderRows.latest(in);
-                if (newest != null) latest.put(f.id(), newest);
-            }
-        }
-
-        updating = true;
-        try {
-            Folder selected = nameList.getSelectionModel().getSelectedItem();
-            if (!names.equals(now)) {
-                names.setAll(now);
-                selectFolder(selected == null ? null : selected.id());
-            }
-            List<Chat> rows = current == null ? List.of() : FolderRows.chatsIn(current, servers);
-            Chat keep = chatList.getSelectionModel().getSelectedItem();
-            if (!chats.equals(rows)) {
-                chats.setAll(rows);
-                selectChat(keep == null ? selectedChatId : keep.id());
-            }
-        } finally {
-            updating = false;
-        }
-        if (current != null) {
-            folderTitle.setText(current.name());
-            chatList.setAccessibleText(I18n.t("folders.chatsOf", current.name()));
-        }
-        ListRows.redraw(nameList);
-        ListRows.redraw(chatList);
-        showCurrent();
-        if (lost && hadFocus) focus();
     }
 
     /** The open chat changed: mark it here too. */
@@ -270,29 +234,21 @@ final class FolderView extends VBox {
         selectedChatId = chatId;
         updating = true;
         try {
-            selectChat(chatId);
+            selectIn(chatList, chatId);
         } finally {
             updating = false;
         }
     }
 
-    private void selectChat(@Nullable String id) {
-        for (int i = 0; i < chats.size(); i++) {
-            if (chats.get(i).id().equals(id)) {
-                chatList.getSelectionModel().select(i);
+    /** Selects row {@code id} of {@code list}; a chat not in it leaves the chats unselected, the names as they were. */
+    private void selectIn(ListView<ChatList.Row> list, @Nullable String id) {
+        for (int i = 0; i < list.getItems().size(); i++) {
+            if (list.getItems().get(i).id().equals(id)) {
+                list.getSelectionModel().select(i);
                 return;
             }
         }
-        chatList.getSelectionModel().clearSelection();
-    }
-
-    private void selectFolder(@Nullable String id) {
-        for (int i = 0; i < names.size(); i++) {
-            if (names.get(i).id().equals(id)) {
-                nameList.getSelectionModel().select(i);
-                return;
-            }
-        }
+        if (list == chatList) list.getSelectionModel().clearSelection();
     }
 
     void focus() {
@@ -300,7 +256,7 @@ final class FolderView extends VBox {
             create.requestFocus();
             return;
         }
-        ListView<?> shown = openId == null ? nameList : chatList;
+        ListView<ChatList.Row> shown = openId == null ? nameList : chatList;
         shown.requestFocus();
         if (shown.getSelectionModel().isEmpty() && !shown.getItems().isEmpty()) {
             updating = true; // NOPMD: UnusedAssignment, read by the listeners the change below fires
@@ -310,7 +266,7 @@ final class FolderView extends VBox {
     }
 
     /** The chats on show, for moving through them with Alt+arrows; none while on the names. */
-    List<Chat> rows() { return chats; }
+    List<ChatList.Row> rows() { return openId == null ? List.of() : chats; }
 
     void reveal(int row) { ListRows.scrollTo(chatList, row); }
 
@@ -329,7 +285,8 @@ final class FolderView extends VBox {
         Nodes.show(insideView, inside);
     }
 
-    private ContextMenu folderMenu(Folder f) {
+    /** A folder's menu: rename, favorite, delete. */
+    ContextMenu folderMenu(Folder f) {
         ContextMenu menu = new ContextMenu();
         menu.getItems().addAll(
                 ChatMenus.item(I18n.t("folders.rename"), () -> dialogs.rename(f, this::focus)),
@@ -337,93 +294,5 @@ final class FolderView extends VBox {
                 new SeparatorMenuItem(),
                 ChatMenus.danger(ChatMenus.item(I18n.t("folders.delete"), () -> dialogs.delete(f, this::focus))));
         return menu;
-    }
-
-    /** A folder's row, as big as a chat's: its tile, name and time, and the last message in it. */
-    private final class FolderCell extends ListCell<Folder> implements ListRows.Redrawable {
-        @Override public void redraw() {
-            if (getItem() != null && !isEmpty()) updateItem(getItem(), false);
-        }
-
-        private static final double TILE = 44;
-        private final Label name = new Label();
-        private final Label stamp = new Label();
-        private final Label preview = new Label();
-        private final Label badge = new Label();
-        private final StackPane tile = new StackPane(Icons.icon(Icons.FOLDER, 22));
-        private final HBox root;
-
-        FolderCell() {
-            getStyleClass().add("chat-cell");
-            name.getStyleClass().add("chat-name");
-            name.setMinWidth(0);
-            stamp.getStyleClass().add("chat-stamp");
-            stamp.setMinWidth(USE_PREF_SIZE);
-            preview.getStyleClass().add("chat-preview");
-            preview.setMinWidth(0);
-            badge.getStyleClass().add("unread-badge");
-            badge.setMinWidth(USE_PREF_SIZE);
-            tile.getStyleClass().add("folder-tile");
-            tile.setMinSize(TILE, TILE);
-            tile.setPrefSize(TILE, TILE);
-            tile.setMaxSize(TILE, TILE);
-            Region grow = new Region();
-            HBox.setHgrow(grow, Priority.ALWAYS);
-            HBox top = new HBox(6, name, grow, stamp);
-            top.setAlignment(Pos.CENTER_LEFT);
-            Region grow2 = new Region();
-            HBox.setHgrow(grow2, Priority.ALWAYS);
-            HBox bottom = new HBox(6, preview, grow2, badge);
-            bottom.setAlignment(Pos.CENTER_LEFT);
-            VBox text = new VBox(2, top, bottom);
-            text.setAlignment(Pos.CENTER_LEFT);
-            text.setMinWidth(0);
-            HBox.setHgrow(text, Priority.ALWAYS);
-            root = new HBox(12, tile, text);
-            root.setAlignment(Pos.CENTER_LEFT);
-            root.setMinWidth(0);
-            // Size cells to the viewport instead of their content, so no horizontal scrollbar appears.
-            setPrefWidth(0);
-            setOnMouseClicked(e -> {
-                if (e.getButton() == MouseButton.PRIMARY && getItem() != null) openFolder(getItem().id());
-            });
-            setOnContextMenuRequested(e -> {
-                if (getItem() != null) folderMenu(getItem()).show(FolderView.this, e.getScreenX(), e.getScreenY());
-                e.consume();
-            });
-        }
-
-        @Override
-        protected void updateItem(Folder f, boolean isEmpty) {
-            super.updateItem(f, isEmpty);
-            if (isEmpty || f == null) {
-                setGraphic(null);
-                setAccessibleText(null);
-                return;
-            }
-            long n = Objects.requireNonNullElse(unread.get(f.id()), 0L);
-            Chat newest = latest.get(f.id());
-            int size = Objects.requireNonNullElse(sizes.get(f.id()), 0);
-            name.setText(f.name());
-            Nodes.style(name, "unread", n > 0);
-            tile.setStyle("-fx-background-color: " + Formats.color(f.name()) + ";");
-            stamp.setText(newest == null || newest.lastActivity() == null ? ""
-                    : Formats.listStamp(newest.lastActivity(), java.time.Instant.now(), java.time.ZoneId.systemDefault()));
-            preview.setText(newest == null ? I18n.t("folders.emptyRow") : lastLine(newest));
-            Nodes.style(preview, "unread", n > 0);
-            badge.setText(Formats.badge(n));
-            Nodes.show(badge, n > 0);
-            // The chats' own spacing (ChatRowCell), compact list included.
-            setPadding(Core.preferences().compactList() ? new Insets(4, 10, 4, 10) : new Insets(8, 10, 8, 10));
-            setGraphic(root);
-            setAccessibleText(f.name() + ", " + I18n.n("folders.chatCount", size) + (n == 0 ? "" : ", " + I18n.n("rail.unread", n))
-                    + (newest == null ? "" : ", " + lastLine(newest)));
-        }
-
-        /** "Family: Who's bringing what?" — whose chat and what was last said there. */
-        private static String lastLine(Chat c) {
-            String p = c.lastPreview() == null ? "" : c.lastPreview();
-            return p.isEmpty() ? c.title() : c.title() + ": " + p;
-        }
     }
 }

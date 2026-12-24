@@ -28,6 +28,7 @@ import java.util.List;
 import static app.unichat.web.WebSteps.quoted;
 import static app.unichat.web.WebSteps.ready;
 import static app.unichat.web.WebSteps.settled;
+import static app.unichat.web.WebSteps.windowId;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 
 /** The web window draws the bars the core says ({@code bars}): the banner, the update, the account alerts, the toasts. */
@@ -43,11 +44,6 @@ class WebBarsUiTest {
         WindowViews.forget(svc);
         WindowStates.shared().flush();
         Settings.get().clearSession();
-    }
-
-    /** The id the page speaks to the core as. */
-    private static String windowId(WebPage p) throws java.io.IOException, InterruptedException {
-        return Present.of(p.eval("import('./client.js').then(m => m.windowId)"));
     }
 
     @Test

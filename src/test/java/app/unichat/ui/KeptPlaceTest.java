@@ -110,29 +110,19 @@ class KeptPlaceTest {
         assertEquals("latest", core.draft("!one"), "the next text reached the core");
     }
 
-    /**
-     * Each move of the list reaches the core as it is, whatever the core's rules do on the way: a network chosen inside
-     * the archive keeps the archive, and a server opened inside a folder keeps the folder.
-     */
+    /** A move reaches the core in the order told, and the view hears it only once the core has it. */
     @Test
-    void theListsMovesReachTheCoreAsTheyAre() {
+    void aMoveReachesTheCoreThenTheViewHearsIt() {
         WindowStates states = WindowStates.inMemory();
         KeptPlace kept = new KeptPlace(states.of("java"));
+        java.util.List<WindowState.Place> heard = new java.util.concurrent.CopyOnWriteArrayList<>();
+        kept.onMoved(() -> heard.add(kept.place()));
+        kept.move(s -> s.show(WindowState.View.ARCHIVED));
+        kept.move(s -> s.showNetwork(Network.DISCORD, null));
+        kept.ask(() -> states.of("java").openSpace("!server"));
+        KeptPlace.flush();
         WindowState.Place archived = WindowState.Place.START.withView(WindowState.View.ARCHIVED);
-        kept.listMoved(WindowState.Place.START, archived);
-        WindowState.Place discord = archived.withNetwork(Network.DISCORD, null);
-        kept.listMoved(archived, discord);
-        KeptPlace.flush();
-        assertEquals(discord, kept.place(), "the archive stays, the network chosen in it");
-        WindowState.Place folder = WindowState.Place.START.withView(WindowState.View.FOLDERS).withFolder("f");
-        kept.listMoved(discord, folder);
-        WindowState.Place server = folder.withSpace("!server");
-        kept.listMoved(folder, server);
-        KeptPlace.flush();
-        assertEquals(server, kept.place(), "the folder stays, the server opened from it");
-        WindowState.Place searched = WindowState.Place.START.withSearch("ana").withNetwork(Network.TELEGRAM, "a2");
-        kept.listMoved(server, searched);
-        KeptPlace.flush();
-        assertEquals(searched, kept.place());
+        WindowState.Place discord = WindowState.Place.START.withNetwork(Network.DISCORD, null);
+        assertEquals(java.util.List.of(archived, discord, discord.withSpace("!server")), heard, "each move, as the core's rules made it");
     }
 }

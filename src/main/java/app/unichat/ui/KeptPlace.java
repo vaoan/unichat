@@ -30,6 +30,8 @@ public final class KeptPlace {
     /** The window's focus as followed, until the view goes (the stage outlives it). */
     private javafx.beans.value.@Nullable ObservableValue<Boolean> focus;
     private final javafx.beans.value.ChangeListener<Boolean> onFocus = (o, was, focused) -> tell(s -> s.focus(focused));
+    /** What hears each move the core took. */
+    private volatile Runnable moved = () -> { };
     /** Drafts told and not yet taken by the core, by chat. */
     private final Map<String, String> unsent = new HashMap<>();
 
@@ -76,25 +78,29 @@ public final class KeptPlace {
     }
 
     /**
-     * The list moved from {@code was} to {@code now} (its list, search, network and account, folder and server): tells
-     * the core what changed, in an order its rules keep (a network chosen leaves the archive, a list shown leaves the
-     * server and folder, so those come back after).
+     * The person moved the window ({@code m}: a list, a network, a folder or server, a sheet): told to the core after
+     * everything told before, then the view hears it ({@link #onMoved}) and draws the core's place.
      */
-    public void listMoved(WindowState.Place was, WindowState.Place now) {
-        boolean network = !java.util.Objects.equals(was.network(), now.network()) || !java.util.Objects.equals(was.accountId(), now.accountId());
-        boolean list = network || was.view() != now.view();
+    public void move(Consumer<WindowState> m) {
         tell(s -> {
-            if (network) s.showNetwork(now.network(), now.accountId());
-            if (list) s.show(now.view());
-            if (list || !was.search().equals(now.search())) s.search(now.search());
-            if (list || !java.util.Objects.equals(was.folderId(), now.folderId())) s.openFolder(now.folderId());
-            if (list || !java.util.Objects.equals(was.spaceId(), now.spaceId())) s.openSpace(now.spaceId());
+            m.accept(s);
+            moved.run();
         });
+    }
+
+    /** The same for a call to another of the window's roles ({@code call}: the chat list's choices). */
+    public void ask(Runnable call) {
+        move(s -> call.run());
+    }
+
+    /** What hears each move once the core has it (the view draws it again); counted for tests by the queue. */
+    public void onMoved(Runnable heard) {
+        moved = heard;
     }
 
     /** The chat open, or none. */
     public void open(@Nullable String chatId) {
-        tell(s -> s.open(chatId));
+        move(s -> s.open(chatId));
     }
 
     /** What was written in {@code chatId} and not sent; "" for nothing. */

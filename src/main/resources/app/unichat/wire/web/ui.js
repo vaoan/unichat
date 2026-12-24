@@ -8,7 +8,8 @@ import {
   welcome_login, welcome_useLocal, welcome_demo, window_views, window_place, window_onPlace, window_show, window_open,
   window_draft, window_setDraft, window_focus, window_canNotify, window_onNotice, window_onTitle, chat_chats, chat_messages,
   chat_addListener, chat_sendText, session_logout, bars_banner, bars_alerts, bars_update, bars_dismissUpdate, bars_fixAlert,
-  bars_onChanged, bars_onToast,
+  bars_onChanged, bars_onToast, chatList_view, chatList_choose, chatList_open, chatList_onChanged, window_search,
+  window_openSpace, window_openFolder, window_closeSheet,
 } from './contract.js';
 import { SignIn } from './views/signin.js';
 import { Rail } from './views/rail.js';
@@ -16,6 +17,7 @@ import { Chats } from './views/chats.js';
 import { Chat } from './views/chat.js';
 import { Composer } from './views/composer.js';
 import { Bars, Toast } from './views/bars.js';
+import { Sheet } from './views/sheet.js';
 
 export const html = htm.bind(h);
 
@@ -25,13 +27,14 @@ export function cls(...names) { return names.filter(Boolean).join(' '); }
 const KEYS = ['web.title', 'web.views', 'web.chats', 'web.messages', 'web.write', 'web.send', 'web.pick', 'web.me',
   'web.lost', 'main.cmd.logout', 'login.welcome', 'login.subtitle', 'login.server.prompt', 'login.user.prompt',
   'login.password.prompt', 'login.signIn', 'login.useLocal', 'login.localInfo', 'login.orOwnServer', 'login.or',
-  'login.tryDemo', 'web.allowNotices'];
+  'login.tryDemo', 'web.allowNotices', 'chatList.newChat', 'chatList.searchLabel', 'search.clear', 'chatList.filters',
+  'chatList.accounts', 'chatList.favoritesMore', 'recover.button', 'common.close', 'settings.title'];
 
 const NO_BARS = {banner: null, alerts: [], update: null};
 
 export class App extends Component {
   state = {stage: 'starting', t: {}, lost: false, error: '', busy: false, local: false, progress: '',
-    views: [], place: null, chats: [], messages: [], draft: '', notices: '', bars: NO_BARS, toast: null};
+    views: [], place: null, chats: [], list: null, search: '', messages: [], draft: '', notices: '', bars: NO_BARS, toast: null};
 
   async componentDidMount() {
     try {
@@ -61,8 +64,10 @@ export class App extends Component {
     await window_onNotice(listener(n => this.notice(n)));
     await window_onTitle(listener(title => { document.title = title; }));
     await bars_onChanged(listener(() => this.refreshBars().catch(reportError)));
+    await chatList_onChanged(listener(() => this.refreshList().catch(reportError)));
     await bars_onToast(listener(t => this.toast(t)));
     await this.refreshBars();
+    await this.refreshList();
     await this.followNotices();
     await this.followFocus();
     const [views, chats] = await Promise.all([window_views(), chat_chats()]);
@@ -116,6 +121,34 @@ export class App extends Component {
     if (asked === this.barsAsked) this.setState({bars: {banner, alerts, update}});
   }
 
+  // The list as the core draws it now; an answer older than the last one asked changes nothing.
+  listAsked = 0;
+
+  async refreshList() {
+    const asked = ++this.listAsked;
+    const list = await chatList_view();
+    if (asked === this.listAsked) this.setState({list});
+  }
+
+  // What's typed in the search, told in order; the core's search is shown only once none is on its way.
+  searches = Promise.resolve();
+  searching = 0;
+
+  search(text) {
+    this.searching++;
+    this.setState({search: text});
+    this.searches = this.searches.then(() => window_search(text)).catch(reportError).finally(() => { this.searching--; });
+  }
+
+  // A row chosen: a chat opens, a server or a folder shows what's in it, a server to add is the core's to add.
+  open(row) {
+    const id = row.id;
+    this.ask(() => row.kind === 'CHAT' ? window_open(id)
+      : row.kind === 'SERVER' ? window_openSpace(id)
+      : row.kind === 'FOLDER' ? window_openFolder(id.slice(id.indexOf(':') + 1))
+      : chatList_open(id));
+  }
+
   // A toast for as long as the core says, the longer time where the person reduced motion.
   toastTimer = 0;
 
@@ -128,12 +161,13 @@ export class App extends Component {
 
   async leave() {
     const local = await welcome_localAvailable();
-    this.setState({stage: 'signin', local, busy: false, progress: '', place: null, chats: [], messages: [], draft: '', bars: NO_BARS});
+    this.setState({stage: 'signin', local, busy: false, progress: '', place: null, chats: [], list: null, search: '', messages: [],
+      draft: '', bars: NO_BARS});
   }
 
   async moved(place) {
     const before = this.state.place?.chatId;
-    this.setState({place});
+    this.setState(this.searching ? {place} : {place, search: place.search});
     if (place.chatId === before && this.state.messages.length) return;
     if (place.chatId === null) { this.setState({messages: [], draft: ''}); return; }
     const [messages, draft] = await Promise.all([chat_messages(place.chatId), window_draft(place.chatId)]);
@@ -187,7 +221,8 @@ export class App extends Component {
       <${Rail} t=${t} views=${s.views} place=${s.place} onShow=${v => window_show(v)} onSignOut=${() => this.ask(() => session_logout())}/>
       <div class="list">
         <${Bars} bars=${s.bars} onDismiss=${() => this.ask(() => bars_dismissUpdate())} onFix=${n => this.ask(() => bars_fixAlert(n))}/>
-        <${Chats} t=${t} chats=${s.chats} place=${s.place} onOpen=${id => window_open(id)}/>
+        <${Chats} t=${t} list=${s.list} search=${s.search} onSearch=${text => this.search(text)}
+          onChoose=${id => this.ask(() => chatList_choose(id))} onOpen=${row => this.open(row)}/>
       </div>
       <main class="chat">
         <${Chat} t=${t} chat=${chat} messages=${s.messages}/>
@@ -197,7 +232,8 @@ export class App extends Component {
           onSend=${text => this.send(chat.id, text)}/>`}
         ${s.error && html`<p id="error" role="alert" class="status">${s.error}</p>`}
       </main>
-    </div>`;
+    </div>
+    <${Sheet} t=${t} sheet=${s.place?.sheet} onClose=${() => this.ask(() => window_closeSheet())}/>`;
   }
 }
 

@@ -71,8 +71,8 @@ public final class WindowStates {
     private int count = -1;
     private final BackgroundWriter writer;
 
-    /** Each list's name: the one the Java window's list shows over it. */
-    private static String title(View v) {
+    /** Each list's name: the one every window's list shows over it. */
+    static String title(View v) {
         return app.unichat.support.I18n.t(switch (v) {
             case INBOX -> "chatList.title.inbox";
             case UNREAD -> "chatList.title.unread";
@@ -160,6 +160,11 @@ public final class WindowStates {
     /** {@code l} hears each window's place as it moves, with the window's id; on the thread that moved it. */
     public void addPlaceListener(BiConsumer<String, Place> l) {
         placeListeners.add(l);
+    }
+
+    /** {@code l} hears no more places. */
+    public void removePlaceListener(BiConsumer<String, Place> l) {
+        placeListeners.remove(l);
     }
 
     /** {@code l} hears each window taking or losing the focus, with the window's id; on the thread that told it. */

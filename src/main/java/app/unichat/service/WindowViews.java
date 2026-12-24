@@ -2,10 +2,13 @@ package app.unichat.service;
 
 import app.unichat.api.AppUpdates;
 import app.unichat.api.Bars;
+import app.unichat.api.ChatList;
+import app.unichat.api.CloudSync;
 import app.unichat.api.Core;
 import app.unichat.api.WindowRoles;
 import app.unichat.support.Later;
 import app.unichat.support.Storage;
+import org.jspecify.annotations.Nullable;
 
 import java.lang.ref.WeakReference;
 import java.time.Clock;
@@ -16,7 +19,7 @@ import java.util.function.Supplier;
 
 /**
  * A session's roles that are each window's own ({@link WindowRoles}), one set per service: every window, the Java one and
- * the web's, gets its place and its bars from here, so each draws what the core decides. The session holds it (its
+ * the web's, gets its place, its bars and its chat list from here, so each draws what the core decides. The session holds it (its
  * preferences' failures go to every window), and so does each window's role; it never holds the session alive.
  */
 public final class WindowViews {
@@ -30,6 +33,10 @@ public final class WindowViews {
     private final Supplier<AppUpdates> updates;
     private final Toasts toasts;
     private final BarChanges changes;
+    private final ListChanges listChanges;
+    private final SpaceOffers offers;
+    /** The session's cloud, or null for none: an empty inbox offers to recover from it. */
+    private volatile @Nullable CloudSync cloud;
 
     private WindowViews(ChatService svc, WindowStates states, Later later, Clock clock, Storage disk, Supplier<AppUpdates> updates) {
         this.svc = svc;
@@ -40,6 +47,8 @@ public final class WindowViews {
         this.updates = updates;
         this.toasts = new Toasts(svc::preferencesWarning);
         this.changes = new BarChanges(svc, disk, updates);
+        this.listChanges = new ListChanges(svc, states, later);
+        this.offers = new SpaceOffers(svc, later, toasts, listChanges::soon);
     }
 
     /** {@code svc}'s, made the first time it's asked: every window's place in {@link WindowStates#shared}, the real clock in this computer's zone. */
@@ -47,6 +56,16 @@ public final class WindowViews {
         WeakReference<WindowViews> kept = BY_SERVICE.get(svc);
         WindowViews views = kept == null ? null : kept.get();
         return views != null ? views : start(svc, WindowStates.shared(), Later.REAL, Clock.system(ZoneId.systemDefault()));
+    }
+
+    /**
+     * {@code svc}'s views, started with their places kept only in memory if it has none yet: a window of a test's own,
+     * whose place and drafts no other test reads (the core's file is shared by every service of a run).
+     */
+    public static synchronized WindowViews ofItsOwn(ChatService svc) {
+        WeakReference<WindowViews> kept = BY_SERVICE.get(svc);
+        WindowViews views = kept == null ? null : kept.get();
+        return views != null ? views : start(svc, WindowStates.inMemory(), Later.REAL, Clock.system(ZoneId.systemDefault()));
     }
 
     /** {@code svc}'s from now, its places in {@code states} and its timers on {@code later} (tests: before anything asks {@link #of}). */
@@ -60,7 +79,9 @@ public final class WindowViews {
         forget(svc);
         WindowViews views = new WindowViews(svc, states, later, clock, disk, updates);
         BY_SERVICE.put(svc, new WeakReference<>(views));
-        svc.onSaveFailure(views.toasts::tellAll); // the session holds these views while it saves
+        // The listener holds the views themselves, not only their toasts: through it the session keeps them as long as it
+        // lives, so what the core set on them (the places they're over, the cloud) is never lost to a collection.
+        svc.onSaveFailure(warning -> views.toasts.tellAll(warning)); // NOPMD: LambdaCanBeMethodReference, a reference would hold only the toasts
         return views;
     }
 
@@ -71,11 +92,23 @@ public final class WindowViews {
         if (views == null) return;
         svc.onSaveFailure(null);
         views.changes.stop();
+        views.listChanges.stop();
     }
 
-    /** {@code window}'s roles: its place and its bars. */
+    /** {@code window}'s roles: its place, its bars and its chat list. */
     public WindowRoles roles(String window) {
-        return new WindowRoles(states.of(window), bars(window));
+        return new WindowRoles(states.of(window), bars(window), list(window));
+    }
+
+    /** {@code window}'s chat list. */
+    public ChatList list(String window) {
+        return new ChatLists(this, window);
+    }
+
+    /** The session's cloud from now ({@code c}), or none: the lists say so at once. */
+    public void useCloud(@Nullable CloudSync c) {
+        cloud = c;
+        listChanges.soon();
     }
 
     /** {@code window}'s bars. */
@@ -101,4 +134,10 @@ public final class WindowViews {
     AppUpdates updates() { return updates.get(); }
 
     BarChanges changes() { return changes; }
+
+    ListChanges listChanges() { return listChanges; }
+
+    SpaceOffers offers() { return offers; }
+
+    @Nullable CloudSync cloud() { return cloud; }
 }

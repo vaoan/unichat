@@ -113,8 +113,8 @@ class RowMenuUiTest {
         FxWait.settled();
         FxWait.onFx(() -> {
             @SuppressWarnings("unchecked") // lookup() gives a Node: the list found by its style class is that ListView
-            javafx.scene.control.ListView<app.unichat.model.Chat> l =
-                    (javafx.scene.control.ListView<app.unichat.model.Chat>) scene.getRoot().lookup(".chat-list");
+            javafx.scene.control.ListView<app.unichat.api.ChatList.Row> l =
+                    (javafx.scene.control.ListView<app.unichat.api.ChatList.Row>) scene.getRoot().lookup(".chat-list");
             // The bottom of the list, at its last row that has a menu: a server to add has none, and in a short
             // window it may be the only row in view.
             int last = l.getItems().size() - 1;

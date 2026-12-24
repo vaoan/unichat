@@ -55,8 +55,17 @@ public final class Avatar extends StackPane {
 
     /** Shows {@code name}'s initials and loads {@code url} through the service (may be null). */
     public void set(String name, @Nullable String key, @Nullable String url, MediaSource service) {
-        initials.setText(Formats.initials(name));
-        String color = Formats.color(key == null ? name : key);
+        show(Formats.initials(name), Formats.color(key == null ? name : key), url, service);
+    }
+
+    /** Shows the picture the core drew for a row: its initials and colour, its photo loaded through the service, its network. */
+    public void show(app.unichat.api.ChatList.Picture p, MediaSource service) {
+        show(p.initials(), p.color(), p.url(), service);
+        setNetwork(p.network(), true);
+    }
+
+    private void show(String letters, String color, @Nullable String url, MediaSource service) {
+        initials.setText(letters);
         initials.setStyle("-fx-font-size: " + Math.round(size * 0.38) + "px; -fx-background-color: " + color + ";");
         if (url == null) {
             loadedUrl = null;

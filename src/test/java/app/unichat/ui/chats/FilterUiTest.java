@@ -57,20 +57,20 @@ class FilterUiTest {
 
         click(chip(scene, "Favoritos"));
         click(rail(scene, "WhatsApp"));
-        ChatFilter f = fx(() -> list.filterProperty().get());
+        ChatFilter f = fx(list::filter);
         assertEquals(Network.WHATSAPP, f.network());
         assertEquals(ChatFilter.View.FAVORITES, f.view(), "Favoritos survives the network switch");
         assertTrue(fx(() -> chip(scene, "Favoritos").isSelected()));
 
         click(chip(scene, "Prioridad baja"));
         click(rail(scene, "Bandeja unificada"));
-        f = fx(() -> list.filterProperty().get());
+        f = fx(list::filter);
         assertNull(f.network());
         assertEquals(ChatFilter.View.LOW_PRIORITY, f.view(), "Prioridad baja survives going back to the inbox");
 
         click(rail(scene, "Archivados"));
         click(rail(scene, "WhatsApp"));
-        f = fx(() -> list.filterProperty().get());
+        f = fx(list::filter);
         assertEquals(ChatFilter.View.INBOX, f.view(), "leaving the archive goes back to the inbox");
         assertTrue(fx(() -> chip(scene, "Todos").isSelected()), "chip follows the filter");
     }

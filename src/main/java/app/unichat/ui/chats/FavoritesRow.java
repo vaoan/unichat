@@ -24,6 +24,8 @@ final class FavoritesRow extends Pane {
     private final VBox more;
     private final Label count = new Label();
     private List<Node> tiles = List.of();
+    /** The "+N" button's name when the row is cut before each tile, as the core says it. */
+    private List<String> moreNames = List.of();
 
     FavoritesRow(Runnable showAll) {
         getStyleClass().add("favorites");
@@ -50,8 +52,10 @@ final class FavoritesRow extends Pane {
 
     List<Node> tiles() { return tiles; }
 
-    void setTiles(List<Node> next) {
+    /** {@code next}, each with the name "+N" has when the row is cut before it ({@code names}, one per tile). */
+    void setTiles(List<Node> next, List<String> names) {
         tiles = List.copyOf(next);
+        moreNames = List.copyOf(names);
         getChildren().setAll(tiles);
         getChildren().add(more);
         requestLayout();
@@ -88,7 +92,7 @@ final class FavoritesRow extends Pane {
         if (more.isVisible() != rest) more.setVisible(rest);
         if (rest) {
             count.setText("+" + (n - shown));
-            more.setAccessibleText(I18n.n("chatList.favoritesMoreA11y", n - shown));
+            more.setAccessibleText(moreNames.get(shown));
             h = Math.max(h, more.prefHeight(w));
         }
         double x = in.getLeft();

@@ -54,19 +54,31 @@ class KeptPlaceUiTest {
         TimelineWindow.toolkit();
         states = new WindowStates(dir.resolve("windows.json"));
         svc = new ScriptedChatService();
+        viewsOver(states);
         for (int i = 0; i < 40; i++) svc.sendText(CHAT, "Mensaje largo " + i + "\nsegunda línea\ntercera línea", null).get();
     }
 
     @AfterEach
     void closeAll() throws InterruptedException {
         for (Window w : List.copyOf(opened)) close(w);
+        app.unichat.service.WindowViews.forget(svc);
         svc.stop();
         states.flush(); // its writer is done before the folder goes
     }
 
-    /** The window's roles with its place in {@code state}. */
+    /**
+     * The Java window's roles in the core over {@link #states} ({@code state} is its place there): its place, its bars and
+     * its list agree.
+     */
     private app.unichat.api.WindowRoles roles(WindowState state) {
-        return new app.unichat.api.WindowRoles(state, app.unichat.service.WindowSide.roles(svc, "java").bars());
+        app.unichat.api.WindowRoles r = app.unichat.service.WindowViews.of(svc).roles("java");
+        if (!r.place().place().equals(state.place())) throw new IllegalStateException("the views are over other places");
+        return r;
+    }
+
+    /** The core's views over {@code s} from now (a core started again reads its places anew). */
+    private void viewsOver(WindowStates s) {
+        app.unichat.service.WindowViews.start(svc, s, app.unichat.support.Later.REAL, java.time.Clock.system(java.time.ZoneId.systemDefault()));
     }
 
     private Window open(WindowState state) throws InterruptedException {
@@ -104,7 +116,7 @@ class KeptPlaceUiTest {
         WindowState state = states.of("java");
         Window one = open(state);
         FxWait.onFx(() -> {
-            one.view.list().goTo(ChatFilter.DEFAULT.withView(ChatFilter.View.FAVORITES));
+            one.view.list().show(WindowState.View.FAVORITES);
             one.view.openChatId(CHAT);
         });
         FxWait.settled();
@@ -118,9 +130,10 @@ class KeptPlaceUiTest {
         states.flush();
 
         WindowStates afterRestart = new WindowStates(dir.resolve("windows.json")); // the core started again, too
+        viewsOver(afterRestart);
         Window two = open(afterRestart.of("java"));
         try {
-            assertEquals(ChatFilter.View.FAVORITES, FxWait.fx(() -> two.view.list().filterProperty().get().view()));
+            assertEquals(ChatFilter.View.FAVORITES, FxWait.fx(() -> two.view.list().filter().view()));
             assertEquals(CHAT, FxWait.fx(two.view::currentChatId));
             assertEquals("hola", FxWait.fx(() -> two.input().getText()));
             assertEquals(top, FxWait.fx(() -> topDrawn(two)), "the message read last is at the top");
@@ -188,7 +201,7 @@ class KeptPlaceUiTest {
         assertEquals("and", state.place().search());
         close(one);
         Window two = open(state);
-        ChatFilter f = FxWait.fx(() -> two.view.list().filterProperty().get());
+        ChatFilter f = FxWait.fx(() -> two.view.list().filter());
         assertEquals(ChatFilter.View.INBOX, f.view());
         assertTrue(f.unreadOnly(), "the unread list");
         assertEquals("and", f.query());
@@ -221,16 +234,16 @@ class KeptPlaceUiTest {
     void theNetworkAndTheServerOpenAreKept() throws Exception {
         WindowState state = states.of("java");
         Window one = open(state);
-        FxWait.onFx(() -> one.view.list().goTo(ChatFilter.DEFAULT.switchTo(app.unichat.model.Network.DISCORD, null)));
+        FxWait.onFx(() -> one.view.list().showNetwork(app.unichat.model.Network.DISCORD, null));
         FxWait.onFx(() -> one.view.list().showSpace(SERVER));
         FxWait.settled();
         assertEquals(app.unichat.model.Network.DISCORD, state.place().network());
         assertEquals(SERVER, state.place().spaceId());
         close(one);
         Window two = open(state);
-        assertEquals(app.unichat.model.Network.DISCORD, FxWait.fx(() -> two.view.list().filterProperty().get().network()));
+        assertEquals(app.unichat.model.Network.DISCORD, FxWait.fx(() -> two.view.list().filter().network()));
         assertTrue(FxWait.fx(() -> two.view.list().spaceOpen()), "the server open again");
-        FxWait.onFx(() -> two.view.list().goTo(ChatFilter.DEFAULT));
+        FxWait.onFx(() -> two.view.list().showNetwork(null, null));
         FxWait.settled();
         assertNull(state.place().spaceId(), "the inbox again: out of the server");
         assertNull(state.place().network());

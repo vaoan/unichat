@@ -23,7 +23,10 @@ public final class ListRows {
 
     private ListRows() {}
 
-    /** {@code next} into {@code items}: replaced whole only when the rows themselves (by {@code id}) or their order changed. */
+    /**
+     * {@code next} into {@code items}: replaced whole only when the rows themselves (by {@code id}) or their order changed,
+     * else each row only where it isn't equal (a row the core drew the same stays as it is).
+     */
     public static <T> void show(ObservableList<T> items, List<T> next, Function<T, ?> id) {
         boolean same = items.size() == next.size();
         for (int i = 0; same && i < next.size(); i++) same = Objects.equals(id.apply(items.get(i)), id.apply(next.get(i)));
@@ -31,7 +34,7 @@ public final class ListRows {
             items.setAll(next);
             return;
         }
-        for (int i = 0; i < next.size(); i++) if (items.get(i) != next.get(i)) items.set(i, next.get(i));
+        for (int i = 0; i < next.size(); i++) if (!Objects.equals(items.get(i), next.get(i))) items.set(i, next.get(i));
     }
 
     /**

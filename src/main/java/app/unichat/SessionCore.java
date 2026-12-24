@@ -195,6 +195,7 @@ public final class SessionCore implements Session {
                         Settings.get().dir().resolve("transcripts"), () -> signedHere(svc), SessionCore::sharedSessions,
                         signInFrom(svc, told)));
         cloud = c;
+        app.unichat.service.WindowViews.of(svc).useCloud(c); // an empty inbox offers to recover from it, in every window
         // What a chat says goes up as soon as it's kept, and looking at a deleted message asks the other computers first.
         save.setTextSync(() -> { var _ = c.textsNow(); }, c::textsNow);
         c.addListener(() -> tell(Shown::cloudChanged));

@@ -1,5 +1,7 @@
 package app.unichat.ui.chats;
 
+import app.unichat.api.WindowState;
+
 import app.unichat.service.Accounts;
 import app.unichat.service.ChatFilter;
 import app.unichat.api.CloudSync;
@@ -60,11 +62,9 @@ public final class Rail extends VBox {
         setAlignment(Pos.TOP_CENTER);
         setSpacing(6);
 
-        inbox = railButton(Icons.icon(Icons.INBOX, 20), I18n.t("rail.inbox"), () ->
-                listPane.goTo(listPane.filterProperty().get().switchTo(null, null)));
+        inbox = railButton(Icons.icon(Icons.INBOX, 20), I18n.t("rail.inbox"), () -> listPane.showNetwork(null, null));
         // Every network's archived chats; dimmed so it doesn't compete with the networks. Search still finds them.
-        archive = railButton(Icons.icon(Icons.ARCHIVE, 18), I18n.t("rail.archived"), () ->
-                listPane.goTo(listPane.filterProperty().get().withNetwork(null).withView(ChatFilter.View.ARCHIVE)));
+        archive = railButton(Icons.icon(Icons.ARCHIVE, 18), I18n.t("rail.archived"), () -> listPane.showAll(WindowState.View.ARCHIVED));
         archive.getStyleClass().add("rail-archive");
         Button add = railButton(Icons.icon(Icons.PLUS, 20), I18n.t("rail.addAccounts"), onConnect);
         add.getStyleClass().add("rail-add");
@@ -91,8 +91,7 @@ public final class Rail extends VBox {
         Region sep = new Region();
         sep.getStyleClass().add("rail-separator");
         getChildren().addAll(new StackPane(inbox), folders, sep, networkScroll(), archive, add, grow, gear);
-        listPane.filterProperty().addListener((o, a, b) -> refresh());
-        listPane.foldersOpenProperty().addListener((o, a, b) -> refresh());
+        listPane.placeProperty().addListener((o, a, b) -> refresh());
         refresh();
     }
 
@@ -162,7 +161,7 @@ public final class Rail extends VBox {
     }
 
     public void refresh() {
-        ChatFilter f = listPane.filterProperty().get();
+        ChatFilter f = listPane.filter();
         List<Chat> chats = svc.chats();
         boolean inFolders = listPane.foldersOpen();
         setActive(inbox, !inFolders && f.network() == null && f.view() != ChatFilter.View.ARCHIVE);
@@ -198,8 +197,7 @@ public final class Rail extends VBox {
             List<Account> netAccounts = Accounts.of(accounts, n);
             String count = netAccounts.size() > 1 ? I18n.n("rail.accounts", netAccounts.size()) : "";
             Button b = networkButtons.computeIfAbsent(n, x -> {
-                Button nb = railButton(NetworkIcons.tile(x, 26, "rail-network"), "", () ->
-                        listPane.goTo(listPane.filterProperty().get().switchTo(x, null)));
+                Button nb = railButton(NetworkIcons.tile(x, 26, "rail-network"), "", () -> listPane.showNetwork(x, null));
                 nb.focusedProperty().addListener((o, was, is) -> { if (is) reveal(nb); });
                 return nb;
             });
@@ -217,12 +215,10 @@ public final class Rail extends VBox {
     /** Right-click on a network: pick one of its accounts, load its older chats or add another account. */
     private javafx.scene.control.ContextMenu networkMenu(Network n, List<Account> accounts) {
         javafx.scene.control.ContextMenu menu = new javafx.scene.control.ContextMenu();
-        menu.getItems().add(ChatMenus.item(I18n.t("rail.allAccounts", n.displayName()), () ->
-                listPane.goTo(listPane.filterProperty().get().switchTo(n, null))));
+        menu.getItems().add(ChatMenus.item(I18n.t("rail.allAccounts", n.displayName()), () -> listPane.showNetwork(n, null)));
         if (accounts.size() > 1) {
             for (Account a : accounts) {
-                menu.getItems().add(ChatMenus.item(Accounts.name(a), () ->
-                        listPane.goTo(listPane.filterProperty().get().switchTo(n, a.id()))));
+                menu.getItems().add(ChatMenus.item(Accounts.name(a), () -> listPane.showNetwork(n, a.id())));
             }
         }
         olderChatsItem(n).ifPresent(menu.getItems()::add);

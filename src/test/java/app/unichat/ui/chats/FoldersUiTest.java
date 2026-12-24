@@ -249,7 +249,7 @@ class FoldersUiTest {
         String work = svc.createFolder("Trabajo");
         svc.setInFolder(work, Present.of(svc.chat(SERVER)), true);
         FxWait.onFx(() -> {
-            pane.goTo(pane.filterProperty().get().switchTo(app.unichat.model.Network.TELEGRAM, null));
+            pane.showNetwork(app.unichat.model.Network.TELEGRAM, null);
         });
         fire(railButton("Carpetas"));
         clickCell(".folder-list", "Trabajo");
@@ -410,7 +410,7 @@ class FoldersUiTest {
             folderList().getSelectionModel().select(0);
             pane.refresh();
         });
-        assertEquals("Trabajo", fx(() -> folderList().getSelectionModel().getSelectedItem().name()));
+        assertEquals("Trabajo", fx(() -> folderList().getSelectionModel().getSelectedItem().title()));
     }
 
     @Test
@@ -462,8 +462,8 @@ class FoldersUiTest {
 
         clickCell(".folder-chats", title(SERVER));
         @SuppressWarnings("unchecked") // lookup() gives a Node: the list found by its style class is that ListView
-        ListView<Chat> channels = fx(() -> (ListView<Chat>) scene.getRoot().lookup(".space-list"));
-        String channel = fx(() -> channels.getItems().stream().filter(c -> c.prefKey() != null).findFirst().orElseThrow().id());
+        ListView<app.unichat.api.ChatList.Row> channels = fx(() -> (ListView<app.unichat.api.ChatList.Row>) scene.getRoot().lookup(".space-list"));
+        String channel = fx(() -> channels.getItems().stream().filter(c -> c.kind() == app.unichat.api.ChatList.Kind.CHAT).findFirst().orElseThrow().id());
         assertTrue(menuKeyOn(channels, channel).contains("Carpetas"), "a server's channels");
 
         FxWait.onFx(() -> {
@@ -482,14 +482,15 @@ class FoldersUiTest {
 
         clickCell(".folder-chats", title(FAMILIA));
         assertEquals(FAMILIA, fx(() -> Present.of(thread().chat()).id()));
-        assertEquals(ChatFilter.View.INBOX, fx(() -> pane.filterProperty().get().view()));
+        assertEquals(ChatFilter.View.INBOX, fx(() -> pane.filter().view()));
 
         TextField search = fx(() -> (TextField) scene.getRoot().lookup(".search-field"));
         FxWait.onFx(() -> {
             search.setText("x");
             search.clear();
         });
-        assertEquals(ChatFilter.View.INBOX, fx(() -> pane.filterProperty().get().view()), "search then clear lands in the inbox");
+        assertEquals(ChatFilter.View.INBOX, fx(() -> pane.filter().view()), "search then clear lands in the inbox");
+        FxWait.settled(); // the title is the core's, drawn once it has the place
         assertEquals("Bandeja", fx(() -> title().getText()));
     }
 
@@ -558,7 +559,7 @@ class FoldersUiTest {
             for (Chat c : svc.chats()) if (!c.space() && !c.bridgeBot()) svc.setInFolder(work, c, true);
             fire(railButton("Carpetas"));
             clickCell(".folder-list", "Trabajo");
-            Chat last = fx(() -> folderChats().getItems().getLast());
+            app.unichat.api.ChatList.Row last = fx(() -> folderChats().getItems().getLast());
             assertTrue(texts(".folder-chats").stream().noneMatch(t -> t.startsWith(last.title())), "the folder must be longer than the window");
             FxWait.onFx(() -> {
                 pane.setSelected(last.id());
@@ -585,13 +586,15 @@ class FoldersUiTest {
 
     // ------------------------------------------------------------------ helpers
 
-    private ListView<Chat> inboxListNow() throws InterruptedException {
+    private ListView<app.unichat.api.ChatList.Row> inboxListNow() throws InterruptedException {
         return fx(this::inboxList);
     }
 
     /** Selects {@code chatId} and presses the menu key: what the menu that opens offers. */
-    private List<String> menuKeyOn(ListView<Chat> list, String chatId) throws InterruptedException {
+    private List<String> menuKeyOn(ListView<app.unichat.api.ChatList.Row> list, String chatId) throws InterruptedException {
         FxWait.onFx(() -> {
+            // As a person has it: the list focused, so a row arrowed to stays chosen when the core's redraw comes.
+            list.requestFocus();
             int row = -1;
             for (int i = 0; i < list.getItems().size(); i++) if (list.getItems().get(i).id().equals(chatId)) row = i;
             assertTrue(row >= 0, "no row " + chatId);
@@ -692,18 +695,18 @@ class FoldersUiTest {
     }
 
     @SuppressWarnings("unchecked") // lookup() gives a Node: the list found by its style class is that ListView
-    private ListView<Chat> inboxList() {
-        return (ListView<Chat>) scene.getRoot().lookup(".chat-list");
+    private ListView<app.unichat.api.ChatList.Row> inboxList() {
+        return (ListView<app.unichat.api.ChatList.Row>) scene.getRoot().lookup(".chat-list");
     }
 
     @SuppressWarnings("unchecked") // lookup() gives a Node: the list found by its style class is that ListView
-    private ListView<Folder> folderList() {
-        return (ListView<Folder>) scene.getRoot().lookup(".folder-list");
+    private ListView<app.unichat.api.ChatList.Row> folderList() {
+        return (ListView<app.unichat.api.ChatList.Row>) scene.getRoot().lookup(".folder-list");
     }
 
     @SuppressWarnings("unchecked") // lookup() gives a Node: the list found by its style class is that ListView
-    private ListView<Chat> folderChats() {
-        return (ListView<Chat>) scene.getRoot().lookup(".folder-chats");
+    private ListView<app.unichat.api.ChatList.Row> folderChats() {
+        return (ListView<app.unichat.api.ChatList.Row>) scene.getRoot().lookup(".folder-chats");
     }
 
     private List<String> texts(String list) throws InterruptedException {

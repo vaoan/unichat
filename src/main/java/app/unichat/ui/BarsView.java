@@ -1,7 +1,6 @@
 package app.unichat.ui;
 
 import app.unichat.api.Bars;
-import app.unichat.model.Network;
 import app.unichat.ui.chats.AccountAlertBar;
 import javafx.application.Platform;
 import javafx.scene.control.Label;
@@ -24,16 +23,13 @@ final class BarsView {
     private boolean stale;
 
     /**
-     * {@code fix}: the person pressed an alert's fix, told to the core already; {@code openLink}: an update's page;
-     * {@code toast}: each toast the core says to this window, on the FX thread.
+     * {@code openLink}: an update's page; {@code toast}: each toast the core says to this window, on the FX thread. An
+     * alert's fix is told to the core, which puts the account's sign-in over the window.
      */
-    BarsView(Bars bars, Stage stage, Consumer<Network> fix, Consumer<String> openLink, Consumer<Bars.Toast> toast) {
+    BarsView(Bars bars, Stage stage, Consumer<String> openLink, Consumer<Bars.Toast> toast) {
         this.bars = bars;
         this.stage = stage;
-        alerts = new AccountAlertBar(n -> {
-            bars.fixAlert(n);
-            fix.accept(n);
-        });
+        alerts = new AccountAlertBar(bars::fixAlert);
         update = new UpdateBar(bars::dismissUpdate, openLink);
         banner.getStyleClass().add("connection-banner");
         banner.setMaxWidth(Double.MAX_VALUE);

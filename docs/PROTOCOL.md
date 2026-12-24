@@ -83,6 +83,20 @@ from; `bars_dismissUpdate`), and toasts (`bars_onToast`: the text and how long i
 preferences' warning comes first). `bars_onChanged` says when to ask again; `bars_fixAlert` puts the settings' sheet
 for that network's new account in the window's place.
 
+The chat list is the core's drawing (`chatList` role, per window): `chatList_view` gives the whole list as it shows now
+for that window's place: its title, whether it offers a new chat, the filters and accounts as choices (`on` for the one
+chosen), the favorites as tiles (each with what "+N" says when the row is cut before it), the header of a server or a
+folder open (its back button's words), the rows (a chat, a server standing for its channels, a server to add
+(`offer:<id>`), a channel not joined, a folder (`folder:<id>`); each with its title, picture (initials, colour, photo
+address, network), account tag, time, last line or who's typing, marks, badge and what a screen reader says), the empty
+text and whether "Recover from cloud" is offered. A window only says what the person chose: `chatList_choose` with a
+choice's id (`view:<View>`, `account:<id>` or `account:` for all, `newChat`, `recover`, `back`), which moves the place
+by the core's rules (`newChat` and `recover` put their sheet in it: new chat on the network shown, the settings'
+recover page), and `chatList_open` for a server to add, which the core adds and says in toasts. `chatList_onChanged`
+says when to ask again: at most every 250 ms for the chats, accounts and connection, and at once when the window's
+place moved. A row's photo is the core's file through `chat_media` (a handle; a browser loads it from
+`/file/<handle>?window=…&token=…`).
+
 ## Signing in
 
 `welcome` and `texts` are served always. Signed in, the core serves the session's roles (`chat`, `session`, …) and

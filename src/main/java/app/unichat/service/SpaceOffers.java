@@ -1,0 +1,102 @@
+package app.unichat.service;
+
+import app.unichat.model.Network;
+import app.unichat.support.I18n;
+import app.unichat.support.Later;
+
+import java.util.List;
+import java.util.Map;
+import java.util.Set;
+import java.util.concurrent.ConcurrentHashMap;
+
+/**
+ * What the chat lists show of servers beyond the chats themselves, for every window of a session: the names of channels
+ * you aren't in (from each server's hierarchy, asked once), the servers you're in that don't come into Unichat yet
+ * (Discord's, asked again every {@link #RECHECK_MS}: they arrive one by one) and bringing one in. Each change is told to
+ * {@code changed}.
+ */
+final class SpaceOffers {
+    /** List ids of servers you could add ({@link ChatService#groupOffers}). */
+    static final String OFFER_PREFIX = "offer:";
+    /** Servers keep arriving: the list of those to add is asked again once it's this old. */
+    static final long RECHECK_MS = 15_000;
+
+    private final ChatService svc;
+    private final Later later;
+    private final Toasts toasts;
+    private final Runnable changed;
+    private final Map<String, String> names = new ConcurrentHashMap<>();
+    private final Set<String> namesAsked = ConcurrentHashMap.newKeySet();
+    private final Map<Network, List<ChatService.GroupOffer>> offers = new ConcurrentHashMap<>();
+    /** The networks asked lately (or being asked): not again until {@link #RECHECK_MS} after. */
+    private final Set<Network> fresh = ConcurrentHashMap.newKeySet();
+    private final Set<String> adding = ConcurrentHashMap.newKeySet();
+
+    SpaceOffers(ChatService svc, Later later, Toasts toasts, Runnable changed) {
+        this.svc = svc;
+        this.later = later;
+        this.toasts = toasts;
+        this.changed = changed;
+    }
+
+    /** Names of channels not joined yet (room id → name), as far as they've been asked. */
+    Map<String, String> names() {
+        return names;
+    }
+
+    /** Asks {@code spaceId}'s hierarchy for its channels' names, once. */
+    void ensureNames(String spaceId) {
+        if (!namesAsked.add(spaceId)) return;
+        var _ = svc.spaceNames(spaceId).thenAccept(m -> {
+            names.putAll(m);
+            if (!m.isEmpty()) changed.run();
+        });
+    }
+
+    /** Servers of {@code n} you could add, as last heard: asked now if not lately, empty until the bridge answers. */
+    List<ChatService.GroupOffer> offers(Network n) {
+        if (fresh.add(n)) {
+            var _ = svc.groupOffers(n).whenComplete((l, err) -> {
+                var _ = later.after(RECHECK_MS, () -> fresh.remove(n));
+                if (err != null) {
+                    System.err.println("Group offers for " + n + " failed: " + err.getClass().getSimpleName());
+                    return;
+                }
+                if (l.equals(offers.put(n, List.copyOf(l)))) return;
+                changed.run();
+            });
+        }
+        return offers.getOrDefault(n, List.of());
+    }
+
+    /** Whether server {@code offerId} is being brought in. */
+    boolean adding(String offerId) {
+        return adding.contains(offerId);
+    }
+
+    /**
+     * Brings server {@code offerId} (one of those offered) into Unichat (a big one takes minutes: the bridge makes a room per
+     * channel), saying so in {@code window}'s toasts; once at a time.
+     */
+    void add(String window, String offerId) {
+        for (Map.Entry<Network, List<ChatService.GroupOffer>> e : offers.entrySet()) {
+            for (ChatService.GroupOffer o : e.getValue()) if (o.id().equals(offerId)) add(window, e.getKey(), offerId, o.name());
+        }
+    }
+
+    private void add(String window, Network n, String offerId, String name) {
+        if (!adding.add(offerId)) return;
+        toasts.tell(window, I18n.t("spaces.adding", name));
+        changed.run();
+        var _ = svc.addGroup(n, offerId).whenComplete((v, err) -> {
+            adding.remove(offerId);
+            if (err != null) {
+                toasts.tell(window, I18n.t("spaces.addFailed", name));
+            } else {
+                offers.computeIfPresent(n, (k, l) -> l.stream().filter(o -> !o.id().equals(offerId)).toList());
+                toasts.tell(window, I18n.t("spaces.alreadyIn", name));
+            }
+            changed.run();
+        });
+    }
+}

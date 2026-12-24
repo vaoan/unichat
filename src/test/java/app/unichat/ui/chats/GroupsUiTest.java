@@ -83,13 +83,13 @@ class GroupsUiTest {
     }
 
     @SuppressWarnings("unchecked") // lookup() gives a Node: the list found by its style class is that ListView
-    private static javafx.scene.control.ListView<app.unichat.model.Chat> chatList(Scene s) {
-        return (javafx.scene.control.ListView<app.unichat.model.Chat>) s.getRoot().lookup(".chat-list");
+    private static javafx.scene.control.ListView<app.unichat.api.ChatList.Row> chatList(Scene s) {
+        return (javafx.scene.control.ListView<app.unichat.api.ChatList.Row>) s.getRoot().lookup(".chat-list");
     }
 
     @SuppressWarnings("unchecked") // lookup() gives a Node: the list found by its style class is that ListView
-    private static javafx.scene.control.ListView<app.unichat.model.Chat> spaceList(Scene s) {
-        return (javafx.scene.control.ListView<app.unichat.model.Chat>) s.getRoot().lookup(".space-list");
+    private static javafx.scene.control.ListView<app.unichat.api.ChatList.Row> spaceList(Scene s) {
+        return (javafx.scene.control.ListView<app.unichat.api.ChatList.Row>) s.getRoot().lookup(".space-list");
     }
 
     private static List<String> spaceTexts(Scene s) {
@@ -103,10 +103,10 @@ class GroupsUiTest {
     }
 
     /** Opens a list row by id with Enter. */
-    private void enter(javafx.scene.control.ListView<app.unichat.model.Chat> list, String id) throws InterruptedException {
+    private void enter(javafx.scene.control.ListView<app.unichat.api.ChatList.Row> list, String id) throws InterruptedException {
         int i = fx(() -> {
             for (int k = 0; k < list.getItems().size(); k++) if (list.getItems().get(k).id().equals(id)) return k;
-            throw new AssertionError("no row " + id + " in " + list.getItems().stream().map(app.unichat.model.Chat::id).toList());
+            throw new AssertionError("no row " + id + " in " + list.getItems().stream().map(app.unichat.api.ChatList.Row::id).toList());
         });
         FxWait.onFx(() -> {
             list.requestFocus();
@@ -237,7 +237,7 @@ class GroupsUiTest {
     void discordServersNotInUnichatYetAreRowsLikeAnyChat() throws Exception {
         Scene scene = open(null); // Todos, with every contact
         app.unichat.service.ChatChanges.dropDemoServer(svc); // like a fresh Discord login: the bridge brings no server by itself
-        String offer = Spaces.OFFER_PREFIX + MockChatService.OFFERED_GUILD_ID;
+        String offer = "offer:" + MockChatService.OFFERED_GUILD_ID;
         var list = fx(() -> chatList(scene));
         FxWait.until("the server to add listed", () -> list.getItems().stream().anyMatch(c -> c.id().equals(offer)));
         FxWait.settled();
@@ -245,11 +245,11 @@ class GroupsUiTest {
         assertTrue(fx(list::getItems).stream().noneMatch(c -> c.title().startsWith("Otros servidores")), "no separate zone");
         enter(list, offer);
         FxWait.until("the added server's row", () -> list.getItems().stream()
-                .anyMatch(c -> c.space() && "Servidor de juegos".equals(c.title())));
+                .anyMatch(c -> c.kind() == app.unichat.api.ChatList.Kind.SERVER && "Servidor de juegos".equals(c.title())));
         assertTrue(svc.chats().stream().anyMatch(c -> c.space() && "Servidor de juegos".equals(c.title())), "the server came in");
         assertTrue(toastText(scene).contains("Servidor de juegos"), toastText(scene));
         assertTrue(fx(list::getItems).stream().noneMatch(c -> c.id().equals(offer)), "now a real server row");
-        assertTrue(fx(list::getItems).stream().anyMatch(c -> c.space() && "Servidor de juegos".equals(c.title())));
+        assertTrue(fx(list::getItems).stream().anyMatch(c -> c.kind() == app.unichat.api.ChatList.Kind.SERVER && "Servidor de juegos".equals(c.title())));
         svc.stop();
     }
 
@@ -257,7 +257,7 @@ class GroupsUiTest {
     void searchFindsServersToAdd() throws Exception {
         Scene scene = open(Network.DISCORD);
         FxWait.onFx(() -> ((javafx.scene.control.TextField) scene.getRoot().lookup(".search-field")).setText("juegos"));
-        String offer = Spaces.OFFER_PREFIX + MockChatService.OFFERED_GUILD_ID;
+        String offer = "offer:" + MockChatService.OFFERED_GUILD_ID;
         FxWait.until("the server to add found", () -> chatList(scene).getItems().stream().anyMatch(c -> c.id().equals(offer)));
         assertTrue(fx(() -> chatList(scene).getItems()).stream().anyMatch(c -> c.id().equals(offer)));
         svc.stop();
@@ -314,8 +314,8 @@ class GroupsUiTest {
         enter(list, "!server:demo");
         clickRail(scene, "WhatsApp");
         assertFalse(fx(() -> spaceOpen(scene)), "another network: its chats, not the server");
-        assertTrue(fx(list::getItems).stream().allMatch(c -> c.network() == Network.WHATSAPP || c.id().startsWith("offer")),
-                fx(list::getItems).stream().map(app.unichat.model.Chat::id).toList().toString());
+        assertTrue(fx(list::getItems).stream().allMatch(c -> c.picture().network() == Network.WHATSAPP || c.id().startsWith("offer")),
+                fx(list::getItems).stream().map(app.unichat.api.ChatList.Row::id).toList().toString());
         svc.stop();
     }
 }

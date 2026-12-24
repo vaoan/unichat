@@ -1,0 +1,79 @@
+package app.unichat.api;
+
+import app.unichat.model.Network;
+import org.jspecify.annotations.Nullable;
+
+import java.util.List;
+
+/**
+ * One window's chat list as the core draws it ({@link #view}): its title, the choices above it (filters, accounts),
+ * the favorites, the header of a server or folder open, its rows and what it says when it has none. A window draws it
+ * as it comes, again at each {@link #onChanged}, and tells the core what the person chose ({@link #choose}). Whatever
+ * strangers wrote (names, previews) is in it as text.
+ */
+public interface ChatList {
+    /**
+     * The whole list: its {@code title}, whether it offers a new chat, the {@code filters} and {@code accounts} to
+     * choose from (none when not offered), the {@code favorites}, the {@code header} of a server or folder open (null
+     * for none), the {@code rows}, the text it shows with no rows ({@code empty}) and whether it offers to recover from
+     * the cloud.
+     */
+    record ChatListView(String title, boolean offersNewChat, List<Choice> filters, List<Choice> accounts, List<Tile> favorites,
+                        @Nullable Header header, List<Row> rows, String empty, boolean offersRecover) {}
+
+    /** Something to choose: its id for {@link #choose}, its label, whether it's the one chosen, its name for a screen reader. */
+    record Choice(String id, String label, boolean on, String a11y) {}
+
+    /** Over a server's channels or a folder's chats: its title, the back button's name and its actions. */
+    record Header(String title, String back, List<MenuItem> actions) {}
+
+    /** What a row is: a chat, a server (its channels inside), a server still to add, a channel still to join, a folder. */
+    enum Kind { CHAT, SERVER, OFFER, UNJOINED, FOLDER }
+
+    /**
+     * One row: its {@code id} (the chat's, {@code offer:<id>}, {@code folder:<id>}), what it is, its title and
+     * picture, the account it's of (null unless the network has several and none is chosen), the time of its last
+     * activity, its preview (who's typing while {@code typing}), whether it's unread, its marks, its badge (null for
+     * none), whether it's the chat open, and what a screen reader says for it.
+     */
+    record Row(String id, Kind kind, String title, Picture picture, @Nullable AccountTag account, String stamp, String preview,
+               boolean typing, boolean unread, Marks marks, @Nullable Badge badge, boolean current, String a11y) {}
+
+    /**
+     * A row's picture: the initials and their colour shown until the picture at {@code url} (null for none) is loaded, and
+     * the network's badge over it (null when network badges are off).
+     */
+    record Picture(String initials, String color, @Nullable String url, @Nullable Network network) {}
+
+    /** Which of several accounts a row is of: its short name, the whole one as said (a tooltip) and its colour. */
+    record AccountTag(String shortName, String name, String color) {}
+
+    /** A row's marks: a reminder set, muted, pinned. */
+    record Marks(boolean reminder, boolean muted, boolean pinned) {}
+
+    /** A row's badge: its text ("" for a {@code dot}), and whether the chat is muted. */
+    record Badge(String text, boolean dot, boolean muted) {}
+
+    /**
+     * A favorite: the row it opens ({@code rowId}, {@code kind}), its short name and its whole one, picture, unread dot,
+     * whether it's the chat open, what a screen reader says, and the "+N" button's name when the row is cut before it.
+     */
+    record Tile(String rowId, Kind kind, String name, String whole, Picture picture, boolean unread, boolean current, String a11y,
+                String moreA11y) {}
+
+    /** The list as it is now. */
+    ChatListView view();
+
+    /**
+     * The person chose {@code choiceId}: {@code view:<View>} a filter, {@code account:<id>} an account
+     * ({@code account:} for all), {@code newChat} the new chat sheet, {@code recover} the cloud's recovery, {@code back}
+     * out of the server or folder open. An id the list doesn't know changes nothing.
+     */
+    void choose(String choiceId);
+
+    /** The person clicked row {@code rowId}: a server to add is added, saying so in this window's toasts. */
+    void open(String rowId);
+
+    /** Hears that the list changed (ask {@link #view} again): at most once per 250 ms, and at once when the window moves; null stops. */
+    void onChanged(@Nullable Runnable listener);
+}

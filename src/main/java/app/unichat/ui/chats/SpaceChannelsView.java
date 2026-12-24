@@ -1,16 +1,14 @@
 package app.unichat.ui.chats;
 
-import app.unichat.service.InboxRows;
-import app.unichat.service.ChatFilter;
+import app.unichat.api.ChatList;
+import app.unichat.service.ChatService;
+import app.unichat.support.I18n;
 import app.unichat.ui.Icons;
 import app.unichat.ui.ListRows;
 import app.unichat.ui.Nodes;
-import app.unichat.model.Chat;
-import app.unichat.service.ChatService;
-import app.unichat.support.I18n;
+import javafx.application.Platform;
 import javafx.collections.FXCollections;
 import javafx.collections.ObservableList;
-import javafx.application.Platform;
 import javafx.geometry.Pos;
 import javafx.scene.control.Button;
 import javafx.scene.control.ContextMenu;
@@ -29,28 +27,25 @@ import java.util.Set;
 import java.util.function.Consumer;
 import java.util.function.Function;
 import java.util.function.Supplier;
-import java.util.Objects;
 
-/** A server's channels, which slide over the chat list like a Telegram forum's topics. */
+/** A server's channels as the core drew them, which slide over the chat list like a Telegram forum's topics. */
 final class SpaceChannelsView extends VBox {
     private final ChatService svc;
-    private final Spaces spaces;
-    private final Consumer<Chat> open;
-    private final ObservableList<Chat> items = FXCollections.observableArrayList();
-    private final ListView<Chat> list = new ListView<>(items);
+    private final Consumer<ChatList.Row> open;
+    private final ObservableList<ChatList.Row> items = FXCollections.observableArrayList();
+    private final ListView<ChatList.Row> list = new ListView<>(items);
     private final Label title = new Label();
+    private final Label empty = new Label();
     private final Button markRead = Icons.iconButton(Icons.CHECK_DOUBLE, I18n.t("spaceChannels.markAllRead"), this::markRead);
     private final Button back;
     private final Set<String> channelsAsked = new HashSet<>();
     /** The server showing, or null. */
     private @Nullable String openId;
-    private InboxRows.Rows rows = InboxRows.Rows.EMPTY;
     private boolean updating;
 
-    SpaceChannelsView(ChatService svc, Spaces spaces, Supplier<ListCell<Chat>> cells, Consumer<Chat> open,
-                      Function<Chat, @Nullable ContextMenu> rowMenu, Runnable onBack) {
+    SpaceChannelsView(ChatService svc, Supplier<ListCell<ChatList.Row>> cells, Consumer<ChatList.Row> open,
+                      Function<ChatList.Row, @Nullable ContextMenu> rowMenu, Runnable onBack) {
         this.svc = svc;
-        this.spaces = spaces;
         this.open = open;
         back = Icons.iconButton(Icons.CHEVRON_LEFT, I18n.t("spaceChannels.back"), onBack);
         title.getStyleClass().add("space-title");
@@ -68,15 +63,16 @@ final class SpaceChannelsView extends VBox {
         Nodes.show(this, false);
     }
 
-    private void configureList(Supplier<ListCell<Chat>> cells, Function<Chat, @Nullable ContextMenu> rowMenu, Runnable onBack) {
+    private void configureList(Supplier<ListCell<ChatList.Row>> cells, Function<ChatList.Row, @Nullable ContextMenu> rowMenu, Runnable onBack) {
         list.getStyleClass().addAll("chat-list", "space-list");
         list.setCellFactory(v -> cells.get());
-        Label noChannels = new Label(I18n.t("spaceChannels.loading"));
-        noChannels.getStyleClass().add("empty-label");
-        list.setPlaceholder(noChannels);
+        empty.getStyleClass().add("empty-label");
+        empty.setWrapText(true);
+        list.setPlaceholder(empty);
         ChatMenus.onMenuKey(list, rowMenu);
         list.setOnKeyPressed(e -> {
-            if (e.getCode() == KeyCode.ENTER) open.accept(list.getSelectionModel().getSelectedItem());
+            ChatList.Row sel = list.getSelectionModel().getSelectedItem();
+            if (e.getCode() == KeyCode.ENTER && sel != null) open.accept(sel);
             if (e.getCode() == KeyCode.ESCAPE || e.getCode() == KeyCode.LEFT) {
                 onBack.run();
                 e.consume();
@@ -84,7 +80,7 @@ final class SpaceChannelsView extends VBox {
         });
         list.getSelectionModel().selectedItemProperty().addListener((o, a, c) -> {
             // After the list has finished selecting (see ChatListPane).
-            if (!updating && c != null && list.isFocused() && actsLikeChat(c)) Platform.runLater(() -> {
+            if (!updating && c != null && list.isFocused() && c.kind() == ChatList.Kind.CHAT) Platform.runLater(() -> {
                 if (list.getSelectionModel().getSelectedItem() == c) open.accept(c);
             });
         });
@@ -95,67 +91,51 @@ final class SpaceChannelsView extends VBox {
 
     boolean isOpen() { return openId != null; }
 
-    /** Shows server {@code id}; call {@link #refresh} next. */
-    void open(String id) {
-        // Discord brings a server's channels as people write in them: on opening, ask for all of them (once).
+    /** Server {@code id} is being opened: Discord brings a server's channels as people write in them, so all are asked for, once. */
+    void opening(String id) {
         if (channelsAsked.add(id)) svc.loadAllChannels(id).exceptionally(e -> null);
-        openId = id;
-        spaces.ensureNames(id);
     }
 
-    /** Back to whatever it covers; call {@link #refresh} next. */
-    void close() {
-        openId = null;
-    }
-
-    boolean isUnjoined(Chat c) {
-        return rows.unjoined().contains(c.id());
-    }
-
-    boolean actsLikeChat(Chat c) {
-        return !c.space() && !Spaces.isOffer(c) && !isUnjoined(c);
-    }
-
-    /** Reads the open server's channels from {@code all}, for {@link #showRows} to put on screen. */
-    void refresh(List<Chat> all, ChatFilter f) {
-        String id = openId;
-        if (id == null) {
-            rows = InboxRows.Rows.EMPTY;
-        } else {
-            Chat s = Objects.requireNonNull(svc.chat(id), "ChatListPane.refresh closes a server that's gone first");
-            title.setText(s.title());
-            rows = InboxRows.channels(all, id, f.accountId(), spaces.names());
-            list.setAccessibleText(I18n.t("spaceChannels.listLabel", s.title()));
+    /**
+     * Shows server {@code id} (null: none) as the core drew it, its header and rows, and runs {@code select}: what a
+     * redraw selects isn't the person opening a channel.
+     */
+    void draw(@Nullable String id, ChatList.@Nullable Header header, List<ChatList.Row> rows, String emptyText, Runnable select) {
+        openId = header == null ? null : id;
+        if (header != null) {
+            title.setText(header.title());
+            back.setAccessibleText(header.back());
+            back.getTooltip().setText(header.back());
+            list.setAccessibleText(I18n.t("spaceChannels.listLabel", header.title()));
         }
-    }
-
-    /** Puts the rows in the list and runs {@code select}: what a redraw selects isn't the person opening a channel. */
-    void showRows(Runnable select) {
+        empty.setText(emptyText);
         updating = true; // NOPMD: UnusedAssignment, read by the listeners the change below fires
         try {
-            ListRows.show(items, rows.rows(), Chat::id);
+            ListRows.show(items, openId == null ? List.of() : rows, ChatList.Row::id);
             select.run();
+        } finally {
+            updating = false;
+        }
+        markRead.setDisable(items.stream().noneMatch(r -> r.kind() == ChatList.Kind.CHAT && r.unread()));
+        Nodes.show(this, openId != null);
+    }
+
+    /** The rows on show. */
+    List<ChatList.Row> rows() { return items; }
+
+    void select(@Nullable String rowId) {
+        int si = -1;
+        for (int i = 0; i < items.size(); i++) if (items.get(i).id().equals(rowId)) si = i;
+        updating = true; // NOPMD: UnusedAssignment, read by the listeners the change below fires
+        try {
+            if (si >= 0) list.getSelectionModel().select(si);
+            else list.getSelectionModel().clearSelection();
         } finally {
             updating = false;
         }
     }
 
-    void redraw() {
-        ListRows.redraw(list);
-        markRead.setDisable(items.stream().noneMatch(c -> actsLikeChat(c) && c.isUnread()));
-    }
-
-    void setBackText(String text) {
-        back.setAccessibleText(text);
-        back.getTooltip().setText(text);
-    }
-
-    void select(@Nullable String chatId) {
-        int si = -1;
-        for (int i = 0; i < items.size(); i++) if (items.get(i).id().equals(chatId)) si = i;
-        if (si >= 0) list.getSelectionModel().select(si);
-        else list.getSelectionModel().clearSelection();
-    }
+    void scrollTo(int row) { list.scrollTo(row); }
 
     /** Keyboard into the list, keeping the open chat selected. */
     void focusList() {
@@ -175,7 +155,7 @@ final class SpaceChannelsView extends VBox {
 
     /** Clears the unread state of every channel of the open server. */
     private void markRead() {
-        for (Chat c : List.copyOf(items)) if (actsLikeChat(c) && c.isUnread()) svc.markRead(c.id());
+        for (ChatList.Row r : List.copyOf(items)) if (r.kind() == ChatList.Kind.CHAT && r.unread()) svc.markRead(r.id());
         list.requestFocus();
     }
 }

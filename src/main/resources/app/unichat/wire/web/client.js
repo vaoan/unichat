@@ -98,6 +98,11 @@ export function events(lost) {
 /** Runs {@code then} each time the core serves or withdraws a role (signing in or out). */
 export function onRoles(then) { rolesHeard.push(then); }
 
+/** The address of the file a handle names, for an img (it can't send headers: the token and the window go in the query). */
+export function fileAddress(handle) {
+  return 'file/' + encodeURIComponent(handle) + '?window=' + encodeURIComponent(windowId) + '&token=' + encodeURIComponent(token);
+}
+
 /** Sends a file the person chose to the core, and gives its handle. */
 export async function upload(file) {
   const r = await fetch('upload', {method: 'POST', headers: headers({'X-Unichat-Name': encodeURIComponent(file.name)}), body: file});

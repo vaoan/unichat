@@ -29,13 +29,13 @@ What phase 1 already shows beyond these rows: the chats listed in the core's ord
 | Rail | One button per network in use, with: | — | 2 |
 | Rail | A network's menu: | — | 2 |
 | Rail | The gear opens Settings, straight on Cloud while files are going up. | — | 2 |
-| Chat list | New chat, accounts, and a search box with a clear button. | — | 2 |
-| Chat list | Filters: all, unread, favorites, low priority. | — | 2 |
-| Chat list | Views: inbox, unread, favorites, low priority, archived, folders. Each has its title and its empty state. | — | 2 |
-| Chat list | A favorites row of tiles for favorite chats and folders, with "+N" for the rest. | — | 2 |
-| Chat list | Each row shows: | — | 2 |
+| Chat list | New chat, accounts, and a search box with a clear button. | WebChatListUiTest.theSearchFindsAndClears, ChatListsTest.theFiltersAndAccountsAreChoices | 2 |
+| Chat list | Filters: all, unread, favorites, low priority. | WebChatListUiTest.theFiltersShowTheCoresLists | 2 |
+| Chat list | Views: inbox, unread, favorites, low priority, archived, folders. Each has its title and its empty state. | WebChatListUiTest.eachViewHasItsTitleAndEmptyState, ChatListsTest.eachViewHasItsTitleAndEmptyText | 2 |
+| Chat list | A favorites row of tiles for favorite chats and folders, with "+N" for the rest. | WebChatListUiTest.favoritesShowAsTilesWithMoreForTheRest, ChatListsTest.favoritesOnlyInTheInboxUnsearched | 2 |
+| Chat list | Each row shows: | WebChatListUiTest.aRowShowsWhatTheCoreDrew, WebChatListUiTest.aStrangersNamesAreTextEverywhere, ChatRowsTest.aRowSaysYouOrTheSendersFirstName | 2 |
 | Chat list | Discord servers: | — | 2 |
-| Chat list | An empty inbox offers "Recover from cloud" (RecoverPane). | — | 2 |
+| Chat list | An empty inbox offers "Recover from cloud" (RecoverPane). | WebChatListUiTest.anEmptyInboxOffersRecoverFromTheCloud, ChatListsTest.recoverIsOfferedOnlyWithNoAccountAndACloud | 2 |
 | Chat list | Archive open (`ArchiveWaking.setArchiveOpen`, `archivedChatOpened`, `setOpenChat`). | — | 2 |
 | Chat list | A chat's menu: | — | 2 |
 | Chat list | A server's menu: favorite, pin, mute, archive, folders. | — | 2 |

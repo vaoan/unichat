@@ -80,17 +80,20 @@ class WebShellUiTest {
     void itListsTheCoresChats() throws Exception {
         try (CoreAlone core = CoreAlone.start(svc); HeadlessChrome chrome = HeadlessChrome.start(); WebPage p = chrome.page()) {
             ready(p, core);
-            p.waitFor("document.querySelectorAll('.chats .chat').length === " + svc.chats().size());
-            assertEquals(svc.chats().getFirst().title(), p.text(".chats .chat .title"));
+            List<String> rows = app.unichat.service.WindowViews.of(svc).list(WebSteps.windowId(p)).view().rows().stream()
+                    .map(app.unichat.api.ChatList.Row::id).toList();
+            p.waitFor("JSON.stringify([...document.querySelectorAll('.rows .row')].map(r => r.dataset.id)) === "
+                    + quoted(HeadlessChrome.JSON.writeValueAsString(rows)));
+            assertEquals(WebSteps.inboxChats(svc).getFirst().title(), p.text(WebSteps.CHAT_ROW + " .title"));
         }
     }
 
     @Test
     void aChatOpensAndWhatsSentReachesTheCoreAndComesBack() throws Exception {
-        Chat first = svc.chats().getFirst();
+        Chat first = WebSteps.inboxChats(svc).getFirst();
         try (CoreAlone core = CoreAlone.start(svc); HeadlessChrome chrome = HeadlessChrome.start(); WebPage p = chrome.page()) {
             ready(p, core);
-            p.click(".chats .chat[data-id=" + quoted(first.id()) + "]");
+            p.click(WebSteps.CHAT_ROW + "[data-id=" + quoted(first.id()) + "]");
             p.waitFor("document.getElementById('chat-title').textContent === " + quoted(first.title()));
             p.waitFor("document.querySelectorAll('#messages .message').length === " + svc.messages(first.id()).size());
             p.screenshot(java.nio.file.Path.of("target", "web-shell.png")); // what it looks like, for whoever changes it
@@ -111,10 +114,10 @@ class WebShellUiTest {
                 return java.util.concurrent.CompletableFuture.failedFuture(new IllegalStateException("offline"));
             }
         };
-        Chat first = refusing.chats().getFirst();
+        Chat first = WebSteps.inboxChats(refusing).getFirst();
         try (CoreAlone core = CoreAlone.start(refusing); HeadlessChrome chrome = HeadlessChrome.start(); WebPage p = chrome.page()) {
             ready(p, core);
-            p.click(".chats .chat[data-id=" + quoted(first.id()) + "]");
+            p.click(WebSteps.CHAT_ROW + "[data-id=" + quoted(first.id()) + "]");
             p.waitFor("document.getElementById('chat-title').textContent === " + quoted(first.title()));
             p.type("#text", "hola");
             p.key("Enter");
@@ -128,10 +131,10 @@ class WebShellUiTest {
     /** What is typed reaches the core in the order typed, however its answers come back: the last keystroke wins. */
     @Test
     void draftsReachTheCoreInTheOrderTyped() throws Exception {
-        Chat first = svc.chats().getFirst();
+        Chat first = WebSteps.inboxChats(svc).getFirst();
         try (CoreAlone core = CoreAlone.start(svc); HeadlessChrome chrome = HeadlessChrome.start(); WebPage p = chrome.page()) {
             ready(p, core);
-            p.click(".chats .chat[data-id=" + quoted(first.id()) + "]");
+            p.click(WebSteps.CHAT_ROW + "[data-id=" + quoted(first.id()) + "]");
             p.waitFor("document.getElementById('chat-title').textContent === " + quoted(first.title()));
             settled(p);
             var _ = p.eval("""
@@ -159,10 +162,10 @@ class WebShellUiTest {
 
     @Test
     void whatAStrangerWritesIsShownAsTextNeverAsMarkup() throws Exception {
-        Chat first = svc.chats().getFirst();
+        Chat first = WebSteps.inboxChats(svc).getFirst();
         try (CoreAlone core = CoreAlone.start(svc); HeadlessChrome chrome = HeadlessChrome.start(); WebPage p = chrome.page()) {
             ready(p, core);
-            p.click(".chats .chat[data-id=" + quoted(first.id()) + "]");
+            p.click(WebSteps.CHAT_ROW + "[data-id=" + quoted(first.id()) + "]");
             p.waitFor("document.querySelectorAll('#messages .message').length > 0");
             var _ = svc.sendText(first.id(), "<img src=x onerror=\"document.body.dataset.owned='yes'\">", null);
             p.waitFor("document.querySelector('#messages .message:last-child .body')?.textContent.startsWith('<img')");
@@ -173,10 +176,10 @@ class WebShellUiTest {
 
     @Test
     void aReloadComesBackWhereItWas() throws Exception {
-        Chat second = svc.chats().get(1);
+        Chat second = WebSteps.inboxChats(svc).get(1);
         try (CoreAlone core = CoreAlone.start(svc); HeadlessChrome chrome = HeadlessChrome.start(); WebPage p = chrome.page()) {
             ready(p, core);
-            p.click(".chats .chat[data-id=" + quoted(second.id()) + "]");
+            p.click(WebSteps.CHAT_ROW + "[data-id=" + quoted(second.id()) + "]");
             p.waitFor("document.getElementById('chat-title').textContent === " + quoted(second.title()));
             p.type("#text", "hola");
             settled(p);
@@ -201,26 +204,26 @@ class WebShellUiTest {
             var _ = two.eval("Object.entries(" + stored + ").forEach(([k, v]) => sessionStorage.setItem(k, v))");
             try {
                 two.open(URI.create(core.address() + "?check"));
-                two.waitFor("document.querySelectorAll('.chats .chat').length > 0");
+                two.waitFor(WebSteps.LISTED);
             } catch (java.io.IOException refused) {
                 // no code of its own: it shows why, and the first is untouched
             }
             one.open(URI.create(core.address() + "?check")); // the first's reload
-            one.waitFor("document.querySelectorAll('.chats .chat').length > 0");
+            one.waitFor(WebSteps.LISTED);
         }
     }
 
     @Test
     void twoTabsKeepTheirOwnPlace() throws Exception {
-        Chat first = svc.chats().getFirst();
-        Chat second = svc.chats().get(1);
+        Chat first = WebSteps.inboxChats(svc).getFirst();
+        Chat second = WebSteps.inboxChats(svc).get(1);
         try (CoreAlone core = CoreAlone.start(svc); HeadlessChrome chrome = HeadlessChrome.start();
              WebPage one = chrome.page(); WebPage two = chrome.newPage()) {
             ready(one, core);
             ready(two, core);
-            one.click(".chats .chat[data-id=" + quoted(first.id()) + "]");
+            one.click(WebSteps.CHAT_ROW + "[data-id=" + quoted(first.id()) + "]");
             one.waitFor("document.getElementById('chat-title').textContent === " + quoted(first.title()));
-            two.click(".chats .chat[data-id=" + quoted(second.id()) + "]");
+            two.click(WebSteps.CHAT_ROW + "[data-id=" + quoted(second.id()) + "]");
             two.waitFor("document.getElementById('chat-title').textContent === " + quoted(second.title()));
             settled(one);
             assertEquals(first.title(), one.text("#chat-title"), "the other tab's move is its own");
@@ -233,11 +236,11 @@ class WebShellUiTest {
             p.open(page(core));
             until(p, "document.getElementById('demo') !== null");
             p.click("#demo");
-            until(p, "document.querySelectorAll('.chats .chat').length > 0");
+            until(p, WebSteps.LISTED);
             p.click("#sign-out");
             until(p, "document.getElementById('demo') !== null");
             p.click("#demo");
-            until(p, "document.querySelectorAll('.chats .chat').length > 0");
+            until(p, WebSteps.LISTED);
         }
     }
 
@@ -249,7 +252,7 @@ class WebShellUiTest {
             assertEquals("es", p.eval("document.documentElement.lang"));
             p.waitFor("document.title === " + quoted(WindowStates.title(app.unichat.service.UnreadCount.of(svc.chats())))); // the core's, in its language
             assertEquals(I18n.t("chatList.title.unread"), p.text(".rail [data-view=UNREAD]"), "the lists as the core names them");
-            p.click(".chats .chat");
+            p.click(WebSteps.CHAT_ROW);
             p.waitFor("document.getElementById('send') !== null");
             assertEquals("Enviar", p.text("#send"));
         }
@@ -259,7 +262,7 @@ class WebShellUiTest {
     void itIsUsableByKeyboardAlone() throws Exception {
         try (CoreAlone core = CoreAlone.start(svc); HeadlessChrome chrome = HeadlessChrome.start(); WebPage p = chrome.page()) {
             ready(p, core);
-            p.click(".chats .chat");
+            p.click(WebSteps.CHAT_ROW);
             p.waitFor("document.getElementById('send') !== null");
             var _ = p.eval("document.activeElement.blur()");
             Set<String> reached = new HashSet<>();

@@ -64,12 +64,18 @@ class EmptyInboxRecoverUiTest {
         @Override public List<Chat> chats() { return List.of(); }
     }
 
-    /** A bridge service whose one account is waiting to sign in again: no network connected, but not a fresh computer. */
+    /**
+     * A bridge service whose one account is waiting to sign in again: no network connected, but not a fresh computer. No
+     * server to add either: the list would draw those, and the empty text wouldn't show.
+     */
     private static final class SignedOut extends BridgeDemo {
         @Override public List<Account> accounts() {
             return List.of(new Account("whatsapp:1", app.unichat.model.Network.WHATSAPP, "Personal", app.unichat.model.AccountStatus.NEEDS_LOGIN, null));
         }
         @Override public List<Chat> chats() { return List.of(); }
+        @Override public java.util.concurrent.CompletableFuture<List<GroupOffer>> groupOffers(app.unichat.model.Network network) {
+            return java.util.concurrent.CompletableFuture.completedFuture(List.of());
+        }
     }
 
     /** The demo's bridge with its accounts and no chat: the list is empty, but a network is there. */
@@ -225,6 +231,7 @@ class EmptyInboxRecoverUiTest {
     private record Window(Stage stage, MainView view) {}
 
     private Window window(ChatService svc) throws InterruptedException {
+        app.unichat.service.WindowViews.of(svc).useCloud(account.cloud()); // the core's, as the session gives it (SessionCore)
         Window w = FxWait.fx(() -> {
             Stage s = new Stage();
             s.setOpacity(0);

@@ -1681,6 +1681,49 @@
         }
       } ]
     },
+    "chatList" : {
+      "choose" : [ {
+        "params" : [ {
+          "type" : "string",
+          "x-name" : "choiceId"
+        } ],
+        "types" : [ "java.lang.String" ],
+        "result" : {
+          "type" : "null"
+        }
+      } ],
+      "onChanged" : [ {
+        "params" : [ {
+          "anyOf" : [ {
+            "x-role" : "Runnable"
+          }, {
+            "type" : "null"
+          } ],
+          "x-name" : "listener"
+        } ],
+        "types" : [ "java.lang.Runnable" ],
+        "result" : {
+          "type" : "null"
+        }
+      } ],
+      "open" : [ {
+        "params" : [ {
+          "type" : "string",
+          "x-name" : "rowId"
+        } ],
+        "types" : [ "java.lang.String" ],
+        "result" : {
+          "type" : "null"
+        }
+      } ],
+      "view" : [ {
+        "params" : [ ],
+        "types" : [ ],
+        "result" : {
+          "$ref" : "#/$defs/ChatList.ChatListView"
+        }
+      } ]
+    },
     "cloudAccounts" : {
       "appKey" : [ {
         "params" : [ {
@@ -5254,6 +5297,293 @@
       },
       "required" : [ "id", "network", "title", "group", "unreadCount", "mentionCount", "markedUnread", "favorite", "lowPriority", "archived", "muted", "invite", "pinned", "lastActivity", "lastPreview", "lastOutgoing", "bridgeBot", "features", "space", "personalSpace", "spaceChildren", "spaceParents", "members", "typing" ]
     },
+    "ChatList.AccountTag" : {
+      "x-java" : "app.unichat.api.ChatList$AccountTag",
+      "type" : "object",
+      "additionalProperties" : false,
+      "properties" : {
+        "@type" : {
+          "const" : "app.unichat.api.ChatList$AccountTag"
+        },
+        "shortName" : {
+          "type" : "string"
+        },
+        "name" : {
+          "type" : "string"
+        },
+        "color" : {
+          "type" : "string"
+        }
+      },
+      "required" : [ "shortName", "name", "color" ]
+    },
+    "ChatList.Badge" : {
+      "x-java" : "app.unichat.api.ChatList$Badge",
+      "type" : "object",
+      "additionalProperties" : false,
+      "properties" : {
+        "@type" : {
+          "const" : "app.unichat.api.ChatList$Badge"
+        },
+        "text" : {
+          "type" : "string"
+        },
+        "dot" : {
+          "type" : "boolean"
+        },
+        "muted" : {
+          "type" : "boolean"
+        }
+      },
+      "required" : [ "text", "dot", "muted" ]
+    },
+    "ChatList.ChatListView" : {
+      "x-java" : "app.unichat.api.ChatList$ChatListView",
+      "type" : "object",
+      "additionalProperties" : false,
+      "properties" : {
+        "@type" : {
+          "const" : "app.unichat.api.ChatList$ChatListView"
+        },
+        "title" : {
+          "type" : "string"
+        },
+        "offersNewChat" : {
+          "type" : "boolean"
+        },
+        "filters" : {
+          "type" : "array",
+          "items" : {
+            "$ref" : "#/$defs/ChatList.Choice"
+          }
+        },
+        "accounts" : {
+          "type" : "array",
+          "items" : {
+            "$ref" : "#/$defs/ChatList.Choice"
+          }
+        },
+        "favorites" : {
+          "type" : "array",
+          "items" : {
+            "$ref" : "#/$defs/ChatList.Tile"
+          }
+        },
+        "header" : {
+          "anyOf" : [ {
+            "$ref" : "#/$defs/ChatList.Header"
+          }, {
+            "type" : "null"
+          } ]
+        },
+        "rows" : {
+          "type" : "array",
+          "items" : {
+            "$ref" : "#/$defs/ChatList.Row"
+          }
+        },
+        "empty" : {
+          "type" : "string"
+        },
+        "offersRecover" : {
+          "type" : "boolean"
+        }
+      },
+      "required" : [ "title", "offersNewChat", "filters", "accounts", "favorites", "rows", "empty", "offersRecover" ]
+    },
+    "ChatList.Choice" : {
+      "x-java" : "app.unichat.api.ChatList$Choice",
+      "type" : "object",
+      "additionalProperties" : false,
+      "properties" : {
+        "@type" : {
+          "const" : "app.unichat.api.ChatList$Choice"
+        },
+        "id" : {
+          "type" : "string"
+        },
+        "label" : {
+          "type" : "string"
+        },
+        "on" : {
+          "type" : "boolean"
+        },
+        "a11y" : {
+          "type" : "string"
+        }
+      },
+      "required" : [ "id", "label", "on", "a11y" ]
+    },
+    "ChatList.Header" : {
+      "x-java" : "app.unichat.api.ChatList$Header",
+      "type" : "object",
+      "additionalProperties" : false,
+      "properties" : {
+        "@type" : {
+          "const" : "app.unichat.api.ChatList$Header"
+        },
+        "title" : {
+          "type" : "string"
+        },
+        "back" : {
+          "type" : "string"
+        },
+        "actions" : {
+          "type" : "array",
+          "items" : {
+            "$ref" : "#/$defs/MenuItem"
+          }
+        }
+      },
+      "required" : [ "title", "back", "actions" ]
+    },
+    "ChatList.Kind" : {
+      "x-java" : "app.unichat.api.ChatList$Kind",
+      "enum" : [ "CHAT", "SERVER", "OFFER", "UNJOINED", "FOLDER" ]
+    },
+    "ChatList.Marks" : {
+      "x-java" : "app.unichat.api.ChatList$Marks",
+      "type" : "object",
+      "additionalProperties" : false,
+      "properties" : {
+        "@type" : {
+          "const" : "app.unichat.api.ChatList$Marks"
+        },
+        "reminder" : {
+          "type" : "boolean"
+        },
+        "muted" : {
+          "type" : "boolean"
+        },
+        "pinned" : {
+          "type" : "boolean"
+        }
+      },
+      "required" : [ "reminder", "muted", "pinned" ]
+    },
+    "ChatList.Picture" : {
+      "x-java" : "app.unichat.api.ChatList$Picture",
+      "type" : "object",
+      "additionalProperties" : false,
+      "properties" : {
+        "@type" : {
+          "const" : "app.unichat.api.ChatList$Picture"
+        },
+        "initials" : {
+          "type" : "string"
+        },
+        "color" : {
+          "type" : "string"
+        },
+        "url" : {
+          "type" : [ "string", "null" ]
+        },
+        "network" : {
+          "anyOf" : [ {
+            "$ref" : "#/$defs/Network"
+          }, {
+            "type" : "null"
+          } ]
+        }
+      },
+      "required" : [ "initials", "color" ]
+    },
+    "ChatList.Row" : {
+      "x-java" : "app.unichat.api.ChatList$Row",
+      "type" : "object",
+      "additionalProperties" : false,
+      "properties" : {
+        "@type" : {
+          "const" : "app.unichat.api.ChatList$Row"
+        },
+        "id" : {
+          "type" : "string"
+        },
+        "kind" : {
+          "$ref" : "#/$defs/ChatList.Kind"
+        },
+        "title" : {
+          "type" : "string"
+        },
+        "picture" : {
+          "$ref" : "#/$defs/ChatList.Picture"
+        },
+        "account" : {
+          "anyOf" : [ {
+            "$ref" : "#/$defs/ChatList.AccountTag"
+          }, {
+            "type" : "null"
+          } ]
+        },
+        "stamp" : {
+          "type" : "string"
+        },
+        "preview" : {
+          "type" : "string"
+        },
+        "typing" : {
+          "type" : "boolean"
+        },
+        "unread" : {
+          "type" : "boolean"
+        },
+        "marks" : {
+          "$ref" : "#/$defs/ChatList.Marks"
+        },
+        "badge" : {
+          "anyOf" : [ {
+            "$ref" : "#/$defs/ChatList.Badge"
+          }, {
+            "type" : "null"
+          } ]
+        },
+        "current" : {
+          "type" : "boolean"
+        },
+        "a11y" : {
+          "type" : "string"
+        }
+      },
+      "required" : [ "id", "kind", "title", "picture", "stamp", "preview", "typing", "unread", "marks", "current", "a11y" ]
+    },
+    "ChatList.Tile" : {
+      "x-java" : "app.unichat.api.ChatList$Tile",
+      "type" : "object",
+      "additionalProperties" : false,
+      "properties" : {
+        "@type" : {
+          "const" : "app.unichat.api.ChatList$Tile"
+        },
+        "rowId" : {
+          "type" : "string"
+        },
+        "kind" : {
+          "$ref" : "#/$defs/ChatList.Kind"
+        },
+        "name" : {
+          "type" : "string"
+        },
+        "whole" : {
+          "type" : "string"
+        },
+        "picture" : {
+          "$ref" : "#/$defs/ChatList.Picture"
+        },
+        "unread" : {
+          "type" : "boolean"
+        },
+        "current" : {
+          "type" : "boolean"
+        },
+        "a11y" : {
+          "type" : "string"
+        },
+        "moreA11y" : {
+          "type" : "string"
+        }
+      },
+      "required" : [ "rowId", "kind", "name", "whole", "picture", "unread", "current", "a11y", "moreA11y" ]
+    },
     "ChatService.ContactSupport" : {
       "x-java" : "app.unichat.service.ChatService$ContactSupport",
       "type" : "object",
@@ -5910,6 +6240,81 @@
         }
       },
       "required" : [ "id" ]
+    },
+    "MenuItem" : {
+      "x-java" : "app.unichat.api.MenuItem",
+      "type" : "object",
+      "additionalProperties" : false,
+      "properties" : {
+        "@type" : {
+          "const" : "app.unichat.api.MenuItem"
+        },
+        "id" : {
+          "type" : "string"
+        },
+        "label" : {
+          "type" : "string"
+        },
+        "enabled" : {
+          "type" : "boolean"
+        },
+        "check" : {
+          "$ref" : "#/$defs/MenuItem.Check"
+        },
+        "danger" : {
+          "type" : "boolean"
+        },
+        "separatorBefore" : {
+          "type" : "boolean"
+        },
+        "ask" : {
+          "anyOf" : [ {
+            "$ref" : "#/$defs/MenuItem.Ask"
+          }, {
+            "type" : "null"
+          } ]
+        },
+        "items" : {
+          "type" : "array",
+          "items" : {
+            "$ref" : "#/$defs/MenuItem"
+          }
+        }
+      },
+      "required" : [ "id", "label", "enabled", "check", "danger", "separatorBefore", "items" ]
+    },
+    "MenuItem.Ask" : {
+      "x-java" : "app.unichat.api.MenuItem$Ask",
+      "type" : "object",
+      "additionalProperties" : false,
+      "properties" : {
+        "@type" : {
+          "const" : "app.unichat.api.MenuItem$Ask"
+        },
+        "question" : {
+          "type" : "string"
+        },
+        "field" : {
+          "type" : [ "string", "null" ]
+        },
+        "initial" : {
+          "type" : "string"
+        },
+        "confirm" : {
+          "type" : "string"
+        },
+        "cancel" : {
+          "type" : "string"
+        },
+        "danger" : {
+          "type" : "boolean"
+        }
+      },
+      "required" : [ "question", "initial", "confirm", "cancel", "danger" ]
+    },
+    "MenuItem.Check" : {
+      "x-java" : "app.unichat.api.MenuItem$Check",
+      "enum" : [ "NONE", "ON", "OFF" ]
     },
     "Message" : {
       "x-java" : "app.unichat.model.Message",
@@ -7036,6 +7441,102 @@
       "members" : [ ],
       "typing" : [ ]
     },
+    "ChatList.AccountTag" : {
+      "@type" : "app.unichat.api.ChatList$AccountTag",
+      "shortName" : "text",
+      "name" : "text",
+      "color" : "text"
+    },
+    "ChatList.Badge" : {
+      "@type" : "app.unichat.api.ChatList$Badge",
+      "text" : "text",
+      "dot" : false,
+      "muted" : false
+    },
+    "ChatList.ChatListView" : {
+      "@type" : "app.unichat.api.ChatList$ChatListView",
+      "title" : "text",
+      "offersNewChat" : false,
+      "filters" : [ ],
+      "accounts" : [ ],
+      "favorites" : [ ],
+      "header" : null,
+      "rows" : [ ],
+      "empty" : "text",
+      "offersRecover" : false
+    },
+    "ChatList.Choice" : {
+      "@type" : "app.unichat.api.ChatList$Choice",
+      "id" : "text",
+      "label" : "text",
+      "on" : false,
+      "a11y" : "text"
+    },
+    "ChatList.Header" : {
+      "@type" : "app.unichat.api.ChatList$Header",
+      "title" : "text",
+      "back" : "text",
+      "actions" : [ ]
+    },
+    "ChatList.Kind" : "CHAT",
+    "ChatList.Marks" : {
+      "@type" : "app.unichat.api.ChatList$Marks",
+      "reminder" : false,
+      "muted" : false,
+      "pinned" : false
+    },
+    "ChatList.Picture" : {
+      "@type" : "app.unichat.api.ChatList$Picture",
+      "initials" : "text",
+      "color" : "text",
+      "url" : null,
+      "network" : null
+    },
+    "ChatList.Row" : {
+      "@type" : "app.unichat.api.ChatList$Row",
+      "id" : "text",
+      "kind" : "CHAT",
+      "title" : "text",
+      "picture" : {
+        "@type" : "app.unichat.api.ChatList$Picture",
+        "initials" : "text",
+        "color" : "text",
+        "url" : null,
+        "network" : null
+      },
+      "account" : null,
+      "stamp" : "text",
+      "preview" : "text",
+      "typing" : false,
+      "unread" : false,
+      "marks" : {
+        "@type" : "app.unichat.api.ChatList$Marks",
+        "reminder" : false,
+        "muted" : false,
+        "pinned" : false
+      },
+      "badge" : null,
+      "current" : false,
+      "a11y" : "text"
+    },
+    "ChatList.Tile" : {
+      "@type" : "app.unichat.api.ChatList$Tile",
+      "rowId" : "text",
+      "kind" : "CHAT",
+      "name" : "text",
+      "whole" : "text",
+      "picture" : {
+        "@type" : "app.unichat.api.ChatList$Picture",
+        "initials" : "text",
+        "color" : "text",
+        "url" : null,
+        "network" : null
+      },
+      "unread" : false,
+      "current" : false,
+      "a11y" : "text",
+      "moreA11y" : "text"
+    },
     "ChatService.ContactSupport" : {
       "@type" : "app.unichat.service.ChatService$ContactSupport",
       "list" : false,
@@ -7233,6 +7734,27 @@
       "name" : null,
       "avatarUrl" : null
     },
+    "MenuItem" : {
+      "@type" : "app.unichat.api.MenuItem",
+      "id" : "text",
+      "label" : "text",
+      "enabled" : false,
+      "check" : "NONE",
+      "danger" : false,
+      "separatorBefore" : false,
+      "ask" : null,
+      "items" : [ ]
+    },
+    "MenuItem.Ask" : {
+      "@type" : "app.unichat.api.MenuItem$Ask",
+      "question" : "text",
+      "field" : null,
+      "initial" : "text",
+      "confirm" : "text",
+      "cancel" : "text",
+      "danger" : false
+    },
+    "MenuItem.Check" : "NONE",
     "Message" : {
       "@type" : "app.unichat.model.Message",
       "id" : "text",

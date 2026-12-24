@@ -1,77 +1,98 @@
 package app.unichat.ui.chats;
 
-import app.unichat.service.ChatFilter;
-import app.unichat.support.I18n;
+import app.unichat.api.ChatList;
 import app.unichat.ui.Icons;
-import javafx.beans.property.ObjectProperty;
 import javafx.scene.control.ToggleButton;
 import javafx.scene.control.ToggleGroup;
 import javafx.scene.control.Tooltip;
 import javafx.scene.layout.HBox;
 import javafx.scene.layout.Priority;
 
+import java.util.ArrayList;
 import java.util.List;
-import java.util.function.UnaryOperator;
+import java.util.function.Consumer;
 
 /**
- * The chat list's quick filters, one segmented bar on one line: "All" as text, then Unread, Favorites and Low priority as
- * icons (each named in its tooltip and for screen readers). One part is always chosen, and the bar follows the filter
- * however it changed (rail, shortcuts, leaving the archive).
+ * The chat list's quick filters as the core offers them ({@link ChatList.Choice}), one segmented bar on one line: the
+ * first as text, the others as icons (each named in its tooltip and for screen readers). The one the core says is on is
+ * chosen; with none on (the archive) the last one stays.
  */
 final class FilterBar extends HBox {
     private static final double ICON = 16;
 
     private final ToggleGroup group = new ToggleGroup();
-    private final ObjectProperty<ChatFilter> filter;
-    private final List<ToggleButton> parts;
+    private final Consumer<String> choose;
+    private final List<ToggleButton> parts = new ArrayList<>();
+    private List<ChatList.Choice> shown = List.of();
 
-    FilterBar(ObjectProperty<ChatFilter> filter) {
-        this.filter = filter;
+    /** {@code choose}: the person chose a filter, by its id. */
+    FilterBar(Consumer<String> choose) {
+        this.choose = choose;
         getStyleClass().add("filter-bar");
-        ToggleButton all = part(f -> f.withUnreadOnly(false).withView(ChatFilter.View.INBOX));
-        all.setText(I18n.t("chatList.chip.all"));
-        parts = List.of(all,
-                iconPart(Icons.UNREAD, "chatList.chip.unread", f -> f.withUnreadOnly(true).withView(ChatFilter.View.INBOX)),
-                iconPart(Icons.STAR, "chatList.chip.favorites", f -> f.withUnreadOnly(false).withView(ChatFilter.View.FAVORITES)),
-                iconPart(Icons.LOW, "chatList.chip.lowPriority",
-                        f -> f.withUnreadOnly(false).withView(ChatFilter.View.LOW_PRIORITY)));
+    }
+
+    /** Clicking the chosen part again keeps it. */
+    private final javafx.beans.value.ChangeListener<javafx.scene.control.Toggle> keepOne = (o, was, now) -> {
+        if (now == null && was != null) was.setSelected(true);
+    };
+
+    /** Draws {@code filters}; the parts are built again only when the core offers others. */
+    void show(List<ChatList.Choice> filters) {
+        if (!sameParts(filters)) build(filters);
+        shown = filters;
+        for (int i = 0; i < filters.size(); i++) {
+            if (filters.get(i).on() && !parts.get(i).isSelected()) parts.get(i).setSelected(true);
+        }
+    }
+
+    private boolean sameParts(List<ChatList.Choice> filters) {
+        if (filters.size() != shown.size()) return false;
+        for (int i = 0; i < filters.size(); i++) {
+            ChatList.Choice a = filters.get(i);
+            ChatList.Choice b = shown.get(i);
+            if (!a.id().equals(b.id()) || !a.label().equals(b.label()) || !a.a11y().equals(b.a11y())) return false;
+        }
+        return true;
+    }
+
+    private void build(List<ChatList.Choice> filters) {
+        parts.clear();
+        group.getToggles().clear();
+        for (int i = 0; i < filters.size(); i++) parts.add(part(filters.get(i), i == 0));
         getChildren().setAll(parts);
-        follow(filter.get());
-        group.selectedToggleProperty().addListener((o, was, now) -> {
-            if (now == null && was != null) was.setSelected(true); // clicking the chosen part again keeps it
-        });
-        filter.addListener((o, was, now) -> follow(now));
+        // After the parts joined the group: each part's own listener makes only the chosen one a Tab stop, and one
+        // that ran after this, while it chose again, set them all back to stops.
+        group.selectedToggleProperty().removeListener(keepOne);
+        group.selectedToggleProperty().addListener(keepOne);
     }
 
-    private ToggleButton iconPart(String icon, String nameKey, UnaryOperator<ChatFilter> change) {
-        ToggleButton b = part(change);
-        String name = I18n.t(nameKey);
-        b.setGraphic(Icons.icon(icon, ICON));
-        b.setTooltip(new Tooltip(name));
-        b.setAccessibleText(name);
-        b.getStyleClass().add("filter-icon");
-        return b;
-    }
-
-    private ToggleButton part(UnaryOperator<ChatFilter> change) {
+    /** The first part is its text; the others an icon named for the eye and the ear. */
+    private ToggleButton part(ChatList.Choice c, boolean text) {
         ToggleButton b = new ToggleButton();
         b.getStyleClass().add("filter-part");
         b.setToggleGroup(group);
         b.setMinWidth(USE_PREF_SIZE); // never "Tod…"
         b.setMaxSize(Double.MAX_VALUE, Double.MAX_VALUE); // the text and the icons, one height
         setHgrow(b, Priority.ALWAYS);
-        b.setOnAction(e -> filter.set(change.apply(filter.get())));
+        if (text) {
+            b.setText(c.label());
+        } else {
+            b.setGraphic(Icons.icon(icon(c.id()), ICON));
+            b.setTooltip(new Tooltip(c.label()));
+            b.getStyleClass().add("filter-icon");
+        }
+        b.setAccessibleText(c.a11y());
+        b.setOnAction(e -> choose.accept(c.id()));
         return b;
     }
 
-    /** Chooses the part that shows {@code f}; the archive has none, so the last one stays. */
-    private void follow(ChatFilter f) {
-        int i = switch (f.view()) {
-            case INBOX -> f.unreadOnly() ? 1 : 0;
-            case FAVORITES -> 2;
-            case LOW_PRIORITY -> 3;
-            case ARCHIVE -> -1;
+    /** Each filter's icon, by the list it shows. */
+    private static String icon(String id) {
+        return switch (id) {
+            case "view:UNREAD" -> Icons.UNREAD;
+            case "view:FAVORITES" -> Icons.STAR;
+            case "view:LOW_PRIORITY" -> Icons.LOW;
+            default -> Icons.INBOX;
         };
-        if (i >= 0 && !parts.get(i).isSelected()) parts.get(i).setSelected(true);
     }
 }

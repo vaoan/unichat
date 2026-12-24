@@ -53,7 +53,7 @@ public final class OlderChatsLauncher {
     }
 
     /** The warning sheet for {@code nets}; Load runs it. */
-    void open(Collection<Network> nets) {
+    public void open(Collection<Network> nets) {
         sheet.open(older.plans(nets), run -> { var _ = older.load(run); });
     }
 }

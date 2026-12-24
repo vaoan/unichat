@@ -1,6 +1,5 @@
 package app.unichat.ui.chats;
 
-import app.unichat.service.ChatFilter;
 import app.unichat.service.ArchiveWaking;
 import app.unichat.service.ArchiveWaking.Step;
 import app.unichat.service.ArchiveWaking.Waking;
@@ -56,9 +55,9 @@ public final class RestBar extends TaskBar {
      * app is quiet already, and every show woke it all again).
      */
     public static RestBar of(ArchiveWaking svc, ChatListPane list) {
-        ObservableValue<ChatFilter> filter = list.filterProperty();
+        ObservableValue<app.unichat.api.WindowState.Place> place = list.placeProperty();
         RestBar bar = new RestBar(svc, javafx.beans.binding.Bindings.createBooleanBinding(
-                () -> filter.getValue().view() == ChatFilter.View.ARCHIVE, filter));
+                () -> place.getValue().view() == app.unichat.api.WindowState.View.ARCHIVED, place));
         list.setOnSpaceOpened(bar::serverOpened);
         return bar;
     }

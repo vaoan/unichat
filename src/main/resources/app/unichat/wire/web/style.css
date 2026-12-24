@@ -45,3 +45,43 @@ main.chat { display: flex; flex-direction: column; min-height: 0; }
 .update .dismiss, .alerts .fix { border: 1px solid var(--line); border-radius: .4rem; background: none; padding: .2rem .6rem; cursor: pointer; }
 .toast { align-self: center; margin: .5rem 1rem 0; padding: .5rem 1rem; border-radius: .6rem; max-width: 35rem;
   background: color-mix(in srgb, currentColor 85%, transparent); color: Canvas; overflow-wrap: anywhere; }
+
+.list-head { display: flex; align-items: center; justify-content: space-between; padding-right: .5rem; }
+.list-head h2 { margin: .8rem 1rem .4rem; }
+#new-chat, .list-header .back, #search-clear { border: 1px solid var(--line); border-radius: .4rem; background: none; cursor: pointer; padding: .1rem .55rem; }
+.search { display: flex; gap: .3rem; padding: 0 .7rem .5rem; }
+.search input { flex: 1; min-width: 0; padding: .4rem .6rem; }
+.choices { display: flex; flex-wrap: wrap; gap: .3rem; padding: 0 .7rem .5rem; }
+.choice { border: 1px solid var(--line); border-radius: 1rem; background: none; padding: .15rem .7rem; cursor: pointer; }
+.choice[aria-pressed=true] { background: var(--accent); color: white; border-color: var(--accent); }
+.favorites { display: flex; gap: .2rem; padding: 0 .5rem .5rem; overflow: hidden; }
+.favorites .tile { flex: 0 0 4rem; width: 4rem; display: flex; flex-direction: column; align-items: center; gap: .2rem; position: relative;
+  border: 0; background: none; cursor: pointer; padding: .2rem 0; }
+.favorites .tile.current { background: color-mix(in srgb, var(--accent) 15%, transparent); border-radius: .5rem; }
+.favorites .name { font-size: .75rem; max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.favorites .dot { position: absolute; top: .2rem; right: .7rem; width: .55rem; height: .55rem; border-radius: 50%; background: var(--accent); }
+.favorites .more .count { width: 2.75rem; height: 2.75rem; border-radius: 50%; display: grid; place-items: center; border: 1px solid var(--line); }
+.list-header { display: flex; align-items: center; gap: .5rem; padding: 0 .7rem .4rem; }
+.list-header h3 { margin: 0; font-size: 1rem; overflow-wrap: anywhere; }
+.rows .row { display: flex; gap: .6rem; align-items: center; width: 100%; padding: .5rem .8rem; border: 0; background: none; text-align: left; cursor: pointer; }
+.rows .row:hover, .rows .row.current { background: color-mix(in srgb, var(--accent) 15%, transparent); }
+.picture { flex: 0 0 2.75rem; width: 2.75rem; height: 2.75rem; border-radius: 50%; display: grid; place-items: center; color: white;
+  font-weight: 600; position: relative; overflow: hidden; }
+.picture img { width: 100%; height: 100%; object-fit: cover; }
+.row .text { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: .1rem; }
+.row .top, .row .bottom { display: flex; gap: .4rem; align-items: center; min-width: 0; }
+.row .preview { flex: 1; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; opacity: .75; }
+.row.unread .title, .row.unread .preview { font-weight: 600; opacity: 1; }
+.row.unjoined .title { font-style: italic; }
+.row .stamp { font-size: .75rem; opacity: .7; white-space: nowrap; }
+.row .account { font-size: .65rem; color: white; border-radius: .4rem; padding: 0 .3rem; }
+.row .mark { width: .5rem; height: .5rem; border-radius: 50%; border: 1px solid currentColor; opacity: .6; }
+.row .badge { background: var(--accent); color: white; border-radius: 1rem; padding: 0 .45rem; font-size: .75rem; min-width: .6rem; text-align: center; }
+.row .badge.muted { background: color-mix(in srgb, currentColor 40%, transparent); }
+.row .badge.dot { width: .6rem; height: .6rem; min-width: 0; padding: 0; }
+.empty-state { padding: 1rem; display: flex; flex-direction: column; gap: .7rem; align-items: center; text-align: center; }
+.empty { margin: 0; white-space: pre-line; }
+.sheet-backdrop { position: fixed; inset: 0; background: color-mix(in srgb, black 40%, transparent); display: grid; place-items: center; }
+.sheet { background: Canvas; color: CanvasText; border-radius: .8rem; min-width: 20rem; max-width: 90vw; max-height: 90vh; overflow: auto;
+  padding: 1rem; position: relative; }
+.sheet .close { position: absolute; top: .5rem; right: .5rem; border: 0; background: none; cursor: pointer; font-size: 1.1rem; }

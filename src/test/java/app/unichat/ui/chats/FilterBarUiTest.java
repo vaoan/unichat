@@ -96,19 +96,19 @@ class FilterBarUiTest {
         ChatListPane pane = show(340, 1, "");
         List<ToggleButton> parts = FxWait.fx(() -> parts(pane));
         fire(parts.get(2));
-        ChatFilter f = FxWait.fx(() -> pane.filterProperty().get());
+        ChatFilter f = FxWait.fx(pane::filter);
         assertEquals(ChatFilter.View.FAVORITES, f.view());
         assertFalse(f.unreadOnly());
         fire(parts.get(1));
-        f = FxWait.fx(() -> pane.filterProperty().get());
+        f = FxWait.fx(pane::filter);
         assertEquals(ChatFilter.View.INBOX, f.view());
         assertTrue(f.unreadOnly());
         fire(parts.get(3));
-        f = FxWait.fx(() -> pane.filterProperty().get());
+        f = FxWait.fx(pane::filter);
         assertEquals(ChatFilter.View.LOW_PRIORITY, f.view());
         assertFalse(f.unreadOnly(), "Low priority isn't only the unread");
         fire(parts.get(0));
-        f = FxWait.fx(() -> pane.filterProperty().get());
+        f = FxWait.fx(pane::filter);
         assertEquals(ChatFilter.View.INBOX, f.view());
         assertFalse(f.unreadOnly());
     }
@@ -130,16 +130,16 @@ class FilterBarUiTest {
     void theBarFollowsAFilterChangedElsewhere() throws Exception {
         ChatListPane pane = show(340, 1, "");
         List<ToggleButton> parts = FxWait.fx(() -> parts(pane));
-        FxWait.onFx(() -> pane.goTo(ChatFilter.DEFAULT.withView(ChatFilter.View.FAVORITES)));
+        move(pane, app.unichat.api.WindowState.View.FAVORITES);
         assertEquals(List.of(false, false, true, false), FxWait.fx(() -> selected(parts)), "a shortcut to Favorites");
-        FxWait.onFx(() -> pane.filterProperty().set(ChatFilter.DEFAULT.withUnreadOnly(true)));
+        move(pane, app.unichat.api.WindowState.View.UNREAD);
         assertEquals(List.of(false, true, false, false), FxWait.fx(() -> selected(parts)), "unread only");
-        FxWait.onFx(() -> pane.goTo(ChatFilter.DEFAULT.withView(ChatFilter.View.ARCHIVE)));
+        move(pane, app.unichat.api.WindowState.View.ARCHIVED);
         assertEquals(List.of(false, true, false, false), FxWait.fx(() -> selected(parts)),
                 "the archive has no part: the last one stays");
-        FxWait.onFx(() -> pane.goTo(ChatFilter.DEFAULT.withView(ChatFilter.View.LOW_PRIORITY)));
+        move(pane, app.unichat.api.WindowState.View.LOW_PRIORITY);
         assertEquals(List.of(false, false, false, true), FxWait.fx(() -> selected(parts)), "leaving the archive");
-        FxWait.onFx(() -> pane.goTo(ChatFilter.DEFAULT));
+        move(pane, app.unichat.api.WindowState.View.INBOX);
         assertEquals(List.of(true, false, false, false), FxWait.fx(() -> selected(parts)), "back to the inbox");
     }
 
@@ -158,14 +158,14 @@ class FilterBarUiTest {
             key(pane, KeyCode.SPACE);
             assertTrue(FxWait.fx(part::isSelected), "Space chooses " + name(part));
         }
-        ChatFilter f = FxWait.fx(() -> pane.filterProperty().get());
+        ChatFilter f = FxWait.fx(pane::filter);
         assertEquals(ChatFilter.View.LOW_PRIORITY, f.view(), "Space applied the last part's filter");
         key(pane, KeyCode.SPACE);
         assertTrue(FxWait.fx(parts.get(3)::isSelected), "Space on the chosen part keeps it");
         key(pane, KeyCode.LEFT);
         assertSame(parts.get(2), focused(pane), "Left arrow goes back");
         key(pane, KeyCode.SPACE);
-        assertEquals(ChatFilter.View.FAVORITES, FxWait.fx(() -> pane.filterProperty().get()).view());
+        assertEquals(ChatFilter.View.FAVORITES, FxWait.fx(pane::filter).view());
         FxWait.onFx(() -> pane.lookup(".search-field").requestFocus());
         key(pane, KeyCode.TAB);
         assertSame(parts.get(2), focused(pane), "Tab comes back to the chosen part");
@@ -223,7 +223,10 @@ class FilterBarUiTest {
         toolkit();
         ChatListPane pane = FxWait.fx(() -> {
             Icons.SCALE.set(scale);
-            ChatListPane p = new ChatListPane(svc, app.unichat.ui.KeptPlace.alone(), c -> { }, new FolderDialogs(svc, n -> { }, () -> { }));
+            // The core's roles under an id of this pane's own: its place and its list agree.
+            app.unichat.api.WindowRoles roles = app.unichat.service.WindowSide.roles(svc, "test-" + java.util.UUID.randomUUID());
+            ChatListPane p = new ChatListPane(svc, new app.unichat.ui.KeptPlace(roles.place()), roles.list(), c -> { },
+                    new FolderDialogs(svc, n -> { }, () -> { }));
             Scene scene = new Scene(p, width, 700);
             scene.getStylesheets().add(FilterBarUiTest.class.getResource("/app/unichat/css/app.css").toExternalForm());
             if (!look.isEmpty()) p.getStyleClass().add(look);
@@ -273,6 +276,12 @@ class FilterBarUiTest {
 
     private static List<Paint> fills(@Nullable Background b) {
         return b == null ? List.of() : b.getFills().stream().map(BackgroundFill::getFill).toList();
+    }
+
+    /** The list moved elsewhere (a shortcut, the rail): told to the core, then drawn. */
+    private static void move(ChatListPane pane, app.unichat.api.WindowState.View v) throws InterruptedException {
+        FxWait.onFx(() -> pane.show(v));
+        FxWait.settled();
     }
 
     private static void fire(ToggleButton b) throws InterruptedException {
