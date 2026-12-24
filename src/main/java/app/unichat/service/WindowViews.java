@@ -135,12 +135,19 @@ public final class WindowViews {
 
     private void saveFailed(String text) { toasts.tellAll(text); }
 
+    /** The session ended: every window leaves the page it shows (a sign-in waiting in the browser stops, what was typed goes). */
+    private synchronized void leaveAll() {
+        settingsShown.forEach((window, page) -> book.page(page).left(window));
+        settingsShown.clear();
+    }
+
     /** {@code svc}'s views are let go (its session ended): no window hears anything more from them. */
     public static synchronized void forget(ChatService svc) {
         WeakReference<WindowViews> kept = BY_SERVICE.remove(svc);
         WindowViews views = kept == null ? null : kept.get();
         if (views == null) return;
         svc.onSaveFailure(null);
+        views.leaveAll();
         views.heard.unhear();
         views.changes.stop();
         views.settingsChanges.stop();

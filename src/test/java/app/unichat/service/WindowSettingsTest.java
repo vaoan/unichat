@@ -259,6 +259,28 @@ class WindowSettingsTest {
         assertEquals(List.of("w"), to.left);
     }
 
+    /** A window gone (a tab closed) leaves the page it showed: that is the only way a closed tab leaves it. */
+    @Test
+    void aWindowGoneLeavesItsPage() {
+        WindowViews views = views();
+        Hop to = new Hop("to");
+        SettingsPages s = pages(views, "w", new Book(List.of(new Hop("from"), to)));
+        s.show("to");
+        states.gone("w");
+        assertEquals(List.of("w"), to.left);
+    }
+
+    /** A session ending (signed out from anywhere) leaves the page every window shows. */
+    @Test
+    void aSessionEndingLeavesThePagesShown() {
+        WindowViews views = views();
+        Hop to = new Hop("to");
+        SettingsPages s = pages(views, "w", new Book(List.of(new Hop("from"), to)));
+        s.show("to");
+        WindowViews.forget(svc);
+        assertEquals(List.of("w"), to.left);
+    }
+
     /** A move while a window's cloud is being decided waits for it, and comes last: a window on its chats hears no cloud. */
     @Test
     void aMoveWhileTheCloudIsDecidedWaitsForIt() throws Exception {

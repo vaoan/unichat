@@ -68,7 +68,15 @@ class SettingsWindowUiTest {
 
     /** Opens on {@code page} of the core's views, as the app does, or on {@code sheet} when given. */
     private void open(String page, app.unichat.api.WindowState.@Nullable Sheet sheet) throws InterruptedException {
-        roles = WindowViews.start(svc, WindowStates.inMemory(), later, Clock.system(ZoneId.systemDefault())).roles("test-window");
+        open(page, sheet, null);
+    }
+
+    /** The same, the core's pages {@code book}'s when given. */
+    private void open(String page, app.unichat.api.WindowState.@Nullable Sheet sheet,
+                      app.unichat.service.pages.@Nullable Book book) throws InterruptedException {
+        WindowViews views = WindowViews.start(svc, WindowStates.inMemory(), later, Clock.system(ZoneId.systemDefault()));
+        if (book != null) app.unichat.service.OwnPages.use(views, book);
+        roles = views.roles("test-window");
         if (sheet != null) roles.place().showSheet(sheet);
         FxWait.onFx(() -> {
             Stage o = new Stage();
@@ -109,6 +117,36 @@ class SettingsWindowUiTest {
         FxWait.settled();
         assertTrue(FxWait.fx(() -> page.getScene() == null), "CodeActions takes the code off the clipboard as its box leaves the scene");
         assertEquals(app.unichat.api.WindowState.Sheet.NONE, roles.place().place().sheet(), "and the core's settings are left");
+    }
+
+    /** Minimised and back, the window keeps its page (a sign-in waiting in the browser goes on); closed, it leaves it once. */
+    @Test
+    void minimisedTheWindowKeepsItsPageAndClosedItLeavesIt() throws Exception {
+        java.util.List<String> left = new java.util.concurrent.CopyOnWriteArrayList<>();
+        open("kept", new app.unichat.api.WindowState.Sheet(app.unichat.api.WindowState.Sheet.Kind.SETTINGS, null, "kept"),
+                new app.unichat.service.pages.Book(java.util.List.of(new app.unichat.service.pages.PageMaker() {
+            @Override public String id() { return "kept"; }
+
+            @Override public String titleKey() { return "settings.title"; }
+
+            @Override public boolean listed() { return true; }
+
+            @Override public void left(String window) { left.add(window); }
+
+            @Override
+            public app.unichat.service.pages.Drawn draw(app.unichat.service.pages.Context c) {
+                return new app.unichat.service.pages.Form("kept", "Kept").text("kept.line", "Waiting", "",
+                        app.unichat.api.SettingsPages.Tone.PLAIN).done();
+            }
+        })));
+        FxWait.onFx(() -> Present.of(SettingsWindow.current()).setIconified(true));
+        FxWait.settled();
+        FxWait.onFx(() -> Present.of(SettingsWindow.current()).setIconified(false));
+        FxWait.settled();
+        assertEquals(java.util.List.of(), left, "minimised: still on the page");
+        FxWait.onFx(() -> Present.of(SettingsWindow.current()).close());
+        FxWait.settled();
+        assertEquals(java.util.List.of("test-window"), left, "closed: left, once");
     }
 
     /** A page of the core's shows a change made elsewhere, on the same controls. */

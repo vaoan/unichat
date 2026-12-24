@@ -50,6 +50,28 @@ class WebFrontTest {
         }
     }
 
+    /** A tab gone (closed, its program killed) is told to the core's places, in one program as with the core alone. */
+    @Test
+    void aTabGoneIsToldToThePlaces() throws Exception {
+        java.util.concurrent.CompletableFuture<String> gone = new java.util.concurrent.CompletableFuture<>();
+        java.util.function.Consumer<String> told = gone::complete;
+        app.unichat.service.WindowStates.shared().addGoneListener(told);
+        HttpClient http = HttpClient.newHttpClient(); // NOPMD: CloseResource, shutdownNow in finally: close() waits for open streams
+        try (WireServer s = WireServer.start(app.unichat.wire.CoreRoles.window(new MockChatService(), null), 0,
+                new WireServer.Limits(1 << 20, 1000, java.time.Duration.ofMinutes(1), 10, java.time.Duration.ofMillis(20)))) {
+            WebFront.serve(s);
+            var events = http.send(HttpRequest.newBuilder(URI.create(s.address() + "events?window=tab-9&token="
+                    + s.token() + "&contract=" + app.unichat.wire.Contract.CURRENT)).build(),
+                    HttpResponse.BodyHandlers.ofInputStream());
+            var _ = events.body().readNBytes(": ready\n\n".length()); // open
+            events.body().close(); // the tab closed
+            assertEquals("tab-9", gone.get());
+        } finally {
+            http.shutdownNow();
+            app.unichat.service.WindowStates.shared().removeGoneListener(told);
+        }
+    }
+
     @Test
     void askedForThePageOpensWithItsTokenInTheFragment() throws Exception {
         WebFront.fromArguments(new String[] {"--web-front"});

@@ -31,9 +31,13 @@ final class WebFront {
 
     static boolean asked() { return Boolean.getBoolean(FLAG); }
 
-    /** Serves the page from {@code s} too (its files need no token: the page asks for one). */
+    /**
+     * Serves the page from {@code s} too (its files need no token: the page asks for one), and tells the core's places
+     * of each window that goes (a tab closed, a program killed), whichever program hosts the server.
+     */
     static void serve(WireServer s) {
         s.page("/", PAGE);
+        s.onGone(app.unichat.service.WindowStates.shared()::gone); // a window gone has no page, focus nor notices left
         s.reserve(app.unichat.service.JavaWindowOpener.ID); // the Java window's id: a tab never speaks as it
     }
 
