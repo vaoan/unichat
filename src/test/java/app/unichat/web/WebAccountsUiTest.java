@@ -142,6 +142,7 @@ class WebAccountsUiTest {
             p.click(item("signIn.0.send") + " button");
             p.waitFor("document.querySelector('#settings-error')?.textContent === " + quoted(I18n.t("sharedSignIn.pinShape")));
             assertEquals(List.of(), svc.pins, "checked in the core, never sent");
+            p.waitFor(itemQuery("signIn.0.pin") + ".querySelector('input').value === ''"); // used up: the core holds it no more
             p.type(item("signIn.0.pin") + " input", "1234");
             settled(p);
             p.click(item("signIn.0.send") + " button");

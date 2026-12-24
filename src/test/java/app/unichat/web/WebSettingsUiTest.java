@@ -6,8 +6,14 @@ import app.unichat.api.Core;
 import app.unichat.api.SettingsPages;
 import app.unichat.api.WindowState;
 import app.unichat.service.MockChatService;
+import app.unichat.service.OwnPages;
 import app.unichat.service.WindowStates;
 import app.unichat.service.WindowViews;
+import app.unichat.service.pages.Book;
+import app.unichat.service.pages.Context;
+import app.unichat.service.pages.Drawn;
+import app.unichat.service.pages.Form;
+import app.unichat.service.pages.PageMaker;
 import app.unichat.settings.Settings;
 import app.unichat.support.I18n;
 import app.unichat.support.ManualLater;
@@ -118,6 +124,29 @@ class WebSettingsUiTest {
             String first = views.settings(WebSettingsSteps.windowId(p)).nav().getFirst().id();
             p.waitFor("document.querySelector('#settings')?.dataset.page === " + quoted(first));
             assertEquals(views.settings(WebSettingsSteps.windowId(p)).page().title(), p.text("#settings-title"));
+        }
+    }
+
+    /** A held secret shows nothing of what was typed, while a field whose value is the dot itself shows it. */
+    @Test
+    void onlyASecretHeldShowsEmpty() throws Exception {
+        OwnPages.use(views, new Book(List.of(new PageMaker() {
+            @Override public String id() { return "dots"; }
+
+            @Override public String titleKey() { return "settings.title"; }
+
+            @Override public boolean listed() { return true; }
+
+            @Override
+            public Drawn draw(Context c) {
+                return new Form("dots", "Dots").field("dots.field", "Field", "", SettingsPages.HELD, "", v -> { })
+                        .secret("dots.secret", "Secret", "", "", true, v -> { }).done();
+            }
+        })));
+        try (CoreAlone core = CoreAlone.start(svc); HeadlessChrome chrome = HeadlessChrome.start(); WebPage p = chrome.page()) {
+            WebSettingsSteps.open(p, core, views, "dots");
+            assertEquals(SettingsPages.HELD, p.eval(WebSettingsSteps.itemQuery("dots.field") + ".querySelector('input').value"));
+            assertEquals("", p.eval(WebSettingsSteps.itemQuery("dots.secret") + ".querySelector('input').value"));
         }
     }
 

@@ -69,19 +69,19 @@ public final class WindowViews {
         this.settingsChanges = new SettingsChanges(later, svc);
         this.onCloud = settingsChanges::tell;
         this.lookChanges = new SettingsChanges(later);
-        this.heard = new Heard(new WeakReference<>(this), states);
+        this.heard = new Heard(this, states);
     }
 
     /**
      * The places and windows gone, heard for views it holds weakly (the shared places would otherwise keep every
      * session's views, and its service, for good): once they're let go, it takes itself away.
      */
-    static final class Heard implements BiConsumer<String, Place>, Consumer<String> {
+    private static final class Heard implements BiConsumer<String, Place>, Consumer<String> {
         private final WeakReference<WindowViews> views;
         private final WindowStates states;
 
-        Heard(WeakReference<WindowViews> views, WindowStates states) {
-            this.views = views;
+        Heard(WindowViews views, WindowStates states) {
+            this.views = new WeakReference<>(views);
             this.states = states;
         }
 
@@ -128,10 +128,12 @@ public final class WindowViews {
         forget(svc);
         WindowViews views = new WindowViews(svc, states, later, clock, disk, updates);
         BY_SERVICE.put(svc, new WeakReference<>(views));
-        svc.onSaveFailure(views.toasts::tellAll); // the session holds these views while it saves
+        svc.onSaveFailure(views::saveFailed); // the session holds these views (not only their toasts) while it lives
         views.heard.hear();
         return views;
     }
+
+    private void saveFailed(String text) { toasts.tellAll(text); }
 
     /** {@code svc}'s views are let go (its session ended): no window hears anything more from them. */
     public static synchronized void forget(ChatService svc) {
@@ -157,7 +159,7 @@ public final class WindowViews {
     }
 
     /** Whether {@code window} shows a page that draws the cloud as it goes ({@code PageMaker.followsCloud}). */
-    void showsCloud(String window, boolean shows) {
+    private void showsCloud(String window, boolean shows) {
         if (shows) onCloudPages.add(window);
         else onCloudPages.remove(window);
         followCloud();
@@ -176,12 +178,23 @@ public final class WindowViews {
         }
         String was = settingsShown.put(window, sheet.page());
         if (was != null && !was.equals(sheet.page())) book.page(was).left(window);
-        showsCloud(window, settingsChanges.listens(window) && book.page(sheet.page()).followsCloud());
+        hearsCloud(window, sheet);
     }
 
-    /** {@code window} shows Settings on {@code pageId}, though no move said so yet (a place restored, a tab reloaded on it). */
-    void shows(String window, String pageId) {
-        settingsShown.putIfAbsent(window, pageId);
+    /**
+     * {@code window} draws its settings, or listens to them: the page its place shows is noted, though no move said so
+     * yet (a place restored, a tab reloaded on it), so it's left when the window moves; and the cloud is heard only while
+     * it listens on a page that follows it. Read under the same lock as a move, so neither undoes the other.
+     */
+    synchronized void shows(String window) {
+        Sheet sheet = states.of(window).place().sheet();
+        if (sheet.kind() == Sheet.Kind.SETTINGS) settingsShown.putIfAbsent(window, sheet.page());
+        hearsCloud(window, sheet);
+    }
+
+    private void hearsCloud(String window, Sheet sheet) {
+        showsCloud(window, sheet.kind() == Sheet.Kind.SETTINGS && settingsChanges.listens(window)
+                && book.page(sheet.page()).followsCloud());
     }
 
     /** {@code window} left Settings, or went: what its page waited for stops, and its steps end and are wiped. */
@@ -205,7 +218,7 @@ public final class WindowViews {
     }
 
     /** What hears the places for these views (tests). */
-    Heard heard() { return heard; }
+    BiConsumer<String, Place> heard() { return heard; }
 
     /** Whether the cloud is heard now (tests). */
     synchronized boolean followsCloud() { return cloudFollowed != null; }

@@ -295,6 +295,12 @@ class PageViewUiTest {
         core.page = secretAs(every, SettingsPages.HELD);
         FxWait.onFx(v::refresh);
         FxWait.onFx(() -> assertEquals("abc", ((PasswordField) control(v, "secret")).getText(), "the core holds it: never emptied on screen"));
+        Page held = secretAs(every, SettingsPages.HELD);
+        List<Group> more = new ArrayList<>(held.groups());
+        more.add(new Group("Said", "", false, List.of(item("said", Kind.TEXT, "", List.of())))); // a press's line: another shape
+        core.page = new Page(held.id(), held.title(), held.back(), more);
+        FxWait.onFx(v::refresh);
+        FxWait.onFx(() -> assertEquals("abc", ((PasswordField) control(v, "secret")).getText(), "redrawn whole, still held: kept"));
         core.page = secretAs(every, "");
         FxWait.onFx(v::refresh);
         FxWait.onFx(() -> assertEquals("", ((PasswordField) control(v, "secret")).getText(), "it holds nothing (sent, or dropped): empty"));

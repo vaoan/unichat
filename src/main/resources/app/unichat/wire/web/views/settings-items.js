@@ -11,7 +11,9 @@ const HELD = '•';
 class Typed extends Component {
   ref = createRef();
 
-  componentDidMount() { this.ref.current.value = this.props.item.value === HELD ? '' : this.props.item.value; }
+  componentDidMount() {
+    this.ref.current.value = this.props.as === 'secret' && this.props.item.value === HELD ? '' : this.props.item.value;
+  }
 
   componentDidUpdate() {
     const el = this.ref.current;

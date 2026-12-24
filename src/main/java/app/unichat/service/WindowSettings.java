@@ -73,11 +73,8 @@ final class WindowSettings implements SettingsPages {
     @Override
     public void onChanged(@Nullable Runnable listener) {
         views.settingsChanges().listen(window, listener);
-        PageMaker page = shown();
-        if (listener == null) page.left(window); // the window closed its settings
-        boolean onSettings = views.states().of(window).place().sheet().kind() == Sheet.Kind.SETTINGS;
-        if (onSettings) views.shows(window, page.id());
-        views.showsCloud(window, listener != null && onSettings && page.followsCloud()); // a tab on its chats hears no cloud
+        if (listener == null) shown().left(window); // the window closed its settings
+        views.shows(window); // a tab on its chats hears no cloud
     }
 
     private PageMaker shown() {
@@ -87,8 +84,8 @@ final class WindowSettings implements SettingsPages {
     private Steps steps() { return views.steps(window); }
 
     private Drawn drawn() {
+        views.shows(window);
         PageMaker page = shown();
-        if (views.states().of(window).place().sheet().kind() == Sheet.Kind.SETTINGS) views.shows(window, page.id());
         Context c = context();
         Step step = steps().step(page.id());
         return step != null ? step.draw(c) : page.draw(c);

@@ -66,19 +66,31 @@ public final class PageView extends VBox implements ItemControls.Acts {
             return;
         }
         String focused = focusedItem();
-        Control was = focused == null ? null : controls.get(focused);
-        String typed = was != null && was.node() instanceof javafx.scene.control.TextInputControl t ? t.getText() : null;
+        Map<String, String> typed = typed(p, focused);
         draw(p);
-        if (focused == null) return;
-        Control now = controls.get(focused);
-        if (now == null) return;
-        Item item = itemOf(p, focused);
-        if (typed != null && item != null) {
-            // what's being typed stays (a key saved draws the page again, with its field empty)
-            now.update().accept(new Item(item.id(), item.kind(), item.label(), item.help(), typed, item.detail(), item.options(),
-                    item.range(), item.enabled(), item.tone(), item.a11y()));
-        }
-        now.node().requestFocus();
+        typed.forEach((id, text) -> {
+            Control now = controls.get(id);
+            Item item = itemOf(p, id);
+            if (now != null && item != null) now.update().accept(new Item(item.id(), item.kind(), item.label(), item.help(), text,
+                    item.detail(), item.options(), item.range(), item.enabled(), item.tone(), item.a11y()));
+        });
+        Control now = focused == null ? null : controls.get(focused);
+        if (now != null) now.node().requestFocus();
+    }
+
+    /**
+     * What stays typed across a page of another shape: the field being typed in (a key saved draws the page again, with
+     * its field empty), and every secret the core still holds (it never sends the text back).
+     */
+    private Map<String, String> typed(Page p, @Nullable String focused) {
+        Map<String, String> typed = new HashMap<>();
+        controls.forEach((id, c) -> {
+            if (!(c.node() instanceof javafx.scene.control.TextInputControl t)) return;
+            Item item = itemOf(p, id);
+            boolean held = t instanceof javafx.scene.control.PasswordField && item != null && SettingsPages.HELD.equals(item.value());
+            if (id.equals(focused) || held) typed.put(id, t.getText());
+        });
+        return typed;
     }
 
     private static @Nullable Item itemOf(Page p, String id) {

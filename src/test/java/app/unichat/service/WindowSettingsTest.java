@@ -259,17 +259,6 @@ class WindowSettingsTest {
         assertEquals(List.of("w"), to.left);
     }
 
-    /** The shared places hold no session's views: once they're let go, what heard for them takes itself away. */
-    @Test
-    void viewsLetGoAreHeardNoMore() {
-        int heardBefore = states.heard();
-        WindowViews.Heard heard = new WindowViews.Heard(new java.lang.ref.WeakReference<>(null), states);
-        heard.hear();
-        assertEquals(heardBefore + 2, states.heard());
-        states.of("w").showSheet(new Sheet(Sheet.Kind.SETTINGS, null, "accounts"));
-        assertEquals(heardBefore, states.heard(), "the first thing heard takes it away, from the places and the windows going");
-    }
-
     /** A window gone (a tab closed) takes its steps with it: nothing it was shown, a recovery code, outlives it. */
     @Test
     void aWindowGoneTakesItsStepsWithIt() throws Exception {

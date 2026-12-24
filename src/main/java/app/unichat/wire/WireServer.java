@@ -667,6 +667,7 @@ public final class WireServer implements AutoCloseable {
             String method = x.getRequestMethod();
             String id = x.getRequestURI().getPath().substring("/file/".length());
             String window = WindowCallbacks.window(WireMethods.query(x.getRequestURI(), "window"));
+            if (!speaksAs(x, window, false)) return;
             FileHandles.Opened opened = "GET".equals(method) || "HEAD".equals(method) ? files.open(window, id) : null;
             if (opened == null || !java.nio.file.Files.isRegularFile(opened.path())) {
                 x.sendResponseHeaders(404, -1);
@@ -690,6 +691,7 @@ public final class WireServer implements AutoCloseable {
                 return;
             }
             String window = WindowCallbacks.window(x.getRequestHeaders().getFirst(WINDOW));
+            if (!speaksAs(x, window, false)) return;
             String said = x.getRequestHeaders().getFirst(NAME);
             String name;
             try {
