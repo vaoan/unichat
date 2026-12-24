@@ -72,6 +72,18 @@ public final class BotPlayer extends ScriptedChatService {
 
     @Override public List<app.unichat.model.Account> accounts() { return List.copyOf(logins); }
 
+    /** Run once, after the next read of a chat's messages and before the read returns: the bot may speak in between. */
+    volatile @Nullable Runnable afterNextRead;
+
+    @Override
+    public List<Message> messages(String chatId) {
+        List<Message> got = super.messages(chatId);
+        Runnable r = afterNextRead;
+        afterNextRead = null;
+        if (r != null) r.run();
+        return got;
+    }
+
     @Override
     public CompletableFuture<Void> disconnectAccount(app.unichat.model.Account a) {
         disconnected.add(a);

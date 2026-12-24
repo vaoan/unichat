@@ -41,6 +41,40 @@ class BotChatRunTest {
 
     private SignIns.View last() { return shown.getLast(); }
 
+    /** An answer goes once: a second Enter while it's on its way sends nothing, and the field goes until the bot asks again. */
+    @Test
+    void anAnswerGoesOnceAndItsFieldGoesUntilTheBotAsksAgain() {
+        BotChatRun run = run();
+        run.begin();
+        svc.botSays(START.plusSeconds(1), "Send the code");
+        CompletableFuture<Void> held = new CompletableFuture<>();
+        svc.sendHeld = held;
+        clock = Clock.fixed(START.plusSeconds(2), ZoneOffset.UTC); // answered after the bot asked
+        run.submit(java.util.Map.of("answer", "1234"));
+        run.submit(java.util.Map.of("answer", "1234"));
+        assertEquals(List.of("1234"), svc.sent(), "sent once");
+        held.complete(null);
+        svc.sendHeld = null;
+        assertEquals(List.of(), last().fields(), "no field to send it again from");
+        run.submit(java.util.Map.of("answer", "1234"));
+        assertEquals(List.of("1234"), svc.sent(), "nothing taken with no field shown");
+        clock = Clock.fixed(START.plusSeconds(5), ZoneOffset.UTC);
+        svc.botSays(START.plusSeconds(5), "Send the code again");
+        assertEquals(List.of("answer"), last().fields().stream().map(SignIns.Field::id).toList(), "asked again");
+        run.submit(java.util.Map.of("answer", "5678"));
+        assertEquals(List.of("1234", "5678"), svc.sent());
+    }
+
+    /** A screen made from what the bot said before it signed in never lands after the signed-in one. */
+    @Test
+    void aScreenMadeBeforeTheEndNeverLandsAfterIt() {
+        BotChatRun run = run();
+        run.begin();
+        svc.afterNextRead = () -> svc.botSays(START.plusSeconds(3), "Successfully logged in as someone");
+        svc.botSays(START.plusSeconds(2), "Send your password"); // read, then the bot signs in before it shows
+        assertEquals(SignIns.Screen.DONE, last().screen(), shown.stream().map(SignIns.View::screen).toList().toString());
+    }
+
     @Test
     void theBotsQrAndWordsShowAndAnAnswerGoes(@TempDir Path dir) throws Exception {
         BotChatRun run = run();

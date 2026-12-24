@@ -70,6 +70,12 @@ final class BotChatRun implements SignInRun, ChatService.Listener {
     private java.util.concurrent.CompletableFuture<?> sending = java.util.concurrent.CompletableFuture.completedFuture(null);
     /** Each {@link #begin} makes the last one's answer stale. */
     private int turn;
+    /** The answer field is on the screen shown last: only then is an answer taken. */
+    private boolean offersAnswer;
+    /** An answer is on its way: another isn't taken until it's sent. */
+    private boolean answering;
+    /** When the last answer went: the field shows again only for a prompt newer than it. */
+    private @Nullable Instant answeredAt;
     /** Where a sign-in left with its secret sent is watched. */
     private final LeftSignIns lefts;
 
@@ -97,6 +103,7 @@ final class BotChatRun implements SignInRun, ChatService.Listener {
             pasting = false;
             over = false;
             problem = "";
+            answeredAt = null;
         }
         lefts.endFor(n); // what the bot says from now on is this sign-in's
         show(text.working(I18n.t("accounts.preparingLogin", n.displayName())));
@@ -158,11 +165,19 @@ final class BotChatRun implements SignInRun, ChatService.Listener {
             update();
             return;
         }
+        Instant at = now.get();
         synchronized (this) {
+            if (!offersAnswer || answering) return; // no field to send it from, or one already on its way
+            answering = true;
             problem = "";
         }
         var _ = sendToBot(answer, List.of(answer)).whenComplete((ok, err) -> {
+            synchronized (this) {
+                answering = false;
+                if (err == null) answeredAt = at; // the field goes until the bot asks again
+            }
             if (err != null) moves.toast(I18n.t("login.sendFailed", Errors.shown(err)));
+            update();
         });
     }
 
@@ -281,6 +296,9 @@ final class BotChatRun implements SignInRun, ChatService.Listener {
             asks = said == null ? !sent && !n.qrLogin()
                     : SignInTexts.asksInput(said.body(), n) && (!sent || said.timestamp().isAfter(sentAt));
             asks = asks || (pasting && !sent);
+            // An answer sent: only a prompt newer than it asks again; nothing while it's on its way.
+            Instant answered = answeredAt;
+            asks = asks && !answering && (answered == null || (said != null && said.timestamp().isAfter(answered)));
             heading = sent ? I18n.t("login.wizard.sessionSent") : SignInTexts.instructions(n);
             picture = qr;
             problemNow = problem;
@@ -316,12 +334,12 @@ final class BotChatRun implements SignInRun, ChatService.Listener {
         String who = LOGGED_IN_AS.matcher(said).replaceAll(Matcher.quoteReplacement(I18n.t("login.wizard.loggedInAs")));
         show(text.botDone(I18n.t("login.wizard.connected", n.displayName()), List.of(who, I18n.t("login.wizard.chatsComing")),
                 List.of(ViewText.choice("another", I18n.t("login.wizard.addAnother"), SignIns.Look.SECONDARY),
-                        ViewText.choice("done", I18n.t("common.done"), SignIns.Look.PRIMARY))));
+                        ViewText.choice("done", I18n.t("common.done"), SignIns.Look.PRIMARY))), true);
     }
 
     private void failed(String heading, String why) {
         if (!end()) return;
-        show(text.failed(heading, why));
+        show(text.failed(heading, why), true);
     }
 
     /** The login is over: nothing it says later changes the screen. False when it already was, or was left. */
@@ -349,10 +367,16 @@ final class BotChatRun implements SignInRun, ChatService.Listener {
 
     private synchronized boolean stopped() { return over || cancelled; }
 
-    private void show(SignIns.View v) {
-        synchronized (this) {
-            if (cancelled) return;
-        }
+    /**
+     * Shows {@code v} unless left or, for a screen on the way to the end ({@code ending} false), unless the login is
+     * over: made and shown under one lock, one made before the end never lands after it. It shows under this lock: the
+     * window's sign-in never calls into a run under its own ({@code WindowSignIns.stop}).
+     */
+    private synchronized void show(SignIns.View v, boolean ending) {
+        if (cancelled || (over && !ending)) return;
+        offersAnswer = !ending && v.fields().stream().anyMatch(f -> ANSWER.equals(f.id()));
         show.accept(v);
     }
+
+    private void show(SignIns.View v) { show(v, false); }
 }
