@@ -51,7 +51,7 @@ class AccountsShortcutUiTest {
                 FxWait.until("the accounts page in " + lang, () -> "accounts".equals(SettingsWindow.currentPage()));
                 assertEquals("accounts", FxWait.fx(SettingsWindow::currentPage));
                 FxWait.onFx(() -> view.addAccount(null));
-                assertNotNull(FxWait.fx(SettingsWindow::accountsPage), lang + ": adding one shows the networks");
+                assertNotNull(FxWait.fx(SettingsWindow::signInPage), lang + ": adding one shows the networks");
                 FxWait.onFx(() -> {
                     Present.of(SettingsWindow.current()).close();
                     view.dispose();

@@ -22,6 +22,7 @@ The boundary (`api`, `service`) on HTTP, so a window can live in another process
 - A core alone serves the page always; `--core --web-front` opens it (`WebFront.open`). Tests: `web/WebShellUiTest` on `CoreAlone` and `HeadlessChrome`.
 
 ## Lessons
+- `WebUsageTest` read the Java window's use from its method calls only: one handed on as a method reference (`signIns::back`, `signIns::captured`, `bars::dismissUpdate`) was missing from `uses-java.txt`. It reads method references too.
 - `SignInSheet` asked the core to stop telling it on unmount and to start again on mount: two calls on their way at once reach the core in any order, so a sheet closed and opened again could end up deaf (a web test hung now and then). A page hears a role's news once for its life and hands it to what's shown (`aSheetClosedAndOpenedAgainStillHearsTheCore`).
 - `BrowserSignIn.findSessions`, `fromCookieTxt`, `chromeFor` and `TelegramApiKeys.apiHash` were served to pages: any script holding the token read the person's cookies for any domain it named, or the Telegram key (security review, phase 7). `NeverServed` leaves them out and the contract's major went up; a getter that gives a secret goes in `NeverServed` with its test (`CoreRolesTest.secretGettersAreNeverServedToAPage`).
 - `Uploads.store` made its folders with the default umask, so an uploaded cookies.txt was readable by other accounts on Linux. They're `Folders.ownerOnly` (`UploadsTest.anUploadIsTheOwnersAlone`).

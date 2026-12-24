@@ -1,5 +1,6 @@
 package app.unichat.ui.settings;
 
+import app.unichat.api.ItemActions;
 import app.unichat.api.SettingsPages;
 import app.unichat.api.SettingsPages.Group;
 import app.unichat.api.SettingsPages.Item;
@@ -23,6 +24,7 @@ import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.concurrent.CompletableFuture;
 
 /**
  * A settings page as the core draws it ({@link SettingsPages#page}), for this window: every item by its kind, its back
@@ -30,20 +32,46 @@ import java.util.Map;
  * values (what is being typed stays); another page is drawn anew, the focus kept on the item it was on.
  */
 public final class PageView extends VBox implements ItemControls.Acts {
-    private static final String ITEM = "settings-item";
+    /** The property each item's control holds its id in. */
+    public static final String ITEM = "settings-item";
 
-    private final SettingsPages settings;
+    /** What a page view draws and tells: a settings page, or a group of items in a sign-in. */
+    public interface Source extends ItemActions {
+        /** The page to draw now. */
+        Page page();
+
+        /** The page's back button was pressed. */
+        void back();
+
+        /** A window's settings as the core draws them. */
+        static Source of(SettingsPages settings) {
+            return new Source() {
+                @Override public Page page() { return settings.page(); }
+
+                @Override public void back() { settings.back(); }
+
+                @Override public void set(String itemId, String value) { settings.set(itemId, value); }
+
+                @Override public CompletableFuture<String> press(String itemId, String option) { return settings.press(itemId, option); }
+            };
+        }
+    }
+
+    private final Source source;
     private final Runnable changed;
     private final Label error = new Label();
     private @Nullable Page shown;
     private final Map<String, Control> controls = new HashMap<>();
 
-    public PageView(SettingsPages settings) { this(settings, null); }
+    public PageView(SettingsPages settings) { this(Source.of(settings), null); }
 
     /** {@code changed}: what draws again after the person did something here (by itself, {@link #refresh}). */
-    public PageView(SettingsPages settings, @Nullable Runnable changed) {
+    public PageView(SettingsPages settings, @Nullable Runnable changed) { this(Source.of(settings), changed); }
+
+    /** The page {@code source} gives, drawn again by {@code changed} after the person did something here. */
+    public PageView(Source source, @Nullable Runnable changed) {
         super(16);
-        this.settings = settings;
+        this.source = source;
         this.changed = changed != null ? changed : this::refresh;
         getStyleClass().add("settings-page");
         error.getStyleClass().add("settings-error");
@@ -53,7 +81,7 @@ public final class PageView extends VBox implements ItemControls.Acts {
 
     /** Asks the core for the page again and shows it. UI thread. */
     public void refresh() {
-        Page p = settings.page();
+        Page p = source.page();
         Page before = shown;
         if (before != null && shape(before).equals(shape(p))) {
             for (Group g : p.groups()) {
@@ -111,7 +139,7 @@ public final class PageView extends VBox implements ItemControls.Acts {
             Button back = new Button(p.back());
             back.getStyleClass().add("secondary-button");
             back.setId("settings-back");
-            back.setOnAction(e -> act(settings::back));
+            back.setOnAction(e -> act(source::back));
             back.setDefaultButton(false);
             nodes.add(back);
         }
@@ -153,14 +181,14 @@ public final class PageView extends VBox implements ItemControls.Acts {
 
     @Override
     public void set(String id, String value) {
-        act(() -> settings.set(id, value));
+        act(() -> source.set(id, value));
     }
 
     @Override
     public void press(String id, String option) {
         error.setText("");
         try {
-            var _ = settings.press(id, option).whenComplete((copy, e) -> Platform.runLater(() -> {
+            var _ = source.press(id, option).whenComplete((copy, e) -> Platform.runLater(() -> {
                 changed.run();
                 if (e != null) said(e);
                 else if (!copy.isEmpty()) Clipboards.copy(copy);

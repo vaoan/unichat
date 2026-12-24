@@ -21,11 +21,13 @@ final class SettingsForm {
     private SettingsForm() {}
 
     static VBox page(String title, Node... nodes) {
-        Label t = new Label(title);
-        t.getStyleClass().add("settings-title");
         VBox v = new VBox(16);
         v.getStyleClass().add("settings-page");
-        v.getChildren().add(t);
+        if (!title.isEmpty()) { // a sign-in's group has its screen's title already
+            Label t = new Label(title);
+            t.getStyleClass().add("settings-title");
+            v.getChildren().add(t);
+        }
         v.getChildren().addAll(nodes);
         return v;
     }

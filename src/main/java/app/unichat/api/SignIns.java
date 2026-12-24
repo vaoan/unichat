@@ -59,10 +59,14 @@ public interface SignIns extends ItemActions {
                   String chat) {}
 
     /**
-     * A site the window signs in to inside itself, when it can ({@link #canEmbedSites}): its cookies, what its pages send
-     * ({@code CAPTURE}), or Discord's token; the window hands back what it got ({@link #captured}).
+     * A site the window signs in to inside itself, when it can ({@link #canEmbedSites}), and what it hands back
+     * ({@link #captured}): {@code COOKIES}, the site's cookies by name once {@link #spec} has them all; {@code CAPTURE},
+     * what its pages send, by the bridge's field ids ({@code params}'); {@code TOKEN}, Discord's token as {@link #TOKEN}.
      */
     record Embed(Mode mode, Network network, BridgeSignIn.@Nullable CookieParams params) {
+        /** The name a {@code TOKEN} site's token is handed back under. */
+        public static final String TOKEN = "token";
+
         /** What the site gives. */
         public enum Mode { COOKIES, CAPTURE, TOKEN }
 

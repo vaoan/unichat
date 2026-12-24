@@ -85,8 +85,15 @@ class WebUsageTest {
         java.util.Set<String> uses = new TreeSet<>();
         List<String> missing = new ArrayList<>();
         for (var c : ui) {
-            for (JavaMethodCall call : c.getMethodCallsFromSelf()) {
-                String owner = call.getTargetOwner().getName();
+            // Called, or handed on as a method reference (signIns::back): both are the window using the method.
+            List<com.tngtech.archunit.core.domain.AccessTarget.MethodCallTarget> targets = new ArrayList<>();
+            for (JavaMethodCall call : c.getMethodCallsFromSelf()) targets.add(call.getTarget());
+            List<com.tngtech.archunit.core.domain.AccessTarget.MethodReferenceTarget> refs = new ArrayList<>();
+            for (var ref : c.getMethodReferencesFromSelf()) refs.add(ref.getTarget());
+            List<com.tngtech.archunit.core.domain.AccessTarget.CodeUnitAccessTarget> all = new ArrayList<>(targets);
+            all.addAll(refs);
+            for (var call : all) {
+                String owner = call.getOwner().getName();
                 for (Map.Entry<Class<?>, String> r : roles.entrySet()) {
                     if (!r.getKey().getName().equals(owner)) continue;
                     String method = call.getName();

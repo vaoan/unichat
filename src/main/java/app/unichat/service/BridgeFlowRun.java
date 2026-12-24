@@ -184,7 +184,17 @@ final class BridgeFlowRun implements SignInRun {
             embedOpen = false;
         }
         show(text.working(I18n.t("login.pane.connecting")));
-        send(step, values);
+        send(step, fields(step, values));
+    }
+
+    /**
+     * What the window's site gave, by the bridge's field ids: a site's cookies come by name ({@code SignIns.Embed}), what
+     * its pages send already by those ids.
+     */
+    private Map<String, String> fields(BridgeSignIn.Step step, Map<String, String> given) {
+        BridgeSignIn.CookieParams params = step.cookies();
+        if (params == null || BridgeCookies.needsWindowCapture(params)) return given;
+        return BridgeCookies.values(params, BridgeCookies.spec(n, params).select(given));
     }
 
     @Override

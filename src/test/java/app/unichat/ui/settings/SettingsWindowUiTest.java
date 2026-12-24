@@ -83,14 +83,15 @@ class SettingsWindowUiTest {
             o.setOpacity(0);
             o.show();
             owner = o;
-            SettingsWindow.show(o, svc, roles, id -> { }, t -> { });
+            SettingsWindow.show(o, roles, id -> { });
             if (sheet == null) SettingsWindow.select(page);
         });
         FxWait.settled();
     }
 
     private static String heading() throws InterruptedException {
-        return FxWait.fx(() -> ((javafx.scene.control.Labeled) Present.of(Present.of(SettingsWindow.accountsPage()).lookup(".sheet-title"))).getText());
+        FxWait.settled(); // the sign-in's pane drawn: its title is in a scroll pane's skin
+        return FxWait.fx(() -> ((javafx.scene.control.Labeled) Present.of(Present.of(SettingsWindow.signInPage()).lookup(".sheet-title"))).getText());
     }
 
     private static Node centre() {
@@ -191,18 +192,36 @@ class SettingsWindowUiTest {
         assertEquals(app.unichat.support.I18n.t("login.connectTitle", "Telegram"), heading());
     }
 
-    /** Cuentas is the core's page; the sign-in this window still draws goes back to it, done or left. */
+    /**
+     * The window says it can sign in to a site inside itself before any sign-in starts: one started from the menu offers
+     * it (the run reads it as it starts).
+     */
+    @Test
+    void aSignInStartedHereOffersTheWindowsOwnSite() throws Exception {
+        app.unichat.api.Core.use(new app.unichat.login.FakeBrowserSignIn()); // no real browser is read
+        open("accounts");
+        FxWait.onFx(() -> SettingsWindow.signIn(roles, app.unichat.model.Network.DISCORD));
+        FxWait.until("Discord's ways in", () -> roles.signIns().view().screen() == app.unichat.api.SignIns.Screen.DISCORD);
+        assertTrue(roles.signIns().view().choices().stream().anyMatch(c -> c.id().equals("here")), roles.signIns().view().toString());
+    }
+
+    /** Cuentas is the core's page; the core's sign-in, drawn here, goes back to it, done or left. */
     @Test
     void theAccountsAreTheCoresAndTheSignInGoesBackToThem() throws Exception {
         open("accounts");
-        assertNull(SettingsWindow.accountsPage(), "no list of this window's own");
+        assertNull(SettingsWindow.signInPage(), "no sign-in drawn");
         assertTrue(FxWait.fx(() -> centre() instanceof ScrollPane sp && sp.getContent() instanceof PageView), "the core's page");
         FxWait.onFx(() -> SettingsWindow.signIn(roles, null));
         assertEquals(app.unichat.support.I18n.t("accounts.add"), heading());
         FxWait.onFx(() -> SettingsWindow.signIn(roles, app.unichat.model.Network.TELEGRAM));
-        assertEquals(app.unichat.support.I18n.t("login.connectTitle", "Telegram"), heading(), "another network asked: built again");
-        FxWait.onFx(() -> Present.of(SettingsWindow.accountsPage()).showList());
+        assertEquals(app.unichat.support.I18n.t("login.connectTitle", "Telegram"), heading(), "another network asked: the core's");
+        FxWait.onFx(() -> roles.signIns().back()); // to the networks
+        FxWait.settled();
+        assertEquals(app.unichat.support.I18n.t("accounts.add"), heading());
+        FxWait.onFx(() -> roles.signIns().back()); // to the accounts
+        FxWait.settled();
         assertEquals("accounts", SettingsWindow.currentPage());
-        assertNull(SettingsWindow.accountsPage(), "back on the core's list");
+        assertNull(SettingsWindow.signInPage(), "back on the core's list");
+        assertTrue(FxWait.fx(() -> centre() instanceof ScrollPane sp && sp.getContent() instanceof PageView), "drawn again");
     }
 }

@@ -17,7 +17,7 @@ import java.util.Objects;
  * computer, else the bot's own way. The token goes as the bot's command only in a token's shape.
  */
 final class DiscordWays implements BotWays {
-    static final String TOKEN = "token";
+    static final String TOKEN = SignIns.Embed.TOKEN;
     private final CookieSources sources;
     private final ViewText text = new ViewText(Network.DISCORD);
 

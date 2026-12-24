@@ -259,6 +259,22 @@ class BridgeFlowRunTest {
         return java.nio.file.Files.writeString(folder.resolve("cookies.txt"), "# Netscape HTTP Cookie File\n");
     }
 
+    /** A site signed in to inside the window gives its cookies by name: the bridge gets them by its own field ids. */
+    @Test
+    void aSiteSignedInInsideTheWindowGivesTheBridgeItsFields() {
+        // The bridge's own names for them, unlike the cookies'.
+        BridgeSignIn.CookieParams params = new BridgeSignIn.CookieParams("https://www.instagram.com/", null,
+                List.of(CookieSourcesTest.cookie("session", "sessionid"), CookieSourcesTest.cookie("csrf", "csrftoken")), null, null);
+        BridgeFlowRun run = cookieRun(Network.INSTAGRAM, params, true, Runnable::run);
+        run.begin();
+        run.choose("here");
+        SignIns.Embed embed = last().embed();
+        assertNotNull(embed);
+        assertEquals(SignIns.Embed.Mode.COOKIES, embed.mode());
+        run.captured(CookieSourcesTest.COOKIES.values());
+        assertEquals(List.of(Map.of("session", CookieSourcesTest.SECRET, "csrf", "tok-9")), bridge.submitted());
+    }
+
     @Test
     void onlyWhatWasOfferedIsTaken() throws java.io.IOException {
         BridgeFlowRun run = cookieRun(Network.INSTAGRAM, CookieSourcesTest.INSTAGRAM, false, Runnable::run);

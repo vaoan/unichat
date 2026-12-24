@@ -19,7 +19,6 @@ import java.util.List;
 import java.util.Set;
 import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.ConcurrentHashMap;
-import java.util.concurrent.Executors;
 import java.util.concurrent.ScheduledExecutorService;
 import java.util.concurrent.TimeUnit;
 import java.util.function.Supplier;
@@ -44,11 +43,7 @@ final class TextKeeping {
     private final Duration settle;
     private final Duration fetchWait;
     private final AutoSave.Progress progress;
-    private final ScheduledExecutorService worker = Executors.newSingleThreadScheduledExecutor(r -> {
-        Thread t = new Thread(r, "autosave-texts");
-        t.setDaemon(true);
-        return t;
-    });
+    private final ScheduledExecutorService worker = app.unichat.support.Threads.oneTimer("autosave-texts"); // one per service: none held idle
     /** Chats whose readable copy is due to be made again. */
     private final Set<String> copyDue = ConcurrentHashMap.newKeySet();
     /** What was kept is due to go up. */

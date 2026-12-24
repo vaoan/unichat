@@ -30,7 +30,6 @@ import java.util.Map;
 import java.util.Set;
 import java.util.WeakHashMap;
 import java.util.concurrent.ExecutorService;
-import java.util.concurrent.Executors;
 import org.jspecify.annotations.Nullable;
 
 /**
@@ -102,11 +101,7 @@ public final class AutoSave implements ChatService.Listener, Saving {
         @Override public void finished(int saved, Chat chat) { progress.finished(saved, chat); }
         @Override public void failed(String what, Chat chat, @Nullable String messageId, String why) { progress.failed(what, chat, messageId, why); }
     };
-    private final ExecutorService worker = Executors.newSingleThreadExecutor(r -> {
-        Thread t = new Thread(r, "autosave");
-        t.setDaemon(true);
-        return t;
-    });
+    private final ExecutorService worker = app.unichat.support.Threads.one("autosave"); // one per service: none held idle
 
     /**
      * How often a chat held by a failure for now (no space, the network, an error yt-dlp's words don't place) tries again
