@@ -352,13 +352,22 @@ final class BotChatRun implements SignInRun, ChatService.Listener {
         return true;
     }
 
+    /** Starts or stops hearing the bot; never on a run that was left, even one left while it started to. */
     private void listen(boolean on) {
         synchronized (this) {
-            if (listening == on) return;
+            if (listening == on || (on && cancelled)) return;
             listening = on;
         }
-        if (on) svc.addListener(this);
-        else svc.removeListener(this);
+        if (!on) {
+            svc.removeListener(this);
+            return;
+        }
+        svc.addListener(this);
+        synchronized (this) {
+            if (!cancelled) return;
+            listening = false; // left while it was added: the leaving's removal came first
+        }
+        svc.removeListener(this);
     }
 
     private synchronized @Nullable String botChat() { return bot; }

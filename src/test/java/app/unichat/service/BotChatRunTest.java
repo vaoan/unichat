@@ -65,6 +65,15 @@ class BotChatRunTest {
         assertEquals(List.of("1234", "5678"), svc.sent());
     }
 
+    /** Left just as the bot's chat started, before its listener was added: nothing keeps listening. */
+    @Test
+    void leavingAsTheBotStartsLeavesNoListener() {
+        BotChatRun run = run();
+        svc.beforeNextListener = run::cancel;
+        run.begin();
+        assertEquals(java.util.Set.of(), svc.listening, "no listener left on a run that was left");
+    }
+
     /** A screen made from what the bot said before it signed in never lands after the signed-in one. */
     @Test
     void aScreenMadeBeforeTheEndNeverLandsAfterIt() {

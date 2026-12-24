@@ -72,6 +72,26 @@ public final class BotPlayer extends ScriptedChatService {
 
     @Override public List<app.unichat.model.Account> accounts() { return List.copyOf(logins); }
 
+    /** Run once, as the next listener is added, before it is: the person may leave in between. */
+    volatile @Nullable Runnable beforeNextListener;
+    /** The listeners added and not removed. */
+    final java.util.Set<Listener> listening = java.util.concurrent.ConcurrentHashMap.newKeySet();
+
+    @Override
+    public void addListener(Listener l) {
+        Runnable r = beforeNextListener;
+        beforeNextListener = null;
+        if (r != null) r.run();
+        listening.add(l);
+        super.addListener(l);
+    }
+
+    @Override
+    public void removeListener(Listener l) {
+        listening.remove(l);
+        super.removeListener(l);
+    }
+
     /** Run once, after the next read of a chat's messages and before the read returns: the bot may speak in between. */
     volatile @Nullable Runnable afterNextRead;
 
