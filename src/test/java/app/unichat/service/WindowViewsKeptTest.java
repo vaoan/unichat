@@ -1,11 +1,11 @@
 package app.unichat.service;
 
+import app.unichat.Collected;
 import app.unichat.api.Core;
 import app.unichat.api.MemoryPreferences;
 import app.unichat.api.Preferences;
 import app.unichat.api.WindowState.Sheet;
 import app.unichat.support.ManualLater;
-import edu.umd.cs.findbugs.annotations.SuppressFBWarnings;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
@@ -40,7 +40,7 @@ class WindowViewsKeptTest {
         MockChatService svc = new MockChatService();
         try {
             WeakReference<WindowViews> views = new WeakReference<>(start(svc));
-            assertTrue(collectedAll(new WeakReference<>(new Object())), "a collection ran");
+            assertTrue(Collected.collected(new WeakReference<>(new Object())), "a collection ran");
             assertNotNull(views.get(), "the service holds its views");
             assertSame(views.get(), WindowViews.of(svc), "the same views, with their session");
         } finally {
@@ -55,7 +55,7 @@ class WindowViewsKeptTest {
         int heardBefore = states.heard();
         WeakReference<WindowViews> views = new WeakReference<>(start(new MockChatService()));
         assertEquals(heardBefore + 2, states.heard());
-        assertTrue(collectedAll(views), "the places held the views of a service gone");
+        assertTrue(Collected.collected(views), "the places held the views of a service gone");
         states.of("w").showSheet(new Sheet(Sheet.Kind.SETTINGS, null, "accounts"));
         assertEquals(heardBefore, states.heard(), "the first thing heard takes it away, from the places and the windows going");
     }
@@ -63,13 +63,5 @@ class WindowViewsKeptTest {
     private WindowViews start(MockChatService svc) {
         Core.use(new MemoryPreferences(dir));
         return WindowViews.start(svc, states, later, Clock.system(ZoneId.systemDefault()));
-    }
-
-    @SuppressFBWarnings(value = "DM_GC", justification = "it measures what is kept after a collection (as its NOPMD says)")
-    private static boolean collectedAll(WeakReference<?> ref) {
-        for (int round = 0; round < 50 && ref.get() != null; round++) {
-            System.gc(); // NOPMD: DoNotCallGarbageCollectionExplicitly, it measures what is kept after a collection
-        }
-        return ref.get() == null;
     }
 }

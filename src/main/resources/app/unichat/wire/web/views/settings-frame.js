@@ -5,6 +5,10 @@ import { Component } from '../vendor/preact.module.js';
 import { settings_show, settings_back, settings_set, settings_press, window_closeSheet } from '../contract.js';
 import { Item } from './settings-items.js';
 
+// A group is the same group while it holds the same first item, wherever it moves on the page: one added above it
+// (a press's line) never rebuilds it, nor empties a secret the core still holds in it.
+const groupKey = (g, i) => (g.items.length ? 'g:' + g.items[0].id : 'g' + i);
+
 export class SettingsFrame extends Component {
   state = {error: ''};
 
@@ -45,7 +49,7 @@ export class SettingsFrame extends Component {
         </div>
         ${page.groups.map((g, i) => g.section
           ? html`<h3 key=${'s' + i} class="settings-section">${g.title}</h3>`
-          : html`<div key=${'g' + i} class="settings-group" role="group" aria-label=${g.title || null}>
+          : html`<div key=${groupKey(g, i)} class="settings-group" role="group" aria-label=${g.title || null}>
               ${g.title && html`<h4>${g.title}</h4>`}
               ${g.help && html`<p class="help">${g.help}</p>`}
               ${g.items.map(item => html`<${Item} key=${item.id} item=${item} acts=${this.acts} t=${t}/>`)}

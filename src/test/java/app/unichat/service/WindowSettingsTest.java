@@ -243,6 +243,75 @@ class WindowSettingsTest {
         assertEquals(0, cloud.listening(), "the chat list shows, not a page");
     }
 
+    /** A window closing its settings leaves the page once: a move after that leaves nothing again. */
+    @Test
+    void closingTheSettingsLeavesThePageOnce() {
+        WindowViews views = views();
+        Hop to = new Hop("to");
+        SettingsPages s = pages(views, "w", new Book(List.of(new Hop("from"), to)));
+        s.show("to");
+        s.onChanged(() -> { });
+        s.onChanged(null);
+        assertEquals(List.of("w"), to.left);
+        s.show("from");
+        assertEquals(List.of("w"), to.left, "left once, not again as the window moves");
+    }
+
+    /** A move while a window's cloud is being decided waits for it, and comes last: a window on its chats hears no cloud. */
+    @Test
+    void aMoveWhileTheCloudIsDecidedWaitsForIt() throws Exception {
+        WindowViews views = views();
+        FakeCloud cloud = new FakeCloud();
+        views.useSession(new FakeSession(cloud));
+        Gated gated = new Gated();
+        SettingsPages s = pages(views, "w", new Book(List.of(gated)));
+        s.show("gated");
+        gated.armed = true;
+        Thread listening = Thread.ofPlatform().start(() -> s.onChanged(() -> { }));
+        gated.entered.await();
+        Thread moving = Thread.ofPlatform().start(() -> states.of("w").closeSheet());
+        while (moving.getState() != Thread.State.BLOCKED && moving.getState() != Thread.State.TERMINATED) {
+            Thread.onSpinWait(); // the move is either waiting for the decision, or (unlocked) already done
+        }
+        gated.go.countDown();
+        listening.join(); // lesson-ok: test-future-join (a Thread, which JUnit's timeout can interrupt)
+        moving.join(); // lesson-ok: test-future-join (a Thread, which JUnit's timeout can interrupt)
+        assertEquals(0, cloud.listening(), "the move came last: a window on its chats hears no cloud");
+        assertEquals(List.of("w"), gated.left);
+    }
+
+    /** A page that follows the cloud and, once armed, holds the first decision until the test lets it go. */
+    private static final class Gated implements PageMaker {
+        final java.util.concurrent.CountDownLatch entered = new java.util.concurrent.CountDownLatch(1);
+        final java.util.concurrent.CountDownLatch go = new java.util.concurrent.CountDownLatch(1);
+        final List<String> left = new java.util.concurrent.CopyOnWriteArrayList<>();
+        volatile boolean armed;
+
+        @Override public String id() { return "gated"; }
+
+        @Override public String titleKey() { return "settings.title"; }
+
+        @Override public boolean listed() { return true; }
+
+        @Override
+        public boolean followsCloud() {
+            if (armed) {
+                armed = false;
+                entered.countDown();
+                try {
+                    go.await();
+                } catch (InterruptedException e) {
+                    Thread.currentThread().interrupt();
+                }
+            }
+            return true;
+        }
+
+        @Override public void left(String window) { left.add(window); }
+
+        @Override public Drawn draw(Context c) { return new Form("gated", "Gated").done(); }
+    }
+
     /** A move told late (two threads) settles on the place as it is now, never the one it carried. */
     @Test
     void aMoveToldLateSettlesOnThePlaceNow() {

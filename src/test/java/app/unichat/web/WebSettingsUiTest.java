@@ -150,6 +150,40 @@ class WebSettingsUiTest {
         }
     }
 
+    /** A held secret stays typed when a group comes above it (a press's line): the page's shape changes, its group doesn't. */
+    @Test
+    void aHeldSecretStaysWhenAGroupComesAboveIt() throws Exception {
+        java.util.concurrent.atomic.AtomicReference<String> typed = new java.util.concurrent.atomic.AtomicReference<>("");
+        java.util.concurrent.atomic.AtomicBoolean said = new java.util.concurrent.atomic.AtomicBoolean();
+        OwnPages.use(views, new Book(List.of(new PageMaker() {
+            @Override public String id() { return "said"; }
+
+            @Override public String titleKey() { return "settings.title"; }
+
+            @Override public boolean listed() { return true; }
+
+            @Override
+            public Drawn draw(Context c) {
+                Form f = new Form("said", "Said");
+                if (said.get()) f.group("Said").text("said.line", "Tried", "", SettingsPages.Tone.PLAIN);
+                return f.group("Keys").secret("said.secret", "Secret", "", "", !typed.get().isEmpty(), typed::set)
+                        .button("said.go", "Go", SettingsPages.Tone.PLAIN, () -> {
+                            said.set(true);
+                            return java.util.concurrent.CompletableFuture.completedFuture("");
+                        }).done();
+            }
+        })));
+        try (CoreAlone core = CoreAlone.start(svc); HeadlessChrome chrome = HeadlessChrome.start(); WebPage p = chrome.page()) {
+            WebSettingsSteps.open(p, core, views, "said");
+            p.type(WebSettingsSteps.item("said.secret") + " input", "abc");
+            settled(p);
+            p.click(WebSettingsSteps.item("said.go") + " button");
+            p.waitFor(WebSettingsSteps.itemQuery("said.line") + " !== null");
+            assertEquals("abc", typed.get(), "the core holds it");
+            assertEquals("abc", p.eval(WebSettingsSteps.itemQuery("said.secret") + ".querySelector('input').value"));
+        }
+    }
+
     @Test
     void closingTheSheetLeavesSettings() throws Exception {
         try (CoreAlone core = CoreAlone.start(svc); HeadlessChrome chrome = HeadlessChrome.start(); WebPage p = chrome.page()) {

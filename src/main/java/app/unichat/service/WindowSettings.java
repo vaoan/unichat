@@ -73,8 +73,8 @@ final class WindowSettings implements SettingsPages {
     @Override
     public void onChanged(@Nullable Runnable listener) {
         views.settingsChanges().listen(window, listener);
-        if (listener == null) shown().left(window); // the window closed its settings
-        views.shows(window); // a tab on its chats hears no cloud
+        if (listener == null) views.stopsListening(window); // the window closed its settings
+        else views.shows(window); // a tab on its chats hears no cloud
     }
 
     private PageMaker shown() {

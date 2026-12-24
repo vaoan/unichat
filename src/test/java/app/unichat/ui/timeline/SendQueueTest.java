@@ -5,7 +5,6 @@ import app.unichat.api.AiFailure;
 import app.unichat.Present;
 import app.unichat.model.Message;
 import app.unichat.service.ScriptedChatService;
-import edu.umd.cs.findbugs.annotations.SuppressFBWarnings;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -372,12 +371,8 @@ class SendQueueTest {
     }
 
     @Test
-    @SuppressFBWarnings(value = "DM_GC", justification = "it measures what is kept after a collection (as its NOPMD says)")
     void aQueueNeverKeepsItsServiceAlive() {
         java.lang.ref.WeakReference<app.unichat.service.ChatService> gone = queuedThenDropped();
-        while (gone.get() != null) { // collected once nothing but the queue's registry holds it
-            System.gc(); // NOPMD: DoNotCallGarbageCollectionExplicitly, it measures what is kept after a collection
-            Thread.onSpinWait();
-        }
+        assertTrue(app.unichat.Collected.collected(gone), "collected once nothing but the queue's registry holds it");
     }
 }

@@ -192,6 +192,18 @@ public final class WindowViews {
         hearsCloud(window, sheet);
     }
 
+    /**
+     * {@code window} stopped listening to its settings (it closed them): the page it showed is left, once (a move after
+     * this leaves nothing again), and the cloud is no longer heard for it.
+     */
+    synchronized void stopsListening(String window) {
+        Sheet sheet = states.of(window).place().sheet();
+        String was = settingsShown.remove(window);
+        String page = was != null ? was : sheet.kind() == Sheet.Kind.SETTINGS ? sheet.page() : null;
+        if (page != null) book.page(page).left(window);
+        hearsCloud(window, sheet);
+    }
+
     private void hearsCloud(String window, Sheet sheet) {
         showsCloud(window, sheet.kind() == Sheet.Kind.SETTINGS && settingsChanges.listens(window)
                 && book.page(sheet.page()).followsCloud());
