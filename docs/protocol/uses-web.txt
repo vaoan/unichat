@@ -22,6 +22,8 @@ settings.show
 signIns.back
 signIns.choose
 signIns.onChanged
+signIns.press
+signIns.set
 signIns.submit
 signIns.useCookieFile
 signIns.view

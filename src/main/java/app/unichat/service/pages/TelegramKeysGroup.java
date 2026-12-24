@@ -14,23 +14,33 @@ import java.util.concurrent.ConcurrentHashMap;
 /**
  * The person's own Telegram keys: Telegram asks for them and Unichat ships none. What each window types waits here,
  * the hash never sent back; saving checks them ({@code TelegramApiKeys.problem}), keeps them and starts the local
- * Telegram again with them. Ajustes → Redes and connecting Telegram the first time both use it.
+ * Telegram again with them. Ajustes → Redes and connecting Telegram the first time both use it; the sign-in goes on once
+ * Telegram has them ({@link #applied}).
  */
-final class TelegramKeysGroup {
+public final class TelegramKeysGroup {
     /** What one window typed and what its last save said. */
     private static final class Typed {
         volatile @Nullable String id;
         volatile @Nullable String hash;
         volatile String result = "";
         volatile Tone tone = Tone.PLAIN;
+        /** The last save's start of Telegram with its keys: done at once when nothing had to start. */
+        volatile CompletableFuture<Void> applied = CompletableFuture.completedFuture(null);
     }
 
     private final Map<String, Typed> byWindow = new ConcurrentHashMap<>();
 
     /** What {@code window} typed goes (it left the page): the hash stays no longer than the page. */
-    void forget(String window) { byWindow.remove(window); }
+    public void forget(String window) { byWindow.remove(window); }
 
-    void add(Form f, Context c, String saveLabelKey) {
+    /** Done once Telegram started again with the keys {@code window} saved last (whether it could or not). */
+    public CompletableFuture<Void> applied(String window) {
+        Typed t = byWindow.get(window);
+        return t == null ? CompletableFuture.completedFuture(null) : t.applied;
+    }
+
+    /** The group, its save button saying {@code saveLabelKey}'s text. */
+    public void add(Form f, Context c, String saveLabelKey) {
         TelegramApiKeys keys = Core.telegramKeys();
         Typed t = byWindow.computeIfAbsent(c.window(), w -> new Typed());
         f.group("Telegram");
@@ -63,6 +73,8 @@ final class TelegramKeysGroup {
         t.hash = null; // kept by the keys now, never here
         said(t, I18n.t("settings.networks.telegramSaved"), Tone.OK);
         if (Core.localBridges().available()) {
+            CompletableFuture<Void> applied = new CompletableFuture<>();
+            t.applied = applied;
             Thread.ofVirtual().name("telegram-keys").start(() -> {
                 try {
                     // Telegram starts again with the new keys when it's in use; otherwise they wait for its first login.
@@ -70,6 +82,8 @@ final class TelegramKeysGroup {
                 } catch (Exception e) {
                     said(t, restartFailed(e), Tone.WARNING);
                     c.changed().run();
+                } finally {
+                    applied.complete(null);
                 }
             });
         }

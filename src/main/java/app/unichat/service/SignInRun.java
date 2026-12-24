@@ -1,7 +1,10 @@
 package app.unichat.service;
 
+import app.unichat.service.pages.Drawn;
+
 import java.nio.file.Path;
 import java.util.Map;
+import java.util.concurrent.CompletableFuture;
 
 /** One way in, run for one window's sign-in: it shows its screens and answers what the person does on them. */
 interface SignInRun {
@@ -19,6 +22,12 @@ interface SignInRun {
 
     /** The window's embedded site gave these. */
     default void captured(Map<String, String> values) { /* no site open */ }
+
+    /** The person typed {@code value} in a drawn item ({@code SignIns.View.keys}); refused on a screen with none. */
+    default void set(String itemId, String value) { throw Drawn.gone(); }
+
+    /** The person pressed a drawn item; refused on a screen with none. */
+    default CompletableFuture<String> press(String itemId, String option) { throw Drawn.gone(); }
 
     /** The person left: everything waited for stops, and nothing it hears later is shown. */
     void cancel();

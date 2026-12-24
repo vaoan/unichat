@@ -3,12 +3,13 @@ package app.unichat.service;
 import app.unichat.api.SignIns;
 import app.unichat.api.WindowState;
 import app.unichat.model.Network;
+import app.unichat.service.pages.Drawn;
 import app.unichat.support.I18n;
 import org.jspecify.annotations.Nullable;
 
 import java.nio.file.Path;
-import java.util.List;
 import java.util.Map;
+import java.util.concurrent.CompletableFuture;
 import java.util.function.Consumer;
 
 /**
@@ -77,6 +78,16 @@ final class WindowSignIns {
         if (now == null || !now.useCookieFile(file)) app.unichat.support.UploadFolder.discard(file);
     }
 
+    /** A drawn item set ({@code SignIns.View.keys}); refused with nothing running. */
+    void set(String itemId, String value) {
+        running().set(itemId, value);
+    }
+
+    /** A drawn item pressed; refused with nothing running. */
+    CompletableFuture<String> press(String itemId, String option) {
+        return running().press(itemId, option);
+    }
+
     void captured(Map<String, String> values) {
         SignInRun now = current();
         if (now != null) now.captured(values);
@@ -104,6 +115,12 @@ final class WindowSignIns {
     }
 
     private synchronized @Nullable SignInRun current() { return run; }
+
+    private SignInRun running() {
+        SignInRun now = current();
+        if (now == null) throw Drawn.gone();
+        return now;
+    }
 
     private void stop() {
         turn++;
@@ -136,7 +153,8 @@ final class WindowSignIns {
             case BOT_PLAIN -> new BotChatRun(all.service(), n, all.clock()::instant, show, moves());
             case BOT_COOKIES -> new BotWaysRun(all.service(), n, all.clock()::instant, show, moves(), new CookieWays(all.cookies(window, n)), all.work());
             case BOT_DISCORD -> new BotWaysRun(all.service(), n, all.clock()::instant, show, moves(), new DiscordWays(all.cookies(window, n)), all.work());
-            case TELEGRAM_KEYS_FIRST -> preparing(n, show);
+            case TELEGRAM_KEYS_FIRST -> new TelegramKeysRun(window, all.telegramKeys(), changed -> all.context(window, changed), show,
+                    () -> replace(n, all.plan(n)));
         };
     }
 
@@ -180,15 +198,4 @@ final class WindowSignIns {
         begun.begin();
     }
 
-    /** A way in still being made ready. */
-    private static SignInRun preparing(Network n, Consumer<SignIns.View> show) {
-        return new SignInRun() {
-            @Override public void begin() {
-                show.accept(new SignIns.View(SignIns.Screen.WORKING, I18n.t("login.connectTitle", n.displayName()), I18n.t("common.back"),
-                        "", "", List.of(), "", null, List.of(), "", List.of(), I18n.t("accounts.preparing", n.displayName()), true, "", null, null));
-            }
-
-            @Override public void cancel() { /* nothing running */ }
-        };
-    }
 }

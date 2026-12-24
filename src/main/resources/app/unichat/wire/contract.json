@@ -3183,6 +3183,33 @@
           "type" : "null"
         }
       } ],
+      "press" : [ {
+        "params" : [ {
+          "type" : "string",
+          "x-name" : "itemId"
+        }, {
+          "type" : "string",
+          "x-name" : "option"
+        } ],
+        "types" : [ "java.lang.String", "java.lang.String" ],
+        "result" : {
+          "type" : "string",
+          "x-job" : true
+        }
+      } ],
+      "set" : [ {
+        "params" : [ {
+          "type" : "string",
+          "x-name" : "itemId"
+        }, {
+          "type" : "string",
+          "x-name" : "value"
+        } ],
+        "types" : [ "java.lang.String", "java.lang.String" ],
+        "result" : {
+          "type" : "null"
+        }
+      } ],
       "start" : [ {
         "params" : [ {
           "anyOf" : [ {
@@ -6998,6 +7025,13 @@
           }, {
             "type" : "null"
           } ]
+        },
+        "keys" : {
+          "anyOf" : [ {
+            "$ref" : "#/$defs/SettingsPages.Group"
+          }, {
+            "type" : "null"
+          } ]
         }
       },
       "required" : [ "screen", "title", "heading", "step", "lines", "note", "fields", "submit", "choices", "status", "busy", "problem" ]
@@ -8007,7 +8041,8 @@
       "busy" : false,
       "problem" : "text",
       "problemField" : null,
-      "embed" : null
+      "embed" : null,
+      "keys" : null
     },
     "SpeechEngine" : "WHISPER",
     "SpeechModel" : "BASE",

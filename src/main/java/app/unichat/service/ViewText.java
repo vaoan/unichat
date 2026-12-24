@@ -1,6 +1,7 @@
 package app.unichat.service;
 
 import app.unichat.api.BridgeSignIn;
+import app.unichat.api.SettingsPages;
 import app.unichat.api.SignIns;
 import app.unichat.model.Network;
 import app.unichat.support.I18n;
@@ -23,13 +24,19 @@ final class ViewText {
     /** Something on its way, said in {@code status}. */
     SignIns.View working(String status) {
         return new SignIns.View(SignIns.Screen.WORKING, title(), back(), "", "", List.of(), "", null, List.of(), "", List.of(),
-                status, true, "", null, null);
+                status, true, "", null, null, null);
+    }
+
+    /** Telegram's own keys, asked first: the group as the Networks page draws it. */
+    SignIns.View keys(SettingsPages.Group group) {
+        return new SignIns.View(SignIns.Screen.TELEGRAM_KEYS, title(), back(), "", "", List.of(), "", null, List.of(), "",
+                List.of(), "", false, "", null, null, group);
     }
 
     /** Chrome open, with a way to close it. */
     SignIns.View chromeWait() {
         return new SignIns.View(SignIns.Screen.WORKING, title(), back(), "", "", List.of(), "", null, List.of(), "",
-                List.of(choice("cancel", I18n.t("common.cancel"), SignIns.Look.SECONDARY)), I18n.t("login.pane.chromeWait"), true, "", null, null);
+                List.of(choice("cancel", I18n.t("common.cancel"), SignIns.Look.SECONDARY)), I18n.t("login.pane.chromeWait"), true, "", null, null, null);
     }
 
     /** The bridge's ways in, those it doesn't know under "More options". */
@@ -40,14 +47,14 @@ final class ViewText {
                     sub.isEmpty() ? c.title() : c.title() + ". " + sub, "");
         }).toList();
         return new SignIns.View(SignIns.Screen.FLOWS, title(), back(), I18n.t("login.pane.howToConnect", n.displayName()), "", List.of(),
-                "", null, List.of(), "", cards, "", false, "", null, null);
+                "", null, List.of(), "", cards, "", false, "", null, null, null);
     }
 
     /** Step {@code number} of a login, as its copy says it, with nothing to do on it yet. */
     SignIns.View step(BridgeSignIn.Step s, int number) {
         SignInCopy.StepText copy = SignInCopy.step(n, s);
         return new SignIns.View(SignIns.Screen.STEP, title(), back(), copy.title(), I18n.t("login.pane.step", number), copy.steps(), "",
-                null, List.of(), "", List.of(), "", false, "", null, null);
+                null, List.of(), "", List.of(), "", false, "", null, null, null);
     }
 
     /** A step that shows something and waits for the person to act on their phone. */
@@ -61,79 +68,79 @@ final class ViewText {
                 SignInFields.placeholder(f), f.defaultValue() == null ? "" : f.defaultValue(), f.options(),
                 f.description() != null && "select".equals(f.type()) ? f.description() : "")).toList();
         return new SignIns.View(base.screen(), base.title(), base.back(), base.heading(), base.step(), base.lines(), base.note(), null,
-                fields, I18n.t("common.continue"), List.of(), "", false, "", null, null);
+                fields, I18n.t("common.continue"), List.of(), "", false, "", null, null, null);
     }
 
     /** A cookie step: where the session can come from. */
     SignIns.View cookies(SignIns.View base, String note, List<SignIns.Choice> choices, String problem) {
         return new SignIns.View(SignIns.Screen.COOKIES, base.title(), base.back(), base.heading(), base.step(), base.lines(), note, null,
-                List.of(), "", choices, "", false, problem, null, null);
+                List.of(), "", choices, "", false, problem, null, null, null);
     }
 
     /** A step Unichat can't show: the bot's chat instead. */
     SignIns.View unsupported(SignIns.View base) {
         return new SignIns.View(base.screen(), base.title(), base.back(), base.heading(), base.step(), base.lines(),
                 I18n.t("login.pane.unsupported"), null, List.of(), "", List.of(choice("botChat", I18n.t("login.pane.useBotChat"), SignIns.Look.PRIMARY)),
-                "", false, "", null, null);
+                "", false, "", null, null, null);
     }
 
     /** The bot's chat as a screen: what to do, its QR, what it said, the answer it asks for. */
     SignIns.View botChat(String heading, SignIns.@Nullable Shown shown, String status, List<SignIns.Field> fields, String submit,
                          List<SignIns.Choice> choices, String problem, @Nullable String problemField) {
         return new SignIns.View(SignIns.Screen.BOT_CHAT, title(), back(), heading, "", List.of(), "", shown, fields, submit, choices,
-                status, false, problem, problemField, null);
+                status, false, problem, problemField, null, null);
     }
 
     /** Where a cookie network's session comes from, on the bot's path. */
     SignIns.View botCookies(String note, List<SignIns.Choice> choices, String status, boolean busy, SignIns.@Nullable Embed embed) {
         return new SignIns.View(SignIns.Screen.COOKIES, title(), back(), I18n.t("login.cookies.choose", n.displayName()), "", List.of(), note,
-                null, List.of(), "", choices, status, busy, "", null, embed);
+                null, List.of(), "", choices, status, busy, "", null, embed, null);
     }
 
     /** Where Discord's token comes from: discord.com in the window or in Chrome. */
     SignIns.View discord(List<SignIns.Choice> choices, String status, boolean busy, SignIns.@Nullable Embed embed) {
         return new SignIns.View(SignIns.Screen.DISCORD, title(), back(), I18n.t("login.discord.connect"), "", List.of(), I18n.t("login.discord.help"),
-                null, List.of(), "", choices, status, busy, "", null, embed);
+                null, List.of(), "", choices, status, busy, "", null, embed, null);
     }
 
     /** Signed in through the bot: what it said, and where to go next. */
     SignIns.View botDone(String heading, List<String> lines, List<SignIns.Choice> choices) {
-        return new SignIns.View(SignIns.Screen.DONE, title(), null, heading, "", lines, "", null, List.of(), "", choices, "", false, "", null, null);
+        return new SignIns.View(SignIns.Screen.DONE, title(), null, heading, "", lines, "", null, List.of(), "", choices, "", false, "", null, null, null);
     }
 
     /** Signed in. */
     SignIns.View done(BridgeSignIn.Step s) {
         return new SignIns.View(SignIns.Screen.DONE, title(), null, SignInCopy.step(n, s).title(), "", List.of(), I18n.t("login.pane.chatsComing"),
-                null, List.of(), "", List.of(choice("done", I18n.t("common.done"), SignIns.Look.PRIMARY)), "", false, "", null, null);
+                null, List.of(), "", List.of(choice("done", I18n.t("common.done"), SignIns.Look.PRIMARY)), "", false, "", null, null, null);
     }
 
     /** It couldn't go on: why, and a way to try again. */
     SignIns.View failed(String heading, String problem) {
         return new SignIns.View(SignIns.Screen.FAILED, title(), back(), heading, "", List.of(), "", null, List.of(), "",
-                List.of(choice("retry", I18n.t("login.wizard.retry"), SignIns.Look.PRIMARY)), "", false, problem, null, null);
+                List.of(choice("retry", I18n.t("login.wizard.retry"), SignIns.Look.PRIMARY)), "", false, problem, null, null, null);
     }
 
     /** {@code v} saying {@code problem} about the field {@code field}. */
     SignIns.View problem(SignIns.View v, String problem, @Nullable String field) {
         return new SignIns.View(v.screen(), v.title(), v.back(), v.heading(), v.step(), v.lines(), v.note(), v.shown(), v.fields(), v.submit(),
-                v.choices(), "", false, problem, field, null);
+                v.choices(), "", false, problem, field, null, v.keys());
     }
 
     /** {@code v} while what the person gave is on its way. */
     SignIns.View sending(SignIns.View v, String status) {
         return new SignIns.View(v.screen(), v.title(), v.back(), v.heading(), v.step(), v.lines(), v.note(), v.shown(), v.fields(), v.submit(),
-                v.choices(), status, true, "", null, null);
+                v.choices(), status, true, "", null, null, v.keys());
     }
 
     /** {@code v} asking the window to open {@code embed}. */
     SignIns.View withEmbed(SignIns.View v, SignIns.Embed embed) {
         return new SignIns.View(v.screen(), v.title(), v.back(), v.heading(), v.step(), v.lines(), v.note(), v.shown(), v.fields(), v.submit(),
-                v.choices(), v.status(), v.busy(), v.problem(), v.problemField(), embed);
+                v.choices(), v.status(), v.busy(), v.problem(), v.problemField(), embed, v.keys());
     }
 
     private static SignIns.View with(SignIns.View v, SignIns.@Nullable Shown shown, String status, boolean busy) {
         return new SignIns.View(v.screen(), v.title(), v.back(), v.heading(), v.step(), v.lines(), v.note(), shown, v.fields(), v.submit(),
-                v.choices(), status, busy, "", null, null);
+                v.choices(), status, busy, "", null, null, v.keys());
     }
 
     /** What a waiting step shows: a QR, a code to type on the phone, or emoji to compare. */

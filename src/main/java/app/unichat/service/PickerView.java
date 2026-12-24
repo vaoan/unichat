@@ -25,6 +25,6 @@ final class PickerView {
                     count > 0 ? I18n.n("accounts.connectedCount", count) : "", a11y, ""));
         }
         return new SignIns.View(SignIns.Screen.PICKER, I18n.t("accounts.add"), I18n.t("common.back"), I18n.t("accounts.pickNetwork"),
-                "", List.of(), I18n.t("accounts.riskNotice"), null, List.of(), "", cards, "", false, "", null, null);
+                "", List.of(), I18n.t("accounts.riskNotice"), null, List.of(), "", cards, "", false, "", null, null, null);
     }
 }

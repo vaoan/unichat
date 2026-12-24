@@ -14,7 +14,7 @@ import java.util.Map;
  * sets that sheet starts it, and leaving the sheet ends it. Nothing secret is ever in a view: a session found is a
  * label, a refusal never repeats a value.
  */
-public interface SignIns {
+public interface SignIns extends ItemActions {
     /** The settings page a sign-in lives on: a window's sheet {@code (SETTINGS, network, PAGE)} is its sign-in. */
     String PAGE = "addAccount";
 
@@ -76,21 +76,24 @@ public interface SignIns {
     /**
      * One screen: its title, the back button's accessible name (null for none), a heading, which step it is, lines to
      * read, a note, what is shown, the fields and the submit button's text, the choices, a status line and whether
-     * something is on its way, a problem and the field it is about, and a site to sign in to inside the window. Every
+     * something is on its way, a problem and the field it is about, a site to sign in to inside the window, and items
+     * drawn as settings draw them ({@code keys}: Telegram's own keys, sent with {@link #set} and {@link #press}). Every
      * text is "" when there is none.
      */
     record View(Screen screen, String title, @Nullable String back, String heading, String step, List<String> lines,
                 String note, @Nullable Shown shown, List<Field> fields, String submit, List<Choice> choices, String status,
-                boolean busy, String problem, @Nullable String problemField, @Nullable Embed embed) {
+                boolean busy, String problem, @Nullable String problemField, @Nullable Embed embed,
+                SettingsPages.@Nullable Group keys) {
         /** No sign-in. */
         public static final View NONE = new View(Screen.NONE, "", null, "", "", List.of(), "", null, List.of(), "", List.of(),
-                "", false, "", null, null);
+                "", false, "", null, null, null);
 
         public View {
             lines = List.copyOf(lines);
             fields = List.copyOf(fields);
             choices = List.copyOf(choices);
         }
+
     }
 
     /** What the window draws now. */

@@ -97,3 +97,12 @@ export function Item({ item, acts, t }) {
     ${item.help && html`<p class="help">${item.help}</p>`}
   </div>`;
 }
+
+/** A group of items under its title and help: a settings page's, or a sign-in's (Telegram's keys). */
+export function Group({ group, acts, t }) {
+  return html`<div class="settings-group" role="group" aria-label=${group.title || null}>
+    ${group.title && html`<h4>${group.title}</h4>`}
+    ${group.help && html`<p class="help">${group.help}</p>`}
+    ${group.items.map(item => html`<${Item} key=${item.id} item=${item} acts=${acts} t=${t}/>`)}
+  </div>`;
+}

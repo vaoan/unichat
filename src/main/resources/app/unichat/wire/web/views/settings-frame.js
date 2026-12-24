@@ -3,7 +3,7 @@
 import { html } from '../ui.js';
 import { Component } from '../vendor/preact.module.js';
 import { settings_show, settings_back, settings_set, settings_press, window_closeSheet } from '../contract.js';
-import { Item } from './settings-items.js';
+import { Group } from './settings-items.js';
 
 // A group is the same group while it holds the same secret (or, with none, the same first item), wherever it moves
 // and whatever line comes above it or into it: it's never rebuilt, which would empty a secret the core still holds.
@@ -52,11 +52,7 @@ export class SettingsFrame extends Component {
         </div>
         ${page.groups.map((g, i) => g.section
           ? html`<h3 key=${'s' + i} class="settings-section">${g.title}</h3>`
-          : html`<div key=${groupKey(g, i)} class="settings-group" role="group" aria-label=${g.title || null}>
-              ${g.title && html`<h4>${g.title}</h4>`}
-              ${g.help && html`<p class="help">${g.help}</p>`}
-              ${g.items.map(item => html`<${Item} key=${item.id} item=${item} acts=${this.acts} t=${t}/>`)}
-            </div>`)}
+          : html`<${Group} key=${groupKey(g, i)} group=${g} acts=${this.acts} t=${t}/>`)}
         ${error && html`<p id="settings-error" role="alert" class="error">${error}</p>`}
       </section>
     </div>`;

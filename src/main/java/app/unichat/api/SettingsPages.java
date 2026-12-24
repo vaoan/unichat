@@ -3,15 +3,14 @@ package app.unichat.api;
 import org.jspecify.annotations.Nullable;
 
 import java.util.List;
-import java.util.concurrent.CompletableFuture;
 
 /**
  * One window's settings, as the core draws them: the pages, and the page the window shows as groups of typed items. A
  * window draws each item by its {@link Kind}, sends what the person typed or chose ({@link #set}) and what they pressed
- * ({@link #press}), and draws again at {@link #onChanged}. It knows no page and no rule: what an item offers is all it
+ * ({@link #press}, both {@link ItemActions}), and draws again at {@link #onChanged}. It knows no page and no rule: what an item offers is all it
  * may send, and the core refuses anything else.
  */
-public interface SettingsPages {
+public interface SettingsPages extends ItemActions {
     /** A {@code SECRET}'s value while the core holds what was typed in it: never the text itself. */
     String HELD = "•";
 
@@ -74,15 +73,6 @@ public interface SettingsPages {
 
     /** Leaves the step shown; nothing on a page. */
     void back();
-
-    /** Sets item {@code itemId} to {@code value}; refused when the page shown doesn't offer it or the value isn't one it takes. */
-    void set(String itemId, String value);
-
-    /**
-     * Presses item {@code itemId} ({@code option} "" for a button, an option's id for a menu): answers text for the
-     * window's clipboard, "" for none. Refused for an item not on the page drawn now, or off.
-     */
-    CompletableFuture<String> press(String itemId, String option);
 
     /** Hears that this window's page would draw differently (ask it again); null stops. */
     void onChanged(@Nullable Runnable listener);

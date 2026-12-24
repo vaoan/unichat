@@ -4,10 +4,15 @@ import app.unichat.api.Core;
 import app.unichat.api.SignIns;
 import app.unichat.api.WindowState;
 import app.unichat.model.Network;
+import app.unichat.service.pages.Context;
+import app.unichat.service.pages.Drawn;
+import app.unichat.service.pages.Steps;
+import app.unichat.service.pages.TelegramKeysGroup;
 import org.jspecify.annotations.Nullable;
 
 import java.nio.file.Path;
 import java.util.Map;
+import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.ConcurrentHashMap;
 
 /**
@@ -24,6 +29,8 @@ final class SignInWindows {
     private final Map<String, WindowSignIns> running = new ConcurrentHashMap<>();
     private final Map<String, Runnable> heard = new ConcurrentHashMap<>();
     private final Map<String, Boolean> embeds = new ConcurrentHashMap<>();
+    /** Telegram's keys as each window types them, the Networks page's group. */
+    private final TelegramKeysGroup telegramKeys = new TelegramKeysGroup();
 
     /** The places are heard for these sign-ins by their views ({@link WindowViews}), which tell {@link #placed}. */
     SignInWindows(WindowViews views) {
@@ -61,6 +68,14 @@ final class SignInWindows {
     /** The sources of a cookie step for {@code window}'s sign-in to {@code n}. */
     CookieSources cookies(String window, Network n) {
         return new CookieSources(n, Core.browserSignIn(), embeds(window), views.work());
+    }
+
+    TelegramKeysGroup telegramKeys() { return telegramKeys; }
+
+    /** What a group is drawn with for {@code window}, as settings draw a page; {@code changed} draws it again. */
+    Context context(String window, Runnable changed) {
+        return new Context(views.service(), window, views.states().of(window), text -> toast(window, text), views.session(),
+                views.later(), views.clock(), new Steps(), changed, views.states().onThisDisk(window));
     }
 
     /** Whether {@code window} said it can sign in to a site inside itself. */
@@ -138,6 +153,20 @@ final class SignInWindows {
             WindowSignIns now = current(window);
             if (now != null) now.useCookieFile(file);
             else app.unichat.support.UploadFolder.discard(file); // no sign-in asked for it
+        }
+
+        @Override
+        public void set(String itemId, String value) {
+            WindowSignIns now = current(window);
+            if (now == null) throw Drawn.gone();
+            now.set(itemId, value);
+        }
+
+        @Override
+        public CompletableFuture<String> press(String itemId, String option) {
+            WindowSignIns now = current(window);
+            if (now == null) throw Drawn.gone();
+            return now.press(itemId, option);
         }
 
         @Override

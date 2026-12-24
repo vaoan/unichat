@@ -2,10 +2,16 @@ package app.unichat.web;
 
 import app.unichat.CoreAlone;
 import app.unichat.Present;
+import app.unichat.api.BridgeSignIn;
+import app.unichat.api.Core;
+import app.unichat.api.LocalBridges;
 import app.unichat.api.SignIns;
+import app.unichat.api.TelegramApiKeys;
 import app.unichat.api.WindowState;
 import app.unichat.model.Network;
 import app.unichat.service.BridgeDemo;
+import app.unichat.service.FakeTelegramKeys;
+import app.unichat.service.ScriptedBridgeSignIn;
 import app.unichat.service.WindowStates;
 import app.unichat.service.WindowViews;
 import app.unichat.settings.Settings;
@@ -16,6 +22,8 @@ import org.junit.jupiter.api.condition.EnabledIfSystemProperty;
 
 import java.util.List;
 
+import static app.unichat.web.WebSettingsSteps.item;
+import static app.unichat.web.WebSettingsSteps.itemQuery;
 import static app.unichat.web.WebSteps.page;
 import static app.unichat.web.WebSteps.quoted;
 import static app.unichat.web.WebSteps.ready;
@@ -123,6 +131,45 @@ class WebSignInUiTest {
             signIns.start(Network.X);
             String title = signIns.view().title();
             p.waitFor("document.querySelector('#sign-in h2')?.textContent === " + quoted(title));
+        }
+    }
+
+    /** Telegram asks for the person's own keys first, drawn by the settings' item controls; right ones go on to the bridge. */
+    @Test
+    void telegramAsksForYourOwnKeysFirst() throws Exception {
+        TelegramApiKeys keysBefore = Core.telegramKeys();
+        LocalBridges bridgesBefore = Core.localBridges();
+        FakeTelegramKeys keys = new FakeTelegramKeys();
+        Core.use(keys);
+        Core.use(LocalBridges.NONE);
+        ScriptedBridgeSignIn bridge = new ScriptedBridgeSignIn();
+        bridge.flows = List.of(new BridgeSignIn.Flow("phone", "Phone", "Pair with a code"), new BridgeSignIn.Flow("qr", "QR", "Scan a QR"));
+        svc.signIn = bridge;
+        try (CoreAlone core = CoreAlone.start(svc); HeadlessChrome chrome = HeadlessChrome.start(); WebPage p = chrome.page()) {
+            ready(p, core);
+            String window = windowId(p);
+            WindowViews.of(svc).signIns(window).start(Network.TELEGRAM);
+            p.waitFor(itemQuery("telegram.save") + " !== null");
+            assertEquals("TELEGRAM_KEYS", p.eval("document.getElementById('sign-in').dataset.screen"));
+            assertEquals("password", p.eval(itemQuery("telegram.hash") + ".querySelector('input').type"));
+            assertEquals("", p.eval(itemQuery("telegram.hash") + ".querySelector('input').value"));
+            assertEquals(I18n.t("accounts.saveContinue"), p.text("#sign-in " + item("telegram.save") + " button"));
+
+            p.type("#sign-in " + item("telegram.id") + " input", "x");
+            p.click("#sign-in " + item("telegram.save") + " button");
+            p.waitFor(itemQuery("telegram.result") + "?.textContent === " + quoted("api_id: digits only"));
+            assertEquals("", keys.apiId(), "nothing saved");
+
+            var _ = p.eval(itemQuery("telegram.id") + ".querySelector('input').select()"); // typed over
+            p.type("#sign-in " + item("telegram.id") + " input", "1234567");
+            p.type("#sign-in " + item("telegram.hash") + " input", "0123456789abcdef0123456789abcdef");
+            p.click("#sign-in " + item("telegram.save") + " button");
+            p.waitFor("document.getElementById('sign-in')?.dataset.screen === 'FLOWS'");
+            assertEquals("1234567", keys.apiId());
+            assertEquals("0123456789abcdef0123456789abcdef", keys.apiHash());
+        } finally {
+            Core.use(keysBefore);
+            Core.use(bridgesBefore);
         }
     }
 }
