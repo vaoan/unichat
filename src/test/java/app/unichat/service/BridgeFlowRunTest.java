@@ -93,9 +93,10 @@ class BridgeFlowRunTest {
         bridge.release(complete());
         work.runAll();
         assertEquals(SignIns.Screen.DONE, last().screen());
+        assertEquals(List.of(Network.WHATSAPP), svc.finished(), "the logins are read again as it's done, Done pressed or not");
         assertEquals(List.of("done"), last().choices().stream().map(SignIns.Choice::id).toList());
         run.choose("done");
-        assertEquals(List.of(Network.WHATSAPP), svc.finished());
+        assertEquals(List.of(Network.WHATSAPP), svc.finished(), "once");
         assertEquals(1, done.get());
     }
 

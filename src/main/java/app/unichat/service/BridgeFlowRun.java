@@ -95,7 +95,6 @@ final class BridgeFlowRun implements SignInRun {
         switch (id) {
             case "done" -> {
                 if (step == null || !step.isComplete()) return false;
-                access.loginFinished(n);
                 done.run();
             }
             case "retry" -> retry();
@@ -256,6 +255,10 @@ final class BridgeFlowRun implements SignInRun {
         }
         SignIns.View base = text.step(s, number);
         if (s.isComplete()) {
+            synchronized (this) {
+                if (cancelled) return;
+            }
+            access.loginFinished(n); // its logins read again now: the screen may be closed rather than Done pressed
             show(text.done(s));
             return;
         }
