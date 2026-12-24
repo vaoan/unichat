@@ -102,7 +102,8 @@ class WebBridgeSignInUiTest {
             p.waitFor("document.getElementById('problem')?.textContent === " + quoted(I18n.t("login.pane.phoneFormat")));
             assertEquals("field-phone_number", p.eval("document.activeElement.id"));
             assertEquals("true", p.eval("document.getElementById('field-phone_number').getAttribute('aria-invalid')"));
-            var _ = p.eval("document.getElementById('field-phone_number').value = ''");
+            assertEquals("300", p.eval("document.getElementById('field-phone_number').value"), "what was typed stays, as in the Java window");
+            var _ = p.eval("document.getElementById('field-phone_number').value = ''"); // the person corrects it
             p.type("#field-phone_number", "+57 300 123 4567");
             p.key("Enter");
             p.waitFor("document.querySelector('#sign-in .shown .code')?.textContent === 'ABCD-1234'");

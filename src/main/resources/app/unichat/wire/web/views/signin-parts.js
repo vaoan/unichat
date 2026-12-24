@@ -46,7 +46,7 @@ function input(f, wrong) {
     return html`<select id=${'field-' + f.id} name=${f.id} aria-invalid=${wrong}>${f.options.map(o => html`<option key=${o} selected=${o === f.initial}>${o}</option>`)}</select>`;
   }
   if (f.input === 'LONG_TEXT') return html`<textarea id=${'field-' + f.id} name=${f.id} aria-invalid=${wrong} placeholder=${f.placeholder}>${f.initial}</textarea>`;
-  return html`<input id=${'field-' + f.id} name=${f.id} type=${TYPES[f.input]} aria-invalid=${wrong} placeholder=${f.placeholder} value=${f.initial}
+  return html`<input id=${'field-' + f.id} name=${f.id} type=${TYPES[f.input]} aria-invalid=${wrong} placeholder=${f.placeholder} defaultValue=${f.initial}
     autocomplete=${COMPLETE[f.input] ?? 'off'} inputmode=${f.input === 'CODE' ? 'numeric' : undefined}/>`;
 }
 

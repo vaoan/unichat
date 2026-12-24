@@ -155,8 +155,8 @@ class TelegramFirstTest {
         Thread leaving = Thread.ofPlatform().daemon().start(s::back);
         while (leaving.getState() != Thread.State.BLOCKED && leaving.isAlive()) Thread.onSpinWait();
         release.countDown();
-        typing.join();
-        leaving.join();
+        typing.join(); // lesson-ok: test-future-join (a Thread's join)
+        leaving.join(); // lesson-ok: test-future-join (a Thread's join)
         assertEquals(SignIns.Screen.PICKER, s.view().screen());
     }
 
