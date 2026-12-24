@@ -70,6 +70,8 @@ public final class ChromeLogin implements BrowserSignIn.ChromeRun {
     private final Duration maxWait;
     private final Duration poll;
     private volatile boolean cancelled;
+    /** Each page-filled field's shape, by id ({@link #shapes}). */
+    private final Map<String, Pattern> shapes;
     /** Opened by {@link #cancel}: every wait here ends at once, so Chrome closes now, not at the next look. */
     private final CountDownLatch cancelSignal = new CountDownLatch(1);
 
@@ -90,6 +92,34 @@ public final class ChromeLogin implements BrowserSignIn.ChromeRun {
         this.chrome = chrome;
         this.profile = profile;
         this.headless = headless;
+        this.shapes = shapes(params);
+    }
+
+    /**
+     * The shape of each field the page fills, read once; a field with none, or one Java can't read, is left out: no
+     * value is taken for it (it goes into a bot's command).
+     */
+    private static Map<String, Pattern> shapes(BridgeSignIn.CookieParams params) {
+        Map<String, Pattern> out = new java.util.HashMap<>();
+        for (BridgeSignIn.CookieField f : params.fields()) {
+            String shape = f.pattern();
+            if (shape == null) continue;
+            try {
+                out.put(f.id(), Pattern.compile(shape));
+            } catch (java.util.regex.PatternSyntaxException unreadable) {
+                // left out: nothing is taken for this field
+            }
+        }
+        return out;
+    }
+
+    /** Whether every field the page fills has a shape to check its value against. */
+    private boolean everyPageFieldShaped() {
+        return params.fields().stream().filter(ChromeLogin::fromThePage).allMatch(f -> shapes.containsKey(f.id()));
+    }
+
+    private static boolean fromThePage(BridgeSignIn.CookieField f) {
+        return f.sources().stream().anyMatch(s -> "special".equals(s.type()));
     }
 
     /** Whether this network needs it: only LinkedIn, whose bridge has the identity problem and whose users sign in with Google. */
@@ -176,6 +206,7 @@ public final class ChromeLogin implements BrowserSignIn.ChromeRun {
     @Override
     public @Nullable Map<String, String> run() throws IOException, InterruptedException {
         if (cancelled) return null; // left before it ran: no Chrome starts
+        if (params.extractJs() != null && !everyPageFieldShaped()) throw new Failure(I18n.t("login.chrome.unreadableShape"), null);
         Folders.deleteQuietly(profile);
         Files.createDirectories(profile);
         try { // NOPMD: UseTryWithResources, the finally stops Chrome and its tab, not one stream
@@ -289,10 +320,10 @@ public final class ChromeLogin implements BrowserSignIn.ChromeRun {
         if (extracted == null) return null;
         Map<String, String> out = new LinkedHashMap<>();
         for (BridgeSignIn.CookieField f : params.fields()) {
-            if (f.sources().stream().noneMatch(s -> "special".equals(s.type()))) continue;
-            String shape = f.pattern();
+            if (!fromThePage(f)) continue;
+            Pattern shape = shapes.get(f.id());
             // A value a page gave goes into a bot's command: with no shape to check it against, it isn't taken.
-            if (shape == null || !Pattern.compile(shape).matcher(extracted).matches()) return null;
+            if (shape == null || !shape.matcher(extracted).matches()) return null;
             out.put(f.id(), extracted);
         }
         return out.isEmpty() ? null : out;
@@ -387,7 +418,7 @@ public final class ChromeLogin implements BrowserSignIn.ChromeRun {
         @java.io.Serial
         private static final long serialVersionUID = 1L;
 
-        Failure(String message, Throwable cause) {
+        Failure(String message, @Nullable Throwable cause) {
             super(message, cause);
         }
     }

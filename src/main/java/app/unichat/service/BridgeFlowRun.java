@@ -163,7 +163,7 @@ final class BridgeFlowRun implements SignInRun {
         BridgeSignIn.CookieParams params = step == null ? null : step.cookies();
         if (step == null || params == null) return false; // no file was asked for: not taken
         show(text.sending(shownNow(), I18n.t("login.pane.connecting")));
-        later(() -> cookies.read(params, file), r -> {
+        later(() -> cookies.read(params, file), () -> app.unichat.support.UploadFolder.discard(file), r -> {
             CookieTxtResult.Kind kind = r.kind();
             if (kind == CookieTxtResult.Kind.OK && r.cookies() != null) {
                 send(step, BridgeCookies.values(params, java.util.Objects.requireNonNull(r.cookies())));
@@ -377,14 +377,20 @@ final class BridgeFlowRun implements SignInRun {
 
     /** Runs {@code call} on the core's work, then {@code then} with its answer, or {@code fail}: unless something newer came, or the person left. */
     private <T> void later(Call<T> call, Consumer<T> then, Consumer<Exception> fail) {
+        later(call, () -> { }, then, fail);
+    }
+
+    /** The same, {@code dropped} run when the call won't be made (left, or something newer came, before it ran). */
+    private <T> void later(Call<T> call, Runnable dropped, Consumer<T> then, Consumer<Exception> fail) {
         int at;
         synchronized (this) {
             at = ++turn;
             busy = true; // until its answer is shown
         }
         work.execute(() -> {
-            synchronized (this) {
-                if (cancelled || at != turn) return; // left, or something newer came, before it ran
+            if (!live(at)) {
+                dropped.run(); // left, or something newer came, before it ran
+                return;
             }
             T got;
             try {

@@ -12,6 +12,7 @@ import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.condition.EnabledIfSystemProperty;
 import org.junit.jupiter.api.io.TempDir;
 
+import java.io.IOException;
 import java.net.InetAddress;
 import java.net.InetSocketAddress;
 import java.nio.charset.StandardCharsets;
@@ -100,6 +101,22 @@ class ChromeLoginTest {
     }
 
     static final String TOKEN = "MTIzNDU2Nzg5MDEyMzQ1Njc4OQ.GaBcDe.abcdefghijklmnopqrstuvwxyz0123456789AB";
+
+    /**
+     * A shape Java can't read (the bridge's pattern) takes no value from the page, and the sign-in says so in the person's
+     * words before Chrome starts, not the regex error's.
+     */
+    @Test
+    @SuppressFBWarnings(value = "DMI_HARDCODED_ABSOLUTE_FILENAME", justification = "a fixed path the test passes in as input; nothing is run there")
+    void aShapeJavaCantReadTakesNothingAndSaysSo() {
+        BridgeSignIn.CookieParams params = new BridgeSignIn.CookieParams("https://discord.com/login", null, List.of(
+                new BridgeSignIn.CookieField("token", true, List.of(new BridgeSignIn.Source("special", "token", null)), "(?<x")),
+                "localStorage.token", null);
+        ChromeLogin login = new ChromeLogin(Network.DISCORD, params, Path.of("/x"), dir);
+        assertNull(login.values("https://discord.com/channels/@me", Map.of(), TOKEN));
+        IOException e = org.junit.jupiter.api.Assertions.assertThrows(IOException.class, login::run);
+        assertEquals(app.unichat.support.I18n.t("login.chrome.unreadableShape"), app.unichat.support.Errors.shown(e));
+    }
 
     @Test
     @SuppressFBWarnings(value = "DMI_HARDCODED_ABSOLUTE_FILENAME", justification = "a fixed path the test passes in as input; nothing is read or written there")

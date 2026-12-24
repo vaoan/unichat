@@ -290,6 +290,21 @@ class BridgeFlowRunTest {
         assertEquals(List.of(Map.of("cookie", "li_at=abc")), bridge.submitted(), "no field it didn't ask for, none out of shape");
     }
 
+    /** A cookies.txt taken, then left before it was read, is deleted all the same: nobody reads it any more. */
+    @Test
+    void aCookieFileLeftBeforeItIsReadIsDeleted() throws java.io.IOException {
+        ManualWork work = new ManualWork();
+        BridgeFlowRun run = cookieRun(Network.INSTAGRAM, CookieSourcesTest.INSTAGRAM, false, work);
+        run.begin();
+        work.runAll();
+        java.nio.file.Path file = uploaded();
+        assertTrue(run.useCookieFile(file));
+        run.cancel();
+        work.runAll();
+        assertFalse(java.nio.file.Files.exists(file), "the upload is gone");
+        assertEquals(List.of(), browser.readFiles(), "and was never read");
+    }
+
     @Test
     void onlyWhatWasOfferedIsTaken() throws java.io.IOException {
         BridgeFlowRun run = cookieRun(Network.INSTAGRAM, CookieSourcesTest.INSTAGRAM, false, Runnable::run);
