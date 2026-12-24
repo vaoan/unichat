@@ -15,6 +15,7 @@ import java.util.function.DoubleConsumer;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertNotSame;
 import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertSame;
 import static org.junit.jupiter.api.Assertions.assertTrue;
@@ -172,6 +173,52 @@ class UploadQueueTest {
         second.futures.get(1).complete(null);
         assertTrue(again.status().finished());
         assertFalse(Files.exists(store), "nothing left to keep");
+    }
+
+    @Test
+    void aQueueStoppedTriesNothingMoreAndKeepsItsBatchForTheNextStart() throws Exception {
+        Path store = dir.resolve("uploads.json");
+        FakeSender fake = new FakeSender();
+        List<Wait> waits = new ArrayList<>();
+        UploadQueue q = new UploadQueue(fake.messaging(), (ms, r) -> waits.add(new Wait(ms, r)), store);
+        q.addAll(List.of(up("a.jpg"), up("b.jpg")));
+        fake.futures.get(0).completeExceptionally(new IOException("the link closed"));
+        assertEquals(1, waits.size(), "a retry is waiting");
+
+        q.stop();
+        waits.remove(0).r().run();
+        assertEquals(1, fake.calls.size(), "stopped: the retry sends nothing");
+        assertTrue(q.stopped());
+        assertTrue(Files.readString(store).contains("b.jpg"), "the batch stays for the next start");
+
+        FakeSender going = new FakeSender();
+        UploadQueue other = new UploadQueue(going.messaging(), (ms, r) -> r.run(), null);
+        other.addAll(List.of(up("c.jpg"), up("d.jpg")));
+        other.stop();
+        going.futures.get(0).completeExceptionally(new IOException("the link closed"));
+        assertEquals(1, going.calls.size(), "a failure after the stop is tried no more");
+        FakeSender late = new FakeSender();
+        UploadQueue fresh = new UploadQueue(late.messaging(), (ms, r) -> { }, store);
+        fresh.addAll(List.of(up("f.jpg")));
+        fresh.stop();
+        late.futures.get(0).complete(null);
+        assertFalse(Files.exists(store) && Files.readString(store).contains("f.jpg"), "a file that went up after the stop isn't sent again on the next start");
+        UploadQueue third = new UploadQueue(going.messaging(), (ms, r) -> r.run(), null);
+        third.stop();
+        third.addAll(List.of(up("e.jpg")));
+        assertEquals(1, going.calls.size(), "a stopped queue starts nothing new");
+    }
+
+    @Test
+    void forgettingAServicesQueueStopsItAndTheNextIsAnother() {
+        FakeSender fake = new FakeSender();
+        ChatMessaging svc = fake.messaging();
+        UploadQueue q = UploadQueue.of(svc, null);
+        UploadQueue.forget(svc);
+        assertTrue(q.stopped());
+        assertNotSame(q, UploadQueue.of(svc));
+        UploadQueue.forget(svc);
+        UploadQueue.forget(svc); // none: nothing happens
     }
 
     @Test

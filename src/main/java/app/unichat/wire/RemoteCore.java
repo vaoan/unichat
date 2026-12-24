@@ -50,9 +50,12 @@ public final class RemoteCore implements AutoCloseable {
     /** Tells {@code r} when the core goes while the window speaks to it (not when the window closes it). */
     public void onLost(Runnable r) { client.onLost(r); }
 
-    /** The window stops speaking to the core: the connection ends, the core goes on. */
+    /** The window stops speaking to the core: the connection ends, the core goes on; the window's batch of files waits for its next start. */
     @Override
-    public void close() { client.close(); }
+    public void close() {
+        app.unichat.service.UploadQueue.forget(chat);
+        client.close();
+    }
 
     /** Signing in, served by a core with no session as with one. */
     public app.unichat.api.Welcome welcome() { return client.role(CoreRoles.WELCOME, app.unichat.api.Welcome.class); }

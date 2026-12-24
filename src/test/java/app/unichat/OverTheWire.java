@@ -27,7 +27,7 @@ public final class OverTheWire implements BeforeEachCallback, AfterEachCallback 
     static final String FLAG = "unichat.overTheWire";
 
     /** A service served to a window, and the window's proxy of it. */
-    private record Held(ChatService real, ChatService remote, WireServer server, WireClient client) {}
+    private record Held(ChatService real, ChatService remote, WireServer server, RemoteCore core) {}
 
     private static final List<Held> HELD = new CopyOnWriteArrayList<>();
     /** Each window's own link to the core, named after it, as a window in another process speaks for itself. */
@@ -49,7 +49,7 @@ public final class OverTheWire implements BeforeEachCallback, AfterEachCallback 
         WINDOWS.forEach(WireClient::close);
         WINDOWS.clear();
         for (Held h : HELD) {
-            h.client().close();
+            h.core().close(); // its window's uploads stop with it: none is tried again through the closed link
             h.server().close();
         }
         HELD.clear();
@@ -76,9 +76,9 @@ public final class OverTheWire implements BeforeEachCallback, AfterEachCallback 
         for (Held h : HELD) if (h.real() == svc) return h.remote();
         try {
             WireServer server = WireServer.start(CoreRoles.full(svc)); // NOPMD: CloseResource, held in HELD and closed after each test
-            WireClient client = WireClient.connect(server.address(), server.token()); // NOPMD: CloseResource, held in HELD and closed after each test
-            RemoteCore core = RemoteCore.use(client); // NOPMD: CloseResource, its client is held in HELD and closed after each test
-            HELD.add(new Held(svc, core.chat(), server, client));
+            WireClient client = WireClient.connect(server.address(), server.token()); // NOPMD: CloseResource, its core is held in HELD and closed after each test
+            RemoteCore core = RemoteCore.use(client); // NOPMD: CloseResource, held in HELD and closed after each test
+            HELD.add(new Held(svc, core.chat(), server, core));
             return core.chat();
         } catch (IOException e) {
             throw new UncheckedIOException(e);

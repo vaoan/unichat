@@ -112,6 +112,8 @@ public final class UploadQueue {
     private int failed;
     private int total;
     private double progress;
+    /** Its service is gone: it sends nothing more. */
+    private boolean stopped;
 
     UploadQueue(ChatMessaging svc, Later later, @Nullable Path store) {
         this.svc = svc;
@@ -126,6 +128,34 @@ public final class UploadQueue {
         return QUEUES.computeIfAbsent(svc, s -> new UploadQueue(s,
                 (ms, r) -> { var _ = CompletableFuture.runAsync(r, CompletableFuture.delayedExecutor(ms, TimeUnit.MILLISECONDS)); }, store));
     }
+
+    /**
+     * Where a session keeps its batch on this computer: in the preferences' folder (this computer's paths, so it stays
+     * like session.properties), the demo's apart, so a batch survives a restart.
+     */
+    public static Path keptFile(boolean demo) {
+        return app.unichat.api.Core.preferences().dir().resolve(demo ? "uploads-demo.json" : "uploads.json");
+    }
+
+    /**
+     * {@code svc}'s queue, if any, stops: its session ended (signed out, quit) or its window let the core go. What's
+     * kept on disk stays, for the next start; a later {@link #of} makes another.
+     */
+    public static void forget(ChatMessaging svc) {
+        UploadQueue q;
+        synchronized (UploadQueue.class) {
+            q = QUEUES.remove(svc);
+        }
+        if (q != null) q.stop();
+    }
+
+    /** Nothing more is sent: no retry, no next file, no new batch (its service is gone). */
+    synchronized void stop() {
+        stopped = true;
+    }
+
+    /** Whether it {@linkplain #stop stopped}. */
+    public synchronized boolean stopped() { return stopped; }
 
     /** The queue for {@code svc} if there's one already (the composer's and the bar's are the same). */
     public static synchronized UploadQueue of(ChatMessaging svc) {
@@ -152,6 +182,7 @@ public final class UploadQueue {
         if (uploads.isEmpty()) return;
         boolean start;
         synchronized (this) {
+            if (stopped) return;
             if (current == null && pending.isEmpty()) { // a finished batch was still on show: the new one counts from zero
                 sent = 0;
                 failed = 0;
@@ -199,6 +230,7 @@ public final class UploadQueue {
     private void next() {
         Upload u;
         synchronized (this) {
+            if (stopped) return;
             u = pending.poll();
             current = u;
             abandoned = false;
@@ -223,6 +255,7 @@ public final class UploadQueue {
             int tries;
             CantSend cant = CantSend.behind(err);
             synchronized (this) {
+                if (stopped && err != null) return; // its service is gone: the batch stays on disk for the next start
                 wait = err == null || cant != null || abandoned || !Files.isReadable(u.file()) ? -1 : retryDelay(++retries);
                 tries = retries;
                 if (wait >= 0) progress = 0;
@@ -244,7 +277,7 @@ public final class UploadQueue {
 
     private void retry(Upload u) {
         synchronized (this) {
-            if (current != u || !waiting) return; // cancelled meanwhile
+            if (current != u || !waiting || stopped) return; // cancelled meanwhile, or its service gone
             waiting = false;
         }
         attempt(u);

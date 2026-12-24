@@ -47,6 +47,17 @@ class RemoteCoreTest {
         }
     }
 
+    /** A window that lets its core go leaves its batch of files for its next start: nothing more is tried through the closed link. */
+    @Test
+    void theWindowLettingItsCoreGoStopsItsUploads() throws Exception {
+        try (WireServer server = WireServer.start(CoreRoles.full(new MockChatService()))) {
+            RemoteCore core = RemoteCore.use(WireClient.connect(server.address(), server.token())); // NOPMD: CloseResource, closing it is the step tested
+            app.unichat.service.UploadQueue queue = app.unichat.service.UploadQueue.of(core.chat(), null);
+            core.close();
+            assertTrue(queue.stopped(), "its queue stopped with the link");
+        }
+    }
+
     /** What a session can do besides chats (older chats, its bridges) is asked for: through the wire it's a role too. */
     @Test
     void theWindowAsksForWhatTheSessionCanDoAndGetsTheCoresOwn() throws Exception {

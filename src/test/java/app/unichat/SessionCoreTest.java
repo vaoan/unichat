@@ -47,6 +47,23 @@ class SessionCoreTest {
         WindowViews.forget(signedOut);
     }
 
+    @Test
+    void aSessionEndingStopsItsUploads() throws Exception {
+        Settings.get().setBackend("demo");
+        MockChatService stopped = new MockChatService();
+        SessionCore core = SessionCore.start(stopped);
+        app.unichat.service.UploadQueue before = app.unichat.service.UploadQueue.of(stopped, null);
+        core.stop();
+        assertTrue(before.stopped(), "stopped: its batch is tried no more through the service gone");
+        assertNotSame(before, app.unichat.service.UploadQueue.of(stopped), "and the next session's queue is another");
+
+        MockChatService signedOut = new MockChatService();
+        SessionCore other = SessionCore.start(signedOut);
+        app.unichat.service.UploadQueue kept = app.unichat.service.UploadQueue.of(signedOut, null);
+        other.logout().get();
+        assertTrue(kept.stopped(), "signed out: the same");
+    }
+
     /** Signing out tells "signed out" to whoever listens, and one of them may ask to sign out again: it is the same one. */
     @Test
     void aLogoutAskedAgainOnItsWayIsTheSameOne() throws Exception {

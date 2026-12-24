@@ -129,6 +129,7 @@ public final class SessionCore implements Session {
         CompletableFuture<Void> started = new CompletableFuture<>();
         loggingOut = started;
         app.unichat.service.WindowViews.forget(svc); // the windows' bars hear nothing of a session signing out: their roles go with it
+        app.unichat.service.UploadQueue.forget(svc); // its batch is tried no more through the service going, and stays for the next start
         stopCloud();
         var _ = svc.logout().<@Nullable Void>handle((v, err) -> {
             if (err != null) System.err.println("Signing out: " + err);
@@ -152,6 +153,7 @@ public final class SessionCore implements Session {
     @Override
     public void stop() {
         app.unichat.service.WindowViews.forget(svc);
+        app.unichat.service.UploadQueue.forget(svc);
         stopCloud();
         svc.stop();
     }

@@ -132,7 +132,7 @@ public final class MainView extends StackPane {
 
     /** A window of its own (tests): its roles the core's under an id no other view has, so none shares a place. */
     public MainView(ChatService given, Stage stage, Runnable onLogout, Consumer<String> openLink) {
-        this(given, stage, testRoles(given), onLogout, openLink);
+        this(given, stage, testRoles(given), null, onLogout, openLink); // its uploads in memory: a batch it leaves is no later test's
     }
 
     private static app.unichat.api.WindowRoles testRoles(ChatService given) {
@@ -140,8 +140,13 @@ public final class MainView extends StackPane {
         return app.unichat.service.WindowSide.roles(given, "test-" + java.util.UUID.randomUUID());
     }
 
-    /** {@code roles}: this window's in the core: its place, where it opens and what it tells as the person moves, and its bars. */
-    public MainView(ChatService given, Stage stage, app.unichat.api.WindowRoles roles, Runnable onLogout, Consumer<String> openLink) {
+    /**
+     * {@code roles}: this window's in the core: its place, where it opens and what it tells as the person moves, and its bars.
+     * {@code uploadsKept}: where a batch of files waits across a restart ({@code UploadQueue.keptFile}), or null for
+     * nowhere (a test's own window).
+     */
+    public MainView(ChatService given, Stage stage, app.unichat.api.WindowRoles roles, java.nio.file.@Nullable Path uploadsKept,
+                    Runnable onLogout, Consumer<String> openLink) {
         this.svc = app.unichat.service.WindowSide.of(given); // the core, as this window speaks to it
         this.place = new KeptPlace(roles.place());
         this.chatList = roles.list();
@@ -205,8 +210,7 @@ public final class MainView extends StackPane {
 
         BorderPane main = new BorderPane(split);
         main.setLeft(rail);
-        java.nio.file.Path pendingUploads = Core.preferences().dir().resolve(this.svc.demo() ? "uploads-demo.json" : "uploads.json"); // on disk (this computer's paths, so it stays here like session.properties): a batch survives a restart
-        uploads = new UploadBar(app.unichat.service.UploadQueue.of(this.svc, pendingUploads), this.svc, this::openChatId);
+        uploads = new UploadBar(app.unichat.service.UploadQueue.of(this.svc, uploadsKept), this.svc, this::openChatId);
         exploring = new ExploreBar(app.unichat.service.Savings.of(this.svc), this.svc, this::openChatId);
         resting = app.unichat.ui.chats.RestBar.of(this.svc, listPane);
         olderChats = app.unichat.ui.chats.OlderChatsBar.of(this.svc);

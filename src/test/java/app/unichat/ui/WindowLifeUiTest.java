@@ -65,7 +65,7 @@ class WindowLifeUiTest {
         stage = FxWait.fx(() -> {
             Stage s = new Stage();
             s.setOpacity(0);
-            MainView v = new MainView(svc, s, kept, () -> { }, url -> { });
+            MainView v = new MainView(svc, s, kept, null, () -> { }, url -> { });
             view = v;
             Scene scene = new Scene(v, 1000, TimelineWindow.HEIGHT);
             Theme.register(scene);
