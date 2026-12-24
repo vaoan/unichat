@@ -16,6 +16,9 @@ The API the UI uses, demo mode, and what the person keeps (preferences, folders)
 
 - Muting and archiving are each their own (`SpaceRule`): mute silences the chat and leaves it in the inbox (only the mute rule goes to the server); archive moves it to Archivados (whether it notifies there is `notify.archived`). A server carries its channels along in each, and a channel arriving in an archived or muted server follows it as a rule, not a choice; one channel never moves its server. A mute from the phone no longer archives.
 
+## Settings pages
+- Every page of Ajustes is the core's (`service/pages`, its own `CLAUDE.md`), served per window by `WindowSettings` (`api/SettingsPages`): what a page shows, checks, refuses and does (a secret never sent back, a code's clipboard rule, desktop-only rows, a folder chosen by path or by the core's picker, a link only http/https) is decided there; a window only draws items and sends what they offer (`docs/PROTOCOL.md`, "A window's state"). The Java window keeps drawing one page itself, adding an account, until phase 7.
+
 ## Lessons
 - Muting a chat archived it and archiving muted it (`QuietRule`, "muted means archived", 2026-10-26), so the two menu items did the same and a muted chat vanished from the inbox; the person asked for them apart (2026-12-17). `ChatActions.carryAlong`/`MockChatService.carryAlong` change one flag; chats already saved with both keep both until changed (`SpaceRuleTest`, `PreferencesSyncTest.mutingWritesOnlyTheMuteRuleAndDoesntArchive`, `archivingStaysInTheFileAndDoesntMute`).
 - `PreferencesFile` had five jobs in 725 lines. The background writer is `support/BackgroundWriter` (shared with `Settings`), `server-seen.json` is `ServerSeen` and the damaged-file recovery (`.bak`, `.bad-<time>`) is `PreferencesRecovery`; both are guarded by `PreferencesFile`'s lock. Its tests didn't change.

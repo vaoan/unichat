@@ -12,6 +12,10 @@ What phase 1 already shows beyond these rows: the chats listed in the core's ord
 (`aReloadComesBackWhereItWas`), each tab its own place (`twoTabsKeepTheirOwnPlace`) and the person's language
 (`itSpeaksThePersonsLanguage`).
 
+Settings (phase 6) is the core's pages in both windows (`api/SettingsPages`, `service/pages`). Adding an account from
+Accounts opens the sign-in sheet (`WebAccountsUiTest.addingAnAccountOpensTheSignInSheet`); the networks to pick from
+and their sign-in are the "Signing in" rows, phase 7's, whose tests join the Accounts row then.
+
 | Area | Feature | Web test | Phase |
 |---|---|---|---|
 | Window frame, bars, toasts | Three columns: rail, chat list (260 to 480 px), open chat with its side panel. | WebShellUiTest.itListsTheCoresChats | 1 |
@@ -102,20 +106,20 @@ What phase 1 already shows beyond these rows: the chats listed in the core's ord
 | Emoji, stickers, GIFs | GIFs: | — | 4 |
 | Emoji, stickers, GIFs | Favorites tab. | — | 4 |
 | Emoji, stickers, GIFs | An item's menu: enlarge, favorite, remove from recents, see the set. | — | 4 |
-| Settings | **Accounts**: | — | 6 |
-| Settings | **Profile**: avatar, name, id, server; log out. | — | 6 |
-| Settings | **Appearance**: | — | 6 |
-| Settings | **Accessibility**: | — | 6 |
-| Settings | **Notifications**: | — | 6 |
-| Settings | **Privacy**: | — | 6 |
-| Settings | **Networks**: | — | 6 |
-| Settings | **Cloud**: | — | 6 |
-| Settings | **Vault**: | — | 6 |
-| Settings | **Speech**: engine, model, language, own command (`Core.speech()`). | — | 6 |
-| Settings | **AI**: | — | 6 |
-| Settings | **GIFs**: each provider on or off, its key, "get a key". | — | 6 |
-| Settings | **Shortcuts**: a table. | — | 6 |
-| Settings | **About**: | — | 6 |
+| Settings | **Accounts**: | WebAccountsUiTest.eachAccountShowsItsStateAndActions, WebAccountsUiTest.sharedSignInsSayHowTheyWentAndAskXsPin, WebAccountsUiTest.whatIsMissingHereIsListedUnderTheAccounts, WebAccountsUiTest.recoveringFromTheCloudConnectsRunsAndSaysWhatCame | 6 |
+| Settings | **Profile**: avatar, name, id, server; log out. | WebSettingsUiTest.theProfileSaysWhoAndLogsOut | 6 |
+| Settings | **Appearance**: | WebLookUiTest.appearanceChangesHowTheWindowLooks | 6 |
+| Settings | **Accessibility**: | WebLookUiTest.accessibilityOptionsApplyAndTheVoiceIsTried | 6 |
+| Settings | **Notifications**: | WebSettingsUiTest.notificationsAreSetAndDesktopOnlyRowsSaySo | 6 |
+| Settings | **Privacy**: | WebSettingsPagesUiTest.privacyChoicesLogsAndUpdates | 6 |
+| Settings | **Networks**: | WebNetworksUiTest.everyNetworkSettingWorksFromTheWebWindow | 6 |
+| Settings | **Cloud**: | WebCloudUiTest.theCloudIsConnectedFromTheWebWindow, WebCloudUiTest.whatSyncsIsChosenAndARoundIsRun | 6 |
+| Settings | **Vault**: | WebVaultUiTest.aVaultIsMadeItsCodeKeptAndChecked, WebVaultUiTest.theKeyIsChangedWithTheComputersListed | 6 |
+| Settings | **Speech**: engine, model, language, own command (`Core.speech()`). | WebSettingsPagesUiTest.speechIsSetFromTheWebWindow | 6 |
+| Settings | **AI**: | WebAiSettingsUiTest.everyAiSettingWorksFromTheWebWindow | 6 |
+| Settings | **GIFs**: each provider on or off, its key, "get a key". | WebSettingsPagesUiTest.gifProvidersAreTurnedOnWithTheirKeys | 6 |
+| Settings | **Shortcuts**: a table. | WebSettingsUiTest.theShortcutsAreTheCoresTable | 6 |
+| Settings | **About**: | WebSettingsPagesUiTest.aboutChecksForUpdatesOpensTheLogsAndCopiesTheReport | 6 |
 | Signing in | First screen: server, user and password (`SignIn.login`); "Use this computer" (`useLocal/localAvailable`); demo. | WebShellUiTest.theWebWindowSignsInSignsOutAndInAgain | 1 |
 | Signing in | Through a bridge's API (`BridgeSignIn.flows/start/submit/await/cancel`): | — | 7 |
 | Signing in | Through a bot chat (`addAccount`, `LoginWizard`): | — | 7 |

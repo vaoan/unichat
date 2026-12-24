@@ -95,6 +95,15 @@ sends only what the item offers: `settings_set(item, value)` for what is typed o
 for a button or a menu (its answer, when not empty, is text to copy), `settings_show(page)` (`""` for the first) and
 `settings_back` for a step's back button. Anything else is refused with a sentence to show. `settings_onChanged` says
 when to ask again (changes in a row told once, 100 ms after the first); after its own action a window asks at once.
+What each kind's fields mean is in `api/SettingsPages.Kind`: a `TEXT` line with its tone, `KEYS`, an `AVATAR`'s
+initials and colour, a `TOGGLE`'s "true" or "false", a `CHOICE`'s option id, a `SLIDER`'s number within its range, the
+text of a `FIELD` or an `AREA`, a `SECRET` (whose `value` is always `""`: a secret typed goes to the core and never
+comes back, not to that window nor to any other), a `BUTTON` or a `MENU`'s option, a `LINK` (an `https` address the
+window opens in the browser), a `PROGRESS` fraction (`""` while unknown), a `CODE` and a `FOLDER` (the folder as shown;
+a window that can choose one sends its absolute path, which the core takes only when it is an existing directory, and
+one that can't presses it with `browse` for the core's own picker). The core refuses a value of the wrong shape (not
+an option, out of range, too long), an item no longer on the page and a disabled one, with a sentence to show. A row
+that only matters to the desktop window (closing to the tray, the Dock) says so in its help and is set from any window.
 A recovery code (`CODE`) is the one item a window acts on alone: it copies the code, saves its `detail` as a text file
 (the `save` option's `a11y` is the file's name) or prints it, and tells the core nothing. Once no `CODE` item is shown,
 the window takes the code off the clipboard if the clipboard still holds it, and never touches anything copied since.
