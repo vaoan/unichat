@@ -126,7 +126,7 @@ the next sign-in.
 
 Adding an account is each window's `signIns` role, run by the core. `signIns_start(network)` (null: the networks to
 pick from) moves the window's sheet to `addAccount`; leaving that sheet ends the sign-in, and a window that goes away
-finds it where it was. `signIns_view()` gives the screen to draw: its title, back button, heading, step, lines, what is
+finds it where it was if it is back within ten minutes (after that, its kept sheet starts a new one). `signIns_view()` gives the screen to draw: its title, back button, heading, step, lines, what is
 shown to scan or type (a QR as modules), the fields with their kind (`TEXT`, `PASSWORD`, `PHONE`, `CODE`, `EMAIL`,
 `CHOICE`, `LONG_TEXT`), the choices with their look, a status, a problem and the field it is about, and Telegram's own
 keys as a settings group. `signIns_onChanged` tells each change. The window tells what the person did: `choose`,
