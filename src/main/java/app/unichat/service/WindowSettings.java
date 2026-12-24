@@ -73,8 +73,9 @@ final class WindowSettings implements SettingsPages {
     @Override
     public void onChanged(@Nullable Runnable listener) {
         views.settingsChanges().listen(window, listener);
-        if (listener == null) views.stopsListening(window); // the window closed its settings
-        else views.shows(window); // a tab on its chats hears no cloud
+        // Not listening (a Java window minimised, or closing) only stops the cloud: the page is left when the sheet
+        // moves off it or the window goes, never here, so a sign-in waiting in the browser goes on while minimised.
+        views.shows(window); // a tab on its chats hears no cloud
     }
 
     private PageMaker shown() {

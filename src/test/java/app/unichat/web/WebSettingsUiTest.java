@@ -150,7 +150,7 @@ class WebSettingsUiTest {
         }
     }
 
-    /** A held secret stays typed when a group comes above it (a press's line): the page's shape changes, its group doesn't. */
+    /** A held secret stays typed when a group comes above it, or a line into it: the page's shape changes, its group doesn't. */
     @Test
     void aHeldSecretStaysWhenAGroupComesAboveIt() throws Exception {
         java.util.concurrent.atomic.AtomicReference<String> typed = new java.util.concurrent.atomic.AtomicReference<>("");
@@ -166,7 +166,9 @@ class WebSettingsUiTest {
             public Drawn draw(Context c) {
                 Form f = new Form("said", "Said");
                 if (said.get()) f.group("Said").text("said.line", "Tried", "", SettingsPages.Tone.PLAIN);
-                return f.group("Keys").secret("said.secret", "Secret", "", "", !typed.get().isEmpty(), typed::set)
+                f.group("Keys");
+                if (said.get()) f.text("Not yet", SettingsPages.Tone.PLAIN); // a line with no id of its own, first in the group
+                return f.secret("said.secret", "Secret", "", "", !typed.get().isEmpty(), typed::set)
                         .button("said.go", "Go", SettingsPages.Tone.PLAIN, () -> {
                             said.set(true);
                             return java.util.concurrent.CompletableFuture.completedFuture("");

@@ -5,9 +5,12 @@ import { Component } from '../vendor/preact.module.js';
 import { settings_show, settings_back, settings_set, settings_press, window_closeSheet } from '../contract.js';
 import { Item } from './settings-items.js';
 
-// A group is the same group while it holds the same first item, wherever it moves on the page: one added above it
-// (a press's line) never rebuilds it, nor empties a secret the core still holds in it.
-const groupKey = (g, i) => (g.items.length ? 'g:' + g.items[0].id : 'g' + i);
+// A group is the same group while it holds the same secret (or, with none, the same first item), wherever it moves
+// and whatever line comes above it or into it: it's never rebuilt, which would empty a secret the core still holds.
+const groupKey = (g, i) => {
+  const kept = g.items.find(item => item.kind === 'SECRET') ?? g.items[0];
+  return kept ? 'g:' + kept.id : 'g' + i;
+};
 
 export class SettingsFrame extends Component {
   state = {error: ''};

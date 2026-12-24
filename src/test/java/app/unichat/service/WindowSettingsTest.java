@@ -243,18 +243,20 @@ class WindowSettingsTest {
         assertEquals(0, cloud.listening(), "the chat list shows, not a page");
     }
 
-    /** A window closing its settings leaves the page once: a move after that leaves nothing again. */
+    /** A window that stops listening (minimised) leaves nothing: a sign-in in the browser goes on; its close leaves once. */
     @Test
-    void closingTheSettingsLeavesThePageOnce() {
+    void stoppingListeningLeavesNothingAndTheCloseLeavesOnce() {
         WindowViews views = views();
         Hop to = new Hop("to");
         SettingsPages s = pages(views, "w", new Book(List.of(new Hop("from"), to)));
         s.show("to");
         s.onChanged(() -> { });
-        s.onChanged(null);
+        s.onChanged(null); // minimised
+        s.onChanged(null); // and closed: the Java window stops listening on each
+        assertEquals(List.of(), to.left, "still on the page");
+        s.onChanged(() -> { });
+        states.of("w").closeSheet();
         assertEquals(List.of("w"), to.left);
-        s.show("from");
-        assertEquals(List.of("w"), to.left, "left once, not again as the window moves");
     }
 
     /** A move while a window's cloud is being decided waits for it, and comes last: a window on its chats hears no cloud. */
@@ -270,7 +272,8 @@ class WindowSettingsTest {
         Thread listening = Thread.ofPlatform().start(() -> s.onChanged(() -> { }));
         gated.entered.await();
         Thread moving = Thread.ofPlatform().start(() -> states.of("w").closeSheet());
-        while (moving.getState() != Thread.State.BLOCKED && moving.getState() != Thread.State.TERMINATED) {
+        while (moving.getState() != Thread.State.BLOCKED && moving.getState() != Thread.State.TERMINATED
+                && !Thread.currentThread().isInterrupted()) {
             Thread.onSpinWait(); // the move is either waiting for the decision, or (unlocked) already done
         }
         gated.go.countDown();
