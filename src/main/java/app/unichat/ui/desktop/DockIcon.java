@@ -51,9 +51,8 @@ public final class DockIcon {
 
     /** Makes Unichat the active app (macOS), as a click on its window would; without it, its open menu can't be closed. */
     static void activate() {
-        // Both: the old call still brings Unichat to the front however it was asked (a click on the menu-bar icon doesn't
-        // make the helper active, so it has no turn to yield: with `activate` alone the window stayed behind), and on
-        // macOS 14+ `activate` takes the turn the helper yielded after a notification's click.
+        // Both: macOS 13 has only the old call, and on macOS 14+ `activate` takes the turn the menu-bar helper handed this
+        // window (`bringUnichatForward`, asked by the core whenever it brings a window: the icon, a notice, the shortcut).
         send("activateIgnoringOtherApps:", 1L);
         if (responds("activate")) send("activate", 0L);
     }
