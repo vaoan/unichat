@@ -31,7 +31,13 @@ final class WindowSignIns {
         this.all = all;
     }
 
-    synchronized SignIns.View view() { return view; }
+    /** The screen now: the picker made as it's asked (the language, networks and accounts as they are), else the run's. */
+    SignIns.View view() {
+        synchronized (this) {
+            if (!picking) return view;
+        }
+        return PickerView.of(all.service());
+    }
 
     /** The window's sheet is the picker ({@code n} null) or {@code n}'s way in: it goes on if it already is. */
     void enter(@Nullable Network n) {
@@ -43,7 +49,7 @@ final class WindowSignIns {
             picking = n == null;
             network = n;
             if (n == null) {
-                view = PickerView.of(all.service());
+                view = SignIns.View.NONE; // the picker is made as it's asked (view)
                 begun = null;
             } else {
                 begun = runOf(all.plan(n), n, turn);
@@ -58,12 +64,14 @@ final class WindowSignIns {
     void choose(String id) {
         SignInRun now;
         Network chosen = null;
+        boolean fromPicker;
         synchronized (this) {
             now = run;
-            if (picking && id.startsWith("network:")) {
-                chosen = view.choices().stream().filter(c -> c.id().equals(id) && c.enabled()).findFirst()
-                        .map(c -> Network.valueOf(id.substring("network:".length()))).orElse(null);
-            }
+            fromPicker = picking;
+        }
+        if (fromPicker && id.startsWith("network:")) {
+            chosen = view().choices().stream().filter(c -> c.id().equals(id) && c.enabled()).findFirst()
+                    .map(c -> Network.valueOf(id.substring("network:".length()))).orElse(null);
         }
         if (chosen != null) all.show(window, chosen);
         else if (now != null) now.choose(id);
