@@ -40,7 +40,7 @@ final class BarChanges {
         this.svc = svc;
         this.disk = disk;
         this.updates = updates;
-        onDisk = new Weakly(this, w -> disk.removeListener(w));
+        onDisk = new Weakly(this, disk::removeListener);
         onUpdate = new Weakly(this, w -> updates.get().removeListener(w));
     }
 

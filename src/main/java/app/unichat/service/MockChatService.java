@@ -101,7 +101,7 @@ public class MockChatService implements ChatService, FolderForwarding {
             return t;
         });
         after(400, () -> setState(ConnectionState.ONLINE));
-        ScheduledExecutorService on = scheduler;
+        ScheduledExecutorService on = scheduler; // NOPMD: CloseResource, the service's own: stop (or the demo dropped) ends it
         var _ = on.scheduleWithFixedDelay(weakly(this, on, MockChatService::simulateIncoming), 25, 40, TimeUnit.SECONDS);
         var _ = on.scheduleWithFixedDelay(weakly(this, on, MockChatService::checkReminders), 5, 5, TimeUnit.SECONDS);
     }
@@ -110,7 +110,7 @@ public class MockChatService implements ChatService, FolderForwarding {
      * {@code tick} of {@code demo} for as long as something else holds it: dropped without {@link #stop} (a window gone,
      * a test that forgot), its timer ends instead of keeping it, its thread and its listeners' work for good.
      */
-    private static Runnable weakly(MockChatService demo, ScheduledExecutorService on, java.util.function.Consumer<MockChatService> tick) {
+    private static Runnable weakly(MockChatService demo, ScheduledExecutorService on, Consumer<MockChatService> tick) {
         java.lang.ref.WeakReference<MockChatService> held = new java.lang.ref.WeakReference<>(demo);
         return () -> {
             MockChatService d = held.get();
