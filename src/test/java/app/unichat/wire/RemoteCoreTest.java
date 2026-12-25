@@ -67,6 +67,30 @@ class RemoteCoreTest {
         }
     }
 
+    /** The core telling a sticker set changed reaches a window in another process through its chat listener. */
+    @Test
+    void aStickerSetThatChangedIsToldToAWindowOverTheWire() throws Exception {
+        List<ChatService.Listener> there = new java.util.concurrent.CopyOnWriteArrayList<>();
+        MockChatService svc = new MockChatService() {
+            @Override public void addListener(Listener l) {
+                super.addListener(l);
+                there.add(l);
+            }
+        };
+        try (WireServer server = WireServer.start(CoreRoles.full(svc));
+             WireClient client = WireClient.connect(server.address(), server.token())) {
+            ChatService remote = RemoteCore.use(client).chat();
+            java.util.concurrent.CompletableFuture<String> heard = new java.util.concurrent.CompletableFuture<>();
+            remote.addListener(new ChatService.Listener() {
+                @Override public void stickerPackChanged(String url) { heard.complete(url); }
+            });
+            there.forEach(l -> l.stickerPackChanged("https://t.me/addstickers/Vaoan")); // what the core tells every listener
+            assertEquals("https://t.me/addstickers/Vaoan", heard.get());
+        } finally {
+            svc.stop();
+        }
+    }
+
     @Test
     void whatTheWindowChangesReachesTheCore() throws Exception {
         MockChatService svc = new MockChatService();

@@ -171,6 +171,11 @@ public final class StickerGrid extends ScrollPane {
         return EmojiPicker.CATEGORIES.values().stream().flatMap(List::stream).toList();
     }
 
+    /** The core says {@code url}'s set changed ({@code ChatService.Listener.stickerPackChanged}, any thread): it's drawn as it is now. */
+    public void packChanged(String url) {
+        Platform.runLater(() -> sets.changed(url));
+    }
+
     /** Opens {@code url}'s sticker set in this tab (from one of its stickers' menu). */
     public void showPack(String url) {
         sets.show(url);

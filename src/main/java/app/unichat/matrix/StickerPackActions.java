@@ -6,27 +6,30 @@ import app.unichat.model.AccountStatus;
 import app.unichat.model.Network;
 import app.unichat.model.StickerPack;
 import app.unichat.settings.Settings;
+import app.unichat.support.Threads;
 import com.fasterxml.jackson.databind.JsonNode;
 
+import java.io.IOException;
 import java.util.ArrayList;
 import java.util.List;
-import java.util.Map;
 import java.util.concurrent.CompletableFuture;
-import java.util.concurrent.ConcurrentHashMap;
 import java.util.function.Supplier;
 
 import static app.unichat.matrix.BridgeProtocol.loginIdOf;
 
-/** Telegram's sticker sets through its bridge's own API, each set kept on disk ({@link StickerPackCache}). */
+/** Telegram's sticker sets through its bridge's own API, each set kept and checked again by {@link StickerPackKeeper},
+ * a set that changed told to every listener ({@link app.unichat.service.ChatService.Listener#stickerPackChanged}). */
 final class StickerPackActions {
     private final MatrixCore core;
     private final Supplier<List<Account>> accounts;
-    private final StickerPackCache cache = new StickerPackCache(Settings.get().cacheDir().resolve("sticker-packs"));
-    private final Map<String, StickerPack> loaded = new ConcurrentHashMap<>();
+    private final StickerPackKeeper keeper;
 
     StickerPackActions(MatrixCore core, Supplier<List<Account>> accounts) {
         this.core = core;
         this.accounts = accounts;
+        this.keeper = new StickerPackKeeper(new StickerPackCache(Settings.get().cacheDir().resolve("sticker-packs")),
+                this::fromBridges, core.io, Threads.one("sticker-checks"), System::currentTimeMillis);
+        keeper.addListener(url -> core.fire(l -> l.stickerPackChanged(url)));
     }
 
     CompletableFuture<List<StickerPack.Ref>> packs() {
@@ -39,35 +42,33 @@ final class StickerPackActions {
         });
     }
 
+    /** {@code url}'s set, as {@link StickerPackKeeper#pack} answers it. */
     CompletableFuture<StickerPack> pack(String url) {
-        return pack(url, false);
+        return StickerPack.isLink(url) ? keeper.pack(url) : notASet();
     }
 
-    /** {@code url}'s set; {@code again}: from the bridge even when a copy is kept (it changes what the stickers are). */
-    CompletableFuture<StickerPack> pack(String url, boolean again) {
-        if (!StickerPack.isLink(url)) return CompletableFuture.failedFuture(new IllegalArgumentException("not a sticker set"));
-        StickerPack known = again ? null : loaded.get(url);
-        if (known != null) return CompletableFuture.completedFuture(known);
-        return core.call(() -> {
-            JsonNode content = again ? null : cache.fresh(url);
-            Exception failed = null;
-            for (BridgeStickerPacks b : content == null ? bridges() : List.<BridgeStickerPacks>of()) {
-                try {
-                    content = b.raw(url);
-                } catch (Exception e) {
-                    failed = e;
-                }
-                if (content != null) {
-                    cache.put(url, content);
-                    break;
-                }
+    /** {@code url}'s set from the bridge even when a copy is kept (it changes what the stickers are). */
+    CompletableFuture<StickerPack> freshPack(String url) {
+        return StickerPack.isLink(url) ? keeper.fresh(url) : notASet();
+    }
+
+    private static CompletableFuture<StickerPack> notASet() {
+        return CompletableFuture.failedFuture(new IllegalArgumentException("not a sticker set"));
+    }
+
+    /** {@code url}'s content from the first connected account's bridge that gives it. */
+    private JsonNode fromBridges(String url) throws IOException, InterruptedException {
+        IOException failed = null;
+        for (BridgeStickerPacks b : bridges()) {
+            try {
+                JsonNode content = b.raw(url);
+                if (content != null) return content;
+            } catch (IOException e) {
+                failed = e;
             }
-            if (content == null) content = cache.any(url); // the bridge can't now: last week's copy will do
-            if (content == null) throw failed != null ? failed : new IllegalStateException("no connected Telegram account");
-            StickerPack p = BridgeStickerPacks.pack(content, url);
-            loaded.put(url, p);
-            return p;
-        });
+        }
+        if (failed != null) throw failed;
+        throw new IllegalStateException("no connected Telegram account");
     }
 
     /** One per connected Telegram account; none on a server whose bridges Unichat doesn't run. */

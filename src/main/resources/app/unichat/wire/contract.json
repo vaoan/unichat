@@ -4155,6 +4155,16 @@
         "result" : {
           "type" : "null"
         }
+      } ],
+      "stickerPackChanged" : [ {
+        "params" : [ {
+          "type" : "string",
+          "x-name" : "url"
+        } ],
+        "types" : [ "java.lang.String" ],
+        "result" : {
+          "type" : "null"
+        }
       } ]
     },
     "CloudSync" : {

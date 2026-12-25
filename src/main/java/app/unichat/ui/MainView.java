@@ -120,6 +120,7 @@ public final class MainView extends StackPane {
             scheduleChats();
             Platform.runLater(() -> stickers.rebuildOnce(svc.accounts())); // Ajustes → Cuentas is the core's: it redraws itself
         }
+        @Override public void stickerPackChanged(String url) { stickers.packChanged(url); }
         // A message's notice, a reminder and the unread count are the core's (service/Notices): they go on with no window.
     };
 

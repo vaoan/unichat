@@ -28,6 +28,8 @@ public interface ChatService extends ChatSession, ChatReader, MediaSource, ChatM
         default void incomingMessage(Chat chat, Message message) { /* nothing by default */ }
         /** A chat reminder came due. */
         default void reminderDue(Chat chat) { /* nothing by default */ }
+        /** A sticker set's stickers changed ({@link StickerSets#stickerPack}): a window showing it asks for it again. */
+        default void stickerPackChanged(String url) { /* nothing by default */ }
     }
 
     /** What "Nuevo chat" can do for an account: list its contacts, search the network. */

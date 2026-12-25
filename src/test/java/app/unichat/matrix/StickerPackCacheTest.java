@@ -9,25 +9,25 @@ import java.nio.file.Files;
 import java.nio.file.Path;
 import java.nio.file.attribute.FileTime;
 import java.time.Instant;
+import java.time.temporal.ChronoUnit;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertNull;
 
-/** A set is asked for once a week at most; an older copy still serves when the bridge can't answer. */
+/** A set is kept as the bridge last gave it and read back however old; the last answer replaces it. */
 class StickerPackCacheTest {
     @TempDir Path dir;
 
     @Test
-    void aSetIsKeptAndGoesStaleAfterAWeek() throws Exception {
+    void aSetIsKeptAndReadBackHoweverOldUntilReplaced() throws Exception {
         StickerPackCache cache = new StickerPackCache(dir);
         String url = "https://t.me/addstickers/gatitos";
-        assertNull(cache.fresh(url));
+        assertNull(cache.any(url));
         cache.put(url, new ObjectMapper().readTree("{\"images\":{}}"));
-        assertEquals("{\"images\":{}}", Present.of(cache.fresh(url)).toString());
-        Path f = dir.resolve("gatitos.json");
-        Files.setLastModifiedTime(f, FileTime.from(Instant.now().minus(StickerPackCache.FRESH).minusSeconds(60)));
-        assertNull(cache.fresh(url), "stale: ask the bridge again");
-        assertEquals("{\"images\":{}}", Present.of(cache.any(url)).toString(), "but it serves when the bridge can't");
+        Files.setLastModifiedTime(dir.resolve("gatitos.json"), FileTime.from(Instant.now().minus(400, ChronoUnit.DAYS)));
+        assertEquals("{\"images\":{}}", Present.of(cache.any(url)).toString(), "a copy of any age is answered");
+        cache.put(url, new ObjectMapper().readTree("{\"images\":{\"a\":{}}}"));
+        assertEquals("{\"images\":{\"a\":{}}}", Present.of(cache.any(url)).toString(), "the last answer replaces it");
         assertNull(cache.any("https://t.me/addstickers/otro"));
     }
 }
