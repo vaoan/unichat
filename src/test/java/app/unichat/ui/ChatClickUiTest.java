@@ -52,10 +52,11 @@ class ChatClickUiTest {
 
     @AfterEach
     void close() throws Exception {
-        svc.stop();
         FxWait.onFx(() -> {
+            view.dispose(); // first: what it ends is told to the core, still there
             stage.close();
         });
+        svc.stop();
     }
 
     @Test

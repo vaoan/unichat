@@ -226,6 +226,7 @@ public final class Composer extends VBox {
 
     public void setChat(@Nullable String newChatId) {
         keepDraft();
+        stopTyping(); // told to the chat typed in, before it changes
         voice.discardIfRecording(I18n.t("composer.recordingDiscarded"));
         chatId = newChatId;
         replyTo = null;
@@ -615,7 +616,7 @@ public final class Composer extends VBox {
     }
 
     private void onTyped(String text) {
-        if (chatId == null || editing != null || !Core.preferences().sendTypingNotifications()) return;
+        if (loadingDraft || chatId == null || editing != null || !Core.preferences().sendTypingNotifications()) return; // a draft put back isn't typing
         if (text.isEmpty()) {
             stopTyping();
             return;
@@ -626,6 +627,14 @@ public final class Composer extends VBox {
         }
         typingStop.playFromStart();
     }
+
+    /** The box goes with its window: the person stopped typing, and its timer never fires on a core gone by then. */
+    public void dispose() {
+        stopTyping();
+    }
+
+    /** Whether the timer that ends the person's typing is waiting. */
+    boolean typingWaits() { return typingStop.getStatus() == javafx.animation.Animation.Status.RUNNING; }
 
     private void stopTyping() {
         typingStop.stop();
