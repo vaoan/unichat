@@ -197,7 +197,7 @@ class SupervisorTest {
     void aLeftoverIsGivenItsGraceAndItsNoteGoesOnceItsGone() throws Exception {
         Path run = dir.resolve("run");
         // What the run before left: a homeserver still running, and its note.
-        Process leftover = new ProcessBuilder(fake("stubborn")).redirectErrorStream(true).start();
+        Process leftover = app.unichat.support.Processes.withoutJvmNotes(new ProcessBuilder(fake("stubborn")).redirectErrorStream(true)).start();
         try (java.io.BufferedReader said = new java.io.BufferedReader(new java.io.InputStreamReader(leftover.getInputStream(),
                 java.nio.charset.StandardCharsets.UTF_8))) {
             assertEquals("started", said.readLine(), "from here on it answers being asked");

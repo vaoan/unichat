@@ -15,6 +15,23 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.junit.jupiter.api.Assumptions.assumeFalse;
 
 class ProcessesTest {
+    /**
+     * A child JVM started where JAVA_TOOL_OPTIONS is set says "Picked up JAVA_TOOL_OPTIONS: …" before anything of its
+     * own: read as its answer, a bridge's setup failed with that line as the reason. A child never gets those variables.
+     */
+    @Test
+    @SuppressFBWarnings(value = "COMMAND_INJECTION", justification = "this JVM's own java, as a list, no shell")
+    void aChildJvmsNoteAboutItsOptionsIsNeverReadAsItsAnswer() throws Exception {
+        String java = Path.of(System.getProperty("java.home"), "bin", "java").toString();
+        ProcessBuilder b = new ProcessBuilder(java, "-version").redirectErrorStream(true);
+        b.environment().put("JAVA_TOOL_OPTIONS", "-Dunichat.noted=1");
+        b.environment().put("JDK_JAVA_OPTIONS", "-Dunichat.noted=2");
+        Processes.Result r = Processes.capture(b, 60);
+        assertTrue(r.finished());
+        assertFalse(r.out().contains("Picked up"), r.out());
+        assertTrue(r.out().contains("version"), "what it says of its own stays: " + r.out());
+    }
+
     @TempDir Path dir;
 
     @BeforeAll

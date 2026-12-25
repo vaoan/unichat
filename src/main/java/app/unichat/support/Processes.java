@@ -97,7 +97,7 @@ public final class Processes {
      */
     @SuppressFBWarnings(value = "RV_RETURN_VALUE_IGNORED_NO_SIDE_EFFECT", justification = "Process.destroyForcibly kills the process; the Process it returns is the same one")
     public static boolean read(ProcessBuilder command, long seconds, Reader reader) throws IOException, InterruptedException {
-        Process p = command.start();
+        Process p = withoutJvmNotes(command).start();
         closeInput(p);
         java.util.concurrent.ScheduledFuture<?> limit = LIMITS.schedule(() -> {
             p.descendants().forEach(ProcessHandle::destroyForcibly);
@@ -112,6 +112,18 @@ public final class Processes {
         }
     }
 
+    /** The variables a JVM announces on its error stream ("Picked up JAVA_TOOL_OPTIONS: …") before anything of its own. */
+    private static final List<String> JVM_NOTES = List.of("JAVA_TOOL_OPTIONS", "JDK_JAVA_OPTIONS", "_JAVA_OPTIONS");
+
+    /**
+     * {@code command} without the variables a child JVM would announce: its note read as its answer (a bridge's setup
+     * failing "because" of it). Every program Unichat reads starts through here, and so does any a test reads.
+     */
+    public static ProcessBuilder withoutJvmNotes(ProcessBuilder command) {
+        command.environment().keySet().removeAll(JVM_NOTES);
+        return command;
+    }
+
     private static final java.util.concurrent.ScheduledExecutorService LIMITS =
             java.util.concurrent.Executors.newSingleThreadScheduledExecutor(Threads.daemon("process-limit"));
 
@@ -119,7 +131,7 @@ public final class Processes {
 
     private static Ran run(ProcessBuilder command, Limit limit, @Nullable String input, @Nullable Consumer<String> eachLine)
             throws IOException, InterruptedException {
-        Process p = command.start();
+        Process p = withoutJvmNotes(command).start();
         ByteArrayOutputStream out = new ByteArrayOutputStream();
         AtomicLong heard = new AtomicLong(System.nanoTime());
         Thread reader = Thread.ofPlatform().daemon().name("process-output").start(() -> read(p, out, eachLine, heard));
