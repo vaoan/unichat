@@ -113,10 +113,10 @@ class BridgeFlowRunTest {
         work.runNext(); // the QR shown, its wait next on the work
         bridge.release(complete()); // the phone signs in…
         int[] screens = new int[1];
-        bridge.onAwait = () -> { // …as the person leaves, the bridge's wait already asked
+        bridge.onNextAwait(() -> { // …as the person leaves, the bridge's wait already asked
             run.cancel();
             screens[0] = shown.size();
-        };
+        });
         work.runAll();
         assertEquals(List.of(Network.WHATSAPP), svc.finished(), "the logins are read again");
         assertEquals(screens[0], shown.size(), "and nothing is shown");
