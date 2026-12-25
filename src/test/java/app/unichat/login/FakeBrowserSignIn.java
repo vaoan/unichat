@@ -49,15 +49,7 @@ public final class FakeBrowserSignIn implements BrowserSignIn {
 
     @Override public boolean isCookieNetwork(Network n) { return cookieNetworks.contains(n); }
 
-    @Override public CompletableFuture<List<BrowserSession>> findSessions(Network n) { return CompletableFuture.completedFuture(sessions); }
-
     @Override public CompletableFuture<List<BrowserSession>> findSessions(CookieSpec spec) { return CompletableFuture.completedFuture(sessions); }
-
-    @Override
-    public CookieTxtResult fromCookieTxt(Path file, Network n) {
-        readFiles.add(file);
-        return cookieTxt;
-    }
 
     @Override
     public CookieTxtResult fromCookieTxt(Path file, CookieSpec spec) {

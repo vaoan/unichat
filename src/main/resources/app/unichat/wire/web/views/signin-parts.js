@@ -31,7 +31,8 @@ export class Fields extends Component {
       e.preventDefault();
       onSubmit(Object.fromEntries(view.fields.map(f => [f.id, this.form.current.elements.namedItem(f.id).value])));
     };
-    return html`<form class="fields" ref=${this.form} onSubmit=${submit}>
+    // Keyed by its step and fields: a next step's fields start empty, even under the same ids.
+    return html`<form key=${view.step + '|' + ids(view)} class="fields" ref=${this.form} onSubmit=${submit}>
       ${view.fields.map(f => html`<label key=${f.id}>${f.label}${input(f, view.problemField === f.id)}
         ${f.help && html`<span class="help">${f.help}</span>`}</label>`)}
       <button type="submit" class="primary" disabled=${view.busy}>${view.submit}</button>

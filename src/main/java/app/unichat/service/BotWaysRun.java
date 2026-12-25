@@ -123,7 +123,7 @@ final class BotWaysRun implements SignInRun {
             case "here" -> {
                 synchronized (this) {
                     embedOpen = true;
-                    asked = ViewText.nextAsk();
+                    asked = SignIns.Embed.nextAsk();
                     busy = false;
                 }
                 showChoices();
@@ -152,6 +152,12 @@ final class BotWaysRun implements SignInRun {
         }
         showChoices();
         work.execute(() -> {
+            synchronized (this) {
+                if (cancelled) { // left before it's read: never read, gone
+                    app.unichat.support.UploadFolder.discard(file);
+                    return;
+                }
+            }
             Map<String, String> values;
             try {
                 values = ways.read(file);
@@ -256,7 +262,7 @@ final class BotWaysRun implements SignInRun {
 
     /** Whether the screen shown offers {@code id}. */
     private synchronized boolean offered(String id) {
-        return screen.choices().stream().anyMatch(c -> c.id().equals(id) && c.enabled());
+        return SignInRun.offers(screen, id);
     }
 
     private synchronized boolean isCancelled() { return cancelled; }

@@ -153,11 +153,17 @@ class TelegramFirstTest {
         Thread typing = Thread.ofPlatform().daemon().start(() -> s.set("telegram.id", "1"));
         reading.await();
         Thread leaving = Thread.ofPlatform().daemon().start(s::back);
-        while (leaving.getState() != Thread.State.BLOCKED && leaving.isAlive()) Thread.onSpinWait();
+        while (leaving.isAlive() && !waitsFor(leaving, typing)) Thread.onSpinWait(); // on the lock the keys are read under
         release.countDown();
         typing.join(); // lesson-ok: test-future-join (a Thread's join)
         leaving.join(); // lesson-ok: test-future-join (a Thread's join)
         assertEquals(SignIns.Screen.PICKER, s.view().screen());
+    }
+
+    /** Whether {@code waiting} is blocked on a lock {@code holding} holds. */
+    private static boolean waitsFor(Thread waiting, Thread holding) {
+        java.lang.management.ThreadInfo i = java.lang.management.ManagementFactory.getThreadMXBean().getThreadInfo(waiting.threadId());
+        return i != null && i.getLockOwnerId() == holding.threadId();
     }
 
     @Test

@@ -100,6 +100,28 @@ class BridgeFlowRunTest {
         assertEquals(1, done.get());
     }
 
+    /** Left as the phone signed in: the login the bridge made is read again all the same, shown nowhere. */
+    @Test
+    void aLoginCompletedAsThePersonLeftIsStillReadAgain() {
+        bridge.flows = List.of(QR);
+        bridge.starts.put("qr", qrStep("2@abc"));
+        ManualWork work = new ManualWork();
+        BridgeFlowRun run = run(Network.WHATSAPP, work);
+        run.begin();
+        work.runNext();
+        work.runNext();
+        work.runNext(); // the QR shown, its wait next on the work
+        bridge.release(complete()); // the phone signs in…
+        int[] screens = new int[1];
+        bridge.onAwait = () -> { // …as the person leaves, the bridge's wait already asked
+            run.cancel();
+            screens[0] = shown.size();
+        };
+        work.runAll();
+        assertEquals(List.of(Network.WHATSAPP), svc.finished(), "the logins are read again");
+        assertEquals(screens[0], shown.size(), "and nothing is shown");
+    }
+
     @Test
     void aRefreshedQrKeepsItsStepNumber() {
         bridge.flows = List.of(QR);

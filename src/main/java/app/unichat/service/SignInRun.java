@@ -41,7 +41,11 @@ interface SignInRun {
      * ({@code busy}); {@link #CANCEL}, only while something is.
      */
     static boolean mayPress(String id, SignIns.View shown, boolean busy) {
-        boolean offered = shown.choices().stream().anyMatch(c -> c.id().equals(id) && c.enabled());
-        return offered && (CANCEL.equals(id) == busy);
+        return offers(shown, id) && (CANCEL.equals(id) == busy);
+    }
+
+    /** Whether {@code shown} offers {@code id}, enabled. */
+    static boolean offers(SignIns.View shown, String id) {
+        return shown.choices().stream().anyMatch(c -> c.id().equals(id) && c.enabled());
     }
 }

@@ -23,11 +23,7 @@ public final class UnreadBrowsers implements BrowserSignIn {
 
     @Override public boolean isCookieNetwork(Network n) { return BrowserSignIns.ROLE.isCookieNetwork(n); }
 
-    @Override public CompletableFuture<List<BrowserSession>> findSessions(Network n) { return CompletableFuture.completedFuture(List.of()); }
-
     @Override public CompletableFuture<List<BrowserSession>> findSessions(CookieSpec spec) { return CompletableFuture.completedFuture(List.of()); }
-
-    @Override public CookieTxtResult fromCookieTxt(Path file, Network n) { return BrowserSignIns.ROLE.fromCookieTxt(file, n); }
 
     @Override public CookieTxtResult fromCookieTxt(Path file, CookieSpec spec) { return BrowserSignIns.ROLE.fromCookieTxt(file, spec); }
 

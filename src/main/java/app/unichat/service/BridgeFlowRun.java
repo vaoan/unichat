@@ -109,7 +109,7 @@ final class BridgeFlowRun implements SignInRun {
                 int asked;
                 synchronized (this) {
                     embedOpen = true;
-                    asked = ViewText.nextAsk();
+                    asked = SignIns.Embed.nextAsk();
                 }
                 show(shownWith(cookies.embed(params).asked(asked)));
             }
@@ -241,7 +241,7 @@ final class BridgeFlowRun implements SignInRun {
             lastStepId = null;
         }
         show(text.working(I18n.t("login.pane.preparing")));
-        later(() -> signIn.start(flow.id()), this::render, e -> failed(I18n.t("login.pane.failed", n.displayName()), e));
+        later(() -> heard(signIn.start(flow.id())), this::render, e -> failed(I18n.t("login.pane.failed", n.displayName()), e));
     }
 
     private void render(BridgeSignIn.Step s) {
@@ -255,18 +255,14 @@ final class BridgeFlowRun implements SignInRun {
         }
         SignIns.View base = text.step(s, number);
         if (s.isComplete()) {
-            synchronized (this) {
-                if (cancelled) return;
-            }
-            access.loginFinished(n); // its logins read again now: the screen may be closed rather than Done pressed
-            show(text.done(s));
+            show(text.done(s)); // its logins were read again as it was heard
             return;
         }
         switch (s.type()) {
             case "display_and_wait" -> {
                 show(text.waiting(base, s));
                 BridgeSignIn signIn = signIn();
-                later(() -> signIn.await(s), this::render, e -> failed(I18n.t("login.pane.failed", n.displayName()), e));
+                later(() -> heard(signIn.await(s)), this::render, e -> failed(I18n.t("login.pane.failed", n.displayName()), e));
             }
             case "user_input" -> show(text.form(base, s));
             case "cookies" -> {
@@ -319,7 +315,7 @@ final class BridgeFlowRun implements SignInRun {
         BridgeSignIn.CookieParams params = s.cookies();
         Map<String, String> values = params == null ? given : BridgeCookies.checked(params, given); // only what the step asks
         typed.add(given.values());
-        later(() -> signIn.submit(s, values), this::render, e -> failed(I18n.t("login.pane.failed", n.displayName()), e));
+        later(() -> heard(signIn.submit(s, values)), this::render, e -> failed(I18n.t("login.pane.failed", n.displayName()), e));
     }
 
     private void failed(String heading, @Nullable Throwable cause) {
@@ -407,6 +403,15 @@ final class BridgeFlowRun implements SignInRun {
             }
             if (live(at)) then.accept(got);
         });
+    }
+
+    /**
+     * The bridge's answer, heard on the core's work: a sign-in it completed has its logins read again now, left or not
+     * (the person may have left as it signed in, or close the screen rather than press Done).
+     */
+    private BridgeSignIn.Step heard(BridgeSignIn.Step s) {
+        if (s.isComplete()) access.loginFinished(n);
+        return s;
     }
 
     /** Whether the answer of the call made on {@code at} may still show (it stays busy until what it leads to shows). */

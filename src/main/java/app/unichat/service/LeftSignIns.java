@@ -4,9 +4,7 @@ import app.unichat.model.Network;
 import app.unichat.support.Later;
 
 import java.time.Instant;
-import java.util.List;
 import java.util.Set;
-import java.util.concurrent.CopyOnWriteArrayList;
 
 /**
  * The sign-ins the person left with their secret on its way ({@link LeftSignIn}), one list for the core: each is
@@ -17,7 +15,8 @@ final class LeftSignIns {
     /** The longest a bridge is waited for: it answers a token or a session in seconds. */
     static final long WATCH_MS = 5 * 60_000L;
     private final Later later;
-    private final List<LeftSignIn> watching = new CopyOnWriteArrayList<>();
+    /** Each watch going on, with what cancels its deadline. */
+    private final java.util.Map<LeftSignIn, Runnable> watching = new java.util.concurrent.ConcurrentHashMap<>();
 
     LeftSignIns(Later later) {
         this.later = later;
@@ -26,19 +25,23 @@ final class LeftSignIns {
     /** Watches what the bridge makes of the secret sent to {@code chat} at {@code since}, {@code before} the logins then. */
     void watch(ChatService svc, Network n, String chat, Instant since, Set<String> before) {
         LeftSignIn left = new LeftSignIn(svc, n, chat, since, before);
-        watching.removeIf(LeftSignIn::isDone);
-        watching.add(left);
+        watching.put(left, later.after(WATCH_MS, () -> end(left)));
         left.watch();
-        var _ = later.after(WATCH_MS, () -> end(left));
     }
 
     /** A sign-in to {@code n} begins: what the bot says from now on is its own. */
     void endFor(Network n) {
-        for (LeftSignIn l : watching) if (l.network() == n) end(l);
+        for (LeftSignIn l : watching.keySet()) if (l.network() == n) end(l);
+    }
+
+    /** The session ended: every watch ends, with its deadline. */
+    void stop() {
+        for (LeftSignIn l : watching.keySet()) end(l);
     }
 
     private void end(LeftSignIn l) {
         l.end();
-        watching.remove(l);
+        Runnable deadline = watching.remove(l);
+        if (deadline != null) deadline.run();
     }
 }

@@ -101,15 +101,7 @@ public final class ChromeLogin implements BrowserSignIn.ChromeRun {
      */
     private static Map<String, Pattern> shapes(BridgeSignIn.CookieParams params) {
         Map<String, Pattern> out = new java.util.HashMap<>();
-        for (BridgeSignIn.CookieField f : params.fields()) {
-            String shape = f.pattern();
-            if (shape == null) continue;
-            try {
-                out.put(f.id(), Pattern.compile(shape));
-            } catch (java.util.regex.PatternSyntaxException unreadable) {
-                // left out: nothing is taken for this field
-            }
-        }
+        for (BridgeSignIn.CookieField f : params.fields()) BridgeCookies.shape(f).ifPresent(s -> out.put(f.id(), s));
         return out;
     }
 

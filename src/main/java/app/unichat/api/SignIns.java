@@ -77,8 +77,16 @@ public interface SignIns extends ItemActions {
         /** The same site, asked for as {@code n}. */
         public Embed asked(int n) { return new Embed(mode, network, params, n); }
 
+        /** A number for the person's ask for a window's own site, new in the whole core ({@link #asked}). */
+        public static int nextAsk() { return Asks.COUNT.incrementAndGet(); }
+
         /** What the site gives. */
         public enum Mode { COOKIES, CAPTURE, TOKEN }
+
+        /** The asks counted so far, in the whole core. */
+        private static final class Asks {
+            static final java.util.concurrent.atomic.AtomicInteger COUNT = new java.util.concurrent.atomic.AtomicInteger();
+        }
 
         /** The cookies the site must have for the sign-in to be done. */
         public CookieSpec spec() {

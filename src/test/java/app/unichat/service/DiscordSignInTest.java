@@ -173,4 +173,28 @@ class DiscordSignInTest {
         svc.signsIn(new Account("discord:2", Network.DISCORD, "someone", AccountStatus.CONNECTED, null));
         assertEquals(List.of(), svc.disconnected, "the watch had ended");
     }
+
+    /** A watch ended as it was being made (another window began Discord) leaves no listener behind. */
+    @Test
+    void aWatchEndedAsItStartsLeavesNoListener() {
+        java.util.concurrent.CompletableFuture<Void> held = new java.util.concurrent.CompletableFuture<>();
+        svc.sendHeld = held;
+        BotWaysRun run = run(true);
+        run.begin();
+        run.choose("here");
+        run.captured(Map.of("token", TOKEN));
+        svc.beforeNextListener = () -> lefts.endFor(Network.DISCORD); // the watch's own listener, about to be added
+        run.cancel();
+        held.complete(null);
+        assertEquals(java.util.Set.of(), svc.listening, "nothing listens for a watch that ended");
+    }
+
+    /** The session ending ends every watch with its deadline: nothing listens to a service gone, no timer waits. */
+    @Test
+    void stoppingEndsEveryWatchAndItsDeadline() {
+        leftWithItsTokenSent();
+        lefts.stop();
+        assertEquals(0, later.pending(), "no deadline left waiting");
+        assertEquals(java.util.Set.of(), svc.listening, "and no listener");
+    }
 }

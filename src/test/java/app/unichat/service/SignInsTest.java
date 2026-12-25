@@ -24,19 +24,26 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 class SignInsTest {
     private static final WindowState.Sheet.Kind SETTINGS = WindowState.Sheet.Kind.SETTINGS;
     private final WindowStates states = WindowStates.inMemory();
+    /** How many times the accounts were read (each walks every room). */
+    private final java.util.concurrent.atomic.AtomicInteger accountsRead = new java.util.concurrent.atomic.AtomicInteger();
+    /** How many bot sign-ins began. */
+    private final java.util.concurrent.atomic.AtomicInteger adds = new java.util.concurrent.atomic.AtomicInteger();
     private final BridgeDemo svc = new BridgeDemo() {
         @Override public List<Network> availableNetworks() {
             return super.availableNetworks().stream().filter(n -> n != Network.LINKEDIN).toList();
         }
 
         // The bot never answers: each sign-in stays on its first screen, the one these tests look at.
+        @Override public List<app.unichat.model.Account> accounts() {
+            accountsRead.incrementAndGet();
+            return super.accounts();
+        }
+
         @Override public java.util.concurrent.CompletableFuture<String> addAccount(Network network) {
             adds.incrementAndGet();
             return new java.util.concurrent.CompletableFuture<>();
         }
     };
-    /** How many bot sign-ins began. */
-    private final java.util.concurrent.atomic.AtomicInteger adds = new java.util.concurrent.atomic.AtomicInteger();
     private final ManualLater later = new ManualLater();
     private final WindowViews views = WindowViews.start(svc, states, later, Clock.system(ZoneId.systemDefault()), Runnable::run);
 
@@ -120,6 +127,20 @@ class SignInsTest {
         assertEquals(2, adds.get(), "a new sign-in: the one before had ended");
     }
 
+    /** Gone again, the deadline counts from then; a window with no sign-in has none; the session's end cancels them. */
+    @Test
+    void eachGoneWindowHasOneDeadlineAndTheSessionsEndCancelsIt() {
+        states.gone("b"); // signing in nowhere
+        assertEquals(0, later.pending(), "nothing to keep, no deadline");
+        views.signIns("a").start(Network.SIGNAL);
+        states.gone("a");
+        states.of("a").showSheet(sheet("a")); // back
+        states.gone("a"); // and gone again
+        assertEquals(1, later.pending(), "one deadline, counted from the last going");
+        WindowViews.forget(svc);
+        assertEquals(0, later.pending(), "the session's end leaves none waiting");
+    }
+
     /** Back before the deadline, the window finds the same sign-in. */
     @Test
     void aWindowBackBeforeTheDeadlineKeepsItsSignIn() {
@@ -140,6 +161,16 @@ class SignInsTest {
         a.start(Network.SIGNAL);
         assertEquals(List.of(), told, "the same sign-in, not a new one");
         assertEquals(SignIns.Screen.WORKING, a.view().screen());
+    }
+
+    /** The picker reads the accounts once however many networks it shows: it's made each time it's asked. */
+    @Test
+    void thePickerReadsTheAccountsOnce() {
+        SignIns a = views.signIns("a");
+        a.start(null);
+        accountsRead.set(0);
+        var _ = a.view();
+        assertEquals(1, accountsRead.get());
     }
 
     /** The picker is made each time it is asked: in the language now, with the networks and accounts as they are now. */

@@ -112,6 +112,25 @@ class WebBridgeSignInUiTest {
         }
     }
 
+    /** A next step asking for a field of the same id starts empty: what was typed was the step before's. */
+    @Test
+    void aNextStepsFieldStartsEmptyEvenUnderTheSameId() throws Exception {
+        bridge.flows = List.of(QR, PHONE);
+        bridge.starts.put("phone", step("user_input", "fi.mau.phone", List.of(PHONE_FIELD), null, null));
+        bridge.afterSubmit.add(step("user_input", "fi.mau.phone.again", List.of(PHONE_FIELD), null, null));
+        try (CoreAlone core = CoreAlone.start(svc); HeadlessChrome chrome = HeadlessChrome.start(); WebPage p = chrome.page()) {
+            ready(p, core);
+            signIns(p).start(Network.WHATSAPP);
+            p.waitFor("document.querySelectorAll('#sign-in .choice').length === 2");
+            p.click("#sign-in .choice[data-id='flow:phone']");
+            p.waitFor("document.getElementById('field-phone_number') !== null");
+            p.type("#field-phone_number", "+57 300 123 4567");
+            p.key("Enter");
+            p.waitFor("document.querySelector('#sign-in .step')?.textContent === " + quoted(I18n.t("login.pane.step", 2)));
+            assertEquals("", p.eval("document.getElementById('field-phone_number').value"));
+        }
+    }
+
     @Test
     void aCookieStepOffersSessionsAndAFile(@TempDir Path dir) throws Exception {
         FakeBrowserSignIn browser = new FakeBrowserSignIn();

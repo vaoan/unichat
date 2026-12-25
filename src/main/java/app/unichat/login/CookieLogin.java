@@ -36,12 +36,6 @@ public final class CookieLogin {
      * Looks for existing sessions in Firefox and Chromium-family browsers on a daemon thread
      * (the macOS keychain prompt can block). Never fails: errors yield an empty contribution.
      */
-    public static CompletableFuture<List<BrowserSession>> findBrowserSessions(Network network) {
-        if (!isCookieNetwork(network)) return CompletableFuture.completedFuture(new ArrayList<>());
-        return findBrowserSessions(CookieSpec.forNetwork(network));
-    }
-
-    /** Same, for the cookies a bridge asks for. */
     public static CompletableFuture<List<BrowserSession>> findBrowserSessions(CookieSpec spec) {
         return CompletableFuture.supplyAsync(() -> {
             List<BrowserSession> all = new ArrayList<>();
@@ -59,15 +53,7 @@ public final class CookieLogin {
         }, IO).exceptionally(e -> List.of());
     }
 
-    /** Reads {@code file} as cookies.txt for {@code network}. Never throws. */
-    public static CookieTxtResult fromCookieTxt(Path file, Network network) {
-        if (!isCookieNetwork(network)) {
-            return CookieTxtResult.error(I18n.t("login.cookies.notCookieNetwork"));
-        }
-        return fromCookieTxt(file, CookieSpec.forNetwork(network));
-    }
-
-    /** Same, for the cookies a bridge asks for. */
+    /** Reads {@code file} as cookies.txt for the cookies a bridge asks for. Never throws. */
     public static CookieTxtResult fromCookieTxt(Path file, CookieSpec spec) {
         SessionCookies cookies;
         try {

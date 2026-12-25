@@ -53,12 +53,15 @@ final class SignInWindows {
 
     /** {@code window} went: its sign-in waits {@link #KEPT_MS} for it, and ends if it isn't back by then. */
     void gone(String window) {
-        Runnable was = leaving.put(window, views.later().after(KEPT_MS, () -> {
-            leaving.remove(window);
+        if (!running.containsKey(window)) return; // no sign-in to keep
+        Runnable[] mine = new Runnable[1];
+        mine[0] = views.later().after(KEPT_MS, () -> {
+            leaving.remove(window, mine[0]); // a newer deadline stays
             if (views.states().present().contains(window)) return; // back: it goes on
             WindowSignIns s = running.remove(window);
             if (s != null) s.end();
-        }));
+        });
+        Runnable was = leaving.put(window, mine[0]);
         if (was != null) was.run(); // gone again: the deadline counts from now
     }
 
@@ -66,6 +69,7 @@ final class SignInWindows {
     void stop() {
         running.values().forEach(WindowSignIns::end);
         running.clear();
+        lefts.stop(); // after the runs: leaving them may have started watches
         heard.clear();
         leaving.values().forEach(Runnable::run); // no deadline left waiting
         leaving.clear();

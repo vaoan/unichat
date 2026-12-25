@@ -215,18 +215,20 @@ public final class BridgeCookies {
         Map<String, String> out = new HashMap<>();
         for (BridgeSignIn.CookieField f : p.fields()) {
             String v = given.get(f.id());
-            if (v != null && !v.isEmpty() && v.length() <= MOST_VALUE_CHARS && shaped(f, v)) out.put(f.id(), v);
+            if (v != null && !v.isEmpty() && v.length() <= MOST_VALUE_CHARS
+                    && shape(f).map(s -> s.matcher(v).find()).orElse(true)) out.put(f.id(), v); // no shape: the bridge checks it
         }
         return out;
     }
 
-    private static boolean shaped(BridgeSignIn.CookieField f, String v) {
+    /** {@code f}'s shape, the pattern its value must have; empty if it has none or one Java can't read. */
+    public static java.util.Optional<Pattern> shape(BridgeSignIn.CookieField f) {
         String pattern = f.pattern();
-        if (pattern == null) return true;
+        if (pattern == null) return java.util.Optional.empty();
         try {
-            return Pattern.compile(pattern).matcher(v).find();
-        } catch (RuntimeException unreadable) {
-            return true; // a pattern Java can't read: the bridge checks it
+            return java.util.Optional.of(Pattern.compile(pattern));
+        } catch (java.util.regex.PatternSyntaxException unreadable) {
+            return java.util.Optional.empty();
         }
     }
 

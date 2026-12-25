@@ -183,8 +183,8 @@ class RolesNoneTest {
         BrowserSignIn b = BrowserSignIn.NONE;
         app.unichat.model.Network n = app.unichat.model.Network.INSTAGRAM;
         assertFalse(b.isCookieNetwork(n));
-        assertEquals(List.of(), b.findSessions(n).get());
-        assertEquals(CookieTxtResult.Kind.ERROR, b.fromCookieTxt(Path.of("c.txt"), n).kind());
+        assertEquals(List.of(), b.findSessions(CookieSpec.forNetwork(n)).get());
+        assertEquals(CookieTxtResult.Kind.ERROR, b.fromCookieTxt(Path.of("c.txt"), CookieSpec.forNetwork(n)).kind());
         assertNull(b.chromeFor(n));
         BrowserSignIn.ChromeRun run = b.chrome(n, new BridgeSignIn.CookieParams("https://example.invalid", null, List.of(), null, null), Path.of("chrome"));
         assertNull(run.run());

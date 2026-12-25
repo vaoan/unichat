@@ -227,9 +227,11 @@ class SignInPaneUiTest {
             FxWait.settled();
             asked.set(0);
             Runnable l = Present.of(heard.get());
-            l.run();
-            l.run();
-            l.run();
+            FxWait.onFx(() -> { // in one FX turn: the redraw can't run between them
+                l.run();
+                l.run();
+                l.run();
+            });
             FxWait.settled();
             assertEquals(1, asked.get(), "one redraw for three changes");
         } finally {

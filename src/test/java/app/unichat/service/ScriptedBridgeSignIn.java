@@ -28,6 +28,8 @@ public class ScriptedBridgeSignIn implements BridgeSignIn {
     /** What {@link #await} gets once the login is cancelled. */
     private static final Object CANCELLED = new Object();
     private final BlockingQueue<Object> afterAwait = new LinkedBlockingQueue<>();
+    /** Run as an {@link #await} starts, as the bridge waits (the person leaving then), once. */
+    public volatile @Nullable Runnable onAwait;
     private final List<String> started = new CopyOnWriteArrayList<>();
     private final List<Step> cancelled = new CopyOnWriteArrayList<>();
     private final List<Map<String, String>> submitted = new CopyOnWriteArrayList<>();
@@ -79,6 +81,9 @@ public class ScriptedBridgeSignIn implements BridgeSignIn {
 
     @Override
     public Step await(Step step) throws IOException, InterruptedException {
+        Runnable r = onAwait;
+        onAwait = null;
+        if (r != null) r.run();
         if (afterAwait.take() instanceof Step next) return next;
         throw new IOException("Login cancelled");
     }

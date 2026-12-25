@@ -223,6 +223,23 @@ class CookieBotRunTest {
         assertEquals(List.of(), svc.sent(), "the session never lands in a bot chat nobody signs in with");
     }
 
+    /** A file left before it's read is deleted, never read: the bridge's run does the same. */
+    @Test
+    void aCookieFileLeftBeforeItIsReadIsDeleted() throws Exception {
+        browser.cookieTxt = CookieTxtResult.ok(COOKIES);
+        ManualWork work = new ManualWork();
+        BotWaysRun run = run(false, work);
+        run.begin();
+        work.runAll();
+        Path folder = Files.createDirectories(UploadFolder.path().resolve("t" + System.nanoTime()));
+        Path file = Files.writeString(folder.resolve("cookies.txt"), "# Netscape HTTP Cookie File\n");
+        assertTrue(run.useCookieFile(file));
+        run.cancel();
+        work.runAll();
+        assertFalse(Files.exists(file), "the upload is gone");
+        assertEquals(List.of(), browser.readFiles(), "and was never read");
+    }
+
     @Test
     void retryIsTakenOnlyWhenOffered() {
         BotWaysRun run = run(false, Runnable::run);

@@ -72,6 +72,9 @@ final class BotChatRun implements SignInRun, ChatService.Listener {
     private int turn;
     /** The answer field is on the screen shown last: only then is an answer taken. */
     private boolean offersAnswer;
+    /** Each read of the bot's words in turn, and the latest whose screen was shown: an older read never lands after. */
+    private long reads;
+    private long shownRead;
     /** An answer is on its way: another isn't taken until it's sent. */
     private boolean answering;
     /** When the last answer went: the field shows again only for a prompt newer than it. */
@@ -104,6 +107,7 @@ final class BotChatRun implements SignInRun, ChatService.Listener {
             over = false;
             problem = "";
             answeredAt = null;
+            answering = false; // an answer of the try before is that try's
         }
         lefts.endFor(n); // what the bot says from now on is this sign-in's
         show(text.working(I18n.t("accounts.preparingLogin", n.displayName())));
@@ -166,13 +170,16 @@ final class BotChatRun implements SignInRun, ChatService.Listener {
             return;
         }
         Instant at = now.get();
+        int try0;
         synchronized (this) {
             if (!offersAnswer || answering) return; // no field to send it from, or one already on its way
             answering = true;
             problem = "";
+            try0 = turn;
         }
         var _ = sendToBot(answer, List.of(answer)).whenComplete((ok, err) -> {
             synchronized (this) {
+                if (turn != try0) return; // started again meanwhile: this answer was the try before's
                 answering = false;
                 if (err == null) answeredAt = at; // the field goes until the bot asks again
             }
@@ -267,8 +274,10 @@ final class BotChatRun implements SignInRun, ChatService.Listener {
         String chat = botChat();
         if (chat == null || stopped()) return;
         Instant from;
+        long read;
         synchronized (this) {
             from = since;
+            read = ++reads;
         }
         String lastQr = null;
         Message lastText = null;
@@ -287,7 +296,18 @@ final class BotChatRun implements SignInRun, ChatService.Listener {
             return;
         }
         if (lastQr != null) fetch(lastQr);
-        show(screen(chat, lastText));
+        showScreen(chat, lastText, read);
+    }
+
+    /**
+     * Makes the bot chat's screen from what it said last, in {@code read}, and shows it, under one lock: one made before
+     * a send or the end never lands after it with an older field, nor one of an older read after a newer one's (the
+     * messages are read before, outside the lock).
+     */
+    private synchronized void showScreen(String chat, @Nullable Message said, long read) {
+        if (cancelled || over || read < shownRead) return;
+        shownRead = read;
+        show(screen(chat, said), false);
     }
 
     private SignIns.View screen(String chat, @Nullable Message said) {

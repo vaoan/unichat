@@ -21,11 +21,7 @@ public final class BrowserSignIns implements BrowserSignIn {
 
     @Override public boolean isCookieNetwork(Network n) { return CookieLogin.isCookieNetwork(n); }
 
-    @Override public CompletableFuture<List<BrowserSession>> findSessions(Network n) { return CookieLogin.findBrowserSessions(n); }
-
     @Override public CompletableFuture<List<BrowserSession>> findSessions(CookieSpec spec) { return CookieLogin.findBrowserSessions(spec); }
-
-    @Override public CookieTxtResult fromCookieTxt(Path file, Network n) { return CookieLogin.fromCookieTxt(file, n); }
 
     @Override public CookieTxtResult fromCookieTxt(Path file, CookieSpec spec) { return CookieLogin.fromCookieTxt(file, spec); }
 

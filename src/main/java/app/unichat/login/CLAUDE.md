@@ -7,6 +7,7 @@ Logging in to the bridges and browser cookies.
 - Browser cookies (`ChromiumCookies`, `FirefoxCookies`) are read from a copy of the database and its `-wal` log (`CookieDbCopy`): the browser keeps the original locked.
 
 ## Lessons
+- `BrowserSignIn` kept its `Network` overloads (`findSessions(Network)`, `fromCookieTxt(Path, Network)`) once every caller asked by `CookieSpec`, each with a fake and a test, and `ChromeLogin` and `BridgeCookies.checked` each compiled a field's pattern their own way: a role has the calls the core makes, and a field's shape is read in one place (`BridgeCookies.shape`).
 - `ChromeLogin` compiled a bridge's pattern inside its polling loop: one Java couldn't read escaped as the regex error, shown to the person. Shapes are read once in the constructor; one Java can't read takes nothing from the page and the sign-in says so before Chrome starts (`ChromeLoginTest.aShapeJavaCantReadTakesNothingAndSaysSo`).
 - `ChromeLogin.run` started Chrome even when cancelled before it ran: it looks first, and again before starting the process. Its page script runs only on the sign-in's own origin (`script`), an answer over `MOST_PAGE_CHARS` isn't read, and `DevTools` drops an answer over `MOST_CHARS`: another site, or a huge answer, never decides a sign-in.
 - `CookieTxt.read` read the whole file, and a window may hand over a 2 GiB upload: it refuses one over `MOST_BYTES` (1 MiB) before reading (`CookieTxtTest.aFileFarTooBigForCookiesIsRefusedUnread`).

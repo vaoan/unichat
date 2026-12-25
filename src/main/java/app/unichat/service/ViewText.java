@@ -132,11 +132,6 @@ final class ViewText {
                 v.choices(), status, true, "", null, null, v.keys());
     }
 
-    private static final java.util.concurrent.atomic.AtomicInteger ASKS = new java.util.concurrent.atomic.AtomicInteger();
-
-    /** A number for the person's ask for a window's own site, new in the whole core ({@code SignIns.Embed.asked}). */
-    static int nextAsk() { return ASKS.incrementAndGet(); }
-
     /** {@code v} asking the window to open {@code embed}. */
     SignIns.View withEmbed(SignIns.View v, SignIns.Embed embed) {
         return new SignIns.View(v.screen(), v.title(), v.back(), v.heading(), v.step(), v.lines(), v.note(), v.shown(), v.fields(), v.submit(),

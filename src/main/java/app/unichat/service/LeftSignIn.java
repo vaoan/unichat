@@ -34,6 +34,10 @@ final class LeftSignIn implements ChatService.Listener {
     /** Watches the bot's answers and the logins until the bridge said what came of it. */
     void watch() {
         svc.addListener(this);
+        if (isDone()) { // ended while it was added: its end removed nothing yet
+            svc.removeListener(this);
+            return;
+        }
         messagesChanged(chat);
     }
 

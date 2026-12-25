@@ -25,9 +25,7 @@ class SignInPlansTest {
 
     private static final class FakeBrowser implements BrowserSignIn {
         @Override public boolean isCookieNetwork(Network n) { return n == Network.INSTAGRAM; }
-        @Override public java.util.concurrent.CompletableFuture<java.util.List<app.unichat.api.BrowserSession>> findSessions(Network n) { return NONE.findSessions(n); }
         @Override public java.util.concurrent.CompletableFuture<java.util.List<app.unichat.api.BrowserSession>> findSessions(app.unichat.api.CookieSpec s) { return NONE.findSessions(s); }
-        @Override public app.unichat.api.CookieTxtResult fromCookieTxt(java.nio.file.Path f, Network n) { return NONE.fromCookieTxt(f, n); }
         @Override public app.unichat.api.CookieTxtResult fromCookieTxt(java.nio.file.Path f, app.unichat.api.CookieSpec s) { return NONE.fromCookieTxt(f, s); }
         @Override public java.nio.file.@Nullable Path chromeFor(Network n) { return null; }
         @Override public java.nio.file.@Nullable Path installedChrome() { return null; }

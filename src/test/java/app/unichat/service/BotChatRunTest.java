@@ -74,6 +74,38 @@ class BotChatRunTest {
         assertEquals(java.util.Set.of(), svc.listening, "no listener left on a run that was left");
     }
 
+    /** What the bot said, read before what it said next, never shows after it: the latest words stay. */
+    @Test
+    void anOlderReadNeverLandsAfterANewerOne() {
+        BotChatRun run = run();
+        run.begin();
+        svc.afterNextRead = () -> svc.botSays(START.plusSeconds(3), "Send the code"); // read, then the bot speaks again
+        svc.botSays(START.plusSeconds(2), "Scan the QR code");
+        assertEquals(List.of("answer"), last().fields().stream().map(SignIns.Field::id).toList(), "the newer words ask");
+    }
+
+    /** An answer still on its way when the person starts again belongs to the old try: the new one asks as usual. */
+    @Test
+    void anAnswerOfAnEarlierTryDoesntSilenceTheNextOne() {
+        BotChatRun run = run();
+        run.begin();
+        svc.botSays(START.plusSeconds(1), "Send the code");
+        CompletableFuture<Void> held = new CompletableFuture<>();
+        svc.sendHeld = held;
+        clock = Clock.fixed(START.plusSeconds(2), ZoneOffset.UTC);
+        run.submit(java.util.Map.of("answer", "1234"));
+        svc.botSays(START.plusSeconds(3), "Login failed: timed out");
+        assertEquals(SignIns.Screen.FAILED, last().screen());
+        clock = Clock.fixed(START.plusSeconds(10), ZoneOffset.UTC);
+        run.choose("retry");
+        svc.botSays(START.plusSeconds(11), "Send the code");
+        assertEquals(List.of("answer"), last().fields().stream().map(SignIns.Field::id).toList(), "the new try asks");
+        clock = Clock.fixed(START.plusSeconds(20), ZoneOffset.UTC);
+        held.complete(null); // the old answer's send ends now
+        svc.botSays(START.plusSeconds(12), "Still waiting for the code");
+        assertEquals(List.of("answer"), last().fields().stream().map(SignIns.Field::id).toList(), "and still does");
+    }
+
     /** A screen made from what the bot said before it signed in never lands after the signed-in one. */
     @Test
     void aScreenMadeBeforeTheEndNeverLandsAfterIt() {

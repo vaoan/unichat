@@ -21,7 +21,7 @@ class RealCoreRolesTest {
     @Test
     void thePersonsBrowsersAreNeverRead() throws Exception {
         assertNotSame(BrowserSignIns.ROLE, Core.browserSignIn());
-        assertEquals(List.of(), Core.browserSignIn().findSessions(Network.INSTAGRAM).get());
+        assertEquals(List.of(), Core.browserSignIn().findSessions(CookieSpec.forNetwork(Network.INSTAGRAM)).get());
         assertEquals(List.of(), Core.browserSignIn().findSessions(CookieSpec.forNetwork(Network.X)).get());
         assertNull(Core.browserSignIn().chromeFor(Network.LINKEDIN));
         assertNull(Core.browserSignIn().installedChrome());
