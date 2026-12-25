@@ -11,7 +11,7 @@ import java.util.concurrent.TimeUnit;
 /** Background threads that never keep the app from exiting. */
 public final class Threads {
     /** How long a worker of {@link #one} or {@link #oneTimer} waits for more work before its thread ends. */
-    private static final long IDLE_SECONDS = 30;
+    private static final long IDLE_SECONDS = 2; // a new thread costs little; hundreds held idle reach the process's limit
 
     private Threads() {}
 
