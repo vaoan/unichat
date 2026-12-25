@@ -31,11 +31,12 @@ public final class CloakBar extends TaskBar {
         cancel = Icons.iconButton(Icons.CLOSE, I18n.t("cloak.bar.cancel"), job::cancel);
         close = Icons.iconButton(Icons.CLOSE, I18n.t("cloak.bar.close"), job::dismiss);
         actions(cancel, close);
-        // Listens only while in a window: it's rebuilt when the language changes, and the old bar must let go.
-        sceneProperty().addListener((o, a, scene) -> {
-            if (scene == null) job.removeListener(listener);
-            else job.addListener(listener);
-        });
+        // Listens only while its window can be seen: the job is the app's, and a bar listening from a window closed (which
+        // keeps its scene) or rebuilt (the language changed) held that window for good. Seen again, it catches up.
+        var _ = app.unichat.ui.Showing.whileShowing(this, () -> {
+            job.addListener(listener);
+            redraw.request();
+        }, () -> job.removeListener(listener));
         refresh();
     }
 

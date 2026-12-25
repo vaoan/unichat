@@ -94,6 +94,10 @@ class CloakBarUiTest {
         assertEquals(1, job.listeners.size(), "it listens while in a window");
         FxWait.onFx(() -> ((javafx.scene.control.Button) bar.lookupAll(".button").iterator().next()).fire());
         assertEquals(1, job.cancelled.get(), "the cross while protecting cancels");
+        FxWait.onFx(stage[0]::close); // a window closed keeps its scene: the bar is still in it
+        assertTrue(job.listeners.isEmpty(), "its window closed, it stops listening (the job is the app's: it held the window)");
+        FxWait.onFx(stage[0]::show);
+        assertEquals(1, job.listeners.size(), "shown again, it listens again");
         FxWait.onFx(stage[0]::close);
         FxWait.onFx(() -> ((VBox) bar.getParent()).getChildren().clear());
         assertTrue(job.listeners.isEmpty(), "out of the window, it stops listening");
