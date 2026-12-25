@@ -90,7 +90,8 @@ public final class UploadQueue {
         return sum / durations.size() * remaining;
     }
 
-    private final ChatMessaging svc;
+    /** Held weakly: the registry keeps the queue by its service, and a queue pointing back at it would keep it for good. */
+    private final java.lang.ref.WeakReference<ChatMessaging> svc;
     private final Later later;
     /** Where the batch is kept; null: nowhere (tests). */
     private final @Nullable Path store;
@@ -114,7 +115,7 @@ public final class UploadQueue {
     private double progress;
 
     UploadQueue(ChatMessaging svc, Later later, @Nullable Path store) {
-        this.svc = svc;
+        this.svc = new java.lang.ref.WeakReference<>(svc);
         this.later = later;
         this.store = store;
         List<Upload> left = load(store);
@@ -212,9 +213,11 @@ public final class UploadQueue {
     }
 
     private void attempt(Upload u) {
+        ChatMessaging to = svc.get();
+        if (to == null) return; // the service is gone, and with it every window that asked
         CompletableFuture<Void> sending;
         try {
-            sending = svc.sendQueuedFile(u.chatId(), u.file(), u.replyToId(), u.as(), p -> progress(u, p));
+            sending = to.sendQueuedFile(u.chatId(), u.file(), u.replyToId(), u.as(), p -> progress(u, p));
         } catch (RuntimeException e) {
             sending = CompletableFuture.failedFuture(e);
         }
