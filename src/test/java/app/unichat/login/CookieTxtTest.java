@@ -27,6 +27,16 @@ class CookieTxtTest {
     }
 
     @Test
+    void aFileFarTooBigForCookiesIsRefusedUnread(@TempDir Path dir) throws Exception {
+        Path big = dir.resolve("cookies.txt");
+        try (var out = Files.newOutputStream(big)) {
+            out.write(new byte[CookieTxt.MOST_BYTES + 1]);
+        }
+        java.io.IOException refused = org.junit.jupiter.api.Assertions.assertThrows(java.io.IOException.class, () -> CookieTxt.read(big, spec, NOW));
+        assertTrue(String.valueOf(refused.getMessage()).contains("too big"), refused.getMessage());
+    }
+
+    @Test
     void readsRequiredInstagramCookies() throws Exception {
         SessionCookies s = CookieTxt.read(sample(), spec, NOW);
         assertTrue(s.complete());

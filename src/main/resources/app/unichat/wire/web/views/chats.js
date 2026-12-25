@@ -1,6 +1,6 @@
 // The chat list as the core drew it (chatList.view): its title, new chat, the search (what's typed, until the core has
 // it), the filters and accounts, the favorites and the rows, or a server's or folder's header over its rows, and the
-// list's own actions (chatList.menu('header')). What the person does is told to the core; a row's menu is asked of it.
+// list's own actions (chatList.menu(chatList_HEADER)). What the person does is told to the core; a row's menu is asked of it.
 import { Component } from '../vendor/preact.module.js';
 import { html, cls } from '../ui.js';
 import { Row, Picture } from './row.js';
@@ -52,7 +52,7 @@ class Favorites extends Component {
   }
 }
 
-// The list's own actions as the core offers them (chatList.menu('header'): a server's channels read, a new folder).
+// The list's own actions as the core offers them (chatList.menu(chatList_HEADER): a server's channels read, a new folder).
 function Actions({ actions, onAction }) {
   return actions.length > 0 && html`<div class="list-actions">
     ${actions.map(a => html`<button type="button" key=${a.id} class="list-action" data-id=${a.id} disabled=${!a.enabled}

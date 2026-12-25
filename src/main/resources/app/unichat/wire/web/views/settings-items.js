@@ -3,9 +3,7 @@
 import { html, cls } from '../ui.js';
 import { Component, createRef } from '../vendor/preact.module.js';
 import { Code } from './settings-code.js';
-
-/** A SECRET's value while the core holds what was typed in it (SettingsPages.HELD), never the text. */
-const HELD = '•';
+import { settings_HELD as HELD } from '../contract.js'; // a SECRET's value while the core holds what was typed in it
 
 /** A text input the core fills, which keeps what is being typed while it has the focus. */
 class Typed extends Component {
@@ -95,5 +93,14 @@ export function Item({ item, acts, t }) {
       : html`<span class="label">${item.label}</span>`)}
     ${control(item, acts, t)}
     ${item.help && html`<p class="help">${item.help}</p>`}
+  </div>`;
+}
+
+/** A group of items under its title and help: a settings page's, or a sign-in's (Telegram's keys). */
+export function Group({ group, acts, t }) {
+  return html`<div class="settings-group" role="group" aria-label=${group.title || null}>
+    ${group.title && html`<h4>${group.title}</h4>`}
+    ${group.help && html`<p class="help">${group.help}</p>`}
+    ${group.items.map(item => html`<${Item} key=${item.id} item=${item} acts=${acts} t=${t}/>`)}
   </div>`;
 }

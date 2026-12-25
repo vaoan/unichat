@@ -207,7 +207,7 @@ final class MatrixClient {
             throw e;
         } catch (InterruptedException e) {
             Thread.currentThread().interrupt();
-            throw new InterruptedIOException("interrupted"); // NOPMD: PreserveStackTrace, an interrupt has no trace worth keeping; a cause would be what LoginTexts.rootMessage shows
+            throw new InterruptedIOException("interrupted"); // NOPMD: PreserveStackTrace, an interrupt has no trace worth keeping; a cause would be what Errors.shown shows
         }
     }
 

@@ -2,6 +2,7 @@ package app.unichat.service.pages;
 
 import app.unichat.api.CloudSync;
 import app.unichat.api.SettingsPages.Tone;
+import app.unichat.api.SignIns;
 import app.unichat.api.WindowState.Sheet;
 import app.unichat.model.Network;
 import app.unichat.service.SignInTexts;
@@ -55,7 +56,7 @@ final class MissingHereGroup {
 
     /** That network's sign-in, in this window. */
     static CompletableFuture<String> signIn(Context c, Network n) {
-        c.place().showSheet(new Sheet(Sheet.Kind.SETTINGS, n, AccountsPage.ADD));
+        c.place().showSheet(new Sheet(Sheet.Kind.SETTINGS, n, SignIns.PAGE));
         return CompletableFuture.completedFuture("");
     }
 

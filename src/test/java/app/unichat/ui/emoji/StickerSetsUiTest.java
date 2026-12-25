@@ -41,8 +41,9 @@ import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 /**
- * Telegram's sticker sets in the Stickers tab: the person's own sets, each opened on demand (fetched once), its stickers
- * sent like a favourite; and a set opened from one of its stickers, though it isn't one of theirs.
+ * Telegram's sticker sets in the Stickers tab: the person's own sets, each asked of the core as it opens, its stickers
+ * sent like a favourite, redrawn when the core says the set changed; and a set opened from one of its stickers, though
+ * it isn't one of theirs.
  */
 @EnabledIfSystemProperty(named = "unichat.uiTests", matches = "true")
 class StickerSetsUiTest {
@@ -52,6 +53,11 @@ class StickerSetsUiTest {
     @TempDir Path dir;
     private final AtomicInteger fetched = new AtomicInteger();
     private final List<MediaLibrary.Item> sent = new CopyOnWriteArrayList<>();
+    /** Gatitos as the core has it now (a test adds a sticker to it). */
+    private final java.util.concurrent.atomic.AtomicReference<StickerPack> gatitosNow = new java.util.concurrent.atomic.AtomicReference<>();
+    /** The next answer for Gatitos, held by the test until it completes it (an answer on its way); null: at once. */
+    private final java.util.concurrent.atomic.AtomicReference<@Nullable CompletableFuture<StickerPack>> held = new java.util.concurrent.atomic.AtomicReference<>();
+
     @SuppressWarnings("NullAway.Init") // the @BeforeEach sets it on the FX thread
     private StickerGrid grid;
     @SuppressWarnings("NullAway.Init") // the @BeforeEach sets it on the FX thread
@@ -81,7 +87,7 @@ class StickerSetsUiTest {
 
     @BeforeEach
     void open() throws Exception {
-        StickerPack gatitos = pack("Gatitos", GATITOS, "g1", "g2");
+        gatitosNow.set(pack("Gatitos", GATITOS, "g1", "g2"));
         StickerPack perros = pack("Perros_y_gatos", PERROS, "p1");
         MockChatService mock = new MockChatService();
         Chat chat = mock.chats().stream().filter(c -> c.features().accepts(RoomFeatures.STICKER)).findFirst().orElseThrow();
@@ -90,8 +96,11 @@ class StickerSetsUiTest {
                     case "stickerPacks" -> CompletableFuture.completedFuture(List.of(new StickerPack.Ref("Gatitos", GATITOS)));
                     case "stickerPack" -> {
                         fetched.incrementAndGet();
-                        yield CompletableFuture.completedFuture(GATITOS.equals(args[0]) ? gatitos : perros);
+                        CompletableFuture<StickerPack> onItsWay = GATITOS.equals(args[0]) ? held.getAndSet(null) : null;
+                        if (onItsWay != null) yield onItsWay;
+                        yield CompletableFuture.completedFuture(GATITOS.equals(args[0]) ? gatitosNow.get() : perros);
                     }
+
                     case "sendSticker" -> {
                         sent.add((MediaLibrary.Item) args[1]);
                         yield CompletableFuture.completedFuture(null);
@@ -147,7 +156,33 @@ class StickerSetsUiTest {
         FxWait.until("closed again", () -> stickersOf("Gatitos").isEmpty());
         FxWait.onFx(() -> Present.of(set("Gatitos")).fire());
         FxWait.until("open again", () -> stickersOf("Gatitos").size() == 2);
-        assertEquals(1, fetched.get(), "a set is fetched once");
+        assertEquals(2, fetched.get(), "asked of the core again as it opened: the core answers from memory");
+    }
+
+    @Test
+    void aSetOpenShowsTheStickersTheCoreSaysWereAddedWithoutReopening() throws Exception {
+        FxWait.until("your set listed", () -> set("Gatitos") != null);
+        FxWait.onFx(() -> Present.of(set("Gatitos")).fire());
+        FxWait.until("its stickers", () -> stickersOf("Gatitos").size() == 2);
+        gatitosNow.set(pack("Gatitos", GATITOS, "g1", "g2", "g3"));
+        CompletableFuture.runAsync(() -> grid.packChanged(GATITOS)).get(); // the core tells on a thread of its own
+        FxWait.until("the sticker added, the set still open", () -> stickersOf("Gatitos").size() == 3);
+        assertEquals(2, fetched.get(), "asked of the core again once");
+    }
+
+    @Test
+    void aChangeToldWhileTheSetIsAskedForAsksAgainOnceTheOlderAnswerLands() throws Exception {
+        FxWait.until("your set listed", () -> set("Gatitos") != null);
+        CompletableFuture<StickerPack> older = new CompletableFuture<>();
+        held.set(older);
+        StickerPack before = gatitosNow.get();
+        FxWait.onFx(() -> Present.of(set("Gatitos")).fire());
+        FxWait.until("asked", () -> fetched.get() == 1);
+        gatitosNow.set(pack("Gatitos", GATITOS, "g1", "g2", "g3"));
+        FxWait.onFx(() -> grid.packChanged(GATITOS));
+        older.complete(before);
+        FxWait.until("the set as it is now", () -> stickersOf("Gatitos").size() == 3);
+        assertEquals(2, fetched.get());
     }
 
     @Test

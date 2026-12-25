@@ -23,7 +23,8 @@ import java.util.function.BiFunction;
 
 /**
  * The Stickers tab's sets (Telegram's, through its bridge): the person's own, then any opened from one of its stickers.
- * Each is a header that opens it; a set is fetched the first time it opens and kept while the window lives.
+ * Each is a header that opens it; a set is asked of the core each time it opens (the core keeps them), and drawn again
+ * when the core says it changed. {@link #packs} is only the last answer, for drawing and searching.
  */
 final class StickerSetSection {
     /** How long an empty answer stands (no Telegram yet) before asking again on the next refresh. */
@@ -36,9 +37,12 @@ final class StickerSetSection {
     private boolean asking;
     /** Sets opened from a sticker that aren't among yours, newest first. */
     private final List<StickerPack.Ref> others = new ArrayList<>();
+    /** The core's last answer for each set: dropped when the core says the set changed. */
     private final Map<String, StickerPack> packs = new HashMap<>();
     private final Set<String> open = new HashSet<>();
     private final Set<String> loading = new HashSet<>();
+    /** Sets the core said changed while being asked for: the answer on its way may be older, so they're asked again. */
+    private final Set<String> changedWhileAsked = new HashSet<>();
     /** Sets that couldn't be brought, and when: searching tries one again after {@link #ASK_AGAIN_MS} (the bridge wasn't ready). */
     private final Map<String, Long> failed = new HashMap<>();
     /** The clock failures are timed by (a test moves it). */
@@ -50,6 +54,12 @@ final class StickerSetSection {
     StickerSetSection(StickerSets svc, Runnable refresh) {
         this.svc = svc;
         this.refresh = refresh;
+    }
+
+    /** The core says {@code url}'s set changed (on the FX thread): the answer drawn goes, and the set is asked for again if it shows. */
+    void changed(String url) {
+        if (loading.contains(url)) changedWhileAsked.add(url); // its answer may be the one from before: asked again as it lands
+        if (packs.remove(url) != null) refresh.run();
     }
 
     /**
@@ -73,8 +83,8 @@ final class StickerSetSection {
             head.getStyleClass().add("sticker-set");
             head.setAccessibleText(I18n.t(isOpen ? "sticker.setOpenA11y" : "sticker.setClosedA11y", name));
             head.setOnAction(e -> {
-                if (!open.remove(r.url())) open.add(r.url());
                 failed.remove(r.url());
+                if (!open.remove(r.url())) opening(r.url());
                 refresh.run();
             });
             out.add(head);
@@ -134,8 +144,8 @@ final class StickerSetSection {
     /** Opens {@code url}'s set and brings it into view, adding it if it isn't one of yours. */
     void show(String url) {
         if (!StickerPack.isLink(url)) return;
-        open.add(url);
         failed.remove(url);
+        opening(url);
         scrollTo = url;
         boolean yoursHasIt = yours != null && yours.stream().anyMatch(r -> r.url().equals(url));
         if (!yoursHasIt && others.stream().noneMatch(r -> r.url().equals(url))) {
@@ -163,6 +173,12 @@ final class StickerSetSection {
         return StickerFinder.says("library.stickerInSet", i, name);
     }
 
+    /** {@code url}'s set opens: the core is asked for it again (it answers what it keeps at once), the last answer shown meanwhile. */
+    private void opening(String url) {
+        open.add(url);
+        load(url);
+    }
+
     private void load(String url) {
         load(url, () -> { });
     }
@@ -175,6 +191,10 @@ final class StickerSetSection {
         }
         var _ = svc.stickerPack(url).whenComplete((p, err) -> Platform.runLater(() -> {
             loading.remove(url);
+            if (changedWhileAsked.remove(url)) {
+                load(url, then);
+                return;
+            }
             if (err != null) {
                 System.err.println("Sticker set not fetched: " + err);
                 failed.put(url, clock.getAsLong());

@@ -38,15 +38,34 @@ final class Tasks {
     record Sources(Supplier<UploadQueue> uploads, Supplier<Saving> saving, ArchiveWaking waking,
                    Supplier<ImageProtection> protection, Supplier<@Nullable OlderChats> older, ChatReader chats) {}
 
-    /** The pieces followed while the windows listen. */
-    private record Followed(UploadQueue uploads, Saving saving, ImageProtection protection, @Nullable OlderChats older) {}
+    /** The pieces followed while the windows listen, and what each was handed (taken back from it on unfollowing). */
+    private record Followed(UploadQueue uploads, Saving saving, ImageProtection protection, @Nullable OlderChats older,
+                            List<Runnable> leave) {}
+
+    /**
+     * What a piece of work calls: it holds these {@link Tasks} weakly, as the protection is the app's and the others
+     * outlive a window that never let its bars go; once they're gone, the next call takes it away from its piece alone.
+     */
+    private static final class Weakly implements Runnable {
+        private final java.lang.ref.WeakReference<Tasks> of;
+        private final java.util.function.Consumer<Runnable> leave;
+
+        Weakly(Tasks of, java.util.function.Consumer<Runnable> leave) {
+            this.of = new java.lang.ref.WeakReference<>(of);
+            this.leave = leave;
+        }
+
+        @Override public void run() {
+            Tasks t = of.get();
+            if (t == null) leave.accept(this);
+            else t.changed();
+        }
+    }
 
     private final Sources sources;
     private final Later later;
     private final Clock clock;
     private final Runnable tell;
-    @SuppressWarnings("UnnecessaryLambda") // one instance: each remove takes away what its add added
-    private final Runnable onChange = this::changed;
 
     // All guarded by this.
     private @Nullable Followed followed;
@@ -77,20 +96,29 @@ final class Tasks {
         synchronized (this) {
             if (followed != null) return;
             OlderChats older = sources.older().get();
-            f = new Followed(sources.uploads().get(), sources.saving().get(), sources.protection().get(), older);
+            f = new Followed(sources.uploads().get(), sources.saving().get(), sources.protection().get(), older, new java.util.concurrent.CopyOnWriteArrayList<>());
             followed = f;
             Waking w = sources.waking().waking();
             sawWaking = w != null && w.step() != Step.DONE;
             Loading before = older == null ? null : older.loading();
             said = running(before) ? null : before; // an end from before the windows listened isn't said
         }
-        f.uploads().addListener(onChange);
-        f.saving().addExploringListener(onChange);
-        sources.waking().addWakingListener(onChange);
-        f.protection().addListener(onChange);
+        UploadQueue q = f.uploads();
+        hear(f, q::addListener, q::removeListener);
+        Saving saving = f.saving();
+        hear(f, saving::addExploringListener, saving::removeExploringListener);
+        ArchiveWaking waking = sources.waking();
+        hear(f, waking::addWakingListener, waking::removeWakingListener);
+        ImageProtection p = f.protection();
+        hear(f, p::addListener, p::removeListener);
         OlderChats older = f.older();
-        if (older != null) older.addLoadingListener(onChange);
-        changed();
+        if (older != null) hear(f, older::addLoadingListener, older::removeLoadingListener);
+        boolean left;
+        synchronized (this) {
+            left = followed != f;
+        }
+        if (left) f.leave().forEach(Runnable::run); // unfollowed while it was adding: nothing it added stays
+        else changed();
     }
 
     /** No window listens: nothing is heard, and no timer runs. */
@@ -107,12 +135,14 @@ final class Tasks {
             upToDate = null;
             answers = null;
         }
-        f.uploads().removeListener(onChange);
-        f.saving().removeExploringListener(onChange);
-        sources.waking().removeWakingListener(onChange);
-        f.protection().removeListener(onChange);
-        OlderChats older = f.older();
-        if (older != null) older.removeLoadingListener(onChange);
+        f.leave().forEach(Runnable::run);
+    }
+
+    /** {@code f}'s piece hears these through a {@link Weakly} of its own, taken back from it on unfollowing. */
+    private void hear(Followed f, java.util.function.Consumer<Runnable> add, java.util.function.Consumer<Runnable> remove) {
+        Weakly w = new Weakly(this, remove);
+        add.accept(w);
+        f.leave().add(() -> remove.accept(w));
     }
 
     private static boolean running(@Nullable Loading l) {

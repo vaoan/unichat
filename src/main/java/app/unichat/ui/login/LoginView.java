@@ -3,6 +3,7 @@ package app.unichat.ui.login;
 import app.unichat.ui.Icons;
 import app.unichat.ui.Nodes;
 import app.unichat.api.Welcome;
+import app.unichat.support.Errors;
 import app.unichat.support.I18n;
 import javafx.application.Platform;
 import javafx.geometry.Pos;
@@ -51,18 +52,14 @@ public final class LoginView extends StackPane {
         login.setDefaultButton(true);
         login.setMaxWidth(Double.MAX_VALUE);
         login.setOnAction(e -> {
-            if (server.getText().isBlank() || user.getText().isBlank() || pass.getText().isEmpty()) {
-                showError(error, I18n.t("login.fillAll"));
-                return;
-            }
             login.setDisable(true);
             spin.setVisible(true);
             Nodes.show(error, false);
-            var _ = welcome.login(server.getText().trim(), user.getText().trim(), pass.getText())
+            var _ = welcome.login(server.getText(), user.getText(), pass.getText())
                     .whenComplete((started, err) -> Platform.runLater(() -> {
                         login.setDisable(false);
                         spin.setVisible(false);
-                        if (err != null) showError(error, LoginTexts.rootMessage(err));
+                        if (err != null) showError(error, Errors.shown(err));
                     }));
         });
 
@@ -82,7 +79,7 @@ public final class LoginView extends StackPane {
         }
 
         Button demo = demoButton(welcome, error);
-        Hyperlink help = helpLink(openLink);
+        Hyperlink help = helpLink(welcome, openLink);
 
         StackPane loginRow = new StackPane(login, spin);
         setAlignment(spin, Pos.CENTER_RIGHT);
@@ -105,7 +102,7 @@ public final class LoginView extends StackPane {
                     useLocal.setDisable(false);
                     login.setDisable(false);
                     localStatus.setText("");
-                    showError(error, LoginTexts.rootMessage(err));
+                    showError(error, Errors.shown(err));
                 }));
     }
 
@@ -115,16 +112,16 @@ public final class LoginView extends StackPane {
         demo.setMaxWidth(Double.MAX_VALUE);
         demo.setOnAction(e -> {
             var _ = welcome.demo().whenComplete((started, err) -> {
-                if (err != null) Platform.runLater(() -> showError(error, LoginTexts.rootMessage(err)));
+                if (err != null) Platform.runLater(() -> showError(error, Errors.shown(err)));
             });
         });
         return demo;
     }
 
-    private static Hyperlink helpLink(Consumer<String> openLink) {
+    private static Hyperlink helpLink(Welcome welcome, Consumer<String> openLink) {
         Hyperlink help = new Hyperlink(I18n.t("login.noServerHelp"));
         help.getStyleClass().add("login-help");
-        help.setOnAction(e -> openLink.accept("https://github.com/vaoan/unichat/blob/main/docs/BRIDGES.md"));
+        help.setOnAction(e -> openLink.accept(welcome.helpAddress()));
         return help;
     }
 

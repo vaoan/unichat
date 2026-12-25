@@ -27,6 +27,17 @@ public final class BridgeCookies {
     private BridgeCookies() {}
 
     /**
+     * What a cookie network's bot needs, as a bridge's cookie step would ask it: its sign-in page, and each required
+     * cookie on the network's first domain. For Chrome, on the networks signed in through the bot.
+     */
+    public static BridgeSignIn.CookieParams paramsFor(Network n, CookieSpec spec) {
+        String domain = spec.domains().stream().sorted().findFirst().orElse("");
+        java.util.List<BridgeSignIn.CookieField> fields = spec.required().stream().sorted()
+                .map(name -> new BridgeSignIn.CookieField(name, true, java.util.List.of(new BridgeSignIn.Source("cookie", name, domain)))).toList();
+        return new BridgeSignIn.CookieParams(LoginUrls.startUrl(n), null, fields, null, null);
+    }
+
+    /**
      * True when every required field can come from a cookie. Other sources (request headers, local storage,
      * request bodies) need a browser-level capture Unichat doesn't have; those logins use the bot chat instead.
      */
@@ -190,6 +201,35 @@ public final class BridgeCookies {
             if (v != null && !v.isBlank()) out.put(f.id(), v);
         }
         return out;
+    }
+
+    /** The longest value a bridge's field is sent: a session's cookie or a header is far shorter. */
+    public static final int MOST_VALUE_CHARS = 4096;
+
+    /**
+     * Of {@code given}, only what {@code p} asks for: its fields' ids, each value no longer than {@link #MOST_VALUE_CHARS}
+     * and in its field's shape (a pattern Java can't read is left to the bridge), whatever gave them (a site, a browser,
+     * a file).
+     */
+    public static Map<String, String> checked(BridgeSignIn.CookieParams p, Map<String, String> given) {
+        Map<String, String> out = new HashMap<>();
+        for (BridgeSignIn.CookieField f : p.fields()) {
+            String v = given.get(f.id());
+            if (v != null && !v.isEmpty() && v.length() <= MOST_VALUE_CHARS
+                    && shape(f).map(s -> s.matcher(v).find()).orElse(true)) out.put(f.id(), v); // no shape: the bridge checks it
+        }
+        return out;
+    }
+
+    /** {@code f}'s shape, the pattern its value must have; empty if it has none or one Java can't read. */
+    public static java.util.Optional<Pattern> shape(BridgeSignIn.CookieField f) {
+        String pattern = f.pattern();
+        if (pattern == null) return java.util.Optional.empty();
+        try {
+            return java.util.Optional.of(Pattern.compile(pattern));
+        } catch (java.util.regex.PatternSyntaxException unreadable) {
+            return java.util.Optional.empty();
+        }
     }
 
     private static BridgeSignIn.@Nullable Source cookieSource(BridgeSignIn.CookieField f) {

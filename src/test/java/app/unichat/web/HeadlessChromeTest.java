@@ -18,6 +18,7 @@ import org.junit.jupiter.api.io.TempDir;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertInstanceOf;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
@@ -162,7 +163,7 @@ class HeadlessChromeTest {
                 ended.complete(e);
             }
         });
-        assertTrue(ended.get() instanceof InterruptedException, "the wait ends with the interrupt: " + ended.get());
+        assertInstanceOf(InterruptedException.class, ended.get(), "the wait ends with the interrupt");
         silent.waitFor();
         assertFalse(silent.isAlive(), "and the process with it");
     }

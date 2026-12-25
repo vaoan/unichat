@@ -3,6 +3,7 @@ package app.unichat.service.pages;
 import app.unichat.api.CloudSync;
 import app.unichat.api.SettingsPages.Option;
 import app.unichat.api.SettingsPages.Tone;
+import app.unichat.api.SignIns;
 import app.unichat.api.WindowState.Sheet;
 import app.unichat.model.Account;
 import app.unichat.model.AccountStatus;
@@ -27,7 +28,6 @@ import java.util.concurrent.ConcurrentHashMap;
  * "addAccount")}), which is the window's until the core's sign-in arrives.
  */
 final class AccountsPage implements PageMaker {
-    static final String ADD = "addAccount";
     /** Telegram's accounts going through their chats again: one at a time, in every window. */
     private final Set<String> syncing = ConcurrentHashMap.newKeySet();
     private final SharedSignInsGroup signIns = new SharedSignInsGroup();
@@ -101,7 +101,7 @@ final class AccountsPage implements PageMaker {
 
     /** Signing in to {@code network} (any, when null): the window shows its sign-in. */
     private static CompletableFuture<String> adding(Context c, @Nullable Network network) {
-        c.place().showSheet(new Sheet(Sheet.Kind.SETTINGS, network, ADD));
+        c.place().showSheet(new Sheet(Sheet.Kind.SETTINGS, network, SignIns.PAGE));
         return CompletableFuture.completedFuture("");
     }
 

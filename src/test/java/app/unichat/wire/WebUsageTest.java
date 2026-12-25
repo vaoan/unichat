@@ -31,7 +31,7 @@ class WebUsageTest {
     private static final Path WEB = Path.of("src/main/resources/app/unichat/wire/web");
     static final Path USES_WEB = Path.of("docs/protocol/uses-web.txt");
     static final Path USES_JAVA = Path.of("docs/protocol/uses-java.txt");
-    private static final Pattern IMPORTS = Pattern.compile("import\\s*\\{([^}]*)}\\s*from\\s*'(?:\\.\\./|\\./)contract\\.js'");
+    private static final Pattern IMPORTS = Pattern.compile("import\\s*\\{([^}]*)}\\s*from\\s*'(?:\\./|(?:\\.\\./)+)contract\\.js'"); // from any folder's depth
     private static final Pattern ROLE_METHOD = Pattern.compile("\\b([a-z][A-Za-z]*)_([a-z][A-Za-z]*)\\b");
     private static final JsonNode CONTRACT = contract();
 
@@ -85,11 +85,14 @@ class WebUsageTest {
         java.util.Set<String> uses = new TreeSet<>();
         List<String> missing = new ArrayList<>();
         for (var c : ui) {
-            // A method reference (bars::fixAlert) uses the role as a call does.
-            List<com.tngtech.archunit.core.domain.AccessTarget.CodeUnitAccessTarget> targets = new ArrayList<>();
+            // Called, or handed on as a method reference (signIns::back): both are the window using the method.
+            List<com.tngtech.archunit.core.domain.AccessTarget.MethodCallTarget> targets = new ArrayList<>();
             for (JavaMethodCall call : c.getMethodCallsFromSelf()) targets.add(call.getTarget());
-            for (var ref : c.getMethodReferencesFromSelf()) targets.add(ref.getTarget());
-            for (var call : targets) {
+            List<com.tngtech.archunit.core.domain.AccessTarget.MethodReferenceTarget> refs = new ArrayList<>();
+            for (var ref : c.getMethodReferencesFromSelf()) refs.add(ref.getTarget());
+            List<com.tngtech.archunit.core.domain.AccessTarget.CodeUnitAccessTarget> all = new ArrayList<>(targets);
+            all.addAll(refs);
+            for (var call : all) {
                 String owner = call.getOwner().getName();
                 for (Map.Entry<Class<?>, String> r : roles.entrySet()) {
                     if (!r.getKey().getName().equals(owner)) continue;

@@ -24,6 +24,22 @@ import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 class BridgeCookiesTest {
+    @Test
+    void aCookieNetworksParamsAskForItsRequiredCookies() {
+        CookieSpec spec = CookieSpec.forNetwork(Network.INSTAGRAM);
+        BridgeSignIn.CookieParams p = BridgeCookies.paramsFor(Network.INSTAGRAM, spec);
+        assertEquals(app.unichat.api.LoginUrls.startUrl(Network.INSTAGRAM), p.url());
+        assertNull(p.userAgent());
+        assertNull(p.extractJs());
+        String domain = spec.domains().stream().sorted().findFirst().orElseThrow();
+        assertEquals(spec.required(), Set.copyOf(p.fields().stream().map(BridgeSignIn.CookieField::id).toList()));
+        for (BridgeSignIn.CookieField f : p.fields()) {
+            assertTrue(f.required());
+            assertEquals(List.of(new BridgeSignIn.Source("cookie", f.id(), domain)), f.sources());
+        }
+        assertTrue(BridgeCookies.canCollect(p), "each comes from a cookie");
+    }
+
     private static BridgeSignIn.CookieField cookie(String id, String name, @Nullable String domain, boolean required) {
         return new BridgeSignIn.CookieField(id, required, List.of(new BridgeSignIn.Source("cookie", name, domain)));
     }

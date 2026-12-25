@@ -31,6 +31,8 @@ public interface Welcome {
 
         @Override public void quit() { /* nothing to end */ }
 
+        @Override public String helpAddress() { return ""; }
+
         private CompletableFuture<Started> none() { return CompletableFuture.failedFuture(new IllegalStateException("No core")); }
     };
 
@@ -59,4 +61,7 @@ public interface Welcome {
      * window; this is the one way a window ends the core.
      */
     void quit();
+
+    /** The page that helps someone with no server of their own, which the first screen links to. */
+    String helpAddress();
 }

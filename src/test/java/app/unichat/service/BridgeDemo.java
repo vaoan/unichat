@@ -1,6 +1,5 @@
 package app.unichat.service;
 
-import app.unichat.login.BridgeLogin;
 import app.unichat.model.Network;
 import app.unichat.support.SharedSession;
 import org.jspecify.annotations.Nullable;
@@ -22,13 +21,21 @@ public class BridgeDemo extends MockChatService implements BridgeAccess {
     public final List<String> cancelled = new CopyOnWriteArrayList<>();
     public volatile List<SignInOutcome> outcomes = List.of();
     public volatile List<SignInOutcome> answer = List.of();
+    /** The bridge's own sign-in every network has here; none (the bot chat) unless a test gives one. */
+    public volatile app.unichat.api.@Nullable BridgeSignIn signIn;
 
-    @Override public @Nullable BridgeLogin bridgeLogin(Network n) { return null; }
+    @Override public app.unichat.api.@Nullable BridgeSignIn bridgeLogin(Network n) { return signIn; }
     @Override public void prepareBridge(Network n) throws Exception {
         // nothing to prepare in the demo
     }
+    /** Each network whose login was told finished. */
+    private final List<Network> finished = new CopyOnWriteArrayList<>();
+
+    /** Each network whose login was told finished, in order. */
+    public List<Network> finished() { return List.copyOf(finished); }
+
     @Override public void loginFinished(Network n) {
-        // nothing to read again in the demo
+        finished.add(n);
     }
     @Override public CompletableFuture<List<DiscordGuild>> discordGuilds() { return CompletableFuture.completedFuture(List.of()); }
     @Override public CompletableFuture<Void> setDiscordGuildBridged(String guildId, boolean bridged) { return CompletableFuture.completedFuture(null); }

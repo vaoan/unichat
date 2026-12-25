@@ -7,6 +7,7 @@ import app.unichat.api.Computer;
 import app.unichat.api.Core;
 import app.unichat.api.SettingsPages.Item;
 import app.unichat.api.SettingsPages.Tone;
+import app.unichat.api.SignIns;
 import app.unichat.api.WindowState.Sheet;
 import app.unichat.cloud.CloudAccount;
 import app.unichat.cloud.CloudAccountsRole;
@@ -136,7 +137,7 @@ class RecoverPageTest {
         assertFalse(draw().has("signIn.0.again"), "nothing signed in by itself yet");
         svc.outcomes = List.of(new SignInOutcome(Network.X, "99", SignInOutcome.State.FAILED, null));
         var _ = draw().press("signIn.0.again", "").get();
-        assertEquals(new Sheet(Sheet.Kind.SETTINGS, Network.X, AccountsPage.ADD), c.place().place().sheet(), "that network's login");
+        assertEquals(new Sheet(Sheet.Kind.SETTINGS, Network.X, SignIns.PAGE), c.place().place().sheet(), "that network's login");
     }
 
     @Test
@@ -242,7 +243,7 @@ class RecoverPageTest {
         waitFor(I18n.t("missingHere.title"));
         assertEquals(I18n.t("missingHere.linkHereA11y", "WhatsApp", "Personal"), draw().item("missing.0.link").a11y());
         var _ = draw().press("missing.0.link", "").get();
-        assertEquals(new Sheet(Sheet.Kind.SETTINGS, Network.WHATSAPP, AccountsPage.ADD), c.place().place().sheet(), "that network's login, as by hand");
+        assertEquals(new Sheet(Sheet.Kind.SETTINGS, Network.WHATSAPP, SignIns.PAGE), c.place().place().sheet(), "that network's login, as by hand");
     }
 
     @Test

@@ -120,6 +120,7 @@ public final class MainView extends StackPane {
             scheduleChats();
             Platform.runLater(() -> stickers.rebuildOnce(svc.accounts())); // Ajustes → Cuentas is the core's: it redraws itself
         }
+        @Override public void stickerPackChanged(String url) { stickers.packChanged(url); }
         // A message's notice, a reminder and the unread count are the core's (service/Notices): they go on with no window.
     };
 
@@ -137,6 +138,8 @@ public final class MainView extends StackPane {
     public MainView(ChatService given, Stage stage, app.unichat.api.WindowRoles roles, Runnable onLogout, Consumer<String> openLink) {
         this.svc = app.unichat.service.WindowSide.of(given); // the core, as this window speaks to it
         this.roles = roles;
+        // Said as the window is made, before any sign-in starts (an alert's fix too): a run offers the site as it starts.
+        roles.signIns().canEmbedSites(true); // this window signs in to a site inside itself (login/SignInEmbeds)
         this.place = new KeptPlace(roles.place());
         this.stage = stage;
         this.audio = new AudioPlayback(this.svc, this::toast);
@@ -245,7 +248,12 @@ public final class MainView extends StackPane {
 
     private final FxCoalescer catchingUp = new FxCoalescer(this::catchUp);
 
+    /** Whether {@link #dispose} ran: a second one lets nothing go twice (tests' cleanup lets every view go after them). */
+    private boolean disposed;
+
     public void dispose() {
+        if (disposed) return;
+        disposed = true;
         unfollowLook.run();
         stage.showingProperty().removeListener(onShowing);
         thread.dispose();
@@ -647,7 +655,7 @@ public final class MainView extends StackPane {
     }
 
     public void showSettings() {
-        SettingsWindow.show(stage, svc, roles, this::openChatId, this::toast);
+        SettingsWindow.show(stage, roles, this::openChatId);
     }
 
     /** The stickers of the one emoji typed, above the message box. */

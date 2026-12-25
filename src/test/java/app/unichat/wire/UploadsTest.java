@@ -91,6 +91,17 @@ class UploadsTest {
     }
 
     @Test
+    void anUploadIsTheOwnersAlone() throws IOException, InterruptedException {
+        org.junit.jupiter.api.Assumptions.assumeTrue(folder.getFileSystem().supportedFileAttributeViews().contains("posix"), "modes are POSIX's");
+        String id = JSON.readTree(upload("w1", "cookies.txt", "x".getBytes(StandardCharsets.UTF_8)).body()).path("value").asText();
+        assertTrue(sendFile("w1", id).path("ok").asBoolean());
+        Path file = sent();
+        for (Path dir : List.of(app.unichat.Present.of(file.getParent()), folder)) {
+            assertEquals("rwx------", java.nio.file.attribute.PosixFilePermissions.toString(Files.getPosixFilePermissions(dir)), dir.toString());
+        }
+    }
+
+    @Test
     void anUploadsNameCanNeverLeaveItsFolder() throws IOException, InterruptedException {
         for (String name : List.of("../../x", "a/b", "con.txt", "CON.txt", "Lpt1", "\u0007bell", "n".repeat(300) + ".jpg", "", "..", "a\\..\\b")) {
             String id = JSON.readTree(upload("w1", name, new byte[] {1}).body()).path("value").asText();

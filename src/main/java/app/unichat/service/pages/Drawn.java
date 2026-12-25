@@ -53,8 +53,8 @@ public record Drawn(Page page, Map<String, Consumer<String>> setters,
     }
 
     /** An item not on the page, or off. */
-    static IllegalStateException gone() { return new IllegalStateException(I18n.t("settings.gone")); }
+    public static IllegalStateException gone() { return new IllegalStateException(I18n.t("settings.gone")); }
 
     /** A value or a press the item doesn't take. */
-    static IllegalArgumentException refused() { return new IllegalArgumentException(I18n.t("settings.refused")); }
+    public static IllegalArgumentException refused() { return new IllegalArgumentException(I18n.t("settings.refused")); }
 }

@@ -1,6 +1,7 @@
 package app.unichat.service.pages;
 
 import app.unichat.api.SettingsPages.Tone;
+import app.unichat.api.SignIns;
 import app.unichat.api.WindowState.Sheet;
 import app.unichat.service.BridgeAccess;
 import app.unichat.service.SignInOutcome;
@@ -48,7 +49,7 @@ final class SharedSignInsGroup {
                 o.state() == SignInOutcome.State.FAILED ? Tone.WARNING : Tone.PLAIN).a11y(SignInTexts.said(o));
         if (o.state() == SignInOutcome.State.FAILED) {
             f.button(id + ".again", I18n.t("sharedSignIn.again"), Tone.PLAIN, () -> {
-                c.place().showSheet(new Sheet(Sheet.Kind.SETTINGS, o.network(), AccountsPage.ADD));
+                c.place().showSheet(new Sheet(Sheet.Kind.SETTINGS, o.network(), SignIns.PAGE));
                 return CompletableFuture.completedFuture("");
             }).a11y(I18n.t("sharedSignIn.againA11y", network));
         } else if (o.state() == SignInOutcome.State.NEEDS_PIN) {

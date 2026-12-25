@@ -5,12 +5,12 @@ import htm from './vendor/htm.module.js';
 import { signIn, events, listener, latest } from './client.js';
 import {
   texts_text, texts_language, welcome_signedIn, welcome_onSignedIn, welcome_onSignedOut, welcome_localAvailable,
-  welcome_login, welcome_useLocal, welcome_demo, window_views, window_place, window_onPlace, window_show, window_open,
+  welcome_login, welcome_useLocal, welcome_demo, welcome_helpAddress, window_views, window_place, window_onPlace, window_show, window_open,
   window_draft, window_setDraft, window_focus, window_canNotify, window_onNotice, window_onTitle, chat_chats, chat_messages,
   chat_addListener, chat_sendText, session_logout, bars_banner, bars_alerts, bars_update, bars_dismissUpdate, bars_fixAlert,
   bars_tasks, bars_actOnTask, bars_onChanged, bars_onToast, chatList_view, chatList_choose, chatList_open, chatList_openChat, chatList_onChanged,
-  window_search, window_openSpace, window_closeSheet, chatList_menu, chatList_act,
-  settings_nav, settings_page, settings_onChanged, settings_show, look_look, look_onChanged,
+  window_search, window_openSpace, window_closeSheet, chatList_menu, chatList_act, chatList_HEADER,
+  settings_nav, settings_page, settings_onChanged, settings_show, look_look, look_onChanged, signIns_PAGE,
 } from './contract.js';
 import { apply as applyLook } from './look.js';
 import { SignIn } from './views/signin.js';
@@ -22,6 +22,7 @@ import { Bars, Toast } from './views/bars.js';
 import { Tasks } from './views/tasks.js';
 import { Sheet, Ask } from './views/sheet.js';
 import { Menu } from './views/menu.js';
+import { SignInSheet } from './views/signin-sheet.js';
 import { SettingsFrame } from './views/settings-frame.js';
 
 export const html = htm.bind(h);
@@ -32,8 +33,9 @@ export function cls(...names) { return names.filter(Boolean).join(' '); }
 const KEYS = ['web.title', 'web.views', 'web.chats', 'web.messages', 'web.write', 'web.send', 'web.pick', 'web.me',
   'web.lost', 'main.cmd.logout', 'login.welcome', 'login.subtitle', 'login.server.prompt', 'login.user.prompt',
   'login.password.prompt', 'login.signIn', 'login.useLocal', 'login.localInfo', 'login.orOwnServer', 'login.or',
-  'login.tryDemo', 'web.allowNotices', 'chatList.newChat', 'chatList.searchLabel', 'search.clear', 'chatList.filters',
-  'chatList.accounts', 'chatList.favoritesMore', 'recover.button', 'common.close', 'settings.title', 'web.rowMenu',
+  'login.tryDemo', 'login.noServerHelp', 'web.allowNotices', 'chatList.newChat', 'chatList.searchLabel', 'search.clear',
+  'chatList.filters', 'chatList.accounts', 'chatList.favoritesMore', 'recover.button', 'common.close', 'login.pane.moreOptions',
+  'settings.title', 'web.rowMenu',
   'settings.close', 'settings.vault.code.copied'];
 
 const NO_BARS = {banner: null, alerts: [], update: null, tasks: []};
@@ -147,7 +149,7 @@ export class App extends Component {
     // a menu that failed leaves the list drawn, with its reason said.
     let actions = list.header ? list.header.actions : [];
     if (!list.header) {
-      try { actions = await chatList_menu('header'); } catch (e) { this.setState({error: e.message}); }
+      try { actions = await chatList_menu(chatList_HEADER); } catch (e) { this.setState({error: e.message}); }
     }
     if (asked === this.listAsked) this.setState({list, actions});
   }
@@ -194,9 +196,9 @@ export class App extends Component {
   }
 
   async leave() {
-    const local = await welcome_localAvailable();
-    this.setState({stage: 'signin', local, busy: false, progress: '', place: null, chats: [], list: null, actions: [], menu: null, asking: null,
-      search: '', messages: [], draft: '', bars: NO_BARS});
+    const [local, help] = await Promise.all([welcome_localAvailable(), welcome_helpAddress()]);
+    this.setState({stage: 'signin', local, help, busy: false, progress: '', place: null, chats: [], list: null, actions: [], menu: null,
+      asking: null, search: '', messages: [], draft: '', bars: NO_BARS});
   }
 
   async moved(place) {
@@ -229,7 +231,8 @@ export class App extends Component {
   });
 
   // Settings, while the place is the settings sheet: the core's pages and the one shown, asked again as it changes.
-  inSettings() { return this.state.place?.sheet?.kind === 'SETTINGS'; }
+  // The settings' frame, but not on a sign-in: that page is the sign-in sheet's.
+  inSettings() { return this.state.place?.sheet?.kind === 'SETTINGS' && !signingIn(this.state.place); }
 
   refreshSettings = latest(async () => {
     try {
@@ -275,7 +278,7 @@ export class App extends Component {
     if (s.stage === 'starting') return html`<p role="status" class="status">${s.error}</p>`;
     const lost = s.lost && html`<p role="alert" class="status">${t['web.lost']}</p>`;
     if (s.stage === 'signin') {
-      return html`${lost}<${SignIn} t=${t} local=${s.local} progress=${s.progress} error=${s.error} busy=${s.busy}
+      return html`${lost}<${SignIn} t=${t} local=${s.local} help=${s.help} progress=${s.progress} error=${s.error} busy=${s.busy}
         onLogin=${(server, user, password) => this.ask(() => welcome_login(server, user, password))}
         onLocal=${() => this.ask(() => welcome_useLocal(listener(progress => this.setState({progress}))))}
         onDemo=${() => this.ask(() => welcome_demo())}/>`;
@@ -290,7 +293,7 @@ export class App extends Component {
         <${Bars} bars=${s.bars} onDismiss=${() => this.ask(() => bars_dismissUpdate())} onFix=${n => this.ask(() => bars_fixAlert(n))}/>
         <${Chats} t=${t} list=${s.list} actions=${s.actions} search=${s.search} onSearch=${text => this.search(text)}
           onChoose=${id => this.ask(() => chatList_choose(id))} onOpen=${row => this.open(row)}
-          onMenu=${(id, opener, x, y) => this.openMenu(id, opener, x, y)} onAction=${(a, opener) => this.choose('header', a, opener)}/>
+          onMenu=${(id, opener, x, y) => this.openMenu(id, opener, x, y)} onAction=${(a, opener) => this.choose(chatList_HEADER, a, opener)}/>
       </div>
       <main class="chat">
         <${Tasks} tasks=${s.bars.tasks} onAct=${(task, action) => this.ask(() => bars_actOnTask(task, action))}
@@ -302,6 +305,7 @@ export class App extends Component {
           onSend=${text => this.send(chat.id, text)}/>`}
         ${s.error && html`<p id="error" role="alert" class="status">${s.error}</p>`}
       </main>
+      ${signingIn(s.place) && html`<${SignInSheet} t=${t} ask=${work => this.ask(work)}/>`}
     </div>
     <${Sheet} t=${t} sheet=${s.place?.sheet} onClose=${() => this.ask(() => window_closeSheet())}/>
     ${this.inSettings() && s.settings && html`<${SettingsFrame} t=${t} settings=${s.settings} onDone=${() => this.refreshSettings()}/>`}
@@ -310,6 +314,11 @@ export class App extends Component {
     ${s.asking && html`<${Ask} ask=${s.asking} onClose=${() => this.setState({asking: null})}
       onLate=${error => this.setState({error})} onAnswer=${text => chatList_act(s.asking.rowId, s.asking.item.id, text)}/>`}`;
   }
+}
+
+// Whether the place's sheet is a sign-in (the settings' page the core names signIns_PAGE): the core runs it while it is.
+function signingIn(place) {
+  return place?.sheet?.kind === 'SETTINGS' && place.sheet.page === signIns_PAGE;
 }
 
 render(h(App, null), document.body);

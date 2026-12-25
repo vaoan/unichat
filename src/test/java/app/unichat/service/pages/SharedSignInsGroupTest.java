@@ -5,6 +5,7 @@ import app.unichat.api.MemoryPreferences;
 import app.unichat.api.Preferences;
 import app.unichat.api.SettingsPages.Kind;
 import app.unichat.api.SettingsPages.Tone;
+import app.unichat.api.SignIns;
 import app.unichat.api.WindowState.Sheet;
 import app.unichat.model.Network;
 import app.unichat.service.AccountsDemo;
@@ -71,7 +72,7 @@ class SharedSignInsGroupTest {
         assertEquals(0, d.page().groups().indexOf(d.page().groups().stream()
                 .filter(g -> g.items().stream().anyMatch(i -> i.id().equals("signIn.0"))).findFirst().orElseThrow()), "above the accounts");
         var _ = d.press("signIn.1.again", "").get();
-        assertEquals(new Sheet(Sheet.Kind.SETTINGS, Network.X, AccountsPage.ADD), c.place().place().sheet(), "that network's sign-in");
+        assertEquals(new Sheet(Sheet.Kind.SETTINGS, Network.X, SignIns.PAGE), c.place().place().sheet(), "that network's sign-in");
     }
 
     @Test

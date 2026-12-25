@@ -5,6 +5,7 @@ import app.unichat.api.Bars;
 import app.unichat.api.ChatList;
 import app.unichat.api.CloudSync;
 import app.unichat.api.Core;
+import app.unichat.api.SignIns;
 import app.unichat.api.SettingsPages;
 import app.unichat.api.WindowRoles;
 import app.unichat.api.WindowState.Place;
@@ -22,6 +23,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.Set;
 import java.util.WeakHashMap;
+import java.util.concurrent.Executor;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.function.BiConsumer;
 import java.util.function.Consumer;
@@ -47,6 +49,8 @@ public final class WindowViews {
     private final SpaceOffers offers;
     private final ChatOpening opening;
     private final SpaceJoins joins;
+    private final Executor work;
+    private final SignInWindows signIns;
     private final SettingsChanges settingsChanges;
     /** The look's changes, told apart from the settings' (each window has one listener of each). */
     private final SettingsChanges lookChanges;
@@ -63,7 +67,8 @@ public final class WindowViews {
     /** What hears the shared places for these views, holding them weakly: the places outlive every session. */
     private final Heard heard;
 
-    private WindowViews(ChatService svc, WindowStates states, Later later, Clock clock, Storage disk, Supplier<AppUpdates> updates) {
+    private WindowViews(ChatService svc, WindowStates states, Later later, Clock clock, Storage disk, Supplier<AppUpdates> updates,
+                        Executor work) {
         this.svc = svc;
         this.states = states;
         this.later = later;
@@ -82,6 +87,8 @@ public final class WindowViews {
         this.onCloud = settingsChanges::tell;
         this.lookChanges = new SettingsChanges(later);
         this.heard = new Heard(this, states);
+        this.work = work;
+        this.signIns = new SignInWindows(this);
     }
 
     /**
@@ -101,14 +108,14 @@ public final class WindowViews {
         public void accept(String window, Place place) {
             WindowViews v = views.get();
             if (v == null) unhear();
-            else v.placed(window);
+            else v.moved(window, place);
         }
 
         @Override
         public void accept(String window) {
             WindowViews v = views.get();
             if (v == null) unhear();
-            else v.leftSettings(window);
+            else v.gone(window);
         }
 
         void hear() {
@@ -144,11 +151,21 @@ public final class WindowViews {
         return start(svc, states, later, clock, Storage.SHARED, Core::updates);
     }
 
+    /** The same, the core's blocking work (a sign-in's calls to a bridge, Chrome) run on {@code work} (tests: at once). */
+    public static WindowViews start(ChatService svc, WindowStates states, Later later, Clock clock, Executor work) {
+        return start(svc, states, later, clock, Storage.SHARED, Core::updates, work);
+    }
+
     /** The same, the banner reading {@code disk} and the update line {@code updates} (tests). */
-    static synchronized WindowViews start(ChatService svc, WindowStates states, Later later, Clock clock, Storage disk,
-                                          Supplier<AppUpdates> updates) {
+    static WindowViews start(ChatService svc, WindowStates states, Later later, Clock clock, Storage disk,
+                             Supplier<AppUpdates> updates) {
+        return start(svc, states, later, clock, disk, updates, r -> Thread.ofVirtual().name("core-work").start(r));
+    }
+
+    private static synchronized WindowViews start(ChatService svc, WindowStates states, Later later, Clock clock, Storage disk,
+                                                  Supplier<AppUpdates> updates, Executor work) {
         forget(svc);
-        WindowViews views = new WindowViews(svc, states, later, clock, disk, updates);
+        WindowViews views = new WindowViews(svc, states, later, clock, disk, updates, work);
         BY_SERVICE.put(svc, new WeakReference<>(views));
         svc.onSaveFailure(views::saveFailed); // the session holds these views (not only their toasts) while it lives
         views.heard.hear();
@@ -178,6 +195,7 @@ public final class WindowViews {
         views.lookChanges.stop();
         views.steps.values().forEach(Steps::clear);
         views.useSession(null);
+        views.signIns.stop();
     }
 
     /**
@@ -196,6 +214,12 @@ public final class WindowViews {
         if (shows) onCloudPages.add(window);
         else onCloudPages.remove(window);
         followCloud();
+    }
+
+    /** {@code window} moved to {@code place}: its settings page and its sign-in follow. */
+    private void moved(String window, Place place) {
+        placed(window);
+        signIns.placed(window, place);
     }
 
     /**
@@ -228,6 +252,12 @@ public final class WindowViews {
     private void hearsCloud(String window, Sheet sheet) {
         showsCloud(window, sheet.kind() == Sheet.Kind.SETTINGS && settingsChanges.listens(window)
                 && book.page(sheet.page()).followsCloud());
+    }
+
+    /** {@code window} went: its settings are left, and its sign-in kept only for a while ({@link SignInWindows#gone}). */
+    private void gone(String window) {
+        leftSettings(window);
+        signIns.gone(window);
     }
 
     /** {@code window} left Settings, or went: what its page waited for stops, and its steps end and are wiped. */
@@ -265,15 +295,24 @@ public final class WindowViews {
         return s == null ? null : s.cloud();
     }
 
-    /** {@code window}'s roles: its place, its bars, its chat list, its settings and its look. */
+    /** {@code window}'s roles: its place, its bars, its chat list, its settings, its look and its sign-in. */
     public WindowRoles roles(String window) {
-        return new WindowRoles(states.of(window), bars(window), list(window), settings(window), look(window));
+        return new WindowRoles(states.of(window), bars(window), list(window), settings(window), look(window),
+                signIns(window));
     }
 
     /** {@code window}'s chat list. */
     public ChatList list(String window) {
         return new ChatLists(this, window);
     }
+
+    /** {@code window}'s sign-in: it runs while the window's sheet is the settings' {@code addAccount} page. */
+    public SignIns signIns(String window) {
+        return signIns.of(window);
+    }
+
+    /** Where the core's blocking work runs. */
+    Executor work() { return work; }
 
     /** {@code window}'s bars. */
     public Bars bars(String window) {

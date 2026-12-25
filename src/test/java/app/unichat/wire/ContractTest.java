@@ -160,4 +160,26 @@ class ContractTest {
         String out = new String(p.getInputStream().readAllBytes(), StandardCharsets.UTF_8);
         assertEquals(0, p.waitFor(), out);
     }
+
+    /** A role's text constants reach the web as the contract's, and no page keeps a copy of one. */
+    @Test
+    void theWebNamesTheCoresTextsByTheirConstants() throws Exception {
+        JsonNode constants = new ObjectMapper().readTree(Files.readString(Path.of(Contract.FILE))).path("constants");
+        assertEquals(app.unichat.api.SignIns.PAGE, constants.path("signIns_PAGE").asText());
+        assertEquals(app.unichat.api.SettingsPages.HELD, constants.path("settings_HELD").asText());
+        String script = Files.readString(Path.of(Contract.SCRIPT));
+        assertTrue(script.contains("export const signIns_PAGE = \"addAccount\";"), "exported for the page");
+        Path web = app.unichat.Present.of(Path.of(Contract.SCRIPT).getParent());
+        try (var files = Files.walk(web)) {
+            for (Path f : files.filter(p -> p.toString().endsWith(".js") && !p.startsWith(web.resolve("vendor"))
+                    && !p.equals(Path.of(Contract.SCRIPT))).toList()) {
+                String js = Files.readString(f);
+                for (Map.Entry<String, JsonNode> c : constants.properties()) {
+                    String v = c.getValue().asText();
+                    assertFalse(js.contains("'" + v + "'") || js.contains("\"" + v + "\""),
+                            f + " copies " + c.getKey() + "'s text: import it from contract.js");
+                }
+            }
+        }
+    }
 }

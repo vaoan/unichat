@@ -31,7 +31,7 @@ class CookieLoginTest {
     @Test
     void sampleCookiesTxtIsOk() throws Exception {
         Path f = Path.of(getClass().getResource("/app/unichat/login/sample-cookies.txt").toURI());
-        CookieTxtResult r = CookieLogin.fromCookieTxt(f, Network.INSTAGRAM);
+        CookieTxtResult r = CookieLogin.fromCookieTxt(f, app.unichat.api.CookieSpec.forNetwork(Network.INSTAGRAM));
         assertEquals(CookieTxtResult.Kind.OK, r.kind());
         assertTrue(Present.of(r.cookies()).complete());
     }
@@ -41,7 +41,7 @@ class CookieLoginTest {
         Path f = Files.createTempFile("cookies", ".txt");
         try {
             Files.writeString(f, ".instagram.com\tTRUE\t/\tTRUE\t0\tcsrftoken\tT\n");
-            CookieTxtResult r = CookieLogin.fromCookieTxt(f, Network.INSTAGRAM);
+            CookieTxtResult r = CookieLogin.fromCookieTxt(f, app.unichat.api.CookieSpec.forNetwork(Network.INSTAGRAM));
             assertEquals(CookieTxtResult.Kind.MISSING, r.kind());
             assertEquals(List.of("sessionid"), r.missing());
         } finally {
@@ -51,7 +51,7 @@ class CookieLoginTest {
 
     @Test
     void unreadableFileIsError() {
-        CookieTxtResult r = CookieLogin.fromCookieTxt(Path.of("no-such-file.txt"), Network.INSTAGRAM);
+        CookieTxtResult r = CookieLogin.fromCookieTxt(Path.of("no-such-file.txt"), app.unichat.api.CookieSpec.forNetwork(Network.INSTAGRAM));
         assertEquals(CookieTxtResult.Kind.ERROR, r.kind());
         assertFalse(Present.of(r.message()).isBlank());
     }
@@ -62,7 +62,7 @@ class CookieLoginTest {
         String prev = System.getProperty("unichat.browserRoots");
         System.setProperty("unichat.browserRoots", empty.toString());
         try {
-            List<BrowserSession> r = CookieLogin.findBrowserSessions(Network.INSTAGRAM).get();
+            List<BrowserSession> r = CookieLogin.findBrowserSessions(app.unichat.api.CookieSpec.forNetwork(Network.INSTAGRAM)).get();
             assertTrue(r.isEmpty());
         } finally {
             if (prev == null) System.clearProperty("unichat.browserRoots");

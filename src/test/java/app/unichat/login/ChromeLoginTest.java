@@ -12,6 +12,7 @@ import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.condition.EnabledIfSystemProperty;
 import org.junit.jupiter.api.io.TempDir;
 
+import java.io.IOException;
 import java.net.InetAddress;
 import java.net.InetSocketAddress;
 import java.nio.charset.StandardCharsets;
@@ -40,7 +41,7 @@ class ChromeLoginTest {
     void aSocketThatFailsSaysSoInThePersonsWordsAndKeepsItsCauseForTheLog() {
         java.net.ConnectException refused = new java.net.ConnectException("Connection refused");
         for (String key : List.of("login.chrome.noConnect", "login.chrome.noAnswer")) {
-            java.io.IOException e = ChromeLogin.failure(key, refused);
+            IOException e = ChromeLogin.failure(key, refused);
             assertEquals(app.unichat.support.I18n.t(key), app.unichat.support.Errors.shown(e));
             assertEquals(refused, e.getCause(), "the cause stays, for the log");
         }
@@ -97,6 +98,64 @@ class ChromeLoginTest {
                 + "{\"name\":\"li_at\",\"value\":\"x\",\"domain\":\".linkedin.com\"},"
                 + "{\"name\":\"SID\",\"value\":\"google\",\"domain\":\".google.com\"}]}}", "linkedin.com");
         assertEquals(Map.of("JSESSIONID", "\"ajax:1\"", "li_at", "x"), c);
+    }
+
+    static final String TOKEN = "MTIzNDU2Nzg5MDEyMzQ1Njc4OQ.GaBcDe.abcdefghijklmnopqrstuvwxyz0123456789AB";
+
+    /**
+     * A shape Java can't read (the bridge's pattern) takes no value from the page, and the sign-in says so in the person's
+     * words before Chrome starts, not the regex error's.
+     */
+    @Test
+    @SuppressFBWarnings(value = "DMI_HARDCODED_ABSOLUTE_FILENAME", justification = "a fixed path the test passes in as input; nothing is run there")
+    void aShapeJavaCantReadTakesNothingAndSaysSo() {
+        BridgeSignIn.CookieParams params = new BridgeSignIn.CookieParams("https://discord.com/login", null, List.of(
+                new BridgeSignIn.CookieField("token", true, List.of(new BridgeSignIn.Source("special", "token", null)), "(?<x")),
+                "localStorage.token", null);
+        ChromeLogin login = new ChromeLogin(Network.DISCORD, params, Path.of("/x"), dir);
+        assertNull(login.values("https://discord.com/channels/@me", Map.of(), TOKEN));
+        IOException e = org.junit.jupiter.api.Assertions.assertThrows(IOException.class, login::run);
+        assertEquals(app.unichat.support.I18n.t("login.chrome.unreadableShape"), app.unichat.support.Errors.shown(e));
+    }
+
+    @Test
+    @SuppressFBWarnings(value = "DMI_HARDCODED_ABSOLUTE_FILENAME", justification = "a fixed path the test passes in as input; nothing is read or written there")
+    void aTokenThePageHoldsFillsTheSpecialField() {
+        ChromeLogin login = new ChromeLogin(Network.DISCORD, app.unichat.api.DiscordToken.chromeParams(), Path.of("/x"), dir);
+        String app = "https://discord.com/channels/@me";
+        assertEquals(Map.of("token", TOKEN), login.values(app, Map.of(), TOKEN));
+        assertNull(login.values(app, Map.of(), null), "not signed in yet");
+        assertNull(login.values(app, Map.of(), TOKEN + "\n!discord logout"), "only a token's shape, nothing after it");
+        assertNull(login.values(app, Map.of("token", TOKEN), null), "a cookie isn't the page's token");
+    }
+
+    @Test
+    @SuppressFBWarnings(value = "DMI_HARDCODED_ABSOLUTE_FILENAME", justification = "a fixed path the test passes in as input; nothing is run there")
+    void leftBeforeItRunsNoChromeStarts() throws Exception {
+        ChromeLogin login = new ChromeLogin(Network.DISCORD, app.unichat.api.DiscordToken.chromeParams(), Path.of("/x"), dir);
+        login.cancel();
+        assertNull(login.run(), "nothing is started (here, /x would have failed to start)");
+    }
+
+    @Test
+    void thePagesScriptRunsOnlyOnTheSignInSite() {
+        String js = ChromeLogin.script(app.unichat.api.DiscordToken.chromeParams());
+        assertTrue(js.startsWith("(location.origin === \"https://discord.com\") ? ("), js);
+        assertTrue(js.contains(app.unichat.api.DiscordToken.EXTRACT_JS));
+    }
+
+    @Test
+    void aPageAnswerFarTooLongIsntRead() throws Exception {
+        String huge = "a".repeat(ChromeLogin.MOST_PAGE_CHARS + 1);
+        assertNull(ChromeLogin.evaluatedIn("{\"id\":3,\"result\":{\"result\":{\"type\":\"string\",\"value\":\"" + huge + "\"}}}"));
+    }
+
+    @Test
+    void whatThePageSaidIsReadAsText() throws Exception {
+        assertEquals(TOKEN, ChromeLogin.evaluatedIn("{\"id\":3,\"result\":{\"result\":{\"type\":\"string\",\"value\":\"" + TOKEN + "\"}}}"));
+        assertNull(ChromeLogin.evaluatedIn("{\"id\":3,\"result\":{\"result\":{\"type\":\"object\",\"subtype\":\"null\",\"value\":null}}}"));
+        assertNull(ChromeLogin.evaluatedIn("{\"id\":3,\"result\":{\"result\":{\"type\":\"number\",\"value\":4}}}"), "only a string");
+        assertNull(ChromeLogin.evaluatedIn("{\"id\":3,\"result\":{\"exceptionDetails\":{}}}"));
     }
 
     @Test

@@ -1,7 +1,7 @@
 package app.unichat.ui.login;
 
 import app.unichat.ui.FxWait;
-import app.unichat.ui.Theme;
+import app.unichat.service.BridgeDemo;
 import app.unichat.login.BridgeLogin;
 import app.unichat.model.Network;
 import com.sun.net.httpserver.HttpServer;
@@ -13,7 +13,6 @@ import javafx.scene.control.Button;
 import javafx.scene.control.Label;
 import javafx.scene.control.TextField;
 import javafx.scene.image.ImageView;
-import javafx.stage.Stage;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -26,16 +25,16 @@ import java.net.InetAddress;
 import java.net.InetSocketAddress;
 import java.nio.charset.StandardCharsets;
 import java.util.concurrent.CountDownLatch;
-import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.function.BooleanSupplier;
 import java.util.function.Supplier;
 
+import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.junit.jupiter.api.Assertions.assertNull;
 
 /**
- * The dynamic login screen against a fake WhatsApp bridge: choose a method, see the QR, the bridge confirms,
- * "conectado". Also the phone flow's form. Needs a display: {@code -Dunichat.uiTests=true}; the window is invisible.
+ * The core's sign-in, drawn by {@link SignInPane}, against a fake WhatsApp bridge: choose a method, see the QR, the
+ * bridge confirms, "conectado". Also the phone flow's form. Needs a display: {@code -Dunichat.uiTests=true}; the window is invisible.
  */
 @EnabledIfSystemProperty(named = "unichat.uiTests", matches = "true")
 class BridgeLoginUiTest {
@@ -93,32 +92,24 @@ class BridgeLoginUiTest {
         scanned.countDown();
         server.stop(0);
         // A window left open goes on being drawn for every test after this one.
-        FxWait.onFx(() -> {
-            if (stage != null) stage.close();
-        });
+        if (shown != null) shown.close();
     }
 
     @SuppressWarnings("NullAway.Init") // open() sets it, and every test opens first
-    private Stage stage;
+    private SignInStage shown;
 
-    private Scene open(AtomicBoolean connected) throws InterruptedException {
+    /** WhatsApp's sign-in, the core's, over the fake bridge. */
+    private Scene open() throws InterruptedException {
         BridgeLogin api = new BridgeLogin("http://127.0.0.1:" + server.getAddress().getPort() + "/_matrix/provision", "t", "@yo:localhost");
-        return fx(() -> {
-            stage = new Stage();
-            stage.setOpacity(0);
-            BridgeLoginPane pane = new BridgeLoginPane(Network.WHATSAPP, api, () -> stage, () -> connected.set(true), () -> { });
-            Scene sc = new Scene(pane, 600, 700);
-            Theme.register(sc);
-            stage.setScene(sc);
-            stage.show();
-            return sc;
-        });
+        BridgeDemo svc = new BridgeDemo();
+        svc.signIn = api;
+        shown = SignInStage.open(svc, s -> s.start(Network.WHATSAPP), 600);
+        return shown.scene();
     }
 
     @Test
     void qrLoginFromChoiceToConnected() throws Exception {
-        AtomicBoolean connected = new AtomicBoolean();
-        Scene scene = open(connected);
+        Scene scene = open();
         await("the choice of methods", () -> button(scene, "Escanear un código QR") != null);
         assertTrue(text(scene).contains("¿Cómo quieres conectar WhatsApp?"));
         shot(scene, "1-elegir");
@@ -135,12 +126,12 @@ class BridgeLoginUiTest {
         assertTrue(text(scene).contains("WhatsApp está conectado"));
         shot(scene, "3-listo");
         FxWait.onFx(() -> Present.of(buttonNow(scene, "Listo")).fire());
-        assertTrue(connected.get());
+        await("the sign-in over, back on the accounts", () -> shown.ended.get() > 0);
     }
 
     @Test
     void phoneFlowValidatesThenShowsTheCode() throws Exception {
-        Scene scene = open(new AtomicBoolean());
+        Scene scene = open();
         await("the choice of methods", () -> button(scene, "Usar tu número de teléfono") != null);
         FxWait.onFx(() -> Present.of(buttonNow(scene, "Usar tu número de teléfono")).fire());
         await("the phone field", () -> fx0(() -> field(scene) != null));
@@ -151,6 +142,8 @@ class BridgeLoginUiTest {
         await("the country code asked for", () -> text(scene).contains("código de país"));
         shot(scene, "4-telefono-error");
         assertNull(submitted, "nothing sent while invalid");
+        assertEquals("300 123 4567", fx(() -> Present.of(field(scene)).getText()), "what was typed stays");
+        assertEquals(field(scene), fx(scene::getFocusOwner), "the field the problem is about has the focus");
         FxWait.onFx(() -> {
             Present.of(field(scene)).setText("+57 300 123 4567");
             Present.of(buttonNow(scene, "Continuar")).fire();

@@ -41,6 +41,18 @@ public final class DevTools implements WebSocket.Listener, AutoCloseable {
     private final WebSocket socket;
     private volatile CompletableFuture<String> answer = new CompletableFuture<>();
 
+    /** The most one answer may hold: a page can't fill the core's memory through Chrome. */
+    static final int MOST_CHARS = 16 << 20;
+
+    private DevTools(WebSocket socket) {
+        this.socket = socket;
+    }
+
+    /** Over a socket already open (a test's). */
+    static DevTools over(WebSocket socket) {
+        return new DevTools(socket);
+    }
+
     private DevTools(HttpClient http, String url) throws IOException, InterruptedException {
         try {
             socket = http.newWebSocketBuilder().buildAsync(URI.create(url), this).get(5, TimeUnit.SECONDS);
@@ -79,6 +91,12 @@ public final class DevTools implements WebSocket.Listener, AutoCloseable {
     }
 
     @Override public @Nullable CompletionStage<?> onText(WebSocket w, CharSequence data, boolean last) {
+        if (text.length() + data.length() > MOST_CHARS) {
+            text.setLength(0);
+            answer.completeExceptionally(new IOException("Chrome's answer is too big"));
+            w.abort();
+            return null;
+        }
         text.append(data);
         if (last) {
             String whole = text.toString();

@@ -30,7 +30,6 @@ import java.util.Map;
 import java.util.Set;
 import java.util.WeakHashMap;
 import java.util.concurrent.ExecutorService;
-import java.util.concurrent.Executors;
 import org.jspecify.annotations.Nullable;
 
 /**
@@ -86,7 +85,11 @@ public final class AutoSave implements ChatService.Listener, Saving {
         void failed(String what, Chat chat, @Nullable String messageId, String why);
     }
 
-    private static final Map<ChatSession, AutoSave> BY_SERVICE = new WeakHashMap<>();
+    /**
+     * Each service's, held weakly both ways: the service holds its autosave (a listener), and a value pointing back at
+     * its weak key would keep every service ever made.
+     */
+    private static final Map<ChatSession, java.lang.ref.WeakReference<AutoSave>> BY_SERVICE = new WeakHashMap<>();
 
     private final ChatPreferences prefs;
     private final ChatReader chats;
@@ -102,11 +105,7 @@ public final class AutoSave implements ChatService.Listener, Saving {
         @Override public void finished(int saved, Chat chat) { progress.finished(saved, chat); }
         @Override public void failed(String what, Chat chat, @Nullable String messageId, String why) { progress.failed(what, chat, messageId, why); }
     };
-    private final ExecutorService worker = Executors.newSingleThreadExecutor(r -> {
-        Thread t = new Thread(r, "autosave");
-        t.setDaemon(true);
-        return t;
-    });
+    private final ExecutorService worker = app.unichat.support.Threads.one("autosave"); // one per service: none held idle
 
     /**
      * How often a chat held by a failure for now (no space, the network, an error yt-dlp's words don't place) tries again
@@ -144,12 +143,14 @@ public final class AutoSave implements ChatService.Listener, Saving {
 
     /** The one for {@code svc}, listening from the first call: it's started with the service, before its first sync. */
     public static synchronized AutoSave of(ChatService svc) {
-        return BY_SERVICE.computeIfAbsent(svc, s -> {
-            AutoSave a = new AutoSave(svc, svc, new SavedUpTo(Settings.dataDir().resolve("autosave.json")),
-                    RETRY_AFTER, downloading(svc), new TextLog(textsDir(), Instant::now), TEXTS_SETTLE);
-            svc.addListener(a);
-            return a;
-        });
+        java.lang.ref.WeakReference<AutoSave> held = BY_SERVICE.get(svc);
+        AutoSave kept = held == null ? null : held.get();
+        if (kept != null) return kept;
+        AutoSave a = new AutoSave(svc, svc, new SavedUpTo(Settings.dataDir().resolve("autosave.json")),
+                RETRY_AFTER, downloading(svc), new TextLog(textsDir(), Instant::now), TEXTS_SETTLE);
+        svc.addListener(a); // what keeps it: the service
+        BY_SERVICE.put(svc, new java.lang.ref.WeakReference<>(a));
+        return a;
     }
 
     /** The folders of every chat that saves something: what goes up to the person's cloud. */

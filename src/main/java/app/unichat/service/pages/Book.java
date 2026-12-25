@@ -1,12 +1,13 @@
 package app.unichat.service.pages;
 
+import app.unichat.api.SignIns;
 import java.util.List;
 import java.util.Set;
 
 /** The settings pages in order, by id: the first is what a window shows for a page it doesn't name or that isn't one. */
 public final class Book {
     /** Pages reached from another, shown as the first until theirs is here: signing in is phase 7's. */
-    private static final Set<String> LATER = Set.of(AccountsPage.ADD);
+    private static final Set<String> LATER = Set.of(SignIns.PAGE);
 
     private final List<PageMaker> makers;
 

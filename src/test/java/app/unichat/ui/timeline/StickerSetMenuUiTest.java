@@ -3,6 +3,8 @@ package app.unichat.ui.timeline;
 import app.unichat.Present;
 import app.unichat.model.MediaLibrary;
 import app.unichat.model.Message;
+import app.unichat.model.StickerPack;
+import app.unichat.service.ChatService;
 import app.unichat.service.MockChatService;
 import app.unichat.ui.FxWait;
 import app.unichat.ui.MainView;
@@ -20,6 +22,7 @@ import org.junit.jupiter.api.condition.EnabledIfSystemProperty;
 import org.jspecify.annotations.Nullable;
 
 import java.util.List;
+import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.CountDownLatch;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
@@ -29,8 +32,7 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 /** A Telegram sticker in the chat opens its set in the side panel's Stickers tab from its menu. */
 @EnabledIfSystemProperty(named = "unichat.uiTests", matches = "true")
 class StickerSetMenuUiTest {
-    @Test
-    void aStickersMenuOpensItsSet() throws Exception {
+    private static void toolkit() throws InterruptedException {
         try {
             CountDownLatch started = new CountDownLatch(1);
             Platform.startup(started::countDown);
@@ -39,6 +41,11 @@ class StickerSetMenuUiTest {
             // another UI test started the toolkit
         }
         Platform.setImplicitExit(false);
+    }
+
+    @Test
+    void aStickersMenuOpensItsSet() throws Exception {
+        toolkit();
         MockChatService svc = new MockChatService();
         var info = new ObjectMapper().readTree("""
                 {"mimetype":"image/webp","fi.mau.bridged_sticker":{"network":"telegram","id":"7","pack_url":"https://t.me/addstickers/gatitos"}}""");
@@ -80,6 +87,68 @@ class StickerSetMenuUiTest {
             svc.stop();
             FxWait.onFx(window[0]::close);
         }
+    }
+
+    /** A set open in the window's Stickers tab shows the stickers the core says were added, without being opened again. */
+    @Test
+    void aSetOpenInTheWindowShowsTheStickersTheCoreSaysWereAdded() throws Exception {
+        toolkit();
+        String url = "https://t.me/addstickers/gatitos";
+        java.util.concurrent.atomic.AtomicReference<StickerPack> now = new java.util.concurrent.atomic.AtomicReference<>(set(url, 1));
+        List<ChatService.Listener> listening = new java.util.concurrent.CopyOnWriteArrayList<>();
+        MockChatService svc = new MockChatService() {
+            @Override public CompletableFuture<StickerPack> stickerPack(String u) {
+                return url.equals(u) ? CompletableFuture.completedFuture(now.get()) : super.stickerPack(u);
+            }
+
+            @Override public void addListener(Listener l) {
+                super.addListener(l);
+                listening.add(l);
+            }
+        };
+        var info = new ObjectMapper().readTree("""
+                {"mimetype":"image/webp","fi.mau.bridged_sticker":{"network":"telegram","id":"7","pack_url":"https://t.me/addstickers/gatitos"}}""");
+        svc.sendSticker("!family:demo", new MediaLibrary.Item(MediaLibrary.Kind.STICKER, "mxc://demo/s1", "image/webp", 64, 64, info), null).get();
+        Stage[] window = new Stage[1];
+        MainView view = FxWait.fx(() -> {
+            window[0] = new Stage();
+            window[0].setOpacity(0);
+            MainView v = new MainView(svc, window[0], () -> { }, u -> { });
+            window[0].setScene(new Scene(v, 1000, 700));
+            window[0].show();
+            v.openChatId("!family:demo");
+            return v;
+        });
+        try {
+            List<Message> msgs = svc.messages("!family:demo");
+            Message sticker = msgs.get(msgs.size() - 1);
+            ThreadPane thread = Present.of(FxWait.fx(() -> find(view, ThreadPane.class)));
+            FxWait.onFx(() -> thread.actions().messageMenu(sticker).getItems().stream()
+                    .filter(i -> "Ver el set de este sticker".equals(i.getText())).findFirst().orElseThrow().fire());
+            SidePanel panel = Present.of(FxWait.fx(() -> find(view, SidePanel.class)));
+            FxWait.until("the set open with its one sticker", () -> FxWait.fx(() -> tilesOf(panel, "Gatos nuevos")) == 1);
+            now.set(set(url, 2));
+            CompletableFuture.runAsync(() -> listening.forEach(l -> l.stickerPackChanged(url))).get(); // the core, on a thread of its own
+            FxWait.until("the sticker added, the set still open", () -> FxWait.fx(() -> tilesOf(panel, "Gatos nuevos")) == 2);
+        } finally {
+            svc.stop();
+            FxWait.onFx(window[0]::close);
+        }
+    }
+
+    /** The set "Gatos nuevos" at {@code url} with {@code count} stickers. */
+    private static StickerPack set(String url, int count) {
+        List<MediaLibrary.Item> items = new java.util.ArrayList<>();
+        for (int i = 0; i < count; i++) items.add(new MediaLibrary.Item(MediaLibrary.Kind.STICKER, "mxc://demo/g" + i, "image/png", 8, 8, null));
+        return new StickerPack("Gatos nuevos", url, items);
+    }
+
+    /** How many tiles say they're a sticker of the set {@code title}. */
+    private static int tilesOf(Node n, String title) {
+        int found = n.getStyleClass().contains("sticker-tile") && n.getAccessibleText() != null && n.getAccessibleText().contains(title) ? 1 : 0;
+        if (n instanceof javafx.scene.control.ScrollPane sp) return found + (sp.getContent() == null ? 0 : tilesOf(sp.getContent(), title));
+        if (n instanceof Parent p) for (Node c : p.getChildrenUnmodifiable()) found += tilesOf(c, title);
+        return found;
     }
 
     private static @Nullable Stage viewer() {

@@ -9,6 +9,7 @@ import app.unichat.service.SignInOutcome;
 import app.unichat.service.pages.MissingHere.Item;
 import app.unichat.service.pages.MissingHere.Kind;
 import app.unichat.api.SettingsPages.Tone;
+import app.unichat.api.SignIns;
 import app.unichat.api.WindowState.Sheet;
 import app.unichat.support.I18n;
 import org.junit.jupiter.api.Test;
@@ -137,7 +138,7 @@ class MissingHereTest {
             assertEquals(app.unichat.service.SignInTexts.method(Network.WHATSAPP), d.item("missing.0").help());
             assertEquals(I18n.t("missingHere.linkHereA11y", "WhatsApp", "Personal"), d.item("missing.0.link").a11y());
             var _ = d.press("missing.0.link", "").get();
-            assertEquals(new Sheet(Sheet.Kind.SETTINGS, Network.WHATSAPP, AccountsPage.ADD), c.place().place().sheet(), "that network's sign-in, as by hand");
+            assertEquals(new Sheet(Sheet.Kind.SETTINGS, Network.WHATSAPP, SignIns.PAGE), c.place().place().sheet(), "that network's sign-in, as by hand");
             assertTrue(page.followsCloud(), "a round may bring another computer's file: the page follows the cloud");
         } finally {
             svc.stop();
@@ -178,7 +179,7 @@ class MissingHereTest {
             var _ = page.draw(c).press("missing.0.bring", "").get();
             var _ = app.unichat.Present.of(c.steps().step(page.id())).draw(c).press("missing.bring", "").get();
             assertNull(c.steps().step(page.id()));
-            assertEquals(new Sheet(Sheet.Kind.SETTINGS, Network.GOOGLE_MESSAGES, AccountsPage.ADD), c.place().place().sheet());
+            assertEquals(new Sheet(Sheet.Kind.SETTINGS, Network.GOOGLE_MESSAGES, SignIns.PAGE), c.place().place().sheet());
         } finally {
             svc.stop();
         }

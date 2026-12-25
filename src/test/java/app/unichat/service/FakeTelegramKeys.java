@@ -7,9 +7,16 @@ import org.jspecify.annotations.Nullable;
 public final class FakeTelegramKeys implements TelegramApiKeys {
     private volatile String id = "";
     private volatile String hash = "";
+    /** Run as the hash is read (each time the keys are drawn), when a test sets it: a test holds the drawing there. */
+    volatile @Nullable Runnable onRead;
 
     @Override public String apiId() { return id; }
-    @Override public String apiHash() { return hash; }
+
+    @Override public String apiHash() {
+        Runnable r = onRead;
+        if (r != null) r.run();
+        return hash;
+    }
 
     @Override public @Nullable String problem(@Nullable String apiId, @Nullable String apiHash) {
         if (apiId == null || !apiId.matches("\\d+")) return "api_id: digits only";

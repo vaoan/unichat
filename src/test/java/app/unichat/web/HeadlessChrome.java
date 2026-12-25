@@ -40,8 +40,8 @@ public final class HeadlessChrome implements AutoCloseable {
     }
 
     /** Starts one, and gives it once its debugging socket listens. */
-    @SuppressFBWarnings(value = {"COMMAND_INJECTION", "OS_OPEN_STREAM", "RV_RETURN_VALUE_IGNORED_NO_SIDE_EFFECT"},
-            justification = "the Chrome installed on this computer, with arguments of the test's own; its error stream is read to the end and closed by listening(); destroyForcibly kills it")
+    @SuppressFBWarnings(value = {"COMMAND_INJECTION", "RV_RETURN_VALUE_IGNORED_NO_SIDE_EFFECT"},
+            justification = "the Chrome installed on this computer, with arguments of the test's own; destroyForcibly kills it")
     public static HeadlessChrome start() throws IOException {
         Path chrome = Present.orSkip(ChromeLogin.findChrome(), "no Chrome on this computer");
         Path profile = Files.createTempDirectory("unichat-chrome");
@@ -58,7 +58,9 @@ public final class HeadlessChrome implements AutoCloseable {
         } catch (InterruptedException e) {
             Folders.deleteQuietly(profile);
             Thread.currentThread().interrupt(); // the test's limit: it ends as it would have
-            throw new java.io.InterruptedIOException("Chrome never said it listens");
+            java.io.InterruptedIOException stopped = new java.io.InterruptedIOException("Chrome never said it listens");
+            stopped.initCause(e);
+            throw stopped;
         }
         if (socket.isEmpty()) {
             p.destroyForcibly();
@@ -143,7 +145,7 @@ public final class HeadlessChrome implements AutoCloseable {
             for (ProcessHandle h : all) h.onExit().get();
         } catch (InterruptedException stopped) {
             Thread.currentThread().interrupt(); // JUnit's limit: the profile still goes
-        } catch (java.util.concurrent.ExecutionException cannotHappen) {
+        } catch (ExecutionException cannotHappen) {
             throw new IllegalStateException(cannotHappen); // onExit never fails
         }
         http.shutdownNow();

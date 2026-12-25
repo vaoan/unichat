@@ -10,33 +10,18 @@ import java.io.IOException;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
-import java.time.Duration;
-import java.time.Instant;
 
 /**
- * Sticker sets as their bridge gave them ({@code cache/sticker-packs/<short name>.json}): a set is fetched from
- * Telegram sticker by sticker, so it's asked for again only after {@link #FRESH}.
+ * Sticker sets as their bridge last gave them ({@code cache/sticker-packs/<short name>.json}): what a set is answered
+ * with at once, however old, while {@link StickerPackKeeper} checks it with the bridge.
  */
 final class StickerPackCache {
-    static final Duration FRESH = Duration.ofDays(7);
     private static final ObjectMapper JSON = new ObjectMapper();
 
     private final Path dir;
 
     StickerPackCache(Path dir) {
         this.dir = dir;
-    }
-
-    /** The copy kept, if it's recent enough not to ask again. */
-    @Nullable JsonNode fresh(String url) {
-        Path f = file(url);
-        try {
-            if (f == null || !Files.isRegularFile(f)) return null;
-            if (Files.getLastModifiedTime(f).toInstant().isBefore(Instant.now().minus(FRESH))) return null;
-        } catch (IOException e) {
-            return null;
-        }
-        return any(url);
     }
 
     /** The copy kept, however old; null when none or unreadable. */

@@ -20,17 +20,14 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 /** The window's browser sign-in is this package's: the same networks, the same files, Chrome only where it helps. */
 class BrowserSignInsTest {
     @Test
-    void aNetworkThatDoesntUseCookiesFindsNoneAndTakesNoFile(@TempDir Path dir) throws Exception {
+    void aNetworkThatDoesntUseCookiesIsntOne() {
         assertFalse(BrowserSignIns.ROLE.isCookieNetwork(Network.TELEGRAM));
-        assertEquals(List.of(), BrowserSignIns.ROLE.findSessions(Network.TELEGRAM).get());
-        CookieTxtResult r = BrowserSignIns.ROLE.fromCookieTxt(dir.resolve("cookies.txt"), Network.TELEGRAM);
-        assertEquals(CookieTxtResult.Kind.ERROR, r.kind());
     }
 
     @Test
     void aCookieNetworksFileThatIsntThereCantBeRead(@TempDir Path dir) {
         assertTrue(BrowserSignIns.ROLE.isCookieNetwork(Network.INSTAGRAM));
-        assertEquals(CookieTxtResult.Kind.ERROR, BrowserSignIns.ROLE.fromCookieTxt(dir.resolve("none.txt"), Network.INSTAGRAM).kind());
+        assertEquals(CookieTxtResult.Kind.ERROR, BrowserSignIns.ROLE.fromCookieTxt(dir.resolve("none.txt"), CookieSpec.forNetwork(Network.INSTAGRAM)).kind());
     }
 
     @Test

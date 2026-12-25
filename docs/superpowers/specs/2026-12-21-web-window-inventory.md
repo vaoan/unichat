@@ -287,7 +287,7 @@ What the JavaFX window does, and what it still decides, read from `src/main/java
 - Through a bridge's API (`BridgeSignIn.flows/start/submit/await/cancel`):
   - steps: QR, code, emoji, fields (phone, 2FA, password, email, a choice), cookies
   - cookies through the in-app web window, own Chrome, browser sessions or cookies.txt (`BrowserSignIn.*`)
-- Through a bot chat (`addAccount`, `LoginWizard`):
+- Through a bot chat (`addAccount`, `service/BotChatRun`):
   - QR, prompts, answers (`sendText`)
   - success and failure; cancel (`cancelLogin`)
 - Cookie networks (Instagram, Messenger, X, LinkedIn, Google Messages): sessions found, in-app web login, paste,

@@ -5,7 +5,9 @@ import app.unichat.service.ChatService;
 import app.unichat.matrix.MatrixLogin;
 import app.unichat.server.LocalServer;
 import app.unichat.settings.Settings;
+import app.unichat.support.Errors;
 import app.unichat.support.I18n;
+import app.unichat.support.Said;
 import org.jspecify.annotations.Nullable;
 
 import java.io.IOException;
@@ -43,8 +45,11 @@ final class CoreWelcome implements Welcome {
 
     @Override
     public CompletableFuture<Started> login(String server, String user, String password) {
+        if (server.isBlank() || user.isBlank() || password.isBlank()) {
+            return CompletableFuture.failedFuture(new Said(I18n.t("login.fillAll")));
+        }
         if (!starting()) return already();
-        return ending(MatrixLogin.login(server, user, password).thenApply(this::began));
+        return ending(MatrixLogin.login(server.strip(), user.strip(), password).thenApply(this::began));
     }
 
     @Override
@@ -70,6 +75,8 @@ final class CoreWelcome implements Welcome {
         try {
             Settings.get().setBackend("demo");
             return CompletableFuture.completedFuture(began(SessionCore.demo()));
+        } catch (RuntimeException e) {
+            return CompletableFuture.failedFuture(said(e));
         } finally {
             signingIn.set(false);
         }
@@ -80,6 +87,8 @@ final class CoreWelcome implements Welcome {
     @Override public void onSignedOut(@Nullable Runnable l) { hear(signedOutHeard, "", l); }
 
     @Override public void quit() { quit.run(); }
+
+    @Override public String helpAddress() { return I18n.t("login.help.address"); }
 
     private static void hear(java.util.Map<String, Runnable> heard, String window, @Nullable Runnable l) {
         if (l == null) heard.remove(window);
@@ -98,6 +107,7 @@ final class CoreWelcome implements Welcome {
             @Override public void onSignedIn(@Nullable Runnable l) { hear(signedInHeard, window, l); }
             @Override public void onSignedOut(@Nullable Runnable l) { hear(signedOutHeard, window, l); }
             @Override public void quit() { all.quit(); }
+            @Override public String helpAddress() { return all.helpAddress(); }
         };
     }
 
@@ -136,7 +146,19 @@ final class CoreWelcome implements Welcome {
 
     /** {@code attempt}, after which another sign-in may start (signed in by then, or failed). */
     private CompletableFuture<Started> ending(CompletableFuture<Started> attempt) {
-        return attempt.whenComplete((r, e) -> signingIn.set(false));
+        CompletableFuture<Started> out = new CompletableFuture<>();
+        var _ = attempt.whenComplete((r, e) -> {
+            signingIn.set(false);
+            if (e == null) out.complete(r);
+            else out.completeExceptionally(said(e));
+        });
+        return out;
+    }
+
+    /** {@code e} in the person's words, the same for every window: what the first screen shows of a failed sign-in. */
+    private static Said said(Throwable e) {
+        Throwable real = Errors.unwrap(e);
+        return real instanceof Said s ? s : new Said(Errors.shown(real), real);
     }
 
     private static CompletableFuture<Started> already() {

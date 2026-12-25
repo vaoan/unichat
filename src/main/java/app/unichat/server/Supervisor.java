@@ -220,6 +220,7 @@ public final class Supervisor {
             Files.createDirectories(PathParts.parent(log));
             ProcessBuilder builder = new ProcessBuilder(command).directory(workDir.toFile()).redirectErrorStream(true);
             builder.environment().putAll(env);
+            app.unichat.support.Processes.withoutJvmNotes(builder); // its log is read: a JVM's note about its options isn't the program's
             Process p = builder.start();
             CompletableFuture<Void> copied = new CompletableFuture<>();
             process = p;

@@ -130,9 +130,9 @@ export function events(lost) {
 /** Runs {@code then} each time the core serves or withdraws a role (signing in or out). */
 export function onRoles(then) { rolesHeard.push(then); }
 
-/** The address of the file a handle names, for an img (it can't send headers: the token and the window go in the query). */
+/** The address of a file the core handed out as {@code handle}, for an {@code <img>} (which can't send headers). */
 export function fileAddress(handle) {
-  return 'file/' + encodeURIComponent(handle) + '?window=' + encodeURIComponent(windowId) + '&token=' + encodeURIComponent(token);
+  return 'file/' + encodeURIComponent(handle) + '?token=' + encodeURIComponent(token) + '&window=' + encodeURIComponent(windowId);
 }
 
 /** Sends a file the person chose to the core, and gives its handle. */

@@ -14,7 +14,7 @@ What phase 1 already shows beyond these rows: the chats listed in the core's ord
 
 Settings (phase 6) is the core's pages in both windows (`api/SettingsPages`, `service/pages`). Adding an account from
 Accounts opens the sign-in sheet (`WebAccountsUiTest.addingAnAccountOpensTheSignInSheet`); the networks to pick from
-and their sign-in are the "Signing in" rows, phase 7's, whose tests join the Accounts row then.
+and their sign-in are the core's (`api/SignIns`, phase 7), drawn by both windows: the "Signing in" rows.
 
 | Area | Feature | Web test | Phase |
 |---|---|---|---|
@@ -106,7 +106,7 @@ and their sign-in are the "Signing in" rows, phase 7's, whose tests join the Acc
 | Emoji, stickers, GIFs | GIFs: | — | 4 |
 | Emoji, stickers, GIFs | Favorites tab. | — | 4 |
 | Emoji, stickers, GIFs | An item's menu: enlarge, favorite, remove from recents, see the set. | — | 4 |
-| Settings | **Accounts**: | WebAccountsUiTest.eachAccountShowsItsStateAndActions, WebAccountsUiTest.sharedSignInsSayHowTheyWentAndAskXsPin, WebAccountsUiTest.whatIsMissingHereIsListedUnderTheAccounts, WebAccountsUiTest.recoveringFromTheCloudConnectsRunsAndSaysWhatCame | 6 |
+| Settings | **Accounts**: | WebAccountsUiTest.eachAccountShowsItsStateAndActions, WebAccountsUiTest.sharedSignInsSayHowTheyWentAndAskXsPin, WebAccountsUiTest.whatIsMissingHereIsListedUnderTheAccounts, WebAccountsUiTest.recoveringFromTheCloudConnectsRunsAndSaysWhatCame, WebSignInUiTest.thePickerListsEveryNetworkTheCoreGives | 6 |
 | Settings | **Profile**: avatar, name, id, server; log out. | WebSettingsUiTest.theProfileSaysWhoAndLogsOut | 6 |
 | Settings | **Appearance**: | WebLookUiTest.appearanceChangesHowTheWindowLooks | 6 |
 | Settings | **Accessibility**: | WebLookUiTest.accessibilityOptionsApplyAndTheVoiceIsTried | 6 |
@@ -121,11 +121,11 @@ and their sign-in are the "Signing in" rows, phase 7's, whose tests join the Acc
 | Settings | **Shortcuts**: a table. | WebSettingsUiTest.theShortcutsAreTheCoresTable | 6 |
 | Settings | **About**: | WebSettingsPagesUiTest.aboutChecksForUpdatesOpensTheLogsAndCopiesTheReport | 6 |
 | Signing in | First screen: server, user and password (`SignIn.login`); "Use this computer" (`useLocal/localAvailable`); demo. | WebShellUiTest.theWebWindowSignsInSignsOutAndInAgain | 1 |
-| Signing in | Through a bridge's API (`BridgeSignIn.flows/start/submit/await/cancel`): | — | 7 |
-| Signing in | Through a bot chat (`addAccount`, `LoginWizard`): | — | 7 |
-| Signing in | Cookie networks (Instagram, Messenger, X, LinkedIn, Google Messages): sessions found, in-app web login, paste, | — | 7 |
-| Signing in | Discord: discord.com inside the app; the token goes as a bot command. | — | 7 |
-| Signing in | Telegram: your own API keys first. | — | 7 |
+| Signing in | Through a bridge's API (`BridgeSignIn.flows/start/submit/await/cancel`): | WebBridgeSignInUiTest.aBridgesOwnSignInGoesStepByStep | 7 |
+| Signing in | Through a bot chat (`addAccount`, `service/BotChatRun`): | WebBotSignInUiTest.aBotChatSignInShowsItsQrTakesAnswersAndEnds | 7 |
+| Signing in | Cookie networks (Instagram, Messenger, X, LinkedIn, Google Messages): sessions found, in-app web login, paste, | WebBotSignInUiTest.aCookieNetworkSignsInWithASessionFoundOrACookieFile | 7 |
+| Signing in | Discord: discord.com inside the app; the token goes as a bot command. | WebBotSignInUiTest.discordSignsInThroughChromeAndItsTokenGoesAsTheBotsCommand | 7 |
+| Signing in | Telegram: your own API keys first. | WebSignInUiTest.telegramAsksForYourOwnKeysFirst | 7 |
 | Notices, tray, desktop | A notice per message: | WebShellUiTest.aNoticeFromTheCoreIsShown | 1b |
 | Notices, tray, desktop | Reminders: a notice, and speech. | NoticesTest.aReminderIsShownAndSpoken | 1b |
 | Notices, tray, desktop | The unread count in the title and the tray. | WebShellUiTest.theTitleCarriesTheCoresCount | 1b |
