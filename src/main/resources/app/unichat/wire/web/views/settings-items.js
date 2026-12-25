@@ -13,16 +13,30 @@ class Typed extends Component {
     this.ref.current.value = this.props.as === 'secret' && this.props.item.value === HELD ? '' : this.props.item.value;
   }
 
+  // A secret typed since the core last said it holds one: an answer from before the core heard it ("" read earlier,
+  // landing once the focus left) must not empty it.
+  typed = false;
+
   componentDidUpdate() {
     const el = this.ref.current;
-    // A secret the core holds keeps what it shows (its text never comes back); "" means it holds nothing: emptied.
-    if (this.props.as === 'secret' && this.props.item.value === HELD) return;
+    if (this.props.as === 'secret') {
+      // A secret the core holds keeps what it shows (its text never comes back); "" means it holds nothing: emptied,
+      // unless what was typed hasn't reached the core yet.
+      if (this.props.item.value === HELD) {
+        this.typed = false;
+        return;
+      }
+      if (this.typed) return;
+    }
     if (document.activeElement !== el && el.value !== this.props.item.value) el.value = this.props.item.value;
   }
 
   render({ item, acts, as }) {
     const common = {ref: this.ref, id: 'in-' + item.id, 'aria-label': item.a11y, placeholder: item.detail || null,
-      disabled: !item.enabled, onInput: e => acts.set(item.id, e.target.value)};
+      disabled: !item.enabled, onInput: e => {
+        this.typed = e.target.value !== '';
+        acts.set(item.id, e.target.value);
+      }};
     if (as === 'area') return html`<textarea rows="6" ...${common}></textarea>`;
     return html`<input type=${as === 'secret' ? 'password' : 'text'} autocomplete=${as === 'secret' ? 'off' : null} ...${common}/>`;
   }

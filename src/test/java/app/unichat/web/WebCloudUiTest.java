@@ -73,6 +73,41 @@ class WebCloudUiTest {
 
     private static String option(String id, String option) { return item(id) + " [data-option=" + quoted(option) + "]"; }
 
+    /**
+     * A page read the core answered before it heard the secret, landing once the focus left it, never empties what was
+     * typed: the full run once lost it so (the core's changes told on threads of their own). Staged: that read's answer
+     * is held in the page until the secret's every key has reached the core.
+     */
+    @Test
+    void aSecretTypedOutlivesAReadFromBeforeIt() throws Exception {
+        try (CoreAlone core = CoreAlone.start(svc); HeadlessChrome chrome = HeadlessChrome.start(); WebPage p = chrome.page()) {
+            open(p, core);
+            p.click(option("cloud.service", "OTHER"));
+            p.waitFor(itemQuery("cloud.url") + " !== null");
+            settled(p);
+            p.eval("""
+                    (() => {
+                      const real = window.fetch;
+                      window.heldReads = [];
+                      window.fetch = (url, o) => {
+                        const answer = real(url, o);
+                        if (!window.holding || !String(o?.body ?? '').includes('"method":"page"')) return answer;
+                        return answer.then(r => new Promise(go => window.heldReads.push(() => go(r))));
+                      };
+                      window.holding = true;
+                    })()""");
+            cloud.status(cloud.status()); // the core tells the page its settings changed: a read it answers now, held
+            p.waitFor("window.heldReads.length > 0");
+            p.eval("window.holding = false");
+            p.type(item("cloud.secret") + " input", "s3cret");
+            p.click(item("cloud.user") + " input"); // the focus leaves the secret
+            p.eval("window.heldReads.forEach(go => go()); window.heldReads = []"); // the read from before lands now
+            settled(p);
+            assertEquals("s3cret", p.eval(itemQuery("cloud.secret") + ".querySelector('input').value"),
+                    "an answer from before the secret was heard doesn't empty it");
+        }
+    }
+
     @Test
     void theCloudIsConnectedFromTheWebWindow() throws Exception {
         accounts.answer(CompletableFuture.completedFuture(new CloudAccounts.Connected(CloudService.OTHER, "ana")));
