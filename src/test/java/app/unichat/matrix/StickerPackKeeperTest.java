@@ -3,7 +3,8 @@ package app.unichat.matrix;
 import app.unichat.model.StickerPack;
 import app.unichat.service.ManualWork;
 import com.fasterxml.jackson.databind.JsonNode;
-import com.fasterxml.jackson.databind.ObjectMapper;
+import com.fasterxml.jackson.databind.node.JsonNodeFactory;
+import com.fasterxml.jackson.databind.node.ObjectNode;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
 
@@ -26,7 +27,6 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
  */
 class StickerPackKeeperTest {
     private static final String URL = "https://t.me/addstickers/Vaoan";
-    private static final ObjectMapper JSON = new ObjectMapper();
 
     @TempDir Path dir;
     private final ManualWork asks = new ManualWork();
@@ -39,17 +39,14 @@ class StickerPackKeeperTest {
 
     /** A set's content as the bridge gives it, one sticker per name. */
     private static JsonNode set(String... stickers) {
-        StringBuilder images = new StringBuilder();
+        ObjectNode content = JsonNodeFactory.instance.objectNode();
+        content.putObject("pack").put("display_name", "Vaoan");
+        ObjectNode images = content.putObject("images");
         for (String s : stickers) {
-            if (!images.isEmpty()) images.append(',');
-            images.append('"').append(s).append("\":{\"url\":\"mxc://server/").append(s)
-                    .append("\",\"info\":{\"mimetype\":\"image/png\",\"w\":8,\"h\":8}}");
+            ObjectNode img = images.putObject(s).put("url", "mxc://server/" + s);
+            img.putObject("info").put("mimetype", "image/png").put("w", 8).put("h", 8);
         }
-        try {
-            return JSON.readTree("{\"pack\":{\"display_name\":\"Vaoan\"},\"images\":{" + images + "}}");
-        } catch (java.io.IOException e) {
-            throw new IllegalStateException(e);
-        }
+        return content;
     }
 
     private StickerPackCache disk() {
