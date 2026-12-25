@@ -2,6 +2,7 @@ package app.unichat.ui.chats;
 
 import app.unichat.service.ArchiveWaking.Step;
 import app.unichat.service.ArchiveWaking.Waking;
+import app.unichat.service.TaskLines;
 import app.unichat.ui.FxWait;
 import javafx.application.Platform;
 import javafx.scene.Node;
@@ -16,25 +17,18 @@ import org.junit.jupiter.api.condition.EnabledIfSystemProperty;
 
 import java.util.ArrayList;
 import java.util.List;
-import java.util.concurrent.CopyOnWriteArrayList;
 import java.util.concurrent.CountDownLatch;
-import java.util.concurrent.atomic.AtomicReference;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 /**
- * Opening the archive tells the service, and waking shows on top: what it's doing, N of M, then "Al día" for a moment.
- * The person can reach it with the keyboard and hear it, and nothing is cut at 160 %.
+ * Waking shows on top as the core says it (its moments are the core's: {@code service/TasksTest}): what it's doing,
+ * N of M, then "Al día". The person can reach it with the keyboard and hear it, and nothing is cut at 160 %.
  */
 @EnabledIfSystemProperty(named = "unichat.uiTests", matches = "true")
 class RestBarUiTest {
-    private final AtomicReference<Waking> state = new AtomicReference<>();
-    private final List<Runnable> listeners = new CopyOnWriteArrayList<>();
-    /** The bar's "a few seconds" go by when the test says. */
-    private final List<Runnable> later = new CopyOnWriteArrayList<>();
-
     private static void toolkit() throws InterruptedException {
         try {
             CountDownLatch started = new CountDownLatch(1);
@@ -52,7 +46,7 @@ class RestBarUiTest {
 
     private RestBar show(double px, boolean contrast) throws InterruptedException {
         return FxWait.fx(() -> {
-            RestBar b = new RestBar(state::get, listeners::add, listeners::remove, later::add);
+            RestBar b = new RestBar();
             VBox root = new VBox(b);
             root.getStyleClass().add("root");
             if (contrast) root.getStyleClass().add("contrast");
@@ -67,37 +61,24 @@ class RestBarUiTest {
         });
     }
 
-    private void set(Waking w) {
-        state.set(w);
-        listeners.forEach(Runnable::run);
+    private static void set(RestBar bar, Waking w, boolean upToDate) throws InterruptedException {
+        FxWait.onFx(() -> bar.show(TaskLines.waking(w, upToDate)));
     }
 
     private static void close(RestBar bar) throws InterruptedException {
-        FxWait.onFx(() -> {
-            bar.dispose();
-            bar.getScene().getWindow().hide();
-        });
-    }
-
-    /** Whether the archive is open, and what's opened there, is the core's (service/ArchiveOpenTest); the bar only shows. */
-    @Test
-    void aBarGoneStopsListening() throws Exception {
-        toolkit();
-        RestBar bar = show(13);
-        assertEquals(1, listeners.size());
-        close(bar);
-        assertTrue(listeners.isEmpty());
+        FxWait.onFx(() -> bar.getScene().getWindow().hide());
     }
 
     @Test
-    void wakingShowsWhatHowFarThenUpToDateForAMoment() throws Exception {
+    void wakingShowsWhatHowFarThenUpToDate() throws Exception {
         toolkit();
         RestBar bar = show(13);
+        FxWait.onFx(() -> bar.show(null));
         assertFalse(FxWait.fx(bar::isVisible), "nothing woke: no bar");
 
-        set(new Waking(Step.CHATS, 200, 3699));
-        FxWait.until("the bar shows", bar::isVisible);
-        FxWait.until("chats", () -> texts(bar).contains("200 de 3699"));
+        set(bar, new Waking(Step.CHATS, 200, 3699), false);
+        assertTrue(FxWait.fx(bar::isVisible));
+        assertTrue(FxWait.fx(() -> texts(bar).contains("200 de 3699")));
         assertTrue(FxWait.fx(() -> texts(bar).contains("Reactivando lo archivado de Discord: recibiendo todo de nuevo…")));
         assertTrue(FxWait.fx(() -> texts(bar).contains("Chats poniéndose al día")));
         assertEquals(200.0 / 3699, FxWait.fx(() -> ((ProgressBar) bar.lookup(".progress-bar")).getProgress()), 1e-9);
@@ -105,13 +86,11 @@ class RestBarUiTest {
         String heard = FxWait.fx(bar::getAccessibleText);
         assertTrue(heard.contains("Reactivando") && heard.contains("200 de 3699"), "a screen reader says it all: " + heard);
 
-        set(new Waking(Step.DONE, 3699, 3699));
-        FxWait.until("up to date", () -> texts(bar).contains("Al día"));
-        assertTrue(FxWait.fx(bar::isVisible), "said for a moment");
+        set(bar, new Waking(Step.DONE, 3699, 3699), true);
+        assertTrue(FxWait.fx(() -> texts(bar).contains("Al día")));
         assertTrue(FxWait.fx(() -> bar.getAccessibleText().contains("Al día")));
-        assertEquals(1, later.size());
-        FxWait.onFx(() -> later.getFirst().run());
-        assertFalse(FxWait.fx(bar::isVisible), "then it goes");
+        FxWait.onFx(() -> bar.show(null));
+        assertFalse(FxWait.fx(bar::isVisible), "the core says nothing more: it goes");
         close(bar);
     }
 
@@ -119,23 +98,13 @@ class RestBarUiTest {
     void aServerOpenedInTheArchiveAndACatchUpThatFailedAreSaid() throws Exception {
         toolkit();
         RestBar bar = show(13);
-        set(new Waking(Step.SERVER, 0, 0, "Furry Moonfest"));
-        FxWait.until("the server", () -> texts(bar).contains("Reactivando Furry Moonfest: recibiendo todo de nuevo…"));
+        set(bar, new Waking(Step.SERVER, 0, 0, "Furry Moonfest"), false);
         assertEquals(List.of("Reactivando Furry Moonfest: recibiendo todo de nuevo…"), FxWait.fx(() -> texts(bar)), "no count for a server");
         assertTrue(FxWait.fx(() -> bar.getAccessibleText().contains("Furry Moonfest")));
 
-        set(new Waking(Step.RETRYING, 100, 3699));
-        FxWait.until("the failure", () -> texts(bar).contains("No se pudo terminar de ponerse al día: se intentará de nuevo en breve"));
+        set(bar, new Waking(Step.RETRYING, 100, 3699), false);
+        assertTrue(FxWait.fx(() -> texts(bar).contains("No se pudo terminar de ponerse al día: se intentará de nuevo en breve")));
         assertTrue(FxWait.fx(() -> texts(bar).contains("100 de 3699")));
-        close(bar);
-    }
-
-    @Test
-    void doneBeforeTheBarWasMadeIsNotShown() throws Exception {
-        toolkit();
-        state.set(new Waking(Step.DONE, 4, 4)); // woken before a language change rebuilt the window
-        RestBar bar = show(13);
-        assertFalse(FxWait.fx(bar::isVisible));
         close(bar);
     }
 
@@ -146,8 +115,8 @@ class RestBarUiTest {
     }
 
     private void cutNothing(boolean contrast) throws InterruptedException {
-        state.set(new Waking(Step.CHATS, 3699, 3699));
         RestBar bar = show(21, contrast);
+        set(bar, new Waking(Step.CHATS, 3699, 3699), false);
         FxWait.settled();
         for (Node n : FxWait.fx(() -> List.copyOf(bar.lookupAll(".label")))) {
             Labeled l = (Labeled) n;

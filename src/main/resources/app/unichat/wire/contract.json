@@ -372,6 +372,20 @@
       } ]
     },
     "bars" : {
+      "actOnTask" : [ {
+        "params" : [ {
+          "type" : "string",
+          "x-name" : "taskId"
+        }, {
+          "type" : "string",
+          "x-name" : "actionId"
+        } ],
+        "types" : [ "java.lang.String", "java.lang.String" ],
+        "result" : {
+          "type" : "null",
+          "x-job" : true
+        }
+      } ],
       "alerts" : [ {
         "params" : [ ],
         "types" : [ ],
@@ -436,6 +450,16 @@
         "types" : [ "java.util.function.Consumer" ],
         "result" : {
           "type" : "null"
+        }
+      } ],
+      "tasks" : [ {
+        "params" : [ ],
+        "types" : [ ],
+        "result" : {
+          "type" : "array",
+          "items" : {
+            "$ref" : "#/$defs/Bars.TaskLine"
+          }
         }
       } ],
       "update" : [ {
@@ -3167,6 +3191,21 @@
         }
       } ]
     },
+    "sending" : {
+      "addAll" : [ {
+        "params" : [ {
+          "type" : "array",
+          "items" : {
+            "$ref" : "#/$defs/UploadQueue.Upload"
+          },
+          "x-name" : "uploads"
+        } ],
+        "types" : [ "java.util.List" ],
+        "result" : {
+          "type" : "null"
+        }
+      } ]
+    },
     "session" : {
       "cloud" : [ {
         "params" : [ ],
@@ -5097,6 +5136,86 @@
         }
       },
       "required" : [ "text", "error" ]
+    },
+    "Bars.TaskAction" : {
+      "x-java" : "app.unichat.api.Bars$TaskAction",
+      "type" : "object",
+      "additionalProperties" : false,
+      "properties" : {
+        "@type" : {
+          "const" : "app.unichat.api.Bars$TaskAction"
+        },
+        "id" : {
+          "type" : "string"
+        },
+        "label" : {
+          "type" : "string"
+        },
+        "a11y" : {
+          "type" : "string"
+        },
+        "enabled" : {
+          "type" : "boolean"
+        }
+      },
+      "required" : [ "id", "label", "a11y", "enabled" ]
+    },
+    "Bars.TaskLine" : {
+      "x-java" : "app.unichat.api.Bars$TaskLine",
+      "type" : "object",
+      "additionalProperties" : false,
+      "properties" : {
+        "@type" : {
+          "const" : "app.unichat.api.Bars$TaskLine"
+        },
+        "id" : {
+          "type" : "string"
+        },
+        "icon" : {
+          "type" : "string"
+        },
+        "picture" : {
+          "type" : [ "string", "null" ],
+          "x-handle" : true
+        },
+        "what" : {
+          "type" : "string"
+        },
+        "detail" : {
+          "type" : "string"
+        },
+        "where" : {
+          "type" : "string"
+        },
+        "whereA11y" : {
+          "type" : "string"
+        },
+        "chatId" : {
+          "type" : [ "string", "null" ]
+        },
+        "stage" : {
+          "type" : "string"
+        },
+        "count" : {
+          "type" : "string"
+        },
+        "countDetail" : {
+          "type" : "string"
+        },
+        "done" : {
+          "type" : [ "number", "null" ]
+        },
+        "a11y" : {
+          "type" : "string"
+        },
+        "actions" : {
+          "type" : "array",
+          "items" : {
+            "$ref" : "#/$defs/Bars.TaskAction"
+          }
+        }
+      },
+      "required" : [ "id", "icon", "what", "detail", "where", "whereA11y", "stage", "count", "countDetail", "a11y", "actions" ]
     },
     "Bars.UpdateLine" : {
       "x-java" : "app.unichat.api.Bars$UpdateLine",
@@ -7456,6 +7575,30 @@
       "x-java" : "app.unichat.api.UpdateCheck$Outcome",
       "enum" : [ "UP_TO_DATE", "NEWER", "FAILED" ]
     },
+    "UploadQueue.Upload" : {
+      "x-java" : "app.unichat.service.UploadQueue$Upload",
+      "type" : "object",
+      "additionalProperties" : false,
+      "properties" : {
+        "@type" : {
+          "const" : "app.unichat.service.UploadQueue$Upload"
+        },
+        "chatId" : {
+          "type" : "string"
+        },
+        "file" : {
+          "type" : "string",
+          "x-handle" : true
+        },
+        "replyToId" : {
+          "type" : [ "string", "null" ]
+        },
+        "as" : {
+          "$ref" : "#/$defs/SendAs"
+        }
+      },
+      "required" : [ "chatId", "file", "as" ]
+    },
     "VaultView" : {
       "x-java" : "app.unichat.api.VaultView",
       "type" : "object",
@@ -7702,6 +7845,30 @@
       "@type" : "app.unichat.api.Bars$Banner",
       "text" : "text",
       "error" : false
+    },
+    "Bars.TaskAction" : {
+      "@type" : "app.unichat.api.Bars$TaskAction",
+      "id" : "text",
+      "label" : "text",
+      "a11y" : "text",
+      "enabled" : false
+    },
+    "Bars.TaskLine" : {
+      "@type" : "app.unichat.api.Bars$TaskLine",
+      "id" : "text",
+      "icon" : "text",
+      "picture" : null,
+      "what" : "text",
+      "detail" : "text",
+      "where" : "text",
+      "whereA11y" : "text",
+      "chatId" : null,
+      "stage" : "text",
+      "count" : "text",
+      "countDetail" : "text",
+      "done" : null,
+      "a11y" : "text",
+      "actions" : [ ]
     },
     "Bars.UpdateLine" : {
       "@type" : "app.unichat.api.Bars$UpdateLine",
@@ -8415,6 +8582,13 @@
       "release" : null
     },
     "UpdateCheck.Outcome" : "UP_TO_DATE",
+    "UploadQueue.Upload" : {
+      "@type" : "app.unichat.service.UploadQueue$Upload",
+      "chatId" : "text",
+      "file" : "f1",
+      "replyToId" : null,
+      "as" : "AS_IS"
+    },
     "VaultView" : {
       "@type" : "app.unichat.api.VaultView",
       "state" : "NONE",

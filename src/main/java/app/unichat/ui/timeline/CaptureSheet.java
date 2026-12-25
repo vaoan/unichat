@@ -292,7 +292,7 @@ public final class CaptureSheet {
                 }
                 List<app.unichat.service.UploadQueue.Upload> uploads = new ArrayList<>();
                 for (String chatId : to) for (Path f : fs) uploads.add(new app.unichat.service.UploadQueue.Upload(chatId, f, null, as));
-                app.unichat.service.UploadQueue.of(svc).addAll(uploads);
+                app.unichat.service.FileSendings.of(svc).addAll(uploads);
                 toast.accept(I18n.n("capture.sending", to.size()));
             }));
         }

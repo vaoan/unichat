@@ -38,6 +38,10 @@ public final class RemoteCore implements AutoCloseable {
         // What the window's service saves is the core's, through the wire; any other service's as before.
         java.util.function.Function<ChatService, Saving> before = app.unichat.service.Savings.current();
         app.unichat.service.Savings.use(s -> s == core.chat ? core.saving : before.apply(s));
+        // Its files to send go to the core's queue, which every window's task bars show.
+        app.unichat.service.FileSending sending = client.role(CoreRoles.SENDING, app.unichat.service.FileSending.class);
+        java.util.function.Function<app.unichat.service.ChatMessaging, app.unichat.service.FileSending> sentBefore = app.unichat.service.FileSendings.current();
+        app.unichat.service.FileSendings.use(s -> s == core.chat ? sending : sentBefore.apply(s));
         return core;
     }
 
@@ -50,10 +54,9 @@ public final class RemoteCore implements AutoCloseable {
     /** Tells {@code r} when the core goes while the window speaks to it (not when the window closes it). */
     public void onLost(Runnable r) { client.onLost(r); }
 
-    /** The window stops speaking to the core: the connection ends, the core goes on; the window's batch of files waits for its next start. */
+    /** The window stops speaking to the core: the connection ends, the core goes on (its batch of files too). */
     @Override
     public void close() {
-        app.unichat.service.UploadQueue.forget(chat);
         client.close();
     }
 

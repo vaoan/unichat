@@ -1,9 +1,11 @@
+bars.actOnTask
 bars.alerts
 bars.banner
 bars.dismissUpdate
 bars.fixAlert
 bars.onChanged
 bars.onToast
+bars.tasks
 bars.update
 chat.addListener
 chat.chats

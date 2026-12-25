@@ -37,7 +37,7 @@ class PlaceSheetUiTest {
         FxWait.onFx(() -> {
             stage = new Stage();
             stage.setOpacity(0);
-            view = new MainView(svc, stage, roles, null, () -> { }, url -> { });
+            view = new MainView(svc, stage, roles, () -> { }, url -> { });
             stage.setScene(new Scene(view, 1000, TimelineWindow.HEIGHT));
             stage.show();
         });

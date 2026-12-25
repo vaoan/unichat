@@ -116,7 +116,7 @@ public final class CloakSend {
             return;
         }
         var _ = Core.protection().start(f.toPath(), out, level).thenAccept(done -> { // null: cancelled or failed, the bar says so
-            if (done != null) UploadQueue.of(svc).addAll(List.of(new UploadQueue.Upload(chatId, done, null, SendAs.DOCUMENT)));
+            if (done != null) app.unichat.service.FileSendings.of(svc).addAll(List.of(new UploadQueue.Upload(chatId, done, null, SendAs.DOCUMENT)));
         });
     }
 

@@ -23,6 +23,8 @@ public final class CoreRoles {
     public static final String TEXTS = "texts";
     /** What the session's chats save ({@link Savings}). */
     public static final String SAVING = "saving";
+    /** Where a window's files to send go: the session's upload queue ({@link app.unichat.service.FileSending}). */
+    public static final String SENDING = "sending";
     /** Signing in, served always ({@link app.unichat.api.Welcome}). */
     public static final String WELCOME = "welcome";
     /** Each window's place, and every chat's draft ({@link app.unichat.api.WindowState}): its own, by its id. */
@@ -76,6 +78,7 @@ public final class CoreRoles {
         roles.put(CHAT, new WireServer.Role(ChatService.class, svc));
         roles.put(TEXTS, new WireServer.Role(Texts.class, Texts.CORE));
         roles.put(SAVING, new WireServer.Role(Saving.class, Savings.of(svc)));
+        roles.put(SENDING, new WireServer.Role(app.unichat.service.FileSending.class, app.unichat.service.FileSendings.queueOf(svc)));
         // Each window's own, from the session's views as they are when it asks (a test starts them anew).
         roles.put(WINDOW, perWindow(app.unichat.api.WindowState.class, svc, app.unichat.api.WindowRoles::place));
         roles.put(BARS, perWindow(app.unichat.api.Bars.class, svc, app.unichat.api.WindowRoles::bars));

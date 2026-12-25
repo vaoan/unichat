@@ -64,6 +64,32 @@ class SessionCoreTest {
         assertTrue(kept.stopped(), "signed out: the same");
     }
 
+    /** The session's batch of files is the core's, kept on this computer, so it picks up after a restart, window or not. */
+    @Test
+    void aSessionsBatchIsKeptOnThisComputer(@org.junit.jupiter.api.io.TempDir java.nio.file.Path dir) throws Exception {
+        Settings.get().setBackend("demo");
+        CompletableFuture<Void> going = new CompletableFuture<>();
+        MockChatService svc = new MockChatService() {
+            @Override
+            public CompletableFuture<Void> sendQueuedFile(String chatId, java.nio.file.Path file, @org.jspecify.annotations.Nullable String replyToId,
+                    app.unichat.service.SendAs as, java.util.function.DoubleConsumer progress) {
+                return going;
+            }
+        };
+        java.nio.file.Path file = java.nio.file.Files.writeString(dir.resolve("kept-" + java.util.UUID.randomUUID() + ".txt"), "hola");
+        java.nio.file.Path kept = app.unichat.service.UploadQueue.keptFile(true);
+        SessionCore core = SessionCore.start(svc);
+        app.unichat.service.UploadQueue queue = app.unichat.service.UploadQueue.of(svc);
+        try {
+            queue.addAll(java.util.List.of(new app.unichat.service.UploadQueue.Upload("!family:demo", file, null, app.unichat.service.SendAs.DOCUMENT)));
+            assertTrue(java.nio.file.Files.readString(kept).contains(file.getFileName().toString()), "kept where the demo's batch is");
+        } finally {
+            queue.cancel(); // what's kept goes with it: no later test takes it up
+            going.complete(null);
+            core.stop();
+        }
+    }
+
     /** Messages still waiting go before the session signs out, whoever asked for it: nothing waiting is lost. */
     @Test
     void signingOutWaitsForWhatIsStillGoing() throws Exception {

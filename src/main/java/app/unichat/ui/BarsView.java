@@ -9,8 +9,8 @@ import javafx.stage.Stage;
 import java.util.function.Consumer;
 
 /**
- * What the core says around the list ({@link Bars}), drawn: the banner on top, the accounts that need a hand and a newer
- * Unichat at the list's foot. Drawn again at each change the core tells, once the window shows (nothing is built while
+ * What the core says around the list ({@link Bars}), drawn: the banner and the task bars on top, the accounts that need a
+ * hand and a newer Unichat at the list's foot. Drawn again at each change the core tells, once the window shows (nothing is built while
  * it's hidden: {@link #catchUp}).
  */
 final class BarsView {
@@ -19,16 +19,19 @@ final class BarsView {
     private final Label banner = new Label();
     private final AccountAlertBar alerts;
     private final UpdateBar update;
+    private final TaskBars tasks;
     private final FxCoalescer redraw = new FxCoalescer(this::redraw);
     private boolean stale;
 
     /**
      * {@code openLink}: an update's page; {@code toast}: each toast the core says to this window, on the FX thread. An
-     * alert's fix is told to the core, which puts the account's sign-in over the window.
+     * alert's fix is told to the core, which puts the account's sign-in over the window. {@code openChat}: a task's chat,
+     * asked of the core; {@code say}: what the core refused of a task's button.
      */
-    BarsView(Bars bars, Stage stage, Consumer<String> openLink, Consumer<Bars.Toast> toast) {
+    BarsView(Bars bars, Stage stage, Consumer<String> openLink, Consumer<Bars.Toast> toast, Consumer<String> openChat, Consumer<String> say) {
         this.bars = bars;
         this.stage = stage;
+        tasks = new TaskBars(bars, openChat, say);
         alerts = new AccountAlertBar(bars::fixAlert);
         update = new UpdateBar(bars::dismissUpdate, openLink);
         banner.getStyleClass().add("connection-banner");
@@ -44,6 +47,9 @@ final class BarsView {
     AccountAlertBar alerts() { return alerts; }
 
     UpdateBar update() { return update; }
+
+    /** The task bar of the core's line {@code id}. */
+    TaskBar task(String id) { return tasks.bar(id); }
 
     private void redraw() {
         if (stage.isShowing()) draw();
@@ -64,6 +70,7 @@ final class BarsView {
         Nodes.show(banner, b != null);
         alerts.show(bars.alerts());
         update.show(bars.update());
+        tasks.draw(bars.tasks());
     }
 
     /** The view goes: the core tells it nothing more. A core already gone (its window ending after it) has nothing to stop. */

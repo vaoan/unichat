@@ -1,7 +1,8 @@
 package app.unichat.ui.timeline;
 
+import app.unichat.service.TaskLines;
 import app.unichat.ui.FxWait;
-import app.unichat.api.ImageProtection;
+import app.unichat.ui.TaskBar;
 import app.unichat.api.Protection;
 import app.unichat.api.ProtectionLevel;
 import javafx.application.Platform;
@@ -20,7 +21,6 @@ import java.nio.file.Path;
 import java.util.List;
 import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.CopyOnWriteArrayList;
-import java.util.concurrent.atomic.AtomicInteger;
 import javax.imageio.ImageIO;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
@@ -43,12 +43,12 @@ class CloakBarUiTest {
 
     @Test
     void nothingIsCutAtAnyTextSize() throws Exception {
-        Fake job = new Fake();
         // Linux's fonts are wider than the Mac's: "falta menos de un minuto" lost its end there, in CI only. A wide font
         // here shows it on any system.
         for (String font : List.of("System", "Monospaced")) for (double px : List.of(13.0, 21.0)) {
             CloakBar bar = FxWait.fx(() -> {
-                CloakBar b = new CloakBar(job);
+                CloakBar b = new CloakBar();
+                b.show(TaskLines.protection(PROTECTING, System.currentTimeMillis()));
                 Stage stage = new Stage();
                 VBox root = new VBox(b);
                 root.getStyleClass().add("root");
@@ -81,41 +81,28 @@ class CloakBarUiTest {
     }
 
     @Test
-    void itsCrossCancelsThroughTheRoleAndItLetsGoOnceOutOfTheWindow() throws Exception {
-        Fake job = new Fake();
+    void itsCrossCancelsThroughTheCore() throws Exception {
+        List<String> pressed = new CopyOnWriteArrayList<>();
         Stage[] stage = new Stage[1];
         CloakBar bar = FxWait.fx(() -> {
-            CloakBar b = new CloakBar(job);
+            CloakBar b = new CloakBar();
+            b.use(new TaskBar.Hands((task, action) -> pressed.add(task + "/" + action), chat -> { }));
+            b.show(TaskLines.protection(PROTECTING, System.currentTimeMillis()));
             stage[0] = new Stage();
             stage[0].setScene(new Scene(new VBox(b), 600, 200));
             stage[0].show();
             return b;
         });
-        assertEquals(1, job.listeners.size(), "it listens while in a window");
-        FxWait.onFx(() -> ((javafx.scene.control.Button) bar.lookupAll(".button").iterator().next()).fire());
-        assertEquals(1, job.cancelled.get(), "the cross while protecting cancels");
+        javafx.scene.control.Button cross = FxWait.fx(() -> (javafx.scene.control.Button) bar.lookupAll(".button").iterator().next());
+        assertEquals(app.unichat.support.I18n.t("cloak.bar.cancel"), FxWait.fx(cross::getAccessibleText));
+        FxWait.onFx(cross::fire);
+        assertEquals(List.of("protection/cancel"), pressed, "the cross while protecting cancels, through the core");
+        FxWait.onFx(() -> bar.show(TaskLines.protection(PROTECTING, System.currentTimeMillis())));
+        assertTrue(FxWait.fx(() -> cross == bar.lookupAll(".button").iterator().next()), "drawn again, it's the same button: the focus stays");
         FxWait.onFx(stage[0]::close);
-        FxWait.onFx(() -> ((VBox) bar.getParent()).getChildren().clear());
-        assertTrue(job.listeners.isEmpty(), "out of the window, it stops listening");
     }
 
-    /** A protection at 37 %, started a minute ago, that records what the bar asks. */
-    private static final class Fake implements ImageProtection {
-        final List<Runnable> listeners = new CopyOnWriteArrayList<>();
-        final AtomicInteger cancelled = new AtomicInteger();
-        final Protection status = new Protection(Protection.Phase.PROTECTING, "una foto de vacaciones.jpg", ProtectionLevel.MEDIUM,
-                null, 0.37, System.currentTimeMillis() - 60_000, null);
-
-        @Override public Protection status() { return status; }
-        @Override public void addListener(Runnable l) { listeners.add(l); }
-        @Override public void removeListener(Runnable l) { listeners.remove(l); }
-        @Override public java.util.concurrent.CompletableFuture<@org.jspecify.annotations.Nullable Path> start(Path in, Path out, ProtectionLevel level) {
-            return java.util.concurrent.CompletableFuture.completedFuture(null);
-        }
-        @Override public void cancel() { cancelled.incrementAndGet(); }
-        @Override public void dismiss() { /* nothing finished */ }
-        @Override public boolean canInstall() { return true; }
-        @Override public boolean installed() { return true; }
-        @Override public long downloadMb() { return 0; }
-    }
+    /** A protection at 37 %, started a minute ago. */
+    private static final Protection PROTECTING = new Protection(Protection.Phase.PROTECTING, "una foto de vacaciones.jpg",
+            ProtectionLevel.MEDIUM, null, 0.37, System.currentTimeMillis() - 60_000, null);
 }

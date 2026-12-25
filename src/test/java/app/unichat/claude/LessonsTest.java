@@ -34,6 +34,7 @@ class LessonsTest {
             Map.entry("test-sleep", new String[] {"src/test/java/X.java", "        Thread.sleep(200);"}), // lesson-ok: test-sleep
             Map.entry("test-timed-wait", new String[] {"src/test/java/X.java", "        assertTrue(done.await(5, TimeUnit.SECONDS));"}), // lesson-ok: test-timed-wait
             Map.entry("test-implicit-exit", new String[] {"src/test/java/X.java", "        Platform.setImplicitExit(true);"}), // lesson-ok: test-implicit-exit
+            Map.entry("ui-upload-queue", new String[] {"src/main/java/app/unichat/ui/X.java", "        UploadQueue.of(svc).addAll(uploads);"}), // lesson-ok: ui-upload-queue
             Map.entry("ui-service-class", new String[] {"src/main/java/app/unichat/ui/X.java", "        if (svc instanceof MockChatService) return;"}), // lesson-ok: ui-service-class
             Map.entry("static-text", new String[] {"src/main/java/X.java", "    private static final String TITLE = I18n.t(\"x\");"}),
             Map.entry("gif-as-image", new String[] {"src/main/java/X.java", "        view.setImage(new Image(file + \".gif\"));"}),

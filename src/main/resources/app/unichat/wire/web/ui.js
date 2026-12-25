@@ -8,7 +8,7 @@ import {
   welcome_login, welcome_useLocal, welcome_demo, window_views, window_place, window_onPlace, window_show, window_open,
   window_draft, window_setDraft, window_focus, window_canNotify, window_onNotice, window_onTitle, chat_chats, chat_messages,
   chat_addListener, chat_sendText, session_logout, bars_banner, bars_alerts, bars_update, bars_dismissUpdate, bars_fixAlert,
-  bars_onChanged, bars_onToast, chatList_view, chatList_choose, chatList_open, chatList_openChat, chatList_onChanged,
+  bars_tasks, bars_actOnTask, bars_onChanged, bars_onToast, chatList_view, chatList_choose, chatList_open, chatList_openChat, chatList_onChanged,
   window_search, window_openSpace, window_closeSheet, chatList_menu, chatList_act,
   settings_nav, settings_page, settings_onChanged, settings_show, look_look, look_onChanged,
 } from './contract.js';
@@ -19,6 +19,7 @@ import { Chats } from './views/chats.js';
 import { Chat } from './views/chat.js';
 import { Composer } from './views/composer.js';
 import { Bars, Toast } from './views/bars.js';
+import { Tasks } from './views/tasks.js';
 import { Sheet, Ask } from './views/sheet.js';
 import { Menu } from './views/menu.js';
 import { SettingsFrame } from './views/settings-frame.js';
@@ -35,7 +36,7 @@ const KEYS = ['web.title', 'web.views', 'web.chats', 'web.messages', 'web.write'
   'chatList.accounts', 'chatList.favoritesMore', 'recover.button', 'common.close', 'settings.title', 'web.rowMenu',
   'settings.close', 'settings.vault.code.copied'];
 
-const NO_BARS = {banner: null, alerts: [], update: null};
+const NO_BARS = {banner: null, alerts: [], update: null, tasks: []};
 
 export class App extends Component {
   state = {stage: 'starting', t: {}, lost: false, error: '', busy: false, local: false, progress: '',
@@ -132,8 +133,8 @@ export class App extends Component {
 
   async refreshBars() {
     const asked = ++this.barsAsked;
-    const [banner, alerts, update] = await Promise.all([bars_banner(), bars_alerts(), bars_update()]);
-    if (asked === this.barsAsked) this.setState({bars: {banner, alerts, update}});
+    const [banner, alerts, update, tasks] = await Promise.all([bars_banner(), bars_alerts(), bars_update(), bars_tasks()]);
+    if (asked === this.barsAsked) this.setState({bars: {banner, alerts, update, tasks}});
   }
 
   // The list as the core draws it now; an answer older than the last one asked changes nothing.
@@ -292,6 +293,8 @@ export class App extends Component {
           onMenu=${(id, opener, x, y) => this.openMenu(id, opener, x, y)} onAction=${(a, opener) => this.choose('header', a, opener)}/>
       </div>
       <main class="chat">
+        <${Tasks} tasks=${s.bars.tasks} onAct=${(task, action) => this.ask(() => bars_actOnTask(task, action))}
+          onOpenChat=${id => this.ask(() => chatList_openChat(id))}/>
         <${Chat} t=${t} chat=${chat} messages=${s.messages}/>
         <${Toast} toast=${s.toast}/>
         ${chat && html`<${Composer} t=${t} draft=${s.draft}

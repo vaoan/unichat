@@ -140,10 +140,11 @@ class BarsTest {
     @Test
     void nobodyListeningLetsTheSessionAndTheDiskGo() {
         WindowViews views = views();
+        var _ = Savings.of(svc); // what the session saves is there, as a session starts it (SessionCore): it's no bar's
         int before = svc.listening();
         views.bars("one").onChanged(() -> { });
         views.bars("one").onChanged(null);
-        assertEquals(before, svc.listening(), "the service no longer holds the bars");
+        assertEquals(before, svc.listening(), "the service no longer holds the bars: " + svc.listeners());
         assertFalse(updates.heard(), "nor the update check");
         disk.serverStopped(true); // told to nobody, and nothing fails
     }

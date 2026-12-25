@@ -20,7 +20,7 @@ and their sign-in are the "Signing in" rows, phase 7's, whose tests join the Acc
 |---|---|---|---|
 | Window frame, bars, toasts | Three columns: rail, chat list (260 to 480 px), open chat with its side panel. | WebShellUiTest.itListsTheCoresChats | 1 |
 | Window frame, bars, toasts | Connection banner: connecting, syncing, offline, logged out, "Syncing <networks>…", disk low or failing, server | WebBarsUiTest.theBannerSaysWhatTheCoreSays | 2 |
-| Window frame, bars, toasts | Task bars, one above the other: | — | 2 |
+| Window frame, bars, toasts | Task bars, one above the other: | WebBarsUiTest.theCoresTasksShowOneAboveTheOther | 2 |
 | Window frame, bars, toasts | Update bar: download or dismiss (`Core.updates().pending/dismiss`). | WebBarsUiTest.anUpdateCanBeDownloadedOrDismissed | 2 |
 | Window frame, bars, toasts | Account alerts at the foot of the list (session closed, with a link to fix it; `addAccount`). | WebBarsUiTest.aClosedSessionIsSaidAtTheFootWithItsFix | 2 |
 | Window frame, bars, toasts | Toast above the composer, shown for 3 s (5 s with reduced motion). | WebBarsUiTest.aToastShowsForTheTimeTheCoreSays | 2 |

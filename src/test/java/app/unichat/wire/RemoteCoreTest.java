@@ -11,6 +11,7 @@ import java.lang.reflect.Proxy;
 import java.util.List;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
@@ -47,14 +48,33 @@ class RemoteCoreTest {
         }
     }
 
-    /** A window that lets its core go leaves its batch of files for its next start: nothing more is tried through the closed link. */
+    /**
+     * A window's files to send go to the core's queue (the one every window's task bars show), and they go on going up
+     * once the window lets its core go.
+     */
     @Test
-    void theWindowLettingItsCoreGoStopsItsUploads() throws Exception {
-        try (WireServer server = WireServer.start(CoreRoles.full(new MockChatService()))) {
-            RemoteCore core = RemoteCore.use(WireClient.connect(server.address(), server.token())); // NOPMD: CloseResource, closing it is the step tested
-            app.unichat.service.UploadQueue queue = app.unichat.service.UploadQueue.of(core.chat(), null);
+    void theWindowsFilesGoToTheCoresQueueAndOutliveTheWindow(@org.junit.jupiter.api.io.TempDir java.nio.file.Path dir) throws Exception {
+        java.util.concurrent.CompletableFuture<Void> going = new java.util.concurrent.CompletableFuture<>();
+        MockChatService svc = new MockChatService() {
+            @Override
+            public java.util.concurrent.CompletableFuture<Void> sendQueuedFile(String chatId, java.nio.file.Path file,
+                    @org.jspecify.annotations.Nullable String replyToId, app.unichat.service.SendAs as, java.util.function.DoubleConsumer progress) {
+                return going;
+            }
+        };
+        java.nio.file.Path file = java.nio.file.Files.writeString(dir.resolve("nota.txt"), "hola");
+        try (WireServer server = WireServer.start(CoreRoles.full(svc))) {
+            RemoteCore core = RemoteCore.use(WireClient.connect(server.address(), server.token())); // NOPMD: CloseResource, closing it is a step tested
+            app.unichat.service.FileSendings.of(core.chat()).addAll(List.of(
+                    new app.unichat.service.UploadQueue.Upload("!family:demo", file, null, app.unichat.service.SendAs.DOCUMENT)));
+            app.unichat.service.UploadQueue queue = app.unichat.service.UploadQueue.of(svc);
+            assertEquals(file, Present.of(queue.status().current()).file(), "the core's queue has it");
             core.close();
-            assertTrue(queue.stopped(), "its queue stopped with the link");
+            assertFalse(queue.stopped(), "the window gone, the core's batch goes on");
+            queue.cancel();
+            going.complete(null);
+        } finally {
+            app.unichat.service.UploadQueue.forget(svc);
         }
     }
 
@@ -98,7 +118,7 @@ class RemoteCoreTest {
             RemoteCore.use(client);
             assertTrue(Proxy.isProxyClass(Core.preferences().getClass()));
             assertEquals(scale, Core.preferences().fontScale());
-            assertEquals(CoreRoles.coreGetters().size(), CoreRoles.full(new MockChatService()).size() - 8, "chat, texts, saving, window, bars, the chat list, settings and look besides");
+            assertEquals(CoreRoles.coreGetters().size(), CoreRoles.full(new MockChatService()).size() - 9, "chat, texts, saving, sending, window, bars, the chat list, settings and look besides");
         }
     }
 

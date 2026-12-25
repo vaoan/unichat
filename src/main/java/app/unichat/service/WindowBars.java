@@ -68,6 +68,16 @@ final class WindowBars implements Bars {
     }
 
     @Override
+    public List<TaskLine> tasks() {
+        return views.changes().tasks().lines();
+    }
+
+    @Override
+    public java.util.concurrent.CompletableFuture<Void> actOnTask(String taskId, String actionId) {
+        return views.changes().tasks().act(taskId, actionId);
+    }
+
+    @Override
     public void dismissUpdate() {
         AppUpdates u = views.updates();
         Release r = u.pending();

@@ -11,7 +11,10 @@ import app.unichat.model.AccountStatus;
 import app.unichat.model.Chat;
 import app.unichat.model.ConnectionState;
 import app.unichat.model.Network;
+import app.unichat.service.ArchiveWaking;
 import app.unichat.service.FakeUpdates;
+import app.unichat.service.SendAs;
+import app.unichat.service.UploadQueue;
 import app.unichat.service.ToldService;
 import app.unichat.service.WindowStates;
 import app.unichat.service.WindowViews;
@@ -20,10 +23,17 @@ import app.unichat.support.ManualLater;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.condition.EnabledIfSystemProperty;
+import org.junit.jupiter.api.io.TempDir;
+import org.jspecify.annotations.Nullable;
 
+import java.nio.file.Files;
+import java.nio.file.Path;
 import java.time.Clock;
 import java.time.ZoneId;
 import java.util.List;
+import java.util.concurrent.CompletableFuture;
+import java.util.concurrent.CopyOnWriteArrayList;
+import java.util.function.DoubleConsumer;
 
 import static app.unichat.web.WebSteps.quoted;
 import static app.unichat.web.WebSteps.ready;
@@ -31,16 +41,45 @@ import static app.unichat.web.WebSteps.settled;
 import static app.unichat.web.WebSteps.windowId;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 
-/** The web window draws the bars the core says ({@code bars}): the banner, the update, the account alerts, the toasts. */
+/**
+ * The web window draws the bars the core says ({@code bars}): the banner, the update, the account alerts, the toasts,
+ * and the task bars one above the other.
+ */
 @EnabledIfSystemProperty(named = "unichat.uiTests", matches = "true")
 class WebBarsUiTest {
-    private final ToldService svc = new ToldService();
+    private final WorkingService svc = new WorkingService();
     private final AppUpdates before = Core.updates();
-    private final WindowViews views = WindowViews.start(svc, WindowStates.shared(), new ManualLater(), Clock.system(ZoneId.systemDefault()));
+    private final ManualLater later = new ManualLater();
+    private final WindowViews views = WindowViews.start(svc, WindowStates.shared(), later, Clock.system(ZoneId.systemDefault()));
+    @TempDir Path dir;
+
+    /** The demo whose archive the test wakes and whose files to send stay going up until the test ends. */
+    private static final class WorkingService extends ToldService {
+        final CompletableFuture<Void> sending = new CompletableFuture<>();
+        final List<Runnable> wakingHeard = new CopyOnWriteArrayList<>();
+        volatile ArchiveWaking.@Nullable Waking waking;
+
+        @Override public ArchiveWaking.@Nullable Waking waking() { return waking; }
+        @Override public void addWakingListener(Runnable l) { wakingHeard.add(l); }
+        @Override public void removeWakingListener(Runnable l) { wakingHeard.remove(l); }
+
+        @Override
+        public CompletableFuture<Void> sendQueuedFile(String chatId, Path file, @Nullable String replyToId, SendAs as, DoubleConsumer progress) {
+            return sending;
+        }
+
+        void wake(ArchiveWaking.Waking w) {
+            waking = w;
+            wakingHeard.forEach(Runnable::run);
+        }
+    }
 
     @AfterEach
     void clean() {
         Core.use(before);
+        UploadQueue.of(svc).cancel();
+        svc.sending.complete(null);
+        UploadQueue.forget(svc);
         WindowViews.forget(svc);
         WindowStates.shared().flush();
         Settings.get().clearSession();
@@ -115,6 +154,38 @@ class WebBarsUiTest {
         try (CoreAlone core = CoreAlone.start(svc); HeadlessChrome chrome = HeadlessChrome.start(); WebPage p = chrome.page()) {
             ready(p, core);
             p.waitFor("document.querySelector('#toast[role=status]')?.textContent === 'x'");
+        }
+    }
+
+    @Test
+    void theCoresTasksShowOneAboveTheOther() throws Exception {
+        Chat chat = WebSteps.inboxChats(svc).getFirst();
+        Path a = Files.writeString(dir.resolve("nota.txt"), "hola");
+        Path b = Files.writeString(dir.resolve("otra.txt"), "adiós");
+        try (CoreAlone core = CoreAlone.start(svc); HeadlessChrome chrome = HeadlessChrome.start(); WebPage p = chrome.page()) {
+            ready(p, core);
+            settled(p);
+            String window = windowId(p);
+            UploadQueue.of(svc).addAll(List.of(new UploadQueue.Upload(chat.id(), a, null, SendAs.DOCUMENT),
+                    new UploadQueue.Upload(chat.id(), b, null, SendAs.DOCUMENT)));
+            svc.wake(new ArchiveWaking.Waking(ArchiveWaking.Step.CHATS, 2, 10));
+            later.runAll(); // the core tells the windows once for both
+            List<Bars.TaskLine> said = views.bars(window).tasks();
+            p.waitFor("String([...document.querySelectorAll('.tasks .task')].map(t => t.dataset.id)) === 'uploads,waking'");
+            assertEquals(said.get(0).what(), p.text(".tasks .task[data-id=uploads] .what"));
+            assertEquals(said.get(1).count(), p.text(".tasks .task[data-id=waking] .count"));
+            assertEquals("0.2", p.eval("String(document.querySelector('.tasks .task[data-id=waking] progress').value)"));
+            assertEquals(said.get(0).a11y(), p.eval("document.querySelector('.tasks .task[data-id=uploads]').getAttribute('aria-label')"));
+
+            p.click(".tasks .task[data-id=uploads] button.where");
+            settled(p);
+            assertEquals(chat.id(), WindowStates.shared().of(window).place().chatId(), "its chat opens through the core");
+
+            Bars.TaskAction cancel = said.get(0).actions().getFirst();
+            assertEquals(cancel.a11y(), p.eval("document.querySelector('.tasks .task[data-id=uploads] .actions button').getAttribute('aria-label')"));
+            p.click(".tasks .task[data-id=uploads] .actions button");
+            settled(p);
+            assertEquals(1, UploadQueue.of(svc).status().total(), "what hadn't started is dropped: the one going up stays");
         }
     }
 }

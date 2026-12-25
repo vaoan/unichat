@@ -1,8 +1,6 @@
 package app.unichat.ui.timeline;
 
 import app.unichat.service.MockChatService;
-import app.unichat.service.SendAs;
-import app.unichat.service.UploadQueue;
 import app.unichat.support.Seen;
 import app.unichat.ui.FxWait;
 import app.unichat.ui.Showing;
@@ -16,28 +14,21 @@ import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.condition.EnabledIfSystemProperty;
-import org.junit.jupiter.api.io.TempDir;
 import org.jspecify.annotations.Nullable;
 
-import java.nio.file.Files;
-import java.nio.file.Path;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.CountDownLatch;
-import java.util.function.DoubleConsumer;
 
 /**
- * While nobody can see Unichat the timeline's counters rest: the AI's "writing… N s" and the upload bar's countdown to
- * the next try. They count again once it's seen.
+ * While nobody can see Unichat the timeline's counters rest: the AI's "writing… N s" (the upload bar's countdown is the
+ * core's). They count again once it's seen.
  */
 @EnabledIfSystemProperty(named = "unichat.uiTests", matches = "true")
 class SeenTimelineAnimationsUiTest {
-    @TempDir Path dir;
     private final List<Stage> stages = new ArrayList<>();
     private final List<Runnable> after = new ArrayList<>();
-    @SuppressWarnings("NullAway.Init") // each test sets it before use
-    private UploadBar bar;
 
     @BeforeAll
     static void toolkit() throws Exception {
@@ -56,7 +47,6 @@ class SeenTimelineAnimationsUiTest {
         Seen.reset(true);
         after.forEach(Runnable::run);
         FxWait.onFx(() -> {
-            if (bar != null) bar.dispose();
             stages.forEach(Stage::close);
             AiButtons.show(false);
         });
@@ -106,21 +96,7 @@ class SeenTimelineAnimationsUiTest {
         });
         restsWhileUnseen("the AI's working line", () -> composer.lookupAll(".ai-status").stream().anyMatch(Showing::animating));
 
-        // A file that can't go up waits for its next try, counting the seconds down.
-        Path file = Files.writeString(dir.resolve("nota.txt"), "hola");
-        MockChatService failing = new MockChatService() {
-            @Override
-            public CompletableFuture<Void> sendFile(String chatId, Path f, @Nullable String replyToId, SendAs as, DoubleConsumer progress) {
-                return CompletableFuture.failedFuture(new java.io.IOException("sin red"));
-            }
-        };
-        UploadQueue queue = UploadQueue.of(failing, null);
-        after.add(queue::cancel);
-        bar = FxWait.fx(() -> new UploadBar(queue, failing, id -> { }));
-        window(bar);
-        queue.addAll(List.of(new UploadQueue.Upload("!family:demo", file, null, SendAs.DOCUMENT)));
-        FxWait.until("waiting for the next try", () -> queue.status().phase() == UploadQueue.Phase.RETRYING);
-        restsWhileUnseen("the upload bar's countdown", () -> Showing.animating(bar));
+        // The upload bar's countdown is the core's timer now (service/TasksTest.aRetryCountsDownEachSecond).
     }
 
     @Test

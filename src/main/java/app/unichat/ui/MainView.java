@@ -7,7 +7,6 @@ import app.unichat.service.ChatFilter;
 import app.unichat.ui.chats.ChatListPane;
 import app.unichat.ui.chats.ChatOptions;
 import app.unichat.ui.chats.CommandBar;
-import app.unichat.ui.chats.ExploreBar;
 import app.unichat.ui.chats.AskSheet;
 import app.unichat.ui.chats.RowMenus;
 import app.unichat.ui.chats.InfoPane;
@@ -25,11 +24,9 @@ import app.unichat.ui.media.AudioPlayback;
 import app.unichat.ui.media.ImageCache;
 import app.unichat.ui.settings.SettingsWindow;
 import app.unichat.ui.settings.LookFollower;
-import app.unichat.ui.timeline.CloakBar;
 import app.unichat.ui.timeline.CloakSend;
 import app.unichat.ui.timeline.Composer;
 import app.unichat.ui.timeline.ThreadPane;
-import app.unichat.ui.timeline.UploadBar;
 import app.unichat.model.Chat;
 import app.unichat.model.MediaLibrary;
 import app.unichat.model.Network;
@@ -83,11 +80,7 @@ public final class MainView extends StackPane {
     /** The one audio playing, whichever chat is open. */
     private final AudioPlayback audio;
     /** The batch going up, whichever chat is open. */
-    private final UploadBar uploads;
     private final app.unichat.ui.timeline.ForwardBar forwards;
-    private final ExploreBar exploring;
-    private final app.unichat.ui.chats.RestBar resting;
-    private final app.unichat.ui.chats.OlderChatsBar olderChats;
     /** "Load older chats" from the rail's network menu and ⌘K; none when the service has no older chats. */
     private final app.unichat.ui.chats.@Nullable OlderChatsLauncher olderLauncher;
     /**
@@ -132,7 +125,7 @@ public final class MainView extends StackPane {
 
     /** A window of its own (tests): its roles the core's under an id no other view has, so none shares a place. */
     public MainView(ChatService given, Stage stage, Runnable onLogout, Consumer<String> openLink) {
-        this(given, stage, testRoles(given), null, onLogout, openLink); // its uploads in memory: a batch it leaves is no later test's
+        this(given, stage, testRoles(given), onLogout, openLink);
     }
 
     private static app.unichat.api.WindowRoles testRoles(ChatService given) {
@@ -140,13 +133,8 @@ public final class MainView extends StackPane {
         return app.unichat.service.WindowSide.roles(given, "test-" + java.util.UUID.randomUUID());
     }
 
-    /**
-     * {@code roles}: this window's in the core: its place, where it opens and what it tells as the person moves, and its bars.
-     * {@code uploadsKept}: where a batch of files waits across a restart ({@code UploadQueue.keptFile}), or null for
-     * nowhere (a test's own window).
-     */
-    public MainView(ChatService given, Stage stage, app.unichat.api.WindowRoles roles, java.nio.file.@Nullable Path uploadsKept,
-                    Runnable onLogout, Consumer<String> openLink) {
+    /** {@code roles}: this window's in the core: its place, where it opens and what it tells as the person moves, and its bars. */
+    public MainView(ChatService given, Stage stage, app.unichat.api.WindowRoles roles, Runnable onLogout, Consumer<String> openLink) {
         this.svc = app.unichat.service.WindowSide.of(given); // the core, as this window speaks to it
         this.roles = roles;
         this.place = new KeptPlace(roles.place());
@@ -161,7 +149,7 @@ public final class MainView extends StackPane {
         menus = new RowMenus(roles.list(), new AskSheet(this::showOverlay, this::hideOverlay, this::toast));
         listPane = new ChatListPane(this.svc, place, menus);
         listPane.setOnChatAsked(id -> expect(id, null));
-        barsView = new BarsView(roles.bars(), stage, openLink, this::showToast);
+        barsView = new BarsView(roles.bars(), stage, openLink, this::showToast, this::openChatId, this::toast);
         listPane.setFooter(barsView.update());
         listPane.setFooter(barsView.alerts());
         thread = new ThreadPane(this.svc, openLink, this::toggleInfo, this::toast, audio, menus, library, place);
@@ -214,12 +202,10 @@ public final class MainView extends StackPane {
 
         BorderPane main = new BorderPane(split);
         main.setLeft(rail);
-        uploads = new UploadBar(app.unichat.service.UploadQueue.of(this.svc, uploadsKept), this.svc, this::openChatId);
-        exploring = new ExploreBar(app.unichat.service.Savings.of(this.svc), this.svc, this::openChatId);
-        resting = new app.unichat.ui.chats.RestBar(this.svc);
-        olderChats = app.unichat.ui.chats.OlderChatsBar.of(this.svc);
-        main.setTop(new javafx.scene.layout.VBox(barsView.banner(), new AudioBar(audio, c -> openChatId(c.id())), uploads, forwards, exploring,
-                resting, new CloakBar(Core.protection()), olderChats));
+        main.setTop(new javafx.scene.layout.VBox(barsView.banner(), new AudioBar(audio, c -> openChatId(c.id())),
+                barsView.task(app.unichat.service.TaskLines.UPLOADS), forwards, barsView.task(app.unichat.service.TaskLines.EXPLORING),
+                barsView.task(app.unichat.service.TaskLines.WAKING), barsView.task(app.unichat.service.TaskLines.PROTECTION),
+                barsView.task(app.unichat.service.TaskLines.OLDER_CHATS)));
 
         overlay.getStyleClass().add("overlay");
         overlay.setVisible(false);
@@ -264,11 +250,7 @@ public final class MainView extends StackPane {
         stage.showingProperty().removeListener(onShowing);
         thread.dispose();
         audio.stop();
-        uploads.dispose();
         forwards.dispose();
-        exploring.dispose();
-        resting.dispose();
-        olderChats.dispose();
         barsView.dispose();
         listPane.dispose();
         svc.removeListener(listener);

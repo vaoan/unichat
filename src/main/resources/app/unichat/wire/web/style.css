@@ -126,3 +126,16 @@ main.chat { display: flex; flex-direction: column; min-height: 0; }
 :root[data-spacing=on] body { line-height: 1.8; letter-spacing: .02em; word-spacing: .08em; }
 :root[data-font=on] body { font-family: Verdana, "Atkinson Hyperlegible", Tahoma, sans-serif; }
 :root[data-compact=on] .rows .row { padding: .3rem .8rem; }
+/* The task bars on top of the chat, one above the other: what, its file and chat, its stage and bar | its numbers | its buttons. */
+.tasks { list-style: none; margin: 0; padding: 0; }
+.tasks .task { display: flex; gap: .75rem; align-items: center; padding: .5rem 1rem; border-bottom: 1px solid var(--line); }
+.tasks .texts { flex: 1; display: flex; flex-direction: column; gap: .15rem; min-width: 0; }
+.tasks .what, .tasks .detail, .tasks .stage { overflow-wrap: anywhere; }
+.tasks .detail-row { display: flex; gap: .5rem; flex-wrap: wrap; }
+.tasks .where { border: none; background: none; padding: 0; color: var(--accent); text-decoration: underline; cursor: pointer; }
+.tasks .stage, .tasks .count-detail { opacity: .8; font-size: .9em; }
+.tasks progress { width: 100%; }
+.tasks .numbers { display: flex; flex-direction: column; align-items: flex-end; min-width: 6em; }
+.tasks .count { font-weight: bold; }
+.tasks .actions { display: flex; gap: .25rem; }
+.tasks .actions button { border: 1px solid var(--line); border-radius: .4rem; background: none; padding: .2rem .6rem; cursor: pointer; }

@@ -410,7 +410,7 @@ public final class Composer extends VBox {
             } else {
                 List<UploadQueue.Upload> uploads = new java.util.ArrayList<>();
                 for (File f : files) uploads.add(new UploadQueue.Upload(chat, f.toPath(), uploads.isEmpty() ? reply : null, as));
-                UploadQueue.of(svc).addAll(uploads);
+                app.unichat.service.FileSendings.of(svc).addAll(uploads); // the core's queue, which the task bars show
             }
         });
         cancelMode();

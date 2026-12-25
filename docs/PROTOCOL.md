@@ -86,8 +86,13 @@ What a window says around its list is the core's too (`bars` role, per window li
 (`bars_banner`: the connection, the disk first, networks reconnecting; `error` for one to fix), the account alerts at
 the list's foot (`bars_alerts`, each with its fix's words), a newer Unichat (`bars_update`, with the page to download it
 from; `bars_dismissUpdate`), and toasts (`bars_onToast`: the text and how long it shows, longer with reduced motion; the
-preferences' warning comes first). `bars_onChanged` says when to ask again; `bars_fixAlert` puts the settings' sheet
-for that network's new account in the window's place.
+preferences' warning comes first), and the task bars (`bars_tasks`: one line per piece of work going, in the bars'
+order: files going up, a chat's past explored, what rested waking, a picture protected, older chats loading; each with
+its texts, its chat, how far (`done`, null for no bar, -1 for one that moves without a count) and its buttons, pressed
+with `bars_actOnTask`, which refuses a button no longer offered). `bars_onChanged` says when to ask again (at most every
+100 ms for the task bars); `bars_fixAlert` puts the settings' sheet for that network's new account in the window's place.
+A window's files to send go to the session's queue through the `sending` role (`sending_addAll`), so every window's
+task bars show them.
 
 The chat list is the core's drawing (`chatList` role, per window): `chatList_view` gives the whole list as it shows now
 for that window's place: its title, whether it offers a new chat, the filters and accounts as choices (`on` for the one

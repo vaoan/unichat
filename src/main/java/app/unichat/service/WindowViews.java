@@ -71,7 +71,8 @@ public final class WindowViews {
         this.disk = disk;
         this.updates = updates;
         this.toasts = new Toasts(svc::preferencesWarning);
-        this.changes = new BarChanges(svc, disk, updates);
+        this.changes = new BarChanges(svc, disk, updates, new Tasks.Sources(() -> UploadQueue.of(svc), () -> Savings.of(svc), svc,
+                Core::protection, svc::olderChats, svc), later, clock);
         this.listChanges = new ListChanges(svc, states, later, List.of(new Reading(svc, states), new ArchiveOpen(svc, states, later),
                 new OpenChatGone(svc, states)));
         this.offers = new SpaceOffers(svc, later, toasts, listChanges::soon);

@@ -86,6 +86,8 @@ public final class SessionCore implements Session {
         if (looksForUpdates(svc)) app.unichat.update.UpdateChecker.get().start(); // with the core's settings, a window alone or not
         if (!svc.demo() || System.getProperty("unichat.snapshot") != null) core.startCloud();
         app.unichat.service.WindowViews.of(svc).useSession(core); // the settings sign out of it and draw its cloud
+        // The session's batch of files is kept on this computer (the demo's apart) and picks up where it was, window or not.
+        var _ = app.unichat.service.UploadQueue.of(svc, app.unichat.service.UploadQueue.keptFile(svc.demo()));
         svc.start();
         return core;
     }

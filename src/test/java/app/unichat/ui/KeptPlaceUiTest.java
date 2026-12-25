@@ -85,7 +85,7 @@ class KeptPlaceUiTest {
         Window w = FxWait.fx(() -> {
             Stage stage = new Stage();
             stage.setOpacity(0);
-            MainView view = new MainView(svc, stage, roles(state), null, () -> { }, url -> { });
+            MainView view = new MainView(svc, stage, roles(state), () -> { }, url -> { });
             Scene scene = new Scene(view, 1000, TimelineWindow.HEIGHT);
             Theme.register(scene);
             stage.setScene(scene);
@@ -152,7 +152,7 @@ class KeptPlaceUiTest {
         MainView one = FxWait.fx(() -> {
             stage[0] = new Stage();
             stage[0].setOpacity(0);
-            MainView v = new MainView(svc, stage[0], roles(state), null, () -> { }, url -> { });
+            MainView v = new MainView(svc, stage[0], roles(state), () -> { }, url -> { });
             scene[0] = new Scene(v, 1000, TimelineWindow.HEIGHT);
             Theme.register(scene[0]);
             stage[0].setScene(scene[0]);
@@ -171,7 +171,7 @@ class KeptPlaceUiTest {
             assertNotEquals("", top, "reading an older message");
             two[0] = FxWait.fx(() -> {
                 one.dispose();
-                MainView v = new MainView(svc, stage[0], roles(state), null, () -> { }, url -> { });
+                MainView v = new MainView(svc, stage[0], roles(state), () -> { }, url -> { });
                 scene[0].setRoot(v);
                 return v;
             });

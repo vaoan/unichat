@@ -33,6 +33,9 @@ public class ToldService extends MockChatService {
     /** How many listen to it now. */
     public int listening() { return heard.size(); }
 
+    /** Who listens to it now, by class: what a failed count names. */
+    public List<String> listeners() { return heard.stream().map(l -> l.getClass().getName()).toList(); }
+
     /** The connection is {@code s} from now; with {@code told}, its listeners hear it. */
     public void connection(ConnectionState s, boolean told) {
         now = s;
