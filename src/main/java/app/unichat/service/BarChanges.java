@@ -29,15 +29,19 @@ final class BarChanges {
 
         @Override public void connectionChanged(ConnectionState state) { tell(); }
     };
-    @SuppressWarnings("UnnecessaryLambda") // one instance: removeListener takes away what addListener added
-    private final Runnable onDisk = this::tell;
-    @SuppressWarnings("UnnecessaryLambda") // one instance: removeListener takes away what addListener added
-    private final Consumer<@Nullable Release> onUpdate = r -> tell();
+    /**
+     * What the disk and the update check, the app's for its whole life, call: holding this weakly, so a session dropped
+     * with a window still listening (closed without its view let go) isn't kept by them; one gone takes itself away.
+     */
+    private final Runnable onDisk;
+    private final Consumer<@Nullable Release> onUpdate;
 
     BarChanges(ChatService svc, Storage disk, Supplier<AppUpdates> updates) {
         this.svc = svc;
         this.disk = disk;
         this.updates = updates;
+        onDisk = new Weakly(this, w -> disk.removeListener(w));
+        onUpdate = new Weakly(this, w -> updates.get().removeListener(w));
     }
 
     /** {@code window} hears each change with {@code l} from now, or nothing more with null. */
@@ -69,6 +73,25 @@ final class BarChanges {
         svc.removeListener(onSession);
         disk.removeListener(onDisk);
         u.removeListener(onUpdate);
+    }
+
+    /** A listener holding its {@link BarChanges} weakly: once that's gone, the next call takes it away from where it was. */
+    private static final class Weakly implements Runnable, Consumer<@Nullable Release> {
+        private final java.lang.ref.WeakReference<BarChanges> of;
+        private final Consumer<Weakly> leave;
+
+        Weakly(BarChanges of, Consumer<Weakly> leave) {
+            this.of = new java.lang.ref.WeakReference<>(of);
+            this.leave = leave;
+        }
+
+        @Override public void run() {
+            BarChanges b = of.get();
+            if (b == null) leave.accept(this);
+            else b.tell();
+        }
+
+        @Override public void accept(@Nullable Release r) { run(); }
     }
 
     private void tell() {
