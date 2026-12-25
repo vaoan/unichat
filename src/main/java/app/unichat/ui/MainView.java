@@ -250,7 +250,12 @@ public final class MainView extends StackPane {
         if (focused && open != null) svc.markRead(open);
     }
 
+    /** Whether {@link #dispose} ran: a second one lets nothing go twice (tests' cleanup lets every view go after them). */
+    private boolean disposed;
+
     public void dispose() {
+        if (disposed) return;
+        disposed = true;
         unfollowLook.run();
         stage.showingProperty().removeListener(onShowing);
         stage.focusedProperty().removeListener(onFocused);
