@@ -3139,6 +3139,24 @@
         "result" : {
           "type" : "null"
         }
+      } ],
+      "protectAndSend" : [ {
+        "params" : [ {
+          "type" : "string",
+          "x-name" : "chatId"
+        }, {
+          "type" : "string",
+          "x-handle" : true,
+          "x-name" : "picture"
+        }, {
+          "$ref" : "#/$defs/ProtectionLevel",
+          "x-name" : "level"
+        } ],
+        "types" : [ "java.lang.String", "java.nio.file.Path", "app.unichat.api.ProtectionLevel" ],
+        "result" : {
+          "type" : "null",
+          "x-job" : true
+        }
       } ]
     },
     "session" : {

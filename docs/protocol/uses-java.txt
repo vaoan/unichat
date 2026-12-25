@@ -106,7 +106,6 @@ preferences.wideSpacing
 protection.canInstall
 protection.downloadMb
 protection.installed
-protection.start
 protection.status
 saving.addArrivalListener
 saving.addExploringListener
@@ -124,6 +123,7 @@ saving.startNow
 saving.stopExploring
 saving.wroteBefore
 sending.addAll
+sending.protectAndSend
 settings.back
 settings.nav
 settings.onChanged

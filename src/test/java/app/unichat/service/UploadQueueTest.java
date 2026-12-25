@@ -210,15 +210,27 @@ class UploadQueueTest {
     }
 
     @Test
-    void forgettingAServicesQueueStopsItAndTheNextIsAnother() {
+    void forgettingAServicesQueueStopsItAndNothingAskingMakesItAgain() throws IOException {
         FakeSender fake = new FakeSender();
         ChatMessaging svc = fake.messaging();
         UploadQueue q = UploadQueue.of(svc, null);
         UploadQueue.forget(svc);
         assertTrue(q.stopped());
-        assertNotSame(q, UploadQueue.of(svc));
+        UploadQueue asked = UploadQueue.of(svc); // a window's files, the task bars: after the session ended
+        assertTrue(asked.stopped(), "what asks for the queue after the session ended gets the stopped one, never a new one");
+        asked.addAll(List.of(up("late.jpg")));
+        assertEquals(List.of(), fake.calls, "nothing goes through the service gone");
         UploadQueue.forget(svc);
-        UploadQueue.forget(svc); // none: nothing happens
+        UploadQueue.forget(svc); // again: nothing happens
+
+        ChatMessaging never = new FakeSender().messaging();
+        UploadQueue.forget(never); // a session that ended before anything asked for its queue
+        assertTrue(UploadQueue.of(never).stopped(), "its queue, asked later, is stopped too");
+
+        UploadQueue next = UploadQueue.of(svc, null); // a session starting again on it makes its own
+        assertNotSame(q, next);
+        assertFalse(next.stopped(), "a session started is the one that makes a queue anew");
+        UploadQueue.forget(svc);
     }
 
     @Test

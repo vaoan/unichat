@@ -80,14 +80,15 @@ public final class SessionCore implements Session {
             if (local != null) MatrixChatService.setBridgeProvisioner(provisioner(local));
         }
         SessionCore core = new SessionCore(svc);
+        // The session's batch of files is kept on this computer (the demo's apart) and picks up where it was, window or
+        // not: made first, before anything that could ask for it (the windows' views, their task bars) makes one in memory.
+        var _ = app.unichat.service.UploadQueue.of(svc, app.unichat.service.UploadQueue.keptFile(svc.demo()));
         core.system = system.apply(core); // before the first thing told: the cloud's first round, the first download
         AutoSave.of(svc).setProgress(core.saving());
         app.unichat.stt.Transcripts.get().audioFrom(url -> svc.media(url, 0, 0)); // the core downloads what it transcribes
         if (looksForUpdates(svc)) app.unichat.update.UpdateChecker.get().start(); // with the core's settings, a window alone or not
         if (!svc.demo() || System.getProperty("unichat.snapshot") != null) core.startCloud();
         app.unichat.service.WindowViews.of(svc).useSession(core); // the settings sign out of it and draw its cloud
-        // The session's batch of files is kept on this computer (the demo's apart) and picks up where it was, window or not.
-        var _ = app.unichat.service.UploadQueue.of(svc, app.unichat.service.UploadQueue.keptFile(svc.demo()));
         svc.start();
         return core;
     }

@@ -55,7 +55,7 @@ class SessionCoreTest {
         app.unichat.service.UploadQueue before = app.unichat.service.UploadQueue.of(stopped, null);
         core.stop();
         assertTrue(before.stopped(), "stopped: its batch is tried no more through the service gone");
-        assertNotSame(before, app.unichat.service.UploadQueue.of(stopped), "and the next session's queue is another");
+        assertTrue(app.unichat.service.UploadQueue.of(stopped).stopped(), "and a window's files after it start no queue anew");
 
         MockChatService signedOut = new MockChatService();
         SessionCore other = SessionCore.start(signedOut);

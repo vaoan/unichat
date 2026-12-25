@@ -68,7 +68,7 @@ class ExploreBarUiTest {
                 && "Detener".equals(b.getText())).map(Button.class::cast).findFirst().orElseThrow());
         assertEquals("Detener la búsqueda en Familia", FxWait.fx(stop::getAccessibleText));
         FxWait.onFx(stop::fire);
-        assertEquals(List.of("exploring/stop"), pressed, "told to the core");
+        assertEquals(List.of("exploring/stop:!family:demo"), pressed, "told to the core, naming its chat");
         FxWait.onFx(() -> ((Hyperlink) Present.of(bar.lookup(".upload-where"))).fire());
         assertEquals(List.of("!family:demo"), opened, "its chat opens through the core");
 

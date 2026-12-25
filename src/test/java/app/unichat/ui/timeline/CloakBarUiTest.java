@@ -97,8 +97,12 @@ class CloakBarUiTest {
         assertEquals(app.unichat.support.I18n.t("cloak.bar.cancel"), FxWait.fx(cross::getAccessibleText));
         FxWait.onFx(cross::fire);
         assertEquals(List.of("protection/cancel"), pressed, "the cross while protecting cancels, through the core");
-        FxWait.onFx(() -> bar.show(TaskLines.protection(PROTECTING, System.currentTimeMillis())));
-        assertTrue(FxWait.fx(() -> cross == bar.lookupAll(".button").iterator().next()), "drawn again, it's the same button: the focus stays");
+        FxWait.onFx(cross::requestFocus);
+        Protection further = new Protection(Protection.Phase.PROTECTING, PROTECTING.file(), PROTECTING.level(), null, 0.6,
+                PROTECTING.startedMs(), null);
+        FxWait.onFx(() -> bar.show(TaskLines.protection(further, System.currentTimeMillis()))); // the core's next line, further on
+        FxWait.settled();
+        assertTrue(FxWait.fx(() -> bar.getScene().getFocusOwner() == cross), "drawn again, the focus stays on the cross");
         FxWait.onFx(stage[0]::close);
     }
 

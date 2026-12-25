@@ -24,8 +24,8 @@ class CoreLinkTest {
         MockChatService svc = new MockChatService();
         try (WireServer server = WireServer.start(CoreRoles.full(svc))) {
             CoreLink.write(dir, server);
-            try (WireClient client = CoreLink.connect(dir)) {
-                assertEquals(svc.chats().size(), RemoteCore.use(client).chat().chats().size());
+            try (RemoteCore core = RemoteCore.use(CoreLink.connect(dir))) {
+                assertEquals(svc.chats().size(), core.chat().chats().size());
             }
             CoreLink.forget(dir);
             assertFalse(Files.exists(dir.resolve(CoreLink.FILE)), "gone with the core");

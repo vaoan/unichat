@@ -3,10 +3,7 @@ package app.unichat.ui.timeline;
 import app.unichat.api.Core;
 import app.unichat.api.ProtectionLevel;
 import app.unichat.service.ChatMessaging;
-import app.unichat.service.SendAs;
-import app.unichat.service.UploadQueue;
 import app.unichat.support.I18n;
-import app.unichat.support.PathParts;
 import javafx.application.Platform;
 import javafx.scene.Group;
 import javafx.scene.Node;
@@ -21,8 +18,6 @@ import javafx.scene.layout.VBox;
 import javafx.stage.FileChooser;
 
 import java.io.File;
-import java.nio.file.Path;
-import java.util.List;
 import java.util.function.Consumer;
 
 /**
@@ -110,23 +105,10 @@ public final class CloakSend {
                 "*.jpg", "*.jpeg", "*.png", "*.webp", "*.bmp", "*.gif"));
         File f = fc.showOpenDialog(w);
         if (f == null) return;
-        Path out = output(f.toPath());
-        if (Core.protection().status().busy()) {
-            toast.accept(I18n.t("cloak.busy"));
-            return;
-        }
-        var _ = Core.protection().start(f.toPath(), out, level).thenAccept(done -> { // null: cancelled or failed, the bar says so
-            if (done != null) app.unichat.service.FileSendings.of(svc).addAll(List.of(new UploadQueue.Upload(chatId, done, null, SendAs.DOCUMENT)));
+        // The core protects it and sends it once protected, whatever happens to this window meanwhile.
+        var _ = app.unichat.service.FileSendings.of(svc).protectAndSend(chatId, f.toPath(), level).whenComplete((v, err) -> {
+            if (err != null) Platform.runLater(() -> toast.accept(app.unichat.support.Errors.shown(err)));
         });
-    }
-
-    /** With the photos made for sending (deleted after a day), under the picture's own name as a PNG. */
-    static Path output(Path in) {
-        String name = PathParts.name(in);
-        int dot = name.lastIndexOf('.');
-        String base = dot > 0 ? name.substring(0, dot) : name;
-        return Core.preferences().dir().resolve("cache").resolve("sending").resolve("protected-" + System.currentTimeMillis())
-                .resolve(base + ".png");
     }
 
     private static ProtectionLevel chosenLevel() {

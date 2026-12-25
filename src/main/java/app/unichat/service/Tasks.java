@@ -36,7 +36,14 @@ final class Tasks {
 
     /** Where each piece of work is, read when the windows start listening (a test's roles are put back meanwhile). */
     record Sources(Supplier<UploadQueue> uploads, Supplier<Saving> saving, ArchiveWaking waking,
-                   Supplier<ImageProtection> protection, Supplier<@Nullable OlderChats> older, ChatReader chats) {}
+                   Supplier<ImageProtection> protection, Supplier<@Nullable OlderChats> older, ChatReader chats,
+                   java.util.function.Function<java.nio.file.Path, String> kinds) {
+        /** Each file's kind as the system says it ({@link TaskLines#kind}). */
+        Sources(Supplier<UploadQueue> uploads, Supplier<Saving> saving, ArchiveWaking waking, Supplier<ImageProtection> protection,
+                Supplier<@Nullable OlderChats> older, ChatReader chats) {
+            this(uploads, saving, waking, protection, older, chats, TaskLines::kind);
+        }
+    }
 
     /** The pieces followed while the windows listen, and what each was handed (taken back from it on unfollowing). */
     private record Followed(UploadQueue uploads, Saving saving, ImageProtection protection, @Nullable OlderChats older,
@@ -46,7 +53,7 @@ final class Tasks {
      * What a piece of work calls: it holds these {@link Tasks} weakly, as the protection is the app's and the others
      * outlive a window that never let its bars go; once they're gone, the next call takes it away from its piece alone.
      */
-    private static final class Weakly implements Runnable {
+    private static final class Weakly implements Runnable, java.util.function.Consumer<Boolean> {
         private final java.lang.ref.WeakReference<Tasks> of;
         private final java.util.function.Consumer<Runnable> leave;
 
@@ -60,6 +67,8 @@ final class Tasks {
             if (t == null) leave.accept(this);
             else t.changed();
         }
+
+        @Override public void accept(Boolean seen) { run(); }
     }
 
     private final Sources sources;
@@ -82,6 +91,12 @@ final class Tasks {
     private @Nullable Runnable hideUploads;
     private @Nullable Runnable ticking;
     private @Nullable Runnable telling;
+    /** The ends of "up to date" and of older chats' answers, waited while they're said. */
+    private @Nullable Runnable upToDateEnds;
+    private @Nullable Runnable answersEnd;
+    /** The kind of the file going up, worked out once per file (the system reads it): the file, then its kind. */
+    private UploadQueue.@Nullable Upload kindOf;
+    private String kind = "";
 
     Tasks(Sources sources, Later later, Clock clock, Runnable tell) {
         this.sources = sources;
@@ -113,6 +128,10 @@ final class Tasks {
         hear(f, p::addListener, p::removeListener);
         OlderChats older = f.older();
         if (older != null) hear(f, older::addLoadingListener, older::removeLoadingListener);
+        app.unichat.support.Seen seen = app.unichat.support.Seen.get(); // seen again, a countdown goes on
+        Weakly onSeen = new Weakly(this, w -> seen.removeListener((Weakly) w));
+        seen.addListener(onSeen);
+        f.leave().add(() -> seen.removeListener(onSeen));
         boolean left;
         synchronized (this) {
             left = followed != f;
@@ -128,10 +147,12 @@ final class Tasks {
             f = followed;
             if (f == null) return;
             followed = null;
-            for (Runnable r : new Runnable[] {hideUploads, ticking, telling}) if (r != null) r.run();
+            for (Runnable r : new Runnable[] {hideUploads, ticking, telling, upToDateEnds, answersEnd}) if (r != null) r.run();
             hideUploads = null;
             ticking = null;
             telling = null;
+            upToDateEnds = null;
+            answersEnd = null;
             upToDate = null;
             answers = null;
         }
@@ -179,14 +200,16 @@ final class Tasks {
         if (w == null || w.step() != Step.DONE || !sawWaking) return;
         sawWaking = false;
         upToDate = w;
-        var _ = later.after(UP_TO_DATE_MS, () -> upToDateOver(w));
+        if (upToDateEnds != null) upToDateEnds.run();
+        upToDateEnds = later.after(UP_TO_DATE_MS, () -> upToDateOver(w));
     }
 
     private void older(@Nullable Loading l) {
         if (l == null || running(l) || l == said) return;
         said = l;
         answers = l;
-        var _ = later.after(RESULT_MS, () -> answersOver(l));
+        if (answersEnd != null) answersEnd.run();
+        answersEnd = later.after(RESULT_MS, () -> answersOver(l));
     }
 
     private void uploads(UploadQueue.Status s, UploadQueue q) {
@@ -197,7 +220,8 @@ final class Tasks {
             hideUploads.run();
             hideUploads = null;
         }
-        boolean counting = !s.idle() && !s.finished() && s.phase() == UploadQueue.Phase.RETRYING;
+        // Each second only while someone can see a window: unseen, nothing reads it; seen again, it goes on.
+        boolean counting = !s.idle() && !s.finished() && s.phase() == UploadQueue.Phase.RETRYING && app.unichat.support.Seen.get().now();
         if (counting && ticking == null) ticking = later.after(TICK_MS, () -> {
             synchronized (this) {
                 ticking = null;
@@ -212,6 +236,7 @@ final class Tasks {
 
     /** The archive's "up to date" for {@code w} has been said long enough: it goes, and the windows hear it. */
     private synchronized void upToDateOver(Waking w) {
+        upToDateEnds = null;
         if (followed == null) return;
         if (upToDate == w) upToDate = null;
         tellSoon();
@@ -219,6 +244,7 @@ final class Tasks {
 
     /** The older chats' answers of {@code l} have been said long enough: they go, and the windows hear it. */
     private synchronized void answersOver(Loading l) {
+        answersEnd = null;
         if (followed == null) return;
         if (answers == l) answers = null;
         tellSoon();
@@ -273,12 +299,25 @@ final class Tasks {
         }
         List<TaskLine> out = new ArrayList<>();
         UploadQueue.Upload u = n.uploads().current();
-        add(out, TaskLines.uploads(n.uploads(), u == null ? null : sources.chats().chat(u.chatId()), n.at()));
+        add(out, TaskLines.uploads(n.uploads(), u == null ? null : sources.chats().chat(u.chatId()), u == null ? "" : kindOf(u), n.at()));
         if (id != null) add(out, TaskLines.exploring(n.running(), id, sources.chats().chat(id), n.saving().exploring(id)));
         if (w != null && (w.step() != Step.DONE || wakingSaid)) out.add(TaskLines.waking(w, wakingSaid));
         add(out, TaskLines.protection(n.protection(), n.at()));
         if (l != null && (running(l) || answersSaid)) out.add(TaskLines.olderChats(l, answersSaid));
         return out;
+    }
+
+    /** {@code u}'s kind, asked of the system once for each file going up, not at every redraw. */
+    private String kindOf(UploadQueue.Upload u) {
+        synchronized (this) {
+            if (u.equals(kindOf)) return kind;
+        }
+        String k = sources.kinds().apply(u.file());
+        synchronized (this) {
+            kindOf = u;
+            kind = k;
+        }
+        return k;
     }
 
     private static void add(List<TaskLine> out, @Nullable TaskLine line) {
@@ -293,7 +332,7 @@ final class Tasks {
         TaskLine line = lines().stream().filter(l -> l.id().equals(taskId)).findFirst().orElse(null);
         TaskAction a = line == null ? null : line.actions().stream().filter(x -> x.id().equals(itemId)).findFirst().orElse(null);
         if (line == null || a == null || !a.enabled()) return CompletableFuture.failedFuture(new IllegalStateException(I18n.t("tasks.gone")));
-        switch (taskId + "/" + itemId) {
+        switch (taskId + "/" + TaskLines.does(itemId)) {
             case TaskLines.UPLOADS + "/" + TaskLines.CANCEL -> sources.uploads().get().cancel();
             case TaskLines.UPLOADS + "/" + TaskLines.CLOSE -> sources.uploads().get().dismiss();
             case TaskLines.EXPLORING + "/" + TaskLines.STOP -> sources.saving().get().stopExploring(java.util.Objects.requireNonNull(line.chatId(), "an exploring line names its chat"));

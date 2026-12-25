@@ -37,6 +37,8 @@ class LessonsTest {
             Map.entry("test-real-browsers", new String[] {"src/test/java/X.java", "        Core.use(BrowserSignIns.ROLE);"}), // lesson-ok: test-real-browsers
             Map.entry("test-timed-wait", new String[] {"src/test/java/X.java", "        assertTrue(done.await(5, TimeUnit.SECONDS));"}), // lesson-ok: test-timed-wait
             Map.entry("test-implicit-exit", new String[] {"src/test/java/X.java", "        Platform.setImplicitExit(true);"}), // lesson-ok: test-implicit-exit
+            Map.entry("web-status-per-line", new String[] {"src/main/resources/app/unichat/wire/web/views/x.js", "  html`<li class=\"task\" role=\"status\">`"}), // lesson-ok: web-status-per-line
+            Map.entry("ui-protection-start", new String[] {"src/main/java/app/unichat/ui/X.java", "        Core.protection().start(in, out, level);"}), // lesson-ok: ui-protection-start
             Map.entry("ui-upload-queue", new String[] {"src/main/java/app/unichat/ui/X.java", "        UploadQueue.of(svc).addAll(uploads);"}), // lesson-ok: ui-upload-queue
             Map.entry("ui-service-class", new String[] {"src/main/java/app/unichat/ui/X.java", "        if (svc instanceof MockChatService) return;"}), // lesson-ok: ui-service-class
             Map.entry("static-text", new String[] {"src/main/java/X.java", "    private static final String TITLE = I18n.t(\"x\");"}),

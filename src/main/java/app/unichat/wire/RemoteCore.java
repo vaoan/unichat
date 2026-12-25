@@ -16,6 +16,8 @@ public final class RemoteCore implements AutoCloseable {
     private final Saving saving;
     private final Session session;
     private final WireClient client;
+    /** What {@link #use} answered for its service, given back on closing. */
+    private volatile Runnable giveBack = () -> { };
 
     private RemoteCore(WireClient client, ChatService chat, Saving saving, Session session) {
         this.client = client;
@@ -35,13 +37,15 @@ public final class RemoteCore implements AutoCloseable {
         }
         RemoteCore core = new RemoteCore(client, client.role(CoreRoles.CHAT, ChatService.class), client.role(CoreRoles.SAVING, Saving.class),
                 client.role(CoreRoles.SESSION, Session.class));
-        // What the window's service saves is the core's, through the wire; any other service's as before.
-        java.util.function.Function<ChatService, Saving> before = app.unichat.service.Savings.current();
-        app.unichat.service.Savings.use(s -> s == core.chat ? core.saving : before.apply(s));
-        // Its files to send go to the core's queue, which every window's task bars show.
-        app.unichat.service.FileSending sending = client.role(CoreRoles.SENDING, app.unichat.service.FileSending.class);
-        java.util.function.Function<app.unichat.service.ChatMessaging, app.unichat.service.FileSending> sentBefore = app.unichat.service.FileSendings.current();
-        app.unichat.service.FileSendings.use(s -> s == core.chat ? sending : sentBefore.apply(s));
+        // What the window's service saves is the core's, through the wire, and its files to send go to the core's queue
+        // (which every window's task bars show); any other service's as before. Given back when it closes.
+        Runnable saves = app.unichat.service.Savings.answer(core.chat, core.saving);
+        Runnable sends = app.unichat.service.FileSendings.answer(core.chat,
+                client.role(CoreRoles.SENDING, app.unichat.service.FileSending.class));
+        core.giveBack = () -> {
+            saves.run();
+            sends.run();
+        };
         return core;
     }
 
@@ -54,9 +58,13 @@ public final class RemoteCore implements AutoCloseable {
     /** Tells {@code r} when the core goes while the window speaks to it (not when the window closes it). */
     public void onLost(Runnable r) { client.onLost(r); }
 
-    /** The window stops speaking to the core: the connection ends, the core goes on (its batch of files too). */
+    /**
+     * The window stops speaking to the core: what it answered for its service is given back (nothing keeps it), the
+     * connection ends, the core goes on (its batch of files too).
+     */
     @Override
     public void close() {
+        giveBack.run();
         client.close();
     }
 

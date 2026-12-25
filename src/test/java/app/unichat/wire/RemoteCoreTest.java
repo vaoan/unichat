@@ -21,8 +21,8 @@ class RemoteCoreTest {
     void aChatAskedThroughTheWireIsTheCoresAsItIsNow() throws Exception {
         MockChatService svc = new MockChatService();
         try (WireServer server = WireServer.start(CoreRoles.full(svc));
-             WireClient client = WireClient.connect(server.address(), server.token())) {
-            ChatService remote = RemoteCore.use(client).chat();
+             RemoteCore core = RemoteCore.use(WireClient.connect(server.address(), server.token()))) {
+            ChatService remote = core.chat();
             Chat here = svc.chats().getFirst();
             Chat there = Present.of(remote.chat(here.id()));
             assertEquals(here.id(), there.id());
@@ -43,8 +43,8 @@ class RemoteCoreTest {
     @Test
     void theWindowAsksWhetherItIsTheDemoAndNeverLooksAtTheClass() throws Exception {
         try (WireServer server = WireServer.start(CoreRoles.full(new MockChatService()));
-             WireClient client = WireClient.connect(server.address(), server.token())) {
-            assertTrue(RemoteCore.use(client).chat().demo(), "the made-up chats, said by the core");
+             RemoteCore core = RemoteCore.use(WireClient.connect(server.address(), server.token()))) {
+            assertTrue(core.chat().demo(), "the made-up chats, said by the core");
         }
     }
 
@@ -83,16 +83,16 @@ class RemoteCoreTest {
     void theWindowAsksForWhatTheSessionCanDoAndGetsTheCoresOwn() throws Exception {
         for (var svc : List.of(new app.unichat.service.DemoOlderChats(), new app.unichat.service.BridgeDemo(), new MockChatService())) {
             try (WireServer server = WireServer.start(CoreRoles.full(svc));
-                 WireClient client = WireClient.connect(server.address(), server.token())) {
-                ChatService remote = RemoteCore.use(client).chat();
+                 RemoteCore core = RemoteCore.use(WireClient.connect(server.address(), server.token()))) {
+                ChatService remote = core.chat();
                 assertEquals(svc instanceof app.unichat.service.OlderChats, remote.olderChats() != null, svc.getClass().getSimpleName());
                 assertEquals(svc instanceof app.unichat.service.BridgeAccess, remote.bridgeAccess() != null, svc.getClass().getSimpleName());
             }
         }
         var older = new app.unichat.service.DemoOlderChats();
         try (WireServer server = WireServer.start(CoreRoles.full(older));
-             WireClient client = WireClient.connect(server.address(), server.token())) {
-            var remote = Present.of(RemoteCore.use(client).chat().olderChats());
+             RemoteCore core = RemoteCore.use(WireClient.connect(server.address(), server.token()))) {
+            var remote = Present.of(core.chat().olderChats());
             var all = java.util.EnumSet.allOf(app.unichat.model.Network.class);
             assertEquals(older.plans(all), remote.plans(all), "called there");
         }
@@ -109,8 +109,8 @@ class RemoteCoreTest {
             }
         };
         try (WireServer server = WireServer.start(CoreRoles.full(svc));
-             WireClient client = WireClient.connect(server.address(), server.token())) {
-            ChatService remote = RemoteCore.use(client).chat();
+             RemoteCore core = RemoteCore.use(WireClient.connect(server.address(), server.token()))) {
+            ChatService remote = core.chat();
             java.util.concurrent.CompletableFuture<String> heard = new java.util.concurrent.CompletableFuture<>();
             remote.addListener(new ChatService.Listener() {
                 @Override public void stickerPackChanged(String url) { heard.complete(url); }
@@ -126,8 +126,8 @@ class RemoteCoreTest {
     void whatTheWindowChangesReachesTheCore() throws Exception {
         MockChatService svc = new MockChatService();
         try (WireServer server = WireServer.start(CoreRoles.full(svc));
-             WireClient client = WireClient.connect(server.address(), server.token())) {
-            ChatService remote = RemoteCore.use(client).chat();
+             RemoteCore core = RemoteCore.use(WireClient.connect(server.address(), server.token()))) {
+            ChatService remote = core.chat();
             String id = "!family:demo";
             remote.setFavorite(id, true).get(30, java.util.concurrent.TimeUnit.SECONDS);
             assertTrue(Present.of(svc.chat(id)).favorite());
@@ -136,10 +136,10 @@ class RemoteCoreTest {
 
     @Test
     void everyRoleOfTheCoreIsTheCoresThroughTheWire() throws Exception {
+        double scale = Core.preferences().fontScale();
         try (WireServer server = WireServer.start(CoreRoles.full(new MockChatService()));
-             WireClient client = WireClient.connect(server.address(), server.token())) {
-            double scale = Core.preferences().fontScale();
-            RemoteCore.use(client);
+             RemoteCore core = RemoteCore.use(WireClient.connect(server.address(), server.token()))) {
+            assertTrue(Proxy.isProxyClass(core.chat().getClass()));
             assertTrue(Proxy.isProxyClass(Core.preferences().getClass()));
             assertEquals(scale, Core.preferences().fontScale());
             // Beside the getters: chat, texts, saving, sending, and each of a window's own roles (its place, bars, list, sign-ins…).
@@ -153,8 +153,8 @@ class RemoteCoreTest {
     void theWindowWatchesTheSessionAndEndsIt() throws Exception {
         Watched session = new Watched();
         try (WireServer server = WireServer.start(CoreRoles.full(new MockChatService(), session));
-             WireClient client = WireClient.connect(server.address(), server.token())) {
-            app.unichat.service.Session remote = RemoteCore.use(client).session();
+             RemoteCore core = RemoteCore.use(WireClient.connect(server.address(), server.token()))) {
+            app.unichat.service.Session remote = core.session();
             java.util.concurrent.CompletableFuture<String> toast = new java.util.concurrent.CompletableFuture<>();
             remote.onShown(new app.unichat.service.Session.Shown() {
                 @Override public void toast(String line) { toast.complete(line); }
@@ -194,5 +194,21 @@ class RemoteCoreTest {
             server.close();
             lost.get();
         }
+    }
+
+    /** A window closed gives back what it answered for its service (what it saves, where its files go): it holds nothing more. */
+    @Test
+    void aClosedCoreLetsGoOfItsServiceInTheHooksItSet() throws Exception {
+        try (WireServer server = WireServer.start(CoreRoles.full(new MockChatService()))) {
+            java.lang.ref.WeakReference<ChatService> closed = usedAndClosed(server);
+            assertTrue(app.unichat.Collected.collected(closed), "the closed window's service is held by no hook");
+        }
+    }
+
+    private static java.lang.ref.WeakReference<ChatService> usedAndClosed(WireServer server) throws java.io.IOException {
+        RemoteCore core = RemoteCore.use(WireClient.connect(server.address(), server.token())); // NOPMD: CloseResource, closed below: the step tested
+        java.lang.ref.WeakReference<ChatService> chat = new java.lang.ref.WeakReference<>(core.chat());
+        core.close();
+        return chat;
     }
 }

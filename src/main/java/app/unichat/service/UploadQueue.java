@@ -124,10 +124,17 @@ public final class UploadQueue {
         if (!left.isEmpty()) later.run(RESUME_MS, () -> addAll(left));
     }
 
-    /** The queue for {@code svc}, kept in {@code store} (a file in the data folder; the demo has its own). */
+    /**
+     * The queue for {@code svc}, kept in {@code store} (a file in the data folder; the demo has its own): the session
+     * starting makes it, and a session started again on a service whose queue {@linkplain #forget stopped} makes it anew.
+     */
     public static synchronized UploadQueue of(ChatMessaging svc, @Nullable Path store) {
-        return QUEUES.computeIfAbsent(svc, s -> new UploadQueue(s,
-                (ms, r) -> { var _ = CompletableFuture.runAsync(r, CompletableFuture.delayedExecutor(ms, TimeUnit.MILLISECONDS)); }, store));
+        UploadQueue q = QUEUES.get(svc);
+        if (q != null && !q.stopped()) return q;
+        UploadQueue made = new UploadQueue(svc,
+                (ms, r) -> { var _ = CompletableFuture.runAsync(r, CompletableFuture.delayedExecutor(ms, TimeUnit.MILLISECONDS)); }, store);
+        QUEUES.put(svc, made);
+        return made;
     }
 
     /**
@@ -139,15 +146,17 @@ public final class UploadQueue {
     }
 
     /**
-     * {@code svc}'s queue, if any, stops: its session ended (signed out, quit) or its window let the core go. What's
-     * kept on disk stays, for the next start; a later {@link #of} makes another.
+     * {@code svc}'s queue stops for good: its session ended (signed out, quit). What's kept on disk stays, for the next
+     * start. Whatever asks for its queue after ({@link #of(ChatMessaging)}: a window's files, the task bars) gets the
+     * stopped one, never a new one sending through the service gone; one it never had is made stopped.
      */
-    public static void forget(ChatMessaging svc) {
-        UploadQueue q;
-        synchronized (UploadQueue.class) {
-            q = QUEUES.remove(svc);
+    public static synchronized void forget(ChatMessaging svc) {
+        UploadQueue q = QUEUES.get(svc);
+        if (q == null) {
+            q = new UploadQueue(svc, (ms, r) -> { /* stopped: nothing is tried */ }, null);
+            QUEUES.put(svc, q);
         }
-        if (q != null) q.stop();
+        q.stop();
     }
 
     /** Nothing more is sent: no retry, no next file, no new batch (its service is gone). */
@@ -158,7 +167,10 @@ public final class UploadQueue {
     /** Whether it {@linkplain #stop stopped}. */
     public synchronized boolean stopped() { return stopped; }
 
-    /** The queue for {@code svc} if there's one already (the composer's and the bar's are the same). */
+    /**
+     * The queue for {@code svc} if there's one already, stopped or not (the composer's and the bar's are the same); one
+     * in memory for a service with no session (a test's own window).
+     */
     public static synchronized UploadQueue of(ChatMessaging svc) {
         UploadQueue q = QUEUES.get(svc);
         return q != null ? q : of(svc, null);

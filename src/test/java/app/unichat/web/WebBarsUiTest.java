@@ -188,4 +188,29 @@ class WebBarsUiTest {
             assertEquals(1, UploadQueue.of(svc).status().total(), "what hadn't started is dropped: the one going up stays");
         }
     }
+
+    /**
+     * A screen reader hears a task when what it does changes (one appears, a step begins), never each count or second:
+     * the lines aren't live regions, one region says what each does.
+     */
+    @Test
+    void theTasksAreSaidWhenWhatTheyDoChangesNotAtEveryCount() throws Exception {
+        try (CoreAlone core = CoreAlone.start(svc); HeadlessChrome chrome = HeadlessChrome.start(); WebPage p = chrome.page()) {
+            ready(p, core);
+            settled(p);
+            String window = windowId(p);
+            svc.wake(new ArchiveWaking.Waking(ArchiveWaking.Step.CHATS, 2, 10));
+            later.runAll();
+            Bars.TaskLine waking = views.bars(window).tasks().getFirst();
+            p.waitFor("document.querySelector('.tasks .task[data-id=waking] .count')?.textContent === " + quoted(waking.count()));
+            assertEquals("0", p.eval("String(document.querySelectorAll('.tasks .task[role=status], .tasks .task[aria-live]').length)"),
+                    "a line isn't a live region: its count would be said each time it moves");
+            assertEquals(waking.what(), p.eval("document.querySelector('.tasks-said[role=status]').textContent"));
+            svc.wake(new ArchiveWaking.Waking(ArchiveWaking.Step.CHATS, 3, 10));
+            later.runAll();
+            String moved = views.bars(window).tasks().getFirst().count();
+            p.waitFor("document.querySelector('.tasks .task[data-id=waking] .count')?.textContent === " + quoted(moved));
+            assertEquals(waking.what(), p.eval("document.querySelector('.tasks-said[role=status]').textContent"), "the count moved: nothing new said");
+        }
+    }
 }

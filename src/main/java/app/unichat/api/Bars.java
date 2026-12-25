@@ -38,7 +38,8 @@ public interface Bars {
      * done; {@code where} is the chat's link ({@code whereA11y} its spoken name), which opens {@code chatId} through
      * {@link ChatList#openChat}; {@code stage} is the step under the bar; {@code count} the big number and
      * {@code countDetail} the small one under it. {@code done} is from 0 to 1, -1 while it moves without a count, or null
-     * for no bar. {@code a11y} is all of it for a screen reader, and {@code actions} its buttons ("" for none).
+     * for no bar. {@code a11y} is all of it for a screen reader, and {@code actions} its buttons, none for
+     * none ({@code cancel}, {@code close}, or {@code stop:<chatId>} for the chat whose past is explored).
      */
     record TaskLine(String id, String icon, @Nullable Path picture, String what, String detail, String where, String whereA11y,
                     @Nullable String chatId, String stage, String count, String countDetail, @Nullable Double done, String a11y,

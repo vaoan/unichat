@@ -57,7 +57,7 @@ class TaskLinesTest {
         assertEquals("100 %", TaskLines.percent(1));
 
         UploadQueue.Status going = new UploadQueue.Status(PHOTO, 2, 1, 5, 0.5, 0, UploadQueue.Phase.UPLOADING, 0, 12 * 60_000, null);
-        TaskLine line = Present.of(TaskLines.uploads(going, chat("Familia"), 0));
+        TaskLine line = Present.of(TaskLines.uploads(going, chat("Familia"), TaskLines.kind(PHOTO.file()), 0));
         assertEquals(TaskLines.UPLOADS, line.id());
         assertEquals("Enviando 4 de 5 · 2 enviadas · 1 no se pudo enviar", line.what());
         assertEquals("IMG_0019.webp", line.detail());
@@ -74,18 +74,18 @@ class TaskLinesTest {
         assertEquals(List.of(new TaskAction("cancel", "Cancelar los que faltan", "Cancelar los que faltan", true)), line.actions());
 
         UploadQueue.Upload video = new UploadQueue.Upload("!c", Path.of("clip.mp4"), null, SendAs.AS_IS);
-        TaskLine film = Present.of(TaskLines.uploads(new UploadQueue.Status(video, 0, 0, 1, 0, 0, UploadQueue.Phase.UPLOADING, 0, -1, null), null, 0));
+        TaskLine film = Present.of(TaskLines.uploads(new UploadQueue.Status(video, 0, 0, 1, 0, 0, UploadQueue.Phase.UPLOADING, 0, -1, null), null, TaskLines.kind(video.file()), 0));
         assertEquals("video", film.icon());
         assertNull(film.picture(), "only a picture is shown as itself");
         assertEquals("", film.countDetail(), "no time left known yet");
 
-        TaskLine done = Present.of(TaskLines.uploads(new UploadQueue.Status(null, 4, 1, 5, 0, 0, UploadQueue.Phase.UPLOADING, 0, 0, "Demasiado largo"), null, 0));
+        TaskLine done = Present.of(TaskLines.uploads(new UploadQueue.Status(null, 4, 1, 5, 0, 0, UploadQueue.Phase.UPLOADING, 0, 0, "Demasiado largo"), null, "", 0));
         assertEquals("Enviados 4 de 5 · 1 no se pudo enviar", done.what());
         assertEquals("Demasiado largo", done.detail(), "why one couldn't go as asked");
         assertEquals("failed", done.icon());
         assertEquals("Enviados 4 de 5 · 1 no se pudo enviar. Demasiado largo", done.a11y());
         assertEquals(List.of("close"), done.actions().stream().map(TaskAction::id).toList());
-        assertNull(TaskLines.uploads(UploadQueue.Status.IDLE, null, 0), "nothing going: no line");
+        assertNull(TaskLines.uploads(UploadQueue.Status.IDLE, null, "", 0), "nothing going: no line");
     }
 
     @Test
@@ -99,11 +99,11 @@ class TaskLinesTest {
         assertTrue(line.stage().contains("IMG_3944.MOV") && line.stage().contains("45 %") && line.stage().contains("120 mensajes revisados"), line.stage());
         assertFalse(line.stage().contains("\n"), "one line on the bar");
         assertEquals(0.45, Present.of(line.done()), 1e-9);
-        assertEquals(List.of(new TaskAction("stop", "Detener", "Detener la búsqueda en Familia", true)), line.actions());
+        assertEquals(List.of(new TaskAction("stop:!c", "Detener", "Detener la búsqueda en Familia", true)), line.actions());
 
         Saving.Exploring stopping = new Saving.Exploring(true, nov3, false, 8, 2, 120, new Saving.Now(Saving.Doing.STOPPING, nov3, null));
         TaskLine halting = Present.of(TaskLines.exploring(List.of("!c"), "!c", chat("Familia"), stopping));
-        assertEquals(new TaskAction("stop", "Deteniendo…", "Detener la búsqueda en Familia", false), halting.actions().getFirst());
+        assertEquals(new TaskAction("stop:!c", "Deteniendo…", "Detener la búsqueda en Familia", false), halting.actions().getFirst());
         assertEquals(TaskLines.UNKNOWN, Present.of(halting.done()), "moving with no count");
         assertNull(TaskLines.exploring(List.of(), "!c", null, stopping));
     }

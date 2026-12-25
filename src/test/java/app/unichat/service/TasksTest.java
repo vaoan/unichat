@@ -332,7 +332,7 @@ class TasksTest {
         assertEquals(app.unichat.support.I18n.t("tasks.gone"), app.unichat.Present.message(closed), "close isn't offered while it goes");
         assertThrows(ExecutionException.class, () -> tasks.act(TaskLines.WAKING, "cancel").get(), "no such line");
         saving.set("!c", new Saving.Exploring(true, null, false, 0, 0, 0, new Saving.Now(Saving.Doing.STOPPING, null, null)));
-        assertThrows(ExecutionException.class, () -> tasks.act(TaskLines.EXPLORING, "stop").get(), "already stopping: disabled");
+        assertThrows(ExecutionException.class, () -> tasks.act(TaskLines.EXPLORING, "stop:!c").get(), "already stopping: disabled");
         assertEquals(List.of(), saving.stopped);
     }
 
@@ -343,7 +343,7 @@ class TasksTest {
         assertEquals("!b", java.util.Objects.requireNonNull(line(TaskLines.EXPLORING)).chatId());
         saving.set("!a", exploring(true));
         assertEquals("!b", java.util.Objects.requireNonNull(line(TaskLines.EXPLORING)).chatId(), "the chat shown stays while it runs");
-        tasks.act(TaskLines.EXPLORING, "stop").get();
+        tasks.act(TaskLines.EXPLORING, "stop:!b").get();
         assertEquals(List.of("!b"), saving.stopped);
         saving.set("!b", null);
         assertEquals("!a", java.util.Objects.requireNonNull(line(TaskLines.EXPLORING)).chatId());
@@ -375,5 +375,70 @@ class TasksTest {
         assertEquals(before, told.get());
         List<String> lines = new ArrayList<>(ids());
         assertEquals(List.of(TaskLines.UPLOADS, TaskLines.WAKING), lines, "asked, the lines are still there");
+    }
+
+    @Test
+    void stopNamesItsChatSoALineMovedOnStopsNoOtherChat() throws Exception {
+        tasks.follow();
+        saving.set("!b", exploring(true));
+        assertEquals("!b", java.util.Objects.requireNonNull(line(TaskLines.EXPLORING)).chatId(), "drawn with !b");
+        saving.set("!a", exploring(true));
+        String stop = java.util.Objects.requireNonNull(line(TaskLines.EXPLORING)).actions().getFirst().id();
+        assertEquals("stop:!b", stop, "the button says whose past it stops");
+        saving.set("!b", null); // done as the person clicks: the line now shows !a
+        assertThrows(ExecutionException.class, () -> tasks.act(TaskLines.EXPLORING, stop).get(), "!b's stop isn't !a's");
+        assertEquals(List.of(), saving.stopped, "the other chat's past goes on being explored");
+    }
+
+    @Test
+    void theCountdownRestsWhileNobodySeesAWindow() throws Exception {
+        try {
+            tasks.follow();
+            queue.addAll(List.of(file("a.txt")));
+            sender.sends.getFirst().completeExceptionally(new IOException("offline"));
+            later.runDue(Tasks.COALESCE_MS);
+            app.unichat.support.Seen.reset(false); // every window minimised, or the screen locked
+            later.runDue(Tasks.TICK_MS); // the second due looks, and nobody sees it
+            later.runDue(Tasks.COALESCE_MS);
+            assertEquals(0, later.pending(), "nobody sees a window: no second ticks");
+            app.unichat.support.Seen.reset(true);
+            assertTrue(later.pending() > 0, "seen again: it counts down again");
+            String stage = java.util.Objects.requireNonNull(line(TaskLines.UPLOADS)).stage();
+            assertTrue(stage.contains("reintento en"), stage);
+        } finally {
+            app.unichat.support.Seen.reset(true);
+            queue.cancel();
+        }
+    }
+
+    @Test
+    void unfollowingLeavesNoTimerBehind() {
+        tasks.follow();
+        waking.set(new Waking(Step.CHATS, 2, 4));
+        waking.set(new Waking(Step.DONE, 4, 4)); // "up to date" for a while
+        older.set(new Loading(Network.TELEGRAM, OlderChats.Stage.ARRIVING, 3, 0, 1, Map.of()));
+        older.set(new Loading(Network.TELEGRAM, OlderChats.Stage.DONE, 0, 1, 1, Map.of(Network.TELEGRAM, new Answer.Loaded(3))));
+        tasks.unfollow();
+        assertEquals(0, later.pending(), "no window listens: none of their moments is still waited");
+    }
+
+    @Test
+    void aFilesKindIsAskedOfTheSystemOnceNotAtEveryRedraw() throws Exception {
+        AtomicInteger asked = new AtomicInteger();
+        tasks = new Tasks(new Tasks.Sources(() -> queue, saving::saving, waking, () -> protection, () -> older, chats, f -> {
+            asked.incrementAndGet();
+            return TaskLines.kind(f);
+        }), later, clock, told::incrementAndGet);
+        tasks.follow();
+        queue.addAll(List.of(file("a.txt"), file("b.txt")));
+        for (int i = 0; i < 3; i++) tasks.lines(); // three redraws of the same file going up
+        assertEquals(1, asked.get(), "the system is asked once for the file going up");
+        sender.sends.getFirst().complete(null);
+        queueWaits.forEach(Runnable::run); // the breath between files
+        assertEquals("b.txt", String.valueOf(java.util.Objects.requireNonNull(queue.status().current()).file().getFileName()));
+        tasks.lines();
+        tasks.lines();
+        assertEquals(2, asked.get(), "and once for the next");
+        queue.cancel();
     }
 }

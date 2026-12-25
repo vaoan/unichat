@@ -37,13 +37,15 @@ public final class TaskLines {
     static final String CANCEL = "cancel";
     static final String CLOSE = "close";
     static final String STOP = "stop";
+    /** Stopping a chat's past names that chat: a line moved on to another one stops nothing a window drew. */
+    static final String STOP_PREFIX = STOP + ":";
     /** A bar's progress with no count: it moves without saying how far. */
     public static final double UNKNOWN = -1;
 
     private TaskLines() {}
 
     /** The batch of files going up: null when there's none (idle). */
-    public static @Nullable TaskLine uploads(UploadQueue.Status s, @Nullable Chat chat, long now) {
+    public static @Nullable TaskLine uploads(UploadQueue.Status s, @Nullable Chat chat, String kind, long now) {
         if (s.idle()) return null;
         String count = percent(s.overall());
         if (s.finished()) {
@@ -63,7 +65,6 @@ public final class TaskLines {
         String eta = eta(s.etaMs());
         String a11y = I18n.t("uploadBar.a11y", s.position(), s.total(), title, (int) Math.floor(s.overall() * 100)) + ". " + stage
                 + (s.etaMs() >= 0 ? ". " + eta : "");
-        String kind = kind(u.file());
         return new TaskLine(UPLOADS, kind, "image".equals(kind) ? u.file() : null, text.toString(), PathParts.name(u.file()),
                 I18n.t("uploadBar.where", title), I18n.t("uploadBar.goToChat", title), u.chatId(), stage, count, eta, s.overall(), a11y,
                 List.of(action(CANCEL, I18n.t("uploadBar.cancel"))));
@@ -80,7 +81,12 @@ public final class TaskLines {
         };
     }
 
-    /** "image", "video" or "file", by what the system says it is, else by its name. */
+    /** What a button's id does: a chat's stop is {@link #STOP} whatever its chat. */
+    static String does(String itemId) {
+        return itemId.startsWith(STOP_PREFIX) ? STOP : itemId;
+    }
+
+    /** "image", "video" or "file", by what the system says it is, else by its name: {@code uploads}' {@code kind}. */
     static String kind(Path f) {
         String mime = MimeTypes.of(f);
         return mime.startsWith("image/") ? "image" : mime.startsWith("video/") ? "video" : "file";
@@ -99,7 +105,7 @@ public final class TaskLines {
         double done = doing != null && doing.doing() == Saving.Doing.DOWNLOADING && doing.done() >= 0 ? doing.done() : UNKNOWN;
         boolean halting = doing != null && doing.doing() == Saving.Doing.STOPPING;
         String what = I18n.t("exploreBar.title");
-        TaskAction stop = new TaskAction(STOP, I18n.t(halting ? "chatOptions.pastStopping" : "chatOptions.pastStop"),
+        TaskAction stop = new TaskAction(STOP_PREFIX + id, I18n.t(halting ? "chatOptions.pastStopping" : "chatOptions.pastStop"),
                 I18n.t("exploreBar.stop", title), !halting);
         return new TaskLine(EXPLORING, "download", null, what, "", where, where, id, stage, "", "", done,
                 String.join(" ", what, where, stage).strip(), List.of(stop));

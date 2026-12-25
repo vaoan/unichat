@@ -49,8 +49,11 @@ public final class OverTheWire implements BeforeEachCallback, AfterEachCallback 
         WINDOWS.forEach(WireClient::close);
         WINDOWS.clear();
         for (Held h : HELD) {
-            h.core().close(); // its window's uploads stop with it: none is tried again through the closed link
+            h.core().close();
             h.server().close();
+            // The window's files went to the core's queue, which outlives a window: the test's ends with it, and none
+            // is tried again after it.
+            app.unichat.service.UploadQueue.forget(h.real());
         }
         HELD.clear();
     }
