@@ -17,6 +17,8 @@ import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.List;
+import java.util.concurrent.CompletableFuture;
+import java.util.concurrent.ExecutionException;
 
 /**
  * A Chrome of the tests' own: headless (nothing on the person's screen), on a profile made for it and deleted after,
@@ -39,7 +41,7 @@ public final class HeadlessChrome implements AutoCloseable {
 
     /** Starts one, and gives it once its debugging socket listens. */
     @SuppressFBWarnings(value = {"COMMAND_INJECTION", "OS_OPEN_STREAM", "RV_RETURN_VALUE_IGNORED_NO_SIDE_EFFECT"},
-            justification = "the Chrome installed on this computer, with arguments of the test's own; its error stream is read to the end and closed by drain(); destroyForcibly kills it")
+            justification = "the Chrome installed on this computer, with arguments of the test's own; its error stream is read to the end and closed by listening(); destroyForcibly kills it")
     public static HeadlessChrome start() throws IOException {
         Path chrome = Present.orSkip(ChromeLogin.findChrome(), "no Chrome on this computer");
         Path profile = Files.createTempDirectory("unichat-chrome");
@@ -50,29 +52,49 @@ public final class HeadlessChrome implements AutoCloseable {
         if (!app.unichat.support.Os.mac() && !app.unichat.support.Os.windows()) command.add("--no-sandbox");
         command.add("about:blank");
         Process p = new ProcessBuilder(command).redirectOutput(ProcessBuilder.Redirect.DISCARD).start();
-        BufferedReader err = new BufferedReader(new InputStreamReader(p.getErrorStream(), StandardCharsets.UTF_8)); // NOPMD: CloseResource, drain() closes it
-        String socket = "";
-        for (String line = err.readLine(); line != null; line = err.readLine()) {
-            if (line.startsWith(LISTENING)) {
-                socket = line.substring(LISTENING.length()).trim();
-                break;
-            }
+        String socket;
+        try {
+            socket = listening(p);
+        } catch (InterruptedException e) {
+            Folders.deleteQuietly(profile);
+            Thread.currentThread().interrupt(); // the test's limit: it ends as it would have
+            throw new java.io.InterruptedIOException("Chrome never said it listens");
         }
         if (socket.isEmpty()) {
             p.destroyForcibly();
             Folders.deleteQuietly(profile);
             throw new IOException("Chrome ended before listening");
         }
-        Thread.ofVirtual().name("chrome-stderr").start(() -> drain(err)); // a full pipe would stop Chrome
         return new HeadlessChrome(p, profile, URI.create(socket));
     }
 
-    private static void drain(BufferedReader err) {
-        try (err) {
-            String line = err.readLine();
-            while (line != null) line = err.readLine(); // what Chrome says after it listens matters to nobody
-        } catch (IOException ended) {
-            // the process went
+    /**
+     * The socket {@code p} says it listens on ("" if it ends first). Its error stream is read on a thread of its own to
+     * the end (a full pipe would stop Chrome), and the wait for that line is one an interrupt ends, which is how JUnit's
+     * limit ends a test: a read of the stream can't be interrupted, and a Chrome that hung at start held a whole run.
+     * Interrupted, the process and the ones it started are ended.
+     */
+    @SuppressFBWarnings(value = "RV_RETURN_VALUE_IGNORED_NO_SIDE_EFFECT", justification = "destroyForcibly kills the process; what it answers is the same one")
+    static String listening(Process p) throws IOException, InterruptedException {
+        CompletableFuture<String> said = new CompletableFuture<>();
+        Thread.ofVirtual().name("chrome-stderr").start(() -> {
+            try (BufferedReader err = new BufferedReader(new InputStreamReader(p.getErrorStream(), StandardCharsets.UTF_8))) {
+                for (String line = err.readLine(); line != null; line = err.readLine()) {
+                    if (line.startsWith(LISTENING)) said.complete(line.substring(LISTENING.length()).trim());
+                }
+            } catch (IOException ended) {
+                // the process went
+            }
+            said.complete(""); // ended before it said so; once said, this changes nothing
+        });
+        try {
+            return said.get();
+        } catch (InterruptedException stopped) {
+            p.descendants().forEach(ProcessHandle::destroyForcibly);
+            p.destroyForcibly();
+            throw stopped;
+        } catch (ExecutionException cannotHappen) {
+            throw new IllegalStateException(cannotHappen); // completed with a value only
         }
     }
 

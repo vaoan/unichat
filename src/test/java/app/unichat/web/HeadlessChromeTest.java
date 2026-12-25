@@ -144,4 +144,26 @@ class HeadlessChromeTest {
         assertTrue(all.stream().noneMatch(ProcessHandle::isAlive), "and they end with it");
         assertFalse(Files.exists(chrome.profile()), "its profile goes too");
     }
+
+    /**
+     * A Chrome that never says it listens (one hung at start in a full run, and the run waited with it for good: a read
+     * of its error stream can't be interrupted) is waited for only as long as the test may: an interrupt, which is how
+     * JUnit's limit ends a test, ends the wait and the process.
+     */
+    @Test
+    void aChromeThatNeverListensIsWaitedForOnlyUntilInterrupted() throws Exception {
+        Process silent = new ProcessBuilder("cat").redirectOutput(ProcessBuilder.Redirect.DISCARD).start(); // says nothing until its input ends
+        java.util.concurrent.CompletableFuture<Throwable> ended = new java.util.concurrent.CompletableFuture<>();
+        Thread.ofVirtual().start(() -> {
+            Thread.currentThread().interrupt(); // JUnit's limit, already passed
+            try {
+                ended.complete(new AssertionError("it listened at " + HeadlessChrome.listening(silent)));
+            } catch (Exception e) {
+                ended.complete(e);
+            }
+        });
+        assertTrue(ended.get() instanceof InterruptedException, "the wait ends with the interrupt: " + ended.get());
+        silent.waitFor();
+        assertFalse(silent.isAlive(), "and the process with it");
+    }
 }
