@@ -7,6 +7,7 @@ import org.junit.jupiter.api.extension.AfterEachCallback;
 import org.junit.jupiter.api.extension.BeforeEachCallback;
 import org.junit.jupiter.api.extension.ExtensionContext;
 
+import java.lang.ref.WeakReference;
 import java.util.List;
 import java.util.concurrent.CopyOnWriteArrayList;
 
@@ -17,10 +18,13 @@ import java.util.concurrent.CopyOnWriteArrayList;
  * heap and the threads ran out.
  */
 public final class LeftoverViews implements BeforeEachCallback, AfterEachCallback {
-    /** The windows shown since the test began; FX thread. */
-    private static final List<Window> SHOWN = new CopyOnWriteArrayList<>();
+    /**
+     * The windows shown since the test began, held weakly: a test that waits for its closed window to be collected
+     * (`ThemeSceneUiTest`) timed out while this list held it. One collected has no view left to let go. FX thread.
+     */
+    private static final List<WeakReference<Window>> SHOWN = new CopyOnWriteArrayList<>();
     private static final ListChangeListener<Window> HEARD = c -> {
-        while (c.next()) SHOWN.addAll(c.getAddedSubList());
+        while (c.next()) c.getAddedSubList().forEach(w -> SHOWN.add(new WeakReference<>(w)));
     };
     private static boolean listening;
 
@@ -37,7 +41,10 @@ public final class LeftoverViews implements BeforeEachCallback, AfterEachCallbac
     @Override
     public void afterEach(ExtensionContext context) throws Exception {
         var _ = LeftoverWindows.onFx(() -> {
-            SHOWN.forEach(LeftoverViews::disposeView);
+            SHOWN.forEach(ref -> {
+                Window w = ref.get();
+                if (w != null) disposeView(w);
+            });
             SHOWN.clear();
             return true;
         });
