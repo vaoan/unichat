@@ -9,7 +9,7 @@ import java.util.concurrent.CopyOnWriteArrayList;
 public final class FakeBridgeReleases implements BridgeReleases {
     private final List<Runnable> listeners = new CopyOnWriteArrayList<>();
     private volatile List<Outdated> outdated = List.of();
-    private volatile int settingChanges;
+    private final java.util.concurrent.atomic.AtomicInteger settingChanges = new java.util.concurrent.atomic.AtomicInteger();
 
     /** {@code now} is what's outdated from now; the listeners hear it. */
     public void set(List<Outdated> now) {
@@ -19,11 +19,11 @@ public final class FakeBridgeReleases implements BridgeReleases {
 
     public int listening() { return listeners.size(); }
 
-    public int settingChanges() { return settingChanges; }
+    public int settingChanges() { return settingChanges.get(); }
 
     @Override public List<Outdated> outdated() { return outdated; }
 
-    @Override public void settingChanged() { settingChanges++; }
+    @Override public void settingChanged() { settingChanges.incrementAndGet(); }
 
     @Override public void addListener(Runnable l) { listeners.add(l); }
 

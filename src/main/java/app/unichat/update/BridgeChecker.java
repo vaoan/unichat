@@ -50,10 +50,10 @@ public final class BridgeChecker implements BridgeReleases {
 
     public static BridgeChecker get() { return INSTANCE; }
 
-    /** Starts the daily look at the bridges {@code installed} says are here (the real app only). Again: nothing more. */
-    public synchronized void start(Supplier<List<Installed>> installed) {
+    /** Starts the daily look at the bridges {@code here} says are installed (the real app only). Again: nothing more. */
+    public synchronized void start(Supplier<List<Installed>> here) {
         if (look.started()) return;
-        this.installed = installed;
+        installed = here;
         look.start();
     }
 
