@@ -357,7 +357,7 @@ class SignInPaneUiTest {
         SignInStage s = open(new BridgeDemo(), null);
         s.until(SignIns.Screen.PICKER);
         SignIns real = s.signIns;
-        SignIns gone = (SignIns) java.lang.reflect.Proxy.newProxyInstance(SignIns.class.getClassLoader(),
+        SignIns gone = (SignIns) java.lang.reflect.Proxy.newProxyInstance(Thread.currentThread().getContextClassLoader(),
                 new Class<?>[] {SignIns.class}, (proxy, method, args) -> {
                     if (method.getName().equals("onChanged") && args[0] == null) {
                         throw new java.io.IOException("closed"); // as a closed link's proxy answers
@@ -376,7 +376,7 @@ class SignInPaneUiTest {
             return st;
         });
         FxWait.settled();
-        java.util.List<Throwable> thrown = new java.util.concurrent.CopyOnWriteArrayList<>();
+        List<Throwable> thrown = new java.util.concurrent.CopyOnWriteArrayList<>();
         FxWait.onFx(() -> { // a listener's throw goes to the FX thread's handler, not out of close
             Thread fx = Thread.currentThread();
             Thread.UncaughtExceptionHandler before = fx.getUncaughtExceptionHandler();
@@ -388,6 +388,6 @@ class SignInPaneUiTest {
             }
         });
         assertFalse(FxWait.fx(stage::isShowing), "closed all the same");
-        assertEquals(java.util.List.of(), thrown, "letting go of a core gone throws nothing");
+        assertEquals(List.of(), thrown, "letting go of a core gone throws nothing");
     }
 }
