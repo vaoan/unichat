@@ -10,6 +10,7 @@ import java.util.concurrent.ScheduledExecutorService;
 import java.util.concurrent.TimeUnit;
 import java.util.function.Consumer;
 import java.util.function.LongSupplier;
+import org.jspecify.annotations.Nullable;
 
 /**
  * When a check asks GitHub (Unichat's own and the bridges'): a little after start, then whenever a day has passed since
@@ -43,13 +44,21 @@ final class DailyLook {
         this.everyLook = everyLook;
     }
 
-    /** Starts the looks (the real app only). Calling it again does nothing. */
+    /** Starts the looks (the real app only): {@link #begin}, then one a little after start and every hour. Again: nothing. */
     synchronized void start() {
-        if (started) return;
+        if (begin() == null) return;
+        var _ = worker.scheduleWithFixedDelay(() -> { var _ = tick(); }, FIRST_LOOK.toSeconds(), LOOK_EVERY.toSeconds(), TimeUnit.SECONDS);
+    }
+
+    /**
+     * Started, without the hourly looks (tests tick by hand): what's told is worked out now, a setting turned on looks at
+     * once, and being seen again looks. Its listener of {@link Seen} (a test takes it away), or null when it had begun already.
+     */
+    synchronized @Nullable Consumer<Boolean> begin() {
+        if (started) return null;
         started = true;
         worker.execute(everyLook);
-        listenToSeen();
-        var _ = worker.scheduleWithFixedDelay(() -> { var _ = tick(); }, FIRST_LOOK.toSeconds(), LOOK_EVERY.toSeconds(), TimeUnit.SECONDS);
+        return listenToSeen();
     }
 
     boolean started() { return started; }

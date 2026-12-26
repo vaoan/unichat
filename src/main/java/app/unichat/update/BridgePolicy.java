@@ -37,15 +37,23 @@ final class BridgePolicy {
         return "https://github.com/" + repo + "/releases";
     }
 
-    /** The latest release in GitHub's answer for {@code repo}, or null when it isn't one or isn't a plain version. */
+    /**
+     * The latest release in GitHub's answer for {@code repo}, or null when it isn't one or isn't a plain version. Its page
+     * is made from the tag, never taken from the answer: a page an answer names could lead anywhere on GitHub.
+     */
     static @Nullable Release parse(String json, String repo) {
         Release r = UpdatePolicy.parse(json, releases(repo));
-        return r != null && VERSION.matcher(r.version()).matches() ? r : null;
+        return r == null ? null : release(repo, r.version());
     }
 
-    /** The bridges in {@code installed} older than their latest release {@code known} (by bridge; null: none known), by name. */
-    static List<Outdated> outdated(List<Installed> installed, Function<String, @Nullable Release> known) {
-        return installed.stream().map(i -> outdated(i, known.apply(i.bridge()))).filter(java.util.Objects::nonNull)
+    /** {@code repo}'s release {@code tag} and its page, or null for a tag that isn't a plain version. */
+    static @Nullable Release release(String repo, String tag) {
+        return VERSION.matcher(tag).matches() ? new Release(tag, releases(repo) + "/tag/" + tag) : null;
+    }
+
+    /** The bridges in {@code installed} older than the latest release {@code known} for each (null: none known), by name. */
+    static List<Outdated> outdated(List<Installed> installed, Function<Installed, @Nullable Release> known) {
+        return installed.stream().map(i -> outdated(i, known.apply(i))).filter(java.util.Objects::nonNull)
                 .sorted(Comparator.comparing(Outdated::bridge)).toList();
     }
 

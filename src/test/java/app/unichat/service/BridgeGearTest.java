@@ -108,6 +108,24 @@ class BridgeGearTest {
     }
 
     @Test
+    void anEndedSessionsViewsAreNoLongerHeard() {
+        list.onChanged(() -> { });
+        assertEquals(1, releases.listening());
+        WindowViews.forget(svc);
+        assertEquals(0, releases.listening(), "the role outlives the session: it never holds the session's views");
+    }
+
+    @Test
+    void theOpenSettingsAreDrawnAgainWhenTheBridgesChange() {
+        AtomicInteger drawn = new AtomicInteger();
+        list.onChanged(() -> { });
+        views.settings("w").onChanged(drawn::incrementAndGet);
+        releases.set(List.of(WA));
+        later.runAll();
+        assertTrue(drawn.get() >= 1, "Redes, shown, lists the bridge without being opened again");
+    }
+
+    @Test
     void theCloudsRoundAndTheBridgesAreSaidTogether() {
         FakeCloud cloud = new FakeCloud();
         views.useSession(new FakeSession(cloud));

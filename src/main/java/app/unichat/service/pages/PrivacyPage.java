@@ -50,8 +50,7 @@ final class PrivacyPage implements PageMaker {
         f.toggle("privacy.checkUpdates", I18n.t("settings.privacy.checkUpdates"), I18n.t("settings.privacy.checkUpdatesHelp"),
                 s.checkUpdates(), v -> {
                     s.setCheckUpdates(v);
-                    Core.updates().settingChanged();
-                    Core.bridgeReleases().settingChanged();
+                    app.unichat.service.SettingsAdopted.updateChecksChanged();
                 });
         f.toggle("privacy.linkPreviews", I18n.t("settings.privacy.linkPreviews"), I18n.t("settings.privacy.linkPreviewsHelp"),
                 s.linkPreviews(), s::setLinkPreviews);

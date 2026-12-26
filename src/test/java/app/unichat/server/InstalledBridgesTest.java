@@ -43,6 +43,13 @@ class InstalledBridgesTest {
     }
 
     @Test
+    void everyRepositoryABridgeCanComeFromIsAskedAboutOnce() {
+        List<String> repos = InstalledBridges.repos();
+        assertEquals(repos.stream().distinct().toList(), repos);
+        assertEquals(true, repos.contains("mautrix/meta") && repos.contains("mautrix/whatsapp") && !repos.contains("vaoan/unichat"), repos.toString());
+    }
+
+    @Test
     void theBundledManifestsBridgesAllHaveARepository() {
         Manifest m = Manifest.bundled();
         for (Manifest.Component c : m.bridges().values()) assertEquals(2, c.repo().split("/").length, c.toString());

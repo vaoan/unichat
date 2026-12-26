@@ -24,11 +24,12 @@ class BridgePolicyTest {
     }
 
     @Test
-    void aPageOutsideTheBridgesReleasesIsItsListInstead() {
-        assertEquals(WA, read("{\"tag_name\":\"v1\",\"html_url\":\"https://github.com/vaoan/unichat/releases/tag/v1\"}").url());
-        assertEquals(WA, read("{\"tag_name\":\"v1\",\"html_url\":\"" + WA + "/../../../evil/x\"}").url());
-        assertEquals(WA, read("{\"tag_name\":\"v1\",\"html_url\":\"javascript:alert(1)\"}").url());
-        assertEquals(WA, read("{\"tag_name\":\"v1\"}").url());
+    void thePageIsMadeFromTheTagWhateverTheAnswerSays() {
+        for (String page : List.of("https://github.com/vaoan/unichat/releases/tag/v1", WA + "/../../../evil/x",
+                WA + "/%2e%2e/%2e%2e/%2e%2e/attacker/fake/releases", "javascript:alert(1)")) {
+            assertEquals(WA + "/tag/v1", read("{\"tag_name\":\"v1\",\"html_url\":\"" + page + "\"}").url(), page);
+        }
+        assertEquals(WA + "/tag/v1", read("{\"tag_name\":\"v1\"}").url());
     }
 
     private static Release read(String json) {
@@ -72,7 +73,7 @@ class BridgePolicyTest {
                 "linkedin", new Release("v0.2701.0", "https://github.com/mautrix/linkedin/releases/tag/v0.2701.0"));
         assertEquals(List.of(new Outdated("discord", "v0.7.8", "v0.7.9", "https://github.com/mautrix/discord/releases/tag/v0.7.9"),
                         new Outdated("whatsapp", "v0.2612.0", "v0.2701.0", WA + "/tag/v0.2701.0")),
-                BridgePolicy.outdated(here, known::get),
+                BridgePolicy.outdated(here, i -> known.get(i.bridge())),
                 "up to date, never asked and pinned at a commit are left out; Unichat's own build counts as its tag");
     }
 

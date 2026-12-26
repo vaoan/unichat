@@ -27,6 +27,11 @@ public final class InstalledBridges {
         return local == null ? List.of() : in(local.dir().resolve("bin"), Manifest.bundled());
     }
 
+    /** Every repository a bridge can come from (versions.env's), each once: the same for everyone. */
+    public static List<String> repos() {
+        return Manifest.bundled().bridges().values().stream().map(Manifest.Component::repo).distinct().toList();
+    }
+
     /** The bridges of {@code manifest} with a version recorded in {@code bin}, in the manifest's order. */
     static List<Installed> in(Path bin, Manifest manifest) {
         List<Installed> out = new ArrayList<>();

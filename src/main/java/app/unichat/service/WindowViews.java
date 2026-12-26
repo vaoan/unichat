@@ -2,6 +2,7 @@ package app.unichat.service;
 
 import app.unichat.api.AppUpdates;
 import app.unichat.api.Bars;
+import app.unichat.api.BridgeReleases;
 import app.unichat.api.ChatList;
 import app.unichat.api.CloudSync;
 import app.unichat.api.Core;
@@ -53,7 +54,7 @@ public final class WindowViews {
     private final BarChanges changes;
     private final ListChanges listChanges;
     /** The cloud heard for the rail's gear while a list listens. */
-    private final CloudGear gear;
+    private final GearFollower<CloudSync> gear;
     private final SpaceOffers offers;
     private final ChatOpening opening;
     private final SpaceJoins joins;
@@ -92,9 +93,10 @@ public final class WindowViews {
         this.toasts = new Toasts(svc::preferencesWarning);
         this.changes = new BarChanges(svc, disk, updates, new Tasks.Sources(() -> UploadQueue.of(svc), () -> Savings.of(svc), svc,
                 Core::protection, svc::olderChats, svc), later, clock);
-        this.gear = new CloudGear(this::cloud, this::railMoved);
+        this.gear = new GearFollower<>(this::cloud, CloudSync::addListener, CloudSync::removeListener, this::railMoved);
         this.listChanges = new ListChanges(svc, states, later, List.of(new Reading(svc, states), new ArchiveOpen(svc, states, later),
-                new OpenChatGone(svc, states), gear, new BridgeGear(this::railMoved)));
+                new OpenChatGone(svc, states), gear,
+                new GearFollower<>(Core::bridgeReleases, BridgeReleases::addListener, BridgeReleases::removeListener, this::bridgesMoved)));
         this.offers = new SpaceOffers(svc, later, toasts, listChanges::soon);
         this.opening = new ChatOpening(this);
         this.joins = new SpaceJoins(this);
@@ -253,12 +255,18 @@ public final class WindowViews {
     public void useSession(@Nullable Session s) {
         session = s;
         followCloud();
-        gear.sessionChanged();
+        gear.sourceChanged();
         listChanges.soon();
     }
 
     /** The cloud moved: the rail's gear is drawn again with the list. */
     private void railMoved() { listChanges.soon(); }
+
+    /** The bridges' releases moved: the gear's "!" with the list, and the settings shown (Redes lists them). */
+    private void bridgesMoved() {
+        listChanges.soon();
+        settingsChanges.tell();
+    }
 
     /** Whether {@code window} shows a page that draws the cloud as it goes ({@code PageMaker.followsCloud}). */
     private void showsCloud(String window, boolean shows) {

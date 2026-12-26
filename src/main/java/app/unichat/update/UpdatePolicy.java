@@ -16,6 +16,8 @@ public final class UpdatePolicy {
     /** Where releases are listed, when GitHub's answer has no usable page. */
     static final String RELEASES = "https://github.com/vaoan/unichat/releases";
     private static final ObjectMapper JSON = new ObjectMapper();
+    /** What could lead a page out of the releases it starts in: a way up, written plainly or encoded, a query, a fragment. */
+    private static final java.util.regex.Pattern UNSAFE_PAGE = java.util.regex.Pattern.compile("\\.\\.|[%\\\\?#]");
 
     private UpdatePolicy() {}
 
@@ -34,7 +36,7 @@ public final class UpdatePolicy {
             if (tag.isEmpty()) return null;
             String url = root.path("html_url").asText("");
             // The page opens in the browser: only ever GitHub's own, never whatever an answer could put there.
-            if (!url.startsWith(releases + "/") || url.contains("..")) url = releases; // never up and out of them
+            if (!url.startsWith(releases + "/") || UNSAFE_PAGE.matcher(url).find()) url = releases; // never up and out of them
             return new Release(tag, url);
         } catch (Exception e) {
             return null;

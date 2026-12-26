@@ -10,7 +10,6 @@ import org.junit.jupiter.api.Test;
 
 import java.io.IOException;
 import java.time.Duration;
-import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
 import java.util.concurrent.ConcurrentHashMap;
@@ -38,7 +37,9 @@ class BridgeCheckerTest {
             new Installed("signal", "mautrix/signal", "v0.2612.0"),
             new Installed("instagram", "mautrix/meta", "v0.2612.0"),
             new Installed("facebook", "mautrix/meta", "v0.2612.0+natives-7")));
-    private final List<BridgeChecker> made = new ArrayList<>();
+    /** Every repository a bridge can come from, as versions.env would give them: the same list for everyone. */
+    private static final List<String> REPOS = List.of("mautrix/whatsapp", "mautrix/signal", "mautrix/meta", "mautrix/meta",
+            "mautrix/telegram");
     private @Nullable Consumer<Boolean> seen;
 
     private static String release(String repo, String tag) {
@@ -51,8 +52,7 @@ class BridgeCheckerTest {
             String body = answers.get(repo);
             if (body == null) throw new IOException("HTTP 403");
             return body;
-        }, installed::get);
-        made.add(c);
+        }, installed::get, REPOS);
         return c;
     }
 
@@ -60,9 +60,8 @@ class BridgeCheckerTest {
     private static void forget() {
         Settings s = Settings.get();
         s.set(BridgeChecker.LAST_CHECK, null);
-        for (String bridge : List.of("whatsapp", "signal", "instagram", "facebook", "evil")) {
-            s.set(BridgeChecker.KNOWN + bridge + ".latest", null);
-            s.set(BridgeChecker.KNOWN + bridge + ".url", null);
+        for (String repo : List.of("mautrix/whatsapp", "mautrix/signal", "mautrix/meta", "mautrix/telegram", "../../x")) {
+            s.set(BridgeChecker.KNOWN + repo, null);
         }
     }
 
@@ -72,6 +71,7 @@ class BridgeCheckerTest {
         answers.put("mautrix/whatsapp", release("mautrix/whatsapp", "v0.2612.0"));
         answers.put("mautrix/signal", release("mautrix/signal", "v0.2612.0"));
         answers.put("mautrix/meta", release("mautrix/meta", "v0.2612.0"));
+        answers.put("mautrix/telegram", release("mautrix/telegram", "v0.2612.0"));
         forget();
     }
 
@@ -84,11 +84,13 @@ class BridgeCheckerTest {
     }
 
     @Test
-    void upToDateIsNoBadgeAndEachRepositoryIsAskedOnce() throws Exception {
+    void upToDateIsNoBadgeAndEveryRepositoryIsAskedOnce() throws Exception {
         BridgeChecker c = checker();
         c.tick().get();
         assertEquals(List.of(), c.outdated());
-        assertEquals(List.of("mautrix/whatsapp", "mautrix/signal", "mautrix/meta"), asked, "Instagram and Messenger share mautrix/meta");
+        assertEquals(List.of("mautrix/whatsapp", "mautrix/signal", "mautrix/meta", "mautrix/telegram"), asked,
+                "every repository, Telegram's too though it isn't installed: GitHub never learns which networks are used here;"
+                        + " mautrix/meta once for Instagram and Messenger");
     }
 
     @Test
@@ -181,13 +183,40 @@ class BridgeCheckerTest {
         installed.set(List.of(new Installed("signal", "mautrix/signal", "v0.2612.0")));
         clock.addAndGet(HOUR);
         c.tick().get();
-        assertEquals(List.of("mautrix/signal"), asked, "a bridge installed since is asked about at the next look");
+        assertEquals(4, asked.size(), "a bridge installed since: asked about at the next look");
     }
 
     @Test
     void aRepositoryThatIsntOwnerAndNameIsNeverAsked() throws Exception {
-        installed.set(List.of(new Installed("evil", "../../x", "v1")));
-        checker().tick().get();
+        BridgeChecker c = new BridgeChecker(clock::get, repo -> {
+            asked.add(repo);
+            return release(repo, "v9.0.0");
+        }, installed::get, List.of("../../x", "mautrix/signal"));
+        c.tick().get();
+        assertEquals(List.of("mautrix/signal"), asked);
+    }
+
+    @Test
+    void turnedOnItLooksAtOnce() throws Exception {
+        Settings.get().setCheckUpdates(false);
+        BridgeChecker c = checker();
+        seen = c.begin();
+        c.idle().get();
+        assertEquals(List.of(), asked, "off: nothing asked");
+        Settings.get().setCheckUpdates(true);
+        c.settingChanged();
+        c.idle().get();
+        assertEquals(4, asked.size(), "turned on: asked at once, not at the next hourly look");
+    }
+
+    @Test
+    void begunItWorksOutWhatsToldFromWhatWasHeard() throws Exception {
+        Settings.get().set(BridgeChecker.KNOWN + "mautrix/whatsapp", "v0.2701.0");
+        Settings.get().set(BridgeChecker.LAST_CHECK, Long.toString(clock.get()));
+        BridgeChecker c = checker();
+        seen = c.begin();
+        c.idle().get();
+        assertEquals(List.of(new Outdated("whatsapp", "v0.2612.0", "v0.2701.0", WA_PAGE)), c.outdated(), "known before any look");
         assertEquals(List.of(), asked);
     }
 
@@ -200,6 +229,6 @@ class BridgeCheckerTest {
         assertEquals(List.of(), asked, "nobody sees Unichat: nothing asked");
         Seen.reset(true);
         c.idle().get();
-        assertEquals(3, asked.size(), "seen again: asked once");
+        assertEquals(4, asked.size(), "seen again: asked once (every repository)");
     }
 }
