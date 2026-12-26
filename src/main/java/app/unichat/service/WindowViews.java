@@ -401,6 +401,11 @@ public final class WindowViews {
 
     /** {@code window}'s chat list. */
     public ChatList list(String window) {
+        return lists(window);
+    }
+
+    /** {@code window}'s chat list, for the core's own reading of it ({@link ChatLists#read}). */
+    ChatLists lists(String window) {
         return new ChatLists(this, window);
     }
 

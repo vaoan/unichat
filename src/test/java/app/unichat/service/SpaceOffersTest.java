@@ -34,7 +34,11 @@ class SpaceOffersTest {
         assertEquals(1, asks.get());
         later.runDue(SpaceOffers.RECHECK_MS);
         assertEquals(2, asks.get(), "asked again, nobody asking it");
-        assertEquals(0, later.pending(), "the same answer: settled, no timer kept going");
+        var _ = o.offers(Network.DISCORD);
+        assertEquals(2, asks.get(), "the same answer: settled, and a window's ask waits as long as any");
+        later.runDue(SpaceOffers.RECHECK_MS);
+        assertEquals(2, asks.get(), "the settled timer asks nothing");
+        assertEquals(0, later.pending(), "no timer kept going");
         counting.offer(Network.DISCORD, new ChatService.GroupOffer("g1", "Juegos")); // a server arrived
         var _ = o.offers(Network.DISCORD);
         assertEquals(3, asks.get(), "a window's ask asks: settled isn't stale");
@@ -48,6 +52,32 @@ class SpaceOffersTest {
         assertEquals(5, asks.get(), "no list listening: not asked again");
         assertEquals(0, later.pending());
         counting.stop();
+    }
+
+    /** The session ending while an answer is taken in leaves no timer behind. */
+    @Test
+    void stoppedWhileAnAnswerComesInItKeepsNoTimer() {
+        java.util.concurrent.atomic.AtomicReference<@org.jspecify.annotations.Nullable SpaceOffers> held = new java.util.concurrent.atomic.AtomicReference<>();
+        List<ChatService.GroupOffer> stopping = new java.util.AbstractList<>() { // compared once it's in: stops then
+            @Override public ChatService.GroupOffer get(int i) { return new ChatService.GroupOffer("g1", "Juegos"); }
+            @Override public int size() { return 1; }
+            @Override public boolean equals(Object o) {
+                SpaceOffers s = held.get();
+                if (s != null) s.stop();
+                return super.equals(o);
+            }
+            @Override public int hashCode() { return super.hashCode(); }
+        };
+        ListedService answering = new ListedService() {
+            @Override public java.util.concurrent.CompletableFuture<List<GroupOffer>> groupOffers(Network n) {
+                return java.util.concurrent.CompletableFuture.completedFuture(stopping);
+            }
+        };
+        SpaceOffers o = new SpaceOffers(answering, later, new Toasts(() -> null), () -> { }, () -> true);
+        held.set(o);
+        var _ = o.offers(Network.DISCORD);
+        assertEquals(0, later.pending(), "the session ended as the answer came: no timer waits");
+        answering.stop();
     }
 
     /** The session ended: its "ask again" timers are cancelled and its bridges asked nothing more. */

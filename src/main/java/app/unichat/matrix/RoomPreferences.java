@@ -69,7 +69,7 @@ final class RoomPreferences {
         String old = room.chat.prefKey();
         String key = ChatKeys.of(room.bridgeProtocol, room.bridgeChannelId, room.id);
         if (old != null && old.equals(key)) return old; // the same: the chat keeps the one it has
-        if (old != null && !old.equals(key)) file.rekey(old, key);
+        if (old != null) file.rekey(old, key);
         room.chat.setPrefKey(key);
         return key;
     }

@@ -323,6 +323,52 @@ class ChatListsTest {
         racing.stop();
     }
 
+    /** The core reading a list for a menu is no answer to the window: the change it holds is told still. */
+    @Test
+    void aMenuThatReadsTheListLeavesTheWindowToldOfTheChange() {
+        Chat general = chat("!general", Network.DISCORD, "#general", NOW.minusSeconds(30));
+        svc.put(general, server("!srv", Network.DISCORD, "Juegos", "!general"));
+        place.openSpace("!srv");
+        AtomicInteger told = new AtomicInteger();
+        list.onChanged(told::incrementAndGet);
+        var _ = list.view();
+        var _ = list.rail();
+        told.set(0);
+        general.setLastPreview("¿vienes?"); // the rail reads alike: only the list differs
+        var _ = list.menu("header"); // the server's actions, read by the core from its channels as they are now
+        svc.told();
+        later.runDue(ListChanges.GAP_MS);
+        assertEquals(1, told.get(), "the window still holds the list without the new preview");
+    }
+
+    /** A window that stops listening while a change is looked at hears nothing of it, and nothing is kept for it. */
+    @Test
+    void aWindowThatStopsListeningWhileAChangeIsLookedAtIsNotTold() {
+        Chat a = chat("!a", Network.TELEGRAM, "Ana", NOW.minusSeconds(60));
+        AtomicInteger told = new AtomicInteger();
+        java.util.concurrent.atomic.AtomicReference<@org.jspecify.annotations.Nullable ChatList> leaving = new java.util.concurrent.atomic.AtomicReference<>();
+        ListedService racing = new ListedService() {
+            @Override public java.util.List<Chat> chats() {
+                ChatList l = leaving.getAndSet(null);
+                if (l != null) l.onChanged(null); // the window goes while its list is built to compare
+                return super.chats();
+            }
+        };
+        racing.put(a);
+        WindowViews v = WindowViews.start(racing, WindowStates.inMemory(), later, Clock.fixed(NOW, ZoneOffset.UTC));
+        ChatList l = v.list("w");
+        l.onChanged(told::incrementAndGet);
+        var _ = l.view();
+        var _ = l.rail();
+        a.setLastPreview("¿vienes?");
+        leaving.set(l);
+        racing.told();
+        later.runDue(ListChanges.GAP_MS);
+        assertEquals(0, told.get(), "it left");
+        assertEquals(0, v.listChanges().kept(), "and nothing waits for it");
+        racing.stop();
+    }
+
     /** A window that asks without listening isn't kept: nothing will be compared with what it was answered. */
     @Test
     void aWindowThatDoesNotListenKeepsNothingAnswered() {

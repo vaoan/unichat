@@ -59,4 +59,35 @@ class ChatVersionTest {
     void discordsFeaturesAreOneForAllItsRooms() {
         assertSame(RoomFeatures.discord(), RoomFeatures.discord(), "every sync made each room's again");
     }
+
+    /** Every setter of what a chat shows counts its change (an identity, its keys, doesn't): none is left out. */
+    @Test
+    void everySetterOfWhatIsShownCounts() throws Exception {
+        for (java.lang.reflect.Method m : Chat.class.getMethods()) {
+            if (!m.getName().startsWith("set") || m.getParameterCount() != 1) continue;
+            if (m.getName().equals("setPrefKey") || m.getName().equals("setTextKey")) continue;
+            Chat c = new Chat("!a");
+            long v = c.version();
+            m.invoke(c, value(m, 0));
+            m.invoke(c, value(m, 1));
+            assertNotEquals(v, c.version(), m.getName() + " counts its change");
+        }
+    }
+
+    /** Two different values a setter takes ({@code which} 0 or 1). */
+    private static Object value(java.lang.reflect.Method m, int which) {
+        Class<?> t = m.getParameterTypes()[0];
+        if (t == boolean.class) return which == 1;
+        if (t == int.class) return 3 + which;
+        if (t == String.class) return "v" + which;
+        if (t == Instant.class) return Instant.ofEpochSecond(1 + which);
+        if (t == Network.class) return which == 0 ? Network.DISCORD : Network.TELEGRAM;
+        if (t == RoomFeatures.class) return which == 0 ? RoomFeatures.discord() : RoomFeatures.UNKNOWN;
+        if (t == Set.class) return Set.of("v" + which);
+        if (t == List.class) {
+            boolean members = ((java.lang.reflect.ParameterizedType) m.getGenericParameterTypes()[0]).getActualTypeArguments()[0] == Member.class;
+            return members ? List.of(new Member("@m" + which, "M", null)) : List.of("v" + which);
+        }
+        throw new AssertionError("a setter of a type the test doesn't know: " + m);
+    }
 }

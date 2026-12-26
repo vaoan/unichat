@@ -47,6 +47,11 @@ final class ChatLists implements ChatList {
         return v;
     }
 
+    /** The list as it is now, for the core's own reading (a menu's actions): no answer to the window, which keeps its own. */
+    ChatListView read() {
+        return drawn(true);
+    }
+
     /**
      * The list as it is now, answered to no one: the window has what {@link #view} last gave it. {@code asked}: for a
      * window (a server's channels and the servers to add are asked of the bridge); else only looked at, asking nothing.

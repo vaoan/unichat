@@ -71,18 +71,24 @@ final class SpaceOffers {
 
     /**
      * Asks {@code n}'s bridge. A window's ask is asked {@code again} after {@link #RECHECK_MS} while a list listens (an
-     * idle window asks nothing), and so on while the answer still changes: once it's the same, a window's next ask does.
+     * idle window asks nothing), and so on while the answer still changes: once it's the same, a window's next ask does,
+     * {@link #RECHECK_MS} after the last.
      */
     private void ask(Network n, boolean again) {
         var _ = svc.groupOffers(n).whenComplete((l, err) -> {
             if (stopped) return;
             boolean same = err == null && l.equals(offers.put(n, List.copyOf(l)));
-            if (again && (same || err != null)) fresh.remove(n); // settled: the next window's ask asks
-            else rechecks.put(n, later.after(RECHECK_MS, () -> {
+            boolean settled = again && (same || err != null); // the timer then only lets a window's next ask through
+            rechecks.put(n, later.after(RECHECK_MS, () -> {
                 rechecks.remove(n);
                 fresh.remove(n);
-                if (listened.getAsBoolean() && !stopped && fresh.add(n)) ask(n, true);
+                if (!settled && listened.getAsBoolean() && !stopped && fresh.add(n)) ask(n, true);
             }));
+            if (stopped) { // it ended as the answer came in: its stop found no timer to cancel
+                Runnable cancel = rechecks.remove(n);
+                if (cancel != null) cancel.run();
+                return;
+            }
             if (err != null) {
                 System.err.println("Group offers for " + n + " failed: " + err.getClass().getSimpleName());
                 return;

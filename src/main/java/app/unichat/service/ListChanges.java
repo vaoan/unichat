@@ -121,8 +121,12 @@ final class ListChanges {
     /** How many times a change was looked at for a window (its list and rail built to compare): a test's count. */
     int looks() { return looks.get(); }
 
-    /** How many windows' answers are kept: a test's count. */
-    int kept() { return answered.size(); }
+    /** How many windows something is kept for (what they were answered, that they were told): a test's count. */
+    int kept() {
+        java.util.Set<String> all = new java.util.HashSet<>(answered.keySet());
+        all.addAll(unasked);
+        return all.size();
+    }
 
     /** No window hears anything more, nor will. */
     synchronized void stop() {
@@ -157,9 +161,12 @@ final class ListChanges {
         if (!unasked.contains(window)) {
             looks.incrementAndGet();
             if (!l.drawsOtherwise().getAsBoolean()) return;
-            unasked.add(window);
+            synchronized (this) {
+                if (listening.get(window) != l) return; // it stopped listening while it was looked at
+                unasked.add(window);
+            }
         }
-        l.told().run();
+        if (listening.get(window) == l) l.told().run();
     }
 
     private void unfollow() {
