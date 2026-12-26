@@ -114,7 +114,7 @@ public final class BridgeChecker implements BridgeReleases {
             Release r = BridgePolicy.parse(fetcher.fetch(repo), repo);
             if (r == null) System.err.println("Bridge release check: no release in " + repo + "'s answer");
             return r;
-        } catch (Exception e) { // NOPMD: AvoidCatchingGenericException, any failure of the call is the same: nothing heard
+        } catch (Exception e) { // any failure of the call is the same: nothing heard
             System.err.println("Bridge release check of " + repo + " failed: " + e.getMessage());
             return null;
         }

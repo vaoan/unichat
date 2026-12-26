@@ -10,6 +10,7 @@ import java.nio.file.Path;
 import java.util.List;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertTrue;
 
 /** Which bridges the release check asks about: those installed in the server's bin, with their upstream repository. */
 class InstalledBridgesTest {
@@ -46,7 +47,7 @@ class InstalledBridgesTest {
     void everyRepositoryABridgeCanComeFromIsAskedAboutOnce() {
         List<String> repos = InstalledBridges.repos();
         assertEquals(repos.stream().distinct().toList(), repos);
-        assertEquals(true, repos.contains("mautrix/meta") && repos.contains("mautrix/whatsapp") && !repos.contains("vaoan/unichat"), repos.toString());
+        assertTrue(repos.contains("mautrix/meta") && repos.contains("mautrix/whatsapp") && !repos.contains("vaoan/unichat"), repos.toString());
     }
 
     @Test

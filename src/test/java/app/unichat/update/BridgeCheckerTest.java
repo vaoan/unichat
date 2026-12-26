@@ -47,13 +47,12 @@ class BridgeCheckerTest {
     }
 
     private BridgeChecker checker() {
-        BridgeChecker c = new BridgeChecker(clock::get, repo -> {
+        return new BridgeChecker(clock::get, repo -> {
             asked.add(repo);
             String body = answers.get(repo);
             if (body == null) throw new IOException("HTTP 403");
             return body;
         }, installed::get, REPOS);
-        return c;
     }
 
     /** Every release heard and when, forgotten: each test starts afresh. */
