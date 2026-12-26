@@ -16,6 +16,10 @@ Settings (phase 6) is the core's pages in both windows (`api/SettingsPages`, `se
 Accounts opens the sign-in sheet (`WebAccountsUiTest.addingAnAccountOpensTheSignInSheet`); the networks to pick from
 and their sign-in are the core's (`api/SignIns`, phase 7), drawn by both windows: the "Signing in" rows.
 
+The chat list (phase 2) is the core's drawing in both windows: the bars and toasts (`bars`), the list, its rows, menus and
+their questions (`chatList`), new chat (`newChat`), loading older chats (`loadOlder`) and the rail. Two task bars stay
+the Java window's own until their areas are the core's: forwards (phase 3) and audio playing (phase 5).
+
 | Area | Feature | Web test | Phase |
 |---|---|---|---|
 | Window frame, bars, toasts | Three columns: rail, chat list (260 to 480 px), open chat with its side panel. | WebShellUiTest.itListsTheCoresChats | 1 |
@@ -27,9 +31,9 @@ and their sign-in are the core's (`api/SignIns`, phase 7), drawn by both windows
 | Window frame, bars, toasts | Account alerts at the foot of the list (session closed, with a link to fix it; `addAccount`). | WebBarsUiTest.aClosedSessionIsSaidAtTheFootWithItsFix | 2 |
 | Window frame, bars, toasts | Toast above the composer, shown for 3 s (5 s with reduced motion). | WebBarsUiTest.aToastShowsForTheTimeTheCoreSays | 2 |
 | Window frame, bars, toasts | Preferences warning (`svc.preferencesWarning`, `onSaveFailure`). | WebBarsUiTest.aPreferencesWarningIsShownAsAToast | 2 |
-| Window frame, bars, toasts | The chat is marked read when the window gets the focus (`markRead`). | — | 2 |
-| Window frame, bars, toasts | A chat opened from a notice before it synced: waits 20 s, then says it is slow. | — | 2 |
-| Window frame, bars, toasts | Sheets: a click outside or Esc closes them. | — | 2 |
+| Window frame, bars, toasts | The chat is marked read when the window gets the focus (`markRead`). | WebOpeningUiTest.theChatOpenIsReadWhenTheWindowGetsTheFocus | 2 |
+| Window frame, bars, toasts | A chat opened from a notice before it synced: waits 20 s, then says it is slow. | WebOpeningUiTest.aChatNotSyncedYetOpensWhenItArrivesOrIsSaidSlow | 2 |
+| Window frame, bars, toasts | Sheets: a click outside or Esc closes them. | WebMenusUiTest.aSheetClosesOnEscOrAClickOutside | 2 |
 | Rail | Buttons: inbox, archived, folders, add account, settings. | — | 2 |
 | Rail | The inbox badge counts unread chats (`ChatFilter.inboxUnread`). | — | 2 |
 | Rail | One button per network in use, with: | — | 2 |
@@ -40,19 +44,19 @@ and their sign-in are the core's (`api/SignIns`, phase 7), drawn by both windows
 | Chat list | Views: inbox, unread, favorites, low priority, archived, folders. Each has its title and its empty state. | WebChatListUiTest.eachViewHasItsTitleAndEmptyState, ChatListsTest.eachViewHasItsTitleAndEmptyText | 2 |
 | Chat list | A favorites row of tiles for favorite chats and folders, with "+N" for the rest. | WebChatListUiTest.favoritesShowAsTilesWithMoreForTheRest, ChatListsTest.favoritesOnlyInTheInboxUnsearched | 2 |
 | Chat list | Each row shows: | WebChatListUiTest.aRowShowsWhatTheCoreDrew, WebChatListUiTest.aStrangersNamesAreTextEverywhere, ChatRowsTest.aRowSaysYouOrTheSendersFirstName | 2 |
-| Chat list | Discord servers: | — | 2 |
+| Chat list | Discord servers: | WebOpeningUiTest.aServerOpensOnItsChannelsAndOffersJoinAndAdd | 2 |
 | Chat list | An empty inbox offers "Recover from cloud" (RecoverPane). | WebChatListUiTest.anEmptyInboxOffersRecoverFromTheCloud, ChatListsTest.recoverIsOfferedOnlyWithNoAccountAndACloud | 2 |
-| Chat list | Archive open (`ArchiveWaking.setArchiveOpen`, `archivedChatOpened`, `setOpenChat`). | — | 2 |
+| Chat list | Archive open (`ArchiveWaking.setArchiveOpen`, `archivedChatOpened`, `setOpenChat`). | WebOpeningUiTest.theArchiveWakesWhileShownAndAnArchivedChatOpensThere | 2 |
 | Chat list | A chat's menu: | WebMenusUiTest.aChatsMenuDoesWhatItSays, WebMenusUiTest.aChoiceTheCoreRefusesIsSaidAndALateAnswerClosesNothing, ChatMenusTest.aChatsMenuIsInItsOrder | 2 |
 | Chat list | A server's menu: favorite, pin, mute, archive, folders. | WebMenusUiTest.aServersMenuDoesWhatItSays, WebMenusUiTest.aServersHeaderAndAFavoriteTileOfferTheCoresToo, ChatMenusTest.aServersMenuHasNoReadNorLeave | 2 |
 | Chat list | Folders: | WebMenusUiTest.foldersAreMadeFilledRenamedAndDeleted, ChatMenusTest.aFolderRowRenamesFavoritesAndDeletesAfterAsking | 2 |
 | Command bar ⌘K | Commands: | — | 8 |
 | Command bar ⌘K | Chat search: 6 chats with no query, 30 otherwise, bridge bots included. | — | 8 |
-| New chat ⌘N | Choose a connected network and account, then a contact (`contactSupport`, `contacts`). | — | 2 |
-| New chat ⌘N | Local matches show at once; the bridge's search follows after a 300 ms pause (`searchContacts`). | — | 2 |
-| New chat ⌘N | A typed number or username is looked up (`resolveContact`), then opened (`openDm`), waiting up to 30 s for the room. | — | 2 |
-| Load older chats | A sheet per network says what will happen: | — | 2 |
-| Load older chats | It runs `OlderChats.plans/load/loading`; each result shows for 6 s. | — | 2 |
+| New chat ⌘N | Choose a connected network and account, then a contact (`contactSupport`, `contacts`). | WebNewChatUiTest.aNetworkAndAccountAreChosenThenAContact | 2 |
+| New chat ⌘N | Local matches show at once; the bridge's search follows after a 300 ms pause (`searchContacts`). | WebNewChatUiTest.localMatchesShowAtOnceAndTheBridgesFollow | 2 |
+| New chat ⌘N | A typed number or username is looked up (`resolveContact`), then opened (`openDm`), waiting up to 30 s for the room. | WebNewChatUiTest.aTypedNumberIsLookedUpAndOpened | 2 |
+| Load older chats | A sheet per network says what will happen: | WebOlderChatsUiTest.theSheetSaysWhatWillHappenPerNetwork | 2 |
+| Load older chats | It runs `OlderChats.plans/load/loading`; each result shows for 6 s. | WebOlderChatsUiTest.loadingRunsAndEachResultShowsForItsTime | 2 |
 | Side panel and info | Tabs: profile, emojis, stickers, GIFs, favorites. The last one is remembered (`panel.tab`, `panel.mediaTab`). | — | 3 |
 | Side panel and info | Profile: | — | 3 |
 | Side panel and info | Shared media: photos, videos, audio, links, files, with "Go to message". It can be hidden per chat (`mediaHidden`). | — | 3 |
