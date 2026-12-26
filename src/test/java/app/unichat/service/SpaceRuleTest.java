@@ -90,4 +90,18 @@ class SpaceRuleTest {
         assertEquals(List.of("!new"), SpaceRule.toInherit(Set.of(), now, Chat::muted));
         assertEquals(List.of(), SpaceRule.toInherit(Set.of(), now, Chat::archived), "muted isn't archived");
     }
+
+    /** After every sync, nearly always with nothing new: no chat is even looked at. */
+    @Test
+    void nothingNewIsNothingToFollowAndNothingLookedAt() {
+        Chat server = new Chat("!s");
+        server.setSpace(true);
+        server.setArchived(true);
+        server.setSpaceChildren(List.of("!c"));
+        List<Chat> now = List.of(server, new Chat("!c"));
+        java.util.concurrent.atomic.AtomicInteger asked = new java.util.concurrent.atomic.AtomicInteger();
+        assertEquals(List.of(), SpaceRule.toInherit(Set.of("!s", "!c"), now, c -> asked.incrementAndGet() > 0 && c.archived()));
+        assertEquals(0, asked.get());
+        assertEquals(List.of("!c"), SpaceRule.toInherit(Set.of("!s"), now, Chat::archived), "a channel that arrived follows");
+    }
 }

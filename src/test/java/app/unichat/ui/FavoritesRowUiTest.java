@@ -158,7 +158,10 @@ class FavoritesRowUiTest {
             Theme.applyAll();
             stage.setWidth(960);
         });
-        FxWait.until("four favorites", () -> scene.getRoot().lookupAll(".favorite-tile").size() >= 4);
+        // Four of the chats' own (the "+N" tile is a favorite-tile too): the list's redraw comes with the core's tell,
+        // which settled() doesn't wait for (service/ListChanges).
+        FxWait.until("four favorites", () -> scene.getRoot().lookupAll(".favorite-tile").stream()
+                .filter(n -> !n.getStyleClass().contains("favorite-more")).count() >= 4);
         FxWait.settled();
         assertEquals(List.of(), oneRowProblems(scene));
         assertEquals(4L, (long) FxWait.fx(() -> scene.getRoot().lookupAll(".favorite-tile").stream()

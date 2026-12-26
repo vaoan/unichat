@@ -34,12 +34,15 @@ final class SpaceOffers {
     /** Each network's "ask again" timer, kept to cancel when the session ends. */
     private final Map<Network, Runnable> rechecks = new ConcurrentHashMap<>();
     private volatile boolean stopped;
+    /** Whether a list listens: the servers are asked again by themselves only then (an idle window asks nothing). */
+    private final java.util.function.BooleanSupplier listened;
 
-    SpaceOffers(ChatService svc, Later later, Toasts toasts, Runnable changed) {
+    SpaceOffers(ChatService svc, Later later, Toasts toasts, Runnable changed, java.util.function.BooleanSupplier listened) {
         this.svc = svc;
         this.later = later;
         this.toasts = toasts;
         this.changed = changed;
+        this.listened = listened;
     }
 
     /** Names of channels not joined yet (room id → name), as far as they've been asked. */
@@ -62,21 +65,40 @@ final class SpaceOffers {
 
     /** Servers of {@code n} you could add, as last heard: asked now if not lately, empty until the bridge answers. */
     List<ChatService.GroupOffer> offers(Network n) {
-        if (!stopped && fresh.add(n)) {
-            var _ = svc.groupOffers(n).whenComplete((l, err) -> {
-                if (stopped) return;
-                rechecks.put(n, later.after(RECHECK_MS, () -> {
-                    rechecks.remove(n);
-                    fresh.remove(n);
-                }));
-                if (err != null) {
-                    System.err.println("Group offers for " + n + " failed: " + err.getClass().getSimpleName());
-                    return;
-                }
-                if (l.equals(offers.put(n, List.copyOf(l)))) return;
-                changed.run();
-            });
-        }
+        if (!stopped && fresh.add(n)) ask(n, false);
+        return offers.getOrDefault(n, List.of());
+    }
+
+    /**
+     * Asks {@code n}'s bridge. A window's ask is asked {@code again} after {@link #RECHECK_MS} while a list listens (an
+     * idle window asks nothing), and so on while the answer still changes: once it's the same, a window's next ask does,
+     * {@link #RECHECK_MS} after the last.
+     */
+    private void ask(Network n, boolean again) {
+        var _ = svc.groupOffers(n).whenComplete((l, err) -> {
+            if (stopped) return;
+            boolean same = err == null && l.equals(offers.put(n, List.copyOf(l)));
+            boolean settled = again && (same || err != null); // the timer then only lets a window's next ask through
+            rechecks.put(n, later.after(RECHECK_MS, () -> {
+                rechecks.remove(n);
+                fresh.remove(n);
+                if (!settled && listened.getAsBoolean() && !stopped && fresh.add(n)) ask(n, true);
+            }));
+            if (stopped) { // it ended as the answer came in: its stop found no timer to cancel
+                Runnable cancel = rechecks.remove(n);
+                if (cancel != null) cancel.run();
+                return;
+            }
+            if (err != null) {
+                System.err.println("Group offers for " + n + " failed: " + err.getClass().getSimpleName());
+                return;
+            }
+            if (!same) changed.run();
+        });
+    }
+
+    /** Servers of {@code n} you could add, as last heard, asking nothing: what a list would show, looked at. */
+    List<ChatService.GroupOffer> heard(Network n) {
         return offers.getOrDefault(n, List.of());
     }
 

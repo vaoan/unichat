@@ -540,8 +540,36 @@ class WireRoundTripTest {
     @Test
     void inTestsAnAnswerThatBreaksTheContractFailsLoudly() {
         assertTrue(ContractCheck.strict(), "surefire runs the checks strict");
+        long walked = ContractCheck.answersWalked();
         RuntimeException e = assertThrows(RuntimeException.class, shop::broken);
         assertTrue(String.valueOf(e.getMessage()).contains("$.value.id: expected string, got null"), String.valueOf(e.getMessage()));
+        assertTrue(ContractCheck.answersWalked() > walked, "the answer was walked");
+    }
+
+    @Test
+    void aDevelopersRunLogsAWrongAnswerAndGoesOn() {
+        String was = System.getProperty(ContractCheck.PROPERTY);
+        System.setProperty(ContractCheck.PROPERTY, "log");
+        try {
+            long walked = ContractCheck.answersWalked();
+            assertNull(shop.broken().id(), "logged, not refused");
+            assertEquals(walked + 1, ContractCheck.answersWalked(), "the core's side walked it");
+        } finally {
+            System.setProperty(ContractCheck.PROPERTY, was == null ? "strict" : was);
+        }
+    }
+
+    @Test
+    void theShippedAppWalksNoAnswer() {
+        String was = System.getProperty(ContractCheck.PROPERTY);
+        System.clearProperty(ContractCheck.PROPERTY); // as the installed app runs: walking each answer was most of an idle core's time
+        try {
+            long walked = ContractCheck.answersWalked();
+            assertNull(shop.broken().id(), "answered as the core gave it");
+            assertEquals(walked, ContractCheck.answersWalked(), "no answer was walked");
+        } finally {
+            System.setProperty(ContractCheck.PROPERTY, was == null ? "strict" : was);
+        }
     }
 
     @Test

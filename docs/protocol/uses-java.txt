@@ -51,6 +51,7 @@ chat.sendSticker
 chat.sendText
 chat.sendTyping
 chat.sendVoice
+chat.serverOf
 chat.setArchived
 chat.setAutoSave
 chat.setFavorite
