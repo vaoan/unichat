@@ -140,6 +140,12 @@ class WorkflowRulesTest {
         jobs.path("bridges").path("needs").forEach(n -> needs.add(n.asText()));
         assertTrue(needs.contains("patch-tests"), "the bridges are built only once their patches' tests pass: " + needs);
         assertFalse(stepNames(jobs.path("bridges")).contains("Test the patches"), "and never in the job that builds them");
+        // What runs there could still save a Go cache (the runner's cache token) under the key the build would restore.
+        assertEquals(List.of("false"), jobs.path("bridges").findValuesAsText("cache"), "bridges: no Go cache either");
+        assertTrue(tests.path("strategy").path("matrix").path("build").asText().contains("outputs.patched"),
+                "patch-tests: only the builds with patches");
+        assertTrue(jobs.path("bridges").path("if").asText().contains("!failure()"),
+                "bridges: built when patch-tests was skipped (nothing patched), never when it failed");
     }
 
     private static List<String> stepNames(JsonNode job) {

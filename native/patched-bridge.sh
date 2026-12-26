@@ -4,7 +4,7 @@
 #   patched-bridge.sh vars <asset prefix>            prints PKG= and TAGS= for $GITHUB_ENV: the main package and tags
 #   patched-bridge.sh test <patches dir> [patch…]    runs the Test functions the patches add or change (a +func line, or
 #                                                     a hunk inside one), only those, in their packages, with $TAGS, on
-#                                                     this machine (not cross-compiled)
+#                                                     this machine (not cross-compiled); fails if any of them didn't run
 # Patch names were checked by natives.yml's plan ([\w.-]+\.patch); the prefix too ([\w.-]+).
 set -eo pipefail
 cmd="$1"; shift
@@ -39,7 +39,12 @@ case "$cmd" in
     [ -n "$dirs" ] || { echo "No Go tests in the patches"; exit 0; }
     [ -n "${names// /}" ] || { echo "::error::the patches change test files but no Test function in them"; exit 1; }
     run="^($(echo $names | tr ' ' '|'))\$"
-    for d in $dirs; do go test -mod=mod -tags "$TAGS" -run "$run" "./$d"; done
+    out="$(mktemp)"
+    for d in $dirs; do go test -mod=mod -tags "$TAGS" -v -run "$run" "./$d" | tee -a "$out"; done
+    # go test passes when -run matches nothing (a renamed function, one behind a build tag): each one must have run.
+    for n in $names; do
+      grep -q "^=== RUN   $n\$" "$out" || { echo "::error::$n never ran"; exit 1; }
+    done
     ;;
   *)
     echo "usage: patched-bridge.sh apply|vars|test …" >&2; exit 2

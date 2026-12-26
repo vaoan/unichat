@@ -37,6 +37,7 @@ jobs:
       tag: ${{ steps.plan.outputs.tag }}
       exists: ${{ steps.plan.outputs.exists }}
       builds: ${{ steps.plan.outputs.builds }}
+      patched: ${{ steps.plan.outputs.patched }}
       tuwunel: ${{ steps.plan.outputs.tuwunel }}
     steps:
       - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5.1.0
@@ -85,23 +86,26 @@ jobs:
           print("tag=" + settings["NATIVES"].split("@", 1)[1])
           print("tuwunel=" + settings["TUWUNEL_VERSION"])
           print("builds=" + json.dumps(builds))
+          # Only the builds with patches have tests of theirs to run (patch-tests).
+          print("patched=" + json.dumps([b for b in builds if b["patches"]]))
           EOF
           tag=$(grep '^tag=' "$GITHUB_OUTPUT" | tail -1 | cut -d= -f2)
           if gh release view "$tag" -R "$GITHUB_REPOSITORY" >/dev/null 2>&1; then echo "exists=true"; else echo "exists=false"; fi >> "$GITHUB_OUTPUT"
 
   patch-tests:
     # The Go tests the patches add or change (native/patched-bridge.sh test), on the bridge as patched, before any build.
-    # They run third-party code (the bridge's tests and modules), so this job gets no token scope, no Go cache shared
-    # with the build and uploads nothing: whatever it runs can't reach what is built and published.
+    # They run third-party code (the bridge's tests and modules), so this job gets no token scope, no Go cache (neither
+    # does the build: what runs here could still write one with the runner's cache token, under the key the build
+    # would restore) and uploads nothing: whatever it runs can't reach what is built and published.
     needs: plan
-    if: needs.plan.outputs.exists != 'true'
+    if: needs.plan.outputs.exists != 'true' && needs.plan.outputs.patched != '[]'
     runs-on: ${{ matrix.build.runner }}
     timeout-minutes: 30
     permissions: {}
     strategy:
       fail-fast: false
       matrix:
-        build: ${{ fromJSON(needs.plan.outputs.builds) }}
+        build: ${{ fromJSON(needs.plan.outputs.patched) }}
     defaults:
       run:
         shell: bash
@@ -147,7 +151,8 @@ jobs:
     # Windows: cross-compiled from Linux (cgo for SQLite through MinGW; goolm, so no libolm): a minute each, and Linux
     # minutes cost half of Windows'. macOS: on macos-15, cgo with the same tags, so no libolm either.
     needs: [plan, patch-tests]
-    if: needs.plan.outputs.exists != 'true'
+    # Also when patch-tests was skipped (no build has patches), never when it failed.
+    if: ${{ !failure() && !cancelled() && needs.plan.outputs.exists != 'true' }}
     runs-on: ${{ matrix.build.runner }}
     timeout-minutes: 30
     strategy:
@@ -184,7 +189,8 @@ jobs:
       - uses: actions/setup-go@924ae3a1cded613372ab5595356fb5720e22ba16 # v6.5.0
         with:
           go-version-file: src/go.mod
-          cache-dependency-path: src/go.sum
+          # No cache: patch-tests ran third-party code first, which could have written one under this key.
+          cache: false
       - if: runner.os == 'Linux'
         run: sudo apt-get update -q && sudo apt-get install -y -q gcc-mingw-w64-x86-64
       - name: Package and tags

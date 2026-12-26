@@ -87,6 +87,21 @@ class BridgeStatesTest {
     }
 
     @Test
+    void anAccountFlippingBetweenAttemptsAndDropsIsTroubledSinceItsFirst() throws Exception {
+        // Each attempt and drop 30 s apart: a new start each time would keep it under every grace, shown as connected.
+        report("discord", "{\"state_event\":\"CONNECTED\",\"remote_id\":\"9\"}", 1_000);
+        report("discord", "{\"state_event\":\"TRANSIENT_DISCONNECT\",\"remote_id\":\"9\"}", 10_000);
+        report("discord", "{\"state_event\":\"CONNECTING\",\"remote_id\":\"9\"}", 40_000);
+        report("discord", "{\"state_event\":\"TRANSIENT_DISCONNECT\",\"remote_id\":\"9\"}", 70_000);
+        report("discord", "{\"state_event\":\"CONNECTING\",\"remote_id\":\"9\"}", 100_000);
+        assertEquals(10_000, s.accounts("discord").get(0).since(), "troubled since the first drop");
+        assertEquals(10_000, s.troubledSince("discord"));
+        report("discord", "{\"state_event\":\"CONNECTED\",\"remote_id\":\"9\"}", 130_000);
+        report("discord", "{\"state_event\":\"TRANSIENT_DISCONNECT\",\"remote_id\":\"9\"}", 140_000);
+        assertEquals(140_000, s.accounts("discord").get(0).since(), "connected in between: a new trouble");
+    }
+
+    @Test
     void thePingAnswerCarriesEveryAccount() throws Exception {
         report("telegram", "{\"state_event\":\"RUNNING\",\"remoteState\":{\"a\":{\"state_event\":\"CONNECTED\",\"remote_id\":\"a\"},"
                 + "\"b\":{\"state_event\":\"BAD_CREDENTIALS\",\"remote_id\":\"b\"}}}", 1_000);

@@ -23,7 +23,8 @@ public final class BridgeStates {
      * @param event   mautrix state: CONNECTED, CONNECTING, TRANSIENT_DISCONNECT, BAD_CREDENTIALS, LOGGED_OUT…
      * @param error   with {@code message}, the bridge's last word on what's wrong: kept through its attempts and a
      *                restart (which say nothing new) until the account connects
-     * @param since   when this state began (an update with the same state keeps it)
+     * @param since   when this state began (an update with the same state keeps it, and so does one recoverable state
+     *                after another: the trouble began with the first)
      */
     public record State(String bridge, String remoteId, String remoteName, String event, String error, String message,
                         long since) {
@@ -62,13 +63,15 @@ public final class BridgeStates {
         String remote = s.path("remote_id").asText("");
         String key = bridge + "|" + remote;
         State old = states.get(key);
-        long since = old != null && old.event().equals(event) ? old.since() : now;
+        // Attempts and drops one after another are one trouble: its start stands until the account connects.
+        boolean sameTrouble = old != null && RECOVERABLE.contains(event) && RECOVERABLE.contains(old.event());
+        long since = old != null && (old.event().equals(event) || sameTrouble) ? old.since() : now;
         String name = s.path("remote_name").asText("");
         if (name.isEmpty() && old != null) name = old.remoteName();
         String error = s.path("error").asText("");
         String message = s.path("message").asText("");
         // A reconnect attempt (CONNECTING) says nothing new: the trouble before it stands until the account connects.
-        if (error.isEmpty() && message.isEmpty() && old != null && RECOVERABLE.contains(event) && RECOVERABLE.contains(old.event())) {
+        if (error.isEmpty() && message.isEmpty() && sameTrouble && old != null) {
             error = old.error();
             message = old.message();
         }

@@ -164,6 +164,9 @@ public final class BridgeConfig {
             // Big public servers: no missed-message backfill at all (only new messages come in).
             setExisting(c, "/bridge/backfill/max_guild_members", 1000);
             obj(c, "/bridge/direct_media").put("enabled", true).put("server_name", BridgePorts.mediaServerName(b));
+            // Lottie stickers as their JSON, as Telegram's: from v0.7.8 they never go by direct media, and the default
+            // target (webp) needs LottieConverter and ffmpeg's WebP encoder on the bridge's PATH. Unichat draws them.
+            obj(c, "/bridge/animated_sticker").put("target", "disable");
             obj(c, "/bridge").put("message_status_events", true).put("message_error_notices", true);
             obj(c, "/logging").put("min_level", logLevel()).set("writers", writers);
         }

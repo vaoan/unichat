@@ -61,11 +61,11 @@ final class SharedSignIn implements SignsInShared {
     private static final java.util.regex.Pattern PIN = java.util.regex.Pattern.compile("[0-9]{4}");
     /**
      * Legacy Discord's bot refusing the token itself, as opposed to any other trouble: its exact replies, read in
-     * mautrix-discord v0.7.7 (github.com/mautrix/discord, tag v0.7.7, commands.go {@code fnLoginToken}): "Invalid token"
-     * when it doesn't decode, and "Error connecting to Discord: %v" where Discord closed the gateway with 4004
-     * (Authentication failed), which its discordgo (beeper/discordgo 8051e14a4471 over coder/websocket v1.8.14) words
-     * "failed to get reader: received close frame: status = StatusCode(4004) and reason = …". Any other reply
-     * (another close code, a network error) is tried again.
+     * mautrix-discord v0.7.7 and again in v0.7.8 (github.com/mautrix/discord, commands.go {@code fnLoginToken}, the
+     * same in both): "Invalid token" when it doesn't decode, and "Error connecting to Discord: %v" where Discord closed
+     * the gateway with 4004 (Authentication failed), which its discordgo (beeper/discordgo 8051e14a4471, v0.7.8's
+     * 254c365ffed5, both over coder/websocket v1.8.14) words "failed to get reader: received close frame: status =
+     * StatusCode(4004) and reason = …". Any other reply (another close code, a network error) is tried again.
      */
     private static final java.util.regex.Pattern TOKEN_REFUSED =
             java.util.regex.Pattern.compile("(?m)^Invalid token$|^Error connecting to Discord: .*\\bstatus = StatusCode\\(4004\\)");

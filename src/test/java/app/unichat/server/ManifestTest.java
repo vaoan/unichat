@@ -3,7 +3,17 @@ package app.unichat.server;
 import app.unichat.Present;
 import org.junit.jupiter.api.Test;
 
+import java.io.IOException;
+import java.io.InputStream;
+import java.nio.charset.StandardCharsets;
+import java.nio.file.Files;
+import java.nio.file.Path;
+import java.util.List;
 import java.util.Map;
+import java.util.Objects;
+import java.util.Set;
+import java.util.TreeSet;
+import java.util.stream.Stream;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
@@ -117,17 +127,6 @@ class ManifestTest {
     }
 
     @Test
-    void whatsappComesFromUnichatsOwnReleaseForItsPatch() {
-        // native/patches/whatsapp/sync-history-chats.patch ("Load older chats"): mautrix's own Mac build lacks it.
-        Manifest m = Manifest.bundled();
-        Manifest.Component wa = Present.of(m.bridge("whatsapp"));
-        for (Platform p : Platform.values()) {
-            assertEquals(m.nativesUrl(), m.releaseUrl(wa, p), "whatsapp on " + p);
-        }
-        assertNotEquals(wa.tag(), m.version(wa, Platform.MAC_ARM64), "recorded as Unichat's build, not mautrix's");
-    }
-
-    @Test
     void theHomeserverAlwaysComesFromUnichatsOwnRelease() {
         Manifest m = Manifest.bundled();
         assertEquals(m.nativesUrl(), m.releaseUrl(m.tuwunel(), Platform.MAC_ARM64));
@@ -175,21 +174,41 @@ class ManifestTest {
     }
 
     @Test
-    void everythingTheBundledManifestCanInstallHasAPinnedHash() {
-        // Bumping versions.env without running native/pin-hashes.sh fails here, not on the person's machine.
+    void everyPinIsAFileTheBundledManifestCanInstall() throws IOException {
+        // sha256sums.txt and versions.env agree both ways: bumping versions.env without running native/pin-hashes.sh
+        // fails here, not on the person's machine, and so does a pin left from an older release or version.
         Manifest m = Manifest.bundled();
+        Set<String> installable = new TreeSet<>();
         for (Platform p : Platform.values()) {
-            assertPinned(m, m.tuwunel(), p);
+            installable.add(m.pinKey(m.tuwunel(), p));
             for (Manifest.Component c : m.bridges().values()) {
-                if (m.builds(c.name(), p)) assertPinned(m, c, p);
+                if (m.builds(c.name(), p)) installable.add(m.pinKey(c, p));
             }
+        }
+        try (InputStream in = Objects.requireNonNull(Manifest.class.getResourceAsStream("sha256sums.txt"))) {
+            Map<String, String> sums = Manifest.parseSha256Sums(new String(in.readAllBytes(), StandardCharsets.UTF_8));
+            assertEquals(installable, new TreeSet<>(sums.keySet()), "run native/pin-hashes.sh: it writes sha256sums.txt for versions.env");
+            sums.forEach((key, sha) -> assertTrue(sha.matches("[0-9a-f]{64}"), key + ": " + sha));
         }
     }
 
-    private static void assertPinned(Manifest m, Manifest.Component c, Platform p) {
-        String sha = m.sha256(c, p);
-        assertTrue(sha != null && sha.matches("[0-9a-f]{64}"),
-                m.pinKey(c, p) + " has no pinned SHA-256: run native/pin-hashes.sh");
+    @Test
+    void aBridgeWithPatchesComesFromUnichatsBuildOnEveryPlatform() throws IOException {
+        // A bridge with native/patches/<bridge>/ in mautrix's own release on the Mac would run there without them
+        // (Discord's ping and resume patches, WhatsApp's "Load older chats", Messenger's redirect).
+        Manifest m = Manifest.bundled();
+        List<String> patched;
+        try (Stream<Path> dirs = Files.list(Path.of("native/patches"))) {
+            patched = dirs.map(d -> d.getFileName().toString()).filter(b -> m.bridge(b) != null).sorted().toList();
+        }
+        assertEquals(List.of("discord", "facebook", "whatsapp"), patched);
+        for (String b : patched) {
+            for (Platform p : Platform.values()) {
+                if (m.builds(b, p)) assertEquals(m.nativesUrl(), m.releaseUrl(Present.of(m.bridge(b)), p), b + " on " + p);
+            }
+            Manifest.Component c = Present.of(m.bridge(b));
+            assertNotEquals(c.tag(), m.version(c, Platform.MAC_ARM64), b + ": recorded as Unichat's build, not mautrix's");
+        }
     }
 
     @Test
