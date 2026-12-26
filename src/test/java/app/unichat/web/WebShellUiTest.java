@@ -562,4 +562,30 @@ class WebShellUiTest {
             assertEquals("true", p.eval("String(document.querySelector('#messages').parentElement.matches('.chat-view'))"), "a chat open");
         }
     }
+
+    /**
+     * A list asked as the session signs out reaches a core whose roles went ("No role chatList"): the page lets it go,
+     * says nothing and signs in again as ever (it once failed the page, in a full run, now and then).
+     */
+    @Test
+    void aListAskedAsTheSessionGoesIsLetGo() throws Exception {
+        try (CoreAlone core = CoreAlone.start(null); HeadlessChrome chrome = HeadlessChrome.start(); WebPage p = chrome.page()) {
+            p.beforeEachLoad(WebSteps.WATCH + "window.lists = watch('chatList', 'view');");
+            p.open(page(core));
+            until(p, "document.getElementById('demo') !== null");
+            p.click("#demo");
+            until(p, WebSteps.LISTED);
+            settled(p);
+            var _ = p.eval("window.lists.holdingAsked = true; 0");
+            p.click(".rail [data-id=\"view:FOLDERS\"]"); // the place moves: the list is asked again, held before it goes
+            p.waitFor("window.lists.held.length > 0");
+            p.click("#sign-out");
+            until(p, "document.getElementById('demo') !== null");
+            var _ = p.eval("window.lists.holdingAsked = false; window.lists.release(); 0");
+            p.waitFor("window.lists.now === 0");
+            p.click("#demo");
+            until(p, WebSteps.LISTED);
+            assertEquals("[]", p.eval("JSON.stringify(window.reported.filter(m => m.includes('No role')))"), "nothing said of a session gone");
+        }
+    }
 }

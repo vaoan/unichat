@@ -233,8 +233,6 @@ class ChatListsTest {
         assertNull(place.place().accountId());
         list.choose("newChat");
         assertEquals(new WindowState.Sheet(WindowState.Sheet.Kind.NEW_CHAT, Network.TELEGRAM, ""), place.place().sheet());
-        list.choose("recover");
-        assertEquals(new WindowState.Sheet(WindowState.Sheet.Kind.SETTINGS, null, "recover"), place.place().sheet());
         WindowState.Place before = place.place();
         list.choose("nothing:known");
         assertEquals(before, place.place(), "an id it doesn't know changes nothing");

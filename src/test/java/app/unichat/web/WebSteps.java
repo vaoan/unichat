@@ -79,7 +79,7 @@ final class WebSteps {
             window.watched = {};
             window.heard = {};
             const told = {};
-            window.watch = (role, method) => window.watched[role + '.' + method] = {asked: 0, now: 0, most: 0, held: [], holding: false,
+            window.watch = (role, method) => window.watched[role + '.' + method] = {asked: 0, now: 0, most: 0, held: [], holding: false, holdingAsked: false,
               failNext: false, release(lastFirst) { this.holding = false; const held = this.held.splice(0); (lastFirst ? held.reverse() : held).forEach(r => r()); }};
             window.reported = [];
             const report = window.reportError;
@@ -93,6 +93,7 @@ final class WebSteps {
               if (!w) return real(url, init);
               w.asked++; w.now++; w.most = Math.max(w.most, w.now);
               try {
+                if (w.holdingAsked) await new Promise(r => w.held.push(r)); // held before it goes: the core answers it later
                 const answer = await real(url, init);
                 if (w.holding) await new Promise(r => w.held.push(r));
                 if (w.failNext) { w.failNext = false; throw new Error('the list failed on its way'); }

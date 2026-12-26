@@ -130,6 +130,13 @@ export function events(lost) {
 /** Runs {@code then} each time the core serves or withdraws a role (signing in or out). */
 export function onRoles(then) { rolesHeard.push(then); }
 
+// How many times the roles changed: a call asked before a change was asked of a session gone since.
+let rolesChanged = 0;
+onRoles(() => { rolesChanged++; });
+
+/** The roles' changes so far: compared before and after a call, whether its session went meanwhile. */
+export function rolesTurn() { return rolesChanged; }
+
 /**
  * A role's news ({@code subscribe}, its on…Changed) heard once while the role is served, and handed to whichever view
  * shows it now ({@code show}, {@code hide}; the view's {@code refresh} hears it). A view that stopped hearing as it went

@@ -2,7 +2,7 @@
 // the core's (texts), every list and place too (window, chat); what strangers write is put in as text, never markup.
 import { h, render, Component } from './vendor/preact.module.js';
 import htm from './vendor/htm.module.js';
-import { signIn, events, listener, latest } from './client.js';
+import { signIn, events, listener, latest, rolesTurn } from './client.js';
 import {
   texts_text, texts_language, welcome_signedIn, welcome_onSignedIn, welcome_onSignedOut, welcome_localAvailable,
   welcome_login, welcome_useLocal, welcome_demo, welcome_helpAddress, window_place, window_onPlace, window_open,
@@ -39,6 +39,21 @@ const KEYS = ['web.title', 'web.views', 'web.chats', 'web.messages', 'web.write'
   'settings.close', 'settings.vault.code.copied', 'a11y.reminder', 'a11y.muted', 'a11y.pinned'];
 
 const NO_BARS = {banner: null, alerts: [], update: null, tasks: []};
+
+// A refresh of what the session serves: one that fails because the session went as it was asked (signed out: its roles
+// went with it) is let go, as the page hears it's signed out next; any other failure is said ({@code said}, then thrown).
+function whileSignedIn(ask, said = () => {}) {
+  return async () => {
+    const turn = rolesTurn();
+    try {
+      await ask();
+    } catch (e) {
+      if (turn !== rolesTurn() || !(await welcome_signedIn())) return;
+      said(e);
+      throw e;
+    }
+  };
+}
 
 export class App extends Component {
   state = {stage: 'starting', t: {}, lost: false, error: '', busy: false, local: false, progress: '',
@@ -131,33 +146,30 @@ export class App extends Component {
 
   // The bars as the core says them now, asked again on a change one at a time (client.js latest): a burst of changes
   // asks twice, and draws the newest.
-  refreshBars = latest(async () => {
+  refreshBars = latest(whileSignedIn(async () => {
     const [banner, alerts, update, tasks] = await Promise.all([bars_banner(), bars_alerts(), bars_update(), bars_tasks()]);
     this.setState({bars: {banner, alerts, update, tasks}});
-  });
+  }));
 
   // The list and the rail as the core draws them now, asked again on a change one at a time (client.js latest): a
   // burst of changes asks twice (each answer is megabytes for a big account), and draws the newest. A list that fails
   // is said on the page, as a call the person made, until a list comes again.
   listError = '';
 
-  refreshList = latest(async () => {
-    try {
-      const [list, rail] = await Promise.all([chatList_view(), chatList_rail()]);
-      // A header (a server's channels) carries its own actions; otherwise the list's own menu says what it offers, and
-      // a menu that failed leaves the list drawn, with its reason said.
-      let actions = list.header ? list.header.actions : [];
-      if (!list.header) {
-        try { actions = await chatList_menu(chatList_HEADER); } catch (e) { this.setState({error: e.message}); }
-      }
-      this.setState(s => ({list, rail, actions, error: s.error === this.listError ? '' : s.error}));
-      this.listError = '';
-    } catch (e) {
-      this.listError = e.message;
-      this.setState({error: e.message});
-      throw e;
+  refreshList = latest(whileSignedIn(async () => {
+    const [list, rail] = await Promise.all([chatList_view(), chatList_rail()]);
+    // A header (a server's channels) carries its own actions; otherwise the list's own menu says what it offers, and
+    // a menu that failed leaves the list drawn, with its reason said.
+    let actions = list.header ? list.header.actions : [];
+    if (!list.header) {
+      try { actions = await chatList_menu(chatList_HEADER); } catch (e) { this.setState({error: e.message}); }
     }
-  });
+    this.setState(s => ({list, rail, actions, error: s.error === this.listError ? '' : s.error}));
+    this.listError = '';
+  }, e => {
+    this.listError = e.message;
+    this.setState({error: e.message});
+  }));
 
   // A row's menu, as the core offers it now, at where it was asked; none shows nothing.
   async openMenu(rowId, opener, x, y) {
@@ -221,32 +233,28 @@ export class App extends Component {
 
   // The chat open as the core has it now (its title, its network), asked alone on a change, one at a time (client.js
   // latest): never every chat of the session, which is megabytes.
-  refreshChat = latest(async () => {
+  refreshChat = latest(whileSignedIn(async () => {
     const id = this.state.place?.chatId;
     if (!id) return;
     const chat = await chat_chat(id);
     if (this.isOpen(id)) this.setState({chat});
-  });
+  }));
 
   // Settings, while the place is the settings sheet: the core's pages and the one shown, asked again as it changes.
   // The settings' frame, but not on a sign-in: that page is the sign-in sheet's.
   inSettings() { return this.state.place?.sheet?.kind === 'SETTINGS' && !signingIn(this.state.place); }
 
-  refreshSettings = latest(async () => {
-    try {
-      const [nav, page] = await Promise.all([settings_nav(), settings_page()]);
-      if (this.inSettings()) this.setState({settings: {nav, page}});
-    } catch (e) {
-      if (await welcome_signedIn()) throw e; // signed out meanwhile (Perfil's "log out"): its settings went with it
-    }
-  });
+  refreshSettings = latest(whileSignedIn(async () => {
+    const [nav, page] = await Promise.all([settings_nav(), settings_page()]);
+    if (this.inSettings()) this.setState({settings: {nav, page}});
+  }));
 
-  refreshMessages = latest(async () => {
+  refreshMessages = latest(whileSignedIn(async () => {
     const id = this.state.place?.chatId;
     if (!id) return;
     const messages = await chat_messages(id);
     if (this.isOpen(id)) this.setState({messages});
-  });
+  }));
 
   /** The core's answer to something the person did: a failure is said, the busy state ends. */
   // One draft on its way at a time, in the order typed: answers can come back in any order, and the last keystroke wins.
