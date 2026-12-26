@@ -108,7 +108,7 @@ public final class SettingsWindow {
         var _ = Showing.whileShowing(root, () -> {
             settings.onChanged(() -> Platform.runLater(drawn::redraw));
             drawn.redraw();
-        }, () -> LetGo.quietly("Ajustes", () -> settings.onChanged(null)));
+        }, () -> LetGo.quietly("The settings", () -> settings.onChanged(null)));
         stage.setOnHidden(e -> {
             // The window's own first: a core already gone (its link closed) leaves no window open for the next one.
             signingIn = null;
@@ -116,8 +116,8 @@ public final class SettingsWindow {
             pages = null;
             drawnNow = null;
             scene.setRoot(new javafx.scene.layout.Pane()); // a closed stage keeps its scene: the page leaves it (a code copied goes off the clipboard)
-            LetGo.quietly("Ajustes", () -> settings.onChanged(null));
-            LetGo.quietly("Ajustes' sheet", () -> roles.place().closeSheet());
+            LetGo.quietly("The settings", () -> settings.onChanged(null));
+            LetGo.quietly("The settings sheet", () -> roles.place().closeSheet());
         });
         open = stage;
         pages = settings;
