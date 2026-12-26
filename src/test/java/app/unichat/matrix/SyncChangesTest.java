@@ -21,7 +21,6 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 class SyncChangesTest {
     private static final String ME = "@me:example.org";
     private static final String ROOM = "!general:example.org";
-    private static final String SPACE = "!server:example.org";
     private final SyncProcessor proc = new SyncProcessor(ME);
 
     private static JsonNode json(String s) {
@@ -67,6 +66,11 @@ class SyncChangesTest {
         assertTrue(sync(ROOM, "{'unread_notifications':{'notification_count':3,'highlight_count':0}}").chatsChanged, "new counts are");
     }
 
+    private static String bridge(String channel) {
+        return "{'state':{'events':[{'type':'m.bridge','state_key':'b','sender':'@whatsappbot:example.org','event_id':'$b" + channel
+                + "','origin_server_ts':3,'content':{'protocol':{'id':'whatsapp'},'channel':{'id':'" + channel + "'}}}]}}";
+    }
+
     @Test
     void theRoomsStampMovesOnlyWithAChange() {
         joined();
@@ -79,10 +83,13 @@ class SyncChangesTest {
         synchronized (proc) {
             assertEquals(before, proc.stamp(), "nothing changed");
         }
-        sync(ROOM, "{'state':{'events':[{'type':'m.space.parent','state_key':'" + SPACE + "','sender':'" + ME
-                + "','event_id':'$p','origin_server_ts':3,'content':{'via':['example.org']}}]}}");
+        sync(ROOM, bridge("c1"));
         synchronized (proc) {
-            assertNotEquals(before, proc.stamp(), "a room's state is a change");
+            before = proc.stamp();
+        }
+        sync(ROOM, bridge("c2")); // the bridge's channel: no chat shows it, the servers' walk reads it
+        synchronized (proc) {
+            assertNotEquals(before, proc.stamp(), "a room's state is a change, shown or not");
             proc.removeRoom(ROOM);
             SyncProcessor.Stamp gone = proc.stamp();
             assertNotEquals(before, gone, "a room gone is one");

@@ -87,9 +87,9 @@ public final class Chat {
     public boolean invite() { return invite; }
     public void setInvite(boolean invite) { this.invite = changed(this.invite, invite); }
     public @Nullable String prefKey() { return prefKey; }
-    public void setPrefKey(@Nullable String prefKey) { this.prefKey = prefKey; }
+    public void setPrefKey(@Nullable String prefKey) { this.prefKey = prefKey; } // lesson-ok: chat-setter-counts, an identity, not shown
     public @Nullable String textKey() { return textKey; }
-    public void setTextKey(@Nullable String textKey) { this.textKey = textKey; }
+    public void setTextKey(@Nullable String textKey) { this.textKey = textKey; } // lesson-ok: chat-setter-counts, an identity, not shown
     public String title() { return title; }
     public void setTitle(@Nullable String title) { this.title = changed(this.title, title == null ? "" : title); }
     public @Nullable String avatarUrl() { return avatarUrl; }
