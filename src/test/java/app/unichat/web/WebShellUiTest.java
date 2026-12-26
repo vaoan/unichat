@@ -584,7 +584,8 @@ class WebShellUiTest {
             var _ = p.eval("window.lists.holdingAsked = false; window.lists.release(); 0");
             p.waitFor("window.lists.now === 0");
             p.click("#demo");
-            until(p, WebSteps.LISTED);
+            until(p, "document.getElementById('sign-out') !== null"); // signed in again, where it was (the folders)
+            settled(p);
             assertEquals("[]", p.eval("JSON.stringify(window.reported.filter(m => m.includes('No role')))"), "nothing said of a session gone");
         }
     }

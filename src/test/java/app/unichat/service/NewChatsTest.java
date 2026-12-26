@@ -337,7 +337,7 @@ class NewChatsTest {
         open();
         newChat.search("+34 600 11 22 33");
         java.lang.reflect.Field query = NewChats.class.getDeclaredField("query");
-        query.setAccessible(true);
+        query.setAccessible(true); // NOPMD: AvoidAccessibilityAlteration, the middle of a search (its text set, not its rows) has no seam now that it is one step
         synchronized (newChat) {
             query.set(newChat, "+34 600 11 22 3"); // the next keystroke's text, its rows not drawn yet
         }

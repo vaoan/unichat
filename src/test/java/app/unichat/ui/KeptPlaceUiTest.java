@@ -192,7 +192,7 @@ class KeptPlaceUiTest {
     void theSearchAndTheUnreadListAreKept() throws Exception {
         WindowState state = states.of("java");
         Window one = open(state);
-        FxWait.onFx(() -> one.view.setView(app.unichat.api.WindowState.View.UNREAD));
+        FxWait.onFx(() -> one.view.setView(WindowState.View.UNREAD));
         FxWait.settled();
         assertEquals(WindowState.View.UNREAD, state.place().view());
         FxWait.onFx(() -> one.view.list().focusSearch());

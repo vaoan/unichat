@@ -187,8 +187,8 @@ final class ChatLists implements ChatList {
         if (choiceId.startsWith(VIEW)) {
             View v = view(choiceId.substring(VIEW.length()));
             if (v != null) s.show(v);
-        } else if (choiceId.startsWith(ChatList.GO_PREFIX)) {
-            View v = view(choiceId.substring(ChatList.GO_PREFIX.length()));
+        } else if (choiceId.startsWith(GO_PREFIX)) {
+            View v = view(choiceId.substring(GO_PREFIX.length()));
             if (v != null) {
                 s.show(v);
                 s.search("");
@@ -218,7 +218,7 @@ final class ChatLists implements ChatList {
      */
     private boolean offered(String id) {
         if (id.startsWith(ACCOUNT)) return view().accounts().stream().anyMatch(c -> c.id().equals(id));
-        if (id.startsWith(ChatList.NETWORK_PREFIX)) return rail().networks().stream().anyMatch(b -> b.id().equals(id));
+        if (id.startsWith(NETWORK_PREFIX)) return rail().networks().stream().anyMatch(b -> b.id().equals(id));
         return switch (id) {
             case "recover" -> view().offersRecover();
             case "back" -> view().header() != null;

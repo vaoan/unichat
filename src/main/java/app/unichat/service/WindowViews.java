@@ -79,14 +79,11 @@ public final class WindowViews {
      * Each window's new chat, guarded by itself: as many as the places kept (a window id used once and never again, made
      * up or a tab gone without its events ending, is let go: its contacts and timers ended), the one used longest ago going.
      */
-    private final Map<String, NewChats> newChats;
-    /** New chats the bound let go, ended once the map's lock is let go (ending calls the service). */
-    private final java.util.Queue<NewChats> droppedNewChats = new java.util.concurrent.ConcurrentLinkedQueue<>();
+    private final Map<String, NewChats> newChats = new java.util.LinkedHashMap<>(16, 0.75f, true); // by use: the eldest is the one used longest ago
 
     private WindowViews(ChatService svc, WindowStates states, Later later, Clock clock, Storage disk, Supplier<AppUpdates> updates,
                         Executor work) {
         this.svc = svc;
-        this.newChats = app.unichat.support.BoundedMap.byUse(WindowStates.PLACES_KEPT, droppedNewChats::add);
         this.states = states;
         this.later = later;
         this.clock = clock;
@@ -372,10 +369,20 @@ public final class WindowViews {
     public app.unichat.api.NewChat newChat(String window) {
         if (stopped) return new NewChats(this, window); // kept nowhere, and it never starts: its session ended
         NewChats n;
+        NewChats gone = null;
         synchronized (newChats) {
-            n = newChats.computeIfAbsent(window, w -> new NewChats(this, w));
+            n = newChats.get(window);
+            if (n == null) {
+                if (newChats.size() >= WindowStates.PLACES_KEPT) {
+                    var eldest = newChats.values().iterator();
+                    gone = eldest.next();
+                    eldest.remove();
+                }
+                n = new NewChats(this, window);
+                newChats.put(window, n);
+            }
         }
-        for (NewChats gone = droppedNewChats.poll(); gone != null; gone = droppedNewChats.poll()) gone.end();
+        if (gone != null) gone.end(); // outside the lock: ending calls the service
         return n;
     }
 

@@ -270,9 +270,9 @@ class RailViewsTest {
     void anAccountTheMenuNeverOfferedIsRefused() throws Exception {
         svc.setAccounts(account("wa1", Network.WHATSAPP, AccountStatus.CONNECTED), account("wa2", Network.WHATSAPP, AccountStatus.CONNECTED));
         WindowState.Place before = place.place();
-        var e = org.junit.jupiter.api.Assertions.assertThrows(java.util.concurrent.ExecutionException.class,
+        var e = assertThrows(ExecutionException.class,
                 () -> list.act("network:WHATSAPP", "account:made-up", "").get());
-        assertEquals(app.unichat.support.I18n.t("menu.gone"), app.unichat.Present.message(e));
+        assertEquals(I18n.t("menu.gone"), app.unichat.Present.message(e));
         assertEquals(before, place.place());
     }
 }

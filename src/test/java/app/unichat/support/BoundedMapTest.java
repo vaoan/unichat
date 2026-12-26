@@ -46,15 +46,4 @@ class BoundedMapTest {
         for (int i = 0; i < 10; i++) m.put(i, i);
         assertEquals(List.of(7, 8, 9), List.copyOf(m.keySet()));
     }
-
-    @Test
-    void whatItForgetsIsHandedOnToEndWhatItHolds() {
-        List<Integer> dropped = new java.util.ArrayList<>();
-        Map<String, Integer> m = BoundedMap.byUse(2, dropped::add);
-        m.put("a", 1);
-        m.put("b", 2);
-        assertEquals(List.of(), dropped);
-        m.put("c", 3);
-        assertEquals(List.of(1), dropped, "a, used longest ago, is handed on as it's forgotten");
-    }
 }

@@ -38,7 +38,7 @@ class ExpectedChatUiTest {
 
     @AfterEach
     void close() throws Exception {
-        FxWait.onFx(() -> stage.close());
+        FxWait.onFx(stage::close);
         WindowViews.forget(svc);
         svc.stop();
     }

@@ -267,7 +267,7 @@ class ChatListsTest {
     @Test
     void aChoiceNotOfferedChangesNothing() {
         svc.setAccounts(account("tg", Network.TELEGRAM, AccountStatus.CONNECTED));
-        svc.put(ListedService.chat("!a", Network.TELEGRAM, "Ana", NOW));
+        svc.put(chat("!a", Network.TELEGRAM, "Ana", NOW));
         place.showNetwork(Network.TELEGRAM, null);
         WindowState.Place before = place.place();
         list.choose("account:made-up");
