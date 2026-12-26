@@ -165,7 +165,7 @@ class WebChatListUiTest {
             ready(p, core);
             String inbox = list(p).view().title();
             assertEquals(inbox, p.text("#list-title"));
-            p.click(".rail [data-view=ARCHIVED]");
+            p.click(".rail [data-id=\"view:ARCHIVED\"]");
             // The core's list is read once the page has moved: read at the click, it may still be the inbox's.
             p.waitFor("document.getElementById('list-title').textContent !== " + quoted(inbox));
             ChatList.ChatListView archived = list(p).view();

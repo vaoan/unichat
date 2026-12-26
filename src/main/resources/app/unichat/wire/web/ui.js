@@ -5,12 +5,12 @@ import htm from './vendor/htm.module.js';
 import { signIn, events, listener, latest } from './client.js';
 import {
   texts_text, texts_language, welcome_signedIn, welcome_onSignedIn, welcome_onSignedOut, welcome_localAvailable,
-  welcome_login, welcome_useLocal, welcome_demo, welcome_helpAddress, window_views, window_place, window_onPlace, window_show, window_open,
+  welcome_login, welcome_useLocal, welcome_demo, welcome_helpAddress, window_place, window_onPlace, window_open,
   window_draft, window_setDraft, window_focus, window_canNotify, window_onNotice, window_onTitle, chat_chats, chat_messages,
   chat_addListener, chat_sendText, session_logout, bars_banner, bars_alerts, bars_update, bars_dismissUpdate, bars_fixAlert,
-  bars_tasks, bars_actOnTask, bars_onChanged, bars_onToast, chatList_view, chatList_choose, chatList_open, chatList_openChat, chatList_onChanged,
+  bars_tasks, bars_actOnTask, bars_onChanged, bars_onToast, chatList_view, chatList_rail, chatList_choose, chatList_open, chatList_openChat, chatList_onChanged,
   window_search, window_openSpace, window_closeSheet, chatList_menu, chatList_act, chatList_HEADER,
-  settings_nav, settings_page, settings_onChanged, settings_show, look_look, look_onChanged, signIns_PAGE,
+  settings_nav, settings_page, settings_onChanged, look_look, look_onChanged, signIns_PAGE,
 } from './contract.js';
 import { apply as applyLook } from './look.js';
 import { SignIn } from './views/signin.js';
@@ -42,7 +42,7 @@ const NO_BARS = {banner: null, alerts: [], update: null, tasks: []};
 
 export class App extends Component {
   state = {stage: 'starting', t: {}, lost: false, error: '', busy: false, local: false, progress: '',
-    views: [], place: null, chats: [], list: null, actions: [], menu: null, asking: null, search: '', messages: [], draft: '',
+    rail: null, place: null, chats: [], list: null, actions: [], menu: null, asking: null, search: '', messages: [], draft: '',
     notices: '', bars: NO_BARS, toast: null, settings: null};
 
   async componentDidMount() {
@@ -83,8 +83,8 @@ export class App extends Component {
     await this.followNotices();
     await this.followFocus();
     this.setState({error: ''});
-    const [views] = await Promise.all([window_views(), this.refreshChats()]); // with any change heard meanwhile
-    this.setState({stage: 'main', views, busy: false});
+    await this.refreshChats(); // with any change heard meanwhile
+    this.setState({stage: 'main', busy: false});
     // The place as it is, unless the core told another while it was asked: that one is newer.
     const told = this.placesTold;
     const place = await window_place();
@@ -139,19 +139,19 @@ export class App extends Component {
     if (asked === this.barsAsked) this.setState({bars: {banner, alerts, update, tasks}});
   }
 
-  // The list as the core draws it now; an answer older than the last one asked changes nothing.
+  // The list and the rail as the core draws them now; an answer older than the last one asked changes nothing.
   listAsked = 0;
 
   async refreshList() {
     const asked = ++this.listAsked;
-    const list = await chatList_view();
+    const [list, rail] = await Promise.all([chatList_view(), chatList_rail()]);
     // A header (a server's channels) carries its own actions; otherwise the list's own menu says what it offers, and
     // a menu that failed leaves the list drawn, with its reason said.
     let actions = list.header ? list.header.actions : [];
     if (!list.header) {
       try { actions = await chatList_menu(chatList_HEADER); } catch (e) { this.setState({error: e.message}); }
     }
-    if (asked === this.listAsked) this.setState({list, actions});
+    if (asked === this.listAsked) this.setState({list, rail, actions});
   }
 
   // A row's menu, as the core offers it now, at where it was asked; none shows nothing.
@@ -197,7 +197,7 @@ export class App extends Component {
 
   async leave() {
     const [local, help] = await Promise.all([welcome_localAvailable(), welcome_helpAddress()]);
-    this.setState({stage: 'signin', local, help, busy: false, progress: '', place: null, chats: [], list: null, actions: [], menu: null,
+    this.setState({stage: 'signin', local, help, busy: false, progress: '', place: null, chats: [], list: null, rail: null, actions: [], menu: null,
       asking: null, search: '', messages: [], draft: '', bars: NO_BARS});
   }
 
@@ -287,8 +287,8 @@ export class App extends Component {
     const allow = s.notices === 'prompt' && html`<button id="allow-notices" class="allow-notices"
       onClick=${() => Notification.requestPermission()}>${t['web.allowNotices']}</button>`;
     return html`${lost}${allow}<div class="shell">
-      <${Rail} t=${t} views=${s.views} place=${s.place} onShow=${v => window_show(v)} onSignOut=${() => this.ask(() => session_logout())}
-        onSettings=${() => this.ask(() => settings_show(''))}/>
+      <${Rail} t=${t} rail=${s.rail} onChoose=${id => this.ask(() => chatList_choose(id))}
+        onMenu=${(id, opener, x, y) => this.openMenu(id, opener, x, y)} onSignOut=${() => this.ask(() => session_logout())}/>
       <div class="list">
         <${Bars} bars=${s.bars} onDismiss=${() => this.ask(() => bars_dismissUpdate())} onFix=${n => this.ask(() => bars_fixAlert(n))}/>
         <${Chats} t=${t} list=${s.list} actions=${s.actions} search=${s.search} onSearch=${text => this.search(text)}

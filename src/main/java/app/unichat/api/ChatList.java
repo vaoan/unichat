@@ -19,6 +19,12 @@ public interface ChatList {
     /** A folder's row id is this and the folder's id. */
     String FOLDER_PREFIX = "folder:";
 
+    /** The rail's inbox: every network's chats ({@link #choose}). */
+    String RAIL_INBOX = "rail:inbox";
+
+    /** A network's rail button is this and the network's name: its choice and its menu's row id ({@link #menu}). */
+    String NETWORK_PREFIX = "network:";
+
     /**
      * The whole list: its {@code title}, whether it offers a new chat, the {@code filters} and {@code accounts} to
      * choose from (none when not offered), the {@code favorites}, the {@code header} of a server or folder open (null
@@ -68,13 +74,37 @@ public interface ChatList {
     record Tile(String rowId, Kind kind, String name, String whole, Picture picture, boolean unread, boolean current, String a11y,
                 String moreA11y) {}
 
+    /**
+     * The rail beside the list: its {@code places} (the inbox, the folders, the archive), a button per network in use, in
+     * the order shown, adding an account, and the settings' gear.
+     */
+    record RailView(List<RailButton> places, List<RailButton> networks, RailButton addAccount, RailButton settings) {}
+
+    /**
+     * One rail button: its id for {@link #choose} (a network's for {@link #menu} too), its {@code label} (the tooltip: a
+     * network's name, its accounts and how it is; the gear's what the cloud is doing), its network (null for none),
+     * whether it's where the window is, its unread chats and their {@code badge} ("" for none), what a screen reader
+     * says, its mark and, on the gear, how far the cloud's round got ({@code ring}, 0 to 1; -1 for none).
+     */
+    record RailButton(String id, String label, @Nullable Network network, boolean active, long unread, String badge, String a11y,
+                      Mark mark, double ring) {
+        /** How a network's accounts are: well, a session closed (link again), or reconnecting. */
+        public enum Mark { NONE, BROKEN, RECOVERING }
+    }
+
     /** The list as it is now. */
     ChatListView view();
+
+    /** The rail as it is now: it changes with the list ({@link #onChanged}). */
+    RailView rail();
 
     /**
      * The person chose {@code choiceId}: {@code view:<View>} a filter, {@code account:<id>} an account
      * ({@code account:} for all), {@code newChat} the new chat sheet, {@code recover} the cloud's recovery, {@code back}
-     * out of the server or folder open. An id the list doesn't know changes nothing.
+     * out of the server or folder open; or a rail button: {@link #RAIL_INBOX} every network, {@code view:FOLDERS} the
+     * folders, {@code view:ARCHIVED} every network's archive unsearched, {@code network:<N>} a network, {@code addAccount}
+     * the settings' accounts, {@code settings} the settings (on the cloud while files go up). An id the list doesn't know
+     * changes nothing.
      */
     void choose(String choiceId);
 
@@ -95,8 +125,9 @@ public interface ChatList {
 
     /**
      * Row {@code rowId}'s menu as the core offers it now: a chat's or a server's (by its id), a folder's
-     * ({@code folder:<id>}), or the list's own ({@code "header"}: a server's channels all read, a new folder among the
-     * folders). None for a row without one. Each item's id is the core's, to give back to {@link #act}.
+     * ({@code folder:<id>}), the list's own ({@code "header"}: a server's channels all read, a new folder among the
+     * folders), or a bridged network's rail button ({@code network:<N>}: all its accounts, each of several, its older
+     * chats, another account). None for a row without one. Each item's id is the core's, to give back to {@link #act}.
      */
     List<MenuItem> menu(String rowId);
 

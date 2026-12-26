@@ -11,9 +11,9 @@ import java.util.List;
 import java.util.function.Supplier;
 
 /**
- * What the rail's network menu and the command bar offer of "Load older chats", as the core offers it
- * ({@link LoadOlderChats#offer}), and opening its sheet: the window's place gets it, and the window draws it
- * ({@link OlderChatsSheet}). Nothing loads from here.
+ * What the command bar offers of "Load older chats", as the core offers it ({@link LoadOlderChats#offer}; the rail's
+ * network menu is the core's whole, {@code ChatList.menu}), and opening its sheet: the window's place gets it, and the
+ * window draws it ({@link OlderChatsSheet}). Nothing loads from here.
  */
 public final class OlderChatsLauncher {
     private final LoadOlderChats older;
@@ -22,11 +22,6 @@ public final class OlderChatsLauncher {
     public OlderChatsLauncher(LoadOlderChats older, KeptPlace place) {
         this.older = older;
         this.place = place;
-    }
-
-    /** The item for {@code n}'s menu as the core offers it now (null: none). */
-    @Nullable MenuItem offer(Network n) {
-        return older.offer(n);
     }
 
     /**

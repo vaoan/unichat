@@ -17,6 +17,7 @@ chatList.menu
 chatList.onChanged
 chatList.open
 chatList.openChat
+chatList.rail
 chatList.view
 loadOlder.load
 loadOlder.view
@@ -65,5 +66,3 @@ window.openSpace
 window.place
 window.search
 window.setDraft
-window.show
-window.views

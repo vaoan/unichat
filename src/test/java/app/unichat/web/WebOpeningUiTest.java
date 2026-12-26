@@ -146,7 +146,7 @@ class WebOpeningUiTest {
             titled(p, "#news");
 
             p.click(".list-header .back");
-            WindowStates.shared().of(windowId(p)).showNetwork(Network.DISCORD, null); // the web rail's networks are Task 9's
+            p.click(".rail [data-id=\"network:DISCORD\"]"); // the rail's Discord
             // The Discord list drawn (Ana's gone), not the inbox's before it: a click while the rows move hits another.
             p.waitFor("document.querySelector(" + quoted(row("!ana")) + ") === null && document.querySelector("
                     + quoted(row("offer:g1")) + ") !== null");
@@ -165,13 +165,13 @@ class WebOpeningUiTest {
         svc.put(unread("!ana", Network.TELEGRAM, "Ana"), old);
         try (CoreAlone core = CoreAlone.start(svc); HeadlessChrome chrome = HeadlessChrome.start(); WebPage p = chrome.page()) {
             ready(p, core);
-            p.click(".rail [data-view=ARCHIVED]");
+            p.click(".rail [data-id=\"view:ARCHIVED\"]");
             p.waitFor("document.querySelector(" + quoted(row("!old")) + ") !== null");
             assertEquals(List.of("archiveOpen true"), svc.calls("archiveOpen"), "shown, the archive wakes");
             p.click(row("!old"));
             titled(p, "Viejo");
             assertTrue(svc.calls("archivedOpened").contains("archivedOpened !old"), "opened there, its server comes back");
-            p.click(".rail [data-view=INBOX]");
+            p.click(".rail [data-id=\"rail:inbox\"]");
             p.waitFor("document.querySelector(" + quoted(row("!ana")) + ") !== null");
             later.runAll();
             assertEquals(List.of("archiveOpen true", "archiveOpen false"), svc.calls("archiveOpen"), "left, it rests after a moment");

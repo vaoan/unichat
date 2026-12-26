@@ -174,7 +174,13 @@ final class ChatLists implements ChatList {
     }
 
     @Override
+    public RailView rail() {
+        return new RailViews(views, window).view();
+    }
+
+    @Override
     public void choose(String choiceId) {
+        if (new RailViews(views, window).choose(choiceId)) return;
         WindowState s = state();
         Place p = s.place();
         if (choiceId.startsWith(VIEW)) {

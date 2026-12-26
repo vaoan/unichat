@@ -20,7 +20,7 @@ import org.jspecify.annotations.Nullable;
 public final class WebPage implements AutoCloseable {
     /** Keys by name, with what the browser needs to act on them. */
     private static final Map<String, Integer> KEY_CODES = Map.of("Enter", 13, "Escape", 27, "Tab", 9, "Backspace", 8,
-            "ArrowUp", 38, "ArrowDown", 40, "ArrowLeft", 37, "ArrowRight", 39);
+            "ArrowUp", 38, "ArrowDown", 40, "ArrowLeft", 37, "ArrowRight", 39, "ContextMenu", 93);
 
     private final DevTools tab;
     private final DevTools browser;
@@ -115,7 +115,7 @@ public final class WebPage implements AutoCloseable {
         var _ = call(tab, "Input.insertText", obj().put("text", text));
     }
 
-    /** Presses and lets go of {@code key} ("Enter", "Escape", "Tab", an arrow, or one character). */
+    /** Presses and lets go of {@code key} ("Enter", "Escape", "Tab", an arrow, the menu key "ContextMenu", or one character). */
     public void key(String key) throws IOException, InterruptedException {
         Integer code = KEY_CODES.get(key);
         for (String type : List.of("keyDown", "keyUp")) {

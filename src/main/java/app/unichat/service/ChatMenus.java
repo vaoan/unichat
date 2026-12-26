@@ -10,6 +10,7 @@ import app.unichat.api.MenuItem.Check;
 import app.unichat.api.WindowState.Place;
 import app.unichat.api.WindowState.View;
 import app.unichat.model.Chat;
+import app.unichat.model.Network;
 import app.unichat.support.Formats;
 import app.unichat.support.I18n;
 import org.jspecify.annotations.Nullable;
@@ -26,8 +27,9 @@ import java.util.List;
 import java.util.concurrent.CompletableFuture;
 
 /**
- * The menus of one window's list, for every window alike: a chat's or a server's, a folder's, and the list's own
- * ({@link ChatList#HEADER}: mark a server's channels read, a new folder among the folders), with the questions their items ask.
+ * The menus of one window's list, for every window alike: a chat's or a server's, a folder's, the list's own
+ * ({@link ChatList#HEADER}: mark a server's channels read, a new folder among the folders) and a network's on the rail
+ * ({@link RailViews}), with the questions their items ask.
  * What an item does is worked out again when it's chosen, from the chat as it is then: an item no longer offered is
  * refused, never done from what the window drew.
  */
@@ -51,6 +53,8 @@ final class ChatMenus {
     /** Row {@code rowId}'s menu as it is now; none for a row that has none (a server to add, a channel to join, one gone). */
     List<MenuItem> menu(String rowId) {
         if (ChatList.HEADER.equals(rowId)) return header();
+        Network network = RailViews.network(rowId);
+        if (network != null) return new RailViews(views, window).menu(network);
         if (rowId.startsWith(ChatList.FOLDER_PREFIX)) {
             Folder f = folder(rowId.substring(ChatList.FOLDER_PREFIX.length()));
             return f == null ? List.of() : folderMenu(f);
@@ -75,6 +79,8 @@ final class ChatMenus {
             return CompletableFuture.failedFuture(new IllegalArgumentException(I18n.t("folders.dialog.nameNeeded")));
         }
         if (ChatList.HEADER.equals(rowId)) return header(itemId, text);
+        Network network = RailViews.network(rowId);
+        if (network != null) return new RailViews(views, window).act(network, itemId);
         if (rowId.startsWith(ChatList.FOLDER_PREFIX)) {
             Folder f = folder(rowId.substring(ChatList.FOLDER_PREFIX.length()));
             return f == null ? gone() : folder(f, itemId, text);
@@ -191,7 +197,7 @@ final class ChatMenus {
         return new Ask(name, name, initial, confirm, I18n.t("folders.dialog.cancel"), false);
     }
 
-    private static MenuItem plain(String id, String label, boolean separated) {
+    static MenuItem plain(String id, String label, boolean separated) {
         return new MenuItem(id, label, true, Check.NONE, false, separated, null, List.of());
     }
 

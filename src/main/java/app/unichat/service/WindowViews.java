@@ -46,6 +46,8 @@ public final class WindowViews {
     private final Toasts toasts;
     private final BarChanges changes;
     private final ListChanges listChanges;
+    /** The cloud heard for the rail's gear while a list listens. */
+    private final CloudGear gear;
     private final SpaceOffers offers;
     private final ChatOpening opening;
     private final SpaceJoins joins;
@@ -80,8 +82,9 @@ public final class WindowViews {
         this.toasts = new Toasts(svc::preferencesWarning);
         this.changes = new BarChanges(svc, disk, updates, new Tasks.Sources(() -> UploadQueue.of(svc), () -> Savings.of(svc), svc,
                 Core::protection, svc::olderChats, svc), later, clock);
+        this.gear = new CloudGear(this::cloud, this::railMoved);
         this.listChanges = new ListChanges(svc, states, later, List.of(new Reading(svc, states), new ArchiveOpen(svc, states, later),
-                new OpenChatGone(svc, states)));
+                new OpenChatGone(svc, states), gear));
         this.offers = new SpaceOffers(svc, later, toasts, listChanges::soon);
         this.opening = new ChatOpening(this);
         this.joins = new SpaceJoins(this);
@@ -204,14 +207,18 @@ public final class WindowViews {
 
     /**
      * The session these views' settings sign out of and whose cloud they draw, from now (null: none); while a window
-     * shows a page that draws the cloud, the settings are drawn again when it changes. The lists say at once whether
-     * an empty inbox can recover from its cloud.
+     * shows a page that draws the cloud, the settings are drawn again when it changes, and while a list listens, the
+     * rail's gear. The lists say at once whether an empty inbox can recover from its cloud.
      */
     public void useSession(@Nullable Session s) {
         session = s;
         followCloud();
+        gear.sessionChanged();
         listChanges.soon();
     }
+
+    /** The cloud moved: the rail's gear is drawn again with the list. */
+    private void railMoved() { listChanges.soon(); }
 
     /** Whether {@code window} shows a page that draws the cloud as it goes ({@code PageMaker.followsCloud}). */
     private void showsCloud(String window, boolean shows) {

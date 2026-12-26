@@ -1,25 +1,18 @@
 package app.unichat.ui.chats;
 
-import app.unichat.api.WindowState;
-
-import app.unichat.service.Accounts;
-import app.unichat.service.ChatFilter;
-import app.unichat.api.CloudSync;
-
-import app.unichat.support.Formats;
+import app.unichat.api.ChatList;
+import app.unichat.api.ChatList.RailButton;
+import app.unichat.api.ChatList.RailView;
+import app.unichat.model.Network;
 import app.unichat.ui.Icons;
 import app.unichat.ui.NetworkIcons;
-import app.unichat.service.CloudTexts;
-import app.unichat.model.Account;
-import app.unichat.model.AccountStatus;
-import app.unichat.model.Chat;
-import app.unichat.model.Network;
-import app.unichat.service.ChatService;
-import app.unichat.support.I18n;
+import app.unichat.ui.Nodes;
+import javafx.geometry.Bounds;
 import javafx.geometry.Insets;
 import javafx.geometry.Pos;
 import javafx.scene.Node;
 import javafx.scene.control.Button;
+import javafx.scene.control.ContextMenu;
 import javafx.scene.control.Label;
 import javafx.scene.control.ScrollPane;
 import javafx.scene.control.Tooltip;
@@ -27,71 +20,79 @@ import javafx.scene.layout.Priority;
 import javafx.scene.layout.Region;
 import javafx.scene.layout.StackPane;
 import javafx.scene.layout.VBox;
+import javafx.scene.shape.Arc;
+import javafx.scene.shape.ArcType;
 
+import java.util.ArrayList;
+import java.util.EnumMap;
+import java.util.LinkedHashMap;
 import java.util.List;
+import java.util.Map;
+import java.util.function.Consumer;
 
 /**
- * Narrow far-left column: unified inbox and folders, one button per connected network (filters the list),
- * then archive (dimmed) and connect-network, and settings at the bottom.
+ * Narrow far-left column, as the core draws it ({@link ChatList#rail}): its places (the inbox, the folders, the archive,
+ * dimmed), one button per network in use with its mark and unread badge, adding an account, and the settings' gear
+ * with the cloud's round over it. Each button chosen is told to the core ({@code choose}); a network's menu (right
+ * click, the menu key) is the core's ({@link RowMenus}). It keeps no rule of its own.
  */
 public final class Rail extends VBox {
-    private final ChatService svc;
-    private final ChatListPane listPane;
     /** The rail's side padding (css .rail): the networks' scroll spans it. */
     private static final double RAIL_SIDE = 10;
+    /** The shortest round drawn while files go up, so a round just started still shows. */
+    private static final double RING_MIN = 0.02;
+
+    private final ChatList list;
+    private final Consumer<String> choose;
+    private final RowMenus menus;
     private final VBox networks = new VBox(6);
     private final ScrollPane scroll = new ScrollPane(networks);
-    /** Kept between refreshes: this runs on every change of any chat, several times a second on a busy account. */
-    private final java.util.Map<Network, Button> networkButtons = new java.util.EnumMap<>(Network.class);
-    private final Button inbox;
-    private final Button archive;
-    private final Button folders;
+    /** Kept between drawings: the rail is drawn on every change of the list, several times a second on a busy account. */
+    private final Map<String, Button> places = new LinkedHashMap<>();
+    private final Map<Network, Button> networkButtons = new EnumMap<>(Network.class);
+    private final Button addAccount;
+    private final Button settings;
+    /** Over the settings gear while files go up to the cloud: how far the round got. */
+    private final Arc cloudRing = new Arc();
+    private final Region separator = new Region();
+    private final StackPane gear;
+    private final Region grow = new Region();
 
-    private final java.util.function.Consumer<Network> onAddAccount;
-    /** "Load older chats" in a network's menu, as the core offers it. */
-    private final OlderChatsLauncher olderChats;
-
-    public Rail(ChatService svc, ChatListPane listPane, Runnable onConnect, java.util.function.Consumer<Network> onAddAccount,
-                Runnable onSettings, OlderChatsLauncher olderChats) {
-        this.onAddAccount = onAddAccount;
-        this.olderChats = olderChats;
-        this.svc = svc;
-        this.listPane = listPane;
+    /** {@code choose}: tells the core a button was chosen (the list puts the keyboard where it leads). */
+    public Rail(ChatList list, Consumer<String> choose, RowMenus menus) {
+        this.list = list;
+        this.choose = choose;
+        this.menus = menus;
         getStyleClass().add("rail");
         setAlignment(Pos.TOP_CENTER);
         setSpacing(6);
+        addAccount = railButton(Icons.icon(Icons.PLUS, 20));
+        addAccount.getStyleClass().add("rail-add");
+        settings = railButton(Icons.icon(Icons.SETTINGS, 20));
+        gear = gear();
+        setVgrow(grow, Priority.ALWAYS);
+        networks.setAlignment(Pos.TOP_CENTER);
+        separator.getStyleClass().add("rail-separator");
+        networkScroll();
+        draw();
+    }
 
-        inbox = railButton(Icons.icon(Icons.INBOX, 20), I18n.t("rail.inbox"), () -> listPane.showNetwork(null, null));
-        // Every network's archived chats; dimmed so it doesn't compete with the networks. Search still finds them.
-        archive = railButton(Icons.icon(Icons.ARCHIVE, 18), I18n.t("rail.archived"), () -> listPane.showAll(WindowState.View.ARCHIVED));
-        archive.getStyleClass().add("rail-archive");
-        Button add = railButton(Icons.icon(Icons.PLUS, 20), I18n.t("rail.addAccounts"), onConnect);
-        add.getStyleClass().add("rail-add");
-        folders = railButton(Icons.icon(Icons.FOLDER, 20), I18n.t("rail.folders"), listPane::showFolders);
-        Button settings = railButton(Icons.icon(Icons.SETTINGS, 20), I18n.t("rail.settings"), onSettings);
-        settingsButton = settings;
+    /** The cloud's round, drawn over the gear: the rail never moves. */
+    private StackPane gear() {
         cloudRing.getStyleClass().add("rail-cloud-ring");
         cloudRing.setFill(null);
         cloudRing.setStartAngle(90);
-        cloudRing.setType(javafx.scene.shape.ArcType.OPEN);
+        cloudRing.setType(ArcType.OPEN);
         cloudRing.setMouseTransparent(true);
         cloudRing.setManaged(false); // drawn over the gear, never part of the layout: the rail doesn't move
         cloudRing.setVisible(false);
-        StackPane gear = new StackPane(settings, cloudRing);
-        gear.setPickOnBounds(false);
-        cloudRing.centerXProperty().bind(gear.widthProperty().divide(2));
-        cloudRing.centerYProperty().bind(gear.heightProperty().divide(2));
+        StackPane g = new StackPane(settings, cloudRing);
+        g.setPickOnBounds(false);
+        cloudRing.centerXProperty().bind(g.widthProperty().divide(2));
+        cloudRing.centerYProperty().bind(g.heightProperty().divide(2));
         cloudRing.radiusXProperty().bind(settings.heightProperty().divide(2).subtract(2));
         cloudRing.radiusYProperty().bind(cloudRing.radiusXProperty());
-
-        Region grow = new Region();
-        setVgrow(grow, Priority.ALWAYS);
-        networks.setAlignment(Pos.TOP_CENTER);
-        Region sep = new Region();
-        sep.getStyleClass().add("rail-separator");
-        getChildren().addAll(new StackPane(inbox), folders, sep, networkScroll(), archive, add, grow, gear);
-        listPane.placeProperty().addListener((o, a, b) -> refresh());
-        refresh();
+        return g;
     }
 
     /**
@@ -99,7 +100,7 @@ public final class Rail extends VBox {
      * stay in sight; a thin bar in the rail's margin says there are more. As tall as its content otherwise. Focus
      * brings a button into view. It spans the rail's padding so a button's badge isn't cut off.
      */
-    private ScrollPane networkScroll() {
+    private void networkScroll() {
         networks.setPadding(new Insets(2, RAIL_SIDE, 2, RAIL_SIDE));
         scroll.getStyleClass().add("rail-scroll");
         scroll.setFitToWidth(true);
@@ -110,7 +111,6 @@ public final class Rail extends VBox {
         scroll.prefViewportHeightProperty().bind(networks.heightProperty());
         scroll.setMaxHeight(USE_PREF_SIZE);
         setMargin(scroll, new Insets(0, -RAIL_SIDE, 0, -RAIL_SIDE));
-        return scroll;
     }
 
     /** Scrolls the networks so {@code b} shows whole (keyboard focus). */
@@ -125,131 +125,79 @@ public final class Rail extends VBox {
         else if (bottom > shown + view) scroll.setVvalue((bottom - view) / (content - view));
     }
 
-    private final Button settingsButton;
-    /** Over the settings gear while files go up to the cloud: how far the round got. */
-    private final javafx.scene.shape.Arc cloudRing = new javafx.scene.shape.Arc();
-    private boolean cloudActive;
-
-    /**
-     * What the cloud is doing, on the settings gear: a ring around it filling as files go up (drawn over it: the rail
-     * never changes), and in its tooltip what it's doing, how fast and how many are left. UI thread.
-     */
-    public void setCloud(CloudSync.Status s) {
-        double f = CloudTexts.ring(s);
-        cloudActive = !Double.isNaN(f);
-        cloudRing.setVisible(cloudActive);
-        cloudRing.setLength(cloudActive ? -360 * Math.max(0.02, f) : 0);
-        String tip = cloudActive ? String.join("\n", CloudTexts.menuLines(s, java.time.Instant.now())) : I18n.t("rail.settings");
-        settingsButton.getTooltip().setText(tip);
-        settingsButton.setAccessibleHelp(cloudActive ? tip : null);
-    }
-
-    /** Files are going up: the gear's click goes to Ajustes → Nube. */
-    public boolean cloudActive() {
-        return cloudActive;
-    }
-
-    private Button railButton(Node graphic, String tip, Runnable action) {
+    private static Button railButton(Node graphic) {
         Button b = new Button();
         b.setGraphic(graphic);
         b.getStyleClass().add("rail-button");
-        b.setTooltip(new Tooltip(tip));
-        b.setAccessibleText(tip);
-        b.setOnAction(e -> action.run());
+        b.setTooltip(new Tooltip());
         return b;
     }
 
-    public void refresh() {
-        ChatFilter f = listPane.filter();
-        List<Chat> chats = svc.chats();
-        boolean inFolders = listPane.foldersOpen();
-        setActive(inbox, !inFolders && f.network() == null && f.view() != ChatFilter.View.ARCHIVE);
-        setActive(archive, !inFolders && f.view() == ChatFilter.View.ARCHIVE);
-        setActive(folders, inFolders);
-        setUnreadBadge(inbox, chats.stream().filter(ChatFilter::inboxUnread).count());
-
-        List<Node> shownButtons = new java.util.ArrayList<>();
-        List<Account> accounts = svc.accounts();
-        for (Network n : Network.values()) {
-            // The account to speak for the network: a broken one before working ones.
-            Account acc = accounts.stream().filter(a -> a.network() == n)
-                    .max(java.util.Comparator.comparingInt((Account a) -> switch (a.status()) {
-                        case NEEDS_LOGIN -> 3;
-                        case ERROR -> 2;
-                        case CONNECTING -> 1;
-                        default -> 0;
-                    })).orElse(null);
-            // Only networks you actually use: a working account, or native Matrix chats.
-            boolean shown = n == Network.MATRIX
-                    ? chats.stream().anyMatch(c -> c.network() == n && !c.bridgeBot() && !c.space())
-                    : !Accounts.of(accounts, n).isEmpty()
-                    // A session that closed still has its chats: keep the network in sight (marked), not gone.
-                    || (acc != null && chats.stream().anyMatch(c -> c.network() == n && !c.bridgeBot() && !c.space()));
-            if (!shown) continue;
-            String status = acc == null ? "" : switch (acc.status()) {
-                case CONNECTED -> "";
-                case CONNECTING -> I18n.t("rail.status.connecting");
-                case NEEDS_LOGIN -> I18n.t("rail.status.needsLogin");
-                case ERROR -> I18n.t("rail.status.error");
-                case NOT_AVAILABLE -> I18n.t("rail.status.notAvailable");
-            };
-            List<Account> netAccounts = Accounts.of(accounts, n);
-            String count = netAccounts.size() > 1 ? I18n.n("rail.accounts", netAccounts.size()) : "";
-            Button b = networkButtons.computeIfAbsent(n, x -> {
-                Button nb = railButton(NetworkIcons.tile(x, 26, "rail-network"), "", () -> listPane.showNetwork(x, null));
-                nb.focusedProperty().addListener((o, was, is) -> { if (is) reveal(nb); });
-                return nb;
-            });
-            b.getTooltip().setText(n.displayName() + count + status);
-            if (n.isBridged()) b.setOnContextMenuRequested(e -> networkMenu(n, netAccounts).show(b, e.getScreenX(), e.getScreenY()));
-            setActive(b, f.network() == n);
-            setMarked(b, "rail-broken", acc != null && acc.status() == AccountStatus.NEEDS_LOGIN);
-            setMarked(b, "rail-recovering", acc != null && acc.status() != AccountStatus.CONNECTED && acc.status() != AccountStatus.NEEDS_LOGIN);
-            setUnreadBadge(b, chats.stream().filter(c -> c.network() == n && ChatFilter.inboxUnread(c)).count());
-            shownButtons.add(b);
+    /** The rail as the core says it now. FX thread. */
+    public void draw() {
+        RailView v = list.rail();
+        List<Node> top = new ArrayList<>();
+        for (RailButton p : v.places()) top.add(show(places.computeIfAbsent(p.id(), this::place), p));
+        List<Node> shown = new ArrayList<>();
+        for (RailButton n : v.networks()) {
+            Network network = n.network();
+            if (network != null) shown.add(show(networkButtons.computeIfAbsent(network, this::network), n));
         }
-        if (!networks.getChildren().equals(shownButtons)) networks.getChildren().setAll(shownButtons);
+        if (!networks.getChildren().equals(shown)) networks.getChildren().setAll(shown);
+        show(addAccount, v.addAccount());
+        show(settings, v.settings());
+        double ring = v.settings().ring();
+        cloudRing.setVisible(ring >= 0);
+        cloudRing.setLength(ring >= 0 ? -360 * Math.max(RING_MIN, ring) : 0);
+        top.addAll(List.of(separator, scroll, addAccount, grow, gear));
+        if (!getChildren().equals(top)) getChildren().setAll(top);
     }
 
-    /** Right-click on a network: pick one of its accounts, load its older chats or add another account. */
-    private javafx.scene.control.ContextMenu networkMenu(Network n, List<Account> accounts) {
-        javafx.scene.control.ContextMenu menu = new javafx.scene.control.ContextMenu();
-        menu.getItems().add(ChatMenus.item(I18n.t("rail.allAccounts", n.displayName()), () -> listPane.showNetwork(n, null)));
-        if (accounts.size() > 1) {
-            for (Account a : accounts) {
-                menu.getItems().add(ChatMenus.item(Accounts.name(a), () -> listPane.showNetwork(n, a.id())));
+    /** A place's button, its icon by what it opens. */
+    private Button place(String id) {
+        Button b = railButton(Icons.icon(switch (id) {
+            case "view:ARCHIVED" -> Icons.ARCHIVE;
+            case "view:FOLDERS" -> Icons.FOLDER;
+            default -> Icons.INBOX;
+        }, 20));
+        // Every network's archived chats; dimmed so it doesn't compete with the networks. Search still finds them.
+        if ("view:ARCHIVED".equals(id)) b.getStyleClass().add("rail-archive");
+        return b;
+    }
+
+    private Button network(Network n) {
+        Button b = railButton(NetworkIcons.tile(n, 26, "rail-network"));
+        b.focusedProperty().addListener((o, was, is) -> { if (is) reveal(b); });
+        return b;
+    }
+
+    /** {@code b} drawn as the core's {@code r}: its words, marks and badge; chosen and its menu told back by its id. */
+    private Button show(Button b, RailButton r) {
+        b.getTooltip().setText(r.label());
+        b.setAccessibleText(r.a11y());
+        b.setOnAction(e -> choose.accept(r.id()));
+        b.setOnContextMenuRequested(e -> {
+            ContextMenu m = menus.menu(r.id(), b::requestFocus);
+            if (m == null) return;
+            if (e.isKeyboardTrigger()) {
+                Bounds at = b.localToScreen(b.getBoundsInLocal());
+                m.show(b, at.getMaxX(), at.getMinY());
+            } else {
+                m.show(b, e.getScreenX(), e.getScreenY());
             }
-        }
-        olderChatsItem(n).ifPresent(menu.getItems()::add);
-        menu.getItems().add(new javafx.scene.control.SeparatorMenuItem());
-        menu.getItems().add(ChatMenus.item(I18n.t("rail.addAnother", n.displayName()), () -> onAddAccount.accept(n)));
-        return menu;
-    }
-
-    /** Read as the menu opens, as the core offers it: there for a network with a step, disabled and saying so during a run. */
-    private java.util.Optional<javafx.scene.control.MenuItem> olderChatsItem(Network n) {
-        app.unichat.api.MenuItem offered = olderChats.offer(n);
-        if (offered == null) return java.util.Optional.empty();
-        javafx.scene.control.MenuItem item = ChatMenus.item(offered.label(), () -> olderChats.open(n));
-        item.setDisable(!offered.enabled());
-        return java.util.Optional.of(item);
-    }
-
-    private static void setActive(Button b, boolean on) {
-        setMarked(b, "active", on);
-    }
-
-    private static void setMarked(Button b, String styleClass, boolean on) {
-        if (on == b.getStyleClass().contains(styleClass)) return;
-        if (on) b.getStyleClass().add(styleClass);
-        else b.getStyleClass().remove(styleClass);
+        });
+        Nodes.style(b, "active", r.active());
+        Nodes.style(b, "rail-broken", r.mark() == RailButton.Mark.BROKEN);
+        Nodes.style(b, "rail-recovering", r.mark() == RailButton.Mark.RECOVERING);
+        setUnreadBadge(b, r.badge());
+        return b;
     }
 
     /**
-     * Shows {@code count} on the button. The inbox button lives for the whole session, so the second call must reuse
-     * the wrapper the first one made (it is the button's graphic): wrapping again kept the old number inside forever.
+     * Shows {@code badge} ("" for none) on the button. A button lives for the whole session, so the second call must
+     * reuse the wrapper the first one made (it is the button's graphic): wrapping again kept the old number inside forever.
      */
-    static void setUnreadBadge(Button b, long count) {
+    static void setUnreadBadge(Button b, String badge) {
         Node g = b.getGraphic();
         StackPane wrap = g instanceof StackPane sp && sp.getStyleClass().contains("rail-graphic") ? sp : null;
         if (wrap == null) {
@@ -257,21 +205,22 @@ public final class Rail extends VBox {
             wrap.getStyleClass().add("rail-graphic");
             b.setGraphic(wrap);
         }
-        String tip = b.getTooltip() == null ? "" : b.getTooltip().getText();
-        b.setAccessibleText(count > 0 ? tip + ", " + I18n.n("rail.unread", count) : tip);
-        // One badge per button, kept: the rail is updated on every change to the chats, and a new label repaints it.
-        Label badge = (Label) wrap.getChildren().stream().filter(n -> n.getStyleClass().contains("rail-badge")).findFirst().orElse(null);
-        if (badge == null && count > 0) {
-            badge = new Label();
-            badge.getStyleClass().add("rail-badge");
-            StackPane.setAlignment(badge, Pos.TOP_RIGHT);
-            badge.setTranslateX(12);
-            badge.setTranslateY(-10);
-            wrap.getChildren().add(badge);
+        // One badge per button, kept: the rail is drawn on every change to the chats, and a new label repaints it.
+        Label shown = (Label) wrap.getChildren().stream().filter(n -> n.getStyleClass().contains("rail-badge")).findFirst().orElse(null);
+        if (shown == null && !badge.isEmpty()) shown = newBadge(wrap);
+        if (shown != null) {
+            if (!badge.isEmpty()) shown.setText(badge);
+            shown.setVisible(!badge.isEmpty());
         }
-        if (badge != null) {
-            if (count > 0) badge.setText(Formats.badge(count));
-            badge.setVisible(count > 0);
-        }
+    }
+
+    private static Label newBadge(StackPane wrap) {
+        Label badge = new Label();
+        badge.getStyleClass().add("rail-badge");
+        StackPane.setAlignment(badge, Pos.TOP_RIGHT);
+        badge.setTranslateX(12);
+        badge.setTranslateY(-10);
+        wrap.getChildren().add(badge);
+        return badge;
     }
 }

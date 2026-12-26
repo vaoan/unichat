@@ -4,7 +4,10 @@ import app.unichat.api.CloudSync;
 
 import app.unichat.Present;
 import app.unichat.ui.settings.SettingsWindow;
+import app.unichat.service.FakeCloud;
+import app.unichat.service.FakeSession;
 import app.unichat.service.MockChatService;
+import app.unichat.service.WindowViews;
 import javafx.application.Platform;
 import javafx.geometry.Bounds;
 import javafx.scene.Node;
@@ -45,6 +48,9 @@ class RailCloudUiTest {
             return v;
         });
         FxWait.settled();
+        FakeCloud cloud = new FakeCloud();
+        WindowViews.of(svc).useSession(new FakeSession(cloud)); // the core's cloud: the gear's round is the core's
+        FxWait.settled();
         Button gear = FxWait.fx(() -> view.lookupAll(".rail-button").stream().map(n -> (Button) n)
                 .filter(b -> "Ajustes".equals(b.getAccessibleText())).findFirst().orElseThrow());
         Node ring = FxWait.fx(() -> view.lookup(".rail-cloud-ring"));
@@ -55,20 +61,18 @@ class RailCloudUiTest {
 
         CloudSync.Status up = new CloudSync.Status(true, Instant.now(), null, 0, 9,
                 new CloudSync.Activity(CloudSync.Step.UPLOADING, 2, 12, "foto.jpg", 450, 1000, 2_400_000), 0, null, 0, null);
-        FxWait.onFx(() -> view.cloudChanged(up));
-        FxWait.settled();
-        assertTrue(FxWait.fx(ring::isVisible));
+        cloud.status(up);
+        FxWait.until("the core's round shows on the gear", ring::isVisible);
         assertEquals(gearBefore, FxWait.fx(() -> gear.localToScene(gear.getBoundsInLocal())), "the gear didn't move nor grow");
         assertEquals(listBefore, FxWait.fx(() -> timeline.localToScene(timeline.getBoundsInLocal())), "nor did anything beside it");
         assertTrue(FxWait.fx(() -> gear.getTooltip().getText()).startsWith("Nube: subiendo 3 de 12"), "hovering says what it's doing");
 
         FxWait.onFx(gear::fire);
         FxWait.until("Ajustes opens on Nube", () -> "cloud".equals(SettingsWindow.currentPage()));
-        FxWait.onFx(() -> {
-            Present.of(SettingsWindow.current()).close();
-            view.cloudChanged(new CloudSync.Status(true, Instant.now(), null, 12, 0));
-        });
-        assertFalse(FxWait.fx(ring::isVisible), "done: the ring goes");
+        FxWait.onFx(() -> Present.of(SettingsWindow.current()).close());
+        FxWait.settled();
+        cloud.status(new CloudSync.Status(true, Instant.now(), null, 12, 0));
+        FxWait.until("done: the ring goes", () -> !ring.isVisible());
         assertEquals("Ajustes", FxWait.fx(() -> gear.getTooltip().getText()));
         FxWait.onFx(stage[0]::close);
         svc.stop();

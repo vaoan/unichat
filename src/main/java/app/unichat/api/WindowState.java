@@ -57,12 +57,6 @@ public interface WindowState {
         public Place withSheet(Sheet s) { return new Place(view, search, chatId, sideTab, network, accountId, folderId, spaceId, s); }
     }
 
-    /** A list a window can show, and its name in the person's language. */
-    record Named(View view, String name) {}
-
-    /** The lists a window offers, in order, each with its name: a window draws them as they come. */
-    java.util.List<Named> views();
-
     Place place();
 
     /** Shows {@code view}, leaving the server and folder open; the folders show every network, unsearched. */
