@@ -41,6 +41,7 @@ final class ChatLists implements ChatList {
 
     @Override
     public ChatListView view() {
+        views.listChanges().asking(window, true);
         ChatListView v = drawn(true);
         views.listChanges().answered(window, v);
         return v;
@@ -185,6 +186,7 @@ final class ChatLists implements ChatList {
 
     @Override
     public RailView rail() {
+        views.listChanges().asking(window, false);
         RailView r = new RailViews(views, window).view();
         views.listChanges().answered(window, r);
         return r;

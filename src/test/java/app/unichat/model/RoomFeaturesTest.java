@@ -119,4 +119,16 @@ class RoomFeaturesTest {
         assertTrue(RoomFeatures.UNKNOWN.formats(TextFormat.SPOILER), "no event: everything, as always");
         assertTrue(RoomFeatures.discord().formats(TextFormat.UNDERLINE));
     }
+
+    /** A room whose formats changed is another room's features: the chat keeps them only while they're the same. */
+    @Test
+    void featuresThatDifferOnlyInTheirFormatsAreNotTheSame() throws JsonProcessingException {
+        RoomFeatures bold = RoomFeatures.parse(json("{\"reply\":2,\"formatting\":{\"bold\":2}}"));
+        RoomFeatures plain = RoomFeatures.parse(json("{\"reply\":2,\"formatting\":{}}"));
+        assertFalse(bold.equals(plain), "only the formats differ");
+        app.unichat.model.Chat c = new app.unichat.model.Chat("!a");
+        c.setFeatures(bold);
+        c.setFeatures(plain);
+        assertFalse(c.features().formats(TextFormat.BOLD), "the room's new formats are the chat's");
+    }
 }

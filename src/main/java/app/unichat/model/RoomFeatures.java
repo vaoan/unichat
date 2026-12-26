@@ -189,11 +189,11 @@ public final class RoomFeatures {
                 && delete == f.delete && deleteMaxAgeSec == f.deleteMaxAgeSec && deleteForMe == f.deleteForMe && reply == f.reply
                 && reaction == f.reaction && reactionCount == f.reactionCount
                 && java.util.Objects.equals(allowedReactions, f.allowedReactions) && files.equals(f.files) && anyFile == f.anyFile
-                && mimes.equals(f.mimes);
+                && mimes.equals(f.mimes) && formats.equals(f.formats);
     }
 
     @Override
     public int hashCode() {
-        return java.util.Objects.hash(edit, editMaxAgeSec, delete, deleteMaxAgeSec, reply, reaction, files, anyFile);
+        return java.util.Objects.hash(edit, editMaxAgeSec, delete, deleteMaxAgeSec, reply, reaction, files, anyFile, formats);
     }
 }

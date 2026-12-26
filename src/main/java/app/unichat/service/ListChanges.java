@@ -36,13 +36,12 @@ final class ListChanges {
      * list and rail again and drew them as they were, several times a second.
      */
     private final Map<String, Drawn> answered = new ConcurrentHashMap<>();
+    /** The windows told since they last asked for their list: told again at each change, nothing built to see. */
+    private final java.util.Set<String> unasked = ConcurrentHashMap.newKeySet();
+    private final java.util.concurrent.atomic.AtomicInteger looks = new java.util.concurrent.atomic.AtomicInteger();
 
     /** A window's listener, and whether a session's change would draw its list or rail otherwise than answered. */
-    private record Listening(Runnable told, BooleanSupplier drawsOtherwise) {
-        void changed() {
-            if (drawsOtherwise.getAsBoolean()) told.run();
-        }
-    }
+    private record Listening(Runnable told, BooleanSupplier drawsOtherwise) {}
 
     /** A window's list and rail as answered; either may not be asked yet. */
     private record Drawn(ChatList.@Nullable ChatListView list, ChatList.@Nullable RailView rail) {}
@@ -79,6 +78,7 @@ final class ListChanges {
     synchronized void listen(String window, @Nullable Runnable l, BooleanSupplier drawsOtherwise) {
         if (stopped) return; // a stopped thing refuses what comes after: its session ended
         answered.remove(window); // a window starting (or stopping) to listen is told the next change, whatever it holds
+        unasked.remove(window);
         boolean was = l == null ? listening.remove(window) != null : listening.put(window, new Listening(l, drawsOtherwise)) != null;
         if (was != (l != null)) for (WindowFollower f : followers) f.listening(window, l != null);
         if (listening.isEmpty()) unfollow();
@@ -89,26 +89,47 @@ final class ListChanges {
         }
     }
 
-    /** {@code window} was answered {@code list}. */
-    void answered(String window, ChatList.ChatListView list) {
-        answered.compute(window, (w, d) -> new Drawn(list, d == null ? null : d.rail()));
+    /**
+     * {@code window} is being answered its list ({@code list}) or rail: until it is, any change is told, since what it
+     * gets may be older than the change.
+     */
+    synchronized void asking(String window, boolean list) {
+        answered.computeIfPresent(window, (w, d) -> list ? new Drawn(null, d.rail()) : new Drawn(d.list(), null));
     }
 
-    /** {@code window} was answered {@code rail}. */
-    void answered(String window, ChatList.RailView rail) {
+    /** {@code window} was answered {@code list}; kept only while it listens (nothing else compares with it). */
+    synchronized void answered(String window, ChatList.ChatListView list) {
+        if (!listening.containsKey(window)) return;
+        answered.compute(window, (w, d) -> new Drawn(list, d == null ? null : d.rail()));
+        unasked.remove(window);
+    }
+
+    /** {@code window} was answered {@code rail}; kept only while it listens. */
+    synchronized void answered(String window, ChatList.RailView rail) {
+        if (!listening.containsKey(window)) return;
         answered.compute(window, (w, d) -> new Drawn(d == null ? null : d.list(), rail));
     }
+
+    /** Whether any window listens. */
+    boolean listened() { return !listening.isEmpty(); }
 
     /** Whether {@code window} was answered anything else than {@code list} and {@code rail}, as they are now. */
     boolean differs(String window, ChatList.ChatListView list, ChatList.RailView rail) {
         return !new Drawn(list, rail).equals(answered.get(window));
     }
 
+    /** How many times a change was looked at for a window (its list and rail built to compare): a test's count. */
+    int looks() { return looks.get(); }
+
+    /** How many windows' answers are kept: a test's count. */
+    int kept() { return answered.size(); }
+
     /** No window hears anything more, nor will. */
     synchronized void stop() {
         stopped = true;
         listening.clear();
         answered.clear();
+        unasked.clear();
         unfollow();
         followers.forEach(WindowFollower::stop);
     }
@@ -120,12 +141,25 @@ final class ListChanges {
     }
 
     private void tellAll() {
-        List<Listening> now;
+        List<Map.Entry<String, Listening>> now;
         synchronized (this) {
             waiting = null;
-            now = List.copyOf(listening.values());
+            now = List.copyOf(listening.entrySet());
         }
-        now.forEach(Listening::changed);
+        now.forEach(e -> changed(e.getKey(), e.getValue()));
+    }
+
+    /**
+     * A session's change, for one window: told if it would draw otherwise than it was answered, or at once if it was told
+     * and hasn't asked since (a window hidden in the tray asks nothing; building its list at each change cost the core).
+     */
+    private void changed(String window, Listening l) {
+        if (!unasked.contains(window)) {
+            looks.incrementAndGet();
+            if (!l.drawsOtherwise().getAsBoolean()) return;
+            unasked.add(window);
+        }
+        l.told().run();
     }
 
     private void unfollow() {

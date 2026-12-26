@@ -13,10 +13,42 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 class SpaceOffersTest {
     private final ListedService svc = new ListedService();
     private final ManualLater later = new ManualLater();
-    private final SpaceOffers offers = new SpaceOffers(svc, later, new Toasts(() -> null), () -> { });
+    private final SpaceOffers offers = new SpaceOffers(svc, later, new Toasts(() -> null), () -> { }, () -> true);
 
     @AfterEach
     void stopService() { svc.stop(); }
+
+    /** While a list listens, the servers to add are asked again on their own: an idle window isn't told to ask. */
+    @Test
+    void whileAListListensTheServersAreAskedAgainByThemselves() {
+        java.util.concurrent.atomic.AtomicInteger asks = new java.util.concurrent.atomic.AtomicInteger();
+        java.util.concurrent.atomic.AtomicBoolean listened = new java.util.concurrent.atomic.AtomicBoolean(true);
+        ListedService counting = new ListedService() {
+            @Override public java.util.concurrent.CompletableFuture<List<GroupOffer>> groupOffers(Network n) {
+                asks.incrementAndGet();
+                return super.groupOffers(n);
+            }
+        };
+        SpaceOffers o = new SpaceOffers(counting, later, new Toasts(() -> null), () -> { }, listened::get);
+        var _ = o.offers(Network.DISCORD);
+        assertEquals(1, asks.get());
+        later.runDue(SpaceOffers.RECHECK_MS);
+        assertEquals(2, asks.get(), "asked again, nobody asking it");
+        assertEquals(0, later.pending(), "the same answer: settled, no timer kept going");
+        counting.offer(Network.DISCORD, new ChatService.GroupOffer("g1", "Juegos")); // a server arrived
+        var _ = o.offers(Network.DISCORD);
+        assertEquals(3, asks.get(), "a window's ask asks: settled isn't stale");
+        later.runDue(SpaceOffers.RECHECK_MS);
+        assertEquals(4, asks.get(), "a window's ask is asked again once");
+        later.runDue(SpaceOffers.RECHECK_MS);
+        assertEquals(4, asks.get());
+        listened.set(false);
+        var _ = o.offers(Network.DISCORD);
+        later.runDue(SpaceOffers.RECHECK_MS);
+        assertEquals(5, asks.get(), "no list listening: not asked again");
+        assertEquals(0, later.pending());
+        counting.stop();
+    }
 
     /** The session ended: its "ask again" timers are cancelled and its bridges asked nothing more. */
     @Test

@@ -96,7 +96,7 @@ public final class WindowViews {
         this.gear = new CloudGear(this::cloud, this::railMoved);
         this.listChanges = new ListChanges(svc, states, later, List.of(new Reading(svc, states), new ArchiveOpen(svc, states, later),
                 new OpenChatGone(svc, states), gear));
-        this.offers = new SpaceOffers(svc, later, toasts, listChanges::soon);
+        this.offers = new SpaceOffers(svc, later, toasts, listChanges::soon, listChanges::listened);
         this.opening = new ChatOpening(this);
         this.joins = new SpaceJoins(this);
         this.settingsChanges = new SettingsChanges(later, svc);

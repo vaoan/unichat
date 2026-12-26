@@ -267,6 +267,71 @@ class ChatListsTest {
         assertEquals(2, told.get());
     }
 
+    /** A window told and not asking since (hidden in the tray) is told again at each change, nothing built to see. */
+    @Test
+    void aWindowToldThatHasNotAskedIsToldAgainWithoutLooking() {
+        Chat a = chat("!a", Network.TELEGRAM, "Ana", NOW.minusSeconds(60));
+        svc.put(a);
+        AtomicInteger told = new AtomicInteger();
+        list.onChanged(told::incrementAndGet);
+        var _ = list.view();
+        var _ = list.rail();
+        a.setLastPreview("¿vienes?");
+        svc.told();
+        later.runDue(ListChanges.GAP_MS);
+        assertEquals(1, told.get());
+        int looked = views.listChanges().looks();
+        for (int i = 0; i < 3; i++) {
+            svc.told();
+            later.runDue(ListChanges.GAP_MS);
+        }
+        assertEquals(4, told.get(), "told each change, as before");
+        assertEquals(looked, views.listChanges().looks(), "and nothing built to see whether it would draw otherwise");
+        var _ = list.view();
+        svc.told();
+        later.runDue(ListChanges.GAP_MS);
+        assertEquals(4, told.get(), "asked: looked at again, and alike");
+    }
+
+    /** A change while the list is being answered is told: what the window gets may be older than it. */
+    @Test
+    void aChangeWhileTheListIsAnsweredIsToldStill() {
+        Chat a = chat("!a", Network.TELEGRAM, "Ana", NOW.minusSeconds(60));
+        a.setLastPreview("hola");
+        AtomicInteger told = new AtomicInteger();
+        java.util.concurrent.atomic.AtomicBoolean armed = new java.util.concurrent.atomic.AtomicBoolean();
+        ListedService racing = new ListedService() {
+            @Override public @org.jspecify.annotations.Nullable BridgeAccess bridgeAccess() { // asked once the rows are built
+                if (armed.getAndSet(false)) {
+                    a.setLastPreview("hola"); // back to what the window was last answered…
+                    told(); // …told while the newer list is still on its way
+                    later.runDue(ListChanges.GAP_MS);
+                }
+                return super.bridgeAccess();
+            }
+        };
+        racing.put(a);
+        WindowViews v = WindowViews.start(racing, WindowStates.inMemory(), later, Clock.fixed(NOW, ZoneOffset.UTC));
+        ChatList l = v.list("w");
+        l.onChanged(told::incrementAndGet);
+        var _ = l.view();
+        var _ = l.rail();
+        a.setLastPreview("escribiendo…");
+        armed.set(true);
+        var _ = l.view(); // answers "escribiendo…", which is no longer so
+        assertEquals(1, told.get(), "the window holds a list older than the change: told");
+        racing.stop();
+    }
+
+    /** A window that asks without listening isn't kept: nothing will be compared with what it was answered. */
+    @Test
+    void aWindowThatDoesNotListenKeepsNothingAnswered() {
+        svc.put(chat("!a", Network.TELEGRAM, "Ana", NOW.minusSeconds(60)));
+        var _ = views.list("solo").view();
+        var _ = views.list("solo").rail();
+        assertEquals(0, views.listChanges().kept());
+    }
+
     @Test
     void aListAskedAgainWithNothingChangedBuildsNoTree() {
         svc.put(chat("!general", Network.DISCORD, "#general", NOW.minusSeconds(30)), server("!srv", Network.DISCORD, "Juegos", "!general"));

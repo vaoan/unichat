@@ -13,16 +13,6 @@ public final class ChatKeys {
         return bridged(protocol, channelId) ? protocol + ":" + channelId : MATRIX + roomId;
     }
 
-    /** Whether {@code key} is {@link #of} these, read without making it again (asked of every room after every sync). */
-    public static boolean is(String key, @Nullable String protocol, @Nullable String channelId, String roomId) {
-        if (bridged(protocol, channelId)) {
-            String p = java.util.Objects.requireNonNull(protocol);
-            String c = java.util.Objects.requireNonNull(channelId);
-            return key.length() == p.length() + 1 + c.length() && key.startsWith(p) && key.charAt(p.length()) == ':' && key.endsWith(c);
-        }
-        return key.length() == MATRIX.length() + roomId.length() && key.startsWith(MATRIX) && key.endsWith(roomId);
-    }
-
     /**
      * The key of a chat's kept texts: "&lt;protocol&gt;:&lt;channel&gt;", plus "/&lt;receiver&gt;" when the bridge says
      * which of the network's logins the portal belongs to (one network's two accounts would otherwise share a DM's key);
