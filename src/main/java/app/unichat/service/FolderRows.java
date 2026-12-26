@@ -25,14 +25,22 @@ public final class FolderRows {
         private final Map<Network, List<SpaceTree.Node>> trees = new EnumMap<>(Network.class);
         private final Map<String, InboxRows.Rows> channels = new HashMap<>();
 
-        public Servers(List<Chat> all) { this.all = all; }
+        private final SpaceTree.Builder builder;
+
+        public Servers(List<Chat> all) { this(all, SpaceTree.FRESH); }
+
+        /** With the trees {@code builder} gives: a session's, built once per change of its chats. */
+        Servers(List<Chat> all, SpaceTree.Builder builder) {
+            this.all = all;
+            this.builder = builder;
+        }
 
         InboxRows.Rows channels(Chat server) {
             return channels.computeIfAbsent(server.id(), id -> InboxRows.channels(tree(server.network()), server));
         }
 
         private List<SpaceTree.Node> tree(Network network) {
-            return trees.computeIfAbsent(network, n -> SpaceTree.build(all, n, null, Map.of()));
+            return trees.computeIfAbsent(network, n -> builder.build(all, n, null, Map.of()));
         }
 
         int treesBuilt() { return trees.size(); }

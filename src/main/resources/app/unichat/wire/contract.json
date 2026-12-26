@@ -1,6 +1,6 @@
 {
   "$schema" : "https://json-schema.org/draft/2020-12/schema",
-  "version" : "8.0",
+  "version" : "8.1",
   "roles" : {
     "ai" : {
       "enabled" : [ {
@@ -1333,6 +1333,20 @@
         "result" : {
           "type" : "null",
           "x-job" : true
+        }
+      } ],
+      "serverOf" : [ {
+        "params" : [ {
+          "type" : "string",
+          "x-name" : "chatId"
+        } ],
+        "types" : [ "java.lang.String" ],
+        "result" : {
+          "anyOf" : [ {
+            "$ref" : "#/$defs/Chat"
+          }, {
+            "type" : "null"
+          } ]
         }
       } ],
       "setArchiveOpen" : [ {

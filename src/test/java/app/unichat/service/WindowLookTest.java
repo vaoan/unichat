@@ -83,6 +83,27 @@ class WindowLookTest {
         assertEquals(List.of("one SYSTEM"), heard);
     }
 
+    /** A preference the look doesn't show (the sync writing one, a cache's size) is no new look: the window isn't told. */
+    @Test
+    void aChangeThatLeavesTheLookAsItWasIsNotTold() {
+        WindowViews views = views();
+        List<Appearance.Look> heard = new CopyOnWriteArrayList<>();
+        views.look("w").onChanged(heard::add);
+        Core.preferences().setTheme(Preferences.Theme.DARK);
+        later.runDue(100);
+        assertEquals(1, heard.size(), "a new look is told");
+        Core.preferences().setMediaCacheMb(321);
+        Core.preferences().setNotificationPreview(false);
+        later.runDue(100);
+        Core.preferences().setTheme(Preferences.Theme.DARK);
+        later.runDue(100);
+        assertEquals(1, heard.size(), "nothing the look shows changed: " + heard);
+        Core.preferences().setCompactList(true);
+        later.runDue(100);
+        assertEquals(2, heard.size(), "and the next real change is told");
+        assertTrue(heard.getLast().compactList());
+    }
+
     /** Settings adopted from another computer (the cloud replaces them all at once) are a new look too. */
     @Test
     void aSettingFromAnotherComputerIsANewLook() {

@@ -93,7 +93,7 @@ final class ChatOpening {
         Place p = s.place();
         if (c.id().equals(p.chatId()) && c.isUnread()) views.service().markRead(c.id());
         if (outside) {
-            Chat server = SpaceTree.serverOf(c, views.service().chats());
+            Chat server = views.service().serverOf(c.id());
             if (server != null) s.openSpace(server.id());
         } else if (c.archived() && p.view() != View.ARCHIVED && p.view() != View.FOLDERS && !ChatFilter.of(p).searching()) {
             s.show(View.ARCHIVED);
@@ -193,7 +193,7 @@ final class ChatOpening {
         ChatService svc = views.service();
         Chat c = svc.chat(chatId);
         if (c == null) return "a chat not loaded yet (waiting for it)";
-        Chat server = SpaceTree.serverOf(c, svc.chats());
+        Chat server = svc.serverOf(c.id());
         String open = state(window).place().chatId();
         return c.network() + (c.space() ? " server" : server != null ? " channel of a server" : " chat")
                 + (c.archived() ? ", archived" : "") + (server != null && server.archived() ? ", its server archived" : "")

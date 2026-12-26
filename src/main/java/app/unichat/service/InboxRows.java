@@ -31,6 +31,11 @@ public final class InboxRows {
     private InboxRows() {}
 
     public static Rows build(List<Chat> all, ChatFilter f, Map<String, String> names) {
+        return build(all, f, names, SpaceTree.FRESH);
+    }
+
+    /** The same with the trees {@code trees} gives: a session's, built once per change of its chats. */
+    public static Rows build(List<Chat> all, ChatFilter f, Map<String, String> names, SpaceTree.Builder trees) {
         Set<Network> networks = new LinkedHashSet<>();
         Network only = f.network();
         if (only != null) networks.add(only);
@@ -42,7 +47,7 @@ public final class InboxRows {
         Set<String> inServer = new HashSet<>();
         List<Chat> top = new ArrayList<>();
         for (Network n : networks) {
-            for (SpaceTree.Node node : SpaceTree.build(all, n, f.accountId(), names)) {
+            for (SpaceTree.Node node : trees.build(all, n, f.accountId(), names)) {
                 Chat server = node.chat();
                 if (node.loose() || server == null) continue;
                 describe(node, unread, latest, activity);
@@ -67,9 +72,14 @@ public final class InboxRows {
 
     /** The channels of server {@code spaceId}, newest first, then the ones you could join (and sub-groups' channels). */
     public static Rows channels(List<Chat> all, String spaceId, @Nullable String accountId, Map<String, String> names) {
+        return channels(all, spaceId, accountId, names, SpaceTree.FRESH);
+    }
+
+    /** The same with the trees {@code trees} gives. */
+    static Rows channels(List<Chat> all, String spaceId, @Nullable String accountId, Map<String, String> names, SpaceTree.Builder trees) {
         Chat space = all.stream().filter(c -> c.id().equals(spaceId)).findFirst().orElse(null);
         if (space == null) return Rows.EMPTY;
-        return channels(SpaceTree.build(all, space.network(), accountId, names), space);
+        return channels(trees.build(all, space.network(), accountId, names), space);
     }
 
     /** The same over a tree of the server's network that's already built: a server's channels, for many servers. */

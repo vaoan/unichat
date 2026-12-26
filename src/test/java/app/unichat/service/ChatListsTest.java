@@ -221,6 +221,177 @@ class ChatListsTest {
         assertEquals(0, later.pending(), "nobody listening: nothing waits");
     }
 
+    /** A busy account's syncs (someone typing, a receipt) change nothing a list shows: the window isn't told to ask again. */
+    @Test
+    void aChangeThatLeavesTheListAndTheRailAsTheyWereIsNotTold() {
+        Chat a = chat("!a", Network.TELEGRAM, "Ana", NOW.minusSeconds(60));
+        svc.put(a, chat("!b", Network.WHATSAPP, "Beto", NOW.minusSeconds(600)));
+        AtomicInteger told = new AtomicInteger();
+        list.onChanged(told::incrementAndGet);
+        var _ = list.view();
+        var _ = list.rail();
+        for (int i = 0; i < 20; i++) {
+            svc.told();
+            later.runDue(ListChanges.GAP_MS);
+        }
+        assertEquals(0, told.get(), "twenty changes that change nothing shown: the window has it all");
+        a.setLastPreview("¿vienes?");
+        svc.told();
+        later.runDue(ListChanges.GAP_MS);
+        assertEquals(1, told.get(), "a row that reads otherwise is told");
+        svc.told();
+        later.runDue(ListChanges.GAP_MS);
+        assertEquals(2, told.get(), "and again until the window asks for it");
+        var _ = list.view();
+        svc.told();
+        later.runDue(ListChanges.GAP_MS);
+        assertEquals(2, told.get(), "asked: it has it");
+        a.setUnreadCount(4);
+        var _ = list.view(); // the list may read alike, the rail's badge not
+        svc.told();
+        later.runDue(ListChanges.GAP_MS);
+        assertEquals(3, told.get(), "a rail that reads otherwise is told too");
+    }
+
+    /** A move of the window is always told: the window draws its place (a sheet) from the list's tell, whatever the list reads. */
+    @Test
+    void aMoveTheListDoesNotShowIsToldStill() {
+        svc.put(chat("!a", Network.TELEGRAM, "Ana", NOW.minusSeconds(60)));
+        AtomicInteger told = new AtomicInteger();
+        list.onChanged(told::incrementAndGet);
+        var _ = list.view();
+        var _ = list.rail();
+        place.showSheet(new WindowState.Sheet(WindowState.Sheet.Kind.OLDER_CHATS, null, ""));
+        assertEquals(1, told.get(), "the sheet is the window's to draw: told though its list reads as it did");
+        place.closeSheet();
+        assertEquals(2, told.get());
+    }
+
+    /** A window told and not asking since (hidden in the tray) is told again at each change, nothing built to see. */
+    @Test
+    void aWindowToldThatHasNotAskedIsToldAgainWithoutLooking() {
+        Chat a = chat("!a", Network.TELEGRAM, "Ana", NOW.minusSeconds(60));
+        svc.put(a);
+        AtomicInteger told = new AtomicInteger();
+        list.onChanged(told::incrementAndGet);
+        var _ = list.view();
+        var _ = list.rail();
+        a.setLastPreview("¿vienes?");
+        svc.told();
+        later.runDue(ListChanges.GAP_MS);
+        assertEquals(1, told.get());
+        int looked = views.listChanges().looks();
+        for (int i = 0; i < 3; i++) {
+            svc.told();
+            later.runDue(ListChanges.GAP_MS);
+        }
+        assertEquals(4, told.get(), "told each change, as before");
+        assertEquals(looked, views.listChanges().looks(), "and nothing built to see whether it would draw otherwise");
+        var _ = list.view();
+        svc.told();
+        later.runDue(ListChanges.GAP_MS);
+        assertEquals(4, told.get(), "asked: looked at again, and alike");
+    }
+
+    /** A change while the list is being answered is told: what the window gets may be older than it. */
+    @Test
+    void aChangeWhileTheListIsAnsweredIsToldStill() {
+        Chat a = chat("!a", Network.TELEGRAM, "Ana", NOW.minusSeconds(60));
+        a.setLastPreview("hola");
+        AtomicInteger told = new AtomicInteger();
+        java.util.concurrent.atomic.AtomicBoolean armed = new java.util.concurrent.atomic.AtomicBoolean();
+        ListedService racing = new ListedService() {
+            @Override public @org.jspecify.annotations.Nullable BridgeAccess bridgeAccess() { // asked once the rows are built
+                if (armed.getAndSet(false)) {
+                    a.setLastPreview("hola"); // back to what the window was last answered…
+                    told(); // …told while the newer list is still on its way
+                    later.runDue(ListChanges.GAP_MS);
+                }
+                return super.bridgeAccess();
+            }
+        };
+        racing.put(a);
+        WindowViews v = WindowViews.start(racing, WindowStates.inMemory(), later, Clock.fixed(NOW, ZoneOffset.UTC));
+        ChatList l = v.list("w");
+        l.onChanged(told::incrementAndGet);
+        var _ = l.view();
+        var _ = l.rail();
+        a.setLastPreview("escribiendo…");
+        armed.set(true);
+        var _ = l.view(); // answers "escribiendo…", which is no longer so
+        assertEquals(1, told.get(), "the window holds a list older than the change: told");
+        racing.stop();
+    }
+
+    /** The core reading a list for a menu is no answer to the window: the change it holds is told still. */
+    @Test
+    void aMenuThatReadsTheListLeavesTheWindowToldOfTheChange() {
+        Chat general = chat("!general", Network.DISCORD, "#general", NOW.minusSeconds(30));
+        svc.put(general, server("!srv", Network.DISCORD, "Juegos", "!general"));
+        place.openSpace("!srv");
+        AtomicInteger told = new AtomicInteger();
+        list.onChanged(told::incrementAndGet);
+        var _ = list.view();
+        var _ = list.rail();
+        told.set(0);
+        general.setLastPreview("¿vienes?"); // the rail reads alike: only the list differs
+        var _ = list.menu("header"); // the server's actions, read by the core from its channels as they are now
+        svc.told();
+        later.runDue(ListChanges.GAP_MS);
+        assertEquals(1, told.get(), "the window still holds the list without the new preview");
+    }
+
+    /** A window that stops listening while a change is looked at hears nothing of it, and nothing is kept for it. */
+    @Test
+    void aWindowThatStopsListeningWhileAChangeIsLookedAtIsNotTold() {
+        Chat a = chat("!a", Network.TELEGRAM, "Ana", NOW.minusSeconds(60));
+        AtomicInteger told = new AtomicInteger();
+        java.util.concurrent.atomic.AtomicReference<@org.jspecify.annotations.Nullable ChatList> leaving = new java.util.concurrent.atomic.AtomicReference<>();
+        ListedService racing = new ListedService() {
+            @Override public List<Chat> chats() {
+                ChatList l = leaving.getAndSet(null);
+                if (l != null) l.onChanged(null); // the window goes while its list is built to compare
+                return super.chats();
+            }
+        };
+        racing.put(a);
+        WindowViews v = WindowViews.start(racing, WindowStates.inMemory(), later, Clock.fixed(NOW, ZoneOffset.UTC));
+        ChatList l = v.list("w");
+        l.onChanged(told::incrementAndGet);
+        var _ = l.view();
+        var _ = l.rail();
+        a.setLastPreview("¿vienes?");
+        leaving.set(l);
+        racing.told();
+        later.runDue(ListChanges.GAP_MS);
+        assertEquals(0, told.get(), "it left");
+        assertEquals(0, v.listChanges().kept(), "and nothing waits for it");
+        racing.stop();
+    }
+
+    /** A window that asks without listening isn't kept: nothing will be compared with what it was answered. */
+    @Test
+    void aWindowThatDoesNotListenKeepsNothingAnswered() {
+        svc.put(chat("!a", Network.TELEGRAM, "Ana", NOW.minusSeconds(60)));
+        var _ = views.list("solo").view();
+        var _ = views.list("solo").rail();
+        assertEquals(0, views.listChanges().kept());
+    }
+
+    @Test
+    void aListAskedAgainWithNothingChangedBuildsNoTree() {
+        svc.put(chat("!general", Network.DISCORD, "#general", NOW.minusSeconds(30)), server("!srv", Network.DISCORD, "Juegos", "!general"));
+        list.onChanged(() -> { });
+        var _ = list.view();
+        int built = views.trees().builds();
+        for (int i = 0; i < 5; i++) {
+            var _ = list.view();
+            svc.told();
+            later.runDue(ListChanges.GAP_MS);
+        }
+        assertEquals(built, views.trees().builds(), "the servers' tree is built once per change");
+    }
+
     @Test
     void aChoiceMovesThePlace() {
         svc.setAccounts(account("a1", Network.TELEGRAM, AccountStatus.CONNECTED), account("a2", Network.TELEGRAM, AccountStatus.CONNECTED));
