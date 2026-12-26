@@ -5167,6 +5167,7 @@
   },
   "constants" : {
     "chatList_FOLDER_PREFIX" : "folder:",
+    "chatList_GO_PREFIX" : "go:",
     "chatList_HEADER" : "header",
     "chatList_NETWORK_PREFIX" : "network:",
     "chatList_RAIL_INBOX" : "rail:inbox",
@@ -7052,9 +7053,12 @@
         },
         "picture" : {
           "$ref" : "#/$defs/ChatList.Picture"
+        },
+        "a11y" : {
+          "type" : "string"
         }
       },
-      "required" : [ "id", "name", "detail", "picture" ]
+      "required" : [ "id", "name", "detail", "picture", "a11y" ]
     },
     "NewChat.NewChatView" : {
       "x-java" : "app.unichat.api.NewChat$NewChatView",
@@ -8948,7 +8952,8 @@
         "color" : "text",
         "url" : null,
         "network" : null
-      }
+      },
+      "a11y" : "text"
     },
     "NewChat.NewChatView" : {
       "@type" : "app.unichat.api.NewChat$NewChatView",

@@ -353,4 +353,23 @@ class ChatOpeningTest {
         svc.put(a, b, none);
         assertEquals(List.of("mxc://s/b", "mxc://s/a"), list.recentPictures(), "newest first, only those with a picture");
     }
+
+    /** A folder id that names no folder opens nothing: a made-up one never reaches the window's place. */
+    @Test
+    void aFolderThatIsntThereOpensNothing() {
+        place.show(View.FOLDERS);
+        WindowState.Place before = place.place();
+        list.open("folder:made-up");
+        assertEquals(before, place.place());
+    }
+
+    /** A wait that ended as its chat arrived leaves no timer: its "slow" isn't kept waiting for 20 s for nothing. */
+    @Test
+    void aChatArrivedLeavesNoTimerBehind() {
+        list.openChat("!new");
+        svc.put(unread("!new", Network.TELEGRAM, "Nuevo"));
+        assertEquals("!new", place.place().chatId());
+        later.runDue(ListChanges.GAP_MS); // the list told of the chat
+        assertEquals(0, later.pending(), "nothing waits once the chat came");
+    }
 }

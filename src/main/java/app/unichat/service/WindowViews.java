@@ -8,6 +8,7 @@ import app.unichat.api.Core;
 import app.unichat.api.SignIns;
 import app.unichat.api.SettingsPages;
 import app.unichat.api.WindowRoles;
+import app.unichat.api.WindowState;
 import app.unichat.api.WindowState.Place;
 import app.unichat.api.WindowState.Sheet;
 import app.unichat.service.pages.Book;
@@ -36,6 +37,11 @@ import java.util.function.Supplier;
  */
 public final class WindowViews {
     private static final Map<ChatService, WeakReference<WindowViews>> BY_SERVICE = new WeakHashMap<>();
+    /**
+     * The services whose views were let go (their session ended) and not started again: asked again (a page's call on its
+     * way as the session signs out), they get views already stopped, which follow and start nothing, never live ones.
+     */
+    private static final Map<ChatService, WeakReference<WindowViews>> ENDED = new WeakHashMap<>();
 
     private final ChatService svc;
     private final WindowStates states;
@@ -57,6 +63,7 @@ public final class WindowViews {
     /** The look's changes, told apart from the settings' (each window has one listener of each). */
     private final SettingsChanges lookChanges;
     private volatile Book book = Book.standard();
+    private volatile boolean stopped;
     private final Map<String, Steps> steps = new ConcurrentHashMap<>();
     private volatile @Nullable Session session;
     /** The windows showing a page that draws the cloud as it goes; the cloud is heard only while there's one. */
@@ -68,12 +75,18 @@ public final class WindowViews {
     private final Map<String, String> settingsShown = new ConcurrentHashMap<>();
     /** What hears the shared places for these views, holding them weakly: the places outlive every session. */
     private final Heard heard;
-    /** Each window's new chat, kept while the window is there: it waits for the bridge's answers. */
-    private final Map<String, NewChats> newChats = new ConcurrentHashMap<>();
+    /**
+     * Each window's new chat, guarded by itself: as many as the places kept (a window id used once and never again, made
+     * up or a tab gone without its events ending, is let go: its contacts and timers ended), the one used longest ago going.
+     */
+    private final Map<String, NewChats> newChats;
+    /** New chats the bound let go, ended once the map's lock is let go (ending calls the service). */
+    private final java.util.Queue<NewChats> droppedNewChats = new java.util.concurrent.ConcurrentLinkedQueue<>();
 
     private WindowViews(ChatService svc, WindowStates states, Later later, Clock clock, Storage disk, Supplier<AppUpdates> updates,
                         Executor work) {
         this.svc = svc;
+        this.newChats = app.unichat.support.BoundedMap.byUse(WindowStates.PLACES_KEPT, droppedNewChats::add);
         this.states = states;
         this.later = later;
         this.clock = clock;
@@ -138,7 +151,20 @@ public final class WindowViews {
     public static synchronized WindowViews of(ChatService svc) {
         WeakReference<WindowViews> kept = BY_SERVICE.get(svc);
         WindowViews views = kept == null ? null : kept.get();
-        return views != null ? views : start(svc, WindowStates.shared(), Later.REAL, Clock.system(ZoneId.systemDefault()));
+        if (views != null) return views;
+        return ENDED.containsKey(svc) ? ended(svc) : start(svc, WindowStates.shared(), Later.REAL, Clock.system(ZoneId.systemDefault()));
+    }
+
+    /** Views for {@code svc}, whose session ended: stopped from the start, their places in memory, kept while used. */
+    private static WindowViews ended(ChatService svc) {
+        WeakReference<WindowViews> kept = ENDED.get(svc);
+        WindowViews views = kept == null ? null : kept.get();
+        if (views != null) return views;
+        WindowViews made = new WindowViews(svc, WindowStates.inMemory(), Later.REAL, Clock.system(ZoneId.systemDefault()), Storage.SHARED,
+                Core::updates, Runnable::run);
+        made.stopAll();
+        ENDED.put(svc, new WeakReference<>(made));
+        return made;
     }
 
     /**
@@ -148,7 +174,8 @@ public final class WindowViews {
     public static synchronized WindowViews ofItsOwn(ChatService svc) {
         WeakReference<WindowViews> kept = BY_SERVICE.get(svc);
         WindowViews views = kept == null ? null : kept.get();
-        return views != null ? views : start(svc, WindowStates.inMemory(), Later.REAL, Clock.system(ZoneId.systemDefault()));
+        if (views != null) return views;
+        return ENDED.containsKey(svc) ? ended(svc) : start(svc, WindowStates.inMemory(), Later.REAL, Clock.system(ZoneId.systemDefault()));
     }
 
     /** {@code svc}'s from now, its places in {@code states} and its timers on {@code later} (tests: before anything asks {@link #of}). */
@@ -170,6 +197,7 @@ public final class WindowViews {
     private static synchronized WindowViews start(ChatService svc, WindowStates states, Later later, Clock clock, Storage disk,
                                                   Supplier<AppUpdates> updates, Executor work) {
         forget(svc);
+        ENDED.remove(svc); // started again (a test's own): live views from now
         WindowViews views = new WindowViews(svc, states, later, clock, disk, updates, work);
         BY_SERVICE.put(svc, new WeakReference<>(views));
         svc.onSaveFailure(views::saveFailed); // the session holds these views (not only their toasts) while it lives
@@ -189,21 +217,36 @@ public final class WindowViews {
     public static synchronized void forget(ChatService svc) {
         WeakReference<WindowViews> kept = BY_SERVICE.remove(svc);
         WindowViews views = kept == null ? null : kept.get();
+        if (!ENDED.containsKey(svc)) ENDED.put(svc, new WeakReference<>(null));
         if (views == null) return;
         svc.onSaveFailure(null);
-        views.leaveAll();
         views.heard.unhear();
-        views.changes.stop();
-        views.listChanges.stop();
-        views.opening.stop();
-        views.settingsChanges.stop();
-        views.lookChanges.stop();
-        views.steps.values().forEach(Steps::clear);
-        views.useSession(null);
-        views.signIns.stop();
-        views.newChats.values().forEach(NewChats::end);
-        views.newChats.clear();
+        views.stopAll();
     }
+
+    /** Every part stopped for good: nothing is heard, followed or started from now, whoever asks. */
+    private void stopAll() {
+        stopped = true;
+        leaveAll();
+        changes.stop();
+        listChanges.stop();
+        opening.stop();
+        offers.stop();
+        settingsChanges.stop();
+        lookChanges.stop();
+        steps.values().forEach(Steps::clear);
+        useSession(null);
+        signIns.stop();
+        List<NewChats> all;
+        synchronized (newChats) {
+            all = List.copyOf(newChats.values());
+            newChats.clear();
+        }
+        all.forEach(NewChats::end);
+    }
+
+    /** Whether these views were stopped (their session ended). */
+    boolean stopped() { return stopped; }
 
     /**
      * The session these views' settings sign out of and whose cloud they draw, from now (null: none); while a window
@@ -231,7 +274,10 @@ public final class WindowViews {
     private void moved(String window, Place place) {
         placed(window);
         signIns.placed(window, place);
-        NewChats n = newChats.get(window);
+        NewChats n;
+        synchronized (newChats) {
+            n = newChats.get(window);
+        }
         if (n != null) n.placed(place);
     }
 
@@ -271,7 +317,10 @@ public final class WindowViews {
     private void gone(String window) {
         leftSettings(window);
         signIns.gone(window);
-        NewChats n = newChats.remove(window);
+        NewChats n;
+        synchronized (newChats) {
+            n = newChats.remove(window);
+        }
         if (n != null) n.end();
     }
 
@@ -310,15 +359,31 @@ public final class WindowViews {
         return s == null ? null : s.cloud();
     }
 
+    /** {@code window}'s place in the core. */
+    public WindowState place(String window) { return states.of(window); }
+
     /** {@code window}'s roles: its place, its bars, its chat list, its settings, its look, its sign-in, its new chat and its older chats. */
     public WindowRoles roles(String window) {
-        return new WindowRoles(states.of(window), bars(window), list(window), settings(window), look(window),
+        return new WindowRoles(place(window), bars(window), list(window), settings(window), look(window),
                 signIns(window), newChat(window), older(window));
     }
 
     /** {@code window}'s new chat: one per window while it's there, started afresh each time its sheet opens. */
     public app.unichat.api.NewChat newChat(String window) {
-        return newChats.computeIfAbsent(window, w -> new NewChats(this, w));
+        if (stopped) return new NewChats(this, window); // kept nowhere, and it never starts: its session ended
+        NewChats n;
+        synchronized (newChats) {
+            n = newChats.computeIfAbsent(window, w -> new NewChats(this, w));
+        }
+        for (NewChats gone = droppedNewChats.poll(); gone != null; gone = droppedNewChats.poll()) gone.end();
+        return n;
+    }
+
+    /** How many windows' new chats are kept now (tests). */
+    int newChatsKept() {
+        synchronized (newChats) {
+            return newChats.size();
+        }
     }
 
     /** {@code window}'s "Load older chats": the sheet its place shows, and Load. */

@@ -56,7 +56,8 @@ class CloakJobTest {
         CloakJob job = new CloakJob(fake(going, stopped, null));
         var first = job.start(dir.resolve("a.png"), dir.resolve("a-out.png"), ProtectionLevel.STRONG);
         going.await();
-        assertNull(job.start(dir.resolve("b.png"), dir.resolve("b-out.png"), ProtectionLevel.LIGHT).getNow(dir), "busy: nothing, at once");
+        assertTrue(job.start(dir.resolve("b.png"), dir.resolve("b-out.png"), ProtectionLevel.LIGHT).isCompletedExceptionally(),
+                "busy: refused, at once");
         job.cancel();
         assertEquals(Protection.Phase.CANCELLED, job.status().phase());
         stopped.await(); // the run itself was stopped, not just the status changed

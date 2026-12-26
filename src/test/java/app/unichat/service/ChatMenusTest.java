@@ -328,4 +328,11 @@ class ChatMenusTest {
         svc.createFolder("a_b");
         assertTrue(labels(item(list.menu("!g"), "folders").items()).contains("a_b"), "kept as written");
     }
+
+    /** A long name is cut between whole characters: an emoji where the cut falls never loses half of itself. */
+    @Test
+    void aLongNameIsCutNeverThroughAnEmoji() {
+        String name = "a".repeat(ChatMenus.NAME_MAX - 1) + "\uD83D\uDE00 and more";
+        assertEquals("a".repeat(ChatMenus.NAME_MAX - 1) + "…", ChatMenus.shortName(name), "the emoji goes whole");
+    }
 }

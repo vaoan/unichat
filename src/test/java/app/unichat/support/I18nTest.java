@@ -33,6 +33,22 @@ class I18nTest {
         }
     }
 
+    /** A key written twice in a file keeps only the last: one of them is a text nobody reads, or a change undone unseen. */
+    @Test
+    void noFileSaysAKeyTwice() throws java.io.IOException {
+        for (String name : new String[] {"messages.properties", "messages_es.properties"}) {
+            java.nio.file.Path file = java.nio.file.Path.of("src/main/resources/app/unichat/i18n", name);
+            Set<String> seen = new java.util.HashSet<>();
+            Set<String> twice = new TreeSet<>();
+            for (String line : java.nio.file.Files.readAllLines(file, java.nio.charset.StandardCharsets.UTF_8)) {
+                int eq = line.indexOf('=');
+                if (line.isBlank() || line.startsWith("#") || eq < 0) continue;
+                if (!seen.add(line.substring(0, eq).strip())) twice.add(line.substring(0, eq).strip());
+            }
+            assertTrue(twice.isEmpty(), name + " says these twice: " + twice);
+        }
+    }
+
     private static Set<String> placeholders(String s) {
         Set<String> found = new TreeSet<>();
         Matcher m = Pattern.compile("\\{\\d+}").matcher(s);

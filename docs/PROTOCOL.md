@@ -101,9 +101,16 @@ folder open (its back button's words), the rows (a chat, a server standing for i
 (`offer:<id>`), a channel not joined, a folder (`folder:<id>`); each with its title, picture (initials, colour, photo
 address, network), account tag, time, last line or who's typing, marks, badge and what a screen reader says), the empty
 text and whether "Recover from cloud" is offered. A window only says what the person chose: `chatList_choose` with a
-choice's id (`view:<View>`, `account:<id>` or `account:` for all, `newChat`, `recover`, `back`), which moves the place
-by the core's rules (`newChat` and `recover` put their sheet in it: new chat on the network shown, the settings'
-recover page), and `chatList_open` for a server to add, which the core adds and says in toasts. `chatList_onChanged`
+choice's id (`view:<View>`, `go:<View>` as ⌘1–4 and the command bar go, the search cleared, `account:<id>` or
+`account:` for all, `newChat`, `recover`, `back`), which moves the place by the core's rules (`newChat` and `recover`
+put their sheet in it: new chat on the network shown, the settings' recover page); a choice the list doesn't offer
+now (an account it doesn't show, recovering or going back where they aren't offered, a network not on the rail)
+changes nothing. `chatList_open(rowId)` opens any row: a chat (an archived one in the archive), a server's channels,
+a folder (one that is there), a server to add (added, said in toasts), a channel to join (joined, opened once the
+bridge has it within 30 s). `chatList_openChat(chatId)` opens a chat from outside the list (a notice, a new chat's
+room): a channel inside its server, one not here yet once it arrives within 20 s, else the window is told it's slow,
+and it never opens later. `chatList_recentPictures` gives the pictures of the newest chats (at most 150), for a window
+to have ready before they're shown. `chatList_onChanged`
 says when to ask again: at most every 250 ms for the chats, accounts and connection, and at once when the window's
 place moved. A row's photo is the core's file through `chat_media` (a handle; a browser loads it from
 `/file/<handle>?window=…&token=…`).

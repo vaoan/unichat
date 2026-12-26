@@ -1,7 +1,6 @@
 package app.unichat.ui;
 
 import app.unichat.api.Core;
-import app.unichat.service.ChatFilter;
 import app.unichat.ui.chats.ChatListPane;
 import app.unichat.ui.chats.Rail;
 import app.unichat.ui.chats.SidePanel;
@@ -179,10 +178,10 @@ final class WindowShortcuts implements EventHandler<KeyEvent> {
             zoom(0);
         } else if (mod && e.getCode().isDigitKey()) {
             switch (e.getCode()) {
-                case DIGIT1 -> view.setView(ChatFilter.View.INBOX, false);
-                case DIGIT2 -> view.setView(ChatFilter.View.INBOX, true);
-                case DIGIT3 -> view.setView(ChatFilter.View.FAVORITES, false);
-                case DIGIT4 -> view.setView(ChatFilter.View.LOW_PRIORITY, false);
+                case DIGIT1 -> view.setView(app.unichat.api.WindowState.View.INBOX);
+                case DIGIT2 -> view.setView(app.unichat.api.WindowState.View.UNREAD);
+                case DIGIT3 -> view.setView(app.unichat.api.WindowState.View.FAVORITES);
+                case DIGIT4 -> view.setView(app.unichat.api.WindowState.View.LOW_PRIORITY);
                 default -> { return false; }
             }
         } else {

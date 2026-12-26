@@ -10,6 +10,7 @@ import app.unichat.model.Contact;
 import app.unichat.model.Network;
 import app.unichat.support.I18n;
 import app.unichat.support.ManualLater;
+import org.jspecify.annotations.Nullable;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -24,6 +25,7 @@ import java.util.concurrent.atomic.AtomicInteger;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertNotSame;
 import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
@@ -38,7 +40,14 @@ class NewChatsTest {
     private final ContactsService svc = new ContactsService();
     private final WindowStates states = WindowStates.inMemory();
     private final ManualLater later = new ManualLater();
-    private final WindowViews views = WindowViews.start(svc, states, later, Clock.fixed(Instant.parse("2030-03-04T12:30:00Z"), ZoneOffset.UTC));
+    /** Run once as the room's wait asks for its timer, inside the code's step that asks it (a race staged there). */
+    private final java.util.concurrent.atomic.AtomicReference<@Nullable Runnable> beforeTimer = new java.util.concurrent.atomic.AtomicReference<>();
+    private final app.unichat.support.Later hooked = (ms, r) -> {
+        Runnable h = ms == NewChats.ROOM_WAIT_MS ? beforeTimer.getAndSet(null) : null;
+        if (h != null) h.run();
+        return later.after(ms, r);
+    };
+    private final WindowViews views = WindowViews.start(svc, states, hooked, Clock.fixed(Instant.parse("2030-03-04T12:30:00Z"), ZoneOffset.UTC));
     private final WindowState place = states.of("w");
     private final NewChat newChat = views.newChat("w");
     private final List<String> toasts = new CopyOnWriteArrayList<>();
@@ -289,5 +298,99 @@ class NewChatsTest {
         newChat.search("ana");
         newChat.pick(NewChat.TYPED);
         assertEquals(List.of(), svc.calls(), "nothing is asked");
+    }
+
+    /**
+     * A window id that asks for its new chat and never comes back (made up, or a tab gone without its events ending) is
+     * let go once as many windows came after as the core keeps places for: its contacts and timers with it.
+     */
+    @Test
+    void aWindowNeverSeenAgainLetsItsNewChatGo() {
+        whatsApp();
+        assertEquals(3, ((NewChats) newChat).contactsKept());
+        for (int i = 0; i < WindowStates.PLACES_KEPT; i++) {
+            var _ = views.newChat("other-" + i);
+        }
+        assertTrue(views.newChatsKept() <= WindowStates.PLACES_KEPT, "no more than the places kept");
+        assertEquals(0, ((NewChats) newChat).contactsKept(), "the one used longest ago ended, its contacts let go");
+        assertNotSame(newChat, views.newChat("w"), "and back, it starts afresh");
+    }
+
+    /** What the sheet's leaving lets go: the contacts loaded, which a window that never comes back would keep. */
+    @Test
+    void leavingTheSheetLetsItsContactsGo() {
+        whatsApp();
+        place.closeSheet();
+        assertEquals(0, ((NewChats) newChat).contactsKept());
+    }
+
+    /**
+     * A pick resolves the text its row was made for, never what was typed since: a search on another thread sets the
+     * text first and draws its rows after, and a pick between the two read the new text (staged: the rows of one text,
+     * the text already the next).
+     */
+    @Test
+    void aPickResolvesWhatItsRowOfferedNotWhatIsTypedSince() throws Exception {
+        svc.setAccounts(account("tg", Network.TELEGRAM, "Telegram", AccountStatus.CONNECTED));
+        svc.resolves("+34600112233", new Contact("c34", "+34 600 11 22 33", List.of(), null, null));
+        svc.resolves("+3460011223", new Contact("other", "+34 600 11 22 3", List.of(), null, null));
+        open();
+        newChat.search("+34 600 11 22 33");
+        java.lang.reflect.Field query = NewChats.class.getDeclaredField("query");
+        query.setAccessible(true);
+        synchronized (newChat) {
+            query.set(newChat, "+34 600 11 22 3"); // the next keystroke's text, its rows not drawn yet
+        }
+        newChat.pick(NewChat.TYPED);
+        assertTrue(svc.calls().contains("resolve +34600112233"), "the number the row offered: " + svc.calls());
+        assertFalse(svc.calls().contains("resolve +3460011223"), svc.calls().toString());
+    }
+
+    /**
+     * The sheet left as the room's wait begins (after the wait is set, before its listener is on the service): the end
+     * found nothing to take away, so the listener stayed on the service for the session.
+     */
+    @Test
+    void aSheetLeftAsTheWaitBeginsLeavesNoListener() {
+        svc.setAccounts(account("tg", Network.TELEGRAM, "Telegram", AccountStatus.CONNECTED));
+        svc.resolves("+34600112233", new Contact("c34", "+34 600 11 22 33", List.of(), null, null));
+        open();
+        newChat.search("+34 600 11 22 33");
+        int before = svc.listeners();
+        svc.beforeNextListener(place::closeSheet);
+        newChat.pick(NewChat.TYPED);
+        assertEquals(Sheet.NONE, place.place().sheet());
+        assertEquals(before, svc.listeners(), "the wait's listener went with the sheet");
+    }
+
+    /** A second pick between the room given and its wait set (a double Enter) opens nothing more. */
+    @Test
+    void aSecondPickWhileTheRoomIsGivenOpensNoSecondChat() {
+        svc.setAccounts(account("tg", Network.TELEGRAM, "Telegram", AccountStatus.CONNECTED));
+        svc.resolves("+34600112233", new Contact("c34", "+34 600 11 22 33", List.of(), null, null));
+        open();
+        newChat.search("+34 600 11 22 33");
+        beforeTimer.set(() -> newChat.pick(NewChat.TYPED)); // the room wait's timer: asked as the wait is set
+        newChat.pick(NewChat.TYPED);
+        assertEquals(1, svc.calls().stream().filter(c -> c.startsWith("openDm")).count(), svc.calls().toString());
+    }
+
+    /** The contacts that can't be asked are said as a failure, not as a network that can't search. */
+    @Test
+    void contactsThatCantBeLoadedSaySo() {
+        svc.setAccounts(account("wa", Network.WHATSAPP, "Personal", AccountStatus.CONNECTED));
+        svc.contactsFail();
+        open();
+        assertEquals(I18n.t("newChat.loadFailed"), newChat.view().status());
+        assertEquals(List.of(), newChat.view().rows());
+    }
+
+    /** What a screen reader says for a row is the core's: the name, then what tells it apart. */
+    @Test
+    void eachRowSaysWhatAScreenReaderReads() {
+        whatsApp();
+        NewChat.ContactRow ana = newChat.view().rows().stream().filter(r -> r.name().equals("Ana Restrepo")).findFirst().orElseThrow();
+        assertEquals("Ana Restrepo, " + ana.detail(), ana.a11y());
+        assertFalse(ana.detail().isEmpty(), "Ana has a number to tell her apart");
     }
 }

@@ -28,6 +28,31 @@ public class ContactsService extends ListedService {
     private final Map<String, Contact> found = new ConcurrentHashMap<>();
     private volatile CompletableFuture<Void> lookups = CompletableFuture.completedFuture(null);
 
+    private final java.util.Set<Listener> listeners = ConcurrentHashMap.newKeySet();
+    private final java.util.concurrent.atomic.AtomicReference<@Nullable Runnable> beforeAdding = new java.util.concurrent.atomic.AtomicReference<>();
+    private volatile boolean contactsFail;
+
+    /** How many listeners are on it now. */
+    public int listeners() { return listeners.size(); }
+
+    /** The next listener added runs {@code r} first, as it's being added (a race staged where the code adds it). */
+    public void beforeNextListener(Runnable r) { beforeAdding.set(r); }
+
+    /** Asking for the contacts fails from now. */
+    public void contactsFail() { contactsFail = true; }
+
+    @Override public void addListener(Listener l) {
+        Runnable r = beforeAdding.getAndSet(null);
+        if (r != null) r.run();
+        listeners.add(l);
+        super.addListener(l);
+    }
+
+    @Override public void removeListener(Listener l) {
+        listeners.remove(l);
+        super.removeListener(l);
+    }
+
     /** What new chat asked so far, in order. */
     public List<String> calls() { return List.copyOf(calls); }
 
@@ -52,6 +77,7 @@ public class ContactsService extends ListedService {
 
     @Override public CompletableFuture<List<Contact>> contacts(Account account) {
         calls.add("contacts " + account.id());
+        if (contactsFail) return CompletableFuture.failedFuture(new java.io.IOException("the bridge didn't answer"));
         return CompletableFuture.completedFuture(contacts.getOrDefault(account.network(), List.of()));
     }
 

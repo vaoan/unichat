@@ -30,6 +30,8 @@ final class ListChanges {
     /** The coalesced tell on its way, if any. */
     private @Nullable Runnable waiting;
 
+    private boolean stopped;
+
     private final ChatService.Listener onSession = new ChatService.Listener() {
         @Override public void chatsChanged() { soon(); }
 
@@ -52,6 +54,7 @@ final class ListChanges {
 
     /** {@code window} hears each change with {@code l} from now, or nothing more with null. */
     synchronized void listen(String window, @Nullable Runnable l) {
+        if (stopped) return; // a stopped thing refuses what comes after: its session ended
         boolean was = l == null ? listening.remove(window) != null : listening.put(window, l) != null;
         if (was != (l != null)) for (WindowFollower f : followers) f.listening(window, l != null);
         if (listening.isEmpty()) unfollow();
@@ -62,8 +65,9 @@ final class ListChanges {
         }
     }
 
-    /** No window hears anything more. */
+    /** No window hears anything more, nor will. */
     synchronized void stop() {
+        stopped = true;
         listening.clear();
         unfollow();
         followers.forEach(WindowFollower::stop);

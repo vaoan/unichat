@@ -36,8 +36,8 @@ final class NewChats implements NewChat {
     private static final String CONTACT = "contact:";
     private static final ChatService.ContactSupport NOTHING = new ChatService.ContactSupport(false, false);
 
-    /** A row as drawn, and the contact it is (null: what was typed). */
-    private record Found(ContactRow row, @Nullable Contact contact) {}
+    /** A row and what picking it opens: a contact, or the text a typed row was made for (null for a contact's). */
+    private record Found(ContactRow row, @Nullable Contact contact, @Nullable String typed) {}
 
     /** The room awaited: what hears it arrive, and what ends the wait. */
     private record Waiting(String roomId, ChatService.Listener heard, Runnable cancel) {
@@ -88,7 +88,7 @@ final class NewChats implements NewChat {
 
     /** The sheet is the window's (a place kept from before, a window come back) though no move said so: it starts. */
     private void startIfShown(Place place) {
-        if (place.sheet().kind() != Sheet.Kind.NEW_CHAT) return;
+        if (place.sheet().kind() != Sheet.Kind.NEW_CHAT || views.stopped()) return; // a session ended starts nothing
         List<Account> every = svc().accounts(); // read before the lock: nothing of the service's is called holding it
         Account load;
         synchronized (this) {
@@ -128,11 +128,16 @@ final class NewChats implements NewChat {
             waiting = null;
             p = pause;
             pause = null;
+            all = List.of(); // what was loaded goes with the sheet: it's loaded again when it opens
+            rows = List.of();
             opening = false;
         }
         if (w != null) w.end(svc());
         if (p != null) p.run();
     }
+
+    /** How many contacts are kept now (tests). */
+    synchronized int contactsKept() { return all.size(); }
 
     private void ensureStarted() { startIfShown(views.states().of(window).place()); }
 
@@ -221,7 +226,23 @@ final class NewChats implements NewChat {
         var _ = svc().contactSupport(a).thenCompose(s -> {
             found.set(s);
             return s.list() ? svc().contacts(a) : CompletableFuture.completedFuture(List.<Contact>of());
-        }).whenComplete((contacts, err) -> loaded(gen, found.get(), err == null ? contacts : List.of()));
+        }).whenComplete((contacts, err) -> {
+            if (err == null) loaded(gen, found.get(), contacts);
+            else loadFailed(gen);
+        });
+    }
+
+    /** What the account's bridge can do, or its contacts, couldn't be asked: the sheet says so, searching nothing. */
+    private void loadFailed(int gen) {
+        synchronized (this) {
+            if (gen != loads || !open) return;
+            loading = false;
+            support = NOTHING;
+            all = List.of();
+            rows = List.of();
+            status = I18n.t("newChat.loadFailed");
+        }
+        tell();
     }
 
     private void loaded(int gen, ChatService.ContactSupport s, List<Contact> contacts) {
@@ -241,28 +262,25 @@ final class NewChats implements NewChat {
         synchronized (this) {
             if (!open) return;
             query = text;
+            query(); // in the same turn of the lock: the rows are always the text's
         }
-        query();
         tell();
     }
 
     /** The rows for what's typed: the contacts loaded that match at once, the bridge asked after the pause. */
-    private void query() {
-        Runnable before;
-        synchronized (this) {
-            before = pause;
-            pause = null;
-            int gen = ++searches;
-            searching = false;
-            rows = List.of();
-            Account acc = account;
-            Network n = network;
-            if (acc == null || n == null) status = I18n.t("newChat.connectFirst");
-            else if (loading) status = I18n.t("common.loading");
-            else if (!support.list() && !support.search()) status = unavailable(n);
-            else find(gen, acc, n);
-        }
-        if (before != null) before.run();
+    private synchronized void query() {
+        Runnable before = pause;
+        pause = null;
+        int gen = ++searches;
+        searching = false;
+        rows = List.of();
+        Account acc = account;
+        Network n = network;
+        if (acc == null || n == null) status = I18n.t("newChat.connectFirst");
+        else if (loading) status = I18n.t("common.loading");
+        else if (!support.list() && !support.search()) status = unavailable(n);
+        else find(gen, acc, n);
+        if (before != null) before.run(); // a timer's cancel: the core's Later, never the service
     }
 
     /** Holding the lock: what's typed found among the contacts, and the bridge's search waiting for the pause. */
@@ -294,12 +312,17 @@ final class NewChats implements NewChat {
 
     private static Found typed(String q) {
         String name = I18n.t("newChat.writeTo", q);
-        return new Found(new ContactRow(TYPED, name, "", new ChatList.Picture(Formats.initials(name), Formats.color(q), null, null)), null);
+        return new Found(row(TYPED, name, "", new ChatList.Picture(Formats.initials(name), Formats.color(q), null, null)), null, q);
     }
 
     private static Found found(Contact c) {
-        return new Found(new ContactRow(CONTACT + c.id(), c.name(), ContactMatching.detail(c),
-                new ChatList.Picture(Formats.initials(c.name()), Formats.color(c.id()), null, null)), c);
+        return new Found(row(CONTACT + c.id(), c.name(), ContactMatching.detail(c),
+                new ChatList.Picture(Formats.initials(c.name()), Formats.color(c.id()), null, null)), c, null);
+    }
+
+    /** A row, what a screen reader says for it worded here: the name, then what tells it apart. */
+    private static ContactRow row(String id, String name, String detail, ChatList.Picture picture) {
+        return new ContactRow(id, name, detail, picture, detail.isEmpty() ? name : name + ", " + detail);
     }
 
     /** The pause ended with {@code q} still the text: the bridge is asked. */
@@ -346,7 +369,8 @@ final class NewChats implements NewChat {
             if (!open || opening || waiting != null || acc == null || row == null) return; // one at a time
             opening = true;
             status = I18n.t("newChat.opening");
-            typed = query.strip();
+            String offered = row.typed();
+            typed = offered != null ? offered : query.strip(); // what the row was made for, never what was typed since
             sheet = sheets;
         }
         tell();
@@ -362,8 +386,8 @@ final class NewChats implements NewChat {
     private void opened(int sheet, Network n, String typed, @Nullable String roomId, @Nullable Throwable err) {
         synchronized (this) {
             if (sheet != sheets) return; // the sheet was left meanwhile: nothing opens
-            opening = false;
             if (err != null || roomId == null) {
+                opening = false; // a room on its way keeps it until the wait is there (await), or a second pick opens another
                 status = err != null && Errors.unwrap(err) instanceof IllegalArgumentException ? I18n.t("newChat.notFound", typed, n.displayName())
                         : I18n.t("newChat.openFailed");
             }
@@ -384,8 +408,17 @@ final class NewChats implements NewChat {
             Runnable cancel = views.later().after(ROOM_WAIT_MS, () -> timedOut(mine[0]));
             mine[0] = new Waiting(roomId, heard, cancel);
             waiting = mine[0];
+            opening = false; // only now: the wait is there, which a second pick finds
         }
         svc().addListener(heard);
+        boolean ended;
+        synchronized (this) {
+            ended = waiting != mine[0]; // the sheet left while the listener was added: its end removed nothing
+        }
+        if (ended) {
+            svc().removeListener(heard);
+            return;
+        }
         tell();
         arrived(mine[0]); // here already, or come while the listener was added
     }

@@ -57,7 +57,7 @@ class ExploreBarUiTest {
         Saving.Exploring e = new Saving.Exploring(true, nov3, false, 8, 2, 120, new Saving.Now(Saving.Doing.DOWNLOADING, nov3, "IMG_3944.MOV", 0.45));
         Chat family = new Chat("!family:demo");
         family.setTitle("Familia");
-        FxWait.onFx(() -> bar.show(TaskLines.exploring(List.of("!family:demo"), "!family:demo", family, e)));
+        FxWait.onFx(() -> bar.show(TaskLines.exploring(List.of("!family:demo"), "!family:demo", family, e, java.time.ZoneId.systemDefault())));
         assertTrue(FxWait.fx(bar::isVisible));
         String text = FxWait.fx(() -> texts(bar).toString());
         assertTrue(text.contains("IMG_3944.MOV") && text.contains("45 %") && text.contains("120 mensajes revisados"), text);

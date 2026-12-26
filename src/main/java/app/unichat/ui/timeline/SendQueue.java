@@ -322,7 +322,7 @@ public final class SendQueue implements app.unichat.service.SignOutWaits.Work {
 
     private static String preview(String text) {
         String one = text.replace('\n', ' ');
-        return one.length() > ANSWER_PREVIEW ? one.substring(0, ANSWER_PREVIEW) + "…" : one;
+        return app.unichat.support.Lines.cut(one, ANSWER_PREVIEW);
     }
 
     private synchronized @Nullable Text find(Pending p) {

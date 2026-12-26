@@ -133,7 +133,7 @@ class KeptPlaceUiTest {
         viewsOver(afterRestart);
         Window two = open(afterRestart.of("java"));
         try {
-            assertEquals(ChatFilter.View.FAVORITES, FxWait.fx(() -> two.view.list().filter().view()));
+            assertEquals(ChatFilter.View.FAVORITES, FxWait.fx(() -> ChatFilter.of(two.view.list().placeProperty().get()).view()));
             assertEquals(CHAT, FxWait.fx(two.view::currentChatId));
             assertEquals("hola", FxWait.fx(() -> two.input().getText()));
             assertEquals(top, FxWait.fx(() -> topDrawn(two)), "the message read last is at the top");
@@ -192,7 +192,7 @@ class KeptPlaceUiTest {
     void theSearchAndTheUnreadListAreKept() throws Exception {
         WindowState state = states.of("java");
         Window one = open(state);
-        FxWait.onFx(() -> one.view.setView(ChatFilter.View.INBOX, true));
+        FxWait.onFx(() -> one.view.setView(app.unichat.api.WindowState.View.UNREAD));
         FxWait.settled();
         assertEquals(WindowState.View.UNREAD, state.place().view());
         FxWait.onFx(() -> one.view.list().focusSearch());
@@ -201,7 +201,7 @@ class KeptPlaceUiTest {
         assertEquals("and", state.place().search());
         close(one);
         Window two = open(state);
-        ChatFilter f = FxWait.fx(() -> two.view.list().filter());
+        ChatFilter f = FxWait.fx(() -> ChatFilter.of(two.view.list().placeProperty().get()));
         assertEquals(ChatFilter.View.INBOX, f.view());
         assertTrue(f.unreadOnly(), "the unread list");
         assertEquals("and", f.query());
@@ -241,7 +241,7 @@ class KeptPlaceUiTest {
         assertEquals(SERVER, state.place().spaceId());
         close(one);
         Window two = open(state);
-        assertEquals(app.unichat.model.Network.DISCORD, FxWait.fx(() -> two.view.list().filter().network()));
+        assertEquals(app.unichat.model.Network.DISCORD, FxWait.fx(() -> ChatFilter.of(two.view.list().placeProperty().get()).network()));
         assertTrue(FxWait.fx(() -> two.view.list().spaceOpen()), "the server open again");
         FxWait.onFx(() -> two.view.list().showNetwork(null, null));
         FxWait.settled();

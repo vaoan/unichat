@@ -193,7 +193,7 @@ public final class NewChatPane extends VBox {
             detail.setText(r.detail());
             Nodes.show(detail, !r.detail().isEmpty());
             setGraphic(box);
-            setAccessibleText(r.detail().isEmpty() ? r.name() : r.name() + ", " + r.detail());
+            setAccessibleText(r.a11y()); // the core's words
         }
     }
 }

@@ -23,8 +23,11 @@ public interface NewChat {
     record NewChatView(List<ChatList.Choice> networks, List<ChatList.Choice> accounts, boolean searchable, String searchA11y,
                        List<ContactRow> rows, @Nullable String status, boolean busy) {}
 
-    /** A contact found, or {@link #TYPED}: its id for {@link #pick}, its name, what tells it apart (a number) and its picture. */
-    record ContactRow(String id, String name, String detail, ChatList.Picture picture) {}
+    /**
+     * A contact found, or {@link #TYPED}: its id for {@link #pick}, its name, what tells it apart (a number), its picture
+     * and what a screen reader says for it.
+     */
+    record ContactRow(String id, String name, String detail, ChatList.Picture picture, String a11y) {}
 
     /** The sheet as it is now. */
     NewChatView view();

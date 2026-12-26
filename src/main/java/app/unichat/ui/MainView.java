@@ -3,7 +3,6 @@ package app.unichat.ui;
 import app.unichat.api.Core;
 import app.unichat.api.CloudSync;
 
-import app.unichat.service.ChatFilter;
 import app.unichat.ui.chats.ChatListPane;
 import app.unichat.ui.chats.ChatOptions;
 import app.unichat.ui.chats.CommandBar;
@@ -90,9 +89,11 @@ public final class MainView extends StackPane {
     /**
      * The chat this window last asked the core to open, and what to do once it's shown (where a notice's message is,
      * where it was read): drawn again at its newest even if it's the one open, as the core's place may never have shown
-     * the chats between (a quick switch away and back).
+     * the chats between (a quick switch away and back). It ends once the place shows another chat than this and the one
+     * open when it was asked (the core moved on: its wait ended or something newer opened), never run later by surprise.
      */
     private @Nullable String asked;
+    private @Nullable String askedFrom;
     private @Nullable Runnable whenShown;
     private boolean infoVisible;
     private final SidePanel panel;
@@ -361,6 +362,7 @@ public final class MainView extends StackPane {
         Chat c = id == null ? null : svc.chat(id);
         if (id != null && c == null) return;
         boolean wanted = id != null && id.equals(asked);
+        if (!wanted && id != null && !id.equals(askedFrom)) expect(null, null); // the core moved on: what was asked ends
         if (wanted || !java.util.Objects.equals(id, currentChatId())) {
             if (c != null) hideOverlay();
             listPane.setSelected(id);
@@ -376,7 +378,8 @@ public final class MainView extends StackPane {
     }
 
     /** Chat {@code chatId} asked of the core: once its place shows it, it's drawn here, then {@code then} (none: nothing). */
-    void expect(String chatId, @Nullable Runnable then) {
+    void expect(@Nullable String chatId, @Nullable Runnable then) {
+        askedFrom = currentChatId();
         asked = chatId;
         whenShown = then;
     }
@@ -628,11 +631,11 @@ public final class MainView extends StackPane {
 
     public void showCommandBar() {
         List<CommandBar.Command> commands = new java.util.ArrayList<>(List.of(
-                new CommandBar.Command(I18n.t("main.cmd.inbox"), "", () -> setView(ChatFilter.View.INBOX, false)),
-                new CommandBar.Command(I18n.t("main.cmd.unread"), Shortcuts.key("2"), () -> setView(ChatFilter.View.INBOX, true)),
-                new CommandBar.Command(I18n.t("main.cmd.favorites"), Shortcuts.key("3"), () -> setView(ChatFilter.View.FAVORITES, false)),
-                new CommandBar.Command(I18n.t("main.cmd.lowPriority"), Shortcuts.key("4"), () -> setView(ChatFilter.View.LOW_PRIORITY, false)),
-                new CommandBar.Command(I18n.t("main.cmd.archived"), "", () -> setView(ChatFilter.View.ARCHIVE, false)),
+                new CommandBar.Command(I18n.t("main.cmd.inbox"), "", () -> setView(app.unichat.api.WindowState.View.INBOX)),
+                new CommandBar.Command(I18n.t("main.cmd.unread"), Shortcuts.key("2"), () -> setView(app.unichat.api.WindowState.View.UNREAD)),
+                new CommandBar.Command(I18n.t("main.cmd.favorites"), Shortcuts.key("3"), () -> setView(app.unichat.api.WindowState.View.FAVORITES)),
+                new CommandBar.Command(I18n.t("main.cmd.lowPriority"), Shortcuts.key("4"), () -> setView(app.unichat.api.WindowState.View.LOW_PRIORITY)),
+                new CommandBar.Command(I18n.t("main.cmd.archived"), "", () -> setView(app.unichat.api.WindowState.View.ARCHIVED)),
                 new CommandBar.Command(I18n.t("main.cmd.folders"), "", listPane::showFolders),
                 new CommandBar.Command(I18n.t("main.cmd.newChat"), Shortcuts.key("N"), this::showNewChat),
                 new CommandBar.Command(I18n.t("main.cmd.accounts"), "", this::showAccounts),
@@ -646,11 +649,9 @@ public final class MainView extends StackPane {
         Platform.runLater(bar::focus);
     }
 
-    void setView(ChatFilter.View v, boolean unread) {
-        place.move(s -> { // one statement: PMD's TooManyMethods counts a setter of more
-            s.show(new ChatFilter(v, null, null, unread, "").listView());
-            s.search("");
-        });
+    /** ⌘1–4 and the command bar: the core goes to list {@code v}, its search cleared. */
+    void setView(app.unichat.api.WindowState.View v) {
+        place.ask(() -> roles.list().choose(app.unichat.api.ChatList.GO_PREFIX + v.name()));
     }
 
     /** Opens Settings → Accounts. */

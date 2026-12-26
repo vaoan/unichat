@@ -252,4 +252,27 @@ class RailViewsTest {
         list.onChanged(null);
         assertEquals(0, cloud.listening(), "nobody listening, the cloud isn't heard");
     }
+
+    /** Which account speaks for a network never depends on the order the accounts come in. */
+    @Test
+    void theWorstAccountSpeaksWhateverTheirOrder() {
+        svc.setAccounts(account("a", Network.WHATSAPP, AccountStatus.NOT_AVAILABLE), account("b", Network.WHATSAPP, AccountStatus.CONNECTED));
+        RailButton first = button(Network.WHATSAPP);
+        svc.setAccounts(account("b", Network.WHATSAPP, AccountStatus.CONNECTED), account("a", Network.WHATSAPP, AccountStatus.NOT_AVAILABLE));
+        RailButton second = button(Network.WHATSAPP);
+        assertEquals(first.label(), second.label());
+        assertEquals(first.mark(), second.mark());
+        assertEquals(RailButton.Mark.RECOVERING, second.mark(), "the one not available speaks");
+    }
+
+    /** A network's menu item that names an account it doesn't have is refused: the menu, worked out again, never offered it. */
+    @Test
+    void anAccountTheMenuNeverOfferedIsRefused() throws Exception {
+        svc.setAccounts(account("wa1", Network.WHATSAPP, AccountStatus.CONNECTED), account("wa2", Network.WHATSAPP, AccountStatus.CONNECTED));
+        WindowState.Place before = place.place();
+        var e = org.junit.jupiter.api.Assertions.assertThrows(java.util.concurrent.ExecutionException.class,
+                () -> list.act("network:WHATSAPP", "account:made-up", "").get());
+        assertEquals(app.unichat.support.I18n.t("menu.gone"), app.unichat.Present.message(e));
+        assertEquals(before, place.place());
+    }
 }

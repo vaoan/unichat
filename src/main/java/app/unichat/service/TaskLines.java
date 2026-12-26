@@ -96,11 +96,11 @@ public final class TaskLines {
      * A chat's past explored: {@code id} of the chats {@code running}, its {@code chat} and where it is; null when none
      * runs.
      */
-    public static @Nullable TaskLine exploring(List<String> running, String id, @Nullable Chat chat, Saving.Exploring e) {
+    public static @Nullable TaskLine exploring(List<String> running, String id, @Nullable Chat chat, Saving.Exploring e, ZoneId zone) {
         if (running.isEmpty()) return null;
         String title = chat == null || chat.title() == null ? "" : chat.title();
         String where = chat == null ? "" : title + (running.size() > 1 ? " " + I18n.t("exploreBar.more", running.size() - 1) : "");
-        String stage = pastState(e).replace("\n", " · ");
+        String stage = pastState(e, zone).replace("\n", " · ");
         Saving.Now doing = e.now();
         double done = doing != null && doing.doing() == Saving.Doing.DOWNLOADING && doing.done() >= 0 ? doing.done() : UNKNOWN;
         boolean halting = doing != null && doing.doing() == Saving.Doing.STOPPING;
@@ -112,7 +112,7 @@ public final class TaskLines {
     }
 
     /** Where exploring a chat's past is, as its options and the bar say it (two lines: what it does, then its counts). */
-    public static String pastState(Saving.Exploring e) {
+    public static String pastState(Saving.Exploring e, ZoneId zone) {
         String counts = e.looked() + e.saved() + e.unavailable() == 0 ? ""
                 : I18n.t("chatOptions.pastCounts", e.looked(), e.saved(), e.unavailable());
         String doing;
@@ -120,17 +120,17 @@ public final class TaskLines {
             Saving.Now now = e.now();
             Instant at = now == null ? null : now.at();
             doing = now == null ? I18n.t("chatOptions.pastRunning") : switch (now.doing()) {
-                case LOOKING -> I18n.t("chatOptions.pastLooking", day(Objects.requireNonNull(at, MESSAGE_TIME)));
-                case DOWNLOADING -> I18n.t("chatOptions.pastDownloading", now.what(), day(Objects.requireNonNull(at, MESSAGE_TIME)))
+                case LOOKING -> I18n.t("chatOptions.pastLooking", day(Objects.requireNonNull(at, MESSAGE_TIME), zone));
+                case DOWNLOADING -> I18n.t("chatOptions.pastDownloading", now.what(), day(Objects.requireNonNull(at, MESSAGE_TIME), zone))
                         + (now.done() < 0 ? "" : " · " + Math.round(now.done() * 100) + " %");
-                case ASKING_OLDER -> at == null ? I18n.t("chatOptions.pastRunning") : I18n.t("chatOptions.pastAsking", day(at));
+                case ASKING_OLDER -> at == null ? I18n.t("chatOptions.pastRunning") : I18n.t("chatOptions.pastAsking", day(at, zone));
                 case STOPPING -> I18n.t("chatOptions.pastStopping");
             };
         } else if (e.start()) {
             doing = I18n.t("chatOptions.pastAtStart");
         } else {
             Instant back = e.back();
-            doing = back == null ? "" : I18n.t("chatOptions.pastUntil", day(back));
+            doing = back == null ? "" : I18n.t("chatOptions.pastUntil", day(back, zone));
         }
         return counts.isEmpty() ? doing : doing.isEmpty() ? counts : doing + "\n" + counts;
     }
@@ -138,8 +138,9 @@ public final class TaskLines {
     /** Why looking and downloading have a time: PastExplorer always gives the message's. */
     private static final String MESSAGE_TIME = "looking and downloading always say the message's time";
 
-    private static String day(Instant at) {
-        return java.time.format.DateTimeFormatter.ofPattern("d MMM yyyy", I18n.locale()).format(at.atZone(ZoneId.systemDefault()));
+    /** {@code at}'s day where the core's clock is ({@code zone}), never the computer's own: one rule for every window. */
+    private static String day(Instant at, ZoneId zone) {
+        return java.time.format.DateTimeFormatter.ofPattern("d MMM yyyy", I18n.locale()).format(at.atZone(zone));
     }
 
     /** What rested waking ({@code w}), or that all is up to date after it ({@code upToDate}). */

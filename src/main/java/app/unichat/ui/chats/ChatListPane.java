@@ -5,7 +5,6 @@ import app.unichat.api.ChatList;
 import app.unichat.api.WindowState.Place;
 import app.unichat.api.WindowState.View;
 import app.unichat.model.Network;
-import app.unichat.service.ChatFilter;
 import app.unichat.service.ChatService;
 import app.unichat.support.I18n;
 import app.unichat.ui.Chips;
@@ -131,9 +130,6 @@ public final class ChatListPane extends VBox {
 
     /** The core's place as last drawn: where the list is. */
     public ReadOnlyObjectProperty<Place> placeProperty() { return place.getReadOnlyProperty(); }
-
-    /** The chats the list shows now, as a filter of them (the core's: {@link ChatFilter#of}). */
-    public ChatFilter filter() { return ChatFilter.of(place.get()); }
 
     /** Goes under the list, whether the inbox or a server's channels are showing. */
     public void setFooter(Node footer) {

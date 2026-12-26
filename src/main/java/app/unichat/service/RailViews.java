@@ -89,10 +89,11 @@ final class RailViews {
 
     private static int severity(Account a) {
         return switch (a.status()) {
-            case NEEDS_LOGIN -> 3;
-            case ERROR -> 2;
-            case CONNECTING -> 1;
-            case CONNECTED, NOT_AVAILABLE -> 0;
+            case NEEDS_LOGIN -> 4;
+            case ERROR -> 3;
+            case CONNECTING -> 2;
+            case NOT_AVAILABLE -> 1; // over connected: no two states tie, so the order of the accounts never decides
+            case CONNECTED -> 0;
         };
     }
 

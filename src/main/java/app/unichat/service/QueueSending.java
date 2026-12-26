@@ -5,6 +5,7 @@ import app.unichat.api.ImageProtection;
 import app.unichat.api.ProtectionLevel;
 import app.unichat.support.I18n;
 import app.unichat.support.PathParts;
+import org.jspecify.annotations.Nullable;
 
 import java.nio.file.Path;
 import java.util.List;
@@ -25,7 +26,9 @@ final class QueueSending implements FileSending {
     public CompletableFuture<Void> protectAndSend(String chatId, Path picture, ProtectionLevel level) {
         ImageProtection protection = Core.protection();
         if (protection.status().busy()) return CompletableFuture.failedFuture(new IllegalStateException(I18n.t("cloak.busy")));
-        var _ = protection.start(picture, protectedCopy(picture), level).thenAccept(done -> { // null: cancelled or failed, the bar says so
+        CompletableFuture<@Nullable Path> started = protection.start(picture, protectedCopy(picture), level);
+        if (started.isCompletedExceptionally()) return started.thenAccept(p -> { }); // another started first: its refusal is said
+        var _ = started.thenAccept(done -> { // null: cancelled or failed, the bar says so
             if (done != null) addAll(List.of(new UploadQueue.Upload(chatId, done, null, SendAs.DOCUMENT)));
         });
         return CompletableFuture.completedFuture(null);

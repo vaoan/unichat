@@ -31,6 +31,9 @@ final class SpaceOffers {
     /** The networks asked lately (or being asked): not again until {@link #RECHECK_MS} after. */
     private final Set<Network> fresh = ConcurrentHashMap.newKeySet();
     private final Set<String> adding = ConcurrentHashMap.newKeySet();
+    /** Each network's "ask again" timer, kept to cancel when the session ends. */
+    private final Map<Network, Runnable> rechecks = new ConcurrentHashMap<>();
+    private volatile boolean stopped;
 
     SpaceOffers(ChatService svc, Later later, Toasts toasts, Runnable changed) {
         this.svc = svc;
@@ -49,7 +52,7 @@ final class SpaceOffers {
      * them) and its hierarchy for the names of those you aren't in, once each.
      */
     void opened(String spaceId) {
-        if (!namesAsked.add(spaceId)) return;
+        if (stopped || !namesAsked.add(spaceId)) return;
         var _ = svc.loadAllChannels(spaceId).exceptionally(e -> null);
         var _ = svc.spaceNames(spaceId).thenAccept(m -> {
             names.putAll(m);
@@ -59,9 +62,13 @@ final class SpaceOffers {
 
     /** Servers of {@code n} you could add, as last heard: asked now if not lately, empty until the bridge answers. */
     List<ChatService.GroupOffer> offers(Network n) {
-        if (fresh.add(n)) {
+        if (!stopped && fresh.add(n)) {
             var _ = svc.groupOffers(n).whenComplete((l, err) -> {
-                var _ = later.after(RECHECK_MS, () -> fresh.remove(n));
+                if (stopped) return;
+                rechecks.put(n, later.after(RECHECK_MS, () -> {
+                    rechecks.remove(n);
+                    fresh.remove(n);
+                }));
                 if (err != null) {
                     System.err.println("Group offers for " + n + " failed: " + err.getClass().getSimpleName());
                     return;
@@ -71,6 +78,15 @@ final class SpaceOffers {
             });
         }
         return offers.getOrDefault(n, List.of());
+    }
+
+    /** The session ended: nothing more is asked of its bridges, and no timer waits. */
+    void stop() {
+        stopped = true;
+        for (Network n : List.copyOf(rechecks.keySet())) {
+            Runnable cancel = rechecks.remove(n);
+            if (cancel != null) cancel.run();
+        }
     }
 
     /** Whether server {@code offerId} is being brought in. */
@@ -89,7 +105,7 @@ final class SpaceOffers {
     }
 
     private void add(String window, Network n, String offerId, String name) {
-        if (!adding.add(offerId)) return;
+        if (stopped || !adding.add(offerId)) return;
         toasts.tell(window, I18n.t("spaces.adding", name));
         changed.run();
         var _ = svc.addGroup(n, offerId).whenComplete((v, err) -> {

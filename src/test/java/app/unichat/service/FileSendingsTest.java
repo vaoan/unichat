@@ -38,6 +38,8 @@ class FileSendingsTest {
     private static final class Held implements ImageProtection {
         final CompletableFuture<@Nullable Path> end = new CompletableFuture<>();
         final boolean busy;
+        /** Its start refuses as another window's start does, that came first (its status still idle when looked at). */
+        volatile boolean refuses;
         volatile @Nullable Path in;
         volatile @Nullable Path out;
         volatile @Nullable ProtectionLevel level;
@@ -50,6 +52,7 @@ class FileSendingsTest {
         @Override public void addListener(Runnable l) { /* the test reads it */ }
         @Override public void removeListener(Runnable l) { /* the test reads it */ }
         @Override public CompletableFuture<@Nullable Path> start(Path from, Path to, ProtectionLevel l) {
+            if (refuses) return CompletableFuture.failedFuture(new IllegalStateException(app.unichat.support.I18n.t("cloak.busy")));
             in = from;
             out = to;
             level = l;
@@ -106,5 +109,16 @@ class FileSendingsTest {
         assertEquals(app.unichat.support.I18n.t("cloak.busy"), Present.message(e));
         assertNull(p.in, "nothing started");
         assertTrue(UploadQueue.of(svc).status().idle(), "nothing goes up");
+    }
+
+    /** Two windows at once: the second's start is refused even though the status was idle when looked at, and it's told so. */
+    @Test
+    void aSecondStartedAsTheFirstStartsIsRefusedNotTakenForDone() throws Exception {
+        Held p = new Held(false);
+        p.refuses = true;
+        Core.use(p);
+        ExecutionException e = assertThrows(ExecutionException.class, () -> FileSendings.queueOf(svc)
+                .protectAndSend("!family:demo", Files.writeString(dir.resolve("c.jpg"), "x"), ProtectionLevel.LIGHT).get());
+        assertEquals(app.unichat.support.I18n.t("cloak.busy"), Present.message(e));
     }
 }

@@ -203,7 +203,7 @@ final class ChatMenus {
 
     /** Menu items don't cut their text: a long name would widen the whole menu. */
     static String shortName(String name) {
-        return name.length() <= NAME_MAX ? name : name.substring(0, NAME_MAX) + "…";
+        return app.unichat.support.Lines.cut(name, NAME_MAX); // between whole characters: never half an emoji
     }
 
     private @Nullable Folder folder(String id) {

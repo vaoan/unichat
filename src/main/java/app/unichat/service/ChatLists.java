@@ -180,12 +180,19 @@ final class ChatLists implements ChatList {
 
     @Override
     public void choose(String choiceId) {
+        if (!offered(choiceId)) return; // a choice not offered now (an older window's, or made up) changes nothing
         if (new RailViews(views, window).choose(choiceId)) return;
         WindowState s = state();
         Place p = s.place();
         if (choiceId.startsWith(VIEW)) {
-            View v = Arrays.stream(View.values()).filter(x -> x.name().equals(choiceId.substring(VIEW.length()))).findFirst().orElse(null);
+            View v = view(choiceId.substring(VIEW.length()));
             if (v != null) s.show(v);
+        } else if (choiceId.startsWith(ChatList.GO_PREFIX)) {
+            View v = view(choiceId.substring(ChatList.GO_PREFIX.length()));
+            if (v != null) {
+                s.show(v);
+                s.search("");
+            }
         } else if (choiceId.startsWith(ACCOUNT)) {
             Network n = p.network();
             String id = choiceId.substring(ACCOUNT.length());
@@ -198,6 +205,25 @@ final class ChatLists implements ChatList {
                 default -> { } // a choice this list doesn't know (an older window's) changes nothing
             }
         }
+    }
+
+    private static @Nullable View view(String name) {
+        return Arrays.stream(View.values()).filter(x -> x.name().equals(name)).findFirst().orElse(null);
+    }
+
+    /**
+     * Whether the list or the rail, worked out again as they are now, offers {@code id}: an account, a network, recovering
+     * or going back only when shown. The views, new chat, the rail's places and the gear are offered in every list (by
+     * the keys and the command bar too).
+     */
+    private boolean offered(String id) {
+        if (id.startsWith(ACCOUNT)) return view().accounts().stream().anyMatch(c -> c.id().equals(id));
+        if (id.startsWith(ChatList.NETWORK_PREFIX)) return rail().networks().stream().anyMatch(b -> b.id().equals(id));
+        return switch (id) {
+            case "recover" -> view().offersRecover();
+            case "back" -> view().header() != null;
+            default -> true;
+        };
     }
 
     private static void back(WindowState s, Place p) {

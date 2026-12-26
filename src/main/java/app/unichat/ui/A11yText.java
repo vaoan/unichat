@@ -8,7 +8,7 @@ import org.jspecify.annotations.Nullable;
 
 import java.time.ZoneId;
 
-/** What a screen reader or the voice says for messages (a chat list's rows: {@code service/RowTexts}). Text only: whatever it depends on arrives as a parameter. */
+/** What a screen reader or the voice says for messages (a chat list's rows: the core's, {@code service/RowTexts}). Text only: whatever it depends on arrives as a parameter. */
 public final class A11yText {
     private A11yText() { }
 

@@ -60,10 +60,14 @@ public final class CoreRoles {
         return roles;
     }
 
-    /** A role each window has its own of: {@code part} of its roles in {@code svc}'s views. */
-    private static <T> WireServer.Role perWindow(Class<T> type, ChatService svc, java.util.function.Function<app.unichat.api.WindowRoles, T> part) {
-        return new WireServer.Role(type, part.apply(app.unichat.service.WindowViews.of(svc).roles("unnamed")),
-                window -> part.apply(app.unichat.service.WindowViews.of(svc).roles(window)));
+    /**
+     * A role each window has its own of: {@code part} of {@code svc}'s views for it, only that part, from the views as
+     * they are when it asks (a test starts them anew; a session ended gives views that start nothing).
+     */
+    private static <T> WireServer.Role perWindow(Class<T> type, ChatService svc,
+                                                 java.util.function.BiFunction<app.unichat.service.WindowViews, String, T> part) {
+        return new WireServer.Role(type, part.apply(app.unichat.service.WindowViews.of(svc), "unnamed"),
+                window -> part.apply(app.unichat.service.WindowViews.of(svc), window));
     }
 
     /** Any window's roles for the session {@code svc}: the same as {@link #full}, less what is never served. */
@@ -85,15 +89,15 @@ public final class CoreRoles {
         roles.put(TEXTS, new WireServer.Role(Texts.class, Texts.CORE));
         roles.put(SAVING, new WireServer.Role(Saving.class, Savings.of(svc)));
         roles.put(SENDING, new WireServer.Role(app.unichat.service.FileSending.class, app.unichat.service.FileSendings.queueOf(svc)));
-        // Each window's own, from the session's views as they are when it asks (a test starts them anew).
-        roles.put(WINDOW, perWindow(app.unichat.api.WindowState.class, svc, app.unichat.api.WindowRoles::place));
-        roles.put(BARS, perWindow(app.unichat.api.Bars.class, svc, app.unichat.api.WindowRoles::bars));
-        roles.put(CHAT_LIST, perWindow(app.unichat.api.ChatList.class, svc, app.unichat.api.WindowRoles::list));
-        roles.put(NEW_CHAT, perWindow(app.unichat.api.NewChat.class, svc, app.unichat.api.WindowRoles::newChat));
-        roles.put(LOAD_OLDER, perWindow(app.unichat.api.LoadOlderChats.class, svc, app.unichat.api.WindowRoles::older));
-        roles.put(SIGN_INS, perWindow(app.unichat.api.SignIns.class, svc, app.unichat.api.WindowRoles::signIns));
-        roles.put(SETTINGS, perWindow(app.unichat.api.SettingsPages.class, svc, app.unichat.api.WindowRoles::settings));
-        roles.put(LOOK, perWindow(app.unichat.api.Appearance.class, svc, app.unichat.api.WindowRoles::look));
+        // Each window's own, from the session's views as they are when it asks (a test starts them anew), only the part asked.
+        roles.put(WINDOW, perWindow(app.unichat.api.WindowState.class, svc, app.unichat.service.WindowViews::place));
+        roles.put(BARS, perWindow(app.unichat.api.Bars.class, svc, app.unichat.service.WindowViews::bars));
+        roles.put(CHAT_LIST, perWindow(app.unichat.api.ChatList.class, svc, app.unichat.service.WindowViews::list));
+        roles.put(NEW_CHAT, perWindow(app.unichat.api.NewChat.class, svc, app.unichat.service.WindowViews::newChat));
+        roles.put(LOAD_OLDER, perWindow(app.unichat.api.LoadOlderChats.class, svc, app.unichat.service.WindowViews::older));
+        roles.put(SIGN_INS, perWindow(app.unichat.api.SignIns.class, svc, app.unichat.service.WindowViews::signIns));
+        roles.put(SETTINGS, perWindow(app.unichat.api.SettingsPages.class, svc, app.unichat.service.WindowViews::settings));
+        roles.put(LOOK, perWindow(app.unichat.api.Appearance.class, svc, app.unichat.service.WindowViews::look));
         for (Method getter : coreGetters()) {
             try {
                 roles.put(getter.getName(), new WireServer.Role(getter.getReturnType(), getter.invoke(null)));

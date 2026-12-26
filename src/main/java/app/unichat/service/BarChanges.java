@@ -25,6 +25,8 @@ final class BarChanges {
     /** The update check followed while a window listens (the one there was then): null while none listens. */
     private @Nullable AppUpdates followed;
 
+    private boolean stopped;
+
     private final ChatService.Listener onSession = new ChatService.Listener() {
         @Override public void accountsChanged() { tell(); }
 
@@ -54,14 +56,16 @@ final class BarChanges {
 
     /** {@code window} hears each change with {@code l} from now, or nothing more with null. */
     synchronized void listen(String window, @Nullable Runnable l) {
+        if (stopped) return; // a stopped thing refuses what comes after: its session ended
         if (l == null) listening.remove(window);
         else listening.put(window, l);
         if (listening.isEmpty()) unfollow();
         else if (followed == null) follow();
     }
 
-    /** No window hears anything more. */
+    /** No window hears anything more, nor will. */
     synchronized void stop() {
+        stopped = true;
         listening.clear();
         unfollow();
     }

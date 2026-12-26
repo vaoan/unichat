@@ -30,8 +30,8 @@ public interface ImageProtection {
     void removeListener(Runnable l);
 
     /**
-     * Starts protecting {@code in} into {@code out}: {@code out} once it's written; null, at once, while another is
-     * going, and null when it's cancelled or fails ({@link #status()} says why). It always ends: whoever waits lets go.
+     * Starts protecting {@code in} into {@code out}: {@code out} once it's written; failed at once ({@code cloak.busy})
+     * while another is going, and null when it's cancelled or fails ({@link #status()} says why). It always ends: whoever waits lets go.
      */
     CompletableFuture<@Nullable Path> start(Path in, Path out, ProtectionLevel level);
 

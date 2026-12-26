@@ -92,7 +92,7 @@ final class SendQueueView extends ScrollPane {
     }
 
     private HBox row(SendQueue.Pending p) {
-        String preview = p.text().length() > PREVIEW ? p.text().substring(0, PREVIEW) + "…" : p.text();
+        String preview = app.unichat.support.Lines.cut(p.text(), PREVIEW);
         ProgressIndicator wheel = new ProgressIndicator();
         wheel.getStyleClass().add("message-fixing-wheel");
         Showing.spinWhileSeen(wheel);

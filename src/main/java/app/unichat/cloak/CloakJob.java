@@ -63,7 +63,7 @@ public final class CloakJob implements ImageProtection {
     /** Starts protecting {@code in} into {@code out}: {@code out} once written, null while busy, cancelled or failed. */
     @Override
     public synchronized CompletableFuture<@Nullable Path> start(Path in, Path out, ProtectionLevel level) {
-        if (status.busy()) return CompletableFuture.completedFuture(null);
+        if (status.busy()) return CompletableFuture.failedFuture(new IllegalStateException(I18n.t("cloak.busy"))); // never "done"
         CompletableFuture<@Nullable Path> done = new CompletableFuture<>();
         String name = PathParts.name(in);
         long id = ++job;

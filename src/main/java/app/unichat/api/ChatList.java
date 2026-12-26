@@ -22,6 +22,12 @@ public interface ChatList {
     /** The rail's inbox: every network's chats ({@link #choose}). */
     String RAIL_INBOX = "rail:inbox";
 
+    /**
+     * A list gone to from anywhere, as ⌘1–4 and the command bar go ({@link #choose}): this and a {@link WindowState.View}'s
+     * name; the list shows it, its search cleared.
+     */
+    String GO_PREFIX = "go:";
+
     /** A network's rail button is this and the network's name: its choice and its menu's row id ({@link #menu}). */
     String NETWORK_PREFIX = "network:";
 

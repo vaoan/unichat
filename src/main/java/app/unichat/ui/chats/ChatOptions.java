@@ -190,7 +190,7 @@ public final class ChatOptions {
             go.setText(I18n.t(stoppingNow ? "chatOptions.pastStopping" : e.running() ? "chatOptions.pastStop"
                     : e.start() ? "chatOptions.pastAgain" : "chatOptions.pastStart"));
             halting.set(stoppingNow);
-            state.setText(app.unichat.service.TaskLines.pastState(e)); // the same words as the task bar's
+            state.setText(app.unichat.service.TaskLines.pastState(e, java.time.ZoneId.systemDefault())); // the task bar's words, on this computer's days
             Nodes.show(state, !state.getText().isEmpty());
             Nodes.show(working, e.running());
         };

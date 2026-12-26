@@ -92,7 +92,7 @@ class TaskLinesTest {
     void exploringSaysWhatItLookedAt() {
         Instant nov3 = Instant.parse("2026-11-03T15:00:00Z");
         Saving.Exploring e = new Saving.Exploring(true, nov3, false, 8, 2, 120, new Saving.Now(Saving.Doing.DOWNLOADING, nov3, "IMG_3944.MOV", 0.45));
-        TaskLine line = Present.of(TaskLines.exploring(List.of("!c", "!d"), "!c", chat("Familia"), e));
+        TaskLine line = Present.of(TaskLines.exploring(List.of("!c", "!d"), "!c", chat("Familia"), e, java.time.ZoneOffset.UTC));
         assertEquals("Buscando lo anterior en", line.what());
         assertEquals("Familia (y 1 más)", line.where());
         assertEquals("!c", line.chatId());
@@ -102,10 +102,10 @@ class TaskLinesTest {
         assertEquals(List.of(new TaskAction("stop:!c", "Detener", "Detener la búsqueda en Familia", true)), line.actions());
 
         Saving.Exploring stopping = new Saving.Exploring(true, nov3, false, 8, 2, 120, new Saving.Now(Saving.Doing.STOPPING, nov3, null));
-        TaskLine halting = Present.of(TaskLines.exploring(List.of("!c"), "!c", chat("Familia"), stopping));
+        TaskLine halting = Present.of(TaskLines.exploring(List.of("!c"), "!c", chat("Familia"), stopping, java.time.ZoneOffset.UTC));
         assertEquals(new TaskAction("stop:!c", "Deteniendo…", "Detener la búsqueda en Familia", false), halting.actions().getFirst());
         assertEquals(TaskLines.UNKNOWN, Present.of(halting.done()), "moving with no count");
-        assertNull(TaskLines.exploring(List.of(), "!c", null, stopping));
+        assertNull(TaskLines.exploring(List.of(), "!c", null, stopping, java.time.ZoneOffset.UTC));
     }
 
     @Test
@@ -177,5 +177,14 @@ class TaskLinesTest {
         TaskLine done = TaskLines.olderChats(new Loading(Network.INSTAGRAM, Stage.DONE, 0, 4, 4, answers), true);
         assertEquals("37 chats nuevos: Telegram 30, Discord 7. WhatsApp: nada más. Instagram: no es posible, sin cuenta.", done.what());
         assertEquals(I18n.t("olderChats.bar.noneNew"), TaskLines.result(Map.of(Network.TELEGRAM, new Answer.NothingMore())).split(" Telegram")[0]);
+    }
+
+    /** The day said is the core's clock's, never the computer's own zone: two hours past midnight in UTC is still the 2nd in Bogotá. */
+    @Test
+    void theDayIsTheCoresZones() {
+        Instant early = Instant.parse("2026-11-03T02:00:00Z");
+        Saving.Exploring e = new Saving.Exploring(true, early, false, 0, 0, 0, new Saving.Now(Saving.Doing.LOOKING, early, null));
+        assertTrue(TaskLines.pastState(e, java.time.ZoneOffset.UTC).contains("3 nov 2026"), "UTC");
+        assertTrue(TaskLines.pastState(e, java.time.ZoneId.of("America/Bogota")).contains("2 nov 2026"), "Bogotá");
     }
 }

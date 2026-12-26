@@ -311,7 +311,7 @@ final class Tasks {
         List<TaskLine> out = new ArrayList<>();
         UploadQueue.Upload u = n.uploads().current();
         add(out, TaskLines.uploads(n.uploads(), u == null ? null : sources.chats().chat(u.chatId()), u == null ? "" : kindOf(u), n.at()));
-        if (id != null) add(out, TaskLines.exploring(n.running(), id, sources.chats().chat(id), n.saving().exploring(id)));
+        if (id != null) add(out, TaskLines.exploring(n.running(), id, sources.chats().chat(id), n.saving().exploring(id), clock.getZone()));
         if (w != null && (w.step() != Step.DONE || wakingSaid)) out.add(TaskLines.waking(w, wakingSaid));
         add(out, TaskLines.protection(n.protection(), n.at()));
         if (l != null && (running(l) || answersSaid)) out.add(TaskLines.olderChats(l, answersSaid));

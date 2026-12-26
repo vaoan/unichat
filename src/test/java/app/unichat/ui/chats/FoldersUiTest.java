@@ -474,14 +474,14 @@ class FoldersUiTest {
 
         clickCell(".folder-chats", title(FAMILIA));
         assertEquals(FAMILIA, fx(() -> Present.of(thread().chat()).id()));
-        assertEquals(ChatFilter.View.INBOX, fx(() -> pane.filter().view()));
+        assertEquals(ChatFilter.View.INBOX, fx(() -> ChatFilter.of(pane.placeProperty().get()).view()));
 
         TextField search = fx(() -> (TextField) scene.getRoot().lookup(".search-field"));
         FxWait.onFx(() -> {
             search.setText("x");
             search.clear();
         });
-        assertEquals(ChatFilter.View.INBOX, fx(() -> pane.filter().view()), "search then clear lands in the inbox");
+        assertEquals(ChatFilter.View.INBOX, fx(() -> ChatFilter.of(pane.placeProperty().get()).view()), "search then clear lands in the inbox");
         FxWait.settled(); // the title is the core's, drawn once it has the place
         assertEquals("Bandeja", fx(() -> title().getText()));
     }

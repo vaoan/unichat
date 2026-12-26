@@ -223,6 +223,7 @@ class ChatListsTest {
 
     @Test
     void aChoiceMovesThePlace() {
+        svc.setAccounts(account("a1", Network.TELEGRAM, AccountStatus.CONNECTED), account("a2", Network.TELEGRAM, AccountStatus.CONNECTED));
         place.showNetwork(Network.TELEGRAM, null);
         list.choose("view:UNREAD");
         assertEquals(View.UNREAD, place.place().view());
@@ -259,5 +260,34 @@ class ChatListsTest {
         assertNull(list.view().header(), "the names again");
         assertNull(place.place().folderId(), "the core let it go");
         assertEquals(View.FOLDERS, place.place().view());
+    }
+
+    /**
+     * A choice the list doesn't offer now changes nothing, whatever window sends it: an account the network doesn't
+     * have, new chat or recovering where they aren't offered, a network the rail doesn't show.
+     */
+    @Test
+    void aChoiceNotOfferedChangesNothing() {
+        svc.setAccounts(account("tg", Network.TELEGRAM, AccountStatus.CONNECTED));
+        svc.put(ListedService.chat("!a", Network.TELEGRAM, "Ana", NOW));
+        place.showNetwork(Network.TELEGRAM, null);
+        WindowState.Place before = place.place();
+        list.choose("account:made-up");
+        list.choose("recover");
+        list.choose("network:SIGNAL");
+        list.choose("back");
+        assertEquals(before, place.place(), "none of them was offered");
+        list.choose("view:UNREAD");
+        assertEquals(WindowState.View.UNREAD, place.place().view(), "one offered still is");
+    }
+
+    /** ⌘1–4 and the command bar go to a list from anywhere: the core shows it with its search cleared, no window's rule. */
+    @Test
+    void goingToAListShowsItWithItsSearchCleared() {
+        place.show(View.FOLDERS);
+        place.search("ana");
+        list.choose(ChatList.GO_PREFIX + View.UNREAD.name());
+        assertEquals(View.UNREAD, place.place().view());
+        assertEquals("", place.place().search());
     }
 }

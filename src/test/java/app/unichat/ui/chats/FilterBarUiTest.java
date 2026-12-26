@@ -96,19 +96,19 @@ class FilterBarUiTest {
         ChatListPane pane = show(340, 1, "");
         List<ToggleButton> parts = FxWait.fx(() -> parts(pane));
         fire(parts.get(2));
-        ChatFilter f = FxWait.fx(pane::filter);
+        ChatFilter f = FxWait.fx(() -> ChatFilter.of(pane.placeProperty().get()));
         assertEquals(ChatFilter.View.FAVORITES, f.view());
         assertFalse(f.unreadOnly());
         fire(parts.get(1));
-        f = FxWait.fx(pane::filter);
+        f = FxWait.fx(() -> ChatFilter.of(pane.placeProperty().get()));
         assertEquals(ChatFilter.View.INBOX, f.view());
         assertTrue(f.unreadOnly());
         fire(parts.get(3));
-        f = FxWait.fx(pane::filter);
+        f = FxWait.fx(() -> ChatFilter.of(pane.placeProperty().get()));
         assertEquals(ChatFilter.View.LOW_PRIORITY, f.view());
         assertFalse(f.unreadOnly(), "Low priority isn't only the unread");
         fire(parts.get(0));
-        f = FxWait.fx(pane::filter);
+        f = FxWait.fx(() -> ChatFilter.of(pane.placeProperty().get()));
         assertEquals(ChatFilter.View.INBOX, f.view());
         assertFalse(f.unreadOnly());
     }
@@ -158,14 +158,14 @@ class FilterBarUiTest {
             key(pane, KeyCode.SPACE);
             assertTrue(FxWait.fx(part::isSelected), "Space chooses " + name(part));
         }
-        ChatFilter f = FxWait.fx(pane::filter);
+        ChatFilter f = FxWait.fx(() -> ChatFilter.of(pane.placeProperty().get()));
         assertEquals(ChatFilter.View.LOW_PRIORITY, f.view(), "Space applied the last part's filter");
         key(pane, KeyCode.SPACE);
         assertTrue(FxWait.fx(parts.get(3)::isSelected), "Space on the chosen part keeps it");
         key(pane, KeyCode.LEFT);
         assertSame(parts.get(2), focused(pane), "Left arrow goes back");
         key(pane, KeyCode.SPACE);
-        assertEquals(ChatFilter.View.FAVORITES, FxWait.fx(pane::filter).view());
+        assertEquals(ChatFilter.View.FAVORITES, FxWait.fx(() -> ChatFilter.of(pane.placeProperty().get())).view());
         FxWait.onFx(() -> pane.lookup(".search-field").requestFocus());
         key(pane, KeyCode.TAB);
         assertSame(parts.get(2), focused(pane), "Tab comes back to the chosen part");

@@ -69,7 +69,7 @@ public final class DraftCorrections implements DraftTracker {
             String body = m.body();
             if (m.type() != MessageType.TEXT || m.deleted() || body == null || body.isBlank()) continue;
             String line = body.strip().replaceAll("\\s+", " ");
-            out.add(0, line.length() > CONTEXT_CHARS ? line.substring(0, CONTEXT_CHARS) + "…" : line);
+            out.add(0, app.unichat.support.Lines.cut(line, CONTEXT_CHARS));
         }
         return out.isEmpty() ? null : String.join("\n", out);
     }

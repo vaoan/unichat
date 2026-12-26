@@ -47,8 +47,10 @@ final class ChatOpening {
         if (rowId.startsWith(SpaceOffers.OFFER_PREFIX)) {
             views.offers().add(window, rowId.substring(SpaceOffers.OFFER_PREFIX.length()));
         } else if (rowId.startsWith(ChatList.FOLDER_PREFIX)) {
+            String id = rowId.substring(ChatList.FOLDER_PREFIX.length());
+            if (svc.folders().stream().noneMatch(f -> f.id().equals(id))) return; // no such folder: nothing opens
             drop(window);
-            state(window).openFolder(rowId.substring(ChatList.FOLDER_PREFIX.length()));
+            state(window).openFolder(id);
         } else {
             Chat c = svc.chat(rowId);
             String toJoin = c == null ? views.offers().names().get(rowId) : null;
@@ -162,8 +164,11 @@ final class ChatOpening {
             Waiting w = e.getValue();
             Chat c = views.service().chat(w.chatId());
             if (c == null || (w.join() && c.space())) continue;
-            if (waiting.remove(e.getKey(), w)) show(e.getKey(), c, w.outside());
+            if (!waiting.remove(e.getKey(), w)) continue;
+            w.cancel().run(); // its "slow" timer ends with it
+            show(e.getKey(), c, w.outside());
         }
+        followIfWaiting();
     }
 
     /** Hears the session's chats only while some window waits. */
