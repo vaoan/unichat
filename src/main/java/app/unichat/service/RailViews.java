@@ -5,6 +5,7 @@ import app.unichat.api.ChatList.RailButton;
 import app.unichat.api.ChatList.RailButton.Mark;
 import app.unichat.api.ChatList.RailView;
 import app.unichat.api.CloudSync;
+import app.unichat.api.Core;
 import app.unichat.api.LoadOlderChats;
 import app.unichat.api.MenuItem;
 import app.unichat.api.SignIns;
@@ -38,6 +39,8 @@ final class RailViews {
     static final String SETTINGS = "settings";
     /** The settings' page the gear opens while files go up. */
     static final String CLOUD_PAGE = "cloud";
+    /** The settings' page the gear opens while it says a bridge has a newer release out: where they're listed. */
+    static final String NETWORKS_PAGE = "networks";
     private static final String ACCOUNT = "account:";
     private static final String ALL = "all";
     private static final String ANOTHER = "addAnother";
@@ -122,14 +125,21 @@ final class RailViews {
         return new RailButton(id, label, n, active, unread, unread > 0 ? Formats.badge(unread) : "", a11y, mark, NO_RING);
     }
 
-    /** The gear: while files go up, the round on it and what the cloud is doing in its tooltip. */
+    /**
+     * The gear: while files go up, the round on it and what the cloud is doing in its tooltip; while a bridge here has a
+     * newer release out, the "!" on it and which bridges, in its tooltip and what a screen reader says.
+     */
     private RailButton gear() {
         String name = I18n.t("rail.settings");
+        String bridges = BridgeUpdateTexts.gear(Core.bridgeReleases().outdated());
+        String badge = bridges.isEmpty() ? "" : BridgeUpdateTexts.MARK;
         CloudSync.Status s = cloudStatus();
         double ring = s == null ? Double.NaN : CloudTexts.ring(s);
-        if (s == null || Double.isNaN(ring)) return new RailButton(SETTINGS, name, null, false, 0, "", name, Mark.NONE, NO_RING);
-        List<String> lines = CloudTexts.menuLines(s, views.clock().instant());
-        return new RailButton(SETTINGS, String.join("\n", lines), null, false, 0, "", name + ". " + String.join(". ", lines), Mark.NONE, ring);
+        List<String> lines = new ArrayList<>(s == null || Double.isNaN(ring) ? List.of() : CloudTexts.menuLines(s, views.clock().instant()));
+        if (!bridges.isEmpty()) lines.add(bridges);
+        if (lines.isEmpty()) return new RailButton(SETTINGS, name, null, false, 0, badge, name, Mark.NONE, NO_RING);
+        return new RailButton(SETTINGS, String.join("\n", lines), null, false, 0, badge, name + ". " + String.join(". ", lines), Mark.NONE,
+                Double.isNaN(ring) ? NO_RING : ring);
     }
 
     private CloudSync.@Nullable Status cloudStatus() {
@@ -150,7 +160,8 @@ final class RailViews {
             case ADD_ACCOUNT -> views.settings(window).show(SignInWindows.ACCOUNTS);
             case SETTINGS -> {
                 CloudSync.Status st = cloudStatus();
-                views.settings(window).show(st != null && !Double.isNaN(CloudTexts.ring(st)) ? CLOUD_PAGE : "");
+                boolean up = st != null && !Double.isNaN(CloudTexts.ring(st));
+                views.settings(window).show(up ? CLOUD_PAGE : Core.bridgeReleases().outdated().isEmpty() ? "" : NETWORKS_PAGE);
             }
             default -> {
                 Network n = network(id);

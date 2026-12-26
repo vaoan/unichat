@@ -87,6 +87,7 @@ public final class SessionCore implements Session {
         AutoSave.of(svc).setProgress(core.saving());
         app.unichat.stt.Transcripts.get().audioFrom(url -> svc.media(url, 0, 0)); // the core downloads what it transcribes
         if (looksForUpdates(svc)) app.unichat.update.UpdateChecker.get().start(); // with the core's settings, a window alone or not
+        if (looksForUpdates(svc)) app.unichat.update.BridgeChecker.get().start(app.unichat.server.InstalledBridges::here); // the bridges here, told on the gear
         if (!svc.demo() || System.getProperty("unichat.snapshot") != null) core.startCloud();
         app.unichat.service.WindowViews.of(svc).useSession(core); // the settings sign out of it and draw its cloud
         svc.start();

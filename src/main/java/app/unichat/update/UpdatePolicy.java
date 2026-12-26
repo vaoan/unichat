@@ -20,7 +20,13 @@ public final class UpdatePolicy {
     private UpdatePolicy() {}
 
     /** The newest release in GitHub's "latest release" answer, or null when it isn't one (no tag, not JSON). */
-    public static @Nullable Release parse(String json) {
+    public static @Nullable Release parse(String json) { return parse(json, RELEASES); }
+
+    /**
+     * The same for the repository whose releases are listed at {@code releases} ({@code https://github.com/<repo>/releases}):
+     * its page is one of those releases', or {@code releases} itself.
+     */
+    static @Nullable Release parse(String json, String releases) {
         try {
             JsonNode root = JSON.readTree(json);
             if (root == null) return null;
@@ -28,7 +34,7 @@ public final class UpdatePolicy {
             if (tag.isEmpty()) return null;
             String url = root.path("html_url").asText("");
             // The page opens in the browser: only ever GitHub's own, never whatever an answer could put there.
-            if (!url.startsWith("https://github.com/")) url = RELEASES;
+            if (!url.startsWith(releases + "/") || url.contains("..")) url = releases; // never up and out of them
             return new Release(tag, url);
         } catch (Exception e) {
             return null;

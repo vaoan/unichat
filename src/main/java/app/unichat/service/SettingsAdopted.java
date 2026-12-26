@@ -12,6 +12,7 @@ public final class SettingsAdopted {
 
     public static void apply() {
         Core.updates().settingChanged();
+        Core.bridgeReleases().settingChanged();
         I18n.use(System.getProperty("unichat.language", Core.preferences().language())); // every window hears it in its look
     }
 }
