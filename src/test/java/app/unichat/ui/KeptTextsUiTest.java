@@ -11,7 +11,6 @@ import app.unichat.model.Message;
 import app.unichat.settings.Settings;
 import app.unichat.ui.timeline.KeptTexts;
 import app.unichat.ui.timeline.ThreadPane;
-import app.unichat.ui.timeline.ThreadRows;
 import javafx.event.Event;
 import javafx.scene.Node;
 import javafx.scene.control.ContextMenu;
@@ -89,7 +88,7 @@ class KeptTextsUiTest {
     private List<Object> rows() throws InterruptedException { return FxWait.fx(() -> List.copyOf(w.list().getItems())); }
 
     private void untilShown() throws InterruptedException {
-        FxWait.until("the kept texts are listed", () -> w.list().getItems().stream().anyMatch(r -> r instanceof ThreadRows.KeptRow));
+        FxWait.until("the kept texts are listed", () -> w.list().getItems().stream().anyMatch(r -> r instanceof app.unichat.api.Timeline.KeptRow));
         FxWait.settled();
     }
 
@@ -106,7 +105,7 @@ class KeptTextsUiTest {
 
     /** The drawn row of the {@code i}th kept text. */
     private ListCell<?> keptCell(int i) {
-        return w.list().lookupAll(".row-cell").stream().filter(n -> n instanceof ListCell<?> c && c.getItem() instanceof ThreadRows.KeptRow k
+        return w.list().lookupAll(".row-cell").stream().filter(n -> n instanceof ListCell<?> c && c.getItem() instanceof app.unichat.api.Timeline.KeptRow k
                 && k.line().text().id().equals("$kept" + i)).map(n -> (ListCell<?>) n).findFirst().orElseThrow();
     }
 
@@ -123,9 +122,9 @@ class KeptTextsUiTest {
         assertEquals(FxWait.fx(() -> w.svc.messages(CHAT).getFirst().timestamp()), asked.getLast(),
                 "asked for what was said before the chat's first message here");
         List<Object> rows = rows();
-        assertEquals(new ThreadRows.KeptHeaderRow(2, OTHER), rows.getFirst(), "the header first");
-        int firstMessage = rows.indexOf(rows.stream().filter(r -> r instanceof ThreadRows.MessageRow).findFirst().orElseThrow());
-        assertTrue(rows.subList(1, 3).stream().allMatch(r -> r instanceof ThreadRows.KeptRow) && firstMessage > 2,
+        assertEquals(new app.unichat.api.Timeline.KeptHeaderRow(2, OTHER), rows.getFirst(), "the header first");
+        int firstMessage = rows.indexOf(rows.stream().filter(r -> r instanceof app.unichat.api.Timeline.MessageRow).findFirst().orElseThrow());
+        assertTrue(rows.subList(1, 3).stream().allMatch(r -> r instanceof app.unichat.api.Timeline.KeptRow) && firstMessage > 2,
                 "the kept rows, above the first message");
         toTop();
         assertEquals("Textos guardados en Portátil", FxWait.fx(() -> ((Label) w.list().lookup(".kept-title")).getText()));
@@ -240,7 +239,7 @@ class KeptTextsUiTest {
         keep(CompletableFuture.completedFuture(kept));
         untilShown();
         int first = FxWait.fx(() -> {
-            for (int i = 0; i < w.list().getItems().size(); i++) if (w.list().getItems().get(i) instanceof ThreadRows.MessageRow) return i;
+            for (int i = 0; i < w.list().getItems().size(); i++) if (w.list().getItems().get(i) instanceof app.unichat.api.Timeline.MessageRow) return i;
             return -1;
         });
         FxWait.onFx(() -> {
@@ -249,12 +248,12 @@ class KeptTextsUiTest {
         });
         w.listKey(KeyCode.UP); // the chat's first day
         w.listKey(KeyCode.UP);
-        assertTrue(FxWait.fx(() -> w.list().getSelectionModel().getSelectedItem() instanceof ThreadRows.KeptRow), "the arrows reach it");
+        assertTrue(FxWait.fx(() -> w.list().getSelectionModel().getSelectedItem() instanceof app.unichat.api.Timeline.KeptRow), "the arrows reach it");
         String said = "Copia guardada en Portátil, Andrés, " + when(kept.getFirst().text().at()) + ": lo de antes";
         assertEquals(said, FxWait.fx(() -> keptCell(0).getAccessibleText()));
         w.listKey(KeyCode.UP);
         assertEquals("Textos guardados en Portátil, 1 texto. Solo el texto, tal como se guardó: no se puede responder, reaccionar ni reenviar.",
-                FxWait.fx(() -> cells().filter(c -> c.getItem() instanceof ThreadRows.KeptHeaderRow).map(ListCell::getAccessibleText)
+                FxWait.fx(() -> cells().filter(c -> c.getItem() instanceof app.unichat.api.Timeline.KeptHeaderRow).map(ListCell::getAccessibleText)
                         .findFirst().orElseThrow()),
                 "the header says what they are");
     }
@@ -323,8 +322,8 @@ class KeptTextsUiTest {
         keep(CompletableFuture.completedFuture(said(3, "lo de antes")));
         untilShown();
         FxWait.onFx(() -> w.view.useCloud(null)); // the session's cloud gone
-        FxWait.until("the kept texts are gone", () -> w.list().getItems().stream().noneMatch(r -> r instanceof ThreadRows.KeptRow
-                || r instanceof ThreadRows.KeptHeaderRow));
+        FxWait.until("the kept texts are gone", () -> w.list().getItems().stream().noneMatch(r -> r instanceof app.unichat.api.Timeline.KeptRow
+                || r instanceof app.unichat.api.Timeline.KeptHeaderRow));
     }
 
     @Test
@@ -333,7 +332,7 @@ class KeptTextsUiTest {
         keep(CompletableFuture.completedFuture(said(3, "uno")));
         FxWait.settled();
         assertTrue(asked.isEmpty(), "\"Cargar mensajes anteriores\" goes first");
-        assertTrue(rows().stream().noneMatch(r -> r instanceof ThreadRows.KeptRow || r instanceof ThreadRows.KeptHeaderRow));
+        assertTrue(rows().stream().noneMatch(r -> r instanceof app.unichat.api.Timeline.KeptRow || r instanceof app.unichat.api.Timeline.KeptHeaderRow));
         FxWait.onFx(() -> ((javafx.scene.control.Button) w.scene.getRoot().lookup(".older-load")).fire());
         untilShown();
         assertEquals(FxWait.fx(() -> w.svc.messages(CHAT).getFirst().timestamp()), asked.getLast(),
@@ -413,10 +412,10 @@ class KeptTextsUiTest {
         };
         FxWait.onFx(() -> thread().kept().use(source, machine -> null)); // no vault: no computer has a name
         untilShown();
-        List<String> shown = rows().stream().filter(r -> r instanceof ThreadRows.KeptRow).map(r -> ((ThreadRows.KeptRow) r).line().text().id())
+        List<String> shown = rows().stream().filter(r -> r instanceof app.unichat.api.Timeline.KeptRow).map(r -> ((app.unichat.api.Timeline.KeptRow) r).line().text().id())
                 .toList();
         assertEquals(List.of("$here"), shown, "only this computer's own");
-        assertEquals(new ThreadRows.KeptHeaderRow(1, null), rows().getFirst(), "the header counts what shows");
+        assertEquals(new app.unichat.api.Timeline.KeptHeaderRow(1, null), rows().getFirst(), "the header counts what shows");
     }
 
     /** The same through the app's own wiring: the person's cloud without its vault open names no computer. */
@@ -442,7 +441,7 @@ class KeptTextsUiTest {
             List<KeptLine> there = app.unichat.autosave.AutoSave.of(w.svc).olderThan(chat, before).get();
             assertTrue(there.stream().anyMatch(l -> l.text().id().equals("$1")), "the planted line is read from disk");
             FxWait.settled();
-            assertTrue(rows().stream().noneMatch(r -> r instanceof ThreadRows.KeptRow k && k.line().text().id().equals("$1")),
+            assertTrue(rows().stream().noneMatch(r -> r instanceof app.unichat.api.Timeline.KeptRow k && k.line().text().id().equals("$1")),
                     "never shown, nor named another computer");
         } finally {
             if (file != null) java.nio.file.Files.deleteIfExists(file);
@@ -479,10 +478,10 @@ class KeptTextsUiTest {
             // The test data folder is every UI test's, kept between runs: this computer may have kept the demo chat's texts too,
             // as many as earlier runs left above it, so the list goes to its row and only that row is read.
             FxWait.onFx(() -> w.list().scrollTo(w.list().getItems().indexOf(w.list().getItems().stream()
-                    .filter(r -> r instanceof ThreadRows.KeptRow k && k.line().text().id().equals("$1")).findFirst().orElseThrow())));
-            FxWait.until("the Portátil's row is drawn", () -> cells().anyMatch(c -> c.getItem() instanceof ThreadRows.KeptRow k
+                    .filter(r -> r instanceof app.unichat.api.Timeline.KeptRow k && k.line().text().id().equals("$1")).findFirst().orElseThrow())));
+            FxWait.until("the Portátil's row is drawn", () -> cells().anyMatch(c -> c.getItem() instanceof app.unichat.api.Timeline.KeptRow k
                     && k.line().text().id().equals("$1")));
-            String said = FxWait.fx(() -> cells().filter(c -> c.getItem() instanceof ThreadRows.KeptRow k && k.line().text().id().equals("$1"))
+            String said = FxWait.fx(() -> cells().filter(c -> c.getItem() instanceof app.unichat.api.Timeline.KeptRow k && k.line().text().id().equals("$1"))
                     .map(ListCell::getAccessibleText).findFirst().orElse(null));
             assertEquals("Copia guardada en Portátil, Andrés, " + when(at) + ": lo que guardó el portátil", said);
             Instant later = at.plusSeconds(60);
@@ -491,7 +490,7 @@ class KeptTextsUiTest {
                     java.nio.file.StandardOpenOption.APPEND);
             app.unichat.autosave.AutoSave.of(w.svc).textsArrived(Set.of(textId)); // as the cloud tells it
             FxWait.until("what arrived is shown", () -> w.list().getItems().stream()
-                    .anyMatch(r -> r instanceof ThreadRows.KeptRow k && k.line().text().id().equals("$2")));
+                    .anyMatch(r -> r instanceof app.unichat.api.Timeline.KeptRow k && k.line().text().id().equals("$2")));
         } finally {
             if (file != null) java.nio.file.Files.deleteIfExists(file);
         }
@@ -507,7 +506,7 @@ class KeptTextsUiTest {
             assertEquals(CloudSync.VaultState.LOCKED, account.cloud().syncNow().get().vault());
             FxWait.onFx(() -> w.view.cloudChanged(account.cloud().status())); // as the app tells the window each round
             FxWait.until("the other computer's text is gone", () -> w.list().getItems().stream()
-                    .noneMatch(r -> r instanceof ThreadRows.KeptRow k && k.line().text().id().equals("$1")));
+                    .noneMatch(r -> r instanceof app.unichat.api.Timeline.KeptRow k && k.line().text().id().equals("$1")));
         } finally {
             if (file != null) java.nio.file.Files.deleteIfExists(file);
         }

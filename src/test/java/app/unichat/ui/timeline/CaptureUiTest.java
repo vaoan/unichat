@@ -116,16 +116,16 @@ class CaptureUiTest {
     }
 
     @SuppressWarnings("unchecked") // lookup() gives a Node: the list found by its style class is that ListView
-    private ListView<ThreadRows.Row> list() throws InterruptedException {
-        return FxWait.fx(() -> (ListView<ThreadRows.Row>) thread.lookup(".timeline"));
+    private ListView<app.unichat.api.Timeline.Row> list() throws InterruptedException {
+        return FxWait.fx(() -> (ListView<app.unichat.api.Timeline.Row>) thread.lookup(".timeline"));
     }
 
     /** Space on {@code m}, as a click on it while picking. */
     private void press(Message m) throws InterruptedException {
-        ListView<ThreadRows.Row> l = list();
+        ListView<app.unichat.api.Timeline.Row> l = list();
         FxWait.onFx(() -> {
             for (int i = 0; i < l.getItems().size(); i++) {
-                if (l.getItems().get(i) instanceof ThreadRows.MessageRow mr && mr.message().id().equals(m.id())) l.getSelectionModel().select(i);
+                if (l.getItems().get(i) instanceof app.unichat.api.Timeline.MessageRow mr && mr.message().id().equals(m.id())) l.getSelectionModel().select(i);
             }
             l.fireEvent(new KeyEvent(KeyEvent.KEY_PRESSED, " ", " ", KeyCode.SPACE, false, false, false, false));
         });
@@ -195,7 +195,7 @@ class CaptureUiTest {
         // end (its id is a temporary one): pick once the newest is listed as sent in the window's own copy, which over the
         // wire hears it after the core does.
         FxWait.until("the newest is listed and sent", () -> FxWait.fx(() -> list().getItems().stream()
-                .anyMatch(r -> r instanceof ThreadRows.MessageRow mr && mr.message().id().equals(all.getLast().id())
+                .anyMatch(r -> r instanceof app.unichat.api.Timeline.MessageRow mr && mr.message().id().equals(all.getLast().id())
                         && mr.message().status() != app.unichat.model.MessageStatus.SENDING)));
         start(all.get(all.size() - n));
         press(all.getLast());
@@ -326,7 +326,7 @@ class CaptureUiTest {
         List<Message> many = new java.util.ArrayList<>();
         for (int i = 0; i <= ConversationShot.MAX_MESSAGES; i++) many.add(chat().get(i % chat().size()));
         java.util.concurrent.atomic.AtomicInteger drawn = new java.util.concurrent.atomic.AtomicInteger();
-        CompletableFuture<ConversationShot.Shot> f = FxWait.fx(() -> ConversationShot.take(new Label("encabezado"), many, mr -> {
+        CompletableFuture<ConversationShot.Shot> f = FxWait.fx(() -> ConversationShot.take(new Label("encabezado"), app.unichat.service.ThreadRows.build(many, java.time.ZoneId.systemDefault()), mr -> {
             drawn.incrementAndGet();
             return new Label(mr.message().body());
         }, stage.getScene(), ConversationShot.WIDTH, false, java.time.Duration.ZERO));
@@ -339,7 +339,7 @@ class CaptureUiTest {
     @Test
     void whatsTallerThanAPictureCanBeIsRefusedBeforeItsDrawn() throws Exception {
         List<Message> some = chat().subList(chat().size() - 2, chat().size());
-        CompletableFuture<ConversationShot.Shot> f = FxWait.fx(() -> ConversationShot.take(new Label("encabezado"), some, mr -> {
+        CompletableFuture<ConversationShot.Shot> f = FxWait.fx(() -> ConversationShot.take(new Label("encabezado"), app.unichat.service.ThreadRows.build(some, java.time.ZoneId.systemDefault()), mr -> {
             javafx.scene.layout.Region tall = new javafx.scene.layout.Region();
             tall.setPrefHeight(ConversationShot.MAX_HEIGHT_PX / 3.0); // two of them: past the pixels allowed, measured laid out
             return tall;
@@ -391,7 +391,7 @@ class CaptureUiTest {
         going.setStatus(app.unichat.model.MessageStatus.SENDING);
         svc.changed(CHAT);
         FxWait.until("the window has it going out", () -> ((ListView<?>) thread.lookup(".timeline")).getItems().stream()
-                .anyMatch(r -> r instanceof ThreadRows.MessageRow mr && mr.message().id().equals(going.id())
+                .anyMatch(r -> r instanceof app.unichat.api.Timeline.MessageRow mr && mr.message().id().equals(going.id())
                         && mr.message().status() == app.unichat.model.MessageStatus.SENDING));
         start(chat().get(chat().size() - 3));
         press(going);
@@ -438,7 +438,7 @@ class CaptureUiTest {
     @Test
     void itsPiecesEndAfterAMessageNeverAfterADaysLine() throws Exception {
         List<Message> some = chat().subList(chat().size() - 4, chat().size());
-        ConversationShot.Shot shot = FxWait.fx(() -> ConversationShot.take(new Label("encabezado"), some,
+        ConversationShot.Shot shot = FxWait.fx(() -> ConversationShot.take(new Label("encabezado"), app.unichat.service.ThreadRows.build(some, java.time.ZoneId.systemDefault()),
                 mr -> new Label(mr.message().body()), stage.getScene(), ConversationShot.WIDTH, false, java.time.Duration.ZERO)).get();
         assertEquals(1 + some.size(), shot.ends().size(), "the header's end and each message's: day lines aren't places to cut");
     }

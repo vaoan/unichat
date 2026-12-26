@@ -1,4 +1,6 @@
-package app.unichat.ui.timeline;
+package app.unichat.service;
+
+import app.unichat.api.Timeline;
 
 import app.unichat.model.Message;
 import app.unichat.model.MessageType;
@@ -27,19 +29,19 @@ class ThreadRowsTest {
         Message a2 = msg("@a", DAY1.plusSeconds(60));
         Message b1 = msg("@b", DAY1.plusSeconds(120));
         Message a3 = msg("@a", DAY1.plusSeconds(86400));
-        List<ThreadRows.Row> rows = ThreadRows.build(List.of(a1, a2, b1, a3), ZoneOffset.UTC);
+        List<Timeline.Row> rows = ThreadRows.build(List.of(a1, a2, b1, a3), ZoneOffset.UTC);
 
         assertEquals(6, rows.size());
-        assertInstanceOf(ThreadRows.DayRow.class, rows.get(0));
-        ThreadRows.MessageRow r1 = (ThreadRows.MessageRow) rows.get(1);
-        ThreadRows.MessageRow r2 = (ThreadRows.MessageRow) rows.get(2);
-        ThreadRows.MessageRow r3 = (ThreadRows.MessageRow) rows.get(3);
+        assertInstanceOf(Timeline.DayRow.class, rows.get(0));
+        Timeline.MessageRow r1 = (Timeline.MessageRow) rows.get(1);
+        Timeline.MessageRow r2 = (Timeline.MessageRow) rows.get(2);
+        Timeline.MessageRow r3 = (Timeline.MessageRow) rows.get(3);
         assertTrue(r1.first());
         assertFalse(r1.last());
         assertFalse(r2.first());
         assertTrue(r2.last());
         assertTrue(r3.first() && r3.last());
-        assertInstanceOf(ThreadRows.DayRow.class, rows.get(4));
+        assertInstanceOf(Timeline.DayRow.class, rows.get(4));
     }
 
     @Test
@@ -48,10 +50,10 @@ class ThreadRowsTest {
         Message a2 = msg("@a", DAY1.plusSeconds(301));
         Message sys = msg("@a", DAY1.plusSeconds(310));
         sys.setType(MessageType.SYSTEM);
-        List<ThreadRows.Row> rows = ThreadRows.build(List.of(a1, a2, sys), ZoneOffset.UTC);
-        assertTrue(((ThreadRows.MessageRow) rows.get(1)).last());
-        assertTrue(((ThreadRows.MessageRow) rows.get(2)).first());
-        assertTrue(((ThreadRows.MessageRow) rows.get(3)).first());
+        List<Timeline.Row> rows = ThreadRows.build(List.of(a1, a2, sys), ZoneOffset.UTC);
+        assertTrue(((Timeline.MessageRow) rows.get(1)).last());
+        assertTrue(((Timeline.MessageRow) rows.get(2)).first());
+        assertTrue(((Timeline.MessageRow) rows.get(3)).first());
     }
 
     private static app.unichat.model.KeptLine kept(String id, String fromId, Instant at, String machine) {
@@ -67,21 +69,21 @@ class ThreadRowsTest {
         List<Message> messages = List.of(msg("@a", DAY1), msg("@b", DAY1.plusSeconds(60)));
         assertEquals(ThreadRows.build(messages, ZoneOffset.UTC), ThreadRows.build(messages, kept, true, ZoneOffset.UTC),
                 "while the chat has older history here, nothing kept shows: it would be shown twice");
-        List<ThreadRows.Row> rows = ThreadRows.build(messages, kept, false, ZoneOffset.UTC);
-        assertEquals(new ThreadRows.KeptHeaderRow(3, "pc"), rows.get(0), "the header first, saying where they came from");
-        assertEquals(new ThreadRows.KeptRow(kept.get(0), true, false), rows.get(1));
-        assertEquals(new ThreadRows.KeptRow(kept.get(1), false, true), rows.get(2), "grouped by sender, as messages are");
-        assertEquals(new ThreadRows.KeptRow(kept.get(2), true, true), rows.get(3));
-        assertInstanceOf(ThreadRows.DayRow.class, rows.get(4), "then the chat's own first day");
+        List<Timeline.Row> rows = ThreadRows.build(messages, kept, false, ZoneOffset.UTC);
+        assertEquals(new Timeline.KeptHeaderRow(3, "pc"), rows.get(0), "the header first, saying where they came from");
+        assertEquals(new Timeline.KeptRow(kept.get(0), true, false), rows.get(1));
+        assertEquals(new Timeline.KeptRow(kept.get(1), false, true), rows.get(2), "grouped by sender, as messages are");
+        assertEquals(new Timeline.KeptRow(kept.get(2), true, true), rows.get(3));
+        assertInstanceOf(Timeline.DayRow.class, rows.get(4), "then the chat's own first day");
         assertEquals(ThreadRows.build(messages, ZoneOffset.UTC), rows.subList(4, rows.size()), "the chat's rows as they were");
     }
 
     @Test
     void theHeaderNamesAComputerOnlyWhenAllCameFromIt() {
         Instant old = DAY1.minusSeconds(86400);
-        assertEquals(new ThreadRows.KeptHeaderRow(2, null), ThreadRows.build(List.of(),
+        assertEquals(new Timeline.KeptHeaderRow(2, null), ThreadRows.build(List.of(),
                 List.of(kept("$1", "@a", old, "pc"), kept("$2", "@a", old, "otro")), false, ZoneOffset.UTC).getFirst());
-        assertEquals(new ThreadRows.KeptHeaderRow(1, null), ThreadRows.build(List.of(),
+        assertEquals(new Timeline.KeptHeaderRow(1, null), ThreadRows.build(List.of(),
                 List.of(new app.unichat.model.KeptLine(kept("$1", "@a", old, "pc").text(), null)), false, ZoneOffset.UTC).getFirst(),
                 "this computer's own");
         assertEquals(List.of(), ThreadRows.build(List.of(), List.of(), false, ZoneOffset.UTC), "nothing kept: no header");
@@ -92,10 +94,10 @@ class ThreadRowsTest {
         List<Message> messages = List.of(msg("@a", DAY1), msg("@b", DAY1.plusSeconds(60)));
         List<app.unichat.model.KeptLine> kept = List.of(kept("$1", "@a", DAY1.minusSeconds(600), "pc"),
                 kept("$2", "@b", DAY1.minusSeconds(300), "pc"));
-        List<ThreadRows.Row> rows = ThreadRows.build(messages, kept, false, ZoneOffset.UTC);
-        assertEquals(messages, rows.stream().filter(r -> r instanceof ThreadRows.MessageRow).map(r -> ((ThreadRows.MessageRow) r).message()).toList(),
+        List<Timeline.Row> rows = ThreadRows.build(messages, kept, false, ZoneOffset.UTC);
+        assertEquals(messages, rows.stream().filter(r -> r instanceof Timeline.MessageRow).map(r -> ((Timeline.MessageRow) r).message()).toList(),
                 "every message row is one of the chat's");
-        assertEquals(kept, rows.stream().filter(r -> r instanceof ThreadRows.KeptRow).map(r -> ((ThreadRows.KeptRow) r).line()).toList(),
+        assertEquals(kept, rows.stream().filter(r -> r instanceof Timeline.KeptRow).map(r -> ((Timeline.KeptRow) r).line()).toList(),
                 "the kept ones only as kept rows");
     }
 
@@ -107,12 +109,12 @@ class ThreadRowsTest {
         Message copy = new Message("$1", "!c", "@a", "Ana", false, at);
         here.setBody("hola");
         copy.setBody("hola");
-        var a = new ThreadRows.MessageRow(here, true, true, here.revision());
-        var b = new ThreadRows.MessageRow(copy, true, true, copy.revision());
+        var a = new Timeline.MessageRow(here, true, true, here.revision(), MessageContents.of(here));
+        var b = new Timeline.MessageRow(copy, true, true, copy.revision(), MessageContents.of(copy));
         assertEquals(a, b);
         assertEquals(a.hashCode(), b.hashCode());
         copy.setBody("chao");
-        assertNotEquals(a, new ThreadRows.MessageRow(copy, true, true, copy.revision()), "a changed one is drawn again");
-        assertNotEquals(a, new ThreadRows.MessageRow(here, true, false, here.revision()), "so is one whose place in its group changed");
+        assertNotEquals(a, new Timeline.MessageRow(copy, true, true, copy.revision(), MessageContents.of(copy)), "a changed one is drawn again");
+        assertNotEquals(a, new Timeline.MessageRow(here, true, false, here.revision(), MessageContents.of(here)), "so is one whose place in its group changed");
     }
 }

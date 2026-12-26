@@ -1,6 +1,6 @@
 # matrix — notes for Claude
 
-`ChatService` over Matrix: sync, sending, bridges seen from the client. `MessageHtml` gives the message's HTML to `ui/timeline/HtmlView` and its bridge's link previews to `ui/timeline/LinkPreviewCard`: `ui/timeline/CLAUDE.md`.
+`ChatService` over Matrix: sync, sending, bridges seen from the client. `MessageHtml` gives the message's HTML to `service/MessageTrees` (drawn by `ui/timeline/HtmlView`) and its bridge's link previews to `ui/timeline/LinkPreviewCard`: `ui/timeline/CLAUDE.md`.
 
 - `matrix/` — `MatrixChatService` (facade: lifecycle, sync loop) over `MatrixCore` (shared), `MessageSender`, `ChatActions`,
   `BridgeAccounts`, `DiscordServers`, `ContactActions`, `MediaDownloader`, `SyncCache` (the snapshot, written as it streams) with `SyncFile` (a whole sync read a room at a time), `MatrixLogin`, `Profiles`, `Invites`, `FetchedMessages`; `SyncProcessor`

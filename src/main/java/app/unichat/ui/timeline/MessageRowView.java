@@ -140,8 +140,8 @@ final class MessageRowView {
     }
 
     /** A day's line between messages ("Hoy", "Ayer", a date), as the chat and a capture of it draw it. */
-    static Node dayRow(ThreadRows.DayRow d) {
-        Label l = new Label(Formats.daySeparator(d.day(), java.time.Instant.now(), ZoneId.systemDefault()));
+    static Node dayRow(app.unichat.api.Timeline.DayRow d) {
+        Label l = new Label(d.label());
         l.getStyleClass().add("day-separator");
         HBox box = new HBox(l);
         box.setAlignment(Pos.CENTER);
@@ -149,7 +149,7 @@ final class MessageRowView {
         return box;
     }
 
-    Node node(ThreadRows.MessageRow row, double width) {
+    Node node(app.unichat.api.Timeline.MessageRow row, double width) {
         Message m = row.message();
         if (m.type() == MessageType.SYSTEM) {
             Label l = new Label(m.body());
@@ -206,7 +206,7 @@ final class MessageRowView {
         return line;
     }
 
-    private Node bubble(Message m, ThreadRows.MessageRow row, double maxWidth) {
+    private Node bubble(Message m, app.unichat.api.Timeline.MessageRow row, double maxWidth) {
         boolean out = m.outgoing();
         VBox bubble = new VBox(4);
         bubble.getStyleClass().addAll("bubble", out ? "out" : "in");
@@ -222,7 +222,7 @@ final class MessageRowView {
         String replyToId = m.replyToId();
         if (replyToId != null) bubble.getChildren().add(replyQuote(m, replyToId, maxWidth));
 
-        content(m, bubble, maxWidth);
+        content(m, row.content(), bubble, maxWidth);
 
         if (!m.deleted() && !m.buttons().isEmpty()) bubble.getChildren().add(BusinessButtons.of(m.buttons(), maxWidth - 24));
 
@@ -233,31 +233,35 @@ final class MessageRowView {
         return bubble;
     }
 
-    /** What the message is, drawn by its kind: deleted, a video or picture, a voice note, a file, big emoji or text. */
-    private void content(Message m, VBox bubble, double maxWidth) {
+    /** What the message is, drawn as the core says: deleted, a video or picture, a voice note, a file, big emoji or words. */
+    private void content(Message m, app.unichat.api.Timeline.Content c, VBox bubble, double maxWidth) {
         List<Node> into = bubble.getChildren();
-        boolean picture = m.type() == MessageType.IMAGE || m.type() == MessageType.STICKER;
-        if (m.deleted()) {
-            Label l = new Label(I18n.t("message.deleted"));
-            l.getStyleClass().add("deleted-text");
-            into.add(l);
-        } else if (m.playsInline() || picture) {
-            bubble.getStyleClass().add(m.type() == MessageType.STICKER ? "sticker" : "media");
-            Node shown = m.playsInline() ? media.inlineVideoNode(m) : media.imageNode(m);
-            into.add(shown);
-            if (m.caption() != null) caption(m, into, Math.min(maxWidth, Math.max(MIN_CAPTION_WIDTH, shown.prefWidth(-1))));
-        } else if (m.type() == MessageType.AUDIO && m.mediaUrl() != null) {
-            into.add(media.audioNode(m, chat.get()));
-            into.add(media.transcriptNode(m, maxWidth));
-            caption(m, into, maxWidth - 24);
-        } else if (m.isMedia()) {
-            into.add(media.fileNode(m));
-            caption(m, into, maxWidth - 24);
-        } else if (m.type() == MessageType.TEXT && RichText.isJumboEmoji(m.body()) && m.replyToId() == null) {
-            bubble.getStyleClass().add("jumbo");
-            into.add(jumbo(m));
-        } else {
-            text(m, into, maxWidth - 24);
+        switch (c.shape()) {
+            case DELETED -> {
+                Label l = new Label(I18n.t("message.deleted"));
+                l.getStyleClass().add("deleted-text");
+                into.add(l);
+            }
+            case INLINE_VIDEO, PICTURE -> {
+                bubble.getStyleClass().add(m.type() == MessageType.STICKER ? "sticker" : "media");
+                Node shown = c.shape() == app.unichat.api.Timeline.Shape.INLINE_VIDEO ? media.inlineVideoNode(m) : media.imageNode(m);
+                into.add(shown);
+                if (m.caption() != null) caption(m, c, into, Math.min(maxWidth, Math.max(MIN_CAPTION_WIDTH, shown.prefWidth(-1))));
+            }
+            case AUDIO -> {
+                into.add(media.audioNode(m, chat.get()));
+                into.add(media.transcriptNode(m, maxWidth));
+                caption(m, c, into, maxWidth - 24);
+            }
+            case FILE -> {
+                into.add(media.fileNode(m));
+                caption(m, c, into, maxWidth - 24);
+            }
+            case JUMBO -> {
+                bubble.getStyleClass().add("jumbo");
+                into.add(jumbo(m));
+            }
+            case WORDS -> text(m, c, into, maxWidth - 24);
         }
     }
 
@@ -273,20 +277,18 @@ final class MessageRowView {
     }
 
     /** Under a picture, video, voice note or file: the text sent with it, whole, as X and WhatsApp show it. */
-    private void caption(Message m, List<Node> into, double width) {
+    private void caption(Message m, app.unichat.api.Timeline.Content c, List<Node> into, double width) {
         if (m.caption() == null) return;
-        Node text = words(m, width);
+        Node text = words(m, c, width);
         text.getStyleClass().add("media-caption");
         into.add(text);
     }
 
-    /** A message's words: its HTML, or its text with its links. */
-    private Node words(Message m, double textWidth) {
-        String html = m.html();
-        if (html != null && m.type() != MessageType.EMOTE) return HtmlView.of(html, textWidth, media, openLink);
-        String body = m.type() == MessageType.EMOTE ? "* " + m.senderName() + " " + m.body() : m.body();
+    /** A message's words as the core's tree: its HTML's blocks, or its text with its links in one line. */
+    private Node words(Message m, app.unichat.api.Timeline.Content c, double textWidth) {
+        if (m.html() != null && m.type() != MessageType.EMOTE) return HtmlView.of(c.words(), textWidth, media, openLink);
         TextFlow flow = new TextFlow();
-        flow.getChildren().addAll(RichText.nodes(body, openLink, textWidth));
+        flow.getChildren().addAll(HtmlView.line(c.words(), openLink, textWidth));
         flow.getStyleClass().add("message-text");
         flow.setLineSpacing(Theme.lineSpacing());
         if (m.type() == MessageType.NOTICE) flow.getStyleClass().add("notice");
@@ -295,12 +297,12 @@ final class MessageRowView {
     }
 
     /** A text message: its HTML or text, its link preview, and players for the videos its links lead to. */
-    private void text(Message m, List<Node> into, double textWidth) {
-        into.add(words(m, textWidth));
+    private void text(Message m, app.unichat.api.Timeline.Content c, List<Node> into, double textWidth) {
+        into.add(words(m, c, textWidth));
         boolean ownMedia = followedByItsOwnMedia(m);
         for (LinkPreview p : m.linkPreviews()) into.add(cardWithItsVideo(p, ownMedia, textWidth));
         if (!m.linkPreviews().isEmpty() || ownMedia) return;
-        List<String> links = links(m);
+        List<String> links = c.links();
         // An embed (Discord's) already shows the page: only its video is missing. Otherwise the first link gets its card,
         // as Telegram gives one per message.
         if (m.htmlText() != null) into.add(media.linkPlayers(links, chat.get(), textWidth));
@@ -358,12 +360,6 @@ final class MessageRowView {
         Label l = new Label(I18n.t("messageFix.working"), wheel);
         l.getStyleClass().addAll("transcript-status", "message-fixing");
         return l;
-    }
-
-    private static List<String> links(Message m) {
-        java.util.Set<String> out = new java.util.LinkedHashSet<>(m.html() != null ? HtmlView.links(m.html()) : RichText.addresses(m.body()));
-        m.linkPreviews().stream().map(LinkPreview::url).filter(u -> !u.isEmpty()).forEach(out::add);
-        return List.copyOf(out);
     }
 
     /** A bridge sends the video it could get as a message of its own right after, at the same moment: no second player. */

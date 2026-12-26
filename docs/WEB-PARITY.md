@@ -20,6 +20,11 @@ The chat list (phase 2) is the core's drawing in both windows: the bars and toas
 their questions (`chatList`), new chat (`newChat`), loading older chats (`loadOlder`) and the rail. Two task bars stay
 the Java window's own until their areas are the core's: forwards (phase 3) and audio playing (phase 5).
 
+The open chat (phase 3) has its core half: the `timeline` role (per window) gives the rows (day lines, groups, kept
+texts), what each message says as a tree of parts a window may draw (`api/MessageTree`, no HTML), its menu and hover,
+the pinned bar, loading older messages, what was shared and which pictures a viewer steps through. The Java window draws
+them; the web window doesn't yet. Phase 3's rows name the core's tests until the web window's own are written.
+
 | Area | Feature | Web test | Phase |
 |---|---|---|---|
 | Window frame, bars, toasts | Three columns: rail, chat list (260 to 480 px), open chat with its side panel. | WebShellUiTest.itListsTheCoresChats | 1 |
@@ -59,19 +64,19 @@ the Java window's own until their areas are the core's: forwards (phase 3) and a
 | Load older chats | It runs `OlderChats.plans/load/loading`; each result shows for 6 s. | WebOlderChatsUiTest.loadingRunsAndEachResultShowsForItsTime | 2 |
 | Side panel and info | Tabs: profile, emojis, stickers, GIFs, favorites. The last one is remembered (`panel.tab`, `panel.mediaTab`). | — | 3 |
 | Side panel and info | Profile: | — | 3 |
-| Side panel and info | Shared media: photos, videos, audio, links, files, with "Go to message". It can be hidden per chat (`mediaHidden`). | — | 3 |
+| Side panel and info | Shared media: photos, videos, audio, links, files, with "Go to message". It can be hidden per chat (`mediaHidden`). | SharedMediaTest.eachThingOnItsShelfNewestFirstWithoutStickersNorDeleted, SharedMediaTest.aChatThatHidesItSharesNothingAndTheGalleryStepsThroughPictures | 3 |
 | Side panel and info | Chat options, General: | — | 3 |
 | Side panel and info | Chat options, Danger: leave or delete, asked twice. | — | 3 |
 | Open chat | Header: | — | 3 |
 | Open chat | Typing line. | — | 3 |
-| Open chat | Pinned bar: "1 of 3", go to the pin (loading history page by page), unpin (`PinnedMessages.get().of/unpin`). | — | 3 |
-| Open chat | "Load older messages" (`hasOlder`, `loadOlder`); it loads by itself when there are fewer than 20 messages. | — | 3 |
+| Open chat | Pinned bar: "1 of 3", go to the pin (loading history page by page), unpin (`PinnedMessages.get().of/unpin`). | OpenChatsTest.severalPinsSayWhichAndTheBarGoesFromOneToTheNext, OpenChatsTest.aPinFromLongAgoIsFoundLoadingTheHistoryPageByPage | 3 |
+| Open chat | "Load older messages" (`hasOlder`, `loadOlder`); it loads by itself when there are fewer than 20 messages. | OpenChatsTest.theBarShowsWhileThereIsMoreAndSaysWhenItLoads, OpenChatsTest.aShortChatLoadsMoreByItselfWhenOpened | 3 |
 | Open chat | Texts kept from other computers, above the start (`Saving.olderThan`, `addArrivalListener`, `CloudSync.computers`). | — | 3 |
-| Open chat | Day separators; consecutive messages grouped. | — | 3 |
-| Open chat | A message shows: | — | 3 |
+| Open chat | Day separators; consecutive messages grouped. | ThreadRowsTest.groupsConsecutiveMessagesAndInsertsDaySeparators | 3 |
+| Open chat | A message shows: | MessageTreesTest.eachMessageHasItsShape, MessageTreesTest.whatCouldActOnItsOwnNeverGetsIn | 3 |
 | Open chat | Reaction pills say who reacted; a click toggles yours (`toggleReaction`). | — | 3 |
-| Open chat | Hover: react (six quick reactions and "more"), reply, menu. | — | 3 |
-| Open chat | A message's menu, in order: | — | 3 |
+| Open chat | Hover: react (six quick reactions and "more"), reply, menu. | MessageMenusTest.theHoverOffersTheChatsReactionsAndReply | 3 |
+| Open chat | A message's menu, in order: | MessageMenusTest.aTextOfMineHasItsItemsInTheMenusOrder, MessageMenusTest.anItemNoLongerOfferedOrAWindowsOwnIsRefused | 3 |
 | Open chat | Selection modes (forward, delete, capture): | — | 3 |
 | Open chat | Forward sheet: | — | 3 |
 | Open chat | Delete: asked twice, then one by one (`deleteMessage`). | — | 3 |

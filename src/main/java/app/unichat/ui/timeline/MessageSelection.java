@@ -54,7 +54,7 @@ final class MessageSelection {
      */
     private final HBox ends = new HBox(16);
 
-    private final ListView<ThreadRows.Row> list;
+    private final ListView<app.unichat.api.Timeline.Row> list;
     private final Consumer<Boolean> showBar;
     private @Nullable Purpose purpose;
     private final Set<String> picked = new LinkedHashSet<>();
@@ -75,7 +75,7 @@ final class MessageSelection {
             KeyCode.END, KeyCode.TAB, KeyCode.F6);
 
     /** {@code showBar}: the bar in the header's buttons' place (true) or the buttons back (false). */
-    MessageSelection(ListView<ThreadRows.Row> list, Consumer<Boolean> showBar) {
+    MessageSelection(ListView<app.unichat.api.Timeline.Row> list, Consumer<Boolean> showBar) {
         this.list = list;
         this.showBar = showBar;
         count.getStyleClass().add("selection-count");
@@ -104,7 +104,7 @@ final class MessageSelection {
             if (on) e.consume();
         });
         // A message deleted or gone meanwhile no longer counts.
-        list.getItems().addListener((javafx.collections.ListChangeListener<ThreadRows.Row>) c -> {
+        list.getItems().addListener((javafx.collections.ListChangeListener<app.unichat.api.Timeline.Row>) c -> {
             if (on) sync();
         });
     }
@@ -172,14 +172,14 @@ final class MessageSelection {
     List<Message> messages() {
         if (purpose == null) return List.of();
         java.util.Collection<String> in = purpose.range() ? inRange() : picked;
-        return list.getItems().stream().filter(r -> r instanceof ThreadRows.MessageRow mr && in.contains(mr.message().id()))
-                .map(r -> ((ThreadRows.MessageRow) r).message()).filter(purpose.pickable()).toList();
+        return list.getItems().stream().filter(r -> r instanceof app.unichat.api.Timeline.MessageRow mr && in.contains(mr.message().id()))
+                .map(r -> ((app.unichat.api.Timeline.MessageRow) r).message()).filter(purpose.pickable()).toList();
     }
 
     /** The ids of the chat's messages, in its order, as the list has them. */
     private List<String> ids() {
-        return list.getItems().stream().filter(r -> r instanceof ThreadRows.MessageRow)
-                .map(r -> ((ThreadRows.MessageRow) r).message().id()).toList();
+        return list.getItems().stream().filter(r -> r instanceof app.unichat.api.Timeline.MessageRow)
+                .map(r -> ((app.unichat.api.Timeline.MessageRow) r).message().id()).toList();
     }
 
     private Set<String> inRange() {
@@ -199,7 +199,7 @@ final class MessageSelection {
         if (!on || e.getButton() != MouseButton.PRIMARY) return;
         if (e.getTarget() instanceof Node n && inMarker(n)) return; // its ✕ takes that end away
         ListCell<?> cell = e.getTarget() instanceof Node n ? cellOf(n) : null;
-        if (cell == null || !(cell.getItem() instanceof ThreadRows.MessageRow mr)) return;
+        if (cell == null || !(cell.getItem() instanceof app.unichat.api.Timeline.MessageRow mr)) return;
         if (e.getEventType() == MouseEvent.MOUSE_CLICKED) {
             list.requestFocus(); // the press that would have is taken: Space and Enter go on from here
             list.getSelectionModel().select(cell.getIndex());
@@ -228,8 +228,8 @@ final class MessageSelection {
             sync();
             return;
         }
-        List<Message> all = list.getItems().stream().filter(r -> r instanceof ThreadRows.MessageRow)
-                .map(r -> ((ThreadRows.MessageRow) r).message()).toList();
+        List<Message> all = list.getItems().stream().filter(r -> r instanceof app.unichat.api.Timeline.MessageRow)
+                .map(r -> ((app.unichat.api.Timeline.MessageRow) r).message()).toList();
         int from = last == null ? -1 : indexOf(all, last);
         int to = indexOf(all, m.id());
         if (extend && from >= 0 && to >= 0) {
@@ -269,7 +269,7 @@ final class MessageSelection {
 
     private @Nullable Message message(@Nullable String id) {
         if (id == null) return null;
-        for (ThreadRows.Row r : list.getItems()) if (r instanceof ThreadRows.MessageRow mr && mr.message().id().equals(id)) return mr.message();
+        for (app.unichat.api.Timeline.Row r : list.getItems()) if (r instanceof app.unichat.api.Timeline.MessageRow mr && mr.message().id().equals(id)) return mr.message();
         return null;
     }
 

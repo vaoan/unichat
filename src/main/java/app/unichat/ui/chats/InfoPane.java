@@ -207,6 +207,11 @@ public final class InfoPane extends ScrollPane {
         return b;
     }
 
+    /** The window's open chat in the core: what its profile's "Media" shows. */
+    public void setTimeline(app.unichat.api.Timeline timeline) {
+        media.setTimeline(timeline);
+    }
+
     /** The window's player: the profile's audio plays right there. */
     public void setAudio(AudioPlayback audio) {
         media.setAudio(audio);

@@ -160,9 +160,10 @@ public final class MainView extends StackPane {
         barsView = new BarsView(roles.bars(), stage, openLink, this::showToast, this::openChatId, this::toast);
         listPane.setFooter(barsView.update());
         listPane.setFooter(barsView.alerts());
-        thread = new ThreadPane(this.svc, openLink, this::toggleInfo, this::toast, audio, menus, library, place);
+        thread = new ThreadPane(this.svc, roles.timeline(), openLink, this::toggleInfo, this::toast, audio, menus, library, place);
         info = new InfoPane(this.svc, this::toggleInfo, this::toast);
         info.setAudio(audio);
+        info.setTimeline(roles.timeline());
         panel = new SidePanel(info);
         thread.setOnShowServer(id -> {
             listPane.showSpace(id);

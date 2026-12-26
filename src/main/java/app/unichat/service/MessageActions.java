@@ -1,4 +1,4 @@
-package app.unichat.ui.timeline;
+package app.unichat.service;
 
 import app.unichat.model.MessageLinks;
 
@@ -79,7 +79,7 @@ public final class MessageActions {
     }
 
     /** Not while mine has only its temporary id, or waits to go again (sending, failed). */
-    static boolean onServer(Message m) {
+    public static boolean onServer(Message m) {
         return m.status() != MessageStatus.SENDING && m.status() != MessageStatus.FAILED;
     }
 

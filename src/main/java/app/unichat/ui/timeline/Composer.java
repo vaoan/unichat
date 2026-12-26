@@ -1,5 +1,6 @@
 package app.unichat.ui.timeline;
 
+import app.unichat.service.MessageActions;
 import app.unichat.api.Core;
 import app.unichat.ui.FxCoalescer;
 import app.unichat.ui.Icons;

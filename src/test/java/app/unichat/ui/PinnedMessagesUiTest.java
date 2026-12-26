@@ -51,7 +51,7 @@ class PinnedMessagesUiTest {
 
     /** Whether {@code m} is the selected row and drawn in the list. */
     private boolean shown(Message m) throws InterruptedException {
-        return FxWait.fx(() -> w.cellOf(m) != null && w.list().getSelectionModel().getSelectedItem() instanceof app.unichat.ui.timeline.ThreadRows.MessageRow mr
+        return FxWait.fx(() -> w.cellOf(m) != null && w.list().getSelectionModel().getSelectedItem() instanceof app.unichat.api.Timeline.MessageRow mr
                 && mr.message().id().equals(m.id()));
     }
 

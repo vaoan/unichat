@@ -1,13 +1,11 @@
 package app.unichat.ui.timeline;
 
 import app.unichat.api.Core;
+import app.unichat.api.Timeline;
 import app.unichat.model.Chat;
 import app.unichat.service.ChatService;
-import app.unichat.support.I18n;
 import app.unichat.ui.Nodes;
-import app.unichat.service.Accounts;
 import app.unichat.ui.chats.Avatar;
-import app.unichat.service.SpaceTree;
 import javafx.geometry.Pos;
 import javafx.scene.control.Hyperlink;
 import javafx.scene.control.Label;
@@ -20,14 +18,16 @@ import java.util.function.Consumer;
 /** The open chat's header without its buttons: its picture, its name, the server a channel belongs to, and what's under. */
 final class ThreadTitle {
     private final ChatService svc;
+    private final Timeline timeline;
     private final Avatar avatar = new Avatar(34);
     private final Label title = new Label();
     private final Label subtitle = new Label();
     /** The server a channel belongs to ("Servidor Unichat ›"): opens its channels in the list. */
     private final Hyperlink serverLink = new Hyperlink();
 
-    ThreadTitle(ChatService svc) {
+    ThreadTitle(ChatService svc, Timeline timeline) {
         this.svc = svc;
+        this.timeline = timeline;
     }
 
     /**
@@ -58,24 +58,21 @@ final class ThreadTitle {
         return row;
     }
 
-    /** Shows {@code c}: its picture and network, its name, its server, and its network, account, members and mute. */
+    /** Shows {@code c}: its picture and network, and what the core says its header says. */
     void show(Chat c) {
         avatar.set(c.title(), c.id(), c.avatarUrl(), svc);
         avatar.setNetwork(c.network(), Core.preferences().showNetworkBadges());
-        title.setText(c.title());
-        Chat server = SpaceTree.serverOf(c, svc.chats());
+        Timeline.Header h = timeline.header(c.id());
+        if (h == null) return;
+        title.setText(h.title());
+        String server = h.serverId();
         Nodes.show(serverLink, server != null);
         if (server != null) {
-            serverLink.setText(server.title() + " ›");
-            serverLink.setUserData(server.id());
-            serverLink.setAccessibleText(I18n.t("thread.viewChannels", server.title()));
-            serverLink.setTooltip(new javafx.scene.control.Tooltip(I18n.t("thread.viewChannels", server.title())));
+            serverLink.setText(h.serverLink());
+            serverLink.setUserData(server);
+            serverLink.setAccessibleText(h.serverA11y());
+            serverLink.setTooltip(new javafx.scene.control.Tooltip(h.serverA11y()));
         }
-        StringBuilder sub = new StringBuilder(c.network().displayName());
-        String account = Accounts.forChat(svc, c);
-        if (account != null) sub.append(" · ").append(account);
-        if (c.group()) sub.append(" · ").append(I18n.t("thread.participants", c.members().size()));
-        if (c.muted()) sub.append(" · ").append(I18n.t("thread.muted"));
-        subtitle.setText(sub.toString());
+        subtitle.setText(h.subtitle());
     }
 }

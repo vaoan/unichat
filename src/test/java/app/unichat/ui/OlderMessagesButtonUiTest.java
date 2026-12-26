@@ -139,7 +139,7 @@ class OlderMessagesButtonUiTest {
             FxWait.settled();
             assertTrue(FxWait.fx(() -> w.svc.messages(CHAT).stream().anyMatch(m -> m.id().equals(pinnedId))),
                     "precondition: the pinned one is loaded now");
-            assertFalse(FxWait.fx(() -> w.list().getSelectionModel().getSelectedItem() instanceof app.unichat.ui.timeline.ThreadRows.MessageRow mr
+            assertFalse(FxWait.fx(() -> w.list().getSelectionModel().getSelectedItem() instanceof app.unichat.api.Timeline.MessageRow mr
                     && mr.message().id().equals(pinnedId)), "the failed reveal didn't come back to jump to the pinned one");
             assertEquals(asked + 2, w.svc.historyRequests(CHAT), "and no load went on looking for it");
         } finally {
@@ -258,7 +258,7 @@ class OlderMessagesButtonUiTest {
         FxWait.until("Space loaded the history", () -> w.svc.messages(CHAT).size() == all);
         FxWait.until("the button is gone at the chat's start", () -> !shown());
         FxWait.until("the focus went on to the messages, not nowhere", () -> w.scene.getFocusOwner() == w.list());
-        assertTrue(FxWait.fx(() -> w.list().getSelectionModel().getSelectedItem() instanceof app.unichat.ui.timeline.ThreadRows.MessageRow mr
+        assertTrue(FxWait.fx(() -> w.list().getSelectionModel().getSelectedItem() instanceof app.unichat.api.Timeline.MessageRow mr
                 && mr.message().id().equals(w.svc.messages(CHAT).getFirst().id())), "the oldest message is the one selected");
     }
 

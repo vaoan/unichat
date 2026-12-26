@@ -1,6 +1,5 @@
 package app.unichat.ui.timeline;
 
-import app.unichat.model.Message;
 import app.unichat.support.I18n;
 import edu.umd.cs.findbugs.annotations.SuppressFBWarnings;
 import javafx.application.Platform;
@@ -57,21 +56,23 @@ final class ConversationShot {
     private ConversationShot() {}
 
     /**
-     * Draws {@code messages} under {@code header} ({@code rowNode} draws a message as the chat does), {@code width}
+     * Draws {@code shown} (the core's rows of the messages picked) under {@code header} ({@code rowNode} draws a message as the chat does), {@code width}
      * wide, with {@code look}'s look; on the FX thread. Done once the pictures loaded or {@code wait} passed.
      */
-    static CompletableFuture<Shot> take(Node header, List<Message> messages, Function<ThreadRows.MessageRow, Node> rowNode,
+    static CompletableFuture<Shot> take(Node header, List<app.unichat.api.Timeline.Row> shown, Function<app.unichat.api.Timeline.MessageRow, Node> rowNode,
                                         Scene look, double width, boolean footer, Duration wait) {
-        if (messages.size() > MAX_MESSAGES) return CompletableFuture.failedFuture(new TooLong());
+        if (shown.stream().filter(r -> r instanceof app.unichat.api.Timeline.MessageRow).count() > MAX_MESSAGES) {
+            return CompletableFuture.failedFuture(new TooLong());
+        }
         Node top = header;
         VBox rows = new VBox();
         rows.getStyleClass().addAll("timeline", "shot-rows");
-        for (ThreadRows.Row r : ThreadRows.build(messages, ZoneId.systemDefault())) {
-            Node n = r instanceof ThreadRows.MessageRow mr ? rowNode.apply(mr) : MessageRowView.dayRow((ThreadRows.DayRow) r);
+        for (app.unichat.api.Timeline.Row r : shown) {
+            Node n = r instanceof app.unichat.api.Timeline.MessageRow mr ? rowNode.apply(mr) : MessageRowView.dayRow((app.unichat.api.Timeline.DayRow) r);
             HBox cell = new HBox(n);
             HBox.setHgrow(n, javafx.scene.layout.Priority.ALWAYS);
             cell.getStyleClass().add("shot-row");
-            if (r instanceof ThreadRows.MessageRow) cell.setUserData(true); // a piece may end after it, not after a day's line
+            if (r instanceof app.unichat.api.Timeline.MessageRow) cell.setUserData(true); // a piece may end after it, not after a day's line
             rows.getChildren().add(cell);
         }
         VBox root = new VBox(top, rows);

@@ -1,7 +1,6 @@
 package app.unichat.ui.timeline;
 
-import app.unichat.model.PinnedMessage;
-import app.unichat.service.PinnedMessages;
+import app.unichat.api.Timeline;
 import app.unichat.support.I18n;
 import app.unichat.ui.Icons;
 import app.unichat.ui.Nodes;
@@ -15,31 +14,26 @@ import javafx.scene.layout.Priority;
 import javafx.scene.layout.VBox;
 import org.jspecify.annotations.Nullable;
 
-import java.util.List;
 import java.util.function.Consumer;
 
 /**
  * The open chat's pinned messages, on a bar under its header, as Telegram has it: always in view however far back they
- * are (what they said is kept with the pin), "1 de 3" when there are several. A click goes to the one shown and the bar
- * moves on to the next; its ✕ unpins it.
+ * are, "1 de 3" when there are several. The core says what it shows and which pin ({@link Timeline#pins}); a click goes
+ * to the one shown and the bar moves on to the next; its ✕ unpins it.
  */
 final class PinnedBar {
+    private final Timeline timeline;
     private final HBox box;
+    private final Label title = new Label();
     private final Label count = new Label();
     private final Label preview = new Label();
     private final Button go;
     private final Button unpin;
-    @SuppressWarnings("UnnecessaryLambda") // one instance: removeListener takes away what addListener added
-    private final Consumer<String> onChange = chat -> {
-        if (Platform.isFxApplicationThread()) changed(chat);
-        else Platform.runLater(() -> changed(chat));
-    };
     private @Nullable String chatId;
-    private int index;
 
-    /** {@code reveal}: goes to the message in the chat (loading its history if it must). */
-    PinnedBar(Consumer<PinnedMessage> reveal) {
-        Label title = new Label(I18n.t("pinned.title"));
+    /** {@code reveal}: goes to the message, by its id, once the core found it (loading its history if it must). */
+    PinnedBar(Timeline timeline, Consumer<String> reveal, Consumer<String> toast) {
+        this.timeline = timeline;
         title.getStyleClass().add("pinned-title");
         count.getStyleClass().add("pinned-count");
         preview.getStyleClass().add("pinned-preview");
@@ -55,58 +49,48 @@ final class PinnedBar {
         go.setMnemonicParsing(false);
         HBox.setHgrow(go, Priority.ALWAYS);
         go.setOnAction(e -> {
-            List<PinnedMessage> pins = pins();
-            if (pins.isEmpty()) return;
-            PinnedMessage shown = pins.get(index % pins.size());
-            index = (index + 1) % pins.size(); // the next click goes to the next one, as in Telegram
-            redraw();
-            reveal.accept(shown);
+            String chat = chatId;
+            if (chat == null) return;
+            var _ = timeline.goToPin(chat).whenComplete((id, err) -> Platform.runLater(() -> {
+                if (!chat.equals(chatId)) return; // another chat opened meanwhile: its own
+                if (err != null) toast.accept(app.unichat.support.Errors.message(err));
+                else reveal.accept(id);
+            }));
         });
         unpin = Icons.iconButton(Icons.CLOSE, I18n.t("pinned.unpin"), () -> {
-            List<PinnedMessage> pins = pins();
-            String chat = chatId; // pins() has some only with a chat shown
-            if (chat != null && !pins.isEmpty()) PinnedMessages.get().unpin(chat, pins.get(index % pins.size()).messageId());
+            String chat = chatId;
+            if (chat != null) timeline.unpin(chat);
         });
         unpin.getStyleClass().add("pinned-unpin");
         box = new HBox(4, go, unpin);
         box.setAlignment(Pos.CENTER_LEFT);
         box.getStyleClass().add("pinned-bar");
-        PinnedMessages.get().addListener(onChange);
         Nodes.show(box, false);
     }
 
     Node node() { return box; }
 
-    /** The chat opened: its pins, from the newest. */
+    /** The chat opened (null: none), its bar as the core draws it. */
     void show(@Nullable String shown) {
         this.chatId = shown;
-        index = 0;
         redraw();
     }
 
-    /** The pins stop being heard: the store outlives this chat's view. */
-    void dispose() {
-        PinnedMessages.get().removeListener(onChange);
-    }
-
-    private void changed(String chat) {
+    /** Chat {@code chat}'s pins changed: drawn again if it's the one shown. FX thread. */
+    void changed(String chat) {
         if (chat.equals(chatId)) redraw();
     }
 
-    private List<PinnedMessage> pins() {
-        return chatId == null ? List.of() : PinnedMessages.get().of(chatId);
-    }
-
     private void redraw() {
-        List<PinnedMessage> pins = pins();
-        Nodes.show(box, !pins.isEmpty());
-        if (pins.isEmpty()) return;
-        index = Math.min(index, pins.size() - 1);
-        PinnedMessage p = pins.get(index);
-        count.setText(pins.size() > 1 ? I18n.t("pinned.count", index + 1, pins.size()) : "");
-        Nodes.show(count, pins.size() > 1);
-        String text = p.sender().isEmpty() ? p.preview() : p.sender() + ": " + p.preview();
-        preview.setText(text);
-        go.setAccessibleText(I18n.t("pinned.goTo", text));
+        String chat = chatId;
+        Timeline.PinsView v = chat == null ? null : timeline.pins(chat);
+        Nodes.show(box, v != null);
+        if (v == null) return;
+        title.setText(v.title());
+        count.setText(v.count());
+        Nodes.show(count, !v.count().isEmpty());
+        preview.setText(v.preview());
+        go.setAccessibleText(v.goA11y());
+        unpin.setAccessibleText(v.unpin());
     }
 }

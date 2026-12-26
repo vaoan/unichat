@@ -1,7 +1,11 @@
 package app.unichat.ui.media;
 
+import app.unichat.api.Timeline;
+import app.unichat.api.Timeline.SharedItem;
+import app.unichat.api.Timeline.SharedView;
+import app.unichat.api.Timeline.Shelf;
+import app.unichat.api.Timeline.ShelfKind;
 import app.unichat.ui.Browser;
-import app.unichat.support.Formats;
 import app.unichat.ui.Icons;
 import app.unichat.ui.chats.ChatMenus;
 import app.unichat.ui.timeline.RichText;
@@ -10,7 +14,6 @@ import app.unichat.model.Message;
 import app.unichat.model.MessageType;
 import app.unichat.service.ChatService;
 import app.unichat.support.I18n;
-import app.unichat.support.Urls;
 import javafx.application.Platform;
 import javafx.scene.Node;
 import javafx.scene.control.Button;
@@ -26,11 +29,9 @@ import javafx.scene.layout.VBox;
 import javafx.stage.Window;
 import org.jspecify.annotations.Nullable;
 
-import java.time.ZoneId;
-import java.time.format.DateTimeFormatter;
-import java.util.ArrayList;
+import java.util.HashMap;
 import java.util.List;
-import java.util.Locale;
+import java.util.Map;
 import java.util.function.Consumer;
 import java.util.function.Supplier;
 
@@ -39,65 +40,15 @@ import java.util.function.Supplier;
  * first. Photos keep their shape (shown whole in their square, never stretched). A chat can hide it (its options).
  */
 public final class ProfileMedia {
-    enum Shelf { PHOTOS, VIDEOS, AUDIOS, LINKS, FILES }
-
-    /** A link written in a message. */
-    record Link(String url, Message from) {}
-
-    /** The chat's shared things by kind, newest first, at most {@link #MAX} of each. Pure. */
-    record Contents(List<Message> photos, List<Message> videos, List<Message> audios, List<Link> links, List<Message> files) {
-        static final int MAX = 60;
-
-        static Contents of(List<Message> messages) {
-            List<Message> photos = new ArrayList<>();
-            List<Message> videos = new ArrayList<>();
-            List<Message> audios = new ArrayList<>();
-            List<Message> files = new ArrayList<>();
-            List<Link> links = new ArrayList<>();
-            for (int i = messages.size() - 1; i >= 0; i--) {
-                Message m = messages.get(i);
-                if (m.deleted()) continue;
-                if (m.mediaUrl() != null) {
-                    switch (m.type()) {
-                        case IMAGE -> add(photos, m);
-                        case VIDEO -> add(videos, m);
-                        case AUDIO -> add(audios, m); // voice notes and music: heard here, not opened elsewhere
-                        case FILE -> add(files, m);
-                        default -> { } // stickers aren't shared things
-                    }
-                }
-                for (String url : Urls.in(m.body())) if (links.size() < MAX) links.add(new Link(url, m));
-            }
-            return new Contents(photos, videos, audios, links, files);
-        }
-
-        private static void add(List<Message> to, Message m) {
-            if (to.size() < MAX) to.add(m);
-        }
-
-        int count(Shelf s) {
-            return switch (s) {
-                case PHOTOS -> photos.size();
-                case VIDEOS -> videos.size();
-                case AUDIOS -> audios.size();
-                case LINKS -> links.size();
-                case FILES -> files.size();
-            };
-        }
-
-        boolean isEmpty() {
-            return photos.isEmpty() && videos.isEmpty() && audios.isEmpty() && links.isEmpty() && files.isEmpty();
-        }
-    }
-
-    private static final DateTimeFormatter DAY = DateTimeFormatter.ofPattern("d MMM yyyy", Locale.ROOT);
     private static final int TILE = 84;
 
     private final ChatService svc;
     private final Supplier<@Nullable Window> window;
     private final Consumer<String> toast;
     /** The tab open, kept while the profile is drawn again (it is on every message). */
-    private Shelf open = Shelf.PHOTOS;
+    private ShelfKind open = ShelfKind.PHOTOS;
+    /** The window's open chat in the core: what was shared, as it says. Null until given: nothing shown. */
+    private @Nullable Timeline timeline;
     private Consumer<Message> jump = m -> { };
     /** The window's player (one at a time); null until given: an audio then opens like a file. */
     private @Nullable AudioPlayback audio;
@@ -109,24 +60,28 @@ public final class ProfileMedia {
         this.toast = toast;
     }
 
+    /** The core's open chat for this window, from now. */
+    public void setTimeline(Timeline t) { this.timeline = t; }
+
     /** "Ir al mensaje": shows in the chat the message a thing was shared in. */
     public void setOnJump(Consumer<Message> onJump) {
         this.jump = onJump;
     }
 
+    /** What the core says was shared in {@code c}: no shelves when nothing was, or the chat hides it. */
+    private SharedView view(Chat c) {
+        Timeline t = timeline;
+        return t == null ? new SharedView(List.of()) : t.shared(c.id());
+    }
+
     /** The section for {@code c}; nothing when nothing was shared or the chat hides it. */
     public List<Node> section(Chat c) {
         shownChat = c;
-        Contents contents = Contents.of(svc.messages(c.id()));
-        if (contents.isEmpty() || svc.mediaHidden(c.id())) return List.of();
-        if (contents.count(open) == 0) {
-            for (Shelf s : Shelf.values()) {
-                if (contents.count(s) > 0) {
-                    open = s;
-                    break;
-                }
-            }
-        }
+        SharedView shared = view(c);
+        if (shared.shelves().isEmpty()) return List.of();
+        if (shared.shelves().stream().noneMatch(s -> s.kind() == open)) open = shared.shelves().getFirst().kind();
+        Map<String, Message> byId = new HashMap<>();
+        for (Message m : svc.messages(c.id())) byId.put(m.id(), m);
         VBox body = new VBox(8);
         Label name = new Label();
         name.getStyleClass().add("media-shelf-title");
@@ -134,13 +89,13 @@ public final class ProfileMedia {
         HBox tabs = new HBox();
         tabs.getStyleClass().add("media-tabs");
         Runnable show = () -> {
-            name.setText(I18n.t("info.shelf." + open.name(), contents.count(open)));
-            body.getChildren().setAll(name, shelf(open, contents));
+            Shelf now = shared.shelves().stream().filter(s -> s.kind() == open).findFirst().orElseThrow();
+            name.setText(now.label());
+            body.getChildren().setAll(name, shelf(now, byId));
         };
-        for (Shelf s : Shelf.values()) {
-            if (contents.count(s) == 0) continue;
-            tabs.getChildren().add(tab(s, contents.count(s), group, () -> {
-                open = s;
+        for (Shelf s : shared.shelves()) {
+            tabs.getChildren().add(tab(s, group, () -> {
+                open = s.kind();
                 show.run();
             }));
         }
@@ -152,9 +107,9 @@ public final class ProfileMedia {
      * One segment of the bar: the kind's icon and how many, filling its share of the width. The name is in the tooltip,
      * for screen readers and above what's shown: at 160 % text four names don't fit the side panel side by side.
      */
-    private ToggleButton tab(Shelf s, int count, ToggleGroup group, Runnable action) {
-        String label = I18n.t("info.shelf." + s.name(), count);
-        ToggleButton b = new ToggleButton(Integer.toString(count), Icons.icon(switch (s) {
+    private ToggleButton tab(Shelf shelf, ToggleGroup group, Runnable action) {
+        String label = shelf.label();
+        ToggleButton b = new ToggleButton(Integer.toString(shelf.count()), Icons.icon(switch (shelf.kind()) {
             case PHOTOS -> Icons.IMAGE;
             case VIDEOS -> Icons.PLAY;
             case AUDIOS -> Icons.MIC;
@@ -163,7 +118,7 @@ public final class ProfileMedia {
         }, 18));
         b.getStyleClass().add("media-tab");
         b.setToggleGroup(group);
-        b.setSelected(s == open);
+        b.setSelected(shelf.kind() == open);
         // Equal shares of the bar, the icon over its count: side by side, five of them crowded into uneven pieces.
         b.setContentDisplay(javafx.scene.control.ContentDisplay.TOP);
         b.setPrefWidth(0);
@@ -179,24 +134,25 @@ public final class ProfileMedia {
         return b;
     }
 
-    /** What the profile compares to know it must be drawn again: what each tab would show. */
+    /** What the profile compares to know it must be drawn again: what the core says each tab would show. */
     public String shown(Chat c) {
-        if (svc.mediaHidden(c.id())) return "hidden";
-        Contents x = Contents.of(svc.messages(c.id()));
-        StringBuilder b = new StringBuilder();
-        for (Shelf s : Shelf.values()) b.append(s).append(x.count(s)).append(' ');
-        x.photos().stream().limit(9).forEach(m -> b.append(m.id()));
-        return b.toString();
+        return view(c).toString();
     }
 
-    private Node shelf(Shelf s, Contents c) {
-        return switch (s) {
-            case PHOTOS -> grid(c.photos(), this::photo);
-            case VIDEOS -> grid(c.videos(), this::video);
-            case AUDIOS -> rows(c.audios(), this::audio);
-            case LINKS -> rows(c.links(), this::link);
-            case FILES -> rows(c.files(), this::file);
+    /** A shelf's things, each drawn with its message ({@code byId}); one whose message went is left out. */
+    private Node shelf(Shelf s, Map<String, Message> byId) {
+        List<SharedItem> items = s.items().stream().filter(i -> byId.containsKey(i.messageId())).toList();
+        return switch (s.kind()) {
+            case PHOTOS -> grid(items, i -> photo(i, at(byId, i)));
+            case VIDEOS -> grid(items, i -> video(i, at(byId, i)));
+            case AUDIOS -> rows(items, i -> audio(i, at(byId, i)));
+            case LINKS -> rows(items, i -> link(i, at(byId, i)));
+            case FILES -> rows(items, i -> file(i, at(byId, i)));
         };
+    }
+
+    private static Message at(Map<String, Message> byId, SharedItem i) {
+        return java.util.Objects.requireNonNull(byId.get(i.messageId()), "items without their message are left out");
     }
 
     private static <T> Node grid(List<T> items, java.util.function.Function<T, Node> tile) {
@@ -212,13 +168,13 @@ public final class ProfileMedia {
     }
 
     /** Whole, in its square: its own shape kept. */
-    private Node photo(Message m) {
+    private Node photo(SharedItem i, Message m) {
         ImageView v = new ImageView();
         v.getStyleClass().add("media-thumb");
-        load(v, m.mediaUrl());
+        load(v, i.url());
         return goesToItsMessage(MediaTile.of(v, TILE, TILE, "media-thumb-tile", I18n.t("media.imageOpen"), true, () -> {
             Window owner = window.get();
-            if (owner != null) Gallery.open(owner, svc, m, toast);
+            if (owner != null) Gallery.open(owner, svc, timeline, m, toast);
         }), m);
     }
 
@@ -246,12 +202,10 @@ public final class ProfileMedia {
     }
 
     /** The picture the sender attached, else a play sign; opens the player. */
-    private Node video(Message m) {
+    private Node video(SharedItem i, Message m) {
         ImageView v = new ImageView();
         v.getStyleClass().add("media-thumb");
-        com.fasterxml.jackson.databind.JsonNode info = m.mediaInfo();
-        String thumb = info == null ? "" : info.path("thumbnail_url").asText("");
-        if (!thumb.isEmpty()) load(v, thumb);
+        if (!i.url().isEmpty()) load(v, i.url());
         javafx.scene.layout.StackPane tile = MediaTile.of(v, TILE, TILE, "media-thumb-tile", I18n.t("media.videoOpen"), true, () -> {
             Window owner = window.get();
             if (owner != null) MediaOpening.video(owner, svc, m, I18n.t("video.title"), audio, toast);
@@ -260,13 +214,13 @@ public final class ProfileMedia {
         return goesToItsMessage(tile, m);
     }
 
-    private Node link(Link l) {
-        Hyperlink h = RichText.link(l.url(), l.url(), Browser::open, 300);
-        Label meta = new Label(byWhom(l.from()));
+    private Node link(SharedItem i, Message m) {
+        Hyperlink h = RichText.link(i.title(), i.url(), Browser::open, 300);
+        Label meta = new Label(i.detail());
         meta.getStyleClass().add("settings-help");
         VBox row = new VBox(1, h, meta);
         row.getStyleClass().add("profile-link");
-        return withJump(row, l.from());
+        return withJump(row, m);
     }
 
     /** The window's player, so an audio plays right here (and stops whatever else was playing). */
@@ -275,15 +229,11 @@ public final class ProfileMedia {
     }
 
     /** Who and when (and the name, for music), over its own player. */
-    private Node audio(Message m) {
+    private Node audio(SharedItem i, Message m) {
         AudioPlayback player = audio;
         Chat chat = shownChat;
-        if (player == null || chat == null) return file(m);
-        String mime = m.mimeType();
-        boolean voiceNote = mime != null && mime.startsWith("audio/ogg");
-        String file = m.fileName();
-        String what = voiceNote || file == null ? I18n.t("info.voiceNote") : file;
-        Label meta = new Label(what + " · " + byWhom(m));
+        if (player == null || chat == null) return file(i, m);
+        Label meta = new Label(i.title() + " · " + i.detail());
         meta.getStyleClass().add("settings-help");
         AudioControls controls = new AudioControls(player, () -> m, () -> player.toggle(m, chat));
         controls.setMaxWidth(Double.MAX_VALUE);
@@ -293,10 +243,9 @@ public final class ProfileMedia {
     }
 
     /** Name, size, who and when; opens with the system's app. */
-    private Node file(Message m) {
-        String given = m.fileName();
-        String name = given == null || given.isBlank() ? MediaSaver.suggestedName(m, ZoneId.systemDefault()) : given;
-        Label meta = new Label((m.fileSize() > 0 ? Formats.fileSize(m.fileSize()) + " · " : "") + byWhom(m));
+    private Node file(SharedItem i, Message m) {
+        String name = i.title();
+        Label meta = new Label(i.detail());
         meta.getStyleClass().add("settings-help");
         Label title = new Label(name);
         title.getStyleClass().add("profile-file-name");
@@ -307,11 +256,6 @@ public final class ProfileMedia {
         b.setOnAction(e -> MediaOpening.file(svc, m, toast));
         return withJump(b, m);
 
-    }
-
-    private String byWhom(Message m) {
-        String who = m.outgoing() ? I18n.t("common.you") : m.senderName();
-        return m.timestamp() == null ? who : who + " · " + DAY.withLocale(I18n.locale()).format(m.timestamp().atZone(ZoneId.systemDefault()));
     }
 
     private void load(ImageView v, @Nullable String url) {
