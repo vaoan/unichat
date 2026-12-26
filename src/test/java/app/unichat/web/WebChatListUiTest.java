@@ -13,6 +13,7 @@ import app.unichat.service.ListedService;
 import app.unichat.service.WindowStates;
 import app.unichat.service.WindowViews;
 import app.unichat.settings.Settings;
+import app.unichat.support.I18n;
 import app.unichat.support.ManualLater;
 import com.fasterxml.jackson.databind.JsonNode;
 import org.jspecify.annotations.Nullable;
@@ -28,6 +29,8 @@ import java.time.ZoneOffset;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.concurrent.CompletableFuture;
+import java.util.concurrent.CopyOnWriteArrayList;
+import java.util.concurrent.atomic.AtomicInteger;
 
 import static app.unichat.web.WebSteps.quoted;
 import static app.unichat.web.WebSteps.ready;
@@ -41,15 +44,32 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 class WebChatListUiTest {
     private static final Instant NOW = Instant.parse("2030-03-04T12:30:00Z");
     private static final String PHOTO = "demo://ana-photo";
+    private static final String EVA_PHOTO = "demo://eva-photo";
+    /** A function of the page: an element's text against what is drawn under it, as WCAG measures contrast. */
+    private static final String CONTRAST = "(e => { const rgba = c => { const x = document.createElement('canvas').getContext('2d');"
+            + " x.fillStyle = c; x.fillRect(0, 0, 1, 1); return [...x.getImageData(0, 0, 1, 1).data]; };"
+            + " const lum = c => rgba(c).slice(0, 3).map(v => v / 255).map(v => v <= 0.03928 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4)"
+            + ".reduce((s, v, i) => s + v * [0.2126, 0.7152, 0.0722][i], 0);"
+            + " let under = e; while (under && rgba(getComputedStyle(under).backgroundColor)[3] === 0) under = under.parentElement;"
+            + " const canvas = () => { const d = document.body.appendChild(document.createElement('div')); d.style.background = 'Canvas';"
+            + " const c = getComputedStyle(d).backgroundColor; d.remove(); return c; };"
+            + " const fg = lum(getComputedStyle(e).color), bg = lum(under ? getComputedStyle(under).backgroundColor : canvas());"
+            + " return String((Math.max(fg, bg) + 0.05) / (Math.min(fg, bg) + 0.05)); })";
 
     /** The photo of Ana's row, given when the test says. */
     private final CompletableFuture<Path> photo = new CompletableFuture<>();
+    /** Eva's photo as the core answers each time it's asked: the n-th answer, the last one for every ask after. */
+    private final List<CompletableFuture<Path>> evaPhotos = new CopyOnWriteArrayList<>();
+    private final AtomicInteger evaAsked = new AtomicInteger();
     private final ListedService svc = new ListedService() {
         @Override public CompletableFuture<Path> media(@Nullable String url, int width, int height) {
+            if (EVA_PHOTO.equals(url)) return evaPhotos.get(Math.min(evaAsked.incrementAndGet(), evaPhotos.size()) - 1);
             return PHOTO.equals(url) ? photo : super.media(url, width, height);
         }
     };
-    private final WindowViews views = WindowViews.start(svc, WindowStates.shared(), new ManualLater(), Clock.fixed(NOW, ZoneOffset.UTC));
+    /** When the core tells what it holds back a moment (a setting changed): the test says. */
+    private final ManualLater later = new ManualLater();
+    private final WindowViews views = WindowViews.start(svc, WindowStates.shared(), later, Clock.fixed(NOW, ZoneOffset.UTC));
 
     @AfterEach
     void clean() {
@@ -270,6 +290,153 @@ class WebChatListUiTest {
             assertEquals(list(p).view().favorites().getFirst().name(), p.text(".favorites .tile .name"));
             assertEquals("0", p.eval("String(document.querySelectorAll('.chats img, .chats b').length)"), "no element from their text");
             assertEquals("undefined", p.eval("typeof window.bad"));
+        }
+    }
+
+    /** Eva, read and pinned, with her photo at {@link #EVA_PHOTO} as {@link #evaPhotos} answer. */
+    private void evaWithAPhoto() {
+        Chat eva = chat("!eva", "Eva", 4);
+        eva.setPinned(true);
+        eva.setAvatarUrl(EVA_PHOTO);
+        svc.setAccounts(new Account("t", Network.TELEGRAM, "Personal", AccountStatus.CONNECTED, null));
+        svc.put(eva);
+    }
+
+    private static Path picture(String name) throws java.io.IOException {
+        return TestPictures.still(Files.createTempDirectory("photo").resolve(name), "png", 88, 88);
+    }
+
+    /** Counts, in the page, the photos the core has answered ({@code window.mediaAnswered}). */
+    private static final String MEDIA_ANSWERS = "window.mediaAnswered = 0; { const real = window.fetch; window.fetch = async (u, o) => {"
+            + " try { return await real(u, o); } finally { if (String(o?.body ?? '').includes('\"method\":\"media\"')) window.mediaAnswered++; } }; }";
+
+    /** A file named as a picture whose bytes aren't one: the browser fails to show it. */
+    private static Path broken() throws java.io.IOException {
+        return Files.writeString(Files.createTempDirectory("photo").resolve("broken.png"), "not a picture");
+    }
+
+    private static String photoShown(String id) {
+        return "(() => { const i = document.querySelector(" + quoted(row(id) + " img") + "); return i !== null && i.complete && i.naturalWidth === 88; })()";
+    }
+
+    /** A photo the core failed to fetch isn't failed for good: the row seen again asks for it again. */
+    @Test
+    void aPhotoThatFailedIsAskedAgainWhenTheRowComesBack() throws Exception {
+        evaPhotos.add(CompletableFuture.failedFuture(new java.io.IOException("offline")));
+        evaPhotos.add(CompletableFuture.completedFuture(picture("eva.png")));
+        evaWithAPhoto();
+        try (CoreAlone core = CoreAlone.start(svc); HeadlessChrome chrome = HeadlessChrome.start(); WebPage p = chrome.page()) {
+            p.beforeEachLoad(MEDIA_ANSWERS);
+            ready(p, core);
+            p.waitFor("window.mediaAnswered === 1");
+            settled(p);
+            assertEquals(1, evaAsked.get(), "asked once, and it failed");
+            p.click(".rail [data-id=\"view:ARCHIVED\"]");
+            p.waitFor("document.querySelector(" + quoted(row("!eva")) + ") === null");
+            p.click(".rail [data-id=\"rail:inbox\"]");
+            p.waitFor(photoShown("!eva"));
+            assertEquals(2, evaAsked.get());
+        }
+    }
+
+    /**
+     * A photo's address that stops working (the core forgets a handle after an hour unused, past its limit, or when the
+     * window goes) is asked for again, once: a new answer shows, one that fails too leaves the initials, with no loop.
+     */
+    @Test
+    void aPhotoThatStopsLoadingIsAskedAgainOnce() throws Exception {
+        evaPhotos.add(CompletableFuture.completedFuture(broken()));
+        evaPhotos.add(CompletableFuture.completedFuture(picture("eva.png")));
+        evaWithAPhoto();
+        try (CoreAlone core = CoreAlone.start(svc); HeadlessChrome chrome = HeadlessChrome.start(); WebPage p = chrome.page()) {
+            ready(p, core);
+            p.waitFor(photoShown("!eva"));
+            assertEquals(2, evaAsked.get(), "the address that failed, then a new one");
+        }
+    }
+
+    @Test
+    void aPhotoThatNeverLoadsIsAskedAgainOnlyOnce() throws Exception {
+        evaPhotos.add(CompletableFuture.completedFuture(broken()));
+        evaWithAPhoto();
+        try (CoreAlone core = CoreAlone.start(svc); HeadlessChrome chrome = HeadlessChrome.start(); WebPage p = chrome.page()) {
+            p.beforeEachLoad(MEDIA_ANSWERS);
+            ready(p, core);
+            p.waitFor("window.mediaAnswered === 2 && document.querySelector(" + quoted(row("!eva") + " img") + ") === null && document.querySelector("
+                    + quoted(row("!eva") + " .initials") + ") !== null && document.documentElement.dataset.calls === '0'");
+            assertEquals(2, evaAsked.get(), "asked again once, never round and round");
+        }
+    }
+
+    /** Each mark is a glyph of its own, named by the core's text; the network's badge shows the core's letter on its colour. */
+    @Test
+    void eachMarkAndTheNetworksBadgeShow() throws Exception {
+        someChats(false);
+        Chat eva = java.util.Objects.requireNonNull(svc.chat("!eva"));
+        eva.setReminderAt(NOW.plusSeconds(3600));
+        eva.setMuted(true);
+        svc.put(eva);
+        try (CoreAlone core = CoreAlone.start(svc); HeadlessChrome chrome = HeadlessChrome.start(); WebPage p = chrome.page()) {
+            ready(p, core);
+            rowsAreTheCores(p);
+            p.waitFor("document.querySelectorAll(" + quoted(row("!eva") + " .mark") + ").length === 3");
+            JsonNode marks = HeadlessChrome.JSON.readTree(Present.of(p.eval("JSON.stringify([...document.querySelectorAll("
+                    + quoted(row("!eva") + " .mark") + ")].map(m => ({kind: m.classList[1], glyph: m.textContent, title: m.title,"
+                    + " hidden: m.getAttribute('aria-hidden'), seen: m.getBoundingClientRect().width > 0})))")));
+            assertEquals(3, marks.size());
+            java.util.Set<String> glyphs = new java.util.HashSet<>();
+            for (JsonNode m : marks) {
+                String kind = m.path("kind").asText();
+                assertEquals(I18n.t("a11y." + kind), m.path("title").asText(), "named as the core names it: " + kind);
+                assertTrue(m.path("seen").asBoolean(), kind + " is drawn");
+                assertEquals("true", m.path("hidden").asText(), "the row's own text says it already");
+                assertTrue(!m.path("glyph").asText().isBlank() && glyphs.add(m.path("glyph").asText()), "a glyph of its own: " + marks);
+            }
+            ChatList.Row r = list(p).view().rows().stream().filter(x -> x.id().equals("!eva")).findFirst().orElseThrow();
+            assertEquals(Network.TELEGRAM, r.picture().network(), "badges are on");
+            JsonNode drawn = HeadlessChrome.JSON.readTree(Present.of(p.eval("(() => { const n = document.querySelector("
+                    + quoted(row("!eva") + " .picture .network") + "); const b = n.getBoundingClientRect();"
+                    + " return JSON.stringify({text: n.textContent, seen: b.width > 0 && b.height > 0, colour: n.style.getPropertyValue('--network')}); })()")));
+            assertEquals(Network.TELEGRAM.badgeLetter(), drawn.path("text").asText(), "the network's letter, as the core gives it");
+            assertEquals(Network.TELEGRAM.color(), drawn.path("colour").asText(), "on its colour, as the core gives it");
+            assertTrue(drawn.path("seen").asBoolean(), "the badge is drawn");
+        }
+    }
+
+    /** With the core's high contrast (or the system's, or forced colours) nothing in a row is dimmed, and an account's tag reads. */
+    @Test
+    void highContrastDimsNothingAndTheAccountsTagReads() throws Exception {
+        app.unichat.api.Preferences before = app.unichat.api.Core.preferences();
+        app.unichat.api.Core.use(new app.unichat.api.MemoryPreferences(Files.createTempDirectory("prefs")));
+        try {
+            someChats(false);
+            Chat eva = java.util.Objects.requireNonNull(svc.chat("!eva"));
+            eva.setMuted(true);
+            eva.setAccountId("t2");
+            svc.setAccounts(new Account("t", Network.TELEGRAM, "Personal", AccountStatus.CONNECTED, null),
+                    new Account("t2", Network.TELEGRAM, "Trabajo", AccountStatus.CONNECTED, null));
+            svc.put(eva);
+            try (CoreAlone core = CoreAlone.start(svc); HeadlessChrome chrome = HeadlessChrome.start(); WebPage p = chrome.page()) {
+                ready(p, core);
+                p.waitFor("document.querySelector(" + quoted(row("!eva") + " .account") + ") !== null");
+                double tag = Double.parseDouble(Present.of(p.eval(CONTRAST + "(document.querySelector(" + quoted(row("!eva") + " .account") + "))")));
+                assertTrue(tag >= 4.5, "an account's tag reads on any colour: " + tag);
+                String dimmed = "JSON.stringify([...document.querySelectorAll('.row .preview, .row .stamp, .row .mark, .row-menu, .rail .below .rail-button')]"
+                        + ".filter(e => getComputedStyle(e).opacity !== '1').map(e => e.className))";
+                app.unichat.api.Core.preferences().setHighContrast(app.unichat.api.Preferences.Mode.ON);
+                later.runAll(); // the core tells the window its look
+                p.waitFor("document.documentElement.dataset.contrast === 'ON'");
+                assertEquals("[]", p.eval(dimmed), "the core's high contrast");
+                app.unichat.api.Core.preferences().setHighContrast(app.unichat.api.Preferences.Mode.SYSTEM);
+                later.runAll();
+                p.waitFor("document.documentElement.dataset.contrast === 'SYSTEM'");
+                p.media("prefers-contrast", "more");
+                assertEquals("[]", p.eval(dimmed), "the system's");
+                p.media("forced-colors", "active");
+                assertEquals("[]", p.eval(dimmed), "forced colours");
+            }
+        } finally {
+            app.unichat.api.Core.use(before);
         }
     }
 }

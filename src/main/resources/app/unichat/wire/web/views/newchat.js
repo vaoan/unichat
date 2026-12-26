@@ -2,14 +2,14 @@
 // closes the sheet; this draws its view and tells it what the person chose, typed and picked. Contact names are text.
 import { Component } from '../vendor/preact.module.js';
 import { html } from '../ui.js';
-import { listener, latest } from '../client.js';
+import { latest, heardWhileServed } from '../client.js';
 import { newChat_view, newChat_onChanged, newChat_choose, newChat_search, newChat_pick } from '../contract.js';
 import { Choices } from './chats.js';
 import { Picture } from './row.js';
+import { focusFirst } from './sheet.js';
 
-// The core's news of this page's new chat, heard once for the page's life and passed to the sheet shown.
-let shownSheet = null;
-let hearing = null;
+// The core's news of this page's new chat, heard once while it's served and passed to the sheet shown.
+const news = heardWhileServed(newChat_onChanged);
 
 export class NewChat extends Component {
   state = {view: null};
@@ -25,14 +25,17 @@ export class NewChat extends Component {
   }
 
   async componentDidMount() {
-    shownSheet = this;
-    hearing ??= newChat_onChanged(listener(() => shownSheet?.refresh())).catch(e => { hearing = null; throw e; });
-    await hearing;
+    await news.show(this);
     await this.refresh();
   }
 
-  componentWillUnmount() {
-    if (shownSheet === this) shownSheet = null;
+  componentWillUnmount() { news.hide(this); }
+
+  // The keyboard stays on something it can use: a search turned off ("connect first") leaves it nowhere.
+  componentDidUpdate() {
+    const sheet = this.base.closest('[role=dialog]');
+    const at = document.activeElement;
+    if (sheet && (at === null || at === document.body || at.disabled)) focusFirst(sheet);
   }
 
   // Enter picks the first row; the arrow down goes to the rows.
@@ -61,7 +64,7 @@ export class NewChat extends Component {
       <p id="new-chat-status" class="status" role="status" aria-busy=${view?.busy ? 'true' : 'false'}>${view?.status ?? ''}</p>
       <ul class="contacts" aria-label=${t['newChat.contacts']}>
         ${(view?.rows ?? []).map(r => html`<li key=${r.id}>
-          <button type="button" class="contact" data-id=${r.id} onClick=${() => this.inOrder(() => newChat_pick(r.id))}>
+          <button type="button" class="contact" data-id=${r.id} aria-label=${r.a11y} onClick=${() => this.inOrder(() => newChat_pick(r.id))}>
             <${Picture} picture=${r.picture}/><span class="name">${r.name}</span>
             ${r.detail ? html`<span class="detail">${r.detail}</span>` : null}
           </button>

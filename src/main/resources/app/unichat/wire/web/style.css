@@ -21,9 +21,8 @@ button:focus-visible, input:focus-visible { outline: 3px solid var(--accent); ou
 .rail .rail-button { position: relative; display: flex; align-items: center; gap: .4rem; }
 .rail .label { flex: 1; white-space: pre-line; overflow-wrap: anywhere; }
 .rail .networks { border-block: 1px solid var(--line); margin: .3rem 0; }
-/* The archive below the networks, quieter so it doesn't compete with them; whole when chosen, pointed at or asked for more contrast. */
+/* The archive below the networks, quieter so it doesn't compete with them; whole when chosen or pointed at (and with high contrast, below). */
 .rail .below .rail-button:not([aria-current]):not(:hover):not(:focus-visible) { opacity: .75; }
-@media (prefers-contrast: more), (forced-colors: active) { .rail .below .rail-button { opacity: 1 !important; } }
 .rail .badge { background: var(--accent); color: white; border-radius: 1rem; padding: 0 .45rem; font-size: .75rem; }
 .rail [data-mark=BROKEN] { border-inline-start: 3px solid var(--danger); }
 .rail [data-mark=RECOVERING] { border-inline-start: 3px dashed currentColor; }
@@ -35,9 +34,14 @@ button:focus-visible, input:focus-visible { outline: 3px solid var(--accent); ou
   text-align: left; cursor: pointer; }
 .chats .chat:hover, .chats .chat.open { background: color-mix(in srgb, var(--accent) 15%, transparent); }
 .title { flex: 1; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.network { font-size: .75rem; opacity: .7; }
+/* The network's badge on a picture: its letter in the text's colour, ringed in the network's (never colour alone). */
+.picture .network { position: absolute; right: -.15rem; bottom: -.15rem; min-width: 1.05rem; height: 1.05rem; box-sizing: border-box;
+  border-radius: 50%; border: 2px solid var(--network); background: Canvas; color: CanvasText; font-size: .6rem; font-weight: 700;
+  display: grid; place-items: center; line-height: 1; }
 .unread { background: var(--accent); color: white; border-radius: 1rem; padding: 0 .5rem; font-size: .8rem; }
 main.chat { display: flex; flex-direction: column; min-height: 0; }
+/* A view's one element, laid out as if its children were the parent's own. */
+.bars, .chat-view { display: contents; }
 #messages { flex: 1; overflow-y: auto; padding: 0 1rem; }
 .message { margin: .4rem 0; max-width: 70%; padding: .4rem .7rem; border-radius: .8rem;
   background: color-mix(in srgb, currentColor 8%, transparent); display: flex; flex-direction: column; }
@@ -78,16 +82,16 @@ main.chat { display: flex; flex-direction: column; min-height: 0; }
 .rows .row { display: flex; gap: .6rem; align-items: center; width: 100%; padding: .5rem .8rem; border: 0; background: none; text-align: left; cursor: pointer; }
 .rows .row:hover, .rows .row.current { background: color-mix(in srgb, var(--accent) 15%, transparent); }
 .picture { flex: 0 0 2.75rem; width: 2.75rem; height: 2.75rem; border-radius: 50%; display: grid; place-items: center; color: white;
-  font-weight: 600; position: relative; overflow: hidden; }
-.picture img { width: 100%; height: 100%; object-fit: cover; }
+  font-weight: 600; position: relative; }
+.picture img { width: 100%; height: 100%; object-fit: cover; border-radius: 50%; }
 .row .text { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: .1rem; }
 .row .top, .row .bottom { display: flex; gap: .4rem; align-items: center; min-width: 0; }
 .row .preview { flex: 1; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; opacity: .75; }
 .row.unread .title, .row.unread .preview { font-weight: 600; opacity: 1; }
 .row.unjoined .title { font-style: italic; }
 .row .stamp { font-size: .75rem; opacity: .7; white-space: nowrap; }
-.row .account { font-size: .65rem; color: white; border-radius: .4rem; padding: 0 .3rem; }
-.row .mark { width: .5rem; height: .5rem; border-radius: 50%; border: 1px solid currentColor; opacity: .6; }
+.row .account { font-size: .65rem; border: 1px solid var(--tag); border-radius: .4rem; padding: 0 .3rem; } /* the text's own colour: it reads on any account's */
+.row .mark { font-size: .75rem; line-height: 1; opacity: .75; }
 .row .badge { background: var(--accent); color: white; border-radius: 1rem; padding: 0 .45rem; font-size: .75rem; min-width: .6rem; text-align: center; }
 .row .badge.muted { background: color-mix(in srgb, currentColor 40%, transparent); }
 .row .badge.dot { width: .6rem; height: .6rem; min-width: 0; padding: 0; }
@@ -136,6 +140,14 @@ main.chat { display: flex; flex-direction: column; min-height: 0; }
 :root[data-theme=LIGHT] { color-scheme: light; }
 :root[data-theme=DARK] { color-scheme: dark; }
 :root[data-contrast=ON] { --line: currentColor; }
+/* High contrast (the core's, the system's while the core follows it, or forced colours): nothing is dimmed. */
+:root[data-contrast=ON] :is(.row .preview, .row .stamp, .row .mark, .row-menu, .rail .below .rail-button, .tasks .stage, .tasks .count-detail) { opacity: 1 !important; }
+@media (prefers-contrast: more) {
+  :root:not([data-contrast=OFF]) :is(.row .preview, .row .stamp, .row .mark, .row-menu, .rail .below .rail-button, .tasks .stage, .tasks .count-detail) { opacity: 1 !important; }
+}
+@media (forced-colors: active) {
+  :is(.row .preview, .row .stamp, .row .mark, .row-menu, .rail .below .rail-button, .tasks .stage, .tasks .count-detail) { opacity: 1 !important; }
+}
 :root[data-contrast=ON] button, :root[data-contrast=ON] input, :root[data-contrast=ON] textarea { border: 2px solid currentColor; }
 @media (prefers-contrast: more) {
   :root[data-contrast=SYSTEM] { --line: currentColor; }

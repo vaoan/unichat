@@ -56,7 +56,8 @@ class Favorites extends Component {
 
 // The list's own actions as the core offers them (chatList.menu(chatList_HEADER): a server's channels read, a new folder).
 function Actions({ actions, onAction }) {
-  return actions.length > 0 && html`<div class="list-actions">
+  if (actions.length === 0) return null;
+  return html`<div class="list-actions">
     ${actions.map(a => html`<button type="button" key=${a.id} class="list-action" data-id=${a.id} disabled=${!a.enabled}
       onClick=${e => onAction(a, e.currentTarget)}>${a.label}</button>`)}
   </div>`;

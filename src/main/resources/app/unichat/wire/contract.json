@@ -1,6 +1,6 @@
 {
   "$schema" : "https://json-schema.org/draft/2020-12/schema",
-  "version" : "7.0",
+  "version" : "8.0",
   "roles" : {
     "ai" : {
       "enabled" : [ {
@@ -5974,6 +5974,23 @@
       },
       "required" : [ "reminder", "muted", "pinned" ]
     },
+    "ChatList.NetworkBadge" : {
+      "x-java" : "app.unichat.api.ChatList$NetworkBadge",
+      "type" : "object",
+      "additionalProperties" : false,
+      "properties" : {
+        "@type" : {
+          "const" : "app.unichat.api.ChatList$NetworkBadge"
+        },
+        "letter" : {
+          "type" : "string"
+        },
+        "color" : {
+          "type" : "string"
+        }
+      },
+      "required" : [ "letter", "color" ]
+    },
     "ChatList.Picture" : {
       "x-java" : "app.unichat.api.ChatList$Picture",
       "type" : "object",
@@ -5994,6 +6011,13 @@
         "network" : {
           "anyOf" : [ {
             "$ref" : "#/$defs/Network"
+          }, {
+            "type" : "null"
+          } ]
+        },
+        "networkBadge" : {
+          "anyOf" : [ {
+            "$ref" : "#/$defs/ChatList.NetworkBadge"
           }, {
             "type" : "null"
           } ]
@@ -8591,12 +8615,18 @@
       "muted" : false,
       "pinned" : false
     },
+    "ChatList.NetworkBadge" : {
+      "@type" : "app.unichat.api.ChatList$NetworkBadge",
+      "letter" : "text",
+      "color" : "text"
+    },
     "ChatList.Picture" : {
       "@type" : "app.unichat.api.ChatList$Picture",
       "initials" : "text",
       "color" : "text",
       "url" : null,
-      "network" : null
+      "network" : null,
+      "networkBadge" : null
     },
     "ChatList.RailButton" : {
       "@type" : "app.unichat.api.ChatList$RailButton",
@@ -8651,7 +8681,8 @@
         "initials" : "text",
         "color" : "text",
         "url" : null,
-        "network" : null
+        "network" : null,
+        "networkBadge" : null
       },
       "account" : null,
       "stamp" : "text",
@@ -8679,7 +8710,8 @@
         "initials" : "text",
         "color" : "text",
         "url" : null,
-        "network" : null
+        "network" : null,
+        "networkBadge" : null
       },
       "unread" : false,
       "current" : false,
@@ -8951,7 +8983,8 @@
         "initials" : "text",
         "color" : "text",
         "url" : null,
-        "network" : null
+        "network" : null,
+        "networkBadge" : null
       },
       "a11y" : "text"
     },

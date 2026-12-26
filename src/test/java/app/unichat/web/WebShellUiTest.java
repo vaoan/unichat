@@ -157,34 +157,13 @@ class WebShellUiTest {
         }
     }
 
-    /**
-     * What the page asks for its chats ({@code lists}) and a chat's messages ({@code timeline}), watched before its own
-     * scripts run: how many asks, how many on their way now and at most; while {@code holding}, each answer, as the core gave it,
-     * waits on its way back until {@code release()} (the last held first with {@code release(true)}); with
-     * {@code failNext}, the next one to come back fails. What the page reports is kept in {@code reported}; with
-     * {@code expectingFailure}, it ends no wait (a failure the test makes), else it is reported on as always.
-     */
-    private static final String WATCHED = """
-            const watch = method => ({method, asked: 0, now: 0, most: 0, held: [], holding: false, failNext: false,
-              release(lastFirst) { this.holding = false; const held = this.held.splice(0); (lastFirst ? held.reverse() : held).forEach(r => r()); }});
-            window.lists = watch('chats');
-            window.timeline = watch('messages');
-            window.reported = [];
-            const report = window.reportError;
-            window.reportError = e => { window.reported.push(String(e?.message ?? e)); if (!window.expectingFailure) report(e); };
-            const real = window.fetch;
-            window.fetch = async (url, init) => {
-              const body = String(init?.body ?? '');
-              const w = [window.lists, window.timeline].find(w => body.includes('"method":"' + w.method + '"'));
-              if (!w) return real(url, init);
-              w.asked++; w.now++; w.most = Math.max(w.most, w.now);
-              try {
-                const answer = await real(url, init);
-                if (w.holding) await new Promise(r => w.held.push(r));
-                if (w.failNext) { w.failNext = false; throw new Error('the list failed on its way'); }
-                return answer;
-              } finally { w.now--; }
-            };""";
+    /** The chat list's view ({@code lists}) and a chat's messages ({@code timeline}) watched (WebSteps.WATCH). */
+    private static final String WATCHED = WebSteps.WATCH + "window.lists = watch('chatList', 'view'); window.timeline = watch('chat', 'messages'); window.everyChat = watch('chat', 'chats');";
+
+    /** How many times the page has heard the chat list's news. */
+    private static int heardList(WebPage p) throws java.io.IOException, InterruptedException {
+        return Integer.parseInt(app.unichat.Present.of(p.eval("String(window.heard.chatList ?? 0)")));
+    }
 
     /** Chats of {@code s} that count as unread when a message arrives, and are read now: rows of the inbox of their own. */
     private static List<Chat> readChats(app.unichat.service.ScriptedChatService s) {
@@ -226,7 +205,9 @@ class WebShellUiTest {
             ready(p, core);
             settled(p);
             var _ = p.eval("Object.assign(window.lists, {holding: true, most: 0}) && 0");
+            int before = heardList(p);
             burst(p, scripted, read.get(0), read.get(1), 20);
+            p.waitFor("window.heard.chatList > " + before); // told a moment after the change (service/ListChanges)
             assertEquals("1", p.eval("String(window.lists.most)"), "one list on its way, however many changes");
             var _ = p.eval("window.lists.release()");
             settled(p);
@@ -244,7 +225,9 @@ class WebShellUiTest {
             p.beforeEachLoad(WATCHED + "window.lists.holding = true;");
             p.open(page(core));
             p.waitFor("window.lists.asked === 1");
+            int before = heardList(p);
             burst(p, scripted, read.get(0), read.get(1), 3);
+            p.waitFor("window.heard.chatList > " + before);
             assertEquals("1", p.eval("String(window.lists.most)"), "the first list and the change's: one at a time");
             var _ = p.eval("window.lists.release()");
             settled(p);
@@ -262,7 +245,12 @@ class WebShellUiTest {
             ready(p, core);
             settled(p);
             var _ = p.eval("Object.assign(window.lists, {holding: true, failNext: true}) && (window.expectingFailure = true) && 0");
+            int before = heardList(p);
             burst(p, scripted, read.get(0), read.get(1), 3);
+            p.waitFor("window.heard.chatList > " + before + " && window.lists.held.length === 1"); // the list that will fail, on its way
+            int during = heardList(p);
+            burst(p, scripted, read.get(0), read.get(1), 1);
+            p.waitFor("window.heard.chatList > " + during); // a change heard meanwhile
             var _ = p.eval("window.lists.release()");
             settled(p);
             assertEquals("[\"the list failed on its way\"]", p.eval("JSON.stringify(window.reported)"));
@@ -510,6 +498,68 @@ class WebShellUiTest {
             var _ = p.eval("window.letPlaceGo(); 0");
             settled(p);
             assertTrue(Boolean.parseBoolean(p.eval("document.querySelectorAll('#messages .message').length > 0")), "the chat told stays open");
+        }
+    }
+
+    /**
+     * Changes of the list told in a row (each move of the window tells at once) have the page ask for the list and the
+     * rail one call at a time, and once more after, never once each.
+     */
+    @Test
+    void listChangesInARowAskForTheListOneAtATime() throws Exception {
+        try (CoreAlone core = CoreAlone.start(svc); HeadlessChrome chrome = HeadlessChrome.start(); WebPage p = chrome.page()) {
+            p.beforeEachLoad(WATCHED + "window.rails = watch('chatList', 'rail');");
+            ready(p, core);
+            settled(p);
+            int heard = heardList(p);
+            int asked = Integer.parseInt(app.unichat.Present.of(p.eval("String(window.lists.asked)")));
+            var _ = p.eval("Object.assign(window.lists, {holding: true, most: 0}) && Object.assign(window.rails, {most: 0}) && 0");
+            WindowState w = WindowStates.shared().of(windowId(p));
+            for (String typed : List.of("a", "ab", "abc")) w.search(typed);
+            p.waitFor("window.heard.chatList === " + (heard + 3));
+            assertEquals("1", p.eval("String(window.lists.most)"), "one list on its way, however many changes");
+            assertEquals("1", p.eval("String(window.rails.most)"), "and one rail");
+            var _ = p.eval("window.lists.release()");
+            settled(p);
+            assertEquals(String.valueOf(asked + 2), p.eval("String(window.lists.asked)"), "the one on its way, then once more");
+            w.search("");
+        }
+    }
+
+    /** The chat open is asked for alone, never every chat of the session (megabytes), and follows its changes. */
+    @Test
+    void theChatOpenIsAskedForAloneAndFollowsItsChanges() throws Exception {
+        app.unichat.service.ListedService listed = new app.unichat.service.ListedService();
+        Chat ana = app.unichat.service.ListedService.chat("!ana", app.unichat.model.Network.TELEGRAM, "Ana", java.time.Instant.now());
+        Chat luis = app.unichat.service.ListedService.chat("!luis", app.unichat.model.Network.TELEGRAM, "Luis", java.time.Instant.now());
+        listed.put(ana, luis);
+        try (CoreAlone core = CoreAlone.start(listed); HeadlessChrome chrome = HeadlessChrome.start(); WebPage p = chrome.page()) {
+            p.beforeEachLoad(WATCHED);
+            ready(p, core);
+            p.click(".rows .row[data-id=\"!ana\"]");
+            p.waitFor("document.getElementById('chat-title').textContent === 'Ana'");
+            var _ = listed.sendText("!ana", "hola", null);
+            p.waitFor("[...document.querySelectorAll('#messages .message .body')].some(b => b.textContent === 'hola')");
+            ana.setTitle("Ana María");
+            listed.put(ana);
+            p.waitFor("document.getElementById('chat-title').textContent === 'Ana María'");
+            p.click(".rows .row[data-id=\"!luis\"]");
+            p.waitFor("document.getElementById('chat-title').textContent === 'Luis'");
+            settled(p);
+            assertEquals("0", p.eval("String(window.everyChat.asked)"), "never every chat of the session");
+            listed.stop();
+        }
+    }
+
+    /** The open chat's title and messages are one element of their own, with or without a chat open. */
+    @Test
+    void theChatIsOneElementOfItsOwn() throws Exception {
+        try (CoreAlone core = CoreAlone.start(svc); HeadlessChrome chrome = HeadlessChrome.start(); WebPage p = chrome.page()) {
+            ready(p, core);
+            assertEquals("true", p.eval("String(document.querySelector('#chat-title').parentElement.matches('.chat-view'))"), "no chat open");
+            p.click(WebSteps.CHAT_ROW);
+            p.waitFor("document.querySelector('#messages') !== null");
+            assertEquals("true", p.eval("String(document.querySelector('#messages').parentElement.matches('.chat-view'))"), "a chat open");
         }
     }
 }

@@ -5,7 +5,11 @@ import { Component, createRef } from '../vendor/preact.module.js';
 import { Code } from './settings-code.js';
 import { settings_HELD as HELD } from '../contract.js'; // a SECRET's value while the core holds what was typed in it
 
-/** A text input the core fills, which keeps what is being typed while it has the focus. */
+/**
+ * A text input the core fills, which keeps what is being typed while it has the focus, and what was typed until the
+ * core has answered it: an answer the page read before the core heard it ("" read earlier, landing once the focus
+ * left) must not empty it, and one read after is the core's word (a refusal, or a secret it let go of shows).
+ */
 class Typed extends Component {
   ref = createRef();
 
@@ -13,30 +17,28 @@ class Typed extends Component {
     this.ref.current.value = this.props.as === 'secret' && this.props.item.value === HELD ? '' : this.props.item.value;
   }
 
-  // A secret typed since the core last said it holds one: an answer from before the core heard it ("" read earlier,
-  // landing once the focus left) must not empty it.
-  typed = false;
+  // What the person typed that the core hasn't answered yet: acts.set gives back once the core has, and a read made after.
+  saving = 0;
 
   componentDidUpdate() {
     const el = this.ref.current;
-    if (this.props.as === 'secret') {
-      // A secret the core holds keeps what it shows (its text never comes back); "" means it holds nothing: emptied,
-      // unless what was typed hasn't reached the core yet.
-      if (this.props.item.value === HELD) {
-        this.typed = false;
-        return;
-      }
-      if (this.typed) return;
-    }
-    if (document.activeElement !== el && el.value !== this.props.item.value) el.value = this.props.item.value;
+    if (this.saving > 0 || document.activeElement === el) return;
+    // A secret the core holds keeps what it shows (its text never comes back); "" means it holds nothing.
+    if (this.props.as === 'secret' && this.props.item.value === HELD) return;
+    if (el.value !== this.props.item.value) el.value = this.props.item.value;
   }
 
-  render({ item, acts, as }) {
+  typed(value) {
+    this.saving++;
+    Promise.resolve(this.props.acts.set(this.props.item.id, value)).finally(() => {
+      this.saving--;
+      this.forceUpdate();
+    });
+  }
+
+  render({ item, as }) {
     const common = {ref: this.ref, id: 'in-' + item.id, 'aria-label': item.a11y, placeholder: item.detail || null,
-      disabled: !item.enabled, onInput: e => {
-        this.typed = e.target.value !== '';
-        acts.set(item.id, e.target.value);
-      }};
+      disabled: !item.enabled, onInput: e => this.typed(e.target.value), onBlur: () => this.forceUpdate()};
     if (as === 'area') return html`<textarea rows="6" ...${common}></textarea>`;
     return html`<input type=${as === 'secret' ? 'password' : 'text'} autocomplete=${as === 'secret' ? 'off' : null} ...${common}/>`;
   }

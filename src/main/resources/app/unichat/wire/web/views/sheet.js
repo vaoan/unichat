@@ -7,17 +7,40 @@ import { html } from '../ui.js';
 import { NewChat } from './newchat.js';
 import { OlderChats } from './olderchats.js';
 
-// The frame every sheet shares: over a backdrop, Esc anywhere and a click outside close it, the focus starts inside.
+// What the keyboard can reach in a sheet: its controls that aren't turned off.
+const CONTROLS = 'button:not(:disabled), input:not(:disabled), textarea:not(:disabled), select:not(:disabled), a[href], [tabindex="0"]';
+
+/** Puts the keyboard on {@code root}'s first control marked [data-first] that can be used, else on its first that can. */
+export function focusFirst(root) {
+  const first = [...root.querySelectorAll('[data-first]')].find(e => e.matches(CONTROLS));
+  (first ?? root.querySelector(CONTROLS))?.focus();
+}
+
+// Tab and Shift+Tab go round {@code dialog}'s controls, never out of it to the page under it (aria-modal).
+export function keepTab(e, dialog) {
+  const controls = [...dialog.querySelectorAll(CONTROLS)];
+  if (controls.length === 0) { e.preventDefault(); return; }
+  const at = controls.indexOf(document.activeElement);
+  const next = e.shiftKey ? (at <= 0 ? controls.length - 1 : at - 1) : (at < 0 || at === controls.length - 1 ? 0 : at + 1);
+  e.preventDefault();
+  controls[next].focus();
+}
+
+// The frame every sheet shares: over a backdrop, Esc anywhere and a click outside close it, the focus starts inside
+// and Tab keeps it there.
 class Frame extends Component {
   componentDidMount() {
     this.before = document.activeElement;
-    this.esc = e => { if (e.key === 'Escape') { e.preventDefault(); this.props.onClose(); } };
-    document.addEventListener('keydown', this.esc);
-    (this.base.querySelector('[data-first]') ?? this.base.querySelector('button, input'))?.focus();
+    this.keys = e => {
+      if (e.key === 'Escape') { e.preventDefault(); this.props.onClose(); }
+      else if (e.key === 'Tab') keepTab(e, this.base.querySelector('[role=dialog]'));
+    };
+    document.addEventListener('keydown', this.keys);
+    focusFirst(this.base);
   }
 
   componentWillUnmount() {
-    document.removeEventListener('keydown', this.esc);
+    document.removeEventListener('keydown', this.keys);
     const back = this.props.back ?? this.before;
     if (back?.isConnected) back.focus();
   }

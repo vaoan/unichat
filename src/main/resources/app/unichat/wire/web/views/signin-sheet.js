@@ -2,18 +2,17 @@
 // and tells the core what the person did. Every text, choice and check is the core's.
 import { Component } from '../vendor/preact.module.js';
 import { html } from '../ui.js';
-import { listener, latest, upload } from '../client.js';
+import { latest, upload, heardWhileServed } from '../client.js';
 import {
   signIns_view, signIns_onChanged, signIns_choose, signIns_submit, signIns_back, signIns_useCookieFile, signIns_set, signIns_press,
   window_closeSheet,
 } from '../contract.js';
 import { Choices, Fields, Shown, Problem, Status } from './signin-parts.js';
 import { Group } from './settings-items.js';
+import { keepTab } from './sheet.js';
 
-// The core's news of this page's sign-in, heard once for the page's life and passed to the sheet shown. A sheet that
-// stopped hearing when closed raced the next one's start: its stop could reach the core last, and the page heard no more.
-let shownSheet = null;
-let hearing = null;
+// The core's news of this page's sign-in, heard once while it's served and passed to the sheet shown.
+const news = heardWhileServed(signIns_onChanged);
 
 export class SignInSheet extends Component {
   state = {view: null};
@@ -28,21 +27,19 @@ export class SignInSheet extends Component {
     return this.queue;
   }
 
+  // A set gives back once the core answered it and the view was read again after (settings-items.js Typed keeps what
+  // was typed until then).
   acts = {
-    set: (id, value) => this.inOrder(() => signIns_set(id, value)),
+    set: (id, value) => this.inOrder(() => signIns_set(id, value)).then(() => this.refresh()),
     press: (id, option) => this.inOrder(() => signIns_press(id, option)),
   };
 
   async componentDidMount() {
-    shownSheet = this;
-    hearing ??= signIns_onChanged(listener(() => shownSheet?.refresh())).catch(e => { hearing = null; throw e; });
-    await hearing;
+    await news.show(this);
     await this.refresh();
   }
 
-  componentWillUnmount() {
-    if (shownSheet === this) shownSheet = null;
-  }
+  componentWillUnmount() { news.hide(this); }
 
   // A choice the person pressed; a FILE one is answered with the file they pick, sent to the core first.
   async choose(choice, file) {
@@ -53,7 +50,7 @@ export class SignInSheet extends Component {
   render({ t, ask }, { view }) {
     if (!view || view.screen === 'NONE') return null;
     return html`<section id="sign-in" class="sign-in" role="dialog" aria-modal="true" aria-labelledby="sign-in-title"
-        data-screen=${view.screen}>
+        data-screen=${view.screen} onKeyDown=${e => { if (e.key === 'Tab') keepTab(e, e.currentTarget); }}>
       <header>
         ${view.back !== null && html`<button type="button" class="back" aria-label=${view.back} title=${view.back}
           onClick=${() => ask(() => signIns_back())}>‹</button>`}

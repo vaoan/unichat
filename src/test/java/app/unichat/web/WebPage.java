@@ -34,7 +34,8 @@ public final class WebPage implements AutoCloseable {
         var _ = call(tab, "Page.enable", obj()); // a script for each new document needs the domain on
         var _ = call(tab, "Page.addScriptToEvaluateOnNewDocument", obj().put("source", """
                 window.__failures = [];
-                addEventListener('error', e => __failures.push(String(e.error?.stack ?? e.message)), true);
+                // What a script threw (an ErrorEvent); a picture or file that failed to load is the page's to handle (onError).
+                addEventListener('error', e => { if (e instanceof ErrorEvent) __failures.push(String(e.error?.stack ?? e.message)); }, true);
                 addEventListener('unhandledrejection', e => __failures.push(String(e.reason?.stack ?? e.reason)));"""));
     }
 
@@ -117,9 +118,14 @@ public final class WebPage implements AutoCloseable {
 
     /** Presses and lets go of {@code key} ("Enter", "Escape", "Tab", an arrow, the menu key "ContextMenu", or one character). */
     public void key(String key) throws IOException, InterruptedException {
+        key(key, false);
+    }
+
+    /** Presses {@code key} with Shift held ({@code shift}), as {@link #key(String)} does without. */
+    public void key(String key, boolean shift) throws IOException, InterruptedException {
         Integer code = KEY_CODES.get(key);
         for (String type : List.of("keyDown", "keyUp")) {
-            ObjectNode e = obj().put("type", type).put("key", key);
+            ObjectNode e = obj().put("type", type).put("key", key).put("modifiers", shift ? 8 : 0);
             if (code != null) e.put("windowsVirtualKeyCode", code).put("code", key);
             if (type.equals("keyDown") && ("Enter".equals(key) || key.length() == 1)) e.put("text", "Enter".equals(key) ? "\r" : key);
             var _ = call(tab, "Input.dispatchKeyEvent", e);
@@ -135,15 +141,18 @@ public final class WebPage implements AutoCloseable {
 
     /** The page sees motion reduced ({@code prefers-reduced-motion: reduce}), as the system's setting would say, or not. */
     public void reducedMotion(boolean reduced) throws IOException, InterruptedException {
-        ObjectNode p = obj();
-        p.putArray("features").addObject().put("name", "prefers-reduced-motion").put("value", reduced ? "reduce" : "no-preference");
-        var _ = call(tab, "Emulation.setEmulatedMedia", p);
+        media("prefers-reduced-motion", reduced ? "reduce" : "no-preference");
     }
 
     /** The page sees the system's dark colours ({@code prefers-color-scheme: dark}), or its light ones. */
     public void darkScheme(boolean dark) throws IOException, InterruptedException {
+        media("prefers-color-scheme", dark ? "dark" : "light");
+    }
+
+    /** The page sees the system's media feature {@code name} as {@code value} ({@code prefers-contrast: more}, {@code forced-colors: active}). */
+    public void media(String name, String value) throws IOException, InterruptedException {
         ObjectNode p = obj();
-        p.putArray("features").addObject().put("name", "prefers-color-scheme").put("value", dark ? "dark" : "light");
+        p.putArray("features").addObject().put("name", name).put("value", value);
         var _ = call(tab, "Emulation.setEmulatedMedia", p);
     }
 

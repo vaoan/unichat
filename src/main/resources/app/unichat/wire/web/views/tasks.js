@@ -4,10 +4,11 @@
 import { html } from '../ui.js';
 
 // A screen reader hears what each task does (one region, always there, with each line's "what") when that changes, never
-// each count or second: the lines themselves aren't live regions.
+// each count or second: the lines themselves aren't live regions. One element holds both: a view never draws several
+// roots, some coming and going.
 export function Tasks({ tasks, onAct, onOpenChat }) {
-  return html`<p class="tasks-said hidden" role="status">${tasks.map(task => task.what).join('. ')}</p>
-  ${tasks.length > 0 && html`<ul class="tasks">${tasks.map(task => html`<li key=${task.id} class="task"
+  return html`<div class="task-bars"><p class="tasks-said hidden" role="status">${tasks.map(task => task.what).join('. ')}</p>
+  ${tasks.length > 0 ? html`<ul class="tasks">${tasks.map(task => html`<li key=${task.id} class="task"
       data-id=${task.id} aria-label=${task.a11y}>
     <div class="texts">
       <span class="what">${task.what}</span>
@@ -25,5 +26,5 @@ export function Tasks({ tasks, onAct, onOpenChat }) {
     </span>`}
     ${task.actions.length > 0 && html`<span class="actions">${task.actions.map(a => html`<button type="button" key=${a.id}
       aria-label=${a.a11y} disabled=${!a.enabled} onClick=${() => onAct(task.id, a.id)}>${a.label}</button>`)}</span>`}
-  </li>`)}</ul>`}`;
+  </li>`)}</ul>` : null}</div>`;
 }

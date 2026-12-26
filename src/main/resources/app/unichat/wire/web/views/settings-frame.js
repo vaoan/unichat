@@ -4,6 +4,7 @@ import { html } from '../ui.js';
 import { Component } from '../vendor/preact.module.js';
 import { settings_show, settings_back, settings_set, settings_press, window_closeSheet } from '../contract.js';
 import { Group } from './settings-items.js';
+import { keepTab } from './sheet.js';
 
 // A group is the same group while it holds the same secret (or, with none, the same first item), wherever it moves
 // and whatever line comes above it or into it: it's never rebuilt, which would empty a secret the core still holds.
@@ -38,7 +39,10 @@ export class SettingsFrame extends Component {
   render({ t, settings }, { error }) {
     const { nav, page } = settings;
     return html`<div class="settings-sheet" role="dialog" aria-modal="true" aria-label=${t['settings.title']}
-        onKeyDown=${e => { if (e.key === 'Escape') this.send(() => window_closeSheet()); }}>
+        onKeyDown=${e => {
+          if (e.key === 'Escape') this.send(() => window_closeSheet());
+          else if (e.key === 'Tab') keepTab(e, e.currentTarget); // aria-modal: the keyboard stays inside
+        }}>
       <nav class="settings-nav" aria-label=${t['settings.title']}>
         <ul>${nav.map(n => html`<li key=${n.id}><button type="button" data-page=${n.id}
           aria-current=${n.current ? 'page' : null} onClick=${() => this.send(() => settings_show(n.id))}>${n.title}</button></li>`)}</ul>

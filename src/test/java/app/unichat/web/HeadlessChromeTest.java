@@ -38,7 +38,8 @@ class HeadlessChromeTest {
                     </body></html>""",
             "/a.js", "import { word } from './b.js'; document.body.dataset.module = word;",
             "/b.js", "export const word = 'imported';",
-            "/throws.html", "<!doctype html><script type=\"module\">await Promise.resolve(); throw new Error('broken page');</script>");
+            "/throws.html", "<!doctype html><script type=\"module\">await Promise.resolve(); throw new Error('broken page');</script>",
+            "/picture.html", "<!doctype html><img id=\"p\" src=\"missing.png\" onerror=\"document.body.dataset.handled = 'yes'\">");
 
     @SuppressWarnings("NullAway.Init") // serve() sets it before every test
     private HttpServer server;
@@ -89,6 +90,16 @@ class HeadlessChromeTest {
                 p.waitFor("false");
             });
             assertTrue(String.valueOf(e.getMessage()).contains("broken page"), e.getMessage());
+        }
+    }
+
+    /** A picture that fails to load is the page's to handle (its onError): it ends no wait, as a throw does. */
+    @Test
+    void aPictureThatFailsToLoadEndsNoWait() throws Exception {
+        try (HeadlessChrome chrome = HeadlessChrome.start(); WebPage p = chrome.page()) {
+            p.open(URI.create(page.toString().replace("index.html", "picture.html")));
+            p.waitFor("document.body.dataset.handled === 'yes'");
+            p.waitFor("true");
         }
     }
 

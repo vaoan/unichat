@@ -196,4 +196,14 @@ class WebSettingsUiTest {
                     WindowStates.shared().of(WebSettingsSteps.windowId(p)).place().sheet().kind());
         }
     }
+
+    /** Ajustes is a dialog that keeps the keyboard: Tab and Shift+Tab go round it, never to the list under it. */
+    @Test
+    void theKeyboardStaysInTheSettings() throws Exception {
+        try (CoreAlone core = CoreAlone.start(svc); HeadlessChrome chrome = HeadlessChrome.start(); WebPage p = chrome.page()) {
+            WebSettingsSteps.open(p, core, views, "notifications");
+            settled(p);
+            WebSteps.tabStaysIn(p, ".settings-sheet", "#settings-close");
+        }
+    }
 }

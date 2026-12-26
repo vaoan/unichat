@@ -4,7 +4,7 @@ import { html, cls } from '../ui.js';
 
 export function Bars({ bars, onDismiss, onFix }) {
   const { banner, update, alerts } = bars;
-  return html`
+  return html`<div class="bars">
     ${banner && html`<p id="banner" class=${cls('banner', banner.error && 'error')} aria-live="polite">${banner.text}</p>`}
     ${update && html`<div id="update" class="update">
       <span class="text">${update.text}</span>
@@ -15,9 +15,10 @@ export function Bars({ bars, onDismiss, onFix }) {
     ${alerts.length > 0 && html`<ul class="alerts">${alerts.map(a => html`<li key=${a.network + a.line} class="alert" title=${a.detail}>
       <span class="line">${a.line}</span>
       ${a.fix && html`<button type="button" class="fix" aria-label=${a.fixA11y} onClick=${() => onFix(a.network)}>${a.fix}</button>`}
-    </li>`)}</ul>`}`;
+    </li>`)}</ul>`}
+  </div>`;
 }
 
 export function Toast({ toast }) {
-  return toast && html`<p id="toast" role="status" class="toast" data-millis=${String(toast.millis)}>${toast.text}</p>`;
+  return toast ? html`<p id="toast" role="status" class="toast" data-millis=${String(toast.millis)}>${toast.text}</p>` : null;
 }

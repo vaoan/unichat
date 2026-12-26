@@ -37,6 +37,10 @@ class LessonsTest {
             Map.entry("test-real-browsers", new String[] {"src/test/java/X.java", "        Core.use(BrowserSignIns.ROLE);"}), // lesson-ok: test-real-browsers
             Map.entry("test-timed-wait", new String[] {"src/test/java/X.java", "        assertTrue(done.await(5, TimeUnit.SECONDS));"}), // lesson-ok: test-timed-wait
             Map.entry("test-implicit-exit", new String[] {"src/test/java/X.java", "        Platform.setImplicitExit(true);"}), // lesson-ok: test-implicit-exit
+            Map.entry("web-view-returns-false", new String[] {"src/main/resources/app/unichat/wire/web/views/x.js", "  return actions.length > 0 && html`<div class=\"list-actions\">`;"}),
+            Map.entry("web-heard-for-page-life", new String[] {"src/main/resources/app/unichat/wire/web/views/x.js", "    hearing ??= newChat_onChanged(listener(() => shown?.refresh()));"}),
+            Map.entry("web-failure-cached", new String[] {"src/main/resources/app/unichat/wire/web/views/x.js", "  if (!photos.has(url)) photos.set(url, chat_media_3(url, 88, 88).then(fileAddress).catch(() => null));"}),
+            Map.entry("web-every-chat", new String[] {"src/main/resources/app/unichat/wire/web/x.js", "      const chats = await chat_chats();"}),
             Map.entry("web-status-per-line", new String[] {"src/main/resources/app/unichat/wire/web/views/x.js", "  html`<li class=\"task\" role=\"status\">`"}), // lesson-ok: web-status-per-line
             Map.entry("ui-protection-start", new String[] {"src/main/java/app/unichat/ui/X.java", "        Core.protection().start(in, out, level);"}), // lesson-ok: ui-protection-start
             Map.entry("ui-upload-queue", new String[] {"src/main/java/app/unichat/ui/X.java", "        UploadQueue.of(svc).addAll(uploads);"}), // lesson-ok: ui-upload-queue

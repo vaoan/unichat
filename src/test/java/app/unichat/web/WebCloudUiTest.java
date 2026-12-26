@@ -108,6 +108,54 @@ class WebCloudUiTest {
         }
     }
 
+    /** A secret the core refuses isn't kept as if it were held: once the focus leaves, the field says what the core holds. */
+    @Test
+    void aSecretTheCoreRefusesIsNotKept() throws Exception {
+        try (CoreAlone core = CoreAlone.start(svc); HeadlessChrome chrome = HeadlessChrome.start(); WebPage p = chrome.page()) {
+            open(p, core);
+            p.click(option("cloud.service", "OTHER"));
+            p.waitFor(itemQuery("cloud.url") + " !== null");
+            settled(p);
+            p.type(item("cloud.secret") + " input", "x".repeat(2000)); // longer than any secret the core takes
+            settled(p);
+            p.click(item("cloud.user") + " input"); // the focus leaves the secret
+            settled(p);
+            assertEquals("", p.eval(itemQuery("cloud.secret") + ".querySelector('input').value"), "the core holds nothing");
+        }
+    }
+
+    /**
+     * A secret the core empties after taking it is shown empty, even when the page never drew it held in between:
+     * here every read the page gets says the secret holds nothing, as a core that let go of it at once would.
+     */
+    @Test
+    void aSecretTheCoreLaterEmptiesShowsEmpty() throws Exception {
+        try (CoreAlone core = CoreAlone.start(svc); HeadlessChrome chrome = HeadlessChrome.start(); WebPage p = chrome.page()) {
+            open(p, core);
+            p.click(option("cloud.service", "OTHER"));
+            p.waitFor(itemQuery("cloud.url") + " !== null");
+            settled(p);
+            p.eval("""
+                    (() => {
+                      const real = window.fetch;
+                      const emptied = v => { if (Array.isArray(v)) v.forEach(emptied); else if (v && typeof v === 'object') {
+                        if (v.id === 'cloud.secret') v.value = ''; Object.values(v).forEach(emptied); } };
+                      window.fetch = async (url, o) => {
+                        const r = await real(url, o);
+                        if (!String(o?.body ?? '').includes('"method":"page"')) return r;
+                        const answer = await r.json();
+                        emptied(answer);
+                        return new Response(JSON.stringify(answer), {status: r.status, headers: r.headers});
+                      };
+                    })()""");
+            p.type(item("cloud.secret") + " input", "s3cret");
+            settled(p);
+            p.click(item("cloud.user") + " input"); // the focus leaves the secret
+            settled(p);
+            assertEquals("", p.eval(itemQuery("cloud.secret") + ".querySelector('input').value"), "the core holds nothing now");
+        }
+    }
+
     @Test
     void theCloudIsConnectedFromTheWebWindow() throws Exception {
         accounts.answer(CompletableFuture.completedFuture(new CloudAccounts.Connected(CloudService.OTHER, "ana")));

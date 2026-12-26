@@ -130,6 +130,25 @@ export function events(lost) {
 /** Runs {@code then} each time the core serves or withdraws a role (signing in or out). */
 export function onRoles(then) { rolesHeard.push(then); }
 
+/**
+ * A role's news ({@code subscribe}, its on…Changed) heard once while the role is served, and handed to whichever view
+ * shows it now ({@code show}, {@code hide}; the view's {@code refresh} hears it). A view that stopped hearing as it went
+ * raced the next one's start; signing out withdraws the role, and the callback with it, so the next sign-in hears it again.
+ */
+export function heardWhileServed(subscribe) {
+  let shown = null;
+  let heard = null;
+  onRoles(() => { heard = null; });
+  return {
+    async show(view) {
+      shown = view;
+      heard ??= subscribe(listener(() => shown?.refresh())).catch(e => { heard = null; throw e; });
+      await heard;
+    },
+    hide(view) { if (shown === view) shown = null; },
+  };
+}
+
 /** The address of a file the core handed out as {@code handle}, for an {@code <img>} (which can't send headers). */
 export function fileAddress(handle) {
   return 'file/' + encodeURIComponent(handle) + '?token=' + encodeURIComponent(token) + '&window=' + encodeURIComponent(windowId);
