@@ -569,24 +569,38 @@ class WebShellUiTest {
      */
     @Test
     void aListAskedAsTheSessionGoesIsLetGo() throws Exception {
+        askedAsTheSessionGoes("view");
+    }
+
+    /** The list's own menu, asked after its list came as the session signs out, is let go the same way. */
+    @Test
+    void theListsMenuAskedAsTheSessionGoesIsLetGo() throws Exception {
+        askedAsTheSessionGoes("menu");
+    }
+
+    /** {@code chatList.<method>} held before it goes while the place moves, the session signed out, then let go. */
+    private static void askedAsTheSessionGoes(String method) throws java.io.IOException, InterruptedException {
         try (CoreAlone core = CoreAlone.start(null); HeadlessChrome chrome = HeadlessChrome.start(); WebPage p = chrome.page()) {
-            p.beforeEachLoad(WebSteps.WATCH + "window.lists = watch('chatList', 'view');");
+            p.beforeEachLoad(WebSteps.WATCH + "window.held = watch('chatList', " + quoted(method) + ");");
             p.open(page(core));
             until(p, "document.getElementById('demo') !== null");
             p.click("#demo");
             until(p, WebSteps.LISTED);
             settled(p);
-            var _ = p.eval("window.lists.holdingAsked = true; 0");
+            var _ = p.eval("window.held.holdingAsked = true; 0");
             p.click(".rail [data-id=\"view:FOLDERS\"]"); // the place moves: the list is asked again, held before it goes
-            p.waitFor("window.lists.held.length > 0");
+            p.waitFor("window.held.held.length > 0");
             p.click("#sign-out");
             until(p, "document.getElementById('demo') !== null");
-            var _ = p.eval("window.lists.holdingAsked = false; window.lists.release(); 0");
-            p.waitFor("window.lists.now === 0");
+            var _ = p.eval("window.held.holdingAsked = false; window.held.release(); 0");
+            p.waitFor("window.held.now === 0");
+            settled(p);
+            assertEquals("true", p.eval("String(document.getElementById('error') === null)"), "the welcome says nothing of it");
             p.click("#demo");
             until(p, "document.getElementById('sign-out') !== null"); // signed in again, where it was (the folders)
             settled(p);
             assertEquals("[]", p.eval("JSON.stringify(window.reported.filter(m => m.includes('No role')))"), "nothing said of a session gone");
+            assertEquals("true", p.eval("String(document.getElementById('error') === null)"), "nor shown");
         }
     }
 }

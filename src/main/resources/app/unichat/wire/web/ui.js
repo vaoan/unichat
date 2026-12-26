@@ -46,14 +46,17 @@ function whileSignedIn(ask, said = () => {}) {
   return async () => {
     const turn = rolesTurn();
     try {
-      await ask();
+      await ask(turn);
     } catch (e) {
-      if (turn !== rolesTurn() || !(await welcome_signedIn())) return;
+      if (await sessionWent(turn)) return;
       said(e);
       throw e;
     }
   };
 }
+
+// Whether the session went since {@code turn} (its roles changed, or it's signed out): what failed since is let go.
+async function sessionWent(turn) { return turn !== rolesTurn() || !(await welcome_signedIn()); }
 
 export class App extends Component {
   state = {stage: 'starting', t: {}, lost: false, error: '', busy: false, local: false, progress: '',
@@ -156,13 +159,13 @@ export class App extends Component {
   // is said on the page, as a call the person made, until a list comes again.
   listError = '';
 
-  refreshList = latest(whileSignedIn(async () => {
+  refreshList = latest(whileSignedIn(async turn => {
     const [list, rail] = await Promise.all([chatList_view(), chatList_rail()]);
     // A header (a server's channels) carries its own actions; otherwise the list's own menu says what it offers, and
     // a menu that failed leaves the list drawn, with its reason said.
     let actions = list.header ? list.header.actions : [];
     if (!list.header) {
-      try { actions = await chatList_menu(chatList_HEADER); } catch (e) { this.setState({error: e.message}); }
+      try { actions = await chatList_menu(chatList_HEADER); } catch (e) { if (!(await sessionWent(turn))) this.setState({error: e.message}); }
     }
     this.setState(s => ({list, rail, actions, error: s.error === this.listError ? '' : s.error}));
     this.listError = '';
