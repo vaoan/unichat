@@ -48,7 +48,8 @@ final class WireMethods {
         List<Method> found = FORMS.get(key);
         if (found == null) {
             found = forms(role, name, count);
-            if (!found.isEmpty()) FORMS.putIfAbsent(key, found);
+            List<Method> had = found.isEmpty() ? null : FORMS.putIfAbsent(key, found);
+            if (had != null) found = had;
         }
         if (found.size() > 1 && types.isArray()) {
             Object[] named = names(types);

@@ -58,9 +58,9 @@ final class DiscordServers {
     private SyncProcessor.@Nullable Stamp spacesAt;
     private Map<String, String> spaces = Map.of();
     /** How many times the servers' rooms were worked out: a test's seam. */
-    private int walks;
+    private final java.util.concurrent.atomic.AtomicInteger walks = new java.util.concurrent.atomic.AtomicInteger();
 
-    int walks() { return walks; }
+    int walks() { return walks.get(); }
 
     /**
      * Each room inside a Discord server (a channel, a category, a channel under a category, the server's own space) →
@@ -71,7 +71,7 @@ final class DiscordServers {
     Map<String, String> serverSpaces() {
         SyncProcessor.Stamp now = proc.stamp();
         if (now.equals(spacesAt)) return spaces;
-        walks++;
+        walks.incrementAndGet();
         Map<String, Set<String>> parents = new HashMap<>();
         for (MatrixRoom r : proc.rooms()) {
             parents.computeIfAbsent(r.id, k -> new java.util.HashSet<>()).addAll(r.chat.spaceParents());

@@ -261,7 +261,7 @@ class ChatListsTest {
         list.onChanged(told::incrementAndGet);
         var _ = list.view();
         var _ = list.rail();
-        place.showSheet(new app.unichat.api.WindowState.Sheet(app.unichat.api.WindowState.Sheet.Kind.OLDER_CHATS, null, ""));
+        place.showSheet(new WindowState.Sheet(WindowState.Sheet.Kind.OLDER_CHATS, null, ""));
         assertEquals(1, told.get(), "the sheet is the window's to draw: told though its list reads as it did");
         place.closeSheet();
         assertEquals(2, told.get());

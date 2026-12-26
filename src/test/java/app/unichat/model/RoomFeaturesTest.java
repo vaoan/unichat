@@ -10,6 +10,7 @@ import java.util.List;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertNotEquals;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 class RoomFeaturesTest {
@@ -125,8 +126,8 @@ class RoomFeaturesTest {
     void featuresThatDifferOnlyInTheirFormatsAreNotTheSame() throws JsonProcessingException {
         RoomFeatures bold = RoomFeatures.parse(json("{\"reply\":2,\"formatting\":{\"bold\":2}}"));
         RoomFeatures plain = RoomFeatures.parse(json("{\"reply\":2,\"formatting\":{}}"));
-        assertFalse(bold.equals(plain), "only the formats differ");
-        app.unichat.model.Chat c = new app.unichat.model.Chat("!a");
+        assertNotEquals(bold, plain, "only the formats differ");
+        Chat c = new Chat("!a");
         c.setFeatures(bold);
         c.setFeatures(plain);
         assertFalse(c.features().formats(TextFormat.BOLD), "the room's new formats are the chat's");

@@ -68,7 +68,7 @@ final class RoomPreferences {
     String keyOf(MatrixRoom room) {
         String old = room.chat.prefKey();
         String key = ChatKeys.of(room.bridgeProtocol, room.bridgeChannelId, room.id);
-        if (old != null && key.equals(old)) return old; // the same: the chat keeps the one it has
+        if (key.equals(old)) return key; // the same: the chat keeps the one it has
         if (old != null && !old.equals(key)) file.rekey(old, key);
         room.chat.setPrefKey(key);
         return key;

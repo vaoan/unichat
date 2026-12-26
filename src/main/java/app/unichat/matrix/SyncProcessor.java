@@ -77,7 +77,7 @@ final class SyncProcessor {
      * summary, a profile, a room coming or going. With every chat's {@link Chat#version} it says whether anything was
      * worked on since ({@link #stamp}): what's worked out from every room is kept while it says the same.
      */
-    private long stateTurn;
+    private final java.util.concurrent.atomic.AtomicLong stateTurn = new java.util.concurrent.atomic.AtomicLong();
 
     /** Where the rooms stand: unchanged while no room's state and no chat changed. */
     record Stamp(long state, long chats) {}
@@ -86,7 +86,7 @@ final class SyncProcessor {
     Stamp stamp() {
         long chats = 0;
         for (MatrixRoom r : rooms.values()) chats += r.chat.version(); // each only grows: the sum moves when one does
-        return new Stamp(stateTurn, chats);
+        return new Stamp(stateTurn.get(), chats);
     }
 
     SyncProcessor(String myUserId) {
@@ -103,7 +103,7 @@ final class SyncProcessor {
     @Nullable MatrixRoom room(@Nullable String id) { return id == null ? null : rooms.get(id); }
     @Nullable MatrixRoom removeRoom(String id) {
         MatrixRoom gone = rooms.remove(id);
-        if (gone != null) stateTurn++;
+        if (gone != null) stateTurn.incrementAndGet();
         return gone;
     }
     ObjectNode directContentCopy() { return directContent.deepCopy(); }
@@ -170,26 +170,17 @@ final class SyncProcessor {
     private void processJoined(String roomId, JsonNode j, boolean live, Result r) {
         boolean isNew = !rooms.containsKey(roomId);
         MatrixRoom room = rooms.computeIfAbsent(roomId, MatrixRoom::new);
-        if (isNew || room.invite) stateTurn++;
+        if (isNew || room.invite) stateTurn.incrementAndGet();
         room.invite = false;
         long shown = room.chat.version();
 
         JsonNode summary = j.path("summary");
-        if (!summary.isEmpty()) stateTurn++;
+        if (!summary.isEmpty()) stateTurn.incrementAndGet();
         SyncEvents.applySummary(room, summary);
 
         for (JsonNode ev : j.path("state").path("events")) applyState(room, ev);
 
-        JsonNode tl = j.path("timeline");
-        boolean limited = tl.path("limited").asBoolean(false);
-        if (limited && !isNew) {
-            resetTimeline(room);
-            r.messagesChanged.add(roomId);
-        }
-        String prev = text(tl, "prev_batch");
-        if (isNew || limited) room.atStart = false; // what was loaded is gone: its history can be read again
-        if (isNew || limited || (room.prevBatch == null && !room.atStart)) room.prevBatch = prev;
-        for (JsonNode ev : tl.path("events")) processEvent(room, ev, null, live, r);
+        applyTimeline(room, j.path("timeline"), isNew, live, r);
 
         for (JsonNode ev : j.path("ephemeral").path("events")) applyEphemeral(room, ev, r);
         for (JsonNode ev : j.path("account_data").path("events")) applyRoomAccountData(room, ev);
@@ -202,6 +193,19 @@ final class SyncProcessor {
         if (isNew || room.chat.version() != shown) r.chatsChanged = true;
     }
 
+    /** A joined room's timeline in a sync: a gap (limited) starts it over, then its events. */
+    private void applyTimeline(MatrixRoom room, JsonNode tl, boolean isNew, boolean live, Result r) {
+        boolean limited = tl.path("limited").asBoolean(false);
+        if (limited && !isNew) {
+            resetTimeline(room);
+            r.messagesChanged.add(room.id);
+        }
+        String prev = text(tl, "prev_batch");
+        if (isNew || limited) room.atStart = false; // what was loaded is gone: its history can be read again
+        if (isNew || limited || (room.prevBatch == null && !room.atStart)) room.prevBatch = prev;
+        for (JsonNode ev : tl.path("events")) processEvent(room, ev, null, live, r);
+    }
+
     private void processInvite(String roomId, JsonNode j, Result r) {
         MatrixRoom room = rooms.get(roomId);
         if (room != null && !room.invite) return;
@@ -210,7 +214,7 @@ final class SyncProcessor {
             room.invite = true;
             room.invitedAt = Instant.now();
             rooms.put(roomId, room);
-            stateTurn++;
+            stateTurn.incrementAndGet();
             r.invites.add(roomId);
         }
         for (JsonNode ev : j.path("invite_state").path("events")) applyState(room, ev);
@@ -267,7 +271,7 @@ final class SyncProcessor {
         String type = text(ev, "type");
         String key = text(ev, "state_key");
         if (type == null || key == null) return;
-        stateTurn++;
+        stateTurn.incrementAndGet();
         JsonNode c = ev.path("content");
         switch (type) {
             case "m.room.name" -> room.name = text(c, "name");
@@ -330,7 +334,7 @@ final class SyncProcessor {
             String oldName = old == null ? null : old.name();
             if (oldName != null && !oldName.isBlank()) continue;
             room.members.put(userId, new Member(userId, cleanName(name), avatar != null ? avatar : old == null ? null : old.avatarUrl()));
-            stateTurn++;
+            stateTurn.incrementAndGet();
             fields.refresh(room);
             changed.add(room.id);
         }
@@ -356,7 +360,7 @@ final class SyncProcessor {
         if (!"m.room.member".equals(text(ev, "type"))) return;
         String key = text(ev, "state_key");
         if (key == null || room.members.containsKey(key)) return;
-        stateTurn++;
+        stateTurn.incrementAndGet();
         putMember(room, key, ev.path("content"));
         String membership = text(ev.path("content"), "membership");
         if (membership != null) room.membership.putIfAbsent(key, membership);

@@ -62,14 +62,12 @@ public final class Chat {
      * windows only when it moved ({@code SyncProcessor}), and what's worked out from every chat (a server's tree) is kept
      * while no chat's count moved. The core's own count, never sent: a copy over the wire (transient) counts its own.
      */
-    private transient volatile long version;
-    private static final java.util.concurrent.atomic.AtomicLongFieldUpdater<Chat> VERSION =
-            java.util.concurrent.atomic.AtomicLongFieldUpdater.newUpdater(Chat.class, "version");
+    private final transient java.util.concurrent.atomic.AtomicLong version = new java.util.concurrent.atomic.AtomicLong();
 
     public Chat(String id) { this.id = id; }
 
     /** How many times what this chat shows has changed. */
-    public long version() { return version; }
+    public long version() { return version.get(); }
 
     /**
      * Whether a field would change. A setter writes the field first, then counts it ({@link #counted}): whoever reads a
@@ -82,56 +80,168 @@ public final class Chat {
     private static boolean differs(int was, int now) { return was != now; }
 
     /** A field just changed: counted after its write. */
-    private void counted() { VERSION.incrementAndGet(this); } // the sync and a window's choice may both write
+    private void counted() { version.incrementAndGet(); } // the sync and a window's choice may both write
 
     public String id() { return id; }
     public Network network() { return network; }
-    public void setNetwork(@Nullable Network network) { var v = network == null ? Network.MATRIX : network; if (differs(this.network, v)) { this.network = v; counted(); } }
+    public void setNetwork(@Nullable Network network) {
+        var v = network == null ? Network.MATRIX : network;
+        if (differs(this.network, v)) {
+            this.network = v;
+            counted();
+        }
+    }
     public @Nullable String accountId() { return accountId; }
-    public void setAccountId(@Nullable String accountId) { if (differs(this.accountId, accountId)) { this.accountId = accountId; counted(); } }
+    public void setAccountId(@Nullable String accountId) {
+        if (differs(this.accountId, accountId)) {
+            this.accountId = accountId;
+            counted();
+        }
+    }
     public boolean invite() { return invite; }
-    public void setInvite(boolean invite) { if (differs(this.invite, invite)) { this.invite = invite; counted(); } }
+    public void setInvite(boolean invite) {
+        if (differs(this.invite, invite)) {
+            this.invite = invite;
+            counted();
+        }
+    }
     public @Nullable String prefKey() { return prefKey; }
     public void setPrefKey(@Nullable String prefKey) { this.prefKey = prefKey; } // lesson-ok: chat-setter-counts, an identity, not shown
     public @Nullable String textKey() { return textKey; }
     public void setTextKey(@Nullable String textKey) { this.textKey = textKey; } // lesson-ok: chat-setter-counts, an identity, not shown
     public String title() { return title; }
-    public void setTitle(@Nullable String title) { var v = title == null ? "" : title; if (differs(this.title, v)) { this.title = v; counted(); } }
+    public void setTitle(@Nullable String title) {
+        var v = title == null ? "" : title;
+        if (differs(this.title, v)) {
+            this.title = v;
+            counted();
+        }
+    }
     public @Nullable String avatarUrl() { return avatarUrl; }
-    public void setAvatarUrl(@Nullable String avatarUrl) { if (differs(this.avatarUrl, avatarUrl)) { this.avatarUrl = avatarUrl; counted(); } }
+    public void setAvatarUrl(@Nullable String avatarUrl) {
+        if (differs(this.avatarUrl, avatarUrl)) {
+            this.avatarUrl = avatarUrl;
+            counted();
+        }
+    }
     public boolean group() { return group; }
-    public void setGroup(boolean group) { if (differs(this.group, group)) { this.group = group; counted(); } }
+    public void setGroup(boolean group) {
+        if (differs(this.group, group)) {
+            this.group = group;
+            counted();
+        }
+    }
     public int unreadCount() { return unreadCount; }
-    public void setUnreadCount(int unreadCount) { var v = Math.max(0, unreadCount); if (differs(this.unreadCount, v)) { this.unreadCount = v; counted(); } }
+    public void setUnreadCount(int unreadCount) {
+        var v = Math.max(0, unreadCount);
+        if (differs(this.unreadCount, v)) {
+            this.unreadCount = v;
+            counted();
+        }
+    }
     public int mentionCount() { return mentionCount; }
-    public void setMentionCount(int mentionCount) { var v = Math.max(0, mentionCount); if (differs(this.mentionCount, v)) { this.mentionCount = v; counted(); } }
+    public void setMentionCount(int mentionCount) {
+        var v = Math.max(0, mentionCount);
+        if (differs(this.mentionCount, v)) {
+            this.mentionCount = v;
+            counted();
+        }
+    }
     public boolean markedUnread() { return markedUnread; }
-    public void setMarkedUnread(boolean markedUnread) { if (differs(this.markedUnread, markedUnread)) { this.markedUnread = markedUnread; counted(); } }
+    public void setMarkedUnread(boolean markedUnread) {
+        if (differs(this.markedUnread, markedUnread)) {
+            this.markedUnread = markedUnread;
+            counted();
+        }
+    }
     public boolean favorite() { return favorite; }
-    public void setFavorite(boolean favorite) { if (differs(this.favorite, favorite)) { this.favorite = favorite; counted(); } }
+    public void setFavorite(boolean favorite) {
+        if (differs(this.favorite, favorite)) {
+            this.favorite = favorite;
+            counted();
+        }
+    }
     public boolean lowPriority() { return lowPriority; }
-    public void setLowPriority(boolean lowPriority) { if (differs(this.lowPriority, lowPriority)) { this.lowPriority = lowPriority; counted(); } }
+    public void setLowPriority(boolean lowPriority) {
+        if (differs(this.lowPriority, lowPriority)) {
+            this.lowPriority = lowPriority;
+            counted();
+        }
+    }
     public boolean archived() { return archived; }
-    public void setArchived(boolean archived) { if (differs(this.archived, archived)) { this.archived = archived; counted(); } }
+    public void setArchived(boolean archived) {
+        if (differs(this.archived, archived)) {
+            this.archived = archived;
+            counted();
+        }
+    }
     public boolean muted() { return muted; }
-    public void setMuted(boolean muted) { if (differs(this.muted, muted)) { this.muted = muted; counted(); } }
+    public void setMuted(boolean muted) {
+        if (differs(this.muted, muted)) {
+            this.muted = muted;
+            counted();
+        }
+    }
     public boolean pinned() { return pinned; }
-    public void setPinned(boolean pinned) { if (differs(this.pinned, pinned)) { this.pinned = pinned; counted(); } }
+    public void setPinned(boolean pinned) {
+        if (differs(this.pinned, pinned)) {
+            this.pinned = pinned;
+            counted();
+        }
+    }
     public @Nullable Instant reminderAt() { return reminderAt; }
-    public void setReminderAt(@Nullable Instant reminderAt) { if (differs(this.reminderAt, reminderAt)) { this.reminderAt = reminderAt; counted(); } }
+    public void setReminderAt(@Nullable Instant reminderAt) {
+        if (differs(this.reminderAt, reminderAt)) {
+            this.reminderAt = reminderAt;
+            counted();
+        }
+    }
     public Instant lastActivity() { return lastActivity; }
-    public void setLastActivity(@Nullable Instant lastActivity) { var v = lastActivity == null ? Instant.EPOCH : lastActivity; if (differs(this.lastActivity, v)) { this.lastActivity = v; counted(); } }
+    public void setLastActivity(@Nullable Instant lastActivity) {
+        var v = lastActivity == null ? Instant.EPOCH : lastActivity;
+        if (differs(this.lastActivity, v)) {
+            this.lastActivity = v;
+            counted();
+        }
+    }
     public String lastPreview() { return lastPreview; }
-    public void setLastPreview(@Nullable String lastPreview) { var v = lastPreview == null ? "" : lastPreview; if (differs(this.lastPreview, v)) { this.lastPreview = v; counted(); } }
+    public void setLastPreview(@Nullable String lastPreview) {
+        var v = lastPreview == null ? "" : lastPreview;
+        if (differs(this.lastPreview, v)) {
+            this.lastPreview = v;
+            counted();
+        }
+    }
     public @Nullable String lastSenderName() { return lastSenderName; }
-    public void setLastSenderName(@Nullable String lastSenderName) { if (differs(this.lastSenderName, lastSenderName)) { this.lastSenderName = lastSenderName; counted(); } }
+    public void setLastSenderName(@Nullable String lastSenderName) {
+        if (differs(this.lastSenderName, lastSenderName)) {
+            this.lastSenderName = lastSenderName;
+            counted();
+        }
+    }
     public boolean lastOutgoing() { return lastOutgoing; }
     public @Nullable String topic() { return topic; }
-    public void setTopic(@Nullable String topic) { if (differs(this.topic, topic)) { this.topic = topic; counted(); } }
+    public void setTopic(@Nullable String topic) {
+        if (differs(this.topic, topic)) {
+            this.topic = topic;
+            counted();
+        }
+    }
     public boolean bridgeBot() { return bridgeBot; }
-    public void setBridgeBot(boolean bridgeBot) { if (differs(this.bridgeBot, bridgeBot)) { this.bridgeBot = bridgeBot; counted(); } }
+    public void setBridgeBot(boolean bridgeBot) {
+        if (differs(this.bridgeBot, bridgeBot)) {
+            this.bridgeBot = bridgeBot;
+            counted();
+        }
+    }
     public List<Member> members() { return members; } // lgtm[java/internal-representation-exposure] List.copyOf's, unmodifiable: ChatLiveFieldsTest's change is it throwing
-    public void setMembers(List<Member> members) { var v = List.copyOf(members); if (differs(this.members, v)) { this.members = v; counted(); } }
+    public void setMembers(List<Member> members) {
+        var v = List.copyOf(members);
+        if (differs(this.members, v)) {
+            this.members = v;
+            counted();
+        }
+    }
     /** Display names of members currently typing. */
     public Set<String> typing() { return typing; } // lgtm[java/internal-representation-exposure] unmodifiable: ChatLiveFieldsTest's change is it throwing
     /** In the order given: that's how they're named on screen. */
@@ -156,14 +266,42 @@ public final class Chat {
     }
 
     public RoomFeatures features() { return features; }
-    public void setFeatures(@Nullable RoomFeatures f) { var v = f == null ? RoomFeatures.UNKNOWN : f; if (differs(this.features, v)) { this.features = v; counted(); } }
+    public void setFeatures(@Nullable RoomFeatures f) {
+        var v = f == null ? RoomFeatures.UNKNOWN : f;
+        if (differs(this.features, v)) {
+            this.features = v;
+            counted();
+        }
+    }
 
     public boolean space() { return space; }
-    public void setSpace(boolean space) { if (differs(this.space, space)) { this.space = space; counted(); } }
+    public void setSpace(boolean space) {
+        if (differs(this.space, space)) {
+            this.space = space;
+            counted();
+        }
+    }
     public boolean personalSpace() { return personalSpace; }
-    public void setPersonalSpace(boolean personalSpace) { if (differs(this.personalSpace, personalSpace)) { this.personalSpace = personalSpace; counted(); } }
+    public void setPersonalSpace(boolean personalSpace) {
+        if (differs(this.personalSpace, personalSpace)) {
+            this.personalSpace = personalSpace;
+            counted();
+        }
+    }
     public List<String> spaceChildren() { return spaceChildren; }
-    public void setSpaceChildren(List<String> children) { var v = List.copyOf(children); if (differs(this.spaceChildren, v)) { this.spaceChildren = v; counted(); } }
+    public void setSpaceChildren(List<String> children) {
+        var v = List.copyOf(children);
+        if (differs(this.spaceChildren, v)) {
+            this.spaceChildren = v;
+            counted();
+        }
+    }
     public Set<String> spaceParents() { return spaceParents; }
-    public void setSpaceParents(Set<String> parents) { var v = Set.copyOf(parents); if (differs(this.spaceParents, v)) { this.spaceParents = v; counted(); } }
+    public void setSpaceParents(Set<String> parents) {
+        var v = Set.copyOf(parents);
+        if (differs(this.spaceParents, v)) {
+            this.spaceParents = v;
+            counted();
+        }
+    }
 }

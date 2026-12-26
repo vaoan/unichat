@@ -25,11 +25,13 @@ final class SpaceTrees implements SpaceTree.Builder {
         private final Map<String, String> names;
         private final List<SpaceTree.Node> tree;
 
-        Built(Chat[] chats, long[] versions, Map<String, String> names, List<SpaceTree.Node> tree) {
-            this.chats = chats;
-            this.versions = versions;
-            this.names = names;
-            this.tree = tree;
+        /** Builds the tree, {@code all}'s versions read first: a change while it builds builds again. */
+        Built(List<Chat> all, Network network, @Nullable String accountId, Map<String, String> names) {
+            this.chats = all.toArray(Chat[]::new);
+            this.versions = new long[chats.length];
+            for (int i = 0; i < chats.length; i++) versions[i] = chats[i].version();
+            this.names = Map.copyOf(names);
+            this.tree = List.copyOf(SpaceTree.build(all, network, accountId, names));
         }
 
         List<SpaceTree.Node> tree() { return tree; }
@@ -53,12 +55,9 @@ final class SpaceTrees implements SpaceTree.Builder {
         Built had = kept.get(key);
         if (had != null && had.of(all, names)) return had.tree();
         builds++;
-        Chat[] chats = all.toArray(Chat[]::new);
-        long[] versions = new long[chats.length];
-        for (int i = 0; i < chats.length; i++) versions[i] = chats[i].version(); // before: a change while it builds builds again
-        List<SpaceTree.Node> tree = List.copyOf(SpaceTree.build(all, network, accountId, names));
-        kept.put(key, new Built(chats, versions, Map.copyOf(names), tree));
-        return tree;
+        Built now = new Built(all, network, accountId, names);
+        kept.put(key, now);
+        return now.tree();
     }
 
     /** How many trees were built: a test's seam. */

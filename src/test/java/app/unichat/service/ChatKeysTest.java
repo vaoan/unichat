@@ -3,8 +3,6 @@ package app.unichat.service;
 import org.junit.jupiter.api.Test;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
-import static org.junit.jupiter.api.Assertions.assertFalse;
-import static org.junit.jupiter.api.Assertions.assertTrue;
 
 class ChatKeysTest {
     @Test
@@ -30,5 +28,4 @@ class ChatKeysTest {
         assertEquals(ChatKeys.texts("whatsapp", "573001@s.whatsapp.net", "573009", "!a:one"),
                 ChatKeys.texts("whatsapp", "573001@s.whatsapp.net", "573009", "!b:two"));
     }
-
 }

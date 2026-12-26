@@ -39,7 +39,7 @@ class ChatVersionTest {
         c.setMuted(true);
         c.setLastActivity(Instant.parse("2026-12-01T00:00:00Z"));
         assertEquals(v + 3, c.version());
-        LinkedHashSet<String> two = new LinkedHashSet<>(List.of("Ana", "Beto"));
+        Set<String> two = new LinkedHashSet<>(List.of("Ana", "Beto"));
         c.setTyping(two);
         long typing = c.version();
         c.setTyping(new LinkedHashSet<>(List.of("Beto", "Ana")));

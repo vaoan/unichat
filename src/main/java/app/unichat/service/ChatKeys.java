@@ -4,13 +4,11 @@ import org.jspecify.annotations.Nullable;
 
 /** The identity a chat keeps across installations: the same chat on a new server has a different room id. */
 public final class ChatKeys {
-    private static final String MATRIX = "matrix:";
-
     private ChatKeys() {}
 
     /** "&lt;protocol&gt;:&lt;channel&gt;" when both are known, else "matrix:&lt;roomId&gt;". */
     public static String of(@Nullable String protocol, @Nullable String channelId, String roomId) {
-        return bridged(protocol, channelId) ? protocol + ":" + channelId : MATRIX + roomId;
+        return bridged(protocol, channelId) ? protocol + ":" + channelId : "matrix:" + roomId;
     }
 
     /**

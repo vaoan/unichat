@@ -286,7 +286,7 @@ public final class ChatListPane extends VBox {
             return;
         }
         staleWhileHidden = false;
-        draws++;
+        draws.incrementAndGet();
         // Read before the place: a search typed after it (here, on this thread) can't be in it, and one whose move ends
         // while the place is read would otherwise be written back over by the older text.
         boolean typing = searching.get() > 0;
@@ -322,9 +322,9 @@ public final class ChatListPane extends VBox {
     }
 
     /** How many times the list was asked of the core and drawn: a test's seam, an idle window draws it no more. */
-    private int draws;
+    private final AtomicInteger draws = new AtomicInteger();
 
-    public int draws() { return draws; }
+    public int draws() { return draws.get(); }
 
     /** The search box as the place has it, written without telling the core again. */
     private void echoSearch(String text) {
