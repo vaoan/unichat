@@ -107,15 +107,16 @@ public final class SettingsWindow {
         var _ = Showing.whileShowing(root, () -> {
             settings.onChanged(() -> Platform.runLater(drawn::redraw));
             drawn.redraw();
-        }, () -> settings.onChanged(null));
+        }, () -> toCore(() -> settings.onChanged(null)));
         stage.setOnHidden(e -> {
-            settings.onChanged(null);
+            // The window's own first: a core already gone (its link closed) leaves no window open for the next one.
             signingIn = null;
             open = null;
             pages = null;
             drawnNow = null;
-            roles.place().closeSheet();
             scene.setRoot(new javafx.scene.layout.Pane()); // a closed stage keeps its scene: the page leaves it (a code copied goes off the clipboard)
+            toCore(() -> settings.onChanged(null));
+            toCore(() -> roles.place().closeSheet());
         });
         open = stage;
         pages = settings;
@@ -193,6 +194,15 @@ public final class SettingsWindow {
             signingIn = pane;
             pane.getStyleClass().add("settings-page");
             return pane;
+        }
+    }
+
+    /** What closing tells the core: a core gone meanwhile is only said, and the window closes all the same. */
+    private static void toCore(Runnable call) {
+        try {
+            call.run();
+        } catch (RuntimeException gone) {
+            System.err.println("Settings closed with the core gone: " + gone);
         }
     }
 

@@ -99,13 +99,17 @@ class TasksTest {
     private static final class FakeWaking implements ArchiveWaking {
         final List<Runnable> listeners = new CopyOnWriteArrayList<>();
         volatile @Nullable Waking now;
+        final AtomicInteger reads = new AtomicInteger();
 
         void set(@Nullable Waking w) {
             now = w;
             listeners.forEach(Runnable::run);
         }
 
-        @Override public @Nullable Waking waking() { return now; }
+        @Override public @Nullable Waking waking() {
+            reads.incrementAndGet();
+            return now;
+        }
 
         @Override public void addWakingListener(Runnable l) { listeners.add(l); }
 
@@ -440,5 +444,22 @@ class TasksTest {
         tasks.lines();
         assertEquals(2, asked.get(), "and once for the next");
         queue.cancel();
+    }
+
+    /** Seen again is told under Seen's lock, maybe on a window's UI thread: the bars look on the core's own thread. */
+    @Test
+    void seenAgainIsLookedAtOnTheCoresThreadNotTheTellers() {
+        tasks.follow();
+        later.runAll();
+        int reads = waking.reads.get();
+        try {
+            app.unichat.support.Seen.reset(false);
+            app.unichat.support.Seen.reset(true);
+            assertEquals(reads, waking.reads.get(), "nothing is read on the thread that told it");
+        } finally {
+            app.unichat.support.Seen.reset(true);
+        }
+        later.runAll();
+        assertTrue(waking.reads.get() > reads, "the core's thread looks");
     }
 }

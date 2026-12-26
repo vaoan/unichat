@@ -68,7 +68,18 @@ final class Tasks {
             else t.changed();
         }
 
-        @Override public void accept(Boolean seen) { run(); }
+        /**
+         * Seen again (or no more): looked at on the core's own thread, never on the one that told it, which holds
+         * {@code Seen}'s lock and may be a window's UI thread.
+         */
+        @Override public void accept(Boolean seen) {
+            Tasks t = of.get();
+            if (t == null) {
+                leave.accept(this);
+                return;
+            }
+            var _ = t.later.after(0, t::changed);
+        }
     }
 
     private final Sources sources;
