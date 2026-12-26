@@ -58,15 +58,14 @@ class SpaceOffersTest {
     @Test
     void stoppedWhileAnAnswerComesInItKeepsNoTimer() {
         java.util.concurrent.atomic.AtomicReference<@org.jspecify.annotations.Nullable SpaceOffers> held = new java.util.concurrent.atomic.AtomicReference<>();
-        List<ChatService.GroupOffer> stopping = new java.util.AbstractList<>() { // compared once it's in: stops then
+        List<ChatService.GroupOffer> stopping = new java.util.AbstractList<>() { // copied as it's taken in: stops then
             @Override public ChatService.GroupOffer get(int i) { return new ChatService.GroupOffer("g1", "Juegos"); }
             @Override public int size() { return 1; }
-            @Override public boolean equals(Object o) {
+            @Override public Object[] toArray() {
                 SpaceOffers s = held.get();
                 if (s != null) s.stop();
-                return super.equals(o);
+                return super.toArray();
             }
-            @Override public int hashCode() { return super.hashCode(); }
         };
         ListedService answering = new ListedService() {
             @Override public java.util.concurrent.CompletableFuture<List<GroupOffer>> groupOffers(Network n) {

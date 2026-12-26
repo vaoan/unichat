@@ -348,7 +348,7 @@ class ChatListsTest {
         AtomicInteger told = new AtomicInteger();
         java.util.concurrent.atomic.AtomicReference<@org.jspecify.annotations.Nullable ChatList> leaving = new java.util.concurrent.atomic.AtomicReference<>();
         ListedService racing = new ListedService() {
-            @Override public java.util.List<Chat> chats() {
+            @Override public List<Chat> chats() {
                 ChatList l = leaving.getAndSet(null);
                 if (l != null) l.onChanged(null); // the window goes while its list is built to compare
                 return super.chats();
