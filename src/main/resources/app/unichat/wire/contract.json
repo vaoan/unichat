@@ -2066,6 +2066,23 @@
           "$ref" : "#/$defs/KeyAction"
         }
       } ],
+      "addChangeListener" : [ {
+        "params" : [ {
+          "x-role" : "Runnable",
+          "x-name" : "l"
+        } ],
+        "types" : [ "java.lang.Runnable" ],
+        "result" : {
+          "type" : "null"
+        }
+      } ],
+      "bindings" : [ {
+        "params" : [ ],
+        "types" : [ ],
+        "result" : {
+          "$ref" : "#/$defs/KeyBindings"
+        }
+      } ],
       "keysOf" : [ {
         "params" : [ {
           "$ref" : "#/$defs/KeyAction",
@@ -2074,6 +2091,16 @@
         "types" : [ "app.unichat.api.KeyAction" ],
         "result" : {
           "type" : "string"
+        }
+      } ],
+      "removeChangeListener" : [ {
+        "params" : [ {
+          "x-role" : "Runnable",
+          "x-name" : "l"
+        } ],
+        "types" : [ "java.lang.Runnable" ],
+        "result" : {
+          "type" : "null"
         }
       } ],
       "table" : [ {
@@ -6753,6 +6780,64 @@
       "x-java" : "app.unichat.api.KeyAction",
       "enum" : [ "NONE", "COMMAND_BAR", "NEW_CHAT", "SETTINGS", "FOCUS_COMPOSER", "FOCUS_SEARCH", "CLEAR_SEARCH", "CLOSE", "PREVIOUS_CHAT", "NEXT_CHAT", "PREVIOUS_UNREAD", "NEXT_UNREAD", "ARCHIVE", "TOGGLE_READ", "INFO", "AI_DRAFT", "AI_FIX", "NEXT_ZONE", "PREVIOUS_ZONE", "ZOOM_IN", "ZOOM_OUT", "ZOOM_RESET", "VIEW_INBOX", "VIEW_UNREAD", "VIEW_FAVORITES", "VIEW_LOW_PRIORITY", "VIEW_ARCHIVED", "FOLDERS", "ACCOUNTS", "ADD_ACCOUNT", "LOG_OUT", "LOAD_OLDER", "PASTE_INTO_CHAT", "TYPE_INTO_COMPOSER", "REPLY", "TRANSCRIBE", "EDIT", "PLAY", "COPY", "MESSAGE_MENU", "TO_COMPOSER", "SEND", "NEW_LINE", "SELECT_LINE_UP", "SELECT_LINE_DOWN", "SELECT_TO_START", "SELECT_TO_END", "CANCEL_MODE", "EDIT_LAST", "BOLD", "UNDERLINE", "STRIKE", "NEXT_WINDOW", "PREVIOUS_WINDOW", "BRING_FRONT" ]
     },
+    "KeyBindings" : {
+      "x-java" : "app.unichat.api.KeyBindings",
+      "type" : "object",
+      "additionalProperties" : false,
+      "properties" : {
+        "@type" : {
+          "const" : "app.unichat.api.KeyBindings"
+        },
+        "bindings" : {
+          "type" : "array",
+          "items" : {
+            "$ref" : "#/$defs/KeyBindings.Binding"
+          }
+        }
+      },
+      "required" : [ "bindings" ]
+    },
+    "KeyBindings.Binding" : {
+      "x-java" : "app.unichat.api.KeyBindings$Binding",
+      "type" : "object",
+      "additionalProperties" : false,
+      "properties" : {
+        "@type" : {
+          "const" : "app.unichat.api.KeyBindings$Binding"
+        },
+        "keys" : {
+          "type" : "array",
+          "items" : {
+            "type" : "string"
+          }
+        },
+        "action" : {
+          "$ref" : "#/$defs/KeyAction"
+        },
+        "zones" : {
+          "type" : "array",
+          "items" : {
+            "$ref" : "#/$defs/KeyState.Zone"
+          },
+          "uniqueItems" : true
+        },
+        "needs" : {
+          "type" : "array",
+          "items" : {
+            "$ref" : "#/$defs/KeyState.Flag"
+          },
+          "uniqueItems" : true
+        },
+        "refuses" : {
+          "type" : "array",
+          "items" : {
+            "$ref" : "#/$defs/KeyState.Flag"
+          },
+          "uniqueItems" : true
+        }
+      },
+      "required" : [ "keys", "action", "zones", "needs", "refuses" ]
+    },
     "KeyState" : {
       "x-java" : "app.unichat.api.KeyState",
       "type" : "object",
@@ -9015,6 +9100,18 @@
       "machine" : null
     },
     "KeyAction" : "NONE",
+    "KeyBindings" : {
+      "@type" : "app.unichat.api.KeyBindings",
+      "bindings" : [ ]
+    },
+    "KeyBindings.Binding" : {
+      "@type" : "app.unichat.api.KeyBindings$Binding",
+      "keys" : [ ],
+      "action" : "NONE",
+      "zones" : [ ],
+      "needs" : [ ],
+      "refuses" : [ ]
+    },
     "KeyState" : {
       "@type" : "app.unichat.api.KeyState",
       "zone" : "RAIL",

@@ -15,8 +15,17 @@ public interface Keys {
     /** A row of the table: the keys as this computer writes them, and what they do. */
     record Row(String keys, String what) {}
 
-    /** What {@code key} does in {@code state}; {@link KeyAction#NONE} for nothing. */
+    /** What {@code key} does in {@code state}; {@link KeyAction#NONE} for nothing ({@code bindings().action}). */
     KeyAction action(String key, KeyState state);
+
+    /** Every key as data, for a window to keep and look keys up in itself until {@link #addChangeListener} says. */
+    KeyBindings bindings();
+
+    /** {@code l} hears that {@link #bindings} changed (Enter's setting), on any thread. */
+    void addChangeListener(Runnable l);
+
+    /** {@code l} hears nothing more. */
+    void removeChangeListener(Runnable l);
 
     /** {@code action}'s key as this computer writes it ({@code "⌘K"}), for a hint, a tooltip or a menu; "" for none. */
     String keysOf(KeyAction action);
@@ -31,5 +40,11 @@ public interface Keys {
         @Override public String keysOf(KeyAction action) { return ""; }
 
         @Override public List<Row> table() { return List.of(); }
+
+        @Override public KeyBindings bindings() { return KeyBindings.NONE; }
+
+        @Override public void addChangeListener(Runnable l) { }
+
+        @Override public void removeChangeListener(Runnable l) { }
     };
 }

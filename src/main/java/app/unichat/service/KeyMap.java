@@ -2,6 +2,8 @@ package app.unichat.service;
 
 import app.unichat.api.Core;
 import app.unichat.api.KeyAction;
+import app.unichat.api.KeyBindings;
+import app.unichat.api.KeyBindings.Binding;
 import app.unichat.api.KeyState;
 import app.unichat.api.KeyState.Flag;
 import app.unichat.api.KeyState.Zone;
@@ -10,11 +12,14 @@ import app.unichat.api.Preferences;
 import app.unichat.support.I18n;
 import app.unichat.support.KeyNames;
 import app.unichat.support.Os;
+import org.jspecify.annotations.Nullable;
 
 import java.util.ArrayList;
 import java.util.EnumSet;
 import java.util.List;
 import java.util.Set;
+import java.util.concurrent.CopyOnWriteArrayList;
+import java.util.function.Consumer;
 import java.util.function.Supplier;
 
 import static app.unichat.api.KeyAction.AI_DRAFT;
@@ -69,7 +74,8 @@ import static app.unichat.api.KeyAction.ZOOM_RESET;
 /**
  * Every window's keys ({@link Keys}): which action each key does where the keyboard is, tried in order (the first that
  * fits wins), how each action's keys are written, and Ajustes → Atajos drawn from the same list, so the table and the
- * keys never part. A plain character typed outside a box, with a chat open, goes to the message box.
+ * keys never part. A plain character typed outside a box, with a chat open, goes to the message box. A window may keep
+ * the {@link #bindings} and look keys up itself: it hears when Enter's setting changes them.
  */
 public final class KeyMap implements Keys {
     private static final Set<Zone> ANY = EnumSet.allOf(Zone.class);
@@ -84,17 +90,19 @@ public final class KeyMap implements Keys {
     /** The core's keys, for this computer and the person's settings (after the constants it is made of). */
     public static final KeyMap ROLE = new KeyMap(Os.mac(), Core::preferences);
 
-    /** One shortcut: its keys (the first is the one shown), what it does, where, and what must and mustn't be true. */
-    private record Binding(List<String> keys, KeyAction action, Set<Zone> zones, Set<Flag> needs, Set<Flag> refuses) {
-        boolean fits(String key, KeyState s) {
-            return keys.contains(key) && zones.contains(s.zone()) && s.flags().containsAll(needs)
-                    && refuses.stream().noneMatch(s::has);
-        }
-    }
+    /** The setting the keys follow: Enter sends, or breaks the line. */
+    static final String ENTER_SENDS = "compose.sendOnEnter";
 
     private final boolean mac;
     private final Supplier<Preferences> prefs;
     private final List<Binding> fixed;
+    private final List<Runnable> listeners = new CopyOnWriteArrayList<>();
+    /** The preferences followed while a window listens, and what hears them (one instance: removed as added). */
+    private @Nullable Preferences followed; // guarded by this
+    @SuppressWarnings("UnnecessaryLambda")
+    private final Consumer<@Nullable String> onPreference = key -> {
+        if (key == null || ENTER_SENDS.equals(key)) listeners.forEach(Runnable::run);
+    };
 
     /** The keys of a Mac or not ({@code mac}), Enter following {@code prefs}' "Enter sends". */
     public KeyMap(boolean mac, Supplier<Preferences> prefs) {
@@ -164,6 +172,9 @@ public final class KeyMap implements Keys {
         b.add(in(COMPOSER, BOLD, shortcut("B")));
         b.add(in(COMPOSER, UNDERLINE, shortcut("U")));
         b.add(in(COMPOSER, STRIKE, shortcut("Shift+X")));
+        // Last: a character typed where no box takes it goes to the message box.
+        b.add(new Binding(List.of(KeyBindings.ANY_PLAIN), TYPE_INTO_COMPOSER, OUTSIDE_BOXES, EnumSet.of(Flag.CHAT_OPEN, Flag.TYPES),
+                EnumSet.of(Flag.OVERLAY_OPEN)));
         return List.copyOf(b);
     }
 
@@ -176,29 +187,49 @@ public final class KeyMap implements Keys {
     }
 
     private List<Binding> all() {
-        List<Binding> all = new ArrayList<>(fixed);
+        List<Binding> all = new ArrayList<>(fixed.subList(0, fixed.size() - 1));
         all.addAll(enter());
+        all.add(fixed.getLast());
         return all;
     }
 
     @Override
-    public KeyAction action(String key, KeyState state) {
-        for (Binding b : all()) if (b.fits(key, state)) return b.action();
-        return typed(key, state) ? TYPE_INTO_COMPOSER : KeyAction.NONE;
+    public KeyBindings bindings() {
+        return new KeyBindings(all());
     }
 
-    /**
-     * A key that types a character (with Shift or Alt at most) where no box takes it, with a chat open and nothing over
-     * the window: the message box takes the focus, and the character lands there.
-     */
-    private static boolean typed(String key, KeyState s) {
-        boolean plain = !key.startsWith(SHORTCUT) && !key.startsWith("Ctrl+") && !key.startsWith("Meta+");
-        return plain && s.has(Flag.TYPES) && s.has(Flag.CHAT_OPEN) && !s.has(Flag.OVERLAY_OPEN) && OUTSIDE_BOXES.contains(s.zone());
+    @Override
+    public KeyAction action(String key, KeyState state) {
+        return bindings().action(key, state);
+    }
+
+    @Override
+    public void addChangeListener(Runnable l) {
+        listeners.add(l);
+        synchronized (this) {
+            if (followed == null) {
+                followed = prefs.get();
+                followed.addListener(onPreference);
+            }
+        }
+    }
+
+    @Override
+    public void removeChangeListener(Runnable l) {
+        listeners.remove(l);
+        synchronized (this) {
+            if (listeners.isEmpty() && followed != null) {
+                followed.removeListener(onPreference);
+                followed = null;
+            }
+        }
     }
 
     @Override
     public String keysOf(KeyAction action) {
-        for (Binding b : all()) if (b.action() == action) return KeyNames.shown(b.keys().getFirst(), mac);
+        for (Binding b : all()) {
+            if (b.action() == action && !b.keys().contains(KeyBindings.ANY_PLAIN)) return KeyNames.shown(b.keys().getFirst(), mac);
+        }
         return "";
     }
 

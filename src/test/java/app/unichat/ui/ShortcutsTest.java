@@ -50,4 +50,62 @@ class ShortcutsTest {
         org.junit.jupiter.api.Assertions.assertFalse(Shortcuts.types(""));
         org.junit.jupiter.api.Assertions.assertFalse(Shortcuts.types("\r"));
     }
+
+    /** The core's keys, counting what a window asks of them. */
+    private static final class Counted implements app.unichat.api.Keys {
+        final java.util.concurrent.atomic.AtomicInteger asked = new java.util.concurrent.atomic.AtomicInteger();
+        final java.util.concurrent.atomic.AtomicInteger bindings = new java.util.concurrent.atomic.AtomicInteger();
+        final java.util.List<Runnable> listeners = new java.util.concurrent.CopyOnWriteArrayList<>();
+        final app.unichat.api.Keys real = app.unichat.service.KeyMap.ROLE;
+
+        @Override public app.unichat.api.KeyAction action(String key, app.unichat.api.KeyState s) {
+            asked.incrementAndGet();
+            return real.action(key, s);
+        }
+
+        @Override public String keysOf(app.unichat.api.KeyAction a) { return real.keysOf(a); }
+
+        @Override public java.util.List<Row> table() { return real.table(); }
+
+        @Override public app.unichat.api.KeyBindings bindings() {
+            bindings.incrementAndGet();
+            return real.bindings();
+        }
+
+        @Override public void addChangeListener(Runnable l) { listeners.add(l); }
+
+        @Override public void removeChangeListener(Runnable l) { listeners.remove(l); }
+    }
+
+    private static javafx.scene.input.KeyEvent press(KeyCode c, String text, boolean shortcut) {
+        boolean mac = app.unichat.support.Os.mac();
+        return new javafx.scene.input.KeyEvent(javafx.scene.input.KeyEvent.KEY_PRESSED, text, text, c, false, shortcut && !mac, false, shortcut && mac);
+    }
+
+    @Test
+    void aKeyPressAsksTheCoreNothingOnceItsKeysAreKept() {
+        Counted core = new Counted();
+        app.unichat.api.Core.use(core);
+        app.unichat.api.KeyState list = app.unichat.api.KeyState.of(app.unichat.api.KeyState.Zone.LIST, app.unichat.api.KeyState.Flag.CHAT_OPEN);
+        assertEquals(app.unichat.api.KeyAction.COMMAND_BAR, Shortcuts.action(press(KeyCode.K, "k", true), list));
+        assertEquals(app.unichat.api.KeyAction.TYPE_INTO_COMPOSER, Shortcuts.action(press(KeyCode.H, "h", false), list));
+        for (int i = 0; i < 20; i++) {
+            var _ = Shortcuts.action(press(KeyCode.A, "a", false), list);
+        }
+        assertEquals(1, core.bindings.get(), "the keys asked once");
+        assertEquals(0, core.asked.get(), "and no key asked of the core");
+        assertEquals(1, core.listeners.size(), "it hears when they change");
+
+        core.listeners.forEach(Runnable::run); // Enter's setting changed
+        var _ = Shortcuts.action(press(KeyCode.A, "a", false), list);
+        var _ = Shortcuts.action(press(KeyCode.A, "a", false), list);
+        assertEquals(2, core.bindings.get(), "asked again once, after the core said");
+
+        Counted another = new Counted();
+        app.unichat.api.Core.use(another); // a window alone speaking to its core, or a test's new roles
+        var _ = Shortcuts.action(press(KeyCode.A, "a", false), list);
+        assertEquals(1, another.bindings.get());
+        assertEquals(0, core.listeners.size(), "the core before is heard no more");
+        assertEquals(1, another.listeners.size());
+    }
 }

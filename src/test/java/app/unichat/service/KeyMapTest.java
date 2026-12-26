@@ -255,4 +255,28 @@ class KeyMapTest {
         assertTrue(rows.stream().noneMatch(r -> r.what().contains("❤️ 👍")), "no key reacts: the quick reactions are the menu's");
         assertTrue(rows.stream().anyMatch(r -> r.keys().equals(mac.keysOf(ZOOM_IN) + " / " + mac.keysOf(ZOOM_OUT) + " / " + mac.keysOf(ZOOM_RESET))));
     }
+
+    @Test
+    void theMapIsDataAWindowKeepsAndItSaysWhenEnterChanges() {
+        prefs.setSendOnEnter(true);
+        app.unichat.api.KeyBindings kept = mac.bindings();
+        for (String k : List.of("Shortcut+K", "Esc", "R", "A", "Enter", "Shortcut+Shift+Up")) {
+            for (KeyState s : List.of(KeyState.of(Zone.TIMELINE, Flag.CHAT_OPEN, Flag.TYPES), KeyState.of(Zone.COMPOSER, Flag.CHAT_OPEN),
+                    KeyState.of(Zone.SEARCH, Flag.HAS_TEXT), KeyState.of(Zone.LIST, Flag.CHAT_OPEN, Flag.TYPES))) {
+                assertEquals(mac.action(k, s), kept.action(k, s), k + " in " + s);
+            }
+        }
+        java.util.concurrent.atomic.AtomicInteger told = new java.util.concurrent.atomic.AtomicInteger();
+        Runnable heard = told::incrementAndGet;
+        mac.addChangeListener(heard);
+        prefs.setFontScale(1.2);
+        assertEquals(0, told.get(), "another setting changes no key");
+        prefs.setSendOnEnter(false);
+        assertEquals(1, told.get(), "Enter's does");
+        assertEquals(SEND, kept.action("Enter", KeyState.of(Zone.COMPOSER, Flag.CHAT_OPEN)), "what was kept is as it was");
+        assertEquals(NEW_LINE, mac.bindings().action("Enter", KeyState.of(Zone.COMPOSER, Flag.CHAT_OPEN)), "asked again: the new one");
+        mac.removeChangeListener(heard);
+        prefs.setSendOnEnter(!prefs.sendOnEnter());
+        assertEquals(1, told.get(), "a listener taken away hears nothing");
+    }
 }
