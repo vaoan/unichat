@@ -80,6 +80,11 @@ final class SpaceOffers {
         return offers.getOrDefault(n, List.of());
     }
 
+    /** Servers of {@code n} you could add, as last heard, asking nothing: what a list would show, looked at. */
+    List<ChatService.GroupOffer> heard(Network n) {
+        return offers.getOrDefault(n, List.of());
+    }
+
     /** The session ended: nothing more is asked of its bridges, and no timer waits. */
     void stop() {
         stopped = true;

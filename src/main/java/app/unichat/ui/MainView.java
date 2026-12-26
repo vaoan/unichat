@@ -118,6 +118,11 @@ public final class MainView extends StackPane {
     private final Throttle chatsThrottle = new Throttle(REFRESH_GAP_MS);
     private final Throttle threadThrottle = new Throttle(REFRESH_GAP_MS);
 
+    /**
+     * The list and the rail hear their own role ({@code ChatList.onChanged}, told only when they'd draw otherwise): a
+     * change of the session redraws the open chat's header here, never the whole list again, which every sync of a busy
+     * account did twice (this and the list's own), asking the core for all of it each time.
+     */
     private final ChatService.Listener listener = new ChatService.Listener() {
         @Override public void chatsChanged() { scheduleChats(); }
         @Override public void messagesChanged(String chatId) { scheduleThread(chatId); }
@@ -277,7 +282,7 @@ public final class MainView extends StackPane {
     private void scheduleChats() {
         chatsThrottle.schedule(chatsThrottle, () -> {
             chatsThrottle.ran();
-            refreshAll();
+            refreshOpen();
         });
     }
 
@@ -336,8 +341,17 @@ public final class MainView extends StackPane {
             staleWhileHidden = true;
             return;
         }
-        preloadAvatars();
         listPane.refresh(); // and the rail, once drawn
+        refreshOpen();
+    }
+
+    /** The open chat's header and panel as the core has them now (and the photos, once there are chats). */
+    private void refreshOpen() {
+        if (!stage.isShowing()) {
+            staleWhileHidden = true;
+            return;
+        }
+        preloadAvatars();
         Chat open = thread.chat();
         // A chat shown that's gone (left, deleted) leaves the place in the core (service/OpenChatGone): the window follows.
         if (open != null && svc.chat(open.id()) != null) {

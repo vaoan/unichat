@@ -1,5 +1,6 @@
 package app.unichat.service;
 
+import app.unichat.api.ChatList;
 import app.unichat.api.WindowState;
 import app.unichat.model.ConnectionState;
 import app.unichat.support.Later;
@@ -27,6 +28,16 @@ final class ListChanges {
     private final Later later;
     private final List<WindowFollower> followers;
     private boolean following;
+    /**
+     * What each window was last answered (its list and its rail), so a change that leaves them as they were isn't told:
+     * a busy account's every sync (someone typing in a server, a receipt) told each window, which asked for its whole
+     * list and rail again and drew them as they were, several times a second.
+     */
+    private final Map<String, Drawn> answered = new ConcurrentHashMap<>();
+
+    /** A window's list and rail as answered; either may not be asked yet. */
+    private record Drawn(ChatList.@Nullable ChatListView list, ChatList.@Nullable RailView rail) {}
+
     /** The coalesced tell on its way, if any. */
     private @Nullable Runnable waiting;
 
@@ -55,6 +66,7 @@ final class ListChanges {
     /** {@code window} hears each change with {@code l} from now, or nothing more with null. */
     synchronized void listen(String window, @Nullable Runnable l) {
         if (stopped) return; // a stopped thing refuses what comes after: its session ended
+        answered.remove(window); // a window starting (or stopping) to listen is told the next change, whatever it holds
         boolean was = l == null ? listening.remove(window) != null : listening.put(window, l) != null;
         if (was != (l != null)) for (WindowFollower f : followers) f.listening(window, l != null);
         if (listening.isEmpty()) unfollow();
@@ -65,10 +77,26 @@ final class ListChanges {
         }
     }
 
+    /** {@code window} was answered {@code list}. */
+    void answered(String window, ChatList.ChatListView list) {
+        answered.compute(window, (w, d) -> new Drawn(list, d == null ? null : d.rail()));
+    }
+
+    /** {@code window} was answered {@code rail}. */
+    void answered(String window, ChatList.RailView rail) {
+        answered.compute(window, (w, d) -> new Drawn(d == null ? null : d.list(), rail));
+    }
+
+    /** Whether {@code window} was answered anything else than {@code list} and {@code rail}, as they are now. */
+    boolean differs(String window, ChatList.ChatListView list, ChatList.RailView rail) {
+        return !new Drawn(list, rail).equals(answered.get(window));
+    }
+
     /** No window hears anything more, nor will. */
     synchronized void stop() {
         stopped = true;
         listening.clear();
+        answered.clear();
         unfollow();
         followers.forEach(WindowFollower::stop);
     }
