@@ -13,7 +13,7 @@ import java.util.regex.Pattern;
 
 /**
  * What a bridge's failed {@code com.beeper.message_send_status} means for the message. mautrix's statuses: SUCCESS,
- * PENDING, FAIL_RETRIABLE (it may go through if sent again: mautrix-discord v0.7.7's {@code errorToStatusReason} gives
+ * PENDING, FAIL_RETRIABLE (it may go through if sent again: mautrix-discord v0.7.8's (as v0.7.7's) {@code errorToStatusReason} gives
  * it to timeouts, a reset connection, 502/503/504 and any error it doesn't know; bridgev2's {@code WrapErrorInStatus}
  * to any unwrapped error) and FAIL_PERMANENT (the network said no: unsupported media, too big, no permission). The
  * reason says little ({@code m.event_not_handled} for most), so the bridge's own error text ({@code error}, bridgev2's

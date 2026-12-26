@@ -1,5 +1,6 @@
 package app.unichat.matrix;
 
+import app.unichat.bridge.BridgeStates;
 import app.unichat.model.Account;
 import app.unichat.model.AccountStatus;
 import app.unichat.model.Message;
@@ -170,6 +171,28 @@ final class BridgeProtocol {
             case "UNKNOWN_ERROR" -> brief ? AccountStatus.CONNECTED : AccountStatus.ERROR;
             default -> brief ? AccountStatus.CONNECTED : AccountStatus.CONNECTING;
         };
+    }
+
+    /**
+     * {@code n}'s account as its bridge reports it live. Discord refusing the bridge's client isn't a drop that heals,
+     * however brief: it shows as an error that says so ({@link #refusedClient}).
+     */
+    static Account liveAccount(Network n, String label, BridgeStates.State st, long now) {
+        String id = accountId(n, st.remoteId());
+        if (n == Network.DISCORD && refusedClient(st)) {
+            return new Account(id, n, label, AccountStatus.ERROR, I18n.t("account.state.refused", n.displayName()));
+        }
+        AccountStatus status = liveStatus(st.event(), st.since(), now);
+        return new Account(id, n, label, status, liveDetail(status));
+    }
+
+    /**
+     * Discord's edge refusing mautrix-discord's client: {@code HTTP 403 Forbidden, {"message": "internal network error",
+     * "code": 40333}} to its connect (from 2026-12-23, for v0.7.7's TLS fingerprint; it also refuses some networks and
+     * addresses), kept through the attempts after it until the account connects. Not a drop that time heals.
+     */
+    static boolean refusedClient(BridgeStates.State st) {
+        return !BridgeStates.NEEDS_LOGIN.contains(st.event()) && st.message().contains("HTTP 403") && st.message().contains("40333");
     }
 
     /** What to tell the person about a live state (Spanish, short). */

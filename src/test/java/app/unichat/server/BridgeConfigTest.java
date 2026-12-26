@@ -137,6 +137,15 @@ class BridgeConfigTest {
     }
 
     @Test
+    void discordGetsLottieStickersAsTheyAre() throws Exception {
+        ObjectNode c = BridgeConfig.apply(BridgeConfig.read(LEGACY), settings("discord"));
+        // From v0.7.8 a Lottie sticker never goes by direct media: the bridge converts it with its target (webp by
+        // default, which needs LottieConverter and ffmpeg's WebP encoder on its PATH, neither there). As it is, its JSON,
+        // Unichat draws it (codec/LottieStickers), as Telegram's.
+        assertEquals("disable", c.at("/bridge/animated_sticker/target").asText());
+    }
+
+    @Test
     @SuppressFBWarnings(value = "DMI_HARDCODED_ABSOLUTE_FILENAME", justification = "a fixed path the test passes in as input; nothing is read or written there")
     void homeserverConfigIsLocalOnlyWithTokenRegistration() {
         String toml = HomeserverConfig.toml(Path.of("/srv/u"), 8008, "localhost", "tok\"en");

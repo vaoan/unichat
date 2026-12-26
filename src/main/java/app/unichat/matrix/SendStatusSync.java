@@ -62,7 +62,7 @@ final class SendStatusSync {
     /**
      * Whether {@code ev} is the bridge's notice for a message of {@code me} the network wasn't there for
      * ({@link SendFailure#networkNoticeText}), which the message's own note says instead. Only the chat's own bridge
-     * writes it: mautrix-discord v0.7.7 as the portal's main intent (its bot, or in a DM the other person's ghost, whose
+     * writes it: mautrix-discord (v0.7.7 and v0.7.8) as the portal's main intent (its bot, or in a DM the other person's ghost, whose
      * notices only the bridge writes: a Discord message comes as m.text) with no relation, a thread's aside;
      * bridgev2 as its bot, in reply to the message. A relation must point at a message of mine; without one only the
      * bot's, or the ghost's in a DM where it is the only other member. Anyone else's notice (a ghost's in a group), or

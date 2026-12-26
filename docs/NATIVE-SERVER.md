@@ -6,7 +6,7 @@ Docker (`server/`). The native server does the same with ordinary system program
 | Piece | What it is | Where it comes from |
 |---|---|---|
 | **tuwunel** | Matrix server (a single executable, in Rust) | Built in GitHub Actions and **ships inside the Unichat installer** |
-| **mautrix bridges** | One executable per network | **Downloaded** from mautrix's official releases (X, Discord and WhatsApp, patched or at a commit: from Unichat's own build), verified with the SHA-256 pinned in the app |
+| **mautrix bridges** | One executable per network | **Downloaded** from mautrix's official releases (Discord, WhatsApp and Messenger, patched: from Unichat's own build), verified with the SHA-256 pinned in the app |
 | **SQLite** | Database (one file per component) | Built into the executables; nothing to install |
 | **libolm** (Mac only) | Library the official Mac bridges need in order to start | Built with `native/build-libolm.sh` and **ships inside Unichat**; copied next to the bridges |
 | **gif2webp** (libwebp 1.6.0, BSD license) | Converts animated GIF stickers to animated WebP for chats that only accept WebP (WhatsApp) | `package.sh` builds it with `native/build-gif2webp.sh` from the pinned source (with GIFLib; Google's binary requires macOS 15) and `package.ps1` downloads Google's official Windows binary, with its SHA-256 pinned, and it **ships inside Unichat**; without it, the sticker is sent still (PNG) |
@@ -120,7 +120,7 @@ registration only with a secret token, and reads the bridges' registrations from
 |---|---|---|---|
 | tuwunel server | ✅ built by `natives.yml` (no changes, ~26 min) | ✅ built by `natives.yml`, without the Linux features (`--no-default-features` without `jemalloc`/`io_uring`/`systemd`; ~82 min, a 123 MB `tuwunel.exe`) | ❌ out of scope |
 | Go bridges (Telegram, Meta, Slack, Google Messages, LinkedIn) | ✅ official binaries | ✅ built by `natives.yml` from Linux (`go build -tags goolm`, cgo with MinGW; there are no official binaries) | ❌ |
-| X, Discord, WhatsApp (`NATIVES_ALL`) | ✅ built by `natives.yml` on `macos-15` (`-tags goolm`, cgo; Discord `goolm,nocrypto`; for macOS 13.3, `MACOSX_DEPLOYMENT_TARGET`, checked by `native/check-macos-min.sh`), with their patches | ✅ built by `natives.yml` from Linux, with their patches | ❌ |
+| Discord, WhatsApp, Messenger (`NATIVES_ALL`) | ✅ built by `natives.yml` on `macos-15` (`-tags goolm`, cgo; Discord `goolm,nocrypto`; for macOS 13.3, `MACOSX_DEPLOYMENT_TARGET`, checked by `native/check-macos-min.sh`), with their patches | ✅ built by `natives.yml` from Linux, with their patches | ❌ |
 | Signal | ✅ official binary | ❌ the Rust part builds; linking with Go fails (pending; `NATIVES_UNBUILT`, Unichat doesn't offer it) | ❌ |
 
 - **Mac Intel is left out**: GitHub retired its `macos-13` machines (Dec-2025) and will remove the remaining Intel ones in
@@ -141,9 +141,10 @@ of each file, which the bridges' AGPL asks for):
   `native/patches/<bridge>/*.patch` are applied on top (`git apply --check`, then `git apply`; one that doesn't apply
   fails the build). The release notes link each file's exact commit and each patch. Unichat records them as
   `<tag>+<natives tag>` (`Manifest.version`), so a new build of the same tag replaces the old one, and mautrix's own.
-  Today: Discord v0.7.7 with
+  Today: Discord v0.7.8 with
   `resume-subscribe-pace.patch` (on each resume it subscribed to every guild at once and Discord rate-limited it in a
-  loop; now 2 s per guild, one pass at a time), and WhatsApp v0.2612.0 with `sync-history-chats.patch` (the bridge
+  loop; now 2 s per guild, one pass at a time) and `ping-before-connect.patch` (`ping` answers a session that never
+  connected instead of panicking), and WhatsApp v0.2612.0 with `sync-history-chats.patch` (the bridge
   creates rooms only for the newest chats the phone sent at pairing, once; `!whatsapp sync-history-chats <n>` creates
   the next n for "Load older chats", and without it Unichat answers "not possible"), and Messenger (mautrix-meta
   v0.2612.0) with `redirect-keeps-session.patch` (Go dropped the session's Cookie header on Facebook's regional

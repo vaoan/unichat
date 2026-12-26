@@ -1,4 +1,4 @@
-Discord resume rate-limit loop (mautrix-discord v0.7.7).
+Discord resume rate-limit loop (mautrix-discord v0.7.7 and v0.7.8, whose user.go is the same).
 
 resumeHandler subscribed to every guild at once; with many guilds Discord closes the gateway with 4008
 "Rate limited", the bridge resumes and subscribes again, in a loop (about 140 times in 2 minutes with 123 guilds).

@@ -27,7 +27,7 @@ import java.util.function.Supplier;
  * <p>Each waits a pause (15, 30, 60 s, awake time), then, if its chat's bridge isn't connected again yet ({@link #ready},
  * from the bridges' live states), until it says it is; then a short settle ({@link #settleSeconds}), so whatever the
  * bridge catches up on comes first. A bridge refusing because it wasn't connected ("not logged in") never sent it, so
- * that goes up to {@link #MOST_TRIES} times; a lost connection may have lost only the answer: mautrix-discord v0.7.7
+ * that goes up to {@link #MOST_TRIES} times; a lost connection may have lost only the answer: mautrix-discord v0.7.8
  * keeps no record of a send whose answer didn't come (it records the Discord id from the answer, and its random nonce
  * is never matched), so the message, if it went, comes back as a new message of mine only if the gateway or the
  * missed-message backfill brings it (DMs; channels have no missed backfill here). That check ({@link Wire#wentAnyway})

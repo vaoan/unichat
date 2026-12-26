@@ -61,11 +61,11 @@ final class SharedSignIn implements SignsInShared {
     private static final java.util.regex.Pattern PIN = java.util.regex.Pattern.compile("[0-9]{4}");
     /**
      * Legacy Discord's bot refusing the token itself, as opposed to any other trouble: its exact replies, read in
-     * mautrix-discord v0.7.7 (github.com/mautrix/discord, tag v0.7.7, commands.go {@code fnLoginToken}): "Invalid token"
-     * when it doesn't decode, and "Error connecting to Discord: %v" where Discord closed the gateway with 4004
-     * (Authentication failed), which its discordgo (beeper/discordgo 8051e14a4471 over coder/websocket v1.8.14) words
-     * "failed to get reader: received close frame: status = StatusCode(4004) and reason = …". Any other reply
-     * (another close code, a network error) is tried again.
+     * mautrix-discord v0.7.7 and again in v0.7.8 (github.com/mautrix/discord, commands.go {@code fnLoginToken}, the
+     * same in both): "Invalid token" when it doesn't decode, and "Error connecting to Discord: %v" where Discord closed
+     * the gateway with 4004 (Authentication failed), which its discordgo (beeper/discordgo 8051e14a4471, v0.7.8's
+     * 254c365ffed5, both over coder/websocket v1.8.14) words "failed to get reader: received close frame: status =
+     * StatusCode(4004) and reason = …". Any other reply (another close code, a network error) is tried again.
      */
     private static final java.util.regex.Pattern TOKEN_REFUSED =
             java.util.regex.Pattern.compile("(?m)^Invalid token$|^Error connecting to Discord: .*\\bstatus = StatusCode\\(4004\\)");
@@ -266,7 +266,7 @@ final class SharedSignIn implements SignsInShared {
             return endedMidWay(s, n);
         } catch (Exception e) {
             // Not the values' fault (the bridge didn't start, the network is down): tried again when they come again.
-            System.err.println("Shared sign-in: " + s.bridge() + " couldn't go on (" + e.getClass().getSimpleName() + ")");
+            System.err.println("Shared sign-in: " + s.bridge() + " couldn't go on (" + why(e, s) + ")");
             return tell(new SignInOutcome(n, s.account(), State.FAILED, scrub(e.getMessage(), s)));
         }
     }
@@ -447,7 +447,7 @@ final class SharedSignIn implements SignsInShared {
             throw e;
         } catch (ExecutionException e) {
             Throwable cause = e.getCause() == null ? e : e.getCause();
-            System.err.println("Shared sign-in: discord couldn't go on (" + cause.getClass().getSimpleName() + ")");
+            System.err.println("Shared sign-in: discord couldn't go on (" + why(cause, s) + ")");
             return tell(new SignInOutcome(n, s.account(), State.FAILED, scrub(cause.getMessage(), s)));
         }
         if (reply.toLowerCase(Locale.ROOT).contains("successfully logged in")) {
@@ -523,9 +523,38 @@ final class SharedSignIn implements SignsInShared {
         if (text == null || text.isBlank()) return null;
         String out = text;
         for (Map.Entry<String, String> e : s.fields().entrySet()) {
-            if (!e.getKey().equals(SessionFields.FLOW) && !e.getValue().isEmpty()) out = out.replace(e.getValue(), "…");
+            if (e.getKey().equals(SessionFields.FLOW) || e.getValue().isEmpty()) continue;
+            for (String form : forms(e.getValue())) out = out.replace(form, "…");
         }
         return out;
+    }
+
+    /**
+     * What stopped a sign-in, for the log: its kind and its message on one line with every value of {@code s} taken out
+     * (a bridge that didn't answer its ping said only "MatrixException").
+     */
+    static String why(Throwable e, SharedSession s) {
+        String message = scrub(e.getMessage(), s);
+        return e.getClass().getSimpleName() + (message == null ? "" : ": " + message.replaceAll("\\p{Cntrl}+", " "));
+    }
+
+    /**
+     * The forms a bridge may repeat {@code value} in, longest first: as stored, URL-decoded and URL-encoded (cookies travel
+     * both ways) and quoted as Go's %q quotes it.
+     */
+    private static List<String> forms(String value) {
+        java.util.Set<String> forms = new java.util.TreeSet<>(java.util.Comparator.comparingInt(String::length).reversed()
+                .thenComparing(java.util.Comparator.naturalOrder()));
+        forms.add(value);
+        forms.add(java.net.URLEncoder.encode(value, java.nio.charset.StandardCharsets.UTF_8));
+        forms.add(value.replace("\\", "\\\\").replace("\"", "\\\""));
+        try {
+            forms.add(java.net.URLDecoder.decode(value, java.nio.charset.StandardCharsets.UTF_8));
+        } catch (IllegalArgumentException notEncoded) {
+            // A "%" that starts no escape: the value has no decoded form.
+        }
+        forms.remove("");
+        return List.copyOf(forms);
     }
 
     /** {@code text} with the PIN taken out. */
