@@ -21,6 +21,9 @@ button:focus-visible, input:focus-visible { outline: 3px solid var(--accent); ou
 .rail .rail-button { position: relative; display: flex; align-items: center; gap: .4rem; }
 .rail .label { flex: 1; white-space: pre-line; overflow-wrap: anywhere; }
 .rail .networks { border-block: 1px solid var(--line); margin: .3rem 0; }
+/* The archive below the networks, quieter so it doesn't compete with them; whole when chosen, pointed at or asked for more contrast. */
+.rail .below .rail-button:not([aria-current]):not(:hover):not(:focus-visible) { opacity: .75; }
+@media (prefers-contrast: more), (forced-colors: active) { .rail .below .rail-button { opacity: 1 !important; } }
 .rail .badge { background: var(--accent); color: white; border-radius: 1rem; padding: 0 .45rem; font-size: .75rem; }
 .rail [data-mark=BROKEN] { border-inline-start: 3px solid var(--danger); }
 .rail [data-mark=RECOVERING] { border-inline-start: 3px dashed currentColor; }

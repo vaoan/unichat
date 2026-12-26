@@ -149,7 +149,9 @@ public final class Rail extends VBox {
         double ring = v.settings().ring();
         cloudRing.setVisible(ring >= 0);
         cloudRing.setLength(ring >= 0 ? -360 * Math.max(RING_MIN, ring) : 0);
-        top.addAll(List.of(separator, scroll, addAccount, grow, gear));
+        top.addAll(List.of(separator, scroll));
+        for (RailButton p : v.below()) top.add(show(places.computeIfAbsent(p.id(), this::place), p));
+        top.addAll(List.of(addAccount, grow, gear));
         if (!getChildren().equals(top)) getChildren().setAll(top);
     }
 

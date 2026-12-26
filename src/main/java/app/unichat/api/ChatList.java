@@ -75,10 +75,11 @@ public interface ChatList {
                 String moreA11y) {}
 
     /**
-     * The rail beside the list: its {@code places} (the inbox, the folders, the archive), a button per network in use, in
-     * the order shown, adding an account, and the settings' gear.
+     * The rail beside the list, top to bottom: its {@code places} (the inbox, the folders), a button per network in use,
+     * the places {@code below} them (the archive, shown dimmed), adding an account, and the settings' gear.
      */
-    record RailView(List<RailButton> places, List<RailButton> networks, RailButton addAccount, RailButton settings) {}
+    record RailView(List<RailButton> places, List<RailButton> networks, List<RailButton> below, RailButton addAccount,
+                    RailButton settings) {}
 
     /**
      * One rail button: its id for {@link #choose} (a network's for {@link #menu} too), its {@code label} (the tooltip: a

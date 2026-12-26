@@ -34,11 +34,11 @@ the Java window's own until their areas are the core's: forwards (phase 3) and a
 | Window frame, bars, toasts | The chat is marked read when the window gets the focus (`markRead`). | WebOpeningUiTest.theChatOpenIsReadWhenTheWindowGetsTheFocus | 2 |
 | Window frame, bars, toasts | A chat opened from a notice before it synced: waits 20 s, then says it is slow. | WebOpeningUiTest.aChatNotSyncedYetOpensWhenItArrivesOrIsSaidSlow | 2 |
 | Window frame, bars, toasts | Sheets: a click outside or Esc closes them. | WebMenusUiTest.aSheetClosesOnEscOrAClickOutside | 2 |
-| Rail | Buttons: inbox, archived, folders, add account, settings. | — | 2 |
-| Rail | The inbox badge counts unread chats (`ChatFilter.inboxUnread`). | — | 2 |
-| Rail | One button per network in use, with: | — | 2 |
-| Rail | A network's menu: | — | 2 |
-| Rail | The gear opens Settings, straight on Cloud while files are going up. | — | 2 |
+| Rail | Buttons: inbox, archived, folders, add account, settings. | WebRailUiTest.theRailsPlacesShowTheirLists | 2 |
+| Rail | The inbox badge counts unread chats (`ChatFilter.inboxUnread`). | WebRailUiTest.theInboxBadgeCountsUnreadChats | 2 |
+| Rail | One button per network in use, with: | WebRailUiTest.eachNetworkInUseHasItsButtonMarkAndCount | 2 |
+| Rail | A network's menu: | WebRailUiTest.aNetworksMenuOffersItsAccountsOlderChatsAndAnother | 2 |
+| Rail | The gear opens Settings, straight on Cloud while files are going up. | WebRailUiTest.theGearOpensSettingsOnCloudWhileFilesGoUp | 2 |
 | Chat list | New chat, accounts, and a search box with a clear button. | WebChatListUiTest.theSearchFindsAndClears, ChatListsTest.theFiltersAndAccountsAreChoices | 2 |
 | Chat list | Filters: all, unread, favorites, low priority. | WebChatListUiTest.theFiltersShowTheCoresLists | 2 |
 | Chat list | Views: inbox, unread, favorites, low priority, archived, folders. Each has its title and its empty state. | WebChatListUiTest.eachViewHasItsTitleAndEmptyState, ChatListsTest.eachViewHasItsTitleAndEmptyText | 2 |

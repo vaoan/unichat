@@ -117,11 +117,13 @@ class WebRailUiTest {
             ready(p, core);
             ChatList.RailView rail = list(p).rail();
             for (RailButton b : rail.places()) drawnAsTheCore(p, b);
+            for (RailButton b : rail.below()) drawnAsTheCore(p, b);
             drawnAsTheCore(p, rail.addAccount());
             drawnAsTheCore(p, rail.settings());
-            assertEquals(List.of(ChatList.RAIL_INBOX, "view:FOLDERS", "view:ARCHIVED"), HeadlessChrome.JSON.readValue(Present.of(
-                    p.eval("JSON.stringify([...document.querySelectorAll('.rail .places .rail-button')].map(b => b.dataset.id))")), List.class),
-                    "the places in the core's order");
+            assertEquals(List.of(ChatList.RAIL_INBOX, "view:FOLDERS", "network:TELEGRAM", "view:ARCHIVED", "addAccount", "settings"),
+                    HeadlessChrome.JSON.readValue(Present.of(
+                    p.eval("JSON.stringify([...document.querySelectorAll('.rail .rail-button')].map(b => b.dataset.id))")), List.class),
+                    "the places, the networks, the archive below them, then the tools: the core's order");
 
             p.click(button("view:ARCHIVED"));
             until(p, "document.querySelector(" + quoted(button("view:ARCHIVED")) + ").getAttribute('aria-current') === 'page'");

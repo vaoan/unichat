@@ -1,5 +1,5 @@
 // The rail as the core draws it (chatList.rail): its places, a button per network in use with its mark and unread
-// badge, adding an account and the settings' gear with the cloud's round on it; then signing out. Each button chosen
+// badge, the places below them (the archive), adding an account and the settings' gear with the cloud's round on it; then signing out. Each button chosen
 // is told to the core (chatList.choose); a network's menu (a right click, the menu key, Shift+F10) is the core's
 // (chatList.menu, by the button's id). Every word is the core's, a name put in as text.
 import { html, cls } from '../ui.js';
@@ -26,7 +26,8 @@ function Buttons({ kind, buttons, onChoose, onMenu }) {
 export function Rail({ t, rail, onChoose, onMenu, onSignOut }) {
   return html`<nav class="rail" aria-label=${t['web.views']}>
     ${rail && html`<${Buttons} kind="places" buttons=${rail.places} onChoose=${onChoose} onMenu=${onMenu}/>
-      <${Buttons} kind="networks" buttons=${rail.networks} onChoose=${onChoose} onMenu=${onMenu}/>`}
+      <${Buttons} kind="networks" buttons=${rail.networks} onChoose=${onChoose} onMenu=${onMenu}/>
+      <${Buttons} kind="below" buttons=${rail.below} onChoose=${onChoose} onMenu=${onMenu}/>`}
     <div class="foot">
       ${rail && html`<${Buttons} kind="tools" buttons=${[rail.addAccount, rail.settings]} onChoose=${onChoose} onMenu=${onMenu}/>`}
       <button type="button" id="sign-out" onClick=${onSignOut}>${t['main.cmd.logout']}</button>

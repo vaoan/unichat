@@ -63,9 +63,9 @@ final class RailViews {
         boolean archive = !folders && f.view() == ChatFilter.View.ARCHIVE;
         List<RailButton> places = List.of(
                 button(ChatList.RAIL_INBOX, I18n.t("rail.inbox"), null, !folders && !archive && f.network() == null, unread(chats, null), Mark.NONE),
-                button(FOLDERS, I18n.t("rail.folders"), null, folders, 0, Mark.NONE),
-                button(ARCHIVED, I18n.t("rail.archived"), null, archive, 0, Mark.NONE));
-        return new RailView(places, networks(f, chats, svc.accounts()),
+                button(FOLDERS, I18n.t("rail.folders"), null, folders, 0, Mark.NONE));
+        List<RailButton> below = List.of(button(ARCHIVED, I18n.t("rail.archived"), null, archive, 0, Mark.NONE));
+        return new RailView(places, networks(f, chats, svc.accounts()), below,
                 button(ADD_ACCOUNT, I18n.t("rail.addAccounts"), null, false, 0, Mark.NONE), gear());
     }
 

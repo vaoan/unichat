@@ -72,7 +72,8 @@ class RailViewsTest {
     }
 
     private RailButton place(String id) {
-        return list.rail().places().stream().filter(b -> b.id().equals(id)).findFirst()
+        ChatList.RailView r = list.rail();
+        return java.util.stream.Stream.concat(r.places().stream(), r.below().stream()).filter(b -> b.id().equals(id)).findFirst()
                 .orElseThrow(() -> new AssertionError(id + " in " + list.rail()));
     }
 
@@ -91,7 +92,9 @@ class RailViewsTest {
 
         svc.put(chat("!m", Network.MATRIX, "Sala", NOW));
         assertEquals(List.of(Network.WHATSAPP, Network.TELEGRAM, Network.MATRIX), networks(), "Matrix with its own chats");
-        assertEquals(List.of(ChatList.RAIL_INBOX, "view:FOLDERS", "view:ARCHIVED"), list.rail().places().stream().map(RailButton::id).toList());
+        assertEquals(List.of(ChatList.RAIL_INBOX, "view:FOLDERS"), list.rail().places().stream().map(RailButton::id).toList());
+        assertEquals(List.of("view:ARCHIVED"), list.rail().below().stream().map(RailButton::id).toList(),
+                "the archive below the networks, as the rail always had it");
         RailView r = list.rail();
         assertEquals(I18n.t("rail.inbox"), r.places().getFirst().label());
         assertEquals(I18n.t("rail.addAccounts"), r.addAccount().label());

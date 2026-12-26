@@ -1,6 +1,6 @@
 {
   "$schema" : "https://json-schema.org/draft/2020-12/schema",
-  "version" : "6.0",
+  "version" : "7.0",
   "roles" : {
     "ai" : {
       "enabled" : [ {
@@ -6066,6 +6066,12 @@
             "$ref" : "#/$defs/ChatList.RailButton"
           }
         },
+        "below" : {
+          "type" : "array",
+          "items" : {
+            "$ref" : "#/$defs/ChatList.RailButton"
+          }
+        },
         "addAccount" : {
           "$ref" : "#/$defs/ChatList.RailButton"
         },
@@ -6073,7 +6079,7 @@
           "$ref" : "#/$defs/ChatList.RailButton"
         }
       },
-      "required" : [ "places", "networks", "addAccount", "settings" ]
+      "required" : [ "places", "networks", "below", "addAccount", "settings" ]
     },
     "ChatList.Row" : {
       "x-java" : "app.unichat.api.ChatList$Row",
@@ -8605,6 +8611,7 @@
       "@type" : "app.unichat.api.ChatList$RailView",
       "places" : [ ],
       "networks" : [ ],
+      "below" : [ ],
       "addAccount" : {
         "@type" : "app.unichat.api.ChatList$RailButton",
         "id" : "text",

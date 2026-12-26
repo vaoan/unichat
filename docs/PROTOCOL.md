@@ -108,6 +108,16 @@ says when to ask again: at most every 250 ms for the chats, accounts and connect
 place moved. A row's photo is the core's file through `chat_media` (a handle; a browser loads it from
 `/file/<handle>?window=…&token=…`).
 
+The rail beside the list is the core's too: `chatList_rail` gives, top to bottom, its places (the inbox, the folders),
+a button per network in use, the places below them (the archive), adding an account and the settings' gear. Each
+button carries its id, its tooltip (a network's name, accounts and how it is; on the gear what the cloud is doing), its
+network, whether it's where the window is, its unread count and the badge to show ("" for none), what a screen reader
+says, a mark (`NONE`, `BROKEN`: a session closed, `RECOVERING`) and on the gear the cloud's round (0 to 1, -1 for none).
+A button chosen is `chatList_choose(id)` (`rail:inbox`, `view:FOLDERS`, `view:ARCHIVED`, `network:<Network>`,
+`addAccount`, `settings`: the latter on the settings' cloud page while files go up); a network's menu is
+`chatList_menu("network:<Network>")` (all its accounts, each account with two or more, loading older chats, adding
+another), acted on as a row's. The rail changes are the list's (`chatList_onChanged`), the cloud's too.
+
 A row's menu is the core's too: `chatList_menu(rowId)` gives a chat's or a server's (by its id), a folder's
 (`folder:<id>`) or the list's own (`header`: a server's channels all read, a new folder among the folders) as items in
 order, each with its id, label, whether it's enabled, its tick (`NONE`, `ON`, `OFF`), whether it's dangerous, a line
@@ -133,8 +143,9 @@ when to ask again.
 each network's plan in the order they'd run (its name, the lines that say what its step does, the box to tick for a
 risky one with its warning, and what a screen reader says), the traffic line, the Load and Cancel labels, and whether
 Load would run anything with `ticked` the networks ticked; a window asks it again on each tick. `loadOlder_load(ticked)`
-runs the plans that run (none in its pause, no risky one unticked) and closes the sheet; it ends when the run does, and
-with no such sheet shown it does nothing. The run's progress and answers are the bars' task line `olderChats`.
+runs the plans that run (none in its pause, no risky one unticked) and closes the sheet; it answers once the run is
+asked (a run outlasts any wait for an answer), and with no such sheet shown it does nothing. The run's progress and
+answers are the bars' task line `olderChats`; a run failing as a whole is a toast to the window that asked.
 `loadOlder_offer(network)` is the menu item that opens the sheet (`loadOlder_OFFER`): none without a step, disabled
 while a run is under way.
 Settings are the core's pages (`settings` role, per window): `settings_nav` lists them, `settings_page` is the one the
