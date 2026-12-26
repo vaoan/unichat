@@ -317,7 +317,10 @@ These stay with the Java window and the macOS menu-bar helper. The web window sh
    - `--core --web-front`
 1b. **No window at all (section 10):** notices, count, speech and the tray in the core; each window's place kept in
    the core; the app starts as the core plus a window process, and closing the window ends that process.
-2. **Chat list:** its Part 2 decisions to the core, and the web chat list complete.
+2. **Chat list:** its Part 2 decisions to the core, and the web chat list complete. Built: the bars and toasts, the
+   list, its rows, menus and questions, opening and reading, the task bars, new chat, older chats and the rail are the
+   core's (`service.WindowViews` and its parts), both windows draw them, and `docs/WEB-PARITY.md` names each row's test;
+   forwards' and audio's task bars stay phases 3's and 5's.
 3. **Open chat and message content:** timeline rows, the message tree (HTML and rich text), actions and menus, pins,
    history, shared media, the viewers.
 4. **Composer and sending:** drafts, typing, attaching and uploads, pasting and dropping, forwarding, deleting,

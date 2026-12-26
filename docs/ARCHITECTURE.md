@@ -44,6 +44,15 @@ The settings' pages are `service.pages` (each page a `PageMaker` drawing a `Form
 every window by `service.WindowSettings` through the `settings` role: what each page shows, offers and refuses is
 decided there, never in a window.
 
+Each window's own roles come from `service.WindowViews` (one per service), served per window by `wire/CoreRoles`
+(`perWindow`) and held by the Java window through `WindowSide.roles` (`api.WindowRoles`): its place, the bars and
+toasts (`bars`: `WindowBars`, `BarChanges`, `Toasts`, the task bars' `Tasks` and `TaskLines`), the chat list
+(`chatList`: `ChatLists` with `ChatRows` and `RowTexts`, `ChatMenus`, `ChatOpening`, `SpaceOffers`, `SpaceJoins`,
+`Reading`, `ArchiveOpen`, `OpenChatGone`, all following through `ListChanges`), new chat (`newChat`: `NewChats`,
+`ContactMatching`), loading older chats (`loadOlder`: `OlderChatsAsks`), the rail, the settings, the look and the
+sign-ins. A window draws what these give and tells them what the person did; every rule of when something shows,
+goes or waits is there.
+
 Adding an account is the `signIns` role (`api.SignIns`), served per window by `service.SignInWindows`: it follows each
 window's place and runs a `WindowSignIns` while the sheet is `addAccount`. The picker is `PickerView`; each network's
 way in is `SignInPlans`, run by a `SignInRun` (`BridgeFlowRun` for a bridge's own sign-in, `BotChatRun` and
@@ -130,7 +139,7 @@ the areas use it, and `MainView` puts them together. A member is `public` only w
 | Package | What it holds |
 |---|---|
 | `ui` | `MainView` (the window and its layers), `WindowShortcuts` (keys of the whole window, F6 and zoom), `Throttle`, `Redraws`, `FxCoalescer`; shared bits: `Nodes`, `Icons`, `Labels`, `Chips`, `Theme`, `A11yText` (what the screen reader and the voice say), `ListRows`, `SearchFields`, `WorkingLine`, `Browser` |
-| `ui.chats` | The chat column (`ChatListPane`, `ChatRowCell`, `SpaceChannelsView`), rail, folders, favorites, new chat, avatars; the info and side panels |
+| `ui.chats` | The chat column (`ChatListPane`, `ChatRowCell`, `SpaceChannelsView`), rail, folders, favorites, new chat, older chats, avatars, each drawing the core's views (`chatList`, `newChat`, `loadOlder`) and telling it what the person chose; the info and side panels |
 | `ui.timeline` | The open chat (`ThreadPane`, `TimelineScroll`, `MessageRowView`, `MessageLine`), message HTML, the composer and its parts, message actions |
 | `ui.media` | Photos, video, audio and animations: viewers, players, caches, tiles, the profile's media |
 | `ui.emoji` | Emoji picker, search and inline pictures, reactions, sticker and GIF grids, the media library |
