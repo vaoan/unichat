@@ -1,5 +1,6 @@
 package app.unichat.ui.desktop;
 
+import app.unichat.api.KeyAction;
 import javafx.scene.input.KeyCode;
 import javafx.scene.input.KeyEvent;
 import org.junit.jupiter.api.Test;
@@ -9,9 +10,10 @@ import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 class AppWindowsTest {
-    /** The shortcut key is ⌘ on a Mac and Ctrl elsewhere: both held, so it's pressed on any system (CI is Linux). */
+    /** The shortcut key is ⌘ on a Mac and Ctrl elsewhere: this computer's held (CI is Linux). */
     private static KeyEvent key(KeyCode code, String text, boolean shortcut, boolean shift, boolean alt) {
-        return new KeyEvent(KeyEvent.KEY_PRESSED, text, text, code, shift, shortcut, alt, shortcut);
+        boolean mac = app.unichat.support.Os.mac();
+        return new KeyEvent(KeyEvent.KEY_PRESSED, text, text, code, shift, shortcut && !mac, alt, shortcut && mac);
     }
 
     @Test
@@ -23,12 +25,12 @@ class AppWindowsTest {
 
     @Test
     void commandBackquoteOrTheKeyBesideZOnASpanishKeyboard() {
-        assertTrue(AppWindows.isCycleKey(key(KeyCode.BACK_QUOTE, "`", true, false, false)));
-        assertTrue(AppWindows.isCycleKey(key(KeyCode.LESS, "<", true, false, false)));
-        assertTrue(AppWindows.isCycleKey(key(KeyCode.UNDEFINED, "º", true, true, false)), "with Shift: backwards");
-        assertFalse(AppWindows.isCycleKey(key(KeyCode.BACK_QUOTE, "`", false, false, false)), "a plain ` is typing");
-        assertFalse(AppWindows.isCycleKey(key(KeyCode.A, "a", true, false, false)));
-        assertFalse(AppWindows.isCycleKey(key(KeyCode.BACK_QUOTE, "`", true, false, true)), "⌥ makes another character");
+        assertEquals(KeyAction.NEXT_WINDOW, AppWindows.cycle(key(KeyCode.BACK_QUOTE, "`", true, false, false)));
+        assertEquals(KeyAction.NEXT_WINDOW, AppWindows.cycle(key(KeyCode.LESS, "<", true, false, false)));
+        assertEquals(KeyAction.PREVIOUS_WINDOW, AppWindows.cycle(key(KeyCode.UNDEFINED, "º", true, true, false)), "with Shift: backwards");
+        assertEquals(KeyAction.NONE, AppWindows.cycle(key(KeyCode.BACK_QUOTE, "`", false, false, false)), "a plain ` is typing");
+        assertEquals(KeyAction.NONE, AppWindows.cycle(key(KeyCode.K, "k", true, false, false)), "another of the core's keys isn't this one's");
+        assertEquals(KeyAction.NONE, AppWindows.cycle(key(KeyCode.BACK_QUOTE, "`", true, false, true)), "⌥ makes another character");
     }
 
     @Test

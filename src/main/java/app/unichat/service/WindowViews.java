@@ -362,7 +362,12 @@ public final class WindowViews {
     /** {@code window}'s roles: its place, its bars, its chat list, its settings, its look, its sign-in, its new chat and its older chats. */
     public WindowRoles roles(String window) {
         return new WindowRoles(place(window), bars(window), list(window), settings(window), look(window),
-                signIns(window), newChat(window), older(window));
+                signIns(window), newChat(window), older(window), commands(window));
+    }
+
+    /** {@code window}'s commands: the command bar, and what a key's action does in the core. */
+    public app.unichat.api.Commands commands(String window) {
+        return new WindowCommands(this, window);
     }
 
     /** {@code window}'s new chat: one per window while it's there, started afresh each time its sheet opens. */

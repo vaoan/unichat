@@ -59,4 +59,10 @@ class NoticeTextsTest {
         assertEquals(Notice.Kind.REMINDER, n.kind());
         assertEquals("Ana", n.body());
     }
+
+    @Test
+    void aNoticeDrawnInAWindowIsTheCoresLine() {
+        Notice n = NoticeTexts.reminder(chat("Ana", Network.TELEGRAM));
+        assertEquals(app.unichat.support.I18n.t("notice.inWindow", n.title(), "Ana"), NoticeTexts.inWindow(n));
+    }
 }

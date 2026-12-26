@@ -1,5 +1,8 @@
 package app.unichat.service.pages;
 
+import app.unichat.api.Core;
+import app.unichat.api.KeyAction;
+import app.unichat.api.Keys;
 import app.unichat.api.SettingsPages.Item;
 import app.unichat.api.SettingsPages.Kind;
 import app.unichat.support.I18n;
@@ -23,10 +26,12 @@ class ShortcutsPageTest {
     void theTableIsTheKeysAndWhatTheyDo() {
         List<Item> rows = rows();
         assertTrue(rows.stream().allMatch(i -> i.kind() == Kind.KEYS));
-        assertEquals(KeyNames.key("K"), rows.getFirst().value());
+        List<Keys.Row> table = Core.keys().table();
+        assertEquals(table, rows.stream().map(i -> new Keys.Row(i.value(), i.label())).toList(), "the core's keys, row for row");
+        assertEquals(Core.keys().keysOf(KeyAction.COMMAND_BAR), rows.getFirst().value());
         assertEquals(I18n.t("settings.shortcuts.searchChats"), rows.getFirst().label());
         assertTrue(rows.stream().anyMatch(i -> i.value().equals(KeyNames.zoomKeys())));
-        assertEquals(21 + (Os.mac() ? 1 : 0), rows.size(), "the Mac's one more: bringing Unichat to the front");
+        assertEquals(26 + (Os.mac() ? 1 : 0), rows.size(), "the Mac's one more: bringing Unichat to the front");
         assertEquals(rows.size(), rows.stream().map(Item::id).distinct().count(), "each row its own id");
     }
 

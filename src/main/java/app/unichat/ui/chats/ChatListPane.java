@@ -140,7 +140,7 @@ public final class ChatListPane extends VBox {
         title.getStyleClass().add("pane-title");
         Region headerSpacer = new Region();
         HBox.setHgrow(headerSpacer, Priority.ALWAYS);
-        newChat.setTooltip(new javafx.scene.control.Tooltip(I18n.t("chatList.newChatTip", Shortcuts.key("N"))));
+        newChat.setTooltip(new javafx.scene.control.Tooltip(I18n.t("chatList.newChatTip", Shortcuts.keysOf(app.unichat.api.KeyAction.NEW_CHAT))));
         HBox header = new HBox(6, title, headerSpacer, newChat);
         header.getStyleClass().add("chat-list-header");
         header.setAlignment(Pos.CENTER_LEFT);
@@ -148,7 +148,7 @@ public final class ChatListPane extends VBox {
     }
 
     private Node buildSearchBox() {
-        search.setPromptText(I18n.t("chatList.searchPrompt", Shortcuts.key("K")));
+        search.setPromptText(I18n.t("chatList.searchPrompt", Shortcuts.keysOf(app.unichat.api.KeyAction.COMMAND_BAR)));
         search.getStyleClass().add("search-field");
         search.setAccessibleText(I18n.t("chatList.searchLabel"));
         search.setAccessibleHelp(I18n.t("chatList.searchHelp"));

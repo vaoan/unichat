@@ -32,6 +32,11 @@ public final class NoticeTexts {
         return showPreview ? head + ": " + m.preview() : head;
     }
 
+    /** A notice the computer couldn't show, as a window draws it in a line of its own: "Ana: hola". */
+    public static String inWindow(Notice n) {
+        return I18n.t("notice.inWindow", n.title(), n.body());
+    }
+
     public static String reminderSpoken(Chat chat) {
         return I18n.t("main.reminderSpoken", chat.title());
     }

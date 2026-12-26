@@ -1,10 +1,12 @@
 package app.unichat.ui.desktop;
 
+import app.unichat.api.KeyAction;
+import app.unichat.api.KeyState;
+import app.unichat.ui.Shortcuts;
 import javafx.beans.InvalidationListener;
 import javafx.collections.ListChangeListener;
 import javafx.event.EventHandler;
 import javafx.scene.Scene;
-import javafx.scene.input.KeyCode;
 import javafx.scene.input.KeyEvent;
 import javafx.stage.PopupWindow;
 import javafx.stage.Stage;
@@ -28,9 +30,10 @@ public final class AppWindows {
     public static final String NOT_LOOKED_AT = "unichat.notLookedAt";
 
     private static final EventHandler<KeyEvent> KEYS = e -> {
-        if (isCycleKey(e)) {
+        KeyAction a = cycle(e);
+        if (a != KeyAction.NONE) {
             e.consume();
-            next(Window.getWindows(), e.isShiftDown());
+            next(Window.getWindows(), a == KeyAction.PREVIOUS_WINDOW);
         }
     };
 
@@ -92,11 +95,13 @@ public final class AppWindows {
         s.addEventFilter(KeyEvent.KEY_PRESSED, KEYS);
     }
 
-    /** ⌘` on a US keyboard; on a Spanish Mac keyboard macOS puts it on the key beside Z (<), or º. */
-    static boolean isCycleKey(KeyEvent e) {
-        if (!e.isShortcutDown() || e.isAltDown()) return false;
-        return e.getCode() == KeyCode.BACK_QUOTE || e.getCode() == KeyCode.LESS
-                || List.of("`", "<", ">", "º", "ª").contains(e.getText());
+    /**
+     * The core's next or previous window for {@code e} (⌘` on a US keyboard, the key beside Z or º on a Spanish Mac's),
+     * or {@link KeyAction#NONE}: any of the app's windows, wherever its keyboard is.
+     */
+    static KeyAction cycle(KeyEvent e) {
+        KeyAction a = Shortcuts.action(e, KeyState.of(KeyState.Zone.OTHER));
+        return a == KeyAction.NEXT_WINDOW || a == KeyAction.PREVIOUS_WINDOW ? a : KeyAction.NONE;
     }
 
     /** Brings the next (or previous) of {@code windows} that's open forward; which one, or null. */

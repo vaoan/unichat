@@ -59,5 +59,6 @@ public final class CoreWiring {
         Core.use(PasskeyProbe.ROLE);
         Core.use(Settings.get());
         Core.use((LinkVideos) LinkVideo::of);
+        Core.use(app.unichat.service.KeyMap.ROLE);
     }
 }

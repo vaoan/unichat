@@ -1,0 +1,35 @@
+package app.unichat.api;
+
+import java.util.List;
+
+/**
+ * Every keyboard shortcut, for every window: which action a key does where the keyboard is, how an action's keys are
+ * written on this computer (⌘K or Ctrl+K), and the table a person reads (Ajustes → Atajos). A window names the key
+ * pressed as {@code docs/PROTOCOL.md} says ({@code "Shortcut+Shift+U"}, {@code "Alt+Up"}, {@code "Esc"}, {@code "r"}…),
+ * says where its keyboard is, and does what the answer names; a window with no keyboard only shows the table.
+ */
+public interface Keys {
+    /** The core's name of the key that both ⌘ on a Mac and Ctrl elsewhere are. */
+    String SHORTCUT = "Shortcut+";
+
+    /** A row of the table: the keys as this computer writes them, and what they do. */
+    record Row(String keys, String what) {}
+
+    /** What {@code key} does in {@code state}; {@link KeyAction#NONE} for nothing. */
+    KeyAction action(String key, KeyState state);
+
+    /** {@code action}'s key as this computer writes it ({@code "⌘K"}), for a hint, a tooltip or a menu; "" for none. */
+    String keysOf(KeyAction action);
+
+    /** Every shortcut, in the order a person reads them. */
+    List<Row> table();
+
+    /** No keys at all (until the core's are set). */
+    Keys NONE = new Keys() {
+        @Override public KeyAction action(String key, KeyState state) { return KeyAction.NONE; }
+
+        @Override public String keysOf(KeyAction action) { return ""; }
+
+        @Override public List<Row> table() { return List.of(); }
+    };
+}

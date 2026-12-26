@@ -49,8 +49,8 @@ Each window's own roles come from `service.WindowViews` (one per service), serve
 toasts (`bars`: `WindowBars`, `BarChanges`, `Toasts`, the task bars' `Tasks` and `TaskLines`), the chat list
 (`chatList`: `ChatLists` with `ChatRows` and `RowTexts`, `ChatMenus`, `ChatOpening`, `SpaceOffers`, `SpaceJoins`,
 `Reading`, `ArchiveOpen`, `OpenChatGone`, all following through `ListChanges`), new chat (`newChat`: `NewChats`,
-`ContactMatching`), loading older chats (`loadOlder`: `OlderChatsAsks`), the rail, the settings, the look and the
-sign-ins. A window draws what these give and tells them what the person did; every rule of when something shows,
+`ContactMatching`), loading older chats (`loadOlder`: `OlderChatsAsks`), the command bar and what a key's action does in the core (`commands`: `WindowCommands`), the rail, the settings, the look and the
+sign-ins. Every key is the core's `keys` role (`KeyMap`, the same for every window), and Ajustes → Atajos is its table. A window draws what these give and tells them what the person did; every rule of when something shows,
 goes or waits is there.
 
 Adding an account is the `signIns` role (`api.SignIns`), served per window by `service.SignInWindows`: it follows each
@@ -138,7 +138,7 @@ the areas use it, and `MainView` puts them together. A member is `public` only w
 
 | Package | What it holds |
 |---|---|
-| `ui` | `MainView` (the window and its layers), `WindowShortcuts` (keys of the whole window, F6 and zoom), `Throttle`, `Redraws`, `FxCoalescer`; shared bits: `Nodes`, `Icons`, `Labels`, `Chips`, `Theme`, `A11yText` (what the screen reader and the voice say), `ListRows`, `SearchFields`, `WorkingLine`, `Browser` |
+| `ui` | `MainView` (the window and its layers), `WindowShortcuts` (where the keyboard is, and doing what the core's keys name; F6), `Shortcuts` (a key event named as the core names keys), `Throttle`, `Redraws`, `FxCoalescer`; shared bits: `Nodes`, `Icons`, `Labels`, `Chips`, `Theme`, `A11yText` (what the screen reader and the voice say), `ListRows`, `SearchFields`, `WorkingLine`, `Browser` |
 | `ui.chats` | The chat column (`ChatListPane`, `ChatRowCell`, `SpaceChannelsView`), rail, folders, favorites, new chat, older chats, avatars, each drawing the core's views (`chatList`, `newChat`, `loadOlder`) and telling it what the person chose; the info and side panels |
 | `ui.timeline` | The open chat (`ThreadPane`, `TimelineScroll`, `MessageRowView`, `MessageLine`), message HTML, the composer and its parts, message actions |
 | `ui.media` | Photos, video, audio and animations: viewers, players, caches, tiles, the profile's media |
