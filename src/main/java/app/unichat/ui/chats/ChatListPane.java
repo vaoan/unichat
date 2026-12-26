@@ -84,6 +84,8 @@ public final class ChatListPane extends VBox {
     /** What to do once the next drawing is on screen (focus where the person went). */
     private @Nullable Runnable afterDrawn;
     private Runnable onDrawn = () -> { };
+    /** The core's choice of the folders (the rail's). */
+    private static final String FOLDERS = "view:" + View.FOLDERS.name();
     /** A drawing was asked for while the window was hidden. */
     private boolean staleWhileHidden;
 
@@ -236,23 +238,15 @@ public final class ChatListPane extends VBox {
         setVgrow(list, Priority.ALWAYS);
     }
 
-    /** The person chose {@code id} (a filter, an account, new chat, recover): told to the core. */
-    private void choose(String id) {
+    /** Tells the core choice {@code id} (a filter, an account, new chat, recover; a rail button): the folders chosen get the keyboard once drawn. */
+    public void choose(String id) {
+        if (FOLDERS.equals(id)) afterDrawn = folderView::focus;
         kept.ask(() -> chatList.choose(id));
     }
 
-    /** Shows network {@code n} (null for all) and its account {@code accountId} (null for all of it), as the rail's buttons do. */
+    /** Shows network {@code n} (null for all) and its account {@code accountId} (null for all of it), as the commands do. */
     public void showNetwork(@Nullable Network n, @Nullable String accountId) {
         kept.move(s -> s.showNetwork(n, accountId));
-    }
-
-    /** Shows list {@code v} with every network, unsearched: the rail's archive, the commands. */
-    public void showAll(View v) {
-        kept.move(s -> {
-            s.showNetwork(null, null);
-            s.show(v);
-            s.search("");
-        });
     }
 
     /** Shows list {@code v} over the network shown (the archive a chat opened from a search is in). */

@@ -120,7 +120,7 @@ class WebSettingsUiTest {
     void theGearOpensSettingsOnTheFirstPage() throws Exception {
         try (CoreAlone core = CoreAlone.start(svc); HeadlessChrome chrome = HeadlessChrome.start(); WebPage p = chrome.page()) {
             WebSteps.ready(p, core);
-            p.click("#open-settings");
+            p.click(".rail [data-id=settings]");
             String first = views.settings(WebSettingsSteps.windowId(p)).nav().getFirst().id();
             p.waitFor("document.querySelector('#settings')?.dataset.page === " + quoted(first));
             assertEquals(views.settings(WebSettingsSteps.windowId(p)).page().title(), p.text("#settings-title"));

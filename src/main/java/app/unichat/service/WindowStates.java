@@ -386,11 +386,6 @@ public final class WindowStates {
         }
 
         @Override
-        public List<Named> views() {
-            return java.util.Arrays.stream(View.values()).map(v -> new Named(v, title(v))).toList();
-        }
-
-        @Override
         public void show(View view) {
             move(p -> {
                 Place shown = p.withView(view).withFolder(null).withSpace(null);

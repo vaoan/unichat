@@ -458,7 +458,7 @@ class WebShellUiTest {
             ready(p, core);
             assertEquals("es", p.eval("document.documentElement.lang"));
             p.waitFor("document.title === " + quoted(WindowStates.title(app.unichat.service.UnreadCount.of(svc.chats())))); // the core's, in its language
-            assertEquals(I18n.t("chatList.title.unread"), p.text(".rail [data-view=UNREAD]"), "the lists as the core names them");
+            assertEquals(I18n.t("rail.inbox"), p.text(".rail [data-id=\"rail:inbox\"] .label"), "the rail as the core names it");
             p.click(WebSteps.CHAT_ROW);
             p.waitFor("document.getElementById('send') !== null");
             assertEquals("Enviar", p.text("#send"));

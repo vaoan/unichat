@@ -149,6 +149,19 @@ class OlderChatsMenuUiTest {
         return FxWait.fx(() -> openMenus().getFirst());
     }
 
+    /** The menu the menu key opens on {@code n}'s rail button, focused, and the button's right edge on screen. */
+    private static ContextMenu railMenuByKey(Win w, Network n, double[] buttonRight) throws InterruptedException {
+        FxWait.onFx(() -> {
+            Button b = w.view.lookupAll(".rail-button").stream().map(Button.class::cast)
+                    .filter(x -> x.getTooltip().getText().startsWith(n.displayName())).findFirst().orElseThrow();
+            b.requestFocus();
+            buttonRight[0] = b.localToScreen(b.getBoundsInLocal()).getMaxX();
+            Event.fireEvent(b, new ContextMenuEvent(ContextMenuEvent.CONTEXT_MENU_REQUESTED, 0, 0, 0, 0, true, null));
+        });
+        FxWait.until("the menu is open", () -> !openMenus().isEmpty());
+        return FxWait.fx(() -> openMenus().getFirst());
+    }
+
     private static @Nullable MenuItem older(ContextMenu menu) throws InterruptedException {
         return FxWait.fx(() -> menu.getItems().stream()
                 .filter(i -> i.getText() != null && (i.getText().equals(I18n.t("olderChats.menu"))
@@ -170,6 +183,15 @@ class OlderChatsMenuUiTest {
         pressLoad(w.view);
         assertEquals(List.of(List.of(Network.TELEGRAM)), demo.asked(), "just the network whose menu it was");
         FxWait.until("the run ends", () -> ended(demo));
+    }
+
+    @Test
+    void theMenuKeyOpensTheNetworksMenuBesideItsButton() throws Exception {
+        Win w = shown(svc);
+        double[] right = new double[1];
+        ContextMenu menu = railMenuByKey(w, Network.TELEGRAM, right);
+        assertNotNull(older(menu), "the core's menu, its older chats too");
+        assertEquals(right[0], FxWait.fx(menu::getAnchorX), 1, "beside the button, not where the mouse last was");
     }
 
     @Test

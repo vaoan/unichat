@@ -66,6 +66,7 @@ chatList.menu
 chatList.onChanged
 chatList.open
 chatList.openChat
+chatList.rail
 chatList.recentPictures
 chatList.view
 gifConversion.is

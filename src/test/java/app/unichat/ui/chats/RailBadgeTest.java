@@ -38,14 +38,14 @@ class RailBadgeTest {
             try {
                 Button inbox = new Button();
                 inbox.setGraphic(new Label("icon"));
-                Rail.setUnreadBadge(inbox, 1);
+                Rail.setUnreadBadge(inbox, "1");
                 assertEquals(List.of("1"), badges(inbox));
-                Rail.setUnreadBadge(inbox, 3);
+                Rail.setUnreadBadge(inbox, "3");
                 assertEquals(List.of("3"), badges(inbox));
-                Rail.setUnreadBadge(inbox, 0);
+                Rail.setUnreadBadge(inbox, "");
                 assertEquals(List.of(), badges(inbox), "no stale badge once everything is read");
                 Node g = inbox.getGraphic();
-                Rail.setUnreadBadge(inbox, 0);
+                Rail.setUnreadBadge(inbox, "");
                 assertEquals(g, inbox.getGraphic(), "the wrapper is reused, not nested again");
                 done.complete(null);
             } catch (Throwable t) {

@@ -83,7 +83,7 @@ public final class MainView extends StackPane {
     private final AudioPlayback audio;
     /** The batch going up, whichever chat is open. */
     private final app.unichat.ui.timeline.ForwardBar forwards;
-    /** "Load older chats" from the rail's network menu and ⌘K, as the core offers it. */
+    /** "Load older chats" from ⌘K, as the core offers it. */
     private final app.unichat.ui.chats.OlderChatsLauncher olderLauncher;
     /** The card of the sheet the core put in the overlay (new chat's, older chats'), while it's there. */
     private @Nullable Node placeCard;
@@ -189,13 +189,14 @@ public final class MainView extends StackPane {
             placeCard = card; // the core's sheet
             showOverlay(card);
         }, this::hideOverlay, roles.older(), place);
-        rail = new Rail(this.svc, listPane, this::showAccounts, this::addAccount, this::gearClicked, olderLauncher);
+        rail = new Rail(roles.list(), listPane::choose, menus);
         newChat = new NewChatPane(roles.newChat(), place, this.svc, this::hideOverlay);
         sheets = new PlaceSheet(place, this, new PlaceSheet.Overlays(_ -> showNewChatSheet(), _ -> olderSheet.open(), this::hideOverlay));
         listPane.setOnDrawn(() -> {
             app.unichat.api.WindowState.Place now = listPane.placeProperty().get();
             sheets.follow(now.sheet());
             showChat(now.chatId());
+            rail.draw(); // the core's rail changes with its list
         });
         threadArea.setCenter(thread);
         SplitPane split = new SplitPane(listPane, threadArea);
@@ -335,8 +336,7 @@ public final class MainView extends StackPane {
             return;
         }
         preloadAvatars();
-        listPane.refresh();
-        rail.refresh();
+        listPane.refresh(); // and the rail, once drawn
         Chat open = thread.chat();
         // A chat shown that's gone (left, deleted) leaves the place in the core (service/OpenChatGone): the window follows.
         if (open != null && svc.chat(open.id()) != null) {
@@ -690,15 +690,8 @@ public final class MainView extends StackPane {
         thread.redraw();
     }
 
-    /** The rail's gear: Ajustes, straight on Nube while files go up (their detail). */
-    private void gearClicked() {
-        showSettings();
-        if (rail.cloudActive()) SettingsWindow.select("cloud");
-    }
-
-    /** What the cloud is doing, on the settings gear. UI thread. */
+    /** The cloud changed (the gear's round is the core's, drawn with the rail). UI thread. */
     public void cloudChanged(CloudSync.Status s) {
-        rail.setCloud(s);
         thread.kept().namesChanged(); // the vault locked: the other computers' kept texts go at once
     }
 

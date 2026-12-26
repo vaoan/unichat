@@ -1,6 +1,6 @@
 {
   "$schema" : "https://json-schema.org/draft/2020-12/schema",
-  "version" : "5.0",
+  "version" : "6.0",
   "roles" : {
     "ai" : {
       "enabled" : [ {
@@ -1713,6 +1713,13 @@
         "types" : [ "java.lang.String" ],
         "result" : {
           "type" : "null"
+        }
+      } ],
+      "rail" : [ {
+        "params" : [ ],
+        "types" : [ ],
+        "result" : {
+          "$ref" : "#/$defs/ChatList.RailView"
         }
       } ],
       "recentPictures" : [ {
@@ -4220,16 +4227,6 @@
         "result" : {
           "type" : "null"
         }
-      } ],
-      "views" : [ {
-        "params" : [ ],
-        "types" : [ ],
-        "result" : {
-          "type" : "array",
-          "items" : {
-            "$ref" : "#/$defs/WindowState.Named"
-          }
-        }
       } ]
     }
   },
@@ -5171,6 +5168,8 @@
   "constants" : {
     "chatList_FOLDER_PREFIX" : "folder:",
     "chatList_HEADER" : "header",
+    "chatList_NETWORK_PREFIX" : "network:",
+    "chatList_RAIL_INBOX" : "rail:inbox",
     "loadOlder_OFFER" : "older",
     "newChat_TYPED" : "typed:",
     "preferences_GLOBAL_SHORTCUT" : "app.globalShortcut",
@@ -6000,6 +5999,81 @@
         }
       },
       "required" : [ "initials", "color" ]
+    },
+    "ChatList.RailButton" : {
+      "x-java" : "app.unichat.api.ChatList$RailButton",
+      "type" : "object",
+      "additionalProperties" : false,
+      "properties" : {
+        "@type" : {
+          "const" : "app.unichat.api.ChatList$RailButton"
+        },
+        "id" : {
+          "type" : "string"
+        },
+        "label" : {
+          "type" : "string"
+        },
+        "network" : {
+          "anyOf" : [ {
+            "$ref" : "#/$defs/Network"
+          }, {
+            "type" : "null"
+          } ]
+        },
+        "active" : {
+          "type" : "boolean"
+        },
+        "unread" : {
+          "type" : "integer"
+        },
+        "badge" : {
+          "type" : "string"
+        },
+        "a11y" : {
+          "type" : "string"
+        },
+        "mark" : {
+          "$ref" : "#/$defs/ChatList.RailButton.Mark"
+        },
+        "ring" : {
+          "type" : "number"
+        }
+      },
+      "required" : [ "id", "label", "active", "unread", "badge", "a11y", "mark", "ring" ]
+    },
+    "ChatList.RailButton.Mark" : {
+      "x-java" : "app.unichat.api.ChatList$RailButton$Mark",
+      "enum" : [ "NONE", "BROKEN", "RECOVERING" ]
+    },
+    "ChatList.RailView" : {
+      "x-java" : "app.unichat.api.ChatList$RailView",
+      "type" : "object",
+      "additionalProperties" : false,
+      "properties" : {
+        "@type" : {
+          "const" : "app.unichat.api.ChatList$RailView"
+        },
+        "places" : {
+          "type" : "array",
+          "items" : {
+            "$ref" : "#/$defs/ChatList.RailButton"
+          }
+        },
+        "networks" : {
+          "type" : "array",
+          "items" : {
+            "$ref" : "#/$defs/ChatList.RailButton"
+          }
+        },
+        "addAccount" : {
+          "$ref" : "#/$defs/ChatList.RailButton"
+        },
+        "settings" : {
+          "$ref" : "#/$defs/ChatList.RailButton"
+        }
+      },
+      "required" : [ "places", "networks", "addAccount", "settings" ]
     },
     "ChatList.Row" : {
       "x-java" : "app.unichat.api.ChatList$Row",
@@ -8188,23 +8262,6 @@
       },
       "required" : [ "signedIn" ]
     },
-    "WindowState.Named" : {
-      "x-java" : "app.unichat.api.WindowState$Named",
-      "type" : "object",
-      "additionalProperties" : false,
-      "properties" : {
-        "@type" : {
-          "const" : "app.unichat.api.WindowState$Named"
-        },
-        "view" : {
-          "$ref" : "#/$defs/WindowState.View"
-        },
-        "name" : {
-          "type" : "string"
-        }
-      },
-      "required" : [ "view", "name" ]
-    },
     "WindowState.Place" : {
       "x-java" : "app.unichat.api.WindowState$Place",
       "type" : "object",
@@ -8530,6 +8587,48 @@
       "color" : "text",
       "url" : null,
       "network" : null
+    },
+    "ChatList.RailButton" : {
+      "@type" : "app.unichat.api.ChatList$RailButton",
+      "id" : "text",
+      "label" : "text",
+      "network" : null,
+      "active" : false,
+      "unread" : 0,
+      "badge" : "text",
+      "a11y" : "text",
+      "mark" : "NONE",
+      "ring" : 0.0
+    },
+    "ChatList.RailButton.Mark" : "NONE",
+    "ChatList.RailView" : {
+      "@type" : "app.unichat.api.ChatList$RailView",
+      "places" : [ ],
+      "networks" : [ ],
+      "addAccount" : {
+        "@type" : "app.unichat.api.ChatList$RailButton",
+        "id" : "text",
+        "label" : "text",
+        "network" : null,
+        "active" : false,
+        "unread" : 0,
+        "badge" : "text",
+        "a11y" : "text",
+        "mark" : "NONE",
+        "ring" : 0.0
+      },
+      "settings" : {
+        "@type" : "app.unichat.api.ChatList$RailButton",
+        "id" : "text",
+        "label" : "text",
+        "network" : null,
+        "active" : false,
+        "unread" : 0,
+        "badge" : "text",
+        "a11y" : "text",
+        "mark" : "NONE",
+        "ring" : 0.0
+      }
     },
     "ChatList.Row" : {
       "@type" : "app.unichat.api.ChatList$Row",
@@ -9180,11 +9279,6 @@
     "Welcome.Started" : {
       "@type" : "app.unichat.api.Welcome$Started",
       "signedIn" : false
-    },
-    "WindowState.Named" : {
-      "@type" : "app.unichat.api.WindowState$Named",
-      "view" : "INBOX",
-      "name" : "text"
     },
     "WindowState.Place" : {
       "@type" : "app.unichat.api.WindowState$Place",
