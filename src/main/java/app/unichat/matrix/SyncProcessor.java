@@ -72,6 +72,22 @@ final class SyncProcessor {
     private final Map<String, String> directRoomUser = new HashMap<>();
     private ObjectNode directContent = MatrixClient.JSON.createObjectNode();
     private final RoomPreferences preferences = new RoomPreferences();
+    /**
+     * Counts the changes of the rooms that their chats don't show: a state event (members, a bridge's ids, spaces), a
+     * summary, a profile, a room coming or going. With every chat's {@link Chat#version} it says whether anything was
+     * worked on since ({@link #stamp}): what's worked out from every room is kept while it says the same.
+     */
+    private long stateTurn;
+
+    /** Where the rooms stand: unchanged while no room's state and no chat changed. */
+    record Stamp(long state, long chats) {}
+
+    /** The rooms as they stand now (a pass over them, reading a number each). Caller holds this processor's lock. */
+    Stamp stamp() {
+        long chats = 0;
+        for (MatrixRoom r : rooms.values()) chats += r.chat.version(); // each only grows: the sum moves when one does
+        return new Stamp(stateTurn, chats);
+    }
 
     SyncProcessor(String myUserId) {
         this.me = myUserId;
@@ -85,7 +101,11 @@ final class SyncProcessor {
 
     Collection<MatrixRoom> rooms() { return rooms.values(); }
     @Nullable MatrixRoom room(@Nullable String id) { return id == null ? null : rooms.get(id); }
-    @Nullable MatrixRoom removeRoom(String id) { return rooms.remove(id); }
+    @Nullable MatrixRoom removeRoom(String id) {
+        MatrixRoom gone = rooms.remove(id);
+        if (gone != null) stateTurn++;
+        return gone;
+    }
     ObjectNode directContentCopy() { return directContent.deepCopy(); }
 
     // ---------------------------------------------------------------- preferences
@@ -140,7 +160,7 @@ final class SyncProcessor {
         sync.rooms("join", (id, room) -> processJoined(id, room, live, r));
         sync.rooms("invite", (id, room) -> processInvite(id, room, r));
         sync.rooms("leave", (id, room) -> {
-            if (rooms.remove(id) != null) r.chatsChanged = true;
+            if (removeRoom(id) != null) r.chatsChanged = true;
         });
         // Last: m.bridge state (the key), tags and the global rules are all in by now.
         if (preferences.settle(rooms.values(), serverAnswered)) r.chatsChanged = true;
@@ -150,10 +170,13 @@ final class SyncProcessor {
     private void processJoined(String roomId, JsonNode j, boolean live, Result r) {
         boolean isNew = !rooms.containsKey(roomId);
         MatrixRoom room = rooms.computeIfAbsent(roomId, MatrixRoom::new);
+        if (isNew || room.invite) stateTurn++;
         room.invite = false;
-        r.chatsChanged = true;
+        long shown = room.chat.version();
 
-        SyncEvents.applySummary(room, j.path("summary"));
+        JsonNode summary = j.path("summary");
+        if (!summary.isEmpty()) stateTurn++;
+        SyncEvents.applySummary(room, summary);
 
         for (JsonNode ev : j.path("state").path("events")) applyState(room, ev);
 
@@ -174,6 +197,9 @@ final class SyncProcessor {
         SyncEvents.applyUnread(room, j.path("unread_notifications"));
 
         fields.refresh(room);
+        // Only what a chat shows changing tells the windows: a busy server's every sync (someone typing again, a receipt
+        // by someone else, the same counts) made every window ask for its whole list again.
+        if (isNew || room.chat.version() != shown) r.chatsChanged = true;
     }
 
     private void processInvite(String roomId, JsonNode j, Result r) {
@@ -184,6 +210,7 @@ final class SyncProcessor {
             room.invite = true;
             room.invitedAt = Instant.now();
             rooms.put(roomId, room);
+            stateTurn++;
             r.invites.add(roomId);
         }
         for (JsonNode ev : j.path("invite_state").path("events")) applyState(room, ev);
@@ -240,6 +267,7 @@ final class SyncProcessor {
         String type = text(ev, "type");
         String key = text(ev, "state_key");
         if (type == null || key == null) return;
+        stateTurn++;
         JsonNode c = ev.path("content");
         switch (type) {
             case "m.room.name" -> room.name = text(c, "name");
@@ -302,6 +330,7 @@ final class SyncProcessor {
             String oldName = old == null ? null : old.name();
             if (oldName != null && !oldName.isBlank()) continue;
             room.members.put(userId, new Member(userId, cleanName(name), avatar != null ? avatar : old == null ? null : old.avatarUrl()));
+            stateTurn++;
             fields.refresh(room);
             changed.add(room.id);
         }
@@ -327,6 +356,7 @@ final class SyncProcessor {
         if (!"m.room.member".equals(text(ev, "type"))) return;
         String key = text(ev, "state_key");
         if (key == null || room.members.containsKey(key)) return;
+        stateTurn++;
         putMember(room, key, ev.path("content"));
         String membership = text(ev.path("content"), "membership");
         if (membership != null) room.membership.putIfAbsent(key, membership);
@@ -555,9 +585,8 @@ final class SyncProcessor {
                 String uid = u.asText();
                 if (!uid.equals(me)) typing.add(fields.nameOf(room, uid));
             }
-            room.chat.setTyping(typing);
+            room.chat.setTyping(typing); // a change shown: told with the room's other changes (processJoined)
             r.typingHeard.add(room.chat.id());
-            r.chatsChanged = true;
         } else if ("m.receipt".equals(type)) {
             for (Map.Entry<String, JsonNode> e : c.properties()) {
                 boolean byOther = false;

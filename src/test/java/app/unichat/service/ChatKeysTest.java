@@ -3,6 +3,8 @@ package app.unichat.service;
 import org.junit.jupiter.api.Test;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertTrue;
 
 class ChatKeysTest {
     @Test
@@ -27,5 +29,17 @@ class ChatKeysTest {
     void theSameChatOnTwoServersHasOneKey() {
         assertEquals(ChatKeys.texts("whatsapp", "573001@s.whatsapp.net", "573009", "!a:one"),
                 ChatKeys.texts("whatsapp", "573001@s.whatsapp.net", "573009", "!b:two"));
+    }
+
+    @Test
+    void aKeyIsReadAsWhatItIsWithoutMakingItAgain() {
+        assertTrue(ChatKeys.is(ChatKeys.of("discord", "123", "!r:a"), "discord", "123", "!r:a"));
+        assertTrue(ChatKeys.is(ChatKeys.of(null, "123", "!r:a"), null, "123", "!r:a"));
+        assertFalse(ChatKeys.is("discord:1234", "discord", "123", "!r:a"));
+        assertFalse(ChatKeys.is("discord:123", "whatsapp", "123", "!r:a"));
+        assertFalse(ChatKeys.is("discord;123", "discord", "123", "!r:a"));
+        assertFalse(ChatKeys.is("matrix:!r:a", "discord", "123", "!r:a"), "the bridge's ids arrived: a new key");
+        assertFalse(ChatKeys.is("discord:123", null, null, "!r:a"));
+        assertFalse(ChatKeys.is("matrix:!r:b", null, null, "!r:a"));
     }
 }

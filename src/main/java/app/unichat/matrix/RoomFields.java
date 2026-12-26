@@ -52,8 +52,7 @@ final class RoomFields {
         String counterpart = group ? null : counterpart(room);
         c.setTitle(title(room, counterpart));
         c.setAvatarUrl(avatar(room, counterpart));
-        List<Member> members = members(room);
-        if (!members.equals(c.members())) c.setMembers(members);
+        c.setMembers(members(room)); // the same list kept when they're the same members
         showLast(room, c);
     }
 

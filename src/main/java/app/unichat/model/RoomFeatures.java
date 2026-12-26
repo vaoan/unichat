@@ -94,7 +94,14 @@ public final class RoomFeatures {
     }
 
     /** mautrix-discord predates room features: what its code supports (edits/deletes without limit, no voice). */
+    private static final RoomFeatures DISCORD = discordsOwn();
+
+    /** What mautrix-discord supports: one for all its rooms, as it never changes (every sync made each room's again). */
     public static RoomFeatures discord() {
+        return DISCORD;
+    }
+
+    private static RoomFeatures discordsOwn() {
         Map<String, Long> files = new HashMap<>();
         for (String t : List.of("m.image", "m.video", "m.audio", "m.file", STICKER, GIF)) files.put(t, 0L);
         return new RoomFeatures(false, 2, 0, 2, 0, false, 2, 2, 0, null, files, false, null,

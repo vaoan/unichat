@@ -2,6 +2,7 @@ package app.unichat.matrix;
 
 import app.unichat.service.ChatService.Listener;
 import com.fasterxml.jackson.databind.JsonNode;
+import org.jspecify.annotations.Nullable;
 
 import java.util.List;
 import java.util.Set;
@@ -43,10 +44,24 @@ final class Profiles {
         }
     }
 
-    /** Fetches display names/avatars of chat counterparts the sync didn't include, each once. */
+    /** The rooms as they stood when they were last looked through; guarded by the processor's lock. */
+    private SyncProcessor.@Nullable Stamp lookedAt;
+    /** How many times the rooms were looked through: a test's seam. */
+    private int looks;
+
+    int looks() { return looks; }
+
+    /**
+     * Fetches display names/avatars of chat counterparts the sync didn't include, each once. After every sync: the rooms
+     * are looked through again only once one changed ({@link SyncProcessor#stamp}).
+     */
     void fetchMissing() {
         Set<String> users;
         synchronized (core.proc) {
+            SyncProcessor.Stamp now = core.proc.stamp();
+            if (now.equals(lookedAt)) return;
+            lookedAt = now;
+            looks++;
             users = core.proc.unnamedUsers();
         }
         for (String u : users) {

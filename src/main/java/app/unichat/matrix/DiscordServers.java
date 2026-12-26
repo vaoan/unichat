@@ -54,12 +54,24 @@ final class DiscordServers {
         return r.bridgeChannelId;
     }
 
+    /** The rooms as they stood when {@link #spaces} was worked out; guarded by the processor's lock. */
+    private SyncProcessor.@Nullable Stamp spacesAt;
+    private Map<String, String> spaces = Map.of();
+    /** How many times the servers' rooms were worked out: a test's seam. */
+    private int walks;
+
+    int walks() { return walks; }
+
     /**
      * Each room inside a Discord server (a channel, a category, a channel under a category, the server's own space) →
      * that server's space, however deep, through the rooms' parents and the spaces' children. A DM, a group DM and the
-     * bridge's own folder are in none. One pass for all rooms: asked on every sync. Caller holds the processor's lock.
+     * bridge's own folder are in none. Asked before every sync's request: worked out again only once a room changed
+     * ({@link SyncProcessor#stamp}). Caller holds the processor's lock.
      */
     Map<String, String> serverSpaces() {
+        SyncProcessor.Stamp now = proc.stamp();
+        if (now.equals(spacesAt)) return spaces;
+        walks++;
         Map<String, Set<String>> parents = new HashMap<>();
         for (MatrixRoom r : proc.rooms()) {
             parents.computeIfAbsent(r.id, k -> new java.util.HashSet<>()).addAll(r.chat.spaceParents());
@@ -70,7 +82,9 @@ final class DiscordServers {
             String s = serverSpace(r.id, parents, new java.util.HashSet<>());
             if (s != null) out.put(r.id, s);
         }
-        return out;
+        spaces = Map.copyOf(out);
+        spacesAt = now;
+        return spaces;
     }
 
     private @Nullable String serverSpace(String id, Map<String, Set<String>> parents, Set<String> seen) {
