@@ -5,6 +5,7 @@ import app.unichat.api.WindowRoles;
 import app.unichat.api.WindowState.Sheet;
 import app.unichat.model.Network;
 import app.unichat.ui.Showing;
+import app.unichat.ui.LetGo;
 import app.unichat.ui.Theme;
 import app.unichat.ui.login.SignInEmbeds;
 import app.unichat.ui.login.SignInPane;
@@ -107,7 +108,7 @@ public final class SettingsWindow {
         var _ = Showing.whileShowing(root, () -> {
             settings.onChanged(() -> Platform.runLater(drawn::redraw));
             drawn.redraw();
-        }, () -> toCore(() -> settings.onChanged(null)));
+        }, () -> LetGo.quietly("Ajustes", () -> settings.onChanged(null)));
         stage.setOnHidden(e -> {
             // The window's own first: a core already gone (its link closed) leaves no window open for the next one.
             signingIn = null;
@@ -115,8 +116,8 @@ public final class SettingsWindow {
             pages = null;
             drawnNow = null;
             scene.setRoot(new javafx.scene.layout.Pane()); // a closed stage keeps its scene: the page leaves it (a code copied goes off the clipboard)
-            toCore(() -> settings.onChanged(null));
-            toCore(() -> roles.place().closeSheet());
+            LetGo.quietly("Ajustes", () -> settings.onChanged(null));
+            LetGo.quietly("Ajustes' sheet", () -> roles.place().closeSheet());
         });
         open = stage;
         pages = settings;
@@ -194,15 +195,6 @@ public final class SettingsWindow {
             signingIn = pane;
             pane.getStyleClass().add("settings-page");
             return pane;
-        }
-    }
-
-    /** What closing tells the core: a core gone meanwhile is only said, and the window closes all the same. */
-    private static void toCore(Runnable call) {
-        try {
-            call.run();
-        } catch (RuntimeException gone) {
-            System.err.println("Settings closed with the core gone: " + gone);
         }
     }
 

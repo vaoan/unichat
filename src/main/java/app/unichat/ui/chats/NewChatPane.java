@@ -1,5 +1,6 @@
 package app.unichat.ui.chats;
 
+import app.unichat.ui.LetGo;
 import app.unichat.api.ChatList;
 import app.unichat.api.NewChat;
 import app.unichat.service.MediaSource;
@@ -111,9 +112,9 @@ public final class NewChatPane extends VBox {
         search.requestFocus();
     }
 
-    /** The window goes: the core tells this nothing more. */
+    /** The window goes: the core tells this nothing more. A core already gone has nothing to stop. */
     public void dispose() {
-        newChat.onChanged(null);
+        LetGo.quietly("New chat", () -> newChat.onChanged(null));
     }
 
     private void pick(NewChat.ContactRow r) {
