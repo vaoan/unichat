@@ -55,6 +55,7 @@ public final class WindowViews {
     /** The cloud heard for the rail's gear while a list listens. */
     private final CloudGear gear;
     private final SpaceOffers offers;
+    private final SpaceTrees trees = new SpaceTrees();
     private final ChatOpening opening;
     private final SpaceJoins joins;
     private final Executor work;
@@ -97,7 +98,7 @@ public final class WindowViews {
         this.gear = new CloudGear(this::cloud, this::railMoved);
         this.listChanges = new ListChanges(svc, states, later, List.of(new Reading(svc, states), new ArchiveOpen(svc, states, later),
                 new OpenChatGone(svc, states), gear));
-        this.offers = new SpaceOffers(svc, later, toasts, listChanges::soon);
+        this.offers = new SpaceOffers(svc, later, toasts, listChanges::soon, listChanges::listened);
         this.opening = new ChatOpening(this);
         this.joins = new SpaceJoins(this);
         this.settingsChanges = new SettingsChanges(later, svc);
@@ -410,6 +411,11 @@ public final class WindowViews {
 
     /** {@code window}'s chat list. */
     public ChatList list(String window) {
+        return lists(window);
+    }
+
+    /** {@code window}'s chat list, for the core's own reading of it ({@link ChatLists#read}). */
+    ChatLists lists(String window) {
         return new ChatLists(this, window);
     }
 
@@ -465,6 +471,9 @@ public final class WindowViews {
     ListChanges listChanges() { return listChanges; }
 
     SpaceOffers offers() { return offers; }
+
+    /** The servers' trees, built once per change of the session's chats. */
+    SpaceTrees trees() { return trees; }
 
     ChatOpening opening() { return opening; }
 

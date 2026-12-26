@@ -151,6 +151,8 @@ the next pin and answers its message's id once it's loaded (the history loaded p
 gone fails with the words to show), `timeline_unpin` unpins the one shown. `timeline_older(chatId)` is the "Load older
 messages" bar, `timeline_loadOlder` loads a page (one at a time per chat; its answer says whether there's more), and
 `timeline_opened(chatId)` says the window opened the chat: under 20 messages, more are loaded by themselves.
+`timeline_header(chatId)` is its header (its name, what's under it, what a capture says there, the server a channel
+belongs to), `timeline_reactions(chatId, messageId)` the pills under a message (who gave each, whether you did).
 `timeline_shared(chatId)` is what was shared in it by kind (none when the chat hides it), `timeline_gallery(chatId,
 messageId)` the pictures a viewer opened on a message steps through. `timeline_onChanged` names a chat whose pins or
 older bar changed.

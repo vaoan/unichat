@@ -81,7 +81,7 @@ final class Timelines implements Timeline {
     public @Nullable Header header(String chatId) {
         ChatService svc = views.service();
         Chat c = svc.chat(chatId);
-        return c == null ? null : ChatHeaders.of(c, svc.chats(), Accounts.forChat(svc, c));
+        return c == null ? null : ChatHeaders.of(c, svc.serverOf(chatId), Accounts.forChat(svc, c));
     }
 
     @Override

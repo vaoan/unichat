@@ -18,12 +18,19 @@ import java.util.concurrent.ConcurrentHashMap;
  * and a reason, never the value: what a window sends is a stranger's, and problems may be logged.
  */
 public final class ContractCheck {
-    /** The system property that makes a mismatched answer fail instead of being logged ({@code strict}); surefire sets it. */
+    /**
+     * The system property that has answers checked: {@code strict} fails a mismatched one (surefire sets it), any other
+     * value logs it once (a developer's run). Unset, as the shipped app runs, no answer is walked: what the core answers
+     * is its own code's, held to the contract by the tests, and walking every answer cost the core most of its time
+     * idle. A window's arguments are a stranger's and are checked always ({@link #arguments}).
+     */
     public static final String PROPERTY = "unichat.contractChecks";
     private static final ObjectMapper JSON = new ObjectMapper();
     private static final ContractSchemas SCHEMAS = new ContractSchemas();
     private static final Map<Method, Form> FORMS = new ConcurrentHashMap<>();
     private static final Set<String> TOLD = ConcurrentHashMap.newKeySet();
+    /** How many answers were walked: a test's seam, to see the shipped app walks none. */
+    private static final java.util.concurrent.atomic.LongAdder WALKED = new java.util.concurrent.atomic.LongAdder();
 
     /** A method's form (its parameters and result) and the definitions they refer to. */
     record Form(ObjectNode form, ObjectNode defs) {}
@@ -42,6 +49,16 @@ public final class ContractCheck {
     /** Whether a mismatched answer fails ({@code -Dunichat.contractChecks=strict}) rather than being logged once. */
     public static boolean strict() {
         return "strict".equals(System.getProperty(PROPERTY));
+    }
+
+    /** Whether answers are checked at all ({@link #PROPERTY} set): never in the shipped app. */
+    static boolean checksAnswers() {
+        return System.getProperty(PROPERTY) != null;
+    }
+
+    /** How many answers were walked so far. */
+    static long answersWalked() {
+        return WALKED.sum();
     }
 
     /** {@code m}'s form, written once. */
@@ -65,8 +82,13 @@ public final class ContractCheck {
         if (!problems.isEmpty()) throw new Broken(m.getName(), problems);
     }
 
-    /** When {@code value}, answered by {@code m}, breaks the contract: throws {@link Broken} when strict, else logs it once. */
+    /**
+     * When {@code value}, answered by {@code m}, breaks the contract: throws {@link Broken} when strict, else logs it once;
+     * nothing at all when answers aren't checked ({@link #checksAnswers}).
+     */
     static void answer(Method m, JsonNode value) {
+        if (!checksAnswers()) return;
+        WALKED.increment();
         Form f = form(m);
         List<String> problems = problems(value, f.form().path("result"), f.defs(), "$.value");
         if (problems.isEmpty()) return;

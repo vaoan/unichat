@@ -41,6 +41,8 @@ public final class SpaceRule {
      * the user is bringing back isn't fought over.
      */
     public static List<String> toInherit(Set<String> knownBefore, List<Chat> now, Predicate<Chat> on) {
+        // After every sync, and nearly always nothing arrived: nothing new is nothing to follow, with no map built.
+        if (now.stream().allMatch(c -> knownBefore.contains(c.id()))) return List.of();
         Map<String, Chat> byId = new HashMap<>();
         Map<String, Set<String>> parents = new HashMap<>();
         for (Chat c : now) {

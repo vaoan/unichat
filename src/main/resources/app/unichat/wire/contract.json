@@ -1335,6 +1335,20 @@
           "x-job" : true
         }
       } ],
+      "serverOf" : [ {
+        "params" : [ {
+          "type" : "string",
+          "x-name" : "chatId"
+        } ],
+        "types" : [ "java.lang.String" ],
+        "result" : {
+          "anyOf" : [ {
+            "$ref" : "#/$defs/Chat"
+          }, {
+            "type" : "null"
+          } ]
+        }
+      } ],
       "setArchiveOpen" : [ {
         "params" : [ {
           "type" : "boolean",
