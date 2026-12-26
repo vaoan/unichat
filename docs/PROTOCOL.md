@@ -118,6 +118,16 @@ works the menu out again first: an item it no longer offers (the chat changed me
 the words to show, and so does a blank name; nothing is done from what the window drew. Item ids are the core's and say
 what the item does now (`favorite` or `unfavorite`, `folder:<id>` or `unfolder:<id>`); a window reads none of them,
 except to give a key of its own to the item it names (F2 `rename`, Delete `delete`).
+New chat is the core's too (`newChat` role, per window), started afresh each time the window's place shows the sheet
+`NEW_CHAT`: `newChat_view` gives the networks with a connected account as choices (`network:<Network>`, the list's
+network first and chosen), the chosen network's accounts when it has two or more (`account:<id>`), whether there is a
+search and its name for a screen reader, the contacts found (each with its id, name, what tells it apart and its
+picture; `typed:` offers to write to the number or username typed), what the sheet says now (null for nothing) and
+whether it waits for an answer. A window tells `newChat_choose(id)`, `newChat_search(text)` (the contacts loaded that
+match show at once; the bridge is asked after 300 ms with no more typing, and an answer to an older text is dropped)
+and `newChat_pick(rowId)`: the core looks up what was typed, opens the chat (the room a bridge makes is waited for up
+to 30 s, then only said in a toast) and closes the sheet; one closed meanwhile never opens it. `newChat_onChanged` says
+when to ask again.
 Settings are the core's pages (`settings` role, per window): `settings_nav` lists them, `settings_page` is the one the
 window's place shows (`window` sheet `SETTINGS`), as groups of typed items. A window draws each item by its kind and
 sends only what the item offers: `settings_set(item, value)` for what is typed or chosen, `settings_press(item, option)`

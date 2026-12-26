@@ -20,6 +20,11 @@ chatList.openChat
 chatList.view
 look.look
 look.onChanged
+newChat.choose
+newChat.onChanged
+newChat.pick
+newChat.search
+newChat.view
 session.logout
 settings.back
 settings.nav

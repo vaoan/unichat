@@ -93,6 +93,11 @@ public final class KeptPlace {
         move(s -> call.run());
     }
 
+    /** The same for a call that doesn't move the window ({@code call}: new chat's search), so nothing is drawn again for it. */
+    public void call(Runnable call) {
+        tell(s -> call.run());
+    }
+
     /** What hears each move once the core has it (the view draws it again); counted for tests by the queue. */
     public void onMoved(Runnable heard) {
         moved = heard;

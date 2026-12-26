@@ -146,6 +146,7 @@ class NewChatUiTest {
             boolean mac = MainView.MAC;
             Event.fireEvent(scene.getRoot(), new KeyEvent(KeyEvent.KEY_PRESSED, "", "", KeyCode.K, false, !mac, false, mac));
         });
+        FxWait.settled(); // the core has heard the sheet close: the wait for the room is the core's, and ends there
         chatArrives.run(); // the pane is closed and the command bar open: now the chat comes in
         arrived.get(); // every listener has heard of Pedro's new chat
         FxWait.settled(); // and what they asked the window to do has run

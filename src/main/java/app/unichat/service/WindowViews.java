@@ -66,6 +66,8 @@ public final class WindowViews {
     private final Map<String, String> settingsShown = new ConcurrentHashMap<>();
     /** What hears the shared places for these views, holding them weakly: the places outlive every session. */
     private final Heard heard;
+    /** Each window's new chat, kept while the window is there: it waits for the bridge's answers. */
+    private final Map<String, NewChats> newChats = new ConcurrentHashMap<>();
 
     private WindowViews(ChatService svc, WindowStates states, Later later, Clock clock, Storage disk, Supplier<AppUpdates> updates,
                         Executor work) {
@@ -196,6 +198,8 @@ public final class WindowViews {
         views.steps.values().forEach(Steps::clear);
         views.useSession(null);
         views.signIns.stop();
+        views.newChats.values().forEach(NewChats::end);
+        views.newChats.clear();
     }
 
     /**
@@ -220,6 +224,8 @@ public final class WindowViews {
     private void moved(String window, Place place) {
         placed(window);
         signIns.placed(window, place);
+        NewChats n = newChats.get(window);
+        if (n != null) n.placed(place);
     }
 
     /**
@@ -258,6 +264,8 @@ public final class WindowViews {
     private void gone(String window) {
         leftSettings(window);
         signIns.gone(window);
+        NewChats n = newChats.remove(window);
+        if (n != null) n.end();
     }
 
     /** {@code window} left Settings, or went: what its page waited for stops, and its steps end and are wiped. */
@@ -295,10 +303,15 @@ public final class WindowViews {
         return s == null ? null : s.cloud();
     }
 
-    /** {@code window}'s roles: its place, its bars, its chat list, its settings, its look and its sign-in. */
+    /** {@code window}'s roles: its place, its bars, its chat list, its settings, its look, its sign-in and its new chat. */
     public WindowRoles roles(String window) {
         return new WindowRoles(states.of(window), bars(window), list(window), settings(window), look(window),
-                signIns(window));
+                signIns(window), newChat(window));
+    }
+
+    /** {@code window}'s new chat: one per window while it's there, started afresh each time its sheet opens. */
+    public app.unichat.api.NewChat newChat(String window) {
+        return newChats.computeIfAbsent(window, w -> new NewChats(this, w));
     }
 
     /** {@code window}'s chat list. */
