@@ -46,9 +46,12 @@ final class OlderChatsAsks implements LoadOlderChats {
         OlderChats older = older();
         List<Network> run = running(shownPlans(), ticked);
         if (older == null || run.isEmpty()) return CompletableFuture.completedFuture(null);
-        CompletableFuture<Void> ran = older.load(run).thenApply(answers -> null);
+        // Answered once asked: a run lasts longer than a window waits for an answer, and the task bar says what it brings.
+        var _ = older.load(run).whenComplete((answers, failed) -> {
+            if (failed != null) views.toasts().tell(window, app.unichat.support.Errors.message(failed));
+        });
         place().closeSheet(); // after: a window that sees the sheet go knows the run was asked
-        return ran;
+        return CompletableFuture.completedFuture(null);
     }
 
     @Override

@@ -34,8 +34,8 @@ public interface LoadOlderChats {
 
     /**
      * Load, with {@code ticked} ticked: the plans that run (none in its pause, no risky one unticked) run one network at a
-     * time, and the sheet closes. With nothing to run, or no such sheet shown (closed meanwhile), nothing happens. Ends
-     * when the run does.
+     * time, and the sheet closes. With nothing to run, or no such sheet shown (closed meanwhile), nothing happens.
+     * Answers once the run is asked: its progress and answers are the task bars', a failure of the whole run a toast.
      */
     CompletableFuture<Void> load(List<Network> ticked);
 

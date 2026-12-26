@@ -20,6 +20,7 @@ public class OlderService extends ListedService implements OlderChats {
     private final List<Set<Network>> askedPlans = new CopyOnWriteArrayList<>();
     private final List<List<Network>> loads = new CopyOnWriteArrayList<>();
     private final List<Runnable> listeners = new CopyOnWriteArrayList<>();
+    private volatile CompletableFuture<Map<Network, Answer>> run = CompletableFuture.completedFuture(Map.of());
 
     /** The plans from now, in the order they'd run. */
     public void plans(Plan... p) { plans = List.of(p); }
@@ -29,6 +30,9 @@ public class OlderService extends ListedService implements OlderChats {
 
     /** Each list {@link #load} was given, in order. */
     public List<List<Network>> loads() { return List.copyOf(loads); }
+
+    /** Each {@link #load} from now answers {@code r}: a run that goes on, or one that fails. */
+    public void runs(CompletableFuture<Map<Network, Answer>> r) { run = r; }
 
     /** The run is at {@code l} from now (null: none), told. */
     public void tell(@Nullable Loading l) {
@@ -45,7 +49,7 @@ public class OlderService extends ListedService implements OlderChats {
 
     @Override public CompletableFuture<Map<Network, Answer>> load(List<Network> networks) {
         loads.add(List.copyOf(networks));
-        return CompletableFuture.completedFuture(Map.of());
+        return run;
     }
 
     @Override public @Nullable Loading loading() { return loading; }

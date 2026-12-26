@@ -140,7 +140,7 @@ class OlderChatsAsksTest {
         assertEquals(List.of(), svc.loads(), "no sheet shown: nothing runs (a Load from a sheet closed meanwhile)");
 
         sheet(null);
-        assertNull(older.load(List.of(Network.TELEGRAM)).get(), "the run's end");
+        assertNull(older.load(List.of(Network.TELEGRAM)).get(), "asked");
         assertEquals(List.of(List.of(Network.TELEGRAM, Network.WHATSAPP, Network.DISCORD)), svc.loads(),
                 "the plans that run, in order, Instagram left out unticked");
         assertEquals(Sheet.NONE, place.place().sheet(), "the sheet closes");
@@ -199,5 +199,32 @@ class OlderChatsAsksTest {
             WindowViews.forget(plain);
             plain.stop();
         }
+    }
+
+    /**
+     * Load answers once the run is asked, not when it ends: a run goes on for longer than a window waits for an answer
+     * (the wire's patience), and what it brings is the task bar's to say.
+     */
+    @Test
+    void loadAnswersOnceAskedNotWhenTheRunEnds() {
+        svc.setAccounts(account("tg", Network.TELEGRAM));
+        svc.plans(TELEGRAM);
+        svc.runs(new java.util.concurrent.CompletableFuture<>()); // a run that goes on
+        sheet(null);
+        assertTrue(older.load(List.of()).isDone(), "answered as it's asked");
+        assertEquals(List.of(List.of(Network.TELEGRAM)), svc.loads(), "and asked");
+    }
+
+    /** A run that fails as a whole is said to the window that asked it, since nobody waits on its answer. */
+    @Test
+    void aRunThatFailsIsSaidToTheWindow() {
+        List<String> said = new java.util.concurrent.CopyOnWriteArrayList<>();
+        views.toasts().listen("w", t -> said.add(t.text()));
+        svc.setAccounts(account("tg", Network.TELEGRAM));
+        svc.plans(TELEGRAM);
+        svc.runs(java.util.concurrent.CompletableFuture.failedFuture(new IllegalStateException("the bridge went")));
+        sheet(null);
+        var _ = older.load(List.of());
+        assertEquals(List.of(app.unichat.support.Errors.message(new IllegalStateException("the bridge went"))), said);
     }
 }
