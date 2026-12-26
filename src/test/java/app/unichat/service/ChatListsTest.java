@@ -221,6 +221,52 @@ class ChatListsTest {
         assertEquals(0, later.pending(), "nobody listening: nothing waits");
     }
 
+    /** A busy account's syncs (someone typing, a receipt) change nothing a list shows: the window isn't told to ask again. */
+    @Test
+    void aChangeThatLeavesTheListAndTheRailAsTheyWereIsNotTold() {
+        Chat a = chat("!a", Network.TELEGRAM, "Ana", NOW.minusSeconds(60));
+        svc.put(a, chat("!b", Network.WHATSAPP, "Beto", NOW.minusSeconds(600)));
+        AtomicInteger told = new AtomicInteger();
+        list.onChanged(told::incrementAndGet);
+        var _ = list.view();
+        var _ = list.rail();
+        for (int i = 0; i < 20; i++) {
+            svc.told();
+            later.runDue(ListChanges.GAP_MS);
+        }
+        assertEquals(0, told.get(), "twenty changes that change nothing shown: the window has it all");
+        a.setLastPreview("¿vienes?");
+        svc.told();
+        later.runDue(ListChanges.GAP_MS);
+        assertEquals(1, told.get(), "a row that reads otherwise is told");
+        svc.told();
+        later.runDue(ListChanges.GAP_MS);
+        assertEquals(2, told.get(), "and again until the window asks for it");
+        var _ = list.view();
+        svc.told();
+        later.runDue(ListChanges.GAP_MS);
+        assertEquals(2, told.get(), "asked: it has it");
+        a.setUnreadCount(4);
+        var _ = list.view(); // the list may read alike, the rail's badge not
+        svc.told();
+        later.runDue(ListChanges.GAP_MS);
+        assertEquals(3, told.get(), "a rail that reads otherwise is told too");
+    }
+
+    @Test
+    void aListAskedAgainWithNothingChangedBuildsNoTree() {
+        svc.put(chat("!general", Network.DISCORD, "#general", NOW.minusSeconds(30)), server("!srv", Network.DISCORD, "Juegos", "!general"));
+        list.onChanged(() -> { });
+        var _ = list.view();
+        int built = views.trees().builds();
+        for (int i = 0; i < 5; i++) {
+            var _ = list.view();
+            svc.told();
+            later.runDue(ListChanges.GAP_MS);
+        }
+        assertEquals(built, views.trees().builds(), "the servers' tree is built once per change");
+    }
+
     @Test
     void aChoiceMovesThePlace() {
         svc.setAccounts(account("a1", Network.TELEGRAM, AccountStatus.CONNECTED), account("a2", Network.TELEGRAM, AccountStatus.CONNECTED));

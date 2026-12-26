@@ -39,6 +39,15 @@ public final class SpaceTree {
         }
     }
 
+    /** Who builds a network's tree: {@link #FRESH} anew each time, or a session's that keeps them ({@code SpaceTrees}). */
+    @FunctionalInterface
+    public interface Builder {
+        List<Node> build(List<Chat> all, Network network, @Nullable String accountId, Map<String, String> names);
+    }
+
+    /** A tree built anew each time it's asked. */
+    public static final Builder FRESH = SpaceTree::build;
+
     public static List<Node> build(List<Chat> all, Network network, Map<String, String> names) {
         return build(all, network, null, names);
     }

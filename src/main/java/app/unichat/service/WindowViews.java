@@ -55,6 +55,7 @@ public final class WindowViews {
     /** The cloud heard for the rail's gear while a list listens. */
     private final CloudGear gear;
     private final SpaceOffers offers;
+    private final SpaceTrees trees = new SpaceTrees();
     private final ChatOpening opening;
     private final SpaceJoins joins;
     private final Executor work;
@@ -452,6 +453,9 @@ public final class WindowViews {
     ListChanges listChanges() { return listChanges; }
 
     SpaceOffers offers() { return offers; }
+
+    /** The servers' trees, built once per change of the session's chats. */
+    SpaceTrees trees() { return trees; }
 
     ChatOpening opening() { return opening; }
 
