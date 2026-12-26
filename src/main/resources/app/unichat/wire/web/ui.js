@@ -35,7 +35,7 @@ const KEYS = ['web.title', 'web.views', 'web.chats', 'web.messages', 'web.write'
   'login.password.prompt', 'login.signIn', 'login.useLocal', 'login.localInfo', 'login.orOwnServer', 'login.or',
   'login.tryDemo', 'login.noServerHelp', 'web.allowNotices', 'chatList.newChat', 'chatList.searchLabel', 'search.clear',
   'chatList.filters', 'chatList.accounts', 'chatList.favoritesMore', 'recover.button', 'common.close', 'login.pane.moreOptions',
-  'settings.title', 'web.rowMenu',
+  'settings.title', 'web.rowMenu', 'newChat.title', 'newChat.network', 'newChat.account', 'newChat.contacts', 'newChat.searchPrompt',
   'settings.close', 'settings.vault.code.copied'];
 
 const NO_BARS = {banner: null, alerts: [], update: null, tasks: []};
@@ -307,7 +307,7 @@ export class App extends Component {
       </main>
       ${signingIn(s.place) && html`<${SignInSheet} t=${t} ask=${work => this.ask(work)}/>`}
     </div>
-    <${Sheet} t=${t} sheet=${s.place?.sheet} onClose=${() => this.ask(() => window_closeSheet())}/>
+    <${Sheet} t=${t} sheet=${s.place?.sheet} ask=${work => this.ask(work)} onClose=${() => this.ask(() => window_closeSheet())}/>
     ${this.inSettings() && s.settings && html`<${SettingsFrame} t=${t} settings=${s.settings} onDone=${() => this.refreshSettings()}/>`}
     ${s.menu && html`<${Menu} menu=${s.menu} onClose=${() => this.setState({menu: null})}
       onChoose=${item => this.choose(s.menu.rowId, item, s.menu.opener)}/>`}

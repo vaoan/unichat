@@ -1,8 +1,9 @@
-// What covers the window: the sheet the core put in its place (place.sheet), with a close button that tells the core,
+// What covers the window: the sheet the core put in its place (place.sheet: new chat, newchat.js), with a close button that tells the core,
 // and the question a menu item asks (its Ask, as the core words it). Each closes on Esc or a click outside, and gives
 // the keyboard back to what was focused before it.
 import { Component } from '../vendor/preact.module.js';
 import { html } from '../ui.js';
+import { NewChat } from './newchat.js';
 
 // The frame every sheet shares: over a backdrop, Esc anywhere and a click outside close it, the focus starts inside.
 class Frame extends Component {
@@ -29,12 +30,13 @@ class Frame extends Component {
 }
 
 // Settings are drawn by their own frame (settings-frame.js), from the settings role.
-export function Sheet({ t, sheet, onClose }) {
+export function Sheet({ t, sheet, ask, onClose }) {
   if (!sheet || sheet.kind === 'NONE' || sheet.kind === 'SETTINGS') return null;
-  return html`<${Frame} id="sheet" kind=${sheet.kind} page=${sheet.page} onClose=${onClose}>
+  return html`<${Frame} id="sheet" kind=${sheet.kind} page=${sheet.page} label=${sheet.kind === 'NEW_CHAT' ? t['newChat.title'] : null}
+      onClose=${onClose}>
     <button type="button" id="sheet-close" class="close" aria-label=${t['common.close']} title=${t['common.close']}
       onClick=${onClose}>✕</button>
-    ${sheet.kind === 'NEW_CHAT' ? html`<h2>${t['chatList.newChat']}</h2>` : null}
+    ${sheet.kind === 'NEW_CHAT' ? html`<${NewChat} t=${t} ask=${ask}/>` : null}
   </${Frame}>`;
 }
 

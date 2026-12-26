@@ -30,8 +30,6 @@ chat.addListener
 chat.autoSaves
 chat.chat
 chat.chats
-chat.contactSupport
-chat.contacts
 chat.deleteMessage
 chat.editMessage
 chat.folders
@@ -47,10 +45,7 @@ chat.message
 chat.messages
 chat.myUserId
 chat.olderChats
-chat.openDm
 chat.removeListener
-chat.resolveContact
-chat.searchContacts
 chat.sendFile
 chat.sendGif
 chat.sendSticker
@@ -82,6 +77,11 @@ gifs.search
 gifs.trending
 linkVideos.of
 look.onChanged
+newChat.choose
+newChat.onChanged
+newChat.pick
+newChat.search
+newChat.view
 preferences.accent
 preferences.alwaysShowMessageActions
 preferences.compactList

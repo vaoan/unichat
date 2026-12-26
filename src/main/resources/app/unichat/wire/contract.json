@@ -2082,6 +2082,59 @@
         }
       } ]
     },
+    "newChat" : {
+      "choose" : [ {
+        "params" : [ {
+          "type" : "string",
+          "x-name" : "choiceId"
+        } ],
+        "types" : [ "java.lang.String" ],
+        "result" : {
+          "type" : "null"
+        }
+      } ],
+      "onChanged" : [ {
+        "params" : [ {
+          "anyOf" : [ {
+            "x-role" : "Runnable"
+          }, {
+            "type" : "null"
+          } ],
+          "x-name" : "listener"
+        } ],
+        "types" : [ "java.lang.Runnable" ],
+        "result" : {
+          "type" : "null"
+        }
+      } ],
+      "pick" : [ {
+        "params" : [ {
+          "type" : "string",
+          "x-name" : "rowId"
+        } ],
+        "types" : [ "java.lang.String" ],
+        "result" : {
+          "type" : "null"
+        }
+      } ],
+      "search" : [ {
+        "params" : [ {
+          "type" : "string",
+          "x-name" : "text"
+        } ],
+        "types" : [ "java.lang.String" ],
+        "result" : {
+          "type" : "null"
+        }
+      } ],
+      "view" : [ {
+        "params" : [ ],
+        "types" : [ ],
+        "result" : {
+          "$ref" : "#/$defs/NewChat.NewChatView"
+        }
+      } ]
+    },
     "passkeyProbe" : {
       "asked" : [ {
         "params" : [ ],
@@ -5071,6 +5124,7 @@
   "constants" : {
     "chatList_FOLDER_PREFIX" : "folder:",
     "chatList_HEADER" : "header",
+    "newChat_TYPED" : "typed:",
     "preferences_GLOBAL_SHORTCUT" : "app.globalShortcut",
     "preferences_NOTIFY_ARCHIVED" : "notify.archived",
     "preferences_NOTIFY_DONE" : "downloads.notifyDone",
@@ -6786,6 +6840,70 @@
     "Network" : {
       "x-java" : "app.unichat.model.Network",
       "enum" : [ "WHATSAPP", "TELEGRAM", "SIGNAL", "INSTAGRAM", "MESSENGER", "DISCORD", "SLACK", "GOOGLE_MESSAGES", "X", "LINKEDIN", "MATRIX" ]
+    },
+    "NewChat.ContactRow" : {
+      "x-java" : "app.unichat.api.NewChat$ContactRow",
+      "type" : "object",
+      "additionalProperties" : false,
+      "properties" : {
+        "@type" : {
+          "const" : "app.unichat.api.NewChat$ContactRow"
+        },
+        "id" : {
+          "type" : "string"
+        },
+        "name" : {
+          "type" : "string"
+        },
+        "detail" : {
+          "type" : "string"
+        },
+        "picture" : {
+          "$ref" : "#/$defs/ChatList.Picture"
+        }
+      },
+      "required" : [ "id", "name", "detail", "picture" ]
+    },
+    "NewChat.NewChatView" : {
+      "x-java" : "app.unichat.api.NewChat$NewChatView",
+      "type" : "object",
+      "additionalProperties" : false,
+      "properties" : {
+        "@type" : {
+          "const" : "app.unichat.api.NewChat$NewChatView"
+        },
+        "networks" : {
+          "type" : "array",
+          "items" : {
+            "$ref" : "#/$defs/ChatList.Choice"
+          }
+        },
+        "accounts" : {
+          "type" : "array",
+          "items" : {
+            "$ref" : "#/$defs/ChatList.Choice"
+          }
+        },
+        "searchable" : {
+          "type" : "boolean"
+        },
+        "searchA11y" : {
+          "type" : "string"
+        },
+        "rows" : {
+          "type" : "array",
+          "items" : {
+            "$ref" : "#/$defs/NewChat.ContactRow"
+          }
+        },
+        "status" : {
+          "type" : [ "string", "null" ]
+        },
+        "busy" : {
+          "type" : "boolean"
+        }
+      },
+      "required" : [ "networks", "accounts", "searchable", "searchA11y", "rows", "busy" ]
     },
     "OlderChats.Answer" : {
       "x-java" : "app.unichat.service.OlderChats$Answer",
@@ -8583,6 +8701,29 @@
     "MessageStatus" : "SENDING",
     "MessageType" : "TEXT",
     "Network" : "WHATSAPP",
+    "NewChat.ContactRow" : {
+      "@type" : "app.unichat.api.NewChat$ContactRow",
+      "id" : "text",
+      "name" : "text",
+      "detail" : "text",
+      "picture" : {
+        "@type" : "app.unichat.api.ChatList$Picture",
+        "initials" : "text",
+        "color" : "text",
+        "url" : null,
+        "network" : null
+      }
+    },
+    "NewChat.NewChatView" : {
+      "@type" : "app.unichat.api.NewChat$NewChatView",
+      "networks" : [ ],
+      "accounts" : [ ],
+      "searchable" : false,
+      "searchA11y" : "text",
+      "rows" : [ ],
+      "status" : null,
+      "busy" : false
+    },
     "OlderChats.Answer" : {
       "@type" : "app.unichat.service.OlderChats$Answer$Loaded",
       "chats" : 0

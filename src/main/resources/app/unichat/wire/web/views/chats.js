@@ -5,8 +5,10 @@ import { Component } from '../vendor/preact.module.js';
 import { html, cls } from '../ui.js';
 import { Row, Picture } from './row.js';
 
-function Choices({ choices, label, onChoose, kind }) {
-  return choices.length > 0 && html`<div class=${cls('choices', kind)} role="group" aria-label=${label}>
+// A row of the core's choices (filters, accounts, networks): each says whether it's on; none draws nothing.
+export function Choices({ choices, label, onChoose, kind }) {
+  if (choices.length === 0) return null;
+  return html`<div class=${cls('choices', kind)} role="group" aria-label=${label}>
     ${choices.map(c => html`<button type="button" key=${c.id} class="choice" data-id=${c.id} aria-pressed=${c.on ? 'true' : 'false'}
       aria-label=${c.a11y} onClick=${() => onChoose(c.id)}>${c.label}</button>`)}
   </div>`;

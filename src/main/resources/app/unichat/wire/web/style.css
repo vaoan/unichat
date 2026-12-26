@@ -104,6 +104,16 @@ main.chat { display: flex; flex-direction: column; min-height: 0; }
 .menu-item.danger, button.danger { color: var(--danger); }
 .submenu { padding-left: 1rem; }
 .menu-entry.lined { border-top: 1px solid var(--line); margin-top: .3rem; padding-top: .3rem; }
+.new-chat { display: flex; flex-direction: column; gap: .5rem; width: min(30rem, 80vw); }
+.new-chat h2 { margin: 0 2rem 0 0; font-size: 1.05rem; }
+.new-chat .choices { padding: 0; }
+.new-chat input { padding: .4rem .6rem; }
+.new-chat .contacts { list-style: none; margin: 0; padding: 0; max-height: 50vh; overflow: auto; }
+.new-chat .contact { display: flex; gap: .6rem; align-items: center; width: 100%; padding: .4rem .5rem; border: 0; background: none;
+  text-align: left; cursor: pointer; color: inherit; }
+.new-chat .contact:hover, .new-chat .contact:focus-visible { background: color-mix(in srgb, var(--accent) 15%, transparent); }
+.new-chat .contact .name { overflow-wrap: anywhere; }
+.new-chat .contact .detail { margin-left: auto; font-size: .85rem; }
 .ask { display: flex; flex-direction: column; gap: .7rem; max-width: 26rem; }
 .ask h2 { margin: 0; font-size: 1.05rem; overflow-wrap: anywhere; }
 .ask .buttons { display: flex; justify-content: flex-end; gap: .5rem; }

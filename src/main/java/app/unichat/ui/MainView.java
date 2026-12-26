@@ -76,6 +76,8 @@ public final class MainView extends StackPane {
     private final Label toast = new Label();
     /** What this window's core says around the list: the banner, the account alerts, a newer Unichat, the toasts. */
     private final BarsView barsView;
+    /** New chat, drawn from the core's each time it puts the sheet over the window. */
+    private final NewChatPane newChat;
     private final Runnable onLogout;
     /** The one audio playing, whichever chat is open. */
     private final AudioPlayback audio;
@@ -182,11 +184,8 @@ public final class MainView extends StackPane {
         offerChatOptions(this.svc);
         olderLauncher = app.unichat.ui.chats.OlderChatsLauncher.of(this.svc, this::showOverlay, this::hideOverlay);
         rail = new Rail(this.svc, listPane, this::showAccounts, this::addAccount, this::gearClicked, olderLauncher);
-        sheets = new PlaceSheet(place, this, new PlaceSheet.Overlays(n -> {
-            NewChatPane pane = new NewChatPane(this.svc, n, this::openChatId, this::hideOverlay, this::toast);
-            showOverlay(pane);
-            Platform.runLater(pane::focus);
-        }, n -> {
+        newChat = new NewChatPane(roles.newChat(), place, this.svc, this::hideOverlay);
+        sheets = new PlaceSheet(place, this, new PlaceSheet.Overlays(_ -> showNewChatSheet(), n -> {
             if (olderLauncher != null) olderLauncher.open(n == null ? listPane.olderChatsNetworks() : List.of(n));
         }, this::hideOverlay));
         listPane.setOnDrawn(() -> {
@@ -260,6 +259,7 @@ public final class MainView extends StackPane {
         audio.stop();
         forwards.dispose();
         barsView.dispose();
+        newChat.dispose();
         listPane.dispose();
         svc.removeListener(listener);
         keptStop.run();
@@ -587,6 +587,8 @@ public final class MainView extends StackPane {
     }
 
     private void showOverlay(Node card) {
+        // Another card over new chat (the command bar, ⌘K) closes its sheet in the core, or the room it awaits opens later.
+        if (card != newChat && overlay.getChildren().contains(newChat)) sheets.overlayClosed();
         if (card instanceof javafx.scene.layout.Region r) r.maxHeightProperty().bind(overlay.heightProperty().subtract(130));
         overlay.getChildren().setAll(card);
         setAlignment(card, Pos.TOP_CENTER);
@@ -603,6 +605,13 @@ public final class MainView extends StackPane {
         overlay.getChildren().clear();
         app.unichat.ui.media.AnimatedImage.cover(getScene(), null);
         if (thread.chat() != null) thread.composer().focus();
+    }
+
+    /** The core put new chat's sheet in the place: it's drawn over the window, the keyboard in its search. */
+    private void showNewChatSheet() {
+        showOverlay(newChat);
+        newChat.open();
+        Platform.runLater(newChat::focus);
     }
 
     /** Nuevo chat (⌘N / Ctrl+N): the core puts its sheet over the window, for the network the list shows. */
