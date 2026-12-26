@@ -89,10 +89,64 @@ jobs:
           tag=$(grep '^tag=' "$GITHUB_OUTPUT" | tail -1 | cut -d= -f2)
           if gh release view "$tag" -R "$GITHUB_REPOSITORY" >/dev/null 2>&1; then echo "exists=true"; else echo "exists=false"; fi >> "$GITHUB_OUTPUT"
 
+  patch-tests:
+    # The Go tests the patches add or change (native/patched-bridge.sh test), on the bridge as patched, before any build.
+    # They run third-party code (the bridge's tests and modules), so this job gets no token scope, no Go cache shared
+    # with the build and uploads nothing: whatever it runs can't reach what is built and published.
+    needs: plan
+    if: needs.plan.outputs.exists != 'true'
+    runs-on: ${{ matrix.build.runner }}
+    timeout-minutes: 30
+    permissions: {}
+    strategy:
+      fail-fast: false
+      matrix:
+        build: ${{ fromJSON(needs.plan.outputs.builds) }}
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5.1.0
+        with:
+          persist-credentials: false
+          path: unichat
+          sparse-checkout: |
+            native/patches
+            native/patched-bridge.sh
+          sparse-checkout-cone-mode: false
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5.1.0
+        with:
+          repository: ${{ matrix.build.repo }}
+          ref: ${{ matrix.build.commit }}
+          persist-credentials: false
+          path: src
+      - name: Patches
+        working-directory: src
+        env:
+          PATCHES: ${{ github.workspace }}/unichat/native/patches/${{ matrix.build.name }}
+          PATCH_LIST: ${{ join(matrix.build.patches, ' ') }}
+        run: ../unichat/native/patched-bridge.sh apply "$PATCHES" $PATCH_LIST
+      - uses: actions/setup-go@924ae3a1cded613372ab5595356fb5720e22ba16 # v6.5.0
+        with:
+          go-version-file: src/go.mod
+          cache: false
+      - name: Package and tags
+        working-directory: src
+        env:
+          PREFIX: ${{ matrix.build.prefix }}
+        run: ../unichat/native/patched-bridge.sh vars "$PREFIX" >> "$GITHUB_ENV"
+      - name: Test the patches
+        working-directory: src
+        env:
+          CGO_ENABLED: "1"
+          PATCHES: ${{ github.workspace }}/unichat/native/patches/${{ matrix.build.name }}
+          PATCH_LIST: ${{ join(matrix.build.patches, ' ') }}
+        run: ../unichat/native/patched-bridge.sh test "$PATCHES" $PATCH_LIST
+
   bridges:
     # Windows: cross-compiled from Linux (cgo for SQLite through MinGW; goolm, so no libolm): a minute each, and Linux
     # minutes cost half of Windows'. macOS: on macos-15, cgo with the same tags, so no libolm either.
-    needs: plan
+    needs: [plan, patch-tests]
     if: needs.plan.outputs.exists != 'true'
     runs-on: ${{ matrix.build.runner }}
     timeout-minutes: 30
@@ -111,6 +165,7 @@ jobs:
           path: unichat
           sparse-checkout: |
             native/patches
+            native/patched-bridge.sh
             native/check-macos-min.sh
           sparse-checkout-cone-mode: false
       - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5.1.0
@@ -125,24 +180,18 @@ jobs:
           PATCHES: ${{ github.workspace }}/unichat/native/patches/${{ matrix.build.name }}
           # What plan found (names checked there): each one must be here and apply, or the build fails.
           PATCH_LIST: ${{ join(matrix.build.patches, ' ') }}
-          REPO: ${{ matrix.build.repo }}
-          TAG: ${{ matrix.build.tag }}
-        run: |
-          [ -n "$PATCH_LIST" ] || { echo "No patches for $REPO@$TAG"; exit 0; }
-          for name in $PATCH_LIST; do
-            p="$PATCHES/$name"
-            [ -f "$p" ] || { echo "::error::$name is missing from the checkout"; exit 1; }
-            git apply --check "$p" || { echo "::error::$name doesn't apply to $REPO@$TAG"; exit 1; }
-            git apply "$p"
-            echo "Applied $name"
-          done
-          git diff --stat
+        run: ../unichat/native/patched-bridge.sh apply "$PATCHES" $PATCH_LIST
       - uses: actions/setup-go@924ae3a1cded613372ab5595356fb5720e22ba16 # v6.5.0
         with:
           go-version-file: src/go.mod
           cache-dependency-path: src/go.sum
       - if: runner.os == 'Linux'
         run: sudo apt-get update -q && sudo apt-get install -y -q gcc-mingw-w64-x86-64
+      - name: Package and tags
+        working-directory: src
+        env:
+          PREFIX: ${{ matrix.build.prefix }}
+        run: ../unichat/native/patched-bridge.sh vars "$PREFIX" >> "$GITHUB_ENV"
       - name: Build
         working-directory: src
         env:
@@ -157,20 +206,14 @@ jobs:
           if [ "$PLATFORM" = darwin-arm64 ]; then export GOOS=darwin GOARCH=arm64 MACOSX_DEPLOYMENT_TARGET="$MACOS_MIN"; fi
           # A commit has no release tag: built as mautrix's build.sh does off a tag (main.Tag empty, "+dev.<commit>").
           tag="$TAG"; if printf '%s' "$TAG" | grep -Eq '^[0-9a-f]{40}$'; then tag=""; fi
-          # bridgev2 bridges have their main in cmd/<name>; the legacy Discord bridge at the root.
-          pkg="./cmd/$PREFIX"; tags=goolm
-          if [ ! -d "$pkg" ]; then
-            # Legacy bridge (Discord): its mautrix-go has no goolm, only cgo libolm, so no crypto at all (Unichat turns
-            # bridge encryption off anyway); and its zeroconfig 0.1 uses log/syslog, missing on Windows. Listed in the
-            # release notes.
-            pkg=.; tags=goolm,nocrypto
-            if [ "$GOOS" = windows ] && grep -q 'go.mau.fi/zeroconfig v0\.1\.' go.mod; then
-              go mod edit -require=go.mau.fi/zeroconfig@v0.2.0 && go mod download go.mau.fi/zeroconfig
-            fi
+          # $PKG and $TAGS from patched-bridge.sh vars. The legacy Discord bridge (at the root): its zeroconfig 0.1 uses
+          # log/syslog, missing on Windows. Listed in the release notes.
+          if [ "$PKG" = . ] && [ "$GOOS" = windows ] && grep -q 'go.mau.fi/zeroconfig v0\.1\.' go.mod; then
+            go mod edit -require=go.mau.fi/zeroconfig@v0.2.0 && go mod download go.mau.fi/zeroconfig
           fi
-          go build -mod=mod -tags "$tags" -trimpath \
+          go build -mod=mod -tags "$TAGS" -trimpath \
             -ldflags "-s -w -X main.Tag=$tag -X main.Commit=$COMMIT -X 'main.BuildTime=$(date -u '+%b %e %Y, %H:%M:%S')'" \
-            -o "../out/$PREFIX-$PLATFORM" "$pkg"
+            -o "../out/$PREFIX-$PLATFORM" "$PKG"
       - name: Smoke (macOS)
         # Windows builds start in smoke-windows; a macOS one here: it runs on MACOS_MIN, --version, and writing its
         # example config.

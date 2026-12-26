@@ -1,0 +1,99 @@
+Discord's ping answering a session that never connected (mautrix-discord v0.7.8, unchanged since v0.7.7).
+
+Connect sets user.Session before Session.Open, so when Open fails (Discord refusing the client with HTTP 403 on
+2026-12-23) the session has no State.User, and ping read State.User.Username: "Panic in Matrix command handler"
+(main.fnPing, commands.go:313) and no answer. Unichat's core asks ping before signing Discord in with the vault's
+token, so it waited a minute for nothing each time ("Shared sign-in: discord couldn't go on (MatrixException)").
+pingReply answers such a session "You have a Discord token stored, but are not connected", as when there's no
+session, with Go tests. Applied and tested by .github/workflows/natives.yml, for macOS and Windows.
+
+diff --git a/commands.go b/commands.go
+index 88b737c..1873d1f 100644
+--- a/commands.go
++++ b/commands.go
+@@ -301,17 +301,23 @@ var cmdPing = &commands.FullHandler{
+ }
+ 
+ func fnPing(ce *WrappedCommandEvent) {
+-	if ce.User.Session == nil {
+-		if ce.User.DiscordToken == "" {
+-			ce.Reply("You're not logged in")
+-		} else {
+-			ce.Reply("You have a Discord token stored, but are not connected for some reason 🤔")
+-		}
+-	} else if ce.User.wasDisconnected {
+-		ce.Reply("You're logged in, but the Discord connection seems to be dead 💥")
+-	} else {
+-		ce.Reply("You're logged in as @%s (`%s`)", ce.User.Session.State.User.Username, ce.User.DiscordID)
+-	}
++	msg, args := pingReply(ce.User)
++	ce.Reply(msg, args...)
++}
++
++// Unichat: pingReply is ping's answer. Connect sets user.Session before Session.Open, so a session whose Open failed
++// (Discord refusing the client with HTTP 403) has no State.User: ping dereferenced it and panicked, answering nothing.
++// Such a session is "not connected" now, as when there's none.
++func pingReply(user *User) (string, []any) {
++	session := user.Session
++	if session == nil && user.DiscordToken == "" {
++		return "You're not logged in", nil
++	} else if session != nil && user.wasDisconnected {
++		return "You're logged in, but the Discord connection seems to be dead 💥", nil
++	} else if session == nil || session.State == nil || session.State.User == nil {
++		return "You have a Discord token stored, but are not connected for some reason 🤔", nil
++	}
++	return "You're logged in as @%s (`%s`)", []any{session.State.User.Username, user.DiscordID}
+ }
+ 
+ var cmdDisconnect = &commands.FullHandler{
+diff --git a/ping_test.go b/ping_test.go
+new file mode 100644
+index 0000000..f7b0975
+--- /dev/null
++++ b/ping_test.go
+@@ -0,0 +1,45 @@
++package main
++
++import (
++	"fmt"
++	"testing"
++
++	"github.com/bwmarrin/discordgo"
++	"github.com/stretchr/testify/assert"
++
++	"go.mau.fi/mautrix-discord/database"
++)
++
++func pinged(user *User) string {
++	msg, args := pingReply(user)
++	return fmt.Sprintf(msg, args...)
++}
++
++func TestPingWithoutSession(t *testing.T) {
++	assert.Equal(t, "You're not logged in", pinged(&User{User: &database.User{}}))
++	assert.Equal(t, "You have a Discord token stored, but are not connected for some reason 🤔",
++		pinged(&User{User: &database.User{DiscordToken: "t"}}))
++}
++
++// Connect sets user.Session before Session.Open: when Open fails (Discord's HTTP 403) the session has no State.User.
++func TestPingWithASessionThatNeverConnected(t *testing.T) {
++	session, err := discordgo.New("t")
++	assert.NoError(t, err)
++	user := &User{User: &database.User{DiscordToken: "t"}, Session: session}
++	assert.NotPanics(t, func() {
++		assert.Equal(t, "You have a Discord token stored, but are not connected for some reason 🤔", pinged(user))
++	})
++}
++
++func TestPingWhenDisconnected(t *testing.T) {
++	session, _ := discordgo.New("t")
++	user := &User{User: &database.User{DiscordToken: "t"}, Session: session, wasDisconnected: true}
++	assert.Equal(t, "You're logged in, but the Discord connection seems to be dead 💥", pinged(user))
++}
++
++func TestPingWhenConnected(t *testing.T) {
++	session, _ := discordgo.New("t")
++	session.State.User = &discordgo.User{Username: "who%s"}
++	user := &User{User: &database.User{DiscordToken: "t", DiscordID: "123456789"}, Session: session}
++	assert.Equal(t, "You're logged in as @who%s (`123456789`)", pinged(user))
++}

@@ -122,6 +122,33 @@ class WorkflowRulesTest {
     }
 
     @Test
+    void thePatchesGoTestsRunInAJobOfTheirOwnBeforeAnyBuild() {
+        JsonNode jobs = read(WORKFLOWS.resolve("natives.yml")).path("jobs");
+        JsonNode tests = jobs.path("patch-tests");
+        List<String> names = stepNames(tests);
+        int applied = names.indexOf("Patches");
+        int tagged = names.indexOf("Package and tags");
+        int tested = names.indexOf("Test the patches");
+        assertTrue(applied >= 0 && applied < tagged && tagged < tested,
+                "natives.yml patch-tests: applied, then the build's package and tags, then the tests: " + names);
+        assertTrue(tests.path("steps").get(tested).path("run").asText().contains("patched-bridge.sh test"), "it runs them");
+        // Third-party tests run there: nothing of theirs may reach what is built and published.
+        assertEquals(Map.of(), YAML.convertValue(tests.path("permissions"), Map.class), "patch-tests: no token scope at all");
+        assertEquals(List.of("false"), tests.findValuesAsText("cache"), "patch-tests: no Go cache shared with the build");
+        assertFalse(tests.toString().contains("upload-artifact"), "patch-tests: nothing uploaded");
+        List<String> needs = new ArrayList<>();
+        jobs.path("bridges").path("needs").forEach(n -> needs.add(n.asText()));
+        assertTrue(needs.contains("patch-tests"), "the bridges are built only once their patches' tests pass: " + needs);
+        assertFalse(stepNames(jobs.path("bridges")).contains("Test the patches"), "and never in the job that builds them");
+    }
+
+    private static List<String> stepNames(JsonNode job) {
+        List<String> names = new ArrayList<>();
+        job.path("steps").forEach(s -> names.add(s.path("name").asText("")));
+        return names;
+    }
+
+    @Test
     void aMavenVariableInAnyEnvIsCaught() {
         assertEquals(List.of("MAVEN_ARGS"), envNames(yamlTree("jobs: {a: {env: {MAVEN_ARGS: -Dpmd.skip}, steps: [{run: x}]}}")));
         assertEquals(List.of("MAVEN_OPTS"), envNames(yamlTree("jobs: {a: {steps: [{run: x, env: {MAVEN_OPTS: y}}]}}")));
