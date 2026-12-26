@@ -281,8 +281,6 @@ final class ChatLists implements ChatList {
     @Override
     public void onChanged(@Nullable Runnable listener) {
         ListChanges changes = views.listChanges();
-        changes.listen(window, listener == null ? null : () -> {
-            if (changes.differs(window, drawn(false), new RailViews(views, window).view())) listener.run();
-        });
+        changes.listen(window, listener, () -> changes.differs(window, drawn(false), new RailViews(views, window).view()));
     }
 }

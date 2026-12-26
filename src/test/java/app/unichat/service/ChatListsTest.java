@@ -253,6 +253,20 @@ class ChatListsTest {
         assertEquals(3, told.get(), "a rail that reads otherwise is told too");
     }
 
+    /** A move of the window is always told: the window draws its place (a sheet) from the list's tell, whatever the list reads. */
+    @Test
+    void aMoveTheListDoesNotShowIsToldStill() {
+        svc.put(chat("!a", Network.TELEGRAM, "Ana", NOW.minusSeconds(60)));
+        AtomicInteger told = new AtomicInteger();
+        list.onChanged(told::incrementAndGet);
+        var _ = list.view();
+        var _ = list.rail();
+        place.showSheet(new app.unichat.api.WindowState.Sheet(app.unichat.api.WindowState.Sheet.Kind.OLDER_CHATS, null, ""));
+        assertEquals(1, told.get(), "the sheet is the window's to draw: told though its list reads as it did");
+        place.closeSheet();
+        assertEquals(2, told.get());
+    }
+
     @Test
     void aListAskedAgainWithNothingChangedBuildsNoTree() {
         svc.put(chat("!general", Network.DISCORD, "#general", NOW.minusSeconds(30)), server("!srv", Network.DISCORD, "Juegos", "!general"));
