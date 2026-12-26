@@ -27,7 +27,6 @@ import javafx.scene.layout.Priority;
 import javafx.scene.layout.Region;
 import javafx.scene.layout.StackPane;
 import javafx.scene.layout.VBox;
-import org.jspecify.annotations.Nullable;
 
 import java.util.List;
 
@@ -49,11 +48,11 @@ public final class Rail extends VBox {
     private final Button folders;
 
     private final java.util.function.Consumer<Network> onAddAccount;
-    /** "Load older chats" in a network's menu; none when the service has no older chats. */
-    private final @Nullable OlderChatsLauncher olderChats;
+    /** "Load older chats" in a network's menu, as the core offers it. */
+    private final OlderChatsLauncher olderChats;
 
     public Rail(ChatService svc, ChatListPane listPane, Runnable onConnect, java.util.function.Consumer<Network> onAddAccount,
-                Runnable onSettings, @Nullable OlderChatsLauncher olderChats) {
+                Runnable onSettings, OlderChatsLauncher olderChats) {
         this.onAddAccount = onAddAccount;
         this.olderChats = olderChats;
         this.svc = svc;
@@ -227,17 +226,13 @@ public final class Rail extends VBox {
         return menu;
     }
 
-    /** Read as the menu opens: there for a network with a step to run, disabled and saying so while a run is under way. */
+    /** Read as the menu opens, as the core offers it: there for a network with a step, disabled and saying so during a run. */
     private java.util.Optional<javafx.scene.control.MenuItem> olderChatsItem(Network n) {
-        OlderChatsLauncher launcher = olderChats;
-        if (launcher == null) return java.util.Optional.empty();
-        if (!launcher.hasStep(List.of(n))) return java.util.Optional.empty();
-        if (launcher.running()) {
-            javafx.scene.control.MenuItem loading = ChatMenus.item(I18n.t("olderChats.menu.loading"), () -> { });
-            loading.setDisable(true);
-            return java.util.Optional.of(loading);
-        }
-        return java.util.Optional.of(ChatMenus.item(I18n.t("olderChats.menu"), () -> launcher.open(List.of(n))));
+        app.unichat.api.MenuItem offered = olderChats.offer(n);
+        if (offered == null) return java.util.Optional.empty();
+        javafx.scene.control.MenuItem item = ChatMenus.item(offered.label(), () -> olderChats.open(n));
+        item.setDisable(!offered.enabled());
+        return java.util.Optional.of(item);
     }
 
     private static void setActive(Button b, boolean on) {

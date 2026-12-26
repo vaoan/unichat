@@ -1,8 +1,15 @@
 package app.unichat.ui.chats;
 
+import app.unichat.api.WindowRoles;
+import app.unichat.api.WindowState;
+import app.unichat.api.WindowState.Sheet;
+import app.unichat.model.Account;
+import app.unichat.model.AccountStatus;
 import app.unichat.model.Network;
-import app.unichat.service.OlderChats;
 import app.unichat.service.OlderChats.Plan;
+import app.unichat.service.OlderService;
+import app.unichat.service.WindowSide;
+import app.unichat.ui.KeptPlace;
 import app.unichat.support.I18n;
 import app.unichat.ui.FxWait;
 import javafx.application.Platform;
@@ -27,9 +34,7 @@ import org.junit.jupiter.api.condition.EnabledIfSystemProperty;
 import java.time.Duration;
 import java.util.ArrayList;
 import java.util.List;
-import java.util.Map;
-import java.util.concurrent.CompletableFuture;
-import java.util.concurrent.CopyOnWriteArrayList;
+import java.util.UUID;
 import java.util.concurrent.CountDownLatch;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
@@ -40,8 +45,9 @@ import static org.junit.jupiter.api.Assertions.assertSame;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 /**
- * The warning before every "Load older chats": what each network will do and its risks, Cancel focused and doing
- * nothing, and Instagram left out unless its box is ticked on that click.
+ * The warning before every "Load older chats", as the core words it and runs it ({@code loadOlder}): what each network
+ * will do and its risks, Cancel focused and doing nothing, and Instagram left out unless its box is ticked on that click.
+ * The sheet is the window's place's: Cancel tells the core, and the core closes it as Load runs.
  */
 @EnabledIfSystemProperty(named = "unichat.uiTests", matches = "true")
 class OlderChatsSheetUiTest {
@@ -51,15 +57,11 @@ class OlderChatsSheetUiTest {
     private static final Plan DISCORD = new Plan(Network.DISCORD, 50, true, true, false, null);
     private static final Plan INSTAGRAM = new Plan(Network.INSTAGRAM, -1, true, false, true, null);
 
-    /** What the sheet's Load hands on: each call's list, as {@link OlderChats#load} gets it. */
-    private final List<List<Network>> loads = new CopyOnWriteArrayList<>();
-    /** The service's own load, recording what reaches it: the real path from the sheet's button. */
-    private final OlderChats svc = new OlderChats() {
-        @Override public CompletableFuture<Map<Network, Answer>> load(List<Network> networks) {
-            loads.add(List.copyOf(networks));
-            return CompletableFuture.completedFuture(Map.of());
-        }
-    };
+    /** The core's service, whose plans the test says and whose loads it keeps. */
+    private final OlderService svc = new OlderService();
+    /** The test window's roles in the core, under an id no other test has. */
+    private final WindowRoles roles = WindowSide.roles(svc, "test-" + UUID.randomUUID());
+    private final KeptPlace place = new KeptPlace(roles.place());
     private final List<Stage> stages = new ArrayList<>();
     @SuppressWarnings("NullAway.Init") // each test opens it first
     private StackPane overlay;
@@ -78,19 +80,30 @@ class OlderChatsSheetUiTest {
 
     @AfterEach
     void close() throws InterruptedException {
+        roles.place().onPlace(null);
         FxWait.onFx(() -> {
             stages.forEach(Stage::close);
             stages.clear();
         });
+        svc.stop();
     }
+
+    private List<List<Network>> loads() { return svc.loads(); }
 
     private Node open(List<Plan> plans) throws InterruptedException {
         return open(plans, 13, false);
     }
 
-    /** The sheet in the test's window (one per test, as the app opens it again in its one window), at {@code px}. */
+    /**
+     * The sheet in the test's window (one per test, as the app opens it again in its one window), at {@code px}: the
+     * core's place shows it for every network with an account, and the window draws it, closing it when the place does
+     * (as {@code PlaceSheet} does).
+     */
     private Node open(List<Plan> plans, double px, boolean contrast) throws InterruptedException {
         boolean first = stages.isEmpty();
+        svc.setAccounts(plans.stream().map(p -> new Account(p.network().protocolId(), p.network(), p.network().displayName(),
+                AccountStatus.CONNECTED, null)).toArray(Account[]::new));
+        svc.plans(plans.toArray(Plan[]::new));
         FxWait.onFx(() -> {
             if (first) {
                 overlay = new StackPane();
@@ -106,16 +119,32 @@ class OlderChatsSheetUiTest {
             if (contrast) overlay.getStyleClass().add("contrast");
             overlay.setStyle("-fx-font-size: " + px + "px;");
         });
-        if (first) FxWait.until("the window has its focus", () -> overlay.getScene().getWindow().isFocused());
+        if (first) {
+            FxWait.until("the window has its focus", () -> overlay.getScene().getWindow().isFocused());
+            roles.place().onPlace(p -> Platform.runLater(() -> follow(p.sheet())));
+        }
         // As in the app, the sheet opens in a window that's done with what came before: its first focus, or the focus
         // finding a new owner after the last sheet's Cancel went (which, pending, took it from this sheet's Cancel).
         FxWait.settled();
-        FxWait.onFx(() -> {
-            new OlderChatsSheet(n -> overlay.getChildren().setAll(n), () -> overlay.getChildren().clear()).open(plans, run -> { var _ = svc.load(run); });
-        });
+        place.move(s -> s.showSheet(new Sheet(Sheet.Kind.OLDER_CHATS, null, "")));
         FxWait.until("the sheet shows", () -> sheet() != null);
         FxWait.settled();
         return app.unichat.Present.of(FxWait.fx(this::sheet));
+    }
+
+    /** The window follows its place's sheet, heard in order: older chats' drawn, any other closing it. */
+    private void follow(Sheet s) {
+        if (s.kind() != Sheet.Kind.OLDER_CHATS) overlay.getChildren().clear();
+        else if (sheet() == null) new OlderChatsSheet(n -> overlay.getChildren().setAll(n), () -> {
+            overlay.getChildren().clear();
+            place.move(WindowState::closeSheet);
+        }, roles.older(), place).open();
+    }
+
+    /** Load pressed: the core runs what runs and closes the sheet, which the window then closes. */
+    private void pressLoad() throws InterruptedException {
+        FxWait.onFx(() -> load().fire());
+        FxWait.until("the core closes the sheet", () -> sheet() == null);
     }
 
     private @Nullable Node sheet() {
@@ -164,13 +193,15 @@ class OlderChatsSheetUiTest {
         FxWait.until("Cancel has the focus", () -> focused() == cancel());
         FxWait.onFx(() -> cancel().fire());
         assertTrue(gone(), "a click on Cancel closes it");
-        assertTrue(loads.isEmpty(), "and nothing runs");
+        FxWait.settled();
+        assertEquals(Sheet.NONE, roles.place().place().sheet(), "told to the core");
+        assertTrue(loads().isEmpty(), "and nothing runs");
 
         open(List.of(TELEGRAM, WHATSAPP));
         FxWait.until("Cancel has the focus", () -> focused() == cancel());
         key(KeyCode.ENTER);
         assertTrue(gone(), "Enter on Cancel closes it");
-        assertTrue(loads.isEmpty(), "and nothing runs");
+        assertTrue(loads().isEmpty(), "and nothing runs");
     }
 
     @Test
@@ -179,7 +210,7 @@ class OlderChatsSheetUiTest {
         FxWait.until("Cancel has the focus", () -> focused() == cancel());
         key(KeyCode.ESCAPE);
         assertTrue(gone());
-        assertTrue(loads.isEmpty());
+        assertTrue(loads().isEmpty());
     }
 
     @Test
@@ -200,9 +231,8 @@ class OlderChatsSheetUiTest {
             List<String> shown = FxWait.fx(() -> texts(row));
             for (String line : shown) assertTrue(said(row).contains(line), "what the row shows, it says: " + line);
         }
-        FxWait.onFx(() -> load().fire());
-        assertEquals(List.of(List.of(Network.TELEGRAM, Network.WHATSAPP, Network.LINKEDIN)), loads, "in the order shown");
-        assertTrue(gone());
+        pressLoad();
+        assertEquals(List.of(List.of(Network.TELEGRAM, Network.WHATSAPP, Network.LINKEDIN)), loads(), "in the order shown");
     }
 
     @Test
@@ -216,8 +246,8 @@ class OlderChatsSheetUiTest {
         open(List.of(TELEGRAM, paused));
         String discord = said(rows().get(1));
         assertTrue(discord.contains(I18n.n("olderChats.wait", 7)), discord);
-        FxWait.onFx(() -> load().fire());
-        assertEquals(List.of(List.of(Network.TELEGRAM)), loads, "Discord in its pause doesn't run");
+        pressLoad();
+        assertEquals(List.of(List.of(Network.TELEGRAM)), loads(), "Discord in its pause doesn't run");
     }
 
     @Test
@@ -231,15 +261,15 @@ class OlderChatsSheetUiTest {
         assertEquals(I18n.t("olderChats.sheet.instagramRisk"), FxWait.fx(risk::getText));
         assertTrue(FxWait.fx(() -> risk.isVisible() && risk.getParent() != null && risk.getScene() != null), "visible text, not a tooltip");
         assertNull(FxWait.fx(risk::getTooltip));
-        FxWait.onFx(() -> load().fire());
-        assertEquals(List.of(List.of(Network.TELEGRAM)), loads, "left out unless ticked");
+        pressLoad();
+        assertEquals(List.of(List.of(Network.TELEGRAM)), loads(), "left out unless ticked");
 
         Node again = open(List.of(TELEGRAM, INSTAGRAM));
         CheckBox tick = FxWait.fx(() -> (CheckBox) again.lookup(".check-box"));
         assertFalse(FxWait.fx(tick::isSelected), "off again on the next click");
         FxWait.onFx(() -> tick.setSelected(true));
-        FxWait.onFx(() -> load().fire());
-        assertEquals(List.of(Network.TELEGRAM, Network.INSTAGRAM), loads.get(1), "ticked: it runs");
+        pressLoad();
+        assertEquals(List.of(Network.TELEGRAM, Network.INSTAGRAM), loads().get(1), "ticked: it runs");
     }
 
     @Test

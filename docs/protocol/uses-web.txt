@@ -18,6 +18,8 @@ chatList.onChanged
 chatList.open
 chatList.openChat
 chatList.view
+loadOlder.load
+loadOlder.view
 look.look
 look.onChanged
 newChat.choose

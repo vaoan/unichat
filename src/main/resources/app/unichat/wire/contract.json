@@ -2020,6 +2020,53 @@
         }
       } ]
     },
+    "loadOlder" : {
+      "load" : [ {
+        "params" : [ {
+          "type" : "array",
+          "items" : {
+            "$ref" : "#/$defs/Network"
+          },
+          "x-name" : "ticked"
+        } ],
+        "types" : [ "java.util.List" ],
+        "result" : {
+          "type" : "null",
+          "x-job" : true
+        }
+      } ],
+      "offer" : [ {
+        "params" : [ {
+          "anyOf" : [ {
+            "$ref" : "#/$defs/Network"
+          }, {
+            "type" : "null"
+          } ],
+          "x-name" : "network"
+        } ],
+        "types" : [ "app.unichat.model.Network" ],
+        "result" : {
+          "anyOf" : [ {
+            "$ref" : "#/$defs/MenuItem"
+          }, {
+            "type" : "null"
+          } ]
+        }
+      } ],
+      "view" : [ {
+        "params" : [ {
+          "type" : "array",
+          "items" : {
+            "$ref" : "#/$defs/Network"
+          },
+          "x-name" : "ticked"
+        } ],
+        "types" : [ "java.util.List" ],
+        "result" : {
+          "$ref" : "#/$defs/LoadOlderChats.OlderChatsView"
+        }
+      } ]
+    },
     "localBridges" : {
       "available" : [ {
         "params" : [ ],
@@ -5124,6 +5171,7 @@
   "constants" : {
     "chatList_FOLDER_PREFIX" : "folder:",
     "chatList_HEADER" : "header",
+    "loadOlder_OFFER" : "older",
     "newChat_TYPED" : "typed:",
     "preferences_GLOBAL_SHORTCUT" : "app.globalShortcut",
     "preferences_NOTIFY_ARCHIVED" : "notify.archived",
@@ -6581,6 +6629,70 @@
         }
       },
       "required" : [ "url", "site", "title", "description", "width", "height", "gif" ]
+    },
+    "LoadOlderChats.OlderChatsPlan" : {
+      "x-java" : "app.unichat.api.LoadOlderChats$OlderChatsPlan",
+      "type" : "object",
+      "additionalProperties" : false,
+      "properties" : {
+        "@type" : {
+          "const" : "app.unichat.api.LoadOlderChats$OlderChatsPlan"
+        },
+        "network" : {
+          "$ref" : "#/$defs/Network"
+        },
+        "name" : {
+          "type" : "string"
+        },
+        "lines" : {
+          "type" : "array",
+          "items" : {
+            "type" : "string"
+          }
+        },
+        "tick" : {
+          "type" : [ "string", "null" ]
+        },
+        "risk" : {
+          "type" : [ "string", "null" ]
+        },
+        "a11y" : {
+          "type" : "string"
+        }
+      },
+      "required" : [ "network", "name", "lines", "a11y" ]
+    },
+    "LoadOlderChats.OlderChatsView" : {
+      "x-java" : "app.unichat.api.LoadOlderChats$OlderChatsView",
+      "type" : "object",
+      "additionalProperties" : false,
+      "properties" : {
+        "@type" : {
+          "const" : "app.unichat.api.LoadOlderChats$OlderChatsView"
+        },
+        "title" : {
+          "type" : "string"
+        },
+        "plans" : {
+          "type" : "array",
+          "items" : {
+            "$ref" : "#/$defs/LoadOlderChats.OlderChatsPlan"
+          }
+        },
+        "traffic" : {
+          "type" : "string"
+        },
+        "load" : {
+          "type" : "string"
+        },
+        "cancel" : {
+          "type" : "string"
+        },
+        "loadable" : {
+          "type" : "boolean"
+        }
+      },
+      "required" : [ "title", "plans", "traffic", "load", "cancel", "loadable" ]
     },
     "MediaLibrary.Item" : {
       "x-java" : "app.unichat.model.MediaLibrary$Item",
@@ -8629,6 +8741,24 @@
       "height" : 0,
       "video" : null,
       "gif" : false
+    },
+    "LoadOlderChats.OlderChatsPlan" : {
+      "@type" : "app.unichat.api.LoadOlderChats$OlderChatsPlan",
+      "network" : "WHATSAPP",
+      "name" : "text",
+      "lines" : [ ],
+      "tick" : null,
+      "risk" : null,
+      "a11y" : "text"
+    },
+    "LoadOlderChats.OlderChatsView" : {
+      "@type" : "app.unichat.api.LoadOlderChats$OlderChatsView",
+      "title" : "text",
+      "plans" : [ ],
+      "traffic" : "text",
+      "load" : "text",
+      "cancel" : "text",
+      "loadable" : false
     },
     "MediaLibrary.Item" : {
       "@type" : "app.unichat.model.MediaLibrary$Item",

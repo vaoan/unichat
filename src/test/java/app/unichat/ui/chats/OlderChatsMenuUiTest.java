@@ -327,11 +327,12 @@ class OlderChatsMenuUiTest {
         return l != null && l.stage() == OlderChats.Stage.DONE;
     }
 
-    /** Load in the sheet that opened. */
+    /** Load in the sheet that opened: the core runs it, then closes the sheet (the run asked once it's gone). */
     private static void pressLoad(MainView view) throws InterruptedException {
         FxWait.until("the sheet shows", () -> view.lookup(".older-chats-sheet") != null);
         FxWait.settled();
         FxWait.onFx(() -> ((Button) Present.of(view.lookup(".older-chats-sheet")).lookup(".primary-button")).fire());
+        FxWait.until("the core closes the sheet", () -> view.lookup(".older-chats-sheet") == null);
         FxWait.settled();
     }
 

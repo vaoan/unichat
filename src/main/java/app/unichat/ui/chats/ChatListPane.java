@@ -3,7 +3,6 @@ package app.unichat.ui.chats;
 import app.unichat.api.ChatList;
 import app.unichat.api.WindowState.Place;
 import app.unichat.api.WindowState.View;
-import app.unichat.model.Account;
 import app.unichat.model.Network;
 import app.unichat.service.ChatFilter;
 import app.unichat.service.ChatService;
@@ -358,12 +357,6 @@ public final class ChatListPane extends VBox {
             b.setAccessibleText(c.a11y());
             accountRow.getChildren().add(b);
         }
-    }
-
-    /** The networks "Load older chats" (⌘K) asks: the rail's, else every bridged one with an account. */
-    public List<Network> olderChatsNetworks() {
-        Network n = place.get().network();
-        return n != null ? List.of(n) : svc.accounts().stream().map(Account::network).filter(Network::isBridged).distinct().toList();
     }
 
     private void selectInList() {

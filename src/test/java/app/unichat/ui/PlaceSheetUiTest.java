@@ -3,7 +3,7 @@ package app.unichat.ui;
 import app.unichat.api.WindowRoles;
 import app.unichat.api.WindowState.Sheet;
 import app.unichat.model.Network;
-import app.unichat.service.MockChatService;
+import app.unichat.service.DemoOlderChats;
 import app.unichat.service.WindowSide;
 import app.unichat.ui.settings.SettingsWindow;
 import javafx.scene.Node;
@@ -18,13 +18,14 @@ import org.junit.jupiter.api.condition.EnabledIfSystemProperty;
 import java.util.UUID;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertNull;
 
 /** The Java window draws the sheet the core puts in its place, and tells the core when the person closes it. */
 @EnabledIfSystemProperty(named = "unichat.uiTests", matches = "true")
 class PlaceSheetUiTest {
     private static final Sheet NEW_CHAT = new Sheet(Sheet.Kind.NEW_CHAT, Network.WHATSAPP, "");
 
-    private final MockChatService svc = new MockChatService();
+    private final DemoOlderChats svc = new DemoOlderChats(); // the demo with older chats to load, for their sheet
     private final WindowRoles roles = WindowSide.roles(svc, "test-" + UUID.randomUUID());
     @SuppressWarnings("NullAway.Init") // set by the @BeforeEach every test runs after
     private Stage stage;
@@ -92,6 +93,26 @@ class PlaceSheetUiTest {
         FxWait.until("the new chat sheet gone", () -> newChat() == null);
         FxWait.settled();
         assertEquals(older, roles.place().place().sheet(), "the overlay the core replaced isn't told as the person's closing");
+    }
+
+    private @Nullable Node olderChats() {
+        return stage.getScene().getRoot().lookup(".older-chats-sheet");
+    }
+
+    @Test
+    void aCardOverTheOlderChatsSheetClosesItInTheCore() throws Exception {
+        roles.place().showSheet(new Sheet(Sheet.Kind.OLDER_CHATS, null, ""));
+        FxWait.until("the older chats sheet", () -> olderChats() != null);
+        FxWait.onFx(view::showCommandBar);
+        FxWait.settled();
+        assertEquals(Sheet.NONE, roles.place().place().sheet(), "the command bar took its place: else the core keeps a sheet not shown");
+    }
+
+    @Test
+    void anOlderChatsSheetWithNothingToAskClosesInTheCore() throws Exception {
+        roles.place().showSheet(new Sheet(Sheet.Kind.OLDER_CHATS, Network.SIGNAL, "")); // the demo's Signal has no step
+        FxWait.until("the core hears it closed", () -> Sheet.NONE.equals(roles.place().place().sheet()));
+        assertNull(olderChats(), "nothing drawn");
     }
 
     @Test

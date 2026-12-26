@@ -303,15 +303,20 @@ public final class WindowViews {
         return s == null ? null : s.cloud();
     }
 
-    /** {@code window}'s roles: its place, its bars, its chat list, its settings, its look, its sign-in and its new chat. */
+    /** {@code window}'s roles: its place, its bars, its chat list, its settings, its look, its sign-in, its new chat and its older chats. */
     public WindowRoles roles(String window) {
         return new WindowRoles(states.of(window), bars(window), list(window), settings(window), look(window),
-                signIns(window), newChat(window));
+                signIns(window), newChat(window), older(window));
     }
 
     /** {@code window}'s new chat: one per window while it's there, started afresh each time its sheet opens. */
     public app.unichat.api.NewChat newChat(String window) {
         return newChats.computeIfAbsent(window, w -> new NewChats(this, w));
+    }
+
+    /** {@code window}'s "Load older chats": the sheet its place shows, and Load. */
+    public app.unichat.api.LoadOlderChats older(String window) {
+        return new OlderChatsAsks(this, window);
     }
 
     /** {@code window}'s chat list. */

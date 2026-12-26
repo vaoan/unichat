@@ -44,7 +44,6 @@ chat.mediaHidden
 chat.message
 chat.messages
 chat.myUserId
-chat.olderChats
 chat.removeListener
 chat.sendFile
 chat.sendGif
@@ -76,6 +75,9 @@ gifs.download
 gifs.search
 gifs.trending
 linkVideos.of
+loadOlder.load
+loadOlder.offer
+loadOlder.view
 look.onChanged
 newChat.choose
 newChat.onChanged
@@ -177,4 +179,5 @@ window.search
 window.setDraft
 window.show
 window.showNetwork
+window.showSheet
 window.shown

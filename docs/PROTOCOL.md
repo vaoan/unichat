@@ -128,6 +128,15 @@ match show at once; the bridge is asked after 300 ms with no more typing, and an
 and `newChat_pick(rowId)`: the core looks up what was typed, opens the chat (the room a bridge makes is waited for up
 to 30 s, then only said in a toast) and closes the sheet; one closed meanwhile never opens it. `newChat_onChanged` says
 when to ask again.
+"Load older chats" is the core's (`loadOlder` role, per window), for the sheet `OLDER_CHATS` the window's place shows
+(its network, or every bridged network with an account for none): `loadOlder_view(ticked)` gives the sheet's title,
+each network's plan in the order they'd run (its name, the lines that say what its step does, the box to tick for a
+risky one with its warning, and what a screen reader says), the traffic line, the Load and Cancel labels, and whether
+Load would run anything with `ticked` the networks ticked; a window asks it again on each tick. `loadOlder_load(ticked)`
+runs the plans that run (none in its pause, no risky one unticked) and closes the sheet; it ends when the run does, and
+with no such sheet shown it does nothing. The run's progress and answers are the bars' task line `olderChats`.
+`loadOlder_offer(network)` is the menu item that opens the sheet (`loadOlder_OFFER`): none without a step, disabled
+while a run is under way.
 Settings are the core's pages (`settings` role, per window): `settings_nav` lists them, `settings_page` is the one the
 window's place shows (`window` sheet `SETTINGS`), as groups of typed items. A window draws each item by its kind and
 sends only what the item offers: `settings_set(item, value)` for what is typed or chosen, `settings_press(item, option)`

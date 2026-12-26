@@ -1,9 +1,10 @@
 package app.unichat.ui.chats;
 
+import app.unichat.api.LoadOlderChats;
+import app.unichat.api.LoadOlderChats.OlderChatsPlan;
+import app.unichat.api.LoadOlderChats.OlderChatsView;
 import app.unichat.model.Network;
-import app.unichat.service.OlderChats;
-import app.unichat.service.OlderChats.Plan;
-import app.unichat.support.I18n;
+import app.unichat.ui.KeptPlace;
 import app.unichat.ui.NetworkIcons;
 import app.unichat.ui.Sheets;
 import javafx.geometry.Pos;
@@ -24,48 +25,53 @@ import java.util.List;
 import java.util.function.Consumer;
 
 /**
- * The warning before every "Load older chats", in the window's overlay: per network, how many chats it asks for,
- * whether its bridge restarts (Discord's reconnects to every server), and the risks. Cancel is first and focused, so
- * neither a stray click nor Enter loads. Instagram runs only when its box is ticked on this click: it's off each time.
+ * The warning before every "Load older chats", in the window's overlay, as the core words it ({@link LoadOlderChats}):
+ * per network, what its step asks for, whether its bridge restarts, and the risks. Cancel is first and focused, so
+ * neither a stray click nor Enter loads. A risky network (Instagram) runs only when its box is ticked on this click: it's
+ * off each time, and the core says again on each tick whether Load would run anything. Load tells the core, which runs
+ * what runs and closes the sheet.
  */
 public final class OlderChatsSheet {
     private static final double WIDTH = 440;
 
     private final Consumer<Node> show;
     private final Runnable hide;
+    private final LoadOlderChats older;
+    private final KeptPlace place;
 
-    /** {@code show} and {@code hide}: the window's overlay, as {@code DeleteSheet} takes them. */
-    public OlderChatsSheet(Consumer<Node> show, Runnable hide) {
+    /** {@code show} and {@code hide}: the window's overlay, as {@code DeleteSheet} takes them; {@code older}: the core's. */
+    public OlderChatsSheet(Consumer<Node> show, Runnable hide, LoadOlderChats older, KeptPlace place) {
         this.show = show;
         this.hide = hide;
+        this.older = older;
+        this.place = place;
     }
 
-    /**
-     * Shows {@code plans} (in the order they'd run); Load hands {@code load} the networks that will: neither a Discord
-     * still in its pause nor an unticked risky one (Instagram). {@code load} is the service's {@link OlderChats#load}.
-     */
-    public void open(List<Plan> plans, Consumer<List<Network>> load) {
-        if (plans.isEmpty()) return;
+    /** Shows the sheet the window's place has, as the core words it; one with nothing to ask is closed. */
+    public void open() {
+        OlderChatsView v = older.view(List.of());
+        if (v.plans().isEmpty()) {
+            hide.run();
+            return;
+        }
         VBox card = new VBox();
         card.getStyleClass().addAll("card", "folder-dialog", "older-chats-sheet");
-        Label title = wrapping(I18n.t("olderChats.sheet.title"));
+        Label title = wrapping(v.title());
         title.getStyleClass().add("sheet-title");
         List<CheckBox> ticks = new ArrayList<>();
         List<Node> rows = new ArrayList<>();
-        for (Plan p : plans) rows.add(row(p, ticks));
-        Label traffic = wrapping(I18n.t("olderChats.sheet.traffic"));
-        Button go = new Button(I18n.t("olderChats.sheet.load"));
+        for (OlderChatsPlan p : v.plans()) rows.add(row(p, ticks));
+        Label traffic = wrapping(v.traffic());
+        Button go = new Button(v.load());
         go.getStyleClass().add("primary-button");
-        Runnable allowed = () -> go.setDisable(running(plans, ticks).isEmpty());
-        ticks.forEach(t -> t.selectedProperty().addListener((o, was, on) -> allowed.run()));
-        allowed.run();
+        go.setDisable(!v.loadable());
+        ticks.forEach(t -> t.selectedProperty().addListener((o, was, on) -> go.setDisable(!older.view(ticked(ticks)).loadable())));
         go.setOnAction(e -> {
-            List<Network> run = running(plans, ticks);
-            if (run.isEmpty()) return;
-            hide.run();
-            load.accept(run);
+            List<Network> ticked = ticked(ticks);
+            go.setDisable(true); // once: the core closes the sheet as it runs
+            place.call(() -> { var _ = older.load(ticked); });
         });
-        Button cancel = new Button(I18n.t("folders.dialog.cancel"));
+        Button cancel = new Button(v.cancel());
         cancel.getStyleClass().add("secondary-button");
         cancel.setCancelButton(true);
         cancel.setAccessibleHelp(title.getText() + " " + traffic.getText()); // the focus starts here: a screen reader says what's asked
@@ -86,24 +92,18 @@ public final class OlderChatsSheet {
         Sheets.focusOnShow(cancel);
     }
 
-    /** The networks Load would run: in order, without one in its pause or a risky one left unticked. */
-    private static List<Network> running(List<Plan> plans, List<CheckBox> ticks) {
-        List<Network> out = new ArrayList<>();
-        for (Plan p : plans) {
-            if (p.waitFirst() != null) continue;
-            if (p.risky() && ticks.stream().noneMatch(t -> t.getUserData() == p.network() && t.isSelected())) continue;
-            out.add(p.network());
-        }
-        return out;
+    /** The risky networks ticked now. */
+    private static List<Network> ticked(List<CheckBox> ticks) {
+        return ticks.stream().filter(CheckBox::isSelected).map(t -> (Network) t.getUserData()).toList();
     }
 
     /** A network's row: its icon and name, what it asks for, and what happens; focusable with all it says. */
-    private static Node row(Plan p, List<CheckBox> ticks) {
+    private static Node row(OlderChatsPlan p, List<CheckBox> ticks) {
         Network n = p.network();
-        Label name = new Label(n.displayName());
+        Label name = new Label(p.name());
         name.getStyleClass().add("older-chats-network");
         VBox texts = new VBox(2, name);
-        for (String line : lines(p)) texts.getChildren().add(wrapping(line));
+        for (String line : p.lines()) texts.getChildren().add(wrapping(line));
         HBox.setHgrow(texts, Priority.ALWAYS);
         texts.setMinWidth(0);
         Node icon = NetworkIcons.tile(n, 28, "older-chats-icon"); // white on the network's colour, as on the rail
@@ -112,31 +112,22 @@ public final class OlderChatsSheet {
         row.getStyleClass().add("older-chats-row");
         row.setFocusTraversable(true);
         row.setAccessibleRole(AccessibleRole.TEXT);
-        row.setAccessibleText(n.displayName() + ". " + String.join(" ", lines(p)));
-        if (!p.risky()) return row;
-        CheckBox tick = new CheckBox(I18n.t("olderChats.sheet.include", n.displayName()));
+        row.setAccessibleText(p.a11y());
+        String tickText = p.tick();
+        if (tickText == null) return row;
+        CheckBox tick = new CheckBox(tickText);
         tick.setUserData(n);
         tick.setWrapText(true);
         tick.setMinHeight(Region.USE_PREF_SIZE);
         ticks.add(tick);
-        Label risk = wrapping(I18n.t("olderChats.sheet.instagramRisk"));
-        risk.getStyleClass().addAll("settings-help", "risk-notice", "older-chats-risk");
-        risk.setMaxWidth(Double.MAX_VALUE);
-        return new VBox(6, row, tick, risk);
-    }
-
-    /** What a network's step does, line by line, as the row shows and says it. */
-    private static List<String> lines(Plan p) {
-        Network n = p.network();
-        List<String> out = new ArrayList<>();
-        out.add(p.chats() < 0 ? I18n.t(n == Network.WHATSAPP ? "olderChats.sheet.everyGroup" : "olderChats.sheet.all")
-                : n == Network.DISCORD ? I18n.t("olderChats.sheet.privateChats", p.chats())
-                : I18n.t("olderChats.sheet.upTo", p.chats()));
-        if (p.restarts()) out.add(I18n.t("olderChats.sheet.restarts", n.displayName()));
-        if (p.reconnectsServers()) out.add(I18n.t("olderChats.sheet.reconnectsServers"));
-        java.time.Duration wait = p.waitFirst();
-        if (wait != null) out.add(I18n.n("olderChats.wait", OlderChats.minutesLeft(wait)));
-        if (n == Network.WHATSAPP) out.add(I18n.t("olderChats.sheet.whatsappPairing"));
+        VBox out = new VBox(6, row, tick);
+        String riskText = p.risk();
+        if (riskText != null) {
+            Label risk = wrapping(riskText);
+            risk.getStyleClass().addAll("settings-help", "risk-notice", "older-chats-risk");
+            risk.setMaxWidth(Double.MAX_VALUE);
+            out.getChildren().add(risk);
+        }
         return out;
     }
 

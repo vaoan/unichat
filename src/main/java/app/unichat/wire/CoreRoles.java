@@ -37,6 +37,8 @@ public final class CoreRoles {
     public static final String CHAT_LIST = "chatList";
     /** Each window's new chat sheet ({@link app.unichat.api.NewChat}): its own, by its id. */
     public static final String NEW_CHAT = "newChat";
+    /** Each window's "Load older chats" ({@link app.unichat.api.LoadOlderChats}): its own, by its id. */
+    public static final String LOAD_OLDER = "loadOlder";
     /** Each window's sign-in ({@link app.unichat.api.SignIns}), its own. */
     public static final String SIGN_INS = "signIns";
     /** Each window's settings ({@link app.unichat.api.SettingsPages}): its own, by its id. */
@@ -88,6 +90,7 @@ public final class CoreRoles {
         roles.put(BARS, perWindow(app.unichat.api.Bars.class, svc, app.unichat.api.WindowRoles::bars));
         roles.put(CHAT_LIST, perWindow(app.unichat.api.ChatList.class, svc, app.unichat.api.WindowRoles::list));
         roles.put(NEW_CHAT, perWindow(app.unichat.api.NewChat.class, svc, app.unichat.api.WindowRoles::newChat));
+        roles.put(LOAD_OLDER, perWindow(app.unichat.api.LoadOlderChats.class, svc, app.unichat.api.WindowRoles::older));
         roles.put(SIGN_INS, perWindow(app.unichat.api.SignIns.class, svc, app.unichat.api.WindowRoles::signIns));
         roles.put(SETTINGS, perWindow(app.unichat.api.SettingsPages.class, svc, app.unichat.api.WindowRoles::settings));
         roles.put(LOOK, perWindow(app.unichat.api.Appearance.class, svc, app.unichat.api.WindowRoles::look));

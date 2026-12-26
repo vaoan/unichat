@@ -83,8 +83,10 @@ public final class MainView extends StackPane {
     private final AudioPlayback audio;
     /** The batch going up, whichever chat is open. */
     private final app.unichat.ui.timeline.ForwardBar forwards;
-    /** "Load older chats" from the rail's network menu and ⌘K; none when the service has no older chats. */
-    private final app.unichat.ui.chats.@Nullable OlderChatsLauncher olderLauncher;
+    /** "Load older chats" from the rail's network menu and ⌘K, as the core offers it. */
+    private final app.unichat.ui.chats.OlderChatsLauncher olderLauncher;
+    /** The card of the sheet the core put in the overlay (new chat's, older chats'), while it's there. */
+    private @Nullable Node placeCard;
     /**
      * The chat this window last asked the core to open, and what to do once it's shown (where a notice's message is,
      * where it was read): drawn again at its newest even if it's the one open, as the core's place may never have shown
@@ -182,12 +184,14 @@ public final class MainView extends StackPane {
         forwards = new app.unichat.ui.timeline.ForwardBar(this.svc, this::openChatId);
         sheets(this.svc);
         offerChatOptions(this.svc);
-        olderLauncher = app.unichat.ui.chats.OlderChatsLauncher.of(this.svc, this::showOverlay, this::hideOverlay);
+        olderLauncher = new app.unichat.ui.chats.OlderChatsLauncher(roles.older(), place);
+        app.unichat.ui.chats.OlderChatsSheet olderSheet = new app.unichat.ui.chats.OlderChatsSheet(card -> {
+            placeCard = card; // the core's sheet
+            showOverlay(card);
+        }, this::hideOverlay, roles.older(), place);
         rail = new Rail(this.svc, listPane, this::showAccounts, this::addAccount, this::gearClicked, olderLauncher);
         newChat = new NewChatPane(roles.newChat(), place, this.svc, this::hideOverlay);
-        sheets = new PlaceSheet(place, this, new PlaceSheet.Overlays(_ -> showNewChatSheet(), n -> {
-            if (olderLauncher != null) olderLauncher.open(n == null ? listPane.olderChatsNetworks() : List.of(n));
-        }, this::hideOverlay));
+        sheets = new PlaceSheet(place, this, new PlaceSheet.Overlays(_ -> showNewChatSheet(), _ -> olderSheet.open(), this::hideOverlay));
         listPane.setOnDrawn(() -> {
             app.unichat.api.WindowState.Place now = listPane.placeProperty().get();
             sheets.follow(now.sheet());
@@ -587,8 +591,10 @@ public final class MainView extends StackPane {
     }
 
     private void showOverlay(Node card) {
-        // Another card over new chat (the command bar, ⌘K) closes its sheet in the core, or the room it awaits opens later.
-        if (card != newChat && overlay.getChildren().contains(newChat)) sheets.overlayClosed();
+        // Another card over a sheet of the core's (the command bar, ⌘K, over new chat or older chats) closes it in the core:
+        // else the room new chat awaits opens later, and older chats' sheet, still the place's, is never drawn again.
+        Node shown = placeCard;
+        if (shown != null && card != shown && overlay.getChildren().contains(shown)) sheets.overlayClosed();
         if (card instanceof javafx.scene.layout.Region r) r.maxHeightProperty().bind(overlay.heightProperty().subtract(130));
         overlay.getChildren().setAll(card);
         setAlignment(card, Pos.TOP_CENTER);
@@ -609,6 +615,7 @@ public final class MainView extends StackPane {
 
     /** The core put new chat's sheet in the place: it's drawn over the window, the keyboard in its search. */
     private void showNewChatSheet() {
+        placeCard = newChat; // the core's sheet
         showOverlay(newChat);
         newChat.open();
         Platform.runLater(newChat::focus);
@@ -633,7 +640,7 @@ public final class MainView extends StackPane {
                 new CommandBar.Command(I18n.t("main.cmd.settings"), Shortcuts.key(","), this::showSettings),
                 new CommandBar.Command(I18n.t("main.cmd.logout"), "", onLogout)
         ));
-        if (olderLauncher != null) commands.addAll(olderLauncher.commands(listPane::olderChatsNetworks));
+        commands.addAll(olderLauncher.commands(() -> listPane.placeProperty().get().network()));
         CommandBar bar = new CommandBar(svc, svc, commands, c -> listPane.openChatRow(c.id()), this::hideOverlay);
         showOverlay(bar);
         Platform.runLater(bar::focus);
