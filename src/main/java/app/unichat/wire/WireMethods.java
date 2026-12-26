@@ -16,10 +16,27 @@ import java.nio.charset.StandardCharsets;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.List;
+import java.util.Map;
+import java.util.concurrent.ConcurrentHashMap;
+import java.util.concurrent.atomic.LongAdder;
 
 /** What both sides of the wire agree on about a role's methods: which one a call names, and how its values are written. */
 final class WireMethods {
     private WireMethods() {}
+
+    /** A method asked for by name: its role, its name and how many values it takes. */
+    private record Named(Class<?> role, String name, int count) {}
+
+    /**
+     * The forms each method asked for has, worked out once: reading a role's methods by reflection on every call and
+     * every event copied every method of the role each time. Only names that exist are kept, so what a caller makes up
+     * keeps nothing.
+     */
+    private static final Map<Named, List<Method>> FORMS = new ConcurrentHashMap<>();
+    /** How many times a role's methods were read by reflection: a test's seam. */
+    private static final LongAdder SCANS = new LongAdder();
+
+    static long scans() { return SCANS.sum(); }
 
     /**
      * The method {@code name} of {@code role} taking {@code count} values; among several, the one whose parameter types
@@ -27,22 +44,33 @@ final class WireMethods {
      * has one form for that count.
      */
     static Method find(Class<?> role, String name, int count, JsonNode types) {
-        List<Method> found = new ArrayList<>();
-        for (Method m : role.getMethods()) {
-            if (m.getName().equals(name) && m.getParameterCount() == count && !java.lang.reflect.Modifier.isStatic(m.getModifiers())) found.add(m);
+        Named key = new Named(role, name, count);
+        List<Method> found = FORMS.get(key);
+        if (found == null) {
+            found = forms(role, name, count);
+            if (!found.isEmpty()) FORMS.putIfAbsent(key, found);
         }
-        // The same method inherited through several interfaces (ChatService's roles) is one.
-        java.util.Map<List<Class<?>>, Method> bySignature = new java.util.LinkedHashMap<>();
-        for (Method m : found) bySignature.merge(List.of(m.getParameterTypes()), m, (a, b) -> a.getDeclaringClass().isAssignableFrom(b.getDeclaringClass()) ? b : a);
-        found = new ArrayList<>(bySignature.values());
         if (found.size() > 1 && types.isArray()) {
-            found.removeIf(m -> !Arrays.equals(Arrays.stream(m.getParameterTypes()).map(Class::getName).toArray(), names(types)));
+            Object[] named = names(types);
+            found = found.stream().filter(m -> Arrays.equals(Arrays.stream(m.getParameterTypes()).map(Class::getName).toArray(), named)).toList();
         }
         if (found.size() != 1) {
             throw new IllegalArgumentException(found.isEmpty() ? "No method " + name + " with " + count + " values in " + role.getSimpleName()
                     : "Several methods " + name + " with " + count + " values in " + role.getSimpleName() + ": name their types");
         }
         return found.getFirst();
+    }
+
+    /** Every form of {@code name} with {@code count} values in {@code role}: the same one inherited through several interfaces is one. */
+    private static List<Method> forms(Class<?> role, String name, int count) {
+        SCANS.increment();
+        List<Method> found = new ArrayList<>();
+        for (Method m : role.getMethods()) {
+            if (m.getName().equals(name) && m.getParameterCount() == count && !java.lang.reflect.Modifier.isStatic(m.getModifiers())) found.add(m);
+        }
+        Map<List<Class<?>>, Method> bySignature = new java.util.LinkedHashMap<>();
+        for (Method m : found) bySignature.merge(List.of(m.getParameterTypes()), m, (a, b) -> a.getDeclaringClass().isAssignableFrom(b.getDeclaringClass()) ? b : a);
+        return List.copyOf(bySignature.values());
     }
 
     private static Object[] names(JsonNode types) {
