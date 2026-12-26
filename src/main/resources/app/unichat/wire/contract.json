@@ -1,6 +1,6 @@
 {
   "$schema" : "https://json-schema.org/draft/2020-12/schema",
-  "version" : "8.1",
+  "version" : "8.2",
   "roles" : {
     "ai" : {
       "enabled" : [ {
@@ -3780,6 +3780,20 @@
           "x-job" : true
         }
       } ],
+      "header" : [ {
+        "params" : [ {
+          "type" : "string",
+          "x-name" : "chatId"
+        } ],
+        "types" : [ "java.lang.String" ],
+        "result" : {
+          "anyOf" : [ {
+            "$ref" : "#/$defs/Timeline.Header"
+          }, {
+            "type" : "null"
+          } ]
+        }
+      } ],
       "hover" : [ {
         "params" : [ {
           "type" : "string",
@@ -3889,6 +3903,22 @@
           }, {
             "type" : "null"
           } ]
+        }
+      } ],
+      "reactions" : [ {
+        "params" : [ {
+          "type" : "string",
+          "x-name" : "chatId"
+        }, {
+          "type" : "string",
+          "x-name" : "messageId"
+        } ],
+        "types" : [ "java.lang.String", "java.lang.String" ],
+        "result" : {
+          "type" : "array",
+          "items" : {
+            "$ref" : "#/$defs/Timeline.Pill"
+          }
         }
       } ],
       "rows" : [ {
@@ -8654,6 +8684,35 @@
       },
       "required" : [ "day", "label" ]
     },
+    "Timeline.Header" : {
+      "x-java" : "app.unichat.api.Timeline$Header",
+      "type" : "object",
+      "additionalProperties" : false,
+      "properties" : {
+        "@type" : {
+          "const" : "app.unichat.api.Timeline$Header"
+        },
+        "title" : {
+          "type" : "string"
+        },
+        "subtitle" : {
+          "type" : "string"
+        },
+        "shared" : {
+          "type" : "string"
+        },
+        "serverId" : {
+          "type" : [ "string", "null" ]
+        },
+        "serverLink" : {
+          "type" : "string"
+        },
+        "serverA11y" : {
+          "type" : "string"
+        }
+      },
+      "required" : [ "title", "subtitle", "shared", "serverLink", "serverA11y" ]
+    },
     "Timeline.Hover" : {
       "x-java" : "app.unichat.api.Timeline$Hover",
       "type" : "object",
@@ -8791,6 +8850,32 @@
         }
       },
       "required" : [ "shown", "loading", "label" ]
+    },
+    "Timeline.Pill" : {
+      "x-java" : "app.unichat.api.Timeline$Pill",
+      "type" : "object",
+      "additionalProperties" : false,
+      "properties" : {
+        "@type" : {
+          "const" : "app.unichat.api.Timeline$Pill"
+        },
+        "reaction" : {
+          "type" : "string"
+        },
+        "count" : {
+          "type" : "integer"
+        },
+        "mine" : {
+          "type" : "boolean"
+        },
+        "who" : {
+          "type" : "string"
+        },
+        "a11y" : {
+          "type" : "string"
+        }
+      },
+      "required" : [ "reaction", "count", "mine", "who", "a11y" ]
     },
     "Timeline.PinsView" : {
       "x-java" : "app.unichat.api.Timeline$PinsView",
@@ -10182,6 +10267,15 @@
       "day" : "2026-12-21T12:00:00Z",
       "label" : "text"
     },
+    "Timeline.Header" : {
+      "@type" : "app.unichat.api.Timeline$Header",
+      "title" : "text",
+      "subtitle" : "text",
+      "shared" : "text",
+      "serverId" : null,
+      "serverLink" : "text",
+      "serverA11y" : "text"
+    },
     "Timeline.Hover" : {
       "@type" : "app.unichat.api.Timeline$Hover",
       "react" : false,
@@ -10272,6 +10366,14 @@
       "shown" : false,
       "loading" : false,
       "label" : "text"
+    },
+    "Timeline.Pill" : {
+      "@type" : "app.unichat.api.Timeline$Pill",
+      "reaction" : "text",
+      "count" : 0,
+      "mine" : false,
+      "who" : "text",
+      "a11y" : "text"
     },
     "Timeline.PinsView" : {
       "@type" : "app.unichat.api.Timeline$PinsView",

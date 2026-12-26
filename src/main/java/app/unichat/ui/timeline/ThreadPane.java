@@ -186,15 +186,7 @@ public final class ThreadPane extends BorderPane {
         content.setCenter(timelineArea);
         content.setBottom(bottom);
 
-        // Nothing selected
-        Node logo = Icons.logo(88);
-        Label hint = new Label(I18n.t("thread.emptyHint"));
-        hint.getStyleClass().add("empty-title");
-        Label keys = new Label(I18n.t("thread.emptyKeys", Shortcuts.key("K"), Shortcuts.key("E"), Shortcuts.key(",")));
-        keys.getStyleClass().add("empty-hint");
-        emptyState = new VBox(14, logo, hint, keys);
-        emptyState.setAlignment(Pos.CENTER);
-        emptyState.getStyleClass().add("thread-empty");
+        emptyState = emptyState();
         setCenter(emptyState);
 
         // Bubble widths come from the list's width when a cell is built: rebuilt (after the layout that changed it) only
@@ -208,6 +200,19 @@ public final class ThreadPane extends BorderPane {
             built[0] = now;
             rewrap.request();
         });
+    }
+
+    /** What shows with no chat selected: the logo, a hint and the keys to start with. */
+    private static VBox emptyState() {
+        Node logo = Icons.logo(88);
+        Label hint = new Label(I18n.t("thread.emptyHint"));
+        hint.getStyleClass().add("empty-title");
+        Label keys = new Label(I18n.t("thread.emptyKeys", Shortcuts.key("K"), Shortcuts.key("E"), Shortcuts.key(",")));
+        keys.getStyleClass().add("empty-hint");
+        VBox empty = new VBox(14, logo, hint, keys);
+        empty.setAlignment(Pos.CENTER);
+        empty.getStyleClass().add("thread-empty");
+        return empty;
     }
 
     private final HBox header;

@@ -18,7 +18,7 @@ import java.util.concurrent.atomic.AtomicInteger;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 
-/** The open chat's header names the server a channel is in, as the core says, without asking for every chat. */
+/** The open chat's header names the server a channel is in, as the core's timeline says, without asking for every chat. */
 @EnabledIfSystemProperty(named = "unichat.uiTests", matches = "true")
 class ThreadTitleUiTest {
     @BeforeAll
@@ -67,7 +67,7 @@ class ThreadTitleUiTest {
     void theServerIsTheCoresAnswerNotAWalkOverEveryChat() throws InterruptedException {
         OneServer svc = new OneServer();
         String link = FxWait.fx(() -> {
-            ThreadTitle title = new ThreadTitle(svc);
+            ThreadTitle title = new ThreadTitle(svc, app.unichat.service.WindowViews.ofItsOwn(svc).timeline("title"));
             HBox row = title.row(new HBox(), () -> { }, id -> { });
             int before = svc.everyChat.get();
             title.show(svc.channel);

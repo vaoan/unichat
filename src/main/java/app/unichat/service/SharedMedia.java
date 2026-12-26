@@ -6,7 +6,6 @@ import app.unichat.api.Timeline.Shelf;
 import app.unichat.api.Timeline.ShelfKind;
 import app.unichat.model.FileNames;
 import app.unichat.model.Message;
-import app.unichat.model.MessageType;
 import app.unichat.support.Formats;
 import app.unichat.support.I18n;
 import app.unichat.support.Urls;
