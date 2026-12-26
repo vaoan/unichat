@@ -1,5 +1,6 @@
 package app.unichat.ui.chats;
 
+import app.unichat.ui.LetGo;
 import app.unichat.api.ChatList;
 import app.unichat.api.WindowState.Place;
 import app.unichat.api.WindowState.View;
@@ -509,11 +510,7 @@ public final class ChatListPane extends VBox {
 
     /** The view goes: the core tells it nothing more. A core already gone has nothing to stop. */
     public void dispose() {
-        try {
-            chatList.onChanged(null);
-        } catch (RuntimeException gone) {
-            System.err.println("The chat list not let go: " + gone);
-        }
+        LetGo.quietly("The chat list", () -> chatList.onChanged(null));
     }
 
     /** The row {@code id} on show (the inbox, a server's channels or a folder), or null. */

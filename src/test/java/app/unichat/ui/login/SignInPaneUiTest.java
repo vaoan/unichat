@@ -36,6 +36,7 @@ import java.util.List;
 import java.util.Map;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertSame;
 import static org.junit.jupiter.api.Assertions.assertTrue;
@@ -345,5 +346,48 @@ class SignInPaneUiTest {
         public void prepareBridge(Network n) {
             prepared = true;
         }
+    }
+
+    /**
+     * Its window hidden after its core went (a window alone whose link closed) lets go quietly: letting go of the core's
+     * news threw out of the hiding, and what the window does as it closes was cut short.
+     */
+    @Test
+    void hiddenAfterItsCoreWentItLetsGoQuietly() throws Exception {
+        SignInStage s = open(new BridgeDemo(), null);
+        s.until(SignIns.Screen.PICKER);
+        SignIns real = s.signIns;
+        SignIns gone = (SignIns) java.lang.reflect.Proxy.newProxyInstance(Thread.currentThread().getContextClassLoader(),
+                new Class<?>[] {SignIns.class}, (proxy, method, args) -> {
+                    if (method.getName().equals("onChanged") && args[0] == null) {
+                        throw new java.io.IOException("closed"); // as a closed link's proxy answers
+                    }
+                    try {
+                        return method.invoke(real, args);
+                    } catch (java.lang.reflect.InvocationTargetException e) {
+                        throw e.getCause();
+                    }
+                });
+        javafx.stage.Stage stage = FxWait.fx(() -> {
+            javafx.stage.Stage st = new javafx.stage.Stage();
+            st.setOpacity(0);
+            st.setScene(new javafx.scene.Scene(new SignInPane(gone, chat -> { }, embed -> { }, () -> { }), 400, 400));
+            st.show();
+            return st;
+        });
+        FxWait.settled();
+        List<Throwable> thrown = new java.util.concurrent.CopyOnWriteArrayList<>();
+        FxWait.onFx(() -> { // a listener's throw goes to the FX thread's handler, not out of close
+            Thread fx = Thread.currentThread();
+            Thread.UncaughtExceptionHandler before = fx.getUncaughtExceptionHandler();
+            fx.setUncaughtExceptionHandler((t, e) -> thrown.add(e));
+            try {
+                stage.close();
+            } finally {
+                fx.setUncaughtExceptionHandler(before);
+            }
+        });
+        assertFalse(FxWait.fx(stage::isShowing), "closed all the same");
+        assertEquals(List.of(), thrown, "letting go of a core gone throws nothing");
     }
 }

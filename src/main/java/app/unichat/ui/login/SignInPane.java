@@ -1,5 +1,6 @@
 package app.unichat.ui.login;
 
+import app.unichat.ui.LetGo;
 import app.unichat.api.SettingsPages;
 import app.unichat.api.SignIns;
 import app.unichat.support.Errors;
@@ -102,7 +103,7 @@ public final class SignInPane extends StackPane {
             signIns.onChanged(redraw::request); // one redraw for changes heard together, counted for the tests' waits
             refresh();
             Platform.runLater(this::focusAsked); // after the window's own first focus
-        }, () -> signIns.onChanged(null));
+        }, () -> LetGo.quietly("The sign-in", () -> signIns.onChanged(null))); // its window may end after its core
         refresh();
     }
 
