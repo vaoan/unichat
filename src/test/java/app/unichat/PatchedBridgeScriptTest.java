@@ -63,7 +63,7 @@ class PatchedBridgeScriptTest {
         Files.writeString(patches.resolve("ping.patch"), PATCH);
         Path bin = Files.createDirectories(dir.resolve("bin"));
         Path go = Files.writeString(bin.resolve("go"), "#!/bin/sh\n" + goSays + "\n");
-        Files.setPosixFilePermissions(go, PosixFilePermissions.fromString("rwxr-xr-x"));
+        Files.setPosixFilePermissions(go, PosixFilePermissions.fromString("rwx------"));
         Path script = Path.of("native/patched-bridge.sh").toAbsolutePath();
         ProcessBuilder pb = new ProcessBuilder("bash", script.toString(), "test", patches.toString(), "ping.patch") // lgtm[java/relative-path-command] bash from PATH, as the workflow runs it
                 .directory(dir.toFile()).redirectErrorStream(true);

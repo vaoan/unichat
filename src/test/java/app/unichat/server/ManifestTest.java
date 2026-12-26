@@ -199,7 +199,7 @@ class ManifestTest {
         Manifest m = Manifest.bundled();
         List<String> patched;
         try (Stream<Path> dirs = Files.list(Path.of("native/patches"))) {
-            patched = dirs.map(d -> d.getFileName().toString()).filter(b -> m.bridge(b) != null).sorted().toList();
+            patched = dirs.map(d -> d.toFile().getName()).filter(b -> m.bridge(b) != null).sorted().toList();
         }
         assertEquals(List.of("discord", "facebook", "whatsapp"), patched);
         for (String b : patched) {
