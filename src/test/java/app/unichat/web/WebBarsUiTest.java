@@ -68,7 +68,7 @@ class WebBarsUiTest {
             return sending;
         }
 
-        void wake(ArchiveWaking.Waking w) {
+        void wake(ArchiveWaking.@Nullable Waking w) {
             waking = w;
             wakingHeard.forEach(Runnable::run);
         }
@@ -211,6 +211,45 @@ class WebBarsUiTest {
             String moved = views.bars(window).tasks().getFirst().count();
             p.waitFor("document.querySelector('.tasks .task[data-id=waking] .count')?.textContent === " + quoted(moved));
             assertEquals(waking.what(), p.eval("document.querySelector('.tasks-said[role=status]').textContent"), "the count moved: nothing new said");
+        }
+    }
+
+    /** Changes of the bars told in a row have the page ask for them one call at a time, and once more after, never once each. */
+    @Test
+    void barChangesInARowAskForTheBarsOneAtATime() throws Exception {
+        try (CoreAlone core = CoreAlone.start(svc); HeadlessChrome chrome = HeadlessChrome.start(); WebPage p = chrome.page()) {
+            p.beforeEachLoad(WebSteps.WATCH + "window.banners = watch('bars', 'banner');");
+            ready(p, core);
+            settled(p);
+            int heard = Integer.parseInt(Present.of(p.eval("String(window.heard.bars ?? 0)")));
+            int asked = Integer.parseInt(Present.of(p.eval("String(window.banners.asked)")));
+            var _ = p.eval("Object.assign(window.banners, {holding: true, most: 0}) && 0");
+            for (ConnectionState s : List.of(ConnectionState.CONNECTING, ConnectionState.ONLINE, ConnectionState.CONNECTING)) svc.connection(s, true);
+            p.waitFor("window.heard.bars === " + (heard + 3));
+            assertEquals("1", p.eval("String(window.banners.most)"), "one ask on its way, however many changes");
+            var _ = p.eval("window.banners.release()");
+            settled(p);
+            assertEquals(String.valueOf(asked + 2), p.eval("String(window.banners.asked)"), "the one on its way, then once more");
+        }
+    }
+
+    /** Task lines come and go while the region that says them stays: the page draws each time, and never stops. */
+    @Test
+    void taskLinesComeAndGoWhileTheRegionStays() throws Exception {
+        try (CoreAlone core = CoreAlone.start(svc); HeadlessChrome chrome = HeadlessChrome.start(); WebPage p = chrome.page()) {
+            ready(p, core);
+            settled(p);
+            for (int round = 0; round < 3; round++) {
+                svc.wake(new ArchiveWaking.Waking(ArchiveWaking.Step.CHATS, 2, 10));
+                later.runAll();
+                p.waitFor("document.querySelector('.tasks .task[data-id=waking]') !== null");
+                svc.wake(null);
+                later.runAll();
+                p.waitFor("document.querySelector('.tasks .task') === null");
+                assertEquals("1", p.eval("String(document.querySelectorAll('.tasks-said[role=status]').length)"), "the region stays");
+            }
+            assertEquals("false", p.eval("String(document.querySelector('.tasks-said').parentElement.matches('main'))"),
+                    "the region and its lines are one element of their own: a view never draws several roots that come and go");
         }
     }
 }

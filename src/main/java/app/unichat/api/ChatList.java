@@ -54,9 +54,18 @@ public interface ChatList {
 
     /**
      * A row's picture: the initials and their colour shown until the picture at {@code url} (null for none) is loaded, and
-     * the network's badge over it (null when network badges are off).
+     * the network's badge over it (null when network badges are off): which network, and how a window without its
+     * logos draws it ({@code networkBadge}).
      */
-    record Picture(String initials, String color, @Nullable String url, @Nullable Network network) {}
+    record Picture(String initials, String color, @Nullable String url, @Nullable Network network, @Nullable NetworkBadge networkBadge) {
+        /** With {@code network}'s badge, or none. */
+        public Picture(String initials, String color, @Nullable String url, @Nullable Network network) {
+            this(initials, color, url, network, network == null ? null : new NetworkBadge(network.badgeLetter(), network.color()));
+        }
+    }
+
+    /** A network's badge as a window draws it without the network's logo: its letter, on the network's colour. */
+    record NetworkBadge(String letter, String color) {}
 
     /** Which of several accounts a row is of: its short name, the whole one as said (a tooltip) and its colour. */
     record AccountTag(String shortName, String name, String color) {}

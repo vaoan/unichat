@@ -19,5 +19,5 @@ export function Bars({ bars, onDismiss, onFix }) {
 }
 
 export function Toast({ toast }) {
-  return toast && html`<p id="toast" role="status" class="toast" data-millis=${String(toast.millis)}>${toast.text}</p>`;
+  return toast ? html`<p id="toast" role="status" class="toast" data-millis=${String(toast.millis)}>${toast.text}</p>` : null;
 }

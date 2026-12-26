@@ -6,7 +6,7 @@ import { signIn, events, listener, latest } from './client.js';
 import {
   texts_text, texts_language, welcome_signedIn, welcome_onSignedIn, welcome_onSignedOut, welcome_localAvailable,
   welcome_login, welcome_useLocal, welcome_demo, welcome_helpAddress, window_place, window_onPlace, window_open,
-  window_draft, window_setDraft, window_focus, window_canNotify, window_onNotice, window_onTitle, chat_chats, chat_messages,
+  window_draft, window_setDraft, window_focus, window_canNotify, window_onNotice, window_onTitle, chat_chat, chat_messages,
   chat_addListener, chat_sendText, session_logout, bars_banner, bars_alerts, bars_update, bars_dismissUpdate, bars_fixAlert,
   bars_tasks, bars_actOnTask, bars_onChanged, bars_onToast, chatList_view, chatList_rail, chatList_choose, chatList_open, chatList_openChat, chatList_onChanged,
   window_search, window_openSpace, window_closeSheet, chatList_menu, chatList_act, chatList_HEADER,
@@ -36,13 +36,13 @@ const KEYS = ['web.title', 'web.views', 'web.chats', 'web.messages', 'web.write'
   'login.tryDemo', 'login.noServerHelp', 'web.allowNotices', 'chatList.newChat', 'chatList.searchLabel', 'search.clear',
   'chatList.filters', 'chatList.accounts', 'chatList.favoritesMore', 'recover.button', 'common.close', 'login.pane.moreOptions',
   'settings.title', 'web.rowMenu', 'newChat.title', 'newChat.network', 'newChat.account', 'newChat.contacts', 'newChat.searchPrompt',
-  'settings.close', 'settings.vault.code.copied'];
+  'settings.close', 'settings.vault.code.copied', 'a11y.reminder', 'a11y.muted', 'a11y.pinned'];
 
 const NO_BARS = {banner: null, alerts: [], update: null, tasks: []};
 
 export class App extends Component {
   state = {stage: 'starting', t: {}, lost: false, error: '', busy: false, local: false, progress: '',
-    rail: null, place: null, chats: [], list: null, actions: [], menu: null, asking: null, search: '', messages: [], draft: '',
+    rail: null, place: null, chat: null, list: null, actions: [], menu: null, asking: null, search: '', messages: [], draft: '',
     notices: '', bars: NO_BARS, toast: null, settings: null};
 
   async componentDidMount() {
@@ -66,24 +66,23 @@ export class App extends Component {
 
   async enter() {
     await chat_addListener(listener({
-      chatsChanged: () => this.refreshChats(),
+      chatsChanged: () => this.refreshChat(),
       messagesChanged: id => { if (id === this.state.place?.chatId) this.refreshMessages(); },
     }));
     await window_onPlace(listener(p => { this.placesTold++; this.moved(p); }));
     await window_onNotice(listener(n => this.notice(n)));
     await window_onTitle(listener(title => { document.title = title; }));
-    await bars_onChanged(listener(() => this.refreshBars().catch(reportError)));
-    await chatList_onChanged(listener(() => this.refreshList().catch(reportError)));
+    await bars_onChanged(listener(() => this.refreshBars()));
+    await chatList_onChanged(listener(() => this.refreshList()));
     await bars_onToast(listener(t => this.toast(t)));
     await settings_onChanged(listener(() => { if (this.inSettings()) this.refreshSettings(); }));
     await look_onChanged(listener(applyLook));
     applyLook(await look_look());
+    this.setState({error: ''});
     await this.refreshBars();
     await this.refreshList();
     await this.followNotices();
     await this.followFocus();
-    this.setState({error: ''});
-    await this.refreshChats(); // with any change heard meanwhile
     this.setState({stage: 'main', busy: false});
     // The place as it is, unless the core told another while it was asked: that one is newer.
     const told = this.placesTold;
@@ -130,29 +129,35 @@ export class App extends Component {
     this.shown.set(n.chatId, shown);
   }
 
-  // The bars as the core says them now; an answer older than the last one asked changes nothing.
-  barsAsked = 0;
-
-  async refreshBars() {
-    const asked = ++this.barsAsked;
+  // The bars as the core says them now, asked again on a change one at a time (client.js latest): a burst of changes
+  // asks twice, and draws the newest.
+  refreshBars = latest(async () => {
     const [banner, alerts, update, tasks] = await Promise.all([bars_banner(), bars_alerts(), bars_update(), bars_tasks()]);
-    if (asked === this.barsAsked) this.setState({bars: {banner, alerts, update, tasks}});
-  }
+    this.setState({bars: {banner, alerts, update, tasks}});
+  });
 
-  // The list and the rail as the core draws them now; an answer older than the last one asked changes nothing.
-  listAsked = 0;
+  // The list and the rail as the core draws them now, asked again on a change one at a time (client.js latest): a
+  // burst of changes asks twice (each answer is megabytes for a big account), and draws the newest. A list that fails
+  // is said on the page, as a call the person made, until a list comes again.
+  listError = '';
 
-  async refreshList() {
-    const asked = ++this.listAsked;
-    const [list, rail] = await Promise.all([chatList_view(), chatList_rail()]);
-    // A header (a server's channels) carries its own actions; otherwise the list's own menu says what it offers, and
-    // a menu that failed leaves the list drawn, with its reason said.
-    let actions = list.header ? list.header.actions : [];
-    if (!list.header) {
-      try { actions = await chatList_menu(chatList_HEADER); } catch (e) { this.setState({error: e.message}); }
+  refreshList = latest(async () => {
+    try {
+      const [list, rail] = await Promise.all([chatList_view(), chatList_rail()]);
+      // A header (a server's channels) carries its own actions; otherwise the list's own menu says what it offers, and
+      // a menu that failed leaves the list drawn, with its reason said.
+      let actions = list.header ? list.header.actions : [];
+      if (!list.header) {
+        try { actions = await chatList_menu(chatList_HEADER); } catch (e) { this.setState({error: e.message}); }
+      }
+      this.setState(s => ({list, rail, actions, error: s.error === this.listError ? '' : s.error}));
+      this.listError = '';
+    } catch (e) {
+      this.listError = e.message;
+      this.setState({error: e.message});
+      throw e;
     }
-    if (asked === this.listAsked) this.setState({list, rail, actions});
-  }
+  });
 
   // A row's menu, as the core offers it now, at where it was asked; none shows nothing.
   async openMenu(rowId, opener, x, y) {
@@ -197,8 +202,8 @@ export class App extends Component {
 
   async leave() {
     const [local, help] = await Promise.all([welcome_localAvailable(), welcome_helpAddress()]);
-    this.setState({stage: 'signin', local, help, busy: false, progress: '', place: null, chats: [], list: null, rail: null, actions: [], menu: null,
-      asking: null, search: '', messages: [], draft: '', bars: NO_BARS});
+    this.setState({stage: 'signin', local, help, busy: false, progress: '', place: null, list: null, rail: null, actions: [], menu: null,
+      asking: null, search: '', messages: [], draft: '', bars: NO_BARS, chat: null});
   }
 
   async moved(place) {
@@ -206,28 +211,21 @@ export class App extends Component {
     this.setState(this.searching ? {place} : {place, search: place.search});
     if (place.sheet.kind === 'SETTINGS') this.refreshSettings(); // this.state has it only once drawn
     if (place.chatId === before && this.state.messages.length) return;
-    if (place.chatId === null) { this.setState({messages: [], draft: ''}); return; }
-    const [messages, draft] = await Promise.all([chat_messages(place.chatId), window_draft(place.chatId)]);
-    if (this.isOpen(place.chatId)) this.setState({messages, draft});
+    if (place.chatId === null) { this.setState({chat: null, messages: [], draft: ''}); return; }
+    const [chat, messages, draft] = await Promise.all([chat_chat(place.chatId), chat_messages(place.chatId), window_draft(place.chatId)]);
+    if (this.isOpen(place.chatId)) this.setState({chat, messages, draft});
   }
 
   // Whether {@code id} is still the chat open: what was asked for one left meanwhile is never drawn under another.
   isOpen(id) { return this.state.place?.chatId === id; }
 
-  // On a change, asked again one at a time (client.js latest): a burst of changes asks twice, and draws the newest.
-  // A list that fails is said on the page, as a call the person made, until a list comes again.
-  listError = '';
-
-  refreshChats = latest(async () => {
-    try {
-      const chats = await chat_chats();
-      this.setState(s => ({chats, error: s.error === this.listError ? '' : s.error}));
-      this.listError = '';
-    } catch (e) {
-      this.listError = e.message;
-      this.setState({error: e.message});
-      throw e;
-    }
+  // The chat open as the core has it now (its title, its network), asked alone on a change, one at a time (client.js
+  // latest): never every chat of the session, which is megabytes.
+  refreshChat = latest(async () => {
+    const id = this.state.place?.chatId;
+    if (!id) return;
+    const chat = await chat_chat(id);
+    if (this.isOpen(id)) this.setState({chat});
   });
 
   // Settings, while the place is the settings sheet: the core's pages and the one shown, asked again as it changes.
@@ -283,7 +281,7 @@ export class App extends Component {
         onLocal=${() => this.ask(() => welcome_useLocal(listener(progress => this.setState({progress}))))}
         onDemo=${() => this.ask(() => welcome_demo())}/>`;
     }
-    const chat = s.chats.find(c => c.id === s.place?.chatId);
+    const chat = s.chat !== null && s.chat.id === s.place?.chatId ? s.chat : null;
     const allow = s.notices === 'prompt' && html`<button id="allow-notices" class="allow-notices"
       onClick=${() => Notification.requestPermission()}>${t['web.allowNotices']}</button>`;
     return html`${lost}${allow}<div class="shell">

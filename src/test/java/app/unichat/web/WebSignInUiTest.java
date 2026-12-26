@@ -172,4 +172,32 @@ class WebSignInUiTest {
             Core.use(bridgesBefore);
         }
     }
+
+    /** Signing out withdraws the sign-ins' role and what heard it: signed in again, the sheet still hears the core. */
+    @Test
+    void theSheetStillHearsTheCoreAfterSigningOutAndInAgain() throws Exception {
+        try (CoreAlone core = CoreAlone.start(null); HeadlessChrome chrome = HeadlessChrome.start(); WebPage p = chrome.page()) {
+            p.open(page(core));
+            WebSteps.until(p, "document.getElementById('demo') !== null");
+            p.click("#demo");
+            WebSteps.until(p, WebSteps.LISTED);
+            String window = windowId(p);
+            WindowState.Sheet adding = new WindowState.Sheet(WindowState.Sheet.Kind.SETTINGS, null, "addAccount");
+            WindowStates.shared().of(window).showSheet(adding);
+            WebSteps.until(p, "document.querySelector('#sign-in .choice:not(:disabled)') !== null");
+            WindowStates.shared().of(window).closeSheet();
+            WebSteps.until(p, "document.getElementById('sign-in') === null");
+            p.click("#sign-out");
+            WebSteps.until(p, "document.getElementById('demo') !== null");
+            p.click("#demo");
+            WebSteps.until(p, WebSteps.LISTED);
+            WindowStates.shared().of(window).showSheet(adding);
+            WebSteps.until(p, "document.querySelector('#sign-in .choice:not(:disabled)') !== null");
+            String picker = Present.of(p.eval("document.getElementById('sign-in').dataset.screen"));
+            // Telegram's own way in, chosen by the core (no browser opens for it): the sheet hears the change.
+            WindowStates.shared().of(window).showSheet(new WindowState.Sheet(WindowState.Sheet.Kind.SETTINGS, Network.TELEGRAM, "addAccount"));
+            WebSteps.until(p, "document.getElementById('sign-in')?.dataset.screen !== " + quoted(picker));
+            WindowStates.shared().of(window).closeSheet();
+        }
+    }
 }

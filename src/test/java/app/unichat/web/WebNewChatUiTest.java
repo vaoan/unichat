@@ -191,4 +191,67 @@ class WebNewChatUiTest {
             assertEquals(WindowState.Sheet.NONE, place(p).sheet());
         }
     }
+
+    /** Signing out withdraws new chat's role and what heard it: signed in again, the sheet still hears the core. */
+    @Test
+    void theSheetStillHearsTheCoreAfterSigningOutAndInAgain() throws Exception {
+        try (CoreAlone core = CoreAlone.start(null); HeadlessChrome chrome = HeadlessChrome.start(); WebPage p = chrome.page()) {
+            p.open(WebSteps.page(core));
+            until(p, "document.getElementById('demo') !== null");
+            p.click("#demo");
+            until(p, WebSteps.LISTED);
+            p.click("#new-chat");
+            until(p, "document.querySelector('.new-chat .networks .choice') !== null");
+            p.key("Escape");
+            until(p, "document.getElementById('sheet') === null");
+            p.click("#sign-out");
+            until(p, "document.getElementById('demo') !== null");
+            p.click("#demo");
+            until(p, WebSteps.LISTED);
+            p.click("#new-chat");
+            String other = ".new-chat .networks .choice[aria-pressed=false]";
+            until(p, "document.querySelector(" + quoted(other) + ") !== null");
+            String id = Present.of(p.eval("document.querySelector(" + quoted(other) + ").dataset.id"));
+            p.click(other);
+            until(p, "document.querySelector(" + quoted(choice("networks", id)) + ")?.getAttribute('aria-pressed') === 'true'");
+        }
+    }
+
+    /** With nothing connected the search can't be typed in: the keyboard lands on what can be used, inside the sheet. */
+    @Test
+    void theKeyboardStartsOnAControlItCanUse() throws Exception {
+        svc.setAccounts(new Account("wa", Network.WHATSAPP, "Personal", AccountStatus.NEEDS_LOGIN, null));
+        svc.put(ListedService.chat("!x", Network.WHATSAPP, "X", NOW));
+        try (CoreAlone core = CoreAlone.start(svc); HeadlessChrome chrome = HeadlessChrome.start(); WebPage p = chrome.page()) {
+            ready(p, core);
+            p.click("#new-chat");
+            until(p, "document.getElementById('new-chat-status')?.textContent === " + quoted(I18n.t("newChat.connectFirst")));
+            until(p, "document.getElementById('new-chat-search').disabled");
+            settled(p);
+            assertEquals("true", p.eval("(() => { const a = document.activeElement; return String(a !== null && a.closest('#sheet') !== null"
+                    + " && !a.disabled); })()"), "the keyboard is on a control of the sheet it can use");
+        }
+    }
+
+    /** Tab and Shift+Tab go round the sheet's controls and never reach the page under it. */
+    @Test
+    void theKeyboardStaysInTheSheet() throws Exception {
+        svc.setAccounts(account("wa", Network.WHATSAPP, "Personal"), account("tg", Network.TELEGRAM, "Telegram"));
+        svc.put(ListedService.chat("!x", Network.WHATSAPP, "X", NOW));
+        try (CoreAlone core = CoreAlone.start(svc); HeadlessChrome chrome = HeadlessChrome.start(); WebPage p = chrome.page()) {
+            ready(p, core);
+            openSheet(p);
+            settled(p);
+            String inside = "String(document.activeElement?.closest('#sheet') !== null)";
+            int controls = Integer.parseInt(Present.of(p.eval("String(document.querySelectorAll('#sheet button:not(:disabled), #sheet input:not(:disabled)').length)")));
+            for (int i = 0; i < controls + 2; i++) {
+                p.key("Tab");
+                assertEquals("true", p.eval(inside), "Tab " + (i + 1) + " stays in the sheet");
+            }
+            for (int i = 0; i < controls + 2; i++) {
+                p.key("Tab", true);
+                assertEquals("true", p.eval(inside), "Shift+Tab " + (i + 1) + " stays in the sheet");
+            }
+        }
+    }
 }
