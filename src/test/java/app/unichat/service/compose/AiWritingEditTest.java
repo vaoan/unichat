@@ -189,11 +189,17 @@ class AiWritingEditTest {
         writing.pressAi(chat, AiLooks.REPLY.id(), "si voy denuevo");
         Writing.BoxText t = put.getFirst();
         assertEquals(m.id(), t.rewrites());
-        assertTrue(writing.fits(t));
+        List<String> toasts = new CopyOnWriteArrayList<>();
+        views.bars("w").onToast(x -> toasts.add(x.text()));
+        assertTrue(writing.applying(t));
         box.edit(chat, other.id());
-        assertFalse(writing.fits(t), "another message edited");
+        assertFalse(writing.applying(t), "another message edited");
         box.cancelMode(chat);
-        assertFalse(writing.fits(t), "the edit ended");
-        assertTrue(writing.fits(new Writing.BoxText(chat, "un borrador", 0, 0)), "a draft or a fix always fits");
+        assertFalse(writing.applying(t), "the edit ended");
+        assertEquals(List.of(app.unichat.support.I18n.t("composer.draftReady", app.unichat.support.KeyNames.key("Z")),
+                app.unichat.support.I18n.t("composer.rewriteGone"), app.unichat.support.I18n.t("composer.rewriteGone")), toasts,
+                "ready said once the window has it, too late said when it doesn't");
+        assertTrue(writing.applying(new Writing.BoxText(chat, "un borrador", 0, 0)), "a draft or a fix always fits");
+        assertEquals(3, toasts.size(), "and says nothing: its own toast came with it");
     }
 }

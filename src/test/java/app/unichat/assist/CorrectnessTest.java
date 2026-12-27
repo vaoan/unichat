@@ -65,7 +65,10 @@ class CorrectnessTest {
                 "- Rara vez usa el signo de apertura", "- Skips apostrophes: dont, im, cant", "- Drops apostrophes",
                 "- Escribe sin puntos ni comas", "- Nunca usa tildes", "- Tildes omitidas", "- Rarely uses accents",
                 "- No abre los signos de pregunta", "- Empieza las frases sin mayúscula", "- Sin mayúscula inicial", "- No acentúa",
-                "- Escribe sin acentuar", "- Omite la h", "- Confunde b y v"))
+                "- Escribe sin acentuar", "- Omite la h", "- Confunde b y v",
+                "- Sin mayúsculas", "- No usa mayúsculas", "- Never capitalizes the first word", "- Doesn't capitalize sentences",
+                "- Writes i instead of I", "- Rarely uses capital letters except names", "- Sin puntuación", "- No punctuation at all",
+                "- Escribe sin signos de puntuación"))
             assertEquals("", Correctness.voiceOnly(mistake), mistake);
     }
 

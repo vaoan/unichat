@@ -201,8 +201,8 @@ window.setDraft
 window.show
 window.showNetwork
 window.shown
+writing.applying
 writing.cancelQueued
-writing.fits
 writing.fixMessage
 writing.hearAhead
 writing.onChanged

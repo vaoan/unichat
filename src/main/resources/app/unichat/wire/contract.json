@@ -5370,6 +5370,16 @@
       } ]
     },
     "writing" : {
+      "applying" : [ {
+        "params" : [ {
+          "$ref" : "#/$defs/Writing.BoxText",
+          "x-name" : "t"
+        } ],
+        "types" : [ "app.unichat.api.Writing$BoxText" ],
+        "result" : {
+          "type" : "boolean"
+        }
+      } ],
       "cancelQueued" : [ {
         "params" : [ {
           "type" : "string",
@@ -5381,16 +5391,6 @@
         "types" : [ "java.lang.String", "long" ],
         "result" : {
           "type" : "null"
-        }
-      } ],
-      "fits" : [ {
-        "params" : [ {
-          "$ref" : "#/$defs/Writing.BoxText",
-          "x-name" : "t"
-        } ],
-        "types" : [ "app.unichat.api.Writing$BoxText" ],
-        "result" : {
-          "type" : "boolean"
         }
       } ],
       "fixMessage" : [ {

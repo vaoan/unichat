@@ -32,7 +32,7 @@ public interface Writing {
      * Text the core puts in the box of {@code chatId}, the chat the window shows: the AI's draft or correction, as an edit
      * the person can undo, with the selection after it ({@code from} to {@code to}: a gap to fill, or the caret at the end).
      * {@code rewrites}: the message of mine it rewrites while the box edits it, or null; whether it still fits when the
-     * window applies it is {@link #fits}'s to say.
+     * window applies it is {@link #applying}'s to say.
      */
     record BoxText(String chatId, String text, int from, int to, @Nullable String rewrites) {
         /** A draft or a correction: it fits whatever the box is doing. */
@@ -76,10 +76,11 @@ public interface Writing {
     void hearAhead(String chatId);
 
     /**
-     * Whether {@code t} still fits the box as the window is about to apply it: a rewrite only while the box still edits
-     * that message (it travels apart from the edit's end), anything else always.
+     * The window is about to apply {@code t}: whether it still fits, a rewrite only while the box still edits that
+     * message (it travels apart from the edit's end), anything else always. For a rewrite the core says how it went
+     * (ready, or that it came too late).
      */
-    boolean fits(BoxText t);
+    boolean applying(BoxText t);
 
     /** Hears what the core puts in the box ({@link BoxText}); null stops. */
     void onText(java.util.function.@Nullable Consumer<BoxText> listener);

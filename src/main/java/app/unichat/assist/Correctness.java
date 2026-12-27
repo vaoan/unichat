@@ -26,8 +26,11 @@ public final class Correctness {
             + "|without|omits?|omitted|drops?|dropped|skips?|skipped|forgets?|leaves out|missing|rarely|never|no)";
     /** What correct writing needs: accents, opening signs, capitals, apostrophes, punctuation. */
     private static final String NEEDED = "(?:tildes?|acentos?|acent[uú]|accents?|diacritics?|signos? de (?:apertura|interrogaci"
-            + "|pregunta)|[¿¡](?![\\p{L}\\p{N}])|may[uú]scula(?:s? al| inicial)?(?!s)|capital letters? (?:at|to start)|capitals at"
-            + "|apostrophes?|ap[oó]strofes?|comas|commas|(?<!\\p{L})h(?!\\p{L}))";
+            + "|pregunta|puntuaci)|[¿¡](?![\\p{L}\\p{N}])|may[uú]scula(?:s? al| inicial)?(?!s)|capital letters? (?:at|to start)"
+            + "|capitals at|apostrophes?|ap[oó]strofes?|comas|commas|(?<!\\p{L})h(?!\\p{L})"
+            // a bare "capitals" or "punctuation" left out is a mistake; one followed by what it's for ("para gritar") is voice
+            + "|may[uú]sculas?(?=\\s*(?:$|[,.;:(]))|capital letters?(?=\\s*(?:$|[,.;:(]| except))"
+            + "|(?:punctuation|puntuaci[oó]n)(?=\\s*(?:$|[,.;:(]| at all| alguna)))";
     /**
      * Up to three short words between them (a sign is never swallowed as a gap: it may be the one named). Every run is bounded and possessive, so a match tried from each char of a
      * long line (a run of "¡" in a hand-edited file) reads a few dozen chars at most: linear in the line.
@@ -44,7 +47,7 @@ public final class Correctness {
             + "|spelling (?:mistakes?|errors?)|grammar (?:mistakes?|errors?)|errores? gramatical"
             + "|fused|run together|jun?tas? (?:las )?palabras|palabras (?:pegadas|juntas|unidas|fusionadas)|no separa|separa mal"
             + "|split wrong|confunde (?:la )?\\p{L} (?:y|con) "
-            + "|lower ?-?case|min[uú]scula"
+            + "|lower ?-?case|min[uú]scula|capitaliz\\p{L}*\\s+(?:the first|sentences|anything)|\\bi instead of I\\b"
             + "|\\b" + MISSING + NEAR + NEEDED
             + "|" + NEEDED + NEAR + "(?:dropped|omitted|omitid|missing|skipped|left out|ausentes|olvidad)",
             Pattern.CASE_INSENSITIVE | Pattern.UNICODE_CASE | Pattern.UNICODE_CHARACTER_CLASS);

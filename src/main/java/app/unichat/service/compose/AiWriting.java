@@ -227,18 +227,22 @@ final class AiWriting {
      * it would go out as a new message, or over another one; never a reply's draft (an edit is sent as an edit).
      */
     private void rewritten(String forChat, Message editing, String text) {
-        learnFrom(forChat, List.copyOf(svc.messages(forChat)));
         Writing.BoxText t = new Writing.BoxText(forChat, text, text.length(), text.length(), editing.id());
-        if (!forChat.equals(box.shown()) || !fits(t)) {
-            say(I18n.t("composer.rewriteGone"));
-            return;
-        }
-        put(t); // the window asks fits again as it applies it: an Esc may reach the core meanwhile
-        say(I18n.t("composer.draftReady", KeyNames.key("Z")));
+        if (!forChat.equals(box.shown()) || !fits(t)) say(I18n.t("composer.rewriteGone"));
+        else put(t); // the window asks again as it applies it (applying), which says how it went: an Esc may come meanwhile
+        learnFrom(forChat, List.copyOf(svc.messages(forChat)));
+    }
+
+    /** The window applies {@code t} now: whether it still fits; for a rewrite, said either way. */
+    boolean applying(Writing.BoxText t) {
+        if (t.rewrites() == null) return true;
+        boolean fits = fits(t);
+        say(fits ? I18n.t("composer.draftReady", KeyNames.key("Z")) : I18n.t("composer.rewriteGone"));
+        return fits;
     }
 
     /** Whether {@code t} still fits: a rewrite only while the box edits that message. */
-    boolean fits(Writing.BoxText t) {
+    private boolean fits(Writing.BoxText t) {
         String id = t.rewrites();
         if (id == null) return true;
         Message now = box.editTarget(t.chatId());
