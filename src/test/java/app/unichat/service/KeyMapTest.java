@@ -362,15 +362,17 @@ class KeyMapTest {
     void preferencesGoneNeverFailTheKeys() {
         Runnable heard = () -> { };
         Preferences memory = new MemoryPreferences(dir);
-        prefs = (Preferences) java.lang.reflect.Proxy.newProxyInstance(Thread.currentThread().getContextClassLoader(),
+        Preferences gone = (Preferences) java.lang.reflect.Proxy.newProxyInstance(Thread.currentThread().getContextClassLoader(),
                 new Class<?>[] {Preferences.class}, (proxy, method, args) -> {
                     if ("removeListener".equals(method.getName())) throw new IllegalStateException("closed"); // a remote core gone
                     return method.invoke(memory, args);
                 });
-        mac.addChangeListener(heard);
-        prefs = new MemoryPreferences(dir.resolve("others"));
-        assertEquals("Enter", mac.keysOf(KeyAction.SEND), "the ones left can't be let go: the keys are still answered (the full run)");
-        assertEquals(KeyAction.SEND, on("Enter", Zone.COMPOSER, Flag.CHAT_OPEN));
-        mac.removeChangeListener(heard);
+        java.util.concurrent.atomic.AtomicReference<Preferences> read = new java.util.concurrent.atomic.AtomicReference<>(gone);
+        KeyMap keys = new KeyMap(true, read::get);
+        keys.addChangeListener(heard);
+        read.set(new MemoryPreferences(dir.resolve("others")));
+        assertEquals("Enter", keys.keysOf(KeyAction.SEND), "the ones left can't be let go: the keys are still answered (the full run)");
+        assertEquals(KeyAction.SEND, keys.action("Enter", KeyState.of(Zone.COMPOSER, Flag.CHAT_OPEN)));
+        keys.removeChangeListener(heard);
     }
 }
