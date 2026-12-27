@@ -1,5 +1,6 @@
 package app.unichat.ui;
 
+import app.unichat.api.KeyBindings;
 import javafx.scene.input.KeyCode;
 import org.junit.jupiter.api.Test;
 
@@ -52,7 +53,7 @@ class ShortcutsTest {
     }
 
     /** The core's keys, counting what a window asks of them. */
-    private static final class Counted implements app.unichat.api.Keys {
+    private static class Counted implements app.unichat.api.Keys {
         final java.util.concurrent.atomic.AtomicInteger asked = new java.util.concurrent.atomic.AtomicInteger();
         final java.util.concurrent.atomic.AtomicInteger bindings = new java.util.concurrent.atomic.AtomicInteger();
         final java.util.List<Runnable> listeners = new java.util.concurrent.CopyOnWriteArrayList<>();
@@ -164,5 +165,21 @@ class ShortcutsTest {
             settings.join(); // lesson-ok: test-future-join, a Thread; the deadline above ends it
             org.junit.jupiter.api.Assertions.assertNotNull(press.get(), "both go on: neither waits for the other");
         });
+    }
+
+    @Test
+    void aCoreThatWentDoesntStopTheNextFromBeingAsked() {
+        Counted gone = new Counted() {
+            @Override public void removeChangeListener(Runnable l) {
+                throw new java.lang.reflect.UndeclaredThrowableException(new java.io.IOException("closed")); // its wire closed
+            }
+        };
+        app.unichat.api.Core.use(gone);
+        var _ = Shortcuts.bindings();
+        Counted next = new Counted();
+        app.unichat.api.Core.use(next);
+        assertEquals(KeyBindings.class, Shortcuts.bindings().getClass(), "the next core's keys");
+        assertEquals(1, next.bindings.get());
+        assertEquals(1, next.listeners.size(), "and it is heard");
     }
 }
