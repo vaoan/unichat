@@ -111,11 +111,15 @@ class WindowKeysUiTest {
         assertEquals(Zone.COMPOSER, composer.zone());
         assertTrue(composer.has(Flag.CHAT_OPEN));
         assertFalse(composer.has(Flag.HAS_TEXT));
+        Button send = FxWait.fx(() -> view.thread().composer().lookup(".composer-row").lookupAll(".button").stream()
+                .filter(n -> n instanceof Button b && b.isVisible() && !b.isDisabled() && b.isFocusTraversable()).map(Button.class::cast).findFirst().orElseThrow());
+        FxWait.settled();
+        KeyState onButton = focusAndAsk(send);
+        assertEquals(send, FxWait.fx(() -> view.getScene().getFocusOwner()), "the button has the focus");
+        assertEquals(Zone.OTHER, onButton.zone(), "the message box's buttons are buttons");
         FxWait.onFx(() -> box.setText("hola"));
+        FxWait.onFx(box::requestFocus);
         assertTrue(FxWait.fx(view::keyState).has(Flag.HAS_TEXT));
-        Button send = FxWait.fx(() -> view.thread().composer().lookupAll(".button").stream()
-                .filter(n -> n instanceof Button b && b.isVisible() && b.isFocusTraversable()).map(Button.class::cast).findFirst().orElseThrow());
-        assertEquals(Zone.OTHER, focusAndAsk(send).zone(), "the message box's buttons are buttons");
         FxWait.onFx(() -> view.thread().focusTimeline());
         assertEquals(Zone.TIMELINE, FxWait.fx(view::keyState).zone());
         FxWait.onFx(() -> view.list().focusList());
