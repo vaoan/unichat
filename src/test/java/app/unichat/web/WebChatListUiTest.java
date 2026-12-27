@@ -271,7 +271,8 @@ class WebChatListUiTest {
             String at = "(() => { const r = document.getElementById('sheet-close').getBoundingClientRect(); return r.top + ',' + r.right; })()";
             String before = p.eval(at);
             var _ = p.eval("(() => { const more = document.createElement('div'); more.style.height = '20rem';"
-                    + " document.getElementById('sheet').append(more); })()"); // more arrived
+                    + " more.textContent = 'x'.repeat(60); more.style.whiteSpace = 'nowrap';"
+                    + " document.getElementById('sheet').append(more); })()"); // more arrived, taller and with a long line in it
             assertEquals(before, p.eval(at), "the close button is where it was");
         }
     }
