@@ -33,7 +33,7 @@ class HttpClientsTest {
         assertEquals(List.of("LOCAL", "MATRIX", "WEB", "SIGNED", "LINKS"),
                 Stream.of(HttpClients.Kind.values()).map(Enum::name).toList());
         for (HttpClients.Kind k : HttpClients.Kind.values()) {
-            HttpClient first = k.client();
+            HttpClient first = k.client(); // NOPMD: CloseResource, the shared one
             int built = HttpClients.built();
             assertSame(first, k.client(), k.name());
             assertSame(first, HttpClients.of(k), k.name());
@@ -54,13 +54,13 @@ class HttpClientsTest {
 
     @Test
     void aClientThatEndedIsBuiltAgainForTheNextAsk() throws InterruptedException {
-        HttpClient fresh = HttpClients.Kind.MATRIX.fresh();
+        HttpClient fresh = HttpClients.Kind.MATRIX.fresh(); // NOPMD: CloseResource, closed on the next line
         fresh.close();
-        HttpClient shared = HttpClients.Kind.WEB.client();
+        HttpClient shared = HttpClients.Kind.WEB.client(); // NOPMD: CloseResource, ended below on purpose
         assertNotSame(fresh, shared);
         shared.shutdownNow();
         shared.awaitTermination(Duration.ofMinutes(1));
-        HttpClient next = HttpClients.Kind.WEB.client();
+        HttpClient next = HttpClients.Kind.WEB.client(); // NOPMD: CloseResource, the shared one
         assertNotSame(shared, next);
         assertFalse(next.isTerminated());
     }
@@ -88,7 +88,7 @@ class HttpClientsTest {
 
     private static void assertSettings(HttpClients.Kind k, HttpClient.Redirect redirect, Optional<Duration> connect,
                                        HttpClient.Version version) {
-        HttpClient c = k.client();
+        HttpClient c = k.client(); // NOPMD: CloseResource, the shared one
         assertEquals(redirect, c.followRedirects(), k.name());
         assertEquals(connect, c.connectTimeout(), k.name());
         assertEquals(version, c.version(), k.name());

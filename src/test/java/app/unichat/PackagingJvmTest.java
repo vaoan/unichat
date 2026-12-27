@@ -24,11 +24,11 @@ class PackagingJvmTest {
             "-XX:MaxHeapFreeRatio=35", "-Dprism.maxvram=256m");
 
     /**
-     * The core's own launcher (UnichatCore) and options: half the ceiling, the serial collector with a small young
-     * space, C1 only, nothing of JavaFX's (measured headless on a 3 700-room sync: 93 MB instead of 269).
+     * The core's own launcher (UnichatCore) and options: half the ceiling, G1 with less of its own memory, C1 only,
+     * nothing of JavaFX's (measured headless on a 3 700-room sync with a window: 116 MB idle instead of 150-160).
      */
-    private static final String CORE_OPTIONS = "-Xmx512m -XX:+UseSerialGC -XX:NewSize=8m -XX:MaxNewSize=32m"
-            + " -XX:MinHeapFreeRatio=15 -XX:MaxHeapFreeRatio=35 -XX:TieredStopAtLevel=1";
+    private static final String CORE_OPTIONS = "-Xmx512m -XX:G1PeriodicGCInterval=60000 -XX:MinHeapFreeRatio=15 -XX:MaxHeapFreeRatio=35"
+            + " -XX:MarkStackSize=1m -XX:ParallelGCThreads=2 -XX:ConcGCThreads=1 -XX:TieredStopAtLevel=1";
 
     @Test
     void theCoreHasALauncherOfItsOwnWithASmallerJvm() throws IOException {
@@ -40,7 +40,7 @@ class PackagingJvmTest {
         assertEquals("false", core.getProperty("win-shortcut"));
         assertEquals("false", core.getProperty("win-menu"));
         assertEquals("false", core.getProperty("win-console"));
-        assertEquals(CoreMain.LAUNCHER, "UnichatCore");
+        assertEquals("UnichatCore", CoreMain.LAUNCHER);
         assertTrue(Files.readString(Path.of("package.sh")).contains("--add-launcher UnichatCore=packaging/core-launcher.properties"));
         assertTrue(Files.readString(Path.of("package.ps1")).contains("\"--add-launcher\", \"UnichatCore=packaging\\core-launcher.properties\""));
     }
