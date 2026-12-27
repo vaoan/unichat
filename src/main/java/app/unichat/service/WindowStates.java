@@ -71,6 +71,8 @@ public final class WindowStates {
     /** The unread count as told last; -1 before the first. */
     private int count = -1;
     private final BackgroundWriter writer;
+    /** Each window's places, told in the order they were made (two threads may move one window). */
+    private final InOrder<Place> tells = new InOrder<>();
 
     /** Each list's name: the one every window's list shows over it. */
     static String title(View v) {
@@ -255,12 +257,12 @@ public final class WindowStates {
                 if (chatId.equals(p.chatId())) {
                     Place now = p.withChat(null);
                     e.setValue(now);
-                    moved.put(e.getKey(), now);
+                    if (tells.add(e.getKey(), now)) moved.put(e.getKey(), now);
                 }
             }
         }
         writer.request();
-        moved.forEach(this::tell);
+        moved.keySet().forEach(this::tell);
     }
 
     /** Whether a window that has the focus now shows {@code chatId}: the person is reading it. */
@@ -348,6 +350,11 @@ public final class WindowStates {
     /** Waits for what was changed to be written. */
     public void flush() { writer.flush(); }
 
+    /** Tells {@code window}'s line of places, when this thread is the one to tell it. */
+    private void tell(String window) {
+        tells.tell(window, place -> tell(window, place));
+    }
+
     private void tell(String window, Place place) {
         Consumer<Place> l;
         synchronized (this) {
@@ -372,17 +379,18 @@ public final class WindowStates {
         }
 
         private void move(java.util.function.UnaryOperator<Place> change) {
-            Place now;
+            boolean mine;
             synchronized (WindowStates.this) {
                 present.add(window);
                 Place before = places.getOrDefault(window, Place.START);
-                now = change.apply(before);
+                Place now = change.apply(before);
                 if (now.equals(before)) return;
                 places.remove(window); // put back last: the latest used
                 places.put(window, now);
+                mine = tells.add(window, now); // else the one telling this window tells it, after the older
             }
             writer.request();
-            tell(window, now);
+            if (mine) tell(window);
         }
 
         @Override

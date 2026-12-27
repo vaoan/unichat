@@ -269,4 +269,44 @@ class WindowStatesTest {
         s.gone("w");
         assertEquals(java.util.Set.of(), s.present());
     }
+
+    /**
+     * Two moves at once, on two threads: the first's tell is late (its listeners are slow), the second is told first.
+     * A window must never be told the older place last, or it draws a sheet the core has closed (the web window's
+     * "New chat" stayed open while the core said none).
+     */
+    @Test
+    void aWindowIsNeverToldAnOlderPlaceAfterANewerOne() throws Exception {
+        WindowStates states = WindowStates.inMemory();
+        WindowState w = states.of("w");
+        java.util.List<WindowState.Place> told = new java.util.concurrent.CopyOnWriteArrayList<>();
+        java.util.concurrent.CountDownLatch newerTold = new java.util.concurrent.CountDownLatch(1);
+        java.util.concurrent.CountDownLatch slowTelling = new java.util.concurrent.CountDownLatch(1);
+        Thread[] closer = new Thread[1];
+        w.onPlace(p -> {
+            if (p.sheet().kind() == WindowState.Sheet.Kind.NEW_CHAT && slowTelling.getCount() > 0) {
+                slowTelling.countDown();
+                // Late: until the newer one is told (the race), or the closer left it to this thread to tell, or waits.
+                while (newerTold.getCount() > 0 && !closerDone(closer[0])) Thread.onSpinWait();
+            } else if (p.sheet().kind() == WindowState.Sheet.Kind.NONE) {
+                newerTold.countDown();
+            }
+            told.add(p);
+        });
+        java.util.concurrent.CompletableFuture<Void> opening = java.util.concurrent.CompletableFuture.runAsync(
+                () -> w.showSheet(new WindowState.Sheet(WindowState.Sheet.Kind.NEW_CHAT, null, "")));
+        assertTrue(slowTelling.await(1, java.util.concurrent.TimeUnit.MINUTES), "the sheet was told");
+        Thread close = new Thread(w::closeSheet);
+        closer[0] = close;
+        close.start();
+        opening.get(1, java.util.concurrent.TimeUnit.MINUTES);
+        close.join(java.time.Duration.ofMinutes(1)); // lesson-ok: test-future-join, a Thread with a deadline
+        assertEquals(w.place(), told.getLast(), "the last told is the place as it is: " + told);
+    }
+
+    private static boolean closerDone(@org.jspecify.annotations.Nullable Thread closer) {
+        if (closer == null) return false;
+        Thread.State st = closer.getState();
+        return st == Thread.State.TERMINATED || st == Thread.State.WAITING || st == Thread.State.BLOCKED;
+    }
 }
