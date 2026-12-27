@@ -77,7 +77,12 @@ public final class CoreRoles {
     private static <T> WireServer.Role perWindow(Class<T> type, ChatService svc,
                                                  java.util.function.BiFunction<app.unichat.service.WindowViews, String, T> part) {
         return new WireServer.Role(type, part.apply(app.unichat.service.WindowViews.of(svc), "unnamed"),
-                window -> part.apply(app.unichat.service.WindowViews.of(svc), window));
+                window -> {
+                    app.unichat.service.WindowViews views = app.unichat.service.WindowViews.of(svc);
+                    // The Java window in its own program (its id reserved: a page can't take it) holds what it's served.
+                    if (app.unichat.service.JavaWindowOpener.ID.equals(window)) views.hold(window);
+                    return part.apply(views, window);
+                });
     }
 
     /** Any window's roles for the session {@code svc}: the same as {@link #full}, less what is never served. */

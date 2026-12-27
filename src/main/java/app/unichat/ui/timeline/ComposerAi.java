@@ -66,12 +66,23 @@ final class ComposerAi {
         wasWorking = working;
     }
 
-    /** Whether the focus is on a button of the AI's, or nowhere: never taken from where the person went meanwhile. */
+    /** Where the focus was when the AI was last asked (a button, a message's row with ⌃I): it may come back from there. */
+    private @Nullable Node askedFrom;
+
+    /**
+     * Whether the focus is still where the AI was asked from, on a button of the AI's, or nowhere: never taken from where
+     * the person went meanwhile.
+     */
     private boolean focusWasHere() {
-        javafx.scene.Scene scene = ai.node().getScene();
-        Node owner = scene == null ? null : scene.getFocusOwner();
+        Node owner = focusOwner();
+        if (owner == null || owner == askedFrom) return true;
         for (Node at = owner; at != null; at = at.getParent()) if (at == ai.node() || at == fix.node()) return true;
-        return owner == null;
+        return false;
+    }
+
+    private @Nullable Node focusOwner() {
+        javafx.scene.Scene scene = ai.node().getScene();
+        return scene == null ? null : scene.getFocusOwner();
     }
 
     private static void draw(AiReplyButton b, String id, Writing.WritingView v) {
@@ -83,6 +94,7 @@ final class ComposerAi {
         String chatId = box.chatId();
         if (chatId == null) return;
         String text = input.getText();
+        askedFrom = focusOwner();
         place.call(() -> writing.pressAi(chatId, id, text));
     }
 
@@ -91,6 +103,7 @@ final class ComposerAi {
         String chatId = box.chatId();
         if (chatId == null || !AiReplyButton.SHOWN.get()) return;
         String text = input.getText();
+        askedFrom = focusOwner();
         place.call(() -> writing.replyWithAi(chatId, m.id(), text));
     }
 

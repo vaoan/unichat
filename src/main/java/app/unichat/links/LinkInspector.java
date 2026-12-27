@@ -2,8 +2,7 @@ package app.unichat.links;
 
 import app.unichat.support.BoundedBody;
 import app.unichat.support.BoundedMap;
-import app.unichat.support.HttpClients;
-import app.unichat.support.I18n;
+import app.unichat.support.CheckedFetch;
 import app.unichat.support.Threads;
 import app.unichat.model.LinkMedia;
 import app.unichat.model.LinkPreview;
@@ -16,9 +15,7 @@ import java.io.IOException;
 import java.io.InputStream;
 import java.net.InetAddress;
 import java.net.URI;
-import java.net.UnknownHostException;
 import java.net.http.HttpRequest;
-import java.net.http.HttpResponse;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
@@ -45,7 +42,8 @@ public final class LinkInspector {
     private static final Duration TIMEOUT = Duration.ofSeconds(10);
     /** The request's timeout stops at the headers: a server trickling a byte a minute would hold a worker for good. */
     private static final Duration BODY_DEADLINE = Duration.ofSeconds(20);
-    private static final int MAX_REDIRECTS = 5;
+    /** The schemes a link may be fetched over. */
+    private static final java.util.Set<String> WEB = java.util.Set.of("http", "https");
     private static final int MAX_PAGE_BYTES = 1024 * 1024;
     private static final long MAX_DOWNLOAD_BYTES = 1024L * 1024 * 1024;
     /** A whole video may take long on a slow line; this only keeps a trickle from holding the download forever. */
@@ -101,7 +99,7 @@ public final class LinkInspector {
     /** Saves the file to {@code target} under the same rules; returns its content type. */
     public @Nullable String download(String url, Path target) throws IOException {
         try {
-            Answer a = open(url);
+            CheckedFetch.Answer a = open(url);
             try (InputStream in = new BoundedBody(a.response().body(), MAX_DOWNLOAD_BYTES, DOWNLOAD_DEADLINE)) {
                 if (a.response().statusCode() != 200) throw new IOException("HTTP " + a.response().statusCode());
                 Files.deleteIfExists(target);
@@ -117,13 +115,13 @@ public final class LinkInspector {
     private @Nullable LinkPreview read(String url) throws IOException, InterruptedException {
         String api = TweetPreview.api(url);
         if (api != null) {
-            Answer a = open(api);
+            CheckedFetch.Answer a = open(api);
             try (InputStream in = new BoundedBody(a.response().body(), MAX_PAGE_BYTES, bodyDeadline)) {
                 if (a.response().statusCode() != 200) return null;
                 return TweetPreview.parse(new String(in.readNBytes(MAX_PAGE_BYTES), StandardCharsets.UTF_8), url);
             }
         }
-        Answer a = open(url);
+        CheckedFetch.Answer a = open(url);
         try (InputStream in = new BoundedBody(a.response().body(), MAX_PAGE_BYTES, bodyDeadline)) {
             if (a.response().statusCode() != 200) return null;
             String mime = mimeOf(a);
@@ -146,17 +144,17 @@ public final class LinkInspector {
 
     /** A page's video or audio, if its address really is one. */
     private Optional<LinkMedia> media(String url) throws IOException, InterruptedException {
-        Answer a = open(url);
+        CheckedFetch.Answer a = open(url);
         try (InputStream _ = a.response().body()) {
             return a.response().statusCode() == 200 ? mediaOf(a, mimeOf(a)) : Optional.empty();
         }
     }
 
-    private static String mimeOf(Answer a) {
+    private static String mimeOf(CheckedFetch.Answer a) {
         return a.response().headers().firstValue("Content-Type").orElse("").split(";")[0].trim().toLowerCase(Locale.ROOT);
     }
 
-    private static Optional<LinkMedia> mediaOf(Answer a, String mime) {
+    private static Optional<LinkMedia> mediaOf(CheckedFetch.Answer a, String mime) {
         LinkMedia.Kind kind = kindOf(mime, a.uri().getPath());
         long size = a.response().headers().firstValueAsLong("Content-Length").orElse(0);
         return kind == null ? Optional.empty() : Optional.of(new LinkMedia(kind, a.uri().toString(), mime.isEmpty() ? null : mime, size));
@@ -191,36 +189,9 @@ public final class LinkInspector {
         return null;
     }
 
-    private record Answer(URI uri, HttpResponse<InputStream> response) {}
-
     /** Follows redirects by hand: each hop is checked before anything is sent to it. */
-    private Answer open(String url) throws IOException, InterruptedException {
-        URI uri = URI.create(url);
-        for (int hop = 0; hop <= MAX_REDIRECTS; hop++) {
-            check(uri);
-            HttpRequest request = HttpRequest.newBuilder(uri).timeout(TIMEOUT).header("User-Agent", AGENT).GET().build();
-            HttpResponse<InputStream> response = HttpClients.Kind.LINKS.client().send(request, HttpResponse.BodyHandlers.ofInputStream());
-            int code = response.statusCode();
-            Optional<String> next = response.headers().firstValue("Location");
-            if (code < 300 || code >= 400 || next.isEmpty()) return new Answer(uri, response);
-            response.body().close();
-            uri = uri.resolve(next.orElseThrow());
-        }
-        throw new IOException(I18n.t("link.tooManyRedirects"));
-    }
-
-    @SuppressFBWarnings(value = "IMPROPER_UNICODE", justification = "a java.net.URI scheme is ASCII letters only, so lowercasing can't turn a look-alike into http; the host is then checked by its resolved addresses")
-    private void check(URI uri) throws IOException {
-        String scheme = uri.getScheme() == null ? "" : uri.getScheme().toLowerCase(Locale.ROOT);
-        if (!(scheme.equals("http") || scheme.equals("https")) || uri.getHost() == null || uri.getUserInfo() != null) {
-            throw new IOException(I18n.t("link.notAllowed"));
-        }
-        try {
-            for (InetAddress a : InetAddress.getAllByName(uri.getHost())) {
-                if (!allowed.test(a)) throw new IOException(I18n.t("link.addressNotAllowed"));
-            }
-        } catch (UnknownHostException e) {
-            throw new IOException(e);
-        }
+    private CheckedFetch.Answer open(String url) throws IOException, InterruptedException {
+        return CheckedFetch.open(URI.create(url), WEB, allowed,
+                uri -> HttpRequest.newBuilder(uri).timeout(TIMEOUT).header("User-Agent", AGENT).GET().build());
     }
 }

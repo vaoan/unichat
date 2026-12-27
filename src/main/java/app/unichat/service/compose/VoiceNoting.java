@@ -114,7 +114,7 @@ final class VoiceNoting {
             Recording gone = end(r); // only this one: another may have begun since the look
             if (gone != null) cancel(gone, I18n.t(Os.mac() ? "voiceBar.silentMac" : "voiceBar.silent"));
         } else if (ms >= Recording.LONGEST_MS) {
-            if (send(r)) say.accept(I18n.t("composer.voiceLongest"));
+            if (send(r, null)) say.accept(I18n.t("composer.voiceLongest"));
         } else {
             later.after(CHECK_MS, () -> check(r));
         }
@@ -172,19 +172,22 @@ final class VoiceNoting {
         if (message != null) say.accept(message);
     }
 
-    /** Sends the recording, answering what the box replies to: dropped when too short, cleaned up, then in its chat's turn. */
-    void send() {
-        send(null);
+    /**
+     * Sends the recording for {@code chatId} (none for another chat), answering what the box replies to: dropped when
+     * too short, cleaned up, then in its chat's turn.
+     */
+    void send(String chatId) {
+        send(null, chatId);
     }
 
-    /** {@link #send()}, of {@code only} when given (another may have begun since); whether one went. */
-    private boolean send(@Nullable Recording only) {
+    /** {@link #send(String)}: of {@code only}, when given (another may have begun since), or for {@code forChat}; whether one went. */
+    private boolean send(@Nullable Recording only, @Nullable String forChat) {
         String to;
         Recording r;
         synchronized (this) {
             to = chat;
             r = recording;
-            if (r == null || to == null || (only != null && r != only)) return false;
+            if (r == null || to == null || (only != null && r != only) || (forChat != null && !forChat.equals(to))) return false;
             recording = null;
             chat = null;
             preparing++;

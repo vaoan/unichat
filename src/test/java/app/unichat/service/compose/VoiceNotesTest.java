@@ -240,6 +240,17 @@ class VoiceNotesTest {
     }
 
     @Test
+    void sendingAnotherChatsNoteSendsNothing() throws Exception {
+        box.record(chat).get();
+        rec.ms = 1200;
+        box.sendVoice(other); // a window a step behind: the note is this chat's
+        assertTrue(svc.voice.isEmpty(), svc.voice.toString());
+        assertTrue(box.view(chat).recording(), "it goes on");
+        box.sendVoice(chat);
+        assertEquals(List.of(chat + ":1200"), svc.voice);
+    }
+
+    @Test
     void aLookAtARecordingEndedMeanwhileLeavesTheNextOneAlone() throws Exception {
         for (boolean silent : new boolean[] {false, true}) {
             Fake next = new Fake();

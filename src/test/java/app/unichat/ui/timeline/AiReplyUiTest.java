@@ -427,6 +427,34 @@ class AiReplyUiTest {
         assertTrue(fx(() -> stage.getScene().getFocusOwner() == elsewhere), "the focus stays where the person went");
     }
 
+    /** ⌃I from a message's row: the draft done, the box has the focus, where the person goes on (review: it stayed on the row). */
+    @Test
+    void aDraftAskedFromElsewhereGivesTheBoxTheFocusWhenDone() throws Exception {
+        CountDownLatch done = new CountDownLatch(1);
+        writer(new app.unichat.service.compose.AiWriter() {
+            @Override public @Nullable String write(String p) {
+                try {
+                    done.await();
+                } catch (InterruptedException ignored) {
+                    // Same as done.
+                }
+                return null;
+            }
+
+            @Override public void cancel() { done.countDown(); }
+        });
+        javafx.scene.control.TextField row = FxWait.fx(() -> {
+            javafx.scene.control.TextField f = new javafx.scene.control.TextField();
+            stage.getScene().setRoot(new javafx.scene.layout.VBox(f, composer));
+            return f;
+        });
+        FxWait.onFx(row::requestFocus);
+        FxWait.onFx(() -> composer.aiKeyPressed(javafx.scene.input.KeyCode.I));
+        FxWait.until("writing", () -> !button().getAccessibleText().equals(app.unichat.service.compose.AiLooks.REPLY.idle()));
+        done.countDown();
+        FxWait.until("the box has the focus", () -> stage.getScene().getFocusOwner() == composer.lookup(".composer-input"));
+    }
+
     /** A chat opened has its voice notes heard ahead once (review: the box and the window each asked). */
     @Test
     void aChatOpenedIsHeardAheadOnce() throws Exception {

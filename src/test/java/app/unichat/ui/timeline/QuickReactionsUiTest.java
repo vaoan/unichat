@@ -153,6 +153,9 @@ class QuickReactionsUiTest {
                 return Present.of(find(view));
             });
             Message sticker = svc.messages("!family:demo").getLast();
+            List<String> shown = new java.util.concurrent.CopyOnWriteArrayList<>(); // every text the window's toast takes
+            FxWait.onFx(() -> ((javafx.scene.control.Label) Present.of(window[0].getScene().getRoot().lookup(".toast")))
+                    .textProperty().addListener((o, was, now) -> shown.add(now)));
             FxWait.onFx(() -> {
                 var menu = thread.actions().messageMenu(sticker);
                 menu.getItems().stream().filter(i -> app.unichat.support.I18n.t("message.addFavorite").equals(i.getText()))
@@ -160,6 +163,9 @@ class QuickReactionsUiTest {
             });
             FxWait.settled();
             assertEquals(List.of(item.url()), told, "asked of the window's picks, never kept by the window itself");
+            String added = app.unichat.support.I18n.t("library.added", app.unichat.support.I18n.t("library.kind.sticker"));
+            FxWait.until("the core's word shows", () -> shown.contains(added));
+            assertEquals(List.of(added), shown, "the core's alone: the window says nothing of its own");
             var other = app.unichat.service.WindowViews.ofItsOwn(svc).composing().picks("another-window");
             assertTrue(other.favorites(app.unichat.model.MediaLibrary.Kind.STICKER).stream().anyMatch(i -> i.url().equals(item.url())),
                     "another window's picks have it");

@@ -28,7 +28,7 @@ public final class HttpClients {
          * /sync's 78 MB, for as long as the connection lived); each request has its own, which covers connecting.
          */
         MATRIX,
-        /** The internet, redirects followed: GIF search and files, downloads, GitHub's releases, the cloud's WebDAV and pCloud. */
+        /** The internet, redirects followed: GIF search, downloads, GitHub's releases, the cloud's WebDAV and pCloud. */
         WEB,
         /**
          * The internet with a token or cookies (Dropbox, Meta's sessions): never redirected, so what a request carries
@@ -36,8 +36,9 @@ public final class HttpClients {
          */
         SIGNED,
         /**
-         * The links in messages ({@code links/LinkInspector}), never redirected (it checks each hop itself). Its own
-         * pool: every connection in it was opened to an address the inspector checked, never one another part opened.
+         * Addresses strangers name: the links in messages and GIFs' files ({@link CheckedFetch}), never redirected (each
+         * hop is checked by hand). Its own pool: every connection in it was opened to a checked address, never one another
+         * part opened.
          */
         LINKS;
 

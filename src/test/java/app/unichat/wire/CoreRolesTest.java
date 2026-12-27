@@ -62,6 +62,24 @@ class CoreRolesTest {
         assertFalse(forwards.has("saveCapture"), "into a folder by its handle: never served");
     }
 
+    /** The Java window in its own program, served under its reserved id, is never let go for room by tabs (review). */
+    @Test
+    void theJavaWindowOverTheWireKeepsWhatItsServed() {
+        MockChatService svc = new MockChatService();
+        try {
+            var roles = CoreRoles.full(svc);
+            for (String role : java.util.List.of(CoreRoles.MESSAGE_BOX, CoreRoles.PICKS)) {
+                WireServer.Role r = app.unichat.Present.of(roles.get(role));
+                Object java = r.implFor(app.unichat.service.JavaWindowOpener.ID);
+                for (int i = 0; i <= 100; i++) r.implFor("tab-" + i); // more tabs than windows are kept
+                org.junit.jupiter.api.Assertions.assertSame(java, r.implFor(app.unichat.service.JavaWindowOpener.ID), role + ": the same, never let go");
+            }
+        } finally {
+            app.unichat.service.WindowViews.forget(svc);
+            svc.stop();
+        }
+    }
+
     @Test
     void stickersGifsAndForwardsGoOnlyThroughTheRolesThatCheckThem() {
         com.fasterxml.jackson.databind.JsonNode roles = Contract.of(CoreRoles.full(new MockChatService())).path("roles");

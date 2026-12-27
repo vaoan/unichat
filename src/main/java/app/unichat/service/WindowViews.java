@@ -86,6 +86,8 @@ public final class WindowViews {
      * up or a tab gone without its events ending, is let go: its contacts and timers ended), the one used longest ago going.
      */
     private final Map<String, NewChats> newChats = new java.util.LinkedHashMap<>(16, 0.75f, true); // by use: the eldest is the one used longest ago
+    /** The windows held ({@link #hold}): their parts are never let go for room. */
+    private final Set<String> held = ConcurrentHashMap.newKeySet();
 
     private WindowViews(ChatService svc, WindowStates states, Later later, Clock clock, Storage disk, Supplier<AppUpdates> updates,
                         Executor work) {
@@ -334,6 +336,7 @@ public final class WindowViews {
         signIns.gone(window);
         openChats.gone(window);
         composing.gone(window);
+        held.remove(window);
         NewChats n;
         synchronized (newChats) {
             n = newChats.remove(window);
@@ -388,11 +391,19 @@ public final class WindowViews {
 
     /**
      * {@link #roles}, for a window served in-process: it keeps them and calls them directly, so what they hold (its box,
-     * its AI, its picks) is never let go for room while it's there.
+     * its AI, its picks, its new chat) is never let go for room while it's there.
      */
     public WindowRoles heldRoles(String window) {
-        composing.hold(window);
+        hold(window);
         return roles(window);
+    }
+
+    /**
+     * {@code window} is the Java window (in-process, or its own program on this disk): what it's served is never let go
+     * for room by other windows (web tabs, each a window of its own) until it goes.
+     */
+    public void hold(String window) {
+        if (held.add(window)) composing.hold(window);
     }
 
     /** {@code window}'s open chat: its messages' menus, rows, pins and history as the core draws them. */
@@ -412,9 +423,9 @@ public final class WindowViews {
             n = newChats.get(window);
             if (n == null) {
                 if (newChats.size() >= WindowStates.PLACES_KEPT) {
-                    var eldest = newChats.values().iterator();
-                    gone = eldest.next();
-                    eldest.remove();
+                    // The one used longest ago; a held window's is never let go for room.
+                    String eldest = newChats.keySet().stream().filter(w -> !held.contains(w)).findFirst().orElse(null);
+                    if (eldest != null) gone = newChats.remove(eldest);
                 }
                 n = new NewChats(this, window);
                 newChats.put(window, n);

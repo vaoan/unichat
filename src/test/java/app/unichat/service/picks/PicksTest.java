@@ -72,7 +72,11 @@ class PicksTest {
         }
         @Override public List<Gif> trending(int limit) { return search("", limit); }
         final List<String> downloaded = new CopyOnWriteArrayList<>();
+        /** Run while a file is fetched (the person goes on searching meanwhile). */
+        volatile @Nullable Runnable onDownload;
         @Override public Path download(String url, String ext) {
+            Runnable r = onDownload;
+            if (r != null) r.run();
             downloaded.add(url);
             return Path.of("dl" + ext);
         }
@@ -284,6 +288,32 @@ class PicksTest {
         picks.sendGif(chat, new MediaLibrary.Item(MediaLibrary.Kind.GIF, real.url(), "video/mp4", 1, 1, null)).get();
         assertEquals(List.of(real.url()), provider.downloaded);
         assertEquals(".gif", svc.sent.getLast().substring(svc.sent.getLast().lastIndexOf('.')), "the core's own item, not the window's copy");
+    }
+
+    @Test
+    void aGifSentGoesToRecentsAsTheCoreFoundItEvenOnceTheSearchMovedOn() throws Exception {
+        picks.searchGifs("ga");
+        later.runAll();
+        MediaLibrary.Item real = picks.gifs().found().getFirst().item();
+        provider.onDownload = () -> { // the person types another search while it uploads
+            picks.searchGifs("otro");
+            later.runAll();
+        };
+        picks.sendGif(chat, new MediaLibrary.Item(MediaLibrary.Kind.GIF, real.url(), "text/html", 99_999, 99_999, null)).get();
+        assertEquals(List.of(real), picks.recents(MediaLibrary.Kind.GIF), "sent, so recent: the core's own item");
+        picks.removeRecent(real);
+        picks.searchGifs("ga");
+        later.runAll();
+        assertTrue(picks.toggleFavorite(new MediaLibrary.Item(MediaLibrary.Kind.GIF, real.url(), "text/html", 99_999, 99_999, null)));
+        assertEquals(List.of(real), picks.favorites(MediaLibrary.Kind.GIF), "kept as found, never with the window's mime or sizes");
+    }
+
+    @Test
+    void takingAFavouriteAwayIsSaidByTheCore() {
+        picks.toggleFavorite(sticker);
+        assertFalse(picks.toggleFavorite(sticker));
+        String what = I18n.t("library.kind.sticker");
+        assertEquals(List.of(I18n.t("library.added", what), I18n.t("library.removed", what)), toasts);
     }
 
     @Test

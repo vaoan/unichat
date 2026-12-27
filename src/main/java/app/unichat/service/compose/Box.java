@@ -161,14 +161,19 @@ final class Box implements MessageBox {
 
     @Override
     public void sendVoice(String chatId) {
-        if (voice.recordingIn(chatId)) voice.send(); // the note of the chat it was told, never another's
+        voice.send(chatId); // the note of the chat it was told, never another's
     }
 
-    /** What a note to {@code chatId} answers; the box leaves its mode, as a sent text does. */
+    /** What something sent to {@code chatId} now answers; the box leaves its mode in the same step, as a sent text does. */
     private @Nullable String answering(String chatId) {
-        String reply = replyId(chatId);
-        cancelMode(chatId);
-        return reply;
+        String id;
+        synchronized (this) {
+            if (!chatId.equals(modeChat)) return null;
+            id = mode == Mode.REPLY && target != null ? target.id() : null;
+            leaveMode();
+        }
+        changed();
+        return id;
     }
 
     @Override
@@ -237,8 +242,7 @@ final class Box implements MessageBox {
 
     @Override
     public CompletableFuture<Void> attach(String chatId, String wayId, List<java.nio.file.Path> files) {
-        String reply = replyId(chatId);
-        cancelMode(chatId); // as a sent text does
+        String reply = answering(chatId);
         return Attaching.send(svc, sending.get(), chatId, wayId, files, reply, this::failed);
     }
 
@@ -336,11 +340,6 @@ final class Box implements MessageBox {
         }
         changed();
         return id;
-    }
-
-    /** The message box {@code chatId} replies to now, or null. */
-    synchronized @Nullable String replyId(String chatId) {
-        return chatId.equals(modeChat) && mode == Mode.REPLY && target != null ? target.id() : null;
     }
 
     /** Whether {@code chatId}'s box edits a message now. */

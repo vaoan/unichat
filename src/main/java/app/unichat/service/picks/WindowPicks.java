@@ -93,19 +93,21 @@ final class WindowPicks implements Picks {
     }
 
     /**
-     * Whether {@code item} may be kept in the library: an emoji of the list, a sticker on the server ({@code mxc://}),
-     * a GIF there or one a provider gave the core ({@link #own}), with no more info than a sticker carries. A window
-     * hands what it likes.
+     * {@code given} as the library may keep it, or null: an emoji of the list, a sticker on the server ({@code mxc://}),
+     * a GIF there or one a provider gave the core (then the core's own, {@link #own}), with no more info than a sticker
+     * carries and never a stranger's mark ({@link #unmarked}). A window hands what it likes.
      */
-    private boolean keepable(MediaLibrary.Item item) {
+    private MediaLibrary.@Nullable Item kept(MediaLibrary.Item given) {
+        MediaLibrary.Item item = unmarked(given);
         String url = item.url();
-        boolean where = switch (item.kind()) {
-            case EMOJI -> isEmoji(url);
-            case STICKER -> url.startsWith("mxc://");
-            case GIF -> url.startsWith("mxc://") || own(item) != null;
+        MediaLibrary.Item kept = switch (item.kind()) {
+            case EMOJI -> isEmoji(url) ? item : null;
+            case STICKER -> url.startsWith("mxc://") ? item : null;
+            case GIF -> url.startsWith("mxc://") ? item : own(item); // a provider's: as the core found it, not as handed
         };
-        com.fasterxml.jackson.databind.JsonNode info = item.info();
-        return where && url.length() <= 2048 && (info == null || info.toString().length() <= MOST_INFO);
+        if (kept == null || url.length() > 2048) return null;
+        com.fasterxml.jackson.databind.JsonNode info = kept.info();
+        return info == null || info.toString().length() <= MOST_INFO ? kept : null;
     }
 
     /** {@code item} as the library keeps it: a mark naming another sticker ({@link MediaLibrary#ORIGINAL}) is a stranger's. */
@@ -129,7 +131,8 @@ final class WindowPicks implements Picks {
             say(I18n.t(now ? "library.added" : "library.removed", what));
             return now;
         }
-        if (!keepable(item)) {
+        MediaLibrary.Item kept = kept(item);
+        if (kept == null) {
             say(I18n.t("library.notKept", what));
             return false;
         }
@@ -137,7 +140,7 @@ final class WindowPicks implements Picks {
             say(I18n.t("library.favoritesFull", MOST_FAVORITES));
             return false;
         }
-        boolean now = library.toggleFavorite(unmarked(item));
+        boolean now = library.toggleFavorite(kept);
         say(I18n.t(now ? "library.added" : "library.removed", what));
         return now;
     }
@@ -146,9 +149,17 @@ final class WindowPicks implements Picks {
 
     @Override public void removeRecent(MediaLibrary.Item item) { session.library().removeRecent(item); }
 
-    @Override public void used(MediaLibrary.Item item) { if (keepable(item)) session.library().addRecent(unmarked(item)); }
+    @Override
+    public void used(MediaLibrary.Item item) {
+        MediaLibrary.Item kept = kept(item);
+        if (kept != null) session.library().addRecent(kept);
+    }
 
-    @Override public void seen(MediaLibrary.Item item) { if (keepable(item)) session.library().rememberSeen(unmarked(item)); }
+    @Override
+    public void seen(MediaLibrary.Item item) {
+        MediaLibrary.Item kept = kept(item);
+        if (kept != null) session.library().rememberSeen(kept);
+    }
 
     @Override
     public boolean takes(@Nullable String chatId, MediaLibrary.Kind kind) {
@@ -220,14 +231,14 @@ final class WindowPicks implements Picks {
             say(I18n.t("library.stickerNotAccepted"));
             return CompletableFuture.completedFuture(null);
         }
-        if (item.kind() != MediaLibrary.Kind.STICKER || !keepable(item)) { // the person's own event carries what's given
+        MediaLibrary.Item sticker = item.kind() == MediaLibrary.Kind.STICKER ? kept(item) : null;
+        if (sticker == null) { // the person's own event carries what's given
             say(I18n.t("sticker.sendFailed"));
             return CompletableFuture.completedFuture(null);
         }
-        MediaLibrary.Item sticker = unmarked(item);
         return session.svc().sendSticker(chatId, sticker, session.takeReply(window, chatId)).handle((v, err) -> {
             if (err != null) say(I18n.t("sticker.sendFailed"));
-            else used(sticker);
+            else session.library().addRecent(sticker);
             return null;
         });
     }
@@ -301,7 +312,8 @@ final class WindowPicks implements Picks {
         return file.thenCompose(p -> session.svc().sendGif(chatId, p, gif.mime() == null ? "image/gif" : gif.mime(), gif.width(),
                 gif.height(), reply)).handle((v, err) -> {
                     if (err != null) say(failure(err));
-                    else used(gif);
+                    else if (onServer) used(gif);
+                    else session.library().addRecent(gif); // the core's own, checked before: its search may have moved on
                     return null;
                 });
     }

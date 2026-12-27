@@ -27,6 +27,7 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNotSame;
 import static org.junit.jupiter.api.Assertions.assertNull;
+import static org.junit.jupiter.api.Assertions.assertSame;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 /** New chat as the core runs it for one window: networks, accounts, the search, a typed identifier and the room's wait. */
@@ -314,6 +315,19 @@ class NewChatsTest {
         assertTrue(views.newChatsKept() <= WindowStates.PLACES_KEPT, "no more than the places kept");
         assertEquals(0, ((NewChats) newChat).contactsKept(), "the one used longest ago ended, its contacts let go");
         assertNotSame(newChat, views.newChat("w"), "and back, it starts afresh");
+    }
+
+    /** The Java window's new chat is never let go for room by other windows (review: it never started again). */
+    @Test
+    void aHeldWindowsNewChatIsNeverLetGoForRoom() {
+        views.hold("w");
+        whatsApp();
+        for (int i = 0; i <= WindowStates.PLACES_KEPT; i++) {
+            var _ = views.newChat("other-" + i);
+        }
+        assertSame(newChat, views.newChat("w"), "the same one, still going");
+        assertEquals(3, ((NewChats) newChat).contactsKept());
+        assertTrue(views.newChatsKept() <= WindowStates.PLACES_KEPT, "the others still bounded");
     }
 
     /** What the sheet's leaving lets go: the contacts loaded, which a window that never comes back would keep. */
