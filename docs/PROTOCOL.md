@@ -197,7 +197,12 @@ from, to)` (answered the new text and selection; the text unchanged where the ch
 is polled while recording for the time and level; a note under 700 ms is dropped and pure silence given up, each said).
 What fails is a toast to the window that asked. The queue of messages being corrected before they go and the fixing of a
 sent one are the `writing` role: `writing_view(chatId)` gives the queued rows, `cancelQueued`, `sendQueuedNow` and
-`fixMessage` act on them.
+`fixMessage` act on them. The AI around the box is the same role: `writing_view` also gives the AI buttons (`draft`, `fix`: each
+with its icon, its label and whether it works now, none with the AI off) and the lines under the box while one works. A
+window tells `pressAi(chatId, button, text)` with what the box holds (pressed again while working, it cancels),
+`replyWithAi(chatId, messageId, text)` and `hearAhead(chatId)` when a chat's notes arrive; `writing_onText` gives the text
+the core puts in the box of the chat shown (a draft or a correction, with the selection after it), as an edit the person can
+undo. A draft for a chat left becomes that chat's draft, said in a toast.
 Forwarding, deleting and capturing are the `forwards` role: `forwardSheet` (its texts and what the copies can say),
 `targets(query)` (the writable chats found), `preview`, `forward`, the task bar's `going` with `stopGoing` and
 `closeGoing` (it goes 5 s after all went), `deleteFirst`/`deleteSure` (asked twice) then `delete`, and a capture's

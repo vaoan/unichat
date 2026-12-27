@@ -19,17 +19,19 @@ final class WindowWriting implements Writing {
 
     private final ChatService svc;
     private final Supplier<Sending> sending;
+    private final AiWriting ai;
     /** What the queue and the corrections tell, while this window listens. Guarded by this. */
     private @Nullable Runnable heard;
 
-    WindowWriting(ChatService svc, Supplier<Sending> sending) {
+    WindowWriting(ChatService svc, Supplier<Sending> sending, AiWriting ai) {
         this.svc = svc;
         this.sending = sending;
+        this.ai = ai;
     }
 
     @Override
     public WritingView view(@Nullable String chatId) {
-        if (chatId == null) return new WritingView(List.of(), List.of());
+        if (chatId == null) return new WritingView(List.of(), List.of(), ai.buttons(), ai.working());
         Sending s = sending.get();
         List<Queued> queued = new ArrayList<>();
         for (SendQueue.Pending p : s.queue().waiting(chatId)) {
@@ -41,7 +43,7 @@ final class WindowWriting implements Writing {
         }
         List<String> fixing = new ArrayList<>();
         for (Message m : svc.messages(chatId)) if (s.fixes().fixing(m.id())) fixing.add(m.id());
-        return new WritingView(List.copyOf(queued), List.copyOf(fixing));
+        return new WritingView(List.copyOf(queued), List.copyOf(fixing), ai.buttons(), ai.working());
     }
 
     @Override
@@ -70,7 +72,28 @@ final class WindowWriting implements Writing {
     }
 
     @Override
+    public void pressAi(String chatId, String buttonId, String text) {
+        ai.press(chatId, buttonId, text);
+    }
+
+    @Override
+    public void replyWithAi(String chatId, String messageId, String text) {
+        ai.replyWithAi(chatId, messageId, text);
+    }
+
+    @Override
+    public void hearAhead(String chatId) {
+        ai.opened(chatId);
+    }
+
+    @Override
+    public void onText(java.util.function.@Nullable Consumer<BoxText> listener) {
+        ai.onText(listener);
+    }
+
+    @Override
     public synchronized void onChanged(@Nullable Runnable listener) {
+        ai.onChanged(listener);
         Sending s = sending.get();
         Runnable was = heard;
         if (was != null) {

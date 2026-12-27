@@ -113,7 +113,7 @@ public final class WindowViews {
         this.heard = new Heard(this, states);
         this.work = work;
         this.signIns = new SignInWindows(this);
-        this.composing = new app.unichat.service.compose.Composing(svc, later, toasts, work);
+        this.composing = new app.unichat.service.compose.Composing(svc, later, toasts, work, states::of);
         this.makePicking = () -> new app.unichat.service.picks.Picking(svc, later, clock, toasts, work, composing::takeReply, composing::editing);
     }
 

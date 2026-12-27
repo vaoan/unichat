@@ -28,8 +28,12 @@ class DraftUndoUiTest {
         }
         Platform.setImplicitExit(false);
         Composer[] composer = new Composer[1];
+        MockChatService svc = new MockChatService();
+        // The core writes the draft; the box only puts it in as an edit.
+        app.unichat.service.WindowViews.ofItsOwn(svc).composing().useReplyWriter(() -> p -> "¡Claro que sí! Nos vemos mañana.");
         TextArea box = FxWait.fx(() -> {
-            Composer c = new Composer(new MockChatService(), x -> { });
+            AiButtons.show(true);
+            Composer c = new Composer(svc, x -> { });
             c.setChat("!family:demo");
             composer[0] = c;
             Stage stage = new Stage();
@@ -39,10 +43,8 @@ class DraftUndoUiTest {
             t.replaceText(0, 0, "dile que sí pero mañana");
             return t;
         });
-        FxWait.onFx(() -> {
-            composer[0].aiDraft("!family:demo", "¡Claro que sí! Nos vemos mañana.");
-        });
-        assertEquals("¡Claro que sí! Nos vemos mañana.", FxWait.fx(box::getText));
+        FxWait.onFx(() -> ((javafx.scene.control.Button) composer[0].lookup(".ai-button")).fire());
+        FxWait.until("the core's draft in the box", () -> FxWait.fx(box::getText).equals("¡Claro que sí! Nos vemos mañana."));
         FxWait.onFx(() -> {
             box.undo();
         });
@@ -51,6 +53,9 @@ class DraftUndoUiTest {
             box.redo();
         });
         assertEquals("¡Claro que sí! Nos vemos mañana.", FxWait.fx(box::getText), "and ⌘⇧Z: the draft again");
-        FxWait.onFx(() -> box.getScene().getWindow().hide());
+        FxWait.onFx(() -> {
+            box.getScene().getWindow().hide();
+            AiButtons.show(false);
+        });
     }
 }

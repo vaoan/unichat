@@ -74,16 +74,17 @@ class SeenTimelineAnimationsUiTest {
     void everyTimelineStopsWhenUnseenAndStartsWhenSeen() throws Exception {
         CountDownLatch release = new CountDownLatch(1);
         after.add(release::countDown);
+        MockChatService svc = new MockChatService();
         Composer composer = FxWait.fx(() -> {
             AiButtons.show(true);
-            Composer c = new Composer(new MockChatService(), e -> { });
+            Composer c = new Composer(svc, e -> { });
             c.setChat("!family:demo");
             return c;
         });
         window(composer);
         FxWait.onFx(() -> {
             ((TextArea) composer.lookup(".text-area")).setText("ola");
-            composer.useFixWriter(() -> p -> {
+            app.unichat.service.WindowViews.ofItsOwn(svc).composing().useFixWriter(() -> p -> {
                 try {
                     release.await();
                 } catch (InterruptedException e) {

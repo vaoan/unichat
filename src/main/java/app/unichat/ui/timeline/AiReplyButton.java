@@ -1,24 +1,9 @@
 package app.unichat.ui.timeline;
 
-import app.unichat.api.AiProgram;
-
-import app.unichat.api.StyleCorrection;
-
-import app.unichat.api.AiFailure;
-
-import app.unichat.api.Transcription;
-
-import app.unichat.api.Transcript;
-
 import app.unichat.api.Core;
-
+import app.unichat.api.Writing;
 import app.unichat.ui.Icons;
-import app.unichat.ui.Shortcuts;
 import app.unichat.ui.WorkingLine;
-import app.unichat.support.I18n;
-import java.util.function.Consumer;
-import java.util.function.Supplier;
-import javafx.application.Platform;
 import javafx.beans.property.BooleanProperty;
 import javafx.beans.property.SimpleBooleanProperty;
 import javafx.scene.Node;
@@ -27,228 +12,47 @@ import javafx.scene.control.Tooltip;
 import org.jspecify.annotations.Nullable;
 
 /**
- * A composer button that asks the AI program for text: a draft of a reply, or what's written, corrected. It only ever lands
- * in the text box for the person to read, and nothing here can send it. Pressed again while working, it cancels.
+ * A composer button for the core's AI (a draft of a reply, or what's written, corrected), drawn as the core says it is
+ * ({@link Writing.AiButton}), with the line under the box while it works. What it writes is the core's, and only ever
+ * lands in the text box.
  */
 public final class AiReplyButton {
-    /**
-     * What each button says, as keys looked up each time they're shown ({@code nothing}: when there's nothing to work on;
-     * {@code working}: the line while it does, with the program's name).
-     */
-    record Look(String icon, String idleKey, String shortcut, String cancelKey, String styleClass, String nothingKey, String workingKey) {
-        String idle() { return I18n.t(idleKey, Shortcuts.key(shortcut)); }
-
-        String cancel() { return I18n.t(cancelKey); }
-
-        String nothing() { return I18n.t(nothingKey); }
-
-        String working(String engine) { return I18n.t(workingKey, engine); }
-
-        /** What it says while a draft looks [gaps] up on the web: those take the longest. */
-        String searching(String engine) { return I18n.t("aiButton.searchingWeb", engine); }
-    }
-
-    static final Look REPLY = new Look(Icons.SPARKLE, "aiButton.draft", "I", "aiButton.draftCancel", "ai-button",
-            "aiButton.draftNothing", "aiButton.draftWorking");
-    static final Look FIX = new Look(Icons.SPELLCHECK, "aiButton.fix", "O", "aiButton.fixCancel",
-            "ai-fix-button", "aiButton.fixNothing", "aiButton.fixWorking");
-
-    /**
-     * What to answer. The messages are read on the UI thread; the prompt is finished off it, since a draft may first
-     * wait for its voice notes to be transcribed. {@code web}: the person wrote [gaps] to look up, so the program may
-     * search the web.
-     */
-    record Request(String chatId, Supplier<String> prompt, Runnable cancel, boolean web) {
-        Request(String chatId, Supplier<String> prompt, Runnable cancel) {
-            this(chatId, prompt, cancel, false);
-        }
-
-        Request(String chatId, Supplier<String> prompt) {
-            this(chatId, prompt, () -> { });
-        }
-    }
-
-    /** Writes a draft, or null if cancelled. Tests put their own in place of the real program. */
-    @FunctionalInterface
-    interface Writer {
-        @Nullable String write(String prompt) throws AiFailure;
-
-        /** The same writer, allowed to search the web; the ones that can't search stay as they are. */
-        default Writer searching() { return this; }
-
-        default void cancel() { /* nothing by default */ }
-    }
-
     /** Ajustes turns it on or off for the open window. */
     public static final BooleanProperty SHOWN = new SimpleBooleanProperty(Core.ai().enabled());
 
-    private final Look look;
+    private final String icon;
     private final Button button;
     /** "Writing with …" and the seconds so far, while a draft or fix is being written. */
     private final WorkingLine status = new WorkingLine();
-    private final Supplier<Request> request;
-    private final java.util.function.BiConsumer<String, String> onDraft;
-    private final Consumer<String> onError;
-    private final Consumer<String> onDone;
-    private final Supplier<Writer> writers;
-    private @Nullable Writer working;
-    /** What else the request runs (learning how the person writes), stopped with it. */
-    private Runnable cancelRequest = () -> { };
+    private @Nullable String working;
 
-    AiReplyButton(Look look, Supplier<Request> request, java.util.function.BiConsumer<String, String> onDraft, Consumer<String> onError, Consumer<String> onDone, Supplier<Writer> writers) {
-        this.look = look;
-        this.request = request;
-        this.onDraft = onDraft;
-        this.onError = onError;
-        this.onDone = onDone;
-        this.writers = writers;
-        button = Icons.iconButton(look.icon(), "", this::pressed);
-        button.getStyleClass().add(look.styleClass());
+    AiReplyButton(String styleClass, String icon, String label, Runnable pressed) {
+        this.icon = icon;
+        button = Icons.iconButton(icon, "", pressed);
+        button.getStyleClass().add(styleClass);
         button.visibleProperty().bind(SHOWN);
         button.managedProperty().bind(SHOWN);
-        idle();
+        show(icon, label);
     }
 
     Button node() { return button; }
 
-    /** A draft or fix is being written (pressing again would cancel it). */
-    boolean busy() { return working != null; }
-
     /** The line that says it's working; hidden otherwise. */
     Node status() { return status.node(); }
 
-    private void showWorking(boolean on) {
-        showWorking(on, false);
+    /** Draws {@code b} as the core has it now, and {@code w}, what it's working on (null: nothing). */
+    void draw(Writing.@Nullable AiButton b, Writing.@Nullable Working w) {
+        if (b != null) show(b.busy() ? Icons.CLOSE : icon, b.label());
+        String doing = w == null ? null : w.text();
+        if (java.util.Objects.equals(doing, working)) return;
+        working = doing;
+        if (doing == null) status.stop();
+        else status.start(doing);
     }
 
-    private void showWorking(boolean on, boolean web) {
-        if (!on) status.stop();
-        else status.start(web ? look.searching(Core.ai().programLabel(Core.ai().program())) : look.working(Core.ai().programLabel(Core.ai().program())));
-    }
-
-    private void pressed() {
-        if (working != null) {
-            working.cancel();
-            cancelRequest.run();
-            return;
-        }
-        Request r = request.get();
-        if (r == null) {
-            onError.accept(look.nothing());
-            onDone.accept(null);
-            return;
-        }
-        Writer w = r.web() ? writers.get().searching() : writers.get();
-        cancelRequest = r.cancel();
-        working = w;
-        show(Icons.CLOSE, look.cancel());
-        showWorking(true, r.web());
-        Thread.ofPlatform().daemon().name("ai-reply").start(() -> {
-            String text = null;
-            String failure = null;
-            try {
-                text = w.write(r.prompt().get());
-            } catch (AiFailure e) {
-                failure = e.getMessage();
-            }
-            String draft = text;
-            String error = failure;
-            Platform.runLater(() -> {
-                working = null;
-                idle();
-                showWorking(false);
-                if (error != null) onError.accept(error);
-                else if (draft != null) {
-                    onDraft.accept(r.chatId(), draft);
-                    Core.ai().playReady(); // the person may be in another window meanwhile
-                }
-                onDone.accept(r.chatId());
-            });
-        });
-    }
-
-    private void idle() { show(look.icon(), look.idle()); }
-
-    private void show(String icon, String text) {
-        button.setGraphic(Icons.icon(icon, 18));
+    private void show(String graphic, String text) {
+        button.setGraphic(Icons.icon(graphic, 18));
         button.setAccessibleText(text);
         button.setTooltip(new Tooltip(text));
-    }
-
-    static Writer replyWriter() {
-        return realWriter(true);
-    }
-
-    /** Correcting needs no files. */
-    static Writer fixWriter() {
-        return realWriter(false);
-    }
-
-    private static Writer realWriter(boolean readFolder) {
-        return realWriter(readFolder, false);
-    }
-
-    private static Writer realWriter(boolean readFolder, boolean web) {
-        AiProgram program = Core.assistant().run(readFolder, web);
-        return new Writer() {
-            @Override public @Nullable String write(String prompt) throws AiFailure { return program.write(prompt); }
-
-            @Override public void cancel() { program.cancel(); }
-
-            @Override public Writer searching() { return web ? this : realWriter(readFolder, true); }
-        };
-    }
-
-    /** The prompt for this chat; pure enough for the composer to call it with what it has. */
-    static String prompt(java.util.List<app.unichat.model.Message> chat, app.unichat.model.@Nullable Message target, String idea) {
-        return prompt(chat, target, idea, java.util.Map.of());
-    }
-
-    static String prompt(java.util.List<app.unichat.model.Message> chat, app.unichat.model.@Nullable Message target, String idea,
-                         java.util.Map<String, String> heard) {
-        return prompt(chat, target, idea, heard, "");
-    }
-
-    /** {@code style}: how the person writes ({@code writing-style.md}). */
-    static String prompt(java.util.List<app.unichat.model.Message> chat, app.unichat.model.@Nullable Message target, String idea,
-                         java.util.Map<String, String> heard, String style) {
-        return prompt(chat, target, idea, heard, style, java.util.List.of());
-    }
-
-    /** {@code examples}: how earlier drafts were corrected, the chat's own first. */
-    static String prompt(java.util.List<app.unichat.model.Message> chat, app.unichat.model.@Nullable Message target, String idea,
-                         java.util.Map<String, String> heard, String style, java.util.List<StyleCorrection> examples) {
-        return Core.assistant().replyPrompt(chat, target, idea, heard, style, examples);
-    }
-
-
-    /** Whisper's turn for the notes of one draft, all together: past it the draft goes with what's done. */
-    private static final java.time.Duration HEARING = java.time.Duration.ofMinutes(3);
-
-    /**
-     * What the chat's voice notes say, by message id: those already transcribed, and {@code toHear} transcribed now
-     * (on this computer). Blocking; one that fails or runs late is left out and appears as a mention.
-     */
-    static java.util.Map<String, String> heard(app.unichat.service.MediaSource svc, java.util.List<app.unichat.model.Message> chat,
-                                               java.util.List<app.unichat.model.Message> toHear) {
-        Transcription transcripts = Core.transcription();
-        java.util.Map<String, String> out = new java.util.HashMap<>();
-        for (app.unichat.model.Message m : chat) {
-            if (m.mediaUrl() != null && transcripts.state(m.mediaUrl()) instanceof Transcript.Done d) out.put(m.id(), d.text());
-        }
-        long deadline = System.nanoTime() + HEARING.toNanos();
-        try {
-            for (app.unichat.model.Message m : toHear) {
-                if (out.containsKey(m.id())) continue;
-                java.time.Duration left = java.time.Duration.ofNanos(deadline - System.nanoTime());
-                if (left.isNegative()) break;
-                String url = java.util.Objects.requireNonNull(m.mediaUrl(), "voiceNotesToHear gives only notes with an address");
-                String text = transcripts.await(url, left);
-                if (text != null) out.put(m.id(), text);
-            }
-        } catch (InterruptedException e) {
-            Thread.currentThread().interrupt();
-        }
-        return out;
     }
 }

@@ -39,6 +39,17 @@ them yet, so their rows keep `—` until it does. What the core decides, and the
   12 at most and none while editing), `EmojiSearchTest`, `StickerFinderTest`, `GifSendFailureTest`.
 Right-click's edit menu and the media button stay each window's own drawing.
 
+The AI around the box (phase 5, the core's half) is the `writing` role too; the web window doesn't draw it yet. What the
+core decides, and the test of each: ⌘I's draft lands in the box of the chat shown, its first gap selected, else becomes
+that chat's draft with a toast (`AiWritingTest.aDraftLandsInTheBoxOfTheChatShownWithItsUndoSaid`,
+`aDraftForAChatLeftGoesToItsDraftAndSaysSo`); ⌘O replaces only what was still written
+(`aCorrectionReplacesOnlyWhatWasStillWritten`, `nothingToCorrectOrNothingChangedIsSaid`); pressing again cancels, and the
+button and its line say so (`pressingAgainWhileItWritesCancelsIt`); a failure is said (`aFailureIsSaidAndTheButtonIsFreeAgain`);
+"Reply with AI" answers that message (`replyingWithAiAnswersThatMessage`); with the AI off there are no buttons
+(`withTheAiOffThereAreNoButtonsAndNothingStarts`). Learning the style from what is sent instead of a draft, the voice notes
+heard for 3 min and heard ahead are the core's (`service/compose/AiWriting`, `Hearing`); the fix modes are `SendQueueTest`
+and `SentFixesTest`. Transcribing a note is the core's `transcription` role already.
+
 | Area | Feature | Web test | Phase |
 |---|---|---|---|
 | Window frame, bars, toasts | Three columns: rail, chat list (260 to 480 px), open chat with its side panel. | WebShellUiTest.itListsTheCoresChats | 1 |

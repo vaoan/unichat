@@ -35,13 +35,23 @@ public final class Composing {
     private @Nullable Sending sending;
 
     private final java.util.concurrent.Executor work;
+    /** Each window's place, where a draft for a chat left goes. */
+    private final java.util.function.Function<String, app.unichat.api.WindowState> places;
+    /** What writes drafts and corrections from the box: the core's program, but in tests. */
+    private volatile java.util.function.Supplier<AiWriter> replyWriters = () -> AiWriter.real(true);
+    private volatile java.util.function.Supplier<AiWriter> fixWriters = () -> AiWriter.real(false);
 
-    /** {@code work}: where what blocks runs (the microphone, cleaning a note up); tests run it at once. */
-    public Composing(ChatService svc, Later later, Toasts toasts, java.util.concurrent.Executor work) {
+    /**
+     * {@code work}: where what blocks runs (the microphone, cleaning a note up, the AI); tests run it at once.
+     * {@code places}: each window's place.
+     */
+    public Composing(ChatService svc, Later later, Toasts toasts, java.util.concurrent.Executor work,
+                     java.util.function.Function<String, app.unichat.api.WindowState> places) {
         this.svc = svc;
         this.later = later;
         this.toasts = toasts;
         this.work = work;
+        this.places = places;
         this.jobs = new ForwardJobs(svc, later);
     }
 
@@ -59,17 +69,35 @@ public final class Composing {
     }
 
     Box of(String window) {
-        if (stopped) return new Box(svc, window, later, toasts, this::sending, work); // its session ended: kept nowhere
+        if (stopped) return made(window); // its session ended: kept nowhere
         synchronized (boxes) {
-            return boxes.computeIfAbsent(window, w -> new Box(svc, w, later, toasts, this::sending, work));
+            return boxes.computeIfAbsent(window, this::made);
         }
+    }
+
+    /** {@code window}'s box and the AI around it. */
+    private Box made(String window) {
+        Box b = new Box(svc, window, later, toasts, this::sending, work);
+        b.useAi(new AiWriting(svc, window, b, places.apply(window), toasts, work, () -> replyWriters, () -> fixWriters));
+        return b;
+    }
+
+    /** Tests and snapshots: what writes a draft from now. */
+    public void useReplyWriter(java.util.function.Supplier<AiWriter> writers) {
+        replyWriters = writers;
+    }
+
+    /** Tests and snapshots: what corrects the box (⌘O) from now. */
+    public void useFixWriter(java.util.function.Supplier<AiWriter> writers) {
+        fixWriters = writers;
     }
 
     /** {@code window}'s AI around its box: the same one each time while it's kept. */
     public app.unichat.api.Writing writing(String window) {
-        if (stopped) return new WindowWriting(svc, this::sending);
+        if (stopped) return new WindowWriting(svc, this::sending, of(window).ai());
+        Box b = of(window);
         synchronized (boxes) {
-            return writings.computeIfAbsent(window, w -> new WindowWriting(svc, this::sending));
+            return writings.computeIfAbsent(window, w -> new WindowWriting(svc, this::sending, b.ai()));
         }
     }
 

@@ -1,0 +1,181 @@
+package app.unichat.service.compose;
+
+import app.unichat.api.AiFailure;
+import app.unichat.api.Core;
+import app.unichat.api.MessageBox;
+import app.unichat.api.Writing;
+import app.unichat.model.Message;
+import app.unichat.service.ScriptedChatService;
+import app.unichat.service.WindowStates;
+import app.unichat.service.WindowViews;
+import app.unichat.support.I18n;
+import app.unichat.support.KeyNames;
+import app.unichat.support.ManualLater;
+import org.jspecify.annotations.Nullable;
+import org.junit.jupiter.api.AfterEach;
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Test;
+
+import java.time.Clock;
+import java.util.List;
+import java.util.concurrent.CopyOnWriteArrayList;
+import java.util.concurrent.atomic.AtomicInteger;
+
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertTrue;
+
+/** The AI around one window's box as the core runs it: drafts, corrections, where a late answer goes, cancelling. */
+class AiWritingTest {
+    private final ScriptedChatService svc = new ScriptedChatService();
+    private final WindowStates states = WindowStates.inMemory();
+    private final WindowViews views = WindowViews.start(svc, states, new ManualLater(), Clock.systemUTC(), Runnable::run);
+    private final MessageBox box = views.messageBox("w");
+    private final Writing writing = views.writing("w");
+    private final List<String> toasts = new CopyOnWriteArrayList<>();
+    private final List<Writing.BoxText> put = new CopyOnWriteArrayList<>();
+    private final List<String> prompts = new CopyOnWriteArrayList<>();
+    private boolean wasOn;
+    private String chat;
+    private String other;
+
+    @BeforeEach
+    void setUp() {
+        wasOn = Core.ai().enabled();
+        Core.ai().setEnabled(true);
+        views.bars("w").onToast(t -> toasts.add(t.text()));
+        writing.onText(put::add);
+        chat = svc.chats().get(0).id();
+        other = svc.chats().get(1).id();
+        box.opened(chat);
+    }
+
+    @AfterEach
+    void stop() {
+        Core.ai().setEnabled(wasOn);
+        WindowViews.forget(svc);
+        svc.stop();
+    }
+
+    private void writers(AiWriter w) {
+        views.composing().useReplyWriter(() -> w);
+        views.composing().useFixWriter(() -> w);
+    }
+
+    private AiWriter answering(String answer) {
+        return p -> {
+            prompts.add(p);
+            return answer;
+        };
+    }
+
+    @Test
+    void aDraftLandsInTheBoxOfTheChatShownWithItsUndoSaid() {
+        writers(answering("Claro, el sábado"));
+        writing.pressAi(chat, AiLooks.REPLY.id(), "sí pero el sábado");
+        assertEquals(List.of(new Writing.BoxText(chat, "Claro, el sábado", 16, 16)), put);
+        assertEquals(List.of(I18n.t("composer.draftReady", KeyNames.key("Z"))), toasts);
+        assertTrue(prompts.getFirst().contains("sí pero el sábado"), "what was written is the draft's idea");
+    }
+
+    @Test
+    void aDraftForAChatLeftGoesToItsDraftAndSaysSo() {
+        AiWriter late = new AiWriter() {
+            @Override public @Nullable String write(String prompt) {
+                box.opened(other); // the person moved on while it wrote
+                return "Para el otro";
+            }
+        };
+        writers(late);
+        writing.pressAi(chat, AiLooks.REPLY.id(), "");
+        assertTrue(put.isEmpty(), "never into another chat's box");
+        assertEquals("Para el otro", states.of("w").draft(chat));
+        assertEquals(List.of(I18n.t("composer.draftElsewhere")), toasts);
+    }
+
+    @Test
+    void aCorrectionReplacesOnlyWhatWasStillWritten() {
+        writers(answering("Hola, ¿cómo estás?"));
+        box.typed(chat, "hola como estas");
+        writing.pressAi(chat, AiLooks.FIX.id(), "hola como estas");
+        assertEquals("Hola, ¿cómo estás?", put.getFirst().text());
+        assertEquals(I18n.t("composer.fixed", KeyNames.key("Z")), toasts.getFirst());
+
+        put.clear();
+        toasts.clear();
+        writers(p -> {
+            box.typed(chat, "hola como estas y"); // kept writing meanwhile
+            return "Hola, ¿cómo estás?";
+        });
+        writing.pressAi(chat, AiLooks.FIX.id(), "hola como estas");
+        assertTrue(put.isEmpty());
+        assertEquals(List.of(I18n.t("composer.fixChanged")), toasts);
+    }
+
+    @Test
+    void nothingToCorrectOrNothingChangedIsSaid() {
+        writers(answering("Ya está bien."));
+        writing.pressAi(chat, AiLooks.FIX.id(), "   ");
+        assertEquals(List.of(AiLooks.FIX.nothing()), toasts);
+        toasts.clear();
+        writing.pressAi(chat, AiLooks.FIX.id(), "Ya está bien.");
+        assertEquals(List.of(I18n.t("composer.fixNothing")), toasts);
+        assertTrue(put.isEmpty());
+    }
+
+    @Test
+    void pressingAgainWhileItWritesCancelsIt() {
+        AtomicInteger cancelled = new AtomicInteger();
+        java.util.concurrent.CompletableFuture<@Nullable String> answer = new java.util.concurrent.CompletableFuture<>();
+        ScriptedChatService elsewhere = new ScriptedChatService();
+        WindowViews slow = WindowViews.start(elsewhere, WindowStates.inMemory(), new ManualLater(), Clock.systemUTC(),
+                r -> Thread.ofVirtual().start(r)); // the writer waits on a thread of its own
+        Writing w = slow.writing("w");
+        slow.composing().useReplyWriter(() -> new AiWriter() {
+            @Override public @Nullable String write(String prompt) {
+                return answer.join();
+            }
+
+            @Override public void cancel() {
+                cancelled.incrementAndGet();
+                answer.complete(null);
+            }
+        });
+        String c = elsewhere.chats().get(0).id();
+        w.pressAi(c, AiLooks.REPLY.id(), "");
+        Writing.AiButton busy = w.view(c).ai().getFirst();
+        assertTrue(busy.busy());
+        assertEquals(AiLooks.REPLY.cancel(), busy.label());
+        assertEquals(1, w.view(c).working().size(), "its line under the box");
+        w.pressAi(c, AiLooks.REPLY.id(), "");
+        assertEquals(1, cancelled.get());
+        WindowViews.forget(elsewhere);
+        elsewhere.stop();
+    }
+
+    @Test
+    void aFailureIsSaidAndTheButtonIsFreeAgain() {
+        writers(p -> { throw new AiFailure("Not logged in"); });
+        writing.pressAi(chat, AiLooks.REPLY.id(), "");
+        assertEquals(List.of("Not logged in"), toasts);
+        assertTrue(writing.view(chat).ai().stream().noneMatch(Writing.AiButton::busy));
+        assertTrue(writing.view(chat).working().isEmpty());
+    }
+
+    @Test
+    void replyingWithAiAnswersThatMessage() {
+        Message theirs = svc.messages(chat).stream().filter(m -> !m.outgoing()).findFirst().orElseThrow();
+        writers(answering("Sí"));
+        writing.replyWithAi(chat, theirs.id(), "");
+        assertEquals(MessageBox.Mode.REPLY, box.view(chat).mode());
+        assertTrue(prompts.getFirst().contains("chose to reply to this message"), prompts.getFirst());
+    }
+
+    @Test
+    void withTheAiOffThereAreNoButtonsAndNothingStarts() {
+        Core.ai().setEnabled(false);
+        writers(answering("no"));
+        assertTrue(writing.view(chat).ai().isEmpty());
+        writing.pressAi(chat, AiLooks.REPLY.id(), "x");
+        assertTrue(put.isEmpty() && prompts.isEmpty());
+    }
+}

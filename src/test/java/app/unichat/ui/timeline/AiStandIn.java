@@ -15,13 +15,13 @@ final class AiStandIn {
     private AiStandIn() {}
 
     /** Learning goes through {@code w} from now on; gives back the assistant it replaced, to put back after. */
-    static Assistant learningWith(AiReplyButton.Writer w) {
+    static Assistant learningWith(app.unichat.service.compose.AiWriter w) {
         Assistant was = Core.assistant();
         Core.use(new Assistance(() -> program(w)));
         return was;
     }
 
-    static AiProgram program(AiReplyButton.Writer w) {
+    static AiProgram program(app.unichat.service.compose.AiWriter w) {
         return new AiProgram() {
             @Override public @Nullable String write(String prompt) throws AiFailure { return w.write(prompt); }
 

@@ -19,8 +19,26 @@ public interface Writing {
      */
     record Queued(long n, String text, String wouldAnswer, String sendNow, String cancel) {}
 
-    /** What {@code chatId} shows: the texts waiting there, in the order they go, and the ids of my messages being corrected. */
-    record WritingView(List<Queued> queued, List<String> fixing) {}
+    /**
+     * An AI button beside the box ({@code draft}: ⌘I writes a reply; {@code fix}: ⌘O corrects what's written): its id,
+     * its icon's name, what it says now (pressed while working, it cancels) and whether it's working.
+     */
+    record AiButton(String id, String icon, String label, boolean busy) {}
+
+    /** A line under the box while the AI works ("Writing with Claude…"); the window counts the seconds beside it. */
+    record Working(String id, String text) {}
+
+    /**
+     * Text the core puts in the box of {@code chatId}, the chat the window shows: the AI's draft or correction, as an edit
+     * the person can undo, with the selection after it ({@code from} to {@code to}: a gap to fill, or the caret at the end).
+     */
+    record BoxText(String chatId, String text, int from, int to) {}
+
+    /**
+     * What {@code chatId} shows: the texts waiting there, in the order they go, the ids of my messages being corrected,
+     * the AI's buttons (none with the AI off) and what it's working on.
+     */
+    record WritingView(List<Queued> queued, List<String> fixing, List<AiButton> ai, List<Working> working) {}
 
     /** What the window shows now for {@code chatId} (null: none open, nothing). */
     WritingView view(@Nullable String chatId);
@@ -36,6 +54,22 @@ public interface Writing {
      * said as it ends; asked again while going, nothing more starts. Done once edited or left as it was.
      */
     CompletableFuture<Void> fixMessage(String chatId, String messageId);
+
+    /**
+     * The AI button {@code buttonId} pressed in {@code chatId}, with {@code text} what the box holds: it starts (a draft
+     * answers the chat, built on the text; a correction corrects the text), or cancels the one working. What comes is
+     * {@link #onText}'s for the chat shown, or that chat's draft with a toast; what fails, a toast.
+     */
+    void pressAi(String chatId, String buttonId, String text);
+
+    /** "Reply with AI" on {@code messageId}: the box replies to it and a draft starts from {@code text}, unless one is working. */
+    void replyWithAi(String chatId, String messageId, String text);
+
+    /** The voice notes a draft of {@code chatId} would answer are transcribed now, so asking for the draft won't wait. */
+    void hearAhead(String chatId);
+
+    /** Hears what the core puts in the box ({@link BoxText}); null stops. */
+    void onText(java.util.function.@Nullable Consumer<BoxText> listener);
 
     /** Hears that the view changed (ask {@link #view} again); null stops. */
     void onChanged(@Nullable Runnable listener);

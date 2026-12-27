@@ -50,16 +50,17 @@ class AiShortcutUiTest {
         }
         Platform.setImplicitExit(false);
         CountDownLatch wrote = new CountDownLatch(1);
-        AiReplyButton.Writer writer = p -> {
+        app.unichat.service.compose.AiWriter writer = p -> {
             wrote.countDown();
             return "Borrador";
         };
         app.unichat.api.Assistant was = AiStandIn.learningWith(writer); // learning runs in the core, with its own program
+        MockChatService svc = new MockChatService();
         try {
             Scene scene = fx(() -> {
                 AiButtons.show(true);
                 Stage stage = new Stage();
-                MainView view = new MainView(new MockChatService(), stage, () -> { }, url -> { });
+                MainView view = new MainView(svc, stage, () -> { }, url -> { });
                 Scene sc = new Scene(view, 1100, 700);
                 Theme.register(sc);
                 stage.setScene(sc);
@@ -68,8 +69,7 @@ class AiShortcutUiTest {
                 return sc;
             });
             FxWait.settled(); // the core opens the chat, then the window draws it with its message box
-            FxWait.onFx(() -> scene.getRoot().lookupAll("*").stream().filter(Composer.class::isInstance).map(Composer.class::cast)
-                    .findFirst().orElseThrow().useAiWriter(() -> writer));
+            app.unichat.service.WindowViews.of(svc).composing().useReplyWriter(() -> writer); // the core writes the draft
             FxWait.until("the chat list and the text box show",
                     () -> scene.getRoot().lookup(".chat-cell") != null && scene.getRoot().lookup(".composer-row .text-area") != null);
             FxWait.settled();

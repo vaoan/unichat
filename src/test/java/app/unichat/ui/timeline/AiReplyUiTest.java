@@ -35,7 +35,7 @@ class AiReplyUiTest {
     private Composer composer;
     @SuppressWarnings("NullAway.Init") // the @BeforeEach sets it
     private Stage stage;
-    private final List<String> errors = new ArrayList<>();
+    private final List<String> errors = new java.util.concurrent.CopyOnWriteArrayList<>();
     private final List<String> prompts = new ArrayList<>();
 
     @BeforeAll
@@ -77,8 +77,8 @@ class AiReplyUiTest {
         });
     }
 
-    private void writer(AiReplyButton.Writer w) throws InterruptedException {
-        FxWait.onFx(() -> composer.useAiWriter(() -> w));
+    private void writer(app.unichat.service.compose.AiWriter w) throws InterruptedException {
+        FxWait.onFx(() -> app.unichat.service.WindowViews.ofItsOwn(svc).composing().useReplyWriter(() -> w));
         app.unichat.api.Assistant replaced = AiStandIn.learningWith(w); // learning runs in the core, with its own program
         if (was == null) was = replaced;
     }
@@ -115,13 +115,13 @@ class AiReplyUiTest {
     @Test
     void gapsInBracketsLetTheDraftSearchTheWebAndNothingElseDoes() throws Exception {
         List<Boolean> searched = new ArrayList<>();
-        AiReplyButton.Writer plain = new AiReplyButton.Writer() {
+        app.unichat.service.compose.AiWriter plain = new app.unichat.service.compose.AiWriter() {
             // Learning how the person writes calls the program too: only the drafts count here.
             @Override public String write(String p) {
                 if (p.startsWith("Draft the message")) searched.add(false);
                 return "listo";
             }
-            @Override public AiReplyButton.Writer searching() {
+            @Override public app.unichat.service.compose.AiWriter searching() {
                 return p -> {
                     if (p.startsWith("Draft the message")) searched.add(true);
                     return "listo, buscado";
@@ -173,7 +173,7 @@ class AiReplyUiTest {
     void aPlusOrMinusWrittenWithTheTextMakesItLongerOrShorter() throws Exception {
         int before = svc.messages(CHAT).size();
         List<Boolean> searched = new ArrayList<>();
-        writer(new AiReplyButton.Writer() {
+        writer(new app.unichat.service.compose.AiWriter() {
             @Override public String write(String p) {
                 if (!p.startsWith("Draft the message")) return "listo"; // learning how the person writes calls it too
                 prompts.add(p);
@@ -181,7 +181,7 @@ class AiReplyUiTest {
                 return p.contains("Expand it") ? "Sí, nos vemos el sábado. Llevo algo de comer, ¿te parece?" : "Sí, el sábado";
             }
 
-            @Override public AiReplyButton.Writer searching() {
+            @Override public app.unichat.service.compose.AiWriter searching() {
                 return p -> {
                     searched.add(true);
                     return "buscado";
@@ -215,9 +215,9 @@ class AiReplyUiTest {
 
     private Button fixButton() { return (Button) composer.lookup(".ai-fix-button"); }
 
-    private void pressFix(AiReplyButton.Writer w) throws InterruptedException {
+    private void pressFix(app.unichat.service.compose.AiWriter w) throws InterruptedException {
         FxWait.onFx(() -> {
-            composer.useFixWriter(() -> w);
+            app.unichat.service.WindowViews.ofItsOwn(svc).composing().useFixWriter(() -> w);
             fixButton().fire();
         });
     }
@@ -254,7 +254,7 @@ class AiReplyUiTest {
             }
             return "Hola";
         });
-        assertTrue(fx(() -> composer.lookupAll(".ai-status").stream().anyMatch(javafx.scene.Node::isVisible)), "working");
+        FxWait.until("working, as the core says", () -> composer.lookupAll(".ai-status").stream().anyMatch(javafx.scene.Node::isVisible));
         assertTrue(fx(() -> composer.lookupAll(".ai-status .label").stream()
                 .anyMatch(n -> ((javafx.scene.control.Label) n).getText().startsWith("Corrigiendo el texto con "))));
         release.countDown();
@@ -266,10 +266,10 @@ class AiReplyUiTest {
     @Test
     void holdingTheShortcutDoesNotCancelWhatItStarted() throws Exception {
         CountDownLatch release = new CountDownLatch(1);
-        List<Boolean> cancelled = new ArrayList<>();
+        List<Boolean> cancelled = new java.util.concurrent.CopyOnWriteArrayList<>();
         write("ola");
         FxWait.onFx(() -> {
-            composer.useFixWriter(() -> new AiReplyButton.Writer() {
+            app.unichat.service.WindowViews.ofItsOwn(svc).composing().useFixWriter(() -> new app.unichat.service.compose.AiWriter() {
                 @Override public @Nullable String write(String p) {
                     try {
                         release.await();
@@ -287,12 +287,14 @@ class AiReplyUiTest {
             composer.aiKeyPressed(javafx.scene.input.KeyCode.O);
             composer.aiKeyPressed(javafx.scene.input.KeyCode.O);
         });
+        FxWait.settled(); // what the window told has reached the core
+        FxWait.until("working", () -> composer.lookupAll(".ai-status").stream().anyMatch(javafx.scene.Node::isVisible));
         assertTrue(cancelled.isEmpty(), "a repeat of the same press");
         FxWait.onFx(() -> {
             composer.aiKeyReleased(javafx.scene.input.KeyCode.O);
             composer.aiKeyPressed(javafx.scene.input.KeyCode.O);
         });
-        assertEquals(1, cancelled.size(), "a new press cancels, as the button does");
+        FxWait.until("a new press cancels, as the button does", () -> cancelled.size() == 1);
     }
 
     @Test
@@ -317,7 +319,7 @@ class AiReplyUiTest {
     void correctingNothingAsksForTextAndRightTextIsSaid() throws Exception {
         pressFix(p -> "no debería correr");
         FxWait.until("a message about how it went", () -> !errors.isEmpty());
-        assertEquals(AiReplyButton.FIX.nothing(), errors.get(0));
+        assertEquals(app.unichat.service.compose.AiLooks.FIX.nothing(), errors.get(0));
         errors.clear();
         write("Todo bien.");
         pressFix(p -> "Todo bien.");
@@ -368,7 +370,7 @@ class AiReplyUiTest {
     @Test
     void pressedAgainItCancelsAndFailuresAreSaid() throws Exception {
         CountDownLatch cancelled = new CountDownLatch(1);
-        writer(new AiReplyButton.Writer() {
+        writer(new app.unichat.service.compose.AiWriter() {
             @Override public @Nullable String write(String p) throws AiFailure {
                 try {
                     cancelled.await();
@@ -383,7 +385,7 @@ class AiReplyUiTest {
         press();
         assertEquals("Cancelar el borrador con IA", fx(() -> button().getAccessibleText()));
         press();
-        FxWait.until("the button back to idle", () -> button().getAccessibleText().equals(AiReplyButton.REPLY.idle()));
+        FxWait.until("the button back to idle", () -> button().getAccessibleText().equals(app.unichat.service.compose.AiLooks.REPLY.idle()));
         assertEquals("", text());
         assertTrue(errors.isEmpty());
 
@@ -422,9 +424,9 @@ class AiReplyUiTest {
     @Test
     void lookingUpGapsSaysItsSearchingTheWeb() throws Exception {
         CountDownLatch release = new CountDownLatch(1);
-        writer(new AiReplyButton.Writer() {
+        writer(new app.unichat.service.compose.AiWriter() {
             @Override public String write(String p) { return "listo"; }
-            @Override public AiReplyButton.Writer searching() {
+            @Override public app.unichat.service.compose.AiWriter searching() {
                 return p -> {
                     try {
                         if (p.startsWith("Draft the message")) release.await();

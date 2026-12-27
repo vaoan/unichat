@@ -150,6 +150,7 @@ public final class ThreadPane extends BorderPane {
         sendQueueView = new SendQueueView(writing, () -> chat == null ? null : chat.id());
         composer.showAbove(sendQueueView);
         writing.onChanged(() -> {
+            composer.writingChanged(); // the AI's buttons and lines
             messageFixer.changed();
             sendQueueView.onChange().run();
         });

@@ -66,8 +66,6 @@ public final class Composer extends VBox {
     private app.unichat.api.MessageBox.BoxView shown;
     private final Consumer<String> onError;
     private @Nullable String chatId;
-    /** The message answered (the core's mode, kept here for the AI's draft, which answers it). */
-    private @Nullable Message replyTo;
     private final HBox row;
     /** The rounded box: one line (row), or the text above the buttons when they would leave it too little room. */
     private final VBox frame;
@@ -83,6 +81,8 @@ public final class Composer extends VBox {
     private final Button send;
     private final VoiceRecording voice;
     private final ComposerAi ai;
+    /** The core's AI around this window's box (and its queue). */
+    private final app.unichat.api.Writing writing;
     /** The rounded box, or the voice bar while recording: what's in its place. */
     private Node boxShown;
 
@@ -154,12 +154,9 @@ public final class Composer extends VBox {
 
             @Override public void showInstead(@Nullable Node bar) { Composer.this.showInstead(bar); }
         });
-        ai = new ComposerAi(svc, input, drafts, onError, new ComposerAi.Box() {
+        writing = drafts.roles(svc).writing();
+        ai = new ComposerAi(writing, input, drafts, new ComposerAi.Box() {
             @Override public @Nullable String chatId() { return chatId; }
-
-            @Override public @Nullable Message replyTo() { return replyTo; }
-
-            @Override public void reply(Message m) { Composer.this.reply(m); }
 
             @Override public void focus() { Composer.this.focus(); }
         });
@@ -189,16 +186,17 @@ public final class Composer extends VBox {
 
         acceptDrops(this);
         box.onChanged(() -> Platform.runLater(this::refreshView)); // the core changed the mode (another chat opened)
+        writing.onChanged(this::writingChanged); // a ThreadPane that takes the window's listener calls it in turn
     }
 
     /** Draws the box as the core says it is now for the open chat. */
     private void refreshView() {
         shown = box.view(chatId);
-        if (shown.mode() == app.unichat.api.MessageBox.Mode.NONE) replyTo = null;
         input.setPromptText(shown.placeholder());
         updateBanner();
         refreshVoice();
         voice.draw(shown);
+        ai.refresh();
     }
 
     private boolean editing() { return shown.mode() == app.unichat.api.MessageBox.Mode.EDIT; }
@@ -230,7 +228,6 @@ public final class Composer extends VBox {
         // In the window's order: after what was typed there, which it ends.
         if (!java.util.Objects.equals(was, newChatId)) drafts.call(() -> box.opened(newChatId));
         chatId = newChatId;
-        replyTo = null;
         refreshView();
         loadingDraft = true; // NOPMD: UnusedAssignment, read by the text's listener the change below fires
         try {
@@ -315,17 +312,16 @@ public final class Composer extends VBox {
     /** Runs before a recording starts: what's playing shouldn't end up in it. */
     void setBeforeRecording(Runnable r) { voice.setBeforeRecording(r); }
 
-    /** Tests: a stand-in for the AI program. */
-    void useAiWriter(java.util.function.Supplier<AiReplyButton.Writer> writers) { ai.useAiWriter(writers); }
+    /** The core transcribes now the voice notes a draft of the open chat would answer (a note just arrived). */
+    void hearAhead() {
+        String open = chatId;
+        if (open != null && AiReplyButton.SHOWN.get()) drafts.call(() -> writing.hearAhead(open));
+    }
 
-    /** Tests: a stand-in for the AI program that corrects. */
-    void useFixWriter(java.util.function.Supplier<AiReplyButton.Writer> writers) { ai.useFixWriter(writers); }
-
-    /** Transcribes now the voice notes a draft of the open chat would answer ({@link ComposerAi#hearAhead}). */
-    void hearAhead() { ai.hearAhead(); }
-
-    /** A draft for {@code forChat} has arrived (package-visible for tests). */
-    void aiDraft(String forChat, String draft) { ai.aiDraft(forChat, draft); }
+    /** The core's AI changed (a draft started or ended): its buttons and lines are drawn again. */
+    void writingChanged() {
+        Platform.runLater(ai::refresh);
+    }
 
     /** Answers {@code m} with a draft ({@link ComposerAi#replyWithAi}). */
     void replyWithAi(Message m) { ai.replyWithAi(m); }
@@ -334,7 +330,6 @@ public final class Composer extends VBox {
         String open = chatId;
         if (open == null) return;
         box.reply(open, m.id());
-        replyTo = m;
         refreshView();
         focus();
     }
@@ -344,7 +339,6 @@ public final class Composer extends VBox {
         String open = chatId;
         if (open == null) return null;
         String id = box.takeReply(open);
-        replyTo = null;
         refreshView();
         return id;
     }
@@ -355,7 +349,6 @@ public final class Composer extends VBox {
         String body = box.edit(open, m.id());
         refreshView();
         if (!editing()) return; // the core refused it: not one of mine on the server
-        replyTo = null;
         putEdited(body);
     }
 
@@ -422,7 +415,6 @@ public final class Composer extends VBox {
         String open = chatId;
         if (open == null || files == null || files.isEmpty()) return;
         var _ = box.attach(open, wayId, Pasting.paths(files));
-        replyTo = null;
         refreshView();
     }
 
@@ -537,7 +529,6 @@ public final class Composer extends VBox {
         String body = box.editLast(open);
         if (body == null) return;
         e.consume();
-        replyTo = null;
         refreshView();
         putEdited(body);
     }
@@ -546,13 +537,10 @@ public final class Composer extends VBox {
         String text = input.getText().strip();
         String open = chatId;
         if (text.isEmpty() || open == null) return;
-        boolean edit = editing();
         // After what was typed: the core edits it, or sends it (corrected first or after, as the person chose).
         drafts.call(() -> { var _ = box.send(open, text); });
-        if (!edit) ai.sent(open, text);
         input.clear();
         drafts.setDraft(open, "");
-        replyTo = null;
         shown = ComposerKeys.sent(shown); // what the core makes of it, drawn at once
         updateBanner();
         refreshVoice();
@@ -600,7 +588,6 @@ public final class Composer extends VBox {
 
     private void cancelMode() {
         String open = chatId;
-        replyTo = null;
         if (open == null) return;
         if (box.cancelMode(open)) input.clear();
         refreshView();
@@ -626,6 +613,7 @@ public final class Composer extends VBox {
     public void dispose() {
         stopTyping();
         box.onChanged(null);
+        ai.dispose();
     }
 
     private void stopTyping() {

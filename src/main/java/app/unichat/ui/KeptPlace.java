@@ -26,7 +26,10 @@ public final class KeptPlace {
         return t;
     });
 
-    private final WindowState state;
+    /** Where the core keeps this window; a place made alone takes its own window's once its roles are made. */
+    private volatile WindowState state;
+    /** Made by {@link #alone}: its place becomes its roles' window's, so the core and the window keep the same drafts. */
+    private boolean alone; // guarded by this
     /** The window's focus as followed, until the view goes (the stage outlives it). */
     private javafx.beans.value.@Nullable ObservableValue<Boolean> focus;
     private final javafx.beans.value.ChangeListener<Boolean> onFocus = (o, was, focused) -> tell(s -> s.focus(focused));
@@ -57,13 +60,18 @@ public final class KeptPlace {
         if (r == null) {
             r = app.unichat.service.WindowViews.ofItsOwn(svc).roles("alone-" + java.util.UUID.randomUUID());
             roles = r;
+            if (alone) state = r.place(); // what the core writes there (an AI draft for a chat left) is what the box reads
         }
         return r;
     }
 
     /** A place kept nowhere but in memory, for a part built alone (a test's message box). */
     public static KeptPlace alone() {
-        return new KeptPlace(WindowStates.inMemory().of("alone"));
+        KeptPlace p = new KeptPlace(WindowStates.inMemory().of("alone"));
+        synchronized (p) {
+            p.alone = true;
+        }
+        return p;
     }
 
     /** Tells the core, after everything told before. A core that can't hear it (gone) is said on stderr. */

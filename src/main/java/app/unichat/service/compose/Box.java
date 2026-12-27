@@ -30,6 +30,10 @@ final class Box implements MessageBox {
     private final java.util.function.Supplier<Sending> sending;
     private final VoiceNoting voice;
     private volatile @Nullable Runnable listener;
+    /** The window's AI around this box, told what's typed, sent and shown; none until {@link #useAi}. */
+    private volatile @Nullable AiWriting ai;
+    /** The chat the window shows (null: none). */
+    private volatile @Nullable String shown;
 
     /** The chat the mode is about, the mode, and the message it replies to or edits. Guarded by this. */
     private @Nullable String modeChat;
@@ -47,6 +51,23 @@ final class Box implements MessageBox {
         this.toasts = toasts;
         this.sending = sending;
         this.voice = new VoiceNoting(svc, work, this::say, this::changed, sending);
+    }
+
+    void useAi(AiWriting writing) {
+        ai = writing;
+    }
+
+    /** The window's AI around this box. */
+    AiWriting ai() {
+        return java.util.Objects.requireNonNull(ai, "made with its AI (Composing.made)");
+    }
+
+    /** The chat the window shows now (null: none). */
+    @Nullable String shown() { return shown; }
+
+    /** The message {@code chatId}'s box replies to now, or null. */
+    synchronized @Nullable Message replyTarget(String chatId) {
+        return chatId.equals(modeChat) && mode == Mode.REPLY ? target : null;
     }
 
     /** {@code text} as this window's toast. */
@@ -84,6 +105,8 @@ final class Box implements MessageBox {
 
     @Override
     public void typed(String chatId, String text) {
+        AiWriting a = ai;
+        if (a != null) a.typed(chatId, text);
         boolean tell;
         String stopIn;
         synchronized (this) {
@@ -151,7 +174,11 @@ final class Box implements MessageBox {
 
     /** The window opened {@code chatId}: typing told elsewhere stops, a mode of another chat is left, a recording discarded. */
     void placed(@Nullable String chatId) {
+        boolean moved = !java.util.Objects.equals(shown, chatId);
+        shown = chatId;
         voice.opened(chatId);
+        AiWriting a = ai;
+        if (a != null && moved) a.opened(chatId);
         String stopIn = null;
         boolean left = false;
         synchronized (this) {
@@ -168,6 +195,8 @@ final class Box implements MessageBox {
     /** The window went: what it typed stops, and what it recorded goes. */
     void gone() {
         voice.discard(null);
+        AiWriting a = ai;
+        if (a != null) a.gone();
         String stopIn;
         synchronized (this) {
             stopIn = endTyping();
@@ -188,6 +217,8 @@ final class Box implements MessageBox {
             if (here) leaveMode();
         }
         stopTyping(chatId);
+        AiWriting a = ai;
+        if (a != null && was != Mode.EDIT) a.sent(chatId, said); // a draft changed before it went teaches the style
         CompletableFuture<Void> sent = was == Mode.EDIT && m != null
                 ? svc.editMessage(chatId, m.id(), said) // always: the same text confirmed makes the network write it as written
                 : sending.get().send(chatId, said, was == Mode.REPLY && m != null ? m.id() : null);
