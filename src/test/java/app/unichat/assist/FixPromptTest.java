@@ -20,6 +20,7 @@ class FixPromptTest {
         assertTrue(p.contains("never their style"), p);
         assertFalse(p.contains("Respect the way they write"), p);
         assertFalse(p.contains("<style-"), "no learned style reaches a fix");
+        assertEquals(p.indexOf("á é í ó ú"), p.lastIndexOf("á é í ó ú"), "the accents rule said once: " + p);
     }
 
     @Test

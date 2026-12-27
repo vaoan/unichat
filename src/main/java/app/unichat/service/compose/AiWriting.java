@@ -149,11 +149,14 @@ final class AiWriting {
         if (chat.isEmpty()) return () -> say(draft.look.nothing());
         Message target = box.replyTarget(chatId);
         Message editing = box.editTarget(chatId); // a message of mine being edited: rewritten, never answered
-        boolean web = Core.assistant().hasGaps(idea);
+        // A rewrite leaves [brackets] as they are: no web, whatever the message being edited says.
+        boolean web = editing == null && Core.assistant().hasGaps(idea);
         AiWriter w = web ? replyWriters.get().get().searching() : replyWriters.get().get();
         long turn = begin(draft, w, web);
         return () -> {
-            List<Message> toHear = Core.ai().hearVoiceNotes() ? Core.assistant().voiceNotesToHear(chat, target) : List.of();
+            // The notes a reply would answer have nothing to do with a message being rewritten.
+            List<Message> toHear = editing == null && Core.ai().hearVoiceNotes() ? Core.assistant().voiceNotesToHear(chat, target)
+                    : List.of();
             StyleStore style = Core.style();
             Map<String, String> heard = Hearing.heard(chat, toHear);
             List<StyleCorrection> examples = style.examples(chatId, EXAMPLES);
@@ -161,7 +164,9 @@ final class AiWriting {
             String prompt = editing != null ? Core.assistant().editPrompt(chat, editing, idea, heard, style.text(), examples)
                     : Core.assistant().replyPrompt(chat, target, idea, heard, style.text(), examples);
             String result = write(draft, turn, w, prompt);
-            if (result != null) drafted(chatId, result, editing == null);
+            if (result == null) return;
+            if (editing == null) drafted(chatId, result);
+            else rewritten(chatId, editing, result);
         };
     }
 
@@ -203,10 +208,9 @@ final class AiWriting {
         return failure == null ? text : null;
     }
 
-    /** A draft (or a rewrite, not a {@code reply}) for {@code forChat}: into its box when shown, else that chat's draft, since what was written there was its idea. */
-    private void drafted(String forChat, String text, boolean reply) {
-        // What's sent instead of a reply's draft teaches how the person writes; an edit is sent as an edit, never compared.
-        if (reply) drafts.drafted(forChat, text);
+    /** A draft for {@code forChat}: into its box when shown, else that chat's draft, since what was written there was its idea. */
+    private void drafted(String forChat, String text) {
+        drafts.drafted(forChat, text); // what's sent instead teaches how the person writes
         learnFrom(forChat, List.copyOf(svc.messages(forChat)));
         if (!forChat.equals(box.shown())) {
             place.setDraft(forChat, text);
@@ -215,6 +219,21 @@ final class AiWriting {
         }
         int[] gap = Core.assistant().firstGap(text); // one it couldn't fill: selected, to type it in
         put(new Writing.BoxText(forChat, text, gap == null ? text.length() : gap[0], gap == null ? text.length() : gap[1]));
+        say(I18n.t("composer.draftReady", KeyNames.key("Z")));
+    }
+
+    /**
+     * {@code editing} rewritten: into the box only while it still edits that message in the chat shown. Anywhere else
+     * it would go out as a new message, or over another one; never a reply's draft (an edit is sent as an edit).
+     */
+    private void rewritten(String forChat, Message editing, String text) {
+        learnFrom(forChat, List.copyOf(svc.messages(forChat)));
+        Message now = box.editTarget(forChat);
+        if (!forChat.equals(box.shown()) || now == null || !now.id().equals(editing.id())) {
+            say(I18n.t("composer.rewriteGone"));
+            return;
+        }
+        put(new Writing.BoxText(forChat, text, text.length(), text.length()));
         say(I18n.t("composer.draftReady", KeyNames.key("Z")));
     }
 

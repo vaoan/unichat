@@ -32,7 +32,8 @@ class AiWritingEditTest {
     private final List<String> asked = new CopyOnWriteArrayList<>();
     private final Assistant was = install();
     private final ScriptedChatService svc = new ScriptedChatService();
-    private final WindowViews views = WindowViews.start(svc, WindowStates.inMemory(), new ManualLater(), Clock.systemUTC(), Runnable::run);
+    private final WindowStates states = WindowStates.inMemory();
+    private final WindowViews views = WindowViews.start(svc, states, new ManualLater(), Clock.systemUTC(), Runnable::run);
     private final MessageBox box = views.composing().box("w");
     private final Writing writing = views.composing().writing("w");
     private final List<Writing.BoxText> put = new CopyOnWriteArrayList<>();
@@ -122,5 +123,56 @@ class AiWritingEditTest {
         writing.pressAi(chat, AiLooks.REPLY.id(), "");
         assertTrue(prompts.getFirst().startsWith("Draft the message"), prompts.getFirst());
         assertTrue(asked.contains("drafted"), asked.toString());
+    }
+
+    /** A rewrite that comes back once the edit is over never lands: it would go out as a new message or over another. */
+    @Test
+    void aRewriteForAnEditThatEndedIsDropped() throws Exception {
+        Message x = mine("si voy denuevo");
+        Message y = mine("otro mensaje");
+        List<String> toasts = new CopyOnWriteArrayList<>();
+        views.bars("w").onToast(t -> toasts.add(t.text()));
+        for (Runnable meanwhile : List.<Runnable>of(() -> box.cancelMode(chat), () -> box.edit(chat, y.id()),
+                () -> box.opened(svc.chats().get(1).id()))) {
+            box.opened(chat);
+            box.edit(chat, x.id());
+            views.composing().useReplyWriter(() -> p -> {
+                meanwhile.run();
+                return "Sí, voy de nuevo";
+            });
+            writing.pressAi(chat, AiLooks.REPLY.id(), "si voy denuevo");
+        }
+        assertTrue(put.isEmpty(), "never into the box: " + put);
+        assertEquals("", states.of("w").draft(chat), "nor the chat's draft");
+        assertEquals(java.util.Collections.nCopies(3, app.unichat.support.I18n.t("composer.rewriteGone")), toasts);
+    }
+
+    /** A rewrite never searches the web, nor waits for voice notes picked for a reply, brackets or not. */
+    @Test
+    void aRewriteNeverSearchesNorHearsVoiceNotes() throws Exception {
+        boolean hearing = Core.ai().hearVoiceNotes();
+        Core.ai().setHearVoiceNotes(true);
+        try {
+            List<String> how = new CopyOnWriteArrayList<>();
+            views.composing().useReplyWriter(() -> new AiWriter() {
+                @Override public String write(String p) {
+                    how.add("plain");
+                    return "ok";
+                }
+
+                @Override public AiWriter searching() {
+                    how.add("searching");
+                    return this;
+                }
+            });
+            Message m = mine("nos vemos en [lugar]");
+            box.edit(chat, m.id());
+            asked.clear();
+            writing.pressAi(chat, AiLooks.REPLY.id(), "nos vemos en [lugar]");
+            assertEquals(List.of("plain"), how);
+            assertFalse(asked.contains("voiceNotesToHear"), asked.toString());
+        } finally {
+            Core.ai().setHearVoiceNotes(hearing);
+        }
     }
 }

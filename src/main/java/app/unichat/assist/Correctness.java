@@ -18,36 +18,46 @@ public final class Correctness {
             + "voice stays: their words, their slang, their tone and how informal they are, emojis, how they laugh (\"XD\", "
             + "\"jajaja\"), mixing languages, and short messages. Their style never overrides this.";
 
+    /** Words that say something is left out or rarely there: "sin", "omite", "drops", "rarely"… */
+    private static final String MISSING = "(?:sin|no usa|no pone|omite|olvida|quita|faltan?|rara vez|casi nunca|nunca"
+            + "|without|omits?|omitted|drops?|dropped|skips?|skipped|forgets?|leaves out|missing|rarely|never|no)";
+    /** What correct writing needs: accents, opening signs, capitals, apostrophes, punctuation. */
+    private static final String NEEDED = "(?:tildes?|acentos?|accents?|diacritics?|signos? de (?:apertura|interrogaci|exclamaci)|[¿¡]"
+            + "|may[uú]sculas? al|capital letters?|capitals at|apostrophes?|ap[oó]strofes?|comas|commas|puntuaci[oó]n|punctuation)";
+    /** Up to three words between them, each a run of letters then of other chars: linear, the classes don't overlap. */
+    private static final String NEAR = "[^\\p{L}]+(?:\\p{L}+[^\\p{L}]+){0,3}?";
+
     /**
-     * A bullet that keeps a mistake as a trait, in English or Spanish (the file is in the person's language): typos,
-     * misspellings, accents or ¿¡ dropped, words fused, no capitals. Whole bullets go: one that names a mistake carries
-     * its examples ("denuevo"), which the AI would copy.
+     * A line that keeps a mistake as a trait, in English or Spanish (the file is in the person's language): typos,
+     * misspellings, accents, ¿¡, capitals, apostrophes or punctuation left out, words fused or split wrongly. Only
+     * naming a capital, an accent or a sign isn't one ("MAYÚSCULAS para enfatizar", "«¡Epa!»", "el acento paisa").
      */
-    private static final Pattern MISTAKE = Pattern.compile("typo|misspel|spelling|ortograf|errat|error|mistake|accent|acento|tilde"
-            + "|diacrit|(sin|no usa|omite|olvida|quita|drops?|dropped|omits?|omitted|skips?|without|no)\\W{1,4}[¿¡]"
-            + "|[¿¡][^\\n]{0,30}(dropp|omit|skipp|missing|left out|rara vez|nunca|casi no)"
-            + "|fused|run together|pegad|fusionad|palabras (juntas|unidas)|lower ?-?case|min[uú]scul|no capital"
-            + "|without capital|capitaliz|may[uú]scul|grammar|gram[aá]tic|punctuation missing|no punctuation|sin puntuaci",
-            Pattern.CASE_INSENSITIVE | Pattern.UNICODE_CASE);
+    private static final Pattern MISTAKE = Pattern.compile("typo|misspel|errata|errores? (?:de )?(?:tipeo|tecleo|dedo|ortograf)"
+            + "|faltas? de ortograf|ortograf[ií]a (?:relajada|descuidada|libre|informal|floja)|(?:loose|sloppy|careless|casual) spelling"
+            + "|spelling (?:mistakes?|errors?)|grammar (?:mistakes?|errors?)|errores? gramatical"
+            + "|fused|run together|jun?tas? (?:las )?palabras|palabras (?:pegadas|juntas|unidas|fusionadas)|no separa|separa mal|split wrong"
+            + "|lower ?-?case|min[uú]scula"
+            + "|\\b" + MISSING + NEAR + NEEDED
+            + "|" + NEEDED + NEAR + "(?:dropped|omitted|omitid|missing|skipped|left out|ausentes|olvidad)",
+            Pattern.CASE_INSENSITIVE | Pattern.UNICODE_CASE | Pattern.UNICODE_CHARACTER_CLASS);
 
     private Correctness() {}
 
-    /** {@code style} without the bullets that keep a mistake as a trait; the rest as written. Empty when no bullet is left. */
+    /**
+     * {@code style} without the lines that keep a mistake as a trait (bullets, numbered lines or prose alike; headings
+     * stay); the rest as written. Empty when nothing but headings is left.
+     */
     public static String voiceOnly(@Nullable String style) {
         if (style == null) return "";
         StringBuilder out = new StringBuilder();
         boolean kept = false;
-        boolean dropped = false;
         for (String line : style.strip().split("\n", -1)) {
             String l = line.strip();
-            boolean bullet = l.startsWith("- ") || l.startsWith("* ");
-            if (bullet && MISTAKE.matcher(l).find()) {
-                dropped = true;
-                continue;
-            }
-            kept |= bullet;
+            boolean heading = l.isEmpty() || l.startsWith("#");
+            if (!heading && MISTAKE.matcher(l).find()) continue;
+            kept |= !heading;
             out.append(line).append('\n');
         }
-        return dropped && !kept ? "" : out.toString().strip();
+        return kept ? out.toString().strip() : "";
     }
 }

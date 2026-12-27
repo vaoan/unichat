@@ -40,4 +40,35 @@ class CorrectnessTest {
                 - ALL CAPS when excited""", Correctness.voiceOnly(style));
         assertEquals("", Correctness.voiceOnly(null));
     }
+
+    /** Voice traits that only name a capital, an accent or a sign stay (review: they were dropped). */
+    @Test
+    void voiceThatNamesCapitalsAccentsOrSignsStays() {
+        for (String voice : List.of("- Usa MAYÚSCULAS para enfatizar", "- Capitalizes whole words for emphasis",
+                "- Saluda con «¡Epa!» y nunca usa «usted»", "- Responde con «¡Dale!» casi nunca formal",
+                "- Pone el emoji pegado a la palabra", "- Imita el acento paisa", "- Uses British spelling (colour)",
+                "- Uses informal grammar: gonna, wanna", "- Admits mistakes with 'my bad'", "- No final period on short messages"))
+            assertEquals(voice, Correctness.voiceOnly(voice), voice);
+    }
+
+    /** Mistakes kept as traits, however they are worded (review: these got through). */
+    @Test
+    void mistakesWordedAnyWayGo() {
+        for (String mistake : List.of("- Junta palabras: osea, aveces", "- No separa palabras (denuevo, osea)",
+                "- No usa signos de apertura", "- Sin signos de apertura ni cierre", "- No pone signos de interrogación al inicio",
+                "- Rara vez usa el signo de apertura", "- Skips apostrophes: dont, im, cant", "- Drops apostrophes",
+                "- Escribe sin puntos ni comas", "- Nunca usa tildes", "- Tildes omitidas", "- Rarely uses accents"))
+            assertEquals("", Correctness.voiceOnly(mistake), mistake);
+    }
+
+    /** A hand-edited file isn't always bullets: numbered lines and prose are judged the same; headings stay. */
+    @Test
+    void numberedLinesAndProseAreJudgedToo() {
+        assertEquals("# Estilo\n1. Ríe con XD\nEscribe corto.", Correctness.voiceOnly("""
+                # Estilo
+                1. Ríe con XD
+                2. Typos kept
+                Escribe corto.
+                Omite las tildes casi siempre."""));
+    }
 }
