@@ -24,6 +24,8 @@ import java.util.Set;
  * the zones (F6) is the window's own.
  */
 final class WindowShortcuts implements EventHandler<KeyEvent> {
+    /** F6's order through the window's parts. */
+    private static final java.util.List<Zone> CYCLE = java.util.List.of(Zone.RAIL, Zone.LIST, Zone.TIMELINE, Zone.COMPOSER, Zone.PANEL);
     private final MainView view;
     private final Rail rail;
     private final ChatListPane listPane;
@@ -44,21 +46,28 @@ final class WindowShortcuts implements EventHandler<KeyEvent> {
         Set<Flag> flags = EnumSet.noneOf(Flag.class);
         if (thread.chat() != null) flags.add(Flag.CHAT_OPEN);
         if (view.overlayOpen()) flags.add(Flag.OVERLAY_OPEN);
+        if (thread.composer().inMode()) flags.add(Flag.REPLYING);
         if (owner instanceof TextInputControl box && !box.getText().isEmpty()) flags.add(Flag.HAS_TEXT);
         return new KeyState(zone(owner), flags);
     }
 
     private Zone zone(@Nullable Node owner) {
         if (SearchFields.isSearch(owner)) return Zone.SEARCH;
+        @Nullable Zone area = area(owner);
+        if (owner instanceof TextInputControl) return area == Zone.COMPOSER ? Zone.COMPOSER : Zone.TEXT; // a box is a box wherever it is
+        return area == null || area == Zone.COMPOSER ? Zone.OTHER : area; // the composer's buttons are buttons
+    }
+
+    /** The part of the window {@code owner} is in (the message box's, its buttons too), or null for none. */
+    private @Nullable Zone area(@Nullable Node owner) {
         for (Node n = owner; n != null; n = n.getParent()) {
-            if (n == thread.composer()) return owner instanceof TextInputControl ? Zone.COMPOSER : Zone.OTHER;
-            if (owner instanceof TextInputControl) continue; // any other box is a box wherever it is
+            if (n == thread.composer()) return Zone.COMPOSER;
             if (n == rail) return Zone.RAIL;
             if (n == listPane) return Zone.LIST;
             if (isTimeline(n)) return Zone.TIMELINE;
             if (n == panel) return Zone.PANEL;
         }
-        return owner instanceof TextInputControl ? Zone.TEXT : Zone.OTHER;
+        return null;
     }
 
     private static boolean isTimeline(Node n) {
@@ -67,14 +76,8 @@ final class WindowShortcuts implements EventHandler<KeyEvent> {
 
     /** F6 / Shift+F6: rail → chat list → messages → message input (→ side panel when open). */
     private void cycleFocus(int dir) {
-        int current = -1;
-        for (Node n = focusOwner(); n != null && current < 0; n = n.getParent()) {
-            if (n == rail) current = 0;
-            else if (n == listPane) current = 1;
-            else if (isTimeline(n)) current = 2;
-            else if (n == thread.composer()) current = 3;
-            else if (n == panel) current = 4;
-        }
+        @Nullable Zone area = area(focusOwner());
+        int current = area == null ? -1 : CYCLE.indexOf(area);
         int zones = thread.chat() == null ? 2 : view.infoVisible() ? 5 : 4;
         int next = Math.floorMod((current < 0 ? (dir > 0 ? -1 : 0) : current) + dir, zones);
         switch (next) {
@@ -119,10 +122,13 @@ final class WindowShortcuts implements EventHandler<KeyEvent> {
 
     /** Does what the core named, when it's the window's (true); the timeline's and the box's own are left to them. */
     private boolean run(KeyAction a, KeyEvent e) {
+        if (a.core()) {
+            view.command(a);
+            return true;
+        }
         switch (a) {
             case CLEAR_SEARCH -> SearchFields.clear(focusOwner()); // the next Esc closes what it's in
             case COMMAND_BAR -> view.showCommandBar();
-            case NEW_CHAT -> view.showNewChat();
             case CLOSE -> view.hideOverlay();
             case SETTINGS -> view.showSettings();
             case FOCUS_COMPOSER -> {
@@ -137,8 +143,6 @@ final class WindowShortcuts implements EventHandler<KeyEvent> {
             case AI_DRAFT, AI_FIX -> {
                 return thread.composer().aiKeyPressed(e.getCode()); // only with the AI's buttons on
             }
-            case ARCHIVE, TOGGLE_READ, ZOOM_IN, ZOOM_OUT, ZOOM_RESET, VIEW_INBOX, VIEW_UNREAD, VIEW_FAVORITES, VIEW_LOW_PRIORITY ->
-                    view.command(a);
             default -> {
                 return false;
             }

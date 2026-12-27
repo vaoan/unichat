@@ -108,4 +108,61 @@ class ShortcutsTest {
         assertEquals(0, core.listeners.size(), "the core before is heard no more");
         assertEquals(1, another.listeners.size());
     }
+
+    /** The core's keys behind a lock of their own, as the settings' is: what they are is read under it. */
+    private static final class Locked implements app.unichat.api.Keys {
+        final Object lock = new Object();
+        final java.util.concurrent.CountDownLatch asking = new java.util.concurrent.CountDownLatch(1);
+        final java.util.List<Runnable> listeners = new java.util.concurrent.CopyOnWriteArrayList<>();
+        final app.unichat.api.Keys real = app.unichat.service.KeyMap.ROLE;
+        volatile boolean signal;
+
+        @Override public app.unichat.api.KeyAction action(String key, app.unichat.api.KeyState s) { return real.action(key, s); }
+
+        @Override public String keysOf(app.unichat.api.KeyAction a) { return real.keysOf(a); }
+
+        @Override public java.util.List<Row> table() { return real.table(); }
+
+        @Override public app.unichat.api.KeyBindings bindings() {
+            if (signal) asking.countDown();
+            synchronized (lock) {
+                return real.bindings();
+            }
+        }
+
+        @Override public void addChangeListener(Runnable l) { listeners.add(l); }
+
+        @Override public void removeChangeListener(Runnable l) { listeners.remove(l); }
+    }
+
+    @Test
+    void aChangeToldUnderTheSettingsLockNeverWaitsForAKeyPress() {
+        Locked core = new Locked();
+        app.unichat.api.Core.use(core);
+        var _ = Shortcuts.bindings();
+        core.listeners.forEach(Runnable::run); // a change: the next press asks again
+        core.signal = true;
+        // A deadline of its own, the one place: a lock-order bug would otherwise hold the test JVM, and the shared Maven lock, for good.
+        org.junit.jupiter.api.Assertions.assertTimeoutPreemptively(java.time.Duration.ofMinutes(1), () -> {
+            java.util.concurrent.CountDownLatch holding = new java.util.concurrent.CountDownLatch(1);
+            Thread settings = new Thread(() -> {
+                synchronized (core.lock) { // the settings, telling a second change while a press asks for the keys
+                    holding.countDown();
+                    try {
+                        core.asking.await();
+                    } catch (InterruptedException e) {
+                        Thread.currentThread().interrupt();
+                    }
+                    core.listeners.forEach(Runnable::run);
+                }
+            });
+            settings.setDaemon(true);
+            settings.start();
+            holding.await();
+            java.util.concurrent.CompletableFuture<app.unichat.api.KeyBindings> press =
+                    java.util.concurrent.CompletableFuture.supplyAsync(Shortcuts::bindings);
+            settings.join(); // lesson-ok: test-future-join, a Thread; the deadline above ends it
+            org.junit.jupiter.api.Assertions.assertNotNull(press.get(), "both go on: neither waits for the other");
+        });
+    }
 }

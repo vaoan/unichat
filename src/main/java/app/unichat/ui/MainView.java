@@ -72,6 +72,7 @@ public final class MainView extends StackPane {
     private Runnable protectPhoto = () -> { };
     private Consumer<Chat> chatOptions = c -> { };
     private final Label toast = new Label();
+    private final WindowShortcuts shortcuts;
     /** What this window's core says around the list: the banner, the account alerts, a newer Unichat, the toasts. */
     private final BarsView barsView;
     /** New chat, drawn from the core's each time it puts the sheet over the window. */
@@ -230,7 +231,7 @@ public final class MainView extends StackPane {
         thread.composer().layoutBoundsProperty().addListener((o, a, b) -> { if (toast.isVisible()) placeToast(); }); // above the box, whatever its height: at a fixed place it covered a box grown to several lines
 
         getChildren().addAll(main, overlay, toast);
-        WindowShortcuts shortcuts = new WindowShortcuts(this, rail, listPane, thread, panel);
+        shortcuts = new WindowShortcuts(this, rail, listPane, thread, panel);
         addEventFilter(KeyEvent.KEY_PRESSED, shortcuts);
         addEventHandler(KeyEvent.KEY_PRESSED, shortcuts::typeIntoComposer); // a handler: after anything that used the key
         addEventFilter(KeyEvent.KEY_RELEASED, e -> thread.composer().aiKeyReleased(e.getCode()));
@@ -361,6 +362,9 @@ public final class MainView extends StackPane {
     public AudioPlayback audio() { return audio; }
 
     public ThreadPane thread() { return thread; }
+
+    /** Where the keyboard is, as the core's keys are told it (tests). */
+    app.unichat.api.KeyState keyState() { return shortcuts.state(); }
 
     public ChatListPane list() { return listPane; }
 
@@ -641,7 +645,7 @@ public final class MainView extends StackPane {
 
     /** ⌘K: the core's command bar ({@code Commands.find}); a chat chosen opens, a command runs ({@link #command}). */
     public void showCommandBar() {
-        CommandBar bar = new CommandBar(svc, svc, roles.commands()::find, o -> {
+        CommandBar bar = new CommandBar(svc, roles.commands()::find, o -> {
             String chat = o.chatId();
             if (chat != null) listPane.openChatRow(chat);
             else command(o.action());
@@ -650,21 +654,22 @@ public final class MainView extends StackPane {
         Platform.runLater(bar::focus);
     }
 
-    /** What a command or a key names that is this window's to do; anything else the core does ({@code Commands.run}). */
+    /** What a command or a key names: the core's ({@code KeyAction.core}) the core does ({@code Commands.run}), the rest this window. */
     void command(app.unichat.api.KeyAction a) {
+        if (a.core()) {
+            place.ask(() -> {
+                var _ = roles.commands().run(a); // true: the core's, as asked
+            });
+            return;
+        }
         switch (a) {
             case FOLDERS -> listPane.showFolders();
             case ACCOUNTS -> showAccounts();
             case ADD_ACCOUNT -> addAccount(null);
             case SETTINGS -> showSettings();
             case LOG_OUT -> onLogout.run();
-            default -> place.ask(() -> { var _ = roles.commands().run(a); });
+            default -> { } // nothing else is offered by the bar: the keys' own are WindowShortcuts'
         }
-    }
-
-    /** ⌘1–4 and the command bar: the core goes to list {@code v}, its search cleared. */
-    void setView(app.unichat.api.WindowState.View v) {
-        place.ask(() -> roles.list().choose(app.unichat.api.ChatList.GO_PREFIX + v.name()));
     }
 
     /** Opens Settings → Accounts. */

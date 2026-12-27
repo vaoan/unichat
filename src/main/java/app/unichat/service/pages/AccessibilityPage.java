@@ -5,7 +5,6 @@ import app.unichat.api.Preferences;
 import app.unichat.api.SettingsPages.Option;
 import app.unichat.api.SettingsPages.Tone;
 import app.unichat.support.I18n;
-import app.unichat.support.KeyNames;
 import app.unichat.support.Speech;
 import app.unichat.support.SystemLook;
 
@@ -27,7 +26,7 @@ final class AccessibilityPage implements PageMaker {
         Preferences s = Core.preferences();
         Form f = new Form(id(), I18n.t(titleKey()));
         f.group(I18n.t("settings.a11y.groupVision"));
-        AppearancePage.textSize(f, "a11y.textSize", I18n.t("settings.a11y.textSizeHelp", KeyNames.zoomKeys()));
+        AppearancePage.textSize(f, "a11y.textSize", I18n.t("settings.a11y.textSizeHelp", app.unichat.service.KeyMap.ROLE.zoomKeys()));
         f.choice("a11y.contrast", I18n.t("settings.a11y.contrast"), I18n.t("settings.a11y.contrastHelp", system(SystemLook.highContrast())),
                 modes(), s.highContrast().name(), m -> s.setHighContrast(Preferences.Mode.valueOf(m)));
         f.toggle("a11y.readableFont", I18n.t("settings.a11y.readableFont"), I18n.t("settings.a11y.readableFontHelp"),

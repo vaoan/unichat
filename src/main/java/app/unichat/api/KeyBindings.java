@@ -26,6 +26,13 @@ public record KeyBindings(List<Binding> bindings) {
      * mustn't be true there.
      */
     public record Binding(List<String> keys, KeyAction action, Set<Zone> zones, Set<Flag> needs, Set<Flag> refuses) {
+        public Binding { // copies: what a window reads can't change the core's map
+            keys = List.copyOf(keys);
+            zones = Set.copyOf(zones);
+            needs = Set.copyOf(needs);
+            refuses = Set.copyOf(refuses);
+        }
+
         /** Whether {@code key}, pressed where the keyboard is ({@code s}), is this one. */
         public boolean fits(String key, KeyState s) {
             boolean named = keys.contains(key) || (keys.contains(ANY_PLAIN) && plain(key));

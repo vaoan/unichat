@@ -19,5 +19,18 @@ public enum KeyAction {
     SEND, NEW_LINE, SELECT_LINE_UP, SELECT_LINE_DOWN, SELECT_TO_START, SELECT_TO_END, CANCEL_MODE, EDIT_LAST,
     BOLD, UNDERLINE, STRIKE,
     // The computer's.
-    NEXT_WINDOW, PREVIOUS_WINDOW, BRING_FRONT
+    NEXT_WINDOW, PREVIOUS_WINDOW, BRING_FRONT;
+
+    /**
+     * Whether it is the core's to do ({@code Commands.run}): a list, a new chat, archiving or reading the open chat, the
+     * text size, older chats. Everything else is the window's (moving the focus, opening Settings, the timeline's and the
+     * box's). Every window hands {@code run} exactly these.
+     */
+    public boolean core() {
+        return switch (this) {
+            case NEW_CHAT, ARCHIVE, TOGGLE_READ, ZOOM_IN, ZOOM_OUT, ZOOM_RESET, VIEW_INBOX, VIEW_UNREAD, VIEW_FAVORITES,
+                    VIEW_LOW_PRIORITY, VIEW_ARCHIVED, LOAD_OLDER -> true;
+            default -> false;
+        };
+    }
 }

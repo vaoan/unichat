@@ -103,4 +103,10 @@ class I18nTest {
             I18n.use(before.getLanguage());
         }
     }
+
+    @Test
+    void aStrangersTextIsNeverReadAsAPlaceholder() { // the same line in both languages
+        assertEquals("{1}: hola", I18n.t("notice.inWindow", "{1}", "hola"), "a name that says {1} stays as it is");
+        assertEquals("Ana: {0}", I18n.t("notice.inWindow", "Ana", "{0}"));
+    }
 }

@@ -57,7 +57,7 @@ until those areas (phases 3 and 4) ask `keys` too.
 | Chat list | A chat's menu: | WebMenusUiTest.aChatsMenuDoesWhatItSays, WebMenusUiTest.aChoiceTheCoreRefusesIsSaidAndALateAnswerClosesNothing, ChatMenusTest.aChatsMenuIsInItsOrder | 2 |
 | Chat list | A server's menu: favorite, pin, mute, archive, folders. | WebMenusUiTest.aServersMenuDoesWhatItSays, WebMenusUiTest.aServersHeaderAndAFavoriteTileOfferTheCoresToo, ChatMenusTest.aServersMenuHasNoReadNorLeave | 2 |
 | Chat list | Folders: | WebMenusUiTest.foldersAreMadeFilledRenamedAndDeleted, ChatMenusTest.aFolderRowRenamesFavoritesAndDeletesAfterAsking | 2 |
-| Command bar ⌘K | Commands: | WindowCommandsTest.noQueryOffersSixChatsThenEveryCommand, WindowCommandsTest.loadOlderIsOfferedOnlyWhileTheCoreOffersIt, WindowCommandsTest.theViewsAndNewChatMoveThePlace, WindowCommandsTest.theWindowsOwnAreLeftToIt | 8 |
+| Command bar ⌘K | Commands: | WindowCommandsTest.noQueryOffersSixChatsThenEveryCommand, WindowCommandsTest.loadOlderIsOfferedOnlyWhileTheCoreOffersIt, WindowCommandsTest.theViewsAndNewChatMoveThePlace, WindowCommandsTest.theWindowsOwnAreLeftToIt, WindowCommandsTest.whatIsTheCoresIsSaidOnceAndRunDoesExactlyThat, RemoteCoreTest.theKeysAndTheCommandBarAreTheCoresOverTheWire | 8 |
 | Command bar ⌘K | Chat search: 6 chats with no query, 30 otherwise, bridge bots included. | WindowCommandsTest.aQueryFindsUpToThirtyChatsAndTheCommandsThatSayIt, WindowCommandsTest.aServerIsNeverOfferedAsAChat, WindowCommandsTest.anArchivedChatSaysSo | 8 |
 | New chat ⌘N | Choose a connected network and account, then a contact (`contactSupport`, `contacts`). | WebNewChatUiTest.aNetworkAndAccountAreChosenThenAContact | 2 |
 | New chat ⌘N | Local matches show at once; the bridge's search follows after a 300 ms pause (`searchContacts`). | WebNewChatUiTest.localMatchesShowAtOnceAndTheBridgesFollow | 2 |
@@ -147,7 +147,7 @@ until those areas (phases 3 and 4) ask `keys` too.
 | Notices, tray, desktop | A notice's click opens its chat; reading a chat clears its notices. | NoticesTest.readingAChatClearsItsNotices | 1b |
 | Notices, tray, desktop | Download and cloud progress ring; downloads done or failed; shared sign-ins. | TrayTest.whatASessionTellsTheComputerReachesTheTray | 1b |
 | Notices, tray, desktop | The core lost: the window ends. | WindowLifeUiTest.theCoreGoingEndsTheWindow | 1b |
-| Keys | **Window**: | KeyMapTest.theWindowsKeysAreItsActions, KeyMapTest.typingGoesToTheComposerOnlyOutsideABox, KeyMapTest.escClearsThenClosesThenGoesBack, KeyMapTest.windowCyclingKeys, KeyMapTest.macOnlyKeysOnlyOnAMac, WindowCommandsTest.archiveAndReadActOnTheOpenChatAndSaySo, WindowCommandsTest.zoomSetsTheTextSizeAndSaysIt | 8 |
+| Keys | **Window**: | KeyMapTest.theWindowsKeysAreItsActions, KeyMapTest.typingGoesToTheComposerOnlyOutsideABox, KeyMapTest.escClearsThenClosesThenGoesBack, KeyMapTest.windowCyclingKeys, KeyMapTest.macOnlyKeysOnlyOnAMac, KeyMapTest.theMapIsDataAWindowKeepsAndItSaysWhenEnterChanges, WindowCommandsTest.archiveAndReadActOnTheOpenChatAndSaySo, WindowCommandsTest.zoomSetsTheTextSizeAndSaysIt | 8 |
 | Keys | **Timeline**: R reply, T transcribe, E edit, P play, ⌘C copy, Enter, Space or the menu key for the menu, Esc to the | KeyMapTest.theTimelinesKeys | 8 |
 | Keys | **Composer**: Enter and ⇧Enter, ↑ edits, ⇧↑/↓ and ⇧⌘↑/↓ select lines, Esc, ⌘B/U/⇧X. | KeyMapTest.theComposersKeys, KeyMapTest.enterFollowsTheSetting | 8 |
 | Accessibility | Screen-reader texts (`A11yText`). | — | 9 |

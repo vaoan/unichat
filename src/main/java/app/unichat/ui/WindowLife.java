@@ -47,7 +47,7 @@ public final class WindowLife {
         if (n.kind() == app.unichat.api.Notice.Kind.CLEAR) return;
         Platform.runLater(() -> {
             MainView v = view.get();
-            if (v != null) v.toast(app.unichat.service.NoticeTexts.inWindow(n)); // the core's words
+            if (v != null) v.toast(n.line()); // the core's words
         });
     }
 

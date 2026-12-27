@@ -189,6 +189,9 @@ class KeyMapTest {
         assertEquals(TRANSCRIBE, on("T", Zone.TIMELINE, Flag.CHAT_OPEN));
         assertEquals(EDIT, on("E", Zone.TIMELINE, Flag.CHAT_OPEN));
         assertEquals(PLAY, on("P", Zone.TIMELINE, Flag.CHAT_OPEN));
+        for (String k : List.of("R", "T", "E", "P")) { // the timeline reads them with Shift too: it's the same key
+            assertEquals(on(k, Zone.TIMELINE, Flag.CHAT_OPEN), on("Shift+" + k, Zone.TIMELINE, Flag.CHAT_OPEN, Flag.TYPES), "Shift+" + k);
+        }
         assertEquals(COPY, on("Shortcut+C", Zone.TIMELINE, Flag.CHAT_OPEN));
         for (String k : List.of("Enter", "Space", "Menu")) assertEquals(MESSAGE_MENU, on(k, Zone.TIMELINE, Flag.CHAT_OPEN), k);
         assertEquals(TYPE_INTO_COMPOSER, on("R", Zone.LIST, Flag.CHAT_OPEN, Flag.TYPES), "R in the list is a letter");
@@ -278,5 +281,26 @@ class KeyMapTest {
         mac.removeChangeListener(heard);
         prefs.setSendOnEnter(!prefs.sendOnEnter());
         assertEquals(1, told.get(), "a listener taken away hears nothing");
+    }
+
+    @Test
+    void aListenerAddedTwiceIsKeptOnceSoAPageCannotPileThemUp() {
+        java.util.concurrent.atomic.AtomicInteger told = new java.util.concurrent.atomic.AtomicInteger();
+        Runnable heard = told::incrementAndGet;
+        for (int i = 0; i < 1000; i++) mac.addChangeListener(heard);
+        prefs.setSendOnEnter(!prefs.sendOnEnter());
+        assertEquals(1, told.get(), "the same listener hears a change once");
+        mac.removeChangeListener(heard);
+        prefs.setSendOnEnter(!prefs.sendOnEnter());
+        assertEquals(1, told.get(), "taken away once, it's gone");
+    }
+
+    @Test
+    void whatTheCoreServesCannotBeChangedByWhoReadsIt() {
+        app.unichat.api.KeyBindings.Binding first = mac.bindings().bindings().get(0);
+        org.junit.jupiter.api.Assertions.assertThrows(UnsupportedOperationException.class, () -> first.zones().add(Zone.RAIL));
+        org.junit.jupiter.api.Assertions.assertThrows(UnsupportedOperationException.class, () -> first.needs().add(Flag.TYPES));
+        org.junit.jupiter.api.Assertions.assertThrows(UnsupportedOperationException.class, () -> first.refuses().add(Flag.TYPES));
+        org.junit.jupiter.api.Assertions.assertThrows(UnsupportedOperationException.class, () -> first.keys().add("Q"));
     }
 }

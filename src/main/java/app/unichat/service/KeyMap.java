@@ -18,7 +18,7 @@ import java.util.ArrayList;
 import java.util.EnumSet;
 import java.util.List;
 import java.util.Set;
-import java.util.concurrent.CopyOnWriteArrayList;
+import java.util.concurrent.CopyOnWriteArraySet;
 import java.util.function.Consumer;
 import java.util.function.Supplier;
 
@@ -78,6 +78,7 @@ import static app.unichat.api.KeyAction.ZOOM_RESET;
  * the {@link #bindings} and look keys up itself: it hears when Enter's setting changes them.
  */
 public final class KeyMap implements Keys {
+    private static final String SENDS_WITHOUT_ENTER = Keys.SHORTCUT + "Enter";
     private static final Set<Zone> ANY = EnumSet.allOf(Zone.class);
     /** Where a key isn't text being typed: outside every box. */
     private static final Set<Zone> OUTSIDE_BOXES = EnumSet.of(Zone.RAIL, Zone.LIST, Zone.TIMELINE, Zone.PANEL, Zone.OTHER);
@@ -96,7 +97,7 @@ public final class KeyMap implements Keys {
     private final boolean mac;
     private final Supplier<Preferences> prefs;
     private final List<Binding> fixed;
-    private final List<Runnable> listeners = new CopyOnWriteArrayList<>();
+    private final Set<Runnable> listeners = new CopyOnWriteArraySet<>(); // a set: one given again (a page repeating a callback) is kept once
     /** The preferences followed while a window listens, and what hears them (one instance: removed as added). */
     private @Nullable Preferences followed; // guarded by this
     @SuppressWarnings("UnnecessaryLambda")
@@ -155,10 +156,10 @@ public final class KeyMap implements Keys {
         b.add(on(PREVIOUS_WINDOW, WINDOW_KEYS.stream().map(k -> shortcut("Shift+" + k)).toArray(String[]::new)));
         if (mac) b.add(on(BRING_FRONT, "Ctrl+Alt+U"));
         // A message in the timeline (what each allows is the message's own rule).
-        b.add(in(TIMELINE, REPLY, "R"));
-        b.add(in(TIMELINE, TRANSCRIBE, "T"));
-        b.add(in(TIMELINE, EDIT, "E"));
-        b.add(in(TIMELINE, PLAY, "P"));
+        b.add(in(TIMELINE, REPLY, "R", "Shift+R"));
+        b.add(in(TIMELINE, TRANSCRIBE, "T", "Shift+T"));
+        b.add(in(TIMELINE, EDIT, "E", "Shift+E"));
+        b.add(in(TIMELINE, PLAY, "P", "Shift+P"));
         b.add(in(TIMELINE, COPY, shortcut("C")));
         b.add(in(TIMELINE, MESSAGE_MENU, "Enter", "Space", "Menu"));
         // The message box.
@@ -183,7 +184,17 @@ public final class KeyMap implements Keys {
         boolean sends = prefs.get().sendOnEnter();
         return sends
                 ? List.of(in(COMPOSER, SEND, "Enter"), in(COMPOSER, NEW_LINE, "Shift+Enter", "Alt+Enter", shortcut("Enter")))
-                : List.of(in(COMPOSER, SEND, shortcut("Enter")), in(COMPOSER, NEW_LINE, "Enter", "Shift+Enter", "Alt+Enter"));
+                : List.of(in(COMPOSER, SEND, SENDS_WITHOUT_ENTER), in(COMPOSER, NEW_LINE, "Enter", "Shift+Enter", "Alt+Enter"));
+    }
+
+    /** The text size's keys (bigger / smaller / back to normal), as the shortcuts' table writes them. */
+    public String zoomKeys() {
+        return keys(" / ", ZOOM_IN, ZOOM_OUT, ZOOM_RESET);
+    }
+
+    /** What sends while Enter starts a new line ("⌘Enter"), whatever the setting is now. */
+    public String sendsWithoutEnter() {
+        return KeyNames.shown(SENDS_WITHOUT_ENTER, mac);
     }
 
     private List<Binding> all() {
@@ -250,7 +261,7 @@ public final class KeyMap implements Keys {
         row(t, I18n.t("settings.shortcuts.walkKeys"), "walk");
         row(t, I18n.t("settings.shortcuts.inMessages", keys(" · ", REPLY, EDIT, MESSAGE_MENU)), "actions");
         row(t, I18n.t("settings.shortcuts.inMessages", keys(" · ", TRANSCRIBE, PLAY, COPY)), "moreActions");
-        row(t, keys(" / ", ZOOM_IN, ZOOM_OUT, ZOOM_RESET), "zoom");
+        row(t, zoomKeys(), "zoom");
         row(t, keys(" / ", PREVIOUS_CHAT, NEXT_CHAT), "prevNext");
         row(t, keys(" / ", PREVIOUS_UNREAD, NEXT_UNREAD), "prevNextUnread");
         row(t, keysOf(ARCHIVE), "archive");

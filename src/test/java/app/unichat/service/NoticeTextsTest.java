@@ -61,8 +61,9 @@ class NoticeTextsTest {
     }
 
     @Test
-    void aNoticeDrawnInAWindowIsTheCoresLine() {
+    void aNoticeCarriesTheLineAWindowDrawsItIn() { // every window draws the core's line: none writes "title: body"
         Notice n = NoticeTexts.reminder(chat("Ana", Network.TELEGRAM));
-        assertEquals(app.unichat.support.I18n.t("notice.inWindow", n.title(), "Ana"), NoticeTexts.inWindow(n));
+        assertEquals(n.title() + ": Ana", n.line());
+        assertEquals("", NoticeTexts.cleared("!a").line(), "a chat read draws nothing");
     }
 }

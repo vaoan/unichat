@@ -26,6 +26,7 @@ class LessonsTest {
     private static final Map<String, String[]> CAUGHT = Map.ofEntries(
             Map.entry("connect-timeout-keeps-body", new String[] {"src/main/java/app/unichat/matrix/X.java", "        HttpClient.newBuilder().connectTimeout(Duration.ofSeconds(15)).build();"}), // lesson-ok: connect-timeout-keeps-body
             Map.entry("chat-setter-counts", new String[] {"src/main/java/app/unichat/model/Chat.java", "    public void setMuted(boolean muted) { this.muted = muted; }"}), // lesson-ok: chat-setter-counts
+            Map.entry("key-asked-per-press", new String[] {"src/main/java/app/unichat/ui/X.java", "        KeyAction a = Core.keys().action(name(e), state());"}), // lesson-ok: key-asked-per-press
             Map.entry("ui-server-walk", new String[] {"src/main/java/app/unichat/ui/timeline/X.java", "        Chat server = SpaceTree.serverOf(c, svc.chats());"}), // lesson-ok: ui-server-walk
             Map.entry("whole-sync-tree", new String[] {"src/main/java/app/unichat/matrix/SyncCache.java", "        JsonNode sync = MatrixClient.JSON.readTree(file().toFile());"}), // lesson-ok: whole-sync-tree
             Map.entry("httpclient-close-waits", new String[] {"src/main/java/app/unichat/wire/X.java", "        http.close();"}),

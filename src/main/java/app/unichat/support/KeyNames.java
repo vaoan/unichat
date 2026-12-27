@@ -15,11 +15,6 @@ public final class KeyNames {
         return (Os.mac() ? "⌘" : "Ctrl+") + key;
     }
 
-    /** Text size: bigger, smaller, back to normal. */
-    public static String zoomKeys() {
-        return key("+") + " / " + key("−") + " / " + key("0");
-    }
-
     /**
      * A key's core name ({@code "Shortcut+Shift+U"}, {@code "Alt+Up"}) as a person reads it: on a Mac as macOS writes
      * it ({@code "⇧⌘U"}, {@code "⌥↑"}), elsewhere with words ({@code "Ctrl+Shift+U"}, {@code "Alt+↑"}).

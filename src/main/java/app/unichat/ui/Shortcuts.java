@@ -26,28 +26,23 @@ public final class Shortcuts {
             Map.entry(KeyCode.MINUS, "-"), Map.entry(KeyCode.SUBTRACT, "-"), Map.entry(KeyCode.EQUALS, "="), Map.entry(KeyCode.COMMA, ","),
             Map.entry(KeyCode.BACK_QUOTE, "`"), Map.entry(KeyCode.LESS, "<"));
 
-    private static final Object KEPT = new Object();
-    /** The keys as the core answered them, kept until it says they changed: a key pressed costs the core no call. */
-    private static @org.jspecify.annotations.Nullable Keys keptFrom; // guarded by KEPT
-    private static @org.jspecify.annotations.Nullable KeyBindings kept; // guarded by KEPT
+    /**
+     * The keys as the core answered them ({@code bindings} null once it said they changed) and whose they are: a key
+     * pressed costs the core no call. No lock: the core tells a change under the settings' lock, and asking it for the
+     * keys takes that lock (or the wire), so neither waits for the other.
+     */
+    private record Kept(@org.jspecify.annotations.Nullable Keys from, @org.jspecify.annotations.Nullable KeyBindings bindings) {}
+
+    private static final java.util.concurrent.atomic.AtomicReference<Kept> KEPT = new java.util.concurrent.atomic.AtomicReference<>(new Kept(null, null));
     /** One instance: what the core is given to say its keys changed, taken away as given. */
     @SuppressWarnings("UnnecessaryLambda")
-    private static final Runnable CHANGED = () -> {
-        synchronized (KEPT) {
-            kept = null;
-        }
-    };
+    private static final Runnable CHANGED = () -> KEPT.updateAndGet(k -> new Kept(k.from(), null));
 
     private Shortcuts() {}
 
     /** {@code "K"}: "⌘K" on a Mac, "Ctrl+K" everywhere else. */
     public static String key(String key) {
         return KeyNames.key(key);
-    }
-
-    /** Text size: bigger, smaller, back to normal. */
-    public static String zoomKeys() {
-        return KeyNames.zoomKeys();
     }
 
     /** {@code action}'s keys as this computer writes them ("⌘K"), as the core says; "" for none. */
@@ -69,19 +64,21 @@ public final class Shortcuts {
     /** The core's keys ({@code Core.keys()}), asked once and again only after the core says they changed or another core is set. */
     static KeyBindings bindings() {
         Keys now = Core.keys();
-        synchronized (KEPT) {
-            KeyBindings k = kept;
-            if (now == keptFrom && k != null) return k;
-            if (now != keptFrom) {
-                Keys was = keptFrom;
+        Kept k = KEPT.get();
+        KeyBindings b = k.bindings();
+        if (now == k.from() && b != null) return b;
+        if (now != k.from()) {
+            Kept fresh = new Kept(now, null);
+            if (KEPT.compareAndSet(k, fresh)) { // this press moves the listener; another that raced it found it moved
+                Keys was = k.from();
                 if (was != null) was.removeChangeListener(CHANGED);
                 now.addChangeListener(CHANGED);
-                keptFrom = now;
             }
-            k = now.bindings();
-            kept = k;
-            return k;
+            return bindings();
         }
+        b = now.bindings();
+        var _ = KEPT.compareAndSet(k, new Kept(now, b)); // not kept if a change was told meanwhile: the next press asks again
+        return b;
     }
 
     /** Letters, digits and signs; not space or Enter (they press the focused button or open a message's menu). */

@@ -13,16 +13,16 @@ public final class NoticeTexts {
     public static Notice message(Chat chat, Message m, boolean showPreview) {
         String title = chat.group() ? m.senderName() + " · " + chat.title() : chat.title();
         String body = showPreview ? m.preview() : I18n.t("notifier.newMessage", chat.network().displayName());
-        return new Notice(Notice.Kind.MESSAGE, chat.id(), title, body);
+        return notice(Notice.Kind.MESSAGE, chat.id(), title, body);
     }
 
     public static Notice reminder(Chat chat) {
-        return new Notice(Notice.Kind.REMINDER, chat.id(), I18n.t("notifier.reminder"), chat.title());
+        return notice(Notice.Kind.REMINDER, chat.id(), I18n.t("notifier.reminder"), chat.title());
     }
 
     /** {@code chatId} was read: its notices go. */
     public static Notice cleared(String chatId) {
-        return new Notice(Notice.Kind.CLEAR, chatId, "", "");
+        return new Notice(Notice.Kind.CLEAR, chatId, "", "", "");
     }
 
     /** "Mensaje de Laura en Familia, WhatsApp: hola" (only the sender when previews are hidden). */
@@ -32,9 +32,9 @@ public final class NoticeTexts {
         return showPreview ? head + ": " + m.preview() : head;
     }
 
-    /** A notice the computer couldn't show, as a window draws it in a line of its own: "Ana: hola". */
-    public static String inWindow(Notice n) {
-        return I18n.t("notice.inWindow", n.title(), n.body());
+    /** With the line a window draws it in ("Ana: hola"), when the computer couldn't show it. */
+    private static Notice notice(Notice.Kind kind, String chatId, String title, String body) {
+        return new Notice(kind, chatId, title, body, I18n.t("notice.inWindow", title, body));
     }
 
     public static String reminderSpoken(Chat chat) {

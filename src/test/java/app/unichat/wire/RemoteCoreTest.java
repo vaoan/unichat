@@ -211,4 +211,30 @@ class RemoteCoreTest {
         core.close();
         return chat;
     }
+
+    /** The keys come over as the data a window keeps, and a change of Enter's setting is told; the command bar is the core's. */
+    @Test
+    void theKeysAndTheCommandBarAreTheCoresOverTheWire() throws Exception {
+        MockChatService svc = new MockChatService();
+        app.unichat.api.Preferences here = Core.preferences();
+        boolean sends = here.sendOnEnter();
+        app.unichat.api.KeyBindings mine = app.unichat.service.KeyMap.ROLE.bindings();
+        try (WireServer server = WireServer.start(CoreRoles.full(svc));
+             RemoteCore core = RemoteCore.use(WireClient.connect(server.address(), server.token()))) {
+            assertTrue(Proxy.isProxyClass(Core.keys().getClass()));
+            assertEquals(mine, Core.keys().bindings(), "every binding with its keys, zones and flags");
+            java.util.concurrent.CompletableFuture<Void> told = new java.util.concurrent.CompletableFuture<>();
+            Runnable heard = () -> told.complete(null);
+            Core.keys().addChangeListener(heard);
+            here.setSendOnEnter(!sends);
+            told.get();
+            Core.keys().removeChangeListener(heard);
+            List<app.unichat.api.Commands.Offer> offers = core.windowRoles().commands().find("");
+            app.unichat.api.Commands.Offer first = offers.getFirst();
+            assertEquals(Present.of(svc.chat(Present.of(first.chatId()))).title(), Present.of(first.chat()).title(), "a chat comes whole");
+            assertTrue(offers.stream().anyMatch(o -> o.action() == app.unichat.api.KeyAction.NEW_CHAT));
+        } finally {
+            here.setSendOnEnter(sends);
+        }
+    }
 }

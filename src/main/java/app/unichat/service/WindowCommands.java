@@ -50,7 +50,7 @@ final class WindowCommands implements Commands {
         for (Chat c : chats.subList(0, Math.min(chats.size(), q.isEmpty() ? FIRST_CHATS : MOST_CHATS))) {
             String network = c.network().displayName();
             out.add(new Offer("chat:" + c.id(), c.title(), c.archived() ? I18n.t("commandBar.archivedIn", network) : network,
-                    c.id(), KeyAction.NONE));
+                    c, KeyAction.NONE));
         }
         List<Offer> commands = new ArrayList<>();
         for (var c : COMMANDS) commands.add(command(c.getKey(), I18n.t(c.getValue())));
@@ -66,6 +66,7 @@ final class WindowCommands implements Commands {
 
     @Override
     public boolean run(KeyAction action) {
+        if (!action.core()) return false;
         switch (action) {
             case VIEW_INBOX -> go(View.INBOX);
             case VIEW_UNREAD -> go(View.UNREAD);
@@ -77,12 +78,7 @@ final class WindowCommands implements Commands {
             case ZOOM_IN -> zoom(ZOOM_STEP);
             case ZOOM_OUT -> zoom(-ZOOM_STEP);
             case ZOOM_RESET -> zoom(0);
-            case ARCHIVE, TOGGLE_READ -> {
-                return openChat(action);
-            }
-            default -> {
-                return false;
-            }
+            default -> openChat(action); // ARCHIVE, TOGGLE_READ
         }
         return true;
     }
@@ -99,11 +95,11 @@ final class WindowCommands implements Commands {
     }
 
     /** Archiving (or not) or reading (or not) the chat the window shows; true even with none: nothing for the window to do. */
-    private boolean openChat(KeyAction action) {
+    private void openChat(KeyAction action) {
         String id = place().chatId();
         ChatService svc = views.service();
         Chat c = id == null ? null : svc.chat(id);
-        if (c == null) return true;
+        if (c == null) return;
         if (action == KeyAction.ARCHIVE) {
             boolean was = c.archived();
             var _ = svc.setArchived(c.id(), !was);
@@ -113,6 +109,5 @@ final class WindowCommands implements Commands {
         } else {
             var _ = svc.setMarkedUnread(c.id(), true);
         }
-        return true;
     }
 }

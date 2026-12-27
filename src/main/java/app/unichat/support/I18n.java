@@ -28,6 +28,7 @@ public final class I18n {
     /** The choice that follows the system's language. */
     public static final String AUTO = "auto";
 
+    private static final java.util.regex.Pattern PLACEHOLDER = java.util.regex.Pattern.compile("\\{(\\d+)\\}");
     private static final Map<String, Properties> FILES = new ConcurrentHashMap<>();
     private static final List<Runnable> LISTENERS = new CopyOnWriteArrayList<>();
     private static volatile Locale locale = resolve(System.getProperty("unichat.language", AUTO), Locale.getDefault());
@@ -39,8 +40,11 @@ public final class I18n {
         String s = lookup(locale.getLanguage(), key);
         if (s == null) s = lookup("", key);
         if (s == null) return key;
-        for (int i = 0; i < args.length; i++) s = s.replace("{" + i + "}", String.valueOf(args[i]));
-        return s;
+        // one pass: a stranger's text that says "{1}" is never read as a placeholder
+        return PLACEHOLDER.matcher(s).replaceAll(m -> {
+            int i = Integer.parseInt(m.group(1));
+            return java.util.regex.Matcher.quoteReplacement(i < args.length ? String.valueOf(args[i]) : m.group());
+        });
     }
 
     /** {@code key.one} when {@code count} is 1, else {@code key.other}; {@code {0}} is the count. */

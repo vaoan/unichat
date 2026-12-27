@@ -1,6 +1,6 @@
 {
   "$schema" : "https://json-schema.org/draft/2020-12/schema",
-  "version" : "8.1",
+  "version" : "8.2",
   "roles" : {
     "ai" : {
       "enabled" : [ {
@@ -6585,8 +6585,12 @@
         "hint" : {
           "type" : "string"
         },
-        "chatId" : {
-          "type" : [ "string", "null" ]
+        "chat" : {
+          "anyOf" : [ {
+            "$ref" : "#/$defs/Chat"
+          }, {
+            "type" : "null"
+          } ]
         },
         "action" : {
           "$ref" : "#/$defs/KeyAction"
@@ -9033,7 +9037,7 @@
       "id" : "text",
       "label" : "text",
       "hint" : "text",
-      "chatId" : null,
+      "chat" : null,
       "action" : "NONE"
     },
     "Computer" : {

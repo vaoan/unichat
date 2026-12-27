@@ -66,6 +66,7 @@ class WindowCommandsTest {
         chats(10);
         List<Offer> offers = commands.find("");
         assertEquals(List.of("c0", "c1", "c2", "c3", "c4", "c5"), offers.stream().map(Offer::chatId).limit(6).toList());
+        assertEquals(offers.getFirst().label(), java.util.Objects.requireNonNull(offers.getFirst().chat()).title(), "the chat itself: a row draws it as it came");
         assertEquals(List.of(I18n.t("main.cmd.inbox"), I18n.t("main.cmd.unread"), I18n.t("main.cmd.favorites"), I18n.t("main.cmd.lowPriority"),
                 I18n.t("main.cmd.archived"), I18n.t("main.cmd.folders"), I18n.t("main.cmd.newChat"), I18n.t("main.cmd.accounts"),
                 I18n.t("main.cmd.addAccount"), I18n.t("main.cmd.settings"), I18n.t("main.cmd.logout")), commandLabels(offers));
@@ -178,5 +179,15 @@ class WindowCommandsTest {
         }
         assertNull(place.place().chatId());
         assertEquals(Sheet.NONE, place.place().sheet(), "nothing moved");
+    }
+
+    @Test
+    void whatIsTheCoresIsSaidOnceAndRunDoesExactlyThat() {
+        for (KeyAction a : KeyAction.values()) assertEquals(a.core(), commands.run(a), a.name());
+        assertEquals(java.util.EnumSet.of(KeyAction.NEW_CHAT, KeyAction.ARCHIVE, KeyAction.TOGGLE_READ, KeyAction.ZOOM_IN, KeyAction.ZOOM_OUT,
+                KeyAction.ZOOM_RESET, KeyAction.VIEW_INBOX, KeyAction.VIEW_UNREAD, KeyAction.VIEW_FAVORITES, KeyAction.VIEW_LOW_PRIORITY,
+                KeyAction.VIEW_ARCHIVED, KeyAction.LOAD_OLDER),
+                java.util.Arrays.stream(KeyAction.values()).filter(KeyAction::core).collect(java.util.stream.Collectors.toCollection(
+                        () -> java.util.EnumSet.noneOf(KeyAction.class))));
     }
 }

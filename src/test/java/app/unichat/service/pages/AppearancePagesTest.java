@@ -93,4 +93,17 @@ class AppearancePagesTest {
         new AccessibilityPage().draw(Contexts.plain()).set("a11y.textSize", "1.4");
         assertEquals("1.4", new AppearancePage().draw(Contexts.plain()).item("appearance.textSize").value());
     }
+
+    @Test
+    void theirKeysAreWrittenAsTheCoresTableWritesThem() {
+        String zoom = Core.keys().table().stream().filter(r -> r.what().equals(I18n.t("settings.shortcuts.zoom"))).findFirst()
+                .orElseThrow().keys();
+        assertEquals(I18n.t("settings.appearance.textSizeHelp", zoom), new AppearancePage().draw(Contexts.plain()).item("appearance.textSize").help());
+        assertEquals(I18n.t("settings.a11y.textSizeHelp", zoom), new AccessibilityPage().draw(Contexts.plain()).item("a11y.textSize").help());
+        Core.preferences().setSendOnEnter(false);
+        String sends = Core.keys().keysOf(app.unichat.api.KeyAction.SEND); // with Enter's setting off: the key that sends
+        Core.preferences().setSendOnEnter(true);
+        assertEquals(I18n.t("settings.appearance.enterSendsHelp", sends),
+                new AppearancePage().draw(Contexts.plain()).item("appearance.enterSends").help(), "the same while it's on");
+    }
 }

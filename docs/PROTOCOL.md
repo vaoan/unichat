@@ -185,8 +185,15 @@ AI's buttons and the language in use; `look_onChanged` tells each new look, a ch
 computer through the cloud. A window whose language differs draws itself again in the new one.
 
 Every keyboard shortcut is the core's (`keys` role, the same for every window): a window names the key pressed and
-says where its keyboard is, `keys_action(key, state)` answers the action (`NONE` for nothing), and the window does it,
-handing what isn't its own to `commands_run`. A key's name is `[Shortcut+][Ctrl+][Meta+][Alt+][Shift+]<key>`:
+says where its keyboard is, looks up the action in the core's bindings (`NONE` for nothing), and does it, handing the
+core's own to `commands_run`. A window asks `keys_bindings()` once and keeps them: no key pressed costs a call. It
+gives `keys_addChangeListener` a callback (`keys_removeChangeListener` takes it away) and asks again when told they
+changed (Enter's setting, settings from another computer). The bindings are a list tried in order, the first that
+fits winning: each has its `keys` (the first is the one shown; `*` is any key pressed without Shortcut, Ctrl or Meta),
+its `action`, the `zones` it works in, the flags it `needs` and those it `refuses`; it fits a key when the key is one
+of its keys, the state's zone one of its zones, every flag it needs set and none it refuses. The modifiers are exact:
+`Shortcut+Shift+K` is not `Shortcut+K` (so AltGr+E on Windows, which is Ctrl+Alt+E, archives nothing).
+`keys_action(key, state)` answers the same for one key, for a window that keeps nothing. A key's name is `[Shortcut+][Ctrl+][Meta+][Alt+][Shift+]<key>`:
 `Shortcut` is ⌘ on a Mac and Ctrl elsewhere (`Ctrl` and `Meta` then name the other ones, a Mac's Ctrl and the Windows
 key); `<key>` is a letter `A`–`Z`, a digit (the numpad's too), one of `Esc Enter Space Tab Up Down Left Right Home End
 PageUp PageDown Backspace Delete Menu F1`…`F12`, `+`, `-`, `=`, `,`, the backquote, `<`, or else the one character the key typed (`º`, `!`), or
@@ -199,12 +206,13 @@ none), for hints and menus; `keys_table` is every shortcut as a person reads it 
 with no keyboard only shows the table.
 
 The command bar is the core's (`commands` role, per window): `commands_find(query)` offers the chats that match first
-(6 with nothing typed, at most 30, archived ones and bridge bots too, never a server; each with its chat id and its
-network, or "Archived · X") and then the commands whose label holds the query (each with its action and its keys),
+(6 with nothing typed, at most 30, archived ones and bridge bots too, never a server; each with the chat, all a row
+needs to draw it, and its network, or "Archived · X") and then the commands whose label holds the query (each with its action and its keys),
 "Load older chats" among them for the place's network while it can run. A chat chosen opens (`chatList_openChat`); a
-command, like a key's action, goes to `commands_run(action)`: the core does what is its own (a list, new chat,
-archiving or reading the chat open, the text size with its toast, the older chats' sheet) and answers true; false is
-the window's to do (Settings, accounts, adding one, logging out, the folders, moving the focus).
+command, like a key's action, goes to `commands_run(action)` when it is the core's (`KeyAction.core`: a list, new chat,
+archiving or reading the chat open, the text size with its toast, the older chats' sheet), which does it and answers
+true; for any other it answers false, and the window does it (Settings, accounts, adding one, logging out, the folders,
+moving the focus).
 
 ## Signing in
 

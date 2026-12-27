@@ -3,7 +3,6 @@ package app.unichat.ui.chats;
 import app.unichat.api.Commands.Offer;
 import app.unichat.ui.SearchFields;
 import app.unichat.model.Chat;
-import app.unichat.service.ChatReader;
 import app.unichat.service.MediaSource;
 import app.unichat.support.I18n;
 import javafx.collections.FXCollections;
@@ -36,7 +35,7 @@ public final class CommandBar extends VBox {
     private final Consumer<Offer> run;
     private final Runnable close;
 
-    public CommandBar(ChatReader chats, MediaSource media, Function<String, List<Offer>> find, Consumer<Offer> run, Runnable close) {
+    public CommandBar(MediaSource media, Function<String, List<Offer>> find, Consumer<Offer> run, Runnable close) {
         this.find = find;
         this.run = run;
         this.close = close;
@@ -53,8 +52,7 @@ public final class CommandBar extends VBox {
                     setGraphic(null);
                     return;
                 }
-                String id = it.chatId();
-                Chat chat = id == null ? null : chats.chat(id);
+                Chat chat = it.chat(); // as found: a row costs the core no call
                 if (chat != null) {
                     ChatLine line = new ChatLine(media);
                     line.show(chat, it.hint());
