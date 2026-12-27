@@ -68,7 +68,7 @@ class ShortcutsTest {
 
         @Override public java.util.List<Row> table() { return REAL.table(); }
 
-        @Override public app.unichat.api.KeyBindings bindings() {
+        @Override public KeyBindings bindings() {
             bindings.incrementAndGet();
             return REAL.bindings();
         }
@@ -124,7 +124,7 @@ class ShortcutsTest {
 
         @Override public java.util.List<Row> table() { return REAL.table(); }
 
-        @Override public app.unichat.api.KeyBindings bindings() {
+        @Override public KeyBindings bindings() {
             if (signal) asking.countDown();
             synchronized (lock) {
                 return REAL.bindings();
@@ -160,7 +160,7 @@ class ShortcutsTest {
             settings.setDaemon(true);
             settings.start();
             holding.await();
-            java.util.concurrent.CompletableFuture<app.unichat.api.KeyBindings> press =
+            java.util.concurrent.CompletableFuture<KeyBindings> press =
                     java.util.concurrent.CompletableFuture.supplyAsync(Shortcuts::bindings);
             settings.join(); // lesson-ok: test-future-join, a Thread; the deadline above ends it
             org.junit.jupiter.api.Assertions.assertNotNull(press.get(), "both go on: neither waits for the other");
