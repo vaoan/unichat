@@ -26,7 +26,7 @@ final class BridgeProtocol {
     /** One line of bridgev2 {@code list-logins}: {@code * `id` (Remote name) - `STATE`}. */
     static final Pattern LOGIN_LINE = loginLine();
     private static final Pattern DISCORD_LOGGED_IN = Pattern.compile("logged in as @?([^\\s(]+)\\s*\\(`?(\\d+)`?\\)");
-    private static final Pattern GUILD_LINE = Pattern.compile("(?m)^\\s*[*-]\\s*(.+)\\s*\\(`?(\\d{5,})`?\\)\\s*-\\s*(.+)$");
+    private static final Pattern GUILD_LINE = Pattern.compile("(?m)^[ \\t]*[*-][ \\t]*(.+)[ \\t]*\\(`?(\\d{5,})`?\\)[ \\t]*-[ \\t]*(.+)$");
     /** A drop shorter than this still shows as connected: bridges usually reconnect within seconds. */
     static final long LIVE_GRACE_MS = 60_000;
 
@@ -230,6 +230,14 @@ final class BridgeProtocol {
         Matcher m = GUILD_LINE.matcher(reply);
         while (m.find()) if (m.group(3).strip().equals(PROACTIVE)) out.add(m.group(2));
         return out;
+    }
+
+    /**
+     * Whether {@code reply} is a {@code guilds status} answer (its list, or that there's none), not a refusal ("You're
+     * not logged in") nor another command's late answer.
+     */
+    static boolean guildStatus(String reply) {
+        return reply.startsWith("No guilds found") || reply.contains("List of guilds") || GUILD_LINE.matcher(reply).find();
     }
 
     /** mautrix-discord's words for {@code everything} in {@code guilds status}. */

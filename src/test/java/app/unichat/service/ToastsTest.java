@@ -57,6 +57,23 @@ class ToastsTest {
     }
 
     @Test
+    void aLongToastStaysLongerAndLongerStillWithReducedMotion() {
+        MockChatService svc = new MockChatService();
+        try {
+            WindowViews views = views(svc);
+            List<Bars.Toast> heard = new CopyOnWriteArrayList<>();
+            views.bars("one").onToast(heard::add);
+            views.toasts().tell("one", "short");
+            views.toasts().tellLong("one", "long");
+            views.toasts().tellLong("two", "nobody");
+            assertEquals(List.of(new Bars.Toast("short", 3000, 5000), new Bars.Toast("long", 8000, 12_000)), heard);
+        } finally {
+            WindowViews.forget(svc);
+            svc.stop();
+        }
+    }
+
+    @Test
     void thePreferencesWarningComesFirstToEachNewListener() {
         MockChatService svc = new MockChatService() {
             @Override public @Nullable String preferencesWarning() { return "x"; }

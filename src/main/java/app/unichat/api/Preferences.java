@@ -154,9 +154,15 @@ public interface Preferences {
         int last = DISCORD_ARCHIVE_DAYS.getLast();
         return Math.min(last, getInt("discord.archiveDays", 7, DISCORD_ARCHIVE_DAYS.getFirst()));
     }
+    /**
+     * Chosen on this computer: they count from when each server was archived. Days that came from another computer
+     * (the cloud) count from when they arrived here ({@code discord.guilds.archiveDaysHere} says which were chosen here,
+     * a machine key), so a shorter choice made elsewhere never removes servers' rooms here at once.
+     */
     default void setDiscordArchiveDays(int days) {
         if (!DISCORD_ARCHIVE_DAYS.contains(days)) throw new IllegalArgumentException("not one of the days offered: " + days);
         set("discord.archiveDays", Integer.toString(days));
+        set("discord.guilds.archiveDaysHere", Integer.toString(days)); // the days last chosen here: a machine key, never sent
     }
 
     /** Size limit of the downloaded media (photos, videos, files) in MB; the least recently seen go first. */

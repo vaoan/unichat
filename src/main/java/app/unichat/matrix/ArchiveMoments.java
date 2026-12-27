@@ -13,6 +13,10 @@ import java.util.Map;
  */
 final class ArchiveMoments {
     static final String KEY = "discord.guilds.archivedAt";
+    /** The days last chosen on this computer ({@link Preferences#setDiscordArchiveDays} writes it). */
+    static final String DAYS_HERE = "discord.guilds.archiveDaysHere";
+    /** Days that came from elsewhere and since when they count here: "days:epochSecond". */
+    static final String DAYS_FROM = "discord.guilds.archiveDaysFrom";
 
     private final Preferences store;
 
@@ -35,6 +39,26 @@ final class ArchiveMoments {
             }
         }
         return out;
+    }
+
+    /**
+     * From when {@code days} count: chosen on this computer, from each server's own moment ({@link Instant#EPOCH}
+     * here); come from another computer (or never chosen), from when this computer first counted with them, so a
+     * shorter choice made elsewhere never makes servers due at once here.
+     */
+    Instant daysFrom(int days, Instant now) {
+        if (Integer.toString(days).equals(store.getString(DAYS_HERE))) return Instant.EPOCH;
+        String kept = store.getString(DAYS_FROM, "");
+        int colon = kept.indexOf(':');
+        if (colon > 0 && kept.substring(0, colon).equals(Integer.toString(days))) {
+            try {
+                return Instant.ofEpochSecond(Long.parseLong(kept.substring(colon + 1)));
+            } catch (NumberFormatException | java.time.DateTimeException e) {
+                System.err.println("Discord archive: when the days began can't be read; from now: " + e.getClass().getSimpleName());
+            }
+        }
+        store.set(DAYS_FROM, days + ":" + now.getEpochSecond());
+        return now;
     }
 
     void write(Map<String, Instant> moments) {

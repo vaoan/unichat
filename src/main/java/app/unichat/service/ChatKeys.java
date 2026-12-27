@@ -12,6 +12,15 @@ public final class ChatKeys {
     }
 
     /**
+     * A bridged space's key, "&lt;protocol&gt;:space:&lt;channel&gt;": a Discord server's space has the server's id as its channel,
+     * and a server made before 2017 has a channel (its first, "#general") with that same id, so the two never share one
+     * (archiving that channel archived, and in time removed, the whole server).
+     */
+    public static String space(@Nullable String protocol, @Nullable String channelId, String roomId) {
+        return bridged(protocol, channelId) ? protocol + ":space:" + channelId : "matrix:" + roomId;
+    }
+
+    /**
      * The key of a chat's kept texts: "&lt;protocol&gt;:&lt;channel&gt;", plus "/&lt;receiver&gt;" when the bridge says
      * which of the network's logins the portal belongs to (one network's two accounts would otherwise share a DM's key);
      * a chat with no bridge keeps its room id, so its key and files never change.

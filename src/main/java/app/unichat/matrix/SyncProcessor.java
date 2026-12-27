@@ -113,10 +113,10 @@ final class SyncProcessor {
     void setPreferences(PreferencesFile file) { preferences.use(file); }
 
     /** The key to use for this room in the preferences file, always computed. */
-    String prefKey(MatrixRoom room) { return preferences.keyOf(room); }
+    String prefKey(MatrixRoom room) { return preferences.keyOf(room, rooms.values()); }
 
     /** Shows what the file says now, after a change from outside /sync. */
-    void showPreferences(MatrixRoom room) { preferences.show(room); }
+    void showPreferences(MatrixRoom room) { preferences.show(room, rooms.values()); }
 
     /** Every chat as the file now says (it was just replaced); true if one changed. */
     boolean settlePreferences() { return preferences.settle(rooms.values(), true); }

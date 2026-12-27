@@ -5334,6 +5334,16 @@
         "result" : {
           "type" : "boolean"
         }
+      } ],
+      "isServer" : [ {
+        "params" : [ {
+          "type" : "string",
+          "x-name" : "chatId"
+        } ],
+        "types" : [ "java.lang.String" ],
+        "result" : {
+          "type" : "boolean"
+        }
       } ]
     },
     "SignsInShared" : {

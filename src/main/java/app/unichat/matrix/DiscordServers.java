@@ -40,6 +40,8 @@ final class DiscordServers {
 
     /** Discord servers set to bring nothing (archived), so each is asked of the bridge once. */
     static final String PAUSED_GUILDS_KEY = "discord.guilds.paused";
+    /** The command that brings a server, as people write (create-on-message), never everything. */
+    private static final String BRIDGE = "guilds bridge ";
 
     /** The Discord server id behind a server's space (not a category inside it, not the bridge's own folder), or null. */
     @Nullable String guildOf(String chatId) {
@@ -202,24 +204,38 @@ final class DiscordServers {
         return u;
     }
 
-    /** Every Discord server here (its space), whether it's archived and how many rooms it has here, however deep. */
+    /** Each server's space → how many rooms it has, for the {@link #serverSpaces} it was counted from. Guarded by proc. */
+    private Map<String, Integer> roomCounts = Map.of();
+    private @Nullable Map<String, String> countedFrom;
+
+    /**
+     * Every Discord server here (its space), whether it's archived and how many rooms it has here, however deep; counted
+     * again only once the rooms changed ({@link #serverSpaces}).
+     */
     List<DiscordRemovals.Server> servers() {
         synchronized (proc) {
-            Map<String, Integer> rooms = new HashMap<>();
-            for (String space : serverSpaces().values()) rooms.merge(space, 1, Integer::sum);
+            Map<String, String> inServers = serverSpaces();
+            if (inServers != countedFrom) {
+                Map<String, Integer> rooms = new HashMap<>();
+                for (String space : inServers.values()) rooms.merge(space, 1, Integer::sum);
+                roomCounts = rooms;
+                countedFrom = inServers;
+            }
             List<DiscordRemovals.Server> out = new ArrayList<>();
-            rooms.forEach((space, count) -> {
+            roomCounts.forEach((space, count) -> {
                 MatrixRoom r = proc.room(space);
                 String guild = guildOf(space);
-                if (r != null && guild != null) out.add(new DiscordRemovals.Server(guild, r.chat.archived(), count));
+                if (r != null && guild != null) out.add(new DiscordRemovals.Server(guild, space, r.chat.archived(), count));
             });
             return out;
         }
     }
 
-    /** Server {@code guildId}'s rooms went at the bridge: it's no longer paused there, nor in the list as it was. */
+    /**
+     * Server {@code guildId}'s rooms went at the bridge: the list as it was no longer holds. It stays marked paused, so
+     * its space, until it leaves, sends no pause for a server the bridge no longer has; added again, it's unmarked.
+     */
     void forgetGuild(String guildId) {
-        Settings.get().removeFromSet(PAUSED_GUILDS_KEY, guildId);
         guildCache = null;
     }
 
@@ -246,7 +262,7 @@ final class DiscordServers {
     }
 
     CompletableFuture<Void> setDiscordGuildBridged(String guildId, boolean bridged) {
-        return changeBridging(bridged ? "guilds bridge " : "guilds unbridge ", guildId, 20);
+        return changeBridging(bridged ? BRIDGE : "guilds unbridge ", guildId, 20);
     }
 
     /** Discord servers you're in that aren't bridged yet: the Grupos view offers them. */
@@ -271,7 +287,7 @@ final class DiscordServers {
      * ({@code create-on-message}), never {@code --entire}, which made a room for every channel at once, nearly all empty.
      */
     CompletableFuture<Void> addGroup(String offerId) {
-        return changeBridging("guilds bridge ", offerId, 60);
+        return changeBridging(BRIDGE, offerId, 60);
     }
 
     /**
@@ -286,6 +302,8 @@ final class DiscordServers {
             try {
                 requireSuccess(bots.query(Network.DISCORD, command + guildId, java.time.Duration.ofSeconds(seconds)));
                 guildCache = null;
+                // Brought (again) as people write: if it's archived, it's paused anew (one removed stayed marked paused).
+                if (command.equals(BRIDGE)) Settings.get().removeFromSet(PAUSED_GUILDS_KEY, guildId);
             } catch (MatrixException e) {
                 throw new CompletionException(e);
             } catch (Exception e) {

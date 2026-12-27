@@ -21,9 +21,12 @@ final class DiscordUpkeep {
         this.removals = DiscordRemovals.of(core, discord, bots, runner);
     }
 
-    /** Nothing before the first sync is in: until then a server not seen yet may be archived, or unarchived elsewhere. */
+    /**
+     * Nothing before the first sync and the cloud's first round are in: until then a server not seen yet may be archived,
+     * or one archived here unarchived elsewhere.
+     */
     void tick() {
-        if (!core.initialSyncDone || runner.isShutdown()) return;
+        if (!core.initialSyncDone || !core.preferencesSettled || runner.isShutdown()) return;
         try {
             modes.check();
             removals.tick();
@@ -34,5 +37,8 @@ final class DiscordUpkeep {
 
     DiscordRemovals removals() { return removals; }
 
-    void stop() { runner.shutdownNow(); }
+    void stop() {
+        runner.shutdownNow();
+        removals.ended();
+    }
 }

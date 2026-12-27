@@ -68,6 +68,7 @@ class MemoryPreferencesTest {
             java.lang.reflect.Method get = Preferences.class.getMethod(name);
             Class<?> type = set.getParameterTypes()[0];
             Object[] values = type == boolean.class ? new Object[] {true, false}
+                    : type == int.class && name.equals("discordArchiveDays") ? new Object[] {14, 30} // only the days offered
                     : type == int.class ? new Object[] {142, 143} // above every one's least
                     : type == double.class ? new Object[] {1.2, 1.3}
                     : type == String.class ? new Object[] {"es", "en"}

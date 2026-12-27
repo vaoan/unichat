@@ -310,6 +310,9 @@ public final class PreferencesFile {
         changed();
     }
 
+    /** Whether anything was chosen or heard for {@code key}. */
+    public synchronized boolean has(String key) { return chats.containsKey(key); }
+
     public synchronized void rekey(String oldKey, String newKey) {
         if (oldKey.equals(newKey)) return;
         Entry old = chats.remove(oldKey);

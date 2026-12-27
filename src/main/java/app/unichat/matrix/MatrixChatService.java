@@ -696,6 +696,15 @@ public final class MatrixChatService implements ChatService, BridgeAccess, Folde
         core.fire(Listener::chatsChanged);
         return true;
     }
+    /**
+     * The cloud's first round of the session is in (or there's no cloud): the choices are as the person's other
+     * computers left them, so what's archived here can be acted on (an archived Discord server's rooms removed).
+     */
+    public void preferencesSettled() {
+        if (core.preferencesSettled) return;
+        core.preferencesSettled = true;
+        discord.upkeep().tick();
+    }
     @Override public boolean mediaHidden(String chatId) { return chatActions.mediaHidden(chatId); }
     @Override public CompletableFuture<Void> setArchived(String chatId, boolean archived) { return chatActions.setArchived(chatId, archived); }
     @Override public void setArchiveOpen(boolean open) { var _ = rest.setArchiveOpen(open); }

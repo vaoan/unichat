@@ -89,12 +89,14 @@ final class ChatMenus {
         return c == null ? gone() : chat(c, itemId, text);
     }
 
-    /** Archives {@code c} (or not); a whole Discord server archived says to this window when its rooms go. */
+    /** Archives {@code c} (or not); a whole Discord server archived says to this window, once it is, when its rooms go. */
     private CompletableFuture<Void> setArchived(ChatService svc, Chat c, boolean on) {
         CompletableFuture<Void> done = svc.setArchived(c.id(), on);
-        String notice = on ? DiscordArchiveTexts.archived(svc, c) : null;
-        if (notice != null) views.toasts().tellLong(window, notice);
-        return done;
+        if (!on) return done;
+        return done.thenRun(() -> {
+            String notice = DiscordArchiveTexts.archived(svc, c);
+            if (notice != null) views.toasts().tellLong(window, notice);
+        });
     }
 
     private static CompletableFuture<Void> gone() {

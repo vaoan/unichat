@@ -2,6 +2,7 @@ package app.unichat.matrix;
 
 import org.junit.jupiter.api.Test;
 
+import java.time.Instant;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.concurrent.CopyOnWriteArrayList;
@@ -23,15 +24,16 @@ class DiscordModesTest {
     private final List<Runnable> queued = new CopyOnWriteArrayList<>();
     private volatile String answer = STATUS;
     private volatile boolean connected = true;
+    private volatile Instant now = Instant.parse("2026-12-01T10:00:00Z");
 
     private DiscordModes modes() {
         return new DiscordModes(command -> {
             asked.add(command);
             if (answer.isEmpty()) throw new java.io.IOException("no answer");
             return answer;
-        }, () -> connected, () -> List.of(new DiscordRemovals.Server("111111111111111111", false, 3),
-                new DiscordRemovals.Server("222222222222222222", true, 9)),
-                (g, paused) -> set.add(g + " " + (paused ? "nothing" : "create-on-message")), queued::add);
+        }, () -> connected, () -> List.of(new DiscordRemovals.Server("111111111111111111", "!a:x", false, 3),
+                new DiscordRemovals.Server("222222222222222222", "!b:x", true, 9)),
+                (g, paused) -> set.add(g + " " + (paused ? "nothing" : "create-on-message")), queued::add, () -> now);
     }
 
     private void run() {
@@ -72,7 +74,7 @@ class DiscordModesTest {
     }
 
     @Test
-    void aStatusTheBotDidntGiveIsAskedAgainNextTime() {
+    void aStatusTheBotDidntGiveIsAskedAgainLaterNotAtEverySync() {
         answer = "";
         DiscordModes m = modes();
         m.check();
@@ -81,7 +83,37 @@ class DiscordModesTest {
         answer = STATUS;
         m.check();
         run();
+        assertEquals(1, asked.size(), "not before its time: " + asked);
+        now = now.plus(Retry.FIRST);
+        m.check();
+        run();
         assertEquals(new ArrayList<>(List.of("guilds status", "guilds status")), asked);
         assertEquals(2, set.size());
+    }
+
+    @Test
+    void anAnswerThatIsntAStatusIsNoCheck() {
+        answer = "You're not logged in";
+        DiscordModes m = modes();
+        m.check();
+        run();
+        answer = STATUS;
+        now = now.plus(Retry.FIRST);
+        m.check();
+        run();
+        assertEquals(2, asked.size(), "asked again: " + asked);
+        assertEquals(2, set.size());
+    }
+
+    @Test
+    void noServersIsAStatus() {
+        answer = "No guilds found";
+        DiscordModes m = modes();
+        m.check();
+        run();
+        now = now.plus(Retry.LAST);
+        m.check();
+        run();
+        assertEquals(1, asked.size(), "checked: " + asked);
     }
 }

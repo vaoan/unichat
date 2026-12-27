@@ -65,6 +65,7 @@ class DiscordArchiveNoticeUiTest {
     @Test
     void archivingAWholeServerSaysWhenItsRoomsGo() throws Exception {
         Settings.get().setDiscordArchiveDays(14);
+        svc.servers.add(SERVER); // the core counts it a whole server
         scene = FxWait.fx(() -> {
             Stage stage = new Stage();
             stage.setOpacity(0);

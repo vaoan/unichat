@@ -77,4 +77,18 @@ class DiscordGuildsTest {
         assertEquals(List.of("3"), BridgeProtocol.offers(GUILDS, java.util.Set.of("1")).stream()
                 .map(app.unichat.service.ChatService.GroupOffer::id).toList());
     }
+
+    @Test
+    void aStatusIsItsListOrThatThereIsNone() {
+        assertTrue(BridgeProtocol.guildStatus("No guilds found"));
+        assertTrue(BridgeProtocol.guildStatus("List of guilds:\n\n* Games (`111111111111111111`) - never bridge messages"));
+        assertFalse(BridgeProtocol.guildStatus("You're not logged in"));
+        assertFalse(BridgeProtocol.guildStatus("Successfully unbridged guild"));
+    }
+
+    @Test
+    void aLineStartsOnItsOwnLine() {
+        // A name line without its id, then a line that begins with one: never read as one server across the two.
+        assertEquals(List.of(), BridgeProtocol.parseGuilds("* Games\n(`111111111111111111`) - never bridge messages"));
+    }
 }

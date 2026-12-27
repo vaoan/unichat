@@ -76,6 +76,12 @@ final class BotChat {
         core.fire(Listener::chatsChanged);
     }
 
+    /** The errcode of {@link #query}'s failure when the bot didn't answer in time (it may still, later). */
+    static final String NO_REPLY = "UNICHAT_BOT_NO_REPLY";
+
+    /** Whether {@code e} is a {@link #query} the bot didn't answer in time. */
+    static boolean noReply(MatrixException e) { return NO_REPLY.equals(e.errcode()); }
+
     /** Sends a command to {@code n}'s bridge bot and returns its next reply (up to 20 s). */
     String query(Network n, String command) throws IOException, InterruptedException {
         return query(n, command, Duration.ofSeconds(20));
@@ -135,7 +141,7 @@ final class BotChat {
         }
         String reply = awaitReply(roomId, before, patience);
         if (reply != null) return reply;
-        throw new MatrixException(0, null, I18n.t("bot.noReply", n.displayName()));
+        throw new MatrixException(0, NO_REPLY, I18n.t("bot.noReply", n.displayName()));
     }
 
     @Nullable String find(Network n) {

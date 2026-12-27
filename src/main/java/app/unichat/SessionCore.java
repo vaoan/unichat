@@ -208,8 +208,16 @@ public final class SessionCore implements Session {
         cloud = c;
         // What a chat says goes up as soon as it's kept, and looking at a deleted message asks the other computers first.
         save.setTextSync(() -> { var _ = c.textsNow(); }, c::textsNow);
-        c.addListener(() -> tell(Shown::cloudChanged));
+        c.addListener(() -> {
+            tell(Shown::cloudChanged);
+            if (c.settingsHeard()) settled(svc);
+        });
         c.start(Duration.ofMinutes(1));
+    }
+
+    /** The choices are as the cloud has them: told to a service that acts on what's archived (Matrix's), once is enough. */
+    public static void settled(ChatService svc) {
+        if (svc instanceof MatrixChatService m) m.preferencesSettled();
     }
 
     /** Installs whatever is missing and starts the local server in the background; the sync connects once it answers. */

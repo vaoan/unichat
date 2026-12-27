@@ -29,6 +29,8 @@ class DiscordRemovalsTest {
     private static final String WORK = "222222222222222222";
     private static final Instant T0 = Instant.parse("2026-12-01T10:00:00Z");
     private static final String DONE = "Successfully unbridged guild";
+    /** The bot doesn't answer in time. */
+    private static final String SILENT = "(nothing)";
 
     @TempDir
     Path dir;
@@ -50,14 +52,23 @@ class DiscordRemovalsTest {
     private MemoryPreferences store;
 
     @org.junit.jupiter.api.BeforeEach
-    void emptyStore() { store = new MemoryPreferences(dir); }
+    void emptyStore() {
+        store = new MemoryPreferences(dir);
+        choose(7);
+    }
+
+    /** The days, as chosen on this computer (in Ajustes → Redes here). */
+    private void choose(int d) {
+        store.setDiscordArchiveDays(d);
+        days = d;
+    }
 
     private DiscordRemovals removals() {
         return new DiscordRemovals(() -> List.copyOf(servers.values()), command -> {
             commands.add(command);
             String a = answers.size() > 1 ? answers.removeFirst() : answers.getFirst();
             if (a.startsWith("throw")) throw new java.io.IOException(a);
-            return a;
+            return a.equals(SILENT) ? null : a;
         }, () -> connected, () -> ready, () -> days, store, () -> now, task -> {
             if (ended) throw new java.util.concurrent.RejectedExecutionException("ended");
             queued.add(task);
@@ -65,8 +76,10 @@ class DiscordRemovalsTest {
     }
 
     private void server(String guild, boolean archived, int rooms) {
-        servers.put(guild, new DiscordRemovals.Server(guild, archived, rooms));
+        servers.put(guild, new DiscordRemovals.Server(guild, space(guild), archived, rooms));
     }
+
+    private static String space(String guild) { return "!" + guild + ":x"; }
 
     /** Runs what was queued, and what that queued, until nothing is left. */
     private void runQueued() {
@@ -154,10 +167,10 @@ class DiscordRemovalsTest {
         server(WORK, true, 5);
         tick(r);
         after(Duration.ofDays(3));
-        days = 3;
+        choose(3);
         tick(r);
         assertEquals(List.of("guilds unbridge " + GAMES), commands, "archived three days ago; the other one, one day: " + commands);
-        days = 1;
+        choose(1);
         tick(r);
         assertEquals(List.of("guilds unbridge " + GAMES, "guilds unbridge " + WORK), commands);
     }
@@ -353,5 +366,106 @@ class DiscordRemovalsTest {
         assertEquals(2, queued.size(), "one task each, on the removals' one thread");
         runQueued();
         assertEquals(2, commands.size());
+    }
+
+    @Test
+    void daysThatCameFromAnotherComputerCountFromWhenTheyArrived() {
+        server(GAMES, true, 40);
+        DiscordRemovals r = removals();
+        tick(r);
+        after(Duration.ofDays(5));
+        days = 1; // chosen elsewhere: the cloud brought it
+        tick(r);
+        assertEquals(List.of(), commands, "never at once because of a choice made elsewhere");
+        after(Duration.ofDays(6).minusMinutes(1));
+        tick(removals()); // after a restart too: counted from when they arrived
+        assertEquals(List.of(), commands);
+        after(Duration.ofDays(6));
+        tick(r);
+        assertEquals(List.of("guilds unbridge " + GAMES), commands);
+    }
+
+    @Test
+    void freeingSpaceBeforeUnichatCaughtUpDoesNothingAndSaysSo() {
+        server(GAMES, true, 40);
+        ready = false;
+        DiscordRemovals r = removals();
+        CompletableFuture<DiscordArchive.Freed> run = r.freeNow();
+        assertTrue(run.isDone(), "refused at once, not queued");
+        ExecutionException e = assertThrows(ExecutionException.class, run::get);
+        assertInstanceOf(DiscordArchive.NotReady.class, e.getCause());
+        assertEquals(List.of(), queued);
+        assertEquals("", store.getString(ArchiveMoments.KEY, ""), "nothing marked: it may be unarchived elsewhere");
+    }
+
+    @Test
+    void afterTheBotDidntAnswerNothingIsSentForAWhile() throws Exception {
+        answers.clear();
+        answers.addAll(List.of(SILENT, DONE));
+        server(GAMES, true, 40);
+        server(WORK, true, 7);
+        DiscordRemovals r = removals();
+        assertEquals(new DiscordArchive.Freed(0, 2), runAndGet(r), "neither went now");
+        assertEquals(1, commands.size(), "its late answer isn't taken as the next one's: " + commands);
+        after(DiscordRemovals.HUSH.minusSeconds(1));
+        tick(r);
+        assertEquals(1, commands.size(), commands.toString());
+        after(DiscordRemovals.HUSH);
+        tick(r);
+        assertEquals(3, commands.size(), commands.toString());
+        assertTrue(removed.containsAll(List.of(GAMES, WORK)), removed.toString());
+    }
+
+    @Test
+    void aServerRemovedThatComesBackArchivedIsRemovedAgain() {
+        server(GAMES, true, 40);
+        DiscordRemovals r = removals();
+        tick(r);
+        after(Duration.ofDays(7));
+        tick(r);
+        servers.clear(); // its rooms left
+        tick(r);
+        server(GAMES, true, 3); // added again, and archived
+        tick(r);
+        assertEquals(new DiscordArchive.Archived(1, 3), r.archived());
+        after(Duration.ofDays(14));
+        tick(r);
+        assertEquals(List.of("guilds unbridge " + GAMES, "guilds unbridge " + GAMES), commands);
+    }
+
+    @Test
+    void aRunTheSessionEndedBeforeItsTurnEndsFailedAndHoldsNothing() {
+        server(GAMES, true, 40);
+        DiscordRemovals r = removals();
+        CompletableFuture<DiscordArchive.Freed> run = r.freeNow();
+        queued.clear(); // the thread stopped with it still queued
+        r.ended();
+        assertTrue(run.isCompletedExceptionally(), "no window waits on it");
+        assertFalse(r.freeing());
+        tick(removals());
+        assertEquals(List.of("guilds unbridge " + GAMES), commands, "what it marked goes at the next start");
+    }
+
+    @Test
+    void freeingSpaceWhileATimedRemovalWaitsSendsItOnce() throws Exception {
+        server(GAMES, true, 40);
+        DiscordRemovals r = removals();
+        tick(r);
+        after(Duration.ofDays(7));
+        r.tick(); // queued, not run yet
+        CompletableFuture<DiscordArchive.Freed> run = r.freeNow();
+        runQueued();
+        assertEquals(List.of("guilds unbridge " + GAMES), commands);
+        assertEquals(new DiscordArchive.Freed(1, 0), run.get());
+    }
+
+    @Test
+    void aServerIsItsSpace() {
+        server(GAMES, true, 40);
+        server("1 --entire", true, 1);
+        DiscordRemovals r = removals();
+        assertTrue(r.isServer(space(GAMES)));
+        assertFalse(r.isServer("!channel:x"));
+        assertFalse(r.isServer(space("1 --entire")), "not a server's id: never one whose rooms go");
     }
 }

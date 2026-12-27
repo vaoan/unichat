@@ -56,7 +56,7 @@ final class RoomPreferences {
         boolean[] changed = {false};
         file.batch(() -> {
             for (MatrixRoom room : rooms) {
-                String key = keyOf(room);
+                String key = keyOf(room, rooms);
                 Effective e = serverAnswered ? file.reconcile(key, heard(room)) : file.preview(key, heard(room));
                 if (show(room.chat, e)) changed[0] = true;
             }
@@ -64,21 +64,37 @@ final class RoomPreferences {
         return changed[0];
     }
 
-    /** The room's key now; a chat whose bridge state just arrived takes its entry and folders along. */
-    String keyOf(MatrixRoom room) {
+    /**
+     * The room's key now; a chat whose bridge state just arrived takes its entry and folders along. A bridged space
+     * kept under the channel's key before ({@link ChatKeys#space}) takes that entry along too, unless a channel among
+     * {@code all} has that key (an old Discord server's "#general"): then what was chosen there stays the channel's.
+     */
+    String keyOf(MatrixRoom room, Collection<MatrixRoom> all) {
         String old = room.chat.prefKey();
-        String key = ChatKeys.of(room.bridgeProtocol, room.bridgeChannelId, room.id);
+        String key = room.space ? ChatKeys.space(room.bridgeProtocol, room.bridgeChannelId, room.id)
+                : ChatKeys.of(room.bridgeProtocol, room.bridgeChannelId, room.id);
         if (old != null && old.equals(key)) return old; // the same: the chat keeps the one it has
+        if (old == null && room.space) old = spaceKeptBefore(room, key, all);
         if (old != null) file.rekey(old, key);
         room.chat.setPrefKey(key);
         return key;
+    }
+
+    /** The key {@code space}'s entry was kept under before spaces had their own, if it's its alone and not moved yet. */
+    private @Nullable String spaceKeptBefore(MatrixRoom space, String key, Collection<MatrixRoom> all) {
+        String before = ChatKeys.of(space.bridgeProtocol, space.bridgeChannelId, space.id);
+        if (before.equals(key) || !file.has(before) || file.has(key)) return null;
+        for (MatrixRoom r : all) {
+            if (r != space && !r.space && before.equals(ChatKeys.of(r.bridgeProtocol, r.bridgeChannelId, r.id))) return null;
+        }
+        return before;
     }
 
     /**
      * After a change from outside /sync. A preview, so the rest of the chat stays as shown if the server hasn't answered
      * yet; once it has, every value heard is in the file and this is just the file.
      */
-    void show(MatrixRoom room) { show(room.chat, file.preview(keyOf(room), heard(room))); }
+    void show(MatrixRoom room, Collection<MatrixRoom> all) { show(room.chat, file.preview(keyOf(room, all), heard(room))); }
 
     private static boolean show(Chat c, Effective e) {
         boolean same = c.archived() == e.archived() && c.muted() == e.muted() && c.favorite() == e.favorite()
@@ -118,7 +134,7 @@ final class RoomPreferences {
             if (room.invite || writing.containsKey(room.id)) continue;
             Retry retry = retries.get(room.id);
             if (retry != null && !retry.due(now)) continue;
-            boolean wanted = file.current(keyOf(room)).muted();
+            boolean wanted = file.current(keyOf(room, rooms)).muted();
             if (wanted != mutedRooms.contains(room.id)) out.put(room.id, wanted);
         }
         return out;
