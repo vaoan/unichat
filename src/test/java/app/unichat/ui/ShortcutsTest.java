@@ -47,13 +47,19 @@ class ShortcutsTest {
 
     @Test
     void aKeyIsAlsoNamedByTheSignOrDigitItTypes() {
-        assertEquals("=", Shortcuts.typed("=", false, false, false), "Shift+0 on a Spanish keyboard");
-        assertEquals("-", Shortcuts.typed("-", false, false, false), "the 6 key on a French one (review)");
-        assertEquals("1", Shortcuts.typed("1", false, false, false), "Shift+1 on a French one (review)");
-        assertEquals("Alt+<", Shortcuts.typed("<", false, true, true));
-        org.junit.jupiter.api.Assertions.assertNull(Shortcuts.typed("<", true, false, true), "⌘⇧, is never ⌘< (review)");
-        org.junit.jupiter.api.Assertions.assertNull(Shortcuts.typed("E", false, false, false), "⇧E is never E");
-        org.junit.jupiter.api.Assertions.assertNull(Shortcuts.typed("", false, false, false), "nothing typed");
+        assertEquals("=", Shortcuts.typed("=", false, false, false, false), "Shift+0 on a Spanish keyboard");
+        assertEquals("-", Shortcuts.typed("-", false, false, false, false), "the 6 key on a French one (review)");
+        assertEquals("1", Shortcuts.typed("1", false, false, false, false), "Shift+1 on a French one (review)");
+        assertEquals("Alt+<", Shortcuts.typed("<", false, false, true, true));
+        assertEquals("@", Shortcuts.typed("@", true, false, true, false), "AltGr+2 on a Spanish Windows keyboard, sent as Ctrl+Alt (review)");
+        assertEquals(">", Shortcuts.typed(">", true, false, true, false), "a layout's AltGr sign");
+        org.junit.jupiter.api.Assertions.assertNull(Shortcuts.typed("@", true, false, true, true), "a Mac's ⌃⌥ is no AltGr");
+        org.junit.jupiter.api.Assertions.assertNull(Shortcuts.typed("<", false, true, false, true), "⌘⇧, is never ⌘< (review)");
+        org.junit.jupiter.api.Assertions.assertNull(Shortcuts.typed("<", true, false, false, false), "nor Ctrl+Shift+,");
+        org.junit.jupiter.api.Assertions.assertNull(Shortcuts.typed("=", false, true, false, true),
+                "⌘⇧0 on a Spanish keyboard is never ⌘=: the price of ⌘⇧, not being ⌘<; ⌘+ zooms (review)");
+        org.junit.jupiter.api.Assertions.assertNull(Shortcuts.typed("E", false, false, false, false), "⇧E is never E");
+        org.junit.jupiter.api.Assertions.assertNull(Shortcuts.typed("", false, false, false, false), "nothing typed");
     }
 
     @Test

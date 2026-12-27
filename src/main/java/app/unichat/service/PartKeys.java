@@ -79,7 +79,7 @@ final class PartKeys {
         b.add(in(Zone.VIDEO, KeyAction.SKIP_FORWARD, letter("L")));
         b.add(in(Zone.VIDEO, KeyAction.MUTE, letter("M")));
         b.add(in(Zone.VIDEO, KeyAction.FULL_SCREEN, letter("F")));
-        // By what they type, wherever a keyboard has them (Shortcuts.typed): > is Shift+. on a US keyboard, Shift+< on a Spanish one.
+        // By what they type (Shortcuts.typed): > is Shift+. on a US keyboard, Shift+< on a Spanish one, AltGr+… on others.
         b.add(in(Zone.VIDEO, KeyAction.FASTER, ">"));
         b.add(in(Zone.VIDEO, KeyAction.SLOWER, "<"));
         b.add(in(Zone.VIDEO, KeyAction.FRAME_NEXT, "."));

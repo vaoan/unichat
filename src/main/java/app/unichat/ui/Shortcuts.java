@@ -62,19 +62,23 @@ public final class Shortcuts {
         KeyBindings kept = bindings();
         KeyAction a = kept.action(name(e), s);
         if (a != KeyAction.NONE) return a;
-        String typed = typed(e.getText(), e.isShortcutDown() || e.isControlDown() || e.isMetaDown(), e.isAltDown(), Os.mac());
+        String typed = typed(e.getText(), e.isControlDown(), e.isMetaDown(), e.isAltDown(), Os.mac());
         return typed == null ? a : kept.action(typed, s);
     }
 
     /**
      * A key named by the sign or digit it typed, when its key's name means nothing ({@link #action} tries it second):
      * "=" is Shift+0 on a Spanish keyboard, "-" the 6 key and "1" Shift+1 on a French one, ">" Shift+. on a US one.
-     * Alt as {@link #name}; Shift left out, the character says it. Null with the shortcut, Ctrl or the Windows key held
-     * (⌘⇧, is never ⌘&lt;), for a letter (⇧E is never E), or when nothing was typed.
+     * Alt as {@link #name}; Shift left out, the character says it, and AltGr too (Windows sends it as Ctrl+Alt: "@"
+     * on a Spanish AltGr+2). Null with ⌘, Ctrl or the Windows key held otherwise (⌘⇧, is never ⌘&lt;, ⌘⇧0 never ⌘=),
+     * for a letter (⇧E is never E), or when nothing was typed.
      */
-    static @org.jspecify.annotations.Nullable String typed(String text, boolean command, boolean alt, boolean mac) {
-        if (command || !types(text) || text.codePointCount(0, text.length()) != 1 || Character.isLetter(text.codePointAt(0))) return null;
-        return name(KeyCode.UNDEFINED, text, false, false, false, alt, false, mac);
+    static @org.jspecify.annotations.Nullable String typed(String text, boolean ctrl, boolean meta, boolean alt, boolean mac) {
+        boolean altGr = !mac && ctrl && alt && !meta;
+        if (((ctrl || meta) && !altGr) || !types(text) || text.codePointCount(0, text.length()) != 1 || Character.isLetter(text.codePointAt(0))) {
+            return null;
+        }
+        return name(KeyCode.UNDEFINED, text, false, false, false, alt && !altGr, false, mac);
     }
 
     /** The core's keys ({@code Core.keys()}), asked once and again only after the core says they changed or another core is set. */

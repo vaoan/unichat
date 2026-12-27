@@ -181,9 +181,6 @@ class CoreKeysUiTest {
     void aNewLineReplacesWhatsSelected() throws Exception {
         TimelineWindow t = open();
         app.unichat.api.Core.preferences().setSendOnEnter(false);
-        // Asked afresh: the core tells of the change through the preferences it followed when first asked, and an
-        // earlier test of the run may have used others (Core.use).
-        MovedKeys.use(Map.of());
         try {
             FxWait.onFx(() -> {
                 t.input().requestFocus();

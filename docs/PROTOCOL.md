@@ -251,7 +251,7 @@ of its keys, the state's zone one of its zones, every flag it needs set and none
 `Shortcut` is ⌘ on a Mac and Ctrl elsewhere (`Ctrl` and `Meta` then name the other ones, a Mac's Ctrl and the Windows
 key); `<key>` is a letter `A`–`Z`, a digit (the numpad's too), one of `Esc Enter Space Tab Up Down Left Right Home End
 PageUp PageDown Backspace Delete Menu F1`…`F12`, `+`, `-`, `=`, `,`, the backquote, `<`, or else the one character the key typed (`º`, `!`), or
-else the key's own name; a key whose name does nothing is asked again by the sign or digit it typed, Shift left out (`=` for a Spanish Shift+0, `>` for a US Shift+., `-` for a French 6 and `1` for its Shift+1), never with the shortcut, Ctrl or the Windows key held, never for a letter. The `state` is the zone with the focus (`RAIL`, `LIST`, `TIMELINE`, `COMPOSER`, `PANEL`,
+else the key's own name; a key whose name does nothing is asked again by the sign or digit it typed, Shift left out (`=` for a Spanish Shift+0, `>` for a US Shift+., `-` for a French 6 and `1` for its Shift+1), never with the shortcut, Ctrl or the Windows key held but for Windows' AltGr (Ctrl+Alt: `@` for a Spanish AltGr+2), never for a letter. The `state` is the zone with the focus (`RAIL`, `LIST`, `TIMELINE`, `COMPOSER`, `PANEL`,
 `SEARCH`: a search box, `TEXT`: any other box, `OTHER`, and the parts with keys of their own: `CHOICE`: one of many to
 choose, a chat to forward to, a picture, an emoji; `SHEET`: the forward sheet; `VOICE`: the voice note's bar; `VIEWER`: a
 picture's viewer; `VIDEO`: a video's player) and what is true there (`CHAT_OPEN`, `OVERLAY_OPEN`: a sheet or

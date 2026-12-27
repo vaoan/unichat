@@ -341,4 +341,20 @@ class KeyMapTest {
             I18n.use(was.toLanguageTag());
         }
     }
+
+    @Test
+    void preferencesSetSinceAreFollowedFromTheNextQuestion() {
+        java.util.concurrent.atomic.AtomicInteger told = new java.util.concurrent.atomic.AtomicInteger();
+        Runnable heard = told::incrementAndGet;
+        mac.addChangeListener(heard);
+        Preferences first = prefs;
+        prefs = new MemoryPreferences(dir.resolve("others"));
+        assertEquals("Enter", mac.keysOf(KeyAction.SEND));
+        assertEquals(1, told.get(), "others set: the windows told, their Enter may differ (review)");
+        first.setSendOnEnter(false);
+        assertEquals(1, told.get(), "the ones left aren't heard");
+        prefs.setSendOnEnter(false);
+        assertEquals(2, told.get(), "the ones read are");
+        mac.removeChangeListener(heard);
+    }
 }

@@ -1,5 +1,6 @@
 package app.unichat.support;
 
+import java.util.List;
 import java.util.Map;
 
 /** How this computer's keys are written on screen: ⌘ on a Mac, Ctrl everywhere else. */
@@ -7,6 +8,8 @@ public final class KeyNames {
     /** The modifiers of a key's core name, in the order they're named ({@code "Shortcut+Ctrl+Meta+Alt+Shift+K"}). */
     private static final String[] MODIFIERS = {"Shortcut+", "Ctrl+", "Meta+", "Alt+", "Shift+"};
     private static final Map<String, String> GLYPHS = Map.of("Up", "↑", "Down", "↓", "Left", "←", "Right", "→", "-", "−");
+    /** Keys with a word for a name, written in the person's language ({@code keys.Space}: "Espacio"…). */
+    private static final List<String> WORDS = List.of("Space", "Menu", "PageUp", "PageDown", "Home", "End");
 
     private KeyNames() {}
 
@@ -17,7 +20,8 @@ public final class KeyNames {
 
     /**
      * A key's core name ({@code "Shortcut+Shift+U"}, {@code "Alt+Up"}) as a person reads it: on a Mac as macOS writes
-     * it ({@code "⇧⌘U"}, {@code "⌥↑"}), elsewhere with words ({@code "Ctrl+Shift+U"}, {@code "Alt+↑"}).
+     * it ({@code "⇧⌘U"}, {@code "⌥↑"}), elsewhere with words ({@code "Ctrl+Shift+U"}, {@code "Alt+↑"}); a key named
+     * by a word in the person's language ({@code "Espacio"}).
      */
     public static String shown(String name, boolean mac) {
         boolean[] held = new boolean[MODIFIERS.length];
@@ -28,7 +32,7 @@ public final class KeyNames {
                 rest = rest.substring(MODIFIERS[i].length());
             }
         }
-        String key = GLYPHS.getOrDefault(rest, rest);
+        String key = WORDS.contains(rest) ? I18n.t("keys." + rest) : GLYPHS.getOrDefault(rest, rest);
         StringBuilder out = new StringBuilder();
         if (mac) {
             if (held[1]) out.append('⌃');
