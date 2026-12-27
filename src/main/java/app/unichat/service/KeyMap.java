@@ -177,7 +177,8 @@ public final class KeyMap implements Keys {
 
     /**
      * While windows listen, the preferences heard are the ones read: others set since ({@code Core.use}) are followed
-     * from the next question on, and the windows told, as their Enter may differ.
+     * from the next question on, and the windows told, as their Enter may differ. The ones left may be a core already
+     * gone (a remote one, its connection closed): letting them go never fails the question.
      */
     private void follow() {
         Preferences now = prefs.get();
@@ -186,7 +187,7 @@ public final class KeyMap implements Keys {
             Preferences was = followed;
             moved = was != null && was != now;
             if (was != null && moved) {
-                was.removeListener(onPreference);
+                BarChanges.quietly("The keys", () -> was.removeListener(onPreference));
                 followed = now;
                 now.addListener(onPreference);
             }

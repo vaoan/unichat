@@ -134,7 +134,7 @@ class WindowKeysUiTest {
         assertFalse(FxWait.fx(view.shortcuts::state).has(Flag.REPLYING));
         List<Message> msgs = svc.messages(CHAT);
         FxWait.onFx(() -> view.thread().composer().reply(msgs.getLast()));
-        assertTrue(FxWait.fx(view.shortcuts::state).has(Flag.REPLYING), "it replies");
+        FxWait.until("it replies (the core says the box's mode after its own calls)", () -> FxWait.fx(view.shortcuts::state).has(Flag.REPLYING));
     }
 
     @Test

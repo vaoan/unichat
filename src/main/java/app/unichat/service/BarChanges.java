@@ -84,17 +84,18 @@ final class BarChanges {
         if (u == null) return;
         followed = null;
         // Each let go though another fails: the update check across a connection already closed can't be told.
-        quietly(() -> svc.removeListener(onSession));
-        quietly(() -> disk.removeListener(onDisk));
-        quietly(() -> u.removeListener(onUpdate));
+        quietly("The bars", () -> svc.removeListener(onSession));
+        quietly("The bars", () -> disk.removeListener(onDisk));
+        quietly("The bars", () -> u.removeListener(onUpdate));
         tasks.unfollow();
     }
 
-    private static void quietly(Runnable leave) {
+    /** Runs {@code leave}, what {@code who} stops following; one across a connection already closed is only said, never thrown. */
+    static void quietly(String who, Runnable leave) {
         try {
             leave.run();
         } catch (RuntimeException e) {
-            System.err.println("The bars couldn't stop following: " + e.getClass().getSimpleName());
+            System.err.println(who + " couldn't stop following: " + e.getClass().getSimpleName());
         }
     }
 
