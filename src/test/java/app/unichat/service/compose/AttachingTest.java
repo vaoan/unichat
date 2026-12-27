@@ -46,7 +46,7 @@ class AttachingTest {
     private final FileSent svc = new FileSent();
     private final ManualLater later = new ManualLater();
     private final WindowViews views = WindowViews.start(svc, WindowStates.inMemory(), later, Clock.systemUTC(), Runnable::run);
-    private final MessageBox box = views.messageBox("w");
+    private final MessageBox box = views.composing().box("w");
     private String chat;
 
     @BeforeEach
@@ -110,7 +110,7 @@ class AttachingTest {
         views.composing().queue(chat, "el pie de foto");
         var going = box.attach(chat, "file", List.of(dir.resolve("a.jpg")));
         assertTrue(svc.files.isEmpty(), "in its turn, behind the caption");
-        app.unichat.api.Writing writing = views.writing("w");
+        app.unichat.api.Writing writing = views.composing().writing("w");
         writing.sendQueuedNow(chat, writing.view(chat).queued().getFirst().n());
         going.get();
         assertEquals(List.of(chat + ":a.jpg:AS_IS"), svc.files);

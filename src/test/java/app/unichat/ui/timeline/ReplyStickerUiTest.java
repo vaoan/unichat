@@ -62,7 +62,7 @@ class ReplyStickerUiTest {
         });
         Message original = svc.messages(CHAT).get(0);
         StickerGrid grid = fx(() -> {
-            app.unichat.service.WindowViews.ofItsOwn(svc).picking().useLibrary(library);
+            app.unichat.service.WindowViews.ofItsOwn(svc).composing().picking().useLibrary(library);
             StickerGrid g = new StickerGrid(svc, composer.picks(), () -> chat, m -> { }); // the box's window: its reply
             g.refresh();
             Stage stage = new Stage();

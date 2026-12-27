@@ -29,8 +29,8 @@ class AiWritingTest {
     private final ScriptedChatService svc = new ScriptedChatService();
     private final WindowStates states = WindowStates.inMemory();
     private final WindowViews views = WindowViews.start(svc, states, new ManualLater(), Clock.systemUTC(), Runnable::run);
-    private final MessageBox box = views.messageBox("w");
-    private final Writing writing = views.writing("w");
+    private final MessageBox box = views.composing().box("w");
+    private final Writing writing = views.composing().writing("w");
     private final List<String> toasts = new CopyOnWriteArrayList<>();
     private final List<Writing.BoxText> put = new CopyOnWriteArrayList<>();
     private final List<String> prompts = new CopyOnWriteArrayList<>();
@@ -129,7 +129,7 @@ class AiWritingTest {
         ScriptedChatService elsewhere = new ScriptedChatService();
         WindowViews slow = WindowViews.start(elsewhere, WindowStates.inMemory(), new ManualLater(), Clock.systemUTC(),
                 r -> Thread.ofVirtual().start(r)); // the writer waits on a thread of its own
-        Writing w = slow.writing("w");
+        Writing w = slow.composing().writing("w");
         slow.composing().useReplyWriter(() -> new AiWriter() {
             @Override public @Nullable String write(String prompt) {
                 return answer.join();

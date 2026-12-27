@@ -1,4 +1,4 @@
-package app.unichat.ui.media;
+package app.unichat.service;
 
 import app.unichat.model.Message;
 import app.unichat.model.MessageType;

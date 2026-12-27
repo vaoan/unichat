@@ -73,9 +73,11 @@ public final class Composer extends VBox {
     private boolean stacked;
     /** Held here: the global properties only keep a weak reference, so a closed chat's composer can go. */
     @SuppressWarnings("UnusedVariable") // held, never read: that's what keeps the weak listeners' target alive
-    private final javafx.beans.InvalidationListener frameFit; // NOPMD: UnusedPrivateField, as above
+    @edu.umd.cs.findbugs.annotations.SuppressFBWarnings(value = "URF_UNREAD_FIELD", justification = "held so the weak listeners' target lives as long as the box")
+    private final javafx.beans.InvalidationListener frameFit;
     @SuppressWarnings("UnusedVariable") // held, never read, as above
-    private final javafx.beans.InvalidationListener aiFit; // NOPMD: UnusedPrivateField, as above
+    @edu.umd.cs.findbugs.annotations.SuppressFBWarnings(value = "URF_UNREAD_FIELD", justification = "held, as above")
+    private final javafx.beans.InvalidationListener aiFit;
     /** Below this many characters' width the text goes on its own line (160 % text, a narrow window, the info panel). */
     private static final double MIN_INPUT_EM = 14;
     private final Button send;

@@ -7,7 +7,7 @@ import app.unichat.api.Core;
 import app.unichat.support.Formats;
 import app.unichat.ui.Icons;
 import app.unichat.ui.emoji.MediaItems;
-import app.unichat.ui.timeline.MessageActions;
+import app.unichat.service.MessageActions;
 import app.unichat.model.Chat;
 import app.unichat.support.I18n;
 import app.unichat.service.MediaSource;
@@ -49,14 +49,21 @@ public final class MessageMedia {
     private final Supplier<Scene> scene;
     private final AudioPlayback audio;
 
-    public MessageMedia(MediaSource svc, Consumer<String> openLink, Consumer<String> toast, MediaLibrary library, Supplier<Scene> scene, AudioPlayback audio) {
+    /** {@code timeline}: the window's open chat in the core, whose pictures a photo's viewer steps through. */
+    public MessageMedia(MediaSource svc, app.unichat.api.Timeline timeline, Consumer<String> openLink, Consumer<String> toast, MediaLibrary library,
+                        Supplier<Scene> scene, AudioPlayback audio) {
         this.svc = svc;
+        this.timeline = timeline;
         this.openLink = openLink;
         this.toast = toast;
         this.library = library;
         this.scene = scene;
         this.audio = audio;
     }
+
+    /** The window's open chat in the core: which pictures the viewer steps through. Null until given: a picture alone. */
+    private final app.unichat.api.Timeline timeline;
+
 
     private static final double DEFAULT_SHAPE = 16.0 / 9;
     private static final int MAX_LINKS_OPENED = 5;
@@ -88,7 +95,7 @@ public final class MessageMedia {
                     : m.fileName() == null ? I18n.t("media.imageOpen") : I18n.t("media.imageFileOpen", m.fileName()), () -> {
                 Window owner = scene.get().getWindow();
                 if (sticker) MediaViewer.show(owner, svc.media(url, 0, 0), I18n.t("media.sticker"), () -> MediaSaver.save(owner, svc, m, toast));
-                else Gallery.open(owner, svc, m, toast);
+                else Gallery.open(owner, svc, timeline, m, toast);
             });
         }
         return box;
@@ -393,8 +400,8 @@ public final class MessageMedia {
         };
         StackPane ic = new StackPane(Icons.icon(icon, 18));
         ic.getStyleClass().add("file-icon");
-        String preview = FilePreview.url(m);
-        if (preview != null) showFilePreview(ic, preview, FilePreview.key(m), m.type() == MessageType.VIDEO);
+        String preview = app.unichat.service.FilePreview.url(m);
+        if (preview != null) showFilePreview(ic, preview, app.unichat.service.FilePreview.key(m), m.type() == MessageType.VIDEO);
         Label name = new Label(m.fileName() == null ? m.body() : m.fileName());
         name.getStyleClass().add("file-name");
         Label size = new Label(I18n.t(m.type() == MessageType.AUDIO ? "media.kind.audio" : m.type() == MessageType.VIDEO ? "media.kind.video"
@@ -408,7 +415,7 @@ public final class MessageMedia {
         box.setCursor(javafx.scene.Cursor.HAND);
         box.setOnMouseClicked(e -> {
             if ((m.type() == MessageType.VIDEO || m.type() == MessageType.STICKER) && m.mediaUrl() != null && scene.get() != null) openVideo(m);
-            else if (Gallery.isPicture(m) && scene.get() != null) Gallery.open(scene.get().getWindow(), svc, m, toast); // a photo sent as a document
+            else if (app.unichat.service.Viewing.isPicture(m) && scene.get() != null) Gallery.open(scene.get().getWindow(), svc, timeline, m, toast); // a photo sent as a document
             else openFile(m);
         });
         box.setAccessibleRole(javafx.scene.AccessibleRole.BUTTON);
@@ -518,9 +525,7 @@ public final class MessageMedia {
 
     /** Whether {@link #view} has something to open for {@code m}: a photo, a video or a reel. */
     public boolean canView(Message m) {
-        if (m.deleted()) return false;
-        if (m.isReelLink()) return m.externalUrl() != null;
-        return m.mediaUrl() != null && (m.type() == MessageType.VIDEO || Gallery.isPicture(m));
+        return app.unichat.service.Viewing.viewable(m);
     }
 
     /** What a click on {@code m}'s picture or video opens; for the keyboard, through the message's menu. */
@@ -528,7 +533,7 @@ public final class MessageMedia {
         if (!canView(m) || scene.get() == null) return;
         if (m.isReelLink()) openReel(m);
         else if (m.type() == MessageType.VIDEO) openVideo(m);
-        else Gallery.open(scene.get().getWindow(), svc, m, toast);
+        else Gallery.open(scene.get().getWindow(), svc, timeline, m, toast);
     }
 
     public void openLink(String url) { openLink.accept(url); }

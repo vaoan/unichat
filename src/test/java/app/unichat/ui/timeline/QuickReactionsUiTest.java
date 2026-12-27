@@ -97,10 +97,10 @@ class QuickReactionsUiTest {
                 return Present.of(find(view));
             });
             MessageActionsUi actions = thread.actions();
-            assertEquals(EmojiPicker.QUICK, FxWait.fx(actions::quick), "no history: the usual six");
             List<Message> msgs = svc.messages("!family:demo");
             Message a = msgs.get(msgs.size() - 1);
             Message b = msgs.get(msgs.size() - 2);
+            assertEquals(EmojiPicker.QUICK, FxWait.fx(() -> actions.hover(a).quick()), "no history: the usual six");
             FxWait.onFx(() -> {
                 actions.react(a, "🔥"); // added: counts
                 actions.react(a, "🔥"); // taken away: doesn't
@@ -108,7 +108,7 @@ class QuickReactionsUiTest {
                 actions.react(b, "🫠");
                 actions.react(a, "🫠"); // 🫠 added twice, 🔥 once
             });
-            List<String> quick = FxWait.fx(actions::quick);
+            List<String> quick = FxWait.fx(() -> actions.hover(a).quick());
             assertEquals(List.of("🫠", "🔥"), quick.subList(0, 2), "most first; a removal isn't a use");
             assertEquals(EmojiPicker.QUICK.size(), quick.size(), "still six");
             svc.stop();

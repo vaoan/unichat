@@ -67,7 +67,7 @@ class VoiceNotesTest {
     private final Fake rec = new Fake();
     private final WindowStates states = WindowStates.inMemory();
     private final WindowViews views = WindowViews.start(svc, states, new ManualLater(), Clock.systemUTC(), Runnable::run);
-    private final MessageBox box = views.messageBox("w");
+    private final MessageBox box = views.composing().box("w");
     private final List<String> toasts = new CopyOnWriteArrayList<>();
     private String chat;
     private String other;

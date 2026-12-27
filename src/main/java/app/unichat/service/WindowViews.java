@@ -61,12 +61,10 @@ public final class WindowViews {
     private final SpaceJoins joins;
     private final Executor work;
     private final SignInWindows signIns;
+    /** The windows' open chats: older history, pins shown, who hears them. */
+    private final OpenChats openChats;
     /** Each window's message box. */
     private final app.unichat.service.compose.Composing composing;
-    /** Makes the session's picks, the first time a window asks (it reads the media library from the data folder). */
-    private final Supplier<app.unichat.service.picks.Picking> makePicking;
-    /** The session's emoji, stickers and GIFs; null until asked. Guarded by this. */
-    private app.unichat.service.picks.@Nullable Picking picking;
     private final SettingsChanges settingsChanges;
     /** The look's changes, told apart from the settings' (each window has one listener of each). */
     private final SettingsChanges lookChanges;
@@ -113,8 +111,8 @@ public final class WindowViews {
         this.heard = new Heard(this, states);
         this.work = work;
         this.signIns = new SignInWindows(this);
-        this.composing = new app.unichat.service.compose.Composing(svc, later, toasts, work, states::of);
-        this.makePicking = () -> new app.unichat.service.picks.Picking(svc, later, clock, toasts, work, composing::takeReply, composing::editing);
+        this.openChats = new OpenChats(svc, PinnedMessages.get(), toasts::tell);
+        this.composing = new app.unichat.service.compose.Composing(svc, later, clock, toasts, work, states::of);
     }
 
     /**
@@ -245,9 +243,8 @@ public final class WindowViews {
         steps.values().forEach(Steps::clear);
         useSession(null);
         signIns.stop();
+        openChats.stop();
         composing.stop();
-        app.unichat.service.picks.Picking p = madePicking();
-        if (p != null) p.stop();
         List<NewChats> all;
         synchronized (newChats) {
             all = List.copyOf(newChats.values());
@@ -335,9 +332,8 @@ public final class WindowViews {
     private void gone(String window) {
         leftSettings(window);
         signIns.gone(window);
+        openChats.gone(window);
         composing.gone(window);
-        app.unichat.service.picks.Picking p = madePicking();
-        if (p != null) p.gone(window);
         NewChats n;
         synchronized (newChats) {
             n = newChats.remove(window);
@@ -383,39 +379,20 @@ public final class WindowViews {
     /** {@code window}'s place in the core. */
     public WindowState place(String window) { return states.of(window); }
 
-    /** {@code window}'s roles: its place, its bars, its chat list, its settings, its look, its sign-in, its new chat and its older chats. */
+    /** {@code window}'s roles: its place, its bars, its chat list, its settings, its look, its sign-in, its new chat, its older chats and its open chat. */
     public WindowRoles roles(String window) {
         return new WindowRoles(place(window), bars(window), list(window), settings(window), look(window),
-                signIns(window), newChat(window), older(window), messageBox(window), writing(window), forwards(window), picks(window));
+                signIns(window), newChat(window), older(window), timeline(window), composing.box(window), composing.writing(window),
+                composing.forwards(window), composing.picks(window));
     }
 
-    /** {@code window}'s message box. */
-    public app.unichat.api.MessageBox messageBox(String window) { return composing.box(window); }
+    /** {@code window}'s open chat: its messages' menus, rows, pins and history as the core draws them. */
+    public app.unichat.api.Timeline timeline(String window) {
+        return new Timelines(this, window);
+    }
 
-    /** {@code window}'s AI around its box. */
-    public app.unichat.api.Writing writing(String window) { return composing.writing(window); }
-
-    /** {@code window}'s forwarding, deleting for everyone and sending captures. */
-    public app.unichat.api.Forwards forwards(String window) { return composing.forwards(window); }
-
-    /** The message boxes of these views (tests reach their seams). */
+    /** The session's message boxes, the AI around them, forwards, and emoji, stickers and GIFs, by window. */
     public app.unichat.service.compose.Composing composing() { return composing; }
-
-    /** {@code window}'s emoji, stickers and GIFs. */
-    public app.unichat.api.Picks picks(String window) { return picking().picks(window); }
-
-    /** The session's picks (the favourites' rebuild by itself). */
-    public synchronized app.unichat.service.picks.Picking picking() {
-        app.unichat.service.picks.Picking p = picking;
-        if (p == null) {
-            p = makePicking.get();
-            if (stopped) p.stop(); // a session ended: picks that follow nothing
-            picking = p;
-        }
-        return p;
-    }
-
-    private synchronized app.unichat.service.picks.@Nullable Picking madePicking() { return picking; }
 
     /** {@code window}'s new chat: one per window while it's there, started afresh each time its sheet opens. */
     public app.unichat.api.NewChat newChat(String window) {
@@ -464,6 +441,9 @@ public final class WindowViews {
     public SignIns signIns(String window) {
         return signIns.of(window);
     }
+
+    /** The windows' open chats. */
+    OpenChats openChats() { return openChats; }
 
     /** Where the core's blocking work runs. */
     Executor work() { return work; }

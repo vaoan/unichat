@@ -53,6 +53,8 @@ public final class CoreRoles {
     public static final String FORWARDS = "forwards";
     /** Each window's emoji, stickers and GIFs ({@link app.unichat.api.Picks}): its own, by its id. */
     public static final String PICKS = "picks";
+    /** Each window's open chat as the core draws it ({@link app.unichat.api.Timeline}): its own, by its id. */
+    public static final String TIMELINE = "timeline";
 
     private CoreRoles() {}
 
@@ -106,10 +108,11 @@ public final class CoreRoles {
         roles.put(SIGN_INS, perWindow(app.unichat.api.SignIns.class, svc, app.unichat.service.WindowViews::signIns));
         roles.put(SETTINGS, perWindow(app.unichat.api.SettingsPages.class, svc, app.unichat.service.WindowViews::settings));
         roles.put(LOOK, perWindow(app.unichat.api.Appearance.class, svc, app.unichat.service.WindowViews::look));
-        roles.put(MESSAGE_BOX, perWindow(app.unichat.api.MessageBox.class, svc, app.unichat.service.WindowViews::messageBox));
-        roles.put(WRITING, perWindow(app.unichat.api.Writing.class, svc, app.unichat.service.WindowViews::writing));
-        roles.put(FORWARDS, perWindow(app.unichat.api.Forwards.class, svc, app.unichat.service.WindowViews::forwards));
-        roles.put(PICKS, perWindow(app.unichat.api.Picks.class, svc, app.unichat.service.WindowViews::picks));
+        roles.put(MESSAGE_BOX, perWindow(app.unichat.api.MessageBox.class, svc, (v, w) -> v.composing().box(w)));
+        roles.put(WRITING, perWindow(app.unichat.api.Writing.class, svc, (v, w) -> v.composing().writing(w)));
+        roles.put(FORWARDS, perWindow(app.unichat.api.Forwards.class, svc, (v, w) -> v.composing().forwards(w)));
+        roles.put(PICKS, perWindow(app.unichat.api.Picks.class, svc, (v, w) -> v.composing().picks(w)));
+        roles.put(TIMELINE, perWindow(app.unichat.api.Timeline.class, svc, app.unichat.service.WindowViews::timeline));
         for (Method getter : coreGetters()) {
             try {
                 roles.put(getter.getName(), new WireServer.Role(getter.getReturnType(), getter.invoke(null)));

@@ -52,7 +52,7 @@ class MessageBoxTest {
     private final ManualLater later = new ManualLater();
     private final WindowStates states = WindowStates.inMemory();
     private final WindowViews views = WindowViews.start(svc, states, later, Clock.systemUTC());
-    private final MessageBox box = views.messageBox("w");
+    private final MessageBox box = views.composing().box("w");
     private final List<String> toasts = new CopyOnWriteArrayList<>();
     private String chat;
     private String other;
@@ -150,6 +150,16 @@ class MessageBoxTest {
         box.cancelMode(chat);
         svc.rewrite(chat, last.id(), x -> x.setStatus(MessageStatus.SENDING));
         assertNull(box.editLast(chat), "one still going can only be deleted");
+    }
+
+    @Test
+    void upAndEditTakeOnlyWhatTheMessagesMenuWouldEdit() throws Exception {
+        Message last = mine("ya no se puede");
+        app.unichat.Present.of(svc.chat(chat)).setFeatures(RoomFeatures.parse(
+                new com.fasterxml.jackson.databind.ObjectMapper().readTree("{\"edit\":0}")));
+        assertNull(box.editLast(chat), "the network doesn't let it be edited");
+        assertEquals("", box.edit(chat, last.id()));
+        assertEquals(MessageBox.Mode.NONE, box.view(chat).mode());
     }
 
     @Test

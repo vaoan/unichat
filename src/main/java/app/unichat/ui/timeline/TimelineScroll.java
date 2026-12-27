@@ -24,8 +24,8 @@ import java.util.function.BooleanSupplier;
  * keys, the scrollbar, a jump to a quoted message).
  */
 final class TimelineScroll {
-    private final ListView<ThreadRows.Row> list;
-    private final ObservableList<ThreadRows.Row> rows;
+    private final ListView<app.unichat.api.Timeline.Row> list;
+    private final ObservableList<app.unichat.api.Timeline.Row> rows;
     private final BooleanSupplier chatOpen;
     private final Runnable atTop;
     private final FollowIndicator indicator;
@@ -55,13 +55,13 @@ final class TimelineScroll {
     private double leavingTo = Double.NaN;
 
     /** {@code atTop} runs each time the list reaches its first row. {@code owner}'s scene is watched for layouts. */
-    TimelineScroll(ListView<ThreadRows.Row> list, ObservableList<ThreadRows.Row> rows, Node owner, BooleanSupplier chatOpen, Runnable atTop) {
+    TimelineScroll(ListView<app.unichat.api.Timeline.Row> list, ObservableList<app.unichat.api.Timeline.Row> rows, Node owner, BooleanSupplier chatOpen, Runnable atTop) {
         this.list = list;
         this.rows = rows;
         this.chatOpen = chatOpen;
         this.atTop = atTop;
         indicator = new FollowIndicator(this::scrollToBottom);
-        rows.addListener((javafx.collections.ListChangeListener<ThreadRows.Row>) c -> {
+        rows.addListener((javafx.collections.ListChangeListener<app.unichat.api.Timeline.Row>) c -> {
             if (!pinnedBottom) indicator.show(false, newBelow());
         });
         list.addEventFilter(ScrollEvent.SCROLL, e -> {
@@ -109,7 +109,7 @@ final class TimelineScroll {
 
     private @Nullable String newestId() {
         for (int i = rows.size() - 1; i >= 0; i--) {
-            if (rows.get(i) instanceof ThreadRows.MessageRow mr) return mr.message().id();
+            if (rows.get(i) instanceof app.unichat.api.Timeline.MessageRow mr) return mr.message().id();
         }
         return null;
     }
@@ -119,7 +119,7 @@ final class TimelineScroll {
         int seen = seenId == null ? -1 : indexOf(seenId);
         if (seen < 0) return 0;
         int n = 0;
-        for (int i = seen + 1; i < rows.size(); i++) if (rows.get(i) instanceof ThreadRows.MessageRow) n++;
+        for (int i = seen + 1; i < rows.size(); i++) if (rows.get(i) instanceof app.unichat.api.Timeline.MessageRow) n++;
         return n;
     }
 
@@ -190,7 +190,7 @@ final class TimelineScroll {
         if (first == null || last == null) return;
         for (int i = first.getIndex(); i <= last.getIndex(); i++) {
             IndexedCell<?> c = flow.getVisibleCell(i);
-            if (c == null || !(c.getItem() instanceof ThreadRows.MessageRow mr)) continue;
+            if (c == null || !(c.getItem() instanceof app.unichat.api.Timeline.MessageRow mr)) continue;
             double y = top(c, flow);
             if (y > flow.getHeight() / 2 && anchorId != null) return;
             if (y >= 0 || i == last.getIndex()) {
@@ -228,14 +228,14 @@ final class TimelineScroll {
         if (first == null || last == null) return null;
         for (int i = first.getIndex(); i <= last.getIndex(); i++) {
             IndexedCell<?> c = flow.getVisibleCell(i);
-            if (c != null && c.getItem() instanceof ThreadRows.MessageRow mr && mr.message().id().equals(id)) return c;
+            if (c != null && c.getItem() instanceof app.unichat.api.Timeline.MessageRow mr && mr.message().id().equals(id)) return c;
         }
         return null;
     }
 
     private int indexOf(@Nullable String id) {
         for (int i = 0; i < rows.size(); i++) {
-            if (rows.get(i) instanceof ThreadRows.MessageRow mr && mr.message().id().equals(id)) return i;
+            if (rows.get(i) instanceof app.unichat.api.Timeline.MessageRow mr && mr.message().id().equals(id)) return i;
         }
         return -1;
     }
@@ -316,7 +316,7 @@ final class TimelineScroll {
         if (first == null || last == null) return null;
         for (int i = first.getIndex(); i <= last.getIndex(); i++) {
             IndexedCell<?> c = flow.getVisibleCell(i);
-            if (c != null && c.getItem() instanceof ThreadRows.MessageRow mr && top(c, flow) >= -0.5) return mr.message().id();
+            if (c != null && c.getItem() instanceof app.unichat.api.Timeline.MessageRow mr && top(c, flow) >= -0.5) return mr.message().id();
         }
         return null;
     }

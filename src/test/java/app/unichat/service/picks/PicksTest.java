@@ -81,7 +81,7 @@ class PicksTest {
         @Override public Instant instant() { return now[0]; }
     };
     private final WindowViews views = WindowViews.start(svc, WindowStates.inMemory(), later, clock, Runnable::run);
-    private final Picks picks = views.picks("w");
+    private final Picks picks = views.composing().picks("w");
     private final List<String> toasts = new CopyOnWriteArrayList<>();
     private final Provider provider = new Provider();
     private final MediaLibrary.Item sticker = new MediaLibrary.Item(MediaLibrary.Kind.STICKER, "mxc://s/a", "image/png", 8, 8, null);
@@ -89,7 +89,7 @@ class PicksTest {
 
     @BeforeEach
     void setUp() {
-        views.picking().useLibrary(new MediaLibrary(dir.resolve("lib.json")));
+        views.composing().picking().useLibrary(new MediaLibrary(dir.resolve("lib.json")));
         views.bars("w").onToast(t -> toasts.add(t.text()));
         chat = svc.chats().get(0).id();
         Core.use(provider);
@@ -126,7 +126,7 @@ class PicksTest {
     @Test
     void aStickerAnswersTheReplyAndGoesAmongTheRecents() throws Exception {
         Message theirs = svc.messages(chat).stream().filter(m -> !m.outgoing()).findFirst().orElseThrow();
-        views.messageBox("w").reply(chat, theirs.id());
+        views.composing().box("w").reply(chat, theirs.id());
         picks.sendSticker(chat, sticker).get();
         assertEquals(List.of("sticker:mxc://s/a↩" + theirs.id()), svc.sent);
         assertEquals(List.of(sticker), picks.recents(MediaLibrary.Kind.STICKER));
@@ -174,7 +174,7 @@ class PicksTest {
         svc.sendText(chat, "mío", null).get();
         Message mine = svc.messages(chat).getLast();
         svc.rewrite(chat, mine.id(), x -> x.setStatus(app.unichat.model.MessageStatus.SENT)); // on the server: editable
-        assertEquals("mío", views.messageBox("w").edit(chat, mine.id()));
+        assertEquals("mío", views.composing().box("w").edit(chat, mine.id()));
         assertTrue(picks.suggestions(chat, "😂").stickers().isEmpty(), "an edit sends text");
     }
 

@@ -35,6 +35,9 @@ public final class Composing {
     private @Nullable Sending sending;
 
     private final java.util.concurrent.Executor work;
+    private final java.time.Clock clock;
+    /** The session's emoji, stickers and GIFs, made the first time a window asks (it reads the media library). Guarded by this. */
+    private app.unichat.service.picks.@Nullable Picking picking;
     /** Each window's place, where a draft for a chat left goes. */
     private final java.util.function.Function<String, app.unichat.api.WindowState> places;
     /** What writes drafts and corrections from the box: the core's program, but in tests. */
@@ -45,9 +48,10 @@ public final class Composing {
      * {@code work}: where what blocks runs (the microphone, cleaning a note up, the AI); tests run it at once.
      * {@code places}: each window's place.
      */
-    public Composing(ChatService svc, Later later, Toasts toasts, java.util.concurrent.Executor work,
+    public Composing(ChatService svc, Later later, java.time.Clock clock, Toasts toasts, java.util.concurrent.Executor work,
                      java.util.function.Function<String, app.unichat.api.WindowState> places) {
         this.svc = svc;
+        this.clock = clock;
         this.later = later;
         this.toasts = toasts;
         this.work = work;
@@ -61,6 +65,26 @@ public final class Composing {
         synchronized (boxes) {
             return forwards.computeIfAbsent(window, w -> new WindowForwards(svc, w, toasts, jobs, work));
         }
+    }
+
+    /** {@code window}'s emoji, stickers and GIFs: what a sticker or GIF sent answers is its box's. */
+    public app.unichat.api.Picks picks(String window) {
+        return picking().picks(window);
+    }
+
+    /** The session's picks (the favourites' rebuild by itself). */
+    public synchronized app.unichat.service.picks.Picking picking() {
+        app.unichat.service.picks.Picking p = picking;
+        if (p == null) {
+            p = new app.unichat.service.picks.Picking(svc, later, clock, toasts, work, this::takeReply, this::editing);
+            if (stopped) p.stop(); // a session ended: picks that follow nothing
+            picking = p;
+        }
+        return p;
+    }
+
+    private synchronized app.unichat.service.picks.@Nullable Picking madePicking() {
+        return picking;
     }
 
     /** {@code window}'s message box: the same one each time while it's kept. */
@@ -143,6 +167,8 @@ public final class Composing {
         if (b != null) b.gone();
         if (w != null) w.gone();
         if (f != null) f.gone();
+        app.unichat.service.picks.Picking p = madePicking();
+        if (p != null) p.gone(window);
     }
 
     /** The session ended: every box stops typing, and none is kept from now. */
@@ -163,6 +189,8 @@ public final class Composing {
         heard.forEach(WindowWriting::gone);
         sheets.forEach(WindowForwards::gone);
         jobs.end();
+        app.unichat.service.picks.Picking p = madePicking();
+        if (p != null) p.stop();
         Sending s;
         synchronized (this) {
             s = sending;

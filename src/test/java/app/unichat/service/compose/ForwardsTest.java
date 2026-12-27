@@ -49,7 +49,7 @@ class ForwardsTest {
     private final Told svc = new Told();
     private final ManualLater later = new ManualLater();
     private final WindowViews views = WindowViews.start(svc, WindowStates.inMemory(), later, Clock.systemUTC(), Runnable::run);
-    private final Forwards forwards = views.forwards("w");
+    private final Forwards forwards = views.composing().forwards("w");
     private final List<String> toasts = new CopyOnWriteArrayList<>();
     private Chat from;
     private Chat to;
@@ -112,7 +112,7 @@ class ForwardsTest {
         assertTrue(forwards.going().shown());
         later.runDue(ForwardJobs.DONE_SHOWN_MS);
         assertFalse(forwards.going().shown(), "all went: it goes by itself");
-        assertEquals(views.forwards("other").going(), forwards.going(), "the session's, every window's");
+        assertEquals(views.composing().forwards("other").going(), forwards.going(), "the session's, every window's");
     }
 
     @Test

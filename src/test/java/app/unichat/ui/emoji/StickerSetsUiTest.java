@@ -166,7 +166,7 @@ class StickerSetsUiTest {
         FxWait.onFx(() -> Present.of(set("Gatitos")).fire());
         FxWait.until("its stickers", () -> stickersOf("Gatitos").size() == 2);
         gatitosNow.set(pack("Gatitos", GATITOS, "g1", "g2", "g3"));
-        CompletableFuture.runAsync(() -> app.unichat.service.WindowViews.ofItsOwn(svc).picking().packChanged(GATITOS)).get(); // the core tells on a thread of its own
+        CompletableFuture.runAsync(() -> app.unichat.service.WindowViews.ofItsOwn(svc).composing().picking().packChanged(GATITOS)).get(); // the core tells on a thread of its own
         FxWait.until("the sticker added, the set still open", () -> stickersOf("Gatitos").size() == 3);
         assertEquals(2, fetched.get(), "asked of the core again once");
     }
@@ -180,7 +180,7 @@ class StickerSetsUiTest {
         FxWait.onFx(() -> Present.of(set("Gatitos")).fire());
         FxWait.until("asked", () -> fetched.get() == 1);
         gatitosNow.set(pack("Gatitos", GATITOS, "g1", "g2", "g3"));
-        app.unichat.service.WindowViews.ofItsOwn(svc).picking().packChanged(GATITOS);
+        app.unichat.service.WindowViews.ofItsOwn(svc).composing().picking().packChanged(GATITOS);
         older.complete(before);
         FxWait.until("the set as it is now", () -> stickersOf("Gatitos").size() == 3);
         assertEquals(2, fetched.get());

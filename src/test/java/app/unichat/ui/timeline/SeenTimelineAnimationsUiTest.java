@@ -104,7 +104,7 @@ class SeenTimelineAnimationsUiTest {
         MockChatService svc = new MockChatService();
         app.unichat.service.compose.Composing core = app.unichat.service.WindowViews.ofItsOwn(svc).composing();
         core.correctNever(); // its correction never answers: it waits for good
-        app.unichat.api.Writing writing = app.unichat.service.WindowViews.ofItsOwn(svc).writing("seen");
+        app.unichat.api.Writing writing = app.unichat.service.WindowViews.ofItsOwn(svc).composing().writing("seen");
         SendQueueView view = FxWait.fx(() -> new SendQueueView(writing, () -> "!family:demo"));
         writing.onChanged(view.onChange());
         after.add(() -> writing.onChanged(null));

@@ -207,7 +207,7 @@ class StickerSearchUiTest {
         StickerPack gatitos = Present.of(answers.get(GATITOS)).get().get();
         answers.put(GATITOS, () -> CompletableFuture.failedFuture(new IllegalStateException("the bridge isn't ready")));
         long[] now = {1_000_000};
-        app.unichat.service.WindowViews.ofItsOwn(svc).picking().useClock(() -> now[0]);
+        app.unichat.service.WindowViews.ofItsOwn(svc).composing().picking().useClock(() -> now[0]);
         type("gato");
         FxWait.until("both asked, the cats' failed", () -> fetched.get() == 2 && shown().stream().anyMatch(s -> s.contains("«gato»")));
         answers.put(GATITOS, () -> CompletableFuture.completedFuture(gatitos));

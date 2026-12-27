@@ -14,7 +14,7 @@ import java.util.Objects;
 /** What a draft hears of a chat's voice notes: those transcribed, and the ones it answers transcribed now. */
 final class Hearing {
     /** Whisper's turn for the notes of one draft, all together: past it the draft goes with what's done. */
-    static final Duration HEARING = Duration.ofMinutes(3);
+    static final Duration LONGEST = Duration.ofMinutes(3);
 
     private Hearing() {}
 
@@ -28,7 +28,7 @@ final class Hearing {
         for (Message m : chat) {
             if (m.mediaUrl() != null && transcripts.state(m.mediaUrl()) instanceof Transcript.Done d) out.put(m.id(), d.text());
         }
-        long deadline = System.nanoTime() + HEARING.toNanos();
+        long deadline = System.nanoTime() + LONGEST.toNanos();
         try {
             for (Message m : toHear) {
                 if (out.containsKey(m.id())) continue;

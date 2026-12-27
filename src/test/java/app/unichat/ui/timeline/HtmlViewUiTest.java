@@ -88,7 +88,7 @@ class HtmlViewUiTest {
     void aDeeplyNestedMessageIsDrawnAsPlainTextPastTheLimit() throws Exception {
         for (String tag : List.of("b", "div", "blockquote")) {
             String html = ("<" + tag + ">").repeat(10_000) + "hondo";
-            Node drawn = fx(() -> HtmlView.of(html, 400, null, url -> { }));
+            Node drawn = fx(() -> HtmlView.of(app.unichat.service.MessageTrees.ofHtml(html), 400, null, url -> { }));
             assertTrue(texts(drawn).contains("hondo"), tag);
             assertTrue(fx(() -> depthOf(drawn)) < 200, tag + ": " + fx(() -> depthOf(drawn)) + " levels on screen");
         }
@@ -99,11 +99,11 @@ class HtmlViewUiTest {
     @SuppressWarnings("NullAway") // no media: text only, the view never asks for a picture
     void aBareWwwAddressOpensItsHttpsPage() throws Exception {
         List<String> opened = new ArrayList<>();
-        Node html = fx(() -> HtmlView.of("<p>ve a www.example.com/x.</p>", 400, null, opened::add));
+        Node html = fx(() -> HtmlView.of(app.unichat.service.MessageTrees.ofHtml("<p>ve a www.example.com/x.</p>"), 400, null, opened::add));
         Hyperlink inHtml = fx(() -> (Hyperlink) html.lookup(".msg-link"));
         assertEquals("www.example.com/x", fx(inHtml::getText), "shown as written");
         FxWait.onFx(inHtml::fire);
-        List<Node> plain = fx(() -> RichText.nodes("ve a www.example.com/x.", opened::add, 400));
+        List<Node> plain = fx(() -> HtmlView.line(app.unichat.service.MessageTrees.ofText("ve a www.example.com/x."), opened::add, 400));
         Hyperlink inText = (Hyperlink) plain.stream().filter(Hyperlink.class::isInstance).findFirst().orElseThrow();
         FxWait.onFx(inText::fire);
         assertEquals(List.of("https://www.example.com/x", "https://www.example.com/x"), opened);

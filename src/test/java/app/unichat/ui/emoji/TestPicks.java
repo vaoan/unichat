@@ -33,9 +33,9 @@ public final class TestPicks { // NOPMD: TestClassWithoutTestCases, a helper for
     /** The same, what the core says to the window going to {@code toasts}. */
     public static Picks of(ChatService svc, MediaLibrary library, java.util.function.Consumer<String> toasts) {
         WindowViews views = WindowViews.ofItsOwn(svc);
-        views.picking().useLibrary(library);
+        views.composing().picking().useLibrary(library);
         String window = "test-" + java.util.UUID.randomUUID();
         views.bars(window).onToast(t -> toasts.accept(t.text()));
-        return views.picks(window);
+        return views.composing().picks(window);
     }
 }

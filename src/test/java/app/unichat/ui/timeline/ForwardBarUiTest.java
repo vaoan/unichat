@@ -62,7 +62,7 @@ class ForwardBarUiTest {
         };
         svc.noAutoReplies();
         List<String> one = svc.messages(FROM).stream().filter(m -> m.type() == MessageType.TEXT).limit(1).map(Message::id).toList();
-        app.unichat.api.Forwards forwards = app.unichat.service.WindowViews.ofItsOwn(svc).forwards("bar");
+        app.unichat.api.Forwards forwards = app.unichat.service.WindowViews.ofItsOwn(svc).composing().forwards("bar");
         forwards.forward(FROM, one, List.of(TO), List.of("gifs"));
         FxWait.until("the forward ended", () -> forwards.going().shown() && !forwards.going().stoppable());
         return FxWait.fx(() -> {

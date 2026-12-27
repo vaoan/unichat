@@ -181,7 +181,7 @@ class VoiceUiTest {
         await(() -> fx(() -> composer.lookup(".voice-bar") == null), "the bar goes");
         FxWait.settled();
         assertEquals(0, voiceNotes().size(), "it waits its turn");
-        app.unichat.api.Writing writing = views.writing("voice");
+        app.unichat.api.Writing writing = views.composing().writing("voice");
         writing.sendQueuedNow(CHAT, writing.view(CHAT).queued().getFirst().n());
         await(() -> voiceNotes().size() == 1, "sent in its turn");
     }

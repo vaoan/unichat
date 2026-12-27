@@ -100,6 +100,7 @@ public final class RemoteCore implements AutoCloseable {
                 client.role(CoreRoles.SIGN_INS, app.unichat.api.SignIns.class),
                 client.role(CoreRoles.NEW_CHAT, app.unichat.api.NewChat.class),
                 client.role(CoreRoles.LOAD_OLDER, app.unichat.api.LoadOlderChats.class),
+                client.role(CoreRoles.TIMELINE, app.unichat.api.Timeline.class),
                 client.role(CoreRoles.MESSAGE_BOX, app.unichat.api.MessageBox.class),
                 client.role(CoreRoles.WRITING, app.unichat.api.Writing.class),
                 client.role(CoreRoles.FORWARDS, app.unichat.api.Forwards.class),

@@ -76,7 +76,7 @@ class TimelineWidthUiTest {
         MockChatService svc = new MockChatService();
         Stage[] stage = new Stage[1];
         ThreadPane thread = FxWait.fx(() -> {
-            ThreadPane t = new ThreadPane(svc, u -> { }, () -> { }, x -> { }, new AudioPlayback(svc, x -> { }),
+            ThreadPane t = new ThreadPane(svc, app.unichat.service.WindowViews.ofItsOwn(svc).timeline("timeline-width"), u -> { }, () -> { }, x -> { }, new AudioPlayback(svc, x -> { }),
                     new RowMenus(app.unichat.service.WindowViews.ofItsOwn(svc).list("timeline-width"), new AskSheet(n -> { }, () -> { }, said -> { })), new MediaLibrary(dir.resolve("media-library.json")), app.unichat.ui.KeptPlace.alone());
             stage[0] = new Stage();
             stage[0].setOpacity(0);
@@ -103,7 +103,7 @@ class TimelineWidthUiTest {
         MockChatService svc = new MockChatService();
         Stage[] stage = new Stage[1];
         ThreadPane thread = FxWait.fx(() -> {
-            ThreadPane t = new ThreadPane(svc, u -> { }, () -> { }, x -> { }, new AudioPlayback(svc, x -> { }),
+            ThreadPane t = new ThreadPane(svc, app.unichat.service.WindowViews.ofItsOwn(svc).timeline("timeline-width"), u -> { }, () -> { }, x -> { }, new AudioPlayback(svc, x -> { }),
                     new RowMenus(app.unichat.service.WindowViews.ofItsOwn(svc).list("timeline-width"), new AskSheet(n -> { }, () -> { }, said -> { })), new MediaLibrary(dir.resolve("media-library.json")), app.unichat.ui.KeptPlace.alone());
             stage[0] = new Stage();
             stage[0].setOpacity(0);
@@ -117,7 +117,7 @@ class TimelineWidthUiTest {
         FxWait.onFx(() -> thread.jumpToMessage(target));
         FxWait.settled();
         Object selected = FxWait.fx(() -> ((javafx.scene.control.ListView<?>) thread.lookup(".timeline")).getSelectionModel().getSelectedItem());
-        assertTrue(selected instanceof ThreadRows.MessageRow r && r.message() == target, "selected: " + selected);
+        assertTrue(selected instanceof app.unichat.api.Timeline.MessageRow r && r.message() == target, "selected: " + selected);
         FxWait.onFx(stage[0]::close);
         svc.stop();
     }
@@ -125,7 +125,7 @@ class TimelineWidthUiTest {
     /** What the timeline shows for message {@code id}. */
     private static @Nullable Node row(ThreadPane thread, String id) {
         return thread.lookupAll(".row-cell").stream().map(n -> (ListCell<?>) n)
-                .filter(c -> c.getItem() instanceof ThreadRows.MessageRow r && r.message().id().equals(id))
+                .filter(c -> c.getItem() instanceof app.unichat.api.Timeline.MessageRow r && r.message().id().equals(id))
                 .map(ListCell::getGraphic).findFirst().orElse(null);
     }
 }

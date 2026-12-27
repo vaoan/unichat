@@ -41,6 +41,29 @@ class RemoteCoreTest {
         }
     }
 
+    /** The open chat as the core draws it reaches a window in another process: its rows, trees, header and menus. */
+    @Test
+    void theOpenChatsTimelineIsServedOverTheWire() throws Exception {
+        MockChatService svc = new MockChatService();
+        svc.noAutoReplies();
+        try (WireServer server = WireServer.start(CoreRoles.full(svc));
+             RemoteCore core = RemoteCore.use(WireClient.connect(server.address(), server.token()))) {
+            app.unichat.api.Timeline remote = core.windowRoles().timeline();
+            Chat chat = svc.chats().getFirst();
+            List<app.unichat.api.Timeline.Row> rows = remote.rows(chat.id(), List.of());
+            List<app.unichat.api.Timeline.MessageRow> messages = rows.stream()
+                    .filter(r -> r instanceof app.unichat.api.Timeline.MessageRow).map(r -> (app.unichat.api.Timeline.MessageRow) r).toList();
+            assertEquals(svc.messages(chat.id()).stream().map(app.unichat.model.Message::id).toList(),
+                    messages.stream().map(r -> r.message().id()).toList(), "every message, in order");
+            assertTrue(messages.stream().allMatch(r -> r.message().html() == null), "never a message's HTML, only its tree");
+            app.unichat.api.Timeline.MessageRow last = messages.getLast();
+            assertEquals(last.content(), app.unichat.service.MessageContents.of(svc.messages(chat.id()).getLast(), last.content().ownMedia()),
+                    "the core's tree of it");
+            assertEquals(chat.title(), Present.of(remote.header(chat.id())).title());
+            assertFalse(remote.menu(chat.id(), last.message().id(), app.unichat.api.Timeline.Asking.NONE).isEmpty(), "its menu");
+        }
+    }
+
     @Test
     void theWindowAsksWhetherItIsTheDemoAndNeverLooksAtTheClass() throws Exception {
         try (WireServer server = WireServer.start(CoreRoles.full(new MockChatService()));

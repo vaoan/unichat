@@ -231,7 +231,11 @@ public final class Message {
 
     public static boolean isCustomReaction(@Nullable String key) { return key != null && key.startsWith("mxc://"); }
 
-    private @Nullable String html;
+    /**
+     * Transient: never crosses to a window, which draws the core's tree of it ({@code Timeline.Content}), so a stranger's
+     * HTML never reaches a page that could run it. What a window hands back is the core's own again ({@code Forwarding.own}).
+     */
+    private transient @Nullable String html;
     private List<LinkPreview> linkPreviews = List.of();
     private @Nullable String htmlText;
     /** The message as HTML, when it came so ({@code ui.HtmlView} draws it); {@link #body()} remains its plain text. */

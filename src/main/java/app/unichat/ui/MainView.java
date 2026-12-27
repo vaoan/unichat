@@ -160,8 +160,8 @@ public final class MainView extends StackPane {
         barsView = new BarsView(roles.bars(), stage, openLink, this::showToast, this::openChatId, this::toast);
         listPane.setFooter(barsView.update());
         listPane.setFooter(barsView.alerts());
-        thread = new ThreadPane(this.svc, openLink, this::toggleInfo, this::toast, audio, menus, library, place);
-        info = new InfoPane(this.svc, this::toggleInfo, this::toast);
+        thread = new ThreadPane(this.svc, roles.timeline(), openLink, this::toggleInfo, this::toast, audio, menus, library, place);
+        info = new InfoPane(this.svc, roles.timeline(), this::toggleInfo, this::toast);
         info.setAudio(audio);
         panel = new SidePanel(info);
         thread.setOnShowServer(id -> {
@@ -217,9 +217,7 @@ public final class MainView extends StackPane {
         overlay.setVisible(false);
         overlay.setOnMouseClicked(e -> { if (e.getTarget() == overlay) hideOverlay(); });
 
-        toast.getStyleClass().add("toast");
-        toast.setWrapText(true);
-        toast.setMaxWidth(560);
+        toast.getStyleClass().add("toast"); // wrapping, at most 560 wide (app.css)
         toast.setVisible(false);
         toast.setMouseTransparent(true);
         setAlignment(toast, Pos.BOTTOM_CENTER);

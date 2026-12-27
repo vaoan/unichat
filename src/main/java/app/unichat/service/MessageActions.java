@@ -1,4 +1,4 @@
-package app.unichat.ui.timeline;
+package app.unichat.service;
 
 import app.unichat.model.MessageLinks;
 
@@ -74,12 +74,12 @@ public final class MessageActions {
      * again or failed (as Telegram and WhatsApp do): an edit would race the try, and the network may already have the
      * first text (a lost answer), so the edit could land on neither or make it go twice. Delete is what's left.
      */
-    static boolean editable(Message m, RoomFeatures f, Instant now) {
+    public static boolean editable(Message m, RoomFeatures f, Instant now) {
         return !m.isMedia() && onServer(m) && f.canEdit(m.timestamp(), now);
     }
 
     /** Not while mine has only its temporary id, or waits to go again (sending, failed). */
-    static boolean onServer(Message m) {
+    public static boolean onServer(Message m) {
         return m.status() != MessageStatus.SENDING && m.status() != MessageStatus.FAILED;
     }
 

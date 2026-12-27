@@ -84,7 +84,7 @@ class FavoritesRebuildUiTest {
                 "yo", app.unichat.model.AccountStatus.CONNECTED, null));
         var _ = FxWait.fx(() -> new StickerGrid(svc, TestPicks.of(svc, library, toasts::add), () -> null, toasts::add));
 
-        app.unichat.service.picks.Picking picking = app.unichat.service.WindowViews.ofItsOwn(svc).picking();
+        app.unichat.service.picks.Picking picking = app.unichat.service.WindowViews.ofItsOwn(svc).composing().picking();
         picking.rebuildOnce(!telegram.isEmpty());
         FxWait.until("tried", () -> asked.get() == 1);
         FxWait.settled();

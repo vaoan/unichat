@@ -284,7 +284,7 @@ final class Box implements MessageBox {
     @Override
     public String edit(String chatId, String messageId) {
         Message m = find(chatId, messageId);
-        if (m == null || !m.outgoing() || m.deleted() || !onServer(m)) return "";
+        if (m == null || !m.outgoing() || m.deleted() || !editable(chatId, m)) return "";
         enter(chatId, Mode.EDIT, m);
         return m.body();
     }
@@ -295,12 +295,19 @@ final class Box implements MessageBox {
         for (int i = all.size() - 1; i >= 0; i--) {
             Message m = all.get(i);
             if (m.outgoing() && !m.deleted() && !m.isMedia()) {
-                if (!onServer(m)) return null; // still going, or waiting to go again: only deleted
+                // Still going, waiting to go again, or past the time its network lets it be edited: what the menu offers.
+                if (!editable(chatId, m)) return null;
                 enter(chatId, Mode.EDIT, m);
                 return m.body();
             }
         }
         return null;
+    }
+
+    /** Whether {@code m} may be edited now, as its message's menu says (on the server, within its network's time). */
+    private boolean editable(String chatId, Message m) {
+        Chat c = svc.chat(chatId);
+        return c != null && app.unichat.service.MessageActions.editable(m, c.features(), java.time.Instant.now());
     }
 
     @Override

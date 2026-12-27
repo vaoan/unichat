@@ -10,7 +10,6 @@ import javafx.scene.Node;
 import org.jspecify.annotations.Nullable;
 
 import java.time.Instant;
-import java.time.ZoneId;
 import java.util.List;
 import java.util.concurrent.CompletableFuture;
 import java.util.function.Function;
@@ -18,7 +17,7 @@ import java.util.function.Function;
 /**
  * Older texts the person's computers kept ({@code Saving.olderThan}), shown above the open chat once it has
  * no older history to load here: asked off the FX thread when that happens or its oldest message changes, drawn again
- * through a coalescer when they come. Rows of their own ({@link ThreadRows.KeptRow}), drawn by {@link KeptRowView} as
+ * through a coalescer when they come. Rows of their own ({@link app.unichat.api.Timeline.KeptRow}), drawn by {@link KeptRowView} as
  * plain text, so nothing built on messages (menus, replies, forwarding, capture, reactions, unread) ever sees them.
  */
 public final class KeptTexts {
@@ -88,12 +87,11 @@ public final class KeptTexts {
     }
 
     /**
-     * The open chat's rows: its messages, under what was kept from before its oldest one when {@code hasOlder} is false.
-     * Asks for them when that's new. FX thread.
+     * What was kept from before the open chat's oldest message, for the core's rows ({@code Timeline.rows}): none while
+     * {@code hasOlder}. Asks for them when that's new. FX thread.
      */
-    List<ThreadRows.Row> rows(Chat chat, List<Message> messages, boolean hasOlder) {
-        ZoneId zone = ZoneId.systemDefault();
-        if (hasOlder) return ThreadRows.build(messages, List.of(), true, zone);
+    List<KeptLine> lines(Chat chat, List<Message> messages, boolean hasOlder) {
+        if (hasOlder) return List.of();
         Instant before = messages.isEmpty() ? Instant.MAX : messages.getFirst().timestamp();
         Asked now = new Asked(chat.id(), before);
         if (!now.equals(asked)) {
@@ -111,7 +109,7 @@ public final class KeptTexts {
                 arrived.request();
             });
         }
-        return ThreadRows.build(messages, lines.stream().filter(l -> l.text().at().isBefore(before)).toList(), false, zone);
+        return lines.stream().filter(l -> l.text().at().isBefore(before)).toList();
     }
 
     /** Other computers' texts came from the cloud: the open chat's asked again. Any thread. */
@@ -154,23 +152,23 @@ public final class KeptTexts {
     }
 
     /** A kept row or its header drawn, {@code width} the list's; null for any other row. */
-    @Nullable Node node(ThreadRows.Row row, double width) {
-        if (row instanceof ThreadRows.KeptHeaderRow h) return KeptRowView.header(title(h));
-        if (row instanceof ThreadRows.KeptRow k) return KeptRowView.row(k, MessageRowView.bubbleWidth(width));
+    @Nullable Node node(app.unichat.api.Timeline.Row row, double width) {
+        if (row instanceof app.unichat.api.Timeline.KeptHeaderRow h) return KeptRowView.header(title(h));
+        if (row instanceof app.unichat.api.Timeline.KeptRow k) return KeptRowView.row(k, MessageRowView.bubbleWidth(width));
         return null;
     }
 
     /** What a screen reader says for a kept row or its header; null for any other row. */
-    @Nullable String describe(ThreadRows.Row row) {
-        if (row instanceof ThreadRows.KeptHeaderRow h) return title(h) + ", " + I18n.n("kept.count", h.count()) + ". " + I18n.t("kept.hint");
-        if (row instanceof ThreadRows.KeptRow k) {
+    @Nullable String describe(app.unichat.api.Timeline.Row row) {
+        if (row instanceof app.unichat.api.Timeline.KeptHeaderRow h) return title(h) + ", " + I18n.n("kept.count", h.count()) + ". " + I18n.t("kept.hint");
+        if (row instanceof app.unichat.api.Timeline.KeptRow k) {
             var t = k.line().text();
             return I18n.t("kept.row", computer(k.line().machine()), KeptRowView.sender(t), KeptRowView.when(t.at()), KeptRowView.text(t));
         }
         return null;
     }
 
-    private String title(ThreadRows.KeptHeaderRow h) {
+    private String title(app.unichat.api.Timeline.KeptHeaderRow h) {
         String machine = h.computer();
         return machine == null ? I18n.t("kept.title") : I18n.t("kept.titleFrom", computer(machine));
     }
