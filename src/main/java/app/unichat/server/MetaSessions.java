@@ -1,5 +1,6 @@
 package app.unichat.server;
 
+import app.unichat.support.HttpClients;
 import app.unichat.support.Requests;
 import app.unichat.support.SafeFile;
 import com.fasterxml.jackson.databind.JsonNode;
@@ -9,7 +10,6 @@ import edu.umd.cs.findbugs.annotations.SuppressFBWarnings;
 
 import java.io.IOException;
 import java.net.URI;
-import java.net.http.HttpClient;
 import java.net.http.HttpResponse;
 import java.nio.file.Files;
 import java.nio.file.Path;
@@ -45,9 +45,6 @@ final class MetaSessions implements Watchdog.SessionKeeper {
     static final long RETRY_AFTER_MS = 60 * 60_000;
     static final int MAX_ATTEMPTS = 2;
     private static final ObjectMapper JSON = new ObjectMapper();
-    /** One for every check, never following a redirect: the redirect is what's looked at. */
-    private static final HttpClient HTTP = HttpClient.newBuilder().followRedirects(HttpClient.Redirect.NEVER)
-            .connectTimeout(Duration.ofSeconds(8)).build();
 
     private final Path dir;
     private final Predicate<String> redirecting;
@@ -76,7 +73,8 @@ final class MetaSessions implements Watchdog.SessionKeeper {
     @SuppressFBWarnings(value = "IMPROPER_UNICODE", justification = "both hosts come from java.net.URI, ASCII only")
     static boolean redirectsElsewhere(URI page) {
         try {
-            HttpResponse<Void> r = HTTP.send(Requests.to(page).timeout(Duration.ofSeconds(12)).build(),
+            // Never following a redirect (SIGNED's): the redirect is what's looked at.
+            HttpResponse<Void> r = HttpClients.Kind.SIGNED.client().send(Requests.to(page).timeout(Duration.ofSeconds(12)).build(),
                     HttpResponse.BodyHandlers.discarding());
             if (r.statusCode() / 100 != 3) return false;
             URI to = page.resolve(r.headers().firstValue("location").orElse(""));

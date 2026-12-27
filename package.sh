@@ -63,12 +63,19 @@ if [ "$(uname -s)" = Darwin ]; then
     || echo "Warning: without whisper, voice notes can't be transcribed (except with your own command)." >&2
 fi
 
-# The JVM: a 1 GB ceiling, and G1 gives back what it no longer uses (a collection when idle for a minute, at most 35 %
+# The window's JVM (the core is a launcher of its own, UnichatCore, with its own options: packaging/core-launcher.properties):
+# a 1 GB ceiling, and G1 gives back what it no longer uses (a collection when idle for a minute, at most 35 %
 # of the heap free after one): with Java's defaults it kept the whole 1 GB for ~265 MB live (PackagingJvmTest, package.ps1).
 COMMON="--name Unichat --app-version $VERSION --vendor Unichat --input target/pkg --main-jar unichat.jar
   --main-class app.unichat.Launcher --dest release --java-options -Xmx1g --java-options -XX:G1PeriodicGCInterval=60000
   --java-options -XX:MinHeapFreeRatio=15 --java-options -XX:MaxHeapFreeRatio=35
-  --java-options -Dprism.maxvram=256m"
+  --java-options -Dprism.maxvram=256m
+  --add-launcher UnichatCore=packaging/core-launcher.properties"
+
+# The core's launcher got its own JVM's options, not the window's (jpackage replaces them; PackagingJvmTest).
+core_jvm_check() {
+  grep -q -- "-Xmx512m" "$1" && ! grep -q -- "-Xmx1g" "$1" || { echo "$1 lacks the core's JVM options" >&2; exit 1; }
+}
 
 case "$(uname -s)" in
   Darwin)
@@ -80,6 +87,7 @@ case "$(uname -s)" in
     done
     iconutil -c icns "$ICONSET" -o target/Unichat.icns
     jpackage $COMMON --type app-image --icon target/Unichat.icns --mac-package-identifier app.unichat
+    core_jvm_check release/Unichat.app/Contents/app/UnichatCore.cfg
     # A menu bar app: no Dock icon at launch nor among the Dock's recent apps (Ajustes can show one, see ui/desktop/DockIcon).
     plutil -insert LSUIElement -bool true release/Unichat.app/Contents/Info.plist
     # The oldest macOS it runs on is the newest any binary inside asks for (whisper-cli: 13.3); jpackage says 10.11.
@@ -90,6 +98,7 @@ case "$(uname -s)" in
     ;;
   *)
     jpackage $COMMON --type app-image --icon src/main/resources/app/unichat/icons/app-256.png
+    core_jvm_check release/Unichat/lib/app/UnichatCore.cfg
     command -v dpkg >/dev/null && jpackage $COMMON --type deb --icon src/main/resources/app/unichat/icons/app-256.png \
       --linux-shortcut --linux-menu-group Network || true
     ;;

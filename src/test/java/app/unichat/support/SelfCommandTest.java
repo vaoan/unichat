@@ -1,7 +1,11 @@
 package app.unichat.support;
 
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.io.TempDir;
 
+import java.io.IOException;
+import java.nio.file.Files;
+import java.nio.file.Path;
 import java.util.List;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
@@ -44,6 +48,25 @@ class SelfCommandTest {
                 SelfCommand.javaLine("C:\\jdk\\bin\\java.exe", List.of(), "unichat.jar", "unichat.jar --x"));
         assertEquals(List.of(), SelfCommand.javaLine("/Applications/Unichat.app/Contents/MacOS/Unichat", List.of("-Xmx1g"),
                 "x.jar", "app.unichat.Launcher"), "a launcher's arguments aren't a java line's");
+    }
+
+    @TempDir Path app;
+
+    @Test
+    void aWindowsLauncherIsAnExe() throws IOException {
+        Files.createFile(app.resolve("UnichatCore.exe"));
+        assertEquals(List.of(app.resolve("UnichatCore.exe").toString()),
+                SelfCommand.launcher(List.of(app.resolve("Unichat.exe").toString()), "UnichatCore"));
+    }
+
+    @Test
+    void withoutThatLauncherOrOnAJavaLineItIsThisProgramAgain() {
+        // An app packaged before the second launcher, or one from sources: the same program, its own options.
+        List<String> old = List.of(app.resolve("Unichat").toString(), "--x");
+        assertEquals(old, SelfCommand.launcher(old, "UnichatCore"));
+        List<String> java = List.of("/usr/bin/java", "-cp", "a.jar", "app.unichat.Launcher");
+        assertEquals(java, SelfCommand.launcher(java, "UnichatCore"));
+        assertEquals(List.of(), SelfCommand.launcher(List.of(), "UnichatCore"));
     }
 
     @Test

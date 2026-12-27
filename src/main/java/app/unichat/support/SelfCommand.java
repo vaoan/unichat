@@ -1,6 +1,8 @@
 package app.unichat.support;
 
 import java.lang.management.ManagementFactory;
+import java.nio.file.Files;
+import java.nio.file.Path;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.List;
@@ -63,6 +65,28 @@ public final class SelfCommand {
         }
         c.addAll(appArgs);
         return c;
+    }
+
+    /**
+     * {@code command} with the app's launcher {@code name} beside its program in place of it (the core and the window
+     * are two launchers of one app, each with its JVM's options: packaging/core-launcher.properties), {@code .exe} on
+     * Windows; {@code command} as it is when there's no such launcher (a package from before it) or it's a java line.
+     */
+    public static List<String> launcher(List<String> command, String name) {
+        if (command.isEmpty() || java(command.getFirst())) return command;
+        Path program = Path.of(command.getFirst());
+        Path dir = program.getParent();
+        if (dir == null) return command;
+        Path other = dir.resolve(command.getFirst().endsWith(".exe") ? name + ".exe" : name);
+        if (!Files.isRegularFile(other)) return command;
+        List<String> c = new ArrayList<>(command);
+        c.set(0, other.toString());
+        return c;
+    }
+
+    /** The app's other program from {@code command}: its {@link #launcher(List, String) launcher} {@code name}, with {@code argument}. */
+    public static List<String> otherProgram(List<String> command, String name, String argument) {
+        return withArguments(launcher(command, name), List.of(argument));
     }
 
     /**

@@ -3,12 +3,12 @@ package app.unichat.login;
 import app.unichat.api.BridgeSignIn;
 
 import app.unichat.model.Contact;
+import app.unichat.support.HttpClients;
 import app.unichat.support.I18n;
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
 
 import java.io.IOException;
-import java.net.http.HttpClient;
 import java.time.Duration;
 import java.util.ArrayList;
 import java.util.List;
@@ -24,7 +24,6 @@ import static app.unichat.support.Urls.enc;
  */
 public final class BridgeContacts {
     private static final ObjectMapper JSON = new ObjectMapper();
-    private static final HttpClient HTTP = HttpClient.newBuilder().connectTimeout(Duration.ofSeconds(10)).build();
     private static final Duration TIMEOUT = Duration.ofSeconds(30);
 
     private final LoginApi api;
@@ -83,6 +82,6 @@ public final class BridgeContacts {
 
     /** The response, or null when the bridge doesn't have this endpoint. */
     private @Nullable JsonNode call(String method, String path, @Nullable JsonNode body) throws IOException, InterruptedException {
-        return api.call(HTTP, method, path, "", body, TIMEOUT);
+        return api.call(HttpClients.Kind.LOCAL.client(), method, path, "", body, TIMEOUT);
     }
 }
