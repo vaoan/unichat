@@ -1936,12 +1936,8 @@
             "contentEncoding" : "base64"
           },
           "x-name" : "pictures"
-        }, {
-          "type" : [ "string", "null" ],
-          "x-handle" : true,
-          "x-name" : "folder"
         } ],
-        "types" : [ "java.lang.String", "java.util.List", "java.nio.file.Path" ],
+        "types" : [ "java.lang.String", "java.util.List" ],
         "result" : {
           "type" : "array",
           "items" : {
@@ -9178,9 +9174,12 @@
         },
         "notice" : {
           "type" : "string"
+        },
+        "providers" : {
+          "type" : "boolean"
         }
       },
-      "required" : [ "title", "searching", "found", "notice" ]
+      "required" : [ "title", "searching", "found", "notice", "providers" ]
     },
     "Picks.Group" : {
       "x-java" : "app.unichat.api.Picks$Group",
@@ -11771,7 +11770,8 @@
       "title" : "text",
       "searching" : false,
       "found" : [ ],
-      "notice" : "text"
+      "notice" : "text",
+      "providers" : false
     },
     "Picks.Group" : {
       "@type" : "app.unichat.api.Picks$Group",

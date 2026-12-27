@@ -76,7 +76,6 @@ messageBox.reply
 messageBox.send
 messageBox.sendVoice
 messageBox.stopTyping
-messageBox.takeReply
 messageBox.typed
 messageBox.view
 messageBox.voice
@@ -94,11 +93,14 @@ picks.isFavorite
 picks.isRecent
 picks.onChanged
 picks.openSet
+picks.quickReactions
+picks.reacted
 picks.reactedMost
 picks.rebuildFavorites
 picks.recents
 picks.removeRecent
 picks.searchGifs
+picks.seen
 picks.sendGif
 picks.sendSticker
 picks.sets
