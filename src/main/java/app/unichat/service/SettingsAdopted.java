@@ -11,7 +11,13 @@ public final class SettingsAdopted {
     private SettingsAdopted() {}
 
     public static void apply() {
-        Core.updates().settingChanged();
+        updateChecksChanged();
         I18n.use(System.getProperty("unichat.language", Core.preferences().language())); // every window hears it in its look
+    }
+
+    /** "Check for updates" changed, here or on another computer: every check hears it (Unichat's, the bridges'). */
+    public static void updateChecksChanged() {
+        Core.updates().settingChanged();
+        Core.bridgeReleases().settingChanged();
     }
 }

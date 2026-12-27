@@ -1,10 +1,12 @@
 package app.unichat.service.pages;
 
+import app.unichat.api.BridgeReleases;
 import app.unichat.api.Core;
 import app.unichat.api.Preferences;
 import app.unichat.api.SettingsPages.Option;
 import app.unichat.api.SettingsPages.Tone;
 import app.unichat.model.Network;
+import app.unichat.service.BridgeUpdateTexts;
 import app.unichat.service.FolderMoveWords;
 import app.unichat.service.Saving;
 import app.unichat.service.Savings;
@@ -18,8 +20,8 @@ import java.util.List;
 import java.util.concurrent.CompletableFuture;
 
 /**
- * Ajustes → Redes: what holds for every network first (where saved things go, voice notes, the converter), then each
- * network's own, in order of name, under headings that say which is which.
+ * Ajustes → Redes: the bridges with a newer release out, when there's one; what holds for every network (where saved
+ * things go, voice notes, the converter), then each network's own, in order of name, under headings that say which is which.
  */
 final class NetworksPage implements PageMaker {
     private final ConverterGroup converter = new ConverterGroup();
@@ -38,6 +40,7 @@ final class NetworksPage implements PageMaker {
         Preferences s = Core.preferences();
         Form f = new Form(id(), I18n.t(titleKey()));
         f.text(I18n.t("settings.networks.intro"), Tone.HELP);
+        bridgeUpdates(f);
         f.section(I18n.t("settings.networks.forAll"));
         f.group(I18n.t("settings.networks.groupSaving"));
         folder(f, c);
@@ -56,6 +59,16 @@ final class NetworksPage implements PageMaker {
         f.group("WhatsApp");
         stickerMode(f, Network.WHATSAPP);
         return f.done();
+    }
+
+    /** The bridges here with a newer release out, each a link to its release's page; nothing while there's none. */
+    private static void bridgeUpdates(Form f) {
+        List<BridgeReleases.Outdated> outdated = Core.bridgeReleases().outdated();
+        if (outdated.isEmpty()) return;
+        f.group(I18n.t("settings.networks.bridgeUpdates"), I18n.t("settings.networks.bridgeUpdatesHelp"));
+        for (BridgeReleases.Outdated o : outdated) {
+            f.link("networks.bridge." + o.bridge(), BridgeUpdateTexts.row(o), o.url()).a11y(BridgeUpdateTexts.rowA11y(o));
+        }
     }
 
     /** The base folder of what chats save as it arrives; a chat can have its own (its options). */
