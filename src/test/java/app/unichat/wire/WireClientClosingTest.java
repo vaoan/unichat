@@ -44,7 +44,6 @@ class WireClientClosingTest {
             ex.sendResponseHeaders(204, -1);
             ex.close();
         });
-        slow.setExecutor(java.util.concurrent.Executors.newCachedThreadPool());
         slow.start();
         try (WireServer core = WireServer.start(Map.of("nothing", new WireServer.Role(Nothing.class, (Nothing) () -> "hi")))) {
             CompletableFuture<HttpResponse<Void>> inFlight = HttpClients.Kind.LOCAL.client().sendAsync(

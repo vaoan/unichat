@@ -32,7 +32,6 @@ class LocalServerPostTest {
             }
             ex.close();
         });
-        server.setExecutor(java.util.concurrent.Executors.newCachedThreadPool());
         server.start();
         try {
             URI url = URI.create("http://127.0.0.1:" + server.getAddress().getPort() + "/_matrix/client/v3/register");
