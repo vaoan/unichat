@@ -332,6 +332,7 @@ public final class WireServer implements AutoCloseable {
         Type[] params = m.getGenericParameterTypes();
         @Nullable Object[] values = new Object[params.length];
         for (int i = 0; i < params.length; i++) values[i] = argument(args.get(i), params[i], window, names, owner);
+        if (givenAgain(role, m, args, window)) return new Value(null, m.getGenericReturnType(), m, owner); // kept once: the role isn't told twice
         Object out;
         try {
             out = m.invoke(role.implFor(window), values);
@@ -351,6 +352,17 @@ public final class WireServer implements AutoCloseable {
             type = type instanceof ParameterizedType p ? p.getActualTypeArguments()[0] : Object.class;
         }
         return new Value(out, type, m, owner);
+    }
+
+    /**
+     * Whether this is an "add…" (one with its "remove…") of a callback the window already gave and hasn't taken back. A
+     * page sending the same id again gets the same callback, and a role keeping a list would keep it once more each time:
+     * whatever the role, it is kept once, and its one "remove…" takes it away.
+     */
+    private boolean givenAgain(Role role, Method m, JsonNode args, String window) {
+        if (WireMethods.remover(role.type(), m) == null) return false;
+        for (JsonNode a : args) if (a.path("callback").isTextual() && callbacks.given(window, a.get("callback").asText())) return true;
+        return false;
     }
 
     /**

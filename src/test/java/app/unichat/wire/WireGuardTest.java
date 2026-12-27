@@ -205,6 +205,13 @@ class WireGuardTest {
         Hearing hearing();
     }
 
+    /** A role that keeps its listeners in a list, as Forwarding, PinnedMessages, UploadQueue and the keys do. */
+    interface Ears {
+        void addEar(Hearing h);
+
+        void removeEar(Hearing h);
+    }
+
     /** A role whose answer never comes. */
     @FunctionalInterface
     interface Slow {
@@ -409,5 +416,28 @@ class WireGuardTest {
     @SuppressFBWarnings(value = "UNENCRYPTED_SOCKET", justification = "plain HTTP to the test's own server, as a browser on this computer speaks to it")
     private static Socket plain(InetAddress at, int port) throws IOException {
         return new Socket(at, port);
+    }
+
+    /**
+     * A page that sends the same callback again gets the same one back: added again, a role keeping a list would keep
+     * it again, and again, without limit. A listener the window already gave is never given twice, for every role.
+     */
+    @Test
+    void aListenerGivenAgainIsGivenOnceWhateverTheRole() throws IOException {
+        java.util.List<Hearing> ears = new java.util.concurrent.CopyOnWriteArrayList<>();
+        Ears role = new Ears() {
+            @Override public void addEar(Hearing h) { ears.add(h); }
+            @Override public void removeEar(Hearing h) { ears.remove(h); }
+        };
+        try (WireServer s = WireServer.start(Map.of("ears", new WireServer.Role(Ears.class, role)), 0, WireServer.Limits.DEFAULT)) {
+            for (int i = 0; i < 100; i++) {
+                assertTrue(post(s, "{\"role\":\"ears\",\"method\":\"addEar\",\"args\":[{\"callback\":\"c1\"}]}").contains("\"ok\":true"));
+            }
+            assertEquals(1, ears.size(), "the same one, once");
+            assertTrue(post(s, "{\"role\":\"ears\",\"method\":\"removeEar\",\"args\":[{\"callback\":\"c1\"}]}").contains("\"ok\":true"));
+            assertEquals(0, ears.size(), "taken away once, it's gone");
+            assertTrue(post(s, "{\"role\":\"ears\",\"method\":\"addEar\",\"args\":[{\"callback\":\"c1\"}]}").contains("\"ok\":true"));
+            assertEquals(1, ears.size(), "and given again after, it's heard again");
+        }
     }
 }

@@ -1,6 +1,6 @@
 {
   "$schema" : "https://json-schema.org/draft/2020-12/schema",
-  "version" : "9.0",
+  "version" : "10.0",
   "roles" : {
     "ai" : {
       "enabled" : [ {

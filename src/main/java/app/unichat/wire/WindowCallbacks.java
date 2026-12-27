@@ -71,6 +71,9 @@ final class WindowCallbacks {
         }
     }
 
+    /** Whether the window gave {@code id} to a role that keeps it (an "add…" with its "remove…"), and hasn't taken it back. */
+    boolean given(String window, String id) { return undo.containsKey(key(window, id)); }
+
     /** How to take {@code id} out of the role it was given to, should its window go. */
     void undo(String window, String id, Runnable how) { undo.put(key(window, id), how); }
 
