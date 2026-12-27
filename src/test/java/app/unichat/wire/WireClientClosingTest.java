@@ -25,7 +25,7 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 class WireClientClosingTest {
     /** Nothing: the core only needs to be there. */
     @FunctionalInterface
-    public interface Nothing {
+    interface Nothing {
         String hello();
     }
 
