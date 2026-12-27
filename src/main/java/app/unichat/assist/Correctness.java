@@ -24,16 +24,22 @@ public final class Correctness {
     /** Words that say something is left out or rarely there: "sin", "omite", "drops", "rarely"… */
     private static final String MISSING = "(?:sin|no usa|no pone|omite|olvida|quita|faltan?|rara vez|casi nunca|nunca"
             + "|without|omits?|omitted|drops?|dropped|skips?|skipped|forgets?|leaves out|missing|rarely|never|no)";
+    /** Before a bare word, what makes it a manner, not a lack: "en", "in", "de las", "the". Fixed lengths, and only looked at where the word can start: linear. */
+    private static final String MANNER = "(?<!\\ben |\\bin |\\bde las |\\bthe |\\btodo en )";
+    /** After a bare word, where it ends: the line, a pause, or another lack ("ni puntos", "except names"). */
+    private static final String BARE = "\\s*(?:$|[,.;:(])| ni\\b| nor\\b| or\\b| salvo\\b| except\\b";
     /** What correct writing needs: accents, opening signs, capitals, apostrophes, punctuation. */
     private static final String NEEDED = "(?:tildes?|acentos?|acent[uú]|accents?|diacritics?|signos? de (?:apertura|interrogaci"
             + "|pregunta|puntuaci)|[¿¡](?![\\p{L}\\p{N}])|may[uú]scula(?:s? al| inicial)?(?!s)|capital letters? (?:at|to start)"
             + "|capitals at|apostrophes?|ap[oó]strofes?|comas|commas|(?<!\\p{L})h(?!\\p{L})"
-            // a bare "capitals" or "punctuation" left out is a mistake; one followed by what it's for ("para gritar") is voice
-            + "|may[uú]sculas?(?=\\s*(?:$|[,.;:(]))|capital letters?(?=\\s*(?:$|[,.;:(]| except))"
-            + "|(?:punctuation|puntuaci[oó]n)(?=\\s*(?:$|[,.;:(]| at all| alguna)))";
+            // A bare "capitals" or "punctuation" left out is a mistake; one with what it's for ("para gritar") or how
+            // ("grita en MAYÚSCULAS", "abusa de las mayúsculas") is voice.
+            + "|(?=[mc])" + MANNER + "(?:may[uú]sculas?|capital letters?|capitals)(?=" + BARE + ")"
+            + "|(?=p)" + MANNER + "(?:punctuation|puntuaci[oó]n)(?=" + BARE + "| at all| alguna))";
     /**
-     * Up to three short words between them (a sign is never swallowed as a gap: it may be the one named). Every run is bounded and possessive, so a match tried from each char of a
-     * long line (a run of "¡" in a hand-edited file) reads a few dozen chars at most: linear in the line.
+     * Up to three short words between them (a sign is never swallowed as a gap: it may be the one named). Every run is
+     * bounded and possessive, so a match tried from each char of a long line (a run of "¡" in a hand-edited file) reads
+     * a few dozen chars at most: linear in the line.
      */
     private static final String NEAR = "[^\\p{L}¿¡]{1,8}+(?:\\p{L}{1,40}+[^\\p{L}¿¡]{1,8}+){0,3}?";
 

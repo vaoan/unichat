@@ -92,8 +92,8 @@ final class WindowWriting implements Writing {
     }
 
     @Override
-    public boolean applying(BoxText t) {
-        return ai.applying(t);
+    public boolean applying(BoxText t, @Nullable String shownChat) {
+        return ai.applying(t, shownChat);
     }
 
     @Override

@@ -108,7 +108,7 @@ final class ComposerAi {
 
     /** The core's text for the chat shown: as an edit, not setText (which forgets the undo history), so ⌘Z brings back what was there. */
     private void put(Writing.BoxText t) {
-        if (!t.chatId().equals(box.chatId()) || !writing.applying(t)) return; // a rewrite whose edit ended meanwhile
+        if (!writing.applying(t, box.chatId())) return; // another chat now, or a rewrite whose edit ended: the core says so
         input.replaceText(0, input.getLength(), t.text());
         input.selectRange(t.from(), t.to());
         box.focus();

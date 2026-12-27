@@ -191,15 +191,19 @@ class AiWritingEditTest {
         assertEquals(m.id(), t.rewrites());
         List<String> toasts = new CopyOnWriteArrayList<>();
         views.bars("w").onToast(x -> toasts.add(x.text()));
-        assertTrue(writing.applying(t));
+        assertTrue(writing.applying(t, chat));
         box.edit(chat, other.id());
-        assertFalse(writing.applying(t), "another message edited");
+        assertFalse(writing.applying(t, chat), "another message edited");
         box.cancelMode(chat);
-        assertFalse(writing.applying(t), "the edit ended");
+        assertFalse(writing.applying(t, chat), "the edit ended");
         assertEquals(List.of(app.unichat.support.I18n.t("composer.draftReady", app.unichat.support.KeyNames.key("Z")),
                 app.unichat.support.I18n.t("composer.rewriteGone"), app.unichat.support.I18n.t("composer.rewriteGone")), toasts,
                 "ready said once the window has it, too late said when it doesn't");
-        assertTrue(writing.applying(new Writing.BoxText(chat, "un borrador", 0, 0)), "a draft or a fix always fits");
+        assertTrue(writing.applying(new Writing.BoxText(chat, "un borrador", 0, 0), chat), "a draft or a fix always fits");
+        assertFalse(writing.applying(new Writing.BoxText(chat, "un borrador", 0, 0), "otro"), "in the chat it's for");
         assertEquals(3, toasts.size(), "and says nothing: its own toast came with it");
+        box.edit(chat, m.id());
+        assertFalse(writing.applying(t, svc.chats().get(1).id()), "the window shows another chat");
+        assertEquals(app.unichat.support.I18n.t("composer.rewriteGone"), toasts.getLast(), "and said");
     }
 }

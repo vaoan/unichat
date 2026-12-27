@@ -53,7 +53,8 @@ class CorrectnessTest {
                 "- Nunca usa mayúsculas para gritar", "- Never uses capital letters for emphasis",
                 "- Nunca escribe en mayúsculas sostenidas", "- Sin signos de exclamación: tono calmado",
                 "- Never uses punctuation for drama", "- Never punctuation-heavy, just emoji",
-                "- Prefers no punctuation at the end of short messages"))
+                "- Prefers no punctuation at the end of short messages", "- Nunca grita en MAYÚSCULAS",
+                "- Nunca escribe todo en mayúsculas", "- Never shouts in capital letters", "- No abusa de las mayúsculas"))
             assertEquals(voice, Correctness.voiceOnly(voice), voice);
     }
 
@@ -68,7 +69,8 @@ class CorrectnessTest {
                 "- Escribe sin acentuar", "- Omite la h", "- Confunde b y v",
                 "- Sin mayúsculas", "- No usa mayúsculas", "- Never capitalizes the first word", "- Doesn't capitalize sentences",
                 "- Writes i instead of I", "- Rarely uses capital letters except names", "- Sin puntuación", "- No punctuation at all",
-                "- Escribe sin signos de puntuación"))
+                "- Escribe sin signos de puntuación", "- Sin mayúsculas ni puntos", "- No usa mayúsculas ni signos",
+                "- Sin puntuación salvo emojis", "- Never uses punctuation except emoji", "- No uses capitals"))
             assertEquals("", Correctness.voiceOnly(mistake), mistake);
     }
 

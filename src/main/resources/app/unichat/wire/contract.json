@@ -5374,8 +5374,11 @@
         "params" : [ {
           "$ref" : "#/$defs/Writing.BoxText",
           "x-name" : "t"
+        }, {
+          "type" : [ "string", "null" ],
+          "x-name" : "shownChat"
         } ],
-        "types" : [ "app.unichat.api.Writing$BoxText" ],
+        "types" : [ "app.unichat.api.Writing$BoxText", "java.lang.String" ],
         "result" : {
           "type" : "boolean"
         }

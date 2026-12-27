@@ -136,10 +136,25 @@ class AiReplyUiTest {
 
     /**
      * The rewrite reaches the window, then the edit ends in the core before the window applies it: the window asks the
-     * core whether it still fits and drops it, so it can't go out as a new message.
+     * core as it applies it, which drops it and says it came too late, so it can't go out as a new message.
      */
     @Test
     void aRewriteArrivingAfterTheEditEndedIsNotApplied() throws Exception {
+        rewriteWhileTheWindowIsHeld(() -> { }, k -> k.roles(svc).messageBox().cancelMode(CHAT));
+    }
+
+    /** Another chat opened in the window before the rewrite is applied: dropped there too, and said (review). */
+    @Test
+    void aRewriteArrivingAfterAnotherChatOpenedIsNotApplied() throws Exception {
+        rewriteWhileTheWindowIsHeld(() -> composer.setChat("!otro:demo"), k -> { });
+    }
+
+    /**
+     * Edits a message of mine and asks for its rewrite while the window's thread is held; {@code onFxBefore} runs on it
+     * before the rewrite arrives, {@code inCore} once the core has handed it over. The rewrite must not land, and the
+     * core says it came too late, never that it's ready.
+     */
+    private void rewriteWhileTheWindowIsHeld(Runnable onFxBefore, java.util.function.Consumer<KeptPlace> inCore) throws Exception {
         KeptPlace kept = KeptPlace.alone();
         List<String> toasts = new java.util.concurrent.CopyOnWriteArrayList<>();
         kept.roles(svc).bars().onToast(t -> toasts.add(t.text())); // this window's toasts, as its frame would show them
@@ -178,6 +193,7 @@ class AiReplyUiTest {
             }
         });
         assertTrue(fxHeld.await(10, java.util.concurrent.TimeUnit.SECONDS));
+        Platform.runLater(onFxBefore); // queued behind the hold, before the rewrite is
         CountDownLatch handed = new CountDownLatch(1); // learning starts once the rewrite is with the (held) window
         app.unichat.api.Assistant real = app.unichat.api.Core.assistant();
         if (was == null) was = real;
@@ -198,10 +214,10 @@ class AiReplyUiTest {
         release.countDown();
         assertTrue(handed.await(10, java.util.concurrent.TimeUnit.SECONDS));
         app.unichat.api.Core.ai().setLearnStyle(learning);
-        kept.roles(svc).messageBox().cancelMode(CHAT); // the edit ends in the core before the window applies it
+        inCore.accept(kept);
         fxGo.countDown();
         FxWait.settled();
-        assertEquals("si voy denuevo", text(), "the rewrite never lands in a box no longer editing");
+        assertFalse(text().contains("Sí, voy de nuevo"), "the rewrite never lands in a box no longer editing it: " + text());
         assertFalse(errors.contains("the window was held 10 s"), errors.toString());
         FxWait.until("too late, said", () -> toasts.contains(app.unichat.support.I18n.t("composer.rewriteGone")));
         assertFalse(toasts.stream().anyMatch(e -> e.startsWith(app.unichat.support.I18n.t("composer.draftReady", "").substring(0, 8))),

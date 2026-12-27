@@ -233,10 +233,11 @@ final class AiWriting {
         learnFrom(forChat, List.copyOf(svc.messages(forChat)));
     }
 
-    /** The window applies {@code t} now: whether it still fits; for a rewrite, said either way. */
-    boolean applying(Writing.BoxText t) {
-        if (t.rewrites() == null) return true;
-        boolean fits = fits(t);
+    /** The window, showing {@code shownChat}, applies {@code t} now: whether it may; for a rewrite, said either way. */
+    boolean applying(Writing.BoxText t, @Nullable String shownChat) {
+        boolean here = t.chatId().equals(shownChat);
+        if (t.rewrites() == null) return here;
+        boolean fits = here && fits(t);
         say(fits ? I18n.t("composer.draftReady", KeyNames.key("Z")) : I18n.t("composer.rewriteGone"));
         return fits;
     }

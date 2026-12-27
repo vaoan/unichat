@@ -76,11 +76,11 @@ public interface Writing {
     void hearAhead(String chatId);
 
     /**
-     * The window is about to apply {@code t}: whether it still fits, a rewrite only while the box still edits that
-     * message (it travels apart from the edit's end), anything else always. For a rewrite the core says how it went
-     * (ready, or that it came too late).
+     * The window, showing {@code shownChat}, is about to apply {@code t}: whether to. Only in the chat it's for, and a
+     * rewrite only while the box still edits that message (it travels apart from the edit's end). For a rewrite the core
+     * says how it went (ready, or that it came too late).
      */
-    boolean applying(BoxText t);
+    boolean applying(BoxText t, @Nullable String shownChat);
 
     /** Hears what the core puts in the box ({@link BoxText}); null stops. */
     void onText(java.util.function.@Nullable Consumer<BoxText> listener);
