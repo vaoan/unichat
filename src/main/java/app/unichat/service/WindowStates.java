@@ -361,8 +361,10 @@ public final class WindowStates {
         synchronized (this) {
             l = listeners.get(window);
         }
-        if (l != null) l.accept(place);
-        for (BiConsumer<String, Place> each : placeListeners) each.accept(window, place);
+        Failures failed = new Failures();
+        if (l != null) failed.run(() -> l.accept(place));
+        for (BiConsumer<String, Place> each : placeListeners) failed.run(() -> each.accept(window, place));
+        failed.rethrow(); // one that fails doesn't keep the others from hearing it
     }
 
     private final class Of implements WindowState {

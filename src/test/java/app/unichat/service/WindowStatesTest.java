@@ -318,10 +318,13 @@ class WindowStatesTest {
         a.open("!x:demo");
         b.open("!x:demo");
         java.util.List<WindowState.Place> toldB = new java.util.concurrent.CopyOnWriteArrayList<>();
+        java.util.List<String> core = new java.util.concurrent.CopyOnWriteArrayList<>();
+        states.addPlaceListener((window, p) -> core.add(window));
         a.onPlace(p -> { throw new IllegalStateException("a window's listener failed"); });
         b.onPlace(toldB::add);
         assertThrows(IllegalStateException.class, () -> states.chatGone("!x:demo"));
         assertEquals(java.util.List.of(b.place()), toldB, "b heard the chat go");
+        assertTrue(core.containsAll(java.util.List.of("a", "b")), "and the core's parts heard both, a's too: " + core);
         b.show(WindowState.View.UNREAD);
         assertEquals(b.place(), toldB.getLast(), "and b is told after");
     }

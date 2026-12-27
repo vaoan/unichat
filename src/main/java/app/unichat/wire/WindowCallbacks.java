@@ -22,9 +22,14 @@ final class WindowCallbacks {
     /** A registration of a callback: by the "remove…" that takes it back, or by the "on…" that holds it. */
     private record Held(Key key, String by) {}
 
-    /** What is kept while an "add…" is on its way to its role, before its undo is known: claimed, it isn't given twice. */
-    private static void onItsWay() {
-        // nothing to undo yet
+    /**
+     * What is kept while an "add…" is on its way to its role, before its undo is known: claimed, it isn't given twice.
+     * Each call's is its own, so a remove (or the window going) meanwhile is seen when the add comes back ({@link #kept}).
+     */
+    private static final class Claim implements Runnable {
+        @Override public void run() {
+            // nothing to undo yet: the role hasn't been given it
+        }
     }
 
     private final Map<Key, Object> callbacks = new ConcurrentHashMap<>();
@@ -57,13 +62,37 @@ final class WindowCallbacks {
     }
 
     /**
-     * Claims the registration of {@code k} by {@code by} (its "remove…"), as one step: false when it is held already, so
-     * the role is never given the same callback twice, however many calls (or at once) give it again.
+     * Claims the registration of {@code k} by {@code by} (its "remove…"), as one step: null when it is held already, so
+     * the role is never given the same callback twice, however many calls (or at once) give it again. At most
+     * {@code max} registrations are held, however few callbacks they hold.
      */
-    boolean claim(Key k, String by) { return undo.putIfAbsent(new Held(k, by), WindowCallbacks::onItsWay) == null; }
+    @Nullable Runnable claim(Key k, String by, int max) {
+        if (undo.size() >= max) throw new IllegalStateException("Too many callbacks");
+        Runnable mine = new Claim();
+        return undo.putIfAbsent(new Held(k, by), mine) == null ? mine : null;
+    }
 
-    /** How to take {@code k}'s registration by {@code by} back, should its window go. */
-    void undo(Key k, String by, Runnable how) { undo.put(new Held(k, by), how); }
+    /**
+     * The role was given {@code k} under {@code claim}: from now on {@code how} undoes it. If it was taken back meanwhile
+     * (its "remove…" came first, or the window went), the role is undone now, and {@code k} let go.
+     */
+    void kept(Key k, String by, Runnable claim, Runnable how) {
+        if (undo.replace(new Held(k, by), claim, how)) return;
+        try {
+            how.run();
+        } finally {
+            forgetIfLoose(k);
+        }
+    }
+
+    /** The "add…" that made {@code claim} failed: nothing was given. */
+    void release(Key k, String by, Runnable claim) {
+        undo.remove(new Held(k, by), claim);
+        forgetIfLoose(k);
+    }
+
+    /** How the window's "on…" holding {@code k} is undone, should its window go. */
+    private void undo(Key k, String by, Runnable how) { undo.put(new Held(k, by), how); }
 
     /** {@code k}'s registration by {@code by} was taken back (its "remove…" was called, or its "add…" failed). */
     void let(Key k, String by) {
@@ -88,11 +117,11 @@ final class WindowCallbacks {
         placed.values().removeIf(k -> k.owner().equals(owner));
     }
 
-    /** The callback the window's "on…" {@code method} holds now is {@code now}: the one before it, if another, goes. */
-    void replaced(String window, String method, @Nullable Key now, @Nullable Runnable how) {
-        String k = window + " " + method;
+    /** The callback the window's "on…" {@code method} of {@code owner} holds now is {@code now}: the one before it, if another, goes. */
+    void replaced(String window, String owner, String method, @Nullable Key now, Runnable how) {
+        String k = window + " " + owner + " " + method;
         Key before = now == null ? placed.remove(k) : placed.put(k, now);
-        if (now != null && how != null) undo(now, "on " + method, how);
+        if (now != null) undo(now, "on " + method, how);
         if (before != null && !before.equals(now)) let(before, "on " + method);
     }
 

@@ -35,21 +35,14 @@ final class InOrder<V> {
      * failure is thrown after, with the others it hid.
      */
     void tell(Iterable<String> keys, BiConsumer<String, V> to) {
-        Throwable first = null;
+        Failures failed = new Failures();
         for (String key : keys) {
-            while (true) {
-                V next = next(key);
-                if (next == null) break;
-                try {
-                    to.accept(key, next);
-                } catch (RuntimeException | Error e) {
-                    if (first == null) first = e;
-                    else first.addSuppressed(e);
-                }
+            for (V next = next(key); next != null; next = next(key)) {
+                V v = next;
+                failed.run(() -> to.accept(key, v));
             }
         }
-        if (first instanceof RuntimeException r) throw r;
-        if (first instanceof Error e) throw e;
+        failed.rethrow();
     }
 
     private synchronized @Nullable V next(String key) {

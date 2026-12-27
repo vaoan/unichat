@@ -335,15 +335,19 @@ public final class WireServer implements AutoCloseable {
         Method remover = WireMethods.remover(role.type(), m);
         String by = remover == null ? "" : called + "." + remover.getName();
         List<WindowCallbacks.Key> given = given(args, window, owner);
-        if (remover != null && !claimed(given, by)) return new Value(null, m.getGenericReturnType(), m, owner); // kept once: the role isn't told twice
+        Map<WindowCallbacks.Key, Runnable> claims = remover == null ? Map.of() : claimed(given, by);
+        if (claims == null) return new Value(null, m.getGenericReturnType(), m, owner); // kept once: the role isn't told twice
         Object out;
+        boolean done = false;
         try {
             out = m.invoke(role.implFor(window), values);
+            done = true;
         } catch (InvocationTargetException e) {
-            if (remover != null) for (WindowCallbacks.Key k : given) callbacks.let(k, by); // not given after all
             throw unwrap(e.getCause() == null ? e : e.getCause());
+        } finally {
+            if (!done) claims.forEach((k, claim) -> callbacks.release(k, by, claim)); // not given after all
         }
-        held(role, m, given, values, window, remover, by);
+        held(role, m, given, values, window, owner, remover, by, claims);
         if (WireMethods.lets(name)) for (WindowCallbacks.Key k : given) callbacks.let(k, called + "." + name);
         else if (out instanceof CompletableFuture<?>) for (WindowCallbacks.Key k : given) callbacks.forgetIfLoose(k);
         Type type = m.getGenericReturnType();
@@ -366,37 +370,38 @@ public final class WireServer implements AutoCloseable {
     }
 
     /**
-     * Claims each callback an "add…" gives, as one step each: false, with none claimed, when one is given already (a
+     * Claims each callback an "add…" gives, as one step each: null, with none claimed, when one is given already (a
      * page sending the same id again gets the same callback, and a role keeping a list would keep it once more each
      * time). Whatever the role, a callback is added once, and only its own "remove…" takes it away.
      */
-    private boolean claimed(List<WindowCallbacks.Key> given, String by) {
-        List<WindowCallbacks.Key> mine = new java.util.ArrayList<>();
+    private @Nullable Map<WindowCallbacks.Key, Runnable> claimed(List<WindowCallbacks.Key> given, String by) {
+        Map<WindowCallbacks.Key, Runnable> mine = new java.util.LinkedHashMap<>();
         for (WindowCallbacks.Key k : given) {
-            if (callbacks.claim(k, by)) {
-                mine.add(k);
+            Runnable claim = callbacks.claim(k, by, limits.kept());
+            if (claim != null) {
+                mine.put(k, claim);
                 continue;
             }
-            for (WindowCallbacks.Key m : mine) callbacks.let(m, by);
-            return false;
+            mine.forEach((m, c) -> callbacks.release(m, by, c));
+            return null;
         }
-        return true;
+        return mine;
     }
 
     /**
      * What the window registered with this call, and how to undo it should the window go: an "add…" by its
      * "remove…", an "on…" by null in its place.
      */
-    private void held(Role role, Method m, List<WindowCallbacks.Key> given, @Nullable Object[] values, String window,
-            @Nullable Method remover, String by) {
+    private void held(Role role, Method m, List<WindowCallbacks.Key> given, @Nullable Object[] values, String window, String owner,
+            @Nullable Method remover, String by, Map<WindowCallbacks.Key, Runnable> claims) {
         if (WireMethods.places(m)) {
             WindowCallbacks.Key now = given.isEmpty() ? null : given.getFirst();
-            callbacks.replaced(window, m.getDeclaringClass().getName() + "." + m.getName(), now,
+            callbacks.replaced(window, owner, m.getDeclaringClass().getName() + "." + m.getName(), now,
                     () -> invoke(m, role.implFor(window), new @Nullable Object[] {null}));
             return;
         }
         if (remover == null) return;
-        for (WindowCallbacks.Key k : given) callbacks.undo(k, by, () -> invoke(remover, role.implFor(window), values));
+        claims.forEach((k, claim) -> callbacks.kept(k, by, claim, () -> invoke(remover, role.implFor(window), values)));
     }
 
     private static void invoke(Method m, Object on, @Nullable Object[] values) {
@@ -573,8 +578,7 @@ public final class WireServer implements AutoCloseable {
                 if (!e.getValue().equals(name)) continue;
                 handedOutBy.remove(e.getKey());
                 Role gone = roles.remove(e.getKey());
-                if (gone != null) handles.remove(gone.impl());
-                callbacks.withdrawn(e.getKey());
+                if (gone != null) handles.remove(gone.impl()); // its callbacks are its served role's, gone above
             }
         }
         rolesChanged();

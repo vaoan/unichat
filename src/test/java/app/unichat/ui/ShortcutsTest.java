@@ -211,4 +211,21 @@ class ShortcutsTest {
         var _ = Shortcuts.bindings();
         assertEquals(2, flaky.bindings.get(), "and asks again after they change");
     }
+
+    /** A failed follow set the kept keys back even when another core had been set meanwhile: that one was followed twice. */
+    @Test
+    void aFailedFollowLeavesAnotherCoreSetMeanwhileFollowedOnce() {
+        Counted next = new Counted();
+        Counted flaky = new Counted() {
+            @Override public void addChangeListener(Runnable l) {
+                app.unichat.api.Core.use(next); // another core set, and a press read it, while this one was asked
+                var _ = Shortcuts.bindings();
+                throw new java.lang.reflect.UndeclaredThrowableException(new java.io.IOException("timed out"));
+            }
+        };
+        app.unichat.api.Core.use(flaky);
+        assertThrows(java.lang.reflect.UndeclaredThrowableException.class, Shortcuts::bindings);
+        var _ = Shortcuts.bindings();
+        assertEquals(1, next.listeners.size(), "the core in use is followed once");
+    }
 }

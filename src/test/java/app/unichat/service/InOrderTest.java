@@ -70,4 +70,17 @@ class InOrderTest {
         assertEquals(List.of("b"), told);
         assertTrue(line.add("b", "2"), "and b is free for the next");
     }
+
+    /** An Error after an exception went as the exception's suppressed one: a caller catching exceptions swallowed it. */
+    @Test
+    void anErrorIsThrownBeforeAnyException() {
+        InOrder<String> line = new InOrder<>();
+        assertTrue(line.add("a", "1"));
+        assertTrue(line.add("b", "1"));
+        AssertionError e = assertThrows(AssertionError.class, () -> line.tell(List.of("a", "b"), (k, v) -> {
+            if ("a".equals(k)) throw new IllegalStateException("first");
+            throw new AssertionError("then this");
+        }));
+        assertEquals(1, e.getSuppressed().length, "with the exception it came after");
+    }
 }

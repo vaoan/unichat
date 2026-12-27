@@ -75,7 +75,7 @@ public final class Shortcuts {
                 try {
                     now.addChangeListener(CHANGED);
                 } catch (RuntimeException e) {
-                    KEPT.set(new Kept(null, null)); // not followed: the next press tries again, never keeps keys it can't hear change
+                    var _ = KEPT.compareAndSet(fresh, new Kept(null, null)); // not followed: the next press tries again, never keeps keys it can't hear change
                     throw e;
                 }
             }
