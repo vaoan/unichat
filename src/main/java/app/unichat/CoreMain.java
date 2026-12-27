@@ -23,6 +23,8 @@ import java.util.concurrent.CountDownLatch;
  */
 final class CoreMain {
     static final String ARGUMENT = "--core";
+    /** The app's launcher of the core, beside the window's ({@link CoreWindow#LAUNCHER}): its own JVM's options (packaging/core-launcher.properties). */
+    static final String LAUNCHER = "UnichatCore";
     /** The line it says on its console once it serves (never the token). */
     static final String READY = "Unichat core ready at ";
 
@@ -205,13 +207,18 @@ final class CoreMain {
             return null;
         }
         try {
-            Process p = new ProcessBuilder(app.unichat.support.SelfCommand.withArguments(self, java.util.List.of(CoreWindow.ARGUMENT)))
+            Process p = new ProcessBuilder(windowCommand(self))
                     .inheritIO().start();
             return p::isAlive;
         } catch (IOException e) {
             System.err.println("The window couldn't start: " + e);
             return null;
         }
+    }
+
+    /** The window's command from this program's: the app's window launcher (its own JVM's options) when there is one, with --window. */
+    static java.util.List<String> windowCommand(java.util.List<String> self) {
+        return app.unichat.support.SelfCommand.otherProgram(self, CoreWindow.LAUNCHER, CoreWindow.ARGUMENT);
     }
 
     /**

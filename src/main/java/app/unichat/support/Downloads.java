@@ -5,7 +5,6 @@ import edu.umd.cs.findbugs.annotations.SuppressFBWarnings;
 import java.io.IOException;
 import java.io.InputStream;
 import java.net.URI;
-import java.net.http.HttpClient;
 import java.net.http.HttpRequest;
 import java.net.http.HttpResponse;
 import java.nio.file.Path;
@@ -19,9 +18,6 @@ import java.util.function.DoubleConsumer;
 
 /** Downloads of pinned files: {@code target} only appears, whole, if the checksum matches. */
 public final class Downloads {
-    /** One for every download: each client keeps its own threads and connections. */
-    private static final HttpClient HTTP = HttpClient.newBuilder().followRedirects(HttpClient.Redirect.NORMAL)
-            .connectTimeout(Duration.ofSeconds(20)).build();
 
     private Downloads() {}
 
@@ -58,7 +54,7 @@ public final class Downloads {
     static void fetch(String url, long size, String sha256, Path target, String what, DoubleConsumer progress,
                       Consumer<Path> beforeMove, Duration stall) throws IOException, InterruptedException {
         // The request's timeout bounds the wait for the headers; the guard below, each wait for the body.
-        HttpResponse<InputStream> res = HTTP.send(HttpRequest.newBuilder(URI.create(url)).timeout(STALL).build(),
+        HttpResponse<InputStream> res = HttpClients.Kind.WEB.client().send(HttpRequest.newBuilder(URI.create(url)).timeout(STALL).build(),
                 HttpResponse.BodyHandlers.ofInputStream());
         if (res.statusCode() != 200) {
             res.body().close(); // left open, the connection stayed busy with a body nobody reads

@@ -3,13 +3,13 @@ package app.unichat.gif;
 import app.unichat.settings.Settings;
 import app.unichat.support.BoundedBody;
 import app.unichat.support.Folders;
+import app.unichat.support.HttpClients;
 import app.unichat.support.I18n;
 import edu.umd.cs.findbugs.annotations.SuppressFBWarnings;
 
 import java.io.IOException;
 import java.io.InputStream;
 import java.net.URI;
-import java.net.http.HttpClient;
 import java.net.http.HttpRequest;
 import java.net.http.HttpResponse;
 import java.nio.file.Files;
@@ -26,8 +26,6 @@ import java.util.stream.Stream;
  */
 public final class GifFiles {
     public static final Duration TIMEOUT = Duration.ofSeconds(30);
-    private static final HttpClient HTTP = HttpClient.newBuilder().connectTimeout(Duration.ofSeconds(5))
-            .followRedirects(HttpClient.Redirect.NORMAL).build();
 
     private GifFiles() {}
 
@@ -46,7 +44,7 @@ public final class GifFiles {
 
     @SuppressFBWarnings(value = "PATH_TRAVERSAL_IN", justification = "a temp file in our own folder with a fixed prefix and a suffix of ours (.gif or .mp4, GifGrid); Files.createTempFile also refuses a suffix with a separator")
     static Path fetch(URI url, String ext, Duration timeout, long maxBytes) throws IOException, InterruptedException {
-        HttpResponse<InputStream> r = HTTP.send(HttpRequest.newBuilder(url).timeout(timeout).build(),
+        HttpResponse<InputStream> r = HttpClients.Kind.WEB.client().send(HttpRequest.newBuilder(url).timeout(timeout).build(),
                 HttpResponse.BodyHandlers.ofInputStream());
         try (InputStream in = new BoundedBody(r.body(), maxBytes, timeout)) {
             if (r.statusCode() != 200) throw new IOException("HTTP " + r.statusCode());

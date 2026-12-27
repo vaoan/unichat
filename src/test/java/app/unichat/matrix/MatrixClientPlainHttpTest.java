@@ -36,7 +36,7 @@ class MatrixClientPlainHttpTest {
             x.close();
         });
         server.start();
-        try (var http = MatrixClient.newHttpClient()) {
+        try (var http = app.unichat.support.HttpClients.Kind.MATRIX.fresh()) {
             MatrixClient client = new MatrixClient(http, "http://127.0.0.1:" + server.getAddress().getPort(), "token");
             client.post(MatrixClient.CLIENT + "/login", MatrixClient.JSON.createObjectNode());
             client.sendEvent("!room:localhost", "m.room.message", "txn", MatrixClient.JSON.createObjectNode());

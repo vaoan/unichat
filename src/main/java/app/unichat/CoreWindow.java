@@ -16,6 +16,8 @@ import java.util.Arrays;
  */
 final class CoreWindow {
     static final String ARGUMENT = "--window";
+    /** The app's launcher of the window (the app's own), beside the core's ({@link CoreMain#LAUNCHER}). */
+    static final String LAUNCHER = "Unichat";
     /** The core's data folder, where its link is; set only for a window alone. */
     static final String CORE_DIR = "unichat.coreDir";
     /** The window's own folder inside the core's: its settings, its log, and its lock while its program runs. */

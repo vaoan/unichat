@@ -1,5 +1,6 @@
 package app.unichat.matrix;
 
+import app.unichat.support.HttpClients;
 import app.unichat.support.Requests;
 import app.unichat.support.I18n;
 import app.unichat.support.PathParts;
@@ -31,22 +32,13 @@ final class MatrixClient {
     private final @Nullable String accessToken;
 
     MatrixClient(String baseUrl, String accessToken) {
-        this(newHttpClient(), baseUrl, accessToken);
+        this(HttpClients.Kind.MATRIX.client(), baseUrl, accessToken);
     }
 
     MatrixClient(HttpClient http, String baseUrl, @Nullable String accessToken) {
         this.http = http;
         this.baseUrl = stripSlash(baseUrl);
         this.accessToken = accessToken;
-    }
-
-    static HttpClient newHttpClient() {
-        // No connectTimeout: the JDK's pooled connection keeps its connect timer, and the timer the exchange that opened it,
-        // with its whole response (the first full /sync's 78 MB, for as long as the connection lived). Each request has its
-        // own timeout, started before it connects, which covers connecting.
-        return HttpClient.newBuilder()
-                .followRedirects(HttpClient.Redirect.NORMAL)
-                .build();
     }
 
     String baseUrl() { return baseUrl; }
@@ -198,10 +190,10 @@ final class MatrixClient {
             return c.send(req, handler);
         } catch (IOException e) {
             // A client whose selector died ("selector manager closed") fails every request from then on: replace it
-            // so the next attempt (the sync loop retries) gets a working one.
+            // so the next attempt (the sync loop retries) gets a working one (the shared one, built again once it ended).
             if (c.isTerminated()) {
                 synchronized (this) {
-                    if (http == c) http = newHttpClient();
+                    if (http == c) http = HttpClients.Kind.MATRIX.client();
                 }
             }
             throw e;

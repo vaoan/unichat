@@ -21,7 +21,11 @@ class BridgeEnvTest {
     }
 
     @Test
-    void theHomeserverGetsNone() {
-        assertTrue(BridgeEnv.forService("tuwunel").isEmpty());
+    void theHomeserverGetsNoneOfGosButItsAllocatorGivesBackSooner() {
+        // tuwunel's jemalloc (prefixed: its variable is _RJEM_MALLOC_CONF) kept an arena per CPU and freed pages for 16 s
+        // and 144 s: 74 MB of a test server's 186, 38 MB with two arenas and pages given back within a second. Never
+        // background_thread: jemalloc aborts tuwunel's start with it on macOS ("supports pthread only").
+        assertEquals(java.util.Map.of("_RJEM_MALLOC_CONF", "narenas:2,percpu_arena:disabled,dirty_decay_ms:1000,muzzy_decay_ms:0"),
+                BridgeEnv.forService("tuwunel"));
     }
 }

@@ -1,5 +1,7 @@
 package app.unichat.wire;
 
+import app.unichat.support.HttpClients;
+
 import com.fasterxml.jackson.databind.JavaType;
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
@@ -39,7 +41,8 @@ public final class WireClient implements AutoCloseable {
     private static final java.security.SecureRandom RANDOM = new java.security.SecureRandom();
     /** How long a call waits for its answer: a core that hangs doesn't hang the window (a future's job waits on). */
     static final java.time.Duration PATIENCE = java.time.Duration.ofMinutes(1);
-    private final HttpClient http = HttpClient.newBuilder().version(HttpClient.Version.HTTP_1_1).build();
+    /** Its own, not the shared one: {@link #close()} ends it, and with it every call still waiting. */
+    private final HttpClient http = HttpClients.Kind.LOCAL.fresh();
     private final URI base;
     private final String token;
     private final IdentityHashMap<Object, String> callbackIds = new IdentityHashMap<>(); // NOPMD: LooseCoupling, Error Prone wants the identity map typed as one

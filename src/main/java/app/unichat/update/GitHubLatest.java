@@ -2,11 +2,11 @@ package app.unichat.update;
 
 import app.unichat.support.AppVersion;
 import app.unichat.support.BoundedBody;
+import app.unichat.support.HttpClients;
 
 import java.io.IOException;
 import java.io.InputStream;
 import java.net.URI;
-import java.net.http.HttpClient;
 import java.net.http.HttpRequest;
 import java.net.http.HttpResponse;
 import java.nio.charset.StandardCharsets;
@@ -21,9 +21,6 @@ final class GitHubLatest {
     static final long MAX_BYTES = 1L << 20;
     private static final Duration HEADERS = Duration.ofSeconds(15);
     private static final Duration BODY = Duration.ofSeconds(20);
-    /** One for every check: each client keeps its own threads and connections. */
-    private static final HttpClient HTTP = HttpClient.newBuilder().connectTimeout(Duration.ofSeconds(10))
-            .followRedirects(HttpClient.Redirect.NORMAL).build();
 
     private GitHubLatest() {}
 
@@ -39,7 +36,7 @@ final class GitHubLatest {
                 .header("X-GitHub-Api-Version", "2022-11-28")
                 .header("User-Agent", "Unichat/" + AppVersion.current())
                 .GET().build();
-        HttpResponse<InputStream> res = HTTP.send(req, HttpResponse.BodyHandlers.ofInputStream());
+        HttpResponse<InputStream> res = HttpClients.Kind.WEB.client().send(req, HttpResponse.BodyHandlers.ofInputStream());
         try (InputStream in = new BoundedBody(res.body(), MAX_BYTES, BODY)) {
             if (res.statusCode() != 200) throw new IOException("HTTP " + res.statusCode());
             return new String(in.readAllBytes(), StandardCharsets.UTF_8);

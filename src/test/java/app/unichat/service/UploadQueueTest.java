@@ -29,7 +29,15 @@ class UploadQueueTest {
         final List<CompletableFuture<Void>> futures = new ArrayList<>();
         final List<DoubleConsumer> progress = new ArrayList<>();
 
+        /** Kept: the queue holds its service only weakly, so a proxy no one else held could go at any collection. */
+        private @org.jspecify.annotations.Nullable ChatMessaging messaging;
+
         ChatMessaging messaging() {
+            if (messaging == null) messaging = proxy();
+            return messaging;
+        }
+
+        private ChatMessaging proxy() {
             return (ChatMessaging) java.lang.reflect.Proxy.newProxyInstance(ChatMessaging.class.getClassLoader(), // NOPMD: UseProperClassLoader, the proxy is made where its interface was loaded
                     new Class<?>[]{ChatMessaging.class}, (proxy, method, args) -> {
                         if (method.getDeclaringClass() == Object.class) {
@@ -231,6 +239,14 @@ class UploadQueueTest {
         assertNotSame(q, next);
         assertFalse(next.stopped(), "a session started is the one that makes a queue anew");
         UploadQueue.forget(svc);
+    }
+
+    @Test
+    void theFakeServiceOutlivesACollection() {
+        FakeSender fake = new FakeSender();
+        java.lang.ref.WeakReference<ChatMessaging> held = new java.lang.ref.WeakReference<>(fake.messaging());
+        assertFalse(app.unichat.Collected.collected(held), "the queue holds its service weakly: the fake keeps the one it hands out");
+        assertSame(fake.messaging(), held.get(), "the same one, every time it's asked"); // and fake stays reachable to here
     }
 
     @Test
