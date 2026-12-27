@@ -205,6 +205,30 @@ class WireGuardTest {
         Hearing hearing();
     }
 
+    /** A role that keeps its listeners in a list, as Forwarding, PinnedMessages, UploadQueue and the keys do. */
+    interface Ears {
+        void addEar(Hearing h);
+
+        void removeEar(Hearing h);
+    }
+
+    /** A role with two lists. */
+    interface TwoEars {
+        void addEar(Hearing h);
+
+        void removeEar(Hearing h);
+
+        void addOther(Hearing h);
+
+        void removeOther(Hearing h);
+    }
+
+    /** A role that hands out another. */
+    @FunctionalInterface
+    interface Parent {
+        Ears ears();
+    }
+
     /** A role whose answer never comes. */
     @FunctionalInterface
     interface Slow {
@@ -409,5 +433,190 @@ class WireGuardTest {
     @SuppressFBWarnings(value = "UNENCRYPTED_SOCKET", justification = "plain HTTP to the test's own server, as a browser on this computer speaks to it")
     private static Socket plain(InetAddress at, int port) throws IOException {
         return new Socket(at, port);
+    }
+
+    /**
+     * A page that sends the same callback again gets the same one back: added again, a role keeping a list would keep
+     * it again, and again, without limit. A listener the window already gave is never given twice, for every role.
+     */
+    @Test
+    void aListenerGivenAgainIsGivenOnceWhateverTheRole() throws IOException {
+        java.util.List<Hearing> ears = new java.util.concurrent.CopyOnWriteArrayList<>();
+        Ears role = new Ears() {
+            @Override public void addEar(Hearing h) { ears.add(h); }
+            @Override public void removeEar(Hearing h) { ears.remove(h); }
+        };
+        try (WireServer s = WireServer.start(Map.of("ears", new WireServer.Role(Ears.class, role)), 0, WireServer.Limits.DEFAULT)) {
+            for (int i = 0; i < 100; i++) {
+                assertTrue(post(s, "{\"role\":\"ears\",\"method\":\"addEar\",\"args\":[{\"callback\":\"c1\"}]}").contains("\"ok\":true"));
+            }
+            assertEquals(1, ears.size(), "the same one, once");
+            assertTrue(post(s, "{\"role\":\"ears\",\"method\":\"removeEar\",\"args\":[{\"callback\":\"c1\"}]}").contains("\"ok\":true"));
+            assertEquals(0, ears.size(), "taken away once, it's gone");
+            assertTrue(post(s, "{\"role\":\"ears\",\"method\":\"addEar\",\"args\":[{\"callback\":\"c1\"}]}").contains("\"ok\":true"));
+            assertEquals(1, ears.size(), "and given again after, it's heard again");
+        }
+    }
+
+    /** An Ears role keeping what it hears in {@code ears}. */
+    private static Ears ears(java.util.List<Hearing> ears) {
+        return new Ears() {
+            @Override public void addEar(Hearing h) { ears.add(h); }
+            @Override public void removeEar(Hearing h) { ears.remove(h); }
+        };
+    }
+
+    private static String ear(String role, String method) {
+        return "{\"role\":\"" + role + "\",\"method\":\"" + method + "\",\"args\":[{\"callback\":\"c1\"}]}";
+    }
+
+    /**
+     * Another role's "remove…" of the same id took the window's registration away, so the next "add…" was given a new
+     * callback and the first role kept both: only a registration's own "remove…" takes it back.
+     */
+    @Test
+    void anotherRolesRemoveDoesntLetTheSameIdBeAddedAgain() throws IOException {
+        java.util.List<Hearing> mine = new java.util.concurrent.CopyOnWriteArrayList<>();
+        java.util.List<Hearing> theirs = new java.util.concurrent.CopyOnWriteArrayList<>();
+        try (WireServer s = WireServer.start(Map.of("ears", new WireServer.Role(Ears.class, ears(mine)),
+                "other", new WireServer.Role(Ears.class, ears(theirs))), 0, WireServer.Limits.DEFAULT)) {
+            assertTrue(post(s, ear("ears", "addEar")).contains("\"ok\":true"));
+            assertTrue(post(s, ear("other", "removeEar")).contains("\"ok\":true"));
+            assertTrue(post(s, ear("ears", "addEar")).contains("\"ok\":true"));
+            assertEquals(1, mine.size(), "still the one: " + mine);
+            assertTrue(post(s, ear("other", "addEar")).contains("\"ok\":true"));
+            assertEquals(1, theirs.size(), "the other role is given its own");
+            s.withdraw("other");
+            assertTrue(post(s, ear("ears", "addEar")).contains("\"ok\":true"));
+            assertEquals(1, mine.size(), "withdrawing the other took nothing of this one's");
+            assertEquals(1, s.callbacksOf("ears"));
+        }
+    }
+
+    /** An Ears role whose "add…" waits at {@code open} once it has {@code begun}: a call still on its way. */
+    private static Ears held(java.util.List<Hearing> ears, java.util.concurrent.CountDownLatch begun, java.util.concurrent.CountDownLatch open) {
+        return new Ears() {
+            @Override public void addEar(Hearing h) {
+                begun.countDown();
+                try {
+                    open.await();
+                } catch (InterruptedException e) {
+                    Thread.currentThread().interrupt();
+                    throw new IllegalStateException(e);
+                }
+                ears.add(h);
+            }
+            @Override public void removeEar(Hearing h) { ears.remove(h); }
+        };
+    }
+
+    /** Two adds of the same id at once both passed the check before either was kept: claiming it is one step. */
+    @Test
+    void theSameListenerAddedAtOnceIsGivenOnce() throws Exception {
+        java.util.List<Hearing> mine = new java.util.concurrent.CopyOnWriteArrayList<>();
+        var begun = new java.util.concurrent.CountDownLatch(1);
+        var open = new java.util.concurrent.CountDownLatch(1);
+        try (WireServer s = WireServer.start(Map.of("ears", new WireServer.Role(Ears.class, held(mine, begun, open))), 0, WireServer.Limits.DEFAULT)) {
+            var first = java.util.concurrent.CompletableFuture.supplyAsync(() -> postQuietly(s, ear("ears", "addEar")));
+            begun.await(); // the first is at the role, not kept yet
+            assertTrue(post(s, ear("ears", "addEar")).contains("\"ok\":true"), "the second answers: given already");
+            open.countDown();
+            assertTrue(first.get().contains("\"ok\":true"));
+            assertEquals(1, mine.size(), "given once: " + mine.size());
+        }
+    }
+
+    /**
+     * A remove while its add was still on its way found nothing at the role, then took the add's claim and callback
+     * away: the role kept a callback nothing counted nor undid. The add, back, finds it taken back and undoes it.
+     */
+    @Test
+    void aRemoveWhileItsAddIsOnItsWayLeavesNothingHeld() throws Exception {
+        java.util.List<Hearing> mine = new java.util.concurrent.CopyOnWriteArrayList<>();
+        var begun = new java.util.concurrent.CountDownLatch(1);
+        var open = new java.util.concurrent.CountDownLatch(1);
+        try (WireServer s = WireServer.start(Map.of("ears", new WireServer.Role(Ears.class, held(mine, begun, open))), 0, WireServer.Limits.DEFAULT)) {
+            var adding = java.util.concurrent.CompletableFuture.supplyAsync(() -> postQuietly(s, ear("ears", "addEar")));
+            begun.await();
+            assertTrue(post(s, ear("ears", "removeEar")).contains("\"ok\":true"));
+            open.countDown();
+            assertTrue(adding.get().contains("\"ok\":true"));
+            assertEquals(java.util.List.of(), mine, "the role holds nothing");
+            assertEquals(0, s.callbacksHeld(), "nor the wire");
+        }
+    }
+
+    /** A remove of an id never added makes a callback for it: let go at once, it isn't kept. */
+    @Test
+    void aRemoveOfWhatWasNeverAddedKeepsNothing() throws IOException {
+        java.util.List<Hearing> mine = new java.util.concurrent.CopyOnWriteArrayList<>();
+        try (WireServer s = WireServer.start(Map.of("ears", new WireServer.Role(Ears.class, ears(mine))), 0, WireServer.Limits.DEFAULT)) {
+            for (int i = 0; i < 5; i++) assertTrue(post(s, ear("ears", "removeEar").replace("c1", "c" + i)).contains("\"ok\":true"));
+            assertEquals(0, s.callbacksHeld());
+        }
+    }
+
+    /** One callback given to many "add…"s of one role counted once against the limit: the limit counts registrations. */
+    @Test
+    void theLimitCountsRegistrationsNotJustCallbacks() throws IOException {
+        java.util.List<Hearing> heard = new java.util.concurrent.CopyOnWriteArrayList<>();
+        TwoEars role = new TwoEars() {
+            @Override public void addEar(Hearing h) { heard.add(h); }
+            @Override public void removeEar(Hearing h) { heard.remove(h); }
+            @Override public void addOther(Hearing h) { heard.add(h); }
+            @Override public void removeOther(Hearing h) { heard.remove(h); }
+        };
+        WireServer.Limits two = new WireServer.Limits(1 << 20, 2, java.time.Duration.ofMinutes(1), 10, java.time.Duration.ofMinutes(1));
+        try (WireServer s = WireServer.start(Map.of("ears", new WireServer.Role(TwoEars.class, role)), 0, two)) {
+            assertTrue(post(s, ear("ears", "addEar")).contains("\"ok\":true"));
+            assertTrue(post(s, ear("ears", "addOther")).contains("\"ok\":true"), "one callback, two registrations");
+            assertTrue(post(s, ear("ears", "addEar").replace("c1", "c2")).contains("Too many callbacks"));
+            assertEquals(2, heard.size());
+        }
+    }
+
+    /** A role handed out takes its callbacks as its served role's: withdrawn, that one takes them along. */
+    @Test
+    void aServedRoleWithdrawnTakesItsHandedOutRolesCallbacks() throws IOException {
+        java.util.List<Hearing> mine = new java.util.concurrent.CopyOnWriteArrayList<>();
+        Ears handed = ears(mine);
+        Parent parent = () -> handed;
+        try (WireServer s = WireServer.start(Map.of("parent", new WireServer.Role(Parent.class, parent)), 0, WireServer.Limits.DEFAULT)) {
+            String answer = post(s, "{\"role\":\"parent\",\"method\":\"ears\",\"args\":[]}");
+            java.util.regex.Matcher ref = java.util.regex.Pattern.compile("\"ref\":\"([^\"]+)\"").matcher(answer);
+            assertTrue(ref.find(), answer);
+            assertTrue(post(s, ear(ref.group(1), "addEar")).contains("\"ok\":true"));
+            assertEquals(1, s.callbacksOf("parent"));
+            s.withdraw("parent");
+            assertEquals(0, s.callbacksHeld(), "they went with it");
+        }
+    }
+
+    private static String postQuietly(WireServer s, String body) {
+        try {
+            return post(s, body);
+        } catch (IOException e) {
+            throw new java.io.UncheckedIOException(e);
+        }
+    }
+
+    /** An "add…" the role refused isn't held: given again, it's given. */
+    @Test
+    void anAddTheRoleRefusedIsntHeld() throws IOException {
+        java.util.List<Hearing> mine = new java.util.concurrent.CopyOnWriteArrayList<>();
+        java.util.concurrent.atomic.AtomicBoolean refuse = new java.util.concurrent.atomic.AtomicBoolean(true);
+        Ears role = new Ears() {
+            @Override public void addEar(Hearing h) {
+                if (refuse.get()) throw new IllegalStateException("not now");
+                mine.add(h);
+            }
+            @Override public void removeEar(Hearing h) { mine.remove(h); }
+        };
+        try (WireServer s = WireServer.start(Map.of("ears", new WireServer.Role(Ears.class, role)), 0, WireServer.Limits.DEFAULT)) {
+            assertFalse(post(s, ear("ears", "addEar")).contains("\"ok\":true"));
+            refuse.set(false);
+            assertTrue(post(s, ear("ears", "addEar")).contains("\"ok\":true"));
+            assertEquals(1, mine.size());
+        }
     }
 }

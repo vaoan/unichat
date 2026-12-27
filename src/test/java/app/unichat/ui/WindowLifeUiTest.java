@@ -253,11 +253,10 @@ class WindowLifeUiTest {
         life();
         FxWait.settled();
         assertTrue(WindowStates.shared().tellNotice(WINDOW, new app.unichat.api.Notice(app.unichat.api.Notice.Kind.MESSAGE, aChat().id(),
-                "Laura", "hola")), "the window listens");
+                "Laura", "hola", "the core's line")), "the window listens");
         FxWait.until("the notice is in the window", () -> {
             javafx.scene.Node toast = stage.getScene().getRoot().lookup(".toast");
-            return toast instanceof javafx.scene.control.Label l && toast.isVisible() && l.getText().contains("Laura")
-                    && l.getText().contains("hola");
+            return toast instanceof javafx.scene.control.Label l && toast.isVisible() && l.getText().equals("the core's line");
         });
     }
 }

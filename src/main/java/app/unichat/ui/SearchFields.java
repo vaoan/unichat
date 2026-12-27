@@ -11,8 +11,8 @@ import org.jspecify.annotations.Nullable;
 
 /**
  * The ✕ of every search box: shown while there's text, it clears it and leaves the focus in the box. From the keyboard,
- * Esc does the same ({@link #clearOnEscape}, called by {@link WindowShortcuts} before Esc closes anything), so the
- * button stays out of the Tab order.
+ * Esc does the same (the core's {@code CLEAR_SEARCH} in a search with text, done by {@link WindowShortcuts} through
+ * {@link #clear}), so the button stays out of the Tab order.
  */
 public final class SearchFields {
     private static final String CLEARABLE = "clearable";
@@ -41,10 +41,13 @@ public final class SearchFields {
         field.getStyleClass().add(CLEARABLE);
     }
 
-    /** Esc in a search box with text: empties it and says so (true). Esc in an empty one goes on as usual. */
-    static boolean clearOnEscape(@Nullable Node focused) {
-        if (!(focused instanceof TextField f) || !f.getStyleClass().contains(CLEARABLE) || f.getText().isEmpty()) return false;
-        f.clear();
-        return true;
+    /** Whether {@code focused} is a search box (one with its ✕). */
+    static boolean isSearch(@Nullable Node focused) {
+        return focused instanceof TextField f && f.getStyleClass().contains(CLEARABLE);
+    }
+
+    /** Empties {@code focused} when it's a search box; the focus stays there. */
+    static void clear(@Nullable Node focused) {
+        if (isSearch(focused) && focused instanceof TextField f) f.clear();
     }
 }

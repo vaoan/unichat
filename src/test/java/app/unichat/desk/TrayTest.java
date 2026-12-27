@@ -121,7 +121,7 @@ class TrayTest {
         List<String> opened = new CopyOnWriteArrayList<>();
         Tray n = new Tray(() -> { }, opened::add, () -> { });
         try {
-            n.show(new Notice(Notice.Kind.MESSAGE, "!a", "Laura", "hola"));
+            n.show(new Notice(Notice.Kind.MESSAGE, "!a", "Laura", "hola", "Laura: hola"));
             n.show(NoticeTexts.cleared("!b"));
             assertEquals("!a", n.lastChatId(), "a chat read doesn't move where the click goes");
             n.openLast();
@@ -265,7 +265,7 @@ class TrayTest {
         Tray n = Tray.withTheWindowHere(brought::add, () -> { });
         assertEquals("front\t1", firstLine(n, () -> { }, () -> {
             n.openLast(); // the icon's click before any notice
-            n.show(new Notice(Notice.Kind.MESSAGE, "!a", "Laura", "hola"));
+            n.show(new Notice(Notice.Kind.MESSAGE, "!a", "Laura", "hola", "Laura: hola"));
             n.openLast(); // and after one
         }));
         assertEquals(List.of("", "!a"), brought, "the window here comes, at the notice's chat once there is one");

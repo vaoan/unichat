@@ -238,6 +238,37 @@ and its results kept 10 min, then `gifs`, whose `providers` says whether the tab
 provider is one `gifs` found or the library keeps; the library keeps only stickers on the server, GIFs there or at a
 provider, one emoji as a reaction and 200 favourites of a kind. `picks_onChanged` says when to ask again.
 
+Every keyboard shortcut is the core's (`keys` role, the same for every window): a window names the key pressed and
+says where its keyboard is, looks up the action in the core's bindings (`NONE` for nothing), and does it, handing the
+core's own to `commands_run`. A window asks `keys_bindings()` once and keeps them: no key pressed costs a call. It
+gives `keys_addChangeListener` a callback (`keys_removeChangeListener` takes it away) and asks again when told they
+changed (Enter's setting, settings from another computer). The bindings are a list tried in order, the first that
+fits winning: each has its `keys` (the first is the one shown; `*` is any key pressed without Shortcut, Ctrl or Meta),
+its `action`, the `zones` it works in, the flags it `needs` and those it `refuses`; it fits a key when the key is one
+of its keys, the state's zone one of its zones, every flag it needs set and none it refuses. The modifiers are exact:
+`Shortcut+Shift+K` is not `Shortcut+K` (so AltGr+E on Windows, which is Ctrl+Alt+E, archives nothing).
+`keys_action(key, state)` answers the same for one key, for a window that keeps nothing. A key's name is `[Shortcut+][Ctrl+][Meta+][Alt+][Shift+]<key>`:
+`Shortcut` is ⌘ on a Mac and Ctrl elsewhere (`Ctrl` and `Meta` then name the other ones, a Mac's Ctrl and the Windows
+key); `<key>` is a letter `A`–`Z`, a digit (the numpad's too), one of `Esc Enter Space Tab Up Down Left Right Home End
+PageUp PageDown Backspace Delete Menu F1`…`F12`, `+`, `-`, `=`, `,`, the backquote, `<`, or else the one character the key typed (`º`, `!`), or
+else the key's own name. The `state` is the zone with the focus (`RAIL`, `LIST`, `TIMELINE`, `COMPOSER`, `PANEL`,
+`SEARCH`: a search box, `TEXT`: any other box, `OTHER`) and what is true there (`CHAT_OPEN`, `OVERLAY_OPEN`: a sheet or
+the command bar over the window, `HAS_TEXT`: the focused box has text, `REPLYING`: the message box replies or edits, `TYPES`: the key types a character).
+A key that types a character with no box to take it, with a chat open, answers `TYPE_INTO_COMPOSER`: the message box takes the
+focus and the character. `keys_keysOf(action)` writes an action's key as this computer does (`⌘K`, `Ctrl+K`; "" for
+none), for hints and menus; `keys_zoomKeys` and `keys_sendsWithoutEnter` write the zoom keys and what sends
+while Enter starts a line, for the settings pages' help; `keys_table` is every shortcut as a person reads it (Ajustes →
+Atajos draws it). A window with no keyboard only shows the table.
+
+The command bar is the core's (`commands` role, per window): `commands_find(query)` offers the chats that match first
+(6 with nothing typed, at most 30, archived ones and bridge bots too, never a server; each with the chat, all a row
+needs to draw it, and its network, or "Archived · X") and then the commands whose label holds the query (each with its action and its keys),
+"Load older chats" among them for the place's network while it can run. A chat chosen opens (`chatList_openChat`); a
+command, like a key's action, goes to `commands_run(action)` when it is the core's (`KeyAction.core`: a list, new chat,
+archiving or reading the chat open, the text size with its toast, the older chats' sheet), which does it and answers
+true; for any other it answers false, and the window does it (Settings, accounts, adding one, logging out, the folders,
+moving the focus).
+
 ## Signing in
 
 `welcome` and `texts` are served always. Signed in, the core serves the session's roles (`chat`, `session`, …) and

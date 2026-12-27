@@ -59,4 +59,11 @@ class NoticeTextsTest {
         assertEquals(Notice.Kind.REMINDER, n.kind());
         assertEquals("Ana", n.body());
     }
+
+    @Test
+    void aNoticeCarriesTheLineAWindowDrawsItIn() { // every window draws the core's line: none writes "title: body"
+        Notice n = NoticeTexts.reminder(chat("Ana", Network.TELEGRAM));
+        assertEquals(n.title() + ": Ana", n.line());
+        assertEquals("", NoticeTexts.cleared("!a").line(), "a chat read draws nothing");
+    }
 }

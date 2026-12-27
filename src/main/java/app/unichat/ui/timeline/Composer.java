@@ -327,6 +327,11 @@ public final class Composer extends VBox {
     /** Answers {@code m} with a draft ({@link ComposerAi#replyWithAi}). */
     void replyWithAi(Message m) { ai.replyWithAi(m); }
 
+    /** Whether it replies to or edits a message (Esc leaves that): what the window tells the core's keys. */
+    public boolean inMode() {
+        return shown.mode() != app.unichat.api.MessageBox.Mode.NONE;
+    }
+
     public void reply(Message m) {
         String open = chatId;
         if (open == null) return;

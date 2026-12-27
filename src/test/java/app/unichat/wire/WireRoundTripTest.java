@@ -439,6 +439,98 @@ class WireRoundTripTest {
         assertEquals(shop.greet("Ana"), later.greet("Ana"));
     }
 
+    /**
+     * The window kept one id per listener whatever the role, and let it go on any role's remove: a listener given to
+     * two roles and taken from one stopped hearing the other, which then kept it for good.
+     */
+    @Test
+    void aListenerGivenToTwoRolesAndTakenFromOneStillHearsTheOther() throws InterruptedException {
+        RealShop other = new RealShop();
+        server.serve("other", new WireServer.Role(Shop.class, other));
+        Shop second = client.role("other", Shop.class);
+        java.util.concurrent.BlockingQueue<String> heard = new LinkedBlockingQueue<>();
+        Consumer<String> l = heard::add;
+        shop.addListener(l);
+        second.addListener(l);
+        second.removeListener(l);
+        assertEquals(0, other.listeners.size());
+        real.shout("uno");
+        assertEquals("uno", heard.take(), "the first role still reaches it");
+        shop.removeListener(l);
+        assertEquals(0, real.listeners.size(), "and its own remove takes it away");
+        assertEquals(0, client.callbacksHeld(), "the window's side");
+        assertEquals(0, server.callbacksHeld(), "the core's side");
+    }
+
+    /** A callback given to an "on…" and to an "add…" of one role: another in the "on…" leaves the add's in place. */
+    @Test
+    void anOnReplacedLeavesTheSameCallbacksAddInPlace() throws IOException, InterruptedException {
+        java.net.http.HttpClient http = java.net.http.HttpClient.newHttpClient(); // NOPMD: CloseResource, shutdownNow in finally: close() waits for open streams
+        try (WireServer s = WireServer.start(Map.of("shop", new WireServer.Role(Shop.class, real)))) {
+            rpc(http, s, "tab", "{\"role\":\"shop\",\"method\":\"onTrouble\",\"args\":[{\"callback\":\"c1\"}]}");
+            rpc(http, s, "tab", "{\"role\":\"shop\",\"method\":\"addListener\",\"args\":[{\"callback\":\"c1\"}]}");
+            rpc(http, s, "tab", "{\"role\":\"shop\",\"method\":\"onTrouble\",\"args\":[{\"callback\":\"c2\"}]}");
+            assertEquals(1, real.listeners.size());
+            rpc(http, s, "tab", "{\"role\":\"shop\",\"method\":\"removeListener\",\"args\":[{\"callback\":\"c1\"}]}");
+            assertEquals(0, real.listeners.size(), "the same callback the add gave, so its remove takes it");
+            assertEquals(1, s.callbacksHeld(), "only the on…'s c2");
+        } finally {
+            http.shutdownNow();
+        }
+    }
+
+    /** Two roles of one kind each with the window's "on…": the second took the first's place, which outlived the window. */
+    @Test
+    void twoRolesOnsAreEachUndoneWhenTheWindowGoes() throws IOException, InterruptedException {
+        RealShop other = new RealShop();
+        java.net.http.HttpClient http = java.net.http.HttpClient.newHttpClient(); // NOPMD: CloseResource, shutdownNow in finally: close() waits for open streams
+        try (WireServer s = WireServer.start(Map.of("shop", new WireServer.Role(Shop.class, real), "other", new WireServer.Role(Shop.class, other)))) {
+            var _ = events(http, s, "tab");
+            rpc(http, s, "tab", "{\"role\":\"shop\",\"method\":\"onTrouble\",\"args\":[{\"callback\":\"c1\"}]}");
+            rpc(http, s, "tab", "{\"role\":\"other\",\"method\":\"onTrouble\",\"args\":[{\"callback\":\"c2\"}]}");
+            var _ = events(http, s, "tab"); // a reload: the page before it goes
+            assertNull(real.trouble, "the first role's let go");
+            assertNull(other.trouble, "and the second's");
+        } finally {
+            http.shutdownNow();
+        }
+    }
+
+    /** The window went while its add was on its way to the role: back, the add finds it gone and undoes itself. */
+    @Test
+    void aWindowGoneWhileItsAddIsOnItsWayLeavesNothing() throws Exception {
+        java.util.concurrent.CountDownLatch begun = new java.util.concurrent.CountDownLatch(1);
+        java.util.concurrent.CountDownLatch open = new java.util.concurrent.CountDownLatch(1);
+        Shop slow = (Shop) java.lang.reflect.Proxy.newProxyInstance(Shop.class.getClassLoader(), new Class<?>[] {Shop.class}, (p, m, a) -> { // NOPMD: UseProperClassLoader, where its interface is
+            if (m.getName().equals("addListener")) {
+                begun.countDown();
+                open.await();
+            }
+            return m.invoke(real, a);
+        });
+        java.net.http.HttpClient http = java.net.http.HttpClient.newHttpClient(); // NOPMD: CloseResource, shutdownNow in finally: close() waits for open streams
+        try (WireServer s = WireServer.start(Map.of("shop", new WireServer.Role(Shop.class, slow)))) {
+            var _ = events(http, s, "tab");
+            CompletableFuture<Void> adding = CompletableFuture.runAsync(() -> {
+                try {
+                    rpc(http, s, "tab", "{\"role\":\"shop\",\"method\":\"addListener\",\"args\":[{\"callback\":\"c1\"}]}");
+                } catch (IOException | InterruptedException e) {
+                    throw new java.util.concurrent.CompletionException(e);
+                }
+            });
+            begun.await();
+            var _ = events(http, s, "tab"); // a reload: what the page before it registered is let go
+            open.countDown();
+            adding.get();
+            assertEquals(0, real.listeners.size(), "the role holds nothing of the page that went");
+            assertEquals(0, s.callbacksHeld());
+            rpc(http, s, "tab", "{\"role\":\"shop\",\"method\":\"addListener\",\"args\":[{\"callback\":\"c1\"}]}");
+            assertEquals(1, real.listeners.size(), "and the new page's c1 is given");
+        } finally {
+            http.shutdownNow();
+        }
+    }
+
     @Test
     void aRoleWithdrawnIsGoneAndItsCallbacksToo() throws InterruptedException {
         RealShop other = new RealShop();

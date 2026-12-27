@@ -93,7 +93,7 @@ final class SnapshotRun {
     /** -Dunichat.overlay: the one sheet, window or dialog to show over the main view. */
     private void showOverlay(MainView view, String overlay) {
         if (overlay.equals("command")) view.showCommandBar();
-        else if (overlay.equals("newchat")) view.showNewChat();
+        else if (overlay.equals("newchat")) view.command(app.unichat.api.KeyAction.NEW_CHAT);
         else if (overlay.equals("add")) view.showAccounts();
         else if (overlay.startsWith("folder")) view.showFolderDialog(overlay.equals("folderDelete"));
         else if (overlay.equals("picker")) view.addAccount(null);

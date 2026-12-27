@@ -27,7 +27,6 @@ import app.unichat.ui.timeline.ThreadPane;
 import app.unichat.model.Chat;
 import app.unichat.model.Network;
 import app.unichat.service.ChatService;
-import app.unichat.support.I18n;
 import app.unichat.support.Os;
 import javafx.animation.FadeTransition;
 import javafx.animation.PauseTransition;
@@ -70,6 +69,8 @@ public final class MainView extends StackPane {
     private Runnable protectPhoto = () -> { };
     private Consumer<Chat> chatOptions = c -> { };
     private final Label toast = new Label();
+    /** The window's keys: where the keyboard is ({@code shortcuts.state()}, read by tests too) and what the core names. */
+    final WindowShortcuts shortcuts;
     /** What this window's core says around the list: the banner, the account alerts, a newer Unichat, the toasts. */
     private final BarsView barsView;
     /** New chat, drawn from the core's each time it puts the sheet over the window. */
@@ -79,8 +80,6 @@ public final class MainView extends StackPane {
     private final AudioPlayback audio;
     /** The batch going up, whichever chat is open. */
     private final app.unichat.ui.timeline.ForwardBar forwards;
-    /** "Load older chats" from ⌘K, as the core offers it. */
-    private final app.unichat.ui.chats.OlderChatsLauncher olderLauncher;
     /** The card of the sheet the core put in the overlay (new chat's, older chats'), while it's there. */
     private @Nullable Node placeCard;
     /**
@@ -176,7 +175,6 @@ public final class MainView extends StackPane {
         forwards = new app.unichat.ui.timeline.ForwardBar(roles.forwards(), this::openChatId);
         sheets(this.svc);
         offerChatOptions(this.svc);
-        olderLauncher = new app.unichat.ui.chats.OlderChatsLauncher(roles.older(), place);
         app.unichat.ui.chats.OlderChatsSheet olderSheet = new app.unichat.ui.chats.OlderChatsSheet(card -> {
             placeCard = card; // the core's sheet
             showOverlay(card);
@@ -218,7 +216,7 @@ public final class MainView extends StackPane {
         thread.composer().layoutBoundsProperty().addListener((o, a, b) -> { if (toast.isVisible()) placeToast(); }); // above the box, whatever its height: at a fixed place it covered a box grown to several lines
 
         getChildren().addAll(main, overlay, toast);
-        WindowShortcuts shortcuts = new WindowShortcuts(this, this.svc, rail, listPane, thread, panel);
+        shortcuts = new WindowShortcuts(this, rail, listPane, thread, panel);
         addEventFilter(KeyEvent.KEY_PRESSED, shortcuts);
         addEventHandler(KeyEvent.KEY_PRESSED, shortcuts::typeIntoComposer); // a handler: after anything that used the key
         addEventFilter(KeyEvent.KEY_RELEASED, e -> thread.composer().aiKeyReleased(e.getCode()));
@@ -623,34 +621,33 @@ public final class MainView extends StackPane {
         Platform.runLater(newChat::focus);
     }
 
-    /** Nuevo chat (⌘N / Ctrl+N): the core puts its sheet over the window, for the network the list shows. */
-    public void showNewChat() {
-        place.ask(() -> roles.list().choose("newChat"));
-    }
-
+    /** ⌘K: the core's command bar ({@code Commands.find}); a chat chosen opens, a command runs ({@link #command}). */
     public void showCommandBar() {
-        List<CommandBar.Command> commands = new java.util.ArrayList<>(List.of(
-                new CommandBar.Command(I18n.t("main.cmd.inbox"), "", () -> setView(app.unichat.api.WindowState.View.INBOX)),
-                new CommandBar.Command(I18n.t("main.cmd.unread"), Shortcuts.key("2"), () -> setView(app.unichat.api.WindowState.View.UNREAD)),
-                new CommandBar.Command(I18n.t("main.cmd.favorites"), Shortcuts.key("3"), () -> setView(app.unichat.api.WindowState.View.FAVORITES)),
-                new CommandBar.Command(I18n.t("main.cmd.lowPriority"), Shortcuts.key("4"), () -> setView(app.unichat.api.WindowState.View.LOW_PRIORITY)),
-                new CommandBar.Command(I18n.t("main.cmd.archived"), "", () -> setView(app.unichat.api.WindowState.View.ARCHIVED)),
-                new CommandBar.Command(I18n.t("main.cmd.folders"), "", listPane::showFolders),
-                new CommandBar.Command(I18n.t("main.cmd.newChat"), Shortcuts.key("N"), this::showNewChat),
-                new CommandBar.Command(I18n.t("main.cmd.accounts"), "", this::showAccounts),
-                new CommandBar.Command(I18n.t("main.cmd.addAccount"), "", () -> addAccount(null)),
-                new CommandBar.Command(I18n.t("main.cmd.settings"), Shortcuts.key(","), this::showSettings),
-                new CommandBar.Command(I18n.t("main.cmd.logout"), "", onLogout)
-        ));
-        commands.addAll(olderLauncher.commands(() -> listPane.placeProperty().get().network()));
-        CommandBar bar = new CommandBar(svc, svc, commands, c -> listPane.openChatRow(c.id()), this::hideOverlay);
+        CommandBar bar = new CommandBar(svc, roles.commands()::find, o -> {
+            String chat = o.chatId();
+            if (chat != null) listPane.openChatRow(chat);
+            else command(o.action());
+        }, this::hideOverlay);
         showOverlay(bar);
         Platform.runLater(bar::focus);
     }
 
-    /** ⌘1–4 and the command bar: the core goes to list {@code v}, its search cleared. */
-    void setView(app.unichat.api.WindowState.View v) {
-        place.ask(() -> roles.list().choose(app.unichat.api.ChatList.GO_PREFIX + v.name()));
+    /** What a command or a key names: the core's ({@code KeyAction.core}) the core does ({@code Commands.run}), the rest this window. */
+    public void command(app.unichat.api.KeyAction a) {
+        if (a.core()) {
+            place.ask(() -> {
+                var _ = roles.commands().run(a); // true: the core's, as asked
+            });
+            return;
+        }
+        switch (a) {
+            case FOLDERS -> listPane.showFolders();
+            case ACCOUNTS -> showAccounts();
+            case ADD_ACCOUNT -> addAccount(null);
+            case SETTINGS -> showSettings();
+            case LOG_OUT -> onLogout.run();
+            default -> { } // nothing else is offered by the bar: the keys' own are WindowShortcuts'
+        }
     }
 
     /** Opens Settings → Accounts. */

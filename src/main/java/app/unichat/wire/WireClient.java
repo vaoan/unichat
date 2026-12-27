@@ -19,7 +19,6 @@ import java.net.URI;
 import java.net.http.HttpClient;
 import java.net.http.HttpRequest;
 import java.net.http.HttpResponse;
-import java.util.IdentityHashMap;
 import java.util.Map;
 import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.ConcurrentHashMap;
@@ -45,7 +44,8 @@ public final class WireClient implements AutoCloseable {
     private final HttpClient http = HttpClients.Kind.LOCAL.fresh();
     private final URI base;
     private final String token;
-    private final IdentityHashMap<Object, String> callbackIds = new IdentityHashMap<>(); // NOPMD: LooseCoupling, Error Prone wants the identity map typed as one
+    /** Each callback's id, per role it was given to (as the core holds them): let go by one role, the others keep theirs. */
+    private final Map<Given, String> callbackIds = new java.util.HashMap<>();
     private final Map<String, Callback> callbacks = new ConcurrentHashMap<>();
     /** The core's roles as this window holds them, by their name there: one given back goes as itself (a weak hold). */
     private final Map<Object, String> handedOut = java.util.Collections.synchronizedMap(new java.util.WeakHashMap<>());
@@ -141,7 +141,7 @@ public final class WireClient implements AutoCloseable {
         for (Class<?> p : m.getParameterTypes()) types.add(p.getName());
         ArrayNode values = call.putArray("args");
         Type[] params = m.getGenericParameterTypes();
-        for (int i = 0; i < args.length; i++) values.add(argument(args[i], params[i]));
+        for (int i = 0; i < args.length; i++) values.add(argument(role, args[i], params[i]));
         HttpRequest.Builder asked = HttpRequest.newBuilder(base.resolve("rpc")).header("Authorization", "Bearer " + token)
                 .header(WireServer.WINDOW, window).header(WireServer.CONTRACT, Contract.CURRENT.toString()).header(WireServer.FILES, "paths").header("Content-Type", "application/json").POST(HttpRequest.BodyPublishers.ofByteArray(JSON.writeValueAsBytes(call)));
         // A plain call waits for its answer so long; a future's job takes what it takes (the core's own patience).
@@ -156,24 +156,24 @@ public final class WireClient implements AutoCloseable {
                     throw new java.util.concurrent.CompletionException(t);
                 }
             }).whenComplete((v, e) -> { // a job's callbacks (its progress) live as long as the job
-                for (Object a : args) forget(a);
+                for (Object a : args) forget(role, a);
             });
         }
         HttpResponse<byte[]> r = http.send(request, HttpResponse.BodyHandlers.ofByteArray());
         Object value = answer(r.body(), returns, m);
-        if (WireMethods.lets(m.getName())) for (Object a : args) forget(a);
-        if (WireMethods.places(m)) replaced(role + "." + m.getName(), args[0]);
+        if (WireMethods.lets(m.getName())) for (Object a : args) forget(role, a);
+        if (WireMethods.places(m)) replaced(role, m.getName(), args[0]);
         return value;
     }
 
-    private JsonNode argument(@Nullable Object value, Type type) throws IOException {
+    private JsonNode argument(String role, @Nullable Object value, Type type) throws IOException {
         String ref = value == null ? null : handedOut.get(value);
         if (ref != null) return JSON.createObjectNode().put("ref", ref); // the core's own role, given back
         if (value != null && WireJson.staysThere(WireMethods.raw(type))) {
             WireMethods.callable(WireMethods.raw(type));
             String id;
             synchronized (callbackIds) {
-                id = callbackIds.computeIfAbsent(value, v -> "c" + ids.incrementAndGet());
+                id = callbackIds.computeIfAbsent(new Given(role, value), v -> "c" + ids.incrementAndGet());
             }
             callbacks.putIfAbsent(id, new Callback(value, WireMethods.raw(type), type));
             return JSON.createObjectNode().put("callback", id);
@@ -181,18 +181,26 @@ public final class WireClient implements AutoCloseable {
         return WireMethods.tree(JSON, value, type);
     }
 
-    /** The callback {@code key} holds now is {@code now}: the one before it, if another, is let go. */
-    private void replaced(String key, @Nullable Object now) {
+    /** A callback object as given to one role: the same object given to two is two, each with its id. */
+    private record Given(String role, Object value) {
+        @Override public boolean equals(@Nullable Object o) { return o instanceof Given g && g.role.equals(role) && g.value == value; }
+
+        @Override public int hashCode() { return role.hashCode() * 31 + System.identityHashCode(value); }
+    }
+
+    /** The callback {@code role}'s "on…" {@code method} holds now is {@code now}: the one before it, if another, is let go. */
+    private void replaced(String role, String method, @Nullable Object now) {
+        String key = role + "." + method;
         Object before = now == null ? placed.remove(key) : placed.put(key, now);
-        if (before != null && before != now) forget(before);
+        if (before != null && before != now) forget(role, before);
     }
 
     /** A callback the core let go ({@link WireMethods#lets}): the window's side lets it go too. */
-    private void forget(@Nullable Object value) {
+    private void forget(String role, @Nullable Object value) {
         if (value == null) return;
         String id;
         synchronized (callbackIds) {
-            id = callbackIds.remove(value);
+            id = callbackIds.remove(new Given(role, value));
         }
         if (id != null) callbacks.remove(id);
     }

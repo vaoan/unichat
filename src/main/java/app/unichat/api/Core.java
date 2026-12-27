@@ -23,6 +23,7 @@ public final class Core {
     private static volatile BrowserSignIn browserSignIn = BrowserSignIn.NONE;
     private static volatile CloudAccounts cloudAccounts = CloudAccounts.NONE;
     private static volatile PasskeyProbing passkeyProbe = PasskeyProbing.NONE;
+    private static volatile Keys keys = Keys.NONE;
     private static volatile Preferences preferences = new MemoryPreferences(java.nio.file.Path.of(System.getProperty("java.io.tmpdir"), "unichat"));
 
     private Core() {}
@@ -98,6 +99,11 @@ public final class Core {
     public static PasskeyProbing passkeyProbe() { return passkeyProbe; }
 
     public static void use(PasskeyProbing p) { passkeyProbe = p; }
+
+    /** Every window's keys: what each does where, how they're written, the table ({@link Keys}). */
+    public static Keys keys() { return keys; }
+
+    public static void use(Keys k) { keys = k; }
 
     /** The person's preferences (the core's settings). */
     public static Preferences preferences() { return preferences; }

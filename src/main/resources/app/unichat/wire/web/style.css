@@ -97,7 +97,9 @@ main.chat { display: flex; flex-direction: column; min-height: 0; }
 .row .badge.dot { width: .6rem; height: .6rem; min-width: 0; padding: 0; }
 .empty-state { padding: 1rem; display: flex; flex-direction: column; gap: .7rem; align-items: center; text-align: center; }
 .empty { margin: 0; white-space: pre-line; }
-.sheet-backdrop { position: fixed; inset: 0; background: color-mix(in srgb, black 40%, transparent); display: grid; place-items: center; }
+/* A sheet hangs from a fixed top: centred, it moved as its contents arrived, and its close button with it. */
+.sheet-backdrop { position: fixed; inset: 0; background: color-mix(in srgb, black 40%, transparent); display: grid;
+  place-items: start center; padding-top: 5vh; }
 .sheet { background: Canvas; color: CanvasText; border-radius: .8rem; min-width: 20rem; max-width: 90vw; max-height: 90vh; overflow: auto;
   padding: 1rem; position: relative; }
 .sheet .close { position: absolute; top: .5rem; right: .5rem; border: 0; background: none; cursor: pointer; font-size: 1.1rem; }

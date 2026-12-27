@@ -45,6 +45,8 @@ public final class CoreRoles {
     public static final String SETTINGS = "settings";
     /** How each window looks ({@link app.unichat.api.Appearance}). */
     public static final String LOOK = "look";
+    /** Each window's command bar, and what a key's action does in the core ({@link app.unichat.api.Commands}): its own. */
+    public static final String COMMANDS = "commands";
     /** Each window's message box ({@link app.unichat.api.MessageBox}): its own, by its id. */
     public static final String MESSAGE_BOX = "messageBox";
     /** Each window's AI around its box ({@link app.unichat.api.Writing}): its own, by its id. */
@@ -113,6 +115,7 @@ public final class CoreRoles {
         roles.put(SIGN_INS, perWindow(app.unichat.api.SignIns.class, svc, app.unichat.service.WindowViews::signIns));
         roles.put(SETTINGS, perWindow(app.unichat.api.SettingsPages.class, svc, app.unichat.service.WindowViews::settings));
         roles.put(LOOK, perWindow(app.unichat.api.Appearance.class, svc, app.unichat.service.WindowViews::look));
+        roles.put(COMMANDS, perWindow(app.unichat.api.Commands.class, svc, app.unichat.service.WindowViews::commands));
         roles.put(MESSAGE_BOX, perWindow(app.unichat.api.MessageBox.class, svc, (v, w) -> v.composing().box(w)));
         roles.put(WRITING, perWindow(app.unichat.api.Writing.class, svc, (v, w) -> v.composing().writing(w)));
         roles.put(FORWARDS, perWindow(app.unichat.api.Forwards.class, svc, (v, w) -> v.composing().forwards(w)));

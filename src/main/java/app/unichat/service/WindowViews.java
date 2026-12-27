@@ -382,11 +382,11 @@ public final class WindowViews {
     /** {@code window}'s place in the core. */
     public WindowState place(String window) { return states.of(window); }
 
-    /** {@code window}'s roles: its place, its bars, its chat list, its settings, its look, its sign-in, its new chat, its older chats and its open chat. */
+    /** {@code window}'s roles: its place, its bars, its chat list, its settings, its look, its sign-in, its new chat, its older chats, its commands, its open chat and its box with what's around it. */
     public WindowRoles roles(String window) {
         return new WindowRoles(place(window), bars(window), list(window), settings(window), look(window),
-                signIns(window), newChat(window), older(window), timeline(window), composing.box(window), composing.writing(window),
-                composing.forwards(window), composing.picks(window));
+                signIns(window), newChat(window), older(window), commands(window), timeline(window), composing.box(window),
+                composing.writing(window), composing.forwards(window), composing.picks(window));
     }
 
     /**
@@ -404,6 +404,11 @@ public final class WindowViews {
      */
     public void hold(String window) {
         if (held.add(window)) composing.hold(window);
+    }
+
+    /** {@code window}'s commands: the command bar, and what a key's action does in the core. */
+    public app.unichat.api.Commands commands(String window) {
+        return new WindowCommands(this, window);
     }
 
     /** {@code window}'s open chat: its messages' menus, rows, pins and history as the core draws them. */

@@ -71,6 +71,8 @@ public final class WindowStates {
     /** The unread count as told last; -1 before the first. */
     private int count = -1;
     private final BackgroundWriter writer;
+    /** Each window's places, told in the order they were made (two threads may move one window). */
+    private final InOrder<Place> tells = new InOrder<>();
 
     /** Each list's name: the one every window's list shows over it. */
     static String title(View v) {
@@ -173,7 +175,8 @@ public final class WindowStates {
         return Set.copyOf(present);
     }
 
-    /** {@code l} hears each window's place as it moves, with the window's id; on the thread that moved it. */
+    /** {@code l} hears each window's place as it moves, with the window's id, in the order it moved: on the thread
+     * that moved it, or on the one telling that window then (a move may return before its place is told). */
     public void addPlaceListener(BiConsumer<String, Place> l) {
         placeListeners.add(l);
     }
@@ -246,7 +249,7 @@ public final class WindowStates {
 
     /** {@code chatId} is no more: its draft goes, and every window that had it open has none. */
     public void chatGone(String chatId) {
-        Map<String, Place> moved = new HashMap<>();
+        List<String> moved = new java.util.ArrayList<>(); // the windows this thread tells
         synchronized (this) {
             drafts.remove(chatId);
             scrolls.remove(chatId);
@@ -255,12 +258,12 @@ public final class WindowStates {
                 if (chatId.equals(p.chatId())) {
                     Place now = p.withChat(null);
                     e.setValue(now);
-                    moved.put(e.getKey(), now);
+                    if (tells.add(e.getKey(), now)) moved.add(e.getKey());
                 }
             }
         }
         writer.request();
-        moved.forEach(this::tell);
+        tells.tell(moved, this::tell);
     }
 
     /** Whether a window that has the focus now shows {@code chatId}: the person is reading it. */
@@ -348,13 +351,20 @@ public final class WindowStates {
     /** Waits for what was changed to be written. */
     public void flush() { writer.flush(); }
 
+    /** Tells {@code window}'s line of places, when this thread is the one to tell it. */
+    private void tell(String window) {
+        tells.tell(List.of(window), this::tell);
+    }
+
     private void tell(String window, Place place) {
         Consumer<Place> l;
         synchronized (this) {
             l = listeners.get(window);
         }
-        if (l != null) l.accept(place);
-        for (BiConsumer<String, Place> each : placeListeners) each.accept(window, place);
+        Failures failed = new Failures();
+        if (l != null) failed.run(() -> l.accept(place));
+        for (BiConsumer<String, Place> each : placeListeners) failed.run(() -> each.accept(window, place));
+        failed.rethrow(); // one that fails doesn't keep the others from hearing it
     }
 
     private final class Of implements WindowState {
@@ -372,17 +382,18 @@ public final class WindowStates {
         }
 
         private void move(java.util.function.UnaryOperator<Place> change) {
-            Place now;
+            boolean mine;
             synchronized (WindowStates.this) {
                 present.add(window);
                 Place before = places.getOrDefault(window, Place.START);
-                now = change.apply(before);
+                Place now = change.apply(before);
                 if (now.equals(before)) return;
                 places.remove(window); // put back last: the latest used
                 places.put(window, now);
+                mine = tells.add(window, now); // else the one telling this window tells it, after the older
             }
             writer.request();
-            tell(window, now);
+            if (mine) tell(window);
         }
 
         @Override

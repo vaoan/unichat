@@ -15,7 +15,6 @@ chat.folders
 chat.leaveChat
 chat.linkMedia
 chat.linkPreview
-chat.markRead
 chat.media
 chat.mediaHidden
 chat.message
@@ -26,7 +25,6 @@ chat.setArchived
 chat.setAutoSave
 chat.setFavorite
 chat.setLowPriority
-chat.setMarkedUnread
 chat.setMediaHidden
 chat.setMuted
 chat.setPinned
@@ -40,6 +38,8 @@ chatList.openChat
 chatList.rail
 chatList.recentPictures
 chatList.view
+commands.find
+commands.run
 forwards.captureFiles
 forwards.chosen
 forwards.closeGoing
@@ -54,9 +54,12 @@ forwards.preview
 forwards.sendCapture
 forwards.stopGoing
 forwards.targets
+keys.addChangeListener
+keys.bindings
+keys.keysOf
+keys.removeChangeListener
 linkVideos.of
 loadOlder.load
-loadOlder.offer
 loadOlder.view
 look.onChanged
 messageBox.attach
@@ -115,7 +118,6 @@ preferences.fontScale
 preferences.highContrast
 preferences.readableFont
 preferences.reduceMotion
-preferences.setFontScale
 preferences.showInDock
 preferences.showNetworkBadges
 preferences.strongFocus
@@ -197,7 +199,6 @@ window.search
 window.setDraft
 window.show
 window.showNetwork
-window.showSheet
 window.shown
 writing.cancelQueued
 writing.fixMessage
