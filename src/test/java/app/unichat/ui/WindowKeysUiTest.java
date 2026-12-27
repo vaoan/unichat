@@ -166,7 +166,7 @@ class WindowKeysUiTest {
     void theCommandBarDrawsTheCoresOffersAndDoesWhatIsChosen() throws Exception {
         FxWait.onFx(view::showCommandBar);
         FxWait.settled();
-        @SuppressWarnings("unchecked")
+        @SuppressWarnings("unchecked") // the command bar's list, found by its style class
         ListView<app.unichat.api.Commands.Offer> list = find(".command-list", ListView.class);
         app.unichat.api.Commands.Offer first = FxWait.fx(() -> list.getItems().getFirst());
         assertNotNull(first.chat(), "chats first");
@@ -185,7 +185,7 @@ class WindowKeysUiTest {
         FxWait.settled();
         TextField again = find(".command-field", TextField.class);
         FxWait.onFx(() -> again.setText(I18n.t("main.cmd.newChat")));
-        @SuppressWarnings("unchecked")
+        @SuppressWarnings("unchecked") // the command bar's list, found by its style class
         ListView<app.unichat.api.Commands.Offer> found = find(".command-list", ListView.class);
         FxWait.until("New chat offered with its keys", () -> found.lookupAll(".command-hint").stream()
                 .anyMatch(n -> Shortcuts.keysOf(KeyAction.NEW_CHAT).equals(((Label) n).getText())));

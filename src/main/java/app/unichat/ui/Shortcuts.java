@@ -35,7 +35,7 @@ public final class Shortcuts {
 
     private static final java.util.concurrent.atomic.AtomicReference<Kept> KEPT = new java.util.concurrent.atomic.AtomicReference<>(new Kept(null, null));
     /** One instance: what the core is given to say its keys changed, taken away as given. */
-    @SuppressWarnings("UnnecessaryLambda")
+    @SuppressWarnings("UnnecessaryLambda") // one instance: removeChangeListener takes away what addChangeListener added
     private static final Runnable CHANGED = () -> KEPT.updateAndGet(k -> new Kept(k.from(), null));
 
     private Shortcuts() {}

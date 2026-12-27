@@ -100,7 +100,7 @@ public final class KeyMap implements Keys {
     private final Set<Runnable> listeners = new CopyOnWriteArraySet<>(); // a set: one given again (a page repeating a callback) is kept once
     /** The preferences followed while a window listens, and what hears them (one instance: removed as added). */
     private @Nullable Preferences followed; // guarded by this
-    @SuppressWarnings("UnnecessaryLambda")
+    @SuppressWarnings("UnnecessaryLambda") // one instance: the preferences take away what they were given
     private final Consumer<@Nullable String> onPreference = key -> {
         if (key == null || ENTER_SENDS.equals(key)) listeners.forEach(Runnable::run);
     };
