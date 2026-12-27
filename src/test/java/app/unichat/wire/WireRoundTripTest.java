@@ -479,6 +479,23 @@ class WireRoundTripTest {
         }
     }
 
+    /** Two roles of one kind each with the window's "on…": the second took the first's place, which outlived the window. */
+    @Test
+    void twoRolesOnsAreEachUndoneWhenTheWindowGoes() throws IOException, InterruptedException {
+        RealShop other = new RealShop();
+        java.net.http.HttpClient http = java.net.http.HttpClient.newHttpClient(); // NOPMD: CloseResource, shutdownNow in finally: close() waits for open streams
+        try (WireServer s = WireServer.start(Map.of("shop", new WireServer.Role(Shop.class, real), "other", new WireServer.Role(Shop.class, other)))) {
+            var _ = events(http, s, "tab");
+            rpc(http, s, "tab", "{\"role\":\"shop\",\"method\":\"onTrouble\",\"args\":[{\"callback\":\"c1\"}]}");
+            rpc(http, s, "tab", "{\"role\":\"other\",\"method\":\"onTrouble\",\"args\":[{\"callback\":\"c2\"}]}");
+            var _ = events(http, s, "tab"); // a reload: the page before it goes
+            assertNull(real.trouble, "the first role's let go");
+            assertNull(other.trouble, "and the second's");
+        } finally {
+            http.shutdownNow();
+        }
+    }
+
     /** The window went while its add was on its way to the role: back, the add finds it gone and undoes itself. */
     @Test
     void aWindowGoneWhileItsAddIsOnItsWayLeavesNothing() throws Exception {
