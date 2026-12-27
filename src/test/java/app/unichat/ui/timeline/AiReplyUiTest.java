@@ -154,7 +154,8 @@ class AiReplyUiTest {
      * before the rewrite arrives, {@code inCore} once the core has handed it over. The rewrite must not land, and the
      * core says it came too late, never that it's ready.
      */
-    private void rewriteWhileTheWindowIsHeld(Runnable onFxBefore, java.util.function.Consumer<KeptPlace> inCore) throws Exception {
+    private void rewriteWhileTheWindowIsHeld(Runnable onFxBefore, java.util.function.Consumer<KeptPlace> inCore)
+            throws InterruptedException, java.util.concurrent.ExecutionException {
         KeptPlace kept = KeptPlace.alone();
         List<String> toasts = new java.util.concurrent.CopyOnWriteArrayList<>();
         kept.roles(svc).bars().onToast(t -> toasts.add(t.text())); // this window's toasts, as its frame would show them
