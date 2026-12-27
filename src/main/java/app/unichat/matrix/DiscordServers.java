@@ -125,6 +125,10 @@ final class DiscordServers {
 
     /** Never throws: a failure is logged and tried again later; {@code failedBefore} is null for a first try. */
     private void setGuildPausedNow(String guildId, boolean paused, @Nullable Retry failedBefore) {
+        if (!BridgeProtocol.guildId(guildId)) {
+            System.err.println("Discord server pause skipped: not a server's id");
+            return;
+        }
         try {
             String reply = bots.query(Network.DISCORD, "guilds bridging-mode " + guildId + " " + (paused ? "nothing" : "create-on-message"));
             if (!reply.startsWith("Set guild bridging mode")) throw new MatrixException(0, null, reply);
@@ -151,7 +155,7 @@ final class DiscordServers {
         if (core.initialSyncDone) whenConnected.run();
     }
 
-    private boolean connected() {
+    boolean connected() {
         return accounts.get().stream().anyMatch(a -> a.network() == Network.DISCORD && a.status() == AccountStatus.CONNECTED);
     }
 
@@ -185,6 +189,27 @@ final class DiscordServers {
         setGuildPausedNow(guildId, paused, null);
     }
 
+    /** Every Discord server here (its space), whether it's archived and how many rooms it has here, however deep. */
+    List<DiscordRemovals.Server> servers() {
+        synchronized (proc) {
+            Map<String, Integer> rooms = new HashMap<>();
+            for (String space : serverSpaces().values()) rooms.merge(space, 1, Integer::sum);
+            List<DiscordRemovals.Server> out = new ArrayList<>();
+            rooms.forEach((space, count) -> {
+                MatrixRoom r = proc.room(space);
+                String guild = guildOf(space);
+                if (r != null && guild != null) out.add(new DiscordRemovals.Server(guild, r.chat.archived(), count));
+            });
+            return out;
+        }
+    }
+
+    /** Server {@code guildId}'s rooms went at the bridge: it's no longer paused there, nor in the list as it was. */
+    void forgetGuild(String guildId) {
+        Settings.get().removeFromSet(PAUSED_GUILDS_KEY, guildId);
+        guildCache = null;
+    }
+
     /** The bridge's guild list, asked at most every few minutes (each ask is a message in the bot chat). */
     private volatile @Nullable List<DiscordGuild> guildCache;
 
@@ -203,25 +228,12 @@ final class DiscordServers {
         return out;
     }
 
-    /** Every channel of a Discord server, asked once per server ({@code --entire}); other networks: nothing. */
-    CompletableFuture<Void> loadAllChannels(String spaceId) {
-        String guild;
-        synchronized (proc) {
-            MatrixRoom r = proc.room(spaceId);
-            guild = r != null && r.space && r.chat.network() == Network.DISCORD ? r.bridgeChannelId : null;
-        }
-        if (guild == null || Settings.get().getSet(ENTIRE_GUILDS_KEY).contains(guild)) return CompletableFuture.completedFuture(null);
-        return guildCommand("guilds bridge " + guild + " --entire", 600, () -> Settings.get().addToSet(ENTIRE_GUILDS_KEY, guild));
-    }
-
-    private static final String ENTIRE_GUILDS_KEY = "discord.guilds.entire";
-
     CompletableFuture<List<DiscordGuild>> discordGuilds() {
         return core.call(() -> parseGuilds(bots.query(Network.DISCORD, "guilds status")));
     }
 
     CompletableFuture<Void> setDiscordGuildBridged(String guildId, boolean bridged) {
-        return changeBridging((bridged ? "guilds bridge " : "guilds unbridge ") + guildId, 20);
+        return changeBridging(bridged ? "guilds bridge " : "guilds unbridge ", guildId, 20);
     }
 
     /** Discord servers you're in that aren't bridged yet: the Grupos view offers them. */
@@ -242,24 +254,25 @@ final class DiscordServers {
     }
 
     /**
-     * Bridges a whole Discord server ({@code --entire}: a room for every channel, so the Grupos tree shows them
-     * all). Big servers take a while: the bridge answers once every channel room exists.
+     * Brings a Discord server in: messages as they come, a channel's room made with its first message
+     * ({@code create-on-message}), never {@code --entire}, which made a room for every channel at once, nearly all empty.
      */
     CompletableFuture<Void> addGroup(String offerId) {
-        return changeBridging("guilds bridge " + offerId + " --entire", 600);
+        return changeBridging("guilds bridge ", offerId, 60);
     }
 
-    /** A guilds command that changes what's bridged, so the cached list no longer holds. */
-    private CompletableFuture<Void> changeBridging(String command, int seconds) {
-        return guildCommand(command, seconds, () -> guildCache = null);
-    }
-
-    /** A guilds command that answers "Successfully…", then {@code after}; any other answer is the failure's message. */
-    private CompletableFuture<Void> guildCommand(String command, int seconds, Runnable after) {
+    /**
+     * A guilds command ({@code command} then the server's id) that changes what's bridged, so the cached list no longer
+     * holds; it answers "Successfully…", and any other answer is the failure's message. An id that isn't one is refused.
+     */
+    private CompletableFuture<Void> changeBridging(String command, String guildId, int seconds) {
+        if (!BridgeProtocol.guildId(guildId)) {
+            return CompletableFuture.failedFuture(new MatrixException(0, null, "Not a Discord server's id"));
+        }
         return CompletableFuture.runAsync(() -> {
             try {
-                requireSuccess(bots.query(Network.DISCORD, command, java.time.Duration.ofSeconds(seconds)));
-                after.run();
+                requireSuccess(bots.query(Network.DISCORD, command + guildId, java.time.Duration.ofSeconds(seconds)));
+                guildCache = null;
             } catch (MatrixException e) {
                 throw new CompletionException(e);
             } catch (Exception e) {

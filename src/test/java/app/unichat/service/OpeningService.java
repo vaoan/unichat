@@ -9,7 +9,7 @@ import java.util.concurrent.CopyOnWriteArrayList;
 
 /**
  * A {@link ListedService} that records what the core asks of it when a window opens and reads (each a line: "read !a",
- * "join !c", "loadAll !s", "names !s", "add g1", "archiveOpen true", "archivedOpened !a", "openChat !a"), whose joins and
+ * "join !c", "names !s", "add g1", "archiveOpen true", "archivedOpened !a", "openChat !a"), whose joins and
  * servers added wait for the test to finish them.
  */
 public class OpeningService extends ListedService {
@@ -36,11 +36,6 @@ public class OpeningService extends ListedService {
         CompletableFuture<Void> f = new CompletableFuture<>();
         joins.add(f);
         return f;
-    }
-
-    @Override public CompletableFuture<Void> loadAllChannels(String spaceId) {
-        calls.add("loadAll " + spaceId);
-        return CompletableFuture.completedFuture(null);
     }
 
     private final java.util.Map<String, java.util.Map<String, String>> names = new java.util.concurrent.ConcurrentHashMap<>();

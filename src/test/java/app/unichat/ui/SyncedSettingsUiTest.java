@@ -70,6 +70,7 @@ class SyncedSettingsUiTest {
         p.put("notify.enabled", new Proof("false", () -> Settings.get().notificationsEnabled(), false));
         p.put("app.checkUpdates", new Proof("false", () -> Settings.get().checkUpdates(), false));
         p.put("discord.mediaDays", new Proof("90", () -> Settings.get().discordMediaDays(), 90));
+        p.put("discord.archiveDays", new Proof("30", () -> Settings.get().discordArchiveDays(), 30));
         p.put("compose.sendOnEnter", new Proof("false", () -> Settings.get().sendOnEnter(), false));
         p.put("privacy.typing", new Proof("false", () -> Settings.get().sendTypingNotifications(), false));
         p.put("privacy.readReceiptsWhen", new Proof("NEVER", () -> Settings.get().getString("privacy.readReceiptsWhen"), "NEVER"));

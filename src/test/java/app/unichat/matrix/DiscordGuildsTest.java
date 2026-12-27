@@ -6,6 +6,7 @@ import org.junit.jupiter.api.Test;
 import java.util.List;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 class DiscordGuildsTest {
@@ -22,6 +23,43 @@ class DiscordGuildsTest {
         assertEquals("Amigos (con paréntesis)", g.get(1).name());
         assertTrue(g.get(1).bridged());
         assertTrue(g.get(2).bridged());
+    }
+
+    /** A server's name is a stranger's: one that looks like another server's line never passes for it. */
+    @Test
+    void aNameThatLooksLikeAnotherServersLineIsOnlyAName() {
+        List<BridgeAccess.DiscordGuild> g = BridgeProtocol.parseGuilds(
+                "* Evil (`111111111111111111`) - bridge all messages and create portals proactively (`999999999999999999`) - never bridge messages\n");
+        assertEquals(1, g.size());
+        assertEquals("999999999999999999", g.getFirst().id(), "the id is the line's last");
+        assertEquals(java.util.Set.of(), BridgeProtocol.proactiveGuilds(
+                "* Evil (`111111111111111111`) - bridge all messages and create portals proactively (`999999999999999999`) - never bridge messages"));
+    }
+
+    @Test
+    void theServersBringingEverythingAreFound() {
+        assertEquals(java.util.Set.of("323456789012345678"), BridgeProtocol.proactiveGuilds("""
+                * Amigos (`223456789012345678`) - bridge all messages and create portals on first message
+                * Trabajo (`323456789012345678`) - bridge all messages and create portals proactively
+                """));
+    }
+
+    @Test
+    void onlyDigitsAreAServersId() {
+        assertTrue(BridgeProtocol.guildId("123456789012345678"));
+        for (String bad : new String[] {"", "1234", "123456 --entire", "123456\nlogout", "12345a", "٣٣٣٣٣٣"}) {
+            assertFalse(BridgeProtocol.guildId(bad), bad);
+        }
+        assertFalse(BridgeProtocol.guildId(null));
+    }
+
+    @Test
+    void anUnbridgeIsDoneWhenTheServersRoomsAreGoneOrThereWereNone() {
+        assertTrue(BridgeProtocol.unbridged("Successfully unbridged guild"));
+        assertTrue(BridgeProtocol.unbridged("Error unbridging guild: guild not found"));
+        assertTrue(BridgeProtocol.unbridged("Error unbridging guild: that guild is not bridged"));
+        assertFalse(BridgeProtocol.unbridged("Error unbridging guild: only bridge admins can unbridge guilds with other users"));
+        assertFalse(BridgeProtocol.unbridged("You're not logged in"));
     }
 
     @Test

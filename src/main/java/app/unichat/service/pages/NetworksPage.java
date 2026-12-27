@@ -54,6 +54,11 @@ final class NetworksPage implements PageMaker {
                 List.of(7, 30, 90, 0), d -> d == 0 ? I18n.t("common.never") : I18n.n("common.days", d),
                 d -> d == 0 ? I18n.t("settings.networks.discordNever") : I18n.t("settings.networks.discordAfter", I18n.n("common.days", d)),
                 s.discordMediaDays(), s::setDiscordMediaDays);
+        f.numbers("networks.discordArchiveDays", I18n.t("settings.networks.discordArchive"), I18n.t("settings.networks.discordArchiveHelp"),
+                Preferences.DISCORD_ARCHIVE_DAYS, d -> I18n.n("common.days", d),
+                d -> I18n.t("settings.networks.discordArchiveAfter", I18n.n("common.days", d)),
+                s.discordArchiveDays(), s::setDiscordArchiveDays);
+        DiscordFreeStep.add(f, c, id());
         // the person's own Telegram keys: only the local server uses them (other servers keep theirs in their setup)
         if (s.localServer()) telegram.add(f, c, "settings.networks.telegramSave");
         f.group("WhatsApp");

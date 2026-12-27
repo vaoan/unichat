@@ -1,0 +1,38 @@
+package app.unichat.matrix;
+
+import app.unichat.support.Threads;
+
+import java.util.concurrent.ExecutorService;
+
+/**
+ * What keeps Discord's servers as the person wants them at the bridge, after each sync and each change to the archive:
+ * none bringing everything ({@link DiscordModes}), and archived ones' rooms removed in time ({@link DiscordRemovals}).
+ * Their commands go one at a time, on a thread of their own.
+ */
+final class DiscordUpkeep {
+    private final ExecutorService runner = Threads.one("discord-upkeep");
+    private final DiscordModes modes;
+    private final DiscordRemovals removals;
+    private final MatrixCore core;
+
+    DiscordUpkeep(MatrixCore core, DiscordServers discord, BotChat bots) {
+        this.core = core;
+        this.modes = DiscordModes.of(discord, bots, runner);
+        this.removals = DiscordRemovals.of(core, discord, bots, runner);
+    }
+
+    /** Nothing before the first sync is in: until then a server not seen yet may be archived, or unarchived elsewhere. */
+    void tick() {
+        if (!core.initialSyncDone || runner.isShutdown()) return;
+        try {
+            modes.check();
+            removals.tick();
+        } catch (java.util.concurrent.RejectedExecutionException e) {
+            // the session ended meanwhile: nothing more goes to its bridge
+        }
+    }
+
+    DiscordRemovals removals() { return removals; }
+
+    void stop() { runner.shutdownNow(); }
+}

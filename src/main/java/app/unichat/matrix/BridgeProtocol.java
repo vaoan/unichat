@@ -26,7 +26,7 @@ final class BridgeProtocol {
     /** One line of bridgev2 {@code list-logins}: {@code * `id` (Remote name) - `STATE`}. */
     static final Pattern LOGIN_LINE = loginLine();
     private static final Pattern DISCORD_LOGGED_IN = Pattern.compile("logged in as @?([^\\s(]+)\\s*\\(`?(\\d+)`?\\)");
-    private static final Pattern GUILD_LINE = Pattern.compile("(?m)^\\s*[*-]\\s*(.+?)\\s*\\(`?(\\d{5,})`?\\)\\s*-\\s*(.+)$");
+    private static final Pattern GUILD_LINE = Pattern.compile("(?m)^\\s*[*-]\\s*(.+)\\s*\\(`?(\\d{5,})`?\\)\\s*-\\s*(.+)$");
     /** A drop shorter than this still shows as connected: bridges usually reconnect within seconds. */
     static final long LIVE_GRACE_MS = 60_000;
 
@@ -219,6 +219,38 @@ final class BridgeProtocol {
         Matcher m = GUILD_LINE.matcher(reply);
         while (m.find()) out.add(new DiscordGuild(m.group(2), m.group(1).trim(), !m.group(3).trim().startsWith("never")));
         return out;
+    }
+
+    /**
+     * Ids of the servers in a {@code guilds status} answer that bring everything ("create portals proactively": a room
+     * for every channel, made at once), which Unichat never wants.
+     */
+    static Set<String> proactiveGuilds(String reply) {
+        Set<String> out = new java.util.LinkedHashSet<>();
+        Matcher m = GUILD_LINE.matcher(reply);
+        while (m.find()) if (m.group(3).strip().equals(PROACTIVE)) out.add(m.group(2));
+        return out;
+    }
+
+    /** mautrix-discord's words for {@code everything} in {@code guilds status}. */
+    private static final String PROACTIVE = "bridge all messages and create portals proactively";
+
+    /**
+     * Whether {@code id} is a Discord server's id (a snowflake: digits only), the only thing that may follow a {@code
+     * guilds} command: anything else could carry more words, another flag or a line of its own to the bot.
+     */
+    static boolean guildId(@Nullable String id) {
+        return id != null && GUILD_ID.matcher(id).matches();
+    }
+
+    private static final Pattern GUILD_ID = Pattern.compile("[0-9]{5,25}");
+
+    /**
+     * Whether a {@code guilds unbridge} answer means the server's rooms are gone: removed now, or there was nothing
+     * to remove ("guild not found", "that guild is not bridged").
+     */
+    static boolean unbridged(String reply) {
+        return reply.startsWith("Successfully") || reply.endsWith("guild not found") || reply.endsWith("that guild is not bridged");
     }
 
     /** A room the homeserver can no longer write to ("no forward extremities"): only replacing it helps. */

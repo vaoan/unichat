@@ -82,6 +82,7 @@ public final class MatrixChatService implements ChatService, BridgeAccess, Folde
     private final DiscordServers discord;
     private final SyncFilter syncFilter;
     private final ArchiveRest rest;
+    private final DiscordUpkeep upkeep;
     private final Profiles profiles;
     private final Invites invites;
     private final FetchedMessages fetched;
@@ -116,7 +117,11 @@ public final class MatrixChatService implements ChatService, BridgeAccess, Folde
         this.syncFilter = new SyncFilter(client, userId);
         this.rest = new ArchiveRest(core, syncFilter, discord, this::caughtUp, () -> nextBatch);
         rest.onWake(this::dropLongPoll);
-        Runnable archivedChanged = () -> { var _ = rest.archivedChanged(); };
+        this.upkeep = new DiscordUpkeep(core, discord, bots);
+        Runnable archivedChanged = () -> {
+            var _ = rest.archivedChanged();
+            upkeep.tick();
+        };
         discord.onConnected(archivedChanged);
         this.chatActions = new ChatActions(core, this, discord, prefs, archivedChanged);
         this.contacts = new ContactActions(core);
@@ -164,6 +169,7 @@ public final class MatrixChatService implements ChatService, BridgeAccess, Folde
             sender.again().unfollow();
             WakeWatch.removeListener(onWake);
             rest.stop();
+            upkeep.stop();
             olderChats.cancel(); // a load of this session never runs next to the next session's
             core.running = false;
             if (syncThread != null) syncThread.interrupt();
@@ -439,6 +445,7 @@ public final class MatrixChatService implements ChatService, BridgeAccess, Folde
         chatActions.followServer(inArchivedServer, Flag.ARCHIVED);
         chatActions.followServer(inMutedServer, Flag.MUTED);
         chatActions.applyMutes();
+        upkeep.tick();
     }
 
     /**
@@ -724,7 +731,7 @@ public final class MatrixChatService implements ChatService, BridgeAccess, Folde
     @Override public CompletableFuture<List<app.unichat.model.StickerPack.Ref>> stickerPacks() { return stickerPacks.packs(); }
     @Override public CompletableFuture<app.unichat.model.StickerPack> stickerPack(String url) { return stickerPacks.pack(url); }
     @Override public CompletableFuture<app.unichat.model.StickerPack> freshStickerPack(String url) { return stickerPacks.freshPack(url); }
-    @Override public CompletableFuture<Void> loadAllChannels(String spaceId) { return discord.loadAllChannels(spaceId); }
+    @Override public app.unichat.service.DiscordArchive discordArchive() { return upkeep.removals(); }
     @Override public CompletableFuture<List<DiscordGuild>> discordGuilds() { return discord.discordGuilds(); }
     @Override public CompletableFuture<Void> setDiscordGuildBridged(String guildId, boolean bridged) { return discord.setDiscordGuildBridged(guildId, bridged); }
     @Override public CompletableFuture<List<GroupOffer>> groupOffers(Network network) { return discord.groupOffers(network); }

@@ -35,6 +35,9 @@ public interface BridgeAccess {
      */
     CompletableFuture<Void> setDiscordGuildBridged(String guildId, boolean bridged);
 
+    /** Archived Discord servers' rooms, removed in time or at once; null without a Discord bridge. */
+    default @Nullable DiscordArchive discordArchive() { return null; }
+
     /** What signs in by itself, through each bridge's own login, the accounts the vault carries and this computer lacks. */
     SignsInShared sharedSignIn();
 

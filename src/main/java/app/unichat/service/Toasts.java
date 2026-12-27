@@ -16,6 +16,9 @@ public final class Toasts {
     /** How long a toast lasts, and where motion is reduced. */
     static final long MILLIS = 3000;
     static final long REDUCED_MOTION_MILLIS = 5000;
+    /** How long a toast that says more than a few words lasts, and where motion is reduced. */
+    static final long LONG_MILLIS = 8000;
+    static final long LONG_REDUCED_MOTION_MILLIS = 12_000;
 
     private final Map<String, Consumer<Bars.Toast>> listening = new ConcurrentHashMap<>();
     private final Supplier<@Nullable String> warning;
@@ -34,6 +37,12 @@ public final class Toasts {
     public void tell(String window, String text) {
         Consumer<Bars.Toast> l = listening.get(window);
         if (l != null) l.accept(of(text));
+    }
+
+    /** {@code text}, a sentence or two that needs time to be read, to {@code window}, if it listens. */
+    public void tellLong(String window, String text) {
+        Consumer<Bars.Toast> l = listening.get(window);
+        if (l != null) l.accept(new Bars.Toast(text, LONG_MILLIS, LONG_REDUCED_MOTION_MILLIS));
     }
 
     /** {@code text} to every window listening. */

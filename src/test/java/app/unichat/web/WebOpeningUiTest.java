@@ -137,7 +137,6 @@ class WebOpeningUiTest {
             p.click(row("!srv"));
             p.waitFor("document.querySelector(" + quoted(row("!news")) + ") !== null");
             assertEquals("!srv", place(p).spaceId());
-            assertEquals(List.of("loadAll !srv"), svc.calls("loadAll"), "its channels asked of the bridge");
             p.click(row("!news"));
             toasted(p, I18n.t("spaces.joining", "#news"));
             assertEquals(List.of("join !news"), svc.calls("join"));

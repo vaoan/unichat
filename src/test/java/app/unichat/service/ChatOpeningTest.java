@@ -149,8 +149,7 @@ class ChatOpeningTest {
         list.choose("back");
         list.open("!srv");
         list.view();
-        assertEquals(List.of("loadAll !srv"), svc.calls("loadAll"), "all its channels asked once");
-        assertEquals(List.of("names !srv"), svc.calls("names"), "and their names once");
+        assertEquals(List.of("names !srv"), svc.calls("names"), "its channels' names asked once");
         assertNull(place.place().chatId(), "a server isn't a chat open");
     }
 
