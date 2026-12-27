@@ -12,8 +12,8 @@ import java.net.http.HttpTimeoutException;
 import java.time.Duration;
 import java.util.concurrent.CountDownLatch;
 
+import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertThrows;
-import static org.junit.jupiter.api.Assertions.assertTrue;
 
 /**
  * The local account's registration has a time limit of its own: the shared local client has no connect timeout, and
@@ -37,7 +37,7 @@ class LocalServerPostTest {
         try {
             URI url = URI.create("http://127.0.0.1:" + server.getAddress().getPort() + "/_matrix/client/v3/register");
             assertThrows(HttpTimeoutException.class,
-                    () -> LocalServer.postJson(url, new ObjectMapper().createObjectNode(), Duration.ofMillis(200)));
+                    () -> LocalServer.postJson(url, new ObjectMapper().createObjectNode(), Duration.ofNanos(1)));
         } finally {
             end.countDown();
             server.stop(0);
@@ -46,6 +46,6 @@ class LocalServerPostTest {
 
     @Test
     void theRegistrationIsGivenAMinute() {
-        assertTrue(LocalServer.ANSWER.compareTo(Duration.ofMinutes(2)) <= 0 && !LocalServer.ANSWER.isZero(), LocalServer.ANSWER.toString());
+        assertEquals(Duration.ofSeconds(60), LocalServer.ANSWER);
     }
 }

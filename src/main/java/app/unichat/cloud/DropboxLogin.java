@@ -40,7 +40,6 @@ public final class DropboxLogin {
     static final String AUTHORIZE = "https://www.dropbox.com/oauth2/authorize";
     static final String TOKEN = "https://api.dropboxapi.com/oauth2/token";
     private static final ObjectMapper JSON = new ObjectMapper();
-    /** One for every sign-in: each client keeps its own threads and connections. */
 
     private final HttpServer server;
     private final String state = Loopback.random(16);

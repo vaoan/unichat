@@ -45,7 +45,6 @@ final class MetaSessions implements Watchdog.SessionKeeper {
     static final long RETRY_AFTER_MS = 60 * 60_000;
     static final int MAX_ATTEMPTS = 2;
     private static final ObjectMapper JSON = new ObjectMapper();
-    /** One for every check, never following a redirect: the redirect is what's looked at. */
 
     private final Path dir;
     private final Predicate<String> redirecting;
@@ -74,6 +73,7 @@ final class MetaSessions implements Watchdog.SessionKeeper {
     @SuppressFBWarnings(value = "IMPROPER_UNICODE", justification = "both hosts come from java.net.URI, ASCII only")
     static boolean redirectsElsewhere(URI page) {
         try {
+            // Never following a redirect (SIGNED's): the redirect is what's looked at.
             HttpResponse<Void> r = HttpClients.Kind.SIGNED.client().send(Requests.to(page).timeout(Duration.ofSeconds(12)).build(),
                     HttpResponse.BodyHandlers.discarding());
             if (r.statusCode() / 100 != 3) return false;

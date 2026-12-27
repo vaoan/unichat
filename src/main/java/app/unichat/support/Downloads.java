@@ -18,7 +18,6 @@ import java.util.function.DoubleConsumer;
 
 /** Downloads of pinned files: {@code target} only appears, whole, if the checksum matches. */
 public final class Downloads {
-    /** One for every download: each client keeps its own threads and connections. */
 
     private Downloads() {}
 
