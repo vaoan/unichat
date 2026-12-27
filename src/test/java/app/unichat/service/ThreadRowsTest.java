@@ -32,7 +32,7 @@ class ThreadRowsTest {
         Message a2 = msg("@a", DAY1.plusSeconds(60));
         Message b1 = msg("@b", DAY1.plusSeconds(120));
         Message a3 = msg("@a", DAY1.plusSeconds(86400));
-        List<Timeline.Row> rows = new ThreadRows().build(List.of(a1, a2, b1, a3), List.of(), true, ZoneOffset.UTC, java.time.Instant.now());
+        List<Timeline.Row> rows = new ThreadRows().build(List.of(a1, a2, b1, a3), List.of(), true, ZoneOffset.UTC, Instant.now());
 
         assertEquals(6, rows.size());
         assertInstanceOf(Timeline.DayRow.class, rows.get(0));
@@ -53,7 +53,7 @@ class ThreadRowsTest {
         Message a2 = msg("@a", DAY1.plusSeconds(301));
         Message sys = msg("@a", DAY1.plusSeconds(310));
         sys.setType(MessageType.SYSTEM);
-        List<Timeline.Row> rows = new ThreadRows().build(List.of(a1, a2, sys), List.of(), true, ZoneOffset.UTC, java.time.Instant.now());
+        List<Timeline.Row> rows = new ThreadRows().build(List.of(a1, a2, sys), List.of(), true, ZoneOffset.UTC, Instant.now());
         assertTrue(((Timeline.MessageRow) rows.get(1)).last());
         assertTrue(((Timeline.MessageRow) rows.get(2)).first());
         assertTrue(((Timeline.MessageRow) rows.get(3)).first());
@@ -70,24 +70,24 @@ class ThreadRowsTest {
         List<app.unichat.model.KeptLine> kept = List.of(kept("$1", "@a", old, "pc"), kept("$2", "@a", old.plusSeconds(60), "pc"),
                 kept("$3", "@b", old.plusSeconds(120), "pc"));
         List<Message> messages = List.of(msg("@a", DAY1), msg("@b", DAY1.plusSeconds(60)));
-        assertEquals(new ThreadRows().build(messages, List.of(), true, ZoneOffset.UTC, java.time.Instant.now()), new ThreadRows().build(messages, kept, true, ZoneOffset.UTC, java.time.Instant.now()),
+        assertEquals(new ThreadRows().build(messages, List.of(), true, ZoneOffset.UTC, Instant.now()), new ThreadRows().build(messages, kept, true, ZoneOffset.UTC, Instant.now()),
                 "while the chat has older history here, nothing kept shows: it would be shown twice");
-        List<Timeline.Row> rows = new ThreadRows().build(messages, kept, false, ZoneOffset.UTC, java.time.Instant.now());
+        List<Timeline.Row> rows = new ThreadRows().build(messages, kept, false, ZoneOffset.UTC, Instant.now());
         assertEquals(new Timeline.KeptHeaderRow(3, "pc"), rows.get(0), "the header first, saying where they came from");
         assertEquals(new Timeline.KeptRow(kept.get(0), true, false), rows.get(1));
         assertEquals(new Timeline.KeptRow(kept.get(1), false, true), rows.get(2), "grouped by sender, as messages are");
         assertEquals(new Timeline.KeptRow(kept.get(2), true, true), rows.get(3));
         assertInstanceOf(Timeline.DayRow.class, rows.get(4), "then the chat's own first day");
-        assertEquals(new ThreadRows().build(messages, List.of(), true, ZoneOffset.UTC, java.time.Instant.now()), rows.subList(4, rows.size()), "the chat's rows as they were");
+        assertEquals(new ThreadRows().build(messages, List.of(), true, ZoneOffset.UTC, Instant.now()), rows.subList(4, rows.size()), "the chat's rows as they were");
     }
 
     @Test
     void theHeaderNamesAComputerOnlyWhenAllCameFromIt() {
         Instant old = DAY1.minusSeconds(86400);
-        assertEquals(new Timeline.KeptHeaderRow(2, null), new ThreadRows().build(List.of(), List.of(kept("$1", "@a", old, "pc"), kept("$2", "@a", old, "otro")), false, ZoneOffset.UTC, java.time.Instant.now()).getFirst());
-        assertEquals(new Timeline.KeptHeaderRow(1, null), new ThreadRows().build(List.of(), List.of(new app.unichat.model.KeptLine(kept("$1", "@a", old, "pc").text(), null)), false, ZoneOffset.UTC, java.time.Instant.now()).getFirst(),
+        assertEquals(new Timeline.KeptHeaderRow(2, null), new ThreadRows().build(List.of(), List.of(kept("$1", "@a", old, "pc"), kept("$2", "@a", old, "otro")), false, ZoneOffset.UTC, Instant.now()).getFirst());
+        assertEquals(new Timeline.KeptHeaderRow(1, null), new ThreadRows().build(List.of(), List.of(new app.unichat.model.KeptLine(kept("$1", "@a", old, "pc").text(), null)), false, ZoneOffset.UTC, Instant.now()).getFirst(),
                 "this computer's own");
-        assertEquals(List.of(), new ThreadRows().build(List.of(), List.of(), false, ZoneOffset.UTC, java.time.Instant.now()), "nothing kept: no header");
+        assertEquals(List.of(), new ThreadRows().build(List.of(), List.of(), false, ZoneOffset.UTC, Instant.now()), "nothing kept: no header");
     }
 
     @Test
@@ -95,7 +95,7 @@ class ThreadRowsTest {
         List<Message> messages = List.of(msg("@a", DAY1), msg("@b", DAY1.plusSeconds(60)));
         List<app.unichat.model.KeptLine> kept = List.of(kept("$1", "@a", DAY1.minusSeconds(600), "pc"),
                 kept("$2", "@b", DAY1.minusSeconds(300), "pc"));
-        List<Timeline.Row> rows = new ThreadRows().build(messages, kept, false, ZoneOffset.UTC, java.time.Instant.now());
+        List<Timeline.Row> rows = new ThreadRows().build(messages, kept, false, ZoneOffset.UTC, Instant.now());
         assertEquals(messages, rows.stream().filter(r -> r instanceof Timeline.MessageRow).map(r -> ((Timeline.MessageRow) r).message()).toList(),
                 "every message row is one of the chat's");
         assertEquals(kept, rows.stream().filter(r -> r instanceof Timeline.KeptRow).map(r -> ((Timeline.KeptRow) r).line()).toList(),

@@ -95,7 +95,7 @@ final class HtmlView {
             case Block block -> block(block, b);
             case Bullets list -> list(list, b);
             case Table table -> table(table, b);
-            case MessageTree.Rule r -> b.block(new Separator());
+            case MessageTree.Rule _ -> b.block(new Separator());
         }
     }
 

@@ -11,6 +11,15 @@ import java.util.function.Function;
 
 /** A core with no open chat, for a control tested alone: every list empty, every answer none, nothing done. */
 public final class NoTimeline {
+    /** What each kind of answer is when there's nothing: by the type a method answers. */
+    private static final Map<Class<?>, Object> NOTHING = Map.of(
+            List.class, List.of(),
+            Set.class, Set.of(),
+            Timeline.SharedView.class, new Timeline.SharedView(List.of()),
+            Timeline.OlderView.class, new Timeline.OlderView(false, false, ""),
+            Timeline.Hover.class, new Timeline.Hover(false, List.of(), false, false),
+            boolean.class, false);
+
     private NoTimeline() {}
 
     public static Timeline of() {
@@ -19,19 +28,13 @@ public final class NoTimeline {
 
     /** The same, but for the methods named in {@code answers}, each answering from its arguments. */
     public static Timeline with(Map<String, Function<Object[], Object>> answers) {
-        return (Timeline) Proxy.newProxyInstance(Timeline.class.getClassLoader(), new Class<?>[] {Timeline.class}, (proxy, m, args) -> {
+        ClassLoader loader = Thread.currentThread().getContextClassLoader();
+        return (Timeline) Proxy.newProxyInstance(loader, new Class<?>[] {Timeline.class}, (proxy, m, args) -> {
             Function<Object[], Object> answer = answers.get(m.getName());
             if (answer != null) return answer.apply(args);
-            Class<?> r = m.getReturnType();
-            if (m.getName().equals("toString")) return "NoTimeline";
-            if (r == List.class) return List.of();
-            if (r == Set.class) return Set.of();
-            if (r == CompletableFuture.class) return CompletableFuture.completedFuture(null);
-            if (r == Timeline.SharedView.class) return new Timeline.SharedView(List.of());
-            if (r == Timeline.OlderView.class) return new Timeline.OlderView(false, false, "");
-            if (r == Timeline.Hover.class) return new Timeline.Hover(false, List.of(), false, false);
-            if (r == boolean.class) return false;
-            return null;
+            if ("toString".equals(m.getName())) return "NoTimeline";
+            if (m.getReturnType() == CompletableFuture.class) return CompletableFuture.completedFuture(null);
+            return NOTHING.get(m.getReturnType());
         });
     }
 }

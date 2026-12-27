@@ -12,6 +12,8 @@ import java.time.Instant;
 import java.util.List;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertTrue;
 
 /** The reactions under a message, as every window shows them ({@link app.unichat.api.Timeline#reactions}). */
 class ReactionPillsTest {
@@ -28,11 +30,11 @@ class ReactionPillsTest {
         Pill like = pills.get(0);
         assertEquals("👍", like.reaction());
         assertEquals(2, like.count());
-        assertEquals(true, like.mine());
+        assertTrue(like.mine());
         assertEquals("Ana, " + I18n.t("common.you"), like.who(), "names, you as you");
         assertEquals(I18n.t("message.reactionMine", m.reactionLabel("👍"), 2), like.a11y());
         Pill laugh = pills.get(1);
-        assertEquals(false, laugh.mine());
+        assertFalse(laugh.mine());
         assertEquals("@nadie", laugh.who(), "one not in the chat by their id");
     }
 }

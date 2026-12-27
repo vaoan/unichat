@@ -224,7 +224,11 @@ public final class MainView extends StackPane {
         overlay.setVisible(false);
         overlay.setOnMouseClicked(e -> { if (e.getTarget() == overlay) hideOverlay(); });
 
-        styleToast();
+        toast.getStyleClass().add("toast"); // wrapping, at most 560 wide (app.css)
+        toast.setVisible(false);
+        toast.setMouseTransparent(true);
+        setAlignment(toast, Pos.BOTTOM_CENTER);
+        toast.setTranslateY(-90);
         thread.composer().layoutBoundsProperty().addListener((o, a, b) -> { if (toast.isVisible()) placeToast(); }); // above the box, whatever its height: at a fixed place it covered a box grown to several lines
 
         getChildren().addAll(main, overlay, toast);
@@ -238,17 +242,6 @@ public final class MainView extends StackPane {
         this.svc.addListener(listener);
         refreshAll();
         place.restore(this, stage.focusedProperty());
-    }
-
-    /** The toast: hidden, under the box, wrapping, never in the way of the mouse. */
-    private void styleToast() {
-        toast.getStyleClass().add("toast");
-        toast.setWrapText(true);
-        toast.setMaxWidth(560);
-        toast.setVisible(false);
-        toast.setMouseTransparent(true);
-        setAlignment(toast, Pos.BOTTOM_CENTER);
-        toast.setTranslateY(-90);
     }
 
     /**

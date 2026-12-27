@@ -8,6 +8,7 @@ import app.unichat.model.Network;
 import app.unichat.support.I18n;
 import app.unichat.support.ManualLater;
 import org.junit.jupiter.api.AfterEach;
+import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 
 import java.time.Clock;
@@ -78,12 +79,17 @@ class OpenChatsTest {
     }
 
     private final PagedService svc = new PagedService();
-    private final WindowViews views = WindowViews.start(svc, WindowStates.inMemory(), new ManualLater(), Clock.fixed(NOW, ZoneId.of("UTC")));
-    private final Timeline timeline = views.timeline("w");
+    @SuppressWarnings("NullAway.Init") // the @BeforeEach starts them: a constructor that throws leaves the test half made (SpotBugs)
+    private WindowViews views;
+    @SuppressWarnings("NullAway.Init") // the @BeforeEach starts it
+    private Timeline timeline;
     private final Chat chat = ListedService.chat("!c", Network.TELEGRAM, "Ana", NOW);
     private final List<String> told = new CopyOnWriteArrayList<>();
 
-    OpenChatsTest() {
+    @BeforeEach
+    void start() {
+        views = WindowViews.start(svc, WindowStates.inMemory(), new ManualLater(), Clock.fixed(NOW, ZoneId.of("UTC")));
+        timeline = views.timeline("w");
         svc.put(chat);
         timeline.onChanged(told::add);
     }

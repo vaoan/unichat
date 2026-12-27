@@ -29,7 +29,7 @@ class RowUpdatesTest {
     }
 
     private ObservableList<Timeline.Row> shown(List<Message> messages) {
-        ObservableList<Timeline.Row> rows = FXCollections.observableArrayList(new app.unichat.service.ThreadRows().build(messages, List.of(), true, ZONE, java.time.Instant.now()));
+        ObservableList<Timeline.Row> rows = FXCollections.observableArrayList(new app.unichat.service.ThreadRows().build(messages, List.of(), true, ZONE, Instant.now()));
         rows.addListener((ListChangeListener<Timeline.Row>) c -> {
             while (c.next()) changes.add(c.getFrom() + "-" + c.getTo() + (c.wasAdded() ? "+" + c.getAddedSize() : "") + (c.wasRemoved() ? "-" + c.getRemovedSize() : ""));
         });
@@ -45,7 +45,7 @@ class RowUpdatesTest {
         List<Message> msgs = three();
         ObservableList<Timeline.Row> rows = shown(msgs);
         msgs.add(message(4, "d"));
-        List<Timeline.Row> next = new app.unichat.service.ThreadRows().build(msgs, List.of(), true, ZONE, java.time.Instant.now());
+        List<Timeline.Row> next = new app.unichat.service.ThreadRows().build(msgs, List.of(), true, ZONE, Instant.now());
         RowUpdates.update(rows, next);
         assertEquals(next, rows);
         assertEquals(List.of("4-5+1"), changes, "the day row and three messages stay untouched");
@@ -56,7 +56,7 @@ class RowUpdatesTest {
         List<Message> msgs = three();
         ObservableList<Timeline.Row> rows = shown(msgs);
         msgs.add(message(4, "c")); // its corners change: it's no longer the last of its group
-        List<Timeline.Row> next = new app.unichat.service.ThreadRows().build(msgs, List.of(), true, ZONE, java.time.Instant.now());
+        List<Timeline.Row> next = new app.unichat.service.ThreadRows().build(msgs, List.of(), true, ZONE, Instant.now());
         RowUpdates.update(rows, next);
         assertEquals(next, rows);
         assertFalse(((Timeline.MessageRow) rows.get(3)).last());
@@ -69,7 +69,7 @@ class RowUpdatesTest {
         ObservableList<Timeline.Row> rows = shown(msgs);
         msgs.get(1).setStatus(MessageStatus.READ);
         msgs.get(1).addReaction("❤️", "@a");
-        List<Timeline.Row> next = new app.unichat.service.ThreadRows().build(msgs, List.of(), true, ZONE, java.time.Instant.now());
+        List<Timeline.Row> next = new app.unichat.service.ThreadRows().build(msgs, List.of(), true, ZONE, Instant.now());
         RowUpdates.update(rows, next);
         assertEquals(next, rows);
         assertEquals(List.of("2-3+1-1"), changes);
@@ -79,7 +79,7 @@ class RowUpdatesTest {
     void nothingChangedTouchesNothing() {
         List<Message> msgs = three();
         ObservableList<Timeline.Row> rows = shown(msgs);
-        RowUpdates.update(rows, new app.unichat.service.ThreadRows().build(msgs, List.of(), true, ZONE, java.time.Instant.now()));
+        RowUpdates.update(rows, new app.unichat.service.ThreadRows().build(msgs, List.of(), true, ZONE, Instant.now()));
         assertEquals(List.of(), changes);
     }
 
@@ -88,11 +88,11 @@ class RowUpdatesTest {
         List<Message> msgs = three();
         ObservableList<Timeline.Row> rows = shown(msgs);
         msgs.remove(1);
-        RowUpdates.update(rows, new app.unichat.service.ThreadRows().build(msgs, List.of(), true, ZONE, java.time.Instant.now()));
-        assertEquals(new app.unichat.service.ThreadRows().build(msgs, List.of(), true, ZONE, java.time.Instant.now()), rows);
+        RowUpdates.update(rows, new app.unichat.service.ThreadRows().build(msgs, List.of(), true, ZONE, Instant.now()));
+        assertEquals(new app.unichat.service.ThreadRows().build(msgs, List.of(), true, ZONE, Instant.now()), rows);
         msgs.add(0, new Message("m0", "c", "z", "z", false, START.minusSeconds(60)));
-        RowUpdates.update(rows, new app.unichat.service.ThreadRows().build(msgs, List.of(), true, ZONE, java.time.Instant.now()));
-        assertEquals(new app.unichat.service.ThreadRows().build(msgs, List.of(), true, ZONE, java.time.Instant.now()), rows);
+        RowUpdates.update(rows, new app.unichat.service.ThreadRows().build(msgs, List.of(), true, ZONE, Instant.now()));
+        assertEquals(new app.unichat.service.ThreadRows().build(msgs, List.of(), true, ZONE, Instant.now()), rows);
     }
 
     @Test
@@ -109,8 +109,8 @@ class RowUpdatesTest {
         Message reply = message(2, "b");
         reply.setReplyToId(original.id());
         List<Message> msgs = List.of(original, reply);
-        int before = ((Timeline.MessageRow) new app.unichat.service.ThreadRows().build(msgs, List.of(), true, ZONE, java.time.Instant.now()).get(2)).revision();
+        int before = ((Timeline.MessageRow) new app.unichat.service.ThreadRows().build(msgs, List.of(), true, ZONE, Instant.now()).get(2)).revision();
         original.setBody("editado");
-        assertNotEquals(before, ((Timeline.MessageRow) new app.unichat.service.ThreadRows().build(msgs, List.of(), true, ZONE, java.time.Instant.now()).get(2)).revision());
+        assertNotEquals(before, ((Timeline.MessageRow) new app.unichat.service.ThreadRows().build(msgs, List.of(), true, ZONE, Instant.now()).get(2)).revision());
     }
 }

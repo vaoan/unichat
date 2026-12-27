@@ -139,9 +139,8 @@ final class OpenChats {
         pinShown.remove(key(window, chatId));
         started.remove(chatId);
         if (svc.messages(chatId).size() < FEW && hasMore(chatId)) {
-            var _ = loadOlder(chatId).exceptionally(err -> {
-                toast.accept(window, Errors.message(err));
-                return null;
+            var _ = loadOlder(chatId).whenComplete((more, err) -> {
+                if (err != null) toast.accept(window, Errors.message(err));
             });
         }
     }

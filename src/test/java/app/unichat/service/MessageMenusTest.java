@@ -13,6 +13,7 @@ import app.unichat.support.I18n;
 import app.unichat.support.ManualLater;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import org.junit.jupiter.api.AfterEach;
+import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 
 import java.time.Clock;
@@ -52,9 +53,19 @@ class MessageMenusTest {
     }
 
     private final TimelineService svc = new TimelineService();
-    private final WindowViews views = WindowViews.start(svc, WindowStates.inMemory(), new ManualLater(), Clock.fixed(NOW, ZoneId.of("UTC")));
-    private final Timeline timeline = views.timeline("w");
-    private final Chat chat = whatsapp();
+    @SuppressWarnings("NullAway.Init") // the @BeforeEach starts them: a constructor that throws leaves the test half made (SpotBugs)
+    private WindowViews views;
+    @SuppressWarnings("NullAway.Init") // the @BeforeEach starts it
+    private Timeline timeline;
+    @SuppressWarnings("NullAway.Init") // the @BeforeEach starts it
+    private Chat chat;
+
+    @BeforeEach
+    void start() {
+        views = WindowViews.start(svc, WindowStates.inMemory(), new ManualLater(), Clock.fixed(NOW, ZoneId.of("UTC")));
+        timeline = views.timeline("w");
+        chat = whatsapp();
+    }
 
     private Chat whatsapp() {
         Chat c = ListedService.chat("!c", Network.WHATSAPP, "Ana", NOW);
@@ -211,7 +222,7 @@ class MessageMenusTest {
         svc.say("!c", text("$1", false, "mira https://a.example/x"));
         List<String> saved = new CopyOnWriteArrayList<>();
         java.nio.file.Path folder = java.nio.file.Path.of("Unichat", "Ana");
-        Saving saving = (Saving) java.lang.reflect.Proxy.newProxyInstance(Saving.class.getClassLoader(), new Class<?>[] {Saving.class},
+        Saving saving = (Saving) java.lang.reflect.Proxy.newProxyInstance(Thread.currentThread().getContextClassLoader(), new Class<?>[] {Saving.class},
                 (proxy, method, args) -> switch (method.getName()) {
                     case "folder" -> folder;
                     case "saveLink" -> {

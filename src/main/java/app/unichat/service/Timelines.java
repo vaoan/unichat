@@ -90,7 +90,7 @@ final class Timelines implements Timeline {
 
     @Override
     public List<Row> rowsOf(String chatId, List<String> messageIds) {
-        java.util.Set<String> wanted = java.util.Set.copyOf(messageIds);
+        Set<String> wanted = Set.copyOf(messageIds);
         List<Message> picked = views.service().messages(chatId).stream().filter(m -> wanted.contains(m.id())).toList();
         return threadRows.build(picked, List.of(), true, views.clock().getZone(), views.clock().instant());
     }

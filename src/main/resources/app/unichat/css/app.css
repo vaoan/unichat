@@ -630,6 +630,8 @@
 .quick-reactions .emoji-button { -fx-font-size: 1.6em; }
 
 .toast {
+    -fx-wrap-text: true;
+    -fx-max-width: 560;
     -fx-background-color: -text;
     -fx-text-fill: -bg;
     -fx-background-radius: 12;
