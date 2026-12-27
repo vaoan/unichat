@@ -39,7 +39,9 @@
     <jacoco.floor.app.unichat.model>0.95</jacoco.floor.app.unichat.model>
     <jacoco.floor.app.unichat.server>0.70</jacoco.floor.app.unichat.server>
     <jacoco.floor.app.unichat.service>0.75</jacoco.floor.app.unichat.service>
+    <jacoco.floor.app.unichat.service.compose>0.90</jacoco.floor.app.unichat.service.compose>
     <jacoco.floor.app.unichat.service.pages>0.85</jacoco.floor.app.unichat.service.pages>
+    <jacoco.floor.app.unichat.service.picks>0.85</jacoco.floor.app.unichat.service.picks>
     <jacoco.floor.app.unichat.settings>0.65</jacoco.floor.app.unichat.settings>
     <jacoco.floor.app.unichat.stt>0.80</jacoco.floor.app.unichat.stt>
     <jacoco.floor.app.unichat.support>0.90</jacoco.floor.app.unichat.support>
@@ -416,7 +418,9 @@
                 <rule><element>PACKAGE</element><includes><include>app.unichat.model</include></includes><limits><limit><counter>LINE</counter><value>COVEREDRATIO</value><minimum>${jacoco.floor.app.unichat.model}</minimum></limit></limits></rule>
                 <rule><element>PACKAGE</element><includes><include>app.unichat.server</include></includes><limits><limit><counter>LINE</counter><value>COVEREDRATIO</value><minimum>${jacoco.floor.app.unichat.server}</minimum></limit></limits></rule>
                 <rule><element>PACKAGE</element><includes><include>app.unichat.service</include></includes><limits><limit><counter>LINE</counter><value>COVEREDRATIO</value><minimum>${jacoco.floor.app.unichat.service}</minimum></limit></limits></rule>
+                <rule><element>PACKAGE</element><includes><include>app.unichat.service.compose</include></includes><limits><limit><counter>LINE</counter><value>COVEREDRATIO</value><minimum>${jacoco.floor.app.unichat.service.compose}</minimum></limit></limits></rule>
                 <rule><element>PACKAGE</element><includes><include>app.unichat.service.pages</include></includes><limits><limit><counter>LINE</counter><value>COVEREDRATIO</value><minimum>${jacoco.floor.app.unichat.service.pages}</minimum></limit></limits></rule>
+                <rule><element>PACKAGE</element><includes><include>app.unichat.service.picks</include></includes><limits><limit><counter>LINE</counter><value>COVEREDRATIO</value><minimum>${jacoco.floor.app.unichat.service.picks}</minimum></limit></limits></rule>
                 <rule><element>PACKAGE</element><includes><include>app.unichat.settings</include></includes><limits><limit><counter>LINE</counter><value>COVEREDRATIO</value><minimum>${jacoco.floor.app.unichat.settings}</minimum></limit></limits></rule>
                 <rule><element>PACKAGE</element><includes><include>app.unichat.stt</include></includes><limits><limit><counter>LINE</counter><value>COVEREDRATIO</value><minimum>${jacoco.floor.app.unichat.stt}</minimum></limit></limits></rule>
                 <rule><element>PACKAGE</element><includes><include>app.unichat.support</include></includes><limits><limit><counter>LINE</counter><value>COVEREDRATIO</value><minimum>${jacoco.floor.app.unichat.support}</minimum></limit></limits></rule>
@@ -638,6 +642,8 @@
         <!-- The floors of the packages the UI tests reach further, at their headless coverage (BuildRulesTest.FLOORS_HEADLESS). -->
         <jacoco.floor.app.unichat.assist>0.90</jacoco.floor.app.unichat.assist>
         <jacoco.floor.app.unichat.service>0.90</jacoco.floor.app.unichat.service>
+        <jacoco.floor.app.unichat.service.compose>0.95</jacoco.floor.app.unichat.service.compose>
+        <jacoco.floor.app.unichat.service.picks>0.95</jacoco.floor.app.unichat.service.picks>
         <jacoco.floor.app.unichat.settings>0.80</jacoco.floor.app.unichat.settings>
         <jacoco.floor.app.unichat.stt>0.85</jacoco.floor.app.unichat.stt>
         <jacoco.floor.app.unichat.ui>0.80</jacoco.floor.app.unichat.ui>

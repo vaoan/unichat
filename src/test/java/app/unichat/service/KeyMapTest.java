@@ -169,7 +169,8 @@ class KeyMapTest {
                 List.of("Up", "Down", "Left", "Right").stream().map(k -> on(k, Zone.CHOICE)).toList());
         assertEquals(KeyAction.TO_LIST, on("Down", Zone.SEARCH));
         assertEquals(KeyAction.CHOOSE, on("Enter", Zone.SEARCH, Flag.HAS_TEXT), "the first found");
-        assertEquals(KeyAction.CHOOSE_FIRST, on("Enter", Zone.SEARCH), "nothing written: the first shown, where a part offers one");
+        assertEquals(KeyAction.NONE, on("Enter", Zone.SEARCH), "nothing written: nothing found to choose");
+        assertEquals(KeyAction.CHOOSE, on("Enter", Zone.SEARCH, Flag.LISTS_ALL), "but the first of a search that lists all (review)");
         assertEquals(KeyAction.SEND, on("Shortcut+Enter", Zone.SHEET));
         assertEquals(KeyAction.NONE, on("Enter", Zone.SHEET), "Enter alone chooses a chat");
         assertEquals(KeyAction.DISCARD, on("Esc", Zone.VOICE));
@@ -324,5 +325,20 @@ class KeyMapTest {
         org.junit.jupiter.api.Assertions.assertThrows(UnsupportedOperationException.class, () -> first.needs().add(Flag.TYPES));
         org.junit.jupiter.api.Assertions.assertThrows(UnsupportedOperationException.class, () -> first.refuses().add(Flag.TYPES));
         org.junit.jupiter.api.Assertions.assertThrows(UnsupportedOperationException.class, () -> first.keys().add("Q"));
+    }
+
+    @Test
+    void anActionsKeysAreAllWrittenInThePersonsLanguage() {
+        java.util.Locale was = I18n.locale();
+        try {
+            I18n.use("es");
+            assertEquals("Enter o Espacio o Menú", mac.allKeysOf(KeyAction.MESSAGE_MENU), "the review: Space and Menu read in Spanish");
+            assertEquals("Inicio", mac.keysOf(KeyAction.FIRST));
+            I18n.use("en");
+            assertEquals("Enter or Space or Menu", mac.allKeysOf(KeyAction.MESSAGE_MENU));
+            assertEquals("", mac.allKeysOf(KeyAction.NONE));
+        } finally {
+            I18n.use(was.toLanguageTag());
+        }
     }
 }

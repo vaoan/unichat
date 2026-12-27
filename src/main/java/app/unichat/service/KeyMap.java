@@ -38,6 +38,8 @@ public final class KeyMap implements Keys {
     private static final Set<Zone> COMPOSER = EnumSet.of(Zone.COMPOSER);
     private static final Set<Flag> NO_FLAGS = EnumSet.noneOf(Flag.class);
     private static final Set<Flag> A_CHAT = EnumSet.of(Flag.CHAT_OPEN);
+    /** Keys with a word for a name, written in the person's language ({@code keys.Space}…). */
+    private static final List<String> WORDS = List.of("PageDown", "PageUp", "Space", "Menu", "Home", "End");
     /** The characters macOS puts ⌘` on, on the keyboards Unichat's people use (US, Spanish). */
     private static final List<String> WINDOW_KEYS = List.of("`", "<", ">", "º", "ª");
     /** The core's keys, for this computer and the person's settings (after the constants it is made of). */
@@ -204,7 +206,22 @@ public final class KeyMap implements Keys {
     @Override
     public String keysOf(KeyAction action) {
         List<String> keys = bindings().keysOf(action);
-        return keys.isEmpty() ? "" : KeyNames.shown(keys.getFirst(), mac);
+        return keys.isEmpty() ? "" : shown(keys.getFirst());
+    }
+
+    @Override
+    public String allKeysOf(KeyAction action) {
+        return String.join(I18n.t("keys.or"), bindings().keysOf(action).stream().map(this::shown).toList());
+    }
+
+    /** {@code key} as this computer writes it, a key with a word for a name in this language ("Espacio", "RePág"). */
+    private String shown(String key) {
+        String s = KeyNames.shown(key, mac);
+        for (String word : WORDS) {
+            boolean named = key.equals(word) || key.endsWith("+" + word);
+            if (named && s.endsWith(word)) return s.substring(0, s.length() - word.length()) + I18n.t("keys." + word);
+        }
+        return s;
     }
 
     private String keys(String between, KeyAction... actions) {

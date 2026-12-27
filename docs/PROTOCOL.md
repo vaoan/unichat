@@ -251,17 +251,17 @@ of its keys, the state's zone one of its zones, every flag it needs set and none
 `Shortcut` is ⌘ on a Mac and Ctrl elsewhere (`Ctrl` and `Meta` then name the other ones, a Mac's Ctrl and the Windows
 key); `<key>` is a letter `A`–`Z`, a digit (the numpad's too), one of `Esc Enter Space Tab Up Down Left Right Home End
 PageUp PageDown Backspace Delete Menu F1`…`F12`, `+`, `-`, `=`, `,`, the backquote, `<`, or else the one character the key typed (`º`, `!`), or
-else the key's own name; a sign typed under Shift whose name does nothing is asked again by the sign alone (`=` for a Spanish Shift+0, `>` for a US Shift+.), letters and digits never. The `state` is the zone with the focus (`RAIL`, `LIST`, `TIMELINE`, `COMPOSER`, `PANEL`,
+else the key's own name; a key whose name does nothing is asked again by the sign or digit it typed, Shift left out (`=` for a Spanish Shift+0, `>` for a US Shift+., `-` for a French 6 and `1` for its Shift+1), never with the shortcut, Ctrl or the Windows key held, never for a letter. The `state` is the zone with the focus (`RAIL`, `LIST`, `TIMELINE`, `COMPOSER`, `PANEL`,
 `SEARCH`: a search box, `TEXT`: any other box, `OTHER`, and the parts with keys of their own: `CHOICE`: one of many to
 choose, a chat to forward to, a picture, an emoji; `SHEET`: the forward sheet; `VOICE`: the voice note's bar; `VIEWER`: a
 picture's viewer; `VIDEO`: a video's player) and what is true there (`CHAT_OPEN`, `OVERLAY_OPEN`: a sheet or
 the command bar over the window, `HAS_TEXT`: the focused box has text, `REPLYING`: the message box replies or edits, `TYPES`: the key types a character,
 `PICKING`: the timeline picks several messages, `ZOOMED`: the viewer's picture is bigger than its place, `ON_BUTTON` and
-`ON_SLIDER`: the player's focus is on a button or a slider, which keep Space and the arrows). A window asks for every key
+`ON_SLIDER`: the player's focus is on a button or a slider, which keep Space and the arrows, `LISTS_ALL`: a search that lists everything with nothing written, where Enter takes the first shown). A window asks for every key
 of every part this way, and never reads a key itself.
 A key that types a character with no box to take it, with a chat open, answers `TYPE_INTO_COMPOSER`: the message box takes the
 focus and the character. `keys_keysOf(action)` writes an action's key as this computer does (`⌘K`, `Ctrl+K`; "" for
-none), for hints and menus; `keys_zoomKeys` and `keys_sendsWithoutEnter` write the zoom keys and what sends
+none), for hints and menus, and `keys_allKeysOf(action)` all its keys, in the person's language (`Enter o Espacio o Menú`); `keys_zoomKeys` and `keys_sendsWithoutEnter` write the zoom keys and what sends
 while Enter starts a line, for the settings pages' help; `keys_table` is every shortcut as a person reads it (Ajustes →
 Atajos draws it). A window with no keyboard only shows the table.
 

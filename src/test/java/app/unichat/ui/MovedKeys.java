@@ -49,6 +49,11 @@ public final class MovedKeys implements Keys {
         return keys.isEmpty() ? "" : KeyNames.shown(keys.getFirst(), Os.mac());
     }
 
+    @Override
+    public String allKeysOf(KeyAction action) {
+        return String.join(app.unichat.support.I18n.t("keys.or"), bindings().keysOf(action).stream().map(k -> KeyNames.shown(k, Os.mac())).toList());
+    }
+
     @Override public List<Row> table() { return REAL.table(); }
 
     @Override public String zoomKeys() { return REAL.zoomKeys(); }

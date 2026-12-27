@@ -47,9 +47,11 @@ public final class SearchFields {
     }
 
     /** Where the keyboard is in the search box {@code field}, for the core's keys: a search, with text in it or not. */
-    public static app.unichat.api.KeyState state(TextField field) {
-        return field.getText().isEmpty() ? app.unichat.api.KeyState.of(app.unichat.api.KeyState.Zone.SEARCH)
-                : app.unichat.api.KeyState.of(app.unichat.api.KeyState.Zone.SEARCH, app.unichat.api.KeyState.Flag.HAS_TEXT);
+    public static app.unichat.api.KeyState state(TextField field, app.unichat.api.KeyState.Flag... more) {
+        java.util.Set<app.unichat.api.KeyState.Flag> flags = java.util.EnumSet.noneOf(app.unichat.api.KeyState.Flag.class);
+        flags.addAll(java.util.List.of(more));
+        if (!field.getText().isEmpty()) flags.add(app.unichat.api.KeyState.Flag.HAS_TEXT);
+        return new app.unichat.api.KeyState(app.unichat.api.KeyState.Zone.SEARCH, flags);
     }
 
     /** Empties {@code focused} when it's a search box; the focus stays there. */

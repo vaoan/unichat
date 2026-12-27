@@ -340,7 +340,9 @@ class BuildRulesTest {
             m.put("app.unichat.model", "0.95");
             m.put("app.unichat.server", "0.70");
             m.put("app.unichat.service", "0.75");
+            m.put("app.unichat.service.compose", "0.90"); // the message box's, at 845f27d7+: 0.92 plain, 0.96 headless
             m.put("app.unichat.service.pages", "0.85");
+            m.put("app.unichat.service.picks", "0.85"); // stickers, GIFs and emoji picked, the same: 0.89 plain, 0.97 headless
             m.put("app.unichat.settings", "0.65");
             m.put("app.unichat.stt", "0.80");
             m.put("app.unichat.support", "0.90");
@@ -359,6 +361,8 @@ class BuildRulesTest {
         } else {
             m.put("app.unichat.assist", "0.90");
             m.put("app.unichat.service", "0.90");
+            m.put("app.unichat.service.compose", "0.95");
+            m.put("app.unichat.service.picks", "0.95");
             m.put("app.unichat.settings", "0.80");
             m.put("app.unichat.stt", "0.85");
             m.put("app.unichat.ui", "0.80");

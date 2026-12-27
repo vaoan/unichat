@@ -51,11 +51,6 @@ public final class Shortcuts {
         return Core.keys().keysOf(action);
     }
 
-    /** Every key of {@code action}'s binding ({@code "Enter / Space / Menu"}), as this computer writes them; "" for none. */
-    public static String allKeysOf(KeyAction action) {
-        return String.join(" / ", bindings().keysOf(action).stream().map(k -> KeyNames.shown(k, Os.mac())).toList());
-    }
-
     /** What {@code e} does where the keyboard is ({@code state}, and whether the key types a character), as the core says. */
     public static KeyAction action(KeyEvent e, KeyState state) {
         KeyState s = state;
@@ -67,23 +62,19 @@ public final class Shortcuts {
         KeyBindings kept = bindings();
         KeyAction a = kept.action(name(e), s);
         if (a != KeyAction.NONE) return a;
-        String typed = typed(e.getCode(), e.getText(), e.isShortcutDown(), e.isControlDown(), e.isMetaDown(), e.isAltDown(), e.isShiftDown(), Os.mac());
+        String typed = typed(e.getText(), e.isShortcutDown() || e.isControlDown() || e.isMetaDown(), e.isAltDown(), Os.mac());
         return typed == null ? a : kept.action(typed, s);
     }
 
     /**
-     * A punctuation key a layout puts under Shift, named by the character it typed when its key's name means nothing
-     * ({@link #action} tries it second): "=" is Shift+0 on a Spanish keyboard, "." Shift+; on a French one, ">"
-     * Shift+. on a US one. The shortcut, Ctrl, the Windows key and Alt as {@link #name}; Shift left out, the character
-     * says it. Null for anything else: no Shift, a letter or a digit (⌘⇧E is never ⌘E), nothing typed.
+     * A key named by the sign or digit it typed, when its key's name means nothing ({@link #action} tries it second):
+     * "=" is Shift+0 on a Spanish keyboard, "-" the 6 key and "1" Shift+1 on a French one, ">" Shift+. on a US one.
+     * Alt as {@link #name}; Shift left out, the character says it. Null with the shortcut, Ctrl or the Windows key held
+     * (⌘⇧, is never ⌘&lt;), for a letter (⇧E is never E), or when nothing was typed.
      */
-    static @org.jspecify.annotations.Nullable String typed(KeyCode code, String text, boolean shortcut, boolean ctrl, boolean meta,
-                                                           boolean alt, boolean shift, boolean mac) {
-        if (!shift || !types(text) || text.codePointCount(0, text.length()) != 1 || Character.isLetterOrDigit(text.codePointAt(0))) {
-            return null;
-        }
-        String typed = name(KeyCode.UNDEFINED, text, shortcut, ctrl, meta, alt, false, mac);
-        return typed.equals(name(code, text, shortcut, ctrl, meta, alt, shift, mac)) ? null : typed;
+    static @org.jspecify.annotations.Nullable String typed(String text, boolean command, boolean alt, boolean mac) {
+        if (command || !types(text) || text.codePointCount(0, text.length()) != 1 || Character.isLetter(text.codePointAt(0))) return null;
+        return name(KeyCode.UNDEFINED, text, false, false, false, alt, false, mac);
     }
 
     /** The core's keys ({@code Core.keys()}), asked once and again only after the core says they changed or another core is set. */

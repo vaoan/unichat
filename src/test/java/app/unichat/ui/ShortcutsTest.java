@@ -46,15 +46,14 @@ class ShortcutsTest {
     }
 
     @Test
-    void aShiftedSignIsAlsoNamedByWhatItTypes() {
-        assertEquals("=", Shortcuts.typed(KeyCode.DIGIT0, "=", false, false, false, false, true, false), "Shift+0 on a Spanish keyboard");
-        assertEquals(".", Shortcuts.typed(KeyCode.SEMICOLON, ".", false, false, false, false, true, false), "Shift+; on a French one");
-        assertEquals("<", Shortcuts.typed(KeyCode.COMMA, "<", false, false, false, false, true, false), "Shift+, on a US one");
-        assertEquals("Shortcut+=", Shortcuts.typed(KeyCode.DIGIT0, "=", true, true, false, false, true, false));
-        org.junit.jupiter.api.Assertions.assertNull(Shortcuts.typed(KeyCode.E, "E", true, true, false, false, true, false), "⌘⇧E is never ⌘E");
-        org.junit.jupiter.api.Assertions.assertNull(Shortcuts.typed(KeyCode.COMMA, ",", false, false, false, false, false, false), "no Shift");
-        org.junit.jupiter.api.Assertions.assertNull(Shortcuts.typed(KeyCode.DIGIT1, "1", false, false, false, false, true, false), "a digit");
-        assertEquals("!", Shortcuts.typed(KeyCode.UNDEFINED, "!", false, false, false, false, true, false), "Shift said by the sign");
+    void aKeyIsAlsoNamedByTheSignOrDigitItTypes() {
+        assertEquals("=", Shortcuts.typed("=", false, false, false), "Shift+0 on a Spanish keyboard");
+        assertEquals("-", Shortcuts.typed("-", false, false, false), "the 6 key on a French one (review)");
+        assertEquals("1", Shortcuts.typed("1", false, false, false), "Shift+1 on a French one (review)");
+        assertEquals("Alt+<", Shortcuts.typed("<", false, true, true));
+        org.junit.jupiter.api.Assertions.assertNull(Shortcuts.typed("<", true, false, true), "⌘⇧, is never ⌘< (review)");
+        org.junit.jupiter.api.Assertions.assertNull(Shortcuts.typed("E", false, false, false), "⇧E is never E");
+        org.junit.jupiter.api.Assertions.assertNull(Shortcuts.typed("", false, false, false), "nothing typed");
     }
 
     @Test
@@ -64,6 +63,16 @@ class ShortcutsTest {
                 javafx.scene.input.KeyEvent.KEY_PRESSED, "=", "=", KeyCode.DIGIT0, true, false, false, false), viewer), "= on a Spanish keyboard");
         assertEquals(app.unichat.api.KeyAction.PICTURE_BIGGER, Shortcuts.action(new javafx.scene.input.KeyEvent(
                 javafx.scene.input.KeyEvent.KEY_PRESSED, "+", "+", KeyCode.EQUALS, true, false, false, false), viewer), "+ on a US one");
+        assertEquals(app.unichat.api.KeyAction.PICTURE_SMALLER, Shortcuts.action(new javafx.scene.input.KeyEvent(
+                javafx.scene.input.KeyEvent.KEY_PRESSED, "-", "-", KeyCode.DIGIT6, false, false, false, false), viewer), "- on a French one (review)");
+        assertEquals(app.unichat.api.KeyAction.FIT, Shortcuts.action(new javafx.scene.input.KeyEvent(
+                javafx.scene.input.KeyEvent.KEY_PRESSED, "0", "0", KeyCode.DIGIT0, true, false, false, false), viewer), "a French Shift+0 types 0");
+        assertEquals(0.1, Shortcuts.action(new javafx.scene.input.KeyEvent(javafx.scene.input.KeyEvent.KEY_PRESSED, "1", "1", KeyCode.DIGIT1,
+                true, false, false, false), app.unichat.api.KeyState.of(app.unichat.api.KeyState.Zone.VIDEO)).seekPart(), 1e-9, "and Shift+1 seeks");
+        boolean mac = app.unichat.support.Os.mac();
+        assertEquals(app.unichat.api.KeyAction.NONE, Shortcuts.action(new javafx.scene.input.KeyEvent(javafx.scene.input.KeyEvent.KEY_PRESSED, "<",
+                "<", KeyCode.COMMA, true, !mac, false, mac), app.unichat.api.KeyState.of(app.unichat.api.KeyState.Zone.LIST)),
+                "a US ⌘⇧, goes to no other window (review)");
     }
 
     @Test
@@ -87,6 +96,8 @@ class ShortcutsTest {
         }
 
         @Override public String keysOf(app.unichat.api.KeyAction a) { return REAL.keysOf(a); }
+
+        @Override public String allKeysOf(app.unichat.api.KeyAction a) { return REAL.allKeysOf(a); }
 
         @Override public java.util.List<Row> table() { return REAL.table(); }
 
@@ -147,6 +158,8 @@ class ShortcutsTest {
         @Override public app.unichat.api.KeyAction action(String key, app.unichat.api.KeyState s) { return REAL.action(key, s); }
 
         @Override public String keysOf(app.unichat.api.KeyAction a) { return REAL.keysOf(a); }
+
+        @Override public String allKeysOf(app.unichat.api.KeyAction a) { return REAL.allKeysOf(a); }
 
         @Override public java.util.List<Row> table() { return REAL.table(); }
 

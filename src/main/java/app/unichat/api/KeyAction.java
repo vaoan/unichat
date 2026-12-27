@@ -23,9 +23,9 @@ public enum KeyAction {
     BOLD, UNDERLINE, STRIKE,
     // The timeline's own: picking several messages, and moving towards older ones (it stops following the newest).
     PICK, PICK_RANGE, END_PICKING, TOWARDS_OLDER,
-    // One of many to choose (a chat to forward to, a picture, an emoji), the search over them (CHOOSE: the first found;
-    // CHOOSE_FIRST: with nothing written, the first shown, where a part offers one), a sheet, the voice bar.
-    CHOOSE, CHOOSE_FIRST, TO_LIST, MOVE_UP, MOVE_DOWN, MOVE_LEFT, MOVE_RIGHT, DISCARD,
+    // One of many to choose (a chat to forward to, a picture, an emoji), the search over them (CHOOSE: the first found,
+    // or shown where a search lists all with nothing written), a sheet, the voice bar.
+    CHOOSE, TO_LIST, MOVE_UP, MOVE_DOWN, MOVE_LEFT, MOVE_RIGHT, DISCARD,
     // A picture's viewer (CLOSE leaves full screen, then closes).
     FULL_SCREEN, PREVIOUS, NEXT, FIRST, LAST, PAN_LEFT, PAN_RIGHT, PAN_UP, PAN_DOWN, PICTURE_BIGGER, PICTURE_SMALLER, FIT,
     ACTUAL_SIZE, ROTATE,

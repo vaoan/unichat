@@ -1,6 +1,6 @@
 {
   "$schema" : "https://json-schema.org/draft/2020-12/schema",
-  "version" : "13.0",
+  "version" : "14.0",
   "roles" : {
     "ai" : {
       "enabled" : [ {
@@ -2262,6 +2262,16 @@
         "types" : [ "java.lang.Runnable" ],
         "result" : {
           "type" : "null"
+        }
+      } ],
+      "allKeysOf" : [ {
+        "params" : [ {
+          "$ref" : "#/$defs/KeyAction",
+          "x-name" : "action"
+        } ],
+        "types" : [ "app.unichat.api.KeyAction" ],
+        "result" : {
+          "type" : "string"
         }
       } ],
       "bindings" : [ {
@@ -8068,7 +8078,7 @@
     },
     "KeyAction" : {
       "x-java" : "app.unichat.api.KeyAction",
-      "enum" : [ "NONE", "COMMAND_BAR", "NEW_CHAT", "SETTINGS", "FOCUS_COMPOSER", "FOCUS_SEARCH", "CLEAR_SEARCH", "CLOSE", "PREVIOUS_CHAT", "NEXT_CHAT", "PREVIOUS_UNREAD", "NEXT_UNREAD", "ARCHIVE", "TOGGLE_READ", "INFO", "AI_DRAFT", "AI_FIX", "NEXT_ZONE", "PREVIOUS_ZONE", "ZOOM_IN", "ZOOM_OUT", "ZOOM_RESET", "VIEW_INBOX", "VIEW_UNREAD", "VIEW_FAVORITES", "VIEW_LOW_PRIORITY", "VIEW_ARCHIVED", "FOLDERS", "ACCOUNTS", "ADD_ACCOUNT", "LOG_OUT", "LOAD_OLDER", "PASTE_INTO_CHAT", "TYPE_INTO_COMPOSER", "REPLY", "TRANSCRIBE", "EDIT", "PLAY", "COPY", "MESSAGE_MENU", "TO_COMPOSER", "SEND", "NEW_LINE", "SELECT_LINE_UP", "SELECT_LINE_DOWN", "SELECT_TO_START", "SELECT_TO_END", "CANCEL_MODE", "EDIT_LAST", "BOLD", "UNDERLINE", "STRIKE", "PICK", "PICK_RANGE", "END_PICKING", "TOWARDS_OLDER", "CHOOSE", "CHOOSE_FIRST", "TO_LIST", "MOVE_UP", "MOVE_DOWN", "MOVE_LEFT", "MOVE_RIGHT", "DISCARD", "FULL_SCREEN", "PREVIOUS", "NEXT", "FIRST", "LAST", "PAN_LEFT", "PAN_RIGHT", "PAN_UP", "PAN_DOWN", "PICTURE_BIGGER", "PICTURE_SMALLER", "FIT", "ACTUAL_SIZE", "ROTATE", "PLAY_PAUSE", "SEEK_BACK", "SEEK_FORWARD", "SKIP_BACK", "SKIP_FORWARD", "LOUDER", "QUIETER", "MUTE", "FASTER", "SLOWER", "FRAME_NEXT", "FRAME_PREVIOUS", "TO_START", "TO_END", "SEEK_0", "SEEK_10", "SEEK_20", "SEEK_30", "SEEK_40", "SEEK_50", "SEEK_60", "SEEK_70", "SEEK_80", "SEEK_90", "NEXT_WINDOW", "PREVIOUS_WINDOW", "BRING_FRONT" ]
+      "enum" : [ "NONE", "COMMAND_BAR", "NEW_CHAT", "SETTINGS", "FOCUS_COMPOSER", "FOCUS_SEARCH", "CLEAR_SEARCH", "CLOSE", "PREVIOUS_CHAT", "NEXT_CHAT", "PREVIOUS_UNREAD", "NEXT_UNREAD", "ARCHIVE", "TOGGLE_READ", "INFO", "AI_DRAFT", "AI_FIX", "NEXT_ZONE", "PREVIOUS_ZONE", "ZOOM_IN", "ZOOM_OUT", "ZOOM_RESET", "VIEW_INBOX", "VIEW_UNREAD", "VIEW_FAVORITES", "VIEW_LOW_PRIORITY", "VIEW_ARCHIVED", "FOLDERS", "ACCOUNTS", "ADD_ACCOUNT", "LOG_OUT", "LOAD_OLDER", "PASTE_INTO_CHAT", "TYPE_INTO_COMPOSER", "REPLY", "TRANSCRIBE", "EDIT", "PLAY", "COPY", "MESSAGE_MENU", "TO_COMPOSER", "SEND", "NEW_LINE", "SELECT_LINE_UP", "SELECT_LINE_DOWN", "SELECT_TO_START", "SELECT_TO_END", "CANCEL_MODE", "EDIT_LAST", "BOLD", "UNDERLINE", "STRIKE", "PICK", "PICK_RANGE", "END_PICKING", "TOWARDS_OLDER", "CHOOSE", "TO_LIST", "MOVE_UP", "MOVE_DOWN", "MOVE_LEFT", "MOVE_RIGHT", "DISCARD", "FULL_SCREEN", "PREVIOUS", "NEXT", "FIRST", "LAST", "PAN_LEFT", "PAN_RIGHT", "PAN_UP", "PAN_DOWN", "PICTURE_BIGGER", "PICTURE_SMALLER", "FIT", "ACTUAL_SIZE", "ROTATE", "PLAY_PAUSE", "SEEK_BACK", "SEEK_FORWARD", "SKIP_BACK", "SKIP_FORWARD", "LOUDER", "QUIETER", "MUTE", "FASTER", "SLOWER", "FRAME_NEXT", "FRAME_PREVIOUS", "TO_START", "TO_END", "SEEK_0", "SEEK_10", "SEEK_20", "SEEK_30", "SEEK_40", "SEEK_50", "SEEK_60", "SEEK_70", "SEEK_80", "SEEK_90", "NEXT_WINDOW", "PREVIOUS_WINDOW", "BRING_FRONT" ]
     },
     "KeyBindings" : {
       "x-java" : "app.unichat.api.KeyBindings",
@@ -8151,7 +8161,7 @@
     },
     "KeyState.Flag" : {
       "x-java" : "app.unichat.api.KeyState$Flag",
-      "enum" : [ "CHAT_OPEN", "OVERLAY_OPEN", "HAS_TEXT", "REPLYING", "TYPES", "PICKING", "ZOOMED", "ON_BUTTON", "ON_SLIDER" ]
+      "enum" : [ "CHAT_OPEN", "OVERLAY_OPEN", "HAS_TEXT", "REPLYING", "TYPES", "PICKING", "ZOOMED", "ON_BUTTON", "ON_SLIDER", "LISTS_ALL" ]
     },
     "KeyState.Zone" : {
       "x-java" : "app.unichat.api.KeyState$Zone",

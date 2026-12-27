@@ -30,6 +30,12 @@ public interface Keys {
     /** {@code action}'s key as this computer writes it ({@code "⌘K"}), for a hint, a tooltip or a menu; "" for none. */
     String keysOf(KeyAction action);
 
+    /**
+     * Every key of {@code action} as this computer writes them, in this language ({@code "Enter o Espacio o Menú"}), for
+     * a help that names them all; "" for none.
+     */
+    String allKeysOf(KeyAction action);
+
     /** Every shortcut, in the order a person reads them. */
     List<Row> table();
 
@@ -44,6 +50,8 @@ public interface Keys {
         @Override public KeyAction action(String key, KeyState state) { return KeyAction.NONE; }
 
         @Override public String keysOf(KeyAction action) { return ""; }
+
+        @Override public String allKeysOf(KeyAction action) { return ""; }
 
         @Override public List<Row> table() { return List.of(); }
 

@@ -55,6 +55,7 @@ forwards.sendCapture
 forwards.stopGoing
 forwards.targets
 keys.addChangeListener
+keys.allKeysOf
 keys.bindings
 keys.keysOf
 keys.removeChangeListener

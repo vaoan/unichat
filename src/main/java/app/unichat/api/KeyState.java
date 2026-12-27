@@ -35,7 +35,8 @@ public record KeyState(Zone zone, Set<Flag> flags) {
         /** The timeline picks several messages (Space picks, Esc ends). */ PICKING,
         /** The picture is bigger than its place: the arrows move it, not to the next. */ ZOOMED,
         /** The focus is on a button: Space and Enter press it. */ ON_BUTTON,
-        /** The focus is on a slider: the arrows move it. */ ON_SLIDER
+        /** The focus is on a slider: the arrows move it. */ ON_SLIDER,
+        /** A search that lists everything with nothing written (the emoji's): Enter takes the first shown. */ LISTS_ALL
     }
 
     public KeyState {

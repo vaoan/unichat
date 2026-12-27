@@ -39,7 +39,7 @@ final class PartKeys {
         b.add(in(Zone.CHOICE, KeyAction.MOVE_RIGHT, "Right"));
         b.add(in(Zone.SEARCH, KeyAction.TO_LIST, "Down"));
         b.add(needs(Zone.SEARCH, Flag.HAS_TEXT, KeyAction.CHOOSE, "Enter")); // the first found
-        b.add(in(Zone.SEARCH, KeyAction.CHOOSE_FIRST, "Enter")); // nothing written: the first shown, where a part offers one
+        b.add(needs(Zone.SEARCH, Flag.LISTS_ALL, KeyAction.CHOOSE, "Enter")); // nothing written: the first of all it lists
         b.add(in(Zone.SHEET, KeyAction.SEND, Keys.SHORTCUT + "Enter")); // Enter alone chooses a chat
         b.add(in(Zone.VOICE, KeyAction.DISCARD, "Esc"));
         viewer(b);

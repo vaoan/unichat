@@ -143,6 +143,12 @@ class CoreKeysUiTest {
         type(t.scene, chats, "h");
         FxWait.until("a letter typed in the chat list while picking goes to the box, as it did (review)",
                 () -> t.input().getText().endsWith("h"));
+        FxWait.onFx(() -> {
+            javafx.scene.input.Clipboard.getSystemClipboard().setContent(Map.of(javafx.scene.input.DataFormat.PLAIN_TEXT, "pegado"));
+            chats.requestFocus();
+        });
+        press(chats, KeyCode.V, false, true);
+        FxWait.until("⌘V in the chat list while picking pastes into the box, as it did (review)", () -> t.input().getText().endsWith("pegado"));
         FxWait.onFx(() -> t.list().requestFocus());
         press(t.list(), KeyCode.Q);
         FxWait.until("picking ended", () -> t.scene.getRoot().lookup(".selection-bar") == null);
@@ -175,6 +181,9 @@ class CoreKeysUiTest {
     void aNewLineReplacesWhatsSelected() throws Exception {
         TimelineWindow t = open();
         app.unichat.api.Core.preferences().setSendOnEnter(false);
+        // Asked afresh: the core tells of the change through the preferences it followed when first asked, and an
+        // earlier test of the run may have used others (Core.use).
+        MovedKeys.use(Map.of());
         try {
             FxWait.onFx(() -> {
                 t.input().requestFocus();
@@ -235,7 +244,7 @@ class CoreKeysUiTest {
                     .anyMatch(n -> n instanceof Button b && I18n.t("thread.archive", archive).equals(b.getAccessibleText()))), "the archive button");
             String help = FxWait.fx(() -> scene.getRoot().lookup(".timeline").getAccessibleHelp());
             assertTrue(help.contains(KeyNames.shown("Shortcut+G", Os.mac())) && help.contains("Y "), help);
-            assertTrue(help.contains("Enter / X"), "every key that opens the actions (review): " + help);
+            assertTrue(help.contains("Enter" + I18n.t("keys.or") + "X"), "every key that opens the actions (review): " + help);
         } finally {
             svc.stop();
             FxWait.onFx(() -> {

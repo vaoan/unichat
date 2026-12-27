@@ -71,12 +71,11 @@ public final class EmojiGrid extends javafx.scene.layout.VBox {
         search.getStyleClass().add("emoji-search");
         search.textProperty().addListener(o -> show());
         search.setOnKeyPressed(e -> {
-            KeyAction a = Shortcuts.action(e, SearchFields.state(search));
-            boolean choose = a == KeyAction.CHOOSE || a == KeyAction.CHOOSE_FIRST; // found, or the first shown with nothing written
-            if (a == KeyAction.TO_LIST || choose) {
+            KeyAction a = Shortcuts.action(e, SearchFields.state(search, KeyState.Flag.LISTS_ALL));
+            if (a == KeyAction.TO_LIST || a == KeyAction.CHOOSE) {
                 int first = EmojiRows.nextEmojiRow(list.getItems(), -1, 1);
                 if (first < 0) return;
-                if (choose) use(((EmojiRows.Emojis) list.getItems().get(first)).emoji().get(0)); // the first found
+                if (a == KeyAction.CHOOSE) use(((EmojiRows.Emojis) list.getItems().get(first)).emoji().get(0)); // the first found
                 else focusFirst(first);
                 e.consume();
             }
