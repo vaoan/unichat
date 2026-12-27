@@ -117,7 +117,7 @@ class PlaceSheetUiTest {
 
     @Test
     void shortcutNAsksTheCoreForTheNewChatSheet() throws Exception {
-        FxWait.onFx(view::showNewChat);
+        FxWait.onFx(() -> view.command(app.unichat.api.KeyAction.NEW_CHAT));
         FxWait.settled();
         assertEquals(new Sheet(Sheet.Kind.NEW_CHAT, null, ""), roles.place().place().sheet());
         FxWait.until("the new chat sheet", () -> newChat() != null);

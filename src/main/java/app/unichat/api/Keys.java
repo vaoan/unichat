@@ -43,8 +43,8 @@ public interface Keys {
 
         @Override public KeyBindings bindings() { return KeyBindings.NONE; }
 
-        @Override public void addChangeListener(Runnable l) { }
+        @Override public void addChangeListener(Runnable l) { /* no keys: none ever change */ }
 
-        @Override public void removeChangeListener(Runnable l) { }
+        @Override public void removeChangeListener(Runnable l) { /* none was kept */ }
     };
 }

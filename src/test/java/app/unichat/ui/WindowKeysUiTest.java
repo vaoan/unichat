@@ -86,26 +86,26 @@ class WindowKeysUiTest {
         svc.stop();
     }
 
-    private KeyState focusAndAsk(Node n) throws Exception {
+    private KeyState focusAndAsk(Node n) throws InterruptedException {
         FxWait.onFx(n::requestFocus);
-        return FxWait.fx(view::keyState);
+        return FxWait.fx(view.shortcuts::state);
     }
 
-    private static void press(Node target, KeyCode code, String text, boolean shortcut) throws Exception {
+    private static void press(Node target, KeyCode code, String text, boolean shortcut) throws InterruptedException {
         boolean mac = app.unichat.support.Os.mac();
         FxWait.onFx(() -> Event.fireEvent(target,
                 new KeyEvent(KeyEvent.KEY_PRESSED, text, text, code, false, shortcut && !mac, false, shortcut && mac)));
         FxWait.settled();
     }
 
-    private <T extends Node> T find(String selector, Class<T> type) throws Exception {
+    private <T extends Node> T find(String selector, Class<T> type) throws InterruptedException {
         return type.cast(Objects.requireNonNull(FxWait.fx(() -> view.lookup(selector)), selector));
     }
 
     @Test
     void whereTheKeyboardIsIsSaidAsTheCoreNamesIt() throws Exception {
         FxWait.onFx(() -> view.list().focusSearch());
-        assertEquals(Zone.SEARCH, FxWait.fx(view::keyState).zone(), "a search box");
+        assertEquals(Zone.SEARCH, FxWait.fx(view.shortcuts::state).zone(), "a search box");
         TextArea box = find(".composer-input", TextArea.class);
         KeyState composer = focusAndAsk(box);
         assertEquals(Zone.COMPOSER, composer.zone());
@@ -119,11 +119,11 @@ class WindowKeysUiTest {
         assertEquals(Zone.OTHER, onButton.zone(), "the message box's buttons are buttons");
         FxWait.onFx(() -> box.setText("hola"));
         FxWait.onFx(box::requestFocus);
-        assertTrue(FxWait.fx(view::keyState).has(Flag.HAS_TEXT));
+        assertTrue(FxWait.fx(view.shortcuts::state).has(Flag.HAS_TEXT));
         FxWait.onFx(() -> view.thread().focusTimeline());
-        assertEquals(Zone.TIMELINE, FxWait.fx(view::keyState).zone());
+        assertEquals(Zone.TIMELINE, FxWait.fx(view.shortcuts::state).zone());
         FxWait.onFx(() -> view.list().focusList());
-        assertEquals(Zone.LIST, FxWait.fx(view::keyState).zone());
+        assertEquals(Zone.LIST, FxWait.fx(view.shortcuts::state).zone());
         TextField plain = FxWait.fx(() -> {
             TextField f = new TextField();
             view.getChildren().add(f);
@@ -131,10 +131,10 @@ class WindowKeysUiTest {
         });
         assertEquals(Zone.TEXT, focusAndAsk(plain).zone(), "any other box");
         FxWait.onFx(() -> view.getChildren().remove(plain));
-        assertFalse(FxWait.fx(view::keyState).has(Flag.REPLYING));
+        assertFalse(FxWait.fx(view.shortcuts::state).has(Flag.REPLYING));
         List<Message> msgs = svc.messages(CHAT);
         FxWait.onFx(() -> view.thread().composer().reply(msgs.getLast()));
-        assertTrue(FxWait.fx(view::keyState).has(Flag.REPLYING), "it replies");
+        assertTrue(FxWait.fx(view.shortcuts::state).has(Flag.REPLYING), "it replies");
     }
 
     @Test
@@ -150,9 +150,7 @@ class WindowKeysUiTest {
     @Test
     void pastingFromTheListGoesToTheOpenChatsBox() throws Exception {
         FxWait.onFx(() -> {
-            javafx.scene.input.ClipboardContent c = new javafx.scene.input.ClipboardContent();
-            c.putString("pegado");
-            javafx.scene.input.Clipboard.getSystemClipboard().setContent(c);
+            javafx.scene.input.Clipboard.getSystemClipboard().setContent(java.util.Map.of(javafx.scene.input.DataFormat.PLAIN_TEXT, "pegado"));
             view.list().focusList();
         });
         Node list = FxWait.fx(() -> view.getScene().getFocusOwner());
@@ -189,7 +187,7 @@ class WindowKeysUiTest {
         ListView<app.unichat.api.Commands.Offer> found = find(".command-list", ListView.class);
         FxWait.until("New chat offered with its keys", () -> found.lookupAll(".command-hint").stream()
                 .anyMatch(n -> Shortcuts.keysOf(KeyAction.NEW_CHAT).equals(((Label) n).getText())));
-        FxWait.onFx(() -> view.hideOverlay());
+        FxWait.onFx(view::hideOverlay);
 
         FxWait.onFx(() -> view.command(KeyAction.FOLDERS));
         FxWait.until("the folders", () -> view.list().foldersOpen());

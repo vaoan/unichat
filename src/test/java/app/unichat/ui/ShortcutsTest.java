@@ -56,20 +56,20 @@ class ShortcutsTest {
         final java.util.concurrent.atomic.AtomicInteger asked = new java.util.concurrent.atomic.AtomicInteger();
         final java.util.concurrent.atomic.AtomicInteger bindings = new java.util.concurrent.atomic.AtomicInteger();
         final java.util.List<Runnable> listeners = new java.util.concurrent.CopyOnWriteArrayList<>();
-        final app.unichat.api.Keys real = app.unichat.service.KeyMap.ROLE;
+        static final app.unichat.api.Keys REAL = app.unichat.service.KeyMap.ROLE;
 
         @Override public app.unichat.api.KeyAction action(String key, app.unichat.api.KeyState s) {
             asked.incrementAndGet();
-            return real.action(key, s);
+            return REAL.action(key, s);
         }
 
-        @Override public String keysOf(app.unichat.api.KeyAction a) { return real.keysOf(a); }
+        @Override public String keysOf(app.unichat.api.KeyAction a) { return REAL.keysOf(a); }
 
-        @Override public java.util.List<Row> table() { return real.table(); }
+        @Override public java.util.List<Row> table() { return REAL.table(); }
 
         @Override public app.unichat.api.KeyBindings bindings() {
             bindings.incrementAndGet();
-            return real.bindings();
+            return REAL.bindings();
         }
 
         @Override public void addChangeListener(Runnable l) { listeners.add(l); }
@@ -114,19 +114,19 @@ class ShortcutsTest {
         final Object lock = new Object();
         final java.util.concurrent.CountDownLatch asking = new java.util.concurrent.CountDownLatch(1);
         final java.util.List<Runnable> listeners = new java.util.concurrent.CopyOnWriteArrayList<>();
-        final app.unichat.api.Keys real = app.unichat.service.KeyMap.ROLE;
+        static final app.unichat.api.Keys REAL = app.unichat.service.KeyMap.ROLE;
         volatile boolean signal;
 
-        @Override public app.unichat.api.KeyAction action(String key, app.unichat.api.KeyState s) { return real.action(key, s); }
+        @Override public app.unichat.api.KeyAction action(String key, app.unichat.api.KeyState s) { return REAL.action(key, s); }
 
-        @Override public String keysOf(app.unichat.api.KeyAction a) { return real.keysOf(a); }
+        @Override public String keysOf(app.unichat.api.KeyAction a) { return REAL.keysOf(a); }
 
-        @Override public java.util.List<Row> table() { return real.table(); }
+        @Override public java.util.List<Row> table() { return REAL.table(); }
 
         @Override public app.unichat.api.KeyBindings bindings() {
             if (signal) asking.countDown();
             synchronized (lock) {
-                return real.bindings();
+                return REAL.bindings();
             }
         }
 

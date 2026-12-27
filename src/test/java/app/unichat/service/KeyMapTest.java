@@ -17,61 +17,6 @@ import java.util.EnumSet;
 import java.util.List;
 import java.util.Set;
 
-import static app.unichat.api.KeyAction.ACCOUNTS;
-import static app.unichat.api.KeyAction.ADD_ACCOUNT;
-import static app.unichat.api.KeyAction.AI_DRAFT;
-import static app.unichat.api.KeyAction.AI_FIX;
-import static app.unichat.api.KeyAction.ARCHIVE;
-import static app.unichat.api.KeyAction.BOLD;
-import static app.unichat.api.KeyAction.BRING_FRONT;
-import static app.unichat.api.KeyAction.CANCEL_MODE;
-import static app.unichat.api.KeyAction.CLEAR_SEARCH;
-import static app.unichat.api.KeyAction.CLOSE;
-import static app.unichat.api.KeyAction.COMMAND_BAR;
-import static app.unichat.api.KeyAction.COPY;
-import static app.unichat.api.KeyAction.EDIT;
-import static app.unichat.api.KeyAction.EDIT_LAST;
-import static app.unichat.api.KeyAction.FOCUS_COMPOSER;
-import static app.unichat.api.KeyAction.FOCUS_SEARCH;
-import static app.unichat.api.KeyAction.FOLDERS;
-import static app.unichat.api.KeyAction.INFO;
-import static app.unichat.api.KeyAction.LOAD_OLDER;
-import static app.unichat.api.KeyAction.LOG_OUT;
-import static app.unichat.api.KeyAction.MESSAGE_MENU;
-import static app.unichat.api.KeyAction.NEW_CHAT;
-import static app.unichat.api.KeyAction.NEW_LINE;
-import static app.unichat.api.KeyAction.NEXT_CHAT;
-import static app.unichat.api.KeyAction.NEXT_UNREAD;
-import static app.unichat.api.KeyAction.NEXT_WINDOW;
-import static app.unichat.api.KeyAction.NEXT_ZONE;
-import static app.unichat.api.KeyAction.NONE;
-import static app.unichat.api.KeyAction.PASTE_INTO_CHAT;
-import static app.unichat.api.KeyAction.PLAY;
-import static app.unichat.api.KeyAction.PREVIOUS_CHAT;
-import static app.unichat.api.KeyAction.PREVIOUS_UNREAD;
-import static app.unichat.api.KeyAction.PREVIOUS_WINDOW;
-import static app.unichat.api.KeyAction.PREVIOUS_ZONE;
-import static app.unichat.api.KeyAction.REPLY;
-import static app.unichat.api.KeyAction.SELECT_LINE_DOWN;
-import static app.unichat.api.KeyAction.SELECT_LINE_UP;
-import static app.unichat.api.KeyAction.SELECT_TO_END;
-import static app.unichat.api.KeyAction.SELECT_TO_START;
-import static app.unichat.api.KeyAction.SEND;
-import static app.unichat.api.KeyAction.SETTINGS;
-import static app.unichat.api.KeyAction.STRIKE;
-import static app.unichat.api.KeyAction.TOGGLE_READ;
-import static app.unichat.api.KeyAction.TO_COMPOSER;
-import static app.unichat.api.KeyAction.TRANSCRIBE;
-import static app.unichat.api.KeyAction.TYPE_INTO_COMPOSER;
-import static app.unichat.api.KeyAction.UNDERLINE;
-import static app.unichat.api.KeyAction.VIEW_ARCHIVED;
-import static app.unichat.api.KeyAction.VIEW_FAVORITES;
-import static app.unichat.api.KeyAction.VIEW_INBOX;
-import static app.unichat.api.KeyAction.VIEW_LOW_PRIORITY;
-import static app.unichat.api.KeyAction.VIEW_UNREAD;
-import static app.unichat.api.KeyAction.ZOOM_IN;
-import static app.unichat.api.KeyAction.ZOOM_OUT;
-import static app.unichat.api.KeyAction.ZOOM_RESET;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertNotEquals;
 import static org.junit.jupiter.api.Assertions.assertTrue;
@@ -99,145 +44,146 @@ class KeyMapTest {
 
     @Test
     void theWindowsKeysAreItsActions() {
-        assertEquals(COMMAND_BAR, on("Shortcut+K", Zone.LIST));
-        assertEquals(COMMAND_BAR, on("Shortcut+K", Zone.COMPOSER, Flag.CHAT_OPEN));
-        assertEquals(NEW_CHAT, on("Shortcut+N", Zone.OTHER));
-        assertEquals(SETTINGS, on("Shortcut+,", Zone.LIST));
-        assertEquals(FOCUS_COMPOSER, on("Shortcut+L", Zone.LIST, Flag.CHAT_OPEN));
-        assertEquals(NONE, on("Shortcut+L", Zone.LIST), "no chat, no box to go to");
-        assertEquals(FOCUS_SEARCH, on("Shortcut+F", Zone.TIMELINE, Flag.CHAT_OPEN));
-        assertEquals(PREVIOUS_CHAT, on("Alt+Up", Zone.LIST));
-        assertEquals(NEXT_CHAT, on("Alt+Down", Zone.COMPOSER, Flag.CHAT_OPEN));
-        assertEquals(PREVIOUS_UNREAD, on("Alt+Shift+Up", Zone.LIST));
-        assertEquals(NEXT_UNREAD, on("Alt+Shift+Down", Zone.LIST));
-        for (var k : List.of(List.of("Shortcut+E", ARCHIVE), List.of("Shortcut+Shift+U", TOGGLE_READ), List.of("Shortcut+Shift+I", INFO),
-                List.of("Shortcut+I", AI_DRAFT), List.of("Shortcut+O", AI_FIX))) {
+        assertEquals(KeyAction.COMMAND_BAR, on("Shortcut+K", Zone.LIST));
+        assertEquals(KeyAction.COMMAND_BAR, on("Shortcut+K", Zone.COMPOSER, Flag.CHAT_OPEN));
+        assertEquals(KeyAction.NEW_CHAT, on("Shortcut+N", Zone.OTHER));
+        assertEquals(KeyAction.SETTINGS, on("Shortcut+,", Zone.LIST));
+        assertEquals(KeyAction.FOCUS_COMPOSER, on("Shortcut+L", Zone.LIST, Flag.CHAT_OPEN));
+        assertEquals(KeyAction.NONE, on("Shortcut+L", Zone.LIST), "no chat, no box to go to");
+        assertEquals(KeyAction.FOCUS_SEARCH, on("Shortcut+F", Zone.TIMELINE, Flag.CHAT_OPEN));
+        assertEquals(KeyAction.PREVIOUS_CHAT, on("Alt+Up", Zone.LIST));
+        assertEquals(KeyAction.NEXT_CHAT, on("Alt+Down", Zone.COMPOSER, Flag.CHAT_OPEN));
+        assertEquals(KeyAction.PREVIOUS_UNREAD, on("Alt+Shift+Up", Zone.LIST));
+        assertEquals(KeyAction.NEXT_UNREAD, on("Alt+Shift+Down", Zone.LIST));
+        for (var k : List.of(List.of("Shortcut+E", KeyAction.ARCHIVE), List.of("Shortcut+Shift+U", KeyAction.TOGGLE_READ), List.of("Shortcut+Shift+I", KeyAction.INFO),
+                List.of("Shortcut+I", KeyAction.AI_DRAFT), List.of("Shortcut+O", KeyAction.AI_FIX))) {
             assertEquals(k.get(1), on((String) k.get(0), Zone.LIST, Flag.CHAT_OPEN), k.get(0) + " with a chat");
-            assertEquals(NONE, on((String) k.get(0), Zone.LIST), k.get(0) + " with none");
+            assertEquals(KeyAction.NONE, on((String) k.get(0), Zone.LIST), k.get(0) + " with none");
         }
-        assertEquals(NEXT_ZONE, on("F6", Zone.RAIL));
-        assertEquals(PREVIOUS_ZONE, on("Shift+F6", Zone.COMPOSER, Flag.CHAT_OPEN));
-        for (String k : List.of("Shortcut++", "Shortcut+=", "Shortcut+Shift++", "Shortcut+Shift+=")) assertEquals(ZOOM_IN, on(k, Zone.LIST), k);
-        for (String k : List.of("Shortcut+-", "Shortcut+Shift+-")) assertEquals(ZOOM_OUT, on(k, Zone.LIST), k);
-        assertEquals(ZOOM_RESET, on("Shortcut+0", Zone.LIST));
-        assertEquals(List.of(VIEW_INBOX, VIEW_UNREAD, VIEW_FAVORITES, VIEW_LOW_PRIORITY, NONE),
+        assertEquals(KeyAction.NEXT_ZONE, on("F6", Zone.RAIL));
+        assertEquals(KeyAction.PREVIOUS_ZONE, on("Shift+F6", Zone.COMPOSER, Flag.CHAT_OPEN));
+        for (String k : List.of("Shortcut++", "Shortcut+=", "Shortcut+Shift++", "Shortcut+Shift+=")) assertEquals(KeyAction.ZOOM_IN, on(k, Zone.LIST), k);
+        for (String k : List.of("Shortcut+-", "Shortcut+Shift+-")) assertEquals(KeyAction.ZOOM_OUT, on(k, Zone.LIST), k);
+        assertEquals(KeyAction.ZOOM_RESET, on("Shortcut+0", Zone.LIST));
+        assertEquals(List.of(KeyAction.VIEW_INBOX, KeyAction.VIEW_UNREAD, KeyAction.VIEW_FAVORITES, KeyAction.VIEW_LOW_PRIORITY, KeyAction.NONE),
                 List.of("1", "2", "3", "4", "5").stream().map(d -> on("Shortcut+" + d, Zone.LIST)).toList());
-        assertEquals(PASTE_INTO_CHAT, on("Shortcut+V", Zone.LIST, Flag.CHAT_OPEN));
-        assertEquals(NONE, on("Shortcut+V", Zone.COMPOSER, Flag.CHAT_OPEN), "a box pastes by itself");
-        assertEquals(NONE, on("Shortcut+V", Zone.LIST, Flag.CHAT_OPEN, Flag.OVERLAY_OPEN));
+        assertEquals(KeyAction.PASTE_INTO_CHAT, on("Shortcut+V", Zone.LIST, Flag.CHAT_OPEN));
+        assertEquals(KeyAction.NONE, on("Shortcut+V", Zone.COMPOSER, Flag.CHAT_OPEN), "a box pastes by itself");
+        assertEquals(KeyAction.NONE, on("Shortcut+V", Zone.LIST, Flag.CHAT_OPEN, Flag.OVERLAY_OPEN));
     }
 
     @Test
     void typingGoesToTheComposerOnlyOutsideABox() {
         for (String k : List.of("A", "Shift+A", "1", "Shift+!", "Alt+A", "Alt+Shift+º")) {
-            assertEquals(TYPE_INTO_COMPOSER, on(k, Zone.LIST, Flag.CHAT_OPEN, Flag.TYPES), k);
+            assertEquals(KeyAction.TYPE_INTO_COMPOSER, on(k, Zone.LIST, Flag.CHAT_OPEN, Flag.TYPES), k);
         }
-        assertEquals(NONE, on("A", Zone.LIST, Flag.CHAT_OPEN), "a key that types nothing");
-        assertEquals(TYPE_INTO_COMPOSER, on("A", Zone.TIMELINE, Flag.CHAT_OPEN, Flag.TYPES), "a letter the timeline doesn't take");
+        assertEquals(KeyAction.NONE, on("A", Zone.LIST, Flag.CHAT_OPEN), "a key that types nothing");
+        assertEquals(KeyAction.TYPE_INTO_COMPOSER, on("A", Zone.TIMELINE, Flag.CHAT_OPEN, Flag.TYPES), "a letter the timeline doesn't take");
         for (String k : List.of("R", "T", "E", "P")) {
-            assertNotEquals(TYPE_INTO_COMPOSER, on(k, Zone.TIMELINE, Flag.CHAT_OPEN, Flag.TYPES), k + " is the timeline's, never typed");
+            assertNotEquals(KeyAction.TYPE_INTO_COMPOSER, on(k, Zone.TIMELINE, Flag.CHAT_OPEN, Flag.TYPES), k + " is the timeline's, never typed");
         }
-        assertEquals(NONE, on("A", Zone.LIST, Flag.TYPES), "no chat open");
-        assertEquals(NONE, on("A", Zone.LIST, Flag.CHAT_OPEN, Flag.OVERLAY_OPEN, Flag.TYPES), "something drawn over the window");
+        assertEquals(KeyAction.NONE, on("A", Zone.LIST, Flag.TYPES), "no chat open");
+        assertEquals(KeyAction.NONE, on("A", Zone.LIST, Flag.CHAT_OPEN, Flag.OVERLAY_OPEN, Flag.TYPES), "something drawn over the window");
         for (Zone box : List.of(Zone.COMPOSER, Zone.SEARCH, Zone.TEXT)) {
-            assertEquals(NONE, on("A", box, Flag.CHAT_OPEN, Flag.TYPES), box + " takes it itself");
+            assertEquals(KeyAction.NONE, on("A", box, Flag.CHAT_OPEN, Flag.TYPES), box + " takes it itself");
         }
-        for (String k : List.of("Shortcut+A", "Ctrl+A", "Meta+A")) assertEquals(NONE, on(k, Zone.LIST, Flag.CHAT_OPEN, Flag.TYPES), k);
+        for (String k : List.of("Shortcut+A", "Ctrl+A", "Meta+A")) assertEquals(KeyAction.NONE, on(k, Zone.LIST, Flag.CHAT_OPEN, Flag.TYPES), k);
     }
 
     @Test
     void escClearsThenClosesThenGoesBack() {
-        assertEquals(CLEAR_SEARCH, on("Esc", Zone.SEARCH, Flag.HAS_TEXT, Flag.OVERLAY_OPEN));
-        assertEquals(CLOSE, on("Esc", Zone.SEARCH, Flag.OVERLAY_OPEN), "an empty search: Esc closes what it's in");
-        assertEquals(NONE, on("Esc", Zone.SEARCH));
-        assertEquals(CLOSE, on("Esc", Zone.TIMELINE, Flag.CHAT_OPEN, Flag.OVERLAY_OPEN));
-        assertEquals(TO_COMPOSER, on("Esc", Zone.TIMELINE, Flag.CHAT_OPEN));
-        assertEquals(CANCEL_MODE, on("Esc", Zone.COMPOSER, Flag.CHAT_OPEN, Flag.REPLYING));
-        assertEquals(NONE, on("Esc", Zone.COMPOSER, Flag.CHAT_OPEN));
-        assertEquals(CLEAR_SEARCH, on("Esc", Zone.SEARCH, Flag.HAS_TEXT), "a search with text, nothing over the window");
+        assertEquals(KeyAction.CLEAR_SEARCH, on("Esc", Zone.SEARCH, Flag.HAS_TEXT, Flag.OVERLAY_OPEN));
+        assertEquals(KeyAction.CLOSE, on("Esc", Zone.SEARCH, Flag.OVERLAY_OPEN), "an empty search: Esc closes what it's in");
+        assertEquals(KeyAction.NONE, on("Esc", Zone.SEARCH));
+        assertEquals(KeyAction.CLOSE, on("Esc", Zone.TIMELINE, Flag.CHAT_OPEN, Flag.OVERLAY_OPEN));
+        assertEquals(KeyAction.TO_COMPOSER, on("Esc", Zone.TIMELINE, Flag.CHAT_OPEN));
+        assertEquals(KeyAction.CANCEL_MODE, on("Esc", Zone.COMPOSER, Flag.CHAT_OPEN, Flag.REPLYING));
+        assertEquals(KeyAction.NONE, on("Esc", Zone.COMPOSER, Flag.CHAT_OPEN));
+        assertEquals(KeyAction.CLEAR_SEARCH, on("Esc", Zone.SEARCH, Flag.HAS_TEXT), "a search with text, nothing over the window");
     }
 
     @Test
     void enterFollowsTheSetting() {
         prefs.setSendOnEnter(true);
-        assertEquals(SEND, on("Enter", Zone.COMPOSER, Flag.CHAT_OPEN));
-        for (String k : List.of("Shift+Enter", "Alt+Enter", "Shortcut+Enter")) assertEquals(NEW_LINE, on(k, Zone.COMPOSER, Flag.CHAT_OPEN), k);
-        assertEquals("Enter", mac.keysOf(SEND));
+        assertEquals(KeyAction.SEND, on("Enter", Zone.COMPOSER, Flag.CHAT_OPEN));
+        for (String k : List.of("Shift+Enter", "Alt+Enter", "Shortcut+Enter")) assertEquals(KeyAction.NEW_LINE, on(k, Zone.COMPOSER, Flag.CHAT_OPEN), k);
+        assertEquals("Enter", mac.keysOf(KeyAction.SEND));
         prefs.setSendOnEnter(false);
-        assertEquals(SEND, on("Shortcut+Enter", Zone.COMPOSER, Flag.CHAT_OPEN));
-        for (String k : List.of("Enter", "Shift+Enter", "Alt+Enter")) assertEquals(NEW_LINE, on(k, Zone.COMPOSER, Flag.CHAT_OPEN), k);
-        assertEquals("⌘Enter", mac.keysOf(SEND));
-        assertEquals(NONE, on("Enter", Zone.LIST, Flag.CHAT_OPEN), "only in the message box");
+        assertEquals(KeyAction.SEND, on("Shortcut+Enter", Zone.COMPOSER, Flag.CHAT_OPEN));
+        for (String k : List.of("Enter", "Shift+Enter", "Alt+Enter")) assertEquals(KeyAction.NEW_LINE, on(k, Zone.COMPOSER, Flag.CHAT_OPEN), k);
+        assertEquals("⌘Enter", mac.keysOf(KeyAction.SEND));
+        assertEquals(KeyAction.NONE, on("Enter", Zone.LIST, Flag.CHAT_OPEN), "only in the message box");
     }
 
     @Test
     void macOnlyKeysOnlyOnAMac() {
         KeyMap other = map(false);
-        assertEquals(SELECT_TO_START, on("Shortcut+Shift+Up", Zone.COMPOSER, Flag.CHAT_OPEN));
-        assertEquals(SELECT_TO_END, on("Shortcut+Shift+Down", Zone.COMPOSER, Flag.CHAT_OPEN));
-        assertEquals(NONE, other.action("Shortcut+Shift+Up", KeyState.of(Zone.COMPOSER, Flag.CHAT_OPEN)));
-        assertEquals(BRING_FRONT, on("Ctrl+Alt+U", Zone.OTHER));
-        assertEquals(NONE, other.action("Ctrl+Alt+U", KeyState.of(Zone.OTHER)));
-        assertEquals("", other.keysOf(BRING_FRONT));
-        assertEquals("⌃⌥U", mac.keysOf(BRING_FRONT));
+        assertEquals(KeyAction.SELECT_TO_START, on("Shortcut+Shift+Up", Zone.COMPOSER, Flag.CHAT_OPEN));
+        assertEquals(KeyAction.SELECT_TO_END, on("Shortcut+Shift+Down", Zone.COMPOSER, Flag.CHAT_OPEN));
+        assertEquals(KeyAction.NONE, other.action("Shortcut+Shift+Up", KeyState.of(Zone.COMPOSER, Flag.CHAT_OPEN)));
+        assertEquals(KeyAction.BRING_FRONT, on("Ctrl+Alt+U", Zone.OTHER));
+        assertEquals(KeyAction.NONE, other.action("Ctrl+Alt+U", KeyState.of(Zone.OTHER)));
+        assertEquals("", other.keysOf(KeyAction.BRING_FRONT));
+        assertEquals("⌃⌥U", mac.keysOf(KeyAction.BRING_FRONT));
         assertEquals(other.table().size() + 1, mac.table().size(), "the Mac's one more row: bringing Unichat to the front");
     }
 
     @Test
     void theTimelinesKeys() {
-        assertEquals(REPLY, on("R", Zone.TIMELINE, Flag.CHAT_OPEN));
-        assertEquals(TRANSCRIBE, on("T", Zone.TIMELINE, Flag.CHAT_OPEN));
-        assertEquals(EDIT, on("E", Zone.TIMELINE, Flag.CHAT_OPEN));
-        assertEquals(PLAY, on("P", Zone.TIMELINE, Flag.CHAT_OPEN));
+        assertEquals(KeyAction.REPLY, on("R", Zone.TIMELINE, Flag.CHAT_OPEN));
+        assertEquals(KeyAction.TRANSCRIBE, on("T", Zone.TIMELINE, Flag.CHAT_OPEN));
+        assertEquals(KeyAction.EDIT, on("E", Zone.TIMELINE, Flag.CHAT_OPEN));
+        assertEquals(KeyAction.PLAY, on("P", Zone.TIMELINE, Flag.CHAT_OPEN));
         for (String k : List.of("R", "T", "E", "P")) { // the timeline reads them with Shift too: it's the same key
             assertEquals(on(k, Zone.TIMELINE, Flag.CHAT_OPEN), on("Shift+" + k, Zone.TIMELINE, Flag.CHAT_OPEN, Flag.TYPES), "Shift+" + k);
         }
-        assertEquals(COPY, on("Shortcut+C", Zone.TIMELINE, Flag.CHAT_OPEN));
-        for (String k : List.of("Enter", "Space", "Menu")) assertEquals(MESSAGE_MENU, on(k, Zone.TIMELINE, Flag.CHAT_OPEN), k);
-        assertEquals(TYPE_INTO_COMPOSER, on("R", Zone.LIST, Flag.CHAT_OPEN, Flag.TYPES), "R in the list is a letter");
-        assertEquals(NONE, on("Shortcut+C", Zone.LIST, Flag.CHAT_OPEN));
+        assertEquals(KeyAction.COPY, on("Shortcut+C", Zone.TIMELINE, Flag.CHAT_OPEN));
+        for (String k : List.of("Enter", "Space", "Menu")) assertEquals(KeyAction.MESSAGE_MENU, on(k, Zone.TIMELINE, Flag.CHAT_OPEN), k);
+        assertEquals(KeyAction.TYPE_INTO_COMPOSER, on("R", Zone.LIST, Flag.CHAT_OPEN, Flag.TYPES), "R in the list is a letter");
+        assertEquals(KeyAction.NONE, on("Shortcut+C", Zone.LIST, Flag.CHAT_OPEN));
     }
 
     @Test
     void theComposersKeys() {
-        assertEquals(SELECT_LINE_UP, on("Shift+Up", Zone.COMPOSER, Flag.CHAT_OPEN));
-        assertEquals(SELECT_LINE_DOWN, on("Shift+Down", Zone.COMPOSER, Flag.CHAT_OPEN));
-        assertEquals(EDIT_LAST, on("Up", Zone.COMPOSER, Flag.CHAT_OPEN));
-        assertEquals(NONE, on("Up", Zone.COMPOSER, Flag.CHAT_OPEN, Flag.HAS_TEXT), "only from an empty box");
-        assertEquals(BOLD, on("Shortcut+B", Zone.COMPOSER, Flag.CHAT_OPEN));
-        assertEquals(UNDERLINE, on("Shortcut+U", Zone.COMPOSER, Flag.CHAT_OPEN));
-        assertEquals(STRIKE, on("Shortcut+Shift+X", Zone.COMPOSER, Flag.CHAT_OPEN));
-        assertEquals(NONE, on("Shortcut+B", Zone.LIST, Flag.CHAT_OPEN));
+        assertEquals(KeyAction.SELECT_LINE_UP, on("Shift+Up", Zone.COMPOSER, Flag.CHAT_OPEN));
+        assertEquals(KeyAction.SELECT_LINE_DOWN, on("Shift+Down", Zone.COMPOSER, Flag.CHAT_OPEN));
+        assertEquals(KeyAction.EDIT_LAST, on("Up", Zone.COMPOSER, Flag.CHAT_OPEN));
+        assertEquals(KeyAction.NONE, on("Up", Zone.COMPOSER, Flag.CHAT_OPEN, Flag.HAS_TEXT), "only from an empty box");
+        assertEquals(KeyAction.BOLD, on("Shortcut+B", Zone.COMPOSER, Flag.CHAT_OPEN));
+        assertEquals(KeyAction.UNDERLINE, on("Shortcut+U", Zone.COMPOSER, Flag.CHAT_OPEN));
+        assertEquals(KeyAction.STRIKE, on("Shortcut+Shift+X", Zone.COMPOSER, Flag.CHAT_OPEN));
+        assertEquals(KeyAction.NONE, on("Shortcut+B", Zone.LIST, Flag.CHAT_OPEN));
     }
 
     @Test
     void windowCyclingKeys() {
         for (String k : List.of("`", "<", ">", "º", "ª")) {
-            assertEquals(NEXT_WINDOW, on("Shortcut+" + k, Zone.OTHER), k);
-            assertEquals(PREVIOUS_WINDOW, on("Shortcut+Shift+" + k, Zone.TEXT), k);
+            assertEquals(KeyAction.NEXT_WINDOW, on("Shortcut+" + k, Zone.OTHER), k);
+            assertEquals(KeyAction.PREVIOUS_WINDOW, on("Shortcut+Shift+" + k, Zone.TEXT), k);
         }
-        assertEquals(NONE, on("Shortcut+Alt+`", Zone.OTHER));
+        assertEquals(KeyAction.NONE, on("Shortcut+Alt+`", Zone.OTHER));
     }
 
     @Test
     void keysOfSaysHowThisComputerWritesThem() {
         KeyMap other = map(false);
-        assertEquals("⌘K", mac.keysOf(COMMAND_BAR));
-        assertEquals("Ctrl+K", other.keysOf(COMMAND_BAR));
-        assertEquals("⇧⌘U", mac.keysOf(TOGGLE_READ));
-        assertEquals("Ctrl+Shift+U", other.keysOf(TOGGLE_READ));
-        assertEquals("⌥↑", mac.keysOf(PREVIOUS_CHAT));
-        assertEquals("Alt+↑", other.keysOf(PREVIOUS_CHAT));
-        assertEquals("⌘+", mac.keysOf(ZOOM_IN));
-        assertEquals("Ctrl+−", other.keysOf(ZOOM_OUT));
-        assertEquals("Esc", mac.keysOf(CLOSE));
-        assertEquals("", mac.keysOf(NONE));
-        assertEquals("", mac.keysOf(ACCOUNTS), "a command with no key");
+        assertEquals("⌘K", mac.keysOf(KeyAction.COMMAND_BAR));
+        assertEquals("Ctrl+K", other.keysOf(KeyAction.COMMAND_BAR));
+        assertEquals("⇧⌘U", mac.keysOf(KeyAction.TOGGLE_READ));
+        assertEquals("Ctrl+Shift+U", other.keysOf(KeyAction.TOGGLE_READ));
+        assertEquals("⌥↑", mac.keysOf(KeyAction.PREVIOUS_CHAT));
+        assertEquals("Alt+↑", other.keysOf(KeyAction.PREVIOUS_CHAT));
+        assertEquals("⌘+", mac.keysOf(KeyAction.ZOOM_IN));
+        assertEquals("Ctrl+−", other.keysOf(KeyAction.ZOOM_OUT));
+        assertEquals("Esc", mac.keysOf(KeyAction.CLOSE));
+        assertEquals("", mac.keysOf(KeyAction.NONE));
+        assertEquals("", mac.keysOf(KeyAction.ACCOUNTS), "a command with no key");
     }
 
     @Test
     void everyActionButTheCommandsHasAKey() {
-        Set<KeyAction> keyless = EnumSet.of(NONE, TYPE_INTO_COMPOSER, VIEW_ARCHIVED, FOLDERS, ACCOUNTS, ADD_ACCOUNT, LOG_OUT, LOAD_OLDER);
+        Set<KeyAction> keyless = EnumSet.of(KeyAction.NONE, KeyAction.TYPE_INTO_COMPOSER, KeyAction.VIEW_ARCHIVED,
+                KeyAction.FOLDERS, KeyAction.ACCOUNTS, KeyAction.ADD_ACCOUNT, KeyAction.LOG_OUT, KeyAction.LOAD_OLDER);
         for (KeyAction a : KeyAction.values()) {
             assertEquals(!keyless.contains(a), !mac.keysOf(a).isEmpty(), a.name());
         }
@@ -253,10 +199,10 @@ class KeyMapTest {
             if (mouseOrList.contains(r.keys())) continue;
             assertTrue(shown.stream().anyMatch(r.keys()::contains), "a row with a key the map has: " + r);
         }
-        assertEquals(mac.keysOf(COMMAND_BAR), rows.getFirst().keys());
+        assertEquals(mac.keysOf(KeyAction.COMMAND_BAR), rows.getFirst().keys());
         assertEquals(I18n.t("settings.shortcuts.searchChats"), rows.getFirst().what());
         assertTrue(rows.stream().noneMatch(r -> r.what().contains("❤️ 👍")), "no key reacts: the quick reactions are the menu's");
-        assertTrue(rows.stream().anyMatch(r -> r.keys().equals(mac.keysOf(ZOOM_IN) + " / " + mac.keysOf(ZOOM_OUT) + " / " + mac.keysOf(ZOOM_RESET))));
+        assertTrue(rows.stream().anyMatch(r -> r.keys().equals(mac.keysOf(KeyAction.ZOOM_IN) + " / " + mac.keysOf(KeyAction.ZOOM_OUT) + " / " + mac.keysOf(KeyAction.ZOOM_RESET))));
     }
 
     @Test
@@ -276,8 +222,8 @@ class KeyMapTest {
         assertEquals(0, told.get(), "another setting changes no key");
         prefs.setSendOnEnter(false);
         assertEquals(1, told.get(), "Enter's does");
-        assertEquals(SEND, kept.action("Enter", KeyState.of(Zone.COMPOSER, Flag.CHAT_OPEN)), "what was kept is as it was");
-        assertEquals(NEW_LINE, mac.bindings().action("Enter", KeyState.of(Zone.COMPOSER, Flag.CHAT_OPEN)), "asked again: the new one");
+        assertEquals(KeyAction.SEND, kept.action("Enter", KeyState.of(Zone.COMPOSER, Flag.CHAT_OPEN)), "what was kept is as it was");
+        assertEquals(KeyAction.NEW_LINE, mac.bindings().action("Enter", KeyState.of(Zone.COMPOSER, Flag.CHAT_OPEN)), "asked again: the new one");
         mac.removeChangeListener(heard);
         prefs.setSendOnEnter(!prefs.sendOnEnter());
         assertEquals(1, told.get(), "a listener taken away hears nothing");

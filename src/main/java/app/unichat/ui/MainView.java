@@ -72,7 +72,8 @@ public final class MainView extends StackPane {
     private Runnable protectPhoto = () -> { };
     private Consumer<Chat> chatOptions = c -> { };
     private final Label toast = new Label();
-    private final WindowShortcuts shortcuts;
+    /** The window's keys: where the keyboard is ({@code shortcuts.state()}, read by tests too) and what the core names. */
+    final WindowShortcuts shortcuts;
     /** What this window's core says around the list: the banner, the account alerts, a newer Unichat, the toasts. */
     private final BarsView barsView;
     /** New chat, drawn from the core's each time it puts the sheet over the window. */
@@ -361,9 +362,6 @@ public final class MainView extends StackPane {
 
     public ThreadPane thread() { return thread; }
 
-    /** Where the keyboard is, as the core's keys are told it (tests). */
-    app.unichat.api.KeyState keyState() { return shortcuts.state(); }
-
     public ChatListPane list() { return listPane; }
 
     /**
@@ -636,11 +634,6 @@ public final class MainView extends StackPane {
         Platform.runLater(newChat::focus);
     }
 
-    /** Nuevo chat (⌘N / Ctrl+N): the core puts its sheet over the window, for the network the list shows. */
-    public void showNewChat() {
-        place.ask(() -> roles.list().choose("newChat"));
-    }
-
     /** ⌘K: the core's command bar ({@code Commands.find}); a chat chosen opens, a command runs ({@link #command}). */
     public void showCommandBar() {
         CommandBar bar = new CommandBar(svc, roles.commands()::find, o -> {
@@ -653,7 +646,7 @@ public final class MainView extends StackPane {
     }
 
     /** What a command or a key names: the core's ({@code KeyAction.core}) the core does ({@code Commands.run}), the rest this window. */
-    void command(app.unichat.api.KeyAction a) {
+    public void command(app.unichat.api.KeyAction a) {
         if (a.core()) {
             place.ask(() -> {
                 var _ = roles.commands().run(a); // true: the core's, as asked
