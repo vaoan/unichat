@@ -41,6 +41,22 @@ final class ChatLists implements ChatList {
 
     @Override
     public ChatListView view() {
+        views.listChanges().asking(window, true);
+        ChatListView v = drawn(true);
+        views.listChanges().answered(window, v);
+        return v;
+    }
+
+    /** The list as it is now, for the core's own reading (a menu's actions): no answer to the window, which keeps its own. */
+    ChatListView read() {
+        return drawn(true);
+    }
+
+    /**
+     * The list as it is now, answered to no one: the window has what {@link #view} last gave it. {@code asked}: for a
+     * window (a server's channels and the servers to add are asked of the bridge); else only looked at, asking nothing.
+     */
+    private ChatListView drawn(boolean asked) {
         ChatService svc = views.service();
         Place p = state().place();
         ChatFilter f = ChatFilter.of(p);
@@ -53,12 +69,12 @@ final class ChatLists implements ChatList {
         boolean folders = p.view() == View.FOLDERS;
         Network n = f.network();
         String title = folders ? WindowStates.title(View.FOLDERS) : n != null ? n.displayName() : WindowStates.title(f.listView());
-        if (server != null) return channels(title, server, p, f, all, x);
+        if (server != null) return channels(title, server, p, f, all, x, asked);
         if (folders) return folders(title, p, all, x);
-        InboxRows.Rows inbox = InboxRows.build(all, f, views.offers().names());
+        InboxRows.Rows inbox = InboxRows.build(all, f, views.offers().names(), views.trees());
         List<Row> rows = new ArrayList<>();
         for (Chat c : inbox.rows()) rows.add(c.space() ? ChatRows.server(c, inbox, x) : ChatRows.chat(c, x));
-        rows.addAll(offerRows(p, f, x));
+        rows.addAll(offerRows(p, f, x, asked));
         boolean noNetwork = !f.searching() && f.view() != ChatFilter.View.ARCHIVE && !f.unreadOnly()
                 && accounts.stream().noneMatch(a -> a.status() == AccountStatus.CONNECTED);
         String empty = f.searching() ? I18n.t("chatList.empty.noResults", f.query())
@@ -73,9 +89,9 @@ final class ChatLists implements ChatList {
     }
 
     /** A server's channels over the list: the ones you're in, newest first, then those to join. */
-    private ChatListView channels(String title, Chat server, Place p, ChatFilter f, List<Chat> all, ChatRows.Context x) {
-        views.offers().opened(server.id());
-        InboxRows.Rows in = InboxRows.channels(all, server.id(), f.accountId(), views.offers().names());
+    private ChatListView channels(String title, Chat server, Place p, ChatFilter f, List<Chat> all, ChatRows.Context x, boolean asked) {
+        if (asked) views.offers().opened(server.id());
+        InboxRows.Rows in = InboxRows.channels(all, server.id(), f.accountId(), views.offers().names(), views.trees());
         List<Row> rows = in.rows().stream().map(c -> in.unjoined().contains(c.id()) ? ChatRows.unjoined(c, x) : ChatRows.chat(c, x)).toList();
         String back = I18n.t(p.view() == View.FOLDERS ? "chatList.backToFolder" : "chatList.backToInbox");
         return new ChatListView(title, p.view() != View.FOLDERS, List.of(), List.of(), List.of(), new Header(server.title(), back, ChatMenus.serverActions(rows)),
@@ -85,7 +101,7 @@ final class ChatLists implements ChatList {
     /** The folders: their names, or the chats of the one open (one deleted meanwhile is the names again). */
     private ChatListView folders(String title, Place p, List<Chat> all, ChatRows.Context x) {
         List<Folder> folders = views.service().folders();
-        FolderRows.Servers servers = new FolderRows.Servers(all);
+        FolderRows.Servers servers = new FolderRows.Servers(all, views.trees());
         Folder open = folders.stream().filter(fo -> fo.id().equals(p.folderId())).findFirst().orElse(null);
         // One deleted (here or elsewhere) is let go in the place too, so no window comes back into it.
         if (open == null && p.folderId() != null) views.states().of(window).openFolder(null);
@@ -149,7 +165,7 @@ final class ChatLists implements ChatList {
         List<Tile> out = new ArrayList<>();
         for (Chat c : chats) out.add(ChatRows.tile(c, inbox.unread().getOrDefault(c.id(), 0), out.size(), size, x));
         if (!folders.isEmpty()) {
-            FolderRows.Servers servers = new FolderRows.Servers(all);
+            FolderRows.Servers servers = new FolderRows.Servers(all, views.trees());
             for (Folder fo : folders) out.add(ChatRows.tile(fo, FolderRows.unread(fo, servers), out.size(), size));
         }
         return List.copyOf(out);
@@ -159,13 +175,13 @@ final class ChatLists implements ChatList {
      * Servers you're in that aren't in Unichat yet (Discord), one row each after the chats: they have no messages. In the
      * inbox only; a search finds them by name.
      */
-    private List<Row> offerRows(Place p, ChatFilter f, ChatRows.Context x) {
+    private List<Row> offerRows(Place p, ChatFilter f, ChatRows.Context x, boolean asked) {
         if (p.view() != View.INBOX) return List.of();
         Network only = f.network();
         List<Network> nets = only != null ? List.of(only) : Arrays.stream(Network.values()).filter(Network::isBridged).toList();
         List<Row> out = new ArrayList<>();
         for (Network n : nets) {
-            for (ChatService.GroupOffer o : views.offers().offers(n)) {
+            for (ChatService.GroupOffer o : asked ? views.offers().offers(n) : views.offers().heard(n)) {
                 if (f.searching() && !ChatFilter.normalize(o.name()).contains(ChatFilter.normalize(f.query()))) continue;
                 out.add(ChatRows.offer(o, n, views.offers().adding(o.id()), x));
             }
@@ -175,7 +191,10 @@ final class ChatLists implements ChatList {
 
     @Override
     public RailView rail() {
-        return new RailViews(views, window).view();
+        views.listChanges().asking(window, false);
+        RailView r = new RailViews(views, window).view();
+        views.listChanges().answered(window, r);
+        return r;
     }
 
     @Override
@@ -217,11 +236,11 @@ final class ChatLists implements ChatList {
      * the keys and the command bar too).
      */
     private boolean offered(String id) {
-        if (id.startsWith(ACCOUNT)) return view().accounts().stream().anyMatch(c -> c.id().equals(id));
-        if (id.startsWith(NETWORK_PREFIX)) return rail().networks().stream().anyMatch(b -> b.id().equals(id));
+        if (id.startsWith(ACCOUNT)) return drawn(true).accounts().stream().anyMatch(c -> c.id().equals(id));
+        if (id.startsWith(NETWORK_PREFIX)) return new RailViews(views, window).view().networks().stream().anyMatch(b -> b.id().equals(id));
         return switch (id) {
-            case "recover" -> view().offersRecover();
-            case "back" -> view().header() != null;
+            case "recover" -> drawn(true).offersRecover();
+            case "back" -> drawn(true).header() != null;
             default -> true;
         };
     }
@@ -265,8 +284,10 @@ final class ChatLists implements ChatList {
         return List.copyOf(out);
     }
 
+    /** {@code listener} hears a change only when this window's list or rail would draw otherwise than it was answered. */
     @Override
     public void onChanged(@Nullable Runnable listener) {
-        views.listChanges().listen(window, listener);
+        ListChanges changes = views.listChanges();
+        changes.listen(window, listener, () -> changes.differs(window, drawn(false), new RailViews(views, window).view()));
     }
 }

@@ -176,7 +176,7 @@ final class ChatMenus {
     private List<MenuItem> header() {
         Place p = views.states().of(window).place();
         if (p.spaceId() == null && p.folderId() == null) return p.view() == View.FOLDERS ? List.of(newFolder("folders.new", false)) : List.of();
-        Header h = views.list(window).view().header(); // a header's actions follow its rows (a server's channels unread): only then is the list built
+        Header h = views.lists(window).read().header(); // a header's actions follow its rows (a server's channels unread): only then is the list built
         return h == null ? List.of() : h.actions();
     }
 
@@ -275,7 +275,7 @@ final class ChatMenus {
     private CompletableFuture<Void> header(String itemId, String text) {
         switch (itemId) {
             case "markAllRead" -> {
-                for (Row r : views.list(window).view().rows()) if (r.kind() == Kind.CHAT && r.unread()) svc().markRead(r.id());
+                for (Row r : views.lists(window).read().rows()) if (r.kind() == Kind.CHAT && r.unread()) svc().markRead(r.id());
             }
             case "newFolder" -> svc().createFolder(text);
             default -> { return gone(); }

@@ -1,6 +1,6 @@
 {
   "$schema" : "https://json-schema.org/draft/2020-12/schema",
-  "version" : "8.0",
+  "version" : "8.1",
   "roles" : {
     "ai" : {
       "enabled" : [ {
@@ -471,6 +471,45 @@
           }, {
             "type" : "null"
           } ]
+        }
+      } ]
+    },
+    "bridgeReleases" : {
+      "addListener" : [ {
+        "params" : [ {
+          "x-role" : "Runnable",
+          "x-name" : "l"
+        } ],
+        "types" : [ "java.lang.Runnable" ],
+        "result" : {
+          "type" : "null"
+        }
+      } ],
+      "outdated" : [ {
+        "params" : [ ],
+        "types" : [ ],
+        "result" : {
+          "type" : "array",
+          "items" : {
+            "$ref" : "#/$defs/BridgeReleases.Outdated"
+          }
+        }
+      } ],
+      "removeListener" : [ {
+        "params" : [ {
+          "x-role" : "Runnable",
+          "x-name" : "l"
+        } ],
+        "types" : [ "java.lang.Runnable" ],
+        "result" : {
+          "type" : "null"
+        }
+      } ],
+      "settingChanged" : [ {
+        "params" : [ ],
+        "types" : [ ],
+        "result" : {
+          "type" : "null"
         }
       } ]
     },
@@ -1333,6 +1372,20 @@
         "result" : {
           "type" : "null",
           "x-job" : true
+        }
+      } ],
+      "serverOf" : [ {
+        "params" : [ {
+          "type" : "string",
+          "x-name" : "chatId"
+        } ],
+        "types" : [ "java.lang.String" ],
+        "result" : {
+          "anyOf" : [ {
+            "$ref" : "#/$defs/Chat"
+          }, {
+            "type" : "null"
+          } ]
         }
       } ],
       "setArchiveOpen" : [ {
@@ -6304,6 +6357,29 @@
       },
       "required" : [ "id", "name", "bridged" ]
     },
+    "BridgeReleases.Outdated" : {
+      "x-java" : "app.unichat.api.BridgeReleases$Outdated",
+      "type" : "object",
+      "additionalProperties" : false,
+      "properties" : {
+        "@type" : {
+          "const" : "app.unichat.api.BridgeReleases$Outdated"
+        },
+        "bridge" : {
+          "type" : "string"
+        },
+        "installed" : {
+          "type" : "string"
+        },
+        "available" : {
+          "type" : "string"
+        },
+        "url" : {
+          "type" : "string"
+        }
+      },
+      "required" : [ "bridge", "installed", "available", "url" ]
+    },
     "BridgeSignIn.Account" : {
       "x-java" : "app.unichat.api.BridgeSignIn$Account",
       "type" : "object",
@@ -9901,6 +9977,13 @@
       "id" : "text",
       "name" : "text",
       "bridged" : false
+    },
+    "BridgeReleases.Outdated" : {
+      "@type" : "app.unichat.api.BridgeReleases$Outdated",
+      "bridge" : "text",
+      "installed" : "text",
+      "available" : "text",
+      "url" : "text"
     },
     "BridgeSignIn.Account" : {
       "@type" : "app.unichat.api.BridgeSignIn$Account",

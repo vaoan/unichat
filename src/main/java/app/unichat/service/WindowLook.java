@@ -27,8 +27,20 @@ final class WindowLook implements Appearance {
                 p.showNetworkBadges(), p.alwaysShowMessageActions(), Core.ai().enabled(), p.showInDock());
     }
 
+    /**
+     * Only a look that differs from the one told before: any preference changing (the sync writing a chat's, a size of the
+     * cache) told the window its look again, and the Java window drew itself whole each time while nothing had changed.
+     */
     @Override
     public void onChanged(@Nullable Consumer<Look> l) {
-        changes.listen(window, l == null ? null : () -> l.accept(look()));
+        if (l == null) {
+            changes.listen(window, null);
+            return;
+        }
+        java.util.concurrent.atomic.AtomicReference<@Nullable Look> told = new java.util.concurrent.atomic.AtomicReference<>();
+        changes.listen(window, () -> {
+            Look now = look();
+            if (!now.equals(told.getAndSet(now))) l.accept(now);
+        });
     }
 }

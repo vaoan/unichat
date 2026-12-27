@@ -7,7 +7,6 @@ import app.unichat.support.I18n;
 import app.unichat.ui.Nodes;
 import app.unichat.service.Accounts;
 import app.unichat.ui.chats.Avatar;
-import app.unichat.service.SpaceTree;
 import javafx.geometry.Pos;
 import javafx.scene.control.Hyperlink;
 import javafx.scene.control.Label;
@@ -63,7 +62,7 @@ final class ThreadTitle {
         avatar.set(c.title(), c.id(), c.avatarUrl(), svc);
         avatar.setNetwork(c.network(), Core.preferences().showNetworkBadges());
         title.setText(c.title());
-        Chat server = SpaceTree.serverOf(c, svc.chats());
+        Chat server = svc.serverOf(c.id()); // the core's: asking for every chat to find it was most of what an idle window did
         Nodes.show(serverLink, server != null);
         if (server != null) {
             serverLink.setText(server.title() + " ›");

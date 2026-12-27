@@ -25,7 +25,6 @@ bars.update
 chat.addListener
 chat.autoSaves
 chat.chat
-chat.chats
 chat.folders
 chat.hasOlder
 chat.leaveChat
@@ -39,6 +38,7 @@ chat.message
 chat.messages
 chat.myUserId
 chat.removeListener
+chat.serverOf
 chat.setArchived
 chat.setAutoSave
 chat.setFavorite

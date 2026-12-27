@@ -48,7 +48,7 @@ class WindowViewsEndedTest {
     void aStoppedListHearsNothingAfter() {
         ListChanges changes = new ListChanges(svc, WindowStates.inMemory(), later, List.of());
         changes.stop();
-        changes.listen("w", () -> { });
+        changes.listen("w", () -> { }, () -> true);
         assertEquals(0, svc.listeners());
     }
 

@@ -10,6 +10,7 @@ import java.util.List;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertNotEquals;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 class RoomFeaturesTest {
@@ -118,5 +119,17 @@ class RoomFeaturesTest {
         for (TextFormat f : TextFormat.values()) assertFalse(li.formats(f), f.name());
         assertTrue(RoomFeatures.UNKNOWN.formats(TextFormat.SPOILER), "no event: everything, as always");
         assertTrue(RoomFeatures.discord().formats(TextFormat.UNDERLINE));
+    }
+
+    /** A room whose formats changed is another room's features: the chat keeps them only while they're the same. */
+    @Test
+    void featuresThatDifferOnlyInTheirFormatsAreNotTheSame() throws JsonProcessingException {
+        RoomFeatures bold = RoomFeatures.parse(json("{\"reply\":2,\"formatting\":{\"bold\":2}}"));
+        RoomFeatures plain = RoomFeatures.parse(json("{\"reply\":2,\"formatting\":{}}"));
+        assertNotEquals(bold, plain, "only the formats differ");
+        Chat c = new Chat("!a");
+        c.setFeatures(bold);
+        c.setFeatures(plain);
+        assertFalse(c.features().formats(TextFormat.BOLD), "the room's new formats are the chat's");
     }
 }

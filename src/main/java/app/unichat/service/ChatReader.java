@@ -12,6 +12,13 @@ public interface ChatReader {
     List<Chat> chats();
     /** The chat, or null when there's none by that id. */
     @Nullable Chat chat(String chatId);
+    /**
+     * The server (a Discord server, a Telegram forum: a group space that isn't the bridge's own folder) chat {@code
+     * chatId} is in, or null ({@link SpaceTree#serverOf}): the core has every chat, a window asks for this one.
+     */
+    default @Nullable Chat serverOf(String chatId) {
+        return SpaceTree.serverOf(chat(chatId), chats());
+    }
     /** Messages loaded so far for a chat, oldest first. */
     List<Message> messages(String chatId);
     /** Loads earlier history; completes with false when the start of the chat was reached. */
