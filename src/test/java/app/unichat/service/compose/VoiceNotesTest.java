@@ -135,8 +135,8 @@ class VoiceNotesTest {
         assertTrue(box.voice().recording(), "a quiet room for a moment");
         rec.ms = VoiceNoting.SILENT_MS;
         later.runDue(VoiceNoting.CHECK_MS); // the core's own timer: no window has to ask
+        assertTrue(rec.done.contains("cancel"), "given up before any window asked");
         assertFalse(box.voice().recording());
-        assertTrue(rec.done.contains("cancel"));
         assertEquals(1, toasts.size());
         assertTrue(toasts.getFirst().startsWith(I18n.t("voiceBar.silent").substring(0, 20)), toasts.toString());
     }
