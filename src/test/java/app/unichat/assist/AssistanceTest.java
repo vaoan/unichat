@@ -35,7 +35,11 @@ class AssistanceTest {
         List<StyleCorrection> examples = List.of(new StyleCorrection("Sí", "Sí, claro"));
         assertEquals(unfenced(ReplyPrompt.build("Sé breve.", AiSettings.folder() != null, List.of(m), null, "sí", Map.of(), "", examples)),
                 unfenced(ai.replyPrompt(List.of(m), null, "sí", Map.of(), "", examples)));
-        assertEquals(unfenced(FixPrompt.build("hola", "- breve")), unfenced(ai.fixPrompt("hola", "- breve")));
+        assertEquals(unfenced(FixPrompt.build("hola")), unfenced(ai.fixPrompt("hola")));
+        Message mine = new Message("e", "c", "s", "Yo", true, Instant.EPOCH);
+        mine.setBody("si voy");
+        assertEquals(unfenced(EditPrompt.build("Sé breve.", AiSettings.folder() != null, List.of(m, mine), mine, "sí voy", Map.of(), "",
+                examples)), unfenced(ai.editPrompt(List.of(m, mine), mine, "sí voy", Map.of(), "", examples)));
         assertEquals(FixPrompt.keepWrapping("> a\\nb", "B"), ai.keepWrapping("> a\\nb", "B"));
         assertEquals(FixPrompt.addsWhatWasntThere("hola", "hola y adiós"), ai.addsWhatWasntThere("hola", "hola y adiós"));
         assertTrue(ai.hasGaps("nos vemos [...]"));

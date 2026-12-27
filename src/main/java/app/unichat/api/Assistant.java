@@ -13,7 +13,9 @@ public interface Assistant {
         @Override public AiProgram run(boolean readFolder, boolean web) { return prompt -> { throw new AiFailure("no AI"); }; }
         @Override public String replyPrompt(List<Message> chat, @Nullable Message target, String idea, Map<String, String> heard, String style,
                                             List<StyleCorrection> examples) { return idea; }
-        @Override public String fixPrompt(String text, String style) { return text; }
+        @Override public String editPrompt(List<Message> chat, Message editing, String text, Map<String, String> heard, String style,
+                                           List<StyleCorrection> examples) { return text; }
+        @Override public String fixPrompt(String text) { return text; }
         @Override public String keepWrapping(String original, String fixed) { return fixed; }
         @Override public boolean addsWhatWasntThere(String original, String fixed) { return false; }
         @Override public List<Message> voiceNotesToHear(List<Message> chat, @Nullable Message target) { return List.of(); }
@@ -39,8 +41,15 @@ public interface Assistant {
     String replyPrompt(List<Message> chat, @Nullable Message target, String idea, Map<String, String> heard, String style,
                        List<StyleCorrection> examples);
 
-    /** The prompt that corrects {@code text} in the person's {@code style}. */
-    String fixPrompt(String text, String style);
+    /**
+     * The prompt that rewrites {@code editing}, a message of the person's being edited, from what the box holds now
+     * ({@code text}): their own message improved, never a reply to it or to what came before it.
+     */
+    String editPrompt(List<Message> chat, Message editing, String text, Map<String, String> heard, String style,
+                      List<StyleCorrection> examples);
+
+    /** The prompt that corrects {@code text}: no learned style, whose habits must never keep a mistake. */
+    String fixPrompt(String text);
 
     /** {@code fixed} with {@code original}'s quotes, code and links as they were. */
     String keepWrapping(String original, String fixed);

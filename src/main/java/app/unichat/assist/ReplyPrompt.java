@@ -37,6 +37,10 @@ public final class ReplyPrompt {
             + "haven't written in it yet, the language of the message it answers; if what they already wrote is the message itself "
             + "rather than an instruction for you, keep the language it's in. Their instructions win if they say which language to use.";
 
+    /** A draft is in the person's voice but never copies their typing mistakes ({@link Correctness}). */
+    static final String WELL_WRITTEN = "well written in their voice (correct spelling, accents, ¿ ¡ and punctuation, never "
+            + "their typing mistakes)";
+
     private ReplyPrompt() {}
 
     /**
@@ -104,7 +108,7 @@ public final class ReplyPrompt {
         StringBuilder length = new StringBuilder(); // only marks: what the reply is like
         if (!wrote) for (Mark k : marks) length.append(' ').append(k.alone);
         // The instructions are English, the chats mostly aren't: said plainly, or the reply comes in English.
-        steps.add("Write the reply: only the text of the message, ready to send: no quotes, no explanations and no "
+        steps.add("Write the reply: only the text of the message, ready to send, " + WELL_WRITTEN + ": no quotes, no explanations and no "
                 + "saying an AI drafted it. " + REPLY_LANGUAGE + length);
         p.append("Work in this order:");
         for (int n = 0; n < steps.size(); n++) p.append("\n\n").append(n + 1).append(". ").append(steps.get(n));
@@ -230,7 +234,7 @@ public final class ReplyPrompt {
     }
 
     /** Step 1, when there are gaps: the AI looks each up and writes it in, and leaves alone what it can't find (never made up). */
-    private static String gapsStep(String idea, boolean canReadFolder) {
+    static String gapsStep(String idea, boolean canReadFolder) {
         List<String> gaps = GAP.matcher(idea).results().map(java.util.regex.MatchResult::group).distinct().toList();
         return "Fill in what they put in square brackets: it's information they want you to look up and write in: "
                 + String.join(", ", gaps) + ". Look for each one first in the conversation" + (canReadFolder ? " and in the files in the folder" : "")

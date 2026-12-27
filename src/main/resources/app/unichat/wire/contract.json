@@ -1,6 +1,6 @@
 {
   "$schema" : "https://json-schema.org/draft/2020-12/schema",
-  "version" : "15.0",
+  "version" : "16.0",
   "roles" : {
     "ai" : {
       "enabled" : [ {
@@ -231,6 +231,40 @@
           "x-role" : "DraftTracker"
         }
       } ],
+      "editPrompt" : [ {
+        "params" : [ {
+          "type" : "array",
+          "items" : {
+            "$ref" : "#/$defs/Message"
+          },
+          "x-name" : "chat"
+        }, {
+          "$ref" : "#/$defs/Message",
+          "x-name" : "editing"
+        }, {
+          "type" : "string",
+          "x-name" : "text"
+        }, {
+          "type" : "object",
+          "additionalProperties" : {
+            "type" : "string"
+          },
+          "x-name" : "heard"
+        }, {
+          "type" : "string",
+          "x-name" : "style"
+        }, {
+          "type" : "array",
+          "items" : {
+            "$ref" : "#/$defs/StyleCorrection"
+          },
+          "x-name" : "examples"
+        } ],
+        "types" : [ "java.util.List", "app.unichat.model.Message", "java.lang.String", "java.util.Map", "java.lang.String", "java.util.List" ],
+        "result" : {
+          "type" : "string"
+        }
+      } ],
       "firstGap" : [ {
         "params" : [ {
           "type" : [ "string", "null" ],
@@ -248,11 +282,8 @@
         "params" : [ {
           "type" : "string",
           "x-name" : "text"
-        }, {
-          "type" : "string",
-          "x-name" : "style"
         } ],
-        "types" : [ "java.lang.String", "java.lang.String" ],
+        "types" : [ "java.lang.String" ],
         "result" : {
           "type" : "string"
         }

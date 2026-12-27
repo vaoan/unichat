@@ -91,4 +91,40 @@ class StylePromptTest {
         assertTrue(shorter.contains("in the same language it's written in (don't translate it)"), "shortening keeps its language: " + shorter);
         assertTrue(shorter.contains("above all keep what comes from their corrections"), shorter);
     }
+
+    /** Fast typing isn't a style: the learner is told never to keep typos, dropped accents or fused words as traits. */
+    @Test
+    void theLearnerNeverRecordsMistakesAsStyle() {
+        String p = StylePrompt.learn("- Casual Spanish: accents/¿ often dropped, typos kept", List.of("si voy denuevo"), List.of(),
+                Locale.forLanguageTag("es"));
+        assertTrue(p.contains("- Never record their mistakes as style: typos, misspellings, missing accents or ¿ ¡, words run together "
+                + "or split wrongly (\"denuevo\" for \"de nuevo\"), a missing capital letter at the start of a sentence or punctuation "
+                + "the sentence needs. That is fast typing, not how they want to write"), p);
+        assertTrue(p.contains("remove any bullet of the current file that keeps a mistake as a trait"), p);
+        assertFalse(p.contains("punctuation, capitalization,"), "only punctuation and capitals that are voice: " + p);
+    }
+
+    /** A style that already keeps mistakes reaches a draft without them, in either language the file is written in. */
+    @Test
+    void aStyleThatKeepsMistakesReachesADraftWithoutThem() {
+        String s = StylePrompt.section("""
+                # Estilo
+                - Casual Spanish: accents/¿ often dropped, typos kept, fused words ('denuevo')
+                - Omite las tildes y los signos de apertura
+                - Escribe todo en minúsculas
+                - Ríe con «XD» y mezcla inglés
+                - Laughs with "lol", lowercase starts
+                - Mensajes cortos""");
+        assertTrue(s.contains("- Ríe con «XD» y mezcla inglés\n- Mensajes cortos"), s);
+        for (String gone : List.of("typos kept", "tildes", "minúsculas", "lowercase")) assertFalse(s.contains(gone), gone + ": " + s);
+        assertTrue(s.contains(Correctness.RULES), "and the style never overrides correct writing: " + s);
+        assertEquals("", StylePrompt.section("- typos kept\n- sin tildes"), "nothing left: no section");
+    }
+
+    /** Corrected drafts are examples of their voice, not of their typing. */
+    @Test
+    void examplesTeachTheVoiceNotTheTypos() {
+        String s = StylePrompt.examplesSection(List.of(new StyleCorrection("Sí, de nuevo", "si denuevo")));
+        assertTrue(s.contains("learn their voice from them, never their typing mistakes"), s);
+    }
 }

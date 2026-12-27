@@ -44,7 +44,13 @@ public final class Assistance implements Assistant {
         return ReplyPrompt.build(AiSettings.instructions(), AiSettings.folder() != null, chat, target, idea, heard, style, examples);
     }
 
-    @Override public String fixPrompt(String text, String style) { return FixPrompt.build(text, style); }
+    @Override
+    public String editPrompt(List<Message> chat, Message editing, String text, Map<String, String> heard, String style,
+                             List<StyleCorrection> examples) {
+        return EditPrompt.build(AiSettings.instructions(), AiSettings.folder() != null, chat, editing, text, heard, style, examples);
+    }
+
+    @Override public String fixPrompt(String text) { return FixPrompt.build(text); }
 
     @Override public String keepWrapping(String original, String fixed) { return FixPrompt.keepWrapping(original, fixed); }
 

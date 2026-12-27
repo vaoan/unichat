@@ -69,6 +69,11 @@ final class Box implements MessageBox {
         return chatId.equals(modeChat) && mode == Mode.REPLY ? target : null;
     }
 
+    /** The message of mine {@code chatId}'s box edits now, or null. */
+    synchronized @Nullable Message editTarget(String chatId) {
+        return chatId.equals(modeChat) && mode == Mode.EDIT ? target : null;
+    }
+
     /** {@code text} as this window's toast. */
     private void say(String text) {
         toasts.tell(window, text);

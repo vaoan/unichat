@@ -8,13 +8,18 @@ import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 class FixPromptTest {
+    /**
+     * A fix gets no learned style: the person's voice is in the text it corrects, and a style learned from fast typing
+     * ("typos kept, accents dropped") told it to keep the very mistakes it is there to correct.
+     */
     @Test
-    void fixingKeepsTheLearnedStyle() {
-        String p = FixPrompt.build("hola", "- Ríe con hahaha");
-        assertTrue(p.contains("- Ríe con hahaha"));
-        assertTrue(p.indexOf("- Ríe con hahaha") < p.indexOf("\nhola\n"));
-        assertFalse(FixPrompt.build("hola", "").contains("style-"));
-        assertTrue(p.contains("<style-"), "marked off, like in a draft");
+    void correctnessWinsAndNoLearnedStyleTellsItToKeepMistakes() {
+        String p = FixPrompt.build("si voy denuevo");
+        assertTrue(p.contains(Correctness.RULES), p);
+        assertTrue(p.contains("\"denuevo\" is \"de nuevo\""), "fused words are split: " + p);
+        assertTrue(p.contains("never their style"), p);
+        assertFalse(p.contains("Respect the way they write"), p);
+        assertFalse(p.contains("<style-"), "no learned style reaches a fix");
     }
 
     @Test

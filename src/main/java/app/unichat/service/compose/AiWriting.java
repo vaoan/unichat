@@ -148,17 +148,20 @@ final class AiWriting {
         List<Message> chat = List.copyOf(svc.messages(chatId));
         if (chat.isEmpty()) return () -> say(draft.look.nothing());
         Message target = box.replyTarget(chatId);
+        Message editing = box.editTarget(chatId); // a message of mine being edited: rewritten, never answered
         boolean web = Core.assistant().hasGaps(idea);
         AiWriter w = web ? replyWriters.get().get().searching() : replyWriters.get().get();
         long turn = begin(draft, w, web);
         return () -> {
             List<Message> toHear = Core.ai().hearVoiceNotes() ? Core.assistant().voiceNotesToHear(chat, target) : List.of();
             StyleStore style = Core.style();
+            Map<String, String> heard = Hearing.heard(chat, toHear);
+            List<StyleCorrection> examples = style.examples(chatId, EXAMPLES);
             // The style learned so far: learning takes a call of its own (~10 s), so it comes after the draft (learnFrom).
-            String prompt = Core.assistant().replyPrompt(chat, target, idea, Hearing.heard(chat, toHear), style.text(),
-                    style.examples(chatId, EXAMPLES));
+            String prompt = editing != null ? Core.assistant().editPrompt(chat, editing, idea, heard, style.text(), examples)
+                    : Core.assistant().replyPrompt(chat, target, idea, heard, style.text(), examples);
             String result = write(draft, turn, w, prompt);
-            if (result != null) drafted(chatId, result);
+            if (result != null) drafted(chatId, result, editing == null);
         };
     }
 
@@ -168,7 +171,7 @@ final class AiWriting {
         AiWriter w = fixWriters.get().get();
         long turn = begin(fix, w, false);
         return () -> {
-            String result = write(fix, turn, w, Core.assistant().fixPrompt(sent, Core.style().text()));
+            String result = write(fix, turn, w, Core.assistant().fixPrompt(sent));
             if (result != null) fixed(chatId, sent, result);
         };
     }
@@ -200,9 +203,10 @@ final class AiWriting {
         return failure == null ? text : null;
     }
 
-    /** A draft for {@code forChat}: into its box when shown, else that chat's draft, since what was written there was its idea. */
-    private void drafted(String forChat, String text) {
-        drafts.drafted(forChat, text); // what's sent instead teaches how the person writes
+    /** A draft (or a rewrite, not a {@code reply}) for {@code forChat}: into its box when shown, else that chat's draft, since what was written there was its idea. */
+    private void drafted(String forChat, String text, boolean reply) {
+        // What's sent instead of a reply's draft teaches how the person writes; an edit is sent as an edit, never compared.
+        if (reply) drafts.drafted(forChat, text);
         learnFrom(forChat, List.copyOf(svc.messages(forChat)));
         if (!forChat.equals(box.shown())) {
             place.setDraft(forChat, text);

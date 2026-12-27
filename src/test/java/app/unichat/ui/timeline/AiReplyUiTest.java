@@ -112,6 +112,27 @@ class AiReplyUiTest {
                 && composer.lookup(".composer-banner").isVisible()), "still a reply to that message once sent");
     }
 
+    /** ⌘I's button while a sent message of mine is edited: that message rewritten, in the box, still an edit. */
+    @Test
+    void whileEditingMyMessageTheDraftRewritesItInsteadOfReplying() throws Exception {
+        svc.sendText(CHAT, "si voy denuevo a las 5", null).get();
+        app.unichat.model.Message mine = svc.messages(CHAT).getLast();
+        FxWait.until("on the server, so it can be edited",
+                () -> svc.messages(CHAT).getLast().status() != app.unichat.model.MessageStatus.SENDING);
+        writer(p -> {
+            prompts.add(p);
+            return "Sí, voy de nuevo a las 5";
+        });
+        FxWait.onFx(() -> composer.edit(mine));
+        FxWait.until("the message in the box to edit", () -> text().equals("si voy denuevo a las 5"));
+        press();
+        FxWait.until("the rewrite in the box", () -> text().equals("Sí, voy de nuevo a las 5"));
+        String rewrite = prompts.stream().filter(p -> p.startsWith("Rewrite a message")).findFirst().orElseThrow();
+        assertTrue(rewrite.contains("What it said when sent:\nsi voy denuevo a las 5"), rewrite);
+        assertTrue(prompts.stream().noneMatch(p -> p.startsWith("Draft the message")), "never a reply: " + prompts);
+        assertTrue(fx(composer::isEditing), "still editing that message, to send as its edit");
+    }
+
     @Test
     void gapsInBracketsLetTheDraftSearchTheWebAndNothingElseDoes() throws Exception {
         List<Boolean> searched = new ArrayList<>();

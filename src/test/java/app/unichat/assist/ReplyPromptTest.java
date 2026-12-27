@@ -243,8 +243,8 @@ class ReplyPromptTest {
         List<StyleCorrection> examples = List.of(new StyleCorrection("Claro que sí", "sip", "", "!c"));
         for (String mark : List.of("[+]", "[-]", "[−]")) {
             String p = ReplyPrompt.build("Sé amable", false, chat, null, "Sí, nos vemos el sábado " + mark, java.util.Map.of(),
-                    "- escribe en minúsculas", examples, now);
-            assertTrue(p.contains("Sé amable") && p.contains("¿Vienes el sábado?") && p.contains("escribe en minúsculas")
+                    "- dice «dale»", examples, now);
+            assertTrue(p.contains("Sé amable") && p.contains("¿Vienes el sábado?") && p.contains("dice «dale»")
                     && p.contains("sip"), mark + ": a draft's bases go along");
             assertTrue(p.contains("Sí, nos vemos el sábado\n"), mark + ": what's written, without the mark");
             assertFalse(p.contains(mark), mark + ": the mark never reaches it");
@@ -321,7 +321,7 @@ class ReplyPromptTest {
     @Test
     void thePersonsInstructionsAndExamplesStayVerbatim() {
         String instructions = "Sé breve.\nNunca uses emojis; tutea a todos.";
-        String style = "- Ríe con «jajaja»\n- Escribe en minúsculas";
+        String style = "- Ríe con «jajaja»\n- Dice «porfa» y «dale»";
         var example = new StyleCorrection("¡Claro que sí, nos vemos!", "va, nos vemos", "¿Te veo a las 8?", "!c");
         String p = ReplyPrompt.build(instructions, false, List.of(msg("Ana", false, "¿Vienes?")), null, "sí voy pero llego tarde",
                 java.util.Map.of(), style, List.of(example), java.time.ZonedDateTime.parse("2026-01-02T10:00:00Z"));
@@ -330,7 +330,18 @@ class ReplyPromptTest {
         assertTrue(p.contains("Written to them: ¿Te veo a las 8?\nYou proposed: ¡Claro que sí, nos vemos!\nThey sent: va, nos vemos\n"), p);
         assertTrue(p.contains("\nsí voy pero llego tarde\n"), p);
         assertTrue(p.contains("Ana: ¿Vienes?"), p);
-        assertTrue(FixPrompt.build("hola q tal", style).contains("\n" + style + "\n"), "a fix carries the style as written");
+    }
+
+    /** A draft is in their voice but well written: a style learned from fast typing never makes it imitate the typos. */
+    @Test
+    void aDraftIsWellWrittenAndTheStylesMistakesNeverReachIt() {
+        String style = "- Casual Spanish: accents/¿ often dropped, typos kept, fused words ('denuevo')\n- Ríe con «XD»";
+        String p = ReplyPrompt.build("", false, List.of(msg("Ana", false, "¿Vienes?")), null, "", java.util.Map.of(), style);
+        assertTrue(p.contains(Correctness.RULES), p);
+        assertTrue(p.contains("- Ríe con «XD»"), "the voice stays: " + p);
+        assertFalse(p.contains("typos kept") || p.contains("fused words"), "never an order to keep mistakes: " + p);
+        String ask = p.substring(p.lastIndexOf("</chat-"));
+        assertTrue(ask.contains("Write the reply: only the text of the message, ready to send, well written"), ask);
     }
 
     /** The phrases inside the prompt are English, as the rest of it: the person's labels, the time, the voice notes. */

@@ -165,7 +165,9 @@ class RolesNoneTest {
         Assistant ai = Assistant.NONE;
         assertThrows(AiFailure.class, () -> ai.run(false, false).write("hi"));
         assertEquals("idea", ai.replyPrompt(List.of(), null, "idea", java.util.Map.of(), "", List.of()));
-        assertEquals("t", ai.fixPrompt("t", ""));
+        assertEquals("t", ai.fixPrompt("t"));
+        assertEquals("t", ai.editPrompt(List.of(), new app.unichat.model.Message("m", "c", "s", "Yo", true, java.time.Instant.EPOCH), "t",
+                java.util.Map.of(), "", List.of()));
         assertEquals("b", ai.keepWrapping("a", "b"));
         assertFalse(ai.addsWhatWasntThere("a", "b"));
         assertEquals(List.of(), ai.voiceNotesToHear(List.of(), null));

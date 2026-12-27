@@ -30,7 +30,7 @@ final class Correction {
     /** Asks {@code writer} to correct {@code original}; on the caller's thread, for as long as the AI takes. */
     static Result of(AiProgram writer, String original) {
         try {
-            String answer = writer.write(Core.assistant().fixPrompt(original, Core.style().text()));
+            String answer = writer.write(Core.assistant().fixPrompt(original));
             if (answer == null) return new Result(null, I18n.t("messageFix.noAnswer")); // stopped: it gives nothing
             String fixed = Core.assistant().keepWrapping(original, answer);
             if (Core.assistant().addsWhatWasntThere(original, fixed)) return new Result(null, I18n.t("messageFix.addsThings"));
