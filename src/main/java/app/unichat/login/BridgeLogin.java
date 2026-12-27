@@ -8,7 +8,6 @@ import com.fasterxml.jackson.databind.ObjectMapper;
 import com.fasterxml.jackson.databind.node.ObjectNode;
 
 import java.io.IOException;
-import java.net.http.HttpClient;
 import java.time.Duration;
 import java.util.ArrayList;
 import java.util.List;
@@ -28,7 +27,6 @@ public final class BridgeLogin implements BridgeSignIn {
     private final String base;
     private final String accessToken;
     private final String userId;
-    private final HttpClient http = HttpClients.Kind.LOCAL.client();
 
     /** @param base e.g. {@code http://127.0.0.1:29318/_matrix/provision} */
     public BridgeLogin(String base, String accessToken, String userId) {
@@ -136,6 +134,6 @@ public final class BridgeLogin implements BridgeSignIn {
     // ---------------------------------------------------------------- http
 
     private JsonNode call(String method, String path, @Nullable JsonNode body, Duration timeout) throws IOException, InterruptedException {
-        return Provisioning.call(http, method, base + path + "?user_id=" + enc(userId), accessToken, body, timeout).orThrow();
+        return Provisioning.call(HttpClients.Kind.LOCAL.client(), method, base + path + "?user_id=" + enc(userId), accessToken, body, timeout).orThrow();
     }
 }

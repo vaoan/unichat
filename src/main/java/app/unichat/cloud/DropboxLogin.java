@@ -13,7 +13,6 @@ import com.sun.net.httpserver.HttpServer;
 
 import java.io.IOException;
 import java.net.URI;
-import java.net.http.HttpClient;
 import java.net.http.HttpRequest;
 import java.net.http.HttpResponse;
 import java.nio.charset.StandardCharsets;
@@ -42,7 +41,6 @@ public final class DropboxLogin {
     static final String TOKEN = "https://api.dropboxapi.com/oauth2/token";
     private static final ObjectMapper JSON = new ObjectMapper();
     /** One for every sign-in: each client keeps its own threads and connections. */
-    private static final HttpClient HTTP = HttpClients.Kind.SIGNED.client();
 
     private final HttpServer server;
     private final String state = Loopback.random(16);
@@ -128,7 +126,7 @@ public final class DropboxLogin {
                 + "&client_id=" + Urls.enc(appKey) + "&redirect_uri=" + Urls.enc(redirect);
         HttpResponse<String> r;
         try {
-            r = Http.send(HTTP, HttpRequest.newBuilder(URI.create(tokenUrl)).timeout(Duration.ofSeconds(30))
+            r = Http.send(HttpClients.Kind.SIGNED.client(), HttpRequest.newBuilder(URI.create(tokenUrl)).timeout(Duration.ofSeconds(30))
                     .header("Content-Type", "application/x-www-form-urlencoded")
                     .POST(HttpRequest.BodyPublishers.ofString(form)).build(), HttpResponse.BodyHandlers.ofString());
         } catch (IOException e) { // no answer at all, not a refusal: Dropbox couldn't be reached

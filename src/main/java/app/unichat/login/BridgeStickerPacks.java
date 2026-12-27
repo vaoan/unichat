@@ -9,7 +9,6 @@ import app.unichat.support.HttpClients;
 import com.fasterxml.jackson.databind.JsonNode;
 
 import java.io.IOException;
-import java.net.http.HttpClient;
 import java.time.Duration;
 import java.util.ArrayList;
 import java.util.List;
@@ -24,7 +23,6 @@ import static app.unichat.support.Urls.enc;
  * would import it into the bridge's space for good.
  */
 public final class BridgeStickerPacks {
-    private static final HttpClient HTTP = HttpClients.Kind.LOCAL.client();
     /** A set is fetched from Telegram sticker by sticker: a big one takes a while. */
     private static final Duration TIMEOUT = Duration.ofMinutes(2);
 
@@ -37,13 +35,13 @@ public final class BridgeStickerPacks {
 
     /** The person's sticker sets; empty when this bridge has none to give. */
     public Optional<List<StickerPack.Ref>> list() throws IOException, InterruptedException {
-        JsonNode j = api.call(HTTP, "GET", "/v3/image_pack/list", "", null, TIMEOUT);
+        JsonNode j = api.call(HttpClients.Kind.LOCAL.client(), "GET", "/v3/image_pack/list", "", null, TIMEOUT);
         return j == null ? Optional.empty() : Optional.of(refs(j));
     }
 
     /** The whole set, as the bridge gives it (see {@link #pack(JsonNode, String)}); null when this bridge can't. */
     public @Nullable JsonNode raw(String url) throws IOException, InterruptedException {
-        return api.call(HTTP, "GET", "/v3/image_pack/import", "&pack_url=" + enc(url), null, TIMEOUT);
+        return api.call(HttpClients.Kind.LOCAL.client(), "GET", "/v3/image_pack/import", "&pack_url=" + enc(url), null, TIMEOUT);
     }
 
     public StickerPack pack(String url) throws IOException, InterruptedException {

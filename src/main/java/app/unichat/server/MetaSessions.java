@@ -10,7 +10,6 @@ import edu.umd.cs.findbugs.annotations.SuppressFBWarnings;
 
 import java.io.IOException;
 import java.net.URI;
-import java.net.http.HttpClient;
 import java.net.http.HttpResponse;
 import java.nio.file.Files;
 import java.nio.file.Path;
@@ -47,7 +46,6 @@ final class MetaSessions implements Watchdog.SessionKeeper {
     static final int MAX_ATTEMPTS = 2;
     private static final ObjectMapper JSON = new ObjectMapper();
     /** One for every check, never following a redirect: the redirect is what's looked at. */
-    private static final HttpClient HTTP = HttpClients.Kind.SIGNED.client();
 
     private final Path dir;
     private final Predicate<String> redirecting;
@@ -76,7 +74,7 @@ final class MetaSessions implements Watchdog.SessionKeeper {
     @SuppressFBWarnings(value = "IMPROPER_UNICODE", justification = "both hosts come from java.net.URI, ASCII only")
     static boolean redirectsElsewhere(URI page) {
         try {
-            HttpResponse<Void> r = HTTP.send(Requests.to(page).timeout(Duration.ofSeconds(12)).build(),
+            HttpResponse<Void> r = HttpClients.Kind.SIGNED.client().send(Requests.to(page).timeout(Duration.ofSeconds(12)).build(),
                     HttpResponse.BodyHandlers.discarding());
             if (r.statusCode() / 100 != 3) return false;
             URI to = page.resolve(r.headers().firstValue("location").orElse(""));

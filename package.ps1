@@ -110,6 +110,9 @@ $common = @("--name", "Unichat", "--app-version", $Version, "--vendor", "Unichat
 
 jpackage @common --type app-image
 if ($LASTEXITCODE -ne 0) { throw "jpackage app-image failed" }
+# The core's launcher got its own JVM's options, not the window's (jpackage replaces them; PackagingJvmTest).
+$coreCfg = Get-Content release\Unichat\app\UnichatCore.cfg -Raw
+if ($coreCfg -notmatch "-Xmx512m" -or $coreCfg -match "-Xmx1g") { throw "UnichatCore.cfg lacks the core's JVM options" }
 Compress-Archive -Path release\Unichat -DestinationPath "release\Unichat-$Version-windows.zip" -Force
 
 if (Get-Command candle.exe -ErrorAction SilentlyContinue) {

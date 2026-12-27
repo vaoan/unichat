@@ -20,7 +20,6 @@ import org.jspecify.annotations.Nullable;
 
 import java.io.IOException;
 import java.net.URI;
-import java.net.http.HttpClient;
 import java.net.http.HttpRequest;
 import java.net.http.HttpResponse;
 import java.nio.file.Files;
@@ -44,6 +43,8 @@ import java.util.function.Consumer;
 public final class LocalServer {
     public static final int PORT = 8008;
     public static final String URL = "http://127.0.0.1:" + PORT;
+    /** How long the homeserver may take to answer a registration. */
+    static final Duration ANSWER = Duration.ofSeconds(60);
     static final String DOMAIN = "localhost";
     static final String USER = "yo";
     /** The homeserver's process, as the supervisor and the watchdog know it. */
@@ -65,7 +66,6 @@ public final class LocalServer {
     private final MetaSessions metaSessions;
     /** Each cookie/token bridge's working logins, for the vault (a second computer). */
     private final BridgeSessions bridgeSessions;
-    private final HttpClient http = HttpClients.Kind.LOCAL.client();
     /** Set under the lock; the watchdog reads it without it (watched()). */
     private volatile boolean running;
     /** A stop waits for the watchdog without this server's lock, and what a round would start gives up once it began. */
@@ -92,7 +92,7 @@ public final class LocalServer {
         Map<String, Integer> ports = new java.util.HashMap<>(BridgePorts.BRIDGE_PORTS);
         ports.put(HOMESERVER, PORT);
         this.bridges = new BridgeLauncher(new BridgeProcesses(), new BridgeDemand(this::hasAccount,
-                b -> HttpProbe.answers(http, Objects.requireNonNull(BridgePorts.BRIDGE_PORTS.get(b),
+                b -> HttpProbe.answers(HttpClients.Kind.LOCAL.client(), Objects.requireNonNull(BridgePorts.BRIDGE_PORTS.get(b),
                         "bridges.active names only bridges this server provides, each with its port"), Duration.ofSeconds(3), HttpProbe.Up.ALIVE),
                 Duration.ofMillis(500), Duration.ofSeconds(60)), this::usableBridges);
         this.metaSessions = new MetaSessions(dir, MetaSessions::redirecting, this::restoreSession);
@@ -369,7 +369,7 @@ public final class LocalServer {
         supervisor.start(HOMESERVER, hs, command, hs.resolve("tuwunel.log"));
         long end = System.currentTimeMillis() + 90_000;
         while (System.currentTimeMillis() < end) {
-            if (HttpProbe.answers(http, PORT, Duration.ofSeconds(3), HttpProbe.Up.READY)) return;
+            if (HttpProbe.answers(HttpClients.Kind.LOCAL.client(), PORT, Duration.ofSeconds(3), HttpProbe.Up.READY)) return;
             Thread.sleep(500);
         }
         throw new IOException(I18n.t("server.noAnswer", hs.resolve("tuwunel.log")));
@@ -418,8 +418,16 @@ public final class LocalServer {
     }
 
     private JsonNode postJson(String path, JsonNode body) throws IOException, InterruptedException {
-        // Its own timeout: the shared local client has none for connecting (a port here answers or refuses at once).
-        HttpResponse<String> r = http.send(Requests.to(URI.create(URL + path)).timeout(Duration.ofSeconds(60))
+        return postJson(URI.create(URL + path), body, ANSWER);
+    }
+
+    /**
+     * {@code body} posted to {@code url} on this computer, its JSON answer. Within {@code answer}: the shared local
+     * client has no connect timeout (a port here answers or refuses at once), and a server that never answers ends in a
+     * timeout, never a start that hangs.
+     */
+    static JsonNode postJson(URI url, JsonNode body, Duration answer) throws IOException, InterruptedException {
+        HttpResponse<String> r = HttpClients.Kind.LOCAL.client().send(Requests.to(url).timeout(answer)
                 .header("Content-Type", "application/json")
                 .POST(HttpRequest.BodyPublishers.ofString(body.toString())).build(), HttpResponse.BodyHandlers.ofString());
         return new ObjectMapper().readTree(r.body());

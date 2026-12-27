@@ -84,6 +84,11 @@ public final class SelfCommand {
         return c;
     }
 
+    /** The app's other program from {@code command}: its {@link #launcher(List, String) launcher} {@code name}, with {@code argument}. */
+    public static List<String> otherProgram(List<String> command, String name, String argument) {
+        return withArguments(launcher(command, name), List.of(argument));
+    }
+
     /**
      * A java line's arguments rebuilt from the JVM itself, for when the system gives none: Linux gave none for a long
      * one (a class path of a few hundred jars), and the restart ran {@code java --unichat-after=…}, which the JVM

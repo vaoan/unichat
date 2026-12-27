@@ -2,6 +2,7 @@ package app.unichat.matrix;
 
 import app.unichat.links.LinkInspector;
 import app.unichat.login.BridgeLogin;
+import app.unichat.support.HttpClients;
 import org.junit.jupiter.api.Test;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
@@ -14,27 +15,22 @@ class SharedHttpClientsTest {
     @Test
     void aBridgesSignInMadeOnEveryAskBuildsNoClient() {
         var _ = new BridgeLogin("http://127.0.0.1:1/_matrix/provision", "t", "@me:s"); // the first may build the shared one
-        long selectors = selectors();
+        int built = HttpClients.built();
         for (int i = 0; i < 3; i++) {
             var _ = new BridgeLogin("http://127.0.0.1:1/_matrix/provision", "t", "@me:s");
         }
-        assertEquals(selectors, selectors(), "no client's selector thread more");
+        assertEquals(built, HttpClients.built(), "no client built");
     }
 
     @Test
     void theMatrixClientAndTheLinkInspectorShareTheirs() {
         var _ = new MatrixClient("http://127.0.0.1:1", "t");
         var _ = new LinkInspector();
-        long selectors = selectors();
+        int built = HttpClients.built();
         var _ = new MatrixClient("http://127.0.0.1:1", "t");
         var _ = new MatrixClient("http://127.0.0.1:2", "t");
         var _ = new LinkInspector();
         var _ = new LinkInspector();
-        assertEquals(selectors, selectors(), "no client's selector thread more");
-    }
-
-    /** Each {@code HttpClient} starts its selector thread as it's built, and it lives as long as the client. */
-    private static long selectors() {
-        return Thread.getAllStackTraces().keySet().stream().filter(t -> t.getName().endsWith("-SelectorManager")).count();
+        assertEquals(built, HttpClients.built(), "no client built");
     }
 }

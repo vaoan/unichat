@@ -132,8 +132,7 @@ final class CoreStart {
 
     /** The core's command from this program's: the app's core launcher (its own JVM's options) when there is one, with --core. */
     static List<String> coreCommand(List<String> self) {
-        return app.unichat.support.SelfCommand.withArguments(app.unichat.support.SelfCommand.launcher(self, CoreMain.LAUNCHER),
-                List.of(CoreMain.ARGUMENT));
+        return app.unichat.support.SelfCommand.otherProgram(self, CoreMain.LAUNCHER, CoreMain.ARGUMENT);
     }
 
     private static void pause() {

@@ -17,7 +17,6 @@ import java.io.InputStream;
 import java.net.InetAddress;
 import java.net.URI;
 import java.net.UnknownHostException;
-import java.net.http.HttpClient;
 import java.net.http.HttpRequest;
 import java.net.http.HttpResponse;
 import java.nio.charset.StandardCharsets;
@@ -57,7 +56,6 @@ public final class LinkInspector {
     private static final List<String> PAGE_MEDIA = List.of("og:video:secure_url", "og:video:url", "og:video",
             "twitter:player:stream", "og:audio:secure_url", "og:audio:url", "og:audio");
 
-    private final HttpClient http = HttpClients.Kind.LINKS.client();
     private final ExecutorService workers = Executors.newFixedThreadPool(AT_ONCE, Threads.daemon("link-inspector"));
     private final Predicate<InetAddress> allowed;
     private final Duration bodyDeadline;
@@ -201,7 +199,7 @@ public final class LinkInspector {
         for (int hop = 0; hop <= MAX_REDIRECTS; hop++) {
             check(uri);
             HttpRequest request = HttpRequest.newBuilder(uri).timeout(TIMEOUT).header("User-Agent", AGENT).GET().build();
-            HttpResponse<InputStream> response = http.send(request, HttpResponse.BodyHandlers.ofInputStream());
+            HttpResponse<InputStream> response = HttpClients.Kind.LINKS.client().send(request, HttpResponse.BodyHandlers.ofInputStream());
             int code = response.statusCode();
             Optional<String> next = response.headers().firstValue("Location");
             if (code < 300 || code >= 400 || next.isEmpty()) return new Answer(uri, response);

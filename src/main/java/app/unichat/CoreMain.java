@@ -218,8 +218,7 @@ final class CoreMain {
 
     /** The window's command from this program's: the app's window launcher (its own JVM's options) when there is one, with --window. */
     static java.util.List<String> windowCommand(java.util.List<String> self) {
-        return app.unichat.support.SelfCommand.withArguments(app.unichat.support.SelfCommand.launcher(self, CoreWindow.LAUNCHER),
-                java.util.List.of(CoreWindow.ARGUMENT));
+        return app.unichat.support.SelfCommand.otherProgram(self, CoreWindow.LAUNCHER, CoreWindow.ARGUMENT);
     }
 
     /**

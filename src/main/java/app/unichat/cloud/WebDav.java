@@ -8,7 +8,6 @@ import org.jspecify.annotations.Nullable;
 
 import java.io.IOException;
 import java.net.URI;
-import java.net.http.HttpClient;
 import java.net.http.HttpRequest;
 import java.net.http.HttpResponse;
 import java.nio.charset.StandardCharsets;
@@ -24,7 +23,6 @@ import java.util.Base64;
 public final class WebDav implements Storage {
     private final String base;
     private final String auth;
-    private final HttpClient http = HttpClients.Kind.WEB.client();
 
     /** How long a question (is it there, which version, a folder) may go unanswered: a server that never answers ends in a failure, never a hang. */
     static final Duration ANSWER = Duration.ofSeconds(30);
@@ -84,7 +82,7 @@ public final class WebDav implements Storage {
 
     /** What the server says of {@code path} (its PROPFIND answer), or null when there's nothing there. */
     private @Nullable String properties(String path) throws IOException {
-        HttpResponse<String> r = Http.send(http, HttpRequest.newBuilder(uri(path)).timeout(answer).header("Authorization", auth)
+        HttpResponse<String> r = Http.send(HttpClients.Kind.WEB.client(), HttpRequest.newBuilder(uri(path)).timeout(answer).header("Authorization", auth)
                 .header("Depth", "0").method("PROPFIND", HttpRequest.BodyPublishers.noBody()).build(), HttpResponse.BodyHandlers.ofString());
         if (r.statusCode() == 404) return null;
         if (r.statusCode() != 207 && r.statusCode() != 200) throw failure(r.statusCode());
@@ -100,7 +98,7 @@ public final class WebDav implements Storage {
     @Override
     public java.util.List<String> list(String dir) throws IOException {
         URI self = uri(dir);
-        HttpResponse<String> r = Http.send(http, HttpRequest.newBuilder(URI.create(self + "/")).timeout(answer).header("Authorization", auth)
+        HttpResponse<String> r = Http.send(HttpClients.Kind.WEB.client(), HttpRequest.newBuilder(URI.create(self + "/")).timeout(answer).header("Authorization", auth)
                 .header("Depth", "1").method("PROPFIND", HttpRequest.BodyPublishers.noBody()).build(), HttpResponse.BodyHandlers.ofString());
         if (r.statusCode() == 404) return java.util.List.of();
         if (r.statusCode() != 207 && r.statusCode() != 200) throw failure(r.statusCode());
@@ -158,7 +156,7 @@ public final class WebDav implements Storage {
         Storage.deletable(to);
         HttpRequest r = HttpRequest.newBuilder(uri(from)).timeout(answer).header("Authorization", auth)
                 .header("Destination", uri(to).toString()).header("Overwrite", "F").method("MOVE", HttpRequest.BodyPublishers.noBody()).build();
-        int code = Http.send(http, r, HttpResponse.BodyHandlers.discarding()).statusCode();
+        int code = Http.send(HttpClients.Kind.WEB.client(), r, HttpResponse.BodyHandlers.discarding()).statusCode();
         if (code == 412) throw new IOException(I18n.t("cloud.error.moveTaken", to));
         if (code == 404) throw new IOException(I18n.t("cloud.error.moveNothing", from));
         if (code != 201 && code != 204 && code != 200) throw failure(code);
@@ -206,11 +204,11 @@ public final class WebDav implements Storage {
         HttpRequest.Builder b = HttpRequest.newBuilder(uri(path)).header("Authorization", auth).method(method, body);
         if (!method.equals("PUT")) b.timeout(answer); // a big file going up takes as long as it takes
         if (depth0) b.header("Depth", "0");
-        return Http.send(http, b.build(), HttpResponse.BodyHandlers.discarding());
+        return Http.send(HttpClients.Kind.WEB.client(), b.build(), HttpResponse.BodyHandlers.discarding());
     }
 
     private <T> HttpResponse<T> download(String path, HttpResponse.BodyHandler<T> body) throws IOException {
-        return Http.send(http, HttpRequest.newBuilder(uri(path)).header("Authorization", auth).GET().build(), body);
+        return Http.send(HttpClients.Kind.WEB.client(), HttpRequest.newBuilder(uri(path)).header("Authorization", auth).GET().build(), body);
     }
 
     private URI uri(String path) {

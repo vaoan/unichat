@@ -43,6 +43,9 @@ class PackagingJvmTest {
         assertEquals("UnichatCore", CoreMain.LAUNCHER);
         assertTrue(Files.readString(Path.of("package.sh")).contains("--add-launcher UnichatCore=packaging/core-launcher.properties"));
         assertTrue(Files.readString(Path.of("package.ps1")).contains("\"--add-launcher\", \"UnichatCore=packaging\\core-launcher.properties\""));
+        // Each package checks what jpackage made of it: the core's options in its .cfg, not the window's.
+        assertTrue(Files.readString(Path.of("package.sh")).contains("core_jvm_check release/Unichat.app/Contents/app/UnichatCore.cfg"));
+        assertTrue(Files.readString(Path.of("package.ps1")).contains("release\\Unichat\\app\\UnichatCore.cfg"));
     }
 
     @Test

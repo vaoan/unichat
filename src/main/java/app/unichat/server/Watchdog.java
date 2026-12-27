@@ -4,7 +4,6 @@ import app.unichat.bridge.BridgeStates;
 import app.unichat.support.HttpClients;
 import app.unichat.support.Storage;
 import org.jspecify.annotations.Nullable;
-import java.net.http.HttpClient;
 import java.time.Duration;
 import java.util.ArrayList;
 import java.util.HashMap;
@@ -128,7 +127,6 @@ final class Watchdog {
     private final Map<String, Integer> failures = new HashMap<>();
     private final Map<String, Long> lastRestart = new HashMap<>();
     private final Map<String, Integer> inARow = new HashMap<>();
-    private final HttpClient http = HttpClients.Kind.LOCAL.client();
     private @Nullable ScheduledExecutorService timer;
 
     /**
@@ -337,7 +335,7 @@ final class Watchdog {
     /** One process this round: probed, and started over when it should be. */
     private void checkProcess(String name, int port, Round round) throws InterruptedException {
         long now = round.now();
-        int f = HttpProbe.answers(http, port, Duration.ofSeconds(10), HttpProbe.Up.ALIVE) ? 0 : failures.getOrDefault(name, 0) + 1;
+        int f = HttpProbe.answers(HttpClients.Kind.LOCAL.client(), port, Duration.ofSeconds(10), HttpProbe.Up.ALIVE) ? 0 : failures.getOrDefault(name, 0) + 1;
         failures.put(name, f);
         boolean bridge = !name.equals(HOMESERVER);
         Health h = bridge ? new Health(f, states.troubledSince(name), states.dropsWithin(name, FLAP_WINDOW_MS, now))

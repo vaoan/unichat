@@ -18,6 +18,7 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNotSame;
 import static org.junit.jupiter.api.Assertions.assertSame;
+import static org.junit.jupiter.api.Assertions.assertTrue;
 
 /**
  * The core kept ten HTTP clients alive (2026-12-26: ten selector threads, each client with its pool and buffers), one a
@@ -54,15 +55,21 @@ class HttpClientsTest {
 
     @Test
     void aClientThatEndedIsBuiltAgainForTheNextAsk() throws InterruptedException {
-        HttpClient fresh = HttpClients.Kind.MATRIX.fresh(); // NOPMD: CloseResource, closed on the next line
-        fresh.close();
+        // No part keeps one (lessons.tsv shared-http-client-kept): each asks at its send, so the next send gets a working one.
         HttpClient shared = HttpClients.Kind.WEB.client(); // NOPMD: CloseResource, ended below on purpose
-        assertNotSame(fresh, shared);
         shared.shutdownNow();
-        shared.awaitTermination(Duration.ofMinutes(1));
+        assertTrue(shared.awaitTermination(Duration.ofMinutes(1)));
         HttpClient next = HttpClients.Kind.WEB.client(); // NOPMD: CloseResource, the shared one
         assertNotSame(shared, next);
         assertFalse(next.isTerminated());
+    }
+
+    @Test
+    void aClientOfItsOwnIsNeverTheSharedOne() {
+        try (HttpClient own = HttpClients.Kind.LOCAL.fresh()) {
+            assertNotSame(HttpClients.Kind.LOCAL.client(), own);
+            assertEquals(HttpClients.Kind.LOCAL.client().version(), own.version(), "the same settings");
+        }
     }
 
     @Test

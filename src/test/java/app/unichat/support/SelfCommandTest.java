@@ -53,17 +53,6 @@ class SelfCommandTest {
     @TempDir Path app;
 
     @Test
-    void anAppStartsItsOtherProgramWithThatProgramsOwnLauncher() throws IOException {
-        // The core and the window are two launchers of one app, each with its JVM's options (packaging/core-launcher.properties).
-        Files.createFile(app.resolve("Unichat"));
-        Files.createFile(app.resolve("UnichatCore"));
-        String window = app.resolve("Unichat").toString();
-        String core = app.resolve("UnichatCore").toString();
-        assertEquals(List.of(core, "--core"), SelfCommand.withArguments(SelfCommand.launcher(List.of(window), "UnichatCore"), List.of("--core")));
-        assertEquals(List.of(window, "--window"), SelfCommand.withArguments(SelfCommand.launcher(List.of(core, "--core"), "Unichat"), List.of("--window")));
-    }
-
-    @Test
     void aWindowsLauncherIsAnExe() throws IOException {
         Files.createFile(app.resolve("UnichatCore.exe"));
         assertEquals(List.of(app.resolve("UnichatCore.exe").toString()),

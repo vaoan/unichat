@@ -46,7 +46,7 @@ public final class HttpClients {
             return of(this);
         }
 
-        /** A client of its own with this kind's settings, for whoever closes it when done (a test). */
+        /** A client of its own with this kind's settings, for whoever ends it when done (a window's link to its core, a test): never the shared one. */
         public HttpClient fresh() {
             return build(this);
         }

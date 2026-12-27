@@ -23,7 +23,6 @@ import java.io.IOException;
 import java.net.InetAddress;
 import java.net.ServerSocket;
 import java.net.URI;
-import java.net.http.HttpClient;
 import java.net.http.HttpResponse;
 import java.nio.file.Files;
 import java.nio.file.Path;
@@ -64,7 +63,6 @@ public final class ChromeLogin implements BrowserSignIn.ChromeRun {
     private final Path chrome;
     private final Path profile;
     private final boolean headless;
-    private final HttpClient http = HttpClients.Kind.LOCAL.client();
     private volatile @Nullable Process process;
     private volatile int debugPort;
     private volatile @Nullable DevTools siteTab;
@@ -367,7 +365,7 @@ public final class ChromeLogin implements BrowserSignIn.ChromeRun {
     }
 
     private String get(int port, String path) throws IOException, InterruptedException {
-        return http.send(Requests.to(URI.create("http://127.0.0.1:" + port + path)).timeout(Duration.ofSeconds(5)).build(),
+        return HttpClients.Kind.LOCAL.client().send(Requests.to(URI.create("http://127.0.0.1:" + port + path)).timeout(Duration.ofSeconds(5)).build(),
                 HttpResponse.BodyHandlers.ofString()).body();
     }
 
@@ -426,7 +424,7 @@ public final class ChromeLogin implements BrowserSignIn.ChromeRun {
     /** A debugging connection, or a failure said in the person's words. */
     private DevTools connect(String url) throws IOException, InterruptedException {
         try {
-            return DevTools.connect(http, url);
+            return DevTools.connect(HttpClients.Kind.LOCAL.client(), url);
         } catch (DevTools.Unreachable e) {
             throw failure("login.chrome.noConnect", e);
         }

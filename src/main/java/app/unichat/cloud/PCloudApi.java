@@ -9,7 +9,6 @@ import org.jspecify.annotations.Nullable;
 
 import java.io.IOException;
 import java.net.URI;
-import java.net.http.HttpClient;
 import java.net.http.HttpRequest;
 import java.net.http.HttpResponse;
 import java.nio.file.Path;
@@ -25,7 +24,6 @@ public final class PCloudApi implements Storage {
     private final String host;
     private final String token;
     private final Duration answer;
-    private final HttpClient http = HttpClients.Kind.WEB.client();
 
     public PCloudApi(String host, String token) {
         this(host, token, WebDav.ANSWER);
@@ -234,13 +232,13 @@ public final class PCloudApi implements Storage {
 
     private String send(HttpRequest.Builder b, boolean question) throws IOException {
         if (question) b.timeout(answer);
-        HttpResponse<String> r = Http.send(http, b.header("Authorization", "Bearer " + token).build(), HttpResponse.BodyHandlers.ofString());
+        HttpResponse<String> r = Http.send(HttpClients.Kind.WEB.client(), b.header("Authorization", "Bearer " + token).build(), HttpResponse.BodyHandlers.ofString());
         if (r.statusCode() != 200) throw new IOException(I18n.t("cloud.error.server", r.statusCode()));
         return r.body();
     }
 
     private <T> HttpResponse<T> download(URI where, HttpResponse.BodyHandler<T> body) throws IOException {
-        return Http.send(http, HttpRequest.newBuilder(where).GET().build(), body);
+        return Http.send(HttpClients.Kind.WEB.client(), HttpRequest.newBuilder(where).GET().build(), body);
     }
 
     private static String abs(String path) {

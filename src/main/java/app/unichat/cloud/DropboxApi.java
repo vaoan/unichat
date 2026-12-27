@@ -11,7 +11,6 @@ import org.jspecify.annotations.Nullable;
 import java.io.IOException;
 import java.io.InputStream;
 import java.net.URI;
-import java.net.http.HttpClient;
 import java.net.http.HttpRequest;
 import java.net.http.HttpResponse;
 import java.nio.file.Files;
@@ -40,7 +39,6 @@ public final class DropboxApi implements Storage {
     private final String tokenUrl;
     private final long single;
     private final int chunk;
-    private final HttpClient http = HttpClients.Kind.SIGNED.client();
     private volatile @Nullable String access;
 
     public DropboxApi(String appKey, String refreshToken) {
@@ -266,7 +264,7 @@ public final class DropboxApi implements Storage {
     }
 
     private <T> HttpResponse<T> send(HttpRequest.Builder b, HttpResponse.BodyHandler<T> handler, String token) throws IOException {
-        return Http.send(http, b.copy().header("Authorization", "Bearer " + token).build(), handler);
+        return Http.send(HttpClients.Kind.SIGNED.client(), b.copy().header("Authorization", "Bearer " + token).build(), handler);
     }
 
     /** A short-lived token from the lasting permission: kept until Dropbox says it expired. */
@@ -274,7 +272,7 @@ public final class DropboxApi implements Storage {
         if (access != null && !fresh) return access;
         String form = "grant_type=refresh_token&refresh_token=" + app.unichat.support.Urls.enc(refresh)
                 + "&client_id=" + app.unichat.support.Urls.enc(appKey);
-        HttpResponse<String> r = Http.send(http, HttpRequest.newBuilder(URI.create(tokenUrl)).timeout(WebDav.ANSWER)
+        HttpResponse<String> r = Http.send(HttpClients.Kind.SIGNED.client(), HttpRequest.newBuilder(URI.create(tokenUrl)).timeout(WebDav.ANSWER)
                 .header("Content-Type", "application/x-www-form-urlencoded")
                 .POST(HttpRequest.BodyPublishers.ofString(form)).build(), HttpResponse.BodyHandlers.ofString());
         String t = r.statusCode() == 200 ? JSON.readTree(r.body()).path("access_token").asText(null) : null;
