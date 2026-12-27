@@ -33,6 +33,12 @@ public interface Keys {
     /** Every shortcut, in the order a person reads them. */
     List<Row> table();
 
+    /** The zoom keys as this computer writes them ({@code "⌘+ / ⌘- / ⌘0"}), for a page's help. */
+    String zoomKeys();
+
+    /** What sends while Enter starts a new line ({@code "⌘Enter"}), whatever the setting is now. */
+    String sendsWithoutEnter();
+
     /** No keys at all (until the core's are set). */
     Keys NONE = new Keys() {
         @Override public KeyAction action(String key, KeyState state) { return KeyAction.NONE; }
@@ -40,6 +46,10 @@ public interface Keys {
         @Override public String keysOf(KeyAction action) { return ""; }
 
         @Override public List<Row> table() { return List.of(); }
+
+        @Override public String zoomKeys() { return ""; }
+
+        @Override public String sendsWithoutEnter() { return ""; }
 
         @Override public KeyBindings bindings() { return KeyBindings.NONE; }
 

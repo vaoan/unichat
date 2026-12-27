@@ -3,7 +3,7 @@ package app.unichat.service;
 import java.util.ArrayDeque;
 import java.util.HashMap;
 import java.util.Map;
-import java.util.function.Consumer;
+import java.util.function.BiConsumer;
 import org.jspecify.annotations.Nullable;
 
 /**
@@ -29,20 +29,27 @@ final class InOrder<V> {
         return true;
     }
 
-    /** Tells {@code key}'s line to {@code to} until it's empty; a listener that throws doesn't stop the rest. */
-    void tell(String key, Consumer<V> to) {
-        RuntimeException first = null;
-        while (true) {
-            V next = next(key);
-            if (next == null) break;
-            try {
-                to.accept(next);
-            } catch (RuntimeException e) {
-                if (first == null) first = e;
-                else first.addSuppressed(e);
+    /**
+     * Tells each of {@code keys}' lines to {@code to} until it's empty. A listener that fails, even with an {@link Error},
+     * stops neither the rest of its line nor the other keys' (none is left held with nobody to tell it); the first
+     * failure is thrown after, with the others it hid.
+     */
+    void tell(Iterable<String> keys, BiConsumer<String, V> to) {
+        Throwable first = null;
+        for (String key : keys) {
+            while (true) {
+                V next = next(key);
+                if (next == null) break;
+                try {
+                    to.accept(key, next);
+                } catch (RuntimeException | Error e) {
+                    if (first == null) first = e;
+                    else first.addSuppressed(e);
+                }
             }
         }
-        if (first != null) throw first;
+        if (first instanceof RuntimeException r) throw r;
+        if (first instanceof Error e) throw e;
     }
 
     private synchronized @Nullable V next(String key) {

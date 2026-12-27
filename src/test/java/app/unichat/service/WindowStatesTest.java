@@ -15,6 +15,7 @@ import java.util.List;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNull;
+import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 /** Each window's place and every chat's draft live in the core: a window closed and opened again finds them as they were. */
@@ -286,8 +287,8 @@ class WindowStatesTest {
         w.onPlace(p -> {
             if (p.sheet().kind() == WindowState.Sheet.Kind.NEW_CHAT && slowTelling.getCount() > 0) {
                 slowTelling.countDown();
-                // Late: until the newer one is told (the race), or the closer left it to this thread to tell, or waits.
-                while (newerTold.getCount() > 0 && !closerDone(closer[0])) Thread.onSpinWait();
+                // Late: until the newer one is told (the race), or the closer ended, leaving it to this thread to tell.
+                while (newerTold.getCount() > 0 && !ended(closer[0])) Thread.onSpinWait();
             } else if (p.sheet().kind() == WindowState.Sheet.Kind.NONE) {
                 newerTold.countDown();
             }
@@ -295,18 +296,64 @@ class WindowStatesTest {
         });
         java.util.concurrent.CompletableFuture<Void> opening = java.util.concurrent.CompletableFuture.runAsync(
                 () -> w.showSheet(new WindowState.Sheet(WindowState.Sheet.Kind.NEW_CHAT, null, "")));
-        assertTrue(slowTelling.await(1, java.util.concurrent.TimeUnit.MINUTES), "the sheet was told");
+        slowTelling.await();
         Thread close = new Thread(w::closeSheet);
         closer[0] = close;
         close.start();
-        opening.get(1, java.util.concurrent.TimeUnit.MINUTES);
-        close.join(java.time.Duration.ofMinutes(1)); // lesson-ok: test-future-join, a Thread with a deadline
+        opening.get();
+        close.join(); // lesson-ok: test-future-join, a Thread
         assertEquals(w.place(), told.getLast(), "the last told is the place as it is: " + told);
     }
 
-    private static boolean closerDone(@org.jspecify.annotations.Nullable Thread closer) {
-        if (closer == null) return false;
-        Thread.State st = closer.getState();
-        return st == Thread.State.TERMINATED || st == Thread.State.WAITING || st == Thread.State.BLOCKED;
+    private static boolean ended(@org.jspecify.annotations.Nullable Thread t) {
+        return t != null && t.getState() == Thread.State.TERMINATED;
+    }
+
+    /** A window shown a gone chat in two windows, the first's listener failing: the second is still told, and after. */
+    @Test
+    void oneWindowsListenerFailingLeavesTheOthersToldWhenAChatGoes() {
+        WindowStates states = WindowStates.inMemory();
+        WindowState a = states.of("a");
+        WindowState b = states.of("b");
+        a.open("!x:demo");
+        b.open("!x:demo");
+        java.util.List<WindowState.Place> toldB = new java.util.concurrent.CopyOnWriteArrayList<>();
+        a.onPlace(p -> { throw new IllegalStateException("a window's listener failed"); });
+        b.onPlace(toldB::add);
+        assertThrows(IllegalStateException.class, () -> states.chatGone("!x:demo"));
+        assertEquals(java.util.List.of(b.place()), toldB, "b heard the chat go");
+        b.show(WindowState.View.UNREAD);
+        assertEquals(b.place(), toldB.getLast(), "and b is told after");
+    }
+
+    /** A listener that moves its own window again is told that after the place it is being told. */
+    @Test
+    void aListenerMovingItsWindowAgainIsToldThatAfter() {
+        WindowStates states = WindowStates.inMemory();
+        WindowState w = states.of("w");
+        java.util.List<WindowState.Place> told = new java.util.concurrent.CopyOnWriteArrayList<>();
+        w.onPlace(p -> {
+            told.add(p);
+            if (p.view() == WindowState.View.UNREAD) w.show(WindowState.View.INBOX); // the window says it can't show it
+        });
+        w.show(WindowState.View.UNREAD);
+        assertEquals(java.util.List.of(WindowState.View.UNREAD, WindowState.View.INBOX), told.stream().map(WindowState.Place::view).toList());
+    }
+
+    /** A chat going while its window is being told elsewhere: told after, by the one telling it. */
+    @Test
+    void aChatGoingWhileItsWindowIsToldIsToldAfter() {
+        WindowStates states = WindowStates.inMemory();
+        WindowState w = states.of("w");
+        w.open("!x:demo");
+        java.util.List<WindowState.Place> told = new java.util.concurrent.CopyOnWriteArrayList<>();
+        w.onPlace(p -> {
+            if (p.view() == WindowState.View.UNREAD && told.isEmpty()) states.chatGone("!x:demo"); // while this is told
+            told.add(p);
+        });
+        w.show(WindowState.View.UNREAD);
+        assertEquals(2, told.size(), "both: " + told);
+        assertEquals(w.place(), told.getLast());
+        assertNull(told.getLast().chatId(), "the chat went last");
     }
 }

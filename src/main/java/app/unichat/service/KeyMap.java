@@ -140,11 +140,13 @@ public final class KeyMap implements Keys {
     }
 
     /** The text size's keys (bigger / smaller / back to normal), as the shortcuts' table writes them. */
+    @Override
     public String zoomKeys() {
         return keys(" / ", KeyAction.ZOOM_IN, KeyAction.ZOOM_OUT, KeyAction.ZOOM_RESET);
     }
 
     /** What sends while Enter starts a new line ("⌘Enter"), whatever the setting is now. */
+    @Override
     public String sendsWithoutEnter() {
         return KeyNames.shown(SENDS_WITHOUT_ENTER, mac);
     }

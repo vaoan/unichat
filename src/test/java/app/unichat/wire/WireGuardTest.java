@@ -440,4 +440,77 @@ class WireGuardTest {
             assertEquals(1, ears.size(), "and given again after, it's heard again");
         }
     }
+
+    /** An Ears role keeping what it hears in {@code ears}. */
+    private static Ears ears(java.util.List<Hearing> ears) {
+        return new Ears() {
+            @Override public void addEar(Hearing h) { ears.add(h); }
+            @Override public void removeEar(Hearing h) { ears.remove(h); }
+        };
+    }
+
+    private static String ear(String role, String method) {
+        return "{\"role\":\"" + role + "\",\"method\":\"" + method + "\",\"args\":[{\"callback\":\"c1\"}]}";
+    }
+
+    /**
+     * Another role's "remove…" of the same id took the window's registration away, so the next "add…" was given a new
+     * callback and the first role kept both: only a registration's own "remove…" takes it back.
+     */
+    @Test
+    void anotherRolesRemoveDoesntLetTheSameIdBeAddedAgain() throws IOException {
+        java.util.List<Hearing> mine = new java.util.concurrent.CopyOnWriteArrayList<>();
+        java.util.List<Hearing> theirs = new java.util.concurrent.CopyOnWriteArrayList<>();
+        try (WireServer s = WireServer.start(Map.of("ears", new WireServer.Role(Ears.class, ears(mine)),
+                "other", new WireServer.Role(Ears.class, ears(theirs))), 0, WireServer.Limits.DEFAULT)) {
+            assertTrue(post(s, ear("ears", "addEar")).contains("\"ok\":true"));
+            assertTrue(post(s, ear("other", "removeEar")).contains("\"ok\":true"));
+            assertTrue(post(s, ear("ears", "addEar")).contains("\"ok\":true"));
+            assertEquals(1, mine.size(), "still the one: " + mine);
+            assertTrue(post(s, ear("other", "addEar")).contains("\"ok\":true"));
+            assertEquals(1, theirs.size(), "the other role is given its own");
+            s.withdraw("other");
+            assertTrue(post(s, ear("ears", "addEar")).contains("\"ok\":true"));
+            assertEquals(1, mine.size(), "withdrawing the other took nothing of this one's");
+            assertEquals(1, s.callbacksOf("ears"));
+        }
+    }
+
+    /** Two adds of the same id at once both passed the check before either was kept: claiming it is one step. */
+    @Test
+    void theSameListenerAddedAtOnceIsGivenOnce() throws Exception {
+        java.util.List<Hearing> mine = new java.util.concurrent.CopyOnWriteArrayList<>();
+        try (WireServer s = WireServer.start(Map.of("ears", new WireServer.Role(Ears.class, ears(mine))), 0, WireServer.Limits.DEFAULT);
+                var pool = java.util.concurrent.Executors.newFixedThreadPool(8)) {
+            java.util.concurrent.CountDownLatch go = new java.util.concurrent.CountDownLatch(1);
+            java.util.List<java.util.concurrent.Future<String>> calls = new java.util.ArrayList<>();
+            for (int i = 0; i < 16; i++) calls.add(pool.submit(() -> {
+                go.await();
+                return post(s, ear("ears", "addEar"));
+            }));
+            go.countDown();
+            for (var c : calls) assertTrue(c.get().contains("\"ok\":true"));
+            assertEquals(1, mine.size(), "given once: " + mine.size());
+        }
+    }
+
+    /** An "add…" the role refused isn't held: given again, it's given. */
+    @Test
+    void anAddTheRoleRefusedIsntHeld() throws IOException {
+        java.util.List<Hearing> mine = new java.util.concurrent.CopyOnWriteArrayList<>();
+        java.util.concurrent.atomic.AtomicBoolean refuse = new java.util.concurrent.atomic.AtomicBoolean(true);
+        Ears role = new Ears() {
+            @Override public void addEar(Hearing h) {
+                if (refuse.get()) throw new IllegalStateException("not now");
+                mine.add(h);
+            }
+            @Override public void removeEar(Hearing h) { mine.remove(h); }
+        };
+        try (WireServer s = WireServer.start(Map.of("ears", new WireServer.Role(Ears.class, role)), 0, WireServer.Limits.DEFAULT)) {
+            assertFalse(post(s, ear("ears", "addEar")).contains("\"ok\":true"));
+            refuse.set(false);
+            assertTrue(post(s, ear("ears", "addEar")).contains("\"ok\":true"));
+            assertEquals(1, mine.size());
+        }
+    }
 }

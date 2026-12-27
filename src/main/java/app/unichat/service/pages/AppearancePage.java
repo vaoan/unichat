@@ -43,14 +43,14 @@ final class AppearancePage implements PageMaker {
         f.choice("appearance.accent", I18n.t("settings.appearance.accent"), "", accents(),
                 ACCENTS.stream().filter(a -> a.equalsIgnoreCase(s.accent())).findFirst().orElse(""), s::setAccent);
         f.group(I18n.t("settings.appearance.groupList"));
-        textSize(f, "appearance.textSize", I18n.t("settings.appearance.textSizeHelp", app.unichat.service.KeyMap.ROLE.zoomKeys()));
+        textSize(f, "appearance.textSize", I18n.t("settings.appearance.textSizeHelp", Core.keys().zoomKeys()));
         f.toggle("appearance.compact", I18n.t("settings.appearance.compact"), I18n.t("settings.appearance.compactHelp"),
                 s.compactList(), s::setCompactList);
         f.toggle("appearance.badges", I18n.t("settings.appearance.badges"), I18n.t("settings.appearance.badgesHelp"),
                 s.showNetworkBadges(), s::setShowNetworkBadges);
         f.group(I18n.t("settings.appearance.groupWriting"));
         f.toggle("appearance.enterSends", I18n.t("settings.appearance.enterSends"),
-                I18n.t("settings.appearance.enterSendsHelp", app.unichat.service.KeyMap.ROLE.sendsWithoutEnter()), s.sendOnEnter(), s::setSendOnEnter);
+                I18n.t("settings.appearance.enterSendsHelp", Core.keys().sendsWithoutEnter()), s.sendOnEnter(), s::setSendOnEnter);
         f.toggle("appearance.suggestStickers", I18n.t("settings.appearance.suggestStickers"),
                 I18n.t("settings.appearance.suggestStickersHelp"), s.suggestStickers(), s::setSuggestStickers);
         f.toggle("appearance.forwardWho", I18n.t("settings.appearance.forwardWho"), I18n.t("settings.appearance.forwardHelp"),

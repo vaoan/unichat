@@ -175,7 +175,8 @@ public final class WindowStates {
         return Set.copyOf(present);
     }
 
-    /** {@code l} hears each window's place as it moves, with the window's id; on the thread that moved it. */
+    /** {@code l} hears each window's place as it moves, with the window's id, in the order it moved: on the thread
+     * that moved it, or on the one telling that window then (a move may return before its place is told). */
     public void addPlaceListener(BiConsumer<String, Place> l) {
         placeListeners.add(l);
     }
@@ -248,7 +249,7 @@ public final class WindowStates {
 
     /** {@code chatId} is no more: its draft goes, and every window that had it open has none. */
     public void chatGone(String chatId) {
-        Map<String, Place> moved = new HashMap<>();
+        List<String> moved = new java.util.ArrayList<>(); // the windows this thread tells
         synchronized (this) {
             drafts.remove(chatId);
             scrolls.remove(chatId);
@@ -257,12 +258,12 @@ public final class WindowStates {
                 if (chatId.equals(p.chatId())) {
                     Place now = p.withChat(null);
                     e.setValue(now);
-                    if (tells.add(e.getKey(), now)) moved.put(e.getKey(), now);
+                    if (tells.add(e.getKey(), now)) moved.add(e.getKey());
                 }
             }
         }
         writer.request();
-        moved.keySet().forEach(this::tell);
+        tells.tell(moved, this::tell);
     }
 
     /** Whether a window that has the focus now shows {@code chatId}: the person is reading it. */
@@ -352,7 +353,7 @@ public final class WindowStates {
 
     /** Tells {@code window}'s line of places, when this thread is the one to tell it. */
     private void tell(String window) {
-        tells.tell(window, place -> tell(window, place));
+        tells.tell(List.of(window), this::tell);
     }
 
     private void tell(String window, Place place) {

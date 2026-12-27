@@ -106,4 +106,24 @@ class AppearancePagesTest {
         assertEquals(I18n.t("settings.appearance.enterSendsHelp", sends),
                 new AppearancePage().draw(Contexts.plain()).item("appearance.enterSends").help(), "the same while it's on");
     }
+
+    /** The pages read the keys of the core in use, as the command bar does, never the Java table's own. */
+    @Test
+    void theirKeysAreTheCoreInUsesKeys() {
+        app.unichat.api.Keys real = Core.keys();
+        app.unichat.api.Keys other = (app.unichat.api.Keys) java.lang.reflect.Proxy.newProxyInstance(getClass().getClassLoader(),
+                new Class<?>[] {app.unichat.api.Keys.class}, (p, m, a) -> switch (m.getName()) {
+                    case "zoomKeys" -> "Z1";
+                    case "sendsWithoutEnter" -> "S1";
+                    default -> m.invoke(real, a);
+                });
+        Core.use(other);
+        try {
+            assertEquals(I18n.t("settings.appearance.textSizeHelp", "Z1"), new AppearancePage().draw(Contexts.plain()).item("appearance.textSize").help());
+            assertEquals(I18n.t("settings.a11y.textSizeHelp", "Z1"), new AccessibilityPage().draw(Contexts.plain()).item("a11y.textSize").help());
+            assertEquals(I18n.t("settings.appearance.enterSendsHelp", "S1"), new AppearancePage().draw(Contexts.plain()).item("appearance.enterSends").help());
+        } finally {
+            Core.use(real);
+        }
+    }
 }

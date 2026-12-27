@@ -152,7 +152,7 @@ class RemoteCoreTest {
              RemoteCore core = RemoteCore.use(WireClient.connect(server.address(), server.token()))) {
             ChatService remote = core.chat();
             String id = "!family:demo";
-            remote.setFavorite(id, true).get(30, java.util.concurrent.TimeUnit.SECONDS);
+            remote.setFavorite(id, true).get();
             assertTrue(Present.of(svc.chat(id)).favorite());
         }
     }

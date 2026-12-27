@@ -2142,6 +2142,13 @@
           "type" : "null"
         }
       } ],
+      "sendsWithoutEnter" : [ {
+        "params" : [ ],
+        "types" : [ ],
+        "result" : {
+          "type" : "string"
+        }
+      } ],
       "table" : [ {
         "params" : [ ],
         "types" : [ ],
@@ -2150,6 +2157,13 @@
           "items" : {
             "$ref" : "#/$defs/Keys.Row"
           }
+        }
+      } ],
+      "zoomKeys" : [ {
+        "params" : [ ],
+        "types" : [ ],
+        "result" : {
+          "type" : "string"
         }
       } ]
     },

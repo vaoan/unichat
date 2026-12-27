@@ -72,7 +72,12 @@ public final class Shortcuts {
             if (KEPT.compareAndSet(k, fresh)) { // this press moves the listener; another that raced it found it moved
                 Keys was = k.from();
                 if (was != null) LetGo.quietly("the keys' listener", () -> was.removeChangeListener(CHANGED)); // its core may be gone
-                now.addChangeListener(CHANGED);
+                try {
+                    now.addChangeListener(CHANGED);
+                } catch (RuntimeException e) {
+                    KEPT.set(new Kept(null, null)); // not followed: the next press tries again, never keeps keys it can't hear change
+                    throw e;
+                }
             }
             return bindings();
         }

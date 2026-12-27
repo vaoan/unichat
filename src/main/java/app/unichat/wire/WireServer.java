@@ -332,16 +332,20 @@ public final class WireServer implements AutoCloseable {
         Type[] params = m.getGenericParameterTypes();
         @Nullable Object[] values = new Object[params.length];
         for (int i = 0; i < params.length; i++) values[i] = argument(args.get(i), params[i], window, names, owner);
-        if (givenAgain(role, m, args, window)) return new Value(null, m.getGenericReturnType(), m, owner); // kept once: the role isn't told twice
+        Method remover = WireMethods.remover(role.type(), m);
+        String by = remover == null ? "" : called + "." + remover.getName();
+        List<WindowCallbacks.Key> given = given(args, window, owner);
+        if (remover != null && !claimed(given, by)) return new Value(null, m.getGenericReturnType(), m, owner); // kept once: the role isn't told twice
         Object out;
         try {
             out = m.invoke(role.implFor(window), values);
         } catch (InvocationTargetException e) {
+            if (remover != null) for (WindowCallbacks.Key k : given) callbacks.let(k, by); // not given after all
             throw unwrap(e.getCause() == null ? e : e.getCause());
         }
-        held(role, m, args, values, window);
-        boolean job = out instanceof CompletableFuture<?>;
-        if (WireMethods.lets(name) || job) for (JsonNode a : args) if (a.path("callback").isTextual()) callbacks.forget(window, a.get("callback").asText());
+        held(role, m, given, values, window, remover, by);
+        if (WireMethods.lets(name)) for (WindowCallbacks.Key k : given) callbacks.let(k, called + "." + name);
+        else if (out instanceof CompletableFuture<?>) for (WindowCallbacks.Key k : given) callbacks.forgetIfLoose(k);
         Type type = m.getGenericReturnType();
         if (out instanceof CompletableFuture<?> f) {
             try {
@@ -354,33 +358,45 @@ public final class WireServer implements AutoCloseable {
         return new Value(out, type, m, owner);
     }
 
+    /** The callbacks this call gives, as the role {@code owner} holds them. */
+    private static List<WindowCallbacks.Key> given(JsonNode args, String window, String owner) {
+        List<WindowCallbacks.Key> given = new java.util.ArrayList<>();
+        for (JsonNode a : args) if (a.path("callback").isTextual()) given.add(new WindowCallbacks.Key(window, owner, a.get("callback").asText()));
+        return given;
+    }
+
     /**
-     * Whether this is an "add…" (one with its "remove…") of a callback the window already gave and hasn't taken back. A
-     * page sending the same id again gets the same callback, and a role keeping a list would keep it once more each time:
-     * whatever the role, it is kept once, and its one "remove…" takes it away.
+     * Claims each callback an "add…" gives, as one step each: false, with none claimed, when one is given already (a
+     * page sending the same id again gets the same callback, and a role keeping a list would keep it once more each
+     * time). Whatever the role, a callback is added once, and only its own "remove…" takes it away.
      */
-    private boolean givenAgain(Role role, Method m, JsonNode args, String window) {
-        if (WireMethods.remover(role.type(), m) == null) return false;
-        for (JsonNode a : args) if (a.path("callback").isTextual() && callbacks.given(window, a.get("callback").asText())) return true;
-        return false;
+    private boolean claimed(List<WindowCallbacks.Key> given, String by) {
+        List<WindowCallbacks.Key> mine = new java.util.ArrayList<>();
+        for (WindowCallbacks.Key k : given) {
+            if (callbacks.claim(k, by)) {
+                mine.add(k);
+                continue;
+            }
+            for (WindowCallbacks.Key m : mine) callbacks.let(m, by);
+            return false;
+        }
+        return true;
     }
 
     /**
      * What the window registered with this call, and how to undo it should the window go: an "add…" by its
      * "remove…", an "on…" by null in its place.
      */
-    private void held(Role role, Method m, JsonNode args, @Nullable Object[] values, String window) {
+    private void held(Role role, Method m, List<WindowCallbacks.Key> given, @Nullable Object[] values, String window,
+            @Nullable Method remover, String by) {
         if (WireMethods.places(m)) {
-            String now = args.path(0).path("callback").asText(null);
-            callbacks.replaced(window, m.getDeclaringClass().getName() + "." + m.getName(), now);
-            if (now != null) callbacks.undo(window, now, () -> invoke(m, role.implFor(window), new @Nullable Object[] {null}));
+            WindowCallbacks.Key now = given.isEmpty() ? null : given.getFirst();
+            callbacks.replaced(window, m.getDeclaringClass().getName() + "." + m.getName(), now,
+                    () -> invoke(m, role.implFor(window), new @Nullable Object[] {null}));
             return;
         }
-        Method remover = WireMethods.remover(role.type(), m);
         if (remover == null) return;
-        for (JsonNode a : args) {
-            if (a.path("callback").isTextual()) callbacks.undo(window, a.get("callback").asText(), () -> invoke(remover, role.implFor(window), values));
-        }
+        for (WindowCallbacks.Key k : given) callbacks.undo(k, by, () -> invoke(remover, role.implFor(window), values));
     }
 
     private static void invoke(Method m, Object on, @Nullable Object[] values) {
@@ -407,8 +423,9 @@ public final class WireServer implements AutoCloseable {
                 throw new IllegalArgumentException("A " + raw.getSimpleName() + " is passed as {\"callback\": id}");
             }
             String id = node.get("callback").asText();
-            if (!callbacks.has(window, id) && callbacks.size() >= limits.kept()) throw new IllegalStateException("Too many callbacks");
-            return callbacks.get(window, id, owner, () -> callback(id, raw, window, names));
+            WindowCallbacks.Key k = new WindowCallbacks.Key(window, owner, id);
+            if (!callbacks.has(k) && callbacks.size() >= limits.kept()) throw new IllegalStateException("Too many callbacks");
+            return callbacks.get(k, () -> callback(id, raw, window, names));
         }
         return JSON.readerFor(JSON.getTypeFactory().constructType(type)).withAttribute(WireJson.FILES, names).readValue(node);
     }

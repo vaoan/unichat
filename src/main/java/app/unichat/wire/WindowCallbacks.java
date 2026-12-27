@@ -16,12 +16,22 @@ final class WindowCallbacks {
     /** How a window names itself: letters, digits, dashes; anything else is the nameless one. */
     private static final Pattern NAME = Pattern.compile("[A-Za-z0-9_-]{1,64}");
 
-    private final Map<String, Object> callbacks = new ConcurrentHashMap<>();
-    /** Window and "role.method" to the callback id the "on…" holds ({@link WireMethods#places}). */
-    private final Map<String, String> placed = new ConcurrentHashMap<>();
-    private final Map<String, Runnable> undo = new ConcurrentHashMap<>();
-    /** Each callback's served role: withdrawn, it takes them along ({@link #withdrawn}). */
-    private final Map<String, String> owners = new ConcurrentHashMap<>();
+    /** A window's callback as one served role holds it: the same id given to two roles is two, each its own. */
+    record Key(String window, String owner, String id) {}
+
+    /** A registration of a callback: by the "remove…" that takes it back, or by the "on…" that holds it. */
+    private record Held(Key key, String by) {}
+
+    /** What is kept while an "add…" is on its way to its role, before its undo is known: claimed, it isn't given twice. */
+    private static void onItsWay() {
+        // nothing to undo yet
+    }
+
+    private final Map<Key, Object> callbacks = new ConcurrentHashMap<>();
+    /** Window and "role.method" to the callback the "on…" holds ({@link WireMethods#places}). */
+    private final Map<String, Key> placed = new ConcurrentHashMap<>();
+    /** Each registration, and how to undo it should its window go. */
+    private final Map<Held, Runnable> undo = new ConcurrentHashMap<>();
     /** At most this many windows' {@link #plays} are kept: a caller can't make the core keep a name per request. */
     private static final int MAX_WINDOWS = 1000;
     /** What each window said it can show. */
@@ -37,51 +47,53 @@ final class WindowCallbacks {
         return NAME.matcher(name).matches();
     }
 
-    private static String key(String window, String id) { return window + " " + id; }
-
     int size() { return callbacks.size(); }
 
-    boolean has(String window, String id) { return callbacks.containsKey(key(window, id)); }
+    boolean has(Key k) { return callbacks.containsKey(k); }
 
-    /** The window's callback {@code id}, made the first time, handed to the served role {@code owner}. */
-    Object get(String window, String id, String owner, Supplier<Object> make) {
-        owners.put(key(window, id), owner);
-        return callbacks.computeIfAbsent(key(window, id), k -> make.get());
+    /** The window's callback {@code k}, made the first time. */
+    Object get(Key k, Supplier<Object> make) {
+        return callbacks.computeIfAbsent(k, x -> make.get());
     }
 
-    /** Lets {@code id} go: nothing to undo any more. */
-    void forget(String window, String id) {
-        callbacks.remove(key(window, id));
-        undo.remove(key(window, id));
-        owners.remove(key(window, id));
+    /**
+     * Claims the registration of {@code k} by {@code by} (its "remove…"), as one step: false when it is held already, so
+     * the role is never given the same callback twice, however many calls (or at once) give it again.
+     */
+    boolean claim(Key k, String by) { return undo.putIfAbsent(new Held(k, by), WindowCallbacks::onItsWay) == null; }
+
+    /** How to take {@code k}'s registration by {@code by} back, should its window go. */
+    void undo(Key k, String by, Runnable how) { undo.put(new Held(k, by), how); }
+
+    /** {@code k}'s registration by {@code by} was taken back (its "remove…" was called, or its "add…" failed). */
+    void let(Key k, String by) {
+        undo.remove(new Held(k, by));
+        forgetIfLoose(k);
+    }
+
+    /** Lets {@code k} go when nothing registered holds it any more (a job's callback, once the job ended). */
+    void forgetIfLoose(Key k) {
+        if (undo.keySet().stream().noneMatch(h -> h.key().equals(k))) callbacks.remove(k);
     }
 
     /** How many callbacks the served role {@code owner} holds. */
     int of(String owner) {
-        return (int) owners.values().stream().filter(owner::equals).count();
+        return (int) callbacks.keySet().stream().filter(k -> k.owner().equals(owner)).count();
     }
 
     /** The served role {@code owner} was withdrawn: its callbacks go, with nothing to undo (it is gone). */
     void withdrawn(String owner) {
-        for (Map.Entry<String, String> e : java.util.List.copyOf(owners.entrySet())) {
-            if (!e.getValue().equals(owner)) continue;
-            owners.remove(e.getKey());
-            callbacks.remove(e.getKey());
-            undo.remove(e.getKey());
-        }
+        callbacks.keySet().removeIf(k -> k.owner().equals(owner));
+        undo.keySet().removeIf(h -> h.key().owner().equals(owner));
+        placed.values().removeIf(k -> k.owner().equals(owner));
     }
 
-    /** Whether the window gave {@code id} to a role that keeps it (an "add…" with its "remove…"), and hasn't taken it back. */
-    boolean given(String window, String id) { return undo.containsKey(key(window, id)); }
-
-    /** How to take {@code id} out of the role it was given to, should its window go. */
-    void undo(String window, String id, Runnable how) { undo.put(key(window, id), how); }
-
-    /** The callback id the window's "on…" {@code method} holds now is {@code now}: the one before it, if another, goes. */
-    void replaced(String window, String method, @Nullable String now) {
-        String k = key(window, method);
-        String before = now == null ? placed.remove(k) : placed.put(k, now);
-        if (before != null && !before.equals(now)) forget(window, before);
+    /** The callback the window's "on…" {@code method} holds now is {@code now}: the one before it, if another, goes. */
+    void replaced(String window, String method, @Nullable Key now, @Nullable Runnable how) {
+        String k = window + " " + method;
+        Key before = now == null ? placed.remove(k) : placed.put(k, now);
+        if (now != null && how != null) undo(now, "on " + method, how);
+        if (before != null && !before.equals(now)) let(before, "on " + method);
     }
 
     /** Keeps what {@code window} says it can show ({@code "webm,ogg"}); nothing said keeps what it said before. */
@@ -102,15 +114,13 @@ final class WindowCallbacks {
 
     /** The window went: every registration it left is undone, and it holds nothing here any more. */
     void gone(String window) {
-        String prefix = key(window, "");
         // What it holds goes first, then what it registered is undone: whoever hears an undo (the role's remove…) finds
         // the window already let go, never half of it.
-        callbacks.keySet().removeIf(k -> k.startsWith(prefix));
-        owners.keySet().removeIf(k -> k.startsWith(prefix));
-        placed.keySet().removeIf(k -> k.startsWith(prefix));
+        callbacks.keySet().removeIf(k -> k.window().equals(window));
+        placed.values().removeIf(k -> k.window().equals(window));
         plays.remove(window);
-        for (String k : java.util.List.copyOf(undo.keySet())) {
-            Runnable how = k.startsWith(prefix) ? undo.remove(k) : null;
+        for (Held h : java.util.List.copyOf(undo.keySet())) {
+            Runnable how = h.key().window().equals(window) ? undo.remove(h) : null;
             if (how == null) continue;
             try {
                 how.run();

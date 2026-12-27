@@ -223,8 +223,9 @@ else the key's own name. The `state` is the zone with the focus (`RAIL`, `LIST`,
 the command bar over the window, `HAS_TEXT`: the focused box has text, `REPLYING`: the message box replies or edits, `TYPES`: the key types a character).
 A key that types a character with no box to take it, with a chat open, answers `TYPE_INTO_COMPOSER`: the message box takes the
 focus and the character. `keys_keysOf(action)` writes an action's key as this computer does (`⌘K`, `Ctrl+K`; "" for
-none), for hints and menus; `keys_table` is every shortcut as a person reads it (Ajustes → Atajos draws it). A window
-with no keyboard only shows the table.
+none), for hints and menus; `keys_zoomKeys` and `keys_sendsWithoutEnter` write the zoom keys and what sends
+while Enter starts a line, for the settings pages' help; `keys_table` is every shortcut as a person reads it (Ajustes →
+Atajos draws it). A window with no keyboard only shows the table.
 
 The command bar is the core's (`commands` role, per window): `commands_find(query)` offers the chats that match first
 (6 with nothing typed, at most 30, archived ones and bridge bots too, never a server; each with the chat, all a row

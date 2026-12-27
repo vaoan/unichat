@@ -5,6 +5,7 @@ import javafx.scene.input.KeyCode;
 import org.junit.jupiter.api.Test;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertThrows;
 
 /** A JavaFX key named as the core names keys ({@code docs/PROTOCOL.md}), on a Mac and elsewhere. */
 class ShortcutsTest {
@@ -68,6 +69,10 @@ class ShortcutsTest {
 
         @Override public java.util.List<Row> table() { return REAL.table(); }
 
+        @Override public String zoomKeys() { return REAL.zoomKeys(); }
+
+        @Override public String sendsWithoutEnter() { return REAL.sendsWithoutEnter(); }
+
         @Override public KeyBindings bindings() {
             bindings.incrementAndGet();
             return REAL.bindings();
@@ -123,6 +128,10 @@ class ShortcutsTest {
         @Override public String keysOf(app.unichat.api.KeyAction a) { return REAL.keysOf(a); }
 
         @Override public java.util.List<Row> table() { return REAL.table(); }
+
+        @Override public String zoomKeys() { return REAL.zoomKeys(); }
+
+        @Override public String sendsWithoutEnter() { return REAL.sendsWithoutEnter(); }
 
         @Override public KeyBindings bindings() {
             if (signal) asking.countDown();
@@ -181,5 +190,25 @@ class ShortcutsTest {
         assertEquals(KeyBindings.class, Shortcuts.bindings().getClass(), "the next core's keys");
         assertEquals(1, next.bindings.get());
         assertEquals(1, next.listeners.size(), "and it is heard");
+    }
+
+    /** Following the keys failed once (a wire call timing out): the keys were kept anyway, and never heard to change. */
+    @Test
+    void keysThatCouldntBeFollowedAreNeverKept() {
+        java.util.concurrent.atomic.AtomicBoolean failing = new java.util.concurrent.atomic.AtomicBoolean(true);
+        Counted flaky = new Counted() {
+            @Override public void addChangeListener(Runnable l) {
+                if (failing.get()) throw new java.lang.reflect.UndeclaredThrowableException(new java.io.IOException("timed out"));
+                super.addChangeListener(l);
+            }
+        };
+        app.unichat.api.Core.use(flaky);
+        assertThrows(java.lang.reflect.UndeclaredThrowableException.class, Shortcuts::bindings);
+        failing.set(false);
+        var _ = Shortcuts.bindings();
+        assertEquals(1, flaky.listeners.size(), "the next press follows them");
+        flaky.listeners.getFirst().run();
+        var _ = Shortcuts.bindings();
+        assertEquals(2, flaky.bindings.get(), "and asks again after they change");
     }
 }
