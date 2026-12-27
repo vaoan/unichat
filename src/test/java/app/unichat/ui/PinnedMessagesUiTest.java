@@ -91,6 +91,20 @@ class PinnedMessagesUiTest {
         FxWait.until("the history loaded until it, and it's shown", () -> shown(first));
     }
 
+    /** Found by loads whose answers beat their own news: the row is drawn before it's shown, never a click doing nothing. */
+    @Test
+    void oneFoundBeforeItsLoadIsDrawnIsShownStill() throws Exception {
+        w = TimelineWindow.open(60, "mensaje %d");
+        Message first = FxWait.fx(() -> w.svc.messages(CHAT).stream().filter(m -> "mensaje 0".equals(m.body())).findFirst().orElseThrow());
+        FxWait.onFx(() -> PinnedMessages.get().pin(CHAT, first));
+        int loaded = FxWait.fx(() -> w.svc.messages(CHAT).size());
+        w.svc.holdBack(CHAT, loaded - 15);
+        FxWait.until("the bar shows it", () -> bar().isVisible() && barText().contains("mensaje 0"));
+        w.svc.quietHistory();
+        clickBar();
+        FxWait.until("the history loaded until it, and it's shown", () -> shown(first));
+    }
+
     /** Pinned on another computer, whose server gives the message another id: found by when it was sent and what it said. */
     @Test
     void onePinnedOnAnotherComputerIsFoundByWhenAndWhat() throws Exception {

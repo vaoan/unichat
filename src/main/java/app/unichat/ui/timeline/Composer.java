@@ -1,6 +1,5 @@
 package app.unichat.ui.timeline;
 
-import app.unichat.service.MessageActions;
 import app.unichat.api.Core;
 import app.unichat.ui.FxCoalescer;
 import app.unichat.ui.Icons;
@@ -46,6 +45,7 @@ import java.util.function.Consumer;
  */
 public final class Composer extends VBox {
     private final ChatService svc;
+    private final app.unichat.api.Timeline timeline;
     /** Shift+↑ / Shift+↓: a line at a time ({@link LineSelection}). */
     private final LineSelection lineSelection;
     private final TextArea input = new TextArea() {
@@ -109,12 +109,16 @@ public final class Composer extends VBox {
 
     /** A box whose drafts are kept nowhere but in memory (a test's, alone). */
     public Composer(ChatService svc, Consumer<String> onError) {
-        this(svc, onError, KeptPlace.alone());
+        this(svc, app.unichat.service.WindowSide.roles(svc, "composer-" + java.util.UUID.randomUUID()).timeline(), onError, KeptPlace.alone());
     }
 
-    /** {@code drafts}: the window's place in the core, where each chat's draft is kept as it's typed. */
-    public Composer(ChatService svc, Consumer<String> onError, KeptPlace drafts) {
+    /**
+     * {@code timeline}: the open chat as the core has it, which says what a message allows (↑ edits only what may be);
+     * {@code drafts}: the window's place in the core, where each chat's draft is kept as it's typed.
+     */
+    public Composer(ChatService svc, app.unichat.api.Timeline timeline, Consumer<String> onError, KeptPlace drafts) {
         this.svc = svc;
+        this.timeline = timeline;
         this.drafts = drafts;
         this.onError = onError;
         getStyleClass().add("composer");
@@ -512,7 +516,8 @@ public final class Composer extends VBox {
         for (int i = msgs.size() - 1; i >= 0; i--) {
             Message m = msgs.get(i);
             if (m.outgoing() && !m.deleted() && !m.isMedia()) {
-                if (!MessageActions.onServer(m)) return;
+                // What E and the menu offer: on the server, and within the time its network lets it be edited.
+                if (!timeline.offers(open, m.id()).contains(app.unichat.api.Timeline.Act.EDIT)) return;
                 e.consume();
                 edit(m);
                 return;

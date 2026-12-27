@@ -134,7 +134,7 @@ final class MessageActionsUi {
         HBox box = new HBox(2);
         box.getStyleClass().add("hover-actions");
         box.setAlignment(Pos.CENTER);
-        Timeline.Hover hover = timeline.hover(chatId(), m.id(), asking(m));
+        Timeline.Hover hover = hover(m);
         if (hover.react()) {
             Button react = Icons.iconButton(Icons.EMOJI, I18n.t("message.react"), null);
             react.setOnAction(e -> reactionPopup(m, react));
@@ -156,7 +156,7 @@ final class MessageActionsUi {
 
     /** The core's quick reactions for {@code m}, and "more" when the chat takes any emoji. */
     private void reactionPopup(Message m, Node anchor) {
-        Timeline.Hover hover = timeline.hover(chatId(), m.id(), asking(m));
+        Timeline.Hover hover = hover(m);
         Popup p = new Popup();
         p.setAutoHide(true);
         HBox row = new HBox(2);
@@ -187,9 +187,9 @@ final class MessageActionsUi {
         p.show(anchor, b.getMinX() - 120, b.getMinY() - 52);
     }
 
-    /** The quick reactions the core offers on {@code m}: the ones the person reacts with most, as its chat allows. */
-    List<String> quick(Message m) {
-        return timeline.hover(chatId(), m.id(), asking(m)).quick();
+    /** The buttons the core offers over {@code m}: its quick reactions the ones the person reacts with most, as its chat allows. */
+    Timeline.Hover hover(Message m) {
+        return timeline.hover(chatId(), m.id(), asking(m));
     }
 
     /**
@@ -284,7 +284,6 @@ final class MessageActionsUi {
 
     /** Message {@code id} of chat {@code chatId}, if it's in the timeline to go to. */
     private @Nullable Message byId(String chatId, String id) {
-        if (chatId == null) return null;
         for (Message x : svc.messages(chatId)) if (x.id().equals(id)) return x;
         return null;
     }

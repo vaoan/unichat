@@ -48,20 +48,20 @@ public final class ProfileMedia {
     /** The tab open, kept while the profile is drawn again (it is on every message). */
     private ShelfKind open = ShelfKind.PHOTOS;
     /** The window's open chat in the core: what was shared, as it says. Null until given: nothing shown. */
-    private @Nullable Timeline timeline;
+    private final Timeline timeline;
     private Consumer<Message> jump = m -> { };
     /** The window's player (one at a time); null until given: an audio then opens like a file. */
     private @Nullable AudioPlayback audio;
     private @Nullable Chat shownChat;
 
-    public ProfileMedia(ChatService svc, Supplier<@Nullable Window> window, Consumer<String> toast) {
+    /** {@code timeline}: the window's open chat in the core, which says what was shared in it. */
+    public ProfileMedia(ChatService svc, Timeline timeline, Supplier<@Nullable Window> window, Consumer<String> toast) {
         this.svc = svc;
+        this.timeline = timeline;
         this.window = window;
         this.toast = toast;
     }
 
-    /** The core's open chat for this window, from now. */
-    public void setTimeline(Timeline t) { this.timeline = t; }
 
     /** "Ir al mensaje": shows in the chat the message a thing was shared in. */
     public void setOnJump(Consumer<Message> onJump) {
@@ -70,8 +70,7 @@ public final class ProfileMedia {
 
     /** What the core says was shared in {@code c}: no shelves when nothing was, or the chat hides it. */
     private SharedView view(Chat c) {
-        Timeline t = timeline;
-        return t == null ? new SharedView(List.of()) : t.shared(c.id());
+        return timeline.shared(c.id());
     }
 
     /** The section for {@code c}; nothing when nothing was shared or the chat hides it. */

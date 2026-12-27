@@ -1,5 +1,6 @@
 package app.unichat.service;
 
+import app.unichat.api.Timeline.Content;
 import app.unichat.api.Timeline.DayRow;
 import app.unichat.api.Timeline.KeptHeaderRow;
 import app.unichat.api.Timeline.KeptRow;
@@ -26,25 +27,22 @@ import java.util.Map;
  * name label and have tighter corners), as every window shows them ({@link app.unichat.api.Timeline#rows}). Pure, tested.
  */
 public final class ThreadRows {
-    private ThreadRows() {}
-
     static final Duration GROUP_GAP = Duration.ofMinutes(5);
+    /** The most contents kept: a few big chats' worth, each a message's tree. */
+    private static final int KEPT = 4096;
 
-    public static List<Row> build(List<Message> messages, ZoneId zone) {
-        return build(messages, List.of(), true, zone);
-    }
-
-    /** The same, its days said as of now. */
-    public static List<Row> build(List<Message> messages, List<KeptLine> kept, boolean hasOlder, ZoneId zone) {
-        return build(messages, kept, hasOlder, zone, Instant.now());
-    }
+    /**
+     * Each message's content by its id, its revision and whether its media follows it: rows are built again at each change
+     * of the chat, and reading every message's HTML each time was thousands of parses for one message arriving.
+     */
+    private final Map<String, Content> contents = new java.util.LinkedHashMap<>(256, 0.75f, true);
 
     /**
      * {@code kept}: older texts the person's computers kept (oldest first), shown above the messages under their header
      * only once the chat here has nothing older to load ({@code hasOlder} false): before that, loading goes first and
      * what it brings would show twice. Each day is said as it is from {@code now} ("Today", "Yesterday", a date).
      */
-    public static List<Row> build(List<Message> messages, List<KeptLine> kept, boolean hasOlder, ZoneId zone, Instant now) {
+    public List<Row> build(List<Message> messages, List<KeptLine> kept, boolean hasOlder, ZoneId zone, Instant now) {
         List<Row> rows = new ArrayList<>();
         if (!hasOlder && !kept.isEmpty()) {
             String from = kept.getFirst().machine();
@@ -56,7 +54,11 @@ public final class ThreadRows {
             }
         }
         Map<String, Message> byId = new HashMap<>();
-        for (Message m : messages) byId.put(m.id(), m);
+        Map<String, Integer> mediaAt = new HashMap<>();
+        for (Message m : messages) {
+            byId.put(m.id(), m);
+            if (isOwnMedia(m)) mediaAt.merge(mediaKey(m), 1, Integer::sum);
+        }
         LocalDate lastDay = null;
         for (int i = 0; i < messages.size(); i++) {
             Message m = messages.get(i);
@@ -71,9 +73,28 @@ public final class ThreadRows {
             String replyToId = m.replyToId();
             Message replied = replyToId == null ? null : byId.get(replyToId);
             int revision = 31 * m.revision() + (replied == null ? 0 : replied.revision());
-            rows.add(new MessageRow(m, !sameGroup(prev, m, zone), !sameGroup(m, next, zone), revision, MessageContents.of(m)));
+            boolean ownMedia = mediaAt.getOrDefault(mediaKey(m), 0) > (isOwnMedia(m) ? 1 : 0);
+            rows.add(new MessageRow(m, !sameGroup(prev, m, zone), !sameGroup(m, next, zone), revision, content(m, ownMedia)));
         }
         return rows;
+    }
+
+    private Content content(Message m, boolean ownMedia) {
+        synchronized (contents) {
+            Content c = contents.computeIfAbsent(m.id() + "\n" + m.revision() + "\n" + ownMedia, k -> MessageContents.of(m, ownMedia));
+            // The least used goes once there are more than KEPT (in access order: the first).
+            if (contents.size() > KEPT) contents.remove(contents.keySet().iterator().next());
+            return c;
+        }
+    }
+
+    /** A bridge sends the video or song it could get as a message of its own right after, at the same moment. */
+    private static boolean isOwnMedia(Message m) {
+        return m.type() == MessageType.VIDEO || m.type() == MessageType.AUDIO;
+    }
+
+    private static String mediaKey(Message m) {
+        return m.timestamp() + "|" + m.senderId();
     }
 
     static boolean sameGroup(@Nullable Message a, @Nullable Message b, ZoneId zone) {

@@ -47,7 +47,6 @@ final class MessageRowView {
     private final Function<String, @Nullable Member> member;
     private final Consumer<Message> jumpTo;
     private final java.util.Map<String, Message> loaded = new java.util.HashMap<>();
-    private final java.util.Map<String, Integer> mediaAt = new java.util.HashMap<>();
 
     MessageRowView(ChatService svc, MessageMedia media, MessageActionsUi actions, Consumer<String> openLink, Supplier<@Nullable Chat> chat,
                    Function<String, @Nullable Member> member, Consumer<Message> jumpTo) {
@@ -63,19 +62,7 @@ final class MessageRowView {
     /** Asked while drawing each row, so it can't walk the whole chat for each of them. */
     void index(List<Message> msgs) {
         loaded.clear();
-        mediaAt.clear();
-        for (Message m : msgs) {
-            loaded.put(m.id(), m);
-            if (isOwnMedia(m)) mediaAt.merge(mediaKey(m), 1, Integer::sum);
-        }
-    }
-
-    private static boolean isOwnMedia(Message m) {
-        return m.type() == MessageType.VIDEO || m.type() == MessageType.AUDIO;
-    }
-
-    private static String mediaKey(Message m) {
-        return m.timestamp() + "|" + m.senderId();
+        for (Message m : msgs) loaded.put(m.id(), m);
     }
 
     private @Nullable Message findLoaded(@Nullable String id) {
@@ -286,7 +273,7 @@ final class MessageRowView {
 
     /** A message's words as the core's tree: its HTML's blocks, or its text with its links in one line. */
     private Node words(Message m, app.unichat.api.Timeline.Content c, double textWidth) {
-        if (m.html() != null && m.type() != MessageType.EMOTE) return HtmlView.of(c.words(), textWidth, media, openLink);
+        if (c.blocks()) return HtmlView.of(c.words(), textWidth, media, openLink);
         TextFlow flow = new TextFlow();
         flow.getChildren().addAll(HtmlView.line(c.words(), openLink, textWidth));
         flow.getStyleClass().add("message-text");
@@ -299,14 +286,10 @@ final class MessageRowView {
     /** A text message: its HTML or text, its link preview, and players for the videos its links lead to. */
     private void text(Message m, app.unichat.api.Timeline.Content c, List<Node> into, double textWidth) {
         into.add(words(m, c, textWidth));
-        boolean ownMedia = followedByItsOwnMedia(m);
-        for (LinkPreview p : m.linkPreviews()) into.add(cardWithItsVideo(p, ownMedia, textWidth));
-        if (!m.linkPreviews().isEmpty() || ownMedia) return;
-        List<String> links = c.links();
-        // An embed (Discord's) already shows the page: only its video is missing. Otherwise the first link gets its card,
-        // as Telegram gives one per message.
-        if (m.htmlText() != null) into.add(media.linkPlayers(links, chat.get(), textWidth));
-        else if (!links.isEmpty()) into.add(fetchedCard(links.get(0), textWidth));
+        for (LinkPreview p : m.linkPreviews()) into.add(cardWithItsVideo(p, c.ownMedia(), textWidth));
+        String card = c.card();
+        if (c.players()) into.add(media.linkPlayers(c.links(), chat.get(), textWidth));
+        else if (card != null) into.add(fetchedCard(card, textWidth));
     }
 
     /** A bridge's card has the page's picture only: the video it leads to takes its place once found. */
@@ -360,11 +343,6 @@ final class MessageRowView {
         Label l = new Label(I18n.t("messageFix.working"), wheel);
         l.getStyleClass().addAll("transcript-status", "message-fixing");
         return l;
-    }
-
-    /** A bridge sends the video it could get as a message of its own right after, at the same moment: no second player. */
-    private boolean followedByItsOwnMedia(Message m) {
-        return mediaAt.getOrDefault(mediaKey(m), 0) > (isOwnMedia(m) ? 1 : 0);
     }
 
     /** The icon's style class, as app.css names it ("status-failed"), whatever the computer's language. */

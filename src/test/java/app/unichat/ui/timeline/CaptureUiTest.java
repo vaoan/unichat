@@ -326,7 +326,7 @@ class CaptureUiTest {
         List<Message> many = new java.util.ArrayList<>();
         for (int i = 0; i <= ConversationShot.MAX_MESSAGES; i++) many.add(chat().get(i % chat().size()));
         java.util.concurrent.atomic.AtomicInteger drawn = new java.util.concurrent.atomic.AtomicInteger();
-        CompletableFuture<ConversationShot.Shot> f = FxWait.fx(() -> ConversationShot.take(new Label("encabezado"), app.unichat.service.ThreadRows.build(many, java.time.ZoneId.systemDefault()), mr -> {
+        CompletableFuture<ConversationShot.Shot> f = FxWait.fx(() -> ConversationShot.take(new Label("encabezado"), new app.unichat.service.ThreadRows().build(many, java.util.List.of(), true, java.time.ZoneId.systemDefault(), java.time.Instant.now()), mr -> {
             drawn.incrementAndGet();
             return new Label(mr.message().body());
         }, stage.getScene(), ConversationShot.WIDTH, false, java.time.Duration.ZERO));
@@ -339,7 +339,7 @@ class CaptureUiTest {
     @Test
     void whatsTallerThanAPictureCanBeIsRefusedBeforeItsDrawn() throws Exception {
         List<Message> some = chat().subList(chat().size() - 2, chat().size());
-        CompletableFuture<ConversationShot.Shot> f = FxWait.fx(() -> ConversationShot.take(new Label("encabezado"), app.unichat.service.ThreadRows.build(some, java.time.ZoneId.systemDefault()), mr -> {
+        CompletableFuture<ConversationShot.Shot> f = FxWait.fx(() -> ConversationShot.take(new Label("encabezado"), new app.unichat.service.ThreadRows().build(some, java.util.List.of(), true, java.time.ZoneId.systemDefault(), java.time.Instant.now()), mr -> {
             javafx.scene.layout.Region tall = new javafx.scene.layout.Region();
             tall.setPrefHeight(ConversationShot.MAX_HEIGHT_PX / 3.0); // two of them: past the pixels allowed, measured laid out
             return tall;
@@ -438,7 +438,7 @@ class CaptureUiTest {
     @Test
     void itsPiecesEndAfterAMessageNeverAfterADaysLine() throws Exception {
         List<Message> some = chat().subList(chat().size() - 4, chat().size());
-        ConversationShot.Shot shot = FxWait.fx(() -> ConversationShot.take(new Label("encabezado"), app.unichat.service.ThreadRows.build(some, java.time.ZoneId.systemDefault()),
+        ConversationShot.Shot shot = FxWait.fx(() -> ConversationShot.take(new Label("encabezado"), new app.unichat.service.ThreadRows().build(some, java.util.List.of(), true, java.time.ZoneId.systemDefault(), java.time.Instant.now()),
                 mr -> new Label(mr.message().body()), stage.getScene(), ConversationShot.WIDTH, false, java.time.Duration.ZERO)).get();
         assertEquals(1 + some.size(), shot.ends().size(), "the header's end and each message's: day lines aren't places to cut");
     }

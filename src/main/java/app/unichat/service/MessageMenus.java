@@ -43,18 +43,20 @@ final class MessageMenus {
             MessageActions.Action.EDIT, MessageActions.Action.FIX, MessageActions.Action.SAVED_TEXT, MessageActions.Action.CAPTURE);
 
     private final ChatService svc;
+    private final LoadedMessages loaded;
     private final Clock clock;
     private final BooleanSupplier aiOn;
     private final Consumer<String> toast;
 
     /** {@code toast}: what the window that asked is told. */
-    MessageMenus(ChatService svc, Clock clock, Consumer<String> toast) {
-        this(svc, clock, () -> Core.ai().enabled(), toast);
+    MessageMenus(ChatService svc, LoadedMessages loaded, Clock clock, Consumer<String> toast) {
+        this(svc, loaded, clock, () -> Core.ai().enabled(), toast);
     }
 
-    /** {@code aiOn}: whether the AI's buttons are shown (the person turned the AI on). */
-    MessageMenus(ChatService svc, Clock clock, BooleanSupplier aiOn, Consumer<String> toast) {
+    /** {@code loaded}: where the message a reply answers is looked for; {@code aiOn}: whether the AI's buttons are shown. */
+    MessageMenus(ChatService svc, LoadedMessages loaded, Clock clock, BooleanSupplier aiOn, Consumer<String> toast) {
         this.svc = svc;
+        this.loaded = loaded;
         this.clock = clock;
         this.aiOn = aiOn;
         this.toast = toast;
@@ -136,7 +138,7 @@ final class MessageMenus {
         if (m.type() == MessageType.STICKER && m.mediaUrl() != null) items.add(Act.ENLARGE, "", I18n.t("library.enlarge"));
         Message replied = replied(c, m);
         if (replied != null) items.add(Act.GO_TO_REPLIED, replied.id(), I18n.t("message.goToReplied"));
-        for (String url : MessageSpans.addresses(m.body()).stream().distinct().limit(MENU_LINKS).toList()) {
+        for (String url : app.unichat.support.Urls.in(m.body()).stream().distinct().limit(MENU_LINKS).toList()) {
             items.add(Act.OPEN_LINK, url, I18n.t("message.openLink", shown(url)));
         }
     }
@@ -192,8 +194,7 @@ final class MessageMenus {
     private @Nullable Message replied(Chat c, Message m) {
         String id = m.replyToId();
         if (id == null) return null;
-        for (Message x : svc.messages(c.id())) if (x.id().equals(id)) return x;
-        return null;
+        return loaded.find(c.id(), id);
     }
 
     /**

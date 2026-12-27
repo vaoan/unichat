@@ -1,6 +1,6 @@
 {
   "$schema" : "https://json-schema.org/draft/2020-12/schema",
-  "version" : "8.2",
+  "version" : "9.0",
   "roles" : {
     "ai" : {
       "enabled" : [ {
@@ -7293,9 +7293,6 @@
             "type" : "string"
           }
         },
-        "html" : {
-          "type" : [ "string", "null" ]
-        },
         "linkPreviews" : {
           "type" : "array",
           "items" : {
@@ -8657,14 +8654,26 @@
             "$ref" : "#/$defs/MessageTree.Part"
           }
         },
+        "blocks" : {
+          "type" : "boolean"
+        },
         "links" : {
           "type" : "array",
           "items" : {
             "type" : "string"
           }
+        },
+        "ownMedia" : {
+          "type" : "boolean"
+        },
+        "card" : {
+          "type" : [ "string", "null" ]
+        },
+        "players" : {
+          "type" : "boolean"
         }
       },
-      "required" : [ "shape", "words", "links" ]
+      "required" : [ "shape", "words", "blocks", "links", "ownMedia", "players" ]
     },
     "Timeline.DayRow" : {
       "x-java" : "app.unichat.api.Timeline$DayRow",
@@ -9867,7 +9876,6 @@
       "voiceWaveform" : null,
       "buttons" : [ ],
       "reactionNames" : { },
-      "html" : null,
       "linkPreviews" : [ ],
       "htmlText" : null
     },
@@ -10260,7 +10268,11 @@
       "@type" : "app.unichat.api.Timeline$Content",
       "shape" : "DELETED",
       "words" : [ ],
-      "links" : [ ]
+      "blocks" : false,
+      "links" : [ ],
+      "ownMedia" : false,
+      "card" : null,
+      "players" : false
     },
     "Timeline.DayRow" : {
       "@type" : "app.unichat.api.Timeline$DayRow",
@@ -10347,7 +10359,6 @@
         "voiceWaveform" : null,
         "buttons" : [ ],
         "reactionNames" : { },
-        "html" : null,
         "linkPreviews" : [ ],
         "htmlText" : null
       },
@@ -10358,7 +10369,11 @@
         "@type" : "app.unichat.api.Timeline$Content",
         "shape" : "DELETED",
         "words" : [ ],
-        "links" : [ ]
+        "blocks" : false,
+        "links" : [ ],
+        "ownMedia" : false,
+        "card" : null,
+        "players" : false
       }
     },
     "Timeline.OlderView" : {

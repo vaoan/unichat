@@ -78,13 +78,22 @@ final class OpenChats {
         pinShown.clear();
     }
 
+    /** Each window listening, one failing (a window gone mid-call) never keeping the others, nor a load, from going on. */
     private void tellAll(String chatId) {
-        listeners.values().forEach(l -> l.accept(chatId));
+        listeners.values().forEach(l -> told(l, chatId));
     }
 
     private void tell(String window, String chatId) {
         Consumer<String> l = listeners.get(window);
-        if (l != null) l.accept(chatId);
+        if (l != null) told(l, chatId);
+    }
+
+    private static void told(Consumer<String> l, String chatId) {
+        try {
+            l.accept(chatId);
+        } catch (RuntimeException e) {
+            System.err.println("A window wasn't told of its chat: " + e.getClass().getSimpleName());
+        }
     }
 
     /** A chat's pins changed under {@code chatKey}: every chat kept under it is told. */
@@ -117,9 +126,10 @@ final class OpenChats {
         var _ = svc.loadOlder(chatId).whenComplete((more, err) -> {
             if (err == null && Boolean.FALSE.equals(more)) started.add(chatId);
             loading.remove(chatId);
-            tellAll(chatId);
+            // Answered first: what's told after can't keep the load from answering.
             if (err != null) going.completeExceptionally(new IllegalStateException(I18n.t("thread.olderFailed", Errors.message(err)), err));
             else going.complete(!Boolean.FALSE.equals(more));
+            tellAll(chatId);
         });
         return going;
     }

@@ -130,7 +130,7 @@ class NoAccidentalReactionUiTest {
     @Test
     void theMenuStillReacts() throws Exception {
         Message last = svc.messages(CHAT).getLast();
-        String first = FxWait.fx(() -> thread.actions().quick(last).getFirst());
+        String first = FxWait.fx(() -> thread.actions().hover(last).quick().getFirst());
         javafx.scene.control.MenuItem react = FxWait.fx(() -> thread.actions().messageMenu(last).getItems().stream()
                 .filter(i -> ("Reaccionar " + first).equals(i.getText())).findFirst().orElseThrow());
         FxWait.onFx(react::fire);

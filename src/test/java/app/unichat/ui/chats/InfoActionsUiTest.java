@@ -36,7 +36,7 @@ class InfoActionsUiTest {
         svc.setLowPriority(id, false).get(); // the test data folder is the whole run's
         AtomicReference<Chat> opened = new AtomicReference<>();
         InfoPane pane = FxWait.fx(() -> {
-            InfoPane p = new InfoPane(svc, () -> { }, t -> { });
+            InfoPane p = new InfoPane(svc, app.unichat.service.WindowViews.ofItsOwn(svc).timeline("profile"), () -> { }, t -> { });
             p.setOnOptions(opened::set);
             Stage stage = new Stage();
             stage.setOpacity(0);

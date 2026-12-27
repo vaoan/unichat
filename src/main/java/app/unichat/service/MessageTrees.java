@@ -15,6 +15,7 @@ import app.unichat.api.MessageTree.Spoiler;
 import app.unichat.api.MessageTree.Style;
 import app.unichat.api.MessageTree.Table;
 import app.unichat.api.MessageTree.Text;
+import app.unichat.model.StrangerText;
 import app.unichat.support.I18n;
 import app.unichat.support.Urls;
 import org.jsoup.Jsoup;
@@ -53,9 +54,32 @@ public final class MessageTrees {
 
     /** {@code html}'s tree. */
     public static List<Part> ofHtml(String html) {
+        return read(html).parts();
+    }
+
+    /** What an HTML message says ({@code parts}) and the web addresses it leads to ({@code links}), from one reading. */
+    public record Read(List<Part> parts, List<String> links) {}
+
+    /** {@code html}'s tree and its links, parsed once: rows are built for every message at each change of the chat. */
+    public static Read read(String html) {
+        Element body = parsed(html);
         List<Part> out = new ArrayList<>();
-        new MessageTrees().walk(Jsoup.parseBodyFragment(html).body(), out, Style.PLAIN);
-        return List.copyOf(out);
+        new MessageTrees().walk(body, out, Style.PLAIN);
+        return new Read(List.copyOf(out), links(body));
+    }
+
+    /**
+     * {@code html}'s body, its text and attributes cleaned as decoded ({@link StrangerText}): a character written as an
+     * entity (U+202E as an entity, a flood of U+0301 as entities) is only ASCII until it's read, so the message's own cleaning
+     * never saw it.
+     */
+    private static Element parsed(String html) {
+        Element body = Jsoup.parseBodyFragment(html).body();
+        for (Element e : body.getAllElements()) {
+            for (org.jsoup.nodes.Attribute a : e.attributes()) a.setValue(StrangerText.clean(a.getValue()));
+            for (TextNode t : e.textNodes()) t.text(StrangerText.clean(t.getWholeText()));
+        }
+        return body;
     }
 
     /** A plain text's tree: its web addresses as links, its bold, italic and code. */
@@ -75,7 +99,11 @@ public final class MessageTrees {
 
     /** Every web address in {@code html}, written out or behind a link, and what its video and audio tags play. */
     public static List<String> links(String html) {
-        Element body = Jsoup.parseBodyFragment(html).body();
+        return links(parsed(html));
+    }
+
+    /** The same of a body already parsed, which it changes (it's read last). */
+    private static List<String> links(Element body) {
         body.select("mx-reply").remove();
         Set<String> out = new LinkedHashSet<>();
         for (Element e : body.select("a[href], video[src], audio[src], source[src]")) {
@@ -83,7 +111,7 @@ public final class MessageTrees {
             if (isWeb(url)) out.add(url);
         }
         body.select("a").remove();
-        out.addAll(MessageSpans.addresses(body.wholeText()));
+        out.addAll(Urls.in(body.wholeText()));
         return List.copyOf(out);
     }
 
@@ -197,7 +225,7 @@ public final class MessageTrees {
 
     private void table(Element e, List<Part> out, Style style) {
         List<Row> rows = new ArrayList<>();
-        for (Element row : e.select("tr")) {
+        for (Element row : ownRows(e)) {
             List<Cell> cells = new ArrayList<>();
             for (Element c : row.children()) {
                 boolean head = c.normalName().equals("th");
@@ -208,6 +236,23 @@ public final class MessageTrees {
             rows.add(new Row(List.copyOf(cells)));
         }
         out.add(new Table(List.copyOf(rows)));
+    }
+
+    /**
+     * The table's own rows: its {@code tr}s and those of its {@code thead}, {@code tbody} and {@code tfoot}. Never a table's
+     * inside one of its cells, which that cell's walk reads: every row below, nested tables' too, read each nested
+     * table again from each table around it, twice as many each level (35 levels in 500 bytes hung the core).
+     */
+    private static List<Element> ownRows(Element table) {
+        List<Element> rows = new ArrayList<>();
+        for (Element child : table.children()) {
+            switch (child.normalName()) {
+                case "tr" -> rows.add(child);
+                case "thead", "tbody", "tfoot" -> child.children().stream().filter(r -> r.normalName().equals("tr")).forEach(rows::add);
+                default -> { }
+            }
+        }
+        return rows;
     }
 
     private void anchor(Element e, List<Part> out, Style style) {

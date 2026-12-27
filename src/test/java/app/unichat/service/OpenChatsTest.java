@@ -97,7 +97,7 @@ class OpenChatsTest {
     }
 
     @Test
-    void theBarShowsWhileThereIsMoreAndSaysWhenItLoads() {
+    void theBarShowsWhileThereIsMoreAndSaysWhenItLoads() throws Exception {
         svc.start("!c", 30, 2);
         svc.hold = true;
         assertTrue(timeline.older("!c").shown());
@@ -108,22 +108,35 @@ class OpenChatsTest {
         assertSame(first, timeline.loadOlder("!c"), "a second ask joins the load going");
         assertEquals(1, svc.loads.get(), "one load at a time");
         svc.let("!c", svc.going.getFirst());
-        assertTrue(first.join());
+        assertTrue(first.get());
         assertFalse(timeline.older("!c").loading());
         assertTrue(told.contains("!c"), "the window is told, to draw it again");
     }
 
     @Test
-    void atTheStartTheBarGoes() {
+    void aWindowThatFailsAsItIsToldNeitherHoldsTheLoadNorTheOthers() throws Exception {
+        svc.start("!c", 30, 2);
+        views.timeline("gone").onChanged(id -> { throw new IllegalStateException("its connection went"); });
+        svc.hold = true;
+        CompletableFuture<Boolean> load = timeline.loadOlder("!c");
+        svc.let("!c", svc.going.getFirst());
+        assertTrue(load.isDone(), "answered, whatever the windows told did");
+        assertTrue(load.get());
+        assertFalse(timeline.older("!c").loading());
+        assertTrue(told.contains("!c"), "the other window is still told");
+    }
+
+    @Test
+    void atTheStartTheBarGoes() throws Exception {
         svc.start("!c", 30, 1);
-        assertFalse(timeline.loadOlder("!c").join(), "nothing more");
+        assertFalse(timeline.loadOlder("!c").get(), "nothing more");
         assertFalse(timeline.older("!c").shown());
-        assertFalse(timeline.loadOlder("!c").join());
+        assertFalse(timeline.loadOlder("!c").get());
         assertEquals(1, svc.loads.get(), "nothing asked past the start");
     }
 
     @Test
-    void aShortChatLoadsMoreByItselfWhenOpened() {
+    void aShortChatLoadsMoreByItselfWhenOpened() throws Exception {
         svc.start("!c", OpenChats.FEW - 1, 3);
         timeline.opened("!c");
         assertEquals(1, svc.loads.get());
@@ -133,7 +146,7 @@ class OpenChatsTest {
     }
 
     @Test
-    void aLoadThatFailsSaysWhy() {
+    void aLoadThatFailsSaysWhy() throws Exception {
         svc.start("!c", 30, 2);
         svc.fail = true;
         ExecutionException e = assertThrows(ExecutionException.class, () -> timeline.loadOlder("!c").get());
@@ -147,7 +160,7 @@ class OpenChatsTest {
     }
 
     @Test
-    void severalPinsSayWhichAndTheBarGoesFromOneToTheNext() {
+    void severalPinsSayWhichAndTheBarGoesFromOneToTheNext() throws Exception {
         svc.start("!c", 30, 0);
         assertNull(timeline.pins("!c"), "none pinned: no bar");
         pin(1003, 1007);
@@ -155,9 +168,9 @@ class OpenChatsTest {
         assertEquals(I18n.t("pinned.count", 1, 2), java.util.Objects.requireNonNull(first).count());
         assertEquals("Ana: mensaje 1007", first.preview(), "the newest pin first");
         assertEquals(I18n.t("pinned.goTo", "Ana: mensaje 1007"), first.goA11y());
-        assertEquals("$1007", timeline.goToPin("!c").join());
+        assertEquals("$1007", timeline.goToPin("!c").get());
         assertEquals(I18n.t("pinned.count", 2, 2), java.util.Objects.requireNonNull(timeline.pins("!c")).count(), "on to the next");
-        assertEquals("$1003", timeline.goToPin("!c").join());
+        assertEquals("$1003", timeline.goToPin("!c").get());
         assertEquals(I18n.t("pinned.count", 1, 2), java.util.Objects.requireNonNull(timeline.pins("!c")).count(), "and round again");
         timeline.unpin("!c");
         PinsView alone = timeline.pins("!c");
@@ -167,23 +180,23 @@ class OpenChatsTest {
     }
 
     @Test
-    void eachWindowShowsItsOwnPin() {
+    void eachWindowShowsItsOwnPin() throws Exception {
         svc.start("!c", 30, 0);
         pin(1003, 1007);
-        timeline.goToPin("!c").join();
+        timeline.goToPin("!c").get();
         assertEquals(I18n.t("pinned.count", 1, 2), java.util.Objects.requireNonNull(views.timeline("other").pins("!c")).count());
     }
 
     @Test
-    void aPinFromLongAgoIsFoundLoadingTheHistoryPageByPage() {
+    void aPinFromLongAgoIsFoundLoadingTheHistoryPageByPage() throws Exception {
         svc.start("!c", 30, 3);
         pin(975);
-        assertEquals("$975", timeline.goToPin("!c").join());
+        assertEquals("$975", timeline.goToPin("!c").get());
         assertEquals(3, svc.loads.get(), "three pages back");
     }
 
     @Test
-    void aPinWhoseMessageIsGoneIsSaidOnceTheStartComes() {
+    void aPinWhoseMessageIsGoneIsSaidOnceTheStartComes() throws Exception {
         svc.start("!c", 30, 1);
         PinnedMessages pins = PinnedMessages.get();
         Message lost = PagedService.message("!c", 1);
@@ -193,7 +206,7 @@ class OpenChatsTest {
     }
 
     @Test
-    void aWindowGoneHearsNothingMore() {
+    void aWindowGoneHearsNothingMore() throws Exception {
         svc.start("!c", 30, 0);
         views.place("w"); // the window was there
         views.openChats().gone("w");

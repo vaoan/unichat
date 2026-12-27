@@ -24,6 +24,7 @@ import java.util.List;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertInstanceOf;
+import static org.junit.jupiter.api.Assertions.assertTimeoutPreemptively;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 /** A message's words as the tree every window draws ({@link MessageTrees}): what a stranger's HTML may become, and nothing more. */
@@ -108,6 +109,45 @@ class MessageTreesTest {
     }
 
     @Test
+    void tablesInsideTablesAreReadOnceEach() {
+        int levels = 40; // read twice as often each level, 40 levels were 2^38 walks: the core hung
+        String html = "<table><tr><td>".repeat(levels) + "x" + "</td></tr></table>".repeat(levels);
+        List<Part> parts = assertTimeoutPreemptively(java.time.Duration.ofSeconds(5), () -> MessageTrees.ofHtml(html), "read in a moment");
+        assertTrue(parts(parts) <= 4L * levels, "as many parts as it has tables, give or take: " + parts(parts));
+        Table outer = assertInstanceOf(Table.class, parts.getFirst());
+        assertEquals(1, outer.rows().size(), "only its own row, never its nested tables'");
+    }
+
+    /** Every part in {@code parts}, inside blocks, tables and the rest too. */
+    private static long parts(List<Part> parts) {
+        long n = 0;
+        for (Part p : parts) {
+            n++;
+            switch (p) {
+                case Block b -> n += parts(b.parts());
+                case Table t -> n += t.rows().stream().flatMap(r -> r.cells().stream()).mapToLong(c -> parts(c.parts())).sum();
+                case Bullets l -> n += l.items().stream().mapToLong(i -> parts(i.parts())).sum();
+                case Spoiler s -> n += parts(s.hidden());
+                default -> { }
+            }
+        }
+        return n;
+    }
+
+    @Test
+    void charactersWrittenAsEntitiesAreCleanedAsTheyAreRead() {
+        String marks = "&#x301;".repeat(500);
+        List<Part> parts = MessageTrees.ofHtml("<a href=\"https://evil.example/\">factura&#x202E;fdp.exe</a> a" + marks
+                + "<img src=\"https://x.example/p\" alt=\"b&#x202E;c\"><span data-mx-spoiler=\"d&#x202E;e\">f</span>");
+        assertEquals(new Link("facturafdp.exe", "https://evil.example/"), parts.getFirst(), "no mark turns the link's words around");
+        String all = parts.toString();
+        assertFalse(all.contains("\u202E"), all);
+        assertFalse(all.contains("\u0301".repeat(5)), "a letter keeps a few marks, never a flood");
+        assertEquals(List.of("https://evil.example/"), MessageTrees.links("<a href=\"https://evil.example/&#x202E;\">x</a>"),
+                "an address cleaned as read");
+    }
+
+    @Test
     void aPlainTextsOwnFormatting() {
         assertEquals(List.of(new Text("Escribe ", Style.PLAIN), new Text("login", Style.PLAIN.bolder()), new Text(" en ", Style.PLAIN),
                 new Link("www.example.com", "https://www.example.com")), MessageTrees.ofText("Escribe **login** en www.example.com"));
@@ -138,6 +178,12 @@ class MessageTreesTest {
         assertEquals(Shape.AUDIO, MessageContents.of(note).shape());
         Message emote = message(MessageType.EMOTE, "saluda");
         assertEquals(List.of(new Text("* Ana saluda", Style.PLAIN)), MessageContents.of(emote).words());
+        emote.setHtml("<b>saluda</b>");
+        assertFalse(MessageContents.of(emote).blocks(), "an emote is its one line, whatever HTML it came with");
+        Message formatted = message(MessageType.TEXT, "hola");
+        assertFalse(MessageContents.of(formatted).blocks(), "plain text is one line");
+        formatted.setHtml("<p>hola</p>");
+        assertTrue(MessageContents.of(formatted).blocks(), "HTML is drawn as its blocks");
     }
 
     @Test

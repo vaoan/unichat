@@ -63,7 +63,8 @@ final class ThreadTitle {
         avatar.set(c.title(), c.id(), c.avatarUrl(), svc);
         avatar.setNetwork(c.network(), Core.preferences().showNetworkBadges());
         Timeline.Header h = timeline.header(c.id());
-        if (h == null) return;
+        // Gone from the core meanwhile: its own name, never the chat shown before.
+        if (h == null) h = new Timeline.Header(c.title(), "", "", null, "", "");
         title.setText(h.title());
         String server = h.serverId();
         Nodes.show(serverLink, server != null);

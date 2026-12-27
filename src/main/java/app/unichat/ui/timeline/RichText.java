@@ -18,7 +18,7 @@ public final class RichText {
 
     /** What a long address shows: it doesn't wrap, and would be cut at the bubble's edge. */
     static String shown(String text, int limit) {
-        return text.length() <= limit ? text : text.substring(0, limit - 1) + "…";
+        return app.unichat.support.Lines.cut(text, limit - 1); // with its "…", limit: never half an emoji
     }
 
     private static int urlLimit(double width) {

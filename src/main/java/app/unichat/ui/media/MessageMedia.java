@@ -49,8 +49,11 @@ public final class MessageMedia {
     private final Supplier<Scene> scene;
     private final AudioPlayback audio;
 
-    public MessageMedia(MediaSource svc, Consumer<String> openLink, Consumer<String> toast, MediaLibrary library, Supplier<Scene> scene, AudioPlayback audio) {
+    /** {@code timeline}: the window's open chat in the core, whose pictures a photo's viewer steps through. */
+    public MessageMedia(MediaSource svc, app.unichat.api.Timeline timeline, Consumer<String> openLink, Consumer<String> toast, MediaLibrary library,
+                        Supplier<Scene> scene, AudioPlayback audio) {
         this.svc = svc;
+        this.timeline = timeline;
         this.openLink = openLink;
         this.toast = toast;
         this.library = library;
@@ -59,10 +62,8 @@ public final class MessageMedia {
     }
 
     /** The window's open chat in the core: which pictures the viewer steps through. Null until given: a picture alone. */
-    private app.unichat.api.@Nullable Timeline timeline;
+    private final app.unichat.api.Timeline timeline;
 
-    /** The core's open chat for this window, from now. */
-    public void useTimeline(app.unichat.api.Timeline t) { this.timeline = t; }
 
     private static final double DEFAULT_SHAPE = 16.0 / 9;
     private static final int MAX_LINKS_OPENED = 5;

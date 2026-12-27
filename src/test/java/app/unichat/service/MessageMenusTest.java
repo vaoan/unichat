@@ -26,6 +26,7 @@ import java.util.concurrent.ExecutionException;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
@@ -115,8 +116,8 @@ class MessageMenusTest {
     @Test
     void theAisItemsOnlyWithTheAiOnAndFixNotWhileFixing() {
         svc.say("!c", text("$1", true, "hola"));
-        MessageMenus on = new MessageMenus(svc, Clock.fixed(NOW, ZoneId.of("UTC")), () -> true, t -> { });
-        MessageMenus off = new MessageMenus(svc, Clock.fixed(NOW, ZoneId.of("UTC")), () -> false, t -> { });
+        MessageMenus on = new MessageMenus(svc, LoadedMessages.of(svc), Clock.fixed(NOW, ZoneId.of("UTC")), () -> true, t -> { });
+        MessageMenus off = new MessageMenus(svc, LoadedMessages.of(svc), Clock.fixed(NOW, ZoneId.of("UTC")), () -> false, t -> { });
         Message m = svc.messages("!c").getFirst();
         List<Act> withAi = on.menu(chat, m, Asking.NONE).stream().map(MessageItem::act).toList();
         assertTrue(withAi.containsAll(List.of(Act.REPLY_WITH_AI, Act.FIX)));
@@ -184,6 +185,8 @@ class MessageMenusTest {
         assertEquals(List.of(), timeline.menu("!c", "$gone", reactions()));
         assertEquals(Set.of(), timeline.offers("!c", "$gone"));
         assertFalse(timeline.hover("!nochat", "$1", reactions()).react());
+        assertEquals(List.of(), timeline.reactions("!c", "$gone"));
+        assertNull(timeline.header("!nochat"), "no header for a chat the session doesn't have");
     }
 
     @Test
@@ -200,6 +203,64 @@ class MessageMenusTest {
             assertFalse(pins.isPinned(pins.keyFor(chat), svc.messages("!c").getFirst()));
         } finally {
             pins.unpin(pins.keyFor(chat), "$1");
+        }
+    }
+
+    @Test
+    void savingALinkIsTheCoresAndTellsTheWindowWhere() throws Exception {
+        svc.say("!c", text("$1", false, "mira https://a.example/x"));
+        List<String> saved = new CopyOnWriteArrayList<>();
+        java.nio.file.Path folder = java.nio.file.Path.of("Unichat", "Ana");
+        Saving saving = (Saving) java.lang.reflect.Proxy.newProxyInstance(Saving.class.getClassLoader(), new Class<?>[] {Saving.class},
+                (proxy, method, args) -> switch (method.getName()) {
+                    case "folder" -> folder;
+                    case "saveLink" -> {
+                        saved.add(((Message) args[0]).id() + " " + args[1]);
+                        yield CompletableFuture.completedFuture(true);
+                    }
+                    default -> method.invoke(Saving.NONE, args);
+                });
+        Runnable back = Savings.answer(svc, saving);
+        List<String> told = new CopyOnWriteArrayList<>();
+        views.toasts().listen("w", t -> told.add(t.text()));
+        try {
+            MessageItem item = timeline.menu("!c", "$1", Asking.NONE).stream().filter(i -> i.act() == Act.SAVE_LINK).findFirst().orElseThrow();
+            assertEquals("https://a.example/x", item.value());
+            timeline.act("!c", "$1", item.id(), Asking.NONE).get();
+            assertEquals(List.of("$1 https://a.example/x"), saved, "what the link leads to, saved by the core");
+            assertTrue(told.contains(I18n.t("message.savingLink", app.unichat.support.Folders.shown(folder))), "this window is told where: " + told);
+        } finally {
+            views.toasts().listen("w", null);
+            back.run();
+        }
+    }
+
+    @Test
+    void aMenuLooksForWhatItAnswersInTheRowsDrawnWithoutCopyingTheChat() {
+        java.util.concurrent.atomic.AtomicInteger copies = new java.util.concurrent.atomic.AtomicInteger();
+        TimelineService counting = new TimelineService() {
+            @Override public List<Message> messages(String chatId) {
+                copies.incrementAndGet();
+                return super.messages(chatId);
+            }
+        };
+        counting.put(chat);
+        Message original = text("$0", false, "¿vienes?");
+        Message reply = text("$1", true, "sí");
+        reply.setReplyToId("$0");
+        counting.say("!c", original, reply);
+        WindowViews own = WindowViews.start(counting, WindowStates.inMemory(), new ManualLater(), Clock.fixed(NOW, ZoneId.of("UTC")));
+        try {
+            Timeline t = own.timeline("w");
+            var _ = t.rows("!c", List.of());
+            int afterRows = copies.get();
+            var _ = t.hover("!c", "$1", Asking.NONE);
+            var _ = t.reactions("!c", "$1");
+            assertTrue(t.menu("!c", "$1", Asking.NONE).stream().anyMatch(i -> i.act() == Act.GO_TO_REPLIED && i.value().equals("$0")));
+            assertEquals(afterRows, copies.get(), "the rows' messages, never the whole chat copied again for each");
+        } finally {
+            WindowViews.forget(counting);
+            counting.stop();
         }
     }
 

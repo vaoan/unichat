@@ -8,6 +8,7 @@ import app.unichat.support.I18n;
 import org.jspecify.annotations.Nullable;
 
 import java.util.List;
+import java.util.Map;
 import java.util.Set;
 import java.util.concurrent.CompletableFuture;
 import java.util.function.Consumer;
@@ -21,22 +22,35 @@ final class Timelines implements Timeline {
     private final WindowViews views;
     private final String window;
     private final MessageMenus menus;
+    /** Its rows, built again at each change: each message's content kept while it stays the same. */
+    private final ThreadRows threadRows = new ThreadRows();
 
     Timelines(WindowViews views, String window) {
         this.views = views;
         this.window = window;
-        this.menus = new MessageMenus(views.service(), views.clock(), text -> views.toasts().tell(window, text));
+        this.menus = new MessageMenus(views.service(), this::loaded, views.clock(), text -> views.toasts().tell(window, text));
     }
 
     /** The message and its chat, or null when the session has either no more. */
     private record Found(Chat chat, Message message) {}
 
+    /** The messages of the rows this window was answered last, by id: one chat's. */
+    private record Built(String chatId, Map<String, Message> byId) {}
+
+    /** A row's menu, hover and pills look here first: walking the chat copied all of it for each row drawn. */
+    private volatile Built built = new Built("", Map.of());
+
+    private @Nullable Message loaded(String chatId, String messageId) {
+        Built b = built;
+        Message m = b.chatId().equals(chatId) ? b.byId().get(messageId) : null;
+        return m != null ? m : LoadedMessages.of(views.service()).find(chatId, messageId);
+    }
+
     private @Nullable Found find(String chatId, String messageId) {
-        ChatService svc = views.service();
-        Chat c = svc.chat(chatId);
+        Chat c = views.service().chat(chatId);
         if (c == null) return null;
-        for (Message m : svc.messages(chatId)) if (m.id().equals(messageId)) return new Found(c, m);
-        return null;
+        Message m = loaded(chatId, messageId);
+        return m == null ? null : new Found(c, m);
     }
 
     @Override
@@ -67,14 +81,18 @@ final class Timelines implements Timeline {
     @Override
     public List<Row> rows(String chatId, List<KeptLine> kept) {
         OlderView older = views.openChats().older(chatId);
-        return ThreadRows.build(views.service().messages(chatId), kept, older.shown(), views.clock().getZone(), views.clock().instant());
+        List<Message> messages = views.service().messages(chatId);
+        Map<String, Message> byId = new java.util.HashMap<>();
+        for (Message m : messages) byId.put(m.id(), m);
+        built = new Built(chatId, Map.copyOf(byId));
+        return threadRows.build(messages, kept, older.shown(), views.clock().getZone(), views.clock().instant());
     }
 
     @Override
     public List<Row> rowsOf(String chatId, List<String> messageIds) {
         java.util.Set<String> wanted = java.util.Set.copyOf(messageIds);
         List<Message> picked = views.service().messages(chatId).stream().filter(m -> wanted.contains(m.id())).toList();
-        return ThreadRows.build(picked, List.of(), true, views.clock().getZone(), views.clock().instant());
+        return threadRows.build(picked, List.of(), true, views.clock().getZone(), views.clock().instant());
     }
 
     @Override

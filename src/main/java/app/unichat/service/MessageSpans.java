@@ -79,9 +79,4 @@ public final class MessageSpans {
         if (pos < s.length()) out.add(new Span(Kind.TEXT, s.substring(pos)));
         return out;
     }
-
-    /** The web addresses written out in plain text, as they lead (a bare {@code www.} to its https page). */
-    public static List<String> addresses(String s) {
-        return s == null ? List.of() : addressSpans(s).stream().filter(x -> x.kind() == Kind.LINK).map(x -> Urls.href(x.text())).toList();
-    }
 }

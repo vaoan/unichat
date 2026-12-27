@@ -325,7 +325,7 @@ class VideoUiTest {
         StackPane root = fx(StackPane::new);
         Stage stage = window(root);
         Node node = fx(() -> {
-            MessageMedia media = new MessageMedia(source, s -> { }, s -> { }, library(), stage::getScene, new AudioPlayback(source, s -> { }));
+            MessageMedia media = new MessageMedia(source, app.unichat.ui.NoTimeline.of(), s -> { }, s -> { }, library(), stage::getScene, new AudioPlayback(source, s -> { }));
             Node n = media.inlineVideoNode(m);
             root.getChildren().add(n);
             return n;
@@ -362,7 +362,7 @@ class VideoUiTest {
         StackPane root = fx(StackPane::new);
         Stage stage = window(root);
         app.unichat.model.Message m = webmSticker();
-        FxWait.onFx(() -> root.getChildren().add(new MessageMedia(source, s -> { }, s -> { }, library(), stage::getScene,
+        FxWait.onFx(() -> root.getChildren().add(new MessageMedia(source, app.unichat.ui.NoTimeline.of(), s -> { }, s -> { }, library(), stage::getScene,
                 new AudioPlayback(source, s -> { })).inlineVideoNode(m)));
         await(() -> root.lookup(".media-loading") instanceof ProgressRing r && String.valueOf(r.getAccessibleText()).contains("40"),
                 "half the download is 40 % of the way: the frames are still to be read");
@@ -382,7 +382,7 @@ class VideoUiTest {
             Stage stage = window(root);
             app.unichat.model.Message m = webmSticker();
             Node node = fx(() -> {
-                MessageMedia media = new MessageMedia(source, s -> { }, s -> { }, library(), stage::getScene, new AudioPlayback(source, s -> { }));
+                MessageMedia media = new MessageMedia(source, app.unichat.ui.NoTimeline.of(), s -> { }, s -> { }, library(), stage::getScene, new AudioPlayback(source, s -> { }));
                 Node n = media.inlineVideoNode(m);
                 root.getChildren().add(n);
                 return n;

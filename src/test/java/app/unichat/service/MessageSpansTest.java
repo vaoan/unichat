@@ -45,13 +45,13 @@ class MessageSpansTest {
     @Test
     void aLongAddressIsWhole() {
         String url = "https://a.example/" + "x".repeat(100);
-        assertEquals(List.of(url), MessageSpans.addresses("mira " + url + "."));
+        assertEquals(List.of(url), app.unichat.support.Urls.in("mira " + url + "."));
     }
 
     @Test
     void aBareWwwAddressIsALinkToItsHttpsPage() {
         assertEquals(List.of(new MessageSpans.Span(TEXT, "ve a "), new MessageSpans.Span(LINK, "www.example.com/x"), new MessageSpans.Span(TEXT, ".")),
                 MessageSpans.tokenize("ve a www.example.com/x."), "shown as written");
-        assertEquals(List.of("https://www.example.com/x"), MessageSpans.addresses("ve a www.example.com/x."), "and it leads to https");
+        assertEquals(List.of("https://www.example.com/x"), app.unichat.support.Urls.in("ve a www.example.com/x."), "and it leads to https");
     }
 }

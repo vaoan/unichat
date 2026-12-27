@@ -6,6 +6,7 @@ import app.unichat.api.Timeline.Shape;
 import app.unichat.model.LinkPreview;
 import app.unichat.model.Message;
 import app.unichat.model.MessageType;
+import app.unichat.support.Urls;
 
 import java.util.LinkedHashSet;
 import java.util.List;
@@ -15,9 +16,37 @@ import java.util.Set;
 public final class MessageContents {
     private MessageContents() {}
 
-    /** {@code m}'s content. */
+    /** {@code m}'s content, alone in its chat (nothing of its bridge's follows it). */
     public static Content of(Message m) {
-        return new Content(shape(m), words(m), links(m));
+        return of(m, false);
+    }
+
+    /**
+     * {@code m}'s content; {@code ownMedia}: its bridge sent the video or song it leads to as a message of its own, right
+     * after it, which plays there: no player nor card under this one, and its previews get no video.
+     */
+    public static Content of(Message m, boolean ownMedia) {
+        List<MessageTree.Part> words;
+        List<String> written;
+        String html = m.html();
+        if (html != null) {
+            MessageTrees.Read read = MessageTrees.read(html); // one parse for both
+            words = blocks(m) ? read.parts() : MessageTrees.ofText(said(m));
+            written = read.links();
+        } else {
+            words = MessageTrees.ofText(said(m));
+            written = Urls.in(m.body());
+        }
+        if (m.deleted()) words = List.of();
+        Set<String> all = new LinkedHashSet<>(written);
+        m.linkPreviews().stream().map(LinkPreview::url).filter(u -> !u.isEmpty()).forEach(all::add);
+        List<String> links = List.copyOf(all);
+        // A bridge's previews show the pages; an embed (Discord's, said in htmlText) already shows the page, only its video
+        // is missing; otherwise the first link gets its card, as Telegram gives one per message.
+        boolean under = m.linkPreviews().isEmpty() && !ownMedia;
+        boolean players = under && m.htmlText() != null;
+        String card = under && !players && !links.isEmpty() ? links.getFirst() : null;
+        return new Content(shape(m), words, blocks(m), links, ownMedia, card, players);
     }
 
     /** How {@code m} is drawn: deleted, a picture or sticker, a video playing in it, a voice note, a file, big emoji, or words. */
@@ -32,19 +61,13 @@ public final class MessageContents {
         return Shape.WORDS;
     }
 
-    /** Its words as a tree: its HTML, or its text (an emote said as "* who does what"); none for a deleted one. */
-    static List<MessageTree.Part> words(Message m) {
-        if (m.deleted()) return List.of();
-        String html = m.html();
-        if (html != null && m.type() != MessageType.EMOTE) return MessageTrees.ofHtml(html);
-        String body = m.type() == MessageType.EMOTE ? "* " + m.senderName() + " " + m.body() : m.body();
-        return MessageTrees.ofText(body);
+    /** Whether its words came as HTML, drawn as blocks: an emote is always its one line. */
+    static boolean blocks(Message m) {
+        return m.html() != null && m.type() != MessageType.EMOTE;
     }
 
-    /** The web addresses it leads to: in its HTML or text, then its bridge's previews'. */
-    static List<String> links(Message m) {
-        Set<String> out = new LinkedHashSet<>(m.html() != null ? MessageTrees.links(m.html()) : MessageSpans.addresses(m.body()));
-        m.linkPreviews().stream().map(LinkPreview::url).filter(u -> !u.isEmpty()).forEach(out::add);
-        return List.copyOf(out);
+    /** Its text as said: an emote as "* who does what". */
+    private static String said(Message m) {
+        return m.type() == MessageType.EMOTE ? "* " + m.senderName() + " " + m.body() : m.body();
     }
 }

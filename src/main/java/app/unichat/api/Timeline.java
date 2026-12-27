@@ -47,9 +47,14 @@ public interface Timeline {
 
     /**
      * What a message says, decided by the core: its {@code shape}; its words (its text or HTML, or a picture's caption) as a
-     * tree; and the web addresses it leads to, written or behind a link ({@code links}: which get a preview or a player).
+     * tree, drawn as blocks when they came as HTML ({@code blocks}) or else as one line; the web addresses it leads to,
+     * written or behind a link ({@code links}); and what goes under it: {@code ownMedia} when its bridge sent what it leads
+     * to as the next message (its previews then get no video), the link that gets a card fetched for it ({@code card}, null
+     * for none), and whether its links get players instead ({@code players}: an embed already shows the page). A window
+     * draws this, never the HTML.
      */
-    record Content(Shape shape, List<MessageTree.Part> words, List<String> links) {}
+    record Content(Shape shape, List<MessageTree.Part> words, boolean blocks, List<String> links, boolean ownMedia,
+                   @Nullable String card, boolean players) {}
 
     /**
      * Above the kept texts ({@link KeptRow}): how many, and the machine they all came from ({@code texts/<machine>/}); null

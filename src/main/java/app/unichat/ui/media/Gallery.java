@@ -6,7 +6,6 @@ import app.unichat.service.ChatReader;
 import app.unichat.service.MediaSource;
 import app.unichat.service.Viewing;
 import javafx.stage.Window;
-import org.jspecify.annotations.Nullable;
 
 import java.util.HashMap;
 import java.util.List;
@@ -20,13 +19,13 @@ final class Gallery {
 
     /**
      * Opens {@code m} in the viewer, stepping through the pictures the core says ({@link Timeline#gallery}) when there's
-     * a {@code timeline} and {@code svc} can list them; just {@code m} otherwise.
+     * {@code svc} can list them; just {@code m} otherwise.
      */
-    static void open(Window owner, MediaSource svc, @Nullable Timeline timeline, Message m, Consumer<String> toast) {
+    static void open(Window owner, MediaSource svc, Timeline timeline, Message m, Consumer<String> toast) {
         List<Message> all = List.of(m);
         int at = 0;
         String chatId = m.chatId();
-        if (timeline != null && chatId != null && svc instanceof ChatReader r) {
+        if (chatId != null && svc instanceof ChatReader r) {
             Map<String, Message> byId = new HashMap<>();
             for (Message x : r.messages(chatId)) byId.put(x.id(), x);
             List<Message> steps = timeline.gallery(chatId, m.id()).stream().map(byId::get).filter(java.util.Objects::nonNull).toList();
