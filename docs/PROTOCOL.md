@@ -135,6 +135,27 @@ works the menu out again first: an item it no longer offers (the chat changed me
 the words to show, and so does a blank name; nothing is done from what the window drew. Item ids are the core's and say
 what the item does now (`favorite` or `unfavorite`, `folder:<id>` or `unfolder:<id>`); a window reads none of them,
 except to give a key of its own to the item it names (F2 `rename`, Delete `delete`).
+The open chat is the core's too (`timeline` role, per window). `timeline_rows(chatId, kept)` gives its rows in order:
+day lines with their words, messages with their place in their sender's group, a revision and their content, and the
+texts kept from other computers above the chat's start. A message's content is its shape (`DELETED`, `PICTURE`,
+`INLINE_VIDEO`, `AUDIO`, `FILE`, `JUMBO`, `WORDS`), its words as a tree of parts (`api/MessageTree`: text with its
+style, web links, server pictures, spoilers, paragraphs, quotes, lists, tables, rules; nothing else of a stranger's HTML
+gets in) and the web addresses it leads to. A window draws the tree; it never reads the HTML. `timeline_menu(chatId,
+messageId, asking)` and `timeline_hover` give a message's menu (items in order, each with its id, act, value, label,
+whether it's dangerous and a line before it) and what its hover offers; `asking` carries what only the window knows
+until its library is the core's (the most used reactions, a sticker's favourite state, a fix under way).
+`timeline_act(chatId, messageId, itemId, asking)` does what the core does itself (pin, unpin, save a link) after
+working the menu out again: an item no longer offered, or one the window does (`Act.windows()`), fails with the words
+to show. `timeline_pins(chatId)` is the pinned bar as this window shows it (null for none), `timeline_goToPin` moves to
+the next pin and answers its message's id once it's loaded (the history loaded page by page; a pin whose message is
+gone fails with the words to show), `timeline_unpin` unpins the one shown. `timeline_older(chatId)` is the "Load older
+messages" bar, `timeline_loadOlder` loads a page (one at a time per chat; its answer says whether there's more), and
+`timeline_opened(chatId)` says the window opened the chat: under 20 messages, more are loaded by themselves.
+`timeline_header(chatId)` is its header (its name, what's under it, what a capture says there, the server a channel
+belongs to), `timeline_reactions(chatId, messageId)` the pills under a message (who gave each, whether you did).
+`timeline_shared(chatId)` is what was shared in it by kind (none when the chat hides it), `timeline_gallery(chatId,
+messageId)` the pictures a viewer opened on a message steps through. `timeline_onChanged` names a chat whose pins or
+older bar changed.
 New chat is the core's too (`newChat` role, per window), started afresh each time the window's place shows the sheet
 `NEW_CHAT`: `newChat_view` gives the networks with a connected account as choices (`network:<Network>`, the list's
 network first and chosen), the chosen network's accounts when it has two or more (`account:<id>`), whether there is a

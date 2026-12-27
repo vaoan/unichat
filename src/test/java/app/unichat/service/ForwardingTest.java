@@ -12,6 +12,7 @@ import java.util.function.Function;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertNull;
+import static org.junit.jupiter.api.Assertions.assertSame;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 /** Forwarding: copies of the messages, in their order, to every chat chosen, saying where they came from only if asked. */
@@ -76,6 +77,21 @@ class ForwardingTest {
         Message note = sentTo(svc, TO, to).getFirst();
         assertEquals("↪ Forwarded from *Ana*", note.body());
         assertNull(note.html(), "a stranger's name with marks isn't formatted");
+    }
+
+    @Test
+    void aWindowsCopyWithoutItsHtmlIsForwardedAsTheCoresOwn() throws Exception {
+        MockChatService svc = svc();
+        Message own = svc.messages(FROM).stream().filter(m -> !m.isMedia() && m.type() == MessageType.TEXT).findFirst().orElseThrow();
+        own.setHtml("<b>" + own.body() + "</b>");
+        // As it comes over the wire: its HTML never crosses (Message.html is transient).
+        Message windows = new Message(own.id(), own.chatId(), own.senderId(), own.senderName(), own.outgoing(), own.timestamp());
+        windows.setBody(own.body());
+        assertNull(windows.html());
+        svc.forward(TO, windows, false).get();
+        assertEquals("<b>" + own.body() + "</b>", svc.messages(TO).getLast().html(), "the core's own copy, with its formatting");
+        Message unknown = new Message("$nowhere", FROM, "@a:demo", "A", false, java.time.Instant.EPOCH);
+        assertSame(unknown, Forwarding.own(svc, unknown), "one the core hasn't loaded goes as it came");
     }
 
     @Test

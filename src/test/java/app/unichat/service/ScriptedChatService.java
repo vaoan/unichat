@@ -149,6 +149,13 @@ public class ScriptedChatService extends MockChatService {
         fireMessages(chatId);
     }
 
+    private volatile boolean quietHistory;
+
+    /** History loads answer without a word of the messages they brought, as an answer can come before its event does. */
+    public void quietHistory() {
+        quietHistory = true;
+    }
+
     @Override
     public CompletableFuture<Boolean> loadOlder(String chatId) {
         requests.merge(chatId, 1, Integer::sum);
@@ -161,7 +168,7 @@ public class ScriptedChatService extends MockChatService {
                 held.subList(Math.max(0, held.size() - PAGE), held.size()).clear();
                 list.addAll(0, page);
             }
-            fireMessages(chatId);
+            if (!quietHistory) fireMessages(chatId);
             return CompletableFuture.completedFuture(!held.isEmpty());
         }
         Integer count = olderToLoad.remove(chatId);

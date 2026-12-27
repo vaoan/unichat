@@ -51,7 +51,7 @@ class PinnedMessagesUiTest {
 
     /** Whether {@code m} is the selected row and drawn in the list. */
     private boolean shown(Message m) throws InterruptedException {
-        return FxWait.fx(() -> w.cellOf(m) != null && w.list().getSelectionModel().getSelectedItem() instanceof app.unichat.ui.timeline.ThreadRows.MessageRow mr
+        return FxWait.fx(() -> w.cellOf(m) != null && w.list().getSelectionModel().getSelectedItem() instanceof app.unichat.api.Timeline.MessageRow mr
                 && mr.message().id().equals(m.id()));
     }
 
@@ -87,6 +87,20 @@ class PinnedMessagesUiTest {
         FxWait.until("the bar shows it, though it isn't loaded", () -> bar().isVisible() && barText().contains("mensaje 0"));
         assertNull(FxWait.fx(() -> w.cellOf(first)));
 
+        clickBar();
+        FxWait.until("the history loaded until it, and it's shown", () -> shown(first));
+    }
+
+    /** Found by loads whose answers beat their own news: the row is drawn before it's shown, never a click doing nothing. */
+    @Test
+    void oneFoundBeforeItsLoadIsDrawnIsShownStill() throws Exception {
+        w = TimelineWindow.open(60, "mensaje %d");
+        Message first = FxWait.fx(() -> w.svc.messages(CHAT).stream().filter(m -> "mensaje 0".equals(m.body())).findFirst().orElseThrow());
+        FxWait.onFx(() -> PinnedMessages.get().pin(CHAT, first));
+        int loaded = FxWait.fx(() -> w.svc.messages(CHAT).size());
+        w.svc.holdBack(CHAT, loaded - 15);
+        FxWait.until("the bar shows it", () -> bar().isVisible() && barText().contains("mensaje 0"));
+        w.svc.quietHistory();
         clickBar();
         FxWait.until("the history loaded until it, and it's shown", () -> shown(first));
     }

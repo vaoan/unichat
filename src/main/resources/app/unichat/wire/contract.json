@@ -1,6 +1,6 @@
 {
   "$schema" : "https://json-schema.org/draft/2020-12/schema",
-  "version" : "8.1",
+  "version" : "9.0",
   "roles" : {
     "ai" : {
       "enabled" : [ {
@@ -3771,6 +3771,254 @@
         }
       } ]
     },
+    "timeline" : {
+      "act" : [ {
+        "params" : [ {
+          "type" : "string",
+          "x-name" : "chatId"
+        }, {
+          "type" : "string",
+          "x-name" : "messageId"
+        }, {
+          "type" : "string",
+          "x-name" : "itemId"
+        }, {
+          "$ref" : "#/$defs/Timeline.Asking",
+          "x-name" : "asking"
+        } ],
+        "types" : [ "java.lang.String", "java.lang.String", "java.lang.String", "app.unichat.api.Timeline$Asking" ],
+        "result" : {
+          "type" : "null",
+          "x-job" : true
+        }
+      } ],
+      "gallery" : [ {
+        "params" : [ {
+          "type" : "string",
+          "x-name" : "chatId"
+        }, {
+          "type" : "string",
+          "x-name" : "messageId"
+        } ],
+        "types" : [ "java.lang.String", "java.lang.String" ],
+        "result" : {
+          "type" : "array",
+          "items" : {
+            "type" : "string"
+          }
+        }
+      } ],
+      "goToPin" : [ {
+        "params" : [ {
+          "type" : "string",
+          "x-name" : "chatId"
+        } ],
+        "types" : [ "java.lang.String" ],
+        "result" : {
+          "type" : "string",
+          "x-job" : true
+        }
+      } ],
+      "header" : [ {
+        "params" : [ {
+          "type" : "string",
+          "x-name" : "chatId"
+        } ],
+        "types" : [ "java.lang.String" ],
+        "result" : {
+          "anyOf" : [ {
+            "$ref" : "#/$defs/Timeline.Header"
+          }, {
+            "type" : "null"
+          } ]
+        }
+      } ],
+      "hover" : [ {
+        "params" : [ {
+          "type" : "string",
+          "x-name" : "chatId"
+        }, {
+          "type" : "string",
+          "x-name" : "messageId"
+        }, {
+          "$ref" : "#/$defs/Timeline.Asking",
+          "x-name" : "asking"
+        } ],
+        "types" : [ "java.lang.String", "java.lang.String", "app.unichat.api.Timeline$Asking" ],
+        "result" : {
+          "$ref" : "#/$defs/Timeline.Hover"
+        }
+      } ],
+      "loadOlder" : [ {
+        "params" : [ {
+          "type" : "string",
+          "x-name" : "chatId"
+        } ],
+        "types" : [ "java.lang.String" ],
+        "result" : {
+          "type" : "boolean",
+          "x-job" : true
+        }
+      } ],
+      "menu" : [ {
+        "params" : [ {
+          "type" : "string",
+          "x-name" : "chatId"
+        }, {
+          "type" : "string",
+          "x-name" : "messageId"
+        }, {
+          "$ref" : "#/$defs/Timeline.Asking",
+          "x-name" : "asking"
+        } ],
+        "types" : [ "java.lang.String", "java.lang.String", "app.unichat.api.Timeline$Asking" ],
+        "result" : {
+          "type" : "array",
+          "items" : {
+            "$ref" : "#/$defs/Timeline.MessageItem"
+          }
+        }
+      } ],
+      "offers" : [ {
+        "params" : [ {
+          "type" : "string",
+          "x-name" : "chatId"
+        }, {
+          "type" : "string",
+          "x-name" : "messageId"
+        } ],
+        "types" : [ "java.lang.String", "java.lang.String" ],
+        "result" : {
+          "type" : "array",
+          "items" : {
+            "$ref" : "#/$defs/Timeline.Act"
+          },
+          "uniqueItems" : true
+        }
+      } ],
+      "older" : [ {
+        "params" : [ {
+          "type" : "string",
+          "x-name" : "chatId"
+        } ],
+        "types" : [ "java.lang.String" ],
+        "result" : {
+          "$ref" : "#/$defs/Timeline.OlderView"
+        }
+      } ],
+      "onChanged" : [ {
+        "params" : [ {
+          "anyOf" : [ {
+            "x-role" : "Consumer"
+          }, {
+            "type" : "null"
+          } ],
+          "x-name" : "listener"
+        } ],
+        "types" : [ "java.util.function.Consumer" ],
+        "result" : {
+          "type" : "null"
+        }
+      } ],
+      "opened" : [ {
+        "params" : [ {
+          "type" : "string",
+          "x-name" : "chatId"
+        } ],
+        "types" : [ "java.lang.String" ],
+        "result" : {
+          "type" : "null"
+        }
+      } ],
+      "pins" : [ {
+        "params" : [ {
+          "type" : "string",
+          "x-name" : "chatId"
+        } ],
+        "types" : [ "java.lang.String" ],
+        "result" : {
+          "anyOf" : [ {
+            "$ref" : "#/$defs/Timeline.PinsView"
+          }, {
+            "type" : "null"
+          } ]
+        }
+      } ],
+      "reactions" : [ {
+        "params" : [ {
+          "type" : "string",
+          "x-name" : "chatId"
+        }, {
+          "type" : "string",
+          "x-name" : "messageId"
+        } ],
+        "types" : [ "java.lang.String", "java.lang.String" ],
+        "result" : {
+          "type" : "array",
+          "items" : {
+            "$ref" : "#/$defs/Timeline.Pill"
+          }
+        }
+      } ],
+      "rows" : [ {
+        "params" : [ {
+          "type" : "string",
+          "x-name" : "chatId"
+        }, {
+          "type" : "array",
+          "items" : {
+            "$ref" : "#/$defs/KeptLine"
+          },
+          "x-name" : "kept"
+        } ],
+        "types" : [ "java.lang.String", "java.util.List" ],
+        "result" : {
+          "type" : "array",
+          "items" : {
+            "$ref" : "#/$defs/Timeline.Row"
+          }
+        }
+      } ],
+      "rowsOf" : [ {
+        "params" : [ {
+          "type" : "string",
+          "x-name" : "chatId"
+        }, {
+          "type" : "array",
+          "items" : {
+            "type" : "string"
+          },
+          "x-name" : "messageIds"
+        } ],
+        "types" : [ "java.lang.String", "java.util.List" ],
+        "result" : {
+          "type" : "array",
+          "items" : {
+            "$ref" : "#/$defs/Timeline.Row"
+          }
+        }
+      } ],
+      "shared" : [ {
+        "params" : [ {
+          "type" : "string",
+          "x-name" : "chatId"
+        } ],
+        "types" : [ "java.lang.String" ],
+        "result" : {
+          "$ref" : "#/$defs/Timeline.SharedView"
+        }
+      } ],
+      "unpin" : [ {
+        "params" : [ {
+          "type" : "string",
+          "x-name" : "chatId"
+        } ],
+        "types" : [ "java.lang.String" ],
+        "result" : {
+          "type" : "null"
+        }
+      } ]
+    },
     "transcription" : {
       "addListener" : [ {
         "params" : [ {
@@ -7107,9 +7355,6 @@
             "type" : "string"
           }
         },
-        "html" : {
-          "type" : [ "string", "null" ]
-        },
         "linkPreviews" : {
           "type" : "array",
           "items" : {
@@ -7125,6 +7370,268 @@
     "MessageStatus" : {
       "x-java" : "app.unichat.model.MessageStatus",
       "enum" : [ "SENDING", "SENT", "DELIVERED", "READ", "FAILED" ]
+    },
+    "MessageTree.Block" : {
+      "x-java" : "app.unichat.api.MessageTree$Block",
+      "type" : "object",
+      "additionalProperties" : false,
+      "properties" : {
+        "@type" : {
+          "const" : "app.unichat.api.MessageTree$Block"
+        },
+        "kind" : {
+          "$ref" : "#/$defs/MessageTree.BlockKind"
+        },
+        "color" : {
+          "type" : [ "string", "null" ]
+        },
+        "parts" : {
+          "type" : "array",
+          "items" : {
+            "$ref" : "#/$defs/MessageTree.Part"
+          }
+        }
+      },
+      "required" : [ "kind", "parts" ]
+    },
+    "MessageTree.BlockKind" : {
+      "x-java" : "app.unichat.api.MessageTree$BlockKind",
+      "enum" : [ "PARAGRAPH", "PRE", "QUOTE" ]
+    },
+    "MessageTree.Bullets" : {
+      "x-java" : "app.unichat.api.MessageTree$Bullets",
+      "type" : "object",
+      "additionalProperties" : false,
+      "properties" : {
+        "@type" : {
+          "const" : "app.unichat.api.MessageTree$Bullets"
+        },
+        "numbered" : {
+          "type" : "boolean"
+        },
+        "items" : {
+          "type" : "array",
+          "items" : {
+            "$ref" : "#/$defs/MessageTree.Item"
+          }
+        }
+      },
+      "required" : [ "numbered", "items" ]
+    },
+    "MessageTree.Cell" : {
+      "x-java" : "app.unichat.api.MessageTree$Cell",
+      "type" : "object",
+      "additionalProperties" : false,
+      "properties" : {
+        "@type" : {
+          "const" : "app.unichat.api.MessageTree$Cell"
+        },
+        "head" : {
+          "type" : "boolean"
+        },
+        "parts" : {
+          "type" : "array",
+          "items" : {
+            "$ref" : "#/$defs/MessageTree.Part"
+          }
+        }
+      },
+      "required" : [ "head", "parts" ]
+    },
+    "MessageTree.Item" : {
+      "x-java" : "app.unichat.api.MessageTree$Item",
+      "type" : "object",
+      "additionalProperties" : false,
+      "properties" : {
+        "@type" : {
+          "const" : "app.unichat.api.MessageTree$Item"
+        },
+        "parts" : {
+          "type" : "array",
+          "items" : {
+            "$ref" : "#/$defs/MessageTree.Part"
+          }
+        }
+      },
+      "required" : [ "parts" ]
+    },
+    "MessageTree.Link" : {
+      "x-java" : "app.unichat.api.MessageTree$Link",
+      "type" : "object",
+      "additionalProperties" : false,
+      "properties" : {
+        "@type" : {
+          "const" : "app.unichat.api.MessageTree$Link"
+        },
+        "label" : {
+          "type" : "string"
+        },
+        "url" : {
+          "type" : "string"
+        }
+      },
+      "required" : [ "label", "url" ]
+    },
+    "MessageTree.Part" : {
+      "x-java" : "app.unichat.api.MessageTree$Part",
+      "oneOf" : [ {
+        "$ref" : "#/$defs/MessageTree.Block"
+      }, {
+        "$ref" : "#/$defs/MessageTree.Bullets"
+      }, {
+        "$ref" : "#/$defs/MessageTree.Link"
+      }, {
+        "$ref" : "#/$defs/MessageTree.Picture"
+      }, {
+        "$ref" : "#/$defs/MessageTree.Rule"
+      }, {
+        "$ref" : "#/$defs/MessageTree.Spoiler"
+      }, {
+        "$ref" : "#/$defs/MessageTree.Table"
+      }, {
+        "$ref" : "#/$defs/MessageTree.Text"
+      } ],
+      "x-family" : true
+    },
+    "MessageTree.Picture" : {
+      "x-java" : "app.unichat.api.MessageTree$Picture",
+      "type" : "object",
+      "additionalProperties" : false,
+      "properties" : {
+        "@type" : {
+          "const" : "app.unichat.api.MessageTree$Picture"
+        },
+        "url" : {
+          "type" : "string"
+        },
+        "inline" : {
+          "type" : "boolean"
+        },
+        "height" : {
+          "type" : "number"
+        },
+        "ratio" : {
+          "type" : "number"
+        },
+        "alt" : {
+          "type" : "string"
+        }
+      },
+      "required" : [ "url", "inline", "height", "ratio", "alt" ]
+    },
+    "MessageTree.Row" : {
+      "x-java" : "app.unichat.api.MessageTree$Row",
+      "type" : "object",
+      "additionalProperties" : false,
+      "properties" : {
+        "@type" : {
+          "const" : "app.unichat.api.MessageTree$Row"
+        },
+        "cells" : {
+          "type" : "array",
+          "items" : {
+            "$ref" : "#/$defs/MessageTree.Cell"
+          }
+        }
+      },
+      "required" : [ "cells" ]
+    },
+    "MessageTree.Rule" : {
+      "x-java" : "app.unichat.api.MessageTree$Rule",
+      "type" : "object",
+      "additionalProperties" : false,
+      "properties" : {
+        "@type" : {
+          "const" : "app.unichat.api.MessageTree$Rule"
+        }
+      },
+      "required" : [ ]
+    },
+    "MessageTree.Spoiler" : {
+      "x-java" : "app.unichat.api.MessageTree$Spoiler",
+      "type" : "object",
+      "additionalProperties" : false,
+      "properties" : {
+        "@type" : {
+          "const" : "app.unichat.api.MessageTree$Spoiler"
+        },
+        "veil" : {
+          "type" : "string"
+        },
+        "hidden" : {
+          "type" : "array",
+          "items" : {
+            "$ref" : "#/$defs/MessageTree.Part"
+          }
+        }
+      },
+      "required" : [ "veil", "hidden" ]
+    },
+    "MessageTree.Style" : {
+      "x-java" : "app.unichat.api.MessageTree$Style",
+      "type" : "object",
+      "additionalProperties" : false,
+      "properties" : {
+        "@type" : {
+          "const" : "app.unichat.api.MessageTree$Style"
+        },
+        "bold" : {
+          "type" : "boolean"
+        },
+        "italic" : {
+          "type" : "boolean"
+        },
+        "underline" : {
+          "type" : "boolean"
+        },
+        "strike" : {
+          "type" : "boolean"
+        },
+        "code" : {
+          "type" : "boolean"
+        },
+        "scale" : {
+          "type" : "number"
+        },
+        "color" : {
+          "type" : [ "string", "null" ]
+        }
+      },
+      "required" : [ "bold", "italic", "underline", "strike", "code", "scale" ]
+    },
+    "MessageTree.Table" : {
+      "x-java" : "app.unichat.api.MessageTree$Table",
+      "type" : "object",
+      "additionalProperties" : false,
+      "properties" : {
+        "@type" : {
+          "const" : "app.unichat.api.MessageTree$Table"
+        },
+        "rows" : {
+          "type" : "array",
+          "items" : {
+            "$ref" : "#/$defs/MessageTree.Row"
+          }
+        }
+      },
+      "required" : [ "rows" ]
+    },
+    "MessageTree.Text" : {
+      "x-java" : "app.unichat.api.MessageTree$Text",
+      "type" : "object",
+      "additionalProperties" : false,
+      "properties" : {
+        "@type" : {
+          "const" : "app.unichat.api.MessageTree$Text"
+        },
+        "text" : {
+          "type" : "string"
+        },
+        "style" : {
+          "$ref" : "#/$defs/MessageTree.Style"
+        }
+      },
+      "required" : [ "text", "style" ]
     },
     "MessageType" : {
       "x-java" : "app.unichat.model.MessageType",
@@ -8165,6 +8672,395 @@
       "x-java" : "app.unichat.model.TextFormat",
       "enum" : [ "BOLD", "ITALIC", "UNDERLINE", "STRIKE", "CODE", "SPOILER", "CODE_BLOCK", "QUOTE" ]
     },
+    "Timeline.Act" : {
+      "x-java" : "app.unichat.api.Timeline$Act",
+      "enum" : [ "VIEW", "ENLARGE", "GO_TO_REPLIED", "OPEN_LINK", "SAVE_LINK", "REPLY", "REPLY_WITH_AI", "COPY", "FORWARD", "OPEN_FILE", "SAVE_AS", "TRANSCRIBE", "COPY_TRANSCRIPT", "FAVORITE", "SHOW_SET", "PIN", "UNPIN", "EDIT", "FIX", "SAVED_TEXT", "CAPTURE", "REACT", "DELETE_FOR_ALL", "DELETE_SEVERAL" ]
+    },
+    "Timeline.Asking" : {
+      "x-java" : "app.unichat.api.Timeline$Asking",
+      "type" : "object",
+      "additionalProperties" : false,
+      "properties" : {
+        "@type" : {
+          "const" : "app.unichat.api.Timeline$Asking"
+        },
+        "mostReacted" : {
+          "type" : "array",
+          "items" : {
+            "type" : "string"
+          }
+        },
+        "favorite" : {
+          "type" : "boolean"
+        },
+        "fixing" : {
+          "type" : "boolean"
+        }
+      },
+      "required" : [ "mostReacted", "favorite", "fixing" ]
+    },
+    "Timeline.Content" : {
+      "x-java" : "app.unichat.api.Timeline$Content",
+      "type" : "object",
+      "additionalProperties" : false,
+      "properties" : {
+        "@type" : {
+          "const" : "app.unichat.api.Timeline$Content"
+        },
+        "shape" : {
+          "$ref" : "#/$defs/Timeline.Shape"
+        },
+        "words" : {
+          "type" : "array",
+          "items" : {
+            "$ref" : "#/$defs/MessageTree.Part"
+          }
+        },
+        "blocks" : {
+          "type" : "boolean"
+        },
+        "links" : {
+          "type" : "array",
+          "items" : {
+            "type" : "string"
+          }
+        },
+        "ownMedia" : {
+          "type" : "boolean"
+        },
+        "card" : {
+          "type" : [ "string", "null" ]
+        },
+        "players" : {
+          "type" : "boolean"
+        }
+      },
+      "required" : [ "shape", "words", "blocks", "links", "ownMedia", "players" ]
+    },
+    "Timeline.DayRow" : {
+      "x-java" : "app.unichat.api.Timeline$DayRow",
+      "type" : "object",
+      "additionalProperties" : false,
+      "properties" : {
+        "@type" : {
+          "const" : "app.unichat.api.Timeline$DayRow"
+        },
+        "day" : {
+          "type" : "string",
+          "format" : "date-time"
+        },
+        "label" : {
+          "type" : "string"
+        }
+      },
+      "required" : [ "day", "label" ]
+    },
+    "Timeline.Header" : {
+      "x-java" : "app.unichat.api.Timeline$Header",
+      "type" : "object",
+      "additionalProperties" : false,
+      "properties" : {
+        "@type" : {
+          "const" : "app.unichat.api.Timeline$Header"
+        },
+        "title" : {
+          "type" : "string"
+        },
+        "subtitle" : {
+          "type" : "string"
+        },
+        "shared" : {
+          "type" : "string"
+        },
+        "serverId" : {
+          "type" : [ "string", "null" ]
+        },
+        "serverLink" : {
+          "type" : "string"
+        },
+        "serverA11y" : {
+          "type" : "string"
+        }
+      },
+      "required" : [ "title", "subtitle", "shared", "serverLink", "serverA11y" ]
+    },
+    "Timeline.Hover" : {
+      "x-java" : "app.unichat.api.Timeline$Hover",
+      "type" : "object",
+      "additionalProperties" : false,
+      "properties" : {
+        "@type" : {
+          "const" : "app.unichat.api.Timeline$Hover"
+        },
+        "react" : {
+          "type" : "boolean"
+        },
+        "quick" : {
+          "type" : "array",
+          "items" : {
+            "type" : "string"
+          }
+        },
+        "more" : {
+          "type" : "boolean"
+        },
+        "reply" : {
+          "type" : "boolean"
+        }
+      },
+      "required" : [ "react", "quick", "more", "reply" ]
+    },
+    "Timeline.KeptHeaderRow" : {
+      "x-java" : "app.unichat.api.Timeline$KeptHeaderRow",
+      "type" : "object",
+      "additionalProperties" : false,
+      "properties" : {
+        "@type" : {
+          "const" : "app.unichat.api.Timeline$KeptHeaderRow"
+        },
+        "count" : {
+          "type" : "integer"
+        },
+        "computer" : {
+          "type" : [ "string", "null" ]
+        }
+      },
+      "required" : [ "count" ]
+    },
+    "Timeline.KeptRow" : {
+      "x-java" : "app.unichat.api.Timeline$KeptRow",
+      "type" : "object",
+      "additionalProperties" : false,
+      "properties" : {
+        "@type" : {
+          "const" : "app.unichat.api.Timeline$KeptRow"
+        },
+        "line" : {
+          "$ref" : "#/$defs/KeptLine"
+        },
+        "first" : {
+          "type" : "boolean"
+        },
+        "last" : {
+          "type" : "boolean"
+        }
+      },
+      "required" : [ "line", "first", "last" ]
+    },
+    "Timeline.MessageItem" : {
+      "x-java" : "app.unichat.api.Timeline$MessageItem",
+      "type" : "object",
+      "additionalProperties" : false,
+      "properties" : {
+        "@type" : {
+          "const" : "app.unichat.api.Timeline$MessageItem"
+        },
+        "id" : {
+          "type" : "string"
+        },
+        "act" : {
+          "$ref" : "#/$defs/Timeline.Act"
+        },
+        "value" : {
+          "type" : "string"
+        },
+        "label" : {
+          "type" : "string"
+        },
+        "danger" : {
+          "type" : "boolean"
+        },
+        "separatorBefore" : {
+          "type" : "boolean"
+        }
+      },
+      "required" : [ "id", "act", "value", "label", "danger", "separatorBefore" ]
+    },
+    "Timeline.MessageRow" : {
+      "x-java" : "app.unichat.api.Timeline$MessageRow",
+      "type" : "object",
+      "additionalProperties" : false,
+      "properties" : {
+        "@type" : {
+          "const" : "app.unichat.api.Timeline$MessageRow"
+        },
+        "message" : {
+          "$ref" : "#/$defs/Message"
+        },
+        "first" : {
+          "type" : "boolean"
+        },
+        "last" : {
+          "type" : "boolean"
+        },
+        "revision" : {
+          "type" : "integer"
+        },
+        "content" : {
+          "$ref" : "#/$defs/Timeline.Content"
+        }
+      },
+      "required" : [ "message", "first", "last", "revision", "content" ]
+    },
+    "Timeline.OlderView" : {
+      "x-java" : "app.unichat.api.Timeline$OlderView",
+      "type" : "object",
+      "additionalProperties" : false,
+      "properties" : {
+        "@type" : {
+          "const" : "app.unichat.api.Timeline$OlderView"
+        },
+        "shown" : {
+          "type" : "boolean"
+        },
+        "loading" : {
+          "type" : "boolean"
+        },
+        "label" : {
+          "type" : "string"
+        }
+      },
+      "required" : [ "shown", "loading", "label" ]
+    },
+    "Timeline.Pill" : {
+      "x-java" : "app.unichat.api.Timeline$Pill",
+      "type" : "object",
+      "additionalProperties" : false,
+      "properties" : {
+        "@type" : {
+          "const" : "app.unichat.api.Timeline$Pill"
+        },
+        "reaction" : {
+          "type" : "string"
+        },
+        "count" : {
+          "type" : "integer"
+        },
+        "mine" : {
+          "type" : "boolean"
+        },
+        "who" : {
+          "type" : "string"
+        },
+        "a11y" : {
+          "type" : "string"
+        }
+      },
+      "required" : [ "reaction", "count", "mine", "who", "a11y" ]
+    },
+    "Timeline.PinsView" : {
+      "x-java" : "app.unichat.api.Timeline$PinsView",
+      "type" : "object",
+      "additionalProperties" : false,
+      "properties" : {
+        "@type" : {
+          "const" : "app.unichat.api.Timeline$PinsView"
+        },
+        "title" : {
+          "type" : "string"
+        },
+        "count" : {
+          "type" : "string"
+        },
+        "preview" : {
+          "type" : "string"
+        },
+        "goA11y" : {
+          "type" : "string"
+        },
+        "unpin" : {
+          "type" : "string"
+        }
+      },
+      "required" : [ "title", "count", "preview", "goA11y", "unpin" ]
+    },
+    "Timeline.Row" : {
+      "x-java" : "app.unichat.api.Timeline$Row",
+      "oneOf" : [ {
+        "$ref" : "#/$defs/Timeline.DayRow"
+      }, {
+        "$ref" : "#/$defs/Timeline.KeptHeaderRow"
+      }, {
+        "$ref" : "#/$defs/Timeline.KeptRow"
+      }, {
+        "$ref" : "#/$defs/Timeline.MessageRow"
+      } ],
+      "x-family" : true
+    },
+    "Timeline.Shape" : {
+      "x-java" : "app.unichat.api.Timeline$Shape",
+      "enum" : [ "DELETED", "PICTURE", "INLINE_VIDEO", "AUDIO", "FILE", "JUMBO", "WORDS" ]
+    },
+    "Timeline.SharedItem" : {
+      "x-java" : "app.unichat.api.Timeline$SharedItem",
+      "type" : "object",
+      "additionalProperties" : false,
+      "properties" : {
+        "@type" : {
+          "const" : "app.unichat.api.Timeline$SharedItem"
+        },
+        "messageId" : {
+          "type" : "string"
+        },
+        "url" : {
+          "type" : "string"
+        },
+        "title" : {
+          "type" : "string"
+        },
+        "detail" : {
+          "type" : "string"
+        }
+      },
+      "required" : [ "messageId", "url", "title", "detail" ]
+    },
+    "Timeline.SharedView" : {
+      "x-java" : "app.unichat.api.Timeline$SharedView",
+      "type" : "object",
+      "additionalProperties" : false,
+      "properties" : {
+        "@type" : {
+          "const" : "app.unichat.api.Timeline$SharedView"
+        },
+        "shelves" : {
+          "type" : "array",
+          "items" : {
+            "$ref" : "#/$defs/Timeline.Shelf"
+          }
+        }
+      },
+      "required" : [ "shelves" ]
+    },
+    "Timeline.Shelf" : {
+      "x-java" : "app.unichat.api.Timeline$Shelf",
+      "type" : "object",
+      "additionalProperties" : false,
+      "properties" : {
+        "@type" : {
+          "const" : "app.unichat.api.Timeline$Shelf"
+        },
+        "kind" : {
+          "$ref" : "#/$defs/Timeline.ShelfKind"
+        },
+        "count" : {
+          "type" : "integer"
+        },
+        "label" : {
+          "type" : "string"
+        },
+        "items" : {
+          "type" : "array",
+          "items" : {
+            "$ref" : "#/$defs/Timeline.SharedItem"
+          }
+        }
+      },
+      "required" : [ "kind", "count", "label", "items" ]
+    },
+    "Timeline.ShelfKind" : {
+      "x-java" : "app.unichat.api.Timeline$ShelfKind",
+      "enum" : [ "PHOTOS", "VIDEOS", "AUDIOS", "LINKS", "FILES" ]
+    },
     "Transcript" : {
       "x-java" : "app.unichat.api.Transcript",
       "oneOf" : [ {
@@ -9049,11 +9945,90 @@
       "voiceWaveform" : null,
       "buttons" : [ ],
       "reactionNames" : { },
-      "html" : null,
       "linkPreviews" : [ ],
       "htmlText" : null
     },
     "MessageStatus" : "SENDING",
+    "MessageTree.Block" : {
+      "@type" : "app.unichat.api.MessageTree$Block",
+      "kind" : "PARAGRAPH",
+      "color" : null,
+      "parts" : [ ]
+    },
+    "MessageTree.BlockKind" : "PARAGRAPH",
+    "MessageTree.Bullets" : {
+      "@type" : "app.unichat.api.MessageTree$Bullets",
+      "numbered" : false,
+      "items" : [ ]
+    },
+    "MessageTree.Cell" : {
+      "@type" : "app.unichat.api.MessageTree$Cell",
+      "head" : false,
+      "parts" : [ ]
+    },
+    "MessageTree.Item" : {
+      "@type" : "app.unichat.api.MessageTree$Item",
+      "parts" : [ ]
+    },
+    "MessageTree.Link" : {
+      "@type" : "app.unichat.api.MessageTree$Link",
+      "label" : "text",
+      "url" : "text"
+    },
+    "MessageTree.Part" : {
+      "@type" : "app.unichat.api.MessageTree$Block",
+      "kind" : "PARAGRAPH",
+      "color" : null,
+      "parts" : [ ]
+    },
+    "MessageTree.Picture" : {
+      "@type" : "app.unichat.api.MessageTree$Picture",
+      "url" : "text",
+      "inline" : false,
+      "height" : 0.0,
+      "ratio" : 0.0,
+      "alt" : "text"
+    },
+    "MessageTree.Row" : {
+      "@type" : "app.unichat.api.MessageTree$Row",
+      "cells" : [ ]
+    },
+    "MessageTree.Rule" : {
+      "@type" : "app.unichat.api.MessageTree$Rule"
+    },
+    "MessageTree.Spoiler" : {
+      "@type" : "app.unichat.api.MessageTree$Spoiler",
+      "veil" : "text",
+      "hidden" : [ ]
+    },
+    "MessageTree.Style" : {
+      "@type" : "app.unichat.api.MessageTree$Style",
+      "bold" : false,
+      "italic" : false,
+      "underline" : false,
+      "strike" : false,
+      "code" : false,
+      "scale" : 0.0,
+      "color" : null
+    },
+    "MessageTree.Table" : {
+      "@type" : "app.unichat.api.MessageTree$Table",
+      "rows" : [ ]
+    },
+    "MessageTree.Text" : {
+      "@type" : "app.unichat.api.MessageTree$Text",
+      "text" : "text",
+      "style" : {
+        "@type" : "app.unichat.api.MessageTree$Style",
+        "bold" : false,
+        "italic" : false,
+        "underline" : false,
+        "strike" : false,
+        "code" : false,
+        "scale" : 0.0,
+        "color" : null
+      }
+    },
     "MessageType" : "TEXT",
     "Network" : "WHATSAPP",
     "NewChat.ContactRow" : {
@@ -9351,6 +10326,172 @@
       "removed" : [ ]
     },
     "TextFormat" : "BOLD",
+    "Timeline.Act" : "VIEW",
+    "Timeline.Asking" : {
+      "@type" : "app.unichat.api.Timeline$Asking",
+      "mostReacted" : [ ],
+      "favorite" : false,
+      "fixing" : false
+    },
+    "Timeline.Content" : {
+      "@type" : "app.unichat.api.Timeline$Content",
+      "shape" : "DELETED",
+      "words" : [ ],
+      "blocks" : false,
+      "links" : [ ],
+      "ownMedia" : false,
+      "card" : null,
+      "players" : false
+    },
+    "Timeline.DayRow" : {
+      "@type" : "app.unichat.api.Timeline$DayRow",
+      "day" : "2026-12-21T12:00:00Z",
+      "label" : "text"
+    },
+    "Timeline.Header" : {
+      "@type" : "app.unichat.api.Timeline$Header",
+      "title" : "text",
+      "subtitle" : "text",
+      "shared" : "text",
+      "serverId" : null,
+      "serverLink" : "text",
+      "serverA11y" : "text"
+    },
+    "Timeline.Hover" : {
+      "@type" : "app.unichat.api.Timeline$Hover",
+      "react" : false,
+      "quick" : [ ],
+      "more" : false,
+      "reply" : false
+    },
+    "Timeline.KeptHeaderRow" : {
+      "@type" : "app.unichat.api.Timeline$KeptHeaderRow",
+      "count" : 0,
+      "computer" : null
+    },
+    "Timeline.KeptRow" : {
+      "@type" : "app.unichat.api.Timeline$KeptRow",
+      "line" : {
+        "@type" : "app.unichat.model.KeptLine",
+        "text" : {
+          "@type" : "app.unichat.model.SavedText",
+          "id" : "text",
+          "chatId" : "text",
+          "at" : "2026-12-21T12:00:00Z",
+          "seen" : "2026-12-21T12:00:00Z",
+          "from" : "text",
+          "fromId" : "text",
+          "mine" : false,
+          "text" : "text",
+          "written" : false
+        },
+        "machine" : null
+      },
+      "first" : false,
+      "last" : false
+    },
+    "Timeline.MessageItem" : {
+      "@type" : "app.unichat.api.Timeline$MessageItem",
+      "id" : "text",
+      "act" : "VIEW",
+      "value" : "text",
+      "label" : "text",
+      "danger" : false,
+      "separatorBefore" : false
+    },
+    "Timeline.MessageRow" : {
+      "@type" : "app.unichat.api.Timeline$MessageRow",
+      "message" : {
+        "@type" : "app.unichat.model.Message",
+        "id" : "text",
+        "chatId" : "text",
+        "senderId" : "text",
+        "senderName" : null,
+        "outgoing" : false,
+        "timestamp" : "2026-12-21T12:00:00Z",
+        "type" : "TEXT",
+        "body" : "text",
+        "mediaUrl" : null,
+        "fileName" : null,
+        "mimeType" : null,
+        "fileSize" : 0,
+        "width" : 0,
+        "height" : 0,
+        "replyToId" : null,
+        "edited" : false,
+        "deleted" : false,
+        "status" : "SENDING",
+        "sendNote" : null,
+        "reactions" : { },
+        "externalUrl" : null,
+        "mediaInfo" : null,
+        "voiceWaveform" : null,
+        "buttons" : [ ],
+        "reactionNames" : { },
+        "linkPreviews" : [ ],
+        "htmlText" : null
+      },
+      "first" : false,
+      "last" : false,
+      "revision" : 0,
+      "content" : {
+        "@type" : "app.unichat.api.Timeline$Content",
+        "shape" : "DELETED",
+        "words" : [ ],
+        "blocks" : false,
+        "links" : [ ],
+        "ownMedia" : false,
+        "card" : null,
+        "players" : false
+      }
+    },
+    "Timeline.OlderView" : {
+      "@type" : "app.unichat.api.Timeline$OlderView",
+      "shown" : false,
+      "loading" : false,
+      "label" : "text"
+    },
+    "Timeline.Pill" : {
+      "@type" : "app.unichat.api.Timeline$Pill",
+      "reaction" : "text",
+      "count" : 0,
+      "mine" : false,
+      "who" : "text",
+      "a11y" : "text"
+    },
+    "Timeline.PinsView" : {
+      "@type" : "app.unichat.api.Timeline$PinsView",
+      "title" : "text",
+      "count" : "text",
+      "preview" : "text",
+      "goA11y" : "text",
+      "unpin" : "text"
+    },
+    "Timeline.Row" : {
+      "@type" : "app.unichat.api.Timeline$DayRow",
+      "day" : "2026-12-21T12:00:00Z",
+      "label" : "text"
+    },
+    "Timeline.Shape" : "DELETED",
+    "Timeline.SharedItem" : {
+      "@type" : "app.unichat.api.Timeline$SharedItem",
+      "messageId" : "text",
+      "url" : "text",
+      "title" : "text",
+      "detail" : "text"
+    },
+    "Timeline.SharedView" : {
+      "@type" : "app.unichat.api.Timeline$SharedView",
+      "shelves" : [ ]
+    },
+    "Timeline.Shelf" : {
+      "@type" : "app.unichat.api.Timeline$Shelf",
+      "kind" : "PHOTOS",
+      "count" : 0,
+      "label" : "text",
+      "items" : [ ]
+    },
+    "Timeline.ShelfKind" : "PHOTOS",
     "Transcript" : {
       "@type" : "app.unichat.api.Transcript$Done",
       "text" : "text"

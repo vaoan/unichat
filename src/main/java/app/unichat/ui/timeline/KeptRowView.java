@@ -38,7 +38,7 @@ final class KeptRowView {
         return box;
     }
 
-    static Node row(ThreadRows.KeptRow row, double maxBubble) {
+    static Node row(app.unichat.api.Timeline.KeptRow row, double maxBubble) {
         SavedText t = row.line().text();
         Label text = wrapping(text(t), "kept-text");
         text.setMaxWidth(maxBubble);

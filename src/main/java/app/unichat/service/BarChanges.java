@@ -83,10 +83,19 @@ final class BarChanges {
         AppUpdates u = followed;
         if (u == null) return;
         followed = null;
-        svc.removeListener(onSession);
-        disk.removeListener(onDisk);
-        u.removeListener(onUpdate);
+        // Each let go though another fails: the update check across a connection already closed can't be told.
+        quietly(() -> svc.removeListener(onSession));
+        quietly(() -> disk.removeListener(onDisk));
+        quietly(() -> u.removeListener(onUpdate));
         tasks.unfollow();
+    }
+
+    private static void quietly(Runnable leave) {
+        try {
+            leave.run();
+        } catch (RuntimeException e) {
+            System.err.println("The bars couldn't stop following: " + e.getClass().getSimpleName());
+        }
     }
 
     /** A listener holding its {@link BarChanges} weakly: once that's gone, the next call takes it away from where it was. */

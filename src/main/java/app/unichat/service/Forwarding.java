@@ -15,6 +15,15 @@ import java.util.function.Function;
 public final class Forwarding {
     private Forwarding() {}
 
+    /**
+     * The core's own copy of {@code m}, a message a window handed back, when {@code chats} has it loaded; else {@code m}.
+     * A window's copy came without its HTML ({@link Message#html} never crosses the wire), which a forward carries on.
+     */
+    public static Message own(ChatReader chats, Message m) {
+        Message loaded = LoadedMessages.of(chats).find(m.chatId(), m.id());
+        return loaded == null ? m : loaded;
+    }
+
     /** What a forward of {@code from} carries, into a new message of one's own. */
     public static void copy(Message from, Message into) {
         into.setType(from.type());

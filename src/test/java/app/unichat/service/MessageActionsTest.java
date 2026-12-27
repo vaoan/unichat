@@ -1,4 +1,4 @@
-package app.unichat.ui.timeline;
+package app.unichat.service;
 
 import app.unichat.model.Message;
 import app.unichat.model.MessageType;
@@ -12,19 +12,19 @@ import java.time.Instant;
 import java.util.List;
 import java.util.Set;
 
-import static app.unichat.ui.timeline.MessageActions.Action.COPY;
-import static app.unichat.ui.timeline.MessageActions.Action.DELETE_FOR_EVERYONE;
-import static app.unichat.ui.timeline.MessageActions.Action.DELETE_FOR_ME;
-import static app.unichat.ui.timeline.MessageActions.Action.EDIT;
-import static app.unichat.ui.timeline.MessageActions.Action.FAVORITE;
-import static app.unichat.ui.timeline.MessageActions.Action.FIX;
-import static app.unichat.ui.timeline.MessageActions.Action.FORWARD;
-import static app.unichat.ui.timeline.MessageActions.Action.OPEN_FILE;
-import static app.unichat.ui.timeline.MessageActions.Action.REPLY;
-import static app.unichat.ui.timeline.MessageActions.Action.SAVED_TEXT;
-import static app.unichat.ui.timeline.MessageActions.Action.SAVE_AS;
-import static app.unichat.ui.timeline.MessageActions.Action.SAVE_LINK;
-import static app.unichat.ui.timeline.MessageActions.Action.TRANSCRIBE;
+import static app.unichat.service.MessageActions.Action.COPY;
+import static app.unichat.service.MessageActions.Action.DELETE_FOR_EVERYONE;
+import static app.unichat.service.MessageActions.Action.DELETE_FOR_ME;
+import static app.unichat.service.MessageActions.Action.EDIT;
+import static app.unichat.service.MessageActions.Action.FAVORITE;
+import static app.unichat.service.MessageActions.Action.FIX;
+import static app.unichat.service.MessageActions.Action.FORWARD;
+import static app.unichat.service.MessageActions.Action.OPEN_FILE;
+import static app.unichat.service.MessageActions.Action.REPLY;
+import static app.unichat.service.MessageActions.Action.SAVED_TEXT;
+import static app.unichat.service.MessageActions.Action.SAVE_AS;
+import static app.unichat.service.MessageActions.Action.SAVE_LINK;
+import static app.unichat.service.MessageActions.Action.TRANSCRIBE;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;

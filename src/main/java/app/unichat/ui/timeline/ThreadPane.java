@@ -49,8 +49,8 @@ import java.time.Instant;
 /** Right side: chat header, message timeline, typing line and composer. */
 public final class ThreadPane extends BorderPane {
     private final ChatService svc;
-    private final ObservableList<ThreadRows.Row> rows = FXCollections.observableArrayList();
-    private final ListView<ThreadRows.Row> list = new ListView<>(rows);
+    private final ObservableList<app.unichat.api.Timeline.Row> rows = FXCollections.observableArrayList();
+    private final ListView<app.unichat.api.Timeline.Row> list = new ListView<>(rows);
     private final Composer composer;
     private final AudioPlayback audio;
     private final MessageMedia media;
@@ -80,11 +80,9 @@ public final class ThreadPane extends BorderPane {
     private final VBox emptyState;
     private final BorderPane content = new BorderPane();
     private @Nullable Chat chat;
-    private boolean loadingOlder;
-    private boolean reachedStart;
-    /** What waits for the older messages being loaded (going to a pinned message). */
-    private final List<Runnable> afterOlder = new java.util.ArrayList<>();
-    private final PinnedBar pinnedBar = new PinnedBar(this::reveal);
+    /** This window's open chat in the core: menus, pins and older history as it draws them. */
+    private final app.unichat.api.Timeline timeline;
+    private final PinnedBar pinnedBar;
     private final OlderBar olderBar = new OlderBar(this::loadOlder);
     /** Snapshot diagnostics: the bar as if the chat had history, working when true (the demo's chats are whole). */
     private @Nullable Boolean shownOlder;
@@ -108,20 +106,22 @@ public final class ThreadPane extends BorderPane {
     private final app.unichat.ui.KeptPlace place;
 
     /** {@code place}: the window's place in the core, told the chat open, its draft and where it was read. */
-    public ThreadPane(ChatService svc, Consumer<String> openLink, Runnable toggleInfo, Consumer<String> toast, AudioPlayback audio, RowMenus menus, MediaLibrary library, app.unichat.ui.KeptPlace place) {
+    public ThreadPane(ChatService svc, app.unichat.api.Timeline timeline, Consumer<String> openLink, Runnable toggleInfo, Consumer<String> toast, AudioPlayback audio, RowMenus menus, MediaLibrary library, app.unichat.ui.KeptPlace place) {
         this.place = place;
+        this.timeline = timeline;
+        this.pinnedBar = new PinnedBar(timeline, this::reveal, toast);
+        timeline.onChanged(chatId -> Platform.runLater(() -> chatChanged(chatId)));
         this.audio = audio;
         this.menus = menus;
         this.svc = svc;
         this.toggleInfo = toggleInfo;
-        this.titleRow = new ThreadTitle(svc);
+        this.titleRow = new ThreadTitle(svc, timeline);
         this.toast = toast;
         getStyleClass().add("thread-pane");
-        composer = new Composer(svc, toast, place);
+        composer = new Composer(svc, timeline, toast, place);
         composer.setBeforeRecording(audio::pause);
-        media = new MessageMedia(svc, openLink, toast, library, this::getScene, audio);
-        messageActions = new MessageActionsUi(svc, toast, composer, media, () -> chat, library, this::getScene, this::member,
-                this::jumpTo);
+        media = new MessageMedia(svc, timeline, openLink, toast, library, this::getScene, audio);
+        messageActions = new MessageActionsUi(svc, timeline, toast, composer, media, () -> chat, library, this::getScene, this::jumpTo);
         favButton = Icons.iconButton(Icons.STAR, I18n.t("thread.favorite"), () -> {
             Chat c = chat; // the header's buttons show only with a chat open
             if (c != null) { var _ = svc.setFavorite(c.id(), !c.favorite()); }
@@ -133,9 +133,9 @@ public final class ThreadPane extends BorderPane {
         configureTimeline();
         selection = new MessageSelection(list, this::showSelectionBar);
         forwarding = new MessageSelection.Purpose("select.forward", "primary-button",
-                m -> messageActions.allows(m, MessageActions.Action.FORWARD), this::forward);
+                m -> messageActions.allows(m, app.unichat.api.Timeline.Act.FORWARD), this::forward);
         deleting = new MessageSelection.Purpose("select.delete", "danger-button",
-                m -> messageActions.allows(m, MessageActions.Action.DELETE_FOR_EVERYONE), this::delete);
+                m -> messageActions.allows(m, app.unichat.api.Timeline.Act.DELETE_FOR_ALL), this::delete);
         // "Capturar conversación…": a stretch between two markers, then a picture of it as the chat draws it.
         // Only what the server has can be an end: one still going out changes its id when it arrives, and the range emptied.
         capturing = new MessageSelection.Purpose("select.capture", "primary-button",
@@ -176,24 +176,16 @@ public final class ThreadPane extends BorderPane {
         messageRows = new MessageRowView(svc, media, messageActions, openLink, () -> chat, this::member, scroll::jumpTo);
         redrawOnTranscriptProgress();
         StackPane.setAlignment(scroll.indicator(), Pos.BOTTOM_RIGHT);
-        StackPane timeline = new StackPane(list, scroll.indicator());
-        composer.acceptDrops(timeline);
+        StackPane timelineArea = new StackPane(list, scroll.indicator());
+        composer.acceptDrops(timelineArea);
         typing.getStyleClass().add("typing-line");
         VBox bottom = new VBox(typing, composer);
 
         content.setTop(new VBox(header, selection.ends(), pinnedBar.node(), olderBar.node()));
-        content.setCenter(timeline);
+        content.setCenter(timelineArea);
         content.setBottom(bottom);
 
-        // Nothing selected
-        Node logo = Icons.logo(88);
-        Label hint = new Label(I18n.t("thread.emptyHint"));
-        hint.getStyleClass().add("empty-title");
-        Label keys = new Label(I18n.t("thread.emptyKeys", Shortcuts.key("K"), Shortcuts.key("E"), Shortcuts.key(",")));
-        keys.getStyleClass().add("empty-hint");
-        emptyState = new VBox(14, logo, hint, keys);
-        emptyState.setAlignment(Pos.CENTER);
-        emptyState.getStyleClass().add("thread-empty");
+        emptyState = emptyState();
         setCenter(emptyState);
 
         // Bubble widths come from the list's width when a cell is built: rebuilt (after the layout that changed it) only
@@ -207,6 +199,19 @@ public final class ThreadPane extends BorderPane {
             built[0] = now;
             rewrap.request();
         });
+    }
+
+    /** What shows with no chat selected: the logo, a hint and the keys to start with. */
+    private static VBox emptyState() {
+        Node logo = Icons.logo(88);
+        Label hint = new Label(I18n.t("thread.emptyHint"));
+        hint.getStyleClass().add("empty-title");
+        Label keys = new Label(I18n.t("thread.emptyKeys", Shortcuts.key("K"), Shortcuts.key("E"), Shortcuts.key(",")));
+        keys.getStyleClass().add("empty-hint");
+        VBox empty = new VBox(14, logo, hint, keys);
+        empty.setAlignment(Pos.CENTER);
+        empty.getStyleClass().add("thread-empty");
+        return empty;
     }
 
     private final HBox header;
@@ -264,33 +269,41 @@ public final class ThreadPane extends BorderPane {
         svc.removeListener(messageFixer);
         sendQueueView.dispose();
         sendQueue.tellTo(System.err::println); // the queue outlives this window: it mustn't hold it
-        pinnedBar.dispose();
+        app.unichat.ui.LetGo.quietly("The open chat", () -> timeline.onChanged(null));
     }
 
     /**
-     * Goes to a pinned message: selected and in view, the chat's history loaded page by page until it's there however
-     * far back it is; told when the chat's start comes first (it was deleted).
+     * The core says chat {@code chatId}'s pins or history changed: drawn again if it's the one open, its rows too once a
+     * load ends (one the core started by itself, a short chat opened). FX thread.
      */
-    private void reveal(app.unichat.model.PinnedMessage pin) {
+    private void chatChanged(String chatId) {
+        Chat c = chat;
+        if (c == null || !c.id().equals(chatId)) return;
+        pinnedBar.changed(chatId);
+        app.unichat.api.Timeline.OlderView older = timeline.older(chatId);
+        // A load done, or the bar gone (the chat's start): the rows it brought are drawn first, then the bar, so a bar gone
+        // under the focus hands it to the oldest message now there (rebuild draws the bar last).
+        boolean loaded = (olderBar.loading() && !older.loading()) || (olderBar.shown() && !older.shown());
+        if (loaded) rebuild(false);
+        else showOlderBar(older);
+    }
+
+    /** Goes to a pinned message the core found (its history loaded as far as it took): selected and in view. */
+    private void reveal(String messageId) {
         if (chat == null) return;
-        String id = chat.id();
-        List<Message> loaded = svc.messages(id);
-        for (Message m : loaded) {
-            if (app.unichat.service.PinnedMessages.same(m, pin)) { // pinned on another computer: by when and what
-                scroll.jumpTo(m);
-                list.requestFocus();
-                return;
-            }
+        // The load that found it may not be drawn yet (its tell still to come): its row is drawn first.
+        if (rowOf(messageId) == null) rebuild(false);
+        app.unichat.api.Timeline.MessageRow r = rowOf(messageId);
+        if (r == null) return;
+        scroll.jumpTo(r.message());
+        list.requestFocus();
+    }
+
+    private app.unichat.api.Timeline.@Nullable MessageRow rowOf(String messageId) {
+        for (app.unichat.api.Timeline.Row r : rows) {
+            if (r instanceof app.unichat.api.Timeline.MessageRow mr && mr.message().id().equals(messageId)) return mr;
         }
-        Instant sent = pin.sentAt();
-        boolean before = sent != null && !loaded.isEmpty() && loaded.getFirst().timestamp().isBefore(sent);
-        if (reachedStart || before) { // loaded past when it was sent: it isn't there
-            toast.accept(I18n.t("pinned.gone"));
-            return;
-        }
-        loadOlder(() -> {
-            if (chat != null && chat.id().equals(id)) reveal(pin);
-        });
+        return null;
     }
 
     /** Selects and shows {@code target} (the message a reply quotes). */
@@ -346,17 +359,9 @@ public final class ThreadPane extends BorderPane {
         double width = ConversationShot.WIDTH;
         Chat of = chat; // taken now: the open chat may change while the sheet is up (a notice's click)
         javafx.scene.Scene look = getScene();
-        captureSheet.open(messages.size(), of, footer -> ConversationShot.take(captureHeader(of), messages,
+        List<app.unichat.api.Timeline.Row> shown = timeline.rowsOf(of.id(), messages.stream().map(Message::id).toList());
+        captureSheet.open(messages.size(), of, footer -> ConversationShot.take(captureHeader(of), shown,
                 mr -> messageRows.node(mr, width), look, width, footer, java.time.Duration.ofSeconds(15)));
-    }
-
-    /**
-     * What a capture's header says under the chat's name: its network and, in a group, how many are in it. Never the
-     * account it's on (a phone number) nor one's own settings (muted): the picture goes to others.
-     */
-    static String captureSubtitle(Chat c) {
-        String sub = c.network().displayName();
-        return c.group() ? sub + " · " + I18n.t("thread.participants", c.members().size()) : sub;
     }
 
     /** {@code c}'s header as a capture shows it: its picture, name and what's under it, without the buttons. */
@@ -366,7 +371,8 @@ public final class ThreadPane extends BorderPane {
         avatar.setNetwork(c.network(), Core.preferences().showNetworkBadges());
         Label title = new Label(c.title());
         title.getStyleClass().add("thread-title");
-        Label sub = new Label(captureSubtitle(c));
+        app.unichat.api.Timeline.Header said = timeline.header(c.id());
+        Label sub = new Label(said == null ? "" : said.shared());
         sub.getStyleClass().add("thread-subtitle");
         VBox titles = new VBox(1, title, sub);
         titles.setAlignment(Pos.CENTER_LEFT);
@@ -481,7 +487,7 @@ public final class ThreadPane extends BorderPane {
 
     /** Snapshot diagnostics: the sheet for the newest message, or ({@code several}) the newest three picked. */
     public void showForwarding(boolean several) {
-        List<Message> last = svc.messages(shownChatId()).stream().filter(m -> messageActions.allows(m, MessageActions.Action.FORWARD)).toList();
+        List<Message> last = svc.messages(shownChatId()).stream().filter(m -> messageActions.allows(m, app.unichat.api.Timeline.Act.FORWARD)).toList();
         if (last.isEmpty()) return;
         if (!several) {
             forward(List.of(last.getLast()));
@@ -505,10 +511,8 @@ public final class ThreadPane extends BorderPane {
         keepWhereRead();
         selection.end();
         chat = c;
-        reachedStart = false;
-        loadingOlder = false;
-        afterOlder.clear(); // a pinned message another chat was looking for
-        pinnedBar.show(c == null ? null : app.unichat.service.PinnedMessages.get().keyFor(c));
+        if (c != null) timeline.opened(c.id()); // a short chat loads more by itself: nothing to ask, no "Cargando…" flash
+        pinnedBar.show(c == null ? null : c.id());
         showOlderBar();
         scroll.pin();
         setCenter(c == null ? emptyState : content); // which chat is open is the core's place: this only draws it
@@ -518,7 +522,6 @@ public final class ThreadPane extends BorderPane {
         refreshHeader();
         rebuild(true);
         composer.focus();
-        if (svc.messages(c.id()).size() < 20 && svc.hasOlder(c.id())) loadOlder(); // nothing to ask: no "Cargando…" flash
     }
 
     /** Called with a server's id when its name in the header is clicked. */
@@ -546,36 +549,60 @@ public final class ThreadPane extends BorderPane {
         if (chat == null) return;
         boolean wasAtBottom = forceBottom || scroll.pinned();
         Message selected = selectedMessage();
-        List<Message> msgs = svc.messages(chat.id());
+        app.unichat.api.Timeline.OlderView older = timeline.older(chat.id());
+        List<app.unichat.api.Timeline.Row> next = rowsOf(chat, older);
+        List<Message> msgs = messagesOf(next);
         // Only being at the newest message follows it: sending one of yours while reading older ones leaves you there
         // (the indicator counts it among the new ones below), as the person asked.
         composer.refreshVoice(); // what the chat takes can arrive after it was opened
         composer.hearAhead(); // a voice note that just arrived is ready when a draft answers it
         messageRows.index(msgs);
-        List<ThreadRows.Row> next = kept.rows(chat, msgs, !reachedStart && svc.hasOlder(chat.id()));
         if (forceBottom) rows.setAll(next);
-        else ThreadRows.update(rows, next);
+        else RowUpdates.update(rows, next);
         // Drawn from elsewhere than the messages: photos of who's in the chat, what it allows, and "Hoy" on the day separators.
         int surroundings = java.util.Objects.hash(chat.id(), chat.members(), chat.features(), java.time.LocalDate.now(ZoneId.systemDefault()));
         if (surroundings != drawnWith && !forceBottom) list.refresh();
         drawnWith = surroundings;
         if (selected != null && !forceBottom) select(selected);
         if (wasAtBottom && !(list.isFocused() && selected != null)) scroll.scrollToBottom();
-        showOlderBar(); // a sync can tell there's history before any load did
+        showOlderBar(older); // a sync can tell there's history before any load did
+    }
+
+    /**
+     * {@code c}'s rows as the core groups them, under the texts kept elsewhere that this window trusts: those show only
+     * at the chat's start ({@code older} not shown), before its first message, so only then are its rows asked twice.
+     */
+    private List<app.unichat.api.Timeline.Row> rowsOf(Chat c, app.unichat.api.Timeline.OlderView older) {
+        List<app.unichat.api.Timeline.Row> plain = timeline.rows(c.id(), List.of());
+        if (older.shown()) return plain;
+        List<app.unichat.model.KeptLine> lines = kept.lines(c, messagesOf(plain), false);
+        return lines.isEmpty() ? plain : timeline.rows(c.id(), lines);
+    }
+
+    /** The messages of {@code rows}, oldest first: what the core drew them from, never asked of it again. */
+    private static List<Message> messagesOf(List<app.unichat.api.Timeline.Row> rows) {
+        List<Message> out = new java.util.ArrayList<>();
+        for (app.unichat.api.Timeline.Row r : rows) if (r instanceof app.unichat.api.Timeline.MessageRow mr) out.add(mr.message());
+        return out;
     }
 
     /** "Cargar mensajes anteriores" while the chat has older history, working while it loads. */
     private void showOlderBar() {
         Chat c = chat;
+        showOlderBar(c == null ? new app.unichat.api.Timeline.OlderView(false, false, "") : timeline.older(c.id()));
+    }
+
+    /** The same with the core's {@code older}, already asked. */
+    private void showOlderBar(app.unichat.api.Timeline.OlderView older) {
         boolean was = olderBar.shown();
         Boolean shown = shownOlder;
-        if (shown != null) olderBar.show(true, shown);
-        else olderBar.show(c != null && !reachedStart && svc.hasOlder(c.id()), loadingOlder);
+        if (shown != null) olderBar.show(new app.unichat.api.Timeline.OlderView(true, shown, I18n.t(shown ? "thread.olderLoading" : "thread.older")));
+        else olderBar.show(older);
         // Gone under the keyboard's focus (the chat's start): the focus goes on to the oldest message, not nowhere.
         // The scene's focus owner, not isFocused(): that one needs the window to have the system's focus.
         if (was && !olderBar.shown() && getScene() != null && getScene().getFocusOwner() == olderBar.button()) {
             for (int i = 0; i < rows.size(); i++) {
-                if (rows.get(i) instanceof ThreadRows.MessageRow) {
+                if (rows.get(i) instanceof app.unichat.api.Timeline.MessageRow) {
                     list.getSelectionModel().select(i);
                     break;
                 }
@@ -599,42 +626,27 @@ public final class ThreadPane extends BorderPane {
         list.refresh();
     }
 
-    /** Reaching the top or the button: only while the chat has older history (a short one's scrollbar sits at the top). */
+    /** Reaching the top or the button: the core loads older messages while the chat has any, one load at a time. */
     private void loadOlder() {
         Chat c = chat;
-        if (c == null || !svc.hasOlder(c.id())) return;
-        loadOlder(() -> { });
-    }
-
-    /** Older messages, then {@code then} (also when a load already going ends); nothing past the chat's start. */
-    private void loadOlder(Runnable then) {
-        if (reachedStart || chat == null) return;
-        afterOlder.add(then);
-        if (loadingOlder) return;
-        loadingOlder = true;
-        showOlderBar();
-        String id = chat.id();
+        if (c == null || !timeline.older(c.id()).shown()) return; // a short chat's scrollbar sits at the top
+        String id = c.id();
         // Loaded because the chat is short (not because you scrolled to the top): keep showing the newest.
         boolean followBottom = scroll.pinned();
-        var _ = svc.loadOlder(id).whenComplete((more, err) -> Platform.runLater(() -> {
-            if (chat == null || !chat.id().equals(id)) return; // another chat's load, if any, is its own
-            loadingOlder = false;
+        var _ = timeline.loadOlder(id).whenComplete((more, err) -> Platform.runLater(() -> {
+            Chat now = chat;
+            if (now == null || !now.id().equals(id)) return; // another chat's load, if any, is its own
+            app.unichat.api.Timeline.OlderView older = timeline.older(id);
             if (err != null) {
-                // Said, and the button is there to try again; what waited (a pinned message) gives up with it.
-                afterOlder.clear();
-                showOlderBar();
-                toast.accept(I18n.t("thread.olderFailed", app.unichat.support.Errors.message(err)));
+                showOlderBar(older);
+                toast.accept(app.unichat.support.Errors.message(err)); // said, and the button is there to try again
                 return;
             }
-            if (Boolean.FALSE.equals(more)) reachedStart = true;
-            List<Message> all = svc.messages(id);
-            messageRows.index(all);
-            rows.setAll(kept.rows(chat, all, !reachedStart && svc.hasOlder(id)));
+            List<app.unichat.api.Timeline.Row> next = rowsOf(now, older);
+            messageRows.index(messagesOf(next));
+            if (!rows.equals(next)) rows.setAll(next); // the core's tell may have drawn them already, with the focus on one
+            showOlderBar(older); // after the rows: a bar gone under the focus hands it to the oldest message now there
             scroll.afterOlder(followBottom);
-            showOlderBar();
-            List<Runnable> waiting = List.copyOf(afterOlder);
-            afterOlder.clear();
-            waiting.forEach(Runnable::run);
         }));
     }
 
@@ -646,7 +658,7 @@ public final class ThreadPane extends BorderPane {
 
     // ------------------------------------------------------------------ rendering
 
-    private final class RowCell extends ListCell<ThreadRows.Row> implements MessageSelection.Shows {
+    private final class RowCell extends ListCell<app.unichat.api.Timeline.Row> implements MessageSelection.Shows {
         /** The message's own row, before the range's markers (if any) go around it. */
         private @Nullable Node drawn;
 
@@ -658,7 +670,7 @@ public final class ThreadPane extends BorderPane {
         }
 
         @Override
-        protected void updateItem(ThreadRows.Row row, boolean empty) {
+        protected void updateItem(app.unichat.api.Timeline.Row row, boolean empty) {
             super.updateItem(row, empty);
             setText(null);
             if (empty || row == null) {
@@ -667,12 +679,12 @@ public final class ThreadPane extends BorderPane {
                 pseudoClassStateChanged(MessageSelection.PICKED, false);
                 return;
             }
-            if (row instanceof ThreadRows.DayRow d) {
+            if (row instanceof app.unichat.api.Timeline.DayRow d) {
                 drawn = null;
                 Node day = MessageRowView.dayRow(d);
                 setGraphic(day);
                 setAccessibleText(((Label) ((HBox) day).getChildren().getFirst()).getText());
-            } else if (row instanceof ThreadRows.MessageRow mr) {
+            } else if (row instanceof app.unichat.api.Timeline.MessageRow mr) {
                 drawn = messageRows.node(mr, getListView().getWidth());
                 setGraphic(drawn);
                 showActions(isSelected());
@@ -686,16 +698,16 @@ public final class ThreadPane extends BorderPane {
 
         @Override
         public void showPicked() {
-            boolean picked = getItem() instanceof ThreadRows.MessageRow mr && selection.picked(mr.message());
+            boolean picked = getItem() instanceof app.unichat.api.Timeline.MessageRow mr && selection.picked(mr.message());
             pseudoClassStateChanged(MessageSelection.PICKED, picked);
             showActions(isSelected());
-            if (getItem() instanceof ThreadRows.MessageRow mr && drawn != null) {
+            if (getItem() instanceof app.unichat.api.Timeline.MessageRow mr && drawn != null) {
                 boolean start = selection.rangeStart(mr.message());
                 boolean end = selection.rangeEnd(mr.message());
                 Node shown = RangeMarkers.around(drawn, start, end, () -> selection.removeRangeEnd(true), () -> selection.removeRangeEnd(false));
                 if (getGraphic() != shown) setGraphic(shown);
             }
-            if (getItem() instanceof ThreadRows.MessageRow mr) {
+            if (getItem() instanceof app.unichat.api.Timeline.MessageRow mr) {
                 setAccessibleText(messageRows.describe(mr.message()) + (picked ? ". " + I18n.t("select.picked") : ""));
             }
         }
@@ -713,12 +725,12 @@ public final class ThreadPane extends BorderPane {
 
     /** The message selected in the timeline (the keyboard's, or one gone to), or null. */
     public @Nullable Message selectedMessage() {
-        return list.getSelectionModel().getSelectedItem() instanceof ThreadRows.MessageRow mr ? mr.message() : null;
+        return list.getSelectionModel().getSelectedItem() instanceof app.unichat.api.Timeline.MessageRow mr ? mr.message() : null;
     }
 
     private void select(Message target) {
         for (int i = 0; i < rows.size(); i++) {
-            if (rows.get(i) instanceof ThreadRows.MessageRow mr && mr.message().id().equals(target.id())) {
+            if (rows.get(i) instanceof app.unichat.api.Timeline.MessageRow mr && mr.message().id().equals(target.id())) {
                 list.getSelectionModel().select(i);
                 return;
             }
@@ -726,10 +738,10 @@ public final class ThreadPane extends BorderPane {
     }
 
     /** A message's actions a plain key does, under the same rules as its menu ({@link MessageActionsUi#run}). */
-    private static final java.util.Map<javafx.scene.input.KeyCode, MessageActions.Action> KEY_ACTIONS = java.util.Map.of(
-            javafx.scene.input.KeyCode.R, MessageActions.Action.REPLY,
-            javafx.scene.input.KeyCode.T, MessageActions.Action.TRANSCRIBE,
-            javafx.scene.input.KeyCode.E, MessageActions.Action.EDIT);
+    private static final java.util.Map<javafx.scene.input.KeyCode, app.unichat.api.Timeline.Act> KEY_ACTIONS = java.util.Map.of(
+            javafx.scene.input.KeyCode.R, app.unichat.api.Timeline.Act.REPLY,
+            javafx.scene.input.KeyCode.T, app.unichat.api.Timeline.Act.TRANSCRIBE,
+            javafx.scene.input.KeyCode.E, app.unichat.api.Timeline.Act.EDIT);
 
     /** Keyboard control of the focused timeline. Arrow keys move the selection (ListView default). */
     private void onTimelineKey(javafx.scene.input.KeyEvent e) {
@@ -741,7 +753,7 @@ public final class ThreadPane extends BorderPane {
         } else if (m == null || m.type() == MessageType.SYSTEM) {
             return;
         } else if (KEY_ACTIONS.containsKey(code) && !e.isShortcutDown()) {
-            MessageActions.Action act = KEY_ACTIONS.get(code);
+            app.unichat.api.Timeline.Act act = KEY_ACTIONS.get(code);
             if (!messageActions.allows(m, act)) return;
             messageActions.run(act, m);
         } else if (code == javafx.scene.input.KeyCode.P && !e.isShortcutDown() && m.type() == MessageType.AUDIO && m.mediaUrl() != null) {

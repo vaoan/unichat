@@ -138,4 +138,16 @@ class ComposerEditUiTest {
         FxWait.settled();
         assertTrue(edits.isEmpty(), edits.toString());
     }
+
+    /** ↑ edits only what the menu's "Edit" would: past what its network lets be edited, nothing opens. */
+    @Test
+    void upDoesntEditOneTheNetworkNoLongerLetsBeEdited() throws Exception {
+        app.unichat.Present.of(svc.chat(chat)).setFeatures(app.unichat.model.RoomFeatures.parse(new com.fasterxml.jackson.databind.ObjectMapper().readTree("{\"id\":\"x\",\"edit\":0}")));
+        FxWait.onFx(() -> {
+            box().clear();
+            Event.fireEvent(box(), new KeyEvent(KeyEvent.KEY_PRESSED, "", "", KeyCode.UP, false, false, false, false));
+        });
+        FxWait.settled();
+        assertTrue(FxWait.fx(() -> box().getText().isEmpty()), "not opened for editing");
+    }
 }
