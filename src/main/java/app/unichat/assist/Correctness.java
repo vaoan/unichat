@@ -26,8 +26,9 @@ public final class Correctness {
             + "|without|omits?|omitted|drops?|dropped|skips?|skipped|forgets?|leaves out|missing|rarely|never|no)";
     /** Before a bare word, what makes it a manner, not a lack: "en", "in", "de las", "the". Fixed lengths, and only looked at where the word can start: linear. */
     private static final String MANNER = "(?<!\\ben |\\bin |\\bde las |\\bthe |\\btodo en )";
-    /** After a bare word, where it ends: the line, a pause, or another lack ("ni puntos", "except names"). */
-    private static final String BARE = "\\s*(?:$|[,.;:(])| ni\\b| nor\\b| or\\b| salvo\\b| except\\b";
+    /** After a bare word, where it ends: the line, a pause, or another lack ("ni puntos", "except names"), or names, which always take one. */
+    private static final String BARE = "\\s*(?:$|[,.;:(])| ni\\b| nor\\b| or\\b| salvo\\b| except\\b"
+            + "| en (?:los )?nombres| (?:for|in|on) names";
     /** What correct writing needs: accents, opening signs, capitals, apostrophes, punctuation. */
     private static final String NEEDED = "(?:tildes?|acentos?|acent[uú]|accents?|diacritics?|signos? de (?:apertura|interrogaci"
             + "|pregunta|puntuaci)|[¿¡](?![\\p{L}\\p{N}])|may[uú]scula(?:s? al| inicial)?(?!s)|capital letters? (?:at|to start)"

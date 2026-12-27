@@ -70,7 +70,8 @@ class CorrectnessTest {
                 "- Sin mayúsculas", "- No usa mayúsculas", "- Never capitalizes the first word", "- Doesn't capitalize sentences",
                 "- Writes i instead of I", "- Rarely uses capital letters except names", "- Sin puntuación", "- No punctuation at all",
                 "- Escribe sin signos de puntuación", "- Sin mayúsculas ni puntos", "- No usa mayúsculas ni signos",
-                "- Sin puntuación salvo emojis", "- Never uses punctuation except emoji", "- No uses capitals"))
+                "- Sin puntuación salvo emojis", "- Never uses punctuation except emoji", "- No uses capitals",
+                "- No usa mayúsculas en nombres propios", "- Rarely uses capitals for names", "- Sin mayúsculas en los nombres"))
             assertEquals("", Correctness.voiceOnly(mistake), mistake);
     }
 
