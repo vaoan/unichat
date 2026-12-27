@@ -62,6 +62,7 @@ class StickerSearchUiTest {
     private MediaLibrary library;
     @SuppressWarnings("NullAway.Init") // the @BeforeEach sets it on the FX thread
     private StickerGrid grid;
+    private ChatService svc;
     @SuppressWarnings("NullAway.Init") // the @BeforeEach sets it on the FX thread
     private Stage stage;
 
@@ -94,7 +95,7 @@ class StickerSearchUiTest {
         answers.put(PERROS, () -> CompletableFuture.completedFuture(perros));
         MockChatService mock = new MockChatService();
         Chat chat = mock.chats().stream().filter(c -> c.features().accepts(RoomFeatures.STICKER)).findFirst().orElseThrow();
-        ChatService svc = (ChatService) java.lang.reflect.Proxy.newProxyInstance(
+        svc = (ChatService) java.lang.reflect.Proxy.newProxyInstance(
                 getClass().getClassLoader(), new Class<?>[]{ChatService.class}, (p, m, args) -> switch (m.getName()) { // NOPMD: UseProperClassLoader, the proxy is made where its interface was loaded
                     case "stickerPacks" -> CompletableFuture.completedFuture(List.of(
                             new StickerPack.Ref("Gatitos felices", GATITOS), new StickerPack.Ref("Perros", PERROS)));
@@ -111,7 +112,7 @@ class StickerSearchUiTest {
         library = new MediaLibrary(dir.resolve("lib.json"));
         library.toggleFavorite(sticker("favorito", "😂"));
         FxWait.onFx(() -> {
-            grid = new StickerGrid(svc, library, () -> chat, () -> null, t -> { });
+            grid = new StickerGrid(svc, TestPicks.of(svc, library), () -> chat, t -> { });
             stage = new Stage();
             stage.setOpacity(0);
             stage.setScene(new Scene(grid, 400, 600));
@@ -206,7 +207,7 @@ class StickerSearchUiTest {
         StickerPack gatitos = Present.of(answers.get(GATITOS)).get().get();
         answers.put(GATITOS, () -> CompletableFuture.failedFuture(new IllegalStateException("the bridge isn't ready")));
         long[] now = {1_000_000};
-        FxWait.onFx(() -> grid.sets.clock = () -> now[0]);
+        app.unichat.service.WindowViews.ofItsOwn(svc).picking().useClock(() -> now[0]);
         type("gato");
         FxWait.until("both asked, the cats' failed", () -> fetched.get() == 2 && shown().stream().anyMatch(s -> s.contains("«gato»")));
         answers.put(GATITOS, () -> CompletableFuture.completedFuture(gatitos));
@@ -220,10 +221,10 @@ class StickerSearchUiTest {
     @Test
     void aSearchShowsAtMostAFewScreens() throws Exception {
         List<MediaLibrary.Item> many = new ArrayList<>();
-        for (int i = 0; i < StickerGrid.MOST_FOUND + 10; i++) many.add(sticker("perro" + i, "🐶"));
+        for (int i = 0; i < app.unichat.api.Picks.MOST_FOUND + 10; i++) many.add(sticker("perro" + i, "🐶"));
         answers.put(PERROS, () -> CompletableFuture.completedFuture(new StickerPack("Perros", PERROS, many)));
         type("🐶");
-        FxWait.until("the first ones, and how many there are", () -> tiles().size() == StickerGrid.MOST_FOUND
+        FxWait.until("the first ones, and how many there are", () -> tiles().size() == app.unichat.api.Picks.MOST_FOUND
                 && shown().contains("Se muestran 60 de 70: escribe más para afinar"));
     }
 

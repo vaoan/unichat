@@ -1871,6 +1871,234 @@
         }
       } ]
     },
+    "forwards" : {
+      "captureFiles" : [ {
+        "params" : [ {
+          "type" : "string",
+          "x-name" : "chatId"
+        }, {
+          "type" : "array",
+          "items" : {
+            "type" : "string",
+            "contentEncoding" : "base64"
+          },
+          "x-name" : "pictures"
+        }, {
+          "type" : [ "string", "null" ],
+          "x-handle" : true,
+          "x-name" : "folder"
+        } ],
+        "types" : [ "java.lang.String", "java.util.List", "java.nio.file.Path" ],
+        "result" : {
+          "type" : "array",
+          "items" : {
+            "type" : "string",
+            "x-handle" : true
+          },
+          "x-job" : true
+        }
+      } ],
+      "chosen" : [ {
+        "params" : [ {
+          "type" : "integer",
+          "x-name" : "count"
+        } ],
+        "types" : [ "int" ],
+        "result" : {
+          "type" : "string"
+        }
+      } ],
+      "closeGoing" : [ {
+        "params" : [ ],
+        "types" : [ ],
+        "result" : {
+          "type" : "null"
+        }
+      } ],
+      "delete" : [ {
+        "params" : [ {
+          "type" : "string",
+          "x-name" : "chatId"
+        }, {
+          "type" : "array",
+          "items" : {
+            "type" : "string"
+          },
+          "x-name" : "messageIds"
+        } ],
+        "types" : [ "java.lang.String", "java.util.List" ],
+        "result" : {
+          "type" : "null",
+          "x-job" : true
+        }
+      } ],
+      "deleteFirst" : [ {
+        "params" : [ {
+          "type" : "string",
+          "x-name" : "chatId"
+        }, {
+          "type" : "array",
+          "items" : {
+            "type" : "string"
+          },
+          "x-name" : "messageIds"
+        } ],
+        "types" : [ "java.lang.String", "java.util.List" ],
+        "result" : {
+          "$ref" : "#/$defs/Forwards.Question"
+        }
+      } ],
+      "deleteSure" : [ {
+        "params" : [ {
+          "type" : "string",
+          "x-name" : "chatId"
+        }, {
+          "type" : "array",
+          "items" : {
+            "type" : "string"
+          },
+          "x-name" : "messageIds"
+        } ],
+        "types" : [ "java.lang.String", "java.util.List" ],
+        "result" : {
+          "$ref" : "#/$defs/Forwards.Question"
+        }
+      } ],
+      "forward" : [ {
+        "params" : [ {
+          "type" : "string",
+          "x-name" : "chatId"
+        }, {
+          "type" : "array",
+          "items" : {
+            "type" : "string"
+          },
+          "x-name" : "messageIds"
+        }, {
+          "type" : "array",
+          "items" : {
+            "type" : "string"
+          },
+          "x-name" : "to"
+        }, {
+          "type" : "array",
+          "items" : {
+            "type" : "string"
+          },
+          "x-name" : "says"
+        } ],
+        "types" : [ "java.lang.String", "java.util.List", "java.util.List", "java.util.List" ],
+        "result" : {
+          "type" : "null"
+        }
+      } ],
+      "forwardSheet" : [ {
+        "params" : [ {
+          "type" : "string",
+          "x-name" : "chatId"
+        }, {
+          "type" : "array",
+          "items" : {
+            "type" : "string"
+          },
+          "x-name" : "messageIds"
+        } ],
+        "types" : [ "java.lang.String", "java.util.List" ],
+        "result" : {
+          "$ref" : "#/$defs/Forwards.ForwardSheet"
+        }
+      } ],
+      "going" : [ {
+        "params" : [ ],
+        "types" : [ ],
+        "result" : {
+          "$ref" : "#/$defs/Forwards.Going"
+        }
+      } ],
+      "onChanged" : [ {
+        "params" : [ {
+          "anyOf" : [ {
+            "x-role" : "Runnable"
+          }, {
+            "type" : "null"
+          } ],
+          "x-name" : "listener"
+        } ],
+        "types" : [ "java.lang.Runnable" ],
+        "result" : {
+          "type" : "null"
+        }
+      } ],
+      "preview" : [ {
+        "params" : [ {
+          "type" : "string",
+          "x-name" : "chatId"
+        }, {
+          "type" : "array",
+          "items" : {
+            "type" : "string"
+          },
+          "x-name" : "messageIds"
+        }, {
+          "type" : "array",
+          "items" : {
+            "type" : "string"
+          },
+          "x-name" : "says"
+        } ],
+        "types" : [ "java.lang.String", "java.util.List", "java.util.List" ],
+        "result" : {
+          "type" : "string"
+        }
+      } ],
+      "sendCapture" : [ {
+        "params" : [ {
+          "type" : "string",
+          "x-name" : "chatId"
+        }, {
+          "type" : "array",
+          "items" : {
+            "type" : "string",
+            "contentEncoding" : "base64"
+          },
+          "x-name" : "pictures"
+        }, {
+          "type" : "boolean",
+          "x-name" : "pieces"
+        }, {
+          "type" : "array",
+          "items" : {
+            "type" : "string"
+          },
+          "x-name" : "to"
+        } ],
+        "types" : [ "java.lang.String", "java.util.List", "boolean", "java.util.List" ],
+        "result" : {
+          "type" : "null",
+          "x-job" : true
+        }
+      } ],
+      "stopGoing" : [ {
+        "params" : [ ],
+        "types" : [ ],
+        "result" : {
+          "type" : "null"
+        }
+      } ],
+      "targets" : [ {
+        "params" : [ {
+          "type" : "string",
+          "x-name" : "query"
+        } ],
+        "types" : [ "java.lang.String" ],
+        "result" : {
+          "type" : "array",
+          "items" : {
+            "$ref" : "#/$defs/Forwards.Target"
+          }
+        }
+      } ]
+    },
     "gifConversion" : {
       "is" : [ {
         "params" : [ {
@@ -2136,6 +2364,269 @@
         }
       } ]
     },
+    "messageBox" : {
+      "attach" : [ {
+        "params" : [ {
+          "type" : "string",
+          "x-name" : "chatId"
+        }, {
+          "type" : "string",
+          "x-name" : "wayId"
+        }, {
+          "type" : "array",
+          "items" : {
+            "type" : "string",
+            "x-handle" : true
+          },
+          "x-name" : "files"
+        } ],
+        "types" : [ "java.lang.String", "java.lang.String", "java.util.List" ],
+        "result" : {
+          "type" : "null",
+          "x-job" : true
+        }
+      } ],
+      "cancelMode" : [ {
+        "params" : [ {
+          "type" : "string",
+          "x-name" : "chatId"
+        } ],
+        "types" : [ "java.lang.String" ],
+        "result" : {
+          "type" : "boolean"
+        }
+      } ],
+      "discardVoice" : [ {
+        "params" : [ ],
+        "types" : [ ],
+        "result" : {
+          "type" : "null"
+        }
+      } ],
+      "edit" : [ {
+        "params" : [ {
+          "type" : "string",
+          "x-name" : "chatId"
+        }, {
+          "type" : "string",
+          "x-name" : "messageId"
+        } ],
+        "types" : [ "java.lang.String", "java.lang.String" ],
+        "result" : {
+          "type" : "string"
+        }
+      } ],
+      "editLast" : [ {
+        "params" : [ {
+          "type" : "string",
+          "x-name" : "chatId"
+        } ],
+        "types" : [ "java.lang.String" ],
+        "result" : {
+          "type" : [ "string", "null" ]
+        }
+      } ],
+      "format" : [ {
+        "params" : [ {
+          "type" : "string",
+          "x-name" : "chatId"
+        }, {
+          "type" : "string",
+          "x-name" : "formatId"
+        }, {
+          "type" : "string",
+          "x-name" : "text"
+        }, {
+          "type" : "integer",
+          "x-name" : "from"
+        }, {
+          "type" : "integer",
+          "x-name" : "to"
+        } ],
+        "types" : [ "java.lang.String", "java.lang.String", "java.lang.String", "int", "int" ],
+        "result" : {
+          "$ref" : "#/$defs/MessageBox.FormatEdit"
+        }
+      } ],
+      "onChanged" : [ {
+        "params" : [ {
+          "anyOf" : [ {
+            "x-role" : "Runnable"
+          }, {
+            "type" : "null"
+          } ],
+          "x-name" : "listener"
+        } ],
+        "types" : [ "java.lang.Runnable" ],
+        "result" : {
+          "type" : "null"
+        }
+      } ],
+      "opened" : [ {
+        "params" : [ {
+          "type" : [ "string", "null" ],
+          "x-name" : "chatId"
+        } ],
+        "types" : [ "java.lang.String" ],
+        "result" : {
+          "type" : "null"
+        }
+      } ],
+      "paste" : [ {
+        "params" : [ {
+          "type" : "boolean",
+          "x-name" : "files"
+        }, {
+          "type" : "boolean",
+          "x-name" : "text"
+        }, {
+          "type" : "boolean",
+          "x-name" : "image"
+        } ],
+        "types" : [ "boolean", "boolean", "boolean" ],
+        "result" : {
+          "type" : "string"
+        }
+      } ],
+      "pasteImage" : [ {
+        "params" : [ {
+          "type" : "string",
+          "x-name" : "chatId"
+        }, {
+          "type" : "string",
+          "contentEncoding" : "base64",
+          "x-name" : "png"
+        } ],
+        "types" : [ "java.lang.String", "[B" ],
+        "result" : {
+          "type" : "null",
+          "x-job" : true
+        }
+      } ],
+      "protect" : [ {
+        "params" : [ {
+          "type" : "string",
+          "x-name" : "chatId"
+        }, {
+          "type" : "string",
+          "x-name" : "levelId"
+        }, {
+          "type" : "string",
+          "x-handle" : true,
+          "x-name" : "picture"
+        } ],
+        "types" : [ "java.lang.String", "java.lang.String", "java.nio.file.Path" ],
+        "result" : {
+          "type" : "null",
+          "x-job" : true
+        }
+      } ],
+      "protectSheet" : [ {
+        "params" : [ ],
+        "types" : [ ],
+        "result" : {
+          "$ref" : "#/$defs/MessageBox.ProtectSheet"
+        }
+      } ],
+      "record" : [ {
+        "params" : [ {
+          "type" : "string",
+          "x-name" : "chatId"
+        } ],
+        "types" : [ "java.lang.String" ],
+        "result" : {
+          "type" : "null",
+          "x-job" : true
+        }
+      } ],
+      "reply" : [ {
+        "params" : [ {
+          "type" : "string",
+          "x-name" : "chatId"
+        }, {
+          "type" : "string",
+          "x-name" : "messageId"
+        } ],
+        "types" : [ "java.lang.String", "java.lang.String" ],
+        "result" : {
+          "type" : "null"
+        }
+      } ],
+      "send" : [ {
+        "params" : [ {
+          "type" : "string",
+          "x-name" : "chatId"
+        }, {
+          "type" : "string",
+          "x-name" : "text"
+        } ],
+        "types" : [ "java.lang.String", "java.lang.String" ],
+        "result" : {
+          "type" : "null",
+          "x-job" : true
+        }
+      } ],
+      "sendVoice" : [ {
+        "params" : [ {
+          "type" : "string",
+          "x-name" : "chatId"
+        } ],
+        "types" : [ "java.lang.String" ],
+        "result" : {
+          "type" : "null"
+        }
+      } ],
+      "stopTyping" : [ {
+        "params" : [ {
+          "type" : "string",
+          "x-name" : "chatId"
+        } ],
+        "types" : [ "java.lang.String" ],
+        "result" : {
+          "type" : "null"
+        }
+      } ],
+      "takeReply" : [ {
+        "params" : [ {
+          "type" : "string",
+          "x-name" : "chatId"
+        } ],
+        "types" : [ "java.lang.String" ],
+        "result" : {
+          "type" : [ "string", "null" ]
+        }
+      } ],
+      "typed" : [ {
+        "params" : [ {
+          "type" : "string",
+          "x-name" : "chatId"
+        }, {
+          "type" : "string",
+          "x-name" : "text"
+        } ],
+        "types" : [ "java.lang.String", "java.lang.String" ],
+        "result" : {
+          "type" : "null"
+        }
+      } ],
+      "view" : [ {
+        "params" : [ {
+          "type" : [ "string", "null" ],
+          "x-name" : "chatId"
+        } ],
+        "types" : [ "java.lang.String" ],
+        "result" : {
+          "$ref" : "#/$defs/MessageBox.BoxView"
+        }
+      } ],
+      "voice" : [ {
+        "params" : [ ],
+        "types" : [ ],
+        "result" : {
+          "$ref" : "#/$defs/MessageBox.Voice"
+        }
+      } ]
+    },
     "newChat" : {
       "choose" : [ {
         "params" : [ {
@@ -2217,6 +2708,285 @@
         "result" : {
           "type" : "null",
           "x-job" : true
+        }
+      } ]
+    },
+    "picks" : {
+      "emojiName" : [ {
+        "params" : [ {
+          "type" : "string",
+          "x-name" : "emoji"
+        } ],
+        "types" : [ "java.lang.String" ],
+        "result" : {
+          "type" : [ "string", "null" ]
+        }
+      } ],
+      "favorites" : [ {
+        "params" : [ {
+          "$ref" : "#/$defs/MediaLibrary.Kind",
+          "x-name" : "kind"
+        } ],
+        "types" : [ "app.unichat.model.MediaLibrary$Kind" ],
+        "result" : {
+          "type" : "array",
+          "items" : {
+            "$ref" : "#/$defs/MediaLibrary.Item"
+          }
+        }
+      } ],
+      "findEmoji" : [ {
+        "params" : [ {
+          "type" : "string",
+          "x-name" : "query"
+        } ],
+        "types" : [ "java.lang.String" ],
+        "result" : {
+          "type" : "array",
+          "items" : {
+            "type" : "string"
+          }
+        }
+      } ],
+      "findStickers" : [ {
+        "params" : [ {
+          "type" : "string",
+          "x-name" : "query"
+        } ],
+        "types" : [ "java.lang.String" ],
+        "result" : {
+          "$ref" : "#/$defs/Picks.Found"
+        }
+      } ],
+      "gifs" : [ {
+        "params" : [ ],
+        "types" : [ ],
+        "result" : {
+          "$ref" : "#/$defs/Picks.Gifs"
+        }
+      } ],
+      "groups" : [ {
+        "params" : [ ],
+        "types" : [ ],
+        "result" : {
+          "type" : "array",
+          "items" : {
+            "$ref" : "#/$defs/Picks.Group"
+          }
+        }
+      } ],
+      "isFavorite" : [ {
+        "params" : [ {
+          "$ref" : "#/$defs/MediaLibrary.Item",
+          "x-name" : "item"
+        } ],
+        "types" : [ "app.unichat.model.MediaLibrary$Item" ],
+        "result" : {
+          "type" : "boolean"
+        }
+      } ],
+      "isRecent" : [ {
+        "params" : [ {
+          "$ref" : "#/$defs/MediaLibrary.Item",
+          "x-name" : "item"
+        } ],
+        "types" : [ "app.unichat.model.MediaLibrary$Item" ],
+        "result" : {
+          "type" : "boolean"
+        }
+      } ],
+      "onChanged" : [ {
+        "params" : [ {
+          "anyOf" : [ {
+            "x-role" : "Runnable"
+          }, {
+            "type" : "null"
+          } ],
+          "x-name" : "listener"
+        } ],
+        "types" : [ "java.lang.Runnable" ],
+        "result" : {
+          "type" : "null"
+        }
+      } ],
+      "openSet" : [ {
+        "params" : [ {
+          "type" : "string",
+          "x-name" : "url"
+        } ],
+        "types" : [ "java.lang.String" ],
+        "result" : {
+          "type" : "null"
+        }
+      } ],
+      "quickReactions" : [ {
+        "params" : [ {
+          "type" : "integer",
+          "x-name" : "count"
+        } ],
+        "types" : [ "int" ],
+        "result" : {
+          "type" : "array",
+          "items" : {
+            "type" : "string"
+          }
+        }
+      } ],
+      "reacted" : [ {
+        "params" : [ {
+          "type" : "string",
+          "x-name" : "emoji"
+        } ],
+        "types" : [ "java.lang.String" ],
+        "result" : {
+          "type" : "null"
+        }
+      } ],
+      "reactedMost" : [ {
+        "params" : [ {
+          "type" : "integer",
+          "x-name" : "count"
+        } ],
+        "types" : [ "int" ],
+        "result" : {
+          "type" : "array",
+          "items" : {
+            "type" : "string"
+          }
+        }
+      } ],
+      "rebuildFavorites" : [ {
+        "params" : [ ],
+        "types" : [ ],
+        "result" : {
+          "type" : "null"
+        }
+      } ],
+      "recents" : [ {
+        "params" : [ {
+          "$ref" : "#/$defs/MediaLibrary.Kind",
+          "x-name" : "kind"
+        } ],
+        "types" : [ "app.unichat.model.MediaLibrary$Kind" ],
+        "result" : {
+          "type" : "array",
+          "items" : {
+            "$ref" : "#/$defs/MediaLibrary.Item"
+          }
+        }
+      } ],
+      "removeRecent" : [ {
+        "params" : [ {
+          "$ref" : "#/$defs/MediaLibrary.Item",
+          "x-name" : "item"
+        } ],
+        "types" : [ "app.unichat.model.MediaLibrary$Item" ],
+        "result" : {
+          "type" : "null"
+        }
+      } ],
+      "searchGifs" : [ {
+        "params" : [ {
+          "type" : "string",
+          "x-name" : "query"
+        } ],
+        "types" : [ "java.lang.String" ],
+        "result" : {
+          "type" : "null"
+        }
+      } ],
+      "seen" : [ {
+        "params" : [ {
+          "$ref" : "#/$defs/MediaLibrary.Item",
+          "x-name" : "item"
+        } ],
+        "types" : [ "app.unichat.model.MediaLibrary$Item" ],
+        "result" : {
+          "type" : "null"
+        }
+      } ],
+      "sendGif" : [ {
+        "params" : [ {
+          "type" : "string",
+          "x-name" : "chatId"
+        }, {
+          "$ref" : "#/$defs/MediaLibrary.Item",
+          "x-name" : "item"
+        } ],
+        "types" : [ "java.lang.String", "app.unichat.model.MediaLibrary$Item" ],
+        "result" : {
+          "type" : "null",
+          "x-job" : true
+        }
+      } ],
+      "sendSticker" : [ {
+        "params" : [ {
+          "type" : "string",
+          "x-name" : "chatId"
+        }, {
+          "$ref" : "#/$defs/MediaLibrary.Item",
+          "x-name" : "item"
+        } ],
+        "types" : [ "java.lang.String", "app.unichat.model.MediaLibrary$Item" ],
+        "result" : {
+          "type" : "null",
+          "x-job" : true
+        }
+      } ],
+      "sets" : [ {
+        "params" : [ ],
+        "types" : [ ],
+        "result" : {
+          "type" : "array",
+          "items" : {
+            "$ref" : "#/$defs/Picks.StickerSet"
+          }
+        }
+      } ],
+      "suggestions" : [ {
+        "params" : [ {
+          "type" : "string",
+          "x-name" : "chatId"
+        }, {
+          "type" : "string",
+          "x-name" : "text"
+        } ],
+        "types" : [ "java.lang.String", "java.lang.String" ],
+        "result" : {
+          "$ref" : "#/$defs/Picks.Suggested"
+        }
+      } ],
+      "takes" : [ {
+        "params" : [ {
+          "type" : [ "string", "null" ],
+          "x-name" : "chatId"
+        }, {
+          "$ref" : "#/$defs/MediaLibrary.Kind",
+          "x-name" : "kind"
+        } ],
+        "types" : [ "java.lang.String", "app.unichat.model.MediaLibrary$Kind" ],
+        "result" : {
+          "type" : "boolean"
+        }
+      } ],
+      "toggleFavorite" : [ {
+        "params" : [ {
+          "$ref" : "#/$defs/MediaLibrary.Item",
+          "x-name" : "item"
+        } ],
+        "types" : [ "app.unichat.model.MediaLibrary$Item" ],
+        "result" : {
+          "type" : "boolean"
+        }
+      } ],
+      "used" : [ {
+        "params" : [ {
+          "$ref" : "#/$defs/MediaLibrary.Item",
+          "x-name" : "item"
+        } ],
+        "types" : [ "app.unichat.model.MediaLibrary$Item" ],
+        "result" : {
+          "type" : "null"
         }
       } ]
     },
@@ -4226,6 +4996,72 @@
         "types" : [ "java.lang.String" ],
         "result" : {
           "type" : "null"
+        }
+      } ]
+    },
+    "writing" : {
+      "cancelQueued" : [ {
+        "params" : [ {
+          "type" : "string",
+          "x-name" : "chatId"
+        }, {
+          "type" : "integer",
+          "x-name" : "n"
+        } ],
+        "types" : [ "java.lang.String", "long" ],
+        "result" : {
+          "type" : "null"
+        }
+      } ],
+      "fixMessage" : [ {
+        "params" : [ {
+          "type" : "string",
+          "x-name" : "chatId"
+        }, {
+          "type" : "string",
+          "x-name" : "messageId"
+        } ],
+        "types" : [ "java.lang.String", "java.lang.String" ],
+        "result" : {
+          "type" : "null",
+          "x-job" : true
+        }
+      } ],
+      "onChanged" : [ {
+        "params" : [ {
+          "anyOf" : [ {
+            "x-role" : "Runnable"
+          }, {
+            "type" : "null"
+          } ],
+          "x-name" : "listener"
+        } ],
+        "types" : [ "java.lang.Runnable" ],
+        "result" : {
+          "type" : "null"
+        }
+      } ],
+      "sendQueuedNow" : [ {
+        "params" : [ {
+          "type" : "string",
+          "x-name" : "chatId"
+        }, {
+          "type" : "integer",
+          "x-name" : "n"
+        } ],
+        "types" : [ "java.lang.String", "long" ],
+        "result" : {
+          "type" : "null"
+        }
+      } ],
+      "view" : [ {
+        "params" : [ {
+          "type" : [ "string", "null" ],
+          "x-name" : "chatId"
+        } ],
+        "types" : [ "java.lang.String" ],
+        "result" : {
+          "$ref" : "#/$defs/Writing.WritingView"
         }
       } ]
     }
@@ -6576,6 +7412,155 @@
       },
       "required" : [ "id", "name", "chatKeys", "favorite" ]
     },
+    "Forwards.ForwardSheet" : {
+      "x-java" : "app.unichat.api.Forwards$ForwardSheet",
+      "type" : "object",
+      "additionalProperties" : false,
+      "properties" : {
+        "@type" : {
+          "const" : "app.unichat.api.Forwards$ForwardSheet"
+        },
+        "title" : {
+          "type" : "string"
+        },
+        "search" : {
+          "type" : "string"
+        },
+        "sayLabel" : {
+          "type" : "string"
+        },
+        "says" : {
+          "type" : "array",
+          "items" : {
+            "$ref" : "#/$defs/Forwards.Option"
+          }
+        },
+        "gifs" : {
+          "anyOf" : [ {
+            "$ref" : "#/$defs/Forwards.Option"
+          }, {
+            "type" : "null"
+          } ]
+        },
+        "send" : {
+          "type" : "string"
+        },
+        "cancel" : {
+          "type" : "string"
+        }
+      },
+      "required" : [ "title", "search", "sayLabel", "says", "send", "cancel" ]
+    },
+    "Forwards.Going" : {
+      "x-java" : "app.unichat.api.Forwards$Going",
+      "type" : "object",
+      "additionalProperties" : false,
+      "properties" : {
+        "@type" : {
+          "const" : "app.unichat.api.Forwards$Going"
+        },
+        "shown" : {
+          "type" : "boolean"
+        },
+        "progress" : {
+          "type" : "number"
+        },
+        "count" : {
+          "type" : "string"
+        },
+        "what" : {
+          "type" : "string"
+        },
+        "detail" : {
+          "type" : "string"
+        },
+        "whereChat" : {
+          "type" : [ "string", "null" ]
+        },
+        "where" : {
+          "type" : "string"
+        },
+        "stoppable" : {
+          "type" : "boolean"
+        },
+        "icon" : {
+          "type" : "string"
+        },
+        "a11y" : {
+          "type" : "string"
+        }
+      },
+      "required" : [ "shown", "progress", "count", "what", "detail", "where", "stoppable", "icon", "a11y" ]
+    },
+    "Forwards.Option" : {
+      "x-java" : "app.unichat.api.Forwards$Option",
+      "type" : "object",
+      "additionalProperties" : false,
+      "properties" : {
+        "@type" : {
+          "const" : "app.unichat.api.Forwards$Option"
+        },
+        "id" : {
+          "type" : "string"
+        },
+        "label" : {
+          "type" : "string"
+        },
+        "on" : {
+          "type" : "boolean"
+        }
+      },
+      "required" : [ "id", "label", "on" ]
+    },
+    "Forwards.Question" : {
+      "x-java" : "app.unichat.api.Forwards$Question",
+      "type" : "object",
+      "additionalProperties" : false,
+      "properties" : {
+        "@type" : {
+          "const" : "app.unichat.api.Forwards$Question"
+        },
+        "title" : {
+          "type" : "string"
+        },
+        "text" : {
+          "type" : "string"
+        },
+        "go" : {
+          "type" : "string"
+        },
+        "cancel" : {
+          "type" : "string"
+        }
+      },
+      "required" : [ "title", "text", "go", "cancel" ]
+    },
+    "Forwards.Target" : {
+      "x-java" : "app.unichat.api.Forwards$Target",
+      "type" : "object",
+      "additionalProperties" : false,
+      "properties" : {
+        "@type" : {
+          "const" : "app.unichat.api.Forwards$Target"
+        },
+        "chatId" : {
+          "type" : "string"
+        },
+        "title" : {
+          "type" : "string"
+        },
+        "network" : {
+          "type" : "string"
+        },
+        "chosenA11y" : {
+          "type" : "string"
+        },
+        "notChosenA11y" : {
+          "type" : "string"
+        }
+      },
+      "required" : [ "chatId", "title", "network", "chosenA11y", "notChosenA11y" ]
+    },
     "Gif" : {
       "x-java" : "app.unichat.model.Gif",
       "type" : "object",
@@ -7046,6 +8031,271 @@
       },
       "required" : [ "id", "chatId", "senderId", "outgoing", "timestamp", "type", "body", "fileSize", "width", "height", "edited", "deleted", "status", "reactions", "buttons", "reactionNames", "linkPreviews" ]
     },
+    "MessageBox.BoxView" : {
+      "x-java" : "app.unichat.api.MessageBox$BoxView",
+      "type" : "object",
+      "additionalProperties" : false,
+      "properties" : {
+        "@type" : {
+          "const" : "app.unichat.api.MessageBox$BoxView"
+        },
+        "chatId" : {
+          "type" : [ "string", "null" ]
+        },
+        "mode" : {
+          "$ref" : "#/$defs/MessageBox.Mode"
+        },
+        "bannerTitle" : {
+          "type" : "string"
+        },
+        "bannerText" : {
+          "type" : "string"
+        },
+        "placeholder" : {
+          "type" : "string"
+        },
+        "a11y" : {
+          "type" : "string"
+        },
+        "help" : {
+          "type" : "string"
+        },
+        "micWhenEmpty" : {
+          "type" : "boolean"
+        },
+        "keys" : {
+          "type" : "array",
+          "items" : {
+            "$ref" : "#/$defs/MessageBox.Key"
+          }
+        },
+        "attach" : {
+          "type" : "array",
+          "items" : {
+            "$ref" : "#/$defs/MessageBox.Way"
+          }
+        },
+        "formats" : {
+          "type" : "array",
+          "items" : {
+            "$ref" : "#/$defs/MessageBox.Format"
+          }
+        },
+        "recording" : {
+          "type" : "boolean"
+        },
+        "statuses" : {
+          "type" : "array",
+          "items" : {
+            "$ref" : "#/$defs/MessageBox.Status"
+          }
+        }
+      },
+      "required" : [ "mode", "bannerTitle", "bannerText", "placeholder", "a11y", "help", "micWhenEmpty", "keys", "attach", "formats", "recording", "statuses" ]
+    },
+    "MessageBox.Format" : {
+      "x-java" : "app.unichat.api.MessageBox$Format",
+      "type" : "object",
+      "additionalProperties" : false,
+      "properties" : {
+        "@type" : {
+          "const" : "app.unichat.api.MessageBox$Format"
+        },
+        "id" : {
+          "type" : "string"
+        },
+        "label" : {
+          "type" : "string"
+        },
+        "combo" : {
+          "type" : "string"
+        }
+      },
+      "required" : [ "id", "label", "combo" ]
+    },
+    "MessageBox.FormatEdit" : {
+      "x-java" : "app.unichat.api.MessageBox$FormatEdit",
+      "type" : "object",
+      "additionalProperties" : false,
+      "properties" : {
+        "@type" : {
+          "const" : "app.unichat.api.MessageBox$FormatEdit"
+        },
+        "text" : {
+          "type" : "string"
+        },
+        "from" : {
+          "type" : "integer"
+        },
+        "to" : {
+          "type" : "integer"
+        }
+      },
+      "required" : [ "text", "from", "to" ]
+    },
+    "MessageBox.Key" : {
+      "x-java" : "app.unichat.api.MessageBox$Key",
+      "type" : "object",
+      "additionalProperties" : false,
+      "properties" : {
+        "@type" : {
+          "const" : "app.unichat.api.MessageBox$Key"
+        },
+        "combo" : {
+          "type" : "string"
+        },
+        "action" : {
+          "type" : "string"
+        }
+      },
+      "required" : [ "combo", "action" ]
+    },
+    "MessageBox.Level" : {
+      "x-java" : "app.unichat.api.MessageBox$Level",
+      "type" : "object",
+      "additionalProperties" : false,
+      "properties" : {
+        "@type" : {
+          "const" : "app.unichat.api.MessageBox$Level"
+        },
+        "id" : {
+          "type" : "string"
+        },
+        "label" : {
+          "type" : "string"
+        },
+        "help" : {
+          "type" : "string"
+        }
+      },
+      "required" : [ "id", "label", "help" ]
+    },
+    "MessageBox.Mode" : {
+      "x-java" : "app.unichat.api.MessageBox$Mode",
+      "enum" : [ "NONE", "REPLY", "EDIT" ]
+    },
+    "MessageBox.ProtectSheet" : {
+      "x-java" : "app.unichat.api.MessageBox$ProtectSheet",
+      "type" : "object",
+      "additionalProperties" : false,
+      "properties" : {
+        "@type" : {
+          "const" : "app.unichat.api.MessageBox$ProtectSheet"
+        },
+        "refusal" : {
+          "type" : "string"
+        },
+        "title" : {
+          "type" : "string"
+        },
+        "intro" : {
+          "type" : "string"
+        },
+        "levels" : {
+          "type" : "array",
+          "items" : {
+            "$ref" : "#/$defs/MessageBox.Level"
+          }
+        },
+        "chosen" : {
+          "type" : "string"
+        },
+        "download" : {
+          "type" : "string"
+        },
+        "choose" : {
+          "type" : "string"
+        },
+        "cancel" : {
+          "type" : "string"
+        },
+        "filterLabel" : {
+          "type" : "string"
+        },
+        "extensions" : {
+          "type" : "array",
+          "items" : {
+            "type" : "string"
+          }
+        }
+      },
+      "required" : [ "refusal", "title", "intro", "levels", "chosen", "download", "choose", "cancel", "filterLabel", "extensions" ]
+    },
+    "MessageBox.Status" : {
+      "x-java" : "app.unichat.api.MessageBox$Status",
+      "type" : "object",
+      "additionalProperties" : false,
+      "properties" : {
+        "@type" : {
+          "const" : "app.unichat.api.MessageBox$Status"
+        },
+        "id" : {
+          "type" : "string"
+        },
+        "text" : {
+          "type" : "string"
+        }
+      },
+      "required" : [ "id", "text" ]
+    },
+    "MessageBox.Voice" : {
+      "x-java" : "app.unichat.api.MessageBox$Voice",
+      "type" : "object",
+      "additionalProperties" : false,
+      "properties" : {
+        "@type" : {
+          "const" : "app.unichat.api.MessageBox$Voice"
+        },
+        "recording" : {
+          "type" : "boolean"
+        },
+        "ms" : {
+          "type" : "integer"
+        },
+        "level" : {
+          "type" : "number"
+        },
+        "anySound" : {
+          "type" : "boolean"
+        }
+      },
+      "required" : [ "recording", "ms", "level", "anySound" ]
+    },
+    "MessageBox.Way" : {
+      "x-java" : "app.unichat.api.MessageBox$Way",
+      "type" : "object",
+      "additionalProperties" : false,
+      "properties" : {
+        "@type" : {
+          "const" : "app.unichat.api.MessageBox$Way"
+        },
+        "id" : {
+          "type" : "string"
+        },
+        "label" : {
+          "type" : "string"
+        },
+        "icon" : {
+          "type" : "string"
+        },
+        "title" : {
+          "type" : "string"
+        },
+        "filterLabel" : {
+          "type" : "string"
+        },
+        "extensions" : {
+          "type" : "array",
+          "items" : {
+            "type" : "string"
+          }
+        },
+        "many" : {
+          "type" : "boolean"
+        }
+      },
+      "required" : [ "id", "label", "icon", "title", "filterLabel", "extensions", "many" ]
+    },
     "MessageStatus" : {
       "x-java" : "app.unichat.model.MessageStatus",
       "enum" : [ "SENDING", "SENT", "DELIVERED", "READ", "FAILED" ]
@@ -7240,6 +8490,150 @@
     "OlderChats.Stage" : {
       "x-java" : "app.unichat.service.OlderChats$Stage",
       "enum" : [ "RESTARTING", "ASKING", "ARRIVING", "DONE" ]
+    },
+    "Picks.Found" : {
+      "x-java" : "app.unichat.api.Picks$Found",
+      "type" : "object",
+      "additionalProperties" : false,
+      "properties" : {
+        "@type" : {
+          "const" : "app.unichat.api.Picks$Found"
+        },
+        "notice" : {
+          "type" : "string"
+        },
+        "stickers" : {
+          "type" : "array",
+          "items" : {
+            "$ref" : "#/$defs/Picks.Sticker"
+          }
+        },
+        "sets" : {
+          "type" : "array",
+          "items" : {
+            "$ref" : "#/$defs/Picks.StickerSet"
+          }
+        }
+      },
+      "required" : [ "notice", "stickers", "sets" ]
+    },
+    "Picks.Gifs" : {
+      "x-java" : "app.unichat.api.Picks$Gifs",
+      "type" : "object",
+      "additionalProperties" : false,
+      "properties" : {
+        "@type" : {
+          "const" : "app.unichat.api.Picks$Gifs"
+        },
+        "title" : {
+          "type" : "string"
+        },
+        "searching" : {
+          "type" : "boolean"
+        },
+        "found" : {
+          "type" : "array",
+          "items" : {
+            "$ref" : "#/$defs/Gif"
+          }
+        },
+        "notice" : {
+          "type" : "string"
+        }
+      },
+      "required" : [ "title", "searching", "found", "notice" ]
+    },
+    "Picks.Group" : {
+      "x-java" : "app.unichat.api.Picks$Group",
+      "type" : "object",
+      "additionalProperties" : false,
+      "properties" : {
+        "@type" : {
+          "const" : "app.unichat.api.Picks$Group"
+        },
+        "title" : {
+          "type" : "string"
+        },
+        "emoji" : {
+          "type" : "array",
+          "items" : {
+            "type" : "string"
+          }
+        }
+      },
+      "required" : [ "title", "emoji" ]
+    },
+    "Picks.Sticker" : {
+      "x-java" : "app.unichat.api.Picks$Sticker",
+      "type" : "object",
+      "additionalProperties" : false,
+      "properties" : {
+        "@type" : {
+          "const" : "app.unichat.api.Picks$Sticker"
+        },
+        "item" : {
+          "$ref" : "#/$defs/MediaLibrary.Item"
+        },
+        "what" : {
+          "type" : "string"
+        }
+      },
+      "required" : [ "item", "what" ]
+    },
+    "Picks.StickerSet" : {
+      "x-java" : "app.unichat.api.Picks$StickerSet",
+      "type" : "object",
+      "additionalProperties" : false,
+      "properties" : {
+        "@type" : {
+          "const" : "app.unichat.api.Picks$StickerSet"
+        },
+        "url" : {
+          "type" : "string"
+        },
+        "title" : {
+          "type" : "string"
+        },
+        "loaded" : {
+          "type" : "boolean"
+        },
+        "loading" : {
+          "type" : "boolean"
+        },
+        "failed" : {
+          "type" : "boolean"
+        },
+        "stickers" : {
+          "type" : "array",
+          "items" : {
+            "$ref" : "#/$defs/Picks.Sticker"
+          }
+        }
+      },
+      "required" : [ "url", "title", "loaded", "loading", "failed", "stickers" ]
+    },
+    "Picks.Suggested" : {
+      "x-java" : "app.unichat.api.Picks$Suggested",
+      "type" : "object",
+      "additionalProperties" : false,
+      "properties" : {
+        "@type" : {
+          "const" : "app.unichat.api.Picks$Suggested"
+        },
+        "emoji" : {
+          "type" : "string"
+        },
+        "a11y" : {
+          "type" : "string"
+        },
+        "stickers" : {
+          "type" : "array",
+          "items" : {
+            "$ref" : "#/$defs/Picks.Sticker"
+          }
+        }
+      },
+      "required" : [ "emoji", "a11y", "stickers" ]
     },
     "Preferences.Mode" : {
       "x-java" : "app.unichat.api.Preferences$Mode",
@@ -8369,6 +9763,55 @@
     "WindowState.View" : {
       "x-java" : "app.unichat.api.WindowState$View",
       "enum" : [ "INBOX", "UNREAD", "FAVORITES", "LOW_PRIORITY", "ARCHIVED", "FOLDERS" ]
+    },
+    "Writing.Queued" : {
+      "x-java" : "app.unichat.api.Writing$Queued",
+      "type" : "object",
+      "additionalProperties" : false,
+      "properties" : {
+        "@type" : {
+          "const" : "app.unichat.api.Writing$Queued"
+        },
+        "n" : {
+          "type" : "integer"
+        },
+        "text" : {
+          "type" : "string"
+        },
+        "wouldAnswer" : {
+          "type" : "string"
+        },
+        "sendNow" : {
+          "type" : "string"
+        },
+        "cancel" : {
+          "type" : "string"
+        }
+      },
+      "required" : [ "n", "text", "wouldAnswer", "sendNow", "cancel" ]
+    },
+    "Writing.WritingView" : {
+      "x-java" : "app.unichat.api.Writing$WritingView",
+      "type" : "object",
+      "additionalProperties" : false,
+      "properties" : {
+        "@type" : {
+          "const" : "app.unichat.api.Writing$WritingView"
+        },
+        "queued" : {
+          "type" : "array",
+          "items" : {
+            "$ref" : "#/$defs/Writing.Queued"
+          }
+        },
+        "fixing" : {
+          "type" : "array",
+          "items" : {
+            "type" : "string"
+          }
+        }
+      },
+      "required" : [ "queued", "fixing" ]
     }
   },
   "examples" : {
@@ -8822,6 +10265,50 @@
       "chatKeys" : [ ],
       "favorite" : false
     },
+    "Forwards.ForwardSheet" : {
+      "@type" : "app.unichat.api.Forwards$ForwardSheet",
+      "title" : "text",
+      "search" : "text",
+      "sayLabel" : "text",
+      "says" : [ ],
+      "gifs" : null,
+      "send" : "text",
+      "cancel" : "text"
+    },
+    "Forwards.Going" : {
+      "@type" : "app.unichat.api.Forwards$Going",
+      "shown" : false,
+      "progress" : 0.0,
+      "count" : "text",
+      "what" : "text",
+      "detail" : "text",
+      "whereChat" : null,
+      "where" : "text",
+      "stoppable" : false,
+      "icon" : "text",
+      "a11y" : "text"
+    },
+    "Forwards.Option" : {
+      "@type" : "app.unichat.api.Forwards$Option",
+      "id" : "text",
+      "label" : "text",
+      "on" : false
+    },
+    "Forwards.Question" : {
+      "@type" : "app.unichat.api.Forwards$Question",
+      "title" : "text",
+      "text" : "text",
+      "go" : "text",
+      "cancel" : "text"
+    },
+    "Forwards.Target" : {
+      "@type" : "app.unichat.api.Forwards$Target",
+      "chatId" : "text",
+      "title" : "text",
+      "network" : "text",
+      "chosenA11y" : "text",
+      "notChosenA11y" : "text"
+    },
     "Gif" : {
       "@type" : "app.unichat.model.Gif",
       "provider" : "text",
@@ -8970,6 +10457,81 @@
       "linkPreviews" : [ ],
       "htmlText" : null
     },
+    "MessageBox.BoxView" : {
+      "@type" : "app.unichat.api.MessageBox$BoxView",
+      "chatId" : null,
+      "mode" : "NONE",
+      "bannerTitle" : "text",
+      "bannerText" : "text",
+      "placeholder" : "text",
+      "a11y" : "text",
+      "help" : "text",
+      "micWhenEmpty" : false,
+      "keys" : [ ],
+      "attach" : [ ],
+      "formats" : [ ],
+      "recording" : false,
+      "statuses" : [ ]
+    },
+    "MessageBox.Format" : {
+      "@type" : "app.unichat.api.MessageBox$Format",
+      "id" : "text",
+      "label" : "text",
+      "combo" : "text"
+    },
+    "MessageBox.FormatEdit" : {
+      "@type" : "app.unichat.api.MessageBox$FormatEdit",
+      "text" : "text",
+      "from" : 0,
+      "to" : 0
+    },
+    "MessageBox.Key" : {
+      "@type" : "app.unichat.api.MessageBox$Key",
+      "combo" : "text",
+      "action" : "text"
+    },
+    "MessageBox.Level" : {
+      "@type" : "app.unichat.api.MessageBox$Level",
+      "id" : "text",
+      "label" : "text",
+      "help" : "text"
+    },
+    "MessageBox.Mode" : "NONE",
+    "MessageBox.ProtectSheet" : {
+      "@type" : "app.unichat.api.MessageBox$ProtectSheet",
+      "refusal" : "text",
+      "title" : "text",
+      "intro" : "text",
+      "levels" : [ ],
+      "chosen" : "text",
+      "download" : "text",
+      "choose" : "text",
+      "cancel" : "text",
+      "filterLabel" : "text",
+      "extensions" : [ ]
+    },
+    "MessageBox.Status" : {
+      "@type" : "app.unichat.api.MessageBox$Status",
+      "id" : "text",
+      "text" : "text"
+    },
+    "MessageBox.Voice" : {
+      "@type" : "app.unichat.api.MessageBox$Voice",
+      "recording" : false,
+      "ms" : 0,
+      "level" : 0.0,
+      "anySound" : false
+    },
+    "MessageBox.Way" : {
+      "@type" : "app.unichat.api.MessageBox$Way",
+      "id" : "text",
+      "label" : "text",
+      "icon" : "text",
+      "title" : "text",
+      "filterLabel" : "text",
+      "extensions" : [ ],
+      "many" : false
+    },
     "MessageStatus" : "SENDING",
     "MessageType" : "TEXT",
     "Network" : "WHATSAPP",
@@ -9032,6 +10594,52 @@
       "waitFirst" : null
     },
     "OlderChats.Stage" : "RESTARTING",
+    "Picks.Found" : {
+      "@type" : "app.unichat.api.Picks$Found",
+      "notice" : "text",
+      "stickers" : [ ],
+      "sets" : [ ]
+    },
+    "Picks.Gifs" : {
+      "@type" : "app.unichat.api.Picks$Gifs",
+      "title" : "text",
+      "searching" : false,
+      "found" : [ ],
+      "notice" : "text"
+    },
+    "Picks.Group" : {
+      "@type" : "app.unichat.api.Picks$Group",
+      "title" : "text",
+      "emoji" : [ ]
+    },
+    "Picks.Sticker" : {
+      "@type" : "app.unichat.api.Picks$Sticker",
+      "item" : {
+        "@type" : "app.unichat.model.MediaLibrary$Item",
+        "kind" : "STICKER",
+        "url" : "text",
+        "mime" : null,
+        "width" : 0,
+        "height" : 0,
+        "info" : null
+      },
+      "what" : "text"
+    },
+    "Picks.StickerSet" : {
+      "@type" : "app.unichat.api.Picks$StickerSet",
+      "url" : "text",
+      "title" : "text",
+      "loaded" : false,
+      "loading" : false,
+      "failed" : false,
+      "stickers" : [ ]
+    },
+    "Picks.Suggested" : {
+      "@type" : "app.unichat.api.Picks$Suggested",
+      "emoji" : "text",
+      "a11y" : "text",
+      "stickers" : [ ]
+    },
     "Preferences.Mode" : "SYSTEM",
     "Preferences.ReadReceipts" : "ALWAYS",
     "Preferences.Theme" : "SYSTEM",
@@ -9349,6 +10957,19 @@
       "page" : "text"
     },
     "WindowState.Sheet.Kind" : "NONE",
-    "WindowState.View" : "INBOX"
+    "WindowState.View" : "INBOX",
+    "Writing.Queued" : {
+      "@type" : "app.unichat.api.Writing$Queued",
+      "n" : 0,
+      "text" : "text",
+      "wouldAnswer" : "text",
+      "sendNow" : "text",
+      "cancel" : "text"
+    },
+    "Writing.WritingView" : {
+      "@type" : "app.unichat.api.Writing$WritingView",
+      "queued" : [ ],
+      "fixing" : [ ]
+    }
   }
 }

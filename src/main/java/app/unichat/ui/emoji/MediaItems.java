@@ -22,26 +22,6 @@ public final class MediaItems {
         return m.outgoing() ? MediaLibrary.original(item) : item;
     }
 
-    /** The saved stickers and GIFs (and their previews) stay on disk whatever the cache's limit. */
-    public static void keepCached(app.unichat.service.MediaSource svc, MediaLibrary library) {
-        java.util.Set<String> urls = new java.util.HashSet<>();
-        for (MediaLibrary.Kind k : java.util.List.of(MediaLibrary.Kind.STICKER, MediaLibrary.Kind.GIF)) {
-            for (MediaLibrary.Item i : library.favorites(k)) add(urls, i);
-            for (MediaLibrary.Item i : library.recents(k)) add(urls, i);
-        }
-        svc.keepCached(urls);
-        java.util.Set<String> favorites = new java.util.HashSet<>();
-        for (MediaLibrary.Kind k : java.util.List.of(MediaLibrary.Kind.STICKER, MediaLibrary.Kind.GIF)) {
-            for (MediaLibrary.Item i : library.favorites(k)) add(favorites, i);
-        }
-        svc.keepSaved(favorites);
-    }
-
-    private static void add(java.util.Set<String> urls, MediaLibrary.Item i) {
-        urls.add(i.url());
-        String preview = app.unichat.model.Gif.preview(i);
-        if (preview != null) urls.add(preview);
-    }
 
     /** A stand-in message so a library item loads like any chat media (thumbnail, then the animation). */
     static Message message(MediaLibrary.Item i) {

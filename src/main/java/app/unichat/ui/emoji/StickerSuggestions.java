@@ -1,8 +1,6 @@
 package app.unichat.ui.emoji;
 
-import app.unichat.api.Core;
-import app.unichat.model.MediaLibrary;
-import app.unichat.support.I18n;
+import app.unichat.api.Picks;
 import app.unichat.ui.FxCoalescer;
 import app.unichat.ui.Nodes;
 import javafx.beans.value.ObservableValue;
@@ -12,10 +10,7 @@ import javafx.scene.layout.HBox;
 import org.jspecify.annotations.Nullable;
 
 import java.util.ArrayList;
-import java.util.HashSet;
 import java.util.List;
-import java.util.Set;
-import java.util.function.BooleanSupplier;
 import java.util.function.Supplier;
 
 /**
@@ -24,17 +19,10 @@ import java.util.function.Supplier;
  * and when turned off (Ajustes → Apariencia → Escritura).
  */
 public final class StickerSuggestions {
-    /** How many it offers: a row's worth. */
-    private static final int MOST = 12;
-    private static final Set<String> EMOJI = new HashSet<>();
-
-    static {
-        for (String e : StickerGrid.allEmoji()) EMOJI.add(StickerFinder.plain(e));
-    }
-
     private final StickerGrid grid;
+    private final Picks picks;
     private final ObservableValue<String> typed;
-    private final BooleanSupplier editing;
+    private final Supplier<@Nullable String> chat;
     private final Supplier<Runnable> clearer;
     private final HBox row = new HBox(6);
     private final ScrollPane node = new ScrollPane(row);
@@ -43,19 +31,22 @@ public final class StickerSuggestions {
     private List<String> shown = List.of();
 
     /**
-     * {@code clearer}: asked at a click, what empties the box once the sticker went (if it still holds the emoji); none
-     * while {@code editing}. The window calls {@link #refresh} when the chat, the box's mode or the settings change.
+     * {@code clearer}: asked at a click, what empties the box once the sticker went (if it still holds the emoji). The
+     * window calls {@link #refresh} when the chat, the box's mode or the settings change; what to offer is the core's
+     * ({@link Picks#suggestions}).
      */
-    public StickerSuggestions(StickerGrid grid, ObservableValue<String> typed, BooleanSupplier editing, Supplier<Runnable> clearer) {
+    public StickerSuggestions(StickerGrid grid, Picks picks, ObservableValue<String> typed, Supplier<@Nullable String> chat,
+                              Supplier<Runnable> clearer) {
         this.grid = grid;
+        this.picks = picks;
         this.typed = typed;
-        this.editing = editing;
+        this.chat = chat;
         this.clearer = clearer;
         node.setFitToHeight(true);
         node.setVbarPolicy(ScrollPane.ScrollBarPolicy.NEVER);
         node.getStyleClass().addAll("sticker-suggestions", "side-panel-scroll");
         typed.addListener((o, a, t) -> redraw.request());
-        grid.onRefresh(redraw::request); // a set brought later adds its stickers
+        PickNews.listen(picks, redraw::request); // a set brought later adds its stickers, whether the tab shows or not
         Nodes.show(node, false);
     }
 
@@ -68,27 +59,18 @@ public final class StickerSuggestions {
         redraw.request();
     }
 
-    /** The one emoji {@code text} is, or null when it's anything else (more emoji, a word, nothing). */
-    static @Nullable String oneEmoji(@Nullable String text) {
-        String t = StickerFinder.plain(text == null ? "" : text);
-        return EMOJI.contains(t) ? t : null;
-    }
-
     private void redraw() {
-        String emoji = Core.preferences().suggestStickers() && !editing.getAsBoolean() ? oneEmoji(typed.getValue()) : null;
-        List<MediaLibrary.Item> found = emoji == null ? List.of() : grid.withEmoji(emoji);
-        found = found.subList(0, Math.min(MOST, found.size()));
+        String open = chat.get();
+        Picks.Suggested s = open == null ? Picks.Suggested.NONE : picks.suggestions(open, typed.getValue() == null ? "" : typed.getValue());
         boolean accepted = grid.accepts();
         List<String> now = new ArrayList<>();
-        if (!found.isEmpty()) now.add(String.valueOf(accepted));
-        for (MediaLibrary.Item i : found) now.add(i.url());
+        if (!s.stickers().isEmpty()) now.add(String.valueOf(accepted));
+        for (Picks.Sticker st : s.stickers()) now.add(st.item().url());
         if (now.equals(shown)) return;
         shown = now;
         row.getChildren().clear();
-        for (MediaLibrary.Item i : found) {
-            row.getChildren().add(grid.tile(i, StickerFinder.says("library.stickerSuggested", i), accepted, clearer));
-        }
-        node.setAccessibleText(found.isEmpty() ? null : I18n.t("sticker.suggestions", emoji));
-        Nodes.show(node, !found.isEmpty());
+        for (Picks.Sticker st : s.stickers()) row.getChildren().add(grid.tile(st.item(), st.what(), accepted, clearer));
+        node.setAccessibleText(s.stickers().isEmpty() ? null : s.a11y());
+        Nodes.show(node, !s.stickers().isEmpty());
     }
 }

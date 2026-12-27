@@ -1,18 +1,15 @@
 package app.unichat.ui.timeline;
 
-import app.unichat.api.Core;
 import app.unichat.ui.FxCoalescer;
 import app.unichat.ui.Icons;
 import app.unichat.ui.KeptPlace;
 import app.unichat.ui.Nodes;
 import app.unichat.ui.chats.SidePanel;
 import app.unichat.ui.emoji.EmojiPicker;
-import app.unichat.model.Chat;
 import app.unichat.support.I18n;
 import app.unichat.model.Message;
 import app.unichat.service.ChatService;
 import app.unichat.support.Errors;
-import javafx.animation.PauseTransition;
 import javafx.application.Platform;
 import javafx.geometry.Pos;
 import javafx.scene.control.Button;
@@ -29,9 +26,6 @@ import javafx.scene.layout.Region;
 import javafx.scene.Node;
 import javafx.scene.text.Text;
 import javafx.stage.FileChooser;
-import app.unichat.service.SendAs;
-import app.unichat.service.UploadQueue;
-import javafx.util.Duration;
 import org.jspecify.annotations.Nullable;
 
 import java.io.File;
@@ -66,30 +60,14 @@ public final class Composer extends VBox {
     private final KeptPlace drafts;
     /** A chat's draft being put in the box: nothing new to tell the core. */
     private boolean loadingDraft;
-    private final PauseTransition typingStop = new PauseTransition(Duration.seconds(4));
+    /** The box as the core runs it: its mode, banner, keys and typing are its. */
+    private final app.unichat.api.MessageBox box;
+    /** What the core said the box is, last asked. */
+    private app.unichat.api.MessageBox.BoxView shown;
     private final Consumer<String> onError;
-    /** Where a file or a voice note goes in its chat's turn; by default at once. */
-    private InTurn inTurn = (chat, go) -> go.run();
-
-    /** Sending something in its chat's turn, behind what's waiting there (texts being corrected before they go). */
-    @FunctionalInterface
-    interface InTurn {
-        void send(String chatId, Runnable send);
-    }
-
-    /** What happens to a text before it goes; by default nothing, and it goes. */
-    private Sending sending = (chat, text, replyId) -> false;
-
-    /** A text about to be sent from the box (not an edit): what happens to it first. */
-    @FunctionalInterface
-    interface Sending {
-        /** True when it took {@code text} (to send it later, corrected); false: it goes now. */
-        boolean before(String chatId, String text, @Nullable String replyToId);
-    }
     private @Nullable String chatId;
+    /** The message answered (the core's mode, kept here for the AI's draft, which answers it). */
     private @Nullable Message replyTo;
-    private @Nullable Message editing;
-    private boolean typingSent;
     private final HBox row;
     /** The rounded box: one line (row), or the text above the buttons when they would leave it too little room. */
     private final VBox frame;
@@ -98,6 +76,8 @@ public final class Composer extends VBox {
     /** Held here: the global properties only keep a weak reference, so a closed chat's composer can go. */
     @SuppressWarnings("UnusedVariable") // held, never read: that's what keeps the weak listeners' target alive
     private final javafx.beans.InvalidationListener frameFit; // NOPMD: UnusedPrivateField, as above
+    @SuppressWarnings("UnusedVariable") // held, never read, as above
+    private final javafx.beans.InvalidationListener aiFit; // NOPMD: UnusedPrivateField, as above
     /** Below this many characters' width the text goes on its own line (160 % text, a narrow window, the info panel). */
     private static final double MIN_INPUT_EM = 14;
     private final Button send;
@@ -106,9 +86,13 @@ public final class Composer extends VBox {
     /** The rounded box, or the voice bar while recording: what's in its place. */
     private Node boxShown;
 
-    /** A box whose drafts are kept nowhere but in memory (a test's, alone). */
+    /**
+     * A box whose drafts are kept nowhere but in memory (a test's, alone): a window of its own, so what the core says to
+     * that window (a toast) is {@code onError}'s.
+     */
     public Composer(ChatService svc, Consumer<String> onError) {
         this(svc, onError, KeptPlace.alone());
+        drafts.roles(svc).bars().onToast(t -> Platform.runLater(() -> onError.accept(t.text())));
     }
 
     /** {@code drafts}: the window's place in the core, where each chat's draft is kept as it's typed. */
@@ -116,6 +100,8 @@ public final class Composer extends VBox {
         this.svc = svc;
         this.drafts = drafts;
         this.onError = onError;
+        this.box = drafts.roles(svc).messageBox();
+        this.shown = box.view(null);
         getStyleClass().add("composer");
 
         bannerTitle.getStyleClass().add("banner-title");
@@ -130,16 +116,19 @@ public final class Composer extends VBox {
 
         // With the AI on, the empty box says what the marks do ([+], [-], [a fact]). A binding: it holds SHOWN, which lives
         // as long as the app, only weakly, so a closed window's box isn't kept.
-        input.promptTextProperty().bind(javafx.beans.binding.Bindings.when(AiReplyButton.SHOWN)
-                .then(I18n.t("composer.placeholderAi")).otherwise(I18n.t("composer.placeholder")));
-        input.setAccessibleText(I18n.t("composer.placeholder"));
-        input.setAccessibleHelp(I18n.t("composer.help"));
+        input.setPromptText(shown.placeholder());
+        input.setAccessibleText(shown.a11y());
+        input.setAccessibleHelp(shown.help());
         input.setWrapText(true);
         input.setPrefRowCount(1);
         input.getStyleClass().add("composer-input");
         input.addEventFilter(KeyEvent.KEY_PRESSED, this::onKey);
         lineSelection = new LineSelection(input);
-        input.setContextMenu(FormatMenu.of(input, this::features));
+        input.setContextMenu(FormatMenu.of(input, new FormatMenu.Formats() {
+            @Override public app.unichat.api.MessageBox.BoxView view() { return shown; }
+
+            @Override public void apply(TextArea area, String formatId) { format(formatId); }
+        }));
         input.textProperty().addListener((o, a, t) -> onTyped(t));
         input.textProperty().addListener((o, a, t) -> keepTyped(t));
 
@@ -151,25 +140,19 @@ public final class Composer extends VBox {
         Button emoji = Icons.iconButton(Icons.EMOJI, I18n.t("composer.mediaPanel"), null);
         emoji.setOnAction(e -> {
             if (onPanel != null) onPanel.accept(SidePanel.lastMediaTab());
-            else EmojiPicker.show(emoji, this::insert);
+            else EmojiPicker.show(emoji, picks(), this::insert);
         });
         Button button = Icons.iconButton(Icons.SEND, I18n.t("composer.send"), this::send);
         button.getStyleClass().add("send-button");
         button.disableProperty().bind(input.textProperty().map(String::isBlank));
 
         this.send = button;
-        voice = new VoiceRecording(svc, onError, new VoiceRecording.Box() {
+        voice = new VoiceRecording(box, new VoiceRecording.Box() {
             @Override public @Nullable String chatId() { return chatId; }
-
-            @Override public @Nullable String replyId() { return replyTo == null ? null : replyTo.id(); }
-
-            @Override public void cancelMode() { Composer.this.cancelMode(); }
 
             @Override public void focus() { Composer.this.focus(); }
 
             @Override public void showInstead(@Nullable Node bar) { Composer.this.showInstead(bar); }
-
-            @Override public void inTurn(String chat, Runnable go) { inTurn.send(chat, go); }
         });
         ai = new ComposerAi(svc, input, drafts, onError, new ComposerAi.Box() {
             @Override public @Nullable String chatId() { return chatId; }
@@ -192,7 +175,11 @@ public final class Composer extends VBox {
         frame.widthProperty().addListener(fit);
         Icons.SCALE.addListener(new javafx.beans.WeakInvalidationListener(fit));
         AiReplyButton.SHOWN.addListener(new javafx.beans.WeakInvalidationListener(fit));
+        // The placeholder is the core's, which says what the AI's marks do while it's on: asked again as it turns.
+        javafx.beans.InvalidationListener aiTurned = o -> refreshView();
+        AiReplyButton.SHOWN.addListener(new javafx.beans.WeakInvalidationListener(aiTurned));
         frameFit = fit;
+        aiFit = aiTurned;
         statuses.getChildren().addAll(ai.statuses());
         statuses.getChildren().add(voice.status());
         boxShown = frame;
@@ -201,8 +188,20 @@ public final class Composer extends VBox {
         refreshVoice();
 
         acceptDrops(this);
-        typingStop.setOnFinished(e -> stopTyping());
+        box.onChanged(() -> Platform.runLater(this::refreshView)); // the core changed the mode (another chat opened)
     }
+
+    /** Draws the box as the core says it is now for the open chat. */
+    private void refreshView() {
+        shown = box.view(chatId);
+        if (shown.mode() == app.unichat.api.MessageBox.Mode.NONE) replyTo = null;
+        input.setPromptText(shown.placeholder());
+        updateBanner();
+        refreshVoice();
+        voice.draw(shown);
+    }
+
+    private boolean editing() { return shown.mode() == app.unichat.api.MessageBox.Mode.EDIT; }
 
     /** Files dropped on {@code target} (this box, the timeline above it) are sent to the open chat. */
     void acceptDrops(Node target) {
@@ -226,12 +225,13 @@ public final class Composer extends VBox {
 
     public void setChat(@Nullable String newChatId) {
         keepDraft();
-        stopTyping(); // told to the chat typed in, before it changes
-        voice.discardIfRecording(I18n.t("composer.recordingDiscarded"));
+        String was = chatId;
+        // The core also hears the place move; told here too, so a recording of the chat left goes before the next shows.
+        // In the window's order: after what was typed there, which it ends.
+        if (!java.util.Objects.equals(was, newChatId)) drafts.call(() -> box.opened(newChatId));
         chatId = newChatId;
         replyTo = null;
-        editing = null;
-        updateBanner();
+        refreshView();
         loadingDraft = true; // NOPMD: UnusedAssignment, read by the text's listener the change below fires
         try {
             input.setText(chatId == null ? "" : drafts.draft(chatId));
@@ -242,6 +242,9 @@ public final class Composer extends VBox {
         hearAhead();
     }
 
+    /** This window's emoji, stickers and GIFs (the core's). */
+    public app.unichat.api.Picks picks() { return drafts.roles(svc).picks(); }
+
     /** Whether a voice note is being recorded: the window isn't let go under it. */
     public boolean recording() { return voice.recording(); }
 
@@ -250,13 +253,13 @@ public final class Composer extends VBox {
         String open = chatId;
         if (open == null) return;
         stopTyping();
-        drafts.setDraft(open, editing == null ? input.getText() : "");
+        drafts.setDraft(open, editing() ? "" : input.getText());
     }
 
     /** What's typed is the open chat's draft at once: the window may end any moment (its process closed). */
     private void keepTyped(String text) {
         String open = chatId;
-        if (open != null && editing == null && !loadingDraft) drafts.setDraft(open, text);
+        if (open != null && !editing() && !loadingDraft) drafts.setDraft(open, text);
     }
 
     public void focus() { input.requestFocus(); }
@@ -302,10 +305,9 @@ public final class Composer extends VBox {
         return true;
     }
 
-    /** The microphone takes the send button's place while there's nothing written and this chat takes voice notes. */
+    /** The microphone takes the send button's place while there's nothing written, as the core offers it. */
     void refreshVoice() {
-        Chat c = chatId == null ? null : svc.chat(chatId);
-        boolean offer = c != null && c.features().voiceSend() != null && input.getText().isBlank() && editing == null;
+        boolean offer = shown.micWhenEmpty() && input.getText().isBlank();
         Nodes.show(voice.button(), offer);
         Nodes.show(send, !offer);
     }
@@ -329,26 +331,38 @@ public final class Composer extends VBox {
     void replyWithAi(Message m) { ai.replyWithAi(m); }
 
     public void reply(Message m) {
-        editing = null;
+        String open = chatId;
+        if (open == null) return;
+        box.reply(open, m.id());
         replyTo = m;
-        updateBanner();
+        refreshView();
         focus();
     }
 
     /** What a sticker or GIF sent now answers, and the composer leaves reply mode as a sent text would; null if none. */
     @Nullable String takeReply() {
-        if (replyTo == null) return null;
-        String id = replyTo.id();
-        cancelMode();
+        String open = chatId;
+        if (open == null) return null;
+        String id = box.takeReply(open);
+        replyTo = null;
+        refreshView();
         return id;
     }
 
     public void edit(Message m) {
+        String open = chatId;
+        if (open == null) return;
+        String body = box.edit(open, m.id());
+        refreshView();
+        if (!editing()) return; // the core refused it: not one of mine on the server
         replyTo = null;
-        editing = m;
-        input.setText(m.body());
+        putEdited(body);
+    }
+
+    /** The text of the message being edited, in the box, the caret at its end. */
+    private void putEdited(String body) {
+        input.setText(body);
         input.positionCaret(input.getLength());
-        updateBanner();
         focus();
     }
 
@@ -376,87 +390,93 @@ public final class Composer extends VBox {
         input.paste();
     }
 
-    /** A picture or files in the clipboard are sent, as dropping them would; text is left to the box. */
+    /** A picture or files in the clipboard are sent, as the core says; text is left to the box. */
     private boolean pasteMedia() {
-        if (chatId == null) return false;
+        String open = chatId;
+        if (open == null) return false;
         try {
-            Pasting.Send s = Pasting.toSend(Pasting.Copied.from(javafx.scene.input.Clipboard.getSystemClipboard()), Pasting.folder());
-            if (s == null) return false;
-            send(s.files(), s.as(), false);
+            return Pasting.send(box, open, Pasting.Copied.from(javafx.scene.input.Clipboard.getSystemClipboard()));
         } catch (java.io.IOException e) {
-            fail(e);
+            onError.accept(I18n.t("composer.sendFailed", Errors.message(e)));
+            return true;
         }
-        return true;
     }
 
-    /** Dropped files: one goes as it is, several as a batch (one at a time, with the upload bar). */
+    /** Dropped files go to the open chat, as the core sends them: one as it is, several one by one. */
     public void sendFiles(List<File> files) {
-        sendFiles(files, SendAs.AS_IS);
+        attach("file", files);
     }
 
-    /** {@code as}: as they are, as photos or as documents. */
-    public void sendFiles(List<File> files, SendAs as) {
-        send(files, as, false);
+    /** {@code as}: as they are, as photos, as documents or as moving pictures (the snapshots' uploads). */
+    public void sendFiles(List<File> files, app.unichat.service.SendAs as) {
+        attach(switch (as) {
+            case PHOTO -> "photo";
+            case DOCUMENT -> "document";
+            case MOVING -> "moving";
+            default -> "file";
+        }, files);
     }
 
-    /** {@code batch}: through the upload queue even if it's a single file. Only the first file answers the reply. */
-    private void send(List<File> files, SendAs as, boolean batch) {
-        if (chatId == null || files == null || files.isEmpty()) return;
-        String reply = replyTo == null ? null : replyTo.id();
-        String chat = chatId;
-        // In its turn: behind texts still being corrected before they go, so a caption sent first arrives first.
-        inTurn.send(chat, () -> {
-            if (files.size() == 1 && !batch) {
-                svc.sendFile(chat, files.get(0).toPath(), reply, as, p -> { }).exceptionally(this::fail);
-            } else {
-                List<UploadQueue.Upload> uploads = new java.util.ArrayList<>();
-                for (File f : files) uploads.add(new UploadQueue.Upload(chat, f.toPath(), uploads.isEmpty() ? reply : null, as));
-                app.unichat.service.FileSendings.of(svc).addAll(uploads); // the core's queue, which the task bars show
-            }
-        });
-        cancelMode();
+    /** {@code files} to the open chat the way {@code wayId} says (the core's), answering what's replied to. */
+    private void attach(String wayId, @Nullable List<File> files) {
+        String open = chatId;
+        if (open == null || files == null || files.isEmpty()) return;
+        var _ = box.attach(open, wayId, Pasting.paths(files));
+        replyTo = null;
+        refreshView();
     }
 
-    /**
-     * As in WhatsApp and Telegram: a file as it is, photos and videos (pictures made into photos the network shows as
-     * such, several at once), a document (the original, never a photo), a moving picture (a video or GIF as an animated
-     * WebP that plays by itself), or many files or many photos one by one.
-     */
+    /** The clip's menu: the core's ways to attach, in its order. */
     private javafx.scene.control.ContextMenu attachMenu() {
-        javafx.scene.control.ContextMenu menu = new javafx.scene.control.ContextMenu(
-                attachItem("composer.attach.file", Icons.ATTACH, () -> choose(false, SendAs.AS_IS, false)),
-                attachItem("composer.attach.photo", Icons.IMAGE, () -> choose(true, SendAs.PHOTO, false)),
-                attachItem("composer.attach.document", Icons.FILE, () -> choose(false, SendAs.DOCUMENT, false)),
-                attachItem("composer.attach.moving", Icons.REPLAY, () -> choose(false, SendAs.MOVING, false)),
-                attachItem("composer.attach.batch", Icons.UPLOAD, () -> choose(false, SendAs.AS_IS, true)),
-                attachItem("composer.attach.photoBatch", Icons.CAMERA, () -> choose(true, SendAs.PHOTO, true)),
-                attachItem("composer.attach.protected", Icons.SHIELD, () -> { if (onProtect != null) onProtect.run(); }));
+        javafx.scene.control.ContextMenu menu = new javafx.scene.control.ContextMenu();
+        for (app.unichat.api.MessageBox.Way w : shown.attach()) {
+            javafx.scene.control.MenuItem item = new javafx.scene.control.MenuItem(w.label(), Icons.icon(icon(w.icon()), 16));
+            item.setOnAction(e -> {
+                if ("protected".equals(w.id())) {
+                    if (onProtect != null) onProtect.run();
+                } else {
+                    choose(w);
+                }
+            });
+            menu.getItems().add(item);
+        }
         menu.getStyleClass().add("attach-menu");
         return menu;
     }
 
-    private static javafx.scene.control.MenuItem attachItem(String key, String icon, Runnable action) {
-        javafx.scene.control.MenuItem item = new javafx.scene.control.MenuItem(I18n.t(key), Icons.icon(icon, 16));
-        item.setOnAction(e -> action.run());
-        return item;
+    /** The icon the core names for a way. */
+    private static String icon(String name) {
+        return switch (name) {
+            case "image" -> Icons.IMAGE;
+            case "file" -> Icons.FILE;
+            case "replay" -> Icons.REPLAY;
+            case "upload" -> Icons.UPLOAD;
+            case "camera" -> Icons.CAMERA;
+            case "shield" -> Icons.SHIELD;
+            default -> Icons.ATTACH;
+        };
     }
 
-    /** {@code photos}: only pictures and videos, several allowed; {@code batch}: as many as wanted, one at a time. */
-    private void choose(boolean photos, SendAs as, boolean batch) {
-        FileChooser fc = new FileChooser();
-        fc.setTitle(I18n.t(batch && photos ? "composer.attach.photoBatch" : batch ? "composer.attach.batch"
-                : photos ? "composer.attach.photo" : as == SendAs.MOVING ? "composer.attach.moving" : "composer.attach"));
-        if (photos) fc.getExtensionFilters().add(new FileChooser.ExtensionFilter(I18n.t("composer.attach.photos"),
-                "*.jpg", "*.jpeg", "*.png", "*.gif", "*.webp", "*.heic", "*.bmp", "*.mp4", "*.mov", "*.m4v", "*.webm", "*.mkv"));
-        if (as == SendAs.MOVING) fc.getExtensionFilters().add(new FileChooser.ExtensionFilter(I18n.t("composer.attach.movingFiles"),
-                "*.mp4", "*.mov", "*.m4v", "*.webm", "*.mkv", "*.gif", "*.webp", "*.tgs", "*.json"));
-        javafx.stage.Window w = getScene().getWindow();
-        if (batch || photos) {
-            send(fc.showOpenMultipleDialog(w), as, batch);
+    /** The system's file chooser for {@code w}, with the core's title and filter; what's chosen goes that way. */
+    private void choose(app.unichat.api.MessageBox.Way w) {
+        FileChooser fc = chooser(w.title(), w.filterLabel(), w.extensions());
+        javafx.stage.Window owner = getScene().getWindow();
+        if (w.many()) {
+            attach(w.id(), fc.showOpenMultipleDialog(owner));
         } else {
-            File f = fc.showOpenDialog(w);
-            if (f != null) send(List.of(f), as, false);
+            File f = fc.showOpenDialog(owner);
+            if (f != null) attach(w.id(), List.of(f));
         }
+    }
+
+    /** A file chooser titled {@code title}, showing only {@code extensions} (none: any file) under {@code filterLabel}. */
+    static FileChooser chooser(String title, String filterLabel, List<String> extensions) {
+        FileChooser fc = new FileChooser();
+        fc.setTitle(title);
+        if (!extensions.isEmpty()) {
+            fc.getExtensionFilters().add(new FileChooser.ExtensionFilter(filterLabel, extensions.stream().map(x -> "*." + x).toList()));
+        }
+        return fc;
     }
 
     /** ⌘I writes and ⌘O corrects, from anywhere in the window. True if it's one of them, with the AI buttons on. */
@@ -464,14 +484,22 @@ public final class Composer extends VBox {
 
     public void aiKeyReleased(KeyCode key) { ai.keyReleased(key); }
 
-    /** What the open chat's network supports; null with no chat. */
-    private app.unichat.model.@Nullable RoomFeatures features() {
-        Chat c = chatId == null ? null : svc.chat(chatId);
-        return c == null ? null : c.features();
+    /** {@code formatId} on what's selected, as the core edits it (the same text when the chat doesn't show it). */
+    private void format(String formatId) {
+        String open = chatId;
+        if (open == null) return;
+        app.unichat.api.MessageBox.FormatEdit edit = box.format(open, formatId, input.getText(), input.getSelection().getStart(),
+                input.getSelection().getEnd());
+        if (!edit.text().equals(input.getText())) FormatMenu.put(input, edit);
     }
 
     private void onKey(KeyEvent e) {
-        if (FormatMenu.onKey(e, input, features())) return;
+        String action = ComposerKeys.action(shown, e);
+        if (action != null && action.startsWith("format:")) {
+            e.consume(); // the key is the box's whether or not the chat shows the format: nothing else takes it
+            format(action.substring("format:".length()));
+            return;
+        }
         if (e.getCode() == KeyCode.ENTER) {
             onEnter(e);
         } else if ((e.getCode() == KeyCode.UP || e.getCode() == KeyCode.DOWN) && e.isShiftDown()
@@ -484,63 +512,50 @@ public final class Composer extends VBox {
             // extended from the selection's nearer end: a second ⇧⌘↑ lost it, and after ⇧⌘↑ a ⇧⌘↓ grew it the wrong way.
             e.consume();
             input.selectRange(input.getAnchor(), e.getCode() == KeyCode.UP ? 0 : input.getLength());
-        } else if (e.getCode() == KeyCode.ESCAPE && (replyTo != null || editing != null)) {
+        } else if (e.getCode() == KeyCode.ESCAPE && shown.mode() != app.unichat.api.MessageBox.Mode.NONE) {
             e.consume();
             cancelMode();
-        } else if (e.getCode() == KeyCode.UP && input.getText().isEmpty() && chatId != null) {
+        } else if (input.getText().isEmpty() && chatId != null && ComposerKeys.EDIT_LAST.equals(ComposerKeys.action(shown, e))) {
             editLastSent(e, chatId);
         }
     }
 
-    /** Enter sends or breaks the line, as the setting says; with a modifier, the other one. */
+    /** Enter sends or breaks the line, as the core's keys say. */
     private void onEnter(KeyEvent e) {
-        boolean sendOnEnter = Core.preferences().sendOnEnter();
-        boolean modifier = e.isShortcutDown();
-        if ((sendOnEnter && !e.isShiftDown() && !e.isAltDown()) || (!sendOnEnter && modifier)) {
+        String action = ComposerKeys.action(shown, e);
+        if (ComposerKeys.SEND.equals(action)) {
             e.consume();
             send();
-        } else if (e.isShiftDown() || e.isAltDown() || modifier) {
+        } else if (ComposerKeys.NEWLINE.equals(action)) {
             e.consume();
             input.insertText(input.getCaretPosition(), "\n");
         }
     }
 
-    /** ↑ in an empty box: the last text I sent, to edit; not one still sending or waiting to go again (only deleted). */
+    /** ↑ in an empty box: the last text I sent, to edit, as the core finds it (none still going: only deleted). */
     private void editLastSent(KeyEvent e, String open) {
-        List<Message> msgs = svc.messages(open);
-        for (int i = msgs.size() - 1; i >= 0; i--) {
-            Message m = msgs.get(i);
-            if (m.outgoing() && !m.deleted() && !m.isMedia()) {
-                if (!MessageActions.onServer(m)) return;
-                e.consume();
-                edit(m);
-                return;
-            }
-        }
+        String body = box.editLast(open);
+        if (body == null) return;
+        e.consume();
+        replyTo = null;
+        refreshView();
+        putEdited(body);
     }
 
     private void send() {
         String text = input.getText().strip();
         String open = chatId;
         if (text.isEmpty() || open == null) return;
-        if (editing != null) {
-            // Always: the same text confirmed makes the bridge rewrite it on the network as written.
-            svc.editMessage(open, editing.id(), text).exceptionally(this::fail);
-        } else {
-            // Told before it goes: the server may confirm it before the next line runs.
-            String replyId = replyTo == null ? null : replyTo.id();
-            if (!sending.before(open, text, replyId)) svc.sendText(open, text, replyId).exceptionally(this::fail);
-            ai.sent(open, text);
-        }
+        boolean edit = editing();
+        // After what was typed: the core edits it, or sends it (corrected first or after, as the person chose).
+        drafts.call(() -> { var _ = box.send(open, text); });
+        if (!edit) ai.sent(open, text);
         input.clear();
         drafts.setDraft(open, "");
-        cancelMode();
-        stopTyping();
-    }
-
-    /** What happens to each text sent from the box (not an edit) just before it goes: correcting it, when that's on. */
-    void setSending(Sending sending) {
-        this.sending = sending;
+        replyTo = null;
+        shown = ComposerKeys.sent(shown); // what the core makes of it, drawn at once
+        updateBanner();
+        refreshVoice();
     }
 
     /** What the box holds, as it's typed: stickers are suggested from it. */
@@ -550,7 +565,7 @@ public final class Composer extends VBox {
 
     /** Whether a sent message is being edited: no sticker can take its place. */
     public boolean isEditing() {
-        return editing != null;
+        return editing();
     }
 
     /**
@@ -561,7 +576,7 @@ public final class Composer extends VBox {
         String chat = chatId;
         String text = input.getText();
         return () -> {
-            if (editing == null && java.util.Objects.equals(chat, chatId) && text.equals(input.getText())) {
+            if (!editing() && java.util.Objects.equals(chat, chatId) && text.equals(input.getText())) {
                 input.clear();
                 if (chat != null) drafts.setDraft(chat, "");
             }
@@ -578,68 +593,44 @@ public final class Composer extends VBox {
         statuses.getChildren().add(n);
     }
 
-    /** Files and voice notes go in their chat's turn through {@code inTurn}. */
-    void setInTurn(InTurn inTurn) {
-        this.inTurn = inTurn;
-    }
-
     /** Shows {@code n} above the box, with what the AI and the voice are doing. */
     void showAbove(Node n) {
         statuses.getChildren().add(0, n);
     }
 
-    private Void fail(Throwable t) {
-        Platform.runLater(() -> onError.accept(I18n.t("composer.sendFailed", Errors.message(t))));
-        return null;
-    }
-
     private void cancelMode() {
-        if (editing != null) input.clear();
+        String open = chatId;
         replyTo = null;
-        editing = null;
-        updateBanner();
+        if (open == null) return;
+        if (box.cancelMode(open)) input.clear();
+        refreshView();
     }
 
     private Runnable onModeChange = () -> { };
 
     private void updateBanner() {
         onModeChange.run();
-        boolean show = replyTo != null || editing != null;
-        Nodes.show(banner, show);
-        if (replyTo != null) {
-            bannerTitle.setText(replyTo.outgoing() ? I18n.t("composer.replyingSelf") : I18n.t("composer.replying", replyTo.senderName()));
-            bannerText.setText(replyTo.preview());
-        } else if (editing != null) {
-            bannerTitle.setText(I18n.t("composer.editing"));
-            bannerText.setText(editing.preview());
-        }
+        Nodes.show(banner, shown.mode() != app.unichat.api.MessageBox.Mode.NONE);
+        bannerTitle.setText(shown.bannerTitle());
+        bannerText.setText(shown.bannerText());
     }
 
+    /** What the person types is told to the core, after what was told before: it says typing, and when it stops. */
     private void onTyped(String text) {
-        if (loadingDraft || chatId == null || editing != null || !Core.preferences().sendTypingNotifications()) return; // a draft put back isn't typing
-        if (text.isEmpty()) {
-            stopTyping();
-            return;
-        }
-        if (!typingSent) {
-            svc.sendTyping(chatId, true);
-            typingSent = true;
-        }
-        typingStop.playFromStart();
+        String open = chatId;
+        if (loadingDraft || open == null) return; // a draft put back isn't typing
+        drafts.call(() -> box.typed(open, text));
     }
 
-    /** The box goes with its window: the person stopped typing, and its timer never fires on a core gone by then. */
+    /** The box goes with its window: the person stopped typing; the core hears nothing more from it. */
     public void dispose() {
         stopTyping();
+        box.onChanged(null);
     }
 
-    /** Whether the timer that ends the person's typing is waiting. */
-    boolean typingWaits() { return typingStop.getStatus() == javafx.animation.Animation.Status.RUNNING; }
-
     private void stopTyping() {
-        typingStop.stop();
-        if (typingSent && chatId != null) svc.sendTyping(chatId, false);
-        typingSent = false;
+        String open = chatId;
+        if (open != null) drafts.call(() -> box.stopTyping(open));
     }
 
     /** The text the box draws, found after its first layout. */

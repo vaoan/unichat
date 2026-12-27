@@ -4,7 +4,6 @@ import app.unichat.api.Core;
 import app.unichat.api.GifProviderInfo;
 import app.unichat.api.GifSearching;
 import app.unichat.model.Gif;
-import app.unichat.model.MediaLibrary;
 import app.unichat.service.MockChatService;
 import app.unichat.support.I18n;
 import app.unichat.ui.FxWait;
@@ -54,9 +53,10 @@ class GifGridUiTest {
     }
 
     private GifGrid open() throws InterruptedException {
-        MediaLibrary library = new MediaLibrary(dir.resolve("library.json"));
+        MockChatService svc = new MockChatService();
+        app.unichat.api.Picks picks = TestPicks.of(svc, dir.resolve("library.json"));
         return FxWait.fx(() -> {
-            GifGrid g = new GifGrid(new MockChatService(), library, () -> null, () -> null, t -> { });
+            GifGrid g = new GifGrid(svc, picks, () -> null, t -> { });
             Stage s = new Stage();
             s.setOpacity(0);
             s.setScene(new Scene(g, 500, 600));

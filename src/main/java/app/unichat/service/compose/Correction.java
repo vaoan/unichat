@@ -1,4 +1,6 @@
-package app.unichat.ui.timeline;
+package app.unichat.service.compose;
+
+import app.unichat.api.AiProgram;
 
 import app.unichat.api.Assistant;
 
@@ -20,8 +22,13 @@ final class Correction {
 
     private Correction() {}
 
+    /** The person's program as correcting runs it: no folder to read, no web. */
+    static AiProgram program() {
+        return Core.assistant().run(false, false);
+    }
+
     /** Asks {@code writer} to correct {@code original}; on the caller's thread, for as long as the AI takes. */
-    static Result of(AiReplyButton.Writer writer, String original) {
+    static Result of(AiProgram writer, String original) {
         try {
             String answer = writer.write(Core.assistant().fixPrompt(original, Core.style().text()));
             if (answer == null) return new Result(null, I18n.t("messageFix.noAnswer")); // stopped: it gives nothing

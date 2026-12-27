@@ -236,7 +236,7 @@ class CaptureUiTest {
         FxWait.onFx(() -> {
             ListView<?> chats = (ListView<?>) sheet().lookup(".forward-chats");
             for (int i = 0; i < chats.getItems().size(); i++) {
-                if (((app.unichat.model.Chat) chats.getItems().get(i)).id().equals("!mom:demo")) chats.getSelectionModel().select(i);
+                if (((app.unichat.api.Forwards.Target) chats.getItems().get(i)).chatId().equals("!mom:demo")) chats.getSelectionModel().select(i);
             }
             chats.fireEvent(new KeyEvent(KeyEvent.KEY_PRESSED, " ", " ", KeyCode.SPACE, false, false, false, false));
             ((Button) sheet().lookupAll(".button").stream().filter(b -> "Enviar".equals(((Button) b).getText())).findFirst().orElseThrow()).fire();

@@ -62,7 +62,8 @@ class ReplyStickerUiTest {
         });
         Message original = svc.messages(CHAT).get(0);
         StickerGrid grid = fx(() -> {
-            StickerGrid g = new StickerGrid(svc, library, () -> chat, composer::takeReply, m -> { });
+            app.unichat.service.WindowViews.ofItsOwn(svc).picking().useLibrary(library);
+            StickerGrid g = new StickerGrid(svc, composer.picks(), () -> chat, m -> { }); // the box's window: its reply
             g.refresh();
             Stage stage = new Stage();
             stage.setOpacity(0);
@@ -75,6 +76,7 @@ class ReplyStickerUiTest {
             composer.reply(original);
             press(grid.lookup(".sticker-tile"));
         });
+        FxWait.until("the sticker went", () -> svc.messages(CHAT).getLast().type() == MessageType.STICKER);
         List<Message> messages = fx(() -> svc.messages(CHAT));
         Message first = messages.get(messages.size() - 1);
         assertEquals(MessageType.STICKER, first.type());

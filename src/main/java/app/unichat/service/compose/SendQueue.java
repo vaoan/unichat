@@ -1,4 +1,6 @@
-package app.unichat.ui.timeline;
+package app.unichat.service.compose;
+
+import app.unichat.api.AiProgram;
 
 import app.unichat.api.AiPreferences;
 
@@ -49,11 +51,11 @@ public final class SendQueue implements app.unichat.service.SignOutWaits.Work {
     /** A text, being corrected until {@code ready}; {@code lastSaid}: what others said last when it was written, if any. */
     private static final class Text implements Entry {
         final Pending p;
-        final AiReplyButton.Writer writer;
+        final AiProgram writer;
         final @Nullable Message lastSaid;
         @Nullable String ready;
 
-        Text(Pending p, AiReplyButton.Writer writer, @Nullable Message lastSaid) {
+        Text(Pending p, AiProgram writer, @Nullable Message lastSaid) {
             this.p = p;
             this.writer = writer;
             this.lastSaid = lastSaid;
@@ -81,7 +83,7 @@ public final class SendQueue implements app.unichat.service.SignOutWaits.Work {
     private static final int ANSWER_PREVIEW = 40;
 
     private final ChatService svc;
-    private volatile Supplier<AiReplyButton.Writer> writers;
+    private volatile Supplier<AiProgram> writers;
     private volatile Consumer<String> tell;
     private final Executor runner;
     private final Map<String, Deque<Entry>> byChat = new HashMap<>();
@@ -102,7 +104,7 @@ public final class SendQueue implements app.unichat.service.SignOutWaits.Work {
      * @param tell what came of it, in the person's words (only what didn't go as asked)
      * @param runner where each correction runs: a thread of its own each (tests run them when they want)
      */
-    SendQueue(ChatService svc, Supplier<AiReplyButton.Writer> writers, Consumer<String> tell, Executor runner) {
+    SendQueue(ChatService svc, Supplier<AiProgram> writers, Consumer<String> tell, Executor runner) {
         this.svc = svc;
         this.writers = writers;
         this.tell = tell;
@@ -114,7 +116,7 @@ public final class SendQueue implements app.unichat.service.SignOutWaits.Work {
         java.lang.ref.WeakReference<SendQueue> held = BY_SERVICE.get(svc);
         SendQueue q = held == null ? null : held.get();
         if (q == null) {
-            q = new SendQueue(svc, AiReplyButton::fixWriter, System.err::println,
+            q = new SendQueue(svc, Correction::program, System.err::println,
                     r -> Thread.ofPlatform().daemon().name("ai-fix-queued").start(r));
             BY_SERVICE.put(svc, new java.lang.ref.WeakReference<>(q));
             app.unichat.service.SignOutWaits.add(q); // signing out, from any window, sends what's waiting first
@@ -132,7 +134,7 @@ public final class SendQueue implements app.unichat.service.SignOutWaits.Work {
     }
 
     /** Tests: a stand-in for the AI program. */
-    void useWriter(Supplier<AiReplyButton.Writer> w) {
+    void useWriter(Supplier<AiProgram> w) {
         writers = w;
     }
 

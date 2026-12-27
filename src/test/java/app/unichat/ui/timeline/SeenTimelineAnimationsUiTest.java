@@ -14,7 +14,6 @@ import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.condition.EnabledIfSystemProperty;
-import org.jspecify.annotations.Nullable;
 
 import java.util.ArrayList;
 import java.util.List;
@@ -101,14 +100,16 @@ class SeenTimelineAnimationsUiTest {
 
     @Test
     void aTextWaitingToBeCorrectedHasAWheelThatRestsWhileUnseen() throws Exception {
-        SendQueue queue = new SendQueue(new MockChatService(), () -> new AiReplyButton.Writer() {
-            @Override public @Nullable String write(String prompt) { return null; }
-            @Override public void cancel() { /* the fake ignores it */ }
-        }, said -> { }, never -> { }); // its correction never runs: it waits for good
-        SendQueueView view = FxWait.fx(() -> new SendQueueView(queue, () -> "!family:demo"));
-        after.add(() -> Platform.runLater(view::dispose));
+        MockChatService svc = new MockChatService();
+        app.unichat.service.compose.Composing core = app.unichat.service.WindowViews.ofItsOwn(svc).composing();
+        core.correctNever(); // its correction never answers: it waits for good
+        app.unichat.api.Writing writing = app.unichat.service.WindowViews.ofItsOwn(svc).writing("seen");
+        SendQueueView view = FxWait.fx(() -> new SendQueueView(writing, () -> "!family:demo"));
+        writing.onChanged(view.onChange());
+        after.add(() -> writing.onChanged(null));
+        after.add(svc::stop);
         window(view);
-        FxWait.onFx(() -> queue.submit("!family:demo", "ola", null));
+        core.queue("!family:demo", "ola");
         restsWhileUnseen("the waiting text's wheel", () -> view.lookupAll(".message-fixing-wheel").stream()
                 .anyMatch(n -> ((javafx.scene.control.ProgressIndicator) n).isIndeterminate()));
     }

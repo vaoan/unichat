@@ -1,6 +1,5 @@
 package app.unichat.ui.timeline;
 
-import app.unichat.api.FixMode;
 
 
 import app.unichat.api.Core;
@@ -62,8 +61,6 @@ public final class ThreadPane extends BorderPane {
 
     MessageFixer fixer() { return messageFixer; }
 
-    SendQueue sendQueue() { return sendQueue; }
-
     /** Older texts the person's computers kept, above the chat at its start: where they come from is the root's. */
     public KeptTexts kept() { return kept; }
 
@@ -98,8 +95,9 @@ public final class ThreadPane extends BorderPane {
     private @Nullable DeleteSheet deleteSheet;
     private @Nullable SavedTextSheet savedTextSheet;
     private final MessageFixer messageFixer;
-    private final SendQueue sendQueue;
     private final SendQueueView sendQueueView;
+    /** The core's AI around the box: what waits to be corrected, and what is being corrected after it went. */
+    private final app.unichat.api.Writing writing;
     private final MessageSelection.Purpose forwarding;
     private final MessageSelection.Purpose deleting;
     private final MessageSelection.Purpose capturing;
@@ -144,28 +142,16 @@ public final class ThreadPane extends BorderPane {
         messageActions.setOnCapture(m -> selection.start(m, capturing));
         messageActions.setOnForward(m -> selection.start(m, forwarding));
         messageActions.setOnDelete(m -> delete(List.of(m)), m -> selection.start(m, deleting));
-        messageFixer = new MessageFixer(svc, text -> Platform.runLater(() -> toast.accept(text)));
+        // Correcting what's sent (before or after it goes) is the core's: this draws its queue and its marks.
+        writing = place.roles(svc).writing();
+        messageFixer = new MessageFixer(writing, () -> chat == null ? null : chat.id());
         messageFixer.addListener(onTranscript); // each message being corrected says so in its row
         messageActions.setFixer(messageFixer);
-        // Ajustes → Escribir con IA → "Corregir lo que envío": after (it goes at once and is edited once corrected) or
-        // before (it waits in its chat's queue, corrected, and can be cancelled or sent as written meanwhile).
-        svc.addListener(messageFixer);
-        sendQueue = SendQueue.of(svc); // the service's: a window rebuilt shows and controls the same queue
-        sendQueue.tellTo(text -> Platform.runLater(() -> toast.accept(text)));
-        // What was written stays as a version. Asked for when it's used: AutoSave runs threads of its own, and made with
-        // every window it kept every test's service (and window) alive until the run ran out of memory.
-        sendQueue.onCorrected((chatId, sent, written) -> app.unichat.service.Savings.of(svc).wroteBefore(chatId, sent, written));
-        composer.setInTurn(sendQueue::inOrder);
-        sendQueueView = new SendQueueView(sendQueue, () -> chat == null ? null : chat.id());
+        sendQueueView = new SendQueueView(writing, () -> chat == null ? null : chat.id());
         composer.showAbove(sendQueueView);
-        composer.setSending((chatId, text, replyId) -> {
-            // A command ("!wa sync" to a bridge, "/…") goes as typed: an AI's version of it would run unseen.
-            String said = Message.withoutEmoteCommand(text);
-            boolean command = said.startsWith("!") || said.startsWith("/");
-            FixMode mode = AiReplyButton.SHOWN.get() && !command ? Core.ai().fixMode() : FixMode.OFF;
-            if (mode == FixMode.BEFORE) sendQueue.submit(chatId, text, replyId);
-            else if (mode == FixMode.AFTER) messageFixer.expect(chatId, Message.withoutEmoteCommand(text));
-            return mode == FixMode.BEFORE;
+        writing.onChanged(() -> {
+            messageFixer.changed();
+            sendQueueView.onChange().run();
         });
         messageActions.setOnSavedText(m -> {
             if (savedTextSheet != null) savedTextSheet.show(app.unichat.service.Savings.of(svc).said(m));
@@ -261,9 +247,7 @@ public final class ThreadPane extends BorderPane {
         keepWhereRead();
         Core.transcription().removeListener(onTranscript);
         messageFixer.removeListener(onTranscript);
-        svc.removeListener(messageFixer);
-        sendQueueView.dispose();
-        sendQueue.tellTo(System.err::println); // the queue outlives this window: it mustn't hold it
+        writing.onChanged(null); // the core's queue outlives this window: it mustn't hold it
         pinnedBar.dispose();
     }
 
@@ -380,21 +364,12 @@ public final class ThreadPane extends BorderPane {
     public void setSavedTextSheet(SavedTextSheet sheet) { this.savedTextSheet = sheet; }
 
     /**
-     * Asks twice about deleting {@code messages} for everyone; after the second yes they go, one at a time in the chat's
-     * order, picking ends, and a notice says how it went.
+     * Asks twice about deleting {@code messages} for everyone; after the second yes the core deletes them, one at a time
+     * in the chat's order, and says how it went; picking ends.
      */
     private void delete(List<Message> messages) {
         if (deleteSheet == null || chat == null || messages.isEmpty()) return;
-        String chatId = chat.id();
-        deleteSheet.ask(messages, chat, () -> {
-            selection.end();
-            java.util.concurrent.CompletableFuture<Integer> failed = java.util.concurrent.CompletableFuture.completedFuture(0);
-            for (Message m : messages) {
-                failed = failed.thenCompose(n -> svc.deleteMessage(chatId, m.id()).handle((v, e) -> e == null ? n : n + 1));
-            }
-            var _ = failed.thenAccept(n -> Platform.runLater(() -> toast.accept(n == 0 ? I18n.n("delete.done", messages.size())
-                    : I18n.n("delete.failed", n))));
-        });
+        deleteSheet.ask(messages, chat, selection::end);
     }
 
     /** The open chat's id, for the snapshot's diagnostics below: the snapshot opens a chat before it asks for one. */
@@ -423,15 +398,9 @@ public final class ThreadPane extends BorderPane {
 
     /** Snapshot diagnostics: four texts waiting to be corrected before they go (answers that never come). */
     public void showQueue() {
-        sendQueue.useWriter(() -> prompt -> {
-            try {
-                new java.util.concurrent.CountDownLatch(1).await();
-            } catch (InterruptedException e) {
-                Thread.currentThread().interrupt();
-            }
-            return prompt;
-        });
-        for (String t : snapshotDrafts()) sendQueue.submit(shownChatId(), t, null);
+        app.unichat.service.compose.Composing core = app.unichat.service.WindowViews.of(svc).composing();
+        core.correctNever();
+        for (String t : snapshotDrafts()) core.queue(shownChatId(), t);
     }
 
     /** The four texts {@link #showQueue} puts in the queue, as the person would write them, in the UI language. */
@@ -453,14 +422,7 @@ public final class ThreadPane extends BorderPane {
     public void showFixing() {
         List<Message> mine = svc.messages(shownChatId()).stream().filter(Message::outgoing).toList();
         if (mine.isEmpty()) return;
-        messageFixer.useWriter(() -> prompt -> {
-            try {
-                new java.util.concurrent.CountDownLatch(1).await();
-            } catch (InterruptedException e) {
-                Thread.currentThread().interrupt();
-            }
-            return prompt;
-        });
+        app.unichat.service.WindowViews.of(svc).composing().correctNever();
         var _ = messageFixer.fix(mine.getLast());
     }
 

@@ -15,7 +15,6 @@ import app.unichat.ui.chats.SidePanel;
 import app.unichat.ui.emoji.EmojiGrid;
 import app.unichat.ui.emoji.FavoritesPane;
 import app.unichat.ui.emoji.GifGrid;
-import app.unichat.ui.emoji.MediaItems;
 import app.unichat.ui.emoji.StickerGrid;
 import app.unichat.ui.emoji.StickerSuggestions;
 import app.unichat.ui.media.AudioBar;
@@ -101,7 +100,7 @@ public final class MainView extends StackPane {
     private StickerSuggestions suggestions;
     /** Favourite and recent stickers/GIFs, shared by every chat. */
     private final MediaLibrary library =
-            new MediaLibrary(Core.preferences().dir().resolve("media-library.json"));
+            app.unichat.service.picks.Libraries.at(Core.preferences().dir().resolve("media-library.json")); // the core's, every window's
 
     public MediaLibrary library() { return library; }
 
@@ -121,11 +120,7 @@ public final class MainView extends StackPane {
     private final ChatService.Listener listener = new ChatService.Listener() {
         @Override public void chatsChanged() { scheduleChats(); }
         @Override public void messagesChanged(String chatId) { scheduleThread(chatId); }
-        @Override public void accountsChanged() {
-            scheduleChats();
-            Platform.runLater(() -> stickers.rebuildOnce(svc.accounts())); // Ajustes → Cuentas is the core's: it redraws itself
-        }
-        @Override public void stickerPackChanged(String url) { stickers.packChanged(url); }
+        @Override public void accountsChanged() { scheduleChats(); } // the favourites' rebuild and Ajustes → Cuentas are the core's
         // A message's notice, a reminder and the unread count are the core's (service/Notices): they go on with no window.
     };
 
@@ -145,7 +140,7 @@ public final class MainView extends StackPane {
         this.roles = roles;
         // Said as the window is made, before any sign-in starts (an alert's fix too): a run offers the site as it starts.
         roles.signIns().canEmbedSites(true); // this window signs in to a site inside itself (login/SignInEmbeds)
-        this.place = new KeptPlace(roles.place());
+        this.place = new KeptPlace(roles);
         this.stage = stage;
         this.audio = new AudioPlayback(this.svc, this::toast);
         this.onLogout = () -> {
@@ -168,21 +163,19 @@ public final class MainView extends StackPane {
             listPane.showSpace(id);
             listPane.setSelected(currentChatId());
         });
-        stickers = new StickerGrid(this.svc, library, thread::chat, thread::takeReply, this::toast);
-        MediaItems.keepCached(this.svc, library);
-        library.addListener(() -> MediaItems.keepCached(this.svc, library));
+        stickers = new StickerGrid(this.svc, roles.picks(), thread::chat, this::toast);
         panel.setContent(SidePanel.Tab.STICKERS, stickers, stickers::refresh);
         suggestStickers();
         thread.setOnShowStickerSet(this::showStickerSet);
-        GifGrid gifs = new GifGrid(this.svc, library, thread::chat, thread::takeReply, this::toast);
+        GifGrid gifs = new GifGrid(this.svc, roles.picks(), thread::chat, this::toast);
         panel.setContent(SidePanel.Tab.GIFS, gifs, gifs::refresh);
-        EmojiGrid.Tab emojis = EmojiGrid.panel(library, text -> thread.composer().insert(text), this::toast);
+        EmojiGrid.Tab emojis = EmojiGrid.panel(roles.picks(), text -> thread.composer().insert(text), this::toast);
         panel.setContent(SidePanel.Tab.EMOJIS, emojis.node(), emojis.refresh());
-        FavoritesPane favorites = new FavoritesPane(library, stickers, gifs, text -> thread.composer().insert(text), this::toast);
+        FavoritesPane favorites = new FavoritesPane(roles.picks(), stickers, gifs, text -> thread.composer().insert(text), this::toast);
         panel.setContent(SidePanel.Tab.FAVORITES, favorites, favorites::refresh);
         thread.composer().setOnPanel(this::togglePanel);
-        offerProtectedPhotos(this.svc);
-        forwards = new app.unichat.ui.timeline.ForwardBar(this.svc, this::openChatId);
+        offerProtectedPhotos();
+        forwards = new app.unichat.ui.timeline.ForwardBar(roles.forwards(), this::openChatId);
         sheets(this.svc);
         offerChatOptions(this.svc);
         olderLauncher = new app.unichat.ui.chats.OlderChatsLauncher(roles.older(), place);
@@ -511,8 +504,8 @@ public final class MainView extends StackPane {
     }
 
     /** The clip's "Foto protegida contra IA": asks how hard, then protects and sends ({@link CloakSend}). */
-    private void offerProtectedPhotos(ChatService service) {
-        CloakSend cloak = new CloakSend(service, this::showOverlay, this::hideOverlay, this::toast);
+    private void offerProtectedPhotos() {
+        CloakSend cloak = new CloakSend(roles.messageBox(), this::showOverlay, this::hideOverlay, this::toast);
         protectPhoto = () -> {
             String open = currentChatId();
             if (open != null) cloak.open(open, () -> thread.composer().focus());
@@ -557,9 +550,9 @@ public final class MainView extends StackPane {
 
     /** The chat's questions and sheets, in the window's overlay: forwarding, deleting, capturing, what a message said. */
     private void sheets(ChatService service) {
-        thread.setForwardSheet(new app.unichat.ui.timeline.ForwardSheet(service, this::showOverlay, this::hideOverlay, forwards::show));
-        thread.setDeleteSheet(new app.unichat.ui.timeline.DeleteSheet(this::showOverlay, this::hideOverlay));
-        thread.setCaptureSheet(new app.unichat.ui.timeline.CaptureSheet(service, this::showOverlay, this::hideOverlay, this::toast));
+        thread.setForwardSheet(new app.unichat.ui.timeline.ForwardSheet(service, roles.forwards(), this::showOverlay, this::hideOverlay));
+        thread.setDeleteSheet(new app.unichat.ui.timeline.DeleteSheet(roles.forwards(), this::showOverlay, this::hideOverlay));
+        thread.setCaptureSheet(new app.unichat.ui.timeline.CaptureSheet(service, roles.forwards(), this::showOverlay, this::hideOverlay, this::toast));
         thread.setSavedTextSheet(new app.unichat.ui.timeline.SavedTextSheet(this::showOverlay, this::hideOverlay, this::toast));
     }
 
@@ -678,7 +671,7 @@ public final class MainView extends StackPane {
     /** The stickers of the one emoji typed, above the message box. */
     private void suggestStickers() {
         Composer box = thread.composer();
-        suggestions = new StickerSuggestions(stickers, box.typed(), box::isEditing, box::clearLater);
+        suggestions = new StickerSuggestions(stickers, roles.picks(), box.typed(), this::currentChatId, box::clearLater);
         box.setOnModeChange(suggestions::refresh);
         box.showJustAbove(suggestions.node());
     }

@@ -202,7 +202,7 @@ final class MessageActionsUi {
             Button plus = Icons.iconButton(Icons.PLUS, I18n.t("message.moreEmojis"), null);
             plus.setOnAction(ev -> {
                 p.hide();
-                EmojiPicker.showForReaction(anchor, library, e -> react(m, e));
+                EmojiPicker.showForReaction(anchor, composer.picks(), e -> react(m, e));
             });
             row.getChildren().add(plus);
         }

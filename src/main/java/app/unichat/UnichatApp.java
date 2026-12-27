@@ -376,7 +376,7 @@ public final class UnichatApp extends Application {
      */
     static void sendWhatsWaiting(ChatService svc) {
         try {
-            app.unichat.ui.timeline.SendQueue.of(svc).drain().get(10, java.util.concurrent.TimeUnit.SECONDS);
+            app.unichat.service.compose.SendQueue.of(svc).drain().get(10, java.util.concurrent.TimeUnit.SECONDS);
         } catch (Exception e) {
             System.err.println("Sending what was waiting: " + e);
         }

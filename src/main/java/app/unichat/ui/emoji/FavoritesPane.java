@@ -1,6 +1,7 @@
 package app.unichat.ui.emoji;
 
 import app.unichat.ui.Labels;
+import app.unichat.api.Picks;
 import app.unichat.model.MediaLibrary;
 import app.unichat.support.I18n;
 import javafx.scene.Node;
@@ -18,7 +19,7 @@ import java.util.function.Function;
  * the text, sticker/GIF to the open chat); right-click takes it out of the favourites.
  */
 public final class FavoritesPane extends ScrollPane {
-    private final MediaLibrary library;
+    private final Picks library;
     private final StickerGrid stickers;
     private final GifGrid gifs;
     private final Consumer<String> insertEmoji;
@@ -26,7 +27,7 @@ public final class FavoritesPane extends ScrollPane {
     private final VBox content = new VBox(10);
     private final TileCache tiles = new TileCache();
 
-    public FavoritesPane(MediaLibrary library, StickerGrid stickers, GifGrid gifs, Consumer<String> insertEmoji, Consumer<String> toast) {
+    public FavoritesPane(Picks library, StickerGrid stickers, GifGrid gifs, Consumer<String> insertEmoji, Consumer<String> toast) {
         this.library = library;
         this.stickers = stickers;
         this.gifs = gifs;

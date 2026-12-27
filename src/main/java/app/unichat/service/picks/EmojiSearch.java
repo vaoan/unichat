@@ -1,4 +1,4 @@
-package app.unichat.ui.emoji;
+package app.unichat.service.picks;
 
 import edu.umd.cs.findbugs.annotations.SuppressFBWarnings;
 import org.jspecify.annotations.Nullable;

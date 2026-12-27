@@ -184,6 +184,30 @@ contrast and motion (each `SYSTEM`, `ON` or `OFF`, with what the computer says),
 AI's buttons and the language in use; `look_onChanged` tells each new look, a choice in any window or one from another
 computer through the cloud. A window whose language differs draws itself again in the new one.
 
+The composer is the core's (`messageBox` role, per window). `messageBox_view(chatId)` gives the box as it shows now: its
+placeholder, the reply or edit banner, whether Send or the microphone is offered, the keys and what each does (`format:`
+ones included), the clip's ways (each with its label, icon, picker title and extensions, and whether it takes many), the
+network's formats with their keys, whether a voice note is being recorded and the status lines under the box. A window
+tells `typed` (typing is told once, and stopped 4 s after the last key or on leaving the chat), `send`, `reply`, `edit`,
+`cancelMode`, `opened(chatId)` when it shows another chat (a voice note of the one before is discarded), `attach(chatId,
+way, files)` with files it was given (handles for a web window: an upload's), `paste(files, text, image)` for what was
+copied (answered `files`, `image` or `text`: which to take), `pasteImage(chatId, png)`, `format(chatId, format, text,
+from, to)` (answered the new text and selection; the text unchanged where the chat doesn't show the format),
+`protectSheet`/`protect` for protected photos, and `record`/`voice`/`sendVoice`/`discardVoice` for a voice note (`voice`
+is polled while recording for the time and level; a note under 700 ms is dropped and pure silence given up, each said).
+What fails is a toast to the window that asked. The queue of messages being corrected before they go and the fixing of a
+sent one are the `writing` role: `writing_view(chatId)` gives the queued rows, `cancelQueued`, `sendQueuedNow` and
+`fixMessage` act on them.
+Forwarding, deleting and capturing are the `forwards` role: `forwardSheet` (its texts and what the copies can say),
+`targets(query)` (the writable chats found), `preview`, `forward`, the task bar's `going` with `stopGoing` and
+`closeGoing` (it goes 5 s after all went), `deleteFirst`/`deleteSure` (asked twice) then `delete`, and a capture's
+`captureFiles`/`sendCapture` (its pictures as PNG bytes).
+Emoji, stickers and GIFs are the `picks` role: the emoji groups and search, quick reactions, favourites and recents, the
+sticker sets (`sets`, `openSet`, retried a minute after one failed), `findStickers` (60 at most, with a notice past that),
+`suggestions(chatId, text)` (12 at most for one emoji alone, none while editing), `takes(chatId, kind)` and the sends,
+refused with a toast where the chat doesn't take them, and the GIF tab (`searchGifs`, searched 450 ms after the last key
+and its results kept 10 min, then `gifs`). `picks_onChanged` says when to ask again.
+
 ## Signing in
 
 `welcome` and `texts` are served always. Signed in, the core serves the session's roles (`chat`, `session`, …) and

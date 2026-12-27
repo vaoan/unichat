@@ -20,6 +20,25 @@ The chat list (phase 2) is the core's drawing in both windows: the bars and toas
 their questions (`chatList`), new chat (`newChat`), loading older chats (`loadOlder`) and the rail. Two task bars stay
 the Java window's own until their areas are the core's: forwards (phase 3) and audio playing (phase 5).
 
+The composer, forwards and picks (phase 4, the core's half) are the core's in the Java window; the web window doesn't draw
+them yet, so their rows keep `—` until it does. What the core decides, and the test of each:
+- the box (`messageBox`): typing told once and stopped after 4 s (`MessageBoxTest.typingIsToldOnceAndStopsFourSecondsAfter`,
+  `changingChatStopsTypingWhereItWasTyped`), the reply or edit banner (`aReplyAndAnEditSayWhatTheyAre`), sending or editing
+  (`sendingSendsOrEditsAndLeavesTheMode`), ↑ edits (`upEditsMyLastTextOnTheServerOnly`), Enter's setting
+  (`enterFollowsTheSetting`), the microphone in place of Send (`theMicIsOfferedOnlyInAChatThatTakesVoiceAndNotWhileEditing`);
+- attaching and pasting: the clip's ways (`AttachingTest.theClipOffersTheWaysInWhatsAppsOrder`), one file or the uploads
+  (`oneFileGoesAtOnceAnsweringTheReplyAndManyThroughTheUploads`), its turn behind a text corrected
+  (`aFileWaitsForTheTextsBeingCorrectedBeforeIt`), what a paste is (`pastedFilesWinThenTextOverAPicture`,
+  `aPastedPictureIsKeptAndGoesAsAPhoto`), the formats per network and their keys
+  (`theFormatsAreTheNetworksAndTheirKeysAlwaysTheBoxs`), protected photos
+  (`theProtectedPhotosSheetSaysWhenItCantAndKeepsTheLevel`);
+- voice notes: `VoiceNotesTest` (sent with the reply, dropped under 700 ms, discarded on changing chat, silence and no mic said);
+- the correct-before-send queue and fixing a sent message: `SendQueueTest`, `SentFixesTest`;
+- forwarding, deleting and capturing (`forwards`): `ForwardsTest`, `ForwardNoteTest`;
+- emoji, stickers and GIFs (`picks`): `PicksTest` (refusals, the GIF search's 450 ms pause and 10 min results, suggestions of
+  12 at most and none while editing), `EmojiSearchTest`, `StickerFinderTest`, `GifSendFailureTest`.
+Right-click's edit menu and the media button stay each window's own drawing.
+
 | Area | Feature | Web test | Phase |
 |---|---|---|---|
 | Window frame, bars, toasts | Three columns: rail, chat list (260 to 480 px), open chat with its side panel. | WebShellUiTest.itListsTheCoresChats | 1 |

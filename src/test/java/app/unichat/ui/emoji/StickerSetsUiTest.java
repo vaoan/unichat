@@ -60,6 +60,7 @@ class StickerSetsUiTest {
 
     @SuppressWarnings("NullAway.Init") // the @BeforeEach sets it on the FX thread
     private StickerGrid grid;
+    private ChatService svc;
     @SuppressWarnings("NullAway.Init") // the @BeforeEach sets it on the FX thread
     private Stage stage;
 
@@ -91,7 +92,7 @@ class StickerSetsUiTest {
         StickerPack perros = pack("Perros_y_gatos", PERROS, "p1");
         MockChatService mock = new MockChatService();
         Chat chat = mock.chats().stream().filter(c -> c.features().accepts(RoomFeatures.STICKER)).findFirst().orElseThrow();
-        ChatService svc = (ChatService) java.lang.reflect.Proxy.newProxyInstance(
+        svc = (ChatService) java.lang.reflect.Proxy.newProxyInstance(
                 getClass().getClassLoader(), new Class<?>[]{ChatService.class}, (p, m, args) -> switch (m.getName()) { // NOPMD: UseProperClassLoader, the proxy is made where its interface was loaded
                     case "stickerPacks" -> CompletableFuture.completedFuture(List.of(new StickerPack.Ref("Gatitos", GATITOS)));
                     case "stickerPack" -> {
@@ -109,7 +110,7 @@ class StickerSetsUiTest {
                 });
         MediaLibrary library = new MediaLibrary(dir.resolve("lib.json"));
         FxWait.onFx(() -> {
-            grid = new StickerGrid(svc, library, () -> chat, () -> null, t -> { });
+            grid = new StickerGrid(svc, TestPicks.of(svc, library), () -> chat, t -> { });
             stage = new Stage();
             stage.setOpacity(0);
             stage.setScene(new Scene(grid, 400, 600));
@@ -165,7 +166,7 @@ class StickerSetsUiTest {
         FxWait.onFx(() -> Present.of(set("Gatitos")).fire());
         FxWait.until("its stickers", () -> stickersOf("Gatitos").size() == 2);
         gatitosNow.set(pack("Gatitos", GATITOS, "g1", "g2", "g3"));
-        CompletableFuture.runAsync(() -> grid.packChanged(GATITOS)).get(); // the core tells on a thread of its own
+        CompletableFuture.runAsync(() -> app.unichat.service.WindowViews.ofItsOwn(svc).picking().packChanged(GATITOS)).get(); // the core tells on a thread of its own
         FxWait.until("the sticker added, the set still open", () -> stickersOf("Gatitos").size() == 3);
         assertEquals(2, fetched.get(), "asked of the core again once");
     }
@@ -179,7 +180,7 @@ class StickerSetsUiTest {
         FxWait.onFx(() -> Present.of(set("Gatitos")).fire());
         FxWait.until("asked", () -> fetched.get() == 1);
         gatitosNow.set(pack("Gatitos", GATITOS, "g1", "g2", "g3"));
-        FxWait.onFx(() -> grid.packChanged(GATITOS));
+        app.unichat.service.WindowViews.ofItsOwn(svc).picking().packChanged(GATITOS);
         older.complete(before);
         FxWait.until("the set as it is now", () -> stickersOf("Gatitos").size() == 3);
         assertEquals(2, fetched.get());

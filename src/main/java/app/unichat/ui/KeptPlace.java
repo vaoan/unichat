@@ -35,8 +35,30 @@ public final class KeptPlace {
     /** Drafts told and not yet taken by the core, by chat. */
     private final Map<String, String> unsent = new HashMap<>();
 
+    /** The window's other roles in the core (its message box…); for a place made alone, made the first time a part asks. */
+    private app.unichat.api.@Nullable WindowRoles roles; // guarded by this
+
     public KeptPlace(WindowState state) {
         this.state = state;
+    }
+
+    /** The place of the window whose roles are {@code roles}, which its views reach through {@link #roles(ChatService)}. */
+    public KeptPlace(app.unichat.api.WindowRoles roles) {
+        this.state = roles.place();
+        this.roles = roles;
+    }
+
+    /**
+     * The window's roles in the core; for a place made alone (a test's part), {@code svc}'s for a window of its own, the
+     * same for every part that asks, so its message box and its AI are one window's.
+     */
+    public synchronized app.unichat.api.WindowRoles roles(app.unichat.service.ChatService svc) {
+        app.unichat.api.WindowRoles r = roles;
+        if (r == null) {
+            r = app.unichat.service.WindowViews.ofItsOwn(svc).roles("alone-" + java.util.UUID.randomUUID());
+            roles = r;
+        }
+        return r;
     }
 
     /** A place kept nowhere but in memory, for a part built alone (a test's message box). */

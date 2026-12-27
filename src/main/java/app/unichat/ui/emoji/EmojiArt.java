@@ -77,7 +77,7 @@ final class EmojiArt {
         Font f = Font.font(family, 20);
         double plain = width("😀", f);
         Set<String> out = new java.util.HashSet<>();
-        for (List<String> group : EmojiPicker.CATEGORIES.values()) {
+        for (List<String> group : app.unichat.service.picks.EmojiList.groups().values()) {
             for (String e : group) if (width(e, f) > plain * SAME_WIDTH) out.add(e);
         }
         return out;

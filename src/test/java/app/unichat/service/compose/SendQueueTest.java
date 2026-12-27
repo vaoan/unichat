@@ -1,4 +1,4 @@
-package app.unichat.ui.timeline;
+package app.unichat.service.compose;
 
 import app.unichat.api.AiFailure;
 
@@ -57,7 +57,7 @@ class SendQueueTest {
                 return super.sendText(chatId, text, replyToId);
             }
         };
-        queue = new SendQueue(svc, () -> new AiReplyButton.Writer() {
+        queue = new SendQueue(svc, () -> new app.unichat.api.AiProgram() {
             @Override public @Nullable String write(String prompt) throws AiFailure {
                 if (failure != null) throw failure;
                 if (answersNothing) return null;
@@ -328,7 +328,7 @@ class SendQueueTest {
     void signingOutSendsWhatsWaitingAsWritten() {
         SendQueue q = SendQueue.of(svc);
         java.util.concurrent.CountDownLatch cancelledNow = new java.util.concurrent.CountDownLatch(1);
-        q.useWriter(() -> new AiReplyButton.Writer() {
+        q.useWriter(() -> new app.unichat.api.AiProgram() {
             @Override public @Nullable String write(String prompt) {
                 try {
                     cancelledNow.await(); // the correction takes as long as it's let

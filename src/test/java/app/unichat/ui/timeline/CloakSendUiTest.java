@@ -57,7 +57,7 @@ class CloakSendUiTest {
 
     private void open(ImageProtection p) throws InterruptedException {
         Core.use(p);
-        CloakSend send = new CloakSend(new MockChatService(), shown::add, () -> { }, toasts::add);
+        CloakSend send = new CloakSend(app.unichat.service.WindowViews.ofItsOwn(new MockChatService()).messageBox("cloak"), shown::add, () -> { }, toasts::add);
         FxWait.onFx(() -> send.open("chat", () -> { }));
     }
 

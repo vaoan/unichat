@@ -24,7 +24,6 @@ import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.condition.EnabledIfSystemProperty;
 import org.jspecify.annotations.Nullable;
 
-import java.util.ArrayList;
 import java.util.List;
 import java.util.concurrent.Callable;
 import java.nio.file.Files;
@@ -46,7 +45,7 @@ class VoiceUiTest {
     private Composer composer;
     @SuppressWarnings("NullAway.Init") // the @BeforeEach sets it
     private Stage stage;
-    private final List<String> toasts = new ArrayList<>();
+    private final List<String> toasts = new java.util.concurrent.CopyOnWriteArrayList<>();
     private volatile short amplitude = 8_000;
     /** Reads the mic may answer; it hands over only what the test gave it ({@link #speak}), then waits for more. */
     private final Semaphore reads = new Semaphore(0);
@@ -173,14 +172,17 @@ class VoiceUiTest {
 
     @Test
     void aVoiceNoteGoesInItsChatsTurn() throws Exception {
-        List<Runnable> held = new java.util.concurrent.CopyOnWriteArrayList<>();
-        FxWait.onFx(() -> composer.setInTurn((chat, send) -> held.add(send))); // texts still being corrected
+        app.unichat.service.WindowViews views = app.unichat.service.WindowViews.ofItsOwn(svc);
+        views.composing().correctNever();
+        views.composing().queue(CHAT, "primero"); // a text still being corrected
         startRecording();
         speak(1200);
         FxWait.onFx(() -> ((Button) composer.lookup(".voice-bar .send-button")).fire());
-        await(() -> held.size() == 1, "it waits its turn");
-        assertEquals(0, voiceNotes().size());
-        held.getFirst().run();
+        await(() -> fx(() -> composer.lookup(".voice-bar") == null), "the bar goes");
+        FxWait.settled();
+        assertEquals(0, voiceNotes().size(), "it waits its turn");
+        app.unichat.api.Writing writing = views.writing("voice");
+        writing.sendQueuedNow(CHAT, writing.view(CHAT).queued().getFirst().n());
         await(() -> voiceNotes().size() == 1, "sent in its turn");
     }
 
@@ -232,8 +234,8 @@ class VoiceUiTest {
     void changingChatDiscardsIt() throws Exception {
         startRecording();
         FxWait.onFx(() -> composer.setChat("!andres:demo"));
-        assertTrue(fx(() -> composer.lookup(".voice-bar") == null));
-        assertTrue(toasts.contains("Grabación descartada al cambiar de chat"));
+        await(() -> composer.lookup(".voice-bar") == null, "the bar gone once the core discarded it");
+        await(() -> toasts.contains("Grabación descartada al cambiar de chat"), "says so");
     }
 
     @Test

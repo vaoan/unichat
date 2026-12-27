@@ -78,7 +78,7 @@ class SendQueueUiTest {
             return Present.of(find(view));
         });
         FxWait.settled(); // the core opens the chat, then the window draws it
-        thread.sendQueue().useWriter(() -> prompt -> {
+        app.unichat.service.WindowViews.of(svc).composing().useCorrector(() -> prompt -> {
             String text = prompt.substring(prompt.indexOf(">\n") + 2, prompt.indexOf("\n</"));
             try {
                 gates.computeIfAbsent(text, t -> new CountDownLatch(1)).await();
@@ -117,6 +117,7 @@ class SendQueueUiTest {
             box.setText(text);
             box.fireEvent(new KeyEvent(KeyEvent.KEY_PRESSED, "", "", KeyCode.ENTER, false, false, false, false));
         });
+        FxWait.settled(); // the box tells the core in order, off the FX thread
     }
 
     private void release(String text) {
@@ -288,7 +289,6 @@ class SendQueueUiTest {
         });
         FxWait.settled();
         try {
-            assertTrue(FxWait.fx(() -> Present.of(find(second)).sendQueue() == thread.sendQueue()), "one per service: still controllable");
             FxWait.until("its row shows there too", () -> FxWait.fx(() -> Present.of(find(second)).lookupAll(".send-queue-text").stream()
                     .anyMatch(n -> ((Label) n).getText().contains("uno q sí"))));
         } finally {

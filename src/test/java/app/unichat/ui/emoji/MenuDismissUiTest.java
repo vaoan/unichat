@@ -43,7 +43,7 @@ class MenuDismissUiTest {
         app.unichat.model.MediaLibrary library = new app.unichat.model.MediaLibrary(dir.resolve("media-library.json"));
         Stage[] stage = new Stage[1];
         Button emoji = FxWait.fx(() -> {
-            Button b = EmojiPicker.button("😀", e -> { }, library, t -> { });
+            Button b = EmojiPicker.button("😀", e -> { }, TestPicks.of(new app.unichat.service.MockChatService(), library), t -> { });
             VBox root = new VBox(b);
             root.setPrefSize(400, 300);
             stage[0] = new Stage();

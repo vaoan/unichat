@@ -28,8 +28,10 @@ public final class RemoteCore implements AutoCloseable {
 
     /** Sets {@link Core}'s roles to the core's behind {@code client}, and gives the session's service and saving. */
     public static RemoteCore use(WireClient client) {
+        java.util.Map<Method, Object> before = new java.util.LinkedHashMap<>();
         for (Method getter : CoreRoles.coreGetters()) {
             try {
+                before.put(getter, getter.invoke(null));
                 Core.class.getMethod("use", getter.getReturnType()).invoke(null, client.role(getter.getName(), getter.getReturnType()));
             } catch (ReflectiveOperationException e) {
                 throw new IllegalStateException("Core.use(" + getter.getReturnType().getSimpleName() + ")", e);
@@ -45,8 +47,19 @@ public final class RemoteCore implements AutoCloseable {
         core.giveBack = () -> {
             saves.run();
             sends.run();
+            putBack(before); // the core's roles as they were: none speaks through a connection closed
         };
         return core;
+    }
+
+    private static void putBack(java.util.Map<Method, Object> before) {
+        before.forEach((getter, was) -> {
+            try {
+                Core.class.getMethod("use", getter.getReturnType()).invoke(null, was);
+            } catch (ReflectiveOperationException e) {
+                throw new IllegalStateException("Core.use(" + getter.getReturnType().getSimpleName() + ")", e);
+            }
+        });
     }
 
     /** The session's service, called through the wire. */
@@ -86,7 +99,11 @@ public final class RemoteCore implements AutoCloseable {
                 client.role(CoreRoles.LOOK, app.unichat.api.Appearance.class),
                 client.role(CoreRoles.SIGN_INS, app.unichat.api.SignIns.class),
                 client.role(CoreRoles.NEW_CHAT, app.unichat.api.NewChat.class),
-                client.role(CoreRoles.LOAD_OLDER, app.unichat.api.LoadOlderChats.class));
+                client.role(CoreRoles.LOAD_OLDER, app.unichat.api.LoadOlderChats.class),
+                client.role(CoreRoles.MESSAGE_BOX, app.unichat.api.MessageBox.class),
+                client.role(CoreRoles.WRITING, app.unichat.api.Writing.class),
+                client.role(CoreRoles.FORWARDS, app.unichat.api.Forwards.class),
+                client.role(CoreRoles.PICKS, app.unichat.api.Picks.class));
     }
 
     /** The session as the core runs it, called through the wire (served by {@link CoreRoles#full(ChatService, Session)}). */

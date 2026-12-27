@@ -64,7 +64,7 @@ class MessageFixUiTest {
             @Override
             public java.util.concurrent.CompletableFuture<Void> sendText(String chatId, String text, @Nullable String replyToId) {
                 // A server that answers at once confirms it before the next line of the box runs.
-                if (thread != null) expectedWhenSent.add(thread.fixer().expecting(chatId, Message.withoutEmoteCommand(text)));
+                if (thread != null) expectedWhenSent.add(app.unichat.service.WindowViews.of(this).composing().expectsFix(chatId, Message.withoutEmoteCommand(text)));
                 return super.sendText(chatId, text, replyToId);
             }
         };
@@ -111,7 +111,7 @@ class MessageFixUiTest {
     @Test
     void aSentMessageIsCorrectedWhileThePersonKeepsSending() throws Exception {
         CountDownLatch answer = new CountDownLatch(1);
-        thread.fixer().useWriter(() -> prompt -> {
+        app.unichat.service.WindowViews.of(svc).composing().useCorrector(() -> prompt -> {
             try {
                 answer.await(); // the AI takes its time
             } catch (InterruptedException e) {
@@ -145,7 +145,7 @@ class MessageFixUiTest {
 
     @Test
     void withCorrectingEverythingOnWhatsSentGoesAtOnceAndIsCorrectedAfter() throws Exception {
-        thread.fixer().useWriter(() -> prompt -> prompt.substring(prompt.indexOf(">\n") + 2, prompt.indexOf("\n</")).replace(" q ", " que "));
+        app.unichat.service.WindowViews.of(svc).composing().useCorrector(() -> prompt -> prompt.substring(prompt.indexOf(">\n") + 2, prompt.indexOf("\n</")).replace(" q ", " que "));
         app.unichat.assist.AiSettings.setFixMode(FixMode.AFTER);
         try {
             TextArea box = FxWait.fx(() -> (TextArea) thread.lookup(".composer .text-area"));
@@ -153,6 +153,7 @@ class MessageFixUiTest {
                 box.setText("creo q sí");
                 box.fireEvent(new KeyEvent(KeyEvent.KEY_PRESSED, "", "", KeyCode.ENTER, false, false, false, false));
             });
+            FxWait.settled(); // the box tells the core in order, off the FX thread
             Message m = svc.messages(CHAT).getLast();
             assertEquals("creo q sí", m.body(), "it went at once, as written");
             assertEquals(List.of(true), expectedWhenSent, "told before it went, not after");
@@ -164,7 +165,7 @@ class MessageFixUiTest {
 
     @Test
     void withCorrectingEverythingOnAnEmoteIsCorrectedToo() throws Exception {
-        thread.fixer().useWriter(() -> prompt -> prompt.substring(prompt.indexOf(">\n") + 2, prompt.indexOf("\n</")).replace(" q ", " que "));
+        app.unichat.service.WindowViews.of(svc).composing().useCorrector(() -> prompt -> prompt.substring(prompt.indexOf(">\n") + 2, prompt.indexOf("\n</")).replace(" q ", " que "));
         app.unichat.assist.AiSettings.setFixMode(FixMode.AFTER);
         try {
             TextArea box = FxWait.fx(() -> (TextArea) thread.lookup(".composer .text-area"));
@@ -172,8 +173,11 @@ class MessageFixUiTest {
                 box.setText("/me dice q sí");
                 box.fireEvent(new KeyEvent(KeyEvent.KEY_PRESSED, "", "", KeyCode.ENTER, false, false, false, false));
             });
+            FxWait.settled(); // the box tells the core in order, off the FX thread
             Message m = svc.messages(CHAT).getLast();
-            assertEquals("dice q sí", m.body(), "sent without the command");
+            // The corrector answers at once, so by now it may already be corrected: as written or corrected, never the command.
+            assertTrue(List.of("dice q sí", "dice que sí").contains(m.body()), "sent without the command: " + m.body());
+            assertEquals(app.unichat.model.MessageType.EMOTE, m.type(), "as an emote");
             FxWait.until("corrected", () -> m.body().equals("dice que sí"));
         } finally {
             app.unichat.assist.AiSettings.setFixMode(FixMode.OFF);
@@ -183,7 +187,7 @@ class MessageFixUiTest {
     @Test
     void withCorrectingEverythingOffWhatsSentStaysAsWritten() throws Exception {
         java.util.concurrent.atomic.AtomicInteger asked = new java.util.concurrent.atomic.AtomicInteger();
-        thread.fixer().useWriter(() -> prompt -> {
+        app.unichat.service.WindowViews.of(svc).composing().useCorrector(() -> prompt -> {
             asked.incrementAndGet();
             return "otra cosa";
         });
@@ -192,9 +196,10 @@ class MessageFixUiTest {
             box.setText("creo q sí");
             box.fireEvent(new KeyEvent(KeyEvent.KEY_PRESSED, "", "", KeyCode.ENTER, false, false, false, false));
         });
+        FxWait.settled(); // the core has what the box told it
         Message m = svc.messages(CHAT).getLast();
         FxWait.until("the server has it", () -> m.status() != app.unichat.model.MessageStatus.SENDING);
-        thread.fixer().messagesChanged(CHAT); // the change that would have set it off, done
+        app.unichat.service.WindowViews.of(svc).composing().heardMessages(CHAT); // the change that would have set it off, done
         // Had it been set off, it's going on from that call on (or over): wait for nothing going on, then look.
         FxWait.until("nothing being corrected", () -> !thread.fixer().fixing(m.id()));
         assertEquals(0, asked.get());

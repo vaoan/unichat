@@ -75,7 +75,7 @@ class MediaTilesUiTest {
                     return m.invoke(mock, args);
                 });
         FxWait.onFx(() -> {
-            grid = new StickerGrid(svc, library, () -> null, () -> null, t -> { });
+            grid = new StickerGrid(svc, TestPicks.of(svc, library), () -> null, t -> { });
             stage = new Stage();
             stage.setScene(new Scene(grid, 400, 400));
             stage.show();

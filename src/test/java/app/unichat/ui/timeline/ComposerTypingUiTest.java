@@ -12,7 +12,6 @@ import java.util.concurrent.CopyOnWriteArrayList;
 import java.util.concurrent.CountDownLatch;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
-import static org.junit.jupiter.api.Assertions.assertFalse;
 
 /** What the box tells the core about the person typing, and that it ends with the window. */
 @EnabledIfSystemProperty(named = "unichat.uiTests", matches = "true")
@@ -45,6 +44,11 @@ class ComposerTypingUiTest {
         });
     }
 
+    /** What the box told the core has reached it (it goes in order, off the FX thread). */
+    private static void told() {
+        app.unichat.ui.KeptPlace.flush();
+    }
+
     /**
      * A window gone stops its typing timer, saying typing stopped: the timer never fires later on a core that may be
      * gone by then (a window over the wire whose connection closed).
@@ -52,10 +56,11 @@ class ComposerTypingUiTest {
     @Test
     void aBoxDisposedWhileTypingSaysSoAndLeavesNoTimer() throws Exception {
         Composer composer = typing("!family:demo", "hola");
+        told();
         assertEquals(List.of("!family:demo true"), told, "typing, told once");
         FxWait.onFx(composer::dispose);
+        told();
         assertEquals(List.of("!family:demo true", "!family:demo false"), told, "and that it stopped, as the box went");
-        assertFalse(FxWait.fx(composer::typingWaits), "no timer left to fire on a core gone");
     }
 
     /** Another chat opened while typing: the first chat hears it stopped; its draft coming back types nothing. */
@@ -63,9 +68,10 @@ class ComposerTypingUiTest {
     void anotherChatEndsTheTypingAndADraftLoadedIsntTyping() throws Exception {
         Composer composer = typing("!family:demo", "buenas");
         FxWait.onFx(() -> composer.setChat("!mom:demo"));
+        told();
         assertEquals(List.of("!family:demo true", "!family:demo false"), told, "the chat typed in hears it stopped");
-        assertFalse(FxWait.fx(composer::typingWaits));
         FxWait.onFx(() -> composer.setChat("!family:demo")); // its draft "buenas" comes back
+        told();
         assertEquals(List.of("!family:demo true", "!family:demo false"), told, "a draft put back isn't the person typing");
         FxWait.onFx(composer::dispose);
     }

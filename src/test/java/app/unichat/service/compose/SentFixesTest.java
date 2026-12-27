@@ -1,4 +1,4 @@
-package app.unichat.ui.timeline;
+package app.unichat.service.compose;
 
 import app.unichat.api.AiFailure;
 
@@ -20,7 +20,7 @@ import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 /** "Corregir con IA" on a message already sent: corrected apart from the message box, then edited by itself. */
-class MessageFixerTest {
+class SentFixesTest {
     private static final String CHAT = "!family:demo";
     private MockChatService svc;
     private final List<String> told = new CopyOnWriteArrayList<>();
@@ -28,12 +28,12 @@ class MessageFixerTest {
     /** What the AI answers for a text it's given: by default each "q" becomes "que". */
     private volatile java.util.function.UnaryOperator<String> answer = t -> t.replace(" q ", " que ");
     private volatile @Nullable AiFailure failure;
-    private MessageFixer fixer;
+    private SentFixes fixer;
 
     @BeforeEach
     void start() {
         svc = new MockChatService();
-        fixer = new MessageFixer(svc, () -> new AiReplyButton.Writer() {
+        fixer = new SentFixes(svc, () -> new app.unichat.api.AiProgram() {
             @Override public String write(String prompt) throws AiFailure {
                 prompts.add(prompt);
                 if (failure != null) throw failure;
@@ -106,7 +106,7 @@ class MessageFixerTest {
     @Test
     void eachMessageHasItsOwnTurnAndTheSameOneIsntAskedTwice() throws Exception {
         List<Runnable> queued = new CopyOnWriteArrayList<>();
-        MessageFixer held = new MessageFixer(svc, () -> prompt -> {
+        SentFixes held = new SentFixes(svc, () -> prompt -> {
             String text = prompt.substring(prompt.indexOf(">\n") + 2, prompt.indexOf("\n</"));
             return text.replace(" q ", " que ");
         }, told::add, queued::add);

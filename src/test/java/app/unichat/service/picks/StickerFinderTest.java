@@ -1,4 +1,4 @@
-package app.unichat.ui.emoji;
+package app.unichat.service.picks;
 
 import app.unichat.model.MediaLibrary;
 import app.unichat.model.StickerPack;

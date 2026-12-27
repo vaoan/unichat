@@ -3,7 +3,6 @@ package app.unichat.ui.timeline;
 import app.unichat.model.Message;
 import app.unichat.model.MessageType;
 import app.unichat.service.CantSend;
-import app.unichat.service.Forwarding;
 import app.unichat.service.MockChatService;
 import app.unichat.support.I18n;
 import app.unichat.ui.FxWait;
@@ -62,12 +61,12 @@ class ForwardBarUiTest {
             }
         };
         svc.noAutoReplies();
-        List<Message> one = svc.messages(FROM).stream().filter(m -> m.type() == MessageType.TEXT).limit(1).toList();
-        Forwarding.Job job = Forwarding.send(svc, one, List.of(TO), m -> null, true);
-        job.done().get();
+        List<String> one = svc.messages(FROM).stream().filter(m -> m.type() == MessageType.TEXT).limit(1).map(Message::id).toList();
+        app.unichat.api.Forwards forwards = app.unichat.service.WindowViews.ofItsOwn(svc).forwards("bar");
+        forwards.forward(FROM, one, List.of(TO), List.of("gifs"));
+        FxWait.until("the forward ended", () -> forwards.going().shown() && !forwards.going().stoppable());
         return FxWait.fx(() -> {
-            ForwardBar bar = new ForwardBar(svc, id -> { });
-            bar.show(job);
+            ForwardBar bar = new ForwardBar(forwards, id -> { });
             List<String> texts = new java.util.ArrayList<>();
             for (Node n : bar.lookupAll(".label")) {
                 if (n instanceof Labeled l && l.getText() != null) texts.add(l.getText());

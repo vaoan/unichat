@@ -1,4 +1,4 @@
-package app.unichat.ui.timeline;
+package app.unichat.service.compose;
 
 import app.unichat.api.Preferences;
 import app.unichat.api.Core;

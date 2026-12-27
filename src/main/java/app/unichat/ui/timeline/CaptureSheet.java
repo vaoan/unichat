@@ -1,9 +1,8 @@
 package app.unichat.ui.timeline;
 
-import app.unichat.api.Core;
+import app.unichat.api.Forwards;
 import app.unichat.model.Chat;
 import app.unichat.service.ChatService;
-import app.unichat.service.SendAs;
 import app.unichat.support.Errors;
 import app.unichat.support.I18n;
 import app.unichat.ui.Chips;
@@ -33,10 +32,7 @@ import org.jspecify.annotations.Nullable;
 
 import java.io.File;
 import java.io.IOException;
-import java.nio.file.Files;
 import java.nio.file.Path;
-import java.time.LocalDate;
-import java.time.ZoneId;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.concurrent.CompletableFuture;
@@ -53,17 +49,11 @@ public final class CaptureSheet {
     private static final double PREVIEW_WIDTH = 380;
     private static final double PREVIEW_HEIGHT = 420;
 
-    /** Where what's made for sending goes (swept after a day, `OutgoingPhotos.prune`): a folder for each capture. */
-    private static Path sending() {
-        Path root = Core.preferences().dir().resolve("cache").resolve("sending");
-        app.unichat.support.Folders.deleteOlderThan(root, java.time.Duration.ofDays(1)); // also when no photo is sent
-        return root.resolve("capture-" + System.nanoTime());
-    }
-
     /** How it goes: one long picture, or pieces a phone's screen tall. */
     enum Format { LONG, PHONE }
 
     private final ChatService svc;
+    private final Forwards forwards;
     private final Consumer<Node> show;
     private final Runnable hide;
     private final Consumer<String> toast;
@@ -73,8 +63,10 @@ public final class CaptureSheet {
         return c.showDialog(w);
     };
 
-    public CaptureSheet(ChatService svc, Consumer<Node> show, Runnable hide, Consumer<String> toast) {
+    /** {@code forwards}: the core's, which writes the pictures, sends them and says what it did. */
+    public CaptureSheet(ChatService svc, Forwards forwards, Consumer<Node> show, Runnable hide, Consumer<String> toast) {
         this.svc = svc;
+        this.forwards = forwards;
         this.show = show;
         this.hide = hide;
         this.toast = toast;
@@ -206,27 +198,31 @@ public final class CaptureSheet {
             for (Button b : List.of(send, copy, save)) b.setDisable(!on);
         }
 
+        /** The pictures as PNG bytes, in order, for the core to write. */
+        CompletableFuture<List<byte[]>> pngs() {
+            List<Image> now = pictures;
+            List<java.awt.image.BufferedImage> drawn = now.stream().map(i -> SwingFXUtils.fromFXImage(i, null)).toList();
+            return CompletableFuture.supplyAsync(() -> {
+                List<byte[]> out = new ArrayList<>();
+                for (java.awt.image.BufferedImage b : drawn) {
+                    try {
+                        java.io.ByteArrayOutputStream bytes = new java.io.ByteArrayOutputStream();
+                        javax.imageio.ImageIO.write(b, "png", bytes);
+                        out.add(bytes.toByteArray());
+                    } catch (IOException e) {
+                        throw new java.io.UncheckedIOException(e);
+                    }
+                }
+                return out;
+            });
+        }
+
         /**
          * The pictures as PNG files, in order, into {@code dir} (never over a file there); null: a folder of their own
          * with what's made for sending, which is swept after a day: a capture of a private chat never stays for good.
          */
         CompletableFuture<List<Path>> files(@Nullable Path dir) {
-            List<Image> now = pictures;
-            String base = I18n.t("capture.fileName", app.unichat.model.FileNames.folder(chat.title()), LocalDate.now(ZoneId.systemDefault()));
-            return CompletableFuture.supplyAsync(() -> {
-                try {
-                    Path into = dir != null ? dir : Files.createDirectories(sending());
-                    List<Path> out = new ArrayList<>();
-                    for (int i = 0; i < now.size(); i++) {
-                        Path f = app.unichat.model.FileNames.free(into, base + (now.size() > 1 ? " (" + (i + 1) + ")" : "") + ".png");
-                        javax.imageio.ImageIO.write(SwingFXUtils.fromFXImage(now.get(i), null), "png", f.toFile());
-                        out.add(f);
-                    }
-                    return out;
-                } catch (IOException e) {
-                    throw new java.io.UncheckedIOException(e);
-                }
-            });
+            return pngs().thenCompose(p -> forwards.captureFiles(chat.id(), p, dir));
         }
 
         void copy() {
@@ -256,7 +252,7 @@ public final class CaptureSheet {
         void chooseChats() {
             List<Node> before = new ArrayList<>(card.getChildren());
             Button go = new Button(I18n.t("capture.send"));
-            ChatChooser chats = new ChatChooser(svc, to -> go.setDisable(to.isEmpty()));
+            ChatChooser chats = new ChatChooser(svc, forwards, I18n.t("forward.search"), to -> go.setDisable(to.isEmpty()));
             Label which = new Label(I18n.t("capture.sendTitle"));
             which.getStyleClass().add("sheet-title");
             Button back = new Button(I18n.t("capture.back"));
@@ -279,22 +275,16 @@ public final class CaptureSheet {
         }
 
         /**
-         * Each chat gets the pictures in order, through the upload queue (its bar, its pause between files, trying again,
-         * what went and what didn't): pieces as photos; one long picture as a document, as a photo the network shrank
-         * it to a strip no one can read (a photo's longest side is 2560 px).
+         * Each chat gets the pictures in order, through the core's upload queue (its bar, its pause between files, trying
+         * again, what went and what didn't), pieces as photos and one long picture as a document ({@link Forwards#sendCapture}).
          */
         void sendTo(List<String> to) {
-            SendAs as = format() == Format.LONG ? SendAs.DOCUMENT : SendAs.PHOTO;
-            var _ = files(null).whenComplete((fs, err) -> Platform.runLater(() -> {
-                if (err != null) {
-                    toast.accept(I18n.t("capture.failed", Errors.message(err)));
-                    return;
-                }
-                List<app.unichat.service.UploadQueue.Upload> uploads = new ArrayList<>();
-                for (String chatId : to) for (Path f : fs) uploads.add(new app.unichat.service.UploadQueue.Upload(chatId, f, null, as));
-                app.unichat.service.FileSendings.of(svc).addAll(uploads);
-                toast.accept(I18n.n("capture.sending", to.size()));
-            }));
+            boolean pieces = format() == Format.PHONE;
+            var _ = pngs().thenCompose(p -> forwards.sendCapture(chat.id(), p, pieces, to)) // the core says it's going
+                    .exceptionally(err -> {
+                        Platform.runLater(() -> toast.accept(I18n.t("capture.failed", Errors.message(err))));
+                        return null;
+                    });
         }
     }
 }

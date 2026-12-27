@@ -66,6 +66,7 @@ class QuickReactionsUiTest {
                 window[0].close();
             });
             Files.deleteIfExists(Settings.dataDir().resolve("media-library.json"));
+            app.unichat.service.picks.Libraries.forget();
         }
     }
 
@@ -82,6 +83,7 @@ class QuickReactionsUiTest {
         // The data folder is the whole run's: no history in, none left for the next test.
         Path library = Settings.dataDir().resolve("media-library.json");
         Files.deleteIfExists(library);
+        app.unichat.service.picks.Libraries.forget(); // the one every window shares, read again from nothing
         try {
             MockChatService svc = new MockChatService();
             Stage[] window = new Stage[1];
@@ -113,6 +115,7 @@ class QuickReactionsUiTest {
             FxWait.onFx(window[0]::close);
         } finally {
             Files.deleteIfExists(library);
+            app.unichat.service.picks.Libraries.forget();
         }
     }
 

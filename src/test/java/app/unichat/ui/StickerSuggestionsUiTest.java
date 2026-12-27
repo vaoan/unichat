@@ -183,6 +183,7 @@ class StickerSuggestionsUiTest {
         FxWait.until("offered", () -> offered().size() == 1);
         svc.sendText(chat, "😂", null).get();
         Message mine = svc.messages(chat).getLast();
+        FxWait.until("on the server, so it can be edited", () -> svc.messages(chat).getLast().status() != app.unichat.model.MessageStatus.SENDING);
         FxWait.onFx(() -> Present.of(find(view)).composer().edit(mine));  // the box already holds "😂": no text changes
         FxWait.settled();
         assertTrue(offered().isEmpty(), "an edit stays a text: no sticker can take its place");

@@ -35,7 +35,7 @@ class EmojiScrollPerfUiTest {
         app.unichat.model.MediaLibrary library = new app.unichat.model.MediaLibrary(dir.resolve("media-library.json"));
         long t0 = System.nanoTime();
         Parent panel = FxWait.fx(() -> {
-            Parent p = EmojiGrid.panel(library, e -> { }, t -> { }).node();
+            Parent p = EmojiGrid.panel(TestPicks.of(new app.unichat.service.MockChatService(), library), e -> { }, t -> { }).node();
             Stage stage = new Stage();
             Scene scene = new Scene(new StackPane(p), 330, 700);
             scene.getStylesheets().add(EmojiScrollPerfUiTest.class.getResource("/app/unichat/css/app.css").toExternalForm());

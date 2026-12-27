@@ -4,6 +4,7 @@ import app.unichat.ui.chats.ChatMenus;
 import app.unichat.ui.media.MediaOpening;
 import app.unichat.ui.media.MediaSaver;
 import app.unichat.ui.media.MediaViewer;
+import app.unichat.api.Picks;
 import app.unichat.model.MediaLibrary;
 import app.unichat.support.I18n;
 import javafx.scene.Node;
@@ -24,13 +25,13 @@ public final class LibraryMenu {
      * {@code use}: sends the sticker/GIF or inserts the emoji; null when it can't be used here. {@code svc}: where the
      * sticker or GIF comes from, for "see it big".
      */
-    static void attach(Node tile, MediaLibrary library, MediaLibrary.Item item, @Nullable Runnable use, Consumer<String> toast,
+    static void attach(Node tile, Picks library, MediaLibrary.Item item, @Nullable Runnable use, Consumer<String> toast,
                        app.unichat.service.@Nullable MediaSource svc) {
         attach(tile, library, item, use, toast, svc, null);
     }
 
     /** {@code showSet}: opens a sticker's set (Telegram's), when it has one; null where there's nowhere to show it. */
-    static void attach(Node tile, MediaLibrary library, MediaLibrary.Item item, @Nullable Runnable use, Consumer<String> toast,
+    static void attach(Node tile, Picks library, MediaLibrary.Item item, @Nullable Runnable use, Consumer<String> toast,
                        app.unichat.service.@Nullable MediaSource svc, @Nullable Consumer<String> showSet) {
         tile.setOnContextMenuRequested(e -> {
             ContextMenu menu = menu(library, item, use, toast);
@@ -67,7 +68,7 @@ public final class LibraryMenu {
         }
     }
 
-    static ContextMenu menu(MediaLibrary library, MediaLibrary.Item item, @Nullable Runnable use, Consumer<String> toast) {
+    static ContextMenu menu(Picks library, MediaLibrary.Item item, @Nullable Runnable use, Consumer<String> toast) {
         ContextMenu menu = new ContextMenu();
         String what = switch (item.kind()) {
             case EMOJI -> I18n.t("library.kind.emoji");

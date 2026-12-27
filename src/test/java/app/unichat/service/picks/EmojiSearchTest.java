@@ -1,4 +1,4 @@
-package app.unichat.ui.emoji;
+package app.unichat.service.picks;
 
 import org.junit.jupiter.api.Test;
 
@@ -9,7 +9,7 @@ import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 class EmojiSearchTest {
-    private static final List<String> ALL = EmojiPicker.CATEGORIES.values().stream().flatMap(List::stream).toList();
+    private static final List<String> ALL = EmojiList.all();
     private final EmojiSearch es = EmojiSearch.forLanguage("es");
 
     @Test

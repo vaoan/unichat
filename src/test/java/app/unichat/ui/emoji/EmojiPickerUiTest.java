@@ -45,7 +45,7 @@ class EmojiPickerUiTest {
         java.nio.file.Path dir = java.nio.file.Files.createTempDirectory("emoji-menu");
         app.unichat.model.MediaLibrary library = new app.unichat.model.MediaLibrary(dir.resolve("media-library.json"));
         Button b = FxWait.fx(() -> {
-            Button btn = EmojiPicker.button("😀", e -> { }, library, t -> { });
+            Button btn = EmojiPicker.button("😀", e -> { }, TestPicks.of(new app.unichat.service.MockChatService(), library), t -> { });
             Stage stage = new Stage();
             VBox root = new VBox(btn);
             root.setStyle("-fx-font-size: 13px;");
@@ -87,7 +87,7 @@ class EmojiPickerUiTest {
         Platform.setImplicitExit(false);
         FxWait.fx(EmojiArt::pictures).get(); // JUnit's own timeout catches one that never ends
         EmojiGrid grid = FxWait.fx(() -> {
-            EmojiGrid g = new EmojiGrid(null, EmojiGrid.Mode.PLAIN, e -> { }, t -> { });
+            EmojiGrid g = new EmojiGrid(TestPicks.fresh(), EmojiGrid.Mode.PLAIN, e -> { }, t -> { });
             Stage stage = new Stage();
             Scene scene = new Scene(g, 340, 600);
             scene.getStylesheets().add(EmojiPickerUiTest.class.getResource("/app/unichat/css/app.css").toExternalForm());
@@ -102,7 +102,7 @@ class EmojiPickerUiTest {
         FxWait.until("the rows are laid out", () -> !list.getItems().isEmpty());
         List<String> listed = FxWait.fx(() -> list.getItems().stream().filter(r -> r instanceof EmojiRows.Emojis)
                 .flatMap(r -> ((EmojiRows.Emojis) r).emoji().stream()).toList());
-        int total = EmojiPicker.CATEGORIES.values().stream().mapToInt(List::size).sum();
+        int total = app.unichat.service.picks.EmojiList.groups().values().stream().mapToInt(List::size).sum();
         assertEquals(total, listed.size(), "the Mac's font joins all of them: none left out");
         for (String e : List.of("🇨🇴", "👨‍🦰", "#️⃣", "❤️‍🔥", "🏳️‍🌈", "🫠")) {
             int row = FxWait.fx(() -> {
@@ -138,7 +138,7 @@ class EmojiPickerUiTest {
         Platform.setImplicitExit(false);
         java.util.concurrent.CompletableFuture<String> picked = new java.util.concurrent.CompletableFuture<>();
         EmojiGrid grid = FxWait.fx(() -> {
-            EmojiGrid g = new EmojiGrid(null, EmojiGrid.Mode.PLAIN, picked::complete, t -> { });
+            EmojiGrid g = new EmojiGrid(TestPicks.fresh(), EmojiGrid.Mode.PLAIN, picked::complete, t -> { });
             Stage stage = new Stage();
             stage.setScene(new Scene(g, 340, 500));
             stage.show();

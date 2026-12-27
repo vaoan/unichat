@@ -1,26 +1,22 @@
 package app.unichat.ui.timeline;
 
-import app.unichat.api.Core;
-import app.unichat.service.SendAs;
+import app.unichat.api.MessageBox;
 import javafx.embed.swing.SwingFXUtils;
 import javafx.scene.image.Image;
 import javafx.scene.input.Clipboard;
-
-import java.io.File;
-import java.io.IOException;
-import java.nio.file.Files;
-import java.nio.file.Path;
-import java.time.LocalDateTime;
-import java.time.ZoneId;
-import java.time.format.DateTimeFormatter;
-import java.util.List;
-import java.util.Locale;
-import javax.imageio.ImageIO;
 import org.jspecify.annotations.Nullable;
 
+import javax.imageio.ImageIO;
+import java.io.ByteArrayOutputStream;
+import java.io.File;
+import java.io.IOException;
+import java.nio.file.Path;
+import java.util.List;
+
 /**
- * What pasting in the message box sends when it isn't text: files copied in Finder or Explorer, or a picture copied from
- * a web page or an app (which only exists in the clipboard, so it's saved as a PNG first).
+ * Pasting in the message box when it isn't text, as this window reads its clipboard: files copied in Finder or Explorer,
+ * or a picture copied from a web page or an app (which only exists in the clipboard, so it goes as PNG bytes). What is
+ * sent, and how, is the core's ({@link MessageBox#paste}).
  */
 final class Pasting {
     /** What was copied: files, plain text and a picture, each possibly missing. */
@@ -29,30 +25,41 @@ final class Pasting {
             return new Copied(c.hasFiles() ? c.getFiles() : List.of(), c.hasString() ? c.getString() : null,
                     c.hasImage() ? c.getImage() : null);
         }
-    }
 
-    /** Files to send, and how. */
-    record Send(List<File> files, SendAs as) {}
+        boolean hasFiles() { return !files.isEmpty(); }
+
+        boolean hasText() { return text != null && !text.isEmpty(); }
+
+        boolean hasImage() { return image != null && !image.isError(); }
+    }
 
     private Pasting() {}
 
-    /** Where pictures from the clipboard are saved: with the photos made for sending, deleted after a day. */
-    static Path folder() {
-        return Core.preferences().dir().resolve("cache").resolve("sending").resolve("pasted-" + System.currentTimeMillis());
+    /**
+     * Sends what was copied, as the core says it goes: files as dropped, a picture as a photo. False when it's text, for
+     * the box to paste.
+     */
+    static boolean send(MessageBox box, String chatId, Copied c) throws IOException {
+        String what = box.paste(c.hasFiles(), c.hasText(), c.hasImage());
+        if ("files".equals(what)) {
+            var _ = box.attach(chatId, "file", c.files().stream().map(File::toPath).toList());
+            return true;
+        }
+        Image image = c.image();
+        if (!"image".equals(what) || image == null) return false;
+        var _ = box.pasteImage(chatId, png(image));
+        return true;
     }
 
-    /**
-     * What to send, or null to paste as text. Files win (Finder also copies their names and icon); text wins over a
-     * picture (Office copies a picture of the text along with it).
-     */
-    static @Nullable Send toSend(Copied c, Path dir) throws IOException {
-        if (c.files() != null && !c.files().isEmpty()) return new Send(List.copyOf(c.files()), SendAs.AS_IS);
-        Image image = c.image();
-        String text = c.text();
-        if (image == null || image.isError() || (text != null && !text.isEmpty())) return null;
-        Files.createDirectories(dir);
-        Path png = dir.resolve("image-" + LocalDateTime.now(ZoneId.systemDefault()).format(DateTimeFormatter.ofPattern("yyyyMMdd-HHmmss", Locale.ROOT)) + ".png");
-        if (!ImageIO.write(SwingFXUtils.fromFXImage(image, null), "png", png.toFile())) throw new IOException("no PNG writer");
-        return new Send(List.of(png.toFile()), SendAs.PHOTO);
+    /** {@code image} as PNG bytes. */
+    static byte[] png(Image image) throws IOException {
+        ByteArrayOutputStream out = new ByteArrayOutputStream();
+        if (!ImageIO.write(SwingFXUtils.fromFXImage(image, null), "png", out)) throw new IOException("no PNG writer");
+        return out.toByteArray();
+    }
+
+    /** The paths of {@code files}. */
+    static List<Path> paths(List<File> files) {
+        return files.stream().map(File::toPath).toList();
     }
 }

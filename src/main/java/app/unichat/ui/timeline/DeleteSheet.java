@@ -2,7 +2,7 @@ package app.unichat.ui.timeline;
 
 import app.unichat.model.Chat;
 import app.unichat.model.Message;
-import app.unichat.support.I18n;
+import app.unichat.api.Forwards;
 import javafx.application.Platform;
 import javafx.scene.Group;
 import javafx.scene.Node;
@@ -17,62 +17,62 @@ import java.util.List;
 import java.util.function.Consumer;
 
 /**
- * Deleting messages for everyone asks twice, in the window's overlay: what goes ("“…” y 2 más") and then "¿Seguro?",
- * with the safe answer focused both times, so neither a stray click nor Enter deletes. Only the second yes does.
+ * Deleting messages for everyone asks twice, in the window's overlay: what goes ("“…” and 2 more") and then "Are you
+ * sure?", with the safe answer focused both times, so neither a stray click nor Enter deletes. Only the second yes does.
+ * The questions and the deleting are the core's ({@link Forwards#deleteFirst}).
  */
 public final class DeleteSheet {
     private static final double WIDTH = 380;
-    /** How much of the first message the question quotes. */
-    private static final int QUOTE = 60;
 
+    private final Forwards forwards;
     private final Consumer<Node> show;
     private final Runnable hide;
 
     /** {@code show} and {@code hide}: the window's overlay, as the forward sheet uses it. */
-    public DeleteSheet(Consumer<Node> show, Runnable hide) {
+    public DeleteSheet(Forwards forwards, Consumer<Node> show, Runnable hide) {
+        this.forwards = forwards;
         this.show = show;
         this.hide = hide;
     }
 
-    /** Asks about deleting {@code messages} (in the chat's order) of {@code chat}; {@code delete} runs after the second yes. */
-    void ask(List<Message> messages, Chat chat, Runnable delete) {
+    /** Asks about deleting {@code messages} (in the chat's order) of {@code chat}; after the second yes the core deletes them and {@code deleted} runs. */
+    void ask(List<Message> messages, Chat chat, Runnable deleted) {
         if (messages.isEmpty()) return;
+        List<String> ids = messages.stream().map(Message::id).toList();
         VBox card = new VBox();
         card.getStyleClass().addAll("card", "folder-dialog", "delete-sheet");
         card.setPrefWidth(WIDTH);
-        first(card, messages, chat, delete);
+        Forwards.Question first = forwards.deleteFirst(chat.id(), ids);
+        Label preview = new Label(first.text());
+        preview.getStyleClass().add("delete-preview");
+        Button next = danger(first.go());
+        next.setOnAction(e -> second(card, chat.id(), ids, deleted));
+        fill(card, first, preview, next);
         show.accept(new Group(card)); // in a Group: the overlay stretches a Region to the window's height
     }
 
-    private void first(VBox card, List<Message> messages, Chat chat, Runnable delete) {
-        Label preview = new Label(preview(messages));
-        preview.getStyleClass().add("delete-preview");
-        Button next = danger(I18n.t("delete.next"));
-        next.setOnAction(e -> second(card, messages.size(), chat, delete));
-        fill(card, I18n.n("delete.title", messages.size()), preview, next);
-    }
-
-    private void second(VBox card, int count, Chat chat, Runnable delete) {
-        Label why = new Label(I18n.n("delete.sureText", count, chat.title()));
-        Button yes = danger(I18n.t("delete.yes"));
+    private void second(VBox card, String chatId, List<String> ids, Runnable deleted) {
+        Forwards.Question sure = forwards.deleteSure(chatId, ids);
+        Button yes = danger(sure.go());
         yes.setOnAction(e -> {
             hide.run();
-            delete.run();
+            deleted.run();
+            var _ = forwards.delete(chatId, ids); // the core says how it went
         });
-        fill(card, I18n.t("delete.sure"), why, yes);
+        fill(card, sure, new Label(sure.text()), yes);
     }
 
     /** The card's question, what it says, and its two answers: the safe one first, and focused. */
-    private void fill(VBox card, String question, Label text, Button go) {
-        Label title = new Label(question);
+    private void fill(VBox card, Forwards.Question q, Label text, Button go) {
+        Label title = new Label(q.title());
         title.getStyleClass().add("sheet-title");
         title.setWrapText(true);
         text.setWrapText(true);
         text.setMinHeight(Region.USE_PREF_SIZE);
-        Button cancel = new Button(I18n.t("folders.dialog.cancel"));
+        Button cancel = new Button(q.cancel());
         cancel.getStyleClass().add("secondary-button");
         cancel.setCancelButton(true);
-        cancel.setAccessibleHelp(question + " " + text.getText()); // the focus starts here: a screen reader says what's asked
+        cancel.setAccessibleHelp(q.title() + " " + text.getText()); // the focus starts here: a screen reader says what's asked
         cancel.setOnAction(e -> hide.run());
         Region grow = new Region();
         HBox.setHgrow(grow, Priority.ALWAYS);
@@ -84,17 +84,5 @@ public final class DeleteSheet {
         Button b = new Button(text);
         b.getStyleClass().add("danger-button");
         return b;
-    }
-
-    /** The first message quoted (its text, else its file's name or what it is), and how many more go with it. */
-    static String preview(List<Message> messages) {
-        Message m = messages.getFirst();
-        String body = m.body();
-        String name = m.fileName();
-        String text = body == null || body.isBlank() ? name == null ? "" : name : body;
-        text = text.strip().replaceAll("\\s+", " ");
-        if (text.codePointCount(0, text.length()) > QUOTE) text = text.substring(0, text.offsetByCodePoints(0, QUOTE)) + "…";
-        String quote = I18n.t("delete.preview", text);
-        return messages.size() == 1 ? quote : I18n.t("delete.previewMore", quote, messages.size() - 1);
     }
 }

@@ -1,10 +1,9 @@
 package app.unichat.ui.timeline;
 
+import app.unichat.api.Forwards;
 import app.unichat.model.Chat;
 import app.unichat.service.ChatService;
-import app.unichat.support.I18n;
 import app.unichat.ui.SearchFields;
-import app.unichat.service.ChatFilter;
 import app.unichat.ui.chats.ChatLine;
 import javafx.collections.FXCollections;
 import javafx.collections.ObservableList;
@@ -27,32 +26,35 @@ import java.util.function.Consumer;
 
 /**
  * Choosing chats to send to, of any network and as many as wanted: a search (the ⌘K's), the chats one can write in, a
- * check each (a click, Space or Enter), and how many are chosen. For forwarding and for sending a capture.
+ * check each (a click, Space or Enter), and how many are chosen. For forwarding and for sending a capture. Which
+ * chats, and what's said of them, are the core's ({@link Forwards#targets}).
  */
 final class ChatChooser {
     private static final double LIST_HEIGHT = 260;
 
     private final ChatService svc;
+    private final Forwards forwards;
     private final Set<String> chosen = new LinkedHashSet<>();
     private final TextField search = new TextField();
-    private final ListView<Chat> list;
+    private final ListView<Forwards.Target> list;
     private final Label count = new Label();
     private final Consumer<List<String>> changed;
 
     /** {@code changed}: told what's chosen whenever it changes (a send button follows it). */
-    ChatChooser(ChatService svc, Consumer<List<String>> changed) {
+    ChatChooser(ChatService svc, Forwards forwards, String searchText, Consumer<List<String>> changed) {
         this.svc = svc;
+        this.forwards = forwards;
         this.changed = changed;
-        search.setPromptText(I18n.t("forward.search"));
-        search.setAccessibleText(I18n.t("forward.search"));
-        ObservableList<Chat> shown = FXCollections.observableArrayList(ChatFilter.writable(svc.chats(), "", false));
+        search.setPromptText(searchText);
+        search.setAccessibleText(searchText);
+        ObservableList<Forwards.Target> shown = FXCollections.observableArrayList(forwards.targets(""));
         list = new ListView<>(shown);
         list.getStyleClass().add("forward-chats");
         list.setPrefHeight(LIST_HEIGHT);
         count.getStyleClass().add("settings-help");
-        Consumer<Chat> toggle = c -> {
+        Consumer<Forwards.@org.jspecify.annotations.Nullable Target> toggle = c -> {
             if (c == null) return;
-            if (!chosen.remove(c.id())) chosen.add(c.id());
+            if (!chosen.remove(c.chatId())) chosen.add(c.chatId());
             sync();
         };
         list.setCellFactory(v -> new ChatCell(toggle));
@@ -63,7 +65,7 @@ final class ChatChooser {
             }
         });
         search.textProperty().addListener((o, a, q) -> {
-            shown.setAll(ChatFilter.writable(svc.chats(), q, false));
+            shown.setAll(forwards.targets(q));
             if (!shown.isEmpty()) list.getSelectionModel().select(0);
         });
         search.addEventFilter(KeyEvent.KEY_PRESSED, e -> {
@@ -91,18 +93,18 @@ final class ChatChooser {
     void focus() { search.requestFocus(); }
 
     private void sync() {
-        count.setText(chosen.isEmpty() ? I18n.t("forward.noneChosen") : I18n.n("forward.chosen", chosen.size()));
+        count.setText(forwards.chosen(chosen.size()));
         for (Node n : list.lookupAll(".list-cell")) if (n instanceof ChatCell cell) cell.sync();
         changed.accept(chosen());
     }
 
     /** A chat to choose: its check, picture, name and network. */
-    private final class ChatCell extends ListCell<Chat> {
+    private final class ChatCell extends ListCell<Forwards.Target> {
         private final CheckBox check = new CheckBox();
         private final ChatLine line = new ChatLine(svc);
         private final HBox row;
 
-        ChatCell(Consumer<Chat> toggle) {
+        ChatCell(Consumer<Forwards.@org.jspecify.annotations.Nullable Target> toggle) {
             check.setFocusTraversable(false);
             check.setOnAction(e -> toggle.accept(getItem()));
             HBox.setHgrow(line, Priority.ALWAYS);
@@ -114,25 +116,26 @@ final class ChatChooser {
         }
 
         @Override
-        protected void updateItem(Chat c, boolean empty) {
-            super.updateItem(c, empty);
-            if (empty || c == null) {
+        protected void updateItem(Forwards.Target t, boolean empty) {
+            super.updateItem(t, empty);
+            Chat c = empty || t == null ? null : svc.chat(t.chatId());
+            if (c == null) {
                 setGraphic(null);
                 setAccessibleText(null);
                 return;
             }
-            line.show(c, c.network().displayName());
+            line.show(c, t.network());
             sync();
             setGraphic(row);
         }
 
         /** Its check, and what a screen reader says, as chosen now. */
         void sync() {
-            Chat c = getItem();
-            if (c == null) return;
-            boolean on = chosen.contains(c.id());
+            Forwards.Target t = getItem();
+            if (t == null) return;
+            boolean on = chosen.contains(t.chatId());
             check.setSelected(on);
-            setAccessibleText(I18n.t(on ? "forward.chatChosen" : "forward.chatNotChosen", c.title(), c.network().displayName()));
+            setAccessibleText(on ? t.chosenA11y() : t.notChosenA11y());
         }
     }
 }

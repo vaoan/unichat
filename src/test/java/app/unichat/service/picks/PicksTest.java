@@ -1,0 +1,195 @@
+package app.unichat.service.picks;
+
+import app.unichat.api.Core;
+import app.unichat.api.GifSearching;
+import app.unichat.api.Picks;
+import app.unichat.model.Gif;
+import app.unichat.api.GifProviderInfo;
+import app.unichat.model.MediaLibrary;
+import app.unichat.model.Message;
+import app.unichat.model.RoomFeatures;
+import app.unichat.service.ScriptedChatService;
+import app.unichat.service.WindowStates;
+import app.unichat.service.WindowViews;
+import app.unichat.support.I18n;
+import app.unichat.support.ManualLater;
+import com.fasterxml.jackson.databind.ObjectMapper;
+import org.jspecify.annotations.Nullable;
+import org.junit.jupiter.api.AfterEach;
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.io.TempDir;
+
+import java.nio.file.Path;
+import java.time.Clock;
+import java.time.Instant;
+import java.time.ZoneOffset;
+import java.util.List;
+import java.util.concurrent.CompletableFuture;
+import java.util.concurrent.CopyOnWriteArrayList;
+import java.util.concurrent.atomic.AtomicInteger;
+
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertTrue;
+
+/** What a window offers to pick, as the core decides it: refusals, the GIF search's pace, the suggestions. */
+class PicksTest {
+    /** The demo, telling the stickers and GIFs sent. */
+    static final class Recorded extends ScriptedChatService {
+        final List<String> sent = new CopyOnWriteArrayList<>();
+        volatile java.util.Set<String> saved = java.util.Set.of();
+
+        @Override public void keepSaved(java.util.Collection<String> urls) { saved = java.util.Set.copyOf(urls); }
+
+        @Override public CompletableFuture<Void> sendSticker(String chatId, MediaLibrary.Item item, @Nullable String replyToId) {
+            sent.add("sticker:" + item.url() + (replyToId == null ? "" : "↩" + replyToId));
+            return CompletableFuture.completedFuture(null);
+        }
+
+        @Override public CompletableFuture<Void> sendGif(String chatId, Path file, String mime, int width, int height, @Nullable String replyToId) {
+            sent.add("gif:" + file.getFileName());
+            return CompletableFuture.completedFuture(null);
+        }
+
+        @Override public CompletableFuture<Path> media(@Nullable String url, int width, int height) {
+            return CompletableFuture.completedFuture(Path.of("saved.mp4"));
+        }
+    }
+
+    /** A provider that counts its searches. */
+    static final class Provider implements GifSearching {
+        final AtomicInteger asked = new AtomicInteger();
+
+        @Override public List<GifProviderInfo> providers() { return List.of(); }
+        @Override public int active() { return 1; }
+        @Override public List<Gif> search(String query, int limit) {
+            asked.incrementAndGet();
+            return List.of(new Gif("p", query, query, "https://p/" + query + ".gif", null, "https://p/" + query + ".gif", 10, 10));
+        }
+        @Override public List<Gif> trending(int limit) { return search("", limit); }
+        @Override public Path download(String url, String ext) { return Path.of("dl" + ext); }
+    }
+
+    @TempDir Path dir;
+    private final Recorded svc = new Recorded();
+    private final ManualLater later = new ManualLater();
+    private final Instant[] now = {Instant.parse("2026-12-26T10:00:00Z")};
+    private final Clock clock = new Clock() {
+        @Override public java.time.ZoneId getZone() { return ZoneOffset.UTC; }
+        @Override public Clock withZone(java.time.ZoneId zone) { return this; }
+        @Override public Instant instant() { return now[0]; }
+    };
+    private final WindowViews views = WindowViews.start(svc, WindowStates.inMemory(), later, clock, Runnable::run);
+    private final Picks picks = views.picks("w");
+    private final List<String> toasts = new CopyOnWriteArrayList<>();
+    private final Provider provider = new Provider();
+    private final MediaLibrary.Item sticker = new MediaLibrary.Item(MediaLibrary.Kind.STICKER, "mxc://s/a", "image/png", 8, 8, null);
+    private String chat;
+
+    @BeforeEach
+    void setUp() {
+        views.picking().useLibrary(new MediaLibrary(dir.resolve("lib.json")));
+        views.bars("w").onToast(t -> toasts.add(t.text()));
+        chat = svc.chats().get(0).id();
+        Core.use(provider);
+    }
+
+    @AfterEach
+    void stop() {
+        Core.use(GifSearching.NONE);
+        WindowViews.forget(svc);
+        svc.stop();
+    }
+
+    private void refuseAll() throws com.fasterxml.jackson.core.JsonProcessingException {
+        app.unichat.Present.of(svc.chat(chat)).setFeatures(RoomFeatures.parse(new ObjectMapper().readTree("{\"edit\":2}")));
+    }
+
+    @Test
+    void aChatThatRefusesStickersSaysSoAndSendsNothing() throws Exception {
+        refuseAll();
+        assertFalse(picks.takes(chat, MediaLibrary.Kind.STICKER));
+        picks.sendSticker(chat, sticker).get();
+        assertTrue(svc.sent.isEmpty());
+        assertEquals(List.of(I18n.t("library.stickerNotAccepted")), toasts);
+    }
+
+    @Test
+    void aGifTheChatRefusesIsSaidAndNotSent() throws Exception {
+        refuseAll();
+        picks.sendGif(chat, new MediaLibrary.Item(MediaLibrary.Kind.GIF, "mxc://g/a", "video/mp4", 8, 8, null)).get();
+        assertTrue(svc.sent.isEmpty());
+        assertEquals(List.of(I18n.t("library.gifNotAccepted")), toasts);
+    }
+
+    @Test
+    void aStickerAnswersTheReplyAndGoesAmongTheRecents() throws Exception {
+        Message theirs = svc.messages(chat).stream().filter(m -> !m.outgoing()).findFirst().orElseThrow();
+        views.messageBox("w").reply(chat, theirs.id());
+        picks.sendSticker(chat, sticker).get();
+        assertEquals(List.of("sticker:mxc://s/a↩" + theirs.id()), svc.sent);
+        assertEquals(List.of(sticker), picks.recents(MediaLibrary.Kind.STICKER));
+        picks.sendSticker(chat, sticker).get();
+        assertEquals("sticker:mxc://s/a", svc.sent.getLast(), "the reply was the first's");
+    }
+
+    @Test
+    void theGifSearchWaitsForThePauseAndItsResultsStandTenMinutes() {
+        picks.searchGifs("g");
+        picks.searchGifs("ga");
+        later.runDue(449);
+        assertEquals(0, provider.asked.get(), "still typing");
+        later.runDue(450);
+        assertEquals(1, provider.asked.get(), "only the last change is searched");
+        assertEquals(List.of("ga"), picks.gifs().found().stream().map(Gif::id).toList());
+        assertEquals(I18n.t("gif.results"), picks.gifs().title());
+        picks.searchGifs("ga");
+        later.runAll();
+        assertEquals(1, provider.asked.get(), "the same search again is what's shown");
+        now[0] = now[0].plusSeconds(600);
+        picks.searchGifs("ga");
+        later.runAll();
+        assertEquals(2, provider.asked.get(), "ten minutes later it's asked again");
+    }
+
+    @Test
+    void withNoProviderTheTabSaysHowToTurnOneOn() {
+        Core.use(GifSearching.NONE);
+        picks.searchGifs("");
+        later.runAll();
+        assertEquals(I18n.t("gif.needProvider"), picks.gifs().notice());
+    }
+
+    @Test
+    void oneEmojiAloneSuggestsItsStickersButNotWhileEditing() throws Exception {
+        com.fasterxml.jackson.databind.JsonNode info = new ObjectMapper().readTree("{\"fi.mau.bridged_sticker\":{\"emoji\":\"😂\"}}");
+        for (int i = 0; i < Picks.MOST_SUGGESTED + 3; i++) {
+            picks.toggleFavorite(new MediaLibrary.Item(MediaLibrary.Kind.STICKER, "mxc://s/" + i, "image/png", 8, 8, info));
+        }
+        Picks.Suggested s = picks.suggestions(chat, "😂");
+        assertEquals(Picks.MOST_SUGGESTED, s.stickers().size(), "a row's worth");
+        assertEquals(I18n.t("sticker.suggestions", "😂"), s.a11y());
+        assertTrue(picks.suggestions(chat, "😂 hola").stickers().isEmpty(), "not with a word");
+        svc.sendText(chat, "mío", null).get();
+        Message mine = svc.messages(chat).getLast();
+        svc.rewrite(chat, mine.id(), x -> x.setStatus(app.unichat.model.MessageStatus.SENT)); // on the server: editable
+        assertEquals("mío", views.messageBox("w").edit(chat, mine.id()));
+        assertTrue(picks.suggestions(chat, "😂").stickers().isEmpty(), "an edit sends text");
+    }
+
+    @Test
+    void theEmojiAreFoundByTheirNames() {
+        assertTrue(picks.findEmoji("corazon rojo").contains("❤️") || picks.findEmoji("red heart").contains("❤️"));
+        assertEquals(EmojiList.all().size(), picks.groups().stream().mapToInt(g -> g.emoji().size()).sum());
+        assertEquals(EmojiList.QUICK, picks.quickReactions(6), "the usual six until there's history");
+    }
+
+    @Test
+    void aFavouriteIsKeptOnDiskByTheCoreWhicheverWindowSavedIt() {
+        picks.toggleFavorite(sticker);
+        assertTrue(svc.saved.contains(sticker.url()), "kept whatever the cache's limit: " + svc.saved);
+        picks.toggleFavorite(sticker);
+        assertFalse(svc.saved.contains(sticker.url()), "no longer once it isn't a favourite");
+    }
+}

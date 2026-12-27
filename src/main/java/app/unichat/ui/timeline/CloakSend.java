@@ -1,9 +1,6 @@
 package app.unichat.ui.timeline;
 
-import app.unichat.api.Core;
-import app.unichat.api.ProtectionLevel;
-import app.unichat.service.ChatMessaging;
-import app.unichat.support.I18n;
+import app.unichat.api.MessageBox;
 import javafx.application.Platform;
 import javafx.scene.Group;
 import javafx.scene.Node;
@@ -15,7 +12,6 @@ import javafx.scene.layout.HBox;
 import javafx.scene.layout.Priority;
 import javafx.scene.layout.Region;
 import javafx.scene.layout.VBox;
-import javafx.stage.FileChooser;
 
 import java.io.File;
 import java.util.function.Consumer;
@@ -27,15 +23,14 @@ import java.util.function.Consumer;
  */
 public final class CloakSend {
     private static final double WIDTH = 460;
-    private static final String LEVEL_KEY = "cloak.level";
 
-    private final ChatMessaging svc;
+    private final MessageBox box;
     private final Consumer<Node> show;
     private final Runnable hide;
     private final Consumer<String> toast;
 
-    public CloakSend(ChatMessaging svc, Consumer<Node> show, Runnable hide, Consumer<String> toast) {
-        this.svc = svc;
+    public CloakSend(MessageBox box, Consumer<Node> show, Runnable hide, Consumer<String> toast) {
+        this.box = box;
         this.show = show;
         this.hide = hide;
         this.toast = toast;
@@ -43,48 +38,42 @@ public final class CloakSend {
 
     /** Asks for the level, then the picture, for {@code chatId}; {@code after} runs once the sheet closes. */
     public void open(String chatId, Runnable after) {
-        if (chatId == null) return;
-        if (!Core.protection().canInstall()) {
-            toast.accept(I18n.t("cloak.unsupported"));
+        MessageBox.ProtectSheet sheet = box.protectSheet();
+        if (!sheet.refusal().isEmpty()) {
+            toast.accept(sheet.refusal());
             return;
         }
-        if (Core.protection().status().busy()) {
-            toast.accept(I18n.t("cloak.busy"));
-            return;
-        }
-        Label title = new Label(I18n.t("cloak.title"));
+        Label title = new Label(sheet.title());
         title.getStyleClass().add("sheet-title");
-        Label intro = wrapped(I18n.t("cloak.intro"));
+        Label intro = wrapped(sheet.intro());
         ToggleGroup levels = new ToggleGroup();
         VBox choices = new VBox(8);
-        ProtectionLevel chosen = chosenLevel();
-        for (ProtectionLevel l : ProtectionLevel.values()) {
-            RadioButton r = new RadioButton(I18n.t("cloak.level." + l.name()));
+        for (MessageBox.Level l : sheet.levels()) {
+            RadioButton r = new RadioButton(l.label());
             r.setToggleGroup(levels);
-            r.setUserData(l);
-            r.setSelected(l == chosen);
-            Label help = wrapped(I18n.t("cloak.level." + l.name() + ".help"));
+            r.setUserData(l.id());
+            r.setSelected(l.id().equals(sheet.chosen()));
+            Label help = wrapped(l.help());
             help.getStyleClass().add("settings-help");
             r.setAccessibleHelp(help.getText());
             choices.getChildren().add(new VBox(2, r, help));
         }
         VBox card = new VBox(12, title, intro, choices);
-        if (!Core.protection().installed()) card.getChildren().add(wrapped(I18n.t("cloak.download", Core.protection().downloadMb())));
-        Button cancel = new Button(I18n.t("folders.dialog.cancel"));
+        if (!sheet.download().isEmpty()) card.getChildren().add(wrapped(sheet.download()));
+        Button cancel = new Button(sheet.cancel());
         cancel.getStyleClass().add("secondary-button");
         cancel.setCancelButton(true);
         cancel.setOnAction(e -> hide.run());
-        Button go = new Button(I18n.t("cloak.choose"));
+        Button go = new Button(sheet.choose());
         go.getStyleClass().add("primary-button");
         go.setDefaultButton(true);
         go.setMinWidth(Region.USE_PREF_SIZE);
         cancel.setMinWidth(Region.USE_PREF_SIZE);
         go.setOnAction(e -> {
-            ProtectionLevel level = (ProtectionLevel) levels.getSelectedToggle().getUserData();
-            Core.preferences().set(LEVEL_KEY, level.name());
+            String level = (String) levels.getSelectedToggle().getUserData();
             javafx.stage.Window w = go.getScene().getWindow();
             hide.run();
-            choosePicture(w, chatId, level);
+            choosePicture(w, chatId, level, sheet);
         });
         Region grow = new Region();
         HBox.setHgrow(grow, Priority.ALWAYS);
@@ -98,25 +87,11 @@ public final class CloakSend {
         Platform.runLater(() -> ((Node) levels.getSelectedToggle()).requestFocus());
     }
 
-    private void choosePicture(javafx.stage.Window w, String chatId, ProtectionLevel level) {
-        FileChooser fc = new FileChooser();
-        fc.setTitle(I18n.t("cloak.choose"));
-        fc.getExtensionFilters().add(new FileChooser.ExtensionFilter(I18n.t("composer.attach.photos"),
-                "*.jpg", "*.jpeg", "*.png", "*.webp", "*.bmp", "*.gif"));
-        File f = fc.showOpenDialog(w);
+    private void choosePicture(javafx.stage.Window w, String chatId, String level, MessageBox.ProtectSheet sheet) {
+        File f = Composer.chooser(sheet.choose(), sheet.filterLabel(), sheet.extensions()).showOpenDialog(w);
         if (f == null) return;
-        // The core protects it and sends it once protected, whatever happens to this window meanwhile.
-        var _ = app.unichat.service.FileSendings.of(svc).protectAndSend(chatId, f.toPath(), level).whenComplete((v, err) -> {
-            if (err != null) Platform.runLater(() -> toast.accept(app.unichat.support.Errors.shown(err)));
-        });
-    }
-
-    private static ProtectionLevel chosenLevel() {
-        try {
-            return ProtectionLevel.valueOf(Core.preferences().getString(LEVEL_KEY, ProtectionLevel.MEDIUM.name()));
-        } catch (IllegalArgumentException e) {
-            return ProtectionLevel.MEDIUM;
-        }
+        // The core protects it and sends it once protected, whatever happens to this window meanwhile; it says what failed.
+        var _ = box.protect(chatId, level, f.toPath());
     }
 
     private static Label wrapped(String text) {

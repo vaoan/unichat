@@ -1,4 +1,4 @@
-package app.unichat.ui.timeline;
+package app.unichat.service.compose;
 
 import app.unichat.Present;
 import app.unichat.model.Chat;

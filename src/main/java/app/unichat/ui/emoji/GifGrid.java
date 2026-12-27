@@ -1,24 +1,16 @@
 package app.unichat.ui.emoji;
 
-import app.unichat.model.Gif;
-
-import app.unichat.api.GifSearching;
-
-import app.unichat.api.Core;
-
-import app.unichat.ui.Labels;
-import app.unichat.ui.SearchFields;
-import app.unichat.ui.media.MediaTile;
-import app.unichat.ui.media.MediaLoading;
-import app.unichat.ui.media.MessageMedia;
+import app.unichat.api.Picks;
 import app.unichat.model.Chat;
+import app.unichat.model.Gif;
 import app.unichat.model.MediaLibrary;
-import app.unichat.model.RoomFeatures;
-import app.unichat.service.CantSend;
 import app.unichat.service.ChatService;
 import app.unichat.support.I18n;
-import javafx.animation.PauseTransition;
-import javafx.application.Platform;
+import app.unichat.ui.Labels;
+import app.unichat.ui.SearchFields;
+import app.unichat.ui.media.MediaLoading;
+import app.unichat.ui.media.MediaTile;
+import app.unichat.ui.media.MessageMedia;
 import javafx.scene.Node;
 import javafx.scene.control.Label;
 import javafx.scene.control.ScrollPane;
@@ -26,60 +18,49 @@ import javafx.scene.control.TextField;
 import javafx.scene.image.Image;
 import javafx.scene.image.ImageView;
 import javafx.scene.layout.FlowPane;
+import javafx.scene.layout.StackPane;
 import javafx.scene.layout.VBox;
-import javafx.util.Duration;
+import org.jspecify.annotations.Nullable;
 
-import java.nio.file.Path;
 import java.util.List;
-import java.util.concurrent.CompletableFuture;
 import java.util.function.Consumer;
 import java.util.function.Supplier;
-import javafx.scene.layout.StackPane;
-import org.jspecify.annotations.Nullable;
 
 /**
  * GIFs tab: search across the providers turned on in Ajustes → GIFs, plus favourite and recent GIFs (shared by every
- * chat). A chosen GIF is downloaded and sent flagged as a GIF; recents keep it for any other chat or network.
+ * chat). The search, its pause and how long its results stand, whether the chat takes a GIF and sending it are the
+ * core's ({@link Picks}); this draws them.
  */
 public final class GifGrid extends VBox {
     private static final int TILE_W = 132;
     private static final int TILE_H = 100;
-    private static final int LIMIT = 24;
 
-    private final Supplier<@Nullable String> takeReply;
     private final ChatService svc;
-    private final MediaLibrary library;
+    private final Picks picks;
     private final Supplier<@Nullable Chat> chat;
     private final Consumer<String> toast;
     private final TextField search = new TextField();
     private final VBox content = new VBox(10);
-    /** Favourites and recents: rebuilt alone when the library changes (no new provider search). */
-    private final VBox libraryBox = new VBox(10);
-    private final PauseTransition debounce = new PauseTransition(Duration.millis(450));
-    private int generation;
     private final TileCache libraryTiles = new TileCache();
-    /** What the results on screen were searched for, and when; trending changes, so not for ever. */
-    private @Nullable String resultsFor;
-    private long resultsAt;
-    private static final long RESULTS_LAST_MS = 10 * 60_000;
+    private final TileCache foundTiles = new TileCache();
+    /** What's drawn of the results: the same again draws nothing anew. */
+    private @Nullable Object drawn;
 
-    public GifGrid(ChatService svc, MediaLibrary library, Supplier<@Nullable Chat> chat, Supplier<@Nullable String> takeReply, Consumer<String> toast) {
+    public GifGrid(ChatService svc, Picks picks, Supplier<@Nullable Chat> chat, Consumer<String> toast) {
         super(8);
-        this.takeReply = takeReply;
         this.svc = svc;
-        this.library = library;
+        this.picks = picks;
         this.chat = chat;
         this.toast = toast;
         getStyleClass().add("gif-grid");
         search.setPromptText(I18n.t("gif.search"));
         search.getStyleClass().addAll("search-field", "gif-search");
         search.setAccessibleText(I18n.t("gif.search"));
-        search.setOnAction(e -> refresh());
-        debounce.setOnFinished(e -> refresh());
-        library.addListener(() -> Platform.runLater(() -> {
-            if (getScene() != null) refreshLibrary();
-        }));
-        search.textProperty().addListener((o, a, b) -> debounce.playFromStart());
+        search.setOnAction(e -> picks.searchGifs(search.getText()));
+        search.textProperty().addListener((o, a, b) -> picks.searchGifs(b));
+        PickNews.listen(picks, () -> {
+            if (getScene() != null) draw();
+        });
         ScrollPane scroll = new ScrollPane(content);
         scroll.setFitToWidth(true);
         scroll.getStyleClass().add("side-panel-scroll");
@@ -87,64 +68,55 @@ public final class GifGrid extends VBox {
         getChildren().addAll(SearchFields.clearable(search), scroll);
     }
 
-    /** Rebuilds for the open chat: notices, favourites/recents, then search results (or trending). */
+    /** Draws it for the open chat (the tab opened), asking the core for the search shown (its results may still stand). */
     public void refresh() {
-        String q0 = search.getText().strip();
-        String shownFor = q0 + "|" + accepts() + "|" + Core.gifs().active();
-        // Changing chats shouldn't search the web again or reload what's on screen.
-        if (shownFor.equals(resultsFor) && System.currentTimeMillis() - resultsAt < RESULTS_LAST_MS) {
-            refreshLibrary();
-            return;
-        }
-        resultsFor = null;
-        int gen = ++generation;
-        content.getChildren().clear();
-        boolean accepted = accepts();
-        if (!accepted) content.getChildren().add(Labels.help(I18n.t("gif.networkRefuses")));
-        GifSearching providers = Core.gifs();
-        String q = search.getText().strip();
-        content.getChildren().add(libraryBox);
-        refreshLibrary();
-        if (providers.active() == 0) {
-            content.getChildren().add(Labels.help(I18n.t("gif.needProvider")));
-            return;
-        }
-        Label title = section(I18n.t(q.isEmpty() ? "gif.trending" : "gif.results"));
-        FlowPane grid = new FlowPane(6, 6);
-        Label loading = Labels.help(I18n.t("gif.searching"));
-        content.getChildren().addAll(title, loading, grid);
-        var _ = CompletableFuture.supplyAsync(() -> q.isEmpty() ? providers.trending(LIMIT) : providers.search(q, LIMIT))
-                .thenAccept(gifs -> Platform.runLater(() -> {
-                    if (gen != generation) return; // a newer search replaced this one
-                    content.getChildren().remove(loading);
-                    if (!gifs.isEmpty()) {
-                        resultsFor = shownFor;
-                        resultsAt = System.currentTimeMillis();
-                    }
-                    if (gifs.isEmpty()) content.getChildren().add(Labels.help(I18n.t("gif.noneFound")));
-                    for (Gif g : gifs) {
-                        Node tile = tile(new Image(g.previewUrl(), TILE_W * 2, 0, true, true, true),
-                                g.title().isBlank() ? "GIF" : g.title(), accepted, () -> sendFromProvider(g));
-                        // Favourites keep the provider's address; sending one later downloads it again.
-                        LibraryMenu.attach(tile, library, g.item(), accepted ? () -> sendFromProvider(g) : null, toast, svc);
-                        grid.getChildren().add(tile);
-                    }
-                }));
+        drawn = null;
+        picks.searchGifs(search.getText());
+        draw();
     }
 
+    /** Whether the open chat takes GIFs, as the core says. */
     boolean accepts() {
         Chat c = chat.get();
-        return c == null || c.features().accepts(RoomFeatures.GIF);
+        return picks.takes(c == null ? null : c.id(), MediaLibrary.Kind.GIF);
     }
 
-    private void refreshLibrary() {
+    /** Notices, favourites and recents (with no search), then the core's results. */
+    private void draw() {
+        boolean accepted = accepts();
+        Picks.Gifs gifs = picks.gifs();
+        List<MediaLibrary.Item> favorites = search.getText().isBlank() ? picks.favorites(MediaLibrary.Kind.GIF) : List.of();
+        List<MediaLibrary.Item> recents = search.getText().isBlank() ? picks.recents(MediaLibrary.Kind.GIF) : List.of();
+        Object now = List.of(accepted, gifs, favorites, recents);
+        if (now.equals(drawn)) return;
+        drawn = now;
         libraryTiles.next();
-        libraryBox.getChildren().clear();
-        if (!search.getText().isBlank()) return;
-        Chat c = chat.get();
-        boolean accepted = c == null || c.features().accepts(RoomFeatures.GIF);
-        libraryRow(true, library.favorites(MediaLibrary.Kind.GIF), accepted);
-        libraryRow(false, library.recents(MediaLibrary.Kind.GIF), accepted);
+        foundTiles.next();
+        content.getChildren().clear();
+        if (!accepted) content.getChildren().add(Labels.help(I18n.t("gif.networkRefuses")));
+        libraryRow(true, favorites, accepted);
+        libraryRow(false, recents, accepted);
+        if (!gifs.notice().isEmpty() && gifs.found().isEmpty() && !gifs.searching()
+                && gifs.notice().equals(I18n.t("gif.needProvider"))) {
+            content.getChildren().add(Labels.help(gifs.notice()));
+            return;
+        }
+        content.getChildren().add(section(gifs.title()));
+        if (gifs.searching()) content.getChildren().add(Labels.help(I18n.t("gif.searching")));
+        else if (!gifs.notice().isEmpty()) content.getChildren().add(Labels.help(gifs.notice()));
+        FlowPane grid = new FlowPane(6, 6);
+        for (Gif g : gifs.found()) {
+            MediaLibrary.Item item = g.item();
+            Runnable send = () -> send(item);
+            grid.getChildren().add(foundTiles.get(accepted + g.id(), () -> {
+                Node tile = tile(new ImageView(new Image(g.previewUrl(), TILE_W * 2, 0, true, true, true)),
+                        g.title().isBlank() ? "GIF" : g.title(), accepted, send);
+                // Favourites keep the provider's address; sending one later downloads it again.
+                LibraryMenu.attach(tile, picks, item, accepted ? send : null, toast, svc);
+                return tile;
+            }));
+        }
+        content.getChildren().add(grid);
     }
 
     private void libraryRow(boolean favorites, List<MediaLibrary.Item> items, boolean accepted) {
@@ -154,13 +126,12 @@ public final class GifGrid extends VBox {
             String what = I18n.t(favorites ? "library.gifFavorite" : "library.gifRecent");
             grid.getChildren().add(libraryTiles.get(what + accepted + i.url(), () -> libraryTile(i, what, accepted)));
         }
-        libraryBox.getChildren().addAll(section(I18n.t(favorites ? "library.favorites" : "library.recents")), grid);
+        content.getChildren().addAll(section(I18n.t(favorites ? "library.favorites" : "library.recents")), grid);
     }
 
     /** A saved GIF's tile for the open chat (also used by the Favoritos tab). */
     Node libraryTile(MediaLibrary.Item i, String what) {
-        Chat c = chat.get();
-        return libraryTile(i, what, c == null || c.features().accepts(RoomFeatures.GIF));
+        return libraryTile(i, what, accepts());
     }
 
     private Node libraryTile(MediaLibrary.Item i, String what, boolean accepted) {
@@ -169,66 +140,24 @@ public final class GifGrid extends VBox {
         // A provider's preview, through the media service too, so it's on disk from then on.
         MediaLibrary.Item shown = preview != null && preview.startsWith("http")
                 ? new MediaLibrary.Item(MediaLibrary.Kind.STICKER, preview, "image/gif", i.width(), i.height(), null) : i;
-        Node tile = tile(probe, what, accepted, () -> sendFromLibrary(i));
+        Node tile = tile(probe, what, accepted, () -> send(i));
         if (tile instanceof StackPane box) {
             MediaLoading.track(box, progress -> MessageMedia.loadMedia(svc, probe, MediaItems.message(shown), TILE_W * 2, TILE_H * 2, progress));
         }
-        LibraryMenu.attach(tile, library, i, accepted ? () -> sendFromLibrary(i) : null, toast, svc);
+        LibraryMenu.attach(tile, picks, i, accepted ? () -> send(i) : null, toast, svc);
         return tile;
     }
 
-    private Node tile(Image img, String what, boolean accepted, Runnable send) {
-        return tile(new ImageView(img), what, accepted, send);
-    }
-
     private Node tile(ImageView view, String what, boolean accepted, Runnable send) {
-        Runnable act = () -> {
-            if (!accepted) toast.accept(I18n.t("library.gifNotAccepted"));
-            else send.run();
-        };
-        return MediaTile.of(view, TILE_W, TILE_H, "gif-tile", I18n.t(accepted ? "library.tileSend" : "library.gifTileRefused", what), accepted, act);
+        return MediaTile.of(view, TILE_W, TILE_H, "gif-tile", I18n.t(accepted ? "library.tileSend" : "library.gifTileRefused", what),
+                accepted, send);
     }
 
-    /** Downloads the provider's file (mp4 when available, smaller and accepted by every bridge) and sends it. */
-    private void sendFromProvider(Gif g) {
-        MediaLibrary.Item item = g.item();
-        send(item, CompletableFuture.supplyAsync(() -> download(item.url(), "video/mp4".equals(item.mime()) ? ".mp4" : ".gif")));
-    }
-
-    private void sendFromLibrary(MediaLibrary.Item i) {
-        CompletableFuture<Path> file = i.url().startsWith("mxc://") ? svc.media(i.url(), 0, 0)
-                : CompletableFuture.supplyAsync(() -> download(i.url(), "video/mp4".equals(i.mime()) ? ".mp4" : ".gif"));
-        send(i, file);
-    }
-
-    /** What the notice says when a GIF didn't go: why, when it can't go as it is ({@link CantSend}), else that it failed. */
-    static String failure(Throwable err) {
-        CantSend cant = CantSend.behind(err);
-        String why = cant == null ? null : cant.getMessage();
-        return why != null ? why : I18n.t("gif.sendFailed");
-    }
-
-    private void send(MediaLibrary.Item item, CompletableFuture<Path> file) {
+    /** The core sends it to the open chat, or says why not. */
+    private void send(MediaLibrary.Item item) {
         Chat c = chat.get();
         if (c == null) return;
-        toast.accept(I18n.t("gif.sending"));
-        String reply = takeReply.get();
-        var _ = file.thenCompose(p -> svc.sendGif(c.id(), p, item.mime() == null ? "image/gif" : item.mime(), item.width(), item.height(), reply))
-                .whenComplete((v, err) -> Platform.runLater(() -> {
-                    if (err != null) {
-                        toast.accept(failure(err));
-                        return;
-                    }
-                    library.addRecent(item);
-                }));
-    }
-
-    private static Path download(String url, String ext) {
-        try {
-            return Core.gifs().download(url, ext);
-        } catch (Exception e) {
-            throw new java.util.concurrent.CompletionException(e);
-        }
+        var _ = picks.sendGif(c.id(), item);
     }
 
     private static Label section(String text) {

@@ -1,52 +1,35 @@
 package app.unichat.ui.timeline;
 
-import app.unichat.Present;
 import javafx.scene.image.WritableImage;
 import javafx.scene.paint.Color;
 import org.junit.jupiter.api.Test;
-import org.junit.jupiter.api.io.TempDir;
 
-import java.awt.image.BufferedImage;
-import java.io.File;
-import java.nio.file.Path;
-import java.util.List;
 import javax.imageio.ImageIO;
+import java.awt.image.BufferedImage;
+import java.io.ByteArrayInputStream;
+import java.util.List;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
-import static org.junit.jupiter.api.Assertions.assertNull;
+import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
+/** What this window reads of what was copied, for the core to decide (its rule: {@code service/compose/AttachingTest}). */
 class PastingTest {
-    @TempDir Path dir;
-
     @Test
-    void aPictureCopiedFromTheWebGoesAsAPhoto() throws Exception {
+    void aCopiedPictureGoesAsTheSamePixelsInAPng() throws Exception {
         WritableImage copied = new WritableImage(40, 30);
         copied.getPixelWriter().setColor(5, 7, Color.RED);
-        Pasting.Send send = Present.of(Pasting.toSend(new Pasting.Copied(List.of(), null, copied), dir));
-        assertEquals(app.unichat.service.SendAs.PHOTO, send.as());
-        File png = send.files().get(0);
-        assertTrue(png.toPath().startsWith(dir) && png.getName().endsWith(".png"), png.toString());
-        BufferedImage read = ImageIO.read(png);
+        BufferedImage read = ImageIO.read(new ByteArrayInputStream(Pasting.png(copied)));
         assertEquals(40, read.getWidth());
         assertEquals(30, read.getHeight());
         assertEquals(0xFFFF0000, read.getRGB(5, 7), "the same pixels");
     }
 
     @Test
-    void copiedFilesGoAsTheyAre() throws Exception {
-        List<File> files = List.of(dir.resolve("a.pdf").toFile(), dir.resolve("b.jpg").toFile());
-        // Finder also puts the names as text, and an icon as a picture: the files win.
-        Pasting.Send send = Present.of(Pasting.toSend(new Pasting.Copied(files, "a.pdf\nb.jpg", new WritableImage(8, 8)), dir));
-        assertEquals(files, send.files());
-        assertEquals(app.unichat.service.SendAs.AS_IS, send.as());
-    }
-
-    @Test
-    void textIsPastedAsText() throws Exception {
-        assertNull(Pasting.toSend(new Pasting.Copied(List.of(), "hola", null), dir));
-        // Office copies a picture of the text along with it: the text is what was meant.
-        assertNull(Pasting.toSend(new Pasting.Copied(List.of(), "una celda", new WritableImage(8, 8)), dir));
-        assertNull(Pasting.toSend(new Pasting.Copied(List.of(), null, null), dir), "nothing to paste");
+    void whatWasCopiedIsReadAsTheCoreAsks() {
+        Pasting.Copied finder = new Pasting.Copied(List.of(java.nio.file.Path.of("a.pdf").toFile()), "a.pdf", new WritableImage(8, 8));
+        assertTrue(finder.hasFiles() && finder.hasText() && finder.hasImage());
+        Pasting.Copied nothing = new Pasting.Copied(List.of(), "", null);
+        assertFalse(nothing.hasFiles() || nothing.hasText() || nothing.hasImage(), "an empty text is no text");
     }
 }

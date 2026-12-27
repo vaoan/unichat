@@ -1,6 +1,7 @@
 package app.unichat.ui.emoji;
 
 import app.unichat.ui.Nodes;
+import app.unichat.api.Picks;
 import app.unichat.model.MediaLibrary;
 import app.unichat.support.I18n;
 
@@ -10,49 +11,25 @@ import javafx.scene.layout.VBox;
 import javafx.stage.Popup;
 import org.jspecify.annotations.Nullable;
 
-import java.io.IOException;
-import java.io.InputStream;
-import java.nio.charset.StandardCharsets;
-import java.util.LinkedHashMap;
 import java.util.List;
-import java.util.Map;
 import java.util.function.Consumer;
 
 /** The emoji list, one emoji's button, and the reaction picker (a popup with the list); also the quick-reaction set. */
 public final class EmojiPicker {
     private EmojiPicker() {}
 
-    public static final List<String> QUICK = List.of("❤️", "👍", "😂", "😮", "😢", "🙏");
-
-    /**
-     * Unicode's emoji by group ({@code emoji.group.<key>}), from {@code emoji/emoji.txt} (made by native/emoji-list.py):
-     * Emoji 15.0, what macOS 13.3 and Windows 11 draw, without the skin-tone variants.
-     */
-    static final Map<String, List<String>> CATEGORIES = load();
-
-    private static Map<String, List<String>> load() {
-        Map<String, List<String>> out = new LinkedHashMap<>();
-        try (InputStream in = EmojiPicker.class.getResourceAsStream("/app/unichat/emoji/emoji.txt")) {
-            if (in == null) throw new IllegalStateException("emoji list missing");
-            for (String line : new String(in.readAllBytes(), StandardCharsets.UTF_8).split("\n")) {
-                int tab = line.indexOf('\t');
-                if (tab > 0) out.put("emoji.group." + line.substring(0, tab), List.of(line.substring(tab + 1).strip().split(" ")));
-            }
-        } catch (IOException e) {
-            throw new IllegalStateException("emoji list missing", e);
-        }
-        return out;
-    }
+    /** The usual quick reactions (the core's). */
+    public static final List<String> QUICK = app.unichat.service.picks.EmojiList.QUICK;
 
     /** One emoji; {@code library} may be null (no menu, no recents). */
-    static Button button(String e, Consumer<String> onPick, @Nullable MediaLibrary library, Consumer<String> toast) {
+    static Button button(String e, Consumer<String> onPick, @Nullable Picks library, Consumer<String> toast) {
         Button b = new Button(e);
         b.getStyleClass().add("emoji-button");
         b.setAccessibleText(I18n.t("emoji.named", e));
         if (EmojiArt.inPieces(e)) drawn(b, e);
         Runnable use = () -> {
             onPick.accept(e);
-            if (library != null) library.addRecent(MediaLibrary.emoji(e));
+            if (library != null) library.used(MediaLibrary.emoji(e));
         };
         b.setOnAction(ev -> use.run());
         if (library != null) LibraryMenu.attach(b, library, MediaLibrary.emoji(e), use, toast, null);
@@ -75,16 +52,16 @@ public final class EmojiPicker {
     }
 
     /** Shows the picker anchored above {@code anchor}; {@code onPick} receives the emoji. */
-    public static void show(Node anchor, Consumer<String> onPick) {
-        popup(anchor, null, EmojiGrid.Mode.PLAIN, onPick);
+    public static void show(Node anchor, Picks picks, Consumer<String> onPick) {
+        popup(anchor, picks, EmojiGrid.Mode.PLAIN, onPick);
     }
 
     /** To react: the ones reacted with most first, and the search box ready to type in. */
-    public static void showForReaction(Node anchor, MediaLibrary library, Consumer<String> onPick) {
+    public static void showForReaction(Node anchor, Picks library, Consumer<String> onPick) {
         popup(anchor, library, EmojiGrid.Mode.REACTIONS, onPick);
     }
 
-    private static void popup(Node anchor, @Nullable MediaLibrary library, EmojiGrid.Mode mode, Consumer<String> onPick) {
+    private static void popup(Node anchor, Picks library, EmojiGrid.Mode mode, Consumer<String> onPick) {
         Popup popup = new Popup();
         popup.setAutoHide(true);
         EmojiGrid grid = new EmojiGrid(library, mode, e -> {

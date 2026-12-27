@@ -16,7 +16,9 @@ class QuitSendsWhatsWaitingTest {
         MockChatService svc = new MockChatService();
         svc.noAutoReplies();
         try {
-            app.unichat.ui.timeline.SendQueueAccess.submitNeverAnswered(svc, "!family:demo", "creo q sí");
+            app.unichat.service.compose.Composing core = app.unichat.service.WindowViews.ofItsOwn(svc).composing();
+            core.correctNever();
+            core.queue("!family:demo", "creo q sí");
             UnichatApp.sendWhatsWaiting(svc);
             assertEquals("creo q sí", svc.messages("!family:demo").stream().filter(Message::outgoing).toList().getLast().body());
         } finally {

@@ -1,12 +1,11 @@
 package app.unichat.ui.timeline;
 
-import app.unichat.api.Recording;
+import app.unichat.api.MessageBox;
 
 import app.unichat.ui.Showing;
 import app.unichat.support.Formats;
 import app.unichat.ui.Icons;
 import app.unichat.support.I18n;
-import app.unichat.support.Os;
 import javafx.animation.KeyFrame;
 import javafx.animation.Timeline;
 import javafx.geometry.Pos;
@@ -20,26 +19,21 @@ import javafx.scene.layout.Priority;
 import javafx.scene.layout.Region;
 import javafx.util.Duration;
 
-import java.util.function.Consumer;
+import java.util.function.Supplier;
 
-/** Takes the composer's place while recording: discard, time, loudness, send. Esc discards. */
+/**
+ * Takes the composer's place while the core records: discard, time, loudness, send. Esc discards. It draws what the
+ * core says of the recording ({@link MessageBox#voice}) ten times a second while it can be seen.
+ */
 final class VoiceBar extends HBox {
-    /** Pure silence this long means the system is giving us nothing, not a quiet room. */
-    private static final long SILENT_MS = 2_500;
-
-    private final Recording recorder;
+    private final Supplier<MessageBox.Voice> recorder;
     private final Timeline ticks;
     private final Label time = new Label("0:00");
     private final ProgressBar level = new ProgressBar(0);
-    private final Consumer<String> onNoSound;
 
-    /**
-     * @param onNoSound the recording was discarded for bringing no sound; gets what to tell the person
-     */
-    VoiceBar(Recording recorder, Runnable onDiscard, Runnable onSend, Consumer<String> onNoSound) {
+    VoiceBar(Supplier<MessageBox.Voice> recorder, Runnable onDiscard, Runnable onSend) {
         super(8);
         this.recorder = recorder;
-        this.onNoSound = onNoSound;
         getStyleClass().add("voice-bar");
         setAlignment(Pos.CENTER_LEFT);
         Button discard = Icons.iconButton(Icons.TRASH, I18n.t("voiceBar.discard"), onDiscard);
@@ -71,11 +65,12 @@ final class VoiceBar extends HBox {
     void focusSend() { getChildren().get(getChildren().size() - 1).requestFocus(); }
 
     private void tick() {
-        time.setText(Formats.clock(recorder.durationMs() / 1000.0));
-        level.setProgress(Math.min(1, recorder.level() * 2));
-        if (recorder.durationMs() >= SILENT_MS && !recorder.anySound()) {
-            ticks.stop();
-            onNoSound.accept(I18n.t(Os.mac() ? "voiceBar.silentMac" : "voiceBar.silent"));
+        MessageBox.Voice v = recorder.get();
+        if (!v.recording()) {
+            ticks.stop(); // given up (pure silence) or ended: the core says it, and the box comes back
+            return;
         }
+        time.setText(Formats.clock(v.ms() / 1000.0));
+        level.setProgress(v.level());
     }
 }

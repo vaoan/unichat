@@ -53,6 +53,8 @@ public final class MediaLibrary {
     /** Runs after every change, on the thread that made it. */
     public void addListener(Runnable r) { listeners.add(r); }
 
+    public void removeListener(Runnable r) { listeners.remove(r); }
+
     public synchronized List<Item> favorites(Kind k) {
         return favorites.stream().filter(i -> i.kind() == k).toList();
     }

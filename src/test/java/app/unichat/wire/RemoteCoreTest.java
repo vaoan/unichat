@@ -12,6 +12,7 @@ import java.util.List;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
@@ -210,5 +211,16 @@ class RemoteCoreTest {
         java.lang.ref.WeakReference<ChatService> chat = new java.lang.ref.WeakReference<>(core.chat());
         core.close();
         return chat;
+    }
+
+    @Test
+    void aWindowThatStopsSpeakingToTheCorePutsTheCoresRolesBack() throws Exception {
+        var before = Core.preferences();
+        try (WireServer server = WireServer.start(CoreRoles.full(new MockChatService()));
+             RemoteCore core = RemoteCore.use(WireClient.connect(server.address(), server.token()))) {
+            assertTrue(Proxy.isProxyClass(Core.preferences().getClass()), "the core's, through the wire");
+            assertNotNull(core.chat());
+        }
+        assertEquals(before, Core.preferences(), "none left speaking through a connection closed");
     }
 }

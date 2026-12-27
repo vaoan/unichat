@@ -55,7 +55,7 @@ class CaptureRetakeUiTest {
         MockChatService svc = new MockChatService();
         StackPane overlay = new StackPane();
         List<CompletableFuture<ConversationShot.Shot>> takes = new CopyOnWriteArrayList<>();
-        CaptureSheet sheet = new CaptureSheet(svc, n -> overlay.getChildren().setAll(n), () -> overlay.getChildren().clear(), t -> { });
+        CaptureSheet sheet = new CaptureSheet(svc, app.unichat.service.WindowViews.ofItsOwn(svc).forwards("capture"), n -> overlay.getChildren().setAll(n), () -> overlay.getChildren().clear(), t -> { });
         FxWait.onFx(() -> {
             stage = new javafx.stage.Stage();
             stage.setOpacity(0);
@@ -86,7 +86,7 @@ class CaptureRetakeUiTest {
     void aCaptureRefusedSaysWhyAndOffersNothingToSend() throws Exception {
         MockChatService svc = new MockChatService();
         StackPane overlay = new StackPane();
-        CaptureSheet sheet = new CaptureSheet(svc, n -> overlay.getChildren().setAll(n), () -> overlay.getChildren().clear(), t -> { });
+        CaptureSheet sheet = new CaptureSheet(svc, app.unichat.service.WindowViews.ofItsOwn(svc).forwards("capture"), n -> overlay.getChildren().setAll(n), () -> overlay.getChildren().clear(), t -> { });
         FxWait.onFx(() -> {
             stage = new javafx.stage.Stage();
             stage.setOpacity(0);

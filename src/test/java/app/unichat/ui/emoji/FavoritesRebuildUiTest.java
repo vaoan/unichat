@@ -82,12 +82,13 @@ class FavoritesRebuildUiTest {
         app.unichat.settings.Settings.get().setFavoritesRebuilt(false);
         List<app.unichat.model.Account> telegram = List.of(new app.unichat.model.Account("telegram:1", app.unichat.model.Network.TELEGRAM,
                 "yo", app.unichat.model.AccountStatus.CONNECTED, null));
-        StickerGrid grid = FxWait.fx(() -> new StickerGrid(svc, library, () -> null, () -> null, toasts::add));
+        var _ = FxWait.fx(() -> new StickerGrid(svc, TestPicks.of(svc, library, toasts::add), () -> null, toasts::add));
 
-        FxWait.onFx(() -> grid.rebuildOnce(telegram));
+        app.unichat.service.picks.Picking picking = app.unichat.service.WindowViews.ofItsOwn(svc).picking();
+        picking.rebuildOnce(!telegram.isEmpty());
         FxWait.until("tried", () -> asked.get() == 1);
         FxWait.settled();
-        FxWait.onFx(() -> grid.rebuildOnce(telegram));
+        picking.rebuildOnce(!telegram.isEmpty());
         FxWait.settled();
 
         assertEquals(1, asked.get(), "not again at once");
@@ -108,7 +109,7 @@ class FavoritesRebuildUiTest {
         MediaLibrary library = new MediaLibrary(dir.resolve("lib.json"));
         library.toggleFavorite(sticker("mxc://media-telegram.localhost/old", "image/gif"));
         StickerGrid grid = FxWait.fx(() -> {
-            StickerGrid g = new StickerGrid(svc, library, () -> chat, () -> null, toasts::add);
+            StickerGrid g = new StickerGrid(svc, TestPicks.of(svc, library, toasts::add), () -> chat, toasts::add);
             stage = new Stage();
             stage.setOpacity(0);
             stage.setScene(new Scene(g, 400, 600));
