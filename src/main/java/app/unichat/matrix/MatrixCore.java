@@ -24,6 +24,8 @@ final class MatrixCore {
     private final AtomicLong txnCounter = new AtomicLong();
     volatile boolean running;
     volatile boolean initialSyncDone;
+    /** The choices are as the cloud has them: its first round of the session is in, or there's no cloud. */
+    volatile boolean preferencesSettled;
     /**
      * Background work (sends, downloads, bot commands). Platform threads, not virtual ones: almost everything here
      * takes {@code synchronized (proc)} or a bot lock, and on Java 21 a virtual thread blocked on a monitor pins its

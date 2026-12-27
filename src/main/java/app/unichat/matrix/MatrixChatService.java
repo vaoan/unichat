@@ -89,7 +89,7 @@ public final class MatrixChatService implements ChatService, BridgeAccess, Folde
 
     private final String serverIdentity;
     private final PreferencesFile prefs;
-    private final FolderActions folders;
+    private final ChatFolders folders;
 
     public MatrixChatService(String homeserver, String userId, String accessToken) {
         this(homeserver, userId, accessToken, new PreferencesFile(Settings.get().dir().resolve("preferences.json"),
@@ -116,7 +116,10 @@ public final class MatrixChatService implements ChatService, BridgeAccess, Folde
         this.syncFilter = new SyncFilter(client, userId);
         this.rest = new ArchiveRest(core, syncFilter, discord, this::caughtUp, () -> nextBatch);
         rest.onWake(this::dropLongPoll);
-        Runnable archivedChanged = () -> { var _ = rest.archivedChanged(); };
+        Runnable archivedChanged = () -> {
+            var _ = rest.archivedChanged();
+            discord.upkeep().tick();
+        };
         discord.onConnected(archivedChanged);
         this.chatActions = new ChatActions(core, this, discord, prefs, archivedChanged);
         this.contacts = new ContactActions(core);
@@ -164,6 +167,7 @@ public final class MatrixChatService implements ChatService, BridgeAccess, Folde
             sender.again().unfollow();
             WakeWatch.removeListener(onWake);
             rest.stop();
+            discord.upkeep().stop();
             olderChats.cancel(); // a load of this session never runs next to the next session's
             core.running = false;
             if (syncThread != null) syncThread.interrupt();
@@ -439,6 +443,7 @@ public final class MatrixChatService implements ChatService, BridgeAccess, Folde
         chatActions.followServer(inArchivedServer, Flag.ARCHIVED);
         chatActions.followServer(inMutedServer, Flag.MUTED);
         chatActions.applyMutes();
+        discord.upkeep().tick();
     }
 
     /**
@@ -691,6 +696,15 @@ public final class MatrixChatService implements ChatService, BridgeAccess, Folde
         core.fire(Listener::chatsChanged);
         return true;
     }
+    /**
+     * The cloud's first round of the session is in (or there's no cloud): the choices are as the person's other
+     * computers left them, so what's archived here can be acted on (an archived Discord server's rooms removed).
+     */
+    public void preferencesSettled() {
+        if (core.preferencesSettled) return;
+        core.preferencesSettled = true;
+        discord.upkeep().tick();
+    }
     @Override public boolean mediaHidden(String chatId) { return chatActions.mediaHidden(chatId); }
     @Override public CompletableFuture<Void> setArchived(String chatId, boolean archived) { return chatActions.setArchived(chatId, archived); }
     @Override public void setArchiveOpen(boolean open) { var _ = rest.setArchiveOpen(open); }
@@ -724,7 +738,7 @@ public final class MatrixChatService implements ChatService, BridgeAccess, Folde
     @Override public CompletableFuture<List<app.unichat.model.StickerPack.Ref>> stickerPacks() { return stickerPacks.packs(); }
     @Override public CompletableFuture<app.unichat.model.StickerPack> stickerPack(String url) { return stickerPacks.pack(url); }
     @Override public CompletableFuture<app.unichat.model.StickerPack> freshStickerPack(String url) { return stickerPacks.freshPack(url); }
-    @Override public CompletableFuture<Void> loadAllChannels(String spaceId) { return discord.loadAllChannels(spaceId); }
+    @Override public app.unichat.service.DiscordArchive discordArchive() { return discord.upkeep().removals(); }
     @Override public CompletableFuture<List<DiscordGuild>> discordGuilds() { return discord.discordGuilds(); }
     @Override public CompletableFuture<Void> setDiscordGuildBridged(String guildId, boolean bridged) { return discord.setDiscordGuildBridged(guildId, bridged); }
     @Override public CompletableFuture<List<GroupOffer>> groupOffers(Network network) { return discord.groupOffers(network); }

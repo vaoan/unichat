@@ -201,18 +201,6 @@ public class MockChatService implements ChatService, FolderForwarding {
         });
     }
 
-    private final List<String> channelLoads = new CopyOnWriteArrayList<>();
-
-    @Override
-    public CompletableFuture<Void> loadAllChannels(String spaceId) {
-        if (!channelLoads.contains(spaceId)) channelLoads.add(spaceId);
-        return CompletableFuture.completedFuture(null);
-    }
-
-    /** Demo/tests: the servers whose channels were all asked for. */
-    public List<String> channelLoads() {
-        return channelLoads;
-    }
 
     private volatile boolean failJoins;
 

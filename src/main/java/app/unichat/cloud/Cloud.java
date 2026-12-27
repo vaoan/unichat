@@ -172,6 +172,15 @@ public final class Cloud implements CloudSync {
     @Override
     public Status status() { return status.get(); }
 
+    /** Set once a round of this session has the account's settings and choices in, or found no account. */
+    private volatile boolean settingsHeard;
+
+    /**
+     * Whether this computer's settings and choices are as the account has them: a round of this session got past them
+     * (or there's no account). Before, a choice made on another computer may not be here yet.
+     */
+    public boolean settingsHeard() { return settingsHeard; }
+
     /** The vault's state as the last round found it. */
     @Override
     public VaultState vaultState() { return status().vault(); }
@@ -239,7 +248,10 @@ public final class Cloud implements CloudSync {
      */
     private Status round() {
         CloudAccount a = account.get();
-        if (a == null) return publish(Status.OFF);
+        if (a == null) {
+            settingsHeard = true;
+            return publish(Status.OFF);
+        }
         Storage dav = a.storage();
         Instant now = Instant.now();
         VaultPass pass;
@@ -248,6 +260,7 @@ public final class Cloud implements CloudSync {
         } catch (IOException | RuntimeException e) {
             return publish(finished(status().lastSync(), Errors.message(e), status().vault(), null, mediaTurn.waitsNow(now)));
         }
+        settingsHeard = true; // what the account holds of the settings is in (or this computer doesn't take them)
         String mediaFailed = null;
         boolean check = renames.mayCheck(); // nothing left under media's old name that the check would send again
         try {

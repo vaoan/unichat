@@ -144,6 +144,26 @@ public interface Preferences {
     /** Photos and videos of Discord channels older than this are deleted; 0 = never (Ajustes → Redes). */
     default int discordMediaDays() { return getInt("discord.mediaDays", 30, 0); }
     default void setDiscordMediaDays(int days) { set("discord.mediaDays", Integer.toString(days)); }
+    /** The days an archived Discord server can choose to keep its rooms (Ajustes → Redes). */
+    java.util.List<Integer> DISCORD_ARCHIVE_DAYS = java.util.List.of(1, 3, 7, 14, 30, 60, 90);
+    /**
+     * After this many days archived, a Discord server's rooms are removed through the bridge (one of {@link
+     * #DISCORD_ARCHIVE_DAYS}, 7 by default; a number between them kept from elsewhere counts, one beyond them is brought within).
+     */
+    default int discordArchiveDays() {
+        int last = DISCORD_ARCHIVE_DAYS.getLast();
+        return Math.min(last, getInt("discord.archiveDays", 7, DISCORD_ARCHIVE_DAYS.getFirst()));
+    }
+    /**
+     * Chosen on this computer: they count from when each server was archived. Days that came from another computer
+     * (the cloud) count from when they arrived here ({@code discord.guilds.archiveDaysHere} says which were chosen here,
+     * a machine key), so a shorter choice made elsewhere never removes servers' rooms here at once.
+     */
+    default void setDiscordArchiveDays(int days) {
+        if (!DISCORD_ARCHIVE_DAYS.contains(days)) throw new IllegalArgumentException("not one of the days offered: " + days);
+        set("discord.archiveDays", Integer.toString(days));
+        set("discord.guilds.archiveDaysHere", Integer.toString(days)); // the days last chosen here: a machine key, never sent
+    }
 
     /** Size limit of the downloaded media (photos, videos, files) in MB; the least recently seen go first. */
     default int mediaCacheMb() { return getInt("cache.mediaMb", 1024, 100); }

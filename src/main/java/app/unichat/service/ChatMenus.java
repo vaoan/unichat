@@ -89,6 +89,16 @@ final class ChatMenus {
         return c == null ? gone() : chat(c, itemId, text);
     }
 
+    /** Archives {@code c} (or not); a whole Discord server archived says to this window, once it is, when its rooms go. */
+    private CompletableFuture<Void> setArchived(ChatService svc, Chat c, boolean on) {
+        CompletableFuture<Void> done = svc.setArchived(c.id(), on);
+        if (!on) return done;
+        return done.thenRun(() -> {
+            String notice = DiscordArchiveTexts.archived(svc, c);
+            if (notice != null) views.toasts().tellLong(window, notice);
+        });
+    }
+
     private static CompletableFuture<Void> gone() {
         return CompletableFuture.failedFuture(new IllegalStateException(I18n.t("menu.gone")));
     }
@@ -233,7 +243,7 @@ final class ChatMenus {
             case "pin", "unpin" -> svc.setPinned(id, "pin".equals(itemId));
             case "mute", "unmute" -> svc.setMuted(id, "mute".equals(itemId));
             case "lowPriority", "toInbox" -> svc.setLowPriority(id, "lowPriority".equals(itemId));
-            case "archive", "unarchive" -> svc.setArchived(id, "archive".equals(itemId));
+            case "archive", "unarchive" -> setArchived(svc, c, "archive".equals(itemId));
             case "leave" -> svc.leaveChat(id);
             case "newFolder" -> {
                 svc.setInFolder(svc.createFolder(text), c, true);

@@ -159,17 +159,6 @@ class GroupsUiTest {
     }
 
     @Test
-    void openingADiscordServerBringsAllItsChannels() throws Exception {
-        Scene scene = open(null);
-        enter(fx(() -> chatList(scene)), "!server:demo");
-        assertEquals(List.of("!server:demo"), svc.channelLoads(), "asked the bridge for every channel");
-        key(fx(() -> spaceList(scene)), KeyCode.ESCAPE);
-        enter(fx(() -> chatList(scene)), "!server:demo");
-        assertEquals(1, svc.channelLoads().size(), "once");
-        svc.stop();
-    }
-
-    @Test
     void joiningAChannelOpensItWhenItArrives() throws Exception {
         Scene scene = open(Network.DISCORD);
         enter(fx(() -> chatList(scene)), "!server:demo");
