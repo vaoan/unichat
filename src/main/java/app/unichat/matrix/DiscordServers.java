@@ -189,6 +189,19 @@ final class DiscordServers {
         setGuildPausedNow(guildId, paused, null);
     }
 
+    /** Made on first use: it reaches back to these servers. Guarded by this. */
+    private @Nullable DiscordUpkeep upkeep;
+
+    /** What keeps the servers as the person wants them at the bridge ({@link DiscordUpkeep}), the session's one. */
+    synchronized DiscordUpkeep upkeep() {
+        DiscordUpkeep u = upkeep;
+        if (u == null) {
+            u = new DiscordUpkeep(core, this, bots, app.unichat.support.Threads.one("discord-upkeep"));
+            upkeep = u;
+        }
+        return u;
+    }
+
     /** Every Discord server here (its space), whether it's archived and how many rooms it has here, however deep. */
     List<DiscordRemovals.Server> servers() {
         synchronized (proc) {

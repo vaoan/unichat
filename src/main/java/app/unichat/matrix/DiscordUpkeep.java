@@ -1,7 +1,5 @@
 package app.unichat.matrix;
 
-import app.unichat.support.Threads;
-
 import java.util.concurrent.ExecutorService;
 
 /**
@@ -10,13 +8,15 @@ import java.util.concurrent.ExecutorService;
  * Their commands go one at a time, on a thread of their own.
  */
 final class DiscordUpkeep {
-    private final ExecutorService runner = Threads.one("discord-upkeep");
+    private final ExecutorService runner;
     private final DiscordModes modes;
     private final DiscordRemovals removals;
     private final MatrixCore core;
 
-    DiscordUpkeep(MatrixCore core, DiscordServers discord, BotChat bots) {
+    /** {@code runner}: the one thread its commands go on, ended by {@link #stop}. */
+    DiscordUpkeep(MatrixCore core, DiscordServers discord, BotChat bots, ExecutorService runner) {
         this.core = core;
+        this.runner = runner;
         this.modes = DiscordModes.of(discord, bots, runner);
         this.removals = DiscordRemovals.of(core, discord, bots, runner);
     }

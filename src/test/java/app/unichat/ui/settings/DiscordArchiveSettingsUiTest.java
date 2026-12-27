@@ -52,7 +52,7 @@ class DiscordArchiveSettingsUiTest {
         svc.stop();
     }
 
-    private void open() throws Exception {
+    private void open() throws InterruptedException {
         FxWait.onFx(() -> {
             Stage owner = new Stage();
             owner.setOpacity(0);

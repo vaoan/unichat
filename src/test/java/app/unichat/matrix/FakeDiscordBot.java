@@ -17,7 +17,7 @@ import java.util.concurrent.atomic.AtomicInteger;
 /**
  * A homeserver whose only room is the Discord bot's chat: every message sent there is a command, kept in {@link #commands},
  * and the bot answers each with the next of {@link #answers} (the last from then on), on a thread of its own after the
- * send returns. {@link #discord} is a {@link DiscordServers} over it, with no account connected.
+ * send returns. {@link #discord} is a {@link DiscordServers} over it, with no account connected unless the accounts given say so.
  */
 final class FakeDiscordBot implements AutoCloseable {
     private static final String ME = "@me:example.org";
@@ -28,11 +28,18 @@ final class FakeDiscordBot implements AutoCloseable {
     final List<String> commands = Collections.synchronizedList(new ArrayList<>());
     final List<String> answers = Collections.synchronizedList(new ArrayList<>());
     final DiscordServers discord;
+    final MatrixCore core;
+    final BotChat bots;
     private final AtomicInteger events = new AtomicInteger();
     private final ExecutorService botThread = Executors.newSingleThreadExecutor();
     private final HttpServer server;
 
     FakeDiscordBot() throws IOException {
+        this(List::of);
+    }
+
+    /** With the accounts {@code accounts} gives (Discord connected or not). */
+    FakeDiscordBot(java.util.function.Supplier<List<app.unichat.model.Account>> accounts) throws IOException {
         synchronized (proc) {
             proc.process(MatrixClient.JSON.readTree(("{'rooms':{'join':{'" + ROOM + "':{'state':{'events':["
                     + member(ME) + "," + member(BOT) + "]},'timeline':{'events':[]}}}}}").replace('\'', '"')), false);
@@ -51,12 +58,14 @@ final class FakeDiscordBot implements AutoCloseable {
         });
         server.start();
         MatrixClient client = new MatrixClient("http://127.0.0.1:" + server.getAddress().getPort(), "tok");
-        MatrixCore core = new MatrixCore(client, proc, ME, "example.org", "tok");
-        discord = new DiscordServers(core, new BotChat(core, new MessageSender(core, new MediaDownloader(core.client, core.io))), List::of);
+        core = new MatrixCore(client, proc, ME, "example.org", "tok");
+        bots = new BotChat(core, new MessageSender(core, new MediaDownloader(core.client, core.io)));
+        discord = new DiscordServers(core, bots, accounts);
     }
 
     @Override
     public void close() {
+        discord.upkeep().stop();
         server.stop(0);
         botThread.shutdownNow();
     }

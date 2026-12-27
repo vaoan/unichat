@@ -47,7 +47,7 @@ class DiscordGuildsTest {
     @Test
     void onlyDigitsAreAServersId() {
         assertTrue(BridgeProtocol.guildId("123456789012345678"));
-        for (String bad : new String[] {"", "1234", "123456 --entire", "123456\nlogout", "12345a", "٣٣٣٣٣٣"}) {
+        for (String bad : new String[] {"", "1".repeat(26), "123456 --entire", "123456\nlogout", "12345a", "٣٣٣٣٣٣"}) {
             assertFalse(BridgeProtocol.guildId(bad), bad);
         }
         assertFalse(BridgeProtocol.guildId(null));

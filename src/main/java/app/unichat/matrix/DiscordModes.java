@@ -53,8 +53,8 @@ final class DiscordModes {
             Map<String, Boolean> archived = new HashMap<>();
             for (DiscordRemovals.Server s : servers.get()) archived.put(s.guild(), s.archived());
             for (String g : BridgeProtocol.proactiveGuilds(reply)) setPaused.accept(g, archived.getOrDefault(g, false));
-        } catch (Exception e) { // NOPMD: AvoidCatchingGenericException, any failure is asked again next time
-            if (e instanceof InterruptedException) Thread.currentThread().interrupt(); // NOPMD: AvoidInstanceofChecksInCatchClause, kept
+        } catch (Exception e) { // any failure is asked again next time
+            if (e instanceof InterruptedException) Thread.currentThread().interrupt(); // NOPMD: AvoidInstanceofChecksInCatchClause, an interrupt is kept
             System.err.println("Discord servers' modes not checked, asked again later: " + e);
             synchronized (this) {
                 checked = false;

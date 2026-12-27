@@ -40,7 +40,7 @@ class DiscordArchiveNoticeTest {
     }
 
     /** The toasts window "w" hears after archiving {@code rowId} in {@code svc}. */
-    private List<String> archive(ListedService svc, String rowId) throws Exception {
+    private List<String> archive(ListedService svc, String rowId) throws InterruptedException, java.util.concurrent.ExecutionException {
         WindowViews views = WindowViews.start(svc, WindowStates.inMemory(), new ManualLater(), Clock.fixed(Instant.EPOCH, ZoneOffset.UTC));
         started.add(views);
         List<String> toasts = new CopyOnWriteArrayList<>();

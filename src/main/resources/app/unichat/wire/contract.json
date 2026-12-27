@@ -1,6 +1,6 @@
 {
   "$schema" : "https://json-schema.org/draft/2020-12/schema",
-  "version" : "10.0",
+  "version" : "11.0",
   "roles" : {
     "ai" : {
       "enabled" : [ {
@@ -960,17 +960,6 @@
           }, {
             "type" : "null"
           } ],
-          "x-job" : true
-        }
-      } ],
-      "loadAllChannels" : [ {
-        "params" : [ {
-          "type" : "string",
-          "x-name" : "spaceId"
-        } ],
-        "types" : [ "java.lang.String" ],
-        "result" : {
-          "type" : "null",
           "x-job" : true
         }
       } ],
@@ -2430,6 +2419,13 @@
           "type" : "boolean"
         }
       } ],
+      "discordArchiveDays" : [ {
+        "params" : [ ],
+        "types" : [ ],
+        "result" : {
+          "type" : "integer"
+        }
+      } ],
       "discordMediaDays" : [ {
         "params" : [ ],
         "types" : [ ],
@@ -2664,6 +2660,16 @@
           "x-name" : "v"
         } ],
         "types" : [ "boolean" ],
+        "result" : {
+          "type" : "null"
+        }
+      } ],
+      "setDiscordArchiveDays" : [ {
+        "params" : [ {
+          "type" : "integer",
+          "x-name" : "days"
+        } ],
+        "types" : [ "int" ],
         "result" : {
           "type" : "null"
         }
@@ -4667,6 +4673,17 @@
           } ]
         }
       } ],
+      "discordArchive" : [ {
+        "params" : [ ],
+        "types" : [ ],
+        "result" : {
+          "anyOf" : [ {
+            "x-role" : "DiscordArchive"
+          }, {
+            "type" : "null"
+          } ]
+        }
+      } ],
       "discordGuilds" : [ {
         "params" : [ ],
         "types" : [ ],
@@ -5292,6 +5309,30 @@
         "types" : [ "app.unichat.api.BridgeSignIn$Step", "java.util.Map" ],
         "result" : {
           "$ref" : "#/$defs/BridgeSignIn.Step"
+        }
+      } ]
+    },
+    "DiscordArchive" : {
+      "archived" : [ {
+        "params" : [ ],
+        "types" : [ ],
+        "result" : {
+          "$ref" : "#/$defs/DiscordArchive.Archived"
+        }
+      } ],
+      "freeNow" : [ {
+        "params" : [ ],
+        "types" : [ ],
+        "result" : {
+          "$ref" : "#/$defs/DiscordArchive.Freed",
+          "x-job" : true
+        }
+      } ],
+      "freeing" : [ {
+        "params" : [ ],
+        "types" : [ ],
+        "result" : {
+          "type" : "boolean"
         }
       } ]
     },
@@ -7001,6 +7042,40 @@
         }
       },
       "required" : [ "id", "name", "identifiers" ]
+    },
+    "DiscordArchive.Archived" : {
+      "x-java" : "app.unichat.service.DiscordArchive$Archived",
+      "type" : "object",
+      "additionalProperties" : false,
+      "properties" : {
+        "@type" : {
+          "const" : "app.unichat.service.DiscordArchive$Archived"
+        },
+        "servers" : {
+          "type" : "integer"
+        },
+        "rooms" : {
+          "type" : "integer"
+        }
+      },
+      "required" : [ "servers", "rooms" ]
+    },
+    "DiscordArchive.Freed" : {
+      "x-java" : "app.unichat.service.DiscordArchive$Freed",
+      "type" : "object",
+      "additionalProperties" : false,
+      "properties" : {
+        "@type" : {
+          "const" : "app.unichat.service.DiscordArchive$Freed"
+        },
+        "servers" : {
+          "type" : "integer"
+        },
+        "failed" : {
+          "type" : "integer"
+        }
+      },
+      "required" : [ "servers", "failed" ]
     },
     "FixMode" : {
       "x-java" : "app.unichat.api.FixMode",
@@ -10040,6 +10115,16 @@
       "identifiers" : [ ],
       "mxid" : null,
       "dmRoomId" : null
+    },
+    "DiscordArchive.Archived" : {
+      "@type" : "app.unichat.service.DiscordArchive$Archived",
+      "servers" : 0,
+      "rooms" : 0
+    },
+    "DiscordArchive.Freed" : {
+      "@type" : "app.unichat.service.DiscordArchive$Freed",
+      "servers" : 0,
+      "failed" : 0
     },
     "FixMode" : "OFF",
     "Folder" : {

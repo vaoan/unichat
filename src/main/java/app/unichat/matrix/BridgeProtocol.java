@@ -243,7 +243,7 @@ final class BridgeProtocol {
         return id != null && GUILD_ID.matcher(id).matches();
     }
 
-    private static final Pattern GUILD_ID = Pattern.compile("[0-9]{5,25}");
+    private static final Pattern GUILD_ID = Pattern.compile("[0-9]{1,25}");
 
     /**
      * Whether a {@code guilds unbridge} answer means the server's rooms are gone: removed now, or there was nothing

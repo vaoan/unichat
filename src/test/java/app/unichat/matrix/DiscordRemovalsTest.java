@@ -18,6 +18,7 @@ import java.util.concurrent.ExecutionException;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertInstanceOf;
+import static org.junit.jupiter.api.Assertions.assertNotSame;
 import static org.junit.jupiter.api.Assertions.assertSame;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
@@ -285,7 +286,7 @@ class DiscordRemovalsTest {
         assertTrue(first.isDone());
         server(WORK, true, 3);
         CompletableFuture<DiscordArchive.Freed> second = r.freeNow();
-        assertFalse(second == first, "once ended, a press runs again");
+        assertNotSame(first, second, "once ended, a press runs again");
         runQueued();
         assertEquals(new DiscordArchive.Freed(1, 0), second.get(), "the server removed before isn't again");
         assertEquals(2, commands.size(), commands.toString());
@@ -316,7 +317,7 @@ class DiscordRemovalsTest {
         assertEquals(List.of(GAMES), removed);
     }
 
-    private DiscordArchive.Freed runAndGet(DiscordRemovals r) throws Exception {
+    private DiscordArchive.Freed runAndGet(DiscordRemovals r) throws InterruptedException, ExecutionException {
         CompletableFuture<DiscordArchive.Freed> run = r.freeNow();
         runQueued();
         return run.get();

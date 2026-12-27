@@ -13,6 +13,7 @@ import java.util.concurrent.CompletionException;
 import static app.unichat.service.ListedService.chat;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertNull;
+import static org.junit.jupiter.api.Assertions.assertTrue;
 
 /** What the core says when a Discord server is archived and when its rooms are removed, in English and Spanish. */
 class DiscordArchiveTextsTest {
@@ -63,7 +64,7 @@ class DiscordArchiveTextsTest {
         Chat s = server("!g", "x".repeat(300));
         I18n.use("en");
         String said = DiscordArchiveTexts.archived(s, List.of(s), 7);
-        assertEquals(true, said != null && !said.contains("x".repeat(DiscordArchiveTexts.NAME_MAX + 1)), said);
+        assertTrue(said != null && !said.contains("x".repeat(DiscordArchiveTexts.NAME_MAX + 1)), said);
     }
 
     @Test

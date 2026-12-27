@@ -124,7 +124,7 @@ class DiscordArchivePageTest {
     void aStepOpenWhileARunGoesOffersNoYes() throws Exception {
         svc.held = new DiscordArchive.Archived(1, 4);
         page.draw(c).press(DiscordFreeStep.FREE, "").get();
-        var _ = svc.discordArchive().freeNow(); // pressed in another window meanwhile
+        var _ = Objects.requireNonNull(svc.discordArchive()).freeNow(); // pressed in another window meanwhile
         Drawn ask = draw();
         assertFalse(ask.has(DiscordFreeStep.YES));
         assertEquals(I18n.t("settings.networks.discordFreeRunning"), ask.item("discordFree.ask").label());
