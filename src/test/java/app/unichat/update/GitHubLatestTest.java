@@ -2,6 +2,7 @@ package app.unichat.update;
 
 import com.sun.net.httpserver.HttpServer;
 import org.junit.jupiter.api.AfterEach;
+import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 
 import java.io.IOException;
@@ -14,6 +15,7 @@ import java.util.Map;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.atomic.AtomicInteger;
 import java.util.concurrent.atomic.AtomicReference;
+import org.jspecify.annotations.Nullable;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertThrows;
@@ -24,31 +26,28 @@ class GitHubLatestTest {
     private final AtomicInteger status = new AtomicInteger(200);
     private final AtomicReference<byte[]> body = new AtomicReference<>("{\"tag_name\":\"v1\"}".getBytes(StandardCharsets.UTF_8));
     private final Map<String, String> heard = new ConcurrentHashMap<>();
-    private final HttpServer server = server();
+    private @Nullable HttpServer server;
 
-    private HttpServer server() {
-        try {
-            HttpServer s = HttpServer.create(new InetSocketAddress(InetAddress.getLoopbackAddress(), 0), 0);
-            s.createContext("/", ex -> {
-                heard.put("User-Agent", String.valueOf(ex.getRequestHeaders().getFirst("User-Agent")));
-                heard.put("Accept", String.valueOf(ex.getRequestHeaders().getFirst("Accept")));
-                byte[] b = body.get();
-                ex.sendResponseHeaders(status.get(), b.length);
-                try (OutputStream out = ex.getResponseBody()) {
-                    out.write(b);
-                }
-            });
-            s.start();
-            return s;
-        } catch (IOException e) {
-            throw new java.io.UncheckedIOException(e);
-        }
+    @BeforeEach
+    void serve() throws IOException {
+        HttpServer s = HttpServer.create(new InetSocketAddress(InetAddress.getLoopbackAddress(), 0), 0);
+        s.createContext("/", ex -> {
+            heard.put("User-Agent", String.valueOf(ex.getRequestHeaders().getFirst("User-Agent")));
+            heard.put("Accept", String.valueOf(ex.getRequestHeaders().getFirst("Accept")));
+            byte[] b = body.get();
+            ex.sendResponseHeaders(status.get(), b.length);
+            try (OutputStream out = ex.getResponseBody()) {
+                out.write(b);
+            }
+        });
+        s.start();
+        server = s;
     }
 
     @AfterEach
-    void stop() { server.stop(0); }
+    void stop() { app.unichat.Present.of(server).stop(0); }
 
-    private URI api() { return URI.create("http://127.0.0.1:" + server.getAddress().getPort() + "/repos/mautrix/whatsapp/releases/latest"); }
+    private URI api() { return URI.create("http://127.0.0.1:" + app.unichat.Present.of(server).getAddress().getPort() + "/repos/mautrix/whatsapp/releases/latest"); }
 
     @Test
     void theAnswerIsReadAndOnlyUnichatsNameAndVersionAreSent() throws Exception {
