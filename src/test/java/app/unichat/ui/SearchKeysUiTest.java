@@ -59,7 +59,7 @@ class SearchKeysUiTest {
             // another UI test started the toolkit
         }
         MockChatService svc = new MockChatService();
-        InfoPane info = fx(() -> new InfoPane(svc, () -> { }, t -> { }));
+        InfoPane info = fx(() -> new InfoPane(svc, app.unichat.service.WindowViews.ofItsOwn(svc).timeline("profile"), () -> { }, t -> { }));
         javafx.scene.layout.VBox box = fx(() -> (javafx.scene.layout.VBox) info.getContent());
         FxWait.onFx(() -> {
             info.show(Present.of(svc.chat("!family:demo")));

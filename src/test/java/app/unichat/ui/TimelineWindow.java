@@ -4,7 +4,6 @@ import app.unichat.Present;
 import app.unichat.model.Message;
 import app.unichat.service.ScriptedChatService;
 import app.unichat.ui.timeline.Composer;
-import app.unichat.ui.timeline.ThreadRows;
 import java.util.concurrent.ExecutionException;
 import javafx.application.Platform;
 import javafx.event.Event;
@@ -113,7 +112,7 @@ final class TimelineWindow {
     /** The row drawing {@code m}, or null when it isn't drawn. */
     javafx.scene.control.@Nullable ListCell<?> cellOf(Message m) {
         for (Node n : list().lookupAll(".row-cell")) {
-            if (n instanceof javafx.scene.control.ListCell<?> c && c.getItem() instanceof ThreadRows.MessageRow mr && mr.message().id().equals(m.id())) return c;
+            if (n instanceof javafx.scene.control.ListCell<?> c && c.getItem() instanceof app.unichat.api.Timeline.MessageRow mr && mr.message().id().equals(m.id())) return c;
         }
         return null;
     }
@@ -124,7 +123,7 @@ final class TimelineWindow {
      */
     @Nullable Message shown(Message m) {
         javafx.scene.control.ListCell<?> c = cellOf(m);
-        return c != null && c.getItem() instanceof ThreadRows.MessageRow mr ? mr.message() : null;
+        return c != null && c.getItem() instanceof app.unichat.api.Timeline.MessageRow mr ? mr.message() : null;
     }
 
     /** The item {@code text} of {@code m}'s menu, opened from the keys as a person would (Enter on it). */
@@ -173,7 +172,7 @@ final class TimelineWindow {
     /** The newest message in the service is a row of the list. */
     boolean showsNewest() {
         String last = svc.messages(CHAT).getLast().id();
-        return list().getItems().stream().anyMatch(r -> r instanceof ThreadRows.MessageRow mr && mr.message().id().equals(last));
+        return list().getItems().stream().anyMatch(r -> r instanceof app.unichat.api.Timeline.MessageRow mr && mr.message().id().equals(last));
     }
 
     /** How far the newest row's bottom is below the viewport's (px; negative is space under it), or null when it isn't drawn. */
@@ -200,7 +199,7 @@ final class TimelineWindow {
         if (last == null) return "no cells, " + n + " rows";
         double bottom = belowViewport(last, flow);
         Object item = n == 0 ? null : list().getItems().get(n - 1);
-        String newest = item instanceof ThreadRows.MessageRow mr ? mr.message().type() + " '" + mr.message().body() + "'"
+        String newest = item instanceof app.unichat.api.Timeline.MessageRow mr ? mr.message().type() + " '" + mr.message().body() + "'"
                 : String.valueOf(item);
         return "last drawn row " + last.getIndex() + " of " + n + ", " + Math.round(last.getHeight()) + " px tall, bottom "
                 + Math.round(bottom) + " px off; viewport " + Math.round(flow.getHeight()) + " px; newest " + newest;
@@ -211,7 +210,7 @@ final class TimelineWindow {
         VirtualFlow<?> flow = flow();
         for (int i = flow.getFirstVisibleCell().getIndex(); i <= flow.getLastVisibleCell().getIndex(); i++) {
             IndexedCell<?> c = flow.getVisibleCell(i);
-            if (c != null && c.getItem() instanceof ThreadRows.MessageRow mr && mr.message().id().equals(id)) {
+            if (c != null && c.getItem() instanceof app.unichat.api.Timeline.MessageRow mr && mr.message().id().equals(id)) {
                 return c.localToScene(0, 0).getY();
             }
         }
@@ -231,7 +230,7 @@ final class TimelineWindow {
         String read = null;
         for (int i = flow.getFirstVisibleCell().getIndex(); i <= flow.getLastVisibleCell().getIndex(); i++) {
             IndexedCell<?> c = flow.getVisibleCell(i);
-            if (c == null || !(c.getItem() instanceof ThreadRows.MessageRow mr)) continue;
+            if (c == null || !(c.getItem() instanceof app.unichat.api.Timeline.MessageRow mr)) continue;
             double y = c.localToScene(0, 0).getY();
             if (y > middle && read != null) break;
             if (y >= top) read = mr.message().id();

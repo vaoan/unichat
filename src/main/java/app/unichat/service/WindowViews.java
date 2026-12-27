@@ -61,6 +61,8 @@ public final class WindowViews {
     private final SpaceJoins joins;
     private final Executor work;
     private final SignInWindows signIns;
+    /** The windows' open chats: older history, pins shown, who hears them. */
+    private final OpenChats openChats;
     private final SettingsChanges settingsChanges;
     /** The look's changes, told apart from the settings' (each window has one listener of each). */
     private final SettingsChanges lookChanges;
@@ -107,6 +109,7 @@ public final class WindowViews {
         this.heard = new Heard(this, states);
         this.work = work;
         this.signIns = new SignInWindows(this);
+        this.openChats = new OpenChats(svc, PinnedMessages.get(), toasts::tell);
     }
 
     /**
@@ -237,6 +240,7 @@ public final class WindowViews {
         steps.values().forEach(Steps::clear);
         useSession(null);
         signIns.stop();
+        openChats.stop();
         List<NewChats> all;
         synchronized (newChats) {
             all = List.copyOf(newChats.values());
@@ -323,6 +327,7 @@ public final class WindowViews {
     private void gone(String window) {
         leftSettings(window);
         signIns.gone(window);
+        openChats.gone(window);
         NewChats n;
         synchronized (newChats) {
             n = newChats.remove(window);
@@ -368,15 +373,20 @@ public final class WindowViews {
     /** {@code window}'s place in the core. */
     public WindowState place(String window) { return states.of(window); }
 
-    /** {@code window}'s roles: its place, its bars, its chat list, its settings, its look, its sign-in, its new chat and its older chats. */
+    /** {@code window}'s roles: its place, its bars, its chat list, its settings, its look, its sign-in, its new chat, its older chats, its commands and its open chat. */
     public WindowRoles roles(String window) {
         return new WindowRoles(place(window), bars(window), list(window), settings(window), look(window),
-                signIns(window), newChat(window), older(window), commands(window));
+                signIns(window), newChat(window), older(window), commands(window), timeline(window));
     }
 
     /** {@code window}'s commands: the command bar, and what a key's action does in the core. */
     public app.unichat.api.Commands commands(String window) {
         return new WindowCommands(this, window);
+    }
+
+    /** {@code window}'s open chat: its messages' menus, rows, pins and history as the core draws them. */
+    public app.unichat.api.Timeline timeline(String window) {
+        return new Timelines(this, window);
     }
 
     /** {@code window}'s new chat: one per window while it's there, started afresh each time its sheet opens. */
@@ -426,6 +436,9 @@ public final class WindowViews {
     public SignIns signIns(String window) {
         return signIns.of(window);
     }
+
+    /** The windows' open chats. */
+    OpenChats openChats() { return openChats; }
 
     /** Where the core's blocking work runs. */
     Executor work() { return work; }

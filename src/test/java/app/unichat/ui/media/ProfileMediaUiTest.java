@@ -35,7 +35,7 @@ class ProfileMediaUiTest {
         String id = "!family:demo";
         svc.setMediaHidden(id, false).get(); // the test data folder is the whole run's: start from a known state
         InfoPane pane = FxWait.fx(() -> {
-            InfoPane p = new InfoPane(svc, () -> { }, t -> { });
+            InfoPane p = new InfoPane(svc, app.unichat.service.WindowViews.ofItsOwn(svc).timeline("profile"), () -> { }, t -> { });
             p.setAudio(new AudioPlayback(svc, t -> { }));
             Stage stage = new Stage();
             stage.setOpacity(0);
@@ -115,7 +115,7 @@ class ProfileMediaUiTest {
             return a;
         });
         InfoPane pane = FxWait.fx(() -> {
-            InfoPane p = new InfoPane(svc, () -> { }, toasts::add);
+            InfoPane p = new InfoPane(svc, app.unichat.service.WindowViews.ofItsOwn(svc).timeline("profile"), () -> { }, toasts::add);
             p.setAudio(audio);
             Stage stage = new Stage();
             stage.setOpacity(0);

@@ -40,8 +40,9 @@ public final class InfoPane extends ScrollPane {
     /** What the panel was last built from ({@link #shown}): unchanged, it isn't built again. */
     private @Nullable String built;
 
-    public InfoPane(ChatService svc, Runnable close, Consumer<String> toast) {
-        this.media = new ProfileMedia(svc, () -> Nodes.window(this), toast);
+    /** {@code timeline}: the window's open chat in the core (what was shared in it). */
+    public InfoPane(ChatService svc, app.unichat.api.Timeline timeline, Runnable close, Consumer<String> toast) {
+        this.media = new ProfileMedia(svc, timeline, () -> Nodes.window(this), toast);
         this.svc = svc;
         this.close = close;
         this.toast = toast;

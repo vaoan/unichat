@@ -1,5 +1,6 @@
 package app.unichat.ui.timeline;
 
+import app.unichat.api.Timeline;
 import app.unichat.model.Message;
 import app.unichat.model.MessageStatus;
 import javafx.collections.FXCollections;
@@ -16,7 +17,7 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNotEquals;
 
-class ThreadRowsUpdateTest {
+class RowUpdatesTest {
     private static final ZoneId ZONE = ZoneId.of("UTC");
     private static final Instant START = Instant.parse("2026-11-06T10:00:00Z");
     private final List<String> changes = new ArrayList<>();
@@ -27,9 +28,9 @@ class ThreadRowsUpdateTest {
         return m;
     }
 
-    private ObservableList<ThreadRows.Row> shown(List<Message> messages) {
-        ObservableList<ThreadRows.Row> rows = FXCollections.observableArrayList(ThreadRows.build(messages, ZONE));
-        rows.addListener((ListChangeListener<ThreadRows.Row>) c -> {
+    private ObservableList<Timeline.Row> shown(List<Message> messages) {
+        ObservableList<Timeline.Row> rows = FXCollections.observableArrayList(new app.unichat.service.ThreadRows().build(messages, List.of(), true, ZONE, Instant.now()));
+        rows.addListener((ListChangeListener<Timeline.Row>) c -> {
             while (c.next()) changes.add(c.getFrom() + "-" + c.getTo() + (c.wasAdded() ? "+" + c.getAddedSize() : "") + (c.wasRemoved() ? "-" + c.getRemovedSize() : ""));
         });
         return rows;
@@ -42,10 +43,10 @@ class ThreadRowsUpdateTest {
     @Test
     void aNewMessageOnlyAddsItsRow() {
         List<Message> msgs = three();
-        ObservableList<ThreadRows.Row> rows = shown(msgs);
+        ObservableList<Timeline.Row> rows = shown(msgs);
         msgs.add(message(4, "d"));
-        List<ThreadRows.Row> next = ThreadRows.build(msgs, ZONE);
-        ThreadRows.update(rows, next);
+        List<Timeline.Row> next = new app.unichat.service.ThreadRows().build(msgs, List.of(), true, ZONE, Instant.now());
+        RowUpdates.update(rows, next);
         assertEquals(next, rows);
         assertEquals(List.of("4-5+1"), changes, "the day row and three messages stay untouched");
     }
@@ -53,23 +54,23 @@ class ThreadRowsUpdateTest {
     @Test
     void aMessageThatJoinsTheGroupRedrawsThePreviousToo() {
         List<Message> msgs = three();
-        ObservableList<ThreadRows.Row> rows = shown(msgs);
+        ObservableList<Timeline.Row> rows = shown(msgs);
         msgs.add(message(4, "c")); // its corners change: it's no longer the last of its group
-        List<ThreadRows.Row> next = ThreadRows.build(msgs, ZONE);
-        ThreadRows.update(rows, next);
+        List<Timeline.Row> next = new app.unichat.service.ThreadRows().build(msgs, List.of(), true, ZONE, Instant.now());
+        RowUpdates.update(rows, next);
         assertEquals(next, rows);
-        assertFalse(((ThreadRows.MessageRow) rows.get(3)).last());
+        assertFalse(((Timeline.MessageRow) rows.get(3)).last());
         assertEquals(List.of("3-3-1", "3-5+2"), changes);
     }
 
     @Test
     void aChangedMessageOnlyReplacesItsRow() {
         List<Message> msgs = three();
-        ObservableList<ThreadRows.Row> rows = shown(msgs);
+        ObservableList<Timeline.Row> rows = shown(msgs);
         msgs.get(1).setStatus(MessageStatus.READ);
         msgs.get(1).addReaction("❤️", "@a");
-        List<ThreadRows.Row> next = ThreadRows.build(msgs, ZONE);
-        ThreadRows.update(rows, next);
+        List<Timeline.Row> next = new app.unichat.service.ThreadRows().build(msgs, List.of(), true, ZONE, Instant.now());
+        RowUpdates.update(rows, next);
         assertEquals(next, rows);
         assertEquals(List.of("2-3+1-1"), changes);
     }
@@ -77,21 +78,21 @@ class ThreadRowsUpdateTest {
     @Test
     void nothingChangedTouchesNothing() {
         List<Message> msgs = three();
-        ObservableList<ThreadRows.Row> rows = shown(msgs);
-        ThreadRows.update(rows, ThreadRows.build(msgs, ZONE));
+        ObservableList<Timeline.Row> rows = shown(msgs);
+        RowUpdates.update(rows, new app.unichat.service.ThreadRows().build(msgs, List.of(), true, ZONE, Instant.now()));
         assertEquals(List.of(), changes);
     }
 
     @Test
     void deletedAndOlderMessagesWork() {
         List<Message> msgs = three();
-        ObservableList<ThreadRows.Row> rows = shown(msgs);
+        ObservableList<Timeline.Row> rows = shown(msgs);
         msgs.remove(1);
-        ThreadRows.update(rows, ThreadRows.build(msgs, ZONE));
-        assertEquals(ThreadRows.build(msgs, ZONE), rows);
+        RowUpdates.update(rows, new app.unichat.service.ThreadRows().build(msgs, List.of(), true, ZONE, Instant.now()));
+        assertEquals(new app.unichat.service.ThreadRows().build(msgs, List.of(), true, ZONE, Instant.now()), rows);
         msgs.add(0, new Message("m0", "c", "z", "z", false, START.minusSeconds(60)));
-        ThreadRows.update(rows, ThreadRows.build(msgs, ZONE));
-        assertEquals(ThreadRows.build(msgs, ZONE), rows);
+        RowUpdates.update(rows, new app.unichat.service.ThreadRows().build(msgs, List.of(), true, ZONE, Instant.now()));
+        assertEquals(new app.unichat.service.ThreadRows().build(msgs, List.of(), true, ZONE, Instant.now()), rows);
     }
 
     @Test
@@ -108,8 +109,8 @@ class ThreadRowsUpdateTest {
         Message reply = message(2, "b");
         reply.setReplyToId(original.id());
         List<Message> msgs = List.of(original, reply);
-        int before = ((ThreadRows.MessageRow) ThreadRows.build(msgs, ZONE).get(2)).revision();
+        int before = ((Timeline.MessageRow) new app.unichat.service.ThreadRows().build(msgs, List.of(), true, ZONE, Instant.now()).get(2)).revision();
         original.setBody("editado");
-        assertNotEquals(before, ((ThreadRows.MessageRow) ThreadRows.build(msgs, ZONE).get(2)).revision());
+        assertNotEquals(before, ((Timeline.MessageRow) new app.unichat.service.ThreadRows().build(msgs, List.of(), true, ZONE, Instant.now()).get(2)).revision());
     }
 }

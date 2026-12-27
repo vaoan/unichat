@@ -1,6 +1,6 @@
 package app.unichat.ui.timeline;
 
-import app.unichat.support.I18n;
+import app.unichat.api.Timeline;
 import app.unichat.ui.Nodes;
 import app.unichat.ui.Showing;
 import app.unichat.ui.Theme;
@@ -12,7 +12,8 @@ import javafx.scene.layout.HBox;
 
 /**
  * "Cargar mensajes anteriores", a thin bar right above the message list while the chat has older history to load (as
- * reaching the list's top does): a wheel and "Cargando…" while it loads, gone at the chat's start. It stays a button
+ * reaching the list's top does): a wheel and "Cargando…" while it loads, gone at the chat's start, as the core says
+ * ({@link Timeline#older}). It stays a button
  * while loading, so the keyboard's focus never falls off it; a press then does nothing more.
  */
 final class OlderBar {
@@ -30,22 +31,24 @@ final class OlderBar {
         box = new HBox(load);
         box.setAlignment(Pos.CENTER);
         box.getStyleClass().add("older-bar");
-        show(false, false);
+        show(new Timeline.OlderView(false, false, ""));
     }
 
     Node node() { return box; }
 
     Button button() { return load; }
 
-    /** {@code more}: older history to load; {@code loading}: it's being loaded now (the bar shows either way). */
-    void show(boolean more, boolean loading) {
-        String text = I18n.t(loading ? "thread.olderLoading" : "thread.older");
-        load.setText(text);
-        load.setAccessibleText(text);
-        Nodes.style(load, "loading", loading);
-        Nodes.show(wheel, loading && !Theme.reduceMotion());
-        Nodes.show(box, more || loading);
+    /** As the core says: shown while there's older history or it's loading, with its words. */
+    void show(Timeline.OlderView v) {
+        load.setText(v.label());
+        load.setAccessibleText(v.label());
+        Nodes.style(load, "loading", v.loading());
+        Nodes.show(wheel, v.loading() && !Theme.reduceMotion());
+        Nodes.show(box, v.shown());
     }
 
     boolean shown() { return box.isVisible(); }
+
+    /** Whether it says it's loading. */
+    boolean loading() { return load.getStyleClass().contains("loading"); }
 }

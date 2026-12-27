@@ -369,7 +369,8 @@ public class MockChatService implements ChatService, FolderForwarding {
 
     @Override
     public CompletableFuture<Void> forward(String chatId, Message message, boolean gifs) {
-        return sendLocal(chatId, null, m -> Forwarding.copy(message, m));
+        Message own = Forwarding.own(this, message);
+        return sendLocal(chatId, null, m -> Forwarding.copy(own, m));
     }
 
     /** Shows at once like the real one; the "upload" takes half a second, so the upload bar can be seen. */

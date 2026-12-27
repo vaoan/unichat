@@ -1,0 +1,260 @@
+package app.unichat.api;
+
+import app.unichat.model.KeptLine;
+import app.unichat.model.Message;
+import org.jspecify.annotations.Nullable;
+
+import java.time.Instant;
+import java.util.List;
+import java.util.Set;
+import java.util.concurrent.CompletableFuture;
+import java.util.function.Consumer;
+
+/**
+ * One window's open chat as the core draws it: what each message's menu and its hover buttons offer, in their order and
+ * words; its rows (days, groups); the pinned bar; the older history and its loading. A window draws what it answers and tells the core what the person chose ({@link #act}); what only a window can
+ * do (its clipboard, its sheets, its composer's banners) it does itself for the items the core says are its own
+ * ({@link Act#windows}). Whatever strangers wrote is in it as text.
+ */
+public interface Timeline {
+    /** One row of the open chat, oldest first: a day, a message, or a text kept on another computer and its header. */
+    sealed interface Row permits DayRow, MessageRow, KeptHeaderRow, KeptRow {}
+
+    /** A day's separator: the day, and how it's said ("Today", "Yesterday", a date) in the person's words. */
+    record DayRow(Instant day, String label) implements Row {}
+
+    /**
+     * A message: {@code first}/{@code last} its place in its sender's group (one sender within 5 minutes, the same day),
+     * {@code revision} what it draws (another value means drawing it again), and what it says ({@code content}).
+     */
+    record MessageRow(Message message, boolean first, boolean last, int revision, Content content) implements Row {
+        /**
+         * The same row by what it draws: its message's id, its place and its revision, whichever copy holds it. A window
+         * in another process gets new copies each time it asks, and only what changed is drawn again.
+         */
+        @Override
+        public boolean equals(Object o) {
+            return o instanceof MessageRow r && r.message.id().equals(message.id()) && r.first == first && r.last == last
+                    && r.revision == revision;
+        }
+
+        @Override
+        public int hashCode() { return java.util.Objects.hash(message.id(), first, last, revision); }
+    }
+
+    /** How a message is drawn, by what it is: deleted, a picture or sticker, a video or GIF playing in it, a voice note or song, a file, big emoji, or words. */
+    enum Shape { DELETED, PICTURE, INLINE_VIDEO, AUDIO, FILE, JUMBO, WORDS }
+
+    /**
+     * What a message says, decided by the core: its {@code shape}; its words (its text or HTML, or a picture's caption) as a
+     * tree, drawn as blocks when they came as HTML ({@code blocks}) or else as one line; the web addresses it leads to,
+     * written or behind a link ({@code links}); and what goes under it: {@code ownMedia} when its bridge sent what it leads
+     * to as the next message (its previews then get no video), the link that gets a card fetched for it ({@code card}, null
+     * for none), and whether its links get players instead ({@code players}: an embed already shows the page). A window
+     * draws this, never the HTML.
+     */
+    record Content(Shape shape, List<MessageTree.Part> words, boolean blocks, List<String> links, boolean ownMedia,
+                   @Nullable String card, boolean players) {}
+
+    /**
+     * Above the kept texts ({@link KeptRow}): how many, and the machine they all came from ({@code texts/<machine>/}); null
+     * when they came from several, or from this computer.
+     */
+    record KeptHeaderRow(int count, @Nullable String computer) implements Row {}
+
+    /**
+     * An older text one of the person's computers kept, shown above the chat at its start: never a {@link MessageRow}, so
+     * menus, replies, forwarding, capture, reactions and unread counts never see it. {@code first}/{@code last} as a message's.
+     */
+    record KeptRow(KeptLine line, boolean first, boolean last) implements Row {}
+
+    /**
+     * What a message's menu item does. The core does a few ({@link #act}: pins and saving a link); a window does the
+     * others with {@code value}, telling the core what the person did as usual (a reaction is {@code toggleReaction}).
+     */
+    enum Act {
+        /** Opens the message's photo, video or reel in its viewer. */
+        VIEW,
+        /** Shows the sticker big. */
+        ENLARGE,
+        /** Goes to the message it answers: {@code value} is that message's id. */
+        GO_TO_REPLIED,
+        /** Opens the link {@code value}. */
+        OPEN_LINK,
+        /** Saves what the link {@code value} leads to into the chat's folder, as auto-save would. The core's. */
+        SAVE_LINK,
+        /** Answers it from the composer. */
+        REPLY,
+        /** Answers it with a draft the AI writes. */
+        REPLY_WITH_AI,
+        /** Copies what it says ({@code value}). */
+        COPY,
+        /** Starts picking messages to forward, with it. */
+        FORWARD,
+        /** Opens its file in the computer's app for it. */
+        OPEN_FILE,
+        /** Saves its file where the person chooses. */
+        SAVE_AS,
+        /** Transcribes the voice note. */
+        TRANSCRIBE,
+        /** Copies the voice note's transcript ({@code value}). */
+        COPY_TRANSCRIPT,
+        /** Adds the sticker or GIF to the favourites, or takes it from them. */
+        FAVORITE,
+        /** Shows the sticker's set ({@code value}: its address). */
+        SHOW_SET,
+        /** Pins it in the chat. The core's. */
+        PIN,
+        /** Unpins it. The core's. */
+        UNPIN,
+        /** Edits it from the composer. */
+        EDIT,
+        /** Corrects it with the AI, apart from the composer. */
+        FIX,
+        /** Shows what it said, or its versions, from the chat's kept texts. */
+        SAVED_TEXT,
+        /** Starts picking the stretch of the chat to capture, with it. */
+        CAPTURE,
+        /** Reacts with {@code value}, or takes that reaction away ({@code ChatService.toggleReaction}). */
+        REACT,
+        /** Deletes it for everyone, after asking twice. */
+        DELETE_FOR_ALL,
+        /** Starts picking several of the person's messages to delete, with it. */
+        DELETE_SEVERAL;
+
+        /** Whether a window does it itself (its clipboard, a sheet, the composer); the others it asks of {@link #act}. */
+        public boolean windows() { return this != SAVE_LINK && this != PIN && this != UNPIN; }
+    }
+
+    /**
+     * One item of a message's menu: its {@code id} (to give back to {@link #act}), what it does, the value it does it
+     * with ("" for none), its {@code label}, whether it destroys something ({@code danger}) and whether a line goes
+     * before it.
+     */
+    record MessageItem(String id, Act act, String value, String label, boolean danger, boolean separatorBefore) {}
+
+    /**
+     * What the window still knows of its own, until its library and its fixer are the core's: the person's reactions,
+     * most used first ({@code mostReacted}), whether the message's sticker or GIF is a favourite, and whether the AI is
+     * correcting it now ({@code fixing}).
+     */
+    record Asking(List<String> mostReacted, boolean favorite, boolean fixing) {
+        /** Nothing known: the usual reactions, no favourite, nothing being corrected. */
+        public static final Asking NONE = new Asking(List.of(), false, false);
+    }
+
+    /**
+     * The buttons shown over a message as the pointer passes: whether it can be reacted to ({@code react}), the quick
+     * reactions to offer, whether "more" opens every emoji, and whether it can be answered ({@code reply}).
+     */
+    record Hover(boolean react, List<String> quick, boolean more, boolean reply) {}
+
+    /** Message {@code messageId}'s menu in chat {@code chatId}, in its order; none for a message the chat doesn't have. */
+    List<MessageItem> menu(String chatId, String messageId, Asking asking);
+
+    /** The buttons over message {@code messageId} of chat {@code chatId}; none of them for a message it doesn't have. */
+    Hover hover(String chatId, String messageId, Asking asking);
+
+    /**
+     * What message {@code messageId} of chat {@code chatId} allows, as its menu and the keys do (R replies, E edits, T
+     * transcribes; forwarding and deleting pick what allows them): none for a message the chat doesn't have.
+     */
+    Set<Act> offers(String chatId, String messageId);
+
+    /**
+     * The person chose item {@code itemId} of message {@code messageId}'s menu. The core works the menu out again first:
+     * an item it no longer offers fails with the reason to show ("menu.gone"), and so does one a window does itself.
+     */
+    CompletableFuture<Void> act(String chatId, String messageId, String itemId, Asking asking);
+
+    /**
+     * The bar of a chat's pins, on the one shown: its {@code title}, "1 of 3" ({@code count}, "" for one), who said what
+     * ({@code preview}), what a screen reader says for going to it ({@code goA11y}) and the unpin button's name.
+     */
+    record PinsView(String title, String count, String preview, String goA11y, String unpin) {}
+
+    /** "Load older messages" over a chat: whether it shows, whether it's loading, and its words. */
+    record OlderView(boolean shown, boolean loading, String label) {}
+
+    /**
+     * Chat {@code chatId}'s rows: its messages grouped and their days said, under {@code kept} (the older texts the
+     * window's kept texts trust, oldest first) once the chat has nothing older to load here.
+     */
+    List<Row> rows(String chatId, List<KeptLine> kept);
+
+    /** The rows of only messages {@code messageIds} of chat {@code chatId}, grouped among themselves: a capture's. */
+    List<Row> rowsOf(String chatId, List<String> messageIds);
+
+    /**
+     * The open chat's header: its {@code title}, what's under it ({@code subtitle}: its network, the account it's on, how
+     * many are in a group, muted), what a capture says there ({@code shared}: never the account nor one's own settings, the
+     * picture goes to others), and the server a channel belongs to ({@code serverId}, null for none, with its link's words
+     * and what a screen reader says of it).
+     */
+    record Header(String title, String subtitle, String shared, @Nullable String serverId, String serverLink, String serverA11y) {}
+
+    /** Chat {@code chatId}'s header; null for a chat this window can't have open. */
+    @Nullable Header header(String chatId);
+
+    /**
+     * A reaction under a message: the {@code reaction} (an emoji, or a custom one's address), how many gave it, whether
+     * one of them is you, who they are ({@code who}, for a tooltip) and what a screen reader says.
+     */
+    record Pill(String reaction, int count, boolean mine, String who, String a11y) {}
+
+    /** The reactions under message {@code messageId} of chat {@code chatId}, in the order they came. */
+    List<Pill> reactions(String chatId, String messageId);
+
+    /** The kinds of what was shared in a chat, each on its shelf: photos, videos, audio, links, files. */
+    enum ShelfKind { PHOTOS, VIDEOS, AUDIOS, LINKS, FILES }
+
+    /**
+     * One thing shared: the message it came in ({@code messageId}), what a window shows of it ({@code url}: a photo's or a
+     * link's; a video's own picture, "" for none), its {@code title} (a file's or a song's name, a link) and who sent it and
+     * when ({@code detail}).
+     */
+    record SharedItem(String messageId, String url, String title, String detail) {}
+
+    /** A shelf: its kind, how many, its name with that count ({@code label}), and its things, newest first. */
+    record Shelf(ShelfKind kind, int count, String label, List<SharedItem> items) {}
+
+    /** What was shared in a chat, by kind: only the shelves that hold something; none when the chat hides it. */
+    record SharedView(List<Shelf> shelves) {}
+
+    /** What was shared in chat {@code chatId} (the profile's "Media"), at most 60 of each kind. */
+    SharedView shared(String chatId);
+
+    /**
+     * The pictures a photo viewer opened on message {@code messageId} of chat {@code chatId} steps through, oldest first:
+     * the chat's photos and pictures sent as documents; that message alone when it's none of them.
+     */
+    List<String> gallery(String chatId, String messageId);
+
+    /** Chat {@code chatId}'s pinned bar in this window, on the pin it shows now; null when the chat has none. */
+    @Nullable PinsView pins(String chatId);
+
+    /**
+     * The person pressed the pinned bar of chat {@code chatId}: answers the id of the message pinned there, its history
+     * loaded page by page until it's found, and the bar moves on to the next pin. Fails with the words to show when the
+     * chat's start, or a page from before it was sent, comes first ("pinned.gone").
+     */
+    CompletableFuture<String> goToPin(String chatId);
+
+    /** The person unpinned the pin chat {@code chatId}'s bar shows. */
+    void unpin(String chatId);
+
+    /** Chat {@code chatId}'s "Load older messages" now. */
+    OlderView older(String chatId);
+
+    /**
+     * Older messages of chat {@code chatId} (the bar, or the list's top reached): one load at a time per chat, a second
+     * ask joining the one going; answers whether there may be more. Fails with the words to show.
+     */
+    CompletableFuture<Boolean> loadOlder(String chatId);
+
+    /** This window shows chat {@code chatId} from now: its bar on its newest pin, and under 20 messages it loads more by itself. */
+    void opened(String chatId);
+
+    /** Hears the chat whose pins or history changed (ask {@link #pins} and {@link #older} again); null stops. */
+    void onChanged(@Nullable Consumer<String> listener);
+}

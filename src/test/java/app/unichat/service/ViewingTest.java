@@ -1,4 +1,4 @@
-package app.unichat.ui.media;
+package app.unichat.service;
 
 import app.unichat.model.Message;
 import app.unichat.model.MessageType;
@@ -10,7 +10,7 @@ import java.util.List;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 
-class GalleryTest {
+class ViewingTest {
     private static Message msg(String id, MessageType type, @Nullable String name) {
         Message m = new Message(id, "!c", "@a", "A", false, Instant.EPOCH);
         m.setType(type);
@@ -28,9 +28,9 @@ class GalleryTest {
         Message pdf = msg("$4", MessageType.FILE, "informe.pdf");
         Message sticker = msg("$5", MessageType.STICKER, "s.webp");
         Message video = msg("$6", MessageType.VIDEO, "v.mp4");
-        List<Message> pics = Gallery.pictures(List.of(photo, text, doc, pdf, sticker, video));
+        List<Message> pics = Viewing.pictures(List.of(photo, text, doc, pdf, sticker, video));
         assertEquals(List.of(photo, doc), pics);
-        assertEquals(1, Gallery.indexOf(pics, doc));
-        assertEquals(-1, Gallery.indexOf(pics, pdf));
+        assertEquals(1, Viewing.indexOf(pics, doc));
+        assertEquals(-1, Viewing.indexOf(pics, pdf));
     }
 }

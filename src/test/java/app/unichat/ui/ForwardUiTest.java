@@ -2,7 +2,6 @@ package app.unichat.ui;
 
 import app.unichat.Present;
 import app.unichat.model.Message;
-import app.unichat.ui.timeline.ThreadRows;
 import javafx.scene.Node;
 import javafx.scene.control.Button;
 import javafx.scene.control.CheckBox;
@@ -156,7 +155,7 @@ class ForwardUiTest {
             FxWait.settled();
             FxWait.onFx(() -> {
                 for (Node n : w.list().lookupAll(".row-cell")) {
-                    if (n instanceof ListCell<?> c && c.isVisible() && c.getItem() instanceof ThreadRows.MessageRow mr
+                    if (n instanceof ListCell<?> c && c.isVisible() && c.getItem() instanceof app.unichat.api.Timeline.MessageRow mr
                             && mr.message().body().startsWith("Mensaje") && c.getIndex() % 3 == 0) {
                         TimelineWindow.press(c, false);
                         break;
