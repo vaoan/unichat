@@ -29,7 +29,7 @@ class ShortcutsPageTest {
         assertEquals(table, rows.stream().map(i -> new Keys.Row(i.value(), i.label())).toList(), "the core's keys, row for row");
         assertEquals(Core.keys().keysOf(KeyAction.COMMAND_BAR), rows.getFirst().value());
         assertEquals(I18n.t("settings.shortcuts.searchChats"), rows.getFirst().label());
-        assertTrue(rows.stream().anyMatch(i -> i.value().equals(app.unichat.api.Core.keys().zoomKeys())));
+        assertTrue(rows.stream().anyMatch(i -> i.value().equals(Core.keys().zoomKeys())));
         assertEquals(26 + (Os.mac() ? 1 : 0), rows.size(), "the Mac's one more: bringing Unichat to the front");
         assertEquals(rows.size(), rows.stream().map(Item::id).distinct().count(), "each row its own id");
     }

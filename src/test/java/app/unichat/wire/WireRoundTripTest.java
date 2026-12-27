@@ -501,7 +501,7 @@ class WireRoundTripTest {
     void aWindowGoneWhileItsAddIsOnItsWayLeavesNothing() throws Exception {
         java.util.concurrent.CountDownLatch begun = new java.util.concurrent.CountDownLatch(1);
         java.util.concurrent.CountDownLatch open = new java.util.concurrent.CountDownLatch(1);
-        Shop slow = (Shop) java.lang.reflect.Proxy.newProxyInstance(Shop.class.getClassLoader(), new Class<?>[] {Shop.class}, (p, m, a) -> {
+        Shop slow = (Shop) java.lang.reflect.Proxy.newProxyInstance(Shop.class.getClassLoader(), new Class<?>[] {Shop.class}, (p, m, a) -> { // NOPMD: UseProperClassLoader, where its interface is
             if (m.getName().equals("addListener")) {
                 begun.countDown();
                 open.await();

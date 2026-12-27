@@ -1,5 +1,6 @@
 package app.unichat.service;
 
+import edu.umd.cs.findbugs.annotations.SuppressFBWarnings;
 import org.jspecify.annotations.Nullable;
 
 /**
@@ -24,6 +25,7 @@ final class Failures {
     }
 
     /** Throws what was kept, if anything: the Error first, with the exceptions as suppressed. */
+    @SuppressFBWarnings(value = "THROWS_METHOD_THROWS_RUNTIMEEXCEPTION", justification = "what a listener threw is thrown again once every listener was told")
     void rethrow() {
         Error e = error;
         RuntimeException x = exception;

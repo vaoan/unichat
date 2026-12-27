@@ -7,6 +7,7 @@ import app.unichat.api.KeyState;
 import app.unichat.api.Keys;
 import app.unichat.support.KeyNames;
 import app.unichat.support.Os;
+import edu.umd.cs.findbugs.annotations.SuppressFBWarnings;
 import javafx.scene.input.KeyCode;
 import javafx.scene.input.KeyEvent;
 
@@ -62,6 +63,7 @@ public final class Shortcuts {
     }
 
     /** The core's keys ({@code Core.keys()}), asked once and again only after the core says they changed or another core is set. */
+    @SuppressFBWarnings(value = "THROWS_METHOD_THROWS_RUNTIMEEXCEPTION", justification = "the failure to follow the keys is thrown again once they're no longer marked followed")
     static KeyBindings bindings() {
         Keys now = Core.keys();
         Kept k = KEPT.get();

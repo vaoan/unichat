@@ -279,7 +279,7 @@ class WindowStatesTest {
     void aWindowIsNeverToldAnOlderPlaceAfterANewerOne() throws Exception {
         WindowStates states = WindowStates.inMemory();
         WindowState w = states.of("w");
-        java.util.List<WindowState.Place> told = new java.util.concurrent.CopyOnWriteArrayList<>();
+        List<WindowState.Place> told = new java.util.concurrent.CopyOnWriteArrayList<>();
         java.util.concurrent.CountDownLatch newerTold = new java.util.concurrent.CountDownLatch(1);
         java.util.concurrent.CountDownLatch slowTelling = new java.util.concurrent.CountDownLatch(1);
         Thread[] closer = new Thread[1];
@@ -316,14 +316,14 @@ class WindowStatesTest {
         WindowState b = states.of("b");
         a.open("!x:demo");
         b.open("!x:demo");
-        java.util.List<WindowState.Place> toldB = new java.util.concurrent.CopyOnWriteArrayList<>();
-        java.util.List<String> core = new java.util.concurrent.CopyOnWriteArrayList<>();
+        List<WindowState.Place> toldB = new java.util.concurrent.CopyOnWriteArrayList<>();
+        List<String> core = new java.util.concurrent.CopyOnWriteArrayList<>();
         states.addPlaceListener((window, p) -> core.add(window));
         a.onPlace(p -> { throw new IllegalStateException("a window's listener failed"); });
         b.onPlace(toldB::add);
         assertThrows(IllegalStateException.class, () -> states.chatGone("!x:demo"));
-        assertEquals(java.util.List.of(b.place()), toldB, "b heard the chat go");
-        assertTrue(core.containsAll(java.util.List.of("a", "b")), "and the core's parts heard both, a's too: " + core);
+        assertEquals(List.of(b.place()), toldB, "b heard the chat go");
+        assertTrue(core.containsAll(List.of("a", "b")), "and the core's parts heard both, a's too: " + core);
         b.show(WindowState.View.UNREAD);
         assertEquals(b.place(), toldB.getLast(), "and b is told after");
     }
@@ -333,13 +333,13 @@ class WindowStatesTest {
     void aListenerMovingItsWindowAgainIsToldThatAfter() {
         WindowStates states = WindowStates.inMemory();
         WindowState w = states.of("w");
-        java.util.List<WindowState.Place> told = new java.util.concurrent.CopyOnWriteArrayList<>();
+        List<WindowState.Place> told = new java.util.concurrent.CopyOnWriteArrayList<>();
         w.onPlace(p -> {
             told.add(p);
             if (p.view() == WindowState.View.UNREAD) w.show(WindowState.View.INBOX); // the window says it can't show it
         });
         w.show(WindowState.View.UNREAD);
-        assertEquals(java.util.List.of(WindowState.View.UNREAD, WindowState.View.INBOX), told.stream().map(WindowState.Place::view).toList());
+        assertEquals(List.of(WindowState.View.UNREAD, WindowState.View.INBOX), told.stream().map(WindowState.Place::view).toList());
     }
 
     /** A chat going while its window is being told elsewhere: told after, by the one telling it. */
@@ -348,7 +348,7 @@ class WindowStatesTest {
         WindowStates states = WindowStates.inMemory();
         WindowState w = states.of("w");
         w.open("!x:demo");
-        java.util.List<WindowState.Place> told = new java.util.concurrent.CopyOnWriteArrayList<>();
+        List<WindowState.Place> told = new java.util.concurrent.CopyOnWriteArrayList<>();
         w.onPlace(p -> {
             if (p.view() == WindowState.View.UNREAD && told.isEmpty()) states.chatGone("!x:demo"); // while this is told
             told.add(p);

@@ -111,7 +111,7 @@ class AppearancePagesTest {
     @Test
     void theirKeysAreTheCoreInUsesKeys() {
         app.unichat.api.Keys real = Core.keys();
-        app.unichat.api.Keys other = (app.unichat.api.Keys) java.lang.reflect.Proxy.newProxyInstance(getClass().getClassLoader(),
+        app.unichat.api.Keys other = (app.unichat.api.Keys) java.lang.reflect.Proxy.newProxyInstance(app.unichat.api.Keys.class.getClassLoader(), // NOPMD: UseProperClassLoader, where its interface is
                 new Class<?>[] {app.unichat.api.Keys.class}, (p, m, a) -> switch (m.getName()) {
                     case "zoomKeys" -> "Z1";
                     case "sendsWithoutEnter" -> "S1";

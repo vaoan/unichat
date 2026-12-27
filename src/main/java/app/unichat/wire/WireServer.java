@@ -378,12 +378,11 @@ public final class WireServer implements AutoCloseable {
         Map<WindowCallbacks.Key, Runnable> mine = new java.util.LinkedHashMap<>();
         for (WindowCallbacks.Key k : given) {
             Runnable claim = callbacks.claim(k, by, limits.kept());
-            if (claim != null) {
-                mine.put(k, claim);
-                continue;
+            if (claim == null) {
+                mine.forEach((m, c) -> callbacks.release(m, by, c));
+                return null;
             }
-            mine.forEach((m, c) -> callbacks.release(m, by, c));
-            return null;
+            mine.put(k, claim);
         }
         return mine;
     }

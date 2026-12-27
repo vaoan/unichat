@@ -1,6 +1,7 @@
 package app.unichat.service;
 
 import java.util.ArrayDeque;
+import java.util.Deque;
 import java.util.HashMap;
 import java.util.Map;
 import java.util.function.BiConsumer;
@@ -14,11 +15,11 @@ import org.jspecify.annotations.Nullable;
  */
 final class InOrder<V> {
     /** A key here is being told by someone; its line is what that one tells next. */
-    private final Map<String, ArrayDeque<V>> lines = new HashMap<>();
+    private final Map<String, Deque<V>> lines = new HashMap<>();
 
     /** Puts {@code v} in {@code key}'s line; true when the caller is the one to {@link #tell} it. */
     synchronized boolean add(String key, V v) {
-        ArrayDeque<V> line = lines.get(key);
+        Deque<V> line = lines.get(key);
         if (line != null) {
             line.add(v);
             return false;
@@ -46,7 +47,7 @@ final class InOrder<V> {
     }
 
     private synchronized @Nullable V next(String key) {
-        ArrayDeque<V> line = lines.get(key);
+        Deque<V> line = lines.get(key);
         V next = line == null ? null : line.poll();
         if (next == null) lines.remove(key);
         return next;
