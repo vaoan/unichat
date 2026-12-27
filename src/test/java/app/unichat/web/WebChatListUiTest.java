@@ -255,6 +255,27 @@ class WebChatListUiTest {
         }
     }
 
+    /**
+     * The sheet was centred, so it moved up as its contents arrived, and its close button with it: a click aimed at the
+     * button as the sheet opened landed beside it (theSearchFindsAndClears, now and then, under load). Its top stays put
+     * however tall it grows.
+     */
+    @Test
+    void aSheetsCloseButtonStaysPutAsItsContentsArrive() throws Exception {
+        someChats(false);
+        try (CoreAlone core = CoreAlone.start(svc); HeadlessChrome chrome = HeadlessChrome.start(); WebPage p = chrome.page()) {
+            ready(p, core);
+            p.click("#new-chat");
+            p.waitFor("document.querySelector('#sheet[data-kind=NEW_CHAT]') !== null");
+            settled(p);
+            String at = "(() => { const r = document.getElementById('sheet-close').getBoundingClientRect(); return r.top + ',' + r.right; })()";
+            String before = p.eval(at);
+            var _ = p.eval("(() => { const more = document.createElement('div'); more.style.height = '20rem';"
+                    + " document.getElementById('sheet').append(more); })()"); // more arrived
+            assertEquals(before, p.eval(at), "the close button is where it was");
+        }
+    }
+
     @Test
     void anEmptyInboxOffersRecoverFromTheCloud() throws Exception {
         svc.bridged(true);

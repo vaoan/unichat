@@ -273,8 +273,7 @@ class WindowStatesTest {
 
     /**
      * Two moves at once, on two threads: the first's tell is late (its listeners are slow), the second is told first.
-     * A window must never be told the older place last, or it draws a sheet the core has closed (the web window's
-     * "New chat" stayed open while the core said none).
+     * A window must never be told the older place last, or it draws a sheet the core has closed.
      */
     @Test
     void aWindowIsNeverToldAnOlderPlaceAfterANewerOne() throws Exception {
