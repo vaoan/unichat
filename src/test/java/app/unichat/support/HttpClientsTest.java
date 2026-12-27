@@ -10,7 +10,6 @@ import java.nio.file.Path;
 import java.time.Duration;
 import java.util.List;
 import java.util.Optional;
-import java.util.Set;
 import java.util.regex.Pattern;
 import java.util.stream.Stream;
 
@@ -25,8 +24,6 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
  * class or even one a call, most with the same settings. Five kinds, shared, each apart only for settings that differ.
  */
 class HttpClientsTest {
-    /** Not Unichat's to share yet: the update check is another part's, and moves to {@code WEB} with it. */
-    private static final Set<String> NOT_YET = Set.of("update/UpdateChecker.java");
     private static final Pattern OWN_CLIENT = Pattern.compile("HttpClient\\.new(Builder|HttpClient)\\(");
 
     @Test
@@ -78,7 +75,6 @@ class HttpClientsTest {
         try (Stream<Path> files = Files.walk(root)) {
             List<String> own = files.filter(f -> f.toString().endsWith(".java"))
                     .filter(f -> !f.endsWith("support/HttpClients.java"))
-                    .filter(f -> !NOT_YET.contains(root.relativize(f).toString().replace('\\', '/')))
                     .filter(HttpClientsTest::buildsOne)
                     .map(Path::toString).toList();
             assertEquals(List.of(), own, "a client of its own: use HttpClients.Kind");

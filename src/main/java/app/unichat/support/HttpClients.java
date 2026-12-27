@@ -28,7 +28,7 @@ public final class HttpClients {
          * /sync's 78 MB, for as long as the connection lived); each request has its own, which covers connecting.
          */
         MATRIX,
-        /** The internet, nothing signed in carried: GIF search and files, downloads, the cloud's WebDAV and pCloud. */
+        /** The internet, redirects followed: GIF search and files, downloads, GitHub's releases, the cloud's WebDAV and pCloud. */
         WEB,
         /**
          * The internet with a token or cookies (Dropbox, Meta's sessions): never redirected, so what a request carries
