@@ -7,10 +7,12 @@ import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Properties;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertTrue;
 
 /**
  * The JVM the installed app runs on: with Java's defaults G1 kept the whole 1 GB heap committed while ~265 MB were live
@@ -20,6 +22,28 @@ class PackagingJvmTest {
     /** A 1 GB ceiling (the animations' budgets assume it), and G1 giving memory back: idle collections, little kept free; and JavaFX's texture pool at 256 MB (512 by default). */
     private static final List<String> OPTIONS = List.of("-Xmx1g", "-XX:G1PeriodicGCInterval=60000", "-XX:MinHeapFreeRatio=15",
             "-XX:MaxHeapFreeRatio=35", "-Dprism.maxvram=256m");
+
+    /**
+     * The core's own launcher (UnichatCore) and options: half the ceiling, the serial collector with a small young
+     * space, C1 only, nothing of JavaFX's (measured headless on a 3 700-room sync: 93 MB instead of 269).
+     */
+    private static final String CORE_OPTIONS = "-Xmx512m -XX:+UseSerialGC -XX:NewSize=8m -XX:MaxNewSize=32m"
+            + " -XX:MinHeapFreeRatio=15 -XX:MaxHeapFreeRatio=35 -XX:TieredStopAtLevel=1";
+
+    @Test
+    void theCoreHasALauncherOfItsOwnWithASmallerJvm() throws IOException {
+        Properties core = new Properties();
+        try (var in = Files.newBufferedReader(Path.of("packaging/core-launcher.properties"))) {
+            core.load(in);
+        }
+        assertEquals(CORE_OPTIONS, core.getProperty("java-options"));
+        assertEquals("false", core.getProperty("win-shortcut"));
+        assertEquals("false", core.getProperty("win-menu"));
+        assertEquals("false", core.getProperty("win-console"));
+        assertEquals(CoreMain.LAUNCHER, "UnichatCore");
+        assertTrue(Files.readString(Path.of("package.sh")).contains("--add-launcher UnichatCore=packaging/core-launcher.properties"));
+        assertTrue(Files.readString(Path.of("package.ps1")).contains("\"--add-launcher\", \"UnichatCore=packaging\\core-launcher.properties\""));
+    }
 
     @Test
     void theMacAndLinuxPackageGivesMemoryBack() throws IOException {

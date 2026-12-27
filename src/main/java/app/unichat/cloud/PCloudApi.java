@@ -1,5 +1,6 @@
 package app.unichat.cloud;
 
+import app.unichat.support.HttpClients;
 import app.unichat.support.I18n;
 import app.unichat.support.Urls;
 import com.fasterxml.jackson.databind.JsonNode;
@@ -24,8 +25,7 @@ public final class PCloudApi implements Storage {
     private final String host;
     private final String token;
     private final Duration answer;
-    private final HttpClient http = HttpClient.newBuilder()
-            .connectTimeout(Duration.ofSeconds(20)).followRedirects(HttpClient.Redirect.NORMAL).build();
+    private final HttpClient http = HttpClients.Kind.WEB.client();
 
     public PCloudApi(String host, String token) {
         this(host, token, WebDav.ANSWER);

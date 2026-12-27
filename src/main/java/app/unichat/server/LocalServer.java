@@ -2,6 +2,7 @@ package app.unichat.server;
 
 import app.unichat.api.LocalBridges;
 
+import app.unichat.support.HttpClients;
 import app.unichat.support.Requests;
 import app.unichat.support.BundledTools;
 import app.unichat.settings.Settings;
@@ -64,7 +65,7 @@ public final class LocalServer {
     private final MetaSessions metaSessions;
     /** Each cookie/token bridge's working logins, for the vault (a second computer). */
     private final BridgeSessions bridgeSessions;
-    private final HttpClient http = HttpClient.newBuilder().connectTimeout(Duration.ofSeconds(5)).build();
+    private final HttpClient http = HttpClients.Kind.LOCAL.client();
     /** Set under the lock; the watchdog reads it without it (watched()). */
     private volatile boolean running;
     /** A stop waits for the watchdog without this server's lock, and what a round would start gives up once it began. */
@@ -417,7 +418,8 @@ public final class LocalServer {
     }
 
     private JsonNode postJson(String path, JsonNode body) throws IOException, InterruptedException {
-        HttpResponse<String> r = http.send(Requests.to(URI.create(URL + path))
+        // Its own timeout: the shared local client has none for connecting (a port here answers or refuses at once).
+        HttpResponse<String> r = http.send(Requests.to(URI.create(URL + path)).timeout(Duration.ofSeconds(60))
                 .header("Content-Type", "application/json")
                 .POST(HttpRequest.BodyPublishers.ofString(body.toString())).build(), HttpResponse.BodyHandlers.ofString());
         return new ObjectMapper().readTree(r.body());

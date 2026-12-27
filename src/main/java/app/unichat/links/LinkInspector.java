@@ -2,6 +2,7 @@ package app.unichat.links;
 
 import app.unichat.support.BoundedBody;
 import app.unichat.support.BoundedMap;
+import app.unichat.support.HttpClients;
 import app.unichat.support.I18n;
 import app.unichat.support.Threads;
 import app.unichat.model.LinkMedia;
@@ -56,7 +57,7 @@ public final class LinkInspector {
     private static final List<String> PAGE_MEDIA = List.of("og:video:secure_url", "og:video:url", "og:video",
             "twitter:player:stream", "og:audio:secure_url", "og:audio:url", "og:audio");
 
-    private final HttpClient http = HttpClient.newBuilder().followRedirects(HttpClient.Redirect.NEVER).connectTimeout(TIMEOUT).build();
+    private final HttpClient http = HttpClients.Kind.LINKS.client();
     private final ExecutorService workers = Executors.newFixedThreadPool(AT_ONCE, Threads.daemon("link-inspector"));
     private final Predicate<InetAddress> allowed;
     private final Duration bodyDeadline;

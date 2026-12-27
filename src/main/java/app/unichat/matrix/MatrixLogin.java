@@ -2,6 +2,7 @@ package app.unichat.matrix;
 
 import app.unichat.settings.Settings;
 import app.unichat.support.Errors;
+import app.unichat.support.HttpClients;
 import app.unichat.support.I18n;
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.node.ObjectNode;
@@ -77,39 +78,38 @@ public final class MatrixLogin {
         String hs = homeserverOrDomain == null ? "" : homeserverOrDomain.trim();
         if (hs.isEmpty() && u.startsWith("@") && u.contains(":")) hs = u.substring(u.indexOf(':') + 1);
         if (hs.isEmpty() || u.isEmpty()) throw new MatrixException(0, null, I18n.t("matrix.login.needServerUser"));
-        try (HttpClient http = MatrixClient.newHttpClient()) {
-            String base = resolveHomeserver(http, hs);
+        HttpClient http = HttpClients.Kind.MATRIX.client(); // NOPMD: CloseResource, shared: never closed here
+        String base = resolveHomeserver(http, hs);
 
-            ObjectNode body = MatrixClient.JSON.createObjectNode();
-            body.put("type", "m.login.password");
-            body.putObject("identifier").put("type", "m.id.user").put("user", u);
-            body.put("password", password == null ? "" : password);
-            body.put("initial_device_display_name", "Unichat");
-            JsonNode resp;
-            try {
-                resp = new MatrixClient(http, base, null).post(CLIENT + "/login", body);
-            } catch (MatrixException e) {
-                String errcode = e.errcode();
-                String msg = switch (errcode == null ? "" : errcode) {
-                    case "M_FORBIDDEN" -> I18n.t("matrix.login.badCredentials");
-                    case "M_USER_DEACTIVATED" -> I18n.t("matrix.err.deactivated");
-                    case "M_LIMIT_EXCEEDED" -> I18n.t("matrix.err.limit");
-                    case "M_UNKNOWN", "M_BAD_JSON", "M_INVALID_USERNAME" -> I18n.t("matrix.login.badUser");
-                    default -> I18n.t("matrix.login.failed", e.getMessage());
-                };
-                throw new MatrixException(e.status(), e.errcode(), msg); // NOPMD: PreserveStackTrace, the login screen shows the deepest cause (Errors.shown): this message, not the server's
-            }
-            String token = resp.path("access_token").asText(null);
-            String uid = resp.path("user_id").asText(null);
-            if (token == null || uid == null) throw new MatrixException(0, null, I18n.t("matrix.login.badResponse"));
-            String wkBase = resp.path("well_known").path("m.homeserver").path("base_url").asText(null);
-            if (wkBase != null && !wkBase.isBlank() && safeBase(wkBase) && isHomeserver(http, wkBase)) {
-                base = MatrixClient.stripSlash(wkBase);
-            }
-            SyncCache.drop();
-            Settings.get().setMatrixSession(base, uid, token, resp.path("device_id").asText(null));
-            return new MatrixChatService(base, uid, token);
+        ObjectNode body = MatrixClient.JSON.createObjectNode();
+        body.put("type", "m.login.password");
+        body.putObject("identifier").put("type", "m.id.user").put("user", u);
+        body.put("password", password == null ? "" : password);
+        body.put("initial_device_display_name", "Unichat");
+        JsonNode resp;
+        try {
+            resp = new MatrixClient(http, base, null).post(CLIENT + "/login", body);
+        } catch (MatrixException e) {
+            String errcode = e.errcode();
+            String msg = switch (errcode == null ? "" : errcode) {
+                case "M_FORBIDDEN" -> I18n.t("matrix.login.badCredentials");
+                case "M_USER_DEACTIVATED" -> I18n.t("matrix.err.deactivated");
+                case "M_LIMIT_EXCEEDED" -> I18n.t("matrix.err.limit");
+                case "M_UNKNOWN", "M_BAD_JSON", "M_INVALID_USERNAME" -> I18n.t("matrix.login.badUser");
+                default -> I18n.t("matrix.login.failed", e.getMessage());
+            };
+            throw new MatrixException(e.status(), e.errcode(), msg); // NOPMD: PreserveStackTrace, the login screen shows the deepest cause (Errors.shown): this message, not the server's
         }
+        String token = resp.path("access_token").asText(null);
+        String uid = resp.path("user_id").asText(null);
+        if (token == null || uid == null) throw new MatrixException(0, null, I18n.t("matrix.login.badResponse"));
+        String wkBase = resp.path("well_known").path("m.homeserver").path("base_url").asText(null);
+        if (wkBase != null && !wkBase.isBlank() && safeBase(wkBase) && isHomeserver(http, wkBase)) {
+            base = MatrixClient.stripSlash(wkBase);
+        }
+        SyncCache.drop();
+        Settings.get().setMatrixSession(base, uid, token, resp.path("device_id").asText(null));
+        return new MatrixChatService(base, uid, token);
     }
 
     /** Finds the client-server base URL for a domain or URL via .well-known, verifying /versions. */

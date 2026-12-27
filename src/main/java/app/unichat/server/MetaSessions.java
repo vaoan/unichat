@@ -1,5 +1,6 @@
 package app.unichat.server;
 
+import app.unichat.support.HttpClients;
 import app.unichat.support.Requests;
 import app.unichat.support.SafeFile;
 import com.fasterxml.jackson.databind.JsonNode;
@@ -46,8 +47,7 @@ final class MetaSessions implements Watchdog.SessionKeeper {
     static final int MAX_ATTEMPTS = 2;
     private static final ObjectMapper JSON = new ObjectMapper();
     /** One for every check, never following a redirect: the redirect is what's looked at. */
-    private static final HttpClient HTTP = HttpClient.newBuilder().followRedirects(HttpClient.Redirect.NEVER)
-            .connectTimeout(Duration.ofSeconds(8)).build();
+    private static final HttpClient HTTP = HttpClients.Kind.SIGNED.client();
 
     private final Path dir;
     private final Predicate<String> redirecting;

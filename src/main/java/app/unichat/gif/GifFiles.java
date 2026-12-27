@@ -3,6 +3,7 @@ package app.unichat.gif;
 import app.unichat.settings.Settings;
 import app.unichat.support.BoundedBody;
 import app.unichat.support.Folders;
+import app.unichat.support.HttpClients;
 import app.unichat.support.I18n;
 import edu.umd.cs.findbugs.annotations.SuppressFBWarnings;
 
@@ -26,8 +27,7 @@ import java.util.stream.Stream;
  */
 public final class GifFiles {
     public static final Duration TIMEOUT = Duration.ofSeconds(30);
-    private static final HttpClient HTTP = HttpClient.newBuilder().connectTimeout(Duration.ofSeconds(5))
-            .followRedirects(HttpClient.Redirect.NORMAL).build();
+    private static final HttpClient HTTP = HttpClients.Kind.WEB.client();
 
     private GifFiles() {}
 

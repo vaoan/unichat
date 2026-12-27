@@ -1,6 +1,7 @@
 package app.unichat.server;
 
 import app.unichat.bridge.BridgeStates;
+import app.unichat.support.HttpClients;
 import app.unichat.support.Storage;
 import org.jspecify.annotations.Nullable;
 import java.net.http.HttpClient;
@@ -127,7 +128,7 @@ final class Watchdog {
     private final Map<String, Integer> failures = new HashMap<>();
     private final Map<String, Long> lastRestart = new HashMap<>();
     private final Map<String, Integer> inARow = new HashMap<>();
-    private final HttpClient http = HttpClient.newBuilder().connectTimeout(Duration.ofSeconds(5)).build();
+    private final HttpClient http = HttpClients.Kind.LOCAL.client();
     private @Nullable ScheduledExecutorService timer;
 
     /**

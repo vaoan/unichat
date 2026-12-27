@@ -66,12 +66,13 @@ final class HomeserverConfig {
                 admin_execute_errors_ignore = true
                 log = "info"
                 # Caches for one person's server (tuwunel-example.toml, v1.9.4: the read cache defaults to 128 + 64 per CPU
-                # core MB, the write buffers to 48 + 4 per core, and every LRU cache is scaled by cache_capacity_modifier,
-                # default 1.0). On a 10-core Mac that allows ~770 MB of read cache and 88 MB of write buffers; tuwunel sat at
-                # 173 MB. Halve the LRUs and fix both RocksDB sizes below the default of any machine (the read cache is a
-                # ceiling that fills lazily): a smaller cache only means more disk reads, never a different result.
-                cache_capacity_modifier = 0.5
-                db_cache_capacity_mb = 128.0
+                # core MB, the write buffers to 48 + 4 per core, and every table's own block cache and LRU is scaled by
+                # cache_capacity_modifier, default 1.0). On a 10-core Mac the tables' caches alone allowed ~840 MB at 0.5
+                # (`server memory-usage`: authchain 347, outlier PDUs 132, ...) and a 7.6 GB database filled them: tuwunel
+                # sat at 611 MB, 432 of it RocksDB's. 0.1 caps them near 170 MB and the shared read cache at 64: caches fill
+                # lazily, and a smaller one only means more disk reads, never a different result.
+                cache_capacity_modifier = 0.1
+                db_cache_capacity_mb = 64.0
                 db_write_buffer_capacity_mb = 32.0
                 # An extra: every column family flushes together (tuwunel-example.toml, v1.9.4: default false, "not intended for
                 # users"). It doesn't cover what the manual write-ahead log hasn't flushed yet: the protection is not killing

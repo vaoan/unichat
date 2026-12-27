@@ -104,7 +104,9 @@ $common = @("--name", "Unichat", "--app-version", $Version, "--vendor", "Unichat
             "--java-options", "-XX:G1PeriodicGCInterval=60000", "--java-options", "-XX:MinHeapFreeRatio=15",
             "--java-options", "-XX:MaxHeapFreeRatio=35",
             # JavaFX keeps up to 512 MB of textures by default (IOAccelerator was 340 MB); past 256 MB it evicts the least used.
-            "--java-options", "-Dprism.maxvram=256m")
+            "--java-options", "-Dprism.maxvram=256m",
+            # The core: a launcher of its own (UnichatCore.exe) with its own JVM's options, as package.sh says.
+            "--add-launcher", "UnichatCore=packaging\core-launcher.properties")
 
 jpackage @common --type app-image
 if ($LASTEXITCODE -ne 0) { throw "jpackage app-image failed" }

@@ -3,6 +3,7 @@ package app.unichat.login;
 import app.unichat.api.BridgeSignIn;
 
 import app.unichat.model.Contact;
+import app.unichat.support.HttpClients;
 import app.unichat.support.I18n;
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
@@ -24,7 +25,7 @@ import static app.unichat.support.Urls.enc;
  */
 public final class BridgeContacts {
     private static final ObjectMapper JSON = new ObjectMapper();
-    private static final HttpClient HTTP = HttpClient.newBuilder().connectTimeout(Duration.ofSeconds(10)).build();
+    private static final HttpClient HTTP = HttpClients.Kind.LOCAL.client();
     private static final Duration TIMEOUT = Duration.ofSeconds(30);
 
     private final LoginApi api;

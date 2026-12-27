@@ -5,6 +5,7 @@ import app.unichat.api.BridgeSignIn;
 import app.unichat.model.MediaLibrary;
 import app.unichat.model.Mxc;
 import app.unichat.model.StickerPack;
+import app.unichat.support.HttpClients;
 import com.fasterxml.jackson.databind.JsonNode;
 
 import java.io.IOException;
@@ -23,7 +24,7 @@ import static app.unichat.support.Urls.enc;
  * would import it into the bridge's space for good.
  */
 public final class BridgeStickerPacks {
-    private static final HttpClient HTTP = HttpClient.newBuilder().connectTimeout(Duration.ofSeconds(10)).build();
+    private static final HttpClient HTTP = HttpClients.Kind.LOCAL.client();
     /** A set is fetched from Telegram sticker by sticker: a big one takes a while. */
     private static final Duration TIMEOUT = Duration.ofMinutes(2);
 

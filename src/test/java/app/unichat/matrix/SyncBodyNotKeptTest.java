@@ -57,7 +57,7 @@ class SyncBodyNotKeptTest {
             ex.close();
         });
         server.start();
-        try (HttpClient http = MatrixClient.newHttpClient()) {
+        try (HttpClient http = app.unichat.support.HttpClients.Kind.MATRIX.fresh()) {
             URI base = URI.create("http://" + InetAddress.getLoopbackAddress().getHostAddress() + ":" + server.getAddress().getPort());
             WeakReference<byte[]> body = firstResponse(http, base);
             CompletableFuture<HttpResponse<String>> poll = http.sendAsync(

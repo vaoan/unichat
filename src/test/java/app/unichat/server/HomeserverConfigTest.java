@@ -28,12 +28,16 @@ class HomeserverConfigTest {
         assertTrue(toml.contains("port = 8008"), toml);
     }
 
-    /** The caches tuwunel sizes by CPU core count (read cache 128 + 64 per core MB, write buffers 48 + 4 per core) are cut for one person's server, nothing else changes. */
+    /**
+     * The caches tuwunel sizes by CPU core count (read cache 128 + 64 per core MB, write buffers 48 + 4 per core, and
+     * each table's own block cache, ~840 MB of them at a modifier of 0.5 on 10 cores: `server memory-usage`) are cut
+     * for one person's server, nothing else changes. At 0.5 the person's tuwunel sat at 611 MB, 432 MB of it RocksDB's.
+     */
     @Test
     void theCachesAreSmallForAPersonalServer() {
         String toml = HomeserverConfig.toml(dir, 8008, "localhost", "secret");
-        assertTrue(toml.contains("cache_capacity_modifier = 0.5"), toml);
-        assertTrue(toml.contains("db_cache_capacity_mb = 128.0"), toml);
+        assertTrue(toml.contains("cache_capacity_modifier = 0.1"), toml);
+        assertTrue(toml.contains("db_cache_capacity_mb = 64.0"), toml);
         assertTrue(toml.contains("db_write_buffer_capacity_mb = 32.0"), toml);
         assertTrue(toml.contains("allow_federation = false") && toml.contains("allow_registration = true"), toml);
     }

@@ -121,13 +121,19 @@ final class CoreStart {
             return null;
         }
         try {
-            Process p = new ProcessBuilder(app.unichat.support.SelfCommand.withArguments(self, List.of(CoreMain.ARGUMENT)))
+            Process p = new ProcessBuilder(coreCommand(self))
                     .redirectOutput(ProcessBuilder.Redirect.DISCARD).redirectError(ProcessBuilder.Redirect.DISCARD).start();
             return p::isAlive;
         } catch (IOException e) {
             System.err.println("The core couldn't start: " + e);
             return null;
         }
+    }
+
+    /** The core's command from this program's: the app's core launcher (its own JVM's options) when there is one, with --core. */
+    static List<String> coreCommand(List<String> self) {
+        return app.unichat.support.SelfCommand.withArguments(app.unichat.support.SelfCommand.launcher(self, CoreMain.LAUNCHER),
+                List.of(CoreMain.ARGUMENT));
     }
 
     private static void pause() {

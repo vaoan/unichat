@@ -20,8 +20,7 @@ import java.util.function.DoubleConsumer;
 /** Downloads of pinned files: {@code target} only appears, whole, if the checksum matches. */
 public final class Downloads {
     /** One for every download: each client keeps its own threads and connections. */
-    private static final HttpClient HTTP = HttpClient.newBuilder().followRedirects(HttpClient.Redirect.NORMAL)
-            .connectTimeout(Duration.ofSeconds(20)).build();
+    private static final HttpClient HTTP = HttpClients.Kind.WEB.client();
 
     private Downloads() {}
 

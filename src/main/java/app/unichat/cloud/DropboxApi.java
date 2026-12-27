@@ -1,5 +1,6 @@
 package app.unichat.cloud;
 
+import app.unichat.support.HttpClients;
 import app.unichat.support.I18n;
 import com.fasterxml.jackson.core.json.JsonWriteFeature;
 import com.fasterxml.jackson.databind.JsonNode;
@@ -15,7 +16,6 @@ import java.net.http.HttpRequest;
 import java.net.http.HttpResponse;
 import java.nio.file.Files;
 import java.nio.file.Path;
-import java.time.Duration;
 
 /**
  * Dropbox through its API (v2), with the lasting permission its sign-in gave ({@link DropboxLogin}): each call carries
@@ -40,7 +40,7 @@ public final class DropboxApi implements Storage {
     private final String tokenUrl;
     private final long single;
     private final int chunk;
-    private final HttpClient http = HttpClient.newBuilder().connectTimeout(Duration.ofSeconds(20)).build();
+    private final HttpClient http = HttpClients.Kind.SIGNED.client();
     private volatile @Nullable String access;
 
     public DropboxApi(String appKey, String refreshToken) {

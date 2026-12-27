@@ -1,6 +1,7 @@
 package app.unichat.login;
 
 import app.unichat.api.BridgeSignIn;
+import app.unichat.support.HttpClients;
 
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
@@ -27,7 +28,7 @@ public final class BridgeLogin implements BridgeSignIn {
     private final String base;
     private final String accessToken;
     private final String userId;
-    private final HttpClient http = HttpClient.newBuilder().connectTimeout(Duration.ofSeconds(10)).build();
+    private final HttpClient http = HttpClients.Kind.LOCAL.client();
 
     /** @param base e.g. {@code http://127.0.0.1:29318/_matrix/provision} */
     public BridgeLogin(String base, String accessToken, String userId) {

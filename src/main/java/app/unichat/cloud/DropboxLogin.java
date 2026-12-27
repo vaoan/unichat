@@ -3,6 +3,7 @@ package app.unichat.cloud;
 import app.unichat.api.CloudService;
 import app.unichat.settings.Settings;
 import app.unichat.support.Errors;
+import app.unichat.support.HttpClients;
 import app.unichat.support.I18n;
 import app.unichat.support.Urls;
 import com.fasterxml.jackson.databind.JsonNode;
@@ -41,7 +42,7 @@ public final class DropboxLogin {
     static final String TOKEN = "https://api.dropboxapi.com/oauth2/token";
     private static final ObjectMapper JSON = new ObjectMapper();
     /** One for every sign-in: each client keeps its own threads and connections. */
-    private static final HttpClient HTTP = HttpClient.newHttpClient();
+    private static final HttpClient HTTP = HttpClients.Kind.SIGNED.client();
 
     private final HttpServer server;
     private final String state = Loopback.random(16);

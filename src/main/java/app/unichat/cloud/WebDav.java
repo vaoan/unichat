@@ -1,5 +1,6 @@
 package app.unichat.cloud;
 
+import app.unichat.support.HttpClients;
 import app.unichat.support.I18n;
 import app.unichat.support.Urls;
 import edu.umd.cs.findbugs.annotations.SuppressFBWarnings;
@@ -23,8 +24,7 @@ import java.util.Base64;
 public final class WebDav implements Storage {
     private final String base;
     private final String auth;
-    private final HttpClient http = HttpClient.newBuilder()
-            .connectTimeout(Duration.ofSeconds(20)).followRedirects(HttpClient.Redirect.NORMAL).build();
+    private final HttpClient http = HttpClients.Kind.WEB.client();
 
     /** How long a question (is it there, which version, a folder) may go unanswered: a server that never answers ends in a failure, never a hang. */
     static final Duration ANSWER = Duration.ofSeconds(30);

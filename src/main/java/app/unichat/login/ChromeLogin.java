@@ -6,6 +6,7 @@ import app.unichat.api.BridgeCookies;
 
 import app.unichat.api.BridgeSignIn;
 
+import app.unichat.support.HttpClients;
 import app.unichat.support.Requests;
 import app.unichat.support.Errors;
 import app.unichat.support.I18n;
@@ -63,7 +64,7 @@ public final class ChromeLogin implements BrowserSignIn.ChromeRun {
     private final Path chrome;
     private final Path profile;
     private final boolean headless;
-    private final HttpClient http = HttpClient.newBuilder().connectTimeout(Duration.ofSeconds(5)).build();
+    private final HttpClient http = HttpClients.Kind.LOCAL.client();
     private volatile @Nullable Process process;
     private volatile int debugPort;
     private volatile @Nullable DevTools siteTab;

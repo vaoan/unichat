@@ -1,5 +1,7 @@
 package app.unichat.gif;
 
+import app.unichat.support.HttpClients;
+
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
 
@@ -14,8 +16,7 @@ import org.jspecify.annotations.Nullable;
 /** GET + JSON for the provider adapters. */
 final class HttpJson {
     private static final ObjectMapper JSON = new ObjectMapper();
-    private static final HttpClient HTTP = HttpClient.newBuilder().connectTimeout(Duration.ofSeconds(5))
-            .followRedirects(HttpClient.Redirect.NORMAL).build();
+    private static final HttpClient HTTP = HttpClients.Kind.WEB.client();
 
     private HttpJson() {}
 
