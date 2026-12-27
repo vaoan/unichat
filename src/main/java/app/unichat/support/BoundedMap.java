@@ -10,15 +10,30 @@ import java.util.Map;
 public final class BoundedMap<K, V> extends LinkedHashMap<K, V> {
     private static final long serialVersionUID = 1L;
     private final int max;
+    /** Told each value forgotten to make room (what it holds is let go there: a timer, a listener). */
+    private final transient java.util.function.Consumer<V> forgot;
 
-    private BoundedMap(int max, boolean byUse) {
+    private BoundedMap(int max, boolean byUse, java.util.function.Consumer<V> forgot) {
         super(16, 0.75f, byUse);
         this.max = max;
+        this.forgot = forgot;
+    }
+
+    private BoundedMap(int max, boolean byUse) {
+        this(max, byUse, v -> { });
     }
 
     /** Forgets the one used longest ago (read or put). */
     public static <K, V> Map<K, V> byUse(int max) {
         return new BoundedMap<>(max, true);
+    }
+
+    /**
+     * The same, {@code forgot} told each value forgotten, as it goes (under the map's lock, if the caller holds one: it
+     * should only hand the value on).
+     */
+    public static <K, V> Map<K, V> byUse(int max, java.util.function.Consumer<V> forgot) {
+        return new BoundedMap<>(max, true, forgot);
     }
 
     /** Forgets the one put first. */
@@ -35,6 +50,8 @@ public final class BoundedMap<K, V> extends LinkedHashMap<K, V> {
 
     @Override
     protected boolean removeEldestEntry(Map.Entry<K, V> eldest) { // lesson-ok: bounded-map (the one place)
-        return size() > max;
+        boolean full = size() > max;
+        if (full) forgot.accept(eldest.getValue());
+        return full;
     }
 }

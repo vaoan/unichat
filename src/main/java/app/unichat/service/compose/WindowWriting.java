@@ -29,6 +29,11 @@ final class WindowWriting implements Writing {
         this.ai = ai;
     }
 
+    /** The AI around the box it was made with. */
+    AiWriting ai() {
+        return ai;
+    }
+
     @Override
     public WritingView view(@Nullable String chatId) {
         if (chatId == null) return new WritingView(List.of(), List.of(), ai.buttons(), ai.working());

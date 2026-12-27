@@ -77,7 +77,29 @@ final class WindowPicks implements Picks {
 
     @Override public List<String> reactedMost(int count) { return session.library().mostReacted(count, List.of()); }
 
-    @Override public void reacted(String emoji) { session.library().reacted(emoji); }
+    @Override public void reacted(String emoji) { if (isEmoji(emoji)) session.library().reacted(emoji); }
+
+    /** The most favourites of a kind kept: past it, one more is refused, said. */
+    static final int MOST_FAVORITES = 200;
+    /** The most of a sticker's or GIF's info kept with it (its size, its set, its emoji). */
+    static final int MOST_INFO = 8 * 1024;
+
+    /** Whether {@code e} is one emoji of the list, maybe with a skin tone: nothing else is counted as a reaction. */
+    static boolean isEmoji(@Nullable String e) {
+        if (e == null) return false;
+        String plain = StickerFinder.plain(e);
+        return EMOJI.contains(plain) || EMOJI.contains(plain.replaceAll("[\\x{1F3FB}-\\x{1F3FF}]", ""));
+    }
+
+    /**
+     * Whether {@code item} may be kept in the library: a sticker on the server ({@code mxc://}), a GIF there or at a
+     * provider ({@code https://}), with no more info than a sticker carries. A window hands what it likes.
+     */
+    static boolean keepable(MediaLibrary.Item item) {
+        String url = item.url();
+        boolean where = url.startsWith("mxc://") || (item.kind() == MediaLibrary.Kind.GIF && url.regionMatches(true, 0, "https://", 0, 8));
+        return where && url.length() <= 2048 && (item.info() == null || item.info().toString().length() <= MOST_INFO);
+    }
 
     @Override public List<MediaLibrary.Item> favorites(MediaLibrary.Kind kind) { return session.library().favorites(kind); }
 
@@ -85,15 +107,25 @@ final class WindowPicks implements Picks {
 
     @Override public boolean isFavorite(MediaLibrary.Item item) { return session.library().isFavorite(item); }
 
-    @Override public boolean toggleFavorite(MediaLibrary.Item item) { return session.library().toggleFavorite(item); }
+    @Override
+    public boolean toggleFavorite(MediaLibrary.Item item) {
+        MediaLibrary library = session.library();
+        if (library.isFavorite(item)) return library.toggleFavorite(item); // taking one away always goes
+        if (!keepable(item)) return false;
+        if (library.favorites(item.kind()).size() >= MOST_FAVORITES) {
+            say(I18n.t("library.favoritesFull", MOST_FAVORITES));
+            return false;
+        }
+        return library.toggleFavorite(item);
+    }
 
     @Override public boolean isRecent(MediaLibrary.Item item) { return session.library().isRecent(item); }
 
     @Override public void removeRecent(MediaLibrary.Item item) { session.library().removeRecent(item); }
 
-    @Override public void used(MediaLibrary.Item item) { session.library().addRecent(item); }
+    @Override public void used(MediaLibrary.Item item) { if (keepable(item)) session.library().addRecent(item); }
 
-    @Override public void seen(MediaLibrary.Item item) { session.library().rememberSeen(item); }
+    @Override public void seen(MediaLibrary.Item item) { if (keepable(item)) session.library().rememberSeen(item); }
 
     @Override
     public boolean takes(@Nullable String chatId, MediaLibrary.Kind kind) {
@@ -219,7 +251,7 @@ final class WindowPicks implements Picks {
         String title = I18n.t(gifQuery.isEmpty() ? "gif.trending" : "gif.results");
         String notice = Core.gifs().active() == 0 ? I18n.t("gif.needProvider")
                 : !gifSearching && gifsFound.isEmpty() && gifsFor == null && gifAsk > 0 ? I18n.t("gif.noneFound") : "";
-        return new Gifs(title, gifSearching, gifsFound, notice);
+        return new Gifs(title, gifSearching, gifsFound, notice, Core.gifs().active() > 0);
     }
 
     @Override
@@ -228,9 +260,14 @@ final class WindowPicks implements Picks {
             say(I18n.t("library.gifNotAccepted"));
             return CompletableFuture.completedFuture(null);
         }
+        boolean onServer = item.url().startsWith("mxc://");
+        if (!onServer && !offered(item)) { // a provider's address the core never gave: nothing is fetched from it
+            say(I18n.t("gif.sendFailed"));
+            return CompletableFuture.completedFuture(null);
+        }
         say(I18n.t("gif.sending"));
         String reply = session.takeReply(window, chatId);
-        CompletableFuture<Path> file = item.url().startsWith("mxc://") ? session.svc().media(item.url(), 0, 0)
+        CompletableFuture<Path> file = onServer ? session.svc().media(item.url(), 0, 0)
                 : CompletableFuture.supplyAsync(() -> download(item), session.work());
         return file.thenCompose(p -> session.svc().sendGif(chatId, p, item.mime() == null ? "image/gif" : item.mime(), item.width(),
                 item.height(), reply)).handle((v, err) -> {
@@ -238,6 +275,15 @@ final class WindowPicks implements Picks {
                     else used(item);
                     return null;
                 });
+    }
+
+    /** Whether the core gave {@code item}: found by this window's search, or kept in the library. */
+    private boolean offered(MediaLibrary.Item item) {
+        synchronized (this) {
+            for (Gif g : gifsFound) if (g.item().url().equals(item.url())) return true;
+        }
+        MediaLibrary library = session.library();
+        return library.isFavorite(item) || library.isRecent(item);
     }
 
     /** A provider's file (an MP4 when there's one: smaller, and every bridge takes it). */

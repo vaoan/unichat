@@ -53,11 +53,17 @@ final class ComposerAi {
     /** What each is doing ("Writing… 4 s"), above the box. */
     List<Node> statuses() { return List.of(ai.status(), fix.status()); }
 
-    /** Draws the buttons as the core has them for the open chat. */
+    /** Whether the AI was writing for the chat shown when last drawn: once it stops, the box has the focus again. */
+    private boolean wasWorking;
+
+    /** Draws the buttons as the core has them for the open chat; the box takes the focus back when its work ended. */
     void refresh() {
         Writing.WritingView v = writing.view(box.chatId());
         draw(ai, AiLooks.REPLY.id(), v);
         draw(fix, AiLooks.FIX.id(), v);
+        boolean working = !v.working().isEmpty();
+        if (wasWorking && !working) box.focus(); // done, failed or cancelled: the person goes on typing
+        wasWorking = working;
     }
 
     private static void draw(AiReplyButton b, String id, Writing.WritingView v) {
@@ -102,6 +108,6 @@ final class ComposerAi {
 
     /** The window goes: it hears nothing more. */
     void dispose() {
-        writing.onText(null);
+        app.unichat.ui.LetGo.quietly("The box's AI", () -> writing.onText(null));
     }
 }

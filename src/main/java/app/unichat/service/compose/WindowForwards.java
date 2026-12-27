@@ -12,7 +12,6 @@ import app.unichat.service.Forwarding;
 import app.unichat.service.SendAs;
 import app.unichat.service.Toasts;
 import app.unichat.service.UploadQueue;
-import app.unichat.support.Errors;
 import app.unichat.support.I18n;
 import org.jspecify.annotations.Nullable;
 
@@ -101,7 +100,7 @@ final class WindowForwards implements Forwards {
     public void forward(String chatId, List<String> messageIds, List<String> to, List<String> says) {
         List<Message> ms = messages(chatId, messageIds);
         Chat from = svc.chat(chatId);
-        List<String> into = to.stream().filter(id -> svc.chat(id) != null).distinct().toList();
+        List<String> into = writable(to);
         if (ms.isEmpty() || from == null || into.isEmpty()) return;
         ForwardNote note = note(says);
         ZoneId zone = ZoneId.systemDefault();
@@ -156,8 +155,37 @@ final class WindowForwards implements Forwards {
         return Files.createDirectories(root.resolve("capture-" + System.nanoTime()));
     }
 
+    /**
+     * Of {@code to}, the chats {@link #targets} would offer, in order: never a bridge's bot chat (where every message runs
+     * as a command) nor one that can't be written to.
+     */
+    private List<String> writable(List<String> to) {
+        java.util.Set<String> offered = new java.util.HashSet<>();
+        for (Chat c : ChatFilter.writable(svc.chats(), "", false)) offered.add(c.id());
+        return to.stream().filter(offered::contains).distinct().toList();
+    }
+
+    /** What a PNG file starts with. */
+    private static final byte[] PNG = {(byte) 0x89, 'P', 'N', 'G', '\r', '\n', 0x1a, '\n'};
+
+    private static boolean png(byte[] b) {
+        return b.length >= PNG.length && java.util.Arrays.equals(b, 0, PNG.length, PNG, 0, PNG.length);
+    }
+
     @Override
-    public CompletableFuture<List<Path>> captureFiles(String chatId, List<byte[]> pictures, @Nullable Path folder) {
+    public CompletableFuture<List<Path>> captureFiles(String chatId, List<byte[]> pictures) {
+        return write(chatId, pictures, null);
+    }
+
+    @Override
+    public CompletableFuture<List<Path>> saveCapture(String chatId, List<byte[]> pictures, Path folder) {
+        return write(chatId, pictures, folder);
+    }
+
+    private CompletableFuture<List<Path>> write(String chatId, List<byte[]> pictures, @Nullable Path folder) {
+        if (pictures.stream().anyMatch(b -> !png(b))) {
+            return CompletableFuture.failedFuture(new IllegalArgumentException(I18n.t("capture.notPictures")));
+        }
         Chat c = svc.chat(chatId);
         String base = I18n.t("capture.fileName", FileNames.folder(c == null ? "" : c.title()), LocalDate.now(ZoneId.systemDefault()));
         List<byte[]> now = List.copyOf(pictures);
@@ -172,7 +200,7 @@ final class WindowForwards implements Forwards {
                 }
                 return List.copyOf(out);
             } catch (IOException e) {
-                throw new UncheckedIOException(e);
+                throw new UncheckedIOException(FileFailures.unnamed(e));
             }
         }, work);
     }
@@ -180,14 +208,14 @@ final class WindowForwards implements Forwards {
     @Override
     public CompletableFuture<Void> sendCapture(String chatId, List<byte[]> pictures, boolean pieces, List<String> to) {
         SendAs as = pieces ? SendAs.PHOTO : SendAs.DOCUMENT;
-        List<String> into = to.stream().filter(id -> svc.chat(id) != null).distinct().toList();
-        return captureFiles(chatId, pictures, null).thenAccept(fs -> {
+        List<String> into = writable(to);
+        return captureFiles(chatId, pictures).thenAccept(fs -> {
             List<UploadQueue.Upload> uploads = new ArrayList<>();
             for (String id : into) for (Path f : fs) uploads.add(new UploadQueue.Upload(id, f, null, as));
             FileSendings.of(svc).addAll(uploads);
             toasts.tell(window, I18n.n("capture.sending", into.size()));
         }).exceptionally(err -> {
-            toasts.tell(window, I18n.t("capture.failed", Errors.message(err)));
+            toasts.tell(window, I18n.t("capture.failed", FileFailures.said(err)));
             return null;
         });
     }

@@ -28,10 +28,14 @@ final class SnapshotRun {
     private final java.util.function.Predicate<String> has;
     private final Scene scene;
     private final Runnable quit;
+    /** The message boxes of the core in this process, whose AI the diagnostics hold; null when the core is elsewhere. */
+    private final app.unichat.service.compose.@Nullable Composing core;
 
-    /** {@code mainView} null: logged out, the window is shot as it is. */
-    SnapshotRun(@Nullable MainView mainView, java.util.function.Predicate<String> has, Scene scene, Runnable quit) {
+    /** {@code mainView} null: logged out, the window is shot as it is. {@code core}: see the field. */
+    SnapshotRun(@Nullable MainView mainView, java.util.function.Predicate<String> has, Scene scene, Runnable quit,
+                app.unichat.service.compose.@Nullable Composing core) {
         this.mainView = mainView;
+        this.core = core;
         this.has = has;
         this.scene = scene;
         this.quit = quit;
@@ -87,7 +91,7 @@ final class SnapshotRun {
     }
 
     /** -Dunichat.overlay: the one sheet, window or dialog to show over the main view. */
-    private static void showOverlay(MainView view, String overlay) {
+    private void showOverlay(MainView view, String overlay) {
         if (overlay.equals("command")) view.showCommandBar();
         else if (overlay.equals("newchat")) view.showNewChat();
         else if (overlay.equals("add")) view.showAccounts();
@@ -102,9 +106,8 @@ final class SnapshotRun {
         else if (overlay.equals("forward") || overlay.equals("select")) view.showForwarding(overlay.equals("select"));
         else if (overlay.equals("delete")) view.showDeleting();
         else if (overlay.startsWith("savedText")) view.showSavedText(overlay.equals("savedText:none"));
-        else if (overlay.equals("fixing")) view.showFixing();
+        else if (overlay.equals("fixing") || overlay.equals("queue")) corrections(view, overlay.equals("queue"));
         else if (overlay.startsWith("sendNote")) view.showSendNote(overlay.equals("sendNote:failed"));
-        else if (overlay.equals("queue")) view.showQueue();
         else if (overlay.startsWith("olderChats")) loadOlderChats(view, overlay.equals("olderChats:run"));
         else if (overlay.startsWith("older")) view.showOlder(overlay.equals("older:loading"));
         else if (overlay.startsWith("capture")) view.showCapture(overlay.equals("capture:sheet"));
@@ -113,6 +116,14 @@ final class SnapshotRun {
             view.showSettings();
             if (overlay.contains(":")) SettingsWindow.select(overlay.substring(overlay.indexOf(':') + 1));
         }
+    }
+
+    /** Texts waiting to be corrected ({@code queue}), else my newest being corrected: the core here's, never answering. */
+    private void corrections(MainView view, boolean queue) {
+        app.unichat.service.compose.Composing here = core;
+        if (here == null) return; // a core elsewhere: nothing of it is held from here
+        if (queue) view.showQueue(here);
+        else view.showFixing(here);
     }
 
     /** -Dunichat.overlay=olderChats: the warning sheet, through ⌘K's command as the person would; olderChats:run, its Load pressed (the bar on top, with -Dunichat.demoOlderChats=hold mid-run). */

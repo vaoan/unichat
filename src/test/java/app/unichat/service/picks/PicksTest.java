@@ -68,7 +68,11 @@ class PicksTest {
             return List.of(new Gif("p", query, query, "https://p/" + query + ".gif", null, "https://p/" + query + ".gif", 10, 10));
         }
         @Override public List<Gif> trending(int limit) { return search("", limit); }
-        @Override public Path download(String url, String ext) { return Path.of("dl" + ext); }
+        final List<String> downloaded = new CopyOnWriteArrayList<>();
+        @Override public Path download(String url, String ext) {
+            downloaded.add(url);
+            return Path.of("dl" + ext);
+        }
     }
 
     @TempDir Path dir;
@@ -144,6 +148,7 @@ class PicksTest {
         assertEquals(1, provider.asked.get(), "only the last change is searched");
         assertEquals(List.of("ga"), picks.gifs().found().stream().map(Gif::id).toList());
         assertEquals(I18n.t("gif.results"), picks.gifs().title());
+        assertTrue(picks.gifs().providers(), "one is on: the results' section");
         picks.searchGifs("ga");
         later.runAll();
         assertEquals(1, provider.asked.get(), "the same search again is what's shown");
@@ -159,6 +164,7 @@ class PicksTest {
         picks.searchGifs("");
         later.runAll();
         assertEquals(I18n.t("gif.needProvider"), picks.gifs().notice());
+        assertFalse(picks.gifs().providers(), "the tab is the notice alone");
     }
 
     @Test
@@ -191,5 +197,60 @@ class PicksTest {
         assertTrue(svc.saved.contains(sticker.url()), "kept whatever the cache's limit: " + svc.saved);
         picks.toggleFavorite(sticker);
         assertFalse(svc.saved.contains(sticker.url()), "no longer once it isn't a favourite");
+    }
+
+    @Test
+    void aWindowLetGoForRoomHearsNothingMore() {
+        List<String> heard = new CopyOnWriteArrayList<>();
+        picks.onChanged(() -> heard.add("w"));
+        picks.toggleFavorite(sticker);
+        assertFalse(heard.isEmpty(), "it hears the library change");
+        heard.clear();
+        for (int i = 0; i < Picking.KEPT; i++) views.composing().picks("other-" + i); // as many windows as are kept
+        picks.toggleFavorite(sticker);
+        assertTrue(heard.isEmpty(), "let go for room: its listener went with it");
+    }
+
+    @Test
+    void aReactionThatIsntAnEmojiIsNotKept() {
+        picks.reacted("$(rm -rf ~)");
+        picks.reacted("x".repeat(10_000));
+        picks.reacted("🔥");
+        picks.reacted("👍🏽"); // with a skin tone: still one emoji
+        assertEquals(java.util.Set.of("🔥", "👍🏽"), java.util.Set.copyOf(picks.reactedMost(10)));
+    }
+
+    @Test
+    void onlyWhatsOnTheServerOrAtAProviderIsKeptAndNoMoreThanTheMost() throws Exception {
+        assertFalse(picks.toggleFavorite(new MediaLibrary.Item(MediaLibrary.Kind.STICKER, "file:///etc/passwd", "image/png", 8, 8, null)));
+        assertFalse(picks.toggleFavorite(new MediaLibrary.Item(MediaLibrary.Kind.STICKER, "https://x/s.png", "image/png", 8, 8, null)),
+                "a sticker is the server's");
+        com.fasterxml.jackson.databind.JsonNode big = new ObjectMapper().readTree("{\"x\":\"" + "a".repeat(WindowPicks.MOST_INFO) + "\"}");
+        assertFalse(picks.toggleFavorite(new MediaLibrary.Item(MediaLibrary.Kind.STICKER, "mxc://s/big", "image/png", 8, 8, big)));
+        picks.used(new MediaLibrary.Item(MediaLibrary.Kind.STICKER, "file:///x", "image/png", 8, 8, null));
+        assertTrue(picks.favorites(MediaLibrary.Kind.STICKER).isEmpty());
+        assertTrue(picks.recents(MediaLibrary.Kind.STICKER).isEmpty());
+        assertTrue(picks.toggleFavorite(new MediaLibrary.Item(MediaLibrary.Kind.GIF, "https://p/g.gif", "image/gif", 8, 8, null)),
+                "a provider's GIF is kept");
+        for (int i = 0; i < WindowPicks.MOST_FAVORITES; i++) {
+            picks.toggleFavorite(new MediaLibrary.Item(MediaLibrary.Kind.STICKER, "mxc://s/" + i, "image/png", 8, 8, null));
+        }
+        assertFalse(picks.toggleFavorite(new MediaLibrary.Item(MediaLibrary.Kind.STICKER, "mxc://s/more", "image/png", 8, 8, null)));
+        assertEquals(WindowPicks.MOST_FAVORITES, picks.favorites(MediaLibrary.Kind.STICKER).size());
+        assertEquals(List.of(I18n.t("library.favoritesFull", WindowPicks.MOST_FAVORITES)), toasts);
+        assertFalse(picks.toggleFavorite(new MediaLibrary.Item(MediaLibrary.Kind.STICKER, "mxc://s/0", "image/png", 8, 8, null)),
+                "taking one away still goes");
+    }
+
+    @Test
+    void aGifTheCoreNeverGaveIsNeverFetched() throws Exception {
+        picks.sendGif(chat, new MediaLibrary.Item(MediaLibrary.Kind.GIF, "https://169.254.169.254/latest/meta-data", "image/gif", 8, 8, null)).get();
+        assertTrue(provider.downloaded.isEmpty(), provider.downloaded.toString());
+        assertEquals(List.of(I18n.t("gif.sendFailed")), toasts);
+        picks.searchGifs("ga");
+        later.runAll();
+        Gif found = picks.gifs().found().getFirst();
+        picks.sendGif(chat, found.item()).get();
+        assertEquals(List.of(found.item().url()), provider.downloaded, "one it found goes");
     }
 }

@@ -66,7 +66,10 @@ class VoiceNotesTest {
     private final Heard svc = new Heard();
     private final Fake rec = new Fake();
     private final WindowStates states = WindowStates.inMemory();
-    private final WindowViews views = WindowViews.start(svc, states, new ManualLater(), Clock.systemUTC(), Runnable::run);
+    private final ManualLater later = new ManualLater();
+    /** The core's work: at once, unless held (the mic waiting for the system's question). */
+    private final Held work = new Held();
+    private final WindowViews views = WindowViews.start(svc, states, later, Clock.systemUTC(), work);
     private final MessageBox box = views.composing().box("w");
     private final List<String> toasts = new CopyOnWriteArrayList<>();
     private String chat;
@@ -128,8 +131,10 @@ class VoiceNotesTest {
         box.record(chat).get();
         rec.sound = false;
         rec.ms = VoiceNoting.SILENT_MS - 1;
+        later.runDue(VoiceNoting.CHECK_MS);
         assertTrue(box.voice().recording(), "a quiet room for a moment");
         rec.ms = VoiceNoting.SILENT_MS;
+        later.runDue(VoiceNoting.CHECK_MS); // the core's own timer: no window has to ask
         assertFalse(box.voice().recording());
         assertTrue(rec.done.contains("cancel"));
         assertEquals(1, toasts.size());
@@ -157,6 +162,98 @@ class VoiceNotesTest {
         box.record(chat).get();
         states.gone("w");
         assertEquals(2, rec.done.stream().filter("cancel"::equals).count());
+    }
+
+    /** Runs what it's given at once, or keeps it while {@code holding} until {@link #release}. */
+    static final class Held implements java.util.concurrent.Executor {
+        volatile boolean holding;
+        private final List<Runnable> kept = new CopyOnWriteArrayList<>();
+
+        @Override public void execute(Runnable r) {
+            if (holding) kept.add(r);
+            else r.run();
+        }
+
+        void release() {
+            holding = false;
+            List<Runnable> now = List.copyOf(kept);
+            kept.clear();
+            now.forEach(Runnable::run);
+        }
+    }
+
+    @Test
+    void changingChatWhileTheMicOpensDiscardsIt() throws Exception {
+        work.holding = true; // the system asks whether the mic may be used
+        var opened = box.record(chat);
+        states.of("w").open(other);
+        work.release(); // allowed, now that the person is elsewhere
+        opened.get();
+        assertEquals(List.of("cancel"), rec.done, "never started");
+        assertFalse(box.view(other).recording());
+        assertFalse(box.view(chat).recording());
+        assertEquals(List.of(I18n.t("composer.recordingDiscarded")), toasts);
+        box.sendVoice(other);
+        assertTrue(svc.voice.isEmpty(), "nothing went to the chat left");
+    }
+
+    @Test
+    void aWindowGoneWhileTheMicOpensLeavesItClosed() throws Exception {
+        work.holding = true;
+        var opened = box.record(chat);
+        states.gone("w");
+        work.release();
+        opened.get();
+        assertEquals(List.of("cancel"), rec.done, "the mic is closed as it comes, never started");
+    }
+
+    @Test
+    void theBarShowsOnlyInTheChatItRecordsFor() throws Exception {
+        box.record(chat).get();
+        assertTrue(box.view(chat).recording());
+        assertFalse(box.view(other).recording(), "asked of another chat, it isn't that one's");
+    }
+
+    @Test
+    void aNoteAtItsLongestGoesByItselfSaid() throws Exception {
+        box.record(chat).get();
+        rec.ms = VoiceNoting.LONGEST - 1;
+        later.runDue(VoiceNoting.CHECK_MS);
+        assertTrue(box.view(chat).recording());
+        rec.ms = VoiceNoting.LONGEST;
+        later.runDue(VoiceNoting.CHECK_MS);
+        assertFalse(box.view(chat).recording());
+        assertEquals(List.of(chat + ":" + VoiceNoting.LONGEST), svc.voice);
+        assertEquals(I18n.t("composer.voiceLongest"), toasts.getFirst());
+        later.runDue(VoiceNoting.CHECK_MS);
+        assertEquals(1, svc.voice.size(), "sent once: nothing looks at it any more");
+    }
+
+    @Test
+    void aBoxLetGoForRoomStopsItsRecording() throws Exception {
+        box.record(chat).get();
+        for (int i = 0; i < Composing.KEPT; i++) views.composing().box("other-" + i); // as many windows as are kept
+        assertFalse(views.composing().keeps("w"));
+        assertTrue(rec.done.contains("cancel"), "its microphone closed: " + rec.done);
+    }
+
+    @Test
+    void aBoxMadeAgainHasItsOwnAi() {
+        var _ = views.composing().writing("w");
+        for (int i = 0; i < Composing.KEPT; i++) views.composing().box("other-" + i);
+        var writing = views.composing().writing("w"); // let go for room with its box, both made again
+        assertTrue(views.composing().keeps("w"));
+        assertEquals(((Box) views.composing().box("w")).ai(), ((WindowWriting) writing).ai(), "the AI around the box kept");
+    }
+
+    @Test
+    void theSessionStoppedEndsEveryBoxAndKeepsNoneFromThen() throws Exception {
+        box.record(chat).get();
+        views.composing().stop();
+        assertTrue(rec.done.contains("cancel"), "its microphone closed");
+        assertFalse(views.composing().keeps("w"));
+        var _ = views.composing().box("late");
+        assertFalse(views.composing().keeps("late"), "a session ended keeps nothing");
     }
 
     /** A microphone handing out {@code rec}. */

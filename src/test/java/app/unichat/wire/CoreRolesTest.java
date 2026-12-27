@@ -56,6 +56,13 @@ class CoreRolesTest {
     }
 
     @Test
+    void aCaptureNeverGoesIntoAFolderAWebWindowNames() {
+        com.fasterxml.jackson.databind.JsonNode forwards = Contract.of(CoreRoles.full(new MockChatService())).path("roles").path("forwards");
+        assertTrue(forwards.has("captureFiles"), "into the core's own folder: served " + forwards);
+        assertFalse(forwards.has("saveCapture"), "into a folder by its handle: never served");
+    }
+
+    @Test
     void secretGettersAreNeverServedToAPage() throws java.io.IOException, InterruptedException {
         try (WireServer server = WireServer.start(CoreRoles.full(new MockChatService()));
              java.net.http.HttpClient http = java.net.http.HttpClient.newBuilder().version(java.net.http.HttpClient.Version.HTTP_1_1).build()) {

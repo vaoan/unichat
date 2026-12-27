@@ -12,7 +12,6 @@ import app.unichat.ui.emoji.MediaItems;
 import app.unichat.ui.emoji.ReactionEmoji;
 import app.unichat.ui.media.MediaSaver;
 import app.unichat.ui.media.MessageMedia;
-import app.unichat.model.MediaLibrary;
 import app.unichat.model.Message;
 import app.unichat.service.ChatService;
 import app.unichat.support.Errors;
@@ -44,7 +43,8 @@ final class MessageActionsUi {
     private final Composer composer;
     private final MessageMedia media;
     private final Supplier<@Nullable Chat> chat;
-    private final MediaLibrary library;
+    /** The core's library: favourites and the reactions used most, every window's. */
+    private final app.unichat.api.Picks picks;
     private final Supplier<Scene> scene;
     private final Consumer<Message> jumpTo;
     private Consumer<String> onShowStickerSet = url -> { };
@@ -92,7 +92,7 @@ final class MessageActionsUi {
     void setOnShowStickerSet(Consumer<String> c) { this.onShowStickerSet = c; }
 
     MessageActionsUi(ChatService svc, Timeline timeline, Consumer<String> toast, Composer composer, MessageMedia media, Supplier<@Nullable Chat> chat,
-                     MediaLibrary library, Supplier<Scene> scene, Consumer<Message> jumpTo) {
+                     app.unichat.api.Picks picks, Supplier<Scene> scene, Consumer<Message> jumpTo) {
         this.jumpTo = jumpTo;
         this.svc = svc;
         this.timeline = timeline;
@@ -100,7 +100,7 @@ final class MessageActionsUi {
         this.composer = composer;
         this.media = media;
         this.chat = chat;
-        this.library = library;
+        this.picks = picks;
         this.scene = scene;
     }
 
@@ -193,21 +193,20 @@ final class MessageActionsUi {
     }
 
     /**
-     * What this window still knows of its own for the core's menu, until the library and the fixer are the core's: the
-     * person's reactions most used first (the usual six until there's history), whether {@code m} is a favourite, and
-     * whether the AI is correcting it.
+     * What the core's menu is asked with: the person's reactions most used first (the usual six until there's history),
+     * whether {@code m} is a favourite (the core's library), and whether the AI is correcting it.
      */
     private Timeline.Asking asking(Message m) {
         MessageFixer fix = fixer;
-        boolean favorite = m.mediaUrl() != null && MessageActions.isStickerOrGif(m) && library.isFavorite(MediaItems.of(m));
-        return new Timeline.Asking(library.mostReacted(EmojiPicker.QUICK.size(), EmojiPicker.QUICK), favorite,
+        boolean favorite = m.mediaUrl() != null && MessageActions.isStickerOrGif(m) && picks.isFavorite(MediaItems.of(m));
+        return new Timeline.Asking(picks.quickReactions(EmojiPicker.QUICK.size()), favorite,
                 fix != null && fix.fixing(m.id()));
     }
 
     /** Adds or takes away the person's {@code e} on {@code m}; an added one counts towards the quick ones. */
     void react(Message m, String e) {
         Set<String> who = m.reactions().get(e);
-        if (who == null || !who.contains(svc.myUserId())) library.reacted(e);
+        if (who == null || !who.contains(svc.myUserId())) picks.reacted(e);
         toggle(m, e);
     }
 
@@ -259,7 +258,7 @@ final class MessageActionsUi {
             case OPEN_FILE -> media.openFile(m);
             case SAVE_AS -> { if (scene.get() != null) MediaSaver.save(scene.get().getWindow(), svc, m, toast); }
             case FAVORITE -> {
-                boolean now = library.toggleFavorite(MediaItems.of(m));
+                boolean now = picks.toggleFavorite(MediaItems.of(m));
                 toast.accept(I18n.t(now ? "message.favoriteAdded" : "message.favoriteRemoved"));
             }
             case SHOW_SET -> onShowStickerSet.accept(i.value());

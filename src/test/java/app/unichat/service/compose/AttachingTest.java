@@ -158,7 +158,7 @@ class AttachingTest {
     }
 
     @Test
-    void theProtectedPhotosSheetSaysWhenItCantAndKeepsTheLevel() {
+    void theProtectedPhotosSheetSaysWhenItCantAndKeepsTheLevel() throws Exception {
         Core.use(new Protection(false, false));
         assertEquals(I18n.t("cloak.unsupported"), box.protectSheet().refusal());
         Core.use(new Protection(true, true));
@@ -171,7 +171,7 @@ class AttachingTest {
         assertEquals("MEDIUM", sheet.chosen(), "medium to begin with");
         List<String> said = new CopyOnWriteArrayList<>();
         views.bars("w").onToast(t -> said.add(t.text()));
-        box.protect(chat, "NONE", dir.resolve("a.png")).join();
+        box.protect(chat, "NONE", dir.resolve("a.png")).get();
         assertEquals(1, said.size(), "a level there isn't is refused, said: " + said);
         assertEquals("MEDIUM", box.protectSheet().chosen(), "and isn't remembered");
         Core.use(app.unichat.api.ImageProtection.NONE);

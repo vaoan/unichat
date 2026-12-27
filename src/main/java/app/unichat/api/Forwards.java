@@ -77,10 +77,16 @@ public interface Forwards {
     CompletableFuture<Void> delete(String chatId, List<String> messageIds);
 
     /**
-     * Writes a capture of {@code chatId} as PNG files, in order: into {@code folder} when one is given (never over a file
-     * there), else into a folder of its own with what's made for sending (swept after a day). Done with the files.
+     * Writes a capture of {@code chatId} as PNG files, in order, into a folder of its own with what's made for sending
+     * (swept after a day). Done with the files; anything that isn't a PNG is refused.
      */
-    CompletableFuture<List<Path>> captureFiles(String chatId, List<byte[]> pictures, @Nullable Path folder);
+    CompletableFuture<List<Path>> captureFiles(String chatId, List<byte[]> pictures);
+
+    /**
+     * The same, into {@code folder} the person chose on this disk (never over a file there). Never served to a window
+     * that isn't on this disk ({@code wire/NeverServed}): a folder handle it holds isn't one the person chose for this.
+     */
+    CompletableFuture<List<Path>> saveCapture(String chatId, List<byte[]> pictures, Path folder);
 
     /**
      * Sends a capture of {@code chatId} to {@code to} through the session's uploads: pieces as photos, one long picture as

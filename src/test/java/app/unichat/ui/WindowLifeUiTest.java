@@ -192,6 +192,25 @@ class WindowLifeUiTest {
         assertEquals(java.util.List.of("the window's work done", "core quit"), did);
     }
 
+    /**
+     * A view let go after its core went, a chat open (its box, its AI and its writing heard) and the forwards' bar
+     * built: it throws nothing, and its tabs no longer hear the core's picks (review: they were kept for good).
+     */
+    @Test
+    void aViewLetGoAfterItsCoreWentThrowsNothingAndKeepsNoTabs() throws Exception {
+        String chat = aChat().id();
+        FxWait.onFx(() -> java.util.Objects.requireNonNull(view).openChatId(chat));
+        FxWait.settled();
+        int heard = app.unichat.ui.emoji.PickNews.heard();
+        assertTrue(heard > 0, "the tabs hear the window's picks");
+        client.close();
+        core.close();
+        MainView v = java.util.Objects.requireNonNull(view);
+        view = null;
+        FxWait.onFx(v::dispose); // throws on the FX thread if a letting go wasn't quiet
+        assertEquals(heard - 1, app.unichat.ui.emoji.PickNews.heard(), "its picks are no longer heard, nor its tabs kept");
+    }
+
     /** "Keep running in the tray" off: closing the window quits the whole Unichat, the window's work first. */
     @Test
     void closingWithTheTrayOffQuitsEverything() throws Exception {

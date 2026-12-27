@@ -237,8 +237,7 @@ public final class Composer extends VBox {
         } finally {
             loadingDraft = false;
         }
-        input.positionCaret(input.getLength());
-        hearAhead();
+        input.positionCaret(input.getLength()); // the core hears the chat's voice notes ahead as the box opens it
     }
 
     /** This window's emoji, stickers and GIFs (the core's). */
@@ -317,7 +316,7 @@ public final class Composer extends VBox {
     /** The core transcribes now the voice notes a draft of the open chat would answer (a note just arrived). */
     void hearAhead() {
         String open = chatId;
-        if (open != null && AiReplyButton.SHOWN.get()) drafts.call(() -> writing.hearAhead(open));
+        if (open != null) drafts.call(() -> writing.hearAhead(open)); // whether the AI hears them is the core's
     }
 
     /** The core's AI changed (a draft started or ended): its buttons and lines are drawn again. */
@@ -331,27 +330,28 @@ public final class Composer extends VBox {
     public void reply(Message m) {
         String open = chatId;
         if (open == null) return;
-        box.reply(open, m.id());
-        refreshView();
+        modeCall(() -> box.reply(open, m.id())); // after what was typed and sent: its mode is the next text's
         focus();
-    }
-
-    /** What a sticker or GIF sent now answers, and the composer leaves reply mode as a sent text would; null if none. */
-    @Nullable String takeReply() {
-        String open = chatId;
-        if (open == null) return null;
-        String id = box.takeReply(open);
-        refreshView();
-        return id;
     }
 
     public void edit(Message m) {
         String open = chatId;
         if (open == null) return;
-        String body = box.edit(open, m.id());
-        refreshView();
-        if (!editing()) return; // the core refused it: not one of mine on the server
-        putEdited(body);
+        drafts.call(() -> {
+            String body = box.edit(open, m.id());
+            Platform.runLater(() -> {
+                refreshView();
+                if (editing() && open.equals(chatId)) putEdited(body); // else the core refused it: not one of mine on the server
+            });
+        });
+    }
+
+    /** {@code call} changes the box's mode after what was told before (a text sent just now goes as it was), then it's drawn. */
+    private void modeCall(Runnable call) {
+        drafts.call(() -> {
+            call.run();
+            Platform.runLater(this::refreshView);
+        });
     }
 
     /** The text of the message being edited, in the box, the caret at its end. */
@@ -528,11 +528,15 @@ public final class Composer extends VBox {
 
     /** ↑ in an empty box: the last text I sent, to edit, as the core finds it (none still going: only deleted). */
     private void editLastSent(KeyEvent e, String open) {
-        String body = box.editLast(open);
-        if (body == null) return;
-        e.consume();
-        refreshView();
-        putEdited(body);
+        e.consume(); // an empty box has nowhere to move to: the core says whether there's one to edit
+        drafts.call(() -> {
+            String body = box.editLast(open); // after a text sent just now: that's the last one then
+            if (body == null) return;
+            Platform.runLater(() -> {
+                refreshView();
+                if (open.equals(chatId) && input.getText().isEmpty()) putEdited(body);
+            });
+        });
     }
 
     private void send() {
@@ -591,8 +595,13 @@ public final class Composer extends VBox {
     private void cancelMode() {
         String open = chatId;
         if (open == null) return;
-        if (box.cancelMode(open)) input.clear();
-        refreshView();
+        drafts.call(() -> {
+            if (!box.cancelMode(open)) return;
+            Platform.runLater(() -> {
+                if (open.equals(chatId)) input.clear();
+                refreshView();
+            });
+        });
     }
 
     private Runnable onModeChange = () -> { };
@@ -613,8 +622,10 @@ public final class Composer extends VBox {
 
     /** The box goes with its window: the person stopped typing; the core hears nothing more from it. */
     public void dispose() {
-        stopTyping();
-        box.onChanged(null);
+        app.unichat.ui.LetGo.quietly("The box", () -> {
+            stopTyping();
+            box.onChanged(null);
+        });
         ai.dispose();
     }
 

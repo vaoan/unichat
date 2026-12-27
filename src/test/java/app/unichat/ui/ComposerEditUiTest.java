@@ -104,6 +104,32 @@ class ComposerEditUiTest {
         FxWait.settled();
     }
 
+    /**
+     * Enter then ↑ before the core heard the text (review): the text goes as a new message, and ↑ never turns it into
+     * an edit of the one before. Everything that changes the box's mode is told after what went before it.
+     */
+    @Test
+    void aTextSentThenUpBeforeTheCoreHeardItGoesAsANewMessage() throws Exception {
+        CountDownLatch held = new CountDownLatch(1);
+        KeptPlace.alone().call(() -> { // the window's queue to the core, busy a moment (a round trip over the wire)
+            try {
+                held.await();
+            } catch (InterruptedException e) {
+                Thread.currentThread().interrupt();
+            }
+        });
+        FxWait.onFx(() -> {
+            box().setText("hola");
+            ((Button) view.lookup(".send-button")).fire();
+            Event.fireEvent(box(), new KeyEvent(KeyEvent.KEY_PRESSED, "", "", KeyCode.UP, false, false, false, false));
+        });
+        held.countDown();
+        FxWait.settled();
+        FxWait.until("hola went", () -> svc.messages(chat).stream().anyMatch(m -> m.outgoing() && "hola".equals(m.body())));
+        assertEquals(List.of(), edits, "nothing was edited");
+        assertEquals("d!ck", mine.body(), "the one before stays as it was");
+    }
+
     @Test
     void sendingAnEditWithTheSameTextStillEditsIt() throws Exception {
         startEditing();

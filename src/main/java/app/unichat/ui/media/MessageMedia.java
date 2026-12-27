@@ -45,18 +45,19 @@ public final class MessageMedia {
     private final MediaSource svc;
     private final Consumer<String> openLink;
     private final Consumer<String> toast;
-    private final MediaLibrary library;
+    /** Tells the core a sticker or GIF was seen (the library offers it again later: {@code Picks.seen}). */
+    private final Consumer<MediaLibrary.Item> seen;
     private final Supplier<Scene> scene;
     private final AudioPlayback audio;
 
     /** {@code timeline}: the window's open chat in the core, whose pictures a photo's viewer steps through. */
-    public MessageMedia(MediaSource svc, app.unichat.api.Timeline timeline, Consumer<String> openLink, Consumer<String> toast, MediaLibrary library,
+    public MessageMedia(MediaSource svc, app.unichat.api.Timeline timeline, Consumer<String> openLink, Consumer<String> toast, Consumer<MediaLibrary.Item> seen,
                         Supplier<Scene> scene, AudioPlayback audio) {
         this.svc = svc;
         this.timeline = timeline;
         this.openLink = openLink;
         this.toast = toast;
-        this.library = library;
+        this.seen = seen;
         this.scene = scene;
         this.audio = audio;
     }
@@ -85,7 +86,7 @@ public final class MessageMedia {
         if (url != null) {
             MediaLoading.track(box, progress -> loadMedia(svc, view, m, (int) (dw * 2), (int) (dh * 2), progress));
             // A link's GIF is on the web, not on the server: nothing the library could send again.
-        if (MessageActions.isStickerOrGif(m) && url.startsWith(Mxc.SCHEME)) library.rememberSeen(MediaItems.of(m));
+        if (MessageActions.isStickerOrGif(m) && url.startsWith(Mxc.SCHEME)) seen.accept(MediaItems.of(m));
             if (m.isReelLink()) {
                 box.getChildren().add(playBadge());
                 clickable(box, I18n.t("media.reelOpen"), () -> openReel(m));
@@ -205,7 +206,7 @@ public final class MessageMedia {
         else box.getChildren().add(new InlineVideo(svc, m.mediaUrl(), dw, dh, () -> fileNode(m)));
         // A link's GIF is on the web, not on the server: nothing the library could send again.
         String url = m.mediaUrl(); // there: it plays inline
-        if (MessageActions.isStickerOrGif(m) && url != null && url.startsWith(Mxc.SCHEME)) library.rememberSeen(MediaItems.of(m));
+        if (MessageActions.isStickerOrGif(m) && url != null && url.startsWith(Mxc.SCHEME)) seen.accept(MediaItems.of(m));
         clickable(box, I18n.t(sticker ? "media.stickerOpen" : "media.videoOpen"), () -> openVideo(m));
         return box;
     }

@@ -6,6 +6,7 @@ import app.unichat.api.Recording;
 import app.unichat.model.VoiceNote;
 import app.unichat.service.ChatService;
 import app.unichat.support.I18n;
+import app.unichat.support.Later;
 import app.unichat.support.Os;
 import org.jspecify.annotations.Nullable;
 
@@ -19,13 +20,19 @@ import java.util.function.Supplier;
  * One box's voice note: the microphone opened (it can wait for the system's permission question), what's recorded
  * while the window draws its bar, and sending it: a note under 700 ms is dropped, then it's cleaned up (which takes
  * seconds: a status line says so) and sent in its chat's turn. A mic giving pure silence for 2.5 s is given up, said; a
- * recording whose chat the window leaves is discarded, said.
+ * recording whose chat the window leaves (while it records, or while the mic still opens) is discarded, said. The core's
+ * own timer looks at the recording, so it's the same whichever window draws it, or none; a note never outgrows
+ * {@link #LONGEST}: it goes then, said.
  */
 final class VoiceNoting {
     /** The shortest note that goes. */
     static final long MIN_MS = 700;
     /** Pure silence this long means the system gives nothing, not a quiet room. */
     static final long SILENT_MS = 2_500;
+    /** How often the core looks at a recording (silence, its length). */
+    static final long CHECK_MS = 250;
+    /** The longest note: at this it goes by itself (a microphone is never left on for good). */
+    static final long LONGEST = 15 * 60_000;
     /** The status line's id while a note is prepared. */
     static final String PREPARING = "voice";
 
@@ -34,13 +41,19 @@ final class VoiceNoting {
     private final Consumer<String> say;
     private final Runnable changed;
     private final Supplier<Sending> sending;
-    /** The recording and its chat, while one goes on; how many notes are being prepared. Guarded by this. */
+    private final Later later;
+    /**
+     * The mic being opened (a token of its own: a newer ask, a discard or the window going drop it), the recording and
+     * its chat, while one goes on; how many notes are being prepared. Guarded by this.
+     */
+    private @Nullable Object opening;
     private @Nullable Recording recording;
     private @Nullable String chat;
     private int preparing;
 
-    VoiceNoting(ChatService svc, Executor work, Consumer<String> say, Runnable changed, Supplier<Sending> sending) {
+    VoiceNoting(ChatService svc, Executor work, Later later, Consumer<String> say, Runnable changed, Supplier<Sending> sending) {
         this.svc = svc;
+        this.later = later;
         this.work = work;
         this.say = say;
         this.changed = changed;
@@ -49,20 +62,38 @@ final class VoiceNoting {
 
     /** Opens the microphone and starts recording for {@code chatId}; done once it records, or it said why not. */
     CompletableFuture<Void> record(String chatId) {
+        Object token = new Object();
         synchronized (this) {
-            if (recording != null) return CompletableFuture.completedFuture(null);
+            if (recording != null || opening != null) return CompletableFuture.completedFuture(null);
+            opening = token;
+            chat = chatId;
         }
         CompletableFuture<Void> done = new CompletableFuture<>();
         work.execute(() -> {
             try {
                 Recording r = Core.voice().record();
+                boolean dropped;
                 synchronized (this) {
-                    recording = r;
-                    chat = chatId;
+                    dropped = opening != token; // left, discarded or gone while the mic opened
+                    if (!dropped) {
+                        opening = null;
+                        recording = r;
+                    }
+                }
+                if (dropped) {
+                    r.cancel();
+                    return;
                 }
                 r.start();
                 changed.run();
+                later.after(CHECK_MS, () -> check(r));
             } catch (Exception e) {
+                synchronized (this) {
+                    if (opening == token) {
+                        opening = null;
+                        chat = null;
+                    }
+                }
                 say.accept(e.getMessage() != null ? e.getMessage() : I18n.t("composer.micFailed"));
             } finally {
                 done.complete(null);
@@ -71,20 +102,35 @@ final class VoiceNoting {
         return done;
     }
 
-    /** The recording as the bar draws it; a mic that gives pure silence is given up here. */
+    /** The core's look at {@code r} while it records: pure silence is given up, a note at its longest goes. */
+    private void check(Recording r) {
+        synchronized (this) {
+            if (recording != r) return; // sent or discarded since
+        }
+        long ms = r.durationMs();
+        if (ms >= SILENT_MS && !r.anySound()) {
+            discard(I18n.t(Os.mac() ? "voiceBar.silentMac" : "voiceBar.silent"));
+        } else if (ms >= LONGEST) {
+            say.accept(I18n.t("composer.voiceLongest"));
+            send(null);
+        } else {
+            later.after(CHECK_MS, () -> check(r));
+        }
+    }
+
+    /** The recording as the bar draws it. */
     MessageBox.Voice voice() {
         Recording r;
         synchronized (this) {
             r = recording;
         }
         if (r == null) return new MessageBox.Voice(false, 0, 0, false);
-        long ms = r.durationMs();
-        boolean sound = r.anySound();
-        if (ms >= SILENT_MS && !sound) {
-            discard(I18n.t(Os.mac() ? "voiceBar.silentMac" : "voiceBar.silent"));
-            return new MessageBox.Voice(false, 0, 0, false);
-        }
-        return new MessageBox.Voice(true, ms, Math.min(1, r.level() * 2), sound);
+        return new MessageBox.Voice(true, r.durationMs(), Math.min(1, r.level() * 2), r.anySound());
+    }
+
+    /** Whether it records for {@code chatId} (the bar shows in that chat only). */
+    synchronized boolean recordingIn(@Nullable String chatId) {
+        return recording != null && java.util.Objects.equals(chat, chatId);
     }
 
     /** Whether a note is being prepared to go (its status line shows). */
@@ -94,15 +140,22 @@ final class VoiceNoting {
     void opened(@Nullable String chatId) {
         boolean other;
         synchronized (this) {
-            other = recording != null && !java.util.Objects.equals(chat, chatId);
+            other = (recording != null || opening != null) && !java.util.Objects.equals(chat, chatId);
         }
         if (other) discard(I18n.t("composer.recordingDiscarded"));
     }
 
     /** Ends the recording, leaving nothing behind; {@code message} says why (null: the person discarded it). */
     void discard(@Nullable String message) {
+        boolean wasOpening;
+        synchronized (this) {
+            wasOpening = opening != null;
+        }
         Recording r = end();
-        if (r == null) return;
+        if (r == null) {
+            if (wasOpening && message != null) say.accept(message);
+            return;
+        }
         work.execute(() -> {
             try {
                 r.cancel();
@@ -163,11 +216,15 @@ final class VoiceNoting {
 
     private @Nullable Recording end() {
         Recording r;
+        boolean wasOpening;
         synchronized (this) {
             r = recording;
+            wasOpening = opening != null;
+            opening = null; // the mic still opening is closed as it comes
             recording = null;
             chat = null;
         }
+        if (r == null && wasOpening) changed.run();
         if (r != null) changed.run();
         return r;
     }

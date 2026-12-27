@@ -23,16 +23,18 @@ public final class Composing {
     private final ChatService svc;
     private final Later later;
     private final Toasts toasts;
-    private final Map<String, Box> boxes = BoundedMap.byUse(KEPT); // guarded by itself
-    /** Each window's AI around its box, guarded by {@link #boxes}: one listener each, taken away as it goes. */
-    private final Map<String, WindowWriting> writings = BoundedMap.byUse(KEPT);
-    /** Each window's forwards, guarded by {@link #boxes}. */
-    private final Map<String, WindowForwards> forwards = BoundedMap.byUse(KEPT);
+    /**
+     * Each window's parts, together (a box rebuilt never pairs with an AI around an older one); one let go for room is
+     * ended as a window gone is, out of the lock. Guarded by itself.
+     */
+    private final Map<String, Parts> windows = BoundedMap.byUse(KEPT, this::forgot);
+    /** The parts let go for room, ended once out of the lock. Guarded by {@link #windows}. */
+    private final List<Parts> forgotten = new ArrayList<>();
     /** The session's forward going on, every window's bar. */
     private final ForwardJobs jobs;
     private volatile boolean stopped;
-    /** What a text goes through before it's sent, made the first time a box sends. Guarded by this. */
-    private @Nullable Sending sending;
+    /** What a text goes through before it's sent: the session's, from its start (it hears what's corrected after). */
+    private final Sending sending;
 
     private final java.util.concurrent.Executor work;
     private final java.time.Clock clock;
@@ -57,14 +59,65 @@ public final class Composing {
         this.work = work;
         this.places = places;
         this.jobs = new ForwardJobs(svc, later);
+        this.sending = new Sending(svc, toasts::tellAll);
+    }
+
+    /** One window's box, and the AI around it and its forwards once asked. Guarded by {@link #windows}. */
+    private static final class Parts {
+        final Box box;
+        @Nullable WindowWriting writing;
+        @Nullable WindowForwards forwards;
+
+        Parts(Box box) {
+            this.box = box;
+        }
+
+        /** The window went (or was let go for room): what it typed stops, what it recorded goes, nothing hears more. */
+        void end(@Nullable WindowWriting w, @Nullable WindowForwards f) {
+            box.gone();
+            if (w != null) w.gone();
+            if (f != null) f.gone();
+        }
+    }
+
+    private void forgot(Parts p) {
+        forgotten.add(p); // under the lock: ended by endForgotten
+    }
+
+    /** The parts let go for room, ended (called out of the lock). */
+    private void endForgotten() {
+        List<Parts> now;
+        List<WindowWriting> ws = new ArrayList<>();
+        List<WindowForwards> fs = new ArrayList<>();
+        synchronized (windows) {
+            if (forgotten.isEmpty()) return;
+            now = new ArrayList<>(forgotten);
+            forgotten.clear();
+            for (Parts p : now) {
+                ws.add(p.writing);
+                fs.add(p.forwards);
+            }
+        }
+        for (int i = 0; i < now.size(); i++) now.get(i).end(ws.get(i), fs.get(i));
+    }
+
+    /** {@code window}'s parts, made the first time it asks (null once the session ended: kept nowhere). Holds the lock. */
+    private @Nullable Parts parts(String window) {
+        if (stopped) return null;
+        return windows.computeIfAbsent(window, w -> new Parts(made(w)));
     }
 
     /** {@code window}'s forwarding, deleting and capture sending: the same one each time while it's kept. */
     public app.unichat.api.Forwards forwards(String window) {
-        if (stopped) return new WindowForwards(svc, window, toasts, jobs, work);
-        synchronized (boxes) {
-            return forwards.computeIfAbsent(window, w -> new WindowForwards(svc, w, toasts, jobs, work));
+        WindowForwards f;
+        synchronized (windows) {
+            Parts p = parts(window);
+            if (p == null) return new WindowForwards(svc, window, toasts, jobs, work);
+            if (p.forwards == null) p.forwards = new WindowForwards(svc, window, toasts, jobs, work);
+            f = p.forwards;
         }
+        endForgotten();
+        return f;
     }
 
     /** {@code window}'s emoji, stickers and GIFs: what a sticker or GIF sent answers is its box's. */
@@ -93,10 +146,14 @@ public final class Composing {
     }
 
     Box of(String window) {
-        if (stopped) return made(window); // its session ended: kept nowhere
-        synchronized (boxes) {
-            return boxes.computeIfAbsent(window, this::made);
+        Box b;
+        synchronized (windows) {
+            Parts p = parts(window);
+            if (p == null) return made(window); // its session ended: kept nowhere
+            b = p.box;
         }
+        endForgotten();
+        return b;
     }
 
     /** {@code window}'s box and the AI around it. */
@@ -118,21 +175,20 @@ public final class Composing {
 
     /** {@code window}'s AI around its box: the same one each time while it's kept. */
     public app.unichat.api.Writing writing(String window) {
-        if (stopped) return new WindowWriting(svc, this::sending, of(window).ai());
-        Box b = of(window);
-        synchronized (boxes) {
-            return writings.computeIfAbsent(window, w -> new WindowWriting(svc, this::sending, b.ai()));
+        WindowWriting w;
+        synchronized (windows) {
+            Parts p = parts(window);
+            if (p == null) return new WindowWriting(svc, this::sending, made(window).ai());
+            if (p.writing == null) p.writing = new WindowWriting(svc, this::sending, p.box.ai()); // its own box's
+            w = p.writing;
         }
+        endForgotten();
+        return w;
     }
 
     /** The session's sending rules, its queue and its corrections after sending. */
-    synchronized Sending sending() {
-        Sending s = sending;
-        if (s == null) {
-            s = new Sending(svc, toasts::tellAll);
-            sending = s;
-        }
-        return s;
+    Sending sending() {
+        return sending;
     }
 
     /** What {@code window}'s box answers in {@code chatId}, taken (a sticker or GIF sent now answers it). */
@@ -147,55 +203,50 @@ public final class Composing {
 
     /** {@code window} moved to {@code place}: its box follows the chat it shows. */
     public void moved(String window, Place place) {
-        Box b;
-        synchronized (boxes) {
-            b = boxes.get(window);
+        Parts p;
+        synchronized (windows) {
+            p = windows.get(window);
         }
-        if (b != null) b.placed(place.chatId());
+        if (p != null) p.box.placed(place.chatId());
     }
 
     /** {@code window} went: what it typed stops, and its box goes. */
     public void gone(String window) {
-        Box b;
-        WindowWriting w;
-        WindowForwards f;
-        synchronized (boxes) {
-            b = boxes.remove(window);
-            w = writings.remove(window);
-            f = forwards.remove(window);
+        Parts p;
+        WindowWriting w = null;
+        WindowForwards f = null;
+        synchronized (windows) {
+            p = windows.remove(window);
+            if (p != null) {
+                w = p.writing;
+                f = p.forwards;
+            }
         }
-        if (b != null) b.gone();
-        if (w != null) w.gone();
-        if (f != null) f.gone();
-        app.unichat.service.picks.Picking p = madePicking();
-        if (p != null) p.gone(window);
+        if (p != null) p.end(w, f);
+        app.unichat.service.picks.Picking picks = madePicking();
+        if (picks != null) picks.gone(window);
     }
 
     /** The session ended: every box stops typing, and none is kept from now. */
     public void stop() {
         stopped = true;
-        List<Box> all;
-        List<WindowWriting> heard;
-        List<WindowForwards> sheets;
-        synchronized (boxes) {
-            all = new ArrayList<>(boxes.values());
-            heard = new ArrayList<>(writings.values());
-            sheets = new ArrayList<>(forwards.values());
-            boxes.clear();
-            writings.clear();
-            forwards.clear();
+        List<Parts> all;
+        List<WindowWriting> ws = new ArrayList<>();
+        List<WindowForwards> fs = new ArrayList<>();
+        synchronized (windows) {
+            all = new ArrayList<>(windows.values());
+            windows.clear();
+            for (Parts p : all) {
+                ws.add(p.writing);
+                fs.add(p.forwards);
+            }
         }
-        all.forEach(Box::gone);
-        heard.forEach(WindowWriting::gone);
-        sheets.forEach(WindowForwards::gone);
+        for (int i = 0; i < all.size(); i++) all.get(i).end(ws.get(i), fs.get(i));
+        endForgotten();
         jobs.end();
         app.unichat.service.picks.Picking p = madePicking();
         if (p != null) p.stop();
-        Sending s;
-        synchronized (this) {
-            s = sending;
-        }
-        if (s != null) s.stop();
+        sending.stop();
     }
 
     /** Tests and snapshots: what corrects texts (before and after they go) is {@code program} from now. */
@@ -238,10 +289,10 @@ public final class Composing {
         sending().fixes().messagesChanged(chatId);
     }
 
-    /** Whether {@code window} has a box kept now (tests). */
+    /** Whether {@code window} has its parts kept now (tests). */
     boolean keeps(@Nullable String window) {
-        synchronized (boxes) {
-            return boxes.containsKey(window);
+        synchronized (windows) {
+            return windows.containsKey(window);
         }
     }
 }

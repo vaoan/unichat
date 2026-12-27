@@ -170,10 +170,13 @@ class MessageBoxTest {
             assertTrue(keys.contains(new MessageBox.Key("Enter", "send")));
             assertTrue(keys.contains(new MessageBox.Key("Shift+Enter", "newline")));
             assertTrue(keys.contains(new MessageBox.Key("Up", "editLastWhenEmpty")));
+            assertTrue(keys.contains(new MessageBox.Key("Shortcut+Shift+Enter", "newline")), "Shift breaks the line, ⌘ too");
             app.unichat.api.Core.preferences().setSendOnEnter(false);
             keys = box.view(chat).keys();
             assertFalse(keys.stream().anyMatch(k -> k.combo().equals("Enter")), "a plain Enter is the box's own new line");
             assertTrue(keys.contains(new MessageBox.Key("Shortcut+Enter", "send")));
+            assertTrue(keys.contains(new MessageBox.Key("Shortcut+Shift+Enter", "send")), "⌘ with anything sends (review)");
+            assertTrue(keys.contains(new MessageBox.Key("Shortcut+Alt+Enter", "send")));
         } finally {
             app.unichat.api.Core.preferences().setSendOnEnter(true);
         }

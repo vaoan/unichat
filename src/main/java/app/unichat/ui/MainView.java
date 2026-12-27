@@ -1,6 +1,5 @@
 package app.unichat.ui;
 
-import app.unichat.api.Core;
 import app.unichat.api.CloudSync;
 
 import app.unichat.ui.chats.ChatListPane;
@@ -26,7 +25,6 @@ import app.unichat.ui.timeline.CloakSend;
 import app.unichat.ui.timeline.Composer;
 import app.unichat.ui.timeline.ThreadPane;
 import app.unichat.model.Chat;
-import app.unichat.model.MediaLibrary;
 import app.unichat.model.Network;
 import app.unichat.service.ChatService;
 import app.unichat.support.I18n;
@@ -98,11 +96,6 @@ public final class MainView extends StackPane {
     private final SidePanel panel;
     private final StickerGrid stickers;
     private StickerSuggestions suggestions;
-    /** Favourite and recent stickers/GIFs, shared by every chat. */
-    private final MediaLibrary library =
-            app.unichat.service.picks.Libraries.at(Core.preferences().dir().resolve("media-library.json")); // the core's, every window's
-
-    public MediaLibrary library() { return library; }
 
     /** The chat open on the right, or null. */
     public @Nullable String currentChatId() {
@@ -160,7 +153,7 @@ public final class MainView extends StackPane {
         barsView = new BarsView(roles.bars(), stage, openLink, this::showToast, this::openChatId, this::toast);
         listPane.setFooter(barsView.update());
         listPane.setFooter(barsView.alerts());
-        thread = new ThreadPane(this.svc, roles.timeline(), openLink, this::toggleInfo, this::toast, audio, menus, library, place);
+        thread = new ThreadPane(this.svc, roles.timeline(), openLink, this::toggleInfo, this::toast, audio, menus, place);
         info = new InfoPane(this.svc, roles.timeline(), this::toggleInfo, this::toast);
         info.setAudio(audio);
         panel = new SidePanel(info);
@@ -263,6 +256,7 @@ public final class MainView extends StackPane {
         barsView.dispose();
         newChat.dispose();
         listPane.dispose();
+        app.unichat.ui.emoji.PickNews.forget(roles.picks()); // its tabs heard the core's picks
         svc.removeListener(listener);
         keptStop.run();
         place.leave(); // after the thread's: where it was read is told, and the next view reads it
@@ -541,8 +535,8 @@ public final class MainView extends StackPane {
     }
 
     /** Texts waiting in the open chat to be corrected before they go (snapshot diagnostics). */
-    public void showQueue() {
-        if (thread.chat() != null) thread.showQueue();
+    public void showQueue(app.unichat.service.compose.Composing core) {
+        if (thread.chat() != null) thread.showQueue(core);
     }
 
     /** "Cargar mensajes anteriores" over the open chat, ({@code loading}) working (snapshot diagnostics). */
@@ -556,8 +550,8 @@ public final class MainView extends StackPane {
     }
 
     /** My newest message in the open chat being corrected with AI (snapshot diagnostics). */
-    public void showFixing() {
-        if (thread.chat() != null) thread.showFixing();
+    public void showFixing(app.unichat.service.compose.Composing core) {
+        if (thread.chat() != null) thread.showFixing(core);
     }
 
     /** The chat's questions and sheets, in the window's overlay: forwarding, deleting, capturing, what a message said. */

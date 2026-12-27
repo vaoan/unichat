@@ -24,7 +24,10 @@ final class NeverServed {
             // cookies, for any site a window names, or where the core finds a browser: a sign-in keeps them in the core.
             BrowserSignIn.class, Set.of("chrome", "findSessions", "fromCookieTxt", "chromeFor", "installedChrome"),
             // The key itself: a window shows whether it is saved and what's wrong with it, never the key.
-            TelegramApiKeys.class, Set.of("apiHash"));
+            TelegramApiKeys.class, Set.of("apiHash"),
+            // Writes into a folder by its handle: a page holds handles to folders (the AI's, the saving one) the person
+            // never chose for a capture. Its folder-less twin writes only into the core's own.
+            app.unichat.api.Forwards.class, Set.of("saveCapture"));
 
     private NeverServed() {}
 

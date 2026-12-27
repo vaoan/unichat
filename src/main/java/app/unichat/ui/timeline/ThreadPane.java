@@ -16,7 +16,6 @@ import app.unichat.ui.chats.TypingDots;
 import app.unichat.ui.media.AudioPlayback;
 import app.unichat.ui.media.MessageMedia;
 import app.unichat.model.Chat;
-import app.unichat.model.MediaLibrary;
 import app.unichat.model.Member;
 import app.unichat.model.Message;
 import app.unichat.model.MessageType;
@@ -104,7 +103,7 @@ public final class ThreadPane extends BorderPane {
     private final app.unichat.ui.KeptPlace place;
 
     /** {@code place}: the window's place in the core, told the chat open, its draft and where it was read. */
-    public ThreadPane(ChatService svc, app.unichat.api.Timeline timeline, Consumer<String> openLink, Runnable toggleInfo, Consumer<String> toast, AudioPlayback audio, RowMenus menus, MediaLibrary library, app.unichat.ui.KeptPlace place) {
+    public ThreadPane(ChatService svc, app.unichat.api.Timeline timeline, Consumer<String> openLink, Runnable toggleInfo, Consumer<String> toast, AudioPlayback audio, RowMenus menus, app.unichat.ui.KeptPlace place) {
         this.place = place;
         this.timeline = timeline;
         this.pinnedBar = new PinnedBar(timeline, this::reveal, toast);
@@ -118,8 +117,9 @@ public final class ThreadPane extends BorderPane {
         getStyleClass().add("thread-pane");
         composer = new Composer(svc, toast, place);
         composer.setBeforeRecording(audio::pause);
-        media = new MessageMedia(svc, timeline, openLink, toast, library, this::getScene, audio);
-        messageActions = new MessageActionsUi(svc, timeline, toast, composer, media, () -> chat, library, this::getScene, this::jumpTo);
+        app.unichat.api.Picks picks = composer.picks(); // the core's library, every window's
+        media = new MessageMedia(svc, timeline, openLink, toast, picks::seen, this::getScene, audio);
+        messageActions = new MessageActionsUi(svc, timeline, toast, composer, media, () -> chat, picks, this::getScene, this::jumpTo);
         favButton = Icons.iconButton(Icons.STAR, I18n.t("thread.favorite"), () -> {
             Chat c = chat; // the header's buttons show only with a chat open
             if (c != null) { var _ = svc.setFavorite(c.id(), !c.favorite()); }
@@ -253,7 +253,7 @@ public final class ThreadPane extends BorderPane {
         keepWhereRead();
         Core.transcription().removeListener(onTranscript);
         messageFixer.removeListener(onTranscript);
-        writing.onChanged(null); // the core's queue outlives this window: it mustn't hold it
+        app.unichat.ui.LetGo.quietly("The box's writing", () -> writing.onChanged(null)); // the core's queue outlives this window
         app.unichat.ui.LetGo.quietly("The open chat", () -> timeline.onChanged(null));
     }
 
@@ -403,9 +403,8 @@ public final class ThreadPane extends BorderPane {
         if (sheet) capture(selection.messages());
     }
 
-    /** Snapshot diagnostics: four texts waiting to be corrected before they go (answers that never come). */
-    public void showQueue() {
-        app.unichat.service.compose.Composing core = app.unichat.service.WindowViews.of(svc).composing();
+    /** Snapshot diagnostics: four texts waiting to be corrected before they go, in {@code core} (answers that never come). */
+    public void showQueue(app.unichat.service.compose.Composing core) {
         core.correctNever();
         for (String t : snapshotDrafts()) core.queue(shownChatId(), t);
     }
@@ -425,11 +424,11 @@ public final class ThreadPane extends BorderPane {
         redraw();
     }
 
-    /** Snapshot diagnostics: my newest message being corrected with AI (an answer that never comes). */
-    public void showFixing() {
+    /** Snapshot diagnostics: my newest message being corrected with AI by {@code core} (an answer that never comes). */
+    public void showFixing(app.unichat.service.compose.Composing core) {
         List<Message> mine = svc.messages(shownChatId()).stream().filter(Message::outgoing).toList();
         if (mine.isEmpty()) return;
-        app.unichat.service.WindowViews.of(svc).composing().correctNever();
+        core.correctNever();
         var _ = messageFixer.fix(mine.getLast());
     }
 
@@ -741,10 +740,5 @@ public final class ThreadPane extends BorderPane {
         // Explicit, not only via the focused listener: a node only counts as focused while its window has the
         // OS focus, so F6 must not depend on that.
         if (list.getSelectionModel().isEmpty() && !rows.isEmpty()) list.getSelectionModel().select(rows.size() - 1);
-    }
-
-    /** The reply a sticker or GIF sent now answers: {@link Composer#takeReply}. */
-    public @Nullable String takeReply() {
-        return composer.takeReply();
     }
 }

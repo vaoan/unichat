@@ -65,7 +65,7 @@ class FileOpenUiTest {
                 stage[0].setScene(new Scene(new StackPane(), 400, 200));
                 stage[0].show();
                 MessageMedia media = new MessageMedia(source, NoTimeline.of(), s -> { }, s -> { },
-                        new app.unichat.model.MediaLibrary(dir.resolve("media-library.json")), stage[0]::getScene,
+                        new app.unichat.model.MediaLibrary(dir.resolve("media-library.json"))::rememberSeen, stage[0]::getScene,
                         new AudioPlayback(source, s -> { }));
                 Message m = new Message("$f", "!c", "@a:s", "Ana", false, Instant.EPOCH);
                 m.setType(MessageType.FILE);

@@ -39,7 +39,7 @@ public final class ForwardBar extends TaskBar {
 
     /** The bar let go with its window: the forward goes on (a bar built again follows it), no longer telling this one. */
     public void dispose() {
-        forwards.onChanged(null);
+        app.unichat.ui.LetGo.quietly("The forwards' bar", () -> forwards.onChanged(null));
     }
 
     private void refresh() {

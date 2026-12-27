@@ -384,8 +384,10 @@ class AiReplyUiTest {
         });
         press();
         assertEquals("Cancelar el borrador con IA", fx(() -> button().getAccessibleText()));
+        FxWait.onFx(() -> button().requestFocus()); // pressed with the keyboard: the focus is on the button
         press();
         FxWait.until("the button back to idle", () -> button().getAccessibleText().equals(app.unichat.service.compose.AiLooks.REPLY.idle()));
+        FxWait.until("the box has the focus back (review)", () -> stage.getScene().getFocusOwner() == composer.lookup(".composer-input"));
         assertEquals("", text());
         assertTrue(errors.isEmpty());
 
@@ -393,6 +395,40 @@ class AiReplyUiTest {
         press();
         FxWait.until("a message about how it went", () -> !errors.isEmpty());
         assertTrue(errors.get(0).contains("Not logged in"));
+    }
+
+    /** A chat opened has its voice notes heard ahead once (review: the box and the window each asked). */
+    @Test
+    void aChatOpenedIsHeardAheadOnce() throws Exception {
+        app.unichat.api.Assistant real = app.unichat.api.Core.assistant();
+        was = real;
+        List<String> asked = new java.util.concurrent.CopyOnWriteArrayList<>();
+        app.unichat.api.Core.use((app.unichat.api.Assistant) java.lang.reflect.Proxy.newProxyInstance(Thread.currentThread().getContextClassLoader(),
+                new Class<?>[] {app.unichat.api.Assistant.class}, (proxy, m, args) -> {
+                    if (m.getName().equals("voiceNotesToHear")) {
+                        List<?> chat = (List<?>) args[0];
+                        asked.add(chat.isEmpty() ? "" : ((app.unichat.model.Message) chat.getFirst()).chatId());
+                        return List.of();
+                    }
+                    try {
+                        return m.invoke(real, args);
+                    } catch (java.lang.reflect.InvocationTargetException e) {
+                        throw e.getCause();
+                    }
+                }));
+        boolean hearing = app.unichat.api.Core.ai().hearVoiceNotes();
+        app.unichat.api.Core.ai().setHearVoiceNotes(true);
+        try {
+            FxWait.onFx(() -> composer.setChat("!otro:demo"));
+            FxWait.settled();
+            FxWait.until("the first chat heard ahead", () -> !asked.isEmpty());
+            FxWait.onFx(() -> composer.setChat(CHAT));
+            FxWait.settled();
+            FxWait.until("the second chat heard ahead", () -> asked.contains(CHAT)); // after the first's, in turn
+            assertEquals(1, asked.indexOf(CHAT), "the first chat heard once before the second: " + asked);
+        } finally {
+            app.unichat.api.Core.ai().setHearVoiceNotes(hearing);
+        }
     }
 
     @Test

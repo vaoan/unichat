@@ -37,11 +37,15 @@ them yet, so their rows keep `—` until it does. What the core decides, and the
   `aPastedPictureIsKeptAndGoesAsAPhoto`), the formats per network and their keys
   (`theFormatsAreTheNetworksAndTheirKeysAlwaysTheBoxs`), protected photos
   (`theProtectedPhotosSheetSaysWhenItCantAndKeepsTheLevel`);
-- voice notes: `VoiceNotesTest` (sent with the reply, dropped under 700 ms, discarded on changing chat, silence and no mic said);
+- voice notes: `VoiceNotesTest` (sent with the reply, dropped under 700 ms, discarded on changing chat even while the mic
+  opens, silence given up by the core's timer, 15 min at most, no mic said, a box let go for room ending its recording);
 - the correct-before-send queue and fixing a sent message: `SendQueueTest`, `SentFixesTest`;
-- forwarding, deleting and capturing (`forwards`): `ForwardsTest`, `ForwardNoteTest`;
+- forwarding, deleting and capturing (`forwards`): `ForwardsTest` (only writable chats, never a bot's; a failed forward stays,
+  a newer one takes the bar, stopping sends no more; a capture only PNG, into the core's folder:
+  `CoreRolesTest.aCaptureNeverGoesIntoAFolderAWebWindowNames`), `ForwardNoteTest`;
 - emoji, stickers and GIFs (`picks`): `PicksTest` (refusals, the GIF search's 450 ms pause and 10 min results, suggestions of
-  12 at most and none while editing), `EmojiSearchTest`, `StickerFinderTest`, `GifSendFailureTest`.
+  12 at most and none while editing, whether a GIF provider is on, what the library keeps, a GIF fetched only if the core
+  found it), `StickerShelfTest`, `EmojiSearchTest`, `StickerFinderTest`, `GifSendFailureTest`.
 Right-click's edit menu and the media button stay each window's own drawing.
 
 The AI around the box (phase 5, the core's half) is the `writing` role too; the web window doesn't draw it yet. What the

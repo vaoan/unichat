@@ -22,6 +22,7 @@ import java.util.List;
 import java.util.concurrent.CountDownLatch;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertTrue;
 
 /** The quick reactions are the ones the person reacts with most; taking a reaction away doesn't count. */
 @EnabledIfSystemProperty(named = "unichat.uiTests", matches = "true")
@@ -111,6 +112,54 @@ class QuickReactionsUiTest {
             List<String> quick = FxWait.fx(() -> actions.hover(a).quick());
             assertEquals(List.of("🫠", "🔥"), quick.subList(0, 2), "most first; a removal isn't a use");
             assertEquals(EmojiPicker.QUICK.size(), quick.size(), "still six");
+            svc.stop();
+            FxWait.onFx(window[0]::close);
+        } finally {
+            Files.deleteIfExists(library);
+            app.unichat.service.picks.Libraries.forget();
+        }
+    }
+
+    /** A sticker made a favourite from its message's menu is the core's: every window's picks have it (review). */
+    @Test
+    void aFavouriteFromTheMessagesMenuIsTheCoresForEveryWindow() throws Exception {
+        try {
+            CountDownLatch started = new CountDownLatch(1);
+            Platform.startup(started::countDown);
+            started.await();
+        } catch (IllegalStateException alreadyRunning) {
+            // another UI test started the toolkit
+        }
+        Platform.setImplicitExit(false);
+        Path library = Settings.dataDir().resolve("media-library.json");
+        Files.deleteIfExists(library);
+        app.unichat.service.picks.Libraries.forget();
+        try {
+            MockChatService svc = new MockChatService();
+            svc.noAutoReplies();
+            var item = new app.unichat.model.MediaLibrary.Item(app.unichat.model.MediaLibrary.Kind.STICKER, "mxc://demo/fav",
+                    "image/png", 64, 64, null);
+            svc.sendSticker("!family:demo", item, null).get();
+            Stage[] window = new Stage[1];
+            ThreadPane thread = FxWait.fx(() -> {
+                window[0] = new Stage();
+                window[0].setOpacity(0);
+                MainView view = new MainView(svc, window[0], () -> { }, url -> { });
+                window[0].setScene(new Scene(view, 1100, 700));
+                window[0].show();
+                view.openChatId("!family:demo");
+                return Present.of(find(view));
+            });
+            Message sticker = svc.messages("!family:demo").getLast();
+            FxWait.onFx(() -> {
+                var menu = thread.actions().messageMenu(sticker);
+                menu.getItems().stream().filter(i -> app.unichat.support.I18n.t("message.addFavorite").equals(i.getText()))
+                        .findFirst().orElseThrow().fire();
+            });
+            FxWait.settled();
+            var other = app.unichat.service.WindowViews.ofItsOwn(svc).composing().picks("another-window");
+            assertTrue(other.favorites(app.unichat.model.MediaLibrary.Kind.STICKER).stream().anyMatch(i -> i.url().equals(item.url())),
+                    "another window's picks have it");
             svc.stop();
             FxWait.onFx(window[0]::close);
         } finally {

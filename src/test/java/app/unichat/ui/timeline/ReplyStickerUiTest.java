@@ -72,16 +72,15 @@ class ReplyStickerUiTest {
             return g;
         });
         FxWait.until("the sticker's tile", () -> grid.lookup(".sticker-tile") != null);
-        FxWait.onFx(() -> {
-            composer.reply(original);
-            press(grid.lookup(".sticker-tile"));
-        });
+        FxWait.onFx(() -> composer.reply(original));
+        FxWait.settled(); // the core has the reply: told in turn, as everything the box tells it
+        FxWait.onFx(() -> press(grid.lookup(".sticker-tile")));
         FxWait.until("the sticker went", () -> svc.messages(CHAT).getLast().type() == MessageType.STICKER);
         List<Message> messages = fx(() -> svc.messages(CHAT));
         Message first = messages.get(messages.size() - 1);
         assertEquals(MessageType.STICKER, first.type());
         assertEquals(original.id(), first.replyToId());
-        assertNull(fx(composer::takeReply), "the mode ended, as after a text");
+        FxWait.until("the mode ended, as after a text", () -> !composer.lookup(".composer-banner").isVisible());
 
         FxWait.onFx(() -> {
             press(grid.lookup(".sticker-tile"));

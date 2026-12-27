@@ -112,6 +112,31 @@ class AiWritingTest {
     }
 
     @Test
+    void aCorrectionForAChatLeftGoesToItsDraftOnlyIfItsStillWhatWasSent() {
+        states.of("w").setDraft(chat, "hola como estas");
+        writers(p -> {
+            box.opened(other); // moved on while it corrected; the draft left there is what it corrected
+            return "Hola, ¿cómo estás?";
+        });
+        writing.pressAi(chat, AiLooks.FIX.id(), "hola como estas");
+        assertTrue(put.isEmpty(), "never into another chat's box");
+        assertEquals("Hola, ¿cómo estás?", states.of("w").draft(chat));
+        assertEquals(List.of(I18n.t("composer.fixedElsewhere")), toasts);
+
+        toasts.clear();
+        box.opened(chat);
+        states.of("w").setDraft(chat, "otra cosa");
+        writers(p -> {
+            box.opened(other);
+            states.of("w").setDraft(chat, "otra cosa y más"); // its draft changed meanwhile: it stays
+            return "Otra cosa.";
+        });
+        writing.pressAi(chat, AiLooks.FIX.id(), "otra cosa");
+        assertEquals("otra cosa y más", states.of("w").draft(chat));
+        assertTrue(toasts.isEmpty(), toasts.toString());
+    }
+
+    @Test
     void nothingToCorrectOrNothingChangedIsSaid() {
         writers(answering("Ya está bien."));
         writing.pressAi(chat, AiLooks.FIX.id(), "   ");
@@ -123,16 +148,24 @@ class AiWritingTest {
     }
 
     @Test
-    void pressingAgainWhileItWritesCancelsIt() {
+    void pressingAgainWhileItWritesCancelsIt() throws Exception {
         AtomicInteger cancelled = new AtomicInteger();
+        List<Thread> writers = new CopyOnWriteArrayList<>();
         java.util.concurrent.CompletableFuture<@Nullable String> answer = new java.util.concurrent.CompletableFuture<>();
         ScriptedChatService elsewhere = new ScriptedChatService();
         WindowViews slow = WindowViews.start(elsewhere, WindowStates.inMemory(), new ManualLater(), Clock.systemUTC(),
-                r -> Thread.ofVirtual().start(r)); // the writer waits on a thread of its own
+                r -> writers.add(Thread.ofVirtual().start(r))); // the writer waits on a thread of its own
         Writing w = slow.composing().writing("w");
         slow.composing().useReplyWriter(() -> new AiWriter() {
             @Override public @Nullable String write(String prompt) {
-                return answer.join();
+                try {
+                    return answer.get();
+                } catch (java.util.concurrent.ExecutionException e) {
+                    return null;
+                } catch (InterruptedException e) {
+                    Thread.currentThread().interrupt();
+                    return null;
+                }
             }
 
             @Override public void cancel() {
@@ -148,6 +181,7 @@ class AiWritingTest {
         assertEquals(1, w.view(c).working().size(), "its line under the box");
         w.pressAi(c, AiLooks.REPLY.id(), "");
         assertEquals(1, cancelled.get());
+        for (Thread t : writers) t.join(); // lesson-ok: test-future-join, a Thread's: what it cancelled ends before the session
         WindowViews.forget(elsewhere);
         elsewhere.stop();
     }

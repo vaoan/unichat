@@ -7,7 +7,6 @@ import app.unichat.model.Message;
 import app.unichat.model.MessageStatus;
 import app.unichat.service.ChatService;
 import app.unichat.service.Toasts;
-import app.unichat.support.Errors;
 import app.unichat.support.I18n;
 import app.unichat.support.Later;
 import org.jspecify.annotations.Nullable;
@@ -50,7 +49,7 @@ final class Box implements MessageBox {
         this.later = later;
         this.toasts = toasts;
         this.sending = sending;
-        this.voice = new VoiceNoting(svc, work, this::say, this::changed, sending);
+        this.voice = new VoiceNoting(svc, work, later, this::say, this::changed, sending);
     }
 
     void useAi(AiWriting writing) {
@@ -100,7 +99,7 @@ final class Box implements MessageBox {
                 : List.of();
         return new BoxView(chatId, now, title, text, placeholder, I18n.t("composer.placeholder"), I18n.t("composer.help"), mic,
                 List.copyOf(keys), chatId == null ? List.of() : Attaching.ways(), BoxFormats.of(c == null ? null : c.features()),
-                voice.voice().recording(), statuses);
+                voice.recordingIn(chatId), statuses);
     }
 
     @Override
@@ -227,7 +226,7 @@ final class Box implements MessageBox {
     }
 
     private @Nullable Void failed(Throwable t) {
-        say(I18n.t("composer.sendFailed", Errors.message(t)));
+        say(I18n.t("composer.sendFailed", FileFailures.said(t)));
         return null;
     }
 
@@ -269,7 +268,7 @@ final class Box implements MessageBox {
     @Override
     public CompletableFuture<Void> protect(String chatId, String levelId, java.nio.file.Path picture) {
         return Protecting.protect(svc, chatId, levelId, picture).exceptionally(err -> {
-            toasts.tell(window, Errors.shown(err));
+            toasts.tell(window, FileFailures.said(err));
             return null;
         });
     }

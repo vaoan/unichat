@@ -227,12 +227,16 @@ undo. A draft for a chat left becomes that chat's draft, said in a toast.
 Forwarding, deleting and capturing are the `forwards` role: `forwardSheet` (its texts and what the copies can say),
 `targets(query)` (the writable chats found), `preview`, `forward`, the task bar's `going` with `stopGoing` and
 `closeGoing` (it goes 5 s after all went), `deleteFirst`/`deleteSure` (asked twice) then `delete`, and a capture's
-`captureFiles`/`sendCapture` (its pictures as PNG bytes).
+`captureFiles`/`sendCapture` (its pictures as PNG bytes; anything else is refused, and the files go only into the
+core's own folder for sending: `saveCapture` into a folder the person chose isn't served to a page). A forward goes only
+to the chats `targets` offers (never a bridge's bot chat).
 Emoji, stickers and GIFs are the `picks` role: the emoji groups and search, quick reactions, favourites and recents, the
 sticker sets (`sets`, `openSet`, retried a minute after one failed), `findStickers` (60 at most, with a notice past that),
 `suggestions(chatId, text)` (12 at most for one emoji alone, none while editing), `takes(chatId, kind)` and the sends,
 refused with a toast where the chat doesn't take them, and the GIF tab (`searchGifs`, searched 450 ms after the last key
-and its results kept 10 min, then `gifs`). `picks_onChanged` says when to ask again.
+and its results kept 10 min, then `gifs`, whose `providers` says whether the tab is only its notice). A GIF sent from a
+provider is one `gifs` found or the library keeps; the library keeps only stickers on the server, GIFs there or at a
+provider, one emoji as a reaction and 200 favourites of a kind. `picks_onChanged` says when to ask again.
 
 ## Signing in
 

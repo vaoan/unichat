@@ -96,8 +96,7 @@ public final class GifGrid extends VBox {
         if (!accepted) content.getChildren().add(Labels.help(I18n.t("gif.networkRefuses")));
         libraryRow(true, favorites, accepted);
         libraryRow(false, recents, accepted);
-        if (!gifs.notice().isEmpty() && gifs.found().isEmpty() && !gifs.searching()
-                && gifs.notice().equals(I18n.t("gif.needProvider"))) {
+        if (!gifs.providers()) { // the core's say, never its words compared with the window's
             content.getChildren().add(Labels.help(gifs.notice()));
             return;
         }

@@ -110,7 +110,9 @@ class SidePanelUiTest {
             stage.show();
             view[0].openChatId("!family:demo");
             // The library persists in the test data dir: make sure it's a favourite, whatever a previous run left.
-            if (!view[0].library().isFavorite("mxc://demo/fav")) view[0].library().toggleFavorite(new app.unichat.model.MediaLibrary.Item(
+            app.unichat.model.MediaLibrary library = app.unichat.service.picks.Libraries.at(
+                    app.unichat.api.Core.preferences().dir().resolve("media-library.json")); // the core's, every window's
+            if (!library.isFavorite("mxc://demo/fav")) library.toggleFavorite(new app.unichat.model.MediaLibrary.Item(
                     app.unichat.model.MediaLibrary.Kind.STICKER, "mxc://demo/fav", "image/png", 160, 160, null));
             return sc;
         });

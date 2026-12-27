@@ -43,9 +43,10 @@ public interface Picks {
 
     /**
      * The GIF tab's results as they are now: its title (trending or results), whether it's searching, the GIFs found,
-     * and a notice ("" for none: no provider is on, none found).
+     * a notice ("" for none: no provider is on, none found), and whether any provider is on (none: the tab is only the
+     * notice, no results section).
      */
-    record Gifs(String title, boolean searching, List<Gif> found, String notice) {}
+    record Gifs(String title, boolean searching, List<Gif> found, String notice, boolean providers) {}
 
     /** The emoji groups, in the picker's order. */
     List<Group> groups();

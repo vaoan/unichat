@@ -13,13 +13,18 @@ final class BoxKeys {
 
     private BoxKeys() {}
 
-    /** {@code sendOnEnter}: Enter sends (Shift or Alt breaks the line); off, Enter breaks it and ⌘Enter sends. */
+    /**
+     * {@code sendOnEnter}: Enter sends (Shift or Alt breaks the line, ⌘ with them too); off, Enter breaks it and ⌘Enter
+     * sends, with Shift or Alt as well.
+     */
     static List<MessageBox.Key> of(boolean sendOnEnter) {
         List<MessageBox.Key> keys = new ArrayList<>();
         if (sendOnEnter) keys.add(new MessageBox.Key("Enter", SEND));
         keys.add(new MessageBox.Key("Shortcut+Enter", SEND));
         keys.add(new MessageBox.Key("Shift+Enter", NEWLINE));
         keys.add(new MessageBox.Key("Alt+Enter", NEWLINE));
+        keys.add(new MessageBox.Key("Shortcut+Shift+Enter", sendOnEnter ? NEWLINE : SEND));
+        keys.add(new MessageBox.Key("Shortcut+Alt+Enter", sendOnEnter ? NEWLINE : SEND));
         keys.add(new MessageBox.Key("Up", EDIT_LAST));
         return List.copyOf(keys);
     }

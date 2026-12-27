@@ -44,7 +44,9 @@ public final class Picking {
     private final List<Runnable> listeners = new CopyOnWriteArrayList<>();
     @SuppressWarnings("UnnecessaryLambda") // one instance: removeListener takes away what addListener added
     private final Runnable libraryChanged = this::libraryChanged;
-    private final Map<String, WindowPicks> windows = BoundedMap.byUse(KEPT); // guarded by itself
+    private final Map<String, WindowPicks> windows = BoundedMap.byUse(KEPT, this::forgot); // guarded by itself
+    /** Windows' picks let go for room: they hear nothing more once out of the lock. Guarded by {@link #windows}. */
+    private final List<WindowPicks> forgotten = new ArrayList<>();
     private volatile boolean stopped;
     /** Guarded by this. */
     private boolean rebuilding;
@@ -106,9 +108,19 @@ public final class Picking {
     /** {@code window}'s picks: the same each time while it's kept. */
     public Picks picks(String window) {
         if (stopped) return made(window);
+        WindowPicks w;
+        List<WindowPicks> gone;
         synchronized (windows) {
-            return windows.computeIfAbsent(window, this::made);
+            w = windows.computeIfAbsent(window, this::made);
+            gone = List.copyOf(forgotten);
+            forgotten.clear();
         }
+        gone.forEach(g -> g.onChanged(null)); // let go for room: its listener with it
+        return w;
+    }
+
+    private void forgot(WindowPicks w) {
+        forgotten.add(w);
     }
 
     private WindowPicks made(String window) {

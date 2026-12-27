@@ -170,7 +170,6 @@ class KeptTextsUiTest {
         assertFalse(FxWait.fx(this::menuShowing), "no menu by key, right click or double click");
         assertEquals(reactions, reactions(), "no reaction");
         assertFalse(FxWait.fx(() -> w.scene.getRoot().lookup(".composer-banner").isVisible()), "no reply nor edit started");
-        assertNull(FxWait.fx(() -> thread().takeReply()), "nothing to answer");
 
         Message newest = w.newest();
         w.listKey(KeyCode.END);

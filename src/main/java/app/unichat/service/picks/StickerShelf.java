@@ -23,6 +23,8 @@ import java.util.function.LongSupplier;
 final class StickerShelf {
     /** How long a failure or an empty list stands before asking again. */
     static final long ASK_AGAIN_MS = 60_000;
+    /** The most sets opened from stickers kept listed (a stranger's chat can carry any number): the oldest goes. */
+    static final int MOST_OPENED = 50;
 
     private final StickerSets svc;
     private final LongSupplier clock;
@@ -90,6 +92,11 @@ final class StickerShelf {
             boolean yoursHasIt = yours != null && yours.stream().anyMatch(r -> r.url().equals(url));
             if (!yoursHasIt && others.stream().noneMatch(r -> r.url().equals(url))) {
                 others.add(0, new StickerPack.Ref(url.substring(url.lastIndexOf('/') + 1), url));
+                while (others.size() > MOST_OPENED) {
+                    String gone = others.removeLast().url();
+                    packs.remove(gone); // with what was brought of it
+                    failed.remove(gone);
+                }
             }
         }
         load(url, () -> { });

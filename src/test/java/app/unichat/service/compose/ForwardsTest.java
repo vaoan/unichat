@@ -24,6 +24,7 @@ import java.util.concurrent.CopyOnWriteArrayList;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNull;
+import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 /** Forwarding, deleting for everyone and a capture's files, as the core runs them for a window. */
@@ -33,9 +34,15 @@ class ForwardsTest {
         final List<String> forwarded = new CopyOnWriteArrayList<>();
         final List<String> deleted = new CopyOnWriteArrayList<>();
         volatile String refuse = "";
+        /** A forward into it fails; one into {@link #hang} waits for {@link #going}. */
+        volatile String failTo = "";
+        volatile String hang = "";
+        final CompletableFuture<Void> going = new CompletableFuture<>();
 
         @Override public CompletableFuture<Void> forward(String chatId, Message message, boolean gifs) {
             forwarded.add(chatId + ":" + message.id());
+            if (chatId.equals(failTo)) return CompletableFuture.failedFuture(new java.io.IOException("refused"));
+            if (chatId.equals(hang)) return going;
             return CompletableFuture.completedFuture(null);
         }
 
@@ -135,11 +142,16 @@ class ForwardsTest {
         assertEquals(I18n.t("delete.preview", "a".repeat(60) + "…"), WindowForwards.preview(List.of(long1)));
     }
 
+    /** A PNG's first bytes and one more: what the window's pictures are. */
+    private static byte[] png() {
+        return new byte[] {(byte) 0x89, 'P', 'N', 'G', '\r', '\n', 0x1a, '\n', 7};
+    }
+
     @Test
     void aCapturesFilesNeverGoOverOnesThere() throws Exception {
         Files.writeString(dir.resolve(I18n.t("capture.fileName", app.unichat.model.FileNames.folder(from.title()),
                 java.time.LocalDate.now(java.time.ZoneId.systemDefault())) + ".png"), "mine");
-        List<Path> written = forwards.captureFiles(from.id(), List.of(new byte[] {7}), dir).get();
+        List<Path> written = forwards.saveCapture(from.id(), List.of(png()), dir).get();
         assertEquals(1, written.size());
         assertTrue(written.getFirst().startsWith(dir));
         try (var listed = Files.list(dir)) {
@@ -147,4 +159,72 @@ class ForwardsTest {
         }
     }
 
+    @Test
+    void whatIsntAPngIsNeverWrittenAsACapture() throws Exception {
+        var refused = forwards.captureFiles(from.id(), List.of("#!/bin/sh".getBytes(java.nio.charset.StandardCharsets.UTF_8)));
+        var e = assertThrows(java.util.concurrent.ExecutionException.class, refused::get);
+        assertEquals(I18n.t("capture.notPictures"), app.unichat.Present.of(e.getCause()).getMessage(), "what isn't a PNG is never written");
+        assertThrows(java.util.concurrent.ExecutionException.class, () -> forwards.saveCapture(from.id(), List.of(new byte[] {7}), dir).get());
+        try (var listed = Files.list(dir)) {
+            assertEquals(0, listed.count());
+        }
+    }
+
+    @Test
+    void aForwardNeverGoesToABridgesBotChat() throws Exception {
+        to.setBridgeBot(true); // every message there runs as a command
+        forwards.forward(from.id(), texts, List.of(to.id()), List.of());
+        assertTrue(svc.forwarded.isEmpty(), svc.forwarded.toString());
+        forwards.sendCapture(from.id(), List.of(png()), true, List.of(to.id())).get();
+        assertEquals(List.of(I18n.n("capture.sending", 0)), toasts, "nothing went to the bot");
+    }
+
+    @Test
+    void aFileThatFailedSaysNoPath() {
+        String said = FileFailures.said(new java.util.concurrent.CompletionException(
+                new java.nio.file.AccessDeniedException("/Users/someone/secret/folder/a.png")));
+        assertEquals(I18n.t("composer.fileFailed"), said);
+        assertEquals(I18n.t("composer.fileFailed"), FileFailures.unnamed(new java.nio.file.NoSuchFileException("/Users/someone/x")).getMessage());
+        assertEquals("no", FileFailures.said(new IllegalStateException("no")), "any other error says its own");
+        assertEquals("offline", FileFailures.said(new java.util.concurrent.CompletionException(new java.io.IOException("offline"))),
+                "a network's error names no file: said as it is");
+    }
+
+    @Test
+    void aForwardWhereSomeFailedStaysUntilClosed() {
+        svc.failTo = to.id();
+        forwards.forward(from.id(), texts, List.of(to.id()), List.of());
+        later.runDue(ForwardJobs.DONE_SHOWN_MS * 2);
+        Forwards.Going g = forwards.going();
+        assertTrue(g.shown(), "it stays: the person sees what failed");
+        assertEquals("error", g.icon());
+        forwards.closeGoing();
+        assertFalse(forwards.going().shown());
+    }
+
+    @Test
+    void aNewerForwardTakesTheBarAndTheOneBeforesTimerLeavesIt() {
+        Chat third = app.unichat.Present.of(svc.chat(forwards.targets("").stream().map(Forwards.Target::chatId)
+                .filter(id -> !id.equals(from.id()) && !id.equals(to.id())).findFirst().orElseThrow()));
+        forwards.forward(from.id(), texts, List.of(to.id()), List.of());
+        later.runDue(ForwardJobs.DONE_SHOWN_MS - 2_000);
+        forwards.forward(from.id(), texts, List.of(third.id()), List.of());
+        later.runDue(2_000); // the first's 5 s are over
+        assertTrue(forwards.going().shown(), "the newer one's bar stays its 5 s");
+        assertEquals(I18n.t("forwardBar.done", 2, ForwardNote.shown(third.title())), forwards.going().what());
+        later.runDue(ForwardJobs.DONE_SHOWN_MS);
+        assertFalse(forwards.going().shown());
+    }
+
+    @Test
+    void stoppingAForwardLetsTheOneGoingEndAndSendsNoMore() {
+        svc.hang = to.id();
+        forwards.forward(from.id(), texts, List.of(to.id()), List.of());
+        assertTrue(forwards.going().stoppable());
+        forwards.stopGoing();
+        assertEquals(I18n.t("forwardBar.stopping", ForwardNote.shown(to.title())), forwards.going().what());
+        svc.going.complete(null); // the one going ends
+        assertFalse(forwards.going().stoppable());
+        assertEquals(List.of(to.id() + ":" + texts.getFirst()), svc.forwarded, "the second never went");
+    }
 }

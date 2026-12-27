@@ -222,7 +222,7 @@ public final class CaptureSheet {
          * with what's made for sending, which is swept after a day: a capture of a private chat never stays for good.
          */
         CompletableFuture<List<Path>> files(@Nullable Path dir) {
-            return pngs().thenCompose(p -> forwards.captureFiles(chat.id(), p, dir));
+            return pngs().thenCompose(p -> dir == null ? forwards.captureFiles(chat.id(), p) : forwards.saveCapture(chat.id(), p, dir));
         }
 
         void copy() {

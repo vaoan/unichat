@@ -27,6 +27,7 @@ class LeftoverViewsUiTest {
         Platform.setImplicitExit(false);
         ToldService svc = new ToldService();
         var _ = app.unichat.autosave.AutoSave.of(svc); // the service's own, as its session starts it: not the view's
+        var _ = app.unichat.service.WindowViews.ofItsOwn(svc).composing().picking(); // the session's, as its first window starts them
         int before = svc.listening();
         Stage stage = FxWait.fx(() -> {
             Stage s = new Stage();
@@ -41,7 +42,7 @@ class LeftoverViewsUiTest {
             stage.close(); // as tests did, leaving the view
             LeftoverViews.disposeView(stage);
         });
-        assertEquals(before, svc.listening(), "let go, it no longer listens");
+        assertEquals(before, svc.listening(), () -> "let go, it no longer listens: " + svc.listeners());
         FxWait.onFx(() -> LeftoverViews.disposeView(stage)); // again: nothing more to let go, nothing thrown
         assertEquals(before, svc.listening());
         svc.stop();
