@@ -500,7 +500,7 @@ public final class Composer extends VBox {
     }
 
     /** Where the keyboard is when it's in the box: the chat open, its text, a reply or an edit. */
-    private app.unichat.api.KeyState keyState() {
+    public app.unichat.api.KeyState keyState() {
         java.util.Set<app.unichat.api.KeyState.Flag> flags = java.util.EnumSet.noneOf(app.unichat.api.KeyState.Flag.class);
         if (chatId != null) flags.add(app.unichat.api.KeyState.Flag.CHAT_OPEN);
         if (!input.getText().isEmpty()) flags.add(app.unichat.api.KeyState.Flag.HAS_TEXT);
@@ -515,7 +515,7 @@ public final class Composer extends VBox {
         switch (a) {
             case BOLD, UNDERLINE, STRIKE -> format(a.name()); // the box's whether or not the chat shows it: nothing else takes it
             case SEND -> send();
-            case NEW_LINE -> input.insertText(input.getCaretPosition(), "\n");
+            case NEW_LINE -> input.replaceSelection("\n"); // what's selected goes, as a plain Enter in any box
             case SELECT_LINE_UP, SELECT_LINE_DOWN -> lineSelection.step(a == app.unichat.api.KeyAction.SELECT_LINE_UP);
             // From where the selection started to the text's start / end, as macOS does. JavaFX's own extended from the
             // selection's nearer end: a second ⇧⌘↑ lost it, and after ⇧⌘↑ a ⇧⌘↓ grew it the wrong way.

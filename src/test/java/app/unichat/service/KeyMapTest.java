@@ -106,8 +106,9 @@ class KeyMapTest {
     void enterFollowsTheSetting() {
         prefs.setSendOnEnter(true);
         assertEquals(KeyAction.SEND, on("Enter", Zone.COMPOSER, Flag.CHAT_OPEN));
-        for (String k : List.of("Shift+Enter", "Alt+Enter", "Shortcut+Enter", "Shortcut+Shift+Enter", "Shortcut+Alt+Enter")) {
-            assertEquals(KeyAction.NEW_LINE, on(k, Zone.COMPOSER, Flag.CHAT_OPEN), k); // Shift breaks the line, ⌘ too
+        assertEquals(KeyAction.SEND, on("Shortcut+Enter", Zone.COMPOSER, Flag.CHAT_OPEN), "⌘Enter sends either way, as the box always did (review)");
+        for (String k : List.of("Shift+Enter", "Alt+Enter", "Shortcut+Shift+Enter", "Shortcut+Alt+Enter")) {
+            assertEquals(KeyAction.NEW_LINE, on(k, Zone.COMPOSER, Flag.CHAT_OPEN), k); // Shift or Alt breaks the line, with ⌘ too
         }
         assertEquals("Enter", mac.keysOf(KeyAction.SEND));
         prefs.setSendOnEnter(false);
@@ -157,6 +158,7 @@ class KeyMapTest {
             assertEquals(KeyAction.NONE, on(k, Zone.TIMELINE, Flag.CHAT_OPEN, Flag.PICKING), k + " acts on no message while picking");
         }
         assertEquals(KeyAction.NONE, on("1", Zone.TIMELINE, Flag.CHAT_OPEN, Flag.PICKING, Flag.TYPES), "nor types into the box");
+        assertEquals(KeyAction.NONE, on("Shortcut+V", Zone.TIMELINE, Flag.CHAT_OPEN, Flag.PICKING), "nor pastes into it (review)");
         for (String k : List.of("PageUp", "Home", "Up")) assertEquals(KeyAction.TOWARDS_OLDER, on(k, Zone.TIMELINE, Flag.CHAT_OPEN, Flag.PICKING), k);
     }
 
@@ -167,7 +169,7 @@ class KeyMapTest {
                 List.of("Up", "Down", "Left", "Right").stream().map(k -> on(k, Zone.CHOICE)).toList());
         assertEquals(KeyAction.TO_LIST, on("Down", Zone.SEARCH));
         assertEquals(KeyAction.CHOOSE, on("Enter", Zone.SEARCH, Flag.HAS_TEXT), "the first found");
-        assertEquals(KeyAction.NONE, on("Enter", Zone.SEARCH), "nothing searched, nothing chosen");
+        assertEquals(KeyAction.CHOOSE_FIRST, on("Enter", Zone.SEARCH), "nothing written: the first shown, where a part offers one");
         assertEquals(KeyAction.SEND, on("Shortcut+Enter", Zone.SHEET));
         assertEquals(KeyAction.NONE, on("Enter", Zone.SHEET), "Enter alone chooses a chat");
         assertEquals(KeyAction.DISCARD, on("Esc", Zone.VOICE));
@@ -184,7 +186,7 @@ class KeyMapTest {
         assertEquals(KeyAction.NEXT, on("PageDown", Zone.VIEWER, Flag.ZOOMED), "Page Down always goes on");
         assertEquals(KeyAction.FIRST, on("Home", Zone.VIEWER));
         assertEquals(KeyAction.LAST, on("End", Zone.VIEWER));
-        for (String k : List.of("+", "=", "Shift+=")) assertEquals(KeyAction.PICTURE_BIGGER, on(k, Zone.VIEWER), k);
+        for (String k : List.of("+", "=")) assertEquals(KeyAction.PICTURE_BIGGER, on(k, Zone.VIEWER), k);
         assertEquals(KeyAction.PICTURE_SMALLER, on("-", Zone.VIEWER));
         assertEquals(KeyAction.FIT, on("0", Zone.VIEWER));
         assertEquals(KeyAction.ACTUAL_SIZE, on("1", Zone.VIEWER));
@@ -203,13 +205,18 @@ class KeyMapTest {
         assertEquals(KeyAction.SEEK_FORWARD, on("Right", Zone.VIDEO, Flag.ON_BUTTON));
         assertEquals(List.of(KeyAction.LOUDER, KeyAction.QUIETER, KeyAction.SKIP_BACK, KeyAction.SKIP_FORWARD, KeyAction.MUTE, KeyAction.FULL_SCREEN),
                 List.of("Up", "Down", "J", "L", "M", "F").stream().map(k -> on(k, Zone.VIDEO)).toList());
-        for (String k : List.of("Shift+>", "Shift+<", ">")) assertEquals(KeyAction.FASTER, on(k, Zone.VIDEO), k); // US and Spanish keyboards
-        for (String k : List.of("Shift+,", "<")) assertEquals(KeyAction.SLOWER, on(k, Zone.VIDEO), k);
+        assertEquals(KeyAction.FASTER, on(">", Zone.VIDEO)); // by what they type, on any keyboard (Shortcuts.typed)
+        assertEquals(KeyAction.SLOWER, on("<", Zone.VIDEO));
+        assertEquals(KeyAction.NONE, on("Shift+,", Zone.VIDEO), "a Spanish Shift+, types ; and slows nothing (review)");
         assertEquals(KeyAction.FRAME_NEXT, on(".", Zone.VIDEO));
         assertEquals(KeyAction.FRAME_PREVIOUS, on(",", Zone.VIDEO));
         assertEquals(KeyAction.TO_START, on("Home", Zone.VIDEO));
         assertEquals(KeyAction.TO_END, on("End", Zone.VIDEO));
-        for (int d = 0; d <= 9; d++) assertEquals(KeyAction.SEEK_PART, on(String.valueOf(d), Zone.VIDEO), "digit " + d);
+        for (int d = 0; d <= 9; d++) {
+            KeyAction seek = on(String.valueOf(d), Zone.VIDEO);
+            assertEquals(d / 10.0, seek.seekPart(), 1e-9, "digit " + d + " goes that many tenths in, as the core says (review)");
+        }
+        assertEquals(-1, KeyAction.PLAY_PAUSE.seekPart(), 1e-9);
     }
 
     @Test

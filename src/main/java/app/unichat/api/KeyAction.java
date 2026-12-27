@@ -1,5 +1,7 @@
 package app.unichat.api;
 
+import java.util.List;
+
 /**
  * Everything a key, or the command bar, can do in a window ({@link Keys}, {@link Commands}). {@link #NONE}: nothing.
  * The window's own (moving the focus, an overlay, a message's menu) a window does itself; the core's
@@ -21,14 +23,15 @@ public enum KeyAction {
     BOLD, UNDERLINE, STRIKE,
     // The timeline's own: picking several messages, and moving towards older ones (it stops following the newest).
     PICK, PICK_RANGE, END_PICKING, TOWARDS_OLDER,
-    // One of many to choose (a chat to forward to, a picture, an emoji), the search over them, a sheet, the voice bar.
-    CHOOSE, TO_LIST, MOVE_UP, MOVE_DOWN, MOVE_LEFT, MOVE_RIGHT, DISCARD,
+    // One of many to choose (a chat to forward to, a picture, an emoji), the search over them (CHOOSE: the first found;
+    // CHOOSE_FIRST: with nothing written, the first shown, where a part offers one), a sheet, the voice bar.
+    CHOOSE, CHOOSE_FIRST, TO_LIST, MOVE_UP, MOVE_DOWN, MOVE_LEFT, MOVE_RIGHT, DISCARD,
     // A picture's viewer (CLOSE leaves full screen, then closes).
     FULL_SCREEN, PREVIOUS, NEXT, FIRST, LAST, PAN_LEFT, PAN_RIGHT, PAN_UP, PAN_DOWN, PICTURE_BIGGER, PICTURE_SMALLER, FIT,
     ACTUAL_SIZE, ROTATE,
-    // A video's player (SEEK_PART: the digit pressed, in tenths of the video).
+    // A video's player (SEEK_0 … SEEK_90: that far into it, in tenths: seekPart).
     PLAY_PAUSE, SEEK_BACK, SEEK_FORWARD, SKIP_BACK, SKIP_FORWARD, LOUDER, QUIETER, MUTE, FASTER, SLOWER, FRAME_NEXT,
-    FRAME_PREVIOUS, TO_START, TO_END, SEEK_PART,
+    FRAME_PREVIOUS, TO_START, TO_END, SEEK_0, SEEK_10, SEEK_20, SEEK_30, SEEK_40, SEEK_50, SEEK_60, SEEK_70, SEEK_80, SEEK_90,
     // The computer's.
     NEXT_WINDOW, PREVIOUS_WINDOW, BRING_FRONT;
 
@@ -43,5 +46,19 @@ public enum KeyAction {
                     VIEW_LOW_PRIORITY, VIEW_ARCHIVED, LOAD_OLDER -> true;
             default -> false;
         };
+    }
+
+    /** {@link #SEEK_0} … {@link #SEEK_90}, in order: the n-th goes n tenths into the video. */
+    private static final List<KeyAction> SEEKS = List.of(SEEK_0, SEEK_10, SEEK_20, SEEK_30, SEEK_40, SEEK_50, SEEK_60, SEEK_70, SEEK_80, SEEK_90);
+
+    /** For {@link #SEEK_0} … {@link #SEEK_90}, how far into the video it goes (0 to 0.9); -1 for any other. */
+    public double seekPart() {
+        int tenths = SEEKS.indexOf(this);
+        return tenths < 0 ? -1 : tenths / 10.0;
+    }
+
+    /** The action that goes {@code tenths} (0 to 9) tenths into the video. */
+    public static KeyAction seek(int tenths) {
+        return SEEKS.get(tenths);
     }
 }

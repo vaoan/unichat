@@ -10,7 +10,6 @@ import java.util.ArrayList;
 import java.util.EnumSet;
 import java.util.List;
 import java.util.Set;
-import java.util.stream.IntStream;
 
 /**
  * The keys of a window's parts that have their own ({@link KeyMap} adds them): picking messages in the timeline, one of
@@ -20,10 +19,12 @@ import java.util.stream.IntStream;
 final class PartKeys {
     private static final Set<Flag> NO_FLAGS = EnumSet.noneOf(Flag.class);
 
+    /** Every part's keys, in the order they're tried. */
+    static final List<Binding> BINDINGS = of();
+
     private PartKeys() {}
 
-    /** Every part's keys, in the order they're tried. */
-    static List<Binding> of() {
+    private static List<Binding> of() {
         List<Binding> b = new ArrayList<>();
         // The timeline while it picks messages (its other keys refuse PICKING).
         b.add(needs(Zone.TIMELINE, Flag.PICKING, KeyAction.END_PICKING, "Esc"));
@@ -38,6 +39,7 @@ final class PartKeys {
         b.add(in(Zone.CHOICE, KeyAction.MOVE_RIGHT, "Right"));
         b.add(in(Zone.SEARCH, KeyAction.TO_LIST, "Down"));
         b.add(needs(Zone.SEARCH, Flag.HAS_TEXT, KeyAction.CHOOSE, "Enter")); // the first found
+        b.add(in(Zone.SEARCH, KeyAction.CHOOSE_FIRST, "Enter")); // nothing written: the first shown, where a part offers one
         b.add(in(Zone.SHEET, KeyAction.SEND, Keys.SHORTCUT + "Enter")); // Enter alone chooses a chat
         b.add(in(Zone.VOICE, KeyAction.DISCARD, "Esc"));
         viewer(b);
@@ -58,7 +60,7 @@ final class PartKeys {
         b.add(in(Zone.VIEWER, KeyAction.PAN_RIGHT, "Right"));
         b.add(in(Zone.VIEWER, KeyAction.PAN_UP, "Up"));
         b.add(in(Zone.VIEWER, KeyAction.PAN_DOWN, "Down"));
-        b.add(in(Zone.VIEWER, KeyAction.PICTURE_BIGGER, "+", "=", "Shift+="));
+        b.add(in(Zone.VIEWER, KeyAction.PICTURE_BIGGER, "+", "=")); // by what they type: Shift+= on a US keyboard is "+"
         b.add(in(Zone.VIEWER, KeyAction.PICTURE_SMALLER, "-"));
         b.add(in(Zone.VIEWER, KeyAction.FIT, "0"));
         b.add(in(Zone.VIEWER, KeyAction.ACTUAL_SIZE, "1"));
@@ -77,14 +79,14 @@ final class PartKeys {
         b.add(in(Zone.VIDEO, KeyAction.SKIP_FORWARD, letter("L")));
         b.add(in(Zone.VIDEO, KeyAction.MUTE, letter("M")));
         b.add(in(Zone.VIDEO, KeyAction.FULL_SCREEN, letter("F")));
-        // > and <, wherever a keyboard has them (US: Shift+. and Shift+,; Spanish: Shift+< and <).
-        b.add(in(Zone.VIDEO, KeyAction.FASTER, "Shift+>", "Shift+<", ">"));
-        b.add(in(Zone.VIDEO, KeyAction.SLOWER, "Shift+,", "<"));
+        // By what they type, wherever a keyboard has them (Shortcuts.typed): > is Shift+. on a US keyboard, Shift+< on a Spanish one.
+        b.add(in(Zone.VIDEO, KeyAction.FASTER, ">"));
+        b.add(in(Zone.VIDEO, KeyAction.SLOWER, "<"));
         b.add(in(Zone.VIDEO, KeyAction.FRAME_NEXT, "."));
         b.add(in(Zone.VIDEO, KeyAction.FRAME_PREVIOUS, ","));
         b.add(in(Zone.VIDEO, KeyAction.TO_START, "Home"));
         b.add(in(Zone.VIDEO, KeyAction.TO_END, "End"));
-        b.add(in(Zone.VIDEO, KeyAction.SEEK_PART, IntStream.rangeClosed(0, 9).mapToObj(String::valueOf).toArray(String[]::new)));
+        for (int tenths = 0; tenths <= 9; tenths++) b.add(in(Zone.VIDEO, KeyAction.seek(tenths), String.valueOf(tenths))); // that many tenths in
     }
 
     /** {@code key} with Shift or without. */

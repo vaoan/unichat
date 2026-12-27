@@ -19,16 +19,14 @@ final class BoxFormats {
 
     /** {@code f}'s key in the core's map ({@link app.unichat.api.Keys}), or "" for none. */
     static String combo(TextFormat f) {
-        app.unichat.api.KeyAction action;
-        try {
-            action = app.unichat.api.KeyAction.valueOf(f.name()); // BOLD, UNDERLINE, STRIKE: the box's format keys
-        } catch (IllegalArgumentException none) {
-            return "";
-        }
-        for (app.unichat.api.KeyBindings.Binding b : app.unichat.api.Core.keys().bindings().bindings()) {
-            if (b.action() == action) return b.keys().getFirst();
-        }
-        return "";
+        app.unichat.api.KeyAction action = switch (f) {
+            case BOLD -> app.unichat.api.KeyAction.BOLD;
+            case UNDERLINE -> app.unichat.api.KeyAction.UNDERLINE;
+            case STRIKE -> app.unichat.api.KeyAction.STRIKE;
+            default -> null; // italic's key writes with AI; the rest have none
+        };
+        List<String> keys = action == null ? List.of() : app.unichat.api.Core.keys().bindings().keysOf(action);
+        return keys.isEmpty() ? "" : keys.getFirst();
     }
 
     /** The formats {@code features} shows (null: no chat, none). */

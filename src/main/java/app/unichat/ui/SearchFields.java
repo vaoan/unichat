@@ -46,9 +46,9 @@ public final class SearchFields {
         return focused instanceof TextField f && f.getStyleClass().contains(CLEARABLE);
     }
 
-    /** Where the keyboard is in the search box {@code field}, for the core's keys: a search, with words in it or not. */
+    /** Where the keyboard is in the search box {@code field}, for the core's keys: a search, with text in it or not. */
     public static app.unichat.api.KeyState state(TextField field) {
-        return field.getText().isBlank() ? app.unichat.api.KeyState.of(app.unichat.api.KeyState.Zone.SEARCH)
+        return field.getText().isEmpty() ? app.unichat.api.KeyState.of(app.unichat.api.KeyState.Zone.SEARCH)
                 : app.unichat.api.KeyState.of(app.unichat.api.KeyState.Zone.SEARCH, app.unichat.api.KeyState.Flag.HAS_TEXT);
     }
 

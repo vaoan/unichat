@@ -44,6 +44,15 @@ public record KeyBindings(List<Binding> bindings) {
         }
     }
 
+    /**
+     * {@code action}'s keys in the first binding that does it ({@code Enter, Space, Menu}; the first is the one hints
+     * show); none for none, nor for typing, which has no key of its own.
+     */
+    public List<String> keysOf(KeyAction action) {
+        for (Binding b : bindings) if (b.action() == action && !b.keys().contains(ANY_PLAIN)) return b.keys();
+        return List.of();
+    }
+
     /** What {@code key} does in {@code state}; {@link KeyAction#NONE} for nothing. */
     public KeyAction action(String key, KeyState state) {
         for (Binding b : bindings) if (b.fits(key, state)) return b.action();

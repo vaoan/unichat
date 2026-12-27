@@ -46,6 +46,27 @@ class ShortcutsTest {
     }
 
     @Test
+    void aShiftedSignIsAlsoNamedByWhatItTypes() {
+        assertEquals("=", Shortcuts.typed(KeyCode.DIGIT0, "=", false, false, false, false, true, false), "Shift+0 on a Spanish keyboard");
+        assertEquals(".", Shortcuts.typed(KeyCode.SEMICOLON, ".", false, false, false, false, true, false), "Shift+; on a French one");
+        assertEquals("<", Shortcuts.typed(KeyCode.COMMA, "<", false, false, false, false, true, false), "Shift+, on a US one");
+        assertEquals("Shortcut+=", Shortcuts.typed(KeyCode.DIGIT0, "=", true, true, false, false, true, false));
+        org.junit.jupiter.api.Assertions.assertNull(Shortcuts.typed(KeyCode.E, "E", true, true, false, false, true, false), "⌘⇧E is never ⌘E");
+        org.junit.jupiter.api.Assertions.assertNull(Shortcuts.typed(KeyCode.COMMA, ",", false, false, false, false, false, false), "no Shift");
+        org.junit.jupiter.api.Assertions.assertNull(Shortcuts.typed(KeyCode.DIGIT1, "1", false, false, false, false, true, false), "a digit");
+        assertEquals("!", Shortcuts.typed(KeyCode.UNDEFINED, "!", false, false, false, false, true, false), "Shift said by the sign");
+    }
+
+    @Test
+    void aKeyAShiftedSignNamesIsFoundByWhatItTypes() {
+        app.unichat.api.KeyState viewer = app.unichat.api.KeyState.of(app.unichat.api.KeyState.Zone.VIEWER);
+        assertEquals(app.unichat.api.KeyAction.PICTURE_BIGGER, Shortcuts.action(new javafx.scene.input.KeyEvent(
+                javafx.scene.input.KeyEvent.KEY_PRESSED, "=", "=", KeyCode.DIGIT0, true, false, false, false), viewer), "= on a Spanish keyboard");
+        assertEquals(app.unichat.api.KeyAction.PICTURE_BIGGER, Shortcuts.action(new javafx.scene.input.KeyEvent(
+                javafx.scene.input.KeyEvent.KEY_PRESSED, "+", "+", KeyCode.EQUALS, true, false, false, false), viewer), "+ on a US one");
+    }
+
+    @Test
     void whatTypesACharacterIsSaid() {
         org.junit.jupiter.api.Assertions.assertTrue(Shortcuts.types("ñ"));
         org.junit.jupiter.api.Assertions.assertFalse(Shortcuts.types(" "));

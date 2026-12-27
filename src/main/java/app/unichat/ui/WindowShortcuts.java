@@ -40,16 +40,25 @@ final class WindowShortcuts implements EventHandler<KeyEvent> {
         this.panel = panel;
     }
 
-    /** Where the keyboard is now: its zone, and what is true there. */
+    /**
+     * Where the keyboard is now: its zone, and what is true there. The message box and the timeline say their own
+     * ({@code Composer.keyState}, {@code ThreadPane.timelineState}: picking only there); the window adds what's over it.
+     */
     KeyState state() {
         Node owner = focusOwner();
+        Zone zone = zone(owner);
         Set<Flag> flags = EnumSet.noneOf(Flag.class);
-        if (thread.chat() != null) flags.add(Flag.CHAT_OPEN);
+        switch (zone) {
+            case COMPOSER -> flags.addAll(thread.composer().keyState().flags());
+            case TIMELINE -> flags.addAll(thread.timelineState().flags());
+            default -> {
+                if (thread.chat() != null) flags.add(Flag.CHAT_OPEN);
+                if (thread.composer().inMode()) flags.add(Flag.REPLYING);
+                if (owner instanceof TextInputControl box && !box.getText().isEmpty()) flags.add(Flag.HAS_TEXT);
+            }
+        }
         if (view.overlayOpen()) flags.add(Flag.OVERLAY_OPEN);
-        if (thread.composer().inMode()) flags.add(Flag.REPLYING);
-        if (thread.timelineState().has(Flag.PICKING)) flags.add(Flag.PICKING);
-        if (owner instanceof TextInputControl box && !box.getText().isEmpty()) flags.add(Flag.HAS_TEXT);
-        return new KeyState(zone(owner), flags);
+        return new KeyState(zone, flags);
     }
 
     private Zone zone(@Nullable Node owner) {

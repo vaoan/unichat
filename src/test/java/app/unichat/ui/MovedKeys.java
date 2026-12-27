@@ -45,10 +45,8 @@ public final class MovedKeys implements Keys {
 
     @Override
     public String keysOf(KeyAction action) {
-        for (KeyBindings.Binding b : bindings().bindings()) {
-            if (b.action() == action && !b.keys().contains(KeyBindings.ANY_PLAIN)) return KeyNames.shown(b.keys().getFirst(), Os.mac());
-        }
-        return "";
+        List<String> keys = bindings().keysOf(action);
+        return keys.isEmpty() ? "" : KeyNames.shown(keys.getFirst(), Os.mac());
     }
 
     @Override public List<Row> table() { return REAL.table(); }

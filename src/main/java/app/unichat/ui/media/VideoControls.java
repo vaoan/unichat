@@ -347,9 +347,8 @@ final class VideoControls extends VBox {
     boolean key(KeyEvent e) {
         wake();
         KeyAction a = Shortcuts.action(e, state(e));
-        if (a == KeyAction.SEEK_PART) {
-            String key = Shortcuts.name(e); // a digit: that many tenths in
-            seekTo(Character.digit(key.charAt(key.length() - 1), 10) / 10.0);
+        if (a.seekPart() >= 0) {
+            seekTo(a.seekPart()); // that many tenths in, as the core says
             return true;
         }
         return act(a);

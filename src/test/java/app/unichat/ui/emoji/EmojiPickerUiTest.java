@@ -167,6 +167,37 @@ class EmojiPickerUiTest {
         FxWait.onFx(() -> grid.getScene().getWindow().hide());
     }
 
+    /** Enter in the search with nothing written takes the first emoji shown, as it always did (review). */
+    @Test
+    void anEmptySearchsEnterTakesTheFirstShown() throws Exception {
+        try {
+            CountDownLatch started = new CountDownLatch(1);
+            Platform.startup(started::countDown);
+            started.await();
+        } catch (IllegalStateException alreadyRunning) {
+            // another UI test started the toolkit
+        }
+        Platform.setImplicitExit(false);
+        java.util.concurrent.CompletableFuture<String> picked = new java.util.concurrent.CompletableFuture<>();
+        EmojiGrid grid = FxWait.fx(() -> {
+            EmojiGrid g = new EmojiGrid(TestPicks.fresh(), EmojiGrid.Mode.PLAIN, picked::complete, t -> { });
+            Stage stage = new Stage();
+            stage.setScene(new Scene(g, 340, 500));
+            stage.show();
+            return g;
+        });
+        javafx.scene.control.ListView<?> list = FxWait.fx(() -> grid.lookupAll(".emoji-list").stream()
+                .filter(n -> n instanceof javafx.scene.control.ListView).map(n -> (javafx.scene.control.ListView<?>) n)
+                .findFirst().orElseThrow());
+        FxWait.until("laid out", () -> !list.getItems().isEmpty());
+        String first = FxWait.fx(() -> list.getItems().stream().filter(r -> r instanceof EmojiRows.Emojis).map(r -> ((EmojiRows.Emojis) r).emoji().get(0))
+                .findFirst().orElseThrow());
+        press(grid.searchField(), javafx.scene.input.KeyCode.ENTER, false, false);
+        assertTrue(picked.isDone(), "Enter with nothing written takes the first shown");
+        assertEquals(first, picked.get());
+        FxWait.onFx(() -> grid.getScene().getWindow().hide());
+    }
+
     /** {@code code} pressed on {@code target}, with Alt or the shortcut when asked. */
     private static void press(Node target, javafx.scene.input.KeyCode code, boolean alt, boolean shortcut) throws InterruptedException {
         boolean mac = app.unichat.support.Os.mac();

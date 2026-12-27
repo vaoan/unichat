@@ -227,9 +227,10 @@ public final class ThreadPane extends BorderPane {
         list.getStyleClass().add("timeline");
         list.setCellFactory(v -> new RowCell());
         list.setAccessibleText(I18n.t("thread.messages"));
-        list.setAccessibleHelp(I18n.t("thread.messagesHelp", keysOf(app.unichat.api.KeyAction.REPLY,
-                app.unichat.api.KeyAction.EDIT, app.unichat.api.KeyAction.MESSAGE_MENU, app.unichat.api.KeyAction.PLAY,
-                app.unichat.api.KeyAction.TRANSCRIBE, app.unichat.api.KeyAction.COPY, app.unichat.api.KeyAction.TO_COMPOSER)));
+        list.setAccessibleHelp(I18n.t("thread.messagesHelp", Shortcuts.keysOf(app.unichat.api.KeyAction.REPLY),
+                Shortcuts.keysOf(app.unichat.api.KeyAction.EDIT), Shortcuts.allKeysOf(app.unichat.api.KeyAction.MESSAGE_MENU),
+                Shortcuts.keysOf(app.unichat.api.KeyAction.PLAY), Shortcuts.keysOf(app.unichat.api.KeyAction.TRANSCRIBE),
+                Shortcuts.keysOf(app.unichat.api.KeyAction.COPY), Shortcuts.keysOf(app.unichat.api.KeyAction.TO_COMPOSER)));
         list.addEventFilter(javafx.scene.input.KeyEvent.KEY_PRESSED, this::onTimelineKey);
         list.focusedProperty().addListener((o, a, focused) -> {
             if (focused && list.getSelectionModel().isEmpty() && !rows.isEmpty()) {
@@ -707,11 +708,14 @@ public final class ThreadPane extends BorderPane {
         return java.util.Arrays.stream(actions).map(Shortcuts::keysOf).toArray();
     }
 
+    /** Whether the timeline picks several messages. */
+    public boolean picking() { return selection.active(); }
+
     /** Where the keyboard is in the timeline: with the chat, picking messages or not. */
     public app.unichat.api.KeyState timelineState() {
         java.util.Set<app.unichat.api.KeyState.Flag> flags = java.util.EnumSet.noneOf(app.unichat.api.KeyState.Flag.class);
         if (chat != null) flags.add(app.unichat.api.KeyState.Flag.CHAT_OPEN);
-        if (selection.active()) flags.add(app.unichat.api.KeyState.Flag.PICKING);
+        if (picking()) flags.add(app.unichat.api.KeyState.Flag.PICKING);
         return new app.unichat.api.KeyState(app.unichat.api.KeyState.Zone.TIMELINE, flags);
     }
 
@@ -739,7 +743,8 @@ public final class ThreadPane extends BorderPane {
         switch (a) {
             case REPLY, TRANSCRIBE, EDIT, COPY -> {
                 app.unichat.api.Timeline.Act act = app.unichat.api.Timeline.Act.valueOf(a.name());
-                if (messageActions.allows(m, act)) messageActions.run(act, m);
+                if (!messageActions.allows(m, act)) return false; // not here: a letter the box may take
+                messageActions.run(act, m);
             }
             case PLAY -> {
                 if (m.type() != MessageType.AUDIO || m.mediaUrl() == null) return false;

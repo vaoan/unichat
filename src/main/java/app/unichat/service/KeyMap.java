@@ -108,7 +108,7 @@ public final class KeyMap implements Keys {
         b.add(on(KeyAction.VIEW_UNREAD, shortcut("2")));
         b.add(on(KeyAction.VIEW_FAVORITES, shortcut("3")));
         b.add(on(KeyAction.VIEW_LOW_PRIORITY, shortcut("4")));
-        b.add(new Binding(List.of(shortcut("V")), KeyAction.PASTE_INTO_CHAT, OUTSIDE_BOXES, A_CHAT, EnumSet.of(Flag.OVERLAY_OPEN)));
+        b.add(new Binding(List.of(shortcut("V")), KeyAction.PASTE_INTO_CHAT, OUTSIDE_BOXES, A_CHAT, EnumSet.of(Flag.OVERLAY_OPEN, Flag.PICKING)));
         b.add(on(KeyAction.NEXT_WINDOW, WINDOW_KEYS.stream().map(KeyMap::shortcut).toArray(String[]::new)));
         b.add(on(KeyAction.PREVIOUS_WINDOW, WINDOW_KEYS.stream().map(k -> shortcut("Shift+" + k)).toArray(String[]::new)));
         if (mac) b.add(on(KeyAction.BRING_FRONT, "Ctrl+Alt+U"));
@@ -136,12 +136,15 @@ public final class KeyMap implements Keys {
         return List.copyOf(b);
     }
 
-    /** Enter in the message box: it sends or breaks the line as Ajustes says, and with a modifier does the other. */
+    /**
+     * Enter in the message box: it sends or breaks the line as Ajustes says, Shift or Alt does the other, and ⌘ (Ctrl)
+     * always sends: alone when Enter sends (with Shift or Alt it breaks the line), with anything when Enter breaks it.
+     */
     private List<Binding> enter() {
         boolean sends = prefs.get().sendOnEnter();
         return sends
-                ? List.of(in(COMPOSER, KeyAction.SEND, "Enter"), in(COMPOSER, KeyAction.NEW_LINE, "Shift+Enter", "Alt+Enter", shortcut("Enter"),
-                        shortcut("Shift+Enter"), shortcut("Alt+Enter")))
+                ? List.of(in(COMPOSER, KeyAction.SEND, "Enter", shortcut("Enter")), // ⌘Enter sends either way
+                        in(COMPOSER, KeyAction.NEW_LINE, "Shift+Enter", "Alt+Enter", shortcut("Shift+Enter"), shortcut("Alt+Enter")))
                 : List.of(in(COMPOSER, KeyAction.SEND, SENDS_WITHOUT_ENTER, shortcut("Shift+Enter"), shortcut("Alt+Enter")), // ⌘ with anything sends
                         in(COMPOSER, KeyAction.NEW_LINE, "Enter", "Shift+Enter", "Alt+Enter"));
     }
@@ -161,7 +164,7 @@ public final class KeyMap implements Keys {
     private List<Binding> all() {
         List<Binding> all = new ArrayList<>(fixed.subList(0, fixed.size() - 1));
         all.addAll(enter());
-        all.addAll(PartKeys.of()); // the parts with keys of their own (picking messages, a viewer, a player…), after the box's
+        all.addAll(PartKeys.BINDINGS); // the parts with keys of their own (picking messages, a viewer, a player…), after the box's
         all.add(fixed.getLast());
         return all;
     }
@@ -200,10 +203,8 @@ public final class KeyMap implements Keys {
 
     @Override
     public String keysOf(KeyAction action) {
-        for (Binding b : all()) {
-            if (b.action() == action && !b.keys().contains(KeyBindings.ANY_PLAIN)) return KeyNames.shown(b.keys().getFirst(), mac);
-        }
-        return "";
+        List<String> keys = bindings().keysOf(action);
+        return keys.isEmpty() ? "" : KeyNames.shown(keys.getFirst(), mac);
     }
 
     private String keys(String between, KeyAction... actions) {

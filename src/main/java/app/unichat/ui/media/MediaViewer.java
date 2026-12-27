@@ -157,9 +157,13 @@ public final class MediaViewer {
                 : KeyState.of(KeyState.Zone.VIEWER);
     }
 
-    /** The core's keys that step through the pictures (← and → only while the picture isn't zoomed in). */
+    /**
+     * The core's keys that step through the pictures (← and → only while the picture isn't zoomed in): taken with one
+     * picture too, where they go nowhere, so the arrows never move the focus between the viewer's buttons.
+     */
     private static boolean navigation(KeyAction a, java.util.List<Item> items, int[] at, Runnable show) {
-        if (items.size() < 2) return false;
+        boolean steps = a == KeyAction.PREVIOUS || a == KeyAction.NEXT || a == KeyAction.FIRST || a == KeyAction.LAST;
+        if (!steps || items.size() < 2) return steps;
         switch (a) {
             case PREVIOUS -> go(items, at, -1, show);
             case NEXT -> go(items, at, 1, show);

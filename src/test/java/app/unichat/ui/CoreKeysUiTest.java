@@ -138,8 +138,61 @@ class CoreKeysUiTest {
         assertEquals(count, FxWait.fx(() -> ((Label) t.scene.getRoot().lookup(".selection-count")).getText()), "Space no longer picks");
         press(t.list(), KeyCode.X);
         assertNotEquals(count, FxWait.fx(() -> ((Label) t.scene.getRoot().lookup(".selection-count")).getText()), "the moved key picks");
+        Node chats = FxWait.fx(() -> t.scene.getRoot().lookup(".chat-cell"));
+        FxWait.onFx(chats::requestFocus);
+        type(t.scene, chats, "h");
+        FxWait.until("a letter typed in the chat list while picking goes to the box, as it did (review)",
+                () -> t.input().getText().endsWith("h"));
+        FxWait.onFx(() -> t.list().requestFocus());
         press(t.list(), KeyCode.Q);
         FxWait.until("picking ended", () -> t.scene.getRoot().lookup(".selection-bar") == null);
+    }
+
+    /** As the system sends a letter: pressed with what it types, then typed, each to what has the focus then. */
+    private static void type(Scene scene, Node first, String letter) throws InterruptedException {
+        FxWait.onFx(() -> Event.fireEvent(first, new KeyEvent(KeyEvent.KEY_PRESSED, "", letter, KeyCode.getKeyCode(letter.toUpperCase(java.util.Locale.ROOT)),
+                false, false, false, false)));
+        FxWait.onFx(() -> Event.fireEvent(scene.getFocusOwner() == null ? first : scene.getFocusOwner(),
+                new KeyEvent(KeyEvent.KEY_TYPED, letter, "", KeyCode.UNDEFINED, false, false, false, false)));
+        FxWait.settled();
+    }
+
+    @Test
+    void aKeyAMessageDoesntTakeIsLeftForWhatsAfter() throws Exception {
+        app.unichat.model.RoomFeatures noReplies = app.unichat.model.RoomFeatures.parse(
+                new com.fasterxml.jackson.databind.ObjectMapper().readTree("{\"reply\":0}"));
+        TimelineWindow t = TimelineWindow.open(3, "mensaje %d", svc -> Present.of(svc.chat(TimelineWindow.CHAT)).setFeatures(noReplies));
+        w = t;
+        onMessage(t, t.newest());
+        java.util.concurrent.atomic.AtomicBoolean passed = new java.util.concurrent.atomic.AtomicBoolean();
+        FxWait.onFx(() -> t.list().addEventHandler(KeyEvent.KEY_PRESSED, e -> passed.set(true)));
+        press(t.list(), KeyCode.R);
+        assertEquals("", banner(t), "no replies in this network");
+        assertTrue(passed.get(), "a key the message doesn't take isn't taken from what's after (review)");
+    }
+
+    @Test
+    void aNewLineReplacesWhatsSelected() throws Exception {
+        TimelineWindow t = open();
+        app.unichat.api.Core.preferences().setSendOnEnter(false);
+        try {
+            FxWait.onFx(() -> {
+                t.input().requestFocus();
+                t.input().setText("hola mundo");
+                t.input().selectRange(5, 10);
+            });
+            press(t.input(), KeyCode.ENTER);
+            assertEquals("hola \n", FxWait.fx(() -> t.input().getText()), "Enter replaces what's selected, as in any box (review)");
+        } finally {
+            app.unichat.api.Core.preferences().setSendOnEnter(true);
+        }
+    }
+
+    @Test
+    void aSearchWithOnlySpacesHasText() throws Exception {
+        assertTrue(FxWait.fx(() -> SearchFields.state(new javafx.scene.control.TextField("  ")).has(app.unichat.api.KeyState.Flag.HAS_TEXT)),
+                "the same as the window says it: text is text (review)");
+        assertFalse(FxWait.fx(() -> SearchFields.state(new javafx.scene.control.TextField("")).has(app.unichat.api.KeyState.Flag.HAS_TEXT)));
     }
 
     @Test
@@ -149,20 +202,19 @@ class CoreKeysUiTest {
         MovedKeys.use(Map.of("PageUp", "X", "Home", "Shift+X", "Up", "Alt+X"));
         assertTrue(FxWait.fx(t::followingShown), "at the newest, it follows");
         FxWait.onFx(() -> t.list().requestFocus());
+        press(t.list(), KeyCode.PAGE_UP); // the first goes to the top of what shows, the second up a page
         press(t.list(), KeyCode.PAGE_UP);
         assertTrue(FxWait.fx(t::followingShown), "Page Up is no longer a key towards older ones: the list keeps to the newest");
-        FxWait.onFx(() -> { // the core's key, then the list moving (Page Up moves it by itself)
+        assertFalse(FxWait.fx(() -> { // seen before the next layout, which follows again a list that didn't move
             t.list().fireEvent(new KeyEvent(KeyEvent.KEY_PRESSED, "", "", KeyCode.X, false, false, false, false));
-            t.list().fireEvent(new KeyEvent(KeyEvent.KEY_PRESSED, "", "", KeyCode.PAGE_UP, false, false, false, false));
-        });
-        FxWait.settled();
-        assertFalse(FxWait.fx(t::followingShown), "the core's key towards older ones stops following");
+            return t.followingShown();
+        }), "the core's key towards older ones stops following");
     }
 
     @Test
     void theHintsWriteTheCoresKeys() throws Exception {
         TimelineWindow.toolkit();
-        MovedKeys.use(Map.of("Shortcut+E", "Shortcut+J", "Shortcut+C", "Shortcut+G", "R", "Y"));
+        MovedKeys.use(Map.of("Shortcut+E", "Shortcut+J", "Shortcut+C", "Shortcut+G", "R", "Y", "Space", "X"));
         MockChatService svc = new MockChatService();
         Stage[] stage = new Stage[1];
         Scene scene = FxWait.fx(() -> {
@@ -183,6 +235,7 @@ class CoreKeysUiTest {
                     .anyMatch(n -> n instanceof Button b && I18n.t("thread.archive", archive).equals(b.getAccessibleText()))), "the archive button");
             String help = FxWait.fx(() -> scene.getRoot().lookup(".timeline").getAccessibleHelp());
             assertTrue(help.contains(KeyNames.shown("Shortcut+G", Os.mac())) && help.contains("Y "), help);
+            assertTrue(help.contains("Enter / X"), "every key that opens the actions (review): " + help);
         } finally {
             svc.stop();
             FxWait.onFx(() -> {

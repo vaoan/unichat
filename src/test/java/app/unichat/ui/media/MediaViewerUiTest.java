@@ -35,6 +35,7 @@ import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.CountDownLatch;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertSame;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
@@ -267,6 +268,18 @@ class MediaViewerUiTest {
         assertTrue(fx(() -> viewer().isPresent()), "Esc no longer closes");
         key("q", KeyCode.Q);
         assertFalse(fx(() -> viewer().isPresent()));
+    }
+
+    @Test
+    void withOnePictureTheArrowsNeverMoveTheFocus() throws Exception {
+        waitFor(() -> fx(() -> viewer().isPresent() && photo().view().getImage() != null));
+        Button first = fx(() -> buttons(viewer().orElseThrow().getScene().getRoot()).stream().filter(Node::isVisible).findFirst().orElseThrow());
+        FxWait.onFx(first::requestFocus);
+        FxWait.until("the button has the focus", first::isFocused);
+        FxWait.onFx(() -> Event.fireEvent(first, new KeyEvent(KeyEvent.KEY_PRESSED, KeyEvent.CHAR_UNDEFINED, "", KeyCode.RIGHT, false, false,
+                false, false)));
+        FxWait.settled();
+        assertSame(first, fx(() -> viewer().orElseThrow().getScene().getFocusOwner()), "→ goes nowhere, taken (review)");
     }
 
     private void key(String text, KeyCode code) throws InterruptedException {

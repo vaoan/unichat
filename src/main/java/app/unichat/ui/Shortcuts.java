@@ -51,6 +51,11 @@ public final class Shortcuts {
         return Core.keys().keysOf(action);
     }
 
+    /** Every key of {@code action}'s binding ({@code "Enter / Space / Menu"}), as this computer writes them; "" for none. */
+    public static String allKeysOf(KeyAction action) {
+        return String.join(" / ", bindings().keysOf(action).stream().map(k -> KeyNames.shown(k, Os.mac())).toList());
+    }
+
     /** What {@code e} does where the keyboard is ({@code state}, and whether the key types a character), as the core says. */
     public static KeyAction action(KeyEvent e, KeyState state) {
         KeyState s = state;
@@ -59,7 +64,26 @@ public final class Shortcuts {
             flags.addAll(state.flags());
             s = new KeyState(state.zone(), flags);
         }
-        return bindings().action(name(e), s);
+        KeyBindings kept = bindings();
+        KeyAction a = kept.action(name(e), s);
+        if (a != KeyAction.NONE) return a;
+        String typed = typed(e.getCode(), e.getText(), e.isShortcutDown(), e.isControlDown(), e.isMetaDown(), e.isAltDown(), e.isShiftDown(), Os.mac());
+        return typed == null ? a : kept.action(typed, s);
+    }
+
+    /**
+     * A punctuation key a layout puts under Shift, named by the character it typed when its key's name means nothing
+     * ({@link #action} tries it second): "=" is Shift+0 on a Spanish keyboard, "." Shift+; on a French one, ">"
+     * Shift+. on a US one. The shortcut, Ctrl, the Windows key and Alt as {@link #name}; Shift left out, the character
+     * says it. Null for anything else: no Shift, a letter or a digit (⌘⇧E is never ⌘E), nothing typed.
+     */
+    static @org.jspecify.annotations.Nullable String typed(KeyCode code, String text, boolean shortcut, boolean ctrl, boolean meta,
+                                                           boolean alt, boolean shift, boolean mac) {
+        if (!shift || !types(text) || text.codePointCount(0, text.length()) != 1 || Character.isLetterOrDigit(text.codePointAt(0))) {
+            return null;
+        }
+        String typed = name(KeyCode.UNDEFINED, text, shortcut, ctrl, meta, alt, false, mac);
+        return typed.equals(name(code, text, shortcut, ctrl, meta, alt, shift, mac)) ? null : typed;
     }
 
     /** The core's keys ({@code Core.keys()}), asked once and again only after the core says they changed or another core is set. */
