@@ -17,7 +17,12 @@ public record KeyState(Zone zone, Set<Flag> flags) {
         /** The side panel. */ PANEL,
         /** A search box (it has a clear button). */ SEARCH,
         /** Any other box that takes text. */ TEXT,
-        /** Anything else: a button, a sheet, another window. */ OTHER
+        /** Anything else: a button, a sheet, another window. */ OTHER,
+        /** One of many to choose: a chat to forward to, a picture, an emoji. */ CHOICE,
+        /** A sheet that sends (forwarding), wherever in it. */ SHEET,
+        /** The voice note's bar while it records. */ VOICE,
+        /** A picture's viewer. */ VIEWER,
+        /** A video's player. */ VIDEO
     }
 
     /** What is true where the keyboard is. */
@@ -26,7 +31,11 @@ public record KeyState(Zone zone, Set<Flag> flags) {
         /** Something is drawn over the window (a sheet, the command bar). */ OVERLAY_OPEN,
         /** The focused box has text. */ HAS_TEXT,
         /** The message box replies to or edits a message. */ REPLYING,
-        /** The key types a character (a letter, a digit, a sign; not a space). */ TYPES
+        /** The key types a character (a letter, a digit, a sign; not a space). */ TYPES,
+        /** The timeline picks several messages (Space picks, Esc ends). */ PICKING,
+        /** The picture is bigger than its place: the arrows move it, not to the next. */ ZOOMED,
+        /** The focus is on a button: Space and Enter press it. */ ON_BUTTON,
+        /** The focus is on a slider: the arrows move it. */ ON_SLIDER
     }
 
     public KeyState {

@@ -12,7 +12,9 @@ import javafx.geometry.Pos;
 import javafx.scene.control.Button;
 import javafx.scene.control.Label;
 import javafx.scene.control.ProgressBar;
-import javafx.scene.input.KeyCode;
+import app.unichat.api.KeyAction;
+import app.unichat.api.KeyState;
+import app.unichat.ui.Shortcuts;
 import javafx.scene.input.KeyEvent;
 import javafx.scene.layout.HBox;
 import javafx.scene.layout.Priority;
@@ -52,7 +54,7 @@ final class VoiceBar extends HBox {
         send.getStyleClass().add("send-button");
         getChildren().addAll(discard, dot, time, level, send);
         addEventFilter(KeyEvent.KEY_PRESSED, e -> {
-            if (e.getCode() == KeyCode.ESCAPE) {
+            if (Shortcuts.action(e, KeyState.of(KeyState.Zone.VOICE)) == KeyAction.DISCARD) {
                 onDiscard.run();
                 e.consume();
             }

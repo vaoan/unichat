@@ -212,6 +212,23 @@ class VoiceUiTest {
         assertTrue(voiceNotes().isEmpty());
     }
 
+    @Test
+    void theBarsKeyIsTheCores() throws Exception {
+        startRecording();
+        speak(300);
+        app.unichat.ui.MovedKeys.use(java.util.Map.of("Esc", "Shortcut+G"));
+        Node bar = fx(() -> composer.lookup(".voice-bar"));
+        FxWait.onFx(() -> bar.fireEvent(new javafx.scene.input.KeyEvent(javafx.scene.input.KeyEvent.KEY_PRESSED, "", "",
+                javafx.scene.input.KeyCode.ESCAPE, false, false, false, false)));
+        FxWait.settled();
+        assertTrue(fx(() -> composer.lookup(".voice-bar") != null), "Esc no longer discards");
+        boolean mac = app.unichat.support.Os.mac();
+        FxWait.onFx(() -> bar.fireEvent(new javafx.scene.input.KeyEvent(javafx.scene.input.KeyEvent.KEY_PRESSED, "", "",
+                javafx.scene.input.KeyCode.G, false, !mac, false, mac)));
+        await(() -> fx(() -> composer.lookup(".voice-bar") == null), "the key the core names discards it");
+        assertTrue(voiceNotes().isEmpty());
+    }
+
     /** The recordings' files there are now. */
     private static java.util.Set<Path> recordings() throws IOException {
         Path media = app.unichat.settings.Settings.get().cacheDir().resolve("media");

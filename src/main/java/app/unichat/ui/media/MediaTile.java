@@ -1,9 +1,11 @@
 package app.unichat.ui.media;
 
+import app.unichat.api.KeyAction;
+import app.unichat.api.KeyState;
+import app.unichat.ui.Shortcuts;
 import javafx.scene.AccessibleRole;
 import javafx.scene.Cursor;
 import javafx.scene.image.ImageView;
-import javafx.scene.input.KeyCode;
 import javafx.scene.input.MouseButton;
 import javafx.scene.layout.StackPane;
 
@@ -29,7 +31,7 @@ public final class MediaTile {
             if (e.getButton() == MouseButton.PRIMARY) act.run();
         });
         tile.setOnKeyPressed(e -> {
-            if (e.getCode() == KeyCode.ENTER || e.getCode() == KeyCode.SPACE) {
+            if (Shortcuts.action(e, KeyState.of(KeyState.Zone.CHOICE)) == KeyAction.CHOOSE) {
                 e.consume();
                 act.run();
             }

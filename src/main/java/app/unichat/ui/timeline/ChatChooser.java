@@ -14,7 +14,9 @@ import javafx.scene.control.Label;
 import javafx.scene.control.ListCell;
 import javafx.scene.control.ListView;
 import javafx.scene.control.TextField;
-import javafx.scene.input.KeyCode;
+import app.unichat.api.KeyAction;
+import app.unichat.api.KeyState;
+import app.unichat.ui.Shortcuts;
 import javafx.scene.input.KeyEvent;
 import javafx.scene.layout.HBox;
 import javafx.scene.layout.Priority;
@@ -59,7 +61,7 @@ final class ChatChooser {
         };
         list.setCellFactory(v -> new ChatCell(toggle));
         list.addEventFilter(KeyEvent.KEY_PRESSED, e -> {
-            if (e.getCode() == KeyCode.SPACE || e.getCode() == KeyCode.ENTER) {
+            if (Shortcuts.action(e, KeyState.of(KeyState.Zone.CHOICE)) == KeyAction.CHOOSE) {
                 toggle.accept(list.getSelectionModel().getSelectedItem());
                 e.consume();
             }
@@ -69,11 +71,12 @@ final class ChatChooser {
             if (!shown.isEmpty()) list.getSelectionModel().select(0);
         });
         search.addEventFilter(KeyEvent.KEY_PRESSED, e -> {
-            if (e.getCode() == KeyCode.DOWN) {
+            KeyAction a = Shortcuts.action(e, SearchFields.state(search));
+            if (a == KeyAction.TO_LIST) {
                 list.requestFocus();
                 if (list.getSelectionModel().isEmpty()) list.getSelectionModel().select(0);
                 e.consume();
-            } else if (e.getCode() == KeyCode.ENTER && !search.getText().isBlank()) {
+            } else if (a == KeyAction.CHOOSE) {
                 toggle.accept(list.getSelectionModel().getSelectedItem());
                 e.consume();
             }

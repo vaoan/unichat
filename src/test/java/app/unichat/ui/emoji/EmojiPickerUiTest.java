@@ -125,6 +125,56 @@ class EmojiPickerUiTest {
         FxWait.onFx(() -> grid.getScene().getWindow().hide());
     }
 
+    /** The search's and the grid's keys are the core's: with them moved, the moved ones work and the old ones don't. */
+    @Test
+    void theGridsKeysAreTheCores() throws Exception {
+        try {
+            CountDownLatch started = new CountDownLatch(1);
+            Platform.startup(started::countDown);
+            started.await();
+        } catch (IllegalStateException alreadyRunning) {
+            // another UI test started the toolkit
+        }
+        Platform.setImplicitExit(false);
+        app.unichat.ui.MovedKeys.use(java.util.Map.of("Enter", "Shortcut+G", "Down", "Alt+J"));
+        java.util.concurrent.CompletableFuture<String> picked = new java.util.concurrent.CompletableFuture<>();
+        EmojiGrid grid = FxWait.fx(() -> {
+            EmojiGrid g = new EmojiGrid(TestPicks.fresh(), EmojiGrid.Mode.PLAIN, picked::complete, t -> { });
+            Stage stage = new Stage();
+            stage.setScene(new Scene(g, 340, 500));
+            stage.show();
+            return g;
+        });
+        javafx.scene.control.ListView<?> list = FxWait.fx(() -> grid.lookupAll(".emoji-list").stream()
+                .filter(n -> n instanceof javafx.scene.control.ListView).map(n -> (javafx.scene.control.ListView<?>) n)
+                .findFirst().orElseThrow());
+        FxWait.until("laid out", () -> !list.getItems().isEmpty());
+        FxWait.onFx(() -> grid.searchField().requestFocus());
+        press(grid.searchField(), javafx.scene.input.KeyCode.DOWN, false, false);
+        assertFalse(FxWait.fx(() -> grid.getScene().getFocusOwner() instanceof Button), "↓ no longer goes to the emoji");
+        press(grid.searchField(), javafx.scene.input.KeyCode.J, true, false);
+        FxWait.until("the core's key goes to the first emoji", () -> grid.getScene().getFocusOwner() instanceof Button);
+        Node first = FxWait.fx(() -> grid.getScene().getFocusOwner());
+        press(first, javafx.scene.input.KeyCode.J, true, false);
+        FxWait.until("the core's key goes a row down", () -> grid.getScene().getFocusOwner() instanceof Button b && b != first);
+
+        FxWait.onFx(() -> grid.searchField().setText("cara derrit"));
+        press(grid.searchField(), javafx.scene.input.KeyCode.ENTER, false, false);
+        assertFalse(picked.isDone(), "Enter no longer takes the first");
+        press(grid.searchField(), javafx.scene.input.KeyCode.G, false, true);
+        assertTrue(picked.isDone(), "the key the core names does");
+        assertEquals("🫠", picked.get());
+        FxWait.onFx(() -> grid.getScene().getWindow().hide());
+    }
+
+    /** {@code code} pressed on {@code target}, with Alt or the shortcut when asked. */
+    private static void press(Node target, javafx.scene.input.KeyCode code, boolean alt, boolean shortcut) throws InterruptedException {
+        boolean mac = app.unichat.support.Os.mac();
+        FxWait.onFx(() -> javafx.event.Event.fireEvent(target, new javafx.scene.input.KeyEvent(javafx.scene.input.KeyEvent.KEY_PRESSED,
+                "", "", code, false, shortcut && !mac, alt, shortcut && mac)));
+        FxWait.settled();
+    }
+
     /** Typing in the search keeps what's called that, in the language in use; Enter takes the first. */
     @Test
     void searchingFindsByNameAndEnterPicksTheFirst() throws Exception {

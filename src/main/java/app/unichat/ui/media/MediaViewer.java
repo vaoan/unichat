@@ -1,11 +1,13 @@
 package app.unichat.ui.media;
 
+import app.unichat.api.KeyAction;
+import app.unichat.api.KeyState;
 import app.unichat.ui.Icons;
 import app.unichat.ui.Nodes;
+import app.unichat.ui.Shortcuts;
 import app.unichat.ui.Theme;
 import app.unichat.support.I18n;
 
-import edu.umd.cs.findbugs.annotations.SuppressFBWarnings;
 import javafx.application.Platform;
 import javafx.beans.binding.Bindings;
 import javafx.geometry.Pos;
@@ -15,7 +17,6 @@ import javafx.scene.control.Label;
 import javafx.scene.control.ProgressIndicator;
 import javafx.scene.control.Tooltip;
 import javafx.scene.image.Image;
-import javafx.scene.input.KeyCode;
 import javafx.scene.input.KeyEvent;
 import javafx.scene.layout.BorderPane;
 import javafx.scene.layout.FlowPane;
@@ -26,7 +27,6 @@ import org.jspecify.annotations.Nullable;
 
 import java.io.IOException;
 import java.nio.file.Path;
-import java.util.Locale;
 import java.util.concurrent.CompletableFuture;
 
 /**
@@ -93,13 +93,14 @@ public final class MediaViewer {
         });
         // A filter: the arrows would otherwise move the focus between the buttons.
         scene.addEventFilter(KeyEvent.KEY_PRESSED, e -> {
-            if (e.getCode() == KeyCode.ESCAPE) {
+            KeyAction a = Shortcuts.action(e, state(photo));
+            if (a == KeyAction.CLOSE) {
                 if (stage.isFullScreen()) stage.setFullScreen(false);
                 else stage.close();
-            } else if (e.getCode() == KeyCode.F && !e.isShortcutDown()) {
+            } else if (a == KeyAction.FULL_SCREEN) {
                 stage.setFullScreen(!stage.isFullScreen());
                 e.consume();
-            } else if (navigation(e, photo, items, at, go[0]) || (area.getChildren().contains(photo) && key(photo, e))) {
+            } else if (navigation(a, items, at, go[0]) || (area.getChildren().contains(photo) && key(photo, a))) {
                 e.consume();
             }
         });
@@ -150,23 +151,20 @@ public final class MediaViewer {
         show.run();
     }
 
-    /** ← and → step through the pictures unless the picture is zoomed in (then they pan); Page Up/Down, Home and End always. */
-    private static boolean navigation(KeyEvent e, PhotoPane photo, java.util.List<Item> items, int[] at, Runnable show) {
-        if (items.size() < 2 || e.isShortcutDown()) return false;
-        boolean panning = !photo.zoom().isFitted() && photo.zoom().canPan();
-        switch (e.getCode()) {
-            case LEFT -> {
-                if (panning) return false;
-                go(items, at, -1, show);
-            }
-            case RIGHT -> {
-                if (panning) return false;
-                go(items, at, 1, show);
-            }
-            case PAGE_UP -> go(items, at, -1, show);
-            case PAGE_DOWN -> go(items, at, 1, show);
-            case HOME -> go(items, at, -at[0], show);
-            case END -> go(items, at, items.size() - 1 - at[0], show);
+    /** Where the keyboard is: the viewer, its picture zoomed in so the arrows move it or not. */
+    static KeyState state(PhotoPane photo) {
+        return !photo.zoom().isFitted() && photo.zoom().canPan() ? KeyState.of(KeyState.Zone.VIEWER, KeyState.Flag.ZOOMED)
+                : KeyState.of(KeyState.Zone.VIEWER);
+    }
+
+    /** The core's keys that step through the pictures (← and → only while the picture isn't zoomed in). */
+    private static boolean navigation(KeyAction a, java.util.List<Item> items, int[] at, Runnable show) {
+        if (items.size() < 2) return false;
+        switch (a) {
+            case PREVIOUS -> go(items, at, -1, show);
+            case NEXT -> go(items, at, 1, show);
+            case FIRST -> go(items, at, -at[0], show);
+            case LAST -> go(items, at, items.size() - 1 - at[0], show);
             default -> { return false; }
         }
         return true;
@@ -219,26 +217,19 @@ public final class MediaViewer {
         return b;
     }
 
-    /** True if the key was one of the viewer's. By character for + and -, which move around between keyboards. */
-    @SuppressFBWarnings(value = "IMPROPER_UNICODE", justification = "a key the person typed, matched to a shortcut")
-    private static boolean key(PhotoPane photo, KeyEvent e) {
-        switch (e.getCode()) {
-            case LEFT -> photo.change(z -> z.pan(ARROW_STEP, 0));
-            case RIGHT -> photo.change(z -> z.pan(-ARROW_STEP, 0));
-            case UP -> photo.change(z -> z.pan(0, ARROW_STEP));
-            case DOWN -> photo.change(z -> z.pan(0, -ARROW_STEP));
-            case ADD -> photo.change(z -> z.zoomBy(PhotoPane.STEP));
-            case SUBTRACT -> photo.change(z -> z.zoomBy(1 / PhotoPane.STEP));
-            default -> {
-                switch (e.getText().toLowerCase(Locale.ROOT)) {
-                    case "+", "=" -> photo.change(z -> z.zoomBy(PhotoPane.STEP));
-                    case "-" -> photo.change(z -> z.zoomBy(1 / PhotoPane.STEP));
-                    case "0" -> photo.change(PhotoZoom::fit);
-                    case "1" -> photo.change(PhotoZoom::actualSize);
-                    case "r" -> photo.change(PhotoZoom::rotate);
-                    default -> { return false; }
-                }
-            }
+    /** True if {@code a} was one of the picture's: moving it, its size, turning it. */
+    private static boolean key(PhotoPane photo, KeyAction a) {
+        switch (a) {
+            case PAN_LEFT -> photo.change(z -> z.pan(ARROW_STEP, 0));
+            case PAN_RIGHT -> photo.change(z -> z.pan(-ARROW_STEP, 0));
+            case PAN_UP -> photo.change(z -> z.pan(0, ARROW_STEP));
+            case PAN_DOWN -> photo.change(z -> z.pan(0, -ARROW_STEP));
+            case PICTURE_BIGGER -> photo.change(z -> z.zoomBy(PhotoPane.STEP));
+            case PICTURE_SMALLER -> photo.change(z -> z.zoomBy(1 / PhotoPane.STEP));
+            case FIT -> photo.change(PhotoZoom::fit);
+            case ACTUAL_SIZE -> photo.change(PhotoZoom::actualSize);
+            case ROTATE -> photo.change(PhotoZoom::rotate);
+            default -> { return false; }
         }
         return true;
     }

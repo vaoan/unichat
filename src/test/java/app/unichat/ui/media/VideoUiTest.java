@@ -184,7 +184,8 @@ class VideoUiTest {
         double rate = fx(player::getRate);
         key(viewer, javafx.scene.input.KeyCode.PERIOD, ">");
         assertEquals(VideoControls.nextRate(rate, 1), fx(player::getRate), 0.001, "> speeds up");
-        key(viewer, javafx.scene.input.KeyCode.COMMA, "<");
+        key(viewer, javafx.scene.input.KeyCode.COMMA, "<", true); // < is Shift+, on a US keyboard
+        assertEquals(rate, fx(player::getRate), 0.001, "< slows down");
         key(viewer, javafx.scene.input.KeyCode.END, "");
         await(() -> viewer.getScene().getRoot().lookup(".video-replay") != null, "watch again shows at the end");
         key(viewer, javafx.scene.input.KeyCode.K, "k");
@@ -288,11 +289,37 @@ class VideoUiTest {
     }
 
     private static void key(Stage stage,javafx.scene.input.KeyCode code, String text) throws InterruptedException {
+        key(stage, code, text, false);
+    }
+
+    private static void key(Stage stage, javafx.scene.input.KeyCode code, String text, boolean shift) throws InterruptedException {
         FxWait.onFx(() -> {
             Node target = stage.getScene().getFocusOwner() != null ? stage.getScene().getFocusOwner() : stage.getScene().getRoot();
             javafx.event.Event.fireEvent(target, new javafx.scene.input.KeyEvent(javafx.scene.input.KeyEvent.KEY_PRESSED,
-                    "", text, code, false, false, false, false));
+                    "", text, code, shift, false, false, false));
         });
+    }
+
+    @Test
+    void thePlayersKeysAreTheCores() throws Exception {
+        Path clip = mp4();
+        StackPane root = fx(StackPane::new);
+        Stage owner = window(root);
+        Stage viewer = fx(() -> VideoViewer.show(owner, CompletableFuture.completedFuture(clip), "clip", () -> { }, p -> { }));
+        await(() -> viewer.getProperties().get(VideoViewer.PLAYER) instanceof MediaPlayer p && p.getStatus() == MediaPlayer.Status.PLAYING, "viewer plays");
+        MediaPlayer player = Present.of((MediaPlayer) viewer.getProperties().get(VideoViewer.PLAYER));
+        app.unichat.ui.MovedKeys.use(java.util.Map.of("M", "X", "Esc", "Q"));
+        key(viewer, javafx.scene.input.KeyCode.M, "m");
+        FxWait.settled();
+        assertFalse(fx(player::isMute), "M no longer mutes");
+        key(viewer, javafx.scene.input.KeyCode.X, "x");
+        await(() -> fx(player::isMute), "the key the core names mutes");
+        key(viewer, javafx.scene.input.KeyCode.ESCAPE, "");
+        FxWait.settled();
+        assertTrue(fx(viewer::isShowing), "Esc no longer closes");
+        key(viewer, javafx.scene.input.KeyCode.Q, "q");
+        await(() -> fx(() -> !viewer.isShowing()), "the core's key closes it");
+        FxWait.onFx(owner::close);
     }
 
     @Test

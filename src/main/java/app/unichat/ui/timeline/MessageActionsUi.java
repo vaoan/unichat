@@ -293,6 +293,7 @@ final class MessageActionsUi {
             case REPLY -> composer.reply(m);
             case TRANSCRIBE -> media.transcribe(m);
             case EDIT -> composer.edit(m);
+            case COPY -> Clipboards.copy(m.body()); // what the menu's Copy copies
             default -> throw new IllegalArgumentException("no key does " + act);
         }
     }

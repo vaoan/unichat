@@ -284,15 +284,15 @@ class AiReplyUiTest {
                     release.countDown();
                 }
             });
-            composer.aiKeyPressed(javafx.scene.input.KeyCode.O);
-            composer.aiKeyPressed(javafx.scene.input.KeyCode.O);
+            composer.aiKeyPressed(app.unichat.api.KeyAction.AI_FIX);
+            composer.aiKeyPressed(app.unichat.api.KeyAction.AI_FIX);
         });
         FxWait.settled(); // what the window told has reached the core
         FxWait.until("working", () -> composer.lookupAll(".ai-status").stream().anyMatch(javafx.scene.Node::isVisible));
         assertTrue(cancelled.isEmpty(), "a repeat of the same press");
         FxWait.onFx(() -> {
-            composer.aiKeyReleased(javafx.scene.input.KeyCode.O);
-            composer.aiKeyPressed(javafx.scene.input.KeyCode.O);
+            composer.aiKeyReleased();
+            composer.aiKeyPressed(app.unichat.api.KeyAction.AI_FIX);
         });
         FxWait.until("a new press cancels, as the button does", () -> cancelled.size() == 1);
     }
@@ -449,7 +449,7 @@ class AiReplyUiTest {
             return f;
         });
         FxWait.onFx(row::requestFocus);
-        FxWait.onFx(() -> composer.aiKeyPressed(javafx.scene.input.KeyCode.I));
+        FxWait.onFx(() -> composer.aiKeyPressed(app.unichat.api.KeyAction.AI_DRAFT));
         FxWait.until("writing", () -> !button().getAccessibleText().equals(app.unichat.service.compose.AiLooks.REPLY.idle()));
         done.countDown();
         FxWait.until("the box has the focus", () -> stage.getScene().getFocusOwner() == composer.lookup(".composer-input"));

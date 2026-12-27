@@ -8,7 +8,6 @@ import app.unichat.ui.KeptPlace;
 import javafx.application.Platform;
 import javafx.scene.Node;
 import javafx.scene.control.TextArea;
-import javafx.scene.input.KeyCode;
 import org.jspecify.annotations.Nullable;
 
 import java.util.List;
@@ -34,7 +33,7 @@ final class ComposerAi {
     private final AiReplyButton ai;
     private final AiReplyButton fix;
     /** Holding a key repeats it, and each press after the first would cancel. */
-    private @Nullable KeyCode aiKeyHeld;
+    private app.unichat.api.@Nullable KeyAction aiKeyHeld;
 
     ComposerAi(Writing writing, TextArea input, KeptPlace place, Box box) {
         this.writing = writing;
@@ -116,15 +115,16 @@ final class ComposerAi {
     }
 
     /** ⌘I writes and ⌘O corrects, from anywhere in the window. True if it's one of them, with the AI buttons on. */
-    boolean keyPressed(KeyCode key) {
-        if ((key != KeyCode.O && key != KeyCode.I) || !AiReplyButton.SHOWN.get()) return false;
-        if (aiKeyHeld != key) (key == KeyCode.O ? fix : ai).node().fire();
-        aiKeyHeld = key;
+    boolean keyPressed(app.unichat.api.KeyAction a) {
+        if ((a != app.unichat.api.KeyAction.AI_FIX && a != app.unichat.api.KeyAction.AI_DRAFT) || !AiReplyButton.SHOWN.get()) return false;
+        if (aiKeyHeld != a) (a == app.unichat.api.KeyAction.AI_FIX ? fix : ai).node().fire();
+        aiKeyHeld = a;
         return true;
     }
 
-    void keyReleased(KeyCode key) {
-        if (key == aiKeyHeld) aiKeyHeld = null;
+    /** Any key let go ends a hold: held, the key repeats only presses. */
+    void keyReleased() {
+        aiKeyHeld = null;
     }
 
     /** The window goes: it hears nothing more. */

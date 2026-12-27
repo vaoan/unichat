@@ -1,7 +1,10 @@
 package app.unichat.ui.emoji;
 
+import app.unichat.api.KeyAction;
+import app.unichat.api.KeyState;
 import app.unichat.ui.ListRows;
 import app.unichat.ui.SearchFields;
+import app.unichat.ui.Shortcuts;
 import app.unichat.api.Picks;
 import app.unichat.model.MediaLibrary;
 import app.unichat.support.I18n;
@@ -13,7 +16,6 @@ import javafx.scene.control.ListCell;
 import javafx.scene.control.ListView;
 import javafx.scene.image.Image;
 import javafx.scene.image.ImageView;
-import javafx.scene.input.KeyCode;
 import javafx.scene.layout.HBox;
 import javafx.scene.layout.StackPane;
 import org.jspecify.annotations.Nullable;
@@ -69,10 +71,11 @@ public final class EmojiGrid extends javafx.scene.layout.VBox {
         search.getStyleClass().add("emoji-search");
         search.textProperty().addListener(o -> show());
         search.setOnKeyPressed(e -> {
-            if (e.getCode() == KeyCode.DOWN || e.getCode() == KeyCode.ENTER) {
+            KeyAction a = Shortcuts.action(e, SearchFields.state(search));
+            if (a == KeyAction.TO_LIST || a == KeyAction.CHOOSE) {
                 int first = EmojiRows.nextEmojiRow(list.getItems(), -1, 1);
                 if (first < 0) return;
-                if (e.getCode() == KeyCode.ENTER) use(((EmojiRows.Emojis) list.getItems().get(first)).emoji().get(0));
+                if (a == KeyAction.CHOOSE) use(((EmojiRows.Emojis) list.getItems().get(first)).emoji().get(0)); // the first found
                 else focusFirst(first);
                 e.consume();
             }
@@ -193,37 +196,41 @@ public final class EmojiGrid extends javafx.scene.layout.VBox {
         return g;
     }
 
-    /** ← → along the emoji, ↑ ↓ between rows: to the emoji there, scrolling it into view first if needed. */
-    private void move(int row, int col, KeyCode key) {
+    /**
+     * ← → along the emoji, ↑ ↓ between rows ({@code a}, from the emoji at {@code row}, {@code col}): to the emoji there,
+     * scrolling it into view first if needed. False when {@code a} isn't a move; at an edge it moves nowhere, taken.
+     */
+    private boolean move(int row, int col, KeyAction a) {
         List<EmojiRows.Row> rows = list.getItems();
         int r = row;
         int c = col;
-        switch (key) {
-            case LEFT -> {
+        switch (a) {
+            case MOVE_LEFT -> {
                 if (--c < 0) {
                     r = EmojiRows.nextEmojiRow(rows, row, -1);
                     c = Integer.MAX_VALUE;
                 }
             }
-            case RIGHT -> {
+            case MOVE_RIGHT -> {
                 if (++c >= ((EmojiRows.Emojis) rows.get(row)).emoji().size()) {
                     r = EmojiRows.nextEmojiRow(rows, row, 1);
                     c = 0;
                 }
             }
-            case UP -> r = EmojiRows.nextEmojiRow(rows, row, -1);
-            case DOWN -> r = EmojiRows.nextEmojiRow(rows, row, 1);
+            case MOVE_UP -> r = EmojiRows.nextEmojiRow(rows, row, -1);
+            case MOVE_DOWN -> r = EmojiRows.nextEmojiRow(rows, row, 1);
             default -> {
-                return;
+                return false;
             }
         }
-        if (r < 0) return;
+        if (r < 0) return true;
         int target = r;
         int at = Math.min(c, ((EmojiRows.Emojis) rows.get(r)).emoji().size() - 1);
         if (!focus(target, at)) {
             list.scrollTo(target);
             Platform.runLater(() -> focus(target, at));
         }
+        return true;
     }
 
     private void focusFirst(int row) {
@@ -296,8 +303,8 @@ public final class EmojiGrid extends javafx.scene.layout.VBox {
                 if (b.getProperties().get("emoji") instanceof String e) use(e); // put there when drawn
             });
             b.setOnKeyPressed(ev -> {
-                move(getIndex(), col, ev.getCode());
-                if (ev.getCode().isArrowKey()) ev.consume();
+                KeyAction a = Shortcuts.action(ev, KeyState.of(KeyState.Zone.CHOICE));
+                if (move(getIndex(), col, a)) ev.consume();
             });
             return b;
         }

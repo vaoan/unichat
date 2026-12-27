@@ -29,18 +29,18 @@ class AiShortcutUiTest {
     }
 
     private static void press(Node target, boolean shift) throws InterruptedException {
+        press(target, KeyCode.I, shift);
+    }
+
+    private static void press(Node target, KeyCode code, boolean shift) throws InterruptedException {
         FxWait.onFx(() -> {
-            Event.fireEvent(target, new KeyEvent(KeyEvent.KEY_PRESSED, "", "", KeyCode.I, shift, true, false, true));
-            Event.fireEvent(target, new KeyEvent(KeyEvent.KEY_RELEASED, "", "", KeyCode.I, shift, true, false, true));
+            Event.fireEvent(target, new KeyEvent(KeyEvent.KEY_PRESSED, "", "", code, shift, true, false, true));
+            Event.fireEvent(target, new KeyEvent(KeyEvent.KEY_RELEASED, "", "", code, shift, true, false, true));
         });
     }
 
-    private static boolean infoOpen(Scene scene) throws InterruptedException {
-        return fx(() -> scene.getRoot().lookupAll(".info-pane").stream().anyMatch(n -> n.isVisible() && n.getScene() != null));
-    }
-
-    @Test
-    void inTheTextBoxItWritesAndElsewhereItShowsTheInfo() throws Exception {
+    /** The window with a chat open and the AI's buttons shown, the core writing drafts with {@code writer}. */
+    private static Scene open(MockChatService svc, app.unichat.service.compose.AiWriter writer) throws InterruptedException {
         try {
             CountDownLatch started = new CountDownLatch(1);
             Platform.startup(started::countDown);
@@ -49,6 +49,53 @@ class AiShortcutUiTest {
             // another UI test started the toolkit
         }
         Platform.setImplicitExit(false);
+        Scene scene = fx(() -> {
+            AiButtons.show(true);
+            Stage stage = new Stage();
+            MainView view = new MainView(svc, stage, () -> { }, url -> { });
+            Scene sc = new Scene(view, 1100, 700);
+            Theme.register(sc);
+            stage.setScene(sc);
+            stage.show();
+            view.openChatId("!family:demo");
+            return sc;
+        });
+        FxWait.settled(); // the core opens the chat, then the window draws it with its message box
+        app.unichat.service.WindowViews.of(svc).composing().useReplyWriter(() -> writer); // the core writes the draft
+        FxWait.until("the chat list and the text box show",
+                () -> scene.getRoot().lookup(".chat-cell") != null && scene.getRoot().lookup(".composer-row .text-area") != null);
+        FxWait.settled();
+        return scene;
+    }
+
+    @Test
+    void theKeyTheCoreNamesWrites() throws Exception {
+        CountDownLatch wrote = new CountDownLatch(1);
+        app.unichat.service.compose.AiWriter writer = p -> {
+            wrote.countDown();
+            return "Borrador";
+        };
+        app.unichat.api.Assistant was = AiStandIn.learningWith(writer);
+        MockChatService svc = new MockChatService();
+        try {
+            app.unichat.ui.MovedKeys.use(java.util.Map.of("Shortcut+I", "Shortcut+J"));
+            Scene scene = open(svc, writer);
+            TextArea box = fx(() -> (TextArea) scene.getRoot().lookup(".composer-row .text-area"));
+            press(box, KeyCode.J, false);
+            wrote.await(); // ⌘J, the key the core says writes, did; the window never read which key it was
+            FxWait.until("the draft in the box", () -> "Borrador".equals(box.getText()));
+        } finally {
+            app.unichat.api.Core.use(was);
+            FxWait.onFx(() -> AiButtons.show(false));
+        }
+    }
+
+    private static boolean infoOpen(Scene scene) throws InterruptedException {
+        return fx(() -> scene.getRoot().lookupAll(".info-pane").stream().anyMatch(n -> n.isVisible() && n.getScene() != null));
+    }
+
+    @Test
+    void inTheTextBoxItWritesAndElsewhereItShowsTheInfo() throws Exception {
         CountDownLatch wrote = new CountDownLatch(1);
         app.unichat.service.compose.AiWriter writer = p -> {
             wrote.countDown();
@@ -57,22 +104,7 @@ class AiShortcutUiTest {
         app.unichat.api.Assistant was = AiStandIn.learningWith(writer); // learning runs in the core, with its own program
         MockChatService svc = new MockChatService();
         try {
-            Scene scene = fx(() -> {
-                AiButtons.show(true);
-                Stage stage = new Stage();
-                MainView view = new MainView(svc, stage, () -> { }, url -> { });
-                Scene sc = new Scene(view, 1100, 700);
-                Theme.register(sc);
-                stage.setScene(sc);
-                stage.show();
-                view.openChatId("!family:demo");
-                return sc;
-            });
-            FxWait.settled(); // the core opens the chat, then the window draws it with its message box
-            app.unichat.service.WindowViews.of(svc).composing().useReplyWriter(() -> writer); // the core writes the draft
-            FxWait.until("the chat list and the text box show",
-                    () -> scene.getRoot().lookup(".chat-cell") != null && scene.getRoot().lookup(".composer-row .text-area") != null);
-            FxWait.settled();
+            Scene scene = open(svc, writer);
             TextArea box = fx(() -> (TextArea) scene.getRoot().lookup(".composer-row .text-area"));
             assertFalse(infoOpen(scene));
 

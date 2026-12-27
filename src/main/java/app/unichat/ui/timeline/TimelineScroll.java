@@ -10,6 +10,9 @@ import javafx.scene.control.ListView;
 import javafx.scene.control.ScrollBar;
 import javafx.scene.control.skin.VirtualFlow;
 import javafx.scene.input.KeyEvent;
+import app.unichat.api.KeyAction;
+import app.unichat.api.KeyState;
+import app.unichat.ui.Shortcuts;
 import javafx.scene.input.MouseEvent;
 import javafx.scene.input.ScrollEvent;
 import org.jspecify.annotations.Nullable;
@@ -71,10 +74,7 @@ final class TimelineScroll {
         });
         list.addEventFilter(KeyEvent.KEY_PRESSED, e -> {
             moved = true;
-            switch (e.getCode()) {
-                case PAGE_UP, HOME, UP -> unpin();
-                default -> { }
-            }
+            if (Shortcuts.action(e, KeyState.of(KeyState.Zone.TIMELINE)) == KeyAction.TOWARDS_OLDER) unpin();
         });
         list.skinProperty().addListener((o, a, s) -> Platform.runLater(this::hookScrollBar));
         Runnable afterLayout = this::afterLayout;

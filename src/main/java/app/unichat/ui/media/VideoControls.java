@@ -1,8 +1,11 @@
 package app.unichat.ui.media;
 
 import app.unichat.support.Formats;
+import app.unichat.api.KeyAction;
+import app.unichat.api.KeyState;
 import app.unichat.ui.Icons;
 import app.unichat.ui.Nodes;
+import app.unichat.ui.Shortcuts;
 import app.unichat.model.FileNames;
 import app.unichat.support.I18n;
 import edu.umd.cs.findbugs.annotations.SuppressFBWarnings;
@@ -17,7 +20,6 @@ import javafx.scene.control.MenuButton;
 import javafx.scene.control.RadioMenuItem;
 import javafx.scene.control.Slider;
 import javafx.scene.control.ToggleGroup;
-import javafx.scene.input.KeyCode;
 import javafx.scene.input.KeyEvent;
 import javafx.scene.layout.HBox;
 import javafx.scene.layout.Priority;
@@ -334,31 +336,41 @@ final class VideoControls extends VBox {
         screen.setCursor(on ? Cursor.DEFAULT : Cursor.NONE);
     }
 
-    /** The player's keys; true when it was one. Esc (full screen, then close) is the window's. */
-    boolean key(KeyEvent e) {
-        if (e.isShortcutDown()) return false;
-        wake();
-        KeyCode c = e.getCode();
-        // A focused control keeps its own keys: Space and Enter press a button, the arrows move a slider.
-        if ((c == KeyCode.SPACE || c == KeyCode.ENTER) && e.getTarget() instanceof javafx.scene.control.ButtonBase) return false;
-        if (c.isArrowKey() && e.getTarget() == volume) return false;
-        return act(c, e.getText() == null ? "" : e.getText());
+    /** Where the keyboard is in the player: on a button (Space presses it) or the volume (the arrows move it). */
+    KeyState state(KeyEvent e) {
+        if (e.getTarget() instanceof javafx.scene.control.ButtonBase) return KeyState.of(KeyState.Zone.VIDEO, KeyState.Flag.ON_BUTTON);
+        if (e.getTarget() == volume) return KeyState.of(KeyState.Zone.VIDEO, KeyState.Flag.ON_SLIDER);
+        return KeyState.of(KeyState.Zone.VIDEO);
     }
 
-    /** What key {@code c} (typing {@code text}) does to the video; false when it does nothing. */
-    private boolean act(KeyCode c, String text) {
-        if (c == KeyCode.SPACE || c == KeyCode.K) togglePlay();
-        else if (c == KeyCode.LEFT || c == KeyCode.RIGHT) seekBy(c == KeyCode.LEFT ? -ARROW_SKIP : ARROW_SKIP);
-        else if (c == KeyCode.J || c == KeyCode.L) seekBy(c == KeyCode.J ? -SKIP : SKIP);
-        else if (c == KeyCode.UP || c == KeyCode.DOWN) volumeBy(c == KeyCode.UP ? 0.1 : -0.1);
-        else if (c == KeyCode.M) toggleMute();
-        else if (c == KeyCode.F) toggleFullScreen();
-        else if (text.equals(">") || text.equals("<")) rateStep(text.equals(">") ? 1 : -1);
-        else if (text.equals(".") || text.equals(",")) frameStep(text.equals(".") ? 1 : -1);
-        else if (c == KeyCode.HOME) seekTo(0);
-        else if (c == KeyCode.END) seekTo(1);
-        else if (c.isDigitKey()) seekTo((c.getCode() - KeyCode.DIGIT0.getCode()) / 10.0);
-        else return false;
+    /** The player's keys, as the core names them; true when it was one. Esc (full screen, then close) is the window's. */
+    boolean key(KeyEvent e) {
+        wake();
+        KeyAction a = Shortcuts.action(e, state(e));
+        if (a == KeyAction.SEEK_PART) {
+            String key = Shortcuts.name(e); // a digit: that many tenths in
+            seekTo(Character.digit(key.charAt(key.length() - 1), 10) / 10.0);
+            return true;
+        }
+        return act(a);
+    }
+
+    /** What {@code a} does to the video; false when it does nothing. */
+    private boolean act(KeyAction a) {
+        switch (a) {
+            case PLAY_PAUSE -> togglePlay();
+            case SEEK_BACK, SEEK_FORWARD -> seekBy(a == KeyAction.SEEK_BACK ? -ARROW_SKIP : ARROW_SKIP);
+            case SKIP_BACK, SKIP_FORWARD -> seekBy(a == KeyAction.SKIP_BACK ? -SKIP : SKIP);
+            case LOUDER, QUIETER -> volumeBy(a == KeyAction.LOUDER ? 0.1 : -0.1);
+            case MUTE -> toggleMute();
+            case FULL_SCREEN -> toggleFullScreen();
+            case FASTER, SLOWER -> rateStep(a == KeyAction.FASTER ? 1 : -1);
+            case FRAME_NEXT, FRAME_PREVIOUS -> frameStep(a == KeyAction.FRAME_NEXT ? 1 : -1);
+            case TO_START, TO_END -> seekTo(a == KeyAction.TO_START ? 0 : 1);
+            default -> {
+                return false;
+            }
+        }
         return true;
     }
 

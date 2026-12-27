@@ -181,6 +181,46 @@ class ForwardUiTest {
         }
     }
 
+    @Test
+    void theSheetsKeysAreTheCores() throws Exception {
+        w = TimelineWindow.open(3, "mensaje %d");
+        w.svc.receive(CHAT, "nos vemos a las 8");
+        Message theirs = w.newest();
+        FxWait.until("it's listed", () -> w.cellOf(theirs) != null);
+        TimelineWindow.fire(w.menuItem(theirs, "Reenviar…"));
+        forwardPicked();
+        Node sheet = FxWait.fx(() -> w.scene.getRoot().lookup(".forward-sheet"));
+        MovedKeys.use(java.util.Map.of("Enter", "Shortcut+G", "Down", "Shift+Down", "Space", "X", "Shortcut+Enter", "Shortcut+Y"));
+        TextField search = FxWait.fx(() -> (TextField) sheet.lookup(".text-field"));
+        FxWait.onFx(() -> search.setText("Familia"));
+        key(search, KeyCode.ENTER, false, false);
+        assertTrue(FxWait.fx(() -> sheet.lookup(".primary-button").isDisabled()), "Enter no longer chooses");
+        key(search, KeyCode.G, false, true);
+        assertFalse(FxWait.fx(() -> sheet.lookup(".primary-button").isDisabled()), "the key the core names chooses the first found");
+
+        key(search, KeyCode.DOWN, true, false);
+        Node list = FxWait.fx(() -> sheet.lookup(".list-view"));
+        assertTrue(FxWait.fx(list::isFocused), "the core's key goes down to the list");
+        key(list, KeyCode.SPACE, false, false);
+        assertFalse(FxWait.fx(() -> sheet.lookup(".primary-button").isDisabled()), "Space no longer takes it away");
+        key(list, KeyCode.X, false, false);
+        assertTrue(FxWait.fx(() -> sheet.lookup(".primary-button").isDisabled()), "the moved key does");
+        key(list, KeyCode.X, false, false);
+
+        int before = w.svc.messages(TO).size();
+        key(list, KeyCode.ENTER, false, true);
+        assertEquals(before, w.svc.messages(TO).size(), "⌘Enter no longer sends");
+        key(list, KeyCode.Y, false, true);
+        FxWait.until("the core's key sent it", () -> w.svc.messages(TO).size() == before + 1);
+    }
+
+    /** {@code code} pressed on {@code target}, with Shift or the shortcut when asked. */
+    private static void key(Node target, KeyCode code, boolean shift, boolean shortcut) throws InterruptedException {
+        FxWait.onFx(() -> target.fireEvent(new KeyEvent(KeyEvent.KEY_PRESSED, "", "", code, shift, shortcut && !MainView.MAC, false,
+                shortcut && MainView.MAC)));
+        FxWait.settled();
+    }
+
     /** The header's "Reenviar", which asks where the picked ones go. */
     private void forwardPicked() throws InterruptedException {
         FxWait.onFx(() -> {

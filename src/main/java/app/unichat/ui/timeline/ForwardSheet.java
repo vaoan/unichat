@@ -12,7 +12,9 @@ import javafx.scene.Node;
 import javafx.scene.control.Button;
 import javafx.scene.control.CheckBox;
 import javafx.scene.control.Label;
-import javafx.scene.input.KeyCode;
+import app.unichat.api.KeyAction;
+import app.unichat.api.KeyState;
+import app.unichat.ui.Shortcuts;
 import javafx.scene.input.KeyEvent;
 import javafx.scene.layout.HBox;
 import javafx.scene.layout.Priority;
@@ -80,7 +82,7 @@ public final class ForwardSheet {
         if (saying.gifs != null) card.getChildren().add(saying.gifs);
         card.getChildren().add(buttons);
         card.addEventFilter(KeyEvent.KEY_PRESSED, e -> {
-            if (e.getCode() == KeyCode.ENTER && e.isShortcutDown() && !go.isDisabled()) {
+            if (Shortcuts.action(e, KeyState.of(KeyState.Zone.SHEET)) == KeyAction.SEND && !go.isDisabled()) {
                 go.fire(); // ⌘Enter sends from anywhere in the sheet; Enter alone chooses a chat
                 e.consume();
             }

@@ -7,7 +7,6 @@ import app.unichat.model.StickerPack;
 import app.unichat.service.ChatService;
 import app.unichat.service.MockChatService;
 import app.unichat.ui.FxWait;
-import java.io.IOException;
 import javafx.application.Platform;
 import javafx.event.Event;
 import javafx.scene.Node;
@@ -27,8 +26,6 @@ import org.junit.jupiter.api.io.TempDir;
 import org.jspecify.annotations.Nullable;
 import app.unichat.Present;
 
-import javax.imageio.ImageIO;
-import java.awt.image.BufferedImage;
 import java.nio.file.Path;
 import java.util.List;
 import java.util.concurrent.CompletableFuture;
@@ -76,12 +73,10 @@ class StickerSetsUiTest {
         Platform.setImplicitExit(false);
     }
 
-    private StickerPack pack(String title, String url, String... names) throws IOException {
+    private StickerPack pack(String title, String url, String... names) {
         List<MediaLibrary.Item> items = new java.util.ArrayList<>();
-        for (String n : names) {
-            Path f = dir.resolve(n + ".png");
-            ImageIO.write(new BufferedImage(8, 8, BufferedImage.TYPE_INT_ARGB), "png", f.toFile());
-            items.add(new MediaLibrary.Item(MediaLibrary.Kind.STICKER, f.toUri().toString(), "image/png", 8, 8, null));
+        for (String n : names) { // on the server, as a set's stickers are: the core sends no sticker that isn't (WindowPicks.kept)
+            items.add(new MediaLibrary.Item(MediaLibrary.Kind.STICKER, "mxc://test/" + n + ".png", "image/png", 8, 8, null));
         }
         return new StickerPack(title, url, items);
     }

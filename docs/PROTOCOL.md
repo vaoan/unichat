@@ -206,8 +206,8 @@ AI's buttons and the language in use; `look_onChanged` tells each new look, a ch
 computer through the cloud. A window whose language differs draws itself again in the new one.
 
 The composer is the core's (`messageBox` role, per window). `messageBox_view(chatId)` gives the box as it shows now: its
-placeholder, the reply or edit banner, whether Send or the microphone is offered, the keys and what each does (`format:`
-ones included), the clip's ways (each with its label, icon, picker title and extensions, and whether it takes many), the
+placeholder, the reply or edit banner, whether Send or the microphone is offered (what each key does in it is the `keys`
+role's, zone `COMPOSER`: `SEND`, `NEW_LINE`, `EDIT_LAST`, `CANCEL_MODE`, `BOLD`…), the clip's ways (each with its label, icon, picker title and extensions, and whether it takes many), the
 network's formats with their keys, whether a voice note is being recorded and the status lines under the box. A window
 tells `typed` (typing is told once, and stopped 4 s after the last key or on leaving the chat), `send`, `reply`, `edit`,
 `cancelMode`, `opened(chatId)` when it shows another chat (a voice note of the one before is discarded), `attach(chatId,
@@ -252,8 +252,13 @@ of its keys, the state's zone one of its zones, every flag it needs set and none
 key); `<key>` is a letter `A`–`Z`, a digit (the numpad's too), one of `Esc Enter Space Tab Up Down Left Right Home End
 PageUp PageDown Backspace Delete Menu F1`…`F12`, `+`, `-`, `=`, `,`, the backquote, `<`, or else the one character the key typed (`º`, `!`), or
 else the key's own name. The `state` is the zone with the focus (`RAIL`, `LIST`, `TIMELINE`, `COMPOSER`, `PANEL`,
-`SEARCH`: a search box, `TEXT`: any other box, `OTHER`) and what is true there (`CHAT_OPEN`, `OVERLAY_OPEN`: a sheet or
-the command bar over the window, `HAS_TEXT`: the focused box has text, `REPLYING`: the message box replies or edits, `TYPES`: the key types a character).
+`SEARCH`: a search box, `TEXT`: any other box, `OTHER`, and the parts with keys of their own: `CHOICE`: one of many to
+choose, a chat to forward to, a picture, an emoji; `SHEET`: the forward sheet; `VOICE`: the voice note's bar; `VIEWER`: a
+picture's viewer; `VIDEO`: a video's player) and what is true there (`CHAT_OPEN`, `OVERLAY_OPEN`: a sheet or
+the command bar over the window, `HAS_TEXT`: the focused box has text, `REPLYING`: the message box replies or edits, `TYPES`: the key types a character,
+`PICKING`: the timeline picks several messages, `ZOOMED`: the viewer's picture is bigger than its place, `ON_BUTTON` and
+`ON_SLIDER`: the player's focus is on a button or a slider, which keep Space and the arrows). A window asks for every key
+of every part this way, and never reads a key itself.
 A key that types a character with no box to take it, with a chat open, answers `TYPE_INTO_COMPOSER`: the message box takes the
 focus and the character. `keys_keysOf(action)` writes an action's key as this computer does (`⌘K`, `Ctrl+K`; "" for
 none), for hints and menus; `keys_zoomKeys` and `keys_sendsWithoutEnter` write the zoom keys and what sends

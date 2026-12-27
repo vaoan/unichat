@@ -17,15 +17,6 @@ public interface MessageBox {
     enum Mode { NONE, REPLY, EDIT }
 
     /**
-     * A key's meaning in the box: {@code combo} is {@code Enter}, {@code Shift+Enter}, {@code Alt+Enter},
-     * {@code Shortcut+Enter}, {@code Shortcut+B}, {@code Shortcut+U}, {@code Shortcut+Shift+X} or {@code Up}
-     * ({@code Shortcut} is ⌘ on the Mac, Ctrl elsewhere); {@code action} is {@code send}, {@code newline},
-     * {@code format:<TextFormat>} or {@code editLastWhenEmpty} (↑ in an empty box edits my last text). A combo not
-     * listed is the box's own (a plain Enter with sending off breaks the line).
-     */
-    record Key(String combo, String action) {}
-
-    /**
      * A way to attach ({@link #attach}): its id ({@code file}, {@code photo}, {@code document}, {@code moving},
      * {@code batch}, {@code photoBatch}, or {@code protected}, which opens {@link #protectSheet} instead of a file
      * chooser), its label and icon name ({@code attach}, {@code image}, {@code file}, {@code replay}, {@code upload},
@@ -62,12 +53,12 @@ public interface MessageBox {
      * The box for {@code chatId} (null: no chat open): its {@code mode} and the banner's {@code bannerTitle} and
      * {@code bannerText} ("" with none), the {@code placeholder}, its name and help for a screen reader, whether the
      * microphone replaces Send while the box is empty ({@code micWhenEmpty}: this chat takes voice notes and nothing is
-     * edited), its {@code keys}, the ways to {@code attach}, the {@code formats} the chat's network shows, whether a voice
+     * edited), the ways to {@code attach}, the {@code formats} the chat's network shows (their keys are the core's map's, {@link Keys}), whether a voice
      * note is being recorded (the window draws its bar where the box is, reading {@link #voice}), and the
      * {@code statuses} above the box.
      */
     record BoxView(@Nullable String chatId, Mode mode, String bannerTitle, String bannerText, String placeholder, String a11y,
-                   String help, boolean micWhenEmpty, List<Key> keys, List<Way> attach, List<Format> formats, boolean recording,
+                   String help, boolean micWhenEmpty, List<Way> attach, List<Format> formats, boolean recording,
                    List<Status> statuses) {}
 
     /** The box as it is now for {@code chatId} (null: none open). */

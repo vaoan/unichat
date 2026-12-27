@@ -9,8 +9,6 @@ import javafx.scene.control.Button;
 import javafx.scene.control.Label;
 import javafx.scene.control.ListCell;
 import javafx.scene.control.ListView;
-import javafx.scene.input.KeyCode;
-import javafx.scene.input.KeyEvent;
 import javafx.scene.input.MouseButton;
 import javafx.scene.input.MouseEvent;
 import javafx.scene.layout.HBox;
@@ -69,10 +67,6 @@ final class MessageSelection {
     interface Shows {
         void showPicked();
     }
-
-    /** Keys that only move while picking; every other one would act on a message or on the hidden message box. */
-    private static final Set<KeyCode> MOVING = Set.of(KeyCode.UP, KeyCode.DOWN, KeyCode.PAGE_UP, KeyCode.PAGE_DOWN, KeyCode.HOME,
-            KeyCode.END, KeyCode.TAB, KeyCode.F6);
 
     /** {@code showBar}: the bar in the header's buttons' place (true) or the buttons back (false). */
     MessageSelection(ListView<app.unichat.api.Timeline.Row> list, Consumer<Boolean> showBar) {
@@ -186,12 +180,18 @@ final class MessageSelection {
         return new java.util.HashSet<>(range.of(ids()));
     }
 
-    /** The timeline's keys while picking: true when it took {@code e} (all but the ones that move). */
-    boolean key(KeyEvent e, @Nullable Message selected) {
-        if (!on || MOVING.contains(e.getCode())) return false;
-        if (e.getCode() == KeyCode.ESCAPE) end();
-        else if ((e.getCode() == KeyCode.SPACE || e.getCode() == KeyCode.ENTER) && selected != null) toggle(selected, e.isShiftDown());
-        e.consume();
+    /** The timeline's keys while picking, as the core names them ({@code a}): true when it was one of them. */
+    boolean key(app.unichat.api.KeyAction a, @Nullable Message selected) {
+        if (!on) return false;
+        switch (a) {
+            case END_PICKING -> end();
+            case PICK, PICK_RANGE -> {
+                if (selected != null) toggle(selected, a == app.unichat.api.KeyAction.PICK_RANGE);
+            }
+            default -> {
+                return false; // the ones that move move; the message's own keys and typing are the core's to refuse while picking
+            }
+        }
         return true;
     }
 

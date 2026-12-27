@@ -1,5 +1,8 @@
 package app.unichat.ui.media;
 
+import app.unichat.api.KeyAction;
+import app.unichat.api.KeyState;
+import app.unichat.ui.Shortcuts;
 import app.unichat.ui.Theme;
 import javafx.application.Platform;
 import javafx.geometry.Pos;
@@ -11,7 +14,6 @@ import javafx.scene.image.ImageView;
 import javafx.scene.control.Button;
 import javafx.scene.control.Label;
 import javafx.scene.control.ProgressIndicator;
-import javafx.scene.input.KeyCode;
 import javafx.scene.input.KeyEvent;
 import javafx.scene.layout.BorderPane;
 import javafx.scene.layout.Priority;
@@ -166,7 +168,7 @@ final class VideoViewer {
 
     /** Esc leaves full screen, then closes; the rest are the player's ({@link VideoControls#key}). */
     private void onKey(KeyEvent e) {
-        if (e.getCode() == KeyCode.ESCAPE) {
+        if (Shortcuts.action(e, KeyState.of(KeyState.Zone.VIDEO)) == KeyAction.CLOSE) {
             if (stage.isFullScreen()) stage.setFullScreen(false);
             else stage.close();
             e.consume();

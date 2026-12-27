@@ -70,6 +70,11 @@ public final class KeyMap implements Keys {
 
     private static Binding in(Set<Zone> zones, KeyAction a, String... keys) { return new Binding(List.of(keys), a, zones, A_CHAT, NO_FLAGS); }
 
+    /** A message's key in the timeline: with a chat, and not while picking messages (Space and Esc are the picking's then). */
+    private static Binding message(KeyAction a, String... keys) {
+        return new Binding(List.of(keys), a, TIMELINE, A_CHAT, EnumSet.of(Flag.PICKING));
+    }
+
     private static String shortcut(String key) { return SHORTCUT + key; }
 
     /** Every key that doesn't follow a setting, in the order they're tried. */
@@ -78,7 +83,7 @@ public final class KeyMap implements Keys {
         // Esc: a search's text first, then what's over the window, then the zone's own.
         b.add(new Binding(List.of("Esc"), KeyAction.CLEAR_SEARCH, EnumSet.of(Zone.SEARCH), EnumSet.of(Flag.HAS_TEXT), NO_FLAGS));
         b.add(new Binding(List.of("Esc"), KeyAction.CLOSE, ANY, EnumSet.of(Flag.OVERLAY_OPEN), NO_FLAGS));
-        b.add(in(TIMELINE, KeyAction.TO_COMPOSER, "Esc"));
+        b.add(message(KeyAction.TO_COMPOSER, "Esc"));
         b.add(new Binding(List.of("Esc"), KeyAction.CANCEL_MODE, COMPOSER, EnumSet.of(Flag.CHAT_OPEN, Flag.REPLYING), NO_FLAGS));
         b.add(on(KeyAction.COMMAND_BAR, shortcut("K")));
         b.add(on(KeyAction.NEW_CHAT, shortcut("N")));
@@ -108,12 +113,12 @@ public final class KeyMap implements Keys {
         b.add(on(KeyAction.PREVIOUS_WINDOW, WINDOW_KEYS.stream().map(k -> shortcut("Shift+" + k)).toArray(String[]::new)));
         if (mac) b.add(on(KeyAction.BRING_FRONT, "Ctrl+Alt+U"));
         // A message in the timeline (what each allows is the message's own rule).
-        b.add(in(TIMELINE, KeyAction.REPLY, "R", "Shift+R"));
-        b.add(in(TIMELINE, KeyAction.TRANSCRIBE, "T", "Shift+T"));
-        b.add(in(TIMELINE, KeyAction.EDIT, "E", "Shift+E"));
-        b.add(in(TIMELINE, KeyAction.PLAY, "P", "Shift+P"));
-        b.add(in(TIMELINE, KeyAction.COPY, shortcut("C")));
-        b.add(in(TIMELINE, KeyAction.MESSAGE_MENU, "Enter", "Space", "Menu"));
+        b.add(message(KeyAction.REPLY, "R", "Shift+R"));
+        b.add(message(KeyAction.TRANSCRIBE, "T", "Shift+T"));
+        b.add(message(KeyAction.EDIT, "E", "Shift+E"));
+        b.add(message(KeyAction.PLAY, "P", "Shift+P"));
+        b.add(message(KeyAction.COPY, shortcut("C")));
+        b.add(message(KeyAction.MESSAGE_MENU, "Enter", "Space", "Menu"));
         // The message box.
         b.add(in(COMPOSER, KeyAction.SELECT_LINE_UP, "Shift+Up"));
         b.add(in(COMPOSER, KeyAction.SELECT_LINE_DOWN, "Shift+Down"));
@@ -125,9 +130,9 @@ public final class KeyMap implements Keys {
         b.add(in(COMPOSER, KeyAction.BOLD, shortcut("B")));
         b.add(in(COMPOSER, KeyAction.UNDERLINE, shortcut("U")));
         b.add(in(COMPOSER, KeyAction.STRIKE, shortcut("Shift+X")));
-        // Last: a character typed where no box takes it goes to the message box.
+        // Last: a character typed where no box takes it goes to the message box (not while picking messages).
         b.add(new Binding(List.of(KeyBindings.ANY_PLAIN), KeyAction.TYPE_INTO_COMPOSER, OUTSIDE_BOXES, EnumSet.of(Flag.CHAT_OPEN, Flag.TYPES),
-                EnumSet.of(Flag.OVERLAY_OPEN)));
+                EnumSet.of(Flag.OVERLAY_OPEN, Flag.PICKING)));
         return List.copyOf(b);
     }
 
@@ -135,8 +140,10 @@ public final class KeyMap implements Keys {
     private List<Binding> enter() {
         boolean sends = prefs.get().sendOnEnter();
         return sends
-                ? List.of(in(COMPOSER, KeyAction.SEND, "Enter"), in(COMPOSER, KeyAction.NEW_LINE, "Shift+Enter", "Alt+Enter", shortcut("Enter")))
-                : List.of(in(COMPOSER, KeyAction.SEND, SENDS_WITHOUT_ENTER), in(COMPOSER, KeyAction.NEW_LINE, "Enter", "Shift+Enter", "Alt+Enter"));
+                ? List.of(in(COMPOSER, KeyAction.SEND, "Enter"), in(COMPOSER, KeyAction.NEW_LINE, "Shift+Enter", "Alt+Enter", shortcut("Enter"),
+                        shortcut("Shift+Enter"), shortcut("Alt+Enter")))
+                : List.of(in(COMPOSER, KeyAction.SEND, SENDS_WITHOUT_ENTER, shortcut("Shift+Enter"), shortcut("Alt+Enter")), // ⌘ with anything sends
+                        in(COMPOSER, KeyAction.NEW_LINE, "Enter", "Shift+Enter", "Alt+Enter"));
     }
 
     /** The text size's keys (bigger / smaller / back to normal), as the shortcuts' table writes them. */
@@ -154,6 +161,7 @@ public final class KeyMap implements Keys {
     private List<Binding> all() {
         List<Binding> all = new ArrayList<>(fixed.subList(0, fixed.size() - 1));
         all.addAll(enter());
+        all.addAll(PartKeys.of()); // the parts with keys of their own (picking messages, a viewer, a player…), after the box's
         all.add(fixed.getLast());
         return all;
     }

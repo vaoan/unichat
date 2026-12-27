@@ -24,8 +24,9 @@ Notices and keys (phase 8) have their core half: every shortcut is the core's `k
 key does where the keyboard is, how its keys are written, the table Ajustes → Atajos draws) and the command bar and
 what an action does in the core are each window's `commands` (`service/WindowCommands`); the Java window asks both.
 **The web window doesn't draw them yet**: the "Command bar ⌘K" and "Keys" rows name the core's tests until it does.
-The timeline's and the composer's own keys are in the map, and their Java handlers still read the event themselves
-until those areas (phases 3 and 4) ask `keys` too.
+The timeline's and the composer's own keys are in the map, and so are those of the parts with keys of their own
+(picking messages, a choice and its search, the forward sheet, the voice bar, a picture's viewer, a video's player:
+`service/PartKeys`); every Java handler asks `keys` for them and never reads the event itself.
 
 The open chat (phase 3) has its core half: the `timeline` role (per window) gives the rows (day lines, groups, kept
 texts), what each message says as a tree of parts a window may draw (`api/MessageTree`, no HTML), its menu and hover,
@@ -189,6 +190,7 @@ and `SentFixesTest`. Transcribing a note is the core's `transcription` role alre
 | Keys | **Window**: | KeyMapTest.theWindowsKeysAreItsActions, KeyMapTest.typingGoesToTheComposerOnlyOutsideABox, KeyMapTest.escClearsThenClosesThenGoesBack, KeyMapTest.windowCyclingKeys, KeyMapTest.macOnlyKeysOnlyOnAMac, KeyMapTest.theMapIsDataAWindowKeepsAndItSaysWhenEnterChanges, WindowCommandsTest.archiveAndReadActOnTheOpenChatAndSaySo, WindowCommandsTest.zoomSetsTheTextSizeAndSaysIt | 8 |
 | Keys | **Timeline**: R reply, T transcribe, E edit, P play, ⌘C copy, Enter, Space or the menu key for the menu, Esc to the | KeyMapTest.theTimelinesKeys | 8 |
 | Keys | **Composer**: Enter and ⇧Enter, ↑ edits, ⇧↑/↓ and ⇧⌘↑/↓ select lines, Esc, ⌘B/U/⇧X. | KeyMapTest.theComposersKeys, KeyMapTest.enterFollowsTheSetting | 8 |
+| Keys | **Parts**: Space and Esc while picking messages, Space or Enter on a choice, ↓ and Enter in its search, ⌘Enter in the forward sheet, Esc in the voice bar, a picture's viewer and a video's player. | KeyMapTest.pickingMessagesTakesSpaceAndEscAndLeavesTheMessagesKeysAndTypingAlone, KeyMapTest.aChoiceASearchASheetAndTheVoiceBarHaveTheirKeys, KeyMapTest.aPicturesViewerHasItsKeys, KeyMapTest.aVideosPlayerHasItsKeys | 8 |
 | Accessibility | Screen-reader texts (`A11yText`). | — | 9 |
 | Accessibility | An accessible text on every icon; F6 zones. | WebShellUiTest.itIsUsableByKeyboardAlone | 1 |
 | Accessibility | High contrast, strong focus and wide spacing; it follows the system's contrast and reduced motion. | — | 9 |

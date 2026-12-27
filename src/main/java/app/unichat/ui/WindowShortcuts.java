@@ -47,6 +47,7 @@ final class WindowShortcuts implements EventHandler<KeyEvent> {
         if (thread.chat() != null) flags.add(Flag.CHAT_OPEN);
         if (view.overlayOpen()) flags.add(Flag.OVERLAY_OPEN);
         if (thread.composer().inMode()) flags.add(Flag.REPLYING);
+        if (thread.timelineState().has(Flag.PICKING)) flags.add(Flag.PICKING);
         if (owner instanceof TextInputControl box && !box.getText().isEmpty()) flags.add(Flag.HAS_TEXT);
         return new KeyState(zone(owner), flags);
     }
@@ -117,11 +118,11 @@ final class WindowShortcuts implements EventHandler<KeyEvent> {
     }
 
     @Override public void handle(KeyEvent e) {
-        if (run(Shortcuts.action(e, state()), e)) e.consume();
+        if (run(Shortcuts.action(e, state()))) e.consume();
     }
 
     /** Does what the core named, when it's the window's (true); the timeline's and the box's own are left to them. */
-    private boolean run(KeyAction a, KeyEvent e) {
+    private boolean run(KeyAction a) {
         if (a.core()) {
             view.command(a);
             return true;
@@ -141,7 +142,7 @@ final class WindowShortcuts implements EventHandler<KeyEvent> {
             case INFO -> view.toggleInfo();
             case NEXT_ZONE, PREVIOUS_ZONE -> cycleFocus(a == KeyAction.NEXT_ZONE ? 1 : -1);
             case AI_DRAFT, AI_FIX -> {
-                return thread.composer().aiKeyPressed(e.getCode()); // only with the AI's buttons on
+                return thread.composer().aiKeyPressed(a); // only with the AI's buttons on
             }
             default -> {
                 return false;

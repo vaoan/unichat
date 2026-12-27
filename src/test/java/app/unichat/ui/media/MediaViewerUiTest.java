@@ -243,6 +243,32 @@ class MediaViewerUiTest {
                 true, false, false, false, false, still, null));
     }
 
+    @Test
+    void theViewersKeysAreTheCores() throws Exception {
+        FxWait.onFx(() -> viewer().ifPresent(Window::hide));
+        List<MediaViewer.Item> items = new ArrayList<>();
+        for (int i = 1; i <= 2; i++) {
+            Path f = dir.resolve("otra" + i + ".png");
+            ImageIO.write(new BufferedImage(1600, 1200, BufferedImage.TYPE_INT_RGB), "png", f.toFile());
+            items.add(new MediaViewer.Item("otra" + i, () -> CompletableFuture.completedFuture(f), () -> saves++));
+        }
+        FxWait.onFx(() -> MediaViewer.show(owner, items, 0));
+        waitFor(() -> fx(() -> viewer().isPresent() && photo().view().getImage() != null));
+        app.unichat.ui.MovedKeys.use(java.util.Map.of("Right", "X", "R", "Y", "Esc", "Q"));
+        key("", KeyCode.RIGHT);
+        assertEquals("otra1", fx(() -> ((Stage) viewer().orElseThrow()).getTitle()), "→ no longer goes on");
+        key("x", KeyCode.X);
+        waitFor(() -> fx(() -> "otra2".equals(((Stage) viewer().orElseThrow()).getTitle()) && photo().view().getImage() != null));
+        key("r", KeyCode.R);
+        assertEquals(0.0, (double) fx(() -> photo().view().getRotate()), "R no longer turns it");
+        key("y", KeyCode.Y);
+        assertEquals(90.0, (double) fx(() -> photo().view().getRotate()), "the key the core names does");
+        key("", KeyCode.ESCAPE);
+        assertTrue(fx(() -> viewer().isPresent()), "Esc no longer closes");
+        key("q", KeyCode.Q);
+        assertFalse(fx(() -> viewer().isPresent()));
+    }
+
     private void key(String text, KeyCode code) throws InterruptedException {
         FxWait.onFx(() -> {
             Event.fireEvent(viewer().orElseThrow().getScene(),

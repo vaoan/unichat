@@ -11,20 +11,24 @@ import java.util.List;
 import java.util.Locale;
 
 /**
- * The formats a chat's network shows (its bridge's {@code formatting} feature), with their keys as in text editors:
- * ⌘B, ⌘U and ⌘⇧X; italic has none (⌘I writes with AI).
+ * The formats a chat's network shows (its bridge's {@code formatting} feature), with their keys from the core's map
+ * ({@code service/KeyMap}: ⌘B, ⌘U and ⌘⇧X; italic has none, ⌘I writes with AI).
  */
 final class BoxFormats {
     private BoxFormats() {}
 
-    /** {@code f}'s key, or "" for none. */
+    /** {@code f}'s key in the core's map ({@link app.unichat.api.Keys}), or "" for none. */
     static String combo(TextFormat f) {
-        return switch (f) {
-            case BOLD -> "Shortcut+B";
-            case UNDERLINE -> "Shortcut+U";
-            case STRIKE -> "Shortcut+Shift+X";
-            default -> "";
-        };
+        app.unichat.api.KeyAction action;
+        try {
+            action = app.unichat.api.KeyAction.valueOf(f.name()); // BOLD, UNDERLINE, STRIKE: the box's format keys
+        } catch (IllegalArgumentException none) {
+            return "";
+        }
+        for (app.unichat.api.KeyBindings.Binding b : app.unichat.api.Core.keys().bindings().bindings()) {
+            if (b.action() == action) return b.keys().getFirst();
+        }
+        return "";
     }
 
     /** The formats {@code features} shows (null: no chat, none). */
@@ -34,13 +38,6 @@ final class BoxFormats {
         for (TextFormat t : TextFormat.values()) {
             if (features.formats(t)) out.add(new MessageBox.Format(t.name(), I18n.t("composer.format." + t.name().toLowerCase(Locale.ROOT)), combo(t)));
         }
-        return List.copyOf(out);
-    }
-
-    /** Every format's key, whether the chat shows it or not: the key is the box's either way, so nothing else takes it. */
-    static List<MessageBox.Key> keys() {
-        List<MessageBox.Key> out = new ArrayList<>();
-        for (TextFormat t : TextFormat.values()) if (!combo(t).isEmpty()) out.add(new MessageBox.Key(combo(t), "format:" + t.name()));
         return List.copyOf(out);
     }
 

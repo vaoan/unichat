@@ -219,7 +219,7 @@ public final class MainView extends StackPane {
         shortcuts = new WindowShortcuts(this, rail, listPane, thread, panel);
         addEventFilter(KeyEvent.KEY_PRESSED, shortcuts);
         addEventHandler(KeyEvent.KEY_PRESSED, shortcuts::typeIntoComposer); // a handler: after anything that used the key
-        addEventFilter(KeyEvent.KEY_RELEASED, e -> thread.composer().aiKeyReleased(e.getCode()));
+        addEventFilter(KeyEvent.KEY_RELEASED, e -> thread.composer().aiKeyReleased());
         stage.showingProperty().addListener(onShowing);
         unfollowLook = LookFollower.followWhileSeen(this, roles.look(), this::appearanceChanged); // seen only: a closed one hears none
 

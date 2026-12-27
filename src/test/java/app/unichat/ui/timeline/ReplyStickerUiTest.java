@@ -54,7 +54,7 @@ class ReplyStickerUiTest {
     void inReplyModeTheStickerAnswersAndTheModeEnds() throws Exception {
         MockChatService svc = new MockChatService();
         MediaLibrary library = new MediaLibrary(dir.resolve("media-library.json"));
-        library.addRecent(new MediaLibrary.Item(MediaLibrary.Kind.STICKER, "demo://sticker", "image/png", 64, 64, null));
+        library.addRecent(new MediaLibrary.Item(MediaLibrary.Kind.STICKER, "mxc://demo/sticker", "image/png", 64, 64, null));
         Composer composer = fx(() -> new Composer(svc, m -> { }));
         Chat chat = svc.chat(CHAT);
         FxWait.onFx(() -> {

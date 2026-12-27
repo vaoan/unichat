@@ -16,7 +16,6 @@ import javafx.scene.control.Button;
 import javafx.scene.control.Label;
 import javafx.scene.control.TextArea;
 import javafx.scene.control.ScrollPane;
-import javafx.scene.input.KeyCode;
 import javafx.scene.input.KeyEvent;
 import javafx.scene.input.TransferMode;
 import javafx.scene.layout.HBox;
@@ -127,7 +126,8 @@ public final class Composer extends VBox {
         input.addEventFilter(KeyEvent.KEY_PRESSED, this::onKey);
         lineSelection = new LineSelection(input);
         input.setContextMenu(FormatMenu.of(input, new FormatMenu.Formats() {
-            @Override public app.unichat.api.MessageBox.BoxView view() { return shown; }
+            // As the core has it now: the network's formats may have changed since the box was drawn.
+            @Override public app.unichat.api.MessageBox.BoxView view() { return box.view(chatId); }
 
             @Override public void apply(TextArea area, String formatId) { format(formatId); }
         }));
@@ -478,10 +478,17 @@ public final class Composer extends VBox {
         return fc;
     }
 
-    /** ⌘I writes and ⌘O corrects, from anywhere in the window. True if it's one of them, with the AI buttons on. */
-    public boolean aiKeyPressed(KeyCode key) { return ai.keyPressed(key); }
+    /** ⌘I writes and ⌘O corrects ({@code AI_DRAFT}, {@code AI_FIX}), from anywhere in the window. True with the AI buttons on. */
+    public boolean aiKeyPressed(app.unichat.api.KeyAction a) { return ai.keyPressed(a); }
 
-    public void aiKeyReleased(KeyCode key) { ai.keyReleased(key); }
+    /** A key let go: the next ⌘I or ⌘O asks again (held, it asks once). */
+    public void aiKeyReleased() { ai.keyReleased(); }
+
+    /** {@code view} once its message went: no mode, as the core will say when it has it. */
+    private static app.unichat.api.MessageBox.BoxView sent(app.unichat.api.MessageBox.BoxView view) {
+        return new app.unichat.api.MessageBox.BoxView(view.chatId(), app.unichat.api.MessageBox.Mode.NONE, "", "", view.placeholder(),
+                view.a11y(), view.help(), view.micWhenEmpty(), view.attach(), view.formats(), view.recording(), view.statuses());
+    }
 
     /** {@code formatId} on what's selected, as the core edits it (the same text when the chat doesn't show it). */
     private void format(String formatId) {
@@ -492,48 +499,41 @@ public final class Composer extends VBox {
         if (!edit.text().equals(input.getText())) FormatMenu.put(input, edit);
     }
 
-    private void onKey(KeyEvent e) {
-        String action = ComposerKeys.action(shown, e);
-        if (action != null && action.startsWith("format:")) {
-            e.consume(); // the key is the box's whether or not the chat shows the format: nothing else takes it
-            format(action.substring("format:".length()));
-            return;
-        }
-        if (e.getCode() == KeyCode.ENTER) {
-            onEnter(e);
-        } else if ((e.getCode() == KeyCode.UP || e.getCode() == KeyCode.DOWN) && e.isShiftDown()
-                && !e.isShortcutDown() && !e.isAltDown()) {
-            e.consume();
-            lineSelection.step(e.getCode() == KeyCode.UP);
-        } else if ((e.getCode() == KeyCode.UP || e.getCode() == KeyCode.DOWN) && e.isShiftDown() && e.isShortcutDown()
-                && !e.isAltDown() && app.unichat.support.Os.mac()) {
-            // ⇧⌘↑ / ⇧⌘↓: from where the selection started to the text's start / end, as macOS does. JavaFX's own
-            // extended from the selection's nearer end: a second ⇧⌘↑ lost it, and after ⇧⌘↑ a ⇧⌘↓ grew it the wrong way.
-            e.consume();
-            input.selectRange(input.getAnchor(), e.getCode() == KeyCode.UP ? 0 : input.getLength());
-        } else if (e.getCode() == KeyCode.ESCAPE && shown.mode() != app.unichat.api.MessageBox.Mode.NONE) {
-            e.consume();
-            cancelMode();
-        } else if (input.getText().isEmpty() && chatId != null && ComposerKeys.EDIT_LAST.equals(ComposerKeys.action(shown, e))) {
-            editLastSent(e, chatId);
-        }
+    /** Where the keyboard is when it's in the box: the chat open, its text, a reply or an edit. */
+    private app.unichat.api.KeyState keyState() {
+        java.util.Set<app.unichat.api.KeyState.Flag> flags = java.util.EnumSet.noneOf(app.unichat.api.KeyState.Flag.class);
+        if (chatId != null) flags.add(app.unichat.api.KeyState.Flag.CHAT_OPEN);
+        if (!input.getText().isEmpty()) flags.add(app.unichat.api.KeyState.Flag.HAS_TEXT);
+        if (inMode()) flags.add(app.unichat.api.KeyState.Flag.REPLYING);
+        return new app.unichat.api.KeyState(app.unichat.api.KeyState.Zone.COMPOSER, flags);
     }
 
-    /** Enter sends or breaks the line, as the core's keys say. */
-    private void onEnter(KeyEvent e) {
-        String action = ComposerKeys.action(shown, e);
-        if (ComposerKeys.SEND.equals(action)) {
-            e.consume();
-            send();
-        } else if (ComposerKeys.NEWLINE.equals(action)) {
-            e.consume();
-            input.insertText(input.getCaretPosition(), "\n");
+    /** What the core's keys say a key in the box does ({@code Shortcuts.action}): nothing here reads which key it was. */
+    private void onKey(KeyEvent e) {
+        app.unichat.api.KeyAction a = app.unichat.ui.Shortcuts.action(e, keyState());
+        String open = chatId;
+        switch (a) {
+            case BOLD, UNDERLINE, STRIKE -> format(a.name()); // the box's whether or not the chat shows it: nothing else takes it
+            case SEND -> send();
+            case NEW_LINE -> input.insertText(input.getCaretPosition(), "\n");
+            case SELECT_LINE_UP, SELECT_LINE_DOWN -> lineSelection.step(a == app.unichat.api.KeyAction.SELECT_LINE_UP);
+            // From where the selection started to the text's start / end, as macOS does. JavaFX's own extended from the
+            // selection's nearer end: a second ⇧⌘↑ lost it, and after ⇧⌘↑ a ⇧⌘↓ grew it the wrong way.
+            case SELECT_TO_START, SELECT_TO_END -> input.selectRange(input.getAnchor(), a == app.unichat.api.KeyAction.SELECT_TO_START ? 0 : input.getLength());
+            case CANCEL_MODE -> cancelMode();
+            case EDIT_LAST -> {
+                if (open == null) return;
+                editLastSent(open);
+            }
+            default -> {
+                return; // the box's own
+            }
         }
+        e.consume();
     }
 
     /** ↑ in an empty box: the last text I sent, to edit, as the core finds it (none still going: only deleted). */
-    private void editLastSent(KeyEvent e, String open) {
-        e.consume(); // an empty box has nowhere to move to: the core says whether there's one to edit
+    private void editLastSent(String open) {
         drafts.call(() -> {
             String body = box.editLast(open); // after a text sent just now: that's the last one then
             if (body == null) return;
@@ -552,7 +552,7 @@ public final class Composer extends VBox {
         drafts.call(() -> { var _ = box.send(open, text); });
         input.clear();
         drafts.setDraft(open, "");
-        shown = ComposerKeys.sent(shown); // what the core makes of it, drawn at once
+        shown = sent(shown); // what the core makes of it, drawn at once
         updateBanner();
         refreshVoice();
     }

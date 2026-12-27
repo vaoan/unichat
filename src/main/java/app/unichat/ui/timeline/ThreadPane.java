@@ -4,7 +4,6 @@ package app.unichat.ui.timeline;
 
 import app.unichat.api.Core;
 
-import app.unichat.ui.Clipboards;
 import app.unichat.support.Formats;
 import app.unichat.ui.FxCoalescer;
 import app.unichat.ui.Icons;
@@ -124,7 +123,7 @@ public final class ThreadPane extends BorderPane {
             Chat c = chat; // the header's buttons show only with a chat open
             if (c != null) { var _ = svc.setFavorite(c.id(), !c.favorite()); }
         });
-        archiveButton = Icons.iconButton(Icons.ARCHIVE, I18n.t("thread.archive", Shortcuts.key("E")), () -> {
+        archiveButton = Icons.iconButton(Icons.ARCHIVE, I18n.t("thread.archive", Shortcuts.keysOf(app.unichat.api.KeyAction.ARCHIVE)), () -> {
             Chat c = chat;
             if (c != null) { var _ = svc.setArchived(c.id(), !c.archived()); }
         });
@@ -193,7 +192,9 @@ public final class ThreadPane extends BorderPane {
         Node logo = Icons.logo(88);
         Label hint = new Label(I18n.t("thread.emptyHint"));
         hint.getStyleClass().add("empty-title");
-        Label keys = new Label(I18n.t("thread.emptyKeys", Shortcuts.key("K"), Shortcuts.key("E"), Shortcuts.key(",")));
+        Label keys = new Label(I18n.t("thread.emptyKeys", keysOf(app.unichat.api.KeyAction.COMMAND_BAR,
+                app.unichat.api.KeyAction.PREVIOUS_CHAT, app.unichat.api.KeyAction.NEXT_CHAT, app.unichat.api.KeyAction.ARCHIVE,
+                app.unichat.api.KeyAction.SETTINGS)));
         keys.getStyleClass().add("empty-hint");
         VBox empty = new VBox(14, logo, hint, keys);
         empty.setAlignment(Pos.CENTER);
@@ -226,7 +227,9 @@ public final class ThreadPane extends BorderPane {
         list.getStyleClass().add("timeline");
         list.setCellFactory(v -> new RowCell());
         list.setAccessibleText(I18n.t("thread.messages"));
-        list.setAccessibleHelp(I18n.t("thread.messagesHelp", Shortcuts.key("C")));
+        list.setAccessibleHelp(I18n.t("thread.messagesHelp", keysOf(app.unichat.api.KeyAction.REPLY,
+                app.unichat.api.KeyAction.EDIT, app.unichat.api.KeyAction.MESSAGE_MENU, app.unichat.api.KeyAction.PLAY,
+                app.unichat.api.KeyAction.TRANSCRIBE, app.unichat.api.KeyAction.COPY, app.unichat.api.KeyAction.TO_COMPOSER)));
         list.addEventFilter(javafx.scene.input.KeyEvent.KEY_PRESSED, this::onTimelineKey);
         list.focusedProperty().addListener((o, a, focused) -> {
             if (focused && list.getSelectionModel().isEmpty() && !rows.isEmpty()) {
@@ -699,38 +702,59 @@ public final class ThreadPane extends BorderPane {
         }
     }
 
-    /** A message's actions a plain key does, under the same rules as its menu ({@link MessageActionsUi#run}). */
-    private static final java.util.Map<javafx.scene.input.KeyCode, app.unichat.api.Timeline.Act> KEY_ACTIONS = java.util.Map.of(
-            javafx.scene.input.KeyCode.R, app.unichat.api.Timeline.Act.REPLY,
-            javafx.scene.input.KeyCode.T, app.unichat.api.Timeline.Act.TRANSCRIBE,
-            javafx.scene.input.KeyCode.E, app.unichat.api.Timeline.Act.EDIT);
+    /** {@code actions}' keys as the core writes them on this computer, for a hint. */
+    private static Object[] keysOf(app.unichat.api.KeyAction... actions) {
+        return java.util.Arrays.stream(actions).map(Shortcuts::keysOf).toArray();
+    }
 
-    /** Keyboard control of the focused timeline. Arrow keys move the selection (ListView default). */
+    /** Where the keyboard is in the timeline: with the chat, picking messages or not. */
+    public app.unichat.api.KeyState timelineState() {
+        java.util.Set<app.unichat.api.KeyState.Flag> flags = java.util.EnumSet.noneOf(app.unichat.api.KeyState.Flag.class);
+        if (chat != null) flags.add(app.unichat.api.KeyState.Flag.CHAT_OPEN);
+        if (selection.active()) flags.add(app.unichat.api.KeyState.Flag.PICKING);
+        return new app.unichat.api.KeyState(app.unichat.api.KeyState.Zone.TIMELINE, flags);
+    }
+
+    /**
+     * Keyboard control of the focused timeline, as the core's keys name it: a message's actions under the same rules as
+     * its menu ({@link MessageActionsUi#run}). Arrow keys move the selection (ListView default).
+     */
     private void onTimelineKey(javafx.scene.input.KeyEvent e) {
+        app.unichat.api.KeyAction a = Shortcuts.action(e, timelineState());
         Message m = selectedMessage();
-        if (selection.key(e, m)) return;
-        javafx.scene.input.KeyCode code = e.getCode();
-        if (code == javafx.scene.input.KeyCode.ESCAPE) {
-            composer.focus();
-        } else if (m == null || m.type() == MessageType.SYSTEM) {
-            return;
-        } else if (KEY_ACTIONS.containsKey(code) && !e.isShortcutDown()) {
-            app.unichat.api.Timeline.Act act = KEY_ACTIONS.get(code);
-            if (!messageActions.allows(m, act)) return;
-            messageActions.run(act, m);
-        } else if (code == javafx.scene.input.KeyCode.P && !e.isShortcutDown() && m.type() == MessageType.AUDIO && m.mediaUrl() != null) {
-            audio.toggle(m, chat);
-        } else if (code == javafx.scene.input.KeyCode.C && e.isShortcutDown() && !m.isMedia()) {
-            Clipboards.copy(m.body());
-        } else if (code == javafx.scene.input.KeyCode.ENTER || code == javafx.scene.input.KeyCode.SPACE
-                || code == javafx.scene.input.KeyCode.CONTEXT_MENU) { // a deleted one's too: what it said
-            var cell = list.lookupAll(".row-cell").stream()
-                    .filter(n -> n instanceof RowCell rc && rc.isSelected()).findFirst().orElse(list);
-            messageActions.messageMenu(m).show(cell, Side.BOTTOM, 40, -10);
-        } else { // no key reacts: a digit typed here is a digit for the message box (reacting is the menu's, meant)
+        if (selection.key(a, m)) {
+            e.consume();
             return;
         }
-        e.consume();
+        if (a == app.unichat.api.KeyAction.TO_COMPOSER) {
+            composer.focus();
+            e.consume();
+        } else if (m != null && m.type() != MessageType.SYSTEM && message(a, m)) {
+            e.consume();
+        } // else no key reacts: a digit typed here is a digit for the message box (reacting is the menu's, meant)
+    }
+
+    /** What {@code a} does to {@code m}; false when nothing. */
+    private boolean message(app.unichat.api.KeyAction a, Message m) {
+        switch (a) {
+            case REPLY, TRANSCRIBE, EDIT, COPY -> {
+                app.unichat.api.Timeline.Act act = app.unichat.api.Timeline.Act.valueOf(a.name());
+                if (messageActions.allows(m, act)) messageActions.run(act, m);
+            }
+            case PLAY -> {
+                if (m.type() != MessageType.AUDIO || m.mediaUrl() == null) return false;
+                audio.toggle(m, chat);
+            }
+            case MESSAGE_MENU -> { // a deleted one's too: what it said
+                var cell = list.lookupAll(".row-cell").stream()
+                        .filter(n -> n instanceof RowCell rc && rc.isSelected()).findFirst().orElse(list);
+                messageActions.messageMenu(m).show(cell, Side.BOTTOM, 40, -10);
+            }
+            default -> {
+                return false;
+            }
+        }
+        return true;
     }
 
     /** Moves keyboard focus into the message list (F6 cycle). */

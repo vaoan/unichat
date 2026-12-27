@@ -83,4 +83,37 @@ class FormatMenuUiTest {
             stage.close();
         });
     }
+
+    @Test
+    void theFormatsKeysAreTheCores() throws Exception {
+        try {
+            CountDownLatch started = new CountDownLatch(1);
+            Platform.startup(started::countDown);
+            started.await();
+        } catch (IllegalStateException alreadyRunning) {
+            // another UI test started the toolkit
+        }
+        Platform.setImplicitExit(false);
+        app.unichat.ui.MovedKeys.use(java.util.Map.of("Shortcut+B", "Shortcut+G"));
+        MockChatService svc = new MockChatService();
+        FxWait.onFx(() -> {
+            Composer c = new Composer(svc, x -> { });
+            c.setChat(CHAT);
+            Stage stage = new Stage();
+            stage.setScene(new Scene(c, 700, 160));
+            stage.show();
+            TextArea box = (TextArea) c.lookup(".text-area");
+            Present.of(svc.chat(CHAT)).setFeatures(RoomFeatures.UNKNOWN);
+            shown(box);
+            MenuItem bold = format(box.getContextMenu()).getItems().stream().filter(m -> "Negrita".equals(m.getText())).findFirst().orElseThrow();
+            assertEquals(javafx.scene.input.KeyCombination.valueOf("Shortcut+G"), bold.getAccelerator(), "the menu shows the core's key");
+            box.setText("hola mundo");
+            box.selectRange(5, 10);
+            Event.fireEvent(box, shortcut(KeyCode.B));
+            assertEquals("hola mundo", box.getText(), "⌘B no longer makes bold");
+            Event.fireEvent(box, shortcut(KeyCode.G));
+            assertEquals("hola *mundo*", box.getText(), "the key the core names does");
+            stage.close();
+        });
+    }
 }

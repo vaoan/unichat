@@ -9,7 +9,6 @@ import app.unichat.service.MockChatService;
 import app.unichat.ui.FxWait;
 import com.fasterxml.jackson.databind.node.JsonNodeFactory;
 import com.fasterxml.jackson.databind.node.ObjectNode;
-import java.io.IOException;
 import javafx.application.Platform;
 import javafx.event.Event;
 import javafx.scene.Node;
@@ -29,8 +28,6 @@ import org.junit.jupiter.api.condition.EnabledIfSystemProperty;
 import org.junit.jupiter.api.io.TempDir;
 import app.unichat.Present;
 
-import javax.imageio.ImageIO;
-import java.awt.image.BufferedImage;
 import java.nio.file.Path;
 import java.util.ArrayList;
 import java.util.List;
@@ -78,12 +75,11 @@ class StickerSearchUiTest {
         Platform.setImplicitExit(false);
     }
 
-    private MediaLibrary.Item sticker(String name, String emoji) throws IOException {
-        Path f = dir.resolve(name + ".png");
-        ImageIO.write(new BufferedImage(8, 8, BufferedImage.TYPE_INT_ARGB), "png", f.toFile());
+    private MediaLibrary.Item sticker(String name, String emoji) {
         ObjectNode info = JsonNodeFactory.instance.objectNode();
         info.putObject("fi.mau.bridged_sticker").put("emoji", emoji);
-        return new MediaLibrary.Item(MediaLibrary.Kind.STICKER, f.toUri().toString(), "image/png", 8, 8, info);
+        // On the server, as a set's stickers are: the core sends no sticker that isn't (WindowPicks.kept).
+        return new MediaLibrary.Item(MediaLibrary.Kind.STICKER, "mxc://test/" + name + ".png", "image/png", 8, 8, info);
     }
 
     @BeforeEach
@@ -161,6 +157,18 @@ class StickerSearchUiTest {
         FxWait.onFx(() -> {
             Event.fireEvent(tile, new KeyEvent(KeyEvent.KEY_PRESSED, "", "", KeyCode.ENTER, false, false, false, false));
         });
+    }
+
+    @Test
+    void aTilesKeyIsTheCores() throws Exception {
+        type("gato");
+        FxWait.until("its cat found", () -> tiles().size() == 1);
+        app.unichat.ui.MovedKeys.use(Map.of("Enter", "X", "Space", "Shift+X"));
+        send(tiles().getFirst());
+        FxWait.settled();
+        assertTrue(sent.isEmpty(), "Enter no longer sends it");
+        FxWait.onFx(() -> Event.fireEvent(tiles().getFirst(), new KeyEvent(KeyEvent.KEY_PRESSED, "", "", KeyCode.X, false, false, false, false)));
+        FxWait.until("the key the core names sends it", () -> sent.size() == 1);
     }
 
     @Test

@@ -38,6 +38,7 @@ class LessonsTest {
             Map.entry("process-destroy-closes-output",new String[] {"src/main/java/app/unichat/server/X.java", "        p.destroy();"}),
             Map.entry("copy-then-read-live-size", new String[] {"src/test/java/X.java", "        List.copyOf(server.log).subList(from, server.log.size());"}), // lesson-ok: copy-then-read-live-size
             Map.entry("test-sleep", new String[] {"src/test/java/X.java", "        Thread.sleep(200);"}), // lesson-ok: test-sleep
+            Map.entry("key-read-by-window", new String[] {"src/main/java/app/unichat/ui/timeline/X.java", "        if (e.getCode() == KeyCode.ESCAPE) close();"}), // lesson-ok: key-read-by-window
             Map.entry("web-controlled-field", new String[] {"src/main/resources/app/unichat/wire/web/views/x.js", "  return html`<input id=${id} value=${f.initial}/>`;"}), // lesson-ok: web-controlled-field
             Map.entry("test-scheduled-delay", new String[] {"src/test/java/X.java", "        timer.schedule(() -> \"x\", 1, TimeUnit.MILLISECONDS).get();"}), // lesson-ok: test-scheduled-delay
             Map.entry("test-real-browsers", new String[] {"src/test/java/X.java", "        Core.use(BrowserSignIns.ROLE);"}), // lesson-ok: test-real-browsers

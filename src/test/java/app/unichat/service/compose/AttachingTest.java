@@ -149,7 +149,8 @@ class AttachingTest {
         app.unichat.Present.of(svc.chat(chat)).setFeatures(RoomFeatures.parse(new ObjectMapper().readTree("{\"formatting\":{\"bold\":2}}")));
         MessageBox.BoxView v = box.view(chat);
         assertEquals(List.of(new MessageBox.Format("BOLD", I18n.t("composer.format.bold"), "Shortcut+B")), v.formats());
-        assertTrue(v.keys().contains(new MessageBox.Key("Shortcut+U", "format:UNDERLINE")), "taken even where not shown");
+        assertEquals(app.unichat.api.KeyAction.UNDERLINE, Core.keys().action("Shortcut+U", app.unichat.api.KeyState.of(
+                app.unichat.api.KeyState.Zone.COMPOSER, app.unichat.api.KeyState.Flag.CHAT_OPEN)), "taken even where not shown");
         assertEquals(new MessageBox.FormatEdit("*hola* mundo", 1, 5), box.format(chat, "BOLD", "hola mundo", 0, 4));
         assertEquals(new MessageBox.FormatEdit("hola mundo", 0, 4), box.format(chat, "UNDERLINE", "hola mundo", 0, 4),
                 "a format the chat doesn't show changes nothing");

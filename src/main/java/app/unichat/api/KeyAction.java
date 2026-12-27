@@ -5,6 +5,7 @@ package app.unichat.api;
  * The window's own (moving the focus, an overlay, a message's menu) a window does itself; the core's
  * ({@link Commands#run}) the core does.
  */
+@SuppressWarnings("PMD.ExcessivePublicCount") // every action of every part, one list every window and the wire share
 public enum KeyAction {
     NONE,
     // The window.
@@ -18,6 +19,16 @@ public enum KeyAction {
     // The message box.
     SEND, NEW_LINE, SELECT_LINE_UP, SELECT_LINE_DOWN, SELECT_TO_START, SELECT_TO_END, CANCEL_MODE, EDIT_LAST,
     BOLD, UNDERLINE, STRIKE,
+    // The timeline's own: picking several messages, and moving towards older ones (it stops following the newest).
+    PICK, PICK_RANGE, END_PICKING, TOWARDS_OLDER,
+    // One of many to choose (a chat to forward to, a picture, an emoji), the search over them, a sheet, the voice bar.
+    CHOOSE, TO_LIST, MOVE_UP, MOVE_DOWN, MOVE_LEFT, MOVE_RIGHT, DISCARD,
+    // A picture's viewer (CLOSE leaves full screen, then closes).
+    FULL_SCREEN, PREVIOUS, NEXT, FIRST, LAST, PAN_LEFT, PAN_RIGHT, PAN_UP, PAN_DOWN, PICTURE_BIGGER, PICTURE_SMALLER, FIT,
+    ACTUAL_SIZE, ROTATE,
+    // A video's player (SEEK_PART: the digit pressed, in tenths of the video).
+    PLAY_PAUSE, SEEK_BACK, SEEK_FORWARD, SKIP_BACK, SKIP_FORWARD, LOUDER, QUIETER, MUTE, FASTER, SLOWER, FRAME_NEXT,
+    FRAME_PREVIOUS, TO_START, TO_END, SEEK_PART,
     // The computer's.
     NEXT_WINDOW, PREVIOUS_WINDOW, BRING_FRONT;
 

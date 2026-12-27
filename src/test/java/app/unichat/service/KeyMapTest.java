@@ -106,10 +106,14 @@ class KeyMapTest {
     void enterFollowsTheSetting() {
         prefs.setSendOnEnter(true);
         assertEquals(KeyAction.SEND, on("Enter", Zone.COMPOSER, Flag.CHAT_OPEN));
-        for (String k : List.of("Shift+Enter", "Alt+Enter", "Shortcut+Enter")) assertEquals(KeyAction.NEW_LINE, on(k, Zone.COMPOSER, Flag.CHAT_OPEN), k);
+        for (String k : List.of("Shift+Enter", "Alt+Enter", "Shortcut+Enter", "Shortcut+Shift+Enter", "Shortcut+Alt+Enter")) {
+            assertEquals(KeyAction.NEW_LINE, on(k, Zone.COMPOSER, Flag.CHAT_OPEN), k); // Shift breaks the line, ⌘ too
+        }
         assertEquals("Enter", mac.keysOf(KeyAction.SEND));
         prefs.setSendOnEnter(false);
-        assertEquals(KeyAction.SEND, on("Shortcut+Enter", Zone.COMPOSER, Flag.CHAT_OPEN));
+        for (String k : List.of("Shortcut+Enter", "Shortcut+Shift+Enter", "Shortcut+Alt+Enter")) {
+            assertEquals(KeyAction.SEND, on(k, Zone.COMPOSER, Flag.CHAT_OPEN), k + ": ⌘ with anything sends (review)");
+        }
         for (String k : List.of("Enter", "Shift+Enter", "Alt+Enter")) assertEquals(KeyAction.NEW_LINE, on(k, Zone.COMPOSER, Flag.CHAT_OPEN), k);
         assertEquals("⌘Enter", mac.keysOf(KeyAction.SEND));
         assertEquals(KeyAction.NONE, on("Enter", Zone.LIST, Flag.CHAT_OPEN), "only in the message box");
@@ -141,6 +145,71 @@ class KeyMapTest {
         for (String k : List.of("Enter", "Space", "Menu")) assertEquals(KeyAction.MESSAGE_MENU, on(k, Zone.TIMELINE, Flag.CHAT_OPEN), k);
         assertEquals(KeyAction.TYPE_INTO_COMPOSER, on("R", Zone.LIST, Flag.CHAT_OPEN, Flag.TYPES), "R in the list is a letter");
         assertEquals(KeyAction.NONE, on("Shortcut+C", Zone.LIST, Flag.CHAT_OPEN));
+    }
+
+    @Test
+    void pickingMessagesTakesSpaceAndEscAndLeavesTheMessagesKeysAndTypingAlone() {
+        assertEquals(KeyAction.PICK, on("Space", Zone.TIMELINE, Flag.CHAT_OPEN, Flag.PICKING));
+        assertEquals(KeyAction.PICK, on("Enter", Zone.TIMELINE, Flag.CHAT_OPEN, Flag.PICKING));
+        assertEquals(KeyAction.PICK_RANGE, on("Shift+Space", Zone.TIMELINE, Flag.CHAT_OPEN, Flag.PICKING));
+        assertEquals(KeyAction.END_PICKING, on("Esc", Zone.TIMELINE, Flag.CHAT_OPEN, Flag.PICKING));
+        for (String k : List.of("R", "E", "T", "P", "Shortcut+C", "Menu")) {
+            assertEquals(KeyAction.NONE, on(k, Zone.TIMELINE, Flag.CHAT_OPEN, Flag.PICKING), k + " acts on no message while picking");
+        }
+        assertEquals(KeyAction.NONE, on("1", Zone.TIMELINE, Flag.CHAT_OPEN, Flag.PICKING, Flag.TYPES), "nor types into the box");
+        for (String k : List.of("PageUp", "Home", "Up")) assertEquals(KeyAction.TOWARDS_OLDER, on(k, Zone.TIMELINE, Flag.CHAT_OPEN, Flag.PICKING), k);
+    }
+
+    @Test
+    void aChoiceASearchASheetAndTheVoiceBarHaveTheirKeys() {
+        for (String k : List.of("Space", "Enter")) assertEquals(KeyAction.CHOOSE, on(k, Zone.CHOICE), k);
+        assertEquals(List.of(KeyAction.MOVE_UP, KeyAction.MOVE_DOWN, KeyAction.MOVE_LEFT, KeyAction.MOVE_RIGHT),
+                List.of("Up", "Down", "Left", "Right").stream().map(k -> on(k, Zone.CHOICE)).toList());
+        assertEquals(KeyAction.TO_LIST, on("Down", Zone.SEARCH));
+        assertEquals(KeyAction.CHOOSE, on("Enter", Zone.SEARCH, Flag.HAS_TEXT), "the first found");
+        assertEquals(KeyAction.NONE, on("Enter", Zone.SEARCH), "nothing searched, nothing chosen");
+        assertEquals(KeyAction.SEND, on("Shortcut+Enter", Zone.SHEET));
+        assertEquals(KeyAction.NONE, on("Enter", Zone.SHEET), "Enter alone chooses a chat");
+        assertEquals(KeyAction.DISCARD, on("Esc", Zone.VOICE));
+    }
+
+    @Test
+    void aPicturesViewerHasItsKeys() {
+        assertEquals(KeyAction.CLOSE, on("Esc", Zone.VIEWER));
+        assertEquals(KeyAction.FULL_SCREEN, on("F", Zone.VIEWER));
+        assertEquals(KeyAction.PREVIOUS, on("Left", Zone.VIEWER));
+        assertEquals(KeyAction.NEXT, on("Right", Zone.VIEWER));
+        assertEquals(KeyAction.PAN_LEFT, on("Left", Zone.VIEWER, Flag.ZOOMED), "zoomed in, the arrows move the picture");
+        assertEquals(KeyAction.PAN_RIGHT, on("Right", Zone.VIEWER, Flag.ZOOMED));
+        assertEquals(KeyAction.NEXT, on("PageDown", Zone.VIEWER, Flag.ZOOMED), "Page Down always goes on");
+        assertEquals(KeyAction.FIRST, on("Home", Zone.VIEWER));
+        assertEquals(KeyAction.LAST, on("End", Zone.VIEWER));
+        for (String k : List.of("+", "=", "Shift+=")) assertEquals(KeyAction.PICTURE_BIGGER, on(k, Zone.VIEWER), k);
+        assertEquals(KeyAction.PICTURE_SMALLER, on("-", Zone.VIEWER));
+        assertEquals(KeyAction.FIT, on("0", Zone.VIEWER));
+        assertEquals(KeyAction.ACTUAL_SIZE, on("1", Zone.VIEWER));
+        assertEquals(KeyAction.ROTATE, on("Shift+R", Zone.VIEWER));
+        assertEquals(KeyAction.NONE, on("R", Zone.LIST, Flag.CHAT_OPEN), "the viewer's keys are only the viewer's");
+    }
+
+    @Test
+    void aVideosPlayerHasItsKeys() {
+        assertEquals(KeyAction.CLOSE, on("Esc", Zone.VIDEO));
+        assertEquals(KeyAction.PLAY_PAUSE, on("Space", Zone.VIDEO));
+        assertEquals(KeyAction.NONE, on("Space", Zone.VIDEO, Flag.ON_BUTTON), "a focused button keeps Space");
+        assertEquals(KeyAction.PLAY_PAUSE, on("K", Zone.VIDEO, Flag.ON_BUTTON));
+        assertEquals(KeyAction.SEEK_BACK, on("Left", Zone.VIDEO));
+        assertEquals(KeyAction.NONE, on("Left", Zone.VIDEO, Flag.ON_SLIDER), "a focused slider keeps the arrows");
+        assertEquals(KeyAction.SEEK_FORWARD, on("Right", Zone.VIDEO, Flag.ON_BUTTON));
+        assertEquals(List.of(KeyAction.LOUDER, KeyAction.QUIETER, KeyAction.SKIP_BACK, KeyAction.SKIP_FORWARD, KeyAction.MUTE, KeyAction.FULL_SCREEN),
+                List.of("Up", "Down", "J", "L", "M", "F").stream().map(k -> on(k, Zone.VIDEO)).toList());
+        for (String k : List.of("Shift+>", "Shift+<", ">")) assertEquals(KeyAction.FASTER, on(k, Zone.VIDEO), k); // US and Spanish keyboards
+        for (String k : List.of("Shift+,", "<")) assertEquals(KeyAction.SLOWER, on(k, Zone.VIDEO), k);
+        assertEquals(KeyAction.FRAME_NEXT, on(".", Zone.VIDEO));
+        assertEquals(KeyAction.FRAME_PREVIOUS, on(",", Zone.VIDEO));
+        assertEquals(KeyAction.TO_START, on("Home", Zone.VIDEO));
+        assertEquals(KeyAction.TO_END, on("End", Zone.VIDEO));
+        for (int d = 0; d <= 9; d++) assertEquals(KeyAction.SEEK_PART, on(String.valueOf(d), Zone.VIDEO), "digit " + d);
     }
 
     @Test

@@ -93,12 +93,10 @@ final class Box implements MessageBox {
         Chat c = chatId == null ? null : svc.chat(chatId);
         boolean mic = c != null && c.features().voiceSend() != null && now != Mode.EDIT;
         String placeholder = I18n.t(Core.ai().enabled() ? "composer.placeholderAi" : "composer.placeholder");
-        List<Key> keys = new java.util.ArrayList<>(BoxKeys.of(Core.preferences().sendOnEnter()));
-        keys.addAll(BoxFormats.keys());
         List<Status> statuses = voice.preparing() ? List.of(new Status(VoiceNoting.PREPARING, I18n.t("composer.voicePreparing")))
                 : List.of();
         return new BoxView(chatId, now, title, text, placeholder, I18n.t("composer.placeholder"), I18n.t("composer.help"), mic,
-                List.copyOf(keys), chatId == null ? List.of() : Attaching.ways(), BoxFormats.of(c == null ? null : c.features()),
+                chatId == null ? List.of() : Attaching.ways(), BoxFormats.of(c == null ? null : c.features()),
                 voice.recordingIn(chatId), statuses);
     }
 
