@@ -77,7 +77,7 @@ public final class SelfCommand {
         Path program = Path.of(command.getFirst());
         Path dir = program.getParent();
         if (dir == null) return command;
-        Path other = dir.resolve(program.getFileName().toString().endsWith(".exe") ? name + ".exe" : name);
+        Path other = dir.resolve(command.getFirst().endsWith(".exe") ? name + ".exe" : name);
         if (!Files.isRegularFile(other)) return command;
         List<String> c = new ArrayList<>(command);
         c.set(0, other.toString());
