@@ -237,11 +237,12 @@ class RemoteCoreTest {
 
     /** The keys come over as the data a window keeps, and a change of Enter's setting is told; the command bar is the core's. */
     @Test
-    void theKeysAndTheCommandBarAreTheCoresOverTheWire() throws Exception {
+    void theKeysAndTheCommandBarAreTheCoresOverTheWire(@org.junit.jupiter.api.io.TempDir java.nio.file.Path dir) throws Exception {
         MockChatService svc = new MockChatService();
-        app.unichat.api.Preferences here = Core.preferences();
-        boolean sends = here.sendOnEnter();
-        app.unichat.api.KeyBindings mine = app.unichat.service.KeyMap.ROLE.bindings();
+        app.unichat.api.Preferences prefs = new app.unichat.api.MemoryPreferences(dir); // the served keys' own, whatever core the run has
+        app.unichat.service.KeyMap keys = new app.unichat.service.KeyMap(app.unichat.support.Os.mac(), () -> prefs);
+        Core.use(keys);
+        app.unichat.api.KeyBindings mine = keys.bindings();
         try (WireServer server = WireServer.start(CoreRoles.full(svc));
              RemoteCore core = RemoteCore.use(WireClient.connect(server.address(), server.token()))) {
             assertTrue(Proxy.isProxyClass(Core.keys().getClass()));
@@ -249,15 +250,13 @@ class RemoteCoreTest {
             java.util.concurrent.CompletableFuture<Void> told = new java.util.concurrent.CompletableFuture<>();
             Runnable heard = () -> told.complete(null);
             Core.keys().addChangeListener(heard);
-            here.setSendOnEnter(!sends);
+            prefs.setSendOnEnter(!prefs.sendOnEnter());
             told.get();
             Core.keys().removeChangeListener(heard);
             List<app.unichat.api.Commands.Offer> offers = core.windowRoles().commands().find("");
             app.unichat.api.Commands.Offer first = offers.getFirst();
             assertEquals(Present.of(svc.chat(Present.of(first.chatId()))).title(), Present.of(first.chat()).title(), "a chat comes whole");
             assertTrue(offers.stream().anyMatch(o -> o.action() == app.unichat.api.KeyAction.NEW_CHAT));
-        } finally {
-            here.setSendOnEnter(sends);
         }
     }
 }
