@@ -5383,6 +5383,16 @@
           "type" : "null"
         }
       } ],
+      "fits" : [ {
+        "params" : [ {
+          "$ref" : "#/$defs/Writing.BoxText",
+          "x-name" : "t"
+        } ],
+        "types" : [ "app.unichat.api.Writing$BoxText" ],
+        "result" : {
+          "type" : "boolean"
+        }
+      } ],
       "fixMessage" : [ {
         "params" : [ {
           "type" : "string",
@@ -11082,6 +11092,32 @@
       },
       "required" : [ "id", "icon", "label", "busy" ]
     },
+    "Writing.BoxText" : {
+      "x-java" : "app.unichat.api.Writing$BoxText",
+      "type" : "object",
+      "additionalProperties" : false,
+      "properties" : {
+        "@type" : {
+          "const" : "app.unichat.api.Writing$BoxText"
+        },
+        "chatId" : {
+          "type" : "string"
+        },
+        "text" : {
+          "type" : "string"
+        },
+        "from" : {
+          "type" : "integer"
+        },
+        "to" : {
+          "type" : "integer"
+        },
+        "rewrites" : {
+          "type" : [ "string", "null" ]
+        }
+      },
+      "required" : [ "chatId", "text", "from", "to" ]
+    },
     "Writing.Queued" : {
       "x-java" : "app.unichat.api.Writing$Queued",
       "type" : "object",
@@ -12601,6 +12637,14 @@
       "icon" : "text",
       "label" : "text",
       "busy" : false
+    },
+    "Writing.BoxText" : {
+      "@type" : "app.unichat.api.Writing$BoxText",
+      "chatId" : "text",
+      "text" : "text",
+      "from" : 0,
+      "to" : 0,
+      "rewrites" : null
     },
     "Writing.Queued" : {
       "@type" : "app.unichat.api.Writing$Queued",

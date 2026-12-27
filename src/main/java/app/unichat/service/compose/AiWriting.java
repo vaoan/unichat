@@ -228,14 +228,21 @@ final class AiWriting {
      */
     private void rewritten(String forChat, Message editing, String text) {
         learnFrom(forChat, List.copyOf(svc.messages(forChat)));
-        Writing.BoxText t = new Writing.BoxText(forChat, text, text.length(), text.length());
-        // Checked and handed to the window in one hold of the box: an Esc meanwhile clears the box after it, not before.
-        if (forChat.equals(box.shown()) && box.whileEditing(forChat, editing.id(), () -> tell(t))) {
-            remember(t);
-            say(I18n.t("composer.draftReady", KeyNames.key("Z")));
-        } else {
+        Writing.BoxText t = new Writing.BoxText(forChat, text, text.length(), text.length(), editing.id());
+        if (!forChat.equals(box.shown()) || !fits(t)) {
             say(I18n.t("composer.rewriteGone"));
+            return;
         }
+        put(t); // the window asks fits again as it applies it: an Esc may reach the core meanwhile
+        say(I18n.t("composer.draftReady", KeyNames.key("Z")));
+    }
+
+    /** Whether {@code t} still fits: a rewrite only while the box edits that message. */
+    boolean fits(Writing.BoxText t) {
+        String id = t.rewrites();
+        if (id == null) return true;
+        Message now = box.editTarget(t.chatId());
+        return now != null && now.id().equals(id);
     }
 
     /** Replaces the text only if it's still what was sent: the person may have kept writing. ⌘Z brings it back. */
@@ -261,16 +268,9 @@ final class AiWriting {
     }
 
     private void put(Writing.BoxText t) {
-        remember(t);
-        tell(t);
-    }
-
-    private synchronized void remember(Writing.BoxText t) {
-        texts.put(t.chatId(), t.text());
-    }
-
-    /** Hands {@code t} to the window; takes no lock (it runs holding the box's, see {@link Box#whileEditing}). */
-    private void tell(Writing.BoxText t) {
+        synchronized (this) {
+            texts.put(t.chatId(), t.text());
+        }
         Consumer<Writing.BoxText> l = onText;
         if (l != null) l.accept(t);
     }

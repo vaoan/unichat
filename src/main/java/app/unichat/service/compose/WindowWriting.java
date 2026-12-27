@@ -92,6 +92,11 @@ final class WindowWriting implements Writing {
     }
 
     @Override
+    public boolean fits(BoxText t) {
+        return ai.fits(t);
+    }
+
+    @Override
     public void onText(java.util.function.@Nullable Consumer<BoxText> listener) {
         ai.onText(listener);
     }

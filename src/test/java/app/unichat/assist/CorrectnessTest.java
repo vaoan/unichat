@@ -49,7 +49,11 @@ class CorrectnessTest {
                 "- Pone el emoji pegado a la palabra", "- Imita el acento paisa", "- Uses British spelling (colour)",
                 "- Uses informal grammar: gonna, wanna", "- Admits mistakes with 'my bad'", "- No final period on short messages",
                 "- Nunca dice «¡hola!» sino «¡epa!»", "- Sin rodeos: «¿vamos o no?»", "- Dice «sin problema ¡tranqui!»",
-                "- Rarely says no to plans; uses «¡dale!»", "- Oh, never formal"))
+                "- Rarely says no to plans; uses «¡dale!»", "- Oh, never formal",
+                "- Nunca usa mayúsculas para gritar", "- Never uses capital letters for emphasis",
+                "- Nunca escribe en mayúsculas sostenidas", "- Sin signos de exclamación: tono calmado",
+                "- Never uses punctuation for drama", "- Never punctuation-heavy, just emoji",
+                "- Prefers no punctuation at the end of short messages"))
             assertEquals(voice, Correctness.voiceOnly(voice), voice);
     }
 

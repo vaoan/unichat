@@ -5,6 +5,7 @@ import app.unichat.api.StyleCorrection;
 import app.unichat.api.AiFailure;
 
 import app.unichat.ui.FxWait;
+import app.unichat.ui.KeptPlace;
 import app.unichat.service.MockChatService;
 import javafx.application.Platform;
 import javafx.scene.Scene;
@@ -131,6 +132,59 @@ class AiReplyUiTest {
         assertTrue(rewrite.contains("What it said when sent:\nsi voy denuevo a las 5"), rewrite);
         assertTrue(prompts.stream().noneMatch(p -> p.startsWith("Draft the message")), "never a reply: " + prompts);
         assertTrue(fx(composer::isEditing), "still editing that message, to send as its edit");
+    }
+
+    /**
+     * The rewrite reaches the window, then the edit ends in the core before the window applies it: the window asks the
+     * core whether it still fits and drops it, so it can't go out as a new message.
+     */
+    @Test
+    void aRewriteArrivingAfterTheEditEndedIsNotApplied() throws Exception {
+        KeptPlace kept = KeptPlace.alone();
+        FxWait.onFx(() -> {
+            composer = new Composer(svc, errors::add, kept);
+            composer.setChat(CHAT);
+            stage.setScene(new Scene(composer, 700, 120));
+        });
+        svc.sendText(CHAT, "si voy denuevo", null).get();
+        app.unichat.model.Message mine = svc.messages(CHAT).getLast();
+        FxWait.until("on the server", () -> svc.messages(CHAT).getLast().status() != app.unichat.model.MessageStatus.SENDING);
+        CountDownLatch asked = new CountDownLatch(1);
+        CountDownLatch release = new CountDownLatch(1);
+        writer(p -> {
+            if (!p.startsWith("Rewrite a message")) return null; // learning: not this test's
+            asked.countDown();
+            try {
+                release.await();
+            } catch (InterruptedException e) {
+                return null;
+            }
+            return "Sí, voy de nuevo";
+        });
+        FxWait.onFx(() -> composer.edit(mine));
+        FxWait.until("the message in the box", () -> text().equals("si voy denuevo"));
+        press();
+        assertTrue(asked.await(10, java.util.concurrent.TimeUnit.SECONDS));
+        CountDownLatch fxHeld = new CountDownLatch(1);
+        CountDownLatch fxGo = new CountDownLatch(1);
+        Platform.runLater(() -> {
+            fxHeld.countDown();
+            try {
+                if (!fxGo.await(10, java.util.concurrent.TimeUnit.SECONDS)) errors.add("the window was held 10 s");
+            } catch (InterruptedException e) {
+                Thread.currentThread().interrupt();
+            }
+        });
+        assertTrue(fxHeld.await(10, java.util.concurrent.TimeUnit.SECONDS));
+        CountDownLatch ready = new CountDownLatch(1); // said once the rewrite is handed to the (held) window
+        kept.roles(svc).bars().onToast(t -> ready.countDown());
+        release.countDown();
+        assertTrue(ready.await(10, java.util.concurrent.TimeUnit.SECONDS));
+        kept.roles(svc).messageBox().cancelMode(CHAT); // the edit ends in the core before the window applies it
+        fxGo.countDown();
+        FxWait.settled();
+        assertEquals("si voy denuevo", text(), "the rewrite never lands in a box no longer editing");
+        assertFalse(errors.contains("the window was held 10 s"), errors.toString());
     }
 
     @Test

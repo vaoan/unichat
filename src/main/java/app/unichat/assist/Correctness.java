@@ -26,8 +26,8 @@ public final class Correctness {
             + "|without|omits?|omitted|drops?|dropped|skips?|skipped|forgets?|leaves out|missing|rarely|never|no)";
     /** What correct writing needs: accents, opening signs, capitals, apostrophes, punctuation. */
     private static final String NEEDED = "(?:tildes?|acentos?|acent[uú]|accents?|diacritics?|signos? de (?:apertura|interrogaci"
-            + "|exclamaci|pregunta)|[¿¡](?![\\p{L}\\p{N}])|may[uú]sculas?|capital letters?|capitals at|apostrophes?|ap[oó]strofes?"
-            + "|comas|commas|puntuaci[oó]n|punctuation|(?<!\\p{L})h(?!\\p{L}))";
+            + "|pregunta)|[¿¡](?![\\p{L}\\p{N}])|may[uú]scula(?:s? al| inicial)?(?!s)|capital letters? (?:at|to start)|capitals at"
+            + "|apostrophes?|ap[oó]strofes?|comas|commas|(?<!\\p{L})h(?!\\p{L}))";
     /**
      * Up to three short words between them (a sign is never swallowed as a gap: it may be the one named). Every run is bounded and possessive, so a match tried from each char of a
      * long line (a run of "¡" in a hand-edited file) reads a few dozen chars at most: linear in the line.

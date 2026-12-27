@@ -177,27 +177,23 @@ class AiWritingEditTest {
     }
 
     /**
-     * The check and the handing over are one: an Esc meanwhile waits until the rewrite is with the window, so the box's
-     * clearing comes after it, never before (review: it could land in a plain box after Esc and go out as new).
+     * What the core hands over says which message it rewrites, and whether it still fits is the core's to say when the
+     * window applies it: a window whose Esc reached the core after the rewrite left it drops it (review: over the wire
+     * the event and the Esc's answer travel apart, and it landed in a plain box to go out as new).
      */
     @Test
-    void anEscWhileTheRewriteIsHandedOverWaitsForIt() throws Exception {
+    void aRewriteFitsOnlyWhileThatMessageIsEdited() throws Exception {
         Message m = mine("si voy denuevo");
+        Message other = mine("otro");
         box.edit(chat, m.id());
-        List<Thread.State> escWas = new CopyOnWriteArrayList<>();
-        Thread[] esc = new Thread[1];
-        writing.onText(t -> {
-            esc[0] = new Thread(() -> box.cancelMode(chat), "esc");
-            esc[0].start();
-            long deadline = System.nanoTime() + 10_000_000_000L;
-            while (esc[0].getState() != Thread.State.BLOCKED && esc[0].isAlive() && System.nanoTime() < deadline) Thread.onSpinWait();
-            escWas.add(esc[0].getState());
-            put.add(t);
-        });
         writing.pressAi(chat, AiLooks.REPLY.id(), "si voy denuevo");
-        esc[0].join(10_000); // lesson-ok: test-future-join, a Thread's: the Esc it started ends before the test
-        assertEquals(List.of(Thread.State.BLOCKED), escWas, "the Esc waited for the box");
-        assertEquals("Sí, voy de nuevo a las 5", put.getFirst().text());
-        assertEquals(MessageBox.Mode.NONE, box.view(chat).mode(), "and then ended the edit");
+        Writing.BoxText t = put.getFirst();
+        assertEquals(m.id(), t.rewrites());
+        assertTrue(writing.fits(t));
+        box.edit(chat, other.id());
+        assertFalse(writing.fits(t), "another message edited");
+        box.cancelMode(chat);
+        assertFalse(writing.fits(t), "the edit ended");
+        assertTrue(writing.fits(new Writing.BoxText(chat, "un borrador", 0, 0)), "a draft or a fix always fits");
     }
 }
