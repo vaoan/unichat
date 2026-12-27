@@ -59,9 +59,9 @@ public final class HttpClients {
 
     /** The shared client of {@code kind}: built when first asked, and again once one ended. */
     public static synchronized HttpClient of(Kind kind) {
-        HttpClient c = CLIENTS.get(kind); // NOPMD: CloseResource, shared for the program's life
+        HttpClient c = CLIENTS.get(kind);
         if (c != null && !c.isTerminated()) return c;
-        HttpClient built = build(kind); // NOPMD: CloseResource, shared for the program's life
+        HttpClient built = build(kind);
         CLIENTS.put(kind, built);
         return built;
     }
