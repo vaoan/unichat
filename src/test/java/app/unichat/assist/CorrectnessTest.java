@@ -47,7 +47,9 @@ class CorrectnessTest {
         for (String voice : List.of("- Usa MAYÚSCULAS para enfatizar", "- Capitalizes whole words for emphasis",
                 "- Saluda con «¡Epa!» y nunca usa «usted»", "- Responde con «¡Dale!» casi nunca formal",
                 "- Pone el emoji pegado a la palabra", "- Imita el acento paisa", "- Uses British spelling (colour)",
-                "- Uses informal grammar: gonna, wanna", "- Admits mistakes with 'my bad'", "- No final period on short messages"))
+                "- Uses informal grammar: gonna, wanna", "- Admits mistakes with 'my bad'", "- No final period on short messages",
+                "- Nunca dice «¡hola!» sino «¡epa!»", "- Sin rodeos: «¿vamos o no?»", "- Dice «sin problema ¡tranqui!»",
+                "- Rarely says no to plans; uses «¡dale!»", "- Oh, never formal"))
             assertEquals(voice, Correctness.voiceOnly(voice), voice);
     }
 
@@ -57,7 +59,9 @@ class CorrectnessTest {
         for (String mistake : List.of("- Junta palabras: osea, aveces", "- No separa palabras (denuevo, osea)",
                 "- No usa signos de apertura", "- Sin signos de apertura ni cierre", "- No pone signos de interrogación al inicio",
                 "- Rara vez usa el signo de apertura", "- Skips apostrophes: dont, im, cant", "- Drops apostrophes",
-                "- Escribe sin puntos ni comas", "- Nunca usa tildes", "- Tildes omitidas", "- Rarely uses accents"))
+                "- Escribe sin puntos ni comas", "- Nunca usa tildes", "- Tildes omitidas", "- Rarely uses accents",
+                "- No abre los signos de pregunta", "- Empieza las frases sin mayúscula", "- Sin mayúscula inicial", "- No acentúa",
+                "- Escribe sin acentuar", "- Omite la h", "- Confunde b y v"))
             assertEquals("", Correctness.voiceOnly(mistake), mistake);
     }
 
@@ -70,5 +74,15 @@ class CorrectnessTest {
                 2. Typos kept
                 Escribe corto.
                 Omite las tildes casi siempre."""));
+    }
+
+    /** A hand-edited file can be any length: a long run of signs is read in linear time (review: it took 15 s). */
+    @Test
+    void aLongRunOfSignsIsReadInLinearTime() {
+        for (String line : List.of("¡".repeat(20_000), "- " + "¡ ".repeat(10_000), "- no " + "a ".repeat(10_000))) {
+            app.unichat.CountedReads read = new app.unichat.CountedReads(line);
+            Correctness.keepsAMistake(read);
+            assertTrue(read.perChar() < 200, "a few dozen chars read per char, not the whole line: " + read.perChar());
+        }
     }
 }

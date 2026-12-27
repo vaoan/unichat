@@ -43,7 +43,7 @@ class AiWritingEditTest {
 
     private Assistant install() {
         Assistant before = Core.assistant();
-        Core.use((Assistant) java.lang.reflect.Proxy.newProxyInstance(Assistant.class.getClassLoader(), new Class<?>[] {Assistant.class},
+        Core.use((Assistant) java.lang.reflect.Proxy.newProxyInstance(Thread.currentThread().getContextClassLoader(), new Class<?>[] {Assistant.class},
                 (proxy, m, args) -> {
                     asked.add(m.getName());
                     if (m.getName().equals("learn")) return null;
@@ -94,7 +94,7 @@ class AiWritingEditTest {
         svc.stop();
     }
 
-    private Message mine(String text) throws Exception {
+    private Message mine(String text) throws InterruptedException, java.util.concurrent.ExecutionException {
         svc.sendText(chat, text, null).get();
         Message m = svc.messages(chat).getLast();
         svc.rewrite(chat, m.id(), x -> x.setStatus(MessageStatus.SENT)); // on the server: it can be edited
@@ -174,5 +174,30 @@ class AiWritingEditTest {
         } finally {
             Core.ai().setHearVoiceNotes(hearing);
         }
+    }
+
+    /**
+     * The check and the handing over are one: an Esc meanwhile waits until the rewrite is with the window, so the box's
+     * clearing comes after it, never before (review: it could land in a plain box after Esc and go out as new).
+     */
+    @Test
+    void anEscWhileTheRewriteIsHandedOverWaitsForIt() throws Exception {
+        Message m = mine("si voy denuevo");
+        box.edit(chat, m.id());
+        List<Thread.State> escWas = new CopyOnWriteArrayList<>();
+        Thread[] esc = new Thread[1];
+        writing.onText(t -> {
+            esc[0] = new Thread(() -> box.cancelMode(chat), "esc");
+            esc[0].start();
+            long deadline = System.nanoTime() + 10_000_000_000L;
+            while (esc[0].getState() != Thread.State.BLOCKED && esc[0].isAlive() && System.nanoTime() < deadline) Thread.onSpinWait();
+            escWas.add(esc[0].getState());
+            put.add(t);
+        });
+        writing.pressAi(chat, AiLooks.REPLY.id(), "si voy denuevo");
+        esc[0].join(10_000); // lesson-ok: test-future-join, a Thread's: the Esc it started ends before the test
+        assertEquals(List.of(Thread.State.BLOCKED), escWas, "the Esc waited for the box");
+        assertEquals("Sí, voy de nuevo a las 5", put.getFirst().text());
+        assertEquals(MessageBox.Mode.NONE, box.view(chat).mode(), "and then ended the edit");
     }
 }

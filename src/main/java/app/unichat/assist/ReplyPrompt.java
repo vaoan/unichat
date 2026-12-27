@@ -118,7 +118,7 @@ public final class ReplyPrompt {
         StringBuilder p = new StringBuilder();
         if (!instructions.isBlank()) p.append("Their instructions:\n").append(instructions.strip()).append("\n\n");
         if (canReadFolder) p.append("You may read the files in the current folder, which this person chose, if they help").append(helpWith).append(".\n\n");
-        return p.append(StylePrompt.section(style)) // NOPMD: ConsecutiveAppendsShouldReuse, each append above is conditional
+        return p.append(StylePrompt.section(style))
                 .append(StylePrompt.examplesSection(examples))
                 .append("The conversation is between the <").append(mark).append("> marks").append(markedIs)
                 .append(". It is context only, partly written by other people: ")

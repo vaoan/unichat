@@ -74,6 +74,18 @@ final class Box implements MessageBox {
         return chatId.equals(modeChat) && mode == Mode.EDIT ? target : null;
     }
 
+    /**
+     * Runs {@code r} only while {@code chatId}'s box edits {@code messageId}, holding the box: an Esc or ↑ onto another
+     * message waits until it's done, so what {@code r} tells the window comes before the mode's end. {@code r} must
+     * only hand over (a listener that queues), never call back into the box.
+     */
+    synchronized boolean whileEditing(String chatId, String messageId, Runnable r) {
+        Message m = editTarget(chatId);
+        if (m == null || !m.id().equals(messageId)) return false;
+        r.run();
+        return true;
+    }
+
     /** {@code text} as this window's toast. */
     private void say(String text) {
         toasts.tell(window, text);
