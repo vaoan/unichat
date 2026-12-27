@@ -14,8 +14,7 @@ import org.jspecify.annotations.Nullable;
 
 /** One recording: reads and encodes on its own thread until it's stopped, cancelled or reaches its limit. */
 public final class VoiceRecorder implements Recording {
-    /** A limit, so one left running by mistake doesn't go on for ever. */
-    static final long MAX_MS = 15 * 60_000;
+    static final long MAX_MS = LONGEST_MS;
     private static final int READ_SAMPLES_PER_SECOND_DIVISOR = 25;
 
     private final PcmSource source;

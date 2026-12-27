@@ -72,6 +72,11 @@ final class StickerShelf {
         return shown;
     }
 
+    /** How many sets' answers (brought or failed) are kept. */
+    synchronized int held() {
+        return packs.size() + failed.size();
+    }
+
     /** The sets brought so far: one's own first, then others opened. */
     synchronized List<StickerPack> loaded() {
         List<StickerPack> out = new ArrayList<>();
@@ -152,7 +157,8 @@ final class StickerShelf {
             synchronized (this) {
                 loading.remove(url);
                 again = changedWhileAsked.remove(url);
-                if (!again) {
+                boolean stillListed = listed().stream().anyMatch(r -> r.url().equals(url)); // else let go for room meanwhile
+                if (!again && stillListed) {
                     if (err != null || p == null) {
                         failed.put(url, clock.getAsLong());
                     } else {

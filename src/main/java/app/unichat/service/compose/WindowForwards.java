@@ -157,7 +157,7 @@ final class WindowForwards implements Forwards {
 
     /**
      * Of {@code to}, the chats {@link #targets} would offer, in order: never a bridge's bot chat (where every message runs
-     * as a command) nor one that can't be written to.
+     * as a command) nor a space (a server or forum holds chats, it isn't one).
      */
     private List<String> writable(List<String> to) {
         java.util.Set<String> offered = new java.util.HashSet<>();

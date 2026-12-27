@@ -74,7 +74,7 @@ public interface Picks {
 
     boolean isFavorite(MediaLibrary.Item item);
 
-    /** Adds or takes away a favourite; whether it's one now. */
+    /** Adds or takes away a favourite, said to the window (added, removed, refused, full); whether it's one now. */
     boolean toggleFavorite(MediaLibrary.Item item);
 
     boolean isRecent(MediaLibrary.Item item);

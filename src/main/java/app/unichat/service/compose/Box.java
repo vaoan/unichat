@@ -49,7 +49,7 @@ final class Box implements MessageBox {
         this.later = later;
         this.toasts = toasts;
         this.sending = sending;
-        this.voice = new VoiceNoting(svc, work, later, this::say, this::changed, sending);
+        this.voice = new VoiceNoting(svc, work, later, this::say, this::changed, sending, this::answering);
     }
 
     void useAi(AiWriting writing) {
@@ -161,9 +161,14 @@ final class Box implements MessageBox {
 
     @Override
     public void sendVoice(String chatId) {
+        if (voice.recordingIn(chatId)) voice.send(); // the note of the chat it was told, never another's
+    }
+
+    /** What a note to {@code chatId} answers; the box leaves its mode, as a sent text does. */
+    private @Nullable String answering(String chatId) {
         String reply = replyId(chatId);
-        cancelMode(chatId); // as a sent text does
-        voice.send(reply);
+        cancelMode(chatId);
+        return reply;
     }
 
     @Override

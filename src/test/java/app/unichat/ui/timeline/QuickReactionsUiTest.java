@@ -140,11 +140,13 @@ class QuickReactionsUiTest {
             var item = new app.unichat.model.MediaLibrary.Item(app.unichat.model.MediaLibrary.Kind.STICKER, "mxc://demo/fav",
                     "image/png", 64, 64, null);
             svc.sendSticker("!family:demo", item, null).get();
+            List<String> told = new java.util.concurrent.CopyOnWriteArrayList<>();
+            app.unichat.api.WindowRoles roles = toldOfFavourites(svc, told);
             Stage[] window = new Stage[1];
             ThreadPane thread = FxWait.fx(() -> {
                 window[0] = new Stage();
                 window[0].setOpacity(0);
-                MainView view = new MainView(svc, window[0], () -> { }, url -> { });
+                MainView view = new MainView(svc, window[0], roles, () -> { }, url -> { });
                 window[0].setScene(new Scene(view, 1100, 700));
                 window[0].show();
                 view.openChatId("!family:demo");
@@ -157,6 +159,7 @@ class QuickReactionsUiTest {
                         .findFirst().orElseThrow().fire();
             });
             FxWait.settled();
+            assertEquals(List.of(item.url()), told, "asked of the window's picks, never kept by the window itself");
             var other = app.unichat.service.WindowViews.ofItsOwn(svc).composing().picks("another-window");
             assertTrue(other.favorites(app.unichat.model.MediaLibrary.Kind.STICKER).stream().anyMatch(i -> i.url().equals(item.url())),
                     "another window's picks have it");
@@ -166,6 +169,30 @@ class QuickReactionsUiTest {
             Files.deleteIfExists(library);
             app.unichat.service.picks.Libraries.forget();
         }
+    }
+
+    /** The window's roles, its picks telling {@code told} each favourite asked of them. */
+    private static app.unichat.api.WindowRoles toldOfFavourites(MockChatService svc, List<String> told) throws ReflectiveOperationException {
+        app.unichat.service.WindowViews.ofItsOwn(svc);
+        app.unichat.api.WindowRoles roles = app.unichat.service.WindowSide.roles(svc, "favourites-window");
+        app.unichat.api.Picks real = roles.picks();
+        app.unichat.api.Picks picks = (app.unichat.api.Picks) java.lang.reflect.Proxy.newProxyInstance(
+                Thread.currentThread().getContextClassLoader(), new Class<?>[] {app.unichat.api.Picks.class}, (p, m, args) -> {
+                    if (m.getName().equals("toggleFavorite")) told.add(((app.unichat.model.MediaLibrary.Item) args[0]).url());
+                    try {
+                        return m.invoke(real, args);
+                    } catch (java.lang.reflect.InvocationTargetException e) {
+                        throw e.getCause();
+                    }
+                });
+        var parts = app.unichat.api.WindowRoles.class.getRecordComponents();
+        Object[] values = new Object[parts.length];
+        Class<?>[] types = new Class<?>[parts.length];
+        for (int i = 0; i < parts.length; i++) {
+            types[i] = parts[i].getType();
+            values[i] = parts[i].getType() == app.unichat.api.Picks.class ? picks : parts[i].getAccessor().invoke(roles);
+        }
+        return app.unichat.api.WindowRoles.class.getDeclaredConstructor(types).newInstance(values);
     }
 
     private static @Nullable ThreadPane find(Node n) {

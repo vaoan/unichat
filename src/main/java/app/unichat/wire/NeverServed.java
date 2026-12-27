@@ -27,7 +27,11 @@ final class NeverServed {
             TelegramApiKeys.class, Set.of("apiHash"),
             // Writes into a folder by its handle: a page holds handles to folders (the AI's, the saving one) the person
             // never chose for a capture. Its folder-less twin writes only into the core's own.
-            app.unichat.api.Forwards.class, Set.of("saveCapture"));
+            app.unichat.api.Forwards.class, Set.of("saveCapture"),
+            // A sticker, a GIF or a forward as they're given, and a file fetched from any address: a window sends through
+            // its picks and forwards, which keep to what the core gave and to chats that take them.
+            app.unichat.service.ChatMessaging.class, Set.of("sendSticker", "sendGif", "forward"),
+            app.unichat.api.GifSearching.class, Set.of("download"));
 
     private NeverServed() {}
 

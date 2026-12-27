@@ -146,9 +146,9 @@ class LinkInspectorTest {
         for (String a : List.of("127.0.0.1", "10.0.0.1", "192.168.1.1", "172.16.0.1", "169.254.169.254", "100.64.0.1", "0.0.0.0", "::1", "fe80::1", "fd00::1", "224.0.0.1",
                 "198.18.0.1", "198.19.255.254", "240.0.0.1", "255.255.255.255", "192.0.0.8",
                 "64:ff9b::7f00:1", "64:ff9b::a00:1", "2002:7f00:1::1", "2002:c0a8:101::1", "::127.0.0.1")) {
-            assertFalse(LinkInspector.isPublic(InetAddress.getByName(a)), a);
+            assertFalse(app.unichat.support.PublicAddresses.isPublic(InetAddress.getByName(a)), a);
         }
-        for (String a : List.of("8.8.8.8", "2606:4700:4700::1111", "198.20.0.1", "192.0.2.1", "64:ff9b::808:808", "2002:808:808::1")) assertTrue(LinkInspector.isPublic(InetAddress.getByName(a)), a);
+        for (String a : List.of("8.8.8.8", "2606:4700:4700::1111", "198.20.0.1", "192.0.2.1", "64:ff9b::808:808", "2002:808:808::1")) assertTrue(app.unichat.support.PublicAddresses.isPublic(InetAddress.getByName(a)), a);
         assertFalse(open.inspect("file:///etc/passwd").get().isPresent());
         assertFalse(open.inspect("http://usuario:clave@ejemplo.org/").get().isPresent());
         assertNull(LinkInspector.kindOf("text/plain", "/a.mp4"));

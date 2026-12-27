@@ -22,7 +22,7 @@ import java.util.function.Supplier;
  * seconds: a status line says so) and sent in its chat's turn. A mic giving pure silence for 2.5 s is given up, said; a
  * recording whose chat the window leaves (while it records, or while the mic still opens) is discarded, said. The core's
  * own timer looks at the recording, so it's the same whichever window draws it, or none; a note never outgrows
- * {@link #LONGEST}: it goes then, said.
+ * {@link Recording#LONGEST_MS}: it goes then, said, as the person sending it would (answering what they reply to).
  */
 final class VoiceNoting {
     /** The shortest note that goes. */
@@ -31,8 +31,6 @@ final class VoiceNoting {
     static final long SILENT_MS = 2_500;
     /** How often the core looks at a recording (silence, its length). */
     static final long CHECK_MS = 250;
-    /** The longest note: at this it goes by itself (a microphone is never left on for good). */
-    static final long LONGEST = 15 * 60_000;
     /** The status line's id while a note is prepared. */
     static final String PREPARING = "voice";
 
@@ -42,6 +40,8 @@ final class VoiceNoting {
     private final Runnable changed;
     private final Supplier<Sending> sending;
     private final Later later;
+    /** For a chat, what the note answers, and the box leaves its mode (as a sent text does). */
+    private final java.util.function.Function<String, @Nullable String> answering;
     /**
      * The mic being opened (a token of its own: a newer ask, a discard or the window going drop it), the recording and
      * its chat, while one goes on; how many notes are being prepared. Guarded by this.
@@ -51,8 +51,10 @@ final class VoiceNoting {
     private @Nullable String chat;
     private int preparing;
 
-    VoiceNoting(ChatService svc, Executor work, Later later, Consumer<String> say, Runnable changed, Supplier<Sending> sending) {
+    VoiceNoting(ChatService svc, Executor work, Later later, Consumer<String> say, Runnable changed, Supplier<Sending> sending,
+                java.util.function.Function<String, @Nullable String> answering) {
         this.svc = svc;
+        this.answering = answering;
         this.later = later;
         this.work = work;
         this.say = say;
@@ -109,10 +111,10 @@ final class VoiceNoting {
         }
         long ms = r.durationMs();
         if (ms >= SILENT_MS && !r.anySound()) {
-            discard(I18n.t(Os.mac() ? "voiceBar.silentMac" : "voiceBar.silent"));
-        } else if (ms >= LONGEST) {
-            say.accept(I18n.t("composer.voiceLongest"));
-            send(null);
+            Recording gone = end(r); // only this one: another may have begun since the look
+            if (gone != null) cancel(gone, I18n.t(Os.mac() ? "voiceBar.silentMac" : "voiceBar.silent"));
+        } else if (ms >= Recording.LONGEST_MS) {
+            if (send(r)) say.accept(I18n.t("composer.voiceLongest"));
         } else {
             later.after(CHECK_MS, () -> check(r));
         }
@@ -151,11 +153,15 @@ final class VoiceNoting {
         synchronized (this) {
             wasOpening = opening != null;
         }
-        Recording r = end();
+        Recording r = end(null);
         if (r == null) {
             if (wasOpening && message != null) say.accept(message);
             return;
         }
+        cancel(r, message);
+    }
+
+    private void cancel(Recording r, @Nullable String message) {
         work.execute(() -> {
             try {
                 r.cancel();
@@ -166,18 +172,24 @@ final class VoiceNoting {
         if (message != null) say.accept(message);
     }
 
-    /** Sends the recording, answering {@code reply}: dropped when too short, cleaned up, then in its chat's turn. */
-    void send(@Nullable String reply) {
+    /** Sends the recording, answering what the box replies to: dropped when too short, cleaned up, then in its chat's turn. */
+    void send() {
+        send(null);
+    }
+
+    /** {@link #send()}, of {@code only} when given (another may have begun since); whether one went. */
+    private boolean send(@Nullable Recording only) {
         String to;
         Recording r;
         synchronized (this) {
             to = chat;
             r = recording;
-            if (r == null || to == null) return;
+            if (r == null || to == null || (only != null && r != only)) return false;
             recording = null;
             chat = null;
             preparing++;
         }
+        String reply = answering.apply(to);
         changed.run();
         String toChat = to;
         work.execute(() -> {
@@ -212,12 +224,15 @@ final class VoiceNoting {
                 changed.run(); // sent (it shows in the chat) or failed (said so)
             }
         });
+        return true;
     }
 
-    private @Nullable Recording end() {
+    /** Ends the recording ({@code only} when given) and the mic still opening; the one ended. */
+    private @Nullable Recording end(@Nullable Recording only) {
         Recording r;
         boolean wasOpening;
         synchronized (this) {
+            if (only != null && recording != only) return null;
             r = recording;
             wasOpening = opening != null;
             opening = null; // the mic still opening is closed as it comes

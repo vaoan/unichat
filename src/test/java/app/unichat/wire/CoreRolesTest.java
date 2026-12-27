@@ -63,6 +63,15 @@ class CoreRolesTest {
     }
 
     @Test
+    void stickersGifsAndForwardsGoOnlyThroughTheRolesThatCheckThem() {
+        com.fasterxml.jackson.databind.JsonNode roles = Contract.of(CoreRoles.full(new MockChatService())).path("roles");
+        for (String gone : java.util.List.of("sendSticker", "sendGif", "forward")) assertFalse(roles.path("chat").has(gone), gone);
+        assertFalse(roles.path("gifs").has("download"), "a file from any address");
+        assertTrue(roles.path("picks").has("sendGif") && roles.path("picks").has("sendSticker") && roles.path("forwards").has("forward"));
+        assertTrue(roles.path("chat").has("sendText"), "the rest of the chat stays");
+    }
+
+    @Test
     void secretGettersAreNeverServedToAPage() throws java.io.IOException, InterruptedException {
         try (WireServer server = WireServer.start(CoreRoles.full(new MockChatService()));
              java.net.http.HttpClient http = java.net.http.HttpClient.newBuilder().version(java.net.http.HttpClient.Version.HTTP_1_1).build()) {

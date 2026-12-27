@@ -34,7 +34,7 @@ public final class LibraryMenu {
     static void attach(Node tile, Picks library, MediaLibrary.Item item, @Nullable Runnable use, Consumer<String> toast,
                        app.unichat.service.@Nullable MediaSource svc, @Nullable Consumer<String> showSet) {
         tile.setOnContextMenuRequested(e -> {
-            ContextMenu menu = menu(library, item, use, toast);
+            ContextMenu menu = menu(library, item, use);
             if (item.kind() != MediaLibrary.Kind.EMOJI && item.url() != null && svc != null) { // only an emoji comes without where it's from
                 app.unichat.service.MediaSource from = svc;
                 menu.getItems().add(use == null ? 0 : 1, ChatMenus.item(I18n.t("library.enlarge"), () -> enlarge(tile, from, item, toast)));
@@ -68,19 +68,12 @@ public final class LibraryMenu {
         }
     }
 
-    static ContextMenu menu(Picks library, MediaLibrary.Item item, @Nullable Runnable use, Consumer<String> toast) {
+    static ContextMenu menu(Picks library, MediaLibrary.Item item, @Nullable Runnable use) {
         ContextMenu menu = new ContextMenu();
-        String what = switch (item.kind()) {
-            case EMOJI -> I18n.t("library.kind.emoji");
-            case STICKER -> I18n.t("library.kind.sticker");
-            case GIF -> I18n.t("library.kind.gif");
-        };
         if (use != null) menu.getItems().add(ChatMenus.item(I18n.t(item.kind() == MediaLibrary.Kind.EMOJI ? "library.insert" : "library.send"), use));
         boolean fav = library.isFavorite(item);
-        menu.getItems().add(ChatMenus.item(I18n.t(fav ? "message.removeFavorite" : "message.addFavorite"), () -> {
-            boolean now = library.toggleFavorite(item);
-            toast.accept(I18n.t(now ? "library.added" : "library.removed", what));
-        }));
+        menu.getItems().add(ChatMenus.item(I18n.t(fav ? "message.removeFavorite" : "message.addFavorite"),
+                () -> library.toggleFavorite(item))); // the core says how it went
         if (library.isRecent(item)) {
             menu.getItems().add(new SeparatorMenuItem());
             menu.getItems().add(ChatMenus.item(I18n.t("library.removeRecent"), () -> library.removeRecent(item)));

@@ -397,6 +397,36 @@ class AiReplyUiTest {
         assertTrue(errors.get(0).contains("Not logged in"));
     }
 
+    /** A draft ending while the person types elsewhere leaves the focus there (review: it jumped into the box). */
+    @Test
+    void aDraftEndingLeavesTheFocusWhereThePersonWent() throws Exception {
+        CountDownLatch done = new CountDownLatch(1);
+        writer(new app.unichat.service.compose.AiWriter() {
+            @Override public @Nullable String write(String p) {
+                try {
+                    done.await();
+                } catch (InterruptedException ignored) {
+                    // Same as done.
+                }
+                return null;
+            }
+
+            @Override public void cancel() { done.countDown(); }
+        });
+        javafx.scene.control.TextField elsewhere = FxWait.fx(() -> {
+            javafx.scene.control.TextField f = new javafx.scene.control.TextField();
+            stage.getScene().setRoot(new javafx.scene.layout.VBox(f, composer));
+            return f;
+        });
+        press();
+        FxWait.until("writing", () -> !button().getAccessibleText().equals(app.unichat.service.compose.AiLooks.REPLY.idle()));
+        FxWait.onFx(elsewhere::requestFocus);
+        done.countDown(); // it ends with nothing (failed or empty)
+        FxWait.until("the button back to idle", () -> button().getAccessibleText().equals(app.unichat.service.compose.AiLooks.REPLY.idle()));
+        FxWait.settled();
+        assertTrue(fx(() -> stage.getScene().getFocusOwner() == elsewhere), "the focus stays where the person went");
+    }
+
     /** A chat opened has its voice notes heard ahead once (review: the box and the window each asked). */
     @Test
     void aChatOpenedIsHeardAheadOnce() throws Exception {

@@ -17,7 +17,7 @@ import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 /** The session's sticker sets: asked again after a minute, asked again when changed while asked, a bounded list. */
-class StickerShelfTest {
+final class StickerShelfTest {
     /** Sets answered when the test says; one's own list counted. */
     static final class Sets implements StickerSets {
         final AtomicInteger listed = new AtomicInteger();
@@ -100,5 +100,15 @@ class StickerShelfTest {
         assertEquals(link("s" + StickerShelf.MOST_OPENED), listed.getFirst().url(), "the newest first");
         assertTrue(listed.stream().noneMatch(s -> s.url().equals(link("s0"))), "the oldest went");
         assertEquals(StickerShelf.MOST_OPENED, shelf.loaded().size(), "and what was brought of it");
+        assertEquals(StickerShelf.MOST_OPENED, shelf.held());
+    }
+
+    @Test
+    void aSetLetGoWhileItWasAskedKeepsNothingOfItsAnswer() {
+        for (int i = 0; i <= StickerShelf.MOST_OPENED; i++) shelf.open(link("s" + i)); // none answered yet
+        asked(link("s0")).complete(pack("s0"));
+        for (int i = 1; i <= StickerShelf.MOST_OPENED; i++) asked(link("s" + i)).completeExceptionally(new java.io.IOException("gone"));
+        assertEquals(StickerShelf.MOST_OPENED, shelf.held(), "the first one's answer came after it went: not kept");
+        assertTrue(shelf.loaded().isEmpty());
     }
 }

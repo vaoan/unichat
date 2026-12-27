@@ -45,6 +45,8 @@ public final class Picking {
     @SuppressWarnings("UnnecessaryLambda") // one instance: removeListener takes away what addListener added
     private final Runnable libraryChanged = this::libraryChanged;
     private final Map<String, WindowPicks> windows = BoundedMap.byUse(KEPT, this::forgot); // guarded by itself
+    /** The windows served in-process ({@link #hold}): never let go for room. Guarded by {@link #windows}. */
+    private final Map<String, WindowPicks> held = new java.util.HashMap<>();
     /** Windows' picks let go for room: they hear nothing more once out of the lock. Guarded by {@link #windows}. */
     private final List<WindowPicks> forgotten = new ArrayList<>();
     private volatile boolean stopped;
@@ -111,12 +113,22 @@ public final class Picking {
         WindowPicks w;
         List<WindowPicks> gone;
         synchronized (windows) {
-            w = windows.computeIfAbsent(window, this::made);
+            WindowPicks h = held.get(window);
+            w = h != null ? h : windows.computeIfAbsent(window, this::made);
             gone = List.copyOf(forgotten);
             forgotten.clear();
         }
         gone.forEach(g -> g.onChanged(null)); // let go for room: its listener with it
         return w;
+    }
+
+    /** {@code window} is served in-process and keeps its picks: never let go for room, until it goes. */
+    public void hold(String window) {
+        synchronized (windows) {
+            if (stopped || held.containsKey(window)) return;
+            WindowPicks w = windows.remove(window);
+            held.put(window, w != null ? w : made(window));
+        }
     }
 
     private void forgot(WindowPicks w) {
@@ -131,7 +143,8 @@ public final class Picking {
     public void gone(String window) {
         WindowPicks w;
         synchronized (windows) {
-            w = windows.remove(window);
+            w = held.remove(window);
+            if (w == null) w = windows.remove(window);
         }
         if (w != null) w.onChanged(null);
     }
@@ -149,7 +162,9 @@ public final class Picking {
         List<WindowPicks> all;
         synchronized (windows) {
             all = new ArrayList<>(windows.values());
+            all.addAll(held.values());
             windows.clear();
+            held.clear();
         }
         all.forEach(w -> w.onChanged(null));
         listeners.clear();

@@ -386,6 +386,15 @@ public final class WindowViews {
                 composing.forwards(window), composing.picks(window));
     }
 
+    /**
+     * {@link #roles}, for a window served in-process: it keeps them and calls them directly, so what they hold (its box,
+     * its AI, its picks) is never let go for room while it's there.
+     */
+    public WindowRoles heldRoles(String window) {
+        composing.hold(window);
+        return roles(window);
+    }
+
     /** {@code window}'s open chat: its messages' menus, rows, pins and history as the core draws them. */
     public app.unichat.api.Timeline timeline(String window) {
         return new Timelines(this, window);

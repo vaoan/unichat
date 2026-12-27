@@ -9,6 +9,7 @@ import app.unichat.model.RoomFeatures;
 import app.unichat.model.StickerPack;
 import app.unichat.service.CantSend;
 import app.unichat.support.I18n;
+import com.fasterxml.jackson.databind.node.ObjectNode;
 import org.jspecify.annotations.Nullable;
 
 import java.nio.file.Path;
@@ -92,13 +93,25 @@ final class WindowPicks implements Picks {
     }
 
     /**
-     * Whether {@code item} may be kept in the library: a sticker on the server ({@code mxc://}), a GIF there or at a
-     * provider ({@code https://}), with no more info than a sticker carries. A window hands what it likes.
+     * Whether {@code item} may be kept in the library: an emoji of the list, a sticker on the server ({@code mxc://}),
+     * a GIF there or one a provider gave the core ({@link #own}), with no more info than a sticker carries. A window
+     * hands what it likes.
      */
-    static boolean keepable(MediaLibrary.Item item) {
+    private boolean keepable(MediaLibrary.Item item) {
         String url = item.url();
-        boolean where = url.startsWith("mxc://") || (item.kind() == MediaLibrary.Kind.GIF && url.regionMatches(true, 0, "https://", 0, 8));
-        return where && url.length() <= 2048 && (item.info() == null || item.info().toString().length() <= MOST_INFO);
+        boolean where = switch (item.kind()) {
+            case EMOJI -> isEmoji(url);
+            case STICKER -> url.startsWith("mxc://");
+            case GIF -> url.startsWith("mxc://") || own(item) != null;
+        };
+        com.fasterxml.jackson.databind.JsonNode info = item.info();
+        return where && url.length() <= 2048 && (info == null || info.toString().length() <= MOST_INFO);
+    }
+
+    /** {@code item} as the library keeps it: a mark naming another sticker ({@link MediaLibrary#ORIGINAL}) is a stranger's. */
+    static MediaLibrary.Item unmarked(MediaLibrary.Item item) {
+        if (!(item.info() instanceof ObjectNode o) || !o.has(MediaLibrary.ORIGINAL)) return item;
+        return new MediaLibrary.Item(item.kind(), item.url(), item.mime(), item.width(), item.height(), o.deepCopy().without(MediaLibrary.ORIGINAL));
     }
 
     @Override public List<MediaLibrary.Item> favorites(MediaLibrary.Kind kind) { return session.library().favorites(kind); }
@@ -110,22 +123,32 @@ final class WindowPicks implements Picks {
     @Override
     public boolean toggleFavorite(MediaLibrary.Item item) {
         MediaLibrary library = session.library();
-        if (library.isFavorite(item)) return library.toggleFavorite(item); // taking one away always goes
-        if (!keepable(item)) return false;
+        String what = I18n.t("library.kind." + item.kind().name().toLowerCase(java.util.Locale.ROOT));
+        if (library.isFavorite(item)) { // taking one away always goes
+            boolean now = library.toggleFavorite(item);
+            say(I18n.t(now ? "library.added" : "library.removed", what));
+            return now;
+        }
+        if (!keepable(item)) {
+            say(I18n.t("library.notKept", what));
+            return false;
+        }
         if (library.favorites(item.kind()).size() >= MOST_FAVORITES) {
             say(I18n.t("library.favoritesFull", MOST_FAVORITES));
             return false;
         }
-        return library.toggleFavorite(item);
+        boolean now = library.toggleFavorite(unmarked(item));
+        say(I18n.t(now ? "library.added" : "library.removed", what));
+        return now;
     }
 
     @Override public boolean isRecent(MediaLibrary.Item item) { return session.library().isRecent(item); }
 
     @Override public void removeRecent(MediaLibrary.Item item) { session.library().removeRecent(item); }
 
-    @Override public void used(MediaLibrary.Item item) { if (keepable(item)) session.library().addRecent(item); }
+    @Override public void used(MediaLibrary.Item item) { if (keepable(item)) session.library().addRecent(unmarked(item)); }
 
-    @Override public void seen(MediaLibrary.Item item) { if (keepable(item)) session.library().rememberSeen(item); }
+    @Override public void seen(MediaLibrary.Item item) { if (keepable(item)) session.library().rememberSeen(unmarked(item)); }
 
     @Override
     public boolean takes(@Nullable String chatId, MediaLibrary.Kind kind) {
@@ -197,9 +220,14 @@ final class WindowPicks implements Picks {
             say(I18n.t("library.stickerNotAccepted"));
             return CompletableFuture.completedFuture(null);
         }
-        return session.svc().sendSticker(chatId, item, session.takeReply(window, chatId)).handle((v, err) -> {
+        if (item.kind() != MediaLibrary.Kind.STICKER || !keepable(item)) { // the person's own event carries what's given
+            say(I18n.t("sticker.sendFailed"));
+            return CompletableFuture.completedFuture(null);
+        }
+        MediaLibrary.Item sticker = unmarked(item);
+        return session.svc().sendSticker(chatId, sticker, session.takeReply(window, chatId)).handle((v, err) -> {
             if (err != null) say(I18n.t("sticker.sendFailed"));
-            else used(item);
+            else used(sticker);
             return null;
         });
     }
@@ -261,29 +289,37 @@ final class WindowPicks implements Picks {
             return CompletableFuture.completedFuture(null);
         }
         boolean onServer = item.url().startsWith("mxc://");
-        if (!onServer && !offered(item)) { // a provider's address the core never gave: nothing is fetched from it
+        MediaLibrary.Item gif = onServer ? item : own(item); // a provider's: the core's own, never the window's copy
+        if (gif == null) { // a provider's address the core never gave: nothing is fetched from it
             say(I18n.t("gif.sendFailed"));
             return CompletableFuture.completedFuture(null);
         }
         say(I18n.t("gif.sending"));
         String reply = session.takeReply(window, chatId);
-        CompletableFuture<Path> file = onServer ? session.svc().media(item.url(), 0, 0)
-                : CompletableFuture.supplyAsync(() -> download(item), session.work());
-        return file.thenCompose(p -> session.svc().sendGif(chatId, p, item.mime() == null ? "image/gif" : item.mime(), item.width(),
-                item.height(), reply)).handle((v, err) -> {
+        CompletableFuture<Path> file = onServer ? session.svc().media(gif.url(), 0, 0)
+                : CompletableFuture.supplyAsync(() -> download(gif), session.work());
+        return file.thenCompose(p -> session.svc().sendGif(chatId, p, gif.mime() == null ? "image/gif" : gif.mime(), gif.width(),
+                gif.height(), reply)).handle((v, err) -> {
                     if (err != null) say(failure(err));
-                    else used(item);
+                    else used(gif);
                     return null;
                 });
     }
 
-    /** Whether the core gave {@code item}: found by this window's search, or kept in the library. */
-    private boolean offered(MediaLibrary.Item item) {
+    /**
+     * The provider's GIF the core gave at {@code item}'s address, exactly: found by this window's search, or kept in the
+     * library (only what was found gets there); null when the core never gave it.
+     */
+    private MediaLibrary.@Nullable Item own(MediaLibrary.Item item) {
+        if (item.kind() != MediaLibrary.Kind.GIF) return null;
+        String url = item.url();
         synchronized (this) {
-            for (Gif g : gifsFound) if (g.item().url().equals(item.url())) return true;
+            for (Gif g : gifsFound) if (g.item().url().equals(url)) return g.item();
         }
         MediaLibrary library = session.library();
-        return library.isFavorite(item) || library.isRecent(item);
+        for (MediaLibrary.Item kept : library.favorites(MediaLibrary.Kind.GIF)) if (kept.url().equals(url)) return kept;
+        for (MediaLibrary.Item kept : library.recents(MediaLibrary.Kind.GIF)) if (kept.url().equals(url)) return kept;
+        return null;
     }
 
     /** A provider's file (an MP4 when there's one: smaller, and every bridge takes it). */

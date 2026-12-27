@@ -8,6 +8,9 @@ import java.util.function.DoubleConsumer;
 
 /** A voice note being recorded from the microphone: started once, then sent ({@link #stop}) or thrown away. */
 public interface Recording {
+    /** The longest a note records: one left running by mistake doesn't go on for ever. */
+    long LONGEST_MS = 15 * 60_000;
+
     void start();
 
     long durationMs();

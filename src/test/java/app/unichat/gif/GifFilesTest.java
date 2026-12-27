@@ -78,6 +78,28 @@ class GifFilesTest {
     }
 
     @Test
+    void aGifOnThisMachineOrItsNetworkIsNeverFetched() throws Exception {
+        java.util.concurrent.atomic.AtomicInteger hits = new java.util.concurrent.atomic.AtomicInteger();
+        HttpServer server = HttpServer.create(new InetSocketAddress(InetAddress.getLoopbackAddress(), 0), 0);
+        server.createContext("/", ex -> {
+            hits.incrementAndGet();
+            ex.sendResponseHeaders(200, -1);
+            ex.close();
+        });
+        server.start();
+        try {
+            for (String host : java.util.List.of("127.0.0.1:" + server.getAddress().getPort(), "localhost:" + server.getAddress().getPort(),
+                    String.join(".", "169", "254", "169", "254"), String.join(".", "10", "0", "0", "1"), "[::1]:" + server.getAddress().getPort())) {
+                var refused = assertThrows(java.io.IOException.class, () -> GifFiles.download("https://" + host + "/g", ".gif", GifFiles.TIMEOUT), host);
+                assertEquals(app.unichat.support.I18n.t("link.addressNotAllowed"), refused.getMessage(), host + ": refused for where it is");
+            }
+            assertEquals(0, hits.get(), "refused before anything is sent");
+        } finally {
+            server.stop(0);
+        }
+    }
+
+    @Test
     void aGifPastTheLimitStopsAndLeavesNothingBehind() throws Exception {
         HttpServer server = HttpServer.create(new InetSocketAddress(InetAddress.getLoopbackAddress(), 0), 0);
         server.createContext("/", ex -> {

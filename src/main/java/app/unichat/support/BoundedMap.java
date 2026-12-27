@@ -1,5 +1,7 @@
 package app.unichat.support;
 
+import edu.umd.cs.findbugs.annotations.SuppressFBWarnings;
+
 import java.util.LinkedHashMap;
 import java.util.Map;
 
@@ -11,6 +13,7 @@ public final class BoundedMap<K, V> extends LinkedHashMap<K, V> {
     private static final long serialVersionUID = 1L;
     private final int max;
     /** Told each value forgotten to make room (what it holds is let go there: a timer, a listener). */
+    @SuppressFBWarnings(value = "SE_TRANSIENT_FIELD_NOT_RESTORED", justification = "never serialized: these maps live in memory only; Serializable comes with LinkedHashMap, unused")
     private final transient java.util.function.Consumer<V> forgot;
 
     private BoundedMap(int max, boolean byUse, java.util.function.Consumer<V> forgot) {

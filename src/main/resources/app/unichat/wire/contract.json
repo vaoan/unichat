@@ -1,6 +1,6 @@
 {
   "$schema" : "https://json-schema.org/draft/2020-12/schema",
-  "version" : "9.0",
+  "version" : "10.0",
   "roles" : {
     "ai" : {
       "enabled" : [ {
@@ -824,23 +824,6 @@
           }
         }
       } ],
-      "forward" : [ {
-        "params" : [ {
-          "type" : "string",
-          "x-name" : "chatId"
-        }, {
-          "$ref" : "#/$defs/Message",
-          "x-name" : "message"
-        }, {
-          "type" : "boolean",
-          "x-name" : "gifs"
-        } ],
-        "types" : [ "java.lang.String", "app.unichat.model.Message", "boolean" ],
-        "result" : {
-          "type" : "null",
-          "x-job" : true
-        }
-      } ],
       "freshStickerPack" : [ {
         "params" : [ {
           "type" : "string",
@@ -1259,33 +1242,6 @@
           "x-job" : true
         }
       } ],
-      "sendGif" : [ {
-        "params" : [ {
-          "type" : "string",
-          "x-name" : "chatId"
-        }, {
-          "type" : "string",
-          "x-handle" : true,
-          "x-name" : "file"
-        }, {
-          "type" : "string",
-          "x-name" : "mime"
-        }, {
-          "type" : "integer",
-          "x-name" : "width"
-        }, {
-          "type" : "integer",
-          "x-name" : "height"
-        }, {
-          "type" : [ "string", "null" ],
-          "x-name" : "replyToId"
-        } ],
-        "types" : [ "java.lang.String", "java.nio.file.Path", "java.lang.String", "int", "int", "java.lang.String" ],
-        "result" : {
-          "type" : "null",
-          "x-job" : true
-        }
-      } ],
       "sendQueuedFile" : [ {
         "params" : [ {
           "type" : "string",
@@ -1305,23 +1261,6 @@
           "x-name" : "progress"
         } ],
         "types" : [ "java.lang.String", "java.nio.file.Path", "java.lang.String", "app.unichat.service.SendAs", "java.util.function.DoubleConsumer" ],
-        "result" : {
-          "type" : "null",
-          "x-job" : true
-        }
-      } ],
-      "sendSticker" : [ {
-        "params" : [ {
-          "type" : "string",
-          "x-name" : "chatId"
-        }, {
-          "$ref" : "#/$defs/MediaLibrary.Item",
-          "x-name" : "item"
-        }, {
-          "type" : [ "string", "null" ],
-          "x-name" : "replyToId"
-        } ],
-        "types" : [ "java.lang.String", "app.unichat.model.MediaLibrary$Item", "java.lang.String" ],
         "result" : {
           "type" : "null",
           "x-job" : true
@@ -2234,20 +2173,6 @@
         "types" : [ ],
         "result" : {
           "type" : "integer"
-        }
-      } ],
-      "download" : [ {
-        "params" : [ {
-          "type" : "string",
-          "x-name" : "url"
-        }, {
-          "type" : "string",
-          "x-name" : "ext"
-        } ],
-        "types" : [ "java.lang.String", "java.lang.String" ],
-        "result" : {
-          "type" : "string",
-          "x-handle" : true
         }
       } ],
       "providers" : [ {

@@ -36,9 +36,16 @@ class VoiceNotesTest {
         volatile double level = 0.3;
         volatile boolean sound = true;
         final List<String> done = new CopyOnWriteArrayList<>();
+        /** Run at the next look at its length (another thread's doing, in between). */
+        volatile @Nullable Runnable onLook;
 
         @Override public void start() { done.add("start"); }
-        @Override public long durationMs() { return ms; }
+        @Override public long durationMs() {
+            Runnable r = onLook;
+            onLook = null;
+            if (r != null) r.run();
+            return ms;
+        }
         @Override public double level() { return level; }
         @Override public boolean anySound() { return sound; }
         @Override public VoiceNote stop() {
@@ -215,18 +222,68 @@ class VoiceNotesTest {
     }
 
     @Test
-    void aNoteAtItsLongestGoesByItselfSaid() throws Exception {
+    void aNoteAtItsLongestGoesByItselfSaidAnsweringTheReply() throws Exception {
+        Message theirs = svc.messages(chat).stream().filter(m -> !m.outgoing()).findFirst().orElseThrow();
+        box.reply(chat, theirs.id());
         box.record(chat).get();
-        rec.ms = VoiceNoting.LONGEST - 1;
+        rec.ms = Recording.LONGEST_MS - 1;
         later.runDue(VoiceNoting.CHECK_MS);
         assertTrue(box.view(chat).recording());
-        rec.ms = VoiceNoting.LONGEST;
+        rec.ms = Recording.LONGEST_MS;
         later.runDue(VoiceNoting.CHECK_MS);
         assertFalse(box.view(chat).recording());
-        assertEquals(List.of(chat + ":" + VoiceNoting.LONGEST), svc.voice);
+        assertEquals(List.of(chat + ":" + Recording.LONGEST_MS + "↩" + theirs.id()), svc.voice, "as the person sending it would");
+        assertEquals(MessageBox.Mode.NONE, box.view(chat).mode(), "the reply was the note's");
         assertEquals(I18n.t("composer.voiceLongest"), toasts.getFirst());
         later.runDue(VoiceNoting.CHECK_MS);
         assertEquals(1, svc.voice.size(), "sent once: nothing looks at it any more");
+    }
+
+    @Test
+    void aLookAtARecordingEndedMeanwhileLeavesTheNextOneAlone() throws Exception {
+        for (boolean silent : new boolean[] {false, true}) {
+            Fake next = new Fake();
+            box.record(chat).get();
+            rec.sound = !silent;
+            rec.ms = silent ? VoiceNoting.SILENT_MS : Recording.LONGEST_MS;
+            rec.onLook = () -> { // the person discards it and records again while the core looks
+                box.discardVoice();
+                Core.use(new Mic(next));
+                try {
+                    box.record(chat).get(); // done at once: the core's work runs in place
+                } catch (Exception e) {
+                    throw new AssertionError(e);
+                }
+            };
+            later.runDue(VoiceNoting.CHECK_MS);
+            assertTrue(box.view(chat).recording(), "the new one goes on (silent: " + silent + ")");
+            assertFalse(next.done.contains("cancel"), next.done.toString());
+            assertTrue(svc.voice.isEmpty(), svc.voice.toString());
+            box.discardVoice();
+            Core.use(new Mic(rec));
+        }
+    }
+
+    @Test
+    void aWindowServedInProcessIsNeverLetGoForRoom(@org.junit.jupiter.api.io.TempDir Path dir) throws Exception {
+        views.composing().picking().useLibrary(new app.unichat.model.MediaLibrary(dir.resolve("lib.json")));
+        var roles = views.heldRoles("w"); // the Java window keeps these and calls them directly
+        List<String> heard = new CopyOnWriteArrayList<>();
+        roles.picks().onChanged(() -> heard.add("picks"));
+        roles.messageBox().record(chat).get();
+        for (int i = 0; i < Composing.KEPT; i++) {
+            views.composing().box("other-" + i);
+            views.composing().picks("other-" + i);
+        }
+        assertTrue(views.composing().keeps("w"));
+        assertTrue(box.view(chat).recording(), "its recording goes on");
+        assertFalse(rec.done.contains("cancel"), rec.done.toString());
+        org.junit.jupiter.api.Assertions.assertSame(roles.messageBox(), views.composing().box("w"), "the same box it holds");
+        roles.picks().toggleFavorite(new app.unichat.model.MediaLibrary.Item(app.unichat.model.MediaLibrary.Kind.STICKER, "mxc://s/a", "image/png", 8, 8, null));
+        assertFalse(heard.isEmpty(), "its picks still hear the library");
+        states.gone("w");
+        assertFalse(views.composing().keeps("w"), "until it goes");
+        assertTrue(rec.done.contains("cancel"));
     }
 
     @Test

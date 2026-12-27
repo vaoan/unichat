@@ -257,10 +257,7 @@ final class MessageActionsUi {
             case FORWARD -> onForward.accept(m);
             case OPEN_FILE -> media.openFile(m);
             case SAVE_AS -> { if (scene.get() != null) MediaSaver.save(scene.get().getWindow(), svc, m, toast); }
-            case FAVORITE -> {
-                boolean now = picks.toggleFavorite(MediaItems.of(m));
-                toast.accept(I18n.t(now ? "message.favoriteAdded" : "message.favoriteRemoved"));
-            }
+            case FAVORITE -> picks.toggleFavorite(MediaItems.of(m)); // the core says how it went
             case SHOW_SET -> onShowStickerSet.accept(i.value());
             case FIX -> {
                 MessageFixer fix = fixer; // optional (setFixer): nothing to do without one

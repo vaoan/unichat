@@ -62,8 +62,16 @@ final class ComposerAi {
         draw(ai, AiLooks.REPLY.id(), v);
         draw(fix, AiLooks.FIX.id(), v);
         boolean working = !v.working().isEmpty();
-        if (wasWorking && !working) box.focus(); // done, failed or cancelled: the person goes on typing
+        if (wasWorking && !working && focusWasHere()) box.focus(); // done, failed or cancelled: the person goes on typing
         wasWorking = working;
+    }
+
+    /** Whether the focus is on a button of the AI's, or nowhere: never taken from where the person went meanwhile. */
+    private boolean focusWasHere() {
+        javafx.scene.Scene scene = ai.node().getScene();
+        Node owner = scene == null ? null : scene.getFocusOwner();
+        for (Node at = owner; at != null; at = at.getParent()) if (at == ai.node() || at == fix.node()) return true;
+        return owner == null;
     }
 
     private static void draw(AiReplyButton b, String id, Writing.WritingView v) {

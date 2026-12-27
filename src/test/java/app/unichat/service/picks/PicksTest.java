@@ -42,7 +42,10 @@ class PicksTest {
 
         @Override public void keepSaved(java.util.Collection<String> urls) { saved = java.util.Set.copyOf(urls); }
 
+        final List<MediaLibrary.Item> stickers = new CopyOnWriteArrayList<>();
+
         @Override public CompletableFuture<Void> sendSticker(String chatId, MediaLibrary.Item item, @Nullable String replyToId) {
+            stickers.add(item);
             sent.add("sticker:" + item.url() + (replyToId == null ? "" : "↩" + replyToId));
             return CompletableFuture.completedFuture(null);
         }
@@ -230,14 +233,21 @@ class PicksTest {
         picks.used(new MediaLibrary.Item(MediaLibrary.Kind.STICKER, "file:///x", "image/png", 8, 8, null));
         assertTrue(picks.favorites(MediaLibrary.Kind.STICKER).isEmpty());
         assertTrue(picks.recents(MediaLibrary.Kind.STICKER).isEmpty());
-        assertTrue(picks.toggleFavorite(new MediaLibrary.Item(MediaLibrary.Kind.GIF, "https://p/g.gif", "image/gif", 8, 8, null)),
-                "a provider's GIF is kept");
+        assertFalse(picks.toggleFavorite(new MediaLibrary.Item(MediaLibrary.Kind.GIF, "https://p/g.gif", "image/gif", 8, 8, null)),
+                "a provider's GIF the core never gave");
+        assertEquals(I18n.t("library.notKept", I18n.t("library.kind.gif")), toasts.getLast(), "said");
+        picks.searchGifs("g");
+        later.runAll();
+        assertTrue(picks.toggleFavorite(picks.gifs().found().getFirst().item()), "one the core found is kept");
+        assertEquals(I18n.t("library.added", I18n.t("library.kind.gif")), toasts.getLast(), "the core says how it went");
+        toasts.clear();
         for (int i = 0; i < WindowPicks.MOST_FAVORITES; i++) {
             picks.toggleFavorite(new MediaLibrary.Item(MediaLibrary.Kind.STICKER, "mxc://s/" + i, "image/png", 8, 8, null));
         }
+        toasts.clear();
         assertFalse(picks.toggleFavorite(new MediaLibrary.Item(MediaLibrary.Kind.STICKER, "mxc://s/more", "image/png", 8, 8, null)));
         assertEquals(WindowPicks.MOST_FAVORITES, picks.favorites(MediaLibrary.Kind.STICKER).size());
-        assertEquals(List.of(I18n.t("library.favoritesFull", WindowPicks.MOST_FAVORITES)), toasts);
+        assertEquals(List.of(I18n.t("library.favoritesFull", WindowPicks.MOST_FAVORITES)), toasts, "only that: nothing was removed");
         assertFalse(picks.toggleFavorite(new MediaLibrary.Item(MediaLibrary.Kind.STICKER, "mxc://s/0", "image/png", 8, 8, null)),
                 "taking one away still goes");
     }
@@ -252,5 +262,54 @@ class PicksTest {
         Gif found = picks.gifs().found().getFirst();
         picks.sendGif(chat, found.item()).get();
         assertEquals(List.of(found.item().url()), provider.downloaded, "one it found goes");
+    }
+
+    @Test
+    void aGifAWindowKeptOrDressedAsAKeptOneIsNeverFetched() throws Exception {
+        MediaLibrary.Item planted = new MediaLibrary.Item(MediaLibrary.Kind.GIF, "https://169.254.169.254/latest/meta-data", "image/gif", 8, 8, null);
+        picks.toggleFavorite(planted);
+        picks.used(planted);
+        picks.seen(planted);
+        assertTrue(picks.favorites(MediaLibrary.Kind.GIF).isEmpty() && picks.recents(MediaLibrary.Kind.GIF).isEmpty(), "never kept");
+        picks.searchGifs("ga");
+        later.runAll();
+        MediaLibrary.Item real = picks.gifs().found().getFirst().item();
+        picks.toggleFavorite(real);
+        picks.searchGifs("otro");
+        later.runAll(); // the found list moves on: the favourite is what's left of it
+        MediaLibrary.Item dressed = new MediaLibrary.Item(MediaLibrary.Kind.GIF, planted.url(), real.mime(), real.width(), real.height(), real.info());
+        picks.sendGif(chat, dressed).get();
+        picks.sendGif(chat, planted).get();
+        assertTrue(provider.downloaded.isEmpty(), "the same sizes aren't the same address: " + provider.downloaded);
+        picks.sendGif(chat, new MediaLibrary.Item(MediaLibrary.Kind.GIF, real.url(), "video/mp4", 1, 1, null)).get();
+        assertEquals(List.of(real.url()), provider.downloaded);
+        assertEquals(".gif", svc.sent.getLast().substring(svc.sent.getLast().lastIndexOf('.')), "the core's own item, not the window's copy");
+    }
+
+    @Test
+    void emojiAreKeptAsRecentsAndFavourites() {
+        picks.used(MediaLibrary.emoji("🔥"));
+        assertEquals(List.of("🔥"), picks.recents(MediaLibrary.Kind.EMOJI).stream().map(MediaLibrary.Item::url).toList());
+        assertTrue(picks.toggleFavorite(MediaLibrary.emoji("👍🏽")));
+        assertFalse(picks.toggleFavorite(MediaLibrary.emoji("not one")));
+        assertEquals(List.of("👍🏽"), picks.favorites(MediaLibrary.Kind.EMOJI).stream().map(MediaLibrary.Item::url).toList());
+    }
+
+    @Test
+    void aStickerGoesOnlyFromTheServerAndNeverWithAStrangersMark() throws Exception {
+        picks.sendSticker(chat, new MediaLibrary.Item(MediaLibrary.Kind.STICKER, "https://x/s.png", "image/png", 8, 8, null)).get();
+        com.fasterxml.jackson.databind.JsonNode big = new ObjectMapper().readTree("{\"x\":\"" + "a".repeat(WindowPicks.MOST_INFO) + "\"}");
+        picks.sendSticker(chat, new MediaLibrary.Item(MediaLibrary.Kind.STICKER, "mxc://s/big", "image/png", 8, 8, big)).get();
+        assertTrue(svc.sent.isEmpty(), svc.sent.toString());
+        assertEquals(List.of(I18n.t("sticker.sendFailed"), I18n.t("sticker.sendFailed")), toasts);
+        com.fasterxml.jackson.databind.JsonNode marked = new ObjectMapper().readTree(
+                "{\"size\":3,\"" + MediaLibrary.ORIGINAL + "\":{\"kind\":\"STICKER\",\"url\":\"mxc://their/choice\"}}");
+        MediaLibrary.Item theirs = new MediaLibrary.Item(MediaLibrary.Kind.STICKER, "mxc://s/t", "image/png", 8, 8, marked);
+        picks.seen(theirs);
+        assertFalse(app.unichat.Present.of(picks.recents(MediaLibrary.Kind.STICKER).getFirst().info()).has(MediaLibrary.ORIGINAL), "kept without it");
+        picks.sendSticker(chat, theirs).get();
+        com.fasterxml.jackson.databind.JsonNode went = app.unichat.Present.of(svc.stickers.getFirst().info());
+        assertFalse(went.has(MediaLibrary.ORIGINAL), "it would name what my echo is taken for");
+        assertEquals(3, went.path("size").asInt(), "the rest goes");
     }
 }

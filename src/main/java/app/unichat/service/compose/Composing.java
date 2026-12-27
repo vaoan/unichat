@@ -28,6 +28,8 @@ public final class Composing {
      * ended as a window gone is, out of the lock. Guarded by itself.
      */
     private final Map<String, Parts> windows = BoundedMap.byUse(KEPT, this::forgot);
+    /** The windows served in-process ({@link #hold}): their roles hold the parts, so never let go for room. Guarded by {@link #windows}. */
+    private final Map<String, Parts> held = new java.util.HashMap<>();
     /** The parts let go for room, ended once out of the lock. Guarded by {@link #windows}. */
     private final List<Parts> forgotten = new ArrayList<>();
     /** The session's forward going on, every window's bar. */
@@ -104,7 +106,21 @@ public final class Composing {
     /** {@code window}'s parts, made the first time it asks (null once the session ended: kept nowhere). Holds the lock. */
     private @Nullable Parts parts(String window) {
         if (stopped) return null;
-        return windows.computeIfAbsent(window, w -> new Parts(made(w)));
+        Parts h = held.get(window);
+        return h != null ? h : windows.computeIfAbsent(window, w -> new Parts(made(w)));
+    }
+
+    /**
+     * {@code window} is served in-process: it keeps its roles (its box, its AI, its picks) and calls them, never through
+     * this map, so they're never let go for room while it's there; until it goes.
+     */
+    public void hold(String window) {
+        synchronized (windows) {
+            if (stopped || held.containsKey(window)) return;
+            Parts p = windows.remove(window);
+            held.put(window, p != null ? p : new Parts(made(window)));
+        }
+        picking().hold(window);
     }
 
     /** {@code window}'s forwarding, deleting and capture sending: the same one each time while it's kept. */
@@ -205,7 +221,8 @@ public final class Composing {
     public void moved(String window, Place place) {
         Parts p;
         synchronized (windows) {
-            p = windows.get(window);
+            p = held.get(window);
+            if (p == null) p = windows.get(window);
         }
         if (p != null) p.box.placed(place.chatId());
     }
@@ -216,7 +233,8 @@ public final class Composing {
         WindowWriting w = null;
         WindowForwards f = null;
         synchronized (windows) {
-            p = windows.remove(window);
+            p = held.remove(window);
+            if (p == null) p = windows.remove(window);
             if (p != null) {
                 w = p.writing;
                 f = p.forwards;
@@ -235,7 +253,9 @@ public final class Composing {
         List<WindowForwards> fs = new ArrayList<>();
         synchronized (windows) {
             all = new ArrayList<>(windows.values());
+            all.addAll(held.values());
             windows.clear();
+            held.clear();
             for (Parts p : all) {
                 ws.add(p.writing);
                 fs.add(p.forwards);
@@ -292,7 +312,7 @@ public final class Composing {
     /** Whether {@code window} has its parts kept now (tests). */
     boolean keeps(@Nullable String window) {
         synchronized (windows) {
-            return windows.containsKey(window);
+            return held.containsKey(window) || windows.containsKey(window);
         }
     }
 }
