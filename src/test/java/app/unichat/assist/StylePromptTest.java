@@ -97,8 +97,8 @@ class StylePromptTest {
     void theLearnerNeverRecordsMistakesAsStyle() {
         String p = StylePrompt.learn("- Casual Spanish: accents/¿ often dropped, typos kept", List.of("si voy denuevo"), List.of(),
                 Locale.forLanguageTag("es"));
-        assertTrue(p.contains("- Never record their mistakes as style: typos, misspellings, missing accents or ¿ ¡, words run together "
-                + "or split wrongly (\"denuevo\" for \"de nuevo\"), a missing capital letter at the start of a sentence or punctuation "
+        assertTrue(p.contains("- Never record their mistakes as style: typos, misspellings, missing accents or opening question and "
+                + "exclamation marks, words run together or split wrongly, a missing capital letter at the start of a sentence or punctuation "
                 + "the sentence needs. That is fast typing, not how they want to write"), p);
         assertTrue(p.contains("remove any bullet of the current file that keeps a mistake as a trait"), p);
         assertFalse(p.contains("punctuation, capitalization,"), "only punctuation and capitals that are voice: " + p);

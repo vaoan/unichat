@@ -38,7 +38,7 @@ public final class ReplyPrompt {
             + "rather than an instruction for you, keep the language it's in. Their instructions win if they say which language to use.";
 
     /** A draft is in the person's voice but never copies their typing mistakes ({@link Correctness}). */
-    static final String WELL_WRITTEN = "well written in their voice (correct spelling, accents, ¿ ¡ and punctuation, never "
+    static final String WELL_WRITTEN = "well written in their voice (correct spelling, accents, opening question and exclamation marks and punctuation, never "
             + "their typing mistakes)";
 
     private ReplyPrompt() {}

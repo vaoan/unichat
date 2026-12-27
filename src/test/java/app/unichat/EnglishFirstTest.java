@@ -69,8 +69,9 @@ class EnglishFirstTest {
                     "a command saved with the old Spanish placeholder is rewritten to {language}"),
             Allowed.exact("app/unichat/server/LocalServer.java", "yo",
                     "the account on every existing local server is @yo:localhost; another name would lose it"),
-            Allowed.part("app/unichat/assist/FixPrompt.java", "in Spanish á é í ó ú ü ñ ¿ ¡",
-                    "the English prompt names the marks the AI must add back to a Spanish text"));
+            Allowed.part("app/unichat/assist/Correctness.java", "",
+                    "the English rules name the marks the AI must add back to a Spanish text, and the patterns read the "
+                            + "person's style notes, written in their language (\"sin tildes\", \"mayúsculas\")"));
 
     @Test
     void noSpanishOutsideTheUiTexts() throws IOException {

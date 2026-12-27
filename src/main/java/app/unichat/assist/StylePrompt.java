@@ -52,8 +52,8 @@ public final class StylePrompt {
                 .append("(…, !!!, ?!), capitals for emphasis, message length, greetings and sign-offs, language and variety, how they ")
                 .append("mix languages, and what they avoid saying.\n")
                 // They write fast: a style that keeps their mistakes made fixes and drafts worse (Correctness).
-                .append("- Never record their mistakes as style: typos, misspellings, missing accents or ¿ ¡, words run together ")
-                .append("or split wrongly (\"denuevo\" for \"de nuevo\"), a missing capital letter at the start of a sentence or ")
+                .append("- Never record their mistakes as style: typos, misspellings, missing accents or opening question and ")
+                .append("exclamation marks, words run together or split wrongly, a missing capital letter at the start of a sentence or ")
                 .append("punctuation the sentence needs. That is fast typing, not how they want to write: what is written for them is ")
                 .append("always correct. Leave such things out, and remove any bullet of the current file that keeps a mistake as a ")
                 .append("trait (keep the rest of what it says).\n")
