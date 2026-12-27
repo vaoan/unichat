@@ -254,7 +254,8 @@ class TimelineFollowUiTest {
         w.key(KeyCode.ENTER, false);
         w.svc.receive(CHAT, "justo a la vez");
         w.svc.receive(CHAT, "y otro");
-        FxWait.until("all show", () -> "y otro".equals(w.newest().body()) && w.showsNewest());
+        // The box sends through the core, off the window's thread: what was sent may land before or after what arrives.
+        FxWait.until("all show", () -> w.has("una\ndos\ntres") && w.has("y otro") && w.showsNewest());
         frames.stop("sending while messages arrive");
     }
 
@@ -346,7 +347,7 @@ class TimelineFollowUiTest {
         w.type("en\nuna\nventana\nbajita");
         w.key(KeyCode.ENTER, false);
         w.svc.receive(CHAT, "respuesta");
-        FxWait.until("it shows", () -> "respuesta".equals(w.newest().body()) && w.showsNewest());
+        FxWait.until("it shows", () -> w.has("en\nuna\nventana\nbajita") && w.has("respuesta") && w.showsNewest()); // in either order
         frames.stop("writing and sending in a short window");
     }
 }

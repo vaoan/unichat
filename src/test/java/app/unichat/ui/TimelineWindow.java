@@ -296,6 +296,9 @@ final class TimelineWindow {
 
     Message newest() { return svc.messages(CHAT).getLast(); }
 
+    /** Whether the chat holds a message that says {@code body}. */
+    boolean has(String body) { return svc.messages(CHAT).stream().anyMatch(m -> body.equals(m.body())); }
+
     /** ⌘+ / ⌘- / ⌘0 on the window: the text bigger, smaller or back to 100 % (Ctrl on Linux: both are pressed). */
     void zoom(KeyCode code) throws InterruptedException {
         FxWait.onFx(() -> {
