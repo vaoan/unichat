@@ -41,6 +41,7 @@ public final class CoreWiring {
 
     public static void useTheRealCore() {
         Core.use(UpdateChecker.get());
+        Core.use(app.unichat.update.BridgeChecker.get());
         Core.use(CloakJob.get());
         Core.use(TelegramKeys.ROLE);
         Core.use(LocalServer.BRIDGES);

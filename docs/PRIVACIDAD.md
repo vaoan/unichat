@@ -22,7 +22,7 @@ no se envía nada por su cuenta a quien lo hizo.
 |---|---|---|
 | Tus mensajes y lo que envías | La red de cada chat | Siempre: es la app |
 | La descarga de los puentes y del servidor | GitHub (mautrix y el repositorio de Unichat) | Al conectar una red por primera vez, o al actualizar |
-| Buscar actualizaciones | La API de GitHub (`api.github.com`), sin datos tuyos | Una vez al día, si está activado (Ajustes → Privacidad) |
+| Buscar actualizaciones (las de Unichat y las versiones de los puentes que usa este equipo) | La API de GitHub (`api.github.com`), sin datos tuyos | Una vez al día, si está activado (Ajustes → Privacidad) |
 | ffmpeg y el modelo de Whisper o de RNNoise | GitHub y Hugging Face | La primera vez que se necesitan (ffmpeg se apaga en Ajustes → Redes → Instalar el conversor automáticamente) |
 | Lo que necesita proteger una foto contra la IA: uv y Python, PyTorch, el codificador de imágenes de Stable Diffusion y el patrón de Mist | GitHub, PyPI (`pypi.org`, `files.pythonhosted.org`) y Hugging Face | Solo la primera vez que eliges «Foto protegida contra IA…» en el clip, después de avisarte. La foto se protege en tu equipo y solo va al chat |
 | Lo que lleva un enlace (un video, fotos), en un chat con «Guardar lo que envíen en este chat» encendido (el engranaje de su perfil), o cuando eliges «Guardar enlace» en el menú de un mensaje: yt-dlp, y gallery-dl si lo tienes | GitHub (yt-dlp, la primera vez) y luego el sitio del enlace (YouTube, Instagram, TikTok…). Si pones las cookies de un sitio en un archivo llamado `*cookie*.txt` en tu carpeta de Descargas, van a ese sitio, como cuando inicias sesión en él | Solo para esos chats y esos enlaces; lo guardado queda en tu equipo (y en tu almacenamiento, si conectaste uno) |

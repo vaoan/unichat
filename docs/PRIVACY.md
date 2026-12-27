@@ -22,7 +22,7 @@ nothing is sent on its own to whoever made it.
 |---|---|---|
 | Your messages and what you send | Each chat's network | Always: that's the app |
 | The download of the bridges and the server | GitHub (mautrix and Unichat's repository) | When connecting a network for the first time, or when updating |
-| Checking for updates | GitHub's API (`api.github.com`), with no data of yours | Once a day, if turned on (Settings → Privacy) |
+| Checking for updates (Unichat's, and the releases of the bridges this computer runs) | GitHub's API (`api.github.com`), with no data of yours | Once a day, if turned on (Settings → Privacy) |
 | ffmpeg and the Whisper or RNNoise model | GitHub and Hugging Face | The first time they're needed (ffmpeg is turned off in Settings → Networks → Install the converter automatically) |
 | What protecting a photo from AI needs: uv and Python, PyTorch, Stable Diffusion's image encoder and Mist's pattern | GitHub, PyPI (`pypi.org`, `files.pythonhosted.org`) and Hugging Face | Only the first time you choose "Photo protected from AI…" in the clip, after it tells you so. The photo itself is protected on your computer and only goes to the chat |
 | What a link leads to (a video, photos), in a chat with "Save what they send in this chat" on (the gear in its profile), or when you choose "Save link" in a message's menu: yt-dlp, and gallery-dl if you have it | GitHub (yt-dlp, the first time), then the link's site (YouTube, Instagram, TikTok…). If you put a site's cookies in a file named `*cookie*.txt` in your Downloads folder, they go to that site, as when you're signed in there | Only for those chats and those links; what's saved stays on your computer (and in your storage, if you connected one) |
