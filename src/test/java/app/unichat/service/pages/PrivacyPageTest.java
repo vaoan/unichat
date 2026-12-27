@@ -27,6 +27,7 @@ class PrivacyPageTest {
     @TempDir
     Path dir;
     private final Preferences before = Core.preferences();
+    private final app.unichat.api.BridgeReleases bridgesBefore = Core.bridgeReleases();
     private final AppLogs logsBefore = Core.logs();
     private final AppUpdates updatesBefore = Core.updates();
 
@@ -38,6 +39,7 @@ class PrivacyPageTest {
         Core.use(before);
         Core.use(logsBefore);
         Core.use(updatesBefore);
+        Core.use(bridgesBefore);
     }
 
     @Test
@@ -89,5 +91,13 @@ class PrivacyPageTest {
         new PrivacyPage().draw(Contexts.plain()).set("privacy.checkUpdates", "false");
         assertFalse(Core.preferences().checkUpdates());
         assertEquals(1, updates.settingChanges());
+    }
+
+    @Test
+    void turningUpdateChecksOffTellsTheBridgesReleasesToo() {
+        app.unichat.service.FakeBridgeReleases bridges = new app.unichat.service.FakeBridgeReleases();
+        Core.use(bridges);
+        new PrivacyPage().draw(Contexts.plain()).set("privacy.checkUpdates", "false");
+        assertEquals(1, bridges.settingChanges(), "the gear's mark goes with the checks");
     }
 }

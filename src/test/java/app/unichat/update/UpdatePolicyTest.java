@@ -5,6 +5,8 @@ import app.unichat.api.Release;
 import app.unichat.Present;
 import org.junit.jupiter.api.Test;
 
+import java.util.List;
+
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNull;
@@ -37,6 +39,10 @@ class UpdatePolicyTest {
         assertEquals(UpdatePolicy.RELEASES, Present.of(UpdatePolicy.parse("{\"tag_name\":\"v2\",\"html_url\":\"javascript:alert(1)\"}")).url());
         assertEquals(UpdatePolicy.RELEASES, Present.of(UpdatePolicy.parse("{\"tag_name\":\"v2\",\"html_url\":\"https://github.com.evil.test/x\"}")).url());
         assertEquals(UpdatePolicy.RELEASES, Present.of(UpdatePolicy.parse("{\"tag_name\":\"v2\"}")).url());
+        for (String way : List.of("/%2e%2e/%2e%2e/%2e%2e/attacker/x", "/../../../attacker/x", "/tag/v2?x=1", "/tag/v2#x", "/tag\\\\attacker")) {
+            assertEquals(UpdatePolicy.RELEASES, Present.of(UpdatePolicy.parse("{\"tag_name\":\"v2\",\"html_url\":\"" + UpdatePolicy.RELEASES
+                    + way + "\"}")).url(), "out of the releases another way: " + way);
+        }
     }
 
     @Test
