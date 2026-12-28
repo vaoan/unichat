@@ -12,6 +12,7 @@ import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 /**
@@ -21,12 +22,12 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 class PackagingJvmTest {
     /**
      * A 1 GB ceiling (the animations' budgets assume it), and G1 giving memory back: idle collections, little kept free;
-     * and JavaFX's texture pool at 256 MB (512 by default). G1's own memory as the core's: a 1 MB starting marking stack,
+     * JavaFX's texture pool as its own (512 MB). G1's own memory as the core's: a 1 MB starting marking stack,
      * two GC threads and one concurrent (measured headless over 300 chats: 22 MB instead of 60, young pauses 8 ms at
      * the median, 14 ms at the 90th percentile).
      */
     private static final List<String> OPTIONS = List.of("-Xmx1g", "-XX:G1PeriodicGCInterval=60000", "-XX:MinHeapFreeRatio=15",
-            "-XX:MaxHeapFreeRatio=35", "-Dprism.maxvram=256m", "-XX:MarkStackSize=1m", "-XX:ParallelGCThreads=2",
+            "-XX:MaxHeapFreeRatio=35", "-XX:MarkStackSize=1m", "-XX:ParallelGCThreads=2",
             "-XX:ConcGCThreads=1");
 
     /**
@@ -52,6 +53,18 @@ class PackagingJvmTest {
         // Each package checks what jpackage made of it: the core's options in its .cfg, not the window's.
         assertTrue(Files.readString(Path.of("package.sh")).contains("core_jvm_check release/Unichat.app/Contents/app/UnichatCore.cfg"));
         assertTrue(Files.readString(Path.of("package.ps1")).contains("release\\Unichat\\app\\UnichatCore.cfg"));
+    }
+
+    /**
+     * JavaFX's texture pool is never capped below its own: past {@code prism.maxvram} Metal and D3D make no texture (a
+     * picture, a cached node, an effect's buffer) and draw nothing for it, without a word, until a collection frees the
+     * old ones: the window's drawing cut off now and then (2026-12-20). The cap (256 MB) evicted nothing in use.
+     */
+    @Test
+    void theWindowsTexturesAreNeverCapped() throws IOException {
+        for (String script : List.of("package.sh", "package.ps1", "packaging/core-launcher.properties")) {
+            assertFalse(Files.readString(Path.of(script)).contains("prism.maxvram"), script);
+        }
     }
 
     @Test

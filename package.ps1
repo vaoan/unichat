@@ -103,8 +103,7 @@ $common = @("--name", "Unichat", "--app-version", $Version, "--vendor", "Unichat
             # G1 gives back what it no longer uses, as package.sh says (PackagingJvmTest).
             "--java-options", "-XX:G1PeriodicGCInterval=60000", "--java-options", "-XX:MinHeapFreeRatio=15",
             "--java-options", "-XX:MaxHeapFreeRatio=35",
-            # JavaFX keeps up to 512 MB of textures by default (IOAccelerator was 340 MB); past 256 MB it evicts the least used.
-            "--java-options", "-Dprism.maxvram=256m",
+            # No cap on JavaFX's textures: past one, nothing is drawn for what doesn't fit (PackagingJvmTest).
             # G1's own memory as the core's: a 1 MB starting marking stack, two GC threads, one concurrent (package.sh).
             "--java-options", "-XX:MarkStackSize=1m", "--java-options", "-XX:ParallelGCThreads=2",
             "--java-options", "-XX:ConcGCThreads=1",

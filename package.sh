@@ -71,7 +71,6 @@ fi
 COMMON="--name Unichat --app-version $VERSION --vendor Unichat --input target/pkg --main-jar unichat.jar
   --main-class app.unichat.Launcher --dest release --java-options -Xmx1g --java-options -XX:G1PeriodicGCInterval=60000
   --java-options -XX:MinHeapFreeRatio=15 --java-options -XX:MaxHeapFreeRatio=35
-  --java-options -Dprism.maxvram=256m
   --java-options -XX:MarkStackSize=1m --java-options -XX:ParallelGCThreads=2 --java-options -XX:ConcGCThreads=1
   --add-launcher UnichatCore=packaging/core-launcher.properties"
 
