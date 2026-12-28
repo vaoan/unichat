@@ -84,8 +84,12 @@ class AiReplyUiTest {
         if (was == null) was = replaced;
     }
 
+    /** Clicked: the focus on the button, then fired, in one turn (never wherever the scene's first pulse put the focus). */
     private void press() throws InterruptedException {
-        FxWait.onFx(() -> button().fire());
+        FxWait.onFx(() -> {
+            button().requestFocus();
+            button().fire();
+        });
     }
 
     private Button button() { return (Button) composer.lookup(".ai-button"); }
@@ -496,8 +500,7 @@ class AiReplyUiTest {
         });
         press();
         assertEquals("Cancelar el borrador con IA", fx(() -> button().getAccessibleText()));
-        FxWait.onFx(() -> button().requestFocus()); // pressed with the keyboard: the focus is on the button
-        press();
+        press(); // pressed again: the focus is on the button
         FxWait.until("the button back to idle", () -> button().getAccessibleText().equals(app.unichat.service.compose.AiLooks.REPLY.idle()));
         FxWait.until("the box has the focus back (review)", () -> stage.getScene().getFocusOwner() == composer.lookup(".composer-input"));
         assertEquals("", text());
@@ -530,10 +533,7 @@ class AiReplyUiTest {
             stage.getScene().setRoot(new javafx.scene.layout.VBox(f, composer));
             return f;
         });
-        FxWait.onFx(() -> { // clicked: the focus on the button, not wherever the scene's first pulse put it (the field, at times)
-            button().requestFocus();
-            button().fire();
-        });
+        press();
         FxWait.until("writing", () -> !button().getAccessibleText().equals(app.unichat.service.compose.AiLooks.REPLY.idle()));
         FxWait.onFx(elsewhere::requestFocus);
         done.countDown(); // it ends with nothing (failed or empty)

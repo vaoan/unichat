@@ -7,6 +7,7 @@ import app.unichat.ui.settings.SettingsWindow;
 import app.unichat.ui.chats.SidePanel;
 import edu.umd.cs.findbugs.annotations.SuppressFBWarnings;
 import javafx.animation.PauseTransition;
+import javafx.application.Platform;
 import javafx.embed.swing.SwingFXUtils;
 import javafx.scene.Scene;
 import javafx.util.Duration;
@@ -30,11 +31,14 @@ final class SnapshotRun {
     private final Runnable quit;
     /** The windows' views of the core in this process (its boxes, whose AI the diagnostics hold); null when the core is elsewhere. */
     private final app.unichat.service.@Nullable WindowViews core;
+    /** How the run ends once the picture is out: {@code quit}, halted only if it hangs. */
+    private final SnapshotEnd end;
 
-    /** {@code mainView} null: logged out, the window is shot as it is. {@code core}: see the field. */
+    /** {@code mainView} null: logged out, the window is shot as it is. {@code core}, {@code end}: see the fields. */
     SnapshotRun(@Nullable MainView mainView, java.util.function.Predicate<String> has, Scene scene, Runnable quit,
-                app.unichat.service.@Nullable WindowViews core) {
+                app.unichat.service.@Nullable WindowViews core, SnapshotEnd end) {
         this.mainView = mainView;
+        this.end = end;
         this.core = core;
         this.has = has;
         this.scene = scene;
@@ -212,6 +216,8 @@ final class SnapshotRun {
         } catch (Exception ex) {
             ex.printStackTrace(System.err);
         }
-        var _ = SnapshotEnd.ofThisProgram().quit(quit); // halted only if exiting hangs: never before the quit's writes
+        var _ = end.quit(quit); // halted only if quitting hangs: never before the quit's writes
+        // FX turns run in order: the quit's own (UnichatApp's quit and endWindow each queue one) has started its stops by this one.
+        Platform.runLater(end::began);
     }
 }

@@ -207,7 +207,8 @@ public final class UnichatApp extends Application {
         }
         String snapshot = System.getProperty("unichat.snapshot");
         // A snapshot of a window alone ends only the window: its core goes on.
-        if (snapshot != null) new SnapshotRun(view, this::hasChat, scene, remote != null ? life::end : this::quit, snapshotCore()).start(snapshot);
+        if (snapshot != null) new SnapshotRun(view, this::hasChat, scene, remote != null ? life::end : this::quit, snapshotCore(),
+                SnapshotEnd.ofThisProgram()).start(snapshot);
         // The passkey probe, only when asked for (-Dunichat.passkeyProbe=true or --passkey-probe), never in a snapshot.
         if (snapshot == null) { var _ = app.unichat.cloud.PasskeyProbe.onStart(uri -> Browser.open(uri.toString())); }
     }
