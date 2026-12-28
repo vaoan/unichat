@@ -167,7 +167,7 @@ class UploadsTest {
         Instant now = Instant.parse("2026-12-21T12:00:00Z");
         Path held = Files.createDirectories(folder.resolve("held"));
         Files.write(held.resolve("a.bin"), new byte[] {1});
-        java.util.List<Path> old = new java.util.ArrayList<>();
+        List<Path> old = new java.util.ArrayList<>();
         for (int i = 0; i < 20; i++) {
             Path o = Files.createDirectories(folder.resolve("old-" + i));
             Files.write(o.resolve("b.bin"), new byte[] {1});

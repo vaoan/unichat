@@ -136,7 +136,7 @@ class BridgeGearTest {
         RailButton gear = list.rail().settings();
         assertEquals("!", gear.badge());
         assertEquals(CloudTexts.ring(up), gear.ring());
-        List<String> lines = CloudTexts.menuLines(up, java.time.Clock.fixed(NOW, java.time.ZoneOffset.UTC));
+        List<String> lines = CloudTexts.menuLines(up, Clock.fixed(NOW, ZoneOffset.UTC));
         assertTrue(gear.label().startsWith(String.join("\n", lines)), gear.label());
         assertTrue(gear.label().endsWith(BridgeUpdateTexts.gear(List.of(WA))), gear.label());
         list.choose("settings");

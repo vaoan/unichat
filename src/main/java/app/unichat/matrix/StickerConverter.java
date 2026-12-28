@@ -156,6 +156,7 @@ public final class StickerConverter {
     }
 
     /** A copy of {@code src} to upload as {@code mime} (the caller deletes what it uploads; {@code src} is the cache's). */
+    @SuppressFBWarnings(value = "PATH_TRAVERSAL_IN", justification = "a temp file in our own folder with a fixed prefix and a suffix of ours: extension gives only a row of model/MimeTypes' table, else .png; Files.createTempFile also refuses a suffix with a separator")
     private static Result copy(Path src, String mime, Path dir) throws IOException {
         Files.createDirectories(dir);
         Path out = Files.createTempFile(dir, "sticker", extension(mime));
