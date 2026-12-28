@@ -24,7 +24,7 @@ Tests run in Spanish (`unichat.language=es` in the pom), with `unichat.dataDir`,
 - A check that depends on the computer's language runs under `app.unichat.WithLocale` (Turkish case folding, Persian digits), which puts the JVM's locale back.
 
 ## Flags
-Off by default, only the person runs them: `-Dunichat.networkTests=true` (real downloads and CLIs), `-Dunichat.chromeTests=true` (real Chrome, off screen), `-Dunichat.perfTests=true` (`ScrollPerfUiTest`, `EmojiScrollPerfUiTest`: the real display), `-Dunichat.realInputTests=true` (`MenuDismissUiTest`: the real mouse). `MatrixLiveIT` needs `UNICHAT_IT_HOMESERVER`.
+Off by default, only the person runs them: `-Dunichat.networkTests=true` (real downloads and CLIs), `-Dunichat.chromeTests=true` (real Chrome, off screen), `-Dunichat.perfTests=true` (`ScrollPerfUiTest`, `EmojiScrollPerfUiTest`: the real display), `-Dunichat.realInputTests=true` (`MenuDismissUiTest`: the real mouse). `MatrixLiveIT` needs `UNICHAT_IT_HOMESERVER`. `-Dunichat.realHomeserver=<tuwunel>` (`server/RealHomeserverTest`: a real tuwunel on Unichat's config, a temp folder and a free port; with `-Dunichat.realHomeserverBefore=<older tuwunel>` also the migration), on every `TUWUNEL_VERSION` bump.
 
 ## UI tests (`*UiTest`, `-Pheadless-ui`)
 - They run with no display or windows: JavaFX's own headless platform (`-Dglass.platform=Headless`, since JavaFX 25; Monocle was never published past JavaFX 21). All of them run there. It proves logic, not focus, tray or Dock.

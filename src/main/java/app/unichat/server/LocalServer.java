@@ -50,7 +50,7 @@ public final class LocalServer {
     /** The homeserver's process, as the supervisor and the watchdog know it. */
     static final String HOMESERVER = "tuwunel";
     /** The longest a homeserver just started takes to answer. */
-    private static final Duration HOMESERVER_LIMIT = Duration.ofSeconds(90);
+    static final Duration HOMESERVER_LIMIT = Duration.ofSeconds(90);
     /** How many times a homeserver that keeps ending is started again before it's said not to answer. */
     static final int HOMESERVER_RESTARTS = 2;
     /** How long tuwunel has to end once asked before it's killed: a kill can lose what it already answered (tuwunel issue 649). */
@@ -359,7 +359,6 @@ public final class LocalServer {
     private void startHomeserver(Consumer<String> progress) throws IOException, InterruptedException {
         progress.accept(I18n.t("server.starting"));
         Path hs = dir.resolve("tuwunel");
-        List<String> command = new ArrayList<>(List.of(store.path("tuwunel").toString(), "-c", hs.resolve("tuwunel.toml").toString()));
         // Old Discord attachments go before the bridge starts (it must not be using its database meanwhile).
         List<String> oldDiscord = List.of();
         if (!supervisor.isRunning("discord")) {
@@ -369,8 +368,7 @@ public final class LocalServer {
             if (!old.isEmpty()) System.err.println("Discord: deleting " + old.size() + " old attachments");
             oldDiscord = old;
         }
-        command.addAll(MediaPrune.executeArguments(oldDiscord));
-        supervisor.start(HOMESERVER, hs, command, hs.resolve("tuwunel.log"));
+        startHomeserverProcess(supervisor, store.path(HOMESERVER), hs, oldDiscord);
         if (Waiting.until(() -> HttpProbe.answers(HttpClients.Kind.LOCAL.client(), PORT, Duration.ofSeconds(3), HttpProbe.Up.READY),
                 () -> mayStillAnswer(supervisor.isRunning(HOMESERVER), supervisor.restarts(HOMESERVER)), HOMESERVER_LIMIT,
                 Duration.ofMillis(500))) {
@@ -386,6 +384,16 @@ public final class LocalServer {
      */
     static boolean mayStillAnswer(boolean running, int restarts) {
         return running || restarts < HOMESERVER_RESTARTS;
+    }
+
+    /**
+     * Starts tuwunel ({@code program}) with the config in {@code hs}, this start's console commands ({@link MediaPrune})
+     * and its allocator's settings ({@link BridgeEnv}), which the supervisor keeps for its restarts.
+     */
+    static void startHomeserverProcess(Supervisor supervisor, Path program, Path hs, List<String> oldDiscord) throws IOException {
+        List<String> command = new ArrayList<>(List.of(program.toString(), "-c", hs.resolve("tuwunel.toml").toString()));
+        command.addAll(MediaPrune.executeArguments(oldDiscord));
+        supervisor.start(HOMESERVER, hs, command, hs.resolve("tuwunel.log"), BridgeEnv.forService(HOMESERVER));
     }
 
     private void startBridge(String b) throws IOException {
