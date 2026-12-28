@@ -41,7 +41,9 @@ class SnapshotEndTest {
         Thread guard = end.quit(() -> { });
         waiting(guard);
         assertEquals(1, halted.getCount(), "not halted before exiting began");
-        end.exitHook().run(); // the shutdown hook
+        Thread hook = end.exitHook(); // as the JVM runs it, exiting
+        hook.start();
+        hook.join();
         halted.await();
         guard.join();
     }
