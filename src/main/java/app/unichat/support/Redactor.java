@@ -17,7 +17,7 @@ public final class Redactor {
             Pattern.CASE_INSENSITIVE);
     /** A key that names a secret: anything ending in token, secret, password, cookie(s) or session,
      * or an Authorization. */
-    private static final String SECRET_KEY = "[A-Za-z0-9_.\\-]*(?:token|secret|password|cookies?|session|authorization)";
+    private static final String SECRET_KEY = "[A-Za-z0-9_.\\-]*(?:token|secret|password|cookies?|session|authorization|api_?key)";
     /** Header values, kept to the end of the line: {@code Cookie: a=1; b=2}, {@code Authorization: Basic …}. */
     private static final Pattern HEADER = Pattern.compile(
             "(?i)((?<![\\w-])(?:set-cookie|cookie|authorization)\\s*:\\s*(?:(?:bearer|basic|digest)\\s+)?)[^\\r\\n\"]+");

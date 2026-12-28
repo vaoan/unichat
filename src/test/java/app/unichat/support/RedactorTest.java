@@ -29,6 +29,9 @@ class RedactorTest {
         hidden("mail ana.perez@gmail.com", "ana.perez");
         hidden("GET /sync?access_token=syt_abc123def456&since=s1", "syt_abc123def456");
         hidden("Authorization: Bearer syt_abc123def456", "syt_abc123def456");
+        // A GIF provider's key rides in its search's address (Giphy's api_key): one log of the address would keep it.
+        hidden("GET /v1/gifs/search?api_key=gq7Zk2Lm9Pw&q=hola", "gq7Zk2Lm9Pw");
+        hidden("{\"apiKey\": \"gq7Zk2Lm9Pw\"}", "gq7Zk2Lm9Pw");
     }
 
     @Test
