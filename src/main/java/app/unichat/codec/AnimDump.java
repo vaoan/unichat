@@ -80,13 +80,9 @@ public final class AnimDump {
     }
 
     static void sweep(Path tmp, long now) {
-        try (Stream<Path> s = Files.list(tmp)) {
-            for (Path d : s.filter(p -> PathParts.name(p).startsWith(PREFIX) && Files.isDirectory(p)).toList()) {
-                if (now - Files.getLastModifiedTime(d).toMillis() > LEFT_MS) Folders.deleteQuietly(d);
-            }
-        } catch (IOException e) {
-            // nothing to sweep
-        }
+        Folders.deleteOlderThan(tmp, java.time.Duration.ofMillis(LEFT_MS),
+                java.time.Clock.fixed(java.time.Instant.ofEpochMilli(now), java.time.ZoneOffset.UTC),
+                p -> PathParts.name(p).startsWith(PREFIX) && Files.isDirectory(p, java.nio.file.LinkOption.NOFOLLOW_LINKS));
     }
 
     /** A number of a PAM header; a value that isn't one is no PAM file libwebp wrote. */

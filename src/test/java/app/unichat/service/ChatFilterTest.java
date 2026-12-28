@@ -127,17 +127,27 @@ class ChatFilterTest {
     }
 
     /**
-     * The query is folded once, when the filter is made, never again for each chat or member: a filter whose folded
-     * query says "mama" finds Mamá whatever its query was written as.
+     * The query is folded once, when the filter is made, never again for each chat or member: over a list of many chats
+     * with members, the query goes through the folding one time.
      */
     @Test
     void theQueryIsFoldedOnceForTheWholeList() {
-        Chat mama = chat("Mamá", Network.WHATSAPP, 10);
-        Chat grupo = chat("Grupo", Network.TELEGRAM, 20);
-        grupo.setMembers(List.of(new Member("@x", "Mamá Rosa", null)));
-        ChatFilter f = new ChatFilter(ChatFilter.View.INBOX, null, null, false, "written", "mama");
-        assertEquals(List.of("Grupo", "Mamá"), ids(f.apply(List.of(mama, grupo))), "the title and a member, by the folded query");
-        assertEquals("mama", ChatFilter.of(Place.START.withSearch("MAMÁ")).folded());
+        List<Chat> all = new java.util.ArrayList<>();
+        for (int i = 0; i < 50; i++) {
+            Chat c = chat("Chat " + i, Network.WHATSAPP, i);
+            c.setMembers(List.of(new Member("@x" + i, "Pérez " + i, null), new Member("@y" + i, "Gómez " + i, null)));
+            all.add(c);
+        }
+        Chat mama = chat("Mamá", Network.WHATSAPP, 100);
+        all.add(mama);
+        List<String> folded = new java.util.ArrayList<>();
+        ChatFilter f = new ChatFilter(ChatFilter.View.INBOX, null, null, false, "MAMÁ", s -> {
+            folded.add(s);
+            return app.unichat.support.Folding.fold(s);
+        });
+        assertEquals(List.of("Mamá"), ids(f.apply(all)));
+        assertEquals(1, java.util.Collections.frequency(folded, "MAMÁ"), "the query, once for the whole list");
+        assertEquals(List.of("Mamá"), ids(ChatFilter.of(Place.START.withSearch("MAMÁ")).apply(all)), "the core's own folding");
     }
 
     /** Each list's rule, written once ({@code View.shows}), the inbox's servers and favorites read it too. */
@@ -154,7 +164,6 @@ class ChatFilterTest {
         assertTrue(ChatFilter.View.ARCHIVE.shows(c));
         assertFalse(ChatFilter.View.FAVORITES.shows(c), "an archived favorite is in the archive");
         assertFalse(ChatFilter.View.LOW_PRIORITY.shows(c));
-        assertTrue(ChatFilter.of(Place.START.withView(View.ARCHIVED)).inView(c));
     }
 
     @Test

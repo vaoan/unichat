@@ -128,7 +128,7 @@ public final class InboxRows {
     private static boolean matches(ChatFilter f, Chat s, int unread) {
         if (f.searching()) return f.found(s.title());
         if (f.unreadOnly() && (unread == 0 || s.muted())) return false;
-        return f.inView(s);
+        return f.view().shows(s);
     }
 
     private static void collect(SpaceTree.Node node, Set<String> out) {

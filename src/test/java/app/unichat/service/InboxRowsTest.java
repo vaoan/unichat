@@ -63,12 +63,17 @@ class InboxRowsTest {
         assertEquals(List.of("!general"), ids(InboxRows.build(chats, ChatFilter.of(Place.START.withSearch("gener")), Map.of())));
     }
 
-    /** A server is found by the filter's query folded once, not folded again for each server. */
+    /** A server is found by the filter's query folded once, not folded again for each server or channel. */
     @Test
-    void aServerIsFoundByTheFoldedQuery() {
+    void aServerIsFoundByTheQueryFoldedOnce() {
         fill();
-        ChatFilter f = new ChatFilter(ChatFilter.View.INBOX, null, null, false, "written", "srv");
+        List<String> folded = new ArrayList<>();
+        ChatFilter f = new ChatFilter(ChatFilter.View.INBOX, null, null, false, "SRV", s -> {
+            folded.add(s);
+            return app.unichat.support.Folding.fold(s);
+        });
         assertEquals(List.of("!srv"), ids(InboxRows.build(chats, f, Map.of())));
+        assertEquals(1, java.util.Collections.frequency(folded, "SRV"));
     }
 
     @Test

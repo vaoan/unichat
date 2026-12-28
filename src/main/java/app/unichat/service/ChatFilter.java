@@ -8,6 +8,8 @@ import org.jspecify.annotations.Nullable;
 
 import java.util.Comparator;
 import java.util.List;
+import java.util.Objects;
+import java.util.function.UnaryOperator;
 
 /**
  * Which chats the inbox shows and in what order. Immutable; pure logic (unit-tested).
@@ -15,8 +17,7 @@ import java.util.List;
  * <p>Views: INBOX hides archived and low-priority chats (low priority has its own section at the end),
  * ARCHIVE shows only archived ones. Bridge-bot management chats only appear when searching.
  */
-public record ChatFilter(View view, @Nullable Network network, @Nullable String accountId, boolean unreadOnly, String query,
-                         String folded) {
+public final class ChatFilter {
     /** A list of chats; {@link #shows} is the one rule of which chats it holds. */
     public enum View {
         INBOX, LOW_PRIORITY, ARCHIVE, FAVORITES;
@@ -34,9 +35,30 @@ public record ChatFilter(View view, @Nullable Network network, @Nullable String 
 
     public static final ChatFilter DEFAULT = new ChatFilter(View.INBOX, null, null, false, "");
 
-    /** The query folded once here ({@link Folding#fold}), never again for each chat or member it's matched against. */
+    private final View view;
+    private final @Nullable Network network;
+    private final @Nullable String accountId;
+    private final boolean unreadOnly;
+    private final String query;
+    /** How names and the query are folded ({@link Folding#fold}; a test counts). */
+    private final UnaryOperator<String> fold;
+    /** The query folded once, when the filter is made: never again for each chat or member it's matched against. */
+    private final String folded;
+
     public ChatFilter(View view, @Nullable Network network, @Nullable String accountId, boolean unreadOnly, String query) {
-        this(view, network, accountId, unreadOnly, query, Folding.fold(query));
+        this(view, network, accountId, unreadOnly, query, Folding::fold);
+    }
+
+    /** The same, folding with {@code fold} (a test's, counting what it folds). */
+    ChatFilter(View view, @Nullable Network network, @Nullable String accountId, boolean unreadOnly, String query,
+               UnaryOperator<String> fold) {
+        this.view = view;
+        this.network = network;
+        this.accountId = accountId;
+        this.unreadOnly = unreadOnly;
+        this.query = query;
+        this.fold = fold;
+        this.folded = fold.apply(query);
     }
 
     /**
@@ -64,16 +86,21 @@ public record ChatFilter(View view, @Nullable Network network, @Nullable String 
         };
     }
 
-    public boolean searching() { return query != null && !query.isBlank(); }
+    public View view() { return view; }
+
+    public @Nullable Network network() { return network; }
+
+    public @Nullable String accountId() { return accountId; }
+
+    public boolean unreadOnly() { return unreadOnly; }
+
+    public String query() { return query; }
+
+    public boolean searching() { return !query.isBlank(); }
 
     /** Whether the search finds {@code name}: it has the query, accents and case aside. */
     public boolean found(@Nullable String name) {
-        return Folding.fold(name).contains(folded);
-    }
-
-    /** Whether this filter's list holds {@code c} ({@link View#shows}). */
-    public boolean inView(Chat c) {
-        return view.shows(c);
+        return fold.apply(name == null ? "" : name).contains(folded);
     }
 
     public boolean matches(Chat c) {
@@ -83,7 +110,22 @@ public record ChatFilter(View view, @Nullable Network network, @Nullable String 
         if (searching()) return found(c.title()) || c.members().stream().anyMatch(m -> found(m.displayName()));
         if (c.bridgeBot()) return false;
         if (unreadOnly && (!c.isUnread() || c.muted())) return false;
-        return inView(c);
+        return view.shows(c);
+    }
+
+    /** Equal when they show the same: their list, network, account, unread and query (how they fold is the same rule). */
+    @Override
+    public boolean equals(@Nullable Object o) {
+        return o instanceof ChatFilter f && view == f.view && network == f.network && Objects.equals(accountId, f.accountId)
+                && unreadOnly == f.unreadOnly && query.equals(f.query);
+    }
+
+    @Override
+    public int hashCode() { return Objects.hash(view, network, accountId, unreadOnly, query); }
+
+    @Override
+    public String toString() {
+        return "ChatFilter[" + view + ", " + network + ", " + accountId + ", unread " + unreadOnly + ", \"" + query + "\"]";
     }
 
     /** Pinned first, then most recent activity. */

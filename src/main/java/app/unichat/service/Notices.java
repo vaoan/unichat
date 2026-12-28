@@ -41,10 +41,10 @@ public final class Notices {
         }
     };
 
-    public Notices(ChatService svc, WindowStates windows, WindowSignals signals, SystemNotices system, Preferences prefs) {
+    public Notices(ChatService svc, WindowStates windows, SystemNotices system, Preferences prefs) {
         this.svc = svc;
         this.windows = windows;
-        this.signals = signals;
+        this.signals = windows.signals();
         this.system = system;
         this.prefs = prefs;
     }

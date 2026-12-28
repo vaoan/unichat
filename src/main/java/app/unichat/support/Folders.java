@@ -29,10 +29,16 @@ public final class Folders {
      * after it; a link's own time counts, never what it points to.
      */
     public static void deleteOlderThan(Path root, java.time.Duration keep, java.time.Clock clock) {
+        deleteOlderThan(root, keep, clock, p -> true);
+    }
+
+    /** The same, of the entries {@code which} names only (a folder shared with others, as the system's temp). */
+    public static void deleteOlderThan(Path root, java.time.Duration keep, java.time.Clock clock,
+                                       java.util.function.Predicate<Path> which) {
         if (!Files.isDirectory(root)) return;
         java.time.Instant before = clock.instant().minus(keep);
         try (java.nio.file.DirectoryStream<Path> items = Files.newDirectoryStream(root)) {
-            for (Path d : items) if (changedBefore(d, before)) deleteQuietly(d);
+            for (Path d : items) if (which.test(d) && changedBefore(d, before)) deleteQuietly(d);
         } catch (IOException | java.nio.file.DirectoryIteratorException e) {
             // next time
         }
