@@ -20,6 +20,8 @@ final class FakePCloud implements AutoCloseable {
     final Map<String, byte[]> files = new ConcurrentHashMap<>();
     final Map<String, Integer> versions = new ConcurrentHashMap<>();
     final Set<String> dirs = ConcurrentHashMap.newKeySet();
+    /** How many times it was asked who is signed in. */
+    final java.util.concurrent.atomic.AtomicInteger whoAsked = new java.util.concurrent.atomic.AtomicInteger();
     private final HttpServer server;
     private final String token;
 
@@ -57,7 +59,10 @@ final class FakePCloud implements AutoCloseable {
     /** pCloud's method {@code method}, signed in. */
     private void answer(HttpExchange x, String method, Map<String, String> q, byte[] body) throws IOException {
         switch (method) {
-            case "userinfo" -> json(x, "{\"result\": 0, \"email\": \"yo@correo.com\"}");
+            case "userinfo" -> {
+                whoAsked.incrementAndGet();
+                json(x, "{\"result\": 0, \"email\": \"yo@correo.com\"}");
+            }
             case "stat" -> {
                 String p = Present.of(q.get("path"));
                 if (files.containsKey(p)) json(x, "{\"result\": 0, \"metadata\": {\"hash\": " + versions.get(p)

@@ -16,6 +16,15 @@ public interface Storage {
     /** Whether it answers and takes this login. */
     void check() throws IOException;
 
+    /**
+     * Whether it answers and takes this login, and whose it is: the account's email where the service says it in the same
+     * answer (one request either way), else null.
+     */
+    default @Nullable String who() throws IOException {
+        check();
+        return null;
+    }
+
     boolean exists(String path) throws IOException;
 
     /** What tells this version of {@code path} from the next, without downloading it; null when there's none. */

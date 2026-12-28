@@ -658,14 +658,17 @@ public final class Cloud implements CloudSync {
     public static CompletableFuture<CloudAccount> verify(CloudAccount a) {
         return CompletableFuture.supplyAsync(() -> {
             try {
-                Storage s = a.storage();
-                s.check();
-                String email = s instanceof PCloudApi p ? p.email() : s instanceof DropboxApi d ? d.email() : null;
-                return email == null ? a : new CloudAccount(a.service(), a.url(), email, a.secret());
+                return verified(a, a.storage());
             } catch (IOException e) {
                 throw new java.util.concurrent.CompletionException(e);
             }
         });
+    }
+
+    /** {@code a} as {@code s} answers for it, in one request: with who it is when the service says so. */
+    static CloudAccount verified(CloudAccount a, Storage s) throws IOException {
+        String email = s.who();
+        return email == null ? a : new CloudAccount(a.service(), a.url(), email, a.secret());
     }
 
     SyncedPart settingsPart() { return settingsPart; }

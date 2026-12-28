@@ -27,6 +27,8 @@ final class FakeDropbox implements AutoCloseable {
     final Map<String, ByteArrayOutputStream> sessions = new ConcurrentHashMap<>();
     final AtomicInteger tokensMade = new AtomicInteger();
     final AtomicInteger sessionCalls = new AtomicInteger();
+    /** How many times it was asked who is signed in. */
+    final AtomicInteger whoAsked = new AtomicInteger();
     /** The PKCE challenge the browser was sent with, and the code Dropbox gives back for it. */
     volatile @Nullable String challenge;
     private final HttpServer server;
@@ -133,7 +135,10 @@ final class FakeDropbox implements AutoCloseable {
             JsonNode arg = argHeader != null ? JSON.readTree(argHeader) : body.length == 0 || new String(body, UTF_8).equals("null")
                     ? JSON.nullNode() : JSON.readTree(body);
             switch (path) {
-                case "/2/users/get_current_account" -> reply(x, 200, "{\"email\": \"yo@correo.com\"}");
+                case "/2/users/get_current_account" -> {
+                    whoAsked.incrementAndGet();
+                    reply(x, 200, "{\"email\": \"yo@correo.com\"}");
+                }
                 case "/2/files/get_metadata" -> {
                     String p = arg.path("path").asText();
                     if (files.containsKey(p)) reply(x, 200, "{\".tag\": \"file\", \"rev\": \"r" + revs.get(p) + "\", \"size\": "

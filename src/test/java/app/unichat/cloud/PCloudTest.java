@@ -55,7 +55,7 @@ class PCloudTest {
         try (FakePCloud cloud = new FakePCloud("tok")) {
             PCloudApi api = new PCloudApi(cloud.host(), "tok");
             api.check();
-            assertEquals("yo@correo.com", api.email());
+            assertEquals("yo@correo.com", api.who());
             String photo = "Unichat/Media/Dann Serna/foto [abc].jpg";
             assertFalse(api.exists(photo));
             api.mkdirs("Unichat/Media/Dann Serna");
@@ -212,6 +212,16 @@ class PCloudTest {
             assertEquals(Checksums.SHA1, f.kind());
             assertEquals(FakePCloud.sha1("12345".getBytes(StandardCharsets.UTF_8)), f.hash());
             assertNull(api.info("Unichat/nada.jpg"));
+        }
+    }
+
+    /** Trying an account asks pCloud who it is once: the answer says both that the login works and whose it is. */
+    @Test
+    void tryingAnAccountAsksOnce() throws Exception {
+        try (FakePCloud cloud = new FakePCloud("tok")) {
+            CloudAccount tried = Cloud.verify(new CloudAccount(CloudService.PCLOUD, cloud.host(), "", "tok")).get();
+            assertEquals("yo@correo.com", tried.user(), "who is connected, to show");
+            assertEquals(1, cloud.whoAsked.get(), "one request, not one to check and one for the email");
         }
     }
 }
