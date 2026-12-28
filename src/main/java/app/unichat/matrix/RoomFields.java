@@ -124,13 +124,7 @@ final class RoomFields {
     }
 
     private boolean isBridgeBotRoom(MatrixRoom room) {
-        if (room.space) return false;
-        if (room.bridgeProtocol != null) return false;
-        List<String> others = otherUsers(room);
-        if (others.isEmpty()) return false;
-        for (String u : others) if (!SyncEvents.isOwnBot(u, me)) return false;
-        int count = memberCount(room);
-        return count <= 2;
+        return SyncEvents.isBotChat(room.space, room.bridgeProtocol != null, otherUsers(room), memberCount(room), me);
     }
 
     private Network detectNetwork(MatrixRoom room) {

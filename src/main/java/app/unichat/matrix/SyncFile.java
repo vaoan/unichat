@@ -26,19 +26,29 @@ final class SyncFile implements SyncParts {
     private @Nullable String nextBatch;
     private JsonNode accountData = MissingNode.getInstance();
 
-    private SyncFile(RandomAccessFile file, @Nullable Path deleteOnClose) {
+    /** Rooms the file holds blanked, as they came ({@link #key}): what the model takes in for them. */
+    private final java.util.Map<String, byte[]> asTheyCame;
+
+    private SyncFile(RandomAccessFile file, @Nullable Path deleteOnClose, java.util.Map<String, byte[]> asTheyCame) {
         this.file = file;
         this.deleteOnClose = deleteOnClose;
+        this.asTheyCame = asTheyCame;
     }
 
+    /** A room's key among those kept as they came: its section and id. */
+    static String key(String section, String roomId) { return section + "/" + roomId; }
+
     /** The file read through once: its token and the account's data, and that it's whole JSON (a cut file throws here). */
-    static SyncFile open(Path path) throws IOException { return open(path, false); }
+    static SyncFile open(Path path) throws IOException { return open(path, false, java.util.Map.of()); }
 
-    /** The same for a download of ours, deleted once taken in ({@link #close}). */
-    static SyncFile download(Path path) throws IOException { return open(path, true); }
+    /**
+     * The same for a download of ours, deleted once taken in ({@link #close}); the rooms in {@code asTheyCame} (blanked on
+     * disk, {@link #key}) are read as they came.
+     */
+    static SyncFile download(Path path, java.util.Map<String, byte[]> asTheyCame) throws IOException { return open(path, true, asTheyCame); }
 
-    private static SyncFile open(Path path, boolean delete) throws IOException {
-        SyncFile f = new SyncFile(new RandomAccessFile(path.toFile(), "r"), delete ? path : null);
+    private static SyncFile open(Path path, boolean delete, java.util.Map<String, byte[]> asTheyCame) throws IOException {
+        SyncFile f = new SyncFile(new RandomAccessFile(path.toFile(), "r"), delete ? path : null, asTheyCame);
         try {
             f.readTop();
             return f;
@@ -72,7 +82,7 @@ final class SyncFile implements SyncParts {
             if (p.nextToken() != JsonToken.START_OBJECT) return;
             while (p.nextToken() == JsonToken.FIELD_NAME) {
                 String name = p.currentName();
-                if (p.nextToken() == JsonToken.START_OBJECT && "rooms".equals(name)) section(p, section, each);
+                if (p.nextToken() == JsonToken.START_OBJECT && "rooms".equals(name)) section(p, section, asTheyCame, each);
                 else p.skipChildren();
             }
         } catch (IOException e) {
@@ -81,7 +91,8 @@ final class SyncFile implements SyncParts {
     }
 
     /** Inside {@code rooms}: each room of {@code section}, a tree of its own, the rest skipped. */
-    private static void section(JsonParser p, String section, BiConsumer<String, JsonNode> each) throws IOException {
+    private static void section(JsonParser p, String section, java.util.Map<String, byte[]> asTheyCame,
+                                BiConsumer<String, JsonNode> each) throws IOException {
         while (p.nextToken() == JsonToken.FIELD_NAME) {
             String name = p.currentName();
             if (p.nextToken() != JsonToken.START_OBJECT || !section.equals(name)) {
@@ -91,7 +102,9 @@ final class SyncFile implements SyncParts {
             while (p.nextToken() == JsonToken.FIELD_NAME) {
                 String id = p.currentName();
                 p.nextToken();
-                each.accept(id, tree(p));
+                JsonNode room = tree(p);
+                byte[] came = asTheyCame.get(key(section, id));
+                each.accept(id, came == null ? room : MatrixClient.JSON.readTree(came));
             }
         }
     }

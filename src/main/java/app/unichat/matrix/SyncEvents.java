@@ -179,6 +179,17 @@ final class SyncEvents {
     }
 
     /**
+     * The bot chat's rule, for the model ({@code RoomFields}) and for a room as it came ({@link BotChatShape}): not a space
+     * nor a portal ({@code bridged}: a bridge's own info, {@link #bridgeSpeaksFor}), the others all one's own bridges'
+     * bots, two in it at most.
+     */
+    static boolean isBotChat(boolean space, boolean bridged, java.util.Collection<String> others, int members, String me) {
+        if (space || bridged || others.isEmpty()) return false;
+        for (String u : others) if (!isOwnBot(u, me)) return false;
+        return members <= 2;
+    }
+
+    /**
      * Whether a bridge info event ({@code m.bridge}) from {@code sender} is the bridge's own: sent by its bot or one of
      * its puppets on the person's own server (only the bridge's appservice can be those users), for the network the
      * event names. Any member with the power to send state could send one, and make a room look like any network's.

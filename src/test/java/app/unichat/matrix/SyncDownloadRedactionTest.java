@@ -51,7 +51,8 @@ class SyncDownloadRedactionTest {
         SyncFixture fixture = SyncFixture.small();
         assertTrue(fixture.json().contains("SECRETVALUE"), "the fake sync carries a bot chat's login");
         MatrixClient client = homeserverAnswering(fixture.json().getBytes(StandardCharsets.UTF_8));
-        SyncCache c = new SyncCache(new SyncProcessor(SyncFixture.ME), "s", SyncFixture.ME, "download"); // a model that knows no chat yet
+        SyncProcessor proc = new SyncProcessor(SyncFixture.ME);
+        SyncCache c = new SyncCache(proc, "s", SyncFixture.ME, "download"); // a model that knows no chat yet
         cache = c;
         try (SyncFile taken = c.download(client, "/_matrix/client/v3/sync", Duration.ofMinutes(1))) {
             String written = Files.readString(c.download());
@@ -64,6 +65,10 @@ class SyncDownloadRedactionTest {
             assertTrue(rooms.path("invite").path("!invs1:s").toString().contains("SECRETVALUE"), "a person's invite as it came");
             assertTrue(written.contains("hello 1.0"), "everyone else's chats as they came");
             assertNotNull(taken.nextBatch(), "and it reads as a sync");
+            proc.process(taken, false);
+            // The model still reads the bot chat as it came: how a bridge says it's signed in ("Successfully logged in").
+            assertTrue(app.unichat.Present.of(proc.room(SyncFixture.roomId(3))).timeline.stream()
+                    .anyMatch(m -> m.body() != null && m.body().contains("SECRETVALUE")), "the model reads the bot chat as it came");
         }
     }
 }

@@ -107,7 +107,7 @@ class SyncStreamTest {
     @Test
     void aDownloadIsDeletedOnceTakenIn() throws Exception {
         Path f = SyncFixture.small().write(dir.resolve("download.json"));
-        try (SyncFile file = SyncFile.download(f)) {
+        try (SyncFile file = SyncFile.download(f, java.util.Map.of())) {
             new SyncProcessor(SyncFixture.ME).process(file, false);
             assertTrue(Files.exists(f));
         }
