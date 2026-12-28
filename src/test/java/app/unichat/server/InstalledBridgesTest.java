@@ -31,8 +31,23 @@ class InstalledBridgesTest {
         Files.writeString(bin.resolve("facebook.version"), "v0.2610.0");
         Files.writeString(bin.resolve("tuwunel.version"), "v1.9.4");
         assertEquals(List.of(new Installed("whatsapp", "mautrix/whatsapp", "v0.2612.0+natives-7"),
-                new Installed("facebook", "mautrix/meta", "v0.2610.0")), InstalledBridges.in(bin, MANIFEST),
+                new Installed("facebook", "mautrix/meta", "v0.2612.0")), InstalledBridges.in(bin, MANIFEST),
                 "the upstream repository, whoever built it; the homeserver isn't a bridge");
+    }
+
+    @Test
+    void aBridgeOlderThanThisUnichatsPinIsWhatItWillRunNext() throws IOException {
+        // an unused bridge's binary stays as it was until it starts, when Unichat installs its pin: no newer release is out
+        Files.writeString(bin.resolve("signal.version"), "v0.2610.0");
+        assertEquals(List.of(new Installed("signal", "mautrix/signal", "v0.2612.0")), InstalledBridges.in(bin, MANIFEST));
+    }
+
+    @Test
+    void aBridgeAtOrPastThePinKeepsWhatItRecorded() throws IOException {
+        Files.writeString(bin.resolve("signal.version"), "v0.2612.0+natives-7");
+        Files.writeString(bin.resolve("facebook.version"), "v0.2701.0");
+        assertEquals(List.of(new Installed("signal", "mautrix/signal", "v0.2612.0+natives-7"),
+                new Installed("facebook", "mautrix/meta", "v0.2701.0")), InstalledBridges.in(bin, MANIFEST));
     }
 
     @Test
