@@ -232,7 +232,7 @@ public final class PCloudApi implements Storage {
 
     private String send(HttpRequest.Builder b, boolean question) throws IOException {
         if (question) b.timeout(answer);
-        HttpResponse<String> r = Http.send(HttpClients.Kind.WEB.client(), b.header("Authorization", "Bearer " + token).build(), HttpResponse.BodyHandlers.ofString());
+        HttpResponse<String> r = Http.send(HttpClients.Kind.SIGNED.client(), b.header("Authorization", "Bearer " + token).build(), HttpResponse.BodyHandlers.ofString());
         if (r.statusCode() != 200) throw new IOException(I18n.t("cloud.error.server", r.statusCode()));
         return r.body();
     }

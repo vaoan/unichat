@@ -42,7 +42,7 @@ class HttpClientsTest {
     @Test
     void eachKindKeepsTheSettingsItIsApartFor() {
         assertSettings(HttpClients.Kind.LOCAL, HttpClient.Redirect.NEVER, Optional.empty(), HttpClient.Version.HTTP_1_1);
-        assertSettings(HttpClients.Kind.MATRIX, HttpClient.Redirect.NORMAL, Optional.empty(), HttpClient.Version.HTTP_2);
+        assertSettings(HttpClients.Kind.MATRIX, HttpClient.Redirect.NEVER, Optional.empty(), HttpClient.Version.HTTP_2);
         assertSettings(HttpClients.Kind.WEB, HttpClient.Redirect.NORMAL, Optional.of(Duration.ofSeconds(20)), HttpClient.Version.HTTP_2);
         // A token or a cookie never follows a redirect, and a link's hops are each checked by the inspector itself.
         assertSettings(HttpClients.Kind.SIGNED, HttpClient.Redirect.NEVER, Optional.of(Duration.ofSeconds(20)), HttpClient.Version.HTTP_2);

@@ -1,6 +1,7 @@
 package app.unichat.matrix;
 
 import app.unichat.support.HttpClients;
+import app.unichat.support.SameOriginRedirects;
 import app.unichat.support.Requests;
 import app.unichat.support.I18n;
 import app.unichat.support.PathParts;
@@ -185,9 +186,9 @@ final class MatrixClient {
     }
 
     private <T> HttpResponse<T> send(HttpRequest req, HttpResponse.BodyHandler<T> handler) throws IOException {
-        HttpClient c = http; // NOPMD: CloseResource, the client's own, for its whole life
+        HttpClient c = http;
         try {
-            return c.send(req, handler);
+            return SameOriginRedirects.send(c, req, handler);
         } catch (IOException e) {
             // A client whose selector died ("selector manager closed") fails every request from then on: replace it
             // so the next attempt (the sync loop retries) gets a working one (the shared one, built again once it ended).

@@ -23,16 +23,18 @@ public final class HttpClients {
          */
         LOCAL,
         /**
-         * The Matrix homeserver: media may be redirected to where it is. No connect timeout: the JDK's pooled connection
+         * The Matrix homeserver, never redirected by the client: {@link SameOriginRedirects} follows them, so a message or
+         * a sign-in's password stays on the homeserver's origin while media may still come from where it is. No connect timeout: the JDK's pooled connection
          * keeps its connect timer, and the timer the exchange that opened it, with its whole response (the first full
          * /sync's 78 MB, for as long as the connection lived); each request has its own, which covers connecting.
          */
         MATRIX,
-        /** The internet, redirects followed: GIF search, downloads, GitHub's releases, the cloud's WebDAV and pCloud. */
+        /** The internet, nothing signed, redirects followed: GIF search, downloads, GitHub's releases, pCloud's links to a file. */
         WEB,
         /**
-         * The internet with a token or cookies (Dropbox, Meta's sessions): never redirected, so what a request carries
-         * never follows a redirect somewhere else, and Meta's cookies aren't erased by one (server/MetaSessions).
+         * The internet with a token or cookies (the cloud's WebDAV, pCloud and Dropbox, Meta's sessions): never redirected by
+         * the client, so what a request carries never follows a redirect somewhere else, and Meta's cookies aren't erased by
+         * one (server/MetaSessions); the cloud follows its own within the account's origin ({@link SameOriginRedirects}).
          */
         SIGNED,
         /**
@@ -72,7 +74,7 @@ public final class HttpClients {
         HttpClient.Builder b = HttpClient.newBuilder();
         return switch (kind) {
             case LOCAL -> b.version(HttpClient.Version.HTTP_1_1).build();
-            case MATRIX -> b.followRedirects(HttpClient.Redirect.NORMAL).build();
+            case MATRIX -> b.build();
             case WEB -> b.followRedirects(HttpClient.Redirect.NORMAL).connectTimeout(Duration.ofSeconds(20)).build();
             case SIGNED -> b.connectTimeout(Duration.ofSeconds(20)).build();
             case LINKS -> b.connectTimeout(Duration.ofSeconds(10)).build();
