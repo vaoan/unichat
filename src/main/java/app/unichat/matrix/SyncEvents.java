@@ -171,6 +171,14 @@ final class SyncEvents {
     }
 
     /**
+     * True if {@code userId} is one's own bridge's bot: named as one ({@link #isBot}) and on {@code me}'s server, where only
+     * the bridge can make it. A {@code @whatsappbot:} elsewhere is a stranger, never the chat login commands go through.
+     */
+    static boolean isOwnBot(@Nullable String userId, String me) {
+        return isBot(userId) && userId != null && MatrixIds.server(userId).equals(MatrixIds.server(me));
+    }
+
+    /**
      * Whether a bridge info event ({@code m.bridge}) from {@code sender} is the bridge's own: sent by its bot or one of
      * its puppets on the person's own server (only the bridge's appservice can be those users), for the network the
      * event names. Any member with the power to send state could send one, and make a room look like any network's.

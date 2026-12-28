@@ -9,8 +9,8 @@ import java.util.Set;
 
 /**
  * Whether a room of a whole /sync, as it came, is a chat with a bridge's bot, before the model has read it: the people in
- * it besides oneself are all bridge bots ({@link SyncEvents#isBot}), two at most, with no bridge info (a portal, which
- * a bot joins too) and not a space. The model's rule ({@code RoomFields.isBridgeBotRoom}) reads the room once taken in;
+ * it besides oneself are all one's own bridges' bots ({@link SyncEvents#isOwnBot}), two at most, with no bridge info (a
+ * portal, which a bot joins too) and not a space. The model's rule ({@code RoomFields.isBridgeBotRoom}) reads the room once taken in;
  * this one reads its events, so the first whole sync's download never keeps a login's messages ({@link SyncCache}).
  */
 final class BotChatShape {
@@ -40,7 +40,7 @@ final class BotChatShape {
         }
         others.remove(me);
         others.remove("");
-        if (others.isEmpty() || !others.stream().allMatch(SyncEvents::isBot)) return false;
+        if (others.isEmpty() || !others.stream().allMatch(u -> SyncEvents.isOwnBot(u, me))) return false;
         JsonNode joined = room.path("summary").path("m.joined_member_count");
         int count = joined.isNumber() ? joined.asInt() + Math.max(0, room.path("summary").path("m.invited_member_count").asInt(0)) : others.size() + 1;
         return count <= 2;

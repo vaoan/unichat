@@ -128,7 +128,7 @@ final class RoomFields {
         if (room.bridgeProtocol != null) return false;
         List<String> others = otherUsers(room);
         if (others.isEmpty()) return false;
-        for (String u : others) if (!isBot(u)) return false;
+        for (String u : others) if (!SyncEvents.isOwnBot(u, me)) return false;
         int count = memberCount(room);
         return count <= 2;
     }

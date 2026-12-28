@@ -167,6 +167,24 @@ class SyncProcessorTest {
         assertEquals("A, B, C", c.title());
     }
 
+    /**
+     * A bridge's bot is on one's own server, where only the bridge can make it: a stranger's {@code @signalbot:} elsewhere
+     * opening a DM is a person, never the bot chat that login commands and answers go through (security review).
+     */
+    @Test
+    void aBotNamedAccountOnAnotherServerIsNoBridgeBot() {
+        sync("!fake:example.org", """
+                {'summary':{'m.heroes':['@signalbot:evil.example'],'m.joined_member_count':2},
+                 'state':{'events':[%s,%s]},'timeline':{'events':[]}}
+                """.formatted(member(ME, "Me"), member("@signalbot:evil.example", "Signal bridge bot")), false);
+        assertFalse(Present.of(proc.room("!fake:example.org")).chat.bridgeBot());
+        JsonNode room = json("""
+                {'summary':{'m.heroes':['@signalbot:evil.example'],'m.joined_member_count':2},
+                 'state':{'events':[%s,%s]}}
+                """.formatted(member(ME, "Me"), member("@signalbot:evil.example", "Signal bridge bot")));
+        assertFalse(BotChatShape.of(room, ME), "nor taken for one in the first sync's download");
+    }
+
     @Test
     void bridgeBotManagementRoom() {
         sync("!bot:example.org", """
