@@ -49,11 +49,8 @@ public final class WindowStates {
     private final Map<String, String> scrolls = app.unichat.support.BoundedMap.byAge(SCROLLS_KEPT); // a move puts it back last
     private final Map<String, Consumer<Place>> listeners = new HashMap<>();
     private final Map<String, Boolean> notifies = new HashMap<>();
-    private final Map<String, Consumer<Notice>> noticeListeners = new HashMap<>();
-    private final Map<String, Consumer<Integer>> countListeners = new HashMap<>();
-    private final Map<String, Consumer<String>> bringListeners = new HashMap<>();
-    private final Map<String, Consumer<String>> titleListeners = new HashMap<>();
-    private final Map<String, Runnable> quitListeners = new HashMap<>();
+    /** Who hears the notices, the count, the title, a call to come forward or to quit. */
+    private final WindowSignals signals = new WindowSignals();
     /** The windows that said they're hidden (minimised): there, but nobody sees them. */
     private final Set<String> hidden = new HashSet<>();
     /** Hear whether some window is there and shown, and focused, as it changes; and what they heard last. */
@@ -68,23 +65,9 @@ public final class WindowStates {
     private final List<BiConsumer<String, Place>> placeListeners = new CopyOnWriteArrayList<>();
     private final List<BiConsumer<String, Boolean>> focusListeners = new CopyOnWriteArrayList<>();
     private final List<Consumer<String>> goneListeners = new CopyOnWriteArrayList<>();
-    /** The unread count as told last; -1 before the first. */
-    private int count = -1;
     private final BackgroundWriter writer;
     /** Each window's places, told in the order they were made (two threads may move one window). */
     private final InOrder<Place> tells = new InOrder<>();
-
-    /** Each list's name: the one every window's list shows over it. */
-    static String title(View v) {
-        return app.unichat.support.I18n.t(switch (v) {
-            case INBOX -> "chatList.title.inbox";
-            case UNREAD -> "chatList.title.unread";
-            case FAVORITES -> "chatList.title.favorites";
-            case LOW_PRIORITY -> "chatList.title.lowPriority";
-            case ARCHIVED -> "chatList.title.archived";
-            case FOLDERS -> "chatList.title.folders";
-        });
-    }
 
     public WindowStates(Path file) {
         this.file = file;
@@ -128,6 +111,11 @@ public final class WindowStates {
         if (s != null) s.flush();
     }
 
+    /** What the core tells the windows that listen: notices, the count and title, coming forward, quitting. */
+    public WindowSignals signals() {
+        return signals;
+    }
+
     /** {@code window}'s state. */
     public WindowState of(String window) {
         return new Of(window);
@@ -158,11 +146,7 @@ public final class WindowStates {
     private synchronized void forget(String window) {
         listeners.remove(window);
         notifies.remove(window);
-        noticeListeners.remove(window);
-        countListeners.remove(window);
-        bringListeners.remove(window);
-        titleListeners.remove(window);
-        quitListeners.remove(window);
+        signals.forget(window);
         focusedNow.remove(window);
         hidden.remove(window);
         present.remove(window);
@@ -229,10 +213,8 @@ public final class WindowStates {
     }
 
     private Presence presence() {
-        Set<String> there = new HashSet<>();
-        for (Map<String, ?> m : List.of(listeners, noticeListeners, countListeners, bringListeners, titleListeners, quitListeners)) {
-            there.addAll(m.keySet());
-        }
+        Set<String> there = new HashSet<>(listeners.keySet());
+        there.addAll(signals.listening()); // under this lock, then the signals': always in that order
         there.removeAll(hidden);
         Set<String> focused = new HashSet<>(focusedNow);
         focused.retainAll(there);
@@ -273,79 +255,6 @@ public final class WindowStates {
             if (p != null && chatId.equals(p.chatId())) return true;
         }
         return false;
-    }
-
-    /** Tells {@code window} {@code n}; false when it doesn't listen (gone, or never asked). */
-    public boolean tellNotice(String window, Notice n) {
-        Consumer<Notice> l;
-        synchronized (this) {
-            l = noticeListeners.get(window);
-        }
-        if (l == null) return false;
-        l.accept(n);
-        return true;
-    }
-
-    /** Asks {@code window} to come forward at {@code chatId} ("" for where it is); false when it doesn't listen. */
-    public boolean tellBring(String window, String chatId) {
-        Consumer<String> l;
-        synchronized (this) {
-            l = bringListeners.get(window);
-        }
-        if (l == null) return false;
-        l.accept(chatId);
-        return true;
-    }
-
-    /** Tells one window that listens {@code n}: {@code first} if it does, else any; false when none listens. */
-    public boolean tellSomeone(Notice n, @Nullable String first) {
-        Consumer<Notice> l;
-        synchronized (this) {
-            l = first == null ? null : noticeListeners.get(first);
-            if (l == null && !noticeListeners.isEmpty()) l = noticeListeners.values().iterator().next();
-        }
-        if (l == null) return false;
-        l.accept(n);
-        return true;
-    }
-
-    /** Asks {@code window} to quit the whole Unichat once its own work is done; false when it doesn't listen. */
-    public boolean tellQuit(String window) {
-        Runnable l;
-        synchronized (this) {
-            l = quitListeners.get(window);
-        }
-        if (l == null) return false;
-        l.run();
-        return true;
-    }
-
-    /** Tells every window that listens {@code n} (a chat read: its notices go everywhere). */
-    public void tellEveryone(Notice n) {
-        List<Consumer<Notice>> all;
-        synchronized (this) {
-            all = List.copyOf(noticeListeners.values());
-        }
-        all.forEach(l -> l.accept(n));
-    }
-
-    /** The unread count changed: every window that listens hears it, and one that listens later hears it first. */
-    public void tellCount(int unread) {
-        List<Consumer<Integer>> all;
-        List<Consumer<String>> titled;
-        synchronized (this) {
-            count = unread;
-            all = List.copyOf(countListeners.values());
-            titled = List.copyOf(titleListeners.values());
-        }
-        all.forEach(l -> l.accept(unread));
-        String t = title(unread);
-        titled.forEach(l -> l.accept(t));
-    }
-
-    /** Every window's title: Unichat, with the unread count when there is one. */
-    public static String title(int unread) {
-        return unread > 0 ? app.unichat.support.I18n.t("window.titleUnread", unread) : app.unichat.support.I18n.t("window.title");
     }
 
     /** Waits for what was changed to be written. */
@@ -518,8 +427,7 @@ public final class WindowStates {
         public void onNotice(@Nullable Consumer<Notice> listener) {
             synchronized (WindowStates.this) {
                 present.add(window);
-                if (listener == null) noticeListeners.remove(window);
-                else noticeListeners.put(window, listener);
+                signals.onNotice(window, listener);
                 shownChanged();
             }
         }
@@ -529,24 +437,17 @@ public final class WindowStates {
             int now;
             synchronized (WindowStates.this) {
                 present.add(window);
-                if (listener == null) {
-                    titleListeners.remove(window);
-                    shownChanged();
-                    return;
-                }
-                titleListeners.put(window, listener);
+                now = signals.onTitle(window, listener);
                 shownChanged();
-                now = count;
             }
-            listener.accept(title(Math.max(0, now)));
+            if (listener != null) listener.accept(WindowSignals.title(Math.max(0, now)));
         }
 
         @Override
         public void onBring(@Nullable Consumer<String> listener) {
             synchronized (WindowStates.this) {
                 present.add(window);
-                if (listener == null) bringListeners.remove(window);
-                else bringListeners.put(window, listener);
+                signals.onBring(window, listener);
                 shownChanged();
             }
         }
@@ -555,8 +456,7 @@ public final class WindowStates {
         public void onQuit(@Nullable Runnable listener) {
             synchronized (WindowStates.this) {
                 present.add(window);
-                if (listener == null) quitListeners.remove(window);
-                else quitListeners.put(window, listener);
+                signals.onQuit(window, listener);
                 shownChanged();
             }
         }
@@ -566,16 +466,10 @@ public final class WindowStates {
             int now;
             synchronized (WindowStates.this) {
                 present.add(window);
-                if (listener == null) {
-                    countListeners.remove(window);
-                    shownChanged();
-                    return;
-                }
-                countListeners.put(window, listener);
+                now = signals.onCount(window, listener);
                 shownChanged();
-                now = count;
             }
-            if (now >= 0) listener.accept(now);
+            if (listener != null && now >= 0) listener.accept(now);
         }
     }
 

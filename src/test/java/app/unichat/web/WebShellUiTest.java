@@ -99,9 +99,9 @@ class WebShellUiTest {
         int unread = app.unichat.service.UnreadCount.of(scripted.chats());
         try (CoreAlone core = CoreAlone.start(scripted); HeadlessChrome chrome = HeadlessChrome.start(); WebPage p = chrome.page()) {
             ready(p, core);
-            p.waitFor("document.title === " + quoted(WindowStates.title(unread)));
+            p.waitFor("document.title === " + quoted(app.unichat.service.WindowSignals.title(unread)));
             scripted.receive(read.id(), "hola");
-            p.waitFor("document.title === " + quoted(WindowStates.title(unread + 1)));
+            p.waitFor("document.title === " + quoted(app.unichat.service.WindowSignals.title(unread + 1)));
         }
     }
 
@@ -179,7 +179,7 @@ class WebShellUiTest {
             throws java.io.IOException, InterruptedException {
         for (int i = 0; i < times; i++) s.receive(busy.id(), "hola " + i);
         s.receive(marker.id(), "y aquí");
-        p.waitFor("document.title === " + quoted(WindowStates.title(app.unichat.service.UnreadCount.of(s.chats()))));
+        p.waitFor("document.title === " + quoted(app.unichat.service.WindowSignals.title(app.unichat.service.UnreadCount.of(s.chats()))));
     }
 
     /**
@@ -445,7 +445,7 @@ class WebShellUiTest {
         try (CoreAlone core = CoreAlone.start(svc); HeadlessChrome chrome = HeadlessChrome.start(); WebPage p = chrome.page()) {
             ready(p, core);
             assertEquals("es", p.eval("document.documentElement.lang"));
-            p.waitFor("document.title === " + quoted(WindowStates.title(app.unichat.service.UnreadCount.of(svc.chats())))); // the core's, in its language
+            p.waitFor("document.title === " + quoted(app.unichat.service.WindowSignals.title(app.unichat.service.UnreadCount.of(svc.chats())))); // the core's, in its language
             assertEquals(I18n.t("rail.inbox"), p.text(".rail [data-id=\"rail:inbox\"] .label"), "the rail as the core names it");
             p.click(WebSteps.CHAT_ROW);
             p.waitFor("document.getElementById('send') !== null");

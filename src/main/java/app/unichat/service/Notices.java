@@ -23,6 +23,7 @@ import java.util.Set;
 public final class Notices {
     private final ChatService svc;
     private final WindowStates windows;
+    private final WindowSignals signals;
     private final SystemNotices system;
     private final Preferences prefs;
     /** The chats with a notice out, so reading one clears it once. */
@@ -40,9 +41,10 @@ public final class Notices {
         }
     };
 
-    public Notices(ChatService svc, WindowStates windows, SystemNotices system, Preferences prefs) {
+    public Notices(ChatService svc, WindowStates windows, WindowSignals signals, SystemNotices system, Preferences prefs) {
         this.svc = svc;
         this.windows = windows;
+        this.signals = signals;
         this.system = system;
         this.prefs = prefs;
     }
@@ -59,7 +61,7 @@ public final class Notices {
     public void stop() {
         svc.removeListener(listener);
         system.count(0);
-        windows.tellCount(0);
+        signals.tellCount(0);
     }
 
     private void changed() {
@@ -82,12 +84,12 @@ public final class Notices {
         }
         if (tell) {
             system.count(now);
-            windows.tellCount(now);
+            signals.tellCount(now);
         }
         for (String id : read) {
             Notice n = NoticeTexts.cleared(id);
             var _ = system.show(n);
-            windows.tellEveryone(n);
+            signals.tellEveryone(n);
         }
     }
 
@@ -114,7 +116,7 @@ public final class Notices {
             out.add(n.chatId());
         }
         @Nullable String last = windows.focusedLast();
-        if (last != null && windows.canNotify(last) && windows.tellNotice(last, n)) return;
-        if (!system.show(n)) { var _ = windows.tellSomeone(n, last); }
+        if (last != null && windows.canNotify(last) && signals.tellNotice(last, n)) return;
+        if (!system.show(n)) { var _ = signals.tellSomeone(n, last); }
     }
 }

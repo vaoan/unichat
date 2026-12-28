@@ -1,6 +1,7 @@
 package app.unichat.service;
 
 import app.unichat.api.WindowOpener;
+import app.unichat.api.WindowState;
 import org.jspecify.annotations.Nullable;
 
 import java.util.function.BooleanSupplier;
@@ -16,7 +17,9 @@ public final class JavaWindowOpener implements WindowOpener {
     /** The Java window's name to the core: its place is kept under it, whichever of its programs runs. */
     public static final String ID = "java";
 
-    private final WindowStates states;
+    /** The Java window's state, kept under {@link #ID}. */
+    private final WindowState kept;
+    private final WindowSignals signals;
     private final Predicate<String> listening;
     private final BooleanSupplier windowRuns;
     private final Supplier<@Nullable BooleanSupplier> start;
@@ -30,9 +33,10 @@ public final class JavaWindowOpener implements WindowOpener {
      * gives whether it is still alive ({@code process::isAlive}), null when it couldn't start; {@code forward}: the
      * computer lets the window come to the front (macOS: only the active app can hand it the turn, never the core).
      */
-    public JavaWindowOpener(WindowStates states, Predicate<String> listening, BooleanSupplier windowRuns,
+    public JavaWindowOpener(WindowState kept, WindowSignals signals, Predicate<String> listening, BooleanSupplier windowRuns,
                             Runnable forward, Supplier<@Nullable BooleanSupplier> start) {
-        this.states = states;
+        this.kept = kept;
+        this.signals = signals;
         this.listening = listening;
         this.windowRuns = windowRuns;
         this.forward = forward;
@@ -49,13 +53,13 @@ public final class JavaWindowOpener implements WindowOpener {
 
     private synchronized void openOrBring(@Nullable String chatId) {
         // A notice's target may name one message in the chat: the chat is the place, the window gets the whole target.
-        if (chatId != null) states.of(ID).open(app.unichat.api.NotificationTarget.chat(chatId));
+        if (chatId != null) kept.open(app.unichat.api.NotificationTarget.chat(chatId));
         // A window's program that ended (killed, crashed) lets its folder go at once; its events only end at the next write.
         if (!windowThere()) {
             starting = start.get();
             return;
         }
-        if (listening.test(ID)) { var _ = states.tellBring(ID, chatId == null ? "" : chatId); } // else on its way: it opens at the place kept
+        if (listening.test(ID)) { var _ = signals.tellBring(ID, chatId == null ? "" : chatId); } // else on its way: it opens at the place kept
     }
 
     /** Whether a Java window's program runs: the one this core started, or any holding the window's folder. */
@@ -70,7 +74,7 @@ public final class JavaWindowOpener implements WindowOpener {
      * listening, {@code end} runs at once.
      */
     public synchronized void quit(Runnable end, java.util.function.Consumer<Runnable> fallback) {
-        if (windowThere() && listening.test(ID) && states.tellQuit(ID)) fallback.accept(end);
+        if (windowThere() && listening.test(ID) && signals.tellQuit(ID)) fallback.accept(end);
         else end.run();
     }
 }

@@ -52,6 +52,18 @@ final class ChatLists implements ChatList {
         return drawn(true);
     }
 
+    /** Each list's name: the one every window's list shows over it. */
+    static String title(View v) {
+        return I18n.t(switch (v) {
+            case INBOX -> "chatList.title.inbox";
+            case UNREAD -> "chatList.title.unread";
+            case FAVORITES -> "chatList.title.favorites";
+            case LOW_PRIORITY -> "chatList.title.lowPriority";
+            case ARCHIVED -> "chatList.title.archived";
+            case FOLDERS -> "chatList.title.folders";
+        });
+    }
+
     /**
      * The list as it is now, answered to no one: the window has what {@link #view} last gave it. {@code asked}: for a
      * window (a server's channels and the servers to add are asked of the bridge); else only looked at, asking nothing.
@@ -68,7 +80,7 @@ final class ChatLists implements ChatList {
         Chat server = spaceId == null || f.searching() ? null : svc.chat(spaceId);
         boolean folders = p.view() == View.FOLDERS;
         Network n = f.network();
-        String title = folders ? WindowStates.title(View.FOLDERS) : n != null ? n.displayName() : WindowStates.title(f.listView());
+        String title = folders ? title(View.FOLDERS) : n != null ? n.displayName() : title(f.listView());
         if (server != null) return channels(title, server, p, f, all, x, asked);
         if (folders) return folders(title, p, all, x);
         InboxRows.Rows inbox = InboxRows.build(all, f, views.offers().names(), views.trees());

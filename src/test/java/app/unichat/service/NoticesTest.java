@@ -30,12 +30,12 @@ class NoticesTest {
     private final MemoryPreferences prefs = new MemoryPreferences(Path.of("unused"));
     private final Recorder system = new Recorder();
     private WindowStates windows = new WindowStates(Path.of("unused"));
-    private Notices notices = new Notices(svc, windows, system, prefs);
+    private Notices notices = new Notices(svc, windows, windows.signals(), system, prefs);
 
     @BeforeEach
     void start() {
         windows = new WindowStates(dir.resolve("windows.json"));
-        notices = new Notices(svc, windows, system, prefs);
+        notices = new Notices(svc, windows, windows.signals(), system, prefs);
         notices.start(() -> { });
     }
 
@@ -197,7 +197,7 @@ class NoticesTest {
     @Test
     void aLoggedOutSessionIsSignedOut() {
         AtomicBoolean out = new AtomicBoolean();
-        Notices n = new Notices(svc, windows, system, prefs);
+        Notices n = new Notices(svc, windows, windows.signals(), system, prefs);
         n.start(() -> out.set(true));
         n.listener.connectionChanged(ConnectionState.LOGGED_OUT);
         assertTrue(out.get());

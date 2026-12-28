@@ -42,7 +42,7 @@ class JavaWindowOpenerTest {
     private final List<String> forward = new CopyOnWriteArrayList<>();
 
     private JavaWindowOpener opener(WindowStates states) {
-        return new JavaWindowOpener(states, listening::contains, windowRuns::get, () -> forward.add("forward"), () -> {
+        return new JavaWindowOpener(states.of(JavaWindowOpener.ID), states.signals(), listening::contains, windowRuns::get, () -> forward.add("forward"), () -> {
             starts.incrementAndGet();
             FakeProcess p = new FakeProcess();
             started.add(p);
@@ -127,7 +127,7 @@ class JavaWindowOpenerTest {
     void aWindowThatCouldNotStartIsTriedAgainNextTime() {
         WindowStates states = states();
         AtomicInteger tries = new AtomicInteger();
-        JavaWindowOpener o = new JavaWindowOpener(states, listening::contains, windowRuns::get, () -> { }, () -> {
+        JavaWindowOpener o = new JavaWindowOpener(states.of(JavaWindowOpener.ID), states.signals(), listening::contains, windowRuns::get, () -> { }, () -> {
             tries.incrementAndGet();
             return null;
         });
@@ -162,7 +162,7 @@ class JavaWindowOpenerTest {
         java.util.concurrent.CountDownLatch asking = new java.util.concurrent.CountDownLatch(1);
         java.util.concurrent.CountDownLatch release = new java.util.concurrent.CountDownLatch(1);
         AtomicInteger asks = new AtomicInteger();
-        JavaWindowOpener o = new JavaWindowOpener(states, listening::contains, windowRuns::get, () -> {
+        JavaWindowOpener o = new JavaWindowOpener(states.of(JavaWindowOpener.ID), states.signals(), listening::contains, windowRuns::get, () -> {
             if (asks.getAndIncrement() > 0) return;
             asking.countDown();
             try {

@@ -23,7 +23,7 @@ record CoreSession(SessionCore session, Notices notices) {
      */
     static CoreSession start(ChatService svc, SystemNotices system, Function<Session, Session.Shown> computer, Runnable afterLogout) {
         SessionCore s = SessionCore.start(svc, computer);
-        Notices n = new Notices(svc, WindowStates.shared(), system, app.unichat.api.Core.preferences());
+        Notices n = new Notices(svc, WindowStates.shared(), WindowStates.shared().signals(), system, app.unichat.api.Core.preferences());
         s.afterLogout(afterLogout);
         n.start(() -> { var _ = s.logout(); }); // revoked elsewhere: signed out here too
         return new CoreSession(s, n);

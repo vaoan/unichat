@@ -115,7 +115,8 @@ final class CoreMain {
             welcome = new CoreWelcome(this::signedIn, side.quit());
             server = WireServer.start(CoreRoles.always(welcome, welcome::forWindow));
             app.unichat.service.WindowStates.shared().onThisDiskAre(server::onThisDisk); // only these name a folder by its path
-            opener = new app.unichat.service.JavaWindowOpener(app.unichat.service.WindowStates.shared(), server::listens,
+            opener = new app.unichat.service.JavaWindowOpener(app.unichat.service.WindowStates.shared().of(app.unichat.service.JavaWindowOpener.ID),
+                    app.unichat.service.WindowStates.shared().signals(), server::listens,
                     () -> OneInstance.held(Settings.dataDir().resolve(CoreWindow.FOLDER)), side.forward(), startWindow); // a window's program holds its folder
             WebFront.serve(server); // the web window, whoever opens it
             if (restored != null) { var _ = welcome.began(restored); }
