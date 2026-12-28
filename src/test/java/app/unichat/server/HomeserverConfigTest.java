@@ -52,6 +52,31 @@ class HomeserverConfigTest {
         assertEquals(32.0, number(toml, "db_write_buffer_capacity_mb") * number(toml, "cache_capacity_modifier"), 0.001, toml);
     }
 
+    /**
+     * native/setup-mac.sh (the reference stack without the app) writes its own tuwunel.toml: it had none of the caches,
+     * write buffers or atomic flush, so a server set up by it used tuwunel's defaults for all of them.
+     */
+    @Test
+    void theReferenceScriptTunesTheServerAsTheAppDoes() throws IOException {
+        String script = Files.readString(Path.of("native/setup-mac.sh"));
+        for (String key : new String[] {"cache_capacity_modifier", "db_cache_capacity_mb", "db_write_buffer_capacity_mb", "rocksdb_atomic_flush",
+                "error_on_unknown_config_opts"}) {
+            String line = HomeserverConfig.toml(dir, 8008, "localhost", "secret").lines().filter(l -> l.startsWith(key + " = ")).findFirst().orElseThrow();
+            assertTrue(script.lines().anyMatch(line::equals), "setup-mac.sh lacks: " + line);
+        }
+    }
+
+    /**
+     * A key tuwunel no longer knows stops its start instead of being ignored with a warning nobody reads: the keys that
+     * keep this server private (allow_federation, address) fall back to open defaults when dropped (2.x reads them only
+     * as old spellings).
+     */
+    @Test
+    void aKeyTheServerDoesntKnowStopsItsStart() {
+        String toml = HomeserverConfig.toml(dir, 8008, "localhost", "secret");
+        assertTrue(toml.lines().anyMatch(l -> l.equals("error_on_unknown_config_opts = true")), toml);
+    }
+
     private static double number(String toml, String key) {
         return toml.lines().filter(l -> l.startsWith(key + " = ")).mapToDouble(l -> Double.parseDouble(l.substring(key.length() + 3)))
                 .findFirst().orElseThrow();

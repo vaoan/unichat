@@ -50,7 +50,7 @@ public final class LocalServer {
     /** The homeserver's process, as the supervisor and the watchdog know it. */
     static final String HOMESERVER = "tuwunel";
     /** The longest a homeserver just started takes to answer. */
-    static final Duration HOMESERVER_LIMIT = Duration.ofSeconds(90);
+    private static final Duration HOMESERVER_LIMIT = Duration.ofSeconds(90);
     /** How many times a homeserver that keeps ending is started again before it's said not to answer. */
     static final int HOMESERVER_RESTARTS = 2;
     /** How long tuwunel has to end once asked before it's killed: a kill can lose what it already answered (tuwunel issue 649). */
@@ -369,11 +369,7 @@ public final class LocalServer {
             oldDiscord = old;
         }
         startHomeserverProcess(supervisor, store.path(HOMESERVER), hs, oldDiscord);
-        if (Waiting.until(() -> HttpProbe.answers(HttpClients.Kind.LOCAL.client(), PORT, Duration.ofSeconds(3), HttpProbe.Up.READY),
-                () -> mayStillAnswer(supervisor.isRunning(HOMESERVER), supervisor.restarts(HOMESERVER)), HOMESERVER_LIMIT,
-                Duration.ofMillis(500))) {
-            return;
-        }
+        if (homeserverAnswers(supervisor, PORT)) return;
         throw new IOException(I18n.t("server.noAnswer", hs.resolve("tuwunel.log")));
     }
 
@@ -394,6 +390,16 @@ public final class LocalServer {
         List<String> command = new ArrayList<>(List.of(program.toString(), "-c", hs.resolve("tuwunel.toml").toString()));
         command.addAll(MediaPrune.executeArguments(oldDiscord));
         supervisor.start(HOMESERVER, hs, command, hs.resolve("tuwunel.log"), BridgeEnv.forService(HOMESERVER));
+    }
+
+    /**
+     * Whether the homeserver just started answers on {@code port} within {@link #HOMESERVER_LIMIT}, through the
+     * supervisor's restarts; given up once it can't any more ({@link #mayStillAnswer}).
+     */
+    static boolean homeserverAnswers(Supervisor supervisor, int port) throws InterruptedException {
+        return Waiting.until(() -> HttpProbe.answers(HttpClients.Kind.LOCAL.client(), port, Duration.ofSeconds(3), HttpProbe.Up.READY),
+                () -> mayStillAnswer(supervisor.isRunning(HOMESERVER), supervisor.restarts(HOMESERVER)), HOMESERVER_LIMIT,
+                Duration.ofMillis(500));
     }
 
     private void startBridge(String b) throws IOException {

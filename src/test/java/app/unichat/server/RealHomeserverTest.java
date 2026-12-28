@@ -6,6 +6,7 @@ import app.unichat.support.Storage;
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.fasterxml.jackson.databind.node.ObjectNode;
+import edu.umd.cs.findbugs.annotations.SuppressFBWarnings;
 import org.jspecify.annotations.Nullable;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.Test;
@@ -26,6 +27,7 @@ import java.time.Duration;
 import java.util.List;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertNotEquals;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.junit.jupiter.api.Assumptions.assumeTrue;
 
@@ -61,15 +63,20 @@ final class RealHomeserverTest {
         sup.stopAll();
     }
 
-    /** It reads every key Unichat writes, runs its start commands, answers, makes the account, and ends when asked. */
+    /**
+     * It reads every key Unichat writes, runs both start commands (the remote cache's range, old Discord attachments by
+     * list), answers, makes the account, and ends when asked, within its grace.
+     */
     @Test
     void itRunsOnUnichatsConfigAndEndsWhenAsked() throws Exception {
-        start(binary("unichat.realHomeserver"));
+        start(binary("unichat.realHomeserver"), List.of("mxc://" + DOMAIN + "/none"));
         register();
         assertTrue(login().length() > 0);
-        sup.stop(LocalServer.HOMESERVER);
+        assertPrivate();
+        stopAsked();
         String log = log();
-        assertTrue(log.contains("Deleted 0 total files"), "the start's media command ran:\n" + log);
+        assertTrue(log.contains("Deleted 0 total files"), "the remote cache's command ran:\n" + log);
+        assertTrue(log.contains("Finished bulk MXC deletion"), "the old attachments' command ran:\n" + log);
         assertCleanLog(log);
     }
 
@@ -78,35 +85,48 @@ final class RealHomeserverTest {
     void whatTheVersionBeforeWroteIsThereAfterTheBump() throws Exception {
         String before = System.getProperty("unichat.realHomeserverBefore", "");
         assumeTrue(!before.isEmpty(), "-Dunichat.realHomeserverBefore names the version it replaces");
-        start(Path.of(before));
+        start(Path.of(before), List.of());
         register();
         String token = login();
         String room = post("/_matrix/client/v3/createRoom", token, JSON.createObjectNode().put("name", "antes")).path("room_id").asText();
         put("/_matrix/client/v3/rooms/" + enc(room) + "/send/m.room.message/t1", token,
                 JSON.createObjectNode().put("msgtype", "m.text").put("body", MESSAGE));
-        sup.stop(LocalServer.HOMESERVER);
+        stopAsked();
 
-        start(binary("unichat.realHomeserver"));
+        start(binary("unichat.realHomeserver"), List.of());
         String again = login();
         assertTrue(get("/_matrix/client/v3/joined_rooms", again).path("joined_rooms").toString().contains(room));
         JsonNode messages = get("/_matrix/client/v3/rooms/" + enc(room) + "/messages?dir=b&limit=20", again);
         assertTrue(messages.path("chunk").toString().contains(MESSAGE), messages.toString());
-        sup.stop(LocalServer.HOMESERVER);
+        stopAsked();
         assertCleanLog(log());
+    }
+
+    /** Asked to end as the app asks it, it ends by itself: a kill after its grace loses writes it answered (issue 649). */
+    private void stopAsked() throws IOException {
+        long before = ended();
+        sup.stop(LocalServer.HOMESERVER);
+        assertEquals(before + 1, ended(), "it was killed, not ended:\n" + log());
+    }
+
+    /** How many times tuwunel said it ended by itself ("Shutdown complete.", 1.9.4 and 2.1.1). */
+    private long ended() throws IOException {
+        return log().lines().filter(l -> l.contains("Shutdown complete.")).count();
     }
 
     private static Path binary(String property) {
         return Path.of(System.getProperty(property, ""));
     }
 
-    /** As {@code LocalServer.startHomeserver}: Unichat's config, then the process, waited for as the app waits for it. */
-    private void start(Path program) throws IOException, InterruptedException {
+    /**
+     * As {@code LocalServer.startHomeserver}: Unichat's config, then the process with this start's console commands
+     * ({@code oldDiscord}: Discord attachments to delete), waited for as the app waits for it.
+     */
+    private void start(Path program, List<String> oldDiscord) throws IOException, InterruptedException {
         HomeserverConfig.write(dir, port, DOMAIN, TOKEN);
         Files.createDirectories(dir.resolve("appservices"));
-        LocalServer.startHomeserverProcess(sup, program, dir.resolve("tuwunel"), List.of());
-        boolean up = Waiting.until(() -> HttpProbe.answers(HttpClients.Kind.LOCAL.client(), port, Duration.ofSeconds(3), HttpProbe.Up.READY),
-                () -> sup.isRunning(LocalServer.HOMESERVER), LocalServer.HOMESERVER_LIMIT, Duration.ofMillis(500));
-        assertTrue(up, "tuwunel didn't answer:\n" + log());
+        LocalServer.startHomeserverProcess(sup, program, dir.resolve("tuwunel"), oldDiscord);
+        assertTrue(LocalServer.homeserverAnswers(sup, port), "tuwunel didn't answer:\n" + log());
     }
 
     /** The registration-token flow {@code LocalServer.ensureAccount} uses. */
@@ -117,6 +137,19 @@ final class RealHomeserverTest {
                 .put("session", first.path("session").asText(""));
         JsonNode done = post("/_matrix/client/v3/register", null, body);
         assertEquals("@" + USER + ":" + DOMAIN, done.path("user_id").asText(), done.toString());
+    }
+
+    /** The settings that keep it private took: no federation API, and no account without the registration token. */
+    private void assertPrivate() throws IOException, InterruptedException {
+        int federation = HttpClients.Kind.LOCAL.client().send(request("/_matrix/federation/v1/version", null).GET().build(),
+                HttpResponse.BodyHandlers.discarding()).statusCode();
+        assertNotEquals(200, federation, "the federation API answers");
+        ObjectNode body = JSON.createObjectNode().put("username", "otro").put("password", PASSWORD).put("inhibit_login", true);
+        JsonNode first = post("/_matrix/client/v3/register", null, body);
+        body.putObject("auth").put("type", "m.login.registration_token").put("token", "not-" + TOKEN)
+                .put("session", first.path("session").asText(""));
+        JsonNode refused = post("/_matrix/client/v3/register", null, body);
+        assertTrue(refused.path("user_id").isMissingNode(), refused.toString());
     }
 
     private String login() throws IOException, InterruptedException {
@@ -168,6 +201,7 @@ final class RealHomeserverTest {
         return URLEncoder.encode(s, StandardCharsets.UTF_8);
     }
 
+    @SuppressFBWarnings(value = "UNENCRYPTED_SERVER_SOCKET", justification = "only to find a free port on 127.0.0.1, inside the test")
     private static int freePort() {
         try (ServerSocket s = new ServerSocket(0, 1, InetAddress.getLoopbackAddress())) {
             return s.getLocalPort();

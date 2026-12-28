@@ -47,6 +47,9 @@ final class HomeserverConfig {
                 # flat one as its old spelling throughout 2.x (src/core/config, "legacy:"); one key spelled both ways is an
                 # error, so never add a table's spelling of a key written here.
                 [global]
+                # A key it doesn't know stops it instead of a warning: dropped, allow_federation and address would fall back
+                # to open defaults (federation on, every loopback address).
+                error_on_unknown_config_opts = true
                 server_name = %s
                 database_path = %s
                 address = ["127.0.0.1"]

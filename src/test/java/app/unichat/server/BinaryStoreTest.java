@@ -134,6 +134,26 @@ class BinaryStoreTest {
         assertEquals(store.path("tuwunel"), store.install(new Manifest.Component("tuwunel", "", "v1.9.4", "tuwunel")));
     }
 
+    /**
+     * Another build of the same version in a newer package replaces the copy: by its version alone, one copied by hand
+     * (TUWUNEL_BIN, -Dunichat.tuwunelBin, never pinned) stayed for good once the package carried the pinned build of it.
+     * The same package's copy, unchanged, isn't copied again at each start.
+     */
+    @Test
+    void anotherBuildOfTheSameVersionInThePackageReplacesTheCopy() throws Exception {
+        BinaryStore store = new BinaryStore(dir.resolve("bin"), Platform.MAC_ARM64, c -> "http://127.0.0.1:1", c -> null);
+        Path byHand = Files.write(dir.resolve("by-hand"), BINARY);
+        store.installBundled("tuwunel", byHand, "v2.1.1");
+        Path packaged = Files.write(dir.resolve("packaged"), "the pinned build".getBytes(java.nio.charset.StandardCharsets.UTF_8));
+        store.installBundled("tuwunel", packaged, "v2.1.1");
+        assertEquals("the pinned build", Files.readString(store.path("tuwunel")));
+        java.nio.file.attribute.FileTime copied = Files.getLastModifiedTime(store.path("tuwunel"));
+        Files.setLastModifiedTime(store.path("tuwunel"), java.nio.file.attribute.FileTime.fromMillis(1000));
+        store.installBundled("tuwunel", packaged, "v2.1.1");
+        assertEquals(java.nio.file.attribute.FileTime.fromMillis(1000), Files.getLastModifiedTime(store.path("tuwunel")),
+                "copied again though nothing changed (was " + copied + ")");
+    }
+
     /** A copy that can't be made (here the package holds a folder by that name) installs nothing, not even a temp file. */
     @Test
     void aBundledCopyThatFailsInstallsNothing() throws Exception {
