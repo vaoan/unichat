@@ -29,6 +29,8 @@ class LessonsTest {
             Map.entry("chat-setter-counts", new String[] {"src/main/java/app/unichat/model/Chat.java", "    public void setMuted(boolean muted) { this.muted = muted; }"}), // lesson-ok: chat-setter-counts
             Map.entry("key-asked-per-press", new String[] {"src/main/java/app/unichat/ui/X.java", "        KeyAction a = Core.keys().action(name(e), state());"}), // lesson-ok: key-asked-per-press
             Map.entry("jsoup-select-rows", new String[] {"src/main/java/app/unichat/service/X.java", "        for (Element row : e.select(\"tr\")) {"}), // lesson-ok: jsoup-select-rows
+            Map.entry("window-drains-queue", new String[] {"src/main/java/app/unichat/UnichatApp.java", "        SendQueue.of(svc).drain();"}), // lesson-ok: window-drains-queue
+            Map.entry("extension-by-hand", new String[] {"src/main/java/app/unichat/codec/X.java", "        String out = (dot > 0 ? name.substring(0, dot) : name) + \".mp4\";"}), // lesson-ok: extension-by-hand
             Map.entry("discord-entire", new String[] {"src/main/java/app/unichat/matrix/X.java", "        bots.query(Network.DISCORD, \"guilds bridge \" + id + \" --entire\");"}), // lesson-ok: discord-entire
             Map.entry("message-html-field", new String[] {"src/main/java/app/unichat/ui/timeline/X.java", "        if (m.html() != null) return blocks;"}), // lesson-ok: message-html-field
             Map.entry("ui-server-walk", new String[] {"src/main/java/app/unichat/ui/timeline/X.java", "        Chat server = SpaceTree.serverOf(c, svc.chats());"}), // lesson-ok: ui-server-walk
