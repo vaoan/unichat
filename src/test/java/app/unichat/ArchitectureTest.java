@@ -215,6 +215,16 @@ class ArchitectureTest {
                 .check(APP);
     }
 
+    /** Whether a member, a reaction or a message is the person's own is the core's to say ("Tú", a pill pressed). */
+    @Test
+    void theUiNeverAsksWhoThePersonIs() {
+        noClasses().that().resideInAPackage("app.unichat.ui..")
+                .should().callMethodWhere(com.tngtech.archunit.base.DescribedPredicate.describe("the person's own id asked",
+                        (com.tngtech.archunit.core.domain.JavaMethodCall call) -> call.getTarget().getName().equals("myUserId")))
+                .because("ChatList.info says \"you\", Timeline.react and the pills say what's the person's (the final review)")
+                .check(APP);
+    }
+
     /**
      * A window's message is a copy (one over the wire has only that): what a message says and how it went, the core
      * changes and tells. (A window still describes a picture of its own as a message for the media drawers, a sticker or a
