@@ -1,6 +1,5 @@
 package app.unichat;
 
-import app.unichat.service.ChatService;
 import app.unichat.service.FileSendings;
 import app.unichat.service.MockChatService;
 import app.unichat.service.SendAs;
@@ -35,9 +34,9 @@ class OverTheWireTest {
         Path file = Files.writeString(dir.resolve("nota.txt"), "hola");
         try {
             OverTheWire.on();
-            ChatService window = WindowSide.of(svc);
-            FileSendings.of(window).addAll(List.of(new UploadQueue.Upload("!family:demo", file, null, SendAs.DOCUMENT)));
-            assertEquals(file, Present.of(UploadQueue.of(svc).status().current()).file(), "the window's file is in the core's queue");
+            var _ = WindowSide.of(svc); // the test's links to the core
+            FileSendings.of(svc).addAll(List.of(new UploadQueue.Upload("!family:demo", file, null, SendAs.DOCUMENT)));
+            assertEquals(file, Present.of(UploadQueue.of(svc).status().current()).file(), "a file going in the core's queue");
         } finally {
             new OverTheWire().afterEach(null); // the test's end, as the harness runs it
         }

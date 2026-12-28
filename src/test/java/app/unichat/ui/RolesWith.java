@@ -13,16 +13,16 @@ public final class RolesWith {
     private RolesWith() {}
 
     /** What a role answers a call: {@code real} is the core's answer, asked only if wanted. */
-    @SuppressFBWarnings(value = "THROWS_METHOD_THROWS_CLAUSE_THROWABLE", justification = "a proxy's call throws whatever the role's method throws, as InvocationHandler does")
     @FunctionalInterface
     public interface Answer {
+        @SuppressFBWarnings(value = "THROWS_METHOD_THROWS_CLAUSE_THROWABLE", justification = "a proxy call throws whatever the role method throws, as InvocationHandler does")
         @Nullable Object answer(Method method, @Nullable Object[] args, Real real) throws Throwable;
     }
 
     /** The core's own answer to the call. */
-    @SuppressFBWarnings(value = "THROWS_METHOD_THROWS_CLAUSE_THROWABLE", justification = "the role's method's own exception, as it threw it")
     @FunctionalInterface
     public interface Real {
+        @SuppressFBWarnings(value = "THROWS_METHOD_THROWS_CLAUSE_THROWABLE", justification = "the role method own exception, as it threw it")
         @Nullable Object call() throws Throwable;
     }
 

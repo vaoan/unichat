@@ -28,7 +28,7 @@ What the JavaFX window does, and what it still decides, read from `src/main/java
 
 ### Rail (`chats/Rail`)
 - Buttons: inbox, archived, folders, add account, settings.
-- The inbox badge counts unread chats (`ChatFilter.inboxUnread`).
+- The inbox badge counts unread chats (`UnreadCount.inboxUnread`).
 - One button per network in use, with:
   - how many accounts it has
   - its status tooltip, and a broken or recovering mark
@@ -329,7 +329,7 @@ What the JavaFX window does, and what it still decides, read from `src/main/java
 
 ### Chat list
 - `ChatFilter.matches/apply/ORDER`: which chats each view shows, the search, the order.
-- `ChatFilter.inboxUnread`: what counts as unread.
+- `UnreadCount.inboxUnread`: what counts as unread.
 - `ChatFilter.writable/normalize`: chats you can write in, accent-free search.
 - `InboxRows`, `SpaceTree`: the server and channel tree, unread per server, newest channel.
 - `FolderRows`: what a folder holds and counts.

@@ -53,7 +53,7 @@ public final class SameOriginRedirects {
     }
 
     /** A followed redirect's body, read by nobody; its answer is never handed out. */
-    @SuppressWarnings("unchecked")
+    @SuppressWarnings("unchecked") // its answer is null and never read, whatever T the caller asked for
     private static <T> HttpResponse.BodySubscriber<T> discarded() {
         return (HttpResponse.BodySubscriber<T>) (HttpResponse.BodySubscriber<?>) HttpResponse.BodySubscribers.discarding();
     }

@@ -133,7 +133,7 @@ class SignInPaneUiTest {
         assertEquals(1, s.embeds.size(), "opened once for one press");
         s.press("here"); // its window closed without signing in: asked again
         assertEquals(List.of(discord, discord), unasked(s.embeds));
-        assertTrue(s.signIns.seen(new SignIns.Seen(discord.url(), List.of(), TOKEN)), "the core has what it needs: the site closes");
+        assertTrue(s.signIns.seen(new SignIns.Seen("https://discord.com/channels/@me", List.of(), TOKEN)), "the core has what it needs: the site closes");
         FxWait.until("the token sent", () -> svc.sent().equals(List.of(BotCommands.discordToken(Network.DISCORD, TOKEN))));
     }
 
