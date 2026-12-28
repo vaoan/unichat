@@ -4,3 +4,4 @@
 
 ## Lessons
 - A GIF post sent to Telegram from Unichat showed no card and never moved (Seth Miski's chat, 2026-11-14): one's own message never gets the preview Telegram's server made (the bridge only sends `NoWebpage` or nothing), and FixupX had begun sending every agent but the bots it knows (Telegram's) on to x.com, so the `og:video` Unichat read was gone. Unichat reads the card itself, and a post on X from FxTwitter's public API (`TweetPreview`, its `type: "gif"`), never pretending to be another app's bot. A site that answers bots differently: ask it with `curl -A` for each agent before trusting what it gave last month.
+- A link card's title or description was cut at a code point (`PagePreview.cut`), so one ending in 👍🏽 or 🇨🇴 showed half a character. Text is cut with `support/Lines.cut`, between whole characters as seen (`PagePreviewTest.aLongTitleIsCutBetweenWholeCharacters`); never `offsetByCodePoints` to shorten what people read.

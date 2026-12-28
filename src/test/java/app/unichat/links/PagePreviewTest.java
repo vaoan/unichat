@@ -38,4 +38,13 @@ class PagePreviewTest {
         assertTrue(big.description().length() <= PagePreview.MAX_TEXT + 1, "a card shows a few lines");
         assertTrue(big.description().endsWith("…"));
     }
+
+    /** A title cut at its length ends between whole characters: never half a flag or an emoji without its skin tone. */
+    @Test
+    void aLongTitleIsCutBetweenWholeCharacters() {
+        String thumb = "\uD83D\uDC4D\uD83C\uDFFD"; // 👍🏽: two code points, one character as seen
+        String title = "a".repeat(PagePreview.MAX_TEXT - 1) + thumb + "b";
+        String cut = PagePreview.cut(title);
+        assertEquals("a".repeat(PagePreview.MAX_TEXT - 1) + "…", cut, "the thumb goes whole, never without its tone");
+    }
 }

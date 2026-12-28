@@ -34,9 +34,7 @@ final class PagePreview {
     }
 
     static String cut(String text) {
-        String t = text == null ? "" : text.strip();
-        int points = t.codePointCount(0, t.length());
-        return points <= MAX_TEXT ? t : t.substring(0, t.offsetByCodePoints(0, MAX_TEXT)).strip() + "…";
+        return app.unichat.support.Lines.cut(text == null ? "" : text.strip(), MAX_TEXT); // never half a flag or an emoji
     }
 
     static int number(String text) {
