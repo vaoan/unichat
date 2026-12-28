@@ -32,7 +32,7 @@ final class AccountsPage implements PageMaker {
     private final Set<String> syncing = ConcurrentHashMap.newKeySet();
     private final SharedSignInsGroup signIns = new SharedSignInsGroup();
 
-    @Override public String id() { return "accounts"; }
+    @Override public String id() { return Book.ACCOUNTS; }
 
     @Override public String titleKey() { return "settings.nav.accounts"; }
 

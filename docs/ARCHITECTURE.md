@@ -47,7 +47,7 @@ decided there, never in a window.
 Each window's own roles come from `service.WindowViews` (one per service), served per window by `wire/CoreRoles`
 (`perWindow`) and held by the Java window through `WindowSide.roles` (`api.WindowRoles`): its place, the bars and
 toasts (`bars`: `WindowBars`, `BarChanges`, `Toasts`, the task bars' `Tasks` and `TaskLines`), the chat list
-(`chatList`: `ChatLists` with `ChatRows` and `RowTexts`, `ChatMenus`, `ChatOpening`, `SpaceOffers`, `SpaceJoins`,
+(`chatList`: `ChatLists` with `ChatRows` and `RowTexts`, `ChatMenus`, `ChatInfos` (a chat's panel), `ChatOpening`, `SpaceOffers`, `SpaceJoins`,
 `Reading`, `ArchiveOpen`, `OpenChatGone`, all following through `ListChanges`), new chat (`newChat`: `NewChats`,
 `ContactMatching`), loading older chats (`loadOlder`: `OlderChatsAsks`), the command bar and what a key's action does in the core (`commands`: `WindowCommands`), the rail, the settings, the look and the
 sign-ins. Every key is the core's `keys` role (`KeyMap`, the same for every window), and Ajustes → Atajos is its table. A window draws what these give and tells them what the person did; every rule of when something shows,

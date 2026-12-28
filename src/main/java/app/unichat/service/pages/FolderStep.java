@@ -40,6 +40,15 @@ final class FolderStep implements Step {
         this.current = s.startsWith(this.home) ? s : this.home;
     }
 
+    /** A save folder chosen is moving ({@code moving}: how many files went with it): the window hears what moved, or why nothing could. */
+    static void moved(CompletableFuture<Integer> moving, Context c) {
+        var _ = moving.whenComplete((moved, err) -> {
+            String said = app.unichat.service.FolderMoveWords.of(moved, err);
+            if (said != null) c.toast().accept(said);
+            c.changed().run();
+        });
+    }
+
     @Override
     public Drawn draw(Context c) {
         Path here = current;

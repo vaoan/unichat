@@ -136,6 +136,12 @@ works the menu out again first: an item it no longer offers (the chat changed me
 the words to show, and so does a blank name; nothing is done from what the window drew. Item ids are the core's and say
 what the item does now (`favorite` or `unfavorite`, `folder:<id>` or `unfolder:<id>`); a window reads none of them,
 except to give a key of its own to the item it names (F2 `rename`, Delete `delete`).
+A chat's panel beside it is `chatList_info(chatId)`: its subtitle (the network, group or direct), the reminder's line
+("" for none), its round actions in order (each an icon's name, `mute`, `favorite`, `pin`, `archive`, `lowPriority`,
+`options`, and a menu item: the menu's own id, the words a tooltip and a screen reader say, ticked `ON` while on), the
+members' heading and the members (id, name, as shown: oneself "Ana (you)", at most 100; none for a direct chat of two).
+An action is done with `chatList_act(chatId, itemId, "")` like the menu's; `options` (the open chat's only) puts the
+settings page `chatOptions` in the window's place.
 The open chat is the core's too (`timeline` role, per window). `timeline_rows(chatId, kept)` gives its rows in order:
 day lines with their words, messages with their place in their sender's group, a revision and their content, and the
 texts kept from other computers above the chat's start. A message's content is its shape (`DELETED`, `PICTURE`,
@@ -181,7 +187,9 @@ Settings are the core's pages (`settings` role, per window): `settings_nav` list
 window's place shows (`window` sheet `SETTINGS`), as groups of typed items. A window draws each item by its kind and
 sends only what the item offers: `settings_set(item, value)` for what is typed or chosen, `settings_press(item, option)`
 for a button or a menu (its answer, when not empty, is text to copy), `settings_show(page)` (`""` for the first) and
-`settings_back` for a step's back button. Anything else is refused with a sentence to show. `settings_onChanged` says
+`settings_back` for a step's back button. Anything else is refused with a sentence to show. The page `chatOptions` is the
+open chat's own options (what it saves, its folder, its past, leaving it behind a second yes): a sheet drawn over the
+chat rather than among the settings, which the core closes once the chat is left. `settings_onChanged` says
 when to ask again (changes in a row told once, 100 ms after the first); after its own action a window asks at once.
 What each kind's fields mean is in `api/SettingsPages.Kind`: a `TEXT` line with its tone, `KEYS`, an `AVATAR`'s
 initials and colour, a `TOGGLE`'s "true" or "false", a `CHOICE`'s option id, a `SLIDER`'s number within its range, the

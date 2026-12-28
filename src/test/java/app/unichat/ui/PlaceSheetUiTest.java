@@ -132,4 +132,62 @@ class PlaceSheetUiTest {
         FxWait.settled();
         assertEquals(Sheet.NONE, roles.place().place().sheet(), "the settings closed: the sheet goes");
     }
+
+    private static final Sheet CHAT_OPTIONS = new Sheet(Sheet.Kind.SETTINGS, null, app.unichat.api.SettingsPages.CHAT);
+
+    /** The open chat's gear, as the core does it. */
+    private void openOptions() throws InterruptedException, java.util.concurrent.ExecutionException {
+        roles.place().open("!family:demo");
+        FxWait.until("the chat open", () -> "!family:demo".equals(view.currentChatId())); // the gear is on the chat shown
+        roles.list().act("!family:demo", app.unichat.api.ChatList.OPTIONS, "").get();
+    }
+
+    private @Nullable Node chatOptions() {
+        Node n = stage.getScene().getRoot().lookup(".chat-options");
+        return n != null && n.getScene() != null ? n : null;
+    }
+
+    /** The gear's: the core puts the chat's options over the window, which draws them there, not in the settings window. */
+    @Test
+    void aChatsOptionsTheCorePutsAreDrawnOverTheWindowAndClosingThemTellsTheCore() throws Exception {
+        openOptions();
+        FxWait.until("the chat's options over the window", () -> chatOptions() != null);
+        org.junit.jupiter.api.Assertions.assertFalse(settingsShowing(), "not in the settings window");
+        FxWait.onFx(view::hideOverlay);
+        FxWait.settled();
+        assertEquals(Sheet.NONE, roles.place().place().sheet(), "closed by the person: the core hears it");
+    }
+
+    @Test
+    void theCoreClosingAChatsOptionsClosesThem() throws Exception {
+        openOptions();
+        FxWait.until("the chat's options", () -> chatOptions() != null);
+        roles.place().closeSheet(); // as its second "yes" does
+        FxWait.until("gone", () -> chatOptions() == null);
+    }
+
+    /** ⌘, over a chat's options: they close as the core moves the place, and Ajustes opens on the core's first page. */
+    @Test
+    void theSettingsAskedOverAChatsOptionsOpenOnTheCoresFirstPage() throws Exception {
+        openOptions();
+        FxWait.until("the chat's options", () -> chatOptions() != null);
+        FxWait.onFx(view::showSettings);
+        FxWait.until("the settings window", PlaceSheetUiTest::settingsShowing);
+        FxWait.settled();
+        assertNull(chatOptions(), "the options went");
+        assertEquals(app.unichat.service.pages.Book.ACCOUNTS, SettingsWindow.currentPage());
+        assertEquals(new Sheet(Sheet.Kind.SETTINGS, null, app.unichat.service.pages.Book.ACCOUNTS), roles.place().place().sheet());
+    }
+
+    /** The gear while Ajustes is open: Ajustes closes without taking the options' sheet with it. */
+    @Test
+    void aChatsOptionsPutWhileTheSettingsShowCloseThemAndStay() throws Exception {
+        FxWait.onFx(view::showSettings);
+        FxWait.until("the settings window", PlaceSheetUiTest::settingsShowing);
+        openOptions();
+        FxWait.until("the chat's options", () -> chatOptions() != null);
+        FxWait.settled();
+        org.junit.jupiter.api.Assertions.assertFalse(settingsShowing(), "the settings window closed");
+        assertEquals(CHAT_OPTIONS, roles.place().place().sheet(), "and the options stay the place's");
+    }
 }

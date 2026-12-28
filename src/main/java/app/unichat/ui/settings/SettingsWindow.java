@@ -58,12 +58,10 @@ public final class SettingsWindow {
         return open == null || p == null ? null : p.page().id();
     }
 
-    /** Shows the page named {@code page}: its id ("accessibility") or the start of its shown title. */
-    public static void select(String page) {
+    /** Shows the page {@code id} ("accessibility"); the core says whether it is one. */
+    public static void select(String id) {
         SettingsPages p = pages;
         if (open == null || p == null) return;
-        String id = p.nav().stream().filter(n -> n.id().equals(page) || n.title().startsWith(page))
-                .map(SettingsPages.Nav::id).findFirst().orElse(page); // else one reached from another: the core says whether it is
         p.show(id);
         Drawn d = drawnNow;
         if (d != null) d.redraw();
@@ -77,7 +75,7 @@ public final class SettingsWindow {
             return;
         }
         SettingsPages settings = roles.settings();
-        if (roles.place().place().sheet().kind() != Sheet.Kind.SETTINGS) settings.show("accounts");
+        if (!draws(roles.place().place().sheet())) settings.show(""); // the core's first page
         Stage stage = new Stage();
         stage.initOwner(owner);
         stage.setTitle(I18n.t("settings.title"));
@@ -117,13 +115,20 @@ public final class SettingsWindow {
             drawnNow = null;
             scene.setRoot(new javafx.scene.layout.Pane()); // a closed stage keeps its scene: the page leaves it (a code copied goes off the clipboard)
             LetGo.quietly("The settings", () -> settings.onChanged(null));
-            LetGo.quietly("The settings sheet", () -> roles.place().closeSheet());
+            LetGo.quietly("The settings sheet", () -> {
+                if (draws(roles.place().place().sheet())) roles.place().closeSheet(); // a sheet put since is another's
+            });
         });
         open = stage;
         pages = settings;
         drawnNow = drawn;
         drawn.redraw();
         stage.show();
+    }
+
+    /** Whether this window draws sheet {@code s}: a settings page, but a chat's options (drawn over the chat). */
+    public static boolean draws(Sheet s) {
+        return s.kind() == Sheet.Kind.SETTINGS && !SettingsPages.CHAT.equals(s.page());
     }
 
     /** What the window shows now, drawn again as the core says. */

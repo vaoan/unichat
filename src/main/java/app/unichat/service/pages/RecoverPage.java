@@ -52,7 +52,7 @@ final class RecoverPage implements PageMaker {
 
     @Override public boolean followsCloud() { return true; }
 
-    @Override public String backTo() { return "accounts"; }
+    @Override public String backTo() { return Book.ACCOUNTS; }
 
     @Override
     public void left(String window) {

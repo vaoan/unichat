@@ -999,8 +999,7 @@
 .avatar-enlargeable:focus-visible { -fx-border-color: -accent; -fx-border-width: 2; -fx-border-radius: 999; -fx-background-radius: 999; }
 .root.strong-focus .avatar-enlargeable:focus-visible { -fx-border-color: -text; -fx-border-width: 3; }
 
-/* A chat's options: the kinds it saves, under the switch that turns saving on. */
-.chat-options-kinds { -fx-padding: 0 0 0 1.8em; }
+/* A chat's options: its sheet scrolls without a frame of its own. */
 .chat-options-scroll { -fx-padding: 0; -fx-background-insets: 0; }
 
 /* The profile's media: a segmented bar (icon and count; the name above what's shown), then the shelf. */
@@ -1024,8 +1023,6 @@
 .profile-file-name { -fx-text-fill: -text; }
 .profile-link { -fx-padding: 2 0; }
 /* The options' "Peligroso" tab: red when chosen, so it reads as what it is. */
-.media-tab.danger-tab:selected .icon { -fx-background-color: #D92D20; }
-.media-tab.danger-tab:selected { -fx-text-fill: #D92D20; }
 /* Ajustes → Redes, the converter: its state at a glance, green when ready. */
 /* Ajustes → Redes: "Para todas las redes" above "De cada red". */
 .settings-section-title { -fx-font-size: 1.15em; -fx-font-weight: bold; -fx-text-fill: -text; -fx-padding: 0.6em 0 0 0; }

@@ -63,7 +63,7 @@ class InfoAvatarUiTest {
 
     private InfoPane panel(MockChatService svc, Chat c) throws InterruptedException {
         return FxWait.fx(() -> {
-            InfoPane info = new InfoPane(svc, app.unichat.service.WindowViews.ofItsOwn(svc).timeline("profile"), () -> { }, t -> { });
+            InfoPane info = app.unichat.ui.chats.InfoPanes.of(svc, "profile", t -> { });
             stage = new Stage();
             stage.setScene(new Scene(info, 340, 700));
             Theme.register(stage.getScene());

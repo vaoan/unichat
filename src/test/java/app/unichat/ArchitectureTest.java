@@ -198,6 +198,23 @@ class ArchitectureTest {
         assertTrue(reaches.isEmpty(), "A reach of the UI into the core: go through a role in api\n" + String.join("\n", reaches));
     }
 
+    /**
+     * A chat's options, marks and leaving are the core's to change (its menus' {@code act}, its pages): a window that
+     * toggled {@code svc.setMuted(id, !c.muted())} decided from what it drew, where no other window could (the info panel,
+     * the chat's options, the header's star).
+     */
+    @Test
+    void theUiNeverChangesAChatsPreferencesItself() {
+        Set<String> changes = Set.of("markRead", "setMarkedUnread", "setFavorite", "setLowPriority", "setAutoSave", "setMediaHidden",
+                "setArchived", "setMuted", "setPinned", "setReminder", "leaveChat", "adoptPreferences");
+        noClasses().that().resideInAPackage("app.unichat.ui..")
+                .should().callMethodWhere(com.tngtech.archunit.base.DescribedPredicate.describe("a chat's preferences changed",
+                        (com.tngtech.archunit.core.domain.JavaMethodCall call) -> call.getTarget().getOwner()
+                                .isAssignableTo(app.unichat.service.ChatPreferences.class) && changes.contains(call.getTarget().getName())))
+                .because("what a chat offers and does is the core's: ChatList.menu/act, ChatList.info, SettingsPages")
+                .check(APP);
+    }
+
     private static boolean inUi(String pkg) {
         return pkg.equals(ROOT + ".ui") || pkg.startsWith(ROOT + ".ui.");
     }

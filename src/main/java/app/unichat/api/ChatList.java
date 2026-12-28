@@ -31,6 +31,9 @@ public interface ChatList {
     /** A network's rail button is this and the network's name: its choice and its menu's row id ({@link #menu}). */
     String NETWORK_PREFIX = "network:";
 
+    /** The open chat's own options among its {@link #info} actions: {@link #act} puts them over the window. */
+    String OPTIONS = "options";
+
     /**
      * The whole list: its {@code title}, whether it offers a new chat, the {@code filters} and {@code accounts} to
      * choose from (none when not offered), the {@code favorites}, the {@code header} of a server or folder open (null
@@ -107,6 +110,26 @@ public interface ChatList {
         /** How a network's accounts are: well, a session closed (link again), or reconnecting. */
         public enum Mark { NONE, BROKEN, RECOVERING }
     }
+
+    /**
+     * A chat's panel beside it: under its name, the network and whether it's a group ({@code subtitle}); the reminder set
+     * ("" for none); its {@code actions}, each told back to {@link #act} with the chat's id; and its members under
+     * {@code membersTitle} (none, and "", where they aren't listed: a direct chat of two).
+     */
+    record Info(String subtitle, String reminder, List<Action> actions, String membersTitle, List<Person> members) {}
+
+    /**
+     * One of the panel's actions: what leads it ({@code icon}: {@code mute}, {@code favorite}, {@code pin}, {@code archive},
+     * {@code lowPriority}, {@code options}) and its item, ticked {@code ON} while it's on, its label what a tooltip and a
+     * screen reader say.
+     */
+    record Action(String icon, MenuItem item) {}
+
+    /** A member: its id and name (its picture's initials), as shown ({@code shown}: "Ana (you)" for oneself) and its picture's address. */
+    record Person(String id, String name, String shown, @Nullable String avatarUrl) {}
+
+    /** Chat {@code chatId}'s panel as it is now; for one the session doesn't have, an empty one. */
+    Info info(String chatId);
 
     /** The list as it is now. */
     ChatListView view();

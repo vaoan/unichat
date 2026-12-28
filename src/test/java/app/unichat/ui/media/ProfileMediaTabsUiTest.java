@@ -53,7 +53,7 @@ class ProfileMediaTabsUiTest {
             for (int width : new int[] {280, 340, 420}) {
                 Stage[] stage = new Stage[1];
                 InfoPane pane = FxWait.fx(() -> {
-                    InfoPane p = new InfoPane(svc, app.unichat.service.WindowViews.ofItsOwn(svc).timeline("profile"), () -> { }, t -> { });
+                    InfoPane p = app.unichat.ui.chats.InfoPanes.of(svc, "profile", t -> { });
                     stage[0] = new Stage();
                     stage[0].setOpacity(0);
                     Scene scene = new Scene(p, width, 900);

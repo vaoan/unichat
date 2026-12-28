@@ -1454,6 +1454,16 @@
           "type" : "null"
         }
       } ],
+      "info" : [ {
+        "params" : [ {
+          "type" : "string",
+          "x-name" : "chatId"
+        } ],
+        "types" : [ "java.lang.String" ],
+        "result" : {
+          "$ref" : "#/$defs/ChatList.Info"
+        }
+      } ],
       "menu" : [ {
         "params" : [ {
           "type" : "string",
@@ -5455,6 +5465,7 @@
     "chatList_GO_PREFIX" : "go:",
     "chatList_HEADER" : "header",
     "chatList_NETWORK_PREFIX" : "network:",
+    "chatList_OPTIONS" : "options",
     "chatList_RAIL_INBOX" : "rail:inbox",
     "keys_SHORTCUT" : "Shortcut+",
     "loadOlder_OFFER" : "older",
@@ -5464,6 +5475,7 @@
     "preferences_NOTIFY_DONE" : "downloads.notifyDone",
     "preferences_NOTIFY_ENABLED" : "notify.enabled",
     "preferences_TRAY_PROGRESS" : "downloads.trayProgress",
+    "settings_CHAT" : "chatOptions",
     "settings_HELD" : "•",
     "signIns_PAGE" : "addAccount"
   },
@@ -6115,6 +6127,23 @@
       },
       "required" : [ "shortName", "name", "color" ]
     },
+    "ChatList.Action" : {
+      "x-java" : "app.unichat.api.ChatList$Action",
+      "type" : "object",
+      "additionalProperties" : false,
+      "properties" : {
+        "@type" : {
+          "const" : "app.unichat.api.ChatList$Action"
+        },
+        "icon" : {
+          "type" : "string"
+        },
+        "item" : {
+          "$ref" : "#/$defs/MenuItem"
+        }
+      },
+      "required" : [ "icon", "item" ]
+    },
     "ChatList.Badge" : {
       "x-java" : "app.unichat.api.ChatList$Badge",
       "type" : "object",
@@ -6235,6 +6264,38 @@
       },
       "required" : [ "title", "back", "actions" ]
     },
+    "ChatList.Info" : {
+      "x-java" : "app.unichat.api.ChatList$Info",
+      "type" : "object",
+      "additionalProperties" : false,
+      "properties" : {
+        "@type" : {
+          "const" : "app.unichat.api.ChatList$Info"
+        },
+        "subtitle" : {
+          "type" : "string"
+        },
+        "reminder" : {
+          "type" : "string"
+        },
+        "actions" : {
+          "type" : "array",
+          "items" : {
+            "$ref" : "#/$defs/ChatList.Action"
+          }
+        },
+        "membersTitle" : {
+          "type" : "string"
+        },
+        "members" : {
+          "type" : "array",
+          "items" : {
+            "$ref" : "#/$defs/ChatList.Person"
+          }
+        }
+      },
+      "required" : [ "subtitle", "reminder", "actions", "membersTitle", "members" ]
+    },
     "ChatList.Kind" : {
       "x-java" : "app.unichat.api.ChatList$Kind",
       "enum" : [ "CHAT", "SERVER", "OFFER", "UNJOINED", "FOLDER" ]
@@ -6275,6 +6336,29 @@
         }
       },
       "required" : [ "letter", "color" ]
+    },
+    "ChatList.Person" : {
+      "x-java" : "app.unichat.api.ChatList$Person",
+      "type" : "object",
+      "additionalProperties" : false,
+      "properties" : {
+        "@type" : {
+          "const" : "app.unichat.api.ChatList$Person"
+        },
+        "id" : {
+          "type" : "string"
+        },
+        "name" : {
+          "type" : "string"
+        },
+        "shown" : {
+          "type" : "string"
+        },
+        "avatarUrl" : {
+          "type" : [ "string", "null" ]
+        }
+      },
+      "required" : [ "id", "name", "shown" ]
     },
     "ChatList.Picture" : {
       "x-java" : "app.unichat.api.ChatList$Picture",
@@ -10219,6 +10303,21 @@
       "name" : "text",
       "color" : "text"
     },
+    "ChatList.Action" : {
+      "@type" : "app.unichat.api.ChatList$Action",
+      "icon" : "text",
+      "item" : {
+        "@type" : "app.unichat.api.MenuItem",
+        "id" : "text",
+        "label" : "text",
+        "enabled" : false,
+        "check" : "NONE",
+        "danger" : false,
+        "separatorBefore" : false,
+        "ask" : null,
+        "items" : [ ]
+      }
+    },
     "ChatList.Badge" : {
       "@type" : "app.unichat.api.ChatList$Badge",
       "text" : "text",
@@ -10250,6 +10349,14 @@
       "back" : "text",
       "actions" : [ ]
     },
+    "ChatList.Info" : {
+      "@type" : "app.unichat.api.ChatList$Info",
+      "subtitle" : "text",
+      "reminder" : "text",
+      "actions" : [ ],
+      "membersTitle" : "text",
+      "members" : [ ]
+    },
     "ChatList.Kind" : "CHAT",
     "ChatList.Marks" : {
       "@type" : "app.unichat.api.ChatList$Marks",
@@ -10261,6 +10368,13 @@
       "@type" : "app.unichat.api.ChatList$NetworkBadge",
       "letter" : "text",
       "color" : "text"
+    },
+    "ChatList.Person" : {
+      "@type" : "app.unichat.api.ChatList$Person",
+      "id" : "text",
+      "name" : "text",
+      "shown" : "text",
+      "avatarUrl" : null
     },
     "ChatList.Picture" : {
       "@type" : "app.unichat.api.ChatList$Picture",
