@@ -28,12 +28,12 @@ final class SnapshotRun {
     private final java.util.function.Predicate<String> has;
     private final Scene scene;
     private final Runnable quit;
-    /** The message boxes of the core in this process, whose AI the diagnostics hold; null when the core is elsewhere. */
-    private final app.unichat.service.compose.@Nullable Composing core;
+    /** The windows' views of the core in this process (its boxes, whose AI the diagnostics hold); null when the core is elsewhere. */
+    private final app.unichat.service.@Nullable WindowViews core;
 
     /** {@code mainView} null: logged out, the window is shot as it is. {@code core}: see the field. */
     SnapshotRun(@Nullable MainView mainView, java.util.function.Predicate<String> has, Scene scene, Runnable quit,
-                app.unichat.service.compose.@Nullable Composing core) {
+                app.unichat.service.@Nullable WindowViews core) {
         this.mainView = mainView;
         this.core = core;
         this.has = has;
@@ -86,7 +86,7 @@ final class SnapshotRun {
                 Boolean.getBoolean("unichat.uploadAsDocument") ? app.unichat.service.SendAs.DOCUMENT
                         : app.unichat.service.SendAs.valueOf(System.getProperty("unichat.uploadAs", "AS_IS")));
         String overlay = System.getProperty("unichat.overlay", "");
-        if (overlay.equals("kept")) showKept(view);
+        if (overlay.equals("kept")) showKept(view, core);
         else showOverlay(view, overlay);
     }
 
@@ -120,10 +120,10 @@ final class SnapshotRun {
 
     /** Texts waiting to be corrected ({@code queue}), else my newest being corrected: the core here's, never answering. */
     private void corrections(MainView view, boolean queue) {
-        app.unichat.service.compose.Composing here = core;
+        app.unichat.service.WindowViews here = core;
         if (here == null) return; // a core elsewhere: nothing of it is held from here
-        if (queue) view.showQueue(here);
-        else view.showFixing(here);
+        if (queue) view.showQueue(here.composing());
+        else view.showFixing(here.composing());
     }
 
     /** -Dunichat.overlay=olderChats: the warning sheet, through ⌘K's command as the person would; olderChats:run, its Load pressed (the bar on top, with -Dunichat.demoOlderChats=hold mid-run). */
@@ -142,10 +142,10 @@ final class SnapshotRun {
     }
 
     /** -Dunichat.overlay=kept: older texts another computer kept above the open chat, the list at its top (Home on it). */
-    private static void showKept(MainView view) {
-        if (!(view.lookup(".thread-pane") instanceof app.unichat.ui.timeline.ThreadPane t)) return;
-        t.kept().use(app.unichat.ui.timeline.KeptTexts.demo(), machine -> I18n.t("demo.kept.computer"));
-        PauseTransition drawn = new PauseTransition(Duration.millis(500)); // they come through the window's coalescer
+    private static void showKept(MainView view, app.unichat.service.@Nullable WindowViews core) {
+        if (core == null) return; // a core elsewhere: its texts are its own
+        core.showDemoKeptTexts();
+        PauseTransition drawn = new PauseTransition(Duration.millis(500)); // the core tells the window when they come
         drawn.setOnFinished(e -> {
             if (!(view.lookup(".timeline") instanceof javafx.scene.control.ListView<?> list)) return;
             list.requestFocus();

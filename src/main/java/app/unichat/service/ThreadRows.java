@@ -2,11 +2,8 @@ package app.unichat.service;
 
 import app.unichat.api.Timeline.Content;
 import app.unichat.api.Timeline.DayRow;
-import app.unichat.api.Timeline.KeptHeaderRow;
-import app.unichat.api.Timeline.KeptRow;
 import app.unichat.api.Timeline.MessageRow;
 import app.unichat.api.Timeline.Row;
-import app.unichat.model.KeptLine;
 import app.unichat.model.Message;
 import app.unichat.model.MessageType;
 import app.unichat.support.Formats;
@@ -37,22 +34,9 @@ public final class ThreadRows {
      */
     private final Map<String, Content> contents = new java.util.LinkedHashMap<>(256, 0.75f, true);
 
-    /**
-     * {@code kept}: older texts the person's computers kept (oldest first), shown above the messages under their header
-     * only once the chat here has nothing older to load ({@code hasOlder} false): before that, loading goes first and
-     * what it brings would show twice. Each day is said as it is from {@code now} ("Today", "Yesterday", a date).
-     */
-    public List<Row> build(List<Message> messages, List<KeptLine> kept, boolean hasOlder, ZoneId zone, Instant now) {
+    /** {@code messages}' rows, each day said as it is from {@code now} ("Today", "Yesterday", a date). */
+    public List<Row> build(List<Message> messages, ZoneId zone, Instant now) {
         List<Row> rows = new ArrayList<>();
-        if (!hasOlder && !kept.isEmpty()) {
-            String from = kept.getFirst().machine();
-            for (KeptLine l : kept) if (!java.util.Objects.equals(from, l.machine())) from = null;
-            rows.add(new KeptHeaderRow(kept.size(), from));
-            for (int i = 0; i < kept.size(); i++) {
-                rows.add(new KeptRow(kept.get(i), i == 0 || !sameGroup(kept.get(i - 1), kept.get(i), zone),
-                        i + 1 == kept.size() || !sameGroup(kept.get(i), kept.get(i + 1), zone)));
-            }
-        }
         Map<String, Message> byId = new HashMap<>();
         Map<String, Integer> mediaAt = new HashMap<>();
         for (Message m : messages) {
@@ -103,12 +87,8 @@ public final class ThreadRows {
         return near(a.senderId(), a.timestamp(), b.senderId(), b.timestamp(), zone);
     }
 
-    private static boolean sameGroup(KeptLine a, KeptLine b, ZoneId zone) {
-        return near(a.text().fromId(), a.text().at(), b.text().fromId(), b.text().at(), zone);
-    }
-
     /** One sender, the same day, within {@link #GROUP_GAP}. */
-    private static boolean near(String fromA, Instant a, String fromB, Instant b, ZoneId zone) {
+    static boolean near(String fromA, Instant a, String fromB, Instant b, ZoneId zone) {
         return fromA.equals(fromB) && a.atZone(zone).toLocalDate().equals(b.atZone(zone).toLocalDate())
                 && Duration.between(a, b).abs().compareTo(GROUP_GAP) <= 0;
     }

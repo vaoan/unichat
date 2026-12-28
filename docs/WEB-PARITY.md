@@ -113,13 +113,13 @@ and `SentFixesTest`. Transcribing a note is the core's `transcription` role alre
 | Open chat | Typing line. | — | 3 |
 | Open chat | Pinned bar: "1 of 3", go to the pin (loading history page by page), unpin (`PinnedMessages.get().of/unpin`). | OpenChatsTest.severalPinsSayWhichAndTheBarGoesFromOneToTheNext, OpenChatsTest.aPinFromLongAgoIsFoundLoadingTheHistoryPageByPage | 3 |
 | Open chat | "Load older messages" (`hasOlder`, `loadOlder`); it loads by itself when there are fewer than 20 messages. | OpenChatsTest.theBarShowsWhileThereIsMoreAndSaysWhenItLoads, OpenChatsTest.aShortChatLoadsMoreByItselfWhenOpened | 3 |
-| Open chat | Texts kept from other computers, above the start (`Saving.olderThan`, `addArrivalListener`, `CloudSync.computers`). | — | 3 |
+| Open chat | Texts kept from other computers, above the start (`Saving.olderThan`, `addArrivalListener`, `CloudSync.computers`). | KeptTextsTest.theyGoAboveTheMessagesGroupedAndSaidFromTheOtherComputer, KeptTextsTest.aComputerTheVaultDoesntNameIsNeverShown | 3 |
 | Open chat | Day separators; consecutive messages grouped. | ThreadRowsTest.groupsConsecutiveMessagesAndInsertsDaySeparators | 3 |
 | Open chat | A message shows: | MessageTreesTest.eachMessageHasItsShape, MessageTreesTest.whatCouldActOnItsOwnNeverGetsIn | 3 |
 | Open chat | Reaction pills say who reacted; a click toggles yours (`toggleReaction`). | ReactionPillsTest.eachSaysWhoGaveItYouAmongThemAndHowMany | 3 |
 | Open chat | Hover: react (six quick reactions and "more"), reply, menu. | MessageMenusTest.theHoverOffersTheChatsReactionsAndReply | 3 |
 | Open chat | A message's menu, in order: | MessageMenusTest.aTextOfMineHasItsItemsInTheMenusOrder, MessageMenusTest.anItemNoLongerOfferedOrAWindowsOwnIsRefused | 3 |
-| Open chat | Selection modes (forward, delete, capture): | — | 3 |
+| Open chat | Selection modes (forward, delete, capture): | PickingsTest.shiftPicksEveryOneFitForItInBetween, PickingsTest.aStretchHasBothEndsAtFirstAndItsNearerEndMoves | 3 |
 | Open chat | Forward sheet: | — | 3 |
 | Open chat | Delete: asked twice, then one by one (`deleteMessage`). | — | 3 |
 | Open chat | Capture: | — | 3 |

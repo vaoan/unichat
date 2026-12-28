@@ -1,6 +1,5 @@
 package app.unichat.api;
 
-import app.unichat.model.KeptLine;
 import app.unichat.model.Message;
 import org.jspecify.annotations.Nullable;
 
@@ -57,16 +56,21 @@ public interface Timeline {
                    @Nullable String card, boolean players) {}
 
     /**
-     * Above the kept texts ({@link KeptRow}): how many, and the machine they all came from ({@code texts/<machine>/}); null
-     * when they came from several, or from this computer.
+     * Above the kept texts ({@link KeptRow}): how many, its {@code title} (where they were kept: the one computer they all
+     * came from, by the vault's name), what can't be done with them ({@code hint}) and what a screen reader says.
      */
-    record KeptHeaderRow(int count, @Nullable String computer) implements Row {}
+    record KeptHeaderRow(int count, String title, String hint, String a11y) implements Row {}
 
     /**
      * An older text one of the person's computers kept, shown above the chat at its start: never a {@link MessageRow}, so
-     * menus, replies, forwarding, capture, reactions and unread counts never see it. {@code first}/{@code last} as a message's.
+     * menus, replies, forwarding, capture, reactions and unread counts never see it. The core decides what shows (only this
+     * computer's and those the open vault names) and cuts what a stranger wrote: its {@code id}, the {@code computer} it was
+     * kept on by name, who said it and on which day ({@code heading}, shown on the first of a group), what it said
+     * ({@code text}, at most 4,000 characters), its {@code time}, whether the person said it ({@code mine}) and what a
+     * screen reader says. {@code first}/{@code last} as a message's.
      */
-    record KeptRow(KeptLine line, boolean first, boolean last) implements Row {}
+    record KeptRow(String id, String computer, String heading, String text, String time, boolean mine, String a11y,
+                   boolean first, boolean last) implements Row {}
 
     /**
      * What a message's menu item does. The core does a few ({@link #act}: pins and saving a link); a window does the
@@ -177,10 +181,11 @@ public interface Timeline {
     record OlderView(boolean shown, boolean loading, String label) {}
 
     /**
-     * Chat {@code chatId}'s rows: its messages grouped and their days said, under {@code kept} (the older texts the
-     * window's kept texts trust, oldest first) once the chat has nothing older to load here.
+     * Chat {@code chatId}'s rows: its messages grouped and their days said, under the older texts the person's computers
+     * kept ({@link KeptRow}) once the chat has nothing older to load here. Those come later: {@link #onChanged} tells when
+     * they arrive, or the vault changes what may show.
      */
-    List<Row> rows(String chatId, List<KeptLine> kept);
+    List<Row> rows(String chatId);
 
     /** The rows of only messages {@code messageIds} of chat {@code chatId}, grouped among themselves: a capture's. */
     List<Row> rowsOf(String chatId, List<String> messageIds);
@@ -230,6 +235,52 @@ public interface Timeline {
      */
     List<String> gallery(String chatId, String messageId);
 
+    /**
+     * What picking several messages is for: forwarding them, deleting them for everyone, or capturing a stretch of the
+     * chat between two ends (nothing between them left out).
+     */
+    enum PickFor { FORWARD, DELETE, CAPTURE }
+
+    /**
+     * The most messages a capture draws: a stretch longer is refused ({@link Picking#refusal}) before it's made. One
+     * picture of a thousand messages at 2x is gigabytes: a window's heap would run out.
+     */
+    int MAX_CAPTURE = 400;
+
+    /** One end of a stretch picked: the start or the end, said ("From: Ana, 10:02"), and its ✕'s name. */
+    record PickEnd(boolean start, String label, String remove) {}
+
+    /**
+     * Picking messages in this window's chat, as the core decides it: whether it's on and for what; the messages that
+     * count ({@code picked}: still in the chat and still fit for it, in its order); a stretch's ends ({@code start},
+     * {@code end}: null for none) and what's said of them; the count said; the button's words ({@code go}) and whether it
+     * can be pressed; and why going on is refused ({@code refusal}, "" for nothing: a capture too long).
+     */
+    record Picking(boolean on, PickFor purpose, List<String> picked, @Nullable String start, @Nullable String end,
+                   List<PickEnd> ends, String count, String go, boolean goEnabled, String refusal) {
+        /** Nothing being picked. */
+        public static final Picking OFF = new Picking(false, PickFor.FORWARD, List.of(), null, null, List.of(), "", "", false, "");
+    }
+
+    /** What's being picked in chat {@code chatId} in this window now; {@link Picking#OFF} for nothing. */
+    Picking picking(String chatId);
+
+    /** Starts picking in chat {@code chatId} for {@code purpose}, with message {@code messageId} picked. */
+    Picking startPicking(String chatId, PickFor purpose, String messageId);
+
+    /**
+     * The person picked message {@code messageId} (a click, Space or Enter): one by one it's picked or unpicked, and
+     * {@code extend} (Shift) picks every one fit for it from the last picked to it; a stretch moves its end on that side,
+     * or the nearer one inside it, or puts back an end taken away. One not fit for it does nothing.
+     */
+    Picking pickMessage(String chatId, String messageId, boolean extend);
+
+    /** Takes a stretch's start ({@code start}) or end away: the stretch is the other one alone until the next pick. */
+    Picking removePickEnd(String chatId, boolean start);
+
+    /** Picking in chat {@code chatId} ends (cancelled, or done). */
+    void endPicking(String chatId);
+
     /** Chat {@code chatId}'s pinned bar in this window, on the pin it shows now; null when the chat has none. */
     @Nullable PinsView pins(String chatId);
 
@@ -255,6 +306,6 @@ public interface Timeline {
     /** This window shows chat {@code chatId} from now: its bar on its newest pin, and under 20 messages it loads more by itself. */
     void opened(String chatId);
 
-    /** Hears the chat whose pins or history changed (ask {@link #pins} and {@link #older} again); null stops. */
+    /** Hears the chat whose pins, history or kept texts changed (ask {@link #pins}, {@link #older} and {@link #rows} again); null stops. */
     void onChanged(@Nullable Consumer<String> listener);
 }

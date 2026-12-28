@@ -63,6 +63,8 @@ public final class WindowViews {
     private final SignInWindows signIns;
     /** The windows' open chats: older history, pins shown, who hears them. */
     private final OpenChats openChats;
+    /** What each window is picking in its chat. */
+    private final Pickings pickings = new Pickings();
     /** Each window's message box. */
     private final app.unichat.service.compose.Composing composing;
     private final SettingsChanges settingsChanges;
@@ -113,7 +115,7 @@ public final class WindowViews {
         this.heard = new Heard(this, states);
         this.work = work;
         this.signIns = new SignInWindows(this);
-        this.openChats = new OpenChats(svc, PinnedMessages.get(), toasts::tell);
+        this.openChats = new OpenChats(svc, PinnedMessages.get(), toasts::tell, this::cloud);
         this.composing = new app.unichat.service.compose.Composing(svc, later, clock, toasts, work, states::of);
     }
 
@@ -267,6 +269,7 @@ public final class WindowViews {
         session = s;
         followCloud();
         gear.sourceChanged();
+        openChats.kept().sessionChanged();
         listChanges.soon();
     }
 
@@ -335,6 +338,7 @@ public final class WindowViews {
         leftSettings(window);
         signIns.gone(window);
         openChats.gone(window);
+        pickings.gone(window);
         composing.gone(window);
         held.remove(window);
         NewChats n;
@@ -363,6 +367,9 @@ public final class WindowViews {
         cloudFollowed = want;
         if (want != null) want.addListener(onCloud);
     }
+
+    /** Snapshot diagnostics: every chat's start shows three texts the demo's other computer kept. */
+    public void showDemoKeptTexts() { openChats.kept().showDemo(); }
 
     /** What hears the places for these views (tests). */
     BiConsumer<String, Place> heard() { return heard; }
@@ -469,6 +476,9 @@ public final class WindowViews {
 
     /** The windows' open chats. */
     OpenChats openChats() { return openChats; }
+
+    /** What each window is picking. */
+    Pickings pickings() { return pickings; }
 
     /** Where the core's blocking work runs. */
     Executor work() { return work; }

@@ -1,5 +1,6 @@
 package app.unichat.ui.timeline;
 
+import app.unichat.api.Timeline;
 import app.unichat.model.Message;
 import app.unichat.support.I18n;
 import javafx.css.PseudoClass;
@@ -16,51 +17,46 @@ import javafx.scene.layout.Priority;
 import javafx.scene.layout.Region;
 import org.jspecify.annotations.Nullable;
 
-import java.util.LinkedHashSet;
+import java.util.EnumMap;
 import java.util.List;
-import java.util.Set;
+import java.util.Map;
 import java.util.function.Consumer;
-import java.util.function.Predicate;
+import java.util.function.Supplier;
 
 /**
- * Picking several messages to forward or delete at once: a click (or Space, Enter) picks or unpicks one, Shift+click the
- * ones in between, Esc ends. "Reenviar…" or "Eliminar varios…" in a message's menu starts it with that one, for that
- * ({@link Purpose}). While it lasts, a click on a message only picks it (no photo opens, no link), and a bar in the
- * header's buttons' place says how many and forwards or deletes them, in the chat's order, or cancels.
+ * Picking several messages to forward, delete or capture at once, drawn from the core's {@link Timeline#picking}: a click
+ * (or Space, Enter) tells it the message, Shift+click with those in between, Esc ends. "Reenviar…", "Eliminar varios…" or
+ * "Capturar conversación…" in a message's menu starts it with that one, for that ({@link Timeline.PickFor}). While it lasts,
+ * a click on a message only picks it (no photo opens, no link), and a bar in the header's buttons' place says what the core
+ * says (how many, the button) and forwards, deletes or captures them, in the chat's order, or cancels. What can be picked,
+ * what stays picked, a stretch's ends and what's refused are the core's.
  */
 final class MessageSelection {
     static final PseudoClass PICKED = PseudoClass.getPseudoClass("picked");
 
-    /**
-     * What picking is for: the bar's button ({@code buttonKey}, its look {@code buttonStyle}), which messages can be
-     * picked, and what's done with them. {@code range}: a stretch between two markers ({@link MessageRange}) rather than
-     * messages picked one by one: nothing between its ends can be left out.
-     */
-    record Purpose(String buttonKey, String buttonStyle, Predicate<Message> pickable, Consumer<List<Message>> act, boolean range) {
-        Purpose(String buttonKey, String buttonStyle, Predicate<Message> pickable, Consumer<List<Message>> act) {
-            this(buttonKey, buttonStyle, pickable, act, false);
-        }
-    }
-
     /** The two ends of a range, on its first and last rows: their ✕ takes one away. */
     static final PseudoClass RANGE_START = PseudoClass.getPseudoClass("range-start");
     static final PseudoClass RANGE_END = PseudoClass.getPseudoClass("range-end");
-    private final MessageRange range = new MessageRange();
     /**
      * Under the header while picking a range: each end, said, with its ✕ (the keyboard's way to take one away). Its own
      * strip: in the bar beside the buttons it cut them all to "Ca…".
      */
     private final HBox ends = new HBox(16);
 
-    private final ListView<app.unichat.api.Timeline.Row> list;
+    private final ListView<Timeline.Row> list;
     private final Consumer<Boolean> showBar;
-    private @Nullable Purpose purpose;
-    private final Set<String> picked = new LinkedHashSet<>();
+    private final Timeline timeline;
+    private final Supplier<@Nullable String> chatId;
+    /** What's done with the messages picked, by what for. */
+    private final Map<Timeline.PickFor, Consumer<List<Message>>> acts = new EnumMap<>(Timeline.PickFor.class);
+    /** Where a refusal is said. */
+    private final Consumer<String> toast;
+    private Timeline.Picking view = Timeline.Picking.OFF;
+    /** The chat picking is in: the core's view is of it. */
+    private @Nullable String pickingIn;
     private final Label count = new Label();
     private final Button send = new Button();
     private final HBox bar;
-    private @Nullable String last;
-    private boolean on;
 
     /** A row of the list that shows whether its message is picked (its look and what a screen reader says). */
     @FunctionalInterface
@@ -68,15 +64,19 @@ final class MessageSelection {
         void showPicked();
     }
 
-    /** {@code showBar}: the bar in the header's buttons' place (true) or the buttons back (false). */
-    MessageSelection(ListView<app.unichat.api.Timeline.Row> list, Consumer<Boolean> showBar) {
+    /**
+     * {@code showBar}: the bar in the header's buttons' place (true) or the buttons back (false); {@code chatId} the chat
+     * open; {@code toast} where a refusal is said.
+     */
+    MessageSelection(ListView<Timeline.Row> list, Consumer<Boolean> showBar, Timeline timeline, Supplier<@Nullable String> chatId,
+                     Consumer<String> toast) {
         this.list = list;
         this.showBar = showBar;
+        this.timeline = timeline;
+        this.chatId = chatId;
+        this.toast = toast;
         count.getStyleClass().add("selection-count");
-        send.setOnAction(e -> {
-            Purpose p = purpose; // the bar shows only while picking, after start()
-            if (p != null) p.act().accept(messages());
-        });
+        send.setOnAction(e -> go());
         Button cancel = new Button(I18n.t("select.cancel"));
         cancel.getStyleClass().add("secondary-button");
         cancel.setOnAction(e -> end());
@@ -95,94 +95,88 @@ final class MessageSelection {
         }
         // A message's menu while picking would answer, edit or start over with what's picked.
         list.addEventFilter(javafx.scene.input.ContextMenuEvent.CONTEXT_MENU_REQUESTED, e -> {
-            if (on) e.consume();
+            if (active()) e.consume();
         });
-        // A message deleted or gone meanwhile no longer counts.
-        list.getItems().addListener((javafx.collections.ListChangeListener<app.unichat.api.Timeline.Row>) c -> {
-            if (on) sync();
+        // A message deleted or gone meanwhile no longer counts: the core says so when asked again.
+        list.getItems().addListener((javafx.collections.ListChangeListener<Timeline.Row>) c -> {
+            if (active()) show(timeline.picking(in()));
         });
     }
+
+    /** What's done with the messages picked for {@code purpose}. */
+    void onGo(Timeline.PickFor purpose, Consumer<List<Message>> act) { acts.put(purpose, act); }
 
     Node bar() { return bar; }
 
     /** The strip under the header that says a range's ends (shown only while picking one). */
     Node ends() { return ends; }
 
-    boolean active() { return on; }
+    boolean active() { return view.on(); }
 
-    boolean picked(Message m) {
-        if (!on) return false;
-        return purpose().range() ? inRange().contains(m.id()) : picked.contains(m.id());
-    }
+    boolean picked(Message m) { return view.on() && view.picked().contains(m.id()); }
 
     /** Whether {@code m} is the range's start (true) or end, as its row shows a marker. */
-    boolean rangeStart(Message m) { return on && purpose().range() && m.id().equals(range.start()); }
+    boolean rangeStart(Message m) { return view.on() && m.id().equals(view.start()); }
 
-    boolean rangeEnd(Message m) { return on && purpose().range() && m.id().equals(range.end()); }
+    boolean rangeEnd(Message m) { return view.on() && m.id().equals(view.end()); }
 
     /** Takes the range's start (or end) away: the range is the other alone, and the next click puts it back. */
     void removeRangeEnd(boolean start) {
-        if (start) range.removeStart();
-        else range.removeEnd();
-        sync();
+        if (active()) show(timeline.removePickEnd(in(), start));
     }
 
     /** Starts picking for {@code why}, with {@code first} picked. */
-    void start(Message first, Purpose why) {
-        picked.clear();
-        range.clear();
-        purpose = why;
-        send.setText(I18n.t(why.buttonKey()));
+    void start(Message first, Timeline.PickFor why) {
+        String c = chatId.get();
+        if (c == null) return;
+        pickingIn = c;
+        show(timeline.startPicking(c, why, first.id()));
+        if (!active()) return;
         send.getStyleClass().removeAll("primary-button", "danger-button");
-        send.getStyleClass().add(why.buttonStyle());
-        on = true;
+        send.getStyleClass().add(why == Timeline.PickFor.DELETE ? "danger-button" : "primary-button");
         app.unichat.ui.Nodes.style(list, "picking", true);
         showBar.accept(true);
-        toggle(first, false);
         list.requestFocus();
     }
 
-    /** What picking is for: set by {@link #start}, the only way picking begins. */
-    private Purpose purpose() {
-        return java.util.Objects.requireNonNull(purpose, "picking begins only with start(), which says what for");
-    }
+    /** The chat picking is in. */
+    private String in() { return java.util.Objects.requireNonNull(pickingIn, "picking begins only with start(), in a chat"); }
 
     /** Picks or unpicks {@code m}, as a click does. */
     void toggle(Message m) { toggle(m, false); }
 
     void end() {
-        if (!on) return;
-        on = false;
-        picked.clear();
-        range.clear();
-        last = null;
+        if (!active()) return;
+        timeline.endPicking(in());
+        view = Timeline.Picking.OFF;
+        pickingIn = null;
         list.getSelectionModel().clearSelection(); // the row picking moved through kept its ring, and looked still picked
         app.unichat.ui.Nodes.style(list, "picking", false);
         showBar.accept(false);
         sync();
     }
 
-    /** The picked messages still in the chat and still fit for it (not deleted meanwhile), in the chat's order. */
+    /** The messages the core says are picked, as this window's rows have them, in the chat's order. */
     List<Message> messages() {
-        if (purpose == null) return List.of();
-        java.util.Collection<String> in = purpose.range() ? inRange() : picked;
-        return list.getItems().stream().filter(r -> r instanceof app.unichat.api.Timeline.MessageRow mr && in.contains(mr.message().id()))
-                .map(r -> ((app.unichat.api.Timeline.MessageRow) r).message()).filter(purpose.pickable()).toList();
+        List<String> ids = view.picked();
+        return list.getItems().stream().filter(r -> r instanceof Timeline.MessageRow mr && ids.contains(mr.message().id()))
+                .map(r -> ((Timeline.MessageRow) r).message()).toList();
     }
 
-    /** The ids of the chat's messages, in its order, as the list has them. */
-    private List<String> ids() {
-        return list.getItems().stream().filter(r -> r instanceof app.unichat.api.Timeline.MessageRow)
-                .map(r -> ((app.unichat.api.Timeline.MessageRow) r).message().id()).toList();
-    }
-
-    private Set<String> inRange() {
-        return new java.util.HashSet<>(range.of(ids()));
+    /** The bar's button: what's picked goes on, unless the core refuses it (a capture too long), which is said. */
+    private void go() {
+        if (!active()) return;
+        if (!view.refusal().isEmpty()) {
+            toast.accept(view.refusal());
+            return;
+        }
+        Consumer<List<Message>> act = acts.get(view.purpose());
+        if (act != null) act.accept(messages());
     }
 
     /** The timeline's keys while picking, as the core names them ({@code a}): true when it was one of them. */
     boolean key(app.unichat.api.KeyAction a, @Nullable Message selected) {
-        if (!on) return false;
+        if (!active()) return false;
         switch (a) {
             case END_PICKING -> end();
             case PICK, PICK_RANGE -> {
@@ -196,10 +190,10 @@ final class MessageSelection {
     }
 
     private void mouse(MouseEvent e) {
-        if (!on || e.getButton() != MouseButton.PRIMARY) return;
+        if (!active() || e.getButton() != MouseButton.PRIMARY) return;
         if (e.getTarget() instanceof Node n && inMarker(n)) return; // its ✕ takes that end away
         ListCell<?> cell = e.getTarget() instanceof Node n ? cellOf(n) : null;
-        if (cell == null || !(cell.getItem() instanceof app.unichat.api.Timeline.MessageRow mr)) return;
+        if (cell == null || !(cell.getItem() instanceof Timeline.MessageRow mr)) return;
         if (e.getEventType() == MouseEvent.MOUSE_CLICKED) {
             list.requestFocus(); // the press that would have is taken: Space and Enter go on from here
             list.getSelectionModel().select(cell.getIndex());
@@ -218,67 +212,40 @@ final class MessageSelection {
         return null;
     }
 
-    /** Picks or unpicks {@code m}; {@code extend}: picks every message from the last one picked to it. */
+    /** Tells the core {@code m} was picked; {@code extend}: with those in between. */
     private void toggle(Message m, boolean extend) {
-        Purpose why = purpose();
-        if (!why.pickable().test(m)) return;
-        if (why.range()) { // a stretch: the click moves an end (or puts one back), never leaves one out
-            this.range.click(m.id(), ids());
-            last = m.id();
-            sync();
-            return;
-        }
-        List<Message> all = list.getItems().stream().filter(r -> r instanceof app.unichat.api.Timeline.MessageRow)
-                .map(r -> ((app.unichat.api.Timeline.MessageRow) r).message()).toList();
-        int from = last == null ? -1 : indexOf(all, last);
-        int to = indexOf(all, m.id());
-        if (extend && from >= 0 && to >= 0) {
-            for (int i = Math.min(from, to); i <= Math.max(from, to); i++) if (why.pickable().test(all.get(i))) picked.add(all.get(i).id());
-        } else if (!picked.remove(m.id())) {
-            picked.add(m.id());
-        }
-        last = m.id();
+        if (active()) show(timeline.pickMessage(in(), m.id(), extend));
+    }
+
+    /** Draws what the core says is picked now. */
+    private void show(Timeline.Picking now) {
+        view = now;
         sync();
     }
 
-    private static int indexOf(List<Message> all, String id) {
-        for (int i = 0; i < all.size(); i++) if (all.get(i).id().equals(id)) return i;
-        return -1;
-    }
-
-    /** In the bar, while picking a range: "Desde: …" and "Hasta: …", each with its ✕. */
+    /** In the strip, while picking a range: "Desde: …" and "Hasta: …", each with its ✕, as the core says them. */
     private void showEnds() {
         ends.getChildren().clear();
-        boolean shown = on && purpose != null && purpose.range();
+        boolean shown = active() && view.purpose() == Timeline.PickFor.CAPTURE;
         app.unichat.ui.Nodes.show(ends, shown);
         if (!shown) return;
-        for (boolean start : new boolean[] {true, false}) {
-            Message m = message(start ? range.start() : range.end());
-            if (m == null) continue;
-            String said = I18n.t(start ? "select.rangeFrom" : "select.rangeTo", m.senderName(),
-                    app.unichat.support.Formats.time(m.timestamp(), java.time.ZoneId.systemDefault()));
-            Label l = new Label(said);
+        for (Timeline.PickEnd end : view.ends()) {
+            Label l = new Label(end.label());
             l.getStyleClass().add("range-end-label");
-            Button x = app.unichat.ui.Icons.iconButton(app.unichat.ui.Icons.CLOSE, I18n.t("select.rangeRemove", said), () -> {
-                removeRangeEnd(start);
+            Button x = app.unichat.ui.Icons.iconButton(app.unichat.ui.Icons.CLOSE, end.remove(), () -> {
+                removeRangeEnd(end.start());
                 list.requestFocus(); // its button is rebuilt: the keyboard goes on from the list, not from nowhere
             });
             ends.getChildren().add(new HBox(2, l, x));
         }
     }
 
-    private @Nullable Message message(@Nullable String id) {
-        if (id == null) return null;
-        for (app.unichat.api.Timeline.Row r : list.getItems()) if (r instanceof app.unichat.api.Timeline.MessageRow mr && mr.message().id().equals(id)) return mr.message();
-        return null;
-    }
-
-    /** The bar's count and the rows on screen as picked now; the rest show it when drawn. */
+    /** The bar's count and button and the rows on screen as picked now; the rest show it when drawn. */
     private void sync() {
-        int n = messages().size();
-        count.setText(I18n.n(purpose != null && purpose.range() ? "select.rangeCount" : "select.count", n));
+        count.setText(view.count());
+        send.setText(view.go());
+        send.setDisable(!view.goEnabled());
         showEnds();
-        send.setDisable(n == 0);
         for (Node row : list.lookupAll(".row-cell")) if (row instanceof Shows s) s.showPicked();
     }
 }

@@ -187,7 +187,6 @@ class EmptyInboxRecoverUiTest {
             Stage s = new Stage();
             s.setOpacity(0);
             MainView v = new MainView(svc, s, () -> { }, u -> { });
-            v.useCloud(account.cloud());
             Scene scene = new Scene(v, 1000, 700);
             app.unichat.ui.Theme.register(scene); // the text's size, as the app's window has it
             s.setScene(scene);

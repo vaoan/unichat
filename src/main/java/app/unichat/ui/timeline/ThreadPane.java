@@ -52,15 +52,11 @@ public final class ThreadPane extends BorderPane {
     private final AudioPlayback audio;
     private final MessageMedia media;
     private final MessageActionsUi messageActions;
-    private final KeptTexts kept = new KeptTexts(() -> rebuild(false));
 
     /** The message actions (reacting), for tests. */
     MessageActionsUi actions() { return messageActions; }
 
     MessageFixer fixer() { return messageFixer; }
-
-    /** Older texts the person's computers kept, above the chat at its start: where they come from is the root's. */
-    public KeptTexts kept() { return kept; }
 
     @Nullable CaptureSheet captureSheet() { return captureSheet; }
     private final Label typing = new Label();
@@ -94,9 +90,6 @@ public final class ThreadPane extends BorderPane {
     private final SendQueueView sendQueueView;
     /** The core's AI around the box: what waits to be corrected, and what is being corrected after it went. */
     private final app.unichat.api.Writing writing;
-    private final MessageSelection.Purpose forwarding;
-    private final MessageSelection.Purpose deleting;
-    private final MessageSelection.Purpose capturing;
     private @Nullable CaptureSheet captureSheet;
     private final Consumer<String> toast;
     private final app.unichat.ui.KeptPlace place;
@@ -128,19 +121,14 @@ public final class ThreadPane extends BorderPane {
             if (c != null) { var _ = svc.setArchived(c.id(), !c.archived()); }
         });
         configureTimeline();
-        selection = new MessageSelection(list, this::showSelectionBar);
-        forwarding = new MessageSelection.Purpose("select.forward", "primary-button",
-                m -> messageActions.allows(m, app.unichat.api.Timeline.Act.FORWARD), this::forward);
-        deleting = new MessageSelection.Purpose("select.delete", "danger-button",
-                m -> messageActions.allows(m, app.unichat.api.Timeline.Act.DELETE_FOR_ALL), this::delete);
-        // "Capturar conversación…": a stretch between two markers, then a picture of it as the chat draws it.
-        // Only what the server has can be an end: one still going out changes its id when it arrives, and the range emptied.
-        capturing = new MessageSelection.Purpose("select.capture", "primary-button",
-                m -> m.status() != app.unichat.model.MessageStatus.SENDING && m.status() != app.unichat.model.MessageStatus.FAILED,
-                this::capture, true);
-        messageActions.setOnCapture(m -> selection.start(m, capturing));
-        messageActions.setOnForward(m -> selection.start(m, forwarding));
-        messageActions.setOnDelete(m -> delete(List.of(m)), m -> selection.start(m, deleting));
+        selection = new MessageSelection(list, this::showSelectionBar, timeline, () -> chat == null ? null : chat.id(), toast);
+        // What can be picked, and a capture's stretch between two markers, are the core's; then a picture of it as the chat draws it.
+        selection.onGo(app.unichat.api.Timeline.PickFor.FORWARD, this::forward);
+        selection.onGo(app.unichat.api.Timeline.PickFor.DELETE, this::delete);
+        selection.onGo(app.unichat.api.Timeline.PickFor.CAPTURE, this::capture);
+        messageActions.setOnCapture(m -> selection.start(m, app.unichat.api.Timeline.PickFor.CAPTURE));
+        messageActions.setOnForward(m -> selection.start(m, app.unichat.api.Timeline.PickFor.FORWARD));
+        messageActions.setOnDelete(m -> delete(List.of(m)), m -> selection.start(m, app.unichat.api.Timeline.PickFor.DELETE));
         // Correcting what's sent (before or after it goes) is the core's: this draws its queue and its marks.
         writing = place.roles(svc).writing();
         messageFixer = new MessageFixer(writing, () -> chat == null ? null : chat.id());
@@ -269,12 +257,9 @@ public final class ThreadPane extends BorderPane {
         Chat c = chat;
         if (c == null || !c.id().equals(chatId)) return;
         pinnedBar.changed(chatId);
-        app.unichat.api.Timeline.OlderView older = timeline.older(chatId);
-        // A load done, or the bar gone (the chat's start): the rows it brought are drawn first, then the bar, so a bar gone
-        // under the focus hands it to the oldest message now there (rebuild draws the bar last).
-        boolean loaded = (olderBar.loading() && !older.loading()) || (olderBar.shown() && !older.shown());
-        if (loaded) rebuild(false);
-        else showOlderBar(older);
+        // A load done, the bar gone (the chat's start) or kept texts come: the rows are drawn first, then the bar, so a bar
+        // gone under the focus hands it to the oldest message now there (rebuild draws the bar last).
+        rebuild(false);
     }
 
     /** Goes to a pinned message the core found (its history loaded as far as it took): selected and in view. */
@@ -390,7 +375,7 @@ public final class ThreadPane extends BorderPane {
 
     /** Snapshot diagnostics: the question before deleting the newest three of mine that can be deleted for everyone. */
     public void showDeleting() {
-        List<Message> mine = svc.messages(shownChatId()).stream().filter(deleting.pickable()).toList();
+        List<Message> mine = svc.messages(shownChatId()).stream().filter(m -> messageActions.allows(m, app.unichat.api.Timeline.Act.DELETE_FOR_ALL)).toList();
         delete(mine.subList(Math.max(0, mine.size() - 3), mine.size()));
     }
 
@@ -402,7 +387,7 @@ public final class ThreadPane extends BorderPane {
         List<Message> all = svc.messages(shownChatId());
         if (all.size() < 2) return;
         List<Message> six = all.subList(Math.max(0, all.size() - 6), all.size());
-        selection.start(six.getFirst(), capturing);
+        selection.start(six.getFirst(), app.unichat.api.Timeline.PickFor.CAPTURE);
         selection.toggle(six.getLast());
         if (sheet) capture(selection.messages());
     }
@@ -460,7 +445,7 @@ public final class ThreadPane extends BorderPane {
             return;
         }
         List<Message> three = last.subList(Math.max(0, last.size() - 3), last.size());
-        selection.start(three.getFirst(), forwarding);
+        selection.start(three.getFirst(), app.unichat.api.Timeline.PickFor.FORWARD);
         three.subList(1, three.size()).forEach(selection::toggle);
     }
 
@@ -516,7 +501,7 @@ public final class ThreadPane extends BorderPane {
         boolean wasAtBottom = forceBottom || scroll.pinned();
         Message selected = selectedMessage();
         app.unichat.api.Timeline.OlderView older = timeline.older(chat.id());
-        List<app.unichat.api.Timeline.Row> next = rowsOf(chat, older);
+        List<app.unichat.api.Timeline.Row> next = timeline.rows(chat.id());
         List<Message> msgs = messagesOf(next);
         // Only being at the newest message follows it: sending one of yours while reading older ones leaves you there
         // (the indicator counts it among the new ones below), as the person asked.
@@ -532,17 +517,6 @@ public final class ThreadPane extends BorderPane {
         if (selected != null && !forceBottom) select(selected);
         if (wasAtBottom && !(list.isFocused() && selected != null)) scroll.scrollToBottom();
         showOlderBar(older); // a sync can tell there's history before any load did
-    }
-
-    /**
-     * {@code c}'s rows as the core groups them, under the texts kept elsewhere that this window trusts: those show only
-     * at the chat's start ({@code older} not shown), before its first message, so only then are its rows asked twice.
-     */
-    private List<app.unichat.api.Timeline.Row> rowsOf(Chat c, app.unichat.api.Timeline.OlderView older) {
-        List<app.unichat.api.Timeline.Row> plain = timeline.rows(c.id(), List.of());
-        if (older.shown()) return plain;
-        List<app.unichat.model.KeptLine> lines = kept.lines(c, messagesOf(plain), false);
-        return lines.isEmpty() ? plain : timeline.rows(c.id(), lines);
     }
 
     /** The messages of {@code rows}, oldest first: what the core drew them from, never asked of it again. */
@@ -608,7 +582,7 @@ public final class ThreadPane extends BorderPane {
                 toast.accept(app.unichat.support.Errors.message(err)); // said, and the button is there to try again
                 return;
             }
-            List<app.unichat.api.Timeline.Row> next = rowsOf(now, older);
+            List<app.unichat.api.Timeline.Row> next = timeline.rows(now.id());
             messageRows.index(messagesOf(next));
             if (!rows.equals(next)) rows.setAll(next); // the core's tell may have drawn them already, with the focus on one
             showOlderBar(older); // after the rows: a bar gone under the focus hands it to the oldest message now there
@@ -656,8 +630,8 @@ public final class ThreadPane extends BorderPane {
                 showActions(isSelected());
             } else { // what another computer kept: plain text, no message's actions
                 drawn = null;
-                setGraphic(kept.node(row, getListView().getWidth()));
-                setAccessibleText(kept.describe(row));
+                setGraphic(KeptRowView.node(row, MessageRowView.bubbleWidth(getListView().getWidth())));
+                setAccessibleText(KeptRowView.describe(row));
             }
             showPicked();
         }

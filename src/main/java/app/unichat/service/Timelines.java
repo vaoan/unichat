@@ -2,7 +2,6 @@ package app.unichat.service;
 
 import app.unichat.api.Timeline;
 import app.unichat.model.Chat;
-import app.unichat.model.KeptLine;
 import app.unichat.model.Message;
 import app.unichat.support.I18n;
 import org.jspecify.annotations.Nullable;
@@ -79,20 +78,27 @@ final class Timelines implements Timeline {
     }
 
     @Override
-    public List<Row> rows(String chatId, List<KeptLine> kept) {
+    public List<Row> rows(String chatId) {
         OlderView older = views.openChats().older(chatId);
         List<Message> messages = views.service().messages(chatId);
         Map<String, Message> byId = new java.util.HashMap<>();
         for (Message m : messages) byId.put(m.id(), m);
         built = new Built(chatId, Map.copyOf(byId));
-        return threadRows.build(messages, kept, older.shown(), views.clock().getZone(), views.clock().instant());
+        Chat c = views.service().chat(chatId);
+        List<Row> kept = c == null ? List.of()
+                : views.openChats().kept().rows(c, messages, older.shown(), views.clock().getZone(), views.clock().instant());
+        List<Row> rows = threadRows.build(messages, views.clock().getZone(), views.clock().instant());
+        if (kept.isEmpty()) return rows;
+        List<Row> all = new java.util.ArrayList<>(kept);
+        all.addAll(rows);
+        return all;
     }
 
     @Override
     public List<Row> rowsOf(String chatId, List<String> messageIds) {
         Set<String> wanted = Set.copyOf(messageIds);
         List<Message> picked = views.service().messages(chatId).stream().filter(m -> wanted.contains(m.id())).toList();
-        return threadRows.build(picked, List.of(), true, views.clock().getZone(), views.clock().instant());
+        return threadRows.build(picked, views.clock().getZone(), views.clock().instant());
     }
 
     @Override
@@ -121,6 +127,57 @@ final class Timelines implements Timeline {
         if (pictures.stream().noneMatch(m -> m.id().equals(messageId))) return List.of(messageId);
         return pictures.stream().map(Message::id).toList();
     }
+
+    /** Whether {@code m} of {@code c} can be picked for {@code purpose}: what its menu offers, or for a capture, what the server has. */
+    private boolean pickable(Chat c, Message m, PickFor purpose) {
+        return switch (purpose) {
+            case FORWARD -> menus.offers(c, m).contains(Act.FORWARD);
+            case DELETE -> menus.offers(c, m).contains(Act.DELETE_FOR_ALL);
+            // Only what the server has can be an end: one still going out changes its id when it arrives, and the range emptied.
+            case CAPTURE -> MessageActions.onServer(m);
+        };
+    }
+
+    /** Runs {@code f} on chat {@code chatId}'s messages and what's fit for picking there; nothing picked for a chat gone. */
+    private Picking picks(String chatId, PickFor purpose, PickStep f) {
+        Chat c = views.service().chat(chatId);
+        if (c == null) return Picking.OFF;
+        return f.run(views.service().messages(chatId), m -> pickable(c, m, purpose), views.clock().getZone());
+    }
+
+    @FunctionalInterface
+    private interface PickStep {
+        Picking run(List<Message> chat, java.util.function.Predicate<Message> pickable, java.time.ZoneId zone);
+    }
+
+    /** What this window is picking for in chat {@code chatId}, so its rule; any for none. */
+    private PickFor purpose(String chatId) {
+        PickFor p = views.pickings().purpose(window, chatId);
+        return p == null ? PickFor.FORWARD : p;
+    }
+
+    @Override
+    public Picking picking(String chatId) {
+        return picks(chatId, purpose(chatId), (chat, ok, zone) -> views.pickings().view(window, chatId, chat, ok, zone));
+    }
+
+    @Override
+    public Picking startPicking(String chatId, PickFor purpose, String messageId) {
+        return picks(chatId, purpose, (chat, ok, zone) -> views.pickings().start(window, chatId, purpose, messageId, chat, ok, zone));
+    }
+
+    @Override
+    public Picking pickMessage(String chatId, String messageId, boolean extend) {
+        return picks(chatId, purpose(chatId), (chat, ok, zone) -> views.pickings().click(window, chatId, messageId, extend, chat, ok, zone));
+    }
+
+    @Override
+    public Picking removePickEnd(String chatId, boolean start) {
+        return picks(chatId, purpose(chatId), (chat, ok, zone) -> views.pickings().removeEnd(window, chatId, start, chat, ok, zone));
+    }
+
+    @Override
+    public void endPicking(String chatId) { views.pickings().end(window, chatId); }
 
     @Override
     public @Nullable PinsView pins(String chatId) { return views.openChats().pins(window, chatId); }

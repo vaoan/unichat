@@ -1,6 +1,5 @@
 package app.unichat.ui;
 
-import app.unichat.api.CloudSync;
 
 import app.unichat.ui.chats.ChatListPane;
 import app.unichat.ui.chats.ChatOptions;
@@ -256,7 +255,6 @@ public final class MainView extends StackPane {
         listPane.dispose();
         app.unichat.ui.emoji.PickNews.forget(roles.picks()); // its tabs heard the core's picks
         svc.removeListener(listener);
-        keptStop.run();
         place.leave(); // after the thread's: where it was read is told, and the next view reads it
     }
 
@@ -685,31 +683,6 @@ public final class MainView extends StackPane {
         suggestions.refresh();
         refreshAll();
         thread.redraw();
-    }
-
-    /** The cloud changed (the gear's round is the core's, drawn with the rail). UI thread. */
-    public void cloudChanged(CloudSync.Status s) {
-        thread.kept().namesChanged(); // the vault locked: the other computers' kept texts go at once
-    }
-
-    /** Stops telling the open chat's older kept texts that others' arrived from the cloud (nothing without a cloud). */
-    private Runnable keptStop = () -> { };
-
-    /** The person's cloud for Ajustes → Nube; null: none (the demo). */
-    public void useCloud(@Nullable CloudSync cloud) {
-        // Older kept texts above a chat: this computer's and the vault's other computers', named as the vault names them.
-        keptStop.run();
-        keptStop = () -> { };
-        if (cloud == null) {
-            thread.kept().use(app.unichat.ui.timeline.KeptTexts.none(), machine -> null);
-        } else {
-            app.unichat.service.Saving a = app.unichat.service.Savings.of(svc);
-            Runnable arrived = thread.kept()::textsArrived; // the same one is removed: an add and a remove, as on the wire
-            a.addArrivalListener(arrived);
-            keptStop = () -> a.removeArrivalListener(arrived);
-            thread.kept().use(a::olderThan, machine -> cloud.computers().stream().filter(x -> x.machine().equals(machine))
-                    .map(app.unichat.api.Computer::name).findFirst().orElse(null));
-        }
     }
 
 }
