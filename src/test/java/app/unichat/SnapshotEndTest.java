@@ -31,7 +31,6 @@ class SnapshotEndTest {
         end.began();
         end.exiting();
         halted.await();
-        guard.join();
     }
 
     @Test
@@ -43,9 +42,7 @@ class SnapshotEndTest {
         assertEquals(1, halted.getCount(), "not halted before exiting began");
         Thread hook = end.exitHook(); // as the JVM runs it, exiting
         hook.start();
-        hook.join();
         halted.await();
-        guard.join();
     }
 
     @Test
@@ -58,7 +55,6 @@ class SnapshotEndTest {
         assertEquals(1, halted.getCount(), "not halted while exiting has time left");
         guard.interrupt(); // that time over
         halted.await();
-        guard.join();
     }
 
     @Test
