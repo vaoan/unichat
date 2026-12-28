@@ -303,9 +303,9 @@ public final class UnichatApp extends Application {
         if (svc == null || ending == null) return;
         if (webFront != null) webFront.close();
         webFront = null;
-        // Off the UI thread: what's waiting goes first (seconds at most), then the session ends. The core says it signed
-        // out (onSignedOut), and the window shows the sign-in.
-        var _ = java.util.concurrent.CompletableFuture.runAsync(() -> sendWhatsWaiting(svc)).thenCompose(v -> ending.logout())
+        // Off the UI thread: the core sends what's waiting first (seconds at most), then the session ends. The core says
+        // it signed out (onSignedOut), and the window shows the sign-in.
+        var _ = java.util.concurrent.CompletableFuture.completedFuture(null).thenComposeAsync(v -> ending.logout())
                 .whenComplete((v, err) -> {
                     if (err != null) System.err.println("Signing out: " + err);
                 });
@@ -377,18 +377,6 @@ public final class UnichatApp extends Application {
     }
 
     /**
-     * What's waiting to be corrected before it goes is sent now, as written, before the service stops: quitting or
-     * logging out never loses a message. At most a few seconds (a network that never answers mustn't hold quitting).
-     */
-    static void sendWhatsWaiting(ChatService svc) {
-        try {
-            app.unichat.service.compose.SendQueue.of(svc).drain().get(10, java.util.concurrent.TimeUnit.SECONDS);
-        } catch (Exception e) {
-            System.err.println("Sending what was waiting: " + e);
-        }
-    }
-
-    /**
      * A window alone ends: the window goes at once; what's waiting is sent, what it told its place reaches the core,
      * then {@code then} runs (quitting: the core is asked to end everything), the link closes and this program ends
      * (off the UI thread). Closing only the window, the core goes on.
@@ -398,10 +386,8 @@ public final class UnichatApp extends Application {
         Platform.runLater(() -> {
             if (stage.isShowing()) saveGeometry();
             stage.hide();
-            ChatService s = service;
             RemoteCore r = remote; // closed on the way out, below
-            java.util.List<Runnable> stops = s == null ? java.util.List.of() : java.util.List.of(() -> sendWhatsWaiting(s));
-            var _ = Shutdown.stopThenEnd(stops, () -> { // its place told to the core before the link closes
+            var _ = Shutdown.stopThenEnd(java.util.List.of(), () -> { // its place told to the core before the link closes
                 then.run();
                 if (r != null) r.close();
                 Platform.exit();
@@ -422,10 +408,8 @@ public final class UnichatApp extends Application {
             Tray t = tray;
             if (t != null) t.dispose();
             CoreSession c = ownSession;
-            ChatService s = service;
             LocalServer local = remote == null && Settings.get().localServer() ? LocalServer.get() : null;
             java.util.List<Runnable> stops = new java.util.ArrayList<>();
-            if (s != null) stops.add(() -> sendWhatsWaiting(s)); // before the service stops: it sends them
             if (c != null) stops.add(c::stop);
             if (local != null) stops.add(local::stop);
             // Exit off the FX thread: System.exit on it can deadlock with AWT's shutdown on macOS.

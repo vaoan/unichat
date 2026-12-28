@@ -159,8 +159,13 @@ public final class SessionCore implements Session {
         return started;
     }
 
+    /**
+     * The core ending (quitting, one program or two): what's still waiting to go is sent first, as written (seconds at
+     * most), while the windows' views that hold it are still here; then the session stops.
+     */
     @Override
     public void stop() {
+        app.unichat.service.SignOutWaits.finishAll();
         app.unichat.service.WindowViews.forget(svc);
         app.unichat.service.UploadQueue.forget(svc);
         stopCloud();
