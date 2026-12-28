@@ -189,12 +189,14 @@ final class RealHomeserverTest {
 
     /**
      * No key of Unichat's config unknown to it, nothing that panicked, no error but RocksDB saying a burst of writes waited
-     * for a flush ("Database Stalled", which the write buffers keep rare: HomeserverConfigTest). Its log is coloured.
+     * for a flush ("Database Stalled", which the write buffers keep rare: HomeserverConfigTest) and delete-list's answer
+     * for an attachment it never had (as old Discord ones may be). Its log is coloured.
      */
     private static void assertCleanLog(String log) {
         String plain = log.replaceAll("\\x1B\\[[0-9;]*m", "");
         assertTrue(plain.lines().noneMatch(l -> l.contains("unknown to tuwunel") || l.contains("panicked")
-                || (l.contains(" ERROR ") && !l.contains("Database Stalled"))), plain);
+                || (l.contains(" ERROR ") && !l.contains("Database Stalled") && !l.contains("Failed to find any media keys for MXC"))),
+                plain);
     }
 
     private static String enc(String s) {

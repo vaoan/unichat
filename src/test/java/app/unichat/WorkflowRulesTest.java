@@ -167,7 +167,7 @@ class WorkflowRulesTest {
         String file = Files.readString(WORKFLOWS.resolve("natives.yml"));
         assertFalse(file.contains("merge-multiple"), "artifacts are never merged");
         for (String job : List.of("smoke-windows", "publish")) {
-            assertTrue(values(jobs.path(job), "run").stream().anyMatch(r -> r.contains("collect-natives.sh downloaded out")), job);
+            assertTrue(values(jobs.path(job), "run").stream().anyMatch(r -> r.contains("collect-natives.sh\" downloaded out")), job);
         }
     }
 

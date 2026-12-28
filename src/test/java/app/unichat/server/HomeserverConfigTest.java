@@ -44,7 +44,7 @@ class HomeserverConfigTest {
     /**
      * tuwunel scales the write buffers by cache_capacity_modifier too (1.9.4 and 2.1.1, db_opts.rs), so 32.0 at 0.1 left
      * 3.2 MB for every table together, and RocksDB stopped each burst of writes ("Database Stalled", 356 to 680 times while
-     * three rooms got 30 messages each); 32 MB once scaled stalled 0 to 55 times, at the same 55-59 MB idle.
+     * three rooms got 30 messages each); 32 MB once scaled stalled 0 to 75 times, at the same 55-59 MB idle.
      */
     @Test
     void theWriteBuffersAre32MbOnceTheModifierScalesThem() {

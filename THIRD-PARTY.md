@@ -60,21 +60,15 @@ The Java runtime's notices are in the runtime's own `legal` folder. A package bu
 
 | Crate | Version | License |
 |---|---|---|
-| addr2line | 0.27.1 | Apache-2.0 OR MIT |
 | adler2 | 2.0.1 | 0BSD OR MIT OR Apache-2.0 |
 | aho-corasick | 1.1.5 | Unlicense OR MIT |
 | alloc-no-stdlib | 3.0.0 | BSD-3-Clause |
 | alloc-stdlib | 0.3.0 | BSD-3-Clause |
-| ansi-width | 0.1.1 | MIT |
 | anstyle | 1.0.14 | MIT OR Apache-2.0 |
-| arc-swap | 1.9.5 | MIT OR Apache-2.0 |
 | argon2 | 0.6.0 | MIT OR Apache-2.0 |
 | array-const-fn-init | 0.1.1 | MIT/Apache-2.0 |
 | arrayvec | 0.7.8 | MIT OR Apache-2.0 |
 | as_variant | 1.3.0 | MPL-2.0 |
-| asn1-rs | 0.7.2 | MIT OR Apache-2.0 |
-| asn1-rs-derive | 0.6.0 | MIT OR Apache-2.0 |
-| asn1-rs-impl | 0.2.0 | MIT/Apache-2.0 |
 | assign | 1.1.1 | MIT |
 | async-channel | 2.5.0 | Apache-2.0 OR MIT |
 | async-compression | 0.4.54 | MIT OR Apache-2.0 |
@@ -87,8 +81,6 @@ The Java runtime's notices are in the runtime's own `legal` folder. A package bu
 | axum-core | 0.5.6 | MIT |
 | axum-extra | 0.12.6 | MIT |
 | axum-server | 0.8.0 | MIT |
-| axum-server-dual-protocol | 0.8.0 | MIT OR Apache-2.0 |
-| backtrace | 0.3.77 | MIT OR Apache-2.0 |
 | base64 | 0.22.1 | MIT OR Apache-2.0 |
 | base64 | 0.23.1 | MIT OR Apache-2.0 |
 | base64ct | 1.8.3 | Apache-2.0 OR MIT |
@@ -126,26 +118,16 @@ The Java runtime's notices are in the runtime's own `legal` folder. A package bu
 | const-str | 1.1.0 | MIT |
 | const-str-proc-macro | 1.1.0 | MIT |
 | const_panic | 0.2.17 | Zlib |
-| convert_case | 0.10.0 | MIT |
 | cookie | 0.18.3 | MIT OR Apache-2.0 |
-| coolor | 1.1.0 | MIT |
 | core-foundation | 0.10.1 | MIT OR Apache-2.0 |
 | core-foundation-sys | 0.8.7 | MIT OR Apache-2.0 |
-| core_affinity | 0.8.3 | MIT OR Apache-2.0 |
 | cpufeatures | 0.2.17 | MIT OR Apache-2.0 |
 | cpufeatures | 0.3.1 | MIT OR Apache-2.0 |
-| crc-fast | 1.10.0 | MIT OR Apache-2.0 |
 | crc32fast | 1.5.6 | MIT OR Apache-2.0 |
 | critical-section | 1.2.0 | MIT OR Apache-2.0 |
-| crokey | 1.5.1 | MIT |
-| crokey-proc_macros | 1.5.1 | MIT |
-| crossbeam | 0.8.5 | MIT OR Apache-2.0 |
 | crossbeam-channel | 0.5.17 | MIT OR Apache-2.0 |
-| crossbeam-deque | 0.8.8 | MIT OR Apache-2.0 |
 | crossbeam-epoch | 0.9.21 | MIT OR Apache-2.0 |
-| crossbeam-queue | 0.3.14 | MIT OR Apache-2.0 |
 | crossbeam-utils | 0.8.23 | MIT OR Apache-2.0 |
-| crossterm | 0.29.0 | MIT |
 | crypto-common | 0.1.7 | MIT OR Apache-2.0 |
 | crypto-common | 0.2.2 | MIT OR Apache-2.0 |
 | ctor | 1.0.14 | Apache-2.0 OR MIT |
@@ -154,23 +136,18 @@ The Java runtime's notices are in the runtime's own `legal` folder. A package bu
 | cyborgtime | 2.1.1 | MIT/Apache-2.0 |
 | data-encoding | 2.11.1 | MIT |
 | date_header | 1.0.5 | MIT/Apache-2.0 |
-| debugid | 0.8.0 | Apache-2.0 |
 | der | 0.8.3 | Apache-2.0 OR MIT |
-| der-parser | 10.0.0 | MIT OR Apache-2.0 |
 | deranged | 0.5.9 | MIT OR Apache-2.0 |
 | derive_more | 2.1.1 | MIT |
 | derive_more-impl | 2.1.1 | MIT |
 | digest | 0.10.7 | MIT OR Apache-2.0 |
 | digest | 0.11.3 | MIT OR Apache-2.0 |
 | displaydoc | 0.2.7 | MIT OR Apache-2.0 |
-| document-features | 0.2.12 | MIT OR Apache-2.0 |
 | dtor | 1.0.7 | Apache-2.0 OR MIT |
 | dunce | 1.0.5 | CC0-1.0 OR MIT-0 OR Apache-2.0 |
 | ed25519 | 3.0.0 | Apache-2.0 OR MIT |
 | ed25519-dalek | 3.0.0 | BSD-3-Clause |
 | either | 1.19.0 | MIT OR Apache-2.0 |
-| email-encoding | 0.4.4 | MIT OR Apache-2.0 |
-| email_address | 0.2.10 | MIT OR Apache-2.0 |
 | encoding_rs | 0.8.44 | (Apache-2.0 OR MIT) AND BSD-3-Clause |
 | equivalent | 1.0.3 | Apache-2.0 OR MIT |
 | errno | 0.3.15 | MIT OR Apache-2.0 |
@@ -180,7 +157,6 @@ The Java runtime's notices are in the runtime's own `legal` folder. A package bu
 | fdeflate | 0.3.7 | MIT OR Apache-2.0 |
 | figment | 0.10.19 | MIT OR Apache-2.0 |
 | find-msvc-tools | 0.1.15 | MIT OR Apache-2.0 |
-| findshlibs | 0.10.2 | MIT OR Apache-2.0 |
 | flate2 | 1.1.11 | MIT OR Apache-2.0 |
 | fnv | 1.0.7 | Apache-2.0 / MIT |
 | form_urlencoded | 1.2.3 | MIT OR Apache-2.0 |
@@ -189,7 +165,6 @@ The Java runtime's notices are in the runtime's own `legal` folder. A package bu
 | futures | 0.3.34 | MIT OR Apache-2.0 |
 | futures-channel | 0.3.34 | MIT OR Apache-2.0 |
 | futures-core | 0.3.34 | MIT OR Apache-2.0 |
-| futures-executor | 0.3.34 | MIT OR Apache-2.0 |
 | futures-io | 0.3.34 | MIT OR Apache-2.0 |
 | futures-macro | 0.3.34 | MIT OR Apache-2.0 |
 | futures-sink | 0.3.34 | MIT OR Apache-2.0 |
@@ -199,19 +174,16 @@ The Java runtime's notices are in the runtime's own `legal` folder. A package bu
 | getrandom | 0.2.17 | MIT OR Apache-2.0 |
 | getrandom | 0.4.3 | MIT OR Apache-2.0 |
 | gif | 0.14.2 | MIT OR Apache-2.0 |
-| gimli | 0.34.0 | MIT OR Apache-2.0 |
 | glob | 0.3.4 | MIT OR Apache-2.0 |
 | h2 | 0.4.21 | MIT |
 | hashbrown | 0.17.2 | MIT OR Apache-2.0 |
 | headers | 0.4.2 | MIT |
 | headers-core | 0.3.0 | MIT |
 | heck | 0.5.0 | MIT OR Apache-2.0 |
-| hex | 0.4.3 | MIT OR Apache-2.0 |
 | hickory-net | 0.26.4 | MIT OR Apache-2.0 |
 | hickory-proto | 0.26.4 | MIT OR Apache-2.0 |
 | hickory-resolver | 0.26.4 | MIT OR Apache-2.0 |
 | hmac | 0.12.1 | MIT OR Apache-2.0 |
-| hostname | 0.4.2 | MIT |
 | html5ever | 0.39.0 | MIT OR Apache-2.0 |
 | http | 1.5.0 | MIT OR Apache-2.0 |
 | http-auth | 0.1.10 | MIT/Apache-2.0 |
@@ -250,19 +222,13 @@ The Java runtime's notices are in the runtime's own `legal` folder. A package bu
 | js_option | 0.2.0 | MIT |
 | jsonwebtoken | 12.0.0 | MIT |
 | konst | 0.4.3 | Zlib |
-| lazy-regex | 3.6.2 | MIT |
-| lazy-regex-proc_macros | 3.6.2 | MIT |
 | lazy_static | 1.5.1 | MIT OR Apache-2.0 |
-| lber | 0.5.1 | MIT |
-| ldap3 | 0.12.1 | MIT/Apache-2.0 |
-| lettre | 0.11.26 | MIT |
 | libc | 0.2.191 | MIT OR Apache-2.0 |
 | libloading | 0.8.9 | ISC |
 | link-section | 0.19.4 | Apache-2.0 OR MIT |
 | linked-hash-map | 0.5.6 | MIT/Apache-2.0 |
 | linktime-proc-macro | 0.2.3 | Apache-2.0 OR MIT |
 | litemap | 0.8.3 | Unicode-3.0 |
-| litrs | 1.1.0 | MIT OR Apache-2.0 |
 | lock_api | 0.4.14 | MIT OR Apache-2.0 |
 | log | 0.4.35 | MIT OR Apache-2.0 |
 | loole | 0.6.0 | MIT OR Apache-2.0 |
@@ -273,13 +239,11 @@ The Java runtime's notices are in the runtime's own `legal` folder. A package bu
 | markup5ever_rcdom | 0.39.0+unofficial | MIT OR Apache-2.0 |
 | matchers | 0.2.0 | MIT |
 | matchit | 0.8.4 | MIT AND BSD-3-Clause |
-| md-5 | 0.11.0 | MIT OR Apache-2.0 |
 | memchr | 2.8.3 | Unlicense OR MIT |
 | memoffset | 0.9.1 | MIT |
 | mime | 0.3.18 | MIT OR Apache-2.0 |
 | minicbor | 2.3.1 | BlueOak-1.0.0 |
 | minicbor-serde | 0.7.2 | BlueOak-1.0.0 |
-| minimad | 0.16.0 | MIT |
 | minimal-lexical | 0.2.1 | MIT/Apache-2.0 |
 | miniz_oxide | 0.8.9 | MIT OR Zlib OR Apache-2.0 |
 | miniz_oxide | 0.9.1 | MIT OR Zlib OR Apache-2.0 |
@@ -300,10 +264,7 @@ The Java runtime's notices are in the runtime's own `legal` folder. A package bu
 | num-iter | 0.1.46 | MIT OR Apache-2.0 |
 | num-rational | 0.4.2 | MIT OR Apache-2.0 |
 | num-traits | 0.2.19 | MIT OR Apache-2.0 |
-| num_cpus | 1.17.0 | MIT OR Apache-2.0 |
-| object | 0.40.0 | Apache-2.0 OR MIT |
 | object_store | 0.14.2 | MIT/Apache-2.0 |
-| oid-registry | 0.8.1 | MIT OR Apache-2.0 |
 | once_cell | 1.21.4 | MIT OR Apache-2.0 |
 | parking | 2.2.1 | Apache-2.0 OR MIT |
 | parking_lot | 0.12.5 | MIT OR Apache-2.0 |
@@ -311,15 +272,12 @@ The Java runtime's notices are in the runtime's own `legal` folder. A package bu
 | password-hash | 0.6.1 | MIT OR Apache-2.0 |
 | pear | 0.2.9 | MIT OR Apache-2.0 |
 | pear_codegen | 0.2.9 | MIT OR Apache-2.0 |
-| pem | 4.0.0 | MIT |
 | percent-encoding | 2.3.2 | MIT OR Apache-2.0 |
 | phc | 0.6.1 | Apache-2.0 OR MIT |
 | phf | 0.13.1 | MIT |
 | phf_codegen | 0.13.1 | MIT |
 | phf_generator | 0.13.1 | MIT |
 | phf_shared | 0.13.1 | MIT |
-| pin-project | 1.2.0 | Apache-2.0 OR MIT |
-| pin-project-internal | 1.2.0 | Apache-2.0 OR MIT |
 | pin-project-lite | 0.2.19 | Apache-2.0 OR MIT |
 | pkcs8 | 0.11.0 | Apache-2.0 OR MIT |
 | pkg-config | 0.3.34 | MIT OR Apache-2.0 |
@@ -332,13 +290,9 @@ The Java runtime's notices are in the runtime's own `legal` folder. A package bu
 | proc-macro-crate | 3.5.0 | MIT OR Apache-2.0 |
 | proc-macro2 | 1.0.107 | MIT OR Apache-2.0 |
 | proc-macro2-diagnostics | 0.10.1 | MIT/Apache-2.0 |
-| pulldown-cmark | 0.13.6 | MIT |
-| pulldown-cmark-escape | 0.11.0 | MIT |
 | pxfm | 0.1.30 | BSD-3-Clause OR Apache-2.0 |
 | quick-error | 2.0.1 | MIT/Apache-2.0 |
-| quick-xml | 0.41.0 | MIT |
 | quote | 1.0.47 | MIT OR Apache-2.0 |
-| quoted_printable | 0.5.2 | 0BSD |
 | rand | 0.10.4 | MIT OR Apache-2.0 |
 | rand_core | 0.10.1 | MIT OR Apache-2.0 |
 | regex | 1.13.2 | MIT OR Apache-2.0 |
@@ -359,19 +313,14 @@ The Java runtime's notices are in the runtime's own `legal` folder. A package bu
 | ruma-signatures | 0.23.0 | MIT |
 | rust-librocksdb-sys | 0.48.0+11.14.0 | MIT/Apache-2.0/BSD-3-Clause |
 | rust-rocksdb | 0.52.0 | Apache-2.0 |
-| rustc-demangle | 0.1.28 | MIT/Apache-2.0 |
 | rustc-hash | 2.1.3 | Apache-2.0 OR MIT |
 | rustc_version | 0.4.1 | MIT OR Apache-2.0 |
 | rustflags | 0.1.7 | MIT OR Apache-2.0 |
-| rusticata-macros | 4.1.0 | MIT/Apache-2.0 |
-| rustix | 1.1.6 | Apache-2.0 WITH LLVM-exception OR Apache-2.0 OR MIT |
 | rustls | 0.23.46 | Apache-2.0 OR ISC OR MIT |
-| rustls-native-certs | 0.8.5 | Apache-2.0 OR ISC OR MIT |
 | rustls-pki-types | 1.16.0 | MIT OR Apache-2.0 |
 | rustls-platform-verifier | 0.7.0 | MIT OR Apache-2.0 |
 | rustls-webpki | 0.103.17 | ISC |
 | rustversion | 1.0.23 | MIT OR Apache-2.0 |
-| rustyline-async | 0.4.9 | Unlicense |
 | ryu | 1.0.23 | Apache-2.0 OR BSL-1.0 |
 | same-file | 1.0.6 | Unlicense/MIT |
 | sanitize-filename | 0.6.0 | MIT |
@@ -379,16 +328,6 @@ The Java runtime's notices are in the runtime's own `legal` folder. A package bu
 | security-framework | 3.7.0 | MIT OR Apache-2.0 |
 | security-framework-sys | 2.17.0 | MIT OR Apache-2.0 |
 | semver | 1.0.28 | MIT OR Apache-2.0 |
-| sentry | 0.49.6 | MIT |
-| sentry-backtrace | 0.49.6 | MIT |
-| sentry-contexts | 0.49.6 | MIT |
-| sentry-core | 0.49.6 | MIT |
-| sentry-debug-images | 0.49.6 | MIT |
-| sentry-log | 0.49.6 | MIT |
-| sentry-panic | 0.49.6 | MIT |
-| sentry-tower | 0.49.6 | MIT |
-| sentry-tracing | 0.49.6 | MIT |
-| sentry-types | 0.49.6 | MIT |
 | serde | 1.0.230 | MIT OR Apache-2.0 |
 | serde_bytes | 0.11.19 | MIT OR Apache-2.0 |
 | serde_core | 1.0.230 | MIT OR Apache-2.0 |
@@ -405,22 +344,17 @@ The Java runtime's notices are in the runtime's own `legal` folder. A package bu
 | sharded-slab | 0.1.7 | MIT |
 | shlex | 1.3.0 | MIT OR Apache-2.0 |
 | shlex | 2.0.1 | MIT OR Apache-2.0 |
-| signal-hook | 0.3.18 | Apache-2.0/MIT |
-| signal-hook-mio | 0.2.5 | MIT OR Apache-2.0 |
 | signal-hook-registry | 1.4.8 | MIT OR Apache-2.0 |
 | signature | 3.0.0 | Apache-2.0 OR MIT |
 | simd-adler32 | 0.3.10 | MIT |
 | simdutf8 | 0.1.5 | MIT OR Apache-2.0 |
-| simple_asn1 | 0.6.4 | ISC |
 | siphasher | 1.0.4 | MIT OR Apache-2.0 |
 | slab | 0.4.12 | MIT |
 | smallstr | 0.3.1 | MIT OR Apache-2.0 |
 | smallvec | 1.16.6 | MIT OR Apache-2.0 |
 | socket2 | 0.6.5 | MIT OR Apache-2.0 |
-| spin | 0.10.1 | MIT |
 | spki | 0.8.1 | Apache-2.0 OR MIT |
 | stable_deref_trait | 1.2.1 | MIT OR Apache-2.0 |
-| strict | 0.2.0 | MIT |
 | string_cache | 0.9.0 | MIT OR Apache-2.0 |
 | string_cache_codegen | 0.6.1 | MIT OR Apache-2.0 |
 | subtle | 2.6.1 | BSD-3-Clause |
@@ -434,8 +368,6 @@ The Java runtime's notices are in the runtime's own `legal` folder. A package bu
 | system-configuration-sys | 0.6.0 | MIT OR Apache-2.0 |
 | tagptr | 0.2.0 | MIT/Apache-2.0 |
 | tendril | 0.5.1 | MIT OR Apache-2.0 |
-| termimad | 0.35.5 | MIT |
-| thingbuf | 0.1.6 | MIT |
 | thiserror | 2.0.21 | MIT OR Apache-2.0 |
 | thiserror-impl | 2.0.21 | MIT OR Apache-2.0 |
 | thread_local | 1.1.10 | MIT OR Apache-2.0 |
@@ -467,13 +399,8 @@ The Java runtime's notices are in the runtime's own `legal` folder. A package bu
 | try-lock | 0.2.5 | MIT |
 | typenum | 1.20.1 | MIT OR Apache-2.0 |
 | typewit | 1.15.2 | Zlib |
-| uname | 0.1.1 | MIT/Apache-2.0 |
 | uncased | 0.9.10 | MIT OR Apache-2.0 |
-| unicase | 2.10.0 | MIT OR Apache-2.0 |
 | unicode-ident | 1.0.27 | (MIT OR Apache-2.0) AND Unicode-3.0 |
-| unicode-segmentation | 1.13.3 | MIT OR Apache-2.0 |
-| unicode-width | 0.1.14 | MIT OR Apache-2.0 |
-| unicode-width | 0.2.3 | MIT OR Apache-2.0 |
 | unicode-xid | 0.2.6 | MIT OR Apache-2.0 |
 | unsafe-libyaml | 0.2.11 | MIT |
 | untrusted | 0.7.1 | ISC |
@@ -492,7 +419,6 @@ The Java runtime's notices are in the runtime's own `legal` folder. A package bu
 | wildmatch | 2.7.0 | MIT |
 | winnow | 1.0.5 | MIT |
 | writeable | 0.6.4 | Unicode-3.0 |
-| x509-parser | 0.18.1 | MIT OR Apache-2.0 |
 | xml5ever | 0.39.0 | MIT OR Apache-2.0 |
 | yansi | 1.0.1 | MIT OR Apache-2.0 |
 | yoke | 0.8.4 | Unicode-3.0 |
