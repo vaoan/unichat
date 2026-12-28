@@ -25,7 +25,6 @@ import java.nio.ByteOrder;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.ArrayList;
-import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.function.DoubleConsumer;
 
@@ -53,7 +52,7 @@ public final class AnimatedImage {
         /** Pixel memory (4 bytes per pixel). */
         long bytes() {
             long b = 0;
-            for (Image i : images) b += ((long) i.getWidth()) * ((long) i.getHeight()) * 4;
+            for (Image i : images) b += PixelLru.bytesOf(i);
             return b;
         }
     }
@@ -141,8 +140,7 @@ public final class AnimatedImage {
     /** Parsed RIFF container: canvas size and frame layout (empty list for a still WebP). */
     record WebpLayout(int canvasWidth, int canvasHeight, List<AnimFrame> frames) {}
 
-    private static final java.util.SequencedMap<String, Frames> CACHE = new LinkedHashMap<>(16, 0.75f, true);
-    private static long cachedBytes;
+    private static final PixelLru<Frames> CACHE = new PixelLru<>(CACHE_BYTES, Frames::bytes);
 
     /**
      * What's already decoded for this file at this size, or null: shown at once, with no blank moment. On the FX thread
@@ -211,38 +209,21 @@ public final class AnimatedImage {
     }
 
     private static @Nullable Frames cached(String key) {
-        synchronized (CACHE) {
-            return CACHE.get(key);
-        }
+        return CACHE.get(key);
     }
 
     /** Every decoded animation let go (the window let go while closed): what plays keeps its own frames. */
     static void forget() {
-        synchronized (CACHE) {
-            CACHE.clear();
-            cachedBytes = 0;
-        }
+        CACHE.clear();
     }
 
     /** Bytes the decoded cache holds (package-visible for tests). */
     static long decodedBytes() {
-        synchronized (CACHE) {
-            return cachedBytes;
-        }
+        return CACHE.bytes();
     }
 
     private static Frames remember(String key, Frames f) {
-        synchronized (CACHE) {
-            Frames old = CACHE.put(key, f);
-            if (old != null) cachedBytes -= old.bytes();
-            cachedBytes += f.bytes();
-            for (var it = CACHE.entrySet().iterator(); cachedBytes > CACHE_BYTES && it.hasNext(); ) {
-                var e = it.next();
-                if (e.getValue() == f) continue;
-                cachedBytes -= e.getValue().bytes();
-                it.remove();
-            }
-        }
+        CACHE.put(key, f);
         return f;
     }
 
