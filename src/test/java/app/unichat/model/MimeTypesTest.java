@@ -37,6 +37,16 @@ class MimeTypesTest {
         assertEquals("application/pdf", MimeTypes.ofFileName("x.tar.pdf"));
     }
 
+    /** The types a browser plays that bridges send too: AVIF pictures and Opus voice notes ({@code wire/FileHandles} reads these). */
+    @Test
+    void avifAndOpusHaveTheirRows() {
+        assertEquals(".avif", MimeTypes.extension("image/avif"));
+        assertEquals("image/avif", MimeTypes.ofFileName("f.AVIF"));
+        assertEquals("audio/ogg", MimeTypes.ofFileName("nota.opus"));
+        assertEquals("audio/ogg", MimeTypes.ofFileName("nota.oga"));
+        assertEquals(".ogg", MimeTypes.extension("audio/ogg"), "the first row names the type's file");
+    }
+
     @Test
     void anUnknownOrMissingExtensionHasNoType() {
         assertNull(MimeTypes.ofFileName("LEEME"));

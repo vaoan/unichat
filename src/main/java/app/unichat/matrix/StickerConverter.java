@@ -1,6 +1,7 @@
 package app.unichat.matrix;
 
 import app.unichat.codec.GifFrames;
+import app.unichat.model.MimeTypes;
 import app.unichat.model.Network;
 import app.unichat.model.RoomFeatures;
 import app.unichat.support.BundledTools;
@@ -164,13 +165,8 @@ public final class StickerConverter {
 
     /** The file name's extension for a converted sticker. */
     static String extension(String mime) {
-        return switch (mime) {
-            case WEBP -> ".webp";
-            case WEBM -> ".webm";
-            case GIF -> ".gif";
-            case "image/jpeg" -> ".jpg";
-            default -> ".png";
-        };
+        String known = MimeTypes.extension(mime);
+        return known.isEmpty() ? ".png" : known;
     }
 
     /**
