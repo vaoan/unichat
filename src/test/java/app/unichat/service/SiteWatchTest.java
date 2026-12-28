@@ -15,7 +15,7 @@ import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 /** When a window's own site has given enough is the core's: the window only says what the page shows (review). */
-class SiteWatchTest {
+final class SiteWatchTest {
     private final ManualLater later = new ManualLater();
     private final List<Map<String, String>> given = new CopyOnWriteArrayList<>();
     private final SiteWatch watch = new SiteWatch(later, given::add);

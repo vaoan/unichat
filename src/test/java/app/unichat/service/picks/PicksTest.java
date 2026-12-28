@@ -31,6 +31,7 @@ import java.util.concurrent.atomic.AtomicInteger;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 /** What a window offers to pick, as the core decides it: refusals, the GIF search's pace, the suggestions. */
@@ -357,7 +358,7 @@ class PicksTest {
         assertEquals("favorites", panel.get(0).id());
         assertEquals(I18n.t("emoji.favoritesHint"), panel.get(0).hint(), "with none yet, a hint");
         assertEquals("recents", panel.get(1).id());
-        assertEquals(null, panel.get(1).hint(), "no recents: not shown");
+        assertNull(panel.get(1).hint(), "no recents: not shown");
         int groups = picks.groups().size();
         assertEquals(2 + groups, panel.size(), "then every group");
         assertEquals(List.of("frequent"), ids(picks.emojiSections(Picks.EmojiMode.REACTIONS, "", true)).subList(0, 1));

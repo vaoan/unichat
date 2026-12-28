@@ -17,6 +17,7 @@ import java.util.concurrent.CopyOnWriteArrayList;
 import java.util.concurrent.CountDownLatch;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertNotEquals;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 /** A sticker's or GIF's menu in the panel: its favourite is the core's to keep and to say (review: the window said "removed"). */
@@ -119,7 +120,7 @@ class LibraryMenuUiTest {
                     .filter(b -> b.isVisible() && "🔥".equals(b.getProperties().get("emoji"))).findFirst().orElseThrow());
             String said = FxWait.fx(fire::getAccessibleText);
             assertEquals(picks.emoji("🔥").a11y(), said);
-            assertTrue(!said.equals(I18n.t("emoji.named", "🔥")), "its name, not its glyph: " + said);
+            assertNotEquals(I18n.t("emoji.named", "🔥"), said, "its name, not its glyph: " + said);
         } finally {
             FxWait.onFx(() -> { if (stage[0] != null) stage[0].close(); });
             WindowViews.forget(svc);
