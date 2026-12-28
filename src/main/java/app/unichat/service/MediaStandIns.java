@@ -32,11 +32,13 @@ public final class MediaStandIns {
     }
 
     /**
-     * What {@code i}'s tile shows: a provider's GIF its preview (a still or small GIF on the provider's server, loaded
-     * through the media service so it's on disk from then on), anything else itself.
+     * What {@code i}'s tile shows: a provider's GIF (itself on the web) its preview, a still or small GIF on the
+     * provider's server, loaded through the media service so it's on disk from then on; anything else itself. One saved
+     * from a chat is on the server: a preview its info names is a stranger's address, never fetched (security review).
      */
     public static Message tile(MediaLibrary.Item i) {
-        String preview = i.kind() == MediaLibrary.Kind.GIF ? Gif.preview(i) : null;
+        boolean providers = i.kind() == MediaLibrary.Kind.GIF && i.url().regionMatches(true, 0, "https://", 0, "https://".length());
+        String preview = providers ? Gif.preview(i) : null;
         if (preview == null || !preview.startsWith("http")) return library(i);
         return library(new MediaLibrary.Item(MediaLibrary.Kind.STICKER, preview, "image/gif", i.width(), i.height(), null));
     }
@@ -66,7 +68,13 @@ public final class MediaStandIns {
      * has none; as written when a stranger's escapes aren't ones ({@code %zz}), which threw before the player was drawn.
      */
     static String nameOf(String url) {
-        String name = url.replaceAll("[?#].*", "").replaceAll(".*/", "");
+        int end = url.length();
+        int query = url.indexOf('?');
+        int fragment = url.indexOf('#');
+        if (query >= 0) end = query;
+        if (fragment >= 0) end = Math.min(end, fragment);
+        // Cut by index, never a regex: ".*/" over a stranger's 60 000 characters took seconds a call (security review).
+        String name = url.substring(url.lastIndexOf('/', end - 1) + 1, end);
         if (name.isBlank()) return url;
         try {
             return URLDecoder.decode(name.replace("+", "%2B"), StandardCharsets.UTF_8);

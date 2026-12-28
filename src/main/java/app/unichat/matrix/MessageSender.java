@@ -179,7 +179,7 @@ final class MessageSender {
                 StickerConverter.Result r = StickerConverter.forChat(src, mimeType, network, own, features, dir);
                 if (r == null) {
                     String mime = info.path("mimetype").asText("application/octet-stream");
-                    content.put("url", client.upload(src, mime, "sticker." + mime.replaceAll(".*/", "")));
+                    content.put("url", client.upload(src, mime, "sticker." + mime.substring(mime.lastIndexOf('/') + 1)));
                 } else {
                     content.put("url", client.upload(r.file(), r.mime(), "sticker" + StickerConverter.extension(r.mime())));
                     info.put("mimetype", r.mime());

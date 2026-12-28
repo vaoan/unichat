@@ -64,13 +64,13 @@ public final class StickerSuggestions {
         Picks.Suggested s = open == null ? Picks.Suggested.NONE : picks.suggestions(open, typed.getValue() == null ? "" : typed.getValue());
         boolean accepted = grid.accepts();
         List<String> now = new ArrayList<>();
-        if (!s.stickers().isEmpty()) now.add(String.valueOf(accepted));
-        for (Picks.Sticker st : s.stickers()) now.add(st.item().url());
+        if (!s.tiles().isEmpty()) now.add(String.valueOf(accepted));
+        for (Picks.Tile t : s.tiles()) now.add(t.a11y() + t.item().url());
         if (now.equals(shown)) return;
         shown = now;
         row.getChildren().clear();
-        for (Picks.Sticker st : s.stickers()) row.getChildren().add(grid.tile(st.item(), picks.tileText(open, app.unichat.model.MediaLibrary.Kind.STICKER, st.what()), accepted, clearer));
-        node.setAccessibleText(s.stickers().isEmpty() ? null : s.a11y());
-        Nodes.show(node, !s.stickers().isEmpty());
+        for (Picks.Tile t : s.tiles()) row.getChildren().add(grid.tile(t, accepted, clearer));
+        node.setAccessibleText(s.tiles().isEmpty() ? null : s.a11y());
+        Nodes.show(node, !s.tiles().isEmpty());
     }
 }

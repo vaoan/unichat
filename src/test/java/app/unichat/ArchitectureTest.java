@@ -228,7 +228,7 @@ class ArchitectureTest {
     /**
      * A window's message is a copy (one over the wire has only that): what a message says and how it went, the core
      * changes and tells; what media that isn't a message is (a library tile, a link's player) the core describes too
-     * ({@code Picks.media}/{@code tilePicture}, {@code MediaSource.linkMessage}).
+     * ({@code Picks.media}, {@code Picks.Tile.picture}, {@code MediaSource.linkMessage}).
      */
     @Test
     void theUiNeverChangesAMessage() {

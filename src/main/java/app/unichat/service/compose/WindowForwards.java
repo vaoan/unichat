@@ -184,7 +184,7 @@ final class WindowForwards implements Forwards {
 
     /** A capture's footer made {@code at}, said in {@code zone} and the language in use. */
     static String footer(java.time.Instant at, ZoneId zone) {
-        return I18n.t("capture.footer", java.time.format.DateTimeFormatter.ofPattern("d MMM yyyy, HH:mm", I18n.locale()).format(at.atZone(zone)));
+        return I18n.t("capture.footer", app.unichat.support.Formats.dateTime(at, zone));
     }
 
     @Override

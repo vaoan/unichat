@@ -239,9 +239,13 @@ class ForwardsTest {
     @Test
     void aCapturesFooterIsDatedInTheZoneGiven() {
         java.time.Instant at = java.time.Instant.parse("2026-10-26T03:04:05Z");
-        String footer = WindowForwards.footer(at, java.time.ZoneId.of("America/Bogota"));
-        assertEquals(app.unichat.support.I18n.t("capture.footer", java.time.format.DateTimeFormatter.ofPattern("d MMM yyyy, HH:mm",
-                app.unichat.support.I18n.locale()).format(at.atZone(java.time.ZoneId.of("America/Bogota")))), footer);
-        org.junit.jupiter.api.Assertions.assertTrue(footer.contains("25") && footer.contains("22:04"), "Bogotá's day and hour: " + footer);
+        String before = I18n.locale().getLanguage();
+        try {
+            I18n.use("en");
+            assertEquals("Captured with Unichat · 25 Oct 2026, 22:04", WindowForwards.footer(at, java.time.ZoneId.of("America/Bogota")),
+                    "Bogotá's day and hour");
+        } finally {
+            I18n.use(before);
+        }
     }
 }

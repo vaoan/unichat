@@ -12,11 +12,15 @@ chat.addListener
 chat.chat
 chat.folders
 chat.linkMedia
+chat.linkMessage
 chat.linkPreview
 chat.loaded
 chat.media
 chat.messages
+chat.pictureName
 chat.removeListener
+chat.saveName
+chat.sticker
 chatList.act
 chatList.choose
 chatList.info
@@ -79,6 +83,7 @@ newChat.pick
 newChat.search
 newChat.view
 picks.act
+picks.closeSet
 picks.emoji
 picks.emojiSections
 picks.favoritesTab
@@ -92,12 +97,9 @@ picks.searchGifs
 picks.seen
 picks.sendGif
 picks.sendSticker
-picks.sets
 picks.stickerTab
 picks.suggestions
 picks.takes
-picks.tilePicture
-picks.tileText
 picks.toggleFavorite
 picks.used
 picks.viewer

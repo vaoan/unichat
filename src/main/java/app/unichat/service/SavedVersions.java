@@ -1,11 +1,10 @@
 package app.unichat.service;
 
 import app.unichat.model.SavedText;
+import app.unichat.support.Formats;
 import app.unichat.support.I18n;
 
-import java.time.Instant;
 import java.time.ZoneId;
-import java.time.format.DateTimeFormatter;
 import java.util.ArrayList;
 import java.util.List;
 
@@ -25,7 +24,7 @@ public final class SavedVersions {
             SavedText t = versions.get(i);
             SavedText.Mark mark = marks.get(i);
             boolean asSent = mark == SavedText.Mark.SENT || mark == SavedText.Mark.WRITTEN;
-            String when = when(asSent ? t.at() : t.seen(), zone);
+            String when = Formats.dateTime(asSent ? t.at() : t.seen(), zone);
             String meta = mark == SavedText.Mark.SENT ? I18n.t("savedText.version", when, t.from())
                     : I18n.t("savedText.marked", when, t.from(), I18n.t("autosave.texts." + mark.name()));
             out.add(new Saving.Version(meta, t.text()));
@@ -36,9 +35,5 @@ public final class SavedVersions {
     /** The same in the core's zone ({@link WindowViews#CLOCK}). */
     public static List<Saving.Version> of(List<SavedText> versions) {
         return of(versions, WindowViews.CLOCK.getZone());
-    }
-
-    private static String when(Instant at, ZoneId zone) {
-        return DateTimeFormatter.ofPattern("d MMM yyyy, HH:mm", I18n.locale()).format(at.atZone(zone));
     }
 }

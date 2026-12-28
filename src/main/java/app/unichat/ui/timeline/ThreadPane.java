@@ -38,9 +38,7 @@ import javafx.scene.layout.VBox;
 import org.jspecify.annotations.Nullable;
 
 import java.util.List;
-import java.util.Locale;
 import java.util.function.Consumer;
-import java.time.Instant;
 
 /** Right side: chat header, message timeline, typing line and composer. */
 public final class ThreadPane extends BorderPane {
@@ -420,19 +418,9 @@ public final class ThreadPane extends BorderPane {
         var _ = messageFixer.fix(mine.getLast());
     }
 
-    /**
-     * Snapshot diagnostics: what the newest message said, as if written, corrected with AI, then edited; {@code none}: the
-     * sheet for a message there's no copy of.
-     */
-    public void showSavedText(boolean none) {
-        if (savedTextSheet == null || svc.messages(shownChatId()).isEmpty()) return;
-        Message m = svc.messages(shownChatId()).getLast();
-        Instant at = m.timestamp() == null ? Instant.now() : m.timestamp();
-        List<app.unichat.model.SavedText> versions = none ? List.of() : List.of(
-                new app.unichat.model.SavedText(m.id(), shownChatId(), at, at, m.senderName(), m.senderId(), m.outgoing(), m.body().toLowerCase(Locale.ROOT), true),
-                new app.unichat.model.SavedText(m.id(), shownChatId(), at, at.plusSeconds(5), m.senderName(), m.senderId(), m.outgoing(), m.body() + "…", false),
-                new app.unichat.model.SavedText(m.id(), shownChatId(), at, at.plusSeconds(90), m.senderName(), m.senderId(), m.outgoing(), m.body(), false));
-        savedTextSheet.show(java.util.concurrent.CompletableFuture.completedFuture(app.unichat.service.SavedVersions.of(versions)));
+    /** Snapshot diagnostics: the sheet with {@code versions}, the core's demo of the open chat's newest message ({@code WindowViews.demos}). */
+    public void showSavedText(List<app.unichat.service.Saving.Version> versions) {
+        if (savedTextSheet != null) savedTextSheet.show(java.util.concurrent.CompletableFuture.completedFuture(versions));
     }
 
     /** Snapshot diagnostics: the sheet for the newest message, or ({@code several}) the newest three picked. */

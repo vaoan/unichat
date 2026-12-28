@@ -7,7 +7,6 @@ import app.unichat.ui.Icons;
 import app.unichat.ui.chats.ChatMenus;
 import app.unichat.ui.emoji.EmojiPicker;
 import app.unichat.ui.emoji.LibraryMenu;
-import app.unichat.ui.emoji.MediaItems;
 import app.unichat.ui.emoji.ReactionEmoji;
 import app.unichat.ui.media.MediaSaver;
 import app.unichat.ui.media.MessageMedia;
@@ -236,7 +235,7 @@ final class MessageActionsUi {
         }
         switch (i.act()) {
             case VIEW -> media.view(m);
-            case ENLARGE -> { if (scene.get() != null) LibraryMenu.enlarge(scene.get().getWindow(), svc, picks, MediaItems.of(m), toast); }
+            case ENLARGE -> { if (scene.get() != null) LibraryMenu.enlarge(scene.get().getWindow(), svc, picks, app.unichat.model.MediaLibrary.of(m), toast); }
             case GO_TO_REPLIED -> {
                 Message replied = svc.loaded(chatId(), i.value());
                 if (replied != null) jumpTo.accept(replied);
@@ -247,7 +246,7 @@ final class MessageActionsUi {
             case FORWARD -> onForward.accept(m);
             case OPEN_FILE -> media.openFile(m);
             case SAVE_AS -> { if (scene.get() != null) MediaSaver.save(scene.get().getWindow(), svc, m, toast); }
-            case FAVORITE -> picks.toggleFavorite(MediaItems.of(m)); // the core says how it went
+            case FAVORITE -> picks.toggleFavorite(app.unichat.model.MediaLibrary.of(m)); // the core says how it went
             case SHOW_SET -> onShowStickerSet.accept(i.value());
             case FIX -> {
                 MessageFixer fix = fixer; // optional (setFixer): nothing to do without one

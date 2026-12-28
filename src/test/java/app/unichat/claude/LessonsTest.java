@@ -28,6 +28,7 @@ class LessonsTest {
             Map.entry("window-names-emoji", new String[] {"src/main/java/app/unichat/ui/emoji/X.java", "        b.setAccessibleText(I18n.t(\"emoji.named\", e));"}), // lesson-ok: window-names-emoji
             Map.entry("window-judges-site", new String[] {"src/main/java/app/unichat/ui/login/X.java", "        return DiscordToken.isToken(t) ? done : null;"}), // lesson-ok: window-judges-site
             Map.entry("signed-on-web-client", new String[] {"src/main/java/app/unichat/cloud/X.java", "        return Http.send(HttpClients.Kind.WEB.client(), b.header(\"Authorization\", auth).build(), h);"}), // lesson-ok: signed-on-web-client
+            Map.entry("regex-dotstar-slash", new String[] {"src/main/java/app/unichat/service/X.java", "        String name = url.replaceAll(\".*/\", \"\");"}), // lesson-ok: regex-dotstar-slash
             Map.entry("accent-fold", new String[] {"src/main/java/app/unichat/service/X.java", "        return Normalizer.normalize(s, Normalizer.Form.NFD).replaceAll(\"\\\\p{M}\", \"\");"}), // lesson-ok: accent-fold
             Map.entry("backoff-by-hand", new String[] {"src/main/java/app/unichat/server/X.java", "        long ms = FIRST_MS << Math.min(failures - 1, 10);"}), // lesson-ok: backoff-by-hand
             Map.entry("loaded-by-walking", new String[] {"src/main/java/app/unichat/service/X.java", "        for (Message m : svc.messages(chatId)) if (m.id().equals(messageId)) return m;"}), // lesson-ok: loaded-by-walking

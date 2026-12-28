@@ -95,7 +95,9 @@ class WebUsageTest {
             for (var call : all) {
                 String owner = call.getOwner().getName();
                 for (Map.Entry<Class<?>, String> r : roles.entrySet()) {
-                    if (!r.getKey().getName().equals(owner)) continue;
+                    // The role's type, or one of the app's it extends (ChatService's MediaSource): a call through either is a use.
+                    boolean through = owner.startsWith("app.unichat.") && call.getOwner().isAssignableFrom(r.getKey());
+                    if (!r.getKey().getName().equals(owner) && !through) continue;
                     String method = call.getName();
                     Method m = java.util.Arrays.stream(r.getKey().getMethods()).filter(x -> x.getName().equals(method)).findFirst().orElse(null);
                     if (m == null || java.lang.reflect.Modifier.isStatic(m.getModifiers()) || m.getDeclaringClass() == Object.class) continue;

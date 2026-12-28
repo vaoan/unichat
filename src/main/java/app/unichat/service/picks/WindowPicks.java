@@ -47,7 +47,9 @@ final class WindowPicks implements Picks {
     private @Nullable EmojiSearch names;
     private String namesLanguage = "";
     private final EmojiSections emojiLists = new EmojiSections(this, this::emoji);
-    private final MediaTabs tabs = new MediaTabs(this);
+    /** The sets open in this window's Stickers tab. */
+    private final Set<String> openSets = java.util.concurrent.ConcurrentHashMap.newKeySet();
+    private final MediaTabs tabs = new MediaTabs(this, openSets::contains);
 
     WindowPicks(Picking session, String window) {
         this.session = session;
@@ -85,11 +87,7 @@ final class WindowPicks implements Picks {
 
     @Override public MediaTab favoritesTab(@Nullable String chatId) { return tabs.favorites(chatId); }
 
-    @Override public String tileText(@Nullable String chatId, MediaLibrary.Kind kind, String what) { return tabs.tileText(chatId, kind, what); }
-
     @Override public app.unichat.model.Message media(MediaLibrary.Item item) { return app.unichat.service.MediaStandIns.library(item); }
-
-    @Override public app.unichat.model.Message tilePicture(MediaLibrary.Item item) { return app.unichat.service.MediaStandIns.tile(item); }
 
     @Override
     public Emoji emoji(String glyph) {
@@ -202,7 +200,13 @@ final class WindowPicks implements Picks {
 
     @Override public List<StickerSet> sets() { return session.shelf().sets(); }
 
-    @Override public void openSet(String url) { session.shelf().open(url); }
+    @Override
+    public void openSet(String url) {
+        openSets.add(url);
+        session.shelf().open(url);
+    }
+
+    @Override public void closeSet(String url) { openSets.remove(url); }
 
     /** Where stickers are looked for, in order: favourites, recents, then every set (those not here yet are brought). */
     private List<List<MediaLibrary.Item>> sources() {
@@ -245,8 +249,8 @@ final class WindowPicks implements Picks {
         if (emoji == null || editing(chatId)) return Suggested.NONE;
         List<MediaLibrary.Item> found = StickerFinder.find(Set.of(emoji), sources());
         if (found.isEmpty()) return Suggested.NONE;
-        return new Suggested(emoji, I18n.t("sticker.suggestions", emoji), said(found.subList(0, Math.min(MOST_SUGGESTED, found.size())),
-                "library.stickerSuggested"));
+        List<Sticker> offered = said(found.subList(0, Math.min(MOST_SUGGESTED, found.size())), "library.stickerSuggested");
+        return new Suggested(emoji, I18n.t("sticker.suggestions", emoji), offered, tabs.said(chatId, offered));
     }
 
     private boolean editing(String chatId) {

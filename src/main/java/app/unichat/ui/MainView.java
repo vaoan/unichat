@@ -550,9 +550,10 @@ public final class MainView extends StackPane {
         thread.setSavedTextSheet(new app.unichat.ui.timeline.SavedTextSheet(this::showOverlay, this::hideOverlay, this::toast));
     }
 
-    /** What a deleted message said, or ({@code none}) that there's no copy, for the open chat (snapshot diagnostics). */
-    public void showSavedText(boolean none) {
-        if (thread.chat() != null) thread.showSavedText(none);
+    /** What a deleted message said, as {@code versions} gives it for the open chat's id (snapshot diagnostics). */
+    public void showSavedText(java.util.function.Function<String, java.util.List<app.unichat.service.Saving.Version>> versions) {
+        app.unichat.model.Chat c = thread.chat();
+        if (c != null) thread.showSavedText(versions.apply(c.id()));
     }
 
     /** The sheet that asks how hard to protect a photo, for the open chat (snapshot diagnostics). */

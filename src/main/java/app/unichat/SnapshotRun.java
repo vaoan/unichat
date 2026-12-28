@@ -105,7 +105,7 @@ final class SnapshotRun {
         else if (overlay.equals("chatOptions")) view.showChatOptions();
         else if (overlay.equals("forward") || overlay.equals("select")) view.showForwarding(overlay.equals("select"));
         else if (overlay.equals("delete")) view.showDeleting();
-        else if (overlay.startsWith("savedText")) view.showSavedText(overlay.equals("savedText:none"));
+        else if (overlay.startsWith("savedText")) savedText(view, overlay.equals("savedText:none"));
         else if (overlay.equals("fixing") || overlay.equals("queue")) corrections(view, overlay.equals("queue"));
         else if (overlay.startsWith("sendNote")) sendNote(overlay.equals("sendNote:failed"));
         else if (overlay.startsWith("olderChats")) loadOlderChats(view, overlay.equals("olderChats:run"));
@@ -116,6 +116,12 @@ final class SnapshotRun {
             view.showSettings();
             if (overlay.contains(":")) SettingsWindow.select(overlay.substring(overlay.indexOf(':') + 1));
         }
+    }
+
+    /** -Dunichat.overlay=savedText: what the open chat's newest message said, or ({@code none}) no copy: the core's demo. */
+    private void savedText(MainView view, boolean none) {
+        app.unichat.service.WindowViews here = core;
+        if (here != null) view.showSavedText(chatId -> here.demos().savedVersions(chatId, none)); // a core elsewhere: its own
     }
 
     /** -Dunichat.overlay=sendNote: my newest message in the open chat waiting for the connection, or given up: the core's. */

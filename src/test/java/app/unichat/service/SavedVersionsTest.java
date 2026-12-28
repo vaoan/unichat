@@ -6,7 +6,6 @@ import org.junit.jupiter.api.Test;
 
 import java.time.Instant;
 import java.time.ZoneId;
-import java.time.format.DateTimeFormatter;
 import java.util.List;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
@@ -21,7 +20,7 @@ class SavedVersionsTest {
     }
 
     private static String when(Instant at) {
-        return DateTimeFormatter.ofPattern("d MMM yyyy, HH:mm", I18n.locale()).format(at.atZone(BOGOTA));
+        return app.unichat.support.Formats.dateTime(at, BOGOTA);
     }
 
     @Test
@@ -52,20 +51,20 @@ class SavedVersionsTest {
             @Override public java.util.concurrent.CompletableFuture<Integer> setBase(java.nio.file.@org.jspecify.annotations.Nullable Path folder) { return NONE.setBase(folder); }
             @Override public java.util.concurrent.CompletableFuture<Integer> setOwn(app.unichat.model.Chat chat, java.nio.file.@org.jspecify.annotations.Nullable Path folder) { return NONE.setOwn(chat, folder); }
             @Override public java.util.concurrent.CompletableFuture<Boolean> saveLink(app.unichat.model.Message m, String url) { return NONE.saveLink(m, url); }
-            @Override public void startNow(String chatId) { }
+            @Override public void startNow(String chatId) { /* not asked here */ }
             @Override public java.util.concurrent.CompletableFuture<List<SavedText>> said(app.unichat.model.Message m) {
                 return java.util.concurrent.CompletableFuture.completedFuture(List.of(version(SENT, "hola", false)));
             }
             @Override public java.util.concurrent.CompletableFuture<List<app.unichat.model.KeptLine>> olderThan(app.unichat.model.Chat chat, Instant before) { return NONE.olderThan(chat, before); }
-            @Override public void wroteBefore(String chatId, String sent, String written) { }
-            @Override public void addArrivalListener(Runnable r) { }
-            @Override public void removeArrivalListener(Runnable r) { }
+            @Override public void wroteBefore(String chatId, String sent, String written) { /* not asked here */ }
+            @Override public void addArrivalListener(Runnable r) { /* not asked here */ }
+            @Override public void removeArrivalListener(Runnable r) { /* not asked here */ }
             @Override public Exploring exploring(String chatId) { return NONE.exploring(chatId); }
             @Override public List<String> exploringChats() { return List.of(); }
-            @Override public void addExploringListener(Runnable r) { }
-            @Override public void removeExploringListener(Runnable r) { }
-            @Override public void explore(String chatId) { }
-            @Override public void stopExploring(String chatId) { }
+            @Override public void addExploringListener(Runnable r) { /* not asked here */ }
+            @Override public void removeExploringListener(Runnable r) { /* not asked here */ }
+            @Override public void explore(String chatId) { /* not asked here */ }
+            @Override public void stopExploring(String chatId) { /* not asked here */ }
         };
         List<Saving.Version> v = kept.versions(new app.unichat.model.Message("$1", "!c", "@ana", "Ana", false, SENT)).get();
         assertEquals("hola", v.get(0).text());

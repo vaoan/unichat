@@ -11,23 +11,34 @@ import org.jspecify.annotations.Nullable;
 import java.io.File;
 import java.nio.file.Files;
 import java.nio.file.StandardCopyOption;
+import java.util.function.BiFunction;
 import java.util.function.Consumer;
 
 /** "Guardar como…" for any received or sent media: photos, videos, audio, files and stickers. */
 public final class MediaSaver {
     private MediaSaver() {}
 
-    /** Asks where to save, then copies the downloaded file there. */
-    public static void save(Window owner, MediaSource svc, Message m, Consumer<String> toast) {
-        save(owner, svc, m.mediaUrl(), svc.saveName(m), toast); // the core's safe name, in its zone
-    }
-
-    /** Saves the picture at {@code url} (an avatar: no message to name it after) under a name the person picks. */
-    public static void save(Window owner, MediaSource svc, @Nullable String url, String suggested, Consumer<String> toast) {
+    /** Where the person saves, offered {@code suggested} first; null: not saved. A test's own instead of the dialog. */
+    static BiFunction<@Nullable Window, String, @Nullable File> choose = (owner, suggested) -> {
         FileChooser fc = new FileChooser();
         fc.setTitle(I18n.t("saver.title"));
         fc.setInitialFileName(suggested);
-        File target = fc.showSaveDialog(owner);
+        return fc.showSaveDialog(owner);
+    };
+
+    /** Asks where to save, offering the core's safe name for it (dated in its zone), then copies the downloaded file there. */
+    public static void save(@Nullable Window owner, MediaSource svc, Message m, Consumer<String> toast) {
+        save(owner, svc, m.mediaUrl(), svc.saveName(m), toast);
+    }
+
+    /** The same for a picture in a message's HTML (no message of its own): the core names it. */
+    public static void savePicture(@Nullable Window owner, MediaSource svc, String url, Consumer<String> toast) {
+        save(owner, svc, url, svc.pictureName(url), toast);
+    }
+
+    /** Saves the picture at {@code url} (an avatar: no message to name it after) under a name the person picks. */
+    public static void save(@Nullable Window owner, MediaSource svc, @Nullable String url, String suggested, Consumer<String> toast) {
+        File target = choose.apply(owner, suggested);
         if (target == null) return;
         var _ = svc.media(url, 0, 0).whenComplete((p, err) -> {
             String msg;

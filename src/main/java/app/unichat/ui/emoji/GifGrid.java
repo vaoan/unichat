@@ -87,8 +87,8 @@ public final class GifGrid extends VBox {
         tiles.next();
         content.getChildren().clear();
         boolean accepted = tab.accepted();
-        TileSections.draw(content.getChildren(), tab, 6, t -> tiles.get(t.a11y() + accepted + t.item().url(), () -> libraryTile(t, accepted)),
-                s -> new javafx.scene.layout.Region());
+        TileSections.draw(content.getChildren(), tab, s -> 6, t -> tiles.get(t.a11y() + accepted + t.item().url(), () -> libraryTile(t, accepted)),
+                null);
     }
 
     /** A GIF's tile for the open chat as the core says it (also used by the Favoritos tab). */
@@ -102,7 +102,7 @@ public final class GifGrid extends VBox {
         ImageView probe = new ImageView();
         Runnable send = () -> send(i);
         StackPane tile = MediaTile.of(probe, TILE_W, TILE_H, "gif-tile", t.a11y(), accepted, send);
-        MediaLoading.track(tile, progress -> MessageMedia.loadMedia(svc, probe, picks.tilePicture(i), TILE_W * 2, TILE_H * 2, progress));
+        MediaLoading.track(tile, progress -> MessageMedia.loadMedia(svc, probe, t.picture(), TILE_W * 2, TILE_H * 2, progress));
         // Favourites keep the provider's address; sending one later downloads it again.
         LibraryMenu.attach(tile, picks, i, this::chatId, new LibraryMenu.Doing(send, svc, null), toast);
         return tile;

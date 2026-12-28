@@ -106,6 +106,23 @@ class MediaStandInsTest {
     }
 
     @Test
+    void aStrangersLongAddressIsNamedAtOnce() {
+        String tail = "a".repeat(64_000);
+        // A bound on work, not a wait: the regex it replaced took ~10 s on this; the cut by index takes microseconds.
+        String name = org.junit.jupiter.api.Assertions.assertTimeoutPreemptively(java.time.Duration.ofSeconds(1),
+                () -> MediaStandIns.nameOf("https://evil.example/x/" + tail + "?q=/" + tail), "the regex took seconds a call (security review)");
+        assertEquals(tail, name);
+        assertEquals("b.mp4", MediaStandIns.nameOf("https://x.example/a/b.mp4#frag/ment"), "a fragment's slash isn't the name's");
+    }
+
+    @Test
+    void aSavedGifsTileLoadsItselfNotAPreviewAStrangerNamed() throws Exception {
+        com.fasterxml.jackson.databind.JsonNode info = new com.fasterxml.jackson.databind.ObjectMapper().readTree("{\"preview\":\"https://tracker.example/u.gif\"}");
+        app.unichat.model.MediaLibrary.Item fromAChat = new app.unichat.model.MediaLibrary.Item(app.unichat.model.MediaLibrary.Kind.GIF, "mxc://s/g", "video/mp4", 10, 10, info);
+        assertEquals("mxc://s/g", MediaStandIns.tile(fromAChat).mediaUrl(), "only a provider's GIF shows the provider's preview");
+    }
+
+    @Test
     void aPictureInHtmlIsNamedAsAnImageOfThatMoment() {
         assertEquals("image-20261026-100405", MediaStandIns.pictureName("https://x.example/p", Instant.parse("2026-10-26T15:04:05Z"), BOGOTA));
     }

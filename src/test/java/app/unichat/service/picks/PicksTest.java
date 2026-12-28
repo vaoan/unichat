@@ -458,9 +458,10 @@ class PicksTest {
         assertFalse(tab.accepted());
         assertEquals(List.of(I18n.t("sticker.networkRefuses")), tab.notices());
         assertEquals(I18n.t("library.stickerTileRefused", I18n.t("library.stickerFavorite")), tab.sections().get(0).tiles().get(0).a11y());
-        assertEquals(I18n.t("library.stickerTileRefused", "x"), picks.tileText(chat, MediaLibrary.Kind.STICKER, "x"));
-        assertEquals(I18n.t("library.gifTileRefused", "x"), picks.tileText(chat, MediaLibrary.Kind.GIF, "x"));
-        assertEquals(I18n.t("library.tileSend", "x"), picks.tileText(null, MediaLibrary.Kind.GIF, "x"), "no chat open: any");
+        MediaTabs tabs = new MediaTabs(picks, url -> false);
+        assertEquals(I18n.t("library.stickerTileRefused", "x"), tabs.tileText(chat, MediaLibrary.Kind.STICKER, "x"));
+        assertEquals(I18n.t("library.gifTileRefused", "x"), tabs.tileText(chat, MediaLibrary.Kind.GIF, "x"));
+        assertEquals(I18n.t("library.tileSend", "x"), tabs.tileText(null, MediaLibrary.Kind.GIF, "x"), "no chat open: any");
     }
 
     @Test
@@ -471,7 +472,7 @@ class PicksTest {
         assertEquals(List.of(), withSets.notices(), "the sets follow");
         Picks noSets = (Picks) java.lang.reflect.Proxy.newProxyInstance(Picks.class.getClassLoader(), new Class<?>[]{Picks.class}, // NOPMD: UseProperClassLoader, made where its interface was loaded
                 (p, m, args) -> m.getName().equals("sets") ? List.of() : m.invoke(picks, args));
-        assertEquals(List.of(I18n.t("sticker.none")), new MediaTabs(noSets).stickers(chat, "").notices());
+        assertEquals(List.of(I18n.t("sticker.none")), new MediaTabs(noSets, url -> false).stickers(chat, "").notices());
     }
 
     @Test
@@ -517,8 +518,41 @@ class PicksTest {
     @Test
     void aProvidersGifsTileLoadsItsPreviewAndIsSeenBigAsItself() {
         MediaLibrary.Item gif = new Gif("p", "1", "cat", "https://p/s.gif", "https://p/g.mp4", "https://p/g.gif", 10, 10).item();
-        assertEquals("https://p/s.gif", picks.tilePicture(gif).mediaUrl());
+        assertEquals("https://p/s.gif", new MediaTabs(picks, url -> false).said(chat, List.of(new Picks.Sticker(gif, "cat"))).get(0).picture().mediaUrl());
         assertEquals("https://p/g.mp4", picks.media(gif).mediaUrl());
         assertEquals(app.unichat.model.MessageType.STICKER, picks.media(sticker).type());
+    }
+
+    @Test
+    void theStickersTabListsTheSetsEachOpenOnlyInThisWindowWithItsStickersSaid() {
+        Picks.MediaTab closed = picks.stickerTab(chat, "");
+        assertEquals(I18n.t("sticker.sets"), closed.setsTitle());
+        Picks.SetSection set = closed.sets().get(0);
+        assertFalse(set.open());
+        assertEquals(I18n.t("sticker.setClosedA11y", set.title()), set.a11y());
+        assertEquals(List.of(), set.tiles());
+        picks.openSet(set.url());
+        Picks.SetSection open = picks.stickerTab(chat, "").sets().get(0);
+        assertTrue(open.open());
+        assertEquals(I18n.t("sticker.setOpenA11y", set.title()), open.a11y());
+        assertTrue(open.loading() ? open.notice().equals(I18n.t("sticker.setLoading")) : !open.tiles().isEmpty(), open.toString());
+        assertFalse(views.composing().picks("other").stickerTab(chat, "").sets().get(0).open(), "another window's tab has it closed");
+        picks.closeSet(set.url());
+        assertFalse(picks.stickerTab(chat, "").sets().get(0).open());
+        assertEquals(List.of(), picks.stickerTab(chat, "cat").sets(), "a search shows only what it found");
+    }
+
+    @Test
+    void theSuggestionsCarryTheirTilesSaidInTheChat() {
+        MediaLibrary.Item laughing = new MediaLibrary.Item(MediaLibrary.Kind.STICKER, "mxc://s/l", "image/png", 8, 8,
+                com.fasterxml.jackson.databind.node.JsonNodeFactory.instance.objectNode().set("fi.mau.bridged_sticker",
+                        com.fasterxml.jackson.databind.node.JsonNodeFactory.instance.objectNode().put("emoji", "😂")));
+        picks.toggleFavorite(laughing);
+        Picks.Suggested s = picks.suggestions(chat, "😂");
+        assertFalse(s.tiles().isEmpty(), s.toString());
+        assertEquals(s.stickers().size(), s.tiles().size(), "one tile each");
+        assertEquals(I18n.t("library.tileSend", s.stickers().get(0).what()), s.tiles().get(0).a11y());
+        assertEquals("mxc://s/l", s.tiles().get(0).picture().mediaUrl(), "the favourite first");
+        assertEquals(List.of(), picks.suggestions(chat, "hola").tiles());
     }
 }
