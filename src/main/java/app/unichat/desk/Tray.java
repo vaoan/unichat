@@ -432,7 +432,7 @@ public final class Tray implements SystemNotices {
     public void setCloud(CloudSync.Status s) {
         PopupMenu m = menu;
         if (m == null) return;
-        java.util.List<String> lines = CloudTexts.menuLines(s, java.time.Instant.now());
+        java.util.List<String> lines = CloudTexts.menuLines(s, java.time.Clock.system(java.time.ZoneId.systemDefault()));
         double ring = Core.preferences().getBool(Preferences.TRAY_PROGRESS, true) ? CloudTexts.ring(s) : Double.NaN;
         if (!lines.equals(cloudLines)) {
             cloudItems.forEach(m::remove);

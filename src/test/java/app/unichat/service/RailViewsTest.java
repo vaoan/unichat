@@ -241,9 +241,9 @@ class RailViewsTest {
         assertEquals(1, told.get(), "the cloud moving is told as the list changing");
         gear = list.rail().settings();
         assertEquals(CloudTexts.ring(up), gear.ring());
-        assertEquals(String.join("\n", CloudTexts.menuLines(up, NOW)), gear.label(), "hovering says what it's doing");
+        assertEquals(String.join("\n", CloudTexts.menuLines(up, java.time.Clock.fixed(NOW, java.time.ZoneOffset.UTC))), gear.label(), "hovering says what it's doing");
         assertTrue(gear.a11y().startsWith(I18n.t("rail.settings")), gear.a11y());
-        assertTrue(gear.a11y().contains(CloudTexts.menuLines(up, NOW).getFirst()), gear.a11y());
+        assertTrue(gear.a11y().contains(CloudTexts.menuLines(up, java.time.Clock.fixed(NOW, java.time.ZoneOffset.UTC)).getFirst()), gear.a11y());
         list.choose("settings");
         assertEquals(new Sheet(Sheet.Kind.SETTINGS, null, "cloud"), place.place().sheet(), "files going up: straight on the cloud");
 

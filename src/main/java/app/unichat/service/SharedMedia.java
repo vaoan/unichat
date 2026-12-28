@@ -11,7 +11,6 @@ import app.unichat.support.I18n;
 import app.unichat.support.Urls;
 
 import java.time.ZoneId;
-import java.time.format.DateTimeFormatter;
 import java.util.ArrayList;
 import java.util.EnumMap;
 import java.util.List;
@@ -24,7 +23,6 @@ import java.util.Map;
 public final class SharedMedia {
     /** At most this many of each kind. */
     static final int MAX = 60;
-    private static final DateTimeFormatter DAY = DateTimeFormatter.ofPattern("d MMM yyyy", java.util.Locale.ROOT);
 
     private SharedMedia() {}
 
@@ -86,6 +84,6 @@ public final class SharedMedia {
 
     private static String byWhom(Message m, ZoneId zone) {
         String who = m.outgoing() ? I18n.t("common.you") : java.util.Objects.requireNonNullElse(m.senderName(), "");
-        return who + " · " + DAY.withLocale(I18n.locale()).format(m.timestamp().atZone(zone));
+        return who + " · " + Formats.day(m.timestamp(), zone);
     }
 }

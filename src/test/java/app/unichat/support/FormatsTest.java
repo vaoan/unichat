@@ -106,4 +106,13 @@ class FormatsTest {
         assertTrue(java.util.stream.IntStream.range(0, 50).mapToObj(i -> Formats.color("seed" + i)).distinct().count() > 1,
                 "seeds share the palette");
     }
+
+    /** A day is said where the zone given is (the core's), never the computer's own. */
+    @Test
+    void aDayIsTheZonesDay() {
+        java.time.Instant late = java.time.Instant.parse("2026-02-03T23:30:00Z");
+        assertTrue(Formats.day(late, java.time.ZoneOffset.UTC).startsWith("3 "), Formats.day(late, java.time.ZoneOffset.UTC));
+        assertTrue(Formats.day(late, java.time.ZoneId.of("Asia/Tokyo")).startsWith("4 "));
+        assertTrue(Formats.day(late, java.time.ZoneOffset.UTC).endsWith(" 2026"));
+    }
 }

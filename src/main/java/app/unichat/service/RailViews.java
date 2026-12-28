@@ -135,7 +135,7 @@ final class RailViews {
         String badge = bridges.isEmpty() ? "" : BridgeUpdateTexts.MARK;
         CloudSync.Status s = cloudStatus();
         double ring = s == null ? Double.NaN : CloudTexts.ring(s);
-        List<String> lines = new ArrayList<>(s == null || Double.isNaN(ring) ? List.of() : CloudTexts.menuLines(s, views.clock().instant()));
+        List<String> lines = new ArrayList<>(s == null || Double.isNaN(ring) ? List.of() : CloudTexts.menuLines(s, views.clock()));
         if (!bridges.isEmpty()) lines.add(bridges);
         if (lines.isEmpty()) return new RailButton(SETTINGS, name, null, false, 0, badge, name, Mark.NONE, NO_RING);
         return new RailButton(SETTINGS, String.join("\n", lines), null, false, 0, badge, name + ". " + String.join(". ", lines), Mark.NONE,
