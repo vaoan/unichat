@@ -84,6 +84,9 @@ final class SignInWindows {
     /** The core's clock. */
     java.time.Clock clock() { return views.clock(); }
 
+    /** The core's timers. */
+    app.unichat.support.Later later() { return views.later(); }
+
     /** Where the core's blocking work runs. */
     java.util.concurrent.Executor work() { return views.work(); }
 
@@ -195,9 +198,9 @@ final class SignInWindows {
         }
 
         @Override
-        public void captured(Map<String, String> values) {
+        public boolean seen(Seen seen) {
             WindowSignIns now = current(window);
-            if (now != null) now.captured(values);
+            return now == null || now.seen(seen);
         }
 
         @Override

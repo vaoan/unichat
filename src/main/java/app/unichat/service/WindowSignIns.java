@@ -25,10 +25,13 @@ final class WindowSignIns {
     /** Which run may show: each new one, or leaving, makes the last one's screens stale. */
     private int turn;
     private SignIns.View view = SignIns.View.NONE;
+    /** What the window's own site has shown, for the site the view asks for. */
+    private final SiteWatch site;
 
     WindowSignIns(String window, SignInWindows all) {
         this.window = window;
         this.all = all;
+        this.site = new SiteWatch(all.later(), this::captured);
     }
 
     /** The screen now: the picker made as it's asked (the language, networks and accounts as they are), else the run's. */
@@ -98,9 +101,15 @@ final class WindowSignIns {
         return running().press(itemId, option);
     }
 
-    void captured(Map<String, String> values) {
+    private void captured(Map<String, String> values) {
         SignInRun now = current();
         if (now != null) now.captured(values);
+    }
+
+    /** What the window's own site shows: true once it gave what's needed, or no screen asks for a site any more. */
+    boolean seen(SignIns.Seen seen) {
+        SignIns.Embed embed = view().embed();
+        return embed == null || site.seen(embed, seen);
     }
 
     /** From the picker to the accounts page; from a network's screens to the picker. */
@@ -122,6 +131,7 @@ final class WindowSignIns {
             network = null;
             view = SignIns.View.NONE;
         }
+        site.stop();
         cancel(was);
         all.tell(window);
     }

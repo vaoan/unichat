@@ -133,7 +133,7 @@ class SignInPaneUiTest {
         assertEquals(1, s.embeds.size(), "opened once for one press");
         s.press("here"); // its window closed without signing in: asked again
         assertEquals(List.of(discord, discord), unasked(s.embeds));
-        s.signIns.captured(Map.of(SignIns.Embed.TOKEN, TOKEN));
+        assertTrue(s.signIns.seen(new SignIns.Seen(discord.url(), List.of(), TOKEN)), "the core has what it needs: the site closes");
         FxWait.until("the token sent", () -> svc.sent().equals(List.of(BotCommands.discordToken(Network.DISCORD, TOKEN))));
     }
 
@@ -209,7 +209,7 @@ class SignInPaneUiTest {
             @Override public void choose(String choiceId) { real.choose(choiceId); }
             @Override public void submit(Map<String, String> values) { real.submit(values); }
             @Override public void useCookieFile(java.nio.file.Path file) { real.useCookieFile(file); }
-            @Override public void captured(Map<String, String> values) { real.captured(values); }
+            @Override public boolean seen(Seen seen) { return real.seen(seen); }
             @Override public void back() { real.back(); }
             @Override public void canEmbedSites(boolean yes) { real.canEmbedSites(yes); }
             @Override public void onChanged(@Nullable Runnable l) { if (l != null) heard.set(l); }

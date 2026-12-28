@@ -236,7 +236,7 @@ final class MessageActionsUi {
         }
         switch (i.act()) {
             case VIEW -> media.view(m);
-            case ENLARGE -> { if (scene.get() != null) LibraryMenu.enlarge(scene.get().getWindow(), svc, MediaItems.of(m), toast); }
+            case ENLARGE -> { if (scene.get() != null) LibraryMenu.enlarge(scene.get().getWindow(), svc, MediaItems.of(m), picks.viewer(MediaItems.of(m)), toast); }
             case GO_TO_REPLIED -> {
                 Message replied = svc.loaded(chatId(), i.value());
                 if (replied != null) jumpTo.accept(replied);

@@ -46,6 +46,7 @@ final class WindowPicks implements Picks {
     private List<Gif> gifsFound = List.of();
     private @Nullable EmojiSearch names;
     private String namesLanguage = "";
+    private final EmojiSections emojiLists = new EmojiSections(this, this::emoji);
 
     WindowPicks(Picking session, String window) {
         this.session = session;
@@ -72,7 +73,16 @@ final class WindowPicks implements Picks {
 
     @Override public List<String> findEmoji(String query) { return names().find(query, EmojiList.all()); }
 
-    @Override public @Nullable String emojiName(String emoji) { return names().name(emoji); }
+    @Override
+    public List<EmojiSection> emojiSections(EmojiMode mode, String query, boolean catchUp) {
+        return emojiLists.of(mode, query, catchUp);
+    }
+
+    @Override
+    public Emoji emoji(String glyph) {
+        String name = names().name(glyph);
+        return new Emoji(glyph, I18n.t("emoji.named", name == null ? glyph : name));
+    }
 
     @Override public List<String> quickReactions(int count) { return session.library().mostReacted(count, EmojiList.QUICK); }
 
@@ -145,9 +155,14 @@ final class WindowPicks implements Picks {
         return now;
     }
 
-    @Override public boolean isRecent(MediaLibrary.Item item) { return session.library().isRecent(item); }
+    @Override
+    public List<ItemChoice> menu(MediaLibrary.Item item, @Nullable String chatId) {
+        return ItemMenus.menu(this, session.library(), item, chatId);
+    }
 
-    @Override public void removeRecent(MediaLibrary.Item item) { session.library().removeRecent(item); }
+    @Override public CompletableFuture<Void> act(MediaLibrary.Item item, Act act) { return ItemMenus.act(this, session.library(), item, act); }
+
+    @Override public Viewer viewer(MediaLibrary.Item item) { return ItemMenus.viewer(item); }
 
     @Override
     public void used(MediaLibrary.Item item) {

@@ -25,6 +25,8 @@ class LessonsTest {
     /** A line each lesson must catch, and the file it would be in. A new lesson comes with one. */
     private static final Map<String, String[]> CAUGHT = Map.ofEntries(
             Map.entry("cut-by-code-point", new String[] {"src/main/java/app/unichat/service/X.java", "        return s.substring(0, s.offsetByCodePoints(0, MAX)) + \"…\";"}), // lesson-ok: cut-by-code-point
+            Map.entry("window-names-emoji", new String[] {"src/main/java/app/unichat/ui/emoji/X.java", "        b.setAccessibleText(I18n.t(\"emoji.named\", e));"}), // lesson-ok: window-names-emoji
+            Map.entry("window-judges-site", new String[] {"src/main/java/app/unichat/ui/login/X.java", "        return DiscordToken.isToken(t) ? done : null;"}), // lesson-ok: window-judges-site
             Map.entry("signed-on-web-client", new String[] {"src/main/java/app/unichat/cloud/X.java", "        return Http.send(HttpClients.Kind.WEB.client(), b.header(\"Authorization\", auth).build(), h);"}), // lesson-ok: signed-on-web-client
             Map.entry("accent-fold", new String[] {"src/main/java/app/unichat/service/X.java", "        return Normalizer.normalize(s, Normalizer.Form.NFD).replaceAll(\"\\\\p{M}\", \"\");"}), // lesson-ok: accent-fold
             Map.entry("backoff-by-hand", new String[] {"src/main/java/app/unichat/server/X.java", "        long ms = FIRST_MS << Math.min(failures - 1, 10);"}), // lesson-ok: backoff-by-hand

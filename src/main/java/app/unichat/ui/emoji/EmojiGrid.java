@@ -18,9 +18,9 @@ import javafx.scene.image.Image;
 import javafx.scene.image.ImageView;
 import javafx.scene.layout.HBox;
 import javafx.scene.layout.StackPane;
-import org.jspecify.annotations.Nullable;
 
 import java.util.ArrayList;
+import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.function.Consumer;
@@ -28,26 +28,19 @@ import java.util.function.Consumer;
 /**
  * Every emoji, by group, in a virtual list: only the rows on screen exist and are reused while scrolling (1870
  * buttons at once scrolled at ~9 frames a second), with a search box on top (names in the language in use,
- * the core's). The side panel's tab ({@link Mode#PANEL}) starts with your favourites and the ones used last;
+ * the core's). The side panel's tab ({@link Picks.EmojiMode#PANEL}) starts with your favourites and the ones used last;
  * favourites change at once (right-click → add), recents when the tab is shown again, so nothing moves under the
- * pointer. The reaction picker ({@link Mode#REACTIONS}) starts with the ones you react with most. Arrow keys move between
+ * pointer. The reaction picker ({@link Picks.EmojiMode#REACTIONS}) starts with the ones you react with most. Arrow keys move between
  * emoji, scrolling as needed, since those off screen have no button to Tab to; ↓ goes from the search to them.
  */
 public final class EmojiGrid extends javafx.scene.layout.VBox {
-    /** What comes before the whole list. */
-    enum Mode { PANEL, REACTIONS, PLAIN }
-
-    /** As many as two or three rows. */
-    static final int RECENTS = 24;
-    /** The reaction picker's first section. */
-    static final int FREQUENT = 18;
     private static final double GAP = 2;
 
     /** The Emojis tab: what goes on screen, and what to run each time it's shown. */
     public record Tab(javafx.scene.Parent node, Runnable refresh) {}
 
     private final Picks library;
-    private final Mode mode;
+    private final Picks.EmojiMode mode;
     private final javafx.scene.control.TextField search = new javafx.scene.control.TextField();
     private final Consumer<String> onPick;
     private final Consumer<String> toast;
@@ -55,12 +48,14 @@ public final class EmojiGrid extends javafx.scene.layout.VBox {
     /** One emoji button, never shown: its width, with the text size and styles of the moment, sets the columns. */
     private final Button probe = new Button("😀");
     private Map<String, Image> pictures = Map.of();
-    private List<String> shownRecents = List.of();
+    /** What a screen reader says of each emoji drawn, as the core said it. */
+    private Map<String, String> said = Map.of();
+    /** The tab was shown since it was last drawn: its recents catch up. */
+    private boolean catchUp;
     private int columns;
-    private @Nullable List<Picks.Group> groups;
 
     /** {@code library}: the window's picks, whose emoji, names and recents it draws. */
-    EmojiGrid(Picks library, Mode mode, Consumer<String> onPick, Consumer<String> toast) {
+    EmojiGrid(Picks library, Picks.EmojiMode mode, Consumer<String> onPick, Consumer<String> toast) {
         super(6);
         this.library = library;
         this.mode = mode;
@@ -100,7 +95,7 @@ public final class EmojiGrid extends javafx.scene.layout.VBox {
         getChildren().addAll(searchBox, body);
         list.widthProperty().addListener(o -> fit());
         probe.widthProperty().addListener(o -> fit());
-        if (mode == Mode.PANEL) PickNews.listen(library, this::show); // a popup lives a moment: it asks as it opens
+        if (mode == Picks.EmojiMode.PANEL) PickNews.listen(library, this::show); // a popup lives a moment: it asks as it opens
         var _ = EmojiArt.pictures().thenAccept(p -> Platform.runLater(() -> {
             pictures = p;
             show();
@@ -109,19 +104,16 @@ public final class EmojiGrid extends javafx.scene.layout.VBox {
     }
 
     public static Tab panel(Picks library, Consumer<String> onPick, Consumer<String> toast) {
-        EmojiGrid grid = new EmojiGrid(library, Mode.PANEL, onPick, toast);
+        EmojiGrid grid = new EmojiGrid(library, Picks.EmojiMode.PANEL, onPick, toast);
         return new Tab(grid, grid::refresh);
     }
 
     /** Where typing goes first in a picker that opens to choose one. */
     javafx.scene.control.TextField searchField() { return search; }
 
-    /** When the tab is shown: recents catch up. */
+    /** When the tab is shown: recents catch up (the core's), at the next drawing. */
     void refresh() {
-        if (mode == Mode.PANEL) {
-            List<String> now = urls(library.recents(MediaLibrary.Kind.EMOJI));
-            shownRecents = now.subList(0, Math.min(RECENTS, now.size()));
-        }
+        catchUp = true;
         show();
     }
 
@@ -141,30 +133,22 @@ public final class EmojiGrid extends javafx.scene.layout.VBox {
         show();
     }
 
+    /** Draws the core's sections, once it has a width. */
     private void show() {
         if (columns == 0) return;
-        ListRows.show(list.getItems(), EmojiRows.rows(sections(), columns), EmojiGrid::id);
+        boolean shown = catchUp;
+        catchUp = false;
+        ListRows.show(list.getItems(), EmojiRows.rows(sections(shown), columns), EmojiGrid::id);
     }
 
-    private List<EmojiRows.Section> sections() {
+    private List<EmojiRows.Section> sections(boolean caughtUp) {
         List<EmojiRows.Section> out = new ArrayList<>();
-        if (!search.getText().isBlank()) {
-            out.add(new EmojiRows.Section("results", I18n.t("emoji.results"), shown(library.findEmoji(search.getText())),
-                    I18n.t("emoji.noResults")));
-            return out;
+        Map<String, String> names = new HashMap<>();
+        for (Picks.EmojiSection s : library.emojiSections(mode, search.getText(), caughtUp)) {
+            for (Picks.Emoji e : s.emoji()) names.put(e.glyph(), e.a11y());
+            out.add(new EmojiRows.Section(s.id(), s.title(), shown(s.emoji().stream().map(Picks.Emoji::glyph).toList()), s.hint()));
         }
-        switch (mode) {
-            case PANEL -> {
-                // With none yet, it stays as a hint: favourites existed only behind a right-click nobody found.
-                out.add(new EmojiRows.Section("favorites", I18n.t("library.favorites"),
-                        urls(library.favorites(MediaLibrary.Kind.EMOJI)), I18n.t("emoji.favoritesHint")));
-                out.add(new EmojiRows.Section("recents", I18n.t("library.recents"), shownRecents, null));
-            }
-            case REACTIONS -> out.add(new EmojiRows.Section("frequent", I18n.t("emoji.frequent"),
-                    shown(library.reactedMost(FREQUENT)), null));
-            case PLAIN -> { }
-        }
-        for (Picks.Group g : groups()) out.add(new EmojiRows.Section(g.title(), g.title(), shown(g.emoji()), null));
+        said = names;
         return out;
     }
 
@@ -183,17 +167,7 @@ public final class EmojiGrid extends javafx.scene.layout.VBox {
 
     private void use(String e) {
         onPick.accept(e);
-        if (mode == Mode.PANEL) library.used(MediaLibrary.emoji(e));
-    }
-
-    /** The core's groups, asked once: they don't change while the program runs. */
-    private List<Picks.Group> groups() {
-        List<Picks.Group> g = groups;
-        if (g == null) {
-            g = library.groups();
-            groups = g;
-        }
-        return g;
+        if (mode == Picks.EmojiMode.PANEL) library.used(MediaLibrary.emoji(e));
     }
 
     /**
@@ -248,10 +222,6 @@ public final class EmojiGrid extends javafx.scene.layout.VBox {
             }
         }
         return false;
-    }
-
-    private static List<String> urls(List<MediaLibrary.Item> items) {
-        return items.stream().map(MediaLibrary.Item::url).toList();
     }
 
     /** One row: a title, a hint, or emoji buttons kept from one item to the next. */
@@ -316,8 +286,8 @@ public final class EmojiGrid extends javafx.scene.layout.VBox {
             view.setImage(picture);
             b.setGraphic(picture == null ? null : view);
             b.setText(picture == null ? e : null);
-            b.setAccessibleText(I18n.t("emoji.named", e));
-            if (mode == Mode.PANEL) LibraryMenu.attach(b, library, MediaLibrary.emoji(e), () -> use(e), toast, null);
+            b.setAccessibleText(said.getOrDefault(e, e));
+            if (mode == Picks.EmojiMode.PANEL) LibraryMenu.attach(b, library, MediaLibrary.emoji(e), () -> null, () -> use(e), toast);
         }
     }
 }

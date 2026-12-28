@@ -77,8 +77,13 @@ public final class GifGrid extends VBox {
 
     /** Whether the open chat takes GIFs, as the core says. */
     boolean accepts() {
+        return picks.takes(chatId(), MediaLibrary.Kind.GIF);
+    }
+
+    /** The open chat's id, null for none. */
+    private @Nullable String chatId() {
         Chat c = chat.get();
-        return picks.takes(c == null ? null : c.id(), MediaLibrary.Kind.GIF);
+        return c == null ? null : c.id();
     }
 
     /** Notices, favourites and recents (with no search), then the core's results. */
@@ -111,7 +116,7 @@ public final class GifGrid extends VBox {
                 Node tile = tile(new ImageView(new Image(g.previewUrl(), TILE_W * 2, 0, true, true, true)),
                         g.title().isBlank() ? "GIF" : g.title(), accepted, send);
                 // Favourites keep the provider's address; sending one later downloads it again.
-                LibraryMenu.attach(tile, picks, item, accepted ? send : null, toast, svc);
+                LibraryMenu.attach(tile, picks, item, this::chatId, new LibraryMenu.Doing(send, svc, null), toast);
                 return tile;
             }));
         }
@@ -143,7 +148,7 @@ public final class GifGrid extends VBox {
         if (tile instanceof StackPane box) {
             MediaLoading.track(box, progress -> MessageMedia.loadMedia(svc, probe, MediaItems.message(shown), TILE_W * 2, TILE_H * 2, progress));
         }
-        LibraryMenu.attach(tile, picks, i, accepted ? () -> send(i) : null, toast, svc);
+        LibraryMenu.attach(tile, picks, i, this::chatId, new LibraryMenu.Doing(() -> send(i), svc, null), toast);
         return tile;
     }
 

@@ -3,13 +3,11 @@ package app.unichat.ui.emoji;
 import app.unichat.ui.Nodes;
 import app.unichat.api.Picks;
 import app.unichat.model.MediaLibrary;
-import app.unichat.support.I18n;
 
 import javafx.scene.Node;
 import javafx.scene.control.Button;
 import javafx.scene.layout.VBox;
 import javafx.stage.Popup;
-import org.jspecify.annotations.Nullable;
 
 import java.util.List;
 import java.util.function.Consumer;
@@ -21,18 +19,18 @@ public final class EmojiPicker {
     /** The usual quick reactions (the core's). */
     public static final List<String> QUICK = app.unichat.service.picks.EmojiList.QUICK;
 
-    /** One emoji; {@code library} may be null (no menu, no recents). */
-    static Button button(String e, Consumer<String> onPick, @Nullable Picks library, Consumer<String> toast) {
+    /** One emoji, its accessible text the core's, with its menu; using it makes it a recent. */
+    static Button button(String e, Consumer<String> onPick, Picks library, Consumer<String> toast) {
         Button b = new Button(e);
         b.getStyleClass().add("emoji-button");
-        b.setAccessibleText(I18n.t("emoji.named", e));
+        b.setAccessibleText(library.emoji(e).a11y());
         if (EmojiArt.inPieces(e)) drawn(b, e);
         Runnable use = () -> {
             onPick.accept(e);
-            if (library != null) library.used(MediaLibrary.emoji(e));
+            library.used(MediaLibrary.emoji(e));
         };
         b.setOnAction(ev -> use.run());
-        if (library != null) LibraryMenu.attach(b, library, MediaLibrary.emoji(e), use, toast, null);
+        LibraryMenu.attach(b, library, MediaLibrary.emoji(e), () -> null, use, toast);
         return b;
     }
 
@@ -53,15 +51,15 @@ public final class EmojiPicker {
 
     /** Shows the picker anchored above {@code anchor}; {@code onPick} receives the emoji. */
     public static void show(Node anchor, Picks picks, Consumer<String> onPick) {
-        popup(anchor, picks, EmojiGrid.Mode.PLAIN, onPick);
+        popup(anchor, picks, Picks.EmojiMode.PLAIN, onPick);
     }
 
     /** To react: the ones reacted with most first, and the search box ready to type in. */
     public static void showForReaction(Node anchor, Picks library, Consumer<String> onPick) {
-        popup(anchor, library, EmojiGrid.Mode.REACTIONS, onPick);
+        popup(anchor, library, Picks.EmojiMode.REACTIONS, onPick);
     }
 
-    private static void popup(Node anchor, Picks library, EmojiGrid.Mode mode, Consumer<String> onPick) {
+    private static void popup(Node anchor, Picks library, Picks.EmojiMode mode, Consumer<String> onPick) {
         Popup popup = new Popup();
         popup.setAutoHide(true);
         EmojiGrid grid = new EmojiGrid(library, mode, e -> {

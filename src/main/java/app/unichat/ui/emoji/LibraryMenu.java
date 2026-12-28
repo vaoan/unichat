@@ -1,5 +1,6 @@
 package app.unichat.ui.emoji;
 
+import app.unichat.support.Errors;
 import app.unichat.ui.chats.ChatMenus;
 import app.unichat.ui.media.MediaOpening;
 import app.unichat.ui.media.MediaSaver;
@@ -7,43 +8,35 @@ import app.unichat.ui.media.MediaViewer;
 import app.unichat.api.Picks;
 import app.unichat.model.MediaLibrary;
 import app.unichat.support.I18n;
+import javafx.application.Platform;
 import javafx.scene.Node;
 import javafx.scene.control.ContextMenu;
 import javafx.scene.control.SeparatorMenuItem;
 import org.jspecify.annotations.Nullable;
 
 import java.util.function.Consumer;
+import java.util.function.Supplier;
 
 /**
- * Right-click (or the menu key / Shift+F10) on an emoji, sticker or GIF of the side panel: use it, see it big, add it
- * to or take it out of the favourites, and drop it from the recents.
+ * Right-click (or the menu key / Shift+F10) on an emoji, sticker or GIF of the side panel: the core's menu for it
+ * ({@link Picks#menu}), drawn; what the window does (use it, see it big, its set) is done here, the rest asked of the
+ * core ({@link Picks#act}).
  */
 public final class LibraryMenu {
     private LibraryMenu() {}
 
-    /**
-     * {@code use}: sends the sticker/GIF or inserts the emoji; null when it can't be used here. {@code svc}: where the
-     * sticker or GIF comes from, for "see it big".
-     */
-    static void attach(Node tile, Picks library, MediaLibrary.Item item, @Nullable Runnable use, Consumer<String> toast,
-                       app.unichat.service.@Nullable MediaSource svc) {
-        attach(tile, library, item, use, toast, svc, null);
+    /** What the window does for a tile's menu: use it, see it big ({@code svc}: where it comes from) and show its set. */
+    record Doing(Runnable use, app.unichat.service.@Nullable MediaSource svc, @Nullable Consumer<String> showSet) {}
+
+    /** An emoji's: {@code chat} is the open chat (null for none), {@code use} inserts it. */
+    static void attach(Node tile, Picks picks, MediaLibrary.Item item, Supplier<@Nullable String> chat, Runnable use, Consumer<String> toast) {
+        attach(tile, picks, item, chat, new Doing(use, null, null), toast);
     }
 
-    /** {@code showSet}: opens a sticker's set (Telegram's), when it has one; null where there's nowhere to show it. */
-    static void attach(Node tile, Picks library, MediaLibrary.Item item, @Nullable Runnable use, Consumer<String> toast,
-                       app.unichat.service.@Nullable MediaSource svc, @Nullable Consumer<String> showSet) {
+    /** A sticker's or GIF's: {@code doing} sends it, shows it big and its set (null where there's nowhere to show it). */
+    static void attach(Node tile, Picks picks, MediaLibrary.Item item, Supplier<@Nullable String> chat, Doing doing, Consumer<String> toast) {
         tile.setOnContextMenuRequested(e -> {
-            ContextMenu menu = menu(library, item, use);
-            if (item.kind() != MediaLibrary.Kind.EMOJI && item.url() != null && svc != null) { // only an emoji comes without where it's from
-                app.unichat.service.MediaSource from = svc;
-                menu.getItems().add(use == null ? 0 : 1, ChatMenus.item(I18n.t("library.enlarge"), () -> enlarge(tile, from, item, toast)));
-            }
-            String set = showSet == null ? null : app.unichat.model.StickerPack.urlOf(item.info());
-            if (showSet != null && set != null) {
-                Consumer<String> show = showSet;
-                menu.getItems().add(use == null ? 1 : 2, ChatMenus.item(I18n.t("sticker.showSet"), () -> show.accept(set)));
-            }
+            ContextMenu menu = menu(picks, item, chat.get(), doing, tile, toast);
             // Owned by the window, not the tile: a menu takes its owner's styles, and an emoji's (1.45 em, the emoji
             // font) made it huge, with the emoji font's wide spaces between words.
             menu.show(tile.getScene().getRoot(), e.getScreenX(), e.getScreenY());
@@ -51,33 +44,44 @@ public final class LibraryMenu {
         });
     }
 
-    /** In its own window, as big as it is: the picture viewer, or the video one for an mp4 GIF or a WebM sticker. */
-    static void enlarge(Node from, app.unichat.service.MediaSource svc, MediaLibrary.Item item, Consumer<String> toast) {
-        enlarge(from.getScene().getWindow(), svc, item, toast);
-    }
-
-    /** The same from a chat's message (a sticker's menu), over {@code owner}. */
-    public static void enlarge(javafx.stage.Window owner, app.unichat.service.MediaSource svc, MediaLibrary.Item item, Consumer<String> toast) {
+    /** In its own window, as big as it is, by the viewer the core says: the picture viewer, or the video one. */
+    public static void enlarge(javafx.stage.Window owner, app.unichat.service.MediaSource svc, MediaLibrary.Item item, Picks.Viewer viewer,
+                               Consumer<String> toast) {
         app.unichat.model.Message m = MediaItems.message(item);
         String title = I18n.t(item.kind() == MediaLibrary.Kind.STICKER ? "library.kind.sticker" : "library.kind.gif");
-        String mime = item.mime();
-        if (mime != null && mime.startsWith("video/")) {
-            MediaOpening.video(owner, svc, m, title, null, toast); // a sticker or GIF: silent, nothing to pause
-        } else {
-            MediaViewer.show(owner, svc.media(item.url(), 0, 0), title, () -> MediaSaver.save(owner, svc, m, toast));
+        switch (viewer) {
+            case VIDEO -> MediaOpening.video(owner, svc, m, title, null, toast); // a sticker or GIF: silent, nothing to pause
+            case PICTURE -> MediaViewer.show(owner, svc.media(item.url(), 0, 0), title, () -> MediaSaver.save(owner, svc, m, toast));
         }
     }
 
-    static ContextMenu menu(Picks library, MediaLibrary.Item item, @Nullable Runnable use) {
+    /** {@code item}'s menu as the core offers it in {@code chatId}, each item doing what it says. */
+    static ContextMenu menu(Picks picks, MediaLibrary.Item item, @Nullable String chatId, Doing doing, Node from, Consumer<String> toast) {
         ContextMenu menu = new ContextMenu();
-        if (use != null) menu.getItems().add(ChatMenus.item(I18n.t(item.kind() == MediaLibrary.Kind.EMOJI ? "library.insert" : "library.send"), use));
-        boolean fav = library.isFavorite(item);
-        menu.getItems().add(ChatMenus.item(I18n.t(fav ? "message.removeFavorite" : "message.addFavorite"),
-                () -> library.toggleFavorite(item))); // the core says how it went
-        if (library.isRecent(item)) {
-            menu.getItems().add(new SeparatorMenuItem());
-            menu.getItems().add(ChatMenus.item(I18n.t("library.removeRecent"), () -> library.removeRecent(item)));
+        for (Picks.ItemChoice c : picks.menu(item, chatId)) {
+            if (c.separatorBefore()) menu.getItems().add(new SeparatorMenuItem());
+            menu.getItems().add(ChatMenus.item(c.label(), () -> choose(picks, item, c, doing, from, toast)));
         }
         return menu;
+    }
+
+    private static void choose(Picks picks, MediaLibrary.Item item, Picks.ItemChoice c, Doing doing, Node from, Consumer<String> toast) {
+        switch (c.act()) {
+            case USE -> doing.use().run();
+            case ENLARGE -> {
+                app.unichat.service.MediaSource svc = doing.svc();
+                if (svc != null) enlarge(from.getScene().getWindow(), svc, item, picks.viewer(item), toast);
+            }
+            case SHOW_SET -> {
+                Consumer<String> show = doing.showSet();
+                if (show != null) show.accept(c.value());
+            }
+            default -> {
+                var _ = picks.act(item, c.act()).exceptionally(err -> { // the core says how a favourite went
+                    Platform.runLater(() -> toast.accept(Errors.shown(err)));
+                    return null;
+                });
+            }
+        }
     }
 }

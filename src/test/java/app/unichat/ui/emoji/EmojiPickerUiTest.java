@@ -44,8 +44,9 @@ class EmojiPickerUiTest {
         Platform.setImplicitExit(false);
         java.nio.file.Path dir = java.nio.file.Files.createTempDirectory("emoji-menu");
         app.unichat.model.MediaLibrary library = new app.unichat.model.MediaLibrary(dir.resolve("media-library.json"));
+        app.unichat.api.Picks picks = TestPicks.of(new app.unichat.service.MockChatService(), library);
         Button b = FxWait.fx(() -> {
-            Button btn = EmojiPicker.button("😀", e -> { }, TestPicks.of(new app.unichat.service.MockChatService(), library), t -> { });
+            Button btn = EmojiPicker.button("😀", e -> { }, picks, t -> { });
             Stage stage = new Stage();
             VBox root = new VBox(btn);
             root.setStyle("-fx-font-size: 13px;");
@@ -70,8 +71,11 @@ class EmojiPickerUiTest {
         FxWait.onFx(menu::hide);
         assertTrue(size < 16, "menu text at the window's size, was " + size);
         assertFalse(family.contains("Emoji"), "not the emoji font: " + family);
+        assertEquals(picks.menu(app.unichat.model.MediaLibrary.emoji("😀"), null).stream().map(app.unichat.api.Picks.ItemChoice::label).toList(),
+                FxWait.fx(() -> menu.getItems().stream().map(javafx.scene.control.MenuItem::getText).toList()), "the core's menu, drawn");
         assertTrue(FxWait.fx(() -> menu.getItems().stream().noneMatch(i -> app.unichat.support.I18n.t("library.enlarge").equals(i.getText()))),
                 "no 'see it big' for an emoji");
+        assertEquals(picks.emoji("😀").a11y(), FxWait.fx(b::getAccessibleText), "the core's name for it");
         FxWait.onFx(() -> b.getScene().getWindow().hide());
     }
 
@@ -87,7 +91,7 @@ class EmojiPickerUiTest {
         Platform.setImplicitExit(false);
         FxWait.fx(EmojiArt::pictures).get(); // JUnit's own timeout catches one that never ends
         EmojiGrid grid = FxWait.fx(() -> {
-            EmojiGrid g = new EmojiGrid(TestPicks.fresh(), EmojiGrid.Mode.PLAIN, e -> { }, t -> { });
+            EmojiGrid g = new EmojiGrid(TestPicks.fresh(), app.unichat.api.Picks.EmojiMode.PLAIN, e -> { }, t -> { });
             Stage stage = new Stage();
             Scene scene = new Scene(g, 340, 600);
             scene.getStylesheets().add(EmojiPickerUiTest.class.getResource("/app/unichat/css/app.css").toExternalForm());
@@ -139,7 +143,7 @@ class EmojiPickerUiTest {
         app.unichat.ui.MovedKeys.use(java.util.Map.of("Enter", "Shortcut+G", "Down", "Alt+J"));
         java.util.concurrent.CompletableFuture<String> picked = new java.util.concurrent.CompletableFuture<>();
         EmojiGrid grid = FxWait.fx(() -> {
-            EmojiGrid g = new EmojiGrid(TestPicks.fresh(), EmojiGrid.Mode.PLAIN, picked::complete, t -> { });
+            EmojiGrid g = new EmojiGrid(TestPicks.fresh(), app.unichat.api.Picks.EmojiMode.PLAIN, picked::complete, t -> { });
             Stage stage = new Stage();
             stage.setScene(new Scene(g, 340, 500));
             stage.show();
@@ -180,7 +184,7 @@ class EmojiPickerUiTest {
         Platform.setImplicitExit(false);
         java.util.concurrent.CompletableFuture<String> picked = new java.util.concurrent.CompletableFuture<>();
         EmojiGrid grid = FxWait.fx(() -> {
-            EmojiGrid g = new EmojiGrid(TestPicks.fresh(), EmojiGrid.Mode.PLAIN, picked::complete, t -> { });
+            EmojiGrid g = new EmojiGrid(TestPicks.fresh(), app.unichat.api.Picks.EmojiMode.PLAIN, picked::complete, t -> { });
             Stage stage = new Stage();
             stage.setScene(new Scene(g, 340, 500));
             stage.show();
@@ -218,8 +222,9 @@ class EmojiPickerUiTest {
         }
         Platform.setImplicitExit(false);
         java.util.concurrent.CompletableFuture<String> picked = new java.util.concurrent.CompletableFuture<>();
+        app.unichat.api.Picks picks = TestPicks.fresh();
         EmojiGrid grid = FxWait.fx(() -> {
-            EmojiGrid g = new EmojiGrid(TestPicks.fresh(), EmojiGrid.Mode.PLAIN, picked::complete, t -> { });
+            EmojiGrid g = new EmojiGrid(picks, app.unichat.api.Picks.EmojiMode.PLAIN, picked::complete, t -> { });
             Stage stage = new Stage();
             stage.setScene(new Scene(g, 340, 500));
             stage.show();
@@ -233,6 +238,10 @@ class EmojiPickerUiTest {
         List<?> rows = FxWait.fx(() -> List.copyOf(list.getItems()));
         assertEquals(new EmojiRows.Title("Resultados"), rows.get(0));
         assertEquals(List.of("🫠"), rows.stream().filter(r -> r instanceof EmojiRows.Emojis).flatMap(r -> ((EmojiRows.Emojis) r).emoji().stream()).toList());
+        FxWait.until("its button drawn", () -> FxWait.fx(() -> button(grid, "🫠") != null));
+        String said = FxWait.fx(() -> Present.of(button(grid, "🫠")).getAccessibleText());
+        assertEquals(picks.emoji("🫠").a11y(), said, "the core's name for it");
+        assertTrue(said.contains("derrit"), "its name, not only its glyph: " + said);
         FxWait.onFx(() -> {
             javafx.event.Event.fireEvent(grid.searchField(), new javafx.scene.input.KeyEvent(javafx.scene.input.KeyEvent.KEY_PRESSED,
                     "", "", javafx.scene.input.KeyCode.ENTER, false, false, false, false));

@@ -232,6 +232,48 @@ public final class BridgeCookies {
         }
     }
 
+    /**
+     * A script for the page that wraps XMLHttpRequest and fetch once per page, noting only the {@code wanted} headers
+     * (lower case) as they go by, and returns those seen so far as a JSON object. It never changes what's sent.
+     */
+    public static String headerScript(Set<String> wanted) {
+        String names;
+        try {
+            names = new com.fasterxml.jackson.databind.ObjectMapper().writeValueAsString(wanted);
+        } catch (com.fasterxml.jackson.core.JsonProcessingException e) {
+            throw new IllegalStateException(e);
+        }
+        return """
+                (function () {
+                  if (window.__unichatHooked) return;
+                  window.__unichatHooked = true;
+                  window.__unichatHeaders = {};
+                  var wanted = %s;
+                  function note(name, value) {
+                    var n = String(name).toLowerCase();
+                    if (value && wanted.indexOf(n) >= 0) window.__unichatHeaders[n] = String(value);
+                  }
+                  var set = XMLHttpRequest.prototype.setRequestHeader;
+                  XMLHttpRequest.prototype.setRequestHeader = function (name, value) {
+                    note(name, value);
+                    return set.apply(this, arguments);
+                  };
+                  if (window.fetch) {
+                    var original = window.fetch;
+                    window.fetch = function (input, init) {
+                      try {
+                        var h = (init && init.headers) || (input && input.headers);
+                        if (h && typeof h.forEach === 'function' && !Array.isArray(h)) h.forEach(function (v, n) { note(n, v); });
+                        else if (h) for (var k in h) note(k, h[k]);
+                      } catch (e) {}
+                      return original.apply(this, arguments);
+                    };
+                  }
+                })();
+                JSON.stringify(window.__unichatHeaders || {});
+                """.formatted(names);
+    }
+
     private static BridgeSignIn.@Nullable Source cookieSource(BridgeSignIn.CookieField f) {
         for (BridgeSignIn.Source s : f.sources()) if ("cookie".equals(s.type()) && !s.name().isBlank()) return s;
         return null;
