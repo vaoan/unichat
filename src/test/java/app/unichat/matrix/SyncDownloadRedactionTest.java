@@ -15,6 +15,7 @@ import java.nio.file.Files;
 import java.time.Duration;
 
 import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 /**
@@ -62,7 +63,7 @@ class SyncDownloadRedactionTest {
             assertFalse(rooms.path("invite").path("!invbots1:s").toString().contains("SECRETVALUE"), "nor a bot's invite");
             assertTrue(rooms.path("invite").path("!invs1:s").toString().contains("SECRETVALUE"), "a person's invite as it came");
             assertTrue(written.contains("hello 1.0"), "everyone else's chats as they came");
-            assertTrue(taken.nextBatch() != null, "and it reads as a sync");
+            assertNotNull(taken.nextBatch(), "and it reads as a sync");
         }
     }
 }
