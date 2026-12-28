@@ -94,7 +94,7 @@ public final class AccountAlerts {
      */
     public static @Nullable String storageLine(boolean serverStopped, boolean low, long free, boolean failing) {
         if (serverStopped) return app.unichat.support.Storage.serverStoppedText(free);
-        if (low) return I18n.t("main.diskLow", free <= 0 ? "0 B" : app.unichat.support.Formats.fileSize(free));
+        if (low) return app.unichat.support.Storage.lowText(free);
         return failing ? I18n.t("main.diskFailing") : null;
     }
 

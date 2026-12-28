@@ -13,6 +13,13 @@ class FormatsTest {
     private static final Instant NOW = Instant.parse("2026-10-26T15:00:00Z"); // Monday
 
     @Test
+    void aBadgeShowsTheCountUpTo99() {
+        assertEquals("0", Formats.badge(0));
+        assertEquals("99", Formats.badge(99));
+        assertEquals("99+", Formats.badge(100));
+    }
+
+    @Test
     void listStamp() {
         assertEquals("14:05", Formats.listStamp(Instant.parse("2026-10-26T14:05:00Z"), NOW, ZoneOffset.UTC));
         assertEquals("Ayer", Formats.listStamp(Instant.parse("2026-10-25T09:00:00Z"), NOW, ZoneOffset.UTC));
