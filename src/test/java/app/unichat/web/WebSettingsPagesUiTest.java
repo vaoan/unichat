@@ -138,11 +138,11 @@ class WebSettingsPagesUiTest {
             WebSettingsSteps.open(p, core, views, "speech");
             p.click(option("speech.engine", "CUSTOM"));
             p.click(option("speech.model", "SMALL"));
-            p.type(item("speech.command") + " input", "whisper-cli -f {file}");
             settled(p);
             assertEquals(SpeechEngine.CUSTOM, speech.engine());
             assertEquals(SpeechModel.SMALL, speech.model());
-            assertEquals("whisper-cli -f {file}", Core.preferences().sttCommand());
+            // The command is a program the core runs: set only from a window on this disk, never from a page.
+            p.waitFor("document.querySelector(" + quoted(item("speech.command") + " input") + ") === null");
             p.waitFor(itemQuery("speech.model") + ".querySelector('.help').textContent === " + quoted(I18n.t("settings.speech.downloaded")));
         }
     }

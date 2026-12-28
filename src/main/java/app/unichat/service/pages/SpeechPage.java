@@ -43,9 +43,15 @@ final class SpeechPage implements PageMaker {
                         option("en", I18n.t("settings.speech.langEn")), option("pt", I18n.t("settings.speech.langPt"))),
                 s.sttLanguage(), s::setSttLanguage);
         f.group(I18n.t("settings.speech.groupCommand"));
-        f.field("speech.command", I18n.t("settings.speech.command"), I18n.t("settings.speech.commandHelp"), speech.command(),
-                I18n.t("settings.speech.commandExample"), v -> s.setSttCommand(v.strip()))
-                .a11y(I18n.t("settings.speech.ownCommand"));
+        if (c.onThisDisk()) {
+            f.field("speech.command", I18n.t("settings.speech.command"), I18n.t("settings.speech.commandHelp"), speech.command(),
+                    I18n.t("settings.speech.commandExample"), v -> s.setSttCommand(v.strip()))
+                    .a11y(I18n.t("settings.speech.ownCommand"));
+        } else {
+            // A program the core runs: a window elsewhere (a page, with only its token) sees it, never sets it.
+            f.text(I18n.t("settings.speech.commandHere", speech.command().isBlank() ? I18n.t("settings.speech.noCommand") : speech.command()),
+                    Tone.HELP);
+        }
         return f.done();
     }
 }

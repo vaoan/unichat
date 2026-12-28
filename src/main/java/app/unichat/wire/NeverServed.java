@@ -18,8 +18,9 @@ final class NeverServed {
     private static final Map<Class<?>, Set<String>> LEFT_OUT = Map.of(
             // A setting by its key: one is a command the core runs (stt.command), another a secret (matrix.accessToken).
             // The typed getters and setters stay; so do the core's own folders, which a window has no use for.
+            // And the typed setter of that command: a page set it, chose "own command", and the next voice note ran it.
             Preferences.class, Set.of("getString", "set", "clear", "getBool", "setBool", "getInt", "getEnum", "getDouble",
-                    "dir", "cacheDir"),
+                    "dir", "cacheDir", "setSttCommand"),
             // Starts the program it's given: the core chooses its browser itself (chromeFor). The others give the person's
             // cookies, for any site a window names, or where the core finds a browser: a sign-in keeps them in the core.
             BrowserSignIn.class, Set.of("chrome", "findSessions", "fromCookieTxt", "chromeFor", "installedChrome"),
