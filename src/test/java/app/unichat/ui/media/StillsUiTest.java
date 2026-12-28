@@ -25,7 +25,7 @@ class StillsUiTest {
     private static final int H = 420;
     private static final long ONE = (long) W * H * 4;
     /** What the photos of a few chats take: the budget the test holds the cache to. */
-    private static final long BUDGET = 48L << 20;
+    private static final long BUDGET = Stills.BYTES;
 
     @BeforeAll
     static void toolkit() throws Exception {

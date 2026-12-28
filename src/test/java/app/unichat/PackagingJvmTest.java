@@ -19,9 +19,15 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
  * (measured with {@code jcmd}: 794 MB resident, 546 MB once it gave back what it no longer used).
  */
 class PackagingJvmTest {
-    /** A 1 GB ceiling (the animations' budgets assume it), and G1 giving memory back: idle collections, little kept free; and JavaFX's texture pool at 256 MB (512 by default). */
+    /**
+     * A 1 GB ceiling (the animations' budgets assume it), and G1 giving memory back: idle collections, little kept free;
+     * and JavaFX's texture pool at 256 MB (512 by default). G1's own memory as the core's: a 1 MB starting marking stack,
+     * two GC threads and one concurrent (measured headless over 300 chats: 22 MB instead of 60, young pauses 8 ms at
+     * the median, 14 ms at the 90th percentile).
+     */
     private static final List<String> OPTIONS = List.of("-Xmx1g", "-XX:G1PeriodicGCInterval=60000", "-XX:MinHeapFreeRatio=15",
-            "-XX:MaxHeapFreeRatio=35", "-Dprism.maxvram=256m");
+            "-XX:MaxHeapFreeRatio=35", "-Dprism.maxvram=256m", "-XX:MarkStackSize=1m", "-XX:ParallelGCThreads=2",
+            "-XX:ConcGCThreads=1");
 
     /**
      * The core's own launcher (UnichatCore) and options: half the ceiling, G1 with less of its own memory, C1 only,

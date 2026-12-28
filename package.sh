@@ -66,10 +66,13 @@ fi
 # The window's JVM (the core is a launcher of its own, UnichatCore, with its own options: packaging/core-launcher.properties):
 # a 1 GB ceiling, and G1 gives back what it no longer uses (a collection when idle for a minute, at most 35 %
 # of the heap free after one): with Java's defaults it kept the whole 1 GB for ~265 MB live (PackagingJvmTest, package.ps1).
+# G1's own memory as the core's: a 1 MB starting marking stack, two GC threads, one concurrent (22 MB instead of 60,
+# measured headless over 300 chats; young pauses 8 ms at the median).
 COMMON="--name Unichat --app-version $VERSION --vendor Unichat --input target/pkg --main-jar unichat.jar
   --main-class app.unichat.Launcher --dest release --java-options -Xmx1g --java-options -XX:G1PeriodicGCInterval=60000
   --java-options -XX:MinHeapFreeRatio=15 --java-options -XX:MaxHeapFreeRatio=35
   --java-options -Dprism.maxvram=256m
+  --java-options -XX:MarkStackSize=1m --java-options -XX:ParallelGCThreads=2 --java-options -XX:ConcGCThreads=1
   --add-launcher UnichatCore=packaging/core-launcher.properties"
 
 # The core's launcher got its own JVM's options, not the window's (jpackage replaces them; PackagingJvmTest).

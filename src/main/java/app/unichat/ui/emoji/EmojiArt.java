@@ -44,9 +44,20 @@ final class EmojiArt {
      */
     private static final Map<String, java.util.Optional<Image>> MET = app.unichat.support.BoundedMap.byUse(KEPT);
 
+    /**
+     * Longer than any real emoji (a family with skin tones is about 15 chars): shown as text, never measured nor kept. One
+     * character to a reader can be most of a message (an emoji and thousands of variation selectors).
+     */
+    static final int LONGEST = 32;
+
     /** How many joined emoji are kept measured now (tests). On the FX thread. */
     static int metCount() {
         return MET.size();
+    }
+
+    /** Whether {@code cluster} is kept measured (tests). On the FX thread. */
+    static boolean met(String cluster) {
+        return MET.containsKey(cluster);
     }
 
     /** A run of a message's text, or one emoji in it to show as {@code picture}. */
@@ -147,7 +158,10 @@ final class EmojiArt {
 
     /** The picture for one character as a person sees it, if it's an emoji JavaFX would draw in pieces. */
     private static @Nullable Image picture(String cluster) {
-        if (cluster.codePointCount(0, cluster.length()) < 2 || !Character.isEmoji(cluster.codePointAt(0))) return null;
+        if (cluster.length() > LONGEST || cluster.codePointCount(0, cluster.length()) < 2
+                || !Character.isEmoji(cluster.codePointAt(0))) {
+            return null;
+        }
         return MET.computeIfAbsent(cluster, c -> {
             String family = family();
             if (family == null || width(c, Font.font(family, 20)) <= width("😀", Font.font(family, 20)) * SAME_WIDTH) {

@@ -76,7 +76,9 @@ class LessonsTest {
             Map.entry("bounded-map", new String[] {"src/main/java/X.java", "        @Override protected boolean removeEldestEntry(Map.Entry<K, V> e) {"}),
             Map.entry("atomic-move",new String[] {"src/main/java/X.java", "        Files.move(tmp, file, REPLACE_EXISTING, ATOMIC_MOVE);"}),
             Map.entry("helper-activates-the-core", new String[] {"native/X.swift", "    guard let url = unichat.bundleURL, url.pathExtension == \"app\" else {"}),
-            Map.entry("player-dispose-on-fx", new String[] {"src/main/java/app/unichat/ui/media/X.java", "        if (player != null) player.dispose();"}));
+            Map.entry("player-dispose-on-fx", new String[] {"src/main/java/app/unichat/ui/media/X.java", "        if (player != null) player.dispose();"}),
+            Map.entry("soft-picture-cache", new String[] {"src/main/java/app/unichat/ui/media/X.java", "    private static final Map<String, SoftReference<Image>> CACHE = new HashMap<>();"}),
+            Map.entry("unbounded-picture-map", new String[] {"src/main/java/app/unichat/ui/emoji/X.java", "    private static final Map<String, java.util.Optional<Image>> MET = new java.util.HashMap<>();"}));
 
     @Test
     void theRepositoryKeepsEveryLesson() throws IOException {

@@ -105,6 +105,9 @@ $common = @("--name", "Unichat", "--app-version", $Version, "--vendor", "Unichat
             "--java-options", "-XX:MaxHeapFreeRatio=35",
             # JavaFX keeps up to 512 MB of textures by default (IOAccelerator was 340 MB); past 256 MB it evicts the least used.
             "--java-options", "-Dprism.maxvram=256m",
+            # G1's own memory as the core's: a 1 MB starting marking stack, two GC threads, one concurrent (package.sh).
+            "--java-options", "-XX:MarkStackSize=1m", "--java-options", "-XX:ParallelGCThreads=2",
+            "--java-options", "-XX:ConcGCThreads=1",
             # The core: a launcher of its own (UnichatCore.exe) with its own JVM's options, as package.sh says.
             "--add-launcher", "UnichatCore=packaging\core-launcher.properties")
 
