@@ -79,8 +79,8 @@ public final class SignInPane extends StackPane {
 
     /**
      * @param openChat  opens the chat a choice goes on in (the bot's)
-     * @param openEmbed opens the site the core asks this window to sign in to inside itself; what it gives goes to
-     *                  {@link SignIns#captured}
+     * @param openEmbed opens the site the core asks this window to sign in to inside itself; what it shows goes to
+     *                  {@link SignIns#seen}
      * @param ended     the core's sign-in ended (done, left, or gone on in a chat): the window shows what it shows now
      */
     public SignInPane(SignIns signIns, Consumer<String> openChat, Consumer<SignIns.Embed> openEmbed, Runnable ended) {

@@ -1,14 +1,8 @@
 package app.unichat.ui.login;
 
-import app.unichat.api.LoginUrls;
-
-import app.unichat.api.BridgeSignIn;
-
+import app.unichat.api.SignIns;
 import app.unichat.ui.Labels;
 import app.unichat.ui.Theme;
-import app.unichat.api.BridgeCookies;
-import app.unichat.api.CookieSpec;
-import app.unichat.api.SessionCookies;
 import app.unichat.model.Network;
 import app.unichat.support.Folders;
 import app.unichat.support.I18n;
@@ -42,23 +36,18 @@ import java.net.HttpCookie;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.io.IOException;
-import java.util.HashMap;
-import java.util.LinkedHashMap;
+import java.util.ArrayList;
+import java.util.List;
 import java.util.Map;
-import java.util.function.BiFunction;
-import java.util.function.Consumer;
+import java.util.function.BiPredicate;
 import java.util.function.Predicate;
 
 /**
- * Modal window showing a network's real login page. The user signs in as on the website
- * (password, 2FA, checkpoints, captchas); once the session exists (every required cookie, or a token the page
- * holds) the window closes itself and hands it back. Values are never logged.
+ * Modal window showing a network's real login page ({@link SignIns.Embed}). The user signs in as on the website
+ * (password, 2FA, checkpoints, captchas); the window tells the core what the page shows, and closes itself once the core
+ * says it has the session (every required cookie, a token the page holds, what its pages send). Values are never logged.
  */
 public final class LoginWebView {
-    private static final com.fasterxml.jackson.databind.ObjectMapper JSON = new com.fasterxml.jackson.databind.ObjectMapper();
-
-    private static final long HEADER_WAIT_MS = 8_000;
-
     /**
      * JavaFX's HTTP client keeps the handler it first saw for good (HTTP2Loader.HTTP_CLIENT), so a second window's cookies
      * went to the first window's store and it waited forever. Every window goes through this one, which forwards to its own.
@@ -95,123 +84,32 @@ public final class LoginWebView {
     /** True while a login window is open. */
     public static boolean isOpen() { return openStage != null; }
 
-    public static void open(@Nullable Window owner, Network network, CookieSpec spec,
-                            Consumer<SessionCookies> onDone, Runnable onCancel) {
-        openWindow(owner, network, LoginUrls.startUrl(network), LoginUrls.userAgent(), (engine, manager) -> {
-            Map<String, String> byName = new HashMap<>();
-            for (HttpCookie c : manager.getCookieStore().getCookies()) {
-                if (c.hasExpired() || !spec.isForNetwork(c.getDomain())) continue;
-                byName.put(c.getName(), c.getValue());
-            }
-            SessionCookies s = spec.select(byName);
-            return s.complete() ? () -> onDone.accept(s) : null;
-        }, onCancel);
-    }
-
     /**
-     * Same window, for bridges that want what the page itself sends (LinkedIn's request headers). The window can't read
-     * outgoing headers, but scripts on the page can see the ones the page sets, so it notes those as they go by, and
-     * builds the Cookie header from the cookie store, which HttpOnly cookies are in as well.
+     * Opens {@code embed}'s site as its browser; every {@code everyMs} and after each page load runs its script and tells
+     * {@code seen} what the page shows (where it is, its cookies, HttpOnly ones too, and what the script returned). The
+     * window closes once {@code seen} says the core has what it needs. Values are never logged.
      */
-    public static void openCapturing(@Nullable Window owner, Network network, BridgeSignIn.CookieParams params,
-                                     Consumer<Map<String, String>> onDone, Runnable onCancel) {
-        String domain = BridgeCookies.cookieDomain(params);
-        String hook = headerHook(BridgeCookies.headersToWatch(params));
-        Map<String, String> fallbacks = BridgeCookies.headerFallbacks(network, params);
-        long[] signedInAt = {0};
-        // The bridge will use this session as this browser: signing in as another one can get it closed.
-        String identity = BridgeCookies.identity(network, params);
-        String agent = identity == null ? LoginUrls.userAgent() : identity;
-        openWindow(owner, network, params.url(), agent, (engine, manager) -> {
-            Map<String, String> headers;
+    public static void open(@Nullable Window owner, SignIns.Embed embed, Predicate<SignIns.Seen> seen, Runnable onCancel) {
+        openWindow(owner, embed.network(), embed.url(), embed.userAgent(), embed.everyMs(),
+                (engine, manager) -> seen.test(look(engine, manager, embed.script())), onCancel);
+    }
+
+    /** The page as it is now: {@code script} run in it ("" for none; null back when the page can't run it yet). */
+    private static SignIns.Seen look(WebEngine engine, CookieManager manager, String script) {
+        String returned = null;
+        if (!script.isEmpty()) {
             try {
-                engine.executeScript(hook);
-                headers = seenHeaders(engine.executeScript("JSON.stringify(window.__unichatHeaders || {})"));
+                returned = engine.executeScript(script) instanceof String r ? r : null;
             } catch (RuntimeException e) {
-                return null; // page not ready yet
+                returned = null; // page not ready yet
             }
-            Map<String, String> cookies = new LinkedHashMap<>();
-            for (HttpCookie c : manager.getCookieStore().getCookies()) {
-                if (!c.hasExpired() && BridgeCookies.belongs(c.getDomain(), domain)) cookies.put(c.getName(), c.getValue());
-            }
-            if (!BridgeCookies.signedIn(network, cookies)) return null;
-            Map<String, String> values = BridgeCookies.captured(params, engine.getLocation(), cookies, headers);
-            if (values != null) return () -> onDone.accept(values);
-            // Signed in, but the page isn't showing its headers: give it a moment, then manage without them if that's possible.
-            Map<String, String> fallback = BridgeCookies.captured(params, engine.getLocation(), cookies, headers, fallbacks);
-            if (fallback == null) {
-                signedInAt[0] = 0;
-                return null;
-            }
-            if (signedInAt[0] == 0) signedInAt[0] = System.currentTimeMillis();
-            return System.currentTimeMillis() - signedInAt[0] < HEADER_WAIT_MS ? null : () -> onDone.accept(fallback);
-        }, onCancel);
-    }
-
-    /** Wraps XMLHttpRequest and fetch once per page, keeping only the wanted headers. It never changes what's sent. */
-    static String headerHook(java.util.Set<String> wanted) {
-        String names;
-        try {
-            names = JSON.writeValueAsString(wanted);
-        } catch (com.fasterxml.jackson.core.JsonProcessingException e) {
-            throw new IllegalStateException(e);
         }
-        return """
-                (function () {
-                  if (window.__unichatHooked) return;
-                  window.__unichatHooked = true;
-                  window.__unichatHeaders = {};
-                  var wanted = %s;
-                  function note(name, value) {
-                    var n = String(name).toLowerCase();
-                    if (value && wanted.indexOf(n) >= 0) window.__unichatHeaders[n] = String(value);
-                  }
-                  var set = XMLHttpRequest.prototype.setRequestHeader;
-                  XMLHttpRequest.prototype.setRequestHeader = function (name, value) {
-                    note(name, value);
-                    return set.apply(this, arguments);
-                  };
-                  if (window.fetch) {
-                    var original = window.fetch;
-                    window.fetch = function (input, init) {
-                      try {
-                        var h = (init && init.headers) || (input && input.headers);
-                        if (h && typeof h.forEach === 'function' && !Array.isArray(h)) h.forEach(function (v, n) { note(n, v); });
-                        else if (h) for (var k in h) note(k, h[k]);
-                      } catch (e) {}
-                      return original.apply(this, arguments);
-                    };
-                  }
-                })();
-                """.formatted(names);
-    }
-
-    private static Map<String, String> seenHeaders(Object json) {
-        Map<String, String> out = new HashMap<>();
-        try {
-            JSON.readTree(String.valueOf(json)).properties().forEach(e -> out.put(e.getKey(), e.getValue().asText()));
-        } catch (com.fasterxml.jackson.core.JsonProcessingException e) {
-            return out; // never the contents: these are credentials
+        List<SignIns.SiteCookie> cookies = new ArrayList<>();
+        for (HttpCookie c : manager.getCookieStore().getCookies()) {
+            if (!c.hasExpired()) cookies.add(new SignIns.SiteCookie(c.getName(), c.getValue(), c.getDomain() == null ? "" : c.getDomain()));
         }
-        return out;
-    }
-
-    /**
-     * Same window, finishing when {@code extractJs} (run in the page every 1.5 s and after each load) returns a
-     * string {@code valid} accepts, e.g. Discord's account token, which lives in the page and not in a cookie.
-     * The value is never logged.
-     */
-    public static void openForToken(@Nullable Window owner, Network network, String url, String extractJs,
-                                    Predicate<String> valid, Consumer<String> onToken, Runnable onCancel) {
-        openWindow(owner, network, url, LoginUrls.userAgent(), (engine, manager) -> {
-            Object r;
-            try {
-                r = engine.executeScript(extractJs);
-            } catch (RuntimeException e) {
-                return null; // page not ready yet
-            }
-            return r instanceof String t && valid.test(t) ? () -> onToken.accept(t) : null;
-        }, onCancel);
+        String at = engine.getLocation();
+        return new SignIns.Seen(at == null ? "" : at, cookies, returned);
     }
 
     /** Fresh local storage per window (another account can log in; nothing stays behind). */
@@ -238,13 +136,10 @@ public final class LoginWebView {
         return bar;
     }
 
-    /**
-     * The window: shows {@code url}; every 1.5 s and after each page load asks {@code finish} whether the login
-     * is done; a non-null answer closes the window and then runs it.
-     */
+    /** The window: shows {@code url}; every {@code everyMs} and after each page load asks {@code finish} whether the login is done. */
     @SuppressFBWarnings(value = "THROWS_METHOD_THROWS_RUNTIMEEXCEPTION", justification = "the failure is thrown again once the global cookie handler is put back")
-    private static void openWindow(@Nullable Window owner, Network network, String url, String userAgent,
-                                   BiFunction<WebEngine, CookieManager, @Nullable Runnable> finish, Runnable onCancel) {
+    private static void openWindow(@Nullable Window owner, Network network, String url, String userAgent, long everyMs,
+                                   BiPredicate<WebEngine, CookieManager> finish, Runnable onCancel) {
         Stage open = openStage;
         if (open != null) { // never swap the global handler twice
             open.toFront();
@@ -281,15 +176,13 @@ public final class LoginWebView {
 
         Runnable check = () -> {
             if (finished[0]) return;
-            Runnable done = finish.apply(engine, manager);
-            if (done != null) {
+            if (finish.test(engine, manager)) {
                 finished[0] = true;
                 stage.close();
-                done.run();
             }
         };
 
-        poll.getKeyFrames().add(new KeyFrame(Duration.seconds(1.5), e -> check.run()));
+        poll.getKeyFrames().add(new KeyFrame(Duration.millis((double) everyMs), e -> check.run()));
         poll.setCycleCount(Animation.INDEFINITE);
         engine.getLoadWorker().stateProperty().addListener((o, a, s) -> {
             if (s == Worker.State.SUCCEEDED) check.run();

@@ -3,6 +3,10 @@ package app.unichat.ui.login;
 import app.unichat.api.BridgeSignIn;
 
 import app.unichat.api.BridgeCookies;
+import app.unichat.api.SignIns;
+import app.unichat.service.SiteWatch;
+import app.unichat.support.ManualLater;
+import app.unichat.ui.FxWait;
 import app.unichat.model.Network;
 import com.sun.net.httpserver.HttpServer;
 import javafx.application.Platform;
@@ -25,7 +29,7 @@ import java.util.concurrent.CompletableFuture;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
-/** A real web page in the real login window: what it sends is what comes out. */
+/** A real web page in the real login window: what it sends is what comes out, the core deciding when it's enough. */
 @EnabledIfSystemProperty(named = "unichat.uiTests", matches = "true")
 class LoginCaptureUiTest {
     @BeforeAll
@@ -41,6 +45,18 @@ class LoginCaptureUiTest {
     }
 
     private static volatile @Nullable String agent;
+
+    /** Opens {@code embed} over a stage of its own, the core's watch deciding; what it gave completes {@code done}. */
+    private static Stage[] open(SignIns.Embed embed, SiteWatch watch) {
+        Stage[] owner = new Stage[1];
+        Platform.runLater(() -> {
+            owner[0] = new Stage();
+            owner[0].setScene(new Scene(new StackPane(), 200, 100));
+            owner[0].show();
+            LoginWebView.open(owner[0], embed, seen -> watch.seen(embed, seen), () -> { });
+        });
+        return owner;
+    }
 
     private static void page(HttpServer server, String path, String html) {
         server.createContext(path, ex -> {
@@ -84,13 +100,7 @@ class LoginCaptureUiTest {
                 new BridgeSignIn.CookieField("page", true, List.of(new BridgeSignIn.Source("request_header", "X-LI-Page-Instance", null)), "urn:li:page")),
                 null, ".*/feed.*");
         CompletableFuture<Map<String, String>> done = new CompletableFuture<>();
-        Stage[] owner = new Stage[1];
-        Platform.runLater(() -> {
-            owner[0] = new Stage();
-            owner[0].setScene(new Scene(new StackPane(), 200, 100));
-            owner[0].show();
-            LoginWebView.openCapturing(owner[0], Network.LINKEDIN, params, done::complete, () -> done.completeExceptionally(new AssertionError("cancelled")));
-        });
+        Stage[] owner = open(new SignIns.Embed(SignIns.Embed.Mode.CAPTURE, Network.LINKEDIN, params), new SiteWatch(new ManualLater(), done::complete));
         try {
             Map<String, String> v = done.get();
             assertTrue(Present.of(v.get("cookie_header")).contains("JSESSIONID=ajax123"), "an HttpOnly cookie too");
@@ -117,14 +127,11 @@ class LoginCaptureUiTest {
                 new BridgeSignIn.CookieField("page", true, List.of(new BridgeSignIn.Source("request_header", "X-LI-Page-Instance", null)), "urn:li:page")),
                 null, ".*/feed.*");
         CompletableFuture<Map<String, String>> done = new CompletableFuture<>();
-        Stage[] owner = new Stage[1];
-        Platform.runLater(() -> {
-            owner[0] = new Stage();
-            owner[0].setScene(new Scene(new StackPane(), 200, 100));
-            owner[0].show();
-            LoginWebView.openCapturing(owner[0], Network.LINKEDIN, params, done::complete, () -> done.completeExceptionally(new AssertionError("cancelled")));
-        });
+        ManualLater later = new ManualLater();
+        Stage[] owner = open(new SignIns.Embed(SignIns.Embed.Mode.CAPTURE, Network.LINKEDIN, params), new SiteWatch(later, done::complete));
         try {
+            FxWait.until("signed in, its headers waited for", () -> later.pending() == 1);
+            later.runAll(); // the wait is over: the core manages without them
             Map<String, String> v = done.get();
             assertTrue(Present.of(v.get("cookie_header")).contains("JSESSIONID=ajax123"));
             assertTrue(Present.of(v.get("track")).contains("clientVersion"));

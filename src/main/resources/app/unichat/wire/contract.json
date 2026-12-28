@@ -2245,14 +2245,47 @@
       } ]
     },
     "picks" : {
-      "emojiName" : [ {
+      "act" : [ {
+        "params" : [ {
+          "$ref" : "#/$defs/MediaLibrary.Item",
+          "x-name" : "item"
+        }, {
+          "$ref" : "#/$defs/Picks.Act",
+          "x-name" : "act"
+        } ],
+        "types" : [ "app.unichat.model.MediaLibrary$Item", "app.unichat.api.Picks$Act" ],
+        "result" : {
+          "type" : "null",
+          "x-job" : true
+        }
+      } ],
+      "emoji" : [ {
         "params" : [ {
           "type" : "string",
-          "x-name" : "emoji"
+          "x-name" : "glyph"
         } ],
         "types" : [ "java.lang.String" ],
         "result" : {
-          "type" : [ "string", "null" ]
+          "$ref" : "#/$defs/Picks.Emoji"
+        }
+      } ],
+      "emojiSections" : [ {
+        "params" : [ {
+          "$ref" : "#/$defs/Picks.EmojiMode",
+          "x-name" : "mode"
+        }, {
+          "type" : "string",
+          "x-name" : "query"
+        }, {
+          "type" : "boolean",
+          "x-name" : "catchUp"
+        } ],
+        "types" : [ "app.unichat.api.Picks$EmojiMode", "java.lang.String", "boolean" ],
+        "result" : {
+          "type" : "array",
+          "items" : {
+            "$ref" : "#/$defs/Picks.EmojiSection"
+          }
         }
       } ],
       "favorites" : [ {
@@ -2318,14 +2351,20 @@
           "type" : "boolean"
         }
       } ],
-      "isRecent" : [ {
+      "menu" : [ {
         "params" : [ {
           "$ref" : "#/$defs/MediaLibrary.Item",
           "x-name" : "item"
+        }, {
+          "type" : [ "string", "null" ],
+          "x-name" : "chatId"
         } ],
-        "types" : [ "app.unichat.model.MediaLibrary$Item" ],
+        "types" : [ "app.unichat.model.MediaLibrary$Item", "java.lang.String" ],
         "result" : {
-          "type" : "boolean"
+          "type" : "array",
+          "items" : {
+            "$ref" : "#/$defs/Picks.ItemChoice"
+          }
         }
       } ],
       "onChanged" : [ {
@@ -2406,16 +2445,6 @@
           "items" : {
             "$ref" : "#/$defs/MediaLibrary.Item"
           }
-        }
-      } ],
-      "removeRecent" : [ {
-        "params" : [ {
-          "$ref" : "#/$defs/MediaLibrary.Item",
-          "x-name" : "item"
-        } ],
-        "types" : [ "app.unichat.model.MediaLibrary$Item" ],
-        "result" : {
-          "type" : "null"
         }
       } ],
       "searchGifs" : [ {
@@ -2520,6 +2549,16 @@
         "types" : [ "app.unichat.model.MediaLibrary$Item" ],
         "result" : {
           "type" : "null"
+        }
+      } ],
+      "viewer" : [ {
+        "params" : [ {
+          "$ref" : "#/$defs/MediaLibrary.Item",
+          "x-name" : "item"
+        } ],
+        "types" : [ "app.unichat.model.MediaLibrary$Item" ],
+        "result" : {
+          "$ref" : "#/$defs/Picks.Viewer"
         }
       } ]
     },
@@ -3596,19 +3635,6 @@
           "type" : "null"
         }
       } ],
-      "captured" : [ {
-        "params" : [ {
-          "type" : "object",
-          "additionalProperties" : {
-            "type" : "string"
-          },
-          "x-name" : "values"
-        } ],
-        "types" : [ "java.util.Map" ],
-        "result" : {
-          "type" : "null"
-        }
-      } ],
       "choose" : [ {
         "params" : [ {
           "type" : "string",
@@ -3645,6 +3671,16 @@
         "result" : {
           "type" : "string",
           "x-job" : true
+        }
+      } ],
+      "seen" : [ {
+        "params" : [ {
+          "$ref" : "#/$defs/SignIns.Seen",
+          "x-name" : "seen"
+        } ],
+        "types" : [ "app.unichat.api.SignIns$Seen" ],
+        "result" : {
+          "type" : "boolean"
         }
       } ],
       "set" : [ {
@@ -8220,6 +8256,57 @@
       "x-java" : "app.unichat.service.OlderChats$Stage",
       "enum" : [ "RESTARTING", "ASKING", "ARRIVING", "DONE" ]
     },
+    "Picks.Act" : {
+      "x-java" : "app.unichat.api.Picks$Act",
+      "enum" : [ "USE", "ENLARGE", "SHOW_SET", "FAVORITE", "REMOVE_RECENT" ]
+    },
+    "Picks.Emoji" : {
+      "x-java" : "app.unichat.api.Picks$Emoji",
+      "type" : "object",
+      "additionalProperties" : false,
+      "properties" : {
+        "@type" : {
+          "const" : "app.unichat.api.Picks$Emoji"
+        },
+        "glyph" : {
+          "type" : "string"
+        },
+        "a11y" : {
+          "type" : "string"
+        }
+      },
+      "required" : [ "glyph", "a11y" ]
+    },
+    "Picks.EmojiMode" : {
+      "x-java" : "app.unichat.api.Picks$EmojiMode",
+      "enum" : [ "PANEL", "REACTIONS", "PLAIN" ]
+    },
+    "Picks.EmojiSection" : {
+      "x-java" : "app.unichat.api.Picks$EmojiSection",
+      "type" : "object",
+      "additionalProperties" : false,
+      "properties" : {
+        "@type" : {
+          "const" : "app.unichat.api.Picks$EmojiSection"
+        },
+        "id" : {
+          "type" : "string"
+        },
+        "title" : {
+          "type" : "string"
+        },
+        "emoji" : {
+          "type" : "array",
+          "items" : {
+            "$ref" : "#/$defs/Picks.Emoji"
+          }
+        },
+        "hint" : {
+          "type" : [ "string", "null" ]
+        }
+      },
+      "required" : [ "id", "title", "emoji" ]
+    },
     "Picks.Found" : {
       "x-java" : "app.unichat.api.Picks$Found",
       "type" : "object",
@@ -8295,6 +8382,29 @@
       },
       "required" : [ "title", "emoji" ]
     },
+    "Picks.ItemChoice" : {
+      "x-java" : "app.unichat.api.Picks$ItemChoice",
+      "type" : "object",
+      "additionalProperties" : false,
+      "properties" : {
+        "@type" : {
+          "const" : "app.unichat.api.Picks$ItemChoice"
+        },
+        "act" : {
+          "$ref" : "#/$defs/Picks.Act"
+        },
+        "value" : {
+          "type" : "string"
+        },
+        "label" : {
+          "type" : "string"
+        },
+        "separatorBefore" : {
+          "type" : "boolean"
+        }
+      },
+      "required" : [ "act", "value", "label", "separatorBefore" ]
+    },
     "Picks.Sticker" : {
       "x-java" : "app.unichat.api.Picks$Sticker",
       "type" : "object",
@@ -8366,6 +8476,10 @@
         }
       },
       "required" : [ "emoji", "a11y", "stickers" ]
+    },
+    "Picks.Viewer" : {
+      "x-java" : "app.unichat.api.Picks$Viewer",
+      "enum" : [ "PICTURE", "VIDEO" ]
     },
     "Preferences.Mode" : {
       "x-java" : "app.unichat.api.Preferences$Mode",
@@ -8857,9 +8971,21 @@
         },
         "asked" : {
           "type" : "integer"
+        },
+        "url" : {
+          "type" : "string"
+        },
+        "userAgent" : {
+          "type" : "string"
+        },
+        "script" : {
+          "type" : "string"
+        },
+        "everyMs" : {
+          "type" : "integer"
         }
       },
-      "required" : [ "mode", "network", "asked" ]
+      "required" : [ "mode", "network", "asked", "url", "userAgent", "script", "everyMs" ]
     },
     "SignIns.Embed.Mode" : {
       "x-java" : "app.unichat.api.SignIns$Embed$Mode",
@@ -8932,6 +9058,29 @@
       "x-java" : "app.unichat.api.SignIns$Screen",
       "enum" : [ "NONE", "PICKER", "TELEGRAM_KEYS", "WORKING", "FLOWS", "STEP", "COOKIES", "DISCORD", "BOT_CHAT", "DONE", "FAILED" ]
     },
+    "SignIns.Seen" : {
+      "x-java" : "app.unichat.api.SignIns$Seen",
+      "type" : "object",
+      "additionalProperties" : false,
+      "properties" : {
+        "@type" : {
+          "const" : "app.unichat.api.SignIns$Seen"
+        },
+        "location" : {
+          "type" : "string"
+        },
+        "cookies" : {
+          "type" : "array",
+          "items" : {
+            "$ref" : "#/$defs/SignIns.SiteCookie"
+          }
+        },
+        "script" : {
+          "type" : [ "string", "null" ]
+        }
+      },
+      "required" : [ "location", "cookies" ]
+    },
     "SignIns.Shown" : {
       "x-java" : "app.unichat.api.SignIns$Shown",
       "type" : "object",
@@ -8972,6 +9121,26 @@
     "SignIns.Shown.Kind" : {
       "x-java" : "app.unichat.api.SignIns$Shown$Kind",
       "enum" : [ "QR", "CODE", "EMOJI" ]
+    },
+    "SignIns.SiteCookie" : {
+      "x-java" : "app.unichat.api.SignIns$SiteCookie",
+      "type" : "object",
+      "additionalProperties" : false,
+      "properties" : {
+        "@type" : {
+          "const" : "app.unichat.api.SignIns$SiteCookie"
+        },
+        "name" : {
+          "type" : "string"
+        },
+        "value" : {
+          "type" : "string"
+        },
+        "domain" : {
+          "type" : "string"
+        }
+      },
+      "required" : [ "name", "value", "domain" ]
     },
     "SignIns.View" : {
       "x-java" : "app.unichat.api.SignIns$View",
@@ -10724,6 +10893,20 @@
       "waitFirst" : null
     },
     "OlderChats.Stage" : "RESTARTING",
+    "Picks.Act" : "USE",
+    "Picks.Emoji" : {
+      "@type" : "app.unichat.api.Picks$Emoji",
+      "glyph" : "text",
+      "a11y" : "text"
+    },
+    "Picks.EmojiMode" : "PANEL",
+    "Picks.EmojiSection" : {
+      "@type" : "app.unichat.api.Picks$EmojiSection",
+      "id" : "text",
+      "title" : "text",
+      "emoji" : [ ],
+      "hint" : null
+    },
     "Picks.Found" : {
       "@type" : "app.unichat.api.Picks$Found",
       "notice" : "text",
@@ -10742,6 +10925,13 @@
       "@type" : "app.unichat.api.Picks$Group",
       "title" : "text",
       "emoji" : [ ]
+    },
+    "Picks.ItemChoice" : {
+      "@type" : "app.unichat.api.Picks$ItemChoice",
+      "act" : "USE",
+      "value" : "text",
+      "label" : "text",
+      "separatorBefore" : false
     },
     "Picks.Sticker" : {
       "@type" : "app.unichat.api.Picks$Sticker",
@@ -10771,6 +10961,7 @@
       "a11y" : "text",
       "stickers" : [ ]
     },
+    "Picks.Viewer" : "PICTURE",
     "Preferences.Mode" : "SYSTEM",
     "Preferences.ReadReceipts" : "ALWAYS",
     "Preferences.Theme" : "SYSTEM",
@@ -10912,7 +11103,11 @@
       "mode" : "COOKIES",
       "network" : "WHATSAPP",
       "params" : null,
-      "asked" : 0
+      "asked" : 0,
+      "url" : "text",
+      "userAgent" : "text",
+      "script" : "text",
+      "everyMs" : 0
     },
     "SignIns.Embed.Mode" : "COOKIES",
     "SignIns.Field" : {
@@ -10933,6 +11128,12 @@
       "rows" : [ ]
     },
     "SignIns.Screen" : "NONE",
+    "SignIns.Seen" : {
+      "@type" : "app.unichat.api.SignIns$Seen",
+      "location" : "text",
+      "cookies" : [ ],
+      "script" : null
+    },
     "SignIns.Shown" : {
       "@type" : "app.unichat.api.SignIns$Shown",
       "kind" : "QR",
@@ -10944,6 +11145,12 @@
       "note" : "text"
     },
     "SignIns.Shown.Kind" : "QR",
+    "SignIns.SiteCookie" : {
+      "@type" : "app.unichat.api.SignIns$SiteCookie",
+      "name" : "text",
+      "value" : "text",
+      "domain" : "text"
+    },
     "SignIns.View" : {
       "@type" : "app.unichat.api.SignIns$View",
       "screen" : "NONE",

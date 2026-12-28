@@ -48,14 +48,51 @@ public interface Picks {
      */
     record Gifs(String title, boolean searching, List<Gif> found, String notice, boolean providers) {}
 
+    /**
+     * What an emoji list starts with: the side panel's tab (favourites, then recents), the reaction picker (the ones
+     * reacted with most), or nothing before the groups.
+     */
+    enum EmojiMode { PANEL, REACTIONS, PLAIN }
+
+    /** An emoji offered, and what a screen reader says of it ("Emoji red heart"; its glyph when it has no name). */
+    record Emoji(String glyph, String a11y) {}
+
+    /** A section of an emoji list: its id, its title, its emoji, and what shows while it has none (null: then it isn't shown). */
+    record EmojiSection(String id, String title, List<Emoji> emoji, @Nullable String hint) {}
+
+    /**
+     * What an item of a library tile's menu does. A window does {@code USE} (writes the emoji, sends the sticker or
+     * GIF), {@code ENLARGE} (as {@link #viewer} says) and {@code SHOW_SET} ({@code value}: the set's link); the core
+     * does the others ({@link #act}).
+     */
+    enum Act {
+        USE, ENLARGE, SHOW_SET, FAVORITE, REMOVE_RECENT;
+
+        /** Whether a window does it itself; the others it asks of {@link #act}. */
+        public boolean windows() { return this == USE || this == ENLARGE || this == SHOW_SET; }
+    }
+
+    /** One item of a library tile's menu: what it does, the value it does it with ("" for none), its label, a line before it. */
+    record ItemChoice(Act act, String value, String label, boolean separatorBefore) {}
+
+    /** How a sticker or GIF is seen big: a picture, or a silent video (an MP4 GIF, a WebM sticker). */
+    enum Viewer { PICTURE, VIDEO }
+
     /** The emoji groups, in the picker's order. */
     List<Group> groups();
 
+    /**
+     * The emoji list of {@code mode} for {@code query}: only what it finds when it isn't blank; else what {@code mode}
+     * starts with, then every group. The panel's recents (24 at most) are those of its last ask with {@code catchUp}
+     * (the tab shown), so nothing moves under the pointer; the reaction picker starts with the 18 reacted with most.
+     */
+    List<EmojiSection> emojiSections(EmojiMode mode, String query, boolean catchUp);
+
+    /** {@code glyph} as an emoji offered, with what a screen reader says of it. */
+    Emoji emoji(String glyph);
+
     /** The emoji whose name or keywords {@code query} fits, in the language in use; every one for a blank query. */
     List<String> findEmoji(String query);
-
-    /** {@code emoji}'s name, for a screen reader or a tooltip; null when it has none. */
-    @Nullable String emojiName(String emoji);
 
     /** The {@code count} emoji reacted with most, the usual ones filling in until there's history. */
     List<String> quickReactions(int count);
@@ -77,9 +114,21 @@ public interface Picks {
     /** Adds or takes away a favourite, said to the window (added, removed, refused, full); whether it's one now. */
     boolean toggleFavorite(MediaLibrary.Item item);
 
-    boolean isRecent(MediaLibrary.Item item);
+    /**
+     * {@code item}'s menu as the core offers it now, in the open chat {@code chatId} (null: none): using it when the chat
+     * takes it, seeing it big (a sticker or GIF), its set (a sticker that names one), the favourite, and taking it from
+     * the recents when it's one.
+     */
+    List<ItemChoice> menu(MediaLibrary.Item item, @Nullable String chatId);
 
-    void removeRecent(MediaLibrary.Item item);
+    /**
+     * Does {@code act} of {@code item}'s menu, worked out again first: one no longer offered, or a window's own, fails
+     * with the reason to show ("menu.gone"). A favourite's change is said by the core.
+     */
+    CompletableFuture<Void> act(MediaLibrary.Item item, Act act);
+
+    /** How {@code item} is seen big. */
+    Viewer viewer(MediaLibrary.Item item);
 
     /** {@code item} was used (an emoji written, a sticker or GIF sent): it goes first among the recents. */
     void used(MediaLibrary.Item item);

@@ -301,7 +301,7 @@ class PicksTest {
         };
         picks.sendGif(chat, new MediaLibrary.Item(MediaLibrary.Kind.GIF, real.url(), "text/html", 99_999, 99_999, null)).get();
         assertEquals(List.of(real), picks.recents(MediaLibrary.Kind.GIF), "sent, so recent: the core's own item");
-        picks.removeRecent(real);
+        var _ = picks.act(real, Picks.Act.REMOVE_RECENT);
         picks.searchGifs("ga");
         later.runAll();
         assertTrue(picks.toggleFavorite(new MediaLibrary.Item(MediaLibrary.Kind.GIF, real.url(), "text/html", 99_999, 99_999, null)));
@@ -341,5 +341,89 @@ class PicksTest {
         com.fasterxml.jackson.databind.JsonNode went = app.unichat.Present.of(svc.stickers.getFirst().info());
         assertFalse(went.has(MediaLibrary.ORIGINAL), "it would name what my echo is taken for");
         assertEquals(3, went.path("size").asInt(), "the rest goes");
+    }
+
+    private static List<String> ids(List<Picks.EmojiSection> sections) {
+        return sections.stream().map(Picks.EmojiSection::id).toList();
+    }
+
+    private static List<String> glyphs(Picks.EmojiSection s) {
+        return s.emoji().stream().map(Picks.Emoji::glyph).toList();
+    }
+
+    @Test
+    void eachEmojiListStartsWithWhatTheCoreDecidesAndSaysEachEmojisName() {
+        List<Picks.EmojiSection> panel = picks.emojiSections(Picks.EmojiMode.PANEL, "", true);
+        assertEquals("favorites", panel.get(0).id());
+        assertEquals(I18n.t("emoji.favoritesHint"), panel.get(0).hint(), "with none yet, a hint");
+        assertEquals("recents", panel.get(1).id());
+        assertEquals(null, panel.get(1).hint(), "no recents: not shown");
+        int groups = picks.groups().size();
+        assertEquals(2 + groups, panel.size(), "then every group");
+        assertEquals(List.of("frequent"), ids(picks.emojiSections(Picks.EmojiMode.REACTIONS, "", true)).subList(0, 1));
+        assertEquals(groups, picks.emojiSections(Picks.EmojiMode.PLAIN, "", true).size(), "only the groups");
+        String name = app.unichat.Present.of(EmojiSearch.forLanguage(I18n.locale().getLanguage()).name("❤️"));
+        List<Picks.EmojiSection> found = picks.emojiSections(Picks.EmojiMode.PANEL, name, true);
+        assertEquals(List.of("results"), ids(found), "a search shows only what it found");
+        assertEquals(I18n.t("emoji.noResults"), found.getFirst().hint());
+        assertTrue(glyphs(found.getFirst()).contains("❤️"));
+        Picks.Emoji heart = found.getFirst().emoji().stream().filter(e -> e.glyph().equals("❤️")).findFirst().orElseThrow();
+        assertEquals(I18n.t("emoji.named", name), heart.a11y(), "its name, not its glyph");
+        assertEquals(heart, picks.emoji("❤️"));
+    }
+
+    @Test
+    void thePanelsRecentsCatchUpOnlyWhenItsShownAndAreAsManyAsTheCoreSays() {
+        List<String> all = EmojiList.all();
+        for (int i = 0; i < EmojiSections.RECENTS + 5; i++) picks.used(MediaLibrary.emoji(all.get(i)));
+        assertTrue(glyphs(picks.emojiSections(Picks.EmojiMode.PANEL, "", false).get(1)).isEmpty(), "not shown again yet: nothing moves");
+        List<String> shown = glyphs(picks.emojiSections(Picks.EmojiMode.PANEL, "", true).get(1));
+        assertEquals(EmojiSections.RECENTS, shown.size());
+        assertEquals(all.get(EmojiSections.RECENTS + 4), shown.getFirst(), "newest first");
+        picks.used(MediaLibrary.emoji(all.get(100)));
+        assertEquals(shown, glyphs(picks.emojiSections(Picks.EmojiMode.PANEL, "", false).get(1)));
+        for (int i = 0; i < EmojiSections.FREQUENT + 3; i++) picks.reacted(all.get(i));
+        assertEquals(EmojiSections.FREQUENT, picks.emojiSections(Picks.EmojiMode.REACTIONS, "", false).getFirst().emoji().size());
+    }
+
+    private static List<Picks.Act> acts(List<Picks.ItemChoice> menu) {
+        return menu.stream().map(Picks.ItemChoice::act).toList();
+    }
+
+    @Test
+    void anItemsMenuIsTheCoresAndItsOwnActsAreDoneThere() throws Exception {
+        MediaLibrary.Item fire = MediaLibrary.emoji("🔥");
+        List<Picks.ItemChoice> menu = picks.menu(fire, null);
+        assertEquals(List.of(Picks.Act.USE, Picks.Act.FAVORITE), acts(menu), "an emoji isn't seen big, and isn't a recent yet");
+        assertEquals(I18n.t("library.insert"), menu.get(0).label());
+        assertEquals(I18n.t("message.addFavorite"), menu.get(1).label());
+        picks.used(fire);
+        menu = picks.menu(fire, chat);
+        assertEquals(List.of(Picks.Act.USE, Picks.Act.FAVORITE, Picks.Act.REMOVE_RECENT), acts(menu));
+        assertTrue(menu.get(2).separatorBefore());
+        picks.act(fire, Picks.Act.FAVORITE).get();
+        assertEquals(I18n.t("message.removeFavorite"), picks.menu(fire, chat).get(1).label());
+        picks.act(fire, Picks.Act.REMOVE_RECENT).get();
+        assertTrue(picks.recents(MediaLibrary.Kind.EMOJI).isEmpty());
+        assertTrue(picks.act(fire, Picks.Act.REMOVE_RECENT).isCompletedExceptionally(), "no longer offered: refused");
+        assertTrue(picks.act(fire, Picks.Act.USE).isCompletedExceptionally(), "a window's own");
+
+        com.fasterxml.jackson.databind.JsonNode info = new ObjectMapper().readTree(
+                "{\"fi.mau.bridged_sticker\":{\"pack_url\":\"https://t.me/addstickers/cats\"}}");
+        MediaLibrary.Item cat = new MediaLibrary.Item(MediaLibrary.Kind.STICKER, "mxc://s/cat", "video/webm", 8, 8, info);
+        menu = picks.menu(cat, chat);
+        assertEquals(List.of(Picks.Act.USE, Picks.Act.ENLARGE, Picks.Act.SHOW_SET, Picks.Act.FAVORITE), acts(menu));
+        assertEquals(I18n.t("library.send"), menu.get(0).label());
+        assertEquals("https://t.me/addstickers/cats", menu.get(2).value());
+        refuseAll();
+        assertEquals(List.of(Picks.Act.ENLARGE, Picks.Act.SHOW_SET, Picks.Act.FAVORITE), acts(picks.menu(cat, chat)), "the chat takes no sticker");
+    }
+
+    @Test
+    void howAnItemIsSeenBigIsTheCores() {
+        assertEquals(Picks.Viewer.VIDEO, picks.viewer(new MediaLibrary.Item(MediaLibrary.Kind.STICKER, "mxc://s/w", "video/webm", 8, 8, null)));
+        assertEquals(Picks.Viewer.VIDEO, picks.viewer(new MediaLibrary.Item(MediaLibrary.Kind.GIF, "mxc://s/g", "video/mp4", 8, 8, null)));
+        assertEquals(Picks.Viewer.PICTURE, picks.viewer(sticker));
+        assertEquals(Picks.Viewer.PICTURE, picks.viewer(new MediaLibrary.Item(MediaLibrary.Kind.GIF, "mxc://s/n", null, 8, 8, null)));
     }
 }

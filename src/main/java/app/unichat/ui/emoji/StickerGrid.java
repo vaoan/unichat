@@ -148,8 +148,13 @@ public final class StickerGrid extends ScrollPane {
 
     /** Whether the open chat takes stickers, as the core says. */
     boolean accepts() {
+        return picks.takes(chatId(), MediaLibrary.Kind.STICKER);
+    }
+
+    /** The open chat's id, null for none. */
+    private @Nullable String chatId() {
         Chat c = chat.get();
-        return picks.takes(c == null ? null : c.id(), MediaLibrary.Kind.STICKER);
+        return c == null ? null : c.id();
     }
 
     /** A sticker tile for the open chat (also used by the Favoritos tab). */
@@ -167,7 +172,7 @@ public final class StickerGrid extends ScrollPane {
         StackPane tile = MediaTile.of(view, TILE, TILE, "sticker-tile",
                 I18n.t(accepted ? "library.tileSend" : "library.stickerTileRefused", what), accepted, send);
         MediaLoading.track(tile, progress -> MessageMedia.loadMedia(svc, view, MediaItems.message(item), TILE * 2, TILE * 2, progress));
-        LibraryMenu.attach(tile, picks, item, accepted ? send : null, toast, svc, this::showPack);
+        LibraryMenu.attach(tile, picks, item, this::chatId, new LibraryMenu.Doing(send, svc, this::showPack), toast);
         return tile;
     }
 

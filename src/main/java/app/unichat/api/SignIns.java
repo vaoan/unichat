@@ -59,23 +59,29 @@ public interface SignIns extends ItemActions {
                   String chat) {}
 
     /**
-     * A site the window signs in to inside itself, when it can ({@link #canEmbedSites}), and what it hands back
-     * ({@link #captured}): {@code COOKIES}, the site's cookies by name once {@link #spec} has them all; {@code CAPTURE},
-     * what its pages send, by the bridge's field ids ({@code params}'); {@code TOKEN}, Discord's token as {@link #TOKEN}.
-     * {@code asked} is new each time the person asks for it (0 before): a window opens the site when it isn't the one it
-     * opened last, never on a redraw nor on another choice.
+     * A site the window signs in to inside itself, when it can ({@link #canEmbedSites}): what it gives is {@code COOKIES},
+     * the site's cookies by name once {@link #spec} has them all; {@code CAPTURE}, what its pages send, by the bridge's
+     * field ids ({@code params}'); {@code TOKEN}, Discord's token as {@link #TOKEN}. The window opens {@code url} as the
+     * browser {@code userAgent} and every {@code everyMs} and after each page load runs {@code script} in it ("" for
+     * none) and tells the core what it sees ({@link #seen}), until the core has what it needs; the core decides when that
+     * is, and when to manage without what a page never shows. {@code asked} is new each time the person asks for it (0
+     * before): a window opens the site when it isn't the one it opened last, never on a redraw nor on another choice.
      */
-    record Embed(Mode mode, Network network, BridgeSignIn.@Nullable CookieParams params, int asked) {
+    record Embed(Mode mode, Network network, BridgeSignIn.@Nullable CookieParams params, int asked, String url, String userAgent,
+                 String script, long everyMs) {
         /** The name a {@code TOKEN} site's token is handed back under. */
         public static final String TOKEN = "token";
 
+        /** How often a window looks at its site between page loads. */
+        public static final long EVERY_MS = 1_500;
+
         /** The site, not asked for yet. */
         public Embed(Mode mode, Network network, BridgeSignIn.@Nullable CookieParams params) {
-            this(mode, network, params, 0);
+            this(mode, network, params, 0, urlOf(mode, network, params), agentOf(mode, network, params), scriptOf(mode, params), EVERY_MS);
         }
 
         /** The same site, asked for as {@code n}. */
-        public Embed asked(int n) { return new Embed(mode, network, params, n); }
+        public Embed asked(int n) { return new Embed(mode, network, params, n, url, userAgent, script, everyMs); }
 
         /** A number for the person's ask for a window's own site, new in the whole core ({@link #asked}). */
         public static int nextAsk() { return Asks.COUNT.incrementAndGet(); }
@@ -92,6 +98,41 @@ public interface SignIns extends ItemActions {
         public CookieSpec spec() {
             BridgeSignIn.CookieParams p = params;
             return p == null ? CookieSpec.forNetwork(network) : BridgeCookies.spec(network, p);
+        }
+
+        private static String urlOf(Mode mode, Network network, BridgeSignIn.@Nullable CookieParams params) {
+            return switch (mode) {
+                case TOKEN -> DiscordToken.LOGIN_URL;
+                case CAPTURE -> params == null ? LoginUrls.startUrl(network) : params.url();
+                case COOKIES -> LoginUrls.startUrl(network);
+            };
+        }
+
+        /** The bridge will use a captured session as this browser: signing in as another one can get it closed. */
+        private static String agentOf(Mode mode, Network network, BridgeSignIn.@Nullable CookieParams params) {
+            String identity = mode == Mode.CAPTURE && params != null ? BridgeCookies.identity(network, params) : null;
+            return identity == null ? LoginUrls.userAgent() : identity;
+        }
+
+        private static String scriptOf(Mode mode, BridgeSignIn.@Nullable CookieParams params) {
+            return switch (mode) {
+                case TOKEN -> DiscordToken.EXTRACT_JS;
+                case CAPTURE -> params == null ? "" : BridgeCookies.headerScript(BridgeCookies.headersToWatch(params));
+                case COOKIES -> "";
+            };
+        }
+    }
+
+    /** A cookie the window's site holds now (an expired one isn't): its name, value and the host it was set for. */
+    record SiteCookie(String name, String value, String domain) {}
+
+    /**
+     * What the window's site shows at one look: where it is ("" before any page), its cookies, and what the embed's
+     * script returned (null for none, not a string, or the page not ready to run it). Never logged: these are credentials.
+     */
+    record Seen(String location, List<SiteCookie> cookies, @Nullable String script) {
+        public Seen {
+            cookies = List.copyOf(cookies);
         }
     }
 
@@ -133,8 +174,11 @@ public interface SignIns extends ItemActions {
     /** The person picked a cookies.txt (an uploaded file's handle, for a window on another computer). */
     void useCookieFile(Path file);
 
-    /** What the window's own embedded site gave ({@link Embed}): its values by id. */
-    void captured(Map<String, String> values);
+    /**
+     * What the window's own site ({@link Embed}) shows now. True once the core has what it needs from it (or nothing
+     * asks for it any more): the window closes it then.
+     */
+    boolean seen(Seen seen);
 
     /** The back button: a network's screens go back to the picker, the picker to the accounts page. */
     void back();

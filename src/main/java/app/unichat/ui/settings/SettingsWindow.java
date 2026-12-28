@@ -191,7 +191,7 @@ public final class SettingsWindow {
             SignInPane pane = new SignInPane(signIns, chat -> {
                 stage.close();
                 openChatId.accept(chat);
-            }, embed -> SignInEmbeds.open(stage, embed, signIns::captured), ended);
+            }, embed -> SignInEmbeds.open(stage, embed, signIns::seen), ended);
             signingIn = pane;
             pane.getStyleClass().add("settings-page");
             return pane;
