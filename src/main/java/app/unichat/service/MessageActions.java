@@ -3,7 +3,6 @@ package app.unichat.service;
 import app.unichat.model.MessageLinks;
 
 import app.unichat.model.Message;
-import app.unichat.model.MessageStatus;
 import app.unichat.model.MessageType;
 import app.unichat.model.RoomFeatures;
 
@@ -45,7 +44,7 @@ public final class MessageActions {
     private static void passingOn(Message m, Set<Action> out) {
         // What a link leads to, saved into the chat's folder as auto-save would: the links auto-save takes. Not while mine
         // has only its temporary id (sending, failed): the name would carry that one, and auto-save save it again.
-        boolean onServer = onServer(m);
+        boolean onServer = m.status().onServer();
         if (onServer && !MessageLinks.of(m).isEmpty()) out.add(Action.SAVE_LINK);
         // A copy goes, so only what the server has (a file at a media address: the sender chose any other); a join or a
         // new name isn't a message to pass on.
@@ -75,12 +74,7 @@ public final class MessageActions {
      * first text (a lost answer), so the edit could land on neither or make it go twice. Delete is what's left.
      */
     public static boolean editable(Message m, RoomFeatures f, Instant now) {
-        return !m.isMedia() && onServer(m) && f.canEdit(m.timestamp(), now);
-    }
-
-    /** Not while mine has only its temporary id, or waits to go again (sending, failed). */
-    public static boolean onServer(Message m) {
-        return m.status() != MessageStatus.SENDING && m.status() != MessageStatus.FAILED;
+        return !m.isMedia() && m.status().onServer() && f.canEdit(m.timestamp(), now);
     }
 
     public static boolean isStickerOrGif(Message m) {

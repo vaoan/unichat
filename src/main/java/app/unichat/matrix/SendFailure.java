@@ -69,7 +69,7 @@ enum SendFailure {
         if (again) t.setStatus(MessageStatus.SENDING, I18n.t("send.waitingForConnection"));
         else if (failure != null) t.setStatus(MessageStatus.FAILED, failure == NETWORK ? mayNotHaveGone(network)
                 : failure.goesAgain() ? noConnection(network) : null);
-        else if ("SUCCESS".equals(status) && (was == MessageStatus.FAILED || was == MessageStatus.SENDING)) t.setStatus(MessageStatus.SENT);
+        else if ("SUCCESS".equals(status) && !was.onServer()) t.setStatus(MessageStatus.SENT);
         return t.status() != was || !Objects.equals(note, t.sendNote());
     }
 

@@ -134,7 +134,7 @@ final class Timelines implements Timeline {
             case FORWARD -> menus.offers(c, m).contains(Act.FORWARD);
             case DELETE -> menus.offers(c, m).contains(Act.DELETE_FOR_ALL);
             // Only what the server has can be an end: one still going out changes its id when it arrives, and the range emptied.
-            case CAPTURE -> MessageActions.onServer(m);
+            case CAPTURE -> m.status().onServer();
         };
     }
 

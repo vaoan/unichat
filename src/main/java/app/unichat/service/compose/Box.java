@@ -4,7 +4,6 @@ import app.unichat.api.Core;
 import app.unichat.api.MessageBox;
 import app.unichat.model.Chat;
 import app.unichat.model.Message;
-import app.unichat.model.MessageStatus;
 import app.unichat.service.ChatService;
 import app.unichat.service.Toasts;
 import app.unichat.support.I18n;
@@ -77,11 +76,6 @@ final class Box implements MessageBox {
     /** {@code text} as this window's toast. */
     private void say(String text) {
         toasts.tell(window, text);
-    }
-
-    /** Whether {@code m} is on the server: not still going out, nor failed (only deleted then). */
-    static boolean onServer(Message m) {
-        return m.status() != MessageStatus.SENDING && m.status() != MessageStatus.FAILED;
     }
 
     @Override

@@ -42,7 +42,7 @@ public record SavedText(String id, String chatId, Instant at, Instant seen, Stri
     public static @Nullable SavedText of(Message m, Instant seen) {
         boolean said = m.type() == MessageType.TEXT || m.type() == MessageType.NOTICE || m.type() == MessageType.EMOTE;
         if (!said || m.deleted() || m.timestamp() == null || m.body().isBlank()) return null;
-        if (m.status() == MessageStatus.SENDING || m.status() == MessageStatus.FAILED) return null;
+        if (!m.status().onServer()) return null;
         return new SavedText(m.id(), m.chatId(), m.timestamp(), seen, m.senderName(), m.senderId(), m.outgoing(), m.body(), false);
     }
 

@@ -561,7 +561,7 @@ final class SyncProcessor {
     void redact(MatrixRoom room, String targetId, Result r) {
         if (Reactions.remove(room, targetId, r)) return;
         Message m = room.byId.get(targetId);
-        if (m != null && m.outgoing() && (m.status() == MessageStatus.FAILED || m.status() == MessageStatus.SENDING)) {
+        if (m != null && m.outgoing() && !m.status().onServer()) {
             // One of ours that never got through, redacted because it went again: it leaves, no "deleted" in its place.
             room.byId.remove(targetId);
             room.timeline.remove(m);

@@ -1,7 +1,6 @@
 package app.unichat.autosave;
 
 import app.unichat.model.Message;
-import app.unichat.model.MessageStatus;
 import app.unichat.model.SaveKind;
 import app.unichat.service.ChatPreferences;
 
@@ -22,7 +21,7 @@ record Wanted(Set<SaveKind> theirs, Set<SaveKind> mine) {
      */
     Set<SaveKind> of(Message m) {
         if (!m.outgoing()) return theirs;
-        return m.status() == MessageStatus.SENDING || m.status() == MessageStatus.FAILED ? Set.of() : mine;
+        return !m.status().onServer() ? Set.of() : mine;
     }
 
     /** Whether what's said is kept, of others or mine. */
