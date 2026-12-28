@@ -17,9 +17,13 @@ class SnapshotEndTest {
 
     private final CountDownLatch halted = new CountDownLatch(1);
 
-    /** Waits until {@code guard} waits (a latch, or the time exiting has), the point where it would have halted. */
-    private static void waiting(Thread guard) {
-        while (guard.isAlive() && guard.getState() != Thread.State.TIMED_WAITING) Thread.onSpinWait();
+    /**
+     * Waits until {@code guard} waits for a step of quitting ({@code onALatch}: parked on a latch) or for exiting's own
+     * time (asleep: parked on nothing), or has ended: the point where it would have halted.
+     */
+    private static void waiting(Thread guard, boolean onALatch) {
+        while (guard.isAlive() && (guard.getState() != Thread.State.TIMED_WAITING
+                || (java.util.concurrent.locks.LockSupport.getBlocker(guard) != null) != onALatch)) Thread.onSpinWait();
     }
 
     @Test
@@ -27,7 +31,7 @@ class SnapshotEndTest {
         SnapshotEnd end = new SnapshotEnd(NO_LIMIT, Duration.ZERO, halted::countDown);
         end.exiting(); // only the UI thread's start is still to come
         Thread guard = end.quit(() -> { });
-        waiting(guard);
+        waiting(guard, true);
         assertEquals(1, halted.getCount(), "not halted before the quit began");
         end.began();
         halted.await();
@@ -38,7 +42,7 @@ class SnapshotEndTest {
         SnapshotEnd end = new SnapshotEnd(NO_LIMIT, Duration.ZERO, halted::countDown);
         end.began();
         Thread guard = end.quit(() -> { });
-        waiting(guard);
+        waiting(guard, true);
         assertEquals(1, halted.getCount(), "not halted before exiting began");
         Thread hook = end.exitHook(); // as the JVM runs it, exiting
         hook.start();
@@ -51,7 +55,7 @@ class SnapshotEndTest {
         end.began();
         end.exiting();
         Thread guard = end.quit(() -> { });
-        waiting(guard); // both steps done: what it waits for is exiting's own time
+        waiting(guard, false); // both steps done: what it waits for is exiting's own time
         assertEquals(1, halted.getCount(), "not halted while exiting has time left");
         guard.interrupt(); // that time over
         halted.await();
