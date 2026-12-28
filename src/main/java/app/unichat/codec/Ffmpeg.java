@@ -1,6 +1,7 @@
 package app.unichat.codec;
 
 import app.unichat.settings.Settings;
+import app.unichat.support.PinnedTool;
 import app.unichat.support.BundledTools;
 import app.unichat.support.I18n;
 import app.unichat.support.Os;

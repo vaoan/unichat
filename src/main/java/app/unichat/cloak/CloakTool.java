@@ -1,12 +1,11 @@
 package app.unichat.cloak;
 
 import app.unichat.settings.Settings;
-import app.unichat.support.Archives;
 import app.unichat.support.Downloads;
 import app.unichat.support.Folders;
 import app.unichat.support.I18n;
 import app.unichat.support.Os;
-import app.unichat.support.PathParts;
+import app.unichat.support.PinnedTool;
 import app.unichat.support.Processes;
 import edu.umd.cs.findbugs.annotations.SuppressFBWarnings;
 
@@ -29,20 +28,19 @@ public final class CloakTool {
     static final String VERSION = "1";
     static final String PYTHON = "3.12";
 
-    record Pinned(String url, long size, String sha256) {}
-
-    private static final Pinned UV_MAC_ARM64 = new Pinned(
+    private static final PinnedTool UV_MAC_ARM64 = new PinnedTool(
             "https://github.com/astral-sh/uv/releases/download/0.12.21/uv-aarch64-apple-darwin.tar.gz",
-            17_001_427L, "b88bda573e566ef9bced66b155fe0408626fbbc053aee1c30ba686f0728c9447");
-    private static final Pinned UV_WINDOWS_AMD64 = new Pinned(
+            17_001_427L, "b88bda573e566ef9bced66b155fe0408626fbbc053aee1c30ba686f0728c9447", "uv");
+    private static final PinnedTool UV_WINDOWS_AMD64 = new PinnedTool(
             "https://github.com/astral-sh/uv/releases/download/0.12.21/uv-x86_64-pc-windows-msvc.zip",
-            17_992_232L, "5d223efa0bf00208c3853246af09420419dfbd352536aa6bb8163d6170e23890");
-    static final Pinned WEIGHTS = new Pinned("https://huggingface.co/CompVis/stable-diffusion-v1-4/resolve/"
+            17_992_232L, "5d223efa0bf00208c3853246af09420419dfbd352536aa6bb8163d6170e23890", "uv.exe");
+    /** Files, not programs: fetched as they are. */
+    static final PinnedTool WEIGHTS = new PinnedTool("https://huggingface.co/CompVis/stable-diffusion-v1-4/resolve/"
             + "133a221b8aa7292a167afc5127cb63fb5005638b/vae/diffusion_pytorch_model.fp16.safetensors",
-            167_335_342L, "4fbcf0ebe55a0984f5a5e00d8c4521d52359af7229bb4d81890039d2aa16dd7c");
-    static final Pinned TARGET = new Pinned("https://raw.githubusercontent.com/psyker-team/mist/"
+            167_335_342L, "4fbcf0ebe55a0984f5a5e00d8c4521d52359af7229bb4d81890039d2aa16dd7c", null);
+    static final PinnedTool TARGET = new PinnedTool("https://raw.githubusercontent.com/psyker-team/mist/"
             + "99f5f3c455022bef77ef25ba440a4289ea472d25/MIST.png",
-            160_260L, "d9111f2dce73e73f2e932e5ada87f17a288f53240bdf5978b9aaeb2a3093f361");
+            160_260L, "d9111f2dce73e73f2e932e5ada87f17a288f53240bdf5978b9aaeb2a3093f361", null);
     /** What the whole installation downloads, roughly (PyTorch's Windows build is three times the Mac's). */
     private static final long DOWNLOAD_MAC_MB = 330;
     private static final long DOWNLOAD_WINDOWS_MB = 500;
@@ -85,19 +83,10 @@ public final class CloakTool {
     /** Installs what's missing. Blocking; one at a time. Interrupting the thread stops it. */
     public synchronized void install(Progress progress) throws IOException, InterruptedException {
         if (isInstalled()) return;
-        Pinned uvBuild = uvBuild();
+        PinnedTool uvBuild = uvBuild();
         if (uvBuild == null) throw new IOException(I18n.t("cloak.unsupported"));
         Files.deleteIfExists(dir.resolve("installed"));
-        Path uv = uv();
-        Path archive = dir.resolve(uvBuild.url().substring(uvBuild.url().lastIndexOf('/') + 1));
-        try {
-            Downloads.fetch(uvBuild.url(), uvBuild.size(), uvBuild.sha256(), archive, I18n.t("download.what.cloak"),
-                    f -> progress.at("cloak.install.tools", f));
-            if (!Archives.extractOne(archive, PathParts.name(uv), uv)) throw new IOException(I18n.t("cloak.error.install"));
-        } finally {
-            Files.deleteIfExists(archive);
-        }
-        uv.toFile().setExecutable(true);
+        var _ = uvBuild.fetch(uv(), I18n.t("download.what.cloak"), f -> progress.at("cloak.install.tools", f));
         progress.at("cloak.install.python", -1);
         Folders.deleteQuietly(dir.resolve("env"));
         run(venvCommand(), UV_SECONDS);
@@ -168,7 +157,7 @@ public final class CloakTool {
         return target;
     }
 
-    private static @Nullable Pinned uvBuild() {
+    private static @Nullable PinnedTool uvBuild() {
         return Os.pick(UV_MAC_ARM64, null, UV_WINDOWS_AMD64); // PyTorch has no Intel Mac build
     }
 }
