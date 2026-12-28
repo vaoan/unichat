@@ -178,7 +178,7 @@ class ChatOptionsPageTest {
         assertEquals(Tone.DANGER, asked.item(ChatOptionsPage.LEAVE_YES).tone());
         asked.press(ChatOptionsPage.LEAVE, "").get();
         assertFalse(draw(c).has(ChatOptionsPage.LEAVE_YES), "cancelled: asked again from the start");
-        assertTrue(svc.chat(FAMILY) != null, "not left");
+        org.junit.jupiter.api.Assertions.assertNotNull(svc.chat(FAMILY), "not left");
         draw(c).press(ChatOptionsPage.LEAVE, "").get();
         draw(c).press(ChatOptionsPage.LEAVE_YES, "").get();
         assertNull(svc.chat(FAMILY), "left");
@@ -224,7 +224,7 @@ class ChatOptionsPageTest {
             page.draw(c).press(ChatOptionsPage.LEAVE, "").get();
             page.draw(c).press(ChatOptionsPage.LEAVE_YES, "").get();
             assertEquals(List.of(I18n.t("chatOptions.leaveFailedGroup", I18n.t("demo.title.family"), "offline")), Contexts.TOASTS);
-            assertTrue(failing.chat(FAMILY) != null, "still there");
+            org.junit.jupiter.api.Assertions.assertNotNull(failing.chat(FAMILY), "still there");
         } finally {
             failing.stop();
         }
@@ -280,7 +280,7 @@ class ChatOptionsPageTest {
         final List<String> calls = new java.util.concurrent.CopyOnWriteArrayList<>();
 
         Saving saving() {
-            return (Saving) Proxy.newProxyInstance(Saving.class.getClassLoader(), new Class<?>[]{Saving.class}, (p, m, args) -> {
+            return (Saving) Proxy.newProxyInstance(Saving.class.getClassLoader(), new Class<?>[]{Saving.class}, (p, m, args) -> { // NOPMD: UseProperClassLoader, the proxy lives where its interface does
                 switch (m.getName()) {
                     case "hasOwnFolder" -> {
                         return hasOwn;
@@ -308,7 +308,7 @@ class ChatOptionsPageTest {
         final List<Runnable> listeners = new ArrayList<>();
 
         Saving saving() {
-            return (Saving) Proxy.newProxyInstance(Saving.class.getClassLoader(), new Class<?>[]{Saving.class}, (p, m, args) -> {
+            return (Saving) Proxy.newProxyInstance(Saving.class.getClassLoader(), new Class<?>[]{Saving.class}, (p, m, args) -> { // NOPMD: UseProperClassLoader, the proxy lives where its interface does
                 switch (m.getName()) {
                     case "exploring" -> {
                         return now;

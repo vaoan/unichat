@@ -140,7 +140,7 @@ final class ChatOptionsPage implements PageMaker {
         for (SaveKind k : SaveKind.values()) {
             String kind = I18n.t("chatOptions.kind." + k.name());
             f.toggle(id + "." + k.name(), kind, "", !on || saved.contains(k), now -> {
-                EnumSet<SaveKind> chosen = saved.isEmpty() ? EnumSet.noneOf(SaveKind.class) : EnumSet.copyOf(saved);
+                Set<SaveKind> chosen = saved.isEmpty() ? EnumSet.noneOf(SaveKind.class) : EnumSet.copyOf(saved);
                 if (now) chosen.add(k);
                 else chosen.remove(k);
                 var _ = svc.setAutoSave(chatId, mine, chosen);

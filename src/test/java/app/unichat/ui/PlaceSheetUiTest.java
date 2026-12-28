@@ -136,7 +136,7 @@ class PlaceSheetUiTest {
     private static final Sheet CHAT_OPTIONS = new Sheet(Sheet.Kind.SETTINGS, null, app.unichat.api.SettingsPages.CHAT);
 
     /** The open chat's gear, as the core does it. */
-    private void openOptions() throws Exception {
+    private void openOptions() throws InterruptedException, java.util.concurrent.ExecutionException {
         roles.place().open("!family:demo");
         FxWait.until("the chat open", () -> "!family:demo".equals(view.currentChatId())); // the gear is on the chat shown
         roles.list().act("!family:demo", app.unichat.api.ChatList.OPTIONS, "").get();
@@ -152,7 +152,7 @@ class PlaceSheetUiTest {
     void aChatsOptionsTheCorePutsAreDrawnOverTheWindowAndClosingThemTellsTheCore() throws Exception {
         openOptions();
         FxWait.until("the chat's options over the window", () -> chatOptions() != null);
-        assertEquals(false, settingsShowing(), "not in the settings window");
+        org.junit.jupiter.api.Assertions.assertFalse(settingsShowing(), "not in the settings window");
         FxWait.onFx(view::hideOverlay);
         FxWait.settled();
         assertEquals(Sheet.NONE, roles.place().place().sheet(), "closed by the person: the core hears it");
@@ -187,7 +187,7 @@ class PlaceSheetUiTest {
         openOptions();
         FxWait.until("the chat's options", () -> chatOptions() != null);
         FxWait.settled();
-        assertEquals(false, settingsShowing(), "the settings window closed");
+        org.junit.jupiter.api.Assertions.assertFalse(settingsShowing(), "the settings window closed");
         assertEquals(CHAT_OPTIONS, roles.place().place().sheet(), "and the options stay the place's");
     }
 }

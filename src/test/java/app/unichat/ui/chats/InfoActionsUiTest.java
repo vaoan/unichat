@@ -31,7 +31,7 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 class InfoActionsUiTest {
     private static final String WINDOW = "profile";
 
-    private static InfoPane shown(MockChatService svc, String id) throws Exception {
+    private static InfoPane shown(MockChatService svc, String id) throws InterruptedException {
         try {
             CountDownLatch started = new CountDownLatch(1);
             Platform.startup(started::countDown);

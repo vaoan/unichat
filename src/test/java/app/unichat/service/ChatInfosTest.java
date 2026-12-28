@@ -87,7 +87,7 @@ class ChatInfosTest {
         list.act("!d", list.info("!d").actions().getFirst().item().id(), "").get();
         assertTrue(c.muted(), "muted");
         list.act("!d", list.info("!d").actions().getFirst().item().id(), "").get();
-        assertTrue(!c.muted(), "and back");
+        org.junit.jupiter.api.Assertions.assertFalse(c.muted(), "and back");
     }
 
     @Test

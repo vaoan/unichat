@@ -6510,8 +6510,7 @@
     "preferences_NOTIFY_DONE" : "downloads.notifyDone",
     "preferences_NOTIFY_ENABLED" : "notify.enabled",
     "preferences_TRAY_PROGRESS" : "downloads.trayProgress",
-    "settings_ACCOUNTS" : "accounts",
-    "settings_CHAT" : "chat",
+    "settings_CHAT" : "chatOptions",
     "settings_HELD" : "•",
     "signIns_PAGE" : "addAccount",
     "telegramKeys_WHERE" : "https://my.telegram.org"

@@ -152,7 +152,7 @@ class ChatOptionsUiTest {
         java.util.concurrent.atomic.AtomicBoolean gone = new java.util.concurrent.atomic.AtomicBoolean();
         StackPane[] at = new StackPane[1];
         // As the window's place does once the core closes the sheet: the card goes as yes is pressed; nothing is drawn after.
-        Open o = open(svc, real -> (SettingsPages) java.lang.reflect.Proxy.newProxyInstance(SettingsPages.class.getClassLoader(),
+        Open o = open(svc, real -> (SettingsPages) java.lang.reflect.Proxy.newProxyInstance(SettingsPages.class.getClassLoader(), // NOPMD: UseProperClassLoader, the proxy lives where its interface does
                 new Class<?>[]{SettingsPages.class}, (p, m, args) -> {
                     if (m.getName().equals("press") && "chat.leave.yes".equals(args[0])) {
                         at[0].getChildren().clear();
