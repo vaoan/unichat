@@ -22,8 +22,13 @@ class SnapshotEndTest {
      * time (asleep: parked on nothing), or has ended: the point where it would have halted.
      */
     private static void waiting(Thread guard, boolean onALatch) {
-        while (guard.isAlive() && (guard.getState() != Thread.State.TIMED_WAITING
-                || (java.util.concurrent.locks.LockSupport.getBlocker(guard) != null) != onALatch)) Thread.onSpinWait();
+        while (guard.isAlive() && !(guard.getState() == Thread.State.TIMED_WAITING && parkedOnALatch(guard) == onALatch)) {
+            Thread.onSpinWait();
+        }
+    }
+
+    private static boolean parkedOnALatch(Thread guard) {
+        return java.util.concurrent.locks.LockSupport.getBlocker(guard) != null;
     }
 
     @Test
