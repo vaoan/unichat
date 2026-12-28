@@ -4679,11 +4679,8 @@
         }, {
           "type" : "string",
           "x-name" : "messageId"
-        }, {
-          "$ref" : "#/$defs/Timeline.Asking",
-          "x-name" : "asking"
         } ],
-        "types" : [ "java.lang.String", "java.lang.String", "app.unichat.api.Timeline$Asking" ],
+        "types" : [ "java.lang.String", "java.lang.String" ],
         "result" : {
           "$ref" : "#/$defs/Timeline.Hover"
         }
@@ -4781,6 +4778,23 @@
           }, {
             "type" : "null"
           } ]
+        }
+      } ],
+      "react" : [ {
+        "params" : [ {
+          "type" : "string",
+          "x-name" : "chatId"
+        }, {
+          "type" : "string",
+          "x-name" : "messageId"
+        }, {
+          "type" : "string",
+          "x-name" : "emoji"
+        } ],
+        "types" : [ "java.lang.String", "java.lang.String", "java.lang.String" ],
+        "result" : {
+          "type" : "null",
+          "x-job" : true
         }
       } ],
       "reactions" : [ {
@@ -8946,9 +8960,12 @@
         },
         "many" : {
           "type" : "boolean"
+        },
+        "sheet" : {
+          "type" : "boolean"
         }
       },
-      "required" : [ "id", "label", "icon", "title", "filterLabel", "extensions", "many" ]
+      "required" : [ "id", "label", "icon", "title", "filterLabel", "extensions", "many", "sheet" ]
     },
     "MessageStatus" : {
       "x-java" : "app.unichat.model.MessageStatus",
@@ -10414,20 +10431,11 @@
         "@type" : {
           "const" : "app.unichat.api.Timeline$Asking"
         },
-        "mostReacted" : {
-          "type" : "array",
-          "items" : {
-            "type" : "string"
-          }
-        },
-        "favorite" : {
-          "type" : "boolean"
-        },
         "fixing" : {
           "type" : "boolean"
         }
       },
-      "required" : [ "mostReacted", "favorite", "fixing" ]
+      "required" : [ "fixing" ]
     },
     "Timeline.Content" : {
       "x-java" : "app.unichat.api.Timeline$Content",
@@ -10577,6 +10585,48 @@
       },
       "required" : [ "line", "first", "last" ]
     },
+    "Timeline.Look" : {
+      "x-java" : "app.unichat.api.Timeline$Look",
+      "type" : "object",
+      "additionalProperties" : false,
+      "properties" : {
+        "@type" : {
+          "const" : "app.unichat.api.Timeline$Look"
+        },
+        "showSender" : {
+          "type" : "boolean"
+        },
+        "senderColor" : {
+          "type" : "string"
+        },
+        "avatarColumn" : {
+          "type" : "boolean"
+        },
+        "avatar" : {
+          "type" : "boolean"
+        },
+        "reply" : {
+          "anyOf" : [ {
+            "$ref" : "#/$defs/Timeline.Reply"
+          }, {
+            "type" : "null"
+          } ]
+        },
+        "edited" : {
+          "type" : "string"
+        },
+        "time" : {
+          "type" : "string"
+        },
+        "buttons" : {
+          "type" : "array",
+          "items" : {
+            "type" : "string"
+          }
+        }
+      },
+      "required" : [ "showSender", "senderColor", "avatarColumn", "avatar", "edited", "time", "buttons" ]
+    },
     "Timeline.MessageItem" : {
       "x-java" : "app.unichat.api.Timeline$MessageItem",
       "type" : "object",
@@ -10628,9 +10678,12 @@
         },
         "content" : {
           "$ref" : "#/$defs/Timeline.Content"
+        },
+        "look" : {
+          "$ref" : "#/$defs/Timeline.Look"
         }
       },
-      "required" : [ "message", "first", "last", "revision", "content" ]
+      "required" : [ "message", "first", "last", "revision", "content", "look" ]
     },
     "Timeline.OlderView" : {
       "x-java" : "app.unichat.api.Timeline$OlderView",
@@ -10666,6 +10719,9 @@
         "count" : {
           "type" : "integer"
         },
+        "countText" : {
+          "type" : "string"
+        },
         "mine" : {
           "type" : "boolean"
         },
@@ -10676,7 +10732,7 @@
           "type" : "string"
         }
       },
-      "required" : [ "reaction", "count", "mine", "who", "a11y" ]
+      "required" : [ "reaction", "count", "countText", "mine", "who", "a11y" ]
     },
     "Timeline.PinsView" : {
       "x-java" : "app.unichat.api.Timeline$PinsView",
@@ -10703,6 +10759,36 @@
         }
       },
       "required" : [ "title", "count", "preview", "goA11y", "unpin" ]
+    },
+    "Timeline.Quoted" : {
+      "x-java" : "app.unichat.api.Timeline$Quoted",
+      "enum" : [ "LOADED", "FETCHED", "LOADING", "NOT_LOADED" ]
+    },
+    "Timeline.Reply" : {
+      "x-java" : "app.unichat.api.Timeline$Reply",
+      "type" : "object",
+      "additionalProperties" : false,
+      "properties" : {
+        "@type" : {
+          "const" : "app.unichat.api.Timeline$Reply"
+        },
+        "messageId" : {
+          "type" : "string"
+        },
+        "state" : {
+          "$ref" : "#/$defs/Timeline.Quoted"
+        },
+        "who" : {
+          "type" : "string"
+        },
+        "text" : {
+          "type" : "string"
+        },
+        "a11y" : {
+          "type" : "string"
+        }
+      },
+      "required" : [ "messageId", "state", "who", "text", "a11y" ]
     },
     "Timeline.Row" : {
       "x-java" : "app.unichat.api.Timeline$Row",
@@ -11959,7 +12045,8 @@
       "title" : "text",
       "filterLabel" : "text",
       "extensions" : [ ],
-      "many" : false
+      "many" : false,
+      "sheet" : false
     },
     "MessageStatus" : "SENDING",
     "MessageTree.Block" : {
@@ -12389,8 +12476,6 @@
     "Timeline.Act" : "VIEW",
     "Timeline.Asking" : {
       "@type" : "app.unichat.api.Timeline$Asking",
-      "mostReacted" : [ ],
-      "favorite" : false,
       "fixing" : false
     },
     "Timeline.Content" : {
@@ -12450,6 +12535,17 @@
       "first" : false,
       "last" : false
     },
+    "Timeline.Look" : {
+      "@type" : "app.unichat.api.Timeline$Look",
+      "showSender" : false,
+      "senderColor" : "text",
+      "avatarColumn" : false,
+      "avatar" : false,
+      "reply" : null,
+      "edited" : "text",
+      "time" : "text",
+      "buttons" : [ ]
+    },
     "Timeline.MessageItem" : {
       "@type" : "app.unichat.api.Timeline$MessageItem",
       "id" : "text",
@@ -12503,6 +12599,17 @@
         "ownMedia" : false,
         "card" : null,
         "players" : false
+      },
+      "look" : {
+        "@type" : "app.unichat.api.Timeline$Look",
+        "showSender" : false,
+        "senderColor" : "text",
+        "avatarColumn" : false,
+        "avatar" : false,
+        "reply" : null,
+        "edited" : "text",
+        "time" : "text",
+        "buttons" : [ ]
       }
     },
     "Timeline.OlderView" : {
@@ -12515,6 +12622,7 @@
       "@type" : "app.unichat.api.Timeline$Pill",
       "reaction" : "text",
       "count" : 0,
+      "countText" : "text",
       "mine" : false,
       "who" : "text",
       "a11y" : "text"
@@ -12526,6 +12634,15 @@
       "preview" : "text",
       "goA11y" : "text",
       "unpin" : "text"
+    },
+    "Timeline.Quoted" : "LOADED",
+    "Timeline.Reply" : {
+      "@type" : "app.unichat.api.Timeline$Reply",
+      "messageId" : "text",
+      "state" : "LOADED",
+      "who" : "text",
+      "text" : "text",
+      "a11y" : "text"
     },
     "Timeline.Row" : {
       "@type" : "app.unichat.api.Timeline$DayRow",

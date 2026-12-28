@@ -17,7 +17,6 @@ chat.linkMedia
 chat.linkPreview
 chat.media
 chat.mediaHidden
-chat.message
 chat.messages
 chat.myUserId
 chat.removeListener
@@ -28,7 +27,6 @@ chat.setLowPriority
 chat.setMediaHidden
 chat.setMuted
 chat.setPinned
-chat.toggleReaction
 chatList.act
 chatList.choose
 chatList.menu
@@ -97,8 +95,6 @@ picks.isFavorite
 picks.isRecent
 picks.onChanged
 picks.openSet
-picks.quickReactions
-picks.reacted
 picks.reactedMost
 picks.rebuildFavorites
 picks.recents
@@ -167,6 +163,7 @@ timeline.older
 timeline.onChanged
 timeline.opened
 timeline.pins
+timeline.react
 timeline.reactions
 timeline.rows
 timeline.rowsOf
