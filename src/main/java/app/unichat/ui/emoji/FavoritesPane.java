@@ -1,18 +1,11 @@
 package app.unichat.ui.emoji;
 
-import app.unichat.ui.Labels;
 import app.unichat.api.Picks;
-import app.unichat.model.MediaLibrary;
-import app.unichat.support.I18n;
 import javafx.scene.Node;
-import javafx.scene.control.Label;
 import javafx.scene.control.ScrollPane;
-import javafx.scene.layout.FlowPane;
 import javafx.scene.layout.VBox;
 
-import java.util.List;
 import java.util.function.Consumer;
-import java.util.function.Function;
 
 /**
  * Favoritos tab of the side panel: every favourite emoji, sticker and GIF in one place. Clicking uses it (emoji into
@@ -36,25 +29,21 @@ public final class FavoritesPane extends ScrollPane {
         StickerGrid.setUp(this, content, library, this::refresh);
     }
 
+    /** Draws the core's tab: each kind's favourites, or that there are none yet. */
     public void refresh() {
         tiles.next();
         content.getChildren().clear();
-        section(I18n.t("favorites.emojis"), library.favorites(MediaLibrary.Kind.EMOJI), 2,
-                i -> EmojiPicker.button(i.url(), insertEmoji, library, toast));
-        section(I18n.t("favorites.stickers"), library.favorites(MediaLibrary.Kind.STICKER), 6, i -> stickers.tile(i, I18n.t("library.stickerFavorite")));
-        section(I18n.t("favorites.gifs"), library.favorites(MediaLibrary.Kind.GIF), 6, i -> gifs.libraryTile(i, I18n.t("library.gifFavorite")));
-        if (content.getChildren().isEmpty()) {
-            Label l = Labels.help(I18n.t("favorites.none"));
-            content.getChildren().add(l);
-        }
+        Picks.MediaTab tab = library.favoritesTab(stickers.chatId());
+        // Emoji sit as close as in the picker; stickers and GIFs have room between them.
+        TileSections.draw(content.getChildren(), tab, s -> s.id().equals("emoji") ? 2 : 6,
+                t -> tiles.get(t.item().kind().name() + t.a11y() + t.item().url(), () -> tile(t)), null);
     }
 
-    private void section(String title, List<MediaLibrary.Item> items, double gap, Function<MediaLibrary.Item, Node> tile) {
-        if (items.isEmpty()) return;
-        Label t = new Label(title);
-        t.getStyleClass().add("emoji-category");
-        FlowPane grid = new FlowPane(gap, gap);
-        for (MediaLibrary.Item i : items) grid.getChildren().add(tiles.get(i.kind().name() + stickers.accepts() + gifs.accepts() + i.url(), () -> tile.apply(i)));
-        content.getChildren().addAll(t, grid);
+    private Node tile(Picks.Tile t) {
+        return switch (t.item().kind()) {
+            case EMOJI -> EmojiPicker.button(t.item().url(), insertEmoji, library, toast);
+            case STICKER -> stickers.tile(t);
+            case GIF -> gifs.libraryTile(t);
+        };
     }
 }

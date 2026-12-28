@@ -150,4 +150,15 @@ class FormatsTest {
         assertTrue(Formats.day(late, java.time.ZoneId.of("Asia/Tokyo")).startsWith("4 "));
         assertTrue(Formats.day(late, ZoneOffset.UTC).endsWith(" 2026"));
     }
+
+    @Test
+    void aDayAndItsTimeAreSaidWhereTheZoneIs() {
+        java.util.Locale before = I18n.locale();
+        try {
+            I18n.use("en");
+            assertEquals("25 Oct 2026, 22:04", Formats.dateTime(Instant.parse("2026-10-26T03:04:05Z"), java.time.ZoneId.of("America/Bogota")));
+        } finally {
+            I18n.use(before.getLanguage());
+        }
+    }
 }

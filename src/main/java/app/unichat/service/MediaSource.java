@@ -47,6 +47,25 @@ public interface MediaSource {
         return CompletableFuture.completedFuture(java.util.Optional.empty());
     }
 
+    /**
+     * What {@code lm} (a web link's sound or video) is as a message of {@code chatId} would show it, {@code width} by
+     * {@code height} (0: unknown), {@code gif} a video that plays by itself: the core's, so a window draws it as any
+     * chat's media ({@link MediaStandIns#link}).
+     */
+    default app.unichat.model.Message linkMessage(LinkMedia lm, String chatId, int width, int height, boolean gif) {
+        return MediaStandIns.link(lm, chatId, width, height, gif, WindowViews.CLOCK.instant());
+    }
+
+    /** The safe name {@code m}'s file is offered to be saved under, its date in the core's zone ({@link WindowViews#CLOCK}). */
+    default String saveName(app.unichat.model.Message m) {
+        return MediaStandIns.saveName(m, WindowViews.CLOCK.getZone());
+    }
+
+    /** The safe name the picture at {@code url} (in a message's HTML) is offered to be saved under, dated now in the core's zone. */
+    default String pictureName(String url) {
+        return MediaStandIns.pictureName(url, WindowViews.CLOCK.instant(), WindowViews.CLOCK.getZone());
+    }
+
     /** Media that must stay on disk whatever the cache's limit: the person's saved stickers and GIFs. Replaces the last list. */
     default void keepCached(java.util.Collection<String> urls) { /* nothing by default */ }
 

@@ -93,6 +93,23 @@ public final class Message {
         return mediaInfo != null && mediaInfo.path("fi.mau.gif").asBoolean(false) && type != MessageType.STICKER;
     }
 
+    /** Stickers, GIFs and WebP may be animated: those load the original file, never a (static) thumbnail. */
+    public boolean mayBeAnimated() {
+        String mime = mimeType == null ? "" : mimeType;
+        // video/mp4: a saved GIF that came as one (only the sticker and GIF panels ask for a video as a picture).
+        return type == MessageType.STICKER || mime.equals("image/gif") || mime.equals("image/webp") || mime.equals("video/mp4");
+    }
+
+    /** A voice note: audio recorded as Ogg (Opus), which every network's voice messages are; music and such keep their name. */
+    public boolean isVoiceNote() {
+        return type == MessageType.AUDIO && mimeType != null && mimeType.toLowerCase(java.util.Locale.ROOT).startsWith("audio/ogg");
+    }
+
+    /** The name an audio shows (a song's, a recording's), or null for none: a voice note, or one that came without. */
+    public @Nullable String audioName() {
+        return isVoiceNote() ? null : fileName;
+    }
+
     /** A reel that came only as its picture and a link: the bridge has no video to give, its page does. */
     public boolean isReelLink() {
         return type == MessageType.IMAGE && externalUrl != null

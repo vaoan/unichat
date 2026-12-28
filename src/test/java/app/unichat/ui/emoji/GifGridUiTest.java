@@ -86,4 +86,33 @@ class GifGridUiTest {
         assertTrue(FxWait.fx(() -> !says(g, I18n.t("gif.needProvider"))));
         FxWait.onFx(() -> g.getScene().getWindow().hide());
     }
+
+    @Test
+    void aFoundGifsTileLoadsItsPreviewThroughTheMediaService() throws InterruptedException {
+        Core.use(new Fake());
+        MockChatService mock = new MockChatService();
+        List<String> asked = new java.util.concurrent.CopyOnWriteArrayList<>();
+        app.unichat.service.ChatService svc = (app.unichat.service.ChatService) java.lang.reflect.Proxy.newProxyInstance(
+                getClass().getClassLoader(), new Class<?>[]{app.unichat.service.ChatService.class}, (p, m, args) -> { // NOPMD: UseProperClassLoader, the proxy is made where its interface was loaded
+                    if ((m.getName().equals("media") || m.getName().equals("sticker")) && args != null && args[0] instanceof String u) asked.add(u);
+                    try {
+                        return m.invoke(mock, args);
+                    } catch (java.lang.reflect.InvocationTargetException e) {
+                        throw e.getCause();
+                    }
+                });
+        app.unichat.api.Picks picks = TestPicks.of(svc, dir.resolve("library.json"));
+        GifGrid g = FxWait.fx(() -> {
+            GifGrid grid = new GifGrid(svc, picks, () -> null, t -> { });
+            Stage s = new Stage();
+            s.setOpacity(0);
+            s.setScene(new Scene(grid, 500, 600));
+            s.show();
+            grid.refresh();
+            return grid;
+        });
+        FxWait.until("two GIF tiles", () -> g.lookupAll(".gif-tile").size() == 2);
+        FxWait.until("their previews asked of the media service", () -> asked.containsAll(List.of("https://example.invalid/1.gif", "https://example.invalid/2.gif")));
+        FxWait.onFx(() -> g.getScene().getWindow().hide());
+    }
 }

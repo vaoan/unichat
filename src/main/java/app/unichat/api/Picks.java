@@ -35,10 +35,13 @@ public interface Picks {
     /** What a sticker search found: "" or what it says (none found, 60 of 85), at most 60 stickers, and the sets it names. */
     record Found(String notice, List<Sticker> stickers, List<StickerSet> sets) {}
 
-    /** The stickers offered over the box for the one emoji it holds (12 at most), and what a screen reader says of them. */
-    record Suggested(String emoji, String a11y, List<Sticker> stickers) {
+    /**
+     * The stickers offered over the box for the one emoji it holds (12 at most), what a screen reader says of them, and
+     * each as its tile is drawn in that chat ({@code tiles}).
+     */
+    record Suggested(String emoji, String a11y, List<Sticker> stickers, List<Tile> tiles) {
         /** Nothing to offer. */
-        public static final Suggested NONE = new Suggested("", "", List.of());
+        public static final Suggested NONE = new Suggested("", "", List.of(), List.of());
     }
 
     /**
@@ -77,6 +80,59 @@ public interface Picks {
 
     /** How a sticker or GIF is seen big: a picture, or a silent video (an MP4 GIF, a WebM sticker). */
     enum Viewer { PICTURE, VIDEO }
+
+    /**
+     * A tile of the sticker, GIF or favourites tab: its item, what a screen reader says of it in the open chat, and what
+     * it loads as a chat's media would ({@code picture}: a provider's GIF its preview, anything else itself). The same
+     * tile by its item and words: its picture follows from its item.
+     */
+    record Tile(MediaLibrary.Item item, String a11y, app.unichat.model.Message picture) {
+        @Override
+        public boolean equals(Object o) {
+            return o instanceof Tile t && item.equals(t.item) && a11y.equals(t.a11y);
+        }
+
+        @Override
+        public int hashCode() {
+            return java.util.Objects.hash(item, a11y);
+        }
+    }
+
+    /**
+     * A sticker set of the Stickers tab as the core draws it for this window: its link and name, whether it's open, what
+     * a screen reader says of its header, whether it's still being brought, what's said in it ("" for nothing: being
+     * brought, couldn't be), and its stickers' tiles once open and brought.
+     */
+    record SetSection(String url, String title, boolean open, String a11y, boolean loading, String notice, List<Tile> tiles) {}
+
+    /**
+     * A section of a sticker, GIF or favourites tab, in the core's order: its id ({@code favorites}, {@code recents},
+     * {@code found}, {@code results}, a set's link, or a kind's name), its title ("" for none), what's said under it ("" for
+     * nothing: searching, none found), its tiles, and whether it offers to rebuild the favourites.
+     */
+    record TileSection(String id, String title, String notice, List<Tile> tiles, boolean rebuild) {}
+
+    /**
+     * A sticker, GIF or favourites tab as the core lays it out for the open chat: whether that chat takes what it holds,
+     * what's said first (that the chat refuses them, what a search found, that there's nothing yet), then its sections.
+     */
+    record MediaTab(boolean accepted, List<String> notices, List<TileSection> sections, String setsTitle, List<SetSection> sets) {}
+
+    /**
+     * The Stickers tab for {@code chatId} (null: none open) and {@code query}: blank, the favourites, the recents, then the
+     * sets ({@code setsTitle} "" when there are none; an open one not brought is asked for); else what the search found
+     * and the sets it names, no others.
+     */
+    MediaTab stickerTab(@Nullable String chatId, String query);
+
+    /** The GIFs tab for {@code chatId} and {@code query}: the favourites and recents with no search, then the results ({@link #gifs}). */
+    MediaTab gifTab(@Nullable String chatId, String query);
+
+    /** The Favoritos tab for {@code chatId}: the favourite emoji, stickers and GIFs, each kind a section named by it. */
+    MediaTab favoritesTab(@Nullable String chatId);
+
+    /** {@code item} as a chat's media (a {@code Message}): how it's seen big, played and saved. */
+    app.unichat.model.Message media(MediaLibrary.Item item);
 
     /** The emoji groups, in the picker's order. */
     List<Group> groups();
@@ -142,8 +198,11 @@ public interface Picks {
     /** The sticker sets: one's own (Telegram's), then those opened from a sticker; each set is brought as it's opened. */
     List<StickerSet> sets();
 
-    /** Brings {@code url}'s set (opened in the tab, or from a sticker's menu: it's listed then). */
+    /** Opens {@code url}'s set in this window's tab and brings it (opened there, or from a sticker's menu: it's listed then). */
     void openSet(String url);
+
+    /** Closes {@code url}'s set in this window's tab. */
+    void closeSet(String url);
 
     /**
      * What {@code query} finds among the stickers (favourites, recents, then every set, brought one after another): those

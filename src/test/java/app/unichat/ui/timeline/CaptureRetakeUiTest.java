@@ -103,4 +103,31 @@ class CaptureRetakeUiTest {
                 .allMatch(Node::isDisabled)), "nothing to send");
         svc.stop();
     }
+
+    @Test
+    void theFooterIsTheCoresAndLeftOutItIsNone() throws Exception {
+        MockChatService svc = new MockChatService();
+        StackPane overlay = new StackPane();
+        app.unichat.api.Forwards real = app.unichat.service.WindowViews.ofItsOwn(svc).composing().forwards("capture");
+        app.unichat.api.Forwards forwards = (app.unichat.api.Forwards) java.lang.reflect.Proxy.newProxyInstance(
+                app.unichat.api.Forwards.class.getClassLoader(), new Class<?>[]{app.unichat.api.Forwards.class}, // NOPMD: UseProperClassLoader, made where its interface was loaded
+                (p, m, args) -> m.getName().equals("captureFooter") ? "the core's footer" : m.invoke(real, args));
+        List<String> footers = new CopyOnWriteArrayList<>();
+        CaptureSheet sheet = new CaptureSheet(svc, forwards, n -> overlay.getChildren().setAll(n), () -> overlay.getChildren().clear(), t -> { });
+        FxWait.onFx(() -> {
+            stage = new javafx.stage.Stage();
+            stage.setOpacity(0);
+            stage.setScene(new javafx.scene.Scene(overlay, 600, 700));
+            stage.show();
+            sheet.open(3, Present.of(svc.chat("!family:demo")), footer -> {
+                footers.add(String.valueOf(footer));
+                return new CompletableFuture<>();
+            });
+        });
+        FxWait.until("the sheet is drawn", () -> FxWait.fx(() -> overlay.lookup(".check-box") != null));
+        CheckBox footer = FxWait.fx(() -> (CheckBox) overlay.lookup(".check-box"));
+        FxWait.onFx(footer::fire);
+        assertEquals(List.of("the core's footer", "null"), footers, "drawn with the core's words, then without");
+        svc.stop();
+    }
 }

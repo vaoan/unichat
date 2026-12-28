@@ -245,7 +245,12 @@ sticker sets (`sets`, `openSet`, retried a minute after one failed), `findSticke
 refused with a toast where the chat doesn't take them, and the GIF tab (`searchGifs`, searched 450 ms after the last key
 and its results kept 10 min, then `gifs`, whose `providers` says whether the tab is only its notice). A GIF sent from a
 provider is one `gifs` found or the library keeps; the library keeps only stickers on the server, GIFs there or at a
-provider, one emoji as a reaction and 200 favourites of a kind. `picks_onChanged` says when to ask again.
+provider, one emoji as a reaction and 200 favourites of a kind. The sticker, GIF and favourites tabs are the core's
+(`stickerTab`, `gifTab`, `favoritesTab`: notices, then sections in order, each tile with what a screen reader says and
+the `picture` it loads, as a chat's media; the Stickers tab's sets last, open or closed in this window by `openSet`/
+`closeSet`; the suggestions' `tiles` too), and `media` is an item as a chat's media, to see big and save. A link's
+sound or video is `chat_linkMessage`, and the names files are offered to be saved under `chat_saveName`/`chat_pictureName`. `picks_onChanged` says when to ask again. Every date a window shows is said by the core in
+its clock's zone (the core's computer's): a row's `look.time`, the day rows, `saving_versions`, `forwards_captureFooter`.
 
 Every keyboard shortcut is the core's (`keys` role, the same for every window): a window names the key pressed and
 says where its keyboard is, looks up the action in the core's bindings (`NONE` for nothing), and does it, handing the

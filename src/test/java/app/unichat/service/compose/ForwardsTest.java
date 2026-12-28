@@ -235,4 +235,17 @@ class ForwardsTest {
         assertFalse(forwards.going().stoppable());
         assertEquals(List.of(to.id() + ":" + texts.getFirst()), svc.forwarded, "the second never went");
     }
+
+    @Test
+    void aCapturesFooterIsDatedInTheZoneGiven() {
+        java.time.Instant at = java.time.Instant.parse("2026-10-26T03:04:05Z");
+        String before = I18n.locale().getLanguage();
+        try {
+            I18n.use("en");
+            assertEquals("Captured with Unichat · 25 Oct 2026, 22:04", WindowForwards.footer(at, java.time.ZoneId.of("America/Bogota")),
+                    "Bogotá's day and hour");
+        } finally {
+            I18n.use(before);
+        }
+    }
 }

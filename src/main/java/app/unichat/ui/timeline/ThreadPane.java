@@ -37,11 +37,8 @@ import javafx.scene.layout.StackPane;
 import javafx.scene.layout.VBox;
 import org.jspecify.annotations.Nullable;
 
-import java.time.ZoneId;
 import java.util.List;
-import java.util.Locale;
 import java.util.function.Consumer;
-import java.time.Instant;
 
 /** Right side: chat header, message timeline, typing line and composer. */
 public final class ThreadPane extends BorderPane {
@@ -138,7 +135,7 @@ public final class ThreadPane extends BorderPane {
             sendQueueView.onChange().run();
         });
         messageActions.setOnSavedText(m -> {
-            if (savedTextSheet != null) savedTextSheet.show(app.unichat.service.Savings.of(svc).said(m));
+            if (savedTextSheet != null) savedTextSheet.show(app.unichat.service.Savings.of(svc).versions(m));
         });
         scroll = new TimelineScroll(list, rows, this, () -> chat != null, this::loadOlder);
         headerButtons = headerButtons();
@@ -421,19 +418,9 @@ public final class ThreadPane extends BorderPane {
         var _ = messageFixer.fix(mine.getLast());
     }
 
-    /**
-     * Snapshot diagnostics: what the newest message said, as if written, corrected with AI, then edited; {@code none}: the
-     * sheet for a message there's no copy of.
-     */
-    public void showSavedText(boolean none) {
-        if (savedTextSheet == null || svc.messages(shownChatId()).isEmpty()) return;
-        Message m = svc.messages(shownChatId()).getLast();
-        Instant at = m.timestamp() == null ? Instant.now() : m.timestamp();
-        List<app.unichat.model.SavedText> versions = none ? List.of() : List.of(
-                new app.unichat.model.SavedText(m.id(), shownChatId(), at, at, m.senderName(), m.senderId(), m.outgoing(), m.body().toLowerCase(Locale.ROOT), true),
-                new app.unichat.model.SavedText(m.id(), shownChatId(), at, at.plusSeconds(5), m.senderName(), m.senderId(), m.outgoing(), m.body() + "…", false),
-                new app.unichat.model.SavedText(m.id(), shownChatId(), at, at.plusSeconds(90), m.senderName(), m.senderId(), m.outgoing(), m.body(), false));
-        savedTextSheet.show(java.util.concurrent.CompletableFuture.completedFuture(versions));
+    /** Snapshot diagnostics: the sheet with {@code versions}, the core's demo of the open chat's newest message ({@code WindowViews.demos}). */
+    public void showSavedText(List<app.unichat.service.Saving.Version> versions) {
+        if (savedTextSheet != null) savedTextSheet.show(java.util.concurrent.CompletableFuture.completedFuture(versions));
     }
 
     /** Snapshot diagnostics: the sheet for the newest message, or ({@code several}) the newest three picked. */
@@ -508,8 +495,9 @@ public final class ThreadPane extends BorderPane {
         composer.hearAhead(); // a voice note that just arrived is ready when a draft answers it
         if (forceBottom) rows.setAll(next);
         else RowUpdates.update(rows, next);
-        // Drawn from elsewhere than the messages: photos of who's in the chat, what it allows, and "Hoy" on the day separators.
-        int surroundings = java.util.Objects.hash(chat.id(), chat.members(), chat.features(), java.time.LocalDate.now(ZoneId.systemDefault()));
+        // Drawn from elsewhere than the messages: photos of who's in the chat and what it allows. "Hoy" on the day separators
+        // is the core's (DayRow.label, in its zone): a new day changes those rows, which RowUpdates draws again.
+        int surroundings = java.util.Objects.hash(chat.id(), chat.members(), chat.features());
         if (surroundings != drawnWith && !forceBottom) list.refresh();
         drawnWith = surroundings;
         if (selected != null && !forceBottom) select(selected);

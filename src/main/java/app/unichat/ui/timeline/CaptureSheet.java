@@ -78,17 +78,17 @@ public final class CaptureSheet {
     }
 
     /**
-     * Opens it for {@code count} messages of {@code chat}; {@code take} makes the capture (with or without the footer)
+     * Opens it for {@code count} messages of {@code chat}; {@code take} makes the capture (with the core's footer, or null for none)
      * as the chat draws it.
      */
-    void open(int count, Chat chat, Function<Boolean, CompletableFuture<ConversationShot.Shot>> take) {
+    void open(int count, Chat chat, Function<@Nullable String, CompletableFuture<ConversationShot.Shot>> take) {
         new Open(count, chat, take).start();
     }
 
     /** One capture being looked at: its options, what was made, and the card showing it. */
     private final class Open {
         final Chat chat;
-        final Function<Boolean, CompletableFuture<ConversationShot.Shot>> take;
+        final Function<@Nullable String, CompletableFuture<ConversationShot.Shot>> take;
         final VBox card = new VBox(12);
         final Label title;
         final Label status = new Label(I18n.t("capture.preparing"));
@@ -104,7 +104,7 @@ public final class CaptureSheet {
         /** Which take is the latest: an older one finishing later (the footer changed twice) is ignored. */
         int takes;
 
-        Open(int count, Chat chat, Function<Boolean, CompletableFuture<ConversationShot.Shot>> take) {
+        Open(int count, Chat chat, Function<@Nullable String, CompletableFuture<ConversationShot.Shot>> take) {
             this.chat = chat;
             this.take = take;
             title = new Label(I18n.n("capture.title", count));
@@ -158,7 +158,7 @@ public final class CaptureSheet {
             int mine = ++takes;
             CompletableFuture<ConversationShot.Shot> made;
             try {
-                made = take.apply(footer.isSelected());
+                made = take.apply(footer.isSelected() ? forwards.captureFooter() : null);
             } catch (RuntimeException e) {
                 made = CompletableFuture.failedFuture(e);
             }

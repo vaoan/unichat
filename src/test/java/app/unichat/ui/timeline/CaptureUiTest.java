@@ -356,7 +356,7 @@ class CaptureUiTest {
             javafx.scene.layout.Region tall = new javafx.scene.layout.Region();
             tall.setPrefHeight(ConversationShot.MAX_HEIGHT_PX / 3.0); // two of them: past the pixels allowed, measured laid out
             return tall;
-        }, stage.getScene(), ConversationShot.WIDTH, false, java.time.Duration.ZERO));
+        }, stage.getScene(), ConversationShot.WIDTH, null, java.time.Duration.ZERO));
         java.util.concurrent.ExecutionException e = org.junit.jupiter.api.Assertions.assertThrows(
                 java.util.concurrent.ExecutionException.class, f::get);
         assertInstanceOf(ConversationShot.TooLong.class, e.getCause(), String.valueOf(e.getCause()));
@@ -452,7 +452,7 @@ class CaptureUiTest {
     void itsPiecesEndAfterAMessageNeverAfterADaysLine() throws Exception {
         List<Message> some = chat().subList(chat().size() - 4, chat().size());
         ConversationShot.Shot shot = FxWait.fx(() -> ConversationShot.take(new Label("encabezado"), new app.unichat.service.ThreadRows().build(some, app.unichat.service.PlainRows.around(java.time.ZoneId.systemDefault(), java.time.Instant.now())),
-                mr -> new Label(mr.message().body()), stage.getScene(), ConversationShot.WIDTH, false, java.time.Duration.ZERO)).get();
+                mr -> new Label(mr.message().body()), stage.getScene(), ConversationShot.WIDTH, null, java.time.Duration.ZERO)).get();
         assertEquals(1 + some.size(), shot.ends().size(), "the header's end and each message's: day lines aren't places to cut");
     }
 }

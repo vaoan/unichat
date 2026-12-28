@@ -20,9 +20,6 @@ import javafx.scene.paint.Color;
 import javafx.scene.transform.Scale;
 
 import java.time.Duration;
-import java.time.Instant;
-import java.time.ZoneId;
-import java.time.format.DateTimeFormatter;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.concurrent.CompletableFuture;
@@ -59,7 +56,7 @@ final class ConversationShot {
      * wide, with {@code look}'s look; on the FX thread. Done once the pictures loaded or {@code wait} passed.
      */
     static CompletableFuture<Shot> take(Node header, List<app.unichat.api.Timeline.Row> shown, Function<app.unichat.api.Timeline.MessageRow, Node> rowNode,
-                                        Scene look, double width, boolean footer, Duration wait) {
+                                        Scene look, double width, @org.jspecify.annotations.Nullable String footer, Duration wait) {
         Node top = header;
         VBox rows = new VBox();
         rows.getStyleClass().addAll("timeline", "shot-rows");
@@ -72,9 +69,8 @@ final class ConversationShot {
             rows.getChildren().add(cell);
         }
         VBox root = new VBox(top, rows);
-        if (footer) {
-            Label f = new Label(I18n.t("capture.footer", DateTimeFormatter.ofPattern("d MMM yyyy, HH:mm", I18n.locale())
-                    .format(Instant.now().atZone(ZoneId.systemDefault()))));
+        if (footer != null) { // the core's words, dated in its zone
+            Label f = new Label(footer);
             f.getStyleClass().add("shot-footer");
             HBox line = new HBox(f);
             line.setAlignment(Pos.CENTER);

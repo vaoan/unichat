@@ -35,6 +35,7 @@ public final class Formats {
 
     private static final DateTimeFormatter TIME = DateTimeFormatter.ofPattern("HH:mm", Locale.ROOT);
     private static final DateTimeFormatter DAY = DateTimeFormatter.ofPattern("d MMM yyyy", Locale.ROOT);
+    private static final DateTimeFormatter DAY_TIME = DateTimeFormatter.ofPattern("d MMM yyyy, HH:mm", Locale.ROOT);
     private static final DateTimeFormatter SHORT_DATE = DateTimeFormatter.ofPattern("d/M/yy", Locale.ROOT);
 
     /** How long ago {@code t} was, in words: "justo ahora", "hace 5 minutos", "hace 2 horas", "hace 3 días". */
@@ -49,6 +50,11 @@ public final class Formats {
     /** A day as "3 Feb 2026", in the language shown, where {@code zone} is (the core's clock: one rule for every window). */
     public static String day(Instant t, ZoneId zone) {
         return DAY.withLocale(I18n.locale()).format(t.atZone(zone));
+    }
+
+    /** A day and its time as "3 Feb 2026, 14:05", in the language shown, where {@code zone} is (a capture, a kept version). */
+    public static String dateTime(Instant t, ZoneId zone) {
+        return DAY_TIME.withLocale(I18n.locale()).format(t.atZone(zone));
     }
 
     public static String time(Instant t, ZoneId zone) {

@@ -178,6 +178,16 @@ final class WindowForwards implements Forwards {
     }
 
     @Override
+    public String captureFooter() {
+        return footer(app.unichat.service.WindowViews.CLOCK.instant(), app.unichat.service.WindowViews.CLOCK.getZone());
+    }
+
+    /** A capture's footer made {@code at}, said in {@code zone} and the language in use. */
+    static String footer(java.time.Instant at, ZoneId zone) {
+        return I18n.t("capture.footer", app.unichat.support.Formats.dateTime(at, zone));
+    }
+
+    @Override
     public CompletableFuture<List<Path>> saveCapture(String chatId, List<byte[]> pictures, Path folder) {
         return write(chatId, pictures, folder);
     }

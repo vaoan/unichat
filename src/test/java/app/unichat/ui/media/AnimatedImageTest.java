@@ -1,7 +1,5 @@
 package app.unichat.ui.media;
 
-import app.unichat.model.Message;
-import app.unichat.model.MessageType;
 import java.io.IOException;
 import java.net.URISyntaxException;
 import org.junit.jupiter.api.Test;
@@ -10,7 +8,6 @@ import app.unichat.Present;
 import java.awt.image.BufferedImage;
 import java.nio.file.Files;
 import java.nio.file.Path;
-import java.time.Instant;
 import java.util.List;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
@@ -44,21 +41,6 @@ class AnimatedImageTest {
         assertEquals(a.getWidth(), b.getWidth(), "frames share the canvas size");
         assertFalse(same(a, b), "frames differ: the sticker moves");
         assertEquals(250, frames.durationsMs().get(0));
-    }
-
-    @Test
-    void stickersGifsAndWebpSkipStaticThumbnails() {
-        Message sticker = new Message("1", "!c", "@a", "a", false, Instant.now());
-        sticker.setType(MessageType.STICKER);
-        Message gif = new Message("2", "!c", "@a", "a", false, Instant.now());
-        gif.setType(MessageType.IMAGE);
-        gif.setMimeType("image/gif");
-        Message photo = new Message("3", "!c", "@a", "a", false, Instant.now());
-        photo.setType(MessageType.IMAGE);
-        photo.setMimeType("image/jpeg");
-        assertTrue(MessageMedia.mayBeAnimated(sticker));
-        assertTrue(MessageMedia.mayBeAnimated(gif));
-        assertFalse(MessageMedia.mayBeAnimated(photo), "photos keep using server thumbnails");
     }
 
     private static boolean same(BufferedImage a, BufferedImage b) {

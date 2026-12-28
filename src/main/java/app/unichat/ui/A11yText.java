@@ -1,12 +1,9 @@
 package app.unichat.ui;
 
-import app.unichat.support.Formats;
 import app.unichat.model.Message;
 import app.unichat.model.MessageType;
 import app.unichat.support.I18n;
 import org.jspecify.annotations.Nullable;
-
-import java.time.ZoneId;
 
 /** What a screen reader or the voice says for messages (a chat list's rows: the core's, {@code service/RowTexts}). Text only: whatever it depends on arrives as a parameter. */
 public final class A11yText {
@@ -14,11 +11,11 @@ public final class A11yText {
 
     /**
      * A message row. {@code replying}: what the core says of the message it answers ("respondiendo a Ana", {@code
-     * Timeline.Reply.a11y}; "" when none or unknown), {@code transcript} its voice note's text if done.
+     * Timeline.Reply.a11y}; "" when none or unknown), {@code transcript} its voice note's text if done, {@code time} its time as the core says it ({@code Timeline.Look.time}).
      */
-    public static String message(Message m, String replying, @Nullable String transcript, ZoneId zone) {
+    public static String message(Message m, String replying, @Nullable String transcript, String time) {
         StringBuilder sb = new StringBuilder(m.outgoing() ? I18n.t("common.you") : m.senderName());
-        sb.append(", ").append(Formats.time(m.timestamp(), zone)).append(": ");
+        sb.append(", ").append(time).append(": ");
         if (m.type() == MessageType.SYSTEM) return m.body();
         if (!replying.isEmpty()) sb.append(replying).append(". ");
         sb.append(switch (m.type()) {
