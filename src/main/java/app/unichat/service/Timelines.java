@@ -25,14 +25,14 @@ final class Timelines implements Timeline {
     private final MessageMenus menus;
     /** Its rows, built again at each change: each message's content kept while it stays the same. */
     private final ThreadRows threadRows = new ThreadRows();
-    /** The messages replies answer that aren't loaded, asked for on their own; the window told when one comes. */
+    /** The messages replies answer that aren't loaded, asked for on their own; the window told when one comes (its own, kept). */
     private final FarReplies far;
 
     Timelines(WindowViews views, String window) {
         this.views = views;
         this.window = window;
         this.menus = new MessageMenus(views.service(), this::loaded, new Library(), views.clock(), text -> views.toasts().tell(window, text));
-        this.far = new FarReplies(views.service(), chatId -> views.openChats().rowsChanged(window, chatId));
+        this.far = views.openChats().far(window);
     }
 
     /** This window's picks, the session's library: the reactions used most and the favourites. */

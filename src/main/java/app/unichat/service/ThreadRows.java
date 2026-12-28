@@ -50,11 +50,6 @@ public final class ThreadRows {
      */
     public record Around(boolean group, Function<String, Far> far, ZoneId zone, Instant now) {}
 
-    /** {@link #build(List, Around)} for a chat of two, with no reply answering anything not loaded. */
-    public List<Row> build(List<Message> messages, ZoneId zone, Instant now) {
-        return build(messages, new Around(false, id -> Far.NOT_LOADED, zone, now));
-    }
-
     /** {@code messages}' rows, each day said as it is from {@code now} ("Today", "Yesterday", a date). */
     public List<Row> build(List<Message> messages, Around around) {
         ZoneId zone = around.zone();

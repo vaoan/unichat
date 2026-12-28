@@ -122,7 +122,7 @@ final class SnapshotRun {
     private void sendNote(boolean failed) {
         String chatId = System.getProperty("unichat.openChat");
         app.unichat.service.WindowViews here = core;
-        if (here != null && chatId != null) here.showDemoSendNote(chatId, failed); // a core elsewhere: its messages are its own
+        if (here != null && chatId != null) here.demos().sendNote(chatId, failed); // a core elsewhere: its messages are its own
     }
 
     /** Texts waiting to be corrected ({@code queue}), else my newest being corrected: the core here's, never answering. */
@@ -151,7 +151,7 @@ final class SnapshotRun {
     /** -Dunichat.overlay=kept: older texts another computer kept above the open chat, the list at its top (Home on it). */
     private static void showKept(MainView view, app.unichat.service.@Nullable WindowViews core) {
         if (core == null) return; // a core elsewhere: its texts are its own
-        core.showDemoKeptTexts();
+        core.demos().keptTexts();
         PauseTransition drawn = new PauseTransition(Duration.millis(500)); // the core tells the window when they come
         drawn.setOnFinished(e -> {
             if (!(view.lookup(".timeline") instanceof javafx.scene.control.ListView<?> list)) return;

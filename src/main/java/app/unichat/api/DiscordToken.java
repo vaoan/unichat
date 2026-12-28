@@ -37,6 +37,12 @@ public final class DiscordToken {
 
     /** Where discord.com goes once signed in: its app, on discord.com itself. */
     static final String SIGNED_IN = "^https://discord\\.com/(channels|app)(/|$)";
+    private static final java.util.regex.Pattern SIGNED_IN_PAGE = java.util.regex.Pattern.compile(SIGNED_IN);
+
+    /** Whether {@code location} is discord.com's app once signed in: only there is a token the person's. */
+    public static boolean signedIn(@Nullable String location) {
+        return location != null && SIGNED_IN_PAGE.matcher(location).find();
+    }
 
     /** Chrome signs in at discord.com, and the token is read from the page (its shape checked) once it's there. */
     public static BridgeSignIn.CookieParams chromeParams() {

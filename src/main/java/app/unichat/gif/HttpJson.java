@@ -18,11 +18,17 @@ final class HttpJson {
 
     private HttpJson() {}
 
+    /** A page of results is a few kilobytes: an answer past this, or slower than {@link #BODY}, is cut off. */
+    static final long MAX_BYTES = 2L << 20;
+    private static final Duration BODY = Duration.ofSeconds(10);
+
     static JsonNode get(String url) throws IOException, InterruptedException {
-        HttpResponse<String> r = HttpClients.Kind.WEB.client().send(HttpRequest.newBuilder(URI.create(url)).timeout(Duration.ofSeconds(8)).build(),
-                HttpResponse.BodyHandlers.ofString());
-        if (r.statusCode() != 200) throw new IOException("HTTP " + r.statusCode());
-        return JSON.readTree(r.body());
+        HttpResponse<java.io.InputStream> r = HttpClients.Kind.WEB.client().send(
+                HttpRequest.newBuilder(URI.create(url)).timeout(Duration.ofSeconds(8)).build(), HttpResponse.BodyHandlers.ofInputStream());
+        try (java.io.InputStream in = new app.unichat.support.BoundedBody(r.body(), MAX_BYTES, BODY)) {
+            if (r.statusCode() != 200) throw new IOException("HTTP " + r.statusCode());
+            return JSON.readTree(in);
+        }
     }
 
 

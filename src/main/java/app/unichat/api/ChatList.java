@@ -33,6 +33,10 @@ public interface ChatList {
 
     /** The open chat's own options among its {@link #info} actions: {@link #act} puts them over the window. */
     String OPTIONS = "options";
+    /** The info panel's round that stars the chat ({@link Action#icon}), which a window's header also offers. */
+    String FAVORITE_ROUND = "favorite";
+    /** The info panel's round that archives the chat, which a window's header also offers. */
+    String ARCHIVE_ROUND = "archive";
 
     /**
      * The whole list: its {@code title}, whether it offers a new chat, the {@code filters} and {@code accounts} to

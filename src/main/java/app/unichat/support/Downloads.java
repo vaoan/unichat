@@ -65,18 +65,18 @@ public final class Downloads {
             SafeFile.at(target, ".part").beforeMove(part -> {
                 if (!HexFormat.of().formatHex(md.digest()).equals(sha256)) throw new IOException(I18n.t("download.corrupt", what));
                 beforeMove.accept(part);
-            }).write(out -> copy(in, out, stall, what, done -> {
+            }).write(out -> copy(in, out, size, stall, what, done -> {
                 if (size > 0) progress.accept(Math.min(1, (double) done / size));
             }));
         }
     }
 
     /**
-     * Copies {@code in} to {@code out}, giving up when no byte arrives for {@code stall}: the guard interrupts the read
+     * Copies {@code in} to {@code out}, at most {@code size} bytes when known, giving up when no byte arrives for {@code stall}: the guard interrupts the read
      * (the HTTP body's read waits interruptibly; closing it doesn't wake that wait).
      */
     @SuppressWarnings("Finally") // a stall ends the copy with whatever the interrupt threw: the stall is what to say
-    private static void copy(InputStream in, java.io.OutputStream out, Duration stall, String what,
+    private static void copy(InputStream in, java.io.OutputStream out, long size, Duration stall, String what,
                              java.util.function.LongConsumer done) throws IOException {
         Thread reader = Thread.currentThread();
         java.util.concurrent.atomic.AtomicLong last = new java.util.concurrent.atomic.AtomicLong(System.nanoTime());
@@ -98,6 +98,8 @@ public final class Downloads {
                 last.set(System.nanoTime());
                 out.write(buf, 0, n);
                 total += n;
+                // A pinned file's size is exact: a server sending more fills the disk before the hash could say so.
+                if (size > 0 && total > size) throw new IOException(I18n.t("download.corrupt", what));
                 done.accept(total);
             }
         } catch (IOException e) { // NOPMD: ExceptionAsFlowControl, one failure path for a stall and a read error

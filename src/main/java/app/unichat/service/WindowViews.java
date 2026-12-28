@@ -65,6 +65,7 @@ public final class WindowViews {
     private final SignInWindows signIns;
     /** The windows' open chats: older history, pins shown, who hears them. */
     private final OpenChats openChats;
+    private final SnapshotDemos demos;
     /** What each window is picking in its chat. */
     private final Pickings pickings = new Pickings();
     /** Each window's message box. */
@@ -118,6 +119,7 @@ public final class WindowViews {
         this.work = work;
         this.signIns = new SignInWindows(this);
         this.openChats = new OpenChats(svc, PinnedMessages.get(), toasts::tell, this::cloud);
+        this.demos = new SnapshotDemos(svc, openChats);
         this.composing = new app.unichat.service.compose.Composing(svc, later, clock, toasts, work, states::of);
     }
 
@@ -370,11 +372,8 @@ public final class WindowViews {
         if (want != null) want.addListener(onCloud);
     }
 
-    /** Snapshot diagnostics: every chat's start shows three texts the demo's other computer kept. */
-    public void showDemoKeptTexts() { openChats.kept().showDemo(); }
-
-    /** Snapshot diagnostics: my newest message in {@code chatId} waiting for the connection, or ({@code failed}) given up. */
-    public void showDemoSendNote(String chatId, boolean failed) { openChats.showDemoSendNote(chatId, failed); }
+    /** What a snapshot shows that the demo's chats don't have by themselves. */
+    public SnapshotDemos demos() { return demos; }
 
     /** What hears the places for these views (tests). */
     BiConsumer<String, Place> heard() { return heard; }

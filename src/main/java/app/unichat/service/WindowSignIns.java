@@ -59,6 +59,7 @@ final class WindowSignIns {
                 run = begun;
             }
         }
+        site.stop(); // a wait for the last site's headers never hands its values to the next run
         cancel(was);
         if (begun != null) begun.begin();
         else all.tell(window);

@@ -59,9 +59,9 @@ final class ChatInfos {
         List<Action> out = new ArrayList<>();
         for (Round r : List.of(
                 new Round("mute", "mute", "unmute", "info.mute", "info.unmute"),
-                new Round("favorite", "favorite", "unfavorite", "info.favorite", "info.favorite"),
+                new Round(ChatList.FAVORITE_ROUND, "favorite", "unfavorite", "info.favorite", "info.favorite"),
                 new Round("pin", "pin", "unpin", "info.pin", "info.pin"),
-                new Round("archive", "archive", "unarchive", "info.archive", "info.archived"),
+                new Round(ChatList.ARCHIVE_ROUND, "archive", "unarchive", "info.archive", "info.archived"),
                 new Round("lowPriority", "lowPriority", "toInbox", "info.toLowPriority", "info.toInbox"))) {
             MenuItem turnOn = MenuItem.find(menu, r.on());
             MenuItem turnOff = MenuItem.find(menu, r.off());

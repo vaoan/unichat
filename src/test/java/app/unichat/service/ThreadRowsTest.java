@@ -32,7 +32,7 @@ class ThreadRowsTest {
         Message a2 = msg("@a", DAY1.plusSeconds(60));
         Message b1 = msg("@b", DAY1.plusSeconds(120));
         Message a3 = msg("@a", DAY1.plusSeconds(86400));
-        List<Timeline.Row> rows = new ThreadRows().build(List.of(a1, a2, b1, a3), ZoneOffset.UTC, Instant.now());
+        List<Timeline.Row> rows = new ThreadRows().build(List.of(a1, a2, b1, a3), PlainRows.around(ZoneOffset.UTC, Instant.now()));
 
         assertEquals(6, rows.size());
         assertInstanceOf(Timeline.DayRow.class, rows.get(0));
@@ -53,7 +53,7 @@ class ThreadRowsTest {
         Message a2 = msg("@a", DAY1.plusSeconds(301));
         Message sys = msg("@a", DAY1.plusSeconds(310));
         sys.setType(MessageType.SYSTEM);
-        List<Timeline.Row> rows = new ThreadRows().build(List.of(a1, a2, sys), ZoneOffset.UTC, Instant.now());
+        List<Timeline.Row> rows = new ThreadRows().build(List.of(a1, a2, sys), PlainRows.around(ZoneOffset.UTC, Instant.now()));
         assertTrue(((Timeline.MessageRow) rows.get(1)).last());
         assertTrue(((Timeline.MessageRow) rows.get(2)).first());
         assertTrue(((Timeline.MessageRow) rows.get(3)).first());
@@ -95,7 +95,7 @@ class ThreadRowsTest {
         List<Timeline.Row> rows = new ThreadRows().build(msgs, group);
         assertTrue(row(rows, a1.id()).look().showSender() && !row(rows, a1.id()).look().avatar(), "the name over the first");
         assertTrue(!row(rows, a2.id()).look().showSender() && row(rows, a2.id()).look().avatar(), "the picture by the last");
-        List<Timeline.Row> two = new ThreadRows().build(msgs, ZoneOffset.UTC, DAY1);
+        List<Timeline.Row> two = new ThreadRows().build(msgs, PlainRows.around(ZoneOffset.UTC, DAY1));
         assertFalse(row(two, a1.id()).look().showSender() || row(two, a2.id()).look().avatarColumn(), "a chat of two shows neither");
     }
 
@@ -138,12 +138,12 @@ class ThreadRowsTest {
         Message b = msg("@b", DAY1.plusSeconds(60));
         b.setBody("chao");
         ThreadRows threadRows = new ThreadRows();
-        List<Timeline.Row> first = threadRows.build(List.of(a, b), ZoneOffset.UTC, DAY1);
-        List<Timeline.Row> again = threadRows.build(List.of(a, b), ZoneOffset.UTC, DAY1);
+        List<Timeline.Row> first = threadRows.build(List.of(a, b), PlainRows.around(ZoneOffset.UTC, DAY1));
+        List<Timeline.Row> again = threadRows.build(List.of(a, b), PlainRows.around(ZoneOffset.UTC, DAY1));
         assertSame(content(first, a.id()), content(again, a.id()), "its HTML read once, not at each change of the chat");
         assertSame(content(first, b.id()), content(again, b.id()));
         a.setHtml("<i>hola</i>");
-        List<Timeline.Row> edited = threadRows.build(List.of(a, b), ZoneOffset.UTC, DAY1);
+        List<Timeline.Row> edited = threadRows.build(List.of(a, b), PlainRows.around(ZoneOffset.UTC, DAY1));
         assertNotSame(content(first, a.id()), content(edited, a.id()), "changed, read again");
         assertEquals(List.of(), content(edited, a.id()).links(), "as it is now");
     }
@@ -157,7 +157,7 @@ class ThreadRowsTest {
         Message embed = msg("@c", DAY1.plusSeconds(1200));
         embed.setBody("https://d.example/v");
         embed.setHtmlText("Un vídeo");
-        List<Timeline.Row> rows = new ThreadRows().build(List.of(link, alone, embed), ZoneOffset.UTC, DAY1);
+        List<Timeline.Row> rows = new ThreadRows().build(List.of(link, alone, embed), PlainRows.around(ZoneOffset.UTC, DAY1));
         assertEquals("https://b.example/", content(rows, alone.id()).card(), "the first link gets its card");
         assertFalse(content(rows, alone.id()).players());
         assertTrue(content(rows, embed.id()).players(), "an embed shows the page: only its video is missing");
@@ -166,7 +166,7 @@ class ThreadRowsTest {
         Message itsVideo = new Message("$v", "!c", "@a", "@a", false, DAY1);
         itsVideo.setType(MessageType.VIDEO);
         itsVideo.setMediaUrl("mxc://s/v");
-        List<Timeline.Row> withMedia = new ThreadRows().build(List.of(link, itsVideo), ZoneOffset.UTC, DAY1);
+        List<Timeline.Row> withMedia = new ThreadRows().build(List.of(link, itsVideo), PlainRows.around(ZoneOffset.UTC, DAY1));
         assertTrue(content(withMedia, link.id()).ownMedia(), "its video plays in the next message");
         assertNull(content(withMedia, link.id()).card(), "no card nor player under it");
         assertFalse(content(withMedia, itsVideo.id()).ownMedia(), "the video itself is no one's follower");

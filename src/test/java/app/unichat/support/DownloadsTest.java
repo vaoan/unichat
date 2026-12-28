@@ -90,6 +90,27 @@ class DownloadsTest {
         assertFalse(Files.exists(dir.resolve("archivo.part")));
     }
 
+    /** A pinned file's size is exact: a server sending without end is cut off there, never left to fill the disk. */
+    @Test
+    void aBodyLongerThanItsPinnedSizeStopsThere() throws Exception {
+        java.util.concurrent.CountDownLatch letGo = new java.util.concurrent.CountDownLatch(1);
+        server.createContext("/more", ex -> {
+            ex.sendResponseHeaders(200, 0);
+            byte[] chunk = new byte[1 << 16];
+            try (var o = ex.getResponseBody()) {
+                while (true) o.write(chunk);
+            } catch (IOException closedByTheClient) {
+                letGo.countDown();
+            }
+        });
+        String more = url.replace("/f", "/more");
+        IOException e = assertThrows(IOException.class,
+                () -> Downloads.fetch(more, 1 << 20, Hashes.sha256("contenido"), dir.resolve("archivo"), "el archivo", p -> { }));
+        assertEquals(I18n.t("download.corrupt", "el archivo"), e.getMessage());
+        letGo.await(); // never, while the copy went on reading
+        assertFalse(Files.exists(dir.resolve("archivo.part")));
+    }
+
     @Test
     void aFileThatDoesntMatchLeavesNothing() {
         Path target = dir.resolve("archivo");

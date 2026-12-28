@@ -4,3 +4,4 @@ GIF search (`GifSearch` over `GifProviders`: `GiphyProvider`, `KlipyProvider`, e
 
 ## Lessons
 - A page could make the core fetch any https address (the cloud's metadata, a router) through `sendGif` or `gifs.download`: `GifFiles.download` followed redirects with no address check. It goes through `support/CheckedFetch`, the walk `links/LinkInspector` uses, each hop checked with `PublicAddresses.isPublic` (`GifFilesTest.aGifOnThisMachineOrItsNetworkIsNeverFetched`).
+- `HttpJson` read a provider's whole answer with no cap or deadline for the body; it reads through `BoundedBody` (2 MB, 10 s; `GifSearchTest.anAnswerWithoutEndIsCutOff`).

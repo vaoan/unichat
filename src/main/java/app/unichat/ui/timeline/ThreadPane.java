@@ -113,9 +113,9 @@ public final class ThreadPane extends BorderPane {
         media = new MessageMedia(svc, timeline, openLink, toast, picks::seen, this::getScene, audio);
         messageActions = new MessageActionsUi(svc, timeline, toast, composer, media, () -> chat, picks, this::getScene, this::jumpTo);
         // The header's buttons show only with a chat open; each does the core's action of the chat's panel (its menu's).
-        favButton = Icons.iconButton(Icons.STAR, I18n.t("thread.favorite"), () -> round("favorite"));
+        favButton = Icons.iconButton(Icons.STAR, I18n.t("thread.favorite"), () -> round(app.unichat.api.ChatList.FAVORITE_ROUND));
         archiveButton = Icons.iconButton(Icons.ARCHIVE, I18n.t("thread.archive", Shortcuts.keysOf(app.unichat.api.KeyAction.ARCHIVE)),
-                () -> round("archive"));
+                () -> round(app.unichat.api.ChatList.ARCHIVE_ROUND));
         configureTimeline();
         selection = new MessageSelection(list, this::showSelectionBar, timeline, () -> chat == null ? null : chat.id(), toast);
         // What can be picked, and a capture's stretch between two markers, are the core's; then a picture of it as the chat draws it.
@@ -211,7 +211,7 @@ public final class ThreadPane extends BorderPane {
     private void round(String icon) {
         Chat c = chat;
         if (c == null) return;
-        menus.list().info(c.id()).actions().stream().filter(a -> a.icon().equals(icon)).findFirst()
+        menus.list().info(c.id()).actions().stream().filter(a -> a.icon().equals(icon) && a.item().enabled()).findFirst()
                 .ifPresent(a -> menus.choose(c.id(), a.item(), () -> { }));
     }
 

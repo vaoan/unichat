@@ -72,6 +72,15 @@ class GifSearchTest {
                 o.write(b);
             }
         });
+        server.createContext("/huge", ex -> { // an answer with no end: a provider gone wrong, a portal in its place
+            ex.sendResponseHeaders(200, 0);
+            byte[] chunk = new byte[1 << 16];
+            try (OutputStream o = ex.getResponseBody()) {
+                while (true) o.write(chunk);
+            } catch (IOException closedByTheClient) {
+                // the search let it go
+            }
+        });
         server.setExecutor(java.util.concurrent.Executors.newCachedThreadPool());
         server.start();
     }
@@ -84,6 +93,12 @@ class GifSearchTest {
 
     private String base(String p) {
         return "http://127.0.0.1:" + server.getAddress().getPort() + "/" + p;
+    }
+
+    /** A provider's answer is read only up to a cap: one without end never fills the memory. */
+    @Test
+    void anAnswerWithoutEndIsCutOff() {
+        org.junit.jupiter.api.Assertions.assertThrows(IOException.class, () -> new GiphyProvider("KEY", base("huge")).search("gato", 24));
     }
 
     @Test

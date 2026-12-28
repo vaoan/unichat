@@ -4,7 +4,6 @@ import app.unichat.api.Timeline.OlderView;
 import app.unichat.api.Timeline.PinsView;
 import app.unichat.model.Chat;
 import app.unichat.model.Message;
-import app.unichat.model.MessageStatus;
 import app.unichat.model.PinnedMessage;
 import app.unichat.support.Errors;
 import app.unichat.support.I18n;
@@ -40,6 +39,11 @@ final class OpenChats {
     private final Map<String, Integer> pinShown = new ConcurrentHashMap<>();
     /** Each window's listener. */
     private final Map<String, Consumer<String>> listeners = new ConcurrentHashMap<>();
+    /**
+     * Each window's far replies, kept while it is: over the wire each call makes its {@code Timeline} again, and one
+     * made with each would ask a missing original again at every redraw, without end.
+     */
+    private final Map<String, FarReplies> far = new ConcurrentHashMap<>();
     /** One instance: removeListener takes away what addListener added. */
     private final Consumer<String> onPins = this::pinsChanged;
     private boolean hearingPins; // guarded by this
@@ -73,9 +77,15 @@ final class OpenChats {
         else pins.removeListener(onPins);
     }
 
+    /** Window {@code window}'s far replies, the same for every call it makes. */
+    FarReplies far(String window) {
+        return far.computeIfAbsent(window, w -> new FarReplies(svc, chatId -> rowsChanged(w, chatId)));
+    }
+
     /** {@code window} went: what it heard and the pins it showed go with it. */
     void gone(String window) {
         listen(window, null);
+        far.remove(window);
         pinShown.keySet().removeIf(k -> k.startsWith(window + "\n"));
     }
 
@@ -87,18 +97,8 @@ final class OpenChats {
         pinShown.clear();
     }
 
-    /** My newest message in {@code chatId} waiting for the connection, or ({@code failed}) given up (snapshot diagnostics). */
-    void showDemoSendNote(String chatId, boolean failed) {
-        Chat chat = svc.chats().stream().filter(c -> c.id().equals(chatId)).findFirst().orElse(null);
-        Message mine = svc.messages(chatId).stream().filter(Message::outgoing).reduce((a, b) -> b).orElse(null);
-        if (chat == null || mine == null) return;
-        mine.setStatus(failed ? MessageStatus.FAILED : MessageStatus.SENDING,
-                failed ? I18n.t("send.failedNoConnection", chat.network().displayName()) : I18n.t("send.waitingForConnection"));
-        tellAll(chatId);
-    }
-
     /** Each window listening, one failing (a window gone mid-call) never keeping the others, nor a load, from going on. */
-    private void tellAll(String chatId) {
+    void tellAll(String chatId) {
         listeners.values().forEach(l -> told(l, chatId));
     }
 

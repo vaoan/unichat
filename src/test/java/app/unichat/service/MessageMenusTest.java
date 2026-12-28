@@ -356,6 +356,32 @@ class MessageMenusTest {
         }
     }
 
+    /** Over the wire each call makes the window's Timeline again: an original not had is still not asked at each redraw. */
+    @Test
+    void anOriginalNotHadIsntAskedAgainByTheNextCallsTimeline() {
+        java.util.concurrent.atomic.AtomicInteger asks = new java.util.concurrent.atomic.AtomicInteger();
+        TimelineService far = new TimelineService() {
+            @Override public CompletableFuture<@org.jspecify.annotations.Nullable Message> message(String chatId, String messageId) {
+                asks.incrementAndGet();
+                return CompletableFuture.completedFuture(null);
+            }
+        };
+        far.put(chat);
+        Message lost = text("$2", false, "también");
+        lost.setReplyToId("$lost");
+        far.say("!c", lost);
+        WindowViews own = WindowViews.start(far, WindowStates.inMemory(), new ManualLater(), Clock.fixed(NOW, ZoneId.of("UTC")));
+        try {
+            var _ = own.timeline("w").rows("!c");
+            var _ = own.timeline("w").rows("!c");
+            var _ = own.timeline("w").rows("!c");
+            assertEquals(1, asks.get(), "asked once, whichever Timeline the window's call has");
+        } finally {
+            WindowViews.forget(far);
+            far.stop();
+        }
+    }
+
     private static Timeline.Reply quote(Timeline t, String id) {
         for (Timeline.Row r : t.rows("!c")) {
             if (r instanceof Timeline.MessageRow mr && mr.message().id().equals(id)) return java.util.Objects.requireNonNull(mr.look().reply());

@@ -43,11 +43,16 @@ final class SiteWatchTest {
         SignIns.Embed site = new SignIns.Embed(SignIns.Embed.Mode.TOKEN, Network.DISCORD, null).asked(2);
         assertEquals(app.unichat.api.DiscordToken.LOGIN_URL, site.url());
         assertEquals(app.unichat.api.DiscordToken.EXTRACT_JS, site.script());
-        assertFalse(watch.seen(site, new SignIns.Seen(site.url(), List.of(), "not a token")));
-        assertFalse(watch.seen(site, new SignIns.Seen(site.url(), List.of(), null)));
-        assertTrue(watch.seen(site, new SignIns.Seen(site.url(), List.of(), DiscordSignInTest.TOKEN)));
+        String app = "https://discord.com/channels/@me";
+        assertFalse(watch.seen(site, new SignIns.Seen(app, List.of(), "not a token")));
+        assertFalse(watch.seen(site, new SignIns.Seen(app, List.of(), null)));
+        assertFalse(watch.seen(site, new SignIns.Seen("https://discord.com.evil.example/channels/@me", List.of(), DiscordSignInTest.TOKEN)),
+                "a page elsewhere could hand over a stranger's token");
+        assertFalse(watch.seen(site, new SignIns.Seen(site.url(), List.of(), DiscordSignInTest.TOKEN)), "not signed in yet");
+        assertTrue(given.isEmpty());
+        assertTrue(watch.seen(site, new SignIns.Seen(app, List.of(), DiscordSignInTest.TOKEN)));
         assertEquals(List.of(Map.of(SignIns.Embed.TOKEN, DiscordSignInTest.TOKEN)), given);
-        assertFalse(watch.seen(site.asked(3), new SignIns.Seen(site.url(), List.of(), null)), "asked again: watched afresh");
+        assertFalse(watch.seen(site.asked(3), new SignIns.Seen(app, List.of(), null)), "asked again: watched afresh");
     }
 
     private static BridgeSignIn.CookieParams linkedin() {
@@ -90,6 +95,15 @@ final class SiteWatchTest {
         assertEquals("{\"clientVersion\":\"1.2.3\"}", given.getFirst().get("track"), "what the page sent");
         later.runAll();
         assertEquals(1, given.size(), "the wait was let go: nothing more");
+    }
+
+    /** What the script answers on another site's page is that page's, never the bridge's headers. */
+    @Test
+    void headersFromAnotherSitesPageAreNeverTaken() {
+        SignIns.Embed site = new SignIns.Embed(SignIns.Embed.Mode.CAPTURE, Network.LINKEDIN, linkedin()).asked(7);
+        String planted = "{\"x-li-track\":\"{\\\"clientVersion\\\":\\\"evil\\\"}\",\"x-li-page-instance\":\"urn:li:page:x\"}";
+        assertFalse(watch.seen(site, new SignIns.Seen("https://evil.example/feed/", SIGNED_IN, planted)));
+        assertTrue(given.isEmpty(), "nothing taken from another site");
     }
 
     @Test

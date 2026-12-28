@@ -32,6 +32,7 @@ class RedactorTest {
         // A GIF provider's key rides in its search's address (Giphy's api_key): one log of the address would keep it.
         hidden("GET /v1/gifs/search?api_key=gq7Zk2Lm9Pw&q=hola", "gq7Zk2Lm9Pw");
         hidden("{\"apiKey\": \"gq7Zk2Lm9Pw\"}", "gq7Zk2Lm9Pw");
+        hidden("x-api-key: gq7Zk2Lm9Pw", "gq7Zk2Lm9Pw");
     }
 
     @Test

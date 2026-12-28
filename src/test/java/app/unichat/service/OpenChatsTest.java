@@ -227,11 +227,11 @@ class OpenChatsTest {
         Message mine = new Message("$mine", "!c", "@me", "Yo", true, NOW);
         java.util.Objects.requireNonNull(svc.messages.get("!c")).add(mine);
         told.clear();
-        views.showDemoSendNote("!c", true);
+        views.demos().sendNote("!c", true);
         assertEquals(app.unichat.model.MessageStatus.FAILED, mine.status());
         assertEquals(I18n.t("send.failedNoConnection", Network.TELEGRAM.displayName()), mine.sendNote());
         assertTrue(told.contains("!c"), "the windows draw it again");
-        views.showDemoSendNote("!c", false);
+        views.demos().sendNote("!c", false);
         assertEquals(app.unichat.model.MessageStatus.SENDING, mine.status());
         assertEquals(I18n.t("send.waitingForConnection"), mine.sendNote());
     }

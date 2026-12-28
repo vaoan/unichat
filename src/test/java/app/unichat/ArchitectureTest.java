@@ -239,7 +239,7 @@ class ArchitectureTest {
                         (com.tngtech.archunit.core.domain.JavaMethodCall call) -> call.getTarget().getOwner()
                                 .isAssignableTo(app.unichat.model.Message.class)
                                 && says.contains(call.getTarget().getName())))
-                .because("the core's message changes and every window is told (Timeline.onChanged); a snapshot's too (WindowViews.showDemo*)")
+                .because("the core's message changes and every window is told (Timeline.onChanged); a snapshot's too (WindowViews.demos)")
                 .check(APP);
     }
 

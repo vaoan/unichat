@@ -51,7 +51,7 @@ public final class SiteWatch {
             if (done) return true;
             values = switch (embed.mode()) {
                 case COOKIES -> cookies(embed.spec(), seen);
-                case TOKEN -> token(seen.script());
+                case TOKEN -> token(seen);
                 case CAPTURE -> capture(embed, seen);
             };
             if (values == null) return false;
@@ -67,8 +67,11 @@ public final class SiteWatch {
         stopWaiting();
     }
 
-    private static @Nullable Map<String, String> token(@Nullable String returned) {
-        return returned != null && DiscordToken.isToken(returned) ? Map.of(SignIns.Embed.TOKEN, returned) : null;
+    /** Discord's token, only from its own app once signed in: a page elsewhere could hand over a stranger's. */
+    private static @Nullable Map<String, String> token(SignIns.Seen seen) {
+        String returned = seen.script();
+        return DiscordToken.signedIn(seen.location()) && returned != null && DiscordToken.isToken(returned)
+                ? Map.of(SignIns.Embed.TOKEN, returned) : null;
     }
 
     private static @Nullable Map<String, String> cookies(CookieSpec spec, SignIns.Seen seen) {
@@ -87,7 +90,8 @@ public final class SiteWatch {
         Map<String, String> cookies = new LinkedHashMap<>();
         for (SignIns.SiteCookie c : seen.cookies()) if (BridgeCookies.belongs(c.domain(), domain)) cookies.put(c.name(), c.value());
         if (!BridgeCookies.signedIn(embed.network(), cookies)) return null;
-        Map<String, String> headers = headers(script);
+        // Headers only from the bridge's own site's pages: another site's could fill the script's answer with its own.
+        Map<String, String> headers = BridgeCookies.belongs(host(seen.location()), domain) ? headers(script) : Map.of();
         Map<String, String> values = BridgeCookies.captured(params, seen.location(), cookies, headers);
         if (values != null) return values;
         // Signed in, but the page isn't showing its headers: give it a moment, then manage without them if that's possible.
@@ -123,6 +127,15 @@ public final class SiteWatch {
         if (w != null) w.run();
         waiting = null;
         fallback = null;
+    }
+
+    private static @Nullable String host(@Nullable String location) {
+        if (location == null) return null;
+        try {
+            return java.net.URI.create(location).getHost();
+        } catch (IllegalArgumentException e) {
+            return null;
+        }
     }
 
     private static Map<String, String> headers(String json) {
