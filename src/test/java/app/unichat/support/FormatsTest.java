@@ -156,7 +156,7 @@ class FormatsTest {
         java.util.Locale before = I18n.locale();
         try {
             I18n.use("en");
-            assertEquals("25 Oct 2026, 22:04", Formats.dateTime(java.time.Instant.parse("2026-10-26T03:04:05Z"), java.time.ZoneId.of("America/Bogota")));
+            assertEquals("25 Oct 2026, 22:04", Formats.dateTime(Instant.parse("2026-10-26T03:04:05Z"), java.time.ZoneId.of("America/Bogota")));
         } finally {
             I18n.use(before.getLanguage());
         }

@@ -109,8 +109,8 @@ class CaptureRetakeUiTest {
         MockChatService svc = new MockChatService();
         StackPane overlay = new StackPane();
         app.unichat.api.Forwards real = app.unichat.service.WindowViews.ofItsOwn(svc).composing().forwards("capture");
-        app.unichat.api.Forwards forwards = (app.unichat.api.Forwards) java.lang.reflect.Proxy.newProxyInstance( // NOPMD: UseProperClassLoader, made where its interface was loaded
-                app.unichat.api.Forwards.class.getClassLoader(), new Class<?>[]{app.unichat.api.Forwards.class},
+        app.unichat.api.Forwards forwards = (app.unichat.api.Forwards) java.lang.reflect.Proxy.newProxyInstance(
+                app.unichat.api.Forwards.class.getClassLoader(), new Class<?>[]{app.unichat.api.Forwards.class}, // NOPMD: UseProperClassLoader, made where its interface was loaded
                 (p, m, args) -> m.getName().equals("captureFooter") ? "the core's footer" : m.invoke(real, args));
         List<String> footers = new CopyOnWriteArrayList<>();
         CaptureSheet sheet = new CaptureSheet(svc, forwards, n -> overlay.getChildren().setAll(n), () -> overlay.getChildren().clear(), t -> { });

@@ -551,8 +551,8 @@ public final class MainView extends StackPane {
     }
 
     /** What a deleted message said, as {@code versions} gives it for the open chat's id (snapshot diagnostics). */
-    public void showSavedText(java.util.function.Function<String, java.util.List<app.unichat.service.Saving.Version>> versions) {
-        app.unichat.model.Chat c = thread.chat();
+    public void showSavedText(java.util.function.Function<String, List<app.unichat.service.Saving.Version>> versions) {
+        Chat c = thread.chat();
         if (c != null) thread.showSavedText(versions.apply(c.id()));
     }
 

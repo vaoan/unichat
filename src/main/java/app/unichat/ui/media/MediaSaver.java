@@ -18,13 +18,19 @@ import java.util.function.Consumer;
 public final class MediaSaver {
     private MediaSaver() {}
 
-    /** Where the person saves, offered {@code suggested} first; null: not saved. A test's own instead of the dialog. */
-    static BiFunction<@Nullable Window, String, @Nullable File> choose = (owner, suggested) -> {
+    /** Where the person saves, offered {@code suggested} first; null: not saved. */
+    static final BiFunction<@Nullable Window, String, @Nullable File> DIALOG = (owner, suggested) -> {
         FileChooser fc = new FileChooser();
         fc.setTitle(I18n.t("saver.title"));
         fc.setInitialFileName(suggested);
         return fc.showSaveDialog(owner);
     };
+    private static volatile BiFunction<@Nullable Window, String, @Nullable File> choose = DIALOG;
+
+    /** A test's own way to choose instead of the dialog ({@link #DIALOG} puts it back). */
+    static void choosing(BiFunction<@Nullable Window, String, @Nullable File> how) {
+        choose = how;
+    }
 
     /** Asks where to save, offering the core's safe name for it (dated in its zone), then copies the downloaded file there. */
     public static void save(@Nullable Window owner, MediaSource svc, Message m, Consumer<String> toast) {

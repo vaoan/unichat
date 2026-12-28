@@ -85,7 +85,7 @@ public final class MessageMedia {
         if (url != null) {
             MediaLoading.track(box, progress -> loadMedia(svc, view, m, (int) (dw * 2), (int) (dh * 2), progress));
             // A link's GIF is on the web, not on the server: nothing the library could send again.
-        if (MessageActions.isStickerOrGif(m) && url.startsWith(Mxc.SCHEME)) seen.accept(app.unichat.model.MediaLibrary.of(m));
+        if (MessageActions.isStickerOrGif(m) && url.startsWith(Mxc.SCHEME)) seen.accept(MediaLibrary.of(m));
             if (m.isReelLink()) {
                 box.getChildren().add(playBadge());
                 clickable(box, I18n.t("media.reelOpen"), () -> openReel(m));
@@ -191,7 +191,7 @@ public final class MessageMedia {
         else box.getChildren().add(new InlineVideo(svc, m.mediaUrl(), dw, dh, () -> fileNode(m)));
         // A link's GIF is on the web, not on the server: nothing the library could send again.
         String url = m.mediaUrl(); // there: it plays inline
-        if (MessageActions.isStickerOrGif(m) && url != null && url.startsWith(Mxc.SCHEME)) seen.accept(app.unichat.model.MediaLibrary.of(m));
+        if (MessageActions.isStickerOrGif(m) && url != null && url.startsWith(Mxc.SCHEME)) seen.accept(MediaLibrary.of(m));
         clickable(box, I18n.t(sticker ? "media.stickerOpen" : "media.videoOpen"), () -> openVideo(m));
         return box;
     }

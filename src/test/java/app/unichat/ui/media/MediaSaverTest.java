@@ -17,7 +17,6 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 
 /** "Guardar como…" offers the name the core gives (a message's, a picture's in HTML), never one of the window's. */
 class MediaSaverTest {
-    private final java.util.function.BiFunction<javafx.stage.@Nullable Window, String, java.io.@Nullable File> real = MediaSaver.choose;
     private final List<String> offered = new CopyOnWriteArrayList<>();
 
     /** The core's names, which no window would make up. */
@@ -29,15 +28,15 @@ class MediaSaverTest {
 
     @AfterEach
     void putBack() {
-        MediaSaver.choose = real;
+        MediaSaver.choosing(MediaSaver.DIALOG);
     }
 
     @Test
     void itOffersTheCoresNames() {
-        MediaSaver.choose = (owner, suggested) -> {
+        MediaSaver.choosing((owner, suggested) -> {
             offered.add(suggested);
             return null; // not saved
-        };
+        });
         Message m = new Message("$1", "!c", "@a", "Ana", false, Instant.EPOCH);
         m.setType(MessageType.IMAGE);
         m.setMediaUrl("mxc://s/p");
