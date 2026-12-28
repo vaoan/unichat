@@ -36,8 +36,18 @@ final class EmojiArt {
 
     private static @Nullable Set<String> pieces;
     private static @Nullable CompletableFuture<Map<String, Image>> pictures;
-    /** Emoji met in messages (skin tones included, not only the list's): their picture, or none when JavaFX draws them whole. */
-    private static final Map<String, java.util.Optional<Image>> MET = new HashMap<>();
+    /** Joined emoji kept measured (and drawn): the most recently met. */
+    static final int KEPT = 500;
+    /**
+     * Emoji met in messages (skin tones included, not only the list's): their picture, or none when JavaFX draws them
+     * whole. Strangers' text can hold any number of different ones: the {@link #KEPT} most recently met stay.
+     */
+    private static final Map<String, java.util.Optional<Image>> MET = app.unichat.support.BoundedMap.byUse(KEPT);
+
+    /** How many joined emoji are kept measured now (tests). On the FX thread. */
+    static int metCount() {
+        return MET.size();
+    }
 
     /** A run of a message's text, or one emoji in it to show as {@code picture}. */
     record Segment(String text, @Nullable Image picture) {}
