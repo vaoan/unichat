@@ -11,7 +11,7 @@ Each package may only depend on the ones below it. `ArchitectureTest` checks thi
 |---|---|---|
 | root (`app.unichat`) | Startup: creates and wires everything. Nothing depends on it | everything |
 | `ui` | JavaFX screens. The only package (besides the root) that uses JavaFX | what's below, except `matrix` |
-| `matrix` | `ChatService` over Matrix | `service`, `bridge`, `gif`, `links`, `login`, `model`, `settings`, `support`, `video` (converting a photo before sending it) |
+| `matrix` | `ChatService` over Matrix | `service`, `bridge`, `codec` (stickers converted to send, favourites' previews), `gif`, `links`, `login`, `model`, `settings`, `support`, `video` (converting a photo before sending it) |
 | `api` | The boundary: the roles the window uses from the core and the records they carry (`Core` holds them) | `model`, `support` |
 | `service` | The API the UI uses (`ChatService`, `BridgeAccess`), the windows' state and settings' pages (`service.pages`) and demo mode | `api`, `codec` (the converter's page), `login`, `model`, `settings`, `support` |
 | `server` | Local server: installs, starts and watches tuwunel and the bridges | `bridge`, `settings`, `support` |

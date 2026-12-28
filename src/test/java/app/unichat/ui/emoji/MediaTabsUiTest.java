@@ -36,7 +36,7 @@ class MediaTabsUiTest {
     private static final MediaLibrary.Item THREE = new MediaLibrary.Item(MediaLibrary.Kind.STICKER, "mxc://demo/three", "image/png", 8, 8, null);
 
     private static Picks.Tile tile(MediaLibrary.Item i, String a11y) {
-        return new Picks.Tile(i, a11y, app.unichat.service.MediaStandIns.tile(i));
+        return new Picks.Tile(i, a11y, app.unichat.service.MediaStandIns.tile(i), null);
     }
 
     /** In an order no tab would choose itself, with words no tab has: only drawing them shows them. */

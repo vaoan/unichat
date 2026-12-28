@@ -8,7 +8,7 @@ import app.unichat.support.I18n;
 import app.unichat.ui.SearchFields;
 import app.unichat.ui.media.MediaLoading;
 import app.unichat.ui.media.MediaTile;
-import app.unichat.ui.media.MessageMedia;
+import app.unichat.ui.media.TilePreview;
 import javafx.scene.Node;
 import javafx.scene.control.ScrollPane;
 import javafx.scene.control.TextField;
@@ -102,7 +102,7 @@ public final class GifGrid extends VBox {
         ImageView probe = new ImageView();
         Runnable send = () -> send(i);
         StackPane tile = MediaTile.of(probe, TILE_W, TILE_H, "gif-tile", t.a11y(), accepted, send);
-        MediaLoading.track(tile, progress -> MessageMedia.loadMedia(svc, probe, t.picture(), TILE_W * 2, TILE_H * 2, progress));
+        MediaLoading.track(tile, progress -> TilePreview.load(svc, probe, t.picture(), t.preview(), TILE_W * 2, TILE_H * 2, progress));
         // Favourites keep the provider's address; sending one later downloads it again.
         LibraryMenu.attach(tile, picks, i, this::chatId, new LibraryMenu.Doing(send, svc, null), toast);
         return tile;

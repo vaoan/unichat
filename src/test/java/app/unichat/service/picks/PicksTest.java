@@ -515,6 +515,25 @@ class PicksTest {
         assertEquals(List.of(), tab.notices());
     }
 
+    /** A favourite sticker's tile says the core keeps a very small preview of it, wherever it's drawn; no other tile does. */
+    @Test
+    void aFavouriteStickersTileHasThePreviewTheCoreKeeps() {
+        picks.toggleFavorite(MediaLibrary.emoji("😀"));
+        picks.toggleFavorite(sticker);
+        Picks.MediaTab favourites = picks.favoritesTab(chat);
+        assertEquals(sticker.url(), favourites.sections().get(1).tiles().get(0).preview(), "the favourites tab's sticker");
+        assertNull(favourites.sections().get(0).tiles().get(0).preview(), "an emoji has no copy");
+        Picks.MediaTab stickers = picks.stickerTab(chat, "");
+        assertEquals("favorites", stickers.sections().get(0).id());
+        assertEquals(sticker.url(), stickers.sections().get(0).tiles().get(0).preview(), "the stickers tab's favourites");
+        MediaLibrary.Item gif = new MediaLibrary.Item(MediaLibrary.Kind.GIF, "mxc://s/gif", "image/gif", 8, 8, null);
+        picks.toggleFavorite(gif);
+        assertEquals(gif.url(), picks.gifTab(chat, "").sections().get(0).tiles().get(0).preview(), "the GIF tab's favourites");
+        assertEquals(gif.url(), picks.favoritesTab(chat).sections().get(2).tiles().get(0).preview(), "the favourites tab's GIFs");
+        assertNull(new MediaTabs(picks, url -> false).said(chat, List.of(new Picks.Sticker(sticker, "x"))).get(0).preview(),
+                "a sticker found or in a set");
+    }
+
     @Test
     void aProvidersGifsTileLoadsItsPreviewAndIsSeenBigAsItself() {
         MediaLibrary.Item gif = new Gif("p", "1", "cat", "https://p/s.gif", "https://p/g.mp4", "https://p/g.gif", 10, 10).item();

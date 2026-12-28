@@ -35,6 +35,14 @@ public final class AnimDump {
         return BundledTools.find("unichat.animDump", null, "anim_dump");
     }
 
+    /**
+     * A folder of its own in the temp folder for a decode's or a conversion's files: one Unichat stopped in the middle of
+     * (a restart for memory halts the JVM, no {@code finally} runs) is swept at the next start ({@link #sweep}).
+     */
+    public static Path tempFolder() throws IOException {
+        return Files.createTempDirectory(PREFIX);
+    }
+
     /** The frames, oldest first, each the whole canvas; null when there's no anim_dump or it can't read the file. */
     public static @Nullable List<BufferedImage> frames(Path webp) {
         return frames(webp, f -> f);
@@ -49,7 +57,7 @@ public final class AnimDump {
         if (tool == null) return null;
         Path dir = null;
         try {
-            dir = Files.createTempDirectory(PREFIX);
+            dir = tempFolder();
             Processes.Result r = Processes.capture(List.of(tool.toString(), "-folder", dir.toString(), "-prefix", "f", "-pam",
                     webp.toAbsolutePath().toString()), TIMEOUT_SECONDS);
             if (!r.finished() || r.exit() != 0) return null;

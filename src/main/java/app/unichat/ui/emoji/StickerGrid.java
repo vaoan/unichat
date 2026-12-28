@@ -9,7 +9,7 @@ import app.unichat.ui.Icons;
 import app.unichat.ui.SearchFields;
 import app.unichat.ui.media.MediaLoading;
 import app.unichat.ui.media.MediaTile;
-import app.unichat.ui.media.MessageMedia;
+import app.unichat.ui.media.TilePreview;
 import javafx.scene.Node;
 import javafx.scene.control.ScrollPane;
 import javafx.scene.control.TextField;
@@ -117,7 +117,7 @@ public final class StickerGrid extends ScrollPane {
         ImageView view = new ImageView();
         Runnable send = () -> send(item, after);
         StackPane tile = MediaTile.of(view, TILE, TILE, "sticker-tile", t.a11y(), accepted, send);
-        MediaLoading.track(tile, progress -> MessageMedia.loadMedia(svc, view, t.picture(), TILE * 2, TILE * 2, progress));
+        MediaLoading.track(tile, progress -> TilePreview.load(svc, view, t.picture(), t.preview(), TILE * 2, TILE * 2, progress));
         LibraryMenu.attach(tile, picks, item, this::chatId, new LibraryMenu.Doing(send, svc, this::showPack), toast);
         return tile;
     }
