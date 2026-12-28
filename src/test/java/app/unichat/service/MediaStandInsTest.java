@@ -1,0 +1,112 @@
+package app.unichat.service;
+
+import app.unichat.model.Message;
+import app.unichat.model.MessageType;
+import org.junit.jupiter.api.Test;
+import org.jspecify.annotations.Nullable;
+
+import java.time.Instant;
+import java.time.ZoneId;
+
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertTrue;
+
+/** What the core gives a window for media that isn't a message, and the names files are saved under. */
+class MediaStandInsTest {
+    private static Message media(MessageType type, @Nullable String fileName, @Nullable String mime) {
+        Message m = new Message("$1", "!c", "@a", "Ana", false, Instant.parse("2026-10-26T15:04:05Z"));
+        m.setType(type);
+        m.setMediaUrl("mxc://s/abc");
+        m.setMimeType(mime);
+        m.setFileName(fileName);
+        return m;
+    }
+
+    private static final ZoneId BOGOTA = ZoneId.of("America/Bogota");
+
+    @Test
+    void keepsTheOriginalName() {
+        assertEquals("factura marzo.pdf", MediaStandIns.saveName(media(MessageType.FILE, "factura marzo.pdf", "application/pdf"), BOGOTA));
+    }
+
+    @Test
+    void neverAPathOutsideTheChosenFolder() {
+        assertEquals("passwd", MediaStandIns.saveName(media(MessageType.FILE, "../../etc/passwd", null), BOGOTA));
+        assertEquals("evil.exe", MediaStandIns.saveName(media(MessageType.FILE, "C:\\Windows\\evil.exe", null), BOGOTA));
+    }
+
+    @Test
+    void namedFromTheMessageTimeWhenThereIsNoName() {
+        assertEquals("image-20261026-100405.jpg", MediaStandIns.saveName(media(MessageType.IMAGE, null, "image/jpeg"), BOGOTA));
+        assertEquals("sticker-20261026-100405.webp", MediaStandIns.saveName(media(MessageType.STICKER, "sticker", "image/webp"), BOGOTA));
+        assertEquals("video-20261026-100405.mp4", MediaStandIns.saveName(media(MessageType.VIDEO, "", "video/mp4"), BOGOTA));
+    }
+
+    @Test
+    void addsTheExtensionWhenTheNameHasNone() {
+        assertEquals("foto.png", MediaStandIns.saveName(media(MessageType.IMAGE, "foto", "image/png"), BOGOTA));
+    }
+
+    @Test
+    void theMimeParametersDontHideTheExtension() {
+        assertEquals("nota.ogg", MediaStandIns.saveName(media(MessageType.AUDIO, "nota", "audio/ogg; codecs=opus"), BOGOTA));
+        assertEquals("audio-20261026-100405.ogg", MediaStandIns.saveName(media(MessageType.AUDIO, null, "AUDIO/OGG;codecs=opus"), BOGOTA));
+    }
+
+    @Test
+    void knowsWhatTheDownloaderKnows() {
+        assertEquals("grabacion.wav", MediaStandIns.saveName(media(MessageType.AUDIO, "grabacion", "audio/wav"), BOGOTA));
+        assertEquals("clip.mov", MediaStandIns.saveName(media(MessageType.VIDEO, "clip", "video/quicktime"), BOGOTA), "a saved file keeps its real type");
+    }
+
+    @Test
+    void namesWindowsWouldMisreadAreCleaned() {
+        assertEquals("C_evil.exe", MediaStandIns.saveName(media(MessageType.FILE, "C:evil.exe", null), BOGOTA));
+        assertEquals("foo.txt_ads", MediaStandIns.saveName(media(MessageType.FILE, "foo.txt:ads", null), BOGOTA));
+        assertEquals("a_b_.pdf", MediaStandIns.saveName(media(MessageType.FILE, "a<b>.pdf", null), BOGOTA));
+        assertEquals("_CON.txt", MediaStandIns.saveName(media(MessageType.FILE, "CON.txt", null), BOGOTA));
+        assertEquals("nota", MediaStandIns.saveName(media(MessageType.FILE, "nota. . ", null), BOGOTA));
+        assertTrue(MediaStandIns.saveName(media(MessageType.FILE, "x".repeat(400) + ".pdf", null), BOGOTA).length() <= 200);
+        assertTrue(MediaStandIns.saveName(media(MessageType.FILE, "x".repeat(400) + ".pdf", null), BOGOTA).endsWith(".pdf"));
+    }
+
+    @Test
+    void aLinksFileIsNamedByItsAddressDecodedWithoutItsQuery() {
+        assertEquals("mi clip+1.mp4", MediaStandIns.nameOf("https://x.example/a/mi%20clip+1.mp4?t=3#x"));
+        assertEquals("https://x.example/", MediaStandIns.nameOf("https://x.example/"), "no name: the address");
+        assertEquals("a%zz.mp4", MediaStandIns.nameOf("https://x.example/a%zz.mp4"), "a stranger's address that isn't encoded right is named as written");
+    }
+
+    @Test
+    void aLinksSoundIsAudioAndItsVideoSaysWhetherItsAGif() {
+        app.unichat.model.LinkMedia sound = new app.unichat.model.LinkMedia(app.unichat.model.LinkMedia.Kind.AUDIO, "https://x.example/s.mp3", "audio/mpeg", 5);
+        Message a = MediaStandIns.link(sound, "!c", 0, 0, false, Instant.EPOCH);
+        assertEquals(MessageType.AUDIO, a.type());
+        assertEquals("s.mp3", a.audioName());
+        app.unichat.model.LinkMedia clip = new app.unichat.model.LinkMedia(app.unichat.model.LinkMedia.Kind.VIDEO, "https://x.example/v.mp4", "video/mp4", 10);
+        Message v = MediaStandIns.link(clip, "!c", 320, 240, true, Instant.EPOCH);
+        assertEquals(MessageType.VIDEO, v.type());
+        assertTrue(v.playsInline(), "a GIF plays by itself");
+        assertEquals("!c", v.chatId());
+        assertEquals(320, v.width());
+    }
+
+    @Test
+    void aLibraryItemIsMediaAndAProvidersGifsTileIsItsPreview() {
+        app.unichat.model.MediaLibrary.Item sticker = new app.unichat.model.MediaLibrary.Item(app.unichat.model.MediaLibrary.Kind.STICKER, "mxc://s/st", "image/webp", 64, 64, null);
+        assertEquals(MessageType.STICKER, MediaStandIns.library(sticker).type());
+        assertTrue(MediaStandIns.library(sticker).mayBeAnimated());
+        app.unichat.model.MediaLibrary.Item gif = new app.unichat.model.Gif("p", "1", "cat", "https://p.example/s.gif", "https://p.example/g.mp4",
+                "https://p.example/g.gif", 10, 10).item();
+        Message tile = MediaStandIns.tile(gif);
+        assertEquals("https://p.example/s.gif", tile.mediaUrl(), "the provider's preview, not its MP4");
+        assertEquals("https://p.example/g.mp4", MediaStandIns.library(gif).mediaUrl(), "seen big and saved: the GIF itself");
+        app.unichat.model.MediaLibrary.Item ours = new app.unichat.model.MediaLibrary.Item(app.unichat.model.MediaLibrary.Kind.GIF, "mxc://s/g", "video/mp4", 10, 10, null);
+        assertEquals("mxc://s/g", MediaStandIns.tile(ours).mediaUrl(), "one on the server is itself");
+    }
+
+    @Test
+    void aPictureInHtmlIsNamedAsAnImageOfThatMoment() {
+        assertEquals("image-20261026-100405", MediaStandIns.pictureName("https://x.example/p", Instant.parse("2026-10-26T15:04:05Z"), BOGOTA));
+    }
+}

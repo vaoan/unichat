@@ -14,6 +14,7 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertNotEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
+import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
@@ -158,5 +159,31 @@ class MessageTest {
         assertFalse(m.playsInline());
         m.setMimeType("video/webm");
         assertTrue(m.playsInline());
+    }
+    private static Message media(MessageType type, @org.jspecify.annotations.Nullable String mime, @org.jspecify.annotations.Nullable String name) {
+        Message m = new Message("1", "!c", "@a", "a", false, Instant.now());
+        m.setType(type);
+        m.setMimeType(mime);
+        m.setFileName(name);
+        return m;
+    }
+
+    @Test
+    void stickersGifsAndWebpSkipStaticThumbnails() {
+        assertTrue(media(MessageType.STICKER, null, null).mayBeAnimated());
+        assertTrue(media(MessageType.IMAGE, "image/gif", null).mayBeAnimated());
+        assertTrue(media(MessageType.IMAGE, "image/webp", null).mayBeAnimated());
+        assertTrue(media(MessageType.IMAGE, "video/mp4", null).mayBeAnimated(), "a saved GIF that came as an MP4");
+        assertFalse(media(MessageType.IMAGE, "image/jpeg", null).mayBeAnimated(), "photos keep using server thumbnails");
+    }
+
+    @Test
+    void aVoiceNoteIsOggAudioAndShowsNoName() {
+        assertTrue(media(MessageType.AUDIO, "audio/ogg; codecs=opus", "voice.ogg").isVoiceNote());
+        assertTrue(media(MessageType.AUDIO, "AUDIO/OGG", "x").isVoiceNote());
+        assertNull(media(MessageType.AUDIO, "audio/ogg", "voice.ogg").audioName(), "a voice note needs no name");
+        assertEquals("song.mp3", media(MessageType.AUDIO, "audio/mpeg", "song.mp3").audioName());
+        assertNull(media(MessageType.AUDIO, "audio/mpeg", null).audioName());
+        assertFalse(media(MessageType.FILE, "audio/ogg", "a.ogg").isVoiceNote(), "an Ogg sent as a file is a file");
     }
 }

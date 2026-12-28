@@ -427,4 +427,98 @@ class PicksTest {
         assertEquals(Picks.Viewer.PICTURE, picks.viewer(sticker));
         assertEquals(Picks.Viewer.PICTURE, picks.viewer(new MediaLibrary.Item(MediaLibrary.Kind.GIF, "mxc://s/n", null, 8, 8, null)));
     }
+
+    private static List<String> ids(Picks.MediaTab tab) {
+        return tab.sections().stream().map(Picks.TileSection::id).toList();
+    }
+
+    @Test
+    void theStickersTabStartsWithFavouritesThenRecentsEachSaidByTheCore() {
+        MediaLibrary.Item recent = new MediaLibrary.Item(MediaLibrary.Kind.STICKER, "mxc://s/r", "image/png", 8, 8, null);
+        picks.used(recent);
+        picks.toggleFavorite(sticker);
+        Picks.MediaTab tab = picks.stickerTab(chat, "");
+        assertTrue(tab.accepted());
+        assertEquals(List.of("favorites", "recents"), ids(tab));
+        Picks.TileSection favorites = tab.sections().get(0);
+        assertEquals(I18n.t("library.favorites"), favorites.title());
+        assertTrue(favorites.rebuild(), "the favourites offer to be rebuilt");
+        assertFalse(tab.sections().get(1).rebuild());
+        assertEquals(sticker, favorites.tiles().get(0).item());
+        assertEquals(I18n.t("library.tileSend", I18n.t("library.stickerFavorite")), favorites.tiles().get(0).a11y());
+        assertEquals(I18n.t("library.tileSend", I18n.t("library.stickerRecent")), tab.sections().get(1).tiles().get(0).a11y());
+        assertEquals(List.of(), tab.notices());
+    }
+
+    @Test
+    void aChatThatRefusesStickersHasItsTabSaySoAndEachTileToo() throws Exception {
+        picks.toggleFavorite(sticker);
+        refuseAll();
+        Picks.MediaTab tab = picks.stickerTab(chat, "");
+        assertFalse(tab.accepted());
+        assertEquals(List.of(I18n.t("sticker.networkRefuses")), tab.notices());
+        assertEquals(I18n.t("library.stickerTileRefused", I18n.t("library.stickerFavorite")), tab.sections().get(0).tiles().get(0).a11y());
+        assertEquals(I18n.t("library.stickerTileRefused", "x"), picks.tileText(chat, MediaLibrary.Kind.STICKER, "x"));
+        assertEquals(I18n.t("library.gifTileRefused", "x"), picks.tileText(chat, MediaLibrary.Kind.GIF, "x"));
+        assertEquals(I18n.t("library.tileSend", "x"), picks.tileText(null, MediaLibrary.Kind.GIF, "x"), "no chat open: any");
+    }
+
+    @Test
+    void anEmptyStickersTabSaysThereAreNoneUnlessItHasSets() {
+        assertFalse(picks.sets().isEmpty(), "the demo has a set");
+        Picks.MediaTab withSets = picks.stickerTab(chat, "");
+        assertEquals(List.of(), withSets.sections());
+        assertEquals(List.of(), withSets.notices(), "the sets follow");
+        Picks noSets = (Picks) java.lang.reflect.Proxy.newProxyInstance(Picks.class.getClassLoader(), new Class<?>[]{Picks.class}, // NOPMD: UseProperClassLoader, made where its interface was loaded
+                (p, m, args) -> m.getName().equals("sets") ? List.of() : m.invoke(picks, args));
+        assertEquals(List.of(I18n.t("sticker.none")), new MediaTabs(noSets).stickers(chat, "").notices());
+    }
+
+    @Test
+    void aStickerSearchIsItsFoundSectionWithItsNotice() {
+        Picks.MediaTab tab = picks.stickerTab(chat, "nothing-at-all");
+        assertEquals(List.of(), tab.sections());
+        assertEquals(List.of(I18n.t("sticker.searchNone", "nothing-at-all")), tab.notices());
+    }
+
+    @Test
+    void theGifsTabHasTheLibraryOnlyWithNoSearchThenTheResults() {
+        MediaLibrary.Item gif = new MediaLibrary.Item(MediaLibrary.Kind.GIF, "mxc://s/g", "image/gif", 8, 8, null);
+        picks.toggleFavorite(gif);
+        picks.searchGifs("");
+        later.runAll();
+        Picks.MediaTab tab = picks.gifTab(chat, "");
+        assertEquals(List.of("favorites", "results"), ids(tab));
+        assertEquals(I18n.t("library.tileSend", I18n.t("library.gifFavorite")), tab.sections().get(0).tiles().get(0).a11y());
+        Picks.TileSection results = tab.sections().get(1);
+        assertEquals(I18n.t("gif.trending"), results.title());
+        assertEquals(I18n.t("library.tileSend", "GIF"), results.tiles().get(0).a11y(), "a GIF without a title is said as one");
+        assertEquals(List.of("results"), ids(picks.gifTab(chat, "cat")), "a search shows only what it found");
+    }
+
+    @Test
+    void theGifsTabWithNoProviderIsOnlyHowToTurnOneOn() {
+        Core.use(GifSearching.NONE);
+        Picks.MediaTab tab = picks.gifTab(chat, "");
+        assertEquals(List.of(new Picks.TileSection("results", "", I18n.t("gif.needProvider"), List.of(), false)), tab.sections());
+    }
+
+    @Test
+    void theFavouritesTabHasEachKindsSectionOrSaysThereAreNone() {
+        assertEquals(List.of(I18n.t("favorites.none")), picks.favoritesTab(chat).notices());
+        picks.toggleFavorite(MediaLibrary.emoji("😀"));
+        picks.toggleFavorite(sticker);
+        Picks.MediaTab tab = picks.favoritesTab(chat);
+        assertEquals(List.of("emoji", "stickers"), ids(tab));
+        assertEquals(picks.emoji("😀").a11y(), tab.sections().get(0).tiles().get(0).a11y());
+        assertEquals(List.of(), tab.notices());
+    }
+
+    @Test
+    void aProvidersGifsTileLoadsItsPreviewAndIsSeenBigAsItself() {
+        MediaLibrary.Item gif = new Gif("p", "1", "cat", "https://p/s.gif", "https://p/g.mp4", "https://p/g.gif", 10, 10).item();
+        assertEquals("https://p/s.gif", picks.tilePicture(gif).mediaUrl());
+        assertEquals("https://p/g.mp4", picks.media(gif).mediaUrl());
+        assertEquals(app.unichat.model.MessageType.STICKER, picks.media(sticker).type());
+    }
 }

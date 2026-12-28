@@ -45,9 +45,10 @@ public final class LibraryMenu {
     }
 
     /** In its own window, as big as it is, by the viewer the core says: the picture viewer, or the video one. */
-    public static void enlarge(javafx.stage.Window owner, app.unichat.service.MediaSource svc, MediaLibrary.Item item, Picks.Viewer viewer,
+    public static void enlarge(javafx.stage.Window owner, app.unichat.service.MediaSource svc, Picks picks, MediaLibrary.Item item,
                                Consumer<String> toast) {
-        app.unichat.model.Message m = MediaItems.message(item);
+        Picks.Viewer viewer = picks.viewer(item);
+        app.unichat.model.Message m = picks.media(item); // the core's: as a chat's media
         String title = I18n.t(item.kind() == MediaLibrary.Kind.STICKER ? "library.kind.sticker" : "library.kind.gif");
         switch (viewer) {
             case VIDEO -> MediaOpening.video(owner, svc, m, title, null, toast); // a sticker or GIF: silent, nothing to pause
@@ -70,7 +71,7 @@ public final class LibraryMenu {
             case USE -> doing.use().run();
             case ENLARGE -> {
                 app.unichat.service.MediaSource svc = doing.svc();
-                if (svc != null) enlarge(from.getScene().getWindow(), svc, item, picks.viewer(item), toast);
+                if (svc != null) enlarge(from.getScene().getWindow(), svc, picks, item, toast);
             }
             case SHOW_SET -> {
                 Consumer<String> show = doing.showSet();

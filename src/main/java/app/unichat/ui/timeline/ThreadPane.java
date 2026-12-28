@@ -37,7 +37,6 @@ import javafx.scene.layout.StackPane;
 import javafx.scene.layout.VBox;
 import org.jspecify.annotations.Nullable;
 
-import java.time.ZoneId;
 import java.util.List;
 import java.util.Locale;
 import java.util.function.Consumer;
@@ -138,7 +137,7 @@ public final class ThreadPane extends BorderPane {
             sendQueueView.onChange().run();
         });
         messageActions.setOnSavedText(m -> {
-            if (savedTextSheet != null) savedTextSheet.show(app.unichat.service.Savings.of(svc).said(m));
+            if (savedTextSheet != null) savedTextSheet.show(app.unichat.service.Savings.of(svc).versions(m));
         });
         scroll = new TimelineScroll(list, rows, this, () -> chat != null, this::loadOlder);
         headerButtons = headerButtons();
@@ -433,7 +432,7 @@ public final class ThreadPane extends BorderPane {
                 new app.unichat.model.SavedText(m.id(), shownChatId(), at, at, m.senderName(), m.senderId(), m.outgoing(), m.body().toLowerCase(Locale.ROOT), true),
                 new app.unichat.model.SavedText(m.id(), shownChatId(), at, at.plusSeconds(5), m.senderName(), m.senderId(), m.outgoing(), m.body() + "…", false),
                 new app.unichat.model.SavedText(m.id(), shownChatId(), at, at.plusSeconds(90), m.senderName(), m.senderId(), m.outgoing(), m.body(), false));
-        savedTextSheet.show(java.util.concurrent.CompletableFuture.completedFuture(versions));
+        savedTextSheet.show(java.util.concurrent.CompletableFuture.completedFuture(app.unichat.service.SavedVersions.of(versions)));
     }
 
     /** Snapshot diagnostics: the sheet for the newest message, or ({@code several}) the newest three picked. */
@@ -508,8 +507,9 @@ public final class ThreadPane extends BorderPane {
         composer.hearAhead(); // a voice note that just arrived is ready when a draft answers it
         if (forceBottom) rows.setAll(next);
         else RowUpdates.update(rows, next);
-        // Drawn from elsewhere than the messages: photos of who's in the chat, what it allows, and "Hoy" on the day separators.
-        int surroundings = java.util.Objects.hash(chat.id(), chat.members(), chat.features(), java.time.LocalDate.now(ZoneId.systemDefault()));
+        // Drawn from elsewhere than the messages: photos of who's in the chat and what it allows. "Hoy" on the day separators
+        // is the core's (DayRow.label, in its zone): a new day changes those rows, which RowUpdates draws again.
+        int surroundings = java.util.Objects.hash(chat.id(), chat.members(), chat.features());
         if (surroundings != drawnWith && !forceBottom) list.refresh();
         drawnWith = surroundings;
         if (selected != null && !forceBottom) select(selected);

@@ -128,10 +128,7 @@ public final class MessageMedia {
         });
         clickable(box, I18n.t("media.imageOpen"), () -> {
             Window owner = scene.get().getWindow();
-            Message holder = new Message(url, "", "", null, false, java.time.Instant.now());
-            holder.setType(MessageType.IMAGE);
-            holder.setMediaUrl(url);
-            MediaViewer.show(owner, svc.media(url, 0, 0), I18n.t("media.image"), () -> MediaSaver.save(owner, svc, holder, toast));
+            MediaViewer.show(owner, svc.media(url, 0, 0), I18n.t("media.image"), () -> MediaSaver.save(owner, svc, url, svc.pictureName(url), toast));
         });
         return box;
     }
@@ -179,19 +176,8 @@ public final class MessageMedia {
 
     /** What a link's video or sound is, as a message's own would show: a GIF plays by itself, muted and looping. */
     public Node linkPlayer(LinkMedia lm, int width, int height, boolean gif, Chat chat) {
-        Message m = new Message(lm.url(), chat.id(), "", null, false, java.time.Instant.now());
-        m.setSize(width, height);
-        m.setMediaUrl(lm.url());
-        m.setMimeType(lm.mimeType());
-        m.setFileSize(lm.size());
-        String name = lm.url().replaceAll("[?#].*", "").replaceAll(".*/", "");
-        m.setFileName(name.isBlank() ? lm.url() : java.net.URLDecoder.decode(name.replace("+", "%2B"), java.nio.charset.StandardCharsets.UTF_8));
-        if (lm.kind() == LinkMedia.Kind.AUDIO) {
-            m.setType(MessageType.AUDIO);
-            return audioNode(m, chat);
-        }
-        m.setType(MessageType.VIDEO);
-        m.setMediaInfo(com.fasterxml.jackson.databind.node.JsonNodeFactory.instance.objectNode().put("fi.mau.gif", gif));
+        Message m = svc.linkMessage(lm, chat.id(), width, height, gif); // the core's: its name, its kind
+        if (m.type() == MessageType.AUDIO) return audioNode(m, chat);
         return m.playsInline() ? inlineVideoNode(m) : fileNode(m);
     }
 
@@ -281,13 +267,6 @@ public final class MessageMedia {
         MediaOpening.video(scene.get().getWindow(), svc, m, m.fileName(), audio, toast);
     }
 
-    /** Stickers, GIFs and WebP may be animated: those load the original file, never a (static) thumbnail. */
-    static boolean mayBeAnimated(Message m) {
-        String mime = m.mimeType() == null ? "" : m.mimeType();
-        // video/mp4: a saved GIF that came as one (only the sticker and GIF panels ask for a video here).
-        return m.type() == MessageType.STICKER || mime.equals("image/gif") || mime.equals("image/webp") || mime.equals("video/mp4");
-    }
-
     /** Thumbnail first, then the (possibly animated) original; shared with the sticker and GIF grids. */
     public static CompletableFuture<Void> loadMedia(MediaSource svc, ImageView view, Message m, int pxW, int pxH) {
         return loadMedia(svc, view, m, pxW, pxH, p -> { });
@@ -301,7 +280,7 @@ public final class MessageMedia {
     public static CompletableFuture<Void> loadMedia(MediaSource svc, ImageView view, Message m, int pxW, int pxH,
                                                     DoubleConsumer progress) {
         CompletableFuture<Void> shown = new CompletableFuture<>();
-        if (!mayBeAnimated(m)) {
+        if (!m.mayBeAnimated()) {
             Image known = Platform.isFxApplicationThread() ? Stills.get(m.mediaUrl(), pxW, pxH) : null;
             if (known != null) { // decoded before: no blank while it's decoded again
                 view.setImage(known);
@@ -483,10 +462,8 @@ public final class MessageMedia {
         AudioControls controls = new AudioControls(audio, () -> m, () -> audio.toggle(m, chat));
         controls.leaveTabOrder();
         controls.setPrefWidth(AUDIO_WIDTH);
-        String mime = m.mimeType();
-        boolean voiceNote = mime != null && mime.startsWith("audio/ogg");
-        String file = m.fileName();
-        if (voiceNote || file == null) return controls;
+        String file = m.audioName(); // the core's: a voice note needs none
+        if (file == null) return controls;
         Label name = new Label(file);
         name.getStyleClass().add("file-name");
         return new VBox(2, name, controls);

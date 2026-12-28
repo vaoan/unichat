@@ -69,7 +69,7 @@ public final class StickerSuggestions {
         if (now.equals(shown)) return;
         shown = now;
         row.getChildren().clear();
-        for (Picks.Sticker st : s.stickers()) row.getChildren().add(grid.tile(st.item(), st.what(), accepted, clearer));
+        for (Picks.Sticker st : s.stickers()) row.getChildren().add(grid.tile(st.item(), picks.tileText(open, app.unichat.model.MediaLibrary.Kind.STICKER, st.what()), accepted, clearer));
         node.setAccessibleText(s.stickers().isEmpty() ? null : s.a11y());
         Nodes.show(node, !s.stickers().isEmpty());
     }

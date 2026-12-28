@@ -69,10 +69,8 @@ public final class SharedMedia {
 
     /** A voice note, or a song by its name. */
     private static SharedItem audio(Message m, ZoneId zone) {
-        String mime = m.mimeType();
-        boolean voiceNote = mime != null && mime.startsWith("audio/ogg");
-        String file = m.fileName();
-        return new SharedItem(m.id(), "", voiceNote || file == null ? I18n.t("info.voiceNote") : file, byWhom(m, zone));
+        String file = m.audioName();
+        return new SharedItem(m.id(), "", file == null ? I18n.t("info.voiceNote") : file, byWhom(m, zone));
     }
 
     /** Its name (a safe one made up when it came without), its size, who and when. */

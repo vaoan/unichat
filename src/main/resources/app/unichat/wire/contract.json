@@ -1,6 +1,6 @@
 {
   "$schema" : "https://json-schema.org/draft/2020-12/schema",
-  "version" : "17.0",
+  "version" : "18.0",
   "roles" : {
     "ai" : {
       "enabled" : [ {
@@ -719,6 +719,28 @@
           "x-job" : true
         }
       } ],
+      "linkMessage" : [ {
+        "params" : [ {
+          "$ref" : "#/$defs/LinkMedia",
+          "x-name" : "lm"
+        }, {
+          "type" : "string",
+          "x-name" : "chatId"
+        }, {
+          "type" : "integer",
+          "x-name" : "width"
+        }, {
+          "type" : "integer",
+          "x-name" : "height"
+        }, {
+          "type" : "boolean",
+          "x-name" : "gif"
+        } ],
+        "types" : [ "app.unichat.model.LinkMedia", "java.lang.String", "int", "int", "boolean" ],
+        "result" : {
+          "$ref" : "#/$defs/Message"
+        }
+      } ],
       "linkPreview" : [ {
         "params" : [ {
           "type" : "string",
@@ -912,6 +934,16 @@
           "x-job" : true
         }
       } ],
+      "pictureName" : [ {
+        "params" : [ {
+          "type" : "string",
+          "x-name" : "url"
+        } ],
+        "types" : [ "java.lang.String" ],
+        "result" : {
+          "type" : "string"
+        }
+      } ],
       "preferencesJson" : [ {
         "params" : [ ],
         "types" : [ ],
@@ -976,6 +1008,16 @@
             "type" : "null"
           } ],
           "x-job" : true
+        }
+      } ],
+      "saveName" : [ {
+        "params" : [ {
+          "$ref" : "#/$defs/Message",
+          "x-name" : "m"
+        } ],
+        "types" : [ "app.unichat.model.Message" ],
+        "result" : {
+          "type" : "string"
         }
       } ],
       "searchContacts" : [ {
@@ -1582,6 +1624,13 @@
             "x-handle" : true
           },
           "x-job" : true
+        }
+      } ],
+      "captureFooter" : [ {
+        "params" : [ ],
+        "types" : [ ],
+        "result" : {
+          "type" : "string"
         }
       } ],
       "chosen" : [ {
@@ -2328,6 +2377,16 @@
           }
         }
       } ],
+      "favoritesTab" : [ {
+        "params" : [ {
+          "type" : [ "string", "null" ],
+          "x-name" : "chatId"
+        } ],
+        "types" : [ "java.lang.String" ],
+        "result" : {
+          "$ref" : "#/$defs/Picks.MediaTab"
+        }
+      } ],
       "findEmoji" : [ {
         "params" : [ {
           "type" : "string",
@@ -2349,6 +2408,19 @@
         "types" : [ "java.lang.String" ],
         "result" : {
           "$ref" : "#/$defs/Picks.Found"
+        }
+      } ],
+      "gifTab" : [ {
+        "params" : [ {
+          "type" : [ "string", "null" ],
+          "x-name" : "chatId"
+        }, {
+          "type" : "string",
+          "x-name" : "query"
+        } ],
+        "types" : [ "java.lang.String", "java.lang.String" ],
+        "result" : {
+          "$ref" : "#/$defs/Picks.MediaTab"
         }
       } ],
       "gifs" : [ {
@@ -2376,6 +2448,16 @@
         "types" : [ "app.unichat.model.MediaLibrary$Item" ],
         "result" : {
           "type" : "boolean"
+        }
+      } ],
+      "media" : [ {
+        "params" : [ {
+          "$ref" : "#/$defs/MediaLibrary.Item",
+          "x-name" : "item"
+        } ],
+        "types" : [ "app.unichat.model.MediaLibrary$Item" ],
+        "result" : {
+          "$ref" : "#/$defs/Message"
         }
       } ],
       "menu" : [ {
@@ -2532,6 +2614,19 @@
           }
         }
       } ],
+      "stickerTab" : [ {
+        "params" : [ {
+          "type" : [ "string", "null" ],
+          "x-name" : "chatId"
+        }, {
+          "type" : "string",
+          "x-name" : "query"
+        } ],
+        "types" : [ "java.lang.String", "java.lang.String" ],
+        "result" : {
+          "$ref" : "#/$defs/Picks.MediaTab"
+        }
+      } ],
       "suggestions" : [ {
         "params" : [ {
           "type" : "string",
@@ -2556,6 +2651,32 @@
         "types" : [ "java.lang.String", "app.unichat.model.MediaLibrary$Kind" ],
         "result" : {
           "type" : "boolean"
+        }
+      } ],
+      "tilePicture" : [ {
+        "params" : [ {
+          "$ref" : "#/$defs/MediaLibrary.Item",
+          "x-name" : "item"
+        } ],
+        "types" : [ "app.unichat.model.MediaLibrary$Item" ],
+        "result" : {
+          "$ref" : "#/$defs/Message"
+        }
+      } ],
+      "tileText" : [ {
+        "params" : [ {
+          "type" : [ "string", "null" ],
+          "x-name" : "chatId"
+        }, {
+          "$ref" : "#/$defs/MediaLibrary.Kind",
+          "x-name" : "kind"
+        }, {
+          "type" : "string",
+          "x-name" : "what"
+        } ],
+        "types" : [ "java.lang.String", "app.unichat.model.MediaLibrary$Kind", "java.lang.String" ],
+        "result" : {
+          "type" : "string"
         }
       } ],
       "toggleFavorite" : [ {
@@ -3506,6 +3627,20 @@
         "types" : [ "java.lang.String" ],
         "result" : {
           "type" : "null"
+        }
+      } ],
+      "versions" : [ {
+        "params" : [ {
+          "$ref" : "#/$defs/Message",
+          "x-name" : "m"
+        } ],
+        "types" : [ "app.unichat.model.Message" ],
+        "result" : {
+          "type" : "array",
+          "items" : {
+            "$ref" : "#/$defs/Saving.Version"
+          },
+          "x-job" : true
         }
       } ],
       "wroteBefore" : [ {
@@ -8577,6 +8712,32 @@
       },
       "required" : [ "act", "value", "label", "separatorBefore" ]
     },
+    "Picks.MediaTab" : {
+      "x-java" : "app.unichat.api.Picks$MediaTab",
+      "type" : "object",
+      "additionalProperties" : false,
+      "properties" : {
+        "@type" : {
+          "const" : "app.unichat.api.Picks$MediaTab"
+        },
+        "accepted" : {
+          "type" : "boolean"
+        },
+        "notices" : {
+          "type" : "array",
+          "items" : {
+            "type" : "string"
+          }
+        },
+        "sections" : {
+          "type" : "array",
+          "items" : {
+            "$ref" : "#/$defs/Picks.TileSection"
+          }
+        }
+      },
+      "required" : [ "accepted", "notices", "sections" ]
+    },
     "Picks.Sticker" : {
       "x-java" : "app.unichat.api.Picks$Sticker",
       "type" : "object",
@@ -8648,6 +8809,52 @@
         }
       },
       "required" : [ "emoji", "a11y", "stickers" ]
+    },
+    "Picks.Tile" : {
+      "x-java" : "app.unichat.api.Picks$Tile",
+      "type" : "object",
+      "additionalProperties" : false,
+      "properties" : {
+        "@type" : {
+          "const" : "app.unichat.api.Picks$Tile"
+        },
+        "item" : {
+          "$ref" : "#/$defs/MediaLibrary.Item"
+        },
+        "a11y" : {
+          "type" : "string"
+        }
+      },
+      "required" : [ "item", "a11y" ]
+    },
+    "Picks.TileSection" : {
+      "x-java" : "app.unichat.api.Picks$TileSection",
+      "type" : "object",
+      "additionalProperties" : false,
+      "properties" : {
+        "@type" : {
+          "const" : "app.unichat.api.Picks$TileSection"
+        },
+        "id" : {
+          "type" : "string"
+        },
+        "title" : {
+          "type" : "string"
+        },
+        "notice" : {
+          "type" : "string"
+        },
+        "tiles" : {
+          "type" : "array",
+          "items" : {
+            "$ref" : "#/$defs/Picks.Tile"
+          }
+        },
+        "rebuild" : {
+          "type" : "boolean"
+        }
+      },
+      "required" : [ "id", "title", "notice", "tiles", "rebuild" ]
     },
     "Picks.Viewer" : {
       "x-java" : "app.unichat.api.Picks$Viewer",
@@ -8847,6 +9054,23 @@
         }
       },
       "required" : [ "doing", "done" ]
+    },
+    "Saving.Version" : {
+      "x-java" : "app.unichat.service.Saving$Version",
+      "type" : "object",
+      "additionalProperties" : false,
+      "properties" : {
+        "@type" : {
+          "const" : "app.unichat.service.Saving$Version"
+        },
+        "meta" : {
+          "type" : "string"
+        },
+        "text" : {
+          "type" : "string"
+        }
+      },
+      "required" : [ "meta", "text" ]
     },
     "SendAs" : {
       "x-java" : "app.unichat.service.SendAs",
@@ -11300,6 +11524,12 @@
       "label" : "text",
       "separatorBefore" : false
     },
+    "Picks.MediaTab" : {
+      "@type" : "app.unichat.api.Picks$MediaTab",
+      "accepted" : false,
+      "notices" : [ ],
+      "sections" : [ ]
+    },
     "Picks.Sticker" : {
       "@type" : "app.unichat.api.Picks$Sticker",
       "item" : {
@@ -11327,6 +11557,27 @@
       "emoji" : "text",
       "a11y" : "text",
       "stickers" : [ ]
+    },
+    "Picks.Tile" : {
+      "@type" : "app.unichat.api.Picks$Tile",
+      "item" : {
+        "@type" : "app.unichat.model.MediaLibrary$Item",
+        "kind" : "STICKER",
+        "url" : "text",
+        "mime" : null,
+        "width" : 0,
+        "height" : 0,
+        "info" : null
+      },
+      "a11y" : "text"
+    },
+    "Picks.TileSection" : {
+      "@type" : "app.unichat.api.Picks$TileSection",
+      "id" : "text",
+      "title" : "text",
+      "notice" : "text",
+      "tiles" : [ ],
+      "rebuild" : false
     },
     "Picks.Viewer" : "PICTURE",
     "Preferences.Mode" : "SYSTEM",
@@ -11380,6 +11631,11 @@
       "at" : null,
       "what" : null,
       "done" : 0.0
+    },
+    "Saving.Version" : {
+      "@type" : "app.unichat.service.Saving$Version",
+      "meta" : "text",
+      "text" : "text"
     },
     "SendAs" : "AS_IS",
     "SettingsPages.Group" : {

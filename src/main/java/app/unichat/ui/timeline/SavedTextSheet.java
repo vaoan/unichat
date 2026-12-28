@@ -1,6 +1,6 @@
 package app.unichat.ui.timeline;
 
-import app.unichat.model.SavedText;
+import app.unichat.service.Saving;
 import app.unichat.support.Errors;
 import app.unichat.support.I18n;
 import app.unichat.ui.Clipboards;
@@ -14,9 +14,6 @@ import javafx.scene.layout.Priority;
 import javafx.scene.layout.Region;
 import javafx.scene.layout.VBox;
 
-import java.time.Instant;
-import java.time.ZoneId;
-import java.time.format.DateTimeFormatter;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.concurrent.CompletableFuture;
@@ -41,7 +38,7 @@ public final class SavedTextSheet {
     }
 
     /** Shows the sheet at once, saying it's looking, then what {@code said} brings. */
-    void show(CompletableFuture<List<SavedText>> said) {
+    void show(CompletableFuture<List<Saving.Version>> said) {
         Label title = new Label(I18n.t("savedText.title"));
         title.getStyleClass().add("sheet-title");
         title.setWrapText(true);
@@ -64,20 +61,11 @@ public final class SavedTextSheet {
         }));
     }
 
-    /**
-     * Each version: when (as sent or written, when sent; a correction or an edit, when it was seen) and who, what it is
-     * (written before the AI corrected it, corrected with AI, edited), its text, and a way to copy it.
-     */
-    private List<Node> versions(List<SavedText> versions) {
+    /** Each version as the core says it (what it is, when and who: {@link Saving#versions}), its text, and a way to copy it. */
+    private List<Node> versions(List<Saving.Version> versions) {
         List<Node> out = new ArrayList<>();
-        List<SavedText.Mark> marks = SavedText.marks(versions);
-        for (int i = 0; i < versions.size(); i++) {
-            SavedText t = versions.get(i);
-            SavedText.Mark mark = marks.get(i);
-            boolean asSent = mark == SavedText.Mark.SENT || mark == SavedText.Mark.WRITTEN;
-            String when = when(asSent ? t.at() : t.seen());
-            Label meta = text(mark == SavedText.Mark.SENT ? I18n.t("savedText.version", when, t.from())
-                    : I18n.t("savedText.marked", when, t.from(), I18n.t("autosave.texts." + mark.name())));
+        for (Saving.Version t : versions) {
+            Label meta = text(t.meta());
             meta.getStyleClass().add("help-text");
             Label said = text(t.text());
             Button copy = new Button(I18n.t("common.copy"));
@@ -105,9 +93,5 @@ public final class SavedTextSheet {
         if (n instanceof VBox v) return v.getChildren().stream().filter(c -> c instanceof Label).map(c -> ((Label) c).getText())
                 .reduce("", (a, b) -> (a + ". " + b).replaceFirst("^\\. ", ""));
         return "";
-    }
-
-    private static String when(Instant at) {
-        return DateTimeFormatter.ofPattern("d MMM yyyy, HH:mm", I18n.locale()).format(at.atZone(ZoneId.systemDefault()));
     }
 }

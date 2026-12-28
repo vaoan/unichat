@@ -70,7 +70,7 @@ class WebmStickerTileUiTest {
         assumeTrue(p.waitFor() == 0, "this ffmpeg can't make an MP4");
         assertTrue(AnimatedImage.decode(mp4, 64, 64).animated(), "its frames, as a GIF's");
         Message m = new Message("$g", "!c:demo", "@a:demo", "A", false, java.time.Instant.now());
-        m.setType(MessageType.IMAGE); // as a saved GIF's tile asks for it (MediaItems.message)
+        m.setType(MessageType.IMAGE); // as a saved GIF's tile asks for it (MediaStandIns.tile)
         m.setMediaUrl("mxc://demo/mp4-" + System.nanoTime());
         m.setMimeType("video/mp4");
         m.setSize(64, 64);

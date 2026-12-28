@@ -235,4 +235,13 @@ class ForwardsTest {
         assertFalse(forwards.going().stoppable());
         assertEquals(List.of(to.id() + ":" + texts.getFirst()), svc.forwarded, "the second never went");
     }
+
+    @Test
+    void aCapturesFooterIsDatedInTheZoneGiven() {
+        java.time.Instant at = java.time.Instant.parse("2026-10-26T03:04:05Z");
+        String footer = WindowForwards.footer(at, java.time.ZoneId.of("America/Bogota"));
+        assertEquals(app.unichat.support.I18n.t("capture.footer", java.time.format.DateTimeFormatter.ofPattern("d MMM yyyy, HH:mm",
+                app.unichat.support.I18n.locale()).format(at.atZone(java.time.ZoneId.of("America/Bogota")))), footer);
+        org.junit.jupiter.api.Assertions.assertTrue(footer.contains("25") && footer.contains("22:04"), "Bogotá's day and hour: " + footer);
+    }
 }

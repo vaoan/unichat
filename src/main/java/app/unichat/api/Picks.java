@@ -78,6 +78,43 @@ public interface Picks {
     /** How a sticker or GIF is seen big: a picture, or a silent video (an MP4 GIF, a WebM sticker). */
     enum Viewer { PICTURE, VIDEO }
 
+    /** A tile of the sticker, GIF or favourites tab: its item, and what a screen reader says of it in the open chat. */
+    record Tile(MediaLibrary.Item item, String a11y) {}
+
+    /**
+     * A section of a sticker, GIF or favourites tab, in the core's order: its id ({@code favorites}, {@code recents},
+     * {@code found}, {@code results}, a set's link, or a kind's name), its title ("" for none), what's said under it ("" for
+     * nothing: searching, none found), its tiles, and whether it offers to rebuild the favourites.
+     */
+    record TileSection(String id, String title, String notice, List<Tile> tiles, boolean rebuild) {}
+
+    /**
+     * A sticker, GIF or favourites tab as the core lays it out for the open chat: whether that chat takes what it holds,
+     * what's said first (that the chat refuses them, what a search found, that there's nothing yet), then its sections.
+     */
+    record MediaTab(boolean accepted, List<String> notices, List<TileSection> sections) {}
+
+    /**
+     * The Stickers tab for {@code chatId} (null: none open) and {@code query}: blank, the favourites then the recents (the
+     * sets follow, {@link #sets}); else what the search found and the sets it names.
+     */
+    MediaTab stickerTab(@Nullable String chatId, String query);
+
+    /** The GIFs tab for {@code chatId} and {@code query}: the favourites and recents with no search, then the results ({@link #gifs}). */
+    MediaTab gifTab(@Nullable String chatId, String query);
+
+    /** The Favoritos tab for {@code chatId}: the favourite emoji, stickers and GIFs, each kind a section named by it. */
+    MediaTab favoritesTab(@Nullable String chatId);
+
+    /** What a screen reader says of a sticker's or GIF's tile in {@code chatId}: sending {@code what}, or that the chat refuses it. */
+    String tileText(@Nullable String chatId, MediaLibrary.Kind kind, String what);
+
+    /** {@code item} as a chat's media (a {@code Message}): how it's seen big, played and saved. */
+    app.unichat.model.Message media(MediaLibrary.Item item);
+
+    /** What {@code item}'s tile loads, as a chat's media: a provider's GIF its preview, anything else itself. */
+    app.unichat.model.Message tilePicture(MediaLibrary.Item item);
+
     /** The emoji groups, in the picker's order. */
     List<Group> groups();
 

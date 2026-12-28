@@ -94,6 +94,9 @@ public interface Forwards {
      */
     CompletableFuture<Void> sendCapture(String chatId, List<byte[]> pictures, boolean pieces, List<String> to);
 
+    /** A capture's footer, "Captured with Unichat · 28 Dec 2026, 14:05": now, in the core's zone. */
+    String captureFooter();
+
     /** Hears that {@link #going} changed; null stops. */
     void onChanged(@Nullable Runnable listener);
 }

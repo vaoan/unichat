@@ -30,7 +30,6 @@ import javafx.scene.layout.VBox;
 import javafx.scene.text.TextFlow;
 import org.jspecify.annotations.Nullable;
 
-import java.time.ZoneId;
 import java.util.List;
 import java.util.Locale;
 import java.util.function.Consumer;
@@ -77,7 +76,7 @@ final class MessageRowView {
         Message m = row.message();
         String transcript = m.type() == MessageType.AUDIO && Core.transcription().state(m.mediaUrl()) instanceof Transcript.Done d ? d.text() : null;
         Timeline.Reply reply = row.look().reply();
-        return A11yText.message(m, reply == null ? "" : reply.a11y(), transcript, ZoneId.systemDefault());
+        return A11yText.message(m, reply == null ? "" : reply.a11y(), transcript, row.look().time()); // the core's time, in its zone
     }
 
     /** A caption under a small picture still reads as lines, not a word each. */

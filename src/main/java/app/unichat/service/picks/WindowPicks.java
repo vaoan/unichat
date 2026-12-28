@@ -47,6 +47,7 @@ final class WindowPicks implements Picks {
     private @Nullable EmojiSearch names;
     private String namesLanguage = "";
     private final EmojiSections emojiLists = new EmojiSections(this, this::emoji);
+    private final MediaTabs tabs = new MediaTabs(this);
 
     WindowPicks(Picking session, String window) {
         this.session = session;
@@ -77,6 +78,18 @@ final class WindowPicks implements Picks {
     public List<EmojiSection> emojiSections(EmojiMode mode, String query, boolean catchUp) {
         return emojiLists.of(mode, query, catchUp);
     }
+
+    @Override public MediaTab stickerTab(@Nullable String chatId, String query) { return tabs.stickers(chatId, query); }
+
+    @Override public MediaTab gifTab(@Nullable String chatId, String query) { return tabs.gifs(chatId, query); }
+
+    @Override public MediaTab favoritesTab(@Nullable String chatId) { return tabs.favorites(chatId); }
+
+    @Override public String tileText(@Nullable String chatId, MediaLibrary.Kind kind, String what) { return tabs.tileText(chatId, kind, what); }
+
+    @Override public app.unichat.model.Message media(MediaLibrary.Item item) { return app.unichat.service.MediaStandIns.library(item); }
+
+    @Override public app.unichat.model.Message tilePicture(MediaLibrary.Item item) { return app.unichat.service.MediaStandIns.tile(item); }
 
     @Override
     public Emoji emoji(String glyph) {

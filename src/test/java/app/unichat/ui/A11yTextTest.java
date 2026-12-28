@@ -17,6 +17,8 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 class A11yTextTest {
     private static final ZoneId UTC = ZoneOffset.UTC;
     private static final Instant NOON = Instant.parse("2030-03-04T12:30:00Z");
+    /** The core's time of NOON (Timeline.Look.time). */
+    private static final String TIME = Formats.time(NOON, UTC);
 
     private static Message message(boolean outgoing, String body) {
         Message m = new Message("$1", "!x", "@laura", "Laura", outgoing, NOON);
@@ -28,14 +30,14 @@ class A11yTextTest {
     @Test
     void messageSaysWhoWhenAndWhat() {
         String expected = "Laura, " + Formats.time(NOON, UTC) + ": hola";
-        assertEquals(expected, A11yText.message(message(false, "hola"), "", null, UTC));
+        assertEquals(expected, A11yText.message(message(false, "hola"), "", null, TIME));
     }
 
     @Test
     void ownMessageSaysItsStatus() {
         Message m = message(true, "hola");
         m.setStatus(MessageStatus.FAILED);
-        String d = A11yText.message(m, "", null, UTC);
+        String d = A11yText.message(m, "", null, TIME);
         assertTrue(d.startsWith("Tú, "), d);
         assertTrue(d.endsWith("hola. No se pudo enviar"), d);
     }
@@ -45,31 +47,31 @@ class A11yTextTest {
     void ownMessageSaysWhyItsStillGoingOrDidntGo() {
         Message m = message(true, "hola");
         m.setStatus(MessageStatus.SENDING, "Esperando conexión…");
-        assertTrue(A11yText.message(m, "", null, UTC).endsWith("hola. Enviando. Esperando conexión…"), A11yText.message(m, "", null, UTC));
+        assertTrue(A11yText.message(m, "", null, TIME).endsWith("hola. Enviando. Esperando conexión…"), A11yText.message(m, "", null, TIME));
         m.setStatus(MessageStatus.FAILED, "No se pudo enviar: sin conexión con Discord");
-        assertTrue(A11yText.message(m, "", null, UTC).endsWith(". No se pudo enviar: sin conexión con Discord"));
+        assertTrue(A11yText.message(m, "", null, TIME).endsWith(". No se pudo enviar: sin conexión con Discord"));
     }
 
     @Test
     void messageSaysWhatItAnswers() {
         String toYou = app.unichat.support.I18n.t("a11y.replyingTo", app.unichat.support.I18n.t("a11y.toYou"));
-        assertTrue(A11yText.message(message(false, "sí"), toYou, null, UTC).contains("respondiendo a ti. sí"), "the core's words for it");
+        assertTrue(A11yText.message(message(false, "sí"), toYou, null, TIME).contains("respondiendo a ti. sí"), "the core's words for it");
     }
 
     @Test
     void systemMessageIsJustItsText() {
         Message m = message(false, "Laura se unió");
         m.setType(MessageType.SYSTEM);
-        assertEquals("Laura se unió", A11yText.message(m, "", null, UTC));
+        assertEquals("Laura se unió", A11yText.message(m, "", null, TIME));
     }
 
     @Test
     void voiceNoteReadsItsTranscript() {
         Message m = message(false, "");
         m.setType(MessageType.AUDIO);
-        assertTrue(A11yText.message(m, "", "nos vemos", UTC).contains(". Transcripción: nos vemos"));
-        assertTrue(A11yText.message(m, "", "", UTC).contains(". Transcripción: sin voz"));
-        assertFalse(A11yText.message(m, "", null, UTC).contains("Transcripción"));
+        assertTrue(A11yText.message(m, "", "nos vemos", TIME).contains(". Transcripción: nos vemos"));
+        assertTrue(A11yText.message(m, "", "", TIME).contains(". Transcripción: sin voz"));
+        assertFalse(A11yText.message(m, "", null, TIME).contains("Transcripción"));
     }
 
     @Test
@@ -78,7 +80,7 @@ class A11yTextTest {
         m.setEdited(true);
         m.addReaction("👍", "@a");
         m.addReaction("👍", "@b");
-        String d = A11yText.message(m, "", null, UTC);
+        String d = A11yText.message(m, "", null, TIME);
         assertTrue(d.endsWith("hola, editado. Reacciones: 👍 2"), d);
     }
 
@@ -87,9 +89,9 @@ class A11yTextTest {
         Message m = message(false, "Three styles to choose from");
         m.setType(MessageType.IMAGE);
         m.setFileName("0a1b2c3d.jpg");
-        String d = A11yText.message(m, "", null, UTC);
+        String d = A11yText.message(m, "", null, TIME);
         assertTrue(d.endsWith("Imagen 0a1b2c3d.jpg. Three styles to choose from"), d);
         m.setBody("0a1b2c3d.jpg");
-        assertTrue(A11yText.message(m, "", null, UTC).endsWith("Imagen 0a1b2c3d.jpg"), "its name is no text of its own");
+        assertTrue(A11yText.message(m, "", null, TIME).endsWith("Imagen 0a1b2c3d.jpg"), "its name is no text of its own");
     }
 }

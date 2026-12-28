@@ -1,6 +1,5 @@
 package app.unichat.ui.media;
 
-import app.unichat.model.FileNames;
 import app.unichat.service.MediaSource;
 import app.unichat.model.Message;
 import app.unichat.support.I18n;
@@ -12,21 +11,15 @@ import org.jspecify.annotations.Nullable;
 import java.io.File;
 import java.nio.file.Files;
 import java.nio.file.StandardCopyOption;
-import java.time.ZoneId;
 import java.util.function.Consumer;
 
 /** "Guardar como…" for any received or sent media: photos, videos, audio, files and stickers. */
 public final class MediaSaver {
     private MediaSaver() {}
 
-    /** A safe file name for {@code m} ({@link FileNames#forMessage}): never a path outside the chosen folder. */
-    static String suggestedName(Message m, ZoneId zone) {
-        return FileNames.forMessage(m, zone);
-    }
-
     /** Asks where to save, then copies the downloaded file there. */
     public static void save(Window owner, MediaSource svc, Message m, Consumer<String> toast) {
-        save(owner, svc, m.mediaUrl(), suggestedName(m, ZoneId.systemDefault()), toast);
+        save(owner, svc, m.mediaUrl(), svc.saveName(m), toast); // the core's safe name, in its zone
     }
 
     /** Saves the picture at {@code url} (an avatar: no message to name it after) under a name the person picks. */

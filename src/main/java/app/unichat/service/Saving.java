@@ -68,6 +68,14 @@ public interface Saving {
     /** Every version of what {@code m} said, as the person's computers kept it, oldest first. */
     CompletableFuture<List<SavedText>> said(Message m);
 
+    /** One version of what a message said as a window shows it: what it is, when and who (the core's words and zone), and its text. */
+    record Version(String meta, String text) {}
+
+    /** {@link #said} as a window shows it ({@link SavedVersions}), oldest first. */
+    default CompletableFuture<List<Version>> versions(Message m) {
+        return said(m).thenApply(SavedVersions::of);
+    }
+
     /** What the person's computers kept of {@code chat} from before {@code before}, oldest first. */
     CompletableFuture<List<KeptLine>> olderThan(Chat chat, Instant before);
 

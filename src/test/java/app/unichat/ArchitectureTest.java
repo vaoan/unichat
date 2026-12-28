@@ -227,19 +227,61 @@ class ArchitectureTest {
 
     /**
      * A window's message is a copy (one over the wire has only that): what a message says and how it went, the core
-     * changes and tells. (A window still describes a picture of its own as a message for the media drawers, a sticker or a
-     * link's player: the media setters.)
+     * changes and tells; what media that isn't a message is (a library tile, a link's player) the core describes too
+     * ({@code Picks.media}/{@code tilePicture}, {@code MediaSource.linkMessage}).
      */
     @Test
     void theUiNeverChangesAMessage() {
         Set<String> says = Set.of("setStatus", "setBody", "setEdited", "setDeleted", "markDeleted", "addReaction", "removeReaction",
-                "setReactionName", "setReplyToId", "setHtml", "setHtmlText", "setLinkPreviews", "setButtons", "setExternalUrl");
+                "setReactionName", "setReplyToId", "setHtml", "setHtmlText", "setLinkPreviews", "setButtons", "setExternalUrl",
+                "setType", "setMediaUrl", "setMimeType", "setSize", "setFileSize", "setFileName", "setMediaInfo");
         noClasses().that().resideInAPackage("app.unichat.ui..")
                 .should().callMethodWhere(com.tngtech.archunit.base.DescribedPredicate.describe("a message changed",
                         (com.tngtech.archunit.core.domain.JavaMethodCall call) -> call.getTarget().getOwner()
                                 .isAssignableTo(app.unichat.model.Message.class)
                                 && says.contains(call.getTarget().getName())))
                 .because("the core's message changes and every window is told (Timeline.onChanged); a snapshot's too (WindowViews.demos)")
+                .check(APP);
+    }
+
+    /** A window draws the core's messages; media that isn't one (a sticker's tile, a link's sound) the core describes as one. */
+    @Test
+    void theUiNeverMakesAMessage() {
+        noClasses().that().resideInAPackage("app.unichat.ui..")
+                .should().callConstructorWhere(com.tngtech.archunit.base.DescribedPredicate.describe("a message made",
+                        (com.tngtech.archunit.core.domain.JavaConstructorCall call) -> call.getTarget().getOwner()
+                                .isEquivalentTo(app.unichat.model.Message.class)))
+                .because("the media rules are the core's, one copy (MediaStandIns, Message.mayBeAnimated/isVoiceNote)")
+                .check(APP);
+    }
+
+    /**
+     * Dates and times are said by the core, in its zone (its clock, {@code WindowViews.CLOCK}): a window formatting its own,
+     * in its computer's zone, would disagree with the core's times beside them, and a window elsewhere with every other.
+     */
+    @Test
+    void theUiNeverSaysADateItself() {
+        noClasses().that().resideInAPackage("app.unichat.ui..")
+                .should().callMethodWhere(com.tngtech.archunit.base.DescribedPredicate.describe("a zone or date format of its own",
+                        (com.tngtech.archunit.core.domain.JavaMethodCall call) -> {
+                            String owner = call.getTarget().getOwner().getName();
+                            String name = call.getTarget().getName();
+                            return (owner.equals("java.time.ZoneId") && name.equals("systemDefault"))
+                                    || (owner.equals("java.time.format.DateTimeFormatter") && name.startsWith("of"))
+                                    || (Set.of("java.time.LocalDate", "java.time.LocalDateTime", "java.time.ZonedDateTime").contains(owner) && name.equals("now"));
+                        }))
+                .because("the core gives the texts (Timeline.Look.time, DayRow.label, Saving.versions, Forwards.captureFooter, MediaSource.saveName)")
+                .check(APP);
+    }
+
+    /** What the sticker and GIF tabs hold, in what order and how each tile is said, is the core's ({@code Picks.stickerTab}, {@code gifTab}, {@code favoritesTab}). */
+    @Test
+    void theUiNeverOrdersTheMediaLibrary() {
+        noClasses().that().resideInAPackage("app.unichat.ui..")
+                .should().callMethodWhere(com.tngtech.archunit.base.DescribedPredicate.describe("the library's favourites or recents read",
+                        (com.tngtech.archunit.core.domain.JavaMethodCall call) -> call.getTarget().getOwner().isAssignableTo(app.unichat.api.Picks.class)
+                                && Set.of("favorites", "recents").contains(call.getTarget().getName())))
+                .because("the tabs only draw the core's MediaTab (the final review)")
                 .check(APP);
     }
 
