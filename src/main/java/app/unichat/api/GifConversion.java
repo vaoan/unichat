@@ -5,6 +5,7 @@ import app.unichat.model.Message;
 import java.util.List;
 
 /** GIFs that came as videos: sent on as real GIFs where a video wouldn't play by itself, within these limits. */
+@CoreOnly
 public interface GifConversion {
     /** {@link #longestSeconds} when any length goes, as Telegram has it. */
     int NO_LIMIT = 0;

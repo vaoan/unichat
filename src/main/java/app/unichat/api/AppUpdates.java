@@ -6,6 +6,7 @@ import java.util.concurrent.CompletableFuture;
 import java.util.function.Consumer;
 
 /** Whether a newer Unichat is out: the bar at the foot of the chats and Ajustes → Acerca de. */
+@CoreOnly
 public interface AppUpdates {
     /** Nothing pending, nothing to ask: until the app sets the real one, and in tests. */
     AppUpdates NONE = new AppUpdates() {

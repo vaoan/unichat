@@ -1,6 +1,6 @@
 {
   "$schema" : "https://json-schema.org/draft/2020-12/schema",
-  "version" : "16.0",
+  "version" : "17.0",
   "roles" : {
     "ai" : {
       "enabled" : [ {
@@ -210,198 +210,6 @@
         }
       } ]
     },
-    "assistant" : {
-      "addsWhatWasntThere" : [ {
-        "params" : [ {
-          "type" : "string",
-          "x-name" : "original"
-        }, {
-          "type" : "string",
-          "x-name" : "fixed"
-        } ],
-        "types" : [ "java.lang.String", "java.lang.String" ],
-        "result" : {
-          "type" : "boolean"
-        }
-      } ],
-      "drafts" : [ {
-        "params" : [ ],
-        "types" : [ ],
-        "result" : {
-          "x-role" : "DraftTracker"
-        }
-      } ],
-      "editPrompt" : [ {
-        "params" : [ {
-          "type" : "array",
-          "items" : {
-            "$ref" : "#/$defs/Message"
-          },
-          "x-name" : "chat"
-        }, {
-          "$ref" : "#/$defs/Message",
-          "x-name" : "editing"
-        }, {
-          "type" : "string",
-          "x-name" : "text"
-        }, {
-          "type" : "object",
-          "additionalProperties" : {
-            "type" : "string"
-          },
-          "x-name" : "heard"
-        }, {
-          "type" : "string",
-          "x-name" : "style"
-        }, {
-          "type" : "array",
-          "items" : {
-            "$ref" : "#/$defs/StyleCorrection"
-          },
-          "x-name" : "examples"
-        } ],
-        "types" : [ "java.util.List", "app.unichat.model.Message", "java.lang.String", "java.util.Map", "java.lang.String", "java.util.List" ],
-        "result" : {
-          "type" : "string"
-        }
-      } ],
-      "firstGap" : [ {
-        "params" : [ {
-          "type" : [ "string", "null" ],
-          "x-name" : "text"
-        } ],
-        "types" : [ "java.lang.String" ],
-        "result" : {
-          "type" : [ "array", "null" ],
-          "items" : {
-            "type" : "integer"
-          }
-        }
-      } ],
-      "fixPrompt" : [ {
-        "params" : [ {
-          "type" : "string",
-          "x-name" : "text"
-        } ],
-        "types" : [ "java.lang.String" ],
-        "result" : {
-          "type" : "string"
-        }
-      } ],
-      "hasGaps" : [ {
-        "params" : [ {
-          "type" : [ "string", "null" ],
-          "x-name" : "idea"
-        } ],
-        "types" : [ "java.lang.String" ],
-        "result" : {
-          "type" : "boolean"
-        }
-      } ],
-      "keepWrapping" : [ {
-        "params" : [ {
-          "type" : "string",
-          "x-name" : "original"
-        }, {
-          "type" : "string",
-          "x-name" : "fixed"
-        } ],
-        "types" : [ "java.lang.String", "java.lang.String" ],
-        "result" : {
-          "type" : "string"
-        }
-      } ],
-      "learn" : [ {
-        "params" : [ {
-          "type" : "string",
-          "x-name" : "chatId"
-        }, {
-          "type" : "array",
-          "items" : {
-            "$ref" : "#/$defs/Message"
-          },
-          "x-name" : "chat"
-        } ],
-        "types" : [ "java.lang.String", "java.util.List" ],
-        "result" : {
-          "type" : "null"
-        }
-      } ],
-      "replyPrompt" : [ {
-        "params" : [ {
-          "type" : "array",
-          "items" : {
-            "$ref" : "#/$defs/Message"
-          },
-          "x-name" : "chat"
-        }, {
-          "anyOf" : [ {
-            "$ref" : "#/$defs/Message"
-          }, {
-            "type" : "null"
-          } ],
-          "x-name" : "target"
-        }, {
-          "type" : "string",
-          "x-name" : "idea"
-        }, {
-          "type" : "object",
-          "additionalProperties" : {
-            "type" : "string"
-          },
-          "x-name" : "heard"
-        }, {
-          "type" : "string",
-          "x-name" : "style"
-        }, {
-          "type" : "array",
-          "items" : {
-            "$ref" : "#/$defs/StyleCorrection"
-          },
-          "x-name" : "examples"
-        } ],
-        "types" : [ "java.util.List", "app.unichat.model.Message", "java.lang.String", "java.util.Map", "java.lang.String", "java.util.List" ],
-        "result" : {
-          "type" : "string"
-        }
-      } ],
-      "run" : [ {
-        "params" : [ {
-          "type" : "boolean",
-          "x-name" : "readFolder"
-        }, {
-          "type" : "boolean",
-          "x-name" : "web"
-        } ],
-        "types" : [ "boolean", "boolean" ],
-        "result" : {
-          "x-role" : "AiProgram"
-        }
-      } ],
-      "voiceNotesToHear" : [ {
-        "params" : [ {
-          "type" : "array",
-          "items" : {
-            "$ref" : "#/$defs/Message"
-          },
-          "x-name" : "chat"
-        }, {
-          "anyOf" : [ {
-            "$ref" : "#/$defs/Message"
-          }, {
-            "type" : "null"
-          } ],
-          "x-name" : "target"
-        } ],
-        "types" : [ "java.util.List", "app.unichat.model.Message" ],
-        "result" : {
-          "type" : "array",
-          "items" : {
-            "$ref" : "#/$defs/Message"
-          }
-        }
-      } ]
-    },
     "bars" : {
       "actOnTask" : [ {
         "params" : [ {
@@ -502,57 +310,6 @@
           }, {
             "type" : "null"
           } ]
-        }
-      } ]
-    },
-    "bridgeReleases" : {
-      "addListener" : [ {
-        "params" : [ {
-          "x-role" : "Runnable",
-          "x-name" : "l"
-        } ],
-        "types" : [ "java.lang.Runnable" ],
-        "result" : {
-          "type" : "null"
-        }
-      } ],
-      "outdated" : [ {
-        "params" : [ ],
-        "types" : [ ],
-        "result" : {
-          "type" : "array",
-          "items" : {
-            "$ref" : "#/$defs/BridgeReleases.Outdated"
-          }
-        }
-      } ],
-      "removeListener" : [ {
-        "params" : [ {
-          "x-role" : "Runnable",
-          "x-name" : "l"
-        } ],
-        "types" : [ "java.lang.Runnable" ],
-        "result" : {
-          "type" : "null"
-        }
-      } ],
-      "settingChanged" : [ {
-        "params" : [ ],
-        "types" : [ ],
-        "result" : {
-          "type" : "null"
-        }
-      } ]
-    },
-    "browserSignIn" : {
-      "isCookieNetwork" : [ {
-        "params" : [ {
-          "$ref" : "#/$defs/Network",
-          "x-name" : "n"
-        } ],
-        "types" : [ "app.unichat.model.Network" ],
-        "result" : {
-          "type" : "boolean"
         }
       } ]
     },
@@ -1752,137 +1509,6 @@
         }
       } ]
     },
-    "cloudAccounts" : {
-      "appKey" : [ {
-        "params" : [ {
-          "$ref" : "#/$defs/CloudService",
-          "x-name" : "service"
-        } ],
-        "types" : [ "app.unichat.api.CloudService" ],
-        "result" : {
-          "type" : "string"
-        }
-      } ],
-      "connect" : [ {
-        "params" : [ {
-          "$ref" : "#/$defs/CloudService",
-          "x-name" : "service"
-        }, {
-          "type" : "string",
-          "x-name" : "url"
-        }, {
-          "type" : "string",
-          "x-name" : "user"
-        }, {
-          "type" : "string",
-          "x-name" : "secret"
-        } ],
-        "types" : [ "app.unichat.api.CloudService", "java.lang.String", "java.lang.String", "java.lang.String" ],
-        "result" : {
-          "$ref" : "#/$defs/CloudAccounts.Connected",
-          "x-job" : true
-        }
-      } ],
-      "forget" : [ {
-        "params" : [ ],
-        "types" : [ ],
-        "result" : {
-          "type" : "null"
-        }
-      } ],
-      "keyPage" : [ {
-        "params" : [ {
-          "$ref" : "#/$defs/CloudService",
-          "x-name" : "service"
-        } ],
-        "types" : [ "app.unichat.api.CloudService" ],
-        "result" : {
-          "type" : [ "string", "null" ]
-        }
-      } ],
-      "media" : [ {
-        "params" : [ ],
-        "types" : [ ],
-        "result" : {
-          "type" : "boolean"
-        }
-      } ],
-      "port" : [ {
-        "params" : [ ],
-        "types" : [ ],
-        "result" : {
-          "type" : "integer"
-        }
-      } ],
-      "redirect" : [ {
-        "params" : [ {
-          "$ref" : "#/$defs/CloudService",
-          "x-name" : "service"
-        } ],
-        "types" : [ "app.unichat.api.CloudService" ],
-        "result" : {
-          "type" : "string"
-        }
-      } ],
-      "saved" : [ {
-        "params" : [ ],
-        "types" : [ ],
-        "result" : {
-          "anyOf" : [ {
-            "$ref" : "#/$defs/CloudAccounts.Connected"
-          }, {
-            "type" : "null"
-          } ]
-        }
-      } ],
-      "setMedia" : [ {
-        "params" : [ {
-          "type" : "boolean",
-          "x-name" : "on"
-        } ],
-        "types" : [ "boolean" ],
-        "result" : {
-          "type" : "null"
-        }
-      } ],
-      "setSettings" : [ {
-        "params" : [ {
-          "type" : "boolean",
-          "x-name" : "on"
-        } ],
-        "types" : [ "boolean" ],
-        "result" : {
-          "type" : "null"
-        }
-      } ],
-      "settings" : [ {
-        "params" : [ ],
-        "types" : [ ],
-        "result" : {
-          "type" : "boolean"
-        }
-      } ],
-      "signIn" : [ {
-        "params" : [ {
-          "$ref" : "#/$defs/CloudService",
-          "x-name" : "service"
-        }, {
-          "type" : "string",
-          "x-name" : "key"
-        }, {
-          "x-role" : "Consumer",
-          "x-name" : "browser"
-        }, {
-          "x-role" : "Runnable",
-          "x-name" : "trying"
-        } ],
-        "types" : [ "app.unichat.api.CloudService", "java.lang.String", "java.util.function.Consumer", "java.lang.Runnable" ],
-        "result" : {
-          "$ref" : "#/$defs/CloudAccounts.Connected",
-          "x-job" : true
-        }
-      } ]
-    },
     "commands" : {
       "find" : [ {
         "params" : [ {
@@ -2132,134 +1758,6 @@
         }
       } ]
     },
-    "gifConversion" : {
-      "is" : [ {
-        "params" : [ {
-          "$ref" : "#/$defs/Message",
-          "x-name" : "m"
-        } ],
-        "types" : [ "app.unichat.model.Message" ],
-        "result" : {
-          "type" : "boolean"
-        }
-      } ],
-      "largestSide" : [ {
-        "params" : [ ],
-        "types" : [ ],
-        "result" : {
-          "type" : "integer"
-        }
-      } ],
-      "longestSeconds" : [ {
-        "params" : [ ],
-        "types" : [ ],
-        "result" : {
-          "type" : "integer"
-        }
-      } ],
-      "maxMb" : [ {
-        "params" : [ ],
-        "types" : [ ],
-        "result" : {
-          "type" : "integer"
-        }
-      } ],
-      "on" : [ {
-        "params" : [ ],
-        "types" : [ ],
-        "result" : {
-          "type" : "boolean"
-        }
-      } ],
-      "setLargestSide" : [ {
-        "params" : [ {
-          "type" : "integer",
-          "x-name" : "px"
-        } ],
-        "types" : [ "int" ],
-        "result" : {
-          "type" : "null"
-        }
-      } ],
-      "setLongestSeconds" : [ {
-        "params" : [ {
-          "type" : "integer",
-          "x-name" : "s"
-        } ],
-        "types" : [ "int" ],
-        "result" : {
-          "type" : "null"
-        }
-      } ],
-      "setMaxMb" : [ {
-        "params" : [ {
-          "type" : "integer",
-          "x-name" : "mb"
-        } ],
-        "types" : [ "int" ],
-        "result" : {
-          "type" : "null"
-        }
-      } ],
-      "setOn" : [ {
-        "params" : [ {
-          "type" : "boolean",
-          "x-name" : "on"
-        } ],
-        "types" : [ "boolean" ],
-        "result" : {
-          "type" : "null"
-        }
-      } ]
-    },
-    "gifs" : {
-      "active" : [ {
-        "params" : [ ],
-        "types" : [ ],
-        "result" : {
-          "type" : "integer"
-        }
-      } ],
-      "providers" : [ {
-        "params" : [ ],
-        "types" : [ ],
-        "result" : {
-          "type" : "array",
-          "items" : {
-            "$ref" : "#/$defs/GifProviderInfo"
-          }
-        }
-      } ],
-      "search" : [ {
-        "params" : [ {
-          "type" : "string",
-          "x-name" : "query"
-        }, {
-          "type" : "integer",
-          "x-name" : "limit"
-        } ],
-        "types" : [ "java.lang.String", "int" ],
-        "result" : {
-          "type" : "array",
-          "items" : {
-            "$ref" : "#/$defs/Gif"
-          }
-        }
-      } ],
-      "trending" : [ {
-        "params" : [ {
-          "type" : "integer",
-          "x-name" : "limit"
-        } ],
-        "types" : [ "int" ],
-        "result" : {
-          "type" : "array",
-          "items" : {
-            "$ref" : "#/$defs/Gif"
-          }
-        }
-      } ]
-    },
     "keys" : {
       "action" : [ {
         "params" : [ {
@@ -2404,45 +1902,6 @@
         "types" : [ "java.util.List" ],
         "result" : {
           "$ref" : "#/$defs/LoadOlderChats.OlderChatsView"
-        }
-      } ]
-    },
-    "localBridges" : {
-      "available" : [ {
-        "params" : [ ],
-        "types" : [ ],
-        "result" : {
-          "type" : "boolean"
-        }
-      } ],
-      "restartBridge" : [ {
-        "params" : [ {
-          "type" : "string",
-          "x-name" : "bridge"
-        } ],
-        "types" : [ "java.lang.String" ],
-        "result" : {
-          "type" : "null"
-        }
-      } ]
-    },
-    "logs" : {
-      "clearAll" : [ {
-        "params" : [ ],
-        "types" : [ ],
-        "result" : {
-          "type" : "null"
-        }
-      } ],
-      "deleteOlderThan" : [ {
-        "params" : [ {
-          "type" : "string",
-          "format" : "duration",
-          "x-name" : "age"
-        } ],
-        "types" : [ "java.time.Duration" ],
-        "result" : {
-          "type" : "null"
         }
       } ]
     },
@@ -2782,37 +2241,6 @@
         "types" : [ ],
         "result" : {
           "$ref" : "#/$defs/NewChat.NewChatView"
-        }
-      } ]
-    },
-    "passkeyProbe" : {
-      "asked" : [ {
-        "params" : [ ],
-        "types" : [ ],
-        "result" : {
-          "type" : "boolean"
-        }
-      } ],
-      "file" : [ {
-        "params" : [ ],
-        "types" : [ ],
-        "result" : {
-          "type" : "string",
-          "x-handle" : true
-        }
-      } ],
-      "run" : [ {
-        "params" : [ {
-          "x-role" : "Consumer",
-          "x-name" : "browser"
-        }, {
-          "x-role" : "Consumer",
-          "x-name" : "told"
-        } ],
-        "types" : [ "java.util.function.Consumer", "java.util.function.Consumer" ],
-        "result" : {
-          "type" : "null",
-          "x-job" : true
         }
       } ]
     },
@@ -3696,16 +3124,6 @@
           "type" : "null"
         }
       } ],
-      "setSttCommand" : [ {
-        "params" : [ {
-          "type" : "string",
-          "x-name" : "cmd"
-        } ],
-        "types" : [ "java.lang.String" ],
-        "result" : {
-          "type" : "null"
-        }
-      } ],
       "setSttLanguage" : [ {
         "params" : [ {
           "type" : "string",
@@ -3821,90 +3239,6 @@
         "types" : [ ],
         "result" : {
           "type" : "boolean"
-        }
-      } ]
-    },
-    "protection" : {
-      "addListener" : [ {
-        "params" : [ {
-          "x-role" : "Runnable",
-          "x-name" : "l"
-        } ],
-        "types" : [ "java.lang.Runnable" ],
-        "result" : {
-          "type" : "null"
-        }
-      } ],
-      "canInstall" : [ {
-        "params" : [ ],
-        "types" : [ ],
-        "result" : {
-          "type" : "boolean"
-        }
-      } ],
-      "cancel" : [ {
-        "params" : [ ],
-        "types" : [ ],
-        "result" : {
-          "type" : "null"
-        }
-      } ],
-      "dismiss" : [ {
-        "params" : [ ],
-        "types" : [ ],
-        "result" : {
-          "type" : "null"
-        }
-      } ],
-      "downloadMb" : [ {
-        "params" : [ ],
-        "types" : [ ],
-        "result" : {
-          "type" : "integer"
-        }
-      } ],
-      "installed" : [ {
-        "params" : [ ],
-        "types" : [ ],
-        "result" : {
-          "type" : "boolean"
-        }
-      } ],
-      "removeListener" : [ {
-        "params" : [ {
-          "x-role" : "Runnable",
-          "x-name" : "l"
-        } ],
-        "types" : [ "java.lang.Runnable" ],
-        "result" : {
-          "type" : "null"
-        }
-      } ],
-      "start" : [ {
-        "params" : [ {
-          "type" : "string",
-          "x-handle" : true,
-          "x-name" : "in"
-        }, {
-          "type" : "string",
-          "x-handle" : true,
-          "x-name" : "out"
-        }, {
-          "$ref" : "#/$defs/ProtectionLevel",
-          "x-name" : "level"
-        } ],
-        "types" : [ "java.nio.file.Path", "java.nio.file.Path", "app.unichat.api.ProtectionLevel" ],
-        "result" : {
-          "type" : [ "string", "null" ],
-          "x-handle" : true,
-          "x-job" : true
-        }
-      } ],
-      "status" : [ {
-        "params" : [ ],
-        "types" : [ ],
-        "result" : {
-          "$ref" : "#/$defs/Protection"
         }
       } ]
     },
@@ -4122,39 +3456,6 @@
         "types" : [ "java.lang.String", "java.lang.String", "java.lang.String" ],
         "result" : {
           "type" : "null"
-        }
-      } ]
-    },
-    "sending" : {
-      "addAll" : [ {
-        "params" : [ {
-          "type" : "array",
-          "items" : {
-            "$ref" : "#/$defs/UploadQueue.Upload"
-          },
-          "x-name" : "uploads"
-        } ],
-        "types" : [ "java.util.List" ],
-        "result" : {
-          "type" : "null"
-        }
-      } ],
-      "protectAndSend" : [ {
-        "params" : [ {
-          "type" : "string",
-          "x-name" : "chatId"
-        }, {
-          "type" : "string",
-          "x-handle" : true,
-          "x-name" : "picture"
-        }, {
-          "$ref" : "#/$defs/ProtectionLevel",
-          "x-name" : "level"
-        } ],
-        "types" : [ "java.lang.String", "java.nio.file.Path", "app.unichat.api.ProtectionLevel" ],
-        "result" : {
-          "type" : "null",
-          "x-job" : true
         }
       } ]
     },
@@ -4402,192 +3703,6 @@
         "types" : [ ],
         "result" : {
           "$ref" : "#/$defs/SignIns.View"
-        }
-      } ]
-    },
-    "speech" : {
-      "command" : [ {
-        "params" : [ ],
-        "types" : [ ],
-        "result" : {
-          "type" : "string"
-        }
-      } ],
-      "engine" : [ {
-        "params" : [ ],
-        "types" : [ ],
-        "result" : {
-          "$ref" : "#/$defs/SpeechEngine"
-        }
-      } ],
-      "model" : [ {
-        "params" : [ ],
-        "types" : [ ],
-        "result" : {
-          "$ref" : "#/$defs/SpeechModel"
-        }
-      } ],
-      "modelInstalled" : [ {
-        "params" : [ ],
-        "types" : [ ],
-        "result" : {
-          "type" : "boolean"
-        }
-      } ],
-      "setEngine" : [ {
-        "params" : [ {
-          "$ref" : "#/$defs/SpeechEngine",
-          "x-name" : "e"
-        } ],
-        "types" : [ "app.unichat.api.SpeechEngine" ],
-        "result" : {
-          "type" : "null"
-        }
-      } ],
-      "setModel" : [ {
-        "params" : [ {
-          "$ref" : "#/$defs/SpeechModel",
-          "x-name" : "m"
-        } ],
-        "types" : [ "app.unichat.api.SpeechModel" ],
-        "result" : {
-          "type" : "null"
-        }
-      } ],
-      "whisperBundled" : [ {
-        "params" : [ ],
-        "types" : [ ],
-        "result" : {
-          "type" : "boolean"
-        }
-      } ]
-    },
-    "style" : {
-      "addCorrection" : [ {
-        "params" : [ {
-          "$ref" : "#/$defs/StyleCorrection",
-          "x-name" : "c"
-        } ],
-        "types" : [ "app.unichat.api.StyleCorrection" ],
-        "result" : {
-          "type" : "null"
-        }
-      } ],
-      "examples" : [ {
-        "params" : [ {
-          "type" : "string",
-          "x-name" : "chatId"
-        }, {
-          "type" : "integer",
-          "x-name" : "max"
-        } ],
-        "types" : [ "java.lang.String", "int" ],
-        "result" : {
-          "type" : "array",
-          "items" : {
-            "$ref" : "#/$defs/StyleCorrection"
-          }
-        }
-      } ],
-      "forget" : [ {
-        "params" : [ ],
-        "types" : [ ],
-        "result" : {
-          "type" : "null"
-        }
-      } ],
-      "lastLearned" : [ {
-        "params" : [ ],
-        "types" : [ ],
-        "result" : {
-          "anyOf" : [ {
-            "$ref" : "#/$defs/LastLearned"
-          }, {
-            "type" : "null"
-          } ]
-        }
-      } ],
-      "pendingCount" : [ {
-        "params" : [ ],
-        "types" : [ ],
-        "result" : {
-          "type" : "integer"
-        }
-      } ],
-      "save" : [ {
-        "params" : [ {
-          "type" : "string",
-          "x-name" : "text"
-        } ],
-        "types" : [ "java.lang.String" ],
-        "result" : {
-          "type" : "null"
-        }
-      } ],
-      "text" : [ {
-        "params" : [ ],
-        "types" : [ ],
-        "result" : {
-          "type" : "string"
-        }
-      } ],
-      "undoLast" : [ {
-        "params" : [ ],
-        "types" : [ ],
-        "result" : {
-          "type" : "boolean"
-        }
-      } ],
-      "writtenByAi" : [ {
-        "params" : [ {
-          "type" : [ "string", "null" ],
-          "x-name" : "text"
-        } ],
-        "types" : [ "java.lang.String" ],
-        "result" : {
-          "type" : "null"
-        }
-      } ]
-    },
-    "telegramKeys" : {
-      "apiId" : [ {
-        "params" : [ ],
-        "types" : [ ],
-        "result" : {
-          "type" : "string"
-        }
-      } ],
-      "problem" : [ {
-        "params" : [ {
-          "type" : [ "string", "null" ],
-          "x-name" : "apiId"
-        }, {
-          "type" : [ "string", "null" ],
-          "x-name" : "apiHash"
-        } ],
-        "types" : [ "java.lang.String", "java.lang.String" ],
-        "result" : {
-          "type" : [ "string", "null" ]
-        }
-      } ],
-      "save" : [ {
-        "params" : [ {
-          "type" : "string",
-          "x-name" : "apiId"
-        }, {
-          "type" : "string",
-          "x-name" : "apiHash"
-        } ],
-        "types" : [ "java.lang.String", "java.lang.String" ],
-        "result" : {
-          "type" : "null"
-        }
-      } ],
-      "saved" : [ {
-        "params" : [ ],
-        "types" : [ ],
-        "result" : {
-          "type" : "boolean"
         }
       } ]
     },
@@ -4925,90 +4040,6 @@
           }, {
             "type" : "null"
           } ]
-        }
-      } ]
-    },
-    "updates" : {
-      "addListener" : [ {
-        "params" : [ {
-          "x-role" : "Consumer",
-          "x-name" : "l"
-        } ],
-        "types" : [ "java.util.function.Consumer" ],
-        "result" : {
-          "type" : "null"
-        }
-      } ],
-      "checkNow" : [ {
-        "params" : [ ],
-        "types" : [ ],
-        "result" : {
-          "$ref" : "#/$defs/UpdateCheck",
-          "x-job" : true
-        }
-      } ],
-      "dismiss" : [ {
-        "params" : [ {
-          "$ref" : "#/$defs/Release",
-          "x-name" : "r"
-        } ],
-        "types" : [ "app.unichat.api.Release" ],
-        "result" : {
-          "type" : "null"
-        }
-      } ],
-      "pending" : [ {
-        "params" : [ ],
-        "types" : [ ],
-        "result" : {
-          "anyOf" : [ {
-            "$ref" : "#/$defs/Release"
-          }, {
-            "type" : "null"
-          } ]
-        }
-      } ],
-      "removeListener" : [ {
-        "params" : [ {
-          "x-role" : "Consumer",
-          "x-name" : "l"
-        } ],
-        "types" : [ "java.util.function.Consumer" ],
-        "result" : {
-          "type" : "null"
-        }
-      } ],
-      "settingChanged" : [ {
-        "params" : [ ],
-        "types" : [ ],
-        "result" : {
-          "type" : "null"
-        }
-      } ]
-    },
-    "voice" : {
-      "enhancerOn" : [ {
-        "params" : [ ],
-        "types" : [ ],
-        "result" : {
-          "type" : "boolean"
-        }
-      } ],
-      "record" : [ {
-        "params" : [ ],
-        "types" : [ ],
-        "result" : {
-          "x-role" : "Recording"
-        }
-      } ],
-      "setEnhancerOn" : [ {
-        "params" : [ {
-          "type" : "boolean",
-          "x-name" : "on"
-        } ],
-        "types" : [ "boolean" ],
-        "result" : {
-          "type" : "null"
         }
       } ]
     },
@@ -5506,25 +4537,6 @@
     }
   },
   "handedOut" : {
-    "AiProgram" : {
-      "cancel" : [ {
-        "params" : [ ],
-        "types" : [ ],
-        "result" : {
-          "type" : "null"
-        }
-      } ],
-      "write" : [ {
-        "params" : [ {
-          "type" : "string",
-          "x-name" : "prompt"
-        } ],
-        "types" : [ "java.lang.String" ],
-        "result" : {
-          "type" : [ "string", "null" ]
-        }
-      } ]
-    },
     "BridgeAccess" : {
       "bridgeLogin" : [ {
         "params" : [ {
@@ -5820,54 +4832,6 @@
         }
       } ]
     },
-    "DraftTracker" : {
-      "corrected" : [ {
-        "params" : [ {
-          "type" : "string",
-          "x-name" : "chatId"
-        }, {
-          "type" : [ "string", "null" ],
-          "x-name" : "text"
-        }, {
-          "type" : "array",
-          "items" : {
-            "$ref" : "#/$defs/Message"
-          },
-          "x-name" : "chat"
-        } ],
-        "types" : [ "java.lang.String", "java.lang.String", "java.util.List" ],
-        "result" : {
-          "anyOf" : [ {
-            "$ref" : "#/$defs/StyleCorrection"
-          }, {
-            "type" : "null"
-          } ]
-        }
-      } ],
-      "drafted" : [ {
-        "params" : [ {
-          "type" : "string",
-          "x-name" : "chatId"
-        }, {
-          "type" : "string",
-          "x-name" : "draft"
-        } ],
-        "types" : [ "java.lang.String", "java.lang.String" ],
-        "result" : {
-          "type" : "null"
-        }
-      } ],
-      "forget" : [ {
-        "params" : [ {
-          "type" : [ "string", "null" ],
-          "x-name" : "chatId"
-        } ],
-        "types" : [ "java.lang.String" ],
-        "result" : {
-          "type" : "null"
-        }
-      } ]
-    },
     "OlderChats" : {
       "addLoadingListener" : [ {
         "params" : [ {
@@ -5944,74 +4908,6 @@
         "types" : [ "java.lang.Runnable" ],
         "result" : {
           "type" : "null"
-        }
-      } ]
-    },
-    "Recording" : {
-      "anySound" : [ {
-        "params" : [ ],
-        "types" : [ ],
-        "result" : {
-          "type" : "boolean"
-        }
-      } ],
-      "cancel" : [ {
-        "params" : [ ],
-        "types" : [ ],
-        "result" : {
-          "type" : "null"
-        }
-      } ],
-      "deleteRaw" : [ {
-        "params" : [ ],
-        "types" : [ ],
-        "result" : {
-          "type" : "null"
-        }
-      } ],
-      "durationMs" : [ {
-        "params" : [ ],
-        "types" : [ ],
-        "result" : {
-          "type" : "integer"
-        }
-      } ],
-      "improve" : [ {
-        "params" : [ {
-          "$ref" : "#/$defs/VoiceNote",
-          "x-name" : "note"
-        }, {
-          "x-role" : "DoubleConsumer",
-          "x-name" : "installing"
-        }, {
-          "x-role" : "Runnable",
-          "x-name" : "failed"
-        } ],
-        "types" : [ "app.unichat.model.VoiceNote", "java.util.function.DoubleConsumer", "java.lang.Runnable" ],
-        "result" : {
-          "$ref" : "#/$defs/VoiceNote",
-          "x-job" : true
-        }
-      } ],
-      "level" : [ {
-        "params" : [ ],
-        "types" : [ ],
-        "result" : {
-          "type" : "number"
-        }
-      } ],
-      "start" : [ {
-        "params" : [ ],
-        "types" : [ ],
-        "result" : {
-          "type" : "null"
-        }
-      } ],
-      "stop" : [ {
-        "params" : [ ],
-        "types" : [ ],
-        "result" : {
-          "$ref" : "#/$defs/VoiceNote"
         }
       } ]
     },
@@ -6500,8 +5396,7 @@
     "preferences_NOTIFY_ENABLED" : "notify.enabled",
     "preferences_TRAY_PROGRESS" : "downloads.trayProgress",
     "settings_HELD" : "•",
-    "signIns_PAGE" : "addAccount",
-    "telegramKeys_WHERE" : "https://my.telegram.org"
+    "signIns_PAGE" : "addAccount"
   },
   "$defs" : {
     "Account" : {
@@ -6788,29 +5683,6 @@
         }
       },
       "required" : [ "id", "name", "bridged" ]
-    },
-    "BridgeReleases.Outdated" : {
-      "x-java" : "app.unichat.api.BridgeReleases$Outdated",
-      "type" : "object",
-      "additionalProperties" : false,
-      "properties" : {
-        "@type" : {
-          "const" : "app.unichat.api.BridgeReleases$Outdated"
-        },
-        "bridge" : {
-          "type" : "string"
-        },
-        "installed" : {
-          "type" : "string"
-        },
-        "available" : {
-          "type" : "string"
-        },
-        "url" : {
-          "type" : "string"
-        }
-      },
-      "required" : [ "bridge", "installed", "available", "url" ]
     },
     "BridgeSignIn.Account" : {
       "x-java" : "app.unichat.api.BridgeSignIn$Account",
@@ -7580,27 +6452,6 @@
       },
       "required" : [ "id", "name" ]
     },
-    "CloudAccounts.Connected" : {
-      "x-java" : "app.unichat.api.CloudAccounts$Connected",
-      "type" : "object",
-      "additionalProperties" : false,
-      "properties" : {
-        "@type" : {
-          "const" : "app.unichat.api.CloudAccounts$Connected"
-        },
-        "service" : {
-          "$ref" : "#/$defs/CloudService"
-        },
-        "user" : {
-          "type" : "string"
-        }
-      },
-      "required" : [ "service", "user" ]
-    },
-    "CloudService" : {
-      "x-java" : "app.unichat.api.CloudService",
-      "enum" : [ "PCLOUD", "DROPBOX", "ICEDRIVE", "OTHER" ]
-    },
     "CloudSync.Activity" : {
       "x-java" : "app.unichat.api.CloudSync$Activity",
       "type" : "object",
@@ -8168,26 +7019,6 @@
       },
       "required" : [ "provider", "id", "title", "previewUrl", "gifUrl", "width", "height" ]
     },
-    "GifProviderInfo" : {
-      "x-java" : "app.unichat.api.GifProviderInfo",
-      "type" : "object",
-      "additionalProperties" : false,
-      "properties" : {
-        "@type" : {
-          "const" : "app.unichat.api.GifProviderInfo"
-        },
-        "id" : {
-          "type" : "string"
-        },
-        "name" : {
-          "type" : "string"
-        },
-        "keyUrl" : {
-          "type" : "string"
-        }
-      },
-      "required" : [ "id", "name", "keyUrl" ]
-    },
     "KeptLine" : {
       "x-java" : "app.unichat.model.KeptLine",
       "type" : "object",
@@ -8312,24 +7143,6 @@
         }
       },
       "required" : [ "keys", "what" ]
-    },
-    "LastLearned" : {
-      "x-java" : "app.unichat.api.LastLearned",
-      "type" : "object",
-      "additionalProperties" : false,
-      "properties" : {
-        "@type" : {
-          "const" : "app.unichat.api.LastLearned"
-        },
-        "when" : {
-          "type" : "string",
-          "format" : "date-time"
-        },
-        "changes" : {
-          "$ref" : "#/$defs/StyleDiff"
-        }
-      },
-      "required" : [ "when", "changes" ]
     },
     "LinkMedia" : {
       "x-java" : "app.unichat.model.LinkMedia",
@@ -9566,70 +8379,9 @@
       "x-java" : "app.unichat.api.Preferences$Theme",
       "enum" : [ "SYSTEM", "LIGHT", "DARK" ]
     },
-    "Protection" : {
-      "x-java" : "app.unichat.api.Protection",
-      "type" : "object",
-      "additionalProperties" : false,
-      "properties" : {
-        "@type" : {
-          "const" : "app.unichat.api.Protection"
-        },
-        "phase" : {
-          "$ref" : "#/$defs/Protection.Phase"
-        },
-        "file" : {
-          "type" : [ "string", "null" ]
-        },
-        "level" : {
-          "anyOf" : [ {
-            "$ref" : "#/$defs/ProtectionLevel"
-          }, {
-            "type" : "null"
-          } ]
-        },
-        "stepKey" : {
-          "type" : [ "string", "null" ]
-        },
-        "fraction" : {
-          "type" : "number"
-        },
-        "startedMs" : {
-          "type" : "integer"
-        },
-        "error" : {
-          "type" : [ "string", "null" ]
-        }
-      },
-      "required" : [ "phase", "fraction", "startedMs" ]
-    },
-    "Protection.Phase" : {
-      "x-java" : "app.unichat.api.Protection$Phase",
-      "enum" : [ "IDLE", "INSTALLING", "PROTECTING", "DONE", "FAILED", "CANCELLED" ]
-    },
-    "ProtectionLevel" : {
-      "x-java" : "app.unichat.api.ProtectionLevel",
-      "enum" : [ "LIGHT", "MEDIUM", "STRONG" ]
-    },
     "ReadyTone" : {
       "x-java" : "app.unichat.api.ReadyTone",
       "enum" : [ "CHIME", "SOFT", "BELL", "OFF" ]
-    },
-    "Release" : {
-      "x-java" : "app.unichat.api.Release",
-      "type" : "object",
-      "additionalProperties" : false,
-      "properties" : {
-        "@type" : {
-          "const" : "app.unichat.api.Release"
-        },
-        "version" : {
-          "type" : "string"
-        },
-        "url" : {
-          "type" : "string"
-        }
-      },
-      "required" : [ "version", "url" ]
     },
     "RoomFeatures" : {
       "x-java" : "app.unichat.model.RoomFeatures",
@@ -10304,14 +9056,6 @@
       },
       "required" : [ "screen", "title", "heading", "step", "lines", "note", "fields", "submit", "choices", "status", "busy", "problem" ]
     },
-    "SpeechEngine" : {
-      "x-java" : "app.unichat.api.SpeechEngine",
-      "enum" : [ "WHISPER", "CUSTOM" ]
-    },
-    "SpeechModel" : {
-      "x-java" : "app.unichat.api.SpeechModel",
-      "enum" : [ "BASE", "SMALL" ]
-    },
     "StickerPack" : {
       "x-java" : "app.unichat.model.StickerPack",
       "type" : "object",
@@ -10351,52 +9095,6 @@
         }
       },
       "required" : [ "title", "url" ]
-    },
-    "StyleCorrection" : {
-      "x-java" : "app.unichat.api.StyleCorrection",
-      "type" : "object",
-      "additionalProperties" : false,
-      "properties" : {
-        "@type" : {
-          "const" : "app.unichat.api.StyleCorrection"
-        },
-        "draft" : {
-          "type" : "string"
-        },
-        "sent" : {
-          "type" : "string"
-        },
-        "context" : {
-          "type" : [ "string", "null" ]
-        },
-        "chatId" : {
-          "type" : [ "string", "null" ]
-        }
-      },
-      "required" : [ "draft", "sent" ]
-    },
-    "StyleDiff" : {
-      "x-java" : "app.unichat.api.StyleDiff",
-      "type" : "object",
-      "additionalProperties" : false,
-      "properties" : {
-        "@type" : {
-          "const" : "app.unichat.api.StyleDiff"
-        },
-        "added" : {
-          "type" : "array",
-          "items" : {
-            "type" : "string"
-          }
-        },
-        "removed" : {
-          "type" : "array",
-          "items" : {
-            "type" : "string"
-          }
-        }
-      },
-      "required" : [ "added", "removed" ]
     },
     "TextFormat" : {
       "x-java" : "app.unichat.model.TextFormat",
@@ -10844,55 +9542,6 @@
       },
       "required" : [ "what" ]
     },
-    "UpdateCheck" : {
-      "x-java" : "app.unichat.api.UpdateCheck",
-      "type" : "object",
-      "additionalProperties" : false,
-      "properties" : {
-        "@type" : {
-          "const" : "app.unichat.api.UpdateCheck"
-        },
-        "outcome" : {
-          "$ref" : "#/$defs/UpdateCheck.Outcome"
-        },
-        "release" : {
-          "anyOf" : [ {
-            "$ref" : "#/$defs/Release"
-          }, {
-            "type" : "null"
-          } ]
-        }
-      },
-      "required" : [ "outcome" ]
-    },
-    "UpdateCheck.Outcome" : {
-      "x-java" : "app.unichat.api.UpdateCheck$Outcome",
-      "enum" : [ "UP_TO_DATE", "NEWER", "FAILED" ]
-    },
-    "UploadQueue.Upload" : {
-      "x-java" : "app.unichat.service.UploadQueue$Upload",
-      "type" : "object",
-      "additionalProperties" : false,
-      "properties" : {
-        "@type" : {
-          "const" : "app.unichat.service.UploadQueue$Upload"
-        },
-        "chatId" : {
-          "type" : "string"
-        },
-        "file" : {
-          "type" : "string",
-          "x-handle" : true
-        },
-        "replyToId" : {
-          "type" : [ "string", "null" ]
-        },
-        "as" : {
-          "$ref" : "#/$defs/SendAs"
-        }
-      },
-      "required" : [ "chatId", "file", "as" ]
-    },
     "VaultView" : {
       "x-java" : "app.unichat.api.VaultView",
       "type" : "object",
@@ -11288,13 +9937,6 @@
       "name" : "text",
       "bridged" : false
     },
-    "BridgeReleases.Outdated" : {
-      "@type" : "app.unichat.api.BridgeReleases$Outdated",
-      "bridge" : "text",
-      "installed" : "text",
-      "available" : "text",
-      "url" : "text"
-    },
     "BridgeSignIn.Account" : {
       "@type" : "app.unichat.api.BridgeSignIn$Account",
       "id" : "text",
@@ -11564,12 +10206,6 @@
       "id" : "text",
       "name" : "text"
     },
-    "CloudAccounts.Connected" : {
-      "@type" : "app.unichat.api.CloudAccounts$Connected",
-      "service" : "PCLOUD",
-      "user" : "text"
-    },
-    "CloudService" : "PCLOUD",
     "CloudSync.Activity" : {
       "@type" : "app.unichat.api.CloudSync$Activity",
       "step" : "SETTINGS",
@@ -11731,12 +10367,6 @@
       "width" : 0,
       "height" : 0
     },
-    "GifProviderInfo" : {
-      "@type" : "app.unichat.api.GifProviderInfo",
-      "id" : "text",
-      "name" : "text",
-      "keyUrl" : "text"
-    },
     "KeptLine" : {
       "@type" : "app.unichat.model.KeptLine",
       "text" : {
@@ -11777,15 +10407,6 @@
       "@type" : "app.unichat.api.Keys$Row",
       "keys" : "text",
       "what" : "text"
-    },
-    "LastLearned" : {
-      "@type" : "app.unichat.api.LastLearned",
-      "when" : "2026-12-21T12:00:00Z",
-      "changes" : {
-        "@type" : "app.unichat.api.StyleDiff",
-        "added" : [ ],
-        "removed" : [ ]
-      }
     },
     "LinkMedia" : {
       "@type" : "app.unichat.model.LinkMedia",
@@ -12153,24 +10774,7 @@
     "Preferences.Mode" : "SYSTEM",
     "Preferences.ReadReceipts" : "ALWAYS",
     "Preferences.Theme" : "SYSTEM",
-    "Protection" : {
-      "@type" : "app.unichat.api.Protection",
-      "phase" : "IDLE",
-      "file" : null,
-      "level" : null,
-      "stepKey" : null,
-      "fraction" : 0.0,
-      "startedMs" : 0,
-      "error" : null
-    },
-    "Protection.Phase" : "IDLE",
-    "ProtectionLevel" : "LIGHT",
     "ReadyTone" : "CHIME",
-    "Release" : {
-      "@type" : "app.unichat.api.Release",
-      "version" : "text",
-      "url" : "text"
-    },
     "RoomFeatures" : {
       "@type" : "app.unichat.model.RoomFeatures",
       "unrestricted" : false,
@@ -12360,8 +10964,6 @@
       "embed" : null,
       "keys" : null
     },
-    "SpeechEngine" : "WHISPER",
-    "SpeechModel" : "BASE",
     "StickerPack" : {
       "@type" : "app.unichat.model.StickerPack",
       "title" : "text",
@@ -12372,18 +10974,6 @@
       "@type" : "app.unichat.model.StickerPack$Ref",
       "title" : "text",
       "url" : "text"
-    },
-    "StyleCorrection" : {
-      "@type" : "app.unichat.api.StyleCorrection",
-      "draft" : "text",
-      "sent" : "text",
-      "context" : null,
-      "chatId" : null
-    },
-    "StyleDiff" : {
-      "@type" : "app.unichat.api.StyleDiff",
-      "added" : [ ],
-      "removed" : [ ]
     },
     "TextFormat" : "BOLD",
     "Timeline.Act" : "VIEW",
@@ -12567,19 +11157,6 @@
     "Transcript.Working" : {
       "@type" : "app.unichat.api.Transcript$Working",
       "what" : "text"
-    },
-    "UpdateCheck" : {
-      "@type" : "app.unichat.api.UpdateCheck",
-      "outcome" : "UP_TO_DATE",
-      "release" : null
-    },
-    "UpdateCheck.Outcome" : "UP_TO_DATE",
-    "UploadQueue.Upload" : {
-      "@type" : "app.unichat.service.UploadQueue$Upload",
-      "chatId" : "text",
-      "file" : "f1",
-      "replyToId" : null,
-      "as" : "AS_IS"
     },
     "VaultView" : {
       "@type" : "app.unichat.api.VaultView",

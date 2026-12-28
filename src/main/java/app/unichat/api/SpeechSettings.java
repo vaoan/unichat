@@ -1,6 +1,7 @@
 package app.unichat.api;
 
 /** Ajustes → Voz a texto: how voice notes become text on this computer. */
+@CoreOnly
 public interface SpeechSettings {
     /** Whisper, the small model, nothing installed: until the app sets the real one, and in tests. */
     SpeechSettings NONE = new SpeechSettings() {

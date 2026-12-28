@@ -7,6 +7,7 @@ import java.nio.file.Path;
 import java.util.List;
 
 /** Searching GIFs with the providers the person turned on (only the search text goes to them), and fetching one. */
+@CoreOnly
 public interface GifSearching {
     /** No provider: until the app sets the real one, and in tests. */
     GifSearching NONE = new GifSearching() {

@@ -107,4 +107,24 @@ class WebUsageTest {
         }
         held(USES_JAVA, uses, missing);
     }
+
+    /**
+     * Every role served is one a window uses: the core's own machinery (the AI's prompts and programs, the learned style,
+     * the raw stores behind the settings' pages) was served to every token holder beside the window roles that check what
+     * a window asks, and no window called it (2026-12-27: sixteen roles). What only the core uses is {@code @CoreOnly}.
+     */
+    @Test
+    void everyRoleServedIsOneAWindowUses() throws IOException {
+        java.util.Set<String> used = new TreeSet<>();
+        for (Path p : List.of(USES_JAVA, USES_WEB)) {
+            for (String line : Files.readAllLines(p, StandardCharsets.UTF_8)) {
+                if (line.contains(".")) used.add(line.substring(0, line.indexOf('.')));
+            }
+        }
+        List<String> unused = new ArrayList<>();
+        CONTRACT.path("roles").fieldNames().forEachRemaining(role -> {
+            if (!used.contains(role)) unused.add(role);
+        });
+        assertEquals(List.of(), unused, "served, and no window uses it: @CoreOnly on its interface, or a window's use");
+    }
 }

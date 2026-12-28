@@ -91,8 +91,9 @@ order: files going up, a chat's past explored, what rested waking, a picture pro
 its texts, its chat, how far (`done`, null for no bar, -1 for one that moves without a count) and its buttons, pressed
 with `bars_actOnTask`, which refuses a button no longer offered). `bars_onChanged` says when to ask again (at most every
 100 ms for the task bars); `bars_fixAlert` puts the settings' sheet for that network's new account in the window's place.
-A window's files to send go to the session's queue through the `sending` role (`sending_addAll`), so every window's
-task bars show them.
+A window's files to send go to the session's queue through its box and its forwards (`messageBox`, `forwards`), so every
+window's task bars show them. The core's own roles (`api.CoreOnly`: the AI's prompts and programs, the learned style, the
+stores behind the settings' pages, the sign-ins' cookies) are never served: a window does what they do through its own.
 
 The chat list is the core's drawing (`chatList` role, per window): `chatList_view` gives the whole list as it shows now
 for that window's place: its title, whether it offers a new chat, the filters and accounts as choices (`on` for the one

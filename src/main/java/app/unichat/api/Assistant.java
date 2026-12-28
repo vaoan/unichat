@@ -7,6 +7,7 @@ import java.util.List;
 import java.util.Map;
 
 /** The AI that writes drafts and corrects texts: the prompts it gets, the program that runs them, and learning a style. */
+@CoreOnly
 public interface Assistant {
     /** Writes nothing: until the app sets the real one, and in tests. */
     Assistant NONE = new Assistant() {

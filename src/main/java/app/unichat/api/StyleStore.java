@@ -5,6 +5,7 @@ import org.jspecify.annotations.Nullable;
 import java.util.List;
 
 /** How the person writes, as learned from what they sent ({@code writing-style.md}) and the drafts they corrected. */
+@CoreOnly
 public interface StyleStore {
     /** Nothing learned, nothing kept: until the app sets the real one, and in tests. */
     StyleStore NONE = new StyleStore() {

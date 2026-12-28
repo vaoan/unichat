@@ -6,6 +6,7 @@ import java.util.concurrent.CompletableFuture;
 import org.jspecify.annotations.Nullable;
 
 /** Protecting a picture from AI training before sending it: one at a time for the whole app. */
+@CoreOnly
 public interface ImageProtection {
     /** Never protects: until the app sets the real one, and in tests. */
     ImageProtection NONE = new ImageProtection() {

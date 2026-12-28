@@ -7,6 +7,7 @@ import java.util.concurrent.CompletableFuture;
 import java.util.function.Consumer;
 
 /** The passkey probe (asked for with a flag): a page that tells what this browser's passkeys can do, written down. */
+@CoreOnly
 public interface PasskeyProbing {
     /** Whether the person asked for it. */
     boolean asked();

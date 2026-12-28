@@ -6,6 +6,7 @@ import java.util.List;
  * Whether a newer release of a bridge this computer runs is out (the "!" on the rail's gear, Ajustes → Redes). Only
  * told, never installed: Unichat brings new bridges with its own updates.
  */
+@CoreOnly
 public interface BridgeReleases {
     /** Nothing to tell: until the app sets the real one, and in tests. */
     BridgeReleases NONE = new BridgeReleases() {

@@ -105,7 +105,9 @@ class CoreRolesTest {
                 String answer = http.send(java.net.http.HttpRequest.newBuilder(server.address().resolve("rpc"))
                         .header("Authorization", "Bearer " + server.token()).header(WireServer.CONTRACT, Contract.CURRENT.toString())
                         .POST(java.net.http.HttpRequest.BodyPublishers.ofString(body)).build(), java.net.http.HttpResponse.BodyHandlers.ofString()).body();
-                assertTrue(answer.contains("\"ok\":false") && answer.contains("No method"), call + " → " + answer);
+                // Both roles are the core's own now (api.CoreOnly), so not served at all; their methods stay in NeverServed
+                // for the day a window is given one of them.
+                assertTrue(answer.contains("\"ok\":false") && (answer.contains("No method") || answer.contains("No role")), call + " → " + answer);
             }
         }
         com.fasterxml.jackson.databind.JsonNode roles = Contract.of(CoreRoles.full(new MockChatService())).path("roles");
@@ -113,7 +115,7 @@ class CoreRolesTest {
             assertFalse(roles.path("browserSignIn").has(gone), gone);
         }
         assertFalse(roles.path("telegramKeys").has("apiHash"));
-        assertTrue(roles.path("telegramKeys").has("saved"), "what a window needs stays");
+        assertTrue(roles.path("telegramKeys").isMissingNode(), "the core's own: a window signs in to Telegram through signIns");
     }
 
     @Test
@@ -125,6 +127,7 @@ class CoreRolesTest {
             assertFalse(prefs.has(gone), gone);
         }
         assertTrue(prefs.has("language"));
+        assertFalse(prefs.has("setSttCommand"), "a command the core runs: set only on this disk");
         assertFalse(roles.path("browserSignIn").has("chrome"));
     }
 

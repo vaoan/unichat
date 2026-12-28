@@ -10,6 +10,7 @@ import java.util.Map;
 import java.util.concurrent.CompletableFuture;
 
 /** Signing in to a network with what the person's browsers already have: their sessions, a cookies.txt, or Chrome. */
+@CoreOnly
 public interface BrowserSignIn {
     /** Chrome signing in, until it has what the bridge asked for. */
     interface ChromeRun {

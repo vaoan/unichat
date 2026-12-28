@@ -3,6 +3,7 @@ package app.unichat.api;
 import java.io.IOException;
 
 /** The bridges of the server Unichat runs on this computer. */
+@CoreOnly
 public interface LocalBridges {
     /** No local server: until the app sets the real one, and in tests. */
     LocalBridges NONE = new LocalBridges() {

@@ -11,6 +11,7 @@ import java.util.function.Consumer;
  * The person's storage account as the window reaches it: connecting one (typed, or signed in in the browser), what goes
  * up, and disconnecting. Its secret stays on the core's side: the window gets the service and who.
  */
+@CoreOnly
 public interface CloudAccounts {
     /** The account connected here: the service and the login to show (pCloud's and Dropbox's: the email). */
     record Connected(CloudService service, String user) {}

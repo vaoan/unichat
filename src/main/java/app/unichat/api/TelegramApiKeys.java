@@ -3,6 +3,7 @@ package app.unichat.api;
 import org.jspecify.annotations.Nullable;
 
 /** The person's own Telegram API keys (my.telegram.org), which Telegram's bridge needs. */
+@CoreOnly
 public interface TelegramApiKeys {
     /** Where the person makes their keys. */
     String WHERE = "https://my.telegram.org";

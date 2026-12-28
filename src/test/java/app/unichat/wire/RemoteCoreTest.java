@@ -72,36 +72,6 @@ class RemoteCoreTest {
         }
     }
 
-    /**
-     * A window's files to send go to the core's queue (the one every window's task bars show), and they go on going up
-     * once the window lets its core go.
-     */
-    @Test
-    void theWindowsFilesGoToTheCoresQueueAndOutliveTheWindow(@org.junit.jupiter.api.io.TempDir java.nio.file.Path dir) throws Exception {
-        java.util.concurrent.CompletableFuture<Void> going = new java.util.concurrent.CompletableFuture<>();
-        MockChatService svc = new MockChatService() {
-            @Override
-            public java.util.concurrent.CompletableFuture<Void> sendQueuedFile(String chatId, java.nio.file.Path file,
-                    @org.jspecify.annotations.Nullable String replyToId, app.unichat.service.SendAs as, java.util.function.DoubleConsumer progress) {
-                return going;
-            }
-        };
-        java.nio.file.Path file = java.nio.file.Files.writeString(dir.resolve("nota.txt"), "hola");
-        try (WireServer server = WireServer.start(CoreRoles.full(svc))) {
-            RemoteCore core = RemoteCore.use(WireClient.connect(server.address(), server.token())); // NOPMD: CloseResource, closing it is a step tested
-            app.unichat.service.FileSendings.of(core.chat()).addAll(List.of(
-                    new app.unichat.service.UploadQueue.Upload("!family:demo", file, null, app.unichat.service.SendAs.DOCUMENT)));
-            app.unichat.service.UploadQueue queue = app.unichat.service.UploadQueue.of(svc);
-            assertEquals(file, Present.of(queue.status().current()).file(), "the core's queue has it");
-            core.close();
-            assertFalse(queue.stopped(), "the window gone, the core's batch goes on");
-            queue.cancel();
-            going.complete(null);
-        } finally {
-            app.unichat.service.UploadQueue.forget(svc);
-        }
-    }
-
     /** What a session can do besides chats (older chats, its bridges) is asked for: through the wire it's a role too. */
     @Test
     void theWindowAsksForWhatTheSessionCanDoAndGetsTheCoresOwn() throws Exception {
@@ -166,9 +136,12 @@ class RemoteCoreTest {
             assertTrue(Proxy.isProxyClass(core.chat().getClass()));
             assertTrue(Proxy.isProxyClass(Core.preferences().getClass()));
             assertEquals(scale, Core.preferences().fontScale());
-            // Beside the getters: chat, texts, saving, sending, and each of a window's own roles (its place, bars, list, sign-ins…).
+            // Beside the getters a window is served: chat, texts, saving, and each of a window's own roles (its place, bars,
+            // list, sign-ins…); never one the core keeps to itself.
             int windows = app.unichat.api.WindowRoles.class.getRecordComponents().length;
-            assertEquals(CoreRoles.coreGetters().size() + 4 + windows, CoreRoles.full(new MockChatService()).size());
+            assertEquals(CoreRoles.coreGetters().size() + 3 + windows, CoreRoles.full(new MockChatService()).size());
+            assertTrue(CoreRoles.coreGetters().stream().noneMatch(g -> g.getReturnType().isAnnotationPresent(app.unichat.api.CoreOnly.class)));
+            assertFalse(CoreRoles.full(new MockChatService()).containsKey("assistant"), "the AI's prompts and programs stay in the core");
         }
     }
 

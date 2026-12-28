@@ -5,6 +5,7 @@ import app.unichat.support.I18n;
 import java.io.IOException;
 
 /** Voice notes from this computer's microphone, recorded by the core. */
+@CoreOnly
 public interface VoiceNotes {
     /** No microphone: until the app sets the real one, and in tests. */
     VoiceNotes NONE = new VoiceNotes() {

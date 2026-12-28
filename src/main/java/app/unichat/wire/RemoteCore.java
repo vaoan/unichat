@@ -39,14 +39,11 @@ public final class RemoteCore implements AutoCloseable {
         }
         RemoteCore core = new RemoteCore(client, client.role(CoreRoles.CHAT, ChatService.class), client.role(CoreRoles.SAVING, Saving.class),
                 client.role(CoreRoles.SESSION, Session.class));
-        // What the window's service saves is the core's, through the wire, and its files to send go to the core's queue
-        // (which every window's task bars show); any other service's as before. Given back when it closes.
+        // What the window's service saves is the core's, through the wire; any other service's as before. Given back when
+        // it closes.
         Runnable saves = app.unichat.service.Savings.answer(core.chat, core.saving);
-        Runnable sends = app.unichat.service.FileSendings.answer(core.chat,
-                client.role(CoreRoles.SENDING, app.unichat.service.FileSending.class));
         core.giveBack = () -> {
             saves.run();
-            sends.run();
             putBack(before); // the core's roles as they were: none speaks through a connection closed
         };
         return core;

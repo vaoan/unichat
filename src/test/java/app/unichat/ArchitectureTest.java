@@ -61,6 +61,34 @@ class ArchitectureTest {
                 .should().dependOnClassesThat().resideInAPackage("app.unichat.desk..").check(APP);
     }
 
+    /** What the core keeps to itself ({@code api.CoreOnly}: prompts, the style, the raw stores) is never a window's. */
+    @Test
+    void theUiNeverReachesTheCoresOwnRoles() {
+        noClasses().that().resideInAPackage("app.unichat.ui..")
+                .should().dependOnClassesThat().areAnnotatedWith(app.unichat.api.CoreOnly.class).check(APP);
+    }
+
+    /** An order is a decision: the core gives every list in the order it's drawn. */
+    @Test
+    void theUiNeverSorts() {
+        noClasses().that().resideInAPackage("app.unichat.ui..")
+                .should().callMethod(java.util.List.class, "sort", java.util.Comparator.class)
+                .orShould().callMethod(java.util.Collections.class, "sort", java.util.List.class)
+                .orShould().callMethod(java.util.Collections.class, "sort", java.util.List.class, java.util.Comparator.class)
+                .orShould().callMethod(java.util.stream.Stream.class, "sorted")
+                .orShould().callMethod(java.util.stream.Stream.class, "sorted", java.util.Comparator.class)
+                .orShould().callMethod(java.util.Arrays.class, "sort", Object[].class)
+                .check(APP);
+    }
+
+    /** When something happens is the core's (its {@code Later}): a window keeps no timer thread of its own. */
+    @Test
+    void theUiKeepsNoTimerOfItsOwn() {
+        noClasses().that().resideInAPackage("app.unichat.ui..")
+                .should().dependOnClassesThat().belongToAnyOf(java.util.Timer.class, java.util.concurrent.ScheduledExecutorService.class,
+                        java.util.concurrent.ScheduledThreadPoolExecutor.class).check(APP);
+    }
+
     @Test
     void theUiTalksToChatServiceNotToMatrix() {
         noClasses().that().resideInAPackage("..ui..")
