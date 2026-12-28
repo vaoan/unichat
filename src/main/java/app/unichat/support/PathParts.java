@@ -16,6 +16,15 @@ public final class PathParts {
         return Objects.requireNonNull(p.getFileName(), () -> p + " has no name").toString();
     }
 
+    /**
+     * {@code name} with {@code extension} in place of its own ({@code a.mov} → {@code a.mp4}), or added when it has none.
+     * A hidden file's leading dot is its name, not an extension: {@code .clip} → {@code .clip.mp4}.
+     */
+    public static String withExtension(String name, String extension) {
+        int dot = name.lastIndexOf('.');
+        return (dot > 0 ? name.substring(0, dot) : name) + "." + extension; // lesson-ok: extension-by-hand, the one place
+    }
+
     /** The folder {@code p} is in. */
     public static Path parent(Path p) {
         return Objects.requireNonNull(p.getParent(), () -> p + " is in no folder");

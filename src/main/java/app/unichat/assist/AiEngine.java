@@ -3,7 +3,6 @@ package app.unichat.assist;
 import app.unichat.support.BundledTools;
 import app.unichat.support.Os;
 import app.unichat.support.Processes;
-import edu.umd.cs.findbugs.annotations.SuppressFBWarnings;
 import java.io.IOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
@@ -80,29 +79,14 @@ public enum AiEngine {
     /** Where it's installed, or null. */
     public @Nullable Path find() {
         for (String name : names()) {
-            Path f = BundledTools.onPath(name);
+            Path f = BundledTools.installed(name, List.of());
             if (f != null) return f;
-            for (Path d : usualFolders()) {
-                if (Files.isExecutable(d.resolve(name))) return d.resolve(name);
-            }
         }
         return Os.windows() ? null : fromLoginShell();
     }
 
     private List<String> names() {
         return Os.windows() ? List.of(exe + ".exe", exe + ".cmd") : List.of(exe);
-    }
-
-    /** A Mac app opened from Finder doesn't get the shell's PATH. */
-    @SuppressFBWarnings(value = "DMI_HARDCODED_ABSOLUTE_FILENAME", justification = "where Homebrew and the usual installers put the AI programs, looked in when they aren't on the PATH")
-    static List<Path> usualFolders() {
-        Path home = Path.of(System.getProperty("user.home"));
-        if (Os.windows()) {
-            String appData = System.getenv("APPDATA");
-            return appData == null ? List.of(home.resolve(".local/bin")) : List.of(home.resolve(".local/bin"), Path.of(appData, "npm"));
-        }
-        return List.of(Path.of("/opt/homebrew/bin"), Path.of("/usr/local/bin"), home.resolve(".local/bin"),
-                home.resolve(".npm-global/bin"), home.resolve(".claude/local"), home.resolve(".bun/bin"));
     }
 
     private @Nullable Path fromLoginShell() {

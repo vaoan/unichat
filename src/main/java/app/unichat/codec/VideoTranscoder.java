@@ -97,7 +97,7 @@ public final class VideoTranscoder {
         Processes.Result info = Processes.capture(new ProcessBuilder(probe).redirectErrorStream(true), TIMEOUT_SECONDS);
         if (picture(info.out()) || playsEverywhere(info.out())) return file; // a picture stays one
         String name = PathParts.name(file);
-        Path out = file.resolveSibling((name.contains(".") ? name.substring(0, name.lastIndexOf('.')) : name) + ".mp4");
+        Path out = file.resolveSibling(PathParts.withExtension(name, "mp4"));
         if (PartFile.firstOf(out, TIMEOUT_SECONDS, ways(ffmpeg, file, true)) == null) throw new IOException(I18n.t("video.convertFailed"));
         if (!out.equals(file)) Files.deleteIfExists(file);
         return out;

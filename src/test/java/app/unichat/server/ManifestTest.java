@@ -121,16 +121,29 @@ class ManifestTest {
                 "the homeserver keeps its version, as the copy from the package writes it");
     }
 
-    @Test
-    void theBundledManifestNamesUnichatsOwnRelease() {
-        assertTrue(Present.of(Manifest.bundled().nativesUrl()).startsWith("https://github.com/vaoan/unichat/releases/download/natives-"));
+    /**
+     * Unichat's release with what it builds itself, as {@code versions.env}'s {@code NATIVES=<owner/repo>@<tag>} names it:
+     * built here from the file, not asked of the manifest it checks.
+     */
+    private static String natives() throws IOException {
+        String line = Files.readAllLines(Path.of("src/main/resources/app/unichat/server/versions.env")).stream()
+                .filter(l -> l.startsWith("NATIVES=")).findFirst().orElseThrow();
+        String release = line.substring("NATIVES=".length()).strip();
+        int at = release.indexOf('@');
+        return "https://github.com/" + release.substring(0, at) + "/releases/download/" + release.substring(at + 1);
     }
 
     @Test
-    void theHomeserverAlwaysComesFromUnichatsOwnRelease() {
+    void theBundledManifestNamesUnichatsOwnRelease() {
         Manifest m = Manifest.bundled();
-        assertEquals(m.nativesUrl(), m.releaseUrl(m.tuwunel(), Platform.MAC_ARM64));
-        assertEquals(m.nativesUrl(), m.releaseUrl(m.tuwunel(), Platform.WINDOWS_AMD64));
+        assertTrue(Present.of(m.releaseUrl(m.tuwunel(), Platform.MAC_ARM64)).startsWith("https://github.com/vaoan/unichat/releases/download/natives-"));
+    }
+
+    @Test
+    void theHomeserverAlwaysComesFromUnichatsOwnRelease() throws IOException {
+        Manifest m = Manifest.bundled();
+        assertEquals(natives(), m.releaseUrl(m.tuwunel(), Platform.MAC_ARM64));
+        assertEquals(natives(), m.releaseUrl(m.tuwunel(), Platform.WINDOWS_AMD64));
         assertEquals("tuwunel-darwin-arm64", m.tuwunel().asset(Platform.MAC_ARM64));
     }
 
@@ -204,7 +217,7 @@ class ManifestTest {
         assertEquals(List.of("discord", "facebook", "whatsapp"), patched);
         for (String b : patched) {
             for (Platform p : Platform.values()) {
-                if (m.builds(b, p)) assertEquals(m.nativesUrl(), m.releaseUrl(Present.of(m.bridge(b)), p), b + " on " + p);
+                if (m.builds(b, p)) assertEquals(natives(), m.releaseUrl(Present.of(m.bridge(b)), p), b + " on " + p);
             }
             Manifest.Component c = Present.of(m.bridge(b));
             assertNotEquals(c.tag(), m.version(c, Platform.MAC_ARM64), b + ": recorded as Unichat's build, not mautrix's");

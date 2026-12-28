@@ -11,12 +11,10 @@ import java.net.InetSocketAddress;
 import java.net.URLDecoder;
 import java.nio.charset.StandardCharsets;
 import java.security.MessageDigest;
-import java.security.SecureRandom;
 import java.time.Duration;
 import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.TimeUnit;
 import java.util.HashMap;
-import java.util.HexFormat;
 import java.util.Map;
 
 /**
@@ -27,8 +25,6 @@ import java.util.Map;
 final class Loopback {
     /** Fixed: a service only sends the browser back to the address registered with its app. */
     static final int PORT = 43117;
-    /** One for every state: a SecureRandom is safe to share between threads, and its strength doesn't come from a new one. */
-    private static final SecureRandom RANDOM = new SecureRandom();
     /** How long a sign-in waits for the browser: one left there gives the port back by itself. */
     static final Duration DEADLINE = Duration.ofMinutes(10);
 
@@ -81,9 +77,7 @@ final class Loopback {
     }
 
     static String random(int bytes) {
-        byte[] b = new byte[bytes];
-        RANDOM.nextBytes(b);
-        return HexFormat.of().formatHex(b);
+        return app.unichat.support.Randoms.hex(bytes);
     }
 
     static Map<String, String> query(@Nullable String raw) {

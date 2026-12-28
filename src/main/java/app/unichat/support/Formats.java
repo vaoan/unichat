@@ -64,9 +64,9 @@ public final class Formats {
         return Character.toUpperCase(s.charAt(0)) + s.substring(1);
     }
 
-    /** A count on a badge. */
+    /** A count as a badge shows it, on the chat list, the tray's icon and the menu bar alike: "7", or "99+" past 99. */
     public static String badge(long count) {
-        return Counts.badge(count);
+        return count > 99 ? "99+" : Long.toString(count);
     }
 
     /** "1:05", or "1:02:05" past an hour: where a video or an audio is. */
@@ -76,8 +76,15 @@ public final class Formats {
         return s >= 3600 ? (s / 3600) + ":" + ms : ms.startsWith("0") ? ms.substring(1) : ms;
     }
 
+    /** A size in bytes as people read it: "512 B", "3 KB", "1.5 MB", "2.5 GB"; empty for nothing. */
     public static String fileSize(long bytes) {
-        return Sizes.text(bytes);
+        if (bytes <= 0) return "";
+        if (bytes < 1024) return bytes + " B";
+        double kb = bytes / 1024.0;
+        if (kb < 1024) return String.format(Locale.ROOT, "%.0f KB", kb);
+        double mb = kb / 1024.0;
+        if (mb < 1024) return String.format(Locale.ROOT, "%.1f MB", mb);
+        return String.format(Locale.ROOT, "%.1f GB", mb / 1024.0);
     }
 
     /** Up to two initials for avatars: "Ana María" -> "AM", "#development" -> "D", "" -> "?". */

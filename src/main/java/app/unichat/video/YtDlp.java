@@ -1,6 +1,6 @@
 package app.unichat.video;
 
-import app.unichat.codec.PinnedTool;
+import app.unichat.support.PinnedTool;
 
 import app.unichat.settings.Settings;
 import app.unichat.support.I18n;

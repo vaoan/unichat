@@ -37,7 +37,6 @@ import java.util.stream.Stream;
  */
 public final class WireClient implements AutoCloseable {
     private static final ObjectMapper JSON = WireJson.mapper();
-    private static final java.security.SecureRandom RANDOM = new java.security.SecureRandom();
     /** How long a call waits for its answer: a core that hangs doesn't hang the window (a future's job waits on). */
     static final java.time.Duration PATIENCE = java.time.Duration.ofMinutes(1);
     /** Its own, not the shared one: {@link #close()} ends it, and with it every call still waiting. */
@@ -90,7 +89,7 @@ public final class WireClient implements AutoCloseable {
 
     /** Connected to the core at {@code base} under a name of its own, its events already heard when this returns. */
     public static WireClient connect(URI base, String token) throws IOException {
-        return connect(base, token, Long.toHexString(RANDOM.nextLong()));
+        return connect(base, token, app.unichat.support.Randoms.hex(8));
     }
 
     /**

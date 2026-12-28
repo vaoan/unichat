@@ -1,6 +1,7 @@
 package app.unichat.codec;
 
 import app.unichat.Present;
+import app.unichat.support.PinnedTool;
 import app.unichat.support.Downloads;
 import app.unichat.support.PathParts;
 import com.sun.net.httpserver.HttpServer;

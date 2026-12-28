@@ -57,11 +57,12 @@ public final class DropboxApi implements Storage {
 
     @Override
     public void check() throws IOException {
-        email();
+        var _ = who();
     }
 
-    /** The account's email, to say who's connected. */
-    public String email() throws IOException {
+    /** The account's email, to say who's connected: the same answer that says the login works. */
+    @Override
+    public String who() throws IOException {
         return rpc("/2/users/get_current_account", null).path("email").asText("");
     }
 

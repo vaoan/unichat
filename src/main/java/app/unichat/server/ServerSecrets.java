@@ -49,7 +49,7 @@ final class ServerSecrets {
 
     static String random(int n) {
         String chars = "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789";
-        SecureRandom r = new SecureRandom();
+        SecureRandom r = app.unichat.support.Randoms.shared();
         StringBuilder sb = new StringBuilder(n);
         for (int i = 0; i < n; i++) sb.append(chars.charAt(r.nextInt(chars.length())));
         return sb.toString();

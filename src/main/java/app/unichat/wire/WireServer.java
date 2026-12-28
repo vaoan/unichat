@@ -21,8 +21,6 @@ import java.net.URI;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Path;
 import java.security.MessageDigest;
-import java.security.SecureRandom;
-import java.util.HexFormat;
 import java.util.List;
 import java.util.Map;
 import java.util.concurrent.CompletableFuture;
@@ -116,7 +114,6 @@ public final class WireServer implements AutoCloseable {
     public static final String NAME = "X-Unichat-Name";
 
     private static final byte[] END = new byte[0];
-    private static final SecureRandom RANDOM = new SecureRandom();
 
     private static final ObjectMapper JSON = WireJson.mapper();
     private final HttpServer http;
@@ -197,9 +194,7 @@ public final class WireServer implements AutoCloseable {
     public String token() { return token; }
 
     private static String secret() {
-        byte[] secret = new byte[32];
-        RANDOM.nextBytes(secret);
-        return HexFormat.of().formatHex(secret);
+        return app.unichat.support.Randoms.hex(32);
     }
 
     /**

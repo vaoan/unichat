@@ -48,7 +48,7 @@ public final class LighterPictures {
     }
 
     static Path lighter(Path file, long pixelLimit, Remover remover) {
-        Path part = file.resolveSibling(base(file) + ".jpg.part");
+        Path part = file.resolveSibling(PathParts.withExtension(PathParts.name(file), "jpg.part"));
         try {
             if (!"image/png".equals(ImageHeaders.pictureMime(file))) return file;
             BufferedImage png = candidate(file, pixelLimit);
@@ -65,7 +65,7 @@ public final class LighterPictures {
                 Files.deleteIfExists(part);
                 return file;
             }
-            Path jpg = file.resolveSibling(base(file) + ".jpg");
+            Path jpg = file.resolveSibling(PathParts.withExtension(PathParts.name(file), "jpg"));
             try {
                 Files.move(part, jpg, StandardCopyOption.REPLACE_EXISTING, StandardCopyOption.ATOMIC_MOVE); // lesson-ok: atomic-move the encoder writes the .part itself
             } catch (AtomicMoveNotSupportedException e) {
@@ -146,11 +146,5 @@ public final class LighterPictures {
         } finally {
             writer.dispose();
         }
-    }
-
-    private static String base(Path file) {
-        String n = PathParts.name(file);
-        int dot = n.lastIndexOf('.');
-        return dot > 0 ? n.substring(0, dot) : n;
     }
 }

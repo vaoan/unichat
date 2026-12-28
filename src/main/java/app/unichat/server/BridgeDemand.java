@@ -72,12 +72,7 @@ final class BridgeDemand {
 
     /** Waits for {@code bridge} to answer: false as soon as it isn't {@code running}, or after the limit. */
     boolean answers(String bridge, Predicate<String> running) throws InterruptedException {
-        long end = System.nanoTime() + limit.toNanos();
-        while (true) {
-            if (probe.answers(bridge)) return true;
-            if (!running.test(bridge) || System.nanoTime() - end >= 0) return false;
-            Thread.sleep(pause);
-        }
+        return Waiting.until(() -> probe.answers(bridge), () -> running.test(bridge), limit, pause);
     }
 
     /** Its last account logged out: not meant to run any more. Whether it was. */

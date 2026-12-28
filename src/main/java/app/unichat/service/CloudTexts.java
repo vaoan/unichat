@@ -3,7 +3,7 @@ package app.unichat.service;
 import app.unichat.api.CloudSync;
 
 import app.unichat.support.I18n;
-import app.unichat.support.Sizes;
+import app.unichat.support.Formats;
 import org.jspecify.annotations.Nullable;
 
 import java.time.Duration;
@@ -102,7 +102,7 @@ public final class CloudTexts {
         if (a != null) {
             boolean files = a.step() == CloudSync.Step.UPLOADING || a.step() == CloudSync.Step.VERIFYING;
             out.add(I18n.t("notifier.cloud." + a.step().name(), a.done() + 1, a.total())
-                    + (a.bytesPerSecond() > 0 ? " · " + Sizes.text(a.bytesPerSecond()) + "/s" : ""));
+                    + (a.bytesPerSecond() > 0 ? " · " + Formats.fileSize(a.bytesPerSecond()) + "/s" : ""));
             if (files && a.item() != null) out.add(a.size() > 0 ? I18n.t("notifier.cloud.file", a.item(), percent(a)) : a.item());
             if (files) out.add(I18n.n("notifier.cloud.left", a.total() - a.done()) + retrying(s));
             return out;
@@ -131,7 +131,7 @@ public final class CloudTexts {
     }
 
     private static String percentAndSpeed(CloudSync.Activity a) {
-        return (a.size() > 0 ? " · " + percent(a) + " %" : "") + (a.bytesPerSecond() > 0 ? " · " + Sizes.text(a.bytesPerSecond()) + "/s" : "");
+        return (a.size() > 0 ? " · " + percent(a) + " %" : "") + (a.bytesPerSecond() > 0 ? " · " + Formats.fileSize(a.bytesPerSecond()) + "/s" : "");
     }
 
     private static String retrying(CloudSync.Status s) {

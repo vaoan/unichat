@@ -41,8 +41,9 @@ public final class PCloudApi implements Storage {
         call("userinfo", "");
     }
 
-    /** The account's email, to say who's connected. */
-    public String email() throws IOException {
+    /** The account's email, to say who's connected: the same answer that says the login works. */
+    @Override
+    public String who() throws IOException {
         return call("userinfo", "").path("email").asText("");
     }
 

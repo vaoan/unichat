@@ -65,7 +65,7 @@ class DropboxTest {
         try (FakeDropbox fake = new FakeDropbox("APP", "REFRESH")) {
             DropboxApi api = api(fake, DropboxApi.SINGLE, 1024);
             api.check();
-            assertEquals("yo@correo.com", api.email());
+            assertEquals("yo@correo.com", api.who());
             String photo = "Unichat/Media/Mamá 🌸/foto [abc].jpg";
             assertFalse(api.exists(photo));
             api.mkdirs("Unichat/Media");
@@ -239,6 +239,16 @@ class DropboxTest {
             assertEquals(Checksums.DROPBOX, f.kind());
             assertEquals(Checksums.of(file, Checksums.DROPBOX), f.hash(), "the same hash computed here and there");
             assertNull(api.info("Unichat/nada.jpg"));
+        }
+    }
+
+    /** Trying an account asks Dropbox who it is once: the answer says both that the login works and whose it is. */
+    @Test
+    void tryingAnAccountAsksOnce() throws Exception {
+        try (FakeDropbox fake = new FakeDropbox("APP", "REFRESH")) {
+            CloudAccount a = new CloudAccount(CloudService.DROPBOX, fake.url(), "", "REFRESH");
+            assertEquals("yo@correo.com", Cloud.verified(a, api(fake, DropboxApi.SINGLE, 1024)).user());
+            assertEquals(1, fake.whoAsked.get(), "one request, not one to check and one for the email");
         }
     }
 }

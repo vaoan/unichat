@@ -105,11 +105,6 @@ public final class Manifest {
         return url(release(c, p));
     }
 
-    /** Unichat's release with what it builds itself: the homeserver, and the bridges for Windows. */
-    public @Nullable String nativesUrl() {
-        return url(settings.get("NATIVES"));
-    }
-
     /** The release {@code c}'s files for {@code p} come from, as {@code <owner/repo>@<tag>}. */
     private @Nullable String release(Component c, Platform p) {
         return official(c, p) ? c.repo() + "@" + c.tag() : settings.get("NATIVES");
