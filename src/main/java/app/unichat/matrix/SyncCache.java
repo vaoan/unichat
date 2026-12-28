@@ -10,6 +10,8 @@ import com.fasterxml.jackson.core.JsonToken;
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.node.ObjectNode;
 
+import org.jspecify.annotations.Nullable;
+
 import java.io.IOException;
 import java.io.InputStream;
 import java.nio.file.Files;
@@ -85,12 +87,21 @@ final class SyncCache {
 
     /**
      * Downloads a whole /sync to disk as it arrives, never whole in memory: the next step reads it a room at a time
-     * ({@link SyncFile}), then {@link #keepDownload} makes it the snapshot. It holds bot chats' messages as they came, so it's
-     * the owner's only, deleted once taken in, and a leftover of a run cut short goes at the next start ({@link #dropDownload}).
+     * ({@link SyncFile}), then {@link #keepDownload} makes it the snapshot. Bot chats are blanked as it's written (those the
+     * model knows, and any with a bot chat's shape); still the owner's only, deleted once taken in, and a leftover of a run
+     * cut short goes at the next start ({@link #dropDownload}).
      */
     SyncFile download(MatrixClient client, String path, Duration timeout) throws IOException {
         Path whole = download();
-        client.stream(path, timeout, in -> SafeFile.at(whole).ownerOnly().copy(in));
+        Set<String> known = botRoomIds();
+        // Blanked as it's written: the model may know no chat yet (the account's first sync), so a room it doesn't know
+        // is looked at as it came (BotChatShape), one room at a time.
+        client.stream(path, timeout, body -> SafeFile.at(whole).ownerOnly().write(out -> {
+            try (JsonParser in = MatrixClient.JSON.createParser(body);
+                 JsonGenerator gen = MatrixClient.JSON.createGenerator(out)) {
+                redact(in, gen, known, userId);
+            }
+        }));
         return SyncFile.download(whole);
     }
 
@@ -118,10 +129,7 @@ final class SyncCache {
      * it whole. Written beside it and moved into place: a sync cut off mid-way keeps the snapshot there was.
      */
     void save(InputStream body) throws IOException {
-        Set<String> botRoomIds = new HashSet<>();
-        synchronized (proc) {
-            for (MatrixRoom r : proc.rooms()) if (r.chat.bridgeBot()) botRoomIds.add(r.id);
-        }
+        Set<String> botRoomIds = botRoomIds();
         SafeFile.at(file()).ownerOnly().write(out -> {
             try (JsonParser in = MatrixClient.JSON.createParser(body);
                  JsonGenerator gen = MatrixClient.JSON.createGenerator(out)) {
@@ -130,12 +138,26 @@ final class SyncCache {
         });
     }
 
+    /** The bot chats the model knows now. */
+    private Set<String> botRoomIds() {
+        Set<String> ids = new HashSet<>();
+        synchronized (proc) {
+            for (MatrixRoom r : proc.rooms()) if (r.chat.bridgeBot()) ids.add(r.id);
+        }
+        return ids;
+    }
+
+    static void redact(JsonParser in, JsonGenerator out, Set<String> botRoomIds) throws IOException {
+        redact(in, out, botRoomIds, null);
+    }
+
     /**
      * Copies a /sync from {@code in} to {@code out} with bridge-bot rooms' message content blanked, so login credentials
      * (cookies, tokens, QR data) sent in those DMs never reach the on-disk cache. Streamed: only a bot room is ever a
-     * tree; everything else passes through token by token.
+     * tree; everything else passes through token by token. With {@code me}, a room not in {@code botRoomIds} is read as a
+     * tree too, and blanked when it has a bot chat's shape ({@link BotChatShape}): the model may not know it yet.
      */
-    static void redact(JsonParser in, JsonGenerator out, Set<String> botRoomIds) throws IOException {
+    static void redact(JsonParser in, JsonGenerator out, Set<String> botRoomIds, @Nullable String me) throws IOException {
         if (in.nextToken() != JsonToken.START_OBJECT) {
             if (in.currentToken() != null) out.copyCurrentStructure(in);
             return;
@@ -144,14 +166,14 @@ final class SyncCache {
         while (in.nextToken() == JsonToken.FIELD_NAME) {
             String name = in.currentName();
             out.writeFieldName(name);
-            if (in.nextToken() == JsonToken.START_OBJECT && "rooms".equals(name)) rooms(in, out, botRoomIds);
+            if (in.nextToken() == JsonToken.START_OBJECT && "rooms".equals(name)) rooms(in, out, botRoomIds, me);
             else out.copyCurrentStructure(in);
         }
         out.writeEndObject();
     }
 
     /** Inside {@code rooms}: the bot rooms of each section blanked, the rest copied. */
-    private static void rooms(JsonParser in, JsonGenerator out, Set<String> botRoomIds) throws IOException {
+    private static void rooms(JsonParser in, JsonGenerator out, Set<String> botRoomIds, @Nullable String me) throws IOException {
         out.writeStartObject();
         while (in.nextToken() == JsonToken.FIELD_NAME) {
             String section = in.currentName();
@@ -164,8 +186,16 @@ final class SyncCache {
             while (in.nextToken() == JsonToken.FIELD_NAME) {
                 String id = in.currentName();
                 out.writeFieldName(id);
-                if (in.nextToken() == JsonToken.START_OBJECT && botRoomIds.contains(id)) out.writeTree(blanked(in.readValueAsTree()));
-                else out.copyCurrentStructure(in);
+                if (in.nextToken() != JsonToken.START_OBJECT) {
+                    out.copyCurrentStructure(in);
+                } else if (botRoomIds.contains(id)) {
+                    out.writeTree(blanked(in.readValueAsTree()));
+                } else if (me != null) {
+                    JsonNode room = in.readValueAsTree();
+                    out.writeTree(BotChatShape.of(room, me) ? blanked(room) : room);
+                } else {
+                    out.copyCurrentStructure(in);
+                }
             }
             out.writeEndObject();
         }
