@@ -41,7 +41,7 @@ class ChromeLoginTest {
     void aSocketThatFailsSaysSoInThePersonsWordsAndKeepsItsCauseForTheLog() {
         java.net.ConnectException refused = new java.net.ConnectException("Connection refused");
         for (String key : List.of("login.chrome.noConnect", "login.chrome.noAnswer")) {
-            IOException e = ChromeLogin.failure(key, refused);
+            IOException e = ChromeTabs.failure(key, refused);
             assertEquals(app.unichat.support.I18n.t(key), app.unichat.support.Errors.shown(e));
             assertEquals(refused, e.getCause(), "the cause stays, for the log");
         }
@@ -62,7 +62,7 @@ class ChromeLoginTest {
     @Test
     @SuppressFBWarnings(value = "DMI_HARDCODED_ABSOLUTE_FILENAME", justification = "a fixed path the test passes in as input; nothing is read or written there")
     void chromeIsNeverToldItsAutomatedAndKeepsItsOwnIdentityForGoogle() {
-        List<String> c = ChromeLogin.command(Path.of("/x/chrome"), Path.of("/p"), 9333, false);
+        List<String> c = ChromeProcess.command(Path.of("/x/chrome"), Path.of("/p"), 9333, false);
         assertTrue(c.contains("--remote-debugging-port=9333"), "port 0 turns navigator.webdriver on");
         assertTrue(c.contains("--user-data-dir=/p"), "never the person's own profile");
         assertFalse(c.contains("--enable-automation"));
@@ -73,27 +73,27 @@ class ChromeLoginTest {
 
     @Test
     void theSitesTabGetsAnIdentityThatDoesntContradictItself() throws Exception {
-        JsonNode p = new ObjectMapper().readTree(ChromeLogin.identity(
+        JsonNode p = new ObjectMapper().readTree(ChromeTabs.identity(
                 "Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/141.0.0.0 Safari/537.36")).path("params");
         assertEquals("Linux x86_64", p.path("platform").asText());
         assertEquals("Linux", p.path("userAgentMetadata").path("platform").asText());
         assertEquals("141", p.path("userAgentMetadata").path("brands").get(0).path("version").asText());
-        assertTrue(new ObjectMapper().readTree(ChromeLogin.identity("Agente/1.0")).path("params").path("userAgentMetadata").isMissingNode());
+        assertTrue(new ObjectMapper().readTree(ChromeTabs.identity("Agente/1.0")).path("params").path("userAgentMetadata").isMissingNode());
     }
 
     @Test
     void onAMacChromeIsStartedAsAnAppOfItsOwn() {
         assertEquals(List.of("/usr/bin/open", "-n", "-W", "-a", "/Applications/G C.app", "--args", "--a", "https://l"),
-                ChromeLogin.launched(List.of("/Applications/G C.app/Contents/MacOS/G C", "--a", "https://l")));
+                ChromeProcess.launched(List.of("/Applications/G C.app/Contents/MacOS/G C", "--a", "https://l")));
         List<String> windows = List.of("/Program Files/Google/Chrome/Application/chrome.exe", "--a");
-        assertEquals(windows, ChromeLogin.launched(windows));
-        assertEquals(List.of("/x/chrome"), ChromeLogin.launched(List.of("/x/chrome")));
+        assertEquals(windows, ChromeProcess.launched(windows));
+        assertEquals(List.of("/x/chrome"), ChromeProcess.launched(List.of("/x/chrome")));
     }
 
     @Test
     void itReadsTabsAndOnlyTheSitesCookiesAsTheyAre() throws Exception {
-        assertEquals(List.of("https://a/"), ChromeLogin.tabsIn("[{\"type\":\"page\",\"url\":\"https://a/\"},{\"type\":\"iframe\",\"url\":\"https://b/\"}]"));
-        Map<String, String> c = ChromeLogin.cookiesIn("{\"id\":1,\"result\":{\"cookies\":["
+        assertEquals(List.of("https://a/"), ChromeTabs.tabsIn("[{\"type\":\"page\",\"url\":\"https://a/\"},{\"type\":\"iframe\",\"url\":\"https://b/\"}]"));
+        Map<String, String> c = ChromeTabs.cookiesIn("{\"id\":1,\"result\":{\"cookies\":["
                 + "{\"name\":\"JSESSIONID\",\"value\":\"\\\"ajax:1\\\"\",\"domain\":\".www.linkedin.com\"},"
                 + "{\"name\":\"li_at\",\"value\":\"x\",\"domain\":\".linkedin.com\"},"
                 + "{\"name\":\"SID\",\"value\":\"google\",\"domain\":\".google.com\"}]}}", "linkedin.com");
@@ -146,16 +146,16 @@ class ChromeLoginTest {
 
     @Test
     void aPageAnswerFarTooLongIsntRead() throws Exception {
-        String huge = "a".repeat(ChromeLogin.MOST_PAGE_CHARS + 1);
-        assertNull(ChromeLogin.evaluatedIn("{\"id\":3,\"result\":{\"result\":{\"type\":\"string\",\"value\":\"" + huge + "\"}}}"));
+        String huge = "a".repeat(ChromeTabs.MOST_PAGE_CHARS + 1);
+        assertNull(ChromeTabs.evaluatedIn("{\"id\":3,\"result\":{\"result\":{\"type\":\"string\",\"value\":\"" + huge + "\"}}}"));
     }
 
     @Test
     void whatThePageSaidIsReadAsText() throws Exception {
-        assertEquals(TOKEN, ChromeLogin.evaluatedIn("{\"id\":3,\"result\":{\"result\":{\"type\":\"string\",\"value\":\"" + TOKEN + "\"}}}"));
-        assertNull(ChromeLogin.evaluatedIn("{\"id\":3,\"result\":{\"result\":{\"type\":\"object\",\"subtype\":\"null\",\"value\":null}}}"));
-        assertNull(ChromeLogin.evaluatedIn("{\"id\":3,\"result\":{\"result\":{\"type\":\"number\",\"value\":4}}}"), "only a string");
-        assertNull(ChromeLogin.evaluatedIn("{\"id\":3,\"result\":{\"exceptionDetails\":{}}}"));
+        assertEquals(TOKEN, ChromeTabs.evaluatedIn("{\"id\":3,\"result\":{\"result\":{\"type\":\"string\",\"value\":\"" + TOKEN + "\"}}}"));
+        assertNull(ChromeTabs.evaluatedIn("{\"id\":3,\"result\":{\"result\":{\"type\":\"object\",\"subtype\":\"null\",\"value\":null}}}"));
+        assertNull(ChromeTabs.evaluatedIn("{\"id\":3,\"result\":{\"result\":{\"type\":\"number\",\"value\":4}}}"), "only a string");
+        assertNull(ChromeTabs.evaluatedIn("{\"id\":3,\"result\":{\"exceptionDetails\":{}}}"));
     }
 
     @Test
@@ -217,8 +217,8 @@ class ChromeLoginTest {
     @SuppressFBWarnings(value = "DMI_HARDCODED_ABSOLUTE_FILENAME", justification = "the places Linux packages put Chrome, as the code looks there")
     void onLinuxChromeIsLookedForWherePackagesPutIt() {
         org.junit.jupiter.api.Assumptions.assumeFalse(app.unichat.support.Os.mac() || app.unichat.support.Os.windows(), "Linux only");
-        assertTrue(ChromeLogin.candidates().contains(Path.of("/usr/bin/google-chrome")), ChromeLogin.candidates().toString());
-        assertTrue(ChromeLogin.candidates().contains(Path.of("/usr/bin/chromium")), ChromeLogin.candidates().toString());
+        assertTrue(ChromeProcess.candidates().contains(Path.of("/usr/bin/google-chrome")), ChromeProcess.candidates().toString());
+        assertTrue(ChromeProcess.candidates().contains(Path.of("/usr/bin/chromium")), ChromeProcess.candidates().toString());
     }
 
     /** With the real browser, off screen: nothing of the person's is touched. */
