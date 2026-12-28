@@ -21,6 +21,14 @@ public interface ChatReader {
     }
     /** Messages loaded so far for a chat, oldest first. */
     List<Message> messages(String chatId);
+    /**
+     * Message {@code id} of chat {@code chatId}, among those loaded; null when it isn't. Walks {@link #messages} (a copy
+     * of them all); a service that keeps its messages by id answers from there.
+     */
+    default @Nullable Message loaded(String chatId, String id) {
+        for (Message m : messages(chatId)) if (m.id().equals(id)) return m; // lesson-ok: loaded-by-walking (the default)
+        return null;
+    }
     /** Loads earlier history; completes with false when the start of the chat was reached. */
     CompletableFuture<Boolean> loadOlder(String chatId);
     /** Whether {@link #loadOlder} may still bring something: false once the chat's start is known to be loaded. */

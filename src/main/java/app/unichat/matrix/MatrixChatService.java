@@ -562,6 +562,15 @@ public final class MatrixChatService implements ChatService, BridgeAccess, Folde
         }
     }
 
+    /** By the room's own index: never a copy of its timeline. */
+    @Override
+    public @Nullable Message loaded(String chatId, String id) {
+        synchronized (proc) {
+            MatrixRoom r = proc.room(chatId);
+            return r == null ? null : r.byId.get(id);
+        }
+    }
+
     /** Asked once per message (the answer is kept: a reply shows on every redraw). */
     @Override
     public CompletableFuture<@Nullable Message> message(String chatId, String messageId) { return fetched.message(chatId, messageId); }

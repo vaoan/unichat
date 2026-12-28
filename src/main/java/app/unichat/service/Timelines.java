@@ -43,7 +43,7 @@ final class Timelines implements Timeline {
     private @Nullable Message loaded(String chatId, String messageId) {
         Built b = built;
         Message m = b.chatId().equals(chatId) ? b.byId().get(messageId) : null;
-        return m != null ? m : LoadedMessages.of(views.service()).find(chatId, messageId);
+        return m != null ? m : views.service().loaded(chatId, messageId);
     }
 
     private @Nullable Found find(String chatId, String messageId) {

@@ -127,8 +127,8 @@ class MessageMenusTest {
     @Test
     void theAisItemsOnlyWithTheAiOnAndFixNotWhileFixing() {
         svc.say("!c", text("$1", true, "hola"));
-        MessageMenus on = new MessageMenus(svc, LoadedMessages.of(svc), Clock.fixed(NOW, ZoneId.of("UTC")), () -> true, t -> { });
-        MessageMenus off = new MessageMenus(svc, LoadedMessages.of(svc), Clock.fixed(NOW, ZoneId.of("UTC")), () -> false, t -> { });
+        MessageMenus on = new MessageMenus(svc, svc::loaded, Clock.fixed(NOW, ZoneId.of("UTC")), () -> true, t -> { });
+        MessageMenus off = new MessageMenus(svc, svc::loaded, Clock.fixed(NOW, ZoneId.of("UTC")), () -> false, t -> { });
         Message m = svc.messages("!c").getFirst();
         List<Act> withAi = on.menu(chat, m, Asking.NONE).stream().map(MessageItem::act).toList();
         assertTrue(withAi.containsAll(List.of(Act.REPLY_WITH_AI, Act.FIX)));

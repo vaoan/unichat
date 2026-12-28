@@ -988,6 +988,23 @@
           "x-job" : true
         }
       } ],
+      "loaded" : [ {
+        "params" : [ {
+          "type" : "string",
+          "x-name" : "chatId"
+        }, {
+          "type" : "string",
+          "x-name" : "id"
+        } ],
+        "types" : [ "java.lang.String", "java.lang.String" ],
+        "result" : {
+          "anyOf" : [ {
+            "$ref" : "#/$defs/Message"
+          }, {
+            "type" : "null"
+          } ]
+        }
+      } ],
       "logout" : [ {
         "params" : [ ],
         "types" : [ ],
@@ -5759,13 +5776,6 @@
         "types" : [ ],
         "result" : {
           "x-role" : "VaultControl"
-        }
-      } ],
-      "vaultState" : [ {
-        "params" : [ ],
-        "types" : [ ],
-        "result" : {
-          "$ref" : "#/$defs/CloudSync.VaultState"
         }
       } ],
       "verifyNow" : [ {

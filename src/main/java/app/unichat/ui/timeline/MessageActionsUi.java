@@ -248,7 +248,7 @@ final class MessageActionsUi {
             case VIEW -> media.view(m);
             case ENLARGE -> { if (scene.get() != null) LibraryMenu.enlarge(scene.get().getWindow(), svc, MediaItems.of(m), toast); }
             case GO_TO_REPLIED -> {
-                Message replied = byId(chatId(), i.value());
+                Message replied = svc.loaded(chatId(), i.value());
                 if (replied != null) jumpTo.accept(replied);
             }
             case OPEN_LINK -> media.openLink(i.value());
@@ -276,12 +276,6 @@ final class MessageActionsUi {
     private String chatId() {
         Chat c = chat.get();
         return c == null ? "" : c.id();
-    }
-
-    /** Message {@code id} of chat {@code chatId}, if it's in the timeline to go to. */
-    private @Nullable Message byId(String chatId, String id) {
-        for (Message x : svc.messages(chatId)) if (x.id().equals(id)) return x;
-        return null;
     }
 
     /**
