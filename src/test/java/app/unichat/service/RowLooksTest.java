@@ -56,7 +56,7 @@ class RowLooksTest {
         assertFalse(mine.showSender() || mine.avatarColumn() || mine.avatar(), "one's own say nothing of whose");
         Look two = RowLooks.of(theirs, true, true, false, null, ZoneOffset.UTC);
         assertFalse(two.showSender() || two.avatarColumn(), "a chat of two: nobody else to tell apart");
-        assertEquals(Formats.color("@ana"), top.senderColor(), "the one palette every window has for a name");
+        assertEquals(Formats.nameColor("@ana"), top.senderColor(), "the one palette every window has for a name");
     }
 
     @Test

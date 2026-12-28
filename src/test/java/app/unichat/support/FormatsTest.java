@@ -114,6 +114,34 @@ class FormatsTest {
                 "seeds share the palette");
     }
 
+    /**
+     * A sender's name is text on a light bubble: never a picture's yellow (1.8:1 on white), each about 3:1 at least, and
+     * as each person's name was coloured before the palettes were one.
+     */
+    @Test
+    void aNamesColourReadsOnALightBubble() {
+        for (int i = 0; i < 200; i++) {
+            String c = Formats.nameColor("@someone" + i + ":x");
+            assertTrue(contrastOnWhite(c) >= 2.9, c + " is " + contrastOnWhite(c) + ":1 on white");
+        }
+        assertEquals("#D6409F", Formats.nameColor(seedAt(0)), "the same colour as before for the same person");
+    }
+
+    /** A seed whose hash falls on the palette's {@code i}th colour. */
+    private static String seedAt(int i) {
+        for (int n = 0; ; n++) if (Math.floorMod(("@p" + n).hashCode(), 8) == i) return "@p" + n;
+    }
+
+    private static double contrastOnWhite(String hex) {
+        double l = 0;
+        double[] weights = {0.2126, 0.7152, 0.0722};
+        for (int k = 0; k < 3; k++) {
+            double x = Integer.parseInt(hex.substring(1 + 2 * k, 3 + 2 * k), 16) / 255.0;
+            l += weights[k] * (x <= 0.03928 ? x / 12.92 : Math.pow((x + 0.055) / 1.055, 2.4));
+        }
+        return 1.05 / (l + 0.05);
+    }
+
     /** A day is said where the zone given is (the core's), never the computer's own. */
     @Test
     void aDayIsTheZonesDay() {

@@ -22,7 +22,7 @@ final class RowLooks {
     static Look of(Message m, boolean first, boolean last, boolean group, @Nullable Reply reply, ZoneId zone) {
         boolean others = group && !m.outgoing(); // only others' messages in a group say whose they are
         List<String> buttons = m.deleted() ? List.of() : m.buttons().stream().map(RowLooks::buttonLabel).toList();
-        return new Look(others && first, Formats.color(m.senderId()), others, others && last, reply,
+        return new Look(others && first, Formats.nameColor(m.senderId()), others, others && last, reply,
                 m.edited() && !m.deleted() ? I18n.t("message.edited") : "", Formats.time(m.timestamp(), zone), buttons);
     }
 

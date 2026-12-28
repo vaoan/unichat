@@ -25,6 +25,14 @@ public final class Formats {
         return COLORS[Math.floorMod(seed.hashCode(), COLORS.length)];
     }
 
+    /** A sender's name's colours: text on a light bubble, so none of the pictures' yellow or brown (FormatsTest). */
+    private static final String[] NAME_COLORS = {"#D6409F", "#E5484D", "#F76B15", "#46A758", "#12A594", "#0090FF", "#8E4EC6", "#3E63DD"};
+
+    /** The colour of the name of {@code senderId} over their messages: always the same for them, in every window. */
+    public static String nameColor(String senderId) {
+        return NAME_COLORS[Math.floorMod(senderId.hashCode(), NAME_COLORS.length)];
+    }
+
     private static final DateTimeFormatter TIME = DateTimeFormatter.ofPattern("HH:mm", Locale.ROOT);
     private static final DateTimeFormatter DAY = DateTimeFormatter.ofPattern("d MMM yyyy", Locale.ROOT);
     private static final DateTimeFormatter SHORT_DATE = DateTimeFormatter.ofPattern("d/M/yy", Locale.ROOT);
