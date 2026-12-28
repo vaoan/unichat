@@ -2,6 +2,7 @@ package app.unichat.server;
 
 import app.unichat.api.BridgeReleases.Installed;
 import app.unichat.settings.Settings;
+import app.unichat.support.AppVersion;
 import org.jspecify.annotations.Nullable;
 
 import java.io.IOException;
@@ -37,9 +38,18 @@ public final class InstalledBridges {
         List<Installed> out = new ArrayList<>();
         for (Manifest.Component c : manifest.bridges().values()) {
             String version = recorded(bin.resolve(c.name() + ".version"));
-            if (version != null) out.add(new Installed(c.name(), c.repo(), version));
+            if (version != null) out.add(new Installed(c.name(), c.repo(), running(version, c.tag())));
         }
         return List.copyOf(out);
+    }
+
+    /**
+     * What a bridge recorded as {@code version} runs from its next start: this Unichat's {@code pin} when the record is
+     * older, as a bridge not in use keeps its old binary until it starts and Unichat installs the pin over it.
+     */
+    private static String running(String version, String pin) {
+        int plus = version.indexOf('+');
+        return AppVersion.isNewer(pin, plus < 0 ? version : version.substring(0, plus)) ? pin : version;
     }
 
     private static @Nullable String recorded(Path file) {
