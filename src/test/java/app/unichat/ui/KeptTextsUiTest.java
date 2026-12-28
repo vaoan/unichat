@@ -9,8 +9,6 @@ import app.unichat.model.KeptLine;
 import app.unichat.model.SavedText;
 import app.unichat.model.Message;
 import app.unichat.settings.Settings;
-import app.unichat.ui.timeline.KeptTexts;
-import app.unichat.ui.timeline.ThreadPane;
 import javafx.event.Event;
 import javafx.scene.Node;
 import javafx.scene.control.ContextMenu;
@@ -53,16 +51,28 @@ class KeptTextsUiTest {
     private final List<Instant> asked = new CopyOnWriteArrayList<>();
     /** The window was closed by the test itself. */
     private boolean closed;
+    /** The core's kept texts' source, the test's until this runs. */
+    private Runnable savingBack = () -> { };
+    /** Other computers' texts arrived: what the core hears for it. */
+    private final List<Runnable> arrivals = new CopyOnWriteArrayList<>();
+    /** The person's cloud as the core's session has it: its vault names the other computer "Portátil". */
+    private final app.unichat.service.FakeCloud cloud = new app.unichat.service.FakeCloud();
+
+    /** Where the core reads what was kept elsewhere, as a window's source of them answered. */
+    @FunctionalInterface
+    private interface Source {
+        CompletableFuture<List<KeptLine>> olderThan(app.unichat.model.Chat chat, Instant before);
+    }
 
     @AfterEach
     void close() throws Exception {
+        savingBack.run();
+        if (w != null) app.unichat.service.WindowViews.of(w.svc).useSession(null);
         if (w != null && !closed) w.close();
         Settings.get().setFontScale(1.0);
         Settings.get().setHighContrast(Preferences.Mode.SYSTEM);
         Settings.get().setTheme(Preferences.Theme.SYSTEM);
     }
-
-    private ThreadPane thread() { return (ThreadPane) w.scene.getRoot().lookup(".thread-pane"); }
 
     /** What Andrés said on the other computer {@code days} before the chat's first message here, a minute apart. */
     private List<KeptLine> said(int days, String... texts) throws InterruptedException {
@@ -76,13 +86,36 @@ class KeptTextsUiTest {
         return out;
     }
 
-    /** The window's kept texts come from {@code answer}; the other computer is "Portátil". */
-    private void keep(CompletableFuture<List<KeptLine>> answer) throws InterruptedException {
-        KeptTexts.Source source = (chat, before) -> {
+    /** The core's kept texts come from {@code answer}; the other computer is "Portátil". */
+    private void keep(CompletableFuture<List<KeptLine>> answer) {
+        keep((chat, before) -> {
             asked.add(before);
             return answer;
-        };
-        FxWait.onFx(() -> thread().kept().use(source, machine -> machine.equals(OTHER) ? "Portátil" : null));
+        }, true);
+    }
+
+    /**
+     * The core's kept texts come from {@code source}, the session's cloud naming the other computer "Portátil"
+     * ({@code named}) or none: as the core in this process reads auto-save and the vault.
+     */
+    private void keep(Source source, boolean named) {
+        cloud.computers = named ? List.of(new app.unichat.api.Computer(OTHER, "Portátil", Instant.now(), List.of())) : List.of();
+        app.unichat.service.Saving saving = (app.unichat.service.Saving) java.lang.reflect.Proxy.newProxyInstance(
+                Thread.currentThread().getContextClassLoader(), new Class<?>[] {app.unichat.service.Saving.class},
+                (proxy, method, args) -> switch (method.getName()) {
+                    case "olderThan" -> source.olderThan((app.unichat.model.Chat) args[0], (Instant) args[1]);
+                    case "addArrivalListener" -> arrivals.add((Runnable) args[0]);
+                    case "removeArrivalListener" -> arrivals.remove(args[0]);
+                    default -> method.invoke(app.unichat.service.Saving.NONE, args);
+                });
+        savingBack.run();
+        savingBack = app.unichat.service.Savings.answer(w.svc, saving);
+        session(cloud);
+    }
+
+    /** The core's session has {@code c} as its cloud from now (null: none), as {@code SessionCore} gives it. */
+    private void session(@org.jspecify.annotations.Nullable CloudSync c) {
+        app.unichat.service.WindowViews.of(w.svc).useSession(new app.unichat.service.FakeSession(c));
     }
 
     private List<Object> rows() throws InterruptedException { return FxWait.fx(() -> List.copyOf(w.list().getItems())); }
@@ -106,7 +139,7 @@ class KeptTextsUiTest {
     /** The drawn row of the {@code i}th kept text. */
     private ListCell<?> keptCell(int i) {
         return w.list().lookupAll(".row-cell").stream().filter(n -> n instanceof ListCell<?> c && c.getItem() instanceof app.unichat.api.Timeline.KeptRow k
-                && k.line().text().id().equals("$kept" + i)).map(n -> (ListCell<?>) n).findFirst().orElseThrow();
+                && k.id().equals("$kept" + i)).map(n -> (ListCell<?>) n).findFirst().orElseThrow();
     }
 
     private static String when(Instant at) {
@@ -122,7 +155,7 @@ class KeptTextsUiTest {
         assertEquals(FxWait.fx(() -> w.svc.messages(CHAT).getFirst().timestamp()), asked.getLast(),
                 "asked for what was said before the chat's first message here");
         List<Object> rows = rows();
-        assertEquals(new app.unichat.api.Timeline.KeptHeaderRow(2, OTHER), rows.getFirst(), "the header first");
+        assertEquals(2, ((app.unichat.api.Timeline.KeptHeaderRow) rows.getFirst()).count(), "the header first");
         int firstMessage = rows.indexOf(rows.stream().filter(r -> r instanceof app.unichat.api.Timeline.MessageRow).findFirst().orElseThrow());
         assertTrue(rows.subList(1, 3).stream().allMatch(r -> r instanceof app.unichat.api.Timeline.KeptRow) && firstMessage > 2,
                 "the kept rows, above the first message");
@@ -286,12 +319,11 @@ class KeptTextsUiTest {
     void aReadThatFailedIsAskedAgainAtTheNextRedraw() throws Exception {
         w = TimelineWindow.open(2, "hola %d");
         List<KeptLine> kept = said(3, "lo de antes");
-        KeptTexts.Source source = (chat, before) -> {
+        keep((chat, before) -> {
             asked.add(before);
             return asked.size() == 1 ? CompletableFuture.failedFuture(new java.io.IOException("disk gone (test)"))
                     : CompletableFuture.completedFuture(kept);
-        };
-        FxWait.onFx(() -> thread().kept().use(source, machine -> "Portátil"));
+        }, true);
         FxWait.until("the window asked", () -> !asked.isEmpty());
         FxWait.settled();
         w.svc.receive(CHAT, "algo nuevo"); // the chat drawn again, its oldest message the same
@@ -303,15 +335,14 @@ class KeptTextsUiTest {
     void textsThatArriveFromTheCloudAreAskedAgain() throws Exception {
         w = TimelineWindow.open(2, "hola %d");
         java.util.concurrent.atomic.AtomicReference<List<KeptLine>> there = new java.util.concurrent.atomic.AtomicReference<>(List.of());
-        KeptTexts.Source source = (chat, before) -> {
+        keep((chat, before) -> {
             asked.add(before);
             return CompletableFuture.completedFuture(there.get());
-        };
-        FxWait.onFx(() -> thread().kept().use(source, machine -> "Portátil"));
+        }, true);
         FxWait.until("the window asked", () -> !asked.isEmpty());
         FxWait.settled();
         there.set(said(3, "llegó de la nube"));
-        thread().kept().textsArrived(); // as auto-save tells it, from the cloud's thread
+        arrivals.forEach(Runnable::run); // as auto-save tells the core, from the cloud's thread
         untilShown();
     }
 
@@ -320,7 +351,7 @@ class KeptTextsUiTest {
         w = TimelineWindow.open(2, "hola %d");
         keep(CompletableFuture.completedFuture(said(3, "lo de antes")));
         untilShown();
-        FxWait.onFx(() -> w.view.useCloud(null)); // the session's cloud gone
+        session(null); // the session's cloud gone
         FxWait.until("the kept texts are gone", () -> w.list().getItems().stream().noneMatch(r -> r instanceof app.unichat.api.Timeline.KeptRow
                 || r instanceof app.unichat.api.Timeline.KeptHeaderRow));
     }
@@ -405,16 +436,16 @@ class KeptTextsUiTest {
                 "yo no escribí esto", false), "f00dfeed-0000-4000-8000-000000000000"));
         planted.add(new KeptLine(new SavedText("$here", t.chatId(), t.at().plusSeconds(120), t.at().plusSeconds(120), "Andrés",
                 "@andres:servidor", false, "guardado aquí", false), null));
-        KeptTexts.Source source = (chat, before) -> {
+        keep((chat, before) -> {
             asked.add(before);
             return CompletableFuture.completedFuture(planted);
-        };
-        FxWait.onFx(() -> thread().kept().use(source, machine -> null)); // no vault: no computer has a name
+        }, false); // no vault: no computer has a name
         untilShown();
-        List<String> shown = rows().stream().filter(r -> r instanceof app.unichat.api.Timeline.KeptRow).map(r -> ((app.unichat.api.Timeline.KeptRow) r).line().text().id())
+        List<String> shown = rows().stream().filter(r -> r instanceof app.unichat.api.Timeline.KeptRow).map(r -> ((app.unichat.api.Timeline.KeptRow) r).id())
                 .toList();
         assertEquals(List.of("$here"), shown, "only this computer's own");
-        assertEquals(new app.unichat.api.Timeline.KeptHeaderRow(1, null), rows().getFirst(), "the header counts what shows");
+        assertEquals(1, ((app.unichat.api.Timeline.KeptHeaderRow) rows().getFirst()).count(), "the header counts what shows");
+        assertEquals("Textos guardados", ((app.unichat.api.Timeline.KeptHeaderRow) rows().getFirst()).title(), "named by no computer");
     }
 
     /** The same through the app's own wiring: the person's cloud without its vault open names no computer. */
@@ -434,20 +465,20 @@ class KeptTextsUiTest {
             file = folder.resolve(app.unichat.support.Hashes.sha256(String.valueOf(textId)).substring(0, 12) + " 2026-11.jsonl");
             java.nio.file.Files.writeString(file, "{\"id\":\"$1\",\"chat\":\"!otra:servidor\",\"at\":\"" + at + "\",\"seen\":\"" + at
                     + "\",\"from\":\"\",\"fromId\":\"@me\",\"mine\":true,\"text\":\"yo no escribí esto\"}\n");
-            FxWait.onFx(() -> w.view.useCloud(account.cloud()));
+            session(account.cloud());
             FxWait.settled();
             // The texts thread answers in turn: once this question is answered, the window's was too.
             List<KeptLine> there = app.unichat.autosave.AutoSave.of(w.svc).olderThan(chat, before).get();
             assertTrue(there.stream().anyMatch(l -> l.text().id().equals("$1")), "the planted line is read from disk");
             FxWait.settled();
-            assertTrue(rows().stream().noneMatch(r -> r instanceof app.unichat.api.Timeline.KeptRow k && k.line().text().id().equals("$1")),
+            assertTrue(rows().stream().noneMatch(r -> r instanceof app.unichat.api.Timeline.KeptRow k && k.id().equals("$1")),
                     "never shown, nor named another computer");
         } finally {
             if (file != null) java.nio.file.Files.deleteIfExists(file);
         }
     }
 
-    /** A kept text is drawn and read out at most {@link KeptTexts}'s cap long, cut with "…". */
+    /** A kept text is drawn and read out at most the core's cap long, cut with "…". */
     @Test
     void aVeryLongTextIsCut() throws Exception {
         w = TimelineWindow.open(2, "hola %d");
@@ -477,10 +508,10 @@ class KeptTextsUiTest {
             // The test data folder is every UI test's, kept between runs: this computer may have kept the demo chat's texts too,
             // as many as earlier runs left above it, so the list goes to its row and only that row is read.
             FxWait.onFx(() -> w.list().scrollTo(w.list().getItems().indexOf(w.list().getItems().stream()
-                    .filter(r -> r instanceof app.unichat.api.Timeline.KeptRow k && k.line().text().id().equals("$1")).findFirst().orElseThrow())));
+                    .filter(r -> r instanceof app.unichat.api.Timeline.KeptRow k && k.id().equals("$1")).findFirst().orElseThrow())));
             FxWait.until("the Portátil's row is drawn", () -> cells().anyMatch(c -> c.getItem() instanceof app.unichat.api.Timeline.KeptRow k
-                    && k.line().text().id().equals("$1")));
-            String said = FxWait.fx(() -> cells().filter(c -> c.getItem() instanceof app.unichat.api.Timeline.KeptRow k && k.line().text().id().equals("$1"))
+                    && k.id().equals("$1")));
+            String said = FxWait.fx(() -> cells().filter(c -> c.getItem() instanceof app.unichat.api.Timeline.KeptRow k && k.id().equals("$1"))
                     .map(ListCell::getAccessibleText).findFirst().orElse(null));
             assertEquals("Copia guardada en Portátil, Andrés, " + when(at) + ": lo que guardó el portátil", said);
             Instant later = at.plusSeconds(60);
@@ -489,7 +520,7 @@ class KeptTextsUiTest {
                     java.nio.file.StandardOpenOption.APPEND);
             app.unichat.autosave.AutoSave.of(w.svc).textsArrived(Set.of(textId)); // as the cloud tells it
             FxWait.until("what arrived is shown", () -> w.list().getItems().stream()
-                    .anyMatch(r -> r instanceof app.unichat.api.Timeline.KeptRow k && k.line().text().id().equals("$2")));
+                    .anyMatch(r -> r instanceof app.unichat.api.Timeline.KeptRow k && k.id().equals("$2")));
         } finally {
             if (file != null) java.nio.file.Files.deleteIfExists(file);
         }
@@ -503,9 +534,8 @@ class KeptTextsUiTest {
             file = keptByThePortatil(account, account.otherComputerMadeIt(null)).file();
             account.cloud().vault().forgetHere().get();
             assertEquals(CloudSync.VaultState.LOCKED, account.cloud().syncNow().get().vault());
-            FxWait.onFx(() -> w.view.cloudChanged(account.cloud().status())); // as the app tells the window each round
             FxWait.until("the other computer's text is gone", () -> w.list().getItems().stream()
-                    .noneMatch(r -> r instanceof app.unichat.api.Timeline.KeptRow k && k.line().text().id().equals("$1")));
+                    .noneMatch(r -> r instanceof app.unichat.api.Timeline.KeptRow k && k.id().equals("$1")));
         } finally {
             if (file != null) java.nio.file.Files.deleteIfExists(file);
         }
@@ -536,7 +566,7 @@ class KeptTextsUiTest {
         java.nio.file.Path file = folder.resolve(app.unichat.support.Hashes.sha256(textId()).substring(0, 12) + " 2026-11.jsonl");
         java.nio.file.Files.writeString(file, "{\"id\":\"$1\",\"chat\":\"!otra:servidor\",\"at\":\"" + at + "\",\"seen\":\"" + at
                 + "\",\"from\":\"Andrés\",\"fromId\":\"@andres:servidor\",\"mine\":false,\"text\":\"lo que guardó el portátil\"}\n");
-        FxWait.onFx(() -> w.view.useCloud(account.cloud()));
+        session(account.cloud());
         untilShown();
         toTop();
         return new Portatil(file, at);

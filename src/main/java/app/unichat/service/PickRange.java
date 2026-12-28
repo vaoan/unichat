@@ -1,4 +1,5 @@
-package app.unichat.ui.timeline;
+package app.unichat.service;
+
 import org.jspecify.annotations.Nullable;
 
 import java.util.HashSet;
@@ -9,9 +10,9 @@ import java.util.Set;
  * A stretch of a chat between two markers, "Desde aquí" and "Hasta aquí": everything between them is in, and nothing in
  * between can be left out. The first click is both ends; a click outside moves the end on its side, one inside the end
  * nearer it. Either end can be taken away (the range is the other one alone) and the next click puts it back. Ids in the
- * chat's order; pure.
+ * chat's order; pure. What a window's capture picks ({@link Pickings}).
  */
-final class MessageRange {
+final class PickRange {
     private @Nullable String start;
     private @Nullable String end;
     /** The chat's order when the ends were last placed: a message between them deleted later still leaves the rest in. */

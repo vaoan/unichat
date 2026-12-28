@@ -263,7 +263,7 @@ class MessageMenusTest {
         WindowViews own = WindowViews.start(counting, WindowStates.inMemory(), new ManualLater(), Clock.fixed(NOW, ZoneId.of("UTC")));
         try {
             Timeline t = own.timeline("w");
-            var _ = t.rows("!c", List.of());
+            var _ = t.rows("!c");
             int afterRows = copies.get();
             var _ = t.hover("!c", "$1", Asking.NONE);
             var _ = t.reactions("!c", "$1");

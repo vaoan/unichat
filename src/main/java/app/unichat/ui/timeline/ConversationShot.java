@@ -39,10 +39,9 @@ import java.util.function.Function;
 final class ConversationShot {
     /** How wide it's drawn, in points: a phone's screen, so it reads there as the chat does (its messages fit it). */
     static final double WIDTH = 420;
-    // The most it draws: a stretch longer is refused, said, before it's made. One picture of a thousand messages (or
-    // one stranger's message of 60 000 lines) at 2x is gigabytes: the window's heap would run out
-    // (`ui/media/CLAUDE.md`).
-    static final int MAX_MESSAGES = 400;
+    // The most it draws: how many messages is the core's (`Timeline.MAX_CAPTURE`, refused before picking goes on); one
+    // stranger's message of 60 000 lines at 2x is gigabytes too, so a picture taller is refused, said, before it's made:
+    // the window's heap would run out (`ui/media/CLAUDE.md`).
     static final int MAX_HEIGHT_PX = 16_000;
 
     /** Pixels a point: sharp on a phone's screen and a retina one. */
@@ -61,9 +60,6 @@ final class ConversationShot {
      */
     static CompletableFuture<Shot> take(Node header, List<app.unichat.api.Timeline.Row> shown, Function<app.unichat.api.Timeline.MessageRow, Node> rowNode,
                                         Scene look, double width, boolean footer, Duration wait) {
-        if (shown.stream().filter(r -> r instanceof app.unichat.api.Timeline.MessageRow).count() > MAX_MESSAGES) {
-            return CompletableFuture.failedFuture(new TooLong());
-        }
         Node top = header;
         VBox rows = new VBox();
         rows.getStyleClass().addAll("timeline", "shot-rows");
@@ -143,7 +139,7 @@ final class ConversationShot {
         private static final long serialVersionUID = 1L;
 
         TooLong() {
-            super(I18n.t("capture.tooLong", MAX_MESSAGES));
+            super(I18n.t("capture.tooLong", app.unichat.api.Timeline.MAX_CAPTURE));
         }
     }
 

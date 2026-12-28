@@ -20,7 +20,7 @@ import java.util.function.Consumer;
 
 /**
  * The open chats of a session's windows, as the core keeps them: each chat's older history and its one load at a time,
- * the pin each window's bar shows, and who hears that a chat's pins or history changed. Shared by every window's
+ * the pin each window's bar shows, and who hears that a chat's pins, history or kept texts changed. Shared by every window's
  * {@link Timelines}; a window gone takes its own with it.
  */
 final class OpenChats {
@@ -43,12 +43,18 @@ final class OpenChats {
     private final Consumer<String> onPins = this::pinsChanged;
     private boolean hearingPins; // guarded by this
     private volatile boolean stopped;
+    /** The older texts the person's computers kept, above each chat at its start. */
+    private final KeptTexts kept;
 
-    OpenChats(ChatService svc, PinnedMessages pins, BiConsumer<String, String> toast) {
+    OpenChats(ChatService svc, PinnedMessages pins, BiConsumer<String, String> toast, java.util.function.Supplier<app.unichat.api.@Nullable CloudSync> cloud) {
         this.svc = svc;
         this.pins = pins;
         this.toast = toast;
+        this.kept = new KeptTexts(svc, cloud, this::tellAll);
     }
+
+    /** The kept texts above the chats. */
+    KeptTexts kept() { return kept; }
 
     private static String key(String window, String chatId) { return window + "\n" + chatId; }
 
@@ -58,6 +64,7 @@ final class OpenChats {
     synchronized void listen(String window, @Nullable Consumer<String> listener) {
         if (listener == null || stopped) listeners.remove(window);
         else listeners.put(window, listener);
+        kept.listening(window, listeners.containsKey(window));
         boolean want = !listeners.isEmpty();
         if (want == hearingPins) return;
         hearingPins = want;
@@ -75,6 +82,7 @@ final class OpenChats {
     void stop() {
         stopped = true;
         for (String w : List.copyOf(listeners.keySet())) listen(w, null);
+        kept.stop();
         pinShown.clear();
     }
 

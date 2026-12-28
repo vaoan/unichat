@@ -100,6 +100,17 @@ class CaptureUiTest {
         void changed(String chatId) {
             fireMessages(chatId);
         }
+
+        /** {@code n} older messages from Ana before the chat's own, a minute apart from {@code at}, told. */
+        void older(String chatId, int n, java.time.Instant at) {
+            List<Message> list = java.util.Objects.requireNonNull(messages.get(chatId), "the demo has the chat");
+            List<Message> before = new java.util.ArrayList<>();
+            for (int i = 0; i < n; i++) before.add(new Message("$older" + i, chatId, "@ana:demo", "Ana", false, at.plusSeconds(60L * i)));
+            synchronized (list) {
+                list.addAll(0, before);
+            }
+            fireMessages(chatId);
+        }
     }
 
     private static @Nullable ThreadPane find(Node n) {
@@ -321,25 +332,27 @@ class CaptureUiTest {
         assertEquals("Capturando 1 mensaje", count(), "only its start is left");
     }
 
+    /** The core refuses a stretch longer than a capture draws: the button says why, and nothing is drawn nor sheet opened. */
     @Test
     void aStretchOfTooManyMessagesIsRefusedBeforeAnythingIsDrawn() throws Exception {
-        List<Message> many = new java.util.ArrayList<>();
-        for (int i = 0; i <= ConversationShot.MAX_MESSAGES; i++) many.add(chat().get(i % chat().size()));
-        java.util.concurrent.atomic.AtomicInteger drawn = new java.util.concurrent.atomic.AtomicInteger();
-        CompletableFuture<ConversationShot.Shot> f = FxWait.fx(() -> ConversationShot.take(new Label("encabezado"), new app.unichat.service.ThreadRows().build(many, List.of(), true, java.time.ZoneId.systemDefault(), java.time.Instant.now()), mr -> {
-            drawn.incrementAndGet();
-            return new Label(mr.message().body());
-        }, stage.getScene(), ConversationShot.WIDTH, false, java.time.Duration.ZERO));
-        java.util.concurrent.ExecutionException e = org.junit.jupiter.api.Assertions.assertThrows(
-                java.util.concurrent.ExecutionException.class, f::get);
-        assertInstanceOf(ConversationShot.TooLong.class, e.getCause());
-        assertEquals(0, drawn.get(), "not one row made");
+        java.time.Instant at = chat().getFirst().timestamp().minusSeconds(86_400);
+        svc.older(CHAT, app.unichat.api.Timeline.MAX_CAPTURE + 1, at);
+        FxWait.until("the older ones are listed", () -> FxWait.fx(() -> list().getItems().size()) > app.unichat.api.Timeline.MAX_CAPTURE);
+        List<Message> all = chat();
+        start(all.getFirst());
+        press(all.getLast());
+        FxWait.until("the core counts them all", () -> count().equals("Capturando " + all.size() + " mensajes"));
+        FxWait.onFx(() -> ((Button) thread.lookup(".selection-bar .primary-button")).fire());
+        FxWait.until("the refusal is said", () -> FxWait.fx(() -> stage.getScene().getRoot().lookup(".toast") instanceof Label t
+                && t.isVisible() && app.unichat.support.I18n.t("capture.tooLong", app.unichat.api.Timeline.MAX_CAPTURE).equals(t.getText())));
+        assertTrue(FxWait.fx(() -> sheet() == null || !sheet().isVisible()), "no sheet, nothing drawn");
+        assertTrue(FxWait.fx(() -> thread.lookup(".selection-count") != null), "still picking: a shorter one can be picked");
     }
 
     @Test
     void whatsTallerThanAPictureCanBeIsRefusedBeforeItsDrawn() throws Exception {
         List<Message> some = chat().subList(chat().size() - 2, chat().size());
-        CompletableFuture<ConversationShot.Shot> f = FxWait.fx(() -> ConversationShot.take(new Label("encabezado"), new app.unichat.service.ThreadRows().build(some, List.of(), true, java.time.ZoneId.systemDefault(), java.time.Instant.now()), mr -> {
+        CompletableFuture<ConversationShot.Shot> f = FxWait.fx(() -> ConversationShot.take(new Label("encabezado"), new app.unichat.service.ThreadRows().build(some, java.time.ZoneId.systemDefault(), java.time.Instant.now()), mr -> {
             javafx.scene.layout.Region tall = new javafx.scene.layout.Region();
             tall.setPrefHeight(ConversationShot.MAX_HEIGHT_PX / 3.0); // two of them: past the pixels allowed, measured laid out
             return tall;
@@ -438,7 +451,7 @@ class CaptureUiTest {
     @Test
     void itsPiecesEndAfterAMessageNeverAfterADaysLine() throws Exception {
         List<Message> some = chat().subList(chat().size() - 4, chat().size());
-        ConversationShot.Shot shot = FxWait.fx(() -> ConversationShot.take(new Label("encabezado"), new app.unichat.service.ThreadRows().build(some, List.of(), true, java.time.ZoneId.systemDefault(), java.time.Instant.now()),
+        ConversationShot.Shot shot = FxWait.fx(() -> ConversationShot.take(new Label("encabezado"), new app.unichat.service.ThreadRows().build(some, java.time.ZoneId.systemDefault(), java.time.Instant.now()),
                 mr -> new Label(mr.message().body()), stage.getScene(), ConversationShot.WIDTH, false, java.time.Duration.ZERO)).get();
         assertEquals(1 + some.size(), shot.ends().size(), "the header's end and each message's: day lines aren't places to cut");
     }

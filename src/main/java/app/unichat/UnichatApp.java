@@ -3,7 +3,6 @@ package app.unichat;
 import app.unichat.model.Network;
 import app.unichat.server.LocalServer;
 import app.unichat.server.LogFiles;
-import app.unichat.api.CloudSync;
 import app.unichat.service.ChatService;
 import app.unichat.wire.RemoteCore;
 import app.unichat.service.Session;
@@ -213,9 +212,9 @@ public final class UnichatApp extends Application {
     }
 
     /** The message boxes of the core in this process, for a snapshot's diagnostics; null when the core is elsewhere. */
-    private app.unichat.service.compose.@Nullable Composing snapshotCore() {
+    private app.unichat.service.@Nullable WindowViews snapshotCore() {
         ChatService svc = service;
-        return remote == null && svc != null ? app.unichat.service.WindowViews.ofItsOwn(svc).composing() : null;
+        return remote == null && svc != null ? app.unichat.service.WindowViews.ofItsOwn(svc) : null;
     }
 
     private void showMain(ChatService svc) {
@@ -235,10 +234,9 @@ public final class UnichatApp extends Application {
             core = own.session();
         }
         session = core;
-        CloudSync cloud = core.cloud();
-        core.onShown(shown(cloud));
+        core.onShown(shown());
         dropView();
-        putView(svc, cloud);
+        putView(svc);
         if (r == null) { // a window alone leaves it to its core (--core --web-front)
             java.util.Map<String, app.unichat.wire.WireServer.Role> roles =
                     new java.util.LinkedHashMap<>(app.unichat.wire.CoreRoles.always(ownWelcome, ownWelcome::forWindow));
@@ -254,12 +252,10 @@ public final class UnichatApp extends Application {
     }
 
     /** A new view of the chats, where the core keeps this window's place (the chat open, its scroll, the list). FX thread. */
-    private MainView putView(ChatService svc, @Nullable CloudSync cloud) {
+    private MainView putView(ChatService svc) {
         app.unichat.api.WindowRoles roles = remote != null ? remote.windowRoles()
                 : app.unichat.service.WindowViews.of(svc).heldRoles(app.unichat.service.JavaWindowOpener.ID);
         MainView v = new MainView(svc, stage, roles, this::logout, Browser::open);
-        v.useCloud(cloud);
-        if (cloud != null) v.cloudChanged(cloud.status()); // what the cloud is doing now, not at its next change
         view = v;
         scene.setRoot(v);
         Theme.applyAll();
@@ -288,7 +284,7 @@ public final class UnichatApp extends Application {
         Stage settings = SettingsWindow.current();
         if (settings != null) settings.close();
         dropView();
-        MainView v = putView(svc, s.cloud());
+        MainView v = putView(svc);
         if (page != null) {
             v.showSettings();
             SettingsWindow.select(page);
@@ -328,16 +324,9 @@ public final class UnichatApp extends Application {
         }
     }
 
-    /** What the session tells this window: the toast and the cloud on the gear. */
-    private Session.Shown shown(@Nullable CloudSync cloud) {
+    /** What the session tells this window: the toast (the cloud on the gear and above a chat is the core's). */
+    private Session.Shown shown() {
         return new Session.Shown() {
-            @Override public void cloudChanged() {
-                if (cloud == null) return;
-                Platform.runLater(() -> { // read on the UI thread, where it's shown: one read before could land after a newer one
-                    MainView v = view;
-                    if (v != null) v.cloudChanged(cloud.status());
-                });
-            }
             @Override public void toast(String line) { UnichatApp.this.toast(line); }
         };
     }

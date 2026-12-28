@@ -1,4 +1,4 @@
-package app.unichat.ui.timeline;
+package app.unichat.service;
 
 import org.junit.jupiter.api.Test;
 
@@ -12,16 +12,16 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
  * A stretch of a chat between two markers: everything between them is in, nothing in between can be left out; the ends
  * move with clicks, and each can be taken away and put back.
  */
-class MessageRangeTest {
+class PickRangeTest {
     private static final List<String> CHAT = List.of("a", "b", "c", "d", "e", "f");
 
-    private static List<String> in(MessageRange r) {
+    private static List<String> in(PickRange r) {
         return r.of(CHAT);
     }
 
     @Test
     void theFirstClickIsBothEnds() {
-        MessageRange r = new MessageRange();
+        PickRange r = new PickRange();
         assertEquals(List.of(), in(r));
         r.click("c", CHAT);
         assertEquals(List.of("c"), in(r));
@@ -31,7 +31,7 @@ class MessageRangeTest {
 
     @Test
     void aClickOutsideMovesTheEndOnItsSide() {
-        MessageRange r = new MessageRange();
+        PickRange r = new PickRange();
         r.click("c", CHAT);
         r.click("e", CHAT);
         assertEquals(List.of("c", "d", "e"), in(r), "all between: nothing left out");
@@ -41,7 +41,7 @@ class MessageRangeTest {
 
     @Test
     void aClickInsideMovesTheNearerEndToIt() {
-        MessageRange r = new MessageRange();
+        PickRange r = new PickRange();
         r.click("a", CHAT);
         r.click("f", CHAT);
         r.click("b", CHAT); // nearer the start
@@ -52,7 +52,7 @@ class MessageRangeTest {
 
     @Test
     void anEndTakenAwayLeavesTheOtherAndTheNextClickPutsItBack() {
-        MessageRange r = new MessageRange();
+        PickRange r = new PickRange();
         r.click("b", CHAT);
         r.click("e", CHAT);
         r.removeEnd();
@@ -70,7 +70,7 @@ class MessageRangeTest {
 
     @Test
     void bothTakenAwayIsNothingAndAClickStartsAgain() {
-        MessageRange r = new MessageRange();
+        PickRange r = new PickRange();
         r.click("b", CHAT);
         r.removeStart();
         r.removeEnd();
@@ -81,7 +81,7 @@ class MessageRangeTest {
 
     @Test
     void anEndGoneFromTheChatShrinksItToWhatsLeft() {
-        MessageRange r = new MessageRange();
+        PickRange r = new PickRange();
         r.click("b", CHAT);
         r.click("e", CHAT);
         assertEquals(List.of("c", "d"), r.of(List.of("a", "c", "d", "f")), "b and e deleted: what's between still counts");

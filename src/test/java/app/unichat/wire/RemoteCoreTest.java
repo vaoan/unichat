@@ -50,7 +50,7 @@ class RemoteCoreTest {
              RemoteCore core = RemoteCore.use(WireClient.connect(server.address(), server.token()))) {
             app.unichat.api.Timeline remote = core.windowRoles().timeline();
             Chat chat = svc.chats().getFirst();
-            List<app.unichat.api.Timeline.Row> rows = remote.rows(chat.id(), List.of());
+            List<app.unichat.api.Timeline.Row> rows = remote.rows(chat.id());
             List<app.unichat.api.Timeline.MessageRow> messages = rows.stream()
                     .filter(r -> r instanceof app.unichat.api.Timeline.MessageRow).map(r -> (app.unichat.api.Timeline.MessageRow) r).toList();
             assertEquals(svc.messages(chat.id()).stream().map(app.unichat.model.Message::id).toList(),
