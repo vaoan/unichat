@@ -7,10 +7,8 @@ import java.io.InputStream;
 import java.io.OutputStream;
 import java.nio.file.Files;
 import java.nio.file.Path;
-import java.security.SecureRandom;
 import java.time.Clock;
 import java.time.Duration;
-import java.util.HexFormat;
 import java.util.Set;
 import java.util.stream.Stream;
 
@@ -19,7 +17,6 @@ import java.util.stream.Stream;
  * cleaned so it can't leave it nor be one Windows keeps, streamed to disk; a day later they go.
  */
 final class Uploads {
-    private static final SecureRandom RANDOM = new SecureRandom();
     private static final int LONGEST = 120;
     private static final Duration KEPT = Duration.ofDays(1);
     private static final Set<String> WINDOWS_NAMES = Set.of("con", "prn", "aux", "nul",
@@ -34,10 +31,8 @@ final class Uploads {
 
     /** {@code length} bytes of {@code in}, kept as {@code name}: where; refused (and nothing left) if fewer arrive. */
     Path store(InputStream in, long length, String name) throws IOException {
-        byte[] random = new byte[16];
-        RANDOM.nextBytes(random);
         Folders.ownerOnly(folder); // what's uploaded may be private (a cookies.txt): no other account reads it
-        Path own = Folders.ownerOnly(folder.resolve(HexFormat.of().formatHex(random)));
+        Path own = Folders.ownerOnly(folder.resolve(app.unichat.support.Randoms.hex(16)));
         Path file = own.resolve(clean(name));
         boolean whole = false;
         try (OutputStream out = Files.newOutputStream(file)) {
