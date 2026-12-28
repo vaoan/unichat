@@ -55,7 +55,7 @@ class QuickReactionsUiTest {
         });
         try {
             Message last = svc.messages("!family:demo").getLast();
-            FxWait.onFx(() -> Present.of(find(view)).actions().react(last, "🔥"));
+            FxWait.onFx(() -> { var _ = Present.of(find(view)).actions().react(last, "🔥"); });
             FxWait.until("the quick one's refusal", () -> view.lookup(".toast") instanceof javafx.scene.control.Label t && "refused 1".equals(t.getText()));
             FxWait.until("a reaction under a message", () -> view.lookup(".reaction-pill") != null);
             FxWait.onFx(() -> ((javafx.scene.control.Button) view.lookup(".reaction-pill")).fire());
@@ -102,13 +102,12 @@ class QuickReactionsUiTest {
             Message a = msgs.get(msgs.size() - 1);
             Message b = msgs.get(msgs.size() - 2);
             assertEquals(EmojiPicker.QUICK, FxWait.fx(() -> actions.hover(a).quick()), "no history: the usual six");
-            FxWait.onFx(() -> {
-                actions.react(a, "🔥"); // added: counts
-                actions.react(a, "🔥"); // taken away: doesn't
-                actions.react(b, "🫠");
-                actions.react(b, "🫠");
-                actions.react(a, "🫠"); // 🫠 added twice, 🔥 once
-            });
+            // One after the other, each once the core has done it: the next one finds it on or off.
+            FxWait.fx(() -> actions.react(a, "🔥")).get(); // added: counts
+            FxWait.fx(() -> actions.react(a, "🔥")).get(); // taken away: doesn't
+            FxWait.fx(() -> actions.react(b, "🫠")).get();
+            FxWait.fx(() -> actions.react(b, "🫠")).get();
+            FxWait.fx(() -> actions.react(a, "🫠")).get(); // 🫠 added twice, 🔥 once
             List<String> quick = FxWait.fx(() -> actions.hover(a).quick());
             assertEquals(List.of("🫠", "🔥"), quick.subList(0, 2), "most first; a removal isn't a use");
             assertEquals(EmojiPicker.QUICK.size(), quick.size(), "still six");

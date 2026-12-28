@@ -27,6 +27,7 @@ import javafx.scene.control.SeparatorMenuItem;
 import javafx.scene.layout.HBox;
 import javafx.stage.Popup;
 import java.util.List;
+import java.util.concurrent.CompletableFuture;
 import java.util.function.Consumer;
 import javafx.scene.Scene;
 import org.jspecify.annotations.Nullable;
@@ -120,7 +121,7 @@ final class MessageActionsUi {
             b.getStyleClass().add("reaction-pill");
             if (r.mine()) b.getStyleClass().add("mine");
             b.setTooltip(new javafx.scene.control.Tooltip(r.who()));
-            b.setOnAction(e -> react(m, r.reaction()));
+            b.setOnAction(e -> { var _ = react(m, r.reaction()); });
             b.setFocusTraversable(false);
             b.setAccessibleText(r.a11y());
             box.getChildren().add(b);
@@ -167,7 +168,7 @@ final class MessageActionsUi {
             b.getStyleClass().add("emoji-button");
             b.setAccessibleText(I18n.t("message.reactWith", e));
             b.setOnAction(ev -> {
-                react(m, e);
+                var _ = react(m, e);
                 p.hide();
             });
             row.getChildren().add(b);
@@ -176,7 +177,7 @@ final class MessageActionsUi {
             Button plus = Icons.iconButton(Icons.PLUS, I18n.t("message.moreEmojis"), null);
             plus.setOnAction(ev -> {
                 p.hide();
-                EmojiPicker.showForReaction(anchor, composer.picks(), e -> react(m, e));
+                EmojiPicker.showForReaction(anchor, composer.picks(), e -> { var _ = react(m, e); });
             });
             row.getChildren().add(plus);
         }
@@ -198,10 +199,10 @@ final class MessageActionsUi {
 
     /**
      * The person reacted to {@code m} with {@code e}: the core puts it on or takes it away (and counts it), and what
-     * failed is said (the network refused it, no connection).
+     * failed is said (the network refused it, no connection). Done once the core has done it.
      */
-    void react(Message m, String e) {
-        var _ = timeline.react(chatId(), m.id(), e).exceptionally(err -> {
+    CompletableFuture<Void> react(Message m, String e) {
+        return timeline.react(chatId(), m.id(), e).exceptionally(err -> {
             Platform.runLater(() -> toast.accept(Errors.shown(err)));
             return null;
         });
@@ -254,7 +255,7 @@ final class MessageActionsUi {
             }
             case SAVED_TEXT -> onSavedText.accept(m);
             case CAPTURE -> onCapture.accept(m);
-            case REACT -> react(m, i.value());
+            case REACT -> { var _ = react(m, i.value()); }
             case DELETE_FOR_ALL -> onDelete.accept(m); // never at once: the sheet asks twice (DeleteSheet)
             case DELETE_SEVERAL -> onDeleteSeveral.accept(m);
             default -> run(i.act(), m);

@@ -153,7 +153,7 @@ class CoreDrawnRowsUiTest {
         Message last = svc.messages(CHAT).getLast();
         FxWait.onFx(() -> ((Button) Present.of(thread.lookup(".reaction-pill"))).fire());
         FxWait.until("the core was told", () -> reacted.contains(last.id() + " 👍"));
-        FxWait.onFx(() -> thread.actions().react(last, "🔥"));
+        FxWait.onFx(() -> { var _ = thread.actions().react(last, "🔥"); });
         FxWait.until("a quick one too", () -> reacted.contains(last.id() + " 🔥"));
         assertEquals(0, toggledByTheWindow.get(), "the window never reacts behind the core's back (nor counts)");
     }
