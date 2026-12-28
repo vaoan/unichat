@@ -4631,6 +4631,16 @@
           "x-job" : true
         }
       } ],
+      "endPicking" : [ {
+        "params" : [ {
+          "type" : "string",
+          "x-name" : "chatId"
+        } ],
+        "types" : [ "java.lang.String" ],
+        "result" : {
+          "type" : "null"
+        }
+      } ],
       "gallery" : [ {
         "params" : [ {
           "type" : "string",
@@ -4769,6 +4779,32 @@
           "type" : "null"
         }
       } ],
+      "pickMessage" : [ {
+        "params" : [ {
+          "type" : "string",
+          "x-name" : "chatId"
+        }, {
+          "type" : "string",
+          "x-name" : "messageId"
+        }, {
+          "type" : "boolean",
+          "x-name" : "extend"
+        } ],
+        "types" : [ "java.lang.String", "java.lang.String", "boolean" ],
+        "result" : {
+          "$ref" : "#/$defs/Timeline.Picking"
+        }
+      } ],
+      "picking" : [ {
+        "params" : [ {
+          "type" : "string",
+          "x-name" : "chatId"
+        } ],
+        "types" : [ "java.lang.String" ],
+        "result" : {
+          "$ref" : "#/$defs/Timeline.Picking"
+        }
+      } ],
       "pins" : [ {
         "params" : [ {
           "type" : "string",
@@ -4799,18 +4835,25 @@
           }
         }
       } ],
-      "rows" : [ {
+      "removePickEnd" : [ {
         "params" : [ {
           "type" : "string",
           "x-name" : "chatId"
         }, {
-          "type" : "array",
-          "items" : {
-            "$ref" : "#/$defs/KeptLine"
-          },
-          "x-name" : "kept"
+          "type" : "boolean",
+          "x-name" : "start"
         } ],
-        "types" : [ "java.lang.String", "java.util.List" ],
+        "types" : [ "java.lang.String", "boolean" ],
+        "result" : {
+          "$ref" : "#/$defs/Timeline.Picking"
+        }
+      } ],
+      "rows" : [ {
+        "params" : [ {
+          "type" : "string",
+          "x-name" : "chatId"
+        } ],
+        "types" : [ "java.lang.String" ],
         "result" : {
           "type" : "array",
           "items" : {
@@ -4845,6 +4888,22 @@
         "types" : [ "java.lang.String" ],
         "result" : {
           "$ref" : "#/$defs/Timeline.SharedView"
+        }
+      } ],
+      "startPicking" : [ {
+        "params" : [ {
+          "type" : "string",
+          "x-name" : "chatId"
+        }, {
+          "$ref" : "#/$defs/Timeline.PickFor",
+          "x-name" : "purpose"
+        }, {
+          "type" : "string",
+          "x-name" : "messageId"
+        } ],
+        "types" : [ "java.lang.String", "app.unichat.api.Timeline$PickFor", "java.lang.String" ],
+        "result" : {
+          "$ref" : "#/$defs/Timeline.Picking"
         }
       } ],
       "unpin" : [ {
@@ -10551,11 +10610,17 @@
         "count" : {
           "type" : "integer"
         },
-        "computer" : {
-          "type" : [ "string", "null" ]
+        "title" : {
+          "type" : "string"
+        },
+        "hint" : {
+          "type" : "string"
+        },
+        "a11y" : {
+          "type" : "string"
         }
       },
-      "required" : [ "count" ]
+      "required" : [ "count", "title", "hint", "a11y" ]
     },
     "Timeline.KeptRow" : {
       "x-java" : "app.unichat.api.Timeline$KeptRow",
@@ -10565,8 +10630,26 @@
         "@type" : {
           "const" : "app.unichat.api.Timeline$KeptRow"
         },
-        "line" : {
-          "$ref" : "#/$defs/KeptLine"
+        "id" : {
+          "type" : "string"
+        },
+        "computer" : {
+          "type" : "string"
+        },
+        "heading" : {
+          "type" : "string"
+        },
+        "text" : {
+          "type" : "string"
+        },
+        "time" : {
+          "type" : "string"
+        },
+        "mine" : {
+          "type" : "boolean"
+        },
+        "a11y" : {
+          "type" : "string"
         },
         "first" : {
           "type" : "boolean"
@@ -10575,7 +10658,7 @@
           "type" : "boolean"
         }
       },
-      "required" : [ "line", "first", "last" ]
+      "required" : [ "id", "computer", "heading", "text", "time", "mine", "a11y", "first", "last" ]
     },
     "Timeline.MessageItem" : {
       "x-java" : "app.unichat.api.Timeline$MessageItem",
@@ -10651,6 +10734,77 @@
         }
       },
       "required" : [ "shown", "loading", "label" ]
+    },
+    "Timeline.PickEnd" : {
+      "x-java" : "app.unichat.api.Timeline$PickEnd",
+      "type" : "object",
+      "additionalProperties" : false,
+      "properties" : {
+        "@type" : {
+          "const" : "app.unichat.api.Timeline$PickEnd"
+        },
+        "start" : {
+          "type" : "boolean"
+        },
+        "label" : {
+          "type" : "string"
+        },
+        "remove" : {
+          "type" : "string"
+        }
+      },
+      "required" : [ "start", "label", "remove" ]
+    },
+    "Timeline.PickFor" : {
+      "x-java" : "app.unichat.api.Timeline$PickFor",
+      "enum" : [ "FORWARD", "DELETE", "CAPTURE" ]
+    },
+    "Timeline.Picking" : {
+      "x-java" : "app.unichat.api.Timeline$Picking",
+      "type" : "object",
+      "additionalProperties" : false,
+      "properties" : {
+        "@type" : {
+          "const" : "app.unichat.api.Timeline$Picking"
+        },
+        "on" : {
+          "type" : "boolean"
+        },
+        "purpose" : {
+          "$ref" : "#/$defs/Timeline.PickFor"
+        },
+        "picked" : {
+          "type" : "array",
+          "items" : {
+            "type" : "string"
+          }
+        },
+        "start" : {
+          "type" : [ "string", "null" ]
+        },
+        "end" : {
+          "type" : [ "string", "null" ]
+        },
+        "ends" : {
+          "type" : "array",
+          "items" : {
+            "$ref" : "#/$defs/Timeline.PickEnd"
+          }
+        },
+        "count" : {
+          "type" : "string"
+        },
+        "go" : {
+          "type" : "string"
+        },
+        "goEnabled" : {
+          "type" : "boolean"
+        },
+        "refusal" : {
+          "type" : "string"
+        }
+      },
+      "required" : [ "on", "purpose", "picked", "ends", "count", "go", "goEnabled", "refusal" ]
     },
     "Timeline.Pill" : {
       "x-java" : "app.unichat.api.Timeline$Pill",
@@ -12427,26 +12581,19 @@
     "Timeline.KeptHeaderRow" : {
       "@type" : "app.unichat.api.Timeline$KeptHeaderRow",
       "count" : 0,
-      "computer" : null
+      "title" : "text",
+      "hint" : "text",
+      "a11y" : "text"
     },
     "Timeline.KeptRow" : {
       "@type" : "app.unichat.api.Timeline$KeptRow",
-      "line" : {
-        "@type" : "app.unichat.model.KeptLine",
-        "text" : {
-          "@type" : "app.unichat.model.SavedText",
-          "id" : "text",
-          "chatId" : "text",
-          "at" : "2026-12-21T12:00:00Z",
-          "seen" : "2026-12-21T12:00:00Z",
-          "from" : "text",
-          "fromId" : "text",
-          "mine" : false,
-          "text" : "text",
-          "written" : false
-        },
-        "machine" : null
-      },
+      "id" : "text",
+      "computer" : "text",
+      "heading" : "text",
+      "text" : "text",
+      "time" : "text",
+      "mine" : false,
+      "a11y" : "text",
       "first" : false,
       "last" : false
     },
@@ -12510,6 +12657,26 @@
       "shown" : false,
       "loading" : false,
       "label" : "text"
+    },
+    "Timeline.PickEnd" : {
+      "@type" : "app.unichat.api.Timeline$PickEnd",
+      "start" : false,
+      "label" : "text",
+      "remove" : "text"
+    },
+    "Timeline.PickFor" : "FORWARD",
+    "Timeline.Picking" : {
+      "@type" : "app.unichat.api.Timeline$Picking",
+      "on" : false,
+      "purpose" : "FORWARD",
+      "picked" : [ ],
+      "start" : null,
+      "end" : null,
+      "ends" : [ ],
+      "count" : "text",
+      "go" : "text",
+      "goEnabled" : false,
+      "refusal" : "text"
     },
     "Timeline.Pill" : {
       "@type" : "app.unichat.api.Timeline$Pill",
