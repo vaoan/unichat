@@ -80,7 +80,7 @@ class TilePreviewUiTest {
     }
 
     /** Waits until the previews read so far are drawn (their thread, then the FX thread, are done with them). */
-    private static void previewsRead() throws Exception {
+    private static void previewsRead() throws java.util.concurrent.ExecutionException, InterruptedException {
         TilePreview.READER.submit(() -> { }).get();
         FxWait.onFx(() -> { });
     }

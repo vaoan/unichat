@@ -395,7 +395,7 @@ class SavedMediaTest {
             MediaDownloader d = new MediaDownloader(null, io);
             var none = d.preview(url);
             var e = org.junit.jupiter.api.Assertions.assertThrows(java.util.concurrent.ExecutionException.class, none::get);
-            assertTrue(e.getCause() instanceof java.io.FileNotFoundException, String.valueOf(e.getCause()));
+            org.junit.jupiter.api.Assertions.assertInstanceOf(java.io.FileNotFoundException.class, e.getCause());
             Path p = Files.writeString(dir.resolve(app.unichat.support.Hashes.sha256(MediaDownloader.cacheKey(url, 0, 0)) + ".gif"), "x");
             try {
                 assertEquals(p, d.preview(url).get());
