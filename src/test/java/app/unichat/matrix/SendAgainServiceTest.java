@@ -138,6 +138,18 @@ class SendAgainServiceTest {
         assertTrue(puts.isEmpty(), "only what was sent from here");
     }
 
+    /** Edited while it still showed sent, then refused: what goes again is the edit, never the old text. */
+    @Test
+    void anEditBeforeTheBridgesRefusalIsWhatGoesAgain() throws Exception {
+        MatrixChatService svc = chat();
+        svc.sendText(CHAT, "hola", null).get();
+        svc.editMessage(CHAT, "$s1", "hola, Ana").get();
+        sentBodies.clear();
+        heard(svc, "$s1", "FAIL_PERMANENT", "user is not logged in and portal doesn't have webhook");
+        assertEquals(1, sentBodies.size(), sentBodies.toString());
+        assertTrue(sentBodies.getFirst().contains("\"body\":\"hola, Ana\""), "the edit went: " + sentBodies);
+    }
+
     /** A lost connection: the message waits as sending, and goes again once; the bridge's raw text never shows. */
     @Test
     void aTextTheNetworkWasntThereForWaitsThenGoesAgain() throws Exception {

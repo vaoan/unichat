@@ -67,7 +67,8 @@ enum SendFailure {
         MessageStatus was = t.status();
         String note = t.sendNote();
         if (again) t.setStatus(MessageStatus.SENDING, I18n.t("send.waitingForConnection"));
-        else if (failure != null) t.setStatus(MessageStatus.FAILED, failure.goesAgain() ? noConnection(network) : null);
+        else if (failure != null) t.setStatus(MessageStatus.FAILED, failure == NETWORK ? mayNotHaveGone(network)
+                : failure.goesAgain() ? noConnection(network) : null);
         else if ("SUCCESS".equals(status) && (was == MessageStatus.FAILED || was == MessageStatus.SENDING)) t.setStatus(MessageStatus.SENT);
         return t.status() != was || !Objects.equals(note, t.sendNote());
     }
@@ -75,6 +76,11 @@ enum SendFailure {
     /** "Couldn't send: no connection to Discord". */
     static String noConnection(Network network) {
         return I18n.t("send.failedNoConnection", network.displayName());
+    }
+
+    /** "The connection to Discord was lost: this may not have been sent": it may have, so the person looks first. */
+    static String mayNotHaveGone(Network network) {
+        return I18n.t("send.mayNotHaveGone", network.displayName());
     }
 
     /** "Couldn't send: sign in to Discord again": the account was logged out, waiting won't bring it back. */

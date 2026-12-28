@@ -31,6 +31,8 @@ class SendAgainTest {
     /** What went: "body as txn". */
     private final List<String> sent = new CopyOnWriteArrayList<>();
     private final List<String> redacted = new CopyOnWriteArrayList<>();
+    /** What the last send carried, whole. */
+    private final java.util.concurrent.atomic.AtomicReference<@Nullable ObjectNode> lastContent = new java.util.concurrent.atomic.AtomicReference<>();
     private final List<String> gaveUp = new CopyOnWriteArrayList<>();
     /** The event the network has after all, if any. */
     private final java.util.concurrent.atomic.AtomicReference<@Nullable String> wentAnyway = new java.util.concurrent.atomic.AtomicReference<>();
@@ -55,6 +57,7 @@ class SendAgainTest {
                 whileSending.run();
                 if (refusals.getAndDecrement() > 0) throw new IOException("our server didn't answer");
                 sent.add(content.path("body").asText() + " as " + txn);
+                lastContent.set(content.deepCopy());
                 return answersWithoutId.get() ? null : "$again" + next.incrementAndGet();
             }
 
@@ -95,6 +98,58 @@ class SendAgainTest {
         again.sendAgainWhenReady("$m", NETWORK).get();
         assertEquals(List.of("hola as txn1"), sent);
         assertEquals(List.of("$m"), redacted);
+    }
+
+    /**
+     * A message just sent shows sent until its bridge's FAIL arrives, so it can be edited meanwhile: the edit went as an
+     * m.replace, then the try again sent the old text and redacted the failed event, and the edit was lost without a word
+     * (docs/REVIEW.md, 2026-11-28). An edit made before it starts waiting is what goes again, its reply kept.
+     */
+    @Test
+    void anEditMadeBeforeItsFailureIsWhatGoesAgain() throws Exception {
+        ObjectNode content = MatrixClient.JSON.createObjectNode().put("msgtype", "m.text").put("body", "hola");
+        content.putObject("m.relates_to").putObject("m.in_reply_to").put("event_id", "$asked");
+        again.sent("$m", CHAT, "m.room.message", content);
+        again.edited("$m", MatrixClient.JSON.createObjectNode().put("msgtype", "m.text").put("body", "hola, Ana")
+                .put("format", "org.matrix.custom.html").put("formatted_body", "hola, <b>Ana</b>"));
+        again.sendAgainWhenReady("$m", NETWORK).get();
+        assertEquals(List.of("hola, Ana as txn1"), sent);
+        ObjectNode went = java.util.Objects.requireNonNull(lastContent.get());
+        assertEquals("hola, <b>Ana</b>", went.path("formatted_body").asText());
+        assertEquals("$asked", went.path("m.relates_to").path("m.in_reply_to").path("event_id").asText(), "still a reply");
+    }
+
+    /**
+     * A Discord channel has no missed-message backfill here, so a message whose answer alone was lost never comes back to
+     * be seen, and sending it again sent it twice (docs/REVIEW.md, 2026-11-28). Where a copy wouldn't be seen, a lost
+     * connection isn't sent again: it fails saying it may have gone. A bridge that wasn't ready never sent it: that still goes.
+     */
+    @Test
+    void aLostConnectionWhereACopyWouldntBeSeenIsNeverSentAgain() {
+        again.seesCopies(chat -> false);
+        send("$m");
+        assertFalse(again.goesAgain("$m", NETWORK));
+        assertTrue(again.goesAgain("$m", NOT_READY));
+    }
+
+    @Test
+    void onlyADiscordChannelHidesACopyThatWent() {
+        assertFalse(SendAgain.copiesComeBack(app.unichat.model.Network.DISCORD, true), "a channel: no missed backfill");
+        assertTrue(SendAgain.copiesComeBack(app.unichat.model.Network.DISCORD, false), "a DM is backfilled");
+        assertTrue(SendAgain.copiesComeBack(app.unichat.model.Network.TELEGRAM, true));
+    }
+
+    /** An edit that takes the formatting away leaves none of the old one behind. */
+    @Test
+    void anEditWithoutFormattingDropsTheOldFormatting() throws Exception {
+        ObjectNode content = MatrixClient.JSON.createObjectNode().put("msgtype", "m.text").put("body", "hola")
+                .put("format", "org.matrix.custom.html").put("formatted_body", "<b>hola</b>");
+        again.sent("$m", CHAT, "m.room.message", content);
+        again.edited("$m", MatrixClient.JSON.createObjectNode().put("msgtype", "m.text").put("body", "adiós"));
+        again.sendAgainWhenReady("$m", NETWORK).get();
+        ObjectNode went = java.util.Objects.requireNonNull(lastContent.get());
+        assertEquals("adiós", went.path("body").asText());
+        assertFalse(went.has("formatted_body") || went.has("format"));
     }
 
     /** While its bridge is still reconnecting it waits, as sending, and goes when the bridge says it's connected. */

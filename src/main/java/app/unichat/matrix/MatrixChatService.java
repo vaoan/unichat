@@ -158,6 +158,10 @@ public final class MatrixChatService implements ChatService, BridgeAccess, Folde
             Chat c = core.chat(id);
             return c == null ? null : c.network().protocolId();
         });
+        sender.again().seesCopies(id -> {
+            Chat c = core.chat(id);
+            return c == null || SendAgain.copiesComeBack(c.network(), c.group());
+        });
     }
 
     @Override

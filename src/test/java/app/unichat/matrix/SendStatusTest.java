@@ -162,13 +162,17 @@ class SendStatusTest {
         assertEquals(java.util.Set.of("$m", "$n"), r.sendAgain.keySet());
     }
 
-    /** One that won't go again (tries used up, or not sent from here) fails, saying why in the person's words. */
+    /**
+     * One that won't go again (tries used up, not sent from here, or where a copy that went would never be seen) fails,
+     * saying why in the person's words: after a lost connection it may have gone, so it says so (the person looks before
+     * sending it again) rather than "couldn't send".
+     */
     @Test
     void aMessageThatWontGoAgainFailsWithTheReasonInThePersonsWords() throws Exception {
         SyncProcessor.Result r = result(message("$m", ME), failed("$s", "$m", "FAIL_RETRIABLE", RESET));
         Message m = Present.of(byId("$m"));
         assertEquals(MessageStatus.FAILED, m.status());
-        assertEquals(SendFailure.noConnection(Present.of(proc.room(ROOM)).chat.network()), m.sendNote());
+        assertEquals(SendFailure.mayNotHaveGone(Present.of(proc.room(ROOM)).chat.network()), m.sendNote());
         assertFalse(String.valueOf(m.sendNote()).contains("tcp"));
         assertTrue(r.sendAgain.isEmpty());
     }

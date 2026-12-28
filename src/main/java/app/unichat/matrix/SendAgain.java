@@ -31,7 +31,8 @@ import java.util.function.Supplier;
  * keeps no record of a send whose answer didn't come (it records the Discord id from the answer, and its random nonce
  * is never matched), so the message, if it went, comes back as a new message of mine only if the gateway or the
  * missed-message backfill brings it (DMs; channels have no missed backfill here). That check ({@link Wire#wentAnyway})
- * can't be sure, so a lost connection is sent again once only. Never after {@link #GIVE_UP_MS} since it was first sent
+ * can't be sure, so a lost connection is sent again once only, and never in a chat where a copy wouldn't come back
+ * ({@link #copiesComeBack}: a Discord channel), which fails saying it may have gone. Never after {@link #GIVE_UP_MS} since it was first sent
  * (wall time: a night asleep counts), nor for an account logged out: then it's failed for good, said in the person's
  * words. Each try keeps one transaction id, so our server takes a repeat whose answer was lost as the same event. Once
  * one goes, the failed one is redacted and leaves the chat. Not kept across restarts: what waited then shows failed.
@@ -95,6 +96,8 @@ final class SendAgain {
     private volatile LongSupplier wallClock = System::currentTimeMillis;
     /** Whether a chat's bridge is connected (no account of it reconnecting); everything is, until the live states say. */
     private volatile Predicate<String> ready = chatId -> true;
+    /** Whether a copy that went with only its answer lost would come back to be seen in a chat ({@link #copiesComeBack}). */
+    private volatile Predicate<String> seesCopies = chatId -> true;
     /** Whether a chat's bridge account was logged out: only the person can bring it back. */
     private volatile Predicate<String> loggedOut = chatId -> false;
     private final Runnable changed = this::bridgesChanged;
@@ -118,6 +121,17 @@ final class SendAgain {
     void ready(Predicate<String> r) { this.ready = r; }
 
     void loggedOut(Predicate<String> l) { this.loggedOut = l; }
+
+    void seesCopies(Predicate<String> p) { this.seesCopies = p; }
+
+    /**
+     * Whether a message of mine that went, with only its answer lost, comes back to be seen in a chat of {@code network}:
+     * mautrix-discord keeps no record of such a send and brings a DM's missed messages back, never a channel's. Where it
+     * wouldn't, a lost connection isn't sent again (it would go twice): it fails, saying it may have gone.
+     */
+    static boolean copiesComeBack(app.unichat.model.Network network, boolean group) {
+        return network != app.unichat.model.Network.DISCORD || !group;
+    }
 
     /**
      * Follows the bridges' live reports: a chat's bridge is ready when none of its accounts is reconnecting
@@ -151,6 +165,22 @@ final class SendAgain {
     /** An event just sent, which may need to go again. */
     void sent(String eventId, String chatId, String type, ObjectNode content) {
         recent.put(eventId, new Sent(chatId, type, content.deepCopy(), 0, wallClock.getAsLong(), "", 0));
+    }
+
+    /**
+     * {@code eventId} was edited to {@code newContent} (an m.replace's {@code m.new_content}) before any failure of it was
+     * heard: if it goes again, it goes as edited, its relations (a reply) kept. One waiting or going isn't edited at all
+     * ({@link #pending}).
+     */
+    synchronized void edited(String eventId, ObjectNode newContent) {
+        Sent s = recent.get(eventId);
+        if (s == null) return;
+        ObjectNode now = s.content().deepCopy();
+        for (String field : List.of("msgtype", "body", "format", "formatted_body")) {
+            if (newContent.has(field)) now.set(field, newContent.get(field).deepCopy());
+            else now.remove(field);
+        }
+        recent.put(eventId, new Sent(s.chatId(), s.type(), now, s.tries(), s.sentAt(), s.txn(), s.pause()));
     }
 
     /** Never again: deleted, or it went (its bridge said SUCCESS). One being sent has its copy taken back when it's done. */
@@ -190,7 +220,7 @@ final class SendAgain {
     boolean goesAgain(String eventId, SendFailure why) {
         if (waiting.containsKey(eventId)) return true;
         Sent s = recent.get(eventId);
-        return s != null && s.tries() < mostTries(why) && !tooOld(s);
+        return s != null && s.tries() < mostTries(why) && !tooOld(s) && (why != SendFailure.NETWORK || seesCopies.test(s.chatId()));
     }
 
     /** {@code eventId} failed for now: it goes again after its pause, once its bridge is connected. Completes when it's settled or parked. */

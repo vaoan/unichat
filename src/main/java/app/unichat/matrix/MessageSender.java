@@ -662,6 +662,8 @@ final class MessageSender {
         }
         fireLocal(chatId);
         ObjectNode content = editOf(chatId, messageId, newText);
+        // A failure heard after this sends it again as edited, never as it was (the edit lost without a word).
+        again.edited(messageId, (ObjectNode) content.get("m.new_content"));
         return core.run(() -> client.sendEvent(chatId, "m.room.message", core.newTxnId(), content));
     }
 
