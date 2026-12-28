@@ -36,10 +36,7 @@ final class QueueSending implements FileSending {
 
     /** With the photos made for sending (deleted after a day), under the picture's own name as a PNG. */
     static Path protectedCopy(Path in) {
-        String name = PathParts.name(in);
-        int dot = name.lastIndexOf('.');
-        String base = dot > 0 ? name.substring(0, dot) : name;
         return Core.preferences().dir().resolve("cache").resolve("sending").resolve("protected-" + System.currentTimeMillis())
-                .resolve(base + ".png");
+                .resolve(PathParts.withExtension(PathParts.name(in), "png"));
     }
 }

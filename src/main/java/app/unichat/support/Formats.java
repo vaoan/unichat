@@ -93,10 +93,10 @@ public final class Formats {
         String clean = name.replaceAll("[^\\p{L}\\p{N} ]", " ").trim();
         if (clean.isEmpty()) return "?";
         String[] parts = clean.split("\\s+");
-        String first = parts[0].substring(0, parts[0].offsetByCodePoints(0, 1));
+        String first = parts[0].substring(0, parts[0].offsetByCodePoints(0, 1)); // lesson-ok: cut-by-code-point, only letters and digits are left
         if (parts.length == 1) return first.toUpperCase(I18n.locale());
         String last = parts[parts.length - 1];
-        return (first + last.substring(0, last.offsetByCodePoints(0, 1))).toUpperCase(I18n.locale());
+        return (first + last.substring(0, last.offsetByCodePoints(0, 1))).toUpperCase(I18n.locale()); // lesson-ok: cut-by-code-point, as above
     }
 
     /**

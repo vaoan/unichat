@@ -142,6 +142,14 @@ class ForwardsTest {
         assertEquals(I18n.t("delete.preview", "a".repeat(60) + "…"), WindowForwards.preview(List.of(long1)));
     }
 
+    /** A quote is cut between whole characters: an emoji with its skin tone at the cut is never split from it. */
+    @Test
+    void aQuoteIsCutBetweenWholeCharacters() {
+        Message m = new Message("a", from.id(), "@x:demo", "X", false, java.time.Instant.EPOCH);
+        m.setBody("a".repeat(WindowForwards.QUOTE - 1) + "\uD83D\uDC4D\uD83C\uDFFD más");
+        assertEquals(I18n.t("delete.preview", "a".repeat(WindowForwards.QUOTE - 1) + "…"), WindowForwards.preview(List.of(m)));
+    }
+
     /** A PNG's first bytes and one more: what the window's pictures are. */
     private static byte[] png() {
         return new byte[] {(byte) 0x89, 'P', 'N', 'G', '\r', '\n', 0x1a, '\n', 7};

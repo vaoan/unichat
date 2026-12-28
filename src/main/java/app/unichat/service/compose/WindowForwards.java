@@ -134,7 +134,7 @@ final class WindowForwards implements Forwards {
         String name = m.fileName();
         String text = body == null || body.isBlank() ? name == null ? "" : name : body;
         text = text.strip().replaceAll("\\s+", " ");
-        if (text.codePointCount(0, text.length()) > QUOTE) text = text.substring(0, text.offsetByCodePoints(0, QUOTE)) + "…";
+        text = app.unichat.support.Lines.cut(text, QUOTE);
         String quote = I18n.t("delete.preview", text);
         return messages.size() == 1 ? quote : I18n.t("delete.previewMore", quote, messages.size() - 1);
     }

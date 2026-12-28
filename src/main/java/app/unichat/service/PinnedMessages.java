@@ -196,7 +196,7 @@ public final class PinnedMessages {
 
     private static String oneLine(String text) {
         String s = text == null ? "" : text.strip().replaceAll("\\s+", " ");
-        return s.codePointCount(0, s.length()) > MAX_PREVIEW ? s.substring(0, s.offsetByCodePoints(0, MAX_PREVIEW)) + "…" : s;
+        return app.unichat.support.Lines.cut(s, MAX_PREVIEW);
     }
 
     private void read(JsonNode root) {

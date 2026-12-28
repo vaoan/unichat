@@ -102,6 +102,15 @@ class PinnedMessagesTest {
         pins.flush();
     }
 
+    /** A preview is cut between whole characters: a flag at the cut is kept or left out whole, never half a flag. */
+    @Test
+    void aLongPreviewIsCutBetweenWholeCharacters() {
+        PinnedMessages pins = pins(dir.resolve("p.json"));
+        pins.pin("!c", message("$a", "x".repeat(PinnedMessages.MAX_PREVIEW - 1) + "\uD83C\uDDE8\uD83C\uDDF4 y más", Instant.now()));
+        assertEquals("x".repeat(PinnedMessages.MAX_PREVIEW - 1) + "…", pins.of("!c").getFirst().preview());
+        pins.flush();
+    }
+
     @Test
     void aDamagedFileIsNoPinsNotAFailure() throws Exception {
         Path f = java.nio.file.Files.writeString(dir.resolve("p.json"), "{ esto no es json");
