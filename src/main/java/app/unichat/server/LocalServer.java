@@ -49,6 +49,10 @@ public final class LocalServer {
     static final String USER = "yo";
     /** The homeserver's process, as the supervisor and the watchdog know it. */
     static final String HOMESERVER = "tuwunel";
+    /** The longest a homeserver just started takes to answer. */
+    private static final Duration HOMESERVER_LIMIT = Duration.ofSeconds(90);
+    /** How many times a homeserver that keeps ending is started again before it's said not to answer. */
+    static final int HOMESERVER_RESTARTS = 2;
     /** How long tuwunel has to end once asked before it's killed: a kill can lose what it already answered (tuwunel issue 649). */
     static final Duration HOMESERVER_GRACE = Duration.ofSeconds(30);
     /** The longest stopping the server can take: the bridges together, then tuwunel with its grace ({@link Supervisor#stopAll}). */
@@ -367,12 +371,21 @@ public final class LocalServer {
         }
         command.addAll(MediaPrune.executeArguments(oldDiscord));
         supervisor.start(HOMESERVER, hs, command, hs.resolve("tuwunel.log"));
-        long end = System.currentTimeMillis() + 90_000;
-        while (System.currentTimeMillis() < end) {
-            if (HttpProbe.answers(HttpClients.Kind.LOCAL.client(), PORT, Duration.ofSeconds(3), HttpProbe.Up.READY)) return;
-            Thread.sleep(500);
+        if (Waiting.until(() -> HttpProbe.answers(HttpClients.Kind.LOCAL.client(), PORT, Duration.ofSeconds(3), HttpProbe.Up.READY),
+                () -> mayStillAnswer(supervisor.isRunning(HOMESERVER), supervisor.restarts(HOMESERVER)), HOMESERVER_LIMIT,
+                Duration.ofMillis(500))) {
+            return;
         }
         throw new IOException(I18n.t("server.noAnswer", hs.resolve("tuwunel.log")));
+    }
+
+    /**
+     * Whether a homeserver just started may still answer: it runs, or it ended and the supervisor starts it again (it
+     * always does, after a wait). Ended again after {@link #HOMESERVER_RESTARTS} new starts, it won't: waiting the rest of
+     * the limit would only hold the server's lock.
+     */
+    static boolean mayStillAnswer(boolean running, int restarts) {
+        return running || restarts < HOMESERVER_RESTARTS;
     }
 
     private void startBridge(String b) throws IOException {
