@@ -212,16 +212,6 @@ final class SnapshotRun {
         } catch (Exception ex) {
             ex.printStackTrace(System.err);
         }
-        Thread guard = new Thread(() -> {
-            try {
-                Thread.sleep(4000);
-            } catch (InterruptedException e) {
-                Thread.currentThread().interrupt();
-            }
-            Runtime.getRuntime().halt(0); // NOPMD: DoNotTerminateVM, a snapshot run ends the JVM once the picture is out
-        });
-        guard.setDaemon(true);
-        guard.start();
-        quit.run();
+        var _ = SnapshotEnd.ofThisProgram().quit(quit); // halted only if exiting hangs: never before the quit's writes
     }
 }

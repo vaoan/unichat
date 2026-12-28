@@ -530,7 +530,10 @@ class AiReplyUiTest {
             stage.getScene().setRoot(new javafx.scene.layout.VBox(f, composer));
             return f;
         });
-        press();
+        FxWait.onFx(() -> { // clicked: the focus on the button, not wherever the scene's first pulse put it (the field, at times)
+            button().requestFocus();
+            button().fire();
+        });
         FxWait.until("writing", () -> !button().getAccessibleText().equals(app.unichat.service.compose.AiLooks.REPLY.idle()));
         FxWait.onFx(elsewhere::requestFocus);
         done.countDown(); // it ends with nothing (failed or empty)
