@@ -25,11 +25,11 @@ class SnapshotEndTest {
     @Test
     void aQuitTheUiThreadHasNotStartedIsNotHalted() throws Exception {
         SnapshotEnd end = new SnapshotEnd(NO_LIMIT, Duration.ZERO, halted::countDown);
+        end.exiting(); // only the UI thread's start is still to come
         Thread guard = end.quit(() -> { });
         waiting(guard);
         assertEquals(1, halted.getCount(), "not halted before the quit began");
         end.began();
-        end.exiting();
         halted.await();
     }
 
