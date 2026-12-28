@@ -86,7 +86,7 @@ public enum Network {
     /** Guesses the network from a Matrix user id like {@code @whatsapp_5730000:example.org}. */
     public static @Nullable Network fromUserId(@Nullable String userId) {
         if (userId == null || !userId.startsWith("@")) return null;
-        String local = userId.substring(1, userId.indexOf(':') > 0 ? userId.indexOf(':') : userId.length());
+        String local = MatrixIds.localpart(userId);
         for (Network n : values()) {
             if (n.botLocalpart == null || n.puppetPrefix == null) continue; // not bridged: both null together
             if (local.equals(n.botLocalpart) || local.startsWith(n.puppetPrefix)) return n;

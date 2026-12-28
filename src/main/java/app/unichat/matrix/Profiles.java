@@ -23,7 +23,7 @@ final class Profiles {
 
     Profiles(MatrixCore core) {
         this.core = core;
-        this.myName = SyncEvents.localpart(core.userId);
+        this.myName = app.unichat.model.MatrixIds.localpart(core.userId);
     }
 
     /** My display name; my localpart until the server says otherwise. */

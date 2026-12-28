@@ -1,5 +1,6 @@
 package app.unichat.cloud;
 
+import app.unichat.support.Backoff;
 import app.unichat.support.Errors;
 import app.unichat.support.I18n;
 import app.unichat.support.PathParts;
@@ -180,8 +181,7 @@ final class MediaUpload {
 
     private void failed(String key, IOException e) {
         int attempts = retries.containsKey(key) ? retries.get(key).attempts() + 1 : 1;
-        long minutes = Math.min(LONGEST_WAIT.toMinutes(), FIRST_WAIT.toMinutes() << Math.min(attempts - 1, 6));
-        retries.put(key, new Retry(attempts, clock.get().plus(Duration.ofMinutes(minutes)), Errors.message(e)));
+        retries.put(key, new Retry(attempts, clock.get().plus(Backoff.delay(FIRST_WAIT, LONGEST_WAIT, attempts)), Errors.message(e)));
     }
 
     /** How many saved files haven't gone up yet. */
