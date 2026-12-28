@@ -65,6 +65,33 @@ class SavedMediaTest {
         assertEquals(List.of(), fetched);
     }
 
+    /**
+     * A copy keeps the hash of what was saved: one that no longer matches it (cut short on disk, half there from a copy
+     * between computers) is never shown as the sticker, and is fetched again.
+     */
+    @Test
+    void aCopyThatIsNoLongerWhatWasSavedIsFetchedAgain() throws Exception {
+        available.put("a", file("a.webp", "sticker"));
+        saved(60).keep(Set.of("a"));
+        Path copy = app.unichat.Present.of(saved(60).find("a"));
+        Files.writeString(copy, "stic");
+        fetched.clear();
+        SavedMedia next = saved(60); // the next start
+        assertNull(next.find("a"), "the damaged copy is not the sticker");
+        assertEquals(List.of("a"), fetched, "fetched again, once");
+        assertEquals("sticker", Files.readString(app.unichat.Present.of(next.find("a"))));
+    }
+
+    /** A copy saved before copies kept their hash is taken as it is, and checked from then on. */
+    @Test
+    void aCopyFromBeforeHashesIsTakenAndCheckedFromThenOn() throws Exception {
+        Files.createDirectories(temp.resolve("saved"));
+        Path old = Files.writeString(temp.resolve("saved").resolve("ha.webp"), "sticker");
+        assertEquals(old, saved(60).find("a"));
+        Files.writeString(old, "other");
+        assertNull(saved(60).find("a"), "changed since it was first checked");
+    }
+
     @Test
     void aFavouriteTakenOutLosesItsCopy() throws Exception {
         available.put("a", file("a.png", "x"));

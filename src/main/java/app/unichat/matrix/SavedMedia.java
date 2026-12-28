@@ -1,5 +1,6 @@
 package app.unichat.matrix;
 
+import app.unichat.support.Hashes;
 import app.unichat.support.PathParts;
 import org.jspecify.annotations.Nullable;
 
@@ -40,9 +41,40 @@ final class SavedMedia {
         this.retrySeconds = retrySeconds;
     }
 
-    /** The copy of {@code url}, or null. */
+    /** The copies checked against their hash in this run: each file is read once, not at every look. */
+    private final Set<String> checked = java.util.concurrent.ConcurrentHashMap.newKeySet();
+
+    /**
+     * The copy of {@code url}, or null. A copy is what was saved only while it matches the hash kept beside it
+     * ({@link #HASH}): one that doesn't (cut short on disk, half there from a copy between computers) is deleted and fetched
+     * again, never shown as the sticker. A copy from before hashes were kept is taken as it is, and checked from then on.
+     */
     @Nullable Path find(String url) {
-        return MediaDownloader.findCached(dir, names.apply(url));
+        Path copy = MediaDownloader.findCached(dir, names.apply(url));
+        if (copy == null || checked.contains(url)) return copy;
+        Path hash = hashOf(url);
+        try {
+            String now = Hashes.sha256(Files.readAllBytes(copy));
+            if (!Files.exists(hash)) {
+                Files.writeString(hash, now);
+            } else if (!now.equals(Files.readString(hash).strip())) {
+                System.err.println("A favourite sticker's saved copy is no longer what was saved; fetching it again.");
+                delete(url);
+                copyMissing(Set.of(url), MAX_RETRIES); // once: keep's own rounds try again later
+                return null;
+            }
+            checked.add(url);
+            return copy;
+        } catch (IOException e) {
+            return copy; // unreadable now: shown as it is, checked again at the next look
+        }
+    }
+
+    /** Beside each copy, the hash of what was saved ({@code <name>.sha256}; never taken for a copy by {@code findCached}). */
+    static final String HASH = ".sha256";
+
+    private Path hashOf(String url) {
+        return dir.resolve(names.apply(url) + HASH);
     }
 
     /** These are the favourites from now on: copies what's new, deletes what stopped being one. */
@@ -85,7 +117,9 @@ final class SavedMedia {
         try {
             Files.createDirectories(dir);
             Files.copy(file, tmp, StandardCopyOption.REPLACE_EXISTING);
+            Files.writeString(hashOf(url), Hashes.sha256(Files.readAllBytes(tmp)));
             Files.move(tmp, dir.resolve(names.apply(url) + (dot < 0 ? "" : name.substring(dot))), StandardCopyOption.REPLACE_EXISTING);
+            checked.add(url);
             return true;
         } catch (IOException e) {
             System.err.println("Could not save a copy of a favourite sticker: " + e.getMessage());
@@ -94,10 +128,11 @@ final class SavedMedia {
     }
 
     private void delete(String url) {
-        Path copy = find(url);
-        if (copy == null) return;
+        Path copy = MediaDownloader.findCached(dir, names.apply(url));
+        checked.remove(url);
         try {
-            Files.deleteIfExists(copy);
+            Files.deleteIfExists(hashOf(url));
+            if (copy != null) Files.deleteIfExists(copy);
         } catch (IOException e) {
             System.err.println("Could not delete the copy of a sticker: " + e.getMessage());
         }

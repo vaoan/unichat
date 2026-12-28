@@ -296,7 +296,7 @@ final class MediaDownloader {
         try (DirectoryStream<Path> ds = Files.newDirectoryStream(dir, hash + "*")) {
             for (Path p : ds) {
                 String n = PathParts.name(p);
-                if (!n.endsWith(".download") && !n.contains(".part")) return p;
+                if (!n.endsWith(".download") && !n.contains(".part") && !n.endsWith(SavedMedia.HASH)) return p;
             }
         } catch (IOException ignored) {
             // treat as not cached
