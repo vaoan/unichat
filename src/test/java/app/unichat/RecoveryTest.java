@@ -40,6 +40,19 @@ class RecoveryTest {
         }
     }
 
+    /**
+     * The wiring the test above can't reach without ending the JVM: the window's program hands its windows to the start
+     * again, and a start again goes through {@code steps} (the review).
+     */
+    @Test
+    void theWindowsProgramHandsItsWindowsToTheStartAgain() throws java.io.IOException {
+        String app = java.nio.file.Files.readString(java.nio.file.Path.of("src/main/java/app/unichat/UnichatApp.java"));
+        assertTrue(app.contains("Recovery.beforeEnding(UnichatApp::windowsGo);"), "UnichatApp sets the hook");
+        String recovery = java.nio.file.Files.readString(java.nio.file.Path.of("src/main/java/app/unichat/Recovery.java"));
+        String restart = recovery.substring(recovery.indexOf("static void restart(String why)"), recovery.indexOf("static void steps("));
+        assertTrue(restart.contains("steps(why, () -> startNext(reopen), Recovery::end);"), restart);
+    }
+
     @Test
     void itStartsAgainAsItWasStartedAfterTheOldOneEnds() {
         assertEquals(List.of("/Applications/Unichat.app/Contents/MacOS/Unichat", "--unichat-after=42:1"),

@@ -199,7 +199,8 @@ final class SyncCache {
                 }
                 JsonNode room = in.readValueAsTree();
                 if (botRoomIds.contains(id) || (me != null && BotChatShape.of(room, me))) {
-                    asTheyCame.put(SyncFile.key(section, id), MatrixClient.JSON.writeValueAsBytes(room)); // its JSON: a tree is ~8 times it
+                    // One bot chat's JSON, never the sync's (a tree of it is ~8 times it).
+                    asTheyCame.put(SyncFile.key(section, id), MatrixClient.JSON.writeValueAsBytes(room)); // lesson-ok: whole-sync-tree
                     out.writeTree(blanked(room));
                 } else {
                     out.writeTree(room);

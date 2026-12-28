@@ -24,6 +24,7 @@ class LessonsTest {
 
     /** A line each lesson must catch, and the file it would be in. A new lesson comes with one. */
     private static final Map<String, String[]> CAUGHT = Map.ofEntries(
+            Map.entry("vault-state-of-a-round", new String[] {"src/test/java/app/unichat/cloud/XTest.java", "        assertEquals(CloudSync.VaultState.OPEN, desk.round().vault());"}), // lesson-ok: vault-state-of-a-round
             Map.entry("cut-by-code-point", new String[] {"src/main/java/app/unichat/service/X.java", "        return s.substring(0, s.offsetByCodePoints(0, MAX)) + \"…\";"}), // lesson-ok: cut-by-code-point
             Map.entry("window-names-emoji", new String[] {"src/main/java/app/unichat/ui/emoji/X.java", "        b.setAccessibleText(I18n.t(\"emoji.named\", e));"}), // lesson-ok: window-names-emoji
             Map.entry("window-judges-site", new String[] {"src/main/java/app/unichat/ui/login/X.java", "        return DiscordToken.isToken(t) ? done : null;"}), // lesson-ok: window-judges-site

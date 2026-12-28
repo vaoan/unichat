@@ -148,14 +148,14 @@ class CloudVaultTest {
         assertEquals(made.info().id(), desk.get(VaultParts.ID), "its key kept: removing it is the person's to say");
 
         desk.set(VaultParts.KEY, "no es base64 ¡");
-        assertEquals(CloudSync.VaultState.REMOVED, desk.round().vault(), "a key here that isn't one opens nothing");
+        assertEquals(CloudSync.VaultState.REMOVED, desk.vault(), "a key here that isn't one opens nothing");
     }
 
     @Test
     void aVaultGoneFromTheAccountIsTodaysRoundAgainAndItsKeyForgotten() throws Exception {
         Vault.Created made = Vault.create(dav(), DESK, "Escritorio");
         VaultComputer desk = computer(DESK).opened(made.info(), made.computer()).set(VaultParts.DECLINED, "true");
-        assertEquals(CloudSync.VaultState.OPEN, desk.round().vault());
+        assertEquals(CloudSync.VaultState.OPEN, desk.vault());
         VaultOff.write(dav(), made.info(), made.vk()); // turned off elsewhere: said so, then deleted
         dav().delete(Vault.ROOT);
         CloudSync.Status s = desk.round();
@@ -171,7 +171,7 @@ class CloudVaultTest {
         cloud.put(Vault.INFO, "{no es una bóveda".getBytes(StandardCharsets.UTF_8));
         desk.opened(again.info(), again.computer());
         Map<String, byte[]> before = files();
-        assertEquals(CloudSync.VaultState.LOCKED, desk.round().vault(), "a vault file that doesn't read: closed, never forgotten");
+        assertEquals(CloudSync.VaultState.LOCKED, desk.vault(), "a vault file that doesn't read: closed, never forgotten");
         assertEquals(again.info().id(), desk.get(VaultParts.ID));
         assertEquals(Set.of(), written(before).stream().filter(CloudVaultTest::plain).collect(java.util.stream.Collectors.toSet()));
     }
@@ -240,7 +240,7 @@ class CloudVaultTest {
         laptop.round(); // the vault's settings file at its first version too: the same stamp, another file
         assertEquals(cloud.versions.get(SETTINGS), cloud.versions.get(Vault.ROOT + "/Settings/unichat-settings.json"));
         desk.opened(made.info(), made.computer());
-        assertEquals(CloudSync.VaultState.OPEN, desk.round().vault());
+        assertEquals(CloudSync.VaultState.OPEN, desk.vault());
         assertEquals("LIGHT", desk.get("ui.theme"), "the vault's settings were read, not taken for the plain ones seen");
     }
 
@@ -285,9 +285,9 @@ class CloudVaultTest {
         cloud.put(Vault.INFO, "{no es una bóveda".getBytes(StandardCharsets.UTF_8));
         VaultComputer desk = withEverything(computer(DESK));
         Map<String, byte[]> before = files();
-        assertEquals(CloudSync.VaultState.LOCKED, desk.round().vault());
+        assertEquals(CloudSync.VaultState.LOCKED, desk.vault());
         assertEquals(Set.of(PHOTO), written(before), "nothing plain, though no vault was ever opened here");
-        assertEquals(CloudSync.VaultState.DECLINED, desk.set(VaultParts.DECLINED, "true").round().vault());
+        assertEquals(CloudSync.VaultState.DECLINED, desk.set(VaultParts.DECLINED, "true").vault());
     }
 
     @Test
@@ -390,7 +390,7 @@ class CloudVaultTest {
         assertNotNull(desk.get(VaultMove.MOVED_AT));
         dav().delete(Vault.ROOT);
         Vault.create(dav(), OTHER, "Otro"); // replaced before any round here saw it gone
-        assertEquals(CloudSync.VaultState.LOCKED, desk.round().vault());
+        assertEquals(CloudSync.VaultState.LOCKED, desk.vault());
         assertNull(desk.get(VaultMove.MOVED_AT), "the new vault is moved into from the start");
     }
 
@@ -406,7 +406,7 @@ class CloudVaultTest {
 
         Vault.Created made = Vault.create(dav(), OTHER, "Otro");
         puts = cloud.puts.get();
-        assertEquals(CloudSync.VaultState.LOCKED, launched.round().vault());
+        assertEquals(CloudSync.VaultState.LOCKED, launched.vault());
         assertEquals(puts, cloud.puts.get(), "a vault elsewhere, not opened here: nothing");
         String sealedText = Vault.ROOT + "/Texts/" + DESK + "/" + TEXT;
         launched.opened(made.info(), Vault.addComputer(dav(), made.vk(), DESK, "Escritorio"));
@@ -461,7 +461,8 @@ class CloudVaultTest {
 
     private VaultComputer laptop(Vault.Created made) throws IOException, InterruptedException, java.util.concurrent.ExecutionException {
         VaultComputer laptop = computer(LAPTOP).opened(made.info(), Vault.addComputer(dav(), made.vk(), LAPTOP, "Portátil"));
-        assertEquals(CloudSync.VaultState.OPEN, laptop.round().vault());
+        CloudSync.Status first = laptop.round(); // some callers' account has a damaged list: the round says so, and is open
+        assertEquals(CloudSync.VaultState.OPEN, first.vault(), String.valueOf(first.error()));
         return laptop;
     }
 
@@ -505,7 +506,7 @@ class CloudVaultTest {
         VaultComputer desk = computer(DESK).madeHere(made);
         desk.sessions = Map.of("instagram", List.of(new app.unichat.support.SharedSession("instagram", "42", java.time.Instant.EPOCH, false,
             Map.of("sessionid", "valor-inventado"))));
-        assertEquals(CloudSync.VaultState.OPEN, desk.round().vault());
+        assertEquals(CloudSync.VaultState.OPEN, desk.vault());
         desk.sessions = Map.of("instagram", List.of()); // signed out: a removal buried nowhere, but the keys are written
         desk.set(SessionsPart.BURIED, "[\"instagram/9\"]");
         Path kept = desk.data.resolve(SessionsPart.FILE);

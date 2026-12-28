@@ -36,7 +36,14 @@ public final class EndingWindows {
         return hidden.await(within.toMillis(), TimeUnit.MILLISECONDS);
     }
 
+    /** Each window on its own: one whose hiding throws (its own onHidden) never keeps the others up. */
     private static void hideNow() {
-        for (Window w : List.copyOf(Window.getWindows())) w.hide();
+        for (Window w : List.copyOf(Window.getWindows())) {
+            try {
+                w.hide();
+            } catch (RuntimeException e) {
+                System.err.println("A window didn't hide before starting again: " + e);
+            }
+        }
     }
 }

@@ -41,16 +41,21 @@ final class SavedMedia {
         this.retrySeconds = retrySeconds;
     }
 
-    /** The copies checked against their hash in this run: each file is read once, not at every look. */
+    /** The copy of {@code url}, or null. */
+    @Nullable Path find(String url) {
+        return MediaDownloader.findCached(dir, names.apply(url));
+    }
+
+    /** The copies checked against their hash in this run: each file is read once, not at every keep. */
     private final Set<String> checked = java.util.concurrent.ConcurrentHashMap.newKeySet();
 
     /**
-     * The copy of {@code url}, or null. A copy is what was saved only while it matches the hash kept beside it
-     * ({@link #HASH}): one that doesn't (cut short on disk, half there from a copy between computers) is deleted and fetched
-     * again, never shown as the sticker. A copy from before hashes were kept is taken as it is, and checked from then on.
+     * The copy of {@code url} if it's still what was saved, by the hash kept beside it ({@link #HASH}); else null, and one
+     * that no longer matches (cut short on disk, half there from a copy between computers) deleted, to be fetched again.
+     * A copy from before hashes were kept is taken as it is, and checked from then on. On the work thread ({@link #io}).
      */
-    @Nullable Path find(String url) {
-        Path copy = MediaDownloader.findCached(dir, names.apply(url));
+    private @Nullable Path intact(String url) {
+        Path copy = find(url);
         if (copy == null || checked.contains(url)) return copy;
         Path hash = hashOf(url);
         try {
@@ -60,13 +65,12 @@ final class SavedMedia {
             } else if (!now.equals(Files.readString(hash).strip())) {
                 System.err.println("A favourite sticker's saved copy is no longer what was saved; fetching it again.");
                 delete(url);
-                copyMissing(Set.of(url), MAX_RETRIES); // once: keep's own rounds try again later
                 return null;
             }
             checked.add(url);
             return copy;
         } catch (IOException e) {
-            return copy; // unreadable now: shown as it is, checked again at the next look
+            return copy; // unreadable now: kept, checked again at the next keep
         }
     }
 
@@ -94,7 +98,7 @@ final class SavedMedia {
     private void copyMissing(Set<String> urls, int retry) {
         List<CompletableFuture<Boolean>> copies = new ArrayList<>();
         for (String url : urls) {
-            if (find(url) == null) copies.add(fetch.apply(url).handleAsync((file, err) -> err == null && copy(url, file), io));
+            if (intact(url) == null) copies.add(fetch.apply(url).handleAsync((file, err) -> err == null && copy(url, file), io));
         }
         var _ = CompletableFuture.allOf(copies.toArray(CompletableFuture[]::new)).thenRun(() -> {
             long failed = copies.stream().filter(c -> !c.join()).count();

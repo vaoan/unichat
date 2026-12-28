@@ -381,6 +381,7 @@ class VaultOutTest {
         assertEquals(CloudSync.VaultState.LOCKED, other.vault());
         cloud.failReadOnce.add(Vault.INFO); // the account doesn't answer this round
         org.opentest4j.AssertionFailedError failed = assertThrows(org.opentest4j.AssertionFailedError.class, other::vault);
+        assertTrue(cloud.failReadOnce.isEmpty(), "the round asked the account and was refused");
         assertTrue(Present.of(failed.getMessage()).contains("the round failed"), Present.of(failed.getMessage()));
     }
 

@@ -64,6 +64,25 @@ class EndingWindowsUiTest {
         assertFalse(b.isShowing());
     }
 
+    /** A window whose own hiding throws (its onHidden) never keeps the others up (the review). */
+    @Test
+    void oneWindowThatThrowsAsItHidesLeavesNoOtherUp() throws Exception {
+        Stage throwing = shown();
+        Stage after = shown();
+        FxWait.onFx(() -> throwing.setOnHidden(e -> {
+            throw new IllegalStateException("its own cleanup failed");
+        }));
+        Thread.UncaughtExceptionHandler was = FxWait.fx(() -> Thread.currentThread().getUncaughtExceptionHandler());
+        FxWait.onFx(() -> Thread.currentThread().setUncaughtExceptionHandler((t, e) -> { }));
+        try {
+            EndingWindows.hideAll(Duration.ofMinutes(1));
+        } finally {
+            FxWait.onFx(() -> Thread.currentThread().setUncaughtExceptionHandler(was));
+        }
+        assertFalse(after.isShowing(), "the window after it hidden too");
+        assertFalse(throwing.isShowing());
+    }
+
     @Test
     void onTheFxThreadItHidesThemThere() throws Exception {
         Stage a = shown();

@@ -104,7 +104,7 @@ final class SyncFile implements SyncParts {
                 p.nextToken();
                 JsonNode room = tree(p);
                 byte[] came = asTheyCame.get(key(section, id));
-                each.accept(id, came == null ? room : MatrixClient.JSON.readTree(came));
+                each.accept(id, came == null ? room : MatrixClient.JSON.readTree(came)); // one room's JSON. lesson-ok: whole-sync-tree
             }
         }
     }

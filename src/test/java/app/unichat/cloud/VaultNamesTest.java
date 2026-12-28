@@ -148,7 +148,7 @@ class VaultNamesTest {
         assertFalse(anyUnder(Vault.ROOT), "under the old names only, as the person's account is today");
         assertInstanceOf(OldVault.class, VaultNames.at(dav()));
         VaultComputer third = new VaultComputer(cloud, dir, THIRD);
-        assertEquals(CloudSync.VaultState.LOCKED, third.round().vault(), "a computer without its key finds the vault under the old names");
+        assertEquals(CloudSync.VaultState.LOCKED, third.vault(), "a computer without its key finds the vault under the old names");
         assertFalse(anyUnder(Vault.ROOT), "and moves nothing: it can't seal anything again");
 
         Map<String, byte[]> before = new HashMap<>(cloud.files);
@@ -179,7 +179,7 @@ class VaultNamesTest {
         assertEquals("{\"de\":\"portátil\"}\n", desk.read("texts/" + LAPTOP + "/" + TEXT));
         List<String> wrote = cloud.files.keySet().stream().filter(p -> !java.util.Arrays.equals(cloud.files.get(p), moved.get(p))).toList();
         assertEquals(List.of(), wrote, "and nothing goes up again: what it sees is what it sent");
-        assertEquals(CloudSync.VaultState.OPEN, third.round().vault(), "the computer without the key finds it under the new names, where the account opens it");
+        assertEquals(CloudSync.VaultState.OPEN, third.vault(), "the computer without the key finds it under the new names, where the account opens it");
     }
 
     @Test
@@ -273,8 +273,8 @@ class VaultNamesTest {
         assertEquals(made.info().generation() + 1, Present.of(Vault.info(dav())).generation(), "the key changed under the new names");
         assertFalse(Vault.computers(dav()).containsKey(LAPTOP), "and the computer removed there");
         assertFalse(anyUnder(CloudNames.OLD_VAULT), "nothing stranded under the old names: " + cloud.files.keySet());
-        assertEquals(CloudSync.VaultState.OPEN, desk.round().vault());
-        assertEquals(CloudSync.VaultState.REMOVED, laptop.round().vault());
+        assertEquals(CloudSync.VaultState.OPEN, desk.vault());
+        assertEquals(CloudSync.VaultState.REMOVED, laptop.vault());
     }
 
     @Test
@@ -345,7 +345,7 @@ class VaultNamesTest {
         assertTrue(Present.message(e).contains("próxima ronda"), Present.message(e));
         assertEquals(made.info().generation(), Present.of(Vault.info(new OldVault(dav()))).generation(), "the key unchanged");
         assertFalse(cloud.files.containsKey(Vault.INFO), "still under the old names, as it opens");
-        assertEquals(CloudSync.VaultState.OPEN, desk.round().vault(), "the next round moves it");
+        assertEquals(CloudSync.VaultState.OPEN, desk.vault(), "the next round moves it");
         assertTrue(cloud.files.containsKey(Vault.INFO));
     }
 
@@ -353,12 +353,12 @@ class VaultNamesTest {
     void aComputerOpeningTheVaultUnderItsOldNamesMovesItAfter() throws Exception {
         anOldVault();
         VaultComputer third = new VaultComputer(cloud, dir, THIRD);
-        assertEquals(CloudSync.VaultState.LOCKED, third.round().vault(), "under the old names the account's way in waits for the move");
+        assertEquals(CloudSync.VaultState.LOCKED, third.vault(), "under the old names the account's way in waits for the move");
         third.as(() -> third.cloud.vault().openVault(VaultView.Way.RECOVERY, code.shown().toCharArray()));
         assertTrue(cloud.files.containsKey(Vault.INFO), "opened, then moved in the same job");
         assertFalse(anyUnder(CloudNames.OLD_VAULT), cloud.files.keySet().toString());
         assertTrue(Vault.computers(dav()).containsKey(THIRD), "its way in under the new names");
-        assertEquals(CloudSync.VaultState.OPEN, third.round().vault());
+        assertEquals(CloudSync.VaultState.OPEN, third.vault());
         assertEquals("DARK", third.get("ui.theme"));
     }
 
@@ -387,8 +387,8 @@ class VaultNamesTest {
         switchedWithTheOldSlotsLeft();
         desk.as(() -> desk.cloud.vault().rotateKey());
         desk.round(); // finishes what the move left
-        assertEquals(CloudSync.VaultState.OPEN, desk.round().vault(), "its old slot never went back over the new one");
-        assertEquals(CloudSync.VaultState.OPEN, laptop.round().vault());
+        assertEquals(CloudSync.VaultState.OPEN, desk.vault(), "its old slot never went back over the new one");
+        assertEquals(CloudSync.VaultState.OPEN, laptop.vault());
         assertEquals(made.info().generation() + 1, Present.of(Vault.info(dav())).generation());
         assertFalse(anyUnder(CloudNames.OLD_SLOTS));
     }
@@ -402,7 +402,7 @@ class VaultNamesTest {
         assertEquals(1, Vault.slots(dav()).stream().filter(slot -> slot.method() == VaultSlot.Method.RECOVERY).count(),
             "the old recovery code never comes back");
         assertFalse(Vault.computers(dav()).containsKey(LAPTOP), "nor the computer removed");
-        assertEquals(CloudSync.VaultState.REMOVED, laptop.round().vault());
+        assertEquals(CloudSync.VaultState.REMOVED, laptop.vault());
     }
 
     @Test
@@ -427,10 +427,10 @@ class VaultNamesTest {
     void aFileThatNeverOpensIsLookedAtOnce() throws Exception {
         anOldVault();
         cloud.put("Unichat/Bóveda/Ajustes/unichat-pinned.json", "dañado".getBytes(StandardCharsets.UTF_8));
-        assertEquals(CloudSync.VaultState.OPEN, laptop.round().vault());
+        assertEquals(CloudSync.VaultState.OPEN, laptop.vault());
         assertTrue(cloud.files.containsKey("Unichat/Bóveda/Ajustes/unichat-pinned.json"), "left under its old name");
         int asked = cloud.asked.size();
-        assertEquals(CloudSync.VaultState.OPEN, laptop.round().vault());
+        assertEquals(CloudSync.VaultState.OPEN, laptop.vault());
         assertEquals(List.of(), cloud.asked.subList(asked, cloud.asked.size()).stream()
             .filter(a -> a.contains(CloudNames.OLD_VAULT + "/") && !a.equals("PROPFIND Unichat/Bóveda/Ajustes/unichat-pinned.json")).toList(),
             "the next round doesn't walk what's left again: only that file's stamp is asked");
