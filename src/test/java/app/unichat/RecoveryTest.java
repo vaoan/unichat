@@ -17,6 +17,29 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
  * in a loop.
  */
 class RecoveryTest {
+    /**
+     * The windows go before anything else of a start again: with them still up while the JVM ended, JavaFX's shutdown hook
+     * took the drawing away and every click threw (the person's log, 2026-12-21: "GraphicsPipeline.getPipeline() is null").
+     * A hook that throws never stops the start again.
+     */
+    @Test
+    void theWindowsGoFirstThenTheNextRunThenThisOne() {
+        List<String> steps = new java.util.ArrayList<>();
+        try {
+            Recovery.beforeEnding(() -> steps.add("windows"));
+            Recovery.steps("a test", () -> steps.add("next"), () -> steps.add("end"));
+            assertEquals(List.of("windows", "next", "end"), steps);
+            steps.clear();
+            Recovery.beforeEnding(() -> {
+                throw new IllegalStateException("the toolkit is gone");
+            });
+            Recovery.steps("a test", () -> steps.add("next"), () -> steps.add("end"));
+            assertEquals(List.of("next", "end"), steps, "a failure hiding them never stops the start again");
+        } finally {
+            Recovery.beforeEnding(() -> { });
+        }
+    }
+
     @Test
     void itStartsAgainAsItWasStartedAfterTheOldOneEnds() {
         assertEquals(List.of("/Applications/Unichat.app/Contents/MacOS/Unichat", "--unichat-after=42:1"),

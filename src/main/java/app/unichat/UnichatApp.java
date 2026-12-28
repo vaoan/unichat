@@ -75,12 +75,25 @@ public final class UnichatApp extends Application {
         launch(args);
     }
 
+    /** Starting again: every window hidden first, waited for at most {@link #WINDOWS_GO_WITHIN}. */
+    private static void windowsGo() {
+        try {
+            if (!app.unichat.ui.desktop.EndingWindows.hideAll(WINDOWS_GO_WITHIN)) System.err.println("Recovery: the window didn't answer; ending with it up.");
+        } catch (InterruptedException e) {
+            Thread.currentThread().interrupt();
+        }
+    }
+
+    /** How long starting again waits for the windows to go: an FX thread that stopped answering never holds it. */
+    private static final java.time.Duration WINDOWS_GO_WITHIN = java.time.Duration.ofSeconds(5);
+
     @Override
     public void start(Stage primary) {
         stage = primary;
         CoreWiring.useTheRealCore(); // the core's roles, before any window asks for them
         if (!speakToTheCoreElsewhere()) return;
         Recovery.watchUi(); // a window that stops answering starts Unichat again
+        Recovery.beforeEnding(UnichatApp::windowsGo); // starting again, the windows go first: none left that can't draw
         // A full disk stops messages with no other sign. Not for a snapshot: the screen it shows mustn't hang on this disk.
         if (System.getProperty("unichat.snapshot") == null) app.unichat.support.Storage.SHARED.watch(Settings.dataDir());
         Thread.ofVirtual().name("anim-sweep").start(app.unichat.codec.AnimDump::sweep); // what a restart mid-decode left

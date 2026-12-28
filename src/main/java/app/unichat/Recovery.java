@@ -146,8 +146,16 @@ final class Recovery {
         return c;
     }
 
-    /** Logs why with every thread's stack, starts the next run when allowed, and ends this one. Once. */
-    @SuppressFBWarnings(value = {"COMMAND_INJECTION", "DM_EXIT"}, justification = "starts this same program again: its own command and arguments from ProcessHandle.info() plus two of ours, as a list, no shell; starting over means this JVM ends (as its NOPMD says)")
+    /**
+     * What takes this program's windows away before it ends (the window's program sets it); nothing by default. While the
+     * JVM ends, JavaFX's own shutdown hook takes the drawing away, and a window still up took clicks it could no longer
+     * draw ("GraphicsPipeline.getPipeline() is null" at every mouse move, for up to {@link #HALT_AFTER}).
+     */
+    private static volatile Runnable beforeEnding = () -> { };
+
+    static void beforeEnding(Runnable hideWindows) { beforeEnding = hideWindows; }
+
+    /** Logs why with every thread's stack, then {@link #steps}: once. */
     static void restart(String why) {
         if (!RESTARTING.compareAndSet(false, true)) return;
         try {
@@ -156,11 +164,28 @@ final class Recovery {
         } catch (Throwable unsaid) {
             // out of memory to say it: starting again matters more
         }
+        boolean reopen = windowOpen.getAsBoolean(); // asked before the windows go
+        steps(why, () -> startNext(reopen), Recovery::end);
+    }
+
+    /** The windows go, then the next run starts when allowed, then this one ends; a failure hiding them stops neither. */
+    static void steps(String why, Runnable startNext, Runnable end) {
+        try {
+            beforeEnding.run();
+        } catch (Throwable e) {
+            System.err.println("Recovery: the windows didn't go before starting again (" + why + "): " + e);
+        }
+        startNext.run();
+        end.run();
+    }
+
+    @SuppressFBWarnings(value = "COMMAND_INJECTION", justification = "starts this same program again: its own command and arguments from ProcessHandle.info() plus two of ours, as a list, no shell")
+    private static void startNext(boolean reopen) {
         Duration uptime = Duration.ofMillis(ManagementFactory.getRuntimeMXBean().getUptime());
         List<String> self = app.unichat.support.SelfCommand.current();
         if (mayRestart(restartsSoFar, uptime) && !self.isEmpty()) {
             try {
-                new ProcessBuilder(command(self.getFirst(), self.subList(1, self.size()), asRole, windowOpen.getAsBoolean(), ProcessHandle.current().pid(),
+                new ProcessBuilder(command(self.getFirst(), self.subList(1, self.size()), asRole, reopen, ProcessHandle.current().pid(),
                         nextCount(restartsSoFar, uptime))).inheritIO().start();
             } catch (Exception e) {
                 System.err.println("Recovery: could not start again: " + e);
@@ -168,7 +193,11 @@ final class Recovery {
         } else {
             System.err.println("Recovery: " + MAX_IN_A_ROW + " restarts in a row, not starting again.");
         }
-        // Ending can hang where things are broken: a shutdown hook flushes what was chosen, then it's cut short.
+    }
+
+    /** Ending can hang where things are broken: a shutdown hook flushes what was chosen, then it's cut short. */
+    @SuppressFBWarnings(value = "DM_EXIT", justification = "starting over means this JVM ends (as its NOPMD says)")
+    private static void end() {
         Thread end = new Thread(() -> System.exit(3), "recovery-exit"); // NOPMD: DoNotTerminateVM, starting over means this JVM ends
         end.setDaemon(true);
         end.start();
