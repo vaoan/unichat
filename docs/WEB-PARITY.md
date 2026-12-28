@@ -82,7 +82,7 @@ and `SentFixesTest`. Transcribing a note is the core's `transcription` role alre
 | Window frame, bars, toasts | A chat opened from a notice before it synced: waits 20 s, then says it is slow. | WebOpeningUiTest.aChatNotSyncedYetOpensWhenItArrivesOrIsSaidSlow | 2 |
 | Window frame, bars, toasts | Sheets: a click outside or Esc closes them. | WebMenusUiTest.aSheetClosesOnEscOrAClickOutside | 2 |
 | Rail | Buttons: inbox, archived, folders, add account, settings. | WebRailUiTest.theRailsPlacesShowTheirLists | 2 |
-| Rail | The inbox badge counts unread chats (`ChatFilter.inboxUnread`). | WebRailUiTest.theInboxBadgeCountsUnreadChats | 2 |
+| Rail | The inbox badge counts unread chats (`UnreadCount.inboxUnread`). | WebRailUiTest.theInboxBadgeCountsUnreadChats | 2 |
 | Rail | One button per network in use, with: | WebRailUiTest.eachNetworkInUseHasItsButtonMarkAndCount | 2 |
 | Rail | A network's menu: | WebRailUiTest.aNetworksMenuOffersItsAccountsOlderChatsAndAnother | 2 |
 | Rail | The gear opens Settings, straight on Cloud while files are going up. | WebRailUiTest.theGearOpensSettingsOnCloudWhileFilesGoUp | 2 |

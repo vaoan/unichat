@@ -1,6 +1,7 @@
 package app.unichat.service;
 
 import app.unichat.model.Contact;
+import app.unichat.support.Folding;
 
 import java.util.ArrayList;
 import java.util.List;
@@ -14,10 +15,10 @@ final class ContactMatching {
      * number's spaces and signs). It was exact where the network searches, and case-sensitive on usernames.
      */
     static List<Contact> matching(List<Contact> all, String q) {
-        String n = ChatFilter.normalize(q);
+        String n = Folding.fold(q);
         String digits = q.replaceAll("\\D", "");
-        return all.stream().filter(c -> ChatFilter.normalize(c.name()).contains(n)
-                || c.identifiers().stream().anyMatch(i -> ChatFilter.normalize(i).contains(n)
+        return all.stream().filter(c -> Folding.fold(c.name()).contains(n)
+                || c.identifiers().stream().anyMatch(i -> Folding.fold(i).contains(n)
                         || (digits.length() >= 3 && i.replaceAll("\\D", "").contains(digits)))).toList();
     }
 

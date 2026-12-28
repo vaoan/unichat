@@ -226,6 +226,18 @@ class WindowStatesTest {
         assertNull(w.place().folderId());
     }
 
+    /** Choosing a network keeps the list chosen (Favorites, Low priority, Unread) with its account. */
+    @Test
+    void choosingANetworkKeepsTheChosenList() {
+        WindowState w = states().of("a");
+        for (View v : List.of(View.FAVORITES, View.LOW_PRIORITY, View.UNREAD)) {
+            w.show(v);
+            w.showNetwork(Network.TELEGRAM, "telegram:1");
+            assertEquals(v, w.place().view());
+            assertEquals("telegram:1", w.place().accountId());
+        }
+    }
+
     /**
      * The folders show every network, unsearched; a folder opened is among them; a search covers every list, so it
      * leaves the folders and the server; going back from a folder keeps the folders.

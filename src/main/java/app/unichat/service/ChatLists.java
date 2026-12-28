@@ -158,7 +158,7 @@ final class ChatLists implements ChatList {
     private List<Tile> favorites(Place p, ChatFilter f, List<Chat> all, InboxRows.Rows inbox, ChatRows.Context x) {
         if (p.view() != View.INBOX || f.searching()) return List.of();
         Network n = f.network();
-        List<Chat> chats = all.stream().filter(c -> c.favorite() && !c.personalSpace() && !c.archived() && !c.bridgeBot()
+        List<Chat> chats = all.stream().filter(c -> ChatFilter.View.FAVORITES.shows(c) && !c.personalSpace() && !c.bridgeBot()
                 && (n == null || c.network() == n)).sorted(ChatFilter.ORDER).toList();
         List<Folder> folders = n == null ? views.service().folders().stream().filter(Folder::favorite).toList() : List.of();
         int size = chats.size() + folders.size();
@@ -182,7 +182,7 @@ final class ChatLists implements ChatList {
         List<Row> out = new ArrayList<>();
         for (Network n : nets) {
             for (ChatService.GroupOffer o : asked ? views.offers().offers(n) : views.offers().heard(n)) {
-                if (f.searching() && !ChatFilter.normalize(o.name()).contains(ChatFilter.normalize(f.query()))) continue;
+                if (f.searching() && !f.found(o.name())) continue;
                 out.add(ChatRows.offer(o, n, views.offers().adding(o.id()), x));
             }
         }

@@ -126,14 +126,9 @@ public final class InboxRows {
     }
 
     private static boolean matches(ChatFilter f, Chat s, int unread) {
-        if (f.searching()) return ChatFilter.normalize(s.title()).contains(ChatFilter.normalize(f.query()));
+        if (f.searching()) return f.found(s.title());
         if (f.unreadOnly() && (unread == 0 || s.muted())) return false;
-        return switch (f.view()) {
-            case INBOX -> !s.archived() && !s.lowPriority();
-            case LOW_PRIORITY -> !s.archived() && s.lowPriority();
-            case ARCHIVE -> s.archived();
-            case FAVORITES -> s.favorite() && !s.archived();
-        };
+        return f.inView(s);
     }
 
     private static void collect(SpaceTree.Node node, Set<String> out) {

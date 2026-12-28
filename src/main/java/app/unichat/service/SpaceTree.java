@@ -141,7 +141,7 @@ public final class SpaceTree {
     public static int unread(Node n) {
         int sum = 0;
         Chat own = n.chat();
-        if (own != null && !own.space() && ChatFilter.inboxUnread(own)) sum += Math.max(1, own.unreadCount());
+        if (own != null && !own.space() && UnreadCount.inboxUnread(own)) sum += Math.max(1, own.unreadCount());
         for (Node c : n.children()) sum += unread(c);
         return sum;
     }

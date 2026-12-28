@@ -24,6 +24,7 @@ class LessonsTest {
 
     /** A line each lesson must catch, and the file it would be in. A new lesson comes with one. */
     private static final Map<String, String[]> CAUGHT = Map.ofEntries(
+            Map.entry("accent-fold", new String[] {"src/main/java/app/unichat/service/X.java", "        return Normalizer.normalize(s, Normalizer.Form.NFD).replaceAll(\"\\\\p{M}\", \"\");"}), // lesson-ok: accent-fold
             Map.entry("shared-http-client-kept", new String[] {"src/main/java/app/unichat/login/X.java", "    private final HttpClient http = HttpClients.Kind.LOCAL.client();"}), // lesson-ok: shared-http-client-kept
             Map.entry("connect-timeout-keeps-body", new String[] {"src/main/java/app/unichat/matrix/X.java", "        HttpClient.newBuilder().connectTimeout(Duration.ofSeconds(15)).build();"}), // lesson-ok: connect-timeout-keeps-body
             Map.entry("chat-setter-counts", new String[] {"src/main/java/app/unichat/model/Chat.java", "    public void setMuted(boolean muted) { this.muted = muted; }"}), // lesson-ok: chat-setter-counts

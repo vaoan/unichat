@@ -173,7 +173,7 @@ class OlderChatsNotifyTest {
         return "{\"next_batch\":\"n" + System.nanoTime() + "\",\"rooms\":{\"join\":{" + String.join(",", rooms) + "}}}";
     }
 
-    /** What the inbox's badge sums (ui's ChatFilter.inboxUnread: unread, not a bot's chat, not muted or archived). */
+    /** What the inbox's badge sums (the core's UnreadCount.inboxUnread: unread, not a bot's chat, not muted or archived). */
     private long inboxUnread() {
         return svc.chats().stream().filter(c -> c.isUnread() && !c.bridgeBot() && !c.muted() && !c.archived() && !c.space()).count();
     }

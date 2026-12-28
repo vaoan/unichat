@@ -1,5 +1,7 @@
 package app.unichat.service;
 
+import app.unichat.api.WindowState.Place;
+import app.unichat.api.WindowState.View;
 import app.unichat.model.Chat;
 import app.unichat.model.Member;
 import app.unichat.model.Network;
@@ -40,8 +42,8 @@ class ChatFilterTest {
         List<Chat> all = List.of(a, b, pinned, archived, low, bot);
 
         assertEquals(List.of("pinned", "b", "a"), ids(ChatFilter.DEFAULT.apply(all)));
-        assertEquals(List.of("archived"), ids(ChatFilter.DEFAULT.withView(ChatFilter.View.ARCHIVE).apply(all)));
-        assertEquals(List.of("low"), ids(ChatFilter.DEFAULT.withView(ChatFilter.View.LOW_PRIORITY).apply(all)));
+        assertEquals(List.of("archived"), ids(ChatFilter.of(Place.START.withView(View.ARCHIVED)).apply(all)));
+        assertEquals(List.of("low"), ids(ChatFilter.of(Place.START.withView(View.LOW_PRIORITY)).apply(all)));
     }
 
     @Test
@@ -52,8 +54,8 @@ class ChatFilterTest {
         Chat c = chat("c", Network.TELEGRAM, 30);
         c.setMarkedUnread(true);
         List<Chat> all = List.of(a, b, c);
-        assertEquals(List.of("b", "a"), ids(ChatFilter.DEFAULT.withNetwork(Network.WHATSAPP).apply(all)));
-        assertEquals(List.of("c", "a"), ids(ChatFilter.DEFAULT.withUnreadOnly(true).apply(all)));
+        assertEquals(List.of("b", "a"), ids(ChatFilter.of(Place.START.withNetwork(Network.WHATSAPP, null)).apply(all)));
+        assertEquals(List.of("c", "a"), ids(ChatFilter.of(Place.START.withView(View.UNREAD)).apply(all)));
     }
 
     @Test
@@ -64,9 +66,9 @@ class ChatFilterTest {
         work.setAccountId("whatsapp:2");
         Chat tg = chat("t", Network.TELEGRAM, 30);
         List<Chat> all = List.of(personal, work, tg);
-        assertEquals(List.of("w"), ids(ChatFilter.DEFAULT.withAccount(Network.WHATSAPP, "whatsapp:2").apply(all)));
-        assertEquals(List.of("w", "p"), ids(ChatFilter.DEFAULT.withAccount(Network.WHATSAPP, "whatsapp:2")
-                .withNetwork(Network.WHATSAPP).apply(all)), "choosing the network again shows every account");
+        assertEquals(List.of("w"), ids(ChatFilter.of(Place.START.withNetwork(Network.WHATSAPP, "whatsapp:2")).apply(all)));
+        assertEquals(List.of("w", "p"), ids(ChatFilter.of(Place.START.withNetwork(Network.WHATSAPP, null)).apply(all)),
+                "the network with no account shows every account");
     }
 
     @Test
@@ -76,8 +78,8 @@ class ChatFilterTest {
         Chat grupo = chat("Grupo", Network.TELEGRAM, 20);
         grupo.setMembers(List.of(new Member("@x", "José Pérez", null)));
         List<Chat> all = List.of(mama, grupo);
-        assertEquals(List.of("Mamá"), ids(ChatFilter.DEFAULT.withQuery("mama").apply(all)));
-        assertEquals(List.of("Grupo"), ids(ChatFilter.DEFAULT.withQuery("jose").apply(all)));
+        assertEquals(List.of("Mamá"), ids(ChatFilter.of(Place.START.withSearch("mama")).apply(all)));
+        assertEquals(List.of("Grupo"), ids(ChatFilter.of(Place.START.withSearch("jose")).apply(all)));
     }
 
     @Test
@@ -99,8 +101,8 @@ class ChatFilterTest {
         Chat read = chat("read", Network.WHATSAPP, 60);
         List<Chat> all = List.of(plain, low, muted, archived, marked, read);
 
-        long badge = all.stream().filter(ChatFilter::inboxUnread).count();
-        List<String> noLeidos = ids(ChatFilter.DEFAULT.withUnreadOnly(true).apply(all));
+        long badge = all.stream().filter(UnreadCount::inboxUnread).count();
+        List<String> noLeidos = ids(ChatFilter.of(Place.START.withView(View.UNREAD)).apply(all));
         assertEquals(badge, noLeidos.size(), "badge count must equal the No leídos list size");
         assertEquals(List.of("marked", "plain"), noLeidos, "plain + marked-unread; low/muted/archived excluded");
     }
@@ -118,28 +120,41 @@ class ChatFilterTest {
         bot.setBridgeBot(true);
         Chat ok = chat("ok", Network.WHATSAPP, 10);
         ok.setUnreadCount(1);
-        assertFalse(ChatFilter.inboxUnread(low));
-        assertFalse(ChatFilter.inboxUnread(muted));
-        assertFalse(ChatFilter.inboxUnread(bot));
-        assertTrue(ChatFilter.inboxUnread(ok));
+        assertFalse(UnreadCount.inboxUnread(low));
+        assertFalse(UnreadCount.inboxUnread(muted));
+        assertFalse(UnreadCount.inboxUnread(bot));
+        assertTrue(UnreadCount.inboxUnread(ok));
     }
 
+    /**
+     * The query is folded once, when the filter is made, never again for each chat or member: a filter whose folded
+     * query says "mama" finds Mamá whatever its query was written as.
+     */
     @Test
-    void switchingNetworkKeepsTheChosenChip() {
-        ChatFilter fav = ChatFilter.DEFAULT.withView(ChatFilter.View.FAVORITES).switchTo(Network.WHATSAPP, null);
-        assertEquals(ChatFilter.View.FAVORITES, fav.view());
-        assertEquals(Network.WHATSAPP, fav.network());
-        ChatFilter low = ChatFilter.DEFAULT.withView(ChatFilter.View.LOW_PRIORITY).switchTo(Network.TELEGRAM, "telegram:1");
-        assertEquals(ChatFilter.View.LOW_PRIORITY, low.view());
-        assertEquals("telegram:1", low.accountId());
-        ChatFilter unread = ChatFilter.DEFAULT.withUnreadOnly(true).switchTo(null, null);
-        assertTrue(unread.unreadOnly());
+    void theQueryIsFoldedOnceForTheWholeList() {
+        Chat mama = chat("Mamá", Network.WHATSAPP, 10);
+        Chat grupo = chat("Grupo", Network.TELEGRAM, 20);
+        grupo.setMembers(List.of(new Member("@x", "Mamá Rosa", null)));
+        ChatFilter f = new ChatFilter(ChatFilter.View.INBOX, null, null, false, "written", "mama");
+        assertEquals(List.of("Grupo", "Mamá"), ids(f.apply(List.of(mama, grupo))), "the title and a member, by the folded query");
+        assertEquals("mama", ChatFilter.of(Place.START.withSearch("MAMÁ")).folded());
     }
 
+    /** Each list's rule, written once ({@code View.shows}), the inbox's servers and favorites read it too. */
     @Test
-    void leavingTheArchiveGoesBackToTheInbox() {
-        ChatFilter f = ChatFilter.DEFAULT.withView(ChatFilter.View.ARCHIVE).switchTo(Network.SIGNAL, null);
-        assertEquals(ChatFilter.View.INBOX, f.view());
+    void eachListsRule() {
+        Chat c = chat("c", Network.WHATSAPP, 1);
+        c.setFavorite(true);
+        c.setLowPriority(true);
+        assertFalse(ChatFilter.View.INBOX.shows(c));
+        assertTrue(ChatFilter.View.LOW_PRIORITY.shows(c));
+        assertTrue(ChatFilter.View.FAVORITES.shows(c));
+        assertFalse(ChatFilter.View.ARCHIVE.shows(c));
+        c.setArchived(true);
+        assertTrue(ChatFilter.View.ARCHIVE.shows(c));
+        assertFalse(ChatFilter.View.FAVORITES.shows(c), "an archived favorite is in the archive");
+        assertFalse(ChatFilter.View.LOW_PRIORITY.shows(c));
+        assertTrue(ChatFilter.of(Place.START.withView(View.ARCHIVED)).inView(c));
     }
 
     @Test
@@ -149,8 +164,8 @@ class ChatFilterTest {
         s.setSpace(true);
         s.setUnreadCount(3);
         s.setFavorite(true);
-        for (ChatFilter f : List.of(ChatFilter.DEFAULT, ChatFilter.DEFAULT.withView(ChatFilter.View.FAVORITES),
-                ChatFilter.DEFAULT.withView(ChatFilter.View.ARCHIVE), ChatFilter.DEFAULT.withQuery("servidor"))) {
+        for (ChatFilter f : List.of(ChatFilter.DEFAULT, ChatFilter.of(Place.START.withView(View.FAVORITES)),
+                ChatFilter.of(Place.START.withView(View.ARCHIVED)), ChatFilter.of(Place.START.withSearch("servidor")))) {
             assertFalse(f.matches(s), f.toString());
         }
     }
@@ -160,22 +175,22 @@ class ChatFilterTest {
         Chat s = chat("!s", Network.DISCORD, 100);
         s.setSpace(true);
         s.setUnreadCount(3);
-        assertFalse(ChatFilter.inboxUnread(s));
+        assertFalse(UnreadCount.inboxUnread(s));
     }
 
     /** A window's place is its filter: the core's lists read as the inbox, unread or the archive, over its network and search. */
     @Test
     void aPlaceIsItsFilter() {
-        app.unichat.api.WindowState.Place unread = app.unichat.api.WindowState.Place.START
-                .withView(app.unichat.api.WindowState.View.UNREAD).withNetwork(Network.TELEGRAM, "a2").withSearch("q");
+        Place unread = Place.START
+                .withView(View.UNREAD).withNetwork(Network.TELEGRAM, "a2").withSearch("q");
         assertEquals(new ChatFilter(ChatFilter.View.INBOX, Network.TELEGRAM, "a2", true, "q"), ChatFilter.of(unread));
-        assertEquals(ChatFilter.View.ARCHIVE, ChatFilter.of(app.unichat.api.WindowState.Place.START
-                .withView(app.unichat.api.WindowState.View.ARCHIVED)).view());
-        assertEquals(ChatFilter.DEFAULT, ChatFilter.of(app.unichat.api.WindowState.Place.START
-                .withView(app.unichat.api.WindowState.View.FOLDERS)), "the folders cover an unfiltered inbox");
-        for (app.unichat.api.WindowState.View v : app.unichat.api.WindowState.View.values()) {
-            if (v != app.unichat.api.WindowState.View.FOLDERS) {
-                assertEquals(v, ChatFilter.of(app.unichat.api.WindowState.Place.START.withView(v)).listView(), "both ways: " + v);
+        assertEquals(ChatFilter.View.ARCHIVE, ChatFilter.of(Place.START
+                .withView(View.ARCHIVED)).view());
+        assertEquals(ChatFilter.DEFAULT, ChatFilter.of(Place.START
+                .withView(View.FOLDERS)), "the folders cover an unfiltered inbox");
+        for (View v : View.values()) {
+            if (v != View.FOLDERS) {
+                assertEquals(v, ChatFilter.of(Place.START.withView(v)).listView(), "both ways: " + v);
             }
         }
     }

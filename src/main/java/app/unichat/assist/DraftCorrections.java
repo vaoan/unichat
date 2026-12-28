@@ -6,15 +6,14 @@ import app.unichat.api.StyleCorrection;
 
 import app.unichat.model.Message;
 import app.unichat.model.MessageType;
-import edu.umd.cs.findbugs.annotations.SuppressFBWarnings;
+import app.unichat.support.Folding;
 
-import java.text.Normalizer;
 import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.List;
-import java.util.Locale;
 import java.util.Map;
 import java.util.concurrent.ConcurrentHashMap;
+import java.util.regex.Pattern;
 import org.jspecify.annotations.Nullable;
 
 /**
@@ -35,6 +34,7 @@ public final class DraftCorrections implements DraftTracker {
     static final int CONTEXT_CHARS = 200;
     /** Longer texts are compared by their start. */
     private static final int COMPARED_CHARS = 4000;
+    private static final Pattern SPACES = Pattern.compile("\\s+");
 
     private final Map<String, String> drafts = new ConcurrentHashMap<>();
 
@@ -98,10 +98,8 @@ public final class DraftCorrections implements DraftTracker {
         return out;
     }
 
-    @SuppressFBWarnings(value = "IMPROPER_UNICODE", justification = "only measures how alike a draft and what was sent are; nothing is allowed or refused by it")
     private static String normal(String s) {
-        String n = Normalizer.normalize(s, Normalizer.Form.NFD).replaceAll("\\p{M}", "").toLowerCase(Locale.ROOT)
-                .replaceAll("\\s+", " ").strip();
+        String n = SPACES.matcher(Folding.fold(s)).replaceAll(" ").strip();
         return n.length() > COMPARED_CHARS ? n.substring(0, COMPARED_CHARS) : n;
     }
 
