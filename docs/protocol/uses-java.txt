@@ -18,6 +18,7 @@ chat.loaded
 chat.media
 chat.messages
 chat.pictureName
+chat.preview
 chat.removeListener
 chat.saveName
 chat.sticker

@@ -39,6 +39,27 @@ class SavedMediaTest {
         }, url -> "h" + url, io, retrySeconds);
     }
 
+    /** What the preview maker was asked to make, each copy's name; it writes a GIF unless {@link #noPreview}. */
+    private final List<String> previewed = new CopyOnWriteArrayList<>();
+    private boolean noPreview;
+
+    private SavedMedia withPreviews() {
+        return new SavedMedia(temp.resolve("saved"), url -> {
+            fetched.add(url);
+            Path file = available.get(url);
+            return file == null ? CompletableFuture.failedFuture(new IOException("the bridge lost it"))
+                    : CompletableFuture.completedFuture(file);
+        }, url -> "h" + url, Runnable::run, 60, (copy, out) -> {
+            previewed.add(copy.getFileName().toString());
+            if (noPreview) return null;
+            try {
+                return Files.writeString(out.resolveSibling(out.getFileName() + ".gif"), "preview of " + Files.readString(copy));
+            } catch (IOException e) {
+                return null;
+            }
+        }, Runnable::run);
+    }
+
     private Path file(String name, String content) throws IOException {
         return Files.writeString(temp.resolve(name), content);
     }
@@ -156,6 +177,231 @@ class SavedMediaTest {
             assertEquals(copy, new MediaDownloader(null, io).media(url, 200, 200).get());
         } finally {
             Files.delete(copy);
+        }
+    }
+
+    /** Each favourite's copy gets a very small preview of what it is, made once: not again at the next keep, nor at the next start. */
+    @Test
+    void aFavouriteGetsAPreviewMadeOnce() throws Exception {
+        available.put("a", file("a.webp", "sticker"));
+        available.put("b", file("b.png", "still"));
+        SavedMedia s = withPreviews();
+        s.keep(Set.of("a"));
+        Path preview = app.unichat.Present.of(s.preview("a"));
+        assertEquals("preview of sticker", Files.readString(preview));
+        s.keep(Set.of("a", "b"));
+        withPreviews().keep(Set.of("a", "b")); // the next start
+        assertEquals(List.of("ha.webp", "hb.png"), previewed, "each made once");
+        assertNotNull(s.preview("b"));
+        assertEquals("ha.webp", app.unichat.Present.of(s.find("a")).getFileName().toString(), "the preview is never taken for the copy");
+    }
+
+    /** A favourite saved before previews (its copy already there) gets one at the next start, without fetching it again. */
+    @Test
+    void anExistingFavouriteWithoutAPreviewGetsOne() throws Exception {
+        available.put("a", file("a.webp", "sticker"));
+        saved(60).keep(Set.of("a")); // before previews
+        fetched.clear();
+        SavedMedia s = withPreviews();
+        assertNull(s.preview("a"));
+        s.keep(Set.of("a"));
+        assertNotNull(s.preview("a"));
+        assertEquals(List.of(), fetched, "made of the copy it has");
+    }
+
+    @Test
+    void aFavouriteTakenOutLosesItsPreview() throws Exception {
+        available.put("a", file("a.webp", "sticker"));
+        available.put("b", file("b.webp", "other"));
+        SavedMedia s = withPreviews();
+        s.keep(Set.of("a", "b"));
+        Path preview = app.unichat.Present.of(s.preview("a"));
+        s.keep(Set.of("b"));
+        assertNull(s.preview("a"));
+        assertTrue(Files.notExists(preview));
+    }
+
+    /** A copy no preview can be made of (broken, too big) is tried once a run, not at every keep; nothing breaks. */
+    @Test
+    void aCopyWithoutAPossiblePreviewIsTriedOnceARun() throws Exception {
+        noPreview = true;
+        available.put("a", file("a.webp", "broken"));
+        available.put("b", file("b.webp", "other"));
+        SavedMedia s = withPreviews();
+        s.keep(Set.of("a"));
+        s.keep(Set.of("a", "b"));
+        assertNull(s.preview("a"));
+        assertNotNull(s.find("a"), "its copy is kept all the same");
+        assertEquals(List.of("ha.webp", "hb.webp"), previewed);
+    }
+
+    /** A copy fetched again (no longer what was saved) gets a new preview: the old one went with it. */
+    @Test
+    void aCopyFetchedAgainGetsANewPreview() throws Exception {
+        available.put("a", file("a.webp", "sticker"));
+        withPreviews().keep(Set.of("a"));
+        Files.writeString(app.unichat.Present.of(saved(60).find("a")), "stic");
+        available.put("a", file("a2.webp", "new sticker"));
+        SavedMedia next = withPreviews();
+        next.keep(Set.of("a"));
+        assertEquals("preview of new sticker", Files.readString(app.unichat.Present.of(next.preview("a"))));
+    }
+
+    /** The real maker: a picture's copy gets a small PNG of it. */
+    @Test
+    void theRealMakerMakesAPreviewOfAPicture() throws Exception {
+        Path png = temp.resolve("big.png");
+        javax.imageio.ImageIO.write(new java.awt.image.BufferedImage(512, 512, java.awt.image.BufferedImage.TYPE_INT_ARGB), "png", png.toFile());
+        available.put("a", png);
+        SavedMedia s = new SavedMedia(temp.resolve("saved"), url -> CompletableFuture.completedFuture(available.get(url)), url -> "h" + url,
+                Runnable::run, 60, app.unichat.codec.StickerPreviews::make, Runnable::run);
+        s.keep(Set.of("a"));
+        Path preview = app.unichat.Present.of(s.preview("a"));
+        assertEquals(64, javax.imageio.ImageIO.read(preview.toFile()).getWidth());
+    }
+
+    /**
+     * Two keeps close together (the list changing twice at start) run on the work threads at once: a favourite's preview
+     * is still made once, never by both into one half-written file.
+     */
+    @Test
+    void twoKeepsAtOnceMakeOnePreview() throws Exception {
+        available.put("a", file("a.webp", "sticker"));
+        withPreviews().keep(Set.of("a")); // its copy and preview
+        Files.delete(app.unichat.Present.of(withPreviews().preview("a")));
+        previewed.clear();
+        java.util.concurrent.CountDownLatch inside = new java.util.concurrent.CountDownLatch(1);
+        java.util.concurrent.CountDownLatch release = new java.util.concurrent.CountDownLatch(1);
+        List<String> made = new CopyOnWriteArrayList<>();
+        java.util.concurrent.Semaphore finished = new java.util.concurrent.Semaphore(0);
+        try (var pool = java.util.concurrent.Executors.newFixedThreadPool(2)) {
+            Executor io = task -> {
+                try {
+                    pool.execute(() -> {
+                        task.run();
+                        finished.release();
+                    });
+                } catch (java.util.concurrent.RejectedExecutionException afterTheTest) {
+                    // a retry of "b", which never comes, after the pool closed
+                }
+            };
+            SavedMedia s = new SavedMedia(temp.resolve("saved"), url -> CompletableFuture.failedFuture(new IOException("none")),
+                    url -> "h" + url, io, 60, (copy, out) -> {
+                made.add(copy.getFileName().toString());
+                inside.countDown();
+                try {
+                    release.await();
+                } catch (InterruptedException e) {
+                    Thread.currentThread().interrupt();
+                }
+                return null;
+            }, io);
+            s.keep(Set.of("a"));
+            inside.await(); // the first is making it
+            s.keep(Set.of("a", "b"));
+            finished.acquire(2); // the two keeps' own work, done while the first preview waits
+            release.countDown();
+        }
+        assertEquals(List.of("ha.webp"), made);
+    }
+
+    /** A maker that waits for {@code release} before writing a preview, run on a thread of its own; {@code done} counts what it finished. */
+    private SavedMedia slowPreviews(java.util.concurrent.CountDownLatch inside, java.util.concurrent.CountDownLatch release,
+                                    java.util.concurrent.Semaphore done, java.util.concurrent.ExecutorService previewIo) {
+        Executor counted = task -> previewIo.execute(() -> {
+            try {
+                task.run();
+            } finally {
+                done.release();
+            }
+        });
+        return new SavedMedia(temp.resolve("saved"), url -> {
+            Path file = available.get(url);
+            return file == null ? CompletableFuture.failedFuture(new IOException("none")) : CompletableFuture.completedFuture(file);
+        }, url -> "h" + url, Runnable::run, 60, (copy, out) -> {
+            inside.countDown();
+            try {
+                release.await();
+                return Files.writeString(out.resolveSibling(out.getFileName() + ".gif"), "preview");
+            } catch (InterruptedException e) {
+                Thread.currentThread().interrupt();
+                return null;
+            } catch (IOException e) {
+                return null;
+            }
+        }, counted);
+    }
+
+    /** A preview takes long (a stranger's sticker can take its tools a minute): the work thread, which downloads chats' media, never waits for it. */
+    @Test
+    void aSlowPreviewNeverHoldsTheWorkThread() throws Exception {
+        available.put("a", file("a.webp", "sticker"));
+        var inside = new java.util.concurrent.CountDownLatch(1);
+        var release = new java.util.concurrent.CountDownLatch(1);
+        try (var previewIo = java.util.concurrent.Executors.newSingleThreadExecutor()) {
+            SavedMedia s = slowPreviews(inside, release, new java.util.concurrent.Semaphore(0), previewIo);
+            s.keep(Set.of("a")); // came back: had it made the preview itself, it would wait here for good
+            inside.await();
+            assertNotNull(s.find("a"));
+            release.countDown();
+        }
+    }
+
+    /** Taken out while its preview is being made: the preview made after is removed with its copy, nothing is left. */
+    @Test
+    void aFavouriteTakenOutWhileItsPreviewIsMadeLeavesNothing() throws Exception {
+        available.put("a", file("a.webp", "sticker"));
+        available.put("b", file("b.webp", "other"));
+        var inside = new java.util.concurrent.CountDownLatch(1);
+        var release = new java.util.concurrent.CountDownLatch(1);
+        var done = new java.util.concurrent.Semaphore(0);
+        try (var previewIo = java.util.concurrent.Executors.newSingleThreadExecutor()) {
+            SavedMedia s = slowPreviews(inside, release, done, previewIo);
+            Thread keeping = Thread.ofVirtual().start(() -> s.keep(Set.of("a")));
+            inside.await(); // a's preview is being made
+            Thread taking = Thread.ofVirtual().start(() -> s.keep(Set.of("b")));
+            taking.join(); // lesson-ok: test-future-join (a Thread): took a out while its preview is being made
+            release.countDown();
+            keeping.join(); // lesson-ok: test-future-join (a Thread)
+            done.acquire(2); // both previews made
+        }
+        try (var left = Files.list(temp.resolve("saved").resolve(SavedMedia.PREVIEWS))) {
+            assertEquals(List.of("hb.gif"), left.map(p -> p.getFileName().toString()).toList());
+        }
+        assertNull(withPreviews().find("a"), "its copy went too");
+    }
+
+    /** Every preview of a favourite taken out goes, whatever it is (a PNG left beside a GIF, copied from another computer). */
+    @Test
+    void aFavouriteTakenOutLosesEveryPreviewOfIt() throws Exception {
+        available.put("a", file("a.webp", "sticker"));
+        available.put("b", file("b.webp", "other"));
+        SavedMedia s = withPreviews();
+        s.keep(Set.of("a", "b"));
+        Files.writeString(temp.resolve("saved").resolve(SavedMedia.PREVIEWS).resolve("ha.png"), "older");
+        s.keep(Set.of("b"));
+        try (var left = Files.list(temp.resolve("saved").resolve(SavedMedia.PREVIEWS))) {
+            assertEquals(List.of("hb.gif"), left.map(p -> p.getFileName().toString()).toList());
+        }
+    }
+
+    /** The core gives a favourite's preview to the window, or says there's none (no file, never "no address"). */
+    @Test
+    @SuppressWarnings("NullAway") // no homeserver: what this checks never reaches it
+    void theDownloaderGivesAFavouritesPreviewOrSaysThereIsNone() throws Exception {
+        String url = "mxc://media-telegram.localhost/con-vista";
+        Path dir = Files.createDirectories(app.unichat.settings.Settings.dataDir().resolve("media-library").resolve(SavedMedia.PREVIEWS));
+        try (var io = java.util.concurrent.Executors.newSingleThreadExecutor()) {
+            MediaDownloader d = new MediaDownloader(null, io);
+            var none = d.preview(url);
+            var e = org.junit.jupiter.api.Assertions.assertThrows(java.util.concurrent.ExecutionException.class, none::get);
+            assertTrue(e.getCause() instanceof java.io.FileNotFoundException, String.valueOf(e.getCause()));
+            Path p = Files.writeString(dir.resolve(app.unichat.support.Hashes.sha256(MediaDownloader.cacheKey(url, 0, 0)) + ".gif"), "x");
+            try {
+                assertEquals(p, d.preview(url).get());
+            } finally {
+                Files.delete(p);
+            }
         }
     }
 }

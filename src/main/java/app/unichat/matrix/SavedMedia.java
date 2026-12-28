@@ -1,5 +1,6 @@
 package app.unichat.matrix;
 
+import app.unichat.codec.StickerPreviews;
 import app.unichat.support.Hashes;
 import app.unichat.support.PathParts;
 import org.jspecify.annotations.Nullable;
@@ -14,14 +15,18 @@ import java.util.HashSet;
 import java.util.List;
 import java.util.Set;
 import java.util.concurrent.CompletableFuture;
+import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.Executor;
 import java.util.concurrent.TimeUnit;
+import java.util.function.BiFunction;
 import java.util.function.Function;
 
 /**
  * The person's own copy of their favourite stickers and GIFs, in the data folder beside the list that names them: it travels
  * with them, and neither the cache's limit nor a bridge that lost the file can take a favourite away. A copy only goes when
- * it stops being a favourite: never when the list comes in empty at start, which may just be a damaged list.
+ * it stops being a favourite: never when the list comes in empty at start, which may just be a damaged list. Each copy
+ * also has a very small preview of what it is ({@link #preview}, {@code codec/StickerPreviews}) in {@code previews/},
+ * so a favourite shows at once and is always known; it goes with its copy.
  */
 final class SavedMedia {
     private static final int MAX_RETRIES = 5;
@@ -31,14 +36,28 @@ final class SavedMedia {
     private final Function<String, String> names;
     private final Executor io;
     private final long retrySeconds;
+    private final BiFunction<Path, Path, @Nullable Path> previews;
+    /** Where previews are made: a stranger's sticker can take its tools a minute, never on the thread that downloads chats' media. */
+    private final Executor previewIo;
+    /** The copies a preview was tried for in this run and none could be made of: not tried again at every keep. */
+    private final Set<String> noPreview = ConcurrentHashMap.newKeySet();
+    /** The previews being made now: two keeps close together never make one twice into one file. */
+    private final Set<String> making = ConcurrentHashMap.newKeySet();
     private Set<String> wanted = Set.of();
 
     SavedMedia(Path dir, Function<String, CompletableFuture<Path>> fetch, Function<String, String> names, Executor io, long retrySeconds) {
+        this(dir, fetch, names, io, retrySeconds, StickerPreviews::make, PREVIEWER);
+    }
+
+    SavedMedia(Path dir, Function<String, CompletableFuture<Path>> fetch, Function<String, String> names, Executor io, long retrySeconds,
+               BiFunction<Path, Path, @Nullable Path> previews, Executor previewIo) {
         this.dir = dir;
         this.fetch = fetch;
         this.names = names;
         this.io = io;
         this.retrySeconds = retrySeconds;
+        this.previews = previews;
+        this.previewIo = previewIo;
     }
 
     /** The copy of {@code url}, or null. */
@@ -46,8 +65,24 @@ final class SavedMedia {
         return MediaDownloader.findCached(dir, names.apply(url));
     }
 
+    /** The very small preview of {@code url}'s copy (a GIF when it moves, a PNG when not), or null while there's none. */
+    @Nullable Path preview(String url) {
+        return MediaDownloader.findCached(previewDir(), names.apply(url));
+    }
+
+    private Path previewDir() {
+        return dir.resolve(PREVIEWS);
+    }
+
+    /** Makes the favourites' previews, one at a time, beside the threads that download chats' media. */
+    private static final Executor PREVIEWER = java.util.concurrent.Executors.newSingleThreadExecutor(
+            app.unichat.support.Threads.daemon("favourite-previews"));
+
+    /** The folder of the previews, inside the copies' (never a name a copy's search matches: those are hashes). */
+    static final String PREVIEWS = "previews";
+
     /** The copies checked against their hash in this run: each file is read once, not at every keep. */
-    private final Set<String> checked = java.util.concurrent.ConcurrentHashMap.newKeySet();
+    private final Set<String> checked = ConcurrentHashMap.newKeySet();
 
     /**
      * The copy of {@code url} if it's still what was saved, by the hash kept beside it ({@link #HASH}); else null, and one
@@ -98,7 +133,9 @@ final class SavedMedia {
     private void copyMissing(Set<String> urls, int retry) {
         List<CompletableFuture<Boolean>> copies = new ArrayList<>();
         for (String url : urls) {
-            if (intact(url) == null) copies.add(fetch.apply(url).handleAsync((file, err) -> err == null && copy(url, file), io));
+            Path copy = intact(url);
+            if (copy == null) copies.add(fetch.apply(url).handleAsync((file, err) -> err == null && copy(url, file), io));
+            else previewOf(url, copy);
         }
         var _ = CompletableFuture.allOf(copies.toArray(CompletableFuture[]::new)).thenRun(() -> {
             long failed = copies.stream().filter(c -> !c.join()).count();
@@ -122,8 +159,10 @@ final class SavedMedia {
             Files.createDirectories(dir);
             Files.copy(file, tmp, StandardCopyOption.REPLACE_EXISTING);
             Files.writeString(hashOf(url), Hashes.sha256(Files.readAllBytes(tmp)));
-            Files.move(tmp, dir.resolve(names.apply(url) + (dot < 0 ? "" : name.substring(dot))), StandardCopyOption.REPLACE_EXISTING);
+            Path copy = dir.resolve(names.apply(url) + (dot < 0 ? "" : name.substring(dot)));
+            Files.move(tmp, copy, StandardCopyOption.REPLACE_EXISTING);
             checked.add(url);
+            previewOf(url, copy);
             return true;
         } catch (IOException e) {
             System.err.println("Could not save a copy of a favourite sticker: " + e.getMessage());
@@ -131,10 +170,39 @@ final class SavedMedia {
         }
     }
 
+    /**
+     * Has {@code copy}'s preview made ({@link #previewIo}) unless it has one, one is being made, or none could be made of it
+     * in this run. One taken out of the favourites meanwhile goes, preview and all, once it's made.
+     */
+    private void previewOf(String url, Path copy) {
+        if (noPreview.contains(url) || preview(url) != null || !making.add(url)) return;
+        previewIo.execute(() -> {
+            try {
+                Files.createDirectories(previewDir());
+                if (previews.apply(copy, previewDir().resolve(names.apply(url))) == null) noPreview.add(url);
+            } catch (IOException e) {
+                System.err.println("Could not make the folder of the favourites' previews: " + e.getMessage());
+            } finally {
+                making.remove(url);
+                if (!current().contains(url)) delete(url);
+            }
+        });
+    }
+
+    /**
+     * Deletes {@code url}'s copy, its hash and every preview of it. A preview being made meanwhile is deleted when it's
+     * made ({@link #previewOf}), with the copy again if its maker held it open (Windows).
+     */
     private void delete(String url) {
         Path copy = MediaDownloader.findCached(dir, names.apply(url));
         checked.remove(url);
+        noPreview.remove(url);
         try {
+            if (Files.isDirectory(previewDir())) {
+                try (var all = Files.newDirectoryStream(previewDir(), names.apply(url) + "*")) {
+                    for (Path p : all) Files.deleteIfExists(p);
+                }
+            }
             Files.deleteIfExists(hashOf(url));
             if (copy != null) Files.deleteIfExists(copy);
         } catch (IOException e) {

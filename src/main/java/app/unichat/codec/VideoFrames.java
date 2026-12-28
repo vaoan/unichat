@@ -31,6 +31,16 @@ public final class VideoFrames {
         return app.unichat.support.ImageHeaders.isWebm(video) ? AnimatedWebp.Source.WEBM : AnimatedWebp.Source.MP4;
     }
 
+    /** {@code pixels} RGBA pixels (ffmpeg's, straight alpha) as ARGB ints, what Java's pictures take. */
+    public static int[] argb(byte[] rgba, int pixels) {
+        int[] argb = new int[pixels];
+        for (int i = 0; i < pixels; i++) {
+            int b = i * 4;
+            argb[i] = (rgba[b + 3] & 0xFF) << 24 | (rgba[b] & 0xFF) << 16 | (rgba[b + 1] & 0xFF) << 8 | (rgba[b + 2] & 0xFF);
+        }
+        return argb;
+    }
+
     /** Takes each frame as it's decoded: RGBA, {@code width}x{@code height}; the array is reused for the next one. */
     @FunctionalInterface
     public interface Frame {

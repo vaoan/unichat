@@ -83,18 +83,20 @@ public interface Picks {
 
     /**
      * A tile of the sticker, GIF or favourites tab: its item, what a screen reader says of it in the open chat, and what
-     * it loads as a chat's media would ({@code picture}: a provider's GIF its preview, anything else itself). The same
-     * tile by its item and words: its picture follows from its item.
+     * it loads as a chat's media would ({@code picture}: a provider's GIF its preview, anything else itself), and
+     * the address of the very small preview the core keeps of it ({@code preview}, a favourite's: asked of
+     * {@code MediaSource.preview}; null for none), drawn at once until its picture is read. The same tile by its item,
+     * words and preview: its picture follows from its item.
      */
-    record Tile(MediaLibrary.Item item, String a11y, app.unichat.model.Message picture) {
+    record Tile(MediaLibrary.Item item, String a11y, app.unichat.model.Message picture, @Nullable String preview) {
         @Override
         public boolean equals(Object o) {
-            return o instanceof Tile t && item.equals(t.item) && a11y.equals(t.a11y);
+            return o instanceof Tile t && item.equals(t.item) && a11y.equals(t.a11y) && java.util.Objects.equals(preview, t.preview);
         }
 
         @Override
         public int hashCode() {
-            return java.util.Objects.hash(item, a11y);
+            return java.util.Objects.hash(item, a11y, preview);
         }
     }
 

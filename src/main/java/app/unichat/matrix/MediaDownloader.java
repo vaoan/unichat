@@ -215,6 +215,12 @@ final class MediaDownloader {
         saved.keep(urls);
     }
 
+    /** The very small preview of a favourite's copy ({@link SavedMedia#preview}); failed while there's none. */
+    CompletableFuture<Path> preview(String url) {
+        Path p = saved.preview(url);
+        return p != null ? CompletableFuture.completedFuture(p) : CompletableFuture.failedFuture(new java.io.FileNotFoundException("no preview yet"));
+    }
+
     /**
      * A bridge's direct media and web addresses only come as the original, whatever the size asked: one file for all of them.
      * Each size used to be a whole copy (a GIF of several MB, twice or more).

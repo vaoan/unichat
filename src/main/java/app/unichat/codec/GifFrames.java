@@ -24,6 +24,20 @@ public final class GifFrames {
     /** {@code delayMs}: how long the frame stays on screen. */
     public record Frame(BufferedImage image, int delayMs) {}
 
+    /**
+     * Most pixels a GIF's canvas or one of its frames may declare: a few bytes of header can say 20000x20000 behind a
+     * first frame of 8x8, and the canvas was made that big (1.6 GB) before anything was checked. No real GIF comes near.
+     */
+    static final long MAX_PIXELS = 4096L * 4096;
+    /**
+     * Most pixels all its frames may cover together, each drawn on the whole canvas and copied: 1000 frames of 1x1 on a
+     * canvas of 4096x4096 were 64 GB of work from a file of a few KB. A long real GIF (480x270, 1000 frames) is half.
+     */
+    static final long MAX_TOTAL_PIXELS = 256L << 20;
+
+    /** A GIF's canvas and frame count as its headers declare them, checked against the caps; nothing is decoded. */
+    public record Declared(int width, int height, int frames) {}
+
     /** Browsers show frames that ask for 0–10 ms for 100 ms; so do we. */
     private static final int DEFAULT_DELAY_MS = 100;
 
@@ -61,20 +75,11 @@ public final class GifFrames {
             ImageReader r = readers.next();
             try {
                 r.setInput(in, false);
-                int count = r.getNumImages(true);
-                int w = 0;
-                int h = 0;
-                IIOMetadata stream = r.getStreamMetadata();
-                Node screen = child(stream == null ? null : tree(stream), "LogicalScreenDescriptor");
-                if (screen != null) {
-                    w = intAttr(screen, "logicalScreenWidth", 0);
-                    h = intAttr(screen, "logicalScreenHeight", 0);
-                }
+                Declared d = declared(r);
+                int count = d.frames();
+                int w = d.width();
+                int h = d.height();
                 BufferedImage first = r.read(0);
-                if (w <= 0 || h <= 0) {
-                    w = first.getWidth();
-                    h = first.getHeight();
-                }
                 BufferedImage canvas = new BufferedImage(w, h, BufferedImage.TYPE_INT_ARGB);
                 for (int i = 0; i < count; i++) {
                     BufferedImage patch = i == 0 ? first : r.read(i);
@@ -105,6 +110,51 @@ public final class GifFrames {
                 r.dispose();
             }
         }
+    }
+
+    /** {@code gif}'s canvas and frames as declared, or an IOException when they pass the caps or it isn't a GIF. */
+    public static Declared declared(Path gif) throws IOException {
+        try (ImageInputStream in = ImageIO.createImageInputStream(gif.toFile())) {
+            if (in == null) throw new IOException(I18n.t("gif.unreadable"));
+            ImageReader r = ImageIO.getImageReadersByFormatName("gif").next();
+            try {
+                r.setInput(in, false);
+                return declared(r);
+            } finally {
+                r.dispose();
+            }
+        }
+    }
+
+    /**
+     * The canvas (the logical screen, else the first frame) and the frames, refused past {@link #MAX_PIXELS} for the
+     * canvas, with a frame outside it, or past {@link #MAX_TOTAL_PIXELS} for all of them: before anything that big is made.
+     */
+    private static Declared declared(ImageReader r) throws IOException {
+        int count = r.getNumImages(true);
+        if (count <= 0) throw new IOException(I18n.t("gif.unreadable"));
+        int w = 0;
+        int h = 0;
+        IIOMetadata stream = r.getStreamMetadata();
+        Node screen = child(stream == null ? null : tree(stream), "LogicalScreenDescriptor");
+        if (screen != null) {
+            w = intAttr(screen, "logicalScreenWidth", 0);
+            h = intAttr(screen, "logicalScreenHeight", 0);
+        }
+        for (int i = 0; i < count; i++) {
+            Node d = child(tree(r.getImageMetadata(i)), "ImageDescriptor");
+            int x = d == null ? 0 : intAttr(d, "imageLeftPosition", 0);
+            int y = d == null ? 0 : intAttr(d, "imageTopPosition", 0);
+            int fw = d == null ? 0 : intAttr(d, "imageWidth", 0);
+            int fh = d == null ? 0 : intAttr(d, "imageHeight", 0);
+            if (w <= 0 || h <= 0) { // no screen: the first frame's size is the canvas
+                w = x + fw;
+                h = y + fh;
+            }
+            if ((long) w * h > MAX_PIXELS || x + fw > w || y + fh > h) throw new IOException(I18n.t("gif.unreadable"));
+        }
+        if ((long) w * h * count > MAX_TOTAL_PIXELS) throw new IOException(I18n.t("gif.unreadable"));
+        return new Declared(w, h, count);
     }
 
     private static BufferedImage copy(BufferedImage src) {

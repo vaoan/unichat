@@ -23,7 +23,7 @@ class AnimatedImageTest {
 
     @Test
     void parsesCanvasAndFrameChunks() throws Exception {
-        AnimatedImage.WebpLayout layout = AnimatedImage.parseLayout(Files.readAllBytes(fixture()));
+        app.unichat.codec.WebpLayout layout = app.unichat.codec.WebpLayout.parse(Files.readAllBytes(fixture()));
         assertEquals(48, layout.canvasWidth());
         assertEquals(40, layout.canvasHeight());
         assertEquals(4, layout.frames().size());

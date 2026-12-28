@@ -1,6 +1,6 @@
 {
   "$schema" : "https://json-schema.org/draft/2020-12/schema",
-  "version" : "18.0",
+  "version" : "19.0",
   "roles" : {
     "ai" : {
       "enabled" : [ {
@@ -957,6 +957,18 @@
         "types" : [ ],
         "result" : {
           "type" : [ "string", "null" ]
+        }
+      } ],
+      "preview" : [ {
+        "params" : [ {
+          "type" : "string",
+          "x-name" : "url"
+        } ],
+        "types" : [ "java.lang.String" ],
+        "result" : {
+          "type" : "string",
+          "x-handle" : true,
+          "x-job" : true
         }
       } ],
       "removeListener" : [ {
@@ -8860,6 +8872,9 @@
         },
         "picture" : {
           "$ref" : "#/$defs/Message"
+        },
+        "preview" : {
+          "type" : [ "string", "null" ]
         }
       },
       "required" : [ "item", "a11y", "picture" ]
@@ -11649,7 +11664,8 @@
         "reactionNames" : { },
         "linkPreviews" : [ ],
         "htmlText" : null
-      }
+      },
+      "preview" : null
     },
     "Picks.TileSection" : {
       "@type" : "app.unichat.api.Picks$TileSection",

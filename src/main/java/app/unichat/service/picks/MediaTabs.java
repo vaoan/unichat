@@ -40,7 +40,7 @@ final class MediaTabs {
             return new Picks.MediaTab(accepted, List.copyOf(notices), List.copyOf(sections), "", List.of());
         }
         add(sections, "favorites", I18n.t("library.favorites"), "",
-                tiles(chatId, picks.favorites(MediaLibrary.Kind.STICKER), I18n.t("library.stickerFavorite")), true);
+                favorites(chatId, MediaLibrary.Kind.STICKER, I18n.t("library.stickerFavorite")), true);
         add(sections, "recents", I18n.t("library.recents"), "",
                 tiles(chatId, picks.recents(MediaLibrary.Kind.STICKER), I18n.t("library.stickerRecent")), false);
         List<Picks.SetSection> sets = sets(chatId);
@@ -68,7 +68,7 @@ final class MediaTabs {
         List<Picks.TileSection> sections = new ArrayList<>();
         if (query.isBlank()) {
             add(sections, "favorites", I18n.t("library.favorites"), "",
-                    tiles(chatId, picks.favorites(MediaLibrary.Kind.GIF), I18n.t("library.gifFavorite")), false);
+                    favorites(chatId, MediaLibrary.Kind.GIF, I18n.t("library.gifFavorite")), false);
             add(sections, "recents", I18n.t("library.recents"), "",
                     tiles(chatId, picks.recents(MediaLibrary.Kind.GIF), I18n.t("library.gifRecent")), false);
         }
@@ -90,8 +90,8 @@ final class MediaTabs {
         for (MediaLibrary.Item i : picks.favorites(MediaLibrary.Kind.EMOJI)) emoji.add(tile(i, picks.emoji(i.url()).a11y()));
         add(sections, "emoji", I18n.t("favorites.emojis"), "", emoji, false);
         add(sections, "stickers", I18n.t("favorites.stickers"), "",
-                tiles(chatId, picks.favorites(MediaLibrary.Kind.STICKER), I18n.t("library.stickerFavorite")), false);
-        add(sections, "gifs", I18n.t("favorites.gifs"), "", tiles(chatId, picks.favorites(MediaLibrary.Kind.GIF), I18n.t("library.gifFavorite")), false);
+                favorites(chatId, MediaLibrary.Kind.STICKER, I18n.t("library.stickerFavorite")), false);
+        add(sections, "gifs", I18n.t("favorites.gifs"), "", favorites(chatId, MediaLibrary.Kind.GIF, I18n.t("library.gifFavorite")), false);
         boolean accepted = picks.takes(chatId, MediaLibrary.Kind.STICKER) || picks.takes(chatId, MediaLibrary.Kind.GIF);
         return new Picks.MediaTab(accepted, sections.isEmpty() ? List.of(I18n.t("favorites.none")) : List.of(), List.copyOf(sections), "", List.of());
     }
@@ -103,8 +103,17 @@ final class MediaTabs {
     }
 
     private List<Picks.Tile> tiles(@Nullable String chatId, List<MediaLibrary.Item> items, String what) {
+        return tiles(chatId, items, what, false);
+    }
+
+    /** The favourite stickers or GIFs' tiles, each with the very small preview the core keeps of its copy. */
+    private List<Picks.Tile> favorites(@Nullable String chatId, MediaLibrary.Kind kind, String what) {
+        return tiles(chatId, picks.favorites(kind), what, true);
+    }
+
+    private List<Picks.Tile> tiles(@Nullable String chatId, List<MediaLibrary.Item> items, String what, boolean previews) {
         List<Picks.Tile> out = new ArrayList<>();
-        for (MediaLibrary.Item i : items) out.add(tile(i, tileText(chatId, i.kind(), what)));
+        for (MediaLibrary.Item i : items) out.add(tile(i, tileText(chatId, i.kind(), what), previews ? i.url() : null));
         return out;
     }
 
@@ -117,7 +126,11 @@ final class MediaTabs {
 
     /** A tile with what it loads ({@link MediaStandIns#tile}). */
     private static Picks.Tile tile(MediaLibrary.Item i, String a11y) {
-        return new Picks.Tile(i, a11y, MediaStandIns.tile(i));
+        return tile(i, a11y, null);
+    }
+
+    private static Picks.Tile tile(MediaLibrary.Item i, String a11y, @Nullable String preview) {
+        return new Picks.Tile(i, a11y, MediaStandIns.tile(i), preview);
     }
 
     /** A section with tiles; none is left out (a tab shows no empty header). */
