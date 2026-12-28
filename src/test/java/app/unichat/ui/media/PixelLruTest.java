@@ -9,7 +9,7 @@ import static org.junit.jupiter.api.Assertions.assertNull;
 /** Decoded pictures kept by how much memory they take, the least recently used going first. */
 class PixelLruTest {
     private static PixelLru<String> lru(long budget) {
-        return new PixelLru<>(budget, s -> s.length());
+        return new PixelLru<>(budget, String::length);
     }
 
     @Test
