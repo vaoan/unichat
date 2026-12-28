@@ -57,8 +57,7 @@ public final class SendablePhotos {
     static Path jpeg(Path picture, int width, int height, Path dir, Ffmpeg.Source ffmpeg) throws IOException, InterruptedException {
         Files.createDirectories(dir);
         String name = PathParts.name(picture);
-        int dot = name.lastIndexOf('.');
-        Path out = dir.resolve((dot > 0 ? name.substring(0, dot) : name) + ".jpg");
+        Path out = dir.resolve(PathParts.withExtension(name, "jpg"));
         boolean shrink = width <= 0 || Math.max(width, height) > SIDE;
         Path made = PartFile.firstOf(out, TIMEOUT_SECONDS, PartFile.sipsThenFfmpeg(into -> sips(picture, into, shrink), ffmpeg,
                 (found, into) -> ffmpeg(found, picture, into)));

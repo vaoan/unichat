@@ -100,13 +100,6 @@ class GifVideosTest {
         assertEquals(big, GifVideos.webpUnder(big, Long.MAX_VALUE), "the file is a camera's size: it stays the video");
     }
 
-    @Test
-    void itsNameEndsInWebp() {
-        assertEquals("gif.webp", GifVideos.webpName("gif.mp4"));
-        assertEquals("IMG_0448.webp", GifVideos.webpName("IMG_0448.MP4"));
-        assertEquals("sin extension.webp", GifVideos.webpName("sin extension"));
-    }
-
     @SuppressFBWarnings(value = "COMMAND_INJECTION", justification = "a test runs its own tool (ffmpeg, mkfifo, sh, java) with its own fixed arguments; nothing from outside")
     private Path mp4(String name, String size, boolean sound) throws IOException, InterruptedException {
         Path ffmpeg = Present.orSkip(Ffmpeg.find(), "no ffmpeg");

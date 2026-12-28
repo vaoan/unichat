@@ -67,7 +67,7 @@ final class ForwardedContent {
 
     /** Its file renamed to {@code extension} (the body too when it was the name), its type and size; gives its info. */
     private static ObjectNode become(ObjectNode content, String msgtype, String extension, String mime, long size) {
-        String name = app.unichat.video.GifVideos.renamed(content.path("filename").asText(content.path("body").asText("gif")), extension);
+        String name = app.unichat.support.PathParts.withExtension(content.path("filename").asText(content.path("body").asText("gif")), extension);
         if (content.path("body").asText().equals(content.path("filename").asText())) content.put("body", name);
         content.put("msgtype", msgtype).put("filename", name);
         ObjectNode info = content.withObjectProperty("info");
