@@ -139,6 +139,17 @@ final class VaultComputer {
         return as(cloud::syncNow);
     }
 
+    /**
+     * The vault's state a round read from the account. A round that failed (the network, the fake's server) says the
+     * state last read, not what the account holds now: that fails here with the round's own error, never later as a
+     * stale state taken for the answer (VaultOutTest, 2026-12-25: a vault "not replaced" that was a request never answered).
+     */
+    CloudSync.VaultState vault() throws InterruptedException, java.util.concurrent.ExecutionException {
+        CloudSync.Status s = round();
+        org.junit.jupiter.api.Assertions.assertNull(s.error(), "the round failed, so its vault state is the one read before");
+        return s.vault();
+    }
+
     void textsNow() throws InterruptedException, java.util.concurrent.ExecutionException {
         as(cloud::textsNow);
     }
