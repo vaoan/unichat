@@ -2,7 +2,6 @@ package app.unichat.ui.timeline;
 
 import app.unichat.api.Timeline;
 import app.unichat.model.Chat;
-import app.unichat.service.MessageActions;
 import app.unichat.ui.Clipboards;
 import app.unichat.ui.Icons;
 import app.unichat.ui.chats.ChatMenus;
@@ -28,7 +27,6 @@ import javafx.scene.control.SeparatorMenuItem;
 import javafx.scene.layout.HBox;
 import javafx.stage.Popup;
 import java.util.List;
-import java.util.Set;
 import java.util.function.Consumer;
 import javafx.scene.Scene;
 import org.jspecify.annotations.Nullable;
@@ -112,8 +110,8 @@ final class MessageActionsUi {
             emoji.getStyleClass().add("reaction-emoji");
             HBox content = new HBox(4, emoji);
             content.setAlignment(Pos.CENTER);
-            if (r.count() > 1) {
-                Label count = new Label(Integer.toString(r.count()));
+            if (!r.countText().isEmpty()) {
+                Label count = new Label(r.countText());
                 count.getStyleClass().add("reaction-count");
                 content.getChildren().add(count);
             }
@@ -122,7 +120,7 @@ final class MessageActionsUi {
             b.getStyleClass().add("reaction-pill");
             if (r.mine()) b.getStyleClass().add("mine");
             b.setTooltip(new javafx.scene.control.Tooltip(r.who()));
-            b.setOnAction(e -> toggle(m, r.reaction()));
+            b.setOnAction(e -> react(m, r.reaction()));
             b.setFocusTraversable(false);
             b.setAccessibleText(r.a11y());
             box.getChildren().add(b);
@@ -189,30 +187,21 @@ final class MessageActionsUi {
 
     /** The buttons the core offers over {@code m}: its quick reactions the ones the person reacts with most, as its chat allows. */
     Timeline.Hover hover(Message m) {
-        return timeline.hover(chatId(), m.id(), asking(m));
+        return timeline.hover(chatId(), m.id());
+    }
+
+    /** What the core's menu is asked with: whether the AI is correcting {@code m}. */
+    private Timeline.Asking asking(Message m) {
+        MessageFixer fix = fixer;
+        return new Timeline.Asking(fix != null && fix.fixing(m.id()));
     }
 
     /**
-     * What the core's menu is asked with: the person's reactions most used first (the usual six until there's history),
-     * whether {@code m} is a favourite (the core's library), and whether the AI is correcting it.
+     * The person reacted to {@code m} with {@code e}: the core puts it on or takes it away (and counts it), and what
+     * failed is said (the network refused it, no connection).
      */
-    private Timeline.Asking asking(Message m) {
-        MessageFixer fix = fixer;
-        boolean favorite = m.mediaUrl() != null && MessageActions.isStickerOrGif(m) && picks.isFavorite(MediaItems.of(m));
-        return new Timeline.Asking(picks.quickReactions(EmojiPicker.QUICK.size()), favorite,
-                fix != null && fix.fixing(m.id()));
-    }
-
-    /** Adds or takes away the person's {@code e} on {@code m}; an added one counts towards the quick ones. */
     void react(Message m, String e) {
-        Set<String> who = m.reactions().get(e);
-        if (who == null || !who.contains(svc.myUserId())) picks.reacted(e);
-        toggle(m, e);
-    }
-
-    /** Puts the reaction on or takes it off, and says so when it couldn't be (the network refused it, no connection). */
-    private void toggle(Message m, String emoji) {
-        var _ = svc.toggleReaction(chat.get().id(), m.id(), emoji).exceptionally(err -> {
+        var _ = timeline.react(chatId(), m.id(), e).exceptionally(err -> {
             Platform.runLater(() -> toast.accept(Errors.shown(err)));
             return null;
         });

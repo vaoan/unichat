@@ -70,6 +70,8 @@ class AttachingTest {
         assertTrue(photo.many() && photo.extensions().contains("heic"), "several photos, pictures and videos only");
         assertTrue(ways.getFirst().extensions().isEmpty() && !ways.getFirst().many(), "a file: any one");
         assertTrue(ways.get(3).extensions().contains("tgs"), "a moving picture takes animated stickers");
+        assertEquals(List.of("protected"), ways.stream().filter(MessageBox.Way::sheet).map(MessageBox.Way::id).toList(),
+                "only the protected photo opens its sheet: the core says so, the window never reads the id");
         assertTrue(box.view(null).attach().isEmpty(), "no chat, nothing to attach to");
     }
 

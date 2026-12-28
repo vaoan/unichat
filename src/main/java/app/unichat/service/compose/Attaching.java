@@ -78,7 +78,7 @@ final class Attaching {
                     : w.kind == Kind.MOVING ? I18n.t("composer.attach.movingFiles") : "";
             List<String> ext = w.kind == Kind.PHOTOS ? PHOTOS : w.kind == Kind.MOVING ? MOVING : List.of();
             out.add(new MessageBox.Way(w.id, I18n.t(w.label), w.icon, I18n.t(w.title), filter, ext,
-                    w.batch || (w.kind == Kind.PHOTOS && w != Way.PROTECT)));
+                    w.batch || (w.kind == Kind.PHOTOS && w != Way.PROTECT), w == Way.PROTECT));
         }
         return List.copyOf(out);
     }

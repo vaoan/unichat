@@ -21,9 +21,11 @@ public interface MessageBox {
      * {@code batch}, {@code photoBatch}, or {@code protected}, which opens {@link #protectSheet} instead of a file
      * chooser), its label and icon name ({@code attach}, {@code image}, {@code file}, {@code replay}, {@code upload},
      * {@code camera}, {@code shield}), the file chooser's title, its filter's label and extensions ({@code jpg}…; none:
-     * any file), and whether several files can be chosen.
+     * any file), whether several files can be chosen, and whether it opens {@link #protectSheet} instead of a file
+     * chooser ({@code sheet}).
      */
-    record Way(String id, String label, String icon, String title, String filterLabel, List<String> extensions, boolean many) {}
+    record Way(String id, String label, String icon, String title, String filterLabel, List<String> extensions, boolean many,
+               boolean sheet) {}
 
     /** A format the chat's network shows ({@link #format}): its id (a {@code TextFormat}), its label and its key ("" for none). */
     record Format(String id, String label, String combo) {}

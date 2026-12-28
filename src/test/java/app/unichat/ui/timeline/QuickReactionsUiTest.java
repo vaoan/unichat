@@ -181,24 +181,11 @@ class QuickReactionsUiTest {
     private static app.unichat.api.WindowRoles toldOfFavourites(MockChatService svc, List<String> told) throws ReflectiveOperationException {
         app.unichat.service.WindowViews.ofItsOwn(svc);
         app.unichat.api.WindowRoles roles = app.unichat.service.WindowSide.roles(svc, "favourites-window");
-        app.unichat.api.Picks real = roles.picks();
-        app.unichat.api.Picks picks = (app.unichat.api.Picks) java.lang.reflect.Proxy.newProxyInstance(
-                Thread.currentThread().getContextClassLoader(), new Class<?>[] {app.unichat.api.Picks.class}, (p, m, args) -> {
-                    if (m.getName().equals("toggleFavorite")) told.add(((app.unichat.model.MediaLibrary.Item) args[0]).url());
-                    try {
-                        return m.invoke(real, args);
-                    } catch (java.lang.reflect.InvocationTargetException e) {
-                        throw e.getCause();
-                    }
-                });
-        var parts = app.unichat.api.WindowRoles.class.getRecordComponents();
-        Object[] values = new Object[parts.length];
-        Class<?>[] types = new Class<?>[parts.length];
-        for (int i = 0; i < parts.length; i++) {
-            types[i] = parts[i].getType();
-            values[i] = parts[i].getType() == app.unichat.api.Picks.class ? picks : parts[i].getAccessor().invoke(roles);
-        }
-        return app.unichat.api.WindowRoles.class.getDeclaredConstructor(types).newInstance(values);
+        app.unichat.api.Picks picks = app.unichat.ui.RolesWith.around(app.unichat.api.Picks.class, roles.picks(), (m, args, real) -> {
+            if (m.getName().equals("toggleFavorite") && args != null) told.add(((app.unichat.model.MediaLibrary.Item) args[0]).url());
+            return real.call();
+        });
+        return app.unichat.ui.RolesWith.with(roles, app.unichat.api.Picks.class, picks);
     }
 
     private static @Nullable ThreadPane find(Node n) {

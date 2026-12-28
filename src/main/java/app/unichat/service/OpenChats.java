@@ -83,6 +83,11 @@ final class OpenChats {
         listeners.values().forEach(l -> told(l, chatId));
     }
 
+    /** {@code window}'s rows of chat {@code chatId} changed (a reply's original came): it asks them again. */
+    void rowsChanged(String window, String chatId) {
+        tell(window, chatId);
+    }
+
     private void tell(String window, String chatId) {
         Consumer<String> l = listeners.get(window);
         if (l != null) told(l, chatId);

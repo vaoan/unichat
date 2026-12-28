@@ -248,6 +248,18 @@ public final class MediaLibrary {
         return n;
     }
 
+    /**
+     * {@code m}'s sticker or GIF as the library keeps it: one's own sent as a converted copy is the sticker it was made
+     * from; what others write there isn't trusted. Only for a message with an address: what's offered for the library
+     * ({@code MessageActions}' FAVORITE, "Ver en grande", what the chat shows) has one.
+     */
+    public static Item of(Message m) {
+        Kind kind = m.type() == MessageType.STICKER ? Kind.STICKER : Kind.GIF;
+        String url = java.util.Objects.requireNonNull(m.mediaUrl(), "a library item is offered only for a message with an address");
+        Item item = new Item(kind, url, m.mimeType(), m.width(), m.height(), m.mediaInfo());
+        return m.outgoing() ? original(item) : item;
+    }
+
     /** The item {@code sent} was converted from, when its info names one with a media address; else {@code sent}. */
     public static Item original(Item sent) {
         JsonNode info = sent.info();

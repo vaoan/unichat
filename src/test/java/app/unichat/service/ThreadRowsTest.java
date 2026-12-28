@@ -110,13 +110,62 @@ class ThreadRowsTest {
         Message copy = new Message("$1", "!c", "@a", "Ana", false, at);
         here.setBody("hola");
         copy.setBody("hola");
-        var a = new Timeline.MessageRow(here, true, true, here.revision(), MessageContents.of(here));
-        var b = new Timeline.MessageRow(copy, true, true, copy.revision(), MessageContents.of(copy));
+        var a = new Timeline.MessageRow(here, true, true, here.revision(), MessageContents.of(here), look(here));
+        var b = new Timeline.MessageRow(copy, true, true, copy.revision(), MessageContents.of(copy), look(copy));
         assertEquals(a, b);
         assertEquals(a.hashCode(), b.hashCode());
         copy.setBody("chao");
-        assertNotEquals(a, new Timeline.MessageRow(copy, true, true, copy.revision(), MessageContents.of(copy)), "a changed one is drawn again");
-        assertNotEquals(a, new Timeline.MessageRow(here, true, false, here.revision(), MessageContents.of(here)), "so is one whose place in its group changed");
+        assertNotEquals(a, new Timeline.MessageRow(copy, true, true, copy.revision(), MessageContents.of(copy), look(copy)), "a changed one is drawn again");
+        assertNotEquals(a, new Timeline.MessageRow(here, true, false, here.revision(), MessageContents.of(here), look(here)), "so is one whose place in its group changed");
+    }
+
+    private static Timeline.Look look(Message m) {
+        return RowLooks.of(m, true, true, false, null, ZoneOffset.UTC);
+    }
+
+    private static Timeline.MessageRow row(List<Timeline.Row> rows, String id) {
+        return rows.stream().filter(r -> r instanceof Timeline.MessageRow mr && mr.message().id().equals(id))
+                .map(r -> (Timeline.MessageRow) r).findFirst().orElseThrow();
+    }
+
+    /** Whose name and picture show is the core's: in a group, someone else's first and last; never in a chat of two. */
+    @Test
+    void aGroupsRowsSayWhoseNameAndPictureShow() {
+        Message a1 = msg("@a", DAY1);
+        Message a2 = msg("@a", DAY1.plusSeconds(60));
+        List<Message> msgs = List.of(a1, a2);
+        ThreadRows.Around group = new ThreadRows.Around(true, id -> ThreadRows.Far.NOT_LOADED, ZoneOffset.UTC, DAY1);
+        List<Timeline.Row> rows = new ThreadRows().build(msgs, List.of(), true, group);
+        assertTrue(row(rows, a1.id()).look().showSender() && !row(rows, a1.id()).look().avatar(), "the name over the first");
+        assertTrue(!row(rows, a2.id()).look().showSender() && row(rows, a2.id()).look().avatar(), "the picture by the last");
+        List<Timeline.Row> two = new ThreadRows().build(msgs, List.of(), true, ZoneOffset.UTC, DAY1);
+        assertFalse(row(two, a1.id()).look().showSender() || row(two, a2.id()).look().avatarColumn(), "a chat of two shows neither");
+    }
+
+    /** A reply's quote: the original loaded, else what the core knows of it far back; its coming redraws the row. */
+    @Test
+    void aReplyQuotesItsOriginalLoadedOrFarBack() {
+        Message original = msg("@a", DAY1);
+        original.setBody("la pregunta");
+        Message near = msg("@b", DAY1.plusSeconds(60));
+        near.setReplyToId(original.id());
+        Message far = msg("@b", DAY1.plusSeconds(120));
+        far.setReplyToId("$far");
+        java.util.Map<String, ThreadRows.Far> known = new java.util.HashMap<>(java.util.Map.of("$far", ThreadRows.Far.LOADING));
+        ThreadRows.Around around = new ThreadRows.Around(false, id -> known.getOrDefault(id, ThreadRows.Far.NOT_LOADED), ZoneOffset.UTC, DAY1);
+        List<Timeline.Row> rows = new ThreadRows().build(List.of(original, near, far), List.of(), true, around);
+        Timeline.Reply loaded = java.util.Objects.requireNonNull(row(rows, near.id()).look().reply());
+        assertEquals(Timeline.Quoted.LOADED, loaded.state());
+        assertEquals("la pregunta", loaded.text());
+        assertNull(row(rows, original.id()).look().reply(), "one that answers nothing quotes nothing");
+        Timeline.MessageRow coming = row(rows, far.id());
+        assertEquals(Timeline.Quoted.LOADING, java.util.Objects.requireNonNull(coming.look().reply()).state());
+        Message fetched = msg("@a", DAY1.minusSeconds(86400));
+        fetched.setBody("de hace mucho");
+        known.put("$far", new ThreadRows.Far(Timeline.Quoted.FETCHED, fetched));
+        Timeline.MessageRow came = row(new ThreadRows().build(List.of(original, near, far), List.of(), true, around), far.id());
+        assertEquals("de hace mucho", java.util.Objects.requireNonNull(came.look().reply()).text());
+        assertNotEquals(coming, came, "the original coming draws the row again");
     }
 
     private static Timeline.Content content(List<Timeline.Row> rows, String id) {

@@ -3,9 +3,9 @@ package app.unichat.ui.timeline;
 import app.unichat.api.Transcript;
 
 import app.unichat.api.Core;
+import app.unichat.api.Timeline;
 
 import app.unichat.ui.A11yText;
-import app.unichat.support.Formats;
 import app.unichat.ui.Icons;
 import app.unichat.ui.Theme;
 import app.unichat.ui.chats.Avatar;
@@ -37,7 +37,7 @@ import java.util.function.Consumer;
 import java.util.function.Function;
 import java.util.function.Supplier;
 
-/** Draws one message of the timeline, and knows the loaded messages it needs for that: what a reply answers, whose media follows. */
+/** Draws one message of the timeline as the core's row says: what it says and what's around it (its sender, its quote, its meta line). */
 final class MessageRowView {
     private final ChatService svc;
     private final MessageMedia media;
@@ -45,11 +45,10 @@ final class MessageRowView {
     private final Consumer<String> openLink;
     private final Supplier<@Nullable Chat> chat;
     private final Function<String, @Nullable Member> member;
-    private final Consumer<Message> jumpTo;
-    private final java.util.Map<String, Message> loaded = new java.util.HashMap<>();
+    private final Consumer<String> jumpTo;
 
     MessageRowView(ChatService svc, MessageMedia media, MessageActionsUi actions, Consumer<String> openLink, Supplier<@Nullable Chat> chat,
-                   Function<String, @Nullable Member> member, Consumer<Message> jumpTo) {
+                   Function<String, @Nullable Member> member, Consumer<String> jumpTo) {
         this.svc = svc;
         this.media = media;
         this.actions = actions;
@@ -59,63 +58,26 @@ final class MessageRowView {
         this.jumpTo = jumpTo;
     }
 
-    /** Asked while drawing each row, so it can't walk the whole chat for each of them. */
-    void index(List<Message> msgs) {
-        loaded.clear();
-        for (Message m : msgs) loaded.put(m.id(), m);
-    }
-
-    private @Nullable Message findLoaded(@Nullable String id) {
-        return id == null || chat.get() == null ? null : loaded.get(id);
-    }
-
-    /** What {@code m} answers: loaded, or already fetched on its own ({@link ChatService#message}); null otherwise. */
-    private @Nullable Message replied(Message m) {
-        String id = m.replyToId();
-        Message r = findLoaded(id);
-        return r != null || id == null ? r : svc.message(m.chatId(), id).getNow(null);
-    }
-
-    /** The piece of the message {@code m} answers, above it. */
-    private VBox replyQuote(Message m, String replyToId, double maxWidth) {
-        Message replied = findLoaded(replyToId);
+    /** The quote of what a message answers, above it, as the core says it: a click goes to it once it's loaded. */
+    private static VBox replyQuote(Timeline.Reply reply, double maxWidth, Consumer<String> jumpTo) {
         VBox quote = new VBox(1);
         quote.getStyleClass().add("reply-quote");
-        Label who = new Label(I18n.t("message.original"));
+        Label who = new Label(reply.who());
         who.getStyleClass().add("reply-sender");
-        Label text = new Label(I18n.t("message.notLoaded"));
+        Label text = new Label(reply.text());
         text.getStyleClass().add("reply-text");
         text.setMaxWidth(maxWidth - 30);
         quote.getChildren().addAll(who, text);
-        if (replied != null) {
-            quote(who, text, replied);
-            quote.setOnMouseClicked(e -> jumpTo.accept(replied));
-        } else {
-            // Further back than what's loaded (a big chat): asked for on its own, shown when it comes.
-            java.util.concurrent.CompletableFuture<@Nullable Message> asked = svc.message(m.chatId(), replyToId);
-            Message known = asked.getNow(null);
-            if (known != null) {
-                quote(who, text, known);
-            } else if (!asked.isDone()) {
-                text.setText(I18n.t("message.loadingOriginal"));
-                var _ = asked.thenAccept(r -> Platform.runLater(() -> {
-                    if (r != null) quote(who, text, r);
-                    else text.setText(I18n.t("message.notLoaded"));
-                }));
-            }
-        }
+        if (reply.state() == Timeline.Quoted.LOADED) quote.setOnMouseClicked(e -> jumpTo.accept(reply.messageId()));
         return quote;
     }
 
-    private static void quote(Label who, Label text, Message replied) {
-        who.setText(replied.outgoing() ? I18n.t("common.you") : replied.senderName());
-        text.setText(replied.preview());
-    }
-
     /** What a screen reader says for a message row. */
-    String describe(Message m) {
+    String describe(Timeline.MessageRow row) {
+        Message m = row.message();
         String transcript = m.type() == MessageType.AUDIO && Core.transcription().state(m.mediaUrl()) instanceof Transcript.Done d ? d.text() : null;
-        return A11yText.message(m, replied(m), transcript, ZoneId.systemDefault());
+        Timeline.Reply reply = row.look().reply();
+        return A11yText.message(m, reply == null ? "" : reply.a11y(), transcript, ZoneId.systemDefault());
     }
 
     /** A caption under a small picture still reads as lines, not a word each. */
@@ -147,15 +109,15 @@ final class MessageRowView {
             return box;
         }
         boolean out = m.outgoing();
-        boolean showSender = chat.get().group() && !out && row.first();
+        Timeline.Look look = row.look();
         double maxBubble = bubbleWidth(width);
 
         VBox column = new VBox(2);
         column.setAlignment(out ? Pos.TOP_RIGHT : Pos.TOP_LEFT);
-        if (showSender) {
+        if (look.showSender()) {
             Label name = new Label(m.senderName());
             name.getStyleClass().add("sender-name");
-            name.setStyle("-fx-text-fill: " + senderColor(m.senderId()) + ";");
+            name.setStyle("-fx-text-fill: " + look.senderColor() + ";");
             column.getChildren().add(name);
         }
 
@@ -170,8 +132,8 @@ final class MessageRowView {
             HBox.setHgrow(grow, Priority.ALWAYS);
             line.getChildren().addAll(grow, hover, column);
         } else {
-            if (chat.get().group()) {
-                if (row.last()) {
+            if (look.avatarColumn()) {
+                if (look.avatar()) {
                     Avatar a = new Avatar(28);
                     Member mem = member.apply(m.senderId());
                     a.set(m.senderName(), m.senderId(), mem == null ? null : mem.avatarUrl(), svc);
@@ -206,14 +168,15 @@ final class MessageRowView {
         // What's narrower than the bubble (a sticker under a longer quote) keeps to the chat's side, not the quote's text.
         if (out) bubble.setAlignment(Pos.TOP_RIGHT);
 
-        String replyToId = m.replyToId();
-        if (replyToId != null) bubble.getChildren().add(replyQuote(m, replyToId, maxWidth));
+        Timeline.Look look = row.look();
+        Timeline.Reply reply = look.reply();
+        if (reply != null) bubble.getChildren().add(replyQuote(reply, maxWidth, jumpTo));
 
         content(m, row.content(), bubble, maxWidth);
 
-        if (!m.deleted() && !m.buttons().isEmpty()) bubble.getChildren().add(BusinessButtons.of(m.buttons(), maxWidth - 24));
+        if (!look.buttons().isEmpty()) bubble.getChildren().add(BusinessButtons.of(look.buttons(), maxWidth - 24));
 
-        bubble.getChildren().add(metaRow(m));
+        bubble.getChildren().add(metaRow(m, look));
         bubble.setFillWidth(true);
 
         bubble.setOnContextMenuRequested(e -> actions.messageMenu(m).show(bubble, e.getScreenX(), e.getScreenY()));
@@ -310,13 +273,13 @@ final class MessageRowView {
     }
 
     /** "Edited", the time and, on one's own, whether it went; on the bubble's right. */
-    private Node metaRow(Message m) {
+    private Node metaRow(Message m, Timeline.Look look) {
         HBox meta = new HBox(4);
         meta.getStyleClass().add("bubble-meta");
         meta.setAlignment(Pos.CENTER_RIGHT);
         if (actions.fixing(m)) meta.getChildren().add(fixingNote());
-        if (m.edited() && !m.deleted()) meta.getChildren().add(new Label(I18n.t("message.edited")));
-        meta.getChildren().add(new Label(Formats.time(m.timestamp(), ZoneId.systemDefault())));
+        if (!look.edited().isEmpty()) meta.getChildren().add(new Label(look.edited()));
+        meta.getChildren().add(new Label(look.time()));
         String note = m.sendNote();
         if (m.outgoing() && note != null) {
             // Why it's still going or didn't go ("Waiting for connection…"), in the person's words.
@@ -359,11 +322,5 @@ final class MessageRowView {
         };
         icon.getStyleClass().add(statusClass(s));
         return icon;
-    }
-
-    private static final String[] SENDER_COLORS = {"#D6409F", "#E5484D", "#F76B15", "#46A758", "#12A594", "#0090FF", "#8E4EC6", "#3E63DD"};
-
-    static String senderColor(String id) {
-        return SENDER_COLORS[Math.floorMod(id.hashCode(), SENDER_COLORS.length)];
     }
 }
