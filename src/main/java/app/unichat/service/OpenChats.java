@@ -4,6 +4,7 @@ import app.unichat.api.Timeline.OlderView;
 import app.unichat.api.Timeline.PinsView;
 import app.unichat.model.Chat;
 import app.unichat.model.Message;
+import app.unichat.model.MessageStatus;
 import app.unichat.model.PinnedMessage;
 import app.unichat.support.Errors;
 import app.unichat.support.I18n;
@@ -84,6 +85,16 @@ final class OpenChats {
         for (String w : List.copyOf(listeners.keySet())) listen(w, null);
         kept.stop();
         pinShown.clear();
+    }
+
+    /** My newest message in {@code chatId} waiting for the connection, or ({@code failed}) given up (snapshot diagnostics). */
+    void showDemoSendNote(String chatId, boolean failed) {
+        Chat chat = svc.chats().stream().filter(c -> c.id().equals(chatId)).findFirst().orElse(null);
+        Message mine = svc.messages(chatId).stream().filter(Message::outgoing).reduce((a, b) -> b).orElse(null);
+        if (chat == null || mine == null) return;
+        mine.setStatus(failed ? MessageStatus.FAILED : MessageStatus.SENDING,
+                failed ? I18n.t("send.failedNoConnection", chat.network().displayName()) : I18n.t("send.waitingForConnection"));
+        tellAll(chatId);
     }
 
     /** Each window listening, one failing (a window gone mid-call) never keeping the others, nor a load, from going on. */

@@ -373,6 +373,9 @@ public final class WindowViews {
     /** Snapshot diagnostics: every chat's start shows three texts the demo's other computer kept. */
     public void showDemoKeptTexts() { openChats.kept().showDemo(); }
 
+    /** Snapshot diagnostics: my newest message in {@code chatId} waiting for the connection, or ({@code failed}) given up. */
+    public void showDemoSendNote(String chatId, boolean failed) { openChats.showDemoSendNote(chatId, failed); }
+
     /** What hears the places for these views (tests). */
     BiConsumer<String, Place> heard() { return heard; }
 

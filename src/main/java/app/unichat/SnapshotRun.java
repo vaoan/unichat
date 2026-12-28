@@ -107,7 +107,7 @@ final class SnapshotRun {
         else if (overlay.equals("delete")) view.showDeleting();
         else if (overlay.startsWith("savedText")) view.showSavedText(overlay.equals("savedText:none"));
         else if (overlay.equals("fixing") || overlay.equals("queue")) corrections(view, overlay.equals("queue"));
-        else if (overlay.startsWith("sendNote")) view.showSendNote(overlay.equals("sendNote:failed"));
+        else if (overlay.startsWith("sendNote")) sendNote(overlay.equals("sendNote:failed"));
         else if (overlay.startsWith("olderChats")) loadOlderChats(view, overlay.equals("olderChats:run"));
         else if (overlay.startsWith("older")) view.showOlder(overlay.equals("older:loading"));
         else if (overlay.startsWith("capture")) view.showCapture(overlay.equals("capture:sheet"));
@@ -116,6 +116,13 @@ final class SnapshotRun {
             view.showSettings();
             if (overlay.contains(":")) SettingsWindow.select(overlay.substring(overlay.indexOf(':') + 1));
         }
+    }
+
+    /** -Dunichat.overlay=sendNote: my newest message in the open chat waiting for the connection, or given up: the core's. */
+    private void sendNote(boolean failed) {
+        String chatId = System.getProperty("unichat.openChat");
+        app.unichat.service.WindowViews here = core;
+        if (here != null && chatId != null) here.showDemoSendNote(chatId, failed); // a core elsewhere: its messages are its own
     }
 
     /** Texts waiting to be corrected ({@code queue}), else my newest being corrected: the core here's, never answering. */

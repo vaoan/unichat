@@ -215,6 +215,24 @@ class ArchitectureTest {
                 .check(APP);
     }
 
+    /**
+     * A window's message is a copy (one over the wire has only that): what a message says and how it went, the core
+     * changes and tells. (A window still describes a picture of its own as a message for the media drawers, a sticker or a
+     * link's player: the media setters.)
+     */
+    @Test
+    void theUiNeverChangesAMessage() {
+        Set<String> says = Set.of("setStatus", "setBody", "setEdited", "setDeleted", "markDeleted", "addReaction", "removeReaction",
+                "setReactionName", "setReplyToId", "setHtml", "setHtmlText", "setLinkPreviews", "setButtons", "setExternalUrl");
+        noClasses().that().resideInAPackage("app.unichat.ui..")
+                .should().callMethodWhere(com.tngtech.archunit.base.DescribedPredicate.describe("a message changed",
+                        (com.tngtech.archunit.core.domain.JavaMethodCall call) -> call.getTarget().getOwner()
+                                .isAssignableTo(app.unichat.model.Message.class)
+                                && says.contains(call.getTarget().getName())))
+                .because("the core's message changes and every window is told (Timeline.onChanged); a snapshot's too (WindowViews.showDemo*)")
+                .check(APP);
+    }
+
     private static boolean inUi(String pkg) {
         return pkg.equals(ROOT + ".ui") || pkg.startsWith(ROOT + ".ui.");
     }

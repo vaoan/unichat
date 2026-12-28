@@ -219,4 +219,20 @@ class OpenChatsTest {
         pin(1001);
         assertTrue(told.isEmpty());
     }
+
+    /** -Dunichat.overlay=sendNote: the core marks my newest message, never a window its copy (one over the wire has only that). */
+    @Test
+    void theSnapshotsSendNoteIsTheCoresMessageAndTheWindowsAreTold() {
+        svc.start("!c", 3, 0);
+        Message mine = new Message("$mine", "!c", "@me", "Yo", true, NOW);
+        java.util.Objects.requireNonNull(svc.messages.get("!c")).add(mine);
+        told.clear();
+        views.showDemoSendNote("!c", true);
+        assertEquals(app.unichat.model.MessageStatus.FAILED, mine.status());
+        assertEquals(I18n.t("send.failedNoConnection", Network.TELEGRAM.displayName()), mine.sendNote());
+        assertTrue(told.contains("!c"), "the windows draw it again");
+        views.showDemoSendNote("!c", false);
+        assertEquals(app.unichat.model.MessageStatus.SENDING, mine.status());
+        assertEquals(I18n.t("send.waitingForConnection"), mine.sendNote());
+    }
 }
