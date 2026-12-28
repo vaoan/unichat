@@ -71,4 +71,12 @@ public interface MediaSource {
 
     /** The person's favourites, which get a copy of their own in the data folder. Replaces the last list. */
     default void keepSaved(java.util.Collection<String> urls) { /* nothing by default */ }
+
+    /**
+     * The very small picture the core keeps of a favourite at {@code url} (a GIF of a few frames when it moves, a PNG
+     * when not, at most 64 px): shown at once while its whole file loads. Failed while it has none.
+     */
+    default CompletableFuture<Path> preview(String url) {
+        return CompletableFuture.failedFuture(new java.io.FileNotFoundException("no preview"));
+    }
 }

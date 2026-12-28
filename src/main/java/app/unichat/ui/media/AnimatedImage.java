@@ -5,6 +5,8 @@ import app.unichat.ui.Theme;
 import app.unichat.support.I18n;
 import app.unichat.support.Threads;
 import app.unichat.codec.GifFrames;
+import app.unichat.codec.Scaled;
+import app.unichat.codec.WebpLayout;
 
 import com.twelvemonkeys.imageio.plugins.webp.WebPImageReaderSpi;
 import javafx.embed.swing.SwingFXUtils;
@@ -17,11 +19,8 @@ import javax.imageio.ImageReader;
 import javax.imageio.stream.ImageInputStream;
 import java.awt.AlphaComposite;
 import java.awt.Graphics2D;
-import java.awt.RenderingHints;
 import java.awt.image.BufferedImage;
 import java.io.IOException;
-import java.nio.ByteBuffer;
-import java.nio.ByteOrder;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.ArrayList;
@@ -134,12 +133,6 @@ public final class AnimatedImage {
     /** Every decoded animation together; the least recently used go first. */
     static final long CACHE_BYTES = 64L << 20;
 
-    /** One ANMF chunk of an animated WebP. */
-    record AnimFrame(int x, int y, int width, int height, int durationMs, boolean noBlend, boolean disposeToBackground) {}
-
-    /** Parsed RIFF container: canvas size and frame layout (empty list for a still WebP). */
-    record WebpLayout(int canvasWidth, int canvasHeight, List<AnimFrame> frames) {}
-
     private static final PixelLru<Frames> CACHE = new PixelLru<>(CACHE_BYTES, Frames::bytes);
 
     /**
@@ -189,11 +182,7 @@ public final class AnimatedImage {
 
     /** RGBA bytes as an image (straight, not premultiplied, alpha). */
     private static Image fromRgba(byte[] rgba, int w, int h) {
-        int[] argb = new int[w * h];
-        for (int i = 0; i < argb.length; i++) {
-            int b = i * 4;
-            argb[i] = (rgba[b + 3] & 0xFF) << 24 | (rgba[b] & 0xFF) << 16 | (rgba[b + 1] & 0xFF) << 8 | (rgba[b + 2] & 0xFF);
-        }
+        int[] argb = app.unichat.codec.VideoFrames.argb(rgba, w * h);
         javafx.scene.image.WritableImage img = new javafx.scene.image.WritableImage(w, h);
         img.getPixelWriter().setPixels(0, 0, w, h, javafx.scene.image.PixelFormat.getIntArgbInstance(), argb, 0, w);
         return img;
@@ -272,13 +261,13 @@ public final class AnimatedImage {
         GifFrames.read(file, f -> {
             int i = delays.size();
             delays.add(f.delayMs());
-            BufferedImage scaled = i % step[0] == 0 ? scale(f.image(), fit[0], fit[1]) : null;
+            BufferedImage scaled = i % step[0] == 0 ? Scaled.fit(f.image(), fit[0], fit[1]) : null;
             if (i == 0 && scaled != null) { // the first frame is always kept
                 double s = shrinkToKeep(count, scaled.getWidth(), scaled.getHeight()); // keep the frames, lose a little sharpness
                 if (s < 1) {
                     fit[0] = (int) Math.round(scaled.getWidth() * s);
                     fit[1] = (int) Math.round(scaled.getHeight() * s);
-                    scaled = scale(scaled, fit[0], fit[1]);
+                    scaled = Scaled.fit(scaled, fit[0], fit[1]);
                 }
                 step[0] = step(count, scaled.getWidth(), scaled.getHeight());
             }
@@ -335,7 +324,7 @@ public final class AnimatedImage {
                 first = composeWebp(file, maxW, maxH).images().getFirst();
             }
             if (first == null) throw new IOException(I18n.t("image.gifEmpty"));
-            return toFx(scale(first, maxW, maxH));
+            return toFx(Scaled.fit(first, maxW, maxH));
         }
         return new Image(file.toUri().toString(), maxW, maxH, true, true, false);
     }
@@ -382,38 +371,13 @@ public final class AnimatedImage {
      * from the headers, nothing is decoded.
      */
     static boolean isBigWebp(Path file) throws IOException {
-        int[] wh = webpSize(file);
+        int[] wh = WebpLayout.size(file);
         if (wh == null) return false;
         long pixels = (long) wh[0] * wh[1];
-        if (!webpAnimated(file)) return pixels > MAX_WEBP_PIXELS;
+        if (!WebpLayout.animated(file)) return pixels > MAX_WEBP_PIXELS;
         // A sticker (few pixels) needs no counting of its frames.
         return pixels > MAX_ANIMATION_PIXELS / MAX_FRAMES
-                && pixels * parseLayout(Files.readAllBytes(file)).frames().size() > MAX_ANIMATION_PIXELS;
-    }
-
-    /** Width and height from a WebP's first chunk (VP8X, VP8 or VP8L), or null if it isn't one. */
-    static int @Nullable [] webpSize(Path file) throws IOException {
-        byte[] d;
-        try (var in = Files.newInputStream(file)) {
-            d = in.readNBytes(30);
-        }
-        if (d.length < 30 || d[0] != 'R' || d[1] != 'I' || d[8] != 'W' || d[9] != 'E') return null;
-        String chunk = new String(d, 12, 4, java.nio.charset.StandardCharsets.US_ASCII);
-        return switch (chunk) {
-            case "VP8X" -> new int[]{1 + u24(d, 24), 1 + u24(d, 27)};
-            case "VP8 " -> new int[]{((d[26] & 0xFF) | (d[27] & 0xFF) << 8) & 0x3FFF, ((d[28] & 0xFF) | (d[29] & 0xFF) << 8) & 0x3FFF};
-            case "VP8L" -> new int[]{1 + (((d[22] & 0x3F) << 8) | (d[21] & 0xFF)),
-                    1 + (((d[24] & 0x0F) << 10) | ((d[23] & 0xFF) << 2) | ((d[22] & 0xC0) >> 6))};
-            default -> null;
-        };
-    }
-
-    /** The animation flag of a VP8X header. */
-    private static boolean webpAnimated(Path file) throws IOException {
-        try (var in = Files.newInputStream(file)) {
-            byte[] d = in.readNBytes(21);
-            return d.length == 21 && d[12] == 'V' && d[15] == 'X' && (d[20] & 0x02) != 0;
-        }
+                && pixels * WebpLayout.parse(Files.readAllBytes(file)).frames().size() > MAX_ANIMATION_PIXELS;
     }
 
     private static Path shrunk(Path file) throws IOException {
@@ -433,34 +397,6 @@ public final class AnimatedImage {
         return "image/webp".equals(app.unichat.support.ImageHeaders.pictureMime(file));
     }
 
-    /** Reads the RIFF chunk list. Pure function of the bytes (unit-tested). */
-    static WebpLayout parseLayout(byte[] d) {
-        int canvasW = 0;
-        int canvasH = 0;
-        List<AnimFrame> frames = new ArrayList<>();
-        int i = 12;
-        while (i + 8 <= d.length) {
-            String type = new String(d, i, 4, java.nio.charset.StandardCharsets.US_ASCII);
-            int size = ByteBuffer.wrap(d, i + 4, 4).order(ByteOrder.LITTLE_ENDIAN).getInt();
-            int p = i + 8;
-            if (type.equals("VP8X") && p + 10 <= d.length) {
-                canvasW = u24(d, p + 4) + 1;
-                canvasH = u24(d, p + 7) + 1;
-            } else if (type.equals("ANMF") && p + 16 <= d.length) {
-                int flags = d[p + 15] & 0xFF;
-                frames.add(new AnimFrame(u24(d, p) * 2, u24(d, p + 3) * 2, u24(d, p + 6) + 1, u24(d, p + 9) + 1,
-                        u24(d, p + 12), (flags & 0x02) != 0, (flags & 0x01) != 0));
-            }
-            if (size < 0) break;
-            i = p + size + (size & 1);
-        }
-        return new WebpLayout(canvasW, canvasH, frames);
-    }
-
-    private static int u24(byte[] d, int p) {
-        return (d[p] & 0xFF) | (d[p + 1] & 0xFF) << 8 | (d[p + 2] & 0xFF) << 16;
-    }
-
     /** Composited frames before conversion to JavaFX images (unit-tested without a display). */
     record RawFrames(List<BufferedImage> images, List<Integer> durationsMs) {}
 
@@ -478,7 +414,7 @@ public final class AnimatedImage {
         int sw = (int) Math.round(w * s);
         int sh = (int) Math.round(h * s);
         int step = count == 0 ? 1 : step(count, sw, sh);
-        for (int i = 0; i < count; i += step) images.add(toFx(s < 1 ? scale(raw.images().get(i), sw, sh) : raw.images().get(i)));
+        for (int i = 0; i < count; i += step) images.add(toFx(s < 1 ? Scaled.fit(raw.images().get(i), sw, sh) : raw.images().get(i)));
         return remember(key, new Frames(List.copyOf(images), sample(raw.durationsMs(), step), new Source(file, maxW, maxH)));
     }
 
@@ -493,7 +429,7 @@ public final class AnimatedImage {
         } catch (IOException e) {
             // TwelveMonkeys' VP8 decoder runs out of data on some files libwebp reads fine (Discord's link previews):
             // nothing showed at all. libwebp's anim_dump reads them, still ones too.
-            List<BufferedImage> images = app.unichat.codec.AnimDump.frames(file, f -> scale(f, maxW, maxH));
+            List<BufferedImage> images = app.unichat.codec.AnimDump.frames(file, f -> Scaled.fit(f, maxW, maxH));
             if (images == null || images.isEmpty()) throw e;
             int ms = images.size() > 1 ? 100 : 0;
             return new RawFrames(List.copyOf(images), java.util.Collections.nCopies(images.size(), ms));
@@ -537,14 +473,14 @@ public final class AnimatedImage {
         if (isBigWebp(file)) { // a phone's photo, not a sticker: never decoded here (see BigPictures)
             BufferedImage small = ImageIO.read(shrunk(file).toFile());
             if (small == null) throw new IOException(I18n.t("image.invalid"));
-            return new RawFrames(List.of(scale(small, maxW, maxH)), List.of(0));
+            return new RawFrames(List.of(Scaled.fit(small, maxW, maxH)), List.of(0));
         }
-        WebpLayout layout = parseLayout(Files.readAllBytes(file));
+        WebpLayout layout = WebpLayout.parse(Files.readAllBytes(file));
         int count = Math.max(1, layout.frames().size());
         int[] read = {0};
         java.util.function.UnaryOperator<BufferedImage> sized = f -> {
             progress.accept(Math.min(1, (double) ++read[0] / count));
-            return scale(f, maxW, maxH);
+            return Scaled.fit(f, maxW, maxH);
         };
         if (!layout.frames().isEmpty()) {
             // libwebp composites it as a browser does; the Java decoder below gets some lossy frames' colours wrong (black
@@ -570,10 +506,10 @@ public final class AnimatedImage {
             } else {
                 BufferedImage canvas = new BufferedImage(layout.canvasWidth(), layout.canvasHeight(), BufferedImage.TYPE_INT_ARGB);
                 Graphics2D g = canvas.createGraphics();
-                AnimFrame previous = null;
+                WebpLayout.Frame previous = null;
                 for (int i = 0; i < layout.frames().size(); i++) {
                     if (previous != null && previous.disposeToBackground()) clear(g, previous);
-                    AnimFrame f = layout.frames().get(i);
+                    WebpLayout.Frame f = layout.frames().get(i);
                     BufferedImage patch = reader.read(i);
                     if (f.noBlend()) clear(g, f);
                     g.setComposite(AlphaComposite.SrcOver);
@@ -589,24 +525,11 @@ public final class AnimatedImage {
         }
     }
 
-    private static void clear(Graphics2D g, AnimFrame f) {
+    private static void clear(Graphics2D g, WebpLayout.Frame f) {
         g.setComposite(AlphaComposite.Clear);
         g.fillRect(f.x(), f.y(), f.width(), f.height());
     }
 
-    /** Copy scaled to fit inside maxW x maxH (never upscaled). */
-    static BufferedImage scale(BufferedImage src, int maxW, int maxH) {
-        double s = Math.min(1.0, Math.min(maxW / (double) src.getWidth(), maxH / (double) src.getHeight()));
-        int w = Math.max(1, (int) Math.round(src.getWidth() * s));
-        int h = Math.max(1, (int) Math.round(src.getHeight() * s));
-        BufferedImage out = new BufferedImage(w, h, BufferedImage.TYPE_INT_ARGB);
-        Graphics2D g = out.createGraphics();
-        g.setRenderingHint(RenderingHints.KEY_INTERPOLATION, RenderingHints.VALUE_INTERPOLATION_BILINEAR);
-        g.setRenderingHint(RenderingHints.KEY_RENDERING, RenderingHints.VALUE_RENDER_QUALITY);
-        g.drawImage(src, 0, 0, w, h, null);
-        g.dispose();
-        return out;
-    }
 
     private static Image toFx(BufferedImage img) {
         return SwingFXUtils.toFXImage(img, null);
