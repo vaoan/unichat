@@ -114,7 +114,7 @@ class KeptTextsUiTest {
     }
 
     /** The core's session has {@code c} as its cloud from now (null: none), as {@code SessionCore} gives it. */
-    private void session(app.unichat.api.@org.jspecify.annotations.Nullable CloudSync c) {
+    private void session(@org.jspecify.annotations.Nullable CloudSync c) {
         app.unichat.service.WindowViews.of(w.svc).useSession(new app.unichat.service.FakeSession(c));
     }
 

@@ -43,7 +43,8 @@ class KeptTextsTest {
     /** Each question asked of the kept texts, before when. */
     private final List<Instant> asked = new CopyOnWriteArrayList<>();
     /** The answer to each question from now. */
-    private volatile CompletableFuture<List<KeptLine>> answer = CompletableFuture.completedFuture(List.of());
+    private final java.util.concurrent.atomic.AtomicReference<CompletableFuture<List<KeptLine>>> answer =
+            new java.util.concurrent.atomic.AtomicReference<>(CompletableFuture.completedFuture(List.of()));
     private final List<Runnable> arrivals = new CopyOnWriteArrayList<>();
     /** The chats the window was told changed. */
     private final List<String> told = new CopyOnWriteArrayList<>();
@@ -63,7 +64,7 @@ class KeptTextsTest {
                 (proxy, method, args) -> switch (method.getName()) {
                     case "olderThan" -> {
                         asked.add((Instant) args[1]);
-                        yield answer;
+                        yield answer.get();
                     }
                     case "addArrivalListener" -> {
                         arrivals.add((Runnable) args[0]);
@@ -104,8 +105,8 @@ class KeptTextsTest {
     @Test
     void theyGoAboveTheMessagesGroupedAndSaidFromTheOtherComputer() {
         Instant old = first.minusSeconds(86_400L * 30);
-        answer = CompletableFuture.completedFuture(List.of(line("$1", "@a", old, OTHER), line("$2", "@a", old.plusSeconds(60), OTHER),
-                line("$3", "@b", old.plusSeconds(120), OTHER)));
+        answer.set(CompletableFuture.completedFuture(List.of(line("$1", "@a", old, OTHER), line("$2", "@a", old.plusSeconds(60), OTHER),
+                line("$3", "@b", old.plusSeconds(120), OTHER))));
         var _ = timeline.rows("!c");
         assertEquals(List.of(first), asked, "asked for what was said before the chat's first message here");
         assertEquals(List.of("!c"), told, "the window told once they came");
@@ -128,7 +129,7 @@ class KeptTextsTest {
     @Test
     void theHeaderNamesAComputerOnlyWhenAllCameFromIt() {
         Instant old = first.minusSeconds(86_400);
-        answer = CompletableFuture.completedFuture(List.of(line("$1", "@a", old, OTHER), line("$2", "@a", old, null)));
+        answer.set(CompletableFuture.completedFuture(List.of(line("$1", "@a", old, OTHER), line("$2", "@a", old, null))));
         var _ = timeline.rows("!c");
         assertEquals(I18n.t("kept.title"), ((KeptHeaderRow) kept().getFirst()).title(), "from several");
         assertEquals(I18n.t("kept.here"), ((KeptRow) kept().get(2)).computer(), "this computer's own, said so");
@@ -138,7 +139,7 @@ class KeptTextsTest {
     void nothingIsAskedWhileTheChatHasOlderHistoryHereNorWithoutACloud() {
         svc.say("!c");
         views.useSession(new FakeSession());
-        answer = CompletableFuture.completedFuture(List.of(line("$1", "@a", first.minusSeconds(60), null)));
+        answer.set(CompletableFuture.completedFuture(List.of(line("$1", "@a", first.minusSeconds(60), null))));
         assertEquals(List.of(), kept(), "no cloud: nothing kept elsewhere");
         assertTrue(asked.isEmpty());
         MessageMenusTest.TimelineService older = new MessageMenusTest.TimelineService() {
@@ -161,8 +162,8 @@ class KeptTextsTest {
     @Test
     void aComputerTheVaultDoesntNameIsNeverShown() {
         Instant old = first.minusSeconds(86_400);
-        answer = CompletableFuture.completedFuture(List.of(line("$planted", "@me", old, "f00dfeed-0000-4000-8000-000000000000"),
-                line("$here", "@a", old.plusSeconds(60), null)));
+        answer.set(CompletableFuture.completedFuture(List.of(line("$planted", "@me", old, "f00dfeed-0000-4000-8000-000000000000"),
+                line("$here", "@a", old.plusSeconds(60), null))));
         var _ = timeline.rows("!c");
         assertEquals(List.of("$here"), kept().stream().filter(r -> r instanceof KeptRow).map(r -> ((KeptRow) r).id()).toList(), "only this computer's own");
         assertEquals(1, ((KeptHeaderRow) kept().getFirst()).count(), "the header counts what shows");
@@ -170,7 +171,7 @@ class KeptTextsTest {
 
     @Test
     void onlyWhatWasSaidBeforeTheOldestMessageShows() {
-        answer = CompletableFuture.completedFuture(List.of(line("$old", "@a", first.minusSeconds(60), null), line("$same", "@a", first, null)));
+        answer.set(CompletableFuture.completedFuture(List.of(line("$old", "@a", first.minusSeconds(60), null), line("$same", "@a", first, null))));
         var _ = timeline.rows("!c");
         assertEquals(List.of("$old"), kept().stream().filter(r -> r instanceof KeptRow).map(r -> ((KeptRow) r).id()).toList());
     }
@@ -179,8 +180,8 @@ class KeptTextsTest {
     void aStrangersLongTextAndNameAreCutBetweenWholeCharacters() {
         Instant old = first.minusSeconds(60);
         String text = "a".repeat(KeptTexts.MAX_TEXT - 1) + "😀" + "b";
-        answer = CompletableFuture.completedFuture(List.of(new KeptLine(new SavedText("$k", "!c", old, old, "Andrés".repeat(1_000) + "\nFalsa",
-                "@a", false, text, false), null)));
+        answer.set(CompletableFuture.completedFuture(List.of(new KeptLine(new SavedText("$k", "!c", old, old, "Andrés".repeat(1_000) + "\nFalsa",
+                "@a", false, text, false), null))));
         var _ = timeline.rows("!c");
         KeptRow row = (KeptRow) kept().get(1);
         assertEquals("a".repeat(KeptTexts.MAX_TEXT - 1) + "…", row.text(), "the emoji that didn't fit goes whole");
@@ -192,10 +193,10 @@ class KeptTextsTest {
 
     @Test
     void aReadThatFailedShowsNothingAndIsAskedAgainAtTheNextLook() {
-        answer = CompletableFuture.failedFuture(new java.io.IOException("disk gone (test)"));
+        answer.set(CompletableFuture.failedFuture(new java.io.IOException("disk gone (test)")));
         assertEquals(List.of(), kept());
         assertTrue(told.isEmpty(), "nothing changed: nobody told");
-        answer = CompletableFuture.completedFuture(List.of(line("$1", "@a", first.minusSeconds(60), null)));
+        answer.set(CompletableFuture.completedFuture(List.of(line("$1", "@a", first.minusSeconds(60), null))));
         var _ = timeline.rows("!c");
         assertEquals(2, asked.size(), "asked again");
         assertEquals(2, kept().size());
@@ -204,9 +205,9 @@ class KeptTextsTest {
     @Test
     void anAnswerToAnEarlierQuestionIsLeftForTheNewOne() {
         CompletableFuture<List<KeptLine>> late = new CompletableFuture<>();
-        answer = late;
+        answer.set(late);
         var _ = timeline.rows("!c");
-        answer = CompletableFuture.completedFuture(List.of());
+        answer.set(CompletableFuture.completedFuture(List.of()));
         svc.say("!c", new Message("$m0", "!c", "@ana", "Ana", false, first.minusSeconds(600))); // an older message came
         var _ = timeline.rows("!c");
         late.complete(List.of(line("$1", "@a", first.minusSeconds(60), null)));
@@ -218,7 +219,7 @@ class KeptTextsTest {
         var _ = timeline.rows("!c");
         assertEquals(1, arrivals.size(), "arrivals heard while a window listens");
         told.clear();
-        answer = CompletableFuture.completedFuture(List.of(line("$1", "@a", first.minusSeconds(60), OTHER)));
+        answer.set(CompletableFuture.completedFuture(List.of(line("$1", "@a", first.minusSeconds(60), OTHER))));
         arrivals.getFirst().run(); // as auto-save tells it, from the cloud's thread
         assertEquals(List.of("!c"), told);
         assertEquals(2, kept().size(), "what arrived shows");
@@ -240,7 +241,7 @@ class KeptTextsTest {
 
     @Test
     void aVaultThatLocksTakesTheOtherComputersTextsAwayAndSaysSo() {
-        answer = CompletableFuture.completedFuture(List.of(line("$1", "@a", first.minusSeconds(60), OTHER)));
+        answer.set(CompletableFuture.completedFuture(List.of(line("$1", "@a", first.minusSeconds(60), OTHER))));
         var _ = timeline.rows("!c");
         assertEquals(2, kept().size());
         assertEquals(1, cloud.listening(), "the vault heard while a window listens");
