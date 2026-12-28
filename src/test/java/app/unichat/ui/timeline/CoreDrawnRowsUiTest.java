@@ -71,7 +71,7 @@ class CoreDrawnRowsUiTest {
     }
 
     /** The window over the core's roles, its open chat's rows and pills and its box changed as the core here says them. */
-    private ThreadPane open() throws Exception {
+    private ThreadPane open() throws InterruptedException, ReflectiveOperationException {
         try {
             CountDownLatch started = new CountDownLatch(1);
             Platform.startup(started::countDown);

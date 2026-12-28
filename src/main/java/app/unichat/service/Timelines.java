@@ -134,7 +134,7 @@ final class Timelines implements Timeline {
         Found f = find(chatId, messageId);
         if (f == null) return CompletableFuture.failedFuture(new IllegalStateException(I18n.t("menu.gone")));
         ChatService svc = views.service();
-        java.util.Set<String> who = f.message().reactions().get(emoji);
+        Set<String> who = f.message().reactions().get(emoji);
         if (who == null || !who.contains(svc.myUserId())) picks().reacted(emoji); // put on: a use; taken away: none
         return svc.toggleReaction(chatId, messageId, emoji);
     }

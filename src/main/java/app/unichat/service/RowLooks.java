@@ -10,13 +10,9 @@ import org.jspecify.annotations.Nullable;
 
 import java.time.ZoneId;
 import java.util.List;
-import java.util.regex.Pattern;
 
 /** What's drawn around a message in every window ({@link Look}): its sender, its picture, its quote, "edited", its time, its buttons. Pure, tested. */
 final class RowLooks {
-    /** A WhatsApp Business button given by its internal name (review_and_pay). */
-    private static final Pattern INTERNAL_NAME = Pattern.compile("[a-z][a-z0-9_]*");
-
     private RowLooks() {}
 
     /**
@@ -44,7 +40,7 @@ final class RowLooks {
 
     /** What a business button says: the bridge gives some by their internal name (review_and_pay), shown in words. */
     static String buttonLabel(String raw) {
-        if (!INTERNAL_NAME.matcher(raw).matches()) return raw;
+        if (!raw.matches("[a-z][a-z0-9_]*")) return raw; // an internal name: review_and_pay
         String key = "business.button." + raw;
         String known = I18n.t(key);
         if (!known.equals(key)) return known;

@@ -89,7 +89,7 @@ final class MessageRowView {
     }
 
     /** A day's line between messages ("Hoy", "Ayer", a date), as the chat and a capture of it draw it. */
-    static Node dayRow(app.unichat.api.Timeline.DayRow d) {
+    static Node dayRow(Timeline.DayRow d) {
         Label l = new Label(d.label());
         l.getStyleClass().add("day-separator");
         HBox box = new HBox(l);
@@ -98,7 +98,7 @@ final class MessageRowView {
         return box;
     }
 
-    Node node(app.unichat.api.Timeline.MessageRow row, double width) {
+    Node node(Timeline.MessageRow row, double width) {
         Message m = row.message();
         if (m.type() == MessageType.SYSTEM) {
             Label l = new Label(m.body());
@@ -155,7 +155,7 @@ final class MessageRowView {
         return line;
     }
 
-    private Node bubble(Message m, app.unichat.api.Timeline.MessageRow row, double maxWidth) {
+    private Node bubble(Message m, Timeline.MessageRow row, double maxWidth) {
         boolean out = m.outgoing();
         VBox bubble = new VBox(4);
         bubble.getStyleClass().addAll("bubble", out ? "out" : "in");
@@ -184,7 +184,7 @@ final class MessageRowView {
     }
 
     /** What the message is, drawn as the core says: deleted, a video or picture, a voice note, a file, big emoji or words. */
-    private void content(Message m, app.unichat.api.Timeline.Content c, VBox bubble, double maxWidth) {
+    private void content(Message m, Timeline.Content c, VBox bubble, double maxWidth) {
         List<Node> into = bubble.getChildren();
         switch (c.shape()) {
             case DELETED -> {
@@ -194,7 +194,7 @@ final class MessageRowView {
             }
             case INLINE_VIDEO, PICTURE -> {
                 bubble.getStyleClass().add(m.type() == MessageType.STICKER ? "sticker" : "media");
-                Node shown = c.shape() == app.unichat.api.Timeline.Shape.INLINE_VIDEO ? media.inlineVideoNode(m) : media.imageNode(m);
+                Node shown = c.shape() == Timeline.Shape.INLINE_VIDEO ? media.inlineVideoNode(m) : media.imageNode(m);
                 into.add(shown);
                 if (m.caption() != null) caption(m, c, into, Math.min(maxWidth, Math.max(MIN_CAPTION_WIDTH, shown.prefWidth(-1))));
             }
@@ -227,7 +227,7 @@ final class MessageRowView {
     }
 
     /** Under a picture, video, voice note or file: the text sent with it, whole, as X and WhatsApp show it. */
-    private void caption(Message m, app.unichat.api.Timeline.Content c, List<Node> into, double width) {
+    private void caption(Message m, Timeline.Content c, List<Node> into, double width) {
         if (m.caption() == null) return;
         Node text = words(m, c, width);
         text.getStyleClass().add("media-caption");
@@ -235,7 +235,7 @@ final class MessageRowView {
     }
 
     /** A message's words as the core's tree: its HTML's blocks, or its text with its links in one line. */
-    private Node words(Message m, app.unichat.api.Timeline.Content c, double textWidth) {
+    private Node words(Message m, Timeline.Content c, double textWidth) {
         if (c.blocks()) return HtmlView.of(c.words(), textWidth, media, openLink);
         TextFlow flow = new TextFlow();
         flow.getChildren().addAll(HtmlView.line(c.words(), openLink, textWidth));
@@ -247,7 +247,7 @@ final class MessageRowView {
     }
 
     /** A text message: its HTML or text, its link preview, and players for the videos its links lead to. */
-    private void text(Message m, app.unichat.api.Timeline.Content c, List<Node> into, double textWidth) {
+    private void text(Message m, Timeline.Content c, List<Node> into, double textWidth) {
         into.add(words(m, c, textWidth));
         for (LinkPreview p : m.linkPreviews()) into.add(cardWithItsVideo(p, c.ownMedia(), textWidth));
         String card = c.card();
