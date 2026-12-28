@@ -182,8 +182,7 @@ public final class Cloud implements CloudSync {
     public boolean settingsHeard() { return settingsHeard; }
 
     /** The vault's state as the last round found it. */
-    @Override
-    public VaultState vaultState() { return status().vault(); }
+    private VaultState vaultState() { return status().vault(); }
 
     /** Runs on the cloud's thread after each round. */
     @Override

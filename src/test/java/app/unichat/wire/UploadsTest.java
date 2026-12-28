@@ -159,4 +159,29 @@ class UploadsTest {
         assertFalse(Files.exists(old));
         assertTrue(Files.exists(fresh.resolve("b.bin")));
     }
+
+    /** One upload that can't go (a folder whose file is held) doesn't keep the old ones after it: each goes on its own. */
+    @Test
+    void anUploadThatCantGoKeepsNoneOfTheOthers() throws IOException {
+        org.junit.jupiter.api.Assumptions.assumeTrue(folder.getFileSystem().supportedFileAttributeViews().contains("posix"));
+        Instant now = Instant.parse("2026-12-21T12:00:00Z");
+        Path held = Files.createDirectories(folder.resolve("held"));
+        Files.write(held.resolve("a.bin"), new byte[] {1});
+        List<Path> old = new java.util.ArrayList<>();
+        for (int i = 0; i < 20; i++) {
+            Path o = Files.createDirectories(folder.resolve("old-" + i));
+            Files.write(o.resolve("b.bin"), new byte[] {1});
+            Files.setLastModifiedTime(o, FileTime.from(now.minus(Duration.ofDays(2))));
+            old.add(o);
+        }
+        Files.setPosixFilePermissions(held, java.nio.file.attribute.PosixFilePermissions.fromString("r-x------"));
+        Files.setLastModifiedTime(held, FileTime.from(now.minus(Duration.ofDays(2))));
+        try {
+            Uploads.tidy(folder, new At(now).clock());
+            for (Path o : old) assertFalse(Files.exists(o), o + ": the one that can't go is listed first or last, whichever");
+            assertTrue(Files.exists(held.resolve("a.bin")));
+        } finally {
+            Files.setPosixFilePermissions(held, java.nio.file.attribute.PosixFilePermissions.fromString("rwx------"));
+        }
+    }
 }

@@ -21,12 +21,34 @@ public final class Folders {
      * made for a while (to send, to copy) that mustn't stay for good. No folder is fine.
      */
     public static void deleteOlderThan(Path root, java.time.Duration keep) {
+        deleteOlderThan(root, keep, java.time.Clock.systemUTC());
+    }
+
+    /**
+     * The same by {@code clock}'s time. Each entry on its own: one that can't be read or removed doesn't keep the ones
+     * after it; a link's own time counts, never what it points to.
+     */
+    public static void deleteOlderThan(Path root, java.time.Duration keep, java.time.Clock clock) {
+        deleteOlderThan(root, keep, clock, p -> true);
+    }
+
+    /** The same, of the entries {@code which} names only (a folder shared with others, as the system's temp). */
+    public static void deleteOlderThan(Path root, java.time.Duration keep, java.time.Clock clock,
+                                       java.util.function.Predicate<Path> which) {
         if (!Files.isDirectory(root)) return;
-        long before = System.currentTimeMillis() - keep.toMillis();
+        java.time.Instant before = clock.instant().minus(keep);
         try (java.nio.file.DirectoryStream<Path> items = Files.newDirectoryStream(root)) {
-            for (Path d : items) if (Files.getLastModifiedTime(d).toMillis() < before) deleteQuietly(d);
-        } catch (IOException e) {
+            for (Path d : items) if (which.test(d) && changedBefore(d, before)) deleteQuietly(d);
+        } catch (IOException | java.nio.file.DirectoryIteratorException e) {
             // next time
+        }
+    }
+
+    private static boolean changedBefore(Path p, java.time.Instant before) {
+        try {
+            return Files.getLastModifiedTime(p, java.nio.file.LinkOption.NOFOLLOW_LINKS).toInstant().isBefore(before);
+        } catch (IOException e) {
+            return false; // gone meanwhile, or unreadable: it stays this time
         }
     }
 

@@ -1,6 +1,7 @@
 package app.unichat.server;
 
 import app.unichat.bridge.BridgeStates;
+import app.unichat.support.Backoff;
 import app.unichat.support.HttpClients;
 import app.unichat.support.Storage;
 import org.jspecify.annotations.Nullable;
@@ -96,7 +97,8 @@ final class Watchdog {
 
     /** Wait after the {@code restartsInARow}-th restart in a row. */
     static long cooldown(int restartsInARow) {
-        return Math.min(MAX_COOLDOWN_MS, COOLDOWN_MS << Math.min(Math.max(0, restartsInARow - 1), 8));
+        return Backoff.delay(Duration.ofMillis(COOLDOWN_MS), Duration.ofMillis(MAX_COOLDOWN_MS),
+                restartsInARow).toMillis();
     }
 
     private final Map<String, Integer> ports;

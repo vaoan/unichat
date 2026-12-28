@@ -17,6 +17,8 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 /** What the cloud is doing, in words for the tray's menu and the gear, and how far for their ring. */
 class CloudTextsTest {
     private static final Instant NOW = Instant.parse("2026-11-10T12:00:00Z");
+    /** The core's clock: its time and its zone. */
+    private static final java.time.Clock AT = java.time.Clock.fixed(NOW, java.time.ZoneOffset.UTC);
     /** What the cloud says when nothing moves ({@code CloudSync.Moving.NONE}). */
     private static final CloudSync.Moving NOTHING_MOVING = new CloudSync.Moving(0, null, java.util.Map.of(), List.of());
 
@@ -27,7 +29,7 @@ class CloudTextsTest {
 
     @Test
     void whileUploadingWhatHowFastTheFileAndHowManyAreLeft() {
-        List<String> lines = CloudTexts.menuLines(uploading(2, 12, 450, 1000, 2_400_000), NOW);
+        List<String> lines = CloudTexts.menuLines(uploading(2, 12, 450, 1000, 2_400_000), AT);
         assertEquals("Nube: subiendo 3 de 12 · " + Formats.fileSize(2_400_000) + "/s", lines.get(0));
         assertEquals("foto.jpg — 45 %", lines.get(1));
         assertEquals("Faltan 10", lines.get(2));
@@ -44,24 +46,24 @@ class CloudTextsTest {
     @Test
     void whenIdleHowItWentAndWhatsWaiting() {
         CloudSync.Status idle = new CloudSync.Status(true, NOW.minusSeconds(120), null, 28, 3, null, 2, NOW.plusSeconds(300), 1, null);
-        List<String> lines = CloudTexts.menuLines(idle, NOW);
+        List<String> lines = CloudTexts.menuLines(idle, AT);
         assertEquals("Nube: al día · hace 2 min", lines.get(0));
         assertTrue(lines.get(1).startsWith("3 esperando · 2 reintentando"), lines.toString());
         assertEquals(3, lines.size(), "and the one that differs: " + lines);
-        assertEquals(List.of(), CloudTexts.menuLines(new CloudSync.Status(false, null, null, 0, 0), NOW), "no account: nothing in the menu");
+        assertEquals(List.of(), CloudTexts.menuLines(new CloudSync.Status(false, null, null, 0, 0), AT), "no account: nothing in the menu");
     }
 
     @Test
     void mediaWaitingForBeingSeenIsSaidInTheTrayAndInNube() {
         String line = "Las fotos y videos esperan mientras la ventana de Unichat está cerrada";
         CloudSync.Status paused = new CloudSync.Status(true, NOW, null, 0, 2, null, 0, null, 0, null, CloudSync.VaultState.LOCKED, NOTHING_MOVING, null, true);
-        List<String> lines = CloudTexts.menuLines(paused, NOW);
+        List<String> lines = CloudTexts.menuLines(paused, AT);
         assertTrue(lines.contains(line), "the tray: " + lines);
         assertTrue(lines.indexOf(line) < lines.indexOf("Bóveda: no está abierta en este equipo, no sube nada personal."), "before the vault's: " + lines);
-        assertTrue(CloudTexts.status(paused, NOW).contains("\n" + line), "Ajustes → Nube");
+        assertTrue(CloudTexts.status(paused, AT).contains("\n" + line), "Ajustes → Nube");
         CloudSync.Status going = new CloudSync.Status(true, NOW, null, 0, 2, null, 0, null, 0, null, CloudSync.VaultState.NONE, NOTHING_MOVING, null, false);
-        assertFalse(CloudTexts.menuLines(going, NOW).contains(line), "not paused: not said");
-        assertFalse(CloudTexts.status(going, NOW).contains(line));
+        assertFalse(CloudTexts.menuLines(going, AT).contains(line), "not paused: not said");
+        assertFalse(CloudTexts.status(going, AT).contains(line));
     }
 
     /** {@code moving} null: nothing moving, as the cloud says it ({@code Moving.NONE}). */
@@ -83,8 +85,8 @@ class CloudTextsTest {
         assertEquals(List.of(), CloudTexts.vaultLines(vault(CloudSync.VaultState.OPEN, null, null), NOW), "open, with nothing to say");
         assertEquals(List.of(), CloudTexts.vaultLines(vault(CloudSync.VaultState.NONE, null, null), NOW));
         CloudSync.Status locked = vault(CloudSync.VaultState.LOCKED, null, null);
-        assertTrue(CloudTexts.status(locked, NOW).endsWith("\nBóveda: no está abierta en este equipo, no sube nada personal."), "in Ajustes → Nube");
-        assertTrue(CloudTexts.menuLines(locked, NOW).contains("Bóveda: no está abierta en este equipo, no sube nada personal."), "and the tray");
+        assertTrue(CloudTexts.status(locked, AT).endsWith("\nBóveda: no está abierta en este equipo, no sube nada personal."), "in Ajustes → Nube");
+        assertTrue(CloudTexts.menuLines(locked, AT).contains("Bóveda: no está abierta en este equipo, no sube nada personal."), "and the tray");
     }
 
     @Test
@@ -139,7 +141,7 @@ class CloudTextsTest {
         assertTrue(line.chars().noneMatch(ch -> ch == 0x200F || ch == 0x200B), "no invisible marks");
         assertTrue(!line.contains("\n") && !line.contains("\u202E"), "no line break nor text turned around");
         assertTrue(line.length() < 120, "not 200 characters of it: " + line.length());
-        assertTrue(CloudTexts.menuLines(vault(CloudSync.VaultState.OPEN, moving, null), NOW).contains(line), "the tray says it the same, cleaned");
+        assertTrue(CloudTexts.menuLines(vault(CloudSync.VaultState.OPEN, moving, null), AT).contains(line), "the tray says it the same, cleaned");
     }
 
     /** "Recuperar desde la nube" ticks only what opened: a part of the vault that didn't (left, or replaced by this computer's) is marked. */
@@ -156,5 +158,15 @@ class CloudTextsTest {
         assertEquals("✗ Sesiones de tus redes por cookies o token: no se pudo abrir en la bóveda",
                 CloudTexts.cameLine(new CloudTexts.Came("sessions", false)));
         assertEquals("✓ Mensajes fijados", CloudTexts.cameLine(new CloudTexts.Came("pinned", true)));
+    }
+
+    /** The next try's time is said in the core's zone (its clock's), in Ajustes → Nube and the tray alike. */
+    @Test
+    void theNextTryIsSaidInTheCoresZone() {
+        CloudSync.Status s = new CloudSync.Status(true, NOW, null, 5, 0, null, 2, NOW.plusSeconds(30 * 60), 0, null);
+        java.time.Clock tokyo = java.time.Clock.fixed(NOW, java.time.ZoneId.of("Asia/Tokyo"));
+        assertTrue(CloudTexts.status(s, AT).contains("12:30"), CloudTexts.status(s, AT));
+        assertTrue(CloudTexts.status(s, tokyo).contains("21:30"), CloudTexts.status(s, tokyo));
+        assertTrue(String.join("\n", CloudTexts.menuLines(s, tokyo)).contains("21:30"));
     }
 }

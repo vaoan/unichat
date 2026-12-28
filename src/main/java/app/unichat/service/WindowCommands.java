@@ -10,6 +10,7 @@ import app.unichat.api.WindowState.Place;
 import app.unichat.api.WindowState.Sheet;
 import app.unichat.api.WindowState.View;
 import app.unichat.model.Chat;
+import app.unichat.support.Folding;
 import app.unichat.support.I18n;
 
 import java.util.ArrayList;
@@ -44,7 +45,7 @@ final class WindowCommands implements Commands {
 
     @Override
     public List<Offer> find(String query) {
-        String q = ChatFilter.normalize(query);
+        String q = Folding.fold(query);
         List<Offer> out = new ArrayList<>();
         List<Chat> chats = ChatFilter.writable(views.service().chats(), query, true);
         for (Chat c : chats.subList(0, Math.min(chats.size(), q.isEmpty() ? FIRST_CHATS : MOST_CHATS))) {
@@ -56,7 +57,7 @@ final class WindowCommands implements Commands {
         for (var c : COMMANDS) commands.add(command(c.getKey(), I18n.t(c.getValue())));
         MenuItem older = views.older(window).offer(place().network());
         if (older != null && older.enabled()) commands.add(command(KeyAction.LOAD_OLDER, older.label()));
-        for (Offer c : commands) if (q.isEmpty() || ChatFilter.normalize(c.label()).contains(q)) out.add(c);
+        for (Offer c : commands) if (q.isEmpty() || Folding.fold(c.label()).contains(q)) out.add(c);
         return out;
     }
 

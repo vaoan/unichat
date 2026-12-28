@@ -176,7 +176,7 @@ class CloudPageTest {
                 CloudSync.VaultState.NONE, CloudSync.Moving.NONE, null);
         cloud.status(s);
         Drawn d = draw();
-        assertEquals(CloudTexts.status(s, at), d.item("cloud.status").label());
+        assertEquals(CloudTexts.status(s, c.clock()), d.item("cloud.status").label());
         assertEquals("0.25", d.item("cloud.progress").value());
     }
 

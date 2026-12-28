@@ -17,9 +17,7 @@ import java.nio.file.Files;
 import java.nio.file.Path;
 import java.nio.file.StandardCopyOption;
 import java.time.Duration;
-import java.time.Instant;
 import java.util.Set;
-import java.util.stream.Stream;
 
 /**
  * Turning a provider's GIF into something to send and keep: the library item (with the small GIF preview, since
@@ -71,17 +69,6 @@ public final class GifFiles {
     }
 
     private static void prune(Path dir) {
-        Instant old = Instant.now().minus(Duration.ofDays(1));
-        try (Stream<Path> files = Files.list(dir)) {
-            files.filter(f -> {
-                try {
-                    return Files.getLastModifiedTime(f).toInstant().isBefore(old);
-                } catch (IOException e) {
-                    return false;
-                }
-            }).forEach(Folders::deleteQuietly);
-        } catch (IOException ignored) {
-            // Nothing to prune.
-        }
+        Folders.deleteOlderThan(dir, Duration.ofDays(1));
     }
 }

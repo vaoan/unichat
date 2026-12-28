@@ -60,7 +60,7 @@ final class CloudPage implements PageMaker {
     private static void connected(Form f, Context c, CloudSync cloud, CloudAccounts.Connected a) {
         CloudSync.Status st = cloud.status();
         CloudSync.Activity act = st.now();
-        String said = CloudTexts.status(st, c.clock().instant());
+        String said = CloudTexts.status(st, c.clock());
         f.group(I18n.t("settings.cloud.account"));
         f.text("cloud.as", I18n.t("settings.cloud.as", CloudConnect.serviceName(a.service()), a.user()), "", Tone.PLAIN);
         f.text("cloud.status", said, "", st.error() != null ? Tone.WARNING : Tone.HELP);

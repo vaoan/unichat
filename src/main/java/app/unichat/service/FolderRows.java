@@ -81,9 +81,9 @@ public final class FolderRows {
     public static long unread(Folder folder, Servers servers) {
         Set<String> unread = new HashSet<>();
         for (Chat c : chatsIn(folder, servers)) {
-            if (ChatFilter.inboxUnread(c)) unread.add(c.id());
+            if (UnreadCount.inboxUnread(c)) unread.add(c.id());
             if (c.space() && !c.archived() && !c.muted() && !c.lowPriority()) {
-                for (Chat channel : servers.channels(c).rows()) if (ChatFilter.inboxUnread(channel)) unread.add(channel.id());
+                for (Chat channel : servers.channels(c).rows()) if (UnreadCount.inboxUnread(channel)) unread.add(channel.id());
             }
         }
         return unread.size();

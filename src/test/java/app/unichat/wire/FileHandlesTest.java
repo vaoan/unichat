@@ -252,4 +252,14 @@ class FileHandlesTest {
         h.gone("w");
         assertNull(h.open("w", id));
     }
+
+    /** A file's type by its name comes from the one table ({@code model/MimeTypes}); only what a browser shows is shown. */
+    @Test
+    void aFilesTypeIsTheTablesWhenABrowserShowsIt() {
+        assertEquals("audio/ogg", FileHandles.type(Path.of("nota.opus")));
+        assertEquals("image/avif", FileHandles.type(Path.of("foto.AVIF")));
+        assertEquals("image/jpeg", FileHandles.type(Path.of("foto.jpeg")));
+        assertEquals("application/octet-stream", FileHandles.type(Path.of("dibujo.svg")), "an SVG runs scripts");
+        assertEquals("application/octet-stream", FileHandles.type(Path.of("informe.pdf")));
+    }
 }

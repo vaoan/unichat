@@ -1,6 +1,7 @@
 package app.unichat.matrix;
 
 import app.unichat.codec.GifFrames;
+import app.unichat.model.MimeTypes;
 import app.unichat.model.Network;
 import app.unichat.model.RoomFeatures;
 import app.unichat.support.BundledTools;
@@ -155,6 +156,7 @@ public final class StickerConverter {
     }
 
     /** A copy of {@code src} to upload as {@code mime} (the caller deletes what it uploads; {@code src} is the cache's). */
+    @SuppressFBWarnings(value = "PATH_TRAVERSAL_IN", justification = "a temp file in our own folder with a fixed prefix and a suffix of ours: extension gives only a row of model/MimeTypes' table, else .png; Files.createTempFile also refuses a suffix with a separator")
     private static Result copy(Path src, String mime, Path dir) throws IOException {
         Files.createDirectories(dir);
         Path out = Files.createTempFile(dir, "sticker", extension(mime));
@@ -164,13 +166,8 @@ public final class StickerConverter {
 
     /** The file name's extension for a converted sticker. */
     static String extension(String mime) {
-        return switch (mime) {
-            case WEBP -> ".webp";
-            case WEBM -> ".webm";
-            case GIF -> ".gif";
-            case "image/jpeg" -> ".jpg";
-            default -> ".png";
-        };
+        String known = MimeTypes.extension(mime);
+        return known.isEmpty() ? ".png" : known;
     }
 
     /**

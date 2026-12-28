@@ -37,6 +37,8 @@ import java.util.function.Supplier;
  * preferences' failures go to every window), and so does each window's role; it never holds the session alive.
  */
 public final class WindowViews {
+    /** The core's clock: the computer's time, in its zone; every time the core says is said in it (the tray's too). */
+    public static final Clock CLOCK = Clock.system(ZoneId.systemDefault());
     private static final Map<ChatService, WeakReference<WindowViews>> BY_SERVICE = new WeakHashMap<>();
     /**
      * The services whose views were let go (their session ended) and not started again: asked again (a page's call on its
@@ -160,7 +162,7 @@ public final class WindowViews {
         WeakReference<WindowViews> kept = BY_SERVICE.get(svc);
         WindowViews views = kept == null ? null : kept.get();
         if (views != null) return views;
-        return ENDED.containsKey(svc) ? ended(svc) : start(svc, WindowStates.shared(), Later.REAL, Clock.system(ZoneId.systemDefault()));
+        return ENDED.containsKey(svc) ? ended(svc) : start(svc, WindowStates.shared(), Later.REAL, CLOCK);
     }
 
     /** Views for {@code svc}, whose session ended: stopped from the start, their places in memory, kept while used. */
@@ -168,7 +170,7 @@ public final class WindowViews {
         WeakReference<WindowViews> kept = ENDED.get(svc);
         WindowViews views = kept == null ? null : kept.get();
         if (views != null) return views;
-        WindowViews made = new WindowViews(svc, WindowStates.inMemory(), Later.REAL, Clock.system(ZoneId.systemDefault()), Storage.SHARED,
+        WindowViews made = new WindowViews(svc, WindowStates.inMemory(), Later.REAL, CLOCK, Storage.SHARED,
                 Core::updates, Runnable::run);
         made.stopAll();
         ENDED.put(svc, new WeakReference<>(made));
@@ -183,7 +185,7 @@ public final class WindowViews {
         WeakReference<WindowViews> kept = BY_SERVICE.get(svc);
         WindowViews views = kept == null ? null : kept.get();
         if (views != null) return views;
-        return ENDED.containsKey(svc) ? ended(svc) : start(svc, WindowStates.inMemory(), Later.REAL, Clock.system(ZoneId.systemDefault()));
+        return ENDED.containsKey(svc) ? ended(svc) : start(svc, WindowStates.inMemory(), Later.REAL, CLOCK);
     }
 
     /** {@code svc}'s from now, its places in {@code states} and its timers on {@code later} (tests: before anything asks {@link #of}). */

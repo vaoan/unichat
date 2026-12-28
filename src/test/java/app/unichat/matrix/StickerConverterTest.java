@@ -153,4 +153,13 @@ class StickerConverterTest {
         assertTrue(r.file().getFileName().toString().endsWith(".png"));
     }
 
+
+    /** A sticker's file is named by the one table of types ({@code model/MimeTypes}); a type it lacks is a PNG. */
+    @Test
+    void aStickersExtensionComesFromTheTypesTable() {
+        assertEquals(".webp", StickerConverter.extension("image/webp"));
+        assertEquals(".jpg", StickerConverter.extension("image/jpeg"));
+        assertEquals(".avif", StickerConverter.extension("image/avif"));
+        assertEquals(".png", StickerConverter.extension("application/x-nada"));
+    }
 }

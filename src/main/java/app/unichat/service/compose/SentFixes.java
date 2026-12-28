@@ -155,7 +155,7 @@ final class SentFixes implements ChatService.Listener {
 
     /** Edits {@code m} to {@code corrected} if it's still what was corrected, and its network still lets it. */
     private CompletableFuture<Void> apply(Message m, String original, String corrected, boolean quiet) {
-        Message now = svc.messages(m.chatId()).stream().filter(x -> x.id().equals(m.id())).findFirst().orElse(null);
+        Message now = svc.loaded(m.chatId(), m.id());
         if (now == null || now.deleted() || !now.body().equals(original)) {
             tell.accept(I18n.t("messageFix.changed")); // edited meanwhile, or deleted: what the person did stays
             return CompletableFuture.completedFuture(null);

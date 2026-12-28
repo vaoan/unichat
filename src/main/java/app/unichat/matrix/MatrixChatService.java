@@ -20,6 +20,7 @@ import app.unichat.service.PreferencesFile;
 import app.unichat.service.PreferencesFile.Flag;
 import app.unichat.service.SpaceRule;
 import app.unichat.settings.Settings;
+import app.unichat.support.Backoff;
 import app.unichat.support.Hashes;
 import com.fasterxml.jackson.databind.JsonNode;
 import org.jspecify.annotations.Nullable;
@@ -101,7 +102,7 @@ public final class MatrixChatService implements ChatService, BridgeAccess, Folde
         this.prefs = prefs;
         this.client = new MatrixClient(homeserver, accessToken);
         this.userId = userId;
-        this.serverName = userId.substring(userId.indexOf(':') + 1);
+        this.serverName = app.unichat.model.MatrixIds.server(userId);
         this.proc = new SyncProcessor(userId);
         proc.setPreferences(prefs);
         this.core = new MatrixCore(client, proc, userId, serverName, accessToken);
@@ -474,9 +475,8 @@ public final class MatrixChatService implements ChatService, BridgeAccess, Folde
         System.err.println("Matrix sync failed (" + failures + "): " + e);
         // The local server takes a few seconds to start, and the network a moment to come back after waking.
         setState(reconnecting && failures <= STILL_CONNECTING ? ConnectionState.CONNECTING : ConnectionState.OFFLINE);
-        long seconds = Math.min(30, 1L << Math.min(failures - 1, 5));
         try {
-            pause.pause(seconds * 1000);
+            pause.pause(Backoff.delay(Duration.ofSeconds(1), Duration.ofSeconds(30), failures).toMillis());
         } catch (InterruptedException ie) {
             Thread.currentThread().interrupt();
         }
@@ -563,6 +563,15 @@ public final class MatrixChatService implements ChatService, BridgeAccess, Folde
         synchronized (proc) {
             MatrixRoom r = proc.room(chatId);
             return r == null ? List.of() : new ArrayList<>(r.timeline);
+        }
+    }
+
+    /** By the room's own index: never a copy of its timeline. */
+    @Override
+    public @Nullable Message loaded(String chatId, String id) {
+        synchronized (proc) {
+            MatrixRoom r = proc.room(chatId);
+            return r == null ? null : r.byId.get(id);
         }
     }
 

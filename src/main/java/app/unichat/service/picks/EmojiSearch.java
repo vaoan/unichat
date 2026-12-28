@@ -1,16 +1,14 @@
 package app.unichat.service.picks;
 
-import edu.umd.cs.findbugs.annotations.SuppressFBWarnings;
+import app.unichat.support.Folding;
 import org.jspecify.annotations.Nullable;
 
 import java.io.IOException;
 import java.io.InputStream;
 import java.nio.charset.StandardCharsets;
-import java.text.Normalizer;
 import java.util.ArrayList;
 import java.util.LinkedHashMap;
 import java.util.List;
-import java.util.Locale;
 import java.util.Map;
 
 /**
@@ -50,9 +48,8 @@ final class EmojiSearch {
     }
 
     /** Lower case, without accents, cut at anything that isn't a letter or digit. */
-    @SuppressFBWarnings(value = "IMPROPER_UNICODE", justification = "folds a search for emoji names; nothing is allowed by it")
     static List<String> split(String s) {
-        String plain = Normalizer.normalize(s.toLowerCase(Locale.ROOT), Normalizer.Form.NFD).replaceAll("\\p{M}", "");
+        String plain = Folding.fold(s);
         List<String> out = new ArrayList<>();
         for (String w : plain.split("[^\\p{L}\\p{N}+]+")) if (!w.isEmpty()) out.add(w);
         return out;

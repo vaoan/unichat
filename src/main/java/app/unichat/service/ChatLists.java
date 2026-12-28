@@ -52,6 +52,18 @@ final class ChatLists implements ChatList {
         return drawn(true);
     }
 
+    /** Each list's name: the one every window's list shows over it. */
+    static String title(View v) {
+        return I18n.t(switch (v) {
+            case INBOX -> "chatList.title.inbox";
+            case UNREAD -> "chatList.title.unread";
+            case FAVORITES -> "chatList.title.favorites";
+            case LOW_PRIORITY -> "chatList.title.lowPriority";
+            case ARCHIVED -> "chatList.title.archived";
+            case FOLDERS -> "chatList.title.folders";
+        });
+    }
+
     /**
      * The list as it is now, answered to no one: the window has what {@link #view} last gave it. {@code asked}: for a
      * window (a server's channels and the servers to add are asked of the bridge); else only looked at, asking nothing.
@@ -68,7 +80,7 @@ final class ChatLists implements ChatList {
         Chat server = spaceId == null || f.searching() ? null : svc.chat(spaceId);
         boolean folders = p.view() == View.FOLDERS;
         Network n = f.network();
-        String title = folders ? WindowStates.title(View.FOLDERS) : n != null ? n.displayName() : WindowStates.title(f.listView());
+        String title = folders ? title(View.FOLDERS) : n != null ? n.displayName() : title(f.listView());
         if (server != null) return channels(title, server, p, f, all, x, asked);
         if (folders) return folders(title, p, all, x);
         InboxRows.Rows inbox = InboxRows.build(all, f, views.offers().names(), views.trees());
@@ -158,7 +170,7 @@ final class ChatLists implements ChatList {
     private List<Tile> favorites(Place p, ChatFilter f, List<Chat> all, InboxRows.Rows inbox, ChatRows.Context x) {
         if (p.view() != View.INBOX || f.searching()) return List.of();
         Network n = f.network();
-        List<Chat> chats = all.stream().filter(c -> c.favorite() && !c.personalSpace() && !c.archived() && !c.bridgeBot()
+        List<Chat> chats = all.stream().filter(c -> ChatFilter.View.FAVORITES.shows(c) && !c.personalSpace() && !c.bridgeBot()
                 && (n == null || c.network() == n)).sorted(ChatFilter.ORDER).toList();
         List<Folder> folders = n == null ? views.service().folders().stream().filter(Folder::favorite).toList() : List.of();
         int size = chats.size() + folders.size();
@@ -182,7 +194,7 @@ final class ChatLists implements ChatList {
         List<Row> out = new ArrayList<>();
         for (Network n : nets) {
             for (ChatService.GroupOffer o : asked ? views.offers().offers(n) : views.offers().heard(n)) {
-                if (f.searching() && !ChatFilter.normalize(o.name()).contains(ChatFilter.normalize(f.query()))) continue;
+                if (f.searching() && !f.found(o.name())) continue;
                 out.add(ChatRows.offer(o, n, views.offers().adding(o.id()), x));
             }
         }

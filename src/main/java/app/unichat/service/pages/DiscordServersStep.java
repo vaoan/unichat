@@ -3,8 +3,8 @@ package app.unichat.service.pages;
 import app.unichat.api.SettingsPages.Tone;
 import app.unichat.service.BridgeAccess;
 import app.unichat.service.BridgeAccess.DiscordGuild;
-import app.unichat.service.ChatFilter;
 import app.unichat.support.Errors;
+import app.unichat.support.Folding;
 import app.unichat.support.I18n;
 import org.jspecify.annotations.Nullable;
 
@@ -52,8 +52,8 @@ final class DiscordServersStep implements Step {
         f.field("guilds.search", I18n.t("discord.servers.search"), "", query, I18n.t("discord.servers.search"), v -> query = v)
                 .a11y(I18n.t("discord.servers.searchA11y"));
         f.text("guilds.count", I18n.t("discord.servers.count", on.size(), all.size()), "", Tone.HELP);
-        String q = ChatFilter.normalize(query);
-        List<DiscordGuild> shown = all.stream().filter(g -> q.isEmpty() || ChatFilter.normalize(g.name()).contains(q)).toList();
+        String q = Folding.fold(query);
+        List<DiscordGuild> shown = all.stream().filter(g -> q.isEmpty() || Folding.fold(g.name()).contains(q)).toList();
         for (DiscordGuild g : shown) {
             f.toggle("guild." + g.id(), g.name(), "", on.contains(g.id()), want -> change(c, g, want))
                     .a11y(I18n.t("discord.servers.viewA11y", g.name()));

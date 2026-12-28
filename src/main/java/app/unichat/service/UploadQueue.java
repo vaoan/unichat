@@ -1,5 +1,6 @@
 package app.unichat.service;
 
+import app.unichat.support.Backoff;
 import app.unichat.support.SafeFile;
 import com.fasterxml.jackson.core.type.TypeReference;
 import com.fasterxml.jackson.databind.ObjectMapper;
@@ -8,6 +9,7 @@ import org.jspecify.annotations.Nullable;
 import java.io.IOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.time.Duration;
 import java.util.ArrayDeque;
 import java.util.ArrayList;
 import java.util.Deque;
@@ -300,8 +302,7 @@ public final class UploadQueue {
 
     /** 30 s, 1 min, 2 min, 4 min, then every 5 min. */
     static long retryDelay(int failures) {
-        long ms = RETRY_MS << Math.min(failures - 1, 10);
-        return Math.min(ms, MAX_RETRY_MS);
+        return Backoff.delay(Duration.ofMillis(RETRY_MS), Duration.ofMillis(MAX_RETRY_MS), failures).toMillis();
     }
 
     private void done(boolean ok) {

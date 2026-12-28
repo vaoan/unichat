@@ -157,7 +157,7 @@ class WindowLifeUiTest {
         life();
         String chat = aChat().id();
         assertNull(FxWait.fx(() -> java.util.Objects.requireNonNull(view).currentChatId()), "no chat open before");
-        WindowStates.shared().tellBring(WINDOW, chat);
+        WindowStates.shared().signals().tellBring(WINDOW, chat);
         FxWait.until("the chat the core asked for is open", () -> chat.equals(java.util.Objects.requireNonNull(view).currentChatId()));
         assertTrue(FxWait.fx(stage::isShowing));
     }
@@ -167,7 +167,7 @@ class WindowLifeUiTest {
     void theTitleIsTheCores() throws Exception {
         life();
         FxWait.until("the title counts what the core counts",
-                () -> WindowStates.title(app.unichat.service.UnreadCount.of(svc.chats())).equals(stage.getTitle()));
+                () -> app.unichat.service.WindowSignals.title(app.unichat.service.UnreadCount.of(svc.chats())).equals(stage.getTitle()));
     }
 
     /** "Salir": the window sends what's waiting and tells its place before the core is asked to end (finding: it lost them). */
@@ -186,7 +186,7 @@ class WindowLifeUiTest {
         WindowLife life = life();
         life.quitWhenAsked(client.role(CoreRoles.WELCOME, Welcome.class), () -> false);
         FxWait.settled();
-        assertTrue(WindowStates.shared().tellQuit(WINDOW), "the window listens");
+        assertTrue(WindowStates.shared().signals().tellQuit(WINDOW), "the window listens");
         coreQuit.await();
         endedOnce.await();
         assertEquals(java.util.List.of("the window's work done", "core quit"), did);
@@ -238,12 +238,12 @@ class WindowLifeUiTest {
     @Test
     void theDockBadgeShowsTheCoresCount() throws Exception {
         life();
-        WindowStates.shared().tellCount(7);
+        WindowStates.shared().signals().tellCount(7);
         Integer told;
         do {
             told = badge.take();
         } while (told != 7);
-        WindowStates.shared().tellCount(0);
+        WindowStates.shared().signals().tellCount(0);
         assertEquals(0, badge.take(), "none left: no badge");
     }
 
@@ -252,7 +252,7 @@ class WindowLifeUiTest {
     void aNoticeTheComputerCouldntShowIsDrawnInTheWindow() throws Exception {
         life();
         FxWait.settled();
-        assertTrue(WindowStates.shared().tellNotice(WINDOW, new app.unichat.api.Notice(app.unichat.api.Notice.Kind.MESSAGE, aChat().id(),
+        assertTrue(WindowStates.shared().signals().tellNotice(WINDOW, new app.unichat.api.Notice(app.unichat.api.Notice.Kind.MESSAGE, aChat().id(),
                 "Laura", "hola", "the core's line")), "the window listens");
         FxWait.until("the notice is in the window", () -> {
             javafx.scene.Node toast = stage.getScene().getRoot().lookup(".toast");

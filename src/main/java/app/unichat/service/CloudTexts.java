@@ -2,14 +2,15 @@ package app.unichat.service;
 
 import app.unichat.api.CloudSync;
 
+import app.unichat.support.Formats;
 import app.unichat.support.I18n;
 import app.unichat.support.Formats;
 import org.jspecify.annotations.Nullable;
 
+import java.time.Clock;
 import java.time.Duration;
 import java.time.Instant;
 import java.time.ZoneId;
-import java.time.format.DateTimeFormatter;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Locale;
@@ -17,12 +18,14 @@ import java.util.stream.Stream;
 
 /** What the cloud is doing, in words: Ajustes → Nube says it in a line, the tray's menu in a few. Pure. */
 public final class CloudTexts {
-    private static final DateTimeFormatter HOUR = DateTimeFormatter.ofPattern("HH:mm", Locale.ROOT);
-
     private CloudTexts() {}
 
-    /** Ajustes → Nube's line: the step going on (with its file's progress and the speed), or how the last round went. */
-    public static String status(CloudSync.Status s, Instant now) {
+    /**
+     * Ajustes → Nube's line: the step going on (with its file's progress and the speed), or how the last round went; its
+     * times in {@code clock}'s zone (the core's, never the computer's own: one rule for every window).
+     */
+    public static String status(CloudSync.Status s, Clock clock) {
+        Instant now = clock.instant();
         CloudSync.Activity a = s.now();
         if (a != null) return switch (a.step()) {
             case SETTINGS -> I18n.t("settings.cloud.doing.SETTINGS");
@@ -33,7 +36,7 @@ public final class CloudTexts {
         if (!s.connected()) return I18n.t("settings.cloud.notYet");
         String when = when(s.lastSync(), now);
         String files = I18n.n("settings.cloud.uploaded", s.uploaded()) + (s.waiting() > 0 ? " · " + I18n.n("settings.cloud.waiting", s.waiting()) : "")
-                + retrying(s) + (s.conflicts() > 0 ? " · " + I18n.n("settings.cloud.conflicts", s.conflicts()) : "")
+                + retrying(s, clock.getZone()) + (s.conflicts() > 0 ? " · " + I18n.n("settings.cloud.conflicts", s.conflicts()) : "")
                 + (s.lastVerified() != null ? " · " + I18n.t("settings.cloud.verified", when(s.lastVerified(), now)) : "");
         String vault = Stream.concat(paused(s).stream(), vaultLines(s, now).stream()).map(l -> "\n" + l)
                 .collect(java.util.stream.Collectors.joining());
@@ -95,8 +98,13 @@ public final class CloudTexts {
         return String.join(", ", parts.stream().map(p -> I18n.t("settings.vault.part." + p.name())).toList());
     }
 
-    /** The tray menu's lines: what it's doing and how fast, the file and how far, how many are left. None without an account. */
-    public static List<String> menuLines(CloudSync.Status s, Instant now) {
+    /**
+     * The tray menu's lines: what it's doing and how fast, the file and how far, how many are left. None without an
+     * account. Times in {@code clock}'s zone, as {@link #status}.
+     */
+    public static List<String> menuLines(CloudSync.Status s, Clock clock) {
+        Instant now = clock.instant();
+        ZoneId zone = clock.getZone();
         List<String> out = new ArrayList<>();
         CloudSync.Activity a = s.now();
         if (a != null) {
@@ -104,13 +112,13 @@ public final class CloudTexts {
             out.add(I18n.t("notifier.cloud." + a.step().name(), a.done() + 1, a.total())
                     + (a.bytesPerSecond() > 0 ? " · " + Formats.fileSize(a.bytesPerSecond()) + "/s" : ""));
             if (files && a.item() != null) out.add(a.size() > 0 ? I18n.t("notifier.cloud.file", a.item(), percent(a)) : a.item());
-            if (files) out.add(I18n.n("notifier.cloud.left", a.total() - a.done()) + retrying(s));
+            if (files) out.add(I18n.n("notifier.cloud.left", a.total() - a.done()) + retrying(s, zone));
             return out;
         }
         if (!s.connected()) return out;
         out.add(s.error() != null ? I18n.t("notifier.cloud.failed", s.error()) : I18n.t("notifier.cloud.ok", when(s.lastSync(), now)));
         if (s.waiting() > 0 || s.retrying() > 0) {
-            out.add((s.waiting() > 0 ? I18n.n("settings.cloud.waiting", s.waiting()) : "") + (s.waiting() > 0 ? retrying(s) : retrying(s).substring(3)));
+            out.add((s.waiting() > 0 ? I18n.n("settings.cloud.waiting", s.waiting()) : "") + (s.waiting() > 0 ? retrying(s, zone) : retrying(s, zone).substring(3)));
         }
         if (s.conflicts() > 0) out.add(I18n.n("settings.cloud.conflicts", s.conflicts()));
         out.addAll(paused(s));
@@ -134,10 +142,10 @@ public final class CloudTexts {
         return (a.size() > 0 ? " · " + percent(a) + " %" : "") + (a.bytesPerSecond() > 0 ? " · " + Formats.fileSize(a.bytesPerSecond()) + "/s" : "");
     }
 
-    private static String retrying(CloudSync.Status s) {
+    private static String retrying(CloudSync.Status s, ZoneId zone) {
         Instant next = s.nextRetry();
         return s.retrying() > 0 && next != null
-                ? " · " + I18n.n("settings.cloud.retrying", s.retrying(), HOUR.format(next.atZone(ZoneId.systemDefault()))) : "";
+                ? " · " + I18n.n("settings.cloud.retrying", s.retrying(), Formats.time(next, zone)) : "";
     }
 
     private static String when(@Nullable Instant at, Instant now) {

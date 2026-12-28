@@ -10,7 +10,6 @@ import java.nio.file.Path;
 import java.time.Clock;
 import java.time.Duration;
 import java.util.Set;
-import java.util.stream.Stream;
 
 /**
  * Files a window that isn't on this disk hands the core (a photo to send): each in a folder of its own, under a name
@@ -87,21 +86,8 @@ final class Uploads {
         return b.toString();
     }
 
-    /** Uploads kept past a day go (each its folder): when the server starts. */
+    /** Uploads kept past a day go (each its folder, each on its own): when the server starts. */
     static void tidy(Path folder, Clock clock) {
-        if (!Files.isDirectory(folder)) return;
-        try (Stream<Path> each = Files.list(folder)) {
-            for (Path own : each.toList()) {
-                if (Files.getLastModifiedTime(own).toInstant().plus(KEPT).isBefore(clock.instant())) delete(own);
-            }
-        } catch (IOException e) {
-            System.err.println("Couldn't tidy the uploads: " + e.getMessage()); // they go next time
-        }
-    }
-
-    private static void delete(Path own) throws IOException {
-        try (Stream<Path> all = Files.walk(own)) {
-            for (Path p : all.sorted(java.util.Comparator.reverseOrder()).toList()) Files.deleteIfExists(p);
-        }
+        Folders.deleteOlderThan(folder, KEPT, clock);
     }
 }

@@ -70,10 +70,8 @@ final class WindowWriting implements Writing {
 
     @Override
     public CompletableFuture<Void> fixMessage(String chatId, String messageId) {
-        for (Message m : svc.messages(chatId)) {
-            if (m.id().equals(messageId) && m.outgoing() && !m.deleted()) return sending.get().fixes().fix(m);
-        }
-        return CompletableFuture.completedFuture(null);
+        Message m = svc.loaded(chatId, messageId);
+        return m != null && m.outgoing() && !m.deleted() ? sending.get().fixes().fix(m) : CompletableFuture.completedFuture(null);
     }
 
     @Override

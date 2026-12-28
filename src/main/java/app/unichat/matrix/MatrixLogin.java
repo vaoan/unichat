@@ -76,7 +76,7 @@ public final class MatrixLogin {
     private static MatrixChatService doLogin(String homeserverOrDomain, String user, String password) throws IOException {
         String u = user == null ? "" : user.trim();
         String hs = homeserverOrDomain == null ? "" : homeserverOrDomain.trim();
-        if (hs.isEmpty() && u.startsWith("@") && u.contains(":")) hs = u.substring(u.indexOf(':') + 1);
+        if (hs.isEmpty() && u.startsWith("@")) hs = app.unichat.model.MatrixIds.server(u);
         if (hs.isEmpty() || u.isEmpty()) throw new MatrixException(0, null, I18n.t("matrix.login.needServerUser"));
         HttpClient http = HttpClients.Kind.MATRIX.client(); // NOPMD: CloseResource, shared: never closed here; lesson-ok: shared-http-client-kept, one sign-in's calls
         String base = resolveHomeserver(http, hs);

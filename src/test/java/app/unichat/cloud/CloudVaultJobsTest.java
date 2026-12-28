@@ -113,7 +113,7 @@ class CloudVaultJobsTest {
         release.countDown();
         CloudSync.Status s = (CloudSync.Status) round[0].get();
         assertEquals(CloudSync.VaultState.OPEN, s.vault(), "the round read the vault before it was made; the state told is today's");
-        assertEquals(CloudSync.VaultState.OPEN, desk.cloud.vaultState());
+        assertEquals(CloudSync.VaultState.OPEN, desk.cloud.status().vault());
     }
 
     @Test

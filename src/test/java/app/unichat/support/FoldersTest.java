@@ -28,6 +28,31 @@ class FoldersTest {
         Folders.deleteOlderThan(tmp.resolve("nada"), java.time.Duration.ofDays(1)); // no folder: nothing to do
     }
 
+    /**
+     * The time is the clock given (a test's), and an entry whose time can't be read (a link to nothing, its time read
+     * through it) doesn't keep the rest: among many old ones, wherever the folder lists it, they all go.
+     */
+    @Test
+    void whatsOldByTheClockGivenGoesEachOnItsOwn(@TempDir Path tmp) throws Exception {
+        java.time.Instant now = java.time.Instant.parse("2026-12-21T12:00:00Z");
+        java.util.List<Path> old = new java.util.ArrayList<>();
+        for (int i = 0; i < 20; i++) {
+            Path o = Files.createDirectories(tmp.resolve("old-" + i));
+            Files.setLastModifiedTime(o, java.nio.file.attribute.FileTime.from(now.minus(java.time.Duration.ofHours(25))));
+            old.add(o);
+        }
+        Path fresh = Files.createDirectories(tmp.resolve("fresh"));
+        Files.setLastModifiedTime(fresh, java.nio.file.attribute.FileTime.from(now.minus(java.time.Duration.ofHours(23))));
+        try {
+            Files.createSymbolicLink(tmp.resolve("a-link-to-nothing"), tmp.resolve("gone"));
+        } catch (UnsupportedOperationException | IOException noLinksHere) {
+            // Windows without the right to make links: the clock's part still holds
+        }
+        Folders.deleteOlderThan(tmp, java.time.Duration.ofDays(1), java.time.Clock.fixed(now, java.time.ZoneOffset.UTC));
+        for (Path o : old) assertFalse(Files.exists(o), o.toString());
+        assertTrue(Files.exists(fresh));
+    }
+
     @Test
     void aPrivateFolderIsTheOwnersAlone(@TempDir Path tmp) throws Exception {
         Path made = Folders.ownerOnly(tmp.resolve("texts/here"));

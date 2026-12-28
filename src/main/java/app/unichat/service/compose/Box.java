@@ -287,14 +287,14 @@ final class Box implements MessageBox {
 
     @Override
     public void reply(String chatId, String messageId) {
-        Message m = find(chatId, messageId);
+        Message m = svc.loaded(chatId, messageId);
         if (m == null) return;
         enter(chatId, Mode.REPLY, m);
     }
 
     @Override
     public String edit(String chatId, String messageId) {
-        Message m = find(chatId, messageId);
+        Message m = svc.loaded(chatId, messageId);
         if (m == null || !m.outgoing() || m.deleted() || !editable(chatId, m)) return "";
         enter(chatId, Mode.EDIT, m);
         return m.body();
@@ -370,11 +370,6 @@ final class Box implements MessageBox {
         modeChat = null;
         mode = Mode.NONE;
         target = null;
-    }
-
-    private @Nullable Message find(String chatId, String messageId) {
-        for (Message m : svc.messages(chatId)) if (m.id().equals(messageId)) return m;
-        return null;
     }
 
     void changed() {

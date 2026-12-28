@@ -1,6 +1,7 @@
 package app.unichat.matrix;
 
 import app.unichat.model.LinkPreview;
+import app.unichat.model.MatrixIds;
 import app.unichat.model.Message;
 import app.unichat.model.MessageType;
 import app.unichat.model.Network;
@@ -154,7 +155,7 @@ final class SyncEvents {
 
     /** Name for a user whose profile isn't known yet: "+57300…" for phone puppets, else "Contacto de WhatsApp". */
     static String fallbackName(String userId) {
-        String local = localpart(userId);
+        String local = MatrixIds.localpart(userId);
         Network n = Network.fromUserId(userId);
         String prefix = n == null ? null : n.puppetPrefix();
         if (n == null || prefix == null || !local.startsWith(prefix)) return local;
@@ -163,17 +164,10 @@ final class SyncEvents {
         return I18n.t("sync.contactOf", n.displayName());
     }
 
-    static String localpart(@Nullable String userId) {
-        if (userId == null) return "";
-        int colon = userId.indexOf(':');
-        int start = userId.startsWith("@") ? 1 : 0;
-        return colon > start ? userId.substring(start, colon) : userId.substring(start);
-    }
-
     /** True if {@code userId} is a bridge bot (e.g. {@code @whatsappbot:server}). */
     static boolean isBot(@Nullable String userId) {
         Network n = Network.fromUserId(userId);
-        return n != null && Objects.equals(localpart(userId), n.botLocalpart());
+        return n != null && Objects.equals(MatrixIds.localpart(userId), n.botLocalpart());
     }
 
     /**
@@ -183,14 +177,8 @@ final class SyncEvents {
      */
     static boolean bridgeSpeaksFor(@Nullable String sender, @Nullable String protocol, String me) {
         Network n = Network.fromUserId(sender);
-        return n != null && sender != null && serverOf(sender).equals(serverOf(me))
+        return n != null && sender != null && MatrixIds.server(sender).equals(MatrixIds.server(me))
             && (protocol == null || Network.fromProtocolId(protocol) == n);
-    }
-
-    /** A user id's server, all after its first colon ({@code ""} for none). */
-    private static String serverOf(String userId) {
-        int colon = userId.indexOf(':');
-        return colon < 0 ? "" : userId.substring(colon + 1);
     }
 
     static JsonNode prevContent(JsonNode ev) {

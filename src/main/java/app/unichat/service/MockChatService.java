@@ -406,7 +406,7 @@ public class MockChatService implements ChatService, FolderForwarding {
 
     @Override
     public CompletableFuture<Void> editMessage(String chatId, String messageId, String newText) {
-        Message m = find(chatId, messageId);
+        Message m = loaded(chatId, messageId);
         if (m != null && m.outgoing()) {
             m.setBody(newText);
             m.setEdited(true);
@@ -418,7 +418,7 @@ public class MockChatService implements ChatService, FolderForwarding {
 
     @Override
     public CompletableFuture<Void> deleteMessage(String chatId, String messageId) {
-        Message m = find(chatId, messageId);
+        Message m = loaded(chatId, messageId);
         if (m != null) {
             m.markDeleted();
             refreshPreview(Objects.requireNonNull(chats.get(chatId), chatId)); // its messages were found
@@ -429,7 +429,7 @@ public class MockChatService implements ChatService, FolderForwarding {
 
     @Override
     public CompletableFuture<Void> toggleReaction(String chatId, String messageId, String emoji) {
-        Message m = find(chatId, messageId);
+        Message m = loaded(chatId, messageId);
         if (m != null) {
             m.toggleReaction(emoji, ME);
             fireMessages(chatId);
@@ -691,11 +691,6 @@ public class MockChatService implements ChatService, FolderForwarding {
             chat.setLastActivity(keep);
         }
         fireChats();
-    }
-
-    private @Nullable Message find(String chatId, String messageId) {
-        for (Message m : messages(chatId)) if (m.id().equals(messageId)) return m;
-        return null;
     }
 
     final void fireChats() { listeners.forEach(Listener::chatsChanged); }

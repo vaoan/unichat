@@ -10,6 +10,7 @@ import app.unichat.service.ArchiveWaking.Step;
 import app.unichat.service.ArchiveWaking.Waking;
 import app.unichat.service.OlderChats.Answer;
 import app.unichat.service.OlderChats.Loading;
+import app.unichat.support.Formats;
 import app.unichat.support.I18n;
 import app.unichat.support.PathParts;
 import org.jspecify.annotations.Nullable;
@@ -120,17 +121,17 @@ public final class TaskLines {
             Saving.Now now = e.now();
             Instant at = now == null ? null : now.at();
             doing = now == null ? I18n.t("chatOptions.pastRunning") : switch (now.doing()) {
-                case LOOKING -> I18n.t("chatOptions.pastLooking", day(Objects.requireNonNull(at, MESSAGE_TIME), zone));
-                case DOWNLOADING -> I18n.t("chatOptions.pastDownloading", now.what(), day(Objects.requireNonNull(at, MESSAGE_TIME), zone))
+                case LOOKING -> I18n.t("chatOptions.pastLooking", Formats.day(Objects.requireNonNull(at, MESSAGE_TIME), zone));
+                case DOWNLOADING -> I18n.t("chatOptions.pastDownloading", now.what(), Formats.day(Objects.requireNonNull(at, MESSAGE_TIME), zone))
                         + (now.done() < 0 ? "" : " · " + Math.round(now.done() * 100) + " %");
-                case ASKING_OLDER -> at == null ? I18n.t("chatOptions.pastRunning") : I18n.t("chatOptions.pastAsking", day(at, zone));
+                case ASKING_OLDER -> at == null ? I18n.t("chatOptions.pastRunning") : I18n.t("chatOptions.pastAsking", Formats.day(at, zone));
                 case STOPPING -> I18n.t("chatOptions.pastStopping");
             };
         } else if (e.start()) {
             doing = I18n.t("chatOptions.pastAtStart");
         } else {
             Instant back = e.back();
-            doing = back == null ? "" : I18n.t("chatOptions.pastUntil", day(back, zone));
+            doing = back == null ? "" : I18n.t("chatOptions.pastUntil", Formats.day(back, zone));
         }
         return counts.isEmpty() ? doing : doing.isEmpty() ? counts : doing + "\n" + counts;
     }
@@ -138,10 +139,6 @@ public final class TaskLines {
     /** Why looking and downloading have a time: PastExplorer always gives the message's. */
     private static final String MESSAGE_TIME = "looking and downloading always say the message's time";
 
-    /** {@code at}'s day where the core's clock is ({@code zone}), never the computer's own: one rule for every window. */
-    private static String day(Instant at, ZoneId zone) {
-        return java.time.format.DateTimeFormatter.ofPattern("d MMM yyyy", I18n.locale()).format(at.atZone(zone));
-    }
 
     /** What rested waking ({@code w}), or that all is up to date after it ({@code upToDate}). */
     public static TaskLine waking(Waking w, boolean upToDate) {

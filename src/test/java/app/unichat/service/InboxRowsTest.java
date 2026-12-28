@@ -1,5 +1,7 @@
 package app.unichat.service;
 
+import app.unichat.api.WindowState.Place;
+import app.unichat.api.WindowState.View;
 import app.unichat.model.Chat;
 import app.unichat.model.Network;
 import org.junit.jupiter.api.Test;
@@ -58,7 +60,20 @@ class InboxRowsTest {
     @Test
     void searchingStillFindsChannels() {
         fill();
-        assertEquals(List.of("!general"), ids(InboxRows.build(chats, ChatFilter.DEFAULT.withQuery("gener"), Map.of())));
+        assertEquals(List.of("!general"), ids(InboxRows.build(chats, ChatFilter.of(Place.START.withSearch("gener")), Map.of())));
+    }
+
+    /** A server is found by the filter's query folded once, not folded again for each server or channel. */
+    @Test
+    void aServerIsFoundByTheQueryFoldedOnce() {
+        fill();
+        List<String> folded = new ArrayList<>();
+        ChatFilter f = new ChatFilter(ChatFilter.View.INBOX, null, null, false, "SRV", s -> {
+            folded.add(s);
+            return app.unichat.support.Folding.fold(s);
+        });
+        assertEquals(List.of("!srv"), ids(InboxRows.build(chats, f, Map.of())));
+        assertEquals(1, java.util.Collections.frequency(folded, "SRV"));
     }
 
     @Test
@@ -74,7 +89,7 @@ class InboxRowsTest {
     void anArchivedChannelLeavesItsServerAndGoesToTheArchive() {
         fill();
         chats.stream().filter(c -> c.id().equals("!memes")).findFirst().orElseThrow().setArchived(true);
-        assertTrue(ids(InboxRows.build(chats, ChatFilter.DEFAULT.withView(ChatFilter.View.ARCHIVE), Map.of())).contains("!memes"));
+        assertTrue(ids(InboxRows.build(chats, ChatFilter.of(Place.START.withView(View.ARCHIVED)), Map.of())).contains("!memes"));
         assertFalse(ids(InboxRows.channels(chats, "!srv", null, Map.of())).contains("!memes"));
         assertTrue(ids(InboxRows.build(chats, ChatFilter.DEFAULT, Map.of())).contains("!srv"), "the server stays out");
     }
@@ -83,14 +98,14 @@ class InboxRowsTest {
     void filtersApplyToServersToo() {
         fill();
         chats.get(0).setFavorite(true);
-        assertEquals(List.of("!srv"), ids(InboxRows.build(chats, ChatFilter.DEFAULT.withView(ChatFilter.View.FAVORITES), Map.of())));
-        assertEquals(List.of("!mama"), ids(InboxRows.build(chats, ChatFilter.DEFAULT.withNetwork(Network.WHATSAPP), Map.of())));
-        List<String> unread = ids(InboxRows.build(chats, ChatFilter.DEFAULT.withUnreadOnly(true), Map.of()));
+        assertEquals(List.of("!srv"), ids(InboxRows.build(chats, ChatFilter.of(Place.START.withView(View.FAVORITES)), Map.of())));
+        assertEquals(List.of("!mama"), ids(InboxRows.build(chats, ChatFilter.of(Place.START.withNetwork(Network.WHATSAPP, null)), Map.of())));
+        List<String> unread = ids(InboxRows.build(chats, ChatFilter.of(Place.START.withView(View.UNREAD)), Map.of()));
         assertEquals(List.of("!srv"), unread, "a server with unread channels counts as unread");
-        assertEquals(List.of("!srv"), ids(InboxRows.build(chats, ChatFilter.DEFAULT.withQuery("sr"), Map.of())));
+        assertEquals(List.of("!srv"), ids(InboxRows.build(chats, ChatFilter.of(Place.START.withSearch("sr")), Map.of())));
         chats.get(0).setArchived(true);
         assertFalse(ids(InboxRows.build(chats, ChatFilter.DEFAULT, Map.of())).contains("!srv"));
-        assertTrue(ids(InboxRows.build(chats, ChatFilter.DEFAULT.withView(ChatFilter.View.ARCHIVE), Map.of())).contains("!srv"));
+        assertTrue(ids(InboxRows.build(chats, ChatFilter.of(Place.START.withView(View.ARCHIVED)), Map.of())).contains("!srv"));
     }
 
     @Test

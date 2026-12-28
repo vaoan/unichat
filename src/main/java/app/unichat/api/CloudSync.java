@@ -139,8 +139,6 @@ public interface CloudSync {
 
     Status status();
 
-    VaultState vaultState();
-
     /** Runs on the cloud's thread whenever the status changes. */
     void addListener(Runnable r);
 

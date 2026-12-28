@@ -288,8 +288,8 @@ public final class Supervisor {
 
     /** After its wait, it's started again, if it's still wanted then (checked holding it: {@link Service#launch}). */
     private void scheduleRestart(Service s) {
-        long delay = Math.min(maxBackoff.toMillis(), firstBackoff.toMillis() << Math.min(s.streak.get(), 10));
-        var _ = deadlines.after(Duration.ofMillis(delay)).thenRun(() -> {
+        Duration delay = app.unichat.support.Backoff.delay(firstBackoff, maxBackoff, s.streak.get() + 1);
+        var _ = deadlines.after(delay).thenRun(() -> {
             try {
                 if (!s.launch()) return;
                 s.restarts.incrementAndGet();

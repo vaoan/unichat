@@ -426,7 +426,8 @@ public final class MainView extends StackPane {
     /** Goes to message {@code messageId} of the open chat {@code chatId}, if it's loaded (a notice about it was clicked). */
     public void showMessage(String chatId, String messageId) {
         if (!chatId.equals(currentChatId())) return;
-        svc.messages(chatId).stream().filter(m -> messageId.equals(m.id())).findFirst().ifPresent(thread::jumpToMessage);
+        var m = svc.loaded(chatId, messageId);
+        if (m != null) thread.jumpToMessage(m);
     }
 
     /**

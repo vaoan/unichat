@@ -1,5 +1,6 @@
 package app.unichat.wire;
 
+import app.unichat.model.MimeTypes;
 import org.jspecify.annotations.Nullable;
 
 import java.io.IOException;
@@ -11,8 +12,8 @@ import java.time.Instant;
 import java.util.Base64;
 import java.util.Iterator;
 import java.util.LinkedHashMap;
-import java.util.Locale;
 import java.util.Map;
+import java.util.Set;
 import java.util.concurrent.ConcurrentHashMap;
 
 /**
@@ -22,12 +23,9 @@ import java.util.concurrent.ConcurrentHashMap;
  * {@link WireServer.Limits#fileLife} after its last use, and all of them when the window goes.
  */
 final class FileHandles {
-    private static final Map<String, String> TYPES = Map.ofEntries(
-            Map.entry("jpg", "image/jpeg"), Map.entry("jpeg", "image/jpeg"), Map.entry("png", "image/png"),
-            Map.entry("gif", "image/gif"), Map.entry("webp", "image/webp"), Map.entry("avif", "image/avif"),
-            Map.entry("mp4", "video/mp4"), Map.entry("webm", "video/webm"), Map.entry("mov", "video/quicktime"),
-            Map.entry("ogg", "audio/ogg"), Map.entry("oga", "audio/ogg"), Map.entry("opus", "audio/ogg"),
-            Map.entry("mp3", "audio/mpeg"), Map.entry("m4a", "audio/mp4"), Map.entry("wav", "audio/wav"));
+    /** The types a browser may show inline (the names' table is {@link MimeTypes}): never a page, an SVG or a script. */
+    private static final Set<String> SHOWN = Set.of("image/jpeg", "image/png", "image/gif", "image/webp", "image/avif",
+            "video/mp4", "video/webm", "video/quicktime", "audio/ogg", "audio/mpeg", "audio/mp4", "audio/wav");
 
     /** A file a handle names, and its type. */
     record Opened(Path path, String type) {}
@@ -104,13 +102,11 @@ final class FileHandles {
      */
     static String type(Path file) {
         Path name = file.getFileName();
-        String text = name == null ? "" : name.toString();
-        int dot = text.lastIndexOf('.');
-        String byName = TYPES.get(dot < 0 ? "" : text.substring(dot + 1).toLowerCase(Locale.ROOT));
-        if (byName != null) return byName;
+        String byName = name == null ? null : MimeTypes.ofFileName(name.toString());
+        if (byName != null && SHOWN.contains(byName)) return byName;
         try {
             String probed = Files.probeContentType(file);
-            if (probed != null && TYPES.containsValue(probed)) return probed;
+            if (probed != null && SHOWN.contains(probed)) return probed;
         } catch (IOException e) {
             // plain bytes, then
         }

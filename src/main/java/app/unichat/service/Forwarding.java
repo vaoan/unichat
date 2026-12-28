@@ -20,7 +20,7 @@ public final class Forwarding {
      * A window's copy came without its HTML ({@link Message#html} never crosses the wire), which a forward carries on.
      */
     public static Message own(ChatReader chats, Message m) {
-        Message loaded = LoadedMessages.of(chats).find(m.chatId(), m.id());
+        Message loaded = chats.loaded(m.chatId(), m.id());
         return loaded == null ? m : loaded;
     }
 
