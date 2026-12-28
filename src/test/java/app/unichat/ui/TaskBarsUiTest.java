@@ -84,7 +84,7 @@ class TaskBarsUiTest {
     }
 
     @Test
-    void aFileTheWindowSendsShowsGoingUpFromTheCoresQueue() throws Exception {
+    void aFileInTheCoresQueueShowsGoingUpInTheWindow() throws Exception {
         CompletableFuture<Void> going = new CompletableFuture<>();
         MockChatService svc = new MockChatService() {
             @Override
@@ -104,7 +104,8 @@ class TaskBarsUiTest {
             return v;
         });
         try {
-            app.unichat.service.FileSendings.of(app.unichat.service.WindowSide.of(svc))
+            // The window's files go through its box into the core's queue (FileSendings has no role of its own): the bar draws that.
+            app.unichat.service.FileSendings.of(svc)
                     .addAll(List.of(new UploadQueue.Upload("!family:demo", file, null, SendAs.DOCUMENT)));
             FxWait.until("the upload bar shows the file", () -> view.lookupAll(".upload-bar").stream().anyMatch(b -> b.isVisible()
                     && b.lookupAll(".label").stream().anyMatch(l -> name.equals(((javafx.scene.control.Labeled) l).getText()))));

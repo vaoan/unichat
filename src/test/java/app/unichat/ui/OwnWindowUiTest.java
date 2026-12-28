@@ -70,7 +70,7 @@ class OwnWindowUiTest {
         Stage stage = FxWait.fx(Stage::new);
         MainView view = FxWait.fx(() -> new MainView(svc, stage, () -> { }, url -> { }));
         try {
-            app.unichat.service.FileSendings.of(app.unichat.service.WindowSide.of(svc))
+            app.unichat.service.FileSendings.of(svc) // the core's queue: a window's files reach it through its box
                     .addAll(List.of(new app.unichat.service.UploadQueue.Upload(CHAT, file, null, app.unichat.service.SendAs.AS_IS)));
             assertFalse(Files.exists(shared) && Files.readString(shared).contains(file.getFileName().toString()),
                     "a test window's batch is its own: no later test's window takes it up");
