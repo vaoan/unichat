@@ -1,10 +1,13 @@
 package app.unichat.support;
 
+import edu.umd.cs.findbugs.annotations.SuppressFBWarnings;
 import org.jspecify.annotations.Nullable;
 
 import java.io.File;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.util.ArrayList;
+import java.util.List;
 
 /** Command-line tools shipped inside the app's {@code app/server/} folder (gif2webp, whisper-cli). */
 public final class BundledTools {
@@ -36,9 +39,43 @@ public final class BundledTools {
 
     /** {@code exe} (exact file name) in a PATH folder, or null. */
     public static @Nullable Path onPath(String exe) {
+        return in(pathFolders(), exe);
+    }
+
+    /**
+     * A program the person installed, {@code exe} as named: on the PATH, else in the usual folders, else in {@code more};
+     * null when it's in none.
+     */
+    public static @Nullable Path installed(String exe, List<Path> more) {
+        List<Path> all = new ArrayList<>(pathFolders());
+        all.addAll(usualFolders());
+        all.addAll(more);
+        return in(all, exe);
+    }
+
+    /** A Mac app opened from Finder doesn't get the shell's PATH: where Homebrew, pip, npm and the usual installers put programs. */
+    @SuppressFBWarnings(value = "DMI_HARDCODED_ABSOLUTE_FILENAME", justification = "where Homebrew and the usual installers put programs, looked in when they aren't on the PATH")
+    public static List<Path> usualFolders() {
+        Path home = Path.of(System.getProperty("user.home"));
+        if (Os.windows()) {
+            String appData = System.getenv("APPDATA");
+            return appData == null ? List.of(home.resolve(".local/bin")) : List.of(home.resolve(".local/bin"), Path.of(appData, "npm"));
+        }
+        return List.of(Path.of("/opt/homebrew/bin"), Path.of("/usr/local/bin"), home.resolve(".local/bin"),
+                home.resolve(".npm-global/bin"), home.resolve(".claude/local"), home.resolve(".bun/bin"));
+    }
+
+    private static List<Path> pathFolders() {
+        List<Path> out = new ArrayList<>();
         for (String d : System.getenv().getOrDefault("PATH", "").split(File.pathSeparator)) {
-            if (d.isBlank()) continue;
-            Path f = Path.of(d, exe);
+            if (!d.isBlank()) out.add(Path.of(d));
+        }
+        return out;
+    }
+
+    private static @Nullable Path in(List<Path> folders, String exe) {
+        for (Path d : folders) {
+            Path f = d.resolve(exe);
             if (Files.isExecutable(f)) return f;
         }
         return null;

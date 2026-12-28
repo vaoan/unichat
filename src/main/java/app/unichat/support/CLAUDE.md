@@ -12,6 +12,7 @@ Leaf utilities, no dependencies in the project. Use them instead of writing anot
   - A notification late or missing while hidden. These keep running exactly as ever: `matrix-sync`, the reminders timer, the bridges and their log pumps, the watchdog, `WakeWatch`, the tray (`desk/Tray`), the menu-bar count. None listens to `Seen`.
   - Losing work. Paused media, learning and update checks resume; nothing queued is dropped.
   - The small cloud parts stopping. Settings, AI-learned data, texts and the vault keep syncing while hidden (small, and what restoring on another computer needs). Only media pauses.
+- `BundledTools.installed(exe, more)` finds a program the person installed (the PATH, then `usualFolders()`: Homebrew, pip's and npm's own, then the caller's): the AI programs and gallery-dl each scanned the PATH and listed Homebrew's folders themselves.
 - `Randoms` is every secret or unguessable name made here (`hex(n)`, `bytes(n)`, `shared()`): one `SecureRandom` for all (the wire's tokens, a sign-in's state, an upload's folder, the server's passwords each had their own, or a new one per call).
 - `I18n`: `.claude/rules/i18n.md`.
 

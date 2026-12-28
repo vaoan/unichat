@@ -105,7 +105,7 @@ public final class ReplyWriter {
         for (String d : System.getenv().getOrDefault("PATH", "").split(File.pathSeparator)) {
             if (!d.isBlank()) folders.add(d);
         }
-        for (Path d : AiEngine.usualFolders()) folders.add(d.toString());
+        for (Path d : app.unichat.support.BundledTools.usualFolders()) folders.add(d.toString());
         return String.join(File.pathSeparator, folders);
     }
 
