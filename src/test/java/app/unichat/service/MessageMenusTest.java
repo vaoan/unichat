@@ -335,7 +335,7 @@ class MessageMenusTest {
             assertEquals(Timeline.Quoted.LOADING, quote(t, "$1").state());
             assertEquals(I18n.t("message.loadingOriginal"), quote(t, "$1").text());
             assertEquals(Timeline.Quoted.NOT_LOADED, quote(t, "$2").state());
-            var _ = t.rows("!c", List.of());
+            var _ = t.rows("!c");
             assertTrue(told.isEmpty(), "nothing to tell while it's coming");
             Message original = text("$old", true, "¿vienes?");
             farOne.complete(original);
@@ -344,10 +344,10 @@ class MessageMenusTest {
             assertEquals(new Timeline.Reply("$old", Timeline.Quoted.FETCHED, I18n.t("common.you"), "¿vienes?",
                     I18n.t("a11y.replyingTo", I18n.t("a11y.toYou"))), came);
             int before = asks.get();
-            var _ = t.rows("!c", List.of());
+            var _ = t.rows("!c");
             assertEquals(before + 1, asks.get(), "one not had isn't asked again at each redraw, only the one that came is read again");
             t.opened("!c");
-            var _ = t.rows("!c", List.of());
+            var _ = t.rows("!c");
             assertEquals(before + 3, asks.get(), "opening the chat again asks again for what wasn't had");
         } finally {
             t.onChanged(null);
@@ -357,7 +357,9 @@ class MessageMenusTest {
     }
 
     private static Timeline.Reply quote(Timeline t, String id) {
-        return t.rows("!c", List.of()).stream().filter(r -> r instanceof Timeline.MessageRow mr && mr.message().id().equals(id))
-                .map(r -> java.util.Objects.requireNonNull(((Timeline.MessageRow) r).look().reply())).findFirst().orElseThrow();
+        for (Timeline.Row r : t.rows("!c")) {
+            if (r instanceof Timeline.MessageRow mr && mr.message().id().equals(id)) return java.util.Objects.requireNonNull(mr.look().reply());
+        }
+        throw new AssertionError("no row " + id);
     }
 }
