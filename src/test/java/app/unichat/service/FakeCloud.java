@@ -49,8 +49,6 @@ public final class FakeCloud implements CloudSync {
 
     @Override public Status status() { return status; }
 
-    @Override public VaultState vaultState() { return VaultState.NONE; }
-
     @Override public void addListener(Runnable r) { listeners.add(r); }
 
     @Override public void removeListener(Runnable r) { listeners.remove(r); }

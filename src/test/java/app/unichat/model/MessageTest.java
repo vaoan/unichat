@@ -125,8 +125,8 @@ class MessageTest {
         m.removeReaction("👍", "@a");
         assertTrue(m.reactions().isEmpty());
         m.addReaction("👍", "@a");
-        m.clearReactions();
-        assertTrue(m.reactions().isEmpty());
+        m.markDeleted();
+        assertTrue(m.reactions().isEmpty(), "a message deleted keeps no reactions");
     }
 
     @Test

@@ -98,7 +98,7 @@ class CloudVaultTest {
         CloudSync.Status s = desk.round();
         assertNull(s.error());
         assertEquals(CloudSync.VaultState.NONE, s.vault());
-        assertEquals(CloudSync.VaultState.NONE, desk.cloud.vaultState());
+        assertEquals(CloudSync.VaultState.NONE, desk.cloud.status().vault());
         assertEquals(new TreeSet<>(Set.of(SETTINGS, AI, "Unichat/Texts/" + DESK + "/" + TEXT, "Unichat/Texts/" + DESK + "/index.json", PHOTO)),
             new TreeSet<>(cloud.files.keySet()), "today's paths, and no secret, pin nor transcript plain");
         assertFalse(new String(cloud.files.get(SETTINGS), StandardCharsets.UTF_8).contains("12345"));

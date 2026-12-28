@@ -137,7 +137,7 @@ public final class Message {
     public void markDeleted() {
         deleted = true;
         setBody("");
-        clearReactions();
+        reactions = Map.of();
     }
 
     /** Whether typed text is the {@code /me waves} command, sent as an emote. */
@@ -283,8 +283,6 @@ public final class Message {
         else all.put(emoji, Collections.unmodifiableSet(users));
         reactions = Collections.unmodifiableMap(all);
     }
-
-    public void clearReactions() { reactions = Map.of(); }
 
     /** Adds or removes {@code userId}'s reaction; returns true if it is now present. */
     public boolean toggleReaction(String emoji, String userId) {
