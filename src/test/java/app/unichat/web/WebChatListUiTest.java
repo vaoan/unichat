@@ -268,9 +268,10 @@ class WebChatListUiTest {
             p.click("#new-chat");
             p.waitFor("document.querySelector('#sheet[data-kind=NEW_CHAT]') !== null");
             settled(p);
-            // from the window's top and centre: the window itself may still be taking its size as the sheet opens (seen 15 px off under load)
-            String at = "(() => { const r = document.getElementById('sheet-close').getBoundingClientRect();"
-                    + " return r.top + ',' + (r.right - document.documentElement.clientWidth / 2); })()";
+            // the sheet's top and width, and the button within it: the page around may still be taking its width (seen 15 px off in full runs)
+            String at = "(() => { const s = document.getElementById('sheet').getBoundingClientRect();"
+                    + " const r = document.getElementById('sheet-close').getBoundingClientRect();"
+                    + " return s.top + ',' + s.width + ',' + (r.top - s.top) + ',' + (s.right - r.right); })()";
             String before = p.eval(at);
             var _ = p.eval("(() => { const more = document.createElement('div'); more.style.height = '20rem';"
                     + " more.textContent = 'x'.repeat(60); more.style.whiteSpace = 'nowrap';"
