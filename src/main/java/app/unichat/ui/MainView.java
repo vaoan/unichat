@@ -3,7 +3,6 @@ package app.unichat.ui;
 import app.unichat.api.CloudSync;
 
 import app.unichat.ui.chats.ChatListPane;
-import app.unichat.ui.chats.ChatOptions;
 import app.unichat.ui.chats.CommandBar;
 import app.unichat.ui.chats.AskSheet;
 import app.unichat.ui.chats.RowMenus;
@@ -67,7 +66,6 @@ public final class MainView extends StackPane {
     private final BorderPane threadArea = new BorderPane();
     private final StackPane overlay = new StackPane();
     private Runnable protectPhoto = () -> { };
-    private Consumer<Chat> chatOptions = c -> { };
     private final Label toast = new Label();
     /** The window's keys: where the keyboard is ({@code shortcuts.state()}, read by tests too) and what the core names. */
     final WindowShortcuts shortcuts;
@@ -153,7 +151,7 @@ public final class MainView extends StackPane {
         listPane.setFooter(barsView.update());
         listPane.setFooter(barsView.alerts());
         thread = new ThreadPane(this.svc, roles.timeline(), openLink, this::toggleInfo, this::toast, audio, menus, place);
-        info = new InfoPane(this.svc, roles.timeline(), this::toggleInfo, this::toast);
+        info = new InfoPane(this.svc, roles.timeline(), menus, this::toggleInfo, this::toast);
         info.setAudio(audio);
         panel = new SidePanel(info);
         thread.setOnShowServer(id -> {
@@ -174,14 +172,19 @@ public final class MainView extends StackPane {
         offerProtectedPhotos();
         forwards = new app.unichat.ui.timeline.ForwardBar(roles.forwards(), this::openChatId);
         sheets(this.svc);
-        offerChatOptions(this.svc);
+        info.setOnJump(thread::jumpToMessage);
+        app.unichat.ui.chats.ChatOptions options = new app.unichat.ui.chats.ChatOptions(roles.settings(), card -> {
+            placeCard = card; // the core's sheet
+            showOverlay(card);
+        }, this::hideOverlay);
         app.unichat.ui.chats.OlderChatsSheet olderSheet = new app.unichat.ui.chats.OlderChatsSheet(card -> {
             placeCard = card; // the core's sheet
             showOverlay(card);
         }, this::hideOverlay, roles.older(), place);
         rail = new Rail(roles.list(), listPane::choose, menus);
         newChat = new NewChatPane(roles.newChat(), place, this.svc, this::hideOverlay);
-        sheets = new PlaceSheet(place, this, new PlaceSheet.Overlays(_ -> showNewChatSheet(), _ -> olderSheet.open(), this::hideOverlay));
+        sheets = new PlaceSheet(place, this, new PlaceSheet.Overlays(_ -> showNewChatSheet(), _ -> olderSheet.open(), options::open,
+                this::hideOverlay));
         listPane.setOnDrawn(() -> {
             app.unichat.api.WindowState.Place now = listPane.placeProperty().get();
             sheets.follow(now.sheet());
@@ -494,17 +497,10 @@ public final class MainView extends StackPane {
         toast.setTranslateX(b.getCenterX() - me.getCenterX());
     }
 
-    /** The gear among the profile's actions: the chat's own options, what it saves of what arrives among them. */
-    private void offerChatOptions(ChatService service) {
-        ChatOptions options = new ChatOptions(service, this::showOverlay, this::hideOverlay, this::toast);
-        chatOptions = chat -> options.open(chat, () -> thread.composer().focus());
-        info.setOnOptions(chatOptions);
-        info.setOnJump(thread::jumpToMessage);
-    }
-
-    /** A chat's options sheet, for the chat open (snapshot diagnostics). */
+    /** A chat's options sheet, for the chat open, asked of the core as its gear does (snapshot diagnostics). */
     public void showChatOptions() {
-        if (thread.chat() != null) chatOptions.accept(thread.chat());
+        String open = currentChatId();
+        if (open != null) place.ask(() -> { var _ = roles.list().act(open, app.unichat.api.ChatList.OPTIONS, ""); });
     }
 
     /** The clip's "Foto protegida contra IA": asks how hard, then protects and sends ({@link CloakSend}). */
@@ -652,8 +648,19 @@ public final class MainView extends StackPane {
 
     /** Opens Settings → Accounts. */
     public void showAccounts() {
+        if (settingsOverChat(app.unichat.service.pages.Book.ACCOUNTS)) return;
         showSettings();
-        SettingsWindow.select("accounts");
+        SettingsWindow.select(app.unichat.service.pages.Book.ACCOUNTS);
+    }
+
+    /**
+     * Over a chat's options (a settings page of the place's), Ajustes is asked of the core on {@code page} ("" its first)
+     * after everything told before: the options close as the place moves, then the settings window opens on it.
+     */
+    private boolean settingsOverChat(String page) {
+        if (!sheets.overChat()) return false;
+        place.ask(() -> roles.settings().show(page));
+        return true;
     }
 
     /** Filters the inbox to one network (all its accounts). */
@@ -668,6 +675,7 @@ public final class MainView extends StackPane {
     }
 
     public void showSettings() {
+        if (settingsOverChat("")) return;
         SettingsWindow.show(stage, roles, this::openChatId);
     }
 

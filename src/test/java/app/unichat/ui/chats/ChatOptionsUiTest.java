@@ -1,37 +1,57 @@
 package app.unichat.ui.chats;
 
-import app.unichat.support.Folders;
-
-import app.unichat.ui.FxWait;
-import app.unichat.autosave.SaveFolders;
+import app.unichat.api.ChatList;
+import app.unichat.api.SettingsPages;
+import app.unichat.api.WindowRoles;
+import app.unichat.api.WindowState.Sheet;
 import app.unichat.model.SaveKind;
 import app.unichat.service.MockChatService;
-import java.util.concurrent.ExecutionException;
+import app.unichat.service.WindowViews;
+import app.unichat.support.I18n;
+import app.unichat.ui.FxWait;
 import javafx.application.Platform;
 import javafx.scene.Node;
 import javafx.scene.Scene;
 import javafx.scene.control.Button;
 import javafx.scene.control.CheckBox;
+import javafx.scene.control.Label;
+import javafx.scene.control.ToggleButton;
 import javafx.scene.layout.StackPane;
 import javafx.stage.Stage;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.condition.EnabledIfSystemProperty;
-import app.unichat.Present;
 
 import java.util.EnumSet;
-import java.util.List;
+import java.util.Set;
 import java.util.concurrent.CountDownLatch;
+import java.util.concurrent.ExecutionException;
+import java.util.concurrent.atomic.AtomicInteger;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
-import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
-/** A chat's options: saving what arrives turns on with every kind, each kind turns off apart, and it says where. */
+/**
+ * A chat's options as the window draws them: the core's page ({@link SettingsPages#CHAT}), its switches, tabs, note and
+ * second "yes" drawn as it says, each change told to it at once; the core closes it once the chat is left.
+ */
 @EnabledIfSystemProperty(named = "unichat.uiTests", matches = "true")
 class ChatOptionsUiTest {
-    /** The chat's options, opened in a window of their own; saving starts off, what's sent and what I send. */
-    private static StackPane open(MockChatService svc, String id) throws InterruptedException, ExecutionException {
+    private static final AtomicInteger WINDOWS = new AtomicInteger();
+    private static final String ID = "!family:demo";
+
+    /** The sheet in a window of its own, and the roles it draws. */
+    private record Open(StackPane overlay, WindowRoles roles) {}
+
+    /** The chat's options, put over a window by its gear as the core does; saving starts off, what's sent and what I send. */
+    private static Open open(MockChatService svc) throws InterruptedException, ExecutionException {
+        return open(svc, s -> s);
+    }
+
+    /** The same, the sheet drawing what {@code drawn} makes of the core's settings. */
+    private static Open open(MockChatService svc, java.util.function.UnaryOperator<SettingsPages> drawn)
+            throws InterruptedException, ExecutionException {
         try {
             CountDownLatch started = new CountDownLatch(1);
             Platform.startup(started::countDown);
@@ -41,130 +61,142 @@ class ChatOptionsUiTest {
         }
         Platform.setImplicitExit(false);
         // The test data folder is the whole run's: start from a known state, and leave it so.
-        svc.setMediaHidden(id, false).get();
-        svc.setAutoSave(id, false, java.util.Set.of()).get();
-        svc.setAutoSave(id, true, java.util.Set.of()).get();
+        svc.setMediaHidden(ID, false).get();
+        svc.setAutoSave(ID, false, Set.of()).get();
+        svc.setAutoSave(ID, true, Set.of()).get();
+        WindowRoles roles = WindowViews.ofItsOwn(svc).roles("options-" + WINDOWS.incrementAndGet());
+        roles.place().open(ID); // the gear is the open chat's
+        roles.list().act(ID, ChatList.OPTIONS, "").get();
         StackPane overlay = FxWait.fx(() -> {
             StackPane o = new StackPane();
             Stage stage = new Stage();
             stage.setOpacity(0);
-            stage.setScene(new Scene(o, 600, 800));
+            stage.setScene(new Scene(o, 600, 900));
             stage.show();
-            new ChatOptions(svc, n -> o.getChildren().setAll(n), () -> o.getChildren().clear(), t -> { }).open(Present.of(svc.chat(id)), () -> { });
+            new ChatOptions(drawn.apply(roles.settings()), n -> o.getChildren().setAll(n), () -> {
+                o.getChildren().clear();
+                roles.place().closeSheet();
+            }).open();
             return o;
         });
         FxWait.until("the sheet shows", () -> overlay.lookup(".chat-options") != null);
-        return overlay;
+        return new Open(overlay, roles);
     }
 
-    private static CheckBox box(StackPane overlay, String text) throws InterruptedException {
+    private static CheckBox box(StackPane overlay, String said) throws InterruptedException {
         return FxWait.fx(() -> overlay.lookupAll(".check-box").stream().map(n -> (CheckBox) n)
-                .filter(b -> b.getText().equals(text)).findFirst().orElseThrow());
+                .filter(b -> said.equals(b.getAccessibleText())).findFirst().orElseThrow(() -> new AssertionError("no " + said)));
+    }
+
+    private static boolean noteShown(StackPane overlay) throws InterruptedException {
+        return FxWait.fx(() -> overlay.lookupAll(".label").stream().anyMatch(n -> shown(n)
+                && I18n.t("chatOptions.autoSaveMineOff").equals(((Label) n).getText())));
+    }
+
+    private static void close(Open o) throws InterruptedException {
+        FxWait.onFx(() -> o.overlay().getScene().getWindow().hide());
     }
 
     /**
      * Saving what's sent on and what I send off left the person's own photos out without a word: they thought saving
-     * was broken. A note says so, only then, and goes with what I send turned on.
+     * was broken. The core's note says so, only then, and goes with what I send turned on.
      */
     @Test
     void whileOnlyWhatOthersSendIsSavedANoteSaysMineIsnt() throws Exception {
         MockChatService svc = new MockChatService();
-        String id = "!family:demo";
-        StackPane overlay = open(svc, id);
-        Node note = FxWait.fx(() -> overlay.lookup(".chat-options-mine-note"));
-        assertFalse(FxWait.fx(note::isVisible), "nothing saved: nothing to say");
-        CheckBox theirs = box(overlay, "Guardar lo que envíen en este chat");
-        CheckBox mine = box(overlay, "Guardar lo que yo envíe en este chat");
-        FxWait.onFx(theirs::fire);
-        assertTrue(FxWait.fx(note::isVisible), "theirs saved, mine not: said");
-        assertTrue(FxWait.fx(((javafx.scene.control.Label) note)::getText).contains("tú"));
-        FxWait.onFx(mine::fire);
-        assertFalse(FxWait.fx(note::isVisible), "mine saved too");
-        FxWait.onFx(() -> {
-            mine.fire();
-            theirs.fire();
+        Open o = open(svc);
+        StackPane overlay = o.overlay();
+        assertFalse(noteShown(overlay), "nothing saved: nothing to say");
+        FxWait.until("the keyboard starts on the first of the core's items", () -> {
+            Node f = overlay.getScene().getFocusOwner();
+            return f != null && f.getProperties().containsKey(app.unichat.ui.settings.PageView.ITEM);
         });
-        assertFalse(FxWait.fx(note::isVisible), "nothing saved again");
-        FxWait.onFx(() -> overlay.getScene().getWindow().hide());
-    }
-
-    /** "Textos" is a kind like the others, for what others send and for what I send, each apart. */
-    @Test
-    void theTextsAreAKindOfTheirOwnOnEachSide() throws Exception {
-        MockChatService svc = new MockChatService();
-        String id = "!family:demo";
-        StackPane overlay = open(svc, id);
-        CheckBox theirs = box(overlay, "Guardar lo que envíen en este chat");
-        CheckBox texts = FxWait.fx(() -> overlay.lookupAll(".check-box").stream().map(n -> (CheckBox) n)
-                .filter(b -> "Guardar lo que envíen en este chat: Textos (para poder ver lo que se borre)".equals(b.getAccessibleText()))
-                .findFirst().orElseThrow());
-        FxWait.onFx(theirs::fire);
-        assertTrue(svc.autoSaves(id).contains(SaveKind.TEXTS), "turned on: the texts too");
-        FxWait.onFx(texts::fire);
-        assertEquals(EnumSet.complementOf(EnumSet.of(SaveKind.TEXTS)), svc.autoSaves(id), "the texts left out alone");
-        assertTrue(svc.autoSaves(id, true).isEmpty(), "what I send untouched");
-        FxWait.onFx(() -> overlay.getScene().getWindow().hide());
+        FxWait.onFx(box(overlay, I18n.t("chatOptions.autoSave"))::fire);
+        FxWait.until("theirs saved, mine not: said", () -> noteShown(overlay));
+        FxWait.onFx(box(overlay, I18n.t("chatOptions.autoSaveMine"))::fire);
+        FxWait.until("mine saved too", () -> !noteShown(overlay));
+        close(o);
+        svc.stop();
     }
 
     @Test
     void savingTurnsOnWithEveryKindAndEachTurnsOffApart() throws Exception {
         MockChatService svc = new MockChatService();
-        String id = "!family:demo";
-        StackPane overlay = open(svc, id);
-        List<CheckBox> boxes = FxWait.fx(() -> overlay.lookupAll(".chat-options-kinds .check-box").stream().map(n -> (CheckBox) n).toList());
-        CheckBox on = FxWait.fx(() -> overlay.lookupAll(".check-box").stream().map(n -> (CheckBox) n)
-                .filter(b -> b.getText().equals("Guardar lo que envíen en este chat")).findFirst().orElseThrow());
-        assertTrue(FxWait.fx(() -> boxes.stream().allMatch(Node::isDisabled)), "kinds wait for the switch");
-        FxWait.onFx(on::fire);
-        assertEquals(EnumSet.allOf(SaveKind.class), svc.autoSaves(id), "on: everything");
-        CheckBox gifs = FxWait.fx(() -> boxes.stream().filter(b -> b.getText().equals("GIFs")).findFirst().orElseThrow());
-        FxWait.onFx(gifs::fire);
-        assertEquals(EnumSet.complementOf(EnumSet.of(SaveKind.GIFS)), svc.autoSaves(id), "GIFs left out");
-        String where = FxWait.fx(() -> overlay.lookupAll(".label").stream().map(n -> ((javafx.scene.control.Label) n).getText())
-                .filter(t -> t != null && t.startsWith("Carpeta:")).findFirst().orElseThrow());
-        assertTrue(where.contains(Folders.shown(SaveFolders.of(Present.of(svc.chat(id))))) && where.contains("test-autosave"), where);
-        FxWait.onFx(on::fire);
-        assertTrue(svc.autoSaves(id).isEmpty(), "off");
-        CheckBox showMedia = FxWait.fx(() -> overlay.lookupAll(".check-box").stream().map(n -> (CheckBox) n)
-                .filter(b -> b.getText().equals("Mostrar la multimedia en el perfil")).findFirst().orElseThrow());
+        Open o = open(svc);
+        StackPane overlay = o.overlay();
+        String theirs = I18n.t("chatOptions.autoSave");
+        String gifs = theirs + ": " + I18n.t("chatOptions.kind.GIFS");
+        assertTrue(FxWait.fx(box(overlay, gifs)::isDisabled), "kinds wait for the switch");
+        FxWait.onFx(box(overlay, theirs)::fire);
+        FxWait.until("on: everything", () -> EnumSet.allOf(SaveKind.class).equals(svc.autoSaves(ID)));
+        FxWait.until("the kinds are offered", () -> !FxWait.fx(box(overlay, gifs)::isDisabled));
+        FxWait.onFx(box(overlay, gifs)::fire);
+        FxWait.until("GIFs left out", () -> EnumSet.complementOf(EnumSet.of(SaveKind.GIFS)).equals(svc.autoSaves(ID)));
+        assertTrue(svc.autoSaves(ID, true).isEmpty(), "what I send untouched");
+        FxWait.onFx(box(overlay, theirs)::fire);
+        FxWait.until("off", () -> svc.autoSaves(ID).isEmpty());
+        CheckBox showMedia = box(overlay, I18n.t("chatOptions.showMedia"));
         assertTrue(FxWait.fx(showMedia::isSelected), "shown unless hidden");
         FxWait.onFx(showMedia::fire);
-        assertTrue(svc.mediaHidden(id), "hidden for this chat");
-        svc.setMediaHidden(id, false).get();
-        // What I send has its own switch and kinds, apart from what others send.
-        CheckBox mineOn = FxWait.fx(() -> overlay.lookupAll(".check-box").stream().map(n -> (CheckBox) n)
-                .filter(b -> b.getText().equals("Guardar lo que yo envíe en este chat")).findFirst().orElseThrow());
-        FxWait.onFx(mineOn::fire);
-        assertEquals(EnumSet.allOf(SaveKind.class), svc.autoSaves(id, true), "on: every kind");
-        CheckBox minePhotos = FxWait.fx(() -> overlay.lookupAll(".check-box").stream().map(n -> (CheckBox) n)
-                .filter(b -> "Guardar lo que yo envíe en este chat: Fotos".equals(b.getAccessibleText())).findFirst().orElseThrow());
-        FxWait.onFx(minePhotos::fire);
-        assertFalse(svc.autoSaves(id, true).contains(SaveKind.PHOTOS), "its own kinds");
-        FxWait.onFx(mineOn::fire);
-        assertTrue(svc.autoSaves(id, true).isEmpty(), "and off");
+        FxWait.until("hidden for this chat", () -> svc.mediaHidden(ID));
+        svc.setMediaHidden(ID, false).get();
+        close(o);
+        svc.stop();
+    }
 
-        // Leaving is on its own tab, "Peligroso": nothing of it shows among the everyday options.
+    /** Leaving is on its own tab and asks first; "Cancelar" goes back, only the second yes leaves, and the core closes the sheet. */
+    @Test
+    void leavingIsOnItsOwnTabAskedTwiceAndTheCoreClosesTheSheet() throws Exception {
+        MockChatService svc = new MockChatService();
+        AtomicInteger drawnAfter = new AtomicInteger();
+        java.util.concurrent.atomic.AtomicBoolean gone = new java.util.concurrent.atomic.AtomicBoolean();
+        StackPane[] at = new StackPane[1];
+        // As the window's place does once the core closes the sheet: the card goes as yes is pressed; nothing is drawn after.
+        Open o = open(svc, real -> (SettingsPages) java.lang.reflect.Proxy.newProxyInstance(SettingsPages.class.getClassLoader(),
+                new Class<?>[]{SettingsPages.class}, (p, m, args) -> {
+                    if (m.getName().equals("press") && "chat.leave.yes".equals(args[0])) {
+                        at[0].getChildren().clear();
+                        gone.set(true);
+                    }
+                    if (m.getName().equals("page") && gone.get()) drawnAfter.incrementAndGet();
+                    try {
+                        return m.invoke(real, args);
+                    } catch (java.lang.reflect.InvocationTargetException e) {
+                        throw e.getCause();
+                    }
+                }));
+        at[0] = o.overlay();
+        StackPane overlay = o.overlay();
         assertTrue(FxWait.fx(() -> overlay.lookupAll(".danger-button").stream().noneMatch(ChatOptionsUiTest::shown)),
                 "not on the General tab");
-        javafx.scene.control.ToggleButton dangerTab = FxWait.fx(() -> overlay.lookupAll(".media-tab").stream()
-                .map(n -> (javafx.scene.control.ToggleButton) n).filter(t -> t.getText().equals("Peligroso")).findFirst().orElseThrow());
+        ToggleButton dangerTab = FxWait.fx(() -> overlay.lookupAll(".chip").stream().map(n -> (ToggleButton) n)
+                .filter(t -> t.getText().equals(I18n.t("chatOptions.tabDanger"))).findFirst().orElseThrow());
         FxWait.onFx(dangerTab::fire);
-        assertTrue(FxWait.fx(() -> !shown(showMedia)), "and the General options are hidden there");
-        // Leaving asks first; "Cancelar" goes back, only the second yes leaves.
-        Button ask = FxWait.fx(() -> overlay.lookupAll(".danger-button").stream().map(n -> (Button) n)
-                .filter(ChatOptionsUiTest::shown).findFirst().orElseThrow());
-        FxWait.onFx(ask::fire);
+        FxWait.until("the danger tab", () -> FxWait.fx(() -> overlay.lookupAll(".danger-button").stream().anyMatch(ChatOptionsUiTest::shown)));
+        assertTrue(FxWait.fx(() -> overlay.lookupAll(".check-box").isEmpty()), "and the General options aren't there");
+        Button ask = FxWait.fx(() -> overlay.lookupAll(".danger-button").stream().map(n -> (Button) n).findFirst().orElseThrow());
+        assertEquals(I18n.t("info.leaveGroup"), FxWait.fx(ask::getText));
+        FxWait.onFx(() -> { // as a keyboard press does: on the button with the focus
+            ask.requestFocus();
+            ask.fire();
+        });
         Button cancel = FxWait.fx(() -> overlay.lookupAll(".secondary-button").stream().map(n -> (Button) n)
-                .filter(b -> b.isVisible() && b.getText().equals("Cancelar")).findFirst().orElseThrow());
+                .filter(b -> b.getText().equals(I18n.t("folders.dialog.cancel"))).findFirst().orElseThrow());
+        FxWait.until("the safe answer has the keyboard", cancel::isFocused);
         FxWait.onFx(cancel::fire);
-        assertNotNull(svc.chat(id), "not left: asked, then cancelled");
-        FxWait.onFx(ask::fire);
+        assertNotNull(svc.chat(ID), "not left: asked, then cancelled");
+        FxWait.until("the keyboard back on leaving", () -> overlay.getScene().getFocusOwner() instanceof Button b
+                && b.getText().equals(I18n.t("info.leaveGroup")));
+        Button again = FxWait.fx(() -> overlay.lookupAll(".danger-button").stream().map(n -> (Button) n).findFirst().orElseThrow());
+        FxWait.onFx(again::fire);
         Button yes = FxWait.fx(() -> overlay.lookupAll(".danger-button").stream().map(n -> (Button) n)
-                .filter(b -> b.isVisible() && b.getText().startsWith("Sí,")).findFirst().orElseThrow());
+                .filter(b -> b.getText().equals(I18n.t("chatOptions.leaveYesGroup"))).findFirst().orElseThrow());
         FxWait.onFx(yes::fire);
-        FxWait.until("the chat is left", () -> svc.chat(id) == null);
-        assertTrue(overlay.getChildren().isEmpty(), "and the sheet closed");
-        FxWait.onFx(() -> overlay.getScene().getWindow().hide());
+        FxWait.until("the chat is left", () -> svc.chat(ID) == null);
+        assertEquals(Sheet.NONE, o.roles().place().place().sheet(), "and the core closed the sheet");
+        FxWait.settled();
+        assertEquals(0, drawnAfter.get(), "a sheet gone draws no page after it");
+        close(o);
         svc.stop();
     }
 

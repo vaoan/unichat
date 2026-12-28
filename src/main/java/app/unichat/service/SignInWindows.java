@@ -23,7 +23,7 @@ import java.util.concurrent.ConcurrentHashMap;
  */
 final class SignInWindows {
     /** The settings page "back" from the picker leads to. */
-    static final String ACCOUNTS = "accounts";
+    static final String ACCOUNTS = app.unichat.service.pages.Book.ACCOUNTS;
 
     private final WindowViews views;
     private final Map<String, WindowSignIns> running = new ConcurrentHashMap<>();

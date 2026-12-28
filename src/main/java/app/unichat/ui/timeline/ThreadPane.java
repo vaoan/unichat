@@ -119,14 +119,10 @@ public final class ThreadPane extends BorderPane {
         app.unichat.api.Picks picks = composer.picks(); // the core's library, every window's
         media = new MessageMedia(svc, timeline, openLink, toast, picks::seen, this::getScene, audio);
         messageActions = new MessageActionsUi(svc, timeline, toast, composer, media, () -> chat, picks, this::getScene, this::jumpTo);
-        favButton = Icons.iconButton(Icons.STAR, I18n.t("thread.favorite"), () -> {
-            Chat c = chat; // the header's buttons show only with a chat open
-            if (c != null) { var _ = svc.setFavorite(c.id(), !c.favorite()); }
-        });
-        archiveButton = Icons.iconButton(Icons.ARCHIVE, I18n.t("thread.archive", Shortcuts.keysOf(app.unichat.api.KeyAction.ARCHIVE)), () -> {
-            Chat c = chat;
-            if (c != null) { var _ = svc.setArchived(c.id(), !c.archived()); }
-        });
+        // The header's buttons show only with a chat open; each does the core's action of the chat's panel (its menu's).
+        favButton = Icons.iconButton(Icons.STAR, I18n.t("thread.favorite"), () -> round("favorite"));
+        archiveButton = Icons.iconButton(Icons.ARCHIVE, I18n.t("thread.archive", Shortcuts.keysOf(app.unichat.api.KeyAction.ARCHIVE)),
+                () -> round("archive"));
         configureTimeline();
         selection = new MessageSelection(list, this::showSelectionBar);
         forwarding = new MessageSelection.Purpose("select.forward", "primary-button",
@@ -221,6 +217,14 @@ public final class ThreadPane extends BorderPane {
         HBox buttons = new HBox(10, scroll.following(), favButton, archiveButton, infoButton, more);
         buttons.setAlignment(Pos.CENTER_LEFT);
         return buttons;
+    }
+
+    /** The open chat's panel action led by {@code icon} ({@code ChatList.info}), done as its menu's item. */
+    private void round(String icon) {
+        Chat c = chat;
+        if (c == null) return;
+        menus.list().info(c.id()).actions().stream().filter(a -> a.icon().equals(icon)).findFirst()
+                .ifPresent(a -> menus.choose(c.id(), a.item(), () -> { }));
     }
 
     private void configureTimeline() {

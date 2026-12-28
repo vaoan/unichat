@@ -7,7 +7,6 @@ import app.unichat.api.SettingsPages.Option;
 import app.unichat.api.SettingsPages.Tone;
 import app.unichat.model.Network;
 import app.unichat.service.BridgeUpdateTexts;
-import app.unichat.service.FolderMoveWords;
 import app.unichat.service.Saving;
 import app.unichat.service.Savings;
 import app.unichat.service.StickerMode;
@@ -95,11 +94,7 @@ final class NetworksPage implements PageMaker {
 
     /** The base folder moves to {@code folder} (null: the default), and the window hears what moved with it, or why nothing could. */
     private static void moveTo(@Nullable Path folder, Context c) {
-        var _ = Savings.of(c.svc()).setBase(folder).whenComplete((moved, err) -> {
-            String said = FolderMoveWords.of(moved, err);
-            if (said != null) c.toast().accept(said);
-            c.changed().run();
-        });
+        FolderStep.moved(Savings.of(c.svc()).setBase(folder), c);
     }
 
     private static void stickerMode(Form f, Network n) {

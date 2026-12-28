@@ -261,6 +261,11 @@ final class ChatLists implements ChatList {
     }
 
     @Override
+    public Info info(String chatId) {
+        return new ChatInfos(views, window).info(chatId);
+    }
+
+    @Override
     public List<MenuItem> menu(String rowId) {
         return new ChatMenus(views, window).menu(rowId);
     }

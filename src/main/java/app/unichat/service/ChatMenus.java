@@ -70,6 +70,7 @@ final class ChatMenus {
      * for a blank name.
      */
     CompletableFuture<Void> act(String rowId, String itemId, String text) {
+        if (ChatList.OPTIONS.equals(itemId)) return options(rowId);
         MenuItem item = MenuItem.find(menu(rowId), itemId);
         if (item == null || !item.enabled() || !item.items().isEmpty()) {
             return CompletableFuture.failedFuture(new IllegalStateException(I18n.t("menu.gone")));
@@ -97,6 +98,17 @@ final class ChatMenus {
             String notice = DiscordArchiveTexts.archived(svc, c);
             if (notice != null) views.toasts().tellLong(window, notice);
         });
+    }
+
+    /**
+     * The open chat's own options ({@link ChatList#info}'s last action), over it: the panel is the open chat's, so one
+     * that isn't open (another opened meanwhile) is refused, as a server, which has none.
+     */
+    private CompletableFuture<Void> options(String chatId) {
+        Chat c = svc().chat(chatId);
+        if (c == null || c.space() || !chatId.equals(views.states().of(window).place().chatId())) return gone();
+        views.settings(window).show(app.unichat.api.SettingsPages.CHAT);
+        return done();
     }
 
     private static CompletableFuture<Void> gone() {

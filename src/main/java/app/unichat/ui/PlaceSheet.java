@@ -20,7 +20,7 @@ final class PlaceSheet {
     private static final String CLOSED = "unichat.sheetClosed";
 
     /** How the window draws the sheets that go in its overlay ({@code close} tells {@link #overlayClosed} too). */
-    record Overlays(Consumer<@Nullable Network> newChat, Consumer<@Nullable Network> olderChats, Runnable close) {}
+    record Overlays(Consumer<@Nullable Network> newChat, Consumer<@Nullable Network> olderChats, Runnable chatOptions, Runnable close) {}
 
     private final KeptPlace place;
     private final MainView view;
@@ -52,7 +52,7 @@ final class PlaceSheet {
         switch (s.kind()) {
             case NONE -> {
                 Stage settings = SettingsWindow.current();
-                if (was.kind() == Sheet.Kind.SETTINGS && settings != null) settings.close();
+                if (SettingsWindow.draws(was) && settings != null) settings.close();
             }
             case NEW_CHAT -> overlays.newChat().accept(s.network());
             case OLDER_CHATS -> overlays.olderChats().accept(s.network());
@@ -60,13 +60,21 @@ final class PlaceSheet {
         }
     }
 
+    /** Whether a chat's options are drawn over the window now. */
+    boolean overChat() { return overChat(shown); }
+
     /** The person closed the overlay: a sheet the core put there goes, told to it. */
     void overlayClosed() {
         if (!following && inOverlay(shown)) closed();
     }
 
     private static boolean inOverlay(Sheet s) {
-        return s.kind() == Sheet.Kind.NEW_CHAT || s.kind() == Sheet.Kind.OLDER_CHATS;
+        return s.kind() == Sheet.Kind.NEW_CHAT || s.kind() == Sheet.Kind.OLDER_CHATS || overChat(s);
+    }
+
+    /** A chat's own options: a settings page drawn over the chat, not in the settings window. */
+    private static boolean overChat(Sheet s) {
+        return s.kind() == Sheet.Kind.SETTINGS && !SettingsWindow.draws(s);
     }
 
     private void closed() {
@@ -76,6 +84,11 @@ final class PlaceSheet {
 
     /** The settings on {@code s}'s page; their window closing is told back once. */
     private void settings(Sheet s) {
+        if (overChat(s)) {
+            SettingsWindow.close(); // the core moved its sheet over the chat: the window tells it nothing (its own sheet is gone)
+            overlays.chatOptions().run();
+            return;
+        }
         switch (s.page()) {
             case "addAccount" -> view.addAccount(s.network());
             case "" -> view.showSettings();
@@ -87,7 +100,7 @@ final class PlaceSheet {
         Stage window = SettingsWindow.current();
         if (window == null) return;
         boolean hooked = window.getProperties().containsKey(CLOSED);
-        Runnable heard = () -> { if (shown.kind() == Sheet.Kind.SETTINGS) closed(); };
+        Runnable heard = () -> { if (SettingsWindow.draws(shown)) closed(); };
         window.getProperties().put(CLOSED, heard); // the latest view's: a view built again tells its own
         if (!hooked) window.addEventHandler(WindowEvent.WINDOW_HIDDEN, e -> {
             if (window.getProperties().get(CLOSED) instanceof Runnable r) r.run();

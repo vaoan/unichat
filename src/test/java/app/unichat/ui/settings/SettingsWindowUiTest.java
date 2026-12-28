@@ -151,6 +151,58 @@ class SettingsWindowUiTest {
         assertEquals(java.util.List.of("test-window"), left, "closed: left, once");
     }
 
+    /** A page is named by its id alone: the start of its shown title, which changes with the language, is no page. */
+    @Test
+    void aPageIsChosenByItsIdNeverByItsTitle() throws Exception {
+        open("notifications");
+        String about = FxWait.fx(() -> roles.settings().nav().stream().filter(n -> n.id().equals("about")).findFirst().orElseThrow().title());
+        boolean refused = FxWait.fx(() -> {
+            try {
+                SettingsWindow.select(about);
+                return false;
+            } catch (IllegalArgumentException e) {
+                return true;
+            }
+        });
+        assertTrue(refused, "a title is refused by the core");
+        assertEquals("notifications", SettingsWindow.currentPage());
+        FxWait.onFx(() -> SettingsWindow.select("about"));
+        assertEquals("about", SettingsWindow.currentPage(), "its id shows it");
+    }
+
+    /** With no settings page placed, the window opens on the core's first page, whichever it is: it names none itself. */
+    @Test
+    void withNoPagePlacedItOpensOnTheCoresFirst() throws Exception {
+        open("", app.unichat.api.WindowState.Sheet.NONE, new app.unichat.service.pages.Book(java.util.List.of(line("first"), line("second"))));
+        assertEquals("first", SettingsWindow.currentPage());
+    }
+
+    /** A chat's options over the window are no page of the settings window's: opened then, it shows the core's first. */
+    @Test
+    void overAChatsOptionsItOpensOnTheCoresFirstAndLeavesThemAlone() throws Exception {
+        open("", new app.unichat.api.WindowState.Sheet(app.unichat.api.WindowState.Sheet.Kind.SETTINGS, null,
+                app.unichat.api.SettingsPages.CHAT));
+        assertEquals(app.unichat.service.pages.Book.ACCOUNTS, SettingsWindow.currentPage());
+        assertFalse(SettingsWindow.draws(new app.unichat.api.WindowState.Sheet(app.unichat.api.WindowState.Sheet.Kind.SETTINGS, null,
+                app.unichat.api.SettingsPages.CHAT)));
+    }
+
+    /** A listed page of one line. */
+    private static app.unichat.service.pages.PageMaker line(String id) {
+        return new app.unichat.service.pages.PageMaker() {
+            @Override public String id() { return id; }
+
+            @Override public String titleKey() { return "settings.title"; }
+
+            @Override public boolean listed() { return true; }
+
+            @Override
+            public app.unichat.service.pages.Drawn draw(app.unichat.service.pages.Context c) {
+                return new app.unichat.service.pages.Form(id, id).text(id + ".line", id, "", app.unichat.api.SettingsPages.Tone.PLAIN).done();
+            }
+        };
+    }
+
     /** A page of the core's shows a change made elsewhere, on the same controls. */
     @Test
     void aCorePageShowsAChangeFromElsewhere() throws Exception {

@@ -6,6 +6,9 @@ import java.util.Set;
 
 /** The settings pages in order, by id: the first is what a window shows for a page it doesn't name or that isn't one. */
 public final class Book {
+    /** The accounts' page: the first, the one Ajustes opens on by itself ({@code show("")}). */
+    public static final String ACCOUNTS = "accounts";
+
     /** Pages reached from another, shown as the first until theirs is here: signing in is phase 7's. */
     private static final Set<String> LATER = Set.of(SignIns.PAGE);
 
@@ -32,7 +35,8 @@ public final class Book {
                 new GifsPage(),
                 new ShortcutsPage(),
                 new AboutPage(),
-                new RecoverPage()));
+                new RecoverPage(),
+                new ChatOptionsPage()));
     }
 
     /** The pages the list shows, in order. */

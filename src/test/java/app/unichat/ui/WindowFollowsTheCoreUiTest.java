@@ -70,11 +70,37 @@ class WindowFollowsTheCoreUiTest {
         FxWait.until("nor on its star", () -> !star(view).getStyleClass().contains("active"));
     }
 
+    /** The header's archive button is the core's action of the chat's panel, done as its menu's item. */
+    @Test
+    void theHeadersArchiveButtonArchivesAsTheCoreDoes() throws Exception {
+        OverTheWire.on();
+        MockChatService svc = new MockChatService();
+        String id = "!family:demo";
+        assertFalse(Present.of(svc.chat(id)).archived(), "a chat that isn't archived yet");
+        MainView view = FxWait.fx(() -> {
+            Stage s = new Stage();
+            stage = s;
+            MainView v = new MainView(svc, s, () -> { }, url -> { });
+            s.setScene(new Scene(v, 1100, 760));
+            s.show();
+            v.openChatId(id);
+            return v;
+        });
+        FxWait.until("the chat open", () -> id.equals(view.currentChatId()));
+        FxWait.onFx(() -> button(view, I18n.t("thread.archive", Shortcuts.keysOf(app.unichat.api.KeyAction.ARCHIVE))).fire());
+        FxWait.until("archived in the core", () -> Present.of(svc.chat(id)).archived());
+        svc.setArchived(id, false).get(); // the demo's data is the whole run's
+    }
+
     private static Button star(MainView view) {
-        String text = I18n.t("thread.favorite");
+        return button(view, I18n.t("thread.favorite"));
+    }
+
+    private static Button button(MainView view, String text) {
         for (Node n : view.lookupAll(".button")) {
             if (n instanceof Button b && text.equals(b.getAccessibleText())) return b;
         }
-        throw new IllegalStateException("no star in the header");
+        throw new IllegalStateException("no " + text + " in the header");
     }
+
 }

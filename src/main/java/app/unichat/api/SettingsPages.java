@@ -15,6 +15,12 @@ public interface SettingsPages extends ItemActions {
     String HELD = "•";
 
     /**
+     * The open chat's own options: a page drawn over the chat (a window's sheet), not among the settings, for the chat its
+     * place has open. The core closes it once the chat is left.
+     */
+    String CHAT = "chatOptions";
+
+    /**
      * What an item is, and so how a window draws it and what it may send for it.
      * <ul>
      * <li>{@code TEXT}: a line ({@code label}) with its {@link Tone}; sends nothing.</li>
