@@ -431,7 +431,7 @@ public final class Composer extends VBox {
         for (app.unichat.api.MessageBox.Way w : shown.attach()) {
             javafx.scene.control.MenuItem item = new javafx.scene.control.MenuItem(w.label(), Icons.icon(icon(w.icon()), 16));
             item.setOnAction(e -> {
-                if ("protected".equals(w.id())) {
+                if (w.sheet()) {
                     if (onProtect != null) onProtect.run();
                 } else {
                     choose(w);
@@ -483,12 +483,6 @@ public final class Composer extends VBox {
 
     /** A key let go: the next ⌘I or ⌘O asks again (held, it asks once). */
     public void aiKeyReleased() { ai.keyReleased(); }
-
-    /** {@code view} once its message went: no mode, as the core will say when it has it. */
-    private static app.unichat.api.MessageBox.BoxView sent(app.unichat.api.MessageBox.BoxView view) {
-        return new app.unichat.api.MessageBox.BoxView(view.chatId(), app.unichat.api.MessageBox.Mode.NONE, "", "", view.placeholder(),
-                view.a11y(), view.help(), view.micWhenEmpty(), view.attach(), view.formats(), view.recording(), view.statuses());
-    }
 
     /** {@code formatId} on what's selected, as the core edits it (the same text when the chat doesn't show it). */
     private void format(String formatId) {
@@ -552,9 +546,7 @@ public final class Composer extends VBox {
         drafts.call(() -> { var _ = box.send(open, text); });
         input.clear();
         drafts.setDraft(open, "");
-        shown = sent(shown); // what the core makes of it, drawn at once
-        updateBanner();
-        refreshVoice();
+        refreshVoice(); // the box is empty now; its mode is the core's to say (onChanged)
     }
 
     /** What the box holds, as it's typed: stickers are suggested from it. */

@@ -48,7 +48,4 @@ final class OlderBar {
     }
 
     boolean shown() { return box.isVisible(); }
-
-    /** Whether it says it's loading. */
-    boolean loading() { return load.getStyleClass().contains("loading"); }
 }

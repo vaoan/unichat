@@ -16,12 +16,13 @@ import java.util.List;
 final class BusinessButtons {
     private BusinessButtons() {}
 
-    static Node of(List<String> buttons, double width) {
+    /** {@code labels}: the buttons in words, as the core says them ({@code Timeline.Look.buttons}). */
+    static Node of(List<String> labels, double width) {
         FlowPane row = new FlowPane(6, 6);
         row.setPrefWrapLength(width);
         row.getStyleClass().add("business-buttons");
-        for (String b : buttons) {
-            Label chip = new Label(label(b));
+        for (String b : labels) {
+            Label chip = new Label(b);
             chip.getStyleClass().add("business-button");
             chip.setWrapText(true);
             chip.setMaxWidth(width);
@@ -35,15 +36,5 @@ final class BusinessButtons {
         VBox box = new VBox(4, row, note);
         box.setMaxWidth(width);
         return box;
-    }
-
-    /** What a button says: the bridge gives some by their internal name (review_and_pay), shown in words. */
-    static String label(String raw) {
-        if (!raw.matches("[a-z][a-z0-9_]*")) return raw;
-        String key = "business.button." + raw;
-        String known = I18n.t(key);
-        if (!known.equals(key)) return known;
-        String words = raw.replace('_', ' ');
-        return Character.toUpperCase(words.charAt(0)) + words.substring(1);
     }
 }

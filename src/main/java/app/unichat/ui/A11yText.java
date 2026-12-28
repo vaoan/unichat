@@ -12,12 +12,15 @@ import java.time.ZoneId;
 public final class A11yText {
     private A11yText() { }
 
-    /** A message row. {@code replied} is the message it answers if loaded, {@code transcript} its voice note's text if done. */
-    public static String message(Message m, @Nullable Message replied, @Nullable String transcript, ZoneId zone) {
+    /**
+     * A message row. {@code replying}: what the core says of the message it answers ("respondiendo a Ana", {@code
+     * Timeline.Reply.a11y}; "" when none or unknown), {@code transcript} its voice note's text if done.
+     */
+    public static String message(Message m, String replying, @Nullable String transcript, ZoneId zone) {
         StringBuilder sb = new StringBuilder(m.outgoing() ? I18n.t("common.you") : m.senderName());
         sb.append(", ").append(Formats.time(m.timestamp(), zone)).append(": ");
         if (m.type() == MessageType.SYSTEM) return m.body();
-        if (replied != null) sb.append(I18n.t("a11y.replyingTo", replied.outgoing() ? I18n.t("a11y.toYou") : replied.senderName())).append(". ");
+        if (!replying.isEmpty()) sb.append(replying).append(". ");
         sb.append(switch (m.type()) {
             case IMAGE -> I18n.t("media.image") + (m.fileName() == null ? "" : " " + m.fileName())
                     + (m.caption() == null ? "" : ". " + m.caption());

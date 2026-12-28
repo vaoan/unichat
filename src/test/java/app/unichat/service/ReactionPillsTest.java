@@ -30,11 +30,13 @@ class ReactionPillsTest {
         Pill like = pills.get(0);
         assertEquals("👍", like.reaction());
         assertEquals(2, like.count());
+        assertEquals("2", like.countText(), "how many, beside it");
         assertTrue(like.mine());
         assertEquals("Ana, " + I18n.t("common.you"), like.who(), "names, you as you");
         assertEquals(I18n.t("message.reactionMine", m.reactionLabel("👍"), 2), like.a11y());
         Pill laugh = pills.get(1);
         assertFalse(laugh.mine());
         assertEquals("@nadie", laugh.who(), "one not in the chat by their id");
+        assertEquals("", laugh.countText(), "one alone shows no number");
     }
 }

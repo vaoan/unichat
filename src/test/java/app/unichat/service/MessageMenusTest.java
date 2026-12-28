@@ -61,7 +61,8 @@ class MessageMenusTest {
     private Chat chat;
 
     @BeforeEach
-    void start() {
+    void start() throws java.io.IOException {
+        freshLibrary(); // the run's data folder: no reactions nor favourites of another test's
         views = WindowViews.start(svc, WindowStates.inMemory(), new ManualLater(), Clock.fixed(NOW, ZoneId.of("UTC")));
         timeline = views.timeline("w");
         chat = whatsapp();
@@ -78,8 +79,15 @@ class MessageMenusTest {
         return c;
     }
 
+    /** The media library every window shares, read again from nothing. */
+    private static void freshLibrary() throws java.io.IOException {
+        java.nio.file.Files.deleteIfExists(app.unichat.settings.Settings.dataDir().resolve("media-library.json"));
+        app.unichat.service.picks.Libraries.forget();
+    }
+
     @AfterEach
-    void stop() {
+    void stop() throws java.io.IOException {
+        freshLibrary();
         WindowViews.forget(svc);
         svc.stop();
     }
@@ -94,15 +102,14 @@ class MessageMenusTest {
         return timeline.menu("!c", id, asking).stream().map(MessageItem::act).toList();
     }
 
-    private static Asking reactions() { return new Asking(SIX, false, false); }
 
     @Test
     void aTextOfMineHasItsItemsInTheMenusOrder() {
         svc.say("!c", text("$1", true, "hola"));
         assertEquals(List.of(Act.REPLY, Act.COPY, Act.FORWARD, Act.PIN, Act.EDIT, Act.CAPTURE,
                 Act.REACT, Act.REACT, Act.REACT, Act.REACT, Act.REACT, Act.REACT, Act.DELETE_FOR_ALL, Act.DELETE_SEVERAL),
-                acts("$1", reactions()));
-        List<MessageItem> items = timeline.menu("!c", "$1", reactions());
+                acts("$1", Asking.NONE));
+        List<MessageItem> items = timeline.menu("!c", "$1", Asking.NONE);
         assertEquals(I18n.t("message.reply"), items.getFirst().label(), "in the person's words");
         assertEquals("hola", items.get(1).value(), "copy carries what it says");
         MessageItem firstReaction = items.get(6);
@@ -127,12 +134,12 @@ class MessageMenusTest {
     @Test
     void theAisItemsOnlyWithTheAiOnAndFixNotWhileFixing() {
         svc.say("!c", text("$1", true, "hola"));
-        MessageMenus on = new MessageMenus(svc, svc::loaded, Clock.fixed(NOW, ZoneId.of("UTC")), () -> true, t -> { });
-        MessageMenus off = new MessageMenus(svc, svc::loaded, Clock.fixed(NOW, ZoneId.of("UTC")), () -> false, t -> { });
+        MessageMenus on = new MessageMenus(svc, svc::loaded, MessageMenus.Library.NONE, Clock.fixed(NOW, ZoneId.of("UTC")), () -> true, t -> { });
+        MessageMenus off = new MessageMenus(svc, svc::loaded, MessageMenus.Library.NONE, Clock.fixed(NOW, ZoneId.of("UTC")), () -> false, t -> { });
         Message m = svc.messages("!c").getFirst();
         List<Act> withAi = on.menu(chat, m, Asking.NONE).stream().map(MessageItem::act).toList();
         assertTrue(withAi.containsAll(List.of(Act.REPLY_WITH_AI, Act.FIX)));
-        List<Act> fixing = on.menu(chat, m, new Asking(List.of(), false, true)).stream().map(MessageItem::act).toList();
+        List<Act> fixing = on.menu(chat, m, new Asking(true)).stream().map(MessageItem::act).toList();
         assertFalse(fixing.contains(Act.FIX), "its row already says it's being corrected");
         List<Act> without = off.menu(chat, m, Asking.NONE).stream().map(MessageItem::act).toList();
         assertFalse(without.contains(Act.REPLY_WITH_AI) || without.contains(Act.FIX));
@@ -165,7 +172,9 @@ class MessageMenusTest {
         assertEquals(I18n.t("message.addFavorite"), label(notYet, Act.FAVORITE));
         MessageItem set = notYet.stream().filter(i -> i.act() == Act.SHOW_SET).findFirst().orElseThrow();
         assertEquals("https://t.me/addstickers/cats", set.value());
-        assertEquals(I18n.t("message.removeFavorite"), label(timeline.menu("!c", "$1", new Asking(List.of(), true, false)), Act.FAVORITE));
+        assertTrue(views.composing().picks("w").toggleFavorite(app.unichat.model.MediaLibrary.of(s)), "made a favourite in the core's library");
+        assertEquals(I18n.t("message.removeFavorite"), label(timeline.menu("!c", "$1", Asking.NONE), Act.FAVORITE),
+                "the core's library says it's one: the window passes nothing");
     }
 
     private static String label(List<MessageItem> items, Act act) {
@@ -177,15 +186,15 @@ class MessageMenusTest {
         Message m = text("$1", false, "");
         m.setDeleted(true);
         svc.say("!c", m);
-        assertEquals(List.of(Act.SAVED_TEXT), acts("$1", reactions()));
-        assertEquals(I18n.t("message.savedText"), timeline.menu("!c", "$1", reactions()).getFirst().label());
-        assertFalse(timeline.hover("!c", "$1", reactions()).react());
+        assertEquals(List.of(Act.SAVED_TEXT), acts("$1", Asking.NONE));
+        assertEquals(I18n.t("message.savedText"), timeline.menu("!c", "$1", Asking.NONE).getFirst().label());
+        assertFalse(timeline.hover("!c", "$1").react());
     }
 
     @Test
     void theHoverOffersTheChatsReactionsAndReply() {
         svc.say("!c", text("$1", false, "hola"));
-        Timeline.Hover h = timeline.hover("!c", "$1", reactions());
+        Timeline.Hover h = timeline.hover("!c", "$1");
         assertTrue(h.react() && h.reply() && h.more());
         assertEquals(SIX, h.quick());
         assertEquals(Set.of(Act.REPLY, Act.COPY, Act.FORWARD, Act.PIN, Act.CAPTURE), timeline.offers("!c", "$1"));
@@ -193,9 +202,9 @@ class MessageMenusTest {
 
     @Test
     void aMessageTheChatDoesntHaveOffersNothing() {
-        assertEquals(List.of(), timeline.menu("!c", "$gone", reactions()));
+        assertEquals(List.of(), timeline.menu("!c", "$gone", Asking.NONE));
         assertEquals(Set.of(), timeline.offers("!c", "$gone"));
-        assertFalse(timeline.hover("!nochat", "$1", reactions()).react());
+        assertFalse(timeline.hover("!nochat", "$1").react());
         assertEquals(List.of(), timeline.reactions("!c", "$gone"));
         assertNull(timeline.header("!nochat"), "no header for a chat the session doesn't have");
     }
@@ -265,7 +274,7 @@ class MessageMenusTest {
             Timeline t = own.timeline("w");
             var _ = t.rows("!c");
             int afterRows = copies.get();
-            var _ = t.hover("!c", "$1", Asking.NONE);
+            var _ = t.hover("!c", "$1");
             var _ = t.reactions("!c", "$1");
             assertTrue(t.menu("!c", "$1", Asking.NONE).stream().anyMatch(i -> i.act() == Act.GO_TO_REPLIED && i.value().equals("$0")));
             assertEquals(afterRows, copies.get(), "the rows' messages, never the whole chat copied again for each");
@@ -282,5 +291,73 @@ class MessageMenusTest {
         assertEquals(I18n.t("menu.gone"), java.util.Objects.requireNonNull(gone.getCause()).getMessage(), "not pinned: nothing to unpin");
         assertThrows(ExecutionException.class, () -> timeline.act("!c", "$1", "COPY", Asking.NONE).get(), "copying is the window's");
         assertThrows(ExecutionException.class, () -> timeline.act("!c", "$gone", "PIN", Asking.NONE).get());
+    }
+
+    /** Reacting is the core's: one put on counts towards the quick ones, one taken away doesn't, the window counts nothing. */
+    @Test
+    void aReactionPutOnCountsTowardsTheQuickOnesAndOneTakenAwayDoesnt() throws Exception {
+        Message theirs = text("$1", false, "hola");
+        svc.say("!c", theirs);
+        timeline.react("!c", "$1", "🫠").get();
+        assertEquals(List.of("$1 🫠"), svc.reacted, "put on through the service");
+        assertEquals("🫠", timeline.hover("!c", "$1").quick().getFirst(), "the one used comes first");
+        assertEquals(SIX.size(), timeline.hover("!c", "$1").quick().size(), "still six");
+        theirs.addReaction("🔥", MockChatService.ME);
+        for (int i = 0; i < 3; i++) timeline.react("!c", "$1", "🔥").get(); // already mine: taken away, three times
+        assertEquals("🫠", timeline.hover("!c", "$1").quick().getFirst(), "taking one away is no use of it");
+        ExecutionException gone = assertThrows(ExecutionException.class, () -> timeline.react("!c", "$gone", "🫠").get());
+        assertEquals(I18n.t("menu.gone"), java.util.Objects.requireNonNull(gone.getCause()).getMessage());
+    }
+
+    /** A reply far back: the core asks for it on its own, says it's coming, and tells the window when it came. */
+    @Test
+    void aReplyFarBackIsAskedForAndTheWindowToldWhenItComes() {
+        CompletableFuture<@org.jspecify.annotations.Nullable Message> farOne = new CompletableFuture<>();
+        java.util.concurrent.atomic.AtomicInteger asks = new java.util.concurrent.atomic.AtomicInteger();
+        TimelineService far = new TimelineService() {
+            @Override public CompletableFuture<@org.jspecify.annotations.Nullable Message> message(String chatId, String messageId) {
+                asks.incrementAndGet();
+                if ("$old".equals(messageId)) return farOne;
+                return CompletableFuture.completedFuture(null);
+            }
+        };
+        far.put(chat);
+        Message reply = text("$1", false, "sí");
+        reply.setReplyToId("$old");
+        Message lost = text("$2", false, "también");
+        lost.setReplyToId("$lost");
+        far.say("!c", reply, lost);
+        WindowViews own = WindowViews.start(far, WindowStates.inMemory(), new ManualLater(), Clock.fixed(NOW, ZoneId.of("UTC")));
+        List<String> told = new CopyOnWriteArrayList<>();
+        Timeline t = own.timeline("w");
+        try {
+            t.onChanged(told::add);
+            assertEquals(Timeline.Quoted.LOADING, quote(t, "$1").state());
+            assertEquals(I18n.t("message.loadingOriginal"), quote(t, "$1").text());
+            assertEquals(Timeline.Quoted.NOT_LOADED, quote(t, "$2").state());
+            var _ = t.rows("!c", List.of());
+            assertTrue(told.isEmpty(), "nothing to tell while it's coming");
+            Message original = text("$old", true, "¿vienes?");
+            farOne.complete(original);
+            assertEquals(List.of("!c"), told, "told once it came");
+            Timeline.Reply came = quote(t, "$1");
+            assertEquals(new Timeline.Reply("$old", Timeline.Quoted.FETCHED, I18n.t("common.you"), "¿vienes?",
+                    I18n.t("a11y.replyingTo", I18n.t("a11y.toYou"))), came);
+            int before = asks.get();
+            var _ = t.rows("!c", List.of());
+            assertEquals(before + 1, asks.get(), "one not had isn't asked again at each redraw, only the one that came is read again");
+            t.opened("!c");
+            var _ = t.rows("!c", List.of());
+            assertEquals(before + 3, asks.get(), "opening the chat again asks again for what wasn't had");
+        } finally {
+            t.onChanged(null);
+            WindowViews.forget(far);
+            far.stop();
+        }
+    }
+
+    private static Timeline.Reply quote(Timeline t, String id) {
+        return t.rows("!c", List.of()).stream().filter(r -> r instanceof Timeline.MessageRow mr && mr.message().id().equals(id))
+                .map(r -> java.util.Objects.requireNonNull(((Timeline.MessageRow) r).look().reply())).findFirst().orElseThrow();
     }
 }

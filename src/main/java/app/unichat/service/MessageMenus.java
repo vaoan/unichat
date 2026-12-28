@@ -7,6 +7,7 @@ import app.unichat.api.Timeline.Hover;
 import app.unichat.api.Timeline.MessageItem;
 import app.unichat.api.Transcript;
 import app.unichat.model.Chat;
+import app.unichat.model.MediaLibrary;
 import app.unichat.model.Message;
 import app.unichat.model.MessageLinks;
 import app.unichat.model.MessageType;
@@ -42,21 +43,40 @@ final class MessageMenus {
             MessageActions.Action.SAVE_AS, MessageActions.Action.TRANSCRIBE, MessageActions.Action.FAVORITE, MessageActions.Action.PIN,
             MessageActions.Action.EDIT, MessageActions.Action.FIX, MessageActions.Action.SAVED_TEXT, MessageActions.Action.CAPTURE);
 
+    /**
+     * What the person's library says, the core's (every window's): the reactions used most, the usual ones filling in
+     * ({@code quick}), and whether a sticker or GIF is a favourite.
+     */
+    interface Library {
+        List<String> quick();
+
+        boolean favorite(MediaLibrary.Item item);
+
+        /** No history and no favourites: the usual reactions. */
+        Library NONE = new Library() {
+            @Override public List<String> quick() { return app.unichat.service.picks.EmojiList.QUICK; }
+
+            @Override public boolean favorite(MediaLibrary.Item item) { return false; }
+        };
+    }
+
     private final ChatService svc;
     private final LoadedMessages loaded;
+    private final Library library;
     private final Clock clock;
     private final BooleanSupplier aiOn;
     private final Consumer<String> toast;
 
     /** {@code toast}: what the window that asked is told. */
-    MessageMenus(ChatService svc, LoadedMessages loaded, Clock clock, Consumer<String> toast) {
-        this(svc, loaded, clock, () -> Core.ai().enabled(), toast);
+    MessageMenus(ChatService svc, LoadedMessages loaded, Library library, Clock clock, Consumer<String> toast) {
+        this(svc, loaded, library, clock, () -> Core.ai().enabled(), toast);
     }
 
     /** {@code loaded}: where the message a reply answers is looked for; {@code aiOn}: whether the AI's buttons are shown. */
-    MessageMenus(ChatService svc, LoadedMessages loaded, Clock clock, BooleanSupplier aiOn, Consumer<String> toast) {
+    MessageMenus(ChatService svc, LoadedMessages loaded, Library library, Clock clock, BooleanSupplier aiOn, Consumer<String> toast) {
         this.svc = svc;
         this.loaded = loaded;
+        this.library = library;
         this.clock = clock;
         this.aiOn = aiOn;
         this.toast = toast;
@@ -99,13 +119,13 @@ final class MessageMenus {
         };
     }
 
-    /** The quick reactions: the person's most used ({@code asking}), as this chat allows. */
-    static List<String> quick(Chat c, Asking asking) {
-        return c.features().reactionsOffered(asking.mostReacted());
+    /** The quick reactions: the person's most used (the library's), as this chat allows. */
+    private List<String> quick(Chat c) {
+        return c.features().reactionsOffered(library.quick());
     }
 
-    Hover hover(Chat c, Message m, Asking asking) {
-        List<String> quick = quick(c, asking);
+    Hover hover(Chat c, Message m) {
+        List<String> quick = quick(c);
         boolean more = c.features().anyReaction();
         // A deleted message has only its menu left, with what it said.
         boolean react = !m.deleted() && (!quick.isEmpty() || more);
@@ -120,7 +140,7 @@ final class MessageMenus {
         ways(c, m, items);
         for (MessageActions.Action act : MENU_ORDER) if (a.contains(act)) itemsFor(act, c, m, asking, items);
         boolean apart = true;
-        for (String e : m.deleted() ? List.<String>of() : quick(c, asking)) {
+        for (String e : m.deleted() ? List.<String>of() : quick(c)) {
             items.add(Act.REACT, e, I18n.t("message.reactWith", e), false, apart);
             apart = false;
         }
@@ -160,7 +180,7 @@ final class MessageMenus {
             case SAVE_AS -> items.add(Act.SAVE_AS, "", I18n.t("message.saveAs"));
             case TRANSCRIBE -> transcript(m, items);
             case FAVORITE -> {
-                items.add(Act.FAVORITE, "", I18n.t(asking.favorite() ? "message.removeFavorite" : "message.addFavorite"));
+                items.add(Act.FAVORITE, "", I18n.t(library.favorite(MediaLibrary.of(m)) ? "message.removeFavorite" : "message.addFavorite"));
                 String set = m.type() == MessageType.STICKER ? StickerPack.urlOf(m.mediaInfo()) : null;
                 if (set != null) items.add(Act.SHOW_SET, set, I18n.t("sticker.showSet"));
             }

@@ -2,7 +2,10 @@ package app.unichat.service;
 
 import app.unichat.api.Timeline.Content;
 import app.unichat.api.Timeline.DayRow;
+import app.unichat.api.Timeline.Look;
 import app.unichat.api.Timeline.MessageRow;
+import app.unichat.api.Timeline.Quoted;
+import app.unichat.api.Timeline.Reply;
 import app.unichat.api.Timeline.Row;
 import app.unichat.model.Message;
 import app.unichat.model.MessageType;
@@ -17,6 +20,7 @@ import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.function.Function;
 
 /**
  * Turns a chat's messages into display rows: day separators plus messages annotated with their
@@ -34,8 +38,27 @@ public final class ThreadRows {
      */
     private final Map<String, Content> contents = new java.util.LinkedHashMap<>(256, 0.75f, true);
 
-    /** {@code messages}' rows, each day said as it is from {@code now} ("Today", "Yesterday", a date). */
+    /** What's known of a message a reply answers that isn't loaded: fetched on its own ({@code message}), still coming, or not had. */
+    public record Far(Quoted state, @Nullable Message message) {
+        public static final Far LOADING = new Far(Quoted.LOADING, null);
+        public static final Far NOT_LOADED = new Far(Quoted.NOT_LOADED, null);
+    }
+
+    /**
+     * What a chat's rows are drawn in: whether it's a group (others' names and pictures show), what's known of the
+     * messages replies answer that aren't loaded ({@code far}, by id), the person's time zone and now.
+     */
+    public record Around(boolean group, Function<String, Far> far, ZoneId zone, Instant now) {}
+
+    /** {@link #build(List, Around)} for a chat of two, with no reply answering anything not loaded. */
     public List<Row> build(List<Message> messages, ZoneId zone, Instant now) {
+        return build(messages, new Around(false, id -> Far.NOT_LOADED, zone, now));
+    }
+
+    /** {@code messages}' rows, each day said as it is from {@code now} ("Today", "Yesterday", a date). */
+    public List<Row> build(List<Message> messages, Around around) {
+        ZoneId zone = around.zone();
+        Instant now = around.now();
         List<Row> rows = new ArrayList<>();
         Map<String, Message> byId = new HashMap<>();
         Map<String, Integer> mediaAt = new HashMap<>();
@@ -53,14 +76,23 @@ public final class ThreadRows {
             }
             Message prev = i > 0 ? messages.get(i - 1) : null;
             Message next = i + 1 < messages.size() ? messages.get(i + 1) : null;
-            // A reply shows a piece of the message it answers.
-            String replyToId = m.replyToId();
-            Message replied = replyToId == null ? null : byId.get(replyToId);
-            int revision = 31 * m.revision() + (replied == null ? 0 : replied.revision());
+            boolean first = !sameGroup(prev, m, zone);
+            boolean last = !sameGroup(m, next, zone);
+            Look look = RowLooks.of(m, first, last, around.group(), reply(m, byId, around), zone);
+            int revision = 31 * m.revision() + look.hashCode(); // a reply's original changing redraws it too
             boolean ownMedia = mediaAt.getOrDefault(mediaKey(m), 0) > (isOwnMedia(m) ? 1 : 0);
-            rows.add(new MessageRow(m, !sameGroup(prev, m, zone), !sameGroup(m, next, zone), revision, content(m, ownMedia)));
+            rows.add(new MessageRow(m, first, last, revision, content(m, ownMedia), look));
         }
         return rows;
+    }
+
+    /** The quote above {@code m} when it answers one: loaded here, else what {@code around} knows of it; null for none. */
+    private static @Nullable Reply reply(Message m, Map<String, Message> byId, Around around) {
+        String id = m.replyToId();
+        if (id == null) return null;
+        Message loaded = byId.get(id);
+        Far far = loaded != null ? new Far(Quoted.LOADED, loaded) : around.far().apply(id);
+        return RowLooks.reply(id, far);
     }
 
     private Content content(Message m, boolean ownMedia) {

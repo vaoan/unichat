@@ -62,6 +62,8 @@ class LessonsTest {
             Map.entry("ui-upload-queue", new String[] {"src/main/java/app/unichat/ui/X.java", "        UploadQueue.of(svc).addAll(uploads);"}), // lesson-ok: ui-upload-queue
             Map.entry("ui-service-class", new String[] {"src/main/java/app/unichat/ui/X.java", "        if (svc instanceof MockChatService) return;"}), // lesson-ok: ui-service-class
             Map.entry("ui-trusts-computers", new String[] {"src/main/java/app/unichat/ui/X.java", "        var names = cloud.computers();"}),
+            Map.entry("ui-toggle-reaction", new String[] {"src/main/java/app/unichat/ui/X.java", "        var _ = svc.toggleReaction(chatId, m.id(), emoji);"}), // lesson-ok: ui-toggle-reaction
+            Map.entry("ui-way-by-id", new String[] {"src/main/java/app/unichat/ui/X.java", "        if (\"protected\".equals(w.id())) onProtect.run();"}), // lesson-ok: ui-way-by-id
             Map.entry("static-text", new String[] {"src/main/java/X.java", "    private static final String TITLE = I18n.t(\"x\");"}),
             Map.entry("gif-as-image", new String[] {"src/main/java/X.java", "        view.setImage(new Image(file + \".gif\"));"}),
             Map.entry("stop-on-scene-null", new String[] {"src/main/java/app/unichat/ui/X.java", "            if (scene == null) ticks.stop();"}),

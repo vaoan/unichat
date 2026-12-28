@@ -28,14 +28,14 @@ class A11yTextTest {
     @Test
     void messageSaysWhoWhenAndWhat() {
         String expected = "Laura, " + Formats.time(NOON, UTC) + ": hola";
-        assertEquals(expected, A11yText.message(message(false, "hola"), null, null, UTC));
+        assertEquals(expected, A11yText.message(message(false, "hola"), "", null, UTC));
     }
 
     @Test
     void ownMessageSaysItsStatus() {
         Message m = message(true, "hola");
         m.setStatus(MessageStatus.FAILED);
-        String d = A11yText.message(m, null, null, UTC);
+        String d = A11yText.message(m, "", null, UTC);
         assertTrue(d.startsWith("Tú, "), d);
         assertTrue(d.endsWith("hola. No se pudo enviar"), d);
     }
@@ -45,31 +45,31 @@ class A11yTextTest {
     void ownMessageSaysWhyItsStillGoingOrDidntGo() {
         Message m = message(true, "hola");
         m.setStatus(MessageStatus.SENDING, "Esperando conexión…");
-        assertTrue(A11yText.message(m, null, null, UTC).endsWith("hola. Enviando. Esperando conexión…"), A11yText.message(m, null, null, UTC));
+        assertTrue(A11yText.message(m, "", null, UTC).endsWith("hola. Enviando. Esperando conexión…"), A11yText.message(m, "", null, UTC));
         m.setStatus(MessageStatus.FAILED, "No se pudo enviar: sin conexión con Discord");
-        assertTrue(A11yText.message(m, null, null, UTC).endsWith(". No se pudo enviar: sin conexión con Discord"));
+        assertTrue(A11yText.message(m, "", null, UTC).endsWith(". No se pudo enviar: sin conexión con Discord"));
     }
 
     @Test
     void messageSaysWhatItAnswers() {
-        assertTrue(A11yText.message(message(false, "sí"), message(true, "¿vienes?"), null, UTC).contains("respondiendo a ti. sí"));
-        assertTrue(A11yText.message(message(false, "sí"), message(false, "¿vienes?"), null, UTC).contains("respondiendo a Laura. sí"));
+        String toYou = app.unichat.support.I18n.t("a11y.replyingTo", app.unichat.support.I18n.t("a11y.toYou"));
+        assertTrue(A11yText.message(message(false, "sí"), toYou, null, UTC).contains("respondiendo a ti. sí"), "the core's words for it");
     }
 
     @Test
     void systemMessageIsJustItsText() {
         Message m = message(false, "Laura se unió");
         m.setType(MessageType.SYSTEM);
-        assertEquals("Laura se unió", A11yText.message(m, null, null, UTC));
+        assertEquals("Laura se unió", A11yText.message(m, "", null, UTC));
     }
 
     @Test
     void voiceNoteReadsItsTranscript() {
         Message m = message(false, "");
         m.setType(MessageType.AUDIO);
-        assertTrue(A11yText.message(m, null, "nos vemos", UTC).contains(". Transcripción: nos vemos"));
-        assertTrue(A11yText.message(m, null, "", UTC).contains(". Transcripción: sin voz"));
-        assertFalse(A11yText.message(m, null, null, UTC).contains("Transcripción"));
+        assertTrue(A11yText.message(m, "", "nos vemos", UTC).contains(". Transcripción: nos vemos"));
+        assertTrue(A11yText.message(m, "", "", UTC).contains(". Transcripción: sin voz"));
+        assertFalse(A11yText.message(m, "", null, UTC).contains("Transcripción"));
     }
 
     @Test
@@ -78,7 +78,7 @@ class A11yTextTest {
         m.setEdited(true);
         m.addReaction("👍", "@a");
         m.addReaction("👍", "@b");
-        String d = A11yText.message(m, null, null, UTC);
+        String d = A11yText.message(m, "", null, UTC);
         assertTrue(d.endsWith("hola, editado. Reacciones: 👍 2"), d);
     }
 
@@ -87,9 +87,9 @@ class A11yTextTest {
         Message m = message(false, "Three styles to choose from");
         m.setType(MessageType.IMAGE);
         m.setFileName("0a1b2c3d.jpg");
-        String d = A11yText.message(m, null, null, UTC);
+        String d = A11yText.message(m, "", null, UTC);
         assertTrue(d.endsWith("Imagen 0a1b2c3d.jpg. Three styles to choose from"), d);
         m.setBody("0a1b2c3d.jpg");
-        assertTrue(A11yText.message(m, null, null, UTC).endsWith("Imagen 0a1b2c3d.jpg"), "its name is no text of its own");
+        assertTrue(A11yText.message(m, "", null, UTC).endsWith("Imagen 0a1b2c3d.jpg"), "its name is no text of its own");
     }
 }

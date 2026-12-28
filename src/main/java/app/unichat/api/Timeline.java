@@ -24,9 +24,10 @@ public interface Timeline {
 
     /**
      * A message: {@code first}/{@code last} its place in its sender's group (one sender within 5 minutes, the same day),
-     * {@code revision} what it draws (another value means drawing it again), and what it says ({@code content}).
+     * {@code revision} what it draws (another value means drawing it again), what it says ({@code content}) and what's
+     * drawn around it ({@code look}).
      */
-    record MessageRow(Message message, boolean first, boolean last, int revision, Content content) implements Row {
+    record MessageRow(Message message, boolean first, boolean last, int revision, Content content, Look look) implements Row {
         /**
          * The same row by what it draws: its message's id, its place and its revision, whichever copy holds it. A window
          * in another process gets new copies each time it asks, and only what changed is drawn again.
@@ -40,6 +41,26 @@ public interface Timeline {
         @Override
         public int hashCode() { return java.util.Objects.hash(message.id(), first, last, revision); }
     }
+
+    /**
+     * What's drawn around a message, decided by the core: its sender's name over it ({@code showSender}, in
+     * {@code senderColor}), whether its row keeps a column for the sender's picture ({@code avatarColumn}: someone else's in
+     * a group) and shows it there ({@code avatar}: the group's last), the quote of what it answers ({@code reply}, null for
+     * none), "edited" ({@code edited}, "" for none) and its time, and a WhatsApp Business message's buttons in words
+     * ({@code buttons}).
+     */
+    record Look(boolean showSender, String senderColor, boolean avatarColumn, boolean avatar, @Nullable Reply reply,
+                String edited, String time, List<String> buttons) {}
+
+    /** How much is known of the message a reply answers: loaded in the chat (a click goes to it), fetched on its own, still coming, or not had. */
+    enum Quoted { LOADED, FETCHED, LOADING, NOT_LOADED }
+
+    /**
+     * The quote above a reply: the message it answers ({@code messageId}), how much is known of it, who wrote it
+     * ({@code who}, "You" for one's own, "Original message" while unknown), what it said or why it isn't shown
+     * ({@code text}), and what a screen reader says of it ({@code a11y}, "" while unknown).
+     */
+    record Reply(String messageId, Quoted state, String who, String text, String a11y) {}
 
     /** How a message is drawn, by what it is: deleted, a picture or sticker, a video or GIF playing in it, a voice note or song, a file, big emoji, or words. */
     enum Shape { DELETED, PICTURE, INLINE_VIDEO, AUDIO, FILE, JUMBO, WORDS }
@@ -74,7 +95,7 @@ public interface Timeline {
 
     /**
      * What a message's menu item does. The core does a few ({@link #act}: pins and saving a link); a window does the
-     * others with {@code value}, telling the core what the person did as usual (a reaction is {@code toggleReaction}).
+     * others with {@code value}, telling the core what the person did as usual (a reaction is {@link #react}).
      */
     enum Act {
         /** Opens the message's photo, video or reel in its viewer. */
@@ -119,7 +140,7 @@ public interface Timeline {
         SAVED_TEXT,
         /** Starts picking the stretch of the chat to capture, with it. */
         CAPTURE,
-        /** Reacts with {@code value}, or takes that reaction away ({@code ChatService.toggleReaction}). */
+        /** Reacts with {@code value}, or takes that reaction away ({@link Timeline#react}). */
         REACT,
         /** Deletes it for everyone, after asking twice. */
         DELETE_FOR_ALL,
@@ -137,14 +158,10 @@ public interface Timeline {
      */
     record MessageItem(String id, Act act, String value, String label, boolean danger, boolean separatorBefore) {}
 
-    /**
-     * What the window still knows of its own, until its library and its fixer are the core's: the person's reactions,
-     * most used first ({@code mostReacted}), whether the message's sticker or GIF is a favourite, and whether the AI is
-     * correcting it now ({@code fixing}).
-     */
-    record Asking(List<String> mostReacted, boolean favorite, boolean fixing) {
-        /** Nothing known: the usual reactions, no favourite, nothing being corrected. */
-        public static final Asking NONE = new Asking(List.of(), false, false);
+    /** What the window still knows of its own, until its fixer is the core's: whether the AI is correcting it now ({@code fixing}). */
+    record Asking(boolean fixing) {
+        /** Nothing known: nothing being corrected. */
+        public static final Asking NONE = new Asking(false);
     }
 
     /**
@@ -157,7 +174,7 @@ public interface Timeline {
     List<MessageItem> menu(String chatId, String messageId, Asking asking);
 
     /** The buttons over message {@code messageId} of chat {@code chatId}; none of them for a message it doesn't have. */
-    Hover hover(String chatId, String messageId, Asking asking);
+    Hover hover(String chatId, String messageId);
 
     /**
      * What message {@code messageId} of chat {@code chatId} allows, as its menu and the keys do (R replies, E edits, T
@@ -202,13 +219,21 @@ public interface Timeline {
     @Nullable Header header(String chatId);
 
     /**
-     * A reaction under a message: the {@code reaction} (an emoji, or a custom one's address), how many gave it, whether
-     * one of them is you, who they are ({@code who}, for a tooltip) and what a screen reader says.
+     * A reaction under a message: the {@code reaction} (an emoji, or a custom one's address), how many gave it and the
+     * count shown beside it ({@code countText}, "" for one), whether one of them is you, who they are ({@code who}, for a
+     * tooltip) and what a screen reader says.
      */
-    record Pill(String reaction, int count, boolean mine, String who, String a11y) {}
+    record Pill(String reaction, int count, String countText, boolean mine, String who, String a11y) {}
 
     /** The reactions under message {@code messageId} of chat {@code chatId}, in the order they came. */
     List<Pill> reactions(String chatId, String messageId);
+
+    /**
+     * The person reacted to message {@code messageId} of chat {@code chatId} with {@code emoji} (a quick one, the picker's,
+     * a pill under it, the menu's): put on, or taken away when it's already theirs. One put on counts towards the quick
+     * reactions; taking one away doesn't. Fails with the words to show (the network refused it, no connection).
+     */
+    CompletableFuture<Void> react(String chatId, String messageId, String emoji);
 
     /** The kinds of what was shared in a chat, each on its shelf: photos, videos, audio, links, files. */
     enum ShelfKind { PHOTOS, VIDEOS, AUDIOS, LINKS, FILES }

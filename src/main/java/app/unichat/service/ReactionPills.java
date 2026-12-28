@@ -24,7 +24,8 @@ final class ReactionPills {
             String names = String.join(", ", r.getValue().stream().map(id -> nameOf(id, c, me)).toList());
             String who = Message.isCustomReaction(r.getKey()) ? m.reactionLabel(r.getKey()) + ": " + names : names;
             String a11y = I18n.t(mine ? "message.reactionMine" : "message.reactionOther", m.reactionLabel(r.getKey()), r.getValue().size());
-            out.add(new Pill(r.getKey(), r.getValue().size(), mine, who, a11y));
+            int count = r.getValue().size();
+            out.add(new Pill(r.getKey(), count, count > 1 ? Integer.toString(count) : "", mine, who, a11y)); // one needs no number
         }
         return List.copyOf(out);
     }

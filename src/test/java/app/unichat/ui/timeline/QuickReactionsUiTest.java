@@ -55,7 +55,7 @@ class QuickReactionsUiTest {
         });
         try {
             Message last = svc.messages("!family:demo").getLast();
-            FxWait.onFx(() -> Present.of(find(view)).actions().react(last, "🔥"));
+            FxWait.onFx(() -> { var _ = Present.of(find(view)).actions().react(last, "🔥"); });
             FxWait.until("the quick one's refusal", () -> view.lookup(".toast") instanceof javafx.scene.control.Label t && "refused 1".equals(t.getText()));
             FxWait.until("a reaction under a message", () -> view.lookup(".reaction-pill") != null);
             FxWait.onFx(() -> ((javafx.scene.control.Button) view.lookup(".reaction-pill")).fire());
@@ -102,13 +102,12 @@ class QuickReactionsUiTest {
             Message a = msgs.get(msgs.size() - 1);
             Message b = msgs.get(msgs.size() - 2);
             assertEquals(EmojiPicker.QUICK, FxWait.fx(() -> actions.hover(a).quick()), "no history: the usual six");
-            FxWait.onFx(() -> {
-                actions.react(a, "🔥"); // added: counts
-                actions.react(a, "🔥"); // taken away: doesn't
-                actions.react(b, "🫠");
-                actions.react(b, "🫠");
-                actions.react(a, "🫠"); // 🫠 added twice, 🔥 once
-            });
+            // One after the other, each once the core has done it: the next one finds it on or off.
+            FxWait.fx(() -> actions.react(a, "🔥")).get(); // added: counts
+            FxWait.fx(() -> actions.react(a, "🔥")).get(); // taken away: doesn't
+            FxWait.fx(() -> actions.react(b, "🫠")).get();
+            FxWait.fx(() -> actions.react(b, "🫠")).get();
+            FxWait.fx(() -> actions.react(a, "🫠")).get(); // 🫠 added twice, 🔥 once
             List<String> quick = FxWait.fx(() -> actions.hover(a).quick());
             assertEquals(List.of("🫠", "🔥"), quick.subList(0, 2), "most first; a removal isn't a use");
             assertEquals(EmojiPicker.QUICK.size(), quick.size(), "still six");
@@ -181,24 +180,11 @@ class QuickReactionsUiTest {
     private static app.unichat.api.WindowRoles toldOfFavourites(MockChatService svc, List<String> told) throws ReflectiveOperationException {
         app.unichat.service.WindowViews.ofItsOwn(svc);
         app.unichat.api.WindowRoles roles = app.unichat.service.WindowSide.roles(svc, "favourites-window");
-        app.unichat.api.Picks real = roles.picks();
-        app.unichat.api.Picks picks = (app.unichat.api.Picks) java.lang.reflect.Proxy.newProxyInstance(
-                Thread.currentThread().getContextClassLoader(), new Class<?>[] {app.unichat.api.Picks.class}, (p, m, args) -> {
-                    if (m.getName().equals("toggleFavorite")) told.add(((app.unichat.model.MediaLibrary.Item) args[0]).url());
-                    try {
-                        return m.invoke(real, args);
-                    } catch (java.lang.reflect.InvocationTargetException e) {
-                        throw e.getCause();
-                    }
-                });
-        var parts = app.unichat.api.WindowRoles.class.getRecordComponents();
-        Object[] values = new Object[parts.length];
-        Class<?>[] types = new Class<?>[parts.length];
-        for (int i = 0; i < parts.length; i++) {
-            types[i] = parts[i].getType();
-            values[i] = parts[i].getType() == app.unichat.api.Picks.class ? picks : parts[i].getAccessor().invoke(roles);
-        }
-        return app.unichat.api.WindowRoles.class.getDeclaredConstructor(types).newInstance(values);
+        app.unichat.api.Picks picks = app.unichat.ui.RolesWith.around(app.unichat.api.Picks.class, roles.picks(), (m, args, real) -> {
+            if (m.getName().equals("toggleFavorite") && args != null) told.add(((app.unichat.model.MediaLibrary.Item) args[0]).url());
+            return real.call();
+        });
+        return app.unichat.ui.RolesWith.with(roles, app.unichat.api.Picks.class, picks);
     }
 
     private static @Nullable ThreadPane find(Node n) {

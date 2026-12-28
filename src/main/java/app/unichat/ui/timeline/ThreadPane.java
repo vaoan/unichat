@@ -143,7 +143,7 @@ public final class ThreadPane extends BorderPane {
         scroll = new TimelineScroll(list, rows, this, () -> chat != null, this::loadOlder);
         headerButtons = headerButtons();
         header = titleRow.row(headerButtons, toggleInfo, id -> onShowServer.accept(id)); // NOPMD: LambdaCanBeMethodReference, the field is set later (setOnShowServer)
-        messageRows = new MessageRowView(svc, media, messageActions, openLink, () -> chat, this::member, scroll::jumpTo);
+        messageRows = new MessageRowView(svc, media, messageActions, openLink, () -> chat, this::member, this::jumpToId);
         redrawOnTranscriptProgress();
         StackPane.setAlignment(scroll.indicator(), Pos.BOTTOM_RIGHT);
         StackPane timelineArea = new StackPane(list, scroll.indicator());
@@ -254,8 +254,8 @@ public final class ThreadPane extends BorderPane {
     }
 
     /**
-     * The core says chat {@code chatId}'s pins or history changed: drawn again if it's the one open, its rows too once a
-     * load ends (one the core started by itself, a short chat opened). FX thread.
+     * The core says chat {@code chatId}'s pins, history or rows changed (a load ended, one the core started by itself; a
+     * reply's original came): drawn again if it's the one open, only the rows that differ. FX thread.
      */
     private void chatChanged(String chatId) {
         Chat c = chat;
@@ -286,6 +286,12 @@ public final class ThreadPane extends BorderPane {
 
     /** Selects and shows {@code target} (the message a reply quotes). */
     private void jumpTo(Message target) { scroll.jumpTo(target); }
+
+    /** Selects and shows message {@code id} (the one a reply quotes), when it's drawn here. */
+    private void jumpToId(String id) {
+        app.unichat.api.Timeline.MessageRow r = rowOf(id);
+        if (r != null) scroll.jumpTo(r.message());
+    }
 
     /** Where the open chat is being read: its message drawn first, "" at its newest, null when nothing's drawn to tell. */
     public @Nullable String readingAt() { return scroll.topShown(); }
@@ -496,12 +502,10 @@ public final class ThreadPane extends BorderPane {
         Message selected = selectedMessage();
         app.unichat.api.Timeline.OlderView older = timeline.older(chat.id());
         List<app.unichat.api.Timeline.Row> next = timeline.rows(chat.id());
-        List<Message> msgs = messagesOf(next);
         // Only being at the newest message follows it: sending one of yours while reading older ones leaves you there
         // (the indicator counts it among the new ones below), as the person asked.
         composer.refreshVoice(); // what the chat takes can arrive after it was opened
         composer.hearAhead(); // a voice note that just arrived is ready when a draft answers it
-        messageRows.index(msgs);
         if (forceBottom) rows.setAll(next);
         else RowUpdates.update(rows, next);
         // Drawn from elsewhere than the messages: photos of who's in the chat, what it allows, and "Hoy" on the day separators.
@@ -511,13 +515,6 @@ public final class ThreadPane extends BorderPane {
         if (selected != null && !forceBottom) select(selected);
         if (wasAtBottom && !(list.isFocused() && selected != null)) scroll.scrollToBottom();
         showOlderBar(older); // a sync can tell there's history before any load did
-    }
-
-    /** The messages of {@code rows}, oldest first: what the core drew them from, never asked of it again. */
-    private static List<Message> messagesOf(List<app.unichat.api.Timeline.Row> rows) {
-        List<Message> out = new java.util.ArrayList<>();
-        for (app.unichat.api.Timeline.Row r : rows) if (r instanceof app.unichat.api.Timeline.MessageRow mr) out.add(mr.message());
-        return out;
     }
 
     /** "Cargar mensajes anteriores" while the chat has older history, working while it loads. */
@@ -577,7 +574,6 @@ public final class ThreadPane extends BorderPane {
                 return;
             }
             List<app.unichat.api.Timeline.Row> next = timeline.rows(now.id());
-            messageRows.index(messagesOf(next));
             if (!rows.equals(next)) rows.setAll(next); // the core's tell may have drawn them already, with the focus on one
             showOlderBar(older); // after the rows: a bar gone under the focus hands it to the oldest message now there
             scroll.afterOlder(followBottom);
@@ -642,7 +638,7 @@ public final class ThreadPane extends BorderPane {
                 if (getGraphic() != shown) setGraphic(shown);
             }
             if (getItem() instanceof app.unichat.api.Timeline.MessageRow mr) {
-                setAccessibleText(messageRows.describe(mr.message()) + (picked ? ". " + I18n.t("select.picked") : ""));
+                setAccessibleText(messageRows.describe(mr) + (picked ? ". " + I18n.t("select.picked") : ""));
             }
         }
 

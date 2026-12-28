@@ -2,7 +2,6 @@ package app.unichat.ui.timeline;
 
 import app.unichat.api.Timeline;
 import app.unichat.model.Chat;
-import app.unichat.service.MessageActions;
 import app.unichat.ui.Clipboards;
 import app.unichat.ui.Icons;
 import app.unichat.ui.chats.ChatMenus;
@@ -28,7 +27,7 @@ import javafx.scene.control.SeparatorMenuItem;
 import javafx.scene.layout.HBox;
 import javafx.stage.Popup;
 import java.util.List;
-import java.util.Set;
+import java.util.concurrent.CompletableFuture;
 import java.util.function.Consumer;
 import javafx.scene.Scene;
 import org.jspecify.annotations.Nullable;
@@ -112,8 +111,8 @@ final class MessageActionsUi {
             emoji.getStyleClass().add("reaction-emoji");
             HBox content = new HBox(4, emoji);
             content.setAlignment(Pos.CENTER);
-            if (r.count() > 1) {
-                Label count = new Label(Integer.toString(r.count()));
+            if (!r.countText().isEmpty()) {
+                Label count = new Label(r.countText());
                 count.getStyleClass().add("reaction-count");
                 content.getChildren().add(count);
             }
@@ -122,7 +121,7 @@ final class MessageActionsUi {
             b.getStyleClass().add("reaction-pill");
             if (r.mine()) b.getStyleClass().add("mine");
             b.setTooltip(new javafx.scene.control.Tooltip(r.who()));
-            b.setOnAction(e -> toggle(m, r.reaction()));
+            b.setOnAction(e -> { var _ = react(m, r.reaction()); });
             b.setFocusTraversable(false);
             b.setAccessibleText(r.a11y());
             box.getChildren().add(b);
@@ -169,7 +168,7 @@ final class MessageActionsUi {
             b.getStyleClass().add("emoji-button");
             b.setAccessibleText(I18n.t("message.reactWith", e));
             b.setOnAction(ev -> {
-                react(m, e);
+                var _ = react(m, e);
                 p.hide();
             });
             row.getChildren().add(b);
@@ -178,7 +177,7 @@ final class MessageActionsUi {
             Button plus = Icons.iconButton(Icons.PLUS, I18n.t("message.moreEmojis"), null);
             plus.setOnAction(ev -> {
                 p.hide();
-                EmojiPicker.showForReaction(anchor, composer.picks(), e -> react(m, e));
+                EmojiPicker.showForReaction(anchor, composer.picks(), e -> { var _ = react(m, e); });
             });
             row.getChildren().add(plus);
         }
@@ -189,30 +188,21 @@ final class MessageActionsUi {
 
     /** The buttons the core offers over {@code m}: its quick reactions the ones the person reacts with most, as its chat allows. */
     Timeline.Hover hover(Message m) {
-        return timeline.hover(chatId(), m.id(), asking(m));
+        return timeline.hover(chatId(), m.id());
+    }
+
+    /** What the core's menu is asked with: whether the AI is correcting {@code m}. */
+    private Timeline.Asking asking(Message m) {
+        MessageFixer fix = fixer;
+        return new Timeline.Asking(fix != null && fix.fixing(m.id()));
     }
 
     /**
-     * What the core's menu is asked with: the person's reactions most used first (the usual six until there's history),
-     * whether {@code m} is a favourite (the core's library), and whether the AI is correcting it.
+     * The person reacted to {@code m} with {@code e}: the core puts it on or takes it away (and counts it), and what
+     * failed is said (the network refused it, no connection). Done once the core has done it.
      */
-    private Timeline.Asking asking(Message m) {
-        MessageFixer fix = fixer;
-        boolean favorite = m.mediaUrl() != null && MessageActions.isStickerOrGif(m) && picks.isFavorite(MediaItems.of(m));
-        return new Timeline.Asking(picks.quickReactions(EmojiPicker.QUICK.size()), favorite,
-                fix != null && fix.fixing(m.id()));
-    }
-
-    /** Adds or takes away the person's {@code e} on {@code m}; an added one counts towards the quick ones. */
-    void react(Message m, String e) {
-        Set<String> who = m.reactions().get(e);
-        if (who == null || !who.contains(svc.myUserId())) picks.reacted(e);
-        toggle(m, e);
-    }
-
-    /** Puts the reaction on or takes it off, and says so when it couldn't be (the network refused it, no connection). */
-    private void toggle(Message m, String emoji) {
-        var _ = svc.toggleReaction(chat.get().id(), m.id(), emoji).exceptionally(err -> {
+    CompletableFuture<Void> react(Message m, String e) {
+        return timeline.react(chatId(), m.id(), e).exceptionally(err -> {
             Platform.runLater(() -> toast.accept(Errors.shown(err)));
             return null;
         });
@@ -265,7 +255,7 @@ final class MessageActionsUi {
             }
             case SAVED_TEXT -> onSavedText.accept(m);
             case CAPTURE -> onCapture.accept(m);
-            case REACT -> react(m, i.value());
+            case REACT -> { var _ = react(m, i.value()); }
             case DELETE_FOR_ALL -> onDelete.accept(m); // never at once: the sheet asks twice (DeleteSheet)
             case DELETE_SEVERAL -> onDeleteSeveral.accept(m);
             default -> run(i.act(), m);

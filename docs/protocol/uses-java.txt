@@ -20,6 +20,17 @@ chat.messages
 chat.myUserId
 chat.removeListener
 chat.toggleReaction
+chat.mediaHidden
+chat.messages
+chat.myUserId
+chat.removeListener
+chat.setArchived
+chat.setAutoSave
+chat.setFavorite
+chat.setLowPriority
+chat.setMediaHidden
+chat.setMuted
+chat.setPinned
 chatList.act
 chatList.choose
 chatList.info
@@ -89,8 +100,6 @@ picks.isFavorite
 picks.isRecent
 picks.onChanged
 picks.openSet
-picks.quickReactions
-picks.reacted
 picks.reactedMost
 picks.rebuildFavorites
 picks.recents
@@ -159,6 +168,7 @@ timeline.opened
 timeline.pickMessage
 timeline.picking
 timeline.pins
+timeline.react
 timeline.reactions
 timeline.removePickEnd
 timeline.rows
