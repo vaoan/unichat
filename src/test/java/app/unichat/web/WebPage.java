@@ -119,15 +119,41 @@ public final class WebPage implements AutoCloseable {
     }
 
     void click(String selector, long neverMs) throws IOException, InterruptedException {
-        double[] at = middle(selector, neverMs);
-        press(at[0], at[1], "left");
+        pressOn(selector, "left", neverMs);
     }
 
     /** Clicks the middle of the first element {@code selector} finds with the mouse's other button (its menu). */
     public void rightClick(String selector) throws IOException, InterruptedException {
-        double[] at = middle(selector, NEVER_MS);
-        press(at[0], at[1], "right");
+        pressOn(selector, "right", NEVER_MS);
     }
+
+    /**
+     * Presses {@code selector}'s middle until the press lands on it. Its place is read in the page, and the browser
+     * presses a moment later: what moved in between (the core's news redrawing a list) got the press instead, on CI's
+     * Linux another row opened. A press landing elsewhere is swallowed before the page sees it ({@link #GUARD}) and
+     * tried again where the element is now, until {@code neverMs}.
+     */
+    private void pressOn(String selector, String button, long neverMs) throws IOException, InterruptedException {
+        long until = System.nanoTime() + neverMs * 1_000_000;
+        while (true) {
+            double[] at = middle(selector, neverMs);
+            var _ = eval(GUARD + "(" + quote(selector) + ")");
+            press(at[0], at[1], button);
+            if ("true".equals(eval("window.__pressed"))) return;
+            if (System.nanoTime() > until) throw new IOException("every press landed beside " + selector);
+        }
+    }
+
+    /**
+     * The next press's events, from the first one, go on only if it lands on (or inside) what the selector finds then;
+     * else none reaches the page (no focus moved, no click). {@code __pressed} says which; the guard leaves after it.
+     */
+    private static final String GUARD = "(selector => { const kinds = ['pointerdown', 'mousedown', 'pointerup', 'mouseup', "
+            + "'click', 'auxclick', 'contextmenu']; window.__pressed = null; const guard = ev => { if (window.__pressed === null) { "
+            + "const e = document.querySelector(selector); window.__pressed = e !== null && (ev.target === e || e.contains(ev.target)); } "
+            + "if (!window.__pressed) { ev.preventDefault(); ev.stopImmediatePropagation(); } "
+            + "if (ev.type === 'mouseup') setTimeout(() => kinds.forEach(k => removeEventListener(k, guard, true)), 0); }; "
+            + "kinds.forEach(k => addEventListener(k, guard, true)); return 0; })";
 
     /** Clicks the page at {@code x}, {@code y} (in its viewport), whatever is there: a click outside what's open. */
     public void clickAt(double x, double y) throws IOException, InterruptedException {

@@ -50,6 +50,11 @@ class HeadlessChromeTest {
                     + "window.redraw = () => { setTimeout(() => { const b = document.getElementById('s'); b.replaceWith(b.cloneNode(true)); }, 100); uncover(); return 0; }; "
                     + "window.scrollAway = () => { setTimeout(() => scrollTo(0, 0), 100); uncover(); return 0; }; "
                     + "window.breakSoon = () => { setTimeout(() => { throw new Error('broken while waiting'); }, 50); return 0; };</script>",
+            "/jumping.html", "<!doctype html><body data-hits=\"\"><button id=\"d\" style=\"position:absolute;left:10px;top:200px\" onclick=\"document.body.dataset.hits += 'd'\">d</button>"
+                    + "<button id=\"j\" style=\"position:absolute;left:10px;top:10px\" onclick=\"document.body.dataset.hits += 'j'\">j</button>"
+                    + "<script>const j = document.getElementById('j'), d = document.getElementById('d'); const box = Element.prototype.getBoundingClientRect; "
+                    + "let looks = 0; Element.prototype.getBoundingClientRect = function () { if (this === j && ++looks === 2) "
+                    + "setTimeout(() => { j.style.top = '200px'; d.style.top = '10px'; }, 0); return box.call(this); };</script>",
             "/picture.html", "<!doctype html><img id=\"p\" src=\"missing.png\" onerror=\"document.body.dataset.handled = 'yes'\">");
 
     @SuppressWarnings("NullAway.Init") // serve() sets it before every test
@@ -136,6 +141,19 @@ class HeadlessChromeTest {
             var _ = p.eval(staging); // under its cover for 200 ms, it changes at 100 ms
             p.click("#s", 2_000);
             p.waitFor("document.body.dataset.hit === 'yes'", 2_000);
+        }
+    }
+
+    /**
+     * An element that moves after its place was read and before the press (the core's news redrawing a list) is pressed
+     * where it is then: a press landing on another is swallowed before the page sees it, and the click tries again.
+     */
+    @Test
+    void aPressThatLandsOnAnotherIsSwallowedAndTriedAgain() throws Exception {
+        try (HeadlessChrome chrome = HeadlessChrome.start(); WebPage p = chrome.page()) {
+            p.open(URI.create(page.toString().replace("index.html", "jumping.html")));
+            p.click("#j", 2_000);
+            p.waitFor("document.body.dataset.hits === 'j'", 2_000);
         }
     }
 
