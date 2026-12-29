@@ -44,6 +44,12 @@ class HeadlessChromeTest {
                     + "<script>const b = document.getElementById('m'); let t0 = performance.now(); const step = () => { const t = performance.now() - t0; "
                     + "if (t < 400) { b.style.top = (10 + t) + 'px'; setTimeout(step, 10); } else document.getElementById('cover').remove(); }; "
                     + "window.move = () => { t0 = performance.now(); step(); return 0; };</script>",
+            "/staged.html", "<!doctype html><div id=\"cover\" style=\"position:fixed;inset:0;z-index:1\"></div><div style=\"height:3000px\"></div>"
+                    + "<button id=\"s\" onclick=\"document.body.dataset.hit = 'yes'\">s</button>"
+                    + "<script>const uncover = () => setTimeout(() => document.getElementById('cover').remove(), 200); "
+                    + "window.redraw = () => { setTimeout(() => { const b = document.getElementById('s'); b.replaceWith(b.cloneNode(true)); }, 100); uncover(); return 0; }; "
+                    + "window.scrollAway = () => { setTimeout(() => scrollTo(0, 0), 100); uncover(); return 0; }; "
+                    + "window.breakSoon = () => { setTimeout(() => { throw new Error('broken while waiting'); }, 50); return 0; };</script>",
             "/picture.html", "<!doctype html><img id=\"p\" src=\"missing.png\" onerror=\"document.body.dataset.handled = 'yes'\">");
 
     @SuppressWarnings("NullAway.Init") // serve() sets it before every test
@@ -109,6 +115,38 @@ class HeadlessChromeTest {
             var _ = p.eval("move()"); // it starts moving now, under its cover, for 400 ms
             p.click("#m");
             p.waitFor("document.body.dataset.hit === 'yes'", 2_000);
+        }
+    }
+
+    /** An element drawn again (a list's row redrawn) while a click waits for it is pressed as it is now, never as it was. */
+    @Test
+    void aClickPressesTheElementDrawnAgainWhileItWaited() throws Exception {
+        pressedAfter("redraw()");
+    }
+
+    /** An element scrolled out of view while a click waits for it is scrolled back, as a person would, and pressed. */
+    @Test
+    void aClickScrollsBackToAnElementScrolledAwayWhileItWaited() throws Exception {
+        pressedAfter("scrollAway()");
+    }
+
+    private void pressedAfter(String staging) throws Exception {
+        try (HeadlessChrome chrome = HeadlessChrome.start(); WebPage p = chrome.page()) {
+            p.open(URI.create(page.toString().replace("index.html", "staged.html")));
+            var _ = p.eval(staging); // under its cover for 200 ms, it changes at 100 ms
+            p.click("#s", 2_000);
+            p.waitFor("document.body.dataset.hit === 'yes'", 2_000);
+        }
+    }
+
+    /** A page that throws while a click waits ends the click saying what it threw, never a "never there" a minute later. */
+    @Test
+    void whatAPageThrowsWhileAClickWaitsEndsTheClick() throws Exception {
+        try (HeadlessChrome chrome = HeadlessChrome.start(); WebPage p = chrome.page()) {
+            p.open(URI.create(page.toString().replace("index.html", "staged.html")));
+            var _ = p.eval("breakSoon()"); // its cover stays: only the throw can end the click
+            IOException e = assertThrows(IOException.class, () -> p.click("#s", 2_000));
+            assertTrue(String.valueOf(e.getMessage()).contains("broken while waiting"), e.getMessage());
         }
     }
 

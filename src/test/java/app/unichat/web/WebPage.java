@@ -87,11 +87,24 @@ public final class WebPage implements AutoCloseable {
     }
 
     void waitFor(String condition, long neverMs) throws IOException, InterruptedException {
-        var _ = eval("new Promise((done, failed) => { const until = Date.now() + " + neverMs + "; const look = () => { try { "
-                + "if (window.__failures?.length) failed(new Error(__failures.join('; '))); else if (" + condition + ") done(true); "
-                + "else if (Date.now() > until) { const a = document.activeElement; failed(new Error('never held: ' + " + quote(condition)
-                + " + '; the keyboard on ' + (a ? a.outerHTML.slice(0, 300) : 'nothing'))); } "
-                + "else setTimeout(look, 20); } catch (e) { failed(e); } }; look(); })");
+        var _ = untilAnswered("", "((" + condition + ") ? true : null)", "'never held: ' + " + quote(condition)
+                + " + '; the keyboard on ' + (document.activeElement ? document.activeElement.outerHTML.slice(0, 300) : 'nothing')", neverMs);
+    }
+
+    /**
+     * What {@code answer} (a script expression, after {@code state}'s declarations) comes to, looked at once a frame
+     * until it isn't null; what the page threw meanwhile ({@code __failures}) ends the wait with it, and {@code never}'s
+     * text ends it after {@code neverMs}. Each look waits for a frame and then a moment, so two looks never read one frame;
+     * a page in a tab behind another draws no frames (a duplicated tab's first one waited for good), so it looks again
+     * after a while without one.
+     */
+    private String untilAnswered(String state, String answer, String never, long neverMs) throws IOException, InterruptedException {
+        return Answered.text(eval("new Promise((done, failed) => { const until = Date.now() + " + neverMs + "; " + state
+                + " const look = () => { try { if (window.__failures?.length) { failed(new Error(__failures.join('; '))); return; } "
+                + "const got = " + answer + "; if (got !== null && got !== undefined) done(got); "
+                + "else if (Date.now() > until) failed(new Error(" + never + ")); "
+                + "else { const late = setTimeout(look, 100); requestAnimationFrame(() => { clearTimeout(late); setTimeout(look, 16); }); } "
+                + "} catch (e) { failed(e); } }; look(); })"));
     }
 
     /** What the tab shows now, as a PNG in {@code file} (to look at a change: never on the person's screen). */
@@ -102,13 +115,17 @@ public final class WebPage implements AutoCloseable {
 
     /** Clicks the middle of the first element {@code selector} finds, with the mouse. */
     public void click(String selector) throws IOException, InterruptedException {
-        double[] at = middle(selector);
+        click(selector, NEVER_MS);
+    }
+
+    void click(String selector, long neverMs) throws IOException, InterruptedException {
+        double[] at = middle(selector, neverMs);
         press(at[0], at[1], "left");
     }
 
     /** Clicks the middle of the first element {@code selector} finds with the mouse's other button (its menu). */
     public void rightClick(String selector) throws IOException, InterruptedException {
-        double[] at = middle(selector);
+        double[] at = middle(selector, NEVER_MS);
         press(at[0], at[1], "right");
     }
 
@@ -172,7 +189,7 @@ public final class WebPage implements AutoCloseable {
 
     /** Drops {@code files} on the first element {@code selector} finds, as from the desktop. */
     public void dropFiles(String selector, List<Path> files) throws IOException, InterruptedException {
-        double[] at = middle(selector);
+        double[] at = middle(selector, NEVER_MS);
         for (String type : List.of("dragEnter", "dragOver", "drop")) {
             ObjectNode data = obj().put("dragOperationsMask", 1);
             data.putArray("items");
@@ -195,20 +212,23 @@ public final class WebPage implements AutoCloseable {
 
     /**
      * Where to press {@code selector}: its middle, once it's in view (the mouse acts only inside the viewport, so it's
-     * scrolled there as a person would), has stayed where it is for two looks, and is what's under that point. Read at
-     * once, a click on CI's slow Linux landed where the element had been or on what came over it (a bar drawn above
-     * pushing the list down): another row opened, a menu or a sheet never did, and the test waited on it for good.
+     * scrolled there as a person would, again whenever it leaves), has stayed where it is for two looks, and is what's
+     * under that point. Read at once, a click on CI's slow Linux landed where the element had been or on what came over
+     * it (a bar drawn above pushing the list down): another row opened, a menu or a sheet never did. It's found again at
+     * each look: one drawn again meanwhile left the old one detached, read as standing still at 0,0 for good.
      */
-    private double[] middle(String selector) throws IOException, InterruptedException {
-        JsonNode box = HeadlessChrome.JSON.readTree(Answered.text(eval("new Promise((done, failed) => { const e = " + element(selector)
-                + "; e.scrollIntoView({block: 'center', inline: 'center'}); const until = Date.now() + " + NEVER_MS + "; let was = null; "
-                + "const look = () => { const r = e.getBoundingClientRect(); const x = r.x + r.width / 2, y = r.y + r.height / 2; "
-                + "const hit = document.elementFromPoint(x, y); "
+    private double[] middle(String selector, long neverMs) throws IOException, InterruptedException {
+        String q = quote(selector);
+        JsonNode box = HeadlessChrome.JSON.readTree(untilAnswered("let seen = null, was = null, hit = null;", "(() => { "
+                + "const e = document.querySelector(" + q + "); const shown = () => e.scrollIntoView({block: 'center', inline: 'center'}); "
+                + "if (e !== seen) { seen = e; was = null; hit = null; if (e) shown(); } if (!e) return null; "
+                + "const r = e.getBoundingClientRect(); const x = r.x + r.width / 2, y = r.y + r.height / 2; "
+                + "if (x < 0 || y < 0 || x >= innerWidth || y >= innerHeight) { shown(); was = null; return null; } "
+                + "hit = document.elementFromPoint(x, y); "
                 + "const still = was !== null && was.x === r.x && was.y === r.y && was.width === r.width && was.height === r.height; "
-                + "if (still && hit !== null && (hit === e || e.contains(hit))) done(JSON.stringify([x, y])); "
-                + "else if (Date.now() > until) failed(new Error('never there to press: ' + " + quote(selector)
-                + " + '; under its middle ' + (hit ? hit.outerHTML.slice(0, 300) : 'nothing'))); "
-                + "else { was = r; setTimeout(look, 16); } }; look(); })")));
+                + "was = r; return still && hit !== null && (hit === e || e.contains(hit)) ? JSON.stringify([x, y]) : null; })()",
+                "(seen ? 'never there to press: ' : 'nothing matches ') + " + q
+                + " + '; under its middle ' + (hit ? hit.outerHTML.slice(0, 300) : 'nothing')", neverMs));
         return new double[] {box.get(0).asDouble(), box.get(1).asDouble()};
     }
 

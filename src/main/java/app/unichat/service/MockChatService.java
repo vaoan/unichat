@@ -60,6 +60,8 @@ public class MockChatService implements ChatService, FolderForwarding {
     final Map<String, Account> accounts = new LinkedHashMap<>();
     private final Random random = new Random(7);
     private volatile @Nullable ScheduledExecutorService scheduler; // made under the lock (start), read by later() from any thread
+    /** Set by {@link #stop}, cleared by an explicit {@link #start}: once stopped, {@link #later} never starts it again. Under the lock. */
+    private boolean stopped;
     private volatile ConnectionState state = ConnectionState.CONNECTING;
 
     private final PreferencesFile prefs;
@@ -94,6 +96,7 @@ public class MockChatService implements ChatService, FolderForwarding {
 
     @Override
     public synchronized void start() {
+        stopped = false;
         if (scheduler != null) return;
         scheduler = Executors.newSingleThreadScheduledExecutor(r -> {
             Thread t = new Thread(r, "mock-chat");
@@ -122,6 +125,7 @@ public class MockChatService implements ChatService, FolderForwarding {
     @Override
     public void stop() {
         synchronized (this) {
+            stopped = true;
             if (scheduler != null) scheduler.shutdownNow();
             scheduler = null;
         }
@@ -587,19 +591,26 @@ public class MockChatService implements ChatService, FolderForwarding {
     // ---------------------------------------------------------------- simulation
 
     /**
-     * {@code r} in {@code ms} on the demo's own thread, started if it wasn't. Stopped meanwhile (the window or a test
-     * ending it as this was asked), nothing more happens: the timer it read had been ended, and its refusal was thrown on
-     * the FX thread (CI's log, out of a sign-in's demo bot).
+     * {@code r} in {@code ms} on the demo's own thread, started if it never was. Once stopped (the window or a test
+     * ending it, a logout) nothing more happens until an explicit {@link #start}: started again here, a logout's own
+     * news brought ONLINE back 400 ms later; and a timer ended between the look and the hand-over refuses quietly
+     * (CI's log, out of a sign-in's demo bot, threw that refusal on the FX thread).
      */
     final void later(long ms, Runnable r) {
-        if (scheduler == null) start();
         ScheduledExecutorService on = scheduler; // NOPMD: CloseResource, the service's own: stop ends it
+        if (on == null) on = startedUnlessStopped();
         if (on == null) return;
         try {
             var _ = on.schedule(r, ms, TimeUnit.MILLISECONDS);
         } catch (java.util.concurrent.RejectedExecutionException stoppedMeanwhile) {
             // ended between the look and the hand-over: a demo stopped does nothing more
         }
+    }
+
+    /** The demo's timer, started if it never was; null once stopped. */
+    private synchronized @Nullable ScheduledExecutorService startedUnlessStopped() {
+        if (!stopped) start();
+        return scheduler;
     }
 
     private Message outgoing(String chatId) {

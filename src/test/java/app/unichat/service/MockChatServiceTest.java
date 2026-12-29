@@ -46,6 +46,29 @@ class MockChatServiceTest {
         }
     }
 
+    /**
+     * Stopped, the demo stays stopped: work asked after it (a logout's own news, a bot's answer) never starts its timer
+     * again, which would bring ONLINE back 400 ms later. Only an explicit start does.
+     */
+    @Test
+    void workAskedAfterStopNeverStartsTheDemoAgain() throws ReflectiveOperationException {
+        MockChatService demo = new MockChatService();
+        java.util.concurrent.atomic.AtomicBoolean ran = new java.util.concurrent.atomic.AtomicBoolean();
+        try {
+            demo.start();
+            demo.stop();
+            demo.later(0, () -> ran.set(true));
+            java.lang.reflect.Field timer = MockChatService.class.getDeclaredField("scheduler");
+            timer.setAccessible(true); // NOPMD: AvoidAccessibilityAlteration, whether a timer was made again, held
+            org.junit.jupiter.api.Assertions.assertNull(timer.get(demo), "a timer made again after stop");
+            org.junit.jupiter.api.Assertions.assertFalse(ran.get(), "work ran after stop"); // no timer: nothing can run it
+            demo.start();
+            org.junit.jupiter.api.Assertions.assertNotNull(timer.get(demo), "an explicit start starts it again");
+        } finally {
+            demo.stop();
+        }
+    }
+
     /** No demo chat has a bridge: each keeps its texts under its room id, as a chat with no bridge does. */
     @Test
     void theDemosChatsKeepTheirTextsUnderTheirRoomIds() {
