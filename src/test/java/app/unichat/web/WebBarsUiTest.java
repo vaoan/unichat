@@ -225,7 +225,7 @@ class WebBarsUiTest {
             int asked = Integer.parseInt(Present.of(p.eval("String(window.banners.asked)")));
             var _ = p.eval("Object.assign(window.banners, {holding: true, most: 0}) && 0");
             for (ConnectionState s : List.of(ConnectionState.CONNECTING, ConnectionState.ONLINE, ConnectionState.CONNECTING)) svc.connection(s, true);
-            p.waitFor("window.heard.bars === " + (heard + 3));
+            p.waitFor("window.heard.bars >= " + (heard + 3)); // at least: news still on its way when counted comes too
             assertEquals("1", p.eval("String(window.banners.most)"), "one ask on its way, however many changes");
             var _ = p.eval("window.banners.release()");
             settled(p);

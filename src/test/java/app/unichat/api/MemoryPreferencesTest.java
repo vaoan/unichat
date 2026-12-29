@@ -47,7 +47,8 @@ class MemoryPreferencesTest {
                 "-Djava.awt.headless=true", MemoryPreferencesExit.class.getName())).redirectErrorStream(true).start();
         String said = new String(child.getInputStream().readAllBytes(), java.nio.charset.StandardCharsets.UTF_8);
         assertEquals(0, child.waitFor(), said);
-        assertTrue(said.strip().startsWith(tmp.toString()) && said.contains("unichat-"), "a folder of its own: " + said);
+        String folder = said.strip().lines().reduce((a, b) -> b).orElse(""); // its last line: a JVM may say things first
+        assertTrue(folder.startsWith(tmp.toString()) && folder.contains("unichat-"), "a folder of its own: " + said);
         try (var left = java.nio.file.Files.list(tmp)) {
             assertEquals(List.of(), left.map(f -> String.valueOf(f.getFileName())).filter(n -> n.startsWith("unichat-")).toList());
         }

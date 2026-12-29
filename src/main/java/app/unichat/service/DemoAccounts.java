@@ -15,7 +15,6 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.UUID;
 import java.util.concurrent.CompletableFuture;
-import java.util.concurrent.TimeUnit;
 
 /**
  * The demo's accounts and its pretend bridge bots: signing in (a QR "scanned" a few seconds later), out, and the bot's
@@ -121,7 +120,7 @@ final class DemoAccounts {
     void answer(Chat chat, String command) {
         Network n = chat.network();
         Member bot = botMember(n);
-        var _ = svc.scheduler().schedule(() -> {
+        svc.later(900, () -> {
             if (command.equalsIgnoreCase("login")) {
                 Message qr = new Message(UUID.randomUUID().toString(), chat.id(), bot.id(), bot.name(), false, Instant.now());
                 qr.setType(MessageType.IMAGE);
@@ -130,7 +129,7 @@ final class DemoAccounts {
                 qr.setSize(640, 420);
                 svc.append(chat, qr);
                 svc.incoming(chat, bot, "Scan the QR code with the " + n.displayName() + " mobile app to log in.", false);
-                var _ = svc.scheduler().schedule(() -> answer(chat, "ok"), 6, TimeUnit.SECONDS); // demo: simulated scan
+                svc.later(6_000, () -> answer(chat, "ok")); // demo: simulated scan
             } else if (command.equalsIgnoreCase("ok")) {
                 svc.incoming(chat, bot, "Successfully logged in as demo_" + n.protocolId(), false);
                 synchronized (svc.accounts) {
@@ -149,6 +148,6 @@ final class DemoAccounts {
             } else {
                 svc.incoming(chat, bot, I18n.t("demo.unknownCommand"), false);
             }
-        }, 900, TimeUnit.MILLISECONDS);
+        });
     }
 }

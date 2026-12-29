@@ -193,10 +193,22 @@ public final class WebPage implements AutoCloseable {
         var _ = call(tab, "DOM.setFileInputFiles", p); // the browser fires the input's change itself
     }
 
+    /**
+     * Where to press {@code selector}: its middle, once it's in view (the mouse acts only inside the viewport, so it's
+     * scrolled there as a person would), has stayed where it is for two looks, and is what's under that point. Read at
+     * once, a click on CI's slow Linux landed where the element had been or on what came over it (a bar drawn above
+     * pushing the list down): another row opened, a menu or a sheet never did, and the test waited on it for good.
+     */
     private double[] middle(String selector) throws IOException, InterruptedException {
-        // Brought into view first, as a person scrolls to it: the mouse acts only inside the viewport.
-        JsonNode box = HeadlessChrome.JSON.readTree(Answered.text(eval("JSON.stringify((() => { const e = " + element(selector)
-                + "; e.scrollIntoView({block: 'center', inline: 'center'}); const r = e.getBoundingClientRect(); return [r.x + r.width / 2, r.y + r.height / 2]; })())")));
+        JsonNode box = HeadlessChrome.JSON.readTree(Answered.text(eval("new Promise((done, failed) => { const e = " + element(selector)
+                + "; e.scrollIntoView({block: 'center', inline: 'center'}); const until = Date.now() + " + NEVER_MS + "; let was = null; "
+                + "const look = () => { const r = e.getBoundingClientRect(); const x = r.x + r.width / 2, y = r.y + r.height / 2; "
+                + "const hit = document.elementFromPoint(x, y); "
+                + "const still = was !== null && was.x === r.x && was.y === r.y && was.width === r.width && was.height === r.height; "
+                + "if (still && hit !== null && (hit === e || e.contains(hit))) done(JSON.stringify([x, y])); "
+                + "else if (Date.now() > until) failed(new Error('never there to press: ' + " + quote(selector)
+                + " + '; under its middle ' + (hit ? hit.outerHTML.slice(0, 300) : 'nothing'))); "
+                + "else { was = r; setTimeout(look, 16); } }; look(); })")));
         return new double[] {box.get(0).asDouble(), box.get(1).asDouble()};
     }
 

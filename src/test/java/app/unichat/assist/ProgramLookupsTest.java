@@ -51,8 +51,9 @@ final class ProgramLookupsTest {
         app.unichat.Present.of(later.poll()).run();
         assertEquals(2, looked.get());
         assertEquals(claude, lookups.find(AiEngine.CLAUDE), "installed meanwhile, it's found a minute later at most");
-        assertNull(lookups.find(AiEngine.CODEX));
-        assertEquals(3, looked.get(), "each program its own");
+        there.set(null);
+        assertNull(lookups.find(AiEngine.CODEX), "each program its own: Claude's answer isn't Codex's");
+        assertEquals(3, looked.get(), "and its own lookup");
     }
 
     @Test

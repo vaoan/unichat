@@ -28,6 +28,24 @@ class MockChatServiceTest {
         }
     }
 
+    /**
+     * A demo stopped as something was asked of it (its timer read, then ended) does nothing more, quietly: the refusal of
+     * the ended timer was thrown out of a sign-in's demo bot on the FX thread (CI's log).
+     */
+    @Test
+    void aDemoStoppedAsItWasAskedDoesNothingMore() throws Exception {
+        MockChatService demo = new MockChatService();
+        try {
+            demo.start();
+            java.lang.reflect.Field timer = MockChatService.class.getDeclaredField("scheduler");
+            timer.setAccessible(true); // NOPMD: AvoidAccessibilityAlteration, the moment between its look and its end, held
+            ((java.util.concurrent.ScheduledExecutorService) timer.get(demo)).shutdownNow();
+            org.junit.jupiter.api.Assertions.assertDoesNotThrow(() -> demo.later(0, () -> { }));
+        } finally {
+            demo.stop();
+        }
+    }
+
     /** No demo chat has a bridge: each keeps its texts under its room id, as a chat with no bridge does. */
     @Test
     void theDemosChatsKeepTheirTextsUnderTheirRoomIds() {

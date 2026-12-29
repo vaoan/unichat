@@ -516,7 +516,7 @@ class WebShellUiTest {
             var _ = p.eval("Object.assign(window.lists, {holding: true, most: 0}) && Object.assign(window.rails, {most: 0}) && 0");
             WindowState w = WindowStates.shared().of(windowId(p));
             for (String typed : List.of("a", "ab", "abc")) w.search(typed);
-            p.waitFor("window.heard.chatList === " + (heard + 3));
+            p.waitFor("window.heard.chatList >= " + (heard + 3)); // at least: news still on its way when counted comes too
             assertEquals("1", p.eval("String(window.lists.most)"), "one list on its way, however many changes");
             assertEquals("1", p.eval("String(window.rails.most)"), "and one rail");
             var _ = p.eval("window.lists.release()");

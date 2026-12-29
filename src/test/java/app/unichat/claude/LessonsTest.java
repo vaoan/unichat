@@ -93,6 +93,7 @@ class LessonsTest {
             Map.entry("helper-activates-the-core", new String[] {"native/X.swift", "    guard let url = unichat.bundleURL, url.pathExtension == \"app\" else {"}),
             Map.entry("player-dispose-on-fx", new String[] {"src/main/java/app/unichat/ui/media/X.java", "        if (player != null) player.dispose();"}),
             Map.entry("player-status-heard-off-fx", new String[] {"src/main/java/app/unichat/ui/media/X.java", "        p.statusProperty().addListener((o, a, st) -> draw(st));"}), // lesson-ok: player-status-heard-off-fx
+            Map.entry("test-exact-news-count", new String[] {"src/test/java/app/unichat/web/X.java", "        p.waitFor(\"window.heard.bars === \" + (heard + 3));"}), // lesson-ok: test-exact-news-count
             Map.entry("shared-temp-name", new String[] {"src/main/java/app/unichat/api/X.java", "        Path dir = Path.of(System.getProperty(\"java.io.tmpdir\"), \"unichat\");"}), // lesson-ok: shared-temp-name
             Map.entry("soft-picture-cache", new String[] {"src/main/java/app/unichat/ui/media/X.java", "    private static final Map<String, SoftReference<Image>> CACHE = new HashMap<>();"}),
             Map.entry("unbounded-picture-map", new String[] {"src/main/java/app/unichat/ui/emoji/X.java", "    private static final Map<String, java.util.Optional<Image>> MET = new java.util.HashMap<>();"}));

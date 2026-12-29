@@ -39,6 +39,11 @@ class HeadlessChromeTest {
             "/a.js", "import { word } from './b.js'; document.body.dataset.module = word;",
             "/b.js", "export const word = 'imported';",
             "/throws.html", "<!doctype html><script type=\"module\">await Promise.resolve(); throw new Error('broken page');</script>",
+            "/moving.html", "<!doctype html><div id=\"cover\" style=\"position:fixed;inset:0;z-index:1\"></div>"
+                    + "<button id=\"m\" style=\"position:absolute;left:10px;top:10px\" onclick=\"document.body.dataset.hit = 'yes'\">m</button>"
+                    + "<script>const b = document.getElementById('m'); let t0 = performance.now(); const step = () => { const t = performance.now() - t0; "
+                    + "if (t < 400) { b.style.top = (10 + t) + 'px'; setTimeout(step, 10); } else document.getElementById('cover').remove(); }; "
+                    + "window.move = () => { t0 = performance.now(); step(); return 0; };</script>",
             "/picture.html", "<!doctype html><img id=\"p\" src=\"missing.png\" onerror=\"document.body.dataset.handled = 'yes'\">");
 
     @SuppressWarnings("NullAway.Init") // serve() sets it before every test
@@ -90,6 +95,20 @@ class HeadlessChromeTest {
                 p.waitFor("false");
             });
             assertTrue(String.valueOf(e.getMessage()).contains("broken page"), e.getMessage());
+        }
+    }
+
+    /**
+     * A click waits for its element to stay put and be what's under the mouse: one moving down the page under a cover
+     * (as a bar drawn above pushes a list) is pressed where it ends up, never where it was nor on the cover.
+     */
+    @Test
+    void aClickPressesTheElementWhereItEndsUpNeverWhereItWas() throws Exception {
+        try (HeadlessChrome chrome = HeadlessChrome.start(); WebPage p = chrome.page()) {
+            p.open(URI.create(page.toString().replace("index.html", "moving.html")));
+            var _ = p.eval("move()"); // it starts moving now, under its cover, for 400 ms
+            p.click("#m");
+            p.waitFor("document.body.dataset.hit === 'yes'", 2_000);
         }
     }
 

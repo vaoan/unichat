@@ -59,7 +59,7 @@ public class MockChatService implements ChatService, FolderForwarding {
     /** Account id -> account, in connection order. */
     final Map<String, Account> accounts = new LinkedHashMap<>();
     private final Random random = new Random(7);
-    private volatile @Nullable ScheduledExecutorService scheduler; // made under the lock (start), read by scheduler() from any thread
+    private volatile @Nullable ScheduledExecutorService scheduler; // made under the lock (start), read by later() from any thread
     private volatile ConnectionState state = ConnectionState.CONNECTING;
 
     private final PreferencesFile prefs;
@@ -586,9 +586,20 @@ public class MockChatService implements ChatService, FolderForwarding {
 
     // ---------------------------------------------------------------- simulation
 
-    final ScheduledExecutorService scheduler() {
+    /**
+     * {@code r} in {@code ms} on the demo's own thread, started if it wasn't. Stopped meanwhile (the window or a test
+     * ending it as this was asked), nothing more happens: the timer it read had been ended, and its refusal was thrown on
+     * the FX thread (CI's log, out of a sign-in's demo bot).
+     */
+    final void later(long ms, Runnable r) {
         if (scheduler == null) start();
-        return Objects.requireNonNull(scheduler, "stopped meanwhile");
+        ScheduledExecutorService on = scheduler; // NOPMD: CloseResource, the service's own: stop ends it
+        if (on == null) return;
+        try {
+            var _ = on.schedule(r, ms, TimeUnit.MILLISECONDS);
+        } catch (java.util.concurrent.RejectedExecutionException stoppedMeanwhile) {
+            // ended between the look and the hand-over: a demo stopped does nothing more
+        }
     }
 
     private Message outgoing(String chatId) {
@@ -604,7 +615,7 @@ public class MockChatService implements ChatService, FolderForwarding {
 
     /** {@code r} after the demo's pause of {@code ms}, or right away (queued in order) with {@link #skipDemoPauses}. */
     final void after(long ms, Runnable r) {
-        var _ = scheduler().schedule(r, noPauses ? 0 : ms, TimeUnit.MILLISECONDS);
+        later(noPauses ? 0 : ms, r);
     }
 
     /** SENDING -> SENT -> DELIVERED -> READ, like a real network. */
@@ -625,12 +636,11 @@ public class MockChatService implements ChatService, FolderForwarding {
         List<Member> others = chat.members().stream().filter(mb -> !mb.id().equals(ME)).toList();
         if (others.isEmpty()) return;
         Member who = others.get(random.nextInt(others.size()));
-        ScheduledExecutorService s = scheduler(); // NOPMD: CloseResource, the demo's one scheduler, shut down with it
-        var _ = s.schedule(() -> setTyping(chat, who, true), 1, TimeUnit.SECONDS);
-        var _ = s.schedule(() -> {
+        later(1_000, () -> setTyping(chat, who, true));
+        later(seconds * 1_000L, () -> {
             setTyping(chat, who, false);
             incoming(chat, who, autoReply(random.nextInt(AUTO_REPLY_COUNT)), true);
-        }, seconds, TimeUnit.SECONDS);
+        });
     }
 
     protected void setTyping(Chat chat, Member who, boolean typing) {
