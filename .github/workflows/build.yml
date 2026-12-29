@@ -27,6 +27,28 @@ jobs:
       - run: sudo apt-get update -q && sudo apt-get install -y -q --no-install-recommends ffmpeg webp
       - run: ./mvnw -B verify
 
+  rust:
+    # The Rust core and the Slint window (rust/, docs/superpowers/specs/2026-12-29-rust-core-slint-window-design.md),
+    # on every system Unichat runs on. Cargo runs third-party build scripts: no token scope, no credentials kept.
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, macos-latest, windows-latest]
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 30
+    permissions: {}
+    defaults:
+      run:
+        working-directory: rust
+    steps:
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5.1.0
+        with:
+          persist-credentials: false
+      # rust-toolchain.toml pins the toolchain; the runners' rustup installs it on the first cargo.
+      - run: cargo fmt --check
+      - run: cargo clippy --all-targets --locked -- -D warnings
+      - run: cargo test --locked
+
   ui-headless:
     # 24.04: its FFmpeg 6 is one JavaFX 23 can play video with; newer Ubuntus ship FFmpeg 8, which it can't.
     runs-on: ubuntu-24.04
@@ -188,7 +210,7 @@ jobs:
 
   release:
     if: startsWith(github.ref, 'refs/tags/v')
-    needs: [windows, macos, ui-headless, dependency-check]
+    needs: [windows, macos, ui-headless, dependency-check, rust]
     runs-on: ubuntu-latest
     timeout-minutes: 30
     permissions:

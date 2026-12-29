@@ -1,0 +1,4 @@
+# The repo's rule: methods under 100 lines (Checkstyle for Java, this for Rust).
+too-many-lines-threshold = 100
+allow-unwrap-in-tests = true
+allow-expect-in-tests = true

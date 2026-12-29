@@ -149,6 +149,28 @@ class WorkflowRulesTest {
     }
 
     /**
+     * The Rust workspace ({@code rust/}) is checked on every system Unichat runs on: formatted, clippy with every warning
+     * an error, and its tests. Cargo runs third-party build scripts, so the job holds no token scope and its checkout
+     * keeps no credentials.
+     */
+    @Test
+    void theRustWorkspaceIsCheckedOnEverySystemWithNoTokenScope() {
+        JsonNode rust = read(WORKFLOWS.resolve("build.yml")).path("jobs").path("rust");
+        assertEquals(Map.of(), YAML.convertValue(rust.path("permissions"), Map.class), "rust: no token scope at all");
+        List<String> systems = new ArrayList<>();
+        rust.path("strategy").path("matrix").path("os").forEach(o -> systems.add(o.asText()));
+        assertEquals(List.of("ubuntu-latest", "macos-latest", "windows-latest"), systems);
+        assertEquals("rust", rust.path("defaults").path("run").path("working-directory").asText(), "it runs in rust/");
+        List<String> runs = new ArrayList<>();
+        rust.path("steps").forEach(step -> runs.add(step.path("run").asText()));
+        for (String wanted : List.of("cargo fmt --check", "cargo clippy --all-targets --locked -- -D warnings",
+                "cargo test --locked")) {
+            assertTrue(runs.contains(wanted), "rust runs " + wanted + ": " + runs);
+        }
+        assertEquals(List.of("false"), rust.findValuesAsText("persist-credentials"), "rust: the checkout keeps no token");
+    }
+
+    /**
      * tuwunel is built from the commit versions.env pins (a tag moved upstream fails the plan), with no Rust cache (code
      * of the bridges' jobs, running beside it, could save one under its key), with only the features Unichat uses on
      * both platforms, and what the jobs uploaded reaches the release only through the collector, never merged.

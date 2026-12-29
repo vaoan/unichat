@@ -37,6 +37,7 @@ The `learn` skill walks through it. Don't keep a lesson here, nor one that the c
 - `src/test/CLAUDE.md` — how tests wait, UI tests headless, CI on Linux.
 - `src/main/java/app/unichat/ui/*/CLAUDE.md` — each UI area's notes: `chats`, `timeline` (message HTML), `media` (viewers, animations), `emoji`, `settings` (the window), `desktop` (macOS window/Dock, quitting; the tray is `desk`), `login`.
 - `.claude/rules/` — topics across folders: i18n, CSS and icons, Java comments.
+- `rust/CLAUDE.md` — the Rust core and the Slint window being ported (the Java ones stay until parity is proved).
 - `native/`, `server/`, `packaging/`, `.github/` — the no-Docker stack and native builds; the Docker server; packages, releases and signing; CI.
 - `.claude/agents/` (reviewer, security-reviewer), `.claude/skills/` (snapshot, learn, health), `.claude/settings.json` (hooks) — how Claude works here.
 - `docs/REVIEW.md` — open findings of the last whole-app review: check it before working on an area.

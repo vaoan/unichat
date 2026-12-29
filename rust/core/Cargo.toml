@@ -1,0 +1,17 @@
+[package]
+name = "unichat-core"
+version = "0.1.0"
+edition.workspace = true
+license.workspace = true
+publish.workspace = true
+description = "Unichat's core in Rust: serves the window protocol (docs/PROTOCOL.md); what isn't ported yet it forwards to the Java core."
+
+[dependencies]
+bytes = "1"
+http-body-util = "0.1"
+hyper = { version = "1", features = ["client", "server", "http1"] }
+hyper-util = { version = "0.1", features = ["tokio", "client-legacy", "http1"] }
+tokio = { version = "1", features = ["rt-multi-thread", "net", "macros", "io-util", "io-std"] }
+
+[lints]
+workspace = true
