@@ -180,6 +180,7 @@ final class SignInParts {
         Label title = new Label(c.title());
         title.getStyleClass().add("settings-label");
         title.setWrapText(true);
+        title.setMaxWidth(Double.MAX_VALUE); // the card's width: at its own (a short name, "X") Linux cut it to "…" at 160 %
         VBox text = new VBox(2, title);
         if (!c.detail().isEmpty()) text.getChildren().add(Labels.help(c.detail()));
         text.setMaxWidth(Double.MAX_VALUE);
