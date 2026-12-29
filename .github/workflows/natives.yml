@@ -288,6 +288,9 @@ jobs:
       - run: cargo build --release --locked $FEATURES
         env:
           FEATURES: ${{ matrix.features }}
+          # v2's symbols outgrow the PDB MSVC's linker writes (LNK4319: "A PDB limit was hit"); the binary is stripped
+          # anyway, so no PDB is written at all. Only the Windows target reads this.
+          CARGO_TARGET_X86_64_PC_WINDOWS_MSVC_RUSTFLAGS: -C link-arg=/DEBUG:NONE
       - name: Collect
         env:
           PLATFORM: ${{ matrix.platform }}
