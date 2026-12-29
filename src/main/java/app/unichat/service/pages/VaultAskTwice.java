@@ -72,7 +72,7 @@ final class VaultAskTwice implements Step {
     private CompletableFuture<String> run(Context c) {
         working = true; // NOPMD: UnusedAssignment, draw reads it while the step runs; the step sets it back once done
         failed = null;
-        var _ = go.get().whenComplete((_, err) -> {
+        var _ = go.get().whenComplete((_, err) -> { // lgtm[java/unused-parameter] unnamed (_): CodeQL counts Java 22's unnamed parameters as ones never used
             working = false;
             if (err == null) {
                 c.steps().end(pageId);

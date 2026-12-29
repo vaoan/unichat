@@ -161,4 +161,55 @@ class VoiceRecordingTest {
         assertTrue(r.ended());
         assertEquals(1000, (float) r.stop().durationMs(), 40);
     }
+
+    /**
+     * What it says as it goes: how long and how loud, its raw samples and their rate; a last part of a frame is kept,
+     * padded with silence to the frame's end (CI's coverage of voice was under its floor: none of these was tested).
+     */
+    @Test
+    void itSaysHowLongAndHowLoudAsItGoesAndKeepsALastPartOfAFrame() throws Exception {
+        VoiceRecorder r = new VoiceRecorder(new Tone(48_000, 440, 2.005), dir.resolve("n.ogg")); // 100 frames of 20 ms and a quarter
+        assertEquals(48_000, r.rate());
+        assertEquals(dir.resolve("n.ogg.pcm"), r.raw());
+        r.start();
+        awaitEnd(r);
+        assertEquals(2000, r.durationMs(), "the whole frames read");
+        assertTrue(r.level() > 0.3 && r.level() < 0.4, "a tone at 12 000 of 32 767: " + r.level());
+        VoiceNote note = r.stop();
+        assertEquals(2020, note.durationMs(), "the last quarter frame kept, as a frame");
+        assertEquals(96_240L * 2, Files.size(r.raw()), "every sample raw, two bytes each");
+    }
+
+    /** A microphone failing mid-way: stopping says why, never a note cut short as if it were whole. */
+    @Test
+    void aSourceThatFailsMakesTheStopSayWhy() throws Exception {
+        PcmSource failing = new PcmSource() {
+            @Override public int rate() { return 48_000; }
+
+            @Override public int read(short[] into) throws IOException { throw new IOException("el micrófono se fue"); }
+
+            @Override public void close() { /* nothing held */ }
+        };
+        VoiceRecorder r = new VoiceRecorder(failing, dir.resolve("f.ogg"));
+        r.start();
+        awaitEnd(r);
+        IOException e = org.junit.jupiter.api.Assertions.assertThrows(IOException.class, r::stop);
+        assertEquals("el micrófono se fue", e.getMessage());
+    }
+
+    /** With the cleaner off, improving gives the note as it was recorded, at once. */
+    @Test
+    void improvingWithTheCleanerOffGivesTheNoteAsRecorded() throws Exception {
+        boolean was = VoiceEnhancer.enabled();
+        VoiceEnhancer.setEnabled(false);
+        try {
+            VoiceRecorder r = new VoiceRecorder(new Tone(48_000, 440, 0.5), dir.resolve("o.ogg"));
+            r.start();
+            awaitEnd(r);
+            VoiceNote note = r.stop();
+            org.junit.jupiter.api.Assertions.assertSame(note, r.improve(note, p -> { }, () -> { }).get());
+        } finally {
+            VoiceEnhancer.setEnabled(was);
+        }
+    }
 }

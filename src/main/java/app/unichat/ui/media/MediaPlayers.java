@@ -24,6 +24,16 @@ final class MediaPlayers {
         LET_GO.execute(p::dispose); // lesson-ok: player-dispose-on-fx, this is the thread it's for
     }
 
+    /**
+     * {@code heard} is told each status {@code p} reaches, but not its last: let go off the FX thread
+     * ({@link #letGo}), a player says DISPOSED on that thread, where nothing on screen may be touched.
+     */
+    static void onStatus(MediaPlayer p, java.util.function.Consumer<MediaPlayer.Status> heard) {
+        p.statusProperty().addListener((o, a, st) -> { // lesson-ok: player-status-heard-off-fx, the one that filters it
+            if (st != MediaPlayer.Status.DISPOSED) heard.accept(st);
+        });
+    }
+
     /** Returns the player, or null after calling {@code onFailure} (which may also run later, on the FX thread). */
     static @Nullable MediaPlayer open(Path file, Runnable onFailure) {
         Media media;

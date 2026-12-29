@@ -106,7 +106,7 @@ final class VideoControls extends VBox {
         replay = replayButton();
         p.setRate(lastRate);
         p.setOnRepeat(this::reapplyRate);
-        p.statusProperty().addListener((o, a, st) -> showPlaying(st == MediaPlayer.Status.PLAYING && !ended));
+        MediaPlayers.onStatus(p, st -> showPlaying(st == MediaPlayer.Status.PLAYING && !ended));
         p.setOnEndOfMedia(() -> {
             if (p.getCycleCount() == MediaPlayer.INDEFINITE) return;
             ended = true;

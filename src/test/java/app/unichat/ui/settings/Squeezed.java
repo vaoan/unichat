@@ -34,7 +34,9 @@ public final class Squeezed {
         double natural = t.getLayoutBounds().getWidth();
         double em = l.getFont().getSize();
         if (l.isTextTruncated() || l.getWidth() + 1 < Math.min(natural, MIN_EM * em)) {
-            out.add(where + ": \"" + l.getText().substring(0, Math.min(40, l.getText().length())) + "\" " + Math.round(l.getWidth()) + " px");
+            out.add(where + ": \"" + l.getText().substring(0, Math.min(40, l.getText().length())) + "\" " + Math.round(l.getWidth()) + " px"
+                    + String.format(java.util.Locale.ROOT, " (its text %.1f, it asks %.1f%s, %s %.1f)", natural, l.prefWidth(-1),
+                            l.isTextTruncated() ? ", cut" : "", l.getFont().getName(), em));
         }
     }
 }

@@ -22,7 +22,7 @@ record VaultUse(CloudSync cloud, VaultReads reads) {
 
     /** The same, {@code rounded} handed the round asked after it (what came is that round's: "Recuperar desde la nube"). */
     CompletableFuture<String> then(Context c, CompletableFuture<?> step, Consumer<CompletableFuture<CloudSync.Status>> rounded) {
-        return step.handle((_, err) -> {
+        return step.handle((_, err) -> { // lgtm[java/unused-parameter] unnamed (_): CodeQL counts Java 22's unnamed parameters as ones never used
             if (err != null) throw failure(err);
             rounded.accept(round(c));
             return "";

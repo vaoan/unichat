@@ -148,7 +148,7 @@ public final class AudioPlayback {
             fire();
             reached(p, now);
         });
-        p.statusProperty().addListener((o, a, st) -> {
+        MediaPlayers.onStatus(p, st -> {
             if (st == MediaPlayer.Status.PLAYING) state = State.PLAYING;
             else if (st == MediaPlayer.Status.PAUSED) state = State.PAUSED;
             fire();

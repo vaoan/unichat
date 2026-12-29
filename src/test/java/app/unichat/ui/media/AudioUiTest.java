@@ -182,6 +182,31 @@ class AudioUiTest {
         await(() -> p.getStatus() == javafx.scene.media.MediaPlayer.Status.DISPOSED, "then let go");
     }
 
+    /**
+     * Letting a player go off the FX thread makes it say DISPOSED there: what listens to it (the row's button, the
+     * video's controls) must not hear it, or they draw from that thread (CI's "media-let-go: Not on FX application thread").
+     */
+    @Test
+    void aPlayerLetGoSaysNothingMoreOffTheFxThread() throws Exception {
+        Message a = audio("$a", "mxc://s/a");
+        FxWait.onFx(() -> playback.toggle(a, null));
+        awaitPlaying(a);
+        javafx.scene.media.MediaPlayer p = fx(() -> Present.of(playback.player()));
+        java.util.List<String> offFx = new java.util.concurrent.CopyOnWriteArrayList<>();
+        Runnable heard = () -> {
+            if (!javafx.application.Platform.isFxApplicationThread()) offFx.add(Thread.currentThread().getName());
+        };
+        FxWait.onFx(() -> playback.addListener(heard));
+        try {
+            FxWait.onFx(playback::stop);
+            await(() -> p.getStatus() == javafx.scene.media.MediaPlayer.Status.DISPOSED, "let go");
+            FxWait.settled(); // what the dispose set off, said
+            assertEquals(java.util.List.of(), offFx, "heard off the FX thread");
+        } finally {
+            FxWait.onFx(() -> playback.removeListener(heard));
+        }
+    }
+
     @Test
     void whatCantBeHadSaysSo() throws Exception {
         Message a = audio("$a", "mxc://s/roto");
