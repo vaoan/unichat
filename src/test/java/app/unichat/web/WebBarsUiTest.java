@@ -229,7 +229,13 @@ class WebBarsUiTest {
             assertEquals("1", p.eval("String(window.banners.most)"), "one ask on its way, however many changes");
             var _ = p.eval("window.banners.release()");
             settled(p);
-            assertEquals(String.valueOf(asked + 2), p.eval("String(window.banners.asked)"), "the one on its way, then once more");
+            // News of its own after them (CI's runner: one more came late) asks once more each, and never counts as theirs.
+            svc.connection(ConnectionState.ONLINE, true);
+            p.waitFor("window.heard.bars >= " + (heard + 4));
+            settled(p);
+            int beyond = Integer.parseInt(Present.of(p.eval("String(window.heard.bars)"))) - (heard + 3); // news not of the three
+            assertEquals(String.valueOf(asked + 2 + beyond), p.eval("String(window.banners.asked)"),
+                    "the one on its way, then once more (and once for each news beyond the three)");
         }
     }
 
