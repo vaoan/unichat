@@ -1,6 +1,5 @@
 package app.unichat.matrix;
 
-import app.unichat.support.Os;
 import edu.umd.cs.findbugs.annotations.SuppressFBWarnings;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
@@ -47,7 +46,7 @@ class SyncMemoryTest {
     private Run probe(String how) throws IOException, InterruptedException {
         Path sync = ACCOUNT.write(dir.resolve("sync.json"));
         assertTrue(Files.size(sync) > 90L * 1024 * 1024, "a sync bigger than the heap: " + Files.size(sync));
-        String java = Path.of(System.getProperty("java.home"), "bin", Os.windows() ? "java.exe" : "java").toString();
+        String java = app.unichat.ThisJava.binary();
         Path out = dir.resolve(how + ".log");
         Process p = new ProcessBuilder(List.of(java, HEAP, "-XX:+ExitOnOutOfMemoryError", "-cp", System.getProperty("java.class.path"),
                 "-Dunichat.dataDir=" + dir.resolve("data-" + how), "-Djava.awt.headless=true", "-Dapple.awt.UIElement=true",

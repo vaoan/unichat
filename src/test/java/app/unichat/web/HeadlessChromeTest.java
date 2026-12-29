@@ -93,6 +93,16 @@ class HeadlessChromeTest {
         }
     }
 
+    /** A condition that never holds ends the wait saying which, and where the keyboard is: never a silent JUnit limit. */
+    @Test
+    void aConditionThatNeverHoldsSaysWhatAndWhereTheKeyboardIs() throws Exception {
+        try (HeadlessChrome chrome = HeadlessChrome.start(); WebPage p = chrome.page()) {
+            p.open(page);
+            IOException e = assertThrows(IOException.class, () -> p.waitFor("document.title === 'nunca'", 100));
+            assertTrue(String.valueOf(e.getMessage()).contains("never held: document.title === 'nunca'; the keyboard on <body"), e.getMessage());
+        }
+    }
+
     /** A picture that fails to load is the page's to handle (its onError): it ends no wait, as a throw does. */
     @Test
     void aPictureThatFailsToLoadEndsNoWait() throws Exception {

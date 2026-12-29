@@ -62,15 +62,20 @@ public final class SystemLook {
         if (known != null) return known;
         boolean now = asked(() -> {
             if (Os.windows()) {
-                Matcher m = CONTRAST_FLAGS.matcher(run("reg", "query", "HKCU\\Control Panel\\Accessibility\\HighContrast", "/v", "Flags"));
-                Integer flags = m.find() ? Numbers.intOf(m.group(1)) : null;
-                return flags != null && (flags & 1) == 1;
+                return contrastOn(run("reg", "query", "HKCU\\Control Panel\\Accessibility\\HighContrast", "/v", "Flags"));
             }
             if (Os.mac()) return "1".equals(run("defaults", "read", "com.apple.universalaccess", "increaseContrast").trim());
             return run("gsettings", "get", "org.gnome.desktop.a11y.interface", "high-contrast").contains("true");
         });
         contrast = now;
         return now;
+    }
+
+    /** Whether Windows' high-contrast flags, as {@code reg query} prints them, have it on; a number too big for one is no. */
+    static boolean contrastOn(String regQuery) {
+        Matcher m = CONTRAST_FLAGS.matcher(regQuery);
+        Integer flags = m.find() ? Numbers.intOf(m.group(1)) : null;
+        return flags != null && (flags & 1) == 1;
     }
 
     /** Windows' animations off, macOS' "Reduce motion", GNOME's animations off. */

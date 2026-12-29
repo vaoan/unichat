@@ -100,16 +100,18 @@ final class AiWriting {
 
     /**
      * What each is working on, with the program's name: asked only then, since finding which program writes may look
-     * on the disk and in a login shell, and every draw of the box reads this.
+     * on the disk and in a login shell, and every draw of the box reads this. Named outside the lock: the AI's own
+     * thread, ending a job, waits on it.
      */
-    synchronized List<Writing.Working> working() {
-        if (draft.working == null && fix.working == null) return List.of();
-        List<Writing.Working> out = new ArrayList<>();
-        String engine = Core.ai().programLabel(Core.ai().program());
-        for (Job j : List.of(draft, fix)) {
-            if (j.working != null) out.add(new Writing.Working(j.look.id(), j.web ? j.look.searching(engine) : j.look.working(engine)));
+    List<Writing.Working> working() {
+        record Busy(AiLooks look, boolean web) {}
+        List<Busy> busy = new ArrayList<>();
+        synchronized (this) {
+            for (Job j : List.of(draft, fix)) if (j.working != null) busy.add(new Busy(j.look, j.web));
         }
-        return List.copyOf(out);
+        if (busy.isEmpty()) return List.of();
+        String engine = Core.ai().programLabel(Core.ai().program());
+        return busy.stream().map(b -> new Writing.Working(b.look().id(), b.web() ? b.look().searching(engine) : b.look().working(engine))).toList();
     }
 
     /** Button {@code id} pressed: starts, or cancels the one working. Unknown ids do nothing. */

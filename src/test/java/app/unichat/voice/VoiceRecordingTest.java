@@ -183,7 +183,7 @@ class VoiceRecordingTest {
     /** A microphone failing mid-way: stopping says why, never a note cut short as if it were whole. */
     @Test
     void aSourceThatFailsMakesTheStopSayWhy() throws Exception {
-        PcmSource failing = new PcmSource() {
+        PcmSource failing = new PcmSource() { // NOPMD: CloseResource, the recorder closes its source
             @Override public int rate() { return 48_000; }
 
             @Override public int read(short[] into) throws IOException { throw new IOException("el micrófono se fue"); }

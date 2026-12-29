@@ -212,10 +212,7 @@ public final class SignInPane extends StackPane {
         if (v.fields().isEmpty()) return null;
         VBox box = new VBox(8);
         for (SignIns.Field f : v.fields()) {
-            Label label = new Label(f.label());
-            label.getStyleClass().add("settings-label");
-            label.setWrapText(true);
-            label.setMaxWidth(Double.MAX_VALUE); // the form's width, never its own: Linux cut a short one at 160 % (SignInParts.card)
+            Label label = Labels.wide(f.label());
             Node input = SignInParts.input(f);
             input.getProperties().put(FIELD, "field:" + f.id());
             label.setLabelFor(input);

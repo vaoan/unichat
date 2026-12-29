@@ -98,7 +98,7 @@ class WebVaultUiTest {
         String[] groups = code.split("-");
         String asked = Present.of(p.eval("[...document.querySelectorAll('[data-item^=\"vault.code.group.\"]')].map(e => e.dataset.item.split('.').pop()).join(',')"));
         for (String g : asked.split(",")) {
-            p.type(item("vault.code.group." + g) + " input", groups[app.unichat.Present.of(app.unichat.support.Numbers.intOf(g)) - 1]);
+            p.type(item("vault.code.group." + g) + " input", groups[Present.of(app.unichat.support.Numbers.intOf(g)) - 1]);
         }
         settled(p);
         press(p, "vault.code.check");

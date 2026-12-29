@@ -85,7 +85,7 @@ class ChromiumCookiesTest {
         assertTrue(moved.length() > plain.length, "another host's hash stays: the value isn't this row's");
     }
 
-    private static byte[] hashed(String host, byte[] plain) throws Exception {
+    private static byte[] hashed(String host, byte[] plain) throws NoSuchAlgorithmException {
         byte[] hash = MessageDigest.getInstance("SHA-256").digest(host.getBytes(StandardCharsets.UTF_8));
         byte[] withHash = new byte[hash.length + plain.length];
         System.arraycopy(hash, 0, withHash, 0, hash.length);

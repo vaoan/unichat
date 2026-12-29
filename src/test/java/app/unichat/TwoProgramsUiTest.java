@@ -1,6 +1,5 @@
 package app.unichat;
 
-import app.unichat.support.Os;
 import app.unichat.wire.RemoteCore;
 import edu.umd.cs.findbugs.annotations.SuppressFBWarnings;
 import org.junit.jupiter.api.Test;
@@ -89,7 +88,7 @@ class TwoProgramsUiTest {
 
     /** A Unichat of its own: this JVM's java and class path, this test's data folder, and {@code args}. */
     private List<String> java(String... args) {
-        List<String> line = new ArrayList<>(List.of(Path.of(System.getProperty("java.home"), "bin", Os.windows() ? "java.exe" : "java").toString(),
+        List<String> line = new ArrayList<>(List.of(ThisJava.binary(),
                 "-cp", System.getProperty("java.class.path"), "-Dunichat.dataDir=" + dir, "-Dapple.awt.UIElement=true"));
         List<String> all = List.of(args);
         line.addAll(all.stream().filter(a -> a.startsWith("-D")).toList());

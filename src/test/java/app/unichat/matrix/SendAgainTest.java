@@ -145,14 +145,18 @@ class SendAgainTest {
      * old text waited to go again. Now one, under the lock the failure takes too.
      */
     @Test
-    void oneWaitingToGoAgainRefusesAnEdit() {
-        again.ready(chat -> false);
+    void oneWaitingToGoAgainRefusesAnEdit() throws Exception {
+        AtomicBoolean connected = new AtomicBoolean();
+        again.ready(chat -> connected.get());
         send("$m");
-        var _ = again.sendAgainWhenReady("$m", NETWORK);
+        again.sendAgainWhenReady("$m", NETWORK).get();
         assertTrue(again.pending("$m"), "waiting for its bridge");
         assertFalse(again.edited("$m", MatrixClient.JSON.createObjectNode().put("msgtype", "m.text").put("body", "adiós")),
                 "the edit is refused");
-        assertTrue(again.pending("$m"), "and it still waits, as it was");
+        assertTrue(again.pending("$m"), "and it still waits");
+        connected.set(true);
+        again.bridgesChanged();
+        assertEquals(List.of("hola as txn1"), sent, "as it was: the refused edit never reached the copy that goes");
     }
 
     /** An edit that takes the formatting away leaves none of the old one behind. */

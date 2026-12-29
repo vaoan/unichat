@@ -58,4 +58,18 @@ class WireClientClosingTest {
             slow.stop(0);
         }
     }
+
+    /**
+     * News still arriving as a window's link closes is told to nobody: handed to the thread it had let go, the refusal
+     * ended the events' reader with an error ("wire-events-reader: RejectedExecutionException", CI's log).
+     */
+    @Test
+    void newsArrivingAsItClosesIsToldToNobody() throws IOException {
+        try (WireServer core = WireServer.start(Map.of("nothing", new WireServer.Role(Nothing.class, (Nothing) () -> "hi")))) {
+            WireClient link = WireClient.connect(core.address(), core.token()); // NOPMD: CloseResource, closed on the next line: what it hears after is the test
+            link.close();
+            CountDownLatch ready = new CountDownLatch(1);
+            org.junit.jupiter.api.Assertions.assertDoesNotThrow(() -> link.heardLine("data: {\"role\":\"nothing\"}", ready));
+        }
+    }
 }

@@ -74,10 +74,24 @@ public final class WebPage implements AutoCloseable {
         return eval("document.querySelector(" + quote(selector) + ")?.textContent ?? null");
     }
 
-    /** Waits, in the page, until {@code condition} holds; a condition that throws ends the wait with what it threw. */
+    /** How long a condition may take before the wait says it never held: well under JUnit's limit for a whole test. */
+    static final long NEVER_MS = 60_000;
+
+    /**
+     * Waits, in the page, until {@code condition} holds; a condition that throws ends the wait with what it threw. One
+     * that never holds ends it after {@link #NEVER_MS} saying so and where the keyboard is: a wait that ran to JUnit's
+     * limit said only "timed out" (WebMenusUiTest on CI, waiting for a menu's item to have the keyboard).
+     */
     public void waitFor(String condition) throws IOException, InterruptedException {
-        var _ = eval("new Promise((done, failed) => { const look = () => { try { if (window.__failures?.length) failed(new Error(__failures.join('; '))); else if (" + condition
-                + ") done(true); else setTimeout(look, 20); } catch (e) { failed(e); } }; look(); })");
+        waitFor(condition, NEVER_MS);
+    }
+
+    void waitFor(String condition, long neverMs) throws IOException, InterruptedException {
+        var _ = eval("new Promise((done, failed) => { const until = Date.now() + " + neverMs + "; const look = () => { try { "
+                + "if (window.__failures?.length) failed(new Error(__failures.join('; '))); else if (" + condition + ") done(true); "
+                + "else if (Date.now() > until) { const a = document.activeElement; failed(new Error('never held: ' + " + quote(condition)
+                + " + '; the keyboard on ' + (a ? a.outerHTML.slice(0, 300) : 'nothing'))); } "
+                + "else setTimeout(look, 20); } catch (e) { failed(e); } }; look(); })");
     }
 
     /** What the tab shows now, as a PNG in {@code file} (to look at a change: never on the person's screen). */

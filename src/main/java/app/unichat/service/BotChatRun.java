@@ -265,7 +265,7 @@ final class BotChatRun implements SignInRun, ChatService.Listener {
         if (left) lefts.watch(svc, n, java.util.Objects.requireNonNull(chat), at, logins); // undone, unseen
         if (cancel) {
             // After a send on its way: cancelled first, the bridge would keep the secret as an unknown command.
-            var _ = before.handle((_, _) -> null).thenCompose(x -> svc.cancelLogin(n, java.util.Objects.requireNonNull(chat))); // lgtm[java/unused-parameter] unnamed (_): CodeQL counts Java 22's unnamed parameters as ones never used
+            var _ = before.handle((_, _) -> null).thenCompose(_ -> svc.cancelLogin(n, java.util.Objects.requireNonNull(chat))); // lgtm[java/unused-parameter] unnamed (_): CodeQL counts Java 22's unnamed parameters as ones never used
         }
     }
 

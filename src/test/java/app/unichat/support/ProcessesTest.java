@@ -22,7 +22,7 @@ class ProcessesTest {
     @Test
     @SuppressFBWarnings(value = "COMMAND_INJECTION", justification = "this JVM's own java, as a list, no shell")
     void aChildJvmsNoteAboutItsOptionsIsNeverReadAsItsAnswer() throws Exception {
-        String java = Path.of(System.getProperty("java.home"), "bin", "java").toString();
+        String java = app.unichat.ThisJava.binary();
         ProcessBuilder b = new ProcessBuilder(java, "-version").redirectErrorStream(true);
         b.environment().put("JAVA_TOOL_OPTIONS", "-Dunichat.noted=1");
         b.environment().put("JDK_JAVA_OPTIONS", "-Dunichat.noted=2");

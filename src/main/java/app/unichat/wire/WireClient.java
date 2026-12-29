@@ -236,6 +236,21 @@ public final class WireClient implements AutoCloseable {
         return new WireException(type, message);
     }
 
+    /**
+     * One line of the core's events: ready, or news to tell on the window's own thread. One still arriving as this closes
+     * is told to nobody: its thread was let go, and a refusal out of it ended the reader with an error (CI's log).
+     */
+    void heardLine(String line, CountDownLatch ready) {
+        if (line.startsWith(": ready")) ready.countDown();
+        else if (line.startsWith("data: ") && !closing) {
+            try {
+                heard.execute(() -> tell(line.substring(6)));
+            } catch (java.util.concurrent.RejectedExecutionException closedMeanwhile) {
+                // closed between the look and the hand-over: nothing more is told
+            }
+        }
+    }
+
     /** Hears the core's events, and tells each to its callback in order. */
     private void listen() throws IOException {
         HttpRequest request = HttpRequest.newBuilder(base.resolve("events?window=" + window)).header("Authorization", "Bearer " + token)
@@ -253,10 +268,7 @@ public final class WireClient implements AutoCloseable {
         events = lines;
         Thread reader = new Thread(() -> {
             try {
-                lines.forEach(line -> {
-                    if (line.startsWith(": ready")) ready.countDown();
-                    else if (line.startsWith("data: ")) heard.execute(() -> tell(line.substring(6)));
-                });
+                lines.forEach(line -> heardLine(line, ready));
             } catch (UncheckedIOException closed) {
                 // the core went away or this closed
             }

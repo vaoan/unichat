@@ -61,9 +61,12 @@ class SystemLookTest {
         assertEquals(List.of("gsettings", "gsettings", "gsettings"), firsts);
     }
 
-    /** Windows' flags too big for a number: no high contrast, never an exception out of the parse. */
+    /** Windows' flags too big for a number: no high contrast, read as such (never an exception out of the parse). */
     @Test
     void flagsThatAreNoNumberSayNoHighContrast() {
+        assertTrue(SystemLook.contrastOn("    Flags    REG_SZ    127"), "its first bit, on");
+        assertFalse(SystemLook.contrastOn("    Flags    REG_SZ    126"), "its first bit, off");
+        assertFalse(SystemLook.contrastOn("    Flags    REG_SZ    99999999999"));
         SystemLook.probe(cmd -> "    Flags    REG_SZ    99999999999");
         assertFalse(OsAs.on("Windows 11", () -> {
             SystemLook.askAgain();

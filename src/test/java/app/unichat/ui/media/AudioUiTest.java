@@ -192,16 +192,16 @@ class AudioUiTest {
         FxWait.onFx(() -> playback.toggle(a, null));
         awaitPlaying(a);
         javafx.scene.media.MediaPlayer p = fx(() -> Present.of(playback.player()));
-        java.util.List<String> offFx = new java.util.concurrent.CopyOnWriteArrayList<>();
+        List<String> offFx = new java.util.concurrent.CopyOnWriteArrayList<>();
         Runnable heard = () -> {
-            if (!javafx.application.Platform.isFxApplicationThread()) offFx.add(Thread.currentThread().getName());
+            if (!Platform.isFxApplicationThread()) offFx.add(Thread.currentThread().getName());
         };
         FxWait.onFx(() -> playback.addListener(heard));
         try {
             FxWait.onFx(playback::stop);
             await(() -> p.getStatus() == javafx.scene.media.MediaPlayer.Status.DISPOSED, "let go");
             FxWait.settled(); // what the dispose set off, said
-            assertEquals(java.util.List.of(), offFx, "heard off the FX thread");
+            assertEquals(List.of(), offFx, "heard off the FX thread");
         } finally {
             FxWait.onFx(() -> playback.removeListener(heard));
         }

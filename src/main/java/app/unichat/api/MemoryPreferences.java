@@ -58,7 +58,9 @@ public final class MemoryPreferences implements Preferences {
         if (d == null) {
             try {
                 d = Files.createTempDirectory("unichat-");
-                d.toFile().deleteOnExit(); // gone with the process when nothing was left in it
+                Path made = d;
+                // Gone with the process, with what the core put in it (a photo's copy for sending): deleteOnExit takes only an empty one.
+                Runtime.getRuntime().addShutdownHook(new Thread(() -> app.unichat.support.Folders.deleteQuietly(made), "unichat-memory-folder"));
             } catch (IOException e) {
                 throw new UncheckedIOException("no folder for the preferences in memory", e);
             }

@@ -3,6 +3,7 @@ package app.unichat.assist;
 import app.unichat.support.BundledTools;
 import app.unichat.support.Os;
 import app.unichat.support.Processes;
+import app.unichat.support.Threads;
 import java.io.IOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
@@ -81,7 +82,8 @@ public enum AiEngine {
         return LOOKUPS.find(this);
     }
 
-    private static final ProgramLookups LOOKUPS = new ProgramLookups(AiEngine::lookUp, System::currentTimeMillis);
+    private static final ProgramLookups LOOKUPS = new ProgramLookups(AiEngine::lookUp, () -> System.nanoTime() / 1_000_000,
+            Threads.one("ai-program-lookup"));
 
     /** Where it's installed now, or null: the folders it may be in, then a login shell. */
     private @Nullable Path lookUp() {

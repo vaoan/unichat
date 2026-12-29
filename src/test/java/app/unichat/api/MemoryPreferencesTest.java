@@ -8,6 +8,7 @@ import java.util.List;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertNotEquals;
 import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
@@ -26,24 +27,29 @@ class MemoryPreferencesTest {
         Path dir = own.dir();
         assertTrue(java.nio.file.Files.isDirectory(dir));
         assertEquals(dir, own.dir(), "made once");
-        assertFalse(dir.equals(Path.of(System.getProperty("java.io.tmpdir"), "unichat")), "never the shared name");
+        Path shared = Path.of(System.getProperty("java.io.tmpdir")).resolve("unichat");
+        assertNotEquals(shared, dir, "never the shared name");
         if (dir.getFileSystem().supportedFileAttributeViews().contains("posix")) {
             assertEquals(java.nio.file.attribute.PosixFilePermissions.fromString("rwx------"), java.nio.file.Files.getPosixFilePermissions(dir));
         }
         java.nio.file.Files.delete(dir);
     }
 
-    /** The folder made is gone with the process when nothing was left in it: one per start never piles up. */
+    /**
+     * The core's preferences before any are set have a folder of their own, never a name every process shares, and it's
+     * gone with the process with what was written in it: one per start never piles up.
+     */
     @Test
-    void itsOwnFolderGoesWithTheProcess(@org.junit.jupiter.api.io.TempDir Path tmp) throws Exception {
-        String javaBin = Path.of(System.getProperty("java.home"), "bin", app.unichat.support.Os.windows() ? "java.exe" : "java").toString();
+    @edu.umd.cs.findbugs.annotations.SuppressFBWarnings(value = "COMMAND_INJECTION", justification = "this JVM's own java and class path, in a test")
+    void itsOwnFolderGoesWithTheProcessWithWhatWasWrittenInIt(@org.junit.jupiter.api.io.TempDir Path tmp) throws Exception {
+        String javaBin = app.unichat.ThisJava.binary();
         Process child = new ProcessBuilder(List.of(javaBin, "-cp", System.getProperty("java.class.path"), "-Djava.io.tmpdir=" + tmp,
                 "-Djava.awt.headless=true", MemoryPreferencesExit.class.getName())).redirectErrorStream(true).start();
         String said = new String(child.getInputStream().readAllBytes(), java.nio.charset.StandardCharsets.UTF_8);
         assertEquals(0, child.waitFor(), said);
-        assertTrue(said.contains("unichat-"), said);
+        assertTrue(said.strip().startsWith(tmp.toString()) && said.contains("unichat-"), "a folder of its own: " + said);
         try (var left = java.nio.file.Files.list(tmp)) {
-            assertEquals(List.of(), left.map(f -> f.getFileName().toString()).filter(n -> n.startsWith("unichat-")).toList());
+            assertEquals(List.of(), left.map(f -> String.valueOf(f.getFileName())).filter(n -> n.startsWith("unichat-")).toList());
         }
     }
 

@@ -54,7 +54,7 @@ final class FrozenModelCollections extends BeanDeserializerModifier {
     }
 
     /** {@code t} as the kind that keeps the order it's read in: a set a {@code LinkedHashSet}, a map a {@code LinkedHashMap}. */
-    static JavaType ordered(JavaType t, TypeFactory types) {
+    private static JavaType ordered(JavaType t, TypeFactory types) {
         if (t.isMapLikeType() && Map.class.isAssignableFrom(t.getRawClass())) {
             return types.constructMapType(LinkedHashMap.class, t.getKeyType(), ordered(t.getContentType(), types));
         }
@@ -67,22 +67,26 @@ final class FrozenModelCollections extends BeanDeserializerModifier {
         return t;
     }
 
-    /** {@code value} unmodifiable, and each list, set or map in it; its order kept. */
-    static @Nullable Object frozen(@Nullable Object value) {
+    /**
+     * {@code value}, as Jackson just read it ({@link #ordered}: fresh, changeable, nobody else's), made unmodifiable where it
+     * is, and each list, set or map in it: wrapped, never copied. A set's members are kept as read unless one is itself a
+     * list, set or map (then it's copied to hold their frozen kind, in its order).
+     */
+    @SuppressWarnings("unchecked") // the ordered kinds Jackson read into: their members are Objects
+    private static @Nullable Object frozen(@Nullable Object value) {
         if (value instanceof Map<?, ?> m) {
-            Map<Object, @Nullable Object> copy = new LinkedHashMap<>();
-            m.forEach((k, v) -> copy.put(k, frozen(v)));
-            return Collections.unmodifiableMap(copy);
-        }
-        if (value instanceof Set<?> s) {
-            Set<@Nullable Object> copy = new LinkedHashSet<>();
-            for (Object v : s) copy.add(frozen(v));
-            return Collections.unmodifiableSet(copy);
+            ((Map<Object, @Nullable Object>) m).replaceAll((k, v) -> frozen(v));
+            return Collections.unmodifiableMap(m);
         }
         if (value instanceof List<?> l) {
-            List<@Nullable Object> copy = new ArrayList<>();
-            for (Object v : l) copy.add(frozen(v));
-            return Collections.unmodifiableList(copy);
+            ((List<@Nullable Object>) l).replaceAll(FrozenModelCollections::frozen);
+            return Collections.unmodifiableList(l);
+        }
+        if (value instanceof Set<?> s) {
+            if (s.stream().noneMatch(v -> v instanceof Collection<?> || v instanceof Map<?, ?>)) return Collections.unmodifiableSet(s);
+            Set<@Nullable Object> holding = new LinkedHashSet<>();
+            for (Object v : s) holding.add(frozen(v));
+            return Collections.unmodifiableSet(holding);
         }
         return value;
     }

@@ -177,11 +177,7 @@ final class SignInParts {
      * button, and pressed by click, Enter or Space.
      */
     private static Node card(SignIns.Choice c, boolean can, Consumer<SignIns.Choice> onChoose) {
-        Label title = new Label(c.title());
-        title.getStyleClass().add("settings-label");
-        title.setWrapText(true);
-        title.setMaxWidth(Double.MAX_VALUE); // the card's width: at its own (a short name, "X") Linux cut it to "…" at 160 %
-        VBox text = new VBox(2, title);
+        VBox text = new VBox(2, Labels.wide(c.title()));
         if (!c.detail().isEmpty()) text.getChildren().add(Labels.help(c.detail()));
         text.setMaxWidth(Double.MAX_VALUE);
         HBox.setHgrow(text, Priority.ALWAYS);

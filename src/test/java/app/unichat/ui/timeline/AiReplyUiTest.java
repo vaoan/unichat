@@ -426,6 +426,7 @@ class AiReplyUiTest {
             return "Hola.";
         });
         write("hola, y otra cosa");
+        FxWait.settled(); // what the window told has reached the core: released before, on CI the fix came back first
         release.countDown();
         FxWait.until("a message about how it went", () -> !errors.isEmpty());
         assertEquals("hola, y otra cosa", text());

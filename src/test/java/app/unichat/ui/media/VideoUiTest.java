@@ -173,6 +173,37 @@ class VideoUiTest {
         assertFalse(fx(viewer::isShowing));
     }
 
+    /**
+     * A player let go while its viewer still shows (as one failing midway is) says DISPOSED off the FX thread: the viewer's
+     * controls must not hear that and draw there (CI's "media-let-go: Not on FX application thread", out of
+     * VideoControls.showPlaying). JavaFX refuses only a change to a window showing: one closed first says nothing.
+     */
+    @Test
+    void aPlayerLetGoWhileShownDrawsNothingOffTheFxThread() throws Exception {
+        Path clip = mp4();
+        StackPane root = fx(StackPane::new);
+        Stage owner = window(root);
+        Stage viewer = fx(() -> VideoViewer.show(owner, CompletableFuture.completedFuture(clip), "clip", null, p -> { }));
+        await(() -> viewer.getProperties().get(VideoViewer.PLAYER) instanceof MediaPlayer p && p.getStatus() == MediaPlayer.Status.PLAYING, "viewer plays");
+        MediaPlayer player = Present.of((MediaPlayer) viewer.getProperties().get(VideoViewer.PLAYER));
+        java.util.List<Throwable> offFx = new java.util.concurrent.CopyOnWriteArrayList<>();
+        Thread.UncaughtExceptionHandler was = Thread.getDefaultUncaughtExceptionHandler();
+        Thread.setDefaultUncaughtExceptionHandler((t, e) -> offFx.add(e));
+        try {
+            FxWait.onFx(() -> MediaPlayers.letGo(player));
+            await(() -> player.getStatus() == MediaPlayer.Status.DISPOSED, "released");
+            var _ = MediaPlayers.LET_GO.submit(() -> { }).get(); // lesson-ok: test-future-join (its letting go has ended)
+            FxWait.settled();
+        } finally {
+            Thread.setDefaultUncaughtExceptionHandler(was);
+            FxWait.onFx(() -> {
+                viewer.close();
+                owner.close();
+            });
+        }
+        assertEquals(java.util.List.of(), offFx.stream().map(Throwable::toString).toList());
+    }
+
     @Test
     void theViewerKeysChangeSpeedJumpToTheEndAndPlayAgain() throws Exception {
         Path clip = mp4();

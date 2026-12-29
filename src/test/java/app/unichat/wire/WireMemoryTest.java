@@ -1,6 +1,5 @@
 package app.unichat.wire;
 
-import app.unichat.support.Os;
 import edu.umd.cs.findbugs.annotations.SuppressFBWarnings;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
@@ -49,7 +48,7 @@ class WireMemoryTest {
 
     @SuppressFBWarnings(value = "COMMAND_INJECTION", justification = "this JVM's own java and class path, in a test")
     private Run probe(int answering) throws IOException, InterruptedException {
-        String java = Path.of(System.getProperty("java.home"), "bin", Os.windows() ? "java.exe" : "java").toString();
+        String java = app.unichat.ThisJava.binary();
         Path out = dir.resolve(answering + ".log");
         // As many threads run at once as there are calls, whatever the computer's processors: built all at once is all at once.
         Process p = new ProcessBuilder(List.of(java, HEAP, "-XX:+ExitOnOutOfMemoryError", "-Djdk.virtualThreadScheduler.parallelism=" + WireMemoryProbe.WINDOWS,
