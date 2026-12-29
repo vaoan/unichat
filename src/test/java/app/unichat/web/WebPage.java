@@ -96,14 +96,16 @@ public final class WebPage implements AutoCloseable {
      * until it isn't null; what the page threw meanwhile ({@code __failures}) ends the wait with it, and {@code never}'s
      * text ends it after {@code neverMs}. Each look waits for a frame and then a moment, so two looks never read one frame;
      * a page in a tab behind another draws no frames (a duplicated tab's first one waited for good), so it looks again
-     * after a while without one.
+     * after a while without one. Whichever comes first looks, once: a frame later than the while started a second round
+     * of looks, doubling at each.
      */
     private String untilAnswered(String state, String answer, String never, long neverMs) throws IOException, InterruptedException {
         return Answered.text(eval("new Promise((done, failed) => { const until = Date.now() + " + neverMs + "; " + state
                 + " const look = () => { try { if (window.__failures?.length) { failed(new Error(__failures.join('; '))); return; } "
                 + "const got = " + answer + "; if (got !== null && got !== undefined) done(got); "
                 + "else if (Date.now() > until) failed(new Error(" + never + ")); "
-                + "else { const late = setTimeout(look, 100); requestAnimationFrame(() => { clearTimeout(late); setTimeout(look, 16); }); } "
+                + "else { let gone = false; const next = () => { if (!gone) { gone = true; look(); } }; "
+                + "setTimeout(next, 100); requestAnimationFrame(() => setTimeout(next, 16)); } "
                 + "} catch (e) { failed(e); } }; look(); })"));
     }
 
@@ -115,11 +117,7 @@ public final class WebPage implements AutoCloseable {
 
     /** Clicks the middle of the first element {@code selector} finds, with the mouse. */
     public void click(String selector) throws IOException, InterruptedException {
-        click(selector, NEVER_MS);
-    }
-
-    void click(String selector, long neverMs) throws IOException, InterruptedException {
-        pressOn(selector, "left", neverMs);
+        pressOn(selector, "left", NEVER_MS);
     }
 
     /** Clicks the middle of the first element {@code selector} finds with the mouse's other button (its menu). */
@@ -131,28 +129,45 @@ public final class WebPage implements AutoCloseable {
      * Presses {@code selector}'s middle until the press lands on it. Its place is read in the page, and the browser
      * presses a moment later: what moved in between (the core's news redrawing a list) got the press instead, on CI's
      * Linux another row opened. A press landing elsewhere is swallowed before the page sees it ({@link #GUARD}) and
-     * tried again where the element is now, until {@code neverMs}.
+     * tried again where the element is now, until {@code neverMs} in all. A press that took the page elsewhere (a
+     * reload: its answer is the new page's, or the evaluation cut by the navigation) was pressed: never pressed again.
      */
     private void pressOn(String selector, String button, long neverMs) throws IOException, InterruptedException {
         long until = System.nanoTime() + neverMs * 1_000_000;
         while (true) {
-            double[] at = middle(selector, neverMs);
+            double[] at = middle(selector, Math.max(0, (until - System.nanoTime()) / 1_000_000));
             var _ = eval(GUARD + "(" + quote(selector) + ")");
             press(at[0], at[1], button);
-            if ("true".equals(eval("window.__pressed"))) return;
-            if (System.nanoTime() > until) throw new IOException("every press landed beside " + selector);
+            if (!"false".equals(pressed())) return;
+            if (System.nanoTime() > until) {
+                var _ = eval("window.__unguard?.(); 0");
+                throw new IOException("every press landed beside " + selector);
+            }
+        }
+    }
+
+    /** What the guard said of the last press: "true", "false", or null on a page it never was in. */
+    private @Nullable String pressed() throws IOException, InterruptedException {
+        try {
+            return eval("window.__pressed ?? null");
+        } catch (IOException cut) {
+            if (String.valueOf(cut.getMessage()).contains("navigated")) return null;
+            throw cut;
         }
     }
 
     /**
      * The next press's events, from the first one, go on only if it lands on (or inside) what the selector finds then;
-     * else none reaches the page (no focus moved, no click). {@code __pressed} says which; the guard leaves after it.
+     * else none reaches the page (no focus moved, no click). {@code __pressed} says which. The guard leaves once the
+     * press is over: at its pointerup (a swallowed pointerdown leaves no mouseup), click or menu, or {@code __unguard}.
      */
     private static final String GUARD = "(selector => { const kinds = ['pointerdown', 'mousedown', 'pointerup', 'mouseup', "
-            + "'click', 'auxclick', 'contextmenu']; window.__pressed = null; const guard = ev => { if (window.__pressed === null) { "
+            + "'click', 'auxclick', 'contextmenu']; window.__pressed = null; "
+            + "const unguard = () => kinds.forEach(k => removeEventListener(k, guard, true)); window.__unguard = unguard; "
+            + "const guard = ev => { if (window.__pressed === null) { "
             + "const e = document.querySelector(selector); window.__pressed = e !== null && (ev.target === e || e.contains(ev.target)); } "
             + "if (!window.__pressed) { ev.preventDefault(); ev.stopImmediatePropagation(); } "
-            + "if (ev.type === 'mouseup') setTimeout(() => kinds.forEach(k => removeEventListener(k, guard, true)), 0); }; "
+            + "if (ev.type === 'pointerup' || ev.type === 'click' || ev.type === 'contextmenu') setTimeout(unguard, 0); }; "
             + "kinds.forEach(k => addEventListener(k, guard, true)); return 0; })";
 
     /** Clicks the page at {@code x}, {@code y} (in its viewport), whatever is there: a click outside what's open. */

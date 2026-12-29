@@ -55,6 +55,8 @@ class HeadlessChromeTest {
                     + "<script>const j = document.getElementById('j'), d = document.getElementById('d'); const box = Element.prototype.getBoundingClientRect; "
                     + "let looks = 0; Element.prototype.getBoundingClientRect = function () { if (this === j && ++looks === 2) "
                     + "setTimeout(() => { j.style.top = '200px'; d.style.top = '10px'; }, 0); return box.call(this); };</script>",
+            "/reloads.html", "<!doctype html><button id=\"r\" onclick=\"location.reload()\">r</button>"
+                    + "<script>sessionStorage.loads = String(Number(sessionStorage.loads ?? 0) + 1);</script>",
             "/picture.html", "<!doctype html><img id=\"p\" src=\"missing.png\" onerror=\"document.body.dataset.handled = 'yes'\">");
 
     @SuppressWarnings("NullAway.Init") // serve() sets it before every test
@@ -119,7 +121,7 @@ class HeadlessChromeTest {
             p.open(URI.create(page.toString().replace("index.html", "moving.html")));
             var _ = p.eval("move()"); // it starts moving now, under its cover, for 400 ms
             p.click("#m");
-            p.waitFor("document.body.dataset.hit === 'yes'", 2_000);
+            p.waitFor("document.body.dataset.hit === 'yes'");
         }
     }
 
@@ -139,8 +141,8 @@ class HeadlessChromeTest {
         try (HeadlessChrome chrome = HeadlessChrome.start(); WebPage p = chrome.page()) {
             p.open(URI.create(page.toString().replace("index.html", "staged.html")));
             var _ = p.eval(staging); // under its cover for 200 ms, it changes at 100 ms
-            p.click("#s", 2_000);
-            p.waitFor("document.body.dataset.hit === 'yes'", 2_000);
+            p.click("#s");
+            p.waitFor("document.body.dataset.hit === 'yes'");
         }
     }
 
@@ -152,8 +154,34 @@ class HeadlessChromeTest {
     void aPressThatLandsOnAnotherIsSwallowedAndTriedAgain() throws Exception {
         try (HeadlessChrome chrome = HeadlessChrome.start(); WebPage p = chrome.page()) {
             p.open(URI.create(page.toString().replace("index.html", "jumping.html")));
-            p.click("#j", 2_000);
-            p.waitFor("document.body.dataset.hits === 'j'", 2_000);
+            p.click("#j");
+            p.waitFor("document.body.dataset.hits === 'j'");
+        }
+    }
+
+    /** A click that reloads the page is one click: pressed once, never again on the page it brought. */
+    @Test
+    void aClickThatReloadsThePageIsPressedOnce() throws Exception {
+        try (HeadlessChrome chrome = HeadlessChrome.start(); WebPage p = chrome.page()) {
+            p.open(URI.create(page.toString().replace("index.html", "reloads.html")));
+            p.click("#r");
+            p.waitFor("document.readyState === 'complete' && sessionStorage.loads === '2'");
+            assertEquals("2", p.eval("sessionStorage.loads"), "pressed again on the page it brought");
+        }
+    }
+
+    /**
+     * A wait looks once at a time: a frame that comes after the look it was asked for gave up on it (a page behind
+     * another, a slow runner) starts no second round of looks, which doubled at each one.
+     */
+    @Test
+    void aLateFrameStartsNoSecondRoundOfLooks() throws Exception {
+        try (HeadlessChrome chrome = HeadlessChrome.start(); WebPage p = chrome.page()) {
+            p.open(page);
+            var _ = p.eval("window.requestAnimationFrame = f => setTimeout(f, 150); window.looks = 0; window.t0 = performance.now(); 0");
+            p.waitFor("++window.looks > 0 && performance.now() - window.t0 > 1000");
+            int looks = app.unichat.Present.of(app.unichat.support.Numbers.intOf(app.unichat.Present.of(p.eval("String(window.looks)"))));
+            assertTrue(looks < 40, "looks in a second, one a 100 ms at most: " + looks);
         }
     }
 
@@ -163,7 +191,7 @@ class HeadlessChromeTest {
         try (HeadlessChrome chrome = HeadlessChrome.start(); WebPage p = chrome.page()) {
             p.open(URI.create(page.toString().replace("index.html", "staged.html")));
             var _ = p.eval("breakSoon()"); // its cover stays: only the throw can end the click
-            IOException e = assertThrows(IOException.class, () -> p.click("#s", 2_000));
+            IOException e = assertThrows(IOException.class, () -> p.click("#s"));
             assertTrue(String.valueOf(e.getMessage()).contains("broken while waiting"), e.getMessage());
         }
     }
