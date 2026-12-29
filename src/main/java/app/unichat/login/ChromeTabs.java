@@ -75,10 +75,10 @@ final class ChromeTabs {
         }
     }
 
-    /** A debugging connection, or a failure said in the person's words. */
+    /** A debugging connection within 5 seconds, or a failure said in the person's words. */
     static DevTools connect(String url) throws IOException, InterruptedException {
         try {
-            return DevTools.connect(HttpClients.Kind.LOCAL.client(), url);
+            return DevTools.connect(HttpClients.Kind.LOCAL.client(), url, Duration.ofSeconds(5));
         } catch (DevTools.Unreachable e) {
             throw failure("login.chrome.noConnect", e);
         }

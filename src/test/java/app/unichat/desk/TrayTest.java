@@ -96,8 +96,10 @@ class TrayTest {
         assertFalse(ready.isDone(), "built on AWT's thread, not the one that made the Tray");
         CompletableFuture<Boolean> onAwt = ready.thenApply(tray -> EventQueue.isDispatchThread());
         release.countDown();
-        assertFalse(ready.get(), "no tray without a display");
+        // The listener's own future first: a thread waiting in ready.get() runs ready's listeners itself when it wakes
+        // (CompletableFuture's waiters help complete), and then the listener ran on the test's thread now and then.
         assertTrue(onAwt.get(), "it says so from AWT's thread: whoever listens hops to theirs");
+        assertFalse(ready.get(), "no tray without a display");
         n.dispose();
     }
 

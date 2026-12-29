@@ -145,7 +145,17 @@ class MessageFixUiTest {
 
     @Test
     void withCorrectingEverythingOnWhatsSentGoesAtOnceAndIsCorrectedAfter() throws Exception {
-        app.unichat.service.WindowViews.of(svc).composing().useCorrector(() -> prompt -> prompt.substring(prompt.indexOf(">\n") + 2, prompt.indexOf("\n</")).replace(" q ", " que "));
+        // The answer is held until "as written" is seen: the demo's server has it within its pause and the correction
+        // follows, so on a loaded machine it was in before the test looked.
+        CountDownLatch answer = new CountDownLatch(1);
+        app.unichat.service.WindowViews.of(svc).composing().useCorrector(() -> prompt -> {
+            try {
+                answer.await();
+            } catch (InterruptedException e) {
+                Thread.currentThread().interrupt();
+            }
+            return prompt.substring(prompt.indexOf(">\n") + 2, prompt.indexOf("\n</")).replace(" q ", " que ");
+        });
         app.unichat.assist.AiSettings.setFixMode(FixMode.AFTER);
         try {
             TextArea box = FxWait.fx(() -> (TextArea) thread.lookup(".composer .text-area"));
@@ -157,8 +167,10 @@ class MessageFixUiTest {
             Message m = svc.messages(CHAT).getLast();
             assertEquals("creo q sí", m.body(), "it went at once, as written");
             assertEquals(List.of(true), expectedWhenSent, "told before it went, not after");
+            answer.countDown();
             FxWait.until("corrected once the server had it", () -> m.body().equals("creo que sí") && m.edited());
         } finally {
+            answer.countDown();
             app.unichat.assist.AiSettings.setFixMode(FixMode.OFF);
         }
     }

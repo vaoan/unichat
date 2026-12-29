@@ -17,6 +17,16 @@ public final class Collected {
         return ref.get() == null;
     }
 
+    /**
+     * Whether something still holds {@code ref}'s object, after one collection: a full collection clears every weak
+     * reference whose object nothing else holds in the same pause, so a second says nothing more. For "still held";
+     * {@link #collected} is for "gone", which may take rounds while what held it lets go, and runs every round when it
+     * isn't (50 full collections, a minute on a loaded heap).
+     */
+    public static boolean held(Reference<?> ref) {
+        return !gone(ref);
+    }
+
     /** Whether {@code ref}'s object is gone within a bounded number of collections: false, something still holds it. */
     public static boolean collected(Reference<?> ref) {
         for (int round = 0; round < ROUNDS; round++) {

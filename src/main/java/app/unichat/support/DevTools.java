@@ -53,17 +53,23 @@ public final class DevTools implements WebSocket.Listener, AutoCloseable {
         return new DevTools(socket);
     }
 
-    private DevTools(HttpClient http, String url) throws IOException, InterruptedException {
+    private DevTools(HttpClient http, String url, @Nullable Duration patience) throws IOException, InterruptedException {
+        CompletableFuture<WebSocket> opening = http.newWebSocketBuilder().buildAsync(URI.create(url), this);
         try {
-            socket = http.newWebSocketBuilder().buildAsync(URI.create(url), this).get(5, TimeUnit.SECONDS);
+            socket = patience == null ? opening.get() : opening.get(patience.toMillis(), TimeUnit.MILLISECONDS);
         } catch (ExecutionException | TimeoutException e) {
             throw new Unreachable(e);
         }
     }
 
-    /** Connects to {@code url} (a {@code webSocketDebuggerUrl}) within 5 seconds. */
+    /** Connects to {@code url} (a {@code webSocketDebuggerUrl}), however long it takes (or the socket's refusal). */
     public static DevTools connect(HttpClient http, String url) throws IOException, InterruptedException {
-        return new DevTools(http, url);
+        return new DevTools(http, url, null);
+    }
+
+    /** Connects to {@code url} (a {@code webSocketDebuggerUrl}) within {@code patience}. */
+    public static DevTools connect(HttpClient http, String url, Duration patience) throws IOException, InterruptedException {
+        return new DevTools(http, url, patience);
     }
 
     /** Sends {@code message} and gives its answer, as it came, however long it takes (or the socket's end). */

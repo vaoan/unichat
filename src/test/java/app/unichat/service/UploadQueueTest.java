@@ -245,7 +245,7 @@ class UploadQueueTest {
     void theFakeServiceOutlivesACollection() {
         FakeSender fake = new FakeSender();
         java.lang.ref.WeakReference<ChatMessaging> held = new java.lang.ref.WeakReference<>(fake.messaging());
-        assertFalse(app.unichat.Collected.collected(held), "the queue holds its service weakly: the fake keeps the one it hands out");
+        assertTrue(app.unichat.Collected.held(held), "the queue holds its service weakly: the fake keeps the one it hands out");
         assertSame(fake.messaging(), held.get(), "the same one, every time it's asked"); // and fake stays reachable to here
     }
 
