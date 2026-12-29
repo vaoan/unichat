@@ -60,10 +60,10 @@ class MockChatServiceTest {
             demo.later(0, () -> ran.set(true));
             java.lang.reflect.Field timer = MockChatService.class.getDeclaredField("scheduler");
             timer.setAccessible(true); // NOPMD: AvoidAccessibilityAlteration, whether a timer was made again, held
-            org.junit.jupiter.api.Assertions.assertNull(timer.get(demo), "a timer made again after stop");
-            org.junit.jupiter.api.Assertions.assertFalse(ran.get(), "work ran after stop"); // no timer: nothing can run it
+            assertNull(timer.get(demo), "a timer made again after stop");
+            assertFalse(ran.get(), "work ran after stop"); // no timer: nothing can run it
             demo.start();
-            org.junit.jupiter.api.Assertions.assertNotNull(timer.get(demo), "an explicit start starts it again");
+            assertNotNull(timer.get(demo), "an explicit start starts it again");
         } finally {
             demo.stop();
         }

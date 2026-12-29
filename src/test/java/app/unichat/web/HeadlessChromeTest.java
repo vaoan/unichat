@@ -130,7 +130,7 @@ class HeadlessChromeTest {
         pressedAfter("scrollAway()");
     }
 
-    private void pressedAfter(String staging) throws Exception {
+    private void pressedAfter(String staging) throws IOException, InterruptedException {
         try (HeadlessChrome chrome = HeadlessChrome.start(); WebPage p = chrome.page()) {
             p.open(URI.create(page.toString().replace("index.html", "staged.html")));
             var _ = p.eval(staging); // under its cover for 200 ms, it changes at 100 ms
