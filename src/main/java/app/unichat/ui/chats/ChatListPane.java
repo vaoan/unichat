@@ -478,7 +478,9 @@ public final class ChatListPane extends VBox {
                 selectedId = id;
                 onChatAsked.accept(id);
             }
-            case OFFER, UNJOINED -> { } // nothing moves here: the core says what comes of it
+            // Nothing moves here: the core says what comes of it. Each its own case: CodeQL reads only a case's first label.
+            case OFFER -> { }
+            case UNJOINED -> { }
         }
         kept.ask(() -> chatList.open(id));
     }

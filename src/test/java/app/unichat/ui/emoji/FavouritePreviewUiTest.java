@@ -37,8 +37,8 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 class FavouritePreviewUiTest {
     @TempDir Path dir;
 
-    private static final MediaLibrary.Item FAV = new MediaLibrary.Item(MediaLibrary.Kind.STICKER, "mxc://demo/fav", "image/png", 120, 120, null);
-    private static final MediaLibrary.Item SET = new MediaLibrary.Item(MediaLibrary.Kind.STICKER, "mxc://demo/set", "image/png", 120, 120, null);
+    private static final MediaLibrary.Item FAV = new MediaLibrary.Item(MediaLibrary.Kind.STICKER, "mxc://preview-test/fav", "image/png", 120, 120, null);
+    private static final MediaLibrary.Item SET = new MediaLibrary.Item(MediaLibrary.Kind.STICKER, "mxc://preview-test/set", "image/png", 120, 120, null);
 
     @BeforeAll
     static void toolkit() throws Exception {
@@ -131,7 +131,7 @@ class FavouritePreviewUiTest {
         CompletableFuture<Path> coming = new CompletableFuture<>();
         List<String> previewsAsked = new CopyOnWriteArrayList<>();
         MockChatService svc = service(coming, preview, previewsAsked);
-        MediaLibrary.Item gif = new MediaLibrary.Item(MediaLibrary.Kind.GIF, "mxc://demo/gif", "image/png", 120, 120, null);
+        MediaLibrary.Item gif = new MediaLibrary.Item(MediaLibrary.Kind.GIF, "mxc://preview-test/gif", "image/png", 120, 120, null);
         Picks.MediaTab tab = new Picks.MediaTab(true, List.of(), List.of(new Picks.TileSection("favorites", "Kept", "", List.of(
                 new Picks.Tile(gif, "say gif", MediaStandIns.tile(gif), gif.url())), false)), "", List.of());
         GifGrid grid = FxWait.fx(() -> {

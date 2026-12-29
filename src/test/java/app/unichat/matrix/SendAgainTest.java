@@ -110,8 +110,8 @@ class SendAgainTest {
         ObjectNode content = MatrixClient.JSON.createObjectNode().put("msgtype", "m.text").put("body", "hola");
         content.putObject("m.relates_to").putObject("m.in_reply_to").put("event_id", "$asked");
         again.sent("$m", CHAT, "m.room.message", content);
-        again.edited("$m", MatrixClient.JSON.createObjectNode().put("msgtype", "m.text").put("body", "hola, Ana")
-                .put("format", "org.matrix.custom.html").put("formatted_body", "hola, <b>Ana</b>"));
+        assertTrue(again.edited("$m", MatrixClient.JSON.createObjectNode().put("msgtype", "m.text").put("body", "hola, Ana")
+                .put("format", "org.matrix.custom.html").put("formatted_body", "hola, <b>Ana</b>")));
         again.sendAgainWhenReady("$m", NETWORK).get();
         assertEquals(List.of("hola, Ana as txn1"), sent);
         ObjectNode went = java.util.Objects.requireNonNull(lastContent.get());
@@ -139,13 +139,29 @@ class SendAgainTest {
         assertTrue(SendAgain.copiesComeBack(app.unichat.model.Network.TELEGRAM, true));
     }
 
+    /**
+     * One waiting to go again is never edited: the edit is refused and the copy waiting stays as it was. The look and the
+     * change were two steps (CodeQL's toctou-race-condition): a failure heard between them left the edit going while the
+     * old text waited to go again. Now one, under the lock the failure takes too.
+     */
+    @Test
+    void oneWaitingToGoAgainRefusesAnEdit() {
+        again.ready(chat -> false);
+        send("$m");
+        var _ = again.sendAgainWhenReady("$m", NETWORK);
+        assertTrue(again.pending("$m"), "waiting for its bridge");
+        assertFalse(again.edited("$m", MatrixClient.JSON.createObjectNode().put("msgtype", "m.text").put("body", "adiós")),
+                "the edit is refused");
+        assertTrue(again.pending("$m"), "and it still waits, as it was");
+    }
+
     /** An edit that takes the formatting away leaves none of the old one behind. */
     @Test
     void anEditWithoutFormattingDropsTheOldFormatting() throws Exception {
         ObjectNode content = MatrixClient.JSON.createObjectNode().put("msgtype", "m.text").put("body", "hola")
                 .put("format", "org.matrix.custom.html").put("formatted_body", "<b>hola</b>");
         again.sent("$m", CHAT, "m.room.message", content);
-        again.edited("$m", MatrixClient.JSON.createObjectNode().put("msgtype", "m.text").put("body", "adiós"));
+        assertTrue(again.edited("$m", MatrixClient.JSON.createObjectNode().put("msgtype", "m.text").put("body", "adiós")));
         again.sendAgainWhenReady("$m", NETWORK).get();
         ObjectNode went = java.util.Objects.requireNonNull(lastContent.get());
         assertEquals("adiós", went.path("body").asText());

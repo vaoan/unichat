@@ -38,8 +38,8 @@ final class WebSteps {
     static void tabStaysIn(WebPage p, String dialog, String start) throws IOException, InterruptedException {
         var _ = p.eval("document.querySelector(" + quoted(start) + ").focus(); 0");
         String inside = "String(document.activeElement?.closest(" + quoted(dialog) + ") !== null)";
-        int controls = Integer.parseInt(app.unichat.Present.of(p.eval("String(document.querySelectorAll(" + quoted(dialog + " button:not(:disabled)")
-                + ").length + document.querySelectorAll(" + quoted(dialog + " input:not(:disabled)") + ").length)")));
+        int controls = app.unichat.Present.of(app.unichat.support.Numbers.intOf(app.unichat.Present.of(p.eval("String(document.querySelectorAll(" + quoted(dialog + " button:not(:disabled)")
+                + ").length + document.querySelectorAll(" + quoted(dialog + " input:not(:disabled)") + ").length)"))));
         for (boolean back : new boolean[] {false, true}) {
             for (int i = 0; i < controls + 2; i++) {
                 p.key("Tab", back);

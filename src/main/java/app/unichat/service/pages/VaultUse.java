@@ -22,7 +22,7 @@ record VaultUse(CloudSync cloud, VaultReads reads) {
 
     /** The same, {@code rounded} handed the round asked after it (what came is that round's: "Recuperar desde la nube"). */
     CompletableFuture<String> then(Context c, CompletableFuture<?> step, Consumer<CompletableFuture<CloudSync.Status>> rounded) {
-        return step.handle((ok, err) -> {
+        return step.handle((_, err) -> {
             if (err != null) throw failure(err);
             rounded.accept(round(c));
             return "";

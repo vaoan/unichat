@@ -76,8 +76,15 @@ public enum AiEngine {
         return "/" + p;
     }
 
-    /** Where it's installed, or null. */
+    /** Where it's installed, or null: looked up at most once a minute ({@link ProgramLookups}). */
     public @Nullable Path find() {
+        return LOOKUPS.find(this);
+    }
+
+    private static final ProgramLookups LOOKUPS = new ProgramLookups(AiEngine::lookUp, System::currentTimeMillis);
+
+    /** Where it's installed now, or null: the folders it may be in, then a login shell. */
+    private @Nullable Path lookUp() {
         for (String name : names()) {
             Path f = BundledTools.installed(name, List.of());
             if (f != null) return f;

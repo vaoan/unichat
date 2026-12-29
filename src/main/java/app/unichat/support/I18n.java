@@ -40,10 +40,17 @@ public final class I18n {
         String s = lookup(locale.getLanguage(), key);
         if (s == null) s = lookup("", key);
         if (s == null) return key;
-        // one pass: a stranger's text that says "{1}" is never read as a placeholder
-        return PLACEHOLDER.matcher(s).replaceAll(m -> {
-            int i = Integer.parseInt(m.group(1));
-            return java.util.regex.Matcher.quoteReplacement(i < args.length ? String.valueOf(args[i]) : m.group());
+        return filled(s, args);
+    }
+
+    /**
+     * {@code text} with {@code {0}}… replaced by {@code args}, in one pass: a stranger's text that says "{1}" is never read
+     * as a placeholder. One with no argument, or a number too big for one, stays as written.
+     */
+    static String filled(String text, @Nullable Object... args) {
+        return PLACEHOLDER.matcher(text).replaceAll(m -> {
+            Integer i = Numbers.intOf(m.group(1));
+            return java.util.regex.Matcher.quoteReplacement(i != null && i < args.length ? String.valueOf(args[i]) : m.group());
         });
     }
 

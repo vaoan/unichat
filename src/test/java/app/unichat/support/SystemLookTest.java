@@ -61,6 +61,16 @@ class SystemLookTest {
         assertEquals(List.of("gsettings", "gsettings", "gsettings"), firsts);
     }
 
+    /** Windows' flags too big for a number: no high contrast, never an exception out of the parse. */
+    @Test
+    void flagsThatAreNoNumberSayNoHighContrast() {
+        SystemLook.probe(cmd -> "    Flags    REG_SZ    99999999999");
+        assertFalse(OsAs.on("Windows 11", () -> {
+            SystemLook.askAgain();
+            return SystemLook.highContrast();
+        }));
+    }
+
     @Test
     void anInterruptedQuestionSaysOffAndKeepsTheInterrupt() {
         SystemLook.probe(cmd -> { throw new InterruptedException(); });

@@ -98,8 +98,12 @@ final class AiWriting {
         return List.copyOf(out);
     }
 
-    /** What each is working on, with the program's name. */
+    /**
+     * What each is working on, with the program's name: asked only then, since finding which program writes may look
+     * on the disk and in a login shell, and every draw of the box reads this.
+     */
     synchronized List<Writing.Working> working() {
+        if (draft.working == null && fix.working == null) return List.of();
         List<Writing.Working> out = new ArrayList<>();
         String engine = Core.ai().programLabel(Core.ai().program());
         for (Job j : List.of(draft, fix)) {

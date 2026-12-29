@@ -33,10 +33,10 @@ class WireMemoryTest {
         assertEquals(0, run.exit, run.out);
         Matcher said = Pattern.compile("answer=(\\d+) used=(\\d+) connections=(\\d+)").matcher(run.out);
         assertTrue(said.find(), run.out);
-        assertTrue(Long.parseLong(said.group(1)) > 6_000_000L, "an answer as big as the person's: " + run.out);
-        assertEquals(WireMemoryProbe.WINDOWS, Integer.parseInt(said.group(3)), run.out);
+        assertTrue(app.unichat.Present.of(app.unichat.support.Numbers.longOf(said.group(1))) > 6_000_000L, "an answer as big as the person's: " + run.out);
+        assertEquals(WireMemoryProbe.WINDOWS, (int) app.unichat.Present.of(app.unichat.support.Numbers.intOf(said.group(3))), run.out);
         // Each connection held twice the biggest answer it wrote (the JDK's buffer): 40 of them, 500 MB.
-        assertTrue(Long.parseLong(said.group(2)) < 48, "what's left after a collection, in MB, with every connection open: " + run.out);
+        assertTrue(app.unichat.Present.of(app.unichat.support.Numbers.longOf(said.group(2))) < 48, "what's left after a collection, in MB, with every connection open: " + run.out);
     }
 
     @Test

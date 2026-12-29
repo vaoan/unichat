@@ -59,7 +59,7 @@ class PickingsTest {
     }
 
     private static Message text(String id, boolean mine) {
-        Message m = new Message(id, "!c", mine ? "@me" : "@ana", mine ? "Yo" : "Ana", mine, NOW.minusSeconds(600 - 60L * Integer.parseInt(id.substring(1))));
+        Message m = new Message(id, "!c", mine ? "@me" : "@ana", mine ? "Yo" : "Ana", mine, NOW.minusSeconds(600 - 60L * app.unichat.Present.of(app.unichat.support.Numbers.intOf(id.substring(1)))));
         m.setBody("texto " + id);
         return m;
     }

@@ -499,7 +499,8 @@ class AiReplyUiTest {
             @Override public void cancel() { cancelled.countDown(); }
         });
         press();
-        assertEquals("Cancelar el borrador con IA", fx(() -> button().getAccessibleText()));
+        // The core says the draft is going, a step after the press: on CI's Linux the button was read before it had.
+        FxWait.until("the button offers to cancel", () -> button().getAccessibleText().equals("Cancelar el borrador con IA"));
         press(); // pressed again: the focus is on the button
         FxWait.until("the button back to idle", () -> button().getAccessibleText().equals(app.unichat.service.compose.AiLooks.REPLY.idle()));
         FxWait.until("the box has the focus back (review)", () -> stage.getScene().getFocusOwner() == composer.lookup(".composer-input"));

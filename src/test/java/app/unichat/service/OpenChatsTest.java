@@ -70,7 +70,7 @@ class OpenChatsTest {
                 return;
             }
             List<Message> ms = messages.get(chatId);
-            int first = Integer.parseInt(java.util.Objects.requireNonNull(ms).getFirst().id().substring(1));
+            int first = app.unichat.Present.of(app.unichat.support.Numbers.intOf(java.util.Objects.requireNonNull(ms).getFirst().id().substring(1)));
             List<Message> page = new ArrayList<>();
             for (int i = first - 10; i < first; i++) page.add(message(chatId, i));
             ms.addAll(0, page);

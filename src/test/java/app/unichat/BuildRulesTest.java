@@ -318,8 +318,12 @@ class BuildRulesTest {
     /** headless-ui's own floors, for the packages its UI tests reach further: its coverage at 067a1bd, rounded down to 0.05. */
     private static final Map<String, String> FLOORS_HEADLESS = floors(false);
 
-    /** Packages whose tests are UI tests, which the plain build doesn't run: under 5 % there, so a floor of 0. */
-    private static final List<String> ZERO_IN_THE_PLAIN_BUILD = List.of("app.unichat.ui.login", "app.unichat.ui.settings");
+    /**
+     * Packages whose tests are UI tests, which the plain build doesn't run: under 5 % there, so a floor of 0. The window's
+     * drawing only, its decisions in the core: CI's plain run is the one that counts (Linux, no macOS-only case).
+     */
+    private static final List<String> ZERO_IN_THE_PLAIN_BUILD = List.of("app.unichat.ui.chats", "app.unichat.ui.desktop", "app.unichat.ui.emoji",
+            "app.unichat.ui.login", "app.unichat.ui.settings", "app.unichat.ui.timeline");
 
     private static Map<String, String> floors(boolean plain) {
         Map<String, String> m = new TreeMap<>();
@@ -347,13 +351,14 @@ class BuildRulesTest {
             m.put("app.unichat.stt", "0.80");
             m.put("app.unichat.support", "0.90");
             m.put("app.unichat.ui", "0.05");
-            m.put("app.unichat.ui.chats", "0.05");
-            m.put("app.unichat.ui.desktop", "0.05");
-            m.put("app.unichat.ui.emoji", "0.05");
+            // Drawing only since their decisions moved to the core: only their UI tests reach them (CI's plain run, 89dfeca5).
+            m.put("app.unichat.ui.chats", "0.00");
+            m.put("app.unichat.ui.desktop", "0.00");
+            m.put("app.unichat.ui.emoji", "0.00");
             m.put("app.unichat.ui.login", "0.00");
             m.put("app.unichat.ui.media", "0.10");
             m.put("app.unichat.ui.settings", "0.00");
-            m.put("app.unichat.ui.timeline", "0.10");
+            m.put("app.unichat.ui.timeline", "0.00");
             m.put("app.unichat.update", "0.60");
             m.put("app.unichat.video", "0.70");
             m.put("app.unichat.voice", "0.80");

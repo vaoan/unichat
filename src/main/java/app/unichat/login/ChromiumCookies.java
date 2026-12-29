@@ -71,13 +71,13 @@ public final class ChromiumCookies {
     }
 
     /**
-     * Decrypts a Chromium {@code v10} value: strips the 3-byte prefix, AES-128-CBC with an IV of 16
-     * spaces and PKCS5 padding. Recent Chrome prepends a 32-byte SHA-256 domain hash to the
-     * plaintext; it is stripped when those bytes are not plain printable ASCII (a real cookie value
-     * is, the hash is effectively random).
+     * Decrypts a Chromium {@code v10} value of the row for {@code hostKey}: strips the 3-byte prefix, AES-128-CBC with
+     * an IV of 16 spaces and PKCS5 padding. Chrome 130 and later prepends SHA-256 of the row's {@code host_key} to the
+     * plaintext: stripped when it is that hash, never on a guess (an older value whose first bytes aren't text stays
+     * whole, and one moved from another host's row keeps the other hash, which no site takes).
      */
     @SuppressFBWarnings(value = {"CIPHER_INTEGRITY", "PADDING_ORACLE"}, justification = "reads the person's own cookies the way Chromium stores them (v10: AES-128-CBC, fixed IV); the format is Chromium's, not a choice of ours; decrypts the person's own browser database here; nobody else can send it values and watch the answer")
-    public static String decryptValue(byte[] encrypted, byte[] key) {
+    public static String decryptValue(byte[] encrypted, byte[] key, String hostKey) {
         if (!hasPrefix(encrypted, "v10")) throw new IllegalArgumentException("Not a v10 value");
         try {
             byte[] iv = new byte[16];
@@ -85,19 +85,13 @@ public final class ChromiumCookies {
             Cipher cipher = Cipher.getInstance("AES/CBC/PKCS5Padding"); // lgtm[java/weak-cryptographic-algorithm] Chromium's v10 cookies are AES-128-CBC: its format, not our choice
             cipher.init(Cipher.DECRYPT_MODE, new SecretKeySpec(key, "AES"), new IvParameterSpec(iv)); // lgtm[java/static-initialization-vector] Chromium's v10 fixed IV; this decrypts, never encrypts
             byte[] plain = cipher.doFinal(encrypted, 3, encrypted.length - 3);
-            int start = plain.length > 32 && !printableAscii(plain, 32) ? 32 : 0;
+            byte[] hash = java.security.MessageDigest.getInstance("SHA-256").digest(hostKey.getBytes(StandardCharsets.UTF_8));
+            int start = plain.length >= hash.length && Arrays.equals(plain, 0, hash.length, hash, 0, hash.length) ? hash.length : 0;
             return new String(plain, start, plain.length - start, StandardCharsets.UTF_8);
         } catch (java.security.GeneralSecurityException _) {
             // Deliberately no data in the message.
             throw new IllegalStateException("Could not decrypt cookie value");
         }
-    }
-
-    private static boolean printableAscii(byte[] b, int len) {
-        for (int i = 0; i < len; i++) {
-            if (b[i] < 0x20 || b[i] > 0x7e) return false;
-        }
-        return true;
     }
 
     /** PBKDF2-HMAC-SHA1(password, "saltysalt", 1003 iterations, 16 bytes). */
@@ -199,7 +193,8 @@ public final class ChromiumCookies {
              PreparedStatement ps = c.prepareStatement(sql);
              ResultSet rs = ps.executeQuery()) {
             while (rs.next()) {
-                if (!spec.isForNetwork(rs.getString(1))) continue;
+                String host = rs.getString(1);
+                if (host == null || !spec.isForNetwork(host)) continue;
                 long exp = rs.getLong(4);
                 if (exp > 0 && exp < nowChromium) continue;
                 byte[] enc = rs.getBytes(3);
@@ -207,7 +202,7 @@ public final class ChromiumCookies {
                 if (name == null || enc == null || enc.length == 0) continue;
                 if (classify("mac", enc) != Support.SUPPORTED) continue;
                 try {
-                    all.put(name, decryptValue(enc, key));
+                    all.put(name, decryptValue(enc, key, host));
                 } catch (RuntimeException e) {
                     // skip undecryptable cookie
                 }

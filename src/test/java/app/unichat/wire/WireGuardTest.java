@@ -237,7 +237,7 @@ class WireGuardTest {
 
     @FunctionalInterface
     interface Hearing {
-        void heard(String what);
+        void heard(String what); // lgtm[java/unused-parameter] what crosses the wire is the test: its size, never its use
     }
 
     /** An app class that is a callback: what a call could ask the JSON to build in place of one. */

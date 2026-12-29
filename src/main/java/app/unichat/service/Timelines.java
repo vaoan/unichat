@@ -31,7 +31,7 @@ final class Timelines implements Timeline {
     Timelines(WindowViews views, String window) {
         this.views = views;
         this.window = window;
-        this.menus = new MessageMenus(views.service(), this::loaded, new Library(), views.clock(), text -> views.toasts().tell(window, text));
+        this.menus = new MessageMenus(views.service(), this::loaded, new PicksLibrary(), views.clock(), text -> views.toasts().tell(window, text));
         this.far = views.openChats().far(window);
     }
 
@@ -39,7 +39,7 @@ final class Timelines implements Timeline {
     private Picks picks() { return views.composing().picks(window); }
 
     /** What a message's menu and hover read of the library: the core's. */
-    private final class Library implements MessageMenus.Library {
+    private final class PicksLibrary implements MessageMenus.Library {
         @Override public List<String> quick() { return picks().quickReactions(app.unichat.service.picks.EmojiList.QUICK.size()); }
 
         @Override public boolean favorite(MediaLibrary.Item item) { return picks().isFavorite(item); }

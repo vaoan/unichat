@@ -23,8 +23,8 @@ final class FormatMenu {
         /** The box as the core draws it now (its formats). */
         MessageBox.BoxView view();
 
-        /** {@code formatId} applied to {@code box}'s text and selection, in one step (⌘Z takes it back whole). */
-        void apply(TextArea box, String formatId);
+        /** {@code formatId} applied to the box's text and selection, in one step (⌘Z takes it back whole). */
+        void apply(String formatId);
     }
 
     static ContextMenu of(TextArea box, Formats formats) {
@@ -47,7 +47,7 @@ final class FormatMenu {
             delete.setDisable(!selected || !box.isEditable());
             format.getItems().clear();
             for (MessageBox.Format f : formats.view().formats()) {
-                MenuItem m = ChatMenus.item(f.label(), () -> formats.apply(box, f.id()));
+                MenuItem m = ChatMenus.item(f.label(), () -> formats.apply(f.id()));
                 m.setAccelerator(accelerator(f.combo())); // shown; the box's key handler does it (the core's keys)
                 format.getItems().add(m);
             }

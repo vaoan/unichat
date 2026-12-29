@@ -102,7 +102,9 @@ public final class Form {
     public Form numbers(String id, String label, String help, List<Integer> values, IntFunction<String> shown,
                         IntFunction<String> said, int now, IntConsumer apply) {
         List<Option> options = values.stream().map(v -> new Option(String.valueOf(v), shown.apply(v), said.apply(v), "")).toList();
-        return choice(id, label, help, options, String.valueOf(now), v -> apply.accept(Integer.parseInt(v)));
+        // The number among the choices, never the text parsed: choice refuses any other before it gets here.
+        return choice(id, label, help, options, String.valueOf(now),
+                v -> apply.accept(values.stream().filter(n -> String.valueOf(n).equals(v)).findFirst().orElseThrow()));
     }
 
     /** The same, said as shown. */

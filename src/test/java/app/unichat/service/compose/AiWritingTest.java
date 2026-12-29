@@ -186,6 +186,31 @@ class AiWritingTest {
         elsewhere.stop();
     }
 
+    /**
+     * Drawing the box asked which program writes every time, which found a program not installed by asking a login
+     * shell: on CI's Linux, hundreds a second on the FX thread. Asked only while something is being written.
+     */
+    @Test
+    void drawingTheBoxWhileNothingIsWrittenNeverAsksWhichProgram() {
+        app.unichat.api.AiPreferences real = Core.ai();
+        AtomicInteger asked = new AtomicInteger();
+        Core.use((app.unichat.api.AiPreferences) java.lang.reflect.Proxy.newProxyInstance(app.unichat.api.AiPreferences.class.getClassLoader(), // NOPMD: UseProperClassLoader, made where its interface was loaded
+                new Class<?>[] {app.unichat.api.AiPreferences.class}, (proxy, m, args) -> {
+                    if (m.getName().equals("program")) asked.incrementAndGet();
+                    try {
+                        return m.invoke(real, args);
+                    } catch (java.lang.reflect.InvocationTargetException e) {
+                        throw e.getCause();
+                    }
+                }));
+        try {
+            for (int i = 0; i < 3; i++) assertTrue(writing.view(chat).working().isEmpty());
+            assertEquals(0, asked.get(), "nothing is being written: no program to name");
+        } finally {
+            Core.use(real);
+        }
+    }
+
     @Test
     void aFailureIsSaidAndTheButtonIsFreeAgain() {
         writers(p -> { throw new AiFailure("Not logged in"); });

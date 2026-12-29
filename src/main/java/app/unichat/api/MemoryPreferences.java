@@ -2,6 +2,9 @@ package app.unichat.api;
 
 import org.jspecify.annotations.Nullable;
 
+import java.io.IOException;
+import java.io.UncheckedIOException;
+import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.List;
 import java.util.Map;
@@ -13,10 +16,18 @@ import java.util.function.Consumer;
 public final class MemoryPreferences implements Preferences {
     private final Map<String, String> values = new ConcurrentHashMap<>();
     private final List<Consumer<@Nullable String>> listeners = new CopyOnWriteArrayList<>();
-    private final Path dir;
+    private @Nullable Path dir;
 
     public MemoryPreferences(Path dir) {
         this.dir = dir;
+    }
+
+    /**
+     * Its folder this process's own, made the first time it's asked for: only its user can read it (what a window
+     * pastes goes there). Never a fixed name in the system's temp folder, which another user could make first or read.
+     */
+    public MemoryPreferences() {
+        this.dir = null;
     }
 
     @Override public @Nullable String getString(String key) { return values.get(key); }
@@ -41,5 +52,18 @@ public final class MemoryPreferences implements Preferences {
 
     @Override public void flush() { /* nothing written: it lives in memory */ }
 
-    @Override public Path dir() { return dir; }
+    @Override
+    public synchronized Path dir() {
+        Path d = dir;
+        if (d == null) {
+            try {
+                d = Files.createTempDirectory("unichat-");
+                d.toFile().deleteOnExit(); // gone with the process when nothing was left in it
+            } catch (IOException e) {
+                throw new UncheckedIOException("no folder for the preferences in memory", e);
+            }
+            dir = d;
+        }
+        return d;
+    }
 }

@@ -10,11 +10,11 @@ import static org.junit.jupiter.api.Assertions.assertThrows;
 /** A JavaFX key named as the core names keys ({@code docs/PROTOCOL.md}), on a Mac and elsewhere. */
 class ShortcutsTest {
     private static String mac(KeyCode c, String text, boolean cmd, boolean ctrl, boolean alt, boolean shift) {
-        return Shortcuts.name(c, text, cmd, ctrl, cmd, alt, shift, true);
+        return Shortcuts.name(c, text, cmd, ctrl, cmd, alt, shift);
     }
 
     private static String pc(KeyCode c, String text, boolean ctrl, boolean win, boolean alt, boolean shift) {
-        return Shortcuts.name(c, text, ctrl, ctrl, win, alt, shift, false);
+        return Shortcuts.name(c, text, ctrl, ctrl, win, alt, shift);
     }
 
     @Test
@@ -40,8 +40,8 @@ class ShortcutsTest {
         assertEquals("Alt+A", mac(KeyCode.A, "å", false, false, true, false), "a letter is its key, whatever it types");
         assertEquals("R", mac(KeyCode.R, "r", false, false, false, false));
         assertEquals("Shift+1", pc(KeyCode.DIGIT1, "!", false, false, false, true));
-        assertEquals("Shortcut+L", Shortcuts.name(KeyCode.L, "", true, true, true, false, false, true), "⌘ and Ctrl both held, on a Mac: the shortcut's");
-        assertEquals("Shortcut+L", Shortcuts.name(KeyCode.L, "", true, true, true, false, false, false), "and elsewhere");
+        assertEquals("Shortcut+L", Shortcuts.name(KeyCode.L, "", true, true, true, false, false), "⌘ and Ctrl both held, on a Mac: the shortcut's");
+        assertEquals("Shortcut+L", Shortcuts.name(KeyCode.L, "", true, true, true, false, false), "and elsewhere");
         assertEquals("Caps Lock", mac(KeyCode.CAPS, "", false, false, false, false), "nothing typed: the key's own name");
     }
 

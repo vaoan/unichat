@@ -136,7 +136,7 @@ class FormatsTest {
         double l = 0;
         double[] weights = {0.2126, 0.7152, 0.0722};
         for (int k = 0; k < 3; k++) {
-            double x = Integer.parseInt(hex.substring(1 + 2 * k, 3 + 2 * k), 16) / 255.0;
+            double x = app.unichat.Present.of(Numbers.intOf(hex.substring(1 + 2 * k, 3 + 2 * k), 16)) / 255.0;
             l += weights[k] * (x <= 0.03928 ? x / 12.92 : Math.pow((x + 0.055) / 1.055, 2.4));
         }
         return 1.05 / (l + 0.05);

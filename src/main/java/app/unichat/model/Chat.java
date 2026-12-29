@@ -234,7 +234,7 @@ public final class Chat {
             counted();
         }
     }
-    public List<Member> members() { return members; } // lgtm[java/internal-representation-exposure] List.copyOf's, unmodifiable: ChatLiveFieldsTest's change is it throwing
+    public List<Member> members() { return members; } // lgtm[java/internal-representation-exposure] List.copyOf's, unmodifiable, a window's copy too (ModelCollectionsOverTheWireTest): ChatLiveFieldsTest's change is it throwing
     public void setMembers(List<Member> members) {
         var v = List.copyOf(members);
         if (differs(this.members, v)) {
@@ -243,7 +243,7 @@ public final class Chat {
         }
     }
     /** Display names of members currently typing. */
-    public Set<String> typing() { return typing; } // lgtm[java/internal-representation-exposure] unmodifiable: ChatLiveFieldsTest's change is it throwing
+    public Set<String> typing() { return typing; } // lgtm[java/internal-representation-exposure] unmodifiable, a window's copy too (ModelCollectionsOverTheWireTest): ChatLiveFieldsTest's change is it throwing
     /** In the order given: that's how they're named on screen. */
     public void setTyping(Set<String> names) {
         Set<String> now = Collections.unmodifiableSet(new LinkedHashSet<>(names));

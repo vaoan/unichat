@@ -196,7 +196,9 @@ final class MessageMenus {
             }
             case SAVED_TEXT -> items.add(Act.SAVED_TEXT, "", I18n.t(m.deleted() ? "message.savedText" : "message.versions"));
             case CAPTURE -> items.add(Act.CAPTURE, "", I18n.t("message.capture"));
-            case DELETE_FOR_EVERYONE, DELETE_FOR_ME -> { }
+            // Each its own case: CodeQL's missing-case-in-switch reads only a case's first label.
+            case DELETE_FOR_EVERYONE -> { }
+            case DELETE_FOR_ME -> { }
         }
     }
 

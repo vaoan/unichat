@@ -24,7 +24,7 @@ public final class Core {
     private static volatile CloudAccounts cloudAccounts = CloudAccounts.NONE;
     private static volatile PasskeyProbing passkeyProbe = PasskeyProbing.NONE;
     private static volatile Keys keys = Keys.NONE;
-    private static volatile Preferences preferences = new MemoryPreferences(java.nio.file.Path.of(System.getProperty("java.io.tmpdir"), "unichat"));
+    private static volatile Preferences preferences = new MemoryPreferences();
 
     private Core() {}
 

@@ -14,6 +14,13 @@ import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 class I18nTest {
+    /** A placeholder whose number is too big for an int is text, never a NumberFormatException out of every t(). */
+    @Test
+    void aPlaceholderTooBigForANumberStaysAsWritten() {
+        assertEquals("a {99999999999} b", I18n.filled("{0} {99999999999} {1}", "a", "b"));
+        assertEquals("{2} stays", I18n.filled("{2} stays", "a"), "one with no argument too");
+    }
+
     @Test
     void everyLanguageHasEveryTextWithTheSamePlaceholders() {
         Map<String, Set<String>> keys = I18n.keysByLanguage();

@@ -172,7 +172,7 @@ final class FolderView extends VBox {
         boolean hadFocus = chatList.isFocused();
         updating = true;
         try {
-            if (inside == null || header == null) {
+            if (header == null || inside == null) {
                 ChatList.Row selected = nameList.getSelectionModel().getSelectedItem();
                 ListRows.show(names, rows, ChatList.Row::id);
                 selectIn(nameList, was != null ? ChatList.FOLDER_PREFIX + was : selected == null ? null : selected.id());

@@ -48,17 +48,17 @@
     <!-- ui at 0.05 (floors go by 0.05): its screens are tested headless (0.80 there); letting the window go while closed
          (AwayRelease, SessionAlerts, LoadingView) grew it with code only those tests reach, 0.09 on CI's Linux without them. -->
     <jacoco.floor.app.unichat.ui>0.05</jacoco.floor.app.unichat.ui>
-    <!-- ui.chats at 0.05 (floors go by 0.05): its screens are tested headless (0.90 there); "Load older chats" (sheet, button, bar) grew it
-         with code only those tests reach, ~0.09 on Linux without them. -->
-    <jacoco.floor.app.unichat.ui.chats>0.05</jacoco.floor.app.unichat.ui.chats>
-    <!-- ui.desktop at 0.05, not its Mac 0.12: the tray and the screen-away classes its plain tests reached went to desk, and
-         on Linux the macOS-only DockIconTest case doesn't run. Its UI tests reach it (0.60 headless). -->
-    <jacoco.floor.app.unichat.ui.desktop>0.05</jacoco.floor.app.unichat.ui.desktop>
-    <jacoco.floor.app.unichat.ui.emoji>0.05</jacoco.floor.app.unichat.ui.emoji>
+    <!-- ui.chats, ui.desktop, ui.emoji and ui.timeline at 0.00 in the plain build (floors go by 0.05): what they decided moved
+         to the core (service, api), and what's left only draws, which only their UI tests reach (headless-ui's floors below
+         keep them). CI's plain build on Linux at 89dfeca5: ui.chats 0.00, ui.desktop 0.04 (the macOS-only DockIconTest
+         case doesn't run there), ui.emoji 0.02, ui.timeline 0.01. -->
+    <jacoco.floor.app.unichat.ui.chats>0.00</jacoco.floor.app.unichat.ui.chats>
+    <jacoco.floor.app.unichat.ui.desktop>0.00</jacoco.floor.app.unichat.ui.desktop>
+    <jacoco.floor.app.unichat.ui.emoji>0.00</jacoco.floor.app.unichat.ui.emoji>
     <jacoco.floor.app.unichat.ui.login>0.00</jacoco.floor.app.unichat.ui.login>
     <jacoco.floor.app.unichat.ui.media>0.10</jacoco.floor.app.unichat.ui.media>
     <jacoco.floor.app.unichat.ui.settings>0.00</jacoco.floor.app.unichat.ui.settings>
-    <jacoco.floor.app.unichat.ui.timeline>0.10</jacoco.floor.app.unichat.ui.timeline>
+    <jacoco.floor.app.unichat.ui.timeline>0.00</jacoco.floor.app.unichat.ui.timeline>
     <jacoco.floor.app.unichat.update>0.60</jacoco.floor.app.unichat.update>
     <!-- video at 0.70, not its Mac 0.80: on Linux Ubuntu's ffmpeg lacks encoders some tests need and there's no lottieconverter, 0.74 there (CI). -->
     <jacoco.floor.app.unichat.video>0.70</jacoco.floor.app.unichat.video>

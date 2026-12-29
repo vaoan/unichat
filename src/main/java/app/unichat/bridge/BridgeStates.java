@@ -71,7 +71,7 @@ public final class BridgeStates {
         String error = s.path("error").asText("");
         String message = s.path("message").asText("");
         // A reconnect attempt (CONNECTING) says nothing new: the trouble before it stands until the account connects.
-        if (error.isEmpty() && message.isEmpty() && sameTrouble && old != null) {
+        if (old != null && error.isEmpty() && message.isEmpty() && sameTrouble) {
             error = old.error();
             message = old.message();
         }

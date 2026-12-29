@@ -164,7 +164,7 @@ class HeadlessChromeTest {
      */
     @Test
     void aChromeThatNeverListensIsWaitedForOnlyUntilInterrupted() throws Exception {
-        Process silent = new ProcessBuilder("cat").redirectOutput(ProcessBuilder.Redirect.DISCARD).start(); // says nothing until its input ends
+        Process silent = new ProcessBuilder("cat").redirectOutput(ProcessBuilder.Redirect.DISCARD).start(); // says nothing until its input ends; lgtm[java/relative-path-command] the system's cat, found as a shell finds it; a test only
         java.util.concurrent.CompletableFuture<Throwable> ended = new java.util.concurrent.CompletableFuture<>();
         Thread.ofVirtual().start(() -> {
             Thread.currentThread().interrupt(); // JUnit's limit, already passed

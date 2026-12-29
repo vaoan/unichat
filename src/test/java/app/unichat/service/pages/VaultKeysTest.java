@@ -48,7 +48,7 @@ class VaultKeysTest extends VaultTestBase {
         press("vault.code.next");
         String[] groups = code.split("-");
         List<Integer> asked = draw().page().groups().stream().flatMap(g -> g.items().stream()).map(Item::id)
-                .filter(id -> id.startsWith("vault.code.group.")).map(id -> Integer.parseInt(id.substring("vault.code.group.".length())))
+                .filter(id -> id.startsWith("vault.code.group.")).map(id -> app.unichat.Present.of(app.unichat.support.Numbers.intOf(id.substring("vault.code.group.".length()))))
                 .toList();
         assertEquals(2, asked.size(), "two groups asked");
         draw().set("vault.code.group." + asked.get(0), right ? groups[asked.get(0) - 1].toLowerCase(java.util.Locale.ROOT) : "ZZZZ");
@@ -145,7 +145,7 @@ class VaultKeysTest extends VaultTestBase {
     private void typeAsked(String code) {
         String[] groups = code.split("-");
         draw().page().groups().stream().flatMap(g -> g.items().stream()).map(Item::id).filter(id -> id.startsWith("vault.code.group."))
-                .toList().forEach(id -> draw().set(id, groups[Integer.parseInt(id.substring("vault.code.group.".length())) - 1]));
+                .toList().forEach(id -> draw().set(id, groups[app.unichat.Present.of(app.unichat.support.Numbers.intOf(id.substring("vault.code.group.".length()))) - 1]));
     }
 
     @Test

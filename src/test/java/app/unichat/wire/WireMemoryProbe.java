@@ -48,7 +48,7 @@ final class WireMemoryProbe {
         };
         List<Socket> open = new ArrayList<>();
         try (WireServer server = WireServer.start(Map.of("chat", new WireServer.Role(ChatReader.class, inbox)), 0,
-                WireServer.Limits.DEFAULT.withAnswering(Integer.parseInt(args[0])), java.nio.file.Files.createTempDirectory("uploads"));
+                WireServer.Limits.DEFAULT.withAnswering(app.unichat.Present.of(app.unichat.support.Numbers.intOf(args[0]))), java.nio.file.Files.createTempDirectory("uploads"));
              ExecutorService windows = Executors.newVirtualThreadPerTaskExecutor()) {
             CountDownLatch together = new CountDownLatch(1);
             List<CompletableFuture<Long>> answers = new ArrayList<>();
@@ -80,7 +80,7 @@ final class WireMemoryProbe {
             out.flush();
             InputStream in = s.getInputStream(); // NOPMD: CloseResource, the socket's: closing it would close the connection
             for (String line = line(in); !line.isEmpty(); line = line(in)) {
-                if (line.regionMatches(true, 0, "Content-length:", 0, 15)) length = Long.parseLong(line.substring(15).trim());
+                if (line.regionMatches(true, 0, "Content-length:", 0, 15)) length = app.unichat.Present.of(app.unichat.support.Numbers.longOf(line.substring(15).trim()));
             }
             if (length >= 0) in.skipNBytes(length);
         } catch (IOException | InterruptedException e) {

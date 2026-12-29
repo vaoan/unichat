@@ -645,9 +645,11 @@ final class MessageSender {
 
     CompletableFuture<Void> editMessage(String chatId, String messageId, String newText) {
         if (messageId.startsWith(SyncProcessor.LOCAL_PREFIX)) return notSentYet();
+        ObjectNode content = editOf(chatId, messageId, newText);
         // Waiting to go again, or going: an edit would race the try (and the copy the network may have). The menu doesn't
-        // offer it; anything else asking is told so, and nothing changes.
-        if (again.pending(messageId)) return notSentYet();
+        // offer it; anything else asking is told so, and nothing changes. Looked at and kept in one step: a failure heard
+        // after it sends it again as edited, never as it was (the edit lost without a word).
+        if (!again.edited(messageId, (ObjectNode) content.get("m.new_content"))) return notSentYet();
         Message target;
         synchronized (proc) {
             MatrixRoom r = proc.room(chatId);
@@ -661,9 +663,6 @@ final class MessageSender {
             }
         }
         fireLocal(chatId);
-        ObjectNode content = editOf(chatId, messageId, newText);
-        // A failure heard after this sends it again as edited, never as it was (the edit lost without a word).
-        again.edited(messageId, (ObjectNode) content.get("m.new_content"));
         return core.run(() -> client.sendEvent(chatId, "m.room.message", core.newTxnId(), content));
     }
 

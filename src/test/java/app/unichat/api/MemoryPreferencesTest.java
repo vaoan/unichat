@@ -15,6 +15,38 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 class MemoryPreferencesTest {
     private final Preferences p = new MemoryPreferences(Path.of("datos"));
 
+    /**
+     * Core's preferences before the core is wired had the folder "unichat" in the system's temp folder (CodeQL's
+     * local-temp-file-or-directory-information-disclosure): another user could make it first, or read what was pasted
+     * there. Without a folder given, it's one of its own, readable only by its user, made once.
+     */
+    @Test
+    void withoutAFolderItsOwnIsPrivateAndMadeOnce() throws Exception {
+        MemoryPreferences own = new MemoryPreferences();
+        Path dir = own.dir();
+        assertTrue(java.nio.file.Files.isDirectory(dir));
+        assertEquals(dir, own.dir(), "made once");
+        assertFalse(dir.equals(Path.of(System.getProperty("java.io.tmpdir"), "unichat")), "never the shared name");
+        if (dir.getFileSystem().supportedFileAttributeViews().contains("posix")) {
+            assertEquals(java.nio.file.attribute.PosixFilePermissions.fromString("rwx------"), java.nio.file.Files.getPosixFilePermissions(dir));
+        }
+        java.nio.file.Files.delete(dir);
+    }
+
+    /** The folder made is gone with the process when nothing was left in it: one per start never piles up. */
+    @Test
+    void itsOwnFolderGoesWithTheProcess(@org.junit.jupiter.api.io.TempDir Path tmp) throws Exception {
+        String javaBin = Path.of(System.getProperty("java.home"), "bin", app.unichat.support.Os.windows() ? "java.exe" : "java").toString();
+        Process child = new ProcessBuilder(List.of(javaBin, "-cp", System.getProperty("java.class.path"), "-Djava.io.tmpdir=" + tmp,
+                "-Djava.awt.headless=true", MemoryPreferencesExit.class.getName())).redirectErrorStream(true).start();
+        String said = new String(child.getInputStream().readAllBytes(), java.nio.charset.StandardCharsets.UTF_8);
+        assertEquals(0, child.waitFor(), said);
+        assertTrue(said.contains("unichat-"), said);
+        try (var left = java.nio.file.Files.list(tmp)) {
+            assertEquals(List.of(), left.map(f -> f.getFileName().toString()).filter(n -> n.startsWith("unichat-")).toList());
+        }
+    }
+
     @Test
     void aValueSetIsReadAndTold() {
         List<String> told = new ArrayList<>();

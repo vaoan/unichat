@@ -63,14 +63,34 @@ class ChromiumCookiesTest {
     @Test
     void decryptsV10WithGivenKey() throws Exception {
         byte[] plain = "synthetic-session-value".getBytes(StandardCharsets.UTF_8);
-        assertEquals("synthetic-session-value", ChromiumCookies.decryptValue(encryptV10(plain), KEY));
+        assertEquals("synthetic-session-value", ChromiumCookies.decryptValue(encryptV10(plain), KEY, ".example.com"));
 
         // Recent Chrome prepends SHA-256(host_key) to the plaintext.
-        byte[] hash = MessageDigest.getInstance("SHA-256").digest(".example.com".getBytes(StandardCharsets.UTF_8));
+        assertEquals("synthetic-session-value", ChromiumCookies.decryptValue(encryptV10(hashed(".example.com", plain)), KEY, ".example.com"));
+    }
+
+    /**
+     * The 32 bytes before the value were stripped whenever they weren't printable text, a guess: an older value of more
+     * than 32 bytes starting with any other byte lost its start. Only the row's own host hash is stripped now.
+     */
+    @Test
+    void onlyTheRowsOwnHostHashIsStripped() throws Exception {
+        byte[] old = new byte[40];
+        java.util.Arrays.fill(old, (byte) 'a');
+        old[0] = (byte) 0xC3;
+        old[1] = (byte) 0xB1; // "ñ" in UTF-8: no hash, all of it the value
+        assertEquals(new String(old, StandardCharsets.UTF_8), ChromiumCookies.decryptValue(encryptV10(old), KEY, ".example.com"));
+        byte[] plain = "synthetic-session-value".getBytes(StandardCharsets.UTF_8);
+        String moved = ChromiumCookies.decryptValue(encryptV10(hashed(".other.com", plain)), KEY, ".example.com");
+        assertTrue(moved.length() > plain.length, "another host's hash stays: the value isn't this row's");
+    }
+
+    private static byte[] hashed(String host, byte[] plain) throws Exception {
+        byte[] hash = MessageDigest.getInstance("SHA-256").digest(host.getBytes(StandardCharsets.UTF_8));
         byte[] withHash = new byte[hash.length + plain.length];
         System.arraycopy(hash, 0, withHash, 0, hash.length);
         System.arraycopy(plain, 0, withHash, hash.length, plain.length);
-        assertEquals("synthetic-session-value", ChromiumCookies.decryptValue(encryptV10(withHash), KEY));
+        return withHash;
     }
 
     @Test

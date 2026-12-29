@@ -102,7 +102,7 @@ class WireRoundTripTest {
     static final class RealShop implements Shop {
         final List<String> sent = new CopyOnWriteArrayList<>();
 
-        @Override public void sendText(String chatId, String text) { sent.add(text); }
+        @Override public void sendText(String chatId, String text) { sent.add(chatId + " " + text); }
 
         @Override public CompletableFuture<Integer> never() { return new CompletableFuture<>(); }
 

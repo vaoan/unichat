@@ -191,12 +191,9 @@ final class MessageRowView {
                 l.getStyleClass().add("deleted-text");
                 into.add(l);
             }
-            case INLINE_VIDEO, PICTURE -> {
-                bubble.getStyleClass().add(m.type() == MessageType.STICKER ? "sticker" : "media");
-                Node shown = c.shape() == Timeline.Shape.INLINE_VIDEO ? media.inlineVideoNode(m) : media.imageNode(m);
-                into.add(shown);
-                if (m.caption() != null) caption(m, c, into, Math.min(maxWidth, Math.max(MIN_CAPTION_WIDTH, shown.prefWidth(-1))));
-            }
+            // Each its own case: CodeQL's missing-case-in-switch reads only a case's first label.
+            case INLINE_VIDEO -> shown(m, c, bubble, media.inlineVideoNode(m), maxWidth);
+            case PICTURE -> shown(m, c, bubble, media.imageNode(m), maxWidth);
             case AUDIO -> {
                 into.add(media.audioNode(m, chat.get()));
                 into.add(media.transcriptNode(m, maxWidth));
@@ -212,6 +209,13 @@ final class MessageRowView {
             }
             case WORDS -> text(m, c, into, maxWidth - 24);
         }
+    }
+
+    /** A video or picture {@code shown} in the bubble, its caption under it as wide as it is. */
+    private void shown(Message m, Timeline.Content c, VBox bubble, Node shown, double maxWidth) {
+        bubble.getStyleClass().add(m.type() == MessageType.STICKER ? "sticker" : "media");
+        bubble.getChildren().add(shown);
+        if (m.caption() != null) caption(m, c, bubble.getChildren(), Math.min(maxWidth, Math.max(MIN_CAPTION_WIDTH, shown.prefWidth(-1))));
     }
 
     /** Big, and whole: a flag or joined emoji as its picture (EmojiInline), the rest as text. */

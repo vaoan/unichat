@@ -63,7 +63,8 @@ public final class SystemLook {
         boolean now = asked(() -> {
             if (Os.windows()) {
                 Matcher m = CONTRAST_FLAGS.matcher(run("reg", "query", "HKCU\\Control Panel\\Accessibility\\HighContrast", "/v", "Flags"));
-                return m.find() && (Integer.parseInt(m.group(1)) & 1) == 1;
+                Integer flags = m.find() ? Numbers.intOf(m.group(1)) : null;
+                return flags != null && (flags & 1) == 1;
             }
             if (Os.mac()) return "1".equals(run("defaults", "read", "com.apple.universalaccess", "increaseContrast").trim());
             return run("gsettings", "get", "org.gnome.desktop.a11y.interface", "high-contrast").contains("true");

@@ -162,7 +162,7 @@ class WebShellUiTest {
 
     /** How many times the page has heard the chat list's news. */
     private static int heardList(WebPage p) throws java.io.IOException, InterruptedException {
-        return Integer.parseInt(app.unichat.Present.of(p.eval("String(window.heard.chatList ?? 0)")));
+        return app.unichat.Present.of(app.unichat.support.Numbers.intOf(app.unichat.Present.of(p.eval("String(window.heard.chatList ?? 0)"))));
     }
 
     /** Chats of {@code s} that count as unread when a message arrives, and are read now: rows of the inbox of their own. */
@@ -512,7 +512,7 @@ class WebShellUiTest {
             ready(p, core);
             settled(p);
             int heard = heardList(p);
-            int asked = Integer.parseInt(app.unichat.Present.of(p.eval("String(window.lists.asked)")));
+            int asked = app.unichat.Present.of(app.unichat.support.Numbers.intOf(app.unichat.Present.of(p.eval("String(window.lists.asked)"))));
             var _ = p.eval("Object.assign(window.lists, {holding: true, most: 0}) && Object.assign(window.rails, {most: 0}) && 0");
             WindowState w = WindowStates.shared().of(windowId(p));
             for (String typed : List.of("a", "ab", "abc")) w.search(typed);

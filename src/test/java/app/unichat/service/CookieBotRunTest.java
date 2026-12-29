@@ -69,6 +69,7 @@ class CookieBotRunTest {
         assertEquals(SignIns.Screen.BOT_CHAT, last().screen());
         assertEquals(I18n.t("login.wizard.sessionSent"), last().heading());
         assertFalse(shown.toString().contains(CookieSourcesTest.SECRET), "no value in any screen");
+        assertEquals(List.of(), moves, "nothing opened nor toasted: the bot chat goes on in the same screen");
     }
 
     @Test

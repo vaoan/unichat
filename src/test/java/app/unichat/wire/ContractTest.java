@@ -115,7 +115,7 @@ class ContractTest {
         assertEquals(List.of(), Contract.breaking(before, before));
 
         // The committed contract against the last commit's: breaking changes only with a greater major.
-        Process git = new ProcessBuilder("git", "show", "HEAD:" + Contract.FILE).redirectErrorStream(true).start();
+        Process git = new ProcessBuilder("git", "show", "HEAD:" + Contract.FILE).redirectErrorStream(true).start(); // lgtm[java/relative-path-command] git from PATH, as the person and CI run it; a test only
         String last = new String(git.getInputStream().readAllBytes(), StandardCharsets.UTF_8);
         if (git.waitFor() == 0) {
             JsonNode was = JSON.readTree(last);

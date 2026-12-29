@@ -61,7 +61,7 @@ class KeptTextsUiTest {
     /** Where the core reads what was kept elsewhere, as a window's source of them answered. */
     @FunctionalInterface
     private interface Source {
-        CompletableFuture<List<KeptLine>> olderThan(app.unichat.model.Chat chat, Instant before);
+        CompletableFuture<List<KeptLine>> olderThan(Instant before);
     }
 
     @AfterEach
@@ -88,7 +88,7 @@ class KeptTextsUiTest {
 
     /** The core's kept texts come from {@code answer}; the other computer is "Portátil". */
     private void keep(CompletableFuture<List<KeptLine>> answer) {
-        keep((chat, before) -> {
+        keep(before -> {
             asked.add(before);
             return answer;
         }, true);
@@ -103,7 +103,7 @@ class KeptTextsUiTest {
         app.unichat.service.Saving saving = (app.unichat.service.Saving) java.lang.reflect.Proxy.newProxyInstance(
                 Thread.currentThread().getContextClassLoader(), new Class<?>[] {app.unichat.service.Saving.class},
                 (proxy, method, args) -> switch (method.getName()) {
-                    case "olderThan" -> source.olderThan((app.unichat.model.Chat) args[0], (Instant) args[1]);
+                    case "olderThan" -> source.olderThan((Instant) args[1]);
                     case "addArrivalListener" -> arrivals.add((Runnable) args[0]);
                     case "removeArrivalListener" -> arrivals.remove(args[0]);
                     default -> method.invoke(app.unichat.service.Saving.NONE, args);
@@ -319,7 +319,7 @@ class KeptTextsUiTest {
     void aReadThatFailedIsAskedAgainAtTheNextRedraw() throws Exception {
         w = TimelineWindow.open(2, "hola %d");
         List<KeptLine> kept = said(3, "lo de antes");
-        keep((chat, before) -> {
+        keep(before -> {
             asked.add(before);
             return asked.size() == 1 ? CompletableFuture.failedFuture(new java.io.IOException("disk gone (test)"))
                     : CompletableFuture.completedFuture(kept);
@@ -335,7 +335,7 @@ class KeptTextsUiTest {
     void textsThatArriveFromTheCloudAreAskedAgain() throws Exception {
         w = TimelineWindow.open(2, "hola %d");
         java.util.concurrent.atomic.AtomicReference<List<KeptLine>> there = new java.util.concurrent.atomic.AtomicReference<>(List.of());
-        keep((chat, before) -> {
+        keep(before -> {
             asked.add(before);
             return CompletableFuture.completedFuture(there.get());
         }, true);
@@ -436,7 +436,7 @@ class KeptTextsUiTest {
                 "yo no escribí esto", false), "f00dfeed-0000-4000-8000-000000000000"));
         planted.add(new KeptLine(new SavedText("$here", t.chatId(), t.at().plusSeconds(120), t.at().plusSeconds(120), "Andrés",
                 "@andres:servidor", false, "guardado aquí", false), null));
-        keep((chat, before) -> {
+        keep(before -> {
             asked.add(before);
             return CompletableFuture.completedFuture(planted);
         }, false); // no vault: no computer has a name

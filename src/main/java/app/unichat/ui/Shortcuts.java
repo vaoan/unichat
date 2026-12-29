@@ -78,7 +78,7 @@ public final class Shortcuts {
         if (((ctrl || meta) && !altGr) || !types(text) || text.codePointCount(0, text.length()) != 1 || Character.isLetter(text.codePointAt(0))) {
             return null;
         }
-        return name(KeyCode.UNDEFINED, text, false, false, false, alt && !altGr, false, mac);
+        return name(KeyCode.UNDEFINED, text, false, false, false, alt && !altGr, false);
     }
 
     /** The core's keys ({@code Core.keys()}), asked once and again only after the core says they changed or another core is set. */
@@ -114,14 +114,14 @@ public final class Shortcuts {
 
     /** {@code e} named as the core names keys ({@code "Shortcut+Shift+U"}, {@code "Alt+Up"}, {@code "Esc"}). */
     public static String name(KeyEvent e) {
-        return name(e.getCode(), e.getText(), e.isShortcutDown(), e.isControlDown(), e.isMetaDown(), e.isAltDown(), e.isShiftDown(), Os.mac());
+        return name(e.getCode(), e.getText(), e.isShortcutDown(), e.isControlDown(), e.isMetaDown(), e.isAltDown(), e.isShiftDown());
     }
 
     /**
-     * The same from its parts: ⌘ is the shortcut on a Mac ({@code mac}), Ctrl everywhere else; the other of the two is
+     * The same from its parts: the shortcut is ⌘ on a Mac and Ctrl everywhere else (the event says which); the other of the two is
      * named only without the shortcut (an event with both, as tests and some keyboards send, is the shortcut's).
      */
-    static String name(KeyCode code, String text, boolean shortcut, boolean ctrl, boolean meta, boolean alt, boolean shift, boolean mac) {
+    static String name(KeyCode code, String text, boolean shortcut, boolean ctrl, boolean meta, boolean alt, boolean shift) {
         StringBuilder out = new StringBuilder();
         if (shortcut) out.append(Keys.SHORTCUT);
         if (ctrl && !shortcut) out.append("Ctrl+");

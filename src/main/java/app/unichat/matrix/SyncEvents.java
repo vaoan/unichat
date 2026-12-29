@@ -175,7 +175,7 @@ final class SyncEvents {
      * the bridge can make it. A {@code @whatsappbot:} elsewhere is a stranger, never the chat login commands go through.
      */
     static boolean isOwnBot(@Nullable String userId, String me) {
-        return isBot(userId) && userId != null && MatrixIds.server(userId).equals(MatrixIds.server(me));
+        return userId != null && isBot(userId) && MatrixIds.server(userId).equals(MatrixIds.server(me));
     }
 
     /**

@@ -169,18 +169,20 @@ final class SendAgain {
 
     /**
      * {@code eventId} was edited to {@code newContent} (an m.replace's {@code m.new_content}) before any failure of it was
-     * heard: if it goes again, it goes as edited, its relations (a reply) kept. One waiting or going isn't edited at all
-     * ({@link #pending}).
+     * heard: if it goes again, it goes as edited, its relations (a reply) kept. One waiting or going isn't edited at all:
+     * false, and nothing changes (looked at and kept under one lock, so a failure heard meanwhile can't come between).
      */
-    synchronized void edited(String eventId, ObjectNode newContent) {
+    synchronized boolean edited(String eventId, ObjectNode newContent) {
+        if (pending(eventId)) return false;
         Sent s = recent.get(eventId);
-        if (s == null) return;
+        if (s == null) return true;
         ObjectNode now = s.content().deepCopy();
         for (String field : List.of("msgtype", "body", "format", "formatted_body")) {
             if (newContent.has(field)) now.set(field, newContent.get(field).deepCopy());
             else now.remove(field);
         }
         recent.put(eventId, new Sent(s.chatId(), s.type(), now, s.tries(), s.sentAt(), s.txn(), s.pause()));
+        return true;
     }
 
     /** Never again: deleted, or it went (its bridge said SUCCESS). One being sent has its copy taken back when it's done. */

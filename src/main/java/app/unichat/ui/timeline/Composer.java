@@ -129,7 +129,7 @@ public final class Composer extends VBox {
             // As the core has it now: the network's formats may have changed since the box was drawn.
             @Override public app.unichat.api.MessageBox.BoxView view() { return box.view(chatId); }
 
-            @Override public void apply(TextArea area, String formatId) { format(formatId); }
+            @Override public void apply(String formatId) { format(formatId); }
         }));
         input.textProperty().addListener((o, a, t) -> onTyped(t));
         input.textProperty().addListener((o, a, t) -> keepTyped(t));
