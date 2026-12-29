@@ -61,14 +61,15 @@ class DevToolsTest {
                     opened.completeExceptionally(e);
                 }
             });
-            while (connecting.isAlive() && !waitingWithNoLimit(connecting)) Thread.onSpinWait();
-            assertTrue(waitingWithNoLimit(connecting), "it waits for the socket with no deadline of its own: " + opened);
-            answer.countDown();
+            try {
+                while (connecting.isAlive() && !waitingWithNoLimit(connecting)) Thread.onSpinWait();
+                assertTrue(waitingWithNoLimit(connecting), "it waits for the socket with no deadline of its own: " + opened);
+            } finally {
+                answer.countDown(); // before the client closes: close() waits for a handshake still held
+            }
             try (DevTools tools = opened.get()) {
                 assertNotNull(tools, "open once it answers");
             }
-        } finally {
-            answer.countDown();
         }
     }
 
