@@ -50,7 +50,7 @@ class SavedMediaTest {
             return file == null ? CompletableFuture.failedFuture(new IOException("the bridge lost it"))
                     : CompletableFuture.completedFuture(file);
         }, url -> "h" + url, Runnable::run, 60, (copy, out) -> {
-            previewed.add(copy.getFileName().toString());
+            previewed.add(String.valueOf(copy.getFileName()));
             if (noPreview) return null;
             try {
                 return Files.writeString(out.resolveSibling(out.getFileName() + ".gif"), "preview of " + Files.readString(copy));
@@ -73,7 +73,7 @@ class SavedMediaTest {
         Files.delete(cached);
         Path copy = s.find("a");
         assertNotNull(copy);
-        assertEquals("ha.webp", copy.getFileName().toString());
+        assertEquals("ha.webp", String.valueOf(copy.getFileName()));
         assertEquals("sticker", Files.readString(copy));
     }
 
@@ -287,7 +287,7 @@ class SavedMediaTest {
             };
             SavedMedia s = new SavedMedia(temp.resolve("saved"), url -> CompletableFuture.failedFuture(new IOException("none")),
                     url -> "h" + url, io, 60, (copy, out) -> {
-                made.add(copy.getFileName().toString());
+                made.add(String.valueOf(copy.getFileName()));
                 inside.countDown();
                 try {
                     release.await();
@@ -366,7 +366,7 @@ class SavedMediaTest {
             done.acquire(2); // both previews made
         }
         try (var left = Files.list(temp.resolve("saved").resolve(SavedMedia.PREVIEWS))) {
-            assertEquals(List.of("hb.gif"), left.map(p -> p.getFileName().toString()).toList());
+            assertEquals(List.of("hb.gif"), left.map(p -> String.valueOf(p.getFileName())).toList());
         }
         assertNull(withPreviews().find("a"), "its copy went too");
     }
@@ -381,7 +381,7 @@ class SavedMediaTest {
         Files.writeString(temp.resolve("saved").resolve(SavedMedia.PREVIEWS).resolve("ha.png"), "older");
         s.keep(Set.of("b"));
         try (var left = Files.list(temp.resolve("saved").resolve(SavedMedia.PREVIEWS))) {
-            assertEquals(List.of("hb.gif"), left.map(p -> p.getFileName().toString()).toList());
+            assertEquals(List.of("hb.gif"), left.map(p -> String.valueOf(p.getFileName())).toList());
         }
     }
 
