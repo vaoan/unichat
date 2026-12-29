@@ -45,14 +45,16 @@ class QuickReactionsUiTest {
             }
         };
         Stage[] window = new Stage[1];
+        CountDownLatch open = new CountDownLatch(1);
         MainView view = FxWait.fx(() -> {
             window[0] = new Stage();
             MainView v = new MainView(svc, window[0], () -> { }, url -> { });
             window[0].setScene(new Scene(v, 1000, 700));
             window[0].show();
-            v.openChatId("!family:demo");
+            v.openChatId("!family:demo", open::countDown); // the core opens it: drawn later
             return v;
         });
+        open.await(); // reacted before, the chat isn't the window's yet and the message is "gone" (a loaded run)
         try {
             Message last = svc.messages("!family:demo").getLast();
             FxWait.onFx(() -> { var _ = Present.of(find(view)).actions().react(last, "🔥"); });
@@ -88,15 +90,17 @@ class QuickReactionsUiTest {
         try {
             MockChatService svc = new MockChatService();
             Stage[] window = new Stage[1];
+            CountDownLatch open = new CountDownLatch(1);
             ThreadPane thread = FxWait.fx(() -> {
                 window[0] = new Stage();
                 Stage stage = window[0];
                 MainView view = new MainView(svc, stage, () -> { }, url -> { });
                 stage.setScene(new Scene(view, 1100, 700));
                 stage.show();
-                view.openChatId("!family:demo");
+                view.openChatId("!family:demo", open::countDown);
                 return Present.of(find(view));
             });
+            open.await(); // the chat the window's before anything is done in it
             MessageActionsUi actions = thread.actions();
             List<Message> msgs = svc.messages("!family:demo");
             Message a = msgs.get(msgs.size() - 1);
@@ -142,15 +146,17 @@ class QuickReactionsUiTest {
             List<String> told = new java.util.concurrent.CopyOnWriteArrayList<>();
             app.unichat.api.WindowRoles roles = toldOfFavourites(svc, told);
             Stage[] window = new Stage[1];
+            CountDownLatch open = new CountDownLatch(1);
             ThreadPane thread = FxWait.fx(() -> {
                 window[0] = new Stage();
                 window[0].setOpacity(0);
                 MainView view = new MainView(svc, window[0], roles, () -> { }, url -> { });
                 window[0].setScene(new Scene(view, 1100, 700));
                 window[0].show();
-                view.openChatId("!family:demo");
+                view.openChatId("!family:demo", open::countDown);
                 return Present.of(find(view));
             });
+            open.await(); // the chat the window's before anything is done in it
             Message sticker = svc.messages("!family:demo").getLast();
             List<String> shown = new java.util.concurrent.CopyOnWriteArrayList<>(); // every text the window's toast takes
             FxWait.onFx(() -> ((javafx.scene.control.Label) Present.of(window[0].getScene().getRoot().lookup(".toast")))
