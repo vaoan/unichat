@@ -39,6 +39,7 @@ jobs:
       builds: ${{ steps.plan.outputs.builds }}
       patched: ${{ steps.plan.outputs.patched }}
       tuwunel: ${{ steps.plan.outputs.tuwunel }}
+      tuwunel_commit: ${{ steps.plan.outputs.tuwunel_commit }}
     steps:
       - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5.1.0
         with:
@@ -85,6 +86,12 @@ jobs:
               if b["name"] in everywhere: builds.append(dict(b, platform="darwin-arm64", runner="macos-15"))
           print("tag=" + settings["NATIVES"].split("@", 1)[1])
           print("tuwunel=" + settings["TUWUNEL_VERSION"])
+          # Built from the commit versions.env pins, checked against what the tag names now: a tag moved upstream
+          # (recreated by whoever controls the repo) fails here instead of being built and pinned.
+          tuwunel_commit = commit("matrix-construct/tuwunel", settings["TUWUNEL_VERSION"])
+          if tuwunel_commit != settings.get("TUWUNEL_COMMIT"):
+              sys.exit("tuwunel " + settings["TUWUNEL_VERSION"] + " names " + tuwunel_commit + ", not TUWUNEL_COMMIT")
+          print("tuwunel_commit=" + tuwunel_commit)
           print("builds=" + json.dumps(builds))
           # Only the builds with patches have tests of theirs to run (patch-tests).
           print("patched=" + json.dumps([b for b in builds if b["patches"]]))
@@ -250,10 +257,12 @@ jobs:
       fail-fast: false
       matrix:
         include:
+          # Only what Unichat's server uses, the same on both: since v2.0 the defaults add OIDC, MAS, the Synapse admin
+          # API, LDAP, JWT, email, S3/GCS, LiveKit and Sentry, none of them used here. The Mac adds jemalloc (BridgeEnv's
+          # _RJEM_MALLOC_CONF tunes it); Windows has none of the Linux-only ones (jemalloc, io_uring, systemd).
           - os: macos-15
             platform: darwin-arm64
-            features: ""
-          # Without the Linux-only features (jemalloc, io_uring, systemd).
+            features: --no-default-features --features brotli_compression,element_hacks,gzip_compression,media_thumbnail,release_max_log_level,url_preview,zstd_compression,jemalloc,jemalloc_conf
           - os: windows-latest
             platform: windows-amd64
             features: --no-default-features --features brotli_compression,element_hacks,gzip_compression,media_thumbnail,release_max_log_level,url_preview,zstd_compression
@@ -266,13 +275,12 @@ jobs:
       - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5.1.0
         with:
           repository: matrix-construct/tuwunel
-          ref: ${{ needs.plan.outputs.tuwunel }}
+          ref: ${{ needs.plan.outputs.tuwunel_commit }}
           persist-credentials: false
       - name: Rust (the version in rust-toolchain.toml)
         run: rustup toolchain install || rustup show
-      - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
-        with:
-          key: ${{ needs.plan.outputs.tuwunel }}
+      # No Rust cache: bridges and patch-tests run third-party code at the same time, which could save one under the key
+      # this build would restore (the reason the Go builds have none either).
       - name: LLVM for rocksdb's bindings (Windows)
         if: runner.os == 'Windows'
         run: clang --version || choco install llvm -y --no-progress
@@ -280,6 +288,9 @@ jobs:
       - run: cargo build --release --locked $FEATURES
         env:
           FEATURES: ${{ matrix.features }}
+          # v2's symbols outgrow the PDB MSVC's linker writes (LNK4319: "A PDB limit was hit"); the binary is stripped
+          # anyway, so no PDB is written at all. Only the Windows target reads this.
+          CARGO_TARGET_X86_64_PC_WINDOWS_MSVC_RUSTFLAGS: -C link-arg=/DEBUG:NONE
       - name: Collect
         env:
           PLATFORM: ${{ matrix.platform }}
@@ -295,17 +306,33 @@ jobs:
 
   smoke-windows:
     # Each Windows build must start: --version, and writing its example config.
-    needs: [bridges, tuwunel]
+    needs: [plan, bridges, tuwunel]
     runs-on: windows-latest
     timeout-minutes: 15
     defaults:
       run:
         shell: bash
     steps:
+      # Unichat's own checkout, for the collector only.
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5.1.0
+        with:
+          persist-credentials: false
+          path: unichat
+          sparse-checkout: native/collect-natives.sh
+          sparse-checkout-cone-mode: false
+      # Each artifact apart, never merged: one a job's third-party code added under another's file name would replace it.
       - uses: actions/download-artifact@634f93cb2916e3fdff6788551b99b062d0335ce0 # v5.0.0
         with:
-          path: out
-          merge-multiple: true
+          path: downloaded
+      - name: Collect (only what each job builds)
+        env:
+          BUILDS: ${{ needs.plan.outputs.builds }}
+        run: |
+          mapfile -t want < <(echo "$BUILDS" | jq -r '.[] | "bridge-\(.name)-\(.platform)=\(.prefix)-\(.platform)"' | tr -d '\r')
+          # Line ends as written (the Windows checkout may turn them to CRLF, which bash can't run).
+          sed 's/\r$//' unichat/native/collect-natives.sh > "$RUNNER_TEMP/collect-natives.sh"
+          bash "$RUNNER_TEMP/collect-natives.sh" downloaded out "${want[@]}" \
+            tuwunel-darwin-arm64=tuwunel-darwin-arm64 tuwunel-windows-amd64=tuwunel-windows-amd64
       - run: |
           cd out
           for f in *-windows-amd64; do
@@ -327,16 +354,33 @@ jobs:
     permissions:
       contents: write
     steps:
+      # Unichat's own checkout, for the collector only.
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5.1.0
+        with:
+          persist-credentials: false
+          path: unichat
+          sparse-checkout: native/collect-natives.sh
+          sparse-checkout-cone-mode: false
+      # Each artifact apart, never merged: one a job's third-party code added under another's file name would replace it.
       - uses: actions/download-artifact@634f93cb2916e3fdff6788551b99b062d0335ce0 # v5.0.0
         with:
-          path: out
-          merge-multiple: true
+          path: downloaded
+      - name: Collect (only what each job builds)
+        env:
+          BUILDS: ${{ needs.plan.outputs.builds }}
+        run: |
+          mapfile -t want < <(echo "$BUILDS" | jq -r '.[] | "bridge-\(.name)-\(.platform)=\(.prefix)-\(.platform)"' | tr -d '\r')
+          # Line ends as written (the Windows checkout may turn them to CRLF, which bash can't run).
+          sed 's/\r$//' unichat/native/collect-natives.sh > "$RUNNER_TEMP/collect-natives.sh"
+          bash "$RUNNER_TEMP/collect-natives.sh" downloaded out "${want[@]}" \
+            tuwunel-darwin-arm64=tuwunel-darwin-arm64 tuwunel-windows-amd64=tuwunel-windows-amd64
       - name: Release
         env:
           GH_TOKEN: ${{ github.token }}
           TAG: ${{ needs.plan.outputs.tag }}
           BUILDS: ${{ needs.plan.outputs.builds }}
           TUWUNEL: ${{ needs.plan.outputs.tuwunel }}
+          TUWUNEL_COMMIT: ${{ needs.plan.outputs.tuwunel_commit }}
         run: |
           cd out
           sha256sum -- *-* > sha256sums.txt
@@ -346,7 +390,7 @@ jobs:
             echo "Unichat's local server, the bridges for Windows, and the bridges Unichat builds for every platform, built by natives.yml from their source. Not a version of the app."
             echo
             echo "Source of each file:"
-            echo "- tuwunel-*: https://github.com/matrix-construct/tuwunel/tree/$TUWUNEL (Apache-2.0), unmodified"
+            echo "- tuwunel-*: https://github.com/matrix-construct/tuwunel/tree/$TUWUNEL_COMMIT ($TUWUNEL, Apache-2.0), unmodified, built with only the features Unichat uses (natives.yml)"
             echo "$BUILDS" | jq -r '.[] | "- \(.prefix)-\(.platform): https://github.com/\(.repo)/tree/\(.commit) (\(if .tag == .commit then "" else .tag + ", " end)AGPL-3.0)"
               + (if (.patches | length) == 0 then ", unmodified" else ", with " + (.patches | join(", ")) end)'
             echo

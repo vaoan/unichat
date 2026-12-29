@@ -68,21 +68,33 @@ public final class BinaryStore {
         return target;
     }
 
-    /** Copies the homeserver shipped inside the app when it's missing or another version. */
+    /**
+     * Copies the homeserver shipped inside the app when it's missing, another version, or another build of it: a copy
+     * made by hand (TUWUNEL_BIN, never pinned) gives way to the package's. Which build is the shipped file's size and
+     * time ({@code <name>.source}), so an unchanged package isn't read or copied again at each start.
+     */
     public Path installBundled(String name, Path source, String bundledVersion) throws IOException {
         Path target = path(name);
-        if (Files.isExecutable(target) && bundledVersion.equals(installedVersion(name))) return target;
+        String build = Files.size(source) + " " + Files.getLastModifiedTime(source).toMillis();
+        if (Files.isExecutable(target) && bundledVersion.equals(installedVersion(name)) && build.equals(recorded(name + ".source"))) {
+            return target;
+        }
         Files.createDirectories(bin);
         try (var in = Files.newInputStream(source)) {
             SafeFile.at(target, ".part").beforeMove(part -> part.toFile().setExecutable(true, true)).copy(in);
         }
         Files.writeString(bin.resolve(name + ".version"), bundledVersion);
+        Files.writeString(bin.resolve(name + ".source"), build);
         return target;
     }
 
     private @Nullable String installedVersion(String name) {
+        return recorded(name + ".version");
+    }
+
+    private @Nullable String recorded(String file) {
         try {
-            return Files.readString(bin.resolve(name + ".version")).strip();
+            return Files.readString(bin.resolve(file)).strip();
         } catch (IOException e) {
             return null;
         }

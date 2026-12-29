@@ -148,6 +148,29 @@ class WorkflowRulesTest {
                 "bridges: built when patch-tests was skipped (nothing patched), never when it failed");
     }
 
+    /**
+     * tuwunel is built from the commit versions.env pins (a tag moved upstream fails the plan), with no Rust cache (code
+     * of the bridges' jobs, running beside it, could save one under its key), with only the features Unichat uses on
+     * both platforms, and what the jobs uploaded reaches the release only through the collector, never merged.
+     */
+    @Test
+    void theHomeserverIsBuiltFromItsPinnedCommitAndOnlyWhatEachJobBuiltIsPublished() throws IOException {
+        String versions = Files.readString(Path.of("src/main/resources/app/unichat/server/versions.env"));
+        assertTrue(Pattern.compile("(?m)^TUWUNEL_COMMIT=[0-9a-f]{40}$").matcher(versions).find(), "versions.env pins tuwunel's commit");
+        JsonNode jobs = read(WORKFLOWS.resolve("natives.yml")).path("jobs");
+        assertTrue(jobs.path("plan").toString().contains("TUWUNEL_COMMIT"), "the plan checks the tag against it");
+        JsonNode tuwunel = jobs.path("tuwunel");
+        assertEquals(List.of("${{ needs.plan.outputs.tuwunel_commit }}"), tuwunel.findValuesAsText("ref"), "checked out by commit");
+        assertFalse(tuwunel.toString().contains("rust-cache"), "no Rust cache");
+        tuwunel.path("strategy").path("matrix").path("include").forEach(b ->
+                assertTrue(b.path("features").asText().startsWith("--no-default-features --features "), b.toString()));
+        String file = Files.readString(WORKFLOWS.resolve("natives.yml"));
+        assertFalse(file.contains("merge-multiple"), "artifacts are never merged");
+        for (String job : List.of("smoke-windows", "publish")) {
+            assertTrue(values(jobs.path(job), "run").stream().anyMatch(r -> r.contains("collect-natives.sh\" downloaded out")), job);
+        }
+    }
+
     private static List<String> stepNames(JsonNode job) {
         List<String> names = new ArrayList<>();
         job.path("steps").forEach(s -> names.add(s.path("name").asText("")));

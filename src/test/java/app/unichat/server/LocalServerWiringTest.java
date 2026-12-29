@@ -111,6 +111,27 @@ final class LocalServerWiringTest {
         assertTrue(String.valueOf(refused.getMessage()).contains("iniciar sesión"), "not that the server stopped: it may never have started");
     }
 
+    /**
+     * tuwunel starts with Unichat's config, this start's console commands and its allocator's settings: the settings
+     * (two arenas, freed pages back within a second: BridgeEnv) were written and tested but never reached it, as the
+     * homeserver was started with no environment at all.
+     */
+    @Test
+    @DisabledOnOs(value = OS.WINDOWS, disabledReason = "the homeserver here is a shell script")
+    void tuwunelStartsWithItsConfigItsStartCommandsAndItsAllocatorsSettings() throws Exception {
+        Path program = dir.resolve("tuwunel");
+        Files.writeString(program, "#!/bin/sh\necho \"args $*\"\necho \"allocator $_RJEM_MALLOC_CONF\"\nexec cat\n");
+        assertTrue(program.toFile().setExecutable(true));
+        Path hs = Files.createDirectories(dir.resolve("hs"));
+        LocalServer.startHomeserverProcess(sup, program, hs, List.of());
+        Path log = hs.resolve("tuwunel.log");
+        changes.until(() -> contains(log, "allocator "));
+        String said = Files.readString(log);
+        assertTrue(said.contains("allocator " + BridgeEnv.forService(LocalServer.HOMESERVER).get("_RJEM_MALLOC_CONF") + "\n"), said);
+        // The log hides the numbers in paths (Redactor): the config is matched by its name.
+        assertTrue(said.matches("(?s).*args -c \\S*/hs/tuwunel\\.toml --execute media delete-range 30d --older-than\n.*"), said);
+    }
+
     private static boolean contains(Path f, String s) {
         try {
             return Files.exists(f) && Files.readString(f).contains(s);

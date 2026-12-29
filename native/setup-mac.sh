@@ -185,6 +185,14 @@ new_user_displayname_suffix = ""
 appservice_dir = "$DIR/appservices"
 max_request_size = 104857600
 log = "info"
+# A key it doesn't know stops it (see the app's HomeserverConfig, which writes the same tuning: HomeserverConfigTest).
+error_on_unknown_config_opts = true
+# Caches for one person's server; the write buffers are scaled by the modifier too (320 at 0.1 is 32 MB).
+cache_capacity_modifier = 0.1
+db_cache_capacity_mb = 64.0
+db_write_buffer_capacity_mb = 320.0
+# Every column family flushes together (tuwunel issue 649).
+rocksdb_atomic_flush = true
 EOF
 echo "$ACTIVE" | xargs > "$DIR/bridges.active"
 echo "Done. Start it with: native/run-mac.sh start"

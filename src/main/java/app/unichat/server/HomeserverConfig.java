@@ -43,7 +43,13 @@ final class HomeserverConfig {
     static String toml(Path dataDir, int port, String domain, String registrationToken) {
         return String.format(Locale.ROOT, """
                 # Written by Unichat on every start; edits are overwritten.
+                # Flat names: tuwunel 2.x files them under tables ([global.cache], [global.rocksdb], ...) and reads each
+                # flat one as its old spelling throughout 2.x (src/core/config, "legacy:"); one key spelled both ways is an
+                # error, so never add a table's spelling of a key written here.
                 [global]
+                # A key it doesn't know stops it instead of a warning: dropped, allow_federation and address would fall back
+                # to open defaults (federation on, every loopback address).
+                error_on_unknown_config_opts = true
                 server_name = %s
                 database_path = %s
                 address = ["127.0.0.1"]
@@ -65,7 +71,7 @@ final class HomeserverConfig {
                 # Console commands passed at start (old Discord media cleanup) never stop the server if they fail.
                 admin_execute_errors_ignore = true
                 log = "info"
-                # Caches for one person's server (tuwunel-example.toml, v1.9.4: the read cache defaults to 128 + 64 per CPU
+                # Caches for one person's server (tuwunel-example.toml, v1.9.4 and v2.1.1: the read cache defaults to 128 + 64 per CPU
                 # core MB, the write buffers to 48 + 4 per core, and every table's own block cache and LRU is scaled by
                 # cache_capacity_modifier, default 1.0). On a 10-core Mac the tables' caches alone allowed ~840 MB at 0.5
                 # (`server memory-usage`: authchain 347, outlier PDUs 132, ...) and a 7.6 GB database filled them: tuwunel
@@ -73,8 +79,10 @@ final class HomeserverConfig {
                 # lazily, and a smaller one only means more disk reads, never a different result.
                 cache_capacity_modifier = 0.1
                 db_cache_capacity_mb = 64.0
-                db_write_buffer_capacity_mb = 32.0
-                # An extra: every column family flushes together (tuwunel-example.toml, v1.9.4: default false, "not intended for
+                # The write buffers are scaled by the modifier too (the read cache isn't): 320 at 0.1 is 32 MB for every table
+                # together. 32.0 left 3.2 MB, and RocksDB held each burst of writes until a flush ("Database Stalled").
+                db_write_buffer_capacity_mb = 320.0
+                # An extra: every column family flushes together (tuwunel-example.toml, v1.9.4 and v2.1.1: default false, "not intended for
                 # users"). It doesn't cover what the manual write-ahead log hasn't flushed yet: the protection is not killing
                 # tuwunel (Unichat asks it to end and waits) and stopping it before the disk fills. Killed after a full disk it
                 # lost writes it had answered: https://github.com/matrix-construct/tuwunel/issues/649

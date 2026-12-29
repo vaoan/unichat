@@ -118,7 +118,7 @@ registration only with a secret token, and reads the bridges' registrations from
 
 | | Mac Apple Silicon | Windows x64 | Mac Intel |
 |---|---|---|---|
-| tuwunel server | ✅ built by `natives.yml` (no changes, ~26 min) | ✅ built by `natives.yml`, without the Linux features (`--no-default-features` without `jemalloc`/`io_uring`/`systemd`; ~82 min, a 123 MB `tuwunel.exe`) | ❌ out of scope |
+| tuwunel server | ✅ built by `natives.yml` (no changes; v1.9.4 ~26 min there; v2.1.1, with more default features, 46 min locally on an M-series Mac with `-j 4` and every default feature, 112 MB; with natives.yml's features 15 min, 94 MB) | ✅ built by `natives.yml`, without the Linux features and v2's new defaults (`--no-default-features` without `jemalloc`/`io_uring`/`systemd`; v1.9.4 ~82 min, a 123 MB `tuwunel.exe`; v2.1.1's time is natives-8's, within the job's 180 min) | ❌ out of scope |
 | Go bridges (Telegram, Meta, Slack, Google Messages, LinkedIn) | ✅ official binaries | ✅ built by `natives.yml` from Linux (`go build -tags goolm`, cgo with MinGW; there are no official binaries) | ❌ |
 | Discord, WhatsApp, Messenger (`NATIVES_ALL`) | ✅ built by `natives.yml` on `macos-15` (`-tags goolm`, cgo; Discord `goolm,nocrypto`; for macOS 13.3, `MACOSX_DEPLOYMENT_TARGET`, checked by `native/check-macos-min.sh`), with their patches | ✅ built by `natives.yml` from Linux, with their patches | ❌ |
 | Signal | ✅ official binary | ❌ the Rust part builds; linking with Go fails (pending; `NATIVES_UNBUILT`, Unichat doesn't offer it) | ❌ |
