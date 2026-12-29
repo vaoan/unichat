@@ -27,6 +27,7 @@ class StickerPreviewsTest {
     @TempDir Path dir;
 
     /** A GIF of {@code frames} frames {@code side} px, a square moving across (or noise, which squeezes badly). */
+    @edu.umd.cs.findbugs.annotations.SuppressFBWarnings(value = "PREDICTABLE_RANDOM", justification = "seeded test pictures, the same on every run on purpose; nothing secret")
     private Path gif(String name, int frames, int side, boolean noise) throws IOException {
         Random r = new Random(7);
         List<BufferedImage> images = new ArrayList<>();
@@ -165,6 +166,7 @@ class StickerPreviewsTest {
         }
     }
 
+    @edu.umd.cs.findbugs.annotations.SuppressFBWarnings(value = "COMMAND_INJECTION", justification = "a test runs the ffmpeg found here with its own fixed arguments and a file in its temp folder; nothing from outside")
     private Path webm() throws IOException, InterruptedException {
         Path ffmpeg = Present.orSkip(Ffmpeg.find(), "no ffmpeg");
         Path webm = dir.resolve("s.webm");
