@@ -39,7 +39,7 @@ final class SyncProcessor {
     static final String LOCAL_PREFIX = "local:";
     static String encryptedText() { return I18n.t("sync.encryptedMessage"); }
     static final String REMINDER_TYPE = "app.unichat.reminder";
-    static final String TAG_ARCHIVED = "u.archived";
+    static final String TAG_ARCHIVED = app.unichat.bridge.BridgeTags.ARCHIVED;
     static final String TAG_PINNED = "u.pinned";
 
     /** What changed in one processing step; the service turns it into listener callbacks. */

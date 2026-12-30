@@ -187,6 +187,91 @@ class ChoicesAcrossComputersTest {
         }
     }
 
+    /**
+     * Both computers on Unichat 1.5.3 and earlier: the favourites a bridge's pin made are in their files (the Mac's
+     * travelled there, one only the PC has). Opened by this Unichat and synced, each is a pin on both and never a
+     * favourite, the person's own favourite stays, and nothing goes up again once settled.
+     */
+    @Test
+    void aServersFavouriteMovedToThePinReachesTheOtherComputer() throws Exception {
+        String wrong = "{\"favorite\":true,\"fromServer\":[\"favorite\"]}";
+        olderFile(PC, "{\"telegram:1\":" + wrong + ",\"telegram:3\":" + wrong + "}");
+        olderFile(MAC, "{\"telegram:1\":" + wrong + ",\"discordgo:2\":{\"favorite\":true}}");
+        try (FakeDav cloud = new FakeDav("u", "p")) {
+            VaultComputer pc = computer(cloud, PC);
+            VaultComputer mac = computer(cloud, MAC);
+            ok(pc.round());
+            ok(mac.round());
+            ok(pc.round());
+            for (VaultComputer c : List.of(mac, pc)) {
+                for (String key : List.of("telegram:1", "telegram:3")) {
+                    assertFalse(prefs(c).current(key).favorite(), key + ": no longer a favourite");
+                    assertTrue(prefs(c).current(key).pinned(), key + ": pinned to the top, as on the phone");
+                }
+                assertTrue(prefs(c).current("discordgo:2").favorite(), "the person's favourite stays");
+            }
+            ok(mac.round());
+            ok(pc.round()); // each one's base catches up with what it took in
+            int puts = cloud.puts.get();
+            for (int i = 0; i < 3; i++) {
+                ok(mac.round());
+                ok(pc.round());
+            }
+            assertEquals(puts, cloud.puts.get(), "settled: nothing goes up again, no computer takes it back");
+        }
+    }
+
+    /**
+     * The upgrade as it happens: both computers still on 1.5.3, the PC's wrong favourite (a server's) in the account and
+     * taken in by the Mac beside the Mac's own favourite; then each runs this Unichat on its folder and settings. The
+     * wrong favourite leaves the account and both computers, the pin takes its place, and the person's stays.
+     */
+    @Test
+    void anAccountHoldingAnOlderUnichatsServerFavouriteLetsGoOfIt() throws Exception {
+        try (FakeDav cloud = new FakeDav("u", "p")) {
+            VaultComputer oldPc = VaultComputer.older(cloud, dir, PC,
+                    "{\"version\":1,\"chats\":{\"telegram:1\":{\"favorite\":true,\"fromServer\":[\"favorite\"]}},\"folders\":[]}");
+            VaultComputer oldMac = VaultComputer.older(cloud, dir, MAC,
+                    "{\"version\":1,\"chats\":{\"discordgo:2\":{\"favorite\":true}},\"folders\":[]}");
+            ok(oldPc.round()); // the server's favourite goes up as 1.5.3 sent it
+            ok(oldMac.round());
+            String macHeld = new String(Present.of(oldMac.olderFile).get(), java.nio.charset.StandardCharsets.UTF_8);
+            assertTrue(macHeld.contains("\"telegram:1\":{\"favorite\":true,\"fromServer\":[\"favorite\"]}"),
+                    "the wrong favourite reached the Mac: " + macHeld);
+            VaultComputer pc = upgraded(cloud, oldPc);
+            VaultComputer mac = upgraded(cloud, oldMac);
+            for (int i = 0; i < 2; i++) {
+                ok(pc.round());
+                ok(mac.round());
+            }
+            for (VaultComputer c : List.of(mac, pc)) {
+                assertFalse(prefs(c).current("telegram:1").favorite(), "no longer a favourite");
+                assertTrue(prefs(c).current("telegram:1").pinned(), "pinned to the top, as on the phone");
+                assertTrue(prefs(c).current("discordgo:2").favorite(), "the person's favourite stays");
+            }
+            int puts = cloud.puts.get();
+            for (int i = 0; i < 3; i++) {
+                ok(mac.round());
+                ok(pc.round());
+            }
+            assertEquals(puts, cloud.puts.get(), "settled: nothing goes up again");
+        }
+    }
+
+    /** This Unichat on {@code older}'s folder, with its file and settings as the older one left them. */
+    private VaultComputer upgraded(FakeDav cloud, VaultComputer older) throws java.io.IOException {
+        java.nio.file.Files.write(older.data.resolve("preferences.json"), Present.of(older.olderFile).get());
+        VaultComputer now = computer(cloud, Present.of(older.get("cloud.machine")));
+        now.values.putAll(older.values);
+        return now;
+    }
+
+    /** A preferences file as Unichat 1.5.3 left it on {@code machine}, with these chats. */
+    private void olderFile(String machine, String chats) throws java.io.IOException {
+        Path data = java.nio.file.Files.createDirectories(dir.resolve(machine));
+        java.nio.file.Files.writeString(data.resolve("preferences.json"), "{\"version\":1,\"chats\":" + chats + ",\"folders\":[]}");
+    }
+
     @Test
     void theCloudsSwitchesAndLoginAreEachComputersOwnWhateverTheAccountSays() throws Exception {
         try (FakeDav cloud = new FakeDav("u", "p")) {

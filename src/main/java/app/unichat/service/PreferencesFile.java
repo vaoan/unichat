@@ -60,7 +60,11 @@ public final class PreferencesFile {
         Flag(String json) { this.json = json; }
     }
 
-    /** What the server says; null = nothing heard about it yet. */
+    /**
+     * What the server says; null = nothing heard about it yet. {@code favorite} is only ever a demo chat's own, for
+     * {@link #preview}: no server says it (a bridge's m.favourite is the network's pin, {@code matrix/RoomPreferences}),
+     * so {@link #reconcile} never takes one and a favourite is only ever the person's.
+     */
     public record ServerValues(@Nullable Boolean archived, @Nullable Boolean muted, @Nullable Boolean favorite,
                                @Nullable Boolean lowPriority, @Nullable Boolean pinned, @Nullable Instant reminder,
                                boolean reminderKnown) {
@@ -177,7 +181,7 @@ public final class PreferencesFile {
      */
     public synchronized Effective reconcile(String key, ServerValues server) {
         for (Flag f : Flag.values()) {
-            Boolean said = server.of(f);
+            Boolean said = f == Flag.FAVORITE ? null : server.of(f); // only the person's (ServerValues)
             if (said == null) continue;
             boolean news = said && !seen.saidTrueBefore(key, f);
             if (said) seen.saidTrue(key, f);
@@ -480,7 +484,7 @@ public final class PreferencesFile {
             if (root == null || !root.isObject() || root.path("version").asInt() != VERSION) {
                 throw new IOException("unknown format");
             }
-            readRoot(root);
+            if (readRoot(root)) dirty = true; // written as read, so the move travels
             return true;
         } catch (IOException | RuntimeException e) { // NOPMD: ExceptionAsFlowControl, one failure path for a foreign file and a broken one
             chats.clear();
@@ -490,13 +494,17 @@ public final class PreferencesFile {
         }
     }
 
-    private void readRoot(JsonNode root) {
+    /** Whether a server's favourite was moved to the pin ({@link #serverFavouriteIsThePin}): what's read isn't the file's. */
+    private boolean readRoot(JsonNode root) {
         if (root.has("chats") && !root.get("chats").isObject()) throw new IllegalArgumentException("chats");
         if (root.has("folders") && !root.get("folders").isArray()) throw new IllegalArgumentException("folders");
         copyExtra(root, extraRoot, "version", "chats", "folders");
+        boolean moved = false;
         for (Map.Entry<String, JsonNode> c : root.path("chats").properties()) {
             if (!c.getValue().isObject()) throw new IllegalArgumentException("chat entry");
-            chats.put(c.getKey(), readEntry(c.getValue()));
+            Entry e = readEntry(c.getValue());
+            if (serverFavouriteIsThePin(e)) moved = true;
+            chats.put(c.getKey(), e);
         }
         for (JsonNode n : root.path("folders")) {
             boolean shaped = n.isObject() && n.path("id").isTextual() && !n.path("id").asText().isBlank()
@@ -508,6 +516,23 @@ public final class PreferencesFile {
             copyExtra(n, f.extra, "id", "name", "chats", "favorite");
             folders.add(f);
         }
+        return moved;
+    }
+
+    /**
+     * A favourite only a server said was a bridge's m.favourite, a pin on the phone that Unichat 1.5.3 and earlier took for
+     * a favourite: it moves to the pin, still the server's so it follows the phone, unless the person chose the pin; the
+     * favourite goes (a server's false with it), so the move travels and the other computers lose it too. One the person
+     * chose is never touched. True if the entry changed.
+     */
+    private static boolean serverFavouriteIsThePin(Entry e) {
+        if (!e.fromServer.remove(Flag.FAVORITE)) return false;
+        boolean wasOn = Boolean.TRUE.equals(e.values.remove(Flag.FAVORITE));
+        if (wasOn && !e.touched(Flag.PINNED)) {
+            e.values.put(Flag.PINNED, true);
+            e.fromServer.add(Flag.PINNED);
+        }
+        return true;
     }
 
     private static Entry readEntry(JsonNode n) {

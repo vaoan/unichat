@@ -166,6 +166,60 @@ class PreferencesFileTest {
         assertNull(open().reconcile(K, reminder(ts)).reminder());
     }
 
+    /**
+     * A favourite a bridge's m.favourite put in (an older Unichat's reading of a pin on the phone) is the network's pin:
+     * read back, it moves to pinned and the favourite goes; one the person chose stays, and so does a pin they chose.
+     */
+    @Test
+    void aFavouriteThatCameOnlyFromTheServerIsReadBackAsThePin() throws IOException {
+        Files.writeString(prefs(), """
+                {"version":1,"chats":{
+                  "telegram:1":{"favorite":true,"fromServer":["favorite"]},
+                  "telegram:2":{"favorite":true},
+                  "telegram:3":{"favorite":true,"pinned":false,"fromServer":["favorite"]},
+                  "telegram:4":{"favorite":false,"fromServer":["favorite"]},
+                  "telegram:5":{"favorite":true,"archived":true,"fromServer":["favorite","archived"]}
+                },"folders":[]}""");
+        var p = open();
+        assertFalse(p.current("telegram:1").favorite(), "not the person's favourite");
+        assertTrue(p.current("telegram:1").pinned(), "the pin it was on the phone");
+        assertTrue(p.current("telegram:2").favorite(), "chosen in Unichat: untouched");
+        assertFalse(p.current("telegram:2").pinned());
+        assertFalse(p.current("telegram:3").favorite());
+        assertFalse(p.current("telegram:3").pinned(), "the person's choice of no pin stands");
+        assertTrue(p.current("telegram:5").archived(), "the rest as it was");
+        assertTrue(p.current("telegram:5").pinned());
+        JsonNode chats = read().path("chats"); // written, so it travels
+        assertFalse(chats.path("telegram:1").has("favorite"));
+        assertEquals("[\"pinned\"]", chats.path("telegram:1").path("fromServer").toString(), "still the server's: it follows the phone");
+        assertTrue(chats.path("telegram:2").path("favorite").asBoolean());
+        assertFalse(chats.path("telegram:3").has("favorite"));
+        assertEquals("{\"pinned\":false}", chats.path("telegram:3").toString());
+        assertFalse(chats.path("telegram:4").has("favorite"), "a server's false says nothing either");
+        assertEquals("[\"archived\",\"pinned\"]", chats.path("telegram:5").path("fromServer").toString());
+    }
+
+    @Test
+    void aServerNeverMakesAFavourite() throws IOException {
+        var p = open();
+        assertFalse(p.reconcile(K, on(Flag.FAVORITE)).favorite(), "a favourite is only the person's");
+        assertFalse(p.has(K), "nothing kept of it");
+        p.choose(K, Flag.FAVORITE, true);
+        assertTrue(p.reconcile(K, off()).favorite(), "nor does a server's false undo one");
+    }
+
+    @Test
+    void aMergeHoldingAServersFavouriteTakesItAsThePin() {
+        var p = open();
+        p.choose("telegram:2", Flag.FAVORITE, true);
+        assertTrue(p.replace("""
+                {"version":1,"chats":{"telegram:1":{"favorite":true,"fromServer":["favorite"]},"telegram:2":{"favorite":true}},
+                "folders":[]}""".getBytes(java.nio.charset.StandardCharsets.UTF_8)));
+        assertFalse(p.current("telegram:1").favorite());
+        assertTrue(p.current("telegram:1").pinned());
+        assertTrue(p.current("telegram:2").favorite());
+    }
+
     @Test
     void unknownChatEntriesAreKept() throws IOException {
         Files.writeString(prefs(), "{\"version\":1,\"chats\":{\"whatsapp:9\":{\"favorite\":true}},\"folders\":[]}");

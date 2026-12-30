@@ -176,17 +176,25 @@ foreach ($b in $Active) {
             $expr += ' | .appservice.bot.displayname = "Instagram bridge bot"'
         }
         # Rooms only for the 50 most recent WhatsApp chats; older ones appear when a message arrives.
-        # Chats archived on the phone get Unichat's archive tag (u.archived, see SyncProcessor.TAG_ARCHIVED), also
+        # Chats archived on the phone get Unichat's archive tag (u.archived, see bridge/BridgeTags.ARCHIVED), also
         # when archived later: tags keep syncing instead of only at room creation. One-way: WhatsApp -> Unichat.
+        # Chats pinned on the phone get m.favourite, which Unichat reads as its pin to the top, never a favourite
+        # (bridge/BridgeTags.PINNED_ON_NETWORK says why not u.pinned).
         if ($b -eq "whatsapp") {
             $expr += ' | .network.history_sync.max_initial_conversations = 50'
             $expr += ' | .network.archive_tag = "u.archived"'
+            $expr += ' | .network.pinned_tag = "m.favourite"'
             $expr += ' | .bridge.only_bridge_tags = ["m.favourite", "m.lowpriority", "u.archived"] | .bridge.tag_only_on_create = false'
+        }
+        # Pinned on X: m.favourite, Unichat's pin to the top, also when it changes there later.
+        if ($b -eq "twitter") {
+            $expr += ' | .network.pinned_tag = "m.favourite" | .bridge.only_bridge_tags = ["m.favourite", "m.lowpriority"] | .bridge.tag_only_on_create = false'
         }
         if ($b -eq "telegram") {
             $vars.TG_API_ID = $TgId; $vars.TG_API_HASH = $TgHash
             $expr += ' | .network.api_id = env(TG_API_ID) | .network.api_hash = strenv(TG_API_HASH)' +
                 ' | .network.animated_sticker.target = "gif" | .network.animated_sticker.convert_from_webm = true'
+            $expr += ' | .bridge.only_bridge_tags = ["m.favourite", "m.lowpriority"] | .bridge.tag_only_on_create = false'
         }
     } else {
         # Legacy Go layout (mautrix-discord)

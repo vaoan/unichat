@@ -1,6 +1,7 @@
 package app.unichat.server;
 
 import app.unichat.bridge.BridgePorts;
+import app.unichat.bridge.BridgeTags;
 import app.unichat.bridge.ChatLimits;
 import app.unichat.support.SafeFile;
 import com.fasterxml.jackson.databind.JsonNode;
@@ -31,9 +32,6 @@ public final class BridgeConfig {
     static final ObjectMapper YAML = new ObjectMapper(new YAMLFactory()
             .disable(YAMLGenerator.Feature.WRITE_DOC_START_MARKER)
             .enable(YAMLGenerator.Feature.MINIMIZE_QUOTES));
-
-    /** Room tag for archived chats; must match SyncProcessor.TAG_ARCHIVED. */
-    static final String ARCHIVE_TAG = "u.archived";
 
     private static final String TELEGRAM_CREATE = "/network/sync/create_limit";
     private static final String TELEGRAM_UPDATE = "/network/sync/update_limit";
@@ -201,10 +199,8 @@ public final class BridgeConfig {
                 // The 200 most recent chats get rooms when connecting; the rest open from "Nuevo chat".
                 obj(c, "/network/history_sync").put("max_initial_conversations", 200);
                 // Chats archived on the phone land in Unichat's archive, also later (one-way).
-                set(c, "/network/archive_tag", ARCHIVE_TAG);
-                obj(c, "/bridge").set("only_bridge_tags",
-                        YAML.createArrayNode().add("m.favourite").add("m.lowpriority").add(ARCHIVE_TAG));
-                obj(c, "/bridge").put("tag_only_on_create", false);
+                set(c, "/network/archive_tag", BridgeTags.ARCHIVED);
+                tagsFollowTheNetwork(c, true, BridgeTags.ARCHIVED);
                 // WhatsApp Status (24 h stories) would arrive as a "WhatsApp Status Broadcast" chat: not a chat.
                 obj(c, "/network").put("enable_status_broadcast", false);
             }
@@ -231,7 +227,9 @@ public final class BridgeConfig {
                 setExisting(c, TELEGRAM_UPDATE, limit);
                 // A new login's first chats, at once: the older ones come from the button.
                 setExisting(c, TELEGRAM_LOGIN, BridgePorts.TELEGRAM_CREATE_LIMIT);
+                tagsFollowTheNetwork(c, false);
             }
+            case "twitter" -> tagsFollowTheNetwork(c, true);
             // The bridge creates 10 rooms per page of its inbox walk, at every start; "Load older chats" lifts the limit
             // (0) for good once asked, since the walk is the same either way.
             case "linkedin" -> {
@@ -243,6 +241,22 @@ public final class BridgeConfig {
                     s.limits().gmessagesOnce() ? ChatLimits.GMESSAGES_ALL : GMESSAGES_DEFAULT);
             default -> { }
         }
+    }
+
+    /**
+     * Chats pinned on the network are pinned to the top in Unichat ({@link BridgeTags#PINNED_ON_NETWORK}), and so is
+     * whatever else the bridge tags with ({@code more}), also when it changes there later: an unpin takes it off, a pin
+     * again puts it back. The bridge's default tags only at a room's creation, so neither ever came. Still lost, by
+     * bridgev2 (portal.go: it re-tags only a room it knows a tag of): the first pin of a chat whose room was made unpinned.
+     *
+     * @param pinnedTag whether the bridge has a {@code pinned_tag} key (WhatsApp, X); Telegram's is hard-coded the same
+     */
+    private static void tagsFollowTheNetwork(ObjectNode c, boolean pinnedTag, String... more) {
+        if (pinnedTag) set(c, "/network/pinned_tag", BridgeTags.PINNED_ON_NETWORK);
+        ArrayNode tags = YAML.createArrayNode().add(BridgeTags.PINNED_ON_NETWORK).add(BridgeTags.LOW_PRIORITY);
+        for (String t : more) tags.add(t);
+        obj(c, "/bridge").set("only_bridge_tags", tags);
+        obj(c, "/bridge").put("tag_only_on_create", false);
     }
 
     /**

@@ -118,7 +118,7 @@
        their declarations: Settings (TooManyMethods, ExcessivePublicCount: a getter and setter per preference),
        MatrixChatService (TooManyMethods, ExcessivePublicCount) and MockChatService (TooManyMethods): ChatService's
        whole interface. -->
-  <!-- Largest: MainView, PreferencesSyncTest and FoldersUiTest, 61 methods. -->
+  <!-- Largest: PreferencesSyncTest, 62 methods; MainView and FoldersUiTest, 61. -->
   <rule ref="category/java/design.xml/TooManyMethods">
     <properties>
       <property name="maxmethods" value="62"/>
