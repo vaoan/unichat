@@ -67,7 +67,7 @@ class EntriesPartTest {
             });
         }
 
-        Action sync(WebDav dav, long second) throws Exception {
+        Action sync(WebDav dav, long second) throws java.io.IOException {
             return part.sync(dav, T.plusSeconds(second));
         }
     }

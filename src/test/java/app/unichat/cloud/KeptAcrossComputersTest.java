@@ -62,12 +62,12 @@ class KeptAcrossComputersTest {
         /** The demo's chats as they came, the same on both: their order in the list changes as they're used. */
         final List<String> chats;
 
-        Side(FakeDav cloud, String machine) throws Exception {
+        Side(FakeDav cloud, String machine) throws java.io.IOException {
             this(cloud, machine, true);
         }
 
         /** {@code online}: whether its chats are in (false: started again, its server not there yet). */
-        Side(FakeDav cloud, String machine, boolean online) throws Exception {
+        Side(FakeDav cloud, String machine, boolean online) throws java.io.IOException {
             svc = new OnlineDemo(online);
             library = new MediaLibrary(dir.resolve(machine + "-library.json"));
             copies = dir.resolve(machine + "-media-library");
@@ -76,7 +76,7 @@ class KeptAcrossComputersTest {
                 CloudKept.of(svc, windows, WritingStyle.in(dir.resolve(machine + "-style")), library, copies));
         }
 
-        void round() throws Exception {
+        void round() throws InterruptedException, java.util.concurrent.ExecutionException {
             assertNull(computer.round().error());
         }
 

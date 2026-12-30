@@ -48,7 +48,7 @@ class ChoicesAcrossComputersTest {
         keysWere.forEach(Settings.get()::set);
     }
 
-    private VaultComputer computer(FakeDav cloud, String machine) throws Exception {
+    private VaultComputer computer(FakeDav cloud, String machine) throws java.io.IOException {
         VaultComputer c = new VaultComputer(cloud, dir, machine, true);
         files.add(Present.of(c.prefs));
         return c;

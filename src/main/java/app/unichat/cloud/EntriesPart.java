@@ -99,7 +99,7 @@ final class EntriesPart implements AccountPart {
         Map<String, Stamp> theirs = stamp == null ? Map.of() : stamp.equals(seenStamp) ? lastAccount : read(dav.get(remotePath));
         Map<String, Stamp> mine = new TreeMap<>(entries);
         Map<String, Stamp> account = new TreeMap<>(theirs);
-        TreeSet<String> keys = new TreeSet<>(entries.keySet());
+        java.util.SortedSet<String> keys = new TreeSet<>(entries.keySet());
         keys.addAll(theirs.keySet());
         for (String k : keys) {
             if (!scope.test(k)) continue;
@@ -153,7 +153,7 @@ final class EntriesPart implements AccountPart {
     /** What's seen here from now on: as it is after this round, for every key within scope a family can say of. */
     private static Map<String, JsonNode> seen(Map<String, JsonNode> was, Here after, Predicate<String> scope) {
         Map<String, JsonNode> out = new TreeMap<>(was);
-        TreeSet<String> keys = new TreeSet<>(was.keySet());
+        java.util.SortedSet<String> keys = new TreeSet<>(was.keySet());
         keys.addAll(after.values().keySet());
         for (String k : keys) {
             if (!scope.test(k) || !after.has(k)) continue;

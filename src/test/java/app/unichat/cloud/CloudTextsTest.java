@@ -61,7 +61,7 @@ class CloudTextsTest {
 
             @Override public boolean holds(String path, byte[] plain) { return false; }
 
-            @Override public void unseen() { }
+            @Override public void unseen() { /* nothing seen */ }
         };
         return new Cloud(account, List.of(unused, unused),
                 new MediaUpload(dir.resolve("cloud-uploaded.txt"), () -> media == null ? List.of() : List.of(media), p -> false),

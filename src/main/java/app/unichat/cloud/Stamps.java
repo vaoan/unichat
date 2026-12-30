@@ -84,7 +84,7 @@ final class Stamps {
     static Map<String, Stamp> noted(Map<String, Stamp> entries, Map<String, JsonNode> seen, Map<String, JsonNode> here,
                                     Predicate<String> knows, Instant now) {
         Map<String, Stamp> out = new TreeMap<>(entries);
-        TreeSet<String> keys = new TreeSet<>(seen.keySet());
+        java.util.SortedSet<String> keys = new TreeSet<>(seen.keySet());
         keys.addAll(here.keySet());
         for (String k : keys) {
             JsonNode was = seen.get(k);

@@ -138,7 +138,7 @@ final class CopiesPart implements AccountPart {
     }
 
     @Override
-    public boolean holds(String path, byte[] plain) {
+    public synchronized boolean holds(String path, byte[] plain) {
         return path.equals(INDEX) && read(plain).equals(seen);
     }
 
