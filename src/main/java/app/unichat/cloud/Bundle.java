@@ -20,8 +20,8 @@ import java.util.TreeMap;
  * Whether two of them differ ({@link #hash}) leaves out what changes by itself as the person moves around the window
  * (the side panel's open tab, {@code panel.}). Every chat flag counts, those that came from a server too: another
  * computer may not be signed in to that network, or its bridge may not say it ({@code PreferencesFile} takes a server's
- * word only when it's news, so the computers don't undo each other). Emoji favorites, recents and reaction counts
- * (media-library.json) change at every use, so they don't travel.
+ * word only when it's news, so the computers don't undo each other). Those parts are merged per entry now
+ * ({@link EntriesPart}, version 2): this is how a file of before reads, and who wrote one of either kind and when.
  */
 public record Bundle(String machine, Instant savedAt, Map<String, String> settings, @Nullable JsonNode preferences) {
     private static final ObjectMapper JSON = new ObjectMapper().configure(SerializationFeature.ORDER_MAP_ENTRIES_BY_KEYS, true);
@@ -90,6 +90,9 @@ public record Bundle(String machine, Instant savedAt, Map<String, String> settin
     public static @Nullable Bundle parse(byte @Nullable [] data) {
         try {
             JsonNode n = JSON.readTree(data);
+            if (n != null && n.path("version").asInt() == EntriesPart.VERSION) { // merged per entry: who wrote it and when
+                return new Bundle(n.path("machine").asText(), Instant.parse(n.path("savedAt").asText()), Map.of(), null);
+            }
             if (n == null || n.path("version").asInt() != 1 || !n.path("settings").isObject()) return null;
             Map<String, String> settings = new TreeMap<>();
             n.path("settings").properties().forEach(e -> settings.put(e.getKey(), e.getValue().asText()));

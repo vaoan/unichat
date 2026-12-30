@@ -20,8 +20,8 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 
 /**
  * Each chat's flags reach every computer, those that came from a server too (another computer may not be signed in to
- * that network, or its bridge may not say it): what only one computer knows comes back to the others, a base agreed
- * before every flag counted moves over without losing anything, and once they agree nothing goes to and fro.
+ * that network, or its bridge may not say it): what only one computer knows reaches the others, a base agreed before
+ * every flag counted moves over without losing anything, and once they agree nothing goes to and fro.
  */
 class EveryFlagTravelsTest {
     private static final String PATH = "Unichat/Settings/prueba.json";
@@ -33,22 +33,15 @@ class EveryFlagTravelsTest {
     /** Every preferences file a test made: each writes on its own thread, waited for before the folder goes. */
     private final java.util.List<PreferencesFile> files = new java.util.ArrayList<>();
 
-    /** One computer: its preferences file and the settings part over it, adopting as the app does. */
+    /** One computer: its preferences file and the settings part's choices over it, adopting as the app does. */
     private static final class Computer {
         final PreferencesFile prefs;
-        final SyncedPart part;
+        final EntriesPart part;
 
         Computer(String name, Path dir) {
             prefs = new PreferencesFile(dir.resolve(name + ".json"), dir.resolve(name + "-seen.json"));
-            java.util.function.Function<Instant, Bundle> here = now -> Bundle.of(name, now, Map.of(), Bundle.readPreferences(prefs.json()));
-            part = SyncedPart.keeping(PATH, "test-" + name, here, theirs -> {
-                try {
-                    prefs.replace(Bundle.writePreferences(Present.of(theirs.preferences())));
-                } catch (java.io.IOException e) {
-                    throw new IllegalStateException(e);
-                }
-                return !here.apply(theirs.savedAt()).hash().equals(theirs.hash());
-            });
+            part = new EntriesPart(PATH, "test-" + name, dir.resolve(name), java.util.List.of(PreferenceEntries.family(prefs::json, prefs::replace)),
+                now -> Bundle.of(name, now, Map.of(), Bundle.readPreferences(prefs.json())), old -> PreferenceEntries.tagged(old.preferences()));
         }
 
         boolean archived(String key) { return prefs.current(key).archived(); }
@@ -90,9 +83,8 @@ class EveryFlagTravelsTest {
             mac.serverArchived(TELEGRAM);
             pc.serverArchived(DISCORD);
             mac.part.sync(dav, T);
-            assertEquals(SyncedPart.Action.ADOPT, pc.part.sync(dav, T.plusSeconds(1)), "the Mac's taken in");
-            assertTrue(pc.archived(TELEGRAM) && pc.archived(DISCORD), "and its own kept");
-            assertEquals(SyncedPart.Action.UPLOAD, pc.part.sync(dav, T.plusSeconds(2)), "what it kept goes up");
+            assertEquals(SyncedPart.Action.UPLOAD, pc.part.sync(dav, T.plusSeconds(1)), "the Mac's taken in, and the merge goes up");
+            assertTrue(pc.archived(TELEGRAM) && pc.archived(DISCORD), "its own kept");
             mac.part.sync(dav, T.plusSeconds(3));
             assertTrue(mac.archived(DISCORD) && mac.archived(TELEGRAM), "both on the Mac");
             for (int i = 4; i < 10; i += 2) {
@@ -143,16 +135,19 @@ class EveryFlagTravelsTest {
             mac.part.sync(dav, T); // the account has the Mac's file as both agreed on it
             pc.part.sync(dav, T.plusSeconds(1));
             mac.serverArchived(TELEGRAM); // then a flag from the server: under the old hash, no change
-            Bundle there = Present.of(Bundle.parse(dav.get(PATH)));
-            Settings.get().set("cloud.base.test-mac", there.legacyHash()); // as a computer from before kept it
+            Bundle there = Bundle.of("mac", T, Map.of(), Bundle.readPreferences(pc.prefs.json())); // as a computer from before sent it
+            dav.put(PATH, there.toBytes());
+            Settings.get().set("cloud.base.test-mac", there.legacyHash()); // and kept its base
             Settings.get().set("cloud.base.test-pc", there.legacyHash());
             mac.prefs.flush();
             pc.prefs.flush();
-            mac = computer("mac"); // the new version starts: nothing of the account seen yet
+            java.nio.file.Files.deleteIfExists(dir.resolve("mac").resolve("cloud-entries-test-mac.json")); // the new version starts
+            java.nio.file.Files.deleteIfExists(dir.resolve("pc").resolve("cloud-entries-test-pc.json"));
+            mac = computer("mac");
             pc = computer("pc");
             assertTrue(mac.archived(TELEGRAM));
-            assertEquals(SyncedPart.Action.UPLOAD, mac.part.sync(dav, T.plusSeconds(2)), "the account's is its own: what it left out goes up");
-            assertEquals(SyncedPart.Action.ADOPT, pc.part.sync(dav, T.plusSeconds(3)), "another's: taken in");
+            assertEquals(SyncedPart.Action.UPLOAD, mac.part.sync(dav, T.plusSeconds(2)), "what the file of before left out goes up");
+            assertEquals(SyncedPart.Action.ADOPT, pc.part.sync(dav, T.plusSeconds(3)), "taken in");
             assertTrue(pc.archived(TELEGRAM), "and reaches the other computer");
             assertEquals(SyncedPart.Action.NOTHING, pc.part.sync(dav, T.plusSeconds(4)));
             assertEquals(SyncedPart.Action.NOTHING, mac.part.sync(dav, T.plusSeconds(5)), "agreed under the new hash");

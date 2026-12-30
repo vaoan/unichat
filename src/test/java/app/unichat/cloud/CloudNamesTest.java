@@ -112,8 +112,10 @@ class CloudNamesTest {
         assertTrue(cloud.log.contains("MOVE Unichat/Multimedia Unichat/Media"), "media moved on the server, whole: " + cloud.log);
         assertTrue(cloud.log.contains("MOVE Unichat/Textos Unichat/Texts"), cloud.log.toString());
         assertTrue(cloud.log.contains("MOVE " + OLD_SETTINGS + " " + SETTINGS), cloud.log.toString());
-        assertFalse(cloud.log.stream().anyMatch(l -> l.startsWith("PUT Unichat/Media/") || l.equals("PUT " + SETTINGS)),
-            "neither media nor the settings went up again: " + cloud.log);
+        assertFalse(cloud.log.stream().anyMatch(l -> l.startsWith("PUT Unichat/Media/")), "media never went up again: " + cloud.log);
+        int put = cloud.log.indexOf("PUT " + SETTINGS);
+        assertTrue(put < 0 || cloud.log.indexOf("MOVE " + OLD_SETTINGS + " " + SETTINGS) < put,
+            "the settings moved, never sent in their place (what goes up after is the merge, in its new kind)");
 
         int asked = cloud.asked.size();
         assertNull(desk.round().error());

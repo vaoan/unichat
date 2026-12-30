@@ -1,0 +1,231 @@
+package app.unichat.cloud;
+
+import app.unichat.Present;
+import app.unichat.api.CloudSync;
+import app.unichat.service.PreferencesFile;
+import app.unichat.service.PreferencesFile.Flag;
+import app.unichat.service.PreferencesFile.ServerValues;
+import app.unichat.settings.Settings;
+import org.junit.jupiter.api.AfterEach;
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.io.TempDir;
+
+import java.nio.file.Path;
+import java.util.ArrayList;
+import java.util.List;
+import java.util.Map;
+
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertNull;
+import static org.junit.jupiter.api.Assertions.assertTrue;
+
+/**
+ * Two computers' rounds over one account, as the app runs them: the settings and every chat's choices are merged per
+ * setting, per chat and flag and per folder, so what each computer changed stands on both, a removal sticks, a change
+ * made before a session's first round counts, and a bridge repeating itself moves nothing.
+ */
+class ChoicesAcrossComputersTest {
+    private static final String MAC = "0ac3d8a5-67fb-4ff0-961d-aa7c9beb8d65";
+    private static final String PC = "e5e73dd8-169c-4545-b39b-1e4f92a489b0";
+
+    @TempDir Path dir;
+    private Map<String, String> portableWere;
+    private Map<String, String> keysWere;
+    private final List<PreferencesFile> files = new ArrayList<>();
+
+    @BeforeEach
+    void keep() {
+        portableWere = Settings.get().portable();
+        keysWere = VaultComputer.kept();
+    }
+
+    @AfterEach
+    void putBack() {
+        files.forEach(PreferencesFile::flush);
+        Settings.get().replacePortable(portableWere, k -> false);
+        keysWere.forEach(Settings.get()::set);
+    }
+
+    private VaultComputer computer(FakeDav cloud, String machine) throws Exception {
+        VaultComputer c = new VaultComputer(cloud, dir, machine, true);
+        files.add(Present.of(c.prefs));
+        return c;
+    }
+
+    private static PreferencesFile prefs(VaultComputer c) {
+        return Present.of(c.prefs);
+    }
+
+    private static void ok(CloudSync.Status s) {
+        assertNull(s.error(), String.valueOf(s.error()));
+    }
+
+    @Test
+    void eachComputersChoiceForAnotherChatStandsOnBoth() throws Exception {
+        try (FakeDav cloud = new FakeDav("u", "p")) {
+            VaultComputer mac = computer(cloud, MAC);
+            VaultComputer pc = computer(cloud, PC);
+            ok(mac.round());
+            ok(pc.round());
+            prefs(mac).choose("telegram:1", Flag.ARCHIVED, true); // both choose before either's next round
+            prefs(pc).choose("discordgo:2", Flag.MUTED, true);
+            ok(mac.round());
+            ok(pc.round()); // the PC's file is the newer: the Mac's archive isn't its to undo
+            ok(mac.round());
+            for (VaultComputer c : List.of(mac, pc)) {
+                assertTrue(prefs(c).current("telegram:1").archived(), "the Mac's archive");
+                assertTrue(prefs(c).current("discordgo:2").muted(), "the PC's mute");
+            }
+        }
+    }
+
+    @Test
+    void eachComputersSettingStandsOnBoth() throws Exception {
+        try (FakeDav cloud = new FakeDav("u", "p")) {
+            VaultComputer mac = computer(cloud, MAC);
+            VaultComputer pc = computer(cloud, PC);
+            ok(mac.round());
+            ok(pc.round());
+            mac.set("ui.theme", "DARK");
+            pc.set("ui.accent", "#FF0000");
+            ok(mac.round());
+            ok(pc.round());
+            ok(mac.round());
+            for (VaultComputer c : List.of(mac, pc)) {
+                assertEquals("DARK", c.get("ui.theme"));
+                assertEquals("#FF0000", c.get("ui.accent"));
+            }
+        }
+    }
+
+    @Test
+    void aFolderDeletedOnOneComputerStaysDeletedThroughTheOthersLaterChange() throws Exception {
+        try (FakeDav cloud = new FakeDav("u", "p")) {
+            VaultComputer mac = computer(cloud, MAC);
+            VaultComputer pc = computer(cloud, PC);
+            String work = prefs(mac).createFolder("Work");
+            prefs(mac).setInFolder(work, "telegram:1", true);
+            ok(mac.round());
+            ok(pc.round());
+            assertEquals(List.of("telegram:1"), prefs(pc).folders().getFirst().chatKeys(), "the folder reached the PC");
+            prefs(mac).deleteFolder(work);
+            ok(mac.round());
+            prefs(pc).choose("discordgo:2", Flag.FAVORITE, true); // later, and unrelated
+            ok(pc.round());
+            ok(mac.round());
+            assertTrue(prefs(pc).folders().isEmpty(), "gone on the PC");
+            assertTrue(prefs(mac).folders().isEmpty(), "and never back on the Mac");
+            assertTrue(prefs(mac).current("discordgo:2").favorite());
+        }
+    }
+
+    @Test
+    void aChatTakenOutOfAFolderOnOneComputerAndAnotherPutInOnTheOtherBothStand() throws Exception {
+        try (FakeDav cloud = new FakeDav("u", "p")) {
+            VaultComputer mac = computer(cloud, MAC);
+            VaultComputer pc = computer(cloud, PC);
+            String work = prefs(mac).createFolder("Work");
+            prefs(mac).setInFolder(work, "telegram:1", true);
+            ok(mac.round());
+            ok(pc.round());
+            prefs(mac).setInFolder(work, "telegram:1", false);
+            prefs(pc).setInFolder(work, "discordgo:2", true);
+            ok(mac.round());
+            ok(pc.round());
+            ok(mac.round());
+            for (VaultComputer c : List.of(mac, pc)) assertEquals(List.of("discordgo:2"), prefs(c).folders().getFirst().chatKeys());
+        }
+    }
+
+    @Test
+    void aChangeMadeBeforeASessionsFirstRoundIsNeverLost() throws Exception {
+        try (FakeDav cloud = new FakeDav("u", "p")) {
+            VaultComputer mac = computer(cloud, MAC);
+            VaultComputer pc = computer(cloud, PC);
+            ok(mac.round());
+            ok(pc.round());
+            mac.set("ui.accent", "#00FF00");
+            ok(mac.round()); // the Mac's change is in the account
+            VaultComputer again = pc.restarted();
+            again.set("ui.theme", "DARK"); // chosen on the PC as it started, before its first round
+            ok(again.round());
+            ok(mac.round());
+            assertEquals("DARK", mac.get("ui.theme"), "the PC's change reached the Mac");
+            assertEquals("#00FF00", again.get("ui.accent"), "and the Mac's the PC");
+            assertEquals("DARK", again.get("ui.theme"));
+        }
+    }
+
+    @Test
+    void aBridgeSayingAgainWhatItSaidMovesNothing() throws Exception {
+        try (FakeDav cloud = new FakeDav("u", "p")) {
+            VaultComputer mac = computer(cloud, MAC);
+            VaultComputer pc = computer(cloud, PC);
+            ServerValues archived = new ServerValues(true, null, null, null, null, null, false);
+            prefs(mac).reconcile("telegram:1", archived);
+            ok(mac.round());
+            ok(pc.round());
+            assertTrue(prefs(pc).current("telegram:1").archived(), "a server's flag travels");
+            prefs(pc).reconcile("telegram:1", archived); // the PC's bridge says it too
+            ok(pc.round());
+            ok(mac.round());
+            int puts = cloud.puts.get();
+            for (int i = 0; i < 3; i++) {
+                prefs(mac).reconcile("telegram:1", archived);
+                prefs(pc).reconcile("telegram:1", archived);
+                ok(mac.round());
+                ok(pc.round());
+            }
+            assertEquals(puts, cloud.puts.get(), "nothing goes up again");
+            prefs(pc).choose("telegram:1", Flag.ARCHIVED, false); // the person takes it out of the archive
+            ok(pc.round());
+            prefs(mac).reconcile("telegram:1", archived); // the Mac's bridge repeats itself: no news
+            ok(mac.round());
+            assertFalse(prefs(mac).current("telegram:1").archived(), "the person's choice stands");
+        }
+    }
+
+    @Test
+    void theCloudsTwoSwitchesTravelButNeverTheAccountsLogin() throws Exception {
+        try (FakeDav cloud = new FakeDav("u", "p")) {
+            VaultComputer mac = computer(cloud, MAC);
+            VaultComputer pc = computer(cloud, PC);
+            ok(mac.round());
+            ok(pc.round());
+            mac.set(CloudAccount.MEDIA_SWITCH, "false"); // "Upload media" off on the Mac
+            ok(mac.round());
+            ok(pc.round());
+            assertEquals("false", pc.get(CloudAccount.MEDIA_SWITCH), "off on the PC too");
+            byte[] file = Present.of(cloud.files.get(CloudAccount.SETTINGS_FILE));
+            for (String secret : List.of("cloud.url", "cloud.user", "cloud.secret", "cloud.machine", "cloud.base.settings")) {
+                assertNull(PartFiles.setting(file, secret), secret + " stays on its computer");
+            }
+        }
+    }
+
+    @Test
+    void syncSettingsTurnedOffStillCarriesTheSwitchesSoTurningItOnAgainReachesEveryComputer() throws Exception {
+        try (FakeDav cloud = new FakeDav("u", "p")) {
+            VaultComputer mac = computer(cloud, MAC);
+            VaultComputer pc = computer(cloud, PC);
+            ok(mac.round());
+            ok(pc.round());
+            mac.set(CloudAccount.SETTINGS_SWITCH, "false");
+            ok(mac.round());
+            ok(pc.round());
+            assertEquals("false", pc.get(CloudAccount.SETTINGS_SWITCH), "off on the PC too");
+            pc.set("ui.theme", "DARK"); // while it's off, nothing else goes
+            ok(pc.round());
+            ok(mac.round());
+            assertNull(mac.get("ui.theme"), "the PC's theme stayed there");
+            pc.set(CloudAccount.SETTINGS_SWITCH, "true"); // on again, on the PC
+            ok(pc.round());
+            ok(mac.round());
+            assertEquals("true", mac.get(CloudAccount.SETTINGS_SWITCH), "on again on the Mac");
+            ok(mac.round());
+            assertEquals("DARK", mac.get("ui.theme"), "and then the settings go and come again");
+        }
+    }
+}

@@ -27,11 +27,14 @@ final class VaultComputer {
     static final List<String> KEYS = List.of(CloudNames.DONE, CloudNames.KEPT, VaultNames.LEFT, "cloud.machine", VaultActions.NAME, VaultParts.ID, VaultParts.KEY, VaultParts.PRIVATE, VaultParts.DECLINED,
         "cloud.base.settings", "cloud.base.ai", "cloud.base.secrets", "cloud.base.pinned", "cloud.media", "cloud.settings", "cloud.lastVerify",
         "server.telegram.apiId", "server.telegram.apiHash", "gif.giphy.key", "cloud.dropboxAppKey", "cloud.pcloudClientId", "stt.command",
-        "ui.theme", VaultPeers.KEY, VaultActions.UNCONFIRMED, VaultMove.MOVED_AT, VaultMove.QUIET_SINCE, VaultMove.STRAYS_SEEN, VaultOff.KEY, VaultMove.RECORD, VaultParts.SEEN, VaultParts.FORGOTTEN, VaultMove.KNOWN,
+        "ui.theme", "ui.accent", VaultPeers.KEY, VaultActions.UNCONFIRMED, VaultMove.MOVED_AT, VaultMove.QUIET_SINCE, VaultMove.STRAYS_SEEN, VaultOff.KEY, VaultMove.RECORD, VaultParts.SEEN, VaultParts.FORGOTTEN, VaultMove.KNOWN,
         SessionsPart.HERE, SessionsPart.BURIED, SessionsPart.BASE);
 
     final Map<String, @Nullable String> values = new HashMap<>();
     final Path data;
+    private final FakeDav account;
+    private final Path dir;
+    private final String machine;
     final Cloud cloud;
     final AtomicInteger pinnedAdopted = new AtomicInteger();
     /** Each bridge's logins here, as {@code LocalServer.sharedSessions} would give them. */
@@ -51,6 +54,9 @@ final class VaultComputer {
     /** @param withPreferences whether it keeps its chats' preferences, sent and taken in with the settings */
     VaultComputer(FakeDav account, Path dir, String machine, boolean withPreferences) throws IOException {
         values.put("cloud.machine", machine);
+        this.account = account;
+        this.dir = dir;
+        this.machine = machine;
         data = Files.createDirectories(dir.resolve(machine));
         Path photos = Files.createDirectories(data.resolve("Ana"));
         Files.writeString(photos.resolve("a.jpg"), "foto");
@@ -71,6 +77,14 @@ final class VaultComputer {
                 }
             }, data.resolve("transcripts"), List::of, () -> sessions, (live, own) -> arrived.add(live)));
         out();
+    }
+
+    /** Unichat started again on this computer: a new cloud over the same folder, with the settings it had. */
+    VaultComputer restarted() throws IOException {
+        if (prefs != null) prefs.flush();
+        VaultComputer again = new VaultComputer(account, dir, machine, prefs != null);
+        again.values.putAll(values);
+        return again;
     }
 
     /** The settings {@link #KEYS} as they are, to put back after the test. */

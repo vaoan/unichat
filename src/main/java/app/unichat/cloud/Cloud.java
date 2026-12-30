@@ -43,8 +43,8 @@ public final class Cloud implements CloudSync {
 
     /** The account connected now; null when none is. */
     private final Supplier<@Nullable CloudAccount> account;
-    private final List<SyncedPart> parts;
-    private final SyncedPart settingsPart;
+    /** The settings, what the AI learned, the media library: each merged per entry ({@link EntriesPart}). */
+    private final List<AccountPart> parts;
     private final MediaUpload media;
     private final MediaTurn mediaTurn;
     private final TextSync texts;
@@ -102,14 +102,13 @@ public final class Cloud implements CloudSync {
     private int uploaded;
     private Moving moving = Moving.NONE;
 
-    Cloud(Supplier<@Nullable CloudAccount> account, SyncedPart settingsPart, SyncedPart stylePart, MediaUpload media, TextSync texts,
+    Cloud(Supplier<@Nullable CloudAccount> account, AccountPart settingsPart, AccountPart stylePart, MediaUpload media, TextSync texts,
           java.util.function.Consumer<java.util.Set<String>> textsArrived, VaultParts vaultParts) {
         this.texts = texts;
         this.vaultParts = vaultParts;
         this.renames = new CloudRenames(texts, keyLock, this::unseen, this::openVault);
         this.textsArrived = textsArrived;
         this.account = account;
-        this.settingsPart = settingsPart;
         this.parts = List.of(settingsPart, stylePart);
         this.media = media;
         this.mediaTurn = new MediaTurn(media, Seen.get()::now);
@@ -135,19 +134,12 @@ public final class Cloud implements CloudSync {
                         Runnable settingsAdopted, Supplier<List<Path>> mediaFolders, CloudInputs.Texts texts, CloudInputs.Personal personal) {
         java.util.function.Function<Instant, Bundle> settingsHere =
                 now -> Bundle.of(machine(), now, Settings.get().portable(), Bundle.readPreferences(preferences.get()));
-        SyncedPart settings = SyncedPart.keeping(CloudAccount.SETTINGS_FILE, "settings", settingsHere,
-                theirs -> {
-                    Settings.get().replacePortable(theirs.settings(), k -> !Bundle.travels(k));
-                    if (theirs.preferences() != null) {
-                        try {
-                            var _ = adoptPreferences.test(Bundle.writePreferences(theirs.preferences())); // false: not a file of them, these stay
-                        } catch (IOException e) {
-                            throw new IllegalStateException(e);
-                        }
-                    }
-                    settingsAdopted.run();
-                    // What only this computer's servers said is kept (PreferencesFile.replace): then it goes up next round.
-                    return !settingsHere.apply(theirs.savedAt()).hash().equals(theirs.hash());
+        EntriesPart settings = new EntriesPart(CloudAccount.SETTINGS_FILE, "settings", dataDir,
+                List.of(SettingsEntries.family(settingsAdopted), PreferenceEntries.family(preferences, adoptPreferences)), settingsHere,
+                old -> {
+                    Map<String, com.fasterxml.jackson.databind.JsonNode> entries = new java.util.TreeMap<>(SettingsEntries.of(old.settings()));
+                    entries.putAll(PreferenceEntries.tagged(old.preferences()));
+                    return entries;
                 });
         Path style = dataDir.resolve(STYLE_FILE);
         SyncedPart learned = new SyncedPart(Part.AI.path(), "ai",
@@ -296,11 +288,15 @@ public final class Cloud implements CloudSync {
                 }
                 if (vault.open()) seePeers(at, vault);
                 Storage personal = vault.personal(at);
-                if (personal != null && (vault.open() || (CloudAccount.settings() && !renames.settingsWait()))) {
+                boolean all = vault.open() || CloudAccount.settings(); // the vault is its own switch
+                if (personal != null && (vault.open() || !renames.settingsWait())) {
                     doing(new Activity(Step.SETTINGS, 0, 0, null));
-                    parts.get(0).sync(personal, now);
-                    doing(new Activity(Step.LEARNED, 0, 0, null));
-                    parts.get(1).sync(personal, now);
+                    // "Sync settings" off here: only the switches go and come, so turning it on anywhere reaches here.
+                    parts.get(0).sync(personal, now, all ? k -> true : SettingsEntries.switchesOnly());
+                    if (all) {
+                        doing(new Activity(Step.LEARNED, 0, 0, null));
+                        parts.get(1).sync(personal, now);
+                    }
                     if (vault.open()) vaultParts.sync(personal, at, now);
                 }
                 String textsFailed = renameFailed;
@@ -363,7 +359,7 @@ public final class Cloud implements CloudSync {
 
     /** Every part reads the account's file afresh: it's another one now, whatever its stamp. */
     private void unseen() throws IOException {
-        parts.forEach(SyncedPart::unseen);
+        parts.forEach(AccountPart::unseen);
         vaultParts.unseen();
         texts.unseen();
     }
@@ -669,8 +665,6 @@ public final class Cloud implements CloudSync {
         String email = s.who();
         return email == null ? a : new CloudAccount(a.service(), a.url(), email, a.secret());
     }
-
-    SyncedPart settingsPart() { return settingsPart; }
 
     TextSync texts() { return texts; }
 

@@ -14,9 +14,9 @@ import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 /**
- * Each chat's flags as they travel between computers: another computer's file taken in whole, but what only this
- * computer's server said kept; and a server saying again what it said before never undoes what came from elsewhere,
- * while anything new it says still counts.
+ * Each chat's flags as they travel between computers: the file the cloud merged taken in whole (what only this
+ * computer's server said is in it already, {@code cloud/ChoicesAcrossComputersTest}); and a server saying again what it
+ * said before never undoes what came from elsewhere, while anything new it says still counts.
  */
 class PreferencesAcrossComputersTest {
     private static final String K = "discordgo:1";
@@ -64,14 +64,14 @@ class PreferencesAcrossComputersTest {
     }
 
     @Test
-    void anotherComputersFileKeepsWhatOnlyThisComputersServerSaid() {
+    void theFileTakenInIsTheWholeOfIt() {
         PreferencesFile here = open("here");
-        here.reconcile(OTHER, archived(true)); // a network only this computer is signed in to
+        here.reconcile(OTHER, archived(true));
         PreferencesFile there = open("there");
         there.choose(K, Flag.ARCHIVED, true);
         assertTrue(here.replace(there.json()));
-        assertTrue(here.current(K).archived(), "the other computer's choice");
-        assertTrue(here.current(OTHER).archived(), "kept: the other computer never heard of it");
+        assertTrue(here.current(K).archived(), "the file's choice");
+        assertFalse(here.current(OTHER).archived(), "nothing kept apart: the merge before it holds what only this computer's server said");
     }
 
     @Test

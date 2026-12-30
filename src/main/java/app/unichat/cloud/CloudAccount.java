@@ -57,15 +57,22 @@ public record CloudAccount(CloudService service, String url, String user, String
         };
     }
 
-    /** Upload what chats save (on unless turned off). */
-    public static boolean media() { return Settings.get().getBool("cloud.media", true); }
+    /**
+     * The two switches of Ajustes → Nube: machine keys as every {@code cloud.} one, but the person's choice, so they travel
+     * with the settings ({@link SettingsEntries#SWITCHES}); the login, the secret and the vault's keys never do.
+     */
+    static final String MEDIA_SWITCH = "cloud.media";
+    static final String SETTINGS_SWITCH = "cloud.settings";
 
-    public static void setMedia(boolean on) { Settings.get().setBool("cloud.media", on); }
+    /** Upload what chats save (on unless turned off). */
+    public static boolean media() { return Settings.get().getBool(MEDIA_SWITCH, true); }
+
+    public static void setMedia(boolean on) { Settings.get().setBool(MEDIA_SWITCH, on); }
 
     /** Keep the settings the same on every computer connected to the account (on unless turned off). */
-    public static boolean settings() { return Settings.get().getBool("cloud.settings", true); }
+    public static boolean settings() { return Settings.get().getBool(SETTINGS_SWITCH, true); }
 
-    public static void setSettings(boolean on) { Settings.get().setBool("cloud.settings", on); }
+    public static void setSettings(boolean on) { Settings.get().setBool(SETTINGS_SWITCH, on); }
 
     @Override public String toString() {
         return "CloudAccount[" + service + ", " + url + ", " + user + "]"; // never the secret
