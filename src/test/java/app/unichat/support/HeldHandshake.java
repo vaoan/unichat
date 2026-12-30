@@ -13,7 +13,6 @@ import java.security.MessageDigest;
 import java.security.NoSuchAlgorithmException;
 import java.util.Arrays;
 import java.util.Base64;
-import java.util.Locale;
 import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.CountDownLatch;
 
@@ -24,6 +23,7 @@ import java.util.concurrent.CountDownLatch;
  */
 public final class HeldHandshake implements AutoCloseable {
     private static final String GUID = "258EAFA5-E914-47DA-95CA-C5AB0DC85B11";
+    private static final String KEY_HEADER = "Sec-WebSocket-Key:";
     private final ServerSocket server;
     private final CountDownLatch answer = new CountDownLatch(1);
     private final CompletableFuture<Void> left = new CompletableFuture<>();
@@ -54,7 +54,7 @@ public final class HeldHandshake implements AutoCloseable {
              BufferedReader in = new BufferedReader(new InputStreamReader(s.getInputStream(), StandardCharsets.US_ASCII))) {
             String key = "";
             for (String line = in.readLine(); line != null && !line.isEmpty(); line = in.readLine()) {
-                if (line.toLowerCase(Locale.ROOT).startsWith("sec-websocket-key:")) key = line.substring(line.indexOf(':') + 1).trim();
+                if (line.regionMatches(true, 0, KEY_HEADER, 0, KEY_HEADER.length())) key = line.substring(KEY_HEADER.length()).trim();
             }
             answer.await();
             s.getOutputStream().write(("HTTP/1.1 101 Switching Protocols\r\nUpgrade: websocket\r\nConnection: Upgrade\r\n"
