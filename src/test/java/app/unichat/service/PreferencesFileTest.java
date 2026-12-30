@@ -195,6 +195,36 @@ class PreferencesFileTest {
         assertTrue(p.current("telegram:2").favorite());
     }
 
+    /** What a key old enough to move may still name: a chat's entry, a folder's member, or what a server said of it. */
+    @Test
+    void aKeyIsHeldByAnEntryAFolderOrWhatAServerSaid() {
+        var p = open();
+        assertFalse(p.holds("matrix:!a"));
+        p.reconcile("matrix:!a", new ServerValues(true, null, null, null, null, null, false));
+        assertTrue(p.holds("matrix:!a"), "an entry");
+        p.rekey("matrix:!a", K);
+        assertFalse(p.holds("matrix:!a"));
+        p.reconcile("matrix:!s", new ServerValues(false, null, null, null, null, null, false));
+        assertFalse(p.holds("matrix:!s"), "a false never heard true is nothing");
+        String f = p.createFolder("Work");
+        p.setInFolder(f, "matrix:!b", true);
+        assertTrue(p.holds("matrix:!b"), "a folder's member with no entry of its own");
+    }
+
+    /** A key whose entry went with a file taken in, while this server's word on it stays, still names something to move. */
+    @Test
+    void aKeyOnlyTheServerSpokeOfIsHeld() {
+        var p = open();
+        p.reconcile("matrix:!a", new ServerValues(true, null, null, null, null, null, false));
+        assertTrue(p.replace(PreferencesFile.inMemory().json()), "the file taken in lacks the entry");
+        assertFalse(p.has("matrix:!a"));
+        assertTrue(p.holds("matrix:!a"), "what the server said of it");
+        p.rekey("matrix:!a", K);
+        assertFalse(p.holds("matrix:!a"));
+        assertFalse(p.reconcile(K, new ServerValues(true, null, null, null, null, null, false)).archived(),
+                "the server only says again what it said under the old key: no news");
+    }
+
     @Test
     void aFolderCanBeAFavoriteAndItTravelsWithTheFile() {
         PreferencesFile p = open();

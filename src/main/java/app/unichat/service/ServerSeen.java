@@ -58,6 +58,9 @@ final class ServerSeen {
         }
     }
 
+    /** Whether the server said anything true about {@code key}. */
+    boolean has(String key) { return seen.containsKey(key); }
+
     void rekey(String oldKey, String newKey) {
         Set<Flag> old = seen.remove(oldKey);
         if (old == null) return;
