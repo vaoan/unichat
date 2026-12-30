@@ -229,6 +229,27 @@ public final class WindowStates {
         for (Consumer<Presence> l : presenceListeners) l.accept(now);
     }
 
+    /** Every chat's draft, by its room here (what the cloud carries, {@link SyncedDrafts}). */
+    public synchronized Map<String, String> drafts() {
+        return Map.copyOf(drafts);
+    }
+
+    /** Drafts from another computer, each in its chat here ("" empties it); whether any changed. */
+    public boolean adoptDrafts(Map<String, String> byChat) {
+        boolean any = false;
+        synchronized (this) {
+            for (var e : byChat.entrySet()) {
+                String was = drafts.getOrDefault(e.getKey(), "");
+                if (was.equals(e.getValue())) continue;
+                if (e.getValue().isEmpty()) drafts.remove(e.getKey());
+                else drafts.put(e.getKey(), e.getValue());
+                any = true;
+            }
+        }
+        if (any) writer.request();
+        return any;
+    }
+
     /** {@code chatId} is no more: its draft goes, and every window that had it open has none. */
     public void chatGone(String chatId) {
         List<String> moved = new java.util.ArrayList<>(); // the windows this thread tells

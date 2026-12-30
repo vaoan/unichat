@@ -147,17 +147,20 @@ class CloudTextsTest {
     /** "Recuperar desde la nube" ticks only what opened: a part of the vault that didn't (left, or replaced by this computer's) is marked. */
     @Test
     void whatCameFromTheVaultMarksWhatDidntOpen() {
-        CloudSync.Notice n = new CloudSync.Notice(List.of(CloudSync.Part.PINNED), List.of(CloudSync.Part.SESSIONS, CloudSync.Part.AI),
+        CloudSync.Notice n = new CloudSync.Notice(List.of(CloudSync.Part.PINNED), List.of(CloudSync.Part.SESSIONS, CloudSync.Part.AI, CloudSync.Part.LIBRARY),
                 java.util.Map.of("m", "Portátil"), java.util.Map.of());
-        assertEquals(List.of(new CloudTexts.Came("settings", true), new CloudTexts.Came("ai", false), new CloudTexts.Came("texts", false),
+        assertEquals(List.of(new CloudTexts.Came("settings", true), new CloudTexts.Came("ai", false), new CloudTexts.Came("library", false),
+                new CloudTexts.Came("texts", false),
                 new CloudTexts.Came("secrets", true), new CloudTexts.Came("pinned", false), new CloudTexts.Came("transcripts", true),
                 new CloudTexts.Came("sessions", false)), CloudTexts.came(true, false, false, n));
         assertTrue(CloudTexts.came(true, false, false, null).stream().allMatch(CloudTexts.Came::opened), "nothing said: all came");
-        assertEquals(List.of(new CloudTexts.Came("settings", true), new CloudTexts.Came("ai", true)), CloudTexts.came(false, true, false, null),
+        assertEquals(List.of(new CloudTexts.Came("settings", true), new CloudTexts.Came("ai", true), new CloudTexts.Came("library", true)),
+                CloudTexts.came(false, true, false, null),
                 "without a vault, what its switches send plain");
         assertEquals("✗ Sesiones de tus redes por cookies o token: no se pudo abrir en la bóveda",
                 CloudTexts.cameLine(new CloudTexts.Came("sessions", false)));
         assertEquals("✓ Mensajes fijados", CloudTexts.cameLine(new CloudTexts.Came("pinned", true)));
+        assertEquals("✓ Tus stickers, GIF y emoji favoritos y recientes", CloudTexts.cameLine(new CloudTexts.Came("library", true)));
     }
 
     /** The next try's time is said in the core's zone (its clock's), in Ajustes → Nube and the tray alike. */

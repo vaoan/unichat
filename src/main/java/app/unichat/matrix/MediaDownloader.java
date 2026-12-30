@@ -45,8 +45,7 @@ final class MediaDownloader {
     MediaDownloader(MatrixClient client, ExecutorService io) {
         this.client = client;
         this.io = io;
-        saved = new SavedMedia(Settings.dataDir().resolve("media-library"), url -> media(url, 0, 0),
-                url -> Hashes.sha256(cacheKey(url, 0, 0)), io, 60);
+        saved = new SavedMedia(FavouriteCopies.folder(), url -> media(url, 0, 0), FavouriteCopies::name, io, 60);
     }
 
     /**
@@ -215,6 +214,11 @@ final class MediaDownloader {
         saved.keep(urls);
     }
 
+    /** Whether {@code url}'s saved copy came from another computer ({@link SavedMedia#fromElsewhere}). */
+    boolean fromElsewhere(String url) {
+        return saved.fromElsewhere(url);
+    }
+
     /** The very small preview of a favourite's copy ({@link SavedMedia#preview}); failed while there's none. */
     CompletableFuture<Path> preview(String url) {
         Path p = saved.preview(url);
@@ -302,7 +306,7 @@ final class MediaDownloader {
         try (DirectoryStream<Path> ds = Files.newDirectoryStream(dir, hash + "*")) {
             for (Path p : ds) {
                 String n = PathParts.name(p);
-                if (!n.endsWith(".download") && !n.contains(".part") && !n.endsWith(SavedMedia.HASH)) return p;
+                if (!n.endsWith(".download") && !n.contains(".part") && !n.endsWith(SavedMedia.HASH) && !n.endsWith(SavedMedia.ELSEWHERE)) return p;
             }
         } catch (IOException ignored) {
             // treat as not cached

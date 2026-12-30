@@ -168,6 +168,7 @@ public final class CloudTexts {
         if (open || settings) {
             out.add(new Came("settings", !unopened.contains(CloudSync.Part.SETTINGS)));
             out.add(new Came("ai", !unopened.contains(CloudSync.Part.AI)));
+            out.add(new Came("library", !unopened.contains(CloudSync.Part.LIBRARY)));
         }
         if (open || media) out.add(new Came("texts", n == null || n.textsDamaged().isEmpty()));
         if (open) {

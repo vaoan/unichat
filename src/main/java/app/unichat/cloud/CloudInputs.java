@@ -45,8 +45,15 @@ public interface CloudInputs {
      * (each chat's draft, which chats are marked unread), with what the AI learned (the corrections learned from, the
      * style's past versions), and the media library (favourites, recents, reactions), its own part.
      */
-    record Kept(List<EntryFamily> settings, List<EntryFamily> ai, @Nullable EntryFamily library) {
+    record Kept(List<EntryFamily> settings, List<EntryFamily> ai, @Nullable EntryFamily library, @Nullable Copies copies) {
         /** Nothing more than the settings, the chats' choices and the AI's style (tests of other parts). */
-        public static final Kept NONE = new Kept(List.of(), List.of(), null);
+        public static final Kept NONE = new Kept(List.of(), List.of(), null, null);
     }
+
+    /**
+     * The favourites' own copies ({@link CopiesPart}): the folder they're kept in, each named by its favourite's hash and
+     * the file's own extension; the hashes of the favourites now (after the library's round); and who hears a copy that
+     * came from another computer, by its name (its address there isn't one this computer's server has).
+     */
+    record Copies(Path folder, Supplier<Set<String>> wanted, Consumer<String> arrived) {}
 }

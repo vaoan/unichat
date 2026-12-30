@@ -123,6 +123,38 @@ public final class MediaLibrary {
         return out;
     }
 
+    /** Every favourite, newest first, of every kind. */
+    public synchronized List<Item> allFavorites() {
+        return List.copyOf(favorites);
+    }
+
+    /** Every recent, newest first within each kind. */
+    public synchronized List<Item> allRecents() {
+        return List.copyOf(recents);
+    }
+
+    /** How often each emoji reacted, in their order (the newest last). */
+    public synchronized java.util.SequencedMap<String, Integer> reactions() {
+        return new java.util.LinkedHashMap<>(reactions);
+    }
+
+    /**
+     * All of it in place of what's here (another computer's, merged in the cloud): told and saved once, as any change.
+     * Each kind keeps its newest {@link #MAX_RECENTS} recents.
+     */
+    public synchronized void adopt(List<Item> favs, List<Item> recent, java.util.SequencedMap<String, Integer> counts) {
+        favorites.clear();
+        favorites.addAll(favs);
+        recents.clear();
+        java.util.Map<Kind, Integer> seen = new java.util.EnumMap<>(Kind.class);
+        for (Item i : recent) if (seen.merge(i.kind(), 1, Integer::sum) <= MAX_RECENTS) recents.add(i);
+        dropCopies(favorites);
+        dropCopies(recents);
+        reactions.clear();
+        reactions.putAll(counts);
+        changed();
+    }
+
     /** {@code was} becomes {@code now} wherever it is ({@link #replace}). */
     public record Replacement(Item was, Item now) {}
 
@@ -267,6 +299,11 @@ public final class MediaLibrary {
         if (o == null || !o.isObject() || !known(o) || Mxc.parse(o.path("url").asText()) == null) return sent;
         Item i = item(o);
         return i.kind() == sent.kind() ? i : sent;
+    }
+
+    /** The item {@code n} names as the library writes one ({@link #json}), or null for one that isn't. */
+    public static @Nullable Item read(JsonNode n) {
+        return n.isObject() && known(n) && n.path("url").isTextual() ? item(n) : null;
     }
 
     private static Item item(JsonNode n) {

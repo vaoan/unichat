@@ -157,6 +157,8 @@ public final class Cloud implements CloudSync {
             parts.add(new EntriesPart(Part.LIBRARY.path(), "library", dataDir, List.of(library), now -> Bundle.of(machine(), now, Map.of(), null),
                 old -> Map.of()));
         }
+        CloudInputs.Copies copies = kept.copies();
+        if (copies != null) parts.add(new CopiesPart(copies)); // after the library's: its favourites are the merged ones
         return new Cloud(account, parts,
                 new MediaUpload(dataDir.resolve("cloud-uploaded.txt"), mediaFolders, texts.made()),
                 new TextSync(texts.dir(), dataDir.resolve("cloud-texts.json"), machine()), texts.arrived(),

@@ -90,6 +90,53 @@ final class StyleHistory {
 
     void clear() { versions().forEach(this::remove); }
 
+    /**
+     * Every version kept, as the cloud carries them to the person's other computers: its moment (as its name says it) →
+     * its text and whether it was undone.
+     */
+    java.util.Map<String, com.fasterxml.jackson.databind.JsonNode> entries() {
+        java.util.Map<String, com.fasterxml.jackson.databind.JsonNode> out = new java.util.TreeMap<>();
+        for (Version v : versions()) {
+            out.put(STAMP.format(v.when()), com.fasterxml.jackson.databind.node.JsonNodeFactory.instance.objectNode()
+                .put("text", v.text()).put("undone", v.undone()));
+        }
+        return out;
+    }
+
+    /**
+     * Another computer's versions taken in (a null value takes one away): only a moment written as ours becomes a name
+     * here, and only the newest {@link #KEEP} stay. Whether anything changed.
+     */
+    boolean adopt(java.util.Map<String, com.fasterxml.jackson.databind.@Nullable JsonNode> changes) {
+        boolean any = false;
+        for (var e : changes.entrySet()) {
+            Instant when;
+            try {
+                when = Instant.from(STAMP.parse(e.getKey()));
+            } catch (DateTimeParseException bad) {
+                continue; // not one of ours: never a name here
+            }
+            for (Version v : versions()) {
+                if (v.when().equals(when)) {
+                    remove(v);
+                    any = true;
+                }
+            }
+            var value = e.getValue();
+            if (value == null) continue;
+            try {
+                SafeFile.at(dir.resolve("writing-style-" + STAMP.format(when) + (value.path("undone").asBoolean(false) ? UNDONE : LEARNED)), ".part")
+                    .write(value.path("text").asText("").getBytes(StandardCharsets.UTF_8));
+                any = true;
+            } catch (IOException err) {
+                System.err.println("Could not keep a writing style version from another computer: " + err.getClass().getSimpleName());
+            }
+        }
+        List<Version> now = versions();
+        for (int i = 0; i < now.size() - KEEP; i++) remove(now.get(i));
+        return any;
+    }
+
     private void keep(@Nullable String text, String suffix) {
         Instant when = clock.instant();
         // Two in the same millisecond (or a clock gone back) still get their own name, after the newest.

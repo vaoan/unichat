@@ -1,0 +1,149 @@
+package app.unichat.cloud;
+
+import app.unichat.support.PathParts;
+import com.fasterxml.jackson.databind.JsonNode;
+import com.fasterxml.jackson.databind.ObjectMapper;
+import com.fasterxml.jackson.databind.node.ArrayNode;
+import org.jspecify.annotations.Nullable;
+
+import java.io.IOException;
+import java.nio.file.Files;
+import java.nio.file.Path;
+import java.nio.file.StandardCopyOption;
+import java.time.Instant;
+import java.util.Set;
+import java.util.TreeSet;
+import java.util.regex.Pattern;
+import java.util.stream.Collectors;
+import java.util.stream.Stream;
+
+/**
+ * The favourite stickers' and GIFs' own copies, so another computer shows and sends a favourite it never fetched: its
+ * address is on the server of the computer that saved it, which no other one has ({@link CloudInputs.Copies}). Each copy
+ * is a file of its own under {@link #DIR}, listed in {@link #INDEX}. Each round a copy here that the account lacks goes
+ * up; one the account has of a favourite here without a copy comes down; and one of no favourite any more goes from the
+ * account (the library's part ran first, so the favourites are the merged ones). Two computers writing the list at once
+ * lose nothing for long: a copy left out goes up again next round. Only a name a copy has here ({@link #NAME}) of a
+ * favourite here ever becomes a file, at most {@link #MAX_BYTES} long.
+ */
+final class CopiesPart implements AccountPart {
+    static final String DIR = "Unichat/Library";
+    static final String INDEX = DIR + "/copies.json";
+    /** A copy's name: the favourite's hash and the file's own extension. */
+    static final Pattern NAME = Pattern.compile("([0-9a-f]{64})(\\.[a-z0-9]{1,8})?");
+    /** The largest copy taken (a favourite GIF is a few megabytes). */
+    static final long MAX_BYTES = 32L << 20;
+    private static final ObjectMapper JSON = new ObjectMapper();
+
+    private final CloudInputs.Copies copies;
+    private @Nullable String seenStamp;
+    private Set<String> seen = Set.of();
+
+    CopiesPart(CloudInputs.Copies copies) {
+        this.copies = copies;
+    }
+
+    @Override
+    public synchronized SyncedPart.Action sync(Storage dav, Instant now) throws IOException {
+        Set<String> wanted = copies.wanted().get();
+        Set<String> here = here(wanted);
+        String stamp = dav.stamp(INDEX);
+        Set<String> listed = stamp == null ? Set.of() : stamp.equals(seenStamp) ? seen : read(dav.get(INDEX));
+        Set<String> kept = new TreeSet<>();
+        boolean came = false;
+        for (String name : listed) {
+            if (!wanted.contains(hash(name))) {
+                dav.delete(DIR + "/" + name); // of no favourite any more
+                continue;
+            }
+            kept.add(name);
+            if (here.contains(name) || hasCopy(name)) continue;
+            if (fetch(dav, name)) {
+                copies.arrived().accept(name);
+                came = true;
+            }
+        }
+        boolean up = false;
+        for (String name : here) {
+            if (kept.contains(name)) continue;
+            Path file = copies.folder().resolve(name);
+            dav.mkdirs(DIR);
+            dav.put(DIR + "/" + name, file);
+            kept.add(name);
+            up = true;
+        }
+        if (stamp == null && kept.isEmpty()) return SyncedPart.Action.NOTHING;
+        if (!kept.equals(listed)) {
+            dav.mkdirs(DIR);
+            ArrayNode list = JSON.createArrayNode();
+            kept.forEach(list::add);
+            dav.put(INDEX, JSON.writeValueAsBytes(JSON.createObjectNode().put("version", 1).set("copies", list)));
+            stamp = dav.stamp(INDEX);
+        }
+        seenStamp = stamp;
+        seen = Set.copyOf(kept);
+        return up ? SyncedPart.Action.UPLOAD : came ? SyncedPart.Action.ADOPT : SyncedPart.Action.NOTHING;
+    }
+
+    /** The copies here of a favourite here, by name. */
+    private Set<String> here(Set<String> wanted) throws IOException {
+        Path dir = copies.folder();
+        if (!Files.isDirectory(dir)) return Set.of();
+        try (Stream<Path> files = Files.list(dir)) {
+            return files.filter(Files::isRegularFile).map(PathParts::name)
+                .filter(n -> NAME.matcher(n).matches() && wanted.contains(hash(n))).collect(Collectors.toCollection(TreeSet::new));
+        }
+    }
+
+    /** Whether this favourite has a copy here by another name (another extension: one fetched here meanwhile). */
+    private boolean hasCopy(String name) throws IOException {
+        String h = hash(name);
+        Path dir = copies.folder();
+        if (!Files.isDirectory(dir)) return false;
+        try (Stream<Path> files = Files.list(dir)) {
+            return files.map(PathParts::name).anyMatch(n -> NAME.matcher(n).matches() && hash(n).equals(h));
+        }
+    }
+
+    /** {@code name} brought down, whole or not at all. */
+    private boolean fetch(Storage dav, String name) throws IOException {
+        Path dir = Files.createDirectories(copies.folder());
+        Path tmp = dir.resolve(name + ".download");
+        try {
+            if (!dav.get(DIR + "/" + name, tmp) || Files.size(tmp) > MAX_BYTES) return false;
+            Files.move(tmp, dir.resolve(name), StandardCopyOption.REPLACE_EXISTING, StandardCopyOption.ATOMIC_MOVE);
+            return true;
+        } finally {
+            Files.deleteIfExists(tmp);
+        }
+    }
+
+    private static String hash(String name) {
+        var m = NAME.matcher(name);
+        return m.matches() ? m.group(1) : "";
+    }
+
+    /** The names listed, each one of ours; nothing from what isn't the list. */
+    private static Set<String> read(byte @Nullable [] data) {
+        Set<String> out = new TreeSet<>();
+        if (data == null) return out;
+        try {
+            for (JsonNode n : JSON.readTree(data).path("copies")) {
+                if (n.isTextual() && NAME.matcher(n.asText()).matches()) out.add(n.asText());
+            }
+        } catch (IOException | RuntimeException e) {
+            out.clear();
+        }
+        return out;
+    }
+
+    @Override
+    public boolean holds(String path, byte[] plain) {
+        return path.equals(INDEX) && read(plain).equals(seen);
+    }
+
+    @Override
+    public synchronized void unseen() {
+        seenStamp = null;
+    }
+}

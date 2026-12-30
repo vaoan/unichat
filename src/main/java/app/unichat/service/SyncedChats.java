@@ -1,0 +1,40 @@
+package app.unichat.service;
+
+import app.unichat.model.Chat;
+import app.unichat.model.ConnectionState;
+import org.jspecify.annotations.Nullable;
+
+import java.util.LinkedHashMap;
+import java.util.Map;
+
+/**
+ * The chats as the person's other computers know them, by the key every computer gives a chat ({@link ChatKeys},
+ * {@link Chat#prefKey}): what the cloud carries per chat (drafts, marked unread) is matched to this computer's room by
+ * it. Nothing until the service is first online: before, a chat missing may only not have arrived yet.
+ */
+final class SyncedChats {
+    private final ChatService svc;
+    private volatile boolean ready;
+
+    SyncedChats(ChatService svc) {
+        this.svc = svc;
+    }
+
+    /** Each chat here by its key (the first, for a key two share); null until the chats are in. */
+    @Nullable Map<String, Chat> byKey() {
+        if (!ready && svc.connectionState() == ConnectionState.ONLINE) ready = true;
+        if (!ready) return null;
+        Map<String, Chat> out = new LinkedHashMap<>();
+        for (Chat c : svc.chats()) {
+            String key = c.prefKey();
+            if (key != null && !c.space()) out.putIfAbsent(key, c);
+        }
+        return out;
+    }
+
+    /** Whether a chat with {@code key} is here now (one that isn't can't say what it holds). */
+    boolean has(String key) {
+        Map<String, Chat> chats = byKey();
+        return chats != null && chats.containsKey(key);
+    }
+}

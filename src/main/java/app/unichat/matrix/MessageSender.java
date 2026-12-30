@@ -113,10 +113,13 @@ final class MessageSender {
         }));
     }
 
-    /** Sends {@code item}; when the chat refuses its format (a GIF on WhatsApp) a converted copy is uploaded first. */
+    /**
+     * Sends {@code item}; when the chat refuses its format (a GIF on WhatsApp) a converted copy is uploaded first, and so
+     * is a favourite whose copy came from another computer: its address is that computer's server's.
+     */
     CompletableFuture<Void> sendStickerFor(String chatId, MediaLibrary.Item item, RoomFeatures features, @Nullable String replyToId) {
         Chat c = core.chat(chatId);
-        return sendStickerEvent(chatId, item, features, c != null && needsCopy(item.url()), replyToId);
+        return sendStickerEvent(chatId, item, features, (c != null && needsCopy(item.url())) || media.fromElsewhere(item.url()), replyToId);
     }
 
     /**
