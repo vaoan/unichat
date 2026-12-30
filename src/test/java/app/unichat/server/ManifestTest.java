@@ -214,7 +214,7 @@ class ManifestTest {
         try (Stream<Path> dirs = Files.list(Path.of("native/patches"))) {
             patched = dirs.map(d -> d.toFile().getName()).filter(b -> m.bridge(b) != null).sorted().toList();
         }
-        assertEquals(List.of("discord", "facebook", "whatsapp"), patched);
+        assertEquals(List.of("discord", "facebook", "telegram", "whatsapp"), patched);
         for (String b : patched) {
             for (Platform p : Platform.values()) {
                 if (m.builds(b, p)) assertEquals(natives(), m.releaseUrl(Present.of(m.bridge(b)), p), b + " on " + p);
