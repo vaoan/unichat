@@ -111,7 +111,9 @@ final class CopiesPart implements AccountPart {
         Path tmp = dir.resolve(name + ".download");
         try {
             if (!dav.get(DIR + "/" + name, tmp, MAX_BYTES)) return false;
-            Files.move(tmp, dir.resolve(name), StandardCopyOption.REPLACE_EXISTING, StandardCopyOption.ATOMIC_MOVE);
+            Path to = dir.resolve(name);
+            // the storage writes the temp itself: only the rename is ours
+            Files.move(tmp, to, StandardCopyOption.REPLACE_EXISTING, StandardCopyOption.ATOMIC_MOVE); // lesson-ok: atomic-move
             return true;
         } catch (Storage.TooLarge e) {
             return false; // not a copy of ours: left there, never here

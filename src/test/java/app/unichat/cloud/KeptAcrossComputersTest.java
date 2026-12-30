@@ -163,7 +163,7 @@ class KeptAcrossComputersTest {
             Side mac = both.get(0);
             Side pc = both.get(1);
             mac.window.setDraft(mac.chat(0), "hola");
-            mac.svc.setMarkedUnread(mac.chat(2), true).join();
+            mac.svc.setMarkedUnread(mac.chat(2), true).get();
             mac.round();
             pc.round();
             assertEquals("hola", pc.window.draft(pc.chat(0)));
@@ -184,7 +184,7 @@ class KeptAcrossComputersTest {
             mac.round();
             pc.round();
             String chat = mac.chat(3);
-            mac.svc.setMarkedUnread(chat, true).join();
+            mac.svc.setMarkedUnread(chat, true).get();
             mac.round();
             pc.round();
             assertTrue(Present.of(pc.svc.chat(chat)).markedUnread(), "marked on the PC's server too");
