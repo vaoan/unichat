@@ -8,6 +8,8 @@ import java.util.List;
 import java.util.Map;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertTrue;
 
 /**
  * The vault's values are the ones every computer uses: an account signed in here with other values than the vault's
@@ -139,5 +141,39 @@ class VaultFirstSignInTest extends SharedSignInFixture {
         s.here(mine(older()));
         var _ = s.signIn(List.of(session("instagram", "4242", IG))).get();
         assertEquals(2, submits(), "again the next day");
+    }
+
+    /** The day's limit outlives a restart: a launch after a replacement doesn't replace again before the day is over. */
+    @Test
+    void theDailyLimitOutlivesARestart() throws Exception {
+        answer("instagram", "/v3/whoami", CONNECTED);
+        SharedSignIn first = signIn();
+        first.here(mine(older()));
+        var _ = first.signIn(List.of(session("instagram", "4242", IG))).get();
+        SharedSignIn relaunched = signIn();
+        Map<String, String> renewed = new HashMap<>(IG);
+        renewed.put("sessionid", "ig-sess-renewed");
+        relaunched.here(mine(older()));
+        var _ = relaunched.signIn(List.of(session("instagram", "4242", renewed))).get();
+        assertEquals(1, submits(), "not again the same day: " + requests);
+    }
+
+    /** A sign-in with the vault's session says so in the log, by the network's name alone: what it did is checkable. */
+    @Test
+    void aSignInWithTheVaultsSessionIsLogged() throws Exception {
+        answer("instagram", "/v3/whoami", CONNECTED);
+        SharedSignIn s = signIn();
+        s.here(mine(older()));
+        java.io.PrintStream was = System.err; // NOPMD: CloseResource, the JVM's own stderr, put back below
+        java.io.ByteArrayOutputStream err = new java.io.ByteArrayOutputStream();
+        try (java.io.PrintStream captured = new java.io.PrintStream(err, true, java.nio.charset.StandardCharsets.UTF_8)) {
+            System.setErr(captured);
+            var _ = s.signIn(List.of(session("instagram", "4242", IG))).get();
+        } finally {
+            System.setErr(was);
+        }
+        String logged = err.toString(java.nio.charset.StandardCharsets.UTF_8);
+        assertTrue(logged.contains("Shared sign-in: instagram signed in with the vault's session"), logged);
+        assertFalse(logged.contains("ig-sess"), logged);
     }
 }

@@ -78,7 +78,11 @@ class SharedSignInFixture {
     void stop() {
         server.stop(0);
         app.unichat.settings.Settings.get().set(REFUSED, null);
+        app.unichat.settings.Settings.get().set(REPLACED, null);
     }
+
+    /** Where this test's replacements of working values are kept, as a launch keeps them: its own setting, gone after. */
+    protected static final String REPLACED = "cloud.sessions.replaced.test";
 
     protected void answer(String bridge, String path, String body) {
         answer(bridge, path, 200, body);
@@ -133,7 +137,7 @@ class SharedSignInFixture {
 
     protected SharedSignIn signIn(SharedSignIn.Preparer prepare, SharedSignIn.BotQuery bot, Duration wait) {
         return new SharedSignIn(n -> new BridgeLogin("http://127.0.0.1:" + server.getAddress().getPort() + "/" + n.protocolId()
-                + "/_matrix/provision", "syt_tok", "@yo:localhost"), prepare, bot, wait, new RefusedValues(REFUSED), now::get);
+                + "/_matrix/provision", "syt_tok", "@yo:localhost"), prepare, bot, wait, new RefusedValues(REFUSED), new SettingMap(REPLACED), now::get);
     }
 
     protected SharedSignIn signIn() {
