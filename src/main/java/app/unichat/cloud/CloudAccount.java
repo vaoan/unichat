@@ -58,8 +58,8 @@ public record CloudAccount(CloudService service, String url, String user, String
     }
 
     /**
-     * The two switches of Ajustes → Nube: machine keys as every {@code cloud.} one, but the person's choice, so they travel
-     * with the settings ({@link SettingsEntries#SWITCHES}); the login, the secret and the vault's keys never do.
+     * The two switches of Ajustes → Nube: each computer's own, as every {@code cloud.} key ({@link SettingsEntries}: the
+     * account is anyone's to write, and these say what this computer gives it and takes from it).
      */
     static final String MEDIA_SWITCH = "cloud.media";
     static final String SETTINGS_SWITCH = "cloud.settings";

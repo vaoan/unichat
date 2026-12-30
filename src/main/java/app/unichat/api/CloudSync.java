@@ -66,7 +66,9 @@ public interface CloudSync {
         SETTINGS("unichat-settings.json"), AI("unichat-ai.json"), SECRETS("unichat-secrets.json"), PINNED("unichat-pinned.json"),
         TRANSCRIPTS("unichat-transcripts.json"), SESSIONS("unichat-sessions.json"),
         /** The media library: favourite stickers, GIFs and emoji, the recents and how often each emoji reacted. */
-        LIBRARY("unichat-library.json");
+        LIBRARY("unichat-library.json"),
+        /** What the person wrote: each chat's draft and the corrections the AI learned from. Only the vault carries it. */
+        WRITTEN("unichat-written.json");
 
         /** Where the parts of the settings go in the account, plain or (logically) in the vault. */
         public static final String DIR = "Unichat/Settings";

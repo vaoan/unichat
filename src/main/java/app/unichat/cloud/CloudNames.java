@@ -7,7 +7,6 @@ import edu.umd.cs.findbugs.annotations.SuppressFBWarnings;
 import org.jspecify.annotations.Nullable;
 
 import java.io.IOException;
-import java.time.Instant;
 import java.util.Arrays;
 import java.util.Map;
 import java.util.TreeMap;
@@ -118,7 +117,7 @@ final class CloudNames {
         Map<String, Stamp> nowEntries = EntriesPart.entriesOf(now);
         if (oldEntries != null && nowEntries != null) { // merged per entry: both, as a round would
             Map<String, Stamp> both = Stamps.merge(nowEntries, oldEntries);
-            return Stamps.hash(both).equals(Stamps.hash(nowEntries)) ? null : EntriesPart.bytes(both, Instant.now());
+            return Stamps.hash(both).equals(Stamps.hash(nowEntries)) ? null : EntriesPart.withEntries(now, both);
         }
         Bundle a = Bundle.parse(old);
         Bundle b = Bundle.parse(now);

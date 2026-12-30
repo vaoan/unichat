@@ -37,7 +37,7 @@ class EntriesPartTest {
     /** One computer: what it holds, in memory, and the part over it (its file of entries in its own folder). */
     private final class Computer {
         final String name;
-        final TreeMap<String, String> held = new TreeMap<>();
+        final java.util.SortedMap<String, String> held = new TreeMap<>();
         /** Keys it can't tell of: missing here, never a removal. */
         final Set<String> unknown = new java.util.HashSet<>();
         EntriesPart part;
@@ -66,11 +66,15 @@ class EntriesPartTest {
                 while (held.size() > cap) held.remove(held.lastKey());
                 whileAdopting.run();
                 return true;
-            })), now -> Bundle.of(name, now, held, null), b -> {
+            })), new EntriesPart.Before(now -> Bundle.of(name, now, held, null), b -> {
                 Map<String, JsonNode> out = new TreeMap<>();
                 b.settings().forEach((k, v) -> out.put(Stamps.key("t", k), TextNode.valueOf(v)));
                 return out;
-            });
+            }, live -> {
+                Map<String, String> whole = new TreeMap<>();
+                Stamps.own(live, "t").forEach((k, v) -> whole.put(k, v.asText()));
+                return Bundle.of(name, T, whole, null);
+            }));
         }
 
         Action sync(WebDav dav, long second) throws java.io.IOException {
@@ -264,7 +268,7 @@ class EntriesPartTest {
             assertEquals("DARK", a.held.get("ui.theme"), "the file of before's theme, set when it was saved");
             assertEquals("es", a.held.get("ui.lang"), "and what only this computer has stays");
             JsonNode up = new com.fasterxml.jackson.databind.ObjectMapper().readTree(dav.get(PATH));
-            assertEquals(EntriesPart.VERSION, up.path("version").asInt(), "the merge went up in the new kind");
+            assertEquals(EntriesPart.FORMAT, up.path("format").asInt(), "the merge went up in the new kind");
             assertEquals(Cloud.machine(), Present.of(Bundle.parse(dav.get(PATH))).machine(), "who wrote it still reads");
         }
     }
@@ -308,10 +312,67 @@ class EntriesPartTest {
     }
 
     @Test
+    void aComputerOnAUnichatOfBeforeReadsTheMergeAsItsOwnKindAndWhatItWritesIsTakenIn() throws Exception {
+        try (FakeDav cloud = new FakeDav("u", "p")) {
+            WebDav dav = new WebDav(cloud.url(), "u", "p");
+            Computer a = new Computer("a");
+            a.held.put("theme", "dark");
+            a.held.put("accent", "blue");
+            a.sync(dav, 1);
+            Bundle old = Present.of(Bundle.parse(cloud.files.get(PATH)));
+            assertEquals(a.held, old.settings(), "the merge, as a whole file of before: one of before takes it in, never writes over it");
+            Map<String, String> theirs = new TreeMap<>(old.settings());
+            theirs.put("accent", "red"); // changed there, and written as it writes
+            cloud.put(PATH, Bundle.of("old", T.plusSeconds(2), theirs, null).toBytes());
+            assertEquals(Action.ADOPT, a.sync(dav, 3), "taken in: what it wrote is the whole merge, nothing to send back");
+            assertEquals("red", a.held.get("accent"));
+            assertEquals(a.held, Present.of(Bundle.parse(cloud.files.get(PATH))).settings());
+            assertEquals(Action.NOTHING, a.sync(dav, 4), "once both read it alike, nothing goes to and fro");
+        }
+    }
+
+    @Test
     void anAccountsFileOfTooManyEntriesIsRefusedWhole() {
         com.fasterxml.jackson.databind.node.ObjectNode n = com.fasterxml.jackson.databind.node.JsonNodeFactory.instance.objectNode();
         for (int i = 0; i <= Stamps.MAX; i++) n.putObject("k" + i).put("at", T.toString()).put("v", 1);
-        assertThrows(java.io.IOException.class, () -> Stamps.read(n));
+        assertThrows(java.io.IOException.class, () -> Stamps.read(n, null));
+    }
+
+    @Test
+    void aFileOfTooManyEntriesPutInTheAccountIsReplacedByThisComputersInsteadOfStoppingThePart() throws Exception {
+        try (FakeDav cloud = new FakeDav("u", "p")) {
+            WebDav dav = new WebDav(cloud.url(), "u", "p");
+            StringBuilder planted = new StringBuilder("{\"version\":1,\"format\":2,\"entries\":{");
+            for (int i = 0; i <= Stamps.MAX; i++) planted.append(i == 0 ? "" : ",").append("\"k").append(i).append("\":{\"at\":\"").append(T).append("\",\"v\":1}");
+            cloud.put(PATH, planted.append("}}").toString().getBytes(java.nio.charset.StandardCharsets.UTF_8));
+            Computer a = new Computer("a");
+            a.held.put("theme", "dark");
+            assertEquals(Action.UPLOAD, a.sync(dav, 1), "this computer's goes up in its place");
+            assertTrue(Present.of(EntriesPart.entriesOf(Present.of(cloud.files.get(PATH)))).size() < 10);
+        }
+    }
+
+    @Test
+    void anEntryStampedFarAheadOfThisComputersClockIsLeftOutAndOneALittleAheadNeverOutlivesALaterChange() throws Exception {
+        try (FakeDav cloud = new FakeDav("u", "p")) {
+            WebDav dav = new WebDav(cloud.url(), "u", "p");
+            Computer a = new Computer("a");
+            a.held.put("theme", "light");
+            a.held.put("accent", "blue");
+            a.sync(dav, 1);
+            var file = (com.fasterxml.jackson.databind.node.ObjectNode) new com.fasterxml.jackson.databind.ObjectMapper().readTree(cloud.files.get(PATH));
+            var entries = (com.fasterxml.jackson.databind.node.ObjectNode) file.get("entries");
+            entries.putObject(Stamps.key("t", "theme")).put("at", "+100000-01-01T00:00:00Z").put("v", "planted");
+            entries.putObject(Stamps.key("t", "accent")).put("at", T.plusSeconds(3600).toString()).put("v", "red"); // a clock an hour ahead
+            cloud.put(PATH, new com.fasterxml.jackson.databind.ObjectMapper().writeValueAsBytes(file));
+            a.sync(dav, 2);
+            assertEquals("light", a.held.get("theme"), "a time no clock gives is never taken");
+            assertEquals("red", a.held.get("accent"), "a clock ahead is still the person's other computer");
+            a.held.put("accent", "green"); // changed here after it, by this computer's clock still before its time
+            a.sync(dav, 3);
+            a.sync(dav, 4);
+            assertEquals("green", a.held.get("accent"), "a change here always comes after what it changes");
+        }
     }
 
     @Test
@@ -319,7 +380,7 @@ class EntriesPartTest {
         var n = new com.fasterxml.jackson.databind.ObjectMapper().readTree("""
             {"a":{"at":"not a time","v":1},"b":{"v":1},"c":{"at":"2026-12-29T08:00:00Z"},"d":5,
              "e":{"at":"2026-12-29T08:00:00Z","gone":true},"f":{"at":"2026-12-29T08:00:00Z","v":"x"}}""");
-        Map<String, Stamp> read = Stamps.read(n);
+        Map<String, Stamp> read = Stamps.read(n, null);
         assertEquals(Set.of("e", "f"), read.keySet());
         assertTrue(Present.of(read.get("e")).gone());
         assertTrue(Stamps.parts("not a key").isEmpty());

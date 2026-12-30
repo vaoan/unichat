@@ -141,28 +141,29 @@ public final class Cloud implements CloudSync {
         List<EntryFamily> withSettings = new java.util.ArrayList<>(List.of(SettingsEntries.family(settingsAdopted),
                 PreferenceEntries.family(preferences, adoptPreferences)));
         withSettings.addAll(kept.settings());
-        EntriesPart settings = new EntriesPart(CloudAccount.SETTINGS_FILE, "settings", dataDir, withSettings, settingsHere,
+        EntriesPart settings = new EntriesPart(CloudAccount.SETTINGS_FILE, "settings", dataDir, withSettings, new EntriesPart.Before(settingsHere,
                 old -> {
                     Map<String, com.fasterxml.jackson.databind.JsonNode> entries = new java.util.TreeMap<>(SettingsEntries.of(old.settings()));
                     entries.putAll(PreferenceEntries.tagged(old.preferences()));
                     return entries;
-                });
+                }, live -> Bundle.of(machine(), Instant.EPOCH, SettingsEntries.settings(live), PreferenceEntries.whole(live))));
         Path style = dataDir.resolve(STYLE_FILE);
         List<EntryFamily> withStyle = new java.util.ArrayList<>(List.of(StyleText.family(style)));
         withStyle.addAll(kept.ai());
         List<AccountPart> parts = new java.util.ArrayList<>(List.of(settings, new EntriesPart(Part.AI.path(), "ai", dataDir, withStyle,
-                now -> Bundle.of(machine(), now, Map.of(STYLE_FILE, read(style)), null), StyleText::of)));
+                new EntriesPart.Before(now -> Bundle.of(machine(), now, Map.of(STYLE_FILE, read(style)), null), StyleText::of,
+                        live -> Bundle.of(machine(), Instant.EPOCH, StyleText.whole(live), null)))));
         EntryFamily library = kept.library();
-        if (library != null) {
-            parts.add(new EntriesPart(Part.LIBRARY.path(), "library", dataDir, List.of(library), now -> Bundle.of(machine(), now, Map.of(), null),
-                old -> Map.of()));
+        if (library != null) { // new: no Unichat of before has it
+            parts.add(new EntriesPart(Part.LIBRARY.path(), "library", dataDir, List.of(library), new EntriesPart.Before(
+                now -> Bundle.of(machine(), now, Map.of(), null), old -> Map.of(), live -> Bundle.of(machine(), Instant.EPOCH, Map.of(), null))));
         }
         CloudInputs.Copies copies = kept.copies();
         if (copies != null) parts.add(new CopiesPart(copies)); // after the library's: its favourites are the merged ones
         return new Cloud(account, parts,
                 new MediaUpload(dataDir.resolve("cloud-uploaded.txt"), mediaFolders, texts.made()),
                 new TextSync(texts.dir(), dataDir.resolve("cloud-texts.json"), machine()), texts.arrived(),
-                new VaultParts(personal, dataDir));
+                new VaultParts(personal, dataDir, kept.written()));
     }
 
     /** This computer, as the account's files say who wrote them. */
@@ -304,10 +305,9 @@ public final class Cloud implements CloudSync {
                 Storage personal = vault.personal(at);
                 boolean all = vault.open() || CloudAccount.settings(); // the vault is its own switch
                 if (personal != null && (vault.open() || !renames.settingsWait())) {
-                    doing(new Activity(Step.SETTINGS, 0, 0, null));
-                    // "Sync settings" off here: only the switches go and come, so turning it on anywhere reaches here.
-                    parts.get(0).sync(personal, now, all ? k -> true : SettingsEntries.switchesOnly());
                     if (all) {
+                        doing(new Activity(Step.SETTINGS, 0, 0, null));
+                        parts.get(0).sync(personal, now);
                         doing(new Activity(Step.LEARNED, 0, 0, null));
                         for (AccountPart p : parts.subList(1, parts.size())) p.sync(personal, now);
                     }

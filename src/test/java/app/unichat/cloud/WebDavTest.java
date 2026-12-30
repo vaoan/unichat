@@ -1,6 +1,7 @@
 package app.unichat.cloud;
 
 import app.unichat.CountedReads;
+import app.unichat.Present;
 import edu.umd.cs.findbugs.annotations.SuppressFBWarnings;
 import org.junit.jupiter.api.Test;
 
@@ -28,6 +29,20 @@ class WebDavTest {
             StorageDownloads.check(dav, "Unichat/Media/Ana/video [1].mp4", video, dir);
         }
     }
+    @Test
+    void aFileLargerThanAskedIsRefusedBeforeItsRead() throws Exception {
+        try (FakeDav cloud = new FakeDav("u", "p")) {
+            WebDav dav = new WebDav(cloud.url(), "u", "p");
+            cloud.put("Unichat/Settings/big.json", new byte[2048]);
+            assertThrows(Storage.TooLarge.class, () -> dav.get("Unichat/Settings/big.json", 1024));
+            assertThrows(Storage.TooLarge.class, () -> dav.get("Unichat/Settings/big.json", dir.resolve("big"), 1024));
+            assertFalse(cloud.asked.stream().anyMatch(r -> r.startsWith("GET ")), "never downloaded: " + cloud.asked);
+            assertFalse(java.nio.file.Files.exists(dir.resolve("big")));
+            assertEquals(2048, Present.of(dav.get("Unichat/Settings/big.json", 4096)).length);
+            assertNull(dav.get("Unichat/Settings/none.json", 4096));
+        }
+    }
+
     @Test
     void aFolderIsListed() throws Exception {
         try (FakeDav cloud = new FakeDav("u", "p")) {

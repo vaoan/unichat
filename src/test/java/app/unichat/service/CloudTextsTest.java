@@ -152,7 +152,7 @@ class CloudTextsTest {
         assertEquals(List.of(new CloudTexts.Came("settings", true), new CloudTexts.Came("ai", false), new CloudTexts.Came("library", false),
                 new CloudTexts.Came("texts", false),
                 new CloudTexts.Came("secrets", true), new CloudTexts.Came("pinned", false), new CloudTexts.Came("transcripts", true),
-                new CloudTexts.Came("sessions", false)), CloudTexts.came(true, false, false, n));
+                new CloudTexts.Came("sessions", false), new CloudTexts.Came("written", true)), CloudTexts.came(true, false, false, n));
         assertTrue(CloudTexts.came(true, false, false, null).stream().allMatch(CloudTexts.Came::opened), "nothing said: all came");
         assertEquals(List.of(new CloudTexts.Came("settings", true), new CloudTexts.Came("ai", true), new CloudTexts.Came("library", true)),
                 CloudTexts.came(false, true, false, null),
@@ -161,6 +161,7 @@ class CloudTextsTest {
                 CloudTexts.cameLine(new CloudTexts.Came("sessions", false)));
         assertEquals("✓ Mensajes fijados", CloudTexts.cameLine(new CloudTexts.Came("pinned", true)));
         assertEquals("✓ Tus stickers, GIF y emoji favoritos y recientes", CloudTexts.cameLine(new CloudTexts.Came("library", true)));
+        assertEquals("✓ Lo que escribiste: borradores y las correcciones de las que aprendió la IA", CloudTexts.cameLine(new CloudTexts.Came("written", true)));
     }
 
     /** The next try's time is said in the core's zone (its clock's), in Ajustes → Nube and the tray alike. */

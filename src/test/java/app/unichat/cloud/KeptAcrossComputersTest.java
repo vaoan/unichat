@@ -40,14 +40,28 @@ class KeptAcrossComputersTest {
 
     @BeforeEach
     void keep() {
+        VaultParts.accountOpens = false; // a vault opened as each test says
         portableWere = Settings.get().portable();
         keysWere = VaultComputer.kept();
     }
 
     @AfterEach
     void putBack() {
+        VaultParts.accountOpens = true;
         Settings.get().replacePortable(portableWere, k -> false);
         keysWere.forEach(Settings.get()::set);
+    }
+
+    /** The Mac and the PC with a vault open on both: what the person wrote goes only there. */
+    private List<Side> withVault(FakeDav cloud) throws java.io.IOException, Vault.Exists {
+        WebDav dav = new WebDav(cloud.url(), "u", "p");
+        Vault.Created made = Vault.create(dav, MAC, "Mac");
+        Vault.Computer pcWay = Vault.addComputer(dav, made.vk(), PC, "PC");
+        Side mac = new Side(cloud, MAC);
+        Side pc = new Side(cloud, PC);
+        mac.computer.opened(made.info(), made.computer());
+        pc.computer.opened(made.info(), pcWay);
+        return List.of(mac, pc);
     }
 
     /** One computer of the person's: its own chats (the demo's, the same keys on both), drafts, style and library. */
@@ -105,8 +119,9 @@ class KeptAcrossComputersTest {
     @Test
     void eachComputersDraftReachesTheOtherAndASentOneGoes() throws Exception {
         try (FakeDav cloud = new FakeDav("u", "p")) {
-            Side mac = new Side(cloud, MAC);
-            Side pc = new Side(cloud, PC);
+            List<Side> both = withVault(cloud);
+            Side mac = both.get(0);
+            Side pc = both.get(1);
             mac.round();
             pc.round();
             mac.window.setDraft(mac.chat(0), "hola, te escribo");
@@ -127,16 +142,33 @@ class KeptAcrossComputersTest {
     }
 
     @Test
-    void beforeTheChatsAreInNothingIsTakenForRemoved() throws Exception {
+    void withoutAVaultADraftNeverGoesToTheAccount() throws Exception {
         try (FakeDav cloud = new FakeDav("u", "p")) {
             Side mac = new Side(cloud, MAC);
             Side pc = new Side(cloud, PC);
+            mac.window.setDraft(mac.chat(0), "un borrador secreto");
+            mac.round();
+            pc.round();
+            assertEquals("", pc.window.draft(pc.chat(0)));
+            for (byte[] f : cloud.files.values()) {
+                assertFalse(new String(f, java.nio.charset.StandardCharsets.UTF_8).contains("borrador secreto"), "nothing of it plain");
+            }
+        }
+    }
+
+    @Test
+    void beforeTheChatsAreInNothingIsTakenForRemoved() throws Exception {
+        try (FakeDav cloud = new FakeDav("u", "p")) {
+            List<Side> both = withVault(cloud);
+            Side mac = both.get(0);
+            Side pc = both.get(1);
             mac.window.setDraft(mac.chat(0), "hola");
             mac.svc.setMarkedUnread(mac.chat(2), true).join();
             mac.round();
             pc.round();
             assertEquals("hola", pc.window.draft(pc.chat(0)));
             Side again = new Side(cloud, PC, false); // the PC started again: its chats aren't in yet, nor their drafts
+            again.computer.values.putAll(pc.computer.values); // its vault held as before
             again.round();
             mac.round();
             assertEquals("hola", mac.window.draft(mac.chat(0)), "nothing the PC can't say yet is a removal");
@@ -215,6 +247,30 @@ class KeptAcrossComputersTest {
         }
     }
 
+    @Test
+    void theCopiesGoIntoTheVaultWhenItOpensAndComeBackPlainWhenItsTurnedOff() throws Exception {
+        try (FakeDav cloud = new FakeDav("u", "p")) {
+            Side mac = new Side(cloud, MAC);
+            Item uno = sticker("uno");
+            mac.library.toggleFavorite(uno);
+            String name = app.unichat.matrix.FavouriteCopies.name(uno.url()) + ".webp";
+            java.nio.file.Files.createDirectories(mac.copies);
+            java.nio.file.Files.write(mac.copies.resolve(name), new byte[] {4, 5, 6});
+            mac.round();
+            assertTrue(cloud.files.containsKey(CopiesPart.DIR + "/" + name), "plain while there's no vault");
+            WebDav dav = new WebDav(cloud.url(), "u", "p");
+            Vault.Created made = Vault.create(dav, MAC, "Mac");
+            mac.computer.opened(made.info(), made.computer());
+            mac.round();
+            mac.round();
+            assertTrue(cloud.files.keySet().stream().noneMatch(p -> p.startsWith(CopiesPart.DIR + "/")), "nothing of it plain: " + cloud.files.keySet());
+            assertTrue(cloud.files.keySet().stream().anyMatch(p -> p.startsWith(Vault.ROOT + "/Library/")), "sealed in the vault");
+            mac.computer.as(mac.computer.cloud.vault()::turnOffVault);
+            mac.round();
+            assertTrue(cloud.files.containsKey(CopiesPart.DIR + "/" + name), "plain again once the vault's off");
+        }
+    }
+
     private static List<Byte> bytes(Path file) throws java.io.IOException {
         List<Byte> out = new java.util.ArrayList<>();
         for (byte b : java.nio.file.Files.readAllBytes(file)) out.add(b);
@@ -222,10 +278,61 @@ class KeptAcrossComputersTest {
     }
 
     @Test
+    void aFavouriteTakenAwayOnOneStaysGoneWhateverTheOtherAddsOrUsesMeanwhile() throws Exception {
+        try (FakeDav cloud = new FakeDav("u", "p")) {
+            Side mac = new Side(cloud, MAC);
+            Side pc = new Side(cloud, PC);
+            for (String s : List.of("a", "b", "z")) mac.library.toggleFavorite(sticker(s));
+            mac.library.addRecent(sticker("r1"));
+            mac.library.addRecent(sticker("r2"));
+            mac.round();
+            pc.round();
+            mac.library.toggleFavorite(sticker("z")); // taken away on the Mac
+            mac.round();
+            pc.library.toggleFavorite(sticker("y")); // the PC, not yet round since, adds one and uses a recent
+            pc.library.addRecent(sticker("r1"));
+            pc.library.reacted("👍");
+            pc.round();
+            mac.round();
+            for (Side s : List.of(mac, pc)) {
+                assertFalse(s.library.isFavorite(sticker("z")), "the Mac's removal stands");
+                assertEquals(List.of("y", "b", "a"), s.library.favorites(Kind.STICKER).stream().map(i -> i.url().substring(16)).toList(),
+                    "newest first, the same on both");
+                assertEquals("mxc://localhost/r1", s.library.recents(Kind.STICKER).getFirst().url(), "the last used first");
+            }
+        }
+    }
+
+    @Test
+    void aFavouriteFromTheAccountKeepsOnlyWhatDescribesItsFile() throws Exception {
+        MediaLibrary library = new MediaLibrary(dir.resolve("l.json"));
+        app.unichat.service.picks.SyncedLibrary kept = new app.unichat.service.picks.SyncedLibrary(library);
+        var json = new com.fasterxml.jackson.databind.ObjectMapper();
+        var info = json.readTree("""
+            {"mimetype":"image/webp","w":64,"h":64,"size":10,"thumbnail_url":"https://evil.example/t.png","preview":"file:///etc/passwd",
+             "fi.mau.bridged_sticker":{"id":"7","network":"telegram","pack_url":"x","nested":{"deep":1}},"junk":"%s"}""".formatted("x".repeat(5000)));
+        Item planted = new Item(Kind.STICKER, "mxc://localhost/p", "image/webp", 64, 64, info);
+        var entry = json.createObjectNode().put("at", 5);
+        entry.set("item", MediaLibrary.json(planted));
+        Map<String, com.fasterxml.jackson.databind.@org.jspecify.annotations.Nullable JsonNode> in = new java.util.HashMap<>();
+        in.put(MediaLibrary.timeKey(MediaLibrary.FAVORITE, planted), entry);
+        assertTrue(kept.adopt(in));
+        var got = Present.of(library.favorites(Kind.STICKER).getFirst().info());
+        assertEquals(java.util.Set.of("mimetype", "w", "h", "size", "fi.mau.bridged_sticker"), names(got));
+        assertEquals(java.util.Set.of("id", "network", "pack_url"), names(got.get("fi.mau.bridged_sticker")));
+    }
+
+    private static java.util.Set<String> names(com.fasterxml.jackson.databind.JsonNode n) {
+        java.util.Set<String> out = new java.util.TreeSet<>();
+        n.fieldNames().forEachRemaining(out::add);
+        return out;
+    }
+
+    @Test
     void anItemFromTheAccountThatIsntAMediaAddressIsNeverTaken() {
         app.unichat.service.picks.SyncedLibrary kept = new app.unichat.service.picks.SyncedLibrary(new MediaLibrary(dir.resolve("l.json")));
         var item = MediaLibrary.json(new Item(Kind.STICKER, "file:///etc/passwd", "image/png", 1, 1, null));
-        var entry = com.fasterxml.jackson.databind.node.JsonNodeFactory.instance.objectNode().put("pos", 0);
+        var entry = com.fasterxml.jackson.databind.node.JsonNodeFactory.instance.objectNode().put("at", 1);
         entry.set("item", item);
         Map<String, com.fasterxml.jackson.databind.@org.jspecify.annotations.Nullable JsonNode> planted = new java.util.HashMap<>();
         planted.put("fav STICKER url:file:///etc/passwd", entry);

@@ -29,6 +29,11 @@ final class Stamps {
      * is anyone's who gets into it, and every entry is looked at each round).
      */
     static final int MAX = 200_000;
+    /**
+     * How far ahead of this computer's clock an entry may be stamped: another computer's clock a little ahead. Further is
+     * a time no clock gives (planted, or a clock gone wrong), left out: it would win over every change for good.
+     */
+    static final java.time.Duration AHEAD = java.time.Duration.ofDays(1);
 
     /** An entry's key made of these parts, in order. */
     static String key(String... parts) {
@@ -93,7 +98,8 @@ final class Stamps {
             if (same(was, is)) continue;
             Stamp held = out.get(k);
             if (held != null && same(held.value(), is)) continue; // as the entries have it already (taken in here)
-            out.put(k, is == null ? Stamp.removed(now) : new Stamp(is, now));
+            Instant at = held != null && !held.at().isBefore(now) ? held.at().plusMillis(1) : now; // after what it changes
+            out.put(k, is == null ? Stamp.removed(at) : new Stamp(is, at));
         }
         return out;
     }
@@ -121,16 +127,16 @@ final class Stamps {
     }
 
     /**
-     * The entries {@code n} holds; one that isn't one (no time, neither a value nor a removal) is left out, and more
-     * than {@link #MAX} is refused whole.
+     * The entries {@code n} holds; one that isn't one (no time, neither a value nor a removal) or stamped after
+     * {@code latest} (null: any time, this computer's own file) is left out, and more than {@link #MAX} is refused whole.
      */
-    static Map<String, Stamp> read(JsonNode n) throws IOException {
+    static Map<String, Stamp> read(JsonNode n, @Nullable Instant latest) throws IOException {
         Map<String, Stamp> out = new TreeMap<>();
         if (!n.isObject()) return out;
-        if (n.size() > MAX) throw new IOException("A merged part holding more than " + MAX + " entries");
+        if (n.size() > MAX) throw new TooMany();
         for (var e : n.properties()) {
             Stamp s = stamp(e.getValue());
-            if (s != null) out.put(e.getKey(), s);
+            if (s != null && (latest == null || !s.at().isAfter(latest))) out.put(e.getKey(), s);
         }
         return out;
     }
@@ -146,6 +152,25 @@ final class Stamps {
         if (e.path("gone").asBoolean(false)) return Stamp.removed(at);
         JsonNode v = e.get("v");
         return v == null || v.isMissingNode() ? null : new Stamp(v, at);
+    }
+
+    /** A file of more than {@link #MAX} entries: not one of ours. */
+    static final class TooMany extends IOException {
+        private static final long serialVersionUID = 1L;
+
+        TooMany() {
+            super("A merged part holding more than " + MAX + " entries");
+        }
+    }
+
+    /** The values of {@code tag}'s family, under its own keys. */
+    static Map<String, JsonNode> own(Map<String, JsonNode> tagged, String tag) {
+        Map<String, JsonNode> out = new TreeMap<>();
+        tagged.forEach((k, v) -> {
+            List<String> p = parts(k);
+            if (p.size() == 2 && p.get(0).equals(tag)) out.put(p.get(1), v);
+        });
+        return out;
     }
 
     /** What {@link #json} writes, as one text to hash: the same entries, the same text. */

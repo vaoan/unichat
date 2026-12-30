@@ -25,6 +25,8 @@ final class VaultCrypto {
     private static final int SALT = 16;
     private static final int NONCE = 12;
     private static final int TAG_BITS = 128;
+    /** How much longer a sealed file is than what it seals: its version, nonce and tag. */
+    static final int OVERHEAD = 1 + NONCE + TAG_BITS / 8;
     private static final int ARGON_KIB = 64 * 1024;
     private static final int ARGON_ITERATIONS = 3;
     private static final SecureRandom RANDOM = new SecureRandom();

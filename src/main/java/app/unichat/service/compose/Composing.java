@@ -156,6 +156,16 @@ public final class Composing {
         return picking;
     }
 
+    /** A chat's draft came from another computer ({@code was}: before): each window showing it puts it in its box. */
+    public void draftCame(String chatId, String was, String now) {
+        List<Box> boxes = new ArrayList<>();
+        synchronized (windows) {
+            windows.values().forEach(p -> boxes.add(p.box));
+            held.values().forEach(p -> boxes.add(p.box));
+        }
+        for (Box b : boxes) b.ai().cameElsewhere(chatId, was, now);
+    }
+
     /** {@code window}'s message box: the same one each time while it's kept. */
     public MessageBox box(String window) {
         return of(window);

@@ -30,12 +30,14 @@ class AiAcrossComputersTest {
 
     @BeforeEach
     void keep() {
+        VaultParts.accountOpens = false;
         portableWere = Settings.get().portable();
         keysWere = VaultComputer.kept();
     }
 
     @AfterEach
     void putBack() {
+        VaultParts.accountOpens = true;
         Settings.get().replacePortable(portableWere, k -> false);
         keysWere.forEach(Settings.get()::set);
     }
@@ -55,8 +57,11 @@ class AiAcrossComputersTest {
         try (FakeDav cloud = new FakeDav("u", "p")) {
             WritingStyle macStyle = WritingStyle.in(dir.resolve("mac-style"));
             WritingStyle pcStyle = WritingStyle.in(dir.resolve("pc-style"));
-            VaultComputer mac = new VaultComputer(cloud, dir, MAC, false, kept(macStyle, "mac"));
-            VaultComputer pc = new VaultComputer(cloud, dir, PC, false, kept(pcStyle, "pc"));
+            WebDav dav = new WebDav(cloud.url(), "u", "p");
+            Vault.Created made = Vault.create(dav, MAC, "Mac");
+            Vault.Computer pcWay = Vault.addComputer(dav, made.vk(), PC, "PC"); // the corrections hold messages: only in the vault
+            VaultComputer mac = new VaultComputer(cloud, dir, MAC, false, kept(macStyle, "mac")).opened(made.info(), made.computer());
+            VaultComputer pc = new VaultComputer(cloud, dir, PC, false, kept(pcStyle, "pc")).opened(made.info(), pcWay);
             assertNull(mac.round().error());
             assertNull(pc.round().error());
             macStyle.addCorrection("hola", "Hola!");

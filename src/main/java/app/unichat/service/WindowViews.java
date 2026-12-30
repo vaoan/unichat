@@ -121,6 +121,7 @@ public final class WindowViews {
         this.openChats = new OpenChats(svc, PinnedMessages.get(), toasts::tell, this::cloud);
         this.demos = new SnapshotDemos(svc, openChats);
         this.composing = new app.unichat.service.compose.Composing(svc, later, clock, toasts, work, states::of);
+        states.onDraftCame(composing::draftCame); // a draft from another computer: into the box showing its chat
     }
 
     /**

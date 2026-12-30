@@ -81,12 +81,12 @@ final class VaultMove {
      * What's plain of ours in the account: the settings files' paths, the text files' names of each computer without a
      * slot that was sending plain when the move started, those of each computer of the vault (left from before it opened
      * the vault there), and those of any other folder (put in through the account, or a computer that came later: named,
-     * never taken).
+     * never taken); and the favourites' own copies and their list ({@link CopiesPart}), moved in as a settings file is.
      */
-    private record Found(List<String> settings, Map<String, List<String>> texts, Map<String, List<String>> ofTheVault,
+    private record Found(List<String> settings, List<String> copies, Map<String, List<String>> texts, Map<String, List<String>> ofTheVault,
                          Map<String, List<String>> unknown, List<String> sealedOnly) {
         boolean none() {
-            return settings.isEmpty() && texts.isEmpty() && unknown.isEmpty() && sealedOnly.isEmpty();
+            return settings.isEmpty() && copies.isEmpty() && texts.isEmpty() && unknown.isEmpty() && sealedOnly.isEmpty();
         }
     }
 
@@ -213,7 +213,7 @@ final class VaultMove {
         for (String machine : List.copyOf(texts.keySet())) {
             if (!senders.contains(machine)) unknown.put(machine, texts.remove(machine));
         }
-        return new Found(settings, texts, ofTheVault, unknown, sealedOnly);
+        return new Found(settings, CopiesPart.plainFiles(plain), texts, ofTheVault, unknown, sealedOnly);
     }
 
     /**
@@ -263,7 +263,7 @@ final class VaultMove {
     private static boolean carry(Storage plain, Storage sealed, Found found, Pass pass, Tally t) {
         boolean all = true;
         boolean delete = pass != Pass.TAKE;
-        for (String path : found.settings()) {
+        for (String path : java.util.stream.Stream.concat(found.settings().stream(), found.copies().stream()).toList()) {
             if (pass == Pass.TAKE) continue;
             try {
                 all &= pass == Pass.DROP ? deleteIfSame(plain, path, plain.stamp(path), t) : settingIn(plain, sealed, path, t);
@@ -287,11 +287,11 @@ final class VaultMove {
      */
     private static boolean settingIn(Storage plain, Storage sealed, String path, Tally t) throws IOException {
         String stamp = plain.stamp(path);
-        byte[] mine = stamp == null ? null : plain.get(path);
+        byte[] mine = stamp == null ? null : plain.get(path, CopiesPart.MAX_BYTES);
         if (mine == null) return false; // gone meanwhile: the next round looks again
         byte[] kept = sealed.get(path);
         if (kept == null) {
-            sealed.mkdirs(SETTINGS_DIR);
+            sealed.mkdirs(path.substring(0, path.lastIndexOf('/')));
             sealed.put(path, mine);
             kept = sealed.get(path);
         }
@@ -405,6 +405,7 @@ final class VaultMove {
     private static String signature(Storage plain, Found found) throws IOException {
         StringBuilder b = new StringBuilder();
         for (String path : found.settings()) b.append(path).append('=').append(plain.stamp(path)).append('\n');
+        for (String path : found.copies()) b.append(path).append('=').append(plain.stamp(path)).append('\n');
         for (String path : found.sealedOnly()) b.append(path).append('=').append(plain.stamp(path)).append('\n');
         for (Map.Entry<String, List<String>> m : found.texts().entrySet()) {
             String folder = TextSync.ROOT + "/" + m.getKey();

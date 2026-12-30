@@ -57,6 +57,11 @@ final class PreferenceEntries {
         });
     }
 
+    /** The merge's chats and folders as a whole file of before holds them. */
+    static ObjectNode whole(Map<String, JsonNode> live) {
+        return file(JSON.createObjectNode(), Stamps.own(live, TAG));
+    }
+
     private static Map<String, JsonNode> nonNull(Map<String, @Nullable JsonNode> all) {
         Map<String, JsonNode> out = new TreeMap<>();
         all.forEach((k, v) -> { if (v != null) out.put(k, v); });

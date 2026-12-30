@@ -220,15 +220,14 @@ public final class Settings implements Preferences {
 
     /**
      * Another computer's settings taken in key by key (merged in the cloud): a null value removes its key. A key of this
-     * computer's is never taken in, unless {@code alsoThese} names it (a choice kept beside this computer's own keys).
-     * Told once, as many; whether any changed.
+     * computer's is never taken in. Told once, as many; whether any changed.
      */
-    public synchronized boolean adoptEntries(java.util.Map<String, @Nullable String> values, java.util.Set<String> alsoThese) {
+    public synchronized boolean adoptEntries(java.util.Map<String, @Nullable String> values) {
         boolean any = false;
         for (var e : values.entrySet()) {
             String k = e.getKey();
             String v = e.getValue();
-            if (staysOnThisMachine(k) && !alsoThese.contains(k)) continue;
+            if (staysOnThisMachine(k)) continue;
             if (java.util.Objects.equals(holder(k).getProperty(k), v)) continue;
             if (v == null) holder(k).remove(k);
             else holder(k).setProperty(k, v);

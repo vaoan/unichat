@@ -172,7 +172,8 @@ public final class CloudTexts {
         }
         if (open || media) out.add(new Came("texts", n == null || n.textsDamaged().isEmpty()));
         if (open) {
-            for (CloudSync.Part p : List.of(CloudSync.Part.SECRETS, CloudSync.Part.PINNED, CloudSync.Part.TRANSCRIPTS, CloudSync.Part.SESSIONS)) {
+            for (CloudSync.Part p : List.of(CloudSync.Part.SECRETS, CloudSync.Part.PINNED, CloudSync.Part.TRANSCRIPTS, CloudSync.Part.SESSIONS,
+                    CloudSync.Part.WRITTEN)) {
                 out.add(new Came(p.name().toLowerCase(Locale.ROOT), !unopened.contains(p)));
             }
         }

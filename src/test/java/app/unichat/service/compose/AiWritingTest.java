@@ -69,6 +69,18 @@ class AiWritingTest {
     }
 
     @Test
+    void aDraftFromAnotherComputerLandsInTheBoxShowingItsChatUnlessSomethingWasTypedThere() {
+        states.adoptDrafts(java.util.Map.of(chat, "escrito en el portátil"));
+        assertEquals(List.of(new Writing.BoxText(chat, "escrito en el portátil", 22, 22)), put, "the box showing it has it at once");
+        box.typed(chat, "escrito en el portátil, y aquí más");
+        states.adoptDrafts(java.util.Map.of(chat, "otra vez allá"));
+        assertEquals(1, put.size(), "never over what was typed here since");
+        states.adoptDrafts(java.util.Map.of(other, "para el otro"));
+        assertEquals(1, put.size(), "a chat not shown reads it when opened");
+        assertEquals("para el otro", states.of("w").draft(other));
+    }
+
+    @Test
     void aDraftLandsInTheBoxOfTheChatShownWithItsUndoSaid() {
         writers(answering("Claro, el sábado"));
         writing.pressAi(chat, AiLooks.REPLY.id(), "sí pero el sábado");

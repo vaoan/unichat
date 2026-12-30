@@ -31,6 +31,12 @@ final class StyleText {
         });
     }
 
+    /** The merge's text as a file of before holds it. */
+    static Map<String, String> whole(Map<String, JsonNode> live) {
+        JsonNode v = Stamps.own(live, TAG).get(TEXT);
+        return v == null ? Map.of() : Map.of(FILE, v.asText());
+    }
+
     /** A file of before's text, as its entry. */
     static Map<String, JsonNode> of(Bundle old) {
         String text = old.settings().getOrDefault(FILE, "");

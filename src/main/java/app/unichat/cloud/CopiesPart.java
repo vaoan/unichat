@@ -1,5 +1,6 @@
 package app.unichat.cloud;
 
+import app.unichat.support.CopyName;
 import app.unichat.support.PathParts;
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
@@ -11,9 +12,10 @@ import java.nio.file.Files;
 import java.nio.file.Path;
 import java.nio.file.StandardCopyOption;
 import java.time.Instant;
+import java.util.ArrayList;
+import java.util.List;
 import java.util.Set;
 import java.util.TreeSet;
-import java.util.regex.Pattern;
 import java.util.stream.Collectors;
 import java.util.stream.Stream;
 
@@ -23,14 +25,12 @@ import java.util.stream.Stream;
  * is a file of its own under {@link #DIR}, listed in {@link #INDEX}. Each round a copy here that the account lacks goes
  * up; one the account has of a favourite here without a copy comes down; and one of no favourite any more goes from the
  * account (the library's part ran first, so the favourites are the merged ones). Two computers writing the list at once
- * lose nothing for long: a copy left out goes up again next round. Only a name a copy has here ({@link #NAME}) of a
+ * lose nothing for long: a copy left out goes up again next round. Only a name a copy has here ({@link CopyName}) of a
  * favourite here ever becomes a file, at most {@link #MAX_BYTES} long.
  */
 final class CopiesPart implements AccountPart {
     static final String DIR = "Unichat/Library";
     static final String INDEX = DIR + "/copies.json";
-    /** A copy's name: the favourite's hash and the file's own extension. */
-    static final Pattern NAME = Pattern.compile("([0-9a-f]{64})(\\.[a-z0-9]{1,8})?");
     /** The largest copy taken (a favourite GIF is a few megabytes). */
     static final long MAX_BYTES = 32L << 20;
     private static final ObjectMapper JSON = new ObjectMapper();
@@ -48,7 +48,7 @@ final class CopiesPart implements AccountPart {
         Set<String> wanted = copies.wanted().get();
         Set<String> here = here(wanted);
         String stamp = dav.stamp(INDEX);
-        Set<String> listed = stamp == null ? Set.of() : stamp.equals(seenStamp) ? seen : read(dav.get(INDEX));
+        Set<String> listed = stamp == null ? Set.of() : stamp.equals(seenStamp) ? seen : list(dav);
         Set<String> kept = new TreeSet<>();
         boolean came = false;
         for (String name : listed) {
@@ -91,7 +91,7 @@ final class CopiesPart implements AccountPart {
         if (!Files.isDirectory(dir)) return Set.of();
         try (Stream<Path> files = Files.list(dir)) {
             return files.filter(Files::isRegularFile).map(PathParts::name)
-                .filter(n -> NAME.matcher(n).matches() && wanted.contains(hash(n))).collect(Collectors.toCollection(TreeSet::new));
+                .filter(n -> CopyName.is(n) && wanted.contains(hash(n))).collect(Collectors.toCollection(TreeSet::new));
         }
     }
 
@@ -101,7 +101,7 @@ final class CopiesPart implements AccountPart {
         Path dir = copies.folder();
         if (!Files.isDirectory(dir)) return false;
         try (Stream<Path> files = Files.list(dir)) {
-            return files.map(PathParts::name).anyMatch(n -> NAME.matcher(n).matches() && hash(n).equals(h));
+            return files.map(PathParts::name).anyMatch(n -> CopyName.is(n) && hash(n).equals(h));
         }
     }
 
@@ -110,17 +110,28 @@ final class CopiesPart implements AccountPart {
         Path dir = Files.createDirectories(copies.folder());
         Path tmp = dir.resolve(name + ".download");
         try {
-            if (!dav.get(DIR + "/" + name, tmp) || Files.size(tmp) > MAX_BYTES) return false;
+            if (!dav.get(DIR + "/" + name, tmp, MAX_BYTES)) return false;
             Files.move(tmp, dir.resolve(name), StandardCopyOption.REPLACE_EXISTING, StandardCopyOption.ATOMIC_MOVE);
             return true;
+        } catch (Storage.TooLarge e) {
+            return false; // not a copy of ours: left there, never here
         } finally {
             Files.deleteIfExists(tmp);
         }
     }
 
     private static String hash(String name) {
-        var m = NAME.matcher(name);
-        return m.matches() ? m.group(1) : "";
+        String h = CopyName.hash(name);
+        return h == null ? "" : h;
+    }
+
+    /** The account's list, or none when it's larger than any list of ours. */
+    private static Set<String> list(Storage dav) throws IOException {
+        try {
+            return read(dav.get(INDEX, EntriesPart.MAX_BYTES));
+        } catch (Storage.TooLarge e) {
+            return Set.of();
+        }
     }
 
     /** The names listed, each one of ours; nothing from what isn't the list. */
@@ -129,10 +140,22 @@ final class CopiesPart implements AccountPart {
         if (data == null) return out;
         try {
             for (JsonNode n : JSON.readTree(data).path("copies")) {
-                if (n.isTextual() && NAME.matcher(n.asText()).matches()) out.add(n.asText());
+                if (n.isTextual() && CopyName.is(n.asText())) out.add(n.asText());
             }
         } catch (IOException | RuntimeException e) {
             out.clear();
+        }
+        return out;
+    }
+
+    /**
+     * The copies and their list found plain in the account, to move into the vault once it opens ({@code VaultMove}):
+     * only names of ours. Turned off, nothing comes out: each computer puts its own copies back plain at its next round.
+     */
+    static List<String> plainFiles(Storage plain) throws IOException {
+        List<String> out = new ArrayList<>();
+        for (String name : plain.list(DIR)) {
+            if (CopyName.is(name) || name.equals(INDEX.substring(DIR.length() + 1))) out.add(DIR + "/" + name);
         }
         return out;
     }

@@ -41,7 +41,9 @@ class EveryFlagTravelsTest {
         Computer(String name, Path dir) {
             prefs = new PreferencesFile(dir.resolve(name + ".json"), dir.resolve(name + "-seen.json"));
             part = new EntriesPart(PATH, "test-" + name, dir.resolve(name), java.util.List.of(PreferenceEntries.family(prefs::json, prefs::replace)),
-                now -> Bundle.of(name, now, Map.of(), Bundle.readPreferences(prefs.json())), old -> PreferenceEntries.tagged(old.preferences()));
+                new EntriesPart.Before(now -> Bundle.of(name, now, Map.of(), Bundle.readPreferences(prefs.json())),
+                    old -> PreferenceEntries.tagged(old.preferences()),
+                    live -> Bundle.of(name, Instant.EPOCH, Map.of(), PreferenceEntries.whole(live))));
         }
 
         boolean archived(String key) { return prefs.current(key).archived(); }

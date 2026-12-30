@@ -68,7 +68,7 @@ final class VaultParts {
      * @param personal what only the vault carries, as the app hands it
      * @param dataDir this computer's data folder, where the sessions it holds are kept ({@link SessionsPart#FILE})
      */
-    VaultParts(CloudInputs.Personal personal, Path dataDir) {
+    VaultParts(CloudInputs.Personal personal, Path dataDir, List<EntryFamily> written) {
         Supplier<byte[]> pins = personal.pins();
         Consumer<byte[]> adoptPins = personal.adoptPins();
         Path folder = personal.transcripts();
@@ -79,9 +79,13 @@ final class VaultParts {
             now -> Bundle.of(Cloud.machine(), now, Settings.get().vaultSecrets(), null),
             theirs -> Settings.get().adoptVaultSecrets(theirs.settings()));
         // Merged per chat and message: a pin made on one computer and one taken away on another both stand.
-        EntriesPart pinned = new EntriesPart(PINNED_FILE, "pinned", dataDir, List.of(PinEntries.family(pins, adoptPins)),
-            now -> Bundle.of(Cloud.machine(), now, Map.of(PINNED, new String(pins.get(), StandardCharsets.UTF_8)), null), PinEntries::tagged);
-        this.parts = List.of(secrets, pinned, sessions.part());
+        EntriesPart pinned = new EntriesPart(PINNED_FILE, "pinned", dataDir, List.of(PinEntries.family(pins, adoptPins)), new EntriesPart.Before(
+            now -> Bundle.of(Cloud.machine(), now, Map.of(PINNED, new String(pins.get(), StandardCharsets.UTF_8)), null), PinEntries::tagged,
+            live -> Bundle.of(Cloud.machine(), Instant.EPOCH, PinEntries.whole(live), null)));
+        // What the person wrote (drafts, what the AI learned from): never plain in the account. New: no Unichat of before has it.
+        EntriesPart wrote = new EntriesPart(CloudSync.Part.WRITTEN.path(), "written", dataDir, written, new EntriesPart.Before(
+            now -> Bundle.of(Cloud.machine(), now, Map.of(), null), old -> Map.of(), live -> Bundle.of(Cloud.machine(), Instant.EPOCH, Map.of(), null)));
+        this.parts = written.isEmpty() ? List.of(secrets, pinned, sessions.part()) : List.of(secrets, pinned, sessions.part(), wrote);
         this.transcripts = new MergedPart(TRANSCRIPTS_FILE, () -> transcriptsIn(folder), name -> Cloud.read(folder.resolve(name)),
             theirs -> theirs.forEach((name, text) -> {
                 if (TRANSCRIPT.matcher(name).matches() && !Files.exists(folder.resolve(name))) Cloud.write(folder.resolve(name), text);

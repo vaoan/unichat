@@ -188,44 +188,56 @@ class ChoicesAcrossComputersTest {
     }
 
     @Test
-    void theCloudsTwoSwitchesTravelButNeverTheAccountsLogin() throws Exception {
+    void theCloudsSwitchesAndLoginAreEachComputersOwnWhateverTheAccountSays() throws Exception {
         try (FakeDav cloud = new FakeDav("u", "p")) {
             VaultComputer mac = computer(cloud, MAC);
             VaultComputer pc = computer(cloud, PC);
             ok(mac.round());
             ok(pc.round());
-            mac.set(CloudAccount.MEDIA_SWITCH, "false"); // "Upload media" off on the Mac
+            pc.set(CloudAccount.MEDIA_SWITCH, "false"); // "Upload media" off on the PC
+            mac.set(CloudAccount.MEDIA_SWITCH, "true");
+            mac.set("ui.theme", "DARK");
             ok(mac.round());
-            ok(pc.round());
-            assertEquals("false", pc.get(CloudAccount.MEDIA_SWITCH), "off on the PC too");
             byte[] file = Present.of(cloud.files.get(CloudAccount.SETTINGS_FILE));
-            for (String secret : List.of("cloud.url", "cloud.user", "cloud.secret", "cloud.machine", "cloud.base.settings")) {
+            planted(cloud, CloudAccount.MEDIA_SWITCH, "true"); // put in through the account
+            ok(pc.round());
+            assertEquals("DARK", pc.get("ui.theme"));
+            assertEquals("false", pc.get(CloudAccount.MEDIA_SWITCH), "the account never turns this computer's uploads on");
+            for (String secret : List.of("cloud.url", "cloud.user", "cloud.secret", "cloud.machine", "cloud.base.settings",
+                    CloudAccount.MEDIA_SWITCH, CloudAccount.SETTINGS_SWITCH)) {
                 assertNull(PartFiles.setting(file, secret), secret + " stays on its computer");
             }
         }
     }
 
     @Test
-    void syncSettingsTurnedOffStillCarriesTheSwitchesSoTurningItOnAgainReachesEveryComputer() throws Exception {
+    void syncSettingsTurnedOffHereKeepsTheAccountOutWhateverItSays() throws Exception {
         try (FakeDav cloud = new FakeDav("u", "p")) {
             VaultComputer mac = computer(cloud, MAC);
             VaultComputer pc = computer(cloud, PC);
             ok(mac.round());
             ok(pc.round());
-            mac.set(CloudAccount.SETTINGS_SWITCH, "false");
+            pc.set(CloudAccount.SETTINGS_SWITCH, "false"); // off on the PC
+            mac.set("ui.theme", "DARK");
             ok(mac.round());
+            planted(cloud, CloudAccount.SETTINGS_SWITCH, "true"); // the account says "on", as late as can be
+            planted(cloud, CloudAccount.MEDIA_SWITCH, "true");
             ok(pc.round());
-            assertEquals("false", pc.get(CloudAccount.SETTINGS_SWITCH), "off on the PC too");
-            pc.set("ui.theme", "DARK"); // while it's off, nothing else goes
+            assertEquals("false", pc.get(CloudAccount.SETTINGS_SWITCH), "still off: the account can't turn it on");
+            assertNull(pc.get("ui.theme"), "nothing came while it's off");
+            pc.set("ui.theme", "LIGHT");
             ok(pc.round());
             ok(mac.round());
-            assertNull(mac.get("ui.theme"), "the PC's theme stayed there");
-            pc.set(CloudAccount.SETTINGS_SWITCH, "true"); // on again, on the PC
-            ok(pc.round());
-            ok(mac.round());
-            assertEquals("true", mac.get(CloudAccount.SETTINGS_SWITCH), "on again on the Mac");
-            ok(mac.round());
-            assertEquals("DARK", mac.get("ui.theme"), "and then the settings go and come again");
+            assertEquals("DARK", mac.get("ui.theme"), "nor went");
         }
+    }
+
+    /** {@code key} set to {@code value} in the account's settings file, stamped later than anything (anyone may write there). */
+    private static void planted(FakeDav cloud, String key, String value) throws java.io.IOException {
+        var json = new com.fasterxml.jackson.databind.ObjectMapper();
+        var file = (com.fasterxml.jackson.databind.node.ObjectNode) json.readTree(cloud.files.get(CloudAccount.SETTINGS_FILE));
+        ((com.fasterxml.jackson.databind.node.ObjectNode) file.get("entries")).putObject(Stamps.key(SettingsEntries.TAG, key))
+            .put("at", java.time.Instant.now().plusSeconds(3600).toString()).put("v", value);
+        cloud.put(CloudAccount.SETTINGS_FILE, json.writeValueAsBytes(file));
     }
 }

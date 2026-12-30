@@ -286,6 +286,17 @@ final class AiWriting {
         if (l != null) l.accept(t);
     }
 
+    /**
+     * {@code chatId}'s draft came from another computer ({@code was} before): into the box at once when it shows that
+     * chat and holds what it was, never over what the person typed here since (theirs is newer, and goes as a change).
+     */
+    void cameElsewhere(String chatId, String was, String now) {
+        synchronized (this) {
+            if (!chatId.equals(box.shown()) || !texts.getOrDefault(chatId, was).equals(was)) return;
+        }
+        put(new Writing.BoxText(chatId, now, now.length(), now.length()));
+    }
+
     /** What the box holds changed: a draft thrown away is forgotten. */
     void typed(String chatId, String text) {
         synchronized (this) {

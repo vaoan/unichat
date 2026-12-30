@@ -42,12 +42,14 @@ public interface CloudInputs {
 
     /**
      * What else the person keeps, merged per entry with the parts it travels in ({@link EntryFamily}): with the settings
-     * (each chat's draft, which chats are marked unread), with what the AI learned (the corrections learned from, the
-     * style's past versions), and the media library (favourites, recents, reactions), its own part.
+     * (which chats are marked unread), what the person wrote, only in the vault (each chat's draft, the corrections the AI
+     * learned from: messages of theirs and of others), with what the AI learned (the style's past versions), and the
+     * media library (favourites, recents, reactions), its own part, with the favourites' own copies.
      */
-    record Kept(List<EntryFamily> settings, List<EntryFamily> ai, @Nullable EntryFamily library, @Nullable Copies copies) {
+    record Kept(List<EntryFamily> settings, List<EntryFamily> written, List<EntryFamily> ai, @Nullable EntryFamily library,
+                @Nullable Copies copies) {
         /** Nothing more than the settings, the chats' choices and the AI's style (tests of other parts). */
-        public static final Kept NONE = new Kept(List.of(), List.of(), null, null);
+        public static final Kept NONE = new Kept(List.of(), List.of(), List.of(), null, null);
     }
 
     /**

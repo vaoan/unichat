@@ -80,6 +80,22 @@ class CloudNamesTest {
     }
 
     @Test
+    void twoCopiesOfAMergedPartMeetPerEntryKeepingWhatEachChangedAndWhatsRemoved() throws Exception {
+        Instant t = Instant.parse("2026-12-29T08:00:00Z");
+        byte[] base = Bundle.of("m", t, Map.of(), null).toBytes();
+        Map<String, Stamp> oldEntries = Map.of(Stamps.key("s", "ui.theme"), new Stamp(com.fasterxml.jackson.databind.node.TextNode.valueOf("DARK"), t.plusSeconds(5)),
+            Stamps.key("s", "ui.lang"), Stamp.removed(t.plusSeconds(6)));
+        Map<String, Stamp> newEntries = Map.of(Stamps.key("s", "ui.lang"), new Stamp(com.fasterxml.jackson.databind.node.TextNode.valueOf("es"), t.plusSeconds(1)),
+            Stamps.key("s", "ui.accent"), new Stamp(com.fasterxml.jackson.databind.node.TextNode.valueOf("blue"), t.plusSeconds(2)));
+        byte[] old = EntriesPart.withEntries(base, oldEntries);
+        byte[] now = EntriesPart.withEntries(base, newEntries);
+        Map<String, Stamp> met = Present.of(EntriesPart.entriesOf(Present.of(CloudNames.winner(CloudAccount.SETTINGS_FILE, old, now, false))));
+        assertEquals(Stamps.merge(oldEntries, newEntries), met, "each entry the later of the two");
+        assertTrue(Present.of(met.get(Stamps.key("s", "ui.lang"))).gone(), "a removal made after it stands");
+        assertNull(CloudNames.winner(CloudAccount.SETTINGS_FILE, EntriesPart.withEntries(base, Map.of()), now, false), "nothing new in the old: the new stays");
+    }
+
+    @Test
     void aFreshAccountGetsOnlyTheNewNames() throws Exception {
         VaultComputer desk = new VaultComputer(cloud, dir, DESK).set("ui.theme", "DARK").write("writing-style.md", "corto")
             .write("texts/here/" + TEXT, "{}\n");

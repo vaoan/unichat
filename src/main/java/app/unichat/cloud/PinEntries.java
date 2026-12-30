@@ -64,6 +64,11 @@ final class PinEntries {
         return out;
     }
 
+    /** The merge's pins as a file of before holds them. */
+    static Map<String, String> whole(Map<String, JsonNode> live) {
+        return Map.of(VaultParts.PINNED, file(Stamps.own(live, TAG)).toString());
+    }
+
     /** A file of before's pins, under their keys in the part. */
     static Map<String, JsonNode> tagged(Bundle old) {
         Map<String, JsonNode> out = new TreeMap<>();

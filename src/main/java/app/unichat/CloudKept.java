@@ -45,8 +45,9 @@ public final class CloudKept {
         SyncedUnread unread = new SyncedUnread(svc);
         SyncedLibrary kept = new SyncedLibrary(library);
         return new CloudInputs.Kept(
-            List.of(new EntryFamily("d", drafts::here, drafts::knows, drafts::adopt), new EntryFamily("u", unread::here, unread::knows, unread::adopt)),
-            List.of(EntryFamily.whole("l", style::learnedEntries, style::adoptLearned), EntryFamily.whole("h", style::historyEntries, style::adoptHistory)),
+            List.of(new EntryFamily("u", unread::here, unread::knows, unread::adopt)),
+            List.of(new EntryFamily("d", drafts::here, drafts::knows, drafts::adopt), EntryFamily.whole("l", style::learnedEntries, style::adoptLearned)),
+            List.of(EntryFamily.whole("h", style::historyEntries, style::adoptHistory)),
             EntryFamily.whole("m", kept::here, kept::adopt),
             new CloudInputs.Copies(copies, () -> favourites(library), name -> FavouriteCopies.arrived(copies, name)));
     }
