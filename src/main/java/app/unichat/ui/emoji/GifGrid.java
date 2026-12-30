@@ -87,7 +87,7 @@ public final class GifGrid extends VBox {
         tiles.next();
         content.getChildren().clear();
         boolean accepted = tab.accepted();
-        TileSections.draw(content.getChildren(), tab, s -> 6, t -> tiles.get(t.a11y() + accepted + t.item().url(), () -> libraryTile(t, accepted)),
+        TileSections.draw(content.getChildren(), tab, s -> 6, t -> tiles.get(t, String.valueOf(accepted), () -> libraryTile(t, accepted)),
                 null);
     }
 

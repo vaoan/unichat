@@ -7,7 +7,6 @@ import app.unichat.model.ConnectionState;
 import app.unichat.model.MediaLibrary;
 import app.unichat.model.MediaLibrary.Item;
 import app.unichat.model.MediaLibrary.Kind;
-import app.unichat.service.MockChatService;
 import app.unichat.api.WindowState;
 import app.unichat.service.WindowStates;
 import app.unichat.settings.Settings;
@@ -100,7 +99,7 @@ class KeptAcrossComputersTest {
     }
 
     /** The demo's chats, online at once (a demo starts connecting). */
-    private static final class OnlineDemo extends MockChatService {
+    private static final class OnlineDemo extends app.unichat.service.CopiesMock {
         private final boolean online;
 
         OnlineDemo(boolean online) {
@@ -108,6 +107,14 @@ class KeptAcrossComputersTest {
         }
 
         @Override public ConnectionState connectionState() { return online ? ConnectionState.ONLINE : ConnectionState.CONNECTING; }
+
+        /** The favourites' copies the core was told came from another computer, each round's by file. */
+        final List<java.util.Set<String>> copiesCame = new java.util.concurrent.CopyOnWriteArrayList<>();
+
+        @Override public void copiesArrived(java.util.Set<String> names) {
+            copiesCame.add(names);
+            super.copiesArrived(names);
+        }
     }
 
     private static Item sticker(String id) {
@@ -228,15 +235,34 @@ class KeptAcrossComputersTest {
             Side mac = new Side(dir, cloud, MAC);
             Side pc = new Side(dir, cloud, PC);
             Item uno = sticker("uno");
+            Item dos = sticker("dos");
             mac.library.toggleFavorite(uno);
+            mac.library.toggleFavorite(dos);
             String name = app.unichat.matrix.FavouriteCopies.name(uno.url());
-            java.nio.file.Files.createDirectories(mac.copies);
-            java.nio.file.Files.write(mac.copies.resolve(name + ".webp"), new byte[] {1, 2, 3}); // saved on the Mac
-            java.nio.file.Files.write(mac.copies.resolve("not-ours.webp"), new byte[] {9});
-            mac.round();
-            pc.round();
-            assertEquals(List.of((byte) 1, (byte) 2, (byte) 3), bytes(pc.copies.resolve(name + ".webp")), "the copy came whole");
-            assertTrue(java.nio.file.Files.exists(pc.copies.resolve(name + ".elsewhere")), "marked: its address is the Mac's server's");
+            String other = app.unichat.matrix.FavouriteCopies.name(dos.url());
+            app.unichat.service.picks.Picking picking = app.unichat.service.WindowViews.ofItsOwn(pc.svc).composing().picking();
+            picking.useLibrary(pc.library);
+            java.util.concurrent.atomic.AtomicInteger told = new java.util.concurrent.atomic.AtomicInteger();
+            picking.picks("w").onChanged(told::incrementAndGet);
+            try {
+                mac.round();
+                pc.round(); // the favourites are on the PC, their copies not yet
+                java.nio.file.Files.createDirectories(mac.copies);
+                java.nio.file.Files.write(mac.copies.resolve(name + ".webp"), new byte[] {1, 2, 3}); // saved on the Mac
+                java.nio.file.Files.write(mac.copies.resolve(other + ".webm"), new byte[] {4});
+                java.nio.file.Files.write(mac.copies.resolve("not-ours.webp"), new byte[] {9});
+                mac.round();
+                int before = told.get();
+                pc.round();
+                assertEquals(List.of((byte) 1, (byte) 2, (byte) 3), bytes(pc.copies.resolve(name + ".webp")), "the copy came whole");
+                assertTrue(java.nio.file.Files.exists(pc.copies.resolve(name + ".elsewhere")), "marked: its address is the Mac's server's");
+                assertEquals(List.of(java.util.Set.of(name + ".webp", other + ".webm")), pc.svc.copiesCame,
+                        "the core is told the round's copies came, once, to draw and send them from the copies");
+                assertEquals(before + 1, told.get(), "and every window's picks hear it once, to draw the favourites again");
+                assertEquals(List.of(), mac.svc.copiesCame, "the Mac's own came from nowhere");
+            } finally {
+                picking.stop();
+            }
             assertFalse(java.nio.file.Files.exists(pc.copies.resolve("not-ours.webp")));
             assertFalse(java.nio.file.Files.exists(mac.copies.resolve(name + ".elsewhere")), "the Mac's own isn't marked");
 
@@ -244,6 +270,30 @@ class KeptAcrossComputersTest {
             pc.round();
             mac.round();
             assertFalse(cloud.files.containsKey(CopiesPart.DIR + "/" + name + ".webp"), "the account's copy goes with it");
+        }
+    }
+
+    /** A round that fails after some copies came still tells them: next round they're here, and never told again. */
+    @Test
+    void copiesThatCameBeforeTheRoundFailedAreStillTold() throws Exception {
+        try (FakeDav cloud = new FakeDav("u", "p")) {
+            Side mac = new Side(dir, cloud, MAC);
+            Side pc = new Side(dir, cloud, PC);
+            List<String> names = new java.util.ArrayList<>();
+            for (String id : List.of("uno", "dos")) {
+                Item i = sticker(id);
+                mac.library.toggleFavorite(i);
+                names.add(app.unichat.matrix.FavouriteCopies.name(i.url()) + ".webp");
+            }
+            names.sort(java.util.Comparator.naturalOrder()); // the order the account's list is gone through
+            java.nio.file.Files.createDirectories(mac.copies);
+            for (String n : names) java.nio.file.Files.write(mac.copies.resolve(n), new byte[] {1});
+            mac.round();
+            cloud.failReadOnce.add(CopiesPart.DIR + "/" + names.get(1)); // the network drops after the first came
+            var _ = pc.computer.round();
+            assertTrue(cloud.failReadOnce.isEmpty(), "the second copy's read failed");
+            pc.round();
+            assertEquals(List.of(java.util.Set.of(names.get(0)), java.util.Set.of(names.get(1))), pc.svc.copiesCame);
         }
     }
 

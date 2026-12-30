@@ -588,6 +588,7 @@ public class MockChatService implements ChatService, FolderForwarding {
 
     final void fireAccounts() { listeners.forEach(Listener::accountsChanged); }
 
+
     // ---------------------------------------------------------------- simulation
 
     /**

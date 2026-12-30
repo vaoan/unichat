@@ -49,6 +49,9 @@ public final class CloudKept {
             List.of(new EntryFamily("d", drafts::here, drafts::knows, drafts::adopt), EntryFamily.whole("l", style::learnedEntries, style::adoptLearned)),
             List.of(EntryFamily.whole("h", style::historyEntries, style::adoptHistory)),
             EntryFamily.whole("m", kept::here, kept::adopt),
-            new CloudInputs.Copies(copies, () -> favourites(library), name -> FavouriteCopies.arrived(copies, name)));
+            new CloudInputs.Copies(copies, () -> favourites(library), names -> {
+                names.forEach(name -> FavouriteCopies.arrived(copies, name));
+                if (svc instanceof app.unichat.service.KeptCopies k) k.copiesArrived(names);
+            }));
     }
 }

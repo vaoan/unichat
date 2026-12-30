@@ -73,7 +73,7 @@ public final class StickerGrid extends ScrollPane {
         content.getChildren().remove(1, content.getChildren().size()); // all but the search, which keeps the focus
         Picks.MediaTab tab = picks.stickerTab(chatId(), search.getText());
         boolean accepted = tab.accepted();
-        Function<Picks.Tile, Node> tile = t -> tiles.get(t.a11y() + accepted + t.item().url(), () -> tile(t, accepted, () -> () -> { }));
+        Function<Picks.Tile, Node> tile = t -> tiles.get(t, String.valueOf(accepted), () -> tile(t, accepted, () -> () -> { }));
         TileSections.draw(content.getChildren(), tab, s -> 6, tile,
                 () -> Icons.iconButton(Icons.REPLAY, I18n.t("library.rebuildFavorites"), picks::rebuildFavorites));
         content.getChildren().addAll(sets.nodes(tab, tile, this::bringIntoView));

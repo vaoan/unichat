@@ -51,7 +51,8 @@ import static app.unichat.support.Urls.enc;
  * End-to-end encryption is not supported: bridges must be configured without encryption.
  */
 @SuppressWarnings({"PMD.TooManyMethods", "PMD.ExcessivePublicCount"}) // ChatService's and BridgeAccess's whole interfaces
-public final class MatrixChatService implements ChatService, BridgeAccess, FolderForwarding, LoadsOlderChats {
+public final class MatrixChatService implements ChatService, BridgeAccess, FolderForwarding, LoadsOlderChats,
+        app.unichat.service.KeptCopies {
     private static final String HISTORY_FILTER = "{\"lazy_load_members\":true}";
     private final MatrixClient client;
     private final String userId;
@@ -657,6 +658,10 @@ public final class MatrixChatService implements ChatService, BridgeAccess, Folde
     @Override public @Nullable Chat chat(String chatId) { return core.chat(chatId); }
     @Override public void keepCached(java.util.Collection<String> urls) { media.keep(urls); }
     @Override public void keepSaved(java.util.Collection<String> urls) { media.save(urls); }
+    @Override public boolean hasCopy(String url) { return media.hasCopy(url); }
+    @Override public void copiesArrived(Set<String> names) { media.copiesArrived(names); }
+    @Override public void addCopiesListener(Runnable r) { media.addCopiesListener(r); }
+    @Override public void removeCopiesListener(Runnable r) { media.removeCopiesListener(r); }
     @Override public CompletableFuture<Path> preview(String url) { return media.preview(url); }
     @Override public CompletableFuture<Path> media(@Nullable String url, int width, int height) { return media.media(url, width, height); }
     @Override public CompletableFuture<Path> media(@Nullable String url, int width, int height, java.util.function.DoubleConsumer progress) {

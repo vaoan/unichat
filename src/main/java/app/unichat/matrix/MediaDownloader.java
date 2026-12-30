@@ -20,6 +20,7 @@ import java.nio.file.Files;
 import java.nio.file.Path;
 import java.nio.file.StandardCopyOption;
 import java.util.Map;
+import java.util.Set;
 import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.ExecutorService;
@@ -39,20 +40,23 @@ final class MediaDownloader {
     private static final String MEDIA = "media";
     private static final String STICKERS = "sticker-cache";
 
-    private volatile java.util.Set<String> pinned = java.util.Set.of();
+    private volatile Set<String> pinned = Set.of();
     private final SavedMedia saved;
+    /** Who hears that favourites got their copy ({@code service.KeptCopies}). */
+    private final java.util.List<Runnable> copiesHeard = new java.util.concurrent.CopyOnWriteArrayList<>();
 
     MediaDownloader(MatrixClient client, ExecutorService io) {
         this.client = client;
         this.io = io;
         saved = new SavedMedia(FavouriteCopies.folder(), url -> media(url, 0, 0), FavouriteCopies::name, io, 60);
+        saved.onCopies(() -> copiesHeard.forEach(Runnable::run));
     }
 
     /**
      * The {@code file:} addresses this computer may open: only files we sent (their local echo). A message's address is
      * its sender's to choose, so any other {@code file:} one, a file of this computer or a share on another, is refused.
      */
-    private final java.util.Set<String> ownFiles = ConcurrentHashMap.newKeySet();
+    private final Set<String> ownFiles = ConcurrentHashMap.newKeySet();
 
     /** {@code file} is one we are sending: its message shows it from disk until the server has it. */
     void ownFile(Path file) {
@@ -212,6 +216,25 @@ final class MediaDownloader {
     /** The favourites from now on, each with its own copy. */
     void save(java.util.Collection<String> urls) {
         saved.keep(urls);
+    }
+
+    /** Whether {@code url}'s favourite has its own copy ({@link SavedMedia#hasCopy}). */
+    boolean hasCopy(String url) {
+        return saved.hasCopy(url);
+    }
+
+    /** {@code files}, favourites' copies, came from another computer ({@link SavedMedia#arrived}). */
+    void copiesArrived(Set<String> files) {
+        saved.arrived(files);
+    }
+
+    /** {@code r} hears each time favourites got their copy ({@link SavedMedia#onCopies}). */
+    void addCopiesListener(Runnable r) {
+        copiesHeard.add(r);
+    }
+
+    void removeCopiesListener(Runnable r) {
+        copiesHeard.remove(r);
     }
 
     /** Whether {@code url}'s saved copy came from another computer ({@link SavedMedia#fromElsewhere}). */

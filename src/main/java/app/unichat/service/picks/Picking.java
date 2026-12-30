@@ -72,6 +72,7 @@ public final class Picking {
         this.shelf = new StickerShelf(svc, () -> now.getAsLong(), this::tell); // NOPMD: LambdaCanBeMethodReference, now is read at each ask (useClock changes it)
         library.addListener(libraryChanged);
         svc.addListener(packs);
+        if (svc instanceof app.unichat.service.KeptCopies k) k.addCopiesListener(copiesCame);
         KeptMedia.keepCached(svc, library);
     }
 
@@ -80,6 +81,10 @@ public final class Picking {
         KeptMedia.keepCached(svc, library);
         tell();
     }
+
+    /** Favourites got their copy: each one's tile is another now ({@code MediaTabs}), so every window draws it again. */
+    @SuppressWarnings("UnnecessaryLambda") // one instance: removeCopiesListener takes away what addCopiesListener added
+    private final Runnable copiesCame = this::tell;
 
     /** Hears the core say a set changed. */
     private final ChatService.Listener packs = new ChatService.Listener() {
@@ -159,6 +164,7 @@ public final class Picking {
         stopped = true;
         library.removeListener(libraryChanged);
         svc.removeListener(packs);
+        if (svc instanceof app.unichat.service.KeptCopies k) k.removeCopiesListener(copiesCame);
         List<WindowPicks> all;
         synchronized (windows) {
             all = new ArrayList<>(windows.values());
