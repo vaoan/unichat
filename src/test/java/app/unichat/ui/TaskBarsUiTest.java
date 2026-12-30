@@ -141,6 +141,7 @@ class TaskBarsUiTest {
 
         @Override public void dismissUpdate() { /* none shown */ }
         @Override public void fixAlert(Network n) { /* none shown */ }
+        @Override public void dismissAlert(Network n) { /* none shown */ }
         @Override public void onChanged(@Nullable Runnable listener) { /* the test draws */ }
         @Override public void onToast(@Nullable Consumer<Toast> listener) { /* none said */ }
     }

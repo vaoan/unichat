@@ -29,6 +29,8 @@ final class SignInWindows {
     private final Map<String, WindowSignIns> running = new ConcurrentHashMap<>();
     private final Map<String, Runnable> heard = new ConcurrentHashMap<>();
     private final Map<String, Boolean> embeds = new ConcurrentHashMap<>();
+    /** The flow each window's next sign-in to its network starts at ({@link #showAt}), until that sign-in takes it. */
+    private final Map<String, FirstFlow> firstFlows = new ConcurrentHashMap<>();
     /** Telegram's keys as each window types them on its sign-in: the Networks page's group, an instance of its own. */
     private final TelegramKeysGroup telegramKeys = new TelegramKeysGroup();
 
@@ -114,6 +116,29 @@ final class SignInWindows {
         views.states().of(window).showSheet(new WindowState.Sheet(WindowState.Sheet.Kind.SETTINGS, n, SignIns.PAGE));
     }
 
+    /**
+     * {@code window}'s sheet becomes the sign-in to {@code n}, started at once at the bridge's flow {@code flowId} when it
+     * offers it (a phone-link notice: its QR code). The flow goes with this move: the sign-in to {@code n} it starts takes
+     * it, whichever thread tells the move; a sheet already there starts nothing, and keeps its choice of ways.
+     */
+    void showAt(String window, Network n, String flowId) {
+        WindowState.Sheet sheet = new WindowState.Sheet(WindowState.Sheet.Kind.SETTINGS, n, SignIns.PAGE);
+        WindowState place = views.states().of(window);
+        if (sheet.equals(place.place().sheet())) return;
+        firstFlows.put(window, new FirstFlow(n, flowId));
+        place.showSheet(sheet);
+    }
+
+    /** The flow {@code window}'s sign-in to {@code n} starting now goes straight to, taken once; null for the choice of ways. */
+    @Nullable String takeFirstFlow(String window, Network n) {
+        FirstFlow f = firstFlows.get(window);
+        if (f == null || f.network() != n || !firstFlows.remove(window, f)) return null;
+        return f.flowId();
+    }
+
+    /** A flow asked for the sign-in to a network. */
+    private record FirstFlow(Network network, String flowId) {}
+
     /** {@code window}'s view changed. */
     void tell(String window) {
         Runnable l = heard.get(window);
@@ -129,6 +154,7 @@ final class SignInWindows {
         if (adding(place.sheet())) {
             running.computeIfAbsent(window, w -> new WindowSignIns(w, this)).enter(place.sheet().network());
         } else {
+            firstFlows.remove(window); // off the sign-in: a flow asked for a move never told isn't kept for a later one
             WindowSignIns gone = running.remove(window);
             if (gone != null) gone.end();
         }

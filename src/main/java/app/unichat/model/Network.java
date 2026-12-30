@@ -58,6 +58,17 @@ public enum Network {
         };
     }
 
+    /**
+     * Whether its link needs the phone each time (a device it pairs, a code it scans), so it never travels in the vault:
+     * each computer links it itself.
+     */
+    public boolean linksWithPhone() {
+        return switch (this) {
+            case WHATSAPP, SIGNAL, GOOGLE_MESSAGES -> true;
+            default -> false;
+        };
+    }
+
     /** Whether its login links this computer as a device (a QR code or a code typed on the phone). */
     public boolean qrLogin() {
         return switch (this) {

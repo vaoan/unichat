@@ -32,7 +32,7 @@ final class BarsView {
         this.bars = bars;
         this.stage = stage;
         tasks = new TaskBars(bars, openChat, say);
-        alerts = new AccountAlertBar(bars::fixAlert);
+        alerts = new AccountAlertBar(bars::fixAlert, bars::dismissAlert);
         update = new UpdateBar(bars::dismissUpdate, openLink);
         banner.getStyleClass().add("connection-banner");
         banner.setMaxWidth(Double.MAX_VALUE);

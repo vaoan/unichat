@@ -46,6 +46,7 @@ final class WindowSignIns {
     void enter(@Nullable Network n) {
         SignInRun begun;
         @Nullable SignInRun was;
+        String first = n == null ? null : all.takeFirstFlow(window, n); // asked for this move only, whatever it starts
         synchronized (this) {
             if (n == null ? picking : n == network && run != null) return;
             was = stop();
@@ -55,7 +56,7 @@ final class WindowSignIns {
                 view = SignIns.View.NONE; // the picker is made as it's asked (view)
                 begun = null;
             } else {
-                begun = runOf(all.plan(n), n, turn);
+                begun = runOf(all.plan(n), n, turn, first);
                 run = begun;
             }
         }
@@ -171,13 +172,16 @@ final class WindowSignIns {
         };
     }
 
-    /** {@code n}'s way in by {@code plan}, started on turn {@code at}: it shows, and goes on another way, only on its turn. */
-    private SignInRun runOf(SignInPlans.Plan plan, Network n, int at) {
+    /**
+     * {@code n}'s way in by {@code plan}, started on turn {@code at}: it shows, and goes on another way, only on its turn. A
+     * bridge's own sign-in goes straight to {@code first} when it offers that flow (null: the choice).
+     */
+    private SignInRun runOf(SignInPlans.Plan plan, Network n, int at, @Nullable String first) {
         Consumer<SignIns.View> show = shower(at);
         BridgeAccess access = all.service().bridgeAccess();
         return switch (plan) {
             case BRIDGE_API -> new BridgeFlowRun(n, java.util.Objects.requireNonNull(access, "planned with one"), all.work(), show,
-                    () -> finished(n), () -> replace(n, SignInPlans.Plan.BOT_PLAIN, at), all.cookies(window, n));
+                    () -> finished(n), () -> replace(n, SignInPlans.Plan.BOT_PLAIN, at), all.cookies(window, n)).first(first);
             case BOT_PLAIN -> new BotChatRun(all.service(), n, all.clock()::instant, show, moves(), all.lefts());
             case BOT_COOKIES -> new BotWaysRun(all.service(), n, all.clock()::instant, show, moves(), new CookieWays(all.cookies(window, n)), all.work(),
                     all.lefts());
@@ -226,7 +230,7 @@ final class WindowSignIns {
         synchronized (this) {
             if (network != n || turn != at) return;
             was = stop();
-            begun = runOf(plan, n, turn);
+            begun = runOf(plan, n, turn, null);
             run = begun;
         }
         cancel(was);

@@ -13,7 +13,7 @@ import java.util.function.Supplier;
 
 /**
  * Tells every window listening that its bars changed: the session's accounts or connection, the disk, a newer Unichat,
- * the work going on ({@link Tasks}).
+ * the work going on ({@link Tasks}), what the other computers have (the session's cloud).
  * It follows those only while a window listens, so a session, the disk and the update check never hold windows gone.
  * Told on the thread that saw the change.
  */
@@ -41,13 +41,18 @@ final class BarChanges {
 
     /** The task bars, followed with the rest. */
     private final Tasks tasks;
+    /** The session's cloud, whose rounds read what the other computers have (the phone-link notices), while a window listens. */
+    private final GearFollower<app.unichat.api.CloudSync> cloud;
 
+    /** {@code cloud}: the session's cloud now, null for none. */
     BarChanges(ChatService svc, Storage disk, Supplier<AppUpdates> updates, Tasks.Sources work, app.unichat.support.Later later,
-               java.time.Clock clock) {
+               java.time.Clock clock, Supplier<app.unichat.api.@Nullable CloudSync> cloud) {
         this.svc = svc;
         this.disk = disk;
         this.updates = updates;
         this.tasks = new Tasks(work, later, clock, this::tell);
+        this.cloud = new GearFollower<>(cloud, app.unichat.api.CloudSync::addListener, app.unichat.api.CloudSync::removeListener,
+                this::tell);
         onDisk = new Weakly(this, disk::removeListener);
         onUpdate = new Weakly(this, w -> updates.get().removeListener(w));
     }
@@ -59,6 +64,7 @@ final class BarChanges {
         if (stopped) return; // a stopped thing refuses what comes after: its session ended
         if (l == null) listening.remove(window);
         else listening.put(window, l);
+        cloud.listening(window, l != null);
         if (listening.isEmpty()) unfollow();
         else if (followed == null) follow();
     }
@@ -68,6 +74,7 @@ final class BarChanges {
         stopped = true;
         listening.clear();
         unfollow();
+        cloud.stop();
     }
 
     private void follow() {
@@ -118,7 +125,14 @@ final class BarChanges {
         @Override public void accept(@Nullable Release r) { run(); }
     }
 
-    private void tell() {
+    /** The session, and so its cloud, is another now: that one is heard, and every window told. */
+    void sessionChanged() {
+        cloud.sourceChanged();
+        tell();
+    }
+
+    /** Every window listening is told its bars changed. */
+    void tell() {
         listening.values().forEach(Runnable::run);
     }
 }

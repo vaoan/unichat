@@ -90,6 +90,11 @@ class SettingsSplitTest {
         assertTrue(Settings.staysOnThisMachine("olderChats.instagram.once"));
     }
 
+    /** A phone-link notice dismissed here is this computer's: another one still says its own. */
+    @Test void aPhoneLinkNoticeDismissedStaysOnThisMachine() {
+        assertTrue(Settings.staysOnThisMachine(app.unichat.service.PhoneLinkDismissals.key(app.unichat.model.Network.WHATSAPP)));
+    }
+
     @Test void anOldFileIsMigratedOnceAndTwiceIsHarmless() throws IOException {
         Files.writeString(dir.resolve("settings.properties"), "matrix.accessToken=TOKEN\nui.theme=DARK\n");
         Files.writeString(dir.resolve("settings.properties.docker-backup"), "matrix.accessToken=OLD\n");

@@ -1,6 +1,6 @@
 {
   "$schema" : "https://json-schema.org/draft/2020-12/schema",
-  "version" : "19.0",
+  "version" : "20.0",
   "roles" : {
     "ai" : {
       "enabled" : [ {
@@ -244,6 +244,16 @@
           }, {
             "type" : "null"
           } ]
+        }
+      } ],
+      "dismissAlert" : [ {
+        "params" : [ {
+          "$ref" : "#/$defs/Network",
+          "x-name" : "n"
+        } ],
+        "types" : [ "app.unichat.model.Network" ],
+        "result" : {
+          "type" : "null"
         }
       } ],
       "dismissUpdate" : [ {
@@ -5814,9 +5824,12 @@
         },
         "fixA11y" : {
           "type" : "string"
+        },
+        "dismiss" : {
+          "type" : "string"
         }
       },
-      "required" : [ "network", "line", "detail", "fix", "fixA11y" ]
+      "required" : [ "network", "line", "detail", "fix", "fixA11y", "dismiss" ]
     },
     "Bars.Banner" : {
       "x-java" : "app.unichat.api.Bars$Banner",
@@ -10692,7 +10705,8 @@
       "line" : "text",
       "detail" : "text",
       "fix" : "text",
-      "fixA11y" : "text"
+      "fixA11y" : "text",
+      "dismiss" : "text"
     },
     "Bars.Banner" : {
       "@type" : "app.unichat.api.Bars$Banner",

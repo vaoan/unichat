@@ -76,6 +76,7 @@ and `SentFixesTest`. Transcribing a note is the core's `transcription` role alre
 | Window frame, bars, toasts | Task bars: audio playing (`AudioBar`), with the player. | — | 5 |
 | Window frame, bars, toasts | Update bar: download or dismiss (`Core.updates().pending/dismiss`). | WebBarsUiTest.anUpdateCanBeDownloadedOrDismissed | 2 |
 | Window frame, bars, toasts | Account alerts at the foot of the list (session closed, with a link to fix it; `addAccount`). | WebBarsUiTest.aClosedSessionIsSaidAtTheFootWithItsFix | 2 |
+| Window frame, bars, toasts | A phone network (WhatsApp, Signal, Google Messages) on another computer and not here: its line, its fix (`addAccount` at the QR) and its cross (`bars_dismissAlert`, `AccountAlert.dismiss`); the web draws the line and the fix, not the cross yet (web paused). | — | 2 |
 | Window frame, bars, toasts | Toast above the composer, shown for 3 s (5 s with reduced motion). | WebBarsUiTest.aToastShowsForTheTimeTheCoreSays | 2 |
 | Window frame, bars, toasts | Preferences warning (`svc.preferencesWarning`, `onSaveFailure`). | WebBarsUiTest.aPreferencesWarningIsShownAsAToast | 2 |
 | Window frame, bars, toasts | The chat is marked read when the window gets the focus (`markRead`). | WebOpeningUiTest.theChatOpenIsReadWhenTheWindowGetsTheFocus | 2 |
