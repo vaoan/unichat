@@ -13,17 +13,25 @@
 # Patch names were checked by natives.yml's plan ([\w.-]+\.patch); the prefix too ([\w.-]+).
 set -eo pipefail
 cmd="$1"; shift
+
+# patch_in <where> <label> <patches dir> <patch…>: applies each patch in <where>, checked first (git apply --check);
+# one that is missing or doesn't apply fails, named <label><patch>.
+patch_in() {
+  local where="$1" label="$2" dir="$3" name p; shift 3
+  for name in "$@"; do
+    p="$dir/$name"
+    [ -f "$p" ] || { echo "::error::$label$name is missing from the checkout"; exit 1; }
+    p="$(cd "$(dirname "$p")" && pwd)/$name"
+    (cd "$where" && git apply --check "$p") || { echo "::error::$label$name doesn't apply to $where"; exit 1; }
+    (cd "$where" && git apply "$p")
+    echo "Applied $label$name"
+  done
+}
 case "$cmd" in
   apply)
     dir="$1"; shift
     [ $# -gt 0 ] || { echo "No patches"; exit 0; }
-    for name in "$@"; do
-      p="$dir/$name"
-      [ -f "$p" ] || { echo "::error::$name is missing from the checkout"; exit 1; }
-      git apply --check "$p" || { echo "::error::$name doesn't apply to this checkout"; exit 1; }
-      git apply "$p"
-      echo "Applied $name"
-    done
+    patch_in . "" "$dir" "$@"
     git diff --stat
     ;;
   vars)
@@ -41,13 +49,7 @@ case "$cmd" in
     from="$(go list -mod=mod -m -f '{{.Dir}}' "$mod")"
     to="$(cd .. && pwd)/mautrix-go"
     rm -rf "$to" && cp -R "$from" "$to" && chmod -R u+w "$to"
-    for name in "$@"; do
-      p="$dir/$name"
-      [ -f "$p" ] || { echo "::error::mautrix-go/$want/$name is missing from the checkout"; exit 1; }
-      (cd "$to" && git apply --check "$p" && git apply "$p") \
-        || { echo "::error::mautrix-go/$want/$name doesn't apply to $mod $want"; exit 1; }
-      echo "Applied mautrix-go/$want/$name"
-    done
+    patch_in "$to" "mautrix-go/$want/" "$dir" "$@"
     go mod edit -replace "$mod=../mautrix-go"
     ;;
   test|module-test)

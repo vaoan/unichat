@@ -37,8 +37,11 @@ Native builds and the no-Docker stack, and the macOS menu-bar helper (the Java s
   `v0.34.0/room-first-tag.patch`: bridgev2's `updateUserLocalInfo` put a tag from the network on an existing room only
   when it had one recorded for it (`prev.Tag != nil`), so the first pin of a chat whose room was made untagged never came;
   `tagsRoom` puts a first tag too (still never removes a tag it never set). Only bridges with `tag_only_on_create: false`
-  (BridgeConfig) see it; they are in `NATIVES_ALL` (`BridgeConfigTest.aBridgeWhoseTagsFollowTheNetworkCarriesTheFirstPinPatch`).
-  The Docker server (`server/`) runs mautrix's images, without it.
+  (BridgeConfig) see it; they are listed in `NATIVES_GO_PATCHED` (the plan fails if one of them gets no mautrix-go
+  patch) and in `NATIVES_ALL` (`BridgeConfigTest.aBridgeWhoseTagsFollowTheNetworkCarriesTheFirstPinPatch`). A pin lost
+  before natives-10 stays lost: the old bridge recorded it (`user_portal`) without tagging the room, and an unchanged
+  tag isn't put again, so that chat needs one unpin and pin on the phone. The Docker server (`server/`) runs mautrix's
+  images, without it.
   Telegram (v0.2612.0, `patches/telegram/accept-login-token.patch`): `POST /_matrix/provision/v3/telegram/accept_login_token?login_id=<id>` with `{"url":"tg://login?token=…"}` accepts another device's QR login token with that login's own session (`auth.acceptLoginToken`, as a phone scanning it would), so a computer of the person's with Telegram lets another in (`matrix/TelegramHandoff`). Registered on the provisioning router in the connector's `Start`, so behind its auth (shared secret or the user's Matrix token, login permission), only the caller's own login, only a `tg://login` URL with a base64url token, never a bot; Telegram's refusals by name (TOKEN_EXPIRED 410, TOKEN_ALREADY_ACCEPTED 409, TOKEN_INVALID 400), anything else 502 without its words; on success what Telegram says of the device let in (country, two-step password pending; never its IP, hash or its own words); Go tests in the patch. It takes `telegram` in `NATIVES_ALL` and a new `NATIVES` tag (built, then `pin-hashes.sh`); until that release is installed the bridge answers `M_UNRECOGNIZED` and Unichat stops following the ask (logged once).
   Bridges run with `direct_media` (`mxc://media-<bridge>.localhost/…`, nothing copied to the server); Unichat
   downloads those from the bridge's port (`LocalServer.directMediaBase`).
