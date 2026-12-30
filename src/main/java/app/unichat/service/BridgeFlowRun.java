@@ -38,6 +38,8 @@ final class BridgeFlowRun implements SignInRun {
     private @Nullable String lastStepId;
     private int stepNumber;
     private List<BridgeSignIn.Flow> flows = List.of();
+    /** The flow to go straight to when offered; null for the choice. */
+    private @Nullable String first;
     private SignIns.View shown = SignIns.View.NONE;
     /** Which call's answer may still show: each new call, or leaving, makes the last one's stale. */
     private int turn;
@@ -59,6 +61,14 @@ final class BridgeFlowRun implements SignInRun {
         this.useBotChat = useBotChat;
         this.cookies = cookies;
         this.text = new ViewText(n);
+    }
+
+    /** This run goes straight to the bridge's flow {@code flowId} when it offers it (null: the choice); before {@link #begin}. */
+    BridgeFlowRun first(@Nullable String flowId) {
+        synchronized (this) {
+            first = flowId;
+        }
+        return this;
     }
 
     @Override
@@ -225,10 +235,15 @@ final class BridgeFlowRun implements SignInRun {
         BridgeSignIn signIn = signIn();
         show(text.working(I18n.t("login.pane.findingFlows", n.displayName())));
         later(() -> SignInCopy.choices(n, signIn.flows()), choices -> {
+            List<BridgeSignIn.Flow> offered = choices.stream().map(SignInCopy.Choice::flow).toList();
+            String straight;
             synchronized (this) {
-                flows = choices.stream().map(SignInCopy.Choice::flow).toList();
+                flows = offered;
+                straight = first;
             }
+            BridgeSignIn.Flow asked = offered.stream().filter(f -> f.id().equals(straight)).findFirst().orElse(null);
             if (choices.isEmpty()) failed(I18n.t("login.pane.noFlows"), null);
+            else if (asked != null) start(asked); // asked for this one (a phone-link notice's QR): straight in
             else if (choices.size() == 1) start(choices.getFirst().flow()); // nothing to choose: straight in
             else show(text.flows(choices));
         }, e -> failed(I18n.t("login.pane.failed", n.displayName()), e));

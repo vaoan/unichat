@@ -70,6 +70,25 @@ class BridgeFlowRunTest {
         assertEquals(SignIns.Screen.STEP, last().screen());
     }
 
+    /** A sign-in opened to show its code (a phone-link notice's fix) starts the QR flow at once; one not offered, the choice. */
+    @Test
+    void aFlowAskedFirstGoesStraightInAndOneNotOfferedLeavesTheChoice() {
+        bridge.flows = List.of(PHONE, QR);
+        bridge.starts.put("qr", qrStep("2@abc"));
+        ManualWork work = new ManualWork();
+        run(Network.WHATSAPP, work).first("qr").begin();
+        work.runNext(); // ready
+        work.runNext(); // the flows
+        work.runNext(); // started
+        assertEquals(List.of("qr"), bridge.started(), "the QR, not the choice");
+        assertEquals(SignIns.Screen.STEP, last().screen());
+
+        bridge.flows = List.of(PHONE, new BridgeSignIn.Flow("other", "Other", "another way"));
+        shown.clear();
+        run(Network.WHATSAPP, Runnable::run).first("qr").begin();
+        assertEquals(SignIns.Screen.FLOWS, last().screen(), "no QR offered: the ways there are");
+    }
+
     @Test
     void aQrWaitsThenTheLoginEnds() {
         bridge.flows = List.of(QR);

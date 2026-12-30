@@ -104,7 +104,7 @@ public final class WindowViews {
         this.updates = updates;
         this.toasts = new Toasts(svc::preferencesWarning);
         this.changes = new BarChanges(svc, disk, updates, new Tasks.Sources(() -> UploadQueue.of(svc), () -> Savings.of(svc), svc,
-                Core::protection, svc::olderChats, svc), later, clock);
+                Core::protection, svc::olderChats, svc), later, clock, this::cloud);
         this.gear = new GearFollower<>(this::cloud, CloudSync::addListener, CloudSync::removeListener, this::railMoved);
         this.listChanges = new ListChanges(svc, states, later, List.of(new Reading(svc, states), new ArchiveOpen(svc, states, later),
                 new OpenChatGone(svc, states), gear,
@@ -283,6 +283,7 @@ public final class WindowViews {
         followCloud();
         gear.sourceChanged();
         openChats.kept().sessionChanged();
+        changes.sessionChanged();
         listChanges.soon();
     }
 
@@ -533,6 +534,9 @@ public final class WindowViews {
     AppUpdates updates() { return updates.get(); }
 
     BarChanges changes() { return changes; }
+
+    /** Every window's sign-in. */
+    SignInWindows signInWindows() { return signIns; }
 
     ListChanges listChanges() { return listChanges; }
 

@@ -139,6 +139,90 @@ class BarsTest {
         }
     }
 
+    /**
+     * WhatsApp, Signal or Google Messages signed in on another computer and not here: the vault can't carry their link,
+     * so the foot says where it is and offers linking it here; dismissed, it stays gone, on this machine, until that
+     * network's state there changes.
+     */
+    @Test
+    void aPhoneNetworkOnAnotherComputerIsAtTheFootUntilDismissedAndBackWhenItChangesThere() {
+        app.unichat.api.Preferences was = app.unichat.api.Core.preferences();
+        app.unichat.api.Core.use(new app.unichat.api.MemoryPreferences());
+        try {
+            FakeCloud cloud = new FakeCloud();
+            cloud.computers = List.of(new app.unichat.api.Computer("m1", "Escritorio", java.time.Instant.EPOCH,
+                    List.of(new app.unichat.api.Computer.Signed("whatsapp", "+57 300", true),
+                            new app.unichat.api.Computer.Signed("telegram", "me", true))));
+            svc.accounts(new Account("t", Network.TELEGRAM, "Telegram", AccountStatus.CONNECTED, null));
+            WindowViews views = views();
+            views.useSession(new FakeSession(cloud));
+            Bars bars = views.bars("w");
+            AtomicInteger told = new AtomicInteger();
+            bars.onChanged(told::incrementAndGet);
+            List<Bars.AccountAlert> alerts = bars.alerts();
+            assertEquals(List.of(Network.WHATSAPP), alerts.stream().map(Bars.AccountAlert::network).toList(), "Telegram goes through the vault");
+            assertEquals(I18n.t("alerts.phoneLink", "WhatsApp", "Escritorio"), alerts.getFirst().line());
+
+            bars.dismissAlert(Network.WHATSAPP);
+            assertEquals(List.of(), bars.alerts(), "dismissed");
+            assertEquals(1, told.get(), "every window is told");
+            bars.dismissAlert(Network.SIGNAL); // nothing said of it: nothing kept
+            assertEquals(List.of(), bars.alerts());
+
+            int before = told.get();
+            cloud.computers = List.of(new app.unichat.api.Computer("m1", "Escritorio", java.time.Instant.EPOCH,
+                    List.of(new app.unichat.api.Computer.Signed("whatsapp", "+57 999", true))));
+            cloud.status(app.unichat.api.CloudSync.Status.OFF); // a round read the other computers again
+            assertEquals(before + 1, told.get(), "the cloud's change is told to the bars");
+            assertEquals(List.of(Network.WHATSAPP), bars.alerts().stream().map(Bars.AccountAlert::network).toList(),
+                    "its state there changed: said again");
+        } finally {
+            app.unichat.api.Core.use(was);
+        }
+    }
+
+    /** The phone-link notice's fix opens that network's sign-in straight at its QR code, never the list of ways in. */
+    @Test
+    void aPhoneLinkNoticesFixOpensItsSignInAtTheQrCode() {
+        BridgeDemo demo = new BridgeDemo();
+        ScriptedBridgeSignIn bridge = new ScriptedBridgeSignIn();
+        bridge.flows = List.of(BridgeFlowRunTest.PHONE, BridgeFlowRunTest.QR);
+        bridge.starts.put("qr", ScriptedBridgeSignIn.step("display_and_wait", "fi.mau.qr", List.of(),
+                new app.unichat.api.BridgeSignIn.Display("qr", "2@abc", null, true), null));
+        demo.signIn = bridge;
+        synchronized (demo.accounts) {
+            demo.accounts.clear();
+        }
+        FakeCloud cloud = new FakeCloud();
+        cloud.computers = List.of(new app.unichat.api.Computer("m1", "Escritorio", java.time.Instant.EPOCH,
+                List.of(new app.unichat.api.Computer.Signed("whatsapp", "+57 300", true))));
+        try {
+            ManualWork work = new ManualWork();
+            WindowViews views = WindowViews.start(demo, states, new ManualLater(), Clock.system(ZoneId.systemDefault()), work);
+            views.useSession(new FakeSession(cloud));
+            Bars bars = views.bars("w");
+            assertEquals(Network.WHATSAPP, bars.alerts().getFirst().network());
+            bars.fixAlert(Network.WHATSAPP);
+            assertEquals(new WindowState.Sheet(WindowState.Sheet.Kind.SETTINGS, Network.WHATSAPP, "addAccount"), states.of("w").place().sheet());
+            work.runNext(); // the bridge made ready
+            work.runNext(); // its ways in: QR asked first, so no choice
+            work.runNext(); // started
+            assertEquals(List.of("qr"), bridge.started(), "straight to the QR");
+            assertEquals(app.unichat.api.SignIns.Screen.STEP, views.signIns("w").view().screen());
+
+            states.of("w").closeSheet();
+            bars.fixAlert(Network.SIGNAL); // signed in nowhere else: the ways in, as before
+            while (work.runNext()) {
+                // the QR's wait, ended by leaving it, then Signal's ready and its ways in
+            }
+            assertEquals(List.of("qr"), bridge.started(), "nothing started by itself");
+            assertEquals(app.unichat.api.SignIns.Screen.FLOWS, views.signIns("w").view().screen());
+        } finally {
+            WindowViews.forget(demo);
+            demo.stop();
+        }
+    }
+
     @Test
     void fixingAnAlertOpensItsAccountSheet() {
         Bars bars = views().bars("w");

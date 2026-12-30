@@ -29,6 +29,8 @@ final class SignInWindows {
     private final Map<String, WindowSignIns> running = new ConcurrentHashMap<>();
     private final Map<String, Runnable> heard = new ConcurrentHashMap<>();
     private final Map<String, Boolean> embeds = new ConcurrentHashMap<>();
+    /** The flow each window's sign-in starts at, only while {@link #showAt} moves it there. */
+    private final Map<String, String> firstFlows = new ConcurrentHashMap<>();
     /** Telegram's keys as each window types them on its sign-in: the Networks page's group, an instance of its own. */
     private final TelegramKeysGroup telegramKeys = new TelegramKeysGroup();
 
@@ -112,6 +114,25 @@ final class SignInWindows {
     /** {@code window}'s sheet becomes the sign-in to {@code n} (the picker for null). */
     void show(String window, @Nullable Network n) {
         views.states().of(window).showSheet(new WindowState.Sheet(WindowState.Sheet.Kind.SETTINGS, n, SignIns.PAGE));
+    }
+
+    /**
+     * {@code window}'s sheet becomes the sign-in to {@code n}, started at once at the bridge's flow {@code flowId} when it
+     * offers it (a phone-link notice: its QR code). Only the sign-in this move starts is asked: a sheet that was already
+     * there, or a move told later, keeps its choice of ways.
+     */
+    void showAt(String window, Network n, String flowId) {
+        firstFlows.put(window, flowId);
+        try {
+            show(window, n);
+        } finally {
+            firstFlows.remove(window);
+        }
+    }
+
+    /** The flow {@code window}'s sign-in starting now goes straight to, or null for the choice of ways. */
+    @Nullable String firstFlow(String window) {
+        return firstFlows.get(window);
     }
 
     /** {@code window}'s view changed. */

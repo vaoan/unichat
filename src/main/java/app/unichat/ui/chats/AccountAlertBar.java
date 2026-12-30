@@ -1,6 +1,7 @@
 package app.unichat.ui.chats;
 
 import app.unichat.api.Bars;
+import app.unichat.ui.Icons;
 import app.unichat.ui.NetworkIcons;
 import app.unichat.model.Network;
 import javafx.geometry.Pos;
@@ -19,15 +20,18 @@ import java.util.stream.Collectors;
 
 /**
  * The accounts that aren't working, at the foot of the chat list so the chats above don't jump when a bridge flickers.
- * It draws the core's lines ({@link Bars#alerts}): one that needs the person gets its button, one that fixes itself none.
+ * It draws the core's lines ({@link Bars#alerts}): one that needs the person gets its button, one that fixes itself none,
+ * and one the person may dismiss its cross.
  */
 public final class AccountAlertBar extends VBox {
     private final Consumer<Network> fix;
+    private final Consumer<Network> dismiss;
     private List<Bars.AccountAlert> shown = List.of();
 
-    /** {@code fix}: the person pressed an alert's button. */
-    public AccountAlertBar(Consumer<Network> fix) {
+    /** {@code fix}: the person pressed an alert's button; {@code dismiss}: its cross, where the core gives one. */
+    public AccountAlertBar(Consumer<Network> fix, Consumer<Network> dismiss) {
         this.fix = fix;
+        this.dismiss = dismiss;
         getStyleClass().add("account-alerts");
         setAccessibleRole(AccessibleRole.TEXT);
         setMinHeight(USE_PREF_SIZE);
@@ -62,7 +66,10 @@ public final class AccountAlertBar extends VBox {
         button.setMinWidth(USE_PREF_SIZE);
         button.setAccessibleText(a.fixA11y());
         button.setOnAction(e -> fix.accept(a.network()));
-        return row("relink", NetworkIcons.tile(a.network(), 16, "alert-network"), text, button);
+        if (a.dismiss().isEmpty()) return row("relink", NetworkIcons.tile(a.network(), 16, "alert-network"), text, button);
+        Button cross = Icons.iconButton(Icons.CLOSE, a.dismiss(), () -> dismiss.accept(a.network()));
+        cross.setMinWidth(USE_PREF_SIZE);
+        return row("relink", NetworkIcons.tile(a.network(), 16, "alert-network"), text, button, cross);
     }
 
     private static HBox row(String kind, javafx.scene.Node... nodes) {
