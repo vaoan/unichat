@@ -75,12 +75,12 @@ final class MissingHere {
     }
 
     /**
-     * Whether the vault signs {@code n} in by itself here: a cookie network with a sign-in of this session's (the lines
-     * show it, with its own way in). Its outcomes name the bridge's login, not the label another computer gives it, so
+     * Whether the vault signs {@code n} in by itself here: a cookie network with a sign-in of this session's, or Telegram
+     * being let in from another computer (the lines show it, with its own way in). Its outcomes name the bridge's login, not the label another computer gives it, so
      * any of that network's counts.
      */
     private static boolean signingIn(Network n, List<SignInOutcome> signIns) {
-        return n.sessionShared() && signIns.stream().anyMatch(o -> o.network() == n);
+        return signIns.stream().anyMatch(o -> o.network() == n && (n.sessionShared() || o.from() != null));
     }
 
     /** Whether {@code n} is on this computer at all, in any state but waiting for its login (Google Messages: one at a time). */

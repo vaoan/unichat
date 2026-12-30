@@ -1,0 +1,132 @@
+package app.unichat.matrix;
+
+import app.unichat.api.BridgeSignIn;
+import app.unichat.login.BridgeLogin;
+import app.unichat.model.Network;
+import app.unichat.service.Handover;
+import app.unichat.settings.Settings;
+import app.unichat.support.Errors;
+import org.jspecify.annotations.Nullable;
+
+import java.io.IOException;
+import java.time.Duration;
+import java.util.function.Function;
+
+/**
+ * Telegram on every computer of the person's that runs it, each its own device, with no phone and nothing typed: a pass
+ * every {@link #EVERY} (and every {@link TelegramAccept#POLL} while a computer of theirs asks here). Without Telegram
+ * here, this computer asks one with it ({@link TelegramAsk}); with it, it lets in what another asks
+ * ({@link TelegramAccept}), and reads the asks only while another computer has one in the vault (one listing a minute).
+ * Signed out here by the person ({@link #signedOutHere}), or this device ended from Telegram's own list (its login left
+ * signed out), it never asks again until Telegram is signed in here by hand. Every pass runs on the timer's one thread.
+ */
+final class TelegramHandoff {
+    /** How often a computer looks, when nothing is asked of it. */
+    static final Duration EVERY = Duration.ofMinutes(1);
+    /** Machine-only (a {@code cloud.} key): the person signed Telegram out here, so this computer never asks to be let in. */
+    static final String OFF = "cloud.handoff.telegramOff";
+
+    /** Runs a pass after a wait; the pass says how long until the next. */
+    @FunctionalInterface
+    interface Timer {
+        void after(Duration wait, Runnable pass);
+    }
+
+    private final Function<Network, @Nullable BridgeLogin> logins;
+    private final SharedSignIn.Preparer prepare;
+    private final TelegramAsk ask;
+    private final TelegramAccept accept;
+    private final Timer timer;
+    private volatile @Nullable Handover handover;
+
+    TelegramHandoff(Function<Network, @Nullable BridgeLogin> logins, SharedSignIn.Preparer prepare, TelegramAsk ask, TelegramAccept accept,
+                    Timer timer) {
+        this.logins = logins;
+        this.prepare = prepare;
+        this.ask = ask;
+        this.accept = accept;
+        this.timer = timer;
+    }
+
+    /** From now on, through {@code h}: the first pass at once. */
+    void use(Handover h) {
+        boolean first = handover == null;
+        handover = h;
+        if (first) timer.after(Duration.ZERO, this::run);
+    }
+
+    /** The person signed Telegram out here: this computer doesn't ask to be let in again. */
+    static void signedOutHere() {
+        Settings.get().set(OFF, "true");
+    }
+
+    private void run() {
+        Duration next = EVERY;
+        try {
+            next = pass();
+        } catch (InterruptedException e) {
+            Thread.currentThread().interrupt();
+            return; // the session ended
+        } catch (RuntimeException e) {
+            System.err.println("Telegram handoff: " + Errors.message(e)); // the next pass goes on
+        }
+        timer.after(next, this::run);
+    }
+
+    /** One pass; how long until the next. */
+    Duration pass() throws InterruptedException {
+        Handover h = handover;
+        BridgeLogin api = logins.apply(Network.TELEGRAM);
+        if (h == null || api == null) return EVERY;
+        Here here = here(api);
+        if (here.working() != null) {
+            Settings.get().clear(OFF); // signed in here (by hand, or let in): asking may come again after a sign-out
+            ask.signedInHere();
+            return anyAsked(h) && accept.step(h, api, here.working()) ? TelegramAccept.POLL : EVERY;
+        }
+        if (here.signedOut() && !Settings.get().getBool(OFF, false)) signedOutHere(); // ended from Telegram's list of devices
+        if (Settings.get().getBool(OFF, false) || !ask.due(h)) return EVERY;
+        if (ready(api)) ask.pass(h, api);
+        return EVERY;
+    }
+
+    /** Telegram's logins here: the working one's id (null: none), and whether one is there but signed out. */
+    private record Here(@Nullable String working, boolean signedOut) {}
+
+    /** The bridge's Telegram logins here; none when it doesn't answer (it may not run yet). */
+    private static Here here(BridgeLogin api) throws InterruptedException {
+        boolean signedOut = false;
+        try {
+            for (BridgeSignIn.Account a : api.accounts()) {
+                if (!SharedSignIn.loggedOut(a.state())) return new Here(a.id(), false);
+                signedOut = true;
+            }
+        } catch (IOException e) {
+            // Not running: nothing signed in that it could say.
+        }
+        return new Here(null, signedOut);
+    }
+
+    /** Whether another computer has an ask in the vault; not when the vault doesn't answer (looked at again next pass). */
+    private static boolean anyAsked(Handover h) {
+        try {
+            return h.box().anyAsked();
+        } catch (IOException e) {
+            return false;
+        }
+    }
+
+    /** The Telegram bridge installed and started (it needs the person's Telegram keys, which the vault carries). */
+    private boolean ready(BridgeLogin api) throws InterruptedException {
+        try {
+            prepare.prepare(Network.TELEGRAM);
+            return here(api).working() == null;
+        } catch (InterruptedException e) {
+            throw e;
+        } catch (Exception e) { // what the provisioner throws: tried again after a wait
+            System.err.println("Telegram handoff: the bridge didn't start (" + e.getClass().getSimpleName() + ")");
+            ask.later();
+            return false;
+        }
+    }
+}

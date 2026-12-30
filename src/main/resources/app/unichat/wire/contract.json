@@ -7083,6 +7083,9 @@
         },
         "working" : {
           "type" : "boolean"
+        },
+        "id" : {
+          "type" : [ "string", "null" ]
         }
       },
       "required" : [ "network", "account", "working" ]
@@ -9363,6 +9366,9 @@
         },
         "name" : {
           "type" : [ "string", "null" ]
+        },
+        "from" : {
+          "type" : [ "string", "null" ]
         }
       },
       "required" : [ "network", "account", "state" ]
@@ -11107,7 +11113,8 @@
       "@type" : "app.unichat.api.Computer$Signed",
       "network" : "text",
       "account" : "text",
-      "working" : false
+      "working" : false,
+      "id" : null
     },
     "ConnectionState" : "CONNECTING",
     "Contact" : {
@@ -11815,7 +11822,8 @@
       "account" : "text",
       "state" : "SIGNING_IN",
       "why" : null,
-      "name" : null
+      "name" : null,
+      "from" : null
     },
     "SignInOutcome.State" : "SIGNING_IN",
     "SignIns.Choice" : {

@@ -50,6 +50,7 @@ public final class Cloud implements CloudSync {
     private final TextSync texts;
     private final VaultParts vaultParts;
     private final CloudVault vaultJobs = new CloudVault(this);
+    private final Handoffs handoffs = new Handoffs(this, java.time.InstantSource.system());
     private final CloudRenames renames;
     /** The vault's state last read: when it changes, what was seen of the account is another storage's. */
     private @Nullable VaultState lastVault;
@@ -490,6 +491,9 @@ public final class Cloud implements CloudSync {
     public List<Computer> computers() {
         return vaultState() == VaultState.OPEN ? vaultParts.computers().others() : List.of();
     }
+
+    /** Where the person's computers ask each other in (Telegram), each call a vault job of its own ({@link Handoffs}). */
+    public app.unichat.support.HandoffBox handoffs() { return handoffs; }
 
     /** What Ajustes → Nube → Bóveda does with the vault, each job on the vault's thread ({@link CloudVault}). */
     @Override

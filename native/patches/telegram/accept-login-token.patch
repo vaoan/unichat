@@ -1,0 +1,307 @@
+Telegram's bridge accepting another device's QR login token (mautrix-telegram v0.2612.0).
+
+Unichat signs Telegram in on a computer of the person's that lacks it, approved by one where it is signed in: the new
+computer's bridge starts its own QR login (auth.exportLoginToken, a tg://login token renewed every ~30 s), Unichat
+carries the token through the person's vault, and this endpoint lets the signed-in computer's bridge accept it with
+its own session (auth.acceptLoginToken), as a phone scanning the QR would. Each computer stays its own Telegram
+device; no session key leaves a computer. POST /_matrix/provision/v3/telegram/accept_login_token?login_id=<id> with
+{"url":"tg://login?token=…"}: behind the provisioning API's own auth (shared secret or the Matrix user's token, and
+the login permission), only the requesting user's own login (login_id required), only a tg://login URL with a
+base64url token, never a bot account. It answers what Telegram says of the device let in (model, app, country,
+whether its two-step password is pending; never its IP or hash), so Unichat names it in the notice; Telegram's
+refusals by name (TOKEN_EXPIRED 410, TOKEN_ALREADY_ACCEPTED 409, TOKEN_INVALID 400), any other error as 502 without
+its words. With Go tests. Applied and tested by .github/workflows/natives.yml, for macOS and Windows.
+
+diff --git a/pkg/connector/acceptlogin.go b/pkg/connector/acceptlogin.go
+new file mode 100644
+index 00000000..44a3e6af
+--- /dev/null
++++ b/pkg/connector/acceptlogin.go
+@@ -0,0 +1,127 @@
++package connector
++
++import (
++	"context"
++	"encoding/json"
++	"errors"
++	"net/http"
++	"regexp"
++
++	"maunium.net/go/mautrix"
++	"maunium.net/go/mautrix/bridgev2"
++
++	"go.mau.fi/mautrix-telegram/pkg/gotd/telegram/auth/qrlogin"
++	"go.mau.fi/mautrix-telegram/pkg/gotd/tg"
++	"go.mau.fi/mautrix-telegram/pkg/gotd/tgerr"
++)
++
++// AcceptLoginTokenPath is the provisioning API's route (under /_matrix/provision, with its own auth: the shared secret
++// or the Matrix user's token, and the user's login permission) where a signed-in login accepts another device's QR
++// login token, as a phone that scans the QR would (auth.acceptLoginToken).
++const AcceptLoginTokenPath = "POST /v3/telegram/accept_login_token"
++
++// Only the URL a QR login shows: tg://login and its base64url token, nothing else.
++var loginTokenURL = regexp.MustCompile(`^tg://login\?token=[A-Za-z0-9_-]{16,512}$`)
++
++var (
++	errLoginNotConnected = errors.New("login isn't connected")
++	errBotLogin          = errors.New("a bot account can't accept login tokens")
++)
++
++type acceptLoginTokenRequest struct {
++	URL string `json:"url"`
++}
++
++// acceptLoginTokenResponse says what Telegram says of the device let in, so the caller can tell the person which one
++// it was (the country is Telegram's, from where the device connects; nothing secret: no IP, no hash).
++type acceptLoginTokenResponse struct {
++	Accepted        bool   `json:"accepted"`
++	Device          string `json:"device,omitempty"`
++	App             string `json:"app,omitempty"`
++	Country         string `json:"country,omitempty"`
++	PasswordPending bool   `json:"password_pending,omitempty"`
++}
++
++// loginTokenAcceptor answers AcceptLoginTokenPath. login finds the request's login_id among the user's own logins
++// (writing the error itself when it fails); accept accepts the token with that login.
++type loginTokenAcceptor struct {
++	login  func(w http.ResponseWriter, r *http.Request) (*bridgev2.UserLogin, bool)
++	accept func(ctx context.Context, login *bridgev2.UserLogin, token qrlogin.Token) (*tg.Authorization, error)
++}
++
++func (a loginTokenAcceptor) ServeHTTP(w http.ResponseWriter, r *http.Request) {
++	var req acceptLoginTokenRequest
++	if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
++		mautrix.MNotJSON.WithMessage("Body isn't JSON").Write(w)
++		return
++	} else if !loginTokenURL.MatchString(req.URL) {
++		mautrix.MBadJSON.WithMessage("Only a tg://login token is accepted").Write(w)
++		return
++	}
++	token, err := qrlogin.ParseTokenURL(req.URL)
++	if err != nil {
++		mautrix.MBadJSON.WithMessage("Not a login token").Write(w)
++		return
++	}
++	login, failed := a.login(w, r)
++	if failed {
++		return
++	} else if login == nil {
++		mautrix.MBadJSON.WithMessage("login_id is required").Write(w)
++		return
++	}
++	auth, err := a.accept(r.Context(), login, token)
++	if err != nil {
++		acceptError(err).Write(w)
++		return
++	}
++	resp := acceptLoginTokenResponse{Accepted: true}
++	if auth != nil {
++		resp.Device, resp.App, resp.Country, resp.PasswordPending = auth.DeviceModel, auth.AppName, auth.Country, auth.PasswordPending
++	}
++	w.Header().Set("Content-Type", "application/json")
++	w.WriteHeader(http.StatusOK)
++	_ = json.NewEncoder(w).Encode(resp)
++}
++
++// acceptError is what the caller is told: Telegram's own refusal by its name, nothing else of the error.
++func acceptError(err error) mautrix.RespError {
++	switch {
++	case tgerr.Is(err, "AUTH_TOKEN_EXPIRED"):
++		return mautrix.RespError{ErrCode: "FI.MAU.TELEGRAM.TOKEN_EXPIRED", Err: "Login token expired", StatusCode: http.StatusGone}
++	case tgerr.Is(err, "AUTH_TOKEN_ALREADY_ACCEPTED"):
++		return mautrix.RespError{ErrCode: "FI.MAU.TELEGRAM.TOKEN_ALREADY_ACCEPTED", Err: "Login token already accepted", StatusCode: http.StatusConflict}
++	case tgerr.Is(err, "AUTH_TOKEN_INVALIDX", "AUTH_TOKEN_INVALID", "AUTH_TOKEN_EXCEPTION"):
++		return mautrix.RespError{ErrCode: "FI.MAU.TELEGRAM.TOKEN_INVALID", Err: "Login token invalid", StatusCode: http.StatusBadRequest}
++	case errors.Is(err, errLoginNotConnected):
++		return mautrix.RespError{ErrCode: "FI.MAU.NOT_LOGGED_IN", Err: "Login isn't connected", StatusCode: http.StatusBadRequest}
++	case errors.Is(err, errBotLogin):
++		return mautrix.MForbidden.WithMessage("A bot account can't accept login tokens")
++	default:
++		return mautrix.RespError{ErrCode: "M_UNKNOWN", Err: "Telegram didn't accept the token", StatusCode: http.StatusBadGateway}
++	}
++}
++
++// acceptWithLogin accepts token with login's own Telegram session.
++func acceptWithLogin(ctx context.Context, login *bridgev2.UserLogin, token qrlogin.Token) (*tg.Authorization, error) {
++	client, ok := login.Client.(*TelegramClient)
++	if !ok || !client.IsLoggedIn() {
++		return nil, errLoginNotConnected
++	} else if client.metadata.IsBot {
++		return nil, errBotLogin
++	}
++	return qrlogin.AcceptQR(ctx, client.client.API(), token)
++}
++
++// registerAcceptLoginToken adds AcceptLoginTokenPath to the bridge's provisioning API, when it has one.
++func (tc *TelegramConnector) registerAcceptLoginToken() {
++	matrix, ok := tc.Bridge.Matrix.(bridgev2.MatrixConnectorWithProvisioning)
++	if !ok {
++		return
++	}
++	prov := matrix.GetProvisioning()
++	if prov == nil || prov.GetRouter() == nil {
++		return
++	}
++	prov.GetRouter().Handle(AcceptLoginTokenPath, loginTokenAcceptor{login: prov.GetExplicitLoginForRequest, accept: acceptWithLogin})
++}
+diff --git a/pkg/connector/acceptlogin_test.go b/pkg/connector/acceptlogin_test.go
+new file mode 100644
+index 00000000..900bf3b7
+--- /dev/null
++++ b/pkg/connector/acceptlogin_test.go
+@@ -0,0 +1,142 @@
++package connector
++
++import (
++	"context"
++	"encoding/json"
++	"errors"
++	"net/http"
++	"net/http/httptest"
++	"strings"
++	"testing"
++
++	"maunium.net/go/mautrix/bridgev2"
++
++	"go.mau.fi/mautrix-telegram/pkg/gotd/telegram/auth/qrlogin"
++	"go.mau.fi/mautrix-telegram/pkg/gotd/tg"
++	"go.mau.fi/mautrix-telegram/pkg/gotd/tgerr"
++)
++
++// A made-up token, 24 bytes in base64url: never one of Telegram's.
++const testTokenURL = "tg://login?token=AAECAwQFBgcICQoLDA0ODxAREhMUFRYX"
++
++type acceptCall struct {
++	login *bridgev2.UserLogin
++	token qrlogin.Token
++}
++
++func acceptorFor(login *bridgev2.UserLogin, result error, calls *[]acceptCall) loginTokenAcceptor {
++	return loginTokenAcceptor{
++		login: func(w http.ResponseWriter, r *http.Request) (*bridgev2.UserLogin, bool) { return login, false },
++		accept: func(ctx context.Context, l *bridgev2.UserLogin, t qrlogin.Token) (*tg.Authorization, error) {
++			*calls = append(*calls, acceptCall{l, t})
++			if result != nil {
++				return nil, result
++			}
++			return &tg.Authorization{DeviceModel: "MacBook", AppName: "mautrix-telegram", Country: "Colombia", IP: "192.0.2.7",
++				Hash: 42, PasswordPending: true}, nil
++		},
++	}
++}
++
++func post(a loginTokenAcceptor, body string) *httptest.ResponseRecorder {
++	w := httptest.NewRecorder()
++	a.ServeHTTP(w, httptest.NewRequest(http.MethodPost, "/v3/telegram/accept_login_token?login_id=1", strings.NewReader(body)))
++	return w
++}
++
++func errcode(t *testing.T, w *httptest.ResponseRecorder) string {
++	t.Helper()
++	var body struct {
++		ErrCode string `json:"errcode"`
++	}
++	if err := json.Unmarshal(w.Body.Bytes(), &body); err != nil {
++		t.Fatalf("not JSON: %q", w.Body.String())
++	}
++	return body.ErrCode
++}
++
++func TestAcceptLoginTokenAcceptsATgLoginTokenWithTheLogin(t *testing.T) {
++	login := &bridgev2.UserLogin{}
++	var calls []acceptCall
++	w := post(acceptorFor(login, nil, &calls), `{"url":"`+testTokenURL+`"}`)
++	if w.Code != http.StatusOK || !strings.Contains(w.Body.String(), `"accepted":true`) {
++		t.Fatalf("got %d %q", w.Code, w.Body.String())
++	}
++	var said acceptLoginTokenResponse
++	if err := json.Unmarshal(w.Body.Bytes(), &said); err != nil || said.Device != "MacBook" || said.App != "mautrix-telegram" ||
++		said.Country != "Colombia" || !said.PasswordPending {
++		t.Fatalf("what Telegram says of the device: %q", w.Body.String())
++	}
++	if strings.Contains(w.Body.String(), "192.0.2.7") || strings.Contains(w.Body.String(), "hash") {
++		t.Fatalf("never its IP or hash: %q", w.Body.String())
++	}
++	if len(calls) != 1 || calls[0].login != login || calls[0].token.URL() != testTokenURL {
++		t.Fatalf("accepted %+v", calls)
++	}
++}
++
++func TestAcceptLoginTokenRefusesAnythingButATgLoginURL(t *testing.T) {
++	for _, url := range []string{
++		"https://example.com/?token=AAECAwQFBgcICQoLDA0ODxAREhMUFRYX",
++		"tg://resolve?domain=AAECAwQFBgcICQoLDA0ODxAREhMUFRYX",
++		"tg://login?token=AAECAwQFBgcICQoLDA0ODxAREhMUFRYX&x=1",
++		"tg://login?token=short",
++		"tg://login?token=AAEC+wQFBgcICQoLDA0ODxAREhMUFRYX",
++		"",
++	} {
++		var calls []acceptCall
++		w := post(acceptorFor(&bridgev2.UserLogin{}, nil, &calls), `{"url":"`+url+`"}`)
++		if w.Code != http.StatusBadRequest || errcode(t, w) != "M_BAD_JSON" || len(calls) != 0 {
++			t.Errorf("%q: got %d %q, accepted %d", url, w.Code, w.Body.String(), len(calls))
++		}
++	}
++	var calls []acceptCall
++	if w := post(acceptorFor(&bridgev2.UserLogin{}, nil, &calls), `not json`); w.Code != http.StatusBadRequest || len(calls) != 0 {
++		t.Errorf("not JSON: got %d", w.Code)
++	}
++}
++
++func TestAcceptLoginTokenNeedsTheUsersOwnLogin(t *testing.T) {
++	var calls []acceptCall
++	a := acceptorFor(nil, nil, &calls)
++	if w := post(a, `{"url":"`+testTokenURL+`"}`); w.Code != http.StatusBadRequest || len(calls) != 0 {
++		t.Fatalf("no login_id: got %d", w.Code)
++	}
++	a.login = func(w http.ResponseWriter, r *http.Request) (*bridgev2.UserLogin, bool) {
++		w.WriteHeader(http.StatusNotFound) // another user's login: the provisioning API wrote its 404
++		return nil, true
++	}
++	if w := post(a, `{"url":"`+testTokenURL+`"}`); w.Code != http.StatusNotFound || len(calls) != 0 {
++		t.Fatalf("another user's login: got %d", w.Code)
++	}
++}
++
++func TestAcceptLoginTokenNamesTelegramsRefusal(t *testing.T) {
++	for _, c := range []struct {
++		err    error
++		status int
++		code   string
++	}{
++		{tgerr.New(400, "AUTH_TOKEN_EXPIRED"), http.StatusGone, "FI.MAU.TELEGRAM.TOKEN_EXPIRED"},
++		{tgerr.New(400, "AUTH_TOKEN_ALREADY_ACCEPTED"), http.StatusConflict, "FI.MAU.TELEGRAM.TOKEN_ALREADY_ACCEPTED"},
++		{tgerr.New(400, "AUTH_TOKEN_INVALIDX"), http.StatusBadRequest, "FI.MAU.TELEGRAM.TOKEN_INVALID"},
++		{errLoginNotConnected, http.StatusBadRequest, "FI.MAU.NOT_LOGGED_IN"},
++		{errBotLogin, http.StatusForbidden, "M_FORBIDDEN"},
++		{errors.New("dial tcp: secret detail"), http.StatusBadGateway, "M_UNKNOWN"},
++	} {
++		var calls []acceptCall
++		w := post(acceptorFor(&bridgev2.UserLogin{}, c.err, &calls), `{"url":"`+testTokenURL+`"}`)
++		if w.Code != c.status || errcode(t, w) != c.code {
++			t.Errorf("%v: got %d %q", c.err, w.Code, w.Body.String())
++		}
++		if strings.Contains(w.Body.String(), "secret detail") {
++			t.Errorf("the error's own words reached the caller: %q", w.Body.String())
++		}
++	}
++}
++
++func TestAcceptLoginTokenNeedsAConnectedLogin(t *testing.T) {
++	if _, err := acceptWithLogin(context.Background(), &bridgev2.UserLogin{}, qrlogin.Token{}); !errors.Is(err, errLoginNotConnected) {
++		t.Fatalf("got %v", err)
++	}
++}
+diff --git a/pkg/connector/connector.go b/pkg/connector/connector.go
+index 4c21b2bf..64f1ed39 100644
+--- a/pkg/connector/connector.go
++++ b/pkg/connector/connector.go
+@@ -49,6 +49,7 @@ func (tc *TelegramConnector) Start(ctx context.Context) error {
+ 	if err := tc.validateProxyConfig(); err != nil {
+ 		return err
+ 	}
++	tc.registerAcceptLoginToken()
+ 	return tc.Store.Upgrade(ctx)
+ }
+ 

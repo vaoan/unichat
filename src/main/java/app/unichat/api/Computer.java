@@ -1,5 +1,7 @@
 package app.unichat.api;
 
+import org.jspecify.annotations.Nullable;
+
 import java.time.Instant;
 import java.util.List;
 
@@ -15,7 +17,13 @@ public record Computer(String machine, String name, Instant seen, List<Signed> s
 
     /**
      * An account signed in on that computer: its network's protocol id ({@code gmessages}), its label as the person
-     * knows it (a phone, a username: never a secret) and whether it works there now.
+     * knows it (a phone, a username: never a secret), whether it works there now, and its login's id at the bridge
+     * where another computer checks it got the same account (Telegram's, let in from there: {@code matrix/TelegramAsk});
+     * null for every other.
      */
-    public record Signed(String network, String account, boolean working) {}
+    public record Signed(String network, String account, boolean working, @Nullable String id) {
+        public Signed(String network, String account, boolean working) {
+            this(network, account, working, null);
+        }
+    }
 }

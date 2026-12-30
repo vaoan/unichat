@@ -27,6 +27,12 @@ final class SignInTold implements Consumer<SignInOutcome> {
         this.notice = notice;
     }
 
+    /** What this computer's Telegram letting in says ({@code line}, in the person's words): a toast and a desktop notice. */
+    void telegram(String line) {
+        toast.accept(line);
+        notice.show(app.unichat.model.Network.TELEGRAM.displayName(), line, SignInOutcome.State.SIGNED_IN);
+    }
+
     @Override
     public void accept(SignInOutcome o) {
         // "Signing in" is no news, nor what it's measured against: a failure tried again is told once.

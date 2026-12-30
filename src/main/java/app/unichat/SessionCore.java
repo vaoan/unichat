@@ -211,6 +211,7 @@ public final class SessionCore implements Session {
                         Settings.get().dir().resolve("transcripts"), () -> signedHere(svc), SessionCore::sharedSessions,
                         signInFrom(svc, told)));
         cloud = c;
+        handOver(svc, c.handoffs(), c::computers, told);
         // What a chat says goes up as soon as it's kept, and looking at a deleted message asks the other computers first.
         save.setTextSync(() -> { var _ = c.textsNow(); }, c::textsNow);
         c.addListener(() -> {
@@ -255,6 +256,16 @@ public final class SessionCore implements Session {
         };
     }
 
+    /**
+     * Telegram handed to a service that signs in through bridges (the demo has none): asked in from, or letting in, the
+     * person's other computers through the vault's {@code box}; what ends is told.
+     */
+    static void handOver(ChatService svc, app.unichat.support.HandoffBox box, java.util.function.Supplier<List<app.unichat.api.Computer>> others,
+                         SignInTold told) {
+        app.unichat.service.BridgeAccess b = svc.bridgeAccess();
+        if (b != null) b.sharedSignIn().handOver(new app.unichat.service.Handover(box, others, told, told::telegram));
+    }
+
     /** Each cookie/token bridge's logins on this computer's own server, for the vault's sessions; none without one. */
     private static Map<String, List<SharedSession>> sharedSessions() {
         LocalServer local = Settings.get().localServer() ? LocalServer.get() : null;
@@ -263,8 +274,18 @@ public final class SessionCore implements Session {
 
     /** What is signed in on this computer, for its file in the vault: each account's network, its name here, and whether it works. */
     private static List<app.unichat.api.Computer.Signed> signedHere(ChatService svc) {
-        return svc.accounts().stream().map(a -> new app.unichat.api.Computer.Signed(a.network().protocolId(),
-                app.unichat.service.Accounts.name(a), a.status() == app.unichat.model.AccountStatus.CONNECTED)).toList();
+        return svc.accounts().stream().map(SessionCore::signed).toList();
+    }
+
+    /**
+     * One account as this computer's file says it; Telegram's with its login's id at the bridge (the account's own id there),
+     * by which a computer let in from here checks it got this same account ({@code matrix/TelegramAsk}).
+     */
+    static app.unichat.api.Computer.Signed signed(app.unichat.model.Account a) {
+        String telegram = a.network().protocolId() + ":";
+        String id = a.network() == Network.TELEGRAM && a.id().startsWith(telegram) ? a.id().substring(telegram.length()) : null;
+        return new app.unichat.api.Computer.Signed(a.network().protocolId(), app.unichat.service.Accounts.name(a),
+                a.status() == app.unichat.model.AccountStatus.CONNECTED, id);
     }
 
     /** Adding a network on the local server installs and starts its bridge first. */

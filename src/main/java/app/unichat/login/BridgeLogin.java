@@ -91,6 +91,30 @@ public final class BridgeLogin implements BridgeSignIn {
         }
     }
 
+    /**
+     * Another device's QR login token accepted with this bridge's login {@code loginId}, as a phone scanning it would:
+     * Telegram's bridge as Unichat patches it ({@code native/patches/telegram}), the token in the body only. A refusal is
+     * the bridge's {@link BridgeLoginException} (Telegram's by name: {@code FI.MAU.TELEGRAM.TOKEN_EXPIRED}…; a bridge
+     * without the patch answers {@code M_UNRECOGNIZED}).
+     */
+    public Accepted acceptLoginToken(String loginId, String url) throws IOException, InterruptedException {
+        ObjectNode body = JSON.createObjectNode().put("url", url);
+        JsonNode said = Provisioning.call(HttpClients.Kind.LOCAL.client(), "POST", base + "/v3/telegram/accept_login_token?login_id=" + enc(loginId)
+                + "&user_id=" + enc(userId), accessToken, body, Duration.ofSeconds(30)).orThrow();
+        return new Accepted(said.path("country").asText(""), said.path("password_pending").asBoolean(false));
+    }
+
+    /**
+     * What Telegram says of a device let in ({@link #acceptLoginToken}): where it connects from, as Telegram places it ("" when
+     * it doesn't say; never the device's own words, which its holder writes), and whether its two-step password is still asked.
+     */
+    public record Accepted(String country, boolean passwordPending) {}
+
+    /** The bridge's login {@code loginId} signed out (bridgev2's own logout: the login and its session end). */
+    public void logout(String loginId) throws IOException, InterruptedException {
+        var _ = call("POST", "/v3/logout/" + enc(loginId), JSON.createObjectNode(), Duration.ofSeconds(30));
+    }
+
     // ---------------------------------------------------------------- parsing
 
     static Step step(JsonNode j) {
