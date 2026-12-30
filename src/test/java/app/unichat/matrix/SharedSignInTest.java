@@ -28,9 +28,6 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
  */
 class SharedSignInTest extends SharedSignInFixture {
 
-    private static List<String> states(List<SignInOutcome> outcomes) {
-        return outcomes.stream().map(o -> o.network() + " " + o.account() + " " + o.state()).toList();
-    }
 
     @Test
     void anAccountMissingHereIsSignedInThroughTheBridgesOwnSteps() throws Exception {

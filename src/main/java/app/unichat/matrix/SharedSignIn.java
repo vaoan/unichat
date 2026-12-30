@@ -9,6 +9,7 @@ import app.unichat.model.Network;
 import app.unichat.service.SignInOutcome;
 import app.unichat.service.SignInOutcome.State;
 import app.unichat.service.SignsInShared;
+import app.unichat.settings.Settings;
 import app.unichat.support.SharedSession;
 import app.unichat.support.Threads;
 import org.jspecify.annotations.Nullable;
@@ -354,6 +355,8 @@ final class SharedSignIn implements SignsInShared {
             if (asked != null) {
                 Waiting w = new Waiting(api, next, s, n, asked, hash);
                 if (pin != null) return pinTo(w, pin, false);
+                String keptPin = keptPin(s);
+                if (keptPin != null) return pinTo(w, keptPin, false); // typed once on one of the person's computers
                 waiting.put(s.key(), w);
                 return tell(new SignInOutcome(n, s.account(), State.NEEDS_PIN, null));
             }
@@ -432,14 +435,36 @@ final class SharedSignIn implements SignsInShared {
                 return tell(new SignInOutcome(n, s.account(), State.FAILED, null));
             }
             waiting.put(s.key(), w);
+            forgetPin(s, pin);
             return tell(new SignInOutcome(n, s.account(), State.NEEDS_PIN, scrub(scrub(e.getMessage(), s), pin)));
         }
         if (personsPin(s.bridge(), next) != null) { // asked again: the PIN wasn't the one
             waiting.put(s.key(), w.at(next));
+            forgetPin(s, pin);
             return tell(new SignInOutcome(n, s.account(), State.NEEDS_PIN, scrub(scrub(next.instructions(), s), pin)));
         }
         waiting.remove(s.key());
-        return after(w.api(), s, n, w.hash(), next, pin);
+        SignInOutcome done = after(w.api(), s, n, w.hash(), next, pin);
+        if (done.state() == State.SIGNED_IN) keepPin(s, pin);
+        return done;
+    }
+
+    /** The PIN kept for {@code s}'s account (typed on one of the person's computers, from the vault); null when none. */
+    private static @Nullable String keptPin(SharedSession s) {
+        String k = Settings.pinKey(s.bridge(), s.account());
+        return k == null ? null : Settings.get().getString(k);
+    }
+
+    /** {@code pin}, which its network took, kept with the vault's secrets: the person's other computers sign in with it. */
+    private static void keepPin(SharedSession s, String pin) {
+        String k = Settings.pinKey(s.bridge(), s.account());
+        if (k != null && !pin.equals(Settings.get().getString(k))) Settings.get().set(k, pin);
+    }
+
+    /** A kept PIN its network refused is never tried again: the person types the right one, which is kept instead. */
+    private static void forgetPin(SharedSession s, String pin) {
+        String k = Settings.pinKey(s.bridge(), s.account());
+        if (k != null && pin.equals(Settings.get().getString(k))) Settings.get().set(k, null);
     }
 
     /**

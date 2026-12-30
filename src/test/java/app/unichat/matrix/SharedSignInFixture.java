@@ -79,6 +79,10 @@ class SharedSignInFixture {
         server.stop(0);
         app.unichat.settings.Settings.get().set(REFUSED, null);
         app.unichat.settings.Settings.get().set(REPLACED, null);
+        // A PIN a test typed and X took is kept: the next test starts without it.
+        for (String k : app.unichat.settings.Settings.get().vaultSecrets().keySet()) {
+            if (k.startsWith("pin.")) app.unichat.settings.Settings.get().set(k, null);
+        }
     }
 
     /** Where this test's replacements of working values are kept, as a launch keeps them: its own setting, gone after. */
@@ -123,6 +127,10 @@ class SharedSignInFixture {
     }
 
     protected static final Map<String, String> X_VALUES = Map.of("ct0", "x-ct0-1", "auth_token", "x-auth-1");
+
+    protected static List<String> states(List<app.unichat.service.SignInOutcome> outcomes) {
+        return outcomes.stream().map(o -> o.network() + " " + o.account() + " " + o.state()).toList();
+    }
 
     protected List<String> requestsTo(String bridge) {
         return requests.stream().filter(r -> r.contains(" /" + bridge + "/")).toList();
