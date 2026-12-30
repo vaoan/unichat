@@ -6,6 +6,7 @@ import java.net.InetSocketAddress;
 import java.net.http.HttpClient;
 import org.junit.jupiter.api.Test;
 
+import static org.junit.jupiter.api.Assertions.assertInstanceOf;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
@@ -55,7 +56,7 @@ class DevToolsTest {
             while (connecting.isAlive() && !HeldHandshake.waitingOnAFuture(connecting, false)) Thread.onSpinWait();
             connecting.interrupt(); // as JUnit's limit ends a test waiting with no limit of its own
             java.util.concurrent.ExecutionException stopped = assertThrows(java.util.concurrent.ExecutionException.class, opened::get);
-            assertTrue(stopped.getCause() instanceof InterruptedException, "it ends as interrupted: " + stopped.getCause());
+            assertInstanceOf(InterruptedException.class, stopped.getCause(), "it ends as interrupted");
             chrome.answer();
             chrome.left().get(); // the socket that opened after is closed, not left on the client for good
         } finally {
