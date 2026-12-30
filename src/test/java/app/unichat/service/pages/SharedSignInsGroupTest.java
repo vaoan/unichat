@@ -75,6 +75,20 @@ class SharedSignInsGroupTest {
         assertEquals(new Sheet(Sheet.Kind.SETTINGS, Network.X, SignIns.PAGE), c.place().place().sheet(), "that network's sign-in");
     }
 
+    /** Telegram waiting for its two-step password: said so, with its way to the sign-in left at that step. */
+    @Test
+    void telegramWaitingForItsPasswordOffersTypingIt() throws Exception {
+        svc.outcomes = List.of(new SignInOutcome(Network.TELEGRAM, "@ana", State.NEEDS_PASSWORD, SignInTexts.needsTelegramPassword(), null, "Escritorio"));
+        Drawn d = draw();
+        assertEquals(I18n.t("sharedSignIn.needsPassword") + " — " + SignInTexts.needsTelegramPassword(), d.item("signIn.0").help());
+        assertEquals(Tone.WARNING, d.item("signIn.0").tone());
+        assertEquals(I18n.t("alerts.typePassword"), d.item("signIn.0.again").label());
+        assertEquals(I18n.t("alerts.typePasswordA11y", "Telegram"), d.item("signIn.0.again").a11y());
+        assertFalse(d.has("signIn.0.pin"), "typed at Telegram's own step, not here");
+        var _ = d.press("signIn.0.again", "").get();
+        assertEquals(new Sheet(Sheet.Kind.SETTINGS, Network.TELEGRAM, SignIns.PAGE), c.place().place().sheet());
+    }
+
     @Test
     void nothingSignedInByItselfShowsNoGroup() {
         assertFalse(draw().page().groups().stream().anyMatch(g -> g.title().equals(I18n.t("recover.signInsTitle"))));

@@ -192,9 +192,10 @@ final class SharedSignIn implements SignsInShared {
 
     @Override
     public void answered(Network n, BridgeSignIn.Step asked, Map<String, String> values, BridgeSignIn.Step next) {
-        if (n != Network.TELEGRAM) return;
+        if (n != Network.TELEGRAM || !next.isComplete()) return;
+        telegram.signedInByHand(); // a line waiting for the password goes
         String id = next.userLoginId();
-        if (!next.isComplete() || id == null || !TelegramAsk.passwordStep(asked)) return;
+        if (id == null || !TelegramAsk.passwordStep(asked)) return;
         asked.fields().stream().filter(f -> "password".equals(f.type())).map(f -> values.get(f.id())).filter(java.util.Objects::nonNull)
                 .findFirst().ifPresent(p -> answers.took(KeptSecrets.Kind.PASSWORD, app.unichat.support.HandoffRequest.TELEGRAM, id, p));
     }

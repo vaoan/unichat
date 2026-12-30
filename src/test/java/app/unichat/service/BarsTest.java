@@ -24,6 +24,7 @@ import java.util.concurrent.atomic.AtomicInteger;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNull;
+import static org.junit.jupiter.api.Assertions.assertTrue;
 
 /** The banner, the account alerts and the update line each window shows, as the core words them. */
 class BarsTest {
@@ -133,6 +134,40 @@ class BarsTest {
             assertEquals(I18n.t("alerts.typePinA11y", "X"), a.fixA11y());
             bars.fixAlert(Network.X);
             assertEquals(new WindowState.Sheet(WindowState.Sheet.Kind.SETTINGS, Network.X, "accounts"), states.of("w").place().sheet());
+        } finally {
+            WindowViews.forget(demo);
+            demo.stop();
+        }
+    }
+
+    /**
+     * Telegram let in from another computer and waiting for its two-step password is a line at the foot like X's PIN
+     * (the person, 1.5.3), its fix Telegram's sign-in (which opens at that step), and gone once it's signed in.
+     */
+    @Test
+    void telegramWaitingForItsPasswordIsAtTheFootAndItsFixOpensItsSignIn() {
+        AccountsDemo demo = new AccountsDemo();
+        try {
+            demo.outcomes = List.of(new SignInOutcome(Network.TELEGRAM, "@ana", SignInOutcome.State.NEEDS_PASSWORD,
+                    SignInTexts.needsTelegramPassword(), null, "Escritorio"));
+            demo.show(new Account("telegram", Network.TELEGRAM, "Telegram", AccountStatus.ERROR, null),
+                    new Account("signal", Network.SIGNAL, "Signal", AccountStatus.ERROR, null));
+            Bars bars = WindowViews.start(demo, states, new ManualLater(), Clock.system(ZoneId.systemDefault()), disk, () -> updates).bars("w");
+            List<Bars.AccountAlert> alerts = bars.alerts();
+            assertEquals(2, alerts.size(), "one line for Telegram, the one waiting, and Signal's: " + alerts);
+            assertEquals(I18n.t("alerts.reconnecting.one", "Signal"), alerts.get(1).line(), "Telegram's own trouble isn't said twice");
+            Bars.AccountAlert a = alerts.getFirst();
+            assertEquals(Network.TELEGRAM, a.network());
+            assertEquals(I18n.t("alerts.needsPassword", "Telegram"), a.line());
+            assertEquals(I18n.t("sharedSignIn.needsPassword") + ": " + SignInTexts.needsTelegramPassword(), a.detail());
+            assertEquals(I18n.t("alerts.typePassword"), a.fix());
+            assertEquals(I18n.t("alerts.typePasswordA11y", "Telegram"), a.fixA11y());
+            bars.fixAlert(Network.TELEGRAM);
+            assertEquals(new WindowState.Sheet(WindowState.Sheet.Kind.SETTINGS, Network.TELEGRAM, app.unichat.api.SignIns.PAGE),
+                    states.of("w").place().sheet());
+            demo.outcomes = List.of(new SignInOutcome(Network.TELEGRAM, "@ana", SignInOutcome.State.SIGNED_IN, null));
+            demo.show(new Account("telegram", Network.TELEGRAM, "Telegram", AccountStatus.CONNECTED, null));
+            assertTrue(bars.alerts().stream().noneMatch(x -> x.network() == Network.TELEGRAM), "the password taken: the line goes");
         } finally {
             WindowViews.forget(demo);
             demo.stop();

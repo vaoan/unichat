@@ -78,16 +78,22 @@ public final class AccountAlerts {
     }
 
     /**
-     * A line at the list's foot for each account signed in from the vault that waits for the person's PIN (X Chat's),
-     * whose fix opens the accounts page where it's typed: nothing else says it, and the account isn't listed meanwhile.
+     * A line at the list's foot for each account signed in by itself that waits for what only the person can type (X
+     * Chat's PIN, Telegram's two-step password: {@link SignInOutcome.State#waitsForThePerson}), whose fix opens where it's
+     * typed ({@link WindowBars#fixAlert}): nothing else says it, and the account isn't listed meanwhile. Its detail is the
+     * state, and the reason when one was given.
      */
-    public static List<Bars.AccountAlert> waitingForPin(List<SignInOutcome> outcomes) {
+    public static List<Bars.AccountAlert> waitingForThePerson(List<SignInOutcome> outcomes) {
         List<Bars.AccountAlert> out = new ArrayList<>();
         for (SignInOutcome o : outcomes) {
-            if (o.state() != SignInOutcome.State.NEEDS_PIN) continue;
+            if (!o.state().waitsForThePerson()) continue;
             String who = o.network().displayName();
-            out.add(new Bars.AccountAlert(o.network(), I18n.t("alerts.needsPin", who), I18n.t("sharedSignIn.needsPin"),
-                    I18n.t("alerts.typePin"), I18n.t("alerts.typePinA11y", who)));
+            boolean pin = o.state() == SignInOutcome.State.NEEDS_PIN;
+            String state = SignInTexts.state(o);
+            String why = o.why();
+            out.add(new Bars.AccountAlert(o.network(), pin ? I18n.t("alerts.needsPin", who) : I18n.t("alerts.needsPassword", who),
+                    why == null ? state : state + ": " + why, pin ? I18n.t("alerts.typePin") : I18n.t("alerts.typePassword"),
+                    pin ? I18n.t("alerts.typePinA11y", who) : I18n.t("alerts.typePasswordA11y", who)));
         }
         return out;
     }

@@ -529,7 +529,7 @@ public final class Tray implements SystemNotices {
     /** What needs the person (a failure, a PIN to type) is always told; a sign-in only with notices on; one under way never. */
     static boolean tellsSharedSignIn(app.unichat.service.SignInOutcome.State state, boolean notificationsOn) {
         return switch (state) {
-            case FAILED, NEEDS_PIN -> true;
+            case FAILED, NEEDS_PIN, NEEDS_PASSWORD -> true;
             case SIGNED_IN -> notificationsOn;
             case SIGNING_IN -> false;
         };

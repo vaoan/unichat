@@ -103,13 +103,35 @@ class SharedSignInTelegramTest extends SharedSignInFixture {
     void aPasswordStepLeftForThePersonIsHandedToTheSignInOnce() throws Exception {
         SharedSignIn s = signIn();
         try {
-            assertEquals(SignInTexts.needsTelegramPassword(), leftAtThePassword(s).why());
+            SignInOutcome waiting = leftAtThePassword(s);
+            assertEquals(State.NEEDS_PASSWORD, waiting.state(), "waits for the person, never a failure");
+            assertEquals(SignInTexts.needsTelegramPassword(), waiting.why());
+            assertEquals(List.of(waiting), s.outcomes(), "its line waits: at the list's foot, as X's PIN");
             assertNull(s.leftAt(Network.SIGNAL), "Telegram's alone");
             var left = s.leftAt(Network.TELEGRAM);
             assertEquals(FakeTelegramBridge.PASSWORD_STEP, left == null ? null : left.stepId());
             assertNull(s.leftAt(Network.TELEGRAM), "once: a sign-in cancelled or closed after it starts afresh");
         } finally {
             s.stop();
+        }
+    }
+
+    /** The password typed at the step left and taken by Telegram: the line that waited for it goes at once. */
+    @Test
+    void theWaitingLineGoesOnceTelegramTakesThePassword() throws Exception {
+        SharedSignIn s = signIn();
+        try {
+            leftAtThePassword(s);
+            CompletableFuture<Void> gone = new CompletableFuture<>();
+            s.onForgotten(() -> gone.complete(null));
+            var asked = java.util.Objects.requireNonNull(s.leftAt(Network.TELEGRAM), "left for the person");
+            var done = new app.unichat.api.BridgeSignIn.Step("Q1", "complete", "fi.mau.telegram.login.complete", "", List.of(), null, null, "777");
+            s.answered(Network.TELEGRAM, asked, java.util.Map.of(FakeTelegramBridge.PASSWORD_STEP, "correct horse"), done);
+            gone.get();
+            assertEquals(List.of(), s.outcomes(), "nothing waits any more");
+        } finally {
+            s.stop();
+            Settings.get().set("password.telegram.777", null);
         }
     }
 
@@ -197,7 +219,7 @@ class SharedSignInTelegramTest extends SharedSignInFixture {
     private SignInOutcome leftAtThePassword(SharedSignIn s) throws InterruptedException, java.util.concurrent.ExecutionException {
         CompletableFuture<SignInOutcome> ended = new CompletableFuture<>();
         s.listen(o -> {
-            if (o.state() == State.FAILED) ended.complete(o);
+            if (o.state() != State.SIGNING_IN) ended.complete(o);
         });
         s.handOver(new Handover(new HandoffBox() {
             @Override public void post(HandoffRequest ask) {

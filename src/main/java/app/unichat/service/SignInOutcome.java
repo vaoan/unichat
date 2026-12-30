@@ -25,7 +25,17 @@ public record SignInOutcome(Network network, String account, State state, @Nulla
     public enum State {
         SIGNING_IN, SIGNED_IN, FAILED,
         /** Signed in up to a PIN only the person knows (X Chat's): the login waits for it. */
-        NEEDS_PIN
+        NEEDS_PIN,
+        /**
+         * Let in up to Telegram's two-step password, which only the person knows and none kept could answer: the login
+         * waits for it at Telegram's sign-in ({@code SignsInShared.leftAt}).
+         */
+        NEEDS_PASSWORD;
+
+        /** Whether the login waits for something only the person can type (a PIN, a password). */
+        public boolean waitsForThePerson() {
+            return this == NEEDS_PIN || this == NEEDS_PASSWORD;
+        }
     }
 
     public SignInOutcome(Network network, String account, State state, @Nullable String why) {

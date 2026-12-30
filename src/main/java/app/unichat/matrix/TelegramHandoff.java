@@ -51,6 +51,14 @@ final class TelegramHandoff {
         this.timer = timer;
     }
 
+    /**
+     * Telegram signed in here by the person (their two-step password typed at the step left for them): the ask's line,
+     * waiting for it, goes at once, on the passes' thread, not at the next pass.
+     */
+    void signedInByHand() {
+        timer.after(Duration.ZERO, ask::signedInHere);
+    }
+
     /** From now on, through {@code h}: the first pass at once. */
     void use(Handover h) {
         boolean first = handover == null;

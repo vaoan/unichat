@@ -22,6 +22,7 @@ public final class SignInTexts {
             case SIGNED_IN -> I18n.t("sharedSignIn.signedIn");
             case FAILED -> I18n.t("sharedSignIn.failed");
             case NEEDS_PIN -> I18n.t("sharedSignIn.needsPin");
+            case NEEDS_PASSWORD -> I18n.t("sharedSignIn.needsPassword");
         };
     }
 

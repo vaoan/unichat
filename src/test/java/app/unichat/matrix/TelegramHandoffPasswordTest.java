@@ -66,7 +66,7 @@ class TelegramHandoffPasswordTest extends TelegramHandoffFixture {
         Side laptop = laptopWithPassword();
         laptop.pass();
         SignInOutcome told = laptop.ended.get(0);
-        assertEquals(State.FAILED, told.state());
+        assertEquals(State.NEEDS_PASSWORD, told.state(), "waits for the person's password, as X's line waits for its PIN");
         assertEquals(SignInTexts.needsTelegramPassword(), told.why(), "says why, as a notice too");
         assertEquals(List.of(told), laptop.lines, "its line offers signing in again, at the password");
         BridgeSignIn.Step left = laptop.pending.get();
@@ -118,7 +118,7 @@ class TelegramHandoffPasswordTest extends TelegramHandoffFixture {
         again.pass();
         assertEquals(0, passwordsSent(again), "never sent by itself again here");
         SignInOutcome told = laptop.ended.get(0);
-        assertEquals(State.FAILED, told.state());
+        assertEquals(State.NEEDS_PASSWORD, told.state());
         assertEquals(SignInTexts.telegramPasswordRefused(), told.why());
         BridgeSignIn.Step left = laptop.pending.get();
         assertNotNull(left);

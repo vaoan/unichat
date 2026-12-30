@@ -54,8 +54,9 @@ final class WindowBars implements Bars {
 
     @Override
     public List<AccountAlert> alerts() {
-        List<AccountAlert> out = new java.util.ArrayList<>(AccountAlerts.waitingForPin(sharedSignIns()));
-        out.addAll(AccountAlerts.foot(accountAlerts()));
+        List<AccountAlert> out = new java.util.ArrayList<>(AccountAlerts.waitingForThePerson(sharedSignIns()));
+        // A network waiting for the person says it once: its own "session closed" line would send them elsewhere.
+        out.addAll(AccountAlerts.foot(accountAlerts().stream().filter(a -> out.stream().noneMatch(w -> w.network() == a.network())).toList()));
         // A phone network on another computer and not here, unless dismissed as it is or another line says it already.
         PhoneLinkDismissals dismissed = new PhoneLinkDismissals(Core.preferences());
         List<PhoneLinkAlerts.Missing> phone = phoneLinks().stream()
@@ -116,7 +117,8 @@ final class WindowBars implements Bars {
     @Override
     public void fixAlert(Network n) {
         // The line shown for n decides: a phone network on another computer (the one line with a cross) opens its sign-in at
-        // the QR code the phone scans; waiting for a PIN, the accounts page, where it's typed; otherwise a new sign-in.
+        // the QR code the phone scans; waiting for a PIN, the accounts page, where it's typed; otherwise its sign-in (waiting
+        // for Telegram's two-step password, it opens at that step: SignsInShared.leftAt).
         if (phoneLinkShown(n)) {
             signIns.showAt(window, n, PhoneLinkAlerts.QR_FLOW);
             return;
