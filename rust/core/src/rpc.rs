@@ -21,9 +21,22 @@ impl Call {
     }
 }
 
-/// The call in `body`: None when it isn't a JSON object naming its role and method as text.
+/// The longest name Jackson reads in an object (`StreamReadConstraints`' default, in UTF-16 units).
+const JACKSON_NAME: usize = 50_000;
+/// The longest number Jackson reads (its default is 1000 digits); one this long or longer isn't read here.
+const JACKSON_NUMBER: usize = 1000;
+
+/// The call in `body`: None when it isn't a JSON object naming its role and method as text, or when the Java core's
+/// Jackson would refuse to read it (a name or a number past its limits), for the Java core to say so.
 pub fn read(body: &[u8]) -> Option<Call> {
-    let Ok(Value::Object(call)) = serde_json::from_slice::<Value>(body) else { return None };
+    if longest_number(body) >= JACKSON_NUMBER {
+        return None;
+    }
+    let value = serde_json::from_slice::<Value>(body).ok()?;
+    if longest_name(&value) > JACKSON_NAME {
+        return None;
+    }
+    let Value::Object(call) = value else { return None };
     let role = call.get("role")?.as_str()?.to_owned();
     let method = call.get("method")?.as_str()?.to_owned();
     let (args, listed) = match call.get("args") {
@@ -41,6 +54,39 @@ fn push_unit(out: &mut String, u: u16) {
     out.push_str("\\u");
     for shift in [12, 8, 4, 0] {
         out.push(char::from(HEX[usize::from((u >> shift) & 0xf)]));
+    }
+}
+
+/// The longest run of characters a number is written with (`-+.eE` and digits), outside the strings of `json`.
+fn longest_number(json: &[u8]) -> usize {
+    let (mut longest, mut run, mut in_string, mut escaped) = (0, 0, false, false);
+    for &b in json {
+        if in_string {
+            match (escaped, b) {
+                (true, _) => escaped = false,
+                (false, b'\\') => escaped = true,
+                (false, b'"') => in_string = false,
+                _ => {}
+            }
+            continue;
+        }
+        if b.is_ascii_digit() || matches!(b, b'-' | b'+' | b'.' | b'e' | b'E') {
+            run += 1;
+            longest = longest.max(run);
+        } else {
+            run = 0;
+            in_string = b == b'"';
+        }
+    }
+    longest
+}
+
+/// The longest name of any object in `v`, in UTF-16 units as Jackson counts it.
+fn longest_name(v: &Value) -> usize {
+    match v {
+        Value::Object(m) => m.iter().map(|(k, v)| k.encode_utf16().count().max(longest_name(v))).max().unwrap_or(0),
+        Value::Array(a) => a.iter().map(longest_name).max().unwrap_or(0),
+        _ => 0,
     }
 }
 
@@ -97,6 +143,21 @@ mod tests {
         {
             assert!(read(body).is_none(), "{}", String::from_utf8_lossy(body));
         }
+    }
+
+    #[test]
+    fn what_jackson_refuses_to_read_is_no_call_here() {
+        let with = |extra: &str| format!(r#"{{"role":"texts","method":"text","args":["k"],{extra}}}"#);
+        let long_name = format!(r#""{}":0"#, "x".repeat(50_001));
+        assert!(read(with(&long_name).as_bytes()).is_none(), "a name past Jackson's 50,000");
+        assert!(read(with(&format!(r#""{}":0"#, "x".repeat(50_000))).as_bytes()).is_some());
+        // serde reads these (a small float), Jackson only the shorter: 1000 characters is past its limit.
+        let number = |length: usize| format!(r#""n":0.{}1"#, "0".repeat(length - 3));
+        assert!(read(with(&number(1000)).as_bytes()).is_none(), "a number of 1000 characters");
+        assert!(read(with(&number(999)).as_bytes()).is_some());
+        let digits_in_a_text = format!(r#""s":"{}""#, "9".repeat(5000));
+        assert!(read(with(&digits_in_a_text).as_bytes()).is_some(), "digits inside a string are no number");
+        assert!(read(with(r#""s":"a\"999","n":1"#).as_bytes()).is_some(), "an escaped quote doesn't end the string");
     }
 
     #[test]

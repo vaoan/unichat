@@ -5,7 +5,7 @@
 
 mod common;
 
-use common::{core, counted_java_core, java_core, send};
+use common::{core, counted_java_core, exchange, java_core, send};
 use std::io::{BufRead, BufReader, Read, Write};
 use std::net::TcpStream;
 use std::process::Command;
@@ -114,4 +114,48 @@ fn calls_one_after_another_reuse_the_connection_to_the_java_core() {
     }
     let n = opened.load(std::sync::atomic::Ordering::SeqCst);
     assert!(n <= 2, "50 calls opened {n} connections to the Java core");
+}
+
+#[test]
+fn a_call_too_big_to_read_goes_on_unread_with_all_its_body() {
+    let (java, seen) = java_core();
+    let core = core(java);
+    let body = format!(r#"{{"role":"texts","method":"text","args":["{}"]}}"#, "x".repeat(70 * 1024));
+    let request =
+        format!("POST /rpc HTTP/1.1\r\nHost: 127.0.0.1:{}\r\ncontent-length: {}\r\n\r\n{body}", core.port, body.len());
+    let (head, answer) = exchange(core.port, &request);
+    assert!(head.starts_with("HTTP/1.1 200"), "{head}");
+    assert!(answer.ends_with(&body), "the Java core got it whole");
+    assert!(seen.lock().unwrap()[0].ends_with(&body));
+}
+
+#[test]
+fn a_chunked_call_goes_on_unread_with_all_its_body() {
+    let (java, seen) = java_core();
+    let core = core(java);
+    let (one, two) = (r#"{"role":"texts","#, r#""method":"text","args":["a"]}"#);
+    let request = format!(
+        "POST /rpc HTTP/1.1\r\nHost: 127.0.0.1:{}\r\ntransfer-encoding: chunked\r\n\r\n{:x}\r\n{one}\r\n{:x}\r\n{two}\r\n0\r\n\r\n",
+        core.port,
+        one.len(),
+        two.len()
+    );
+    let (_, answer) = exchange(core.port, &request);
+    assert!(answer.ends_with(&format!("{one}{two}")), "{answer}");
+    assert!(seen.lock().unwrap()[0].ends_with(&format!("{one}{two}")));
+}
+
+#[test]
+fn a_call_whose_body_breaks_off_is_answered_408_and_never_reaches_the_java_core() {
+    let (java, seen) = java_core();
+    let core = core(java);
+    let mut window = TcpStream::connect(("127.0.0.1", core.port)).unwrap();
+    window.set_read_timeout(Some(Duration::from_secs(10))).unwrap();
+    write!(window, "POST /rpc HTTP/1.1\r\nHost: 127.0.0.1:{}\r\ncontent-length: 100\r\n\r\n{{\"role\"", core.port)
+        .unwrap();
+    window.shutdown(std::net::Shutdown::Write).unwrap();
+    let mut got = String::new();
+    BufReader::new(window).read_line(&mut got).unwrap();
+    assert!(got.starts_with("HTTP/1.1 408"), "{got}");
+    assert!(seen.lock().unwrap().is_empty());
 }

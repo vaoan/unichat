@@ -1,6 +1,6 @@
 //! `unichat-core --forward-to http://127.0.0.1:<port>/`: Unichat's core in Rust. It serves the window protocol
 //! (`docs/PROTOCOL.md`) on the loopback address at a port of its own, and says where on its first line of output
-//! (`listening http://127.0.0.1:<port>/`). What it doesn't answer itself yet (`ported`) it forwards to the Java core
+//! (`listening http://127.0.0.1:<port>/`). What it doesn't answer itself yet (`ported::Ported`) it forwards to the Java core
 //! at that address. It ends when its input does, so it never outlives what started it; with `--tally <file>` it then
 //! writes there what it answered and what it forwarded (`tally`).
 
@@ -60,7 +60,7 @@ async fn main() -> ExitCode {
         () = serve(listener, Arc::clone(&shared)) => {},
         () = input_ends() => {},
     }
-    let ported: Vec<String> = ported::PORTED.iter().map(|p| (*p).to_owned()).collect();
+    let ported: Vec<String> = ported::Ported::ALL.iter().map(|p| p.name().to_owned()).collect();
     match option(&args, "--tally") {
         Some(file) if std::fs::write(file, shared.tally.lines(&ported)).is_err() => {
             eprintln!("unichat-core: can't write the tally to {file}");

@@ -48,6 +48,19 @@ jobs:
       - run: cargo fmt --check
       - run: cargo clippy --all-targets --locked -- -D warnings
       - run: cargo test --locked
+      # The Rust core's answers against the Java core's, byte for byte (RustTextsParityTest), on Linux: the bundles
+      # it builds in and the Jackson it writes as can't drift from the Java core's unseen.
+      - if: runner.os == 'Linux'
+        uses: actions/setup-java@b6effb05e454b25005698d916606bdc6ffcbf961 # v5.7.0
+        with:
+          distribution: temurin
+          java-version: "25"
+          cache: maven
+      - if: runner.os == 'Linux'
+        run: cargo build --release --locked
+      - if: runner.os == 'Linux'
+        working-directory: .
+        run: ./mvnw -B test -Dtest=RustCoreTest,RustTextsParityTest -Dsurefire.failIfNoSpecifiedTests=false -Dunichat.rustCore="$GITHUB_WORKSPACE/rust/target/release/unichat-core"
 
   ui-headless:
     # 24.04: its FFmpeg 6 is one JavaFX 23 can play video with; newer Ubuntus ship FFmpeg 8, which it can't.

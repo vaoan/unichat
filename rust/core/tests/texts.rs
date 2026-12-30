@@ -94,17 +94,55 @@ fn a_call_without_the_values_the_contract_takes_goes_to_the_java_core() {
 }
 
 #[test]
+fn an_ask_answered_with_no_language_sends_the_call_on() {
+    for said in [r#"{"ok":false,"error":{"type":"x","message":"y"}}"#, r#"{"ok":true,"value":7}"#, "not json"] {
+        let says: Says =
+            Arc::new(move |_, body: &str| body.contains(r#""method":"language""#).then(|| (200, said.into())));
+        let (java, seen, _) = saying_java_core(says);
+        let core = core(java);
+        let sent = r#"{"role":"texts","method":"text","args":["language.name"]}"#;
+        let (_, body) = call(core.port, sent);
+        assert!(body.ends_with(sent), "{said}: {body}");
+        assert!(seen.lock().unwrap().iter().any(|s| s.ends_with(sent)));
+    }
+}
+
+#[test]
+fn a_call_to_any_path_under_rpc_is_a_call_as_the_java_cores_contexts_go() {
+    let (java, seen, _) = saying_java_core(speaking("es"));
+    let core = core(java);
+    let body = r#"{"role":"texts","method":"text","args":["language.name"]}"#;
+    let request = format!(
+        "POST /rpc/x?y=1 HTTP/1.1\r\nHost: 127.0.0.1:{}\r\nAuthorization: Bearer t\r\ncontent-length: {}\r\n\r\n{body}",
+        core.port,
+        body.len()
+    );
+    let (_, answer) = exchange(core.port, &request);
+    assert_eq!(answer, r#"{"ok":true,"value":"Español"}"#);
+    assert!(seen.lock().unwrap().iter().all(|s| !s.contains(r#""method":"text""#)));
+}
+
+#[test]
 fn the_tally_says_what_was_ported_answered_forwarded_and_asked() {
     let (java, _, _) = saying_java_core(speaking("es"));
     let file = std::env::temp_dir().join(format!("unichat-tally-{}.txt", std::process::id()));
     let mut core = core_with(java, &["--tally", file.to_str().unwrap()]);
     call(core.port, r#"{"role":"texts","method":"text","args":["language.name"]}"#);
+    call(core.port, r#"{"role":"texts","method":"text","args":[]}"#);
     call(core.port, r#"{"role":"chat","method":"chats","args":[]}"#);
+    call(core.port, r#"{"role":"a\nforwarded texts.text 1","method":"x"}"#);
     drop(core.child.stdin.take());
     core.child.wait().unwrap();
     let tally = std::fs::read_to_string(&file).unwrap();
     std::fs::remove_file(&file).unwrap();
-    for line in ["ported texts.text\n", "answered texts.text ", "forwarded chat.chats ", "asked texts.language "] {
+    for line in [
+        "ported texts.text\n",
+        "answered texts.text 1\n",
+        "deferred texts.text 1\n",
+        "forwarded chat.chats 1\n",
+        "forwarded ? 1\n",
+        "asked texts.language 1\n",
+    ] {
         assert!(tally.contains(line), "{line:?} in {tally}");
     }
     assert!(!tally.contains("forwarded texts.text"), "{tally}");

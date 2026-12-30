@@ -70,11 +70,10 @@ fn answer(mut stream: &TcpStream, reader: &mut BufReader<TcpStream>, seen: &Seen
         }
         head.push(line);
     }
-    let mut body = vec![0; length];
-    reader.read_exact(&mut body).unwrap();
+    let chunked = head.iter().any(|l| l.eq_ignore_ascii_case("transfer-encoding: chunked"));
+    let body = if chunked { read_chunks(reader) } else { read_exactly(reader, length) };
     let wanted =
         |name: &str| head.iter().find(|l| l.to_ascii_lowercase().starts_with(name)).cloned().unwrap_or_default();
-    let body = String::from_utf8(body).unwrap();
     let told = format!("{} | {} | {} | {body}", head[0], wanted("host:"), wanted("origin:"));
     seen.lock().unwrap().push(told.clone());
     if let Some((status, said)) = says(&head, &body) {
@@ -92,6 +91,29 @@ fn answer(mut stream: &TcpStream, reader: &mut BufReader<TcpStream>, seen: &Seen
     }
     write!(stream, "HTTP/1.1 200 OK\r\ncontent-length: {}\r\nx-unichat: yes\r\n\r\n{told}", told.len()).unwrap();
     true
+}
+
+fn read_exactly(reader: &mut BufReader<TcpStream>, length: usize) -> String {
+    let mut body = vec![0; length];
+    reader.read_exact(&mut body).unwrap();
+    String::from_utf8(body).unwrap()
+}
+
+/// A chunked body, as HTTP/1.1 sends one: each chunk's length in hex on a line, the chunk, until a chunk of 0.
+fn read_chunks(reader: &mut BufReader<TcpStream>) -> String {
+    let mut body = String::new();
+    loop {
+        let mut size = String::new();
+        reader.read_line(&mut size).unwrap();
+        let size = usize::from_str_radix(size.trim(), 16).unwrap();
+        let chunk = read_exactly(reader, size);
+        let mut end = String::new();
+        reader.read_line(&mut end).unwrap();
+        if size == 0 {
+            return body;
+        }
+        body.push_str(&chunk);
+    }
 }
 
 /// The core started on `java`'s port; killed when dropped.

@@ -22,6 +22,8 @@ import java.util.List;
  */
 final class RustCore implements AutoCloseable {
     static final String FLAG = "unichat.rustCore";
+    /** The biggest call the Rust core reads to see what it calls ({@code route.rs}'s {@code READ_LIMIT}). */
+    static final int READ_LIMIT = 64 * 1024;
 
     private final Process process;
     private final URI address;
@@ -56,10 +58,12 @@ final class RustCore implements AutoCloseable {
             first = out.readLine();
         } catch (IOException e) {
             p.destroy();
+            Files.deleteIfExists(tally);
             throw e;
         }
         if (first == null || !first.startsWith("listening http://127.0.0.1:")) {
             p.destroy();
+            Files.deleteIfExists(tally);
             throw new IOException("the Rust core didn't say where it listens: " + first);
         }
         return new RustCore(p, URI.create(first.substring("listening ".length())), tally);
@@ -72,13 +76,15 @@ final class RustCore implements AutoCloseable {
 
     /**
      * Ends it: closing its input is its own way to stop (the Rust tests' {@code the_core_ends_when_its_input_does}).
-     * Then its tally is read: a method it ports that it forwarded to the Java core is an {@link AssertionError}.
+     * Then its tally is read: a core that didn't end well or wrote no tally (killed, failed, an older binary), or a
+     * method it ports that it forwarded to the Java core, is an {@link AssertionError}: no tally proves nothing.
      */
     @Override
     public void close() {
+        int exit = -1;
         try {
             process.getOutputStream().close();
-            process.waitFor();
+            exit = process.waitFor();
         } catch (IOException e) {
             process.destroy();
         } catch (InterruptedException e) {
@@ -86,6 +92,8 @@ final class RustCore implements AutoCloseable {
             process.destroy();
         }
         told = readTally();
+        if (exit != 0) throw new AssertionError("the Rust core ended with " + exit + ", its tally: " + told);
+        if (told.stream().noneMatch(l -> l.startsWith("ported "))) throw new AssertionError("the Rust core wrote no tally");
         List<String> reached = reachedJava(told);
         if (!reached.isEmpty()) throw new AssertionError("ported methods reached the Java core: " + reached + " in " + told);
     }
@@ -105,7 +113,10 @@ final class RustCore implements AutoCloseable {
         }
     }
 
-    /** Each {@code forwarded} line of {@code tally} that names a method it says it ports. */
+    /**
+     * Each {@code forwarded} line of {@code tally} that names a method it says it ports. A {@code deferred} one is a
+     * call it handed back on purpose (values the contract doesn't take, a refused token), for the Java core's own error.
+     */
     static List<String> reachedJava(List<String> tally) {
         List<String> ported = new ArrayList<>();
         for (String l : tally) if (l.startsWith("ported ")) ported.add(l.substring("ported ".length()));

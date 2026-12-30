@@ -37,11 +37,37 @@ class RustCoreTest {
         }
     }
 
+    /**
+     * The Rust core answers what it reads as the Java core would only if the Java core reads at least as much: a call
+     * the Java core refuses as too big (413) must be one the Rust core doesn't read.
+     */
+    @Test
+    void theJavaCoreReadsEveryCallTheRustCoreReads() {
+        assertTrue(WireServer.Limits.DEFAULT.bodyBytes() >= RustCore.READ_LIMIT, String.valueOf(WireServer.Limits.DEFAULT));
+    }
+
+    /** A core that ends without its tally, or ends badly, proves nothing: closing it fails. */
+    @Test
+    void aCoreThatWritesNoTallyOrEndsBadlyFailsTheTestThatEndsIt(@TempDir Path dir) throws IOException {
+        assumeTrue(!System.getProperty("os.name").startsWith("Windows"), "a shell script stands in for the binary");
+        for (String end : List.of("cat > /dev/null", "cat > /dev/null; exit 3")) {
+            Path fake = dir.resolve("fake-core");
+            Files.writeString(fake, "#!/bin/sh\necho listening http://127.0.0.1:9/\nexec 1>&-\n" + end + "\n");
+            Files.setPosixFilePermissions(fake, PosixFilePermissions.fromString("rwx------"));
+            AssertionError e = assertThrows(AssertionError.class, () -> {
+                try (RustCore rust = RustCore.start(fake.toString(), java.net.URI.create("http://127.0.0.1:1/"))) {
+                    assertTrue(rust.told().isEmpty(), "nothing told before it ends");
+                }
+            });
+            assertTrue(String.valueOf(e.getMessage()).matches("the Rust core (wrote no tally|ended with 3.*)"), e.getMessage());
+        }
+    }
+
     /** Of its tally, only a method it says it ports, forwarded, is one that reached the Java core. */
     @Test
     void aPortedMethodForwardedIsOneThatReachedTheJavaCore() {
         List<String> tally = List.of("ported texts.text", "answered texts.text 4", "forwarded chat.chats 2",
-                "asked texts.language 4", "forwarded ? 1");
+                "asked texts.language 4", "forwarded ? 1", "deferred texts.text 2", "unread ? 1");
         assertEquals(List.of(), RustCore.reachedJava(tally));
         assertEquals(List.of("forwarded texts.text 1"), RustCore.reachedJava(
                 List.of("ported texts.text", "forwarded texts.text 1", "forwarded texts.language 2")));

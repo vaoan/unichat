@@ -36,14 +36,11 @@ public final class OverTheWire implements BeforeEachCallback, AfterEachCallback 
             return rust == null ? server.address() : rust.address();
         }
 
-        /** Ends the window's link, the Rust core in front (if any) and the Java core's server, in that order. */
+        /** Ends the window's link, the Java core's server and the Rust core in front (if any), in that order. */
         void close() {
             core.close();
-            try {
-                if (rust != null) rust.close(); // fails the test when a method it ports reached the Java core
-            } finally {
-                server.close();
-            }
+            server.close();
+            if (rust != null) rust.close(); // last, as it may fail the test: a method it ports reached the Java core
         }
     }
 

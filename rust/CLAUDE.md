@@ -14,15 +14,18 @@ working, until the end.
   `contract/src/generated/` and committed. `cargo test` fails when they differ (as `ContractTest` does), and reads
   every example of the contract into its type and back. After the contract changes:
   `UNICHAT_CONTRACT=write cargo test -p unichat-contract`.
-- **What Rust answers itself** is `ported::PORTED` (now `texts.text`); `route.rs` reads each small `POST /rpc` call
-  (up to 64 KiB, with a length) and forwards everything else unread. A ported method answers only a call it can answer
-  exactly (the values its contract takes, as a list); any other goes to the Java core as it came, which then gives its
-  own error. Answers are written as Jackson writes them (`rpc::json_string`: `\u001F` in capitals). The texts come
+- **What Rust answers itself** is `ported::Ported::ALL` (now `texts.text`); `route.rs` reads each `POST /rpc…` call
+  (any path under it, as the Java core's contexts go by prefix) up to 64 KiB with a length, within 10 s, and forwards
+  everything else unread. A ported method answers only a call it can answer exactly (the values its contract takes,
+  as a list; nothing Jackson's limits refuse, `rpc::read`); any other goes to the Java core as it came, which then
+  gives its own error. The Java core must read at least what Rust reads (`Limits.DEFAULT.bodyBytes` ≥ 64 KiB,
+  `RustCoreTest`). Answers are written as Jackson writes them (`rpc::json_string`: `\u001F` in capitals). The texts come
   from the Java core's bundles, built in by `core/build.rs` from `src/main/resources/app/unichat/i18n` (each
   `messages_<lang>.properties` a language), read as Java's `Properties` reads them (`properties.rs`).
 - **The tally.** With `--tally <file>` the core writes, when it ends, the methods it ports and how many calls it
-  answered, forwarded and asked of the Java core, by `role.method`. `RustCore.close` reads it, and a ported method
-  forwarded fails the test that ended it, so the whole over-the-wire suite proves none reached Java.
+  answered, deferred (a ported method's call handed back on purpose), forwarded, left unread and asked of the Java
+  core, by `role.method` (a name the contract lacks is `?`). `RustCore.close` reads it: a ported method forwarded, no
+  tally, or a bad exit fails the test that ended it, so the whole over-the-wire suite proves none reached Java.
   `RustTextsParityTest` compares `texts.text` byte for byte with the Java core for every key in both languages.
 - **Parity.** A role counts as ported only when the over-the-wire suite passes through the Rust core:
   `cargo build --release` in `rust/`, then
@@ -32,7 +35,9 @@ working, until the end.
   - `cargo test`;
   - `cargo clippy --all-targets -- -D warnings`;
   - `cargo fmt --check`.
-  CI's `rust` job (`build.yml`) runs all three on Linux, macOS and Windows, with no token scope.
+  CI's `rust` job (`build.yml`) runs all three on Linux, macOS and Windows, with no token scope, and on Linux
+  `RustCoreTest` and `RustTextsParityTest` against the release binary: the bundles are built into it, so it and the
+  Java core must come from the same commit, and that test is what says they still agree.
 - **Toolchain.** `rust-toolchain.toml` pins it. On this Mac, rustup is at `/opt/homebrew/opt/rustup/bin`.
 - **Rules, as in Java:**
   - files under 800 lines, functions under 100 (clippy's `too_many_lines`);
@@ -76,3 +81,17 @@ working, until the end.
   character past the first plane as its two surrogates, escaped (`RustTextsParityTest`, `chatList.empty.allRead`).
   `rpc::json_string` does the same (`a_character_past_the_first_plane_is_its_surrogates_escaped_as_jackson_writes_it`).
   An answer is compared with the Java core's bytes, never with what serde would write.
+- The tally counted each call by the role and method its sender wrote: a stranger with no token grew it by 64 KiB a
+  call and wrote lines of its own into the file (`a\nforwarded texts.text 1`). A name the contract lacks is `?`
+  (`route::counted`, `only_a_method_of_the_contract_is_counted_by_its_name`), and a body read here has 10 s to come
+  (`a_body_that_stops_coming_is_given_up_on`).
+- `RustCore.close` passed on an empty tally, so a killed or older core "proved" the suite: no `ported` line or an exit
+  other than 0 fails it (`RustCoreTest.aCoreThatWritesNoTallyOrEndsBadlyFailsTheTestThatEndsIt`). A proof that can be
+  missing checks that it is there.
+- serde read what Jackson refuses (a name over 50,000 units, a number of 1000 digits), so Rust answered calls Java
+  answers with an error (`what_jackson_refuses_to_read_is_no_call_here`); and only `/rpc` was read while Java's
+  context takes `/rpc/x` too (`a_call_to_any_path_under_rpc_is_a_call_as_the_java_cores_contexts_go`). Rust answers
+  only what it can read exactly as Java reads it; anything else goes on.
+- `Properties.load` throws on a malformed `\uXXXX`, and Rust kept it as written: a bundle Java can't read gives no
+  text here (`a_file_java_cant_read_gives_nothing_once_it_is_read`), and every shipped bundle must read
+  (`every_bundle_shipped_is_one_java_reads`).

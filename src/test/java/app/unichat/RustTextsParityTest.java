@@ -64,10 +64,13 @@ class RustTextsParityTest {
     void everyTextIsTheJavaCoresByteForByteAndNeverAskedOfIt() throws Exception {
         String binary = Objects.requireNonNullElse(RustCore.binary(), "");
         assumeTrue(!binary.isEmpty(), "-Dunichat.rustCore names no binary");
-        TreeSet<String> keys = new TreeSet<>(keysOf(""));
+        java.util.SortedSet<String> keys = new TreeSet<>(keysOf(""));
         keys.addAll(keysOf("_es"));
         keys.addAll(List.of("no.such.key", "", "quote \" back \\ slash", "control \u0001\u001f\t\n", "ñ 😀 </script>"));
-        JsonNode contract = JSON.readTree(Contract.class.getResourceAsStream("/app/unichat/wire/contract.json"));
+        JsonNode contract;
+        try (InputStream in = Objects.requireNonNull(Contract.class.getResourceAsStream("/app/unichat/wire/contract.json"))) {
+            contract = JSON.readTree(in);
+        }
         JsonNode result = contract.path("roles").path("texts").path("text").path(0).path("result");
         Locale was = I18n.locale();
         MockChatService svc = new MockChatService();
@@ -75,7 +78,7 @@ class RustTextsParityTest {
         int asked = 0;
         try (WireServer server = WireServer.start(CoreRoles.full(svc))) {
             RustCore rust = RustCore.start(binary, server.address());
-            try {
+            try (rust) {
                 for (String language : List.of("es", "en")) {
                     I18n.use(language);
                     for (String key : keys) {
@@ -90,7 +93,6 @@ class RustTextsParityTest {
                     }
                 }
             } finally {
-                rust.close();
                 I18n.use(was.toLanguageTag());
                 svc.stop();
             }
@@ -101,5 +103,6 @@ class RustTextsParityTest {
         List<String> forwarded = new ArrayList<>();
         for (String l : told) if (l.startsWith("forwarded texts.text")) forwarded.add(l);
         assertEquals(List.of(), forwarded, "texts.text never reached the Java core");
+        assertTrue(told.stream().noneMatch(l -> l.startsWith("unread ") || l.startsWith("deferred ")), "every call read and answered: " + told);
     }
 }

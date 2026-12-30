@@ -1,5 +1,5 @@
-//! What the core did with each call, by `role.method`: answered itself, forwarded to the Java core, or asked of it to
-//! answer one itself. Written, with the methods it ports, to the file `--tally` names when the core ends, so a test can
+//! What the core did with each call, by `role.method`: answered itself, handed back, forwarded, not read, or asked of
+//! the Java core to answer one itself. Written, with the methods it ports, to the file `--tally` names when the core ends, so a test can
 //! say that a ported method never reached the Java core (`RustCore.close` in the over-the-wire suite).
 
 use std::collections::BTreeMap;
@@ -10,8 +10,15 @@ use std::sync::Mutex;
 pub enum Kind {
     /// A window's call the Rust core answered itself.
     Answered,
-    /// A window's call forwarded to the Java core (`?` when it wasn't read: too big, or not a call).
+    /// A call to a ported method handed to the Java core on purpose: values the contract doesn't take, or the ask
+    /// refused (a token that isn't the window's), so that the Java core says what it says to it.
+    Deferred,
+    /// A window's call forwarded to the Java core, by its name (`?` for one the contract doesn't have, and for every
+    /// request that isn't a call).
     Forwarded,
+    /// A call that wasn't read (bigger than the core reads, or with no length) and went on as it came: whatever it
+    /// called, ported or not.
+    Unread,
     /// A call the Rust core made to the Java core, which keeps what that answer needed.
     Asked,
 }
@@ -20,7 +27,9 @@ impl Kind {
     fn word(self) -> &'static str {
         match self {
             Kind::Answered => "answered",
+            Kind::Deferred => "deferred",
             Kind::Forwarded => "forwarded",
+            Kind::Unread => "unread",
             Kind::Asked => "asked",
         }
     }
@@ -62,9 +71,12 @@ mod tests {
         t.count(Kind::Answered, "texts.text");
         t.count(Kind::Forwarded, "chat.chats");
         t.count(Kind::Asked, "texts.language");
+        t.count(Kind::Deferred, "texts.text");
+        t.count(Kind::Unread, "?");
         assert_eq!(
             t.lines(&["texts.text".into()]),
-            "ported texts.text\nanswered texts.text 2\nforwarded chat.chats 1\nasked texts.language 1\n"
+            "ported texts.text\nanswered texts.text 2\ndeferred texts.text 1\nforwarded chat.chats 1\nunread ? 1\n\
+             asked texts.language 1\n"
         );
     }
 }
