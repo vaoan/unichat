@@ -6,7 +6,7 @@
 
   <groupId>app.unichat</groupId>
   <artifactId>unichat</artifactId>
-  <version>1.5.1</version>
+  <version>1.5.2</version>
   <name>Unichat</name>
 
   <properties>
