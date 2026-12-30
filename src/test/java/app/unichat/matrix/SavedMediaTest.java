@@ -17,6 +17,7 @@ import java.util.concurrent.Executor;
 import java.util.concurrent.LinkedBlockingQueue;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
@@ -178,6 +179,73 @@ class SavedMediaTest {
         } finally {
             Files.delete(copy);
         }
+    }
+
+    /**
+     * A favourite's copy that came from another computer (its address is that computer's server's) gets its preview as it
+     * comes: drawn at once, without waiting for the next keep.
+     */
+    @Test
+    void aCopyFromAnotherComputerGetsItsPreviewAsItArrives() throws Exception {
+        SavedMedia s = withPreviews();
+        s.keep(Set.of("a")); // its address isn't on this server: it can't be fetched
+        assertNull(s.find("a"));
+        Files.createDirectories(temp.resolve("saved"));
+        Files.writeString(temp.resolve("saved").resolve("ha.webp"), "sticker"); // the cloud brought it
+        s.arrived(Set.of("ha.webp"));
+        assertEquals("preview of sticker", Files.readString(app.unichat.Present.of(s.preview("a"))));
+        s.arrived(Set.of("hb.webp")); // no favourite's: nothing made
+        s.arrived(Set.of("hab")); // nor a name that only starts like one
+        assertEquals(List.of("ha.webp"), previewed);
+    }
+
+    /**
+     * Which favourites have their copy is known without reading a file, and who hears the copies is told once a round
+     * they grew: copies come from another computer, found at start, or saved here; never for what was already known.
+     */
+    @Test
+    void whoHearsTheCopiesIsToldOnceARoundTheyGrew() throws Exception {
+        java.util.concurrent.atomic.AtomicInteger told = new java.util.concurrent.atomic.AtomicInteger();
+        SavedMedia s = withPreviews();
+        s.onCopies(told::incrementAndGet);
+        s.keep(Set.of("a", "b")); // neither can be fetched here
+        assertEquals(0, told.get());
+        Files.createDirectories(temp.resolve("saved"));
+        Files.writeString(temp.resolve("saved").resolve("ha.webp"), "uno");
+        Files.writeString(temp.resolve("saved").resolve("hb.webm"), "dos");
+        assertFalse(s.hasCopy("a") || s.hasCopy("b"), "not seen yet");
+        s.arrived(Set.of("ha.webp", "hb.webm", "hz.webp"));
+        assertEquals(1, told.get(), "once for the round");
+        assertTrue(s.hasCopy("a") && s.hasCopy("b"));
+        s.arrived(Set.of("ha.webp"));
+        assertEquals(1, told.get(), "nothing new");
+
+        SavedMedia next = withPreviews(); // the next start
+        java.util.concurrent.atomic.AtomicInteger atStart = new java.util.concurrent.atomic.AtomicInteger();
+        next.onCopies(atStart::incrementAndGet);
+        available.put("c", file("c.png", "tres"));
+        next.keep(Set.of("a", "b", "c"));
+        assertEquals(1, atStart.get(), "found and saved, once");
+        assertTrue(next.hasCopy("a") && next.hasCopy("c"));
+        next.keep(Set.of("a", "b"));
+        assertFalse(next.hasCopy("c"), "no favourite any more: its copy went");
+        assertEquals(1, atStart.get());
+    }
+
+    /** A copy that came while its foreign address was being fetched is saved: never counted as missing. */
+    @Test
+    void aCopyThatCameWhileItsFetchFailedIsNeverCountedMissing() throws Exception {
+        CompletableFuture<Path> coming = new CompletableFuture<>();
+        SavedMedia s = new SavedMedia(temp.resolve("saved"), url -> {
+            fetched.add(url);
+            return coming;
+        }, url -> "h" + url, Runnable::run, 0);
+        CompletableFuture<Long> round = s.copyMissing(Set.of("a"), 0);
+        Files.createDirectories(temp.resolve("saved"));
+        Files.writeString(temp.resolve("saved").resolve("ha.webp"), "sticker"); // the cloud brought it meanwhile
+        coming.completeExceptionally(new IOException("not on this server"));
+        assertEquals(0L, round.get(), "it has its copy");
+        assertEquals(List.of("a"), fetched);
     }
 
     /** Each favourite's copy gets a very small preview of what it is, made once: not again at the next keep, nor at the next start. */

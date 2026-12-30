@@ -49,11 +49,12 @@ final class WindowPicks implements Picks {
     private final EmojiSections emojiLists = new EmojiSections(this, this::emoji);
     /** The sets open in this window's Stickers tab. */
     private final Set<String> openSets = java.util.concurrent.ConcurrentHashMap.newKeySet();
-    private final MediaTabs tabs = new MediaTabs(this, openSets::contains);
+    private final MediaTabs tabs;
 
     WindowPicks(Picking session, String window) {
         this.session = session;
         this.window = window;
+        this.tabs = new MediaTabs(this, openSets::contains, url -> app.unichat.service.KeptCopies.has(session.svc(), url));
     }
 
     private synchronized EmojiSearch names() {

@@ -65,7 +65,7 @@ public final class StickerSuggestions {
         boolean accepted = grid.accepts();
         List<String> now = new ArrayList<>();
         if (!s.tiles().isEmpty()) now.add(String.valueOf(accepted));
-        for (Picks.Tile t : s.tiles()) now.add(t.a11y() + t.item().url());
+        for (Picks.Tile t : s.tiles()) now.add(t.a11y() + t.item().url() + t.preview()); // a favourite whose copy came is another
         if (now.equals(shown)) return;
         shown = now;
         row.getChildren().clear();

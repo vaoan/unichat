@@ -154,6 +154,52 @@ class SendStickerTest {
         assertTrue(sent.path("info").path("fi.mau.gif").isMissingNode());
     }
 
+    /**
+     * A favourite saved on another computer: its address is that computer's server's, so it goes as its own copy, the
+     * file the cloud brought, uploaded to this server; never its address, which nothing here can read.
+     */
+    @Test
+    void aFavouriteWhoseCopyCameFromAnotherComputerGoesAsThatCopy() throws Exception {
+        String url = "mxc://localhost/del-otro-equipo";
+        java.nio.file.Path dir = FavouriteCopies.folder();
+        java.nio.file.Files.createDirectories(dir);
+        String name = FavouriteCopies.name(url);
+        java.io.ByteArrayOutputStream png = new java.io.ByteArrayOutputStream();
+        javax.imageio.ImageIO.write(new java.awt.image.BufferedImage(8, 8, java.awt.image.BufferedImage.TYPE_INT_RGB), "png", png);
+        java.nio.file.Path copy = java.nio.file.Files.write(dir.resolve(name + ".png"), png.toByteArray());
+        FavouriteCopies.arrived(dir, name + ".png");
+        try {
+            MatrixChatService svc = new MatrixChatService("http://127.0.0.1:" + server.getAddress().getPort(), "@me:example.org", "t");
+            svc.sendSticker("!c:example.org", new MediaLibrary.Item(MediaLibrary.Kind.STICKER, url, "image/png", 8, 8, null), null).get();
+            assertEquals("mxc://s/converted", MatrixClient.JSON.readTree(body).path("url").asText(), "this server's copy, never the other's address");
+            assertTrue(java.util.Arrays.equals(png.toByteArray(), uploaded.get()), "the copy that came is what went up");
+        } finally {
+            java.nio.file.Files.deleteIfExists(copy);
+            java.nio.file.Files.deleteIfExists(dir.resolve(name + SavedMedia.ELSEWHERE));
+        }
+    }
+
+    /** A favourite saved here is told to who hears the copies, and known to have its copy from then on. */
+    @Test
+    void aCopySavedHereIsToldToWhoHearsTheCopies() throws Exception {
+        String url = "mxc://localhost/guardado-aqui";
+        String name = FavouriteCopies.name(url);
+        MatrixChatService svc = new MatrixChatService("http://127.0.0.1:" + server.getAddress().getPort(), "@me:example.org", "t");
+        java.util.concurrent.CompletableFuture<Boolean> heard = new java.util.concurrent.CompletableFuture<>();
+        Runnable hears = () -> heard.complete(true);
+        svc.addCopiesListener(hears);
+        try {
+            svc.keepSaved(java.util.List.of(url)); // fetched from this server and saved
+            assertTrue(heard.get());
+            assertTrue(svc.hasCopy(url));
+        } finally {
+            svc.removeCopiesListener(hears);
+            try (var left = java.nio.file.Files.newDirectoryStream(FavouriteCopies.folder(), name + "*")) {
+                for (java.nio.file.Path p : left) java.nio.file.Files.deleteIfExists(p);
+            }
+        }
+    }
+
     @Test
     void aBridgesDirectMediaAlwaysGoesAsACopy() {
         for (String bridge : new String[] {"telegram", "discord", "whatsapp", "facebook", "twitter"}) {

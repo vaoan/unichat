@@ -21,10 +21,13 @@ final class MediaTabs {
     private final Picks picks;
     /** Whether a set is open in this window's tab. */
     private final Predicate<String> open;
+    /** Whether a favourite has its own copy here ({@code service.KeptCopies}): one without has no preview yet. */
+    private final Predicate<String> copied;
 
-    MediaTabs(Picks picks, Predicate<String> open) {
+    MediaTabs(Picks picks, Predicate<String> open, Predicate<String> copied) {
         this.picks = picks;
         this.open = open;
+        this.copied = copied;
     }
 
     Picks.MediaTab stickers(@Nullable String chatId, String query) {
@@ -106,22 +109,39 @@ final class MediaTabs {
         return tiles(chatId, items, what, false);
     }
 
-    /** The favourite stickers or GIFs' tiles, each with the very small preview the core keeps of its copy. */
+    /**
+     * The favourite stickers or GIFs' tiles, each with the very small preview the core keeps of its copy, once it has
+     * one: a favourite whose copy is still to come (saved on another computer) is another tile once it's here, so a
+     * window that drew it failing draws it again.
+     */
     private List<Picks.Tile> favorites(@Nullable String chatId, MediaLibrary.Kind kind, String what) {
         return tiles(chatId, picks.favorites(kind), what, true);
     }
 
     private List<Picks.Tile> tiles(@Nullable String chatId, List<MediaLibrary.Item> items, String what, boolean previews) {
         List<Picks.Tile> out = new ArrayList<>();
-        for (MediaLibrary.Item i : items) out.add(tile(i, tileText(chatId, i.kind(), what), previews ? i.url() : null));
+        for (MediaLibrary.Item i : items) out.add(tile(i, tileText(chatId, i.kind(), what), previews ? previewOf(i) : null));
         return out;
     }
 
-    /** {@code stickers}' tiles in {@code chatId}, each said by what the core said it is. */
+    /**
+     * {@code stickers}' tiles in {@code chatId}, each said by what the core said it is; a favourite among them (found,
+     * suggested) with its preview as in the tabs ({@link #previewOf}).
+     */
     List<Picks.Tile> said(@Nullable String chatId, List<Picks.Sticker> stickers) {
+        java.util.Set<String> favourites = new java.util.HashSet<>();
+        for (MediaLibrary.Item f : picks.favorites(MediaLibrary.Kind.STICKER)) favourites.add(f.url());
         List<Picks.Tile> out = new ArrayList<>();
-        for (Picks.Sticker s : stickers) out.add(tile(s.item(), tileText(chatId, MediaLibrary.Kind.STICKER, s.what())));
+        for (Picks.Sticker s : stickers) {
+            MediaLibrary.Item i = s.item();
+            out.add(tile(i, tileText(chatId, MediaLibrary.Kind.STICKER, s.what()), favourites.contains(i.url()) ? previewOf(i) : null));
+        }
         return out;
+    }
+
+    /** A favourite's preview: its address once its copy is here, none while it's still to come. */
+    private @Nullable String previewOf(MediaLibrary.Item favourite) {
+        return copied.test(favourite.url()) ? favourite.url() : null;
     }
 
     /** A tile with what it loads ({@link MediaStandIns#tile}). */

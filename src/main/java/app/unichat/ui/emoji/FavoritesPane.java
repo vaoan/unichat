@@ -36,7 +36,7 @@ public final class FavoritesPane extends ScrollPane {
         Picks.MediaTab tab = library.favoritesTab(stickers.chatId());
         // Emoji sit as close as in the picker; stickers and GIFs have room between them.
         TileSections.draw(content.getChildren(), tab, s -> s.id().equals("emoji") ? 2 : 6,
-                t -> tiles.get(t.item().kind().name() + t.a11y() + t.item().url(), () -> tile(t)), null);
+                t -> tiles.get(t, t.item().kind().name(), () -> tile(t)), null);
     }
 
     private Node tile(Picks.Tile t) {

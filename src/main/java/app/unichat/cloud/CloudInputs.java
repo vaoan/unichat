@@ -54,8 +54,8 @@ public interface CloudInputs {
 
     /**
      * The favourites' own copies ({@link CopiesPart}): the folder they're kept in, each named by its favourite's hash and
-     * the file's own extension; the hashes of the favourites now (after the library's round); and who hears a copy that
-     * came from another computer, by its name (its address there isn't one this computer's server has).
+     * the file's own extension; the hashes of the favourites now (after the library's round); and who hears the copies that
+     * came from another computer in a round, by their names, once (their addresses there aren't this computer's server's).
      */
-    record Copies(Path folder, Supplier<Set<String>> wanted, Consumer<String> arrived) {}
+    record Copies(Path folder, Supplier<Set<String>> wanted, Consumer<Set<String>> arrived) {}
 }

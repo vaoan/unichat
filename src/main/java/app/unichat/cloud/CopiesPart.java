@@ -50,18 +50,20 @@ final class CopiesPart implements AccountPart {
         String stamp = dav.stamp(INDEX);
         Set<String> listed = stamp == null ? Set.of() : stamp.equals(seenStamp) ? seen : list(dav);
         Set<String> kept = new TreeSet<>();
-        boolean came = false;
-        for (String name : listed) {
-            if (!wanted.contains(hash(name))) {
-                dav.delete(DIR + "/" + name); // of no favourite any more
-                continue;
+        Set<String> came = new TreeSet<>();
+        try {
+            for (String name : listed) {
+                if (!wanted.contains(hash(name))) {
+                    dav.delete(DIR + "/" + name); // of no favourite any more
+                    continue;
+                }
+                kept.add(name);
+                if (here.contains(name) || hasCopy(name)) continue;
+                if (fetch(dav, name)) came.add(name);
             }
-            kept.add(name);
-            if (here.contains(name) || hasCopy(name)) continue;
-            if (fetch(dav, name)) {
-                copies.arrived().accept(name);
-                came = true;
-            }
+        } finally {
+            // once a round, each window drawing them again once; even when the round fails after some came (never again after)
+            if (!came.isEmpty()) copies.arrived().accept(Set.copyOf(came));
         }
         boolean up = false;
         for (String name : here) {
@@ -82,7 +84,7 @@ final class CopiesPart implements AccountPart {
         }
         seenStamp = stamp;
         seen = Set.copyOf(kept);
-        return up ? SyncedPart.Action.UPLOAD : came ? SyncedPart.Action.ADOPT : SyncedPart.Action.NOTHING;
+        return up ? SyncedPart.Action.UPLOAD : !came.isEmpty() ? SyncedPart.Action.ADOPT : SyncedPart.Action.NOTHING;
     }
 
     /** The copies here of a favourite here, by name. */

@@ -31,6 +31,7 @@ import java.util.concurrent.atomic.AtomicInteger;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertNotEquals;
 import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
@@ -458,7 +459,7 @@ class PicksTest {
         assertFalse(tab.accepted());
         assertEquals(List.of(I18n.t("sticker.networkRefuses")), tab.notices());
         assertEquals(I18n.t("library.stickerTileRefused", I18n.t("library.stickerFavorite")), tab.sections().get(0).tiles().get(0).a11y());
-        MediaTabs tabs = new MediaTabs(picks, url -> false);
+        MediaTabs tabs = new MediaTabs(picks, url -> false, url -> true);
         assertEquals(I18n.t("library.stickerTileRefused", "x"), tabs.tileText(chat, MediaLibrary.Kind.STICKER, "x"));
         assertEquals(I18n.t("library.gifTileRefused", "x"), tabs.tileText(chat, MediaLibrary.Kind.GIF, "x"));
         assertEquals(I18n.t("library.tileSend", "x"), tabs.tileText(null, MediaLibrary.Kind.GIF, "x"), "no chat open: any");
@@ -472,7 +473,7 @@ class PicksTest {
         assertEquals(List.of(), withSets.notices(), "the sets follow");
         Picks noSets = (Picks) java.lang.reflect.Proxy.newProxyInstance(Picks.class.getClassLoader(), new Class<?>[]{Picks.class}, // NOPMD: UseProperClassLoader, made where its interface was loaded
                 (p, m, args) -> m.getName().equals("sets") ? List.of() : m.invoke(picks, args));
-        assertEquals(List.of(I18n.t("sticker.none")), new MediaTabs(noSets, url -> false).stickers(chat, "").notices());
+        assertEquals(List.of(I18n.t("sticker.none")), new MediaTabs(noSets, url -> false, url -> true).stickers(chat, "").notices());
     }
 
     @Test
@@ -530,14 +531,66 @@ class PicksTest {
         picks.toggleFavorite(gif);
         assertEquals(gif.url(), picks.gifTab(chat, "").sections().get(0).tiles().get(0).preview(), "the GIF tab's favourites");
         assertEquals(gif.url(), picks.favoritesTab(chat).sections().get(2).tiles().get(0).preview(), "the favourites tab's GIFs");
-        assertNull(new MediaTabs(picks, url -> false).said(chat, List.of(new Picks.Sticker(sticker, "x"))).get(0).preview(),
-                "a sticker found or in a set");
+        MediaLibrary.Item other = new MediaLibrary.Item(MediaLibrary.Kind.STICKER, "mxc://s/other", "image/png", 8, 8, null);
+        assertNull(new MediaTabs(picks, url -> false, url -> true).said(chat, List.of(new Picks.Sticker(other, "x"))).get(0).preview(),
+                "a sticker found or in a set that isn't a favourite");
+        assertEquals(sticker.url(), new MediaTabs(picks, url -> false, url -> true).said(chat, List.of(new Picks.Sticker(sticker, "x")))
+                .get(0).preview(), "a favourite found or in a set");
+    }
+
+    /**
+     * A favourite saved on another computer has no preview while its copy is still to come; once the copies of a round
+     * came it's another tile (a window that drew it failing draws it again), and every window is told once for them all.
+     */
+    @Test
+    void aFavouriteWhoseCopyCameIsAnotherTileAndEachWindowIsToldOnce() {
+        svc.missing = java.util.Set.of(sticker.url());
+        picks.toggleFavorite(sticker);
+        Picks.Tile before = picks.favoritesTab(chat).sections().get(0).tiles().get(0);
+        assertNull(before.preview(), "no copy yet: no preview");
+        AtomicInteger told = new AtomicInteger();
+        picks.onChanged(told::incrementAndGet);
+        try {
+            svc.missing = java.util.Set.of();
+            assertEquals(0, told.get(), "nothing told before the copies came");
+            svc.copiesArrived(java.util.Set.of("a.webp", "b.webm"));
+            assertEquals(1, told.get(), "once for the round's copies");
+            Picks.Tile after = picks.favoritesTab(chat).sections().get(0).tiles().get(0);
+            assertEquals(sticker.url(), after.preview());
+            assertNotEquals(before, after, "another tile: drawn again");
+        } finally {
+            picks.onChanged(null);
+        }
+    }
+
+    /** A favourite found by a search or suggested by its emoji follows its copy too: another tile once it came. */
+    @Test
+    void aFavouriteFoundOrSuggestedIsAnotherTileOnceItsCopyCame() {
+        MediaLibrary.Item laughing = new MediaLibrary.Item(MediaLibrary.Kind.STICKER, "mxc://s/lejos", "image/png", 8, 8,
+                com.fasterxml.jackson.databind.node.JsonNodeFactory.instance.objectNode().set("fi.mau.bridged_sticker",
+                        com.fasterxml.jackson.databind.node.JsonNodeFactory.instance.objectNode().put("emoji", "😂")));
+        svc.missing = java.util.Set.of(laughing.url());
+        picks.toggleFavorite(laughing);
+        assertNull(suggested(laughing).preview(), "suggested, no copy yet");
+        assertNull(found(laughing).preview(), "found, no copy yet");
+        svc.missing = java.util.Set.of();
+        assertEquals(laughing.url(), suggested(laughing).preview());
+        assertEquals(laughing.url(), found(laughing).preview());
+    }
+
+    private Picks.Tile suggested(MediaLibrary.Item item) {
+        return picks.suggestions(chat, "😂").tiles().stream().filter(t -> t.item().url().equals(item.url())).findFirst().orElseThrow();
+    }
+
+    private Picks.Tile found(MediaLibrary.Item item) {
+        return picks.stickerTab(chat, "😂").sections().stream().filter(s -> s.id().equals("found")).flatMap(s -> s.tiles().stream())
+                .filter(t -> t.item().url().equals(item.url())).findFirst().orElseThrow();
     }
 
     @Test
     void aProvidersGifsTileLoadsItsPreviewAndIsSeenBigAsItself() {
         MediaLibrary.Item gif = new Gif("p", "1", "cat", "https://p/s.gif", "https://p/g.mp4", "https://p/g.gif", 10, 10).item();
-        assertEquals("https://p/s.gif", new MediaTabs(picks, url -> false).said(chat, List.of(new Picks.Sticker(gif, "cat"))).get(0).picture().mediaUrl());
+        assertEquals("https://p/s.gif", new MediaTabs(picks, url -> false, url -> true).said(chat, List.of(new Picks.Sticker(gif, "cat"))).get(0).picture().mediaUrl());
         assertEquals("https://p/g.mp4", picks.media(gif).mediaUrl());
         assertEquals(app.unichat.model.MessageType.STICKER, picks.media(sticker).type());
     }

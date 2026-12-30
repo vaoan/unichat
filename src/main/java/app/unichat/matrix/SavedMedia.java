@@ -44,6 +44,9 @@ final class SavedMedia {
     /** The previews being made now: two keeps close together never make one twice into one file. */
     private final Set<String> making = ConcurrentHashMap.newKeySet();
     private Set<String> wanted = Set.of();
+    /** The favourites with their copy here, as last seen. */
+    private final Set<String> have = ConcurrentHashMap.newKeySet();
+    private volatile @Nullable Runnable heard;
 
     SavedMedia(Path dir, Function<String, CompletableFuture<Path>> fetch, Function<String, String> names, Executor io, long retrySeconds) {
         this(dir, fetch, names, io, retrySeconds, StickerPreviews::make, PREVIEWER);
@@ -69,6 +72,42 @@ final class SavedMedia {
     /** Whether {@code url}'s copy came from another computer: its address isn't this server's. */
     boolean fromElsewhere(String url) {
         return Files.exists(dir.resolve(names.apply(url) + ELSEWHERE));
+    }
+
+    /**
+     * {@code files}, favourites' copies, came from another computer in one round: each is that favourite's copy from now
+     * on, its preview made at once, and who hears the copies is told once ({@link #onCopies}). A file of no favourite here
+     * does nothing.
+     */
+    void arrived(Set<String> files) {
+        Set<String> bases = new HashSet<>();
+        for (String f : files) {
+            int dot = f.indexOf('.');
+            bases.add(dot < 0 ? f : f.substring(0, dot)); // the name before its extension, as {@code support/CopyName}
+        }
+        boolean grew = false;
+        for (String url : current()) {
+            Path copy = bases.contains(names.apply(url)) ? find(url) : null;
+            if (copy == null) continue;
+            grew |= have.add(url);
+            previewOf(url, copy);
+        }
+        if (grew) told();
+    }
+
+    /** Whether {@code url}'s favourite has its own copy, as last seen (no file read: windows ask it at each draw). */
+    boolean hasCopy(String url) {
+        return have.contains(url);
+    }
+
+    /** {@code r} hears each time favourites got their copy (saved here, found at start, or come from another computer). */
+    void onCopies(Runnable r) {
+        heard = r;
+    }
+
+    private void told() {
+        Runnable r = heard;
+        if (r != null) r.run();
     }
 
     /** The copy of {@code url}, or null. */
@@ -136,25 +175,36 @@ final class SavedMedia {
         wanted = now;
         io.execute(() -> {
             gone.forEach(this::delete);
-            copyMissing(now, 0);
+            var _ = copyMissing(now, 0);
         });
     }
 
-    /** At start the bridges may not be up yet: what couldn't be fetched is tried again later, and at the next start. */
-    private void copyMissing(Set<String> urls, int retry) {
+    /**
+     * At start the bridges may not be up yet: what couldn't be fetched is tried again later, and at the next start. Done
+     * with how many are still without a copy.
+     */
+    CompletableFuture<Long> copyMissing(Set<String> urls, int retry) {
         List<CompletableFuture<Boolean>> copies = new ArrayList<>();
+        boolean[] grew = {false};
         for (String url : urls) {
             Path copy = intact(url);
-            if (copy == null) copies.add(fetch.apply(url).handleAsync((file, err) -> err == null && copy(url, file), io));
-            else previewOf(url, copy);
+            if (copy == null) {
+                copies.add(fetch.apply(url).handleAsync((file, err) -> err == null && copy(url, file), io));
+            } else {
+                grew[0] |= have.add(url);
+                previewOf(url, copy);
+            }
         }
-        var _ = CompletableFuture.allOf(copies.toArray(CompletableFuture[]::new)).thenRun(() -> {
-            long failed = copies.stream().filter(c -> !c.join()).count();
-            if (failed == 0) return;
+        return CompletableFuture.allOf(copies.toArray(CompletableFuture[]::new)).thenApply(_ -> {
+            if (grew[0] || copies.stream().anyMatch(CompletableFuture::join)) told(); // once a round: each tile drawn again once
+            // by the copies there now: one that came from another computer meanwhile is saved, whatever its fetch did
+            long failed = urls.stream().filter(u -> find(u) == null).count();
+            if (failed == 0) return 0L;
             System.err.println("Favourite stickers without a saved copy yet: " + failed);
             if (retry < MAX_RETRIES && urls.equals(current())) {
-                CompletableFuture.delayedExecutor(retrySeconds, TimeUnit.SECONDS, io).execute(() -> copyMissing(urls, retry + 1));
+                CompletableFuture.delayedExecutor(retrySeconds, TimeUnit.SECONDS, io).execute(() -> { var _ = copyMissing(urls, retry + 1); });
             }
+            return failed;
         });
     }
 
@@ -173,6 +223,7 @@ final class SavedMedia {
             Path copy = dir.resolve(names.apply(url) + (dot < 0 ? "" : name.substring(dot)));
             Files.move(tmp, copy, StandardCopyOption.REPLACE_EXISTING);
             checked.add(url);
+            have.add(url);
             previewOf(url, copy);
             return true;
         } catch (IOException e) {
@@ -207,6 +258,7 @@ final class SavedMedia {
     private void delete(String url) {
         Path copy = MediaDownloader.findCached(dir, names.apply(url));
         checked.remove(url);
+        have.remove(url);
         noPreview.remove(url);
         try {
             if (Files.isDirectory(previewDir())) {
