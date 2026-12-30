@@ -49,8 +49,11 @@ storage: no server of Unichat's, no other third party.
   removed on all of them. Telegram's session never travels: a computer of yours without Telegram asks one with it to
   let it in, by writing its own bridge's QR login token (valid about 30 seconds, renewed while it waits, for at most 5
   minutes) to the vault, and the computer with Telegram accepts it with its own session, as a phone scanning that QR
-  would; each computer is then a Telegram device of its own, and the one that let it in tells you ("Telegram signed in
-  on …"). An account with a two-step password asks for it on the new computer: you sign in there by hand. Each file is
+  would; each computer is then a Telegram device of its own, and the one that let it in tells you whom, and where
+  Telegram says it connects from. The new computer checks it got your account, and signs out at once if not. A computer
+  lets in at most three devices a day, and never one whose file says it already has Telegram. An account with a two-step
+  password asks for it on the new computer: you sign in there by hand. Ending a computer's device from Telegram's own
+  list keeps it out until you sign in there by hand. Each file is
   encrypted on your computer with AES-256-GCM before it leaves. The saved media isn't part of it.
 - **What stays on each computer**: the vault key itself, your login to the storage, the session and logins of the
   networks (but the sign-in values above, with the vault on; WhatsApp, Telegram, Signal and Google Messages never leave), and what is this computer's own (paths, commands). The vault key is kept in your data folder, readable by
@@ -60,8 +63,8 @@ storage: no server of Unichat's, no other third party.
   key is kept in the storage itself, with its own key beside it. So your storage service, and anyone who gets into
   your account there, can open the vault too, and also write into it: change what it holds (the networks' sign-in
   values, your keys) for your computers to take, or put a vault there that your computers without one join, sending it
-  their sign-in values, or ask your computer with Telegram to let in a device of theirs (it tells you when it lets
-  one in, and Telegram lists it under Settings → Devices, where you can end it). Protect that account (a strong password and two-step verification). What
+  their sign-in values, or ask your computer with Telegram to let in a device of theirs (it tells you each one it lets
+  in, no more than three a day, and Telegram lists it under Settings → Devices, where you can end it). Protect that account (a strong password and two-step verification). What
   the encryption still does is keep each file unreadable on its own (a copy or a shared link of one file, without the
   vault's folder). A recovery code or a password are optional extras. A computer that holds the key can read
   everything in the vault; "Change the key" in the page cuts off a computer you remove, as long as it's no longer

@@ -27,9 +27,8 @@ final class SignInTold implements Consumer<SignInOutcome> {
         this.notice = notice;
     }
 
-    /** This computer let Telegram in on {@code computer}, another of the person's: a toast and a desktop notice. */
-    void letIn(String computer) {
-        String line = SignInTexts.letIn(computer);
+    /** What this computer's Telegram letting in says ({@code line}, in the person's words): a toast and a desktop notice. */
+    void telegram(String line) {
         toast.accept(line);
         notice.show(app.unichat.model.Network.TELEGRAM.displayName(), line, SignInOutcome.State.SIGNED_IN);
     }

@@ -18,7 +18,6 @@ import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.List;
 import java.util.Map;
-import java.util.TreeMap;
 import java.util.function.Supplier;
 
 /**
@@ -32,8 +31,9 @@ final class Computers {
     static final String DIR = CloudAccount.ROOT + "/Computers";
     /** How often an unchanged file is written again, so its {@code seen} says the computer is still there. */
     static final Duration SEEN_EVERY = Duration.ofHours(1);
-    private static final String JSON_FILE = ".json";
     private static final ObjectMapper JSON = new ObjectMapper();
+    /** A login's id at a bridge as a file may carry it (Telegram's user id): anything else is none. */
+    private static final java.util.regex.Pattern LOGIN_ID = java.util.regex.Pattern.compile("[0-9A-Za-z_.:@+-]{1,64}");
 
     private final Supplier<List<Computer.Signed>> here;
     /**
@@ -79,26 +79,10 @@ final class Computers {
     }
 
     private void readOthers(Storage sealed, Storage plain) throws IOException {
-        Map<String, String> vault = Vault.computers(plain);
-        String mine = Cloud.machine();
-        List<Computer> read = new ArrayList<>();
-        Map<String, String> broken = new TreeMap<>();
-        for (String name : sealed.list(DIR)) {
-            String machine = name.endsWith(JSON_FILE) ? name.substring(0, name.length() - JSON_FILE.length()) : "";
-            // Only a name of ours, of a computer still in the vault, becomes a path read.
-            if (!Ids.ours(machine) || machine.equals(mine) || !vault.containsKey(machine)) continue;
-            Computer c;
-            try {
-                byte[] bytes = sealed.get(path(machine));
-                c = bytes == null ? null : parse(machine, bytes);
-            } catch (SealedStorage.Damaged e) {
-                c = null;
-            }
-            if (c != null) read.add(c);
-            else broken.put(machine, vault.getOrDefault(machine, ""));
-        }
-        others = List.copyOf(read);
-        damaged = Map.copyOf(broken);
+        OwnFiles.Read<Computer> read = OwnFiles.others(sealed, DIR, Vault.computers(plain), Cloud.machine(),
+            (machine, label, bytes) -> parse(machine, bytes));
+        others = read.read();
+        damaged = read.broken();
     }
 
     /** The other computers as the last round read them. */
@@ -123,16 +107,17 @@ final class Computers {
     }
 
     private static String path(String machine) {
-        return DIR + "/" + machine + JSON_FILE;
+        return OwnFiles.path(DIR, machine);
     }
 
-    /** {@code c} as its file holds it: nothing but its machine, name, seen and each account's network, label and state. */
+    /** {@code c} as its file holds it: nothing but its machine, name, seen and each account's network, label, state and login id where it has one. */
     static byte[] json(Computer c) {
         ObjectNode n = JSON.createObjectNode();
         n.put("machine", c.machine()).put("name", c.name()).put("seen", c.seen().toString());
         ArrayNode signed = n.putArray("signed");
         for (Computer.Signed s : c.signed()) {
-            signed.addObject().put("network", s.network()).put("account", s.account()).put("working", s.working());
+            ObjectNode one = signed.addObject().put("network", s.network()).put("account", s.account()).put("working", s.working());
+            if (s.id() != null) one.put("id", s.id());
         }
         try {
             return JSON.writeValueAsBytes(n);
@@ -149,8 +134,9 @@ final class Computers {
             List<Computer.Signed> signed = new ArrayList<>();
             for (JsonNode s : n.get("signed")) {
                 if (!s.path("network").isTextual() || !s.path("account").isTextual()) return null;
+                String id = s.path("id").asText("");
                 signed.add(new Computer.Signed(VaultView.label(s.get("network").asText()), VaultView.label(s.get("account").asText()),
-                    s.path("working").asBoolean(false)));
+                    s.path("working").asBoolean(false), LOGIN_ID.matcher(id).matches() ? id : null));
             }
             return new Computer(machine, VaultView.label(n.get("name").asText()), Instant.parse(n.get("seen").asText()), signed);
         } catch (IOException | DateTimeParseException e) {

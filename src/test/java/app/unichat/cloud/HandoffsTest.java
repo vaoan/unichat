@@ -53,7 +53,7 @@ class HandoffsTest {
     }
 
     private static HandoffRequest ask(String from, String to, String url, Instant until) {
-        return new HandoffRequest(ASK, from, "Escritorio", HandoffRequest.TELEGRAM, to, url, until.minusSeconds(200), until);
+        return new HandoffRequest(ASK, from, "Un nombre que el archivo dice", HandoffRequest.TELEGRAM, to, url, until);
     }
 
     private void otherAsks(String from, HandoffRequest r) throws IOException {
@@ -70,7 +70,7 @@ class HandoffsTest {
         assertNotNull(account.files().get(Vault.ROOT + "/Handoff/" + HERE + ".json"), "under the vault");
         HandoffRequest sent = Present.of(Handoffs.parse(HERE, Present.of(account.sealed().get(Handoffs.path(HERE)))));
         assertEquals(HERE, sent.machine(), "this computer's machine, whatever the ask said");
-        assertEquals(VaultActions.computerName(), sent.name());
+        assertEquals("", sent.name(), "it never names itself: the reader names it as the vault does");
         assertEquals(URL, sent.url());
         assertEquals(OTHER, sent.to());
         account.cloud().handoffs().withdraw();
@@ -98,6 +98,9 @@ class HandoffsTest {
             assertEquals(1, came.size(), "the desk reads the laptop's ask");
             assertEquals(LAPTOP, came.get(0).machine());
             assertEquals(URL, came.get(0).url());
+            assertEquals("Portátil", came.get(0).name(), "named as the vault's list of computers names it");
+            assertTrue(desk.now(() -> desk.cloud.handoffs().anyAsked()), "one listing says there is one");
+            assertFalse(laptop.now(() -> laptop.cloud.handoffs().anyAsked()), "its own isn't one");
             assertTrue(dav.files.keySet().stream().noneMatch(p -> p.startsWith(Handoffs.DIR)), "never plain");
             laptop.now(() -> {
                 laptop.cloud.handoffs().withdraw();
@@ -118,7 +121,33 @@ class HandoffsTest {
         assertEquals(1, here.size());
         assertEquals(URL, here.get(0).url());
         assertEquals(OTHER, here.get(0).machine());
-        assertEquals("Escritorio", here.get(0).name());
+        assertEquals("Escritorio", here.get(0).name(), "the vault's name of it, never what its file says");
+    }
+
+    @Test
+    void anyAskedIsOneListingOfAnotherComputersFile() throws Exception {
+        opened();
+        assertFalse(account.cloud().handoffs().anyAsked(), "none");
+        account.cloud().handoffs().post(ask(HERE, OTHER, URL, Instant.now().plus(Duration.ofMinutes(5))));
+        assertFalse(account.cloud().handoffs().anyAsked(), "only this computer's own");
+        otherAsks(OTHER, ask(OTHER, LAPTOP, URL, Instant.now().plus(Duration.ofMinutes(5))));
+        assertTrue(account.cloud().handoffs().anyAsked(), "another's, to whomever");
+    }
+
+    @Test
+    void moreFilesThanComputersOrOneBiggerThanAnAskIsReadAsNone() throws Exception {
+        opened();
+        Instant until = Instant.now().plus(Duration.ofMinutes(5));
+        account.sealed().mkdirs(Handoffs.DIR);
+        account.sealed().put(Handoffs.path(OTHER), (new String(Handoffs.json(ask(OTHER, HERE, URL, until)), StandardCharsets.UTF_8)
+                + " ".repeat(OwnFiles.MAX_BYTES)).getBytes(StandardCharsets.UTF_8));
+        assertTrue(account.cloud().handoffs().addressedHere().isEmpty(), "bigger than any ask: not one");
+        otherAsks(OTHER, ask(OTHER, HERE, URL, until));
+        assertEquals(1, account.cloud().handoffs().addressedHere().size());
+        for (int i = 0; i < OwnFiles.MAX; i++) {
+            account.sealed().put(Handoffs.DIR + "/" + java.util.UUID.randomUUID() + ".json", new byte[] {1});
+        }
+        assertTrue(account.cloud().handoffs().addressedHere().isEmpty(), "more than a person's computers: none read");
     }
 
     @Test
@@ -143,7 +172,7 @@ class HandoffsTest {
                 URL + "&x=1", "tg://resolve?domain=AAECAwQFBgcICQoLDA0ODxAR", URL + "\n")) {
             assertNull(Handoffs.parse(OTHER, Handoffs.json(ask(OTHER, HERE, url, until))), url);
         }
-        assertNull(Handoffs.parse(OTHER, Handoffs.json(new HandoffRequest(ASK, OTHER, "x", "whatsapp", HERE, URL, until, until))));
+        assertNull(Handoffs.parse(OTHER, Handoffs.json(new HandoffRequest(ASK, OTHER, "x", "whatsapp", HERE, URL, until))));
         assertNull(Handoffs.parse(OTHER, "{\"id\":1}".getBytes(StandardCharsets.UTF_8)));
         assertNull(Handoffs.parse(OTHER, "not json".getBytes(StandardCharsets.UTF_8)));
         assertNotNull(Handoffs.parse(OTHER, Handoffs.json(ask(OTHER, HERE, URL, until))));
@@ -156,5 +185,6 @@ class HandoffsTest {
         assertThrows(IOException.class, () -> account.cloud().handoffs().post(ask(HERE, OTHER, URL, until)));
         assertThrows(IOException.class, () -> account.cloud().handoffs().addressedHere());
         assertThrows(IOException.class, () -> account.cloud().handoffs().withdraw());
+        assertThrows(IOException.class, () -> account.cloud().handoffs().anyAsked());
     }
 }

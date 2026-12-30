@@ -16,8 +16,9 @@ import java.util.function.Function;
  * Telegram on every computer of the person's that runs it, each its own device, with no phone and nothing typed: a pass
  * every {@link #EVERY} (and every {@link TelegramAccept#POLL} while a computer of theirs asks here). Without Telegram
  * here, this computer asks one with it ({@link TelegramAsk}); with it, it lets in what another asks
- * ({@link TelegramAccept}), and reads the vault for that only while one of the other computers lacks Telegram. Signed
- * out here by the person ({@link #signedOutHere}), it never asks again until Telegram is signed in here by hand.
+ * ({@link TelegramAccept}), and reads the asks only while another computer has one in the vault (one listing a minute).
+ * Signed out here by the person ({@link #signedOutHere}), or this device ended from Telegram's own list (its login left
+ * signed out), it never asks again until Telegram is signed in here by hand. Every pass runs on the timer's one thread.
  */
 final class TelegramHandoff {
     /** How often a computer looks, when nothing is asked of it. */
@@ -73,39 +74,53 @@ final class TelegramHandoff {
     }
 
     /** One pass; how long until the next. */
-    synchronized Duration pass() throws InterruptedException {
+    Duration pass() throws InterruptedException {
         Handover h = handover;
         BridgeLogin api = logins.apply(Network.TELEGRAM);
         if (h == null || api == null) return EVERY;
-        String login = workingLogin(api);
-        if (login != null) {
-            Settings.get().set(OFF, null); // signed in here (by hand, or let in): asking may come again after a sign-out
+        Here here = here(api);
+        if (here.working() != null) {
+            Settings.get().clear(OFF); // signed in here (by hand, or let in): asking may come again after a sign-out
             ask.signedInHere();
-            boolean someoneLacksIt = h.others().get().stream().anyMatch(TelegramAsk::lacksTelegram);
-            return someoneLacksIt && accept.step(h, api, login) ? TelegramAccept.POLL : EVERY;
+            return anyAsked(h) && accept.step(h, api, here.working()) ? TelegramAccept.POLL : EVERY;
         }
+        if (here.signedOut() && !Settings.get().getBool(OFF, false)) signedOutHere(); // ended from Telegram's list of devices
         if (Settings.get().getBool(OFF, false) || !ask.due(h)) return EVERY;
         if (ready(api)) ask.pass(h, api);
         return EVERY;
     }
 
-    /** The bridge's working Telegram login here; null when none (or the bridge doesn't answer: it may not run yet). */
-    private static @Nullable String workingLogin(BridgeLogin api) throws InterruptedException {
+    /** Telegram's logins here: the working one's id (null: none), and whether one is there but signed out. */
+    private record Here(@Nullable String working, boolean signedOut) {}
+
+    /** The bridge's Telegram logins here; none when it doesn't answer (it may not run yet). */
+    private static Here here(BridgeLogin api) throws InterruptedException {
+        boolean signedOut = false;
         try {
             for (BridgeSignIn.Account a : api.accounts()) {
-                if (a.state() == null || !app.unichat.bridge.BridgeStates.NEEDS_LOGIN.contains(a.state())) return a.id();
+                if (!SharedSignIn.loggedOut(a.state())) return new Here(a.id(), false);
+                signedOut = true;
             }
         } catch (IOException e) {
             // Not running: nothing signed in that it could say.
         }
-        return null;
+        return new Here(null, signedOut);
+    }
+
+    /** Whether another computer has an ask in the vault; not when the vault doesn't answer (looked at again next pass). */
+    private static boolean anyAsked(Handover h) {
+        try {
+            return h.box().anyAsked();
+        } catch (IOException e) {
+            return false;
+        }
     }
 
     /** The Telegram bridge installed and started (it needs the person's Telegram keys, which the vault carries). */
     private boolean ready(BridgeLogin api) throws InterruptedException {
         try {
             prepare.prepare(Network.TELEGRAM);
-            return workingLogin(api) == null;
+            return here(api).working() == null;
         } catch (InterruptedException e) {
             throw e;
         } catch (Exception e) { // what the provisioner throws: tried again after a wait

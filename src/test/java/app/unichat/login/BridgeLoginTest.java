@@ -66,7 +66,10 @@ class BridgeLoginTest {
             } else if (path.endsWith("/v3/telegram/accept_login_token")) {
                 boolean gone = body.contains("expired");
                 status = gone ? 410 : 200;
-                out = gone ? "{\"errcode\":\"FI.MAU.TELEGRAM.TOKEN_EXPIRED\",\"error\":\"Login token expired\"}" : "{\"accepted\":true}";
+                out = gone ? "{\"errcode\":\"FI.MAU.TELEGRAM.TOKEN_EXPIRED\",\"error\":\"Login token expired\"}"
+                        : "{\"accepted\":true,\"device\":\"MacBook\",\"country\":\"Colombia\",\"password_pending\":true}";
+            } else if (path.endsWith("/v3/logout/777")) {
+                out = "{}";
             } else if (path.endsWith("/v3/login/start/broken")) {
                 status = 403;
                 out = "{\"errcode\":\"M_FORBIDDEN\",\"error\":\"You don't have permission to log in\"}";
@@ -133,7 +136,8 @@ class BridgeLoginTest {
     @Test
     void anotherDevicesLoginTokenIsAcceptedWithTheLoginNamedInTheBody() throws Exception {
         String url = "tg://login?token=" + "AAECAwQF" + "BgcICQoL";
-        api().acceptLoginToken("12345", url);
+        BridgeLogin.Accepted said = api().acceptLoginToken("12345", url);
+        assertEquals(new BridgeLogin.Accepted("Colombia", true), said, "where Telegram places the device, and its password pending");
         String sent = requests.get(0);
         assertTrue(sent.startsWith("POST /_matrix/provision/v3/telegram/accept_login_token?"), sent);
         assertTrue(sent.contains("login_id=12345") && sent.contains("user_id=@yo:localhost"), sent);
@@ -143,6 +147,12 @@ class BridgeLoginTest {
         BridgeSignIn.BridgeLoginException e = assertThrows(BridgeSignIn.BridgeLoginException.class,
                 () -> api().acceptLoginToken("12345", "tg://login?token=expired000000000000"));
         assertEquals("FI.MAU.TELEGRAM.TOKEN_EXPIRED", e.errcode());
+    }
+
+    @Test
+    void aLoginIsSignedOutByItsId() throws Exception {
+        api().logout("777");
+        assertTrue(requests.get(0).startsWith("POST /_matrix/provision/v3/logout/777?user_id=@yo:localhost"), requests.get(0));
     }
 
     @Test

@@ -18,6 +18,9 @@ public interface HandoffBox {
     /** The asks of the person's other computers addressed to this one, read now, none past its end. */
     List<HandoffRequest> addressedHere() throws IOException;
 
+    /** Whether another computer has an ask in the vault at all, to whomever: one listing, nothing opened (looked at often). */
+    boolean anyAsked() throws IOException;
+
     /** No vault: nothing goes anywhere. */
     HandoffBox NONE = new HandoffBox() {
         @Override public void post(HandoffRequest ask) throws IOException { throw new IOException("No vault"); }
@@ -25,5 +28,7 @@ public interface HandoffBox {
         @Override public void withdraw() throws IOException { throw new IOException("No vault"); }
 
         @Override public List<HandoffRequest> addressedHere() throws IOException { throw new IOException("No vault"); }
+
+        @Override public boolean anyAsked() throws IOException { throw new IOException("No vault"); }
     };
 }

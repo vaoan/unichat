@@ -50,8 +50,11 @@ ese almacenamiento: ni a un servidor de Unichat ni a otro tercero.
   computador tuyo sin Telegram le pide a uno que lo tiene que lo deje entrar, escribiendo en la bóveda el código QR de
   inicio de sesión de su propio puente (vale unos 30 segundos, se renueva mientras espera, durante 5 minutos como mucho),
   y el computador con Telegram lo acepta con su propia sesión, como lo haría un teléfono al escanear ese QR; cada
-  computador queda como un dispositivo de Telegram propio, y el que lo dejó entrar te lo dice ("Telegram inició sesión en
-  …"). Una cuenta con contraseña de dos pasos la pide en el computador nuevo: allí inicias sesión a mano. Cada archivo se cifra en tu computador con AES-256-GCM antes de salir. La
+  computador queda como un dispositivo de Telegram propio, y el que lo dejó entrar te dice a cuál, y desde dónde se conecta
+  según Telegram. El computador nuevo comprueba que entró en tu cuenta, y si no cierra la sesión enseguida. Un computador
+  deja entrar como mucho tres dispositivos al día, y nunca uno cuyo archivo dice que ya tiene Telegram. Una cuenta con
+  contraseña de dos pasos la pide en el computador nuevo: allí inicias sesión a mano. Cerrar el dispositivo de un
+  computador desde la lista de Telegram lo deja fuera hasta que inicies sesión allí a mano. Cada archivo se cifra en tu computador con AES-256-GCM antes de salir. La
   multimedia guardada no forma parte de ella.
 - **Lo que queda en cada computador**: la llave de la bóveda, tu acceso al almacenamiento, la sesión y los inicios de
   sesión de las redes (salvo los valores de arriba, con la bóveda encendida; WhatsApp, Telegram, Signal y Google Messages nunca salen), y lo propio de ese computador (rutas, comandos). La llave de la bóveda se guarda en tu carpeta de
@@ -62,8 +65,8 @@ ese almacenamiento: ni a un servidor de Unichat ni a otro tercero.
   almacenamiento, y quien entre a tu cuenta allí, también puede abrir la bóveda, y también escribir en ella: cambiar lo
   que guarda (los valores de inicio de sesión de las redes, tus claves) para que tus computadores lo tomen, o poner allí
   una bóveda a la que se unen tus computadores que no tienen una, enviándole sus valores de inicio de sesión, o pedirle a
-  tu computador con Telegram que deje entrar un dispositivo suyo (te avisa cuando deja entrar uno, y Telegram lo muestra
-  en Ajustes → Dispositivos, donde puedes cerrarlo). Protege esa
+  tu computador con Telegram que deje entrar un dispositivo suyo (te avisa de cada uno que deja entrar, no más de tres al
+  día, y Telegram lo muestra en Ajustes → Dispositivos, donde puedes cerrarlo). Protege esa
   cuenta (una contraseña fuerte y la verificación en dos pasos). Lo que el cifrado sigue haciendo es que cada archivo no se pueda leer por sí
   solo (una copia o un enlace compartido de un archivo, sin la carpeta de la bóveda). Un código de recuperación o una
   contraseña son extras opcionales. Un computador que tiene la llave puede leer todo lo de la bóveda; «Cambiar la llave»

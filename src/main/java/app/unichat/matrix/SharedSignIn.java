@@ -558,7 +558,7 @@ final class SharedSignIn implements SignsInShared {
      * A login its bridge still lists but logged out (its state): not signed in here. Meta refused the session it had
      * (another computer's newer one is the vault's) and the login stayed, its cookies gone: the vault's values go in.
      */
-    private static boolean loggedOut(@Nullable String state) {
+    static boolean loggedOut(@Nullable String state) {
         return state != null && BridgeStates.NEEDS_LOGIN.contains(state);
     }
 

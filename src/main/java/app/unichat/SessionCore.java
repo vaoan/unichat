@@ -263,7 +263,7 @@ public final class SessionCore implements Session {
     static void handOver(ChatService svc, app.unichat.support.HandoffBox box, java.util.function.Supplier<List<app.unichat.api.Computer>> others,
                          SignInTold told) {
         app.unichat.service.BridgeAccess b = svc.bridgeAccess();
-        if (b != null) b.sharedSignIn().handOver(new app.unichat.service.Handover(box, others, told, told::letIn));
+        if (b != null) b.sharedSignIn().handOver(new app.unichat.service.Handover(box, others, told, told::telegram));
     }
 
     /** Each cookie/token bridge's logins on this computer's own server, for the vault's sessions; none without one. */
@@ -274,8 +274,18 @@ public final class SessionCore implements Session {
 
     /** What is signed in on this computer, for its file in the vault: each account's network, its name here, and whether it works. */
     private static List<app.unichat.api.Computer.Signed> signedHere(ChatService svc) {
-        return svc.accounts().stream().map(a -> new app.unichat.api.Computer.Signed(a.network().protocolId(),
-                app.unichat.service.Accounts.name(a), a.status() == app.unichat.model.AccountStatus.CONNECTED)).toList();
+        return svc.accounts().stream().map(SessionCore::signed).toList();
+    }
+
+    /**
+     * One account as this computer's file says it; Telegram's with its login's id at the bridge (the account's own id there),
+     * by which a computer let in from here checks it got this same account ({@code matrix/TelegramAsk}).
+     */
+    static app.unichat.api.Computer.Signed signed(app.unichat.model.Account a) {
+        String telegram = a.network().protocolId() + ":";
+        String id = a.network() == Network.TELEGRAM && a.id().startsWith(telegram) ? a.id().substring(telegram.length()) : null;
+        return new app.unichat.api.Computer.Signed(a.network().protocolId(), app.unichat.service.Accounts.name(a),
+                a.status() == app.unichat.model.AccountStatus.CONNECTED, id);
     }
 
     /** Adding a network on the local server installs and starts its bridge first. */

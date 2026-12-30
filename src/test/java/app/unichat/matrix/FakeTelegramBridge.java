@@ -39,6 +39,10 @@ final class FakeTelegramBridge implements AutoCloseable {
     /** When the QR login is taken: the token shown now was accepted by the other computer. */
     volatile Predicate<String> taken = url -> false;
     volatile After after = After.COMPLETE;
+    /** The account the QR login signs into once taken (Telegram's user id: the login's id). */
+    volatile String account = "777";
+    /** Whether its one login is there but signed out (the session ended from another device). */
+    volatile boolean loggedOut;
     /** Whether its flows include the QR login. */
     volatile boolean qr = true;
     /** Runs at each wait before it answers (the other computer's turn, the clock going on). */
@@ -68,13 +72,18 @@ final class FakeTelegramBridge implements AutoCloseable {
 
     private String[] answer(String path, String body) {
         return switch (path) {
-            case "/v3/whoami" -> ok(signedIn ? "{\"logins\":[{\"id\":\"777\",\"name\":\"Ana\",\"state\":{\"state_event\":\"CONNECTED\"}}]}"
+            case "/v3/whoami" -> ok(signedIn ? "{\"logins\":[{\"id\":\"" + account + "\",\"name\":\"Ana\",\"state\":{\"state_event\":\""
+                    + (loggedOut ? "BAD_CREDENTIALS" : "CONNECTED") + "\"}}]}"
                     : "{\"logins\":[]}");
             case "/v3/login/flows" -> ok("{\"flows\":[{\"id\":\"phone\",\"name\":\"Phone\",\"description\":\"\"}"
                     + (qr ? ",{\"id\":\"qr\",\"name\":\"QR\",\"description\":\"\"}" : "") + "]}");
             case "/v3/login/start/qr" -> ok(qr());
             case "/v3/login/step/Q1/fi.mau.telegram.login.show_qr/display_and_wait" -> waited();
             case "/v3/login/cancel/Q1" -> ok("{}");
+            case "/v3/logout/999" -> {
+                signedIn = false;
+                yield ok("{}");
+            }
             case "/v3/telegram/accept_login_token" -> accepting(body);
             default -> new String[] {"404", "{\"errcode\":\"M_UNRECOGNIZED\",\"error\":\"Unrecognized endpoint\"}"};
         };
@@ -87,7 +96,7 @@ final class FakeTelegramBridge implements AutoCloseable {
 
     private String[] accept(String body) {
         accepted.add(body.replaceAll(".*\"url\":\"([^\"]*)\".*", "$1"));
-        return ok("{\"accepted\":true}");
+        return ok("{\"accepted\":true,\"device\":\"Mi Portátil, Colombia\",\"country\":\"Colombia\",\"password_pending\":" + passwordPending + "}");
     }
 
     private String qr() {
@@ -104,8 +113,11 @@ final class FakeTelegramBridge implements AutoCloseable {
                     + "\"user_input\":{\"fields\":[{\"type\":\"password\",\"id\":\"password\",\"name\":\"Password\"}]}}");
         }
         signedIn = true;
-        return ok("{\"login_id\":\"Q1\",\"type\":\"complete\",\"step_id\":\"fi.mau.telegram.login.complete\",\"complete\":{\"user_login_id\":\"777\"}}");
+        return ok("{\"login_id\":\"Q1\",\"type\":\"complete\",\"step_id\":\"fi.mau.telegram.login.complete\",\"complete\":{\"user_login_id\":\"" + account + "\"}}");
     }
+
+    /** Whether the device let in still has its two-step password asked, as Telegram says on accepting. */
+    volatile boolean passwordPending;
 
     /** How many tokens the QR login showed. */
     int shown() {

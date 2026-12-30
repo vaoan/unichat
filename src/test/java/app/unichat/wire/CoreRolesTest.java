@@ -62,6 +62,16 @@ class CoreRolesTest {
         assertFalse(forwards.has("saveCapture"), "into a folder by its handle: never served");
     }
 
+    @Test
+    void telegramsWiringBetweenComputersIsNeverServedNorInTheContract() {
+        com.fasterxml.jackson.databind.JsonNode contract = Contract.of(CoreRoles.full(new MockChatService()));
+        assertTrue(contract.path("handedOut").path("SignsInShared").has("outcomes"), contract.path("handedOut").path("SignsInShared").toString());
+        assertFalse(contract.path("handedOut").path("SignsInShared").has("handOver"), "the core's own: never a window's to set");
+        for (String type : java.util.List.of("HandoffBox", "HandoffRequest", "Handover")) {
+            assertFalse(contract.path("handedOut").has(type) || contract.path("$defs").has(type), type + ": a login token's way, never a window's");
+        }
+    }
+
     /** The Java window in its own program, served under its reserved id, is never let go for room by tabs (review). */
     @Test
     void theJavaWindowOverTheWireKeepsWhatItsServed() {

@@ -32,7 +32,10 @@ final class NeverServed {
             // A sticker, a GIF or a forward as they're given, and a file fetched from any address: a window sends through
             // its picks and forwards, which keep to what the core gave and to chats that take them.
             app.unichat.service.ChatMessaging.class, Set.of("sendSticker", "sendGif", "forward"),
-            app.unichat.api.GifSearching.class, Set.of("download"));
+            app.unichat.api.GifSearching.class, Set.of("download"),
+            // The core's own wiring of Telegram between the person's computers: whoever set it would choose which login
+            // tokens this computer accepts and where its own go.
+            app.unichat.service.SignsInShared.class, Set.of("handOver"));
 
     private NeverServed() {}
 

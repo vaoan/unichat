@@ -131,6 +131,18 @@ class ComputersTest {
     }
 
     @Test
+    void telegramsLoginIdTravelsWithItsAccountAndOnlyOfItsShape() throws Exception {
+        Computer.Signed telegram = new Computer.Signed("telegram", "@ana", true, "777");
+        account.signedHere(List.of(telegram, WHATSAPP));
+        assertNull(openedHere().error());
+        Computer mine = Present.of(Computers.parse(HERE, Present.of(account.sealed().get(OWN))));
+        assertEquals(List.of(telegram, WHATSAPP), mine.signed(), "its id kept, none for the others");
+        byte[] odd = Computers.json(new Computer(HERE, "x", Instant.parse("2026-12-01T09:00:00Z"),
+                List.of(new Computer.Signed("telegram", "@ana", true, "7 7\n" + "x".repeat(80)))));
+        assertNull(Present.of(Computers.parse(HERE, odd)).signed().get(0).id(), "not a login id: none");
+    }
+
+    @Test
     void othersAreReadWithTheirNames() throws Exception {
         String code = account.otherComputerMadeIt(null);
         account.anotherComputer(OTHER, "Portátil");

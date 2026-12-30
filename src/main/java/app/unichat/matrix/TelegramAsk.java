@@ -23,16 +23,14 @@ import java.util.UUID;
  * A computer without Telegram asking one of the person's computers with it to let it in: its own bridge's QR login,
  * each token it shows (renewed every ~30 s) written to the vault for that computer ({@link HandoffRequest}), until it's
  * signed in, Telegram asks for the account's password (told; signed in here by hand), or {@link #ASK_FOR} ends (quiet:
- * asked again after {@link Retry}'s wait). This computer becomes a Telegram device of its own: no session key travels.
+ * asked again after {@link Retry}'s wait). Signed in, it must be the account the other computer's file names (its login
+ * id): another one (a token read from the vault and taken first by someone else's Telegram) is signed out at once and
+ * told. This computer becomes a Telegram device of its own: no session key travels. However an ask ends (the session's
+ * end too), its file goes before its login is cancelled, so no token of it is left to accept.
  */
 final class TelegramAsk {
     /** How long one ask stays open, answered or not. */
     static final Duration ASK_FOR = Duration.ofMinutes(5);
-    /**
-     * How long a token is good for from when it's written: Telegram's last about 30 s and the bridge renews each 3 s
-     * before its end ({@code qrlogin.QRRenewBuffer}), so the other computer never accepts one about to go.
-     */
-    static final Duration TOKEN_LIFE = Duration.ofSeconds(25);
     private static final String QR = "qr";
 
     /** Where the ask's line shows (Ajustes → Cuentas, with the vault's sign-ins). */
@@ -47,8 +45,11 @@ final class TelegramAsk {
     private final InstantSource clock;
     /** When the next ask may start after one that ended without a word; null: now. */
     private @Nullable Retry retry;
-    /** Telegram asked for the account's password: the person signs in here by hand, nothing asks again this session. */
-    private boolean passwordAsked;
+    /**
+     * Telegram asked for the account's password, or let this computer into another account: the person signs in here by
+     * hand, nothing asks again this session.
+     */
+    private boolean byHand;
     /** The account of the line shown now; null when none. */
     private @Nullable String shown;
 
@@ -81,7 +82,7 @@ final class TelegramAsk {
     /** Whether an ask is due now: another computer has Telegram working, and no wait or password holds it back. */
     boolean due(Handover h) {
         Retry wait = retry;
-        return !passwordAsked && (wait == null || wait.due(clock.instant())) && withTelegram(h.others().get()) != null;
+        return !byHand && (wait == null || wait.due(clock.instant())) && withTelegram(h.others().get()) != null;
     }
 
     /** It couldn't start (the bridge didn't): asked again after a wait longer each time. */
@@ -106,14 +107,14 @@ final class TelegramAsk {
             while (true) {
                 if (step.isComplete()) {
                     withdraw(h);
-                    retry = null;
-                    ended(h, new SignInOutcome(Network.TELEGRAM, account, State.SIGNED_IN, null, name(api, step), from.name()));
+                    signedIn(h, api, step, from, account);
                     return;
                 }
                 if ("user_input".equals(step.type())) { // the account's two-step password, which only the person knows
-                    api.cancel(step);
                     withdraw(h);
-                    passwordAsked = true;
+                    BridgeSignIn.Step asked = step;
+                    uninterrupted(() -> api.cancel(asked));
+                    byHand = true;
                     ended(h, new SignInOutcome(Network.TELEGRAM, account, State.FAILED, SignInTexts.needsTelegramPassword(), null, from.name()));
                     return;
                 }
@@ -121,21 +122,41 @@ final class TelegramAsk {
                 String url = shows == null ? null : shows.data();
                 Instant now = clock.instant();
                 if (url == null || !HandoffRequest.token(HandoffRequest.TELEGRAM, url) || !now.isBefore(until)) {
-                    api.cancel(step);
                     quiet(h, account);
+                    BridgeSignIn.Step last = step;
+                    uninterrupted(() -> api.cancel(last));
                     return;
                 }
-                h.box().post(new HandoffRequest(id, "", "", HandoffRequest.TELEGRAM, from.machine(), url, now.plus(TOKEN_LIFE), until));
+                h.box().post(new HandoffRequest(id, "", "", HandoffRequest.TELEGRAM, from.machine(), url, until));
                 step = api.await(step);
             }
-        } catch (InterruptedException e) {
-            api.cancel(step);
-            Thread.currentThread().interrupt();
-            throw e;
-        } catch (IOException | RuntimeException e) {
-            api.cancel(step);
+        } catch (InterruptedException | IOException | RuntimeException e) {
+            withdraw(h);
+            BridgeSignIn.Step last = step;
+            uninterrupted(() -> api.cancel(last));
             throw e;
         }
+    }
+
+    /** Signed in through {@code step}: told, when it's the account {@code from} has; signed out at once and told, when not. */
+    private void signedIn(Handover h, BridgeLogin api, BridgeSignIn.Step step, Computer from, String account) throws InterruptedException {
+        String got = step.userLoginId();
+        String want = telegramId(from);
+        if (!want.isEmpty() && want.equals(got)) {
+            retry = null;
+            ended(h, new SignInOutcome(Network.TELEGRAM, account, State.SIGNED_IN, null, name(api, step), from.name()));
+            return;
+        }
+        System.err.println("Telegram from another computer: let into an account other than " + from.name() + "'s: signed out");
+        if (got != null) {
+            try {
+                api.logout(got);
+            } catch (IOException e) {
+                System.err.println("Telegram from another computer: the other account's sign-out failed (" + e.getClass().getSimpleName() + ")");
+            }
+        }
+        byHand = true;
+        ended(h, new SignInOutcome(Network.TELEGRAM, account, State.FAILED, SignInTexts.telegramOtherAccount(from.name()), null, from.name()));
     }
 
     /** The ask ended without a word: its line and its file go, and it's asked again after a wait longer each time. */
@@ -156,12 +177,27 @@ final class TelegramAsk {
         h.ended().accept(o);
     }
 
-    /** This computer's ask taken back; one left behind ends by itself at its {@code until}. */
+    /**
+     * This computer's ask taken back, the session's end too (its interrupt held off meanwhile); one left behind ends by
+     * itself at its {@code until}.
+     */
     private static void withdraw(Handover h) {
+        uninterrupted(() -> {
+            try {
+                h.box().withdraw();
+            } catch (IOException e) {
+                System.err.println("Telegram from another computer: the ask stays until its end (" + e.getClass().getSimpleName() + ")");
+            }
+        });
+    }
+
+    /** {@code r} run as if the thread weren't interrupted (the session ending), which it is again after. */
+    private static void uninterrupted(Runnable r) {
+        boolean ending = Thread.interrupted();
         try {
-            h.box().withdraw();
-        } catch (IOException e) {
-            System.err.println("Telegram from another computer: the ask stays until its end (" + e.getClass().getSimpleName() + ")");
+            r.run();
+        } finally {
+            if (ending) Thread.currentThread().interrupt();
         }
     }
 
@@ -187,6 +223,13 @@ final class TelegramAsk {
 
     private static Computer.@Nullable Signed telegram(Computer c) {
         return c.signed().stream().filter(s -> HandoffRequest.TELEGRAM.equals(s.network()) && s.working()).findFirst().orElse(null);
+    }
+
+    /** The login id of {@code c}'s Telegram as its file says it; "" when it doesn't. */
+    private static String telegramId(Computer c) {
+        Computer.Signed s = telegram(c);
+        String id = s == null ? null : s.id();
+        return id == null ? "" : id;
     }
 
     private static String account(Computer c) {

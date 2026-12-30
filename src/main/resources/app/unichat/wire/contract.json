@@ -5398,16 +5398,6 @@
           "type" : "null"
         }
       } ],
-      "handOver" : [ {
-        "params" : [ {
-          "$ref" : "#/$defs/Handover",
-          "x-name" : "h"
-        } ],
-        "types" : [ "app.unichat.service.Handover" ],
-        "result" : {
-          "type" : "null"
-        }
-      } ],
       "here" : [ {
         "params" : [ {
           "type" : "array",
@@ -5661,42 +5651,6 @@
           "$ref" : "#/$defs/VaultView",
           "x-job" : true
         }
-      } ]
-    },
-    "HandoffBox" : {
-      "addressedHere" : [ {
-        "params" : [ ],
-        "types" : [ ],
-        "result" : {
-          "type" : "array",
-          "items" : {
-            "$ref" : "#/$defs/HandoffRequest"
-          }
-        }
-      } ],
-      "post" : [ {
-        "params" : [ {
-          "$ref" : "#/$defs/HandoffRequest",
-          "x-name" : "ask"
-        } ],
-        "types" : [ "app.unichat.support.HandoffRequest" ],
-        "result" : {
-          "type" : "null"
-        }
-      } ],
-      "withdraw" : [ {
-        "params" : [ ],
-        "types" : [ ],
-        "result" : {
-          "type" : "null"
-        }
-      } ]
-    },
-    "Supplier" : {
-      "get" : [ {
-        "params" : [ ],
-        "types" : [ ],
-        "result" : { }
       } ]
     }
   },
@@ -7129,6 +7083,9 @@
         },
         "working" : {
           "type" : "boolean"
+        },
+        "id" : {
+          "type" : [ "string", "null" ]
         }
       },
       "required" : [ "network", "account", "working" ]
@@ -7413,66 +7370,6 @@
         }
       },
       "required" : [ "provider", "id", "title", "previewUrl", "gifUrl", "width", "height" ]
-    },
-    "HandoffRequest" : {
-      "x-java" : "app.unichat.support.HandoffRequest",
-      "type" : "object",
-      "additionalProperties" : false,
-      "properties" : {
-        "@type" : {
-          "const" : "app.unichat.support.HandoffRequest"
-        },
-        "id" : {
-          "type" : "string"
-        },
-        "machine" : {
-          "type" : "string"
-        },
-        "name" : {
-          "type" : "string"
-        },
-        "network" : {
-          "type" : "string"
-        },
-        "to" : {
-          "type" : "string"
-        },
-        "url" : {
-          "type" : "string"
-        },
-        "expires" : {
-          "type" : "string",
-          "format" : "date-time"
-        },
-        "until" : {
-          "type" : "string",
-          "format" : "date-time"
-        }
-      },
-      "required" : [ "id", "machine", "name", "network", "to", "url", "expires", "until" ]
-    },
-    "Handover" : {
-      "x-java" : "app.unichat.service.Handover",
-      "type" : "object",
-      "additionalProperties" : false,
-      "properties" : {
-        "@type" : {
-          "const" : "app.unichat.service.Handover"
-        },
-        "box" : {
-          "x-role" : "HandoffBox"
-        },
-        "others" : {
-          "x-role" : "Supplier"
-        },
-        "ended" : {
-          "x-role" : "Consumer"
-        },
-        "letIn" : {
-          "x-role" : "Consumer"
-        }
-      },
-      "required" : [ "box", "others", "ended", "letIn" ]
     },
     "KeptLine" : {
       "x-java" : "app.unichat.model.KeptLine",
@@ -11216,7 +11113,8 @@
       "@type" : "app.unichat.api.Computer$Signed",
       "network" : "text",
       "account" : "text",
-      "working" : false
+      "working" : false,
+      "id" : null
     },
     "ConnectionState" : "CONNECTING",
     "Contact" : {
@@ -11299,32 +11197,6 @@
       "gifUrl" : "text",
       "width" : 0,
       "height" : 0
-    },
-    "HandoffRequest" : {
-      "@type" : "app.unichat.support.HandoffRequest",
-      "id" : "text",
-      "machine" : "text",
-      "name" : "text",
-      "network" : "text",
-      "to" : "text",
-      "url" : "text",
-      "expires" : "2026-12-21T12:00:00Z",
-      "until" : "2026-12-21T12:00:00Z"
-    },
-    "Handover" : {
-      "@type" : "app.unichat.service.Handover",
-      "box" : {
-        "ref" : "r1"
-      },
-      "others" : {
-        "ref" : "r1"
-      },
-      "ended" : {
-        "ref" : "r1"
-      },
-      "letIn" : {
-        "ref" : "r1"
-      }
     },
     "KeptLine" : {
       "@type" : "app.unichat.model.KeptLine",

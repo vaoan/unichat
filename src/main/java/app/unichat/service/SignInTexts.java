@@ -25,9 +25,24 @@ public final class SignInTexts {
         };
     }
 
-    /** The notice of a computer that let Telegram in on {@code computer}, another of the person's. */
-    public static String letIn(String computer) {
-        return I18n.t("telegramHandoff.letIn", computer);
+    /**
+     * The notice of a computer that let Telegram in on {@code computer}, another of the person's: where Telegram places the
+     * device ({@code country}, "" when it doesn't say), whether its two-step password is still asked there, and how to end
+     * it if it wasn't theirs.
+     */
+    public static String letIn(String computer, String country, boolean passwordPending) {
+        String said = country.isBlank() ? I18n.t("telegramHandoff.letInSomewhere", computer) : I18n.t("telegramHandoff.letIn", computer, country);
+        return passwordPending ? said + " " + I18n.t("telegramHandoff.letInPassword") : said;
+    }
+
+    /** The notice of a computer that let in as many devices as it lets in a day: none more until tomorrow. */
+    public static String letInCapped(int devices) {
+        return I18n.t("telegramHandoff.capped", devices);
+    }
+
+    /** Why Telegram let in from {@code computer} was signed out here: the account let in wasn't the one there. */
+    public static String telegramOtherAccount(String computer) {
+        return I18n.t("telegramHandoff.otherAccount", computer);
     }
 
     /** Why Telegram let in from another computer stopped: the account's two-step password, typed here by hand. */

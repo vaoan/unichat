@@ -14,6 +14,7 @@ import java.util.function.Supplier;
  * @param box      where the computers ask each other in, sealed in the vault
  * @param others   the person's other computers as the last open round read them
  * @param ended    an ask of this computer's that ended so the person hears of it: signed in, or Telegram's password asked
- * @param letIn    this computer let Telegram in on another of the person's: its name
+ * @param tell     what this computer's letting in tells the person, in their words (a toast and a desktop notice): whom it
+ *                 let in, or that it lets in no more today
  */
-public record Handover(HandoffBox box, Supplier<List<Computer>> others, Consumer<SignInOutcome> ended, Consumer<String> letIn) {}
+public record Handover(HandoffBox box, Supplier<List<Computer>> others, Consumer<SignInOutcome> ended, Consumer<String> tell) {}

@@ -13,6 +13,7 @@ import java.util.Map;
 import java.util.concurrent.CopyOnWriteArrayList;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 /** What the vault carries reaches only a service that signs in through bridges; each outcome is told as it ends. */
@@ -67,15 +68,26 @@ class SessionsWiringTest {
             assertEquals(1, bridges.handedOver.size());
             app.unichat.service.Handover h = bridges.handedOver.get(0);
             assertEquals(app.unichat.support.HandoffBox.NONE, h.box());
-            h.letIn().accept("Portátil");
-            assertEquals(List.of("Telegram inició sesión en Portátil"), toasts);
-            assertEquals(List.of("SIGNED_IN Telegram | Telegram inició sesión en Portátil"), notices);
+            String line = app.unichat.service.SignInTexts.letIn("Portátil", "Colombia", false);
+            h.tell().accept(line);
+            assertEquals(List.of(line), toasts);
+            assertEquals(List.of("SIGNED_IN Telegram | " + line), notices);
             h.ended().accept(new SignInOutcome(Network.TELEGRAM, "@ana", SignInOutcome.State.SIGNED_IN, null, "Ana", "Escritorio"));
             assertEquals(2, toasts.size(), "an ask of this computer's that ended is told as the vault's sign-ins are: " + toasts);
         } finally {
             demo.stop();
             bridges.stop();
         }
+    }
+
+    @Test
+    void telegramsAccountGoesInThisComputersFileWithItsLoginIdAndNoOtherDoes() {
+        var tg = SessionCore.signed(new app.unichat.model.Account("telegram:777", Network.TELEGRAM, "@ana",
+                app.unichat.model.AccountStatus.CONNECTED, null));
+        assertEquals(new app.unichat.api.Computer.Signed("telegram", "@ana", true, "777"), tg);
+        var wa = SessionCore.signed(new app.unichat.model.Account("whatsapp:5550", Network.WHATSAPP, "Casa",
+                app.unichat.model.AccountStatus.CONNECTED, null));
+        assertNull(wa.id(), "only Telegram's is checked by another computer");
     }
 
     @Test
