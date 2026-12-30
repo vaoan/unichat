@@ -68,15 +68,22 @@ final class RoomPreferences {
      * The room's key now; a chat whose bridge state just arrived takes its entry and folders along. A bridged space
      * kept under the channel's key before ({@link ChatKeys#space}) takes that entry along too, unless a channel among
      * {@code all} has that key (an old Discord server's "#general"): then what was chosen there stays the channel's.
+     * Whatever the file still holds under the room's own key ("matrix:&lt;room&gt;", what a chat had while its bridge
+     * wasn't known, in this run or one of an older Unichat that didn't know its bridge) moves to the shared key each
+     * time it's found, so a restart never leaves it behind.
      */
     String keyOf(MatrixRoom room, Collection<MatrixRoom> all) {
         String old = room.chat.prefKey();
         String key = room.space ? ChatKeys.space(room.bridgeProtocol, room.bridgeChannelId, room.id)
                 : ChatKeys.of(room.bridgeProtocol, room.bridgeChannelId, room.id);
-        if (old != null && old.equals(key)) return old; // the same: the chat keeps the one it has
-        if (old == null && room.space) old = spaceKeptBefore(room, key, all);
-        if (old != null) file.rekey(old, key);
-        room.chat.setPrefKey(key);
+        String roomsOwn = ChatKeys.of(null, null, room.id);
+        if (old == null || !old.equals(key)) { // the same: the chat keeps the one it has
+            if (old == null && room.space) old = spaceKeptBefore(room, key, all);
+            if (old != null && !old.equals(roomsOwn)) file.rekey(old, key);
+            room.chat.setPrefKey(key);
+        }
+        // Last, so what was chosen under a newer key stays: the room's key only fills in what wasn't.
+        if (!roomsOwn.equals(key) && file.holds(roomsOwn)) file.rekey(roomsOwn, key);
         return key;
     }
 

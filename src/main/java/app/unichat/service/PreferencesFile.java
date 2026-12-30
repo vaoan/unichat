@@ -298,6 +298,11 @@ public final class PreferencesFile {
     /** Whether anything was chosen or heard for {@code key}. */
     public synchronized boolean has(String key) { return chats.containsKey(key); }
 
+    /** Whether anything here names {@code key}: a chat's entry, a folder holding it, or what a server said of it. */
+    public synchronized boolean holds(String key) {
+        return chats.containsKey(key) || seen.has(key) || folders.stream().anyMatch(f -> f.keys.contains(key));
+    }
+
     public synchronized void rekey(String oldKey, String newKey) {
         if (oldKey.equals(newKey)) return;
         Entry old = chats.remove(oldKey);

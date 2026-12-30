@@ -84,4 +84,22 @@ class SpaceKeysTest {
         assertTrue(chat(SPACE).archived());
         assertFalse(chat(GENERAL).archived());
     }
+
+    /**
+     * A space kept under its room's key too (by a Unichat that didn't know its bridge) still takes the server's choice
+     * kept under the channel's key along: what's moved from the room's key only fills in what that left unsaid.
+     */
+    @Test
+    void aServerArchivedUnderTheOldKeyKeepsItsChoiceWhenItsRoomsKeyHoldsOneToo() throws IOException {
+        prefs.choose(CHANNEL_KEY, Flag.ARCHIVED, true);
+        prefs.choose("matrix:" + SPACE, Flag.ARCHIVED, false);
+        prefs.choose("matrix:" + SPACE, Flag.FAVORITE, true);
+
+        proc.process(sync(false), true);
+
+        assertTrue(chat(SPACE).archived(), "the server's choice under the channel's key");
+        assertTrue(chat(SPACE).favorite(), "what only the room's key said");
+        assertFalse(prefs.has(CHANNEL_KEY));
+        assertFalse(prefs.has("matrix:" + SPACE));
+    }
 }
