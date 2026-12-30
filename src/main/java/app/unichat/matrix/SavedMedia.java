@@ -121,7 +121,7 @@ final class SavedMedia {
     }
 
     /** Beside each copy, the hash of what was saved ({@code <name>.sha256}; never taken for a copy by {@code findCached}). */
-    static final String HASH = ".sha256";
+    static final String HASH = app.unichat.support.CopyName.SIDECAR;
 
     private Path hashOf(String url) {
         return dir.resolve(names.apply(url) + HASH);

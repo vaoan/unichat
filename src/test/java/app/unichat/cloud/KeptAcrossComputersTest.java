@@ -248,6 +248,26 @@ class KeptAcrossComputersTest {
     }
 
     @Test
+    void aCopysHashBesideItNeverTakesItsPlace() throws Exception {
+        try (FakeDav cloud = new FakeDav("u", "p")) {
+            Side mac = new Side(cloud, MAC);
+            Side pc = new Side(cloud, PC);
+            Item uno = sticker("uno");
+            mac.library.toggleFavorite(uno);
+            String name = app.unichat.matrix.FavouriteCopies.name(uno.url());
+            java.nio.file.Files.createDirectories(mac.copies);
+            java.nio.file.Files.write(mac.copies.resolve(name + ".webp"), new byte[] {1, 2, 3});
+            java.nio.file.Files.write(mac.copies.resolve(name + app.unichat.support.CopyName.SIDECAR), new byte[] {7}); // as SavedMedia keeps it
+            java.nio.file.Files.createDirectories(pc.copies);
+            java.nio.file.Files.write(pc.copies.resolve(name + app.unichat.support.CopyName.SIDECAR), new byte[] {7}); // brought by 1.5.2
+            mac.round();
+            pc.round();
+            assertEquals(List.of((byte) 1, (byte) 2, (byte) 3), bytes(pc.copies.resolve(name + ".webp")), "the copy came, whatever hash lies beside it");
+            assertFalse(cloud.files.containsKey(CopiesPart.DIR + "/" + name + app.unichat.support.CopyName.SIDECAR), "a hash is never a copy that travels");
+        }
+    }
+
+    @Test
     void theCopiesGoIntoTheVaultWhenItOpensAndComeBackPlainWhenItsTurnedOff() throws Exception {
         try (FakeDav cloud = new FakeDav("u", "p")) {
             Side mac = new Side(cloud, MAC);

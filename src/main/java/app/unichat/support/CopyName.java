@@ -10,18 +10,20 @@ import java.util.regex.Pattern;
  * becomes a copy's file.
  */
 public final class CopyName {
+    /** Beside a copy, the hash of what was saved: never a copy itself, though its name has a copy's shape. */
+    public static final String SIDECAR = ".sha256";
     private static final Pattern NAME = Pattern.compile("([0-9a-f]{64})(\\.[a-z0-9]{1,8})?");
 
     private CopyName() {}
 
     /** Whether {@code name} is a copy's name. */
     public static boolean is(String name) {
-        return NAME.matcher(name).matches();
+        return !name.endsWith(SIDECAR) && NAME.matcher(name).matches();
     }
 
     /** The favourite's hash {@code name} starts with, or null for a name that isn't a copy's. */
     public static @Nullable String hash(String name) {
         var m = NAME.matcher(name);
-        return m.matches() ? m.group(1) : null;
+        return is(name) && m.matches() ? m.group(1) : null;
     }
 }
