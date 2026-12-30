@@ -222,13 +222,17 @@ final class BridgeFlowRun implements SignInRun {
     public void cancel() {
         BridgeSignIn.Step step;
         BridgeSignIn signIn;
+        boolean wasResumed;
         synchronized (this) {
             cancelled = true;
             turn++;
             step = current;
             signIn = api;
+            wasResumed = resumed;
+            resumed = false;
         }
         cookies.cancel();
+        if (wasResumed && step != null && !step.isComplete()) access.sharedSignIn().leftGone(n); // its line says it starts over
         if (step != null && signIn != null && !step.isComplete()) work.execute(() -> signIn.cancel(step));
     }
 
@@ -345,7 +349,10 @@ final class BridgeFlowRun implements SignInRun {
             access.sharedSignIn().answered(n, s, values, next);
             return next;
         }, this::render, e -> {
-            if (startOver(e)) loadFlows();
+            if (startOver(e)) {
+                access.sharedSignIn().leftGone(n); // its line says it starts over
+                loadFlows();
+            }
             else failed(I18n.t("login.pane.failed", n.displayName()), e);
         });
     }

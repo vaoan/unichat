@@ -42,6 +42,8 @@ public class BridgeDemo extends MockChatService implements BridgeAccess {
     public volatile app.unichat.api.BridgeSignIn.@Nullable Step left;
     /** What the person typed at each step, as the core was told it: network, step id, the next step's id. */
     public final List<String> answered = new CopyOnWriteArrayList<>();
+    /** Each network whose sign-in let go of the step left for it, in order. */
+    public final List<Network> leftGone = new CopyOnWriteArrayList<>();
 
     /** Each network whose login was told finished, in order. */
     public List<Network> finished() { return List.copyOf(finished); }
@@ -97,6 +99,11 @@ public class BridgeDemo extends MockChatService implements BridgeAccess {
             @Override
             public app.unichat.api.BridgeSignIn.@Nullable Step leftAt(Network n) {
                 return n == Network.TELEGRAM ? left : null;
+            }
+
+            @Override
+            public void leftGone(Network n) {
+                leftGone.add(n);
             }
 
             @Override

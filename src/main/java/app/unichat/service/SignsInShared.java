@@ -48,6 +48,12 @@ public interface SignsInShared {
     default app.unichat.api.BridgeSignIn.@org.jspecify.annotations.Nullable Step leftAt(Network n) { return null; }
 
     /**
+     * The sign-in that opened at {@link #leftAt}'s step let it go (closed, cancelled, or the bridge no longer had it): a
+     * line waiting for it says the sign-in starts again, its code asked again.
+     */
+    default void leftGone(Network n) { /* nothing left without bridges */ }
+
+    /**
      * What the person typed at {@code asked} of {@code n}'s sign-in ({@code values}, by field id), and the step it led to:
      * Telegram's two-step password, once Telegram took it, is kept sealed in the vault for the person's other computers
      * (only while this computer holds the vault).

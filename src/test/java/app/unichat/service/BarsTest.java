@@ -140,6 +140,14 @@ class BarsTest {
         }
     }
 
+    /** A PIN the bridge refused keeps its line's detail to the state, as its notice does (its words are the accounts page's). */
+    @Test
+    void aPinLinesDetailIsItsStateAlone() {
+        List<Bars.AccountAlert> lines = AccountAlerts.waitingForThePerson(List.of(
+                new SignInOutcome(Network.X, "99", SignInOutcome.State.NEEDS_PIN, "Wrong PIN, 9 tries left")));
+        assertEquals(I18n.t("sharedSignIn.needsPin"), lines.getFirst().detail());
+    }
+
     /**
      * Telegram let in from another computer and waiting for its two-step password is a line at the foot like X's PIN
      * (the person, 1.5.3), its fix Telegram's sign-in (which opens at that step), and gone once it's signed in.

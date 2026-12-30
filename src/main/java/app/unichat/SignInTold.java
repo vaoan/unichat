@@ -38,7 +38,7 @@ final class SignInTold implements Consumer<SignInOutcome> {
         // "Signing in" is no news, nor what it's measured against: a failure tried again is told once.
         if (o.state() == SignInOutcome.State.SIGNING_IN || o.equals(told.put(o.network().protocolId() + "/" + o.account(), o))) return;
         toast.accept(SignInTexts.said(o));
-        String why = o.state() == SignInOutcome.State.FAILED || o.state() == SignInOutcome.State.NEEDS_PASSWORD ? o.why() : null;
+        String why = o.state().goesToItsSignIn() ? o.why() : null;
         notice.show(SignInTexts.state(o), why == null ? SignInTexts.who(o) : SignInTexts.who(o) + ": " + why, o.state());
     }
 }

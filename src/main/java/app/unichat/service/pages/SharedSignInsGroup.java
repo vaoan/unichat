@@ -46,8 +46,8 @@ final class SharedSignInsGroup {
         String why = o.why();
         String network = o.network().displayName();
         f.text(id, network + " · " + o.shown(), SignInTexts.state(o) + (why == null ? "" : " — " + why),
-                o.state() == SignInOutcome.State.FAILED || o.state() == SignInOutcome.State.NEEDS_PASSWORD ? Tone.WARNING : Tone.PLAIN).a11y(SignInTexts.said(o));
-        if (o.state() == SignInOutcome.State.FAILED || o.state() == SignInOutcome.State.NEEDS_PASSWORD) {
+                o.state().goesToItsSignIn() ? Tone.WARNING : Tone.PLAIN).a11y(SignInTexts.said(o));
+        if (o.state().goesToItsSignIn()) {
             // Its sign-in: a new one, or the one left at Telegram's two-step password, opened at that step.
             boolean password = o.state() == SignInOutcome.State.NEEDS_PASSWORD;
             f.button(id + ".again", password ? I18n.t("alerts.typePassword") : I18n.t("sharedSignIn.again"), Tone.PLAIN, () -> {

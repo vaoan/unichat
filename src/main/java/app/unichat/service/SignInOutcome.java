@@ -32,6 +32,14 @@ public record SignInOutcome(Network network, String account, State state, @Nulla
          */
         NEEDS_PASSWORD;
 
+        /**
+         * Whether the person's way on is the network's own sign-in, said with why (a failure; Telegram's password, typed
+         * at its sign-in): warned of, with its reason and a button to that sign-in.
+         */
+        public boolean goesToItsSignIn() {
+            return this == FAILED || this == NEEDS_PASSWORD;
+        }
+
         /** Whether the login waits for something only the person can type (a PIN, a password). */
         public boolean waitsForThePerson() {
             return this == NEEDS_PIN || this == NEEDS_PASSWORD;
