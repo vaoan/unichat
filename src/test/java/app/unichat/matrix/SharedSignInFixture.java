@@ -23,7 +23,7 @@ import java.util.concurrent.CopyOnWriteArrayList;
  * Fake bridges that answer like bridgev2's provisioning API (one per network, under {@code /<bridge>}) and a fake bot
  * chat, for the tests of signing in by itself from what the vault carries. Every value here is made up.
  */
-abstract class SharedSignInFixture {
+class SharedSignInFixture {
     protected static final Instant AT = Instant.parse("2026-12-01T10:00:00Z");
     protected static final Map<String, String> IG = Map.of("sessionid", "ig-sess-7731", "csrftoken", "ig-csrf-5520",
             "ds_user_id", "4242", "mid", "ig-mid-9001", "ig_did", "ig-did-1234");

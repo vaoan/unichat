@@ -177,7 +177,7 @@ final class SharedSignIn implements SignsInShared {
     }
 
     @Override
-    public void carried(java.util.Set<String> keys) {
+    public void carried(Set<String> keys) {
         retries.keySet().removeIf(tried -> !keys.contains(accountOf(tried)));
     }
 
@@ -622,7 +622,7 @@ final class SharedSignIn implements SignsInShared {
      * both ways) and quoted as Go's %q quotes it.
      */
     private static List<String> forms(String value) {
-        java.util.Set<String> forms = new java.util.TreeSet<>(java.util.Comparator.comparingInt(String::length).reversed()
+        Set<String> forms = new java.util.TreeSet<>(java.util.Comparator.comparingInt(String::length).reversed()
                 .thenComparing(java.util.Comparator.naturalOrder()));
         forms.add(value);
         forms.add(java.net.URLEncoder.encode(value, java.nio.charset.StandardCharsets.UTF_8));
