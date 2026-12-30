@@ -5,6 +5,11 @@
 #   patched-bridge.sh test <patches dir> [patch…]    runs the Test functions the patches add or change (a +func line, or
 #                                                     a hunk inside one), only those, in their packages, with $TAGS, on
 #                                                     this machine (not cross-compiled); fails if any of them didn't run
+#   patched-bridge.sh module <patches dir> <version> [patch…]
+#                                                     patches the bridge's mautrix-go (maunium.net/go/mautrix), which must
+#                                                     be <version> as go.mod resolves it: a copy of that module in
+#                                                     ../mautrix-go, each patch applied there, go.mod replaced with it
+#   patched-bridge.sh module-test <patches dir> [patch…]   as test, for the Test functions in those mautrix-go patches
 # Patch names were checked by natives.yml's plan ([\w.-]+\.patch); the prefix too ([\w.-]+).
 set -eo pipefail
 cmd="$1"; shift
@@ -26,7 +31,30 @@ case "$cmd" in
     # no goolm, only cgo libolm, so no crypto at all (Unichat turns bridge encryption off anyway). In the release notes.
     if [ -d "./cmd/$1" ]; then printf 'PKG=./cmd/%s\nTAGS=goolm\n' "$1"; else printf 'PKG=.\nTAGS=goolm,nocrypto\n'; fi
     ;;
-  test)
+  module)
+    dir="$1"; want="$2"; shift 2
+    [ $# -gt 0 ] || { echo "No mautrix-go patches"; exit 0; }
+    mod=maunium.net/go/mautrix
+    have="$(go list -mod=mod -m -f '{{.Version}}{{with .Replace}} replaced{{end}}' "$mod")"
+    [ "$have" = "$want" ] || { echo "::error::$mod is $have here, not $want (native/patches/mautrix-go/$want)"; exit 1; }
+    go mod download "$mod"
+    from="$(go list -mod=mod -m -f '{{.Dir}}' "$mod")"
+    to="$(cd .. && pwd)/mautrix-go"
+    rm -rf "$to" && cp -R "$from" "$to" && chmod -R u+w "$to"
+    for name in "$@"; do
+      p="$dir/$name"
+      [ -f "$p" ] || { echo "::error::mautrix-go/$want/$name is missing from the checkout"; exit 1; }
+      (cd "$to" && git apply --check "$p" && git apply "$p") \
+        || { echo "::error::mautrix-go/$want/$name doesn't apply to $mod $want"; exit 1; }
+      echo "Applied mautrix-go/$want/$name"
+    done
+    go mod edit -replace "$mod=../mautrix-go"
+    ;;
+  test|module-test)
+    # A bridge's patches name its own packages (./<dir>); mautrix-go's are tested from the bridge, as it builds them.
+    # go test's vet type-checks mautrix-go v0.34.0 at its go.mod's go 1.26 and rejects its encoding/json/v2 (1.27),
+    # which go build accepts: vet is off there.
+    root=.; vet=; [ "$cmd" = module-test ] && root=maunium.net/go/mautrix vet=-vet=off
     dir="$1"; shift
     [ -n "$TAGS" ] || { echo "::error::TAGS isn't set (patched-bridge.sh vars)"; exit 1; }
     files=""; names=""
@@ -40,13 +68,13 @@ case "$cmd" in
     [ -n "${names// /}" ] || { echo "::error::the patches change test files but no Test function in them"; exit 1; }
     run="^($(echo $names | tr ' ' '|'))\$"
     out="$(mktemp)"
-    for d in $dirs; do go test -mod=mod -tags "$TAGS" -v -run "$run" "./$d" | tee -a "$out"; done
+    for d in $dirs; do go test -mod=mod $vet -tags "$TAGS" -v -run "$run" "$root/$d" | tee -a "$out"; done
     # go test passes when -run matches nothing (a renamed function, one behind a build tag): each one must have run.
     for n in $names; do
       grep -q "^=== RUN   $n\$" "$out" || { echo "::error::$n never ran"; exit 1; }
     done
     ;;
   *)
-    echo "usage: patched-bridge.sh apply|vars|test …" >&2; exit 2
+    echo "usage: patched-bridge.sh apply|vars|test|module|module-test …" >&2; exit 2
     ;;
 esac

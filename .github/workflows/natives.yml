@@ -3,8 +3,9 @@
 #   mautrix-<bridge>-windows-amd64                the bridges for Windows (mautrix publishes Linux and macOS only)
 #   mautrix-<bridge>-darwin-arm64                 the bridges in NATIVES_ALL: patched, or at a commit with no release
 #   sha256sums.txt                                copied into the app's pins by native/pin-hashes.sh
-# Each bridge is built from the exact commit its tag (or commit) names, with native/patches/<bridge>/*.patch applied;
-# a patch that doesn't apply fails the build. The release notes name each commit and each patch.
+# Each bridge is built from the exact commit its tag (or commit) names, with native/patches/<bridge>/*.patch applied,
+# and native/patches/mautrix-go/<version>/*.patch on the mautrix-go its go.mod requires at that version (shared by every
+# bridgev2 bridge on it); a patch that doesn't apply fails the build. The release notes name each commit and each patch.
 # Runs when versions.env changes and that release doesn't exist yet: bump NATIVES with any version there.
 name: natives
 
@@ -74,13 +75,36 @@ jobs:
               if not sha: sys.exit(repo + " has no tag " + ref)
               return sha
 
+          def patches(d):
+              found = sorted(f for f in os.listdir(d) if f.endswith(".patch")) if os.path.isdir(d) else []
+              bad = [f for f in found if not re.fullmatch(r"[\w.-]+\.patch", f)]
+              if bad: sys.exit("Bad patch name: " + ", ".join(bad))
+              return found
+
+          # mautrix-go's patches, one folder per version they were made for. A bridge on a newer mautrix-go than the
+          # newest of them fails: check whether that version still needs them, then move or drop the folder.
+          semver = lambda v: tuple(int(n) for n in re.match(r"v(\d+)\.(\d+)\.(\d+)", v).groups())
+          GO = "native/patches/mautrix-go"
+          go_versions = sorted(os.listdir(GO), key=semver) if os.path.isdir(GO) else []
+          bad = [v for v in go_versions if not re.fullmatch(r"v\d+\.\d+\.\d+", v)]
+          if bad: sys.exit("Bad mautrix-go folder: " + ", ".join(bad))
+
+          def mautrix_go(repo, sha):
+              """The maunium.net/go/mautrix version the bridge's go.mod requires at that commit ("" if none)."""
+              mod = subprocess.run(["gh", "api", "-H", "Accept: application/vnd.github.raw",
+                                    "repos/" + repo + "/contents/go.mod?ref=" + sha],
+                                   capture_output=True, text=True, check=True).stdout
+              m = re.search(r"^\s*maunium\.net/go/mautrix (v[\w.+-]+)\s*$", mod, re.M)
+              return m[1] if m else ""
+
           builds = []
           for b in bridges:
               b["commit"] = commit(b["repo"], b["tag"])
-              d = "native/patches/" + b["name"]
-              b["patches"] = sorted(f for f in os.listdir(d) if f.endswith(".patch")) if os.path.isdir(d) else []
-              bad = [f for f in b["patches"] if not re.fullmatch(r"[\w.-]+\.patch", f)]
-              if bad: sys.exit("Bad patch name: " + ", ".join(bad))
+              b["patches"] = patches("native/patches/" + b["name"])
+              b["mautrix_go"] = mautrix_go(b["repo"], b["commit"])
+              b["go_patches"] = patches(GO + "/" + b["mautrix_go"]) if b["mautrix_go"] in go_versions else []
+              if go_versions and b["mautrix_go"] and semver(b["mautrix_go"]) > semver(go_versions[-1]):
+                  sys.exit(b["name"] + " uses mautrix-go " + b["mautrix_go"] + ", newer than " + GO + "/" + go_versions[-1])
               # Windows: every bridge but the unbuilt ones, cross-compiled on Linux; macOS: only Unichat's own.
               if b["name"] not in unbuilt: builds.append(dict(b, platform="windows-amd64", runner="ubuntu-latest"))
               if b["name"] in everywhere: builds.append(dict(b, platform="darwin-arm64", runner="macos-15"))
@@ -94,7 +118,7 @@ jobs:
           print("tuwunel_commit=" + tuwunel_commit)
           print("builds=" + json.dumps(builds))
           # Only the builds with patches have tests of theirs to run (patch-tests).
-          print("patched=" + json.dumps([b for b in builds if b["patches"]]))
+          print("patched=" + json.dumps([b for b in builds if b["patches"] or b["go_patches"]]))
           EOF
           tag=$(grep '^tag=' "$GITHUB_OUTPUT" | tail -1 | cut -d= -f2)
           if gh release view "$tag" -R "$GITHUB_REPOSITORY" >/dev/null 2>&1; then echo "exists=true"; else echo "exists=false"; fi >> "$GITHUB_OUTPUT"
@@ -146,6 +170,20 @@ jobs:
         env:
           PREFIX: ${{ matrix.build.prefix }}
         run: ../unichat/native/patched-bridge.sh vars "$PREFIX" >> "$GITHUB_ENV"
+      - name: mautrix-go patches
+        working-directory: src
+        env:
+          PATCHES: ${{ github.workspace }}/unichat/native/patches/mautrix-go/${{ matrix.build.mautrix_go }}
+          VERSION: ${{ matrix.build.mautrix_go }}
+          PATCH_LIST: ${{ join(matrix.build.go_patches, ' ') }}
+        run: ../unichat/native/patched-bridge.sh module "$PATCHES" "$VERSION" $PATCH_LIST
+      - name: Test the mautrix-go patches
+        working-directory: src
+        env:
+          CGO_ENABLED: "1"
+          PATCHES: ${{ github.workspace }}/unichat/native/patches/mautrix-go/${{ matrix.build.mautrix_go }}
+          PATCH_LIST: ${{ join(matrix.build.go_patches, ' ') }}
+        run: ../unichat/native/patched-bridge.sh module-test "$PATCHES" $PATCH_LIST
       - name: Test the patches
         working-directory: src
         env:
@@ -205,6 +243,14 @@ jobs:
         env:
           PREFIX: ${{ matrix.build.prefix }}
         run: ../unichat/native/patched-bridge.sh vars "$PREFIX" >> "$GITHUB_ENV"
+      - name: mautrix-go patches
+        working-directory: src
+        env:
+          PATCHES: ${{ github.workspace }}/unichat/native/patches/mautrix-go/${{ matrix.build.mautrix_go }}
+          # What plan found for this bridge's mautrix-go: each one must be here and apply, or the build fails.
+          VERSION: ${{ matrix.build.mautrix_go }}
+          PATCH_LIST: ${{ join(matrix.build.go_patches, ' ') }}
+        run: ../unichat/native/patched-bridge.sh module "$PATCHES" "$VERSION" $PATCH_LIST
       - name: Build
         working-directory: src
         env:
@@ -391,12 +437,14 @@ jobs:
             echo
             echo "Source of each file:"
             echo "- tuwunel-*: https://github.com/matrix-construct/tuwunel/tree/$TUWUNEL_COMMIT ($TUWUNEL, Apache-2.0), unmodified, built with only the features Unichat uses (natives.yml)"
-            echo "$BUILDS" | jq -r '.[] | "- \(.prefix)-\(.platform): https://github.com/\(.repo)/tree/\(.commit) (\(if .tag == .commit then "" else .tag + ", " end)AGPL-3.0)"
-              + (if (.patches | length) == 0 then ", unmodified" else ", with " + (.patches | join(", ")) end)'
+            # Each build's patches as paths under native/patches: its own, then its mautrix-go's.
+            all='def all: [(.name as $n | .patches[] | "\($n)/\(.)"), (.mautrix_go as $v | .go_patches[] | "mautrix-go/\($v)/\(.)")];'
+            echo "$BUILDS" | jq -r "$all"' .[] | "- \(.prefix)-\(.platform): https://github.com/\(.repo)/tree/\(.commit) (\(if .tag == .commit then "" else .tag + ", " end)AGPL-3.0)"
+              + (all as $p | if ($p | length) == 0 then ", unmodified" else ", with " + ($p | join(", ")) end)'
             echo
-            echo "Patches (applied with git apply; a patch that doesn't apply fails the build):"
+            echo "Patches (applied with git apply; a patch that doesn't apply fails the build; mautrix-go/<version>/ to that module, replaced in the bridge's go.mod):"
             echo "$BUILDS" | jq -r --arg base "https://github.com/$GITHUB_REPOSITORY/blob/$GITHUB_SHA/native/patches" \
-              '[.[] | .name as $n | .patches[] | "- \($n)/\(.): \($base)/\($n)/\(.)"] | unique | if length == 0 then "- none" else .[] end'
+              "$all"' [.[] | all[] | "- \(.): \($base)/\(.)"] | unique | if length == 0 then "- none" else .[] end'
             echo
             echo "Build changes: every bridge is built with \`-tags goolm\` (no libolm). mautrix-discord (legacy) with \`-tags goolm,nocrypto\`, and on Windows \`go mod edit -require=go.mau.fi/zeroconfig@v0.2.0\` (0.1 uses log/syslog, which Windows lacks)."
           } > ../notes.md

@@ -119,8 +119,8 @@ registration only with a secret token, and reads the bridges' registrations from
 | | Mac Apple Silicon | Windows x64 | Mac Intel |
 |---|---|---|---|
 | tuwunel server | ✅ built by `natives.yml` (no changes; v1.9.4 ~26 min there; v2.1.1, with more default features, 46 min locally on an M-series Mac with `-j 4` and every default feature, 112 MB; with natives.yml's features 15 min, 94 MB) | ✅ built by `natives.yml`, without the Linux features and v2's new defaults (`--no-default-features` without `jemalloc`/`io_uring`/`systemd`; v1.9.4 ~82 min, a 123 MB `tuwunel.exe`; v2.1.1's time is natives-8's, within the job's 180 min) | ❌ out of scope |
-| Go bridges (Telegram, Meta, Slack, Google Messages, LinkedIn) | ✅ official binaries | ✅ built by `natives.yml` from Linux (`go build -tags goolm`, cgo with MinGW; there are no official binaries) | ❌ |
-| Discord, WhatsApp, Messenger (`NATIVES_ALL`) | ✅ built by `natives.yml` on `macos-15` (`-tags goolm`, cgo; Discord `goolm,nocrypto`; for macOS 13.3, `MACOSX_DEPLOYMENT_TARGET`, checked by `native/check-macos-min.sh`), with their patches | ✅ built by `natives.yml` from Linux, with their patches | ❌ |
+| Go bridges (Instagram, Slack, Google Messages, LinkedIn) | ✅ official binaries | ✅ built by `natives.yml` from Linux (`go build -tags goolm`, cgo with MinGW; there are no official binaries) | ❌ |
+| Discord, WhatsApp, Messenger, Telegram, X (`NATIVES_ALL`) | ✅ built by `natives.yml` on `macos-15` (`-tags goolm`, cgo; Discord `goolm,nocrypto`; for macOS 13.3, `MACOSX_DEPLOYMENT_TARGET`, checked by `native/check-macos-min.sh`), with their patches | ✅ built by `natives.yml` from Linux, with their patches | ❌ |
 | Signal | ✅ official binary | ❌ the Rust part builds; linking with Go fails (pending; `NATIVES_UNBUILT`, Unichat doesn't offer it) | ❌ |
 
 - **Mac Intel is left out**: GitHub retired its `macos-13` machines (Dec-2025) and will remove the remaining Intel ones in
@@ -148,7 +148,10 @@ of each file, which the bridges' AGPL asks for):
   creates rooms only for the newest chats the phone sent at pairing, once; `!whatsapp sync-history-chats <n>` creates
   the next n for "Load older chats", and without it Unichat answers "not possible"), and Messenger (mautrix-meta
   v0.2612.0) with `redirect-keeps-session.patch` (Go dropped the session's Cookie header on Facebook's regional
-  www → web.facebook.com redirect, so a valid session reached the login page). Back to the official build: drop it from `NATIVES_ALL` (and its patches) once a release has the fix.
+  www → web.facebook.com redirect, so a valid session reached the login page). Every bridgev2 bridge Unichat builds on
+  mautrix-go v0.34.0 also gets `native/patches/mautrix-go/v0.34.0/room-first-tag.patch`, applied to a copy of that
+  module its go.mod is pointed at (`go mod edit -replace`): bridgev2 dropped the first pin of a chat whose room was made
+  unpinned. X is in `NATIVES_ALL` for it alone (its tags follow the network, like WhatsApp's and Telegram's). Back to the official build: drop it from `NATIVES_ALL` (and its patches) once a release has the fix.
 
 To update a bridge or tuwunel: change its version in `versions.env`, bump `NATIVES` (`natives-2`…) and push to
 `main`; the workflow only runs if that release doesn't exist. Once it has published, run `native/pin-hashes.sh`

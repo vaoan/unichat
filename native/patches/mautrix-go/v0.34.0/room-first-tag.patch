@@ -1,0 +1,76 @@
+diff --git a/bridgev2/portal.go b/bridgev2/portal.go
+index 9b02933..c1f884f 100644
+--- a/bridgev2/portal.go
++++ b/bridgev2/portal.go
+@@ -5495,7 +5495,7 @@ func (portal *Portal) updateUserLocalInfo(ctx context.Context, info *UserLocalPo
+ 		(*info.Tag == "" || slices.Contains(portal.Bridge.Config.OnlyBridgeTags, *info.Tag)) &&
+ 		(prev.Tag == nil || *prev.Tag != *info.Tag || didJustCreate) {
+ 		var err error
+-		if (didJustCreate && *info.Tag != "") || (!didJustCreate && prev.Tag != nil && !portal.Bridge.Config.TagOnlyOnCreate) {
++		if tagsRoom(didJustCreate, prev.Tag, *info.Tag, portal.Bridge.Config.TagOnlyOnCreate) {
+ 			err = dp.TagRoom(ctx, portal.MXID, *info.Tag, *info.Tag != "")
+ 		}
+ 		if err != nil {
+@@ -5515,6 +5515,16 @@ func (portal *Portal) updateUserLocalInfo(ctx context.Context, info *UserLocalPo
+ 	}
+ }
+ 
++// tagsRoom says whether a tag from the network is put on the room: at creation any tag but none, later (tags not only
++// on create) any change, and also a first tag on a room never tagged before (prev == nil), so that the first pin of a
++// chat whose room was created without a tag reaches Matrix. Removing a tag the bridge never set stays off.
++func tagsRoom(didJustCreate bool, prev *event.RoomTag, tag event.RoomTag, tagOnlyOnCreate bool) bool {
++	if didJustCreate {
++		return tag != ""
++	}
++	return !tagOnlyOnCreate && (prev != nil || tag != "")
++}
++
+ func normalizeMutedUntil(mutedUntil time.Time) time.Time {
+ 	if mutedUntil.Before(time.Now()) {
+ 		return Unmuted
+diff --git a/bridgev2/portal_tag_test.go b/bridgev2/portal_tag_test.go
+new file mode 100644
+index 0000000..5325160
+--- /dev/null
++++ b/bridgev2/portal_tag_test.go
+@@ -0,0 +1,40 @@
++package bridgev2
++
++import (
++	"testing"
++
++	"maunium.net/go/mautrix/event"
++)
++
++func TestTagsRoom_FirstPinOfARoomCreatedWithoutATag(t *testing.T) {
++	if !tagsRoom(false, nil, event.RoomTagFavourite, false) {
++		t.Fatal("the first pin of a room never tagged was dropped")
++	}
++}
++
++func TestTagsRoom_KeepsTheRestOfTheRule(t *testing.T) {
++	untagged := event.RoomTag("")
++	pinned := event.RoomTagFavourite
++	cases := []struct {
++		name            string
++		didJustCreate   bool
++		prev            *event.RoomTag
++		tag             event.RoomTag
++		tagOnlyOnCreate bool
++		want            bool
++	}{
++		{"created with a pin", true, nil, pinned, false, true},
++		{"created with a pin, tags only on create", true, nil, pinned, true, true},
++		{"created untagged", true, nil, "", false, false},
++		{"unpinned later", false, &pinned, "", false, true},
++		{"pinned again", false, &untagged, pinned, false, true},
++		{"never tagged, untagged again", false, nil, "", false, false},
++		{"first pin, tags only on create", false, nil, pinned, true, false},
++		{"pinned later, tags only on create", false, &untagged, pinned, true, false},
++	}
++	for _, c := range cases {
++		if got := tagsRoom(c.didJustCreate, c.prev, c.tag, c.tagOnlyOnCreate); got != c.want {
++			t.Errorf("%s: tagsRoom = %v, want %v", c.name, got, c.want)
++		}
++	}
++}

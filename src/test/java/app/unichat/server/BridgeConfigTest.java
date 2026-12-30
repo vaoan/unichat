@@ -1,5 +1,6 @@
 package app.unichat.server;
 
+import app.unichat.Present;
 import app.unichat.bridge.BridgePorts;
 import app.unichat.bridge.ChatLimits;
 import com.fasterxml.jackson.databind.JsonNode;
@@ -101,6 +102,25 @@ class BridgeConfigTest {
         assertFalse(c.at("/network/enable_status_broadcast").asBoolean(true), "no Status stories chat");
         JsonNode tags = c.at("/bridge/only_bridge_tags");
         assertEquals("[\"m.favourite\",\"m.lowpriority\",\"u.archived\"]", tags.toString());
+    }
+
+    /**
+     * Upstream bridgev2 drops the first pin of a chat whose room was made unpinned; native/patches/mautrix-go fixes it,
+     * and only Unichat's builds carry it. A bridge whose tags follow the network must come from those on every platform,
+     * or on the Mac its first pins would still never come.
+     */
+    @Test
+    void aBridgeWhoseTagsFollowTheNetworkCarriesTheFirstPinPatch() throws Exception {
+        Manifest m = Manifest.bundled();
+        for (String bridge : m.bridges().keySet()) {
+            if ("discord".equals(bridge)) continue; // legacy, not bridgev2
+            ObjectNode c = BridgeConfig.apply(BridgeConfig.read(V2), settings(bridge));
+            if (c.at("/bridge/tag_only_on_create").asBoolean(true)) continue;
+            for (Platform p : Platform.values()) {
+                assertTrue(m.version(Present.of(m.bridge(bridge)), p).contains("+natives-"), bridge + " on " + p);
+            }
+        }
+        assertTrue(Files.isRegularFile(Path.of("native/patches/mautrix-go/v0.34.0/room-first-tag.patch")));
     }
 
     @Test
