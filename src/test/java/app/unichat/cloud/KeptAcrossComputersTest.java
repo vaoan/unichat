@@ -57,15 +57,15 @@ class KeptAcrossComputersTest {
         WebDav dav = new WebDav(cloud.url(), "u", "p");
         Vault.Created made = Vault.create(dav, MAC, "Mac");
         Vault.Computer pcWay = Vault.addComputer(dav, made.vk(), PC, "PC");
-        Side mac = new Side(cloud, MAC);
-        Side pc = new Side(cloud, PC);
+        Side mac = new Side(dir, cloud, MAC);
+        Side pc = new Side(dir, cloud, PC);
         mac.computer.opened(made.info(), made.computer());
         pc.computer.opened(made.info(), pcWay);
         return List.of(mac, pc);
     }
 
     /** One computer of the person's: its own chats (the demo's, the same keys on both), drafts, style and library. */
-    private final class Side {
+    private static final class Side {
         final OnlineDemo svc;
         final WindowStates windows = WindowStates.inMemory();
         final WindowState window = windows.of("w");
@@ -76,18 +76,18 @@ class KeptAcrossComputersTest {
         /** The demo's chats as they came, the same on both: their order in the list changes as they're used. */
         final List<String> chats;
 
-        Side(FakeDav cloud, String machine) throws java.io.IOException {
-            this(cloud, machine, true);
+        Side(Path root, FakeDav cloud, String machine) throws java.io.IOException {
+            this(root, cloud, machine, true);
         }
 
         /** {@code online}: whether its chats are in (false: started again, its server not there yet). */
-        Side(FakeDav cloud, String machine, boolean online) throws java.io.IOException {
+        Side(Path root, FakeDav cloud, String machine, boolean online) throws java.io.IOException {
             svc = new OnlineDemo(online);
-            library = new MediaLibrary(dir.resolve(machine + "-library.json"));
-            copies = dir.resolve(machine + "-media-library");
+            library = new MediaLibrary(root.resolve(machine + "-library.json"));
+            copies = root.resolve(machine + "-media-library");
             chats = svc.chats().stream().map(app.unichat.model.Chat::id).toList();
-            computer = new VaultComputer(cloud, dir, machine, false,
-                CloudKept.of(svc, windows, WritingStyle.in(dir.resolve(machine + "-style")), library, copies));
+            computer = new VaultComputer(cloud, root, machine, false,
+                CloudKept.of(svc, windows, WritingStyle.in(root.resolve(machine + "-style")), library, copies));
         }
 
         void round() throws InterruptedException, java.util.concurrent.ExecutionException {
@@ -144,8 +144,8 @@ class KeptAcrossComputersTest {
     @Test
     void withoutAVaultADraftNeverGoesToTheAccount() throws Exception {
         try (FakeDav cloud = new FakeDav("u", "p")) {
-            Side mac = new Side(cloud, MAC);
-            Side pc = new Side(cloud, PC);
+            Side mac = new Side(dir, cloud, MAC);
+            Side pc = new Side(dir, cloud, PC);
             mac.window.setDraft(mac.chat(0), "un borrador secreto");
             mac.round();
             pc.round();
@@ -167,7 +167,7 @@ class KeptAcrossComputersTest {
             mac.round();
             pc.round();
             assertEquals("hola", pc.window.draft(pc.chat(0)));
-            Side again = new Side(cloud, PC, false); // the PC started again: its chats aren't in yet, nor their drafts
+            Side again = new Side(dir, cloud, PC, false); // the PC started again: its chats aren't in yet, nor their drafts
             again.computer.values.putAll(pc.computer.values); // its vault held as before
             again.round();
             mac.round();
@@ -179,8 +179,8 @@ class KeptAcrossComputersTest {
     @Test
     void aChatMarkedUnreadOnOneIsOnTheOtherAndReadingItThereUnmarksIt() throws Exception {
         try (FakeDav cloud = new FakeDav("u", "p")) {
-            Side mac = new Side(cloud, MAC);
-            Side pc = new Side(cloud, PC);
+            Side mac = new Side(dir, cloud, MAC);
+            Side pc = new Side(dir, cloud, PC);
             mac.round();
             pc.round();
             String chat = mac.chat(3);
@@ -198,8 +198,8 @@ class KeptAcrossComputersTest {
     @Test
     void favouritesAddedOrTakenAwayOnEitherStandAndRecentsAndReactionsMeet() throws Exception {
         try (FakeDav cloud = new FakeDav("u", "p")) {
-            Side mac = new Side(cloud, MAC);
-            Side pc = new Side(cloud, PC);
+            Side mac = new Side(dir, cloud, MAC);
+            Side pc = new Side(dir, cloud, PC);
             mac.library.toggleFavorite(sticker("uno"));
             mac.round();
             pc.round();
@@ -225,8 +225,8 @@ class KeptAcrossComputersTest {
     @Test
     void aFavouritesCopyReachesTheOtherComputerMarkedAsFromElsewhereAndGoesWhenItsNoFavouriteAnyMore() throws Exception {
         try (FakeDav cloud = new FakeDav("u", "p")) {
-            Side mac = new Side(cloud, MAC);
-            Side pc = new Side(cloud, PC);
+            Side mac = new Side(dir, cloud, MAC);
+            Side pc = new Side(dir, cloud, PC);
             Item uno = sticker("uno");
             mac.library.toggleFavorite(uno);
             String name = app.unichat.matrix.FavouriteCopies.name(uno.url());
@@ -250,8 +250,8 @@ class KeptAcrossComputersTest {
     @Test
     void aCopysHashBesideItNeverTakesItsPlace() throws Exception {
         try (FakeDav cloud = new FakeDav("u", "p")) {
-            Side mac = new Side(cloud, MAC);
-            Side pc = new Side(cloud, PC);
+            Side mac = new Side(dir, cloud, MAC);
+            Side pc = new Side(dir, cloud, PC);
             Item uno = sticker("uno");
             mac.library.toggleFavorite(uno);
             String name = app.unichat.matrix.FavouriteCopies.name(uno.url());
@@ -270,7 +270,7 @@ class KeptAcrossComputersTest {
     @Test
     void theCopiesGoIntoTheVaultWhenItOpensAndComeBackPlainWhenItsTurnedOff() throws Exception {
         try (FakeDav cloud = new FakeDav("u", "p")) {
-            Side mac = new Side(cloud, MAC);
+            Side mac = new Side(dir, cloud, MAC);
             Item uno = sticker("uno");
             mac.library.toggleFavorite(uno);
             String name = app.unichat.matrix.FavouriteCopies.name(uno.url()) + ".webp";
@@ -300,8 +300,8 @@ class KeptAcrossComputersTest {
     @Test
     void aFavouriteTakenAwayOnOneStaysGoneWhateverTheOtherAddsOrUsesMeanwhile() throws Exception {
         try (FakeDav cloud = new FakeDav("u", "p")) {
-            Side mac = new Side(cloud, MAC);
-            Side pc = new Side(cloud, PC);
+            Side mac = new Side(dir, cloud, MAC);
+            Side pc = new Side(dir, cloud, PC);
             for (String s : List.of("a", "b", "z")) mac.library.toggleFavorite(sticker(s));
             mac.library.addRecent(sticker("r1"));
             mac.library.addRecent(sticker("r2"));
