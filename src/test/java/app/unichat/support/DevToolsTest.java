@@ -41,6 +41,29 @@ class DevToolsTest {
     }
 
     @Test
+    void aSocketThatOpensAfterItsWaiterWasInterruptedIsClosed() throws Exception {
+        HttpClient http = HttpClient.newHttpClient(); // NOPMD: CloseResource, ended with shutdownNow: close() would wait for the handshake held
+        try (HeldHandshake chrome = new HeldHandshake()) {
+            java.util.concurrent.CompletableFuture<DevTools> opened = new java.util.concurrent.CompletableFuture<>();
+            Thread connecting = Thread.ofPlatform().name("connecting").start(() -> {
+                try {
+                    opened.complete(DevTools.connect(http, chrome.url()));
+                } catch (java.io.IOException | InterruptedException | RuntimeException e) {
+                    opened.completeExceptionally(e);
+                }
+            });
+            while (connecting.isAlive() && !HeldHandshake.waitingOnAFuture(connecting, false)) Thread.onSpinWait();
+            connecting.interrupt(); // as JUnit's limit ends a test waiting with no limit of its own
+            java.util.concurrent.ExecutionException stopped = assertThrows(java.util.concurrent.ExecutionException.class, opened::get);
+            assertTrue(stopped.getCause() instanceof InterruptedException, "it ends as interrupted: " + stopped.getCause());
+            chrome.answer();
+            chrome.left().get(); // the socket that opened after is closed, not left on the client for good
+        } finally {
+            http.shutdownNow();
+        }
+    }
+
+    @Test
     void aSocketNotOpenWithinItsPatienceIsUnreachable() throws Exception {
         HttpClient http = HttpClient.newHttpClient(); // NOPMD: CloseResource, ended with shutdownNow: close() would wait for the handshake held
         try (HeldHandshake chrome = new HeldHandshake()) {

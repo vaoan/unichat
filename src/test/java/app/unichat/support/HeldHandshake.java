@@ -19,8 +19,8 @@ import java.util.concurrent.CountDownLatch;
 
 /**
  * A WebSocket server on loopback that answers its one handshake only once {@link #answer} is called: a Chrome slow to
- * open its debugging socket, as on a loaded machine. Closing it answers too, so a client's {@code close()}, which waits
- * for a handshake still going, never waits on it.
+ * open its debugging socket, as on a loaded machine. Closing it answers too, so a handshake still going completes; the
+ * client still closes the socket it gets ({@code HttpClient.close()} waits for an open one).
  */
 public final class HeldHandshake implements AutoCloseable {
     private static final String GUID = "258EAFA5-E914-47DA-95CA-C5AB0DC85B11";

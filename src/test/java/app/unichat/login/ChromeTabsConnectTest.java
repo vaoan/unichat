@@ -14,6 +14,12 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
  * {@code DevTools.connect} has no deadline of its own since the tests' Chrome took longer than 5 s under load.
  */
 class ChromeTabsConnectTest {
+    /** Whether the sign-in's connect ended saying Chrome's socket didn't open. */
+    private static boolean unreachable(CompletableFuture<DevTools> opened) {
+        return opened.isCompletedExceptionally() && opened.exceptionNow() instanceof IOException e
+                && e.getCause() instanceof DevTools.Unreachable;
+    }
+
     @Test
     void theSignInWaitsForChromesSocketWithADeadline() throws Exception {
         CompletableFuture<DevTools> opened = new CompletableFuture<>();
@@ -26,8 +32,10 @@ class ChromeTabsConnectTest {
                 }
             });
             try {
-                while (connecting.isAlive() && !HeldHandshake.waitingOnAFuture(connecting, true)) Thread.onSpinWait();
-                assertTrue(HeldHandshake.waitingOnAFuture(connecting, true), "a wait with a deadline, not one for good: " + opened);
+                boolean timed = false;
+                while (connecting.isAlive() && !timed) timed = HeldHandshake.waitingOnAFuture(connecting, true);
+                // Seen waiting with its deadline, or already past it (a loaded machine): either is a wait with a deadline.
+                assertTrue(timed || unreachable(opened), "a wait with a deadline, not one for good: " + opened);
             } finally {
                 chrome.answer();
                 var _ = opened.thenAccept(DevTools::close);

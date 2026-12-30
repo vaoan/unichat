@@ -60,9 +60,17 @@ public final class DevTools implements WebSocket.Listener, AutoCloseable {
         } catch (ExecutionException e) {
             throw new Unreachable(e);
         } catch (TimeoutException e) {
-            var _ = opening.thenAccept(WebSocket::abort); // one that opens after its patience isn't left open
+            closeLate(opening);
             throw new Unreachable(e);
+        } catch (InterruptedException e) {
+            closeLate(opening);
+            throw e;
         }
+    }
+
+    /** A socket that opens after its wait was given up on (its patience, or the waiter interrupted) isn't left open. */
+    private static void closeLate(CompletableFuture<WebSocket> opening) {
+        var _ = opening.thenAccept(WebSocket::abort);
     }
 
     /** Connects to {@code url} (a {@code webSocketDebuggerUrl}), however long it takes (or the socket's refusal). */
