@@ -1,6 +1,7 @@
 package app.unichat.matrix;
 
 import app.unichat.model.Network;
+import app.unichat.service.SignInOutcome;
 import app.unichat.service.SignInOutcome.State;
 import app.unichat.settings.KeptPins;
 import app.unichat.settings.Settings;
@@ -24,6 +25,11 @@ class KeptPinTest extends SharedSignInFixture {
     private static final String KEY = "pin.twitter.99";
     private static final String PIN_STEP = "/v3/login/step/T1/fi.mau.twitter.login.juicebox_pin/user_input";
     private static final String WRONG = "{\"errcode\":\"M_FORBIDDEN\",\"error\":\"Wrong PIN 1111, 9 tries left\"}";
+
+    /** Whether no outcome of {@code s} says {@code pin}. */
+    private static boolean neverShows(SharedSignIn s, String pin) {
+        return s.outcomes().stream().map(SignInOutcome::why).allMatch(w -> w == null || !w.contains(pin));
+    }
 
     private long pinsSent() {
         return requests.stream().filter(r -> r.contains("juicebox_pin/user_input")).count();
@@ -69,7 +75,7 @@ class KeptPinTest extends SharedSignInFixture {
         assertEquals(List.of("X 99 NEEDS_PIN"), states(s.signIn(List.of(session("twitter", "99", X_VALUES))).get()));
         assertNull(KeptPins.pin("twitter", "99"));
         assertTrue(String.valueOf(Settings.get().vaultSecrets().get(KEY)).startsWith("refused "), "goes up marked, so every computer drops it");
-        assertTrue(s.outcomes().stream().allMatch(o -> o.why() == null || !o.why().contains("1111")), s.outcomes().toString());
+        assertTrue(neverShows(s, "1111"), s.outcomes().toString());
     }
 
     /** Another computer that still had the old PIN sends it again: it's older than the refusal, and stays out. */
@@ -107,7 +113,7 @@ class KeptPinTest extends SharedSignInFixture {
         SharedSignIn s = signIn();
         List<String> out = states(s.signIn(List.of(session("twitter", "99", X_VALUES))).get());
         assertEquals("1234", KeptPins.pin("twitter", "99"), "a 5xx isn't the PIN's fault: " + out);
-        assertTrue(s.outcomes().stream().allMatch(o -> o.why() == null || !o.why().contains("1234")), s.outcomes().toString());
+        assertTrue(neverShows(s, "1234"), s.outcomes().toString());
     }
 
     /** A failure on the way (the bridge's own words) never shows the kept PIN, as it never shows a typed one. */
@@ -118,7 +124,7 @@ class KeptPinTest extends SharedSignInFixture {
         SharedSignIn s = signIn();
         s.signIn(List.of(session("twitter", "99", X_VALUES))).get();
         assertTrue(s.outcomes().stream().anyMatch(o -> o.state() == State.FAILED), s.outcomes().toString());
-        assertTrue(s.outcomes().stream().allMatch(o -> o.why() == null || !o.why().contains("1234")), s.outcomes().toString());
+        assertTrue(neverShows(s, "1234"), s.outcomes().toString());
     }
 
     @Test
