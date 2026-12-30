@@ -5398,6 +5398,19 @@
           "type" : "null"
         }
       } ],
+      "here" : [ {
+        "params" : [ {
+          "type" : "array",
+          "items" : {
+            "$ref" : "#/$defs/SharedSession"
+          },
+          "x-name" : "mine"
+        } ],
+        "types" : [ "java.util.List" ],
+        "result" : {
+          "type" : "null"
+        }
+      } ],
       "outcomes" : [ {
         "params" : [ ],
         "types" : [ ],

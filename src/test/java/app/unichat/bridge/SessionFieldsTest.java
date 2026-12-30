@@ -7,6 +7,7 @@ import java.util.Optional;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 /**
@@ -195,5 +196,21 @@ class SessionFieldsTest {
                 SessionFields.followUp("facebook"));
         assertEquals(Optional.empty(), SessionFields.followUp("instagram"));
         assertEquals(Optional.empty(), SessionFields.followUp("slack"));
+    }
+
+    /** The secret that says which session it is: what two computers compare, never a token a site renews on its own. */
+    @Test
+    void eachNetworksSessionIsToldByItsIdentity() {
+        assertEquals("s1", SessionFields.identity("instagram", Map.of("sessionid", "s1", "csrftoken", "c1")));
+        assertEquals("x1", SessionFields.identity("facebook", Map.of("xs", "x1", "c_user", "4")));
+        assertEquals("a1", SessionFields.identity("twitter", Map.of("auth_token", "a1", "ct0", "c")));
+        assertEquals("t1", SessionFields.identity("discord", Map.of("token", "t1")));
+        assertEquals("a2", SessionFields.identity("slack", Map.of("auth_token", "a2", "cookie_token", "d")));
+        assertEquals("AQ1", SessionFields.identity("linkedin",
+                Map.of("fi.mau.linkedin.login.cookie_header", "JSESSIONID=\"ajax:1\"; li_at=AQ1; lang=v=2")));
+        assertEquals("AQ2", SessionFields.identity("linkedin", Map.of("fi.mau.linkedin.login.cookie_header", "li_at=AQ2")));
+        assertNull(SessionFields.identity("linkedin", Map.of("fi.mau.linkedin.login.cookie_header", "JSESSIONID=x; xli_at=no")));
+        assertNull(SessionFields.identity("instagram", Map.of("csrftoken", "c1")));
+        assertNull(SessionFields.identity("whatsapp", Map.of("x", "y")));
     }
 }

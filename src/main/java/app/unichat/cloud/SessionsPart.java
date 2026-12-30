@@ -57,18 +57,20 @@ final class SessionsPart {
 
     private final Path stored;
     private final Supplier<Map<String, List<SharedSession>>> read;
-    private final java.util.function.BiConsumer<List<SharedSession>, Map<String, String>> arrived;
+    private final java.util.function.BiConsumer<List<SharedSession>, List<SharedSession>> arrived;
     private final SyncedPart part;
     /** The vault's live entries last handed to {@code arrived} in this session: none is said once, when they go. */
     private List<SharedSession> told = List.of();
+    /** This computer's working sessions as {@link #local} last read them (none before its first read): handed with the vault's. */
+    private List<SharedSession> lastReadHere = List.of();
 
     /**
      * @param stored where this computer keeps what it holds of the part ({@code <data>/cloud-sessions.json})
      * @param read each bridge's logins here; a bridge missing from it couldn't be read, which is never a removal
-     * @param arrived the vault's live entries after each open round (none only once, when the last went), with the hash
-     *                of this computer's own values as the round last read them, by account key
+     * @param arrived the vault's live entries after each open round (none only once, when the last went), with this
+     *                computer's own working sessions as the round last read them
      */
-    SessionsPart(Path stored, Supplier<Map<String, List<SharedSession>>> read, java.util.function.BiConsumer<List<SharedSession>, Map<String, String>> arrived) {
+    SessionsPart(Path stored, Supplier<Map<String, List<SharedSession>>> read, java.util.function.BiConsumer<List<SharedSession>, List<SharedSession>> arrived) {
         this.stored = stored;
         this.read = read;
         this.arrived = arrived;
@@ -83,11 +85,10 @@ final class SessionsPart {
      */
     void roundDone() {
         List<SharedSession> live;
-        Map<String, String> own;
+        List<SharedSession> own;
         synchronized (this) {
-            Kept kept = load();
-            live = kept.entries().values().stream().map(Entry::session).filter(s -> !s.gone()).toList();
-            own = Map.copyOf(kept.read());
+            live = load().entries().values().stream().map(Entry::session).filter(s -> !s.gone()).toList();
+            own = lastReadHere;
             if (live.isEmpty() && told.isEmpty()) return; // none, and none told: nothing to say
             told = live;
         }
@@ -144,6 +145,7 @@ final class SessionsPart {
     @SuppressFBWarnings(value = "UNSAFE_HASH_EQUALS", justification = "this computer's own logins against what its bridge last gave, to tell whether they changed: nobody outside times it")
     private synchronized Bundle local(Instant now) {
         Map<String, List<SharedSession>> bridges = readHere();
+        lastReadHere = bridges.values().stream().flatMap(List::stream).filter(s -> !s.fields().isEmpty()).toList();
         Kept kept = load();
         if (!kept.whole() && Settings.get().getString(BASE) != null) {
             // Lost here: never agreed on, or the vault's would be overwritten with less. Taken from the vault first.

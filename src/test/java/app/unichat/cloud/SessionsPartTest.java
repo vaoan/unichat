@@ -88,8 +88,7 @@ class SessionsPartTest {
     }
 
     /**
-     * With the vault's sessions go this computer's own values as the round read them, by their hash: what the sign-in
-     * compares, so one signed in here with other values takes the vault's. Not read again after: a rotation since is
+     * With the vault's sessions go this computer's own working ones as the round read them: what the sign-in compares, so one signed in here with other values takes the vault's. Not read again after: a rotation since is
      * the next round's, which the vault takes as newer.
      */
     @Test
@@ -100,7 +99,7 @@ class SessionsPartTest {
             f.sessionsHere(Map.of("instagram", List.of(mine)));
             f.sessionsFrom(VaultFixture.OTHER, List.of(theirs));
             round(f);
-            assertEquals(List.of(Map.of(mine.key(), mine.valuesHash())), f.ownArrived());
+            assertEquals(List.of(List.of(mine)), f.ownArrived());
         }
     }
 

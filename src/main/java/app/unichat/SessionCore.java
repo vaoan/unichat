@@ -240,9 +240,9 @@ public final class SessionCore implements Session {
 
     /**
      * What the vault carries, handed to a service that signs in through bridges (the demo has none); each end told.
-     * {@code own} (this computer's values as the round read them, their hash by key) goes first: one that differs takes the vault's.
+     * {@code own} (this computer's working sessions as the round read them) goes first: one that differs takes the vault's.
      */
-    static java.util.function.BiConsumer<List<SharedSession>, Map<String, String>> signInFrom(ChatService svc, Consumer<SignInOutcome> ended) {
+    static java.util.function.BiConsumer<List<SharedSession>, List<SharedSession>> signInFrom(ChatService svc, Consumer<SignInOutcome> ended) {
         return (sessions, own) -> {
             app.unichat.service.BridgeAccess b = svc.bridgeAccess();
             if (b == null) return;

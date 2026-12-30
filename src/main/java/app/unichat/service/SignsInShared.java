@@ -18,10 +18,10 @@ public interface SignsInShared {
     void carried(java.util.Set<String> keys);
 
     /**
-     * This computer's own values now, as their hash ({@link SharedSession#valuesHash}) by account key, handed before the
-     * vault's each round: an account signed in here with other values than the vault's takes the vault's.
+     * This computer's own working sessions as the round read them, handed before the vault's each round: an account
+     * signed in here with another session than the vault's takes the vault's.
      */
-    void here(java.util.Map<String, String> hashes);
+    void here(List<SharedSession> mine);
     /** {@link BridgeAccess#sharedSignIns}. */
     List<SignInOutcome> outcomes();
 

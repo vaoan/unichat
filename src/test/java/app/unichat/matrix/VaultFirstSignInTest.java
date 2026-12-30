@@ -1,5 +1,6 @@
 package app.unichat.matrix;
 
+import app.unichat.support.SharedSession;
 import org.junit.jupiter.api.Test;
 
 import java.util.HashMap;
@@ -17,8 +18,8 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 class VaultFirstSignInTest extends SharedSignInFixture {
     private static final String CONNECTED = "{\"logins\":[{\"id\":\"4242\",\"state\":{\"state_event\":\"CONNECTED\"}}]}";
 
-    private static String hashOf(Map<String, String> fields) {
-        return session("instagram", "4242", fields).valuesHash();
+    private static List<SharedSession> mine(Map<String, String> fields) {
+        return List.of(session("instagram", "4242", fields));
     }
 
     private static Map<String, String> older() {
@@ -35,7 +36,7 @@ class VaultFirstSignInTest extends SharedSignInFixture {
     void aSignedInAccountWithOtherValuesThanTheVaultsTakesTheVaults() throws Exception {
         answer("instagram", "/v3/whoami", CONNECTED);
         SharedSignIn s = signIn();
-        s.here(Map.of("instagram/4242", hashOf(older())));
+        s.here(mine(older()));
         assertEquals(List.of("INSTAGRAM 4242 SIGNED_IN"), s.signIn(List.of(session("instagram", "4242", IG))).get().stream()
                 .map(o -> o.network() + " " + o.account() + " " + o.state()).toList());
         assertEquals(1, submits(), requests.toString());
@@ -45,7 +46,7 @@ class VaultFirstSignInTest extends SharedSignInFixture {
     void aSignedInAccountWithTheVaultsValuesIsLeftAlone() throws Exception {
         answer("instagram", "/v3/whoami", CONNECTED);
         SharedSignIn s = signIn();
-        s.here(Map.of("instagram/4242", hashOf(IG)));
+        s.here(mine(IG));
         assertEquals(List.of(), s.signIn(List.of(session("instagram", "4242", IG))).get());
         assertEquals(0, submits(), requests.toString());
     }
@@ -55,7 +56,7 @@ class VaultFirstSignInTest extends SharedSignInFixture {
     void aSignedInAccountWhoseValuesArentKnownHereIsLeftAlone() throws Exception {
         answer("instagram", "/v3/whoami", CONNECTED);
         SharedSignIn s = signIn();
-        s.here(Map.of());
+        s.here(List.of());
         assertEquals(List.of(), s.signIn(List.of(session("instagram", "4242", IG))).get());
         assertEquals(0, submits(), requests.toString());
     }
@@ -65,7 +66,7 @@ class VaultFirstSignInTest extends SharedSignInFixture {
     void theVaultsValuesAreTakenOnce() throws Exception {
         answer("instagram", "/v3/whoami", CONNECTED);
         SharedSignIn s = signIn();
-        s.here(Map.of("instagram/4242", hashOf(older())));
+        s.here(mine(older()));
         var _ = s.signIn(List.of(session("instagram", "4242", IG))).get();
         assertEquals(List.of(), s.signIn(List.of(session("instagram", "4242", IG))).get());
         assertEquals(1, submits(), requests.toString());
@@ -80,7 +81,7 @@ class VaultFirstSignInTest extends SharedSignInFixture {
         answer("instagram", "/v3/whoami", CONNECTED);
         answer("instagram", "/v3/login/step/L1/fi.mau.meta.cookies/cookies", 403, "{\"errcode\":\"M_FORBIDDEN\",\"error\":\"expired\"}");
         SharedSignIn s = signIn();
-        s.here(Map.of("instagram/4242", hashOf(older())));
+        s.here(mine(older()));
         assertEquals(List.of(), s.signIn(List.of(session("instagram", "4242", IG))).get());
         assertEquals(List.of(), s.outcomes(), "nothing shown");
         var _ = s.signIn(List.of(session("instagram", "4242", IG))).get();
@@ -96,12 +97,47 @@ class VaultFirstSignInTest extends SharedSignInFixture {
         answer("instagram", "/v3/whoami", CONNECTED);
         answer("instagram", "/v3/login/step/L1/fi.mau.meta.cookies/cookies", 500, "{\"errcode\":\"M_UNKNOWN\",\"error\":\"busy\"}");
         SharedSignIn s = signIn();
-        s.here(Map.of("instagram/4242", hashOf(older())));
+        s.here(mine(older()));
         assertEquals(List.of(), s.signIn(List.of(session("instagram", "4242", IG))).get());
         assertEquals(List.of(), s.outcomes(), "nothing shown");
         s.signedInHere(app.unichat.model.Network.INSTAGRAM, List.of(new BridgeProtocol.Login("4242", "Ana", "CONNECTED")));
         assertEquals(List.of(), s.outcomes(), "not said signed in from the vault: it wasn't");
         var _ = s.signIn(List.of(session("instagram", "4242", IG))).get();
         assertEquals(1, submits(), "its retry waits: " + requests);
+    }
+
+    /** Another CSRF token than the vault's, the same session: left alone, a site renewing its token is no other session. */
+    @Test
+    void theSameSessionWithARenewedTokenIsLeftAlone() throws Exception {
+        answer("instagram", "/v3/whoami", CONNECTED);
+        SharedSignIn s = signIn();
+        Map<String, String> renewed = new HashMap<>(IG);
+        renewed.put("csrftoken", "ig-csrf-renewed");
+        s.here(mine(renewed));
+        assertEquals(List.of(), s.signIn(List.of(session("instagram", "4242", IG))).get());
+        assertEquals(0, submits(), requests.toString());
+    }
+
+    /**
+     * Two computers whose sites renew the session itself after each sign-in: each takes the other's at most once a day,
+     * so their sign-ins stay bounded instead of one each round.
+     */
+    @Test
+    void sessionsRenewedOnTwoComputersAreReplacedOnceADayAtMost() throws Exception {
+        answer("instagram", "/v3/whoami", CONNECTED);
+        SharedSignIn s = signIn();
+        for (int round = 0; round < 5; round++) {
+            Map<String, String> here = new HashMap<>(IG);
+            here.put("sessionid", "ig-sess-here-" + round);
+            Map<String, String> vaults = new HashMap<>(IG);
+            vaults.put("sessionid", "ig-sess-other-" + round);
+            s.here(mine(here));
+            var _ = s.signIn(List.of(session("instagram", "4242", vaults))).get();
+        }
+        assertEquals(1, submits(), "once in the day: " + requests);
+        now.set(now.get().plus(SharedSignIn.REPLACE_EVERY));
+        s.here(mine(older()));
+        var _ = s.signIn(List.of(session("instagram", "4242", IG))).get();
+        assertEquals(2, submits(), "again the next day");
     }
 }

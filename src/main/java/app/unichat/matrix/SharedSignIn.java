@@ -15,6 +15,7 @@ import org.jspecify.annotations.Nullable;
 
 import java.io.IOException;
 import java.time.Duration;
+import java.time.Instant;
 import java.util.ArrayList;
 import java.util.LinkedHashMap;
 import java.util.List;
@@ -110,8 +111,18 @@ final class SharedSignIn implements SignsInShared {
     /** Account key → its login waiting for the person's PIN. */
     private final Map<String, Waiting> waiting = new ConcurrentHashMap<>();
     private final List<Consumer<SignInOutcome>> listeners = new CopyOnWriteArrayList<>();
-    /** This computer's own values now, as their hash by account key ({@link #here}): unknown for an account not in it. */
-    private volatile Map<String, String> ownValues = Map.of();
+    /**
+     * The hash of the session this computer holds ({@link SessionFields#identity}) by account key, as {@link #here} last
+     * gave it: unknown for an account not in it.
+     */
+    private volatile Map<String, String> ownSessions = Map.of();
+    /**
+     * Working values here are replaced by the vault's at most once in this long per account: two computers whose sites
+     * renew the session itself would otherwise take each other's in turn, a login each round.
+     */
+    static final Duration REPLACE_EVERY = Duration.ofHours(24);
+    /** Account key → when its working values here were last replaced by the vault's. */
+    private final Map<String, Instant> replacedAt = new ConcurrentHashMap<>();
     /**
      * Account keys whose working values here are being replaced by the vault's: only their success is shown (they work
      * meanwhile), a failure or refusal is quiet and its retry waits.
@@ -135,8 +146,19 @@ final class SharedSignIn implements SignsInShared {
     }
 
     @Override
-    public void here(Map<String, String> hashes) {
-        ownValues = Map.copyOf(hashes);
+    public void here(List<SharedSession> mine) {
+        Map<String, String> sessions = new java.util.HashMap<>();
+        for (SharedSession s : mine) {
+            String id = identityHash(s);
+            if (id != null) sessions.put(s.key(), id);
+        }
+        ownSessions = Map.copyOf(sessions);
+    }
+
+    /** The hash of the secret that says which session {@code s} is; null when it holds none. */
+    private static @Nullable String identityHash(SharedSession s) {
+        String id = SessionFields.identity(s.bridge(), s.fields());
+        return id == null ? null : app.unichat.support.Hashes.sha256(s.bridge() + ":" + id);
     }
 
     /** Signs in each of {@code sessions} missing here, after any already asked; completes with how each one ended. */
@@ -305,7 +327,7 @@ final class SharedSignIn implements SignsInShared {
         BridgeLogin api = logins.apply(n);
         if (api == null) return null;
         boolean signedIn = api.accounts().stream().anyMatch(a -> a.id().equals(s.account()) && !loggedOut(a.state()));
-        if (signedIn && keptHere(s, hash)) return hereAlready(s, hash);
+        if (signedIn && keptHere(s)) return hereAlready(s, hash);
         signingIn(s, n);
         return fromStart(api, s, n, hash, null);
     }
@@ -450,7 +472,7 @@ final class SharedSignIn implements SignsInShared {
 
     /** Legacy Discord: no login API, its bot's {@code login-token} command, unless it's signed in already. */
     private @Nullable SignInOutcome discord(SharedSession s, Network n, String hash) throws IOException, InterruptedException {
-        if (!BridgeProtocol.parseDiscordPing(bot.query(n, BridgeProtocol.statusCommand(n))).isEmpty() && keptHere(s, hash)) {
+        if (!BridgeProtocol.parseDiscordPing(bot.query(n, BridgeProtocol.statusCommand(n))).isEmpty() && keptHere(s)) {
             return hereAlready(s, hash);
         }
         signingIn(s, n);
@@ -503,17 +525,25 @@ final class SharedSignIn implements SignsInShared {
     }
 
     /**
-     * Signed in here with other values than the vault's: every computer uses the vault's, so they're submitted (the
-     * bridge keeps the login and replaces its values). Values not known here (none read of this account) aren't other.
+     * Signed in here with another session than the vault's: every computer uses the vault's, so it's submitted (the
+     * bridge keeps the login and replaces its values). A session not known here, or holding no identity, isn't other.
      */
-    private boolean otherValuesHere(SharedSession s, String hash) {
-        String mine = ownValues.get(s.key());
-        return mine != null && !mine.equals(hash);
+    private boolean otherSessionHere(SharedSession s) {
+        String mine = ownSessions.get(s.key());
+        String vaults = identityHash(s);
+        return mine != null && vaults != null && !mine.equals(vaults);
     }
 
-    /** Signed in here: kept, unless with other values than the vault's, which then go in their place ({@link #replacing}). */
-    private boolean keptHere(SharedSession s, String hash) {
-        if (!otherValuesHere(s, hash)) return true;
+    /**
+     * Signed in here: kept, unless with another session than the vault's (not only a renewed CSRF token or page id),
+     * which then goes in its place ({@link #replacing}), once per {@link #REPLACE_EVERY} at most.
+     */
+    private boolean keptHere(SharedSession s) {
+        if (!otherSessionHere(s)) return true;
+        Instant now = clock.instant();
+        Instant last = replacedAt.get(s.key());
+        if (last != null && now.isBefore(last.plus(REPLACE_EVERY))) return true;
+        replacedAt.put(s.key(), now);
         replacing.add(s.key());
         return false;
     }

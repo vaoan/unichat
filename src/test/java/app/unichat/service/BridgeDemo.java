@@ -17,8 +17,8 @@ public class BridgeDemo extends MockChatService implements BridgeAccess {
     public final List<List<SharedSession>> asked = new CopyOnWriteArrayList<>();
     /** Each set of keys the vault carried, as handed before its accounts. */
     public final List<java.util.Set<String>> vaultCarried = new CopyOnWriteArrayList<>();
-    /** What each round handed as this computer's own values (their hashes by account key). */
-    public final List<java.util.Map<String, String>> hereHanded = new CopyOnWriteArrayList<>();
+    /** What each round handed as this computer's own values (its working sessions). */
+    public final List<List<SharedSession>> hereHanded = new CopyOnWriteArrayList<>();
     /** Each call to the sign-in, in order: "here", "carried" or "signIn". */
     public final List<String> signInCalls = new CopyOnWriteArrayList<>();
     public final List<String> pins = new CopyOnWriteArrayList<>();
@@ -61,9 +61,9 @@ public class BridgeDemo extends MockChatService implements BridgeAccess {
             }
 
             @Override
-            public void here(java.util.Map<String, String> hashes) {
+            public void here(List<SharedSession> mine) {
                 signInCalls.add("here");
-                hereHanded.add(hashes);
+                hereHanded.add(mine);
             }
 
             @Override

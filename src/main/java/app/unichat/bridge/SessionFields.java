@@ -16,6 +16,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.Optional;
 import java.util.Set;
+import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 
 /**
@@ -64,6 +65,25 @@ public final class SessionFields {
     private static final Set<String> HEADERS = Set.of(LINKEDIN_HEADER, LINKEDIN_TRACK, LINKEDIN_PAGE);
     private static final Pattern ONE_TOKEN = Pattern.compile("[^\\s;]+");
     private static final Pattern JSESSIONID = Pattern.compile("\\bJSESSIONID=[^;]+");
+    private static final Pattern LI_AT = Pattern.compile("(?:^|;)\\s*li_at=([^;]+)");
+    /** The field that says which session it is, per bridge; the others (a CSRF token, a page id) renew on their own. */
+    private static final Map<String, String> IDENTITY = Map.of("discord", "token", "twitter", "auth_token", "instagram", "sessionid",
+            "facebook", "xs", "slack", "auth_token");
+
+    /**
+     * The secret that says which session {@code fields} are (Instagram's {@code sessionid}, Facebook's {@code xs},
+     * LinkedIn's {@code li_at} in its header...), null when they hold none: two computers with the same one are signed in
+     * with the same session, whatever else of theirs a site renewed.
+     */
+    public static @Nullable String identity(String bridge, Map<String, String> fields) {
+        if ("linkedin".equals(bridge)) {
+            Matcher m = LI_AT.matcher(fields.getOrDefault(LINKEDIN_HEADER, ""));
+            return m.find() ? m.group(1).trim() : null;
+        }
+        String field = IDENTITY.get(bridge);
+        String v = field == null ? null : fields.get(field);
+        return v == null || v.isEmpty() ? null : v;
+    }
 
     /** Whether {@code bridge}'s sessions are shared with the person's other computers. */
     public static boolean shared(String bridge) {

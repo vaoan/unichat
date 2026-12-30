@@ -27,8 +27,8 @@ class SessionsWiringTest {
         MockChatService demo = new MockChatService();
         BridgeDemo bridges = new BridgeDemo();
         try {
-            SessionCore.signInFrom(demo, o -> { }).accept(List.of(IG, SLACK), Map.of()); // the demo signs nothing in, and nothing breaks
-            SessionCore.signInFrom(bridges, o -> { }).accept(List.of(IG, SLACK), Map.of());
+            SessionCore.signInFrom(demo, o -> { }).accept(List.of(IG, SLACK), List.of()); // the demo signs nothing in, and nothing breaks
+            SessionCore.signInFrom(bridges, o -> { }).accept(List.of(IG, SLACK), List.of());
             assertEquals(List.of(IG, SLACK), bridges.asked.stream().flatMap(List::stream).toList());
             assertEquals(List.of(java.util.Set.of(IG.key(), SLACK.key())), bridges.vaultCarried, "every key it carries, told once before them");
         } finally {
@@ -37,15 +37,15 @@ class SessionsWiringTest {
         }
     }
 
-    /** This computer's own values (their hashes by key) go to the sign-in first: what differs from the vault's takes the vault's. */
+    /** This computer's own values (its working sessions) go to the sign-in first: what differs from the vault's takes the vault's. */
     @Test
     void thisComputersOwnValuesAreHandedBeforeTheVaults() {
         BridgeDemo bridges = new BridgeDemo();
         try {
             SharedSession mine = new SharedSession("instagram", "4242", Instant.parse("2026-11-01T10:00:00Z"), false,
                     Map.of("sessionid", "made-up-older"));
-            SessionCore.signInFrom(bridges, o -> { }).accept(List.of(IG), Map.of(IG.key(), mine.valuesHash()));
-            assertEquals(List.of(Map.of(IG.key(), mine.valuesHash())), bridges.hereHanded);
+            SessionCore.signInFrom(bridges, o -> { }).accept(List.of(IG), List.of(mine));
+            assertEquals(List.of(List.of(mine)), bridges.hereHanded);
             assertEquals(List.of(List.of(IG)), bridges.asked);
             assertEquals("signIn", bridges.signInCalls.get(bridges.signInCalls.size() - 1), "the sign-in asked last: " + bridges.signInCalls);
             assertTrue(bridges.signInCalls.indexOf("here") < bridges.signInCalls.indexOf("signIn"), "here before the first sign-in: " + bridges.signInCalls);
@@ -60,7 +60,7 @@ class SessionsWiringTest {
         try {
             bridges.answer = List.of(new SignInOutcome(Network.INSTAGRAM, "4242", SignInOutcome.State.SIGNED_IN, null));
             List<SignInOutcome> told = new CopyOnWriteArrayList<>();
-            SessionCore.signInFrom(bridges, told::add).accept(List.of(IG), Map.of());
+            SessionCore.signInFrom(bridges, told::add).accept(List.of(IG), List.of());
             assertEquals(bridges.answer, told);
         } finally {
             bridges.stop();
@@ -76,7 +76,7 @@ class SessionsWiringTest {
             List<String> toasts = new CopyOnWriteArrayList<>();
             List<String> notices = new CopyOnWriteArrayList<>();
             SessionCore.signInFrom(bridges, new SignInTold(toasts::add, (title, body, state) -> notices.add(state + " " + title + " | " + body)))
-                    .accept(List.of(IG), Map.of());
+                    .accept(List.of(IG), List.of());
             assertEquals(List.of("Instagram · Ana: Sesión iniciada desde la bóveda", "X · 99: Falta tu PIN de X Chat para terminar"), toasts);
             assertEquals(List.of("SIGNED_IN Sesión iniciada desde la bóveda | Instagram · Ana",
                     "NEEDS_PIN Falta tu PIN de X Chat para terminar | X · 99"), notices);

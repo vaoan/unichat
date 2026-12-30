@@ -44,8 +44,8 @@ public final class VaultFixture implements AutoCloseable {
     /** Each bridge's logins on this computer, as its server would read them ({@link #sessionsHere}). */
     private volatile Map<String, List<SharedSession>> sessionsHere = Map.of();
     private final List<List<SharedSession>> sessionsArrived = new java.util.concurrent.CopyOnWriteArrayList<>();
-    /** Each round's hashes of this computer's own values, as handed with the vault's sessions. */
-    private final List<Map<String, String>> ownArrived = new java.util.concurrent.CopyOnWriteArrayList<>();
+    /** Each round's working sessions of this computer, as handed with the vault's. */
+    private final List<List<SharedSession>> ownArrived = new java.util.concurrent.CopyOnWriteArrayList<>();
     private final List<java.util.concurrent.CountDownLatch> held = new java.util.concurrent.CopyOnWriteArrayList<>();
     private byte @Nullable [] vk;
     /** What this computer says is signed in here, as the app's accounts would ({@link #signedHere}). */
@@ -157,8 +157,8 @@ public final class VaultFixture implements AutoCloseable {
         sessionsHere = Map.copyOf(sessions);
     }
 
-    /** Each round's hashes of this computer's own values (by account key), handed with the vault's sessions, in order. */
-    public List<Map<String, String>> ownArrived() {
+    /** Each round's working sessions of this computer, handed with the vault's, in order. */
+    public List<List<SharedSession>> ownArrived() {
         return List.copyOf(ownArrived);
     }
 

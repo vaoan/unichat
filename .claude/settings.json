@@ -2,16 +2,70 @@
   "$schema": "https://json.schemastore.org/claude-code-settings.json",
   "hooks": {
     "SessionStart": [
-      { "hooks": [{ "type": "command", "command": "bash \"$CLAUDE_PROJECT_DIR/.claude/hooks/session-start.sh\"" }] }
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "command": "bash \"$CLAUDE_PROJECT_DIR/.claude/hooks/session-start.sh\""
+          }
+        ]
+      }
     ],
     "PreToolUse": [
-      { "matcher": "Bash", "hooks": [{ "type": "command", "command": "bash \"$CLAUDE_PROJECT_DIR/.claude/hooks/java.sh\" Guard" }] }
+      {
+        "matcher": "Bash",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "bash \"$CLAUDE_PROJECT_DIR/.claude/hooks/java.sh\" Guard"
+          }
+        ]
+      }
     ],
     "PostToolUse": [
-      { "matcher": "Edit|Write", "hooks": [{ "type": "command", "command": "bash \"$CLAUDE_PROJECT_DIR/.claude/hooks/java.sh\" Lessons --hook" }] }
+      {
+        "matcher": "Edit|Write",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "bash \"$CLAUDE_PROJECT_DIR/.claude/hooks/java.sh\" Lessons --hook"
+          }
+        ]
+      }
     ],
     "Stop": [
-      { "hooks": [{ "type": "command", "timeout": 300, "statusMessage": "Compiling and checking the lessons", "command": "bash \"$CLAUDE_PROJECT_DIR/.claude/hooks/stop-check.sh\"" }] }
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "timeout": 300,
+            "statusMessage": "Compiling and checking the lessons",
+            "command": "bash \"$CLAUDE_PROJECT_DIR/.claude/hooks/stop-check.sh\""
+          }
+        ]
+      }
+    ]
+  },
+  "permissions": {
+    "deny": [
+      "Bash(scp:*)",
+      "Bash(rsync:*)",
+      "Bash(sftp:*)",
+      "Bash(ssh:*)",
+      "Bash(nc:*)",
+      "Bash(ncat:*)",
+      "Bash(croc:*)",
+      "Bash(magic-wormhole:*)",
+      "Bash(wormhole:*)",
+      "Bash(smbclient:*)",
+      "Bash(gh gist:*)",
+      "Bash(gh release upload:*)",
+      "Bash(gh run download:*)",
+      "Bash(curl * --upload-file *)",
+      "Bash(curl * -T *)",
+      "Bash(curl * transfer.sh*)",
+      "Bash(curl * 0x0.st*)",
+      "Bash(curl * file.io*)"
     ]
   }
 }

@@ -100,7 +100,7 @@ class SharedSignInDiscordPingTest {
     void aStoredTokenOtherThanTheVaultsTakesTheVaults() throws Exception {
         SharedSignIn s = signIn((n, c) -> c.equals("ping") ? "You have a Discord token stored, but are not connected for some reason 🤔"
                 : "Successfully logged in as @someone");
-        s.here(Map.of("discord/1234567890", new SharedSession("discord", "1234567890", AT, false, Map.of("token", "otro-token")).valuesHash()));
+        s.here(List.of(new SharedSession("discord", "1234567890", AT, false, Map.of("token", "otro-token"))));
         assertEquals(List.of(State.SIGNED_IN), s.signIn(discord()).get().stream().map(SignInOutcome::state).toList());
         assertEquals(List.of("ping", "login-token user " + TOKEN), botCommands);
     }
