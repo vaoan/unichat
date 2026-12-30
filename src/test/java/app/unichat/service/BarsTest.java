@@ -112,6 +112,33 @@ class BarsTest {
         assertEquals(List.of(r), updates.dismissed(), "nothing more to dismiss");
     }
 
+    /**
+     * An account signed in from the vault and waiting for the person's PIN (X Chat's) is at the list's foot, and its fix
+     * opens the accounts page where the PIN is typed: only that page said it, and X looked missing (2026-12-29).
+     */
+    @Test
+    void anAccountWaitingForItsPinIsAtTheFootAndItsFixOpensTheAccounts() {
+        BridgeDemo demo = new BridgeDemo();
+        try {
+            demo.outcomes = List.of(new SignInOutcome(Network.X, "99", SignInOutcome.State.NEEDS_PIN, null),
+                    new SignInOutcome(Network.INSTAGRAM, "1", SignInOutcome.State.SIGNED_IN, null));
+            Bars bars = WindowViews.start(demo, states, new ManualLater(), Clock.system(ZoneId.systemDefault()), disk, () -> updates).bars("w");
+            List<Bars.AccountAlert> alerts = bars.alerts();
+            assertEquals(1, alerts.size(), "only the one waiting: " + alerts);
+            Bars.AccountAlert a = alerts.getFirst();
+            assertEquals(Network.X, a.network());
+            assertEquals(I18n.t("alerts.needsPin", "X"), a.line());
+            assertEquals(I18n.t("sharedSignIn.needsPin"), a.detail());
+            assertEquals(I18n.t("alerts.typePin"), a.fix());
+            assertEquals(I18n.t("alerts.typePinA11y", "X"), a.fixA11y());
+            bars.fixAlert(Network.X);
+            assertEquals(new WindowState.Sheet(WindowState.Sheet.Kind.SETTINGS, Network.X, "accounts"), states.of("w").place().sheet());
+        } finally {
+            WindowViews.forget(demo);
+            demo.stop();
+        }
+    }
+
     @Test
     void fixingAnAlertOpensItsAccountSheet() {
         Bars bars = views().bars("w");

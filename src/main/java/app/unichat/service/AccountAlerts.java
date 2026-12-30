@@ -77,6 +77,21 @@ public final class AccountAlerts {
         return out;
     }
 
+    /**
+     * A line at the list's foot for each account signed in from the vault that waits for the person's PIN (X Chat's),
+     * whose fix opens the accounts page where it's typed: nothing else says it, and the account isn't listed meanwhile.
+     */
+    public static List<Bars.AccountAlert> waitingForPin(List<SignInOutcome> outcomes) {
+        List<Bars.AccountAlert> out = new ArrayList<>();
+        for (SignInOutcome o : outcomes) {
+            if (o.state() != SignInOutcome.State.NEEDS_PIN) continue;
+            String who = o.network().displayName();
+            out.add(new Bars.AccountAlert(o.network(), I18n.t("alerts.needsPin", who), I18n.t("sharedSignIn.needsPin"),
+                    I18n.t("alerts.typePin"), I18n.t("alerts.typePinA11y", who)));
+        }
+        return out;
+    }
+
     /** One short line for everything that's fixing itself: its size mustn't grow with the number of networks. */
     public static String recoveringLine(List<Alert> recovering) {
         return line(recovering, "alerts.reconnecting");
