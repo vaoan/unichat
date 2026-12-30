@@ -129,15 +129,22 @@ for b in $ACTIVE; do
     if [ "$b" = instagram ]; then
       expr="$expr"' | .network.mode = "instagram" | .appservice.bot.displayname = "Instagram bridge bot"'
     fi
+    # Pinned on the phone: m.favourite, Unichat's pin to the top (bridge/BridgeTags.PINNED_ON_NETWORK).
     if [ "$b" = whatsapp ]; then
       expr="$expr"' | .network.history_sync.max_initial_conversations = 50
         | .network.archive_tag = "u.archived"
+        | .network.pinned_tag = "m.favourite"
         | .bridge.only_bridge_tags = ["m.favourite", "m.lowpriority", "u.archived"] | .bridge.tag_only_on_create = false'
+    fi
+    # Pinned on X: m.favourite, Unichat's pin to the top, also when it changes there later.
+    if [ "$b" = twitter ]; then
+      expr="$expr"' | .network.pinned_tag = "m.favourite" | .bridge.only_bridge_tags = ["m.favourite", "m.lowpriority"] | .bridge.tag_only_on_create = false'
     fi
     if [ "$b" = telegram ]; then
       export TG_API_ID="$TELEGRAM_API_ID" TG_API_HASH="$TELEGRAM_API_HASH"
       expr="$expr"' | .network.api_id = env(TG_API_ID) | .network.api_hash = strenv(TG_API_HASH)
-        | .network.animated_sticker.target = "gif" | .network.animated_sticker.convert_from_webm = true'
+        | .network.animated_sticker.target = "gif" | .network.animated_sticker.convert_from_webm = true
+        | .bridge.only_bridge_tags = ["m.favourite", "m.lowpriority"] | .bridge.tag_only_on_create = false'
     fi
   else
     # Legacy layout (mautrix-discord)

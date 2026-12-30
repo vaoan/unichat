@@ -163,17 +163,25 @@ for b in $ACTIVE; do
     fi
     # Create rooms only for the 50 most recent WhatsApp chats; older ones appear when a message arrives
     # (creating every conversation from history overloads Synapse for many minutes).
-    # Chats archived on the phone get Unichat's archive tag (u.archived, see SyncProcessor.TAG_ARCHIVED), also
+    # Chats archived on the phone get Unichat's archive tag (u.archived, see bridge/BridgeTags.ARCHIVED), also
     # when archived later: tags keep syncing instead of only at room creation. One-way: WhatsApp -> Unichat.
+    # Chats pinned on the phone get m.favourite, which Unichat reads as its pin to the top, never a favourite
+    # (bridge/BridgeTags.PINNED_ON_NETWORK says why not u.pinned).
     if [ "$b" = whatsapp ]; then
       expr="$expr"' | .network.history_sync.max_initial_conversations = 50
         | .network.archive_tag = "u.archived"
+        | .network.pinned_tag = "m.favourite"
         | .bridge.only_bridge_tags = ["m.favourite", "m.lowpriority", "u.archived"] | .bridge.tag_only_on_create = false'
+    fi
+    # Pinned on X: m.favourite, Unichat's pin to the top, also when it changes there later.
+    if [ "$b" = twitter ]; then
+      expr="$expr"' | .network.pinned_tag = "m.favourite" | .bridge.only_bridge_tags = ["m.favourite", "m.lowpriority"] | .bridge.tag_only_on_create = false'
     fi
     if [ "$b" = telegram ]; then
       export TG_API_ID="$TELEGRAM_API_ID" TG_API_HASH="$TELEGRAM_API_HASH"
       expr="$expr"' | .network.api_id = env(TG_API_ID) | .network.api_hash = strenv(TG_API_HASH)
-        | .network.animated_sticker.target = "gif" | .network.animated_sticker.convert_from_webm = true'
+        | .network.animated_sticker.target = "gif" | .network.animated_sticker.convert_from_webm = true
+        | .bridge.only_bridge_tags = ["m.favourite", "m.lowpriority"] | .bridge.tag_only_on_create = false'
     fi
   else
     # Legacy Go bridge layout (mautrix-discord)

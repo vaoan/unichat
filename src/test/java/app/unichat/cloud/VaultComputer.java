@@ -63,7 +63,25 @@ final class VaultComputer {
      * @param kept what else it keeps (drafts, the library…)
      */
     VaultComputer(FakeDav account, Path dir, String machine, boolean withPreferences, CloudInputs.Kept kept) throws IOException {
+        this(account, dir, machine, withPreferences, kept, null);
+    }
+
+    /**
+     * A computer on an older Unichat, as far as its chats' preferences go: its file is these bytes, sent and taken in as
+     * they are, nothing of today's reading applied to them ({@link #olderFile}).
+     */
+    static VaultComputer older(FakeDav account, Path dir, String machine, String preferences) throws IOException {
+        return new VaultComputer(account, dir, machine, false, CloudInputs.Kept.NONE,
+                new java.util.concurrent.atomic.AtomicReference<>(preferences.getBytes(StandardCharsets.UTF_8)));
+    }
+
+    /** The older Unichat's file ({@link #older}); null for every other computer. */
+    final java.util.concurrent.atomic.@Nullable AtomicReference<byte[]> olderFile;
+
+    private VaultComputer(FakeDav account, Path dir, String machine, boolean withPreferences, CloudInputs.Kept kept,
+                          java.util.concurrent.atomic.@Nullable AtomicReference<byte[]> older) throws IOException {
         this.kept = kept;
+        this.olderFile = older;
         values.put("cloud.machine", machine);
         this.account = account;
         this.dir = dir;
@@ -76,7 +94,12 @@ final class VaultComputer {
             ? new app.unichat.service.PreferencesFile(data.resolve("preferences.json"), data.resolve("server-seen.json")) : null;
         prefs = chats;
         in(); // its machine id, which the texts are made with
-        cloud = Cloud.create(() -> connected ? a : null, data, () -> chats == null ? null : chats.json(), b -> chats == null || chats.replace(b), () -> { },
+        java.util.function.Supplier<byte[]> json = older != null ? older::get : () -> chats == null ? null : chats.json();
+        java.util.function.Predicate<byte[]> replace = b -> {
+            if (older != null) older.set(b);
+            return chats == null || chats.replace(b);
+        };
+        cloud = Cloud.create(() -> connected ? a : null, data, json, replace, () -> { },
             () -> List.of(photos),
             new CloudInputs.Texts(data.resolve("texts"), p -> false, s -> { }),
             new CloudInputs.Personal(this::pins, theirs -> {

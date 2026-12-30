@@ -118,11 +118,34 @@ class PreferencesSyncTest {
 
     @Test
     void tagsOnlyEnterThroughTheFile() {
-        proc.process(room(ROOM, "", tags("m.favourite")), true);
-        assertTrue(chat(ROOM).favorite());
-        prefs.choose(Present.of(chat(ROOM).prefKey()), Flag.FAVORITE, false);
-        proc.process(room(ROOM, "", tags("m.favourite")), true);
+        proc.process(room(ROOM, "", tags("m.lowpriority")), true);
+        assertTrue(chat(ROOM).lowPriority());
+        prefs.choose(Present.of(chat(ROOM).prefKey()), Flag.LOW_PRIORITY, false);
+        proc.process(room(ROOM, "", tags("m.lowpriority")), true);
+        assertFalse(chat(ROOM).lowPriority());
+    }
+
+    /**
+     * A bridge's m.favourite is a pin on the phone (WhatsApp's pinned_tag, Telegram's pinned dialogs): pin to top, never
+     * a favourite; and a favourite chosen in Unichat stays one, whatever the bridge tags.
+     */
+    @Test
+    void aBridgesFavouriteTagIsTheNetworksPinNotAFavourite() {
+        proc.process(room(ROOM, bridge("telegram", "7"), tags("m.favourite")), true);
+        assertTrue(chat(ROOM).pinned(), "pinned to the top, as on the phone");
+        assertFalse(chat(ROOM).favorite(), "never the person's favourite");
+        assertFalse(prefs.current(TELEGRAM_7).favorite());
+        proc.process(room(ROOM, "", tags()), true); // unpinned on the phone
+        assertFalse(chat(ROOM).pinned());
         assertFalse(chat(ROOM).favorite());
+
+        prefs.choose(TELEGRAM_7, Flag.FAVORITE, true); // the person's own favourite stays, whatever the bridge tags
+        proc.process(room(ROOM, "", tags("m.favourite")), true); // pinned on the phone
+        assertTrue(chat(ROOM).favorite());
+        assertTrue(chat(ROOM).pinned());
+        proc.process(room(ROOM, "", tags()), true); // and unpinned there
+        assertTrue(chat(ROOM).favorite(), "the person's own favourite");
+        assertFalse(chat(ROOM).pinned());
     }
 
     @Test

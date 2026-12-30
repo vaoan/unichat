@@ -375,7 +375,7 @@ class SyncProcessorTest {
                   {'type':'com.famedly.marked_unread','content':{'unread':true}},
                   {'type':'app.unichat.reminder','content':{'ts':1700000000000}}]}}""", false);
         Chat c = Present.of(proc.room(room)).chat;
-        assertTrue(c.favorite());
+        assertFalse(c.favorite(), "a bridge's m.favourite is the network's pin");
         assertFalse(c.lowPriority());
         assertTrue(c.archived());
         assertTrue(c.pinned());

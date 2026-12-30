@@ -167,7 +167,7 @@ Atomic write (a temporary file and `ATOMIC_MOVE`); disk errors are logged with `
 - [ ] **Step 1: Write the failing tests**, with `/sync` in JSON as in `SyncProcessorTest`:
 
 ```java
-tagsOnlyEnterThroughTheFile:           m.tag with m.favourite → chat.favorite(); after choose(key, FAVORITE, false) and another identical m.tag → false
+tagsOnlyEnterThroughTheFile:           m.tag with m.lowpriority → chat.lowPriority(); after choose(key, LOW_PRIORITY, false) and another identical m.tag → false (since 2026-12-30 m.favourite is the network's pin, never a favourite: bridge/BridgeTags)
 prefKeyUsesTheBridgeIdentity:          a room with uk.half-shot.bridge protocol telegram, channel 7 → prefKey "telegram:7"
 sameChatOnAnotherServerGetsItsPrefs:   a file with "telegram:7" archived; a new proc with a room of another id and channel 7 → chat.archived()
 aChatThatArrivesLaterGetsItsPrefs:     the first /sync without that room; the next brings it without m.tag → archived

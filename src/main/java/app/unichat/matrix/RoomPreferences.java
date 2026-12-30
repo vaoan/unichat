@@ -1,5 +1,6 @@
 package app.unichat.matrix;
 
+import app.unichat.bridge.BridgeTags;
 import app.unichat.model.Chat;
 import app.unichat.service.ChatKeys;
 import app.unichat.service.PreferencesFile;
@@ -118,14 +119,23 @@ final class RoomPreferences {
         return true;
     }
 
+    /**
+     * The server's word on each flag. Its m.favourite ({@link BridgeTags#PINNED_ON_NETWORK}) is a pin on the network,
+     * whoever set it (a bridge, or another Matrix app on a plain room): heard as the chat's pin to the top beside
+     * Unichat's own u.pinned, and no server ever says the favourite, which only the person chooses in Unichat.
+     */
     private ServerValues heard(MatrixRoom room) {
         return new ServerValues(tag(room, SyncProcessor.TAG_ARCHIVED), rulesHeard ? mutedRooms.contains(room.id) : null,
-                tag(room, "m.favourite"), tag(room, "m.lowpriority"), tag(room, SyncProcessor.TAG_PINNED),
+                null, tag(room, BridgeTags.LOW_PRIORITY), tag(room, SyncProcessor.TAG_PINNED, BridgeTags.PINNED_ON_NETWORK),
                 room.serverReminder, room.reminderKnown);
     }
 
-    private static @Nullable Boolean tag(MatrixRoom room, String name) {
-        return room.serverTags == null ? null : room.serverTags.contains(name);
+    /** Whether the room has any of {@code names}; null before its tags were heard. */
+    private static @Nullable Boolean tag(MatrixRoom room, String... names) {
+        Set<String> tags = room.serverTags;
+        if (tags == null) return null;
+        for (String name : names) if (tags.contains(name)) return true;
+        return false;
     }
 
     // ---------------------------------------------------------------- the mute rule

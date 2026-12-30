@@ -103,6 +103,40 @@ class BridgeConfigTest {
         assertEquals("[\"m.favourite\",\"m.lowpriority\",\"u.archived\"]", tags.toString());
     }
 
+    /**
+     * A chat pinned on the phone is tagged with the tag Unichat reads as the network's pin ({@code m.favourite}, never
+     * the person's favourite: matrix/RoomPreferences). Not Unichat's own {@code u.pinned}: an unpin tags "" and the
+     * bridge's TagRoom then takes off only m.favourite and m.lowpriority, so a u.pinned would stay on for good.
+     */
+    @Test
+    void aPinOnTheNetworkIsTaggedWithTheTagUnichatReadsAsThePin() throws Exception {
+        for (String bridge : List.of("whatsapp", "twitter")) {
+            ObjectNode c = BridgeConfig.read(V2);
+            ((ObjectNode) c.get("network")).putNull("pinned_tag"); // a template that left pins out
+            BridgeConfig.apply(c, settings(bridge));
+            assertEquals("m.favourite", c.at("/network/pinned_tag").asText(), bridge);
+        }
+    }
+
+    /**
+     * bridgev2 tags a room only at its creation by default: a pin made on the phone later never came, and an unpin never
+     * took it off. Every bridge that tags pins keeps them coming, with the pin among the tags it may put.
+     */
+    @Test
+    void pinsAndUnpinsOnTheNetworkKeepComing() throws Exception {
+        for (String bridge : List.of("whatsapp", "telegram", "twitter")) {
+            ObjectNode c = BridgeConfig.read(V2);
+            ((ObjectNode) c.get("bridge")).put("tag_only_on_create", true).putArray("only_bridge_tags");
+            BridgeConfig.apply(c, settings(bridge));
+            assertFalse(c.at("/bridge/tag_only_on_create").asBoolean(true), bridge);
+            assertTrue(c.at("/bridge/only_bridge_tags").toString().contains("\"m.favourite\""), bridge);
+        }
+        ObjectNode telegram = BridgeConfig.apply(BridgeConfig.read(V2), settings("telegram"));
+        assertTrue(telegram.at("/network/pinned_tag").isMissingNode(), "Telegram has no such key: its pin is m.favourite");
+        ObjectNode signal = BridgeConfig.apply(BridgeConfig.read(V2), settings("signal"));
+        assertTrue(signal.at("/bridge/tag_only_on_create").isMissingNode(), "a bridge that tags no pins is left as it is");
+    }
+
     @Test
     void telegramGetsApiKeysAndStickersAsTheyAre() throws Exception {
         ObjectNode c = BridgeConfig.apply(BridgeConfig.read(V2), settings("telegram"));

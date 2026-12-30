@@ -559,13 +559,13 @@ class ArchiveRestTest {
         rest.update().get();
         now = now.plus(ArchiveRest.TAGS_EVERY);
         rest.update().get(); // a tags sync: from here on, only what changes after it
-        server.setTag("!c1:x", "{\"u.archived\":{},\"m.favourite\":{}}"); // favourite on the phone
+        server.setTag("!c1:x", "{\"u.archived\":{},\"m.favourite\":{}}"); // pinned on the phone
         archive(true, "!open:x"); // then more rests, before the next tags sync
         rest.update().get();
         now = now.plus(ArchiveRest.TAGS_EVERY);
         rest.update().get();
         synchronized (proc) {
-            assertTrue(Present.of(proc.room("!c1:x")).chat.favorite(), "heard, not skipped by the jump to the main sync's point: " + server.log);
+            assertTrue(Present.of(proc.room("!c1:x")).chat.pinned(), "heard, not skipped by the jump to the main sync's point: " + server.log);
         }
     }
 
@@ -583,7 +583,7 @@ class ArchiveRestTest {
         now = now.plus(ArchiveRest.TAGS_EVERY);
         rest.update().get();
         synchronized (proc) {
-            assertTrue(Present.of(proc.room("!open:x")).chat.favorite(), "heard: the next tags sync started over: " + server.log);
+            assertTrue(Present.of(proc.room("!open:x")).chat.pinned(), "heard: the next tags sync started over: " + server.log);
         }
     }
 
