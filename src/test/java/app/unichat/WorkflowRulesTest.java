@@ -150,7 +150,7 @@ class WorkflowRulesTest {
 
     /**
      * The Rust workspace ({@code rust/}) is checked on every system Unichat runs on: formatted, clippy with every warning
-     * an error, and its tests. Cargo runs third-party build scripts, so the job holds no token scope and its checkout
+     * an error, and its tests, the Slint window's against a real core too ({@code SlintWindowTest}). Cargo runs third-party build scripts, so the job holds no token scope and its checkout
      * keeps no credentials.
      */
     @Test
@@ -168,6 +168,10 @@ class WorkflowRulesTest {
             assertTrue(runs.contains(wanted), "rust runs " + wanted + ": " + runs);
         }
         assertEquals(List.of("false"), rust.findValuesAsText("persist-credentials"), "rust: the checkout keeps no token");
+        assertTrue(runs.contains("./mvnw -B test -Dtest=SlintWindowTest -Dunichat.slintWindow=true -Dsurefire.failIfNoSpecifiedTests=false"),
+                "rust: the Slint window runs against a real core on every system: " + runs);
+        assertEquals(List.of(), rust.findValuesAsText("cache"), "rust: no Maven cache saved under the build jobs' key");
+        assertTrue(runs.stream().anyMatch(r -> r.contains("libfontconfig-dev")), "rust: Slint's fontconfig on Linux");
     }
 
     /**

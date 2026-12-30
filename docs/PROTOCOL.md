@@ -47,8 +47,8 @@ function per method (`chat_chats()`), JSDoc types, `VERSION` and `CONTRACT`.
   `./mvnw -q compile exec:java -Dexec.mainClass=app.unichat.wire.Contract`. Commit both (`ContractTest`).
 - Removing or changing a method is a new major (`ContractTest.aBreakingChangeNeedsANewMajor`); adding one is not.
 - Answers can be checked against it: the Java window does it in tests, and the web window with `?check`.
-- What each window calls is written in `docs/protocol/uses-web.txt` and `uses-java.txt`, and held to the contract
-  (`WebUsageTest`).
+- What each window calls is written in `docs/protocol/uses-web.txt`, `uses-java.txt` and `uses-slint.txt`, and held to
+  the contract (`WebUsageTest`).
 
 ## Callbacks
 
@@ -328,4 +328,4 @@ core, and with it every window (their events end).
    if a window needs something only another window has, it belongs in the core first.
 
 `WireOtherLanguageTest` is a window in Python with the standard library only. The web window
-(`src/main/resources/app/unichat/wire/web`) is one in JavaScript.
+(`src/main/resources/app/unichat/wire/web`) is one in JavaScript. The Slint window (`rust/slint-window`) is one in Rust.

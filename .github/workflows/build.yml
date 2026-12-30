@@ -35,7 +35,7 @@ jobs:
       matrix:
         os: [ubuntu-latest, macos-latest, windows-latest]
     runs-on: ${{ matrix.os }}
-    timeout-minutes: 30
+    timeout-minutes: 45
     permissions: {}
     defaults:
       run:
@@ -44,10 +44,23 @@ jobs:
       - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5.1.0
         with:
           persist-credentials: false
+      # Slint finds the system's fonts through fontconfig on Linux, linked when it builds (pkg-config).
+      - if: runner.os == 'Linux'
+        run: sudo apt-get update -q && sudo apt-get install -y -q --no-install-recommends libfontconfig-dev
       # rust-toolchain.toml pins the toolchain; the runners' rustup installs it on the first cargo.
       - run: cargo fmt --check
       - run: cargo clippy --all-targets --locked -- -D warnings
       - run: cargo test --locked
+      # The Slint window against a real core: SlintWindowTest starts the Java core with the demo and runs the window's
+      # tests that need one (rust/slint-window/tests/core.rs). No Maven cache: what runs here could save one under the
+      # key the build jobs restore.
+      - uses: actions/setup-java@b6effb05e454b25005698d916606bdc6ffcbf961 # v5.7.0
+        with:
+          distribution: temurin
+          java-version: "25"
+      - working-directory: .
+        shell: bash
+        run: ./mvnw -B test -Dtest=SlintWindowTest -Dunichat.slintWindow=true -Dsurefire.failIfNoSpecifiedTests=false
 
   ui-headless:
     # 24.04: its FFmpeg 6 is one JavaFX 23 can play video with; newer Ubuntus ship FFmpeg 8, which it can't.

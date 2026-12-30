@@ -1,0 +1,6 @@
+chatList.choose
+chatList.onChanged
+chatList.open
+chatList.rail
+chatList.view
+texts.text

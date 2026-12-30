@@ -31,6 +31,11 @@ class WebUsageTest {
     private static final Path WEB = Path.of("src/main/resources/app/unichat/wire/web");
     static final Path USES_WEB = Path.of("docs/protocol/uses-web.txt");
     static final Path USES_JAVA = Path.of("docs/protocol/uses-java.txt");
+    static final Path USES_SLINT = Path.of("docs/protocol/uses-slint.txt");
+    private static final Path SLINT = Path.of("rust/slint-window/src");
+    // The Slint window calls the core only as wire.call("role", "method", …) (rust/slint-window/src/wire.rs).
+    private static final Pattern SLINT_CALL = Pattern.compile("\\.call\\(\\s*\"([a-z][A-Za-z]*)\",\\s*\"([a-z][A-Za-z]*)\"");
+    private static final Pattern ANY_CALL = Pattern.compile("\\.call\\((?!\\))"); // ureq's own call() takes nothing
     private static final Pattern IMPORTS = Pattern.compile("import\\s*\\{([^}]*)}\\s*from\\s*'(?:\\./|(?:\\.\\./)+)contract\\.js'"); // from any folder's depth
     private static final Pattern ROLE_METHOD = Pattern.compile("\\b([a-z][A-Za-z]*)_([a-z][A-Za-z]*)\\b");
     private static final JsonNode CONTRACT = contract();
@@ -76,6 +81,27 @@ class WebUsageTest {
         held(USES_WEB, uses, missing);
     }
 
+    /** Every role method the Slint window calls is in the contract, and every call it makes names its role and method. */
+    @Test
+    void everyMethodTheSlintWindowCallsIsInTheContract() throws Exception {
+        java.util.Set<String> uses = new TreeSet<>();
+        List<String> missing = new ArrayList<>();
+        try (Stream<Path> all = Files.walk(SLINT)) {
+            for (Path p : all.filter(f -> f.toString().endsWith(".rs")).toList()) {
+                String code = Files.readString(p, StandardCharsets.UTF_8);
+                Matcher called = SLINT_CALL.matcher(code);
+                long named = 0;
+                while (called.find()) {
+                    named++;
+                    uses.add(called.group(1) + "." + called.group(2));
+                    if (!inContract(called.group(1), called.group(2))) missing.add(called.group(1) + "_" + called.group(2) + " (" + p.getFileName() + ")");
+                }
+                assertEquals(ANY_CALL.matcher(code).results().count(), named, p + ": a call to the core names its role and method as text");
+            }
+        }
+        held(USES_SLINT, uses, missing);
+    }
+
     @Test
     void theJavaWindowsUseIsInTheContract() throws Exception {
         Map<Class<?>, String> roles = new java.util.LinkedHashMap<>();
@@ -118,7 +144,7 @@ class WebUsageTest {
     @Test
     void everyRoleServedIsOneAWindowUses() throws IOException {
         java.util.Set<String> used = new TreeSet<>();
-        for (Path p : List.of(USES_JAVA, USES_WEB)) {
+        for (Path p : List.of(USES_JAVA, USES_WEB, USES_SLINT)) {
             for (String line : Files.readAllLines(p, StandardCharsets.UTF_8)) {
                 if (line.contains(".")) used.add(line.substring(0, line.indexOf('.')));
             }

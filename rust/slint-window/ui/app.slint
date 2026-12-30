@@ -1,0 +1,331 @@
+// The Slint window: the rail and the chat list as the core draws them (chatList.rail, chatList.view). Every word is
+// the core's (Texts, and each button's and row's own); what the person presses is told to the core (choose, open).
+import { Palette, ListView, ScrollView } from "std-widgets.slint";
+
+export struct RailItem { id: string, label: string, a11y: string, badge: string, active: bool, broken: bool }
+export struct ChoiceItem { id: string, label: string, a11y: string, on: bool }
+export struct TileItem { id: string, name: string, a11y: string, initials: string, color: color, unread: bool, current: bool }
+export struct RowItem {
+    id: string, title: string, a11y: string, initials: string, color: color, account: string, stamp: string,
+    preview: string, badge: string, unread: bool, current: bool,
+}
+
+// The core's words for what the window says of its own.
+export global Texts {
+    in property <string> title;
+    in property <string> rail;
+    in property <string> chats;
+    in property <string> filters;
+    in property <string> accounts;
+    in property <string> new-chat;
+    in property <string> recover;
+    in property <string> lost;
+}
+
+// One thing to press, as a button: by the mouse, by the keyboard (Tab to it, then Space or Enter) and by a screen
+// reader (its default action), which hears `label` and whether it's on.
+component Pressable inherits FocusScope {
+    in property <string> label;
+    in property <bool> on;
+    in property <bool> toggles;
+    in property <length> radius: 6px;
+    callback pressed();
+    accessible-role: button;
+    accessible-label: root.label;
+    accessible-checkable: root.toggles;
+    accessible-checked: root.on;
+    accessible-action-default => { root.pressed(); }
+    key-pressed(event) => {
+        if (event.text == " " || event.text == Key.Return) {
+            root.pressed();
+            return accept;
+        }
+        return reject;
+    }
+    Rectangle {
+        background: root.on ? Palette.selection-background : touch.has-hover ? Palette.alternate-background : transparent;
+        border-radius: root.radius;
+        border-width: root.has-focus ? 2px : 0px;
+        border-color: Palette.accent-background;
+    }
+    @children
+    touch := TouchArea {
+        clicked => {
+            root.focus();
+            root.pressed();
+        }
+    }
+}
+
+component Initials inherits Rectangle {
+    in property <string> initials;
+    width: 36px;
+    height: 36px;
+    border-radius: self.width / 2;
+    Text {
+        text: root.initials;
+        color: white;
+        font-weight: 600;
+        horizontal-alignment: center;
+        vertical-alignment: center;
+        accessible-role: none;
+    }
+}
+
+component RailButton inherits Pressable {
+    in property <RailItem> item;
+    label: item.a11y;
+    on: item.active;
+    toggles: true;
+    height: 56px;
+    VerticalLayout {
+        padding: 4px;
+        alignment: center;
+        Text {
+            text: item.label;
+            overflow: elide;
+            horizontal-alignment: center;
+            font-size: 11px;
+            color: item.broken ? Palette.accent-background : Palette.foreground;
+            accessible-role: none;
+        }
+        if item.badge != "": Text {
+            text: item.badge;
+            horizontal-alignment: center;
+            font-size: 10px;
+            font-weight: 700;
+            color: Palette.accent-background;
+            accessible-role: none;
+        }
+    }
+}
+
+component RailGroup inherits VerticalLayout {
+    in property <[RailItem]> items;
+    callback choose(string);
+    spacing: 2px;
+    for b in root.items: RailButton {
+        item: b;
+        pressed => { root.choose(b.id); }
+    }
+}
+
+component Choices inherits HorizontalLayout {
+    in property <[ChoiceItem]> items;
+    in property <string> label;
+    callback choose(string);
+    spacing: 4px;
+    accessible-role: groupbox;
+    accessible-label: root.label;
+    for c in root.items: Pressable {
+        label: c.a11y;
+        on: c.on;
+        toggles: true;
+        height: 28px;
+        pressed => { root.choose(c.id); }
+        HorizontalLayout {
+            padding-left: 8px;
+            padding-right: 8px;
+            Text { text: c.label; vertical-alignment: center; accessible-role: none; }
+        }
+    }
+}
+
+component ChatRow inherits Pressable {
+    in property <RowItem> chat;
+    label: chat.a11y;
+    on: chat.current;
+    height: 60px;
+    HorizontalLayout {
+        padding: 8px;
+        spacing: 10px;
+        Initials { initials: chat.initials; background: chat.color; }
+        VerticalLayout {
+            alignment: center;
+            HorizontalLayout {
+                spacing: 6px;
+                Text {
+                    text: chat.title;
+                    overflow: elide;
+                    horizontal-stretch: 1;
+                    font-weight: chat.unread ? 700 : 400;
+                    accessible-role: none;
+                }
+                if chat.account != "": Text { text: chat.account; font-size: 10px; accessible-role: none; }
+                Text { text: chat.stamp; font-size: 11px; accessible-role: none; }
+            }
+            HorizontalLayout {
+                spacing: 6px;
+                Text { text: chat.preview; overflow: elide; horizontal-stretch: 1; font-size: 12px; accessible-role: none; }
+                if chat.badge != "": Text {
+                    text: chat.badge;
+                    font-size: 11px;
+                    font-weight: 700;
+                    color: Palette.accent-background;
+                    accessible-role: none;
+                }
+            }
+        }
+    }
+}
+
+component Favorite inherits Pressable {
+    in property <TileItem> tile;
+    label: tile.a11y;
+    on: tile.current;
+    width: 64px;
+    height: 64px;
+    VerticalLayout {
+        alignment: center;
+        padding: 4px;
+        HorizontalLayout {
+            alignment: center;
+            Initials { initials: tile.initials; background: tile.color; }
+        }
+        Text {
+            text: tile.name;
+            overflow: elide;
+            horizontal-alignment: center;
+            font-size: 10px;
+            font-weight: tile.unread ? 700 : 400;
+            accessible-role: none;
+        }
+    }
+}
+
+export component AppWindow inherits Window {
+    in property <[RailItem]> rail-places;
+    in property <[RailItem]> rail-networks;
+    in property <[RailItem]> rail-below;
+    in property <[RailItem]> rail-tools;
+    in property <string> list-title;
+    in property <bool> offers-new-chat;
+    in property <[ChoiceItem]> filters;
+    in property <[ChoiceItem]> accounts;
+    in property <[TileItem]> favorites;
+    in property <bool> has-header;
+    in property <string> header-title;
+    in property <string> header-back;
+    in property <[RowItem]> rows;
+    in property <string> empty;
+    in property <bool> offers-recover;
+    in property <bool> lost;
+    // What the person chose (chatList.choose) and the row they opened (chatList.open).
+    callback choose(string);
+    callback open(string);
+
+    title: Texts.title;
+    preferred-width: 900px;
+    preferred-height: 640px;
+    background: Palette.background;
+
+    HorizontalLayout {
+        Rectangle {
+            width: 76px;
+            background: Palette.alternate-background;
+            accessible-role: groupbox;
+            accessible-label: Texts.rail;
+            VerticalLayout {
+                padding: 6px;
+                spacing: 10px;
+                // Many networks scroll, and the gear stays at the foot.
+                ScrollView {
+                    vertical-stretch: 1;
+                    VerticalLayout {
+                        spacing: 10px;
+                        alignment: start;
+                        RailGroup { items: root.rail-places; choose(id) => { root.choose(id); } }
+                        RailGroup { items: root.rail-networks; choose(id) => { root.choose(id); } }
+                        RailGroup { items: root.rail-below; choose(id) => { root.choose(id); } }
+                    }
+                }
+                RailGroup { items: root.rail-tools; choose(id) => { root.choose(id); } }
+            }
+        }
+        Rectangle {
+            accessible-role: groupbox;
+            accessible-label: Texts.chats;
+            VerticalLayout {
+                padding: 8px;
+                spacing: 6px;
+                if root.lost: Text { text: Texts.lost; color: Palette.accent-background; wrap: word-wrap; }
+                HorizontalLayout {
+                    spacing: 6px;
+                    Text {
+                        text: root.list-title;
+                        font-size: 18px;
+                        font-weight: 700;
+                        horizontal-stretch: 1;
+                        vertical-alignment: center;
+                    }
+                    if root.offers-new-chat: Pressable {
+                        label: Texts.new-chat;
+                        width: 32px;
+                        height: 32px;
+                        pressed => { root.choose("newChat"); }
+                        Text {
+                            text: "+";
+                            font-size: 20px;
+                            horizontal-alignment: center;
+                            vertical-alignment: center;
+                            accessible-role: none;
+                        }
+                    }
+                }
+                Choices { items: root.filters; label: Texts.filters; choose(id) => { root.choose(id); } }
+                Choices { items: root.accounts; label: Texts.accounts; choose(id) => { root.choose(id); } }
+                if root.favorites.length > 0: HorizontalLayout {
+                    spacing: 4px;
+                    alignment: start;
+                    for f in root.favorites: Favorite {
+                        tile: f;
+                        pressed => { root.open(f.id); }
+                    }
+                }
+                if root.has-header: HorizontalLayout {
+                    spacing: 6px;
+                    Pressable {
+                        label: root.header-back;
+                        width: 32px;
+                        height: 32px;
+                        pressed => { root.choose("back"); }
+                        Text {
+                            text: "‹";
+                            font-size: 20px;
+                            horizontal-alignment: center;
+                            vertical-alignment: center;
+                            accessible-role: none;
+                        }
+                    }
+                    Text { text: root.header-title; font-weight: 700; vertical-alignment: center; }
+                }
+                if root.rows.length > 0: ListView {
+                    vertical-stretch: 1;
+                    for r in root.rows: ChatRow {
+                        chat: r;
+                        pressed => { root.open(r.id); }
+                    }
+                }
+                if root.rows.length == 0: VerticalLayout {
+                    vertical-stretch: 1;
+                    alignment: center;
+                    spacing: 8px;
+                    Text { text: root.empty; horizontal-alignment: center; wrap: word-wrap; }
+                    if root.offers-recover: HorizontalLayout {
+                        alignment: center;
+                        Pressable {
+                            label: Texts.recover;
+                            height: 32px;
+                            pressed => { root.choose("recover"); }
+                            HorizontalLayout {
+                                padding-left: 12px;
+                                padding-right: 12px;
+                                Text { text: Texts.recover; vertical-alignment: center; accessible-role: none; }
+                            }
+                        }
+                    }
+                }
+            }
+        }
+    }
+}
