@@ -77,14 +77,16 @@ final class RoomPreferences {
         String key = room.space ? ChatKeys.space(room.bridgeProtocol, room.bridgeChannelId, room.id)
                 : ChatKeys.of(room.bridgeProtocol, room.bridgeChannelId, room.id);
         String roomsOwn = ChatKeys.of(null, null, room.id);
-        if (old == null || !old.equals(key)) { // the same: the chat keeps the one it has
+        String kept = key;
+        if (old != null && old.equals(key)) kept = old; // the same: the chat keeps the one it has, nothing made again
+        else {
             if (old == null && room.space) old = spaceKeptBefore(room, key, all);
             if (old != null && !old.equals(roomsOwn)) file.rekey(old, key);
             room.chat.setPrefKey(key);
         }
         // Last, so what was chosen under a newer key stays: the room's key only fills in what wasn't.
-        if (!roomsOwn.equals(key) && file.holds(roomsOwn)) file.rekey(roomsOwn, key);
-        return key;
+        if (!roomsOwn.equals(kept) && file.holds(roomsOwn)) file.rekey(roomsOwn, kept);
+        return kept;
     }
 
     /** The key {@code space}'s entry was kept under before spaces had their own, if it's its alone and not moved yet. */
