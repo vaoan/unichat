@@ -214,28 +214,32 @@ class WebBarsUiTest {
         }
     }
 
-    /** Changes of the bars told in a row have the page ask for them one call at a time, and once more after, never once each. */
+    /**
+     * Changes of the bars told in a row have the page ask for them one call at a time, and once more after, never once each.
+     * Its asks are counted while held, so other news (the disk, the update check, the demo's own) can't add one meanwhile:
+     * news coming while an ask is on its way only asks once more after it, however many (CI: one late news merged into the
+     * held ask made the count one short of one ask a news).
+     */
     @Test
     void barChangesInARowAskForTheBarsOneAtATime() throws Exception {
         try (CoreAlone core = CoreAlone.start(svc); HeadlessChrome chrome = HeadlessChrome.start(); WebPage p = chrome.page()) {
             p.beforeEachLoad(WebSteps.WATCH + "window.banners = watch('bars', 'banner');");
             ready(p, core);
             settled(p);
+            // Held from now, its count read in the same turn of the page: no ask can start in between.
+            int asked = Integer.parseInt(Present.of(p.eval("Object.assign(window.banners, {holding: true, most: 0}) && String(window.banners.asked)")));
             int heard = Integer.parseInt(Present.of(p.eval("String(window.heard.bars ?? 0)")));
-            int asked = Integer.parseInt(Present.of(p.eval("String(window.banners.asked)")));
-            var _ = p.eval("Object.assign(window.banners, {holding: true, most: 0}) && 0");
             for (ConnectionState s : List.of(ConnectionState.CONNECTING, ConnectionState.ONLINE, ConnectionState.CONNECTING)) svc.connection(s, true);
-            p.waitFor("window.heard.bars >= " + (heard + 3)); // at least: news still on its way when counted comes too
+            p.waitFor("window.heard.bars >= " + (heard + 3) + " && window.banners.held.length === 1");
             assertEquals("1", p.eval("String(window.banners.most)"), "one ask on its way, however many changes");
-            var _ = p.eval("window.banners.release()");
+            assertEquals(String.valueOf(asked + 1), p.eval("String(window.banners.asked)"), "news meanwhile asks nothing yet");
+            // The answer let go, the next held again: the one more ask the news meanwhile owe, counted before it comes back.
+            var _ = p.eval("(window.banners.release(), window.banners.holding = true) && 0");
+            p.waitFor("window.banners.held.length === 1");
+            assertEquals(String.valueOf(asked + 2), p.eval("String(window.banners.asked)"), "the one on its way, then once more, never once each");
+            assertEquals("1", p.eval("String(window.banners.most)"));
+            var _ = p.eval("window.banners.release() || 0");
             settled(p);
-            // News of its own after them (CI's runner: one more came late) asks once more each, and never counts as theirs.
-            svc.connection(ConnectionState.ONLINE, true);
-            p.waitFor("window.heard.bars >= " + (heard + 4));
-            settled(p);
-            int beyond = Integer.parseInt(Present.of(p.eval("String(window.heard.bars)"))) - (heard + 3); // news not of the three
-            assertEquals(String.valueOf(asked + 2 + beyond), p.eval("String(window.banners.asked)"),
-                    "the one on its way, then once more (and once for each news beyond the three)");
         }
     }
 
