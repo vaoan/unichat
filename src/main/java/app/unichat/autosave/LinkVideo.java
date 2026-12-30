@@ -42,7 +42,7 @@ public final class LinkVideo {
         Path cache = Settings.get().cacheDir().resolve("media");
         return CompletableFuture.supplyAsync(() -> {
             try {
-                return fetch(url, cache, (u, dir) -> LinkSaver.save(u, dir, "reel", p -> { }, LinkSaver.tools(), LinkSaver.COOKIES));
+                return fetch(url, cache, (u, dir) -> LinkSaver.save(u, dir, "reel", p -> { }, LinkSaver.tools(), LinkCookies.here()));
             } catch (IOException e) {
                 throw new UncheckedIOException(e);
             } catch (InterruptedException e) {

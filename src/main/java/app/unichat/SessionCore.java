@@ -267,7 +267,7 @@ public final class SessionCore implements Session {
     }
 
     /** Each cookie/token bridge's logins on this computer's own server, for the vault's sessions; none without one. */
-    private static Map<String, List<SharedSession>> sharedSessions() {
+    static Map<String, List<SharedSession>> sharedSessions() {
         LocalServer local = Settings.get().localServer() ? LocalServer.get() : null;
         return local == null ? Map.of() : local.sharedSessions();
     }

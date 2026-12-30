@@ -18,6 +18,13 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 /** The session as the core runs it, with or without a window: started, watched, ended. */
 class SessionCoreTest {
     @Test
+    void savingALinkAsksTheBridgesSessionsHere() {
+        app.unichat.autosave.LinkCookies.use(() -> { throw new AssertionError("not wired to the local server's sessions"); });
+        CoreWiring.useTheRealCore();
+        assertEquals(SessionCore.sharedSessions(), app.unichat.autosave.LinkCookies.here().sessions().get());
+    }
+
+    @Test
     void theDemoRunsWithNoCloudAndSigningOutForgetsTheSession() throws Exception {
         Settings.get().setBackend("demo");
         SessionCore core = SessionCore.start(new MockChatService());

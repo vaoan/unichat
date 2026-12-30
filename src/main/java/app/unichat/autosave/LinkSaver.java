@@ -6,7 +6,6 @@ import app.unichat.codec.Ffmpeg;
 import app.unichat.video.GalleryDl;
 import app.unichat.codec.VideoTranscoder;
 import app.unichat.video.YtDlp;
-import instatray.core.Cookies;
 import instatray.core.Fetch;
 import instatray.core.Link;
 import instatray.core.Links;
@@ -24,7 +23,8 @@ import org.jspecify.annotations.Nullable;
 
 /**
  * Saves what a link in a chat leads to, with InstaTray's engine ({@code instatray.core}: its sites, gallery-dl for
- * the ones yt-dlp doesn't do, each site's cookies from {@code *cookie*.txt} in Downloads). Unichat keeps what's its own:
+ * the ones yt-dlp doesn't do), with the cookies {@link LinkCookies} picks (Downloads' {@code *cookie*.txt}, else Instagram's or
+ * Facebook's bridge session for their own links). Unichat keeps what's its own:
  * the chat's folder, the message's id in the name, the progress, and H.264 for whatever arrives otherwise.
  */
 final class LinkSaver {
@@ -48,22 +48,27 @@ final class LinkSaver {
     }
 
     /** Null when saved; otherwise why not, and whether that's for good. Interrupted: stopped (nothing half-written stays). */
-    static @Nullable Failure save(String url, Path dir, String tag, DoubleConsumer progress, Tools tools, Path cookiesDir)
+    static @Nullable Failure save(String url, Path dir, String tag, DoubleConsumer progress, Tools tools, LinkCookies.Sources cookies)
             throws IOException, InterruptedException {
         // Only a web address reaches a tool: the engine ends its options before the link too ("--"), but what a chat
         // says should never get that far.
         if (!url.matches("(?i)https?://\\S+")) return Failure.forGood(I18n.t("autosave.link.notALink"));
         Link link = linkOf(url);
-        Fetch.Result r = Fetch.run(new Fetch.Request(link, dir, tag, Cookies.forLink(cookiesDir, link), LIMIT), tools,
-                new Fetch.Listener() {
-                    @Override public void progress(double fraction, String speed, String eta) {
-                        if (fraction >= 0) progress.accept(fraction);
-                    }
+        Fetch.Result r;
+        try (LinkCookies.Run jar = LinkCookies.open(url, link.url(), cookies)) {
+            r = Fetch.run(new Fetch.Request(link, dir, tag, jar.file(), LIMIT), tools, new Fetch.Listener() {
+                @Override public void progress(double fraction, String speed, String eta) {
+                    if (fraction >= 0) progress.accept(fraction);
+                }
 
-                    @Override public void title(String title) { /* not needed here */ }
+                @Override public void title(String title) { /* not needed here */ }
 
-                    @Override public void line(String rawOutputLine) { /* not needed here */ }
-                });
+                @Override public void line(String rawOutputLine) { /* not needed here: it may say a cookie */ }
+            });
+            if (r.outcome() == Fetch.Outcome.FAILED || r.outcome() == Fetch.Outcome.FAILED_PERMANENT) {
+                r = new Fetch.Result(r.outcome(), jar.scrub(r.reason()), r.files(), r.title());
+            }
+        }
         return switch (r.outcome()) {
             case DONE -> {
                 for (Path f : r.files()) {

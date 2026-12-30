@@ -65,7 +65,7 @@ class LinkSaverTest {
     void aLinkIsSavedInTheChatsFolderWithTheMessagesIdAndSaysHowFarItGot() throws Exception {
         List<Double> progress = new ArrayList<>();
         Failure failed = LinkSaver.save("https://www.youtube.com/watch?v=dQw4w9WgXcQ", dir.resolve("Ana"), "abc", progress::add,
-                fakeYtDlp(), Files.createDirectories(dir.resolve("Downloads")));
+                fakeYtDlp(), downloadsOnly());
         assertNull(failed, "saved");
         assertTrue(Files.exists(dir.resolve("Ana/clip [abc].mp4")));
         assertEquals(List.of(0.5), progress, "the engine's progress, as Unichat shows it");
@@ -75,7 +75,7 @@ class LinkSaverTest {
     @DisabledOnOs(OS.WINDOWS)
     void textThatIsntAWebAddressNeverReachesATool() throws Exception {
         Tools tools = fakeYtDlp();
-        Failure why = LinkSaver.save("--exec=rm -rf ~", dir.resolve("Ana"), "abc", p -> { }, tools, dir);
+        Failure why = LinkSaver.save("--exec=rm -rf ~", dir.resolve("Ana"), "abc", p -> { }, tools, downloadsOnly());
         assertEquals(Failure.forGood(I18n.t("autosave.link.notALink")), why, "and trying again won't change that");
         assertFalse(Files.exists(dir.resolve("Ana/.ran")), "yt-dlp never ran");
     }
@@ -153,8 +153,139 @@ class LinkSaverTest {
                 echo "[download] Finished downloading playlist: Post by superherodex"
                 exit 1
                 """);
-        Failure why = LinkSaver.save("https://www.instagram.com/p/DWFGzEJjko4/", dir.resolve("Ana"), "abc", p -> { }, tools,
-                Files.createDirectories(dir.resolve("Downloads")));
+        Failure why = LinkSaver.save("https://www.instagram.com/p/DWFGzEJjko4/", dir.resolve("Ana"), "abc", p -> { }, tools, downloadsOnly());
         assertEquals(Failure.forGood(I18n.t("autosave.link.noVideo")), why);
+    }
+    /** Cookies only from a Downloads of the test's own, no session, temp files in the test's folder. */
+    private LinkCookies.Sources downloadsOnly() throws IOException {
+        return withSessions(Map::of);
+    }
+
+    private LinkCookies.Sources withSessions(java.util.function.Supplier<Map<String, List<app.unichat.support.SharedSession>>> sessions) throws IOException {
+        return new LinkCookies.Sources(Files.createDirectories(dir.resolve("Downloads")), sessions, Files.createDirectories(dir.resolve("tmp")));
+    }
+
+    /** What yt-dlp is handed with {@code --cookies}, copied to {@code .jar} in the chat's folder; then {@code rest}. */
+    private Tools keepingTheJar(String rest) throws IOException {
+        return fakeYtDlp("""
+                prev=""
+                for a in "$@"; do
+                  if [ "$prev" = "--cookies" ]; then cp "$a" "$FAKE_OUT/.jar"; fi
+                  prev="$a"
+                done
+                """ + rest);
+    }
+
+    private static final String SAVES = """
+            f="$FAKE_OUT/clip [abc].mp4"
+            echo "[download] Destination: $f"
+            printf video > "$f"
+            echo "$f"
+            """;
+
+    private void noTempLeft() throws IOException {
+        try (var left = Files.list(dir.resolve("tmp"))) {
+            assertEquals(List.of(), left.toList(), "the session's file is gone");
+        }
+    }
+
+    @Test
+    @DisabledOnOs(OS.WINDOWS) // the fake tool is a shell script
+    void anInstagramPostIsSavedWithInstagramsSessionAndOnlyThat() throws Exception {
+        Failure why = LinkSaver.save("https://www.instagram.com/p/DWFGzEJjko4/", dir.resolve("Ana"), "abc", p -> { },
+                keepingTheJar(SAVES), withSessions(LinkCookiesTest::bothSignedIn));
+        assertNull(why);
+        String jar = Files.readString(dir.resolve("Ana/.jar"));
+        assertTrue(jar.contains("\tsessionid\t" + LinkCookiesTest.IG_SECRET), "yt-dlp had Instagram's session");
+        assertFalse(jar.contains(LinkCookiesTest.FB_SECRET), "never Facebook's");
+        noTempLeft();
+    }
+
+    @Test
+    @DisabledOnOs(OS.WINDOWS)
+    void aFacebookReelIsSavedWithFacebooksSessionOnly() throws Exception {
+        Failure why = LinkSaver.save("https://www.facebook.com/reel/123456789", dir.resolve("Ana"), "abc", p -> { },
+                keepingTheJar(SAVES), withSessions(LinkCookiesTest::bothSignedIn));
+        assertNull(why);
+        String jar = Files.readString(dir.resolve("Ana/.jar"));
+        assertTrue(jar.contains("\txs\t" + LinkCookiesTest.FB_SECRET));
+        assertFalse(jar.contains(LinkCookiesTest.IG_SECRET));
+        noTempLeft();
+    }
+
+    @Test
+    @DisabledOnOs(OS.WINDOWS)
+    void aFailedRunLeavesNoSessionFileAndNeverTellsItsValues() throws Exception {
+        Tools tools = keepingTheJar("""
+                echo "WARNING: $(cat "$FAKE_OUT/.jar" | tr '\\t\\n' '  ')" >&2
+                echo "ERROR: [Instagram] DWFGzEJjko4: refused with $(cat "$FAKE_OUT/.jar" | tr '\\t\\n' '  ')"
+                exit 1
+                """);
+        java.io.PrintStream err = System.err; // NOPMD: CloseResource, the JVM's own, put back after
+        java.io.PrintStream out = System.out; // NOPMD: CloseResource, the JVM's own, put back after
+        java.io.ByteArrayOutputStream printed = new java.io.ByteArrayOutputStream();
+        @Nullable Failure why;
+        try (java.io.PrintStream both = new java.io.PrintStream(printed, true, java.nio.charset.StandardCharsets.UTF_8)) {
+            System.setErr(both);
+            System.setOut(both);
+            why = LinkSaver.save("https://www.instagram.com/p/DWFGzEJjko4/", dir.resolve("Ana"), "abc", p -> { }, tools,
+                    withSessions(LinkCookiesTest::bothSignedIn));
+        } finally {
+            System.setErr(err);
+            System.setOut(out);
+        }
+        assertTrue(Files.readString(dir.resolve("Ana/.jar")).contains(LinkCookiesTest.IG_SECRET), "the tool had it");
+        String told = why == null ? "" : why.why();
+        assertTrue(told.contains("refused with"), told.length() + " chars");
+        assertFalse(told.contains(LinkCookiesTest.IG_SECRET), "the notice never says a value");
+        assertFalse(printed.toString(java.nio.charset.StandardCharsets.UTF_8).contains(LinkCookiesTest.IG_SECRET), "nor the log");
+        noTempLeft();
+    }
+
+    @Test
+    @DisabledOnOs(OS.WINDOWS) // the fake tool is a shell script, the pipe a FIFO
+    void aStoppedRunLeavesNoSessionFile() throws Exception {
+        Path started = app.unichat.Fifos.at(dir.resolve("started"));
+        Tools tools = keepingTheJar("echo go > \"" + started + "\"\nexec sleep 60\n");
+        var saving = new java.util.concurrent.CompletableFuture<Boolean>();
+        Thread t = Thread.ofPlatform().start(() -> {
+            try {
+                LinkSaver.save("https://www.instagram.com/p/DWFGzEJjko4/", dir.resolve("Ana"), "abc", p -> { }, tools,
+                        withSessions(LinkCookiesTest::bothSignedIn));
+                saving.complete(false);
+            } catch (InterruptedException stopped) {
+                saving.complete(true);
+            } catch (IOException | RuntimeException e) {
+                saving.completeExceptionally(e);
+            }
+        });
+        assertEquals("go", Files.readString(started).trim(), "yt-dlp is running with the session");
+        t.interrupt();
+        assertTrue(saving.get(), "stopped");
+        noTempLeft();
+    }
+
+    @Test
+    @DisabledOnOs(OS.WINDOWS)
+    void aCookiesFileInDownloadsWinsOverTheSession() throws Exception {
+        LinkCookies.Sources from = withSessions(LinkCookiesTest::bothSignedIn);
+        Files.writeString(from.downloads().resolve("instagram.com_cookies.txt"),
+                "# Netscape HTTP Cookie File\n.instagram.com\tTRUE\t/\tTRUE\t0\tsessionid\tmine\n");
+        assertNull(LinkSaver.save("https://www.instagram.com/p/DWFGzEJjko4/", dir.resolve("Ana"), "abc", p -> { }, keepingTheJar(SAVES), from));
+        String jar = Files.readString(dir.resolve("Ana/.jar"));
+        assertTrue(jar.contains("\tsessionid\tmine"));
+        assertFalse(jar.contains(LinkCookiesTest.IG_SECRET));
+    }
+
+    @Test
+    @DisabledOnOs(OS.WINDOWS)
+    void aLookAlikeHostOrNoSessionGetsNoCookiesAtAll() throws Exception {
+        for (String url : List.of("https://evil-instagram.com/p/DWFGzEJjko4/", "https://instagram.com.evil/p/DWFGzEJjko4/")) {
+            assertNull(LinkSaver.save(url, dir.resolve("Ana"), "abc", p -> { }, keepingTheJar(SAVES), withSessions(LinkCookiesTest::bothSignedIn)), url);
+            assertFalse(Files.exists(dir.resolve("Ana/.jar")), url);
+        }
+        assertNull(LinkSaver.save("https://www.instagram.com/p/DWFGzEJjko4/", dir.resolve("Ana"), "abc", p -> { }, keepingTheJar(SAVES), downloadsOnly()));
+        assertFalse(Files.exists(dir.resolve("Ana/.jar")), "no session: as before, no cookies");
+        noTempLeft();
     }
 }

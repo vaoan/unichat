@@ -374,7 +374,7 @@ public final class AutoSave implements ChatService.Listener, Saving {
 
             @Override
             public @Nullable Failure link(String url, Path dir, String tag, java.util.function.DoubleConsumer progress) throws IOException, InterruptedException {
-                return LinkSaver.save(url, dir, tag, progress, LinkSaver.tools(), LinkSaver.COOKIES);
+                return LinkSaver.save(url, dir, tag, progress, LinkSaver.tools(), LinkCookies.here());
             }
         };
     }
