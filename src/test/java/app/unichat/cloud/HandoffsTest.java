@@ -1,0 +1,129 @@
+package app.unichat.cloud;
+
+import app.unichat.Present;
+import app.unichat.support.HandoffRequest;
+import org.junit.jupiter.api.AfterEach;
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.io.TempDir;
+
+import java.io.IOException;
+import java.nio.charset.StandardCharsets;
+import java.nio.file.Path;
+import java.time.Duration;
+import java.time.Instant;
+import java.util.List;
+
+import static app.unichat.cloud.VaultFixture.HERE;
+import static app.unichat.cloud.VaultFixture.OTHER;
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertNotNull;
+import static org.junit.jupiter.api.Assertions.assertNull;
+import static org.junit.jupiter.api.Assertions.assertThrows;
+import static org.junit.jupiter.api.Assertions.assertTrue;
+
+/**
+ * The asks in: this computer's goes up sealed under its own name and comes down again, the other computers' are read
+ * only when addressed here, from a computer of the vault, with a token of its shape and before their end; nothing while
+ * the vault isn't open here.
+ */
+class HandoffsTest {
+    private static final String LAPTOP = "2c7b4a4f-1e2d-4d1f-8b62-7a3e8d2f3c55";
+    private static final String ASK = "5e1f0a2b-3c4d-4e5f-8a9b-0c1d2e3f4a5b";
+    /** Made up, built from pieces: never a token of Telegram's. */
+    private static final String URL = "tg://login?token=" + "AAECAwQF" + "BgcICQoL" + "DA0ODxAR";
+
+    @TempDir
+    Path dir;
+    private VaultFixture account;
+
+    @BeforeEach
+    void start() throws IOException {
+        account = new VaultFixture(dir);
+    }
+
+    @AfterEach
+    void stop() throws Exception {
+        account.close();
+    }
+
+    private void opened() throws Exception { // NOPMD: SignatureDeclareThrowsException, Vault.Exists among them
+        account.openHere(account.otherComputerMadeIt(null));
+    }
+
+    private static HandoffRequest ask(String from, String to, String url, Instant until) {
+        return new HandoffRequest(ASK, from, "Escritorio", HandoffRequest.TELEGRAM, to, url, until.minusSeconds(200), until);
+    }
+
+    private void otherAsks(String from, HandoffRequest r) throws IOException {
+        account.sealed().mkdirs(Handoffs.DIR);
+        account.sealed().put(Handoffs.path(from), Handoffs.json(r));
+    }
+
+    @Test
+    void thisComputersAskGoesUpSealedUnderItsOwnNameAndIsTakenBack() throws Exception {
+        opened();
+        Instant until = Instant.now().plus(Duration.ofMinutes(5));
+        account.cloud().handoffs().post(ask("whatever", OTHER, URL, until));
+        assertFalse(account.files().containsKey(Handoffs.path(HERE)), "never plain");
+        assertNotNull(account.files().get(Vault.ROOT + "/Handoff/" + HERE + ".json"), "under the vault");
+        HandoffRequest sent = Present.of(Handoffs.parse(HERE, Present.of(account.sealed().get(Handoffs.path(HERE)))));
+        assertEquals(HERE, sent.machine(), "this computer's machine, whatever the ask said");
+        assertEquals(VaultActions.computerName(), sent.name());
+        assertEquals(URL, sent.url());
+        assertEquals(OTHER, sent.to());
+        account.cloud().handoffs().withdraw();
+        assertNull(account.sealed().get(Handoffs.path(HERE)));
+        account.cloud().handoffs().withdraw(); // nothing there: nothing to do
+    }
+
+    @Test
+    void anAskAddressedHereFromAComputerOfTheVaultIsRead() throws Exception {
+        opened();
+        Instant until = Instant.now().plus(Duration.ofMinutes(5));
+        otherAsks(OTHER, ask(OTHER, HERE, URL, until));
+        List<HandoffRequest> here = account.cloud().handoffs().addressedHere();
+        assertEquals(1, here.size());
+        assertEquals(URL, here.get(0).url());
+        assertEquals(OTHER, here.get(0).machine());
+        assertEquals("Escritorio", here.get(0).name());
+    }
+
+    @Test
+    void anAskForAnotherComputerPastItsEndOrNotOfTheVaultIsNone() throws Exception {
+        opened();
+        account.anotherComputer(LAPTOP, "Portátil");
+        Instant until = Instant.now().plus(Duration.ofMinutes(5));
+        otherAsks(OTHER, ask(OTHER, LAPTOP, URL, until));
+        assertTrue(account.cloud().handoffs().addressedHere().isEmpty(), "the laptop's, not this computer's");
+        otherAsks(OTHER, ask(OTHER, HERE, URL, Instant.now().minusSeconds(1)));
+        assertTrue(account.cloud().handoffs().addressedHere().isEmpty(), "over");
+        String stranger = "9f8e7d6c-5b4a-4392-8170-6f5e4d3c2b1a";
+        otherAsks(stranger, ask(stranger, HERE, URL, until));
+        otherAsks(OTHER, ask(LAPTOP, HERE, URL, until));
+        assertTrue(account.cloud().handoffs().addressedHere().isEmpty(), "a computer not in the vault, or a file under another's name");
+    }
+
+    @Test
+    void onlyATelegramLoginTokenIsAnAsk() {
+        Instant until = Instant.now().plus(Duration.ofMinutes(5));
+        for (String url : List.of("https://example.com/?token=AAECAwQFBgcICQoLDA0ODxAR", "tg://login?token=short",
+                URL + "&x=1", "tg://resolve?domain=AAECAwQFBgcICQoLDA0ODxAR", URL + "\n")) {
+            assertNull(Handoffs.parse(OTHER, Handoffs.json(ask(OTHER, HERE, url, until))), url);
+        }
+        assertNull(Handoffs.parse(OTHER, Handoffs.json(new HandoffRequest(ASK, OTHER, "x", "whatsapp", HERE, URL, until, until))));
+        assertNull(Handoffs.parse(OTHER, "{\"id\":1}".getBytes(StandardCharsets.UTF_8)));
+        assertNull(Handoffs.parse(OTHER, "not json".getBytes(StandardCharsets.UTF_8)));
+        assertNotNull(Handoffs.parse(OTHER, Handoffs.json(ask(OTHER, HERE, URL, until))));
+        assertFalse(ask(OTHER, HERE, URL, until).toString().contains(URL), "the token is never in a log line");
+    }
+
+    @Test
+    void nothingGoesNorComesWhileTheVaultIsntOpenHere() {
+        Instant until = Instant.now().plus(Duration.ofMinutes(5));
+        assertThrows(IOException.class, () -> account.cloud().handoffs().post(ask(HERE, OTHER, URL, until)));
+        assertThrows(IOException.class, () -> account.cloud().handoffs().addressedHere());
+        assertThrows(IOException.class, () -> account.cloud().handoffs().withdraw());
+    }
+}
