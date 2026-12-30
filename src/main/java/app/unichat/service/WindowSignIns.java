@@ -46,6 +46,7 @@ final class WindowSignIns {
     void enter(@Nullable Network n) {
         SignInRun begun;
         @Nullable SignInRun was;
+        String first = n == null ? null : all.takeFirstFlow(window, n); // asked for this move only, whatever it starts
         synchronized (this) {
             if (n == null ? picking : n == network && run != null) return;
             was = stop();
@@ -55,7 +56,7 @@ final class WindowSignIns {
                 view = SignIns.View.NONE; // the picker is made as it's asked (view)
                 begun = null;
             } else {
-                begun = runOf(all.plan(n), n, turn, all.firstFlow(window));
+                begun = runOf(all.plan(n), n, turn, first);
                 run = begun;
             }
         }

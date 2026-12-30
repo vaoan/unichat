@@ -73,8 +73,12 @@ class PhoneLinkAlertsTest {
         assertEquals(List.of(Network.SIGNAL, Network.GOOGLE_MESSAGES), foot.stream().map(Bars.AccountAlert::network).toList(),
                 "in the networks' order");
         assertEquals(I18n.t("alerts.phoneLinkDetail", "Signal", "Portátil"), foot.getFirst().detail());
+        Bars.AccountAlert google = foot.getLast();
+        assertEquals(I18n.t("alerts.phoneLinkMoves", "Google Messages", "Portátil"), google.line(), "it says it stops there");
         assertEquals(I18n.t("alerts.phoneLinkDetail", "Google Messages", "Portátil") + " "
-                + I18n.t("missingHere.bringWarning", "Portátil"), foot.getLast().detail(), "one computer at a time");
+                + I18n.t("missingHere.bringWarning", "Portátil"), google.detail(), "one computer at a time");
+        assertEquals(I18n.t("missingHere.bringHere"), google.fix());
+        assertEquals(I18n.t("missingHere.bringSureA11y", "Google Messages", "Portátil"), google.fixA11y(), "the button says it too");
     }
 
     @Test
@@ -89,7 +93,7 @@ class PhoneLinkAlertsTest {
 
     @Test
     void networksTheVaultCarriesAreNeverSaid() {
-        List<Network> carried = Arrays.stream(Network.values()).filter(n -> !PhoneLinkAlerts.linksWithPhone(n)).toList();
+        List<Network> carried = Arrays.stream(Network.values()).filter(n -> !n.linksWithPhone()).toList();
         assertEquals(List.of(Network.TELEGRAM, Network.INSTAGRAM, Network.MESSENGER, Network.DISCORD, Network.SLACK, Network.X,
                 Network.LINKEDIN, Network.MATRIX), carried);
         Computer.Signed[] all = carried.stream().map(n -> on(n, "me")).toArray(Computer.Signed[]::new);
@@ -114,6 +118,14 @@ class PhoneLinkAlertsTest {
         assertFalse(missing.getFirst().computer().contains("\n"));
     }
 
+    /** Google Messages moved to Nuevo, then stopped there: Viejo's older file saying it works is out of date. */
+    @Test
+    void theComputerSeenLastDecidesOverAnOlderFile() {
+        assertEquals(List.of(), PhoneLinkAlerts.missing(List.of(
+                computer("old", "Viejo", EARLIER, on(Network.GOOGLE_MESSAGES, "Pixel")),
+                computer("new", "Nuevo", LATER, new Computer.Signed("gmessages", "Pixel", false))), List.of()));
+    }
+
     @Test
     void theStateChangesWithWhatIsThereAndKeepsNoLabelInTheClear() {
         List<Computer> one = List.of(computer("m1", "Escritorio", LATER, on(Network.WHATSAPP, "+57 300")));
@@ -124,8 +136,11 @@ class PhoneLinkAlertsTest {
         assertNotEquals(state, PhoneLinkAlerts.missing(List.of(computer("m1", "Escritorio", LATER, on(Network.WHATSAPP, "+57 999"))),
                 List.of()).getFirst().state(), "another account there");
         assertNotEquals(state, PhoneLinkAlerts.missing(List.of(computer("m1", "Escritorio", LATER, on(Network.WHATSAPP, "+57 300")),
-                computer("m2", "Portátil", EARLIER, on(Network.WHATSAPP, "+57 300"))), List.of()).getFirst().state(),
-                "on one more computer");
+                computer("m2", "Portátil", EARLIER, on(Network.WHATSAPP, "+57 311"))), List.of()).getFirst().state(),
+                "one more account, on another computer");
+        assertNotEquals(state, PhoneLinkAlerts.missing(List.of(computer("m1", "Escritorio", LATER, on(Network.WHATSAPP, "+57 300")),
+                computer("m2", "Portátil", EARLIER, new Computer.Signed("whatsapp", "+57 1", false))), List.of()).getFirst().state(),
+                "whether one works there is its state too");
         assertTrue(state.length() >= 32);
     }
 }

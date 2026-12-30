@@ -8,13 +8,13 @@ import app.unichat.service.BridgeAccess;
 import app.unichat.service.ChatService;
 import app.unichat.service.SignInOutcome;
 import app.unichat.service.Accounts;
+import app.unichat.service.ElsewhereAccounts;
 import org.jspecify.annotations.Nullable;
 
 import java.time.Instant;
+import java.util.ArrayList;
 import java.util.Comparator;
-import java.util.LinkedHashMap;
 import java.util.List;
-import java.util.Map;
 
 /**
  * What the person has on another computer and not on this one, each with what to do about it: a device network
@@ -49,20 +49,16 @@ final class MissingHere {
      * last says how it is: an older file saying Google Messages works there is out of date.
      */
     static List<Item> of(List<Computer> others, List<Account> here, List<SignInOutcome> signIns) {
-        Map<String, Item> items = new LinkedHashMap<>();
-        for (Computer c : others.stream().sorted(Comparator.comparing(Computer::seen).reversed()).toList()) {
-            for (Computer.Signed s : c.signed()) {
-                Network n = Network.fromProtocolId(s.network());
-                if (n == null || !n.isBridged() || signingIn(n, signIns)) continue;
-                if (n == Network.GOOGLE_MESSAGES ? isHere(n, here) : isHere(n, s.account(), here)) continue;
-                Item item = n == Network.GOOGLE_MESSAGES && s.working()
-                    ? new Item(n, s.account(), Kind.GOOGLE_MESSAGES_ELSEWHERE, c.name(), c.seen())
-                    : new Item(n, s.account(), Kind.LINK_HERE, null, null);
-                items.putIfAbsent(n.name() + "\n" + s.account(), item); // the latest seen computer's line wins
-            }
+        List<Item> items = new ArrayList<>();
+        for (ElsewhereAccounts.Elsewhere e : ElsewhereAccounts.of(others)) { // the latest seen computer's line wins
+            Network n = e.network();
+            if (!n.isBridged() || signingIn(n, signIns)) continue;
+            if (n == Network.GOOGLE_MESSAGES ? !Accounts.of(here, n).isEmpty() : isHere(n, e.account(), here)) continue;
+            items.add(n == Network.GOOGLE_MESSAGES && e.working()
+                    ? new Item(n, e.account(), Kind.GOOGLE_MESSAGES_ELSEWHERE, e.computer(), e.seen())
+                    : new Item(n, e.account(), Kind.LINK_HERE, null, null));
         }
-        return items.values().stream()
-                .sorted(Comparator.comparing(Item::network).thenComparing(Item::account)).toList();
+        return items.stream().sorted(Comparator.comparing(Item::network).thenComparing(Item::account)).toList();
     }
 
     /**
@@ -81,11 +77,6 @@ final class MissingHere {
      */
     private static boolean signingIn(Network n, List<SignInOutcome> signIns) {
         return signIns.stream().anyMatch(o -> o.network() == n && (n.sessionShared() || o.from() != null));
-    }
-
-    /** Whether {@code n} is on this computer at all, in any state but waiting for its login (Google Messages: one at a time). */
-    private static boolean isHere(Network n, List<Account> here) {
-        return here.stream().anyMatch(a -> a.network() == n && a.status() != AccountStatus.NEEDS_LOGIN);
     }
 
     /** Whether {@code account} of {@code n} is on this computer: same network and the same label, or the name it has here. */

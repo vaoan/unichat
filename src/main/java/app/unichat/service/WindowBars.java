@@ -22,10 +22,13 @@ import java.util.function.Consumer;
 final class WindowBars implements Bars {
     private final WindowViews views;
     private final String window;
+    /** Every window's sign-in: a phone-link notice's fix opens this one's at its QR. */
+    private final SignInWindows signIns;
 
-    WindowBars(WindowViews views, String window) {
+    WindowBars(WindowViews views, String window, SignInWindows signIns) {
         this.views = views;
         this.window = window;
+        this.signIns = signIns;
     }
 
     /**
@@ -59,6 +62,11 @@ final class WindowBars implements Bars {
                 .filter(m -> !dismissed.hides(m) && out.stream().noneMatch(a -> a.network() == m.network())).toList();
         out.addAll(PhoneLinkAlerts.foot(phone));
         return out;
+    }
+
+    /** Whether {@code n}'s line at the foot now is its phone-link notice: the one line with a cross. */
+    private boolean phoneLinkShown(Network n) {
+        return alerts().stream().anyMatch(a -> a.network() == n && !a.dismiss().isEmpty());
     }
 
     /** The phone networks the other computers have and this one doesn't, as the cloud's last round read them. */
@@ -107,19 +115,20 @@ final class WindowBars implements Bars {
 
     @Override
     public void fixAlert(Network n) {
-        // Waiting for a PIN: the accounts page, where it's typed; a phone network on another computer: its sign-in at the
-        // QR code the phone scans; otherwise a new sign-in.
-        boolean pin = sharedSignIns().stream().anyMatch(o -> o.network() == n && o.state() == SignInOutcome.State.NEEDS_PIN);
-        if (!pin && phoneLinks().stream().anyMatch(m -> m.network() == n)) {
-            views.signInWindows().showAt(window, n, PhoneLinkAlerts.QR_FLOW);
+        // The line shown for n decides: a phone network on another computer (the one line with a cross) opens its sign-in at
+        // the QR code the phone scans; waiting for a PIN, the accounts page, where it's typed; otherwise a new sign-in.
+        if (phoneLinkShown(n)) {
+            signIns.showAt(window, n, PhoneLinkAlerts.QR_FLOW);
             return;
         }
+        boolean pin = sharedSignIns().stream().anyMatch(o -> o.network() == n && o.state() == SignInOutcome.State.NEEDS_PIN);
         String page = pin ? app.unichat.service.pages.Book.ACCOUNTS : app.unichat.api.SignIns.PAGE;
         views.states().of(window).showSheet(new WindowState.Sheet(WindowState.Sheet.Kind.SETTINGS, n, page));
     }
 
     @Override
     public void dismissAlert(Network n) {
+        if (!phoneLinkShown(n)) return; // no cross shown for it
         phoneLinks().stream().filter(m -> m.network() == n).findFirst().ifPresent(m -> {
             new PhoneLinkDismissals(Core.preferences()).dismiss(m);
             views.changes().tell();

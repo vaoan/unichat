@@ -181,25 +181,44 @@ class BarsTest {
         }
     }
 
-    /** The phone-link notice's fix opens that network's sign-in straight at its QR code, never the list of ways in. */
-    @Test
-    void aPhoneLinkNoticesFixOpensItsSignInAtTheQrCode() {
-        BridgeDemo demo = new BridgeDemo();
+    /** A bridge whose ways in are a phone code and a QR, the QR's step scripted. */
+    private static ScriptedBridgeSignIn qrAndPhone() {
         ScriptedBridgeSignIn bridge = new ScriptedBridgeSignIn();
         bridge.flows = List.of(BridgeFlowRunTest.PHONE, BridgeFlowRunTest.QR);
         bridge.starts.put("qr", ScriptedBridgeSignIn.step("display_and_wait", "fi.mau.qr", List.of(),
                 new app.unichat.api.BridgeSignIn.Display("qr", "2@abc", null, true), null));
+        return bridge;
+    }
+
+    private static FakeCloud whatsAppOnEscritorio() {
+        FakeCloud cloud = new FakeCloud();
+        cloud.computers = List.of(new app.unichat.api.Computer("m1", "Escritorio", java.time.Instant.EPOCH,
+                List.of(new app.unichat.api.Computer.Signed("whatsapp", "+57 300", true))));
+        return cloud;
+    }
+
+    /** Runs the core's work until none waits (a QR's wait ended by leaving it, the next sign-in's steps). */
+    private static void drain(ManualWork work) {
+        boolean ran = true;
+        while (ran) ran = work.runNext();
+    }
+
+    /**
+     * The phone-link notice's fix opens that network's sign-in straight at its QR code, never the list of ways in; only
+     * the sign-in that fix starts: a later one, or one already there, keeps its choice of ways.
+     */
+    @Test
+    void aPhoneLinkNoticesFixOpensItsSignInAtTheQrCodeOnce() {
+        BridgeDemo demo = new BridgeDemo();
+        ScriptedBridgeSignIn bridge = qrAndPhone();
         demo.signIn = bridge;
         synchronized (demo.accounts) {
             demo.accounts.clear();
         }
-        FakeCloud cloud = new FakeCloud();
-        cloud.computers = List.of(new app.unichat.api.Computer("m1", "Escritorio", java.time.Instant.EPOCH,
-                List.of(new app.unichat.api.Computer.Signed("whatsapp", "+57 300", true))));
         try {
             ManualWork work = new ManualWork();
             WindowViews views = WindowViews.start(demo, states, new ManualLater(), Clock.system(ZoneId.systemDefault()), work);
-            views.useSession(new FakeSession(cloud));
+            views.useSession(new FakeSession(whatsAppOnEscritorio()));
             Bars bars = views.bars("w");
             assertEquals(Network.WHATSAPP, bars.alerts().getFirst().network());
             bars.fixAlert(Network.WHATSAPP);
@@ -210,17 +229,90 @@ class BarsTest {
             assertEquals(List.of("qr"), bridge.started(), "straight to the QR");
             assertEquals(app.unichat.api.SignIns.Screen.STEP, views.signIns("w").view().screen());
 
+            int waiting = work.pending(); // the QR's wait, until the person leaves
+            bars.fixAlert(Network.WHATSAPP); // already there: nothing starts again
+            assertEquals(waiting, work.pending(), "nothing new asked of the bridge");
+            assertEquals(List.of("qr"), bridge.started());
+
             states.of("w").closeSheet();
-            bars.fixAlert(Network.SIGNAL); // signed in nowhere else: the ways in, as before
-            while (work.runNext()) {
-                // the QR's wait, ended by leaving it, then Signal's ready and its ways in
-            }
+            drain(work);
+            states.of("w").showSheet(new WindowState.Sheet(WindowState.Sheet.Kind.SETTINGS, Network.WHATSAPP, "addAccount"));
+            drain(work);
+            assertEquals(List.of("qr"), bridge.started(), "a later sign-in, from the settings: the ways in");
+            assertEquals(app.unichat.api.SignIns.Screen.FLOWS, views.signIns("w").view().screen());
+
+            states.of("w").closeSheet();
+            bars.fixAlert(Network.SIGNAL); // on no other computer: the ways in, as before
+            drain(work);
             assertEquals(List.of("qr"), bridge.started(), "nothing started by itself");
             assertEquals(app.unichat.api.SignIns.Screen.FLOWS, views.signIns("w").view().screen());
         } finally {
             WindowViews.forget(demo);
             demo.stop();
         }
+    }
+
+    /**
+     * The flow asked goes with the move to that network's sign-in, taken once: a sign-in to another network, told
+     * meanwhile from another thread, neither takes it nor loses it for the one asked.
+     */
+    @Test
+    void aFlowAskedIsTakenOnceAndOnlyByItsNetworksSignIn() {
+        WindowViews views = views();
+        SignInWindows signIns = new SignInWindows(views);
+        signIns.showAt("w", Network.WHATSAPP, "qr");
+        assertNull(signIns.takeFirstFlow("w", Network.SIGNAL), "another network's sign-in");
+        assertEquals("qr", signIns.takeFirstFlow("w", Network.WHATSAPP));
+        assertNull(signIns.takeFirstFlow("w", Network.WHATSAPP), "once");
+        signIns.showAt("w", Network.WHATSAPP, "qr");
+        assertNull(signIns.takeFirstFlow("w", Network.WHATSAPP), "already there: nothing asked");
+        states.of("w").closeSheet();
+        signIns.showAt("w", Network.WHATSAPP, "qr");
+        signIns.placed("w", WindowState.Place.START);
+        assertNull(signIns.takeFirstFlow("w", Network.WHATSAPP), "off the sign-in: nothing kept for a later one");
+    }
+
+    /**
+     * WhatsApp waiting for its login here, and working on another computer: one line, the closed session's, whose fix is
+     * the sign-in as before, with no cross.
+     */
+    @Test
+    void aNetworkAnotherAlertNamesHasOneLineAndItsFixIsThatAlertsOwn() {
+        Network withChats = Network.WHATSAPP;
+        svc.accounts(new Account("a", withChats, "Personal", AccountStatus.NEEDS_LOGIN, null));
+        WindowViews views = views();
+        views.useSession(new FakeSession(whatsAppOnEscritorio()));
+        Bars bars = views.bars("w");
+        List<Bars.AccountAlert> alerts = bars.alerts();
+        assertEquals(1, alerts.size(), "one line: " + alerts);
+        assertEquals(I18n.t("alerts.sessionClosed", "WhatsApp"), alerts.getFirst().line());
+        assertEquals("", alerts.getFirst().dismiss());
+        bars.dismissAlert(Network.WHATSAPP);
+        assertEquals(alerts, bars.alerts(), "no cross shown: nothing dismissed");
+        bars.fixAlert(Network.WHATSAPP);
+        assertEquals(new WindowState.Sheet(WindowState.Sheet.Kind.SETTINGS, Network.WHATSAPP, "addAccount"), states.of("w").place().sheet());
+    }
+
+    /** The bars hear the session's cloud only while a window listens to them, and let it go with the session. */
+    @Test
+    void theBarsLetTheCloudGo() {
+        FakeCloud cloud = new FakeCloud();
+        WindowViews views = views();
+        views.useSession(new FakeSession(cloud));
+        Bars bars = views.bars("w");
+        assertEquals(0, cloud.listening(), "nobody listening: not heard");
+        bars.onChanged(() -> { });
+        assertEquals(1, cloud.listening(), "heard while a window listens");
+        bars.onChanged(null);
+        assertEquals(0, cloud.listening(), "let go when none does");
+        bars.onChanged(() -> { });
+        views.useSession(null);
+        assertEquals(0, cloud.listening(), "the session gone, its cloud too");
+        FakeCloud next = new FakeCloud();
+        views.useSession(new FakeSession(next));
+        assertEquals(1, next.listening(), "the next session's cloud is heard");
+        views.changes().stop();
+        assertEquals(0, next.listening(), "stopped: nothing heard");
     }
 
     @Test

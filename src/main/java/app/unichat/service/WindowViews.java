@@ -499,7 +499,7 @@ public final class WindowViews {
 
     /** {@code window}'s bars. */
     public Bars bars(String window) {
-        return new WindowBars(this, window);
+        return new WindowBars(this, window, signIns);
     }
 
     /** {@code window}'s look. */
@@ -534,9 +534,6 @@ public final class WindowViews {
     AppUpdates updates() { return updates.get(); }
 
     BarChanges changes() { return changes; }
-
-    /** Every window's sign-in. */
-    SignInWindows signInWindows() { return signIns; }
 
     ListChanges listChanges() { return listChanges; }
 
