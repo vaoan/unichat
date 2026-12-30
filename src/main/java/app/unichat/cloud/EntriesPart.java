@@ -109,8 +109,8 @@ final class EntriesPart implements AccountPart {
             mine.put(k, s);
             account.put(k, s);
         }
-        boolean adopted = adopt(changes(mine, here, scope));
-        Here after = adopted ? here(scope) : here;
+        Map<String, @Nullable JsonNode> taken = changes(mine, here, scope);
+        boolean adopted = adopt(taken);
         boolean up = stamp == null || !Stamps.hash(account).equals(Stamps.hash(theirs));
         if (up) {
             dav.mkdirs(remotePath.substring(0, remotePath.lastIndexOf('/')));
@@ -120,7 +120,7 @@ final class EntriesPart implements AccountPart {
         seenStamp = stamp;
         lastAccount = account;
         Settings.get().set(baseKey, BASE_KIND + Stamps.hash(account));
-        save(new State(mine, seen(st.seen(), after, scope)));
+        save(new State(mine, seen(st.seen(), here, scope, taken)));
         return up ? SyncedPart.Action.UPLOAD : adopted ? SyncedPart.Action.ADOPT : SyncedPart.Action.NOTHING;
     }
 
@@ -150,17 +150,28 @@ final class EntriesPart implements AccountPart {
         return any;
     }
 
-    /** What's seen here from now on: as it is after this round, for every key within scope a family can say of. */
-    private static Map<String, JsonNode> seen(Map<String, JsonNode> was, Here after, Predicate<String> scope) {
+    /**
+     * What's seen here from now on: as it was read at the round's start, for every key within scope a family can say of,
+     * and what was {@code taken} in as it came. Never read again after taking in: a change made here meanwhile is one
+     * the next round notes, and what a family left out of what came (a list's cap) is a removal it notes, so every
+     * computer ends agreeing instead of taking it in every round.
+     */
+    private static Map<String, JsonNode> seen(Map<String, JsonNode> was, Here here, Predicate<String> scope,
+                                              Map<String, @Nullable JsonNode> taken) {
         Map<String, JsonNode> out = new TreeMap<>(was);
         java.util.SortedSet<String> keys = new TreeSet<>(was.keySet());
-        keys.addAll(after.values().keySet());
+        keys.addAll(here.values().keySet());
         for (String k : keys) {
-            if (!scope.test(k) || !after.has(k)) continue;
-            JsonNode v = after.values().get(k);
+            if (!scope.test(k) || !here.has(k)) continue;
+            JsonNode v = here.values().get(k);
             if (v != null) out.put(k, v);
-            else if (after.knows(k)) out.remove(k);
+            else if (here.knows(k)) out.remove(k);
         }
+        taken.forEach((k, v) -> {
+            if (!here.knows(k)) return; // a chat not here: what came for it says nothing of what's here
+            if (v == null) out.remove(k);
+            else out.put(k, v);
+        });
         return out;
     }
 

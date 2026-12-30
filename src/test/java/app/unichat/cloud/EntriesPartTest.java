@@ -37,11 +37,15 @@ class EntriesPartTest {
     /** One computer: what it holds, in memory, and the part over it (its file of entries in its own folder). */
     private final class Computer {
         final String name;
-        final Map<String, String> held = new TreeMap<>();
+        final TreeMap<String, String> held = new TreeMap<>();
         /** Keys it can't tell of: missing here, never a removal. */
         final Set<String> unknown = new java.util.HashSet<>();
         EntriesPart part;
         int adopted;
+        /** What the person does here while a round takes something in (between its reading and its writing). */
+        Runnable whileAdopting = () -> { };
+        /** How many keys it keeps of what it holds (a list with a cap of its own, the recents' 60). */
+        int cap = Integer.MAX_VALUE;
 
         Computer(String name) {
             this.name = name;
@@ -59,6 +63,8 @@ class EntriesPartTest {
                     if (v == null) held.remove(k);
                     else held.put(k, v.asText());
                 });
+                while (held.size() > cap) held.remove(held.lastKey());
+                whileAdopting.run();
                 return true;
             })), now -> Bundle.of(name, now, held, null), b -> {
                 Map<String, JsonNode> out = new TreeMap<>();
@@ -69,6 +75,52 @@ class EntriesPartTest {
 
         Action sync(WebDav dav, long second) throws java.io.IOException {
             return part.sync(dav, T.plusSeconds(second));
+        }
+    }
+
+    @Test
+    void aChangeMadeHereWhileARoundTakesSomethingInIsNeverUndone() throws Exception {
+        try (FakeDav cloud = new FakeDav("u", "p")) {
+            WebDav dav = new WebDav(cloud.url(), "u", "p");
+            Computer a = new Computer("a");
+            Computer b = new Computer("b");
+            a.held.put("draft", "hel");
+            a.sync(dav, 1);
+            b.sync(dav, 2);
+            b.held.put("theme", "dark");
+            b.sync(dav, 3);
+            a.whileAdopting = () -> a.held.put("draft", "hello"); // typed while the round brought the theme
+            a.sync(dav, 4);
+            a.whileAdopting = () -> { };
+            a.sync(dav, 5);
+            b.sync(dav, 6);
+            assertEquals("hello", a.held.get("draft"), "never put back as it was");
+            assertEquals("hello", b.held.get("draft"));
+        }
+    }
+
+    @Test
+    void aFamilyThatKeepsOnlySomeOfWhatCameStopsTakingItInAndEveryComputerAgrees() throws Exception {
+        try (FakeDav cloud = new FakeDav("u", "p")) {
+            WebDav dav = new WebDav(cloud.url(), "u", "p");
+            Computer a = new Computer("a");
+            Computer b = new Computer("b");
+            a.cap = 2;
+            b.cap = 2;
+            a.held.put("1", "x");
+            a.held.put("2", "x");
+            b.held.put("0", "y");
+            b.held.put("3", "y");
+            for (int i = 1; i <= 4; i++) {
+                a.sync(dav, 2L * i);
+                b.sync(dav, 2L * i + 1);
+            }
+            int took = a.adopted + b.adopted;
+            assertEquals(Action.NOTHING, a.sync(dav, 20), "what its cap left out isn't taken in again and again");
+            assertEquals(Action.NOTHING, b.sync(dav, 21));
+            assertEquals(took, a.adopted + b.adopted);
+            assertEquals(a.held, b.held, "the same on both");
+            assertEquals(2, a.held.size());
         }
     }
 
