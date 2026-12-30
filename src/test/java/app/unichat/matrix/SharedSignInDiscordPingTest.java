@@ -34,13 +34,14 @@ class SharedSignInDiscordPingTest {
     @AfterEach
     void forget() {
         app.unichat.settings.Settings.get().set(REFUSED, null);
+        app.unichat.settings.Settings.get().set(REFUSED + ".replaced", null);
     }
 
     private SharedSignIn signIn(SharedSignIn.BotQuery bot) {
         return new SharedSignIn(n -> null, n -> { }, (n, c) -> {
             botCommands.add(c);
             return bot.query(n, c);
-        }, Duration.ofDays(365), new RefusedValues(REFUSED), () -> AT);
+        }, Duration.ofDays(365), new RefusedValues(REFUSED), new SettingMap(REFUSED + ".replaced"), () -> AT);
     }
 
     private static List<SharedSession> discord() {

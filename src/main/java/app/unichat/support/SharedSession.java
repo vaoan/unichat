@@ -21,6 +21,8 @@ public record SharedSession(String bridge, String account, Instant at, boolean g
      * the rest of the sessions here ({@code cloud}).
      */
     public static final String REFUSED = "cloud.sessions.refused";
+    /** The machine-only setting with when each account's working values here were last replaced by the vault's. */
+    public static final String REPLACED = "cloud.sessions.replaced";
 
     public SharedSession { // lgtm[java/internal-representation-exposure] fields is Map.copyOf, unmodifiable: nothing outside can change it through the accessor
         fields = Map.copyOf(fields);

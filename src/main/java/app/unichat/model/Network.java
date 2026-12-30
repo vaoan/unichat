@@ -76,7 +76,11 @@ public enum Network {
         for (Network n : values()) if (n.protocolId.equals(p)) return n;
         return switch (p) {
             case "discordgo" -> DISCORD; // mautrix-discord (legacy; v0.7.7 and v0.7.8) names itself so in m.bridge (portal.go)
-            case "messenger", "meta" -> MESSENGER;
+            // bridgev2 sends each connector's BeeperBridgeType in m.bridge: mautrix-meta's "facebookgo" and "instagramgo",
+            // mautrix-slack's "slackgo" (connector.go GetName)
+            case "facebookgo", "messenger", "meta" -> MESSENGER;
+            case "instagramgo" -> INSTAGRAM;
+            case "slackgo" -> SLACK;
             case "googlemessages", "gmessage", "sms" -> GOOGLE_MESSAGES;
             case "x", "twitterdm" -> X;
             default -> null;

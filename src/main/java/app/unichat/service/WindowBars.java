@@ -49,7 +49,15 @@ final class WindowBars implements Bars {
 
     @Override
     public List<AccountAlert> alerts() {
-        return AccountAlerts.foot(accountAlerts());
+        List<AccountAlert> out = new java.util.ArrayList<>(AccountAlerts.waitingForPin(sharedSignIns()));
+        out.addAll(AccountAlerts.foot(accountAlerts()));
+        return out;
+    }
+
+    /** The latest outcome of each account signed in from the vault; none without a bridge service. */
+    private List<SignInOutcome> sharedSignIns() {
+        BridgeAccess b = views.service().bridgeAccess();
+        return b == null ? List.of() : b.sharedSignIns();
     }
 
     private List<AccountAlerts.Alert> accountAlerts() {
@@ -86,7 +94,10 @@ final class WindowBars implements Bars {
 
     @Override
     public void fixAlert(Network n) {
-        views.states().of(window).showSheet(new WindowState.Sheet(WindowState.Sheet.Kind.SETTINGS, n, app.unichat.api.SignIns.PAGE));
+        // Waiting for a PIN: the accounts page, where it's typed; otherwise a new sign-in.
+        boolean pin = sharedSignIns().stream().anyMatch(o -> o.network() == n && o.state() == SignInOutcome.State.NEEDS_PIN);
+        String page = pin ? app.unichat.service.pages.Book.ACCOUNTS : app.unichat.api.SignIns.PAGE;
+        views.states().of(window).showSheet(new WindowState.Sheet(WindowState.Sheet.Kind.SETTINGS, n, page));
     }
 
     @Override

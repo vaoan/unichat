@@ -92,6 +92,7 @@ final class SharedSignIn implements SignsInShared {
     private final BotQuery bot;
     private final Duration wait;
     private final RefusedValues kept;
+    private final SettingMap replaced;
     private final java.time.InstantSource clock;
     /**
      * Account key and values' hash → when a sign-in that failed for a reason not the values' goes again (1 minute,
@@ -121,8 +122,6 @@ final class SharedSignIn implements SignsInShared {
      * renew the session itself would otherwise take each other's in turn, a login each round.
      */
     static final Duration REPLACE_EVERY = Duration.ofHours(24);
-    /** Account key → when its working values here were last replaced by the vault's. */
-    private final Map<String, Instant> replacedAt = new ConcurrentHashMap<>();
     /**
      * Account keys whose working values here are being replaced by the vault's: only their success is shown (they work
      * meanwhile), a failure or refusal is quiet and its retry waits.
@@ -138,12 +137,14 @@ final class SharedSignIn implements SignsInShared {
     /**
      * @param logins a network's login API, null when it has none (no local server)
      * @param wait   how long the Discord bot is given to answer the token
-     * @param kept   the values the bridges refused, kept across launches: never tried again until they change
+     * @param kept     the values the bridges refused, kept across launches: never tried again until they change
+     * @param replaced when each account's working values here were last replaced by the vault's, kept across launches
      * @param clock  when a failure is tried again
      */
-    SharedSignIn(Function<Network, @Nullable BridgeLogin> logins, Preparer prepare, BotQuery bot, Duration wait, RefusedValues kept,
+    SharedSignIn(Function<Network, @Nullable BridgeLogin> logins, Preparer prepare, BotQuery bot, Duration wait, RefusedValues kept, SettingMap replaced,
                  java.time.InstantSource clock) {
         this.kept = kept;
+        this.replaced = replaced;
         this.clock = clock;
         this.logins = logins;
         this.prepare = prepare;
@@ -304,10 +305,11 @@ final class SharedSignIn implements SignsInShared {
         Retry due = retries.get(tried);
         if (due != null && !due.due(clock.instant())) return null;
         SignInOutcome o = attempt(s, n, hash);
-        boolean replaced = replacing.remove(s.key());
+        boolean wasReplacing = replacing.remove(s.key());
+        if (o != null && o.state() == State.SIGNED_IN) System.err.println("Shared sign-in: " + s.bridge() + " signed in with the vault's session");
         if (o != null && o.state() == State.FAILED && !kept.refused(s.key(), hash)) retryLater(s.key(), hash);
         else if (o != null) retries.remove(tried);
-        if (replaced && o != null && o.state() == State.FAILED) {
+        if (wasReplacing && o != null && o.state() == State.FAILED) {
             System.err.println("Shared sign-in: " + s.bridge() + " kept its own values, the vault's didn't go in");
             return null;
         }
@@ -579,11 +581,21 @@ final class SharedSignIn implements SignsInShared {
     private boolean keptHere(SharedSession s) {
         if (!otherSessionHere(s)) return true;
         Instant now = clock.instant();
-        Instant last = replacedAt.get(s.key());
+        Instant last = lastReplaced(s.key());
         if (last != null && now.isBefore(last.plus(REPLACE_EVERY))) return true;
-        replacedAt.put(s.key(), now);
+        replaced.put(s.key(), now.toString());
         replacing.add(s.key());
         return false;
+    }
+
+    /** When {@code key}'s working values here were last replaced by the vault's, by this launch or an earlier one. */
+    private @Nullable Instant lastReplaced(String key) {
+        String at = replaced.get(key);
+        try {
+            return at == null ? null : Instant.parse(at);
+        } catch (java.time.format.DateTimeParseException e) {
+            return null; // not a time: as if never replaced
+        }
     }
 
     /** Signed in here already (by hand, or on an earlier launch): left alone, and not asked again for these values. */
