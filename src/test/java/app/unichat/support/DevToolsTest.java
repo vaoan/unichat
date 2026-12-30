@@ -13,59 +13,26 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 /** A debugging socket that never opens says so as its own failure (the sign-in tells the person in their words). */
 class DevToolsTest {
     /**
-     * A WebSocket server on loopback that answers each handshake only once {@code answer} lets it: a Chrome slow to
-     * open its socket, as on a loaded machine.
-     */
-    private static java.net.ServerSocket heldHandshake(java.util.concurrent.CountDownLatch answer) throws java.io.IOException {
-        java.net.ServerSocket server = new java.net.ServerSocket(0, 1, InetAddress.getLoopbackAddress());
-        Thread.ofVirtual().name("held-handshake").start(() -> {
-            try (java.net.Socket s = server.accept()) {
-                var in = new java.io.BufferedReader(new java.io.InputStreamReader(s.getInputStream(), java.nio.charset.StandardCharsets.US_ASCII));
-                String key = "";
-                for (String line = in.readLine(); line != null && !line.isEmpty(); line = in.readLine()) {
-                    if (line.toLowerCase(java.util.Locale.ROOT).startsWith("sec-websocket-key:")) key = line.substring(line.indexOf(':') + 1).trim();
-                }
-                answer.await();
-                String accept = java.util.Base64.getEncoder().encodeToString(java.security.MessageDigest.getInstance("SHA-1")
-                        .digest((key + "258EAFA5-E914-47DA-95CA-C5AB0DC85B11").getBytes(java.nio.charset.StandardCharsets.US_ASCII)));
-                s.getOutputStream().write(("HTTP/1.1 101 Switching Protocols\r\nUpgrade: websocket\r\nConnection: Upgrade\r\n"
-                        + "Sec-WebSocket-Accept: " + accept + "\r\n\r\n").getBytes(java.nio.charset.StandardCharsets.US_ASCII));
-                s.getOutputStream().flush();
-                var _ = s.getInputStream().read(); // held open until the client goes
-            } catch (java.io.IOException | InterruptedException | java.security.NoSuchAlgorithmException ended) {
-                // the test is over
-            }
-        });
-        return server;
-    }
-
-    /** Whether {@code t} is parked in an untimed wait for a future (not one with a deadline of its own). */
-    private static boolean waitingWithNoLimit(Thread t) {
-        return t.getState() == Thread.State.WAITING && java.util.Arrays.stream(t.getStackTrace())
-                .anyMatch(f -> "waitingGet".equals(f.getMethodName()) && f.getClassName().endsWith("CompletableFuture"));
-    }
-
-    /**
      * {@code WebBarsUiTest} failed under load with "The browser's debugging socket didn't open": every connection had
      * 5 seconds, a guess, and the tests' own Chrome took longer. The tests connect with no limit of their own.
      */
     @Test
     void aSocketSlowToOpenIsWaitedForWithNoLimit() throws Exception {
-        java.util.concurrent.CountDownLatch answer = new java.util.concurrent.CountDownLatch(1);
-        try (java.net.ServerSocket server = heldHandshake(answer); HttpClient http = HttpClient.newHttpClient()) {
+        try (HttpClient http = HttpClient.newHttpClient(); HeldHandshake chrome = new HeldHandshake()) {
             java.util.concurrent.CompletableFuture<DevTools> opened = new java.util.concurrent.CompletableFuture<>();
             Thread connecting = Thread.ofPlatform().name("connecting").start(() -> {
                 try {
-                    opened.complete(DevTools.connect(http, "ws://127.0.0.1:" + server.getLocalPort() + "/devtools"));
+                    opened.complete(DevTools.connect(http, chrome.url()));
                 } catch (java.io.IOException | InterruptedException | RuntimeException e) {
                     opened.completeExceptionally(e);
                 }
             });
             try {
-                while (connecting.isAlive() && !waitingWithNoLimit(connecting)) Thread.onSpinWait();
-                assertTrue(waitingWithNoLimit(connecting), "it waits for the socket with no deadline of its own: " + opened);
+                while (connecting.isAlive() && !HeldHandshake.waitingOnAFuture(connecting, false)) Thread.onSpinWait();
+                assertTrue(HeldHandshake.waitingOnAFuture(connecting, false), "it waits for the socket with no deadline of its own: " + opened);
             } finally {
-                answer.countDown(); // before the client closes: close() waits for a handshake still held
+                chrome.answer(); // before the client closes: close() waits for a handshake still going
+                var _ = opened.thenAccept(DevTools::close); // and for a socket open: one nobody waits for any more is closed
             }
             try (DevTools tools = opened.get()) {
                 assertNotNull(tools, "open once it answers");
@@ -75,15 +42,16 @@ class DevToolsTest {
 
     @Test
     void aSocketNotOpenWithinItsPatienceIsUnreachable() throws Exception {
-        java.util.concurrent.CountDownLatch answer = new java.util.concurrent.CountDownLatch(1);
         HttpClient http = HttpClient.newHttpClient(); // NOPMD: CloseResource, ended with shutdownNow: close() would wait for the handshake held
-        try (java.net.ServerSocket server = heldHandshake(answer)) {
-            assertThrows(DevTools.Unreachable.class, () -> DevTools.connect(http, "ws://127.0.0.1:" + server.getLocalPort() + "/devtools", java.time.Duration.ZERO));
+        try (HeldHandshake chrome = new HeldHandshake()) {
+            assertThrows(DevTools.Unreachable.class, () -> DevTools.connect(http, chrome.url(), java.time.Duration.ZERO));
+            chrome.answer();
+            chrome.left().get(); // the socket that opened after its patience is closed, not left open for good
         } finally {
             http.shutdownNow();
-            answer.countDown();
         }
     }
+
     @Test
     void aSocketThatNeverOpensIsUnreachable() throws Exception {
         HttpServer plain = HttpServer.create(new InetSocketAddress(InetAddress.getLoopbackAddress(), 0), 0);

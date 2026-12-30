@@ -31,6 +31,8 @@ final class ChromeTabs {
     static final String BLANK = "about:blank";
     /** The most a page's answer may hold: what a step reads is a token, a few hundred characters. */
     static final int MOST_PAGE_CHARS = 4096;
+    /** How long the sign-in waits for Chrome's debugging socket to open before it says so. */
+    static final Duration CONNECT_PATIENCE = Duration.ofSeconds(5);
 
     private final int port;
 
@@ -75,10 +77,10 @@ final class ChromeTabs {
         }
     }
 
-    /** A debugging connection within 5 seconds, or a failure said in the person's words. */
+    /** A debugging connection within {@link #CONNECT_PATIENCE}, or a failure said in the person's words. */
     static DevTools connect(String url) throws IOException, InterruptedException {
         try {
-            return DevTools.connect(HttpClients.Kind.LOCAL.client(), url, Duration.ofSeconds(5));
+            return DevTools.connect(HttpClients.Kind.LOCAL.client(), url, CONNECT_PATIENCE);
         } catch (DevTools.Unreachable e) {
             throw failure("login.chrome.noConnect", e);
         }

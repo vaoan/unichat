@@ -57,7 +57,10 @@ public final class DevTools implements WebSocket.Listener, AutoCloseable {
         CompletableFuture<WebSocket> opening = http.newWebSocketBuilder().buildAsync(URI.create(url), this);
         try {
             socket = patience == null ? opening.get() : opening.get(patience.toMillis(), TimeUnit.MILLISECONDS);
-        } catch (ExecutionException | TimeoutException e) {
+        } catch (ExecutionException e) {
+            throw new Unreachable(e);
+        } catch (TimeoutException e) {
+            var _ = opening.thenAccept(WebSocket::abort); // one that opens after its patience isn't left open
             throw new Unreachable(e);
         }
     }
