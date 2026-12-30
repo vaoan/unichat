@@ -39,4 +39,18 @@ public interface SignsInShared {
      * without it asks one with it through {@code h}'s box, and one with it lets in what its other computers ask.
      */
     default void handOver(Handover h) { /* a service without bridges has nothing to hand over */ }
+
+    /**
+     * The login step a sign-in of {@code n} by itself left for the person (Telegram's two-step password, after another
+     * computer let this one in): {@code n}'s sign-in opens there, so only that is typed; null when none is left.
+     */
+    default app.unichat.api.BridgeSignIn.@org.jspecify.annotations.Nullable Step leftAt(Network n) { return null; }
+
+    /**
+     * What the person typed at {@code asked} of {@code n}'s sign-in ({@code values}, by field id), and the step it led to:
+     * Telegram's two-step password, once Telegram took it, is kept sealed in the vault for the person's other computers.
+     * Nothing else is kept; nothing is logged.
+     */
+    default void answered(Network n, app.unichat.api.BridgeSignIn.Step asked, java.util.Map<String, String> values,
+                          app.unichat.api.BridgeSignIn.Step next) { /* nothing kept without bridges */ }
 }

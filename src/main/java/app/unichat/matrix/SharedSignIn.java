@@ -9,7 +9,7 @@ import app.unichat.model.Network;
 import app.unichat.service.SignInOutcome;
 import app.unichat.service.SignInOutcome.State;
 import app.unichat.service.SignsInShared;
-import app.unichat.settings.KeptPins;
+import app.unichat.settings.KeptSecrets;
 import app.unichat.support.SharedSession;
 import app.unichat.support.Threads;
 import org.jspecify.annotations.Nullable;
@@ -94,8 +94,8 @@ final class SharedSignIn implements SignsInShared {
     private final Duration wait;
     private final RefusedValues kept;
     private final SettingMap replaced;
-    /** The kept PINs refused here (a hash by account), kept across launches: never submitted again by themselves. */
-    private final SettingMap refusedPins = new SettingMap(SharedSession.REFUSED_PINS);
+    /** The kept PINs and Telegram passwords ({@link KeptAnswers}): from the vault, never one refused here. */
+    private final KeptAnswers answers;
     private final java.time.InstantSource clock;
     /**
      * Account key and values' hash → when a sign-in that failed for a reason not the values' goes again (1 minute,
@@ -136,6 +136,13 @@ final class SharedSignIn implements SignsInShared {
     private final java.util.concurrent.ScheduledExecutorService handoffTimer = Threads.oneTimer("telegram-handoff");
     /** Telegram, let in from another computer of the person's or letting one in. */
     private final TelegramHandoff telegram;
+    /** How long a login step left for the person is offered: mautrix-telegram ends a login 10 minutes after it began. */
+    static final Duration LEFT_FOR = Duration.ofMinutes(10);
+
+    /** A login step left for the person ({@link #leftAt}), and when. */
+    private record Left(BridgeSignIn.Step step, Instant at) {}
+
+    private volatile @Nullable Left leftForPerson;
 
     /**
      * @param logins a network's login API, null when it has none (no local server)
@@ -149,6 +156,7 @@ final class SharedSignIn implements SignsInShared {
         this.kept = kept;
         this.replaced = replaced;
         this.clock = clock;
+        this.answers = new KeptAnswers(clock);
         this.logins = logins;
         this.prepare = prepare;
         this.bot = bot;
@@ -157,8 +165,10 @@ final class SharedSignIn implements SignsInShared {
             @Override public void tell(SignInOutcome o) { SharedSignIn.this.tell(o); }
 
             @Override public void untell(Network n, String account) { forget(key(n, account)); }
+
+            @Override public void password(BridgeSignIn.Step step) { leftForPerson = new Left(step, clock.instant()); }
         };
-        this.telegram = new TelegramHandoff(logins, prepare, new TelegramAsk(lines, clock), new TelegramAccept(clock), (after, pass) -> {
+        this.telegram = new TelegramHandoff(logins, prepare, new TelegramAsk(lines, clock, answers), new TelegramAccept(clock), (after, pass) -> {
             try {
                 var _ = handoffTimer.schedule(pass, after.toMillis(), TimeUnit.MILLISECONDS);
             } catch (java.util.concurrent.RejectedExecutionException e) {
@@ -170,6 +180,22 @@ final class SharedSignIn implements SignsInShared {
     @Override
     public void handOver(app.unichat.service.Handover h) {
         telegram.use(h);
+    }
+
+    @Override
+    public BridgeSignIn.@Nullable Step leftAt(Network n) {
+        Left left = leftForPerson;
+        return n == Network.TELEGRAM && left != null && clock.instant().isBefore(left.at().plus(LEFT_FOR)) ? left.step() : null;
+    }
+
+    @Override
+    public void answered(Network n, BridgeSignIn.Step asked, Map<String, String> values, BridgeSignIn.Step next) {
+        if (n != Network.TELEGRAM) return;
+        if (next.isComplete() || !next.loginId().equals(asked.loginId())) leftForPerson = null;
+        String id = next.userLoginId();
+        if (!next.isComplete() || id == null || !TelegramAsk.passwordStep(asked)) return;
+        asked.fields().stream().filter(f -> "password".equals(f.type())).map(f -> values.get(f.id())).filter(java.util.Objects::nonNull)
+                .findFirst().ifPresent(p -> answers.took(app.unichat.settings.KeptSecrets.Kind.PASSWORD, app.unichat.support.HandoffRequest.TELEGRAM, id, p));
     }
 
     /** {@code r} runs when a line goes. */
@@ -250,7 +276,7 @@ final class SharedSignIn implements SignsInShared {
         try {
             return CompletableFuture.supplyAsync(work, one);
         } catch (java.util.concurrent.RejectedExecutionException e) {
-            return CompletableFuture.completedFuture(new SignInOutcome(n, account, State.FAILED, null));
+            return CompletableFuture.completedFuture(new SignInOutcome(n, account, State.FAILED, app.unichat.support.I18n.t("sharedSignIn.stopped")));
         }
     }
 
@@ -364,7 +390,8 @@ final class SharedSignIn implements SignsInShared {
         synchronized (latest) {
             was = latest.get(s.key());
         }
-        return was != null && was.state() == State.SIGNING_IN ? tell(new SignInOutcome(n, s.account(), State.FAILED, null)) : null;
+        return was != null && was.state() == State.SIGNING_IN
+                ? tell(new SignInOutcome(n, s.account(), State.FAILED, app.unichat.support.I18n.t("sharedSignIn.stopped"))) : null;
     }
 
     private @Nullable SignInOutcome throughBridge(SharedSession s, Network n, String hash) throws IOException, InterruptedException {
@@ -446,7 +473,7 @@ final class SharedSignIn implements SignsInShared {
         } catch (InterruptedException e) {
             Thread.currentThread().interrupt();
             waiting.remove(key);
-            return tell(new SignInOutcome(n, account, State.FAILED, null));
+            return tell(new SignInOutcome(n, account, State.FAILED, app.unichat.support.I18n.t("sharedSignIn.stopped")));
         } catch (IOException | RuntimeException e) {
             System.err.println("Shared sign-in: " + w.session().bridge() + "'s PIN couldn't be sent (" + e.getClass().getSimpleName() + ")");
             String why = scrub(scrub(e.getMessage(), w.session()), pin);
@@ -472,7 +499,7 @@ final class SharedSignIn implements SignsInShared {
             if (LOGIN_GONE.equals(e.errcode())) {
                 waiting.remove(s.key());
                 if (mayStartAgain) return fromStart(w.api(), s, n, w.hash(), pin);
-                return tell(new SignInOutcome(n, s.account(), State.FAILED, null));
+                return tell(new SignInOutcome(n, s.account(), State.FAILED, app.unichat.support.I18n.t("sharedSignIn.loginGone")));
             }
             waiting.put(s.key(), w);
             if (e.refused()) forgetPin(s, pin); // a 5xx is the bridge's trouble, not the PIN's
@@ -491,32 +518,22 @@ final class SharedSignIn implements SignsInShared {
 
     /** The PIN kept for {@code s}'s account (from the vault), null when none or one refused here before. */
     private @Nullable String keptPin(SharedSession s) {
-        String pin = KeptPins.pin(s.bridge(), s.account());
-        return pin == null || pinHash(s, pin).equals(refusedPins.get(s.key())) ? null : pin;
+        return answers.toSend(KeptSecrets.Kind.PIN, s.bridge(), s.account());
     }
 
     /** {@code pin}, which its network took, kept with the vault's secrets: the person's other computers sign in with it. */
     private void keepPin(SharedSession s, String pin) {
-        refusedPins.remove(s.key());
-        KeptPins.keep(s.bridge(), s.account(), pin, clock.instant());
+        answers.took(KeptSecrets.Kind.PIN, s.bridge(), s.account(), pin);
     }
 
-    /**
-     * A PIN its network refused is never submitted by itself again: here (by its hash), and on every computer when it was
-     * the kept one (marked refused, newer than the PIN, so no computer that still has it brings it back).
-     */
+    /** A PIN its network refused is never submitted by itself again ({@link KeptAnswers#refused}). */
     private void forgetPin(SharedSession s, String pin) {
-        refusedPins.put(s.key(), pinHash(s, pin));
-        if (pin.equals(KeptPins.pin(s.bridge(), s.account()))) KeptPins.refuse(s.bridge(), s.account(), clock.instant());
-    }
-
-    private static String pinHash(SharedSession s, String pin) {
-        return app.unichat.support.Hashes.sha256(s.key() + ":" + pin);
+        answers.refused(KeptSecrets.Kind.PIN, s.bridge(), s.account(), pin);
     }
 
     /** {@code text} without {@code s}'s values nor its kept PIN. */
     private static @Nullable String cleaned(@Nullable String text, SharedSession s) {
-        String pin = KeptPins.pin(s.bridge(), s.account());
+        String pin = KeptSecrets.get(KeptSecrets.Kind.PIN, s.bridge(), s.account());
         String out = scrub(text, s);
         return out == null || pin == null ? out : scrub(out, pin);
     }
@@ -568,7 +585,7 @@ final class SharedSignIn implements SignsInShared {
             // The token was sent (an interrupt never stops a send that started): only the wait for its reply ends.
             asking.interrupt();
             System.err.println("Shared sign-in: discord's bot didn't answer in time");
-            return tell(new SignInOutcome(n, s.account(), State.FAILED, null));
+            return tell(new SignInOutcome(n, s.account(), State.FAILED, app.unichat.support.I18n.t("sharedSignIn.botNoAnswer")));
         } catch (InterruptedException e) {
             asking.interrupt();
             throw e;
@@ -663,7 +680,7 @@ final class SharedSignIn implements SignsInShared {
     private SignInOutcome refusedValues(SharedSession s, Network n, String hash, @Nullable String why) {
         kept.refuse(s.key(), hash);
         System.err.println("Shared sign-in: " + s.bridge() + " refused its values");
-        return tell(new SignInOutcome(n, s.account(), State.FAILED, why));
+        return tell(new SignInOutcome(n, s.account(), State.FAILED, why == null ? app.unichat.support.I18n.t("sharedSignIn.refused") : why));
     }
 
     /** What an account's line says now; failed when it has none (nothing waits for it). */
@@ -672,7 +689,8 @@ final class SharedSignIn implements SignsInShared {
         synchronized (latest) {
             was = latest.get(key(n, account));
         }
-        return was != null && was.state() != State.NEEDS_PIN ? was : tell(new SignInOutcome(n, account, State.FAILED, null));
+        return was != null && was.state() != State.NEEDS_PIN ? was
+                : tell(new SignInOutcome(n, account, State.FAILED, app.unichat.support.I18n.t("sharedSignIn.nothingWaits")));
     }
 
     private static String key(Network n, String account) {

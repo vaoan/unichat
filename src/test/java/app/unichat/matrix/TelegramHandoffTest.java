@@ -1,7 +1,6 @@
 package app.unichat.matrix;
 
 import app.unichat.api.Computer;
-import app.unichat.model.Network;
 import app.unichat.service.Handover;
 import app.unichat.service.SignInOutcome;
 import app.unichat.service.SignInOutcome.State;
@@ -10,21 +9,13 @@ import app.unichat.settings.Settings;
 import app.unichat.support.HandoffBox;
 import app.unichat.support.HandoffRequest;
 import org.jspecify.annotations.Nullable;
-import org.junit.jupiter.api.AfterEach;
-import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 
-import java.io.IOException;
 import java.time.Duration;
 import java.time.Instant;
-import java.time.InstantSource;
-import java.util.ArrayList;
 import java.util.List;
-import java.util.Map;
-import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.CopyOnWriteArrayList;
 import java.util.concurrent.atomic.AtomicInteger;
-import java.util.concurrent.atomic.AtomicReference;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
@@ -33,147 +24,10 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 /**
  * Telegram let in on a computer of the person's by another of theirs, each with its own (fake) bridge, through a vault
  * both read and write (in memory, as {@code cloud/Handoffs} keeps it): the ask travels, the token is accepted once and
- * renewed, each side has its deadline, a computer already signed in asks nothing, the account's password is told, and
- * every other failure is quiet and tried again later.
+ * renewed, each side has its deadline, a computer already signed in asks nothing, the account's password is asked of the
+ * person or sent from the vault, and every other failure says why and is tried again later.
  */
-class TelegramHandoffTest {
-    private static final String DESK = "3d8c5b5a-2f3e-4e2a-9c73-8b4f9e3a4d66";
-    private static final String LAPTOP = "2c7b4a4f-1e2d-4d1f-8b62-7a3e8d2f3c55";
-    private static final Instant SEEN = Instant.parse("2026-12-30T09:00:00Z");
-    private static final Computer DESK_WITH_TELEGRAM = new Computer(DESK, "Escritorio", SEEN, List.of(new Computer.Signed("telegram", "@ana", true, "777")));
-    private static final Computer LAPTOP_WITHOUT = new Computer(LAPTOP, "Portátil", SEEN, List.of(new Computer.Signed("whatsapp", "Casa", true)));
-
-    private final AtomicReference<Instant> now = new AtomicReference<>(Instant.parse("2026-12-30T10:00:00Z"));
-    private final InstantSource clock = new InstantSource() {
-        @Override public Instant instant() { return now.get(); }
-    };
-    /** The vault both computers ask through: each one's ask by its machine. */
-    private final Map<String, HandoffRequest> vault = new ConcurrentHashMap<>();
-    private final List<AutoCloseable> closing = new ArrayList<>();
-    private @Nullable String offWas;
-
-    @FunctionalInterface
-    interface Posting {
-        void run() throws IOException;
-    }
-
-    /** One computer: its bridge, its passes, and what it said. */
-    private final class Side {
-        final FakeTelegramBridge bridge = new FakeTelegramBridge();
-        final List<SignInOutcome> lines = new CopyOnWriteArrayList<>();
-        final List<SignInOutcome> ended = new CopyOnWriteArrayList<>();
-        final List<String> told = new CopyOnWriteArrayList<>();
-        final AtomicInteger prepared = new AtomicInteger();
-        final AtomicInteger reads = new AtomicInteger();
-        volatile boolean bridgeStarts = true;
-        volatile boolean vaultOpen = true;
-        final TelegramHandoff handoff;
-        /** When each pass asked for the next, and the pass itself. */
-        final List<Duration> waits = new CopyOnWriteArrayList<>();
-        final List<Runnable> passes = new CopyOnWriteArrayList<>();
-        /** Runs as each ask goes up, before it's in the vault. */
-        volatile Posting onPost = () -> { };
-
-        Side(String machine, String name, List<Computer> others) throws IOException {
-            this(machine, name, others, Duration.ZERO);
-        }
-
-        /** {@code behind}: how far this computer's clock is behind the other's. */
-        Side(String machine, String name, List<Computer> others, Duration behind) throws IOException {
-            closing.add(bridge);
-            TelegramAsk.Lines shown = new TelegramAsk.Lines() {
-                @Override public void tell(SignInOutcome o) {
-                    lines.removeIf(l -> l.account().equals(o.account()));
-                    lines.add(o);
-                }
-
-                @Override public void untell(Network n, String account) { lines.removeIf(l -> l.account().equals(account)); }
-            };
-            handoff = new TelegramHandoff(n -> n == Network.TELEGRAM ? bridge.api() : null, n -> {
-                prepared.incrementAndGet();
-                if (!bridgeStarts) throw new IOException("Telegram's keys are missing");
-            }, new TelegramAsk(shown, () -> now.get().minus(behind)), new TelegramAccept(clock), (wait, pass) -> {
-                waits.add(wait);
-                passes.add(pass);
-            });
-            handoff.use(new Handover(box(machine, name), () -> others, ended::add, told::add));
-        }
-
-        HandoffBox box(String machine, String name) {
-            return new HandoffBox() {
-                @Override public void post(HandoffRequest ask) throws IOException {
-                    open();
-                    onPost.run();
-                    vault.put(machine, ask.from(machine, name));
-                }
-
-                @Override public void withdraw() throws IOException {
-                    open();
-                    vault.remove(machine);
-                }
-
-                @Override public boolean anyAsked() throws IOException {
-                    open();
-                    return vault.keySet().stream().anyMatch(m -> !m.equals(machine));
-                }
-
-                @Override public List<HandoffRequest> addressedHere() throws IOException {
-                    open();
-                    reads.incrementAndGet();
-                    return vault.values().stream().filter(r -> r.to().equals(machine) && now.get().isBefore(r.until())).toList();
-                }
-
-                private void open() throws IOException {
-                    // As Handoffs waits for its vault job: an interrupted thread's call fails at once.
-                    if (Thread.currentThread().isInterrupted()) throw new java.io.InterruptedIOException("Interrupted");
-                    if (!vaultOpen) throw new IOException("The vault isn't open here");
-                }
-            };
-        }
-
-        Duration pass() {
-            try {
-                return handoff.pass();
-            } catch (InterruptedException e) {
-                throw new IllegalStateException(e);
-            }
-        }
-
-        long requests(String path) {
-            return bridge.requests.stream().filter(r -> r.contains(path)).count();
-        }
-    }
-
-    @BeforeEach
-    void off() {
-        offWas = Settings.get().getString(TelegramHandoff.OFF);
-        Settings.get().set(TelegramHandoff.OFF, null);
-    }
-
-    @AfterEach
-    void close() throws Exception {
-        for (AutoCloseable c : closing) c.close(); // NOPMD: CloseResource, each bridge closed here, after its test
-        Settings.get().set(TelegramHandoff.OFF, offWas);
-    }
-
-    /** The laptop, without Telegram, and the desk, with it: each wait of the laptop's QR login is a turn of the desk's. */
-    private Side[] laptopAndDesk() throws IOException {
-        Side laptop = new Side(LAPTOP, "Portátil", List.of(DESK_WITH_TELEGRAM));
-        Side desk = new Side(DESK, "Escritorio", List.of(LAPTOP_WITHOUT));
-        desk.bridge.signedIn = true;
-        laptop.bridge.taken = desk.bridge.accepted::contains;
-        laptop.bridge.onWait = turnOf(desk);
-        return new Side[] {laptop, desk};
-    }
-
-    /** A wait of the asking computer's QR login: the other's turn, then a token's life goes by (none is answered forever). */
-    private Runnable turnOf(Side other) {
-        return () -> {
-            other.pass();
-            now.set(now.get().plusSeconds(27));
-        };
-    }
-
+class TelegramHandoffTest extends TelegramHandoffFixture {
     @Test
     void theAskTravelsAndTheComputerWithTelegramLetsTheOtherIn() throws Exception {
         Side[] both = laptopAndDesk();
@@ -244,12 +98,14 @@ class TelegramHandoffTest {
     }
 
     @Test
-    void anAskNobodyAnswersEndsQuietlyAtItsDeadlineAndIsAskedAgainLater() throws Exception {
+    void anAskNobodyAnswersEndsAtItsDeadlineSayingWhyAndIsAskedAgainLater() throws Exception {
         Side laptop = new Side(LAPTOP, "Portátil", List.of(DESK_WITH_TELEGRAM));
         laptop.bridge.onWait = () -> now.set(now.get().plusSeconds(27));
         laptop.pass();
-        assertTrue(laptop.lines.isEmpty(), "no line stays");
-        assertTrue(laptop.ended.isEmpty(), "nothing told");
+        SignInOutcome told = laptop.ended.get(0);
+        assertEquals(State.FAILED, told.state());
+        assertEquals(SignInTexts.telegramNoAnswer("Escritorio"), told.why(), "says why, as a notice too");
+        assertEquals(List.of(told), laptop.lines, "its line says so");
         assertTrue(vault.isEmpty(), "taken back");
         assertEquals(1, laptop.requests("/v3/login/cancel/Q1"), "the bridge's QR login cancelled");
         int shown = laptop.bridge.shown();
@@ -295,24 +151,7 @@ class TelegramHandoffTest {
     }
 
     @Test
-    void theAccountsPasswordIsToldAndNotAskedAgain() throws Exception {
-        Side[] both = laptopAndDesk();
-        Side laptop = both[0];
-        laptop.bridge.after = FakeTelegramBridge.After.PASSWORD;
-        laptop.pass();
-        SignInOutcome told = laptop.ended.get(0);
-        assertEquals(State.FAILED, told.state());
-        assertEquals(SignInTexts.needsTelegramPassword(), told.why());
-        assertEquals(List.of(told), laptop.lines, "its line offers signing in again by hand");
-        assertEquals(1, laptop.requests("/v3/login/cancel/Q1"));
-        assertTrue(vault.isEmpty());
-        now.set(now.get().plus(Duration.ofHours(2)));
-        laptop.pass();
-        assertEquals(1, laptop.requests("/v3/login/start/qr"), "the person signs in here by hand: never asked again");
-    }
-
-    @Test
-    void aBridgeThatDoesntStartOrAVaultNotOpenIsQuietAndTriedAgainLater() throws Exception {
+    void aBridgeThatDoesntStartIsQuietAndAVaultNotOpenSaysWhyBothTriedAgainLater() throws Exception {
         Side laptop = new Side(LAPTOP, "Portátil", List.of(DESK_WITH_TELEGRAM));
         laptop.bridgeStarts = false;
         laptop.pass();
@@ -325,12 +164,74 @@ class TelegramHandoffTest {
         laptop.pass();
         assertEquals(1, laptop.requests("/v3/login/start/qr"));
         assertEquals(1, laptop.requests("/v3/login/cancel/Q1"), "nowhere to ask: its login cancelled");
-        assertTrue(laptop.lines.isEmpty() && laptop.ended.isEmpty(), "quiet");
+        assertEquals(SignInTexts.telegramVaultDidntAnswer("Escritorio"), laptop.ended.get(0).why(), "says why");
         laptop.vaultOpen = true;
         laptop.bridge.onWait = () -> now.set(now.get().plusSeconds(27)); // nobody answers: it ends at its deadline
         now.set(now.get().plus(Duration.ofMinutes(2)));
         laptop.pass();
         assertEquals(2, laptop.requests("/v3/login/start/qr"), "tried again");
+    }
+
+    @Test
+    void theBridgeStoppingMidAskSaysWhyAndIsAskedAgainLater() throws Exception {
+        Side laptop = new Side(LAPTOP, "Portátil", List.of(DESK_WITH_TELEGRAM));
+        laptop.bridge.onWait = () -> laptop.bridge.running = false; // restarted by the watchdog as it waited
+        laptop.pass();
+        assertEquals(SignInTexts.telegramBridgeStopped("Escritorio"), laptop.ended.get(0).why());
+        assertTrue(vault.isEmpty(), "taken back");
+        laptop.bridge.running = true;
+        laptop.bridge.onWait = () -> now.set(now.get().plusSeconds(27));
+        now.set(now.get().plus(Retry.FIRST));
+        laptop.pass();
+        assertEquals(2, laptop.requests("/v3/login/start/qr"), "asked again after the wait");
+    }
+
+    @Test
+    void aBridgeRestartingWhileAnAskIsOpenIsLookedAtAgainWithinSeconds() throws Exception {
+        Side desk = desk(List.of(LAPTOP_WITHOUT));
+        desk.bridge.running = false; // the watchdog restarting it (the person's Mac: 5 disconnections in 10 min)
+        vault.put(LAPTOP, askOf(LAPTOP, ASK_ID, 1));
+        assertEquals(TelegramAccept.POLL, desk.pass(), "an ask is open here: soon again, not in a minute");
+        assertEquals(0, desk.requests("/v3/login/start"), "it never asks to be let in itself meanwhile");
+        desk.bridge.running = true;
+        desk.pass();
+        assertEquals(List.of(FakeTelegramBridge.token(1)), desk.bridge.accepted);
+    }
+
+    @Test
+    void aTokenTheBridgeCouldntTakeForItsOwnTroubleIsTriedAgain() throws Exception {
+        Side desk = desk(List.of(LAPTOP_WITHOUT));
+        desk.bridge.acceptAnswer = new FakeTelegramBridge.Answer(502, "{\"errcode\":\"M_UNKNOWN\",\"error\":\"restarting\"}");
+        vault.put(LAPTOP, askOf(LAPTOP, ASK_ID, 1));
+        desk.pass();
+        desk.bridge.acceptAnswer = null;
+        desk.pass();
+        assertEquals(List.of(FakeTelegramBridge.token(1)), desk.bridge.accepted, "the same token, once the bridge is back");
+        desk.bridge.acceptAnswer = new FakeTelegramBridge.Answer(410, "{\"errcode\":\"FI.MAU.TELEGRAM.TOKEN_EXPIRED\",\"error\":\"gone\"}");
+        vault.put(THIRD, new HandoffRequest("8b4c3d5e-6f70-4182-9d2e-3f4a5b6c7d8e", THIRD, "Otro", "telegram", DESK, FakeTelegramBridge.token(9),
+                now.get().plus(Duration.ofHours(1))));
+        desk.pass();
+        desk.pass();
+        assertEquals(1, desk.bridge.requests.stream().filter(r -> r.contains("accept_login_token") && r.contains("00000009")).count(),
+                "a token Telegram refused isn't tried twice");
+    }
+
+    @Test
+    void bothSidesLogEachStepAndNeverAToken() throws Exception {
+        java.io.PrintStream was = System.err;
+        java.io.ByteArrayOutputStream err = new java.io.ByteArrayOutputStream();
+        try (java.io.PrintStream captured = new java.io.PrintStream(err, true, java.nio.charset.StandardCharsets.UTF_8)) {
+            System.setErr(captured);
+            laptopAndDesk()[0].pass();
+        } finally {
+            System.setErr(was);
+        }
+        String log = err.toString(java.nio.charset.StandardCharsets.UTF_8);
+        for (String step : List.of("asking Escritorio", "first login code is in the vault", "ask from Portátil read", "accepted the login of Portátil",
+                "Escritorio let this computer in")) {
+            assertTrue(log.contains(step), step + " in: " + log);
+        }
+        assertFalse(log.contains("AAECAwQFBgcICQoL"), "never a token: " + log);
     }
 
     @Test
@@ -355,8 +256,8 @@ class TelegramHandoffTest {
         };
         both[0].pass();
         assertEquals(1, desk.requests("/v3/telegram/accept_login_token"), "the ask isn't followed any more");
-        assertTrue(desk.told.isEmpty());
-        assertTrue(both[0].ended.isEmpty(), "quiet on both sides");
+        assertTrue(desk.told.isEmpty(), "the desk says nothing: it's logged once");
+        assertEquals(SignInTexts.telegramNoAnswer("Escritorio"), both[0].ended.get(0).why(), "the laptop says why it wasn't let in");
     }
 
     @Test
@@ -379,22 +280,6 @@ class TelegramHandoffTest {
         laptop.bridge.signedIn = true;
         laptop.pass();
         assertFalse(Settings.get().getBool(TelegramHandoff.OFF, false), "signed in here again: the next sign-out decides again");
-    }
-
-    private static final String THIRD = "4e9d6c6b-3a4f-4f3b-8d84-9c5a0f4b5e77";
-    private static final String FOURTH = "5fae7d7c-4b50-4a4c-9e95-ad6b1a5c6f88";
-    private static final String FIFTH = "6abf8e8d-5c61-4b5d-8fa6-be7c2b6d7a99";
-    private static final String ASK_ID = "5e1f0a2b-3c4d-4e5f-8a9b-0c1d2e3f4a5b";
-
-    /** An ask of {@code machine}'s for the desk, as the vault names it, open for an hour. */
-    private HandoffRequest askOf(String machine, String id, int token) {
-        return new HandoffRequest(id, machine, "Portátil", "telegram", DESK, FakeTelegramBridge.token(token), now.get().plus(Duration.ofHours(1)));
-    }
-
-    private Side desk(List<Computer> others) throws IOException {
-        Side desk = new Side(DESK, "Escritorio", others);
-        desk.bridge.signedIn = true;
-        return desk;
     }
 
     @Test

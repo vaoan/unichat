@@ -5,6 +5,7 @@ import app.unichat.model.Network;
 import app.unichat.service.Handover;
 import app.unichat.service.SignInOutcome;
 import app.unichat.service.SignInOutcome.State;
+import app.unichat.service.SignInTexts;
 import app.unichat.settings.Settings;
 import app.unichat.support.HandoffBox;
 import app.unichat.support.HandoffRequest;
@@ -22,7 +23,7 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 
 /**
  * Telegram's passes as the sign-ins run them: handed over, the first pass runs on its own thread at once; its ask's line
- * is one of the sign-ins' while it's open and goes (told to whoever draws them) when it ends quietly; and once the
+ * is one of the sign-ins' while it's open and says why when it ends; and once the
  * session ends nothing more runs.
  */
 class SharedSignInTelegramTest extends SharedSignInFixture {
@@ -50,12 +51,14 @@ class SharedSignInTelegramTest extends SharedSignInFixture {
     }
 
     @Test
-    void anAsksLineIsTheSignInsWhileOpenAndGoesWhenItEndsQuietly() throws Exception {
+    void anAsksLineIsTheSignInsWhileOpenAndSaysWhyWhenItEnds() throws Exception {
         SharedSignIn s = signIn();
         try {
             List<List<SignInOutcome>> whileOpen = new CopyOnWriteArrayList<>();
-            CompletableFuture<Void> gone = new CompletableFuture<>();
-            s.onForgotten(() -> gone.complete(null));
+            CompletableFuture<SignInOutcome> ended = new CompletableFuture<>();
+            s.listen(o -> {
+                if (o.state() == State.FAILED) ended.complete(o);
+            });
             s.handOver(new Handover(new HandoffBox() {
                 @Override public void post(HandoffRequest ask) {
                     whileOpen.add(s.outcomes());
@@ -70,12 +73,13 @@ class SharedSignInTelegramTest extends SharedSignInFixture {
 
                 @Override public boolean anyAsked() { return false; }
             }, () -> List.of(DESK), o -> { }, t -> { }));
-            gone.get();
+            SignInOutcome failed = ended.get();
             SignInOutcome asking = whileOpen.get(0).get(0);
             assertEquals(Network.TELEGRAM, asking.network());
             assertEquals(State.SIGNING_IN, asking.state());
             assertEquals("Escritorio", asking.from());
-            assertTrue(s.outcomes().isEmpty(), "its line went: " + s.outcomes());
+            assertEquals(SignInTexts.telegramNoAnswer("Escritorio"), failed.why());
+            assertEquals(List.of(failed), s.outcomes(), "its line says why it ended");
         } finally {
             s.stop();
         }

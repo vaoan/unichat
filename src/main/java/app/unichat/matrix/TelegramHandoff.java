@@ -38,6 +38,9 @@ final class TelegramHandoff {
     private final TelegramAccept accept;
     private final Timer timer;
     private volatile @Nullable Handover handover;
+    /** Whether the last pass found an ask here and the bridge not answering, or the vault not answering: logged once each. */
+    private boolean unanswered;
+    private boolean vaultSilent;
 
     TelegramHandoff(Function<Network, @Nullable BridgeLogin> logins, SharedSignIn.Preparer prepare, TelegramAsk ask, TelegramAccept accept,
                     Timer timer) {
@@ -80,9 +83,16 @@ final class TelegramHandoff {
         if (h == null || api == null) return EVERY;
         Here here = here(api);
         if (here.working() != null) {
+            unanswered = false;
             Settings.get().clear(OFF); // signed in here (by hand, or let in): asking may come again after a sign-out
             ask.signedInHere();
             return anyAsked(h) && accept.step(h, api, here.working()) ? TelegramAccept.POLL : EVERY;
+        }
+        if (here.unreachable() && askedHere(h)) {
+            // Its bridge restarting (the watchdog) as another computer asks: looked at again within the token's life.
+            if (!unanswered) System.err.println("Telegram for another computer: an ask is open here but this computer's bridge doesn't answer: looked at again in seconds");
+            unanswered = true;
+            return TelegramAccept.POLL;
         }
         if (here.signedOut() && !Settings.get().getBool(OFF, false)) signedOutHere(); // ended from Telegram's list of devices
         if (Settings.get().getBool(OFF, false) || !ask.due(h)) return EVERY;
@@ -90,27 +100,43 @@ final class TelegramHandoff {
         return EVERY;
     }
 
-    /** Telegram's logins here: the working one's id (null: none), and whether one is there but signed out. */
-    private record Here(@Nullable String working, boolean signedOut) {}
+    /**
+     * Telegram's logins here: the working one's id (null: none), whether one is there but signed out, and whether the
+     * bridge didn't answer at all.
+     */
+    private record Here(@Nullable String working, boolean signedOut, boolean unreachable) {}
 
-    /** The bridge's Telegram logins here; none when it doesn't answer (it may not run yet). */
+    /** The bridge's Telegram logins here; none when it doesn't answer (it may not run yet, or be restarting). */
     private static Here here(BridgeLogin api) throws InterruptedException {
         boolean signedOut = false;
         try {
             for (BridgeSignIn.Account a : api.accounts()) {
-                if (!SharedSignIn.loggedOut(a.state())) return new Here(a.id(), false);
+                if (!SharedSignIn.loggedOut(a.state())) return new Here(a.id(), false, false);
                 signedOut = true;
             }
         } catch (IOException e) {
-            // Not running: nothing signed in that it could say.
+            return new Here(null, false, true); // not running: nothing signed in that it could say
         }
-        return new Here(null, signedOut);
+        return new Here(null, signedOut, false);
     }
 
-    /** Whether another computer has an ask in the vault; not when the vault doesn't answer (looked at again next pass). */
-    private static boolean anyAsked(Handover h) {
+    /** Whether another computer has an ask in the vault; not when the vault doesn't answer (looked at again next pass, logged once). */
+    private boolean anyAsked(Handover h) {
         try {
-            return h.box().anyAsked();
+            boolean asked = h.box().anyAsked();
+            vaultSilent = false;
+            return asked;
+        } catch (IOException e) {
+            if (!vaultSilent) System.err.println("Telegram for another computer: the vault didn't answer (" + e.getClass().getSimpleName() + ")");
+            vaultSilent = true;
+            return false;
+        }
+    }
+
+    /** Whether another computer asks this one now (its bridge down meanwhile): an ask in the vault addressed here. */
+    private boolean askedHere(Handover h) {
+        try {
+            return anyAsked(h) && !h.box().addressedHere().isEmpty();
         } catch (IOException e) {
             return false;
         }

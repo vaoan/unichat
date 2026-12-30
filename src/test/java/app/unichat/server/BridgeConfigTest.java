@@ -116,6 +116,23 @@ class BridgeConfigTest {
         assertFalse(c.at("/network/animated_sticker/convert_from_webm").asBoolean(true));
     }
 
+    /**
+     * The device a Telegram login makes is named for Unichat and this computer, on every system: Telegram's notice of a
+     * new login said "mautrix-telegram" (2026-12-30, the person's Windows PC), which names neither.
+     */
+    @Test
+    void telegramNamesItsDeviceForUnichatAndThisComputer() throws Exception {
+        BridgeConfig.Settings named = new BridgeConfig.Settings("telegram", 29318, "localhost", "@yo:localhost", "http://127.0.0.1:8008",
+                Path.of("/data/telegram"), "dp-token", "123", "hash", null, ChatLimits.NONE, "Portátil de Ana");
+        assertEquals("Unichat (Portátil de Ana)", BridgeConfig.apply(BridgeConfig.read(V2), named).at("/network/device_info/device_model").asText());
+        assertEquals("Unichat", BridgeConfig.apply(BridgeConfig.read(V2), settings("telegram")).at("/network/device_info/device_model").asText(),
+                "no name known: Unichat alone");
+        BridgeConfig.Settings longName = new BridgeConfig.Settings("telegram", 29318, "localhost", "@yo:localhost", "http://127.0.0.1:8008",
+                Path.of("/data/telegram"), "dp-token", "123", "hash", null, ChatLimits.NONE, "x".repeat(200));
+        assertTrue(BridgeConfig.apply(BridgeConfig.read(V2), longName).at("/network/device_info/device_model").asText().length() <= 64);
+        assertTrue(BridgeConfig.apply(BridgeConfig.read(V2), settings("signal")).at("/network/device_info").isMissingNode(), "Telegram's alone");
+    }
+
     @Test
     void instagramRunsInInstagramMode() throws Exception {
         ObjectNode c = BridgeConfig.apply(BridgeConfig.read(V2), settings("instagram"));

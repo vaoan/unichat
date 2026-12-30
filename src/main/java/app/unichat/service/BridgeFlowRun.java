@@ -44,6 +44,8 @@ final class BridgeFlowRun implements SignInRun {
     private boolean busy;
     private boolean embedOpen;
     private boolean cancelled;
+    /** The step on screen is one a sign-in by itself left ({@link SignsInShared#leftAt}): one the bridge lost starts over. */
+    private boolean resumed;
 
     /**
      * @param done       the person pressed Done once signed in (after the bridge was told)
@@ -75,7 +77,15 @@ final class BridgeFlowRun implements SignInRun {
             synchronized (this) {
                 api = made.orElseThrow();
             }
-            loadFlows();
+            BridgeSignIn.Step left = access.sharedSignIn().leftAt(n);
+            if (left == null) {
+                loadFlows();
+                return;
+            }
+            synchronized (this) {
+                resumed = true; // a sign-in by itself left its login here for the person: only this step is left
+            }
+            render(left);
         }, e -> failed(I18n.t("accounts.prepareFailed", n.displayName(), hide(Errors.shown(e))), null));
     }
 
@@ -315,7 +325,21 @@ final class BridgeFlowRun implements SignInRun {
         BridgeSignIn.CookieParams params = s.cookies();
         Map<String, String> values = params == null ? given : BridgeCookies.checked(params, given); // only what the step asks
         typed.add(given.values());
-        later(() -> heard(signIn.submit(s, values)), this::render, e -> failed(I18n.t("login.pane.failed", n.displayName()), e));
+        later(() -> {
+            BridgeSignIn.Step next = heard(signIn.submit(s, values));
+            access.sharedSignIn().answered(n, s, values, next);
+            return next;
+        }, this::render, e -> {
+            if (startOver(e)) loadFlows();
+            else failed(I18n.t("login.pane.failed", n.displayName()), e);
+        });
+    }
+
+    /** Whether {@code e} says the bridge lost a login a sign-in by itself left here: then it starts over, once. */
+    private synchronized boolean startOver(Exception e) {
+        boolean gone = resumed && e instanceof BridgeSignIn.BridgeLoginException b && "M_NOT_FOUND".equals(b.errcode());
+        resumed = false;
+        return gone;
     }
 
     private void failed(String heading, @Nullable Throwable cause) {

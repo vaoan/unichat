@@ -21,7 +21,11 @@ import java.util.function.Predicate;
  */
 final class FakeTelegramBridge implements AutoCloseable {
     /** What the QR login's wait does once the token was taken. */
-    enum After { COMPLETE, PASSWORD }
+    enum After { COMPLETE, PASSWORD, OTHER_INPUT }
+
+    /** Telegram's two-step password step, as mautrix-telegram names it and its field. */
+    static final String PASSWORD_STEP = "fi.mau.telegram.login.password";
+    static final String PASSWORD_INCORRECT = "fi.mau.telegram.login.password.incorrect";
 
     private final HttpServer server;
     final List<String> requests = new CopyOnWriteArrayList<>();
@@ -56,9 +60,9 @@ final class FakeTelegramBridge implements AutoCloseable {
             String path = ex.getRequestURI().getPath().replaceFirst("^/_matrix/provision", "");
             String body = new String(ex.getRequestBody().readAllBytes(), StandardCharsets.UTF_8);
             requests.add(ex.getRequestMethod() + " " + path + " " + body);
-            String[] a = running ? answer(path, body) : new String[] {"502", "{\"errcode\":\"M_UNKNOWN\",\"error\":\"down\"}"};
-            byte[] b = a[1].getBytes(StandardCharsets.UTF_8);
-            ex.sendResponseHeaders(Integer.parseInt(a[0]), b.length);
+            Answer a = running ? answer(path, body) : new Answer(502, "{\"errcode\":\"M_UNKNOWN\",\"error\":\"down\"}");
+            byte[] b = a.body().getBytes(StandardCharsets.UTF_8);
+            ex.sendResponseHeaders(a.status(), b.length);
             try (OutputStream o = ex.getResponseBody()) {
                 o.write(b);
             }
@@ -70,7 +74,7 @@ final class FakeTelegramBridge implements AutoCloseable {
         return "tg://login?token=" + "AAECAwQFBgcICQoL" + String.format(java.util.Locale.ROOT, "%08d", i);
     }
 
-    private String[] answer(String path, String body) {
+    private Answer answer(String path, String body) {
         return switch (path) {
             case "/v3/whoami" -> ok(signedIn ? "{\"logins\":[{\"id\":\"" + account + "\",\"name\":\"Ana\",\"state\":{\"state_event\":\""
                     + (loggedOut ? "BAD_CREDENTIALS" : "CONNECTED") + "\"}}]}"
@@ -85,16 +89,17 @@ final class FakeTelegramBridge implements AutoCloseable {
                 yield ok("{}");
             }
             case "/v3/telegram/accept_login_token" -> accepting(body);
-            default -> new String[] {"404", "{\"errcode\":\"M_UNRECOGNIZED\",\"error\":\"Unrecognized endpoint\"}"};
+            case "/v3/login/step/Q1/" + PASSWORD_STEP + "/user_input", "/v3/login/step/Q1/" + PASSWORD_INCORRECT + "/user_input" -> password(body);
+            default -> new Answer(404, "{\"errcode\":\"M_UNRECOGNIZED\",\"error\":\"Unrecognized endpoint\"}");
         };
     }
 
-    private String[] accepting(String body) {
+    private Answer accepting(String body) {
         Answer a = acceptAnswer;
-        return a != null ? new String[] {String.valueOf(a.status()), a.body()} : accept(body);
+        return a != null ? a : accept(body);
     }
 
-    private String[] accept(String body) {
+    private Answer accept(String body) {
         accepted.add(body.replaceAll(".*\"url\":\"([^\"]*)\".*", "$1"));
         return ok("{\"accepted\":true,\"device\":\"Mi Portátil, Colombia\",\"country\":\"Colombia\",\"password_pending\":" + passwordPending + "}");
     }
@@ -105,15 +110,38 @@ final class FakeTelegramBridge implements AutoCloseable {
                 + "\"display_and_wait\":{\"type\":\"qr\",\"data\":\"" + current + "\"}}";
     }
 
-    private String[] waited() {
+    private Answer waited() {
         onWait.run();
         if (!taken.test(current)) return ok(qr());
-        if (after == After.PASSWORD) {
-            return ok("{\"login_id\":\"Q1\",\"type\":\"user_input\",\"step_id\":\"fi.mau.telegram.login.password\","
-                    + "\"user_input\":{\"fields\":[{\"type\":\"password\",\"id\":\"password\",\"name\":\"Password\"}]}}");
+        if (after == After.PASSWORD) return ok(passwordStep(PASSWORD_STEP));
+        if (after == After.OTHER_INPUT) {
+            return ok("{\"login_id\":\"Q1\",\"type\":\"user_input\",\"step_id\":\"fi.mau.telegram.login.code\","
+                    + "\"user_input\":{\"fields\":[{\"type\":\"2fa_code\",\"id\":\"code\",\"name\":\"Code\"}]}}");
         }
+        return complete();
+    }
+
+    private Answer complete() {
         signedIn = true;
         return ok("{\"login_id\":\"Q1\",\"type\":\"complete\",\"step_id\":\"fi.mau.telegram.login.complete\",\"complete\":{\"user_login_id\":\"" + account + "\"}}");
+    }
+
+    /** The account's two-step password step, as mautrix-telegram shows it ({@code stepId}: asked, or asked again). */
+    static String passwordStep(String stepId) {
+        return "{\"login_id\":\"Q1\",\"type\":\"user_input\",\"step_id\":\"" + stepId + "\",\"user_input\":{\"fields\":"
+                + "[{\"type\":\"password\",\"id\":\"" + PASSWORD_STEP + "\",\"name\":\"Password\"}]}}";
+    }
+
+    /** The account's two-step password; null: none set. */
+    volatile @Nullable String password;
+    /** What the password step answers instead (the bridge's own trouble); null: it checks the password. */
+    volatile @Nullable Answer passwordAnswer;
+
+    private Answer password(String body) {
+        Answer a = passwordAnswer;
+        if (a != null) return a;
+        String given = body.replaceAll(".*\"" + java.util.regex.Pattern.quote(PASSWORD_STEP) + "\":\"([^\"]*)\".*", "$1");
+        return given.equals(password) ? complete() : ok(passwordStep(PASSWORD_INCORRECT));
     }
 
     /** Whether the device let in still has its two-step password asked, as Telegram says on accepting. */
@@ -124,8 +152,8 @@ final class FakeTelegramBridge implements AutoCloseable {
         return shown.get();
     }
 
-    private static String[] ok(String body) {
-        return new String[] {"200", body};
+    private static Answer ok(String body) {
+        return new Answer(200, body);
     }
 
     BridgeLogin api() {

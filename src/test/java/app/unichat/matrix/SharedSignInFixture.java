@@ -82,7 +82,7 @@ class SharedSignInFixture {
         app.unichat.settings.Settings.get().set(SharedSession.REFUSED_PINS, null);
         // A PIN a test typed and X took is kept: the next test starts without it.
         for (String k : app.unichat.settings.Settings.get().vaultSecrets().keySet()) {
-            if (k.startsWith("pin.")) app.unichat.settings.Settings.get().set(k, null);
+            if (k.startsWith("pin.") || k.startsWith("password.")) app.unichat.settings.Settings.get().set(k, null);
         }
     }
 

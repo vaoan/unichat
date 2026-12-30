@@ -9,6 +9,7 @@ import org.junit.jupiter.api.io.TempDir;
 import java.io.IOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.time.Duration;
 import java.nio.file.attribute.PosixFilePermissions;
 import java.util.ArrayList;
 import java.util.HashMap;
@@ -48,7 +49,8 @@ class BridgeInstallerTest {
     private BridgeInstaller installer(String mode) {
         String java = ProcessHandle.current().info().command().orElse("java");
         return new BridgeInstaller(dir, store, MANIFEST,
-                b -> List.of(java, "-cp", System.getProperty("java.class.path"), FakeService.class.getName(), mode));
+                b -> List.of(java, "-cp", System.getProperty("java.class.path"), FakeService.class.getName(), mode),
+                key -> null, Duration.ZERO);
     }
 
     private List<String> calls(String bridge) throws IOException {
@@ -103,6 +105,18 @@ class BridgeInstallerTest {
         assertEquals(LocalServer.URL, config.at("/homeserver/address").asText());
         assertEquals("as_token: made\nhs_token: made-too\n", Files.readString(dir.resolve("appservices/whatsapp.yaml")));
         assertEquals(List.of(), unsaved("whatsapp"), "nothing is left beside the config");
+    }
+
+    /**
+     * Its config held for a moment by another process as {@code -g} saved it (2026-12-30, the person's Windows PC on its
+     * first start of 1.5.2: facebook, instagram, linkedin and discord failed setup with exit 22 and no registration, then
+     * came back by themselves): {@code -g} is tried again, and the setup goes on.
+     */
+    @Test
+    void aRegistrationThatCouldntBeWrittenForAMomentIsTriedAgain() throws Exception {
+        installer("busy-bridge").prepare("whatsapp", "dp-token", "http://127.0.0.1:9/status/whatsapp", null, m -> { });
+        assertEquals(2, calls("whatsapp").stream().filter(c -> c.startsWith("-g")).count(), calls("whatsapp").toString());
+        assertTrue(Files.exists(dir.resolve("appservices/whatsapp.yaml")));
     }
 
     @Test

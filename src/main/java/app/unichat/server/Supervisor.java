@@ -186,6 +186,8 @@ public final class Supervisor {
         boolean stopping;
         /** Its process ended and nothing will start it again (it was paused): a {@link #restart} must. */
         boolean idle;
+        /** A start came while it was being set up ({@link #settingUp}): it comes once the setup is done. */
+        boolean deferred;
         /** The process last asked to end, and when it and its children are gone. */
         @Nullable Process asked;
         CompletableFuture<Void> gone = CompletableFuture.completedFuture(null);
@@ -215,6 +217,10 @@ public final class Supervisor {
             if (stopping || services.get(name) != this || (running != null && running.isAlive())) return false;
             if (!wanted) {
                 idle = true;
+                return false;
+            }
+            if (settingUp.contains(name)) {
+                deferred = true; // its config is being written: it reads it once that's done
                 return false;
             }
             Files.createDirectories(PathParts.parent(log));
@@ -301,6 +307,48 @@ public final class Supervisor {
                 scheduleRestart(s);
             }
         });
+    }
+
+    /** A setup's work: writing a bridge's config, running its setup commands. */
+    @FunctionalInterface
+    public interface Setup {
+        void run() throws IOException, InterruptedException;
+    }
+
+    /** The names being set up now ({@link #settingUp}): nothing starts them. */
+    private final java.util.Set<String> settingUp = java.util.concurrent.ConcurrentHashMap.newKeySet();
+
+    /**
+     * {@code setup} with nothing starting {@code name} meanwhile: a restart due (its crash's wait, the watchdog's) waits
+     * for its end, then comes at once. One running is left as it is: it read its config as it started. Whatever the setup
+     * does, failed or not, the start it held back comes after.
+     */
+    public void settingUp(String name, Setup setup) throws IOException, InterruptedException {
+        settingUp.add(name);
+        try {
+            setup.run();
+        } finally {
+            settingUp.remove(name);
+            startDeferred(name);
+        }
+    }
+
+    private void startDeferred(String name) {
+        Service s = services.get(name);
+        if (s == null) return;
+        boolean launched;
+        try {
+            synchronized (s) {
+                if (!s.deferred) return;
+                s.deferred = false;
+                launched = s.launch();
+            }
+        } catch (IOException e) {
+            System.err.println("Could not restart " + name + ": " + e);
+            scheduleRestart(s);
+            return;
+        }
+        if (launched) listener.restarted(name);
     }
 
     public boolean isRunning(String name) {
