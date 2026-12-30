@@ -48,7 +48,7 @@ public final class DropboxLogin {
     private final String appKey;
     private final String redirect;
     private final String tokenUrl;
-    private final CompletableFuture<CloudAccount> result = new CompletableFuture<>();
+    private final Loopback.Outcome<CloudAccount> result = new Loopback.Outcome<>();
 
     private DropboxLogin(String appKey, int port, String tokenUrl, Duration deadline) throws IOException {
         this.appKey = appKey;

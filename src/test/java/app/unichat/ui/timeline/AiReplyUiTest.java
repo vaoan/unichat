@@ -458,7 +458,9 @@ class AiReplyUiTest {
         });
         FxWait.onFx(() -> composer.setChat("!otro:demo"));
         release.countDown();
-        FxWait.until("a message about how it went", () -> !errors.isEmpty()); // it says it went to the other chat
+        // That it went to its chat's draft: the core may have offered it to the box first, not yet hearing the move.
+        String elsewhere = app.unichat.support.I18n.t("composer.fixedElsewhere");
+        FxWait.until("the correction in its chat's draft", () -> errors.contains(elsewhere));
         assertEquals("", text());
         FxWait.onFx(() -> composer.setChat(CHAT));
         assertEquals("Hola", text());

@@ -69,7 +69,7 @@ public final class PasskeyPage {
     private final HttpServer server;
     private final String state = Loopback.random(16);
     private final Consumer<Finding> found;
-    private final CompletableFuture<Void> session = new CompletableFuture<>();
+    private final Loopback.Outcome<Void> session = new Loopback.Outcome<>();
 
     private PasskeyPage(Consumer<Finding> found, int port, Duration deadline) throws IOException {
         this.found = found;

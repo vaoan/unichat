@@ -22,6 +22,7 @@ import java.util.concurrent.CopyOnWriteArrayList;
 import java.util.concurrent.atomic.AtomicInteger;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 /** The AI around one window's box as the core runs it: drafts, corrections, where a late answer goes, cancelling. */
@@ -134,6 +135,53 @@ class AiWritingTest {
         writing.pressAi(chat, AiLooks.FIX.id(), "otra cosa");
         assertEquals("otra cosa y más", states.of("w").draft(chat));
         assertTrue(toasts.isEmpty(), toasts.toString());
+    }
+
+    /**
+     * The window left the chat before the core heard it (its moves queue behind it): the core offered the correction to
+     * the box, the window turned it down, and it goes to that chat's draft as the core hears the move, never lost (CI's
+     * AiReplyUiTest.aCorrectionFollowsItsChat found "ola" there now and then).
+     */
+    @Test
+    void aCorrectionTheWindowTurnsDownHavingMovedGoesToItsChatsDraft() {
+        states.of("w").setDraft(chat, "ola");
+        writing.onText(t -> {
+            put.add(t);
+            assertFalse(writing.applying(t, other), "the window shows the other chat already");
+        });
+        writers(answering("Hola"));
+        writing.pressAi(chat, AiLooks.FIX.id(), "ola");
+        assertEquals(1, put.size(), "offered: the core hadn't heard the move");
+        box.opened(other); // the move, heard after
+        assertEquals("Hola", states.of("w").draft(chat));
+        assertEquals(I18n.t("composer.fixedElsewhere"), toasts.getLast());
+    }
+
+    /** Turned down, and the window goes before the core heard it move: the correction still goes to the chat's draft. */
+    @Test
+    void aCorrectionTurnedDownGoesToItsDraftWhenTheWindowGoes() {
+        states.of("w").setDraft(chat, "ola");
+        writing.onText(t -> assertFalse(writing.applying(t, other)));
+        writers(answering("Hola"));
+        writing.pressAi(chat, AiLooks.FIX.id(), "ola");
+        assertEquals("ola", states.of("w").draft(chat), "waits for where the window went");
+        views.composing().gone("w");
+        assertEquals("Hola", states.of("w").draft(chat));
+    }
+
+    /** The same once the core has heard the move by the time the window turns it down, and for a draft. */
+    @Test
+    void aDraftTheWindowTurnsDownGoesToItsChatsDraftAtOnceIfTheMoveWasHeard() {
+        writing.onText(t -> {
+            put.add(t);
+            box.opened(other); // heard before the window answers
+            assertFalse(writing.applying(t, other));
+        });
+        writers(answering("Para el otro"));
+        writing.pressAi(chat, AiLooks.REPLY.id(), "");
+        assertEquals(1, put.size());
+        assertEquals("Para el otro", states.of("w").draft(chat));
+        assertEquals(List.of(I18n.t("composer.draftElsewhere")), toasts, "never \"ready\" for a draft that isn't there");
     }
 
     @Test

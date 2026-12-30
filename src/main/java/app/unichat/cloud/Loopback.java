@@ -52,22 +52,58 @@ final class Loopback {
     }
 
     /**
-     * Listens until {@code result} ends (answered, declined, cancelled), or until {@code deadline} if the person leaves the
-     * browser: then it fails, and the port is free again before anyone hears it (the next "Connect" found it busy until
-     * a restart).
+     * A sign-in's end, with its server stopped before anyone hears it however it ends (answered, declined, cancelled,
+     * past the deadline): the port is free for whoever hears it. A listener added to the future ran after any added
+     * later, a caller's {@code get()} among them, so one who bound the port at once found it busy now and then.
      */
-    static void until(HttpServer server, CompletableFuture<?> result, Duration deadline) {
+    static final class Outcome<T> extends CompletableFuture<T> {
+        private final java.util.concurrent.atomic.AtomicReference<@Nullable HttpServer> server = new java.util.concurrent.atomic.AtomicReference<>();
+
+        @Override
+        public boolean complete(T value) {
+            free();
+            return super.complete(value);
+        }
+
+        @Override
+        public boolean completeExceptionally(Throwable failure) {
+            free();
+            return super.completeExceptionally(failure);
+        }
+
+        @Override
+        public boolean cancel(boolean mayInterrupt) {
+            free();
+            return super.cancel(mayInterrupt);
+        }
+
+        /** {@code s} stops when this ends; at once if it already has. */
+        private void listen(HttpServer s) {
+            server.set(s);
+            if (isDone()) free();
+        }
+
+        /** Stops the server, once (an answer after the end changes nothing). */
+        private void free() {
+            HttpServer s = server.getAndSet(null);
+            if (s != null) s.stop(0);
+        }
+    }
+
+    /**
+     * Listens until {@code result} ends (answered, declined, cancelled), or until {@code deadline} if the person leaves the
+     * browser: then it fails. Either way the port is free again before anyone hears it (the next "Connect" found it busy
+     * until a restart).
+     */
+    static void until(HttpServer server, Outcome<?> result, Duration deadline) {
         until(server, result, deadline, "cloud.signIn.expired");
     }
 
     /** As above, the deadline told with {@code expiredKey}'s words. */
-    static void until(HttpServer server, CompletableFuture<?> result, Duration deadline, String expiredKey) {
-        // allOf: the same ending, as a typed future (a lambda on a CompletableFuture<?> is misread by CodeQL's unused-parameter)
-        var _ = CompletableFuture.allOf(result).whenComplete((_, _) -> server.stop(0));
+    static void until(HttpServer server, Outcome<?> result, Duration deadline, String expiredKey) {
+        result.listen(server);
         CompletableFuture.delayedExecutor(deadline.toNanos(), TimeUnit.NANOSECONDS).execute(() -> {
-            if (result.isDone()) return;
-            server.stop(0);
-            result.completeExceptionally(new Expired(I18n.t(expiredKey)));
+            if (!result.isDone()) result.completeExceptionally(new Expired(I18n.t(expiredKey)));
         });
     }
 

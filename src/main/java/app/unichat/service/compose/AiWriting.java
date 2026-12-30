@@ -60,6 +60,27 @@ final class AiWriting {
     /** What each chat's box holds, as the window last told it. Guarded by this. */
     private final Map<String, String> texts = new HashMap<>();
     private volatile @Nullable Consumer<Writing.BoxText> onText;
+    /**
+     * A draft or correction offered to the box, and where it goes if the window had already left its chat; turned down
+     * (guarded by AiWriting.this) once the window said so.
+     */
+    private static final class Offer {
+        final Writing.BoxText text;
+        final Runnable elsewhere;
+        boolean turnedDown;
+
+        Offer(Writing.BoxText text, Runnable elsewhere) {
+            this.text = text;
+            this.elsewhere = elsewhere;
+        }
+    }
+    /**
+     * The last offered to each chat's box, the chat the core thought shown: the window's moves reach the core after it,
+     * so the window may turn one down. Guarded by this.
+     */
+    private final Map<String, Offer> offered = new HashMap<>();
+    /** Those turned down before the core heard the window leave their chat, by chat: they go once it hears. Guarded by this. */
+    private final Map<String, Offer> leftBehind = new HashMap<>();
 
     /** {@code writers}: the draft's and the correction's programs ({@link AiWriter#real} but in tests). */
     AiWriting(ChatService svc, String window, Box box, WindowState place, Toasts toasts, Executor work,
@@ -219,13 +240,18 @@ final class AiWriting {
         drafts.drafted(forChat, text); // what's sent instead teaches how the person writes
         learnFrom(forChat, List.copyOf(svc.messages(forChat)));
         if (!forChat.equals(box.shown())) {
-            place.setDraft(forChat, text);
-            say(I18n.t("composer.draftElsewhere"));
+            draftedElsewhere(forChat, text);
             return;
         }
         int[] gap = Core.assistant().firstGap(text); // one it couldn't fill: selected, to type it in
-        put(new Writing.BoxText(forChat, text, gap == null ? text.length() : gap[0], gap == null ? text.length() : gap[1]));
-        say(I18n.t("composer.draftReady", KeyNames.key("Z")));
+        offer(new Writing.BoxText(forChat, text, gap == null ? text.length() : gap[0], gap == null ? text.length() : gap[1]),
+                I18n.t("composer.draftReady", KeyNames.key("Z")), () -> draftedElsewhere(forChat, text));
+    }
+
+    /** A draft for a chat not shown: its draft now, since what was written there was its idea. */
+    private void draftedElsewhere(String forChat, String text) {
+        place.setDraft(forChat, text);
+        say(I18n.t("composer.draftElsewhere"));
     }
 
     /**
@@ -242,6 +268,18 @@ final class AiWriting {
     /** The window, showing {@code shownChat}, applies {@code t} now: whether it may; for a rewrite, said either way. */
     boolean applying(Writing.BoxText t, @Nullable String shownChat) {
         boolean here = t.chatId().equals(shownChat);
+        Offer turnedDown = null;
+        synchronized (this) {
+            Offer o = offered.get(t.chatId());
+            if (o != null && o.text.equals(t)) {
+                offered.remove(t.chatId());
+                o.turnedDown = !here;
+                // Turned down while the core still has the window there: it goes once the core hears the move (opened).
+                if (!here && t.chatId().equals(box.shown())) leftBehind.put(t.chatId(), o);
+                else if (!here) turnedDown = o;
+            }
+        }
+        if (turnedDown != null) turnedDown.elsewhere.run();
         if (t.rewrites() == null) return here;
         boolean fits = here && fits(t);
         say(fits ? I18n.t("composer.draftReady", KeyNames.key("Z")) : I18n.t("composer.rewriteGone"));
@@ -260,10 +298,7 @@ final class AiWriting {
     private void fixed(String forChat, String sent, String result) {
         String corrected = Core.assistant().keepWrapping(sent, result);
         if (!forChat.equals(box.shown())) {
-            if (sent.equals(place.draft(forChat))) {
-                place.setDraft(forChat, corrected);
-                say(I18n.t("composer.fixedElsewhere"));
-            }
+            fixedElsewhere(forChat, sent, corrected);
             return;
         }
         String now;
@@ -273,9 +308,34 @@ final class AiWriting {
         if (!now.equals(sent)) say(I18n.t("composer.fixChanged"));
         else if (corrected.equals(sent.strip())) say(I18n.t("composer.fixNothing"));
         else {
-            put(new Writing.BoxText(forChat, corrected, corrected.length(), corrected.length()));
-            say(I18n.t("composer.fixed", KeyNames.key("Z")));
+            offer(new Writing.BoxText(forChat, corrected, corrected.length(), corrected.length()),
+                    I18n.t("composer.fixed", KeyNames.key("Z")), () -> fixedElsewhere(forChat, sent, corrected));
         }
+    }
+
+    /** A correction for a chat not shown: its draft, only if that's still what was corrected (it may have changed). */
+    private void fixedElsewhere(String forChat, String sent, String corrected) {
+        if (sent.equals(place.draft(forChat))) {
+            place.setDraft(forChat, corrected);
+            say(I18n.t("composer.fixedElsewhere"));
+        }
+    }
+
+    /**
+     * Puts {@code t} in the box and says {@code ready}, unless the window turned it down meanwhile (it had left the
+     * chat): then {@code elsewhere}, which says where it went.
+     */
+    private void offer(Writing.BoxText t, String ready, Runnable elsewhere) {
+        Offer o = new Offer(t, elsewhere);
+        synchronized (this) {
+            if (onText != null) offered.put(t.chatId(), o); // none listening: none to turn it down
+        }
+        put(t);
+        boolean turnedDown;
+        synchronized (this) {
+            turnedDown = o.turnedDown;
+        }
+        if (!turnedDown) say(ready);
     }
 
     private void put(Writing.BoxText t) {
@@ -311,6 +371,17 @@ final class AiWriting {
 
     /** The window shows {@code chatId}: the voice notes a draft would answer are heard now. */
     void opened(@Nullable String chatId) {
+        List<Runnable> go = new ArrayList<>();
+        synchronized (this) {
+            for (var it = leftBehind.entrySet().iterator(); it.hasNext(); ) {
+                var e = it.next();
+                if (!e.getKey().equals(chatId)) {
+                    go.add(e.getValue().elsewhere);
+                    it.remove();
+                }
+            }
+        }
+        go.forEach(Runnable::run);
         if (chatId != null && Core.ai().enabled() && Core.ai().hearVoiceNotes()) {
             List<Message> chat = List.copyOf(svc.messages(chatId));
             work.execute(() -> Hearing.ahead(chat));
@@ -330,7 +401,11 @@ final class AiWriting {
         onText = null;
         changed = null;
         List<AiWriter> stop = new ArrayList<>();
+        List<Runnable> go;
         synchronized (this) {
+            offered.clear();
+            go = leftBehind.values().stream().map(o -> o.elsewhere).toList(); // the window left their chats by going
+            leftBehind.clear();
             for (Job j : List.of(draft, fix)) {
                 AiWriter w = j.working;
                 if (w != null) stop.add(w);
@@ -339,6 +414,7 @@ final class AiWriting {
             }
         }
         stop.forEach(AiWriter::cancel);
+        go.forEach(Runnable::run);
     }
 
     private void say(String text) {
