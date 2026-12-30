@@ -23,6 +23,8 @@ public record SharedSession(String bridge, String account, Instant at, boolean g
     public static final String REFUSED = "cloud.sessions.refused";
     /** The machine-only setting with when each account's working values here were last replaced by the vault's. */
     public static final String REPLACED = "cloud.sessions.replaced";
+    /** The kept PINs a network refused on this computer (machine-only): a hash by account, never submitted again. */
+    public static final String REFUSED_PINS = "cloud.sessions.pinsRefused";
 
     public SharedSession { // lgtm[java/internal-representation-exposure] fields is Map.copyOf, unmodifiable: nothing outside can change it through the accessor
         fields = Map.copyOf(fields);

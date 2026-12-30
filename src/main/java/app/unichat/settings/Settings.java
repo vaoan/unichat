@@ -187,24 +187,19 @@ public final class Settings implements Preferences {
     public static final java.util.Set<String> VAULT_SECRETS = java.util.Set.of(TelegramKeyFormat.ID, TelegramKeyFormat.HASH,
             "cloud.dropboxAppKey", "cloud.pcloudClientId");
     private static final java.util.regex.Pattern GIF_KEY = java.util.regex.Pattern.compile("gif\\.[a-z0-9]+\\.key");
-    /** A PIN the person typed for one bridge's account (X Chat's), kept so their other computers sign in with it. */
-    private static final java.util.regex.Pattern PIN_KEY = java.util.regex.Pattern.compile("pin\\.[a-z]+\\.[A-Za-z0-9_-]{1,64}");
-    private static final java.util.regex.Pattern PIN_VALUE = java.util.regex.Pattern.compile("[0-9]{4}");
 
     public static boolean vaultSecret(String key) {
-        return VAULT_SECRETS.contains(key) || GIF_KEY.matcher(key).matches() || PIN_KEY.matcher(key).matches();
+        return VAULT_SECRETS.contains(key) || GIF_KEY.matcher(key).matches() || KeptPins.isKey(key);
     }
 
-    /** The setting {@code bridge}'s {@code account}'s kept PIN is under; null when the account's id can't name one. */
-    public static @Nullable String pinKey(String bridge, String account) {
-        String k = "pin." + bridge + "." + account;
-        return PIN_KEY.matcher(k).matches() ? k : null;
-    }
-
-    /** Whether {@code value} may stand under {@code key}: a kept PIN is four digits, a Telegram key its own shape. */
+    /** Whether {@code value} may stand under {@code key}: a kept PIN its shape ({@link KeptPins}), a Telegram key its own. */
     private static boolean fits(String key, String value) {
-        if (PIN_KEY.matcher(key).matches()) return PIN_VALUE.matcher(value).matches();
-        return TelegramKeyFormat.fits(key, value);
+        return KeptPins.isKey(key) ? KeptPins.fits(value) : TelegramKeyFormat.fits(key, value);
+    }
+
+    /** Whether the vault's {@code v} goes in under {@code k}: a kept PIN only when newer than this computer's. */
+    private boolean takes(String k, String v) {
+        return !KeptPins.isKey(k) || KeptPins.newer(holder(k).getProperty(k), v);
     }
 
     /** The vault's secrets set here. */
@@ -220,11 +215,11 @@ public final class Settings implements Preferences {
      * The vault's secrets merged into these: the vault's win where both have one, and what only this computer has stays
      * (so a key typed here before opening the vault is never lost; a key cleared on another computer isn't cleared here
      * either). Any other key in {@code values} (it comes from the account) is ignored, and so is a Telegram key that isn't
-     * one ({@link TelegramKeyFormat}), or a kept PIN that isn't four digits. True when this computer's secrets now differ from {@code values}: they're to go up.
+     * one ({@link TelegramKeyFormat}), or a kept PIN not newer than this computer's or not of its shape. True when this computer's secrets now differ from {@code values}: they're to go up.
      */
     public synchronized boolean adoptVaultSecrets(java.util.Map<String, String> values) {
         values.forEach((k, v) -> {
-            if (v != null && vaultSecret(k) && fits(k, v)) holder(k).setProperty(k, v);
+            if (v != null && vaultSecret(k) && fits(k, v) && takes(k, v)) holder(k).setProperty(k, v);
         });
         save();
         return !vaultSecrets().equals(new java.util.TreeMap<>(values));

@@ -9,7 +9,7 @@ import app.unichat.model.Network;
 import app.unichat.service.SignInOutcome;
 import app.unichat.service.SignInOutcome.State;
 import app.unichat.service.SignsInShared;
-import app.unichat.settings.Settings;
+import app.unichat.settings.KeptPins;
 import app.unichat.support.SharedSession;
 import app.unichat.support.Threads;
 import org.jspecify.annotations.Nullable;
@@ -94,6 +94,8 @@ final class SharedSignIn implements SignsInShared {
     private final Duration wait;
     private final RefusedValues kept;
     private final SettingMap replaced;
+    /** The kept PINs refused here (a hash by account), kept across launches: never submitted again by themselves. */
+    private final SettingMap refusedPins = new SettingMap(SharedSession.REFUSED_PINS);
     private final java.time.InstantSource clock;
     /**
      * Account key and values' hash → when a sign-in that failed for a reason not the values' goes again (1 minute,
@@ -312,8 +314,9 @@ final class SharedSignIn implements SignsInShared {
             return endedMidWay(s, n);
         } catch (Exception e) {
             // Not the values' fault (the bridge didn't start, the network is down): tried again when they come again.
-            System.err.println("Shared sign-in: " + s.bridge() + " couldn't go on (" + why(e, s) + ")");
-            return tell(new SignInOutcome(n, s.account(), State.FAILED, scrub(e.getMessage(), s)));
+            System.err.println("Shared sign-in: " + s.bridge() + " couldn't go on (" + e.getClass().getSimpleName()
+                    + whyText(cleaned(e.getMessage(), s)) + ")");
+            return tell(new SignInOutcome(n, s.account(), State.FAILED, cleaned(e.getMessage(), s)));
         }
     }
 
@@ -341,6 +344,7 @@ final class SharedSignIn implements SignsInShared {
      */
     private SignInOutcome fromStart(BridgeLogin api, SharedSession s, Network n, String hash, @Nullable String pin)
             throws IOException, InterruptedException {
+        @Nullable String pinGiven = pin != null ? pin : keptPin(s); // typed now, or once on one of the person's computers
         String flow = SessionFields.flow(s.bridge(), s.fields()).orElse(null);
         if (flow == null || api.flows().stream().noneMatch(f -> f.id().equals(flow))) return refusedValues(s, n, hash, null);
         BridgeSignIn.Step step = api.start(flow);
@@ -354,9 +358,7 @@ final class SharedSignIn implements SignsInShared {
             SessionFields.FollowUp asked = personsPin(s.bridge(), next);
             if (asked != null) {
                 Waiting w = new Waiting(api, next, s, n, asked, hash);
-                if (pin != null) return pinTo(w, pin, false);
-                String keptPin = keptPin(s);
-                if (keptPin != null) return pinTo(w, keptPin, false); // typed once on one of the person's computers
+                if (pinGiven != null) return pinTo(w, pinGiven, false);
                 waiting.put(s.key(), w);
                 return tell(new SignInOutcome(n, s.account(), State.NEEDS_PIN, null));
             }
@@ -369,7 +371,7 @@ final class SharedSignIn implements SignsInShared {
             api.cancel(step);
             if (!e.refused()) throw e; // the bridge's own trouble (a 5xx): tried again, never kept as refused
             String why = scrub(e.getMessage(), s);
-            return refusedValues(s, n, hash, why == null || pin == null ? why : scrub(why, pin));
+            return refusedValues(s, n, hash, why == null || pinGiven == null ? why : scrub(why, pinGiven));
         } catch (IOException e) {
             api.cancel(step);
             throw e;
@@ -435,7 +437,7 @@ final class SharedSignIn implements SignsInShared {
                 return tell(new SignInOutcome(n, s.account(), State.FAILED, null));
             }
             waiting.put(s.key(), w);
-            forgetPin(s, pin);
+            if (e.refused()) forgetPin(s, pin); // a 5xx is the bridge's trouble, not the PIN's
             return tell(new SignInOutcome(n, s.account(), State.NEEDS_PIN, scrub(scrub(e.getMessage(), s), pin)));
         }
         if (personsPin(s.bridge(), next) != null) { // asked again: the PIN wasn't the one
@@ -449,22 +451,36 @@ final class SharedSignIn implements SignsInShared {
         return done;
     }
 
-    /** The PIN kept for {@code s}'s account (typed on one of the person's computers, from the vault); null when none. */
-    private static @Nullable String keptPin(SharedSession s) {
-        String k = Settings.pinKey(s.bridge(), s.account());
-        return k == null ? null : Settings.get().getString(k);
+    /** The PIN kept for {@code s}'s account (from the vault), null when none or one refused here before. */
+    private @Nullable String keptPin(SharedSession s) {
+        String pin = KeptPins.pin(s.bridge(), s.account());
+        return pin == null || pinHash(s, pin).equals(refusedPins.get(s.key())) ? null : pin;
     }
 
     /** {@code pin}, which its network took, kept with the vault's secrets: the person's other computers sign in with it. */
-    private static void keepPin(SharedSession s, String pin) {
-        String k = Settings.pinKey(s.bridge(), s.account());
-        if (k != null && !pin.equals(Settings.get().getString(k))) Settings.get().set(k, pin);
+    private void keepPin(SharedSession s, String pin) {
+        refusedPins.remove(s.key());
+        KeptPins.keep(s.bridge(), s.account(), pin, clock.instant());
     }
 
-    /** A kept PIN its network refused is never tried again: the person types the right one, which is kept instead. */
-    private static void forgetPin(SharedSession s, String pin) {
-        String k = Settings.pinKey(s.bridge(), s.account());
-        if (k != null && pin.equals(Settings.get().getString(k))) Settings.get().set(k, null);
+    /**
+     * A PIN its network refused is never submitted by itself again: here (by its hash), and on every computer when it was
+     * the kept one (marked refused, newer than the PIN, so no computer that still has it brings it back).
+     */
+    private void forgetPin(SharedSession s, String pin) {
+        refusedPins.put(s.key(), pinHash(s, pin));
+        if (pin.equals(KeptPins.pin(s.bridge(), s.account()))) KeptPins.refuse(s.bridge(), s.account(), clock.instant());
+    }
+
+    private static String pinHash(SharedSession s, String pin) {
+        return app.unichat.support.Hashes.sha256(s.key() + ":" + pin);
+    }
+
+    /** {@code text} without {@code s}'s values nor its kept PIN. */
+    private static @Nullable String cleaned(@Nullable String text, SharedSession s) {
+        String pin = KeptPins.pin(s.bridge(), s.account());
+        String out = scrub(text, s);
+        return out == null || pin == null ? out : scrub(out, pin);
     }
 
     /**
@@ -650,8 +666,11 @@ final class SharedSignIn implements SignsInShared {
      * (a bridge that didn't answer its ping said only "MatrixException").
      */
     static String why(Throwable e, SharedSession s) {
-        String message = scrub(e.getMessage(), s);
-        return e.getClass().getSimpleName() + (message == null ? "" : ": " + message.replaceAll("\\p{Cntrl}+", " "));
+        return e.getClass().getSimpleName() + whyText(scrub(e.getMessage(), s));
+    }
+
+    private static String whyText(@Nullable String message) {
+        return message == null ? "" : ": " + message.replaceAll("\\p{Cntrl}+", " ");
     }
 
     /**
