@@ -205,11 +205,11 @@ class NoticesTest {
     }
 
     /**
-     * The computer can't show a notice (a Mac where the helper's notices aren't allowed: none at all once the window's own
-     * card went): a window there draws it, the one focused last first, though it doesn't show notices otherwise.
+     * A reminder the computer can't show (a Mac where the helper's notices aren't allowed): a window there draws it, the
+     * one focused last first, though it doesn't show notices otherwise. The person set it, and it would be lost.
      */
     @Test
-    void aNoticeTheComputerCantShowIsDrawnByAWindow() {
+    void aReminderTheComputerCantShowIsDrawnByAWindow() {
         system.canShow = false;
         List<Notice> other = new CopyOnWriteArrayList<>();
         List<Notice> java = new CopyOnWriteArrayList<>();
@@ -218,11 +218,27 @@ class NoticesTest {
         w.onNotice(java::add);
         w.focus(true);
         w.focus(false);
-        Chat chat = aChat();
-        notices.listener.incomingMessage(chat, from(chat));
+        notices.listener.reminderDue(aChat());
         assertEquals(1, system.shown.size(), "the computer was asked first");
         assertEquals(1, java.size(), "the window focused last draws it");
         assertEquals(List.of(), other, "one notice, never two");
+    }
+
+    /**
+     * A message the computer can't show is never drawn by a window: a card over the chat the person is in hid what they
+     * were reading or writing (2026-12-29). The chats' list already marks what's new.
+     */
+    @Test
+    void aMessageTheComputerCantShowIsNoWindows() {
+        system.canShow = false;
+        List<Notice> drawn = new CopyOnWriteArrayList<>();
+        WindowState w = windows.of("java");
+        w.onNotice(drawn::add);
+        w.focus(true);
+        Chat chat = aChat();
+        notices.listener.incomingMessage(chat, from(chat));
+        assertEquals(1, system.shown.size(), "the computer was asked");
+        assertEquals(List.of(), drawn);
     }
 
     @Test

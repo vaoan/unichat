@@ -117,6 +117,8 @@ public final class Notices {
         }
         @Nullable String last = windows.focusedLast();
         if (last != null && windows.canNotify(last) && signals.tellNotice(last, n)) return;
-        if (!system.show(n)) { var _ = signals.tellSomeone(n, last); }
+        // A message the computer can't show is never drawn in a window: a card there covered the chat being read or
+        // written, and the chats' list already marks it. A reminder is (the person set it, and it would be lost).
+        if (!system.show(n) && n.kind() != Notice.Kind.MESSAGE) { var _ = signals.tellSomeone(n, last); }
     }
 }

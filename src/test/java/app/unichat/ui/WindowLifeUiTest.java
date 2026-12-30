@@ -247,12 +247,12 @@ class WindowLifeUiTest {
         assertEquals(0, badge.take(), "none left: no badge");
     }
 
-    /** A notice the computer couldn't show (a Mac where the helper's notices aren't allowed) is drawn in the window. */
+    /** A reminder the computer couldn't show (a Mac where the helper's notices aren't allowed) is drawn in the window. */
     @Test
     void aNoticeTheComputerCouldntShowIsDrawnInTheWindow() throws Exception {
         life();
         FxWait.settled();
-        assertTrue(WindowStates.shared().signals().tellNotice(WINDOW, new app.unichat.api.Notice(app.unichat.api.Notice.Kind.MESSAGE, aChat().id(),
+        assertTrue(WindowStates.shared().signals().tellNotice(WINDOW, new app.unichat.api.Notice(app.unichat.api.Notice.Kind.REMINDER, aChat().id(),
                 "Laura", "hola", "the core's line")), "the window listens");
         FxWait.until("the notice is in the window", () -> {
             javafx.scene.Node toast = stage.getScene().getRoot().lookup(".toast");
