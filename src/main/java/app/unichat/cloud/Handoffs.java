@@ -55,9 +55,11 @@ final class Handoffs implements HandoffBox {
             }).get(WAIT_SECONDS, java.util.concurrent.TimeUnit.SECONDS);
         } catch (InterruptedException e) {
             Thread.currentThread().interrupt();
-            throw new java.io.InterruptedIOException("Interrupted");
+            java.io.InterruptedIOException stopped = new java.io.InterruptedIOException("Interrupted");
+            stopped.initCause(e);
+            throw stopped;
         } catch (java.util.concurrent.ExecutionException e) {
-            throw e.getCause() instanceof IOException io ? io : new IOException(e.getCause());
+            throw e.getCause() instanceof IOException io ? io : new IOException(e.getCause()); // NOPMD: PreserveStackTrace, the future's wrapper is dropped; its cause has the trace
         } catch (java.util.concurrent.TimeoutException e) {
             throw new IOException("The vault didn't answer in time", e);
         }

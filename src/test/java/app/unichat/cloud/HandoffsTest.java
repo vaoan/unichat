@@ -80,9 +80,8 @@ class HandoffsTest {
 
     @Test
     void anAskTravelsFromOneComputerToTheOtherThroughTheVaultAndGoesWhenTakenBack() throws Exception {
-        FakeDav dav = new FakeDav("u", "p");
         java.util.Map<String, String> keysWere = VaultComputer.kept();
-        try {
+        try (FakeDav dav = new FakeDav("u", "p")) {
             WebDav plain = new WebDav(dav.url(), "u", "p");
             Vault.Created made = Vault.create(plain, OTHER, "Escritorio");
             Vault.Computer laptopWay = Vault.addComputer(plain, made.vk(), LAPTOP, "Portátil");
@@ -106,7 +105,6 @@ class HandoffsTest {
             });
             assertTrue(desk.now(() -> desk.cloud.handoffs().addressedHere()).isEmpty(), "taken back: none");
         } finally {
-            dav.close();
             keysWere.forEach(app.unichat.settings.Settings.get()::set);
         }
     }

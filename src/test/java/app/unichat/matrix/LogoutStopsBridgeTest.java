@@ -32,4 +32,20 @@ class LogoutStopsBridgeTest {
         BridgeAccounts.afterLogout(null, Network.WHATSAPP, List.of());
         assertEquals(List.of(), released);
     }
+
+    @Test
+    void signingTelegramOutHereKeepsThisComputerFromAskingToBeLetInAgain() {
+        String was = app.unichat.settings.Settings.get().getString(TelegramHandoff.OFF);
+        try {
+            app.unichat.settings.Settings.get().set(TelegramHandoff.OFF, null);
+            BridgeAccounts.afterLogout(provisioner, Network.TELEGRAM, List.of(new BridgeProtocol.Login("2", "Ana", "CONNECTED")));
+            org.junit.jupiter.api.Assertions.assertNull(app.unichat.settings.Settings.get().getString(TelegramHandoff.OFF), "one left");
+            BridgeAccounts.afterLogout(provisioner, Network.WHATSAPP, List.of());
+            org.junit.jupiter.api.Assertions.assertNull(app.unichat.settings.Settings.get().getString(TelegramHandoff.OFF), "another network");
+            BridgeAccounts.afterLogout(provisioner, Network.TELEGRAM, List.of());
+            assertEquals("true", app.unichat.settings.Settings.get().getString(TelegramHandoff.OFF));
+        } finally {
+            app.unichat.settings.Settings.get().set(TelegramHandoff.OFF, was);
+        }
+    }
 }

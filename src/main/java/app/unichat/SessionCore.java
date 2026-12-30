@@ -211,6 +211,7 @@ public final class SessionCore implements Session {
                         Settings.get().dir().resolve("transcripts"), () -> signedHere(svc), SessionCore::sharedSessions,
                         signInFrom(svc, told)));
         cloud = c;
+        handOver(svc, c.handoffs(), c::computers, told);
         // What a chat says goes up as soon as it's kept, and looking at a deleted message asks the other computers first.
         save.setTextSync(() -> { var _ = c.textsNow(); }, c::textsNow);
         c.addListener(() -> {
@@ -253,6 +254,16 @@ public final class SessionCore implements Session {
                 var _ = b.signInShared(List.of(s)).thenAccept(outcomes -> outcomes.forEach(ended));
             }
         };
+    }
+
+    /**
+     * Telegram handed to a service that signs in through bridges (the demo has none): asked in from, or letting in, the
+     * person's other computers through the vault's {@code box}; what ends is told.
+     */
+    static void handOver(ChatService svc, app.unichat.support.HandoffBox box, java.util.function.Supplier<List<app.unichat.api.Computer>> others,
+                         SignInTold told) {
+        app.unichat.service.BridgeAccess b = svc.bridgeAccess();
+        if (b != null) b.sharedSignIn().handOver(new app.unichat.service.Handover(box, others, told, told::letIn));
     }
 
     /** Each cookie/token bridge's logins on this computer's own server, for the vault's sessions; none without one. */

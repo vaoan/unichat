@@ -33,4 +33,10 @@ public interface SignsInShared {
 
     /** The person gave up on the PIN: the waiting login is cancelled. */
     CompletableFuture<SignInOutcome> cancelPin(Network network, String account);
+
+    /**
+     * Telegram, whose session no computer may carry to another (each one is its own device): from now on, a computer
+     * without it asks one with it through {@code h}'s box, and one with it lets in what its other computers ask.
+     */
+    default void handOver(Handover h) { /* a service without bridges has nothing to hand over */ }
 }

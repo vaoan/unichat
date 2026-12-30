@@ -11,8 +11,11 @@ import org.jspecify.annotations.Nullable;
  * @param why     the bridge's own words when it failed or refused a PIN, with any value it repeated taken out; null when
  *                it said none
  * @param name    the account's readable name, when the bridge gives one
+ * @param from    the person's other computer it's being let in from (Telegram, {@code matrix/TelegramAsk}); null when from
+ *                the vault's values
  */
-public record SignInOutcome(Network network, String account, State state, @Nullable String why, @Nullable String name) {
+public record SignInOutcome(Network network, String account, State state, @Nullable String why, @Nullable String name,
+                            @Nullable String from) {
     /** Where the sign-in is. */
     public enum State {
         SIGNING_IN, SIGNED_IN, FAILED,
@@ -21,7 +24,11 @@ public record SignInOutcome(Network network, String account, State state, @Nulla
     }
 
     public SignInOutcome(Network network, String account, State state, @Nullable String why) {
-        this(network, account, state, why, null);
+        this(network, account, state, why, null, null);
+    }
+
+    public SignInOutcome(Network network, String account, State state, @Nullable String why, @Nullable String name) {
+        this(network, account, state, why, name, null);
     }
 
     /** What the person calls the account: its name, else its id. */

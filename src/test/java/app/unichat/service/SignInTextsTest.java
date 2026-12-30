@@ -39,6 +39,16 @@ class SignInTextsTest {
     }
 
     @Test
+    void telegramSigningInFromAnotherComputerSaysWhichAndWhatTheOtherComputerSays() {
+        SignInOutcome asking = new SignInOutcome(Network.TELEGRAM, "@ana", SignInOutcome.State.SIGNING_IN, null, null, "Escritorio");
+        assertEquals("Iniciando sesión desde Escritorio…", SignInTexts.state(asking));
+        assertEquals("Iniciando sesión desde la bóveda…",
+                SignInTexts.state(new SignInOutcome(Network.TELEGRAM, "@ana", SignInOutcome.State.SIGNING_IN, null)), "from the vault");
+        assertEquals("Telegram inició sesión en Portátil", SignInTexts.letIn("Portátil"));
+        assertTrue(SignInTexts.needsTelegramPassword().contains("contraseña"), SignInTexts.needsTelegramPassword());
+    }
+
+    @Test
     void sessionLabelIncludesBrowserAndProfile() {
         assertEquals("Usar tu sesión de Instagram de Firefox (default)",
                 SignInTexts.sessionLabel("Instagram", new BrowserSession("Firefox", "default", NO_COOKIES)));

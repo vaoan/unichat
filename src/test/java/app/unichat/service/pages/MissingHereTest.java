@@ -43,6 +43,20 @@ class MissingHereTest {
     }
 
     @Test
+    void telegramBeingLetInFromAnotherComputerIsNotToLinkHereWhileItsLineShows() {
+        Computer.Signed telegram = new Computer.Signed("telegram", "@ana", true);
+        List<Computer> others = List.of(computer("Escritorio", SEEN, telegram));
+        SignInOutcome asking = new SignInOutcome(Network.TELEGRAM, "@ana", SignInOutcome.State.SIGNING_IN, null, null, "Escritorio");
+        assertEquals(List.of(), MissingHere.of(others, List.of(), List.of(asking)), "the sign-in's line says it");
+        SignInOutcome failed = new SignInOutcome(Network.TELEGRAM, "@ana", SignInOutcome.State.FAILED, "x", null, "Escritorio");
+        assertEquals(List.of(), MissingHere.of(others, List.of(), List.of(failed)), "its line offers signing in again");
+        assertEquals(List.of(new Item(Network.TELEGRAM, "@ana", Kind.LINK_HERE, null, null)), MissingHere.of(others, List.of(), List.of()),
+                "no line (an ask that ended quietly): linked here by hand");
+        SignInOutcome vaults = new SignInOutcome(Network.TELEGRAM, "@ana", SignInOutcome.State.FAILED, "x");
+        assertEquals(1, MissingHere.of(others, List.of(), List.of(vaults)).size(), "a device network's line not from another computer is none of this");
+    }
+
+    @Test
     void whatsAlsoHereIsNotListed() {
         List<Computer> others = List.of(computer("Escritorio", SEEN, WHATSAPP, new Computer.Signed("signal", "+57 300", true)));
         List<Item> items = MissingHere.of(others,

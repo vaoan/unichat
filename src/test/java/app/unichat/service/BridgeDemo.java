@@ -22,6 +22,8 @@ public class BridgeDemo extends MockChatService implements BridgeAccess {
     /** Each call to the sign-in, in order: "here", "carried" or "signIn". */
     public final List<String> signInCalls = new CopyOnWriteArrayList<>();
     public final List<String> pins = new CopyOnWriteArrayList<>();
+    /** Each hand-over of Telegram the core gave the sign-ins. */
+    public final List<Handover> handedOver = new CopyOnWriteArrayList<>();
     public final List<String> cancelled = new CopyOnWriteArrayList<>();
     public volatile List<SignInOutcome> outcomes = List.of();
     public volatile List<SignInOutcome> answer = List.of();
@@ -79,6 +81,11 @@ public class BridgeDemo extends MockChatService implements BridgeAccess {
             public CompletableFuture<SignInOutcome> cancelPin(Network network, String account) {
                 cancelled.add(network + " " + account);
                 return CompletableFuture.completedFuture(new SignInOutcome(network, account, SignInOutcome.State.FAILED, null));
+            }
+
+            @Override
+            public void handOver(Handover h) {
+                handedOver.add(h);
             }
         };
     }

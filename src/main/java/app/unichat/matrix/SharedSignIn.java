@@ -128,6 +128,12 @@ final class SharedSignIn implements SignsInShared {
      * meanwhile), a failure or refusal is quiet and its retry waits.
      */
     private final Set<String> replacing = ConcurrentHashMap.newKeySet();
+    /** Told when a line goes (an ask for Telegram that ended quietly): the accounts are drawn again. */
+    private final List<Runnable> forgotten = new CopyOnWriteArrayList<>();
+    /** Telegram's passes ({@link TelegramHandoff}); its thread starts with the first one. */
+    private final java.util.concurrent.ScheduledExecutorService handoffTimer = Threads.oneTimer("telegram-handoff");
+    /** Telegram, let in from another computer of the person's or letting one in. */
+    private final TelegramHandoff telegram;
 
     /**
      * @param logins a network's login API, null when it has none (no local server)
@@ -143,6 +149,37 @@ final class SharedSignIn implements SignsInShared {
         this.prepare = prepare;
         this.bot = bot;
         this.wait = wait;
+        TelegramAsk.Lines lines = new TelegramAsk.Lines() {
+            @Override public void tell(SignInOutcome o) { SharedSignIn.this.tell(o); }
+
+            @Override public void untell(Network n, String account) { forget(key(n, account)); }
+        };
+        this.telegram = new TelegramHandoff(logins, prepare, new TelegramAsk(lines, clock), new TelegramAccept(clock), (after, pass) -> {
+            try {
+                var _ = handoffTimer.schedule(pass, after.toMillis(), TimeUnit.MILLISECONDS);
+            } catch (java.util.concurrent.RejectedExecutionException e) {
+                // The session ended: no more passes.
+            }
+        });
+    }
+
+    @Override
+    public void handOver(app.unichat.service.Handover h) {
+        telegram.use(h);
+    }
+
+    /** {@code r} runs when a line goes. */
+    void onForgotten(Runnable r) {
+        forgotten.add(r);
+    }
+
+    /** {@code key}'s line goes, and whoever draws them hears it. */
+    private void forget(String key) {
+        SignInOutcome was;
+        synchronized (latest) {
+            was = latest.remove(key);
+        }
+        if (was != null) forgotten.forEach(Runnable::run);
     }
 
     @Override
@@ -216,6 +253,7 @@ final class SharedSignIn implements SignsInShared {
     /** The session ends: the sign-in under way stops (its line says it failed), the rest never start. */
     void stop() {
         one.shutdownNow();
+        handoffTimer.shutdownNow();
     }
 
     /**

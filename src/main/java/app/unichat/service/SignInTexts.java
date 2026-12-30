@@ -16,12 +16,23 @@ public final class SignInTexts {
 
     /** How it went, in the person's words (a notice's title). */
     public static String state(SignInOutcome o) {
+        String from = o.from();
         return switch (o.state()) {
-            case SIGNING_IN -> I18n.t("sharedSignIn.signingIn");
+            case SIGNING_IN -> from == null ? I18n.t("sharedSignIn.signingIn") : I18n.t("telegramHandoff.signingInFrom", from);
             case SIGNED_IN -> I18n.t("sharedSignIn.signedIn");
             case FAILED -> I18n.t("sharedSignIn.failed");
             case NEEDS_PIN -> I18n.t("sharedSignIn.needsPin");
         };
+    }
+
+    /** The notice of a computer that let Telegram in on {@code computer}, another of the person's. */
+    public static String letIn(String computer) {
+        return I18n.t("telegramHandoff.letIn", computer);
+    }
+
+    /** Why Telegram let in from another computer stopped: the account's two-step password, typed here by hand. */
+    public static String needsTelegramPassword() {
+        return I18n.t("telegramHandoff.needsPassword");
     }
 
     /** One outcome as one line (a toast, a screen reader): network, account, how it went, why. */

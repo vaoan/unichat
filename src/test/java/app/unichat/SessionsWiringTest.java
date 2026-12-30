@@ -55,6 +55,30 @@ class SessionsWiringTest {
     }
 
     @Test
+    void telegramIsHandedOverToABridgeServiceOnlyAndWhatItLetsInIsAToastAndANotice() {
+        MockChatService demo = new MockChatService();
+        BridgeDemo bridges = new BridgeDemo();
+        try {
+            List<String> toasts = new CopyOnWriteArrayList<>();
+            List<String> notices = new CopyOnWriteArrayList<>();
+            SignInTold told = new SignInTold(toasts::add, (title, body, state) -> notices.add(state + " " + title + " | " + body));
+            SessionCore.handOver(demo, app.unichat.support.HandoffBox.NONE, List::of, told); // the demo has no bridges: nothing
+            SessionCore.handOver(bridges, app.unichat.support.HandoffBox.NONE, List::of, told);
+            assertEquals(1, bridges.handedOver.size());
+            app.unichat.service.Handover h = bridges.handedOver.get(0);
+            assertEquals(app.unichat.support.HandoffBox.NONE, h.box());
+            h.letIn().accept("Portátil");
+            assertEquals(List.of("Telegram inició sesión en Portátil"), toasts);
+            assertEquals(List.of("SIGNED_IN Telegram | Telegram inició sesión en Portátil"), notices);
+            h.ended().accept(new SignInOutcome(Network.TELEGRAM, "@ana", SignInOutcome.State.SIGNED_IN, null, "Ana", "Escritorio"));
+            assertEquals(2, toasts.size(), "an ask of this computer's that ended is told as the vault's sign-ins are: " + toasts);
+        } finally {
+            demo.stop();
+            bridges.stop();
+        }
+    }
+
+    @Test
     void eachOutcomeThatEndsIsTold() {
         BridgeDemo bridges = new BridgeDemo();
         try {

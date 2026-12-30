@@ -65,6 +65,7 @@ final class BridgeAccounts {
         this.shared = new SharedSignIn(this::bridgeLogin, this::prepareBridge, (n, c) -> bots.query(n, c, SharedSignIn.BOT_WAIT),
                 SharedSignIn.BOT_WAIT, new RefusedValues(app.unichat.support.SharedSession.REFUSED), java.time.InstantSource.system());
         shared.listen(SharedSignIn.told(this::loginFinished, liveChanged));
+        shared.onForgotten(liveChanged);
     }
 
     /** Signs in by itself what the vault carries and this computer lacks. */
@@ -389,6 +390,7 @@ final class BridgeAccounts {
      * answer): none left, so its bridge stops. Never from a refresh alone, which can come back empty mid-sign-in.
      */
     static void afterLogout(@Nullable BridgeProvisioner p, Network n, @Nullable List<Login> answer) {
+        if (n == Network.TELEGRAM && answer != null && answer.isEmpty()) TelegramHandoff.signedOutHere(); // the person's choice: never asked in again
         if (p != null && answer != null && answer.isEmpty()) p.loggedOut(n);
     }
 
