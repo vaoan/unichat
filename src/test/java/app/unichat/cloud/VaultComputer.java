@@ -135,6 +135,16 @@ final class VaultComputer {
         }
     }
 
+    /** What {@code call} gives, run now as this computer (a call that blocks until it's done: the handoffs). */
+    <T extends @Nullable Object, E extends Exception> T now(Call<T, E> call) throws E {
+        in();
+        try {
+            return call.call();
+        } finally {
+            out();
+        }
+    }
+
     CloudSync.Status round() throws InterruptedException, java.util.concurrent.ExecutionException {
         return as(cloud::syncNow);
     }

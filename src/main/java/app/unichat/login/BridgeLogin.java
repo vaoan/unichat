@@ -91,6 +91,18 @@ public final class BridgeLogin implements BridgeSignIn {
         }
     }
 
+    /**
+     * Another device's QR login token accepted with this bridge's login {@code loginId}, as a phone scanning it would:
+     * Telegram's bridge as Unichat patches it ({@code native/patches/telegram}), the token in the body only. A refusal is
+     * the bridge's {@link BridgeLoginException} (Telegram's by name: {@code FI.MAU.TELEGRAM.TOKEN_EXPIRED}…; a bridge
+     * without the patch answers {@code M_UNRECOGNIZED}).
+     */
+    public void acceptLoginToken(String loginId, String url) throws IOException, InterruptedException {
+        ObjectNode body = JSON.createObjectNode().put("url", url);
+        Provisioning.call(HttpClients.Kind.LOCAL.client(), "POST", base + "/v3/telegram/accept_login_token?login_id=" + enc(loginId)
+                + "&user_id=" + enc(userId), accessToken, body, Duration.ofSeconds(30)).orThrow();
+    }
+
     // ---------------------------------------------------------------- parsing
 
     static Step step(JsonNode j) {

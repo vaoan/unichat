@@ -79,6 +79,39 @@ class HandoffsTest {
     }
 
     @Test
+    void anAskTravelsFromOneComputerToTheOtherThroughTheVaultAndGoesWhenTakenBack() throws Exception {
+        FakeDav dav = new FakeDav("u", "p");
+        java.util.Map<String, String> keysWere = VaultComputer.kept();
+        try {
+            WebDav plain = new WebDav(dav.url(), "u", "p");
+            Vault.Created made = Vault.create(plain, OTHER, "Escritorio");
+            Vault.Computer laptopWay = Vault.addComputer(plain, made.vk(), LAPTOP, "Portátil");
+            VaultComputer desk = new VaultComputer(dav, dir.resolve("two"), OTHER).opened(made.info(), made.computer())
+                .set(VaultActions.NAME, "Escritorio");
+            VaultComputer laptop = new VaultComputer(dav, dir.resolve("two"), LAPTOP).opened(made.info(), laptopWay);
+            Instant until = Instant.now().plus(Duration.ofMinutes(5));
+            laptop.now(() -> {
+                laptop.cloud.handoffs().post(ask("", OTHER, URL, until));
+                return null;
+            });
+            assertTrue(laptop.now(() -> laptop.cloud.handoffs().addressedHere()).isEmpty(), "its own ask isn't one for it");
+            List<HandoffRequest> came = desk.now(() -> desk.cloud.handoffs().addressedHere());
+            assertEquals(1, came.size(), "the desk reads the laptop's ask");
+            assertEquals(LAPTOP, came.get(0).machine());
+            assertEquals(URL, came.get(0).url());
+            assertTrue(dav.files.keySet().stream().noneMatch(p -> p.startsWith(Handoffs.DIR)), "never plain");
+            laptop.now(() -> {
+                laptop.cloud.handoffs().withdraw();
+                return null;
+            });
+            assertTrue(desk.now(() -> desk.cloud.handoffs().addressedHere()).isEmpty(), "taken back: none");
+        } finally {
+            dav.close();
+            keysWere.forEach(app.unichat.settings.Settings.get()::set);
+        }
+    }
+
+    @Test
     void anAskAddressedHereFromAComputerOfTheVaultIsRead() throws Exception {
         opened();
         Instant until = Instant.now().plus(Duration.ofMinutes(5));

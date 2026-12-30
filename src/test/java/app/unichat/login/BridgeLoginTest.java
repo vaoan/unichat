@@ -63,6 +63,10 @@ class BridgeLoginTest {
                         {"network":{"displayname":"WhatsApp"},"login_flows":[],"logins":[
                          {"id":"573001112233","name":"+57 300 111 2233","state":{"state_event":"CONNECTED"},"profile":{"name":"Yo"}},
                          {"id":"16505550000","state":{"state_event":"BAD_CREDENTIALS"},"profile":{"name":"Trabajo"}}]}""";
+            } else if (path.endsWith("/v3/telegram/accept_login_token")) {
+                boolean gone = body.contains("expired");
+                status = gone ? 410 : 200;
+                out = gone ? "{\"errcode\":\"FI.MAU.TELEGRAM.TOKEN_EXPIRED\",\"error\":\"Login token expired\"}" : "{\"accepted\":true}";
             } else if (path.endsWith("/v3/login/start/broken")) {
                 status = 403;
                 out = "{\"errcode\":\"M_FORBIDDEN\",\"error\":\"You don't have permission to log in\"}";
@@ -124,6 +128,21 @@ class BridgeLoginTest {
         assertEquals("code", Present.of(code.display()).type());
         assertEquals("ABCD-EFGH", Present.of(code.display()).data());
         assertTrue(requests.get(requests.size() - 1).endsWith("{\"phone_number\":\"+573001112233\"}"));
+    }
+
+    @Test
+    void anotherDevicesLoginTokenIsAcceptedWithTheLoginNamedInTheBody() throws Exception {
+        String url = "tg://login?token=" + "AAECAwQF" + "BgcICQoL";
+        api().acceptLoginToken("12345", url);
+        String sent = requests.get(0);
+        assertTrue(sent.startsWith("POST /_matrix/provision/v3/telegram/accept_login_token?"), sent);
+        assertTrue(sent.contains("login_id=12345") && sent.contains("user_id=@yo:localhost"), sent);
+        assertTrue(sent.contains("auth=Bearer syt_tok"), "behind the provisioning API's own auth");
+        assertTrue(sent.endsWith("{\"url\":\"" + url + "\"}"), "the token in the body, never in the address: " + sent);
+        assertFalse(sent.substring(0, sent.indexOf(" auth=")).contains("token="), "never in the address");
+        BridgeSignIn.BridgeLoginException e = assertThrows(BridgeSignIn.BridgeLoginException.class,
+                () -> api().acceptLoginToken("12345", "tg://login?token=expired000000000000"));
+        assertEquals("FI.MAU.TELEGRAM.TOKEN_EXPIRED", e.errcode());
     }
 
     @Test
