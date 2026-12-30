@@ -70,4 +70,38 @@ class VaultFirstSignInTest extends SharedSignInFixture {
         assertEquals(List.of(), s.signIn(List.of(session("instagram", "4242", IG))).get());
         assertEquals(1, submits(), requests.toString());
     }
+
+    /**
+     * The vault's refused in place of values that work here: nothing shown (it works meanwhile, nothing to sign in again),
+     * and not tried again until the vault's change.
+     */
+    @Test
+    void theVaultsRefusedInPlaceOfWorkingValuesIsQuiet() throws Exception {
+        answer("instagram", "/v3/whoami", CONNECTED);
+        answer("instagram", "/v3/login/step/L1/fi.mau.meta.cookies/cookies", 403, "{\"errcode\":\"M_FORBIDDEN\",\"error\":\"expired\"}");
+        SharedSignIn s = signIn();
+        s.here(Map.of("instagram/4242", hashOf(older())));
+        assertEquals(List.of(), s.signIn(List.of(session("instagram", "4242", IG))).get());
+        assertEquals(List.of(), s.outcomes(), "nothing shown");
+        var _ = s.signIn(List.of(session("instagram", "4242", IG))).get();
+        assertEquals(1, submits(), requests.toString());
+    }
+
+    /**
+     * The bridge's own trouble while replacing working values: nothing shown, and its retry waits, even once the bridge's
+     * logins are read again and list it working (it was never shown failed: no flip between failed and signed in).
+     */
+    @Test
+    void aFailureReplacingWorkingValuesIsQuietAndItsRetryWaits() throws Exception {
+        answer("instagram", "/v3/whoami", CONNECTED);
+        answer("instagram", "/v3/login/step/L1/fi.mau.meta.cookies/cookies", 500, "{\"errcode\":\"M_UNKNOWN\",\"error\":\"busy\"}");
+        SharedSignIn s = signIn();
+        s.here(Map.of("instagram/4242", hashOf(older())));
+        assertEquals(List.of(), s.signIn(List.of(session("instagram", "4242", IG))).get());
+        assertEquals(List.of(), s.outcomes(), "nothing shown");
+        s.signedInHere(app.unichat.model.Network.INSTAGRAM, List.of(new BridgeProtocol.Login("4242", "Ana", "CONNECTED")));
+        assertEquals(List.of(), s.outcomes(), "not said signed in from the vault: it wasn't");
+        var _ = s.signIn(List.of(session("instagram", "4242", IG))).get();
+        assertEquals(1, submits(), "its retry waits: " + requests);
+    }
 }

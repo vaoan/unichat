@@ -13,6 +13,7 @@ import java.util.Map;
 import java.util.concurrent.CopyOnWriteArrayList;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertTrue;
 
 /** What the vault carries reaches only a service that signs in through bridges; each outcome is told as it ends. */
 class SessionsWiringTest {
@@ -46,6 +47,8 @@ class SessionsWiringTest {
             SessionCore.signInFrom(bridges, o -> { }).accept(List.of(IG), Map.of(IG.key(), mine.valuesHash()));
             assertEquals(List.of(Map.of(IG.key(), mine.valuesHash())), bridges.hereHanded);
             assertEquals(List.of(List.of(IG)), bridges.asked);
+            assertEquals("signIn", bridges.signInCalls.get(bridges.signInCalls.size() - 1), "the sign-in asked last: " + bridges.signInCalls);
+            assertTrue(bridges.signInCalls.indexOf("here") < bridges.signInCalls.indexOf("signIn"), "here before the first sign-in: " + bridges.signInCalls);
         } finally {
             bridges.stop();
         }

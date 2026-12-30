@@ -2,6 +2,7 @@ package app.unichat.matrix;
 
 import app.unichat.api.BridgeSignIn;
 
+import app.unichat.bridge.BridgeStates;
 import app.unichat.bridge.SessionFields;
 import app.unichat.login.BridgeLogin;
 import app.unichat.model.Network;
@@ -19,6 +20,7 @@ import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
+import java.util.Set;
 import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.CopyOnWriteArrayList;
@@ -110,6 +112,11 @@ final class SharedSignIn implements SignsInShared {
     private final List<Consumer<SignInOutcome>> listeners = new CopyOnWriteArrayList<>();
     /** This computer's own values now, as their hash by account key ({@link #here}): unknown for an account not in it. */
     private volatile Map<String, String> ownValues = Map.of();
+    /**
+     * Account keys whose working values here are being replaced by the vault's: only their success is shown (they work
+     * meanwhile), a failure or refusal is quiet and its retry waits.
+     */
+    private final Set<String> replacing = ConcurrentHashMap.newKeySet();
 
     /**
      * @param logins a network's login API, null when it has none (no local server)
@@ -201,8 +208,10 @@ final class SharedSignIn implements SignsInShared {
             synchronized (latest) {
                 was = latest.get(key);
             }
-            retries.keySet().removeIf(t -> accountOf(t).equals(key)); // signed in: no failure of it waits any more
+            // Shown failed and signed in meanwhile: its failure's wait goes. One never shown (working values here the
+            // vault's didn't replace) keeps waiting, or each round would try it at once.
             if (was == null || was.state() == State.SIGNED_IN || was.state() == State.SIGNING_IN) continue;
+            retries.keySet().removeIf(t -> accountOf(t).equals(key));
             waiting.remove(key);
             tell(new SignInOutcome(n, l.id(), State.SIGNED_IN, null, l.name()));
         }
@@ -235,8 +244,13 @@ final class SharedSignIn implements SignsInShared {
         Retry due = retries.get(tried);
         if (due != null && !due.due(clock.instant())) return null;
         SignInOutcome o = attempt(s, n, hash);
+        boolean replaced = replacing.remove(s.key());
         if (o != null && o.state() == State.FAILED && !kept.refused(s.key(), hash)) retryLater(s.key(), hash);
         else if (o != null) retries.remove(tried);
+        if (replaced && o != null && o.state() == State.FAILED) {
+            System.err.println("Shared sign-in: " + s.bridge() + " kept its own values, the vault's didn't go in");
+            return null;
+        }
         return o;
     }
 
@@ -291,7 +305,7 @@ final class SharedSignIn implements SignsInShared {
         BridgeLogin api = logins.apply(n);
         if (api == null) return null;
         boolean signedIn = api.accounts().stream().anyMatch(a -> a.id().equals(s.account()) && !loggedOut(a.state()));
-        if (signedIn && !otherValuesHere(s, hash)) return hereAlready(s, hash);
+        if (signedIn && keptHere(s, hash)) return hereAlready(s, hash);
         signingIn(s, n);
         return fromStart(api, s, n, hash, null);
     }
@@ -436,7 +450,9 @@ final class SharedSignIn implements SignsInShared {
 
     /** Legacy Discord: no login API, its bot's {@code login-token} command, unless it's signed in already. */
     private @Nullable SignInOutcome discord(SharedSession s, Network n, String hash) throws IOException, InterruptedException {
-        if (!BridgeProtocol.parseDiscordPing(bot.query(n, BridgeProtocol.statusCommand(n))).isEmpty()) return hereAlready(s, hash);
+        if (!BridgeProtocol.parseDiscordPing(bot.query(n, BridgeProtocol.statusCommand(n))).isEmpty() && keptHere(s, hash)) {
+            return hereAlready(s, hash);
+        }
         signingIn(s, n);
         String token = s.fields().get("token");
         if (token == null) return refusedValues(s, n, hash, null);
@@ -483,7 +499,7 @@ final class SharedSignIn implements SignsInShared {
      * (another computer's newer one is the vault's) and the login stayed, its cookies gone: the vault's values go in.
      */
     private static boolean loggedOut(@Nullable String state) {
-        return "BAD_CREDENTIALS".equals(state) || "LOGGED_OUT".equals(state);
+        return state != null && BridgeStates.NEEDS_LOGIN.contains(state);
     }
 
     /**
@@ -493,6 +509,13 @@ final class SharedSignIn implements SignsInShared {
     private boolean otherValuesHere(SharedSession s, String hash) {
         String mine = ownValues.get(s.key());
         return mine != null && !mine.equals(hash);
+    }
+
+    /** Signed in here: kept, unless with other values than the vault's, which then go in their place ({@link #replacing}). */
+    private boolean keptHere(SharedSession s, String hash) {
+        if (!otherValuesHere(s, hash)) return true;
+        replacing.add(s.key());
+        return false;
     }
 
     /** Signed in here already (by hand, or on an earlier launch): left alone, and not asked again for these values. */
@@ -536,6 +559,7 @@ final class SharedSignIn implements SignsInShared {
     }
 
     private SignInOutcome tell(SignInOutcome o) {
+        if (o.state() != State.SIGNED_IN && o.state() != State.NEEDS_PIN && replacing.contains(key(o.network(), o.account()))) return o;
         synchronized (latest) {
             latest.put(key(o.network(), o.account()), o);
         }

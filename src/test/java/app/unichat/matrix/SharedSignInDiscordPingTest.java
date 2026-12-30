@@ -91,4 +91,17 @@ class SharedSignInDiscordPingTest {
         assertTrue(logged.contains("couldn't go on (MatrixException: bad …)"), logged);
         assertFalse(logged.contains(TOKEN), logged);
     }
+
+    /**
+     * A stored token other than the vault's, Discord refusing it ("not connected"): the vault's goes in its place, so every
+     * computer holds the same one. The same token stays (above): sending it again changes nothing.
+     */
+    @Test
+    void aStoredTokenOtherThanTheVaultsTakesTheVaults() throws Exception {
+        SharedSignIn s = signIn((n, c) -> c.equals("ping") ? "You have a Discord token stored, but are not connected for some reason 🤔"
+                : "Successfully logged in as @someone");
+        s.here(Map.of("discord/1234567890", new SharedSession("discord", "1234567890", AT, false, Map.of("token", "otro-token")).valuesHash()));
+        assertEquals(List.of(State.SIGNED_IN), s.signIn(discord()).get().stream().map(SignInOutcome::state).toList());
+        assertEquals(List.of("ping", "login-token user " + TOKEN), botCommands);
+    }
 }
