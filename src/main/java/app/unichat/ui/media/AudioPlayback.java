@@ -135,8 +135,11 @@ public final class AudioPlayback {
 
     private void open(Path file) {
         long mine = generation;
-        MediaPlayer p = MediaPlayers.open(file, () -> {
-            if (mine == generation) failed();
+        long since = System.nanoTime();
+        MediaPlayer p = MediaPlayers.open(file, why -> {
+            if (mine != generation) return;
+            MediaLog.failed("audio", why, file, since, "a notice");
+            failed();
         });
         if (p == null) return;
         player = p;

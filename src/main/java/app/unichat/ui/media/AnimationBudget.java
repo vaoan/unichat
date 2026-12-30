@@ -7,6 +7,12 @@ package app.unichat.ui.media;
  */
 final class AnimationBudget {
     static final AnimationBudget SHARED = new AnimationBudget(128L << 20);
+    /**
+     * The viewers' animations, enlarged ({@code AnimatedImage.VIEWER_BYTES} each): apart from the chat's, which stay on
+     * screen behind a viewer and would leave its GIF still. One alone always moves; another viewer open at once moves
+     * only while both fit.
+     */
+    static final AnimationBudget VIEWERS = new AnimationBudget(AnimatedImage.VIEWER_BYTES);
 
     private final long limit;
     private long used;

@@ -19,13 +19,15 @@ import java.nio.file.Path;
 import java.util.function.Supplier;
 
 /**
- * A GIF that came as a video, playing by itself in the timeline: muted, looping, only while it's on screen. List cells
+ * A short clip playing by itself in the timeline: muted, looping, only while it's on screen (GIFs and video stickers are
+ * drawn frame by frame instead, {@code Message.playsAsFrames}). List cells
  * come and go as you scroll, so a player exists only while its node is in the scene (native players are heavy, and GIFs
  * that were never let go of already ran the heap out once). Reduced motion: nothing plays until it's opened.
  */
 final class InlineVideo extends StackPane {
     /** A quick scroll past shouldn't download and start every GIF on the way. */
     private static final Duration START_DELAY = Duration.millis(250);
+    private static final String WHERE = "inline video";
 
     private final MediaSource svc;
     private final @Nullable String url;
@@ -36,6 +38,7 @@ final class InlineVideo extends StackPane {
     /** Behind a sheet it pauses at once: its frames under the card's shadow made the Mac flash black. */
     private final Runnable coverChanged = this::followVisibility;
     private @Nullable MediaPlayer player;
+    private @Nullable PlayerTries tries;
     private long generation;
 
     /** @param onFailure what to show instead when the video can't play (it replaces the video) */
@@ -61,22 +64,32 @@ final class InlineVideo extends StackPane {
 
     private void load() {
         long mine = ++generation;
+        long asked = System.nanoTime();
         var _ = svc.media(url, 0, 0).whenComplete((p, err) -> Platform.runLater(() -> {
             if (mine != generation || getScene() == null) return; // released meanwhile
-            if (err != null || p == null) failed();
-            else play(p);
+            if (err != null || p == null) {
+                MediaLog.failed(WHERE, "not downloaded", null, asked, "file chip");
+                failed();
+            } else {
+                tries = new PlayerTries(WHERE, p);
+                play(p);
+            }
         }));
     }
 
     private void play(Path file) {
         long mine = generation;
-        MediaPlayer p = MediaPlayers.open(file, () -> {
-            if (mine == generation) failed();
+        MediaPlayer p = MediaPlayers.open(file, why -> {
+            if (mine == generation) didntPlay(file, why);
         });
+        if (mine != generation) return; // failed at once, and tried again or fell back meanwhile
         player = p;
         if (p == null) return;
         p.setMute(true);
         p.setCycleCount(MediaPlayer.INDEFINITE);
+        MediaPlayers.endsEarly(p, () -> {
+            if (mine == generation) didntPlay(file, "ended early");
+        });
         view.setMediaPlayer(p);
         p.play();
         visibility.playFromStart();
@@ -92,6 +105,19 @@ final class InlineVideo extends StackPane {
         else if (!shown && playing) player.pause();
     }
 
+    /** Its player failed: a new one once, then the fallback. */
+    private void didntPlay(Path file, String why) {
+        PlayerTries t = tries;
+        boolean again = t != null && t.failed(why, "file chip");
+        if (!again) {
+            failed();
+            return;
+        }
+        release();
+        tries = t;
+        play(file);
+    }
+
     private void failed() {
         release();
         getChildren().setAll(onFailure.get());
@@ -99,6 +125,7 @@ final class InlineVideo extends StackPane {
 
     private void release() {
         generation++;
+        tries = null;
         start.stop();
         visibility.stop();
         AnimatedImage.unwatchCover(coverChanged);

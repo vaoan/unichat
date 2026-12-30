@@ -48,6 +48,16 @@ class VideoUiTest {
         Platform.setImplicitExit(false);
     }
 
+    /**
+     * Every player the test made let go before JUnit deletes its folder: on Windows a player still open holds its file
+     * ({@code whatCantPlayShowsTheFallbackInstead}'s was, letting go being on a thread of its own).
+     */
+    @org.junit.jupiter.api.AfterEach
+    void everyPlayerLetGo() throws Exception {
+        FxWait.until("every player let go", () -> MediaPlayers.live() == 0);
+        var _ = MediaPlayers.LET_GO.submit(() -> { }).get(); // lesson-ok: test-future-join (its letting go has ended)
+    }
+
     private static <T extends @Nullable Object, E extends Exception> T fx(FxWait.FxCall<T, E> c) throws E, InterruptedException {
         return FxWait.fx(c);
     }
@@ -89,7 +99,7 @@ class VideoUiTest {
     }
 
     @Test
-    void aGifPlaysMutedAndLoopsAndIsLetGoWhenItLeaves() throws Exception {
+    void aClipPlaysMutedAndLoopsAndIsLetGoWhenItLeaves() throws Exception {
         Path clip = mp4();
         MediaSource source = (url, w, h) -> CompletableFuture.completedFuture(clip);
         StackPane root = fx(StackPane::new);
@@ -110,9 +120,9 @@ class VideoUiTest {
         FxWait.onFx(stage::close);
     }
 
-    /** Nobody can see Unichat: the GIF's native player and its visibility timeline go, and come back once it's seen. */
+    /** Nobody can see Unichat: the clip's native player and its visibility timeline go, and come back once it's seen. */
     @Test
-    void aGifIsLetGoWhileNobodyCanSeeUnichatAndPlaysAgainOnceSeen() throws Exception {
+    void aClipIsLetGoWhileNobodyCanSeeUnichatAndPlaysAgainOnceSeen() throws Exception {
         Path clip = mp4();
         MediaSource source = (url, w, h) -> CompletableFuture.completedFuture(clip);
         StackPane root = fx(StackPane::new);

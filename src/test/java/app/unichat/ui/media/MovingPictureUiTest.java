@@ -1,0 +1,321 @@
+package app.unichat.ui.media;
+
+import app.unichat.Present;
+import app.unichat.TestPictures;
+import app.unichat.codec.Ffmpeg;
+import app.unichat.model.Message;
+import app.unichat.service.MediaSource;
+import app.unichat.ui.FxWait;
+import javafx.application.Platform;
+import javafx.scene.Node;
+import javafx.scene.Parent;
+import javafx.scene.Scene;
+import javafx.scene.image.ImageView;
+import javafx.scene.layout.BorderPane;
+import javafx.scene.layout.StackPane;
+import javafx.scene.media.MediaPlayer;
+import javafx.scene.media.MediaView;
+import javafx.stage.Stage;
+import javafx.stage.Window;
+import org.junit.jupiter.api.AfterEach;
+import org.junit.jupiter.api.BeforeAll;
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.condition.EnabledIfSystemProperty;
+import org.junit.jupiter.api.io.TempDir;
+
+import java.awt.Color;
+import java.awt.Graphics2D;
+import java.awt.image.BufferedImage;
+import java.io.IOException;
+import java.nio.file.Files;
+import java.nio.file.Path;
+import java.time.Instant;
+import java.util.List;
+import java.util.concurrent.CompletableFuture;
+import java.util.concurrent.CopyOnWriteArrayList;
+
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertNotSame;
+import static org.junit.jupiter.api.Assertions.assertNull;
+import static org.junit.jupiter.api.Assertions.assertThrows;
+import static org.junit.jupiter.api.Assertions.assertTrue;
+
+/**
+ * GIFs and video stickers drawn frame by frame, looping, never by JavaFX's player, which on the person's Windows PC ended
+ * or failed about half the time on the same MP4 GIF; the players clips still use, tried twice and let go without racing.
+ */
+@EnabledIfSystemProperty(named = "unichat.uiTests", matches = "true")
+class MovingPictureUiTest {
+    @TempDir Path dir;
+    private final List<String> logged = new CopyOnWriteArrayList<>();
+
+    @BeforeAll
+    static void toolkit() throws Exception {
+        CompletableFuture<Void> up = new CompletableFuture<>();
+        try {
+            Platform.startup(() -> up.complete(null));
+        } catch (IllegalStateException running) {
+            up.complete(null);
+        }
+        up.get();
+        Platform.setImplicitExit(false);
+    }
+
+    @BeforeEach
+    void listen() {
+        MediaLog.out = logged::add;
+    }
+
+    /** Every player the test made let go before its folder is deleted: one still open holds its file on Windows. */
+    @AfterEach
+    void letGo() throws Exception {
+        MediaLog.out = System.err::println;
+        MediaPlayers.disposing = p -> { };
+        FxWait.until("every player let go", () -> MediaPlayers.live() == 0);
+        var _ = MediaPlayers.LET_GO.submit(() -> { }).get(); // lesson-ok: test-future-join (its letting go has ended)
+    }
+
+    /** A JCodec MP4 of {@code frames} at 25 a second: what WhatsApp's and Telegram's GIFs are (H.264). */
+    private Path mp4(String name, int frames) throws IOException {
+        Path f = dir.resolve(name);
+        var enc = org.jcodec.api.awt.AWTSequenceEncoder.createSequenceEncoder(f.toFile(), 25);
+        for (int i = 0; i < frames; i++) {
+            BufferedImage img = new BufferedImage(160, 120, BufferedImage.TYPE_3BYTE_BGR);
+            Graphics2D g = img.createGraphics();
+            g.setColor(new Color(i * 5 % 256, 80, 160));
+            g.fillRect(0, 0, 160, 120);
+            g.dispose();
+            enc.encodeImage(img);
+        }
+        enc.finish();
+        return f;
+    }
+
+    /** A GIF as WhatsApp and Telegram send it: a silent H.264 MP4, made by ffmpeg (skipped without one). */
+    @edu.umd.cs.findbugs.annotations.SuppressFBWarnings(value = "COMMAND_INJECTION", justification = "a test runs its own ffmpeg with its own fixed arguments; nothing from outside")
+    private Path gifMp4() throws Exception {
+        Path ffmpeg = Present.orSkip(Ffmpeg.find(), "no ffmpeg");
+        Path mp4 = dir.resolve("gif.mp4");
+        Process p = new ProcessBuilder(ffmpeg.toString(), "-y", "-loglevel", "error", "-f", "lavfi", "-i", "testsrc=s=160x120:d=1:r=10",
+                "-pix_fmt", "yuv420p", "-an", mp4.toString()).redirectErrorStream(true).redirectOutput(ProcessBuilder.Redirect.DISCARD).start();
+        org.junit.jupiter.api.Assumptions.assumeTrue(p.waitFor() == 0, "this ffmpeg can't make an MP4");
+        return mp4;
+    }
+
+    private static Message whatsappGif() throws Exception {
+        Message m = new Message("$g", "!c", "@a:s", "A", false, Instant.EPOCH);
+        app.unichat.matrix.TestMessages.apply(m, "m.video", "{\"body\":\"gif.mp4\",\"url\":\"mxc://media-whatsapp.localhost/g\","
+                + "\"info\":{\"mimetype\":\"video/mp4\",\"fi.mau.gif\":true,\"w\":160,\"h\":120}}");
+        return m;
+    }
+
+    private Stage window(StackPane root) throws InterruptedException {
+        return FxWait.fx(() -> {
+            Stage s = new Stage();
+            s.setScene(new Scene(root, 320, 240));
+            s.show();
+            return s;
+        });
+    }
+
+    private static boolean has(Node n, Class<?> type) {
+        if (type.isInstance(n)) return true;
+        if (n instanceof Parent p) for (Node c : p.getChildrenUnmodifiable()) if (has(c, type)) return true;
+        return false;
+    }
+
+    private static MessageMedia media(MediaSource source, Stage stage) throws IOException {
+        var library = new app.unichat.model.MediaLibrary(Files.createTempDirectory("unichat-library").resolve("media-library.json"));
+        return new MessageMedia(source, app.unichat.ui.NoTimeline.of(), s -> { }, s -> { }, library::rememberSeen, stage::getScene,
+                new AudioPlayback(source, s -> { }));
+    }
+
+    @Test
+    void aGifThatCameAsAnMp4LoopsInTheChatDrawnFrameByFrameWithNoPlayer() throws Exception {
+        Path clip = gifMp4();
+        MediaSource source = (url, w, h) -> CompletableFuture.completedFuture(clip);
+        StackPane root = FxWait.fx(StackPane::new);
+        Stage stage = window(root);
+        Message m = whatsappGif();
+        Node node = FxWait.fx(() -> {
+            Node n = media(source, stage).inlineVideoNode(m);
+            root.getChildren().add(n);
+            return n;
+        });
+        try {
+            FxWait.until("drawn, played by a player or a file", () -> has(node, MediaView.class) || node.lookup(".file-chip") != null
+                    || node.lookup(".image-view") instanceof ImageView v && AnimatedImage.moving(v));
+            assertNull(FxWait.fx(() -> node.lookup(".file-chip")), "drawn, not a file");
+            assertFalse(FxWait.fx(() -> has(node, MediaView.class) || has(node, InlineVideo.class)), "no native player for a GIF");
+            assertEquals(0, MediaPlayers.live());
+        } finally {
+            FxWait.onFx(stage::close);
+        }
+    }
+
+    @Test
+    void aGifOpensInTheViewerLoopingWithNoVideoControls() throws Exception {
+        Path clip = gifMp4();
+        MediaSource source = (url, w, h) -> CompletableFuture.completedFuture(clip);
+        StackPane root = FxWait.fx(StackPane::new);
+        Stage owner = window(root);
+        Message m = whatsappGif();
+        FxWait.onFx(() -> MediaOpening.video(owner, source, m, "el gif", null, s -> { }));
+        Stage viewer = FxWait.fx(() -> Window.getWindows().stream().filter(w -> w instanceof Stage s && "el gif".equals(s.getTitle()))
+                .map(Stage.class::cast).findFirst().orElseThrow());
+        try {
+            FxWait.until("drawn, played by a player or failed", () -> viewer.getProperties().get(VideoViewer.PLAYER) != null
+                    || viewer.getScene().getRoot().lookup(".video-message") != null
+                    || viewer.getScene().getRoot().lookup(".image-view") instanceof ImageView v && AnimatedImage.moving(v));
+            assertNull(FxWait.fx(() -> viewer.getScene().getRoot().lookup(".video-message")), "drawn, not failed: " + logged);
+            assertNull(FxWait.fx(() -> viewer.getProperties().get(VideoViewer.PLAYER)), "no native player");
+            assertNull(FxWait.fx(() -> ((BorderPane) viewer.getScene().getRoot()).getBottom()), "no video controls");
+            assertEquals(0, MediaPlayers.live());
+        } finally {
+            FxWait.onFx(() -> {
+                viewer.close();
+                owner.close();
+            });
+        }
+    }
+
+    /** At the chat's cap a 512x512 GIF of 40 frames became 389 px, soft in the viewer: there it keeps its own size. */
+    @Test
+    void theViewerKeepsAGifsOwnSize() throws Exception {
+        Path gif = TestPictures.gif(dir.resolve("grande.gif"), 512, 512, 40);
+        AnimatedImage.Frames chat = AnimatedImage.decode(gif, 1600, 1600);
+        assertTrue(chat.images().getFirst().getWidth() < 512, "the chat's cap makes it smaller: " + chat.images().getFirst().getWidth());
+        AnimatedImage.Frames viewer = AnimatedImage.decodeForViewer(gif);
+        assertEquals(512, viewer.images().getFirst().getWidth());
+        assertEquals(40, viewer.images().size(), "every frame too");
+        assertTrue(viewer.bytes() <= AnimatedImage.VIEWER_BYTES);
+    }
+
+    /** One that would never fit is still bounded: smaller first, then fewer frames, within the viewer's memory. */
+    @Test
+    void theViewersMemoryIsStillBounded() throws Exception {
+        Path gif = TestPictures.gif(dir.resolve("enorme.gif"), 1200, 1200, 30);
+        AnimatedImage.Frames viewer = AnimatedImage.decodeForViewer(gif);
+        assertTrue(viewer.bytes() <= AnimatedImage.VIEWER_BYTES, "within the viewer's memory: " + viewer.bytes());
+    }
+
+    @Test
+    void aClipWhosePlayerFailsGetsOneMoreThenItsFileAndBothAreLogged() throws Exception {
+        Path bad = Files.writeString(dir.resolve("roto.mp4"), "esto no es un video");
+        MediaSource source = (url, w, h) -> CompletableFuture.completedFuture(bad);
+        StackPane root = FxWait.fx(StackPane::new);
+        Stage stage = window(root);
+        Node fallback = FxWait.fx(StackPane::new);
+        InlineVideo video = FxWait.fx(() -> {
+            InlineVideo v = new InlineVideo(source, "mxc://s/1", 160, 120, () -> fallback);
+            root.getChildren().add(v);
+            return v;
+        });
+        try {
+            FxWait.until("fallback shown", () -> video.getChildren().contains(fallback));
+            assertEquals(2, logged.size(), "a failure each: " + logged);
+            assertTrue(logged.get(0).contains("inline video") && logged.get(0).endsWith("trying a new player"), logged.get(0));
+            assertTrue(logged.get(1).endsWith("file chip"), logged.get(1));
+            for (String line : logged) {
+                assertTrue(line.contains(".mp4") && line.contains(" ms"), line);
+                assertFalse(line.contains(dir.toString()) || line.contains("roto"), "never the file's path or name: " + line);
+            }
+        } finally {
+            FxWait.onFx(stage::close);
+        }
+    }
+
+    /** A loop that came before half the clip was seen to play (Windows: "end" every 30 ms, the picture still). */
+    @Test
+    void aClipThatEndsEarlyGetsANewPlayerOnceThenItsFile() throws Exception {
+        Path clip = mp4("clip.mp4", 250);
+        MediaSource source = (url, w, h) -> CompletableFuture.completedFuture(clip);
+        StackPane root = FxWait.fx(StackPane::new);
+        Stage stage = window(root);
+        Node fallback = FxWait.fx(StackPane::new);
+        InlineVideo video = FxWait.fx(() -> {
+            InlineVideo v = new InlineVideo(source, "mxc://s/1", 160, 120, () -> fallback);
+            root.getChildren().add(v);
+            return v;
+        });
+        try {
+            FxWait.until("plays", () -> video.player() instanceof MediaPlayer p && p.getStatus() == MediaPlayer.Status.PLAYING);
+            MediaPlayer first = Present.of(FxWait.fx(video::player));
+            FxWait.onFx(() -> Present.of(first.getOnRepeat()).run());
+            FxWait.until("a new player plays", () -> video.player() instanceof MediaPlayer p && p != first
+                    && p.getStatus() == MediaPlayer.Status.PLAYING);
+            assertTrue(logged.getFirst().contains("ended early") && logged.getFirst().endsWith("trying a new player"), logged.toString());
+            MediaPlayer second = Present.of(FxWait.fx(video::player));
+            FxWait.onFx(() -> Present.of(second.getOnRepeat()).run());
+            FxWait.until("its file instead", () -> video.getChildren().contains(fallback));
+            assertTrue(logged.get(1).endsWith("file chip"), logged.toString());
+        } finally {
+            FxWait.onFx(stage::close);
+        }
+    }
+
+    @Test
+    void theViewersPlayerThatEndsEarlyIsMadeAgain() throws Exception {
+        Path clip = mp4("clip.mp4", 250);
+        StackPane root = FxWait.fx(StackPane::new);
+        Stage owner = window(root);
+        Stage viewer = FxWait.fx(() -> VideoViewer.show(owner, CompletableFuture.completedFuture(clip), "clip", null, p -> { }));
+        try {
+            FxWait.until("plays", () -> viewer.getProperties().get(VideoViewer.PLAYER) instanceof MediaPlayer p
+                    && p.getStatus() == MediaPlayer.Status.PLAYING);
+            MediaPlayer first = FxWait.fx(() -> (MediaPlayer) viewer.getProperties().get(VideoViewer.PLAYER));
+            FxWait.onFx(() -> Present.of(first.getOnEndOfMedia()).run());
+            FxWait.until("a new player plays", () -> viewer.getProperties().get(VideoViewer.PLAYER) instanceof MediaPlayer p
+                    && p != first && p.getStatus() == MediaPlayer.Status.PLAYING);
+            assertNotSame(first, FxWait.fx(() -> viewer.getProperties().get(VideoViewer.PLAYER)));
+            assertTrue(logged.getFirst().contains("video viewer") && logged.getFirst().contains("ended early"), logged.toString());
+            assertTrue(FxWait.fx(() -> viewer.getScene().getRoot().lookup(".video-replay") == null), "no \"watch again\" for an early end");
+        } finally {
+            FxWait.onFx(() -> {
+                viewer.close();
+                owner.close();
+            });
+        }
+    }
+
+    /**
+     * Disposed off the FX thread while JavaFX's timer still updated its time there, a player threw "this.gstMedia is
+     * null" on the FX thread (the person's Windows log): it's stopped, and heard stopped, before it's disposed.
+     */
+    @Test
+    void aPlayerIsStoppedBeforeItsDisposedAndOnlyLetGoFromTheFxThread() throws Exception {
+        Path clip = mp4("clip.mp4", 250);
+        MediaSource source = (url, w, h) -> CompletableFuture.completedFuture(clip);
+        StackPane root = FxWait.fx(StackPane::new);
+        Stage stage = window(root);
+        InlineVideo video = FxWait.fx(() -> {
+            InlineVideo v = new InlineVideo(source, "mxc://s/1", 160, 120, StackPane::new);
+            root.getChildren().add(v);
+            return v;
+        });
+        List<MediaPlayer.Status> atDispose = new CopyOnWriteArrayList<>();
+        try {
+            FxWait.until("plays", () -> video.player() instanceof MediaPlayer p && p.getStatus() == MediaPlayer.Status.PLAYING);
+            MediaPlayer p = Present.of(FxWait.fx(video::player));
+            assertThrows(IllegalStateException.class, () -> MediaPlayers.letGo(p), "never from another thread");
+            MediaPlayers.disposing = d -> atDispose.add(d.getStatus());
+            FxWait.onFx(() -> root.getChildren().remove(video));
+            FxWait.until("disposed", () -> p.getStatus() == MediaPlayer.Status.DISPOSED);
+            assertEquals(List.of(MediaPlayer.Status.STOPPED), atDispose);
+        } finally {
+            FxWait.onFx(stage::close);
+        }
+    }
+
+    @Test
+    void anEndIsEarlyOnlyBeforeHalfOfAKnownLength() {
+        javafx.util.Duration six = javafx.util.Duration.seconds(6);
+        assertTrue(MediaPlayers.early(900, six));
+        assertFalse(MediaPlayers.early(3000, six));
+        assertFalse(MediaPlayers.early(0, javafx.util.Duration.UNKNOWN));
+        assertFalse(MediaPlayers.early(0, javafx.util.Duration.INDEFINITE));
+        assertFalse(MediaPlayers.early(0, null));
+    }
+}

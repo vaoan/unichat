@@ -32,12 +32,14 @@ import java.util.function.Consumer;
 
 /**
  * Video window: opens at once with a spinner while the file downloads, and plays it with its controls
- * ({@link VideoControls}: the keys too). Esc leaves full screen, then closes. What JavaFX can't play goes through ffmpeg; failing that, it offers the
- * system's player.
+ * ({@link VideoControls}: the keys too). Esc leaves full screen, then closes. A player that fails or ends far too early
+ * gets one more ({@link PlayerTries}); what JavaFX still can't play goes through ffmpeg; failing that, it offers the
+ * system's player. A moving picture (a GIF however it came, a video sticker) loops drawn frame by frame, with no video
+ * controls and no native player.
  */
 final class VideoViewer {
     static final String PLAYER = "video-player";
-    private static final int MAX_PICTURE = 1600;
+    private static final String WHERE = "video viewer";
 
     private final Stage stage = new Stage();
     private final StackPane screen = new StackPane();
@@ -45,6 +47,8 @@ final class VideoViewer {
     private @Nullable MediaPlayer player;
     private @Nullable VideoControls controls;
     private @Nullable Runnable onSave;
+    /** Bumped when its player is let go: what an old one says late is no longer heard. */
+    private long generation;
 
     private VideoViewer(Consumer<Path> openElsewhere) {
         this.openElsewhere = openElsewhere;
@@ -55,12 +59,23 @@ final class VideoViewer {
      * @param openElsewhere opens the file in the system's player when this one can't
      */
     static Stage show(Window owner, CompletableFuture<Path> file, @Nullable String title, @Nullable Runnable onSave, Consumer<Path> openElsewhere) {
+        return show(owner, file, title, onSave, openElsewhere, false);
+    }
+
+    /** @param movingPicture a GIF or video sticker ({@code Message.isMovingPicture}): it loops, drawn frame by frame */
+    static Stage show(Window owner, CompletableFuture<Path> file, @Nullable String title, @Nullable Runnable onSave,
+                      Consumer<Path> openElsewhere, boolean movingPicture) {
         VideoViewer v = new VideoViewer(openElsewhere);
         v.open(owner, title, onSave);
+        long asked = System.nanoTime();
         var _ = file.whenComplete((p, err) -> Platform.runLater(() -> {
             if (!v.stage.isShowing()) return;
-            if (err != null || p == null) v.fail(I18n.t("video.downloadFailed"), null);
-            else v.play(p);
+            if (err != null || p == null) {
+                MediaLog.failed(WHERE, "not downloaded", null, asked, "failure screen");
+                v.fail(I18n.t("video.downloadFailed"), null);
+            } else {
+                v.play(p, movingPicture);
+            }
         }));
         return v.stage;
     }
@@ -88,45 +103,61 @@ final class VideoViewer {
         stage.show();
     }
 
-    /** What the file is, not what it was called: bridges can deliver a GIF for something labelled as a video. */
-    private void play(Path file) {
+    /**
+     * What the file is, not what it was called: bridges can deliver a GIF for something labelled as a video. A moving
+     * picture is drawn whatever its file (an MP4 too, through ffmpeg).
+     */
+    private void play(Path file, boolean movingPicture) {
         WebmStickers.WORKER.execute(() -> {
-            boolean picture;
+            boolean picture = movingPicture;
             try {
-                picture = AnimatedImage.isGif(file) || AnimatedImage.isWebp(file);
+                picture = picture || AnimatedImage.isGif(file) || AnimatedImage.isWebp(file);
             } catch (IOException e) {
-                picture = false;
+                // read as a video, then
             }
             if (picture) showPicture(file);
             else Platform.runLater(() -> playVideo(file, true));
         });
     }
 
+    /** Its frames at their own size, looping, with nothing but the picture: a GIF has no time to move through. */
     private void showPicture(Path file) {
+        long since = System.nanoTime();
         try {
-            AnimatedImage.Frames frames = AnimatedImage.decode(file, MAX_PICTURE, MAX_PICTURE);
+            AnimatedImage.Frames frames = AnimatedImage.decodeForViewer(file);
             Platform.runLater(() -> {
                 if (!stage.isShowing()) return;
                 ImageView view = new ImageView();
                 view.setPreserveRatio(true);
                 view.fitWidthProperty().bind(screen.widthProperty());
                 view.fitHeightProperty().bind(screen.heightProperty());
+                view.setAccessibleText(I18n.t("video.title"));
                 screen.getChildren().setAll(view);
-                AnimatedImage.play(view, frames);
+                AnimatedImage.playInViewer(view, frames);
             });
         } catch (IOException e) {
+            MediaLog.failed(WHERE, "frames not read (" + e.getClass().getSimpleName() + ")", file, since, "failure screen");
             fail(I18n.t("video.openFailed"), file);
         }
     }
 
-    /** @param mayConvert on failure, try once more through ffmpeg */
+    /** @param mayConvert when its players failed, try once more through ffmpeg */
     private void playVideo(Path file, boolean mayConvert) {
-        MediaPlayer p = MediaPlayers.open(file, () -> {
-            if (!stage.isShowing()) return;
+        playVideo(file, mayConvert, new PlayerTries(WHERE, file));
+    }
+
+    private void playVideo(Path file, boolean mayConvert, PlayerTries tries) {
+        long mine = generation;
+        Consumer<String> failed = why -> {
+            if (!stage.isShowing() || mine != generation) return;
+            boolean again = tries.failed(why, mayConvert ? "converting it" : "failure screen");
             release();
-            if (mayConvert) convertAndPlay(file);
+            if (again) playVideo(file, mayConvert, tries);
+            else if (mayConvert) convertAndPlay(file);
             else fail(I18n.t("video.unsupported"), file);
-        });
+        };
+        MediaPlayer p = MediaPlayers.open(file, failed);
+        if (mine != generation) return; // failed at once: tried again or fell back meanwhile
         player = p;
         if (p == null) return;
         stage.getProperties().put(PLAYER, p);
@@ -137,6 +168,7 @@ final class VideoViewer {
         view.setAccessibleText(I18n.t("video.title"));
         screen.getChildren().setAll(view);
         VideoControls bar = new VideoControls(p, stage, view, screen, onSave, () -> openElsewhere.accept(file));
+        MediaPlayers.endsEarly(p, () -> failed.accept("ended early"));
         controls = bar;
         ((BorderPane) stage.getScene().getRoot()).setBottom(bar);
         p.setAutoPlay(true);
@@ -151,6 +183,7 @@ final class VideoViewer {
         box.setAlignment(Pos.CENTER);
         screen.getChildren().setAll(box);
         ((BorderPane) stage.getScene().getRoot()).setBottom(null);
+        long since = System.nanoTime();
         WebmStickers.WORKER.execute(() -> {
             try {
                 Path playable = VideoTranscoder.toPlayable(file, done ->
@@ -161,6 +194,7 @@ final class VideoViewer {
             } catch (InterruptedException e) {
                 Thread.currentThread().interrupt();
             } catch (IOException e) {
+                MediaLog.failed(WHERE, "not converted (" + e.getClass().getSimpleName() + ")", file, since, "failure screen");
                 fail(I18n.t("video.unsupported"), file);
             }
         });
@@ -202,6 +236,7 @@ final class VideoViewer {
     }
 
     private void release() {
+        generation++;
         controls = null;
         MediaPlayer p = player;
         if (p == null) return;

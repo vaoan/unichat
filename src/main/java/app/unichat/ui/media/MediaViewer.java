@@ -178,9 +178,9 @@ public final class MediaViewer {
     private static void load(Path p, java.util.function.BooleanSupplier reveal, PhotoPane photo) throws IOException {
         if (AnimatedImage.isWebp(p) || AnimatedImage.isGif(p)) {
             // WebP JavaFX can't read; GIFs it animates forever, leaking every frame (AnimatedImage).
-            AnimatedImage.Frames frames = AnimatedImage.decode(p, 1600, 1600);
+            AnimatedImage.Frames frames = AnimatedImage.decodeForViewer(p);
             Platform.runLater(() -> {
-                if (reveal.getAsBoolean()) AnimatedImage.play(photo.view(), frames);
+                if (reveal.getAsBoolean()) AnimatedImage.playInViewer(photo.view(), frames);
             });
         } else {
             Image img = new Image(p.toUri().toString());

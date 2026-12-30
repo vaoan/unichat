@@ -158,12 +158,40 @@ final class MediaDownloader {
                 }));
                 trim(folder, dir);
             } catch (Throwable t) {
+                if (told.add(key)) {
+                    if (told.size() > MAX_TOLD) told.clear();
+                    System.err.println(failure(url, t));
+                }
                 f.completeExceptionally(t);
             } finally {
                 mediaInFlight.remove(key, f);
             }
         });
         return f;
+    }
+
+    /** Downloads whose failure was logged this run: once each (an expired avatar is asked for on every look). */
+    private final Set<String> told = ConcurrentHashMap.newKeySet();
+    private static final int MAX_TOLD = 1000;
+
+    /**
+     * What's logged of a download that failed: where it came from (a bridge's direct media, the server, the web) and
+     * what that answered (status, errcode) or what went wrong; never the address, which a stranger's message gave. Two
+     * WhatsApp GIFs never came on the person's Windows PC (2026-12-30) with nothing logged to tell why: WhatsApp's bridge
+     * fetches its direct media from WhatsApp when asked, and asks the phone again for one gone from WhatsApp's servers.
+     */
+    static String failure(@Nullable String url, Throwable error) {
+        Throwable e = error;
+        while ((e instanceof java.util.concurrent.CompletionException || e instanceof java.util.concurrent.ExecutionException) && e.getCause() != null) {
+            e = e.getCause();
+        }
+        Mxc mxc = Mxc.parse(url);
+        String bridge = mxc == null ? null : BridgePorts.directMediaBridge(mxc.server());
+        String from = bridge != null ? bridge + "'s direct media" : mxc != null ? "the server" : "a web address";
+        String what = e instanceof MatrixException m && m.status() != 0
+                ? m.status() + (m.errcode() == null ? "" : " " + m.errcode())
+                : e.getClass().getSimpleName();
+        return "Media not downloaded (" + from + "): " + what;
     }
 
     /** A sticker the media folder holds from before it had its own: moved into the stickers' folder, not downloaded again. */
