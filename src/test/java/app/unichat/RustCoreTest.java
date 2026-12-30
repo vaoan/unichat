@@ -12,6 +12,7 @@ import java.io.IOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.nio.file.attribute.PosixFilePermissions;
+import java.util.List;
 import java.util.Objects;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
@@ -34,6 +35,17 @@ class RustCoreTest {
             assertNotEquals(server.address().getPort(), rust.address().getPort());
             assertEquals(svc.chats().size(), core.chat().chats().size());
         }
+    }
+
+    /** Of its tally, only a method it says it ports, forwarded, is one that reached the Java core. */
+    @Test
+    void aPortedMethodForwardedIsOneThatReachedTheJavaCore() {
+        List<String> tally = List.of("ported texts.text", "answered texts.text 4", "forwarded chat.chats 2",
+                "asked texts.language 4", "forwarded ? 1");
+        assertEquals(List.of(), RustCore.reachedJava(tally));
+        assertEquals(List.of("forwarded texts.text 1"), RustCore.reachedJava(
+                List.of("ported texts.text", "forwarded texts.text 1", "forwarded texts.language 2")));
+        assertEquals(List.of(), RustCore.reachedJava(List.of("forwarded texts.text 1")), "not ported: it goes on");
     }
 
     /** A program that doesn't say where it listens is no Rust core: refused, and not left running. */

@@ -71,6 +71,8 @@ Each step leaves every suite green.
 0. **Foundations:** the workspace, CI, the contract's generated types, and the protocol's server with every role
    forwarded. Tested by the Java window's over-the-wire suite against the Rust core, all forwarded.
 1. **Leaves first:** `texts`, `keys`, `look`, `preferences`, `commands`. Small, no network, many callers.
+   Done as far as parity allows: Rust answers `texts.text`; the rest stays forwarded until the state it reads moves
+   with its writers (`rust/CLAUDE.md`, "Shared state").
 2. **The window's place and bars:** `window`, `bars`.
 3. **Matrix and the session:** the Matrix client (sync, rooms, sending, media), `session`, `chat`, `messageBox`,
    `forwards`.

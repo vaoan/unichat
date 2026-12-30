@@ -39,8 +39,11 @@ public final class OverTheWire implements BeforeEachCallback, AfterEachCallback 
         /** Ends the window's link, the Rust core in front (if any) and the Java core's server, in that order. */
         void close() {
             core.close();
-            if (rust != null) rust.close();
-            server.close();
+            try {
+                if (rust != null) rust.close(); // fails the test when a method it ports reached the Java core
+            } finally {
+                server.close();
+            }
         }
     }
 
@@ -63,13 +66,19 @@ public final class OverTheWire implements BeforeEachCallback, AfterEachCallback 
         WindowSide.inProcess();
         WINDOWS.forEach(WireClient::close);
         WINDOWS.clear();
+        @Nullable AssertionError failed = null;
         for (Held h : HELD) {
-            h.close();
+            try {
+                h.close();
+            } catch (AssertionError e) { // the others still end, and the test fails after
+                failed = e;
+            }
             // The window's files went to the core's queue, which outlives a window: the test's ends with it, and none
             // is tried again after it.
             app.unichat.service.UploadQueue.forget(h.real());
         }
         HELD.clear();
+        if (failed != null) throw failed;
     }
 
     /** Window {@code window}'s roles in the core serving {@code svc}, through a link of its own named after it. */

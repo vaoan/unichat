@@ -8,21 +8,31 @@ import java.io.IOException;
 import java.io.InputStreamReader;
 import java.net.URI;
 import java.nio.charset.StandardCharsets;
+import java.nio.file.Files;
+import java.nio.file.Path;
+import java.util.ArrayList;
+import java.util.List;
 
 /**
  * The Rust core ({@code rust/core}, {@code unichat-core}) in front of a Java core, for the over-the-wire suite: with
  * {@code -Dunichat.rustCore=<its binary>}, every window speaks to it, and it answers what it ported and forwards the
- * rest to the Java core. That suite passing through it is how a port is proved (the design's "Proving parity").
+ * rest to the Java core. That suite passing through it is how a port is proved (the design's "Proving parity"). When it
+ * ends it says what it answered and forwarded ({@code --tally}): a method it ports that reached the Java core fails the
+ * test that ended it ({@link #close}).
  */
 final class RustCore implements AutoCloseable {
     static final String FLAG = "unichat.rustCore";
 
     private final Process process;
     private final URI address;
+    private final Path tally;
+    /** What it wrote when it ended; none until then. */
+    private volatile List<String> told = List.of();
 
-    private RustCore(Process process, URI address) {
+    private RustCore(Process process, URI address, Path tally) {
         this.process = process;
         this.address = address;
+        this.tally = tally;
     }
 
     /** The binary {@code -Dunichat.rustCore} names, or null when the suite runs with the Java core alone. */
@@ -37,7 +47,8 @@ final class RustCore implements AutoCloseable {
      */
     @SuppressFBWarnings(value = "COMMAND_INJECTION", justification = "the binary the person running the tests named, with this test's own core's address")
     static RustCore start(String binary, URI java) throws IOException {
-        Process p = new ProcessBuilder(binary, "--forward-to", java.toString())
+        Path tally = Files.createTempFile("unichat-rust-tally", ".txt");
+        Process p = new ProcessBuilder(binary, "--forward-to", java.toString(), "--tally", tally.toString())
                 .redirectError(ProcessBuilder.Redirect.INHERIT).start();
         String first;
         // Its first line is all it says: the output is closed after it.
@@ -51,7 +62,7 @@ final class RustCore implements AutoCloseable {
             p.destroy();
             throw new IOException("the Rust core didn't say where it listens: " + first);
         }
-        return new RustCore(p, URI.create(first.substring("listening ".length())));
+        return new RustCore(p, URI.create(first.substring("listening ".length())), tally);
     }
 
     /** Where windows speak to it. */
@@ -59,7 +70,10 @@ final class RustCore implements AutoCloseable {
         return address;
     }
 
-    /** Ends it: closing its input is its own way to stop (the Rust tests' {@code the_core_ends_when_its_input_does}). */
+    /**
+     * Ends it: closing its input is its own way to stop (the Rust tests' {@code the_core_ends_when_its_input_does}).
+     * Then its tally is read: a method it ports that it forwarded to the Java core is an {@link AssertionError}.
+     */
     @Override
     public void close() {
         try {
@@ -71,5 +85,35 @@ final class RustCore implements AutoCloseable {
             Thread.currentThread().interrupt();
             process.destroy();
         }
+        told = readTally();
+        List<String> reached = reachedJava(told);
+        if (!reached.isEmpty()) throw new AssertionError("ported methods reached the Java core: " + reached + " in " + told);
+    }
+
+    /** What it wrote when it ended ({@code ported texts.text}, {@code answered texts.text 3}…); none before. */
+    List<String> told() {
+        return told;
+    }
+
+    private List<String> readTally() {
+        try {
+            List<String> lines = Files.exists(tally) ? Files.readAllLines(tally, StandardCharsets.UTF_8) : List.of();
+            Files.deleteIfExists(tally);
+            return lines;
+        } catch (IOException e) {
+            throw new java.io.UncheckedIOException(e);
+        }
+    }
+
+    /** Each {@code forwarded} line of {@code tally} that names a method it says it ports. */
+    static List<String> reachedJava(List<String> tally) {
+        List<String> ported = new ArrayList<>();
+        for (String l : tally) if (l.startsWith("ported ")) ported.add(l.substring("ported ".length()));
+        List<String> reached = new ArrayList<>();
+        for (String l : tally) {
+            String[] w = l.split(" ");
+            if (w.length == 3 && "forwarded".equals(w[0]) && ported.contains(w[1])) reached.add(l);
+        }
+        return reached;
     }
 }
