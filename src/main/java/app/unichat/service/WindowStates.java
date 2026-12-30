@@ -173,7 +173,7 @@ public final class WindowStates {
     }
 
     /** How many hear the places and the windows going (tests). */
-    int heard() { return placeListeners.size() + goneListeners.size(); }
+    int heard() { return placeListeners.size() + goneListeners.size() + draftListeners.size(); }
 
     /** {@code l} hears each window taking or losing the focus, with the window's id; on the thread that told it. */
     public void addFocusListener(BiConsumer<String, Boolean> l) {
@@ -265,6 +265,10 @@ public final class WindowStates {
 
     public void onDraftCame(DraftCame l) {
         draftListeners.add(l);
+    }
+
+    public void removeDraftCame(DraftCame l) {
+        draftListeners.remove(l);
     }
 
     /** {@code chatId} is no more: its draft goes, and every window that had it open has none. */

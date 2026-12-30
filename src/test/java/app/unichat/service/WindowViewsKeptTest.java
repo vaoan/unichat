@@ -54,7 +54,7 @@ class WindowViewsKeptTest {
     void viewsLetGoAreHeardNoMore() {
         int heardBefore = states.heard();
         WeakReference<WindowViews> views = new WeakReference<>(start(new MockChatService()));
-        assertEquals(heardBefore + 2, states.heard());
+        assertEquals(heardBefore + 3, states.heard(), "its places, windows gone and drafts that come");
         assertTrue(Collected.collected(views), "the places held the views of a service gone");
         states.of("w").showSheet(new Sheet(Sheet.Kind.SETTINGS, null, "accounts"));
         assertEquals(heardBefore, states.heard(), "the first thing heard takes it away, from the places and the windows going");
