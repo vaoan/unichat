@@ -72,15 +72,9 @@ public final class BridgeConfig {
                         Path dir, @Nullable String doublePuppetToken, @Nullable String telegramApiId,
                         @Nullable String telegramApiHash) {
             this(bridge, port, domain, adminUserId, homeserverUrl, dir, doublePuppetToken, telegramApiId, telegramApiHash,
-                    null, ChatLimits.NONE);
+                    null, ChatLimits.NONE, "");
         }
 
-        public Settings(String bridge, int port, String domain, String adminUserId, String homeserverUrl,
-                        Path dir, @Nullable String doublePuppetToken, @Nullable String telegramApiId,
-                        @Nullable String telegramApiHash, @Nullable String statusEndpoint, ChatLimits limits) {
-            this(bridge, port, domain, adminUserId, homeserverUrl, dir, doublePuppetToken, telegramApiId, telegramApiHash,
-                    statusEndpoint, limits, "");
-        }
     }
 
     /** The longest device name Telegram is given: its own field is short. */
@@ -91,7 +85,7 @@ public final class BridgeConfig {
         String name = computer.strip();
         if (name.isEmpty()) return "Unichat";
         int room = DEVICE_MODEL_MAX - "Unichat ()".length();
-        return "Unichat (" + (name.length() > room ? name.substring(0, room) : name) + ")";
+        return "Unichat (" + app.unichat.support.Lines.cut(name, room - 1) + ")"; // its "…" fills the last place
     }
 
     private BridgeConfig() {}

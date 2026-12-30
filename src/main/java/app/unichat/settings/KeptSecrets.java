@@ -21,6 +21,11 @@ public final class KeptSecrets {
     private static final Pattern KEY = Pattern.compile("(pin|password)\\.[a-z]+\\.[A-Za-z0-9_-]{1,64}");
     private static final Pattern VALUE = Pattern.compile("(\\S+) (\\S+)");
     private static final String REFUSED = "refused";
+    /**
+     * The setting that says this computer holds the vault (the cloud's own, named here so a password is kept only while
+     * it does): a password exists for the vault alone, so without one it is never written, and it goes with it.
+     */
+    public static final String VAULT_HELD = "cloud.vault.id";
 
     /** What is kept. */
     public enum Kind {
@@ -28,6 +33,11 @@ public final class KeptSecrets {
         PIN("pin"),
         /** Telegram's two-step password: any line of text up to {@link #PASSWORD_MAX}, kept encoded ("p" and base64url). */
         PASSWORD("password");
+
+        /** Whether it's kept only while this computer holds the vault (a password, often used elsewhere too). */
+        boolean onlyWithVault() {
+            return this == PASSWORD;
+        }
 
         private final String prefix;
 
@@ -92,6 +102,7 @@ public final class KeptSecrets {
     public static void keep(Kind kind, String bridge, String account, String secret, Instant at) {
         String k = key(kind, bridge, account);
         String held = kind.encode(secret);
+        if (kind.onlyWithVault() && Settings.get().getString(VAULT_HELD) == null) return;
         if (k != null && held != null && !secret.equals(get(kind, bridge, account))) Settings.get().set(k, held + " " + at);
     }
 
@@ -99,6 +110,15 @@ public final class KeptSecrets {
     public static void refuse(Kind kind, String bridge, String account, Instant at) {
         String k = key(kind, bridge, account);
         if (k != null) Settings.get().set(k, REFUSED + " " + at);
+    }
+
+    /**
+     * Every {@code kind} kept here deleted: this computer let go of the vault (turned off, deleted or forgotten here), and
+     * what only the vault needed goes with it.
+     */
+    public static void forget(Kind kind) {
+        Settings s = Settings.get();
+        for (String k : s.vaultSecrets().keySet()) if (Kind.of(k) == kind) s.set(k, null);
     }
 
     /** Whether {@code value} is the shape of what {@code key} keeps. */

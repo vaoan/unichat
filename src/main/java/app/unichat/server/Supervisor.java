@@ -316,7 +316,7 @@ public final class Supervisor {
     }
 
     /** The names being set up now ({@link #settingUp}): nothing starts them. */
-    private final java.util.Set<String> settingUp = java.util.concurrent.ConcurrentHashMap.newKeySet();
+    private final Set<String> settingUp = ConcurrentHashMap.newKeySet();
 
     /**
      * {@code setup} with nothing starting {@code name} meanwhile: a restart due (its crash's wait, the watchdog's) waits
@@ -324,13 +324,23 @@ public final class Supervisor {
      * does, failed or not, the start it held back comes after.
      */
     public void settingUp(String name, Setup setup) throws IOException, InterruptedException {
-        settingUp.add(name);
+        Object starting = startLock(name);
+        // Marked holding the service, as launch() checks it: a start already underway ends first, none begins after.
+        synchronized (starting) {
+            settingUp.add(name);
+        }
         try {
             setup.run();
         } finally {
             settingUp.remove(name);
             startDeferred(name);
         }
+    }
+
+    /** What a start of {@code name} holds ({@code Service.launch}); a lock of its own when it was never started. */
+    Object startLock(String name) {
+        Service s = services.get(name);
+        return s != null ? s : settingUp;
     }
 
     private void startDeferred(String name) {

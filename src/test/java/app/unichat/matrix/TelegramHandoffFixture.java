@@ -28,7 +28,7 @@ import java.util.concurrent.atomic.AtomicReference;
  * What the hand-over tests share: two computers of the person's, each with its own (fake) Telegram bridge and its
  * passes, asking each other through a vault both read and write (in memory, as {@code cloud/Handoffs} keeps it).
  */
-abstract class TelegramHandoffFixture {
+class TelegramHandoffFixture {
     static final String DESK = "3d8c5b5a-2f3e-4e2a-9c73-8b4f9e3a4d66";
     static final String LAPTOP = "2c7b4a4f-1e2d-4d1f-8b62-7a3e8d2f3c55";
     static final Instant SEEN = Instant.parse("2026-12-30T09:00:00Z");

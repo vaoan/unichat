@@ -218,7 +218,7 @@ class TelegramHandoffTest extends TelegramHandoffFixture {
 
     @Test
     void bothSidesLogEachStepAndNeverAToken() throws Exception {
-        java.io.PrintStream was = System.err;
+        java.io.PrintStream was = System.err; // NOPMD: CloseResource, the JVM's own stderr, put back below
         java.io.ByteArrayOutputStream err = new java.io.ByteArrayOutputStream();
         try (java.io.PrintStream captured = new java.io.PrintStream(err, true, java.nio.charset.StandardCharsets.UTF_8)) {
             System.setErr(captured);

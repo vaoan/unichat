@@ -33,8 +33,14 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 class TelegramHandoffPasswordTest extends TelegramHandoffFixture {
     private static final String KEY = "password.telegram.777";
 
+    @org.junit.jupiter.api.BeforeEach
+    void vaultHeld() {
+        Settings.get().set(KeptSecrets.VAULT_HELD, "v1");
+    }
+
     @AfterEach
     void forget() {
+        Settings.get().set(KeptSecrets.VAULT_HELD, null);
         Settings.get().set(KEY, null);
         Settings.get().set(app.unichat.support.SharedSession.REFUSED_PINS, null);
     }
@@ -48,7 +54,7 @@ class TelegramHandoffPasswordTest extends TelegramHandoffFixture {
         return s.bridge.requests.stream().filter(r -> r.contains("login.password") && r.contains("/user_input")).count();
     }
 
-    private Side laptopWithPassword() throws Exception {
+    private Side laptopWithPassword() throws java.io.IOException {
         Side laptop = laptopAndDesk()[0];
         laptop.bridge.after = FakeTelegramBridge.After.PASSWORD;
         laptop.bridge.password = password();
@@ -97,16 +103,20 @@ class TelegramHandoffPasswordTest extends TelegramHandoffFixture {
         other.pass();
         assertTrue(other.bridge.requests.stream().noneMatch(r -> r.contains("4821")), "not on another step: " + other.bridge.requests);
         assertEquals(State.FAILED, other.ended.get(0).state());
-        assertNotNull(other.ended.get(0).why(), "a step it can't do says why");
+        assertEquals(SignInTexts.telegramCantFinish(), other.ended.get(0).why(), "a step it can't do says why");
     }
 
     @Test
-    void aKeptPasswordTelegramRefusesIsMarkedRefusedAndThePersonIsAsked() throws Exception {
+    void aKeptPasswordTelegramRefusesIsNeverSentAgainHereAndThePersonIsAsked() throws Exception {
         KeptSecrets.keep(Kind.PASSWORD, "telegram", "777", "an old one", now.get());
         Side laptop = laptopWithPassword();
         laptop.pass();
-        assertNull(KeptSecrets.get(Kind.PASSWORD, "telegram", "777"));
-        assertTrue(String.valueOf(Settings.get().vaultSecrets().get(KEY)).startsWith("refused "), "goes up marked, so every computer drops it");
+        // Whose login it was isn't known at that step (the token could have let in another account): the vault's copy
+        // stays for the other computers, and only the person's own typing replaces it.
+        assertEquals("an old one", KeptSecrets.get(Kind.PASSWORD, "telegram", "777"), "not dropped on every computer");
+        Side again = laptopWithPassword();
+        again.pass();
+        assertEquals(0, passwordsSent(again), "never sent by itself again here");
         SignInOutcome told = laptop.ended.get(0);
         assertEquals(State.FAILED, told.state());
         assertEquals(SignInTexts.telegramPasswordRefused(), told.why());
@@ -142,7 +152,7 @@ class TelegramHandoffPasswordTest extends TelegramHandoffFixture {
 
     @Test
     void thePasswordReachesNoLogNoLineAndNoNotice() throws Exception {
-        PrintStream was = System.err;
+        PrintStream was = System.err; // NOPMD: CloseResource, the JVM's own stderr, put back below
         ByteArrayOutputStream err = new ByteArrayOutputStream();
         Side laptop;
         try (PrintStream captured = new PrintStream(err, true, StandardCharsets.UTF_8)) {

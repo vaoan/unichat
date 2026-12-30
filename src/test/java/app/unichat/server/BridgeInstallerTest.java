@@ -50,7 +50,7 @@ class BridgeInstallerTest {
         String java = ProcessHandle.current().info().command().orElse("java");
         return new BridgeInstaller(dir, store, MANIFEST,
                 b -> List.of(java, "-cp", System.getProperty("java.class.path"), FakeService.class.getName(), mode),
-                key -> null, Duration.ZERO);
+                key -> null, Duration.ZERO, () -> "Mi Portátil");
     }
 
     private List<String> calls(String bridge) throws IOException {
@@ -225,6 +225,23 @@ class BridgeInstallerTest {
         installer("bridge").prepare("telegram", "dp-token", "http://127.0.0.1:9/status/telegram", KEYS, m -> { });
         String config = Files.readString(dir.resolve("telegram/config.yaml"));
         assertTrue(config.contains("12345") && config.contains("abc"), "the keys reach its config");
+    }
+
+    @Test
+    void telegramsDeviceIsNamedForThisComputerAndNoOtherBridgeAsksItsName() throws Exception {
+        java.util.concurrent.atomic.AtomicInteger asked = new java.util.concurrent.atomic.AtomicInteger();
+        String java = ProcessHandle.current().info().command().orElse("java");
+        BridgeInstaller installer = new BridgeInstaller(dir, store, MANIFEST,
+                b -> List.of(java, "-cp", System.getProperty("java.class.path"), FakeService.class.getName(), "bridge"),
+                key -> null, Duration.ZERO, () -> {
+                    asked.incrementAndGet();
+                    return "Mi Portátil";
+                });
+        installer.prepare("whatsapp", "dp-token", "http://127.0.0.1:9/status/whatsapp", null, m -> { });
+        assertEquals(0, asked.get(), "only Telegram shows it");
+        installer.prepare("telegram", "dp-token", "http://127.0.0.1:9/status/telegram", KEYS, m -> { });
+        assertEquals("Unichat (Mi Portátil)",
+                BridgeConfig.read(Files.readString(dir.resolve("telegram/config.yaml"))).at("/network/device_info/device_model").asText());
     }
 
     @Test

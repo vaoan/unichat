@@ -133,10 +133,14 @@ final class TelegramHandoff {
         }
     }
 
-    /** Whether another computer asks this one now (its bridge down meanwhile): an ask in the vault addressed here. */
+    /**
+     * Whether another computer asks this one now (its bridge down meanwhile): an ask in the vault addressed here, followed
+     * no longer than {@link TelegramAccept#AT_MOST} from when it was first seen (an ask whose own end is far off doesn't
+     * keep the storage read every few seconds).
+     */
     private boolean askedHere(Handover h) {
         try {
-            return anyAsked(h) && !h.box().addressedHere().isEmpty();
+            return anyAsked(h) && accept.waiting(h.box().addressedHere());
         } catch (IOException e) {
             return false;
         }

@@ -42,13 +42,15 @@ public interface SignsInShared {
 
     /**
      * The login step a sign-in of {@code n} by itself left for the person (Telegram's two-step password, after another
-     * computer let this one in): {@code n}'s sign-in opens there, so only that is typed; null when none is left.
+     * computer let this one in): {@code n}'s sign-in opens there, so only that is typed; null when none is left. Handed over
+     * once: the sign-in after it (cancelled, refused or closed) starts afresh.
      */
     default app.unichat.api.BridgeSignIn.@org.jspecify.annotations.Nullable Step leftAt(Network n) { return null; }
 
     /**
      * What the person typed at {@code asked} of {@code n}'s sign-in ({@code values}, by field id), and the step it led to:
-     * Telegram's two-step password, once Telegram took it, is kept sealed in the vault for the person's other computers.
+     * Telegram's two-step password, once Telegram took it, is kept sealed in the vault for the person's other computers
+     * (only while this computer holds the vault).
      * Nothing else is kept; nothing is logged.
      */
     default void answered(Network n, app.unichat.api.BridgeSignIn.Step asked, java.util.Map<String, String> values,

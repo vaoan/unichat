@@ -2,6 +2,7 @@ package app.unichat.settings;
 
 import app.unichat.settings.KeptSecrets.Kind;
 import org.junit.jupiter.api.AfterEach;
+import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 
 import java.time.Instant;
@@ -21,10 +22,26 @@ class KeptSecretsTest {
     private static final Instant AT = Instant.parse("2026-12-30T10:00:00Z");
     private static final String KEY = "password.telegram.777";
 
+    @BeforeEach
+    void vaultHeld() {
+        Settings.get().set(KeptSecrets.VAULT_HELD, "v1");
+    }
+
     @AfterEach
     void clean() {
         Settings.get().set(KEY, null);
         Settings.get().set("pin.twitter.99", null);
+        Settings.get().set(KeptSecrets.VAULT_HELD, null);
+    }
+
+    /** A password exists for the vault alone: without one held here it's never written (a PIN is, as it always was). */
+    @Test
+    void withoutAVaultHereNoPasswordIsWritten() {
+        Settings.get().set(KeptSecrets.VAULT_HELD, null);
+        KeptSecrets.keep(Kind.PASSWORD, "telegram", "777", "correct horse", Instant.parse("2026-12-30T17:00:00Z"));
+        assertNull(Settings.get().getString(KEY));
+        KeptSecrets.keep(Kind.PIN, "twitter", "99", "1234", Instant.parse("2026-12-30T17:00:00Z"));
+        assertEquals("1234", KeptSecrets.get(Kind.PIN, "twitter", "99"));
     }
 
     /** A made-up password, built at run time. */

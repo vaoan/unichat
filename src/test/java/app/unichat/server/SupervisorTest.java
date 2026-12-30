@@ -291,6 +291,31 @@ class SupervisorTest {
         assertEquals(List.of("crash"), restarted, "started once, as soon as its setup is done");
     }
 
+    /** A start already underway when the setup begins (holding the service) ends before anything is written. */
+    @Test
+    void aSetupWaitsForAStartAlreadyUnderway() throws Exception {
+        Duration backoff = Duration.ofMillis(1);
+        Supervisor s = noting(dir.resolve("run"), backoff);
+        s.start("crash", dir, fake("crash"), dir.resolve("crash.log"));
+        await(() -> exits.contains("crash:true") && graces().contains(backoff));
+        CompletableFuture<Void> setUp = new CompletableFuture<>();
+        Thread setup;
+        synchronized (s.startLock("crash")) { // a launch underway
+            setup = Thread.ofPlatform().start(() -> {
+                try {
+                    s.settingUp("crash", () -> setUp.complete(null));
+                } catch (Exception e) {
+                    setUp.completeExceptionally(e);
+                }
+            });
+            while (setup.getState() != Thread.State.BLOCKED && setup.isAlive()) Thread.onSpinWait();
+            assertFalse(setUp.isDone(), "nothing written while a start is underway");
+        }
+        setUp.get();
+        setup.join(); // lesson-ok: test-future-join, a Thread
+        upOf(backoff).complete(null);
+    }
+
     @Test
     void aSetupThatFailsStillLetsItStart() throws Exception {
         Duration backoff = Duration.ofMillis(1);

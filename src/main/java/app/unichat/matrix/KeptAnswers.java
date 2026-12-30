@@ -41,8 +41,17 @@ final class KeptAnswers {
      * one (marked refused, newer than it, so no computer that still has it brings it back).
      */
     void refused(Kind kind, String bridge, String account, String value) {
-        refused.put(key(kind, bridge, account), hash(kind, bridge, account, value));
+        refusedHere(kind, bridge, account, value);
         if (value.equals(KeptSecrets.get(kind, bridge, account))) KeptSecrets.refuse(kind, bridge, account, clock.instant());
+    }
+
+    /**
+     * {@code value} refused when sent by itself where its account can't be known yet (Telegram's password step comes
+     * before the login says whose it is): never sent by itself again here, the vault's copy left as it is, so a login
+     * of another account can't make every computer drop it. The person's own typing replaces it ({@link #took}).
+     */
+    void refusedHere(Kind kind, String bridge, String account, String value) {
+        refused.put(key(kind, bridge, account), hash(kind, bridge, account, value));
     }
 
     private static String key(Kind kind, String bridge, String account) {

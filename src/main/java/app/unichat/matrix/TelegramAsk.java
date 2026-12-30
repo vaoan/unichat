@@ -91,9 +91,11 @@ final class TelegramAsk {
         } catch (VaultDidntAnswer e) {
             System.err.println(LOG + "the vault didn't answer (" + e.kind + ")");
             failed(h, from, account, SignInTexts.telegramVaultDidntAnswer(from.name()));
+        } catch (java.io.InterruptedIOException e) {
+            System.err.println(LOG + "stopped (" + e.getClass().getSimpleName() + ")"); // the session ends
         } catch (IOException | RuntimeException e) {
             System.err.println(LOG + "stopped (" + e.getClass().getSimpleName() + ")"); // never a token
-            if (e instanceof java.io.InterruptedIOException || Thread.currentThread().isInterrupted()) return; // the session ends
+            if (Thread.currentThread().isInterrupted()) return; // the session ends
             if (asking) failed(h, from, account, SignInTexts.telegramBridgeStopped(from.name()));
             else later();
         }
@@ -216,7 +218,7 @@ final class TelegramAsk {
             next = api.submit(step, passwordValues(step, password));
         } catch (BridgeSignIn.BridgeLoginException e) {
             System.err.println(LOG + "the two-step password wasn't taken (" + e.errcode() + ", " + (e.refused() ? "refused" : "the bridge's trouble") + ")");
-            if (e.refused()) kept.refused(KeptSecrets.Kind.PASSWORD, HandoffRequest.TELEGRAM, want, password);
+            if (e.refused()) kept.refusedHere(KeptSecrets.Kind.PASSWORD, HandoffRequest.TELEGRAM, want, password);
             leftForThePerson(h, step, from, account, e.refused() ? SignInTexts.telegramPasswordRefused() : SignInTexts.needsTelegramPassword());
             return;
         } catch (IOException e) {
@@ -230,7 +232,7 @@ final class TelegramAsk {
         }
         if (passwordStep(next)) {
             System.err.println(LOG + "Telegram refused the two-step password kept in the vault: the person types it");
-            kept.refused(KeptSecrets.Kind.PASSWORD, HandoffRequest.TELEGRAM, want, password);
+            kept.refusedHere(KeptSecrets.Kind.PASSWORD, HandoffRequest.TELEGRAM, want, password);
             leftForThePerson(h, next, from, account, SignInTexts.telegramPasswordRefused());
             return;
         }

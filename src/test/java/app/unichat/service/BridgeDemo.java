@@ -95,7 +95,7 @@ public class BridgeDemo extends MockChatService implements BridgeAccess {
             }
 
             @Override
-            public app.unichat.api.BridgeSignIn.@org.jspecify.annotations.Nullable Step leftAt(Network n) {
+            public app.unichat.api.BridgeSignIn.@Nullable Step leftAt(Network n) {
                 return n == Network.TELEGRAM ? left : null;
             }
 

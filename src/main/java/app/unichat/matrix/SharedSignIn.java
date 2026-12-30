@@ -142,7 +142,7 @@ final class SharedSignIn implements SignsInShared {
     /** A login step left for the person ({@link #leftAt}), and when. */
     private record Left(BridgeSignIn.Step step, Instant at) {}
 
-    private volatile @Nullable Left leftForPerson;
+    private final java.util.concurrent.atomic.AtomicReference<@Nullable Left> leftForPerson = new java.util.concurrent.atomic.AtomicReference<>();
 
     /**
      * @param logins a network's login API, null when it has none (no local server)
@@ -166,7 +166,7 @@ final class SharedSignIn implements SignsInShared {
 
             @Override public void untell(Network n, String account) { forget(key(n, account)); }
 
-            @Override public void password(BridgeSignIn.Step step) { leftForPerson = new Left(step, clock.instant()); }
+            @Override public void password(BridgeSignIn.Step step) { leftForPerson.set(new Left(step, clock.instant())); }
         };
         this.telegram = new TelegramHandoff(logins, prepare, new TelegramAsk(lines, clock, answers), new TelegramAccept(clock), (after, pass) -> {
             try {
@@ -184,18 +184,19 @@ final class SharedSignIn implements SignsInShared {
 
     @Override
     public BridgeSignIn.@Nullable Step leftAt(Network n) {
-        Left left = leftForPerson;
-        return n == Network.TELEGRAM && left != null && clock.instant().isBefore(left.at().plus(LEFT_FOR)) ? left.step() : null;
+        if (n != Network.TELEGRAM) return null;
+        // Handed over once: cancelled, a wrong password or closed, the next sign-in starts afresh.
+        Left left = leftForPerson.getAndSet(null);
+        return left != null && clock.instant().isBefore(left.at().plus(LEFT_FOR)) ? left.step() : null;
     }
 
     @Override
     public void answered(Network n, BridgeSignIn.Step asked, Map<String, String> values, BridgeSignIn.Step next) {
         if (n != Network.TELEGRAM) return;
-        if (next.isComplete() || !next.loginId().equals(asked.loginId())) leftForPerson = null;
         String id = next.userLoginId();
         if (!next.isComplete() || id == null || !TelegramAsk.passwordStep(asked)) return;
         asked.fields().stream().filter(f -> "password".equals(f.type())).map(f -> values.get(f.id())).filter(java.util.Objects::nonNull)
-                .findFirst().ifPresent(p -> answers.took(app.unichat.settings.KeptSecrets.Kind.PASSWORD, app.unichat.support.HandoffRequest.TELEGRAM, id, p));
+                .findFirst().ifPresent(p -> answers.took(KeptSecrets.Kind.PASSWORD, app.unichat.support.HandoffRequest.TELEGRAM, id, p));
     }
 
     /** {@code r} runs when a line goes. */

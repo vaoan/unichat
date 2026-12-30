@@ -41,6 +41,8 @@ final class BridgeInstaller {
     private final Function<String, List<String>> program;
     private final Function<String, @Nullable String> settings;
     private final Duration retryAfter;
+    /** This computer's name, which Telegram shows for its device; looked up only for Telegram (it may wait on the network). */
+    private final java.util.function.Supplier<String> computer;
     /** How many times {@code -g} runs before its failure is the setup's. */
     static final int SETUP_TRIES = 3;
     static final Duration SETUP_RETRY = Duration.ofSeconds(1);
@@ -57,13 +59,17 @@ final class BridgeInstaller {
     /** {@code settings}: a settings key's value or null, where the chat limits the person asked for are read. */
     BridgeInstaller(Path dir, BinaryStore store, Manifest manifest, Function<String, List<String>> program,
                     Function<String, @Nullable String> settings) {
-        this(dir, store, manifest, program, settings, SETUP_RETRY);
+        this(dir, store, manifest, program, settings, SETUP_RETRY, app.unichat.settings.ComputerName::get);
     }
 
-    /** {@code retryAfter}: the wait before a setup step that couldn't write its file is tried again (longer each time). */
+    /**
+     * {@code retryAfter}: the wait before a setup step that couldn't write its file is tried again (longer each time);
+     * {@code computer}: this computer's name.
+     */
     BridgeInstaller(Path dir, BinaryStore store, Manifest manifest, Function<String, List<String>> program,
-                    Function<String, @Nullable String> settings, Duration retryAfter) {
+                    Function<String, @Nullable String> settings, Duration retryAfter, java.util.function.Supplier<String> computer) {
         this.retryAfter = retryAfter;
+        this.computer = computer;
         this.dir = dir;
         this.store = store;
         this.manifest = manifest;
@@ -92,7 +98,7 @@ final class BridgeInstaller {
         BridgeConfig.rewrite(config, new BridgeConfig.Settings(b, port, LocalServer.DOMAIN,
                 "@" + LocalServer.USER + ":" + LocalServer.DOMAIN, LocalServer.URL, bd, doublePuppetToken,
                 keys == null ? null : keys.id(), keys == null ? null : keys.hash(), statusUrl, ChatLimits.parse(settings),
-                app.unichat.settings.ComputerName.get()));
+                isTelegram ? computer.get() : ""));
         Path reg = bd.resolve("registration.yaml");
         if (!Files.exists(reg)) generateRegistration(b, bd, config, reg);
         adoptUnsaved(bd, config);

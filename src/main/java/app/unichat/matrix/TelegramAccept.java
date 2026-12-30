@@ -89,7 +89,7 @@ final class TelegramAccept {
                 .collect(Collectors.toSet());
         for (HandoffRequest r : came) {
             if (!HandoffRequest.token(r.network(), r.url())) continue;
-            Followed f = asks.compute(r.id(), (id, was) -> was == null ? new Followed(now.plus(AT_MOST), now) : was.seen(now));
+            Followed f = follow(r, now);
             String skip = !now.isBefore(f.stop()) ? "over" : withTelegram.contains(r.machine()) ? "its file says it has Telegram"
                     : letInLately(r.machine(), now) ? "let in already today" : null;
             if (logged.add(r.id())) System.err.println(LOG + "ask from " + r.name() + " read" + (skip == null ? "" : " (" + skip + ": not let in)"));
@@ -110,6 +110,22 @@ final class TelegramAccept {
             }
         }
         return following(now);
+    }
+
+    /**
+     * Whether {@code came} (the asks addressed here, read while this computer's bridge doesn't answer) are to be looked
+     * at again soon: each followed from when it was first seen, for {@link #AT_MOST} at most, whatever its own end says.
+     */
+    boolean waiting(List<HandoffRequest> came) {
+        Instant now = clock.instant();
+        for (HandoffRequest r : came) {
+            if (HandoffRequest.token(r.network(), r.url())) follow(r, now);
+        }
+        return following(now);
+    }
+
+    private Followed follow(HandoffRequest r, Instant now) {
+        return asks.compute(r.id(), (id, was) -> was == null ? new Followed(now.plus(AT_MOST), now) : was.seen(now));
     }
 
     /** Whether an ask is still followed: not over, and read lately. */
