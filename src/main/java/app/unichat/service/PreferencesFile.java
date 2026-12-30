@@ -238,7 +238,11 @@ public final class PreferencesFile {
         }
     }
 
-    /** Everything in place of {@code json} (another computer's, from the cloud), then saved; false, unchanged, for a file that isn't one. */
+    /**
+     * Everything in place of {@code json}, then saved; false, unchanged, for a file that isn't one. The cloud hands it
+     * the merge of every computer's entries ({@code cloud/PreferenceEntries}), this computer's own among them, so
+     * nothing of this one's is kept apart.
+     */
     public synchronized boolean replace(byte[] json) {
         JsonNode root;
         try {
@@ -255,7 +259,6 @@ public final class PreferencesFile {
         extraRoot.removeAll();
         try {
             readRoot(root);
-            keepServerOnly(oldChats);
         } catch (RuntimeException e) {
             chats.clear();
             chats.putAll(oldChats);
@@ -267,24 +270,6 @@ public final class PreferencesFile {
         }
         changed();
         return true;
-    }
-
-    /**
-     * What only this computer's server said ({@code old}'s flags from the server that the file taken in doesn't have at
-     * all) is kept: the other computer never heard of it (a network signed in only here), and this server won't say it
-     * again as news.
-     */
-    private void keepServerOnly(Map<String, Entry> old) {
-        old.forEach((key, was) -> {
-            for (Flag f : was.fromServer) {
-                Boolean value = was.values.get(f);
-                Entry now = chats.get(key);
-                if (value == null || (now != null && now.values.containsKey(f))) continue;
-                Entry target = entry(key);
-                target.values.put(f, value);
-                target.fromServer.add(f);
-            }
-        });
     }
 
     public synchronized void choose(String key, Flag flag, boolean value) {

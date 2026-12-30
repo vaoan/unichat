@@ -59,6 +59,11 @@ public final class WritingStyle implements StyleStore {
         learned = new ArrayList<>(load(learnedFile));
     }
 
+    /** The style kept in {@code dir} (tests of another package: a computer of their own). */
+    public static WritingStyle in(Path dir) {
+        return new WritingStyle(dir);
+    }
+
     public static synchronized WritingStyle get() {
         if (instance == null) instance = new WritingStyle(Settings.get().dir());
         return instance;
@@ -121,6 +126,51 @@ public final class WritingStyle implements StyleStore {
         for (StyleCorrection c : all) if (out.size() < max && chatId != null && chatId.equals(c.chatId())) out.add(c);
         for (StyleCorrection c : all) if (out.size() < max && !out.contains(c)) out.add(c);
         return out;
+    }
+
+    /**
+     * The corrections learned from, as the cloud carries them to the person's other computers (each known by what was
+     * drafted and what was sent). The pending ones stay here: this computer learns from them, and another learning them
+     * too would teach the style twice.
+     */
+    public synchronized Map<String, com.fasterxml.jackson.databind.JsonNode> learnedEntries() {
+        Map<String, com.fasterxml.jackson.databind.JsonNode> out = new java.util.TreeMap<>();
+        for (StyleCorrection c : learned) out.put(key(c), JSON.valueToTree(c));
+        return out;
+    }
+
+    /** Another computer's learned corrections taken in (a null value takes one away), the newest {@link #MAX_LEARNED} kept. */
+    public synchronized boolean adoptLearned(Map<String, com.fasterxml.jackson.databind.@Nullable JsonNode> changes) {
+        boolean any = false;
+        for (var e : changes.entrySet()) {
+            any |= learned.removeIf(c -> key(c).equals(e.getKey()));
+            if (e.getValue() == null) continue;
+            try {
+                StyleCorrection c = JSON.treeToValue(e.getValue(), StyleCorrection.class);
+                if (c != null && c.draft() != null && c.sent() != null && key(c).equals(e.getKey())) {
+                    learned.add(c);
+                    any = true;
+                }
+            } catch (IOException | IllegalArgumentException bad) {
+                // not a correction: left out
+            }
+        }
+        while (learned.size() > MAX_LEARNED) learned.remove(0);
+        if (any) saveLearned();
+        return any;
+    }
+
+    /** The versions learning replaced, as the cloud carries them ({@link StyleHistory#entries}). */
+    public synchronized Map<String, com.fasterxml.jackson.databind.JsonNode> historyEntries() {
+        return history.entries();
+    }
+
+    public synchronized boolean adoptHistory(Map<String, com.fasterxml.jackson.databind.@Nullable JsonNode> changes) {
+        return history.adopt(changes);
+    }
+
+    private static String key(StyleCorrection c) {
+        return app.unichat.support.Hashes.sha256(c.draft() + '\0' + c.sent());
     }
 
     /** Everything learned and pending goes. */

@@ -5,6 +5,7 @@ import app.unichat.api.Computer;
 import app.unichat.support.SharedSession;
 
 import java.nio.file.Path;
+import org.jspecify.annotations.Nullable;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
@@ -38,4 +39,23 @@ public interface CloudInputs {
     record Personal(Supplier<byte[]> pins, Consumer<byte[]> adoptPins, Path transcripts, Supplier<List<Computer.Signed>> signedHere,
                     Supplier<Map<String, List<SharedSession>>> sessions,
                     java.util.function.BiConsumer<List<SharedSession>, List<SharedSession>> sessionsArrived) {}
+
+    /**
+     * What else the person keeps, merged per entry with the parts it travels in ({@link EntryFamily}): with the settings
+     * (which chats are marked unread), what the person wrote, only in the vault (each chat's draft, the corrections the AI
+     * learned from: messages of theirs and of others), with what the AI learned (the style's past versions), and the
+     * media library (favourites, recents, reactions), its own part, with the favourites' own copies.
+     */
+    record Kept(List<EntryFamily> settings, List<EntryFamily> written, List<EntryFamily> ai, @Nullable EntryFamily library,
+                @Nullable Copies copies) {
+        /** Nothing more than the settings, the chats' choices and the AI's style (tests of other parts). */
+        public static final Kept NONE = new Kept(List.of(), List.of(), List.of(), null, null);
+    }
+
+    /**
+     * The favourites' own copies ({@link CopiesPart}): the folder they're kept in, each named by its favourite's hash and
+     * the file's own extension; the hashes of the favourites now (after the library's round); and who hears a copy that
+     * came from another computer, by its name (its address there isn't one this computer's server has).
+     */
+    record Copies(Path folder, Supplier<Set<String>> wanted, Consumer<String> arrived) {}
 }

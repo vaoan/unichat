@@ -20,8 +20,9 @@ import java.util.TreeMap;
  * Whether two of them differ ({@link #hash}) leaves out what changes by itself as the person moves around the window
  * (the side panel's open tab, {@code panel.}). Every chat flag counts, those that came from a server too: another
  * computer may not be signed in to that network, or its bridge may not say it ({@code PreferencesFile} takes a server's
- * word only when it's news, so the computers don't undo each other). Emoji favorites, recents and reaction counts
- * (media-library.json) change at every use, so they don't travel.
+ * word only when it's news, so the computers don't undo each other). Those parts are merged per entry now
+ * ({@link EntriesPart}, its entries beside these): this is how a file of before reads, and how a Unichat of before
+ * reads one of now.
  */
 public record Bundle(String machine, Instant savedAt, Map<String, String> settings, @Nullable JsonNode preferences) {
     private static final ObjectMapper JSON = new ObjectMapper().configure(SerializationFeature.ORDER_MAP_ENTRIES_BY_KEYS, true);

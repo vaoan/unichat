@@ -10,12 +10,13 @@ import java.util.function.Consumer;
 import java.util.function.Function;
 
 /**
- * One thing kept the same on every computer of the account (the settings, what the AI learned), as one file in it.
+ * One thing kept the same on every computer of the account as one whole file in it (the vault's secrets and sessions,
+ * merged by their owners; what's merged per entry is {@link EntriesPart}).
  * Each {@link #sync} compares three versions: this computer's, the account's, and the one both last agreed on (its
  * {@code base}, kept on this computer). Only one side changed: that one goes to the other. Both did: the newer wins.
  * A computer meeting the account for the first time takes what's there. What's taken applies at once ({@code adopt}).
  */
-final class SyncedPart {
+final class SyncedPart implements AccountPart {
     enum Action { NOTHING, UPLOAD, ADOPT }
 
     private final String remotePath;
@@ -48,14 +49,6 @@ final class SyncedPart {
         return new SyncedPart(adopt, remotePath, name, local, true);
     }
 
-    /**
-     * A part replaced as a whole when the account's wins, but where {@code adopt} may keep some of this computer's (what
-     * only it knows) and says so: then only the account's is agreed, and the next round sends this computer's up.
-     */
-    static SyncedPart keeping(String remotePath, String name, Function<Instant, Bundle> local, java.util.function.Predicate<Bundle> adopt) {
-        return new SyncedPart(adopt, remotePath, name, local, false);
-    }
-
     private SyncedPart(java.util.function.Predicate<Bundle> adopt, String remotePath, String name, Function<Instant, Bundle> local,
                        boolean merged) {
         this.merged = merged;
@@ -85,7 +78,8 @@ final class SyncedPart {
 
     /** One round with the account; what it did. */
     @SuppressFBWarnings(value = "UNSAFE_HASH_EQUALS", justification = "SHA-256 of the person's own settings, compared to tell whether they changed: nothing secret to find by timing")
-    Action sync(Storage dav, Instant now) throws IOException {
+    @Override
+    public Action sync(Storage dav, Instant now) throws IOException {
         Bundle mine = local.apply(now);
         String mineHash = mine.hash();
         if (!mineHash.equals(lastLocal)) {
@@ -102,7 +96,6 @@ final class SyncedPart {
         }
         Bundle theirs = stamp == null ? null : Bundle.parse(dav.get(remotePath));
         String theirsHash = theirs == null ? null : theirs.hash();
-        if (base != null && !base.startsWith(Bundle.HASH_KIND)) return fromLegacy(dav, mine, theirs, base, stamp, now);
         Action a = decide(mineHash, theirsHash, base, localChangedAt, theirs == null ? Instant.EPOCH : theirs.savedAt(), merged);
         switch (a) {
             case UPLOAD -> upload(dav, mine, mineHash);
@@ -119,33 +112,8 @@ final class SyncedPart {
         return a;
     }
 
-    /**
-     * A base agreed before every flag counted ({@link Bundle#legacyHash}): decided under that kind, once. Where it finds
-     * nothing changed but the two hold more than it compared (flags that came from a server): the account's written by
-     * this computer goes up again as it is now (it's the newer of its own); another's is taken in, keeping what only this
-     * computer has, which then goes up.
-     */
-    private Action fromLegacy(Storage dav, Bundle mine, @Nullable Bundle theirs, String base, @Nullable String stamp, Instant now)
-        throws IOException {
-        String theirsLegacy = theirs == null ? null : theirs.legacyHash();
-        Action a = decide(mine.legacyHash(), theirsLegacy, base, localChangedAt, theirs == null ? Instant.EPOCH : theirs.savedAt(), merged);
-        if (theirs != null && a == Action.NOTHING && !theirs.hash().equals(mine.hash())) {
-            a = theirs.machine().equals(mine.machine()) ? Action.UPLOAD : Action.ADOPT;
-        }
-        switch (a) {
-            case UPLOAD -> upload(dav, mine, mine.hash());
-            case ADOPT -> {
-                boolean more = adopt.test(java.util.Objects.requireNonNull(theirs, "a part adopted is there"));
-                lastLocal = local.apply(now).hash();
-                agreed(more ? theirs.hash() : lastLocal, stamp);
-            }
-            case NOTHING -> agreed(java.util.Objects.requireNonNull(theirs, "the same as the account's: it's there").hash(), stamp);
-        }
-        return a;
-    }
-
-    /** Whether {@code plain} at {@code path} is this part as this computer last agreed on it. */
-    boolean holds(String path, byte[] plain) {
+    @Override
+    public boolean holds(String path, byte[] plain) {
         if (!path.equals(remotePath)) return false;
         Bundle b = Bundle.parse(plain);
         String base = Settings.get().getString(baseKey);
@@ -156,7 +124,8 @@ final class SyncedPart {
      * The account's file is another one now (the vault opened or closed here, and both may carry the same stamp): read it
      * again next round. The agreed hash stays, since it's of what's inside.
      */
-    void unseen() {
+    @Override
+    public void unseen() {
         seenStamp = null;
     }
 

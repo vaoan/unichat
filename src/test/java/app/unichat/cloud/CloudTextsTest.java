@@ -56,13 +56,17 @@ class CloudTextsTest {
     }
 
     private Cloud cloud(java.util.function.Supplier<@Nullable CloudAccount> account, @Nullable Path media) {
-        SyncedPart unused = new SyncedPart("Unichat/Settings/x.json", "x", now -> {
-            throw new AssertionError("only the texts run here");
-        }, b -> { });
-        return new Cloud(account, unused, unused,
+        AccountPart unused = new AccountPart() { // only the texts run here: the parts have nothing to send
+            @Override public SyncedPart.Action sync(Storage dav, java.time.Instant now) { return SyncedPart.Action.NOTHING; }
+
+            @Override public boolean holds(String path, byte[] plain) { return false; }
+
+            @Override public void unseen() { /* nothing seen */ }
+        };
+        return new Cloud(account, List.of(unused, unused),
                 new MediaUpload(dir.resolve("cloud-uploaded.txt"), () -> media == null ? List.of() : List.of(media), p -> false),
                 new TextSync(dir.resolve("texts"), dir.resolve("cloud-texts.json"), Cloud.machine()), arrived::add,
-                new VaultParts(new CloudInputs.Personal(() -> new byte[0], b -> { }, dir.resolve("transcripts"), List::of, java.util.Map::of, (s, own) -> { }), dir));
+                new VaultParts(new CloudInputs.Personal(() -> new byte[0], b -> { }, dir.resolve("transcripts"), List::of, java.util.Map::of, (s, own) -> { }), dir, List.of()));
     }
 
     private CloudAccount account() {

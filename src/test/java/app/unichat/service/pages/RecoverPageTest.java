@@ -44,7 +44,9 @@ class RecoverPageTest {
     private static final String TEXT_FILE = "0a1b2c3d4e5f 2026-11.jsonl";
     private static final String TEXT = "{\"body\":\"nos vemos el lunes\"}\n";
     private static final String FAVOURITE = "{\"chats\":{\"telegram:42\":{\"favorite\":true}}}";
-    private static final String PINS = "{\"!familia:demo\":[\"$fijado\"]}";
+    /** A pin as the app writes it ({@code service/PinnedMessages}): only such a pin is a pin. */
+    private static final String PINS =
+        "{\"!familia:demo\":[{\"id\":\"$fijado\",\"sender\":\"@ana:demo\",\"preview\":\"hola\",\"sentAt\":1764579600000,\"pinnedAt\":1764579700000}]}";
     private static final String PASSWORD = "una contraseña larga";
     @TempDir
     Path dir;

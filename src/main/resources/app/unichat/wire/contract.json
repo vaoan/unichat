@@ -6936,7 +6936,7 @@
     },
     "CloudSync.Part" : {
       "x-java" : "app.unichat.api.CloudSync$Part",
-      "enum" : [ "SETTINGS", "AI", "SECRETS", "PINNED", "TRANSCRIPTS", "SESSIONS" ]
+      "enum" : [ "SETTINGS", "AI", "SECRETS", "PINNED", "TRANSCRIPTS", "SESSIONS", "LIBRARY", "WRITTEN" ]
     },
     "CloudSync.Status" : {
       "x-java" : "app.unichat.api.CloudSync$Status",

@@ -134,6 +134,23 @@ final class SealedStorage implements Storage {
         return exists(path) ? new RemoteFile(-1, null, null) : null;
     }
 
+    /** The sealed file's own size says first: never opened whole in memory when it's larger than {@code max} sealed. */
+    @Override
+    public byte @Nullable [] get(String path, long max) throws IOException {
+        RemoteFile f = plain.info(stored(path));
+        if (f == null) return null;
+        if (f.size() > max + VaultCrypto.OVERHEAD) throw new TooLarge(path, max);
+        return Storage.super.get(path, max);
+    }
+
+    @Override
+    public boolean get(String path, Path target, long max) throws IOException {
+        RemoteFile f = plain.info(stored(path));
+        if (f == null) return false;
+        if (f.size() > max + VaultCrypto.OVERHEAD) throw new TooLarge(path, max);
+        return Storage.super.get(path, target, max);
+    }
+
     private byte[] seal(String path, byte[] data) {
         stored(path);
         byte[] key = vk.get();

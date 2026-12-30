@@ -99,7 +99,8 @@ final class CloudNames {
     /**
      * What the new name is to hold when both names hold a file at {@code path} (its new name): null when the new one's
      * already does. A text holds all of a shorter one (they only grow), an index the larger size of each file, a part
-     * whose two copies differ the newer one ({@link Bundle#savedAt}); anything else the old one when {@code oldLive} (the
+     * merged per entry both copies' entries ({@link EntriesPart}), a whole part whose two copies differ the newer one
+     * ({@link Bundle#savedAt}); anything else the old one when {@code oldLive} (the
      * old names are still the ones in use), else the new one.
      */
     static byte @Nullable [] winner(String path, byte[] old, byte @Nullable [] now, boolean oldLive) throws IOException {
@@ -112,6 +113,12 @@ final class CloudNames {
             return merged.equals(TextIndex.read(now)) ? null : TextIndex.write(merged);
         }
         if (TextIndex.FILE.matcher(name).matches()) return old.length > now.length ? old : null;
+        Map<String, Stamp> oldEntries = EntriesPart.entriesOf(old);
+        Map<String, Stamp> nowEntries = EntriesPart.entriesOf(now);
+        if (oldEntries != null && nowEntries != null) { // merged per entry: both, as a round would
+            Map<String, Stamp> both = Stamps.merge(nowEntries, oldEntries);
+            return Stamps.hash(both).equals(Stamps.hash(nowEntries)) ? null : EntriesPart.withEntries(now, both);
+        }
         Bundle a = Bundle.parse(old);
         Bundle b = Bundle.parse(now);
         if (a != null && b != null) return a.hash().equals(b.hash()) || !a.savedAt().isAfter(b.savedAt()) ? null : old;

@@ -124,10 +124,10 @@ public final class WindowViews {
     }
 
     /**
-     * The places and windows gone, heard for views it holds weakly (the shared places would otherwise keep every
+     * The places, windows gone and drafts from another computer (into the box showing its chat), heard for views it holds weakly (the shared places would otherwise keep every
      * session's views, and its service, for good): once they're let go, it takes itself away.
      */
-    private static final class Heard implements BiConsumer<String, Place>, Consumer<String> {
+    private static final class Heard implements BiConsumer<String, Place>, Consumer<String>, WindowStates.DraftCame {
         private final WeakReference<WindowViews> views;
         private final WindowStates states;
 
@@ -150,14 +150,23 @@ public final class WindowViews {
             else v.gone(window);
         }
 
+        @Override
+        public void came(String chatId, String was, String now) {
+            WindowViews v = views.get();
+            if (v == null) unhear();
+            else v.composing.draftCame(chatId, was, now);
+        }
+
         void hear() {
             states.addPlaceListener(this);
             states.addGoneListener(this);
+            states.onDraftCame(this);
         }
 
         void unhear() {
             states.removePlaceListener(this);
             states.removeGoneListener(this);
+            states.removeDraftCame(this);
         }
     }
 

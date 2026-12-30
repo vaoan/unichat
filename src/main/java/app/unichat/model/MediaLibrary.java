@@ -40,6 +40,12 @@ public final class MediaLibrary {
     /** How often each emoji was used to react, most recent first among equals: the quick reactions are the top ones. */
     private final java.util.SequencedMap<String, Integer> reactions = new java.util.LinkedHashMap<>();
     private final List<Runnable> listeners = new java.util.concurrent.CopyOnWriteArrayList<>();
+    /**
+     * When each favourite was added, each recent last used and each emoji last reacted with ({@link #timeKey}): the
+     * order every computer gives them alike ({@code service/picks/SyncedLibrary}), never moved by another item's use.
+     */
+    private final java.util.Map<String, Long> times = new java.util.HashMap<>();
+    private long lastTime;
 
     public MediaLibrary(Path file) {
         this.file = file;
@@ -75,6 +81,7 @@ public final class MediaLibrary {
     public synchronized void addRecent(Item item) {
         recents.removeIf(i -> same(i, item));
         recents.add(0, item);
+        times.put(timeKey(RECENT, item), now());
         int seen = 0;
         for (var it = recents.iterator(); it.hasNext(); ) {
             if (it.next().kind() == item.kind() && ++seen > MAX_RECENTS) it.remove();
@@ -110,6 +117,7 @@ public final class MediaLibrary {
         int n = reactions.getOrDefault(emoji, 0) + 1;
         reactions.remove(emoji);
         reactions.put(emoji, n); // last in order: the newest wins a tie
+        times.put(timeKey(REACTION, emoji), now());
         changed();
     }
 
@@ -121,6 +129,81 @@ public final class MediaLibrary {
         List<String> out = new ArrayList<>(keys.subList(0, Math.min(count, keys.size())));
         for (String u : usual) if (out.size() < count && !out.contains(u)) out.add(u);
         return out;
+    }
+
+    /** The lists {@link #timeKey} names. */
+    public static final String FAVORITE = "fav";
+    public static final String RECENT = "recent";
+    public static final String REACTION = "react";
+
+    /** {@code i} in {@code list}, as every computer names it: its kind and its bridge's own id, else its address. */
+    public static String timeKey(String list, Item i) {
+        String id = bridgeId(i);
+        return list + " " + i.kind().name() + " " + (id != null ? "id:" + id : "url:" + i.url());
+    }
+
+    public static String timeKey(String list, String emoji) {
+        return list + " " + emoji;
+    }
+
+    /** When what {@code key} names was added, used or reacted with, in milliseconds (0: not in its list). */
+    public synchronized long time(String key) {
+        return times.getOrDefault(key, 0L);
+    }
+
+    /** A moment later than any given before: two changes in one millisecond still keep their order. */
+    private long now() {
+        lastTime = Math.max(System.currentTimeMillis(), lastTime + 1);
+        return lastTime;
+    }
+
+    /**
+     * The items with no moment yet (a library of before): each its place's, the list's order kept, earlier than any
+     * new one. Whether any was given.
+     */
+    private boolean timed() {
+        long base = System.currentTimeMillis() - 1_000_000L;
+        boolean any = false;
+        for (int i = 0; i < favorites.size(); i++) any |= times.putIfAbsent(timeKey(FAVORITE, favorites.get(i)), base - i) == null;
+        for (int i = 0; i < recents.size(); i++) any |= times.putIfAbsent(timeKey(RECENT, recents.get(i)), base - i) == null;
+        int at = 0;
+        for (String e : reactions.keySet()) any |= times.putIfAbsent(timeKey(REACTION, e), base - reactions.size() + at++) == null;
+        return any;
+    }
+
+    /** Every favourite, newest first, of every kind. */
+    public synchronized List<Item> allFavorites() {
+        return List.copyOf(favorites);
+    }
+
+    /** Every recent, newest first within each kind. */
+    public synchronized List<Item> allRecents() {
+        return List.copyOf(recents);
+    }
+
+    /** How often each emoji reacted, in their order (the newest last). */
+    public synchronized java.util.SequencedMap<String, Integer> reactions() {
+        return new java.util.LinkedHashMap<>(reactions);
+    }
+
+    /**
+     * All of it in place of what's here (another computer's, merged in the cloud): told and saved once, as any change.
+     * Each kind keeps its newest {@link #MAX_RECENTS} recents.
+     */
+    public synchronized void adopt(List<Item> favs, List<Item> recent, java.util.SequencedMap<String, Integer> counts,
+                                   java.util.Map<String, Long> when) {
+        favorites.clear();
+        favorites.addAll(favs);
+        recents.clear();
+        java.util.Map<Kind, Integer> seen = new java.util.EnumMap<>(Kind.class);
+        for (Item i : recent) if (seen.merge(i.kind(), 1, Integer::sum) <= MAX_RECENTS) recents.add(i);
+        dropCopies(favorites);
+        dropCopies(recents);
+        reactions.clear();
+        reactions.putAll(counts);
+        times.putAll(when);
+        when.values().forEach(t -> lastTime = Math.max(lastTime, t));
+        changed();
     }
 
     /** {@code was} becomes {@code now} wherever it is ({@link #replace}). */
@@ -154,7 +237,10 @@ public final class MediaLibrary {
     /** Adds or removes a favourite; true when it's now a favourite. */
     public synchronized boolean toggleFavorite(Item item) {
         boolean removed = favorites.removeIf(i -> same(i, item));
-        if (!removed) favorites.add(0, item);
+        if (!removed) {
+            favorites.add(0, item);
+            times.put(timeKey(FAVORITE, item), now());
+        }
         changed();
         return !removed;
     }
@@ -166,13 +252,17 @@ public final class MediaLibrary {
             for (JsonNode n : root.path("favorites")) if (known(n)) favorites.add(item(n));
             for (JsonNode n : root.path("recents")) if (known(n)) recents.add(item(n));
             root.path("reactions").properties().forEach(f -> reactions.put(f.getKey(), f.getValue().asInt()));
+            root.path("times").properties().forEach(f -> { if (f.getValue().canConvertToLong()) times.put(f.getKey(), f.getValue().asLong()); });
+            times.values().forEach(t -> lastTime = Math.max(lastTime, t));
             boolean droppedFavorites = dropCopies(favorites); // both lists lose their copies, whatever the first did
             boolean droppedRecents = dropCopies(recents);
-            if (droppedFavorites || droppedRecents) save();
+            boolean timed = timed();
+            if (droppedFavorites || droppedRecents || timed) save();
         } catch (IOException | RuntimeException e) {
             favorites.clear();
             recents.clear();
             reactions.clear();
+            times.clear();
         }
     }
 
@@ -231,6 +321,14 @@ public final class MediaLibrary {
         recents.forEach(i -> rec.add(node(i)));
         ObjectNode react = root.putObject("reactions");
         reactions.forEach(react::put);
+        timed();
+        java.util.Set<String> held = new java.util.HashSet<>();
+        favorites.forEach(i -> held.add(timeKey(FAVORITE, i)));
+        recents.forEach(i -> held.add(timeKey(RECENT, i)));
+        reactions.keySet().forEach(e -> held.add(timeKey(REACTION, e)));
+        times.keySet().retainAll(held); // a moment of what's no longer there goes with it
+        ObjectNode at = root.putObject("times");
+        new java.util.TreeMap<>(times).forEach(at::put);
         try {
             Files.createDirectories(PathParts.parent(file));
             Path tmp = file.resolveSibling(file.getFileName() + ".tmp");
@@ -267,6 +365,11 @@ public final class MediaLibrary {
         if (o == null || !o.isObject() || !known(o) || Mxc.parse(o.path("url").asText()) == null) return sent;
         Item i = item(o);
         return i.kind() == sent.kind() ? i : sent;
+    }
+
+    /** The item {@code n} names as the library writes one ({@link #json}), or null for one that isn't. */
+    public static @Nullable Item read(JsonNode n) {
+        return n.isObject() && known(n) && n.path("url").isTextual() ? item(n) : null;
     }
 
     private static Item item(JsonNode n) {

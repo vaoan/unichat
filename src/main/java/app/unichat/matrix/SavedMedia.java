@@ -60,6 +60,17 @@ final class SavedMedia {
         this.previewIo = previewIo;
     }
 
+    /**
+     * Beside a copy that came from another computer ({@link FavouriteCopies#arrived}), this mark: its address is on that
+     * computer's server, not on this one's, so it's sent as a copy ({@link #fromElsewhere}).
+     */
+    static final String ELSEWHERE = ".elsewhere";
+
+    /** Whether {@code url}'s copy came from another computer: its address isn't this server's. */
+    boolean fromElsewhere(String url) {
+        return Files.exists(dir.resolve(names.apply(url) + ELSEWHERE));
+    }
+
     /** The copy of {@code url}, or null. */
     @Nullable Path find(String url) {
         return MediaDownloader.findCached(dir, names.apply(url));
@@ -204,6 +215,7 @@ final class SavedMedia {
                 }
             }
             Files.deleteIfExists(hashOf(url));
+            Files.deleteIfExists(dir.resolve(names.apply(url) + ELSEWHERE));
             if (copy != null) Files.deleteIfExists(copy);
         } catch (IOException e) {
             System.err.println("Could not delete the copy of a sticker: " + e.getMessage());

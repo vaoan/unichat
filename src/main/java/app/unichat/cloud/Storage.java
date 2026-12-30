@@ -76,6 +76,41 @@ public interface Storage {
     /** The file at {@code path}, or null when there's none: for small files (the settings); media goes {@link #get(String, Path)}. */
     byte @Nullable [] get(String path) throws IOException;
 
+    /** A file of the account's longer than this computer takes ({@link #get(String, long)}): never read whole. */
+    final class TooLarge extends IOException {
+        private static final long serialVersionUID = 1L;
+
+        TooLarge(String path, long max) {
+            super("A file of the account's larger than " + max + " bytes: " + path);
+        }
+    }
+
+    /**
+     * {@code path}'s bytes, at most {@code max} of them: one the account says is longer is refused before it's read,
+     * and one that turns out longer once read too ({@link TooLarge}). What comes from the account is anyone's to write.
+     */
+    default byte @Nullable [] get(String path, long max) throws IOException {
+        RemoteFile f = info(path);
+        if (f == null) return null;
+        if (f.size() > max) throw new TooLarge(path, max);
+        byte[] data = get(path);
+        if (data != null && data.length > max) throw new TooLarge(path, max);
+        return data;
+    }
+
+    /** {@code path} into {@code target}, at most {@code max} bytes (as {@link #get(String, long)}); false when there's none. */
+    default boolean get(String path, Path target, long max) throws IOException {
+        RemoteFile f = info(path);
+        if (f == null) return false;
+        if (f.size() > max) throw new TooLarge(path, max);
+        if (!get(path, target)) return false;
+        if (java.nio.file.Files.size(target) > max) {
+            java.nio.file.Files.deleteIfExists(target);
+            throw new TooLarge(path, max);
+        }
+        return true;
+    }
+
     /**
      * The file at {@code path} into {@code target}, as it arrives, never whole in memory (a video can be gigabytes): through
      * a hidden ".part" beside it, which takes {@code target}'s name only once whole. False, and {@code target} untouched,

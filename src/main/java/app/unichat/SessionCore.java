@@ -209,7 +209,7 @@ public final class SessionCore implements Session {
                 new CloudInputs.Texts(AutoSave.textsDir(), AutoSave::isTextCopy, save::textsArrived),
                 new CloudInputs.Personal(app.unichat.service.PinnedMessages.get()::json, app.unichat.service.PinnedMessages.get()::adopt,
                         Settings.get().dir().resolve("transcripts"), () -> signedHere(svc), SessionCore::sharedSessions,
-                        signInFrom(svc, told)));
+                        signInFrom(svc, told)), CloudKept.of(svc));
         cloud = c;
         handOver(svc, c.handoffs(), c::computers, told);
         // What a chat says goes up as soon as it's kept, and looking at a deleted message asks the other computers first.

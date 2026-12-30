@@ -65,6 +65,8 @@ public final class WindowStates {
     private final List<BiConsumer<String, Place>> placeListeners = new CopyOnWriteArrayList<>();
     private final List<BiConsumer<String, Boolean>> focusListeners = new CopyOnWriteArrayList<>();
     private final List<Consumer<String>> goneListeners = new CopyOnWriteArrayList<>();
+    /** What hears a draft come from another computer ({@link #adoptDrafts}). */
+    private final List<DraftCame> draftListeners = new CopyOnWriteArrayList<>();
     private final BackgroundWriter writer;
     /** Each window's places, told in the order they were made (two threads may move one window). */
     private final InOrder<Place> tells = new InOrder<>();
@@ -171,7 +173,7 @@ public final class WindowStates {
     }
 
     /** How many hear the places and the windows going (tests). */
-    int heard() { return placeListeners.size() + goneListeners.size(); }
+    int heard() { return placeListeners.size() + goneListeners.size() + draftListeners.size(); }
 
     /** {@code l} hears each window taking or losing the focus, with the window's id; on the thread that told it. */
     public void addFocusListener(BiConsumer<String, Boolean> l) {
@@ -227,6 +229,46 @@ public final class WindowStates {
         if (now.equals(presenceTold)) return;
         presenceTold = now;
         for (Consumer<Presence> l : presenceListeners) l.accept(now);
+    }
+
+    /** Every chat's draft, by its room here (what the cloud carries, {@link SyncedDrafts}). */
+    public synchronized Map<String, String> drafts() {
+        return Map.copyOf(drafts);
+    }
+
+    /**
+     * Drafts from another computer, each in its chat here ("" empties it), told to {@link #onDraftCame} (a box showing
+     * the chat puts it in); whether any changed.
+     */
+    public boolean adoptDrafts(Map<String, String> byChat) {
+        List<String[]> came = new java.util.ArrayList<>();
+        synchronized (this) {
+            for (var e : byChat.entrySet()) {
+                String was = drafts.getOrDefault(e.getKey(), "");
+                if (was.equals(e.getValue())) continue;
+                if (e.getValue().isEmpty()) drafts.remove(e.getKey());
+                else drafts.put(e.getKey(), e.getValue());
+                came.add(new String[] {e.getKey(), was, e.getValue()});
+            }
+        }
+        if (came.isEmpty()) return false;
+        writer.request();
+        for (String[] c : came) for (DraftCame l : draftListeners) l.came(c[0], c[1], c[2]);
+        return true;
+    }
+
+    /** Hears a chat's draft come from another computer: the chat, its draft before and now. */
+    @FunctionalInterface
+    public interface DraftCame {
+        void came(String chatId, String was, String now);
+    }
+
+    public void onDraftCame(DraftCame l) {
+        draftListeners.add(l);
+    }
+
+    public void removeDraftCame(DraftCame l) {
+        draftListeners.remove(l);
     }
 
     /** {@code chatId} is no more: its draft goes, and every window that had it open has none. */

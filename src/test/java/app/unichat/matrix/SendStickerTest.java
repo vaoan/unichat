@@ -292,6 +292,28 @@ class SendStickerTest {
     }
 
     @Test
+    void aFavouriteWhoseCopyCameFromAnotherComputerGoesAsACopyOfIt() throws Exception {
+        String url = "mxc://localhost/fromthemac";
+        java.nio.file.Path folder = java.nio.file.Files.createDirectories(FavouriteCopies.folder());
+        String name = FavouriteCopies.name(url);
+        java.io.ByteArrayOutputStream png = new java.io.ByteArrayOutputStream();
+        javax.imageio.ImageIO.write(new java.awt.image.BufferedImage(8, 8, java.awt.image.BufferedImage.TYPE_INT_RGB), "png", png);
+        java.nio.file.Files.write(folder.resolve(name + ".png"), png.toByteArray());
+        FavouriteCopies.arrived(folder, name + ".png"); // as the cloud brings it down
+        try {
+            MatrixChatService svc = new MatrixChatService("http://127.0.0.1:" + server.getAddress().getPort(), "@me:example.org", "t");
+            svc.sendSticker("!c:example.org", new MediaLibrary.Item(MediaLibrary.Kind.STICKER, url, "image/png", 8, 8, null), null).get();
+            assertEquals("image/png", uploadedType, "the Mac's address isn't on this server: its copy goes up");
+            assertTrue(java.util.Arrays.equals(png.toByteArray(), uploaded.get()), "the copy that came, not a download");
+            assertNotEquals(url, MatrixClient.JSON.readTree(body).path("url").asText());
+        } finally {
+            try (var all = java.nio.file.Files.newDirectoryStream(folder, name + "*")) {
+                for (java.nio.file.Path p : all) java.nio.file.Files.delete(p);
+            }
+        }
+    }
+
+    @Test
     void aForwardedPhotoFromAnotherBridgeGoesAsACopyOnOurServer() throws Exception {
         MatrixChatService svc = chatOn("discord");
         app.unichat.model.Message m = new app.unichat.model.Message("$p", "!x:example.org", "@telegram_1:example.org", "Ana", false, java.time.Instant.EPOCH);

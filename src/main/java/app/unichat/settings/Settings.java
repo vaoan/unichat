@@ -225,6 +225,33 @@ public final class Settings implements Preferences {
         return !vaultSecrets().equals(new java.util.TreeMap<>(values));
     }
 
+    /** Whether {@code key} is this computer's alone (a session, a secret, a path here): never another's to set. */
+    public static boolean staysHere(String key) {
+        return staysOnThisMachine(key);
+    }
+
+    /**
+     * Another computer's settings taken in key by key (merged in the cloud): a null value removes its key. A key of this
+     * computer's is never taken in. Told once, as many; whether any changed.
+     */
+    public synchronized boolean adoptEntries(java.util.Map<String, @Nullable String> values) {
+        boolean any = false;
+        for (var e : values.entrySet()) {
+            String k = e.getKey();
+            String v = e.getValue();
+            if (staysOnThisMachine(k)) continue;
+            if (java.util.Objects.equals(holder(k).getProperty(k), v)) continue;
+            if (v == null) holder(k).remove(k);
+            else holder(k).setProperty(k, v);
+            any = true;
+        }
+        if (any) {
+            save();
+            changed(null);
+        }
+        return any;
+    }
+
     /** Another computer's settings in place of these (from the cloud), but for the keys {@code keepHere} holds on to. */
     public synchronized void replacePortable(java.util.Map<String, String> values, java.util.function.Predicate<String> keepHere) {
         props.stringPropertyNames().stream().filter(k -> !keepHere.test(k)).forEach(props::remove);

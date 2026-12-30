@@ -115,9 +115,8 @@ class VaultOutTest {
 
         desk.as(desk.cloud.vault()::turnOffVault); // again: this time it goes through
         assertFalse(anyVault(), "the vault deleted, whole");
-        Bundle settings = Bundle.parse(cloud.files.get(SETTINGS));
-        assertNotNull(settings, "the settings back plain");
-        assertEquals("DARK", settings.settings().get("ui.theme"));
+        assertNotNull(cloud.files.get(SETTINGS), "the settings back plain");
+        assertEquals("DARK", PartFiles.setting(cloud.files.get(SETTINGS), "ui.theme"));
         assertTrue(Present.of(plain(AI)).contains("escribo corto"), "what the AI learned");
         assertEquals("{\"d\":1}\n", plain(TextSync.ROOT + "/" + DESK + "/" + TEXT), "this computer's texts");
         assertEquals("{\"l\":1}\n", plain(TextSync.ROOT + "/" + LAPTOP + "/" + TEXT), "an offline computer's texts survive");

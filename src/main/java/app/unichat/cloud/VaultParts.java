@@ -55,11 +55,11 @@ final class VaultParts {
     static final String SECRETS_FILE = CloudSync.Part.SECRETS.path();
     static final String PINNED_FILE = CloudSync.Part.PINNED.path();
     static final String TRANSCRIPTS_FILE = CloudSync.Part.TRANSCRIPTS.path();
-    private static final String PINNED = "pinned-messages.json";
+    static final String PINNED = "pinned-messages.json";
     /** A transcript's file as {@code stt.Transcripts} names it (the audio's SHA-256): no other name from the account becomes a path. */
     private static final Pattern TRANSCRIPT = Pattern.compile("[0-9a-f]{64}\\.txt");
 
-    private final List<SyncedPart> parts;
+    private final List<AccountPart> parts;
     private final MergedPart transcripts;
     private final Computers computers;
     private final SessionsPart sessions;
@@ -68,7 +68,7 @@ final class VaultParts {
      * @param personal what only the vault carries, as the app hands it
      * @param dataDir this computer's data folder, where the sessions it holds are kept ({@link SessionsPart#FILE})
      */
-    VaultParts(CloudInputs.Personal personal, Path dataDir) {
+    VaultParts(CloudInputs.Personal personal, Path dataDir, List<EntryFamily> written) {
         Supplier<byte[]> pins = personal.pins();
         Consumer<byte[]> adoptPins = personal.adoptPins();
         Path folder = personal.transcripts();
@@ -78,10 +78,14 @@ final class VaultParts {
         SyncedPart secrets = SyncedPart.merged(SECRETS_FILE, "secrets",
             now -> Bundle.of(Cloud.machine(), now, Settings.get().vaultSecrets(), null),
             theirs -> Settings.get().adoptVaultSecrets(theirs.settings()));
-        SyncedPart pinned = new SyncedPart(PINNED_FILE, "pinned",
-            now -> Bundle.of(Cloud.machine(), now, Map.of(PINNED, new String(pins.get(), StandardCharsets.UTF_8)), null),
-            theirs -> adoptPins.accept(theirs.settings().getOrDefault(PINNED, "").getBytes(StandardCharsets.UTF_8)));
-        this.parts = List.of(secrets, pinned, sessions.part());
+        // Merged per chat and message: a pin made on one computer and one taken away on another both stand.
+        EntriesPart pinned = new EntriesPart(PINNED_FILE, "pinned", dataDir, List.of(PinEntries.family(pins, adoptPins)), new EntriesPart.Before(
+            now -> Bundle.of(Cloud.machine(), now, Map.of(PINNED, new String(pins.get(), StandardCharsets.UTF_8)), null), PinEntries::tagged,
+            live -> Bundle.of(Cloud.machine(), Instant.EPOCH, PinEntries.whole(live), null)));
+        // What the person wrote (drafts, what the AI learned from): never plain in the account. New: no Unichat of before has it.
+        EntriesPart wrote = new EntriesPart(CloudSync.Part.WRITTEN.path(), "written", dataDir, written, new EntriesPart.Before(
+            now -> Bundle.of(Cloud.machine(), now, Map.of(), null), old -> Map.of(), live -> Bundle.of(Cloud.machine(), Instant.EPOCH, Map.of(), null)));
+        this.parts = written.isEmpty() ? List.of(secrets, pinned, sessions.part()) : List.of(secrets, pinned, sessions.part(), wrote);
         this.transcripts = new MergedPart(TRANSCRIPTS_FILE, () -> transcriptsIn(folder), name -> Cloud.read(folder.resolve(name)),
             theirs -> theirs.forEach((name, text) -> {
                 if (TRANSCRIPT.matcher(name).matches() && !Files.exists(folder.resolve(name))) Cloud.write(folder.resolve(name), text);
@@ -90,7 +94,7 @@ final class VaultParts {
 
     /** One round of the vault's own parts, over the vault ({@code plain}: the account itself, for its computers). */
     void sync(Storage sealed, Storage plain, Instant now) throws IOException {
-        for (SyncedPart p : parts) p.sync(sealed, now);
+        for (AccountPart p : parts) p.sync(sealed, now);
         transcripts.sync(sealed);
         computers.sync(sealed, plain, now);
         sessions.roundDone();
@@ -124,7 +128,7 @@ final class VaultParts {
     Computers computers() { return computers; }
 
     void unseen() {
-        parts.forEach(SyncedPart::unseen);
+        parts.forEach(AccountPart::unseen);
         transcripts.unseen();
         computers.unseen();
     }
