@@ -34,7 +34,7 @@ public final class PCloudLogin {
     private final String state = Loopback.random(16);
     /** Where the API is for the host pCloud names; null for one that isn't pCloud's (the token never goes there). */
     private final java.util.function.UnaryOperator<@Nullable String> apiOf;
-    private final CompletableFuture<CloudAccount> result = new CompletableFuture<>();
+    private final Loopback.Outcome<CloudAccount> result = new Loopback.Outcome<>();
 
     /** pCloud's own API hosts only ("api.pcloud.com", Europe's "eapi.pcloud.com"). */
     static @Nullable String pcloudApi(@Nullable String hostname) {
