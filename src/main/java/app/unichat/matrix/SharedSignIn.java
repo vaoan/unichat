@@ -136,13 +136,10 @@ final class SharedSignIn implements SignsInShared {
     private final java.util.concurrent.ScheduledExecutorService handoffTimer = Threads.oneTimer("telegram-handoff");
     /** Telegram, let in from another computer of the person's or letting one in. */
     private final TelegramHandoff telegram;
-    /** How long a login step left for the person is offered: mautrix-telegram ends a login 10 minutes after it began. */
-    static final Duration LEFT_FOR = Duration.ofMinutes(10);
-
-    /** A login step left for the person ({@link #leftAt}), and when. */
-    private record Left(BridgeSignIn.Step step, Instant at) {}
-
-    private final java.util.concurrent.atomic.AtomicReference<@Nullable Left> leftForPerson = new java.util.concurrent.atomic.AtomicReference<>();
+    /** How long a login step left for the person is offered ({@link PasswordLeft#LEFT_FOR}). */
+    static final Duration LEFT_FOR = PasswordLeft.LEFT_FOR;
+    /** Telegram's login left for the person at its two-step password. */
+    private final PasswordLeft passwordLeft;
 
     /**
      * @param logins a network's login API, null when it has none (no local server)
@@ -157,6 +154,7 @@ final class SharedSignIn implements SignsInShared {
         this.replaced = replaced;
         this.clock = clock;
         this.answers = new KeptAnswers(clock);
+        this.passwordLeft = new PasswordLeft(clock);
         this.logins = logins;
         this.prepare = prepare;
         this.bot = bot;
@@ -166,7 +164,7 @@ final class SharedSignIn implements SignsInShared {
 
             @Override public void untell(Network n, String account) { forget(key(n, account)); }
 
-            @Override public void password(BridgeSignIn.Step step) { leftForPerson.set(new Left(step, clock.instant())); }
+            @Override public void password(BridgeSignIn.Step step) { waitForPassword(step); }
         };
         this.telegram = new TelegramHandoff(logins, prepare, new TelegramAsk(lines, clock, answers), new TelegramAccept(clock), (after, pass) -> {
             try {
@@ -177,6 +175,30 @@ final class SharedSignIn implements SignsInShared {
         });
     }
 
+    /**
+     * {@code step} left for the person; once the bridge's login is over ({@link #LEFT_FOR}) the line waiting for it says
+     * what its button does now: the sign-in starts again, its code asked again ({@link #retell}).
+     */
+    private void waitForPassword(BridgeSignIn.Step step) {
+        passwordLeft.left(step);
+        try {
+            var _ = handoffTimer.schedule(this::retell, LEFT_FOR.toMillis(), TimeUnit.MILLISECONDS);
+        } catch (java.util.concurrent.RejectedExecutionException e) {
+            // The session ended: no line to tell.
+        }
+    }
+
+    /** A line waiting for Telegram's password whose login is over: told again, saying the sign-in starts over. */
+    void retell() {
+        for (SignInOutcome o : outcomes()) {
+            SignInOutcome was;
+            synchronized (latest) {
+                was = latest.get(key(o.network(), o.account()));
+            }
+            if (was != null && !was.equals(o)) tell(o);
+        }
+    }
+
     @Override
     public void handOver(app.unichat.service.Handover h) {
         telegram.use(h);
@@ -184,17 +206,22 @@ final class SharedSignIn implements SignsInShared {
 
     @Override
     public BridgeSignIn.@Nullable Step leftAt(Network n) {
-        if (n != Network.TELEGRAM) return null;
-        // Handed over once: cancelled, a wrong password or closed, the next sign-in starts afresh.
-        Left left = leftForPerson.getAndSet(null);
-        return left != null && clock.instant().isBefore(left.at().plus(LEFT_FOR)) ? left.step() : null;
+        return n == Network.TELEGRAM ? passwordLeft.take() : null;
+    }
+
+    @Override
+    public void leftGone(Network n) {
+        if (n != Network.TELEGRAM) return;
+        passwordLeft.gone();
+        retell();
     }
 
     @Override
     public void answered(Network n, BridgeSignIn.Step asked, Map<String, String> values, BridgeSignIn.Step next) {
-        if (n != Network.TELEGRAM) return;
+        if (n != Network.TELEGRAM || !next.isComplete()) return;
+        telegram.signedInByHand(); // a line waiting for the password goes
         String id = next.userLoginId();
-        if (!next.isComplete() || id == null || !TelegramAsk.passwordStep(asked)) return;
+        if (id == null || !TelegramAsk.passwordStep(asked)) return;
         asked.fields().stream().filter(f -> "password".equals(f.type())).map(f -> values.get(f.id())).filter(java.util.Objects::nonNull)
                 .findFirst().ifPresent(p -> answers.took(KeptSecrets.Kind.PASSWORD, app.unichat.support.HandoffRequest.TELEGRAM, id, p));
     }
@@ -253,7 +280,7 @@ final class SharedSignIn implements SignsInShared {
     @Override
     public List<SignInOutcome> outcomes() {
         synchronized (latest) {
-            return List.copyOf(latest.values());
+            return latest.values().stream().map(passwordLeft::asItStands).toList();
         }
     }
 

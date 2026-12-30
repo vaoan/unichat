@@ -8,6 +8,7 @@ import app.unichat.service.SignInOutcome.State;
 import app.unichat.service.SignInTexts;
 import app.unichat.settings.Settings;
 import app.unichat.support.HandoffBox;
+import app.unichat.support.I18n;
 import app.unichat.support.HandoffRequest;
 import org.jspecify.annotations.Nullable;
 import org.junit.jupiter.api.AfterEach;
@@ -19,6 +20,7 @@ import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.CopyOnWriteArrayList;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
@@ -103,11 +105,79 @@ class SharedSignInTelegramTest extends SharedSignInFixture {
     void aPasswordStepLeftForThePersonIsHandedToTheSignInOnce() throws Exception {
         SharedSignIn s = signIn();
         try {
-            assertEquals(SignInTexts.needsTelegramPassword(), leftAtThePassword(s).why());
+            SignInOutcome waiting = leftAtThePassword(s);
+            assertEquals(State.NEEDS_PASSWORD, waiting.state(), "waits for the person, never a failure");
+            assertEquals(SignInTexts.needsTelegramPassword(), waiting.why());
+            assertEquals(List.of(waiting), s.outcomes(), "its line waits: at the list's foot, as X's PIN");
             assertNull(s.leftAt(Network.SIGNAL), "Telegram's alone");
             var left = s.leftAt(Network.TELEGRAM);
             assertEquals(FakeTelegramBridge.PASSWORD_STEP, left == null ? null : left.stepId());
             assertNull(s.leftAt(Network.TELEGRAM), "once: a sign-in cancelled or closed after it starts afresh");
+        } finally {
+            s.stop();
+        }
+    }
+
+    /** The password typed at the step left and taken by Telegram: the line that waited for it goes at once. */
+    @Test
+    void theWaitingLineGoesOnceTelegramTakesThePassword() throws Exception {
+        SharedSignIn s = signIn();
+        try {
+            leftAtThePassword(s);
+            CompletableFuture<Void> gone = new CompletableFuture<>();
+            s.onForgotten(() -> gone.complete(null));
+            var asked = java.util.Objects.requireNonNull(s.leftAt(Network.TELEGRAM), "left for the person");
+            var done = new app.unichat.api.BridgeSignIn.Step("Q1", "complete", "fi.mau.telegram.login.complete", "", List.of(), null, null, "777");
+            s.answered(Network.TELEGRAM, asked, java.util.Map.of(FakeTelegramBridge.PASSWORD_STEP, "correct horse"), done);
+            gone.get();
+            assertEquals(List.of(), s.outcomes(), "nothing waits any more");
+        } finally {
+            s.stop();
+            Settings.get().set("password.telegram.777", null);
+        }
+    }
+
+    /**
+     * The login left for the person is over (mautrix-telegram ends it after 10 minutes): the line still waits, and its
+     * detail says what its button does now, the sign-in started again, its code asked again; told to whoever draws it.
+     */
+    @Test
+    void aWaitingLineWhoseLoginIsOverSaysTheSignInStartsAgain() throws Exception {
+        SharedSignIn s = signIn();
+        try {
+            leftAtThePassword(s);
+            List<SignInOutcome> told = new CopyOnWriteArrayList<>();
+            s.listen(told::add);
+            now.set(now.get().plus(SharedSignIn.LEFT_FOR));
+            s.retell();
+            SignInOutcome line = s.outcomes().getFirst();
+            assertEquals(State.NEEDS_PASSWORD, line.state());
+            assertEquals(I18n.t("telegramHandoff.passwordStartsOver"), line.why());
+            assertEquals(List.of(line), told, "told again, so the foot's detail changes");
+            assertNull(s.leftAt(Network.TELEGRAM), "nothing to resume: the sign-in starts again");
+            s.retell();
+            assertEquals(1, told.size(), "told once");
+        } finally {
+            s.stop();
+        }
+    }
+
+    /** The sign-in it was handed to was cancelled (or the bridge lost the login): the line says the sign-in starts again. */
+    @Test
+    void aWaitingLineWhoseResumedSignInWasLetGoSaysTheSignInStartsAgain() throws Exception {
+        SharedSignIn s = signIn();
+        try {
+            leftAtThePassword(s);
+            assertNotNull(s.leftAt(Network.TELEGRAM), "handed to the sign-in");
+            assertEquals(SignInTexts.needsTelegramPassword(), s.outcomes().getFirst().why(), "while it's open, only the password is left");
+            List<SignInOutcome> told = new CopyOnWriteArrayList<>();
+            s.listen(told::add);
+            s.leftGone(Network.SIGNAL);
+            assertTrue(told.isEmpty(), "another network's sign-in changes nothing");
+            s.leftGone(Network.TELEGRAM);
+            assertEquals(State.NEEDS_PASSWORD, s.outcomes().getFirst().state());
+            assertEquals(I18n.t("telegramHandoff.passwordStartsOver"), s.outcomes().getFirst().why());
+            assertEquals(1, told.size(), "told, so the foot's detail changes");
         } finally {
             s.stop();
         }
@@ -197,7 +267,7 @@ class SharedSignInTelegramTest extends SharedSignInFixture {
     private SignInOutcome leftAtThePassword(SharedSignIn s) throws InterruptedException, java.util.concurrent.ExecutionException {
         CompletableFuture<SignInOutcome> ended = new CompletableFuture<>();
         s.listen(o -> {
-            if (o.state() == State.FAILED) ended.complete(o);
+            if (o.state() != State.SIGNING_IN) ended.complete(o);
         });
         s.handOver(new Handover(new HandoffBox() {
             @Override public void post(HandoffRequest ask) {

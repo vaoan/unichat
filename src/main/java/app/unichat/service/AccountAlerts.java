@@ -78,16 +78,23 @@ public final class AccountAlerts {
     }
 
     /**
-     * A line at the list's foot for each account signed in from the vault that waits for the person's PIN (X Chat's),
-     * whose fix opens the accounts page where it's typed: nothing else says it, and the account isn't listed meanwhile.
+     * A line at the list's foot for each account signed in by itself that waits for what only the person can type (X
+     * Chat's PIN, Telegram's two-step password: {@link SignInOutcome.State#waitsForThePerson}), whose fix opens where it's
+     * typed ({@link WindowBars#fixAlert}): nothing else says it, and the account isn't listed meanwhile. Its detail is the
+     * state, and its reason where the state says one ({@link SignInOutcome.State#goesToItsSignIn}), as the notice does.
      */
-    public static List<Bars.AccountAlert> waitingForPin(List<SignInOutcome> outcomes) {
+    public static List<Bars.AccountAlert> waitingForThePerson(List<SignInOutcome> outcomes) {
         List<Bars.AccountAlert> out = new ArrayList<>();
         for (SignInOutcome o : outcomes) {
-            if (o.state() != SignInOutcome.State.NEEDS_PIN) continue;
+            if (!o.state().waitsForThePerson()) continue;
             String who = o.network().displayName();
-            out.add(new Bars.AccountAlert(o.network(), I18n.t("alerts.needsPin", who), I18n.t("sharedSignIn.needsPin"),
-                    I18n.t("alerts.typePin"), I18n.t("alerts.typePinA11y", who)));
+            String state = SignInTexts.state(o);
+            String why = o.state().goesToItsSignIn() ? o.why() : null;
+            String detail = why == null ? state : state + ": " + why;
+            out.add(o.state() == SignInOutcome.State.NEEDS_PIN
+                    ? new Bars.AccountAlert(o.network(), I18n.t("alerts.needsPin", who), detail, I18n.t("alerts.typePin"), I18n.t("alerts.typePinA11y", who))
+                    : new Bars.AccountAlert(o.network(), I18n.t("alerts.needsPassword", who), detail, I18n.t("alerts.typePassword"),
+                            I18n.t("alerts.typePasswordA11y", who)));
         }
         return out;
     }

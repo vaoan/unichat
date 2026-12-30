@@ -358,6 +358,7 @@ class TrayTest {
         for (boolean on : new boolean[] {true, false}) {
             assertTrue(Tray.tellsSharedSignIn(State.FAILED, on), "a failure, notices " + on);
             assertTrue(Tray.tellsSharedSignIn(State.NEEDS_PIN, on), "a PIN to type, notices " + on);
+            assertTrue(Tray.tellsSharedSignIn(State.NEEDS_PASSWORD, on), "Telegram's password to type, notices " + on);
             assertFalse(Tray.tellsSharedSignIn(State.SIGNING_IN, on), "under way, notices " + on);
         }
         assertTrue(Tray.tellsSharedSignIn(State.SIGNED_IN, true));

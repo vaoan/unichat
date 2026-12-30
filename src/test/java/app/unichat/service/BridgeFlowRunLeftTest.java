@@ -73,6 +73,7 @@ class BridgeFlowRunLeftTest {
         bridge.afterSubmit.add(new BridgeSignIn.BridgeLoginException("M_NOT_FOUND", "Login not found", 404));
         run.submit(Map.of("fi.mau.telegram.login.password", password()));
         assertEquals(1, bridge.flowsAsked(), "started over");
+        assertEquals(List.of(Network.TELEGRAM), svc.leftGone, "the core hears it: its line says the sign-in starts again");
         assertEquals(List.of("phone"), bridge.started());
         assertTrue(shown.stream().noneMatch(v -> String.valueOf(v).contains(password())), "the password shows nowhere");
     }
@@ -87,5 +88,27 @@ class BridgeFlowRunLeftTest {
         svc.left = PASSWORD_STEP;
         run(Network.WHATSAPP).begin();
         assertEquals(2, bridge.flowsAsked(), "only Telegram's sign-in opens where the hand-over left it");
+    }
+
+    /** Closing a sign-in that opened at the step left for the person lets it go: the core hears it. */
+    @Test
+    void cancellingASignInLeftAtThePasswordTellsTheCore() {
+        svc.left = PASSWORD_STEP;
+        BridgeFlowRun run = run(Network.TELEGRAM);
+        run.begin();
+        run.cancel();
+        assertEquals(List.of(Network.TELEGRAM), svc.leftGone);
+        assertEquals(List.of(PASSWORD_STEP), bridge.cancelled(), "the bridge's login cancelled too");
+    }
+
+    /** A sign-in that started as always lets nothing go when cancelled. */
+    @Test
+    void cancellingAnOrdinarySignInTellsTheCoreNothing() {
+        bridge.flows = List.of(BridgeFlowRunTest.PHONE);
+        bridge.starts.put("phone", step("user_input", "fi.mau.phone", List.of(BridgeFlowRunTest.PHONE_FIELD), null, null));
+        BridgeFlowRun run = run(Network.TELEGRAM);
+        run.begin();
+        run.cancel();
+        assertEquals(List.of(), svc.leftGone);
     }
 }

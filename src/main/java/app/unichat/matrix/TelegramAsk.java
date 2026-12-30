@@ -250,10 +250,13 @@ final class TelegramAsk {
         return java.util.Map.of(field, password);
     }
 
-    /** The login stays at {@code step} for the person to type the password: its line says why and offers it. */
+    /**
+     * The login stays at {@code step} for the person to type the password: its line waits for it (at the list's foot, as
+     * X's PIN) and says why ({@code why}).
+     */
     private void leftForThePerson(Handover h, BridgeSignIn.Step step, Computer from, String account, String why) {
         lines.password(step);
-        ended(h, new SignInOutcome(Network.TELEGRAM, account, State.FAILED, why, null, from.name()));
+        ended(h, new SignInOutcome(Network.TELEGRAM, account, State.NEEDS_PASSWORD, why, null, from.name()));
     }
 
     /** Signed in through {@code step}: told, when it's the account {@code from} has; signed out at once and told, when not. */

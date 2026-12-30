@@ -13,6 +13,7 @@ import java.util.Map;
 import java.util.concurrent.CopyOnWriteArrayList;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
@@ -133,6 +134,19 @@ class SessionsWiringTest {
         told.accept(new SignInOutcome(Network.INSTAGRAM, "4242", SignInOutcome.State.SIGNED_IN, null));
         told.accept(new SignInOutcome(Network.INSTAGRAM, "4243", SignInOutcome.State.FAILED, null));
         assertEquals(3, toasts.size(), "another state, another account: told " + toasts);
+    }
+
+    /** Telegram waiting for its two-step password says why in its notice, as a failure does; X's PIN line says its state alone. */
+    @Test
+    void aWaitingPasswordsNoticeSaysWhyAndAPinsItsStateAlone() {
+        List<String> notices = new CopyOnWriteArrayList<>();
+        SignInTold told = new SignInTold(t -> { }, (title, body, state) -> notices.add(body));
+        String why = app.unichat.service.SignInTexts.needsTelegramPassword();
+        told.accept(new SignInOutcome(Network.TELEGRAM, "@ana", SignInOutcome.State.NEEDS_PASSWORD, why, null, "Escritorio"));
+        told.accept(new SignInOutcome(Network.X, "99", SignInOutcome.State.NEEDS_PIN, "Wrong PIN, 9 tries left"));
+        assertEquals(2, notices.size());
+        assertTrue(notices.get(0).endsWith(": " + why), notices.toString());
+        assertFalse(notices.get(1).contains("Wrong PIN"), "the bridge's words stay on the accounts page: " + notices);
     }
 
     /**

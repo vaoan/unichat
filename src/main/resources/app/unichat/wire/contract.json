@@ -9388,7 +9388,7 @@
     },
     "SignInOutcome.State" : {
       "x-java" : "app.unichat.service.SignInOutcome$State",
-      "enum" : [ "SIGNING_IN", "SIGNED_IN", "FAILED", "NEEDS_PIN" ]
+      "enum" : [ "SIGNING_IN", "SIGNED_IN", "FAILED", "NEEDS_PIN", "NEEDS_PASSWORD" ]
     },
     "SignIns.Choice" : {
       "x-java" : "app.unichat.api.SignIns$Choice",
