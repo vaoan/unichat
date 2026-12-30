@@ -272,6 +272,65 @@ class SupervisorTest {
     }
 
     /**
+     * Nothing starts a bridge while it's set up (its config written, {@code -g} run): its crash's restart or the
+     * watchdog's would read config.yaml as the setup renamed a new one over it, which Windows refuses (2026-12-30, the
+     * person's Windows PC: four bridges failed setup with exit 22). A restart due meanwhile comes once the setup is done.
+     */
+    @Test
+    void nothingStartsAProcessWhileItsSetUp() throws Exception {
+        Duration backoff = Duration.ofMillis(1);
+        Supervisor s = noting(dir.resolve("run"), backoff);
+        s.start("crash", dir, fake("crash"), dir.resolve("crash.log"));
+        await(() -> exits.contains("crash:true") && graces().contains(backoff));
+        s.settingUp("crash", () -> {
+            upOf(backoff).complete(null); // its crash's wait is over meanwhile
+            s.restart("crash"); // and the watchdog asks for it
+            assertEquals(List.of(), restarted, "nothing started during its setup");
+            assertFalse(s.isRunning("crash"));
+        });
+        assertEquals(List.of("crash"), restarted, "started once, as soon as its setup is done");
+    }
+
+    /** A start already underway when the setup begins (holding the service) ends before anything is written. */
+    @Test
+    void aSetupWaitsForAStartAlreadyUnderway() throws Exception {
+        Duration backoff = Duration.ofMillis(1);
+        Supervisor s = noting(dir.resolve("run"), backoff);
+        s.start("crash", dir, fake("crash"), dir.resolve("crash.log"));
+        await(() -> exits.contains("crash:true") && graces().contains(backoff));
+        CompletableFuture<Void> setUp = new CompletableFuture<>();
+        Thread setup;
+        synchronized (s.startLock("crash")) { // a launch underway
+            setup = Thread.ofPlatform().start(() -> {
+                try {
+                    s.settingUp("crash", () -> setUp.complete(null));
+                } catch (Exception e) {
+                    setUp.completeExceptionally(e);
+                }
+            });
+            while (setup.getState() != Thread.State.BLOCKED && setup.isAlive()) Thread.onSpinWait();
+            assertFalse(setUp.isDone(), "nothing written while a start is underway");
+        }
+        setUp.get();
+        setup.join(); // lesson-ok: test-future-join, a Thread
+        upOf(backoff).complete(null);
+    }
+
+    @Test
+    void aSetupThatFailsStillLetsItStart() throws Exception {
+        Duration backoff = Duration.ofMillis(1);
+        Supervisor s = noting(dir.resolve("run"), backoff);
+        s.start("crash", dir, fake("crash"), dir.resolve("crash.log"));
+        await(() -> exits.contains("crash:true") && graces().contains(backoff));
+        java.io.IOException failed = org.junit.jupiter.api.Assertions.assertThrows(java.io.IOException.class, () -> s.settingUp("crash", () -> {
+            upOf(backoff).complete(null);
+            throw new java.io.IOException("exit 22");
+        }));
+        assertEquals("exit 22", failed.getMessage());
+        assertEquals(List.of("crash"), restarted, "its restart wasn't lost");
+    }
+
+    /**
      * A bridge's children (a converter it started) outlived it: they were ended only by a kill, and on Windows not at all
      * once their parent had gone. They're seen before asking, and ended once their parent is.
      */

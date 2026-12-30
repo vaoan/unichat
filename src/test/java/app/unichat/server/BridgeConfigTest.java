@@ -116,6 +116,38 @@ class BridgeConfigTest {
         assertFalse(c.at("/network/animated_sticker/convert_from_webm").asBoolean(true));
     }
 
+    /**
+     * The device a Telegram login makes is named for Unichat and this computer, on every system: Telegram's notice of a
+     * new login said "mautrix-telegram" (2026-12-30, the person's Windows PC), which names neither.
+     */
+    @Test
+    void telegramNamesItsDeviceForUnichatAndThisComputer() throws Exception {
+        BridgeConfig.Settings named = telegramOf("Portátil de Ana");
+        assertEquals("Unichat (Portátil de Ana)", BridgeConfig.apply(BridgeConfig.read(V2), named).at("/network/device_info/device_model").asText());
+        assertEquals("Unichat", BridgeConfig.apply(BridgeConfig.read(V2), settings("telegram")).at("/network/device_info/device_model").asText(),
+                "no name known: Unichat alone");
+        BridgeConfig.Settings longName = telegramOf("x".repeat(200));
+        assertTrue(BridgeConfig.apply(BridgeConfig.read(V2), longName).at("/network/device_info/device_model").asText().length() <= 64);
+        assertTrue(BridgeConfig.apply(BridgeConfig.read(V2), settings("signal")).at("/network/device_info").isMissingNode(), "Telegram's alone");
+    }
+
+    /** Telegram's settings on a computer named {@code computer}. */
+    private static BridgeConfig.Settings telegramOf(String computer) {
+        BridgeConfig.Settings b = settings("telegram");
+        return new BridgeConfig.Settings(b.bridge(), b.port(), b.domain(), b.adminUserId(), b.homeserverUrl(), b.dir(),
+                b.doublePuppetToken(), b.telegramApiId(), b.telegramApiHash(), null, ChatLimits.NONE, computer);
+    }
+
+    /** A long name with an emoji where it's cut keeps whole characters (never half of one). */
+    @Test
+    void aLongComputerNameIsCutBetweenWholeCharacters() {
+        String name = "x".repeat(53) + "😀" + "y".repeat(10);
+        String model = BridgeConfig.deviceModel(name);
+        assertTrue(model.length() <= BridgeConfig.DEVICE_MODEL_MAX, model);
+        assertTrue(model.endsWith(")"), model);
+        assertTrue(model.codePoints().noneMatch(c -> Character.isSurrogate((char) c) && c <= 0xFFFF), "no half character: " + model);
+    }
+
     @Test
     void instagramRunsInInstagramMode() throws Exception {
         ObjectNode c = BridgeConfig.apply(BridgeConfig.read(V2), settings("instagram"));
@@ -189,7 +221,7 @@ class BridgeConfigTest {
 
     private static BridgeConfig.Settings settings(String bridge, ChatLimits limits) {
         return new BridgeConfig.Settings(bridge, 29318, "localhost", "@yo:localhost", "http://127.0.0.1:8008",
-                Path.of("/data/" + bridge), "dp-token", "123", "hash", null, limits);
+                Path.of("/data/" + bridge), "dp-token", "123", "hash", null, limits, "");
     }
 
     private static ChatLimits telegramExtra(int extra) { return new ChatLimits(extra, 0, false, false, false); }
@@ -331,12 +363,12 @@ class BridgeConfigTest {
     @SuppressFBWarnings(value = "DMI_HARDCODED_ABSOLUTE_FILENAME", justification = "a fixed path the test passes in as input; nothing is read or written there")
     void bridgesReportTheirStateToUnichat() throws Exception {
         BridgeConfig.Settings with = new BridgeConfig.Settings("whatsapp", 29318, "localhost", "@yo:localhost",
-                "http://127.0.0.1:8008", Path.of("/data/whatsapp"), "dp", null, null, "http://127.0.0.1:5000/status/whatsapp", ChatLimits.NONE);
+                "http://127.0.0.1:8008", Path.of("/data/whatsapp"), "dp", null, null, "http://127.0.0.1:5000/status/whatsapp", ChatLimits.NONE, "");
         ObjectNode c = BridgeConfig.apply(BridgeConfig.read(V2), with);
         assertEquals("http://127.0.0.1:5000/status/whatsapp", c.at("/homeserver/status_endpoint").asText());
         ObjectNode legacy = BridgeConfig.apply(BridgeConfig.read(LEGACY), new BridgeConfig.Settings("discord", 29334,
                 "localhost", "@yo:localhost", "http://127.0.0.1:8008", Path.of("/data/discord"), "dp", null, null,
-                "http://127.0.0.1:5000/status/discord", ChatLimits.NONE));
+                "http://127.0.0.1:5000/status/discord", ChatLimits.NONE, ""));
         assertEquals("http://127.0.0.1:5000/status/discord", legacy.at("/homeserver/status_endpoint").asText());
         assertTrue(BridgeConfig.apply(BridgeConfig.read(V2), settings("signal")).at("/homeserver/status_endpoint").isNull());
     }

@@ -3,7 +3,7 @@ package app.unichat.matrix;
 import app.unichat.model.Network;
 import app.unichat.service.SignInOutcome;
 import app.unichat.service.SignInOutcome.State;
-import app.unichat.settings.KeptPins;
+import app.unichat.settings.KeptSecrets;
 import app.unichat.settings.Settings;
 import org.junit.jupiter.api.Test;
 
@@ -42,7 +42,7 @@ class KeptPinTest extends SharedSignInFixture {
         SharedSignIn s = signIn();
         s.signIn(List.of(session("twitter", "99", X_VALUES))).get();
         assertEquals(State.SIGNED_IN, s.submitPin(Network.X, "99", "1234").get().state());
-        assertEquals("1234", KeptPins.pin("twitter", "99"));
+        assertEquals("1234", KeptSecrets.get(KeptSecrets.Kind.PIN, "twitter", "99"));
         assertTrue(Settings.get().vaultSecrets().containsKey(KEY), Settings.get().vaultSecrets().keySet().toString());
         assertFalse(Settings.get().portable().containsKey(KEY), "never in the settings that travel in the clear part");
     }
@@ -54,7 +54,7 @@ class KeptPinTest extends SharedSignInFixture {
         SharedSignIn s = signIn();
         s.signIn(List.of(session("twitter", "99", X_VALUES))).get();
         assertEquals(State.NEEDS_PIN, s.submitPin(Network.X, "99", "1111").get().state());
-        assertNull(KeptPins.pin("twitter", "99"));
+        assertNull(KeptSecrets.get(KeptSecrets.Kind.PIN, "twitter", "99"));
     }
 
     @Test
@@ -73,7 +73,7 @@ class KeptPinTest extends SharedSignInFixture {
         answer("twitter", PIN_STEP, 403, WRONG);
         SharedSignIn s = signIn();
         assertEquals(List.of("X 99 NEEDS_PIN"), states(s.signIn(List.of(session("twitter", "99", X_VALUES))).get()));
-        assertNull(KeptPins.pin("twitter", "99"));
+        assertNull(KeptSecrets.get(KeptSecrets.Kind.PIN, "twitter", "99"));
         assertTrue(String.valueOf(Settings.get().vaultSecrets().get(KEY)).startsWith("refused "), "goes up marked, so every computer drops it");
         assertTrue(neverShows(s, "1111"), s.outcomes().toString());
     }
@@ -86,7 +86,7 @@ class KeptPinTest extends SharedSignInFixture {
         answer("twitter", PIN_STEP, 403, WRONG);
         signIn().signIn(List.of(session("twitter", "99", X_VALUES))).get();
         Settings.get().adoptVaultSecrets(Map.of(KEY, "1111 2026-11-30T10:00:00Z"));
-        assertNull(KeptPins.pin("twitter", "99"), "the refusal is newer");
+        assertNull(KeptSecrets.get(KeptSecrets.Kind.PIN, "twitter", "99"), "the refusal is newer");
         Settings.get().adoptVaultSecrets(Map.of(KEY, "1111 2099-01-01T00:00:00Z"));
         long before = pinsSent();
         assertEquals(List.of("X 99 NEEDS_PIN"), states(signIn().signIn(List.of(session("twitter", "99", X_VALUES))).get()),
@@ -102,7 +102,7 @@ class KeptPinTest extends SharedSignInFixture {
         s.signIn(List.of(session("twitter", "99", X_VALUES))).get();
         s.submitPin(Network.X, "99", "2222").get();
         Settings.get().adoptVaultSecrets(Map.of(KEY, "1111 2020-01-01T00:00:00Z"));
-        assertEquals("2222", KeptPins.pin("twitter", "99"));
+        assertEquals("2222", KeptSecrets.get(KeptSecrets.Kind.PIN, "twitter", "99"));
     }
 
     @Test
@@ -112,7 +112,7 @@ class KeptPinTest extends SharedSignInFixture {
         answer("twitter", PIN_STEP, 500, "{\"errcode\":\"M_UNKNOWN\",\"error\":\"boom 1234\"}");
         SharedSignIn s = signIn();
         List<String> out = states(s.signIn(List.of(session("twitter", "99", X_VALUES))).get());
-        assertEquals("1234", KeptPins.pin("twitter", "99"), "a 5xx isn't the PIN's fault: " + out);
+        assertEquals("1234", KeptSecrets.get(KeptSecrets.Kind.PIN, "twitter", "99"), "a 5xx isn't the PIN's fault: " + out);
         assertTrue(neverShows(s, "1234"), s.outcomes().toString());
     }
 

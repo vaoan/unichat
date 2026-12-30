@@ -135,6 +135,29 @@ class SessionsWiringTest {
         assertEquals(3, toasts.size(), "another state, another account: told " + toasts);
     }
 
+    /**
+     * A failure's notice says why, not only that it failed (2026-12-30: Telegram's hand-over failed on the person's
+     * Windows PC and its desktop notice said nothing of the password Telegram asked for).
+     */
+    @Test
+    void aFailuresDesktopNoticeSaysWhy() {
+        List<String> notices = new CopyOnWriteArrayList<>();
+        SignInTold told = new SignInTold(t -> { }, (title, body, state) -> notices.add(body));
+        String why = app.unichat.service.SignInTexts.needsTelegramPassword();
+        told.accept(new SignInOutcome(Network.TELEGRAM, "@ana", SignInOutcome.State.FAILED, why, null, "Escritorio"));
+        assertEquals(1, notices.size());
+        assertTrue(notices.get(0).contains(why), notices.toString());
+        assertTrue(notices.get(0).startsWith("Telegram · @ana"), notices.toString());
+    }
+
+    /** A failure always carries a reason: one said without its own gets the plain one. */
+    @Test
+    void aFailureWithoutItsOwnReasonStillHasOne() {
+        SignInOutcome failed = new SignInOutcome(Network.INSTAGRAM, "4242", SignInOutcome.State.FAILED, null);
+        assertEquals(app.unichat.support.I18n.t("sharedSignIn.noReason"), failed.why());
+        assertNull(new SignInOutcome(Network.INSTAGRAM, "4242", SignInOutcome.State.SIGNED_IN, null).why(), "only a failure needs one");
+    }
+
     /** A failure tried again is told once, whatever "signing in" came between. */
     @Test
     void aFailureTriedAgainIsToldOnceWhateverCameBetween() {

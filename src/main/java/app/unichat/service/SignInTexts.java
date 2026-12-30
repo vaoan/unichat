@@ -45,9 +45,39 @@ public final class SignInTexts {
         return I18n.t("telegramHandoff.otherAccount", computer);
     }
 
-    /** Why Telegram let in from another computer stopped: the account's two-step password, typed here by hand. */
+    /** Why Telegram let in from another computer stopped: the account's two-step password, typed here at that step. */
     public static String needsTelegramPassword() {
         return I18n.t("telegramHandoff.needsPassword");
+    }
+
+    /** Why Telegram let in from another computer stopped: it refused the two-step password the vault kept. */
+    public static String telegramPasswordRefused() {
+        return I18n.t("telegramHandoff.passwordRefused");
+    }
+
+    /** Why Telegram let in from another computer stopped: it asked for a step Unichat can't answer by itself. */
+    public static String telegramCantFinish() {
+        return I18n.t("telegramHandoff.cantFinish");
+    }
+
+    /** Why an ask to {@code computer} ended: nobody let this computer in before its end. */
+    public static String telegramNoAnswer(String computer) {
+        return I18n.t("telegramHandoff.noAnswer", computer);
+    }
+
+    /** Why an ask to {@code computer} ended: this computer's Telegram bridge stopped answering. */
+    public static String telegramBridgeStopped(String computer) {
+        return I18n.t("telegramHandoff.bridgeStopped", computer);
+    }
+
+    /** Why an ask to {@code computer} ended: the vault didn't take it. */
+    public static String telegramVaultDidntAnswer(String computer) {
+        return I18n.t("telegramHandoff.vaultDidntAnswer", computer);
+    }
+
+    /** Why an ask to {@code computer} ended: this computer's bridge showed no login code to pass on. */
+    public static String telegramNoCode(String computer) {
+        return I18n.t("telegramHandoff.noCode", computer);
     }
 
     /** One outcome as one line (a toast, a screen reader): network, account, how it went, why. */

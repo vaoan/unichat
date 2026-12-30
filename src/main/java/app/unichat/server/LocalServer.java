@@ -353,7 +353,9 @@ public final class LocalServer {
     private void prepareBridge(String b, Properties secrets, Consumer<String> progress) throws IOException, InterruptedException {
         BridgeInstaller.TelegramApi telegram = b.equals("telegram") && TelegramKeys.saved()
                 ? new BridgeInstaller.TelegramApi(TelegramKeys.apiId().strip(), TelegramKeys.apiHash().strip()) : null;
-        installer.prepare(b, secrets.getProperty("double_puppet_token"), statusEndpoint.url(b), telegram, progress);
+        // Nothing starts the bridge while its config is written and its setup commands run (Windows refuses a rename
+        // over a config another process reads: a crash's restart or the watchdog's).
+        supervisor.settingUp(b, () -> installer.prepare(b, secrets.getProperty("double_puppet_token"), statusEndpoint.url(b), telegram, progress));
     }
 
     private void startHomeserver(Consumer<String> progress) throws IOException, InterruptedException {

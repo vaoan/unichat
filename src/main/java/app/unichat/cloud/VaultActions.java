@@ -9,7 +9,6 @@ import app.unichat.support.I18n;
 import org.jspecify.annotations.Nullable;
 
 import java.io.IOException;
-import java.net.InetAddress;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.Base64;
@@ -27,7 +26,7 @@ final class VaultActions {
     /** The vault id whose latest recovery code the person hasn't yet confirmed they kept (machine-only). */
     static final String UNCONFIRMED = "cloud.vault.codeUnconfirmed";
     /** The name the person gave this computer in the vault (machine-only); none: its hostname. */
-    static final String NAME = "cloud.computerName";
+    static final String NAME = app.unichat.settings.ComputerName.KEY;
 
     private VaultActions() {}
 
@@ -240,19 +239,8 @@ final class VaultActions {
         Settings.get().set(NAME, label);
     }
 
-    /** What this computer is called in the vault's list of computers: the name the person gave it, else its hostname. */
+    /** What this computer is called in the vault's list of computers ({@link app.unichat.settings.ComputerName}). */
     static String computerName() {
-        String chosen = Settings.get().getString(NAME);
-        if (chosen != null && !chosen.isBlank()) return VaultView.label(chosen);
-        String name = System.getenv("COMPUTERNAME");
-        if (name == null || name.isBlank()) {
-            try {
-                name = InetAddress.getLocalHost().getHostName();
-            } catch (IOException e) {
-                name = null;
-            }
-        }
-        if (name == null || name.isBlank()) return "Unichat";
-        return VaultView.label(name.replaceFirst("(?i)\\.local$", ""));
+        return app.unichat.settings.ComputerName.get();
     }
 }

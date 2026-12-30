@@ -334,6 +334,39 @@ class SharedSignInTest extends SharedSignInFixture {
     }
 
     /**
+     * "Shared sign-in: discord's bot didn't sign in (not a refusal of the token)" (the person's Mac, 2026-12-30) is a
+     * passing trouble: the same values are tried again a minute later, then after twice as long each time, never kept
+     * as refused.
+     */
+    @Test
+    void discordsBotTroubleIsTriedAgainLaterEachTime() throws Exception {
+        java.util.concurrent.atomic.AtomicInteger asked = new java.util.concurrent.atomic.AtomicInteger();
+        SharedSignIn.BotQuery bot = (n, c) -> {
+            if (c.equals("ping")) return "You're not logged in";
+            asked.incrementAndGet();
+            return "Connecting to Discord as user ID 1234567890\nError connecting to Discord: dial tcp: i/o timeout";
+        };
+        List<SharedSession> dc = List.of(session("discord", "1234567890", Map.of("token", TOKEN)));
+        SharedSignIn s = signIn(bot, Duration.ofDays(365));
+        Instant first = now.get();
+        assertEquals(List.of("DISCORD 1234567890 FAILED"), states(s.signIn(dc).get()));
+        now.set(first.plusSeconds(30));
+        s.signIn(dc).get();
+        assertEquals(1, asked.get(), "not before its wait");
+        now.set(first.plus(Retry.FIRST));
+        s.signIn(dc).get();
+        assertEquals(2, asked.get(), "a minute later: tried again");
+        Instant second = now.get();
+        now.set(second.plus(Retry.FIRST));
+        s.signIn(dc).get();
+        assertEquals(2, asked.get(), "after a second failure a minute isn't enough");
+        now.set(second.plus(Retry.FIRST.multipliedBy(2)));
+        s.signIn(dc).get();
+        assertEquals(3, asked.get(), "two minutes after it");
+        assertNull(app.unichat.settings.Settings.get().getString(REFUSED), "never kept as refused");
+    }
+
+    /**
      * mautrix-discord v0.7.7's own replies to {@code login-token} (commands.go {@code fnLoginToken}; its discordgo, beeper's
      * fork 8051e14a4471 over coder/websocket v1.8.14, reports Discord's close 4004 "Authentication failed." so): only
      * "Invalid token" and a close with 4004 refuse the token; any other reply is tried again.

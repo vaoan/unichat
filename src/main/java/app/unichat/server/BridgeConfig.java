@@ -63,16 +63,29 @@ public final class BridgeConfig {
      * @param telegramApiId / telegramApiHash only used by the telegram bridge
      * @param statusEndpoint where the bridge reports its connection state (StatusEndpoint); null for none
      * @param limits      how many chats the person asked the bridges for ("Load older chats")
+     * @param computer    this computer's name as the person knows it ("" when none): Telegram names the device with it
      */
     public record Settings(String bridge, int port, String domain, String adminUserId, String homeserverUrl,
                            Path dir, @Nullable String doublePuppetToken, @Nullable String telegramApiId,
-                           @Nullable String telegramApiHash, @Nullable String statusEndpoint, ChatLimits limits) {
+                           @Nullable String telegramApiHash, @Nullable String statusEndpoint, ChatLimits limits, String computer) {
         public Settings(String bridge, int port, String domain, String adminUserId, String homeserverUrl,
                         Path dir, @Nullable String doublePuppetToken, @Nullable String telegramApiId,
                         @Nullable String telegramApiHash) {
             this(bridge, port, domain, adminUserId, homeserverUrl, dir, doublePuppetToken, telegramApiId, telegramApiHash,
-                    null, ChatLimits.NONE);
+                    null, ChatLimits.NONE, "");
         }
+
+    }
+
+    /** The longest device name Telegram is given: its own field is short. */
+    static final int DEVICE_MODEL_MAX = 64;
+
+    /** How Telegram names this computer's device: Unichat, and the computer's name when known. */
+    static String deviceModel(String computer) {
+        String name = computer.strip();
+        if (name.isEmpty()) return "Unichat";
+        int room = DEVICE_MODEL_MAX - "Unichat ()".length();
+        return "Unichat (" + app.unichat.support.Lines.cut(name, room - 1) + ")"; // its "…" fills the last place
     }
 
     private BridgeConfig() {}
@@ -202,6 +215,9 @@ public final class BridgeConfig {
                 net.put("api_id", java.util.Objects.requireNonNull(app.unichat.support.Numbers.intOf(apiId),
                         "a Telegram id is a number (TelegramKeys.saved checks it before a bridge is set up)"));
                 net.put("api_hash", s.telegramApiHash());
+                // The device each login makes is named for Unichat and this computer in Telegram's list of devices and
+                // its notices of a new login (it said "mautrix-telegram"). Only a new login takes it.
+                obj(c, "/network/device_info").put("device_model", deviceModel(s.computer()));
                 // Animated stickers as they are: Lottie as its JSON, video stickers as the WebM. Unichat draws both
                 // and forwards them as an animated WebP with their transparency (video/LottieStickers, WebmStickers).
                 // Made GIFs by the bridge, each took 2-3 s and 5-9 MB; and "gif" for Lottie needs LottieConverter on

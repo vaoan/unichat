@@ -9,7 +9,8 @@ import java.io.IOException;
  * is gone), "crash" exits with an error at once, "env &lt;NAME&gt;" prints that environment variable, "env-crash &lt;NAME&gt;" prints it and exits with an error; a second argument is printed. "chatty &lt;port&gt;" writes 1 MB to
  * its output (far more than a pipe holds), connects to the test on that port to say so, waits until the test hangs
  * up and prints "after". "bridge ..." and "broken-bridge ..." are a bridge's setup commands, for BridgeInstallerTest; "stuck-bridge ..." is
- * one that can't put a new config in place of its own (several on Windows): it leaves it beside, as mautrix-config-&lt;n&gt;.yaml.
+ * one that can't put a new config in place of its own (several on Windows): it leaves it beside, as mautrix-config-&lt;n&gt;.yaml;
+ * "busy-bridge ..." one whose first -g finds its config held by another process and writes no registration.
  * "polite" says "goodbye" when asked to end (SIGTERM) and ends; "stubborn" says "asked to end" and goes on, as a server
  * still busy would, until it's killed. "parent" starts a "linger" child (which only ends when asked or killed), says
  * "child &lt;pid&gt;", and is polite.
@@ -136,6 +137,14 @@ public final class FakeService {
         if (args[0].equals("stuck-bridge") && !flag.equals("-e")) {
             stuckSetup(here, flag.equals("-g"));
             return;
+        }
+        java.nio.file.Path once = here.resolve("busy-once");
+        if (args[0].equals("busy-bridge") && flag.equals("-g") && !java.nio.file.Files.exists(once)) {
+            // Its config held for a moment by another process (a start of its own, a virus scan): no registration yet.
+            java.nio.file.Files.writeString(once, "");
+            System.out.println("Failed to save config: rename mautrix-config-3.yaml config.yaml: The process cannot access the file "
+                    + "because it is being used by another process.");
+            System.exit(22); // NOPMD: DoNotTerminateVM, a fake service process that exits as a real one would
         }
         if (flag.equals("-e")) {
             java.nio.file.Files.writeString(here.resolve("config.yaml"), """

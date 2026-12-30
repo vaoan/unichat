@@ -32,7 +32,7 @@ import java.util.stream.Stream;
  */
 final class VaultParts {
     // This computer's hold on the vault (machine-only, as every cloud. key): its id, its slot's key, its X25519 key.
-    static final String ID = "cloud.vault.id";
+    static final String ID = app.unichat.settings.KeptSecrets.VAULT_HELD;
     static final String KEY = "cloud.vault.key";
     static final String PRIVATE = "cloud.vault.private";
 
@@ -360,6 +360,8 @@ final class VaultParts {
         for (String k : new String[] {ID, KEY, PRIVATE, VaultActions.UNCONFIRMED, VaultOff.KEY, VaultMove.RECORD}) s.set(k, null);
         VaultMove.forget();
         VaultPeers.forget();
+        // Telegram's two-step password is kept for the vault alone: it doesn't stay on a computer that let go of it.
+        app.unichat.settings.KeptSecrets.forget(app.unichat.settings.KeptSecrets.Kind.PASSWORD);
     }
 
     /**

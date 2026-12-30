@@ -16,6 +16,7 @@ import java.nio.file.DirectoryStream;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.nio.file.attribute.FileTime;
+import java.time.Duration;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Objects;
@@ -39,6 +40,12 @@ final class BridgeInstaller {
     private final Manifest manifest;
     private final Function<String, List<String>> program;
     private final Function<String, @Nullable String> settings;
+    private final Duration retryAfter;
+    /** This computer's name, which Telegram shows for its device; looked up only for Telegram (it may wait on the network). */
+    private final java.util.function.Supplier<String> computer;
+    /** How many times {@code -g} runs before its failure is the setup's. */
+    static final int SETUP_TRIES = 3;
+    static final Duration SETUP_RETRY = Duration.ofSeconds(1);
 
     BridgeInstaller(Path dir, BinaryStore store, Manifest manifest) {
         this(dir, store, manifest, b -> List.of(store.path(b).toString()));
@@ -52,6 +59,17 @@ final class BridgeInstaller {
     /** {@code settings}: a settings key's value or null, where the chat limits the person asked for are read. */
     BridgeInstaller(Path dir, BinaryStore store, Manifest manifest, Function<String, List<String>> program,
                     Function<String, @Nullable String> settings) {
+        this(dir, store, manifest, program, settings, SETUP_RETRY, app.unichat.settings.ComputerName::get);
+    }
+
+    /**
+     * {@code retryAfter}: the wait before a setup step that couldn't write its file is tried again (longer each time);
+     * {@code computer}: this computer's name.
+     */
+    BridgeInstaller(Path dir, BinaryStore store, Manifest manifest, Function<String, List<String>> program,
+                    Function<String, @Nullable String> settings, Duration retryAfter, java.util.function.Supplier<String> computer) {
+        this.retryAfter = retryAfter;
+        this.computer = computer;
         this.dir = dir;
         this.store = store;
         this.manifest = manifest;
@@ -79,20 +97,33 @@ final class BridgeInstaller {
         int port = Objects.requireNonNull(BridgePorts.BRIDGE_PORTS.get(b), "every bridge the manifest pins has its port");
         BridgeConfig.rewrite(config, new BridgeConfig.Settings(b, port, LocalServer.DOMAIN,
                 "@" + LocalServer.USER + ":" + LocalServer.DOMAIN, LocalServer.URL, bd, doublePuppetToken,
-                keys == null ? null : keys.id(), keys == null ? null : keys.hash(), statusUrl, ChatLimits.parse(settings)));
+                keys == null ? null : keys.id(), keys == null ? null : keys.hash(), statusUrl, ChatLimits.parse(settings),
+                isTelegram ? computer.get() : ""));
         Path reg = bd.resolve("registration.yaml");
-        if (!Files.exists(reg)) {
-            List<String> generate = command(b, "-g", "-c", "config.yaml", "-r", "registration.yaml");
-            Processes.Result r = finished(bd, generate);
-            // A bridge that wrote its registration and then couldn't save its config (Windows) is finished below.
-            if (r.exit() != 0 && !Files.exists(reg)) throw failure(generate, r);
-        }
+        if (!Files.exists(reg)) generateRegistration(b, bd, config, reg);
         adoptUnsaved(bd, config);
         // The bridge writes these with the default mode (and -g puts the tokens in config.yaml): only the person's.
         byte[] registration = Files.readAllBytes(reg);
         SafeFile.replace(reg, registration, true);
         BridgeConfig.takeTokens(config, registration);
         SafeFile.replace(dir.resolve("appservices").resolve(b + ".yaml"), registration, true);
+    }
+
+    /**
+     * {@code -g}: the registration, and its tokens in the config. A bridge that wrote its registration and then couldn't
+     * save its config (Windows) is finished by the caller; one that wrote none (its config held for a moment by another
+     * process, as Windows refuses a rename over a file open elsewhere) is tried again, a little later each time.
+     */
+    private void generateRegistration(String b, Path bd, Path config, Path reg) throws IOException, InterruptedException {
+        List<String> generate = command(b, "-g", "-c", "config.yaml", "-r", "registration.yaml");
+        for (int attempt = 1; ; attempt++) {
+            Processes.Result r = finished(bd, generate);
+            if (r.exit() == 0 || Files.exists(reg)) return;
+            if (attempt == SETUP_TRIES) throw failure(generate, r);
+            System.err.println("Bridge setup: " + name(generate) + " wrote no registration (exit " + r.exit() + "), tried again");
+            adoptUnsaved(bd, config);
+            Thread.sleep(retryAfter.multipliedBy(attempt).toMillis());
+        }
     }
 
     private void generateConfig(String b, Path bd, Path config) throws IOException, InterruptedException {

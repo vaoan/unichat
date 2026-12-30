@@ -5,6 +5,7 @@ import app.unichat.support.SharedSession;
 import org.jspecify.annotations.Nullable;
 
 import java.util.List;
+import java.util.Map;
 import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.CopyOnWriteArrayList;
 
@@ -36,6 +37,11 @@ public class BridgeDemo extends MockChatService implements BridgeAccess {
     }
     /** Each network whose login was told finished. */
     private final List<Network> finished = new CopyOnWriteArrayList<>();
+
+    /** The login step a sign-in by itself left for the person ({@link SignsInShared#leftAt}); null: none. */
+    public volatile app.unichat.api.BridgeSignIn.@Nullable Step left;
+    /** What the person typed at each step, as the core was told it: network, step id, the next step's id. */
+    public final List<String> answered = new CopyOnWriteArrayList<>();
 
     /** Each network whose login was told finished, in order. */
     public List<Network> finished() { return List.copyOf(finished); }
@@ -86,6 +92,17 @@ public class BridgeDemo extends MockChatService implements BridgeAccess {
             @Override
             public void handOver(Handover h) {
                 handedOver.add(h);
+            }
+
+            @Override
+            public app.unichat.api.BridgeSignIn.@Nullable Step leftAt(Network n) {
+                return n == Network.TELEGRAM ? left : null;
+            }
+
+            @Override
+            public void answered(Network n, app.unichat.api.BridgeSignIn.Step step, Map<String, String> values,
+                                 app.unichat.api.BridgeSignIn.Step next) {
+                answered.add(n + " " + step.stepId() + " " + values.keySet() + " " + next.stepId());
             }
         };
     }

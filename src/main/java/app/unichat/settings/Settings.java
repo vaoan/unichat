@@ -65,8 +65,8 @@ public final class Settings implements Preferences {
                 // Whether the favourites were rebuilt from their sets once: a marker, not a choice.
                 || key.equals("library.favoritesRebuilt")
                 || (key.startsWith("gif.") && key.endsWith(".key"))
-                // A kept PIN: a secret, it travels only sealed in the vault.
-                || key.startsWith("pin.");
+                // A kept PIN or password (KeptSecrets): a secret, it travels only sealed in the vault.
+                || KeptSecrets.keptHere(key);
     }
 
     private Properties holder(String key) { return staysOnThisMachine(key) ? machine : props; }
@@ -189,17 +189,17 @@ public final class Settings implements Preferences {
     private static final java.util.regex.Pattern GIF_KEY = java.util.regex.Pattern.compile("gif\\.[a-z0-9]+\\.key");
 
     public static boolean vaultSecret(String key) {
-        return VAULT_SECRETS.contains(key) || GIF_KEY.matcher(key).matches() || KeptPins.isKey(key);
+        return VAULT_SECRETS.contains(key) || GIF_KEY.matcher(key).matches() || KeptSecrets.isKey(key);
     }
 
-    /** Whether {@code value} may stand under {@code key}: a kept PIN its shape ({@link KeptPins}), a Telegram key its own. */
+    /** Whether {@code value} may stand under {@code key}: a kept PIN or password its shape ({@link KeptSecrets}), a Telegram key its own. */
     private static boolean fits(String key, String value) {
-        return KeptPins.isKey(key) ? KeptPins.fits(value) : TelegramKeyFormat.fits(key, value);
+        return KeptSecrets.isKey(key) ? KeptSecrets.fits(key, value) : TelegramKeyFormat.fits(key, value);
     }
 
-    /** Whether the vault's {@code v} goes in under {@code k}: a kept PIN only when newer than this computer's. */
+    /** Whether the vault's {@code v} goes in under {@code k}: a kept PIN or password only when newer than this computer's. */
     private boolean takes(String k, String v) {
-        return !KeptPins.isKey(k) || KeptPins.newer(holder(k).getProperty(k), v);
+        return !KeptSecrets.isKey(k) || KeptSecrets.newer(k, holder(k).getProperty(k), v);
     }
 
     /** The vault's secrets set here. */
