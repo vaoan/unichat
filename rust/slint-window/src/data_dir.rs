@@ -6,8 +6,8 @@ use std::path::PathBuf;
 /// `--data-dir <dir>` when given, else the system's place for an app's own files (the Java core's `DataDir.of`).
 #[must_use]
 pub fn of(args: &[String]) -> Option<PathBuf> {
-    if let Some(at) = args.iter().position(|a| a == "--data-dir") {
-        return args.get(at + 1).map(PathBuf::from);
+    if args.iter().any(|a| a == "--data-dir") {
+        return crate::args::value(args, "--data-dir").map(PathBuf::from);
     }
     let home = std::env::home_dir()?;
     if cfg!(windows) {

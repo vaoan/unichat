@@ -40,6 +40,12 @@ impl Latest {
         }
     }
 
+    /// Whether no ask is on its way, nor one more to come.
+    #[cfg(test)]
+    fn idle(&self) -> bool {
+        !self.state.lock().unwrap_or_else(PoisonError::into_inner).running
+    }
+
     fn run(&self) {
         loop {
             (self.ask)();
@@ -58,7 +64,16 @@ mod tests {
     use super::*;
     use std::sync::atomic::{AtomicUsize, Ordering};
     use std::sync::mpsc;
-    use std::time::Duration;
+    use std::time::{Duration, Instant};
+
+    /// Waits until `latest` has nothing on its way (a condition, with a deadline).
+    fn until_idle(latest: &Latest) {
+        let end = Instant::now() + Duration::from_secs(10);
+        while !latest.idle() {
+            assert!(Instant::now() < end, "the asks ended");
+            std::thread::yield_now();
+        }
+    }
 
     #[test]
     fn pokes_while_asking_cost_one_more_ask_not_one_each() {
@@ -80,25 +95,21 @@ mod tests {
         go_on.send(()).unwrap();
         beginning.recv_timeout(Duration::from_secs(10)).unwrap();
         go_on.send(()).unwrap();
-        assert!(beginning.recv_timeout(Duration::from_millis(300)).is_err(), "no third ask");
-        assert_eq!(asked.load(Ordering::SeqCst), 2);
+        until_idle(&latest);
+        assert_eq!(asked.load(Ordering::SeqCst), 2, "the first ask, and one more for the five pokes");
     }
 
     #[test]
-    fn a_poke_after_the_ask_ended_asks_again() {
-        let (asked, heard) = mpsc::channel::<()>();
-        let asked = Mutex::new(asked);
-        let latest = Latest::new(move || asked.lock().unwrap().send(()).unwrap());
+    fn a_poke_after_the_asks_ended_asks_again() {
+        let asked = Arc::new(AtomicUsize::new(0));
+        let counted = asked.clone();
+        let latest = Latest::new(move || {
+            counted.fetch_add(1, Ordering::SeqCst);
+        });
         latest.poke();
-        heard.recv_timeout(Duration::from_secs(10)).unwrap();
-        // The thread may still be leaving: poke until a second ask is heard.
-        let deadline = std::time::Instant::now() + Duration::from_secs(10);
-        loop {
-            latest.poke();
-            if heard.recv_timeout(Duration::from_millis(50)).is_ok() {
-                break;
-            }
-            assert!(std::time::Instant::now() < deadline, "asked again");
-        }
+        until_idle(&latest);
+        latest.poke();
+        until_idle(&latest);
+        assert_eq!(asked.load(Ordering::SeqCst), 2);
     }
 }

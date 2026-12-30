@@ -2,6 +2,7 @@
 //! tells the core what the person did (`chatList_choose`, `chatList_open`). Every rule is the core's
 //! (`docs/PROTOCOL.md`); this crate decides nothing.
 
+pub mod args;
 pub mod data_dir;
 pub mod drawing;
 pub mod latest;
@@ -24,8 +25,9 @@ mod tests {
     #[test]
     fn no_allow_of_unsafe_code_is_ours() {
         let dir = std::path::Path::new(env!("CARGO_MANIFEST_DIR"));
-        for folder in ["src", "tests", "tests/common"] {
-            for entry in std::fs::read_dir(dir.join(folder)).unwrap() {
+        for folder in ["src", "tests", "tests/common", "examples"] {
+            let Ok(entries) = std::fs::read_dir(dir.join(folder)) else { continue };
+            for entry in entries {
                 let path = entry.unwrap().path();
                 if path.extension().is_some_and(|e| e == "rs") {
                     let text = std::fs::read_to_string(&path).unwrap();

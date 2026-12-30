@@ -21,13 +21,9 @@ class CoreProcessTest {
     @TempDir Path dir;
 
     @Test
-    @SuppressFBWarnings(value = "COMMAND_INJECTION", justification = "this JVM's own java and class path, in a test")
     void theCoreRunsAsItsOwnProgramAndAWindowElsewhereSpeaksToIt() throws Exception {
         Files.writeString(dir.resolve("session.properties"), "session.backend=demo\n"); // a session saved, as after signing in
-        String java = ThisJava.binary();
-        Process core = new ProcessBuilder(List.of(java, "-cp", System.getProperty("java.class.path"), "-Dunichat.dataDir=" + dir,
-                "-Djava.awt.headless=true", "-Dapple.awt.UIElement=true", Launcher.class.getName(), CoreMain.ARGUMENT))
-                .redirectErrorStream(true).start();
+        Process core = core();
         try {
             String line = ready(core);
             assertNotNull(line, "it says when it serves");
@@ -79,8 +75,13 @@ class CoreProcessTest {
         }
     }
 
-    @SuppressFBWarnings(value = "COMMAND_INJECTION", justification = "this JVM's own java and class path, in a test")
     private Process core() throws java.io.IOException {
+        return core(dir);
+    }
+
+    /** A core alone ({@code --core}) on {@code dir}, as a program of its own: this JVM's java and class path. */
+    @SuppressFBWarnings(value = "COMMAND_INJECTION", justification = "this JVM's own java and class path, in a test")
+    static Process core(Path dir) throws java.io.IOException {
         String java = ThisJava.binary();
         return new ProcessBuilder(List.of(java, "-cp", System.getProperty("java.class.path"), "-Dunichat.dataDir=" + dir,
                 "-Djava.awt.headless=true", "-Dapple.awt.UIElement=true", Launcher.class.getName(), CoreMain.ARGUMENT))

@@ -7,24 +7,19 @@ use std::process::ExitCode;
 use std::sync::Arc;
 use unichat_slint::ui::AppWindow;
 use unichat_slint::window::{self, Deliver, Update};
-use unichat_slint::{data_dir, link, wire::Wire};
-
-fn named(args: &[String], flag: &str) -> Option<String> {
-    let at = args.iter().position(|a| a == flag)?;
-    args.get(at + 1).cloned()
-}
+use unichat_slint::{args, data_dir, link, wire::Wire};
 
 fn run() -> Result<(), String> {
     let args: Vec<String> = std::env::args().collect();
     let dir = data_dir::of(&args).ok_or("No folder for Unichat's data: name one with --data-dir")?;
     let link = link::find(&dir)?;
-    let wire = Wire::new(&link, &named(&args, "--window").unwrap_or_else(|| "slint".into()))?;
+    let wire = Wire::new(&link, args::value(&args, "--window").unwrap_or("slint")).map_err(|e| e.to_string())?;
     let app = AppWindow::new().map_err(|e| e.to_string())?;
     let weak = app.as_weak();
     let deliver: Deliver = Arc::new(move |update: Update| {
         let _ = weak.upgrade_in_event_loop(move |app| update(&app));
     });
-    let _running = window::start(&app, wire, deliver)?;
+    let _running = window::start(&app, wire, deliver).map_err(|e| e.to_string())?;
     app.run().map_err(|e| e.to_string())
 }
 

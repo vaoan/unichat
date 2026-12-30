@@ -4,3 +4,6 @@ chatList.open
 chatList.rail
 chatList.view
 texts.text
+welcome.onSignedIn
+welcome.onSignedOut
+welcome.signedIn

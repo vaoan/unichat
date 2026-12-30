@@ -1,9 +1,10 @@
 //! What the core gave, put into the window's properties as it is: no word, order or choice of the window's own.
+//! A list drawn again is changed in place, row by row, so what has the focus keeps it.
 
 use crate::model::{ChatListView, Choice, Picture, RailButton, RailView, Row, Tile};
 use crate::texts;
 use crate::ui::{AppWindow, ChoiceItem, RailItem, RowItem, Texts, TileItem};
-use slint::{Color, ComponentHandle, ModelRc, SharedString, VecModel};
+use slint::{Color, ComponentHandle, Model, ModelRc, SharedString, VecModel};
 
 /// The window's own words, the core's.
 pub fn texts(app: &AppWindow, t: &texts::Texts) {
@@ -16,33 +17,72 @@ pub fn texts(app: &AppWindow, t: &texts::Texts) {
     g.set_new_chat(t.new_chat.as_str().into());
     g.set_recover(t.recover.as_str().into());
     g.set_lost(t.lost.as_str().into());
+    g.set_welcome(t.welcome.as_str().into());
+}
+
+/// Signed out: nothing of the session before is left drawn.
+pub fn signed_out(app: &AppWindow) {
+    app.set_signed_out(true);
+    app.set_rail_places(ModelRc::default());
+    app.set_rail_networks(ModelRc::default());
+    app.set_rail_below(ModelRc::default());
+    app.set_rail_tools(ModelRc::default());
+    app.set_list_title(SharedString::new());
+    app.set_filters(ModelRc::default());
+    app.set_accounts(ModelRc::default());
+    app.set_favorites(ModelRc::default());
+    app.set_has_header(false);
+    app.set_rows(ModelRc::default());
+    app.set_offers_new_chat(false);
+    app.set_offers_recover(false);
 }
 
 /// The rail, top to bottom.
 pub fn rail(app: &AppWindow, r: &RailView) {
-    app.set_rail_places(model(&r.places, rail_item));
-    app.set_rail_networks(model(&r.networks, rail_item));
-    app.set_rail_below(model(&r.below, rail_item));
-    app.set_rail_tools(model(&[r.add_account.clone(), r.settings.clone()], rail_item));
+    let tools = [r.add_account.clone(), r.settings.clone()];
+    sync(app.get_rail_places(), &r.places, rail_item, |m| app.set_rail_places(m));
+    sync(app.get_rail_networks(), &r.networks, rail_item, |m| app.set_rail_networks(m));
+    sync(app.get_rail_below(), &r.below, rail_item, |m| app.set_rail_below(m));
+    sync(app.get_rail_tools(), &tools, rail_item, |m| app.set_rail_tools(m));
 }
 
 /// The chat list as it shows now.
 pub fn list(app: &AppWindow, v: &ChatListView) {
     app.set_list_title(v.title.as_str().into());
     app.set_offers_new_chat(v.offers_new_chat);
-    app.set_filters(model(&v.filters, choice_item));
-    app.set_accounts(model(&v.accounts, choice_item));
-    app.set_favorites(model(&v.favorites, tile_item));
+    sync(app.get_filters(), &v.filters, choice_item, |m| app.set_filters(m));
+    sync(app.get_accounts(), &v.accounts, choice_item, |m| app.set_accounts(m));
+    sync(app.get_favorites(), &v.favorites, tile_item, |m| app.set_favorites(m));
     app.set_has_header(v.header.is_some());
     app.set_header_title(v.header.as_ref().map(|h| h.title.as_str()).unwrap_or_default().into());
     app.set_header_back(v.header.as_ref().map(|h| h.back.as_str()).unwrap_or_default().into());
-    app.set_rows(model(&v.rows, row_item));
+    sync(app.get_rows(), &v.rows, row_item, |m| app.set_rows(m));
     app.set_empty(v.empty.as_str().into());
     app.set_offers_recover(v.offers_recover);
 }
 
-fn model<T, I: Clone + 'static>(items: &[T], each: fn(&T) -> I) -> ModelRc<I> {
-    ModelRc::new(VecModel::from(items.iter().map(each).collect::<Vec<_>>()))
+/// Puts `items` into the model the window shows: changed in place where it's ours already (a row that differs is
+/// replaced, the rest kept, so the focus stays where it was), a model of ours where it isn't yet.
+fn sync<T, I: Clone + PartialEq + 'static>(
+    shown: ModelRc<I>,
+    items: &[T],
+    each: fn(&T) -> I,
+    set: impl FnOnce(ModelRc<I>),
+) {
+    let Some(ours) = shown.as_any().downcast_ref::<VecModel<I>>() else {
+        set(ModelRc::new(VecModel::from(items.iter().map(each).collect::<Vec<_>>())));
+        return;
+    };
+    for (at, item) in items.iter().map(each).enumerate() {
+        match ours.row_data(at) {
+            Some(was) if was == item => {}
+            Some(_) => ours.set_row_data(at, item),
+            None => ours.push(item),
+        }
+    }
+    while ours.row_count() > items.len() {
+        ours.remove(ours.row_count() - 1);
+    }
 }
 
 fn s(text: &str) -> SharedString {

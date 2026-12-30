@@ -1,10 +1,10 @@
 //! Every word the window shows of its own is the core's (`texts.text(key)`), in the person's language.
 
-use crate::wire::Wire;
+use crate::wire::{Failure, Wire};
 use serde_json::{Value, json};
 
 /// The keys this window asks for, each with where it shows.
-pub const KEYS: [&str; 8] = [
+pub const KEYS: [&str; 9] = [
     "window.title",      // the window's title
     "web.views",         // the rail, to a screen reader
     "web.chats",         // the chat list, to a screen reader
@@ -13,6 +13,7 @@ pub const KEYS: [&str; 8] = [
     "chatList.newChat",  // the new chat button
     "recover.button",    // recovering from the cloud, on an empty list
     "web.lost",          // the events ended
+    "login.welcome",     // signed out: the core waits for a sign-in
 ];
 
 /// The texts, in the order of [`KEYS`].
@@ -26,13 +27,14 @@ pub struct Texts {
     pub new_chat: String,
     pub recover: String,
     pub lost: String,
+    pub welcome: String,
 }
 
 /// Asks the core for each of [`KEYS`].
 ///
 /// # Errors
 /// The core couldn't be asked.
-pub fn fetch(wire: &Wire) -> Result<Texts, String> {
+pub fn fetch(wire: &Wire) -> Result<Texts, Failure> {
     let mut got = Vec::with_capacity(KEYS.len());
     for key in KEYS {
         let value = wire.call("texts", "text", vec![json!(key)])?;
@@ -53,6 +55,7 @@ fn from(values: Vec<String>) -> Texts {
         new_chat: next(),
         recover: next(),
         lost: next(),
+        welcome: next(),
     }
 }
 
@@ -72,5 +75,6 @@ mod tests {
         assert_eq!(t.title, "window.title");
         assert_eq!(t.rail, "web.views");
         assert_eq!(t.lost, "web.lost");
+        assert_eq!(t.welcome, "login.welcome");
     }
 }

@@ -1,6 +1,6 @@
 // The Slint window: the rail and the chat list as the core draws them (chatList.rail, chatList.view). Every word is
 // the core's (Texts, and each button's and row's own); what the person presses is told to the core (choose, open).
-import { Palette, ListView, ScrollView } from "std-widgets.slint";
+import { Palette, ScrollView } from "std-widgets.slint";
 
 export struct RailItem { id: string, label: string, a11y: string, badge: string, active: bool, broken: bool }
 export struct ChoiceItem { id: string, label: string, a11y: string, on: bool }
@@ -20,6 +20,7 @@ export global Texts {
     in property <string> new-chat;
     in property <string> recover;
     in property <string> lost;
+    in property <string> welcome;
 }
 
 // One thing to press, as a button: by the mouse, by the keyboard (Tab to it, then Space or Enter) and by a screen
@@ -210,6 +211,10 @@ export component AppWindow inherits Window {
     in property <string> empty;
     in property <bool> offers-recover;
     in property <bool> lost;
+    // Signed out: the core waits for a sign-in, and nothing of a session is drawn.
+    in property <bool> signed-out;
+    // What failed last, in the core's words ("" for nothing).
+    in property <string> problem;
     // What the person chose (chatList.choose) and the row they opened (chatList.open).
     callback choose(string);
     callback open(string);
@@ -219,108 +224,125 @@ export component AppWindow inherits Window {
     preferred-height: 640px;
     background: Palette.background;
 
-    HorizontalLayout {
-        Rectangle {
-            width: 76px;
-            background: Palette.alternate-background;
-            accessible-role: groupbox;
-            accessible-label: Texts.rail;
-            VerticalLayout {
-                padding: 6px;
-                spacing: 10px;
-                // Many networks scroll, and the gear stays at the foot.
-                ScrollView {
-                    vertical-stretch: 1;
-                    VerticalLayout {
-                        spacing: 10px;
-                        alignment: start;
-                        RailGroup { items: root.rail-places; choose(id) => { root.choose(id); } }
-                        RailGroup { items: root.rail-networks; choose(id) => { root.choose(id); } }
-                        RailGroup { items: root.rail-below; choose(id) => { root.choose(id); } }
-                    }
-                }
-                RailGroup { items: root.rail-tools; choose(id) => { root.choose(id); } }
-            }
+    VerticalLayout {
+        if root.lost: Text { text: Texts.lost; color: Palette.accent-background; wrap: word-wrap; }
+        if root.problem != "": Text { text: root.problem; color: Palette.accent-background; wrap: word-wrap; }
+        if root.signed-out: Text {
+            vertical-stretch: 1;
+            text: Texts.welcome;
+            font-size: 18px;
+            horizontal-alignment: center;
+            vertical-alignment: center;
+            wrap: word-wrap;
         }
-        Rectangle {
-            accessible-role: groupbox;
-            accessible-label: Texts.chats;
-            VerticalLayout {
-                padding: 8px;
-                spacing: 6px;
-                if root.lost: Text { text: Texts.lost; color: Palette.accent-background; wrap: word-wrap; }
-                HorizontalLayout {
-                    spacing: 6px;
-                    Text {
-                        text: root.list-title;
-                        font-size: 18px;
-                        font-weight: 700;
-                        horizontal-stretch: 1;
-                        vertical-alignment: center;
-                    }
-                    if root.offers-new-chat: Pressable {
-                        label: Texts.new-chat;
-                        width: 32px;
-                        height: 32px;
-                        pressed => { root.choose("newChat"); }
-                        Text {
-                            text: "+";
-                            font-size: 20px;
-                            horizontal-alignment: center;
-                            vertical-alignment: center;
-                            accessible-role: none;
+        if !root.signed-out: HorizontalLayout {
+            vertical-stretch: 1;
+            Rectangle {
+                width: 76px;
+                background: Palette.alternate-background;
+                accessible-role: groupbox;
+                accessible-label: Texts.rail;
+                VerticalLayout {
+                    padding: 6px;
+                    spacing: 10px;
+                    // Many networks scroll, and the gear stays at the foot.
+                    ScrollView {
+                        vertical-stretch: 1;
+                        VerticalLayout {
+                            spacing: 10px;
+                            alignment: start;
+                            RailGroup { items: root.rail-places; choose(id) => { root.choose(id); } }
+                            RailGroup { items: root.rail-networks; choose(id) => { root.choose(id); } }
+                            RailGroup { items: root.rail-below; choose(id) => { root.choose(id); } }
                         }
                     }
+                    RailGroup { items: root.rail-tools; choose(id) => { root.choose(id); } }
                 }
-                Choices { items: root.filters; label: Texts.filters; choose(id) => { root.choose(id); } }
-                Choices { items: root.accounts; label: Texts.accounts; choose(id) => { root.choose(id); } }
-                if root.favorites.length > 0: HorizontalLayout {
-                    spacing: 4px;
-                    alignment: start;
-                    for f in root.favorites: Favorite {
-                        tile: f;
-                        pressed => { root.open(f.id); }
-                    }
-                }
-                if root.has-header: HorizontalLayout {
+            }
+            Rectangle {
+                accessible-role: groupbox;
+                accessible-label: Texts.chats;
+                VerticalLayout {
+                    padding: 8px;
                     spacing: 6px;
-                    Pressable {
-                        label: root.header-back;
-                        width: 32px;
-                        height: 32px;
-                        pressed => { root.choose("back"); }
+                    HorizontalLayout {
+                        spacing: 6px;
                         Text {
-                            text: "‹";
-                            font-size: 20px;
-                            horizontal-alignment: center;
+                            text: root.list-title;
+                            font-size: 18px;
+                            font-weight: 700;
+                            horizontal-stretch: 1;
                             vertical-alignment: center;
-                            accessible-role: none;
                         }
-                    }
-                    Text { text: root.header-title; font-weight: 700; vertical-alignment: center; }
-                }
-                if root.rows.length > 0: ListView {
-                    vertical-stretch: 1;
-                    for r in root.rows: ChatRow {
-                        chat: r;
-                        pressed => { root.open(r.id); }
-                    }
-                }
-                if root.rows.length == 0: VerticalLayout {
-                    vertical-stretch: 1;
-                    alignment: center;
-                    spacing: 8px;
-                    Text { text: root.empty; horizontal-alignment: center; wrap: word-wrap; }
-                    if root.offers-recover: HorizontalLayout {
-                        alignment: center;
-                        Pressable {
-                            label: Texts.recover;
+                        if root.offers-new-chat: Pressable {
+                            label: Texts.new-chat;
+                            width: 32px;
                             height: 32px;
-                            pressed => { root.choose("recover"); }
-                            HorizontalLayout {
-                                padding-left: 12px;
-                                padding-right: 12px;
-                                Text { text: Texts.recover; vertical-alignment: center; accessible-role: none; }
+                            pressed => { root.choose("newChat"); }
+                            Text {
+                                text: "+";
+                                font-size: 20px;
+                                horizontal-alignment: center;
+                                vertical-alignment: center;
+                                accessible-role: none;
+                            }
+                        }
+                    }
+                    Choices { items: root.filters; label: Texts.filters; choose(id) => { root.choose(id); } }
+                    Choices { items: root.accounts; label: Texts.accounts; choose(id) => { root.choose(id); } }
+                    if root.favorites.length > 0: HorizontalLayout {
+                        spacing: 4px;
+                        alignment: start;
+                        for f in root.favorites: Favorite {
+                            tile: f;
+                            pressed => { root.open(f.id); }
+                        }
+                    }
+                    if root.has-header: HorizontalLayout {
+                        spacing: 6px;
+                        Pressable {
+                            label: root.header-back;
+                            width: 32px;
+                            height: 32px;
+                            pressed => { root.choose("back"); }
+                            Text {
+                                text: "‹";
+                                font-size: 20px;
+                                horizontal-alignment: center;
+                                vertical-alignment: center;
+                                accessible-role: none;
+                            }
+                        }
+                        Text { text: root.header-title; font-weight: 700; vertical-alignment: center; }
+                    }
+                    // Every row made, not only those shown: Tab reaches each (a ListView makes only the rows in sight, and Tab went
+                    // round them).
+                    if root.rows.length > 0: ScrollView {
+                        vertical-stretch: 1;
+                        VerticalLayout {
+                            alignment: start;
+                            for r in root.rows: ChatRow {
+                                chat: r;
+                                pressed => { root.open(r.id); }
+                            }
+                        }
+                    }
+                    if root.rows.length == 0: VerticalLayout {
+                        vertical-stretch: 1;
+                        alignment: center;
+                        spacing: 8px;
+                        Text { text: root.empty; horizontal-alignment: center; wrap: word-wrap; }
+                        if root.offers-recover: HorizontalLayout {
+                            alignment: center;
+                            Pressable {
+                                label: Texts.recover;
+                                height: 32px;
+                                pressed => { root.choose("recover"); }
+                                HorizontalLayout {
+                                    padding-left: 12px;
+                                    padding-right: 12px;
+                                    Text { text: Texts.recover; vertical-alignment: center; accessible-role: none; }
+                                }
                             }
                         }
                     }
