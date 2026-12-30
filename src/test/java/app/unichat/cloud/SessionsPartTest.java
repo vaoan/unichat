@@ -87,6 +87,23 @@ class SessionsPartTest {
         }
     }
 
+    /**
+     * With the vault's sessions go this computer's own values as the round read them, by their hash: what the sign-in
+     * compares, so one signed in here with other values takes the vault's. Not read again after: a rotation since is
+     * the next round's, which the vault takes as newer.
+     */
+    @Test
+    void thisComputersValuesAsTheRoundReadThemGoWithTheVaults() throws Exception {
+        try (VaultFixture f = open(dir)) {
+            SharedSession mine = new SharedSession("instagram", "42", T, false, Map.of("sessionid", "mio-inventado"));
+            SharedSession theirs = new SharedSession("instagram", "42", T.plusSeconds(60), false, Map.of("sessionid", "otro-inventado"));
+            f.sessionsHere(Map.of("instagram", List.of(mine)));
+            f.sessionsFrom(VaultFixture.OTHER, List.of(theirs));
+            round(f);
+            assertEquals(List.of(Map.of(mine.key(), mine.valuesHash())), f.ownArrived());
+        }
+    }
+
     @Test
     void anotherComputersSessionArrives() throws Exception {
         try (VaultFixture f = open(dir)) {
@@ -380,7 +397,7 @@ class SessionsPartTest {
             }
             Settings.get().set("cloud.machine", VaultFixture.HERE);
             vault = Vault.create(plain(), VaultFixture.HERE, "Escritorio");
-            part = new SessionsPart(dir.resolve(SessionsPart.FILE), read::get, arrived::add);
+            part = new SessionsPart(dir.resolve(SessionsPart.FILE), read::get, (live, own) -> arrived.add(live));
         }
 
         Storage plain() {

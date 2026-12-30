@@ -108,6 +108,8 @@ final class SharedSignIn implements SignsInShared {
     /** Account key → its login waiting for the person's PIN. */
     private final Map<String, Waiting> waiting = new ConcurrentHashMap<>();
     private final List<Consumer<SignInOutcome>> listeners = new CopyOnWriteArrayList<>();
+    /** This computer's own values now, as their hash by account key ({@link #here}): unknown for an account not in it. */
+    private volatile Map<String, String> ownValues = Map.of();
 
     /**
      * @param logins a network's login API, null when it has none (no local server)
@@ -123,6 +125,11 @@ final class SharedSignIn implements SignsInShared {
         this.prepare = prepare;
         this.bot = bot;
         this.wait = wait;
+    }
+
+    @Override
+    public void here(Map<String, String> hashes) {
+        ownValues = Map.copyOf(hashes);
     }
 
     /** Signs in each of {@code sessions} missing here, after any already asked; completes with how each one ended. */
@@ -188,7 +195,7 @@ final class SharedSignIn implements SignsInShared {
      */
     void signedInHere(Network n, List<BridgeProtocol.Login> here) {
         for (BridgeProtocol.Login l : here) {
-            if ("BAD_CREDENTIALS".equals(l.state())) continue;
+            if (loggedOut(l.state())) continue;
             String key = key(n, l.id());
             SignInOutcome was;
             synchronized (latest) {
@@ -283,7 +290,8 @@ final class SharedSignIn implements SignsInShared {
     private @Nullable SignInOutcome throughBridge(SharedSession s, Network n, String hash) throws IOException, InterruptedException {
         BridgeLogin api = logins.apply(n);
         if (api == null) return null;
-        if (api.accounts().stream().anyMatch(a -> a.id().equals(s.account()))) return hereAlready(s, hash);
+        boolean signedIn = api.accounts().stream().anyMatch(a -> a.id().equals(s.account()) && !loggedOut(a.state()));
+        if (signedIn && !otherValuesHere(s, hash)) return hereAlready(s, hash);
         signingIn(s, n);
         return fromStart(api, s, n, hash, null);
     }
@@ -468,6 +476,23 @@ final class SharedSignIn implements SignsInShared {
             was = latest.get(s.key());
         }
         if (was == null || was.state() != State.FAILED) tell(new SignInOutcome(n, s.account(), State.SIGNING_IN, null));
+    }
+
+    /**
+     * A login its bridge still lists but logged out (its state): not signed in here. Meta refused the session it had
+     * (another computer's newer one is the vault's) and the login stayed, its cookies gone: the vault's values go in.
+     */
+    private static boolean loggedOut(@Nullable String state) {
+        return "BAD_CREDENTIALS".equals(state) || "LOGGED_OUT".equals(state);
+    }
+
+    /**
+     * Signed in here with other values than the vault's: every computer uses the vault's, so they're submitted (the
+     * bridge keeps the login and replaces its values). Values not known here (none read of this account) aren't other.
+     */
+    private boolean otherValuesHere(SharedSession s, String hash) {
+        String mine = ownValues.get(s.key());
+        return mine != null && !mine.equals(hash);
     }
 
     /** Signed in here already (by hand, or on an earlier launch): left alone, and not asked again for these values. */

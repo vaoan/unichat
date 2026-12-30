@@ -32,8 +32,10 @@ public interface CloudInputs {
      * @param signedHere what is signed in on this computer now, for its file in the vault ({@link Computers})
      * @param sessions each cookie/token bridge's logins here, values included ({@link SessionsPart}); a bridge left out
      *                 couldn't be read
-     * @param sessionsArrived the vault's live sessions, after each open round (again each round)
+     * @param sessionsArrived the vault's live sessions after each open round (again each round), with this computer's own
+     *                        values as that round read them: their hash by account key ({@link SharedSession#valuesHash})
      */
     record Personal(Supplier<byte[]> pins, Consumer<byte[]> adoptPins, Path transcripts, Supplier<List<Computer.Signed>> signedHere,
-                    Supplier<Map<String, List<SharedSession>>> sessions, Consumer<List<SharedSession>> sessionsArrived) {}
+                    Supplier<Map<String, List<SharedSession>>> sessions,
+                    java.util.function.BiConsumer<List<SharedSession>, Map<String, String>> sessionsArrived) {}
 }

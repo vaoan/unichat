@@ -44,6 +44,8 @@ public final class VaultFixture implements AutoCloseable {
     /** Each bridge's logins on this computer, as its server would read them ({@link #sessionsHere}). */
     private volatile Map<String, List<SharedSession>> sessionsHere = Map.of();
     private final List<List<SharedSession>> sessionsArrived = new java.util.concurrent.CopyOnWriteArrayList<>();
+    /** Each round's hashes of this computer's own values, as handed with the vault's sessions. */
+    private final List<Map<String, String>> ownArrived = new java.util.concurrent.CopyOnWriteArrayList<>();
     private final List<java.util.concurrent.CountDownLatch> held = new java.util.concurrent.CopyOnWriteArrayList<>();
     private byte @Nullable [] vk;
     /** What this computer says is signed in here, as the app's accounts would ({@link #signedHere}). */
@@ -69,7 +71,10 @@ public final class VaultFixture implements AutoCloseable {
             () -> Files.isDirectory(photos) ? List.of(photos) : List.of(),
             new CloudInputs.Texts(data.resolve("texts"), p -> false, s -> { }),
             new CloudInputs.Personal(() -> "{}".getBytes(UTF_8), b -> pinsAdopted.add(new String(b, UTF_8)), data.resolve("transcripts"), () -> signedHere,
-                () -> sessionsHere, sessionsArrived::add));
+                () -> sessionsHere, (live, own) -> {
+                    sessionsArrived.add(live);
+                    ownArrived.add(own);
+                }));
     }
 
     public Cloud cloud() {
@@ -150,6 +155,11 @@ public final class VaultFixture implements AutoCloseable {
     /** Each bridge's logins on this computer from now on (a bridge left out couldn't be read), as its next round reads them. */
     public void sessionsHere(Map<String, List<SharedSession>> sessions) {
         sessionsHere = Map.copyOf(sessions);
+    }
+
+    /** Each round's hashes of this computer's own values (by account key), handed with the vault's sessions, in order. */
+    public List<Map<String, String>> ownArrived() {
+        return List.copyOf(ownArrived);
     }
 
     /** Each list of the vault's live sessions handed on so far, in order. */

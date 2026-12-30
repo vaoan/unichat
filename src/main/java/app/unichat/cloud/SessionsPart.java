@@ -25,7 +25,6 @@ import java.util.Objects;
 import java.util.Set;
 import java.util.TreeMap;
 import java.util.TreeSet;
-import java.util.function.Consumer;
 import java.util.function.Supplier;
 import java.util.regex.Pattern;
 
@@ -58,7 +57,7 @@ final class SessionsPart {
 
     private final Path stored;
     private final Supplier<Map<String, List<SharedSession>>> read;
-    private final Consumer<List<SharedSession>> arrived;
+    private final java.util.function.BiConsumer<List<SharedSession>, Map<String, String>> arrived;
     private final SyncedPart part;
     /** The vault's live entries last handed to {@code arrived} in this session: none is said once, when they go. */
     private List<SharedSession> told = List.of();
@@ -66,9 +65,10 @@ final class SessionsPart {
     /**
      * @param stored where this computer keeps what it holds of the part ({@code <data>/cloud-sessions.json})
      * @param read each bridge's logins here; a bridge missing from it couldn't be read, which is never a removal
-     * @param arrived the vault's live entries, after each open round (none only once, when the last went)
+     * @param arrived the vault's live entries after each open round (none only once, when the last went), with the hash
+     *                of this computer's own values as the round last read them, by account key
      */
-    SessionsPart(Path stored, Supplier<Map<String, List<SharedSession>>> read, Consumer<List<SharedSession>> arrived) {
+    SessionsPart(Path stored, Supplier<Map<String, List<SharedSession>>> read, java.util.function.BiConsumer<List<SharedSession>, Map<String, String>> arrived) {
         this.stored = stored;
         this.read = read;
         this.arrived = arrived;
@@ -83,12 +83,15 @@ final class SessionsPart {
      */
     void roundDone() {
         List<SharedSession> live;
+        Map<String, String> own;
         synchronized (this) {
-            live = load().entries().values().stream().map(Entry::session).filter(s -> !s.gone()).toList();
+            Kept kept = load();
+            live = kept.entries().values().stream().map(Entry::session).filter(s -> !s.gone()).toList();
+            own = Map.copyOf(kept.read());
             if (live.isEmpty() && told.isEmpty()) return; // none, and none told: nothing to say
             told = live;
         }
-        arrived.accept(live);
+        arrived.accept(live, own);
     }
 
     /** All of it forgotten here (the vault turned off, gone, or forgotten on this computer): the file and the keys. */

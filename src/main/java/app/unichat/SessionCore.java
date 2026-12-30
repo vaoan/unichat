@@ -238,12 +238,16 @@ public final class SessionCore implements Session {
         });
     }
 
-    /** What the vault carries, handed to a service that signs in through bridges (the demo has none); each end told. */
-    static Consumer<List<SharedSession>> signInFrom(ChatService svc, Consumer<SignInOutcome> ended) {
-        return sessions -> {
+    /**
+     * What the vault carries, handed to a service that signs in through bridges (the demo has none); each end told.
+     * {@code own} (this computer's values as the round read them, their hash by key) goes first: one that differs takes the vault's.
+     */
+    static java.util.function.BiConsumer<List<SharedSession>, Map<String, String>> signInFrom(ChatService svc, Consumer<SignInOutcome> ended) {
+        return (sessions, own) -> {
             app.unichat.service.BridgeAccess b = svc.bridgeAccess();
             if (b == null) return;
             b.sharedSignIn().carried(sessions.stream().map(SharedSession::key).collect(Collectors.toSet()));
+            b.sharedSignIn().here(own);
             // One by one, so each is told as it ends (the service signs them in one at a time, in this order).
             for (SharedSession s : sessions) {
                 var _ = b.signInShared(List.of(s)).thenAccept(outcomes -> outcomes.forEach(ended));

@@ -69,7 +69,7 @@ final class VaultComputer {
                 } catch (IOException e) {
                     throw new java.io.UncheckedIOException(e);
                 }
-            }, data.resolve("transcripts"), List::of, () -> sessions, arrived::add));
+            }, data.resolve("transcripts"), List::of, () -> sessions, (live, own) -> arrived.add(live)));
         out();
     }
 
