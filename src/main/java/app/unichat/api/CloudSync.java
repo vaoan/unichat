@@ -64,7 +64,9 @@ public interface CloudSync {
     /** A part of what the vault carries, as the person knows it, and its file (the one place its name is said). */
     enum Part {
         SETTINGS("unichat-settings.json"), AI("unichat-ai.json"), SECRETS("unichat-secrets.json"), PINNED("unichat-pinned.json"),
-        TRANSCRIPTS("unichat-transcripts.json"), SESSIONS("unichat-sessions.json");
+        TRANSCRIPTS("unichat-transcripts.json"), SESSIONS("unichat-sessions.json"),
+        /** The media library: favourite stickers, GIFs and emoji, the recents and how often each emoji reacted. */
+        LIBRARY("unichat-library.json");
 
         /** Where the parts of the settings go in the account, plain or (logically) in the vault. */
         public static final String DIR = "Unichat/Settings";
@@ -80,8 +82,8 @@ public interface CloudSync {
             return DIR + "/" + file;
         }
 
-        /** Whether it has a plain place in the account (without a vault): the settings and the AI's part, nothing else. */
-        public boolean plain() { return this == SETTINGS || this == AI; }
+        /** Whether it has a plain place in the account (without a vault): the settings, the AI's part and the media library. */
+        public boolean plain() { return this == SETTINGS || this == AI || this == LIBRARY; }
 
         /** The part kept in {@code file}; null for none of ours. */
         public static @Nullable Part of(String file) {

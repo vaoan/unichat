@@ -63,7 +63,7 @@ class CloudTextsTest {
 
             @Override public void unseen() { }
         };
-        return new Cloud(account, unused, unused,
+        return new Cloud(account, List.of(unused, unused),
                 new MediaUpload(dir.resolve("cloud-uploaded.txt"), () -> media == null ? List.of() : List.of(media), p -> false),
                 new TextSync(dir.resolve("texts"), dir.resolve("cloud-texts.json"), Cloud.machine()), arrived::add,
                 new VaultParts(new CloudInputs.Personal(() -> new byte[0], b -> { }, dir.resolve("transcripts"), List::of, java.util.Map::of, (s, own) -> { }), dir));

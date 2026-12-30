@@ -74,7 +74,7 @@ public final class VaultFixture implements AutoCloseable {
                 () -> sessionsHere, (live, own) -> {
                     sessionsArrived.add(live);
                     ownArrived.add(own);
-                }));
+                }), CloudInputs.Kept.NONE);
     }
 
     public Cloud cloud() {

@@ -39,7 +39,7 @@ public final class Cloud implements CloudSync {
     /** How often everything uploaded is checked against the account (also on "Verificar ahora"). */
     static final Duration VERIFY_EVERY = Duration.ofDays(1);
 
-    private static final String STYLE_FILE = "writing-style.md";
+    private static final String STYLE_FILE = StyleText.FILE;
 
     /** The account connected now; null when none is. */
     private final Supplier<@Nullable CloudAccount> account;
@@ -102,14 +102,15 @@ public final class Cloud implements CloudSync {
     private int uploaded;
     private Moving moving = Moving.NONE;
 
-    Cloud(Supplier<@Nullable CloudAccount> account, AccountPart settingsPart, AccountPart stylePart, MediaUpload media, TextSync texts,
+    /** @param parts the settings first (synced by scope), what the AI learned second, then the rest */
+    Cloud(Supplier<@Nullable CloudAccount> account, List<AccountPart> parts, MediaUpload media, TextSync texts,
           java.util.function.Consumer<java.util.Set<String>> textsArrived, VaultParts vaultParts) {
         this.texts = texts;
         this.vaultParts = vaultParts;
         this.renames = new CloudRenames(texts, keyLock, this::unseen, this::openVault);
         this.textsArrived = textsArrived;
         this.account = account;
-        this.parts = List.of(settingsPart, stylePart);
+        this.parts = List.copyOf(parts);
         this.media = media;
         this.mediaTurn = new MediaTurn(media, Seen.get()::now);
     }
@@ -123,29 +124,40 @@ public final class Cloud implements CloudSync {
      * @param mediaFolders where chats save
      * @param texts what chats say
      * @param personal what only the vault carries
+     * @param kept what else the person keeps, merged with the parts it travels in
      */
     public static Cloud create(Path dataDir, Supplier<byte[]> preferences, Predicate<byte[]> adoptPreferences,
-                               Runnable settingsAdopted, Supplier<List<Path>> mediaFolders, CloudInputs.Texts texts, CloudInputs.Personal personal) {
-        return create(CloudAccount::saved, dataDir, preferences, adoptPreferences, settingsAdopted, mediaFolders, texts, personal);
+                               Runnable settingsAdopted, Supplier<List<Path>> mediaFolders, CloudInputs.Texts texts, CloudInputs.Personal personal,
+                               CloudInputs.Kept kept) {
+        return create(CloudAccount::saved, dataDir, preferences, adoptPreferences, settingsAdopted, mediaFolders, texts, personal, kept);
     }
 
     /** The same with the account given (tests: one that isn't this computer's saved one). */
     static Cloud create(Supplier<@Nullable CloudAccount> account, Path dataDir, Supplier<byte[]> preferences, Predicate<byte[]> adoptPreferences,
-                        Runnable settingsAdopted, Supplier<List<Path>> mediaFolders, CloudInputs.Texts texts, CloudInputs.Personal personal) {
+                        Runnable settingsAdopted, Supplier<List<Path>> mediaFolders, CloudInputs.Texts texts, CloudInputs.Personal personal,
+                        CloudInputs.Kept kept) {
         java.util.function.Function<Instant, Bundle> settingsHere =
                 now -> Bundle.of(machine(), now, Settings.get().portable(), Bundle.readPreferences(preferences.get()));
-        EntriesPart settings = new EntriesPart(CloudAccount.SETTINGS_FILE, "settings", dataDir,
-                List.of(SettingsEntries.family(settingsAdopted), PreferenceEntries.family(preferences, adoptPreferences)), settingsHere,
+        List<EntryFamily> withSettings = new java.util.ArrayList<>(List.of(SettingsEntries.family(settingsAdopted),
+                PreferenceEntries.family(preferences, adoptPreferences)));
+        withSettings.addAll(kept.settings());
+        EntriesPart settings = new EntriesPart(CloudAccount.SETTINGS_FILE, "settings", dataDir, withSettings, settingsHere,
                 old -> {
                     Map<String, com.fasterxml.jackson.databind.JsonNode> entries = new java.util.TreeMap<>(SettingsEntries.of(old.settings()));
                     entries.putAll(PreferenceEntries.tagged(old.preferences()));
                     return entries;
                 });
         Path style = dataDir.resolve(STYLE_FILE);
-        SyncedPart learned = new SyncedPart(Part.AI.path(), "ai",
-                now -> Bundle.of(machine(), now, Map.of(STYLE_FILE, read(style)), null),
-                theirs -> write(style, theirs.settings().getOrDefault(STYLE_FILE, "")));
-        return new Cloud(account, settings, learned,
+        List<EntryFamily> withStyle = new java.util.ArrayList<>(List.of(StyleText.family(style)));
+        withStyle.addAll(kept.ai());
+        List<AccountPart> parts = new java.util.ArrayList<>(List.of(settings, new EntriesPart(Part.AI.path(), "ai", dataDir, withStyle,
+                now -> Bundle.of(machine(), now, Map.of(STYLE_FILE, read(style)), null), StyleText::of)));
+        EntryFamily library = kept.library();
+        if (library != null) {
+            parts.add(new EntriesPart(Part.LIBRARY.path(), "library", dataDir, List.of(library), now -> Bundle.of(machine(), now, Map.of(), null),
+                old -> Map.of()));
+        }
+        return new Cloud(account, parts,
                 new MediaUpload(dataDir.resolve("cloud-uploaded.txt"), mediaFolders, texts.made()),
                 new TextSync(texts.dir(), dataDir.resolve("cloud-texts.json"), machine()), texts.arrived(),
                 new VaultParts(personal, dataDir));
@@ -295,7 +307,7 @@ public final class Cloud implements CloudSync {
                     parts.get(0).sync(personal, now, all ? k -> true : SettingsEntries.switchesOnly());
                     if (all) {
                         doing(new Activity(Step.LEARNED, 0, 0, null));
-                        parts.get(1).sync(personal, now);
+                        for (AccountPart p : parts.subList(1, parts.size())) p.sync(personal, now);
                     }
                     if (vault.open()) vaultParts.sync(personal, at, now);
                 }

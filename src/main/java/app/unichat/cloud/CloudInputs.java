@@ -5,6 +5,7 @@ import app.unichat.api.Computer;
 import app.unichat.support.SharedSession;
 
 import java.nio.file.Path;
+import org.jspecify.annotations.Nullable;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
@@ -38,4 +39,14 @@ public interface CloudInputs {
     record Personal(Supplier<byte[]> pins, Consumer<byte[]> adoptPins, Path transcripts, Supplier<List<Computer.Signed>> signedHere,
                     Supplier<Map<String, List<SharedSession>>> sessions,
                     java.util.function.BiConsumer<List<SharedSession>, List<SharedSession>> sessionsArrived) {}
+
+    /**
+     * What else the person keeps, merged per entry with the parts it travels in ({@link EntryFamily}): with the settings
+     * (each chat's draft, which chats are marked unread), with what the AI learned (the corrections learned from, the
+     * style's past versions), and the media library (favourites, recents, reactions), its own part.
+     */
+    record Kept(List<EntryFamily> settings, List<EntryFamily> ai, @Nullable EntryFamily library) {
+        /** Nothing more than the settings, the chats' choices and the AI's style (tests of other parts). */
+        public static final Kept NONE = new Kept(List.of(), List.of(), null);
+    }
 }

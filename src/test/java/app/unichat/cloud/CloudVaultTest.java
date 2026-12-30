@@ -89,7 +89,7 @@ class CloudVaultTest {
 
     private VaultComputer withEverything(VaultComputer c) throws IOException {
         return c.set("ui.theme", "DARK").write("writing-style.md", "escribo corto").write("texts/here/" + TEXT, "{}\n")
-            .write("pinned-messages.json", "{\"!c\":[]}").write("transcripts/" + TRANSCRIPT, "hola");
+            .write("pinned-messages.json", "{\"!c\":[{\"id\":\"$1\",\"sender\":\"Ana\",\"preview\":\"hola\",\"sentAt\":1,\"pinnedAt\":2}]}").write("transcripts/" + TRANSCRIPT, "hola");
     }
 
     @Test
@@ -199,7 +199,7 @@ class CloudVaultTest {
         assertEquals("DARK", laptop.get("ui.theme"), "the settings");
         assertEquals("escribo corto", laptop.read("writing-style.md"), "what the AI learned");
         assertEquals("{}\n", laptop.read("texts/" + DESK + "/" + TEXT), "what chats said");
-        assertEquals("{\"!c\":[]}", laptop.read("pinned-messages.json"), "the pins");
+        assertEquals("{\"!c\":[{\"id\":\"$1\",\"sender\":\"Ana\",\"preview\":\"hola\",\"sentAt\":1,\"pinnedAt\":2}]}", laptop.read("pinned-messages.json"), "the pins");
         assertEquals(1, laptop.pinnedAdopted.get(), "and they're read again");
         assertEquals("hola", laptop.read("transcripts/" + TRANSCRIPT), "the transcripts");
 

@@ -51,8 +51,19 @@ final class VaultComputer {
         this(account, dir, machine, false);
     }
 
-    /** @param withPreferences whether it keeps its chats' preferences, sent and taken in with the settings */
+    /** What else it keeps, merged with the parts as the app's are ({@link CloudInputs.Kept}). */
+    private final CloudInputs.Kept kept;
+
     VaultComputer(FakeDav account, Path dir, String machine, boolean withPreferences) throws IOException {
+        this(account, dir, machine, withPreferences, CloudInputs.Kept.NONE);
+    }
+
+    /**
+     * @param withPreferences whether it keeps its chats' preferences, sent and taken in with the settings
+     * @param kept what else it keeps (drafts, the library…)
+     */
+    VaultComputer(FakeDav account, Path dir, String machine, boolean withPreferences, CloudInputs.Kept kept) throws IOException {
+        this.kept = kept;
         values.put("cloud.machine", machine);
         this.account = account;
         this.dir = dir;
@@ -75,14 +86,14 @@ final class VaultComputer {
                 } catch (IOException e) {
                     throw new java.io.UncheckedIOException(e);
                 }
-            }, data.resolve("transcripts"), List::of, () -> sessions, (live, own) -> arrived.add(live)));
+            }, data.resolve("transcripts"), List::of, () -> sessions, (live, own) -> arrived.add(live)), kept);
         out();
     }
 
     /** Unichat started again on this computer: a new cloud over the same folder, with the settings it had. */
     VaultComputer restarted() throws IOException {
         if (prefs != null) prefs.flush();
-        VaultComputer again = new VaultComputer(account, dir, machine, prefs != null);
+        VaultComputer again = new VaultComputer(account, dir, machine, prefs != null, kept);
         again.values.putAll(values);
         return again;
     }
