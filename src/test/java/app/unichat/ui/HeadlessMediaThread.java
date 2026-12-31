@@ -18,7 +18,7 @@ import java.util.concurrent.atomic.AtomicBoolean;
  * headless platform doesn't, and JavaFX's Windows player, made on the FX thread, then never got ready: on the person's
  * PC a test waited three minutes for READY (2026-12-31). Elsewhere, or with a real window system, nothing is done.
  */
-public final class HeadlessMediaThread implements BeforeAllCallback { // NOPMD: TestClassWithoutTestCases, a helper for tests, not one
+public final class HeadlessMediaThread implements BeforeAllCallback {
     private static final AtomicBoolean DONE = new AtomicBoolean();
     /** OleInitialize's "already initialized on this thread": fine. */
     private static final int S_FALSE = 1;
@@ -52,7 +52,7 @@ public final class HeadlessMediaThread implements BeforeAllCallback { // NOPMD: 
     }
 
     /** The one call of ole32.dll's this needs; loaded only on Windows, when it's needed. */
-    @SuppressWarnings({"PMD.MethodNamingConventions", "checkstyle:MethodName"}) // JNA binds it by its Win32 name
+    @SuppressWarnings({"PMD.MethodNamingConventions", "checkstyle:MethodName", "PMD.ImplicitFunctionalInterface"}) // JNA binds it by its Win32 name; a library, never a lambda
     interface Ole32 extends StdCallLibrary {
         Ole32 LIB = Native.load("ole32", Ole32.class);
 

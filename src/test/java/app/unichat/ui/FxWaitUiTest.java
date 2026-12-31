@@ -13,6 +13,7 @@ import org.junit.jupiter.api.condition.EnabledIfSystemProperty;
 import java.util.concurrent.CountDownLatch;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertInstanceOf;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
@@ -41,7 +42,7 @@ class FxWaitUiTest {
     @Test
     void aWaitEndedByTheLimitIsSaidByTheCallAfterIt() throws Exception {
         java.util.concurrent.CompletableFuture<Throwable> said = new java.util.concurrent.CompletableFuture<>();
-        java.util.concurrent.CountDownLatch waiting = new java.util.concurrent.CountDownLatch(1);
+        CountDownLatch waiting = new CountDownLatch(1);
         Thread test = new Thread(() -> {
             try {
                 FxWait.until("the clip plays", () -> {
@@ -61,7 +62,7 @@ class FxWaitUiTest {
         waiting.await();
         test.interrupt(); // what JUnit's limit does
         Throwable e = said.get(); // lesson-ok: test-future-join (the other thread's end)
-        assertTrue(e instanceof InterruptedException, String.valueOf(e));
+        assertInstanceOf(InterruptedException.class, e);
         assertEquals("never happened: the clip plays", e.getSuppressed()[0].getMessage());
     }
 

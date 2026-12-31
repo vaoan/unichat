@@ -12,7 +12,7 @@ import java.util.concurrent.CopyOnWriteArrayList;
  * Server, its animations off) reduced motion for every UI test: inline videos showed their play sign and never played,
  * and three tests waited to JUnit's limit, on every run (2026-12-31). Linux's runner, with no GNOME to ask, already saw this.
  */
-public final class PlainLook implements BeforeEachCallback { // NOPMD: TestClassWithoutTestCases, a helper for tests, not one
+public final class PlainLook implements BeforeEachCallback {
     /** What was asked since the last test began (its test checks the computer wasn't). */
     static final List<List<String>> ASKED = new CopyOnWriteArrayList<>();
 

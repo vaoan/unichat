@@ -49,7 +49,7 @@ public final class LeftoverWindows implements BeforeEachCallback, AfterEachCallb
      * {@code @AfterEach} waited for to JUnit's limit ({@code media/GoodClipsPlay}).
      */
     @SuppressWarnings("unchecked") // the store holds what beforeEach put there: a Set<Window>
-    public static void closeLeftBy(ExtensionContext context) throws Exception {
+    public static void closeLeftBy(ExtensionContext context) throws InterruptedException, ExecutionException {
         Set<Window> before = (Set<Window>) context.getStore(HERE).get("before");
         List<String> left = onFx(() -> {
             List<Window> extra = Window.getWindows().stream()
