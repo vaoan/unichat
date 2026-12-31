@@ -126,6 +126,30 @@ class PersonUiTest {
         assertFalse(FxWait.fx(menu.popup::isShowing));
     }
 
+    /**
+     * A press on a button's icon that the press itself replaces (play becomes pause) is the button's: what it reached is
+     * judged as it's heard, not after, once the icon it reached is no longer in it (the video bar's buttons failed so).
+     */
+    @Test
+    void aPressOnAnIconThePressReplacesIsTheButtons() throws Exception {
+        Button pl = java.util.Objects.requireNonNull(plain);
+        FxWait.onFx(() -> {
+            javafx.scene.layout.Region icon = new javafx.scene.layout.Region();
+            icon.setPrefSize(40, 40);
+            pl.setGraphic(icon);
+            pl.setText("");
+            pl.setOnAction(e -> {
+                pressed.incrementAndGet();
+                javafx.scene.layout.Region other = new javafx.scene.layout.Region();
+                other.setPrefSize(40, 40);
+                pl.setGraphic(other);
+            });
+        });
+        FxWait.settled();
+        p().press(pl);
+        assertEquals(1, pressed.get());
+    }
+
     /** A press on what something else covers reaches the cover, and says so: a test never passes through an overlay. */
     @Test
     void aPressOnWhatsCoveredFails() throws Exception {
