@@ -4,12 +4,12 @@ import app.unichat.Present;
 import app.unichat.service.MockChatService;
 import app.unichat.ui.FxWait;
 import app.unichat.ui.Person;
+import app.unichat.ui.PersonStage;
 import app.unichat.ui.PersonWindow;
 import javafx.scene.Node;
 import javafx.scene.control.ButtonBase;
 import javafx.scene.control.Slider;
 import javafx.scene.control.TextInputControl;
-import javafx.stage.Stage;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.condition.EnabledIfSystemProperty;
 
@@ -32,13 +32,8 @@ class SettingsPagesKeyboardUiTest {
         app.unichat.api.WindowRoles roles = WindowOfItsOwn.of(svc);
         List<String> pages = roles.settings().nav().stream().map(app.unichat.api.SettingsPages.Nav::id).toList();
         List<org.junit.jupiter.api.function.Executable> checks = new ArrayList<>();
-        Stage owner = FxWait.fx(() -> {
-            Stage o = new Stage();
-            o.setOpacity(0);
-            o.show();
-            SettingsWindow.show(o, roles, id -> { });
-            return o;
-        });
+        PersonStage owner = PersonStage.show(FxWait.fx(javafx.scene.layout.StackPane::new), 400, 300);
+        FxWait.onFx(() -> SettingsWindow.show(owner.stage, roles, id -> { }));
         try {
             for (String page : pages) {
                 FxWait.onFx(() -> SettingsWindow.select(page));
@@ -52,10 +47,8 @@ class SettingsPagesKeyboardUiTest {
                 checks.clear();
             }
         } finally {
-            FxWait.onFx(() -> {
-                Present.of(SettingsWindow.current()).close();
-                owner.close();
-            });
+            FxWait.onFx(() -> Present.of(SettingsWindow.current()).close());
+            owner.close();
             svc.stop();
         }
         assertFalse(pages.isEmpty(), "the core has pages");

@@ -12,14 +12,15 @@ import app.unichat.support.Opening;
 import app.unichat.ui.Covers;
 import app.unichat.ui.FxWait;
 import app.unichat.ui.Person;
+import app.unichat.ui.PersonStage;
 import app.unichat.ui.PersonWindow;
 import javafx.scene.Node;
+import javafx.scene.input.KeyCode;
 import javafx.scene.Parent;
 import javafx.scene.Scene;
 import javafx.scene.control.Button;
 import javafx.scene.control.ToggleButton;
 import javafx.scene.layout.VBox;
-import javafx.stage.Stage;
 import org.jspecify.annotations.Nullable;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
@@ -32,6 +33,7 @@ import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.CopyOnWriteArrayList;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 /**
@@ -43,8 +45,7 @@ class SettingsItemsPressUiTest {
     private static final List<Option> TWO = List.of(new Option("a", "A", "Spoken a", ""), new Option("b", "B", "Spoken b", "#ff0000"));
     private static final String HELP = "https://example.org/help";
 
-    private @Nullable Stage stage;
-    private @Nullable Person person;
+    private @Nullable PersonStage shown;
     private PageViewUiTest.@Nullable Recorded core;
     private @Nullable PageView view;
 
@@ -78,35 +79,17 @@ class SettingsItemsPressUiTest {
             }
         };
         core = c;
-        view = FxWait.fx(() -> {
-            PageView v = new PageView(c);
-            stage = shown(v);
-            return v;
-        });
-        FxWait.settled();
-        person = new Person();
-    }
-
-    private static Stage shown(Parent root) {
-        Stage s = new Stage();
-        s.setOpacity(0);
-        s.setScene(new Scene(root, 600, 800));
-        s.setX(0);
-        s.setY(100);
-        s.show();
-        return s;
+        PageView v = FxWait.fx(() -> new PageView(c));
+        view = v;
+        shown = PersonStage.show(v, 600, 800);
     }
 
     @AfterEach
     void close() throws Exception {
-        try {
-            if (person != null) person.close();
-        } finally {
-            FxWait.onFx(() -> { if (stage != null) stage.close(); });
-        }
+        if (shown != null) shown.close();
     }
 
-    private Person p() { return Present.of(person); }
+    private Person p() { return Present.of(shown).person; }
 
     private List<String> told() { return Present.of(core).told; }
 
@@ -153,6 +136,29 @@ class SettingsItemsPressUiTest {
         p().press(slider); // its middle: half way along
         assertTrue(told().stream().anyMatch(t -> t.startsWith("set slider=") && Double.parseDouble(t.substring("set slider=".length())) > 2),
                 "the value where it was pressed told: " + told());
+    }
+
+    /** The slider's thumb dragged, then moved with the arrows: the core is told the value each time, and each step. */
+    @Test
+    @Covers("settings/ItemControls.java:slider.s")
+    void aSliderDraggedOrMovedWithTheArrowsTellsTheCore() throws Exception {
+        Node slider = control("slider");
+        Node thumb = Present.of(FxWait.fx(() -> slider.lookup(".thumb")));
+        p().drag(thumb, FxWait.fx(() -> slider.getLayoutBounds().getWidth()) / 2, 0); // from 0, half way along
+        double dragged = lastSet();
+        assertTrue(dragged > 2 && dragged < 8, "the value where it was let go told: " + told());
+        FxWait.until("the slider has the keyboard", slider::isFocused);
+        p().keys(KeyCode.RIGHT);
+        assertEquals(Math.min(10, dragged + 1), lastSet(), 1e-9, "→ a step up, told: " + told());
+        p().keys(KeyCode.LEFT);
+        p().keys(KeyCode.LEFT);
+        assertEquals(Math.max(0, dragged - 1), lastSet(), 1e-9, "← a step down each, told: " + told());
+    }
+
+    private double lastSet() {
+        List<String> sets = told().stream().filter(t -> t.startsWith("set slider=")).toList();
+        assertFalse(sets.isEmpty(), "told: " + told());
+        return Double.parseDouble(sets.getLast().substring("set slider=".length()));
     }
 
     @Test
@@ -220,7 +226,7 @@ class SettingsItemsPressUiTest {
         };
         Node box = FxWait.fx(() -> {
             VBox root = new VBox(ItemControls.of(folder, acts).node());
-            Present.of(stage).setScene(new Scene(root, 600, 800));
+            Present.of(shown).stage.setScene(new Scene(root, 600, 800));
             return root;
         });
         FxWait.settled();
@@ -249,7 +255,7 @@ class SettingsItemsPressUiTest {
         try {
             Node box = FxWait.fx(() -> {
                 VBox root = new VBox(ItemControls.of(it, NOTHING).node());
-                Present.of(stage).setScene(new Scene(root, 600, 800));
+                Present.of(shown).stage.setScene(new Scene(root, 600, 800));
                 return root;
             });
             FxWait.settled();
@@ -258,7 +264,7 @@ class SettingsItemsPressUiTest {
             p().press(copy);
             assertEquals(List.of(code), clip);
         } finally {
-            FxWait.onFx(() -> Present.of(stage).setScene(new Scene(new VBox(), 10, 10))); // the code's box leaves, as a page does
+            FxWait.onFx(() -> Present.of(shown).stage.setScene(new Scene(new VBox(), 10, 10))); // the code's box leaves, as a page does
             CodeActions.clipboard = was;
         }
     }
