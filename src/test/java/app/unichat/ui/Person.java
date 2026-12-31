@@ -198,6 +198,16 @@ public final class Person implements AutoCloseable {
         return opened(owner, before);
     }
 
+    /**
+     * What {@code owner} has open now, opened some other way (from inside another popup that made way for it): once it's
+     * dismissed, the windows showing now but it are showing again.
+     */
+    public Opened openFrom(Node owner) throws InterruptedException {
+        FxWait.until("something opens from " + owner, () -> popupOf(owner) != null);
+        PopupWindow p = app.unichat.Present.of(FxWait.<@Nullable PopupWindow, RuntimeException>fx(() -> popupOf(owner)));
+        return new Opened(owner, p, FxWait.fx(() -> showing().stream().filter(x -> x != p).toList()));
+    }
+
     private Opened opened(Node owner, List<Window> before) throws InterruptedException {
         FxWait.until("something opens from " + owner, () -> popupOf(owner) != null);
         return new Opened(owner, app.unichat.Present.of(FxWait.<@Nullable PopupWindow, RuntimeException>fx(() -> popupOf(owner))), before);

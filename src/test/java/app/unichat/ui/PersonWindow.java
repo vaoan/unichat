@@ -25,8 +25,11 @@ public final class PersonWindow implements AutoCloseable {
     public final Stage stage;
     public final MainView view;
     public final Person person;
+    /** Every link the window asked the browser to open, in order (the window's {@code openLink}). */
+    public final List<String> links;
 
-    private PersonWindow(MockChatService svc, Stage stage, MainView view, Person person) {
+    private PersonWindow(MockChatService svc, Stage stage, MainView view, Person person, List<String> links) {
+        this.links = links;
         this.svc = svc;
         this.stage = stage;
         this.view = view;
@@ -43,10 +46,11 @@ public final class PersonWindow implements AutoCloseable {
         toolkit();
         svc.noAutoReplies();
         CountDownLatch open = new CountDownLatch(1);
+        List<String> links = new java.util.concurrent.CopyOnWriteArrayList<>();
         Object[] made = FxWait.fx(() -> {
             Stage st = new Stage();
             st.setOpacity(0);
-            MainView v = new MainView(svc, st, () -> { }, url -> { });
+            MainView v = new MainView(svc, st, () -> { }, links::add);
             st.setScene(new Scene(v, 1000, 700));
             st.setX(0);
             st.setY(100);
@@ -57,7 +61,7 @@ public final class PersonWindow implements AutoCloseable {
         });
         open.await(); // the chat the window's before anything is done in it
         FxWait.settled();
-        return new PersonWindow(svc, (Stage) made[0], (MainView) made[1], new Person());
+        return new PersonWindow(svc, (Stage) made[0], (MainView) made[1], new Person(), links);
     }
 
     /** JavaFX up, and staying up when a test's last window closes. */
@@ -107,6 +111,7 @@ public final class PersonWindow implements AutoCloseable {
                 for (Window w : List.copyOf(Window.getWindows())) if (w instanceof PopupWindow p) p.hide();
                 view.dispose();
                 stage.close();
+                stage.getScene().setRoot(new javafx.scene.layout.Pane()); // the view out of its scene (src/test/CLAUDE.md)
             });
             svc.stop();
         }
