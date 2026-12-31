@@ -45,9 +45,9 @@ class OwnerAclTest {
     void aPathBecomesTheAccountsAloneOnceAndThenIsLeftAsItIs() throws IOException {
         UserPrincipal ana = () -> "PORTATIL\\ana";
         UserPrincipal users = () -> "BUILTIN\\Users";
-        Acl view = new Acl(List.of(AclEntry.newBuilder().setType(AclEntryType.ALLOW).setPrincipal(users)
+        MemoryAcl view = new MemoryAcl(List.of(AclEntry.newBuilder().setType(AclEntryType.ALLOW).setPrincipal(users)
                 .setPermissions(AclEntryPermission.READ_DATA).build()));
-        Dacl dacl = new Dacl();
+        MemoryDacl dacl = new MemoryDacl();
         Path p = dir.resolve("texts");
         assertFalse(OwnerAcl.alone(view, ana, dacl, p, true), "Users can read it");
         OwnerAcl.restrict(view, ana, dacl, p, true);
@@ -62,22 +62,36 @@ class OwnerAclTest {
         assertEquals(List.of(p), dacl.protectedOnes, "its entry, but its folder's could come back: protected again");
     }
 
+    /** Asked of a path with no ACL (POSIX), it says so rather than leave it as it was without a word. */
+    @Test
+    void aPathWithoutAnAclIsAnError() throws IOException {
+        assumeTrue(OwnerOnly.posix(dir), "POSIX: no ACL view");
+        Path file = Files.writeString(dir.resolve("secrets.properties"), "");
+        IOException e = org.junit.jupiter.api.Assertions.assertThrows(IOException.class, () -> OwnerAcl.restrict(file, false));
+        assertTrue(String.valueOf(e.getMessage()).startsWith("no ACL on "), e.getMessage());
+        org.junit.jupiter.api.Assertions.assertThrows(IOException.class, () -> OwnerAcl.alone(file, false));
+    }
+
     /** An ACL in memory. */
-    private static final class Acl implements AclFileAttributeView {
+    private static final class MemoryAcl implements AclFileAttributeView {
         List<AclEntry> acl;
         int sets;
 
-        Acl(List<AclEntry> acl) { this.acl = acl; }
+        MemoryAcl(List<AclEntry> acl) { this.acl = acl; }
 
         @Override public String name() { return "acl"; }
         @Override public List<AclEntry> getAcl() { return acl; }
-        @Override public void setAcl(List<AclEntry> next) { acl = List.copyOf(next); sets++; }
+        @Override
+        public void setAcl(List<AclEntry> next) {
+            acl = List.copyOf(next);
+            sets++;
+        }
         @Override public UserPrincipal getOwner() { throw new UnsupportedOperationException(); }
         @Override public void setOwner(UserPrincipal owner) { throw new UnsupportedOperationException(); }
     }
 
     /** Protection in memory: what was protected, forgotten when cleared. */
-    private static final class Dacl implements OwnerAcl.Dacl {
+    private static final class MemoryDacl implements OwnerAcl.Dacl {
         final List<Path> protectedOnes = new java.util.ArrayList<>();
 
         @Override public boolean kept(Path p) { return protectedOnes.contains(p); }
