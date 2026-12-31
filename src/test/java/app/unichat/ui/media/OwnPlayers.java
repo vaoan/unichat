@@ -30,12 +30,12 @@ final class OwnPlayers {
     }
 
     /**
-     * Whether {@code viewer} gave up on its video (UI thread): its failure screen, not the conversion's "preparing" one.
+     * Whether {@code viewer} gave up on its video (UI thread): its failure screen, never the conversion's (preparing,
+     * installing the converter), whose label shares the failure's style.
      * A wait for it to play stops there, saying so, instead of running to JUnit's limit (Windows' player failing every try).
      */
     static boolean gaveUp(Stage viewer) {
-        return viewer.getScene().getRoot().lookup(".video-message") instanceof javafx.scene.control.Label l
-                && !app.unichat.support.I18n.t("video.preparing").equals(l.getText());
+        return viewer.getScene().getRoot().lookup("." + VideoViewer.FAILED) != null;
     }
 
     /** Whether {@code viewer}'s player now plays (UI thread). */
@@ -43,13 +43,20 @@ final class OwnPlayers {
         return viewer.getProperties().get(VideoViewer.PLAYER) instanceof MediaPlayer p && p.getStatus() == MediaPlayer.Status.PLAYING;
     }
 
-    /**
-     * {@code viewer} playing; it giving up fails at once with what it showed (the log's "Media not shown" lines say why),
-     * not at JUnit's limit. Not on the UI thread.
-     */
+    /** {@code viewer} playing ({@link #until}). Not on the UI thread. */
     static void playing(Stage viewer, String what) throws InterruptedException {
-        FxWait.until(what + ", or the viewer gives up", () -> plays(viewer) || gaveUp(viewer));
-        String shown = FxWait.fx(() -> gaveUp(viewer) ? ((javafx.scene.control.Label) viewer.getScene().getRoot().lookup(".video-message")).getText() : "");
+        until(viewer, what, () -> plays(viewer));
+    }
+
+    /**
+     * Until {@code condition} (read on the UI thread); {@code viewer} giving up on its video fails at once with what it
+     * showed (the log's "Media not shown" lines say why), never at JUnit's limit. Every wait on a viewer's video goes
+     * through here. Not on the UI thread.
+     */
+    static void until(Stage viewer, String what, java.util.concurrent.Callable<Boolean> condition) throws InterruptedException {
+        FxWait.until(what + ", or the viewer gives up", () -> gaveUp(viewer) || condition.call());
+        String shown = FxWait.fx(() -> gaveUp(viewer) && viewer.getScene().getRoot().lookup("." + VideoViewer.FAILED + " .video-message")
+                instanceof javafx.scene.control.Label l ? l.getText() : "");
         if (!shown.isEmpty()) throw new AssertionError("the viewer gave up before " + what + ": \"" + shown + "\" (see \"Media not shown\" above)");
     }
 

@@ -25,6 +25,8 @@ final class MediaPlayers {
      * JavaFX starts its time-update timer again when it comes, disposed or not. FX thread.
      */
     private static final java.util.Set<MediaPlayer> ASKED = java.util.Collections.newSetFromMap(new java.util.WeakHashMap<>());
+    /** Players whose error was said (their media's or their own): {@link #letGo} needn't wait for one not ready. FX thread. */
+    private static final java.util.Set<MediaPlayer> FAILED = java.util.Collections.newSetFromMap(new java.util.WeakHashMap<>());
     /** Players disposed at that limit, never heard stopped. */
     private static final java.util.Set<MediaPlayer> UNHEARD =
             java.util.Collections.synchronizedSet(java.util.Collections.newSetFromMap(new java.util.WeakHashMap<>()));
@@ -126,7 +128,7 @@ final class MediaPlayers {
         p.setOnReady(null); // not ready yet: whoever opened it won't play it once it is (AudioPlayback plays at READY)
         p.setAutoPlay(false); // nor will it start by itself
         MediaPlayer.Status was = p.getStatus();
-        if (nothingToWaitFor(was, p.getError() != null || p.getMedia().getError() != null)) {
+        if (nothingToWaitFor(was, FAILED.contains(p))) {
             dispose(p, ended);
             return;
         }
@@ -159,20 +161,15 @@ final class MediaPlayers {
         if (settled) once.run();
     }
 
-    /** {@code p}, if any, let go ({@link #letGo(MediaPlayer, Runnable)}); {@code gone} at once when there's none. FX thread. */
-    static void letGoIfAny(@Nullable MediaPlayer p, Runnable gone) {
-        if (p == null) gone.run();
-        else letGo(p, gone);
-    }
-
     /**
      * Whether a player let go at {@code was} is disposed at once: one stopped, or one that failed ({@code failed}, its
-     * error said), which never gets ready nor plays and may say nothing more. On Windows one failed with
+     * error said) before it got ready, which never will and may say nothing more. On Windows one failed with
      * ERROR_MEDIA_INVALID waited out {@link #STOPPED_WITHIN}, and the next try, the conversion or the failure screen
-     * came 5 s late (CI run 53016596702: "after 5218 ms").
+     * came 5 s late (CI run 53016596702: "after 5218 ms"). One that failed while it played still says PLAYING: JavaFX's
+     * timer may still update its time, so it's stopped and heard first, as any playing one.
      */
     static boolean nothingToWaitFor(MediaPlayer.@Nullable Status was, boolean failed) {
-        return failed || stopped(was);
+        return (failed && (was == null || was == MediaPlayer.Status.UNKNOWN)) || stopped(was);
     }
 
     /**
@@ -234,8 +231,14 @@ final class MediaPlayers {
             // Its play arrived. Not at STOPPED: one from a stop before the play may still come ahead of its PLAYING.
             if (Platform.isFxApplicationThread() && st == MediaPlayer.Status.PLAYING) ASKED.remove(player);
         });
-        media.setOnError(() -> once.accept(kind(media.getError())));
-        player.setOnError(() -> once.accept(kind(player.getError())));
+        media.setOnError(() -> {
+            FAILED.add(player);
+            once.accept(kind(media.getError()));
+        });
+        player.setOnError(() -> {
+            FAILED.add(player);
+            once.accept(kind(player.getError()));
+        });
         PauseTransition ready = new PauseTransition(READY_WITHIN);
         ready.setOnFinished(e -> {
             MediaPlayer.Status st = player.getStatus();

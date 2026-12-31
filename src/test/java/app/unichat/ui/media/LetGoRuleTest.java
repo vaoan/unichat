@@ -17,10 +17,16 @@ class LetGoRuleTest {
 
     /** Windows: one that failed with ERROR_MEDIA_INVALID stays UNKNOWN and says nothing more; it waited out the limit. */
     @Test
-    void oneThatFailedIsDisposedAtOnceWhateverItsStatus() {
+    void oneThatFailedBeforeItWasReadyIsDisposedAtOnce() {
         assertTrue(MediaPlayers.nothingToWaitFor(MediaPlayer.Status.UNKNOWN, true));
         assertTrue(MediaPlayers.nothingToWaitFor(null, true), "a damaged file leaves it at null");
-        assertTrue(MediaPlayers.nothingToWaitFor(MediaPlayer.Status.PLAYING, true));
+    }
+
+    /** One that failed mid-play still says PLAYING: JavaFX's timer may still update its time, so it's stopped and heard first. */
+    @Test
+    void oneThatFailedWhilePlayingIsStillStoppedFirst() {
+        assertFalse(MediaPlayers.nothingToWaitFor(MediaPlayer.Status.PLAYING, true));
+        assertFalse(MediaPlayers.nothingToWaitFor(MediaPlayer.Status.PAUSED, true));
     }
 
     /** One still to get ready, or playing, may still start JavaFX's time updates: it's stopped and heard first. */
