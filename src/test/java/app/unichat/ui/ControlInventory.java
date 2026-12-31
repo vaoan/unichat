@@ -1,0 +1,100 @@
+package app.unichat.ui;
+
+import app.unichat.api.KeyAction;
+import app.unichat.api.Timeline;
+
+import java.io.IOException;
+import java.io.UncheckedIOException;
+import java.nio.charset.StandardCharsets;
+import java.nio.file.Files;
+import java.nio.file.Path;
+import java.util.ArrayList;
+import java.util.HashMap;
+import java.util.List;
+import java.util.Map;
+import java.util.regex.Matcher;
+import java.util.regex.Pattern;
+import java.util.stream.Stream;
+
+/**
+ * Every control a person can press in the Java window, read from its source: each place a button, a tick, a link, a menu
+ * item or a click, press or right-click handler is made in {@code ui}, each key the core binds ({@link KeyAction}) and each
+ * item a message's menu can offer ({@link Timeline.Act}). A control drawn from the core's list (a settings item, a menu
+ * of the core's) is the one place that draws it.
+ */
+final class ControlInventory {
+    private ControlInventory() {}
+
+    /** Where the window's code is, from the project's folder (where Maven runs the tests). */
+    static final Path UI = Path.of("src/main/java/app/unichat/ui");
+
+    /** One control: its key, and where it's made (for the message that names it). */
+    record Control(String key, String where) {}
+
+    private static final Pattern SITE = Pattern.compile(
+            "\\b(?:Icons\\.)?iconButton\\("
+            + "|\\bnew (?:Button|ToggleButton|MenuButton|SplitMenuButton|CheckBox|RadioButton|Hyperlink|MenuItem|CheckMenuItem|RadioMenuItem)\\b(?!\\[)"
+            + "|\\bChatMenus\\.item\\(|\\bChips\\.sticky\\("
+            + "|\\bsetOn(?:MouseClicked|MousePressed|MouseReleased|ContextMenuRequested)\\("
+            + "|addEvent(?:Handler|Filter)\\(MouseEvent\\.MOUSE_(?:CLICKED|PRESSED|RELEASED)");
+    private static final Pattern TEXT_KEY = Pattern.compile("I18n\\.t\\(\"([^\"]+)\"");
+    private static final Pattern ASSIGNED = Pattern.compile("(\\w+)\\s*=\\s*(?:new \\w+|(?:Icons\\.)?iconButton|ChatMenus\\.item|Chips\\.sticky)\\b");
+    private static final Pattern HANDLER = Pattern.compile("(?:(\\w+)\\.)?(setOn\\w+|addEvent(?:Handler|Filter))\\(");
+
+    /**
+     * What makes controls for others, each with why it isn't one: its callers are the controls (each its own entry), or it
+     * is never pressed.
+     */
+    static final Map<String, String> NOT_CONTROLS = Map.of(
+            "Icons.java:site", "Icons.iconButton itself: each call is a control of its own",
+            "Chips.java:b", "Chips.sticky itself: each call is a control of its own",
+            "chats/ChatMenus.java:i", "ChatMenus.item itself: each call is a control of its own",
+            "emoji/EmojiGrid.java:probe", "never shown: it measures how big an emoji's button is");
+
+    /** Every control of the window, in the order of its files and lines. */
+    static List<Control> all() {
+        List<Control> out = new ArrayList<>(sites());
+        for (KeyAction a : KeyAction.values()) if (a != KeyAction.NONE) out.add(new Control("key:" + a.name(), "api/KeyAction"));
+        for (Timeline.Act a : Timeline.Act.values()) out.add(new Control("act:" + a.name(), "api/Timeline.Act"));
+        return out;
+    }
+
+    /** The places in {@link #UI}'s code where a control is made, but {@link #NOT_CONTROLS}. */
+    static List<Control> sites() {
+        try (Stream<Path> files = Files.walk(UI)) {
+            List<Control> out = new ArrayList<>();
+            for (Path f : files.filter(p -> p.toString().endsWith(".java")).sorted().toList()) out.addAll(sites(f));
+            return out;
+        } catch (IOException e) {
+            throw new UncheckedIOException(e);
+        }
+    }
+
+    private static List<Control> sites(Path file) throws IOException {
+        String name = UI.relativize(file).toString().replace('\\', '/');
+        List<String> lines = Files.readAllLines(file, StandardCharsets.UTF_8);
+        Map<String, Integer> seen = new HashMap<>();
+        List<Control> out = new ArrayList<>();
+        for (int i = 0; i < lines.size(); i++) {
+            String line = lines.get(i);
+            String code = line.strip();
+            if (code.startsWith("*") || code.startsWith("/*") || code.startsWith("//") || !SITE.matcher(line).find()) continue;
+            String label = label(line);
+            int n = seen.merge(label, 1, Integer::sum);
+            String key = name + ":" + label + (n > 1 ? "#" + n : "");
+            if (!NOT_CONTROLS.containsKey(key)) out.add(new Control(key, name + ":" + (i + 1)));
+        }
+        return out;
+    }
+
+    /** What names a control on its line: its text's key, the name it's kept under, or the handler it sets. */
+    static String label(String line) {
+        Matcher m = TEXT_KEY.matcher(line);
+        if (m.find()) return m.group(1);
+        m = ASSIGNED.matcher(line);
+        if (m.find()) return m.group(1);
+        m = HANDLER.matcher(line);
+        if (m.find()) return (m.group(1) != null ? m.group(1) + "." : "") + m.group(2);
+        return "site";
+    }
+}

@@ -132,26 +132,32 @@ class WorkflowRulesTest {
      */
     @Test
     void everyTestTheWindowsJobNamesIsThereAndThoseWindowsBrokeRunThere() throws IOException {
-        Set<String> classes;
-        try (Stream<Path> files = Files.walk(Path.of("src/test/java"))) {
-            classes = files.map(f -> String.valueOf(f.getFileName())).filter(n -> n.endsWith("Test.java"))
-                    .map(n -> n.substring(0, n.length() - ".java".length())).collect(Collectors.toSet());
-        }
-        List<String> named = new ArrayList<>();
-        for (String run : mvnw(read(WORKFLOWS.resolve("build.yml")).path("jobs").path("windows"))) {
-            Matcher m = NAMED_TESTS.matcher(run);
-            boolean names = m.find();
-            assertTrue(names || !run.contains("-Dtest"), "its tests named as -Dtest='A,B*', which this reads: " + run);
-            if (names) named.addAll(List.of(m.group(1).split(",")));
-            assertFalse(run.contains("failIfNoSpecifiedTests=false"), "a run that matches nothing fails: " + run);
-        }
-        for (String name : named) {
-            Pattern glob = Pattern.compile(Pattern.quote(name).replace("*", "\\E.*\\Q"));
-            assertTrue(classes.stream().anyMatch(c -> glob.matcher(c).matches()), "windows: -Dtest names " + name + ", no such test class");
-        }
+        List<String> named = namedTests("windows");
         for (String broke : List.of("BridgeConfigTest", "HomeserverConfigTest", "LinkSaverTest", "LinkCookiesTest", "LinkVideoTest", "SafeFileTest", "FoldersTest", "UploadsTest", "OwnerAclTest", "WindowsDaclTest", "ServerSecretsTest", "BridgeInstallerTest", "SettingsSplitTest")) {
             assertTrue(named.contains(broke), "windows runs " + broke + ": " + named);
         }
+    }
+
+    /**
+     * The controls a person presses (every {@code *PressUiTest}, driven by {@code ui/Person}) and the UI tests of menus,
+     * popups and media run on Windows too, headless, and a release waits for them: the hover bar's "⋯" passed its tests on
+     * Linux and closed at once on Windows (2026-12-31).
+     */
+    @Test
+    void theControlsAPersonPressesAreTestedOnWindowsToo() throws IOException {
+        JsonNode jobs = read(WORKFLOWS.resolve("build.yml")).path("jobs");
+        JsonNode job = jobs.path("ui-windows");
+        assertTrue(job.path("runs-on").asText().startsWith("windows"), "ui-windows runs on Windows: " + job.path("runs-on"));
+        List<String> runs = mvnw(job);
+        assertFalse(runs.isEmpty(), "ui-windows runs the tests");
+        for (String run : runs) assertTrue(run.contains(" test -Pheadless-ui "), "headless, the named tests only (verify's coverage floors are the whole run's): " + run);
+        List<String> named = namedTests("ui-windows");
+        for (String needed : List.of("*PressUiTest", "PersonUiTest", "WindowsFxThreadUiTest", "HoverBarPopupsUiTest", "MediaViewerUiTest", "VideoUiTest")) {
+            assertTrue(named.contains(needed), "ui-windows runs " + needed + ": " + named);
+        }
+        List<String> needs = new ArrayList<>();
+        jobs.path("release").path("needs").forEach(n -> needs.add(n.asText()));
+        assertTrue(needs.contains("ui-windows"), "a release waits for it: " + needs);
     }
 
     @Test
@@ -268,6 +274,31 @@ class WorkflowRulesTest {
         } catch (IOException e) {
             throw new IllegalStateException(e);
         }
+    }
+
+    /**
+     * The test classes {@code job} of build.yml runs, each name checked: a run names them as {@code -Dtest='A,B*'}, never
+     * lets one that matches nothing pass, and each matches a test class (a name that matches none runs nothing, unseen).
+     */
+    private static List<String> namedTests(String job) throws IOException {
+        Set<String> classes;
+        try (Stream<Path> files = Files.walk(Path.of("src/test/java"))) {
+            classes = files.map(f -> String.valueOf(f.getFileName())).filter(n -> n.endsWith("Test.java"))
+                    .map(n -> n.substring(0, n.length() - ".java".length())).collect(Collectors.toSet());
+        }
+        List<String> named = new ArrayList<>();
+        for (String run : mvnw(read(WORKFLOWS.resolve("build.yml")).path("jobs").path(job))) {
+            Matcher m = NAMED_TESTS.matcher(run);
+            boolean names = m.find();
+            assertTrue(names || !run.contains("-Dtest"), "its tests named as -Dtest='A,B*', which this reads: " + run);
+            if (names) named.addAll(List.of(m.group(1).split(",")));
+            assertFalse(run.contains("failIfNoSpecifiedTests=false"), "a run that matches nothing fails: " + run);
+        }
+        for (String name : named) {
+            Pattern glob = Pattern.compile(Pattern.quote(name).replace("*", "\\E.*\\Q"));
+            assertTrue(classes.stream().anyMatch(c -> glob.matcher(c).matches()), job + ": -Dtest names " + name + ", no such test class");
+        }
+        return named;
     }
 
     /** The {@code run:} lines of a job that start a build ({@code ./mvnw}). */

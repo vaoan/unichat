@@ -1,0 +1,320 @@
+package app.unichat.ui;
+
+import javafx.geometry.Bounds;
+import javafx.geometry.Point2D;
+import javafx.scene.Node;
+import javafx.scene.control.Labeled;
+import javafx.scene.control.MenuItem;
+import javafx.scene.control.Tooltip;
+import javafx.scene.input.KeyCode;
+import javafx.scene.input.MouseButton;
+import javafx.scene.robot.Robot;
+import javafx.stage.PopupWindow;
+import javafx.stage.Window;
+import org.jspecify.annotations.Nullable;
+
+import java.util.ArrayList;
+import java.util.List;
+import java.util.concurrent.CopyOnWriteArrayList;
+
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertTrue;
+import static org.junit.jupiter.api.Assertions.fail;
+
+/**
+ * A person at the window: one pointer and one keyboard (JavaFX's robot on the headless platform, never the person's
+ * screen), moved, pressed and let go as a hand does, with what happens waited for ({@link FxWait#settled}) after each step.
+ * A test makes one and closes it: each robot has a pointer of its own (a second one's press lands outside the window), and
+ * whatever was thrown on the UI thread while it acted fails the test.
+ */
+public final class Person implements AutoCloseable {
+    private final Robot robot;
+    private final List<Throwable> failures = new CopyOnWriteArrayList<>();
+    private final Thread.@Nullable UncaughtExceptionHandler was;
+
+    public Person() throws InterruptedException {
+        robot = FxWait.fx(Robot::new);
+        was = FxWait.fx(() -> {
+            Thread.UncaughtExceptionHandler before = Thread.currentThread().getUncaughtExceptionHandler();
+            Thread.currentThread().setUncaughtExceptionHandler((t, e) -> failures.add(e));
+            return before;
+        });
+    }
+
+    /** The pointer onto {@code n}'s middle, from wherever it was (it passes into it as a hand does: entered, moved). */
+    public void hover(Node n) throws InterruptedException {
+        Point2D p = FxWait.fx(() -> middle(n));
+        moveTo(p.getX(), p.getY());
+    }
+
+    /** The pointer onto {@code n}, pressed and let go there: the main button, each step on its own frame. */
+    public void press(Node n) throws InterruptedException {
+        press(n, MouseButton.PRIMARY);
+    }
+
+    /** The same with the other button: what opens a context menu. */
+    public void rightPress(Node n) throws InterruptedException {
+        press(n, MouseButton.SECONDARY);
+    }
+
+    /** {@code n} pressed twice in a row, as a double click. */
+    public void doublePress(Node n) throws InterruptedException {
+        hover(n);
+        act(() -> robot.mouseClick(MouseButton.PRIMARY));
+        act(() -> robot.mouseClick(MouseButton.PRIMARY));
+        FxWait.settled();
+    }
+
+    private void press(Node n, MouseButton button) throws InterruptedException {
+        hover(n);
+        assertTrue(FxWait.fx(() -> !n.isDisabled() && n.isVisible()), "pressed while it can't be: " + n);
+        act(() -> robot.mousePress(button));
+        FxWait.settled();
+        act(() -> robot.mouseRelease(button));
+        FxWait.settled();
+    }
+
+    /**
+     * {@code r} on the UI thread, as the platform delivers a hand's input: what a handler throws there is kept for
+     * {@link #noErrors} (the test goes on, as the window would), never thrown into the test's step.
+     */
+    private void act(Runnable r) throws InterruptedException {
+        FxWait.onFx(() -> {
+            try {
+                r.run();
+            } catch (RuntimeException | AssertionError e) { // JavaFX's own asserts under -ea, or a handler's throw
+                failures.add(e);
+            }
+        });
+    }
+
+    /** Forgets what was thrown so far: for a test whose point was a throw. */
+    void forget() {
+        failures.clear();
+    }
+
+    /** The pointer to {@code x, y} of the screen. */
+    public void moveTo(double x, double y) throws InterruptedException {
+        act(() -> robot.mouseMove(x, y));
+        FxWait.settled();
+    }
+
+    /** The pointer onto {@code w}'s middle: a person going to what opened. */
+    public void onto(Window w) throws InterruptedException {
+        moveTo(FxWait.fx(() -> w.getX() + w.getWidth() / 2), FxWait.fx(() -> w.getY() + w.getHeight() / 2));
+    }
+
+    /**
+     * The pointer away from {@code n}: first to the corner of its window farthest from it (out of its row, its bar, its
+     * card), then off the window altogether, to a corner of the screen the window doesn't cover.
+     */
+    public void leave(Node n) throws InterruptedException {
+        Point2D far = FxWait.fx(() -> {
+            Point2D at = middle(n);
+            Window w = n.getScene().getWindow();
+            Point2D best = at;
+            for (double x : new double[] {w.getX() + 2, w.getX() + w.getWidth() - 3}) {
+                for (double y : new double[] {w.getY() + 2, w.getY() + w.getHeight() - 3}) {
+                    if (at.distance(x, y) > at.distance(best)) best = new Point2D(x, y);
+                }
+            }
+            return best;
+        });
+        moveTo(far.getX(), far.getY());
+        Point2D off = FxWait.fx(() -> offWindow(n.getScene().getWindow()));
+        if (off != null) moveTo(off.getX(), off.getY());
+    }
+
+    /** A corner of the headless screen (1000×1000) outside {@code w}, if one is. */
+    private static @Nullable Point2D offWindow(Window w) {
+        for (Point2D p : List.of(new Point2D(2, 2), new Point2D(997, 2), new Point2D(2, 997), new Point2D(997, 997))) {
+            boolean inside = p.getX() >= w.getX() && p.getX() < w.getX() + w.getWidth() && p.getY() >= w.getY() && p.getY() < w.getY() + w.getHeight();
+            if (!inside) return p;
+        }
+        return null;
+    }
+
+    /** Keys pressed together, in order, then let go the other way round, as fingers do: to whatever has the keyboard. */
+    public void keys(KeyCode... chord) throws InterruptedException {
+        act(() -> {
+            for (KeyCode k : chord) robot.keyPress(k);
+            for (int i = chord.length - 1; i >= 0; i--) robot.keyRelease(chord[i]);
+        });
+        FxWait.settled();
+    }
+
+    /**
+     * The shortcut key with {@code more}: ⌘ on a Mac, Ctrl elsewhere. Both are pressed, so it's the shortcut on any system
+     * the tests run on ({@code Shortcuts.name} reads an event with both as the shortcut's).
+     */
+    public void shortcut(KeyCode... more) throws InterruptedException {
+        List<KeyCode> chord = new ArrayList<>(List.of(KeyCode.CONTROL, KeyCode.META));
+        chord.addAll(List.of(more));
+        keys(chord.toArray(KeyCode[]::new));
+    }
+
+    /** {@code text} typed key by key (letters, digits and spaces). */
+    public void type(String text) throws InterruptedException {
+        for (char c : text.toCharArray()) {
+            KeyCode k = c == ' ' ? KeyCode.SPACE : KeyCode.getKeyCode(String.valueOf(Character.toUpperCase(c)));
+            if (k == null) throw new IllegalArgumentException("no key for " + c);
+            if (Character.isUpperCase(c)) keys(KeyCode.SHIFT, k);
+            else keys(k);
+        }
+    }
+
+    /** Tab until {@code n} has the keyboard, as a person reaches it without the mouse; fails when a whole round never does. */
+    public void tabTo(Node n) throws InterruptedException {
+        int most = FxWait.fx(() -> n.getScene().getRoot().lookupAll("*").size());
+        for (int i = 0; i <= most; i++) {
+            if (FxWait.fx(() -> n.getScene().getFocusOwner() == n)) return;
+            keys(KeyCode.TAB);
+        }
+        fail("Tab never reaches " + n + "; the keyboard went round to " + FxWait.fx(() -> n.getScene().getFocusOwner()));
+    }
+
+    /**
+     * Presses {@code control} and waits for what it opens, which it owns: a menu, a popup, a picker. The windows showing
+     * before are kept, to check the window is back as it was once it's {@link Opened#dismiss dismissed}.
+     */
+    public Opened opens(Node control) throws InterruptedException {
+        List<Window> before = FxWait.fx(Person::showing);
+        press(control);
+        return opened(control, before);
+    }
+
+    /** The same through a right-click: a context menu. */
+    public Opened opensByRightPress(Node control) throws InterruptedException {
+        List<Window> before = FxWait.fx(Person::showing);
+        rightPress(control);
+        return opened(control, before);
+    }
+
+    /** The same through keys, with the keyboard on {@code owner} (the menu key, Enter on a row). */
+    public Opened opensByKeys(Node owner, KeyCode... chord) throws InterruptedException {
+        List<Window> before = FxWait.fx(Person::showing);
+        keys(chord);
+        return opened(owner, before);
+    }
+
+    private Opened opened(Node owner, List<Window> before) throws InterruptedException {
+        FxWait.until("something opens from " + owner, () -> popupOf(owner) != null);
+        return new Opened(owner, app.unichat.Present.of(FxWait.<@Nullable PopupWindow, RuntimeException>fx(() -> popupOf(owner))), before);
+    }
+
+    /** What {@code owner}, or a node inside it, has open (a tooltip isn't something it opened), if anything. */
+    public static @Nullable PopupWindow popupOf(Node owner) {
+        for (Window w : Window.getWindows()) {
+            if (!(w instanceof PopupWindow p) || w instanceof Tooltip || !p.isShowing()) continue;
+            for (Node n = p.getOwnerNode(); n != null; n = n.getParent()) if (n == owner) return p;
+        }
+        return null;
+    }
+
+    /** What a person sees open: every window showing but tooltips. */
+    private static List<Window> showing() {
+        return Window.getWindows().stream().filter(w -> w.isShowing() && !(w instanceof Tooltip)).toList();
+    }
+
+    /** Something a control opened, followed the way a person deals with it. */
+    public final class Opened {
+        public final PopupWindow popup;
+        private final Node owner;
+        private final List<Window> before;
+
+        Opened(Node owner, PopupWindow popup, List<Window> before) {
+            this.owner = owner;
+            this.popup = popup;
+            this.before = before;
+        }
+
+        /**
+         * The pointer leaves what opened it (its row, its bar, the window) and goes onto it: it stays open all the way, as
+         * a person needs it to use it (the hover bar's "⋯" closed at once on Windows).
+         */
+        public Opened staysWhilePointerLeaves() throws InterruptedException {
+            leave(owner);
+            assertTrue(FxWait.fx(popup::isShowing), "it closed as the pointer left " + owner);
+            onto(popup);
+            assertTrue(FxWait.fx(popup::isShowing), "it closed as the pointer went onto it");
+            return this;
+        }
+
+        /** Esc closes it, and the window is back as it was: the same windows showing as before it opened. */
+        public void dismiss() throws InterruptedException {
+            keys(KeyCode.ESCAPE);
+            closed();
+        }
+
+        /** A press outside it, on {@code elsewhere}, closes it, and the window is back as it was. */
+        public void dismissByPressing(Node elsewhere) throws InterruptedException {
+            press(elsewhere);
+            closed();
+        }
+
+        /** It's gone (it closed by itself, as a chosen item closes its menu), and the window is back as it was. */
+        public void closed() throws InterruptedException {
+            FxWait.until("it closes", () -> !popup.isShowing());
+            assertEquals(before, FxWait.fx(Person::showing), "the window is back as it was before it opened");
+        }
+
+        /** Its item {@code text} (a menu's), pressed with the pointer: the menu closes as a click closes it. */
+        public void choose(String text) throws InterruptedException {
+            @Nullable Node item = FxWait.<@Nullable Node, RuntimeException>fx(() -> {
+                for (Node n : popup.getScene().getRoot().lookupAll(".menu-item")) {
+                    if (n.getProperties().get(MenuItem.class) instanceof MenuItem mi && text.equals(mi.getText())) return n;
+                }
+                return null;
+            });
+            if (item == null) throw new AssertionError("no item \"" + text + "\" in " + FxWait.fx(this::texts));
+            press(item);
+        }
+
+        /** The texts of its items, if it's a menu. */
+        public List<String> texts() {
+            List<String> out = new ArrayList<>();
+            for (Node n : popup.getScene().getRoot().lookupAll(".menu-item")) {
+                if (n.getProperties().get(MenuItem.class) instanceof MenuItem mi && mi.getText() != null) out.add(mi.getText());
+            }
+            return out;
+        }
+    }
+
+    /** What a screen reader says for {@code n}: its accessible text, else its own text, else its tooltip's; never blank. */
+    public static void accessible(Node n) throws InterruptedException {
+        String said = FxWait.fx(() -> {
+            if (n.getAccessibleText() != null && !n.getAccessibleText().isBlank()) return n.getAccessibleText();
+            if (n instanceof Labeled l && l.getText() != null && !l.getText().isBlank()) return l.getText();
+            if (n instanceof javafx.scene.control.Control c && c.getTooltip() != null) return c.getTooltip().getText();
+            return "";
+        });
+        assertFalse(said == null || said.isBlank(), "a screen reader says nothing for " + n);
+    }
+
+    /** {@code n} can have the keyboard (Tab reaches it), and says what it is: the accessibility rule for every control. */
+    public static void reachable(Node n) throws InterruptedException {
+        assertTrue(FxWait.fx(n::isFocusTraversable), "Tab never stops on " + n);
+        accessible(n);
+    }
+
+    /** Fails with what was thrown on the UI thread since this person started. */
+    public void noErrors() throws InterruptedException {
+        FxWait.settled();
+        if (!failures.isEmpty()) fail("errors on the UI thread: " + failures, failures.getFirst());
+    }
+
+    /** Gives the UI thread its handler back, and fails on what was thrown while this person acted. */
+    @Override
+    public void close() throws InterruptedException {
+        FxWait.settled();
+        FxWait.onFx(() -> Thread.currentThread().setUncaughtExceptionHandler(was));
+        if (!failures.isEmpty()) fail("errors on the UI thread: " + failures, failures.getFirst());
+    }
+
+    private static Point2D middle(Node n) {
+        Bounds b = n.localToScreen(n.getBoundsInLocal());
+        if (b == null) throw new AssertionError("not on screen: " + n);
+        return new Point2D(b.getCenterX(), b.getCenterY());
+    }
+}

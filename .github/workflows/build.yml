@@ -72,6 +72,27 @@ jobs:
           printf 'pcm.!default { type pulse }\nctl.!default { type pulse }\n' | sudo tee /etc/asound.conf
       - run: ./mvnw -B verify -Pheadless-ui
 
+  ui-windows:
+    # The controls a person presses (every *PressUiTest, driven by ui/Person: the pointer pressed, then moved away onto
+    # what opened) and the UI tests of menus, popups and media, on Windows too, headless: the hover bar's "⋯" passed on
+    # Linux and closed at once on Windows. The test setup gives the headless UI thread OLE (ui/WindowsFxThread), as
+    # Windows' own platform does: GStreamer crashes disposing a player without it. Every name here must match a test
+    # class (WorkflowRulesTest).
+    runs-on: windows-latest
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5.1.0
+        with:
+          persist-credentials: false
+      - uses: actions/setup-java@b6effb05e454b25005698d916606bdc6ffcbf961 # v5.7.0
+        with:
+          distribution: temurin
+          java-version: "25"
+          cache: maven
+      - name: Controls pressed as a person does, menus, popups and media, on Windows (headless)
+        shell: bash
+        run: ./mvnw -B test -Pheadless-ui -Dtest='*PressUiTest,PersonUiTest,WindowsFxThreadUiTest,HoverBarPopupsUiTest,QuickReactionsUiTest,ReactionEmojiUiTest,MenuActFailureUiTest,FormatMenuUiTest,RowMenuUiTest,CoreMenusUiTest,OlderChatsMenuUiTest,LibraryMenuUiTest,StickerSetMenuUiTest,EmojiPickerUiTest,SidePanelUiTest,MediaViewerUiTest,VideoUiTest,AudioUiTest,VoiceUiTest,MediaClickUiTest,TimelineMediaUiTest,ProfileMediaUiTest,MovingPictureUiTest'
+
   dependency-check:
     # OWASP Dependency-Check: no dependency with a known CVE of CVSS 7 or more (NVD). CI only: its database is ~2 GB
     # and takes long to build, so it's cached a week at a time, each run starting from the latest and bringing it up
@@ -215,7 +236,7 @@ jobs:
 
   release:
     if: startsWith(github.ref, 'refs/tags/v')
-    needs: [windows, macos, ui-headless, dependency-check, rust]
+    needs: [windows, macos, ui-headless, ui-windows, dependency-check, rust]
     runs-on: ubuntu-latest
     timeout-minutes: 30
     permissions:

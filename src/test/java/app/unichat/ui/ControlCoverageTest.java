@@ -1,0 +1,110 @@
+package app.unichat.ui;
+
+import org.junit.jupiter.api.Test;
+
+import java.io.IOException;
+import java.lang.reflect.Method;
+import java.net.URISyntaxException;
+import java.nio.charset.StandardCharsets;
+import java.nio.file.Files;
+import java.nio.file.Path;
+import java.util.ArrayList;
+import java.util.HashSet;
+import java.util.LinkedHashMap;
+import java.util.List;
+import java.util.Map;
+import java.util.Set;
+import java.util.TreeSet;
+import java.util.stream.Collectors;
+import java.util.stream.Stream;
+
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertTrue;
+
+/**
+ * Every control of the Java window has a test that presses it as a person does: {@link ControlInventory} lists them from
+ * the code, each {@link Covers} names the ones its test presses, and a control nobody covers fails the build. Plain (no
+ * JavaFX started): it reads the code and the compiled tests, so CI's every job runs it.
+ */
+class ControlCoverageTest {
+    /** Each covering test method and the keys it names, read from the compiled tests. */
+    private static Map<Method, List<String>> covering() throws IOException, URISyntaxException, ClassNotFoundException {
+        Path root = Path.of(ControlCoverageTest.class.getProtectionDomain().getCodeSource().getLocation().toURI());
+        Map<Method, List<String>> out = new LinkedHashMap<>();
+        List<Path> classes;
+        try (Stream<Path> files = Files.walk(root)) {
+            classes = files.filter(p -> p.toString().endsWith(".class")).sorted().toList();
+        }
+        ClassLoader loader = ControlCoverageTest.class.getClassLoader();
+        for (Path c : classes) {
+            String rel = root.relativize(c).toString().replace('\\', '/');
+            String name = rel.substring(0, rel.length() - ".class".length()).replace('/', '.');
+            if (name.endsWith("package-info")) continue;
+            Class<?> type = Class.forName(name, false, loader);
+            for (Method m : type.getDeclaredMethods()) {
+                Covers covers = m.getAnnotation(Covers.class);
+                if (covers != null) out.put(m, List.of(covers.value()));
+            }
+        }
+        return out;
+    }
+
+    @Test
+    void everyControlOfTheWindowHasATestThatPressesItAsAPersonDoes() throws Exception {
+        Set<String> covered = new HashSet<>();
+        covering().values().forEach(covered::addAll);
+        List<String> missing = ControlInventory.all().stream().filter(c -> !covered.contains(c.key()))
+                .map(c -> c.key() + "  (" + c.where() + ")").toList();
+        assertTrue(missing.isEmpty(), missing.size() + " of " + ControlInventory.all().size() + " controls have no test pressing"
+                + " them (a test with @Covers(\"<key>\"), driven by Person):\n  " + String.join("\n  ", missing));
+    }
+
+    @Test
+    void everyCoveredKeyIsAControlOfTheWindow() throws Exception {
+        Set<String> known = ControlInventory.all().stream().map(ControlInventory.Control::key).collect(Collectors.toSet());
+        Set<String> stale = new TreeSet<>();
+        for (Map.Entry<Method, List<String>> e : covering().entrySet()) {
+            for (String k : e.getValue()) if (!known.contains(k)) stale.add(k + "  (" + where(e.getKey()) + ")");
+        }
+        assertEquals(Set.of(), stale, "keys named by @Covers that are no control (moved, renamed or gone): name the control again");
+    }
+
+    /**
+     * A cover counts only from a UI test that acts as a person: a {@code @Test} of a {@code *PressUiTest} (the name CI's
+     * Windows job runs them by, {@code WorkflowRulesTest}) that uses {@link Person}.
+     */
+    @Test
+    void everyCoverIsAUiTestDrivenByAPerson() throws Exception {
+        List<String> wrong = new ArrayList<>();
+        for (Method m : covering().keySet()) {
+            Class<?> top = m.getDeclaringClass();
+            while (top.getEnclosingClass() != null) top = top.getEnclosingClass();
+            if (!m.isAnnotationPresent(Test.class)) wrong.add(where(m) + ": not a @Test");
+            if (!top.getSimpleName().endsWith("PressUiTest")) wrong.add(where(m) + ": not in a *PressUiTest (headless, and on Windows)");
+            Path source = Path.of("src/test/java", top.getName().replace('.', '/') + ".java");
+            if (!Files.readString(source, StandardCharsets.UTF_8).contains("Person")) wrong.add(where(m) + ": its class never uses Person");
+        }
+        assertEquals(List.of(), wrong);
+    }
+
+    /** The inventory reads what it should: the hover bar's "⋯" (the button that broke for real) is a control of it. */
+    @Test
+    void theInventoryFindsTheHoverBarsButtons() {
+        Set<String> keys = ControlInventory.sites().stream().map(ControlInventory.Control::key).collect(Collectors.toSet());
+        assertTrue(keys.containsAll(List.of("timeline/MessageActionsUi.java:message.more", "timeline/MessageActionsUi.java:message.react")), "" + keys);
+        assertTrue(keys.stream().noneMatch(ControlInventory.NOT_CONTROLS::containsKey), "factories aren't controls");
+        assertEquals(keys.size(), ControlInventory.sites().size(), "every key names one control");
+    }
+
+    @Test
+    void aControlIsNamedByItsTextThenItsNameThenItsHandler() {
+        assertEquals("composer.send", ControlInventory.label("Button b = Icons.iconButton(Icons.SEND, I18n.t(\"composer.send\"), this::send);"));
+        assertEquals("go", ControlInventory.label("Button go = new Button(sheet.send());"));
+        assertEquals("tile.setOnMouseClicked", ControlInventory.label("tile.setOnMouseClicked(e -> {"));
+        assertEquals("setOnContextMenuRequested", ControlInventory.label("setOnContextMenuRequested(e -> {"));
+    }
+
+    private static String where(Method m) {
+        return m.getDeclaringClass().getName() + "#" + m.getName();
+    }
+}
