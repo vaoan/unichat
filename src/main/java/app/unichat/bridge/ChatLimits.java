@@ -68,7 +68,11 @@ public record ChatLimits(int telegramExtra, int discordExtra, boolean linkedinAl
         if (v == null) return 0;
         String digits = v.strip();
         if (!digits.matches("\\d{1,18}")) return 0;
-        return (int) Math.min(most, Long.parseLong(digits));
+        try {
+            return (int) Math.min(most, Long.parseLong(digits));
+        } catch (NumberFormatException e) { // eighteen digits always fit: never, but a setting that doesn't parse counts 0
+            return 0;
+        }
     }
 
     private static boolean flag(@Nullable String v) {

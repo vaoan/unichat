@@ -102,10 +102,11 @@ final class MessageActionsUi {
         this.scene = scene;
     }
 
-    Node reactions(Message m) {
+    /** {@code m}'s reactions as the {@code pills} its row came with. */
+    Node reactions(Message m, List<Timeline.Pill> pills) {
         HBox box = new HBox(4);
         box.getStyleClass().add("reactions");
-        for (Timeline.Pill r : timeline.reactions(chatId(), m.id())) {
+        for (Timeline.Pill r : pills) {
             Label emoji = ReactionEmoji.of(r.reaction(), svc);
             emoji.getStyleClass().add("reaction-emoji");
             HBox content = new HBox(4, emoji);
@@ -128,11 +129,11 @@ final class MessageActionsUi {
         return box;
     }
 
-    HBox hoverActions(Message m) {
+    /** The buttons over {@code m} as its row's {@code hover} says: the quick reactions are the core's when one is pressed. */
+    HBox hoverActions(Message m, Timeline.HoverBar hover) {
         HBox box = new HBox(2);
         box.getStyleClass().add("hover-actions");
         box.setAlignment(Pos.CENTER);
-        Timeline.Hover hover = hover(m);
         if (hover.react()) {
             Button react = Icons.iconButton(Icons.EMOJI, I18n.t("message.react"), null);
             react.setOnAction(e -> reactionPopup(m, react));

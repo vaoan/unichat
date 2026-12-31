@@ -1,6 +1,5 @@
 package app.unichat.ui.media;
 
-import app.unichat.api.Core;
 import app.unichat.support.BackgroundWriter;
 import app.unichat.support.BoundedMap;
 import app.unichat.support.SafeFile;
@@ -20,16 +19,18 @@ import java.util.Map;
 public final class PictureShapes {
     static final int KEPT = 4000;
     private static @Nullable PictureShapes shared;
+    /** Until the window says where they're kept: the shapes of this run only. */
+    private static @Nullable PictureShapes unkept;
 
-    private final Path file;
+    private final @Nullable Path file;
     private final Map<String, Double> shapes = BoundedMap.byUse(KEPT);
     private final BackgroundWriter writer;
 
-    PictureShapes(Path file) {
+    PictureShapes(@Nullable Path file) {
         this.file = file;
         this.writer = new BackgroundWriter("picture-shapes", this, this::save);
         try {
-            if (Files.isRegularFile(file)) {
+            if (file != null && Files.isRegularFile(file)) {
                 for (String line : Files.readAllLines(file, StandardCharsets.UTF_8)) {
                     int tab = line.lastIndexOf('\t');
                     if (tab > 0) shapes.put(line.substring(0, tab), Double.parseDouble(line.substring(tab + 1)));
@@ -40,13 +41,30 @@ public final class PictureShapes {
         }
     }
 
+    /**
+     * Kept in {@code cacheDir} from now on, read once: told where the window starts ({@code MainView}), never asked of
+     * the core while a picture is drawn (a call there held the window while the core was slow, 2026-12-30).
+     */
+    public static synchronized void keepIn(Path cacheDir) {
+        if (shared == null) shared = new PictureShapes(cacheDir.resolve("picture-shapes.tsv"));
+    }
+
+    /** The shapes known: those kept, or before the window said where, this run's own. Asks the core nothing. */
     public static synchronized PictureShapes get() {
         PictureShapes s = shared;
-        if (s == null) {
-            s = new PictureShapes(Core.preferences().cacheDir().resolve("picture-shapes.tsv"));
-            shared = s;
+        if (s != null) return s;
+        PictureShapes u = unkept;
+        if (u == null) {
+            u = new PictureShapes(null);
+            unkept = u;
         }
-        return s;
+        return u;
+    }
+
+    /** Forgotten, for a test: where they're kept is told again. */
+    static synchronized void forget() {
+        shared = null;
+        unkept = null;
     }
 
     /** What {@code url}'s picture looked like last time, else {@code unknown}. */
@@ -70,12 +88,14 @@ public final class PictureShapes {
     }
 
     private void save() {
+        Path to = file;
+        if (to == null) return; // this run's only
         StringBuilder out = new StringBuilder();
         synchronized (this) {
             shapes.forEach((url, s) -> out.append(url).append('\t').append(s).append('\n'));
         }
         try {
-            SafeFile.replace(file, out.toString().getBytes(StandardCharsets.UTF_8), false);
+            SafeFile.replace(to, out.toString().getBytes(StandardCharsets.UTF_8), false);
         } catch (IOException e) {
             System.err.println("Picture shapes not saved (they're only a cache): " + e);
         }

@@ -37,8 +37,17 @@ import java.util.stream.Stream;
  */
 public final class WireClient implements AutoCloseable {
     private static final ObjectMapper JSON = WireJson.mapper();
-    /** How long a call waits for its answer: a core that hangs doesn't hang the window (a future's job waits on). */
+    /** How long a write waits for its answer: a core that hangs doesn't hang the window (a future's job waits on). */
     static final java.time.Duration PATIENCE = java.time.Duration.ofMinutes(1);
+    /**
+     * How long a read made on the UI thread waits ({@link app.unichat.api.Reads}): a stuck core is a read that failed,
+     * and twice this (a dead connection asked again) stays well within the window's watch ({@code FxWatch}, a minute).
+     * Once one there wasn't answered, the UI thread asks nothing more for as long, unless the core answers meanwhile: a
+     * redraw's calls one after another never add up to the watch's minute. Elsewhere a read waits {@link #patience}.
+     */
+    public static final java.time.Duration READ_PATIENCE = java.time.Duration.ofSeconds(10);
+    /** How long a write made on the UI thread waits (the person's click): longer than a read, within the watch's minute. */
+    public static final java.time.Duration UI_WRITE_PATIENCE = java.time.Duration.ofSeconds(20);
     /** Its own, not the shared one: {@link #close()} ends it, and with it every call still waiting. */
     private final HttpClient http = HttpClients.Kind.LOCAL.fresh();
     private final URI base;
@@ -60,6 +69,11 @@ public final class WireClient implements AutoCloseable {
     private volatile Runnable lost = () -> { };
     private volatile boolean closing;
     private volatile java.time.Duration patience = PATIENCE;
+    /** Whether a call of the UI thread wasn't answered in time since the core last answered anything, and when. */
+    private volatile boolean unanswered;
+    private volatile long unansweredAt;
+    /** Where a call given up on or asked again is said: the window's log. */
+    private volatile java.util.function.Consumer<String> log = System.err::println;
     /** How this window names itself to the core: its callbacks and its place are its own, and go with it. */
     private final String window;
 
@@ -119,6 +133,38 @@ public final class WireClient implements AutoCloseable {
     /** How many of the window's callbacks it holds for the core to call. */
     int callbacksHeld() { return callbacks.size(); }
 
+    /** Says what it gave up on or asked again to {@code to} instead of the log (tests). */
+    void logTo(java.util.function.Consumer<String> to) { log = to; }
+
+    /**
+     * How long {@code m} waits for its answer, asked on this thread: on the UI thread a read briefly and a write a little
+     * longer, anywhere else {@link #patience} (a long list, read where nothing waits on it); never longer than that (a
+     * link made impatient on purpose).
+     */
+    java.time.Duration deadline(Method m) {
+        java.time.Duration most = patience;
+        if (!uiThread()) return most;
+        java.time.Duration kind = WireMethods.reads(m) ? READ_PATIENCE : UI_WRITE_PATIENCE;
+        return kind.compareTo(most) < 0 ? kind : most;
+    }
+
+    /**
+     * Refuses at once a call of the UI thread while the core hasn't answered one there, for {@link #READ_PATIENCE} or
+     * until it answers anything: said, and failed as a call given up on.
+     */
+    private void holdOff(String role, Method m) throws java.net.http.HttpTimeoutException {
+        if (!unanswered || !uiThread()) return;
+        long since = elapsed(unansweredAt);
+        if (since >= READ_PATIENCE.toMillis()) return; // asked again, once a while
+        log.accept("Wire: " + role + "." + m.getName() + " not asked from the UI thread: the core hasn't answered it for " + since + " ms");
+        throw new java.net.http.HttpTimeoutException("the core isn't answering");
+    }
+
+    /** Whether this is the Java window's UI thread (JavaFX's, by its name: the wire knows no toolkit). */
+    private static boolean uiThread() {
+        return "JavaFX Application Thread".equals(Thread.currentThread().getName());
+    }
+
     @Override
     public void close() {
         closing = true;
@@ -143,12 +189,14 @@ public final class WireClient implements AutoCloseable {
         for (int i = 0; i < args.length; i++) values.add(argument(role, args[i], params[i]));
         HttpRequest.Builder asked = HttpRequest.newBuilder(base.resolve("rpc")).header("Authorization", "Bearer " + token)
                 .header(WireServer.WINDOW, window).header(WireServer.CONTRACT, Contract.CURRENT.toString()).header(WireServer.FILES, "paths").header("Content-Type", "application/json").POST(HttpRequest.BodyPublishers.ofByteArray(JSON.writeValueAsBytes(call)));
+        boolean future = m.getReturnType() == CompletableFuture.class;
         // A plain call waits for its answer so long; a future's job takes what it takes (the core's own patience).
-        HttpRequest request = (m.getReturnType() == CompletableFuture.class ? asked : asked.timeout(patience)).build();
+        HttpRequest request = (future ? asked : asked.timeout(deadline(m))).build();
         Type returns = m.getGenericReturnType();
-        if (m.getReturnType() == CompletableFuture.class) {
+        if (future) {
             Type inner = returns instanceof ParameterizedType p ? p.getActualTypeArguments()[0] : Object.class;
             return http.<byte[]>sendAsync(request, HttpResponse.BodyHandlers.ofByteArray()).thenApply(r -> {
+                unanswered = false; // the core answers
                 try {
                     return answer(r.body(), inner, m);
                 } catch (Throwable t) {
@@ -158,11 +206,53 @@ public final class WireClient implements AutoCloseable {
                 for (Object a : args) forget(role, a);
             });
         }
-        HttpResponse<byte[]> r = http.send(request, HttpResponse.BodyHandlers.ofByteArray());
+        if (app.unichat.support.Drawing.now()) app.unichat.support.Drawing.calledCore(role + "." + m.getName());
+        holdOff(role, m);
+        HttpResponse<byte[]> r = sent(role, m, request);
         Object value = answer(r.body(), returns, m);
         if (WireMethods.lets(m.getName())) for (Object a : args) forget(role, a);
         if (WireMethods.places(m)) replaced(role, m.getName(), args[0]);
         return value;
+    }
+
+    /**
+     * {@code request}'s answer. One the core didn't give in time is said (which call, how long) and fails; a read whose
+     * connection was dead (the core closed it while idle: "header parser received no bytes") is asked once more, as
+     * asking changes nothing; a write never is, since the core may have done it.
+     */
+    private HttpResponse<byte[]> sent(String role, Method m, HttpRequest request) throws IOException, InterruptedException {
+        long start = System.nanoTime();
+        try {
+            return once(role, m, request);
+        } catch (java.net.http.HttpTimeoutException late) {
+            throw late;
+        } catch (IOException dead) {
+            if (closing || !WireMethods.reads(m)) throw dead;
+            log.accept("Wire: " + role + "." + m.getName() + " lost its connection after " + elapsed(start) + " ms (" + dead.getMessage()
+                    + "); asked once more");
+            return once(role, m, request);
+        }
+    }
+
+    /** {@code request} sent once; given up on after its deadline, which is said. */
+    private HttpResponse<byte[]> once(String role, Method m, HttpRequest request) throws IOException, InterruptedException {
+        long start = System.nanoTime();
+        try {
+            HttpResponse<byte[]> r = http.send(request, HttpResponse.BodyHandlers.ofByteArray());
+            unanswered = false;
+            return r;
+        } catch (java.net.http.HttpTimeoutException late) {
+            log.accept("Wire: " + role + "." + m.getName() + " had no answer from the core in " + elapsed(start) + " ms; given up");
+            if (uiThread()) {
+                unansweredAt = System.nanoTime();
+                unanswered = true;
+            }
+            throw late;
+        }
+    }
+
+    private static long elapsed(long since) {
+        return (System.nanoTime() - since) / 1_000_000;
     }
 
     private JsonNode argument(String role, @Nullable Object value, Type type) throws IOException {

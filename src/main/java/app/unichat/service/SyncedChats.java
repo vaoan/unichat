@@ -15,6 +15,8 @@ import java.util.Map;
 final class SyncedChats {
     private final ChatService svc;
     private volatile boolean ready;
+    /** The chats by key as {@link #byKey} last made them: what {@link #has} asks, many times a round. */
+    private volatile @Nullable Map<String, Chat> last;
 
     SyncedChats(ChatService svc) {
         this.svc = svc;
@@ -29,6 +31,7 @@ final class SyncedChats {
             String key = c.prefKey();
             if (key != null && !c.space()) out.putIfAbsent(key, c);
         }
+        last = out;
         return out;
     }
 
@@ -49,9 +52,13 @@ final class SyncedChats {
         return out;
     }
 
-    /** Whether a chat with {@code key} is here now (one that isn't can't say what it holds). */
+    /**
+     * Whether a chat with {@code key} was here when {@link #byKey} last looked (each round's start: one that isn't can't
+     * say what it holds); asked of every key a round, so never the whole list again for each.
+     */
     boolean has(String key) {
-        Map<String, Chat> chats = byKey();
+        Map<String, Chat> chats = last;
+        if (chats == null) chats = byKey();
         return chats != null && chats.containsKey(key);
     }
 }

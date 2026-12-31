@@ -298,6 +298,27 @@ class ArchitectureTest {
                 .check(APP);
     }
 
+    /**
+     * Every list cell of the window draws as drawing ({@code support.Drawing.run}), so a call to the core from it is caught
+     * over the wire (OverTheWire fails the test): a cell asked the core while drawing, and a slow core froze the window
+     * for a minute (2026-12-30).
+     */
+    @Test
+    void everyCellOfTheWindowDrawsAsDrawing() {
+        java.util.List<String> unmarked = new java.util.ArrayList<>();
+        for (JavaClass c : APP) {
+            if (!inUi(c.getPackageName()) || !c.isAssignableTo(javafx.scene.control.Cell.class)) continue;
+            for (com.tngtech.archunit.core.domain.JavaMethod m : c.getMethods()) {
+                // Not the bridge a generic cell's compiler adds: it only calls the method itself.
+                if (!m.getName().equals("updateItem") || m.getModifiers().contains(com.tngtech.archunit.core.domain.JavaModifier.BRIDGE)) continue;
+                boolean marked = m.getMethodCallsFromSelf().stream().anyMatch(call -> call.getTarget().getName().equals("run")
+                        && call.getTarget().getOwner().isEquivalentTo(app.unichat.support.Drawing.class));
+                if (!marked) unmarked.add(c.getName());
+            }
+        }
+        org.junit.jupiter.api.Assertions.assertEquals(java.util.List.of(), unmarked, "each updateItem runs its drawing in Drawing.run (ui/CLAUDE.md)");
+    }
+
     private static boolean inUi(String pkg) {
         return pkg.equals(ROOT + ".ui") || pkg.startsWith(ROOT + ".ui.");
     }

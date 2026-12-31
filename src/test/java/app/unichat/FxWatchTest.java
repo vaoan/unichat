@@ -105,4 +105,17 @@ class FxWatchTest {
         assertEquals(2, posted.size(), "asks again from being seen");
         assertEquals(List.of(60_000L, 5_000L), clock.slept);
     }
+
+    /**
+     * One slow call to the core never trips the watch: the window's link waited a minute for any call, as long as the
+     * watch waits, so one stuck call over the wire started the window again (2026-12-30, three times). A read the UI
+     * thread waits for, asked again once on a dead connection, and a click's write each end well within the minute.
+     */
+    @Test
+    void oneSlowCallToTheCoreNeverTripsTheWatch() {
+        long read = app.unichat.wire.WireClient.READ_PATIENCE.toNanos();
+        long write = app.unichat.wire.WireClient.UI_WRITE_PATIENCE.toNanos();
+        assertTrue(2 * read + FxWatch.EVERY_MS * 1_000_000 < FxWatch.STALL_NANOS, "a read and its one more ask, between two looks");
+        assertTrue(write + FxWatch.EVERY_MS * 1_000_000 < FxWatch.STALL_NANOS, "a click's write");
+    }
 }

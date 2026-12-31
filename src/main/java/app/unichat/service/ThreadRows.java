@@ -2,6 +2,8 @@ package app.unichat.service;
 
 import app.unichat.api.Timeline.Content;
 import app.unichat.api.Timeline.DayRow;
+import app.unichat.api.Timeline.HoverBar;
+import app.unichat.api.Timeline.Pill;
 import app.unichat.api.Timeline.Look;
 import app.unichat.api.Timeline.MessageRow;
 import app.unichat.api.Timeline.Quoted;
@@ -47,14 +49,21 @@ public final class ThreadRows {
 
     /**
      * What a chat's rows are drawn in: whether it's a group (others' names and pictures show), what's known of the
-     * messages replies answer that aren't loaded ({@code far}, by id), the person's time zone and now, and the places of
-     * each message's spoilers the person revealed ({@code revealed}, by id: {@link Spoilers}).
+     * messages replies answer that aren't loaded ({@code far}, by id), the person's time zone and now, each message's
+     * buttons over it and reactions' pills ({@code actions}), sent with its row so drawing it never asks the core, and the
+     * places of each message's spoilers the person revealed ({@code revealed}, by id: {@link Spoilers}).
      */
-    public record Around(boolean group, Function<String, Far> far, ZoneId zone, Instant now, Function<String, Set<Integer>> revealed) {
-        /** With no spoiler revealed. */
+    public record Around(boolean group, Function<String, Far> far, ZoneId zone, Instant now, Function<Message, Actions> actions,
+                         Function<String, Set<Integer>> revealed) {
+        /** With no buttons over a message nor pills under it, and no spoiler revealed. */
         public Around(boolean group, Function<String, Far> far, ZoneId zone, Instant now) {
-            this(group, far, zone, now, id -> Set.of());
+            this(group, far, zone, now, m -> Actions.NONE, id -> Set.of());
         }
+    }
+
+    /** A message's buttons over it and its reactions' pills, as its chat allows. */
+    public record Actions(HoverBar hover, List<Pill> pills) {
+        static final Actions NONE = new Actions(HoverBar.NONE, List.of());
     }
 
     /** {@code messages}' rows, each day said as it is from {@code now} ("Today", "Yesterday", a date). */
@@ -80,7 +89,8 @@ public final class ThreadRows {
             Message next = i + 1 < messages.size() ? messages.get(i + 1) : null;
             boolean first = !sameGroup(prev, m, zone);
             boolean last = !sameGroup(m, next, zone);
-            Look look = RowLooks.of(m, first, last, around.group(), reply(m, byId, around), zone);
+            Actions acts = around.actions().apply(m);
+            Look look = RowLooks.of(m, first, last, around.group(), reply(m, byId, around), zone).with(acts.hover(), acts.pills());
             Set<Integer> shown = around.revealed().apply(m.id());
             // A reply's original changing redraws it too, and so does a spoiler revealed: they're only ever added, so
             // their count tells (a set's hash doesn't: the first spoiler's place, 0, hashes to 0).

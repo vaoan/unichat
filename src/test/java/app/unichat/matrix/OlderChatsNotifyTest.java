@@ -36,11 +36,13 @@ import java.util.concurrent.LinkedBlockingQueue;
 import java.util.concurrent.atomic.AtomicInteger;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 /**
  * Chats a load brings arrive with their history: over a fake homeserver, they notify nothing and leave the unread
- * badge as it was (bridgev2 marks backfill read only past 720 h, so Unichat marks each loaded room read itself).
+ * badge as it was (bridgev2 marks backfill read only past 720 h, so Unichat marks each loaded room read itself). And
+ * what Unichat reads by itself for the person (a loaded chat, a read from their other computer) goes privately.
  */
 class OlderChatsNotifyTest {
     private static final String ME = "@me:example.org";
@@ -58,6 +60,15 @@ class OlderChatsNotifyTest {
     private volatile String initialSync = "{\"next_batch\":\"b0\"}";
     private final List<Message> incoming = new CopyOnWriteArrayList<>();
     private final AtomicInteger chatsChanged = new AtomicInteger();
+    private final AtomicInteger readHere = new AtomicInteger();
+    /** Each room's newest events as the server has them (its /messages, newest first). */
+    private final Map<String, String> onServer = new ConcurrentHashMap<>();
+    /** How many read markers the server turns down next. */
+    private final AtomicInteger readsRefused = new AtomicInteger();
+    /** A room's events as the server has them once a read marker came for it (a message that came meanwhile). */
+    private final Map<String, String> onServerAfterRead = new ConcurrentHashMap<>();
+    /** Whether the server turns down marking a chat unread. */
+    private volatile boolean marksRefused;
     private final ExecutorService io = Executors.newSingleThreadExecutor();
     @SuppressWarnings("NullAway.Init") // each test makes it before use; @AfterEach stops it only if made
     private MatrixChatService svc;
@@ -83,6 +94,7 @@ class OlderChatsNotifyTest {
         String query = String.valueOf(ex.getRequestURI().getRawQuery());
         String body = new String(ex.getRequestBody().readAllBytes(), StandardCharsets.UTF_8);
         String answer = "{}";
+        int status = 200;
         try {
             if (path.endsWith("/sync")) {
                 if (!query.contains("since=")) {
@@ -96,12 +108,12 @@ class OlderChatsNotifyTest {
             } else if (path.contains("/join")) {
                 requests.add("join " + java.net.URLDecoder.decode(path.replaceAll(".*/(?:join|rooms)/([^/]+).*", "$1"), StandardCharsets.UTF_8));
                 answer = "{\"room_id\":\"x\"}";
-            } else if (path.endsWith("/read_markers")) {
-                String room = java.net.URLDecoder.decode(path.replaceAll(".*/rooms/([^/]+)/read_markers", "$1"), StandardCharsets.UTF_8);
-                com.fasterxml.jackson.databind.JsonNode read = MatrixClient.JSON.readTree(body);
-                String kind = read.has("m.read") ? "m.read" : read.has("m.read.private") ? "m.read.private" : "no receipt";
-                requests.add("read " + room + " " + read.path("m.fully_read").asText() + " " + kind
-                        + (read.has("m.read") && read.has("m.read.private") ? " and m.read.private" : ""));
+            } else if (path.endsWith("/messages") && !query.contains("from=")) {
+                String room = java.net.URLDecoder.decode(path.replaceAll(".*/rooms/([^/]+)/messages", "$1"), StandardCharsets.UTF_8);
+                answer = "{\"chunk\":[" + onServer.getOrDefault(room, "") + "]}";
+            } else if (path.endsWith("/read_markers") || path.endsWith("/account_data/m.marked_unread")) {
+                status = readOrMark(path, body);
+                if (status != 200) answer = "{\"errcode\":\"M_UNKNOWN\"}";
             } else if (path.endsWith("/filter")) {
                 answer = "{\"filter_id\":\"f1\"}";
             }
@@ -112,12 +124,32 @@ class OlderChatsNotifyTest {
         }
         byte[] b = answer.getBytes(StandardCharsets.UTF_8);
         ex.getResponseHeaders().add("Content-Type", "application/json");
-        ex.sendResponseHeaders(200, b.length);
+        ex.sendResponseHeaders(status, b.length);
         try (OutputStream o = ex.getResponseBody()) {
             o.write(b);
         } catch (IOException gone) {
             // the client dropped it
         }
+    }
+
+    /** A read marker or a mark of unread: recorded, and the status answered. */
+    private int readOrMark(String path, String body) throws IOException {
+        String room = java.net.URLDecoder.decode(path.replaceAll(".*/rooms/([^/]+)/.*", "$1"), StandardCharsets.UTF_8);
+        com.fasterxml.jackson.databind.JsonNode sent = MatrixClient.JSON.readTree(body);
+        if (path.endsWith("/account_data/m.marked_unread")) {
+            requests.add((marksRefused ? "refused mark " : "marked ") + room + " " + sent.path("unread").asBoolean());
+            return marksRefused ? 500 : 200;
+        }
+        if (readsRefused.getAndUpdate(n -> Math.max(0, n - 1)) > 0) {
+            requests.add("refused " + room);
+            return 500;
+        }
+        String kind = sent.has("m.read") ? "m.read" : sent.has("m.read.private") ? "m.read.private" : "no receipt";
+        requests.add("read " + room + " " + sent.path("m.fully_read").asText() + " " + kind
+                + (sent.has("m.read") && sent.has("m.read.private") ? " and m.read.private" : ""));
+        String after = onServerAfterRead.remove(room);
+        if (after != null) onServer.put(room, after);
+        return 200;
     }
 
     private void start(String token) {
@@ -129,6 +161,7 @@ class OlderChatsNotifyTest {
             @Override public void connectionChanged(ConnectionState state) { /* not counted */ }
             @Override public void incomingMessage(Chat chat, Message message) { incoming.add(message); }
             @Override public void reminderDue(Chat chat) { /* not counted */ }
+            @Override public void readHere(String chatId) { readHere.incrementAndGet(); }
         });
         svc.start();
     }
@@ -264,5 +297,154 @@ class OlderChatsNotifyTest {
                 + RestServer.message("$bot", TG_BOT, "Successfully synced 100 chats", Instant.now().toEpochMilli()) + "]}}}}}");
         assertEquals(1, svc.messages("!tgbot:example.org").size(), "the reply came");
         assertEquals(List.of(), incoming, "a bridge bot's reply never notifies");
+    }
+
+    @Test
+    void aReadFromAnotherComputerGoesPrivatelyAndOnlyWhereNothingCameAfterIt() throws Exception {
+        @Nullable String receipts = app.unichat.settings.Settings.get().getString("privacy.readReceiptsWhen");
+        app.unichat.settings.Settings.get().setReadReceipts(Preferences.ReadReceipts.ALWAYS); // even so: never m.read
+        try {
+            Instant read = Instant.now().minusSeconds(600);
+            initialSync = joined(
+                telegramRoom("!a:example.org", RestServer.message("$a1", FRIEND, "hola", read.toEpochMilli()), 1),
+                telegramRoom("!b:example.org", RestServer.message("$b1", FRIEND, "hola", read.toEpochMilli()) + ","
+                    + RestServer.message("$b2", FRIEND, "¿y luego?", read.plusSeconds(60).toEpochMilli()), 2),
+                telegramRoom("!c:example.org", RestServer.message("$c1", FRIEND, "hola", read.toEpochMilli()) + ","
+                    + RestServer.message("$c2", ME, "ya voy", read.plusSeconds(60).toEpochMilli()), 1)); // mine, by my server's clock
+            onServer.put("!a:example.org", RestServer.message("$a1", FRIEND, "hola", read.toEpochMilli()));
+            onServer.put("!c:example.org", RestServer.message("$c2", ME, "ya voy", read.plusSeconds(60).toEpochMilli()) + ","
+                + RestServer.message("$c1", FRIEND, "hola", read.toEpochMilli()));
+            start("read-up-to-" + System.nanoTime()); // its own: a snapshot of before keeps its messages at the times they had then
+            serverChanges.until("the first live sync asked", () -> liveAsked.get() >= 1);
+            assertTrue(svc.markReadUpTo("!a:example.org", "$a1").get());
+            assertFalse(svc.markReadUpTo("!b:example.org", "$b1").get(), "$b2 came after it");
+            assertTrue(svc.markReadUpTo("!a:example.org", "$a1").get(), "the same again: sent once");
+            assertTrue(svc.markReadUpTo("!c:example.org", "$c1").get());
+            assertEquals(List.of("read !a:example.org $a1 m.read.private", "read !c:example.org $c1 m.read.private"),
+                requests.stream().filter(r -> r.startsWith("read ")).sorted().toList(),
+                "privately, once, at what someone else sent, and none where a message came after the read (the server would count it all read)");
+            assertEquals(0, app.unichat.Present.of(svc.chat("!a:example.org")).unreadCount());
+            assertEquals(2, app.unichat.Present.of(svc.chat("!b:example.org")).unreadCount());
+        } finally {
+            app.unichat.settings.Settings.get().set("privacy.readReceiptsWhen", receipts);
+        }
+    }
+
+    @Test
+    void aMessageTheSyncHasntBroughtIsNeverReadAndAReceiptNotSentGoesWithTheNext() throws Exception {
+        Instant read = Instant.now().minusSeconds(600);
+        initialSync = joined(telegramRoom("!d:example.org", RestServer.message("$d1", FRIEND, "hola", read.toEpochMilli()), 1));
+        onServer.put("!d:example.org", RestServer.message("$d2", FRIEND, "¿estás?", read.plusSeconds(60).toEpochMilli()) + ","
+            + RestServer.message("$d1", FRIEND, "hola", read.toEpochMilli())); // on the server, not in a sync yet
+        start("read-unsynced-" + System.nanoTime());
+        serverChanges.until("the first live sync asked", () -> liveAsked.get() >= 1);
+        assertFalse(svc.markReadUpTo("!d:example.org", "$d1").get());
+        assertEquals(List.of(), requests.stream().filter(r -> r.startsWith("read ")).toList(), "the server would count $d2 read too");
+        assertEquals(1, app.unichat.Present.of(svc.chat("!d:example.org")).unreadCount(), "still unread here");
+
+        onServer.put("!d:example.org", RestServer.message("$d1", FRIEND, "hola", read.toEpochMilli())); // as if $d2 were never sent
+        readsRefused.set(1);
+        assertFalse(svc.markReadUpTo("!d:example.org", "$d1").get());
+        assertEquals(List.of("refused !d:example.org"), requests.stream().filter(r -> r.startsWith("refused ")).toList());
+        assertEquals(1, app.unichat.Present.of(svc.chat("!d:example.org")).unreadCount(), "not sent: not read");
+        assertTrue(svc.markReadUpTo("!d:example.org", "$d1").get());
+        assertEquals(List.of("read !d:example.org $d1 m.read.private"), requests.stream().filter(r -> r.startsWith("read ")).toList(),
+            "turned down, the next one sends it");
+    }
+
+    /** A chat Unichat reads for the person ("Load older chats") is no read of theirs: it never travels to their other computers. */
+    @Test
+    void onlyAChatThePersonReadIsTheirs() throws Exception {
+        initialSync = joined(telegramRoom("!e:example.org", RestServer.message("$e1", FRIEND, "hola", Instant.now().minusSeconds(60).toEpochMilli()), 1),
+            telegramRoom("!f:example.org", RestServer.message("$f1", FRIEND, "hola", Instant.now().minusSeconds(60).toEpochMilli()), 1));
+        start("read-by-whom-" + System.nanoTime());
+        serverChanges.until("the first live sync asked", () -> liveAsked.get() >= 1);
+        svc.markLoadedRead("!e:example.org");
+        assertEquals(0, readHere.get());
+        svc.markRead("!f:example.org");
+        assertEquals(1, readHere.get(), "the person's");
+    }
+
+    /** What the server has after the message read but the chat doesn't show as one (an edit of it) leaves it to be read. */
+    @Test
+    void anEditOnTheServerIsNoMessageAfterTheRead() throws Exception {
+        Instant read = Instant.now().minusSeconds(600);
+        initialSync = joined(telegramRoom("!g:example.org", RestServer.message("$g1", FRIEND, "hola", read.toEpochMilli()), 1));
+        onServer.put("!g:example.org", "{\"type\":\"m.room.message\",\"event_id\":\"$g2\",\"sender\":\"" + FRIEND
+            + "\",\"origin_server_ts\":" + read.plusSeconds(30).toEpochMilli() + ",\"content\":{\"msgtype\":\"m.text\",\"body\":\"* hola!\","
+            + "\"m.new_content\":{\"msgtype\":\"m.text\",\"body\":\"hola!\"},\"m.relates_to\":{\"rel_type\":\"m.replace\",\"event_id\":\"$g1\"}}},"
+            + RestServer.message("$g1", FRIEND, "hola", read.toEpochMilli()));
+        start("read-edited-" + System.nanoTime());
+        serverChanges.until("the first live sync asked", () -> liveAsked.get() >= 1);
+        assertTrue(svc.markReadUpTo("!g:example.org", "$g1").get());
+        assertEquals(List.of("read !g:example.org $g1 m.read.private"), requests.stream().filter(r -> r.startsWith("read ")).toList());
+        assertEquals(0, app.unichat.Present.of(svc.chat("!g:example.org")).unreadCount());
+    }
+
+    /** One still encrypted after the message read is a message after it (the server counts it): never read with it. */
+    @Test
+    void anEncryptedMessageAfterTheReadIsNeverReadWithIt() throws Exception {
+        Instant read = Instant.now().minusSeconds(600);
+        String encrypted = "{\"type\":\"m.room.encrypted\",\"event_id\":\"$e2\",\"sender\":\"" + FRIEND + "\",\"origin_server_ts\":"
+            + read.plusSeconds(30).toEpochMilli() + ",\"content\":{\"algorithm\":\"m.megolm.v1.aes-sha2\"}}";
+        initialSync = joined(telegramRoom("!e:example.org", RestServer.message("$e1", FRIEND, "hola", read.toEpochMilli()) + "," + encrypted, 2));
+        onServer.put("!e:example.org", encrypted + "," + RestServer.message("$e1", FRIEND, "hola", read.toEpochMilli()));
+        start("read-encrypted-" + System.nanoTime());
+        serverChanges.until("the first live sync asked", () -> liveAsked.get() >= 1);
+        assertFalse(svc.markReadUpTo("!e:example.org", "$e1").get(), "the newest someone sent here is $e1, there $e2");
+        assertEquals(List.of(), requests.stream().filter(r -> r.startsWith("read ")).toList());
+        assertEquals(2, app.unichat.Present.of(svc.chat("!e:example.org")).unreadCount());
+    }
+
+    /** One that reached the server as the receipt went is read with it there: the chat is marked unread, so it's still seen. */
+    @Test
+    void aMessageThatCameAsTheReceiptWentLeavesTheChatMarkedUnread() throws Exception {
+        Instant read = Instant.now().minusSeconds(600);
+        String first = RestServer.message("$h1", FRIEND, "hola", read.toEpochMilli());
+        initialSync = joined(telegramRoom("!h:example.org", first, 1));
+        onServer.put("!h:example.org", first);
+        onServerAfterRead.put("!h:example.org", RestServer.message("$h2", FRIEND, "¿estás?", read.plusSeconds(60).toEpochMilli()) + "," + first);
+        start("read-raced-" + System.nanoTime());
+        serverChanges.until("the first live sync asked", () -> liveAsked.get() >= 1);
+        assertFalse(svc.markReadUpTo("!h:example.org", "$h1").get(), "read past it on the server");
+        assertEquals(List.of("read !h:example.org $h1 m.read.private", "marked !h:example.org true"),
+            requests.stream().filter(r -> r.startsWith("read ") || r.startsWith("marked ")).toList());
+        assertTrue(app.unichat.Present.of(svc.chat("!h:example.org")).isUnread());
+        liveSync(joined(telegramRoom("!h:example.org", RestServer.message("$h2", FRIEND, "¿estás?", read.plusSeconds(60).toEpochMilli()), 0)));
+        assertTrue(svc.markReadUpTo("!h:example.org", "$h2").get(), "the other computer read it too, later");
+        assertEquals(List.of("read !h:example.org $h1 m.read.private", "marked !h:example.org true", "read !h:example.org $h2 m.read.private",
+            "marked !h:example.org false"), requests.stream().filter(r -> r.startsWith("read ") || r.startsWith("marked ")).toList());
+        assertFalse(app.unichat.Present.of(svc.chat("!h:example.org")).isUnread(), "read as far as all: the mark goes");
+    }
+
+    @Test
+    void aMarkTheServerTurnsDownLeavesTheChatUnreadHere() throws Exception {
+        Instant read = Instant.now().minusSeconds(600);
+        String first = RestServer.message("$i1", FRIEND, "hola", read.toEpochMilli());
+        initialSync = joined(telegramRoom("!i:example.org", first, 1));
+        onServer.put("!i:example.org", first);
+        onServerAfterRead.put("!i:example.org", RestServer.message("$i2", FRIEND, "¿estás?", read.plusSeconds(60).toEpochMilli()) + "," + first);
+        marksRefused = true;
+        start("mark-refused-" + System.nanoTime());
+        serverChanges.until("the first live sync asked", () -> liveAsked.get() >= 1);
+        assertFalse(svc.markReadUpTo("!i:example.org", "$i1").get(), "read past it, whatever the mark");
+        assertEquals(List.of("refused mark !i:example.org true"), requests.stream().filter(r -> r.startsWith("refused mark")).toList());
+        liveSync(joined(telegramRoom("!i:example.org", RestServer.message("$i2", FRIEND, "¿estás?", read.plusSeconds(60).toEpochMilli()), 0)));
+        assertTrue(app.unichat.Present.of(svc.chat("!i:example.org")).isUnread(), "its server counts none: marked here");
+    }
+
+    /** A reaction is no message, encrypted too (it says so in the clear): one after the read leaves it to be read. */
+    @Test
+    void anEncryptedReactionAfterTheReadIsNoMessageAfterIt() throws Exception {
+        Instant read = Instant.now().minusSeconds(600);
+        String first = RestServer.message("$j1", FRIEND, "hola", read.toEpochMilli());
+        initialSync = joined(telegramRoom("!j:example.org", first, 1));
+        onServer.put("!j:example.org", "{\"type\":\"m.room.encrypted\",\"event_id\":\"$j2\",\"sender\":\"" + FRIEND + "\",\"origin_server_ts\":"
+            + read.plusSeconds(30).toEpochMilli() + ",\"content\":{\"algorithm\":\"m.megolm.v1.aes-sha2\","
+            + "\"m.relates_to\":{\"rel_type\":\"m.annotation\",\"event_id\":\"$j1\"}}}," + first);
+        start("read-reacted-" + System.nanoTime());
+        serverChanges.until("the first live sync asked", () -> liveAsked.get() >= 1);
+        assertTrue(svc.markReadUpTo("!j:example.org", "$j1").get());
+        assertEquals(List.of("read !j:example.org $j1 m.read.private"), requests.stream().filter(r -> r.startsWith("read ")).toList());
     }
 }

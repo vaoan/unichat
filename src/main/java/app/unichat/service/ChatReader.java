@@ -9,8 +9,10 @@ import java.util.concurrent.CompletableFuture;
 /** Reading chats and their messages. */
 public interface ChatReader {
     /** All chats, including archived and bridge-bot chats; the UI filters and sorts. */
+    @app.unichat.api.Reads
     List<Chat> chats();
     /** The chat, or null when there's none by that id. */
+    @app.unichat.api.Reads
     @Nullable Chat chat(String chatId);
     /**
      * The server (a Discord server, a Telegram forum: a group space that isn't the bridge's own folder) chat {@code
@@ -20,6 +22,7 @@ public interface ChatReader {
         return SpaceTree.serverOf(chat(chatId), chats());
     }
     /** Messages loaded so far for a chat, oldest first. */
+    @app.unichat.api.Reads
     List<Message> messages(String chatId);
     /**
      * Message {@code id} of chat {@code chatId}, among those loaded; null when it isn't. Walks {@link #messages} (a copy

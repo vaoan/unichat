@@ -109,7 +109,7 @@ final class ChatRows {
     }
 
     private static Picture picture(String title, String id, @Nullable String url, Network n, Context x) {
-        return new Picture(Formats.initials(title), Formats.color(id), url, x.badges() ? n : null);
+        return Picture.of(title, id, url, n, x.badges());
     }
 
     /** Which account a row is of, only while no account is chosen and its network has several. */

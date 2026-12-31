@@ -42,8 +42,9 @@ public interface CloudInputs {
 
     /**
      * What else the person keeps, merged per entry with the parts it travels in ({@link EntryFamily}): with the settings
-     * (which chats are marked unread), what the person wrote, only in the vault (each chat's draft, the corrections the AI
-     * learned from: messages of theirs and of others), with what the AI learned (the style's past versions), and the
+     * (which chats are marked unread), what the person wrote or read, only in the vault (each chat's draft, the corrections
+     * the AI learned from and those it hasn't yet: messages of theirs and of others; how far each chat was read and where
+     * it was being read: messages named by when they were sent), with what the AI learned (the style's past versions), and the
      * media library (favourites, recents, reactions), its own part, with the favourites' own copies.
      */
     record Kept(List<EntryFamily> settings, List<EntryFamily> written, List<EntryFamily> ai, @Nullable EntryFamily library,

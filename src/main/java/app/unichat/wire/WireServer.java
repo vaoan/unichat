@@ -147,6 +147,8 @@ public final class WireServer implements AutoCloseable {
     private final Turns answering;
     private final FileHandles files;
     private final Uploads uploads;
+    /** Where a slow call is said ({@link SlowCalls}). */
+    private volatile SlowCalls slow = SlowCalls.toLog();
 
     private WireServer(HttpServer http, String token, Map<String, Role> roles, Limits limits, Path uploads) {
         this.http = http;
@@ -225,6 +227,9 @@ public final class WireServer implements AutoCloseable {
     /** How many calls wait for their turn to have their answer built. */
     int waitingToAnswer() { return answering.waiting(); }
 
+    /** Says the calls slower than {@code after} to {@code log} instead (tests). */
+    void sayCallsSlowerThan(Duration after, java.util.function.Consumer<String> log) { slow = new SlowCalls(after, log); }
+
     /** How many roles it handed out (each object once). */
     long rolesHandedOut() { return refs.get(); }
 
@@ -258,15 +263,23 @@ public final class WireServer implements AutoCloseable {
      * no other waiting: each connection then holds its own answer's bytes until they're written.
      */
     private byte[] answer(byte[] read, String window, WireJson.@Nullable FileNames names) throws IOException {
+        long start = System.nanoTime();
         ObjectNode answer = JSON.createObjectNode();
+        String what = "?";
         Value v;
         try {
-            v = call(JSON.readTree(read), window, names);
+            JsonNode asked = java.util.Objects.requireNonNull(JSON.readTree(read), "no call in the body"); // refused as a bad call
+            what = asked.path("role").asText() + "." + asked.path("method").asText();
+            v = call(asked, window, names);
         } catch (Exception e) {
             failed(answer, e);
+            slow.ended(what, window, start, 0);
             return JSON.writeValueAsBytes(answer);
         }
-        return answering.take(() -> {
+        long queued = System.nanoTime();
+        long[] turn = {queued};
+        byte[] bytes = answering.take(() -> {
+            turn[0] = System.nanoTime();
             try {
                 answered(answer, v, names);
             } catch (IOException | RuntimeException e) {
@@ -274,6 +287,8 @@ public final class WireServer implements AutoCloseable {
             }
             return JSON.writeValueAsBytes(answer);
         });
+        if (v.method().getReturnType() != CompletableFuture.class) slow.ended(what, window, start, turn[0] - queued);
+        return bytes;
     }
 
     /** The call's bytes, or null after refusing one bigger than {@link Limits#bodyBytes} (413), before reading it. */

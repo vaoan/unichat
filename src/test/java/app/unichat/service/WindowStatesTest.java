@@ -370,4 +370,113 @@ class WindowStatesTest {
         assertEquals(w.place(), told.getLast());
         assertNull(told.getLast().chatId(), "the chat went last");
     }
+
+    /** What another computer left, and where each chat is read as every computer knows it, outlive a restart. */
+    @Test
+    void placesThatCameAndThoseCarriedAreKeptAcrossARestart() {
+        Path file = dir.resolve("windows.json");
+        WindowStates s = new WindowStates(file);
+        assertTrue(s.placeCame("telegram:1", null, "\"newest\"", "!one", "$m3"));
+        s.flush();
+        WindowStates again = new WindowStates(file);
+        assertEquals("\"newest\"", again.placeByKey("telegram:1"));
+        assertEquals("$m3", again.of("java").scrolled("!one"));
+        assertEquals("$m3", again.of("java").openedAt("!one"), "and where the next window opening it starts");
+        List<String> told = new ArrayList<>();
+        again.onScrolled((chat, at) -> told.add(chat));
+        again.of("java").scrolledTo("!one", "$m3");
+        assertEquals(List.of(), told, "and that it's still the other computer's");
+    }
+
+    /** Read here first, where another computer left it is no longer where it opens: what the person read here is theirs. */
+    @Test
+    void aPlaceThatCameGoesOnceTheChatIsReadHere() {
+        WindowStates s = states();
+        assertTrue(s.placeCame("telegram:1", null, "\"newest\"", "!one", "$m3"));
+        s.of("java").scrolledTo("!one", "$m5");
+        assertEquals("", s.of("java").openedAt("!one"));
+        assertEquals("$m5", s.of("java").scrolled("!one"));
+    }
+
+    /** Taken in only where the round found it: one the person left meanwhile is never overwritten. */
+    @Test
+    void aPlaceTheRoundDidntReadIsNeverOverwritten() {
+        WindowStates s = states();
+        s.placeByKey("telegram:1", "\"newest\"");
+        assertFalse(s.placeCame("telegram:1", null, "{\"at\":1}", "!one", "$m3"));
+        assertEquals("\"newest\"", s.placeByKey("telegram:1"));
+        assertEquals("", s.of("java").openedAt("!one"));
+        assertTrue(s.placeCame("telegram:1", "\"newest\"", "{\"at\":1}", "!one", "$m3"));
+        assertEquals("$m3", s.of("java").openedAt("!one"));
+    }
+
+    /** Left where another computer's place was found, it's still that computer's: only one the person moved to is told. */
+    @Test
+    void onlyAPlaceThePersonMovedToIsTold() {
+        WindowStates s = states();
+        List<String> told = new ArrayList<>();
+        s.onScrolled((chat, at) -> told.add(chat + " " + at));
+        assertTrue(s.placeCame("telegram:1", null, "{\"at\":1}", "!one", "$m3"));
+        s.of("java").scrolledTo("!one", "$m3"); // opened there, left unread further
+        assertEquals(List.of(), told, "found here, not the person's: never sent back as this computer's");
+        s.of("java").scrolledTo("!one", "$m4");
+        s.of("java").scrolledTo("!one", "$m4");
+        assertEquals(List.of("!one $m4", "!one $m4"), told, "the person's, each time");
+    }
+
+    /** One coming while a window tells where the chat is read waits: what the person did goes up instead. */
+    @Test
+    void aPlaceComingWhileOneIsToldIsNotTaken() {
+        WindowStates s = states();
+        List<Boolean> taken = new ArrayList<>();
+        s.onScrolled((chat, at) -> {
+            taken.add(s.placeCame("telegram:1", null, "\"newest\"", chat, ""));
+            s.placeByKey("telegram:1", "{\"at\":5}"); // what the person left, told
+        });
+        s.of("java").scrolledTo("!one", "$m4");
+        assertEquals(List.of(false), taken);
+        assertEquals("$m4", s.of("java").scrolled("!one"));
+        assertEquals("{\"at\":5}", s.placeByKey("telegram:1"));
+    }
+
+    /** A chat gone while its place was told takes nothing that came meanwhile with it. */
+    @Test
+    void aPlaceThatCameForAChatGoneWhileToldIsDropped() {
+        WindowStates s = states();
+        s.onScrolled((chat, at) -> {
+            s.placeCame("telegram:1", null, "{\"at\":9}", chat, "$m9");
+            s.chatGone(chat);
+        });
+        s.of("java").scrolledTo("!one", "$m4");
+        assertNull(s.placeByKey("telegram:1"));
+        assertEquals("", s.of("java").scrolled("!one"));
+        assertEquals("", s.of("java").openedAt("!one"));
+    }
+
+    /** A tell that changed nothing kept (the place already told) leaves the other computer's, the later, taken after it. */
+    @Test
+    void aPlaceComingWhileTheSameOneIsToldAgainIsTakenOnceTold() {
+        WindowStates s = states();
+        s.placeByKey("telegram:1", "{\"at\":5}");
+        List<Boolean> taken = new ArrayList<>();
+        s.onScrolled((chat, at) -> {
+            taken.add(s.placeCame("telegram:1", "{\"at\":5}", "{\"at\":9}", chat, "$m9"));
+            s.placeByKey("telegram:1", "{\"at\":5}"); // the same again: nothing changes
+        });
+        s.of("java").scrolledTo("!one", "$m4");
+        assertEquals(List.of(false), taken, "not while told");
+        assertEquals("{\"at\":9}", s.placeByKey("telegram:1"), "then: never this computer's older one sent over it");
+        assertEquals("$m9", s.of("java").scrolled("!one"));
+    }
+
+    /** A chat left: its place by key goes (the account's stays for the other computers). */
+    @Test
+    void placesOfChatsNotHereGo() {
+        WindowStates s = states();
+        s.placeByKey("telegram:1", "\"newest\"");
+        s.placeByKey("telegram:2", "\"newest\"");
+        assertTrue(s.placesOnlyOf(java.util.Set.of("telegram:1")));
+        assertEquals(java.util.Map.of("telegram:1", "\"newest\""), s.placesByKey());
+        assertFalse(s.placesOnlyOf(java.util.Set.of("telegram:1")));
+    }
 }
