@@ -14,6 +14,7 @@ import javafx.scene.layout.VBox;
 import javafx.scene.robot.Robot;
 import javafx.stage.Stage;
 import javafx.stage.Window;
+import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.condition.EnabledIfSystemProperty;
 import org.jspecify.annotations.Nullable;
@@ -29,6 +30,13 @@ import static org.junit.jupiter.api.Assertions.assertFalse;
 // The real mouse and keyboard and macOS activating the app: only on the real display, so only when the person runs it.
 @EnabledIfSystemProperty(named = "unichat.realInputTests", matches = "true")
 class MenuDismissUiTest {
+    private Runnable uninstall = () -> { };
+
+    @AfterEach
+    void letGo() throws InterruptedException {
+        FxWait.onFx(() -> uninstall.run()); // later tests' windows and menus aren't watched by this one's
+    }
+
     @Test
     void aClickOutsideOrEscapeClosesTheMenu() throws Exception {
         try {
@@ -51,7 +59,7 @@ class MenuDismissUiTest {
             stage[0].setX(200);
             stage[0].setY(200);
             stage[0].show();
-            AppWindows.install(stage[0]);
+            uninstall = AppWindows.install(stage[0]);
             return b;
         });
         FxWait.settled();

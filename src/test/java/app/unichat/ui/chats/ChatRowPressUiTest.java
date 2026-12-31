@@ -60,7 +60,7 @@ class ChatRowPressUiTest {
     }
 
     @Test
-    @Covers("chats/ChatMenus.java:drawn.tick")
+    @Covers({"chats/ChatMenus.java:drawn.tick", "chats/ChatMenus.java:drawn.sub"})
     void aFoldersTickInARowsMenuPutsTheChatInIt() throws Exception {
         MockChatService svc = new MockChatService();
         String work = svc.createFolder("Trabajo");

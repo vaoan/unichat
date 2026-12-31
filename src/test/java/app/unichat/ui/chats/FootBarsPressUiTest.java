@@ -5,18 +5,16 @@ import app.unichat.model.Network;
 import app.unichat.ui.Covers;
 import app.unichat.ui.FxWait;
 import app.unichat.ui.Person;
+import app.unichat.ui.PersonStage;
 import app.unichat.ui.PersonWindow;
 import app.unichat.ui.TaskBar;
 import javafx.scene.Node;
 import javafx.scene.Parent;
-import javafx.scene.Scene;
 import javafx.scene.control.Button;
 import javafx.scene.control.Hyperlink;
 import javafx.scene.layout.VBox;
-import javafx.stage.Stage;
 import org.jspecify.annotations.Nullable;
 import org.junit.jupiter.api.AfterEach;
-import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.condition.EnabledIfSystemProperty;
 
@@ -31,37 +29,17 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
  */
 @EnabledIfSystemProperty(named = "unichat.uiTests", matches = "true")
 class FootBarsPressUiTest {
-    private @Nullable Stage stage;
-    private @Nullable Person person;
-
-    @BeforeEach
-    void toolkit() throws Exception {
-        PersonWindow.toolkit();
-    }
+    private @Nullable PersonStage shown;
 
     @AfterEach
     void close() throws Exception {
-        try {
-            if (person != null) person.close();
-        } finally {
-            FxWait.onFx(() -> { if (stage != null) stage.close(); });
-        }
+        if (shown != null) shown.close();
     }
 
     /** {@code bar} alone in a window on the headless screen, and a person at it. */
     private Person show(Parent bar) throws InterruptedException {
-        FxWait.onFx(() -> {
-            Stage st = new Stage();
-            st.setOpacity(0);
-            st.setScene(new Scene(new VBox(bar), 700, 200));
-            st.setX(100);
-            st.setY(100);
-            st.show();
-            stage = st;
-        });
-        FxWait.settled();
-        person = new Person();
-        return person;
+        shown = PersonStage.show(new VBox(bar), 700, 200);
+        return shown.person;
     }
 
     private static Button button(Parent in, String a11y) throws InterruptedException {
