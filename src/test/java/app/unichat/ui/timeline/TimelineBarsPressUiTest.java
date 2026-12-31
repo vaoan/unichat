@@ -84,7 +84,7 @@ class TimelineBarsPressUiTest {
         Node thumb = FxWait.fx(() -> w.view.lookupAll(".timeline .scroll-bar").stream()
                 .filter(n -> n instanceof javafx.scene.control.ScrollBar b && b.getOrientation() == javafx.geometry.Orientation.VERTICAL)
                 .map(n -> n.lookup(".thumb")).findFirst().orElseThrow());
-        w.person.drag(thumb, -150);
+        w.person.drag(thumb, 0, -150);
         FxWait.until("dragged up: no longer following", () -> !following(w));
         String top = FxWait.fx(() -> w.view.thread().readingAt());
         FxWait.settled();

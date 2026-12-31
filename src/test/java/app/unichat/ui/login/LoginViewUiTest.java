@@ -29,7 +29,7 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 @EnabledIfSystemProperty(named = "unichat.uiTests", matches = "true")
 class LoginViewUiTest {
     /** A welcome that answers with what the test gives it, and records what it was asked. */
-    private static final class Fake implements Welcome {
+    static final class Fake implements Welcome {
         final boolean local;
         final @Nullable String fails;
         final List<String> asked = new CopyOnWriteArrayList<>();

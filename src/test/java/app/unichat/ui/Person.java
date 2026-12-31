@@ -60,23 +60,9 @@ public final class Person {
         press(n, MouseButton.SECONDARY);
     }
 
-    /** {@code n} pressed, the pointer moved {@code dy} down (up when negative) with the button held, a step at a time, and let go. */
-    public void drag(Node n, double dy) throws InterruptedException {
-        Point2D from = FxWait.fx(() -> middle(n));
-        hover(n);
-        act(() -> robot.mousePress(MouseButton.PRIMARY));
-        FxWait.settled();
-        for (int i = 1; i <= 4; i++) moveTo(from.getX(), from.getY() + dy * i / 4);
-        act(() -> robot.mouseRelease(MouseButton.PRIMARY));
-        FxWait.settled();
-    }
-
     /** The main button pressed and let go wherever the pointer is (a spot beside what's there, as on a dimmed screen). */
     public void pressHere() throws InterruptedException {
-        act(() -> robot.mousePress(MouseButton.PRIMARY));
-        FxWait.settled();
-        act(() -> robot.mouseRelease(MouseButton.PRIMARY));
-        FxWait.settled();
+        pressAndLetGo(MouseButton.PRIMARY);
     }
 
     /** {@code n} pressed twice in a row, as a double click. */
@@ -90,6 +76,11 @@ public final class Person {
     private void press(Node n, MouseButton button) throws InterruptedException {
         hover(n);
         assertTrue(FxWait.fx(() -> !n.isDisabled() && n.isVisible()), "pressed while it can't be: " + n);
+        pressAndLetGo(button);
+    }
+
+    /** {@code button} pressed where the pointer is and let go, each step on its own frame. */
+    private void pressAndLetGo(MouseButton button) throws InterruptedException {
         act(() -> robot.mousePress(button));
         FxWait.settled();
         act(() -> robot.mouseRelease(button));
@@ -100,19 +91,16 @@ public final class Person {
     public void pressAt(Node n, double x, double y) throws InterruptedException {
         Point2D p = FxWait.fx(() -> n.localToScreen(x, y));
         moveTo(p.getX(), p.getY());
-        act(() -> robot.mousePress(MouseButton.PRIMARY));
-        FxWait.settled();
-        act(() -> robot.mouseRelease(MouseButton.PRIMARY));
-        FxWait.settled();
+        pressAndLetGo(MouseButton.PRIMARY);
     }
 
-    /** {@code n} pressed in its middle, the pointer moved {@code dx, dy} with the button down, and let go there: a drag. */
+    /** {@code n} pressed in its middle, the pointer moved {@code dx, dy} with the button down, a step at a time, and let go there: a drag. */
     public void drag(Node n, double dx, double dy) throws InterruptedException {
         Point2D from = FxWait.fx(() -> middle(n));
         moveTo(from.getX(), from.getY());
         act(() -> robot.mousePress(MouseButton.PRIMARY));
         FxWait.settled();
-        moveTo(from.getX() + dx, from.getY() + dy);
+        for (int i = 1; i <= 4; i++) moveTo(from.getX() + dx * i / 4, from.getY() + dy * i / 4);
         act(() -> robot.mouseRelease(MouseButton.PRIMARY));
         FxWait.settled();
     }
@@ -145,13 +133,6 @@ public final class Person {
     /** Forgets what was thrown so far: for a test whose point was a throw. */
     void forget() {
         failures.clear();
-    }
-
-    /** What was thrown on the UI thread so far, taken (no longer failing the test): for a step known to throw there. */
-    public List<Throwable> takeErrors() {
-        List<Throwable> taken = List.copyOf(failures);
-        failures.removeAll(taken);
-        return taken;
     }
 
     /** The pointer to {@code x, y} of the screen. */
@@ -252,6 +233,16 @@ public final class Person {
         return opened(control, before);
     }
 
+    /**
+     * The same through a right-click on {@code control}, for a menu shown over {@code owner} instead (a tile's library menu
+     * is the window's root's, so it takes the window's styles).
+     */
+    public Opened opensByRightPress(Node control, Node owner) throws InterruptedException {
+        List<Window> before = FxWait.fx(Person::showing);
+        rightPress(control);
+        return opened(owner, control, before);
+    }
+
     /** The same through keys, with the keyboard on {@code owner} (the menu key, Enter on a row). */
     public Opened opensByKeys(Node owner, KeyCode... chord) throws InterruptedException {
         List<Window> before = FxWait.fx(Person::showing);
@@ -270,8 +261,13 @@ public final class Person {
     }
 
     private Opened opened(Node owner, List<Window> before) throws InterruptedException {
+        return opened(owner, owner, before);
+    }
+
+    /** What {@code owner} opened, which {@code from} was pressed for (the pointer leaves {@code from}). */
+    private Opened opened(Node owner, Node from, List<Window> before) throws InterruptedException {
         FxWait.until("something opens from " + owner, () -> openedBy(owner, before) != null);
-        return new Opened(owner, app.unichat.Present.of(FxWait.<@Nullable PopupWindow, RuntimeException>fx(() -> openedBy(owner, before))), before);
+        return new Opened(from, app.unichat.Present.of(FxWait.<@Nullable PopupWindow, RuntimeException>fx(() -> openedBy(owner, before))), before);
     }
 
     /**

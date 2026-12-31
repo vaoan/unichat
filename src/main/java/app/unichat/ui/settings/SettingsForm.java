@@ -1,22 +1,13 @@
 package app.unichat.ui.settings;
 
-import app.unichat.ui.Chips;
 import app.unichat.ui.Labels;
 import javafx.scene.Node;
-import javafx.scene.control.CheckBox;
 import javafx.scene.control.Label;
-import javafx.scene.control.ToggleButton;
-import javafx.scene.control.ToggleGroup;
-import javafx.scene.layout.FlowPane;
 import javafx.scene.layout.Region;
 import javafx.scene.layout.VBox;
 import org.jspecify.annotations.Nullable;
 
-import java.util.List;
-import java.util.function.Consumer;
-import java.util.function.Function;
-
-/** What the settings pages are made of: a page, its groups and rows, and the controls that write a setting. */
+/** What the settings pages are made of: a page, its groups and rows (each control is the core's item, {@link ItemControls}). */
 final class SettingsForm {
     private SettingsForm() {}
 
@@ -73,33 +64,5 @@ final class SettingsForm {
         VBox row = new VBox(8, content);
         row.getStyleClass().add("settings-row");
         return row;
-    }
-
-    static CheckBox toggle(boolean value, Consumer<Boolean> save) {
-        CheckBox c = new CheckBox();
-        c.getStyleClass().add("switch");
-        c.setSelected(value);
-        c.selectedProperty().addListener((o, a, b) -> save.accept(b));
-        return c;
-    }
-
-    /** One choice out of {@code values} as a row of chips, each read out as "{@code accessible}: its label". */
-    static <T> Node chips(String accessible, List<T> values, Function<T, String> label, T current, Consumer<T> save) {
-        return chips(accessible, values, label, v -> accessible + ": " + label.apply(v), current, save);
-    }
-
-    /** The same, with what a screen reader says for each chip when its label alone isn't enough. */
-    static <T> Node chips(String accessible, List<T> values, Function<T, String> label, Function<T, String> spoken, T current, Consumer<T> save) {
-        ToggleGroup tg = new ToggleGroup();
-        FlowPane box = new FlowPane(6, 6);
-        // Wraps instead of widening the page (row() pins controls to their preferred width).
-        box.setPrefWrapLength(240);
-        box.setAccessibleText(accessible);
-        for (T v : values) {
-            ToggleButton b = Chips.sticky(label.apply(v), tg, v.equals(current), () -> save.accept(v));
-            b.setAccessibleText(spoken.apply(v));
-            box.getChildren().add(b);
-        }
-        return box;
     }
 }
