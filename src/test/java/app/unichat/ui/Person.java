@@ -217,11 +217,11 @@ public final class Person {
     }
 
     /**
-     * The shortcut key with {@code more}: ⌘ on a Mac, Ctrl elsewhere. Both are pressed, so it's the shortcut on any system
-     * the tests run on ({@code Shortcuts.name} reads an event with both as the shortcut's).
+     * The shortcut key with {@code more}: ⌘ on a Mac, Ctrl elsewhere, the one key alone (with both, Linux's Ctrl+F has
+     * a Meta it doesn't take). The headless robot's ⌘ is {@code COMMAND}: its {@code META} sets no modifier at all.
      */
     public void shortcut(KeyCode... more) throws InterruptedException {
-        List<KeyCode> chord = new ArrayList<>(List.of(KeyCode.CONTROL, KeyCode.META));
+        List<KeyCode> chord = new ArrayList<>(List.of(app.unichat.support.Os.mac() ? KeyCode.COMMAND : KeyCode.CONTROL));
         chord.addAll(List.of(more));
         keys(chord.toArray(KeyCode[]::new));
     }
