@@ -267,7 +267,7 @@ class WireDeadlineTest {
                     }
                     int length = 0;
                     for (String line : head.split("\r\n")) {
-                        if (line.toLowerCase(java.util.Locale.ROOT).startsWith("content-length:")) length = Integer.parseInt(line.substring(15).trim());
+                        if (line.toLowerCase(java.util.Locale.ROOT).startsWith("content-length:")) length = Integer.parseInt(line.substring(15).trim()); // lgtm[java/uncaught-number-format-exception] the JDK client's own header, a test fake
                     }
                     in.readNBytes(length);
                     if (calls.incrementAndGet() == 1) return; // dies unanswered

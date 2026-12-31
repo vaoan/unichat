@@ -17,7 +17,7 @@ public final class Requests {
      */
     @SuppressFBWarnings(value = "IMPROPER_UNICODE", justification = "a URI's scheme is ASCII letters; it only tells plain http from the rest")
     public static HttpRequest.Builder to(URI uri) {
-        HttpRequest.Builder b = HttpRequest.newBuilder(uri);
+        HttpRequest.Builder b = HttpRequest.newBuilder(uri); // lesson-ok: plain-http-request the one place that builds them
         return "http".equalsIgnoreCase(uri.getScheme()) ? b.version(HttpClient.Version.HTTP_1_1) : b;
     }
 }

@@ -39,6 +39,10 @@ final class FakePCloud implements AutoCloseable {
 
     private void handle(HttpExchange x) throws IOException {
         try (x) {
+            if (x.getRequestHeaders().containsKey("Upgrade")) { // HTTP/2 offered over plain http: refused (FakeDav says why)
+                x.sendResponseHeaders(505, -1);
+                return;
+            }
             String method = x.getRequestURI().getPath().substring(1);
             Map<String, String> q = query(x.getRequestURI().getRawQuery());
             byte[] body = x.getRequestBody().readAllBytes();

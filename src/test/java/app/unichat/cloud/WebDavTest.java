@@ -43,6 +43,22 @@ class WebDavTest {
         }
     }
 
+    /**
+     * Over plain http every request asks for HTTP/1.1, never offering HTTP/2 ("Upgrade: h2c"): a WebDAV on the person's
+     * PC never answered one that did, and every cloud test waited 30 s and failed (2026-12-31). FakeDav refuses it.
+     */
+    @Test
+    void everyRequestIsPlainHttp11() throws Exception {
+        try (FakeDav cloud = new FakeDav("u", "p")) {
+            WebDav dav = new WebDav(cloud.url(), "u", "p");
+            dav.check();
+            StorageListing.check(dav);
+            StorageMoving.check(dav);
+            StorageDeleting.check(dav);
+            assertEquals(0, cloud.upgradesOffered.get());
+        }
+    }
+
     @Test
     void aFolderIsListed() throws Exception {
         try (FakeDav cloud = new FakeDav("u", "p")) {

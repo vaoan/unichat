@@ -54,7 +54,7 @@ class LessonsTest {
             Map.entry("httpclient-close-waits", new String[] {"src/main/java/app/unichat/wire/X.java", "        http.close();"}),
             Map.entry("http-answer-whole", new String[] {"src/main/java/app/unichat/wire/X.java", "        x.getResponseBody().write(body);"}),
             Map.entry("homeserver-env", new String[] {"src/main/java/app/unichat/server/X.java", "        supervisor.start(HOMESERVER, hs, command, hs.resolve(\"tuwunel.log\"));"}),
-            Map.entry("plain-http-request", new String[] {"src/main/java/app/unichat/server/X.java", "        http.send(HttpRequest.newBuilder(uri).build(), handler);"}),
+            Map.entry("plain-http-request", new String[] {"src/main/java/app/unichat/cloud/X.java", "        http.send(HttpRequest.newBuilder(uri).build(), handler);"}),
             Map.entry("process-destroy-closes-output",new String[] {"src/main/java/app/unichat/server/X.java", "        p.destroy();"}),
             Map.entry("copy-then-read-live-size", new String[] {"src/test/java/X.java", "        List.copyOf(server.log).subList(from, server.log.size());"}), // lesson-ok: copy-then-read-live-size
             Map.entry("test-sleep", new String[] {"src/test/java/X.java", "        Thread.sleep(200);"}), // lesson-ok: test-sleep

@@ -2,6 +2,7 @@ package app.unichat.cloud;
 
 import app.unichat.support.HttpClients;
 import app.unichat.support.I18n;
+import app.unichat.support.Requests;
 import app.unichat.support.Urls;
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
@@ -159,7 +160,7 @@ public final class PCloudApi implements Storage {
         int slash = p.lastIndexOf('/');
         String folder = slash <= 0 ? "/" : p.substring(0, slash);
         String query = "path=" + Urls.enc(folder) + "&filename=" + Urls.enc(p.substring(slash + 1)) + "&nopartial=1";
-        result(send(HttpRequest.newBuilder(URI.create(host + "/uploadfile?" + query)).PUT(body), false));
+        result(send(Requests.to(URI.create(host + "/uploadfile?" + query)).PUT(body), false));
     }
 
     @Override
@@ -205,7 +206,7 @@ public final class PCloudApi implements Storage {
     }
 
     private JsonNode call(String method, String query) throws IOException {
-        return result(send(HttpRequest.newBuilder(URI.create(host + "/" + method + (query.isEmpty() ? "" : "?" + query))).GET(), true));
+        return result(send(Requests.to(URI.create(host + "/" + method + (query.isEmpty() ? "" : "?" + query))).GET(), true));
     }
 
     /** pCloud answers 200 with {"result": 0} or an error number: none, missing, or why, in the person's words. */
@@ -239,7 +240,7 @@ public final class PCloudApi implements Storage {
     }
 
     private <T> HttpResponse<T> download(URI where, HttpResponse.BodyHandler<T> body) throws IOException {
-        return Http.send(HttpClients.Kind.WEB.client(), HttpRequest.newBuilder(where).GET().build(), body);
+        return Http.send(HttpClients.Kind.WEB.client(), Requests.to(where).GET().build(), body);
     }
 
     private static String abs(String path) {

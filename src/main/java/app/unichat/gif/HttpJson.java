@@ -2,12 +2,12 @@ package app.unichat.gif;
 
 import app.unichat.support.HttpClients;
 
+import app.unichat.support.Requests;
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
 
 import java.io.IOException;
 import java.net.URI;
-import java.net.http.HttpRequest;
 import java.net.http.HttpResponse;
 import java.time.Duration;
 import org.jspecify.annotations.Nullable;
@@ -24,7 +24,7 @@ final class HttpJson {
 
     static JsonNode get(String url) throws IOException, InterruptedException {
         HttpResponse<java.io.InputStream> r = HttpClients.Kind.WEB.client().send(
-                HttpRequest.newBuilder(URI.create(url)).timeout(Duration.ofSeconds(8)).build(), HttpResponse.BodyHandlers.ofInputStream());
+                Requests.to(URI.create(url)).timeout(Duration.ofSeconds(8)).build(), HttpResponse.BodyHandlers.ofInputStream());
         try (java.io.InputStream in = new app.unichat.support.BoundedBody(r.body(), MAX_BYTES, BODY)) {
             if (r.statusCode() != 200) throw new IOException("HTTP " + r.statusCode());
             return JSON.readTree(in);

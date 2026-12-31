@@ -75,7 +75,7 @@ public final class SameOriginRedirects {
         boolean same = sameOrigin(asked.uri(), to);
         // A write follows only its own origin's 307 or 308, as it was: any other redirect would judge it by another page.
         if (!reads && !(same && (status == 307 || status == 308))) return null;
-        return HttpRequest.newBuilder(asked, (name, value) -> same || HARMLESS.contains(name.toLowerCase(Locale.ROOT))).uri(to).build();
+        return HttpRequest.newBuilder(asked, (name, value) -> same || HARMLESS.contains(name.toLowerCase(Locale.ROOT))).uri(to).build(); // lesson-ok: plain-http-request a copy keeps its version (https never goes to http)
     }
 
     @SuppressFBWarnings(value = "IMPROPER_UNICODE", justification = "schemes and hosts java.net.URI parsed are ASCII: a host with any other letter (the Kelvin sign) has no host and is refused first")
