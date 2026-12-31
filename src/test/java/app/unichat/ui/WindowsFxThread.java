@@ -54,6 +54,7 @@ public final class WindowsFxThread implements InvocationInterceptor { // NOPMD: 
         return DONE.get();
     }
 
+    @SuppressWarnings({"PMD.MethodNamingConventions", "checkstyle:MethodName"}) // JNA binds each by its Win32 name
     interface Ole32 extends StdCallLibrary {
         Ole32 LIB = Native.load("ole32", Ole32.class);
 
