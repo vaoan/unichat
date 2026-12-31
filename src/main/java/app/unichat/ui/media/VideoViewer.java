@@ -122,7 +122,7 @@ final class VideoViewer {
                 // read as a video, then
             }
             if (movingPicture || image) showPicture(file, !image && !webm);
-            else Platform.runLater(() -> playVideo(file, true));
+            else Platform.runLater(() -> playVideo(file, file, true));
         });
     }
 
@@ -158,28 +158,33 @@ final class VideoViewer {
             MediaLog.failed(WHERE, "frames not read (" + e.getClass().getSimpleName() + ")", file, since, playable ? "the player" : "failure screen");
             if (!playable) fail(I18n.t("video.openFailed"), file);
             else Platform.runLater(() -> {
-                if (stage.isShowing()) playVideo(file, false);
+                if (stage.isShowing()) playVideo(file, file, false);
             });
         }
     }
 
-    /** @param mayConvert when its players failed, try once more through ffmpeg */
-    private void playVideo(Path file, boolean mayConvert) {
+    /**
+     * @param file what its players open: {@code original}, or the copy converted from it
+     * @param original the person's own file, what "open elsewhere" hands to the system's player: never the converted copy,
+     *                 the viewer's own stand-in for what JavaFX couldn't read
+     * @param mayConvert when its players failed, try once more through ffmpeg
+     */
+    private void playVideo(Path file, Path original, boolean mayConvert) {
         PlayerTries<MediaPlayer> mine = new PlayerTries<>(WHERE, file, mayConvert ? "converting it" : "failure screen");
         tries = mine;
         mine.open(() -> stage.isShowing() && tries == mine, failed -> MediaPlayers.open(file, failed),
-                (p, failed) -> show(p, file, failed), (p, gone) -> {
+                (p, failed) -> show(p, original, failed), (p, gone) -> {
                     release();
                     preparing(); // its controls and picture go with it: nothing of a player being let go can be pressed
                     MediaPlayers.letGo(p, gone); // the one given: the one shown, or one that failed as it was made
                 }, _ -> {
                     if (mayConvert) convertAndPlay(file);
-                    else fail(I18n.t("video.unsupported"), file);
+                    else fail(I18n.t("video.unsupported"), original);
                 });
     }
 
-    /** {@code p} on the screen with its bar, asked to play; {@code failed} when it ends far too early. */
-    private void show(MediaPlayer p, Path file, Consumer<String> failed) {
+    /** {@code p} on the screen with its bar, asked to play; {@code failed} when it ends far too early; {@code original} is what "open elsewhere" opens. */
+    private void show(MediaPlayer p, Path original, Consumer<String> failed) {
         player = p;
         stage.getProperties().put(PLAYER, p);
         MediaView view = new MediaView(p);
@@ -188,7 +193,7 @@ final class VideoViewer {
         view.fitHeightProperty().bind(screen.heightProperty());
         view.setAccessibleText(I18n.t("video.title"));
         screen.getChildren().setAll(view);
-        VideoControls bar = new VideoControls(p, stage, view, screen, onSave, () -> openElsewhere.accept(file));
+        VideoControls bar = new VideoControls(p, stage, view, screen, onSave, () -> openElsewhere.accept(original));
         bar.repeat(repeating);
         bar.onSeek(MediaPlayers.endsEarly(p, () -> failed.accept("ended early")));
         controls = bar;
@@ -217,7 +222,7 @@ final class VideoViewer {
                 Path playable = VideoTranscoder.toPlayable(file, done ->
                         Platform.runLater(() -> what.setText(I18n.t("video.installingConverter", (int) (done * 100)))));
                 Platform.runLater(() -> {
-                    if (stage.isShowing()) playVideo(playable, false);
+                    if (stage.isShowing()) playVideo(playable, file, false);
                 });
             } catch (InterruptedException e) {
                 Thread.currentThread().interrupt();

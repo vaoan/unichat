@@ -258,16 +258,18 @@ class VideoUiTest {
         Stage viewer = fx(() -> VideoViewer.show(owner, CompletableFuture.completedFuture(clip), "clip", () -> { }, p -> { }));
         OwnPlayers.playing(viewer, "the video plays");
         FxWait.settled();
-        String where = fx(() -> {
+        // Read in the same turn as it's seen playing: a player failing after the wait above takes its bar with it.
+        java.util.concurrent.atomic.AtomicReference<String> where = new java.util.concurrent.atomic.AtomicReference<>("");
+        java.util.concurrent.atomic.AtomicBoolean inside = new java.util.concurrent.atomic.AtomicBoolean();
+        OwnPlayers.until(viewer, "its bar is drawn", () -> {
             Node bar = viewer.getScene().getRoot().lookup(".video-controls");
+            if (bar == null || !OwnPlayers.plays(viewer)) return false;
             javafx.geometry.Bounds b = bar.localToScene(bar.getBoundsInLocal());
-            return b.getMinY() + ".." + b.getMaxY() + " in " + viewer.getScene().getHeight();
+            where.set(b.getMinY() + ".." + b.getMaxY() + " in " + viewer.getScene().getHeight());
+            inside.set(b.getHeight() > 0 && b.getMaxY() <= viewer.getScene().getHeight() + 0.5);
+            return true;
         });
-        assertTrue(fx(() -> {
-            Node bar = viewer.getScene().getRoot().lookup(".video-controls");
-            javafx.geometry.Bounds b = bar.localToScene(bar.getBoundsInLocal());
-            return b.getHeight() > 0 && b.getMaxY() <= viewer.getScene().getHeight() + 0.5;
-        }), "the controls are inside the window: " + where);
+        assertTrue(inside.get(), "the controls are inside the window: " + where.get());
         FxWait.onFx(() -> {
             viewer.close();
             owner.close();
@@ -511,8 +513,15 @@ class VideoUiTest {
         org.junit.jupiter.api.Assumptions.assumeTrue(make.waitFor() == 0, "can't make a WebM");
         StackPane root = fx(StackPane::new);
         Stage owner = window(root);
-        Stage viewer = fx(() -> VideoViewer.show(owner, CompletableFuture.completedFuture(webm), "video", null, p -> { }));
+        java.util.List<Path> elsewhere = new java.util.concurrent.CopyOnWriteArrayList<>();
+        Stage viewer = fx(() -> VideoViewer.show(owner, CompletableFuture.completedFuture(webm), "video", null, elsewhere::add));
         OwnPlayers.playing(viewer, "plays converted");
+        // The person's own file goes to the system's player, never the viewer's converted stand-in for it.
+        javafx.scene.control.Button open = (javafx.scene.control.Button) app.unichat.ui.PersonWindow.control(
+                fx(() -> viewer.getScene().getRoot()), app.unichat.support.I18n.t("video.openElsewhere"));
+        FxWait.onFx(open::fire);
+        FxWait.until("handed to the system's player", () -> elsewhere.size() == 1);
+        assertEquals(webm, elsewhere.getFirst(), "its own file, not the converted copy");
         FxWait.onFx(() -> {
             viewer.close();
             owner.close();
