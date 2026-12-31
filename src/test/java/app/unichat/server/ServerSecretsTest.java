@@ -51,12 +51,16 @@ class ServerSecretsTest {
     /** It's the folder the default server folder is in; a server folder the person chose has none of Unichat's above it. */
     @Test
     void theServersOwnFolderIsTheDefaultsParentOnly() {
-        Path windows = Platform.WINDOWS_AMD64.dataDir(null, "C:\\Users\\ana", "C:\\Users\\ana\\AppData\\Local");
-        assertEquals(Path.of("C:\\Users\\ana\\AppData\\Local", "Unichat", "server"), windows);
-        assertEquals(Path.of("C:\\Users\\ana\\AppData\\Local", "Unichat"), Platform.ownFolder(null, windows));
-        assertEquals(Path.of("/Users/ana", "Library", "Application Support", "Unichat", "server"), Platform.MAC_ARM64.dataDir(null, "/Users/ana", null));
-        assertEquals(Path.of("D:\\servers\\u"), Platform.WINDOWS_AMD64.dataDir("D:\\servers\\u", "C:\\Users\\ana", null));
-        assertNull(Platform.ownFolder("D:\\servers\\u", Path.of("D:\\servers\\u")));
+        String home = dir.resolve("ana").toString();
+        String local = dir.resolve("ana").resolve("Local").toString();
+        Path windows = Platform.WINDOWS_AMD64.dataDir(null, home, local);
+        assertEquals(Path.of(local, "Unichat", "server"), windows);
+        assertEquals(Path.of(local, "Unichat"), Platform.ownFolder(null, windows));
+        assertEquals(Path.of(home, "AppData", "Local", "Unichat", "server"), Platform.WINDOWS_AMD64.dataDir(null, home, null), "no %LOCALAPPDATA%");
+        assertEquals(Path.of(home, "Library", "Application Support", "Unichat", "server"), Platform.MAC_ARM64.dataDir(null, home, null));
+        String chosen = dir.resolve("servers").toString();
+        assertEquals(Path.of(chosen), Platform.WINDOWS_AMD64.dataDir(chosen, home, null));
+        assertNull(Platform.ownFolder(chosen, Path.of(chosen)), "a place the person chose: nothing of Unichat's above it");
     }
 
     @Test

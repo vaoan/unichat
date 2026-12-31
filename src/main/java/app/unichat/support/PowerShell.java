@@ -1,5 +1,7 @@
 package app.unichat.support;
 
+import edu.umd.cs.findbugs.annotations.SuppressFBWarnings;
+
 import java.util.List;
 import java.util.Map;
 
@@ -17,6 +19,7 @@ public final class PowerShell {
     }
 
     /** A process for {@code command}: when it's Windows PowerShell, with an environment of its own. */
+    @SuppressFBWarnings(value = "COMMAND_INJECTION", justification = "fixed commands (Windows PowerShell's own script, say, spd-say, espeak); what's said goes on stdin, never in an argument")
     public static ProcessBuilder process(List<String> command) {
         ProcessBuilder pb = new ProcessBuilder(command);
         if (!command.isEmpty() && command.getFirst().equals("powershell")) ownModules(pb.environment());
@@ -25,6 +28,6 @@ public final class PowerShell {
 
     /** {@code env} without what another PowerShell set for its own modules. */
     static void ownModules(Map<String, String> env) {
-        env.keySet().removeIf(k -> k.equalsIgnoreCase("PSModulePath"));
+        env.remove("PSModulePath"); // Windows' environment ignores case
     }
 }

@@ -1,7 +1,5 @@
 package app.unichat.support;
 
-import edu.umd.cs.findbugs.annotations.SuppressFBWarnings;
-
 import java.io.OutputStream;
 import java.nio.charset.StandardCharsets;
 import java.util.List;
@@ -58,7 +56,6 @@ public final class Speech {
     }
 
     /** Runs {@code voice} with the text on its stdin and waits for it; false (and one log line) when it can't. */
-    @SuppressFBWarnings(value = "COMMAND_INJECTION", justification = "a fixed command (say, spd-say or espeak); the text goes on stdin, never in an argument")
     static boolean speak(List<String> voice, String text) {
         try {
             Process p = PowerShell.process(voice).redirectErrorStream(true)

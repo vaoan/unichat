@@ -154,6 +154,7 @@ class ContractTest {
     }
 
     /** What git says, or null when it fails (no repository, no tag). */
+    @edu.umd.cs.findbugs.annotations.SuppressFBWarnings(value = "COMMAND_INJECTION", justification = "git with the test's own arguments")
     private static @Nullable String git(String... args) throws java.io.IOException, InterruptedException {
         List<String> command = new java.util.ArrayList<>(List.of("git"));
         command.addAll(List.of(args));

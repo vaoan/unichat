@@ -13,12 +13,10 @@ import static org.junit.jupiter.api.Assertions.assertFalse;
 class PowerShellTest {
     @Test
     void windowsPowerShellFindsItsOwnModules() {
-        Map<String, String> env = new HashMap<>(Map.of("PSModulePath", "C:\\Program Files\\PowerShell\\7\\Modules", "Psmodulepath", "x",
-                "PATH", "C:\\Windows"));
+        Map<String, String> env = new HashMap<>(Map.of("PSModulePath", "C:\\Program Files\\PowerShell\\7\\Modules", "PATH", "C:\\Windows"));
         PowerShell.ownModules(env);
         assertEquals(Map.of("PATH", "C:\\Windows"), env, "only its modules' path goes");
-        assertFalse(PowerShell.process(PowerShell.command("Get-Acl")).environment().keySet().stream()
-                .anyMatch(k -> k.equalsIgnoreCase("PSModulePath")));
+        assertFalse(PowerShell.process(PowerShell.command("Get-Acl")).environment().containsKey("PSModulePath"));
     }
 
     @Test
