@@ -33,12 +33,22 @@ final class ControlInventory {
 
     private static final Pattern SITE = Pattern.compile(
             "\\b(?:Icons\\.)?iconButton\\("
-            + "|\\bnew (?:Button|ToggleButton|MenuButton|SplitMenuButton|CheckBox|RadioButton|Hyperlink|MenuItem|CheckMenuItem|RadioMenuItem)\\b(?!\\[)"
+            + "|\\bnew (?:Button|ToggleButton|MenuButton|SplitMenuButton|CheckBox|RadioButton|Hyperlink|MenuItem|CheckMenuItem|RadioMenuItem|Menu|Slider)\\b(?!\\[)"
             + "|\\bChatMenus\\.item\\(|\\bChips\\.sticky\\("
             + "|\\bsetOn(?:MouseClicked|MousePressed|MouseReleased|ContextMenuRequested)\\("
             + "|addEvent(?:Handler|Filter)\\(MouseEvent\\.MOUSE_(?:CLICKED|PRESSED|RELEASED)");
     private static final Pattern TEXT_KEY = Pattern.compile("I18n\\.t\\(\"([^\"]+)\"");
     private static final Pattern ASSIGNED = Pattern.compile("(\\w+)\\s*=\\s*(?:new \\w+|(?:Icons\\.)?iconButton|ChatMenus\\.item|Chips\\.sticky)\\b");
+    /**
+     * A method or constructor's declaration (a class's own, or a nested class's at the next indent): what a control's key
+     * is named under, so a control added elsewhere in the file never takes another's key. A statement isn't one: no
+     * keyword first, no type before the name, no {@code =} or lambda.
+     */
+    private static final Pattern MEMBER = Pattern.compile("^(?: {4}| {8})(?!return\\b|if\\b|for\\b|while\\b|switch\\b|catch\\b|else\\b|try\\b"
+            + "|do\\b|new\\b|throw\\b|super\\b|this\\b|case\\b|yield\\b)"
+            + "(?:(?:public|protected|private|static|final|synchronized|abstract|default|native)\\s+)*"
+            + "(?:(?:<[^>]+>\\s+)?[\\w.]+(?:<[^=]*?>)?(?:\\[\\])*\\s+(\\w+)|([A-Z]\\w*))\\s*\\(");
+    private static final Pattern FIELD = Pattern.compile("^ {4}(?:private|public|protected|static|final)\\b.*=");
     private static final Pattern HANDLER = Pattern.compile("(?:(\\w+)\\.)?(setOn\\w+|addEvent(?:Handler|Filter))\\(");
 
     /**
@@ -46,9 +56,9 @@ final class ControlInventory {
      * is never pressed.
      */
     static final Map<String, String> NOT_CONTROLS = Map.of(
-            "Icons.java:site", "Icons.iconButton itself: each call is a control of its own",
-            "Chips.java:b", "Chips.sticky itself: each call is a control of its own",
-            "chats/ChatMenus.java:i", "ChatMenus.item itself: each call is a control of its own",
+            "Icons.java:iconButton.site", "Icons.iconButton itself: each call is a control of its own",
+            "Chips.java:sticky.b", "Chips.sticky itself: each call is a control of its own",
+            "chats/ChatMenus.java:item.i", "ChatMenus.item itself: each call is a control of its own",
             "emoji/EmojiGrid.java:probe", "never shown: it measures how big an emoji's button is",
             "key:BRING_FRONT", "the macOS helper's system-wide hotkey, never a key the window gets (desk/NativeBarHotkeyTest)");
 
@@ -80,13 +90,29 @@ final class ControlInventory {
             String line = lines.get(i);
             String code = line.strip();
             if (code.startsWith("*") || code.startsWith("/*") || code.startsWith("//") || !SITE.matcher(line).find()) continue;
-            String label = label(line);
+            String in = member(lines, i);
+            String label = (in.isEmpty() ? "" : in + ".") + label(line);
             int n = seen.getOrDefault(label, 0) + 1;
             seen.put(label, n);
             String key = name + ":" + label + (n > 1 ? "#" + n : "");
             if (!NOT_CONTROLS.containsKey(key)) out.add(new Control(key, name + ":" + (i + 1)));
         }
         return out;
+    }
+
+    /** The method or constructor line {@code i} is in ("" for a field's own initializer). */
+    static String member(List<String> lines, int i) {
+        if (FIELD.matcher(lines.get(i)).find()) return "";
+        for (int j = i; j >= 0; j--) {
+            String l = lines.get(j);
+            Matcher m = MEMBER.matcher(l);
+            String code = l.strip();
+            if (m.find() && !l.contains("->") && !l.substring(0, l.indexOf('(')).contains("=")
+                    && !code.startsWith("*") && !code.startsWith("/") && !code.startsWith("@")) {
+                return m.group(1) != null ? m.group(1) : m.group(2);
+            }
+        }
+        return "";
     }
 
     /** What names a control on its line: its text's key, the name it's kept under, or the handler it sets. */

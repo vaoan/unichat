@@ -33,7 +33,7 @@ class ChatRowPressUiTest {
     }
 
     @Test
-    @Covers("chats/ChatRowCell.java:setOnMouseClicked")
+    @Covers("chats/ChatRowCell.java:ChatRowCell.setOnMouseClicked")
     void aRowPressedOpensItsChat() throws Exception {
         PersonWindow pw = open(new MockChatService(), PersonWindow.FAMILY);
         Node andres = ChatsPress.row(pw, ".chat-list", ANDRES);
@@ -45,7 +45,7 @@ class ChatRowPressUiTest {
     }
 
     @Test
-    @Covers({"chats/ChatRowCell.java:setOnContextMenuRequested", "chats/ChatMenus.java:m"})
+    @Covers({"chats/ChatRowCell.java:ChatRowCell.setOnContextMenuRequested", "chats/ChatMenus.java:drawn.m"})
     void aRowsMenuStaysWhileThePointerGoesToItAndItsItemDoesWhatItSays() throws Exception {
         MockChatService svc = new MockChatService();
         PersonWindow pw = open(svc, PersonWindow.FAMILY);
@@ -60,7 +60,7 @@ class ChatRowPressUiTest {
     }
 
     @Test
-    @Covers("chats/ChatMenus.java:tick")
+    @Covers("chats/ChatMenus.java:drawn.tick")
     void aFoldersTickInARowsMenuPutsTheChatInIt() throws Exception {
         MockChatService svc = new MockChatService();
         String work = svc.createFolder("Trabajo");
@@ -74,7 +74,7 @@ class ChatRowPressUiTest {
     }
 
     @Test
-    @Covers("chats/ChatMenus.java:list.setOnContextMenuRequested")
+    @Covers("chats/ChatMenus.java:onMenuKey.list.setOnContextMenuRequested")
     void theMenuKeyOnTheListOpensTheSelectedRowsMenu() throws Exception {
         PersonWindow pw = open(new MockChatService(), PersonWindow.FAMILY);
         Node list = pw.find(".chat-list");

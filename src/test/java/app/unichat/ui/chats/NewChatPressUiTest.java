@@ -41,7 +41,7 @@ class NewChatPressUiTest {
     }
 
     @Test
-    @Covers({"chats/ChatListPane.java:chatList.newChat", "chats/NewChatPane.java:b", "chats/NewChatPane.java:setOnMouseClicked"})
+    @Covers({"chats/ChatListPane.java:chatList.newChat", "chats/NewChatPane.java:chips.b", "chats/NewChatPane.java:Cell.setOnMouseClicked"})
     void plusOpensNewChatANetworkListsItsContactsAndOneOpensItsChat() throws Exception {
         PersonWindow pw = w();
         Node plus = pw.control(I18n.t("chatList.newChat"));

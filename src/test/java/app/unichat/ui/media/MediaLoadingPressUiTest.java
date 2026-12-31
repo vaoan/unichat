@@ -57,7 +57,7 @@ class MediaLoadingPressUiTest {
     }
 
     @Test
-    @Covers({"media/MediaLoading.java:media.retry", "media/MediaLoading.java:retry.addEventHandler"})
+    @Covers({"media/MediaLoading.java:offerRetry.media.retry", "media/MediaLoading.java:offerRetry.retry.addEventHandler"})
     void tryAgainLoadsItAgainAndNeverReachesTheBox() throws Exception {
         AtomicInteger loads = new AtomicInteger();
         AtomicInteger boxClicks = new AtomicInteger();
@@ -89,7 +89,7 @@ class MediaLoadingPressUiTest {
     }
 
     @Test
-    @Covers("media/MediaTile.java:tile.setOnMouseClicked")
+    @Covers("media/MediaTile.java:of.tile.setOnMouseClicked")
     void aTilePressedWithThePointerDoesItsThingAndTheOtherButtonDoesNot() throws Exception {
         AtomicInteger acts = new AtomicInteger();
         StackPane tile = FxWait.fx(() -> {

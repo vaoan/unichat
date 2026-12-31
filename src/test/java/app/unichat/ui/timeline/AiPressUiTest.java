@@ -72,7 +72,7 @@ class AiPressUiTest {
     }
 
     @Test
-    @Covers({"timeline/AiReplyButton.java:button", "key:AI_DRAFT"})
+    @Covers({"timeline/AiReplyButton.java:AiReplyButton.button", "key:AI_DRAFT"})
     void theDraftButtonAndItsKeyWriteADraftInTheBox() throws Exception {
         TextArea box = emptied();
         Node draft = w().find(".composer-row .ai-button");
@@ -90,7 +90,7 @@ class AiPressUiTest {
     }
 
     @Test
-    @Covers({"timeline/AiReplyButton.java:button", "key:AI_FIX"})
+    @Covers({"timeline/AiReplyButton.java:AiReplyButton.button", "key:AI_FIX"})
     void theFixButtonAndItsKeyCorrectWhatsWritten() throws Exception {
         TextArea box = emptied();
         p().type("como estas");

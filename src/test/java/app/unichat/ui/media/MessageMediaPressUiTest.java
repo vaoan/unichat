@@ -108,7 +108,7 @@ class MessageMediaPressUiTest {
     }
 
     @Test
-    @Covers("media/MessageMedia.java:box.setOnMouseReleased")
+    @Covers("media/MessageMedia.java:clickable.box.setOnMouseReleased")
     void aPhotoPressedOnceOpensItsViewer() throws Exception {
         svc.receive(PersonWindow.FAMILY, m -> {
             m.setType(MessageType.IMAGE);
@@ -122,7 +122,7 @@ class MessageMediaPressUiTest {
     }
 
     @Test
-    @Covers("media/MessageMedia.java:box.setOnMouseClicked")
+    @Covers("media/MessageMedia.java:fileNode.box.setOnMouseClicked")
     void aFilesChipPressedOpensItWithTheSystemsApp() throws Exception {
         CompletableFuture<Path> opened = new CompletableFuture<>();
         Opening.openWith(opened::complete);
@@ -141,7 +141,7 @@ class MessageMediaPressUiTest {
     }
 
     @Test
-    @Covers("media/MessageMedia.java:action")
+    @Covers("media/MessageMedia.java:transcriptNode.action")
     void transcribeUnderAVoiceNoteAsksTheCore() throws Exception {
         svc.receive(PersonWindow.FAMILY, m -> {
             m.setType(MessageType.AUDIO);

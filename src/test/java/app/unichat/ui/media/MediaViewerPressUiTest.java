@@ -109,8 +109,8 @@ class MediaViewerPressUiTest {
     }
 
     @Test
-    @Covers({"media/MediaViewer.java:viewer.zoomIn", "media/MediaViewer.java:viewer.zoomOut", "media/MediaViewer.java:b",
-            "media/MediaViewer.java:viewer.rotate", "media/MediaViewer.java:message.saveAs"})
+    @Covers({"media/MediaViewer.java:bar.viewer.zoomIn", "media/MediaViewer.java:bar.viewer.zoomOut", "media/MediaViewer.java:textButton.b",
+            "media/MediaViewer.java:bar.viewer.rotate", "media/MediaViewer.java:bar.message.saveAs"})
     void theBarsButtonsZoomTurnAndSave() throws Exception {
         Stage v = viewer(1, 0);
         Person p = Present.of(person);
@@ -143,7 +143,7 @@ class MediaViewerPressUiTest {
     }
 
     @Test
-    @Covers({"media/MediaViewer.java:viewer.previous", "media/MediaViewer.java:viewer.next"})
+    @Covers({"media/MediaViewer.java:show.viewer.previous", "media/MediaViewer.java:show.viewer.next"})
     void theSideButtonsStepThroughThePictures() throws Exception {
         Stage v = viewer(3, 1);
         Person p = Present.of(person);
@@ -162,7 +162,7 @@ class MediaViewerPressUiTest {
     }
 
     @Test
-    @Covers("media/MediaViewer.java:video.fullScreen")
+    @Covers("media/MediaViewer.java:show.video.fullScreen")
     void theFullScreenButtonFillsTheScreenAndBack() throws Exception {
         Stage v = viewer(1, 0);
         Button full = button(v, I18n.t("video.fullScreen"));
@@ -175,7 +175,7 @@ class MediaViewerPressUiTest {
     }
 
     @Test
-    @Covers({"media/PhotoPane.java:setOnMousePressed", "media/PhotoPane.java:setOnMouseClicked"})
+    @Covers({"media/PhotoPane.java:PhotoPane.setOnMousePressed", "media/PhotoPane.java:PhotoPane.setOnMouseClicked"})
     void thePictureDragsDoubleClicksAndAClickBesideItCloses() throws Exception {
         Stage v = viewer(1, 0);
         Person p = Present.of(person);
@@ -194,7 +194,7 @@ class MediaViewerPressUiTest {
     }
 
     @Test
-    @Covers("media/MediaViewer.java:area.setOnMouseClicked")
+    @Covers("media/MediaViewer.java:show.area.setOnMouseClicked")
     void aClickBesideTheSpinnerClosesAViewerStillLoading() throws Exception {
         FxWait.onFx(() -> MediaViewer.show(Present.of(owner), new CompletableFuture<>(), "cargando", saves::incrementAndGet));
         FxWait.until("the viewer is up", () -> shown() != null);

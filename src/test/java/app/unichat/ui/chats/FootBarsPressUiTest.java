@@ -69,7 +69,7 @@ class FootBarsPressUiTest {
     }
 
     @Test
-    @Covers({"chats/AccountAlertBar.java:button", "chats/AccountAlertBar.java:cross"})
+    @Covers({"chats/AccountAlertBar.java:row.button", "chats/AccountAlertBar.java:row.cross"})
     void anAlertsFixAndCrossEachTellTheCore() throws Exception {
         Bars.AccountAlert phone = new Bars.AccountAlert(Network.WHATSAPP, "WhatsApp está en Escritorio pero no aquí",
                 "WhatsApp tiene la sesión iniciada en Escritorio", "Vincular aquí", "Vincular WhatsApp aquí", "Descartar el aviso de WhatsApp");
@@ -90,7 +90,7 @@ class FootBarsPressUiTest {
     }
 
     @Test
-    @Covers({"UpdateBar.java:download", "UpdateBar.java:later"})
+    @Covers({"UpdateBar.java:show.download", "UpdateBar.java:show.later"})
     void theUpdatesDownloadOpensItsPageAndTheCrossDismissesIt() throws Exception {
         Bars.UpdateLine u = new Bars.UpdateLine("Unichat 9.9 está disponible", "Descargar", "Descargar Unichat 9.9", "Más tarde",
                 "https://example.org/unichat/9.9");
@@ -109,7 +109,7 @@ class FootBarsPressUiTest {
     }
 
     @Test
-    @Covers({"TaskBar.java:b", "TaskBar.java:where"})
+    @Covers({"TaskBar.java:button.b", "TaskBar.java:where"})
     void aTaskBarsButtonTellsTheCoreAndItsChatLinkOpensTheChat() throws Exception {
         List<String> acted = new CopyOnWriteArrayList<>();
         List<String> openedChats = new CopyOnWriteArrayList<>();

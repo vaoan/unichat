@@ -64,7 +64,7 @@ class FoldersPressUiTest {
     }
 
     @Test
-    @Covers({"chats/FolderView.java:create", "chats/AskSheet.java:confirm"})
+    @Covers({"chats/FolderView.java:FolderView.create", "chats/AskSheet.java:ask.confirm"})
     void aNewFolderIsMadeWithTheNameTyped() throws Exception {
         Node field = askNewFolder();
         assertTrue(FxWait.fx(field::isFocused), "the keyboard is in the name's field");
@@ -77,7 +77,7 @@ class FoldersPressUiTest {
     }
 
     @Test
-    @Covers("chats/AskSheet.java:cancel")
+    @Covers("chats/AskSheet.java:ask.cancel")
     void cancelTurnsTheQuestionDownAndMakesNothing() throws Exception {
         askNewFolder();
         w().person.type("Nada");
@@ -89,7 +89,7 @@ class FoldersPressUiTest {
     }
 
     @Test
-    @Covers("MainView.java:overlay.setOnMouseClicked")
+    @Covers("MainView.java:MainView.overlay.setOnMouseClicked")
     void aPressBesideTheQuestionClosesItAndMakesNothing() throws Exception {
         askNewFolder();
         w().person.type("Fuera");
@@ -107,7 +107,7 @@ class FoldersPressUiTest {
     }
 
     @Test
-    @Covers("chats/FolderView.java:folders.back")
+    @Covers("chats/FolderView.java:FolderView.folders.back")
     void aFolderPressedOpensAndBackGoesToTheNames() throws Exception {
         svc.createFolder("Trabajo");
         Node folder = ChatsPress.rowTitled(w(), ".folder-list", "Trabajo");

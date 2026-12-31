@@ -8,9 +8,11 @@ import java.util.Map;
 import java.util.concurrent.TimeoutException;
 
 /**
- * A test that ran out of JUnit's time says what every thread was doing then (registered for all, `META-INF/services`):
- * "timed out after 3 minutes" alone never said what the test waited for, nor what held it (CI's Windows UI job: the UI
- * thread held, every wait on it to the limit). JUnit's own thread dump on timeout needs a later JUnit than the build's.
+ * A test that ran out of JUnit's time prints every thread's stack (registered for all, `META-INF/services`): "timed out
+ * after 3 minutes" alone never said what held it (CI's Windows UI job: every wait on the UI thread to the limit). It runs
+ * once the interrupted test has unwound, so the test's own thread shows this handler, not its wait (the timeout's
+ * suppressed trace says that); the UI thread and the others show what they were doing. JUnit 5.10's own
+ * {@code timeout.threaddump} does nothing.
  */
 public final class TimeoutThreads implements TestExecutionExceptionHandler, LifecycleMethodExecutionExceptionHandler {
     @Override

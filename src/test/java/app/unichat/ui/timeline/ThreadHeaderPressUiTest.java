@@ -52,7 +52,7 @@ class ThreadHeaderPressUiTest {
     }
 
     @Test
-    @Covers({"timeline/ThreadPane.java:infoButton", "timeline/ThreadTitle.java:titles.setOnMouseClicked", "key:INFO"})
+    @Covers({"timeline/ThreadPane.java:infoButton", "timeline/ThreadTitle.java:row.titles.setOnMouseClicked", "key:INFO"})
     void theInfoButtonTheNamesAndTheKeyEachShowAndHideTheChatsPanel() throws Exception {
         PersonWindow w = open(PersonWindow.FAMILY);
         Node info = w.control(I18n.t("thread.chatInfo"));
@@ -75,7 +75,7 @@ class ThreadHeaderPressUiTest {
     }
 
     @Test
-    @Covers("timeline/ThreadPane.java:thread.favorite")
+    @Covers("timeline/ThreadPane.java:ThreadPane.thread.favorite")
     void theStarMakesTheChatAFavourite() throws Exception {
         PersonWindow w = open(PersonWindow.FAMILY);
         boolean before = family().favorite();
@@ -86,7 +86,7 @@ class ThreadHeaderPressUiTest {
     }
 
     @Test
-    @Covers({"timeline/ThreadPane.java:thread.archive", "key:ARCHIVE"})
+    @Covers({"timeline/ThreadPane.java:ThreadPane.thread.archive", "key:ARCHIVE"})
     void theBoxAndItsKeyArchiveTheChat() throws Exception {
         PersonWindow w = open(PersonWindow.FAMILY);
         Node archive = w.control(I18n.t("thread.archive", Shortcuts.keysOf(app.unichat.api.KeyAction.ARCHIVE)));
@@ -104,7 +104,7 @@ class ThreadHeaderPressUiTest {
     }
 
     @Test
-    @Covers("timeline/ThreadPane.java:thread.moreOptions")
+    @Covers("timeline/ThreadPane.java:headerButtons.thread.moreOptions")
     void theChatsMenuStaysWhileThePointerGoesToItAndEscClosesIt() throws Exception {
         PersonWindow w = open(PersonWindow.FAMILY);
         Node more = w.control(I18n.t("thread.moreOptions"));

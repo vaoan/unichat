@@ -116,7 +116,7 @@ class AudioPressUiTest {
     }
 
     @Test
-    @Covers({"media/AudioControls.java:audio.play", "media/AudioBar.java:who", "media/AudioBar.java:audioBar.close"})
+    @Covers({"media/AudioControls.java:AudioControls.audio.play", "media/AudioBar.java:who", "media/AudioBar.java:AudioBar.audioBar.close"})
     void theNotesButtonPlaysItAndTheBarOnTopFollowsGoesToItsChatAndCloses() throws Exception {
         Person p = Present.of(person);
         Button play = FxWait.fx(() -> (Button) Present.of(controls).lookup(".audio-toggle"));

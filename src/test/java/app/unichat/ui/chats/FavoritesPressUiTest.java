@@ -40,7 +40,7 @@ class FavoritesPressUiTest {
     }
 
     @Test
-    @Covers("chats/FavoriteTiles.java:tile.setOnMouseClicked")
+    @Covers("chats/FavoriteTiles.java:tile.tile.setOnMouseClicked")
     void aTilePressedOpensItsChat() throws Exception {
         MockChatService svc = new MockChatService();
         svc.setFavorite(ANDRES, true).get();
@@ -52,7 +52,7 @@ class FavoritesPressUiTest {
     }
 
     @Test
-    @Covers("chats/FavoriteTiles.java:tile.setOnContextMenuRequested")
+    @Covers("chats/FavoriteTiles.java:tile.tile.setOnContextMenuRequested")
     void aTilesMenuStaysWhileThePointerGoesToItAndDoesWhatItSays() throws Exception {
         MockChatService svc = new MockChatService();
         svc.setFavorite(ANDRES, true).get();
@@ -66,7 +66,7 @@ class FavoritesPressUiTest {
 
     /** More favorites than the row holds: its last tile, "+N", shows the favorites' list. */
     @Test
-    @Covers("chats/FavoritesRow.java:more.setOnMouseClicked")
+    @Covers("chats/FavoritesRow.java:FavoritesRow.more.setOnMouseClicked")
     void plusNShowsEveryFavorite() throws Exception {
         MockChatService svc = new MockChatService();
         for (Chat c : svc.chats()) if (!c.personalSpace() && !c.bridgeBot()) svc.setFavorite(c.id(), true).get();

@@ -90,7 +90,7 @@ class ControlCoverageTest {
     @Test
     void theInventoryFindsTheHoverBarsButtons() {
         Set<String> keys = ControlInventory.sites().stream().map(ControlInventory.Control::key).collect(Collectors.toSet());
-        assertTrue(keys.containsAll(List.of("timeline/MessageActionsUi.java:message.more", "timeline/MessageActionsUi.java:message.react")), String.valueOf(keys));
+        assertTrue(keys.containsAll(List.of("timeline/MessageActionsUi.java:more.message.more", "timeline/MessageActionsUi.java:hoverActions.message.react")), String.valueOf(keys));
         assertTrue(keys.stream().noneMatch(ControlInventory.NOT_CONTROLS::containsKey), "factories aren't controls");
         assertEquals(keys.size(), ControlInventory.sites().size(), "every key names one control");
     }
@@ -101,6 +101,28 @@ class ControlCoverageTest {
         assertEquals("go", ControlInventory.label("Button go = new Button(sheet.send());"));
         assertEquals("tile.setOnMouseClicked", ControlInventory.label("tile.setOnMouseClicked(e -> {"));
         assertEquals("setOnContextMenuRequested", ControlInventory.label("setOnContextMenuRequested(e -> {"));
+    }
+
+    /** A control is keyed under the method it's made in: one added in another method never takes its key (the review). */
+    @Test
+    void aControlsKeyNamesTheMethodOrConstructorItsMadeIn() {
+        List<String> lines = List.of(
+                "final class Bar {",
+                "    private final Button close = new Button(\"x\");",
+                "    Bar(Runnable onClose) {",
+                "        Button b = new Button(\"a\");",
+                "    }",
+                "    private static List<Button> buttons(int n,",
+                "            String name) {",
+                "        if (n > 0) {",
+                "            foo.setOnMouseClicked(e -> { });",
+                "    private static final class Tile {",
+                "        void draw() {",
+                "            Button t = new Button(\"t\");");
+        assertEquals("", ControlInventory.member(lines, 1), "a field's own");
+        assertEquals("Bar", ControlInventory.member(lines, 3), "the constructor");
+        assertEquals("buttons", ControlInventory.member(lines, 8), "a method declared over two lines, through an if");
+        assertEquals("draw", ControlInventory.member(lines, 11), "a nested class's method");
     }
 
     /** {@code top}'s source, found among the tests' own files. */

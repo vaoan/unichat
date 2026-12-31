@@ -88,7 +88,7 @@ class MessageMenuPressUiTest {
     }
 
     @Test
-    @Covers({"timeline/MessageRowView.java:bubble.setOnContextMenuRequested", "act:REPLY"})
+    @Covers({"timeline/MessageRowView.java:bubble.bubble.setOnContextMenuRequested", "act:REPLY"})
     void aRightClickOpensTheMenuWhichStaysWhileThePointerGoesToItAndReplies() throws Exception {
         PersonWindow w = open(ANDRES);
         Message m = mine(w);
@@ -136,7 +136,7 @@ class MessageMenuPressUiTest {
     }
 
     @Test
-    @Covers({"act:PIN", "act:UNPIN", "timeline/PinnedBar.java:go", "timeline/PinnedBar.java:pinned.unpin"})
+    @Covers({"act:PIN", "act:UNPIN", "timeline/PinnedBar.java:PinnedBar.go", "timeline/PinnedBar.java:PinnedBar.pinned.unpin"})
     void pinningShowsTheBarWhichGoesToItAndUnpins() throws Exception {
         PersonWindow w = open(ANDRES);
         Message first = Rows.messages(w, ANDRES).getFirst();
@@ -175,7 +175,7 @@ class MessageMenuPressUiTest {
     }
 
     @Test
-    @Covers({"act:GO_TO_REPLIED", "timeline/MessageRowView.java:quote.setOnMouseClicked"})
+    @Covers({"act:GO_TO_REPLIED", "timeline/MessageRowView.java:replyQuote.quote.setOnMouseClicked"})
     void anAnswerGoesToWhatItAnswersFromItsMenuAndItsQuote() throws Exception {
         PersonWindow w = open(ANDRES);
         Message answer = Rows.newest(w, ANDRES, m -> m.replyToId() != null);
@@ -190,7 +190,7 @@ class MessageMenuPressUiTest {
     }
 
     @Test
-    @Covers({"act:OPEN_LINK", "timeline/RichText.java:h"})
+    @Covers({"act:OPEN_LINK", "timeline/RichText.java:link.h"})
     void aLinkOpensFromItsMenuAndFromItsText() throws Exception {
         PersonWindow w = open(ANDRES);
         Message link = Rows.newest(w, ANDRES, m -> m.body().startsWith("https://"));

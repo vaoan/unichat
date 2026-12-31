@@ -121,7 +121,7 @@ class SettingsItemsPressUiTest {
     }
 
     @Test
-    @Covers("settings/ItemControls.java:c")
+    @Covers("settings/ItemControls.java:toggle.c")
     void aSwitchPressedTellsTheCoreItsNewValue() throws Exception {
         Node toggle = control("toggle");
         Person.reachable(toggle);
@@ -130,7 +130,7 @@ class SettingsItemsPressUiTest {
     }
 
     @Test
-    @Covers({"settings/ItemControls.java:b", "settings/ItemControls.java:b#2"})
+    @Covers({"settings/ItemControls.java:choice.b", "settings/ItemControls.java:choice.b#2"})
     void aChipAndAColourPressedChooseTheirOption() throws Exception {
         Node choice = control("choice");
         Node swatch = named(choice, "Spoken b");
@@ -146,7 +146,7 @@ class SettingsItemsPressUiTest {
     }
 
     @Test
-    @Covers("settings/ItemControls.java:s.setOnMouseReleased")
+    @Covers("settings/ItemControls.java:slider.s.setOnMouseReleased")
     void aSliderPressedWhereThePersonWantsItTellsTheCoreWhenLetGo() throws Exception {
         Node slider = control("slider");
         Person.reachable(slider);
@@ -156,7 +156,7 @@ class SettingsItemsPressUiTest {
     }
 
     @Test
-    @Covers("settings/ItemControls.java:b#3")
+    @Covers("settings/ItemControls.java:button.b")
     void aButtonPressedIsTheCoresPress() throws Exception {
         Node button = control("button");
         Person.reachable(button);
@@ -165,7 +165,7 @@ class SettingsItemsPressUiTest {
     }
 
     @Test
-    @Covers({"settings/ItemControls.java:m", "settings/ItemControls.java:mi"})
+    @Covers({"settings/ItemControls.java:menu.m", "settings/ItemControls.java:menu.mi"})
     void aMenuStaysOpenWhileThePointerGoesToItsOptionAndTellsTheOneChosen() throws Exception {
         Node menu = control("menu");
         Person.reachable(menu);
@@ -179,7 +179,7 @@ class SettingsItemsPressUiTest {
     }
 
     @Test
-    @Covers("settings/ItemControls.java:h")
+    @Covers("settings/ItemControls.java:link.h")
     void aLinkPressedOpensItsAddressInTheBrowser() throws Exception {
         CompletableFuture<URI> browsed = new CompletableFuture<>();
         Opening.Browser was = Opening.browser();
@@ -195,7 +195,7 @@ class SettingsItemsPressUiTest {
     }
 
     @Test
-    @Covers("settings/PageView.java:back")
+    @Covers("settings/PageView.java:draw.back")
     void backGoesBackInTheCore() throws Exception {
         Node back = FxWait.fx(() -> Present.of(Present.of(view).lookup("#settings-back")));
         Person.reachable(back);
@@ -205,7 +205,7 @@ class SettingsItemsPressUiTest {
 
     /** A folder's buttons open this window's own chooser: the item they were pressed for is the one asked about. */
     @Test
-    @Covers("settings/ItemControls.java:b#4")
+    @Covers("settings/ItemControls.java:folder.b")
     void aFolderButtonAsksForAFolderForItsItem() throws Exception {
         Item folder = item("downloads", Kind.FOLDER, "/tmp", "", List.of(new Option("choose", "Elegir", "Elegir la carpeta", "")));
         List<String> asked = new CopyOnWriteArrayList<>();
@@ -232,7 +232,7 @@ class SettingsItemsPressUiTest {
 
     /** A recovery code's actions (copy, save, print) are its own buttons: Copy puts the code on the clipboard and says so. */
     @Test
-    @Covers("settings/CodeActions.java:b")
+    @Covers("settings/CodeActions.java:of.b")
     void aCodesCopyPressedPutsItOnTheClipboard() throws Exception {
         String code = "AAAA-BBBB-CCCC-DDDD";
         Item it = new Item("vault.code", Kind.CODE, "Your code", "", code, "The file", List.of(new Option("copy", "Copiar", "Copiar", "")),

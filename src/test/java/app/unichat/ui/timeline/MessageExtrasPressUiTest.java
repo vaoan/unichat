@@ -135,7 +135,7 @@ class MessageExtrasPressUiTest {
     }
 
     @Test
-    @Covers({"act:SAVED_TEXT", "timeline/SavedTextSheet.java:common.copy", "timeline/SavedTextSheet.java:info.close"})
+    @Covers({"act:SAVED_TEXT", "timeline/SavedTextSheet.java:versions.common.copy", "timeline/SavedTextSheet.java:show.info.close"})
     void aDeletedMessagesKeptTextIsShownCopiedAndClosed() throws Exception {
         AutoSave.of(svc);
         svc.setAutoSave(ANDRES, EnumSet.of(SaveKind.TEXTS)).get();

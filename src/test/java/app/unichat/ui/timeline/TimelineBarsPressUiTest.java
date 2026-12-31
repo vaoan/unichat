@@ -64,7 +64,7 @@ class TimelineBarsPressUiTest {
     }
 
     @Test
-    @Covers({"key:TOWARDS_OLDER", "timeline/FollowIndicator.java:timeline.jumpDown"})
+    @Covers({"key:TOWARDS_OLDER", "timeline/FollowIndicator.java:FollowIndicator.timeline.jumpDown"})
     void pageUpLeavesTheNewestAndTheWayDownBringsItBack() throws Exception {
         PersonWindow w = longChat();
         assertTrue(FxWait.fx(() -> following(w)), "at the newest");
@@ -79,7 +79,7 @@ class TimelineBarsPressUiTest {
     }
 
     @Test
-    @Covers({"timeline/TimelineScroll.java:sb.addEventFilter", "timeline/TimelineScroll.java:sb.addEventFilter#2"})
+    @Covers({"timeline/TimelineScroll.java:hookScrollBar.sb.addEventFilter", "timeline/TimelineScroll.java:hookScrollBar.sb.addEventFilter#2"})
     void theScrollbarDraggedUpLeavesTheNewestAndStaysWhereLetGo() throws Exception {
         PersonWindow w = longChat();
         Node thumb = FxWait.fx(() -> w.view.lookupAll(".timeline .scroll-bar").stream()
@@ -108,7 +108,7 @@ class TimelineBarsPressUiTest {
     }
 
     @Test
-    @Covers("timeline/HtmlView.java:veil")
+    @Covers("timeline/HtmlView.java:spoiler.veil")
     void aSpoilersVeilShowsWhatItHides() throws Exception {
         opened = PersonWindow.open(svc, ANDRES);
         PersonWindow w = Present.of(opened);
@@ -146,7 +146,7 @@ class TimelineBarsPressUiTest {
     }
 
     @Test
-    @Covers({"timeline/CloakBar.java:site", "timeline/UploadBar.java:site"})
+    @Covers({"timeline/CloakBar.java:button.site", "timeline/UploadBar.java:button.site"})
     void theProtectionsAndTheUploadsCrossesAreToldToTheCore() throws Exception {
         List<String> pressed = new CopyOnWriteArrayList<>();
         Protection protecting = new Protection(Protection.Phase.PROTECTING, "foto.jpg", ProtectionLevel.MEDIUM, null, 0.37,

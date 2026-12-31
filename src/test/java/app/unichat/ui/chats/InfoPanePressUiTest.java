@@ -68,7 +68,7 @@ class InfoPanePressUiTest {
     }
 
     @Test
-    @Covers("chats/InfoPane.java:b")
+    @Covers("chats/InfoPane.java:action.b")
     void anActionPressedDoesWhatItSaysAndTicksItself() throws Exception {
         boolean muted = Present.of(svc.chat(MOM)).muted();
         Node mute = action(0);
@@ -79,7 +79,7 @@ class InfoPanePressUiTest {
     }
 
     @Test
-    @Covers("chats/ChatOptions.java:chatOptions.done")
+    @Covers("chats/ChatOptions.java:open.chatOptions.done")
     void theOptionsActionOpensTheChatsOptionsAndDoneClosesThem() throws Exception {
         Node options = action(5);
         Person.reachable(options);
@@ -97,7 +97,7 @@ class InfoPanePressUiTest {
     }
 
     @Test
-    @Covers("chats/InfoPane.java:a.setOnMouseClicked")
+    @Covers("chats/InfoPane.java:enlargeable.a.setOnMouseClicked")
     void thePhotoPressedOpensLarge() throws Exception {
         Node avatar = w().find(".avatar-enlargeable");
         Person.reachable(avatar);
@@ -107,7 +107,7 @@ class InfoPanePressUiTest {
     }
 
     @Test
-    @Covers("chats/InfoPane.java:info.close")
+    @Covers("chats/InfoPane.java:refresh.info.close")
     void theCrossClosesThePanel() throws Exception {
         Node x = w().control(I18n.t("info.close"));
         Person.reachable(x);

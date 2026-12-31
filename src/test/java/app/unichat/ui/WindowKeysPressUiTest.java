@@ -80,7 +80,7 @@ class WindowKeysPressUiTest {
     }
 
     @Test
-    @Covers({"key:FOCUS_SEARCH", "key:CLEAR_SEARCH", "SearchFields.java:search.clear"})
+    @Covers({"key:FOCUS_SEARCH", "key:CLEAR_SEARCH", "SearchFields.java:addClear.search.clear"})
     void theSearchIsReachedByItsKeyEmptiedByEscAndByItsCross() throws Exception {
         PersonWindow pw = open(new MockChatService());
         pw.person.shortcut(KeyCode.F);
@@ -189,7 +189,7 @@ class WindowKeysPressUiTest {
     }
 
     @Test
-    @Covers({"chats/CommandBar.java:list.setOnMouseClicked", "key:VIEW_ARCHIVED", "key:FOLDERS"})
+    @Covers({"chats/CommandBar.java:CommandBar.list.setOnMouseClicked", "key:VIEW_ARCHIVED", "key:FOLDERS"})
     void aCommandOrAChatPressedInTheBarRuns() throws Exception {
         PersonWindow pw = open(new MockChatService());
         command(pw, "archivados", I18n.t("main.cmd.archived"));

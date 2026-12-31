@@ -40,7 +40,7 @@ class RailPressUiTest {
     }
 
     @Test
-    @Covers("chats/Rail.java:b")
+    @Covers("chats/Rail.java:railButton.b")
     void eachPlaceAndNetworkPressedShowsItsList() throws Exception {
         PersonWindow pw = w();
         Node archived = ChatsPress.rail(pw, I18n.t("rail.archived"));
@@ -60,7 +60,7 @@ class RailPressUiTest {
     }
 
     @Test
-    @Covers("chats/Rail.java:b.setOnContextMenuRequested")
+    @Covers("chats/Rail.java:show.b.setOnContextMenuRequested")
     void aNetworksMenuStaysWhileThePointerGoesToIt() throws Exception {
         PersonWindow pw = w();
         Node whatsapp = ChatsPress.rail(pw, Network.WHATSAPP.displayName());
@@ -72,7 +72,7 @@ class RailPressUiTest {
 
     /** A network with two accounts (the demo's WhatsApp) shows "All · one · the other": a chip shows one account's chats. */
     @Test
-    @Covers("chats/ChatListPane.java:b")
+    @Covers("chats/ChatListPane.java:drawAccounts.b")
     void anAccountsChipShowsThatAccountsChats() throws Exception {
         PersonWindow pw = w();
         pw.person.press(ChatsPress.rail(pw, Network.WHATSAPP.displayName()));

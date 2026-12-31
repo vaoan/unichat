@@ -103,7 +103,7 @@ class EmojiPressUiTest {
     }
 
     @Test
-    @Covers("emoji/EmojiGrid.java:b")
+    @Covers("emoji/EmojiGrid.java:button.b")
     void anEmojiPressedIsPicked() throws Exception {
         EmojiGrid g = grid();
         Button b = Present.of(FxWait.fx(() -> first(g)));
@@ -152,7 +152,7 @@ class EmojiPressUiTest {
     }
 
     @Test
-    @Covers({"emoji/EmojiPicker.java:b", "emoji/LibraryMenu.java:tile.setOnContextMenuRequested", "emoji/LibraryMenu.java:site"})
+    @Covers({"emoji/EmojiPicker.java:button.b", "emoji/LibraryMenu.java:attach.tile.setOnContextMenuRequested", "emoji/LibraryMenu.java:menu.site"})
     void anEmojisButtonPicksItAndItsMenuStaysAndDoesWhatItSays() throws Exception {
         Picks k = Present.of(picks);
         VBox root = shown(FxWait.fx(() -> new VBox(EmojiPicker.button("😀", picked::add, k, t -> { }))), 300, 200);

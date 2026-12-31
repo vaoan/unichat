@@ -76,10 +76,10 @@ class FormatMenuPressUiTest {
     }
 
     @Test
-    @Covers({"timeline/FormatMenu.java:composer.menu.selectAll", "timeline/FormatMenu.java:composer.menu.copy",
-            "timeline/FormatMenu.java:composer.menu.cut", "timeline/FormatMenu.java:composer.menu.paste",
-            "timeline/FormatMenu.java:composer.menu.undo", "timeline/FormatMenu.java:composer.menu.redo",
-            "timeline/FormatMenu.java:composer.menu.delete"})
+    @Covers({"timeline/FormatMenu.java:of.composer.menu.selectAll", "timeline/FormatMenu.java:of.composer.menu.copy",
+            "timeline/FormatMenu.java:of.composer.menu.cut", "timeline/FormatMenu.java:of.composer.menu.paste",
+            "timeline/FormatMenu.java:of.composer.menu.undo", "timeline/FormatMenu.java:of.composer.menu.redo",
+            "timeline/FormatMenu.java:of.composer.menu.delete"})
     void eachItemDoesWhatItSaysOnTheBox() throws Exception {
         Person.Opened first = menu().staysWhilePointerLeaves();
         first.dismiss();
@@ -105,7 +105,7 @@ class FormatMenuPressUiTest {
     }
 
     @Test
-    @Covers("timeline/FormatMenu.java:m")
+    @Covers("timeline/FormatMenu.java:of.m")
     void aFormatFromTheSubmenuWrapsWhatsSelectedAsTheCoreDoes() throws Exception {
         FxWait.onFx(() -> Present.of(w().svc.chat(PersonWindow.FAMILY)).setFeatures(RoomFeatures.parse(new com.fasterxml.jackson.databind.ObjectMapper()
                 .readTree("{\"formatting\":{\"bold\":2,\"italic\":2,\"strikethrough\":2}}"))));

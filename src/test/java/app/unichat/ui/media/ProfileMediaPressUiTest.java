@@ -99,7 +99,7 @@ class ProfileMediaPressUiTest {
     }
 
     @Test
-    @Covers({"media/ProfileMedia.java:b", "media/ProfileMedia.java:info.goToMessage#2"})
+    @Covers({"media/ProfileMedia.java:tab.b", "media/ProfileMedia.java:withJump.info.goToMessage"})
     void theTabsShowEachKindAndARowGoesToItsMessage() throws Exception {
         Person p = Present.of(person);
         ToggleButton audios = tab("AUDIOS");
@@ -119,7 +119,7 @@ class ProfileMediaPressUiTest {
     }
 
     @Test
-    @Covers({"media/ProfileMedia.java:tile.setOnContextMenuRequested", "media/ProfileMedia.java:info.goToMessage"})
+    @Covers({"media/ProfileMedia.java:goesToItsMessage.tile.setOnContextMenuRequested", "media/ProfileMedia.java:goesToItsMessage.info.goToMessage"})
     void aTilesMenuStaysWhileThePointerGoesToItAndGoesToTheMessage() throws Exception {
         Person p = Present.of(person);
         Node tile = FxWait.fx(() -> Present.of(pane).lookup(".media-thumb-tile"));
@@ -134,7 +134,7 @@ class ProfileMediaPressUiTest {
     }
 
     @Test
-    @Covers("media/ProfileMedia.java:b#2")
+    @Covers("media/ProfileMedia.java:file.b")
     void aFilesButtonOpensItWithTheSystemsApp() throws Exception {
         Person p = Present.of(person);
         p.press(tab("FILES"));

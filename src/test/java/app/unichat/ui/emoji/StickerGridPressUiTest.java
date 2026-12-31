@@ -119,7 +119,7 @@ class StickerGridPressUiTest {
     }
 
     @Test
-    @Covers("emoji/StickerSetSection.java:head")
+    @Covers("emoji/StickerSetSection.java:nodes.head")
     void aSetsHeaderPressedOpensItAndPressedAgainClosesIt() throws Exception {
         FxWait.until("your set listed", () -> set("Gatitos") != null);
         Button head = Present.of(set("Gatitos"));
@@ -131,7 +131,7 @@ class StickerGridPressUiTest {
     }
 
     @Test
-    @Covers("emoji/StickerGrid.java:library.rebuildFavorites")
+    @Covers("emoji/StickerGrid.java:refresh.library.rebuildFavorites")
     void theButtonBesideFavouritesRebuildsThem() throws Exception {
         String name = app.unichat.support.I18n.t("library.rebuildFavorites");
         FxWait.until("the button beside Favoritos", () -> Present.of(grid).lookupAll(".button").stream().anyMatch(n -> name.equals(n.getAccessibleText())));

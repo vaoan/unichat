@@ -44,7 +44,7 @@ class ChatColumnPressUiTest {
     }
 
     @Test
-    @Covers("chats/FilterBar.java:b")
+    @Covers("chats/FilterBar.java:part.b")
     void eachFilterPressedShowsItsList() throws Exception {
         PersonWindow pw = open(new MockChatService());
         Node unread = filter(pw, I18n.t("chatList.chip.unread"));
@@ -62,7 +62,7 @@ class ChatColumnPressUiTest {
     }
 
     @Test
-    @Covers({"chats/SpaceChannelsView.java:spaceChannels.markAllRead", "chats/SpaceChannelsView.java:spaceChannels.back"})
+    @Covers({"chats/SpaceChannelsView.java:spaceChannels.markAllRead", "chats/SpaceChannelsView.java:SpaceChannelsView.spaceChannels.back"})
     void aServersChannelsAreAllReadWithItsHeaderAndBackLeavesIt() throws Exception {
         MockChatService svc = new MockChatService();
         for (String ch : CHANNELS) ChatChanges.change(svc, ch, c -> c.setUnreadCount(2));
@@ -81,7 +81,7 @@ class ChatColumnPressUiTest {
     }
 
     @Test
-    @Covers("chats/SidePanel.java:b")
+    @Covers("chats/SidePanel.java:SidePanel.b")
     void theSidePanelsTabsShowWhatTheySay() throws Exception {
         PersonWindow pw = open(new MockChatService());
         FxWait.onFx(() -> pw.view.showPanel(SidePanel.Tab.PROFILE)); // opened by the chat's header (its own test)

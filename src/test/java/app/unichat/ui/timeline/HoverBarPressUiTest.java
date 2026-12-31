@@ -70,7 +70,7 @@ class HoverBarPressUiTest {
     }
 
     @Test
-    @Covers({"timeline/MessageActionsUi.java:message.more", "timeline/MessageActionsUi.java:item"})
+    @Covers({"timeline/MessageActionsUi.java:more.message.more", "timeline/MessageActionsUi.java:messageMenu.item"})
     void theMoreButtonsMenuStaysWhileThePointerGoesToItAndItsItemDoesItsThing() throws Exception {
         Message m = text();
         Node more = Rows.barButton(w(), m, "message.more");
@@ -87,7 +87,7 @@ class HoverBarPressUiTest {
     }
 
     @Test
-    @Covers("timeline/MessageActionsUi.java:message.reply")
+    @Covers("timeline/MessageActionsUi.java:hoverActions.message.reply")
     void theReplyButtonAnswersTheMessageFromTheBox() throws Exception {
         Message m = text();
         Node reply = Rows.barButton(w(), m, "message.reply");
@@ -98,7 +98,7 @@ class HoverBarPressUiTest {
     }
 
     @Test
-    @Covers({"timeline/MessageActionsUi.java:message.react", "timeline/MessageActionsUi.java:b#2"})
+    @Covers({"timeline/MessageActionsUi.java:hoverActions.message.react", "timeline/MessageActionsUi.java:reactionPopup.b"})
     void theQuickReactionsStayWhileThePointerGoesToThemAndOneReacts() throws Exception {
         Message m = text();
         Node react = Rows.barButton(w(), m, "message.react");
@@ -117,7 +117,7 @@ class HoverBarPressUiTest {
     }
 
     @Test
-    @Covers("timeline/MessageActionsUi.java:message.moreEmojis")
+    @Covers("timeline/MessageActionsUi.java:reactionPopup.message.moreEmojis")
     void thePlusOpensThePickerWhichStaysWhileThePointerGoesToIt() throws Exception {
         Message m = text();
         Person.Opened quick = w().person.opens(Rows.barButton(w(), m, "message.react"));
@@ -134,7 +134,7 @@ class HoverBarPressUiTest {
     }
 
     @Test
-    @Covers("timeline/MessageActionsUi.java:b")
+    @Covers("timeline/MessageActionsUi.java:reactions.b")
     void aReactionsPillTakesMineAwayOrPutsItOn() throws Exception {
         Message photo = Rows.newest(w(), CHAT, x -> !x.reactions().isEmpty());
         Node pill = Rows.in(w(), photo, ".reaction-pill");

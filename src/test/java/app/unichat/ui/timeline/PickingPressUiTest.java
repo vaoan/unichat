@@ -74,8 +74,8 @@ class PickingPressUiTest {
     }
 
     @Test
-    @Covers({"act:FORWARD", "timeline/MessageSelection.java:send", "timeline/ForwardSheet.java:go", "timeline/ForwardSheet.java:b",
-            "timeline/ChatChooser.java:setOnMouseClicked", "timeline/ChatChooser.java:check", "timeline/ForwardBar.java:forwardBar.close"})
+    @Covers({"act:FORWARD", "timeline/MessageSelection.java:send", "timeline/ForwardSheet.java:open.go", "timeline/ForwardSheet.java:box.b",
+            "timeline/ChatChooser.java:ChatCell.setOnMouseClicked", "timeline/ChatChooser.java:sync.check", "timeline/ForwardBar.java:ForwardBar.forwardBar.close"})
     void forwardingPicksWithThePointerAndTheSheetSendsWhereChosen() throws Exception {
         PersonWindow w = open();
         List<Message> texts = texts(w);
@@ -123,7 +123,7 @@ class PickingPressUiTest {
     }
 
     @Test
-    @Covers({"timeline/MessageSelection.java:select.cancel", "timeline/ForwardSheet.java:cancel", "key:PICK", "key:PICK_RANGE", "key:END_PICKING"})
+    @Covers({"timeline/MessageSelection.java:MessageSelection.select.cancel", "timeline/ForwardSheet.java:open.cancel", "key:PICK", "key:PICK_RANGE", "key:END_PICKING"})
     void cancellingEndsPickingAndTheKeysPickAndEndIt() throws Exception {
         PersonWindow w = open();
         List<Message> texts = texts(w);
@@ -160,7 +160,7 @@ class PickingPressUiTest {
     }
 
     @Test
-    @Covers("timeline/ForwardBar.java:forwardBar.stop")
+    @Covers("timeline/ForwardBar.java:ForwardBar.forwardBar.stop")
     void aForwardGoingIsStoppedFromItsBar() throws Exception {
         PersonWindow w = open();
         held = new CompletableFuture<>();
@@ -179,7 +179,7 @@ class PickingPressUiTest {
     }
 
     @Test
-    @Covers({"act:DELETE_FOR_ALL", "timeline/DeleteSheet.java:cancel", "timeline/DeleteSheet.java:b"})
+    @Covers({"act:DELETE_FOR_ALL", "timeline/DeleteSheet.java:fill.cancel", "timeline/DeleteSheet.java:danger.b"})
     void deletingOneAsksTwiceAndCancelKeepsIt() throws Exception {
         PersonWindow w = open();
         Message mine = Rows.newest(w, ANDRES, m -> m.outgoing() && m.type() == MessageType.TEXT);

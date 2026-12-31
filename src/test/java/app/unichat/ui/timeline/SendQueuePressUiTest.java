@@ -72,7 +72,7 @@ class SendQueuePressUiTest {
     }
 
     @Test
-    @Covers({"timeline/SendQueueView.java:now", "timeline/SendQueueView.java:cancel"})
+    @Covers({"timeline/SendQueueView.java:row.now", "timeline/SendQueueView.java:row.cancel"})
     void sendNowSendsItAsWrittenAndCancelSendsNothing() throws Exception {
         List<Node> first = queued("hola q tal");
         Person.reachable(first.get(0));

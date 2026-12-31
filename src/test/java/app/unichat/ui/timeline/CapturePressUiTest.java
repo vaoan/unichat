@@ -89,7 +89,7 @@ class CapturePressUiTest {
     }
 
     @Test
-    @Covers({"act:CAPTURE", "timeline/RangeMarkers.java:select.rangeRemove", "timeline/MessageSelection.java:site"})
+    @Covers({"act:CAPTURE", "timeline/RangeMarkers.java:marker.select.rangeRemove", "timeline/MessageSelection.java:showEnds.site"})
     void theStretchIsPickedWithThePointerAndEachEndTakenAwayAndPutBack() throws Exception {
         pickLastThree();
         List<Message> all = chat();
@@ -108,8 +108,8 @@ class CapturePressUiTest {
     }
 
     @Test
-    @Covers({"timeline/CaptureSheet.java:capture.footerOption", "timeline/CaptureSheet.java:capture.long", "timeline/CaptureSheet.java:capture.phone",
-            "timeline/CaptureSheet.java:capture.copy", "timeline/CaptureSheet.java:capture.save", "timeline/CaptureSheet.java:info.close"})
+    @Covers({"timeline/CaptureSheet.java:open.capture.footerOption", "timeline/CaptureSheet.java:start.capture.long", "timeline/CaptureSheet.java:start.capture.phone",
+            "timeline/CaptureSheet.java:open.capture.copy", "timeline/CaptureSheet.java:open.capture.save", "timeline/CaptureSheet.java:start.info.close"})
     void theSheetsChoicesRemakeItAndItIsCopiedSavedAndClosed() throws Exception {
         pickLastThree();
         w().person.press(FxWait.fx(() -> ((javafx.scene.Parent) Present.of(w().view.lookup(".selection-bar"))).getChildrenUnmodifiable().getLast()));
@@ -153,7 +153,7 @@ class CapturePressUiTest {
     }
 
     @Test
-    @Covers({"timeline/CaptureSheet.java:capture.sendToChats", "timeline/CaptureSheet.java:capture.back", "timeline/CaptureSheet.java:capture.send"})
+    @Covers({"timeline/CaptureSheet.java:open.capture.sendToChats", "timeline/CaptureSheet.java:chooseChats.capture.back", "timeline/CaptureSheet.java:chooseChats.capture.send"})
     void itIsSentToAChatChosenAfterGoingBackOnce() throws Exception {
         pickLastThree();
         w().person.press(FxWait.fx(() -> ((javafx.scene.Parent) Present.of(w().view.lookup(".selection-bar"))).getChildrenUnmodifiable().getLast()));

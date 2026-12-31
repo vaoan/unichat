@@ -69,7 +69,7 @@ class CloakPressUiTest {
     }
 
     @Test
-    @Covers({"timeline/CloakSend.java:r", "timeline/CloakSend.java:cancel"})
+    @Covers({"timeline/CloakSend.java:open.r", "timeline/CloakSend.java:open.cancel"})
     void aLevelIsPickedWithThePointerAndCancelClosesTheSheet() throws Exception {
         sheet();
         RadioButton light = level("LIGHT");
@@ -86,7 +86,7 @@ class CloakPressUiTest {
 
     /** The headless platform has no file chooser: choosing asks for one (it throws there) once the sheet has gone. */
     @Test
-    @Covers("timeline/CloakSend.java:go")
+    @Covers("timeline/CloakSend.java:open.go")
     void chooseClosesTheSheetAndAsksForThePicture() throws Exception {
         sheet();
         Node go = w().control(I18n.t("cloak.choose"));

@@ -23,23 +23,27 @@ final class OwnPlayers {
     static void letGo(Path dir) throws InterruptedException, ExecutionException {
         FxWait.until("every player of this test's files let go", () -> MediaPlayers.holding(dir) == 0);
         var _ = MediaPlayers.LET_GO.submit(() -> { }).get(); // lesson-ok: test-future-join (its letting go has ended)
-        FxWait.until("every file of this test let go (on Windows, once what JavaFX's media held it with is collected)", () -> {
-            if (deleted(dir)) return true;
+        // On the test's thread, never in a wait's condition (that runs on the UI thread, every frame): a try, a collection,
+        // a frame for the UI thread to let go, and again. A folder that's gone fails at once.
+        for (int tries = 0; !deleted(dir); tries++) {
+            if (tries >= 100) throw new AssertionError("files of this test still held after " + tries + " collections: " + left(dir));
             System.gc(); // NOPMD: DoNotCallGarbageCollectionExplicitly, what holds the file closes it once collected
-            return false;
-        });
+            FxWait.settled();
+        }
+    }
+
+    private static List<Path> left(Path dir) {
+        try (Stream<Path> all = Files.walk(dir)) {
+            return all.filter(Files::isRegularFile).toList();
+        } catch (IOException e) {
+            throw new UncheckedIOException(e);
+        }
     }
 
     /** Whether every file under {@code dir} could be deleted (its folders are JUnit's). */
     private static boolean deleted(Path dir) {
-        List<Path> files;
-        try (Stream<Path> all = Files.walk(dir)) {
-            files = all.filter(Files::isRegularFile).toList();
-        } catch (IOException e) {
-            throw new UncheckedIOException(e);
-        }
         boolean all = true;
-        for (Path f : files) {
+        for (Path f : left(dir)) {
             try {
                 Files.deleteIfExists(f);
             } catch (IOException stillOpen) {

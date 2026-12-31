@@ -118,7 +118,7 @@ class VoicePressUiTest {
     }
 
     @Test
-    @Covers({"timeline/VoiceRecording.java:composer.record", "timeline/VoiceBar.java:voiceBar.send"})
+    @Covers({"timeline/VoiceRecording.java:VoiceRecording.composer.record", "timeline/VoiceBar.java:VoiceBar.voiceBar.send"})
     void theMicRecordsAndTheBarsSendSendsTheNote() throws Exception {
         record();
         speak(1200);
@@ -130,7 +130,7 @@ class VoicePressUiTest {
     }
 
     @Test
-    @Covers({"timeline/VoiceBar.java:voiceBar.discard", "key:DISCARD"})
+    @Covers({"timeline/VoiceBar.java:VoiceBar.voiceBar.discard", "key:DISCARD"})
     void theBinAndEscThrowTheRecordingAway() throws Exception {
         record();
         speak(300);

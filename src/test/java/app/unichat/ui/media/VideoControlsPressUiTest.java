@@ -149,8 +149,8 @@ class VideoControlsPressUiTest {
     }
 
     @Test
-    @Covers({"media/VideoControls.java:video.pause", "media/VideoControls.java:video.back10", "media/VideoControls.java:video.forward10",
-            "media/VideoControls.java:view.setOnMouseClicked"})
+    @Covers({"media/VideoControls.java:VideoControls.video.pause", "media/VideoControls.java:VideoControls.video.back10", "media/VideoControls.java:VideoControls.video.forward10",
+            "media/VideoControls.java:VideoControls.view.setOnMouseClicked"})
     void playPauseAndTheTenSecondJumps() throws Exception {
         MediaPlayer p = playing();
         paused(p);
@@ -171,8 +171,8 @@ class VideoControlsPressUiTest {
     }
 
     @Test
-    @Covers({"media/VideoControls.java:video.mute", "media/VideoControls.java:video.repeat", "media/VideoControls.java:video.onTop",
-            "media/VideoControls.java:video.fullScreen"})
+    @Covers({"media/VideoControls.java:VideoControls.video.mute", "media/VideoControls.java:VideoControls.video.repeat", "media/VideoControls.java:VideoControls.video.onTop",
+            "media/VideoControls.java:VideoControls.video.fullScreen"})
     void theTogglesTurnOnAndOff() throws Exception {
         MediaPlayer p = playing();
         Stage v = Present.of(viewer);
@@ -195,7 +195,7 @@ class VideoControlsPressUiTest {
     }
 
     @Test
-    @Covers({"media/VideoControls.java:video.save", "media/VideoControls.java:video.openElsewhere", "media/VideoControls.java:video.saveFrame"})
+    @Covers({"media/VideoControls.java:saveButton.video.save", "media/VideoControls.java:VideoControls.video.openElsewhere", "media/VideoControls.java:VideoControls.video.saveFrame"})
     void saveOpenElsewhereAndSaveTheFrame() throws Exception {
         MediaPlayer p = playing();
         press(I18n.t("video.save"));
@@ -211,7 +211,7 @@ class VideoControlsPressUiTest {
     }
 
     @Test
-    @Covers({"media/VideoControls.java:speed", "media/VideoControls.java:item"})
+    @Covers({"media/VideoControls.java:speed", "media/VideoControls.java:speedMenu.item"})
     void theSpeedMenuStaysOpenWhileThePointerGoesToItAndSetsTheSpeed() throws Exception {
         MediaPlayer p = playing();
         Node speed = FxWait.fx(() -> Present.of(viewer).getScene().getRoot().lookup(".video-speed"));
@@ -233,7 +233,7 @@ class VideoControlsPressUiTest {
     }
 
     @Test
-    @Covers({"media/VideoControls.java:video.replay", "key:TO_END", "key:TO_START"})
+    @Covers({"media/VideoControls.java:replayButton.video.replay", "key:TO_END", "key:TO_START"})
     void atTheEndWatchAgainPlaysItFromTheStart() throws Exception {
         MediaPlayer p = playing();
         Person pp = Present.of(person);
@@ -313,7 +313,7 @@ class VideoControlsPressUiTest {
     }
 
     @Test
-    @Covers("media/VideoViewer.java:video.openElsewhere")
+    @Covers("media/VideoViewer.java:fail.video.openElsewhere")
     void whatCantBeShownOffersTheSystemsPlayer() throws Exception {
         Path broken = Files.write(dir.resolve("roto.gif"), "GIF89a no es un GIF".getBytes(java.nio.charset.StandardCharsets.US_ASCII));
         Stage v = FxWait.fx(() -> VideoViewer.show(Present.of(owner), CompletableFuture.completedFuture(broken), "roto", null, elsewhere::add));

@@ -64,7 +64,7 @@ class ComposerPressUiTest {
     }
 
     @Test
-    @Covers({"timeline/Composer.java:composer.send", "key:SEND", "key:NEW_LINE"})
+    @Covers({"timeline/Composer.java:Composer.composer.send", "key:SEND", "key:NEW_LINE"})
     void whatsWrittenGoesWithTheButtonOrEnterAndShiftEnterBreaksTheLine() throws Exception {
         TextArea box = writeIn();
         p().type("hola");
@@ -124,7 +124,7 @@ class ComposerPressUiTest {
     }
 
     @Test
-    @Covers({"key:EDIT_LAST", "key:CANCEL_MODE", "timeline/Composer.java:composer.cancelEsc"})
+    @Covers({"key:EDIT_LAST", "key:CANCEL_MODE", "timeline/Composer.java:Composer.composer.cancelEsc"})
     void upEditsTheLastSentAndEscOrTheCrossLeavesIt() throws Exception {
         TextArea box = writeIn();
         p().type("para editar");
@@ -205,7 +205,7 @@ class ComposerPressUiTest {
     private record FormatKey(String id, java.util.List<KeyCode> keys) {}
 
     @Test
-    @Covers("timeline/Composer.java:composer.attach")
+    @Covers("timeline/Composer.java:Composer.composer.attach")
     void theClipsMenuStaysWhileThePointerGoesToItAndEscClosesIt() throws Exception {
         Node clip = w().control(app.unichat.support.I18n.t("composer.attach"));
         Person.reachable(clip);
@@ -215,7 +215,7 @@ class ComposerPressUiTest {
     }
 
     @Test
-    @Covers("timeline/Composer.java:composer.mediaPanel")
+    @Covers("timeline/Composer.java:Composer.composer.mediaPanel")
     void theFaceOpensTheMediaPanelAndClosesItAgain() throws Exception {
         Node face = w().control(app.unichat.support.I18n.t("composer.mediaPanel"));
         Person.reachable(face);

@@ -59,7 +59,7 @@ class OlderChatsPressUiTest {
     }
 
     @Test
-    @Covers({"chats/OlderChatsSheet.java:tick", "chats/OlderChatsSheet.java:go"})
+    @Covers({"chats/OlderChatsSheet.java:row.tick", "chats/OlderChatsSheet.java:open.go"})
     void theRiskyNetworksTickLetsLoadRunIt() throws Exception {
         Button go = button("primary-button");
         assertTrue(FxWait.fx(go::isDisabled), "nothing to load until the risky one is ticked");
@@ -75,7 +75,7 @@ class OlderChatsPressUiTest {
     }
 
     @Test
-    @Covers("chats/OlderChatsSheet.java:cancel")
+    @Covers("chats/OlderChatsSheet.java:open.cancel")
     void cancelLoadsNothing() throws Exception {
         Button cancel = button("secondary-button");
         Person.reachable(cancel);

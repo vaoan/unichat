@@ -75,7 +75,7 @@ class SignInPressUiTest {
     }
 
     @Test
-    @Covers("login/SignInPane.java:b")
+    @Covers("login/SignInPane.java:head.b")
     void backLeavesTheSignInForTheAccounts() throws Exception {
         SignInStage s = open(new BridgeDemo(), null);
         s.until(SignIns.Screen.PICKER);
@@ -87,7 +87,7 @@ class SignInPressUiTest {
     }
 
     @Test
-    @Covers("login/SignInParts.java:card.setOnMouseClicked")
+    @Covers("login/SignInParts.java:card.card.setOnMouseClicked")
     void aNetworksCardPressedStartsItsSignIn() throws Exception {
         SignInStage s = open(new BridgeDemo(), null);
         s.until(SignIns.Screen.PICKER);
@@ -99,7 +99,7 @@ class SignInPressUiTest {
     }
 
     @Test
-    @Covers("login/SignInParts.java:b")
+    @Covers("login/SignInParts.java:choice.b")
     void aChoicesButtonPressedIsTheCoresChoice() throws Exception {
         BotPlayer svc = new BotPlayer(Network.SIGNAL);
         SignInStage s = open(svc, Network.SIGNAL);
@@ -112,7 +112,7 @@ class SignInPressUiTest {
     }
 
     @Test
-    @Covers("login/SignInPane.java:b#2")
+    @Covers("login/SignInPane.java:head.b#2")
     void aFormsButtonSendsWhatWasTyped() throws Exception {
         BridgeDemo phone = new BridgeDemo();
         ScriptedBridgeSignIn bridge = new ScriptedBridgeSignIn();
@@ -133,7 +133,7 @@ class SignInPressUiTest {
     }
 
     @Test
-    @Covers({"login/SignInParts.java:toggle", "login/SignInParts.java:copy"})
+    @Covers({"login/SignInParts.java:choices.toggle", "login/SignInParts.java:shown.copy"})
     void moreOptionsOpenAndCloseAndACodeIsCopied() throws Exception {
         BridgeDemo svc = new BridgeDemo();
         ScriptedBridgeSignIn bridge = new ScriptedBridgeSignIn();
@@ -164,7 +164,7 @@ class SignInPressUiTest {
     }
 
     @Test
-    @Covers("login/LoginWebView.java:common.cancel")
+    @Covers("login/LoginWebView.java:openWindow.common.cancel")
     void theSitesCancelClosesItAndSaysSo() throws Exception {
         SignInStage.toolkit();
         AtomicInteger cancelled = new AtomicInteger();
