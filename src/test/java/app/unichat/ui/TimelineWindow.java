@@ -134,8 +134,9 @@ final class TimelineWindow {
             javafx.scene.control.ListCell<?> cell = Present.of(cellOf(m));
             list().getSelectionModel().select(cell.getIndex());
             list().fireEvent(new KeyEvent(KeyEvent.KEY_PRESSED, "", "", KeyCode.ENTER, false, false, false, false));
+            // A message's menu is shown on the window, with no node under it.
             javafx.scene.control.ContextMenu menu = javafx.stage.Window.getWindows().stream().filter(x -> x instanceof javafx.scene.control.ContextMenu cm && cm.isShowing()
-                    && cm.getOwnerNode() != null && cm.getOwnerNode().getScene() == scene).map(x -> (javafx.scene.control.ContextMenu) x).findFirst().orElseThrow();
+                    && cm.getOwnerWindow() == scene.getWindow()).map(x -> (javafx.scene.control.ContextMenu) x).findFirst().orElseThrow();
             javafx.scene.control.MenuItem item = menu.getItems().stream().filter(i -> text.equals(i.getText())).findFirst().orElseThrow();
             menu.hide();
             return item;

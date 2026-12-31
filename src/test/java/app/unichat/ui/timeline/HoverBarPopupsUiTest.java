@@ -201,7 +201,26 @@ class HoverBarPopupsUiTest {
         noErrors();
     }
 
-    /** The row drawn again under its open menu (a reaction arrives): the menu goes with the old row, the new one hovers as ever. */
+    /** The same from a right-click on the bubble: a menu with nothing in it isn't shown on the window either. */
+    @Test
+    void aBubblesMenuThatHasNothingInItDoesntOpen() throws Exception {
+        Message m = secondNewest();
+        Node bubble = FxWait.fx(() -> Present.of(Present.of(cell(m)).lookup(".bubble")));
+        moveOnto(bubble);
+        FxWait.onFx(() -> {
+            forgotten.set(true);
+            try {
+                Present.of(robot).mouseClick(MouseButton.SECONDARY);
+            } finally {
+                forgotten.set(false);
+            }
+        });
+        FxWait.settled();
+        assertTrue(FxWait.fx(() -> popups(bubble).isEmpty()), "nothing opened: " + FxWait.fx(() -> popups(bubble)));
+        noErrors();
+    }
+
+    /** The row drawn again under its open menu (a reaction arrives): the menu stays, the new row hovers as ever. */
     @Test
     void aRowDrawnAgainUnderItsMenuThrowsNothingAndItsBarFollowsThePointer() throws Exception {
         Message m = secondNewest();
@@ -212,7 +231,9 @@ class HoverBarPopupsUiTest {
         FxWait.fx(() -> thread.actions().react(m, "🔥")).get(); // the core has it: the row is drawn again
         FxWait.until("the row is drawn again", () -> bar(m).getChildrenUnmodifiable().getLast() != more);
         FxWait.settled();
-        assertFalse(FxWait.fx(menu::isShowing), "its anchor left with the old row");
+        assertTrue(FxWait.fx(menu::isShowing), "the menu is on the window, not on the old row: it stays");
+        FxWait.onFx(menu::hide);
+        FxWait.settled();
         moveOnto(more(m));
         assertTrue(FxWait.fx(() -> bar(m).isVisible()), "the new row's bar shows on hover");
         moveTo(AWAY, AWAY);
@@ -301,18 +322,24 @@ class HoverBarPopupsUiTest {
         FxWait.settled();
     }
 
-    /** The popup open from {@code owner}, looked up by its owner (never "the one showing"). */
+    /** The popup open from {@code owner}, looked up by where it was shown (never "the one showing"). */
     private static PopupWindow popupOf(Node owner) {
         return popups(owner).stream().findFirst().orElseThrow(() -> new AssertionError("nothing open from " + owner));
     }
 
     /** What {@code m}'s bar has open. */
     private List<PopupWindow> barPopups(Message m) {
-        return bar(m).getChildrenUnmodifiable().stream().flatMap(b -> popups(b).stream()).toList();
+        return bar(m).getChildrenUnmodifiable().stream().flatMap(b -> popups(b).stream()).distinct().toList();
     }
 
+    /**
+     * What {@code owner} has open: a popup anchored to it, or a message menu, which is shown on the window with no node
+     * under it (MessageActionsUi.showUnder) so a row drawn again leaves it open. One at a time here: a bar's popup closes
+     * the one before.
+     */
     private static List<PopupWindow> popups(Node owner) {
-        return Window.getWindows().stream().filter(w -> w instanceof PopupWindow p && p.getOwnerNode() == owner && p.isShowing())
+        return Window.getWindows().stream().filter(w -> w instanceof PopupWindow p && p.isShowing() && (p.getOwnerNode() == owner
+                || (p.getOwnerNode() == null && owner.getScene() != null && p.getOwnerWindow() == owner.getScene().getWindow())))
                 .map(w -> (PopupWindow) w).toList();
     }
 
