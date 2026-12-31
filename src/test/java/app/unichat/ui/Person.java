@@ -250,7 +250,9 @@ public final class Person {
 
         /** Esc closes it, and the window is back as it was: the same windows showing as before it opened. */
         public void dismiss() throws InterruptedException {
-            keys(KeyCode.ESCAPE);
+            // A submenu the pointer opened on its way onto it closes first: Esc again, as a person presses it.
+            int open = FxWait.fx(() -> showing().size() - before.size());
+            for (int i = 0; i < open && FxWait.fx(popup::isShowing); i++) keys(KeyCode.ESCAPE);
             closed();
         }
 

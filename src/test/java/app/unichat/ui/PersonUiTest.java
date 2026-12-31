@@ -115,6 +115,18 @@ class PersonUiTest {
         assertFalse(FxWait.fx(menu.popup::isShowing));
     }
 
+    /** The pointer onto the menu opened its submenu (a row's "Carpetas"): Esc closes that, then the menu, as a person goes on pressing. */
+    @Test
+    void aSubmenuOpenedOnTheWayIsClosedFirst() throws Exception {
+        Button a = java.util.Objects.requireNonNull(anchored);
+        FxWait.onFx(() -> a.setOnAction(e -> new ContextMenu(new javafx.scene.control.Menu("folders", null, new MenuItem("inner")))
+                .show(a, javafx.geometry.Side.BOTTOM, 0, 0)));
+        Person.Opened menu = p().opens(a).staysWhilePointerLeaves();
+        FxWait.until("its submenu opens under the pointer", () -> javafx.stage.Window.getWindows().stream()
+                .filter(javafx.stage.Window::isShowing).count() == 3);
+        menu.dismiss();
+    }
+
     @Test
     void anItemChosenWithThePointerDoesItsThingAndClosesTheMenu() throws Exception {
         Person.Opened menu = p().opensByRightPress(java.util.Objects.requireNonNull(anchored));
