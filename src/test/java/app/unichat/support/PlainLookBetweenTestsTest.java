@@ -8,9 +8,9 @@ import org.junit.jupiter.api.TestMethodOrder;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
-/** What one test (or the machine) made {@link SystemLook} answer never reaches the next: each starts at "no". */
+/** What one test (or the machine) made {@link SystemLook} answer never reaches the next: {@link PlainLook} starts each at "no". */
 @TestMethodOrder(MethodOrderer.OrderAnnotation.class)
-class NoMachineLookTest {
+class PlainLookBetweenTestsTest {
     @Test
     @Order(1)
     void aComputerThatWantsEverythingIsHeardInItsOwnTest() {

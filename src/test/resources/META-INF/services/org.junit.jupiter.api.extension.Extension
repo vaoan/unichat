@@ -6,6 +6,5 @@ app.unichat.RealCoreRoles
 app.unichat.OverTheWire
 app.unichat.ui.LeftoverViews
 app.unichat.ui.WindowsFxThread
-app.unichat.support.NoMachineLook
 app.unichat.support.PlainLook
 app.unichat.TimeoutDump
