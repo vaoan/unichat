@@ -34,6 +34,37 @@ class FxWaitUiTest {
         Platform.setImplicitExit(false);
     }
 
+    /**
+     * A wait that JUnit's limit ended is said by the FX call after it, which the interrupt ends at once: a test's
+     * {@code finally} ({@code onFx(stage::close)}) threw InterruptedException over it, and CI said only "timed out".
+     */
+    @Test
+    void aWaitEndedByTheLimitIsSaidByTheCallAfterIt() throws Exception {
+        java.util.concurrent.CompletableFuture<Throwable> said = new java.util.concurrent.CompletableFuture<>();
+        java.util.concurrent.CountDownLatch waiting = new java.util.concurrent.CountDownLatch(1);
+        Thread test = new Thread(() -> {
+            try {
+                FxWait.until("the clip plays", () -> {
+                    waiting.countDown();
+                    return false;
+                });
+            } catch (AssertionError timedOut) {
+                try {
+                    FxWait.onFx(() -> { });
+                    said.complete(new AssertionError("the call after it went on"));
+                } catch (InterruptedException e) {
+                    said.complete(e);
+                }
+            }
+        }, "a test JUnit's limit ends");
+        test.start();
+        waiting.await();
+        test.interrupt(); // what JUnit's limit does
+        Throwable e = said.get(); // lesson-ok: test-future-join (the other thread's end)
+        assertTrue(e instanceof InterruptedException, String.valueOf(e));
+        assertEquals("never happened: the clip plays", e.getSuppressed()[0].getMessage());
+    }
+
     @Test
     void settledInsideAnUntilsConditionFailsSayingWhy() {
         FxWait.OnFxThread e = assertThrows(FxWait.OnFxThread.class, () -> FxWait.until("the list", () -> {

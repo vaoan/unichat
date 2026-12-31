@@ -355,22 +355,30 @@ class MovingPictureUiTest {
     @Test
     void aPlayerLetGoBeforeItsReadyNeverStarts() throws Exception {
         Path clip = mp4("clip.mp4", 250);
-        List<MediaPlayer.Status> atDispose = new CopyOnWriteArrayList<>();
-        List<MediaPlayer.Status> heard = new CopyOnWriteArrayList<>();
-        MediaPlayers.beforeDisposing(d -> atDispose.add(d.getStatus()));
-        MediaPlayer p = FxWait.fx(() -> {
-            MediaPlayer made = Present.of(MediaPlayers.open(clip, why -> { }));
-            made.statusProperty().addListener((o, a, st) -> heard.add(st)); // lesson-ok: player-status-heard-off-fx, it only records
-            made.setAutoPlay(true);
-            made.setOnReady(made::play);
-            MediaPlayers.letGo(made);
-            return made;
-        });
-        FxWait.until("disposed", () -> p.getStatus() == MediaPlayer.Status.DISPOSED);
-        FxWait.settled();
-        assertEquals(List.of(MediaPlayer.Status.READY), atDispose, "let go once ready, never having played");
-        assertFalse(heard.contains(MediaPlayer.Status.PLAYING), "never playing: " + heard);
-        assertFalse(MediaPlayers.unheard(p), "let go at READY, not at the limit (Linux never says STOPPED then)");
+        for (int tried = 1; ; tried++) { // Windows' player now and then fails a good file (ready()): that one tells nothing
+            List<MediaPlayer.Status> atDispose = new CopyOnWriteArrayList<>();
+            List<MediaPlayer.Status> heard = new CopyOnWriteArrayList<>();
+            java.util.concurrent.atomic.AtomicReference<String> failed = new java.util.concurrent.atomic.AtomicReference<>();
+            MediaPlayers.beforeDisposing(d -> atDispose.add(d.getStatus()));
+            MediaPlayer p = FxWait.fx(() -> {
+                MediaPlayer made = Present.of(MediaPlayers.open(clip, failed::set));
+                made.statusProperty().addListener((o, a, st) -> heard.add(st)); // lesson-ok: player-status-heard-off-fx, it only records
+                made.setAutoPlay(true);
+                made.setOnReady(made::play);
+                MediaPlayers.letGo(made);
+                return made;
+            });
+            FxWait.until("disposed", () -> p.getStatus() == MediaPlayer.Status.DISPOSED);
+            FxWait.settled();
+            if (failed.get() != null) {
+                assertTrue(tried < 3, "three players in a row failed a good clip: " + failed.get());
+                continue;
+            }
+            assertEquals(List.of(MediaPlayer.Status.READY), atDispose, "let go once ready, never having played");
+            assertFalse(heard.contains(MediaPlayer.Status.PLAYING), "never playing: " + heard);
+            assertFalse(MediaPlayers.unheard(p), "let go at READY, not at the limit (Linux never says STOPPED then)");
+            return;
+        }
     }
 
     /**
@@ -383,8 +391,20 @@ class MovingPictureUiTest {
     void aPlayerLetGoReadyIsDisposedAtOnce() throws Exception {
         MediaPlayer p = ready();
         assertTrue(handedAtOnce(() -> MediaPlayers.letGo(p), new CopyOnWriteArrayList<>()), "handed to be disposed at once");
-        FxWait.until("disposed", () -> p.getStatus() == MediaPlayer.Status.DISPOSED);
-        assertFalse(MediaPlayers.unheard(p), "disposed once stopped, not at the limit");
+        staysDisposed(p);
+    }
+
+    /**
+     * Disposed, it says so for good: a stop sent with it was answered (JavaFX's STOPPED, on the FX thread) after
+     * dispose's DISPOSED and overwrote it, a player gone saying it was only stopped (the Mac, one run in five).
+     */
+    private static void staysDisposed(MediaPlayer p) throws InterruptedException, java.util.concurrent.ExecutionException {
+        var _ = MediaPlayers.LET_GO.submit(() -> { }).get(); // lesson-ok: test-future-join (its dispose has run)
+        List<String> after = new CopyOnWriteArrayList<>();
+        FxWait.onFx(() -> p.statusProperty().addListener((o, a, st) -> after.add(String.valueOf(st)))); // lesson-ok: player-status-heard-off-fx, it only records
+        FxWait.settled();
+        assertEquals(MediaPlayer.Status.DISPOSED, FxWait.fx(p::getStatus), "said after it was disposed: " + after);
+        assertFalse(MediaPlayers.unheard(p), "disposed at once, not at the limit");
     }
 
     /** The same for one paused (a voice note paused, then another played): its play was heard, none is on its way. */
@@ -392,8 +412,7 @@ class MovingPictureUiTest {
     void aPlayerLetGoPausedIsDisposedAtOnce() throws Exception {
         MediaPlayer p = paused();
         assertTrue(handedAtOnce(() -> MediaPlayers.letGo(p), new CopyOnWriteArrayList<>()), "handed to be disposed at once");
-        FxWait.until("disposed", () -> p.getStatus() == MediaPlayer.Status.DISPOSED);
-        assertFalse(MediaPlayers.unheard(p), "disposed once stopped, not at the limit");
+        staysDisposed(p);
     }
 
     /**
@@ -428,12 +447,23 @@ class MovingPictureUiTest {
         FxWait.until("disposed", () -> p.getStatus() == MediaPlayer.Status.DISPOSED);
     }
 
-    /** A player of a 10 s clip of this test's, ready and never played. */
+    /**
+     * A player of a 10 s clip of this test's, ready and never played. On Windows JavaFX's player now and then fails a
+     * file it plays the next time (ERROR_MEDIA_INVALID; the race {@code PlayerTries} answers with one more player): one
+     * that fails is let go and another made, as there; waiting on it for READY took the person's PC three minutes.
+     */
     private MediaPlayer ready() throws IOException, InterruptedException {
         Path clip = mp4("clip.mp4", 250);
-        MediaPlayer p = FxWait.fx(() -> Present.of(MediaPlayers.open(clip, why -> { })));
-        FxWait.until("ready", () -> p.getStatus() == MediaPlayer.Status.READY);
-        return p;
+        for (int tried = 1; ; tried++) {
+            java.util.concurrent.atomic.AtomicReference<String> failed = new java.util.concurrent.atomic.AtomicReference<>();
+            MediaPlayer p = FxWait.fx(() -> MediaPlayers.open(clip, failed::set));
+            if (p != null) {
+                FxWait.until("ready or failed", () -> p.getStatus() == MediaPlayer.Status.READY || failed.get() != null);
+                if (failed.get() == null) return p;
+                FxWait.onFx(() -> MediaPlayers.letGo(p));
+            }
+            assertTrue(tried < 3, "three players in a row failed a good clip: " + failed.get());
+        }
     }
 
     /** That player, played (heard playing) and paused. */

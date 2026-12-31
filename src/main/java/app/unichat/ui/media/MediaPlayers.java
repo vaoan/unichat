@@ -86,13 +86,17 @@ final class MediaPlayers {
             dispose(p);
             return;
         }
+        // Paused or ready, with no PLAYING on its way (none asked for and unheard; nothing plays by autoplay, ArchitectureTest):
+        // no time update runs (none started, or paused), so it's disposed at once (Linux: one ready that never played says
+        // nothing more after a stop; it waited out the limit). Not stopped first: JavaFX's STOPPED for that stop came after
+        // dispose's DISPOSED and overwrote it (the Mac, one in five), a player gone saying it was only stopped.
+        if (!ASKED.contains(p) && (was == MediaPlayer.Status.PAUSED || was == MediaPlayer.Status.READY)) {
+            dispose(p);
+            return;
+        }
         // Not ready yet: the stop below drops any play asked for, so at READY it has never played and never will. On
         // Linux a stop then says nothing more (no STOPPED): READY itself is the end of it (CI waited for good).
         boolean neverReady = was == null || was == MediaPlayer.Status.UNKNOWN;
-        // Paused or ready, with no PLAYING on its way (none asked for and unheard; nothing plays by autoplay, ArchitectureTest):
-        // the stop below stops it and turns its time updates off there and then, and nothing starts them again. On
-        // Linux one ready that never played says nothing more after it (it waited out the limit): disposed at once.
-        boolean settled = !ASKED.contains(p) && (was == MediaPlayer.Status.PAUSED || was == MediaPlayer.Status.READY);
         boolean[] gone = {false};
         PauseTransition deadline = new PauseTransition(STOPPED_WITHIN);
         Runnable once = () -> {
@@ -112,7 +116,6 @@ final class MediaPlayers {
         });
         deadline.play();
         p.stop();
-        if (settled) once.run();
     }
 
     /**
