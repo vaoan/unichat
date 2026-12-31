@@ -129,9 +129,9 @@ public final class WindowsDacl implements OwnerAcl.Dacl {
 
     /** This program's account's SID, from its token; freed when closed. */
     private static final class Sid implements AutoCloseable {
-        private final Pointer sid;
+        private final Pointer value;
 
-        private Sid(Pointer sid) { this.sid = sid; }
+        private Sid(Pointer value) { this.value = value; }
 
         static Sid mine() throws IOException {
             PointerByReference sid = new PointerByReference();
@@ -143,9 +143,9 @@ public final class WindowsDacl implements OwnerAcl.Dacl {
 
         /** An ACL of one ALLOW entry, everything ({@code OwnerAcl.entry}'s), for this SID, with these inheritance flags. */
         Memory acl(int flags) throws IOException {
-            int size = ACL_HEADER + ACE_HEADER_AND_MASK + Advapi32.LIB.GetLengthSid(sid);
+            int size = ACL_HEADER + ACE_HEADER_AND_MASK + Advapi32.LIB.GetLengthSid(value);
             Memory acl = new Memory(size);
-            if (!Advapi32.LIB.InitializeAcl(acl, size, ACL_REVISION) || !Advapi32.LIB.AddAccessAllowedAceEx(acl, ACL_REVISION, flags, FILE_ALL_ACCESS, sid)) {
+            if (!Advapi32.LIB.InitializeAcl(acl, size, ACL_REVISION) || !Advapi32.LIB.AddAccessAllowedAceEx(acl, ACL_REVISION, flags, FILE_ALL_ACCESS, value)) {
                 acl.close();
                 throw new IOException("an ACL of one entry: " + Native.getLastError());
             }
@@ -153,7 +153,7 @@ public final class WindowsDacl implements OwnerAcl.Dacl {
         }
 
         @Override
-        public void close() { Kernel32.LIB.LocalFree(sid); }
+        public void close() { Kernel32.LIB.LocalFree(value); }
     }
 
     /** A handle on the thing itself: a link or junction is opened, not followed. */
@@ -180,7 +180,7 @@ public final class WindowsDacl implements OwnerAcl.Dacl {
 
         /** A link of any kind: symlink, junction (a OneDrive placeholder is a reparse point too, but the thing itself). */
         boolean link() throws IOException {
-            if ((information().getInt(0) & FILE_ATTRIBUTE_REPARSE_POINT) == 0) return false;
+            if ((information(0) & FILE_ATTRIBUTE_REPARSE_POINT) == 0) return false;
             try (Memory tag = new Memory(ATTRIBUTE_TAG_BYTES)) {
                 if (!Kernel32.LIB.GetFileInformationByHandleEx(h, FILE_ATTRIBUTE_TAG_INFO, tag, ATTRIBUTE_TAG_BYTES)) {
                     throw new IOException("GetFileInformationByHandleEx " + Native.getLastError() + " on " + p);
@@ -191,14 +191,15 @@ public final class WindowsDacl implements OwnerAcl.Dacl {
 
         /** A file with more than one name (hard links): what it is isn't only the folder's. */
         boolean otherNames() throws IOException {
-            Memory info = information();
-            return (info.getInt(0) & FILE_ATTRIBUTE_DIRECTORY) == 0 && info.getInt(LINKS_OFFSET) > 1;
+            return (information(0) & FILE_ATTRIBUTE_DIRECTORY) == 0 && information(LINKS_OFFSET) > 1;
         }
 
-        private Memory information() throws IOException {
-            Memory info = new Memory(FILE_INFORMATION_BYTES);
-            if (!Kernel32.LIB.GetFileInformationByHandle(h, info)) throw new IOException("GetFileInformationByHandle " + Native.getLastError() + " on " + p);
-            return info;
+        /** The 32 bits at {@code offset} of its BY_HANDLE_FILE_INFORMATION. */
+        private int information(int offset) throws IOException {
+            try (Memory info = new Memory(FILE_INFORMATION_BYTES)) {
+                if (!Kernel32.LIB.GetFileInformationByHandle(h, info)) throw new IOException("GetFileInformationByHandle " + Native.getLastError() + " on " + p);
+                return info.getInt(offset);
+            }
         }
 
         String realPath() throws IOException {
