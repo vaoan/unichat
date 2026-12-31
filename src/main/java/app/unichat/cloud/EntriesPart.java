@@ -235,9 +235,9 @@ final class EntriesPart implements AccountPart {
             return Map.of(); // not a file of ours: this computer's goes up in its place
         }
         if (n == null || !n.isObject()) return Map.of();
-        if (ours(n)) return Stamps.read(n.path("entries"), now.plus(Stamps.AHEAD));
+        if (ours(n)) return Stamps.read(n.path("entries"), now.plus(app.unichat.support.OtherClocks.AHEAD));
         Bundle old = Bundle.parse(data);
-        if (old == null || old.savedAt().isAfter(now.plus(Stamps.AHEAD))) return Map.of();
+        if (old == null || old.savedAt().isAfter(now.plus(app.unichat.support.OtherClocks.AHEAD))) return Map.of();
         Map<String, Stamp> out = new TreeMap<>();
         before.in().apply(old).forEach((k, v) -> out.put(k, new Stamp(v, old.savedAt())));
         return out;
@@ -255,7 +255,7 @@ final class EntriesPart implements AccountPart {
         } catch (IOException e) {
             return null;
         }
-        return n != null && ours(n) ? Stamps.read(n.path("entries"), Instant.now().plus(Stamps.AHEAD)) : null;
+        return n != null && ours(n) ? Stamps.read(n.path("entries"), Instant.now().plus(app.unichat.support.OtherClocks.AHEAD)) : null;
     }
 
     /** The account's file holding {@code entries}: the merge as a file of before ({@link Before#out}) with its entries. */

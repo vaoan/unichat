@@ -129,18 +129,27 @@ class KeptAcrossComputersTest {
             super.markRead(chatId);
         }
 
-        @Override public void markReadUpTo(String chatId, java.time.Instant upTo) {
-            reads.add("upTo " + chatId + " " + upTo);
-            super.markReadUpTo(chatId, upTo);
+        @Override public java.util.concurrent.CompletableFuture<Boolean> markReadUpTo(String chatId, String messageId) {
+            reads.add("upTo " + chatId + " " + messageId);
+            return super.markReadUpTo(chatId, messageId);
         }
 
         /** {@code text} came to {@code chatId} at {@code at} as message {@code id} (each server gives it its own), unread. */
         app.unichat.model.Message said(String chatId, String id, java.time.Instant at, String text) {
             app.unichat.model.Chat c = Present.of(chat(chatId));
-            app.unichat.model.Message m = new app.unichat.model.Message(id, chatId, "@friend:demo", "Friend", false, at);
+            c.setUnreadCount(c.unreadCount() + 1); // counted as it comes, as a server's sync brings both
+            return message(chatId, id, at, text, false);
+        }
+
+        /** The person sent {@code text} to {@code chatId}, stamped {@code at} by this computer's server. */
+        app.unichat.model.Message wrote(String chatId, String id, java.time.Instant at, String text) {
+            return message(chatId, id, at, text, true);
+        }
+
+        private app.unichat.model.Message message(String chatId, String id, java.time.Instant at, String text, boolean mine) {
+            app.unichat.model.Message m = new app.unichat.model.Message(id, chatId, mine ? "@me:demo" : "@friend:demo", mine ? "Yo" : "Friend", mine, at);
             m.setBody(text);
-            append(c, m);
-            c.setUnreadCount(c.unreadCount() + 1);
+            append(Present.of(chat(chatId)), m);
             return m;
         }
     }

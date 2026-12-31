@@ -4566,6 +4566,16 @@
           "type" : "null"
         }
       } ],
+      "openedAt" : [ {
+        "params" : [ {
+          "type" : "string",
+          "x-name" : "chatId"
+        } ],
+        "types" : [ "java.lang.String" ],
+        "result" : {
+          "type" : "string"
+        }
+      } ],
       "place" : [ {
         "params" : [ ],
         "types" : [ ],
@@ -4959,6 +4969,16 @@
         }
       } ],
       "messagesChanged" : [ {
+        "params" : [ {
+          "type" : "string",
+          "x-name" : "chatId"
+        } ],
+        "types" : [ "java.lang.String" ],
+        "result" : {
+          "type" : "null"
+        }
+      } ],
+      "readHere" : [ {
         "params" : [ {
           "type" : "string",
           "x-name" : "chatId"

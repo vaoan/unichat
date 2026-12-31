@@ -1,6 +1,5 @@
 package app.unichat.service;
 
-import app.unichat.model.Chat;
 import app.unichat.model.Message;
 import app.unichat.model.MessageType;
 import app.unichat.support.Hashes;
@@ -13,32 +12,67 @@ import java.util.List;
 import java.util.regex.Pattern;
 
 /**
- * A message as every one of the person's computers knows it, for what the cloud carries of where a chat is read: when
- * it was sent and a hash of what it said (as the pins know one, {@link PinnedMessages#same}), since each computer's
- * server gives it another id. Only the hash travels, never what it said.
+ * A message as every one of the person's computers knows it, since each computer's server gives it another id: when
+ * it was sent and what it says. The pins keep what it said on one line ({@link #line}, {@link PinnedMessages#same});
+ * what the cloud carries of where a chat is read keeps only a hash of what it says ({@link #says}), never the text.
  *
  * @param at   when it was sent, in milliseconds
- * @param said the first {@link #SAID} hex digits of the SHA-256 of its preview on one line
+ * @param said the first {@link #SAID} hex digits of the SHA-256 of what it says
  */
-record SyncedMessage(long at, String said) {
+public record SyncedMessage(long at, String said) {
     static final int SAID = 16;
+    /** How much of a message its line keeps (what a pin's bar shows): one line of it. */
+    static final int MAX_PREVIEW = 200;
     private static final Pattern HEX = Pattern.compile("[0-9a-f]{" + SAID + "}");
 
     static SyncedMessage of(Message m) {
-        return new SyncedMessage(m.timestamp().toEpochMilli(), said(m.preview()));
+        return new SyncedMessage(m.timestamp().toEpochMilli(), Hashes.sha256(says(m)).substring(0, SAID));
     }
 
-    /** {@code c}'s newest message, as its list row has it. */
-    static SyncedMessage newestOf(Chat c) {
-        return new SyncedMessage(c.lastActivity().toEpochMilli(), said(c.lastPreview()));
+    /**
+     * What {@code m} says, the same on every computer whatever language each shows it in (its line, {@link #line}, is
+     * in this one's): its kind, text and file's name, or that it was deleted.
+     */
+    private static String says(Message m) {
+        if (m.deleted()) return "deleted";
+        return m.type() + "\n" + m.body().strip().replaceAll("\\s+", " ") + "\n" + java.util.Objects.toString(m.fileName(), "");
     }
 
-    /** What the cloud's {@code v} names; null when it names nothing (anyone may write the account: never trusted). */
+    /** What {@code m} said, on one line, as every computer shows it. */
+    static String line(Message m) {
+        String text = m.preview();
+        String s = text == null ? "" : text.strip().replaceAll("\\s+", " ");
+        return app.unichat.support.Lines.cut(s, MAX_PREVIEW);
+    }
+
+    /** Whether {@code m} is the message sent at {@code sent} that said {@code line} ({@link #line}). */
+    static boolean same(Message m, Instant sent, String line) {
+        return sent.equals(m.timestamp()) && line(m).equals(line);
+    }
+
+    /**
+     * The newest message someone else sent among {@code loaded} (oldest first), never a system one (a name changed):
+     * what a chat's unread count counts, stamped with the network's time on every computer (one of mine, with its own
+     * server's clock); null when there's none.
+     */
+    public static @Nullable Message newestIncoming(List<Message> loaded) {
+        for (int i = loaded.size() - 1; i >= 0; i--) {
+            Message m = loaded.get(i);
+            if (!m.outgoing() && m.type() != MessageType.SYSTEM) return m;
+        }
+        return null;
+    }
+
+    /**
+     * What the cloud's {@code v} names; null when it names nothing, or a time later than a day from now (anyone may
+     * write the account: never trusted).
+     */
     static @Nullable SyncedMessage read(@Nullable JsonNode v) {
         if (v == null || !v.path("at").canConvertToExactIntegral() || !v.path("said").isTextual()) return null;
         long at = v.path("at").asLong();
         String said = v.path("said").asText();
-        return at > 0 && HEX.matcher(said).matches() ? new SyncedMessage(at, said) : null;
+        boolean likely = at > 0 && at <= app.unichat.support.OtherClocks.latest().toEpochMilli();
+        return likely && HEX.matcher(said).matches() ? new SyncedMessage(at, said) : null;
     }
 
     JsonNode json() {
@@ -51,7 +85,15 @@ record SyncedMessage(long at, String said) {
 
     /** Whether {@code m} is this message. */
     boolean names(Message m) {
-        return m.timestamp().toEpochMilli() == at && said(m.preview()).equals(said);
+        return equals(of(m));
+    }
+
+    /**
+     * The later of this and {@code other}, as every computer orders them: by when they were sent, then by what they
+     * say's hash (at the same moment, any order every computer agrees on, so two never take each other's in turn).
+     */
+    SyncedMessage later(SyncedMessage other) {
+        return other.at > at || (other.at == at && other.said.compareTo(said) > 0) ? other : this;
     }
 
     /** Whether {@code other} is this one or came before it: read when this one is (one at the same moment must say the same). */
@@ -63,13 +105,10 @@ record SyncedMessage(long at, String said) {
     @Nullable Message in(List<Message> loaded) {
         @Nullable Message before = null;
         for (Message m : loaded) {
-            if (names(m)) return m;
-            if (m.type() != MessageType.SYSTEM && covers(of(m))) before = m;
+            SyncedMessage it = of(m); // hashed once
+            if (equals(it)) return m;
+            if (m.type() != MessageType.SYSTEM && covers(it)) before = m;
         }
         return before;
-    }
-
-    private static String said(@Nullable String preview) {
-        return Hashes.sha256(PinnedMessages.oneLine(preview == null ? "" : preview)).substring(0, SAID);
     }
 }

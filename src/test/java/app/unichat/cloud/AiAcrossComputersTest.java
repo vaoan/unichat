@@ -66,9 +66,9 @@ class AiAcrossComputersTest {
             assertNull(mac.round().error());
             assertNull(pc.round().error());
             macStyle.addCorrection("hola", "Hola!");
-            macStyle.used(1);
+            macStyle.used(macStyle.pending().subList(0, 1));
             pcStyle.addCorrection("adios", "Adiós.");
-            pcStyle.used(1);
+            pcStyle.used(pcStyle.pending().subList(0, 1));
             pcStyle.addCorrection("luego", "Luego te digo"); // pending: learned from on the PC alone
             assertNull(mac.round().error());
             assertNull(pc.round().error());
@@ -103,7 +103,7 @@ class AiAcrossComputersTest {
             assertEquals(List.of(new StyleCorrection("nos vemos", "Nos vemos!!", "¿mañana?", "!room-on-the-mac")), pcStyle.pending(),
                 "made on the Mac, waiting to be learned on the PC");
 
-            pcStyle.used(1); // the PC's AI learned from it
+            pcStyle.used(pcStyle.pending().subList(0, 1)); // the PC's AI learned from it
             assertNull(pc.round().error());
             assertNull(mac.round().error());
             assertEquals(0, macStyle.pendingCount(), "learned on the PC: nothing left for the Mac to learn again");

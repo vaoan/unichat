@@ -52,8 +52,8 @@ public final class CloudKept {
         SyncedLibrary kept = new SyncedLibrary(library);
         return new CloudInputs.Kept(
             List.of(new EntryFamily("u", unread::here, unread::knows, unread::adopt)),
-            List.of(new EntryFamily("d", drafts::here, drafts::knows, drafts::adopt), EntryFamily.whole("l", style::learnedEntries, style::adoptLearned),
-                EntryFamily.whole("c", style::pendingEntries, style::adoptPending),
+            List.of(new EntryFamily("d", drafts::here, drafts::knows, drafts::adopt), new EntryFamily("k", style::learnedEntries, style::learnedKnows, style::adoptLearned),
+                new EntryFamily("c", style::pendingEntries, style::pendingKnows, style::adoptPending),
                 new EntryFamily("r", reads::here, reads::knows, reads::adopt), new EntryFamily("s", scrolls::here, scrolls::knows, scrolls::adopt)),
             List.of(EntryFamily.whole("h", style::historyEntries, style::adoptHistory)),
             EntryFamily.whole("m", kept::here, kept::adopt),

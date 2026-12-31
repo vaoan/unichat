@@ -3,12 +3,12 @@ package app.unichat.matrix;
 import app.unichat.api.Preferences;
 import app.unichat.model.Chat;
 import app.unichat.model.Message;
-import app.unichat.model.MessageType;
 import app.unichat.service.ChatReader;
 import app.unichat.service.ChatService.Listener;
 import app.unichat.service.PreferencesFile;
 import app.unichat.service.PreferencesFile.Flag;
 import app.unichat.service.SpaceRule;
+import app.unichat.service.SyncedMessage;
 import app.unichat.settings.Settings;
 import app.unichat.support.I18n;
 import com.fasterxml.jackson.databind.JsonNode;
@@ -31,6 +31,11 @@ import static app.unichat.support.Urls.enc;
 
 /** What you change about a chat: read state, favourite, archive, mute, pin, reminder, join and leave. */
 final class ChatActions {
+    /** Events of others' messages a receipt would read ({@link SyncedMessage#newestIncoming}'s, as the server has them). */
+    private static final Set<String> MESSAGES = Set.of("m.room.message", "m.sticker");
+    /** How far back the server is asked for the newest message someone else sent. */
+    private static final int NEWEST_ASKED = 20;
+
     private final MatrixCore core;
     private final MatrixClient client;
     private final SyncProcessor proc;
@@ -63,7 +68,7 @@ final class ChatActions {
      * itself: bridges never see it.
      */
     void markRead(String chatId) {
-        markRead(chatId, Settings.get().readReceipts() == Preferences.ReadReceipts.ALWAYS);
+        markRead(chatId, Settings.get().readReceipts() == Preferences.ReadReceipts.ALWAYS, true);
     }
 
     /**
@@ -71,13 +76,15 @@ final class ChatActions {
      * person didn't open ("Load older chats"): a public m.read goes through the bridge, telling the sender and the phone.
      */
     void markReadHere(String chatId) {
-        markRead(chatId, false);
+        markRead(chatId, false, false);
     }
 
-    private void markRead(String chatId, boolean publicReceipt) {
+    /** {@code person}: the person read it ({@link Listener#readHere}), not Unichat for them. */
+    private void markRead(String chatId, boolean publicReceipt, boolean person) {
         String receipt = publicReceipt ? "m.read" : "m.read.private";
         String last;
         boolean wasMarked;
+        boolean sent;
         synchronized (proc) {
             MatrixRoom r = proc.room(chatId);
             if (r == null) return;
@@ -87,61 +94,99 @@ final class ChatActions {
             r.chat.setUnreadCount(0);
             r.chat.setMentionCount(0);
             r.chat.setMarkedUnread(false);
-            if (!wasMarked && !wasUnread && last != null && (receipt + " " + last).equals(lastReadSent.get(chatId))) return;
+            sent = !wasMarked && !wasUnread && last != null && (receipt + " " + last).equals(lastReadSent.get(chatId));
         }
+        if (person) core.fire(l -> l.readHere(chatId)); // read again, as each time: how far is the core's to say
+        if (sent) return;
         core.fire(Listener::chatsChanged);
         sendRead(chatId, receipt, last, wasMarked);
     }
 
     /**
-     * Read on another computer up to {@code upTo} ({@link app.unichat.service.ChatPreferences#markReadUpTo}): the
-     * newest message, if it's no newer, gets a private receipt (whatever the setting: a public m.read would tell the
-     * sender for the person) and the read marker. Where one came after, nothing is sent: this computer's server counts a
-     * chat read whole at any receipt, so the newer one would be read too.
+     * Read on another computer as far as {@code messageId} ({@link app.unichat.service.ChatPreferences#markReadUpTo}):
+     * while it's the newest message someone else sent here, it gets a private receipt (whatever the setting: a public
+     * m.read would tell the sender for the person) and the read marker. Where one came after, nothing is sent: this
+     * computer's server counts a chat read whole at any receipt, so the newer one would be read too. Its server is
+     * asked just before ({@link #newestOnServer}): one it has that the sync hasn't brought yet leaves it unread. The
+     * counts go once the receipt went. True when it went (or had).
      */
-    void markReadUpTo(String chatId, Instant upTo) {
+    CompletableFuture<Boolean> markReadUpTo(String chatId, String messageId) {
         String receipt = "m.read.private";
-        String target;
+        String sent = receipt + " " + messageId;
         synchronized (proc) {
             MatrixRoom r = proc.room(chatId);
-            if (r == null) return;
-            target = newestUpTo(r, upTo);
-            if (target == null || (receipt + " " + target).equals(lastReadSent.get(chatId))) return;
-            r.chat.setUnreadCount(0);
-            r.chat.setMentionCount(0);
+            Message newest = r == null ? null : SyncedMessage.newestIncoming(r.timeline);
+            if (newest == null || !newest.id().equals(messageId)) return CompletableFuture.completedFuture(false);
+            if (sent.equals(lastReadSent.put(chatId, sent))) return CompletableFuture.completedFuture(true);
         }
-        core.fire(Listener::chatsChanged);
-        sendRead(chatId, receipt, target, false);
+        return CompletableFuture.supplyAsync(() -> {
+            try {
+                if (!newestOnServer(chatId).equals(messageId)) {
+                    lastReadSent.remove(chatId, sent); // one came that the sync hasn't brought yet: not read
+                    return false;
+                }
+                post(chatId, receipt, messageId);
+            } catch (IOException | RuntimeException e) {
+                lastReadSent.remove(chatId, sent); // not there: tried again
+                System.err.println("markReadUpTo failed: " + e.getClass().getSimpleName());
+                return false;
+            }
+            synchronized (proc) {
+                MatrixRoom r = proc.room(chatId);
+                if (r != null) {
+                    r.chat.setUnreadCount(0);
+                    r.chat.setMentionCount(0);
+                }
+            }
+            core.fire(Listener::chatsChanged);
+            return true;
+        }, core.io);
     }
 
     /**
-     * The newest message in the room that the server has, if it was sent by {@code upTo}; null when one came after it
-     * (or there's none loaded). System messages (a name changed) count no unread, so they're passed over.
+     * The newest message someone else sent in {@code chatId} as its server has it now, as this computer shows one
+     * ({@link SyncedMessage#newestIncoming}: no edit, no notice of the bridge's that's hidden, none it can't read; "" when
+     * none among its newest events): a receipt there reads everything before, so it's asked just before sending one for
+     * another computer.
      */
-    private static @Nullable String newestUpTo(MatrixRoom room, Instant upTo) {
-        for (int i = room.timeline.size() - 1; i >= 0; i--) {
-            Message m = room.timeline.get(i);
-            if (m.id().startsWith(SyncProcessor.LOCAL_PREFIX) || m.type() == MessageType.SYSTEM) continue;
-            return m.timestamp().isAfter(upTo) ? null : m.id();
+    private String newestOnServer(String chatId) throws IOException {
+        JsonNode resp = client.get(CLIENT + "/rooms/" + enc(chatId) + "/messages?dir=b&limit=" + NEWEST_ASKED);
+        synchronized (proc) {
+            MatrixRoom room = proc.room(chatId);
+            if (room == null) return "";
+            for (JsonNode e : resp.path("chunk")) {
+                if (shownAsTheirs(room, e)) return e.path("event_id").asText();
+            }
         }
-        return null;
+        return "";
+    }
+
+    /** Whether {@code e} is a message someone else sent that {@code room} shows as one (not an edit, nor hidden). */
+    private boolean shownAsTheirs(MatrixRoom room, JsonNode e) {
+        boolean edit = "m.replace".equals(e.path("content").path("m.relates_to").path("rel_type").asText());
+        return !e.has("state_key") && MESSAGES.contains(e.path("type").asText()) && !userId.equals(e.path("sender").asText())
+            && !edit && !SendStatusSync.hidden(room, e, userId);
     }
 
     /** The receipt and read marker at {@code last} (none: no message to put them at) and, {@code unmark}, the mark of unread cleared. */
     private void sendRead(String chatId, String receipt, @Nullable String last, boolean unmark) {
         core.io.execute(() -> {
             try {
-                if (last != null) {
-                    ObjectNode body = MatrixClient.JSON.createObjectNode().put("m.fully_read", last);
-                    body.put(receipt, last);
-                    client.post(CLIENT + "/rooms/" + enc(chatId) + "/read_markers", body);
-                    lastReadSent.put(chatId, receipt + " " + last);
-                }
+                if (last != null) post(chatId, receipt, last);
                 if (unmark) putRoomAccountData(chatId, "m.marked_unread", MatrixClient.JSON.createObjectNode().put("unread", false));
             } catch (Exception e) {
+                if (last != null) lastReadSent.remove(chatId, receipt + " " + last); // not there: the next one sends it
                 System.err.println("markRead failed: " + e);
             }
         });
+    }
+
+    /** The receipt and read marker at {@code last}. */
+    private void post(String chatId, String receipt, String last) throws IOException {
+        ObjectNode body = MatrixClient.JSON.createObjectNode().put("m.fully_read", last);
+        body.put(receipt, last);
+        client.post(CLIENT + "/rooms/" + enc(chatId) + "/read_markers", body);
+        lastReadSent.put(chatId, receipt + " " + last);
     }
 
     CompletableFuture<Void> setMarkedUnread(String chatId, boolean unread) {

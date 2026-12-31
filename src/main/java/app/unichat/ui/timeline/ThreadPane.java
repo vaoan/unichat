@@ -459,6 +459,8 @@ public final class ThreadPane extends BorderPane {
         if (c == null) return;
         refreshHeader();
         rebuild(true);
+        String left = place.openedAt(c.id()); // where the person left it on another computer, once
+        if (!left.isEmpty()) scroll.showAtTop(left);
         composer.focus();
     }
 

@@ -180,6 +180,7 @@ window.onQuit
 window.onTitle
 window.openFolder
 window.openSpace
+window.openedAt
 window.place
 window.scrolled
 window.scrolledTo
