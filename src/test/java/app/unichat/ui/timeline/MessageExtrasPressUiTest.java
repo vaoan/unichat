@@ -154,9 +154,13 @@ class MessageExtrasPressUiTest {
         PersonWindow w = window.open(svc, PersonWindow.FAMILY);
         Message sticker = Rows.newest(w, PersonWindow.FAMILY, m -> m.type() == MessageType.STICKER);
 
-        Rows.choose(w, sticker, I18n.t("library.enlarge"));
+        // Not Rows.choose: what it opens is a window of its own, so the window isn't back as it was once the menu closes.
+        Person.Opened enlarge = Rows.menu(w, sticker);
+        enlarge.choose(I18n.t("library.enlarge"));
+        FxWait.until("the menu closes", () -> !enlarge.popup.isShowing());
         FxWait.until("its viewer", () -> stickerViewer() != null);
         FxWait.onFx(() -> Present.of(stickerViewer()).close());
+        FxWait.until("the viewer closes", () -> stickerViewer() == null);
 
         Rows.choose(w, sticker, I18n.t("message.addFavorite"));
         Person.Opened menu = Rows.menu(w, sticker);

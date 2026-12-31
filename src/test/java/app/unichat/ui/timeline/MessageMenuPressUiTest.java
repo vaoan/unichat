@@ -92,7 +92,7 @@ class MessageMenuPressUiTest {
         Message newest = Rows.newest(w, ANDRES, x -> x.type() == MessageType.TEXT && !x.deleted());
         Person.Opened menu = Rows.menu(w, newest);
         FxWait.settled(); // the row drawn again: the bubble pressed has left the scene
-        assertTrue(FxWait.fx(menu.popup::isShowing), "its menu is still open");
+        menu.staysWhilePointerLeaves();
         assertTrue(FxWait.fx(menu::texts).contains(I18n.t("message.reply")), "and it's the message's menu");
         menu.dismiss();
     }
@@ -173,6 +173,12 @@ class MessageMenuPressUiTest {
         assertEquals(I18n.t("message.reactWith", reacted.getFirst().get(2)), item);
     }
 
+    /** The id of the message the list has selected, "" for none: the row's message is the core's, not the one the test holds. */
+    private static String selected(PersonWindow w) {
+        Message m = w.view.thread().selectedMessage();
+        return m == null ? "" : m.id();
+    }
+
     @Test
     @Covers({"act:GO_TO_REPLIED", "timeline/MessageRowView.java:replyQuote.quote.setOnMouseClicked"})
     void anAnswerGoesToWhatItAnswersFromItsMenuAndItsQuote() throws Exception {
@@ -180,12 +186,12 @@ class MessageMenuPressUiTest {
         Message answer = Rows.newest(w, ANDRES, m -> m.replyToId() != null);
         Message answered = Rows.messages(w, ANDRES).stream().filter(m -> m.id().equals(answer.replyToId())).findFirst().orElseThrow();
         Rows.choose(w, answer, I18n.t("message.goToReplied"));
-        FxWait.until("gone to the original", () -> answered.equals(w.view.thread().selectedMessage()));
+        FxWait.until("gone to the original", () -> selected(w).equals(answered.id()));
 
         FxWait.onFx(() -> w.view.thread().jumpToMessage(Rows.messages(w, ANDRES).getFirst())); // somewhere else
         Node quote = Rows.in(w, answer, ".reply-quote");
         w.person.press(quote);
-        FxWait.until("the quote went to the original", () -> answered.equals(w.view.thread().selectedMessage()));
+        FxWait.until("the quote went to the original", () -> selected(w).equals(answered.id()));
     }
 
     @Test

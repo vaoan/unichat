@@ -94,7 +94,45 @@ final class Rows {
     static Node in(PersonWindow w, Message m, String selector) throws InterruptedException {
         ListCell<?> c = show(w, m);
         FxWait.until(selector + " in the row of " + m.id(), () -> c.lookup(selector) != null);
-        return Present.of(FxWait.<@Nullable Node, RuntimeException>fx(() -> c.lookup(selector)));
+        return steady(w, m, selector);
+    }
+
+    /**
+     * What {@code selector} finds in {@code m}'s row once it stays put with its middle inside the list, turning the wheel
+     * towards it while it's cut off: a row's middle in view can leave a part of it under the box, and rows above it still
+     * take their real height a pulse later (a link's preview arriving), moving it.
+     */
+    private static Node steady(PersonWindow w, Message m, String selector) throws InterruptedException {
+        Node list = w.find(".timeline");
+        for (int tries = 0; tries < 60; tries++) {
+            Node n = FxWait.<@Nullable Node, RuntimeException>fx(() -> {
+                ListCell<?> c = cell(w, m);
+                return c == null ? null : c.lookup(selector);
+            });
+            if (n == null) {
+                show(w, m);
+                continue;
+            }
+            double y = FxWait.fx(() -> middle(n));
+            FxWait.settled();
+            if (FxWait.fx(() -> middle(n)) != y) continue; // still moving
+            double off = FxWait.fx(() -> offView(list, n));
+            if (off == 0) return n;
+            w.person.wheel(list, off > 0 ? 1 : -1); // below the view: towards the newer ones
+        }
+        throw new AssertionError(selector + " of " + m.id() + " never stays in the list's view");
+    }
+
+    private static double middle(Node n) {
+        javafx.geometry.Bounds b = n.localToScene(n.getBoundsInLocal());
+        return b.getCenterY();
+    }
+
+    /** How far {@code n}'s middle is below (positive) or above (negative) the list's view; 0 inside it. */
+    private static double offView(Node list, Node n) {
+        javafx.geometry.Bounds view = list.localToScene(list.getLayoutBounds());
+        double y = middle(n);
+        return y > view.getMaxY() ? y - view.getMaxY() : y < view.getMinY() ? y - view.getMinY() : 0;
     }
 
     /** {@code m}'s bubble, its row shown. */

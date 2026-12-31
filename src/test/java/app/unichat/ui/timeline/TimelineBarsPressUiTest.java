@@ -122,7 +122,7 @@ class TimelineBarsPressUiTest {
         FxWait.until("what it hid shows", () -> {
             javafx.scene.control.ListCell<?> c = Rows.cell(w, m);
             return c != null && c.lookup(".html-spoiler") == null
-                    && c.lookupAll(".text").stream().anyMatch(n -> n instanceof javafx.scene.text.Text t && t.getText().contains("secreto"));
+                    && c.lookupAll(".msg-text").stream().anyMatch(n -> n instanceof javafx.scene.text.Text t && t.getText().contains("secreto"));
         });
     }
 
