@@ -14,10 +14,8 @@ import app.unichat.ui.FxWait;
 import app.unichat.ui.Person;
 import app.unichat.ui.PersonWindow;
 import javafx.scene.Node;
-import javafx.scene.Scene;
 import javafx.scene.input.KeyCode;
 import javafx.scene.layout.VBox;
-import javafx.stage.Stage;
 import org.jspecify.annotations.Nullable;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.Test;
@@ -39,15 +37,15 @@ class TimelineBarsPressUiTest {
     private static final String ANDRES = "!andres:demo";
     private final ScriptedChatService svc = new ScriptedChatService();
     private @Nullable PersonWindow opened;
-    private @Nullable Stage own;
+    private @Nullable app.unichat.ui.PersonStage own;
 
     @AfterEach
     void close() throws Exception {
         try {
             if (opened != null) opened.close();
         } finally {
-            Stage s = own;
-            if (s != null) FxWait.onFx(s::close);
+            app.unichat.ui.PersonStage s = own;
+            if (s != null) s.close();
         }
     }
 
@@ -127,21 +125,14 @@ class TimelineBarsPressUiTest {
         });
     }
 
-    /** {@code bar} on a window of its own, its presses told to {@code pressed} as "task/action". */
+    /** {@code bar} on a window of its own with a person at it, its presses told to {@code pressed} as "task/action". */
     private <B extends app.unichat.ui.TaskBar> B alone(B bar, TaskLine line, List<String> pressed) throws InterruptedException {
         PersonWindow.toolkit();
         FxWait.onFx(() -> {
             bar.use(new app.unichat.ui.TaskBar.Hands((task, action) -> pressed.add(task + "/" + action), chat -> { }));
             bar.show(line);
-            Stage s = new Stage();
-            s.setOpacity(0);
-            s.setScene(new Scene(new VBox(bar), 700, 200));
-            s.setX(0);
-            s.setY(100);
-            s.show();
-            own = s;
         });
-        FxWait.settled();
+        own = app.unichat.ui.PersonStage.show(FxWait.fx(() -> new VBox(bar)), 700, 200);
         return bar;
     }
 
@@ -152,24 +143,19 @@ class TimelineBarsPressUiTest {
         Protection protecting = new Protection(Protection.Phase.PROTECTING, "foto.jpg", ProtectionLevel.MEDIUM, null, 0.37,
                 System.currentTimeMillis() - 60_000, null);
         CloakBar cloak = alone(new CloakBar(), Present.of(TaskLines.protection(protecting, System.currentTimeMillis())), pressed);
-        Person person = new Person();
-        try {
-            Node cross = FxWait.fx(() -> cloak.lookupAll(".button").iterator().next());
-            Person.reachable(cross);
-            person.press(cross);
-            assertEquals(List.of("protection/cancel"), pressed);
-            FxWait.onFx(() -> Present.of(own).close());
+        Node cross = FxWait.fx(() -> cloak.lookupAll(".button").iterator().next());
+        Person.reachable(cross);
+        Present.of(own).person.press(cross);
+        assertEquals(List.of("protection/cancel"), pressed);
+        Present.of(own).close();
 
-            UploadQueue.Status done = new UploadQueue.Status(null, 1, 0, 1, 1.0, 0, UploadQueue.Phase.UPLOADING, 0, -1, null);
-            UploadBar uploads = alone(new UploadBar(), Present.of(TaskLines.uploads(done, null, "file", System.currentTimeMillis())), pressed);
-            Node close = FxWait.fx(() -> uploads.lookupAll(".button").stream().filter(Node::isVisible).findFirst().orElseThrow());
-            assertEquals(I18n.t("uploadBar.close"), FxWait.fx(close::getAccessibleText));
-            Person.reachable(close);
-            person.press(close);
-            assertEquals(2, pressed.size(), String.valueOf(pressed));
-            assertTrue(pressed.get(1).startsWith("uploads/"), String.valueOf(pressed));
-        } finally {
-            person.close();
-        }
+        UploadQueue.Status done = new UploadQueue.Status(null, 1, 0, 1, 1.0, 0, UploadQueue.Phase.UPLOADING, 0, -1, null);
+        UploadBar uploads = alone(new UploadBar(), Present.of(TaskLines.uploads(done, null, "file", System.currentTimeMillis())), pressed);
+        Node close = FxWait.fx(() -> uploads.lookupAll(".button").stream().filter(Node::isVisible).findFirst().orElseThrow());
+        assertEquals(I18n.t("uploadBar.close"), FxWait.fx(close::getAccessibleText));
+        Person.reachable(close);
+        Present.of(own).person.press(close);
+        assertEquals(2, pressed.size(), String.valueOf(pressed));
+        assertTrue(pressed.get(1).startsWith("uploads/"), String.valueOf(pressed));
     }
 }

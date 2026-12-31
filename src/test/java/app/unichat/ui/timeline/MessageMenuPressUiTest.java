@@ -95,7 +95,7 @@ class MessageMenuPressUiTest {
         Person.Opened menu = Rows.menu(w, m).staysWhilePointerLeaves();
         menu.dismiss();
         Rows.choose(w, m, I18n.t("message.reply"));
-        assertEquals(Rows.replying(m), Rows.banner(w));
+        assertEquals(Rows.replying(m), ComposerHands.banner(w));
     }
 
     @Test
@@ -118,7 +118,7 @@ class MessageMenuPressUiTest {
         Message m = mine(w);
         Rows.choose(w, m, I18n.t("message.edit"));
         assertTrue(FxWait.fx(() -> w.view.thread().composer().isEditing()), "the box edits it");
-        assertEquals(m.body(), FxWait.fx(Rows.box(w)::getText));
+        assertEquals(m.body(), FxWait.fx(ComposerHands.box(w)::getText));
         w.person.keys(KeyCode.ESCAPE); // the box's Esc ends the edit
         FxWait.until("no longer editing", () -> !w.view.thread().composer().isEditing());
 
@@ -132,7 +132,7 @@ class MessageMenuPressUiTest {
         Node list = w.find(".timeline");
         assertTrue(FxWait.fx(list::isFocused));
         w.person.keys(KeyCode.ESCAPE); // Esc on the messages: to the box
-        assertTrue(FxWait.fx(Rows.box(w)::isFocused), "Esc takes the keyboard to the box");
+        assertTrue(FxWait.fx(ComposerHands.box(w)::isFocused), "Esc takes the keyboard to the box");
     }
 
     @Test

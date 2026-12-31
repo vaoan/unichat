@@ -134,22 +134,8 @@ final class Rows {
         menu.closed();
     }
 
-    /** The message box's banner title (replying to, editing), or "" when it's hidden. */
-    static String banner(PersonWindow w) throws InterruptedException {
-        return FxWait.fx(() -> {
-            Node b = w.view.lookup(".composer-banner");
-            if (b == null || !b.isVisible()) return "";
-            return ((javafx.scene.control.Label) Present.of(b.lookup(".banner-title"))).getText();
-        });
-    }
-
     /** The banner's title while answering {@code m}. */
     static String replying(Message m) {
         return m.outgoing() ? I18n.t("composer.replyingSelf") : I18n.t("composer.replying", m.senderName());
-    }
-
-    /** The open chat's message box. */
-    static javafx.scene.control.TextArea box(PersonWindow w) throws InterruptedException {
-        return (javafx.scene.control.TextArea) w.find(".composer-input");
     }
 }
