@@ -99,7 +99,7 @@ public final class PersonWindow {
     /** The control whose accessible text (or tooltip, for an icon) is {@code text}. */
     public Node control(String text) throws InterruptedException {
         return find("\"" + text + "\"", n -> n instanceof javafx.scene.control.Control c
-                && (text.equals(c.getAccessibleText()) || n instanceof javafx.scene.control.Labeled l && text.equals(l.getText())));
+                && (text.equals(c.getAccessibleText()) || (n instanceof javafx.scene.control.Labeled l && text.equals(l.getText()))));
     }
 
     public void close() throws InterruptedException {
