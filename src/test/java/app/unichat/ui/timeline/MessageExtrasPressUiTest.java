@@ -20,8 +20,6 @@ import app.unichat.ui.Person;
 import app.unichat.ui.PersonWindow;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import javafx.scene.Node;
-import javafx.scene.control.Label;
-import javafx.scene.input.Clipboard;
 import javafx.scene.input.KeyCode;
 import javafx.stage.Stage;
 import javafx.stage.Window;
@@ -78,14 +76,14 @@ class MessageExtrasPressUiTest {
     }
 
     private final Demo svc = new Demo();
-    private @Nullable PersonWindow opened;
+    private final WindowSlot window = new WindowSlot();
     private final Transcription transcription = Core.transcription();
     private final app.unichat.api.Assistant assistant = Core.assistant();
 
     @AfterEach
     void close() throws Exception {
         try {
-            if (opened != null) opened.close();
+            window.close();
         } finally {
             Core.use(transcription);
             Core.use(assistant);
@@ -95,25 +93,12 @@ class MessageExtrasPressUiTest {
         }
     }
 
-    private PersonWindow open(String chat) throws InterruptedException {
-        opened = PersonWindow.open(svc, chat);
-        return Present.of(opened);
-    }
-
-    private static String clipboard() throws InterruptedException {
-        return FxWait.fx(() -> String.valueOf(Clipboard.getSystemClipboard().getString()));
-    }
-
-    private static String toast(PersonWindow w) {
-        return w.view.lookup(".toast") instanceof Label l && l.isVisible() && l.getText() != null ? l.getText() : "";
-    }
-
     @Test
     @Covers({"act:TRANSCRIBE", "key:TRANSCRIBE", "act:COPY_TRANSCRIPT", "key:PLAY"})
     void aVoiceNoteIsTranscribedPlayedAndItsTranscriptCopied() throws Exception {
         Transcripts fake = new Transcripts();
         Core.use(fake);
-        PersonWindow w = open(PersonWindow.FAMILY);
+        PersonWindow w = window.open(svc, PersonWindow.FAMILY);
         Message note = Rows.newest(w, PersonWindow.FAMILY, m -> m.type() == MessageType.AUDIO);
         Rows.choose(w, note, I18n.t("message.transcribe"));
         assertEquals(List.of(NOTE), fake.requested, "its menu asks the core");
@@ -131,7 +116,7 @@ class MessageExtrasPressUiTest {
             fake.listeners.forEach(Runnable::run);
         });
         Rows.choose(w, note, I18n.t("message.copyTranscript"));
-        assertEquals("hola, ya llegué", clipboard());
+        assertEquals("hola, ya llegué", Rows.clipboard());
     }
 
     @Test
@@ -139,7 +124,7 @@ class MessageExtrasPressUiTest {
     void aDeletedMessagesKeptTextIsShownCopiedAndClosed() throws Exception {
         AutoSave.of(svc);
         svc.setAutoSave(ANDRES, EnumSet.of(SaveKind.TEXTS)).get();
-        PersonWindow w = open(ANDRES);
+        PersonWindow w = window.open(svc, ANDRES);
         svc.receive(ANDRES, "mañana no puedo ir");
         Message said = Rows.newest(w, ANDRES, m -> m.body().equals("mañana no puedo ir"));
         Rows.show(w, said);
@@ -153,7 +138,7 @@ class MessageExtrasPressUiTest {
         Node copy = w.find("the version's copy", n -> n instanceof javafx.scene.control.Button b && I18n.t("common.copy").equals(b.getText()));
         Person.reachable(copy);
         w.person.press(copy);
-        assertEquals("mañana no puedo ir", clipboard());
+        assertEquals("mañana no puedo ir", Rows.clipboard());
         Node close = FxWait.fx(() -> Present.of(sheet.lookup(".primary-button")));
         Person.reachable(close);
         w.person.press(close);
@@ -166,7 +151,7 @@ class MessageExtrasPressUiTest {
         var info = new ObjectMapper().readTree("""
                 {"mimetype":"image/webp","fi.mau.bridged_sticker":{"network":"telegram","id":"7","pack_url":"https://t.me/addstickers/gatitos"}}""");
         svc.sendSticker(PersonWindow.FAMILY, new MediaLibrary.Item(MediaLibrary.Kind.STICKER, "mxc://demo/s1", "image/webp", 64, 64, info), null).get();
-        PersonWindow w = open(PersonWindow.FAMILY);
+        PersonWindow w = window.open(svc, PersonWindow.FAMILY);
         Message sticker = Rows.newest(w, PersonWindow.FAMILY, m -> m.type() == MessageType.STICKER);
 
         Rows.choose(w, sticker, I18n.t("library.enlarge"));
@@ -190,7 +175,7 @@ class MessageExtrasPressUiTest {
     @Test
     @Covers("act:SAVE_LINK")
     void aLinkIsSavedFromItsMenu() throws Exception {
-        PersonWindow w = open(ANDRES);
+        PersonWindow w = window.open(svc, ANDRES);
         Message link = Rows.newest(w, ANDRES, m -> m.body().startsWith("https://"));
         Person.Opened menu = Rows.menu(w, link);
         String start = I18n.t("message.saveLink", "\u0000").split("\u0000")[0];
@@ -198,7 +183,7 @@ class MessageExtrasPressUiTest {
         menu.choose(item);
         menu.closed();
         String saying = I18n.t("message.savingLink", "\u0000").split("\u0000")[0];
-        FxWait.until("where it's saved is said", () -> toast(w).startsWith(saying));
+        FxWait.until("where it's saved is said", () -> Rows.toastNow(w).startsWith(saying));
     }
 
     @Test
@@ -208,7 +193,7 @@ class MessageExtrasPressUiTest {
         FxWait.onFx(() -> WindowViews.of(svc).composing().useReplyWriter(() -> prompt -> "Claro, el sábado sí"));
         Core.use(new app.unichat.assist.Assistance(() -> AiStandIn.program(prompt -> "Claro, el sábado sí")));
         WindowViews.of(svc).composing().useCorrector(() -> AiStandIn.program(prompt -> "creo que mañana no puedo"));
-        PersonWindow w = open(ANDRES);
+        PersonWindow w = window.open(svc, ANDRES);
         Message theirs = Rows.newest(w, ANDRES, m -> !m.outgoing() && m.type() == MessageType.TEXT);
         Rows.choose(w, theirs, I18n.t("message.replyWithAi"));
         javafx.scene.control.TextArea box = ComposerHands.box(w);
@@ -223,7 +208,7 @@ class MessageExtrasPressUiTest {
     @Test
     @Covers("key:LOAD_OLDER")
     void theCommandBarLoadsOlderChats() throws Exception {
-        PersonWindow w = open(ANDRES);
+        PersonWindow w = window.open(svc, ANDRES);
         w.person.shortcut(KeyCode.K);
         Node field = w.find(".command-field");
         FxWait.until("the command bar has the keyboard", field::isFocused);
