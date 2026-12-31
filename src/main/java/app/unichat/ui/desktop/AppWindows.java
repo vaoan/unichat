@@ -13,7 +13,9 @@ import javafx.stage.Stage;
 import javafx.stage.Window;
 import org.jspecify.annotations.Nullable;
 
+import java.util.HashMap;
 import java.util.List;
+import java.util.Map;
 import java.util.function.Consumer;
 
 /**
@@ -44,17 +46,23 @@ public final class AppWindows {
      * is the one that doesn't count for the Dock icon.
      */
     public static Runnable install(Stage main) {
-        List<Runnable> undo = new java.util.ArrayList<>();
-        for (Window w : Window.getWindows()) undo.add(watch(w));
+        Map<Window, Runnable> watched = new HashMap<>(); // a window hidden leaves the list: its stop runs, nothing holds it
+        for (Window w : Window.getWindows()) watched.put(w, watch(w));
         ListChangeListener<Window> list = c -> {
-            while (c.next()) for (Window w : c.getAddedSubList()) undo.add(watch(w));
+            while (c.next()) {
+                for (Window w : c.getRemoved()) {
+                    Runnable stop = watched.remove(w);
+                    if (stop != null) stop.run();
+                }
+                for (Window w : c.getAddedSubList()) watched.computeIfAbsent(w, AppWindows::watch);
+            }
             DockIcon.setOtherWindows(Window.getWindows().stream().anyMatch(w -> w != main && counts(w)));
         };
         Window.getWindows().addListener(list);
         return () -> {
             Window.getWindows().removeListener(list);
-            undo.forEach(Runnable::run);
-            undo.clear();
+            watched.values().forEach(Runnable::run);
+            watched.clear();
         };
     }
 
