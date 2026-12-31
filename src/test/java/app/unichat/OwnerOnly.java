@@ -20,7 +20,7 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 /**
  * What owner-only means on this system ({@code support/SafeFile.ownerOnly}, {@code support/Folders.ownerOnly}), asserted.
  * POSIX: the mode, {@code rw-------} for a file and {@code rwx------} for a folder. Windows: one entry and nothing
- * inherited from the folder, allowing everything to this account ({@code %USERDOMAIN%\%USERNAME%}) alone; a folder's
+ * inherited from the folder, allowing everything to this account ({@code %USERDOMAIN%\user.name}) alone; a folder's
  * entry passes on to what's made in it.
  */
 public final class OwnerOnly {
@@ -44,7 +44,7 @@ public final class OwnerOnly {
         List<AclEntry> acl = view.getAcl();
         assertEquals(1, acl.size(), () -> p + ": one entry, none from its folder: " + acl);
         AclEntry only = acl.getFirst();
-        String me = System.getenv("USERDOMAIN") + "\\" + System.getenv("USERNAME");
+        String me = System.getenv("USERDOMAIN") + "\\" + System.getProperty("user.name");
         assertEquals(me.toLowerCase(Locale.ROOT), only.principal().getName().toLowerCase(Locale.ROOT), () -> p + ": " + acl);
         assertEquals(AclEntryType.ALLOW, only.type(), p::toString);
         assertEquals(EnumSet.allOf(AclEntryPermission.class), only.permissions(), p::toString);

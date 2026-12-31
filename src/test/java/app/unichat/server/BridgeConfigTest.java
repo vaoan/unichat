@@ -291,6 +291,16 @@ class BridgeConfigTest {
         assertSqlite(dir.resolve("discord.db"), BridgeConfig.apply(BridgeConfig.read(LEGACY), legacy).at("/appservice/database/uri").asText());
     }
 
+    /** Windows' forms, checked on any system: a drive and a share, with what a person's name may hold. */
+    @Test
+    void windowsPathsBecomeSqliteAddressesWithForwardSlashes() {
+        assertEquals("file:///C:/Users/Ana%20Mar%C3%ADa/100%25%20%231/signal.db",
+                BridgeConfig.sqliteAddress("C:\\Users\\Ana María\\100% #1\\signal.db", '\\'));
+        assertEquals("file:////server/share/u/signal.db", BridgeConfig.sqliteAddress("\\\\server\\share\\u\\signal.db", '\\'),
+                "a share: an empty authority, its two slashes in the path");
+        assertEquals("file:///data/a%3Fb/signal.db", BridgeConfig.sqliteAddress("/data/a?b/signal.db", '/'));
+    }
+
     /** The value of {@code key}, a TOML basic string, as tuwunel reads it (its backslashes and quotes unescaped). */
     private static String tomlString(String toml, String key) {
         String line = toml.lines().filter(l -> l.startsWith(key + " = \"")).findFirst().orElseThrow(() -> new AssertionError(key + ": " + toml));

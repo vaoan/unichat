@@ -13,9 +13,11 @@ import com.fasterxml.jackson.dataformat.yaml.YAMLGenerator;
 import org.jspecify.annotations.Nullable;
 
 import java.io.IOException;
+import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.List;
+import java.util.Locale;
 import java.util.Map;
 
 /**
@@ -27,6 +29,27 @@ public final class BridgeConfig {
     /** The SQLite database of bridge {@code b}, in its folder {@code bridgeDir}. */
     static Path database(Path bridgeDir, String b) {
         return bridgeDir.resolve(b + ".db");
+    }
+
+    /**
+     * SQLite's URI of the database at {@code path} (absolute, written with {@code separator}): {@code file://} and the path
+     * with forward slashes, every byte of it but letters, digits, {@code -._~/:} as {@code %HH} of its UTF-8. SQLite
+     * decodes {@code %HH}, takes a {@code ?} for the options and a {@code #} for the end: a folder named with a {@code %},
+     * {@code ?} or {@code #} opened another database. Windows: {@code file:///C:/...} (SQLite drops the slash before a
+     * drive), a share {@code file:////server/share/...} (an empty authority, as SQLite needs).
+     */
+    static String sqliteAddress(String path, char separator) {
+        String slashed = separator == '/' ? path : path.replace(separator, '/');
+        StringBuilder uri = new StringBuilder("file://");
+        if (!slashed.startsWith("/")) uri.append('/');
+        for (byte c : slashed.getBytes(StandardCharsets.UTF_8)) {
+            if ((c >= 'a' && c <= 'z') || (c >= 'A' && c <= 'Z') || (c >= '0' && c <= '9') || "-._~/:".indexOf(c) >= 0) {
+                uri.append((char) c);
+            } else {
+                uri.append('%').append(String.format(Locale.ROOT, "%02X", c & 0xFF));
+            }
+        }
+        return uri.toString();
     }
 
     static final ObjectMapper YAML = new ObjectMapper(new YAMLFactory()
@@ -135,7 +158,7 @@ public final class BridgeConfig {
         perms.put("*", "relay");
         perms.put(s.domain(), "user");
         perms.put(s.adminUserId(), "admin");
-        String db = "file:" + database(s.dir(), b) + "?_txlock=immediate";
+        String db = sqliteAddress(database(s.dir(), b).toAbsolutePath().toString(), java.io.File.separatorChar) + "?_txlock=immediate";
         // Bridges log to stdout; Unichat's Supervisor strips personal data before it reaches the disk.
         ArrayNode writers = YAML.createArrayNode();
         writers.addObject().put("type", "stdout").put("format", "json");
