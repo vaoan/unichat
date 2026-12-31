@@ -584,6 +584,9 @@ public final class ThreadPane extends BorderPane {
     private final class RowCell extends ListCell<app.unichat.api.Timeline.Row> implements MessageSelection.Shows {
         /** The message's own row, before the range's markers (if any) go around it. */
         private @Nullable Node drawn;
+        /** What {@link #drawn} was drawn for, and at which width: the same again is kept as it is. */
+        private app.unichat.api.Timeline.@Nullable Row drawnRow;
+        private double drawnWidth = -1;
 
         RowCell() {
             getStyleClass().add("row-cell");
@@ -597,6 +600,7 @@ public final class ThreadPane extends BorderPane {
             super.updateItem(row, empty);
             setText(null);
             if (empty || row == null) {
+                drawnRow = null;
                 setGraphic(null);
                 setAccessibleText(null);
                 pseudoClassStateChanged(MessageSelection.PICKED, false);
@@ -604,15 +608,25 @@ public final class ThreadPane extends BorderPane {
             }
             if (row instanceof app.unichat.api.Timeline.DayRow d) {
                 drawn = null;
+                drawnRow = null;
                 Node day = MessageRowView.dayRow(d);
                 setGraphic(day);
                 setAccessibleText(((Label) ((HBox) day).getChildren().getFirst()).getText());
             } else if (row instanceof app.unichat.api.Timeline.MessageRow mr) {
-                drawn = messageRows.node(mr, getListView().getWidth());
-                setGraphic(drawn);
+                double width = getListView().getWidth();
+                // Selecting a cell has it call updateItem again (Cell.updateSelected marks it dirty), and a press selects:
+                // drawn anew, the photo or file just pressed left the scene before its release, and the first click on a
+                // row did nothing. The row it already shows, at its width, is kept (a changed message is another Row).
+                if (drawn == null || row != drawnRow || Double.compare(width, drawnWidth) != 0) {
+                    drawn = messageRows.node(mr, width);
+                    drawnRow = row;
+                    drawnWidth = width;
+                    setGraphic(drawn);
+                }
                 showActions(isSelected());
             } else { // what another computer kept: plain text, no message's actions
                 drawn = null;
+                drawnRow = null;
                 setGraphic(KeptRowView.node(row, MessageRowView.bubbleWidth(getListView().getWidth())));
                 setAccessibleText(KeptRowView.describe(row));
             }
