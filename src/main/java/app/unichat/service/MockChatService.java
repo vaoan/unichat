@@ -467,6 +467,7 @@ public class MockChatService implements ChatService, FolderForwarding {
         if (c == null || newest == null || !newest.id().equals(messageId)) return CompletableFuture.completedFuture(false);
         c.setUnreadCount(0);
         c.setMentionCount(0);
+        c.setMarkedUnread(false);
         fireChats();
         return CompletableFuture.completedFuture(true);
     }

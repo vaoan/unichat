@@ -170,10 +170,12 @@ class WritingStyleTest {
         s.used(s.pending().subList(0, 1)); // learned from: no longer pending
         assertTrue(s.pendingKnows(used), "used up here: everywhere");
         assertTrue(s.learnedKnows(used));
+        assertFalse(s.pendingKnows("one lost with the file"), "only not known: the account's may come");
         s.forget(); // every one goes
         assertTrue(s.pendingKnows(forgotten), "forgotten here: everywhere, never handed back by the account");
         assertTrue(s.learnedKnows(used));
-        assertFalse(s.pendingKnows("one this computer never had"));
+        assertTrue(s.pendingKnows("one lost with the file"), "every one: those lost with the file too");
+        assertTrue(s.learnedKnows("one lost with the file"));
     }
 
     @Test

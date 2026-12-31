@@ -36,6 +36,8 @@ final class ChatActions {
      * and one still encrypted (a system line here, but read by a receipt before it all the same).
      */
     private static final Set<String> MESSAGES = Set.of("m.room.message", "m.sticker", "m.room.encrypted");
+    /** What an event of {@link #MESSAGES} relates as when it isn't a message of its own: an edit, a reaction. */
+    private static final Set<String> NOT_MESSAGES = Set.of("m.replace", "m.annotation");
     /** How far back the server is asked for the newest message someone else sent. */
     private static final int NEWEST_ASKED = 20;
 
@@ -111,8 +113,9 @@ final class ChatActions {
      * m.read would tell the sender for the person) and the read marker. Where one came after, nothing is sent: this
      * computer's server counts a chat read whole at any receipt, so the newer one would be read too. Its server is
      * asked just before ({@link #newestOnServer}): one it has that the sync hasn't brought yet leaves it unread; and
-     * after, so one that came as the receipt went leaves it marked unread. The counts go once the receipt went. True
-     * when it went (or had) and read nothing after it.
+     * after, so one that came as the receipt went leaves it marked unread (that mark is the person's like any: it
+     * travels, and goes with the next read that reaches as far). The counts go once the receipt went. True when it went
+     * (or had) and read nothing after it.
      */
     CompletableFuture<Boolean> markReadUpTo(String chatId, String messageId) {
         String receipt = "m.read.private";
@@ -136,14 +139,18 @@ final class ChatActions {
                 return false;
             }
             boolean past = !newestAfter(chatId, messageId); // one came as it went: read with it there
+            boolean unmark = false;
             synchronized (proc) {
                 MatrixRoom r = proc.room(chatId);
                 if (r != null && past) r.chat.setMarkedUnread(true);
                 else if (r != null) {
+                    unmark = r.chat.markedUnread(); // marked as one came (above): read as far as all now
                     r.chat.setUnreadCount(0);
                     r.chat.setMentionCount(0);
+                    r.chat.setMarkedUnread(false);
                 }
             }
+            if (unmark) unmarkOnServer(chatId);
             core.fire(Listener::chatsChanged);
             return !past;
         }, core.io);
@@ -175,19 +182,34 @@ final class ChatActions {
     private boolean newestAfter(String chatId, String messageId) {
         try {
             if (newestOnServer(chatId).equals(messageId)) return true;
-            putRoomAccountData(chatId, "m.marked_unread", MatrixClient.JSON.createObjectNode().put("unread", true));
-            return false;
         } catch (IOException | RuntimeException e) {
             System.err.println("markReadUpTo not checked after: " + e.getClass().getSimpleName());
             return true;
         }
+        try {
+            putRoomAccountData(chatId, "m.marked_unread", MatrixClient.JSON.createObjectNode().put("unread", true));
+        } catch (IOException | RuntimeException e) {
+            System.err.println("markReadUpTo not marked: " + e.getClass().getSimpleName()); // marked here all the same
+        }
+        return false;
     }
 
-    /** Whether {@code e} is a message someone else sent that {@code room} shows as one (not an edit, nor hidden). */
+    private void unmarkOnServer(String chatId) {
+        try {
+            putRoomAccountData(chatId, "m.marked_unread", MatrixClient.JSON.createObjectNode().put("unread", false));
+        } catch (IOException | RuntimeException e) {
+            System.err.println("markReadUpTo not unmarked: " + e.getClass().getSimpleName());
+        }
+    }
+
+    /**
+     * Whether {@code e} is a message someone else sent that {@code room} shows as one: not an edit nor a reaction (which
+     * say so in the clear, encrypted too), nor hidden.
+     */
     private boolean shownAsTheirs(MatrixRoom room, JsonNode e) {
-        boolean edit = "m.replace".equals(e.path("content").path("m.relates_to").path("rel_type").asText());
+        String rel = e.path("content").path("m.relates_to").path("rel_type").asText();
         return !e.has("state_key") && MESSAGES.contains(e.path("type").asText()) && !userId.equals(e.path("sender").asText())
-            && !edit && !SendStatusSync.hidden(room, e, userId);
+            && !NOT_MESSAGES.contains(rel) && !SendStatusSync.hidden(room, e, userId);
     }
 
     /** The receipt and read marker at {@code last} (none: no message to put them at) and, {@code unmark}, the mark of unread cleared. */

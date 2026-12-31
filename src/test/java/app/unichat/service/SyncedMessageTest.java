@@ -59,6 +59,9 @@ class SyncedMessageTest {
         Message system = said("$5", AT.minusSeconds(1), "cambió el nombre");
         system.setType(MessageType.SYSTEM);
         assertEquals(same, read.in(List.of(before, same, sameMoment, after)), "the first sent then");
+        Message systemThen = said("$6", AT, "se unió");
+        systemThen.setType(MessageType.SYSTEM);
+        assertEquals(same, read.in(List.of(before, systemThen, same, after)), "never a system line sent then");
         assertEquals(before, read.in(List.of(before, system, after)), "never one after it, nor a system line");
         assertNull(read.in(List.of(after)));
         assertEquals(SyncedMessage.of(after), read.later(SyncedMessage.of(after)));

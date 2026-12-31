@@ -67,6 +67,8 @@ class OlderChatsNotifyTest {
     private final AtomicInteger readsRefused = new AtomicInteger();
     /** A room's events as the server has them once a read marker came for it (a message that came meanwhile). */
     private final Map<String, String> onServerAfterRead = new ConcurrentHashMap<>();
+    /** Whether the server turns down marking a chat unread. */
+    private volatile boolean marksRefused;
     private final ExecutorService io = Executors.newSingleThreadExecutor();
     @SuppressWarnings("NullAway.Init") // each test makes it before use; @AfterEach stops it only if made
     private MatrixChatService svc;
@@ -123,7 +125,8 @@ class OlderChatsNotifyTest {
                 if (after != null) onServer.put(room, after);
             } else if (path.endsWith("/account_data/m.marked_unread")) {
                 String room = java.net.URLDecoder.decode(path.replaceAll(".*/rooms/([^/]+)/account_data/.*", "$1"), StandardCharsets.UTF_8);
-                requests.add("marked " + room + " " + MatrixClient.JSON.readTree(body).path("unread").asBoolean());
+                requests.add((marksRefused ? "refused mark " : "marked ") + room + " " + MatrixClient.JSON.readTree(body).path("unread").asBoolean());
+                if (marksRefused) status = 500;
             } else if (path.endsWith("/filter")) {
                 answer = "{\"filter_id\":\"f1\"}";
             }
@@ -400,5 +403,40 @@ class OlderChatsNotifyTest {
         assertEquals(List.of("read !h:example.org $h1 m.read.private", "marked !h:example.org true"),
             requests.stream().filter(r -> r.startsWith("read ") || r.startsWith("marked ")).toList());
         assertTrue(app.unichat.Present.of(svc.chat("!h:example.org")).isUnread());
+        liveSync(joined(telegramRoom("!h:example.org", RestServer.message("$h2", FRIEND, "¿estás?", read.plusSeconds(60).toEpochMilli()), 0)));
+        assertTrue(svc.markReadUpTo("!h:example.org", "$h2").get(), "the other computer read it too, later");
+        assertEquals(List.of("read !h:example.org $h1 m.read.private", "marked !h:example.org true", "read !h:example.org $h2 m.read.private",
+            "marked !h:example.org false"), requests.stream().filter(r -> r.startsWith("read ") || r.startsWith("marked ")).toList());
+        assertFalse(app.unichat.Present.of(svc.chat("!h:example.org")).isUnread(), "read as far as all: the mark goes");
+    }
+
+    @Test
+    void aMarkTheServerTurnsDownLeavesTheChatUnreadHere() throws Exception {
+        Instant read = Instant.now().minusSeconds(600);
+        String first = RestServer.message("$i1", FRIEND, "hola", read.toEpochMilli());
+        initialSync = joined(telegramRoom("!i:example.org", first, 1));
+        onServer.put("!i:example.org", first);
+        onServerAfterRead.put("!i:example.org", RestServer.message("$i2", FRIEND, "¿estás?", read.plusSeconds(60).toEpochMilli()) + "," + first);
+        marksRefused = true;
+        start("mark-refused-" + System.nanoTime());
+        serverChanges.until("the first live sync asked", () -> liveAsked.get() >= 1);
+        assertFalse(svc.markReadUpTo("!i:example.org", "$i1").get(), "read past it, whatever the mark");
+        assertEquals(List.of("refused mark !i:example.org true"), requests.stream().filter(r -> r.startsWith("refused mark")).toList());
+        assertTrue(app.unichat.Present.of(svc.chat("!i:example.org")).isUnread());
+    }
+
+    /** A reaction is no message, encrypted too (it says so in the clear): one after the read leaves it to be read. */
+    @Test
+    void anEncryptedReactionAfterTheReadIsNoMessageAfterIt() throws Exception {
+        Instant read = Instant.now().minusSeconds(600);
+        String first = RestServer.message("$j1", FRIEND, "hola", read.toEpochMilli());
+        initialSync = joined(telegramRoom("!j:example.org", first, 1));
+        onServer.put("!j:example.org", "{\"type\":\"m.room.encrypted\",\"event_id\":\"$j2\",\"sender\":\"" + FRIEND + "\",\"origin_server_ts\":"
+            + read.plusSeconds(30).toEpochMilli() + ",\"content\":{\"algorithm\":\"m.megolm.v1.aes-sha2\","
+            + "\"m.relates_to\":{\"rel_type\":\"m.annotation\",\"event_id\":\"$j1\"}}}," + first);
+        start("read-reacted-" + System.nanoTime());
+        serverChanges.until("the first live sync asked", () -> liveAsked.get() >= 1);
+        assertTrue(svc.markReadUpTo("!j:example.org", "$j1").get());
+        assertEquals(List.of("read !j:example.org $j1 m.read.private"), requests.stream().filter(r -> r.startsWith("read ")).toList());
     }
 }

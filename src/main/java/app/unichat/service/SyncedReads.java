@@ -19,8 +19,8 @@ import java.util.concurrent.ConcurrentHashMap;
  * ({@link SyncedMessage#later}), and never a removal. Not what the server says is read (a read on the phone reaches
  * every computer by itself).
  *
- * <p>One that came is read here privately ({@link ChatService#markReadUpTo}), only in a chat with something counted
- * unread and only when its very message is the newest someone sent here: what came after it is never read for the
+ * <p>One that came is read here privately ({@link ChatService#markReadUpTo}), only in a chat with something unread
+ * (counted, or marked: as one came while its receipt went) and only when its very message is the newest someone sent here: what came after it is never read for the
  * person, and one whose message isn't here yet is read when it comes ({@link ChatService.Listener#messagesChanged}), unless
  * one after it comes first (a time alone, which anyone writing the account could set, would read whatever came by then).
  */
@@ -95,7 +95,7 @@ public final class SyncedReads {
         }
         toRead.remove(chatId, there);
         Chat c = svc.chat(chatId);
-        if (!here.equals(there) || c == null || (c.unreadCount() == 0 && c.mentionCount() == 0)) return false;
+        if (!here.equals(there) || c == null || (!c.isUnread() && c.mentionCount() == 0)) return false;
         var _ = svc.markReadUpTo(chatId, newest.id()).thenAccept(sent -> {
             if (!sent) toRead.putIfAbsent(chatId, there); // not sent: tried again when the chat's messages change
         });

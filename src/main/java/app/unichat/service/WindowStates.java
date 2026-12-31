@@ -489,7 +489,7 @@ public final class WindowStates {
                 if (read || !same || tell) writer.request();
             }
             if (!tell) return;
-            boolean took = false;
+            boolean took;
             try {
                 scrolledHere.accept(chatId, messageId);
             } finally {
@@ -624,8 +624,8 @@ public final class WindowStates {
                     .withNetwork(network(p.path("network")), text(p, "accountId")).withFolder(text(p, "folderId"))
                     .withSpace(text(p, "spaceId")).withSheet(sheet(p.path("sheet"))));
         });
-        CarriedPlaces.texts(root.path("drafts"), drafts, false);
-        CarriedPlaces.texts(root.path("scrolls"), scrolls, false);
+        TextFields.into(root.path("drafts"), drafts, false);
+        TextFields.into(root.path("scrolls"), scrolls, false);
         carried.read(root);
     }
 

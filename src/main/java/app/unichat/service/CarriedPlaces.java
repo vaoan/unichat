@@ -129,6 +129,7 @@ final class CarriedPlaces {
     void gone(String chatId) {
         leftElsewhere.remove(chatId);
         cameAs.remove(chatId);
+        cameWhileTelling.remove(chatId);
     }
 
     void clear() {
@@ -139,9 +140,9 @@ final class CarriedPlaces {
 
     /** What {@code root} kept of these (anything that isn't text left out; "" kept where it means a chat's newest). */
     void read(JsonNode root) {
-        texts(root.path("placesByKey"), byKey, false);
-        texts(root.path("came"), leftElsewhere, false);
-        texts(root.path("cameAs"), cameAs, true);
+        TextFields.into(root.path("placesByKey"), byKey, false);
+        TextFields.into(root.path("came"), leftElsewhere, false);
+        TextFields.into(root.path("cameAs"), cameAs, true);
     }
 
     void write(ObjectNode root) {
@@ -151,13 +152,5 @@ final class CarriedPlaces {
         leftElsewhere.forEach(c::put);
         ObjectNode a = root.putObject("cameAs");
         cameAs.forEach(a::put);
-    }
-
-    /** {@code n}'s fields that are text into {@code to}, in their order ({@code empty}: "" too); anything else is left out. */
-    static void texts(JsonNode n, Map<String, String> to, boolean empty) {
-        n.properties().forEach(e -> {
-            JsonNode v = e.getValue();
-            if (v.isTextual() && (empty || !v.asText().isEmpty())) to.put(e.getKey(), v.asText());
-        });
     }
 }

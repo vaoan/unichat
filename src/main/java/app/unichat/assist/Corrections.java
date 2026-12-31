@@ -106,10 +106,11 @@ final class Corrections {
         return true;
     }
 
-    /** Every one goes, everywhere (those this computer lost with its file too, once the account's come). */
+    /** Every one goes, everywhere: those this computer lost with its file too (none missing here is only not known). */
     void clear() {
-        if (damaged) list.forEach(m -> goneHere.add(m.key()));
         list.clear();
+        damaged = false;
+        goneHere.clear();
         save();
     }
 

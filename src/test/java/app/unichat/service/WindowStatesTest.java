@@ -439,6 +439,20 @@ class WindowStatesTest {
         assertEquals("{\"at\":5}", s.placeByKey("telegram:1"));
     }
 
+    /** A chat gone while its place was told takes nothing that came meanwhile with it. */
+    @Test
+    void aPlaceThatCameForAChatGoneWhileToldIsDropped() {
+        WindowStates s = states();
+        s.onScrolled((chat, at) -> {
+            s.placeCame("telegram:1", null, "{\"at\":9}", chat, "$m9");
+            s.chatGone(chat);
+        });
+        s.of("java").scrolledTo("!one", "$m4");
+        assertNull(s.placeByKey("telegram:1"));
+        assertEquals("", s.of("java").scrolled("!one"));
+        assertEquals("", s.of("java").openedAt("!one"));
+    }
+
     /** A tell that changed nothing kept (the place already told) leaves the other computer's, the later, taken after it. */
     @Test
     void aPlaceComingWhileTheSameOneIsToldAgainIsTakenOnceTold() {

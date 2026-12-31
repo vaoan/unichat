@@ -78,8 +78,9 @@ public record SyncedMessage(long at) {
         @Nullable Message before = null;
         for (Message m : loaded) {
             long sent = m.timestamp().toEpochMilli();
+            if (m.type() == MessageType.SYSTEM) continue; // a name changed: never a place
             if (sent == at) return m;
-            if (m.type() != MessageType.SYSTEM && sent < at) before = m;
+            if (sent < at) before = m;
         }
         return before;
     }
