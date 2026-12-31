@@ -28,9 +28,25 @@ final class PlayableCopy {
     static final Converter FFMPEG = VideoTranscoder::toPlayable;
 
     private static volatile Converter converter = FFMPEG;
-    private static final ExecutorService COPYING = Executors.newSingleThreadExecutor(app.unichat.support.Threads.daemon("video-copy"));
+
+    /** Who's waiting for the copy: each its own thread, so a long video in the viewer holds up no clip in the chat. */
+    static final class For {
+        static final For VIEWER = new For("viewer");
+        static final For CHAT = new For("chat");
+
+        private final ExecutorService copying;
+
+        private For(String who) {
+            copying = Executors.newSingleThreadExecutor(app.unichat.support.Threads.daemon("video-copy-" + who));
+        }
+    }
 
     private PlayableCopy() {}
+
+    /** What's on {@code who}'s thread done, a copy cancelled too (tests). */
+    static void settled(For who) throws InterruptedException, java.util.concurrent.ExecutionException {
+        var _ = who.copying.submit(() -> { }).get(); // the test waits for what was asked before (JUnit's limit)
+    }
 
     /** Copies are made by {@code by} from now on (tests; {@link #FFMPEG} puts it back). */
     static void convertingWith(Converter by) { converter = by; }
@@ -39,18 +55,19 @@ final class PlayableCopy {
      * {@code video}'s copy goes to {@code done}; ffmpeg's install, when it's being downloaded, to {@code installing}
      * (0 to 1). Failing however it fails (a converter's bug too: nothing may wait for good), it's said in the log
      * ({@code where}, {@code next} what comes of it) and {@code failed} runs. All three on the FX thread. Cancelling
-     * what this returns stops ffmpeg (whoever let go of the video meanwhile), and nothing runs then.
+     * what this returns stops ffmpeg (whoever let go of the video meanwhile), and nothing runs then, nor is logged.
      */
-    static Future<?> make(String where, Path video, DoubleConsumer installing, Consumer<Path> done, String next, Runnable failed) {
+    static Future<?> make(For who, String where, Path video, DoubleConsumer installing, Consumer<Path> done, String next, Runnable failed) {
         long since = System.nanoTime();
         Converter by = converter;
-        return COPYING.submit(() -> {
+        return who.copying.submit(() -> {
             try {
                 Path copy = by.convert(video, d -> Platform.runLater(() -> installing.accept(d)));
                 Platform.runLater(() -> done.accept(copy));
             } catch (InterruptedException e) {
                 Thread.currentThread().interrupt(); // cancelled: whoever asked let go of it
             } catch (IOException | RuntimeException e) {
+                if (Thread.currentThread().isInterrupted()) return; // cancelled mid-way (ClosedByInterruptException): no failure
                 MediaLog.failed(where, "not converted (" + e.getClass().getSimpleName() + ")", video, since, next);
                 Platform.runLater(failed);
             }

@@ -19,12 +19,17 @@ import java.util.concurrent.atomic.AtomicInteger;
 final class FileRelease {
     /** How long after the last dispose the collection comes. */
     static final Duration QUIET = Duration.ofSeconds(2);
+    /** The longest a dispose waits for its collection, however many come after it (a long fast scroll). */
+    static final Duration AT_MOST = Duration.ofSeconds(10);
 
     /** Where the collection waits: one cancelled leaves it (one waiting, whatever was cancelled before it). */
-    static final ScheduledThreadPoolExecutor LATER = later();
+    private static final ScheduledThreadPoolExecutor LATER = later();
     private static final AtomicInteger COLLECTIONS = new AtomicInteger();
-    private static volatile Duration quiet = QUIET;
+    private static Duration quiet = QUIET;
+    private static Duration atMost = AT_MOST;
     private static @Nullable ScheduledFuture<?> pending;
+    /** When the first dispose still waiting for the collection came (System.nanoTime). */
+    private static long firstWaiting;
 
     private FileRelease() {}
 
@@ -34,20 +39,39 @@ final class FileRelease {
         return later;
     }
 
-    /** A player was disposed: the collection comes {@link #QUIET} after the last one. Any thread. */
+    /**
+     * A player was disposed: the collection comes {@link #QUIET} after the last one, and no later than {@link #AT_MOST}
+     * after the first one still waiting. Any thread.
+     */
     static synchronized void disposed() {
-        if (pending != null) pending.cancel(false);
-        pending = LATER.schedule(FileRelease::collect, quiet.toMillis(), TimeUnit.MILLISECONDS);
+        long now = System.nanoTime();
+        if (pending == null || pending.isDone()) firstWaiting = now;
+        else pending.cancel(false);
+        schedule(now);
     }
 
-    /** The collection waits {@code wait} from now on, a pending one too, from now (tests). */
-    static synchronized void waiting(Duration wait) {
+    /** The collection waits {@code wait}, and a dispose {@code most} at most, from now on, a pending one too (tests). */
+    static synchronized void waiting(Duration wait, Duration most) {
         quiet = wait;
-        if (pending != null && pending.cancel(false)) pending = LATER.schedule(FileRelease::collect, wait.toMillis(), TimeUnit.MILLISECONDS);
+        atMost = most;
+        if (pending != null && pending.cancel(false)) schedule(System.nanoTime());
+    }
+
+    private static void schedule(long now) {
+        long left = Math.max(0, atMost.toNanos() - (now - firstWaiting));
+        pending = LATER.schedule(FileRelease::collect, Math.min(quiet.toNanos(), left), TimeUnit.NANOSECONDS);
     }
 
     /** How many collections were made (tests). */
     static int collections() { return COLLECTIONS.get(); }
+
+    /** How many collections are waiting to be made (tests: one at most). */
+    static int waitingCollections() { return LATER.getQueue().size(); }
+
+    /** What's due on its thread done: a collection waiting no time is due at once (tests). */
+    static void settled() throws InterruptedException, java.util.concurrent.ExecutionException {
+        var _ = LATER.schedule(() -> { }, 0, TimeUnit.NANOSECONDS).get(); // the test waits for what was due (JUnit's limit)
+    }
 
     @SuppressFBWarnings(value = "DM_GC", justification = "the only way to have JavaFX's reader of a disposed player's file closed on Windows (as its NOPMD says)")
     private static void collect() {

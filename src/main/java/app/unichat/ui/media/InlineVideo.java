@@ -138,7 +138,7 @@ final class InlineVideo extends StackPane {
     private void convert(Path file) {
         long mine = generation;
         getChildren().add(converting);
-        copying = PlayableCopy.make(WHERE, file, d -> { }, copy -> {
+        copying = PlayableCopy.make(PlayableCopy.For.CHAT, WHERE, file, d -> { }, copy -> {
             if (mine != generation || getScene() == null) return; // released meanwhile
             getChildren().remove(converting);
             tries = new PlayerTries(WHERE, copy);

@@ -152,7 +152,7 @@ class VideoUiTest {
         FxWait.onFx(stage::close);
     }
 
-    @GoodClipsPlay(appTriesAgain = true)
+    @GoodClipsPlay // it holds its first player: a failure of it ends the run at once
     void theViewerPlaysAndClosingItLetsGo() throws Exception {
         Path clip = mp4();
         StackPane root = fx(StackPane::new);
@@ -179,7 +179,7 @@ class VideoUiTest {
      * controls must not hear that and draw there (CI's "media-let-go: Not on FX application thread", out of
      * VideoControls.showPlaying). JavaFX refuses only a change to a window showing: one closed first says nothing.
      */
-    @GoodClipsPlay(appTriesAgain = true)
+    @GoodClipsPlay // it holds its first player: a failure of it ends the run at once
     void aPlayerLetGoWhileShownDrawsNothingOffTheFxThread() throws Exception {
         Path clip = mp4();
         StackPane root = fx(StackPane::new);
@@ -205,7 +205,7 @@ class VideoUiTest {
         assertEquals(java.util.List.of(), offFx.stream().map(Throwable::toString).toList());
     }
 
-    @GoodClipsPlay(appTriesAgain = true)
+    @GoodClipsPlay // it holds its first player: a failure of it ends the run at once
     void theViewerKeysChangeSpeedJumpToTheEndAndPlayAgain() throws Exception {
         Path clip = mp4();
         StackPane root = fx(StackPane::new);
@@ -276,7 +276,7 @@ class VideoUiTest {
         });
     }
 
-    @GoodClipsPlay(appTriesAgain = true)
+    @GoodClipsPlay // it holds its first player: a failure of it ends the run at once
     void repeatingKeepsTheSpeed() throws Exception {
         Path clip = mp4();
         StackPane root = fx(StackPane::new);
@@ -332,7 +332,7 @@ class VideoUiTest {
         });
     }
 
-    @GoodClipsPlay(appTriesAgain = true)
+    @GoodClipsPlay // it holds its first player: a failure of it ends the run at once
     void thePlayersKeysAreTheCores() throws Exception {
         Path clip = mp4();
         StackPane root = fx(StackPane::new);

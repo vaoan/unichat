@@ -1,8 +1,6 @@
 package app.unichat.ui.media;
 
-import javafx.animation.KeyFrame;
 import javafx.animation.PauseTransition;
-import javafx.animation.Timeline;
 import javafx.application.Platform;
 import javafx.scene.media.Media;
 import javafx.scene.media.MediaException;
@@ -20,13 +18,6 @@ final class MediaPlayers {
     private static final Duration READY_WITHIN = Duration.seconds(5);
     /** How long a player let go may take to say it stopped before it's disposed anyway. */
     private static final Duration STOPPED_WITHIN = Duration.seconds(5);
-    /** How often a playing player's time is looked at for a stall ({@link Stall}). */
-    static final Duration STALL_CHECK = Duration.seconds(1);
-    private static volatile Duration stallCheck = STALL_CHECK;
-    /** Where a player is, as its stall checks read it (tests: one standing still, whatever the platform). */
-    private static volatile Function<MediaPlayer, Duration> timeOf = MediaPlayer::getCurrentTime;
-    /** Told when a player's stall checks stop because it no longer plays (tests). */
-    private static volatile Consumer<MediaPlayer> stallChecksStopped = p -> { };
     /**
      * Players asked to play ({@link #play}) and not yet heard PLAYING: that PLAYING may still be on its way, and
      * JavaFX starts its time-update timer again when it comes, disposed or not. FX thread.
@@ -98,6 +89,9 @@ final class MediaPlayers {
     private static final java.util.Set<MediaPlayer> LET_GO_ALREADY = java.util.Collections.newSetFromMap(new java.util.WeakHashMap<>());
 
     private MediaPlayers() {}
+
+    /** Whether {@code p} was let go ({@link #letGo}): nothing of it is watched any more. FX thread. */
+    static boolean isLetGo(MediaPlayer p) { return LET_GO_ALREADY.contains(p); }
 
     /**
      * {@code p} is let go: stopped here, on the FX thread, then disposed off it once it said so ({@link #LET_GO}: a native
@@ -172,7 +166,6 @@ final class MediaPlayers {
             }
         });
     }
-
 
     /**
      * {@code heard} is told each status {@code p} reaches, but not its last: let go off the FX thread
@@ -259,8 +252,8 @@ final class MediaPlayers {
      * second of 1 to 6 s clips with the picture nearly still, and one looped "end" every 30 ms. Its time is the most it
      * was heard at this time round (a tick every 100 ms; a seek isn't heard: whoever seeks says so,
      * {@link Reached#seekedTo}), measured against one time round ({@code getCycleDuration}: a looping player's total is
-     * INDEFINITE). One that says PLAYING with its time standing still ({@link Stall}: Windows, a loop that never started
-     * over) goes there too ("stalled"). Each is told to {@link #whenFailing}'s hook. FX thread.
+     * INDEFINITE). One that says PLAYING with its time standing still ({@link StallWatch}: Windows, a loop that never
+     * started over) goes there too ("stalled"). Each is told to {@link #whenFailing}'s hook. FX thread.
      */
     static Reached endsEarlyOrStalls(MediaPlayer p, Consumer<String> broke) {
         Reached r = new Reached();
@@ -281,42 +274,8 @@ final class MediaPlayers {
             if (soon) broken.accept("ended early");
             else if (repeated != null) repeated.run();
         });
-        watchForStalls(p, broken);
+        StallWatch.watch(p, broken);
         return r;
-    }
-
-    /** {@code endsEarlyOrStalls}' checks come every {@code every} from now on, for players made after (tests). */
-    static void checkingStallsEvery(Duration every) { stallCheck = every; }
-
-    /** Stall checks read a player's time with {@code read} from now on (tests; {@code MediaPlayer::getCurrentTime} back). */
-    static void readingTimeWith(Function<MediaPlayer, Duration> read) { timeOf = read; }
-
-    /** {@code hook} is told of each player whose stall checks stopped because it no longer plays (tests). */
-    static void whenStallChecksStop(Consumer<MediaPlayer> hook) { stallChecksStopped = hook; }
-
-    /**
-     * While {@code p} says PLAYING its time is looked at every {@link #STALL_CHECK}; standing still, it's {@code broken}.
-     * At its end it isn't PLAYING (the viewer pauses it there; a clip in the chat loops), so no end is a stall.
-     */
-    private static void watchForStalls(MediaPlayer p, Consumer<String> broken) {
-        Stall stall = new Stall();
-        Timeline check = new Timeline();
-        check.setCycleCount(Timeline.INDEFINITE);
-        check.getKeyFrames().add(new KeyFrame(stallCheck, e -> {
-            if (p.getStatus() != MediaPlayer.Status.PLAYING || LET_GO_ALREADY.contains(p)) {
-                check.stop(); // started again by its next PLAYING
-                stallChecksStopped.accept(p);
-                return;
-            }
-            if (!stall.stillAt(timeOf.apply(p).toMillis())) return;
-            check.stop();
-            broken.accept("stalled");
-        }));
-        p.statusProperty().addListener((o, a, st) -> { // lesson-ok: player-status-heard-off-fx, FX thread only, it touches no screen
-            if (!Platform.isFxApplicationThread() || st != MediaPlayer.Status.PLAYING || LET_GO_ALREADY.contains(p)) return;
-            stall.reset();
-            check.play();
-        });
     }
 
     /** Whether an end after {@code playedMs} of {@code total} came early: before half of it, its length known. */

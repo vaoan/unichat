@@ -190,8 +190,8 @@ class PlayerTriesUiTest {
     }
 
     /**
-     * Scrolled away while its copy was made: the copy stops (ffmpeg's interrupted), and seen again it plays, with no
-     * "converting" left over it.
+     * Scrolled away while its copy was made: the copy stops (ffmpeg's interrupted, its reading of a file too:
+     * ClosedByInterruptException, no failure of it logged), and seen again it plays, with no "converting" left over it.
      */
     @GoodClipsPlay(appTriesAgain = true)
     void aClipLetGoWhileCopiedStopsTheCopyAndLeavesNoSpinner() throws Exception {
@@ -205,7 +205,8 @@ class PlayerTriesUiTest {
                 never.await();
             } catch (InterruptedException e) {
                 stopped.set(true);
-                throw e;
+                Thread.currentThread().interrupt(); // as a read of a file stopped by it
+                throw new java.nio.channels.ClosedByInterruptException();
             }
             return video;
         });
@@ -216,6 +217,8 @@ class PlayerTriesUiTest {
             FxWait.until("says it's being converted", () -> converting(video));
             FxWait.onFx(() -> root.getChildren().remove(video));
             FxWait.until("the copy stopped", stopped::get);
+            PlayableCopy.settled(PlayableCopy.For.CHAT);
+            assertTrue(logged.stream().noneMatch(l -> l.contains("not converted")), "a copy stopped is no failure: " + logged);
             FxWait.onFx(() -> root.getChildren().add(video));
             FxWait.until("plays again", () -> playing(video.player(), clip));
             assertFalse(FxWait.fx(() -> converting(video)), "no spinner over the clip");
@@ -270,6 +273,65 @@ class PlayerTriesUiTest {
             assertEquals(1, opened.get(), "no player made for a viewer closed");
             assertEquals(0, MediaPlayers.holding(dir));
         } finally {
+            FxWait.onFx(owner::close);
+        }
+    }
+
+    /** A clip's copy being made in the chat holds up none for the viewer: each has its own. */
+    @GoodClipsPlay(appTriesAgain = true)
+    void theViewersCopyDoesntWaitForTheChats() throws Exception {
+        Path chatClip = clip();
+        Path viewerClip = TestClips.mp4(dir.resolve("other.mp4"), 160, 120, 50);
+        Path copy = dir.resolve("copy.mp4");
+        MediaPlayers.refusing(f -> f.equals(chatClip) || f.equals(viewerClip) ? INVALID : null);
+        CountDownLatch chatsDone = new CountDownLatch(1);
+        PlayableCopy.convertingWith((video, installing) -> {
+            if (video.equals(chatClip)) chatsDone.await(); // the test lets it finish (JUnit's limit, if never)
+            return Files.copy(video, copy, StandardCopyOption.REPLACE_EXISTING);
+        });
+        Stage stage = window();
+        InlineVideo video = inline(stage, chatClip, StackPane::new);
+        @Nullable Stage viewer = null;
+        try {
+            FxWait.until("the chat's copy being made", () -> converting(video));
+            viewer = FxWait.fx(() -> VideoViewer.show(stage, CompletableFuture.completedFuture(viewerClip), "clip", null, p -> { }));
+            Stage shown = viewer;
+            FxWait.until("the viewer's copy plays", () -> playing((MediaPlayer) shown.getProperties().get(VideoViewer.PLAYER), copy));
+            assertTrue(FxWait.fx(() -> converting(video)), "the chat's still being made");
+        } finally {
+            chatsDone.countDown();
+            Stage shown = viewer;
+            FxWait.onFx(() -> {
+                if (shown != null) shown.close();
+                stage.close();
+            });
+        }
+    }
+
+    /** Closed while its copy was made, by a converter that doesn't stop: its failure shows nothing on the closed window. */
+    @Test
+    void aViewerClosedWhileCopyingShowsNoFailure() throws Exception {
+        Path clip = clip();
+        MediaPlayers.refusing(f -> INVALID);
+        java.util.concurrent.Semaphore closed = new java.util.concurrent.Semaphore(0);
+        AtomicBoolean asked = new AtomicBoolean();
+        PlayableCopy.convertingWith((video, installing) -> {
+            asked.set(true);
+            closed.acquireUninterruptibly(); // a converter deaf to its cancelling (JUnit's limit, if never)
+            boolean swallowed = Thread.interrupted(); // and to its interrupt: its failure comes as any other
+            throw new IOException("ffmpeg can't read it" + (swallowed ? "" : " (not interrupted)"));
+        });
+        Stage owner = window();
+        Stage viewer = FxWait.fx(() -> VideoViewer.show(owner, CompletableFuture.completedFuture(clip), "clip", null, p -> { }));
+        try {
+            FxWait.until("its copy being made", asked::get);
+            FxWait.onFx(viewer::close);
+            closed.release();
+            PlayableCopy.settled(PlayableCopy.For.VIEWER);
+            FxWait.settled();
+            assertTrue(FxWait.fx(() -> viewer.getScene().getRoot().lookupAll(".primary-button").isEmpty()), "no failure on a closed viewer");
+        } finally {
+            closed.release();
             FxWait.onFx(owner::close);
         }
     }

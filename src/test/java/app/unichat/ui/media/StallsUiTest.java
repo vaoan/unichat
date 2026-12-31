@@ -28,15 +28,17 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 
 /**
  * A player that says PLAYING with its time standing still (Windows froze now and then) is made again; in the viewer the
- * next one goes on from where it was; a paused one is no stall. Checks come every quarter second here, and read a
- * time standing still for the player the test freezes ({@link MediaPlayers#readingTimeWith}: rate 0, tried first,
- * stands still on the Mac but not on Windows).
+ * next one goes on from where it was; a paused one is no stall. The checks are the test's to make
+ * ({@link StallWatch#checkingWith}), and read a time standing still for the player the test freezes
+ * ({@link StallWatch#readingTimeWith}: rate 0, tried first, stands still on the Mac but not on Windows).
  */
 @EnabledIfSystemProperty(named = "unichat.uiTests", matches = "true")
 class StallsUiTest {
     @TempDir Path dir;
     private final List<String> logged = new CopyOnWriteArrayList<>();
     private final java.util.Set<MediaPlayer> frozen = java.util.concurrent.ConcurrentHashMap.newKeySet();
+    /** The checks of the players playing, made when the test says. */
+    private final List<java.util.function.BooleanSupplier> checks = new CopyOnWriteArrayList<>();
 
     @BeforeAll
     static void toolkit() throws Exception {
@@ -53,16 +55,16 @@ class StallsUiTest {
     @BeforeEach
     void listen() {
         MediaLog.sendTo(logged::add);
-        MediaPlayers.checkingStallsEvery(Duration.millis(250));
-        MediaPlayers.readingTimeWith(p -> frozen.contains(p) ? Duration.millis(500) : p.getCurrentTime());
+        StallWatch.checkingWith(checks::add);
+        StallWatch.readingTimeWith(p -> frozen.contains(p) ? Duration.millis(500) : p.getCurrentTime());
     }
 
     @AfterEach
     void putBack() throws Exception {
         MediaLog.sendTo(System.err::println);
-        MediaPlayers.checkingStallsEvery(MediaPlayers.STALL_CHECK);
-        MediaPlayers.readingTimeWith(MediaPlayer::getCurrentTime);
-        MediaPlayers.whenStallChecksStop(p -> { });
+        StallWatch.checkingWith(StallWatch.EVERY_SECOND);
+        StallWatch.readingTimeWith(MediaPlayer::getCurrentTime);
+        StallWatch.whenChecksStop(p -> { });
         OwnPlayers.letGo(dir);
     }
 
@@ -76,6 +78,7 @@ class StallsUiTest {
             FxWait.until("plays", () -> playing(video.player(), clip));
             MediaPlayer first = Present.of(FxWait.fx(video::player));
             frozen.add(first);
+            standsStill();
             FxWait.until("a new player plays", () -> video.player() != first && playing(video.player(), clip));
             assertTrue(logged.getFirst().contains("stalled") && logged.getFirst().contains("trying a new player"), logged.toString());
         } finally {
@@ -92,10 +95,11 @@ class StallsUiTest {
         Stage viewer = FxWait.fx(() -> VideoViewer.show(owner, CompletableFuture.completedFuture(clip), "clip", null, p -> { }));
         try {
             FxWait.until("plays", () -> playing(player(viewer), clip));
-            MediaPlayer first = Present.of(FxWait.fx(() -> player(viewer)));
             FxWait.onFx(() -> bar(viewer).seekTo(0.6));
-            FxWait.until("past the middle", () -> first.getCurrentTime().toSeconds() >= 6);
+            FxWait.until("past the middle", () -> playing(player(viewer), clip) && Present.of(player(viewer)).getCurrentTime().toSeconds() >= 6);
+            MediaPlayer first = Present.of(FxWait.fx(() -> player(viewer)));
             frozen.add(first);
+            standsStill();
             FxWait.until("a new player shows a frame", () -> player(viewer) != first && playing(player(viewer), clip)
                     && Present.of(player(viewer)).getCurrentTime().greaterThan(Duration.ZERO));
             double at = FxWait.fx(() -> Present.of(player(viewer)).getCurrentTime().toSeconds());
@@ -114,7 +118,7 @@ class StallsUiTest {
     void aPausedPlayerIsNoStall() throws Exception {
         Path clip = TestClips.mp4(dir.resolve("clip.mp4"), 160, 120, 250);
         List<MediaPlayer> stopped = new CopyOnWriteArrayList<>();
-        MediaPlayers.whenStallChecksStop(stopped::add);
+        StallWatch.whenChecksStop(stopped::add);
         Stage owner = window();
         Stage viewer = FxWait.fx(() -> VideoViewer.show(owner, CompletableFuture.completedFuture(clip), "clip", null, p -> { }));
         try {
@@ -122,7 +126,9 @@ class StallsUiTest {
             MediaPlayer first = Present.of(FxWait.fx(() -> player(viewer)));
             frozen.add(first); // and paused: its time stands still, and it's no stall
             FxWait.onFx(first::pause);
-            FxWait.until("its checks stopped", () -> stopped.contains(first));
+            FxWait.until("paused", () -> first.getStatus() == MediaPlayer.Status.PAUSED);
+            standsStill();
+            assertEquals(List.of(first), stopped, "its checks stopped");
             assertSame(first, FxWait.fx(() -> player(viewer)));
             assertEquals(List.of(), logged);
         } finally {
@@ -131,6 +137,11 @@ class StallsUiTest {
                 owner.close();
             });
         }
+    }
+
+    /** As many checks as a stall takes, each of every player playing: one standing still is stalled. */
+    private void standsStill() throws InterruptedException {
+        for (int i = 0; i <= Stall.CHECKS; i++) FxWait.onFx(() -> checks.removeIf(c -> !c.getAsBoolean()));
     }
 
     private static @org.jspecify.annotations.Nullable MediaPlayer player(Stage viewer) {

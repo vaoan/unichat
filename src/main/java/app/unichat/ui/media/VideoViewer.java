@@ -228,9 +228,11 @@ final class VideoViewer {
         box.setAlignment(Pos.CENTER);
         screen.getChildren().setAll(box);
         ((BorderPane) stage.getScene().getRoot()).setBottom(null);
-        copying = PlayableCopy.make(WHERE, file, done -> what.setText(I18n.t("video.installingConverter", (int) (done * 100))), copy -> {
+        copying = PlayableCopy.make(PlayableCopy.For.VIEWER, WHERE, file, done -> what.setText(I18n.t("video.installingConverter", (int) (done * 100))), copy -> {
             if (stage.isShowing()) playVideo(copy, false, new PlayerTries(WHERE, copy), fromMs);
-        }, "failure screen", () -> fail(I18n.t("video.unsupported"), file));
+        }, "failure screen", () -> {
+            if (stage.isShowing()) fail(I18n.t("video.unsupported"), file);
+        });
     }
 
     /** Esc leaves full screen, then closes; the rest are the player's ({@link VideoControls#key}). */

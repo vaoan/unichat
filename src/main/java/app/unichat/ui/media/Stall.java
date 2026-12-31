@@ -3,7 +3,7 @@ package app.unichat.ui.media;
 /**
  * Whether a player that says PLAYING has its time standing still: JavaFX's on Windows froze now and then on a good clip,
  * the picture still and the status PLAYING (a loop that never started over among them). Told its time at each check
- * ({@link MediaPlayers#STALL_CHECK}); a time it still had at {@link #CHECKS} checks after the one that first heard it
+ * ({@link StallWatch#CHECK}); a time it still had at {@link #CHECKS} checks after the one that first heard it
  * is a stall.
  */
 final class Stall {

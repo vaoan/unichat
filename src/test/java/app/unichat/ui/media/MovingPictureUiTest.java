@@ -313,7 +313,7 @@ class MovingPictureUiTest {
      * Disposed off the FX thread while JavaFX's timer still updated its time there, a player threw "this.gstMedia is
      * null" on the FX thread (the person's Windows log): it's stopped, and heard stopped, before it's disposed.
      */
-    @GoodClipsPlay(appTriesAgain = true)
+    @GoodClipsPlay // it holds its first player: a failure of it ends the run at once
     void aPlayerIsStoppedBeforeItsDisposedAndOnlyLetGoFromTheFxThread() throws Exception {
         Path clip = mp4("clip.mp4", 250);
         MediaSource source = (url, w, h) -> CompletableFuture.completedFuture(clip);
@@ -530,7 +530,7 @@ class MovingPictureUiTest {
     }
 
     /** The End key, then the end: no early end, the same player, "watch again" (JavaFX's time isn't told of a seek). */
-    @GoodClipsPlay(appTriesAgain = true)
+    @GoodClipsPlay // it holds its first player: a failure of it ends the run at once
     void aSeekToTheEndIsNoEarlyEnd() throws Exception {
         Path clip = mp4("clip.mp4", 250);
         StackPane root = FxWait.fx(StackPane::new);
