@@ -133,7 +133,7 @@ class WorkflowRulesTest {
     void everyTestTheWindowsJobNamesIsThereAndThoseWindowsBrokeRunThere() throws IOException {
         Set<String> classes;
         try (Stream<Path> files = Files.walk(Path.of("src/test/java"))) {
-            classes = files.map(f -> f.getFileName().toString()).filter(n -> n.endsWith("Test.java"))
+            classes = files.map(f -> String.valueOf(f.getFileName())).filter(n -> n.endsWith("Test.java"))
                     .map(n -> n.substring(0, n.length() - ".java".length())).collect(Collectors.toSet());
         }
         List<String> named = new ArrayList<>();
