@@ -85,6 +85,19 @@ class VideoUiTest {
         app.unichat.ui.Waits.until(what, c, MediaPlayers::statuses);
     }
 
+    /** What a clip that can't play shows instead, as the chat's file chip: told apart by its id. */
+    private static Node fileChip() {
+        javafx.scene.control.Label chip = new javafx.scene.control.Label("file chip");
+        chip.setId("file-chip");
+        return chip;
+    }
+
+    /** {@code v} playing; it giving up for its file chip fails at once, not at JUnit's limit. Not on the UI thread. */
+    private static void inlinePlays(InlineVideo v, String what) throws InterruptedException {
+        await(() -> playing(v) || v.lookup("#file-chip") != null, what + ", or its file chip instead");
+        assertNull(fx(() -> v.lookup("#file-chip")), "it gave up for its file chip before " + what + " (see \"Media not shown\" above)");
+    }
+
     private Stage window(StackPane root) throws InterruptedException {
         return fx(() -> {
             Stage s = new Stage();
@@ -102,10 +115,10 @@ class VideoUiTest {
         Stage stage = window(root);
         InlineVideo[] video = new InlineVideo[1];
         FxWait.onFx(() -> {
-            video[0] = new InlineVideo(source, "mxc://s/1", 160, 120, () -> new StackPane());
+            video[0] = new InlineVideo(source, "mxc://s/1", 160, 120, VideoUiTest::fileChip);
             root.getChildren().add(video[0]);
         });
-        await(() -> playing(video[0]), "plays");
+        inlinePlays(video[0], "plays");
         MediaPlayer player = Present.of(video[0].player());
         assertTrue(player.isMute());
         assertEquals(MediaPlayer.INDEFINITE, player.getCycleCount());
@@ -126,15 +139,15 @@ class VideoUiTest {
         Stage stage = window(root);
         InlineVideo[] video = new InlineVideo[1];
         FxWait.onFx(() -> {
-            video[0] = new InlineVideo(source, "mxc://s/1", 160, 120, () -> new StackPane());
+            video[0] = new InlineVideo(source, "mxc://s/1", 160, 120, VideoUiTest::fileChip);
             root.getChildren().add(video[0]);
         });
-        await(() -> playing(video[0]), "plays");
+        inlinePlays(video[0], "plays");
         try {
             app.unichat.support.Seen.reset(false);
             await(() -> video[0].player() == null, "let go while unseen");
             app.unichat.support.Seen.reset(true);
-            await(() -> playing(video[0]), "plays again once seen");
+            inlinePlays(video[0], "plays again once seen");
         } finally {
             app.unichat.support.Seen.reset(true);
             FxWait.onFx(stage::close);
@@ -164,7 +177,7 @@ class VideoUiTest {
         StackPane root = fx(StackPane::new);
         Stage owner = window(root);
         Stage viewer = fx(() -> VideoViewer.show(owner, CompletableFuture.completedFuture(clip), "clip", null, p -> { }));
-        await(() -> viewer.getProperties().get(VideoViewer.PLAYER) instanceof MediaPlayer p && p.getStatus() == MediaPlayer.Status.PLAYING, "viewer plays");
+        OwnPlayers.playing(viewer, "viewer plays");
         MediaPlayer player = Present.of((MediaPlayer) viewer.getProperties().get(VideoViewer.PLAYER));
         await(() -> player.getCurrentTime().greaterThan(javafx.util.Duration.ZERO), "a frame on screen");
         FxWait.settled();
@@ -191,7 +204,7 @@ class VideoUiTest {
         StackPane root = fx(StackPane::new);
         Stage owner = window(root);
         Stage viewer = fx(() -> VideoViewer.show(owner, CompletableFuture.completedFuture(clip), "clip", null, p -> { }));
-        await(() -> viewer.getProperties().get(VideoViewer.PLAYER) instanceof MediaPlayer p && p.getStatus() == MediaPlayer.Status.PLAYING, "viewer plays");
+        OwnPlayers.playing(viewer, "viewer plays");
         MediaPlayer player = Present.of((MediaPlayer) viewer.getProperties().get(VideoViewer.PLAYER));
         java.util.List<Throwable> offFx = new java.util.concurrent.CopyOnWriteArrayList<>();
         Thread.UncaughtExceptionHandler was = Thread.getDefaultUncaughtExceptionHandler();
@@ -217,7 +230,7 @@ class VideoUiTest {
         StackPane root = fx(StackPane::new);
         Stage owner = window(root);
         Stage viewer = fx(() -> VideoViewer.show(owner, CompletableFuture.completedFuture(clip), "clip", () -> { }, p -> { }));
-        await(() -> viewer.getProperties().get(VideoViewer.PLAYER) instanceof MediaPlayer p && p.getStatus() == MediaPlayer.Status.PLAYING, "viewer plays");
+        OwnPlayers.playing(viewer, "viewer plays");
         MediaPlayer player = Present.of((MediaPlayer) viewer.getProperties().get(VideoViewer.PLAYER));
         double rate = fx(player::getRate);
         key(viewer, javafx.scene.input.KeyCode.PERIOD, ">");
@@ -288,7 +301,7 @@ class VideoUiTest {
         StackPane root = fx(StackPane::new);
         Stage owner = window(root);
         Stage viewer = fx(() -> VideoViewer.show(owner, CompletableFuture.completedFuture(clip), "clip", () -> { }, p -> { }));
-        await(() -> viewer.getProperties().get(VideoViewer.PLAYER) instanceof MediaPlayer p && p.getStatus() == MediaPlayer.Status.PLAYING, "viewer plays");
+        OwnPlayers.playing(viewer, "viewer plays");
         FxWait.onFx(() -> {
             viewer.getScene().getRoot().lookupAll(".icon-button").stream()
                     .filter(n -> n.getAccessibleText() != null && n.getAccessibleText().startsWith("Repetir"))
@@ -344,7 +357,7 @@ class VideoUiTest {
         StackPane root = fx(StackPane::new);
         Stage owner = window(root);
         Stage viewer = fx(() -> VideoViewer.show(owner, CompletableFuture.completedFuture(clip), "clip", () -> { }, p -> { }));
-        await(() -> viewer.getProperties().get(VideoViewer.PLAYER) instanceof MediaPlayer p && p.getStatus() == MediaPlayer.Status.PLAYING, "viewer plays");
+        OwnPlayers.playing(viewer, "viewer plays");
         MediaPlayer player = Present.of((MediaPlayer) viewer.getProperties().get(VideoViewer.PLAYER));
         app.unichat.ui.MovedKeys.use(java.util.Map.of("M", "X", "Esc", "Q"));
         key(viewer, javafx.scene.input.KeyCode.M, "m");

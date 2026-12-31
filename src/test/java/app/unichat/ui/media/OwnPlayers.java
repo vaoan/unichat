@@ -30,6 +30,30 @@ final class OwnPlayers {
     }
 
     /**
+     * Whether {@code viewer} gave up on its video (UI thread): its failure screen, not the conversion's "preparing" one.
+     * A wait for it to play stops there, saying so, instead of running to JUnit's limit (Windows' player failing every try).
+     */
+    static boolean gaveUp(Stage viewer) {
+        return viewer.getScene().getRoot().lookup(".video-message") instanceof javafx.scene.control.Label l
+                && !app.unichat.support.I18n.t("video.preparing").equals(l.getText());
+    }
+
+    /** Whether {@code viewer}'s player now plays (UI thread). */
+    static boolean plays(Stage viewer) {
+        return viewer.getProperties().get(VideoViewer.PLAYER) instanceof MediaPlayer p && p.getStatus() == MediaPlayer.Status.PLAYING;
+    }
+
+    /**
+     * {@code viewer} playing; it giving up fails at once with what it showed (the log's "Media not shown" lines say why),
+     * not at JUnit's limit. Not on the UI thread.
+     */
+    static void playing(Stage viewer, String what) throws InterruptedException {
+        FxWait.until(what + ", or the viewer gives up", () -> plays(viewer) || gaveUp(viewer));
+        String shown = FxWait.fx(() -> gaveUp(viewer) ? ((javafx.scene.control.Label) viewer.getScene().getRoot().lookup(".video-message")).getText() : "");
+        if (!shown.isEmpty()) throw new AssertionError("the viewer gave up before " + what + ": \"" + shown + "\" (see \"Media not shown\" above)");
+    }
+
+    /**
      * Every player of a file in {@code dir} disposed, the disposing thread done with it, and every file of {@code dir} let go:
      * on Windows, a file JavaFX's media opened stays open after its player is disposed, until what holds it is collected
      * (JUnit failed every media test there deleting its folder: "being used by another process"). So each look deletes what
