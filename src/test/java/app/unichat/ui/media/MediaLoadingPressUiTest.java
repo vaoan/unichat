@@ -76,7 +76,9 @@ class MediaLoadingPressUiTest {
         assertEquals(I18n.t("media.retry"), FxWait.fx(retry::getAccessibleText));
         Person.reachable(retry);
         Present.of(person).press(retry);
-        FxWait.until("loaded again, and failed again: try again is back", () -> loads.get() == 2 && box.lookup(".media-retry") != null);
+        Waits.until("loaded again, and failed again: try again is back", () -> loads.get() == 2 && box.lookup(".media-retry") != null,
+                () -> loads.get() + " loads, the box holds " + box.getChildren() + ", the pointer's window " + javafx.stage.Window.getWindows()
+                        .stream().filter(javafx.stage.Window::isShowing).map(w -> w.getClass().getSimpleName() + "@" + w.getX() + "," + w.getY()).toList());
         assertEquals(0, boxClicks.get(), "the press was the button's, never the box's");
     }
 

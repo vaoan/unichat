@@ -76,11 +76,11 @@ class VideoControlsPressUiTest {
         }
     }
 
-    /** A clip of {@link #SECONDS} s, small and slow, so it's quick to make. */
+    /** A clip of {@link #SECONDS} s, small, so it's quick to make. */
     private Path clip() throws Exception {
         Path f = dir.resolve("clip.mp4");
-        var enc = org.jcodec.api.awt.AWTSequenceEncoder.createSequenceEncoder(f.toFile(), 5);
-        for (int i = 0; i < SECONDS * 5; i++) {
+        var enc = org.jcodec.api.awt.AWTSequenceEncoder.createSequenceEncoder(f.toFile(), 25);
+        for (int i = 0; i < SECONDS * 25; i++) { // 25 a second: a frame step (1/30 s) lands on another frame
             BufferedImage img = new BufferedImage(64, 48, BufferedImage.TYPE_3BYTE_BGR);
             Graphics2D g = img.createGraphics();
             g.setColor(new Color(i % 255, 80, 160));
@@ -122,8 +122,14 @@ class VideoControlsPressUiTest {
         return FxWait.fx(() -> p.getCurrentTime().toSeconds());
     }
 
-    private static void reaches(MediaPlayer p, double seconds, String what) {
-        FxWait.until(what + " (at " + seconds + " s)", () -> Math.abs(p.getCurrentTime().toSeconds() - seconds) < 0.4);
+    private static void reaches(MediaPlayer p, double seconds, String what) throws InterruptedException {
+        Waits.until(what + " (at " + seconds + " s)", () -> Math.abs(p.getCurrentTime().toSeconds() - seconds) < 0.4,
+                () -> "at " + p.getCurrentTime().toSeconds() + " of " + p.getTotalDuration().toSeconds() + ", " + p.getStatus());
+    }
+
+    /** Where {@code tenths} of the clip are, by its length as the player says it. */
+    private static double tenths(MediaPlayer p, int tenths) throws InterruptedException {
+        return FxWait.fx(() -> p.getTotalDuration().toSeconds() * tenths / 10);
     }
 
     private void paused(MediaPlayer p) throws InterruptedException {
@@ -229,7 +235,7 @@ class VideoControlsPressUiTest {
                 && Present.of(viewer).getScene().getRoot().lookup(".video-replay") == null);
         paused(p);
         pp.keys(KeyCode.DIGIT5);
-        reaches(p, SECONDS / 2.0, "halfway");
+        reaches(p, tenths(p, 5), "halfway");
         pp.keys(KeyCode.HOME);
         reaches(p, 0, "Home: the start");
     }
@@ -247,18 +253,19 @@ class VideoControlsPressUiTest {
                 KeyCode.DIGIT6, KeyCode.DIGIT7, KeyCode.DIGIT8, KeyCode.DIGIT9};
         for (int tenths = 9; tenths >= 0; tenths--) {
             pp.keys(digits[tenths]);
-            reaches(p, SECONDS * tenths / 10.0, tenths + ": that many tenths in");
+            reaches(p, tenths(p, tenths), tenths + ": that many tenths in");
         }
         pp.keys(KeyCode.DIGIT3);
-        reaches(p, 9, "3");
+        double three = tenths(p, 3);
+        reaches(p, three, "3");
         pp.keys(KeyCode.RIGHT);
-        reaches(p, 14, "→ five on");
+        reaches(p, three + 5, "→ five on");
         pp.keys(KeyCode.LEFT);
-        reaches(p, 9, "← five back");
+        reaches(p, three, "← five back");
         pp.keys(KeyCode.L);
-        reaches(p, 19, "L ten on");
+        reaches(p, three + 10, "L ten on");
         pp.keys(KeyCode.J);
-        reaches(p, 9, "J ten back");
+        reaches(p, three, "J ten back");
         pp.keys(KeyCode.K);
         FxWait.until("K plays", () -> p.getStatus() == MediaPlayer.Status.PLAYING);
     }
@@ -283,13 +290,14 @@ class VideoControlsPressUiTest {
         pp.keys(KeyCode.SHIFT, KeyCode.COMMA);
         assertEquals(rate, FxWait.fx(p::getRate), 1e-6, "< slower (and the next video starts at it again)");
         pp.keys(KeyCode.DIGIT5);
-        reaches(p, SECONDS / 2.0, "halfway");
+        reaches(p, tenths(p, 5), "halfway");
         double t = at(p);
         pp.keys(KeyCode.PERIOD);
-        FxWait.until(". pauses one frame on", () -> p.getStatus() == MediaPlayer.Status.PAUSED && p.getCurrentTime().toSeconds() > t);
+        Waits.until(". pauses one frame on", () -> p.getStatus() == MediaPlayer.Status.PAUSED && p.getCurrentTime().toSeconds() > t,
+                () -> "from " + t + " to " + p.getCurrentTime().toSeconds() + ", " + p.getStatus());
         double next = at(p);
         pp.keys(KeyCode.COMMA);
-        FxWait.until(", one frame back", () -> p.getCurrentTime().toSeconds() < next);
+        Waits.until(", one frame back", () -> p.getCurrentTime().toSeconds() < next, () -> "from " + next + " to " + p.getCurrentTime().toSeconds());
     }
 
     @Test

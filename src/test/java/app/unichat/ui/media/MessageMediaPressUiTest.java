@@ -73,12 +73,25 @@ class MessageMediaPressUiTest {
         return v.isShowing() && v.getScene() != null && v.getScene().getRoot().getStyleClass().contains("media-viewer");
     }
 
-    /** The newest of what {@code selector} finds in the chat: the message just received. */
+    /**
+     * The newest of what {@code selector} finds drawn in the chat, on screen: the message just received. The list keeps
+     * cells it isn't showing (hidden, wherever they were): those are never what a person sees.
+     */
     private Node newest(String selector) throws InterruptedException {
         PersonWindow pw = Present.of(w);
-        FxWait.until(selector + " in the chat", () -> !pw.view.lookupAll(selector).isEmpty());
+        FxWait.until(selector + " on screen", () -> !onScreen(pw, selector).isEmpty());
         FxWait.settled();
-        return FxWait.fx(() -> List.copyOf(pw.view.lookupAll(selector)).getLast());
+        return FxWait.fx(() -> onScreen(pw, selector).stream()
+                .max(java.util.Comparator.comparingDouble(n -> n.localToScene(n.getBoundsInLocal()).getMinY())).orElseThrow());
+    }
+
+    private static List<Node> onScreen(PersonWindow pw, String selector) {
+        javafx.geometry.Bounds window = pw.view.localToScene(pw.view.getBoundsInLocal());
+        return pw.view.lookupAll(selector).stream().filter(n -> {
+            for (Node a = n; a != null; a = a.getParent()) if (!a.isVisible()) return false;
+            javafx.geometry.Bounds b = n.localToScene(n.getBoundsInLocal());
+            return window.contains(b.getCenterX(), b.getCenterY());
+        }).toList();
     }
 
     @Test
