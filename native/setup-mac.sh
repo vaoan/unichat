@@ -35,6 +35,20 @@ if [ -z "${TELEGRAM_API_ID:-}" ] && [ -f "$HERE/../server/.env" ]; then
   TELEGRAM_API_HASH="$(grep '^TELEGRAM_API_HASH=' "$HERE/../server/.env" | cut -d= -f2- || true)"
 fi
 
+# A SQLite address for a path: file:// and every byte but letters, digits and -._~/: as %HH (a %, ?, # or space in the
+# folder's name would be read as an escape, the options or the end), as BridgeConfig.sqliteAddress writes it.
+sqlite_uri() {
+  local LC_ALL=C s="$1" out="" c i
+  for ((i = 0; i < ${#s}; i++)); do
+    c="${s:i:1}"
+    case "$c" in
+      [a-zA-Z0-9._~/:-]) out+="$c" ;;
+      *) out+=$(printf '%%%02X' $(( $(printf '%d' "'$c") & 255 ))) ;;
+    esac
+  done
+  printf 'file://%s' "$out"
+}
+
 bridge_port() {
   case "$1" in
     whatsapp) echo 29318 ;; telegram) echo 29317 ;; signal) echo 29328 ;; instagram) echo 29319 ;;
@@ -110,7 +124,7 @@ for b in $ACTIVE; do
   [ -f "$BD/config.yaml" ] || (cd "$BD" && "$DIR/bin/$b" -e -c config.yaml >/dev/null)
   PORT="$(bridge_port "$b")"
   export ID="$b" BOT="${b}bot" PORT ADDR="http://127.0.0.1:$PORT" PUPPET="${b}_{{.}}"
-  export DB_URI="file:$BD/$b.db?_txlock=immediate"
+  export DB_URI="$(sqlite_uri "$BD/$b.db")?_txlock=immediate"
   # Same keys as server/setup.sh (Docker), with SQLite and localhost addresses.
   common='.homeserver.address = "http://127.0.0.1:'"$HS_PORT"'" | .homeserver.domain = strenv(DOMAIN)
     | .homeserver.software = "standard"

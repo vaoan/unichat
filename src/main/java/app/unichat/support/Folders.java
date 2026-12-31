@@ -53,15 +53,29 @@ public final class Folders {
     }
 
     /**
-     * {@code dir}, made if missing, readable by its owner alone where the system has owners and modes (another account on
-     * the computer can't list or read it): for what's private, as a copy of what chats said.
+     * {@code dir}, made if missing, readable by its owner alone (POSIX: {@code rwx------}; Windows: {@link OwnerAcl}, passed on to what's
+     * made in it), so another account on the computer can't list or read it: for what's private, as a copy of what chats said.
      */
     public static Path ownerOnly(Path dir) throws IOException {
         Files.createDirectories(dir);
         if (dir.getFileSystem().supportedFileAttributeViews().contains("posix")) {
             Files.setPosixFilePermissions(dir, java.nio.file.attribute.PosixFilePermissions.fromString("rwx------"));
+        } else if (OwnerAcl.applies(dir)) {
+            OwnerAcl.restrict(dir, true);
         }
         return dir;
+    }
+
+    /**
+     * {@link #ownerOnly} where what goes in the folder is kept private by itself as well (the secrets {@link SafeFile}
+     * writes): a failure (a file in it this account can't change) is said by its class and stops nothing.
+     */
+    public static void ownerOnlyIfItCan(Path dir) {
+        try {
+            ownerOnly(dir);
+        } catch (IOException | RuntimeException e) {
+            System.err.println("Could not keep " + dir.getFileName() + " to its owner alone: " + e.getClass().getSimpleName());
+        }
     }
 
     /** Removes {@code dir} and all it holds; nothing there is fine. Whatever can go goes, then the first failure is thrown. */

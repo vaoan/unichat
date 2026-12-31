@@ -13,6 +13,18 @@ class StorageTest {
     private long free = 50L << 30;
     private long clock = 1_000_000;
 
+    /** Watching a folder measures its disk (a folder not made yet, its parent's); one that can't be measured is never low. */
+    @Test
+    void aWatchedFolderIsMeasuredOnItsDisk(@org.junit.jupiter.api.io.TempDir java.nio.file.Path dir) {
+        Storage s = new Storage(() -> 0, () -> clock);
+        s.watch(dir.resolve("data"));
+        assertTrue(s.free() > 0 && s.free() < Long.MAX_VALUE, "the disk's own free bytes: " + s.free());
+        assertEquals(s.free() < Storage.LOW_BYTES, s.low());
+        s.watch(dir.resolve("gone").resolve("data")); // its parent isn't there either: can't tell
+        assertEquals(Long.MAX_VALUE, s.free());
+        assertFalse(s.low());
+    }
+
     @Test
     void underTwoGigabytesFreeIsLowAndListenersHearOfEachChange() {
         Storage s = new Storage(() -> free, () -> clock);

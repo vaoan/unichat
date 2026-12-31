@@ -3,6 +3,7 @@ package app.unichat.server;
 import app.unichat.Present;
 import app.unichat.bridge.BridgePorts;
 import app.unichat.bridge.ChatLimits;
+import app.unichat.support.Os;
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.node.ObjectNode;
 import edu.umd.cs.findbugs.annotations.SuppressFBWarnings;
@@ -10,6 +11,9 @@ import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
 
 import java.io.IOException;
+import java.net.URI;
+import java.net.URISyntaxException;
+import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.Arrays;
@@ -17,7 +21,9 @@ import java.util.List;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
+import static org.junit.jupiter.api.Assumptions.assumeTrue;
 
 class BridgeConfigTest {
     private static final String V2 = """
@@ -70,7 +76,7 @@ class BridgeConfigTest {
         assertEquals("signal_{{.}}", c.at("/appservice/username_template").asText());
         assertEquals("!signal", c.at("/bridge/command_prefix").asText());
         assertEquals("sqlite3-fk-wal", c.at("/database/type").asText());
-        assertEquals(sqlite("/data/signal/signal.db"), c.at("/database/uri").asText());
+        assertSqlite(Path.of("/data/signal/signal.db"), c.at("/database/uri").asText());
         assertEquals("admin", c.at("/bridge/permissions").get("@yo:localhost").asText());
         assertEquals("user", c.at("/bridge/permissions/localhost").asText());
         assertEquals("relay", c.at("/bridge/permissions").get("*").asText());
@@ -228,7 +234,7 @@ class BridgeConfigTest {
     void legacyLayoutForDiscord() throws Exception {
         ObjectNode c = BridgeConfig.apply(BridgeConfig.read(LEGACY), settings("discord"));
         assertEquals("sqlite3-fk-wal", c.at("/appservice/database/type").asText());
-        assertEquals(sqlite("/data/discord/discord.db"), c.at("/appservice/database/uri").asText());
+        assertSqlite(Path.of("/data/discord/discord.db"), c.at("/appservice/database/uri").asText());
         assertEquals("discord_{{.}}", c.at("/bridge/username_template").asText());
         assertEquals("as_token:dp-token", c.at("/bridge/login_shared_secret_map/localhost").asText());
         assertEquals(50, c.at("/bridge/backfill/forward_limits/initial/dm").asInt());
@@ -261,11 +267,56 @@ class BridgeConfigTest {
     }
 
     /**
-     * The SQLite URI of the database at {@code path}, as this system writes the path: on Windows its separators are
-     * backslashes ({@code file:\data\signal\signal.db}), which SQLite's URIs take as they are.
+     * {@code uri} is SQLite's address of {@code db}: a {@code file:} URI whose path, decoded as SQLite decodes it
+     * ({@code %HH}), is the database's, followed by Unichat's one option and nothing else.
      */
-    private static String sqlite(String path) {
-        return "file:" + Path.of(path) + "?_txlock=immediate";
+    private static void assertSqlite(Path db, String uri) throws URISyntaxException {
+        URI u = new URI(uri);
+        assertEquals("file", u.getScheme(), uri);
+        assertEquals("_txlock=immediate", u.getRawQuery(), uri);
+        assertNull(u.getRawFragment(), uri);
+        assertEquals(db.toAbsolutePath(), Path.of(new URI("file", u.getAuthority(), u.getPath(), null, null)), uri);
+    }
+
+    /**
+     * A data folder with a space, a %, a # or a ? in its name: unescaped, SQLite read the %25 as a %, cut the path at the
+     * ? (the options) or the # (the end), and the bridge opened another database or none. Windows' names can't hold a ?.
+     */
+    @Test
+    void aFolderWithUriCharactersInItsNameIsAddressedAsItIs(@TempDir Path tmp) throws Exception {
+        Path dir = tmp.resolve(Os.windows() ? "Ana María 100%25 #1" : "Ana María 100%25 #1?x=y").resolve("signal");
+        BridgeConfig.Settings s = new BridgeConfig.Settings("signal", 29318, "localhost", "@yo:localhost", "http://127.0.0.1:8008",
+                dir, "dp-token", "123", "hash");
+        assertSqlite(dir.resolve("signal.db"), BridgeConfig.apply(BridgeConfig.read(V2), s).at("/database/uri").asText());
+        BridgeConfig.Settings legacy = new BridgeConfig.Settings("discord", 29334, "localhost", "@yo:localhost", "http://127.0.0.1:8008",
+                dir, "dp-token", "123", "hash");
+        assertSqlite(dir.resolve("discord.db"), BridgeConfig.apply(BridgeConfig.read(LEGACY), legacy).at("/appservice/database/uri").asText());
+    }
+
+    /** Windows' forms, checked on any system: a drive and a share, with what a person's name may hold. */
+    @Test
+    void windowsPathsBecomeSqliteAddressesWithForwardSlashes() {
+        assertEquals("file:///C:/Users/Ana%20Mar%C3%ADa/100%25%20%231/signal.db",
+                BridgeConfig.sqliteAddress("C:\\Users\\Ana María\\100% #1\\signal.db", '\\'));
+        assertEquals("file:////server/share/u/signal.db", BridgeConfig.sqliteAddress("\\\\server\\share\\u\\signal.db", '\\'),
+                "a share: an empty authority, its two slashes in the path");
+        assertEquals("file:///data/a%3Fb/signal.db", BridgeConfig.sqliteAddress("/data/a?b/signal.db", '/'));
+    }
+
+    /** native/setup-mac.sh (the stack without the app, on a Mac) addresses a bridge's database as the app does. */
+    @SuppressFBWarnings(value = "COMMAND_INJECTION", justification = "bash runs the repo's own function, the path its argument ($1), not code")
+    @Test
+    void theMacScriptAddressesADatabaseAsTheAppDoes() throws Exception {
+        assumeTrue(!Os.windows(), "setup-mac.sh is a Mac's bash script");
+        String script = Files.readString(Path.of("native/setup-mac.sh"));
+        assertTrue(script.contains("export DB_URI=\"$(sqlite_uri \"$BD/$b.db\")?_txlock=immediate\""), "the bridges' address goes through sqlite_uri");
+        String function = script.substring(script.indexOf("sqlite_uri() {"), script.indexOf("\n}\n", script.indexOf("sqlite_uri() {")) + 3);
+        String path = "/Users/ana/Ana María 100% #1?x=y/signal.db";
+        Process bash = new ProcessBuilder("bash", "-c", function + "sqlite_uri \"$1\"", "bash", path).redirectErrorStream(true).start();
+        bash.getOutputStream().close();
+        String said = new String(bash.getInputStream().readAllBytes(), StandardCharsets.UTF_8);
+        assertEquals(0, bash.waitFor(), said);
+        assertEquals(BridgeConfig.sqliteAddress(path, '/'), said);
     }
 
     /** The value of {@code key}, a TOML basic string, as tuwunel reads it (its backslashes and quotes unescaped). */
