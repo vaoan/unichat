@@ -35,6 +35,8 @@ final class MediaDownloader {
     private final LinkInspector links = new LinkInspector();
     private final ExecutorService io;
     private final Map<String, CompletableFuture<Path>> mediaInFlight = new ConcurrentHashMap<>();
+    /** Addresses answered "not there" a while ago: not asked again on every redraw for some hours ({@link GoneMedia}). */
+    private final GoneMedia notThere = new GoneMedia();
     /** When each folder was last trimmed. */
     private final Map<String, java.util.concurrent.atomic.AtomicLong> lastTrim = new ConcurrentHashMap<>();
     private static final String MEDIA = "media";
@@ -138,6 +140,8 @@ final class MediaDownloader {
         if (sent != null && sent.unchanged()) return CompletableFuture.completedFuture(sent.file());
         Path own = saved.find(url);
         if (own != null) return CompletableFuture.completedFuture(own);
+        MatrixException answered = notThere.answer(url);
+        if (answered != null) return CompletableFuture.failedFuture(answered);
         String key = key(folder, url, width, height);
         Path dir = Settings.get().cacheDir().resolve(folder);
         String hash = Hashes.sha256(cacheKey(url, width, height));
@@ -158,6 +162,7 @@ final class MediaDownloader {
                 }));
                 trim(folder, dir);
             } catch (Throwable t) {
+                notThere.heard(url, t);
                 if (told.add(key)) {
                     if (told.size() > MAX_TOLD) told.clear();
                     System.err.println(failure(url, t));
