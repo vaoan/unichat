@@ -218,6 +218,15 @@ class PersonUiTest {
         menu.dismiss();
     }
 
+    /** What was pressed is taken down and opens nothing (a video bar the player's failure took away): it fails at once, saying so. */
+    @Test
+    void anOpenerTakenDownBeforeAnythingOpensFailsAtOnce() throws Exception {
+        Button a = java.util.Objects.requireNonNull(anchored);
+        FxWait.onFx(() -> a.setOnAction(e -> ((javafx.scene.layout.Pane) a.getParent()).getChildren().remove(a)));
+        AssertionError e = assertThrows(AssertionError.class, () -> p().opens(a));
+        assertTrue(String.valueOf(e.getMessage()).contains("left its window before anything opened"), e.getMessage());
+    }
+
     /** The pointer onto the menu opened its submenu (a row's "Carpetas"): Esc closes that, then the menu, as a person goes on pressing. */
     @Test
     void aSubmenuOpenedOnTheWayIsClosedFirst() throws Exception {

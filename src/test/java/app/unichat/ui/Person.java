@@ -475,7 +475,13 @@ public final class Person {
 
     /** What {@code owner} opened, which {@code from} was pressed for (the pointer leaves {@code from}). */
     private Opened opened(Node owner, Node from, List<Window> before) throws InterruptedException {
-        FxWait.until("something opens from " + owner, () -> openedBy(owner, before) != null);
+        FxWait.until("something opens from " + owner + ", or it leaves its window", () -> openedBy(owner, before) != null || owner.getScene() == null);
+        if (FxWait.fx(() -> openedBy(owner, before)) == null) {
+            FxWait.settled(); // a row drawn again as its menu opens: the menu may come a pulse after
+            if (FxWait.fx(() -> openedBy(owner, before)) == null) {
+                throw new AssertionError(owner + " left its window before anything opened from it: what showed it was drawn again or taken down");
+            }
+        }
         return new Opened(from, Present.of(FxWait.<@Nullable PopupWindow, RuntimeException>fx(() -> openedBy(owner, before))), before);
     }
 
