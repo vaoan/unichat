@@ -18,6 +18,21 @@ final class PlayerTries {
     /** The wait before the second player; each after it waits twice the one before. */
     static final Duration FIRST_WAIT = Duration.millis(150);
 
+    /** How a wait is waited: {@code then} runs on the FX thread once it's over. */
+    @FunctionalInterface
+    interface Waiter {
+        void after(Duration wait, Runnable then);
+    }
+
+    /** The app's: a {@code PauseTransition}, never a sleep. */
+    static final Waiter PAUSE = (wait, then) -> {
+        PauseTransition pause = new PauseTransition(wait);
+        pause.setOnFinished(e -> then.run());
+        pause.play();
+    };
+
+    private static volatile Waiter waiter = PAUSE;
+
     private final String where;
     private final Path file;
     private final long since = System.nanoTime();
@@ -28,23 +43,32 @@ final class PlayerTries {
         this.file = file;
     }
 
+    /** Waits are waited by {@code by} from now on (tests; {@link #PAUSE} puts it back). */
+    static void waitingWith(Waiter by) { waiter = by; }
+
     /**
      * The player failed because of {@code why}: {@code again} (a fresh player) runs after {@link #waitAfter} its
-     * failures, or, at the last, {@code fallBack} runs now, called {@code fallback} in the log. Whoever let go meanwhile
-     * ignores its {@code again}. FX thread.
+     * failures, or, at the last or when no player would play it ({@link #hopeless}), {@code fallBack} runs now, called
+     * {@code fallback} in the log. Whoever let go meanwhile ignores its {@code again}. FX thread.
      */
     void failed(String why, String fallback, Runnable again, Runnable fallBack) {
         failures++;
-        if (failures >= TRIES) {
+        if (failures >= TRIES || hopeless(why)) {
             MediaLog.failed(where, why, file, since, fallback);
             fallBack.run();
             return;
         }
         Duration wait = waitAfter(failures);
         MediaLog.failed(where, why, file, since, "trying a new player in " + Math.round(wait.toMillis()) + " ms");
-        PauseTransition pause = new PauseTransition(wait);
-        pause.setOnFinished(e -> again.run());
-        pause.play();
+        waiter.after(wait, again);
+    }
+
+    /**
+     * A failure no other player of the same file gets past: JavaFX has no codec for it (HEVC, VP9…). Windows' race shows
+     * as ERROR_MEDIA_INVALID, MEDIA_CORRUPTED, an unknown error, never ready, an early end or a stall instead.
+     */
+    static boolean hopeless(String why) {
+        return "MEDIA_UNSUPPORTED".equals(why);
     }
 
     /** How long after its {@code failures}-th failure the next player is made: {@link #FIRST_WAIT}, doubled each time. */

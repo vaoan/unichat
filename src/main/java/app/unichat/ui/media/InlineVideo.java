@@ -18,6 +18,7 @@ import javafx.util.Duration;
 import org.jspecify.annotations.Nullable;
 
 import java.nio.file.Path;
+import java.util.concurrent.Future;
 import java.util.function.Supplier;
 
 /**
@@ -45,6 +46,8 @@ final class InlineVideo extends StackPane {
     private boolean copied;
     /** Shown while the copy is being made. */
     private final ProgressIndicator converting = new ProgressIndicator();
+    /** The copy being made: stopped when it's let go. */
+    private @Nullable Future<?> copying;
     private long generation;
 
     /** @param onFailure what to show instead when the video can't play (it replaces the video) */
@@ -135,7 +138,7 @@ final class InlineVideo extends StackPane {
     private void convert(Path file) {
         long mine = generation;
         getChildren().add(converting);
-        PlayableCopy.make(WHERE, file, d -> { }, copy -> {
+        copying = PlayableCopy.make(WHERE, file, d -> { }, copy -> {
             if (mine != generation || getScene() == null) return; // released meanwhile
             getChildren().remove(converting);
             tries = new PlayerTries(WHERE, copy);
@@ -156,6 +159,8 @@ final class InlineVideo extends StackPane {
         tries = null;
         copied = false;
         getChildren().remove(converting);
+        if (copying != null) copying.cancel(true);
+        copying = null;
         start.stop();
         visibility.stop();
         AnimatedImage.unwatchCover(coverChanged);

@@ -35,6 +35,14 @@ import java.util.stream.Stream;
     /** Its failures come in runs (CI: three in a row once in ~70 runs), so five. */
     int TRIES = 5;
 
+    /**
+     * Whether what's tested makes its players again itself when one fails ({@link PlayerTries}: a clip in the chat, the
+     * viewer): a failure then ends no wait, the app gets past it, and only a run that failed anyway with one in it runs
+     * again (ending its waits at once, five runs in a cluster of failures all failed on CI). Otherwise a failure ends
+     * the run's waits there and then: a player of the test's own never plays after one.
+     */
+    boolean appTriesAgain() default false;
+
     /** Why a run's waits ended: the platform's player failed one of its clips. */
     final class PlatformFailed extends RuntimeException {
         private static final long serialVersionUID = 1L;
@@ -94,9 +102,10 @@ import java.util.stream.Stream;
             MediaPlayers.whenFailing(w -> {
                 if (!forcing && !EXPECTED.contains(w)) why.compareAndSet(null, w);
             });
+            boolean appTriesAgain = app.unichat.Present.of(context.getRequiredTestMethod().getAnnotation(GoodClipsPlay.class)).appTriesAgain();
             FxWait.spoiledBy(() -> {
                 String w = why.get();
-                return w == null ? null : new PlatformFailed(w);
+                return w == null || appTriesAgain ? null : new PlatformFailed(w);
             });
         }
 

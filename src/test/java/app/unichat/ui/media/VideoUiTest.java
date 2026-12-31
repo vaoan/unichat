@@ -85,7 +85,7 @@ class VideoUiTest {
         });
     }
 
-    @GoodClipsPlay
+    @GoodClipsPlay(appTriesAgain = true)
     void aClipPlaysMutedAndLoopsAndIsLetGoWhenItLeaves() throws Exception {
         Path clip = mp4();
         MediaSource source = (url, w, h) -> CompletableFuture.completedFuture(clip);
@@ -109,7 +109,7 @@ class VideoUiTest {
     }
 
     /** Nobody can see Unichat: the clip's native player and its visibility timeline go, and come back once it's seen. */
-    @GoodClipsPlay
+    @GoodClipsPlay(appTriesAgain = true)
     void aClipIsLetGoWhileNobodyCanSeeUnichatAndPlaysAgainOnceSeen() throws Exception {
         Path clip = mp4();
         MediaSource source = (url, w, h) -> CompletableFuture.completedFuture(clip);
@@ -152,7 +152,7 @@ class VideoUiTest {
         FxWait.onFx(stage::close);
     }
 
-    @GoodClipsPlay
+    @GoodClipsPlay(appTriesAgain = true)
     void theViewerPlaysAndClosingItLetsGo() throws Exception {
         Path clip = mp4();
         StackPane root = fx(StackPane::new);
@@ -179,7 +179,7 @@ class VideoUiTest {
      * controls must not hear that and draw there (CI's "media-let-go: Not on FX application thread", out of
      * VideoControls.showPlaying). JavaFX refuses only a change to a window showing: one closed first says nothing.
      */
-    @GoodClipsPlay
+    @GoodClipsPlay(appTriesAgain = true)
     void aPlayerLetGoWhileShownDrawsNothingOffTheFxThread() throws Exception {
         Path clip = mp4();
         StackPane root = fx(StackPane::new);
@@ -205,7 +205,7 @@ class VideoUiTest {
         assertEquals(java.util.List.of(), offFx.stream().map(Throwable::toString).toList());
     }
 
-    @GoodClipsPlay
+    @GoodClipsPlay(appTriesAgain = true)
     void theViewerKeysChangeSpeedJumpToTheEndAndPlayAgain() throws Exception {
         Path clip = mp4();
         StackPane root = fx(StackPane::new);
@@ -231,7 +231,7 @@ class VideoUiTest {
         });
     }
 
-    @GoodClipsPlay
+    @GoodClipsPlay(appTriesAgain = true)
     void aTallVideoLeavesRoomForTheControls() throws Exception {
         Path clip = mp4(240, 1600); // a phone video, taller than the window
         StackPane root = fx(StackPane::new);
@@ -256,7 +256,7 @@ class VideoUiTest {
         });
     }
 
-    @GoodClipsPlay
+    @GoodClipsPlay(appTriesAgain = true)
     void fullScreenFillsTheScreen() throws Exception {
         Path clip = mp4();
         StackPane root = fx(StackPane::new);
@@ -276,7 +276,7 @@ class VideoUiTest {
         });
     }
 
-    @GoodClipsPlay
+    @GoodClipsPlay(appTriesAgain = true)
     void repeatingKeepsTheSpeed() throws Exception {
         Path clip = mp4();
         StackPane root = fx(StackPane::new);
@@ -332,7 +332,7 @@ class VideoUiTest {
         });
     }
 
-    @GoodClipsPlay
+    @GoodClipsPlay(appTriesAgain = true)
     void thePlayersKeysAreTheCores() throws Exception {
         Path clip = mp4();
         StackPane root = fx(StackPane::new);

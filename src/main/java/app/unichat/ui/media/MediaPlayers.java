@@ -9,12 +9,11 @@ import javafx.scene.media.MediaException;
 import javafx.scene.media.MediaPlayer;
 import javafx.util.Duration;
 import app.unichat.support.Os;
-import edu.umd.cs.findbugs.annotations.SuppressFBWarnings;
 import org.jspecify.annotations.Nullable;
 
 import java.nio.file.Path;
 import java.util.function.Consumer;
-import java.util.function.Predicate;
+import java.util.function.Function;
 
 /** Makes a player for a file and says so when it can't play: a damaged file may report nothing and just never get ready. */
 final class MediaPlayers {
@@ -23,6 +22,11 @@ final class MediaPlayers {
     private static final Duration STOPPED_WITHIN = Duration.seconds(5);
     /** How often a playing player's time is looked at for a stall ({@link Stall}). */
     static final Duration STALL_CHECK = Duration.seconds(1);
+    private static volatile Duration stallCheck = STALL_CHECK;
+    /** Where a player is, as its stall checks read it (tests: one standing still, whatever the platform). */
+    private static volatile Function<MediaPlayer, Duration> timeOf = MediaPlayer::getCurrentTime;
+    /** Told when a player's stall checks stop because it no longer plays (tests). */
+    private static volatile Consumer<MediaPlayer> stallChecksStopped = p -> { };
     /**
      * Players asked to play ({@link #play}) and not yet heard PLAYING: that PLAYING may still be on its way, and
      * JavaFX starts its time-update timer again when it comes, disposed or not. FX thread.
@@ -63,11 +67,11 @@ final class MediaPlayers {
      */
     static void whenFailing(Consumer<String> hook) { failing = hook; }
 
-    /** Files {@link #open} fails as JavaFX would, with no player (tests: a player that fails a few times). */
-    private static volatile Predicate<Path> refused = f -> false;
+    /** Why {@link #open} fails a file as JavaFX would, with no player, or null (tests: a player that fails a few times). */
+    private static volatile Function<Path, @Nullable String> refused = f -> null;
 
-    /** {@link #open} fails each file {@code refuse} says, "refused by a test" (tests; {@code f -> false} for none). */
-    static void refusing(Predicate<Path> refuse) { refused = refuse; }
+    /** {@link #open} fails each file {@code why} gives a reason for, with it (tests; {@code f -> null} for none). */
+    static void refusing(Function<Path, @Nullable String> why) { refused = why; }
     /** Players made and not yet disposed, with their files: each holds its file open (Windows won't delete it meanwhile). */
     private static final java.util.Map<MediaPlayer, Path> OPEN = java.util.Collections.synchronizedMap(new java.util.WeakHashMap<>());
 
@@ -157,32 +161,18 @@ final class MediaPlayers {
         return st == MediaPlayer.Status.STOPPED || st == MediaPlayer.Status.HALTED || st == MediaPlayer.Status.DISPOSED;
     }
 
-    /** Players handed to {@link #LET_GO} and not yet disposed. */
-    private static final java.util.concurrent.atomic.AtomicInteger DISPOSING = new java.util.concurrent.atomic.AtomicInteger();
-
     private static void dispose(MediaPlayer p) {
-        DISPOSING.incrementAndGet();
         LET_GO.execute(() -> {
             try {
                 disposing.accept(p);
                 p.dispose(); // lesson-ok: player-dispose-on-fx, this is the thread it's for
             } finally {
                 OPEN.remove(p);
-                if (DISPOSING.decrementAndGet() == 0 && Os.windows()) releaseFiles();
+                if (Os.windows()) FileRelease.disposed(); // its file is closed only by a collection
             }
         });
     }
 
-    /**
-     * On Windows a disposed player's file stayed open until the next collection (CI's runner: 40 of 40 still held three
-     * seconds on; all released by a collection then and there): JavaFX's reader of it is left to be cleaned up, never
-     * closed. The person's files couldn't be deleted or replaced meanwhile. One collection once the players let go
-     * together are disposed (a scroll past several clips: one).
-     */
-    @SuppressFBWarnings(value = "DM_GC", justification = "the only way to have JavaFX's reader of a disposed player's file closed on Windows (as its NOPMD says)")
-    private static void releaseFiles() {
-        System.gc(); // NOPMD: DoNotCallGarbageCollectionExplicitly, JavaFX leaves a disposed player's reader to be collected; Windows keeps its file open till then
-    }
 
     /**
      * {@code heard} is told each status {@code p} reaches, but not its last: let go off the FX thread
@@ -199,8 +189,9 @@ final class MediaPlayers {
      * the kind of JavaFX's error, never its text, which names the file.
      */
     static @Nullable MediaPlayer open(Path file, Consumer<String> onFailure) {
-        if (refused.test(file)) {
-            onFailure.accept("refused by a test");
+        String refuse = refused.apply(file);
+        if (refuse != null) {
+            onFailure.accept(refuse);
             return null;
         }
         Media media;
@@ -247,12 +238,9 @@ final class MediaPlayers {
     /** How far a player was heard to go this time round, for {@link #endsEarlyOrStalls}. */
     static final class Reached {
         private double most;
-        /** It came to its end, not looping: it says PLAYING there with its time still, and that's no stall. */
-        private boolean ended;
 
         /** The person moved it to {@code to}: an end right after a seek to it is no early end. Unknown (not ready): nothing. */
         void seekedTo(Duration to) {
-            ended = false;
             if (Double.isFinite(to.toMillis())) most = Math.max(most, to.toMillis());
         }
 
@@ -262,7 +250,6 @@ final class MediaPlayers {
         /** It starts over from the beginning ("watch again"): a new time round. */
         void restarted() {
             most = 0;
-            ended = false;
         }
     }
 
@@ -285,12 +272,8 @@ final class MediaPlayers {
         Runnable ended = p.getOnEndOfMedia();
         Runnable repeated = p.getOnRepeat();
         p.setOnEndOfMedia(() -> {
-            if (early(r.most, p.getCycleDuration())) {
-                broken.accept("ended early");
-                return;
-            }
-            r.ended = true;
-            if (ended != null) ended.run();
+            if (early(r.most, p.getCycleDuration())) broken.accept("ended early");
+            else if (ended != null) ended.run();
         });
         p.setOnRepeat(() -> {
             boolean soon = early(r.most, p.getCycleDuration());
@@ -298,21 +281,34 @@ final class MediaPlayers {
             if (soon) broken.accept("ended early");
             else if (repeated != null) repeated.run();
         });
-        watchForStalls(p, r, broken);
+        watchForStalls(p, broken);
         return r;
     }
 
-    /** While {@code p} says PLAYING its time is looked at every {@link #STALL_CHECK}; standing still, it's {@code broken}. */
-    private static void watchForStalls(MediaPlayer p, Reached r, Consumer<String> broken) {
+    /** {@code endsEarlyOrStalls}' checks come every {@code every} from now on, for players made after (tests). */
+    static void checkingStallsEvery(Duration every) { stallCheck = every; }
+
+    /** Stall checks read a player's time with {@code read} from now on (tests; {@code MediaPlayer::getCurrentTime} back). */
+    static void readingTimeWith(Function<MediaPlayer, Duration> read) { timeOf = read; }
+
+    /** {@code hook} is told of each player whose stall checks stopped because it no longer plays (tests). */
+    static void whenStallChecksStop(Consumer<MediaPlayer> hook) { stallChecksStopped = hook; }
+
+    /**
+     * While {@code p} says PLAYING its time is looked at every {@link #STALL_CHECK}; standing still, it's {@code broken}.
+     * At its end it isn't PLAYING (the viewer pauses it there; a clip in the chat loops), so no end is a stall.
+     */
+    private static void watchForStalls(MediaPlayer p, Consumer<String> broken) {
         Stall stall = new Stall();
         Timeline check = new Timeline();
         check.setCycleCount(Timeline.INDEFINITE);
-        check.getKeyFrames().add(new KeyFrame(STALL_CHECK, e -> {
+        check.getKeyFrames().add(new KeyFrame(stallCheck, e -> {
             if (p.getStatus() != MediaPlayer.Status.PLAYING || LET_GO_ALREADY.contains(p)) {
                 check.stop(); // started again by its next PLAYING
+                stallChecksStopped.accept(p);
                 return;
             }
-            if (r.ended || !stall.stillAt(p.getCurrentTime().toMillis())) return;
+            if (!stall.stillAt(timeOf.apply(p).toMillis())) return;
             check.stop();
             broken.accept("stalled");
         }));

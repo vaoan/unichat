@@ -1,12 +1,9 @@
 package app.unichat.ui.media;
 
-import app.unichat.Present;
-import app.unichat.service.MediaSource;
 import app.unichat.support.I18n;
 import app.unichat.ui.FxWait;
 import javafx.application.Platform;
 import javafx.scene.Node;
-import javafx.scene.Scene;
 import javafx.scene.control.ProgressIndicator;
 import javafx.scene.layout.StackPane;
 import javafx.scene.media.MediaPlayer;
@@ -19,7 +16,7 @@ import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.condition.EnabledIfSystemProperty;
 import org.junit.jupiter.api.io.TempDir;
 
-import java.net.URI;
+import java.io.IOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.nio.file.StandardCopyOption;
@@ -27,21 +24,29 @@ import java.util.List;
 import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.CopyOnWriteArrayList;
 import java.util.concurrent.CountDownLatch;
-import java.util.concurrent.TimeUnit;
+import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.concurrent.atomic.AtomicInteger;
+import java.util.concurrent.atomic.AtomicReference;
 
+import static app.unichat.ui.media.TestClips.inline;
+import static app.unichat.ui.media.TestClips.playing;
+import static app.unichat.ui.media.TestClips.window;
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 /**
  * A clip's players failing (JavaFX's on Windows, about one good clip in ten, several in a row now and then), faked here
  * by {@link MediaPlayers#refusing}: fresh players a moment apart, then a copy ffmpeg makes ({@link PlayableCopy}, faked
- * too), then the fallback; in the chat and in the viewer.
+ * too), then the fallback; in the chat and in the viewer. The waits between players are waited at once here
+ * ({@link PlayerTries#waitingWith}); the app's own are a PauseTransition's (MovingPictureUiTest's early ends).
  */
 @EnabledIfSystemProperty(named = "unichat.uiTests", matches = "true")
 class PlayerTriesUiTest {
     /** The most failures in a row of one good clip CI's Windows saw: a clip is still played after them. */
     private static final int IN_A_ROW = 3;
+    private static final String INVALID = "ERROR_MEDIA_INVALID";
 
     @TempDir Path dir;
     private final List<String> logged = new CopyOnWriteArrayList<>();
@@ -63,12 +68,14 @@ class PlayerTriesUiTest {
     @BeforeEach
     void listen() {
         MediaLog.sendTo(logged::add);
+        PlayerTries.waitingWith((wait, then) -> Platform.runLater(then));
     }
 
     @AfterEach
     void putBack() throws Exception {
         MediaLog.sendTo(System.err::println);
-        MediaPlayers.refusing(f -> false);
+        PlayerTries.waitingWith(PlayerTries.PAUSE);
+        MediaPlayers.refusing(f -> null);
         PlayableCopy.convertingWith(PlayableCopy.FFMPEG);
         OwnPlayers.letGo(dir);
     }
@@ -80,11 +87,11 @@ class PlayerTriesUiTest {
     }
 
     /** Its first players failing as many times in a row as Windows' did, the clip plays: no copy made. */
-    @GoodClipsPlay
+    @GoodClipsPlay(appTriesAgain = true)
     void aClipWhosePlayersFailPlaysWithTheFirstOneThatDoesnt() throws Exception {
         Path clip = clip();
         AtomicInteger refused = new AtomicInteger();
-        MediaPlayers.refusing(f -> f.equals(clip) && refused.getAndIncrement() < IN_A_ROW);
+        MediaPlayers.refusing(f -> f.equals(clip) && refused.getAndIncrement() < IN_A_ROW ? INVALID : null);
         convertTo(null);
         Stage stage = window();
         InlineVideo video = inline(stage, clip, StackPane::new);
@@ -99,11 +106,11 @@ class PlayerTriesUiTest {
     }
 
     /** Every player of the clip failing, the copy ffmpeg makes plays in its place. */
-    @GoodClipsPlay
+    @GoodClipsPlay(appTriesAgain = true)
     void aClipWhosePlayersAllFailPlaysTheCopyFfmpegMade() throws Exception {
         Path clip = clip();
         Path copy = dir.resolve("copy.mp4");
-        MediaPlayers.refusing(clip::equals);
+        MediaPlayers.refusing(f -> f.equals(clip) ? INVALID : null);
         convertTo(copy);
         Stage stage = window();
         InlineVideo video = inline(stage, clip, StackPane::new);
@@ -118,23 +125,40 @@ class PlayerTriesUiTest {
         }
     }
 
+    /** A codec JavaFX hasn't: no other player of it would play it, so the copy is made at once. */
+    @GoodClipsPlay(appTriesAgain = true)
+    void aClipNoPlayerCanReadIsCopiedAtOnce() throws Exception {
+        Path clip = clip();
+        Path copy = dir.resolve("copy.mp4");
+        MediaPlayers.refusing(f -> f.equals(clip) ? "MEDIA_UNSUPPORTED" : null);
+        convertTo(copy);
+        Stage stage = window();
+        InlineVideo video = inline(stage, clip, StackPane::new);
+        try {
+            FxWait.until("the copy plays", () -> playing(video.player(), copy));
+            assertEquals(1, logged.size(), logged.toString());
+            assertTrue(logged.getFirst().contains("MEDIA_UNSUPPORTED") && logged.getFirst().endsWith("converting it"), logged.toString());
+        } finally {
+            FxWait.onFx(stage::close);
+        }
+    }
+
     /** While the copy is made it says so; its players failing too, the file chip comes, each failure logged. */
     @Test
     void aCopyWhosePlayersFailTooIsTheFileAndSaysItsBeingMadeMeanwhile() throws Exception {
         Path clip = clip();
         CountDownLatch made = new CountDownLatch(1);
-        MediaPlayers.refusing(f -> true);
+        MediaPlayers.refusing(f -> INVALID);
         PlayableCopy.convertingWith((video, installing) -> {
             converted.add(video);
-            assertTrue(made.await(30, TimeUnit.SECONDS), "the test let it finish");
+            made.await(); // the test lets it finish (JUnit's limit, if never)
             return dir.resolve("copy.mp4");
         });
         Stage stage = window();
         Node chip = FxWait.fx(StackPane::new);
         InlineVideo video = inline(stage, clip, () -> chip);
         try {
-            FxWait.until("says it's being converted", () -> video.getChildren().stream().anyMatch(n -> n instanceof ProgressIndicator p
-                    && I18n.t("video.preparing").equals(p.getAccessibleText())));
+            FxWait.until("says it's being converted", () -> converting(video));
             made.countDown();
             FxWait.until("its file instead", () -> video.getChildren().equals(List.of(chip)));
             assertEquals(2 * PlayerTries.TRIES, logged.size(), "the clip's players, then the copy's: " + logged);
@@ -146,11 +170,115 @@ class PlayerTriesUiTest {
         }
     }
 
-    @GoodClipsPlay
+    /** A converter that throws what it shouldn't still ends in the file chip: nothing says "converting" for good. */
+    @Test
+    void aCopyThatFailsAnyHowIsTheFile() throws Exception {
+        Path clip = clip();
+        MediaPlayers.refusing(f -> INVALID);
+        PlayableCopy.convertingWith((video, installing) -> {
+            throw new IllegalStateException("a converter's bug");
+        });
+        Stage stage = window();
+        Node chip = FxWait.fx(StackPane::new);
+        InlineVideo video = inline(stage, clip, () -> chip);
+        try {
+            FxWait.until("its file instead", () -> video.getChildren().equals(List.of(chip)));
+            assertTrue(logged.getLast().contains("not converted (IllegalStateException)") && logged.getLast().endsWith("file chip"), logged.toString());
+        } finally {
+            FxWait.onFx(stage::close);
+        }
+    }
+
+    /**
+     * Scrolled away while its copy was made: the copy stops (ffmpeg's interrupted), and seen again it plays, with no
+     * "converting" left over it.
+     */
+    @GoodClipsPlay(appTriesAgain = true)
+    void aClipLetGoWhileCopiedStopsTheCopyAndLeavesNoSpinner() throws Exception {
+        Path clip = clip();
+        AtomicInteger refused = new AtomicInteger();
+        MediaPlayers.refusing(f -> refused.getAndIncrement() < PlayerTries.TRIES ? INVALID : null);
+        CountDownLatch never = new CountDownLatch(1);
+        AtomicBoolean stopped = new AtomicBoolean();
+        PlayableCopy.convertingWith((video, installing) -> {
+            try {
+                never.await();
+            } catch (InterruptedException e) {
+                stopped.set(true);
+                throw e;
+            }
+            return video;
+        });
+        Stage stage = window();
+        InlineVideo video = inline(stage, clip, StackPane::new);
+        StackPane root = (StackPane) stage.getScene().getRoot();
+        try {
+            FxWait.until("says it's being converted", () -> converting(video));
+            FxWait.onFx(() -> root.getChildren().remove(video));
+            FxWait.until("the copy stopped", stopped::get);
+            FxWait.onFx(() -> root.getChildren().add(video));
+            FxWait.until("plays again", () -> playing(video.player(), clip));
+            assertFalse(FxWait.fx(() -> converting(video)), "no spinner over the clip");
+        } finally {
+            never.countDown();
+            FxWait.onFx(stage::close);
+        }
+    }
+
+    /** Scrolled away while it waited for its next player: none is made, nothing held open. */
+    @Test
+    void aClipLetGoBetweenPlayersGetsNoMore() throws Exception {
+        Path clip = clip();
+        AtomicInteger opened = new AtomicInteger();
+        MediaPlayers.refusing(f -> {
+            opened.incrementAndGet();
+            return INVALID;
+        });
+        AtomicReference<@Nullable Runnable> next = new AtomicReference<>();
+        PlayerTries.waitingWith((wait, then) -> next.set(then));
+        Stage stage = window();
+        InlineVideo video = inline(stage, clip, StackPane::new);
+        try {
+            FxWait.until("waits for its next player", () -> next.get() != null);
+            FxWait.onFx(() -> ((StackPane) stage.getScene().getRoot()).getChildren().remove(video));
+            FxWait.onFx(() -> java.util.Objects.requireNonNull(next.get()).run());
+            assertEquals(1, opened.get(), "no player made for a clip let go");
+            assertNull(FxWait.fx(video::player));
+            assertEquals(0, MediaPlayers.holding(dir));
+        } finally {
+            FxWait.onFx(stage::close);
+        }
+    }
+
+    /** Closed while it waited for its next player: none is made. */
+    @Test
+    void aViewerClosedBetweenPlayersGetsNoMore() throws Exception {
+        Path clip = clip();
+        AtomicInteger opened = new AtomicInteger();
+        MediaPlayers.refusing(f -> {
+            opened.incrementAndGet();
+            return INVALID;
+        });
+        AtomicReference<@Nullable Runnable> next = new AtomicReference<>();
+        PlayerTries.waitingWith((wait, then) -> next.set(then));
+        Stage owner = window();
+        Stage viewer = FxWait.fx(() -> VideoViewer.show(owner, CompletableFuture.completedFuture(clip), "clip", null, p -> { }));
+        try {
+            FxWait.until("waits for its next player", () -> next.get() != null);
+            FxWait.onFx(viewer::close);
+            FxWait.onFx(() -> java.util.Objects.requireNonNull(next.get()).run());
+            assertEquals(1, opened.get(), "no player made for a viewer closed");
+            assertEquals(0, MediaPlayers.holding(dir));
+        } finally {
+            FxWait.onFx(owner::close);
+        }
+    }
+
+    @GoodClipsPlay(appTriesAgain = true)
     void theViewersPlayersFailingTheCopyPlays() throws Exception {
         Path clip = clip();
         Path copy = dir.resolve("copy.mp4");
-        MediaPlayers.refusing(clip::equals);
+        MediaPlayers.refusing(f -> f.equals(clip) ? INVALID : null);
         convertTo(copy);
         Stage owner = window();
         Stage viewer = FxWait.fx(() -> VideoViewer.show(owner, CompletableFuture.completedFuture(clip), "clip", null, p -> { }));
@@ -168,11 +296,11 @@ class PlayerTriesUiTest {
         }
     }
 
-    @GoodClipsPlay
+    @GoodClipsPlay(appTriesAgain = true)
     void theViewerPlaysWithTheFirstPlayerThatDoesnt() throws Exception {
         Path clip = clip();
         AtomicInteger refused = new AtomicInteger();
-        MediaPlayers.refusing(f -> f.equals(clip) && refused.getAndIncrement() < IN_A_ROW);
+        MediaPlayers.refusing(f -> f.equals(clip) && refused.getAndIncrement() < IN_A_ROW ? INVALID : null);
         convertTo(null);
         Stage owner = window();
         Stage viewer = FxWait.fx(() -> VideoViewer.show(owner, CompletableFuture.completedFuture(clip), "clip", null, p -> { }));
@@ -191,7 +319,7 @@ class PlayerTriesUiTest {
     @Test
     void theViewersCopyFailingTooOffersTheSystemPlayer() throws Exception {
         Path clip = clip();
-        MediaPlayers.refusing(f -> true);
+        MediaPlayers.refusing(f -> INVALID);
         convertTo(dir.resolve("copy.mp4"));
         Stage owner = window();
         Stage viewer = FxWait.fx(() -> VideoViewer.show(owner, CompletableFuture.completedFuture(clip), "clip", null, p -> { }));
@@ -207,25 +335,7 @@ class PlayerTriesUiTest {
         }
     }
 
-    /** A player saying PLAYING with its time standing still (rate 0 here; Windows froze by itself) is made again. */
-    @GoodClipsPlay
-    void aPlayerWhoseTimeStandsStillIsMadeAgain() throws Exception {
-        GoodClipsPlay.Tries.expect("stalled");
-        Path clip = clip();
-        Stage stage = window();
-        InlineVideo video = inline(stage, clip, StackPane::new);
-        try {
-            FxWait.until("plays", () -> playing(video.player(), clip));
-            MediaPlayer first = Present.of(FxWait.fx(video::player));
-            FxWait.onFx(() -> first.setRate(0));
-            FxWait.until("a new player plays", () -> video.player() != first && playing(video.player(), clip));
-            assertTrue(logged.getFirst().contains("stalled") && logged.getFirst().endsWith(next(1)), logged.toString());
-        } finally {
-            FxWait.onFx(stage::close);
-        }
-    }
-
-    private Path clip() throws java.io.IOException {
+    private Path clip() throws IOException {
         return TestClips.mp4(dir.resolve("clip.mp4"), 160, 120, 50);
     }
 
@@ -233,35 +343,17 @@ class PlayerTriesUiTest {
     private void convertTo(@Nullable Path to) {
         PlayableCopy.convertingWith((video, installing) -> {
             converted.add(video);
-            if (to == null) throw new java.io.IOException("never asked");
+            if (to == null) throw new IOException("never asked");
             return Files.copy(video, to, StandardCopyOption.REPLACE_EXISTING);
         });
     }
 
+    /** Whether {@code video} says its copy is being made. FX thread. */
+    private static boolean converting(InlineVideo video) {
+        return video.getChildren().stream().anyMatch(n -> n instanceof ProgressIndicator p && I18n.t("video.preparing").equals(p.getAccessibleText()));
+    }
+
     private static String next(int failures) {
         return "trying a new player in " + Math.round(PlayerTries.waitAfter(failures).toMillis()) + " ms";
-    }
-
-    private Stage window() throws InterruptedException {
-        return FxWait.fx(() -> {
-            Stage s = new Stage();
-            s.setScene(new Scene(new StackPane(), 320, 240));
-            s.show();
-            return s;
-        });
-    }
-
-    private static InlineVideo inline(Stage stage, Path clip, java.util.function.Supplier<Node> onFailure) throws InterruptedException {
-        MediaSource source = (url, w, h) -> CompletableFuture.completedFuture(clip);
-        return FxWait.fx(() -> {
-            InlineVideo v = new InlineVideo(source, "mxc://s/1", 160, 120, onFailure);
-            ((StackPane) stage.getScene().getRoot()).getChildren().add(v);
-            return v;
-        });
-    }
-
-    /** Whether {@code p} plays {@code file}. */
-    private static boolean playing(@Nullable MediaPlayer p, Path file) {
-        return p != null && p.getStatus() == MediaPlayer.Status.PLAYING && Path.of(URI.create(p.getMedia().getSource())).equals(file);
     }
 }

@@ -223,9 +223,9 @@ class MovingPictureUiTest {
         }
     }
 
-    /** Fresh players a moment apart, then a copy ffmpeg makes (which fails here), then the file, each failure logged. */
+    /** A file no player reads: then a copy ffmpeg makes (which fails here), then the file, each failure logged. */
     @Test
-    void aClipWhosePlayerFailsGetsFreshOnesThenACopyThenItsFileAndEachIsLogged() throws Exception {
+    void aClipNoPlayerReadsIsCopiedThenItsFileAndEachFailureIsLogged() throws Exception {
         Path bad = Files.writeString(dir.resolve("roto.mp4"), "esto no es un video");
         PlayableCopy.convertingWith((video, installing) -> {
             throw new IOException("ffmpeg can't read it either");
@@ -241,12 +241,9 @@ class MovingPictureUiTest {
         });
         try {
             FxWait.until("fallback shown", () -> video.getChildren().contains(fallback));
-            assertEquals(PlayerTries.TRIES + 1, logged.size(), "a failure each, and the copy's: " + logged);
-            for (int i = 0; i < PlayerTries.TRIES - 1; i++) {
-                String next = "trying a new player in " + Math.round(PlayerTries.waitAfter(i + 1).toMillis()) + " ms";
-                assertTrue(logged.get(i).contains("inline video") && logged.get(i).endsWith(next), logged.get(i));
-            }
-            assertTrue(logged.get(PlayerTries.TRIES - 1).endsWith("converting it"), logged.toString());
+            // How many players it got depends on what JavaFX called it (PlayerTries.hopeless): PlayerTriesUiTest counts them.
+            assertTrue(logged.size() >= 2 && logged.getFirst().contains("inline video"), logged.toString());
+            assertTrue(logged.get(logged.size() - 2).endsWith("converting it"), logged.toString());
             assertTrue(logged.getLast().contains("not converted (IOException)") && logged.getLast().endsWith("file chip"), logged.toString());
             for (String line : logged) {
                 assertTrue(line.contains(".mp4") && line.contains(" ms"), line);
@@ -261,7 +258,7 @@ class MovingPictureUiTest {
      * A loop that came before half the clip was seen to play (Windows: "end" every 30 ms, the picture still): a fresh
      * player ({@code PlayerTriesUiTest}: how many, then what).
      */
-    @GoodClipsPlay
+    @GoodClipsPlay(appTriesAgain = true)
     void aClipThatEndsEarlyGetsANewPlayer() throws Exception {
         Path clip = mp4("clip.mp4", 250);
         MediaSource source = (url, w, h) -> CompletableFuture.completedFuture(clip);
@@ -286,7 +283,7 @@ class MovingPictureUiTest {
         }
     }
 
-    @GoodClipsPlay
+    @GoodClipsPlay(appTriesAgain = true)
     void theViewersPlayerThatEndsEarlyIsMadeAgain() throws Exception {
         Path clip = mp4("clip.mp4", 250);
         StackPane root = FxWait.fx(StackPane::new);
@@ -316,7 +313,7 @@ class MovingPictureUiTest {
      * Disposed off the FX thread while JavaFX's timer still updated its time there, a player threw "this.gstMedia is
      * null" on the FX thread (the person's Windows log): it's stopped, and heard stopped, before it's disposed.
      */
-    @GoodClipsPlay
+    @GoodClipsPlay(appTriesAgain = true)
     void aPlayerIsStoppedBeforeItsDisposedAndOnlyLetGoFromTheFxThread() throws Exception {
         Path clip = mp4("clip.mp4", 250);
         MediaSource source = (url, w, h) -> CompletableFuture.completedFuture(clip);
@@ -533,7 +530,7 @@ class MovingPictureUiTest {
     }
 
     /** The End key, then the end: no early end, the same player, "watch again" (JavaFX's time isn't told of a seek). */
-    @GoodClipsPlay
+    @GoodClipsPlay(appTriesAgain = true)
     void aSeekToTheEndIsNoEarlyEnd() throws Exception {
         Path clip = mp4("clip.mp4", 250);
         StackPane root = FxWait.fx(StackPane::new);
