@@ -88,7 +88,7 @@ import java.util.stream.Stream;
         }
 
         @Override public void handleTestExecutionException(ExtensionContext context, Throwable thrown) throws Throwable {
-            @SuppressWarnings("unchecked")
+            @SuppressWarnings("unchecked") // the store holds what beforeTestExecution put there: an AtomicReference<String>
             AtomicReference<@Nullable String> why = context.getStore(NS).get("why", AtomicReference.class);
             int run = template(context).getOrDefault("run", Integer.class, 1);
             Throwable verdict = verdict(run, why == null ? null : why.get(), thrown);
