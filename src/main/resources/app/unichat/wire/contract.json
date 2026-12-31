@@ -4191,6 +4191,22 @@
           "$ref" : "#/$defs/Timeline.Picking"
         }
       } ],
+      "reveal" : [ {
+        "params" : [ {
+          "type" : "string",
+          "x-name" : "chatId"
+        }, {
+          "type" : "string",
+          "x-name" : "messageId"
+        }, {
+          "type" : "integer",
+          "x-name" : "veil"
+        } ],
+        "types" : [ "java.lang.String", "java.lang.String", "int" ],
+        "result" : {
+          "type" : "null"
+        }
+      } ],
       "rows" : [ {
         "params" : [ {
           "type" : "string",

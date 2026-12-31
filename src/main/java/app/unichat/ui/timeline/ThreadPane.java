@@ -140,7 +140,7 @@ public final class ThreadPane extends BorderPane {
         scroll = new TimelineScroll(list, rows, this, () -> chat != null, this::loadOlder);
         headerButtons = headerButtons();
         header = titleRow.row(headerButtons, toggleInfo, id -> onShowServer.accept(id)); // NOPMD: LambdaCanBeMethodReference, the field is set later (setOnShowServer)
-        messageRows = new MessageRowView(svc, media, messageActions, openLink, () -> chat, this::member, this::jumpToId);
+        messageRows = new MessageRowView(svc, media, messageActions, openLink, () -> chat, this::member, this::jumpToId, this::revealSpoiler);
         redrawOnTranscriptProgress();
         StackPane.setAlignment(scroll.indicator(), Pos.BOTTOM_RIGHT);
         StackPane timelineArea = new StackPane(list, scroll.indicator());
@@ -283,6 +283,11 @@ public final class ThreadPane extends BorderPane {
 
     /** Selects and shows {@code target} (the message a reply quotes). */
     private void jumpTo(Message target) { scroll.jumpTo(target); }
+
+    /** Message {@code messageId}'s {@code veil}-th veil pressed: the core shows it, and the row comes again without it. */
+    private void revealSpoiler(String messageId, int veil) {
+        if (chat != null) timeline.reveal(chat.id(), messageId, veil);
+    }
 
     /** Selects and shows message {@code id} (the one a reply quotes), when it's drawn here. */
     private void jumpToId(String id) {

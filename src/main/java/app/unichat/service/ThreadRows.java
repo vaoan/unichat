@@ -20,6 +20,7 @@ import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 import java.util.function.Function;
 
 /**
@@ -46,9 +47,15 @@ public final class ThreadRows {
 
     /**
      * What a chat's rows are drawn in: whether it's a group (others' names and pictures show), what's known of the
-     * messages replies answer that aren't loaded ({@code far}, by id), the person's time zone and now.
+     * messages replies answer that aren't loaded ({@code far}, by id), the person's time zone and now, and the places of
+     * each message's spoilers the person revealed ({@code revealed}, by id: {@link Spoilers}).
      */
-    public record Around(boolean group, Function<String, Far> far, ZoneId zone, Instant now) {}
+    public record Around(boolean group, Function<String, Far> far, ZoneId zone, Instant now, Function<String, Set<Integer>> revealed) {
+        /** With no spoiler revealed. */
+        public Around(boolean group, Function<String, Far> far, ZoneId zone, Instant now) {
+            this(group, far, zone, now, id -> Set.of());
+        }
+    }
 
     /** {@code messages}' rows, each day said as it is from {@code now} ("Today", "Yesterday", a date). */
     public List<Row> build(List<Message> messages, Around around) {
@@ -74,9 +81,12 @@ public final class ThreadRows {
             boolean first = !sameGroup(prev, m, zone);
             boolean last = !sameGroup(m, next, zone);
             Look look = RowLooks.of(m, first, last, around.group(), reply(m, byId, around), zone);
-            int revision = 31 * m.revision() + look.hashCode(); // a reply's original changing redraws it too
+            Set<Integer> shown = around.revealed().apply(m.id());
+            // A reply's original changing redraws it too, and so does a spoiler revealed: they're only ever added, so
+            // their count tells (a set's hash doesn't: the first spoiler's place, 0, hashes to 0).
+            int revision = 31 * m.revision() + look.hashCode() + 37 * shown.size();
             boolean ownMedia = mediaAt.getOrDefault(mediaKey(m), 0) > (isOwnMedia(m) ? 1 : 0);
-            rows.add(new MessageRow(m, first, last, revision, content(m, ownMedia), look));
+            rows.add(new MessageRow(m, first, last, revision, revealed(content(m, ownMedia), shown), look));
         }
         return rows;
     }
@@ -97,6 +107,11 @@ public final class ThreadRows {
             if (contents.size() > KEPT) contents.remove(contents.keySet().iterator().next());
             return c;
         }
+    }
+
+    private static Content revealed(Content c, Set<Integer> shown) {
+        if (shown.isEmpty()) return c;
+        return new Content(c.shape(), Spoilers.revealed(c.words(), shown), c.blocks(), c.links(), c.ownMedia(), c.card(), c.players());
     }
 
     /** A bridge sends the video or song it could get as a message of its own right after, at the same moment. */

@@ -88,7 +88,7 @@ class HtmlViewUiTest {
     void aDeeplyNestedMessageIsDrawnAsPlainTextPastTheLimit() throws Exception {
         for (String tag : List.of("b", "div", "blockquote")) {
             String html = ("<" + tag + ">").repeat(10_000) + "hondo";
-            Node drawn = fx(() -> HtmlView.of(app.unichat.service.MessageTrees.ofHtml(html), 400, null, url -> { }));
+            Node drawn = fx(() -> HtmlView.of(app.unichat.service.MessageTrees.ofHtml(html), 400, null, url -> { }, veil -> { }));
             assertTrue(texts(drawn).contains("hondo"), tag);
             assertTrue(fx(() -> depthOf(drawn)) < 200, tag + ": " + fx(() -> depthOf(drawn)) + " levels on screen");
         }
@@ -99,7 +99,7 @@ class HtmlViewUiTest {
     @SuppressWarnings("NullAway") // no media: text only, the view never asks for a picture
     void aBareWwwAddressOpensItsHttpsPage() throws Exception {
         List<String> opened = new ArrayList<>();
-        Node html = fx(() -> HtmlView.of(app.unichat.service.MessageTrees.ofHtml("<p>ve a www.example.com/x.</p>"), 400, null, opened::add));
+        Node html = fx(() -> HtmlView.of(app.unichat.service.MessageTrees.ofHtml("<p>ve a www.example.com/x.</p>"), 400, null, opened::add, veil -> { }));
         Hyperlink inHtml = fx(() -> (Hyperlink) html.lookup(".msg-link"));
         assertEquals("www.example.com/x", fx(inHtml::getText), "shown as written");
         FxWait.onFx(inHtml::fire);
@@ -147,6 +147,9 @@ class HtmlViewUiTest {
         });
         if (failed[0] instanceof AssertionError e) throw e;
         if (failed[0] != null) throw new AssertionError(failed[0]);
+
+        FxWait.onFx(() -> ((Hyperlink) bubbleWith(scene, "Hola ").lookup(".html-spoiler")).fire());
+        FxWait.until("shown when asked for: the core gives the row again with it", () -> texts(bubbleWith(scene, "Hola ")).contains("secreto"));
     }
 
     private void checkBubble(Scene scene) {
@@ -161,9 +164,5 @@ class HtmlViewUiTest {
         assertTrue(bubble.lookupAll(".file-name").stream().anyMatch(n -> ((Label) n).getText().equals("pelicula")));
         assertTrue(bubble.lookupAll(".hover-actions").isEmpty());
         assertTrue(scene.getRoot().lookupAll(".hover-actions").stream().allMatch(a -> a.getLayoutBounds().getHeight() < 60), "the actions don't stretch");
-
-        Hyperlink veil = (Hyperlink) bubble.lookup(".html-spoiler");
-        veil.fire();
-        assertTrue(texts(bubble).contains("secreto"), "shown when asked for");
     }
 }

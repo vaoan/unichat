@@ -154,6 +154,7 @@ timeline.pins
 timeline.react
 timeline.reactions
 timeline.removePickEnd
+timeline.reveal
 timeline.rows
 timeline.rowsOf
 timeline.shared

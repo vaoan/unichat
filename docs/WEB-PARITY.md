@@ -32,6 +32,9 @@ The open chat (phase 3) has its core half: the `timeline` role (per window) give
 texts), what each message says as a tree of parts a window may draw (`api/MessageTree`, no HTML), its menu and hover,
 the header, the reaction pills, the pinned bar, loading older messages, what was shared and which pictures a viewer steps through. The Java window draws
 them; the web window doesn't yet. Phase 3's rows name the core's tests until the web window's own are written.
+A spoiler's veil asks the core to show it (`timeline.reveal`: the n-th veil the window was given), and the rows come back
+with what it hid in its place, revealed for good in that window (`TimelinesRevealTest`). When the web window draws the rows, its veil calls `reveal`
+and never uncovers the text itself.
 
 The composer, forwards and picks (phase 4, the core's half) are the core's in the Java window; the web window doesn't draw
 them yet, so their rows keep `—` until it does. What the core decides, and the test of each:

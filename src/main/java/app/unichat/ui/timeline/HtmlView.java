@@ -27,6 +27,7 @@ import org.jspecify.annotations.Nullable;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.function.Consumer;
+import java.util.function.IntConsumer;
 
 /**
  * Draws what a message says as the core gives it ({@link MessageTree}): its parts in order, the inline ones running
@@ -38,18 +39,22 @@ final class HtmlView {
 
     private final MessageMedia media;
     private final Consumer<String> openLink;
+    private final IntConsumer reveal;
+    /** The veils drawn so far, in reading order: the core knows each by that. */
+    private int veils;
 
-    private HtmlView(MessageMedia media, Consumer<String> openLink) {
+    private HtmlView(MessageMedia media, Consumer<String> openLink, IntConsumer reveal) {
         this.media = media;
         this.openLink = openLink;
+        this.reveal = reveal;
     }
 
-    /** {@code parts} drawn {@code width} wide. */
-    static Node of(List<Part> parts, double width, MessageMedia media, Consumer<String> openLink) {
+    /** {@code parts} drawn {@code width} wide; {@code reveal} tells the core the n-th veil drawn (from 0) was pressed. */
+    static Node of(List<Part> parts, double width, MessageMedia media, Consumer<String> openLink, IntConsumer reveal) {
         VBox root = new VBox(4);
         root.getStyleClass().add("html");
         root.setMaxWidth(width);
-        new HtmlView(media, openLink).contents(parts, root, width);
+        new HtmlView(media, openLink, reveal).contents(parts, root, width);
         return root;
     }
 
@@ -178,21 +183,16 @@ final class HtmlView {
         else b.block(media.htmlPicture(pic.url(), b.width, pic.height(), pic.ratio()));
     }
 
-    /** Hidden until asked for, as whoever wrote it wanted. */
+    /**
+     * Hidden until asked for, as whoever wrote it wanted. Asked for, the core keeps it shown and gives the row again with
+     * what it hides in its place: kept in the nodes, it was veiled again each time the row was drawn.
+     */
     private void spoiler(Spoiler s, Blocks b) {
         Hyperlink veil = new Hyperlink(s.veil());
         veil.getStyleClass().addAll("msg-link", "html-spoiler");
         b.inline(veil);
-        TextFlow flow = java.util.Objects.requireNonNull(b.run, "inline() has just put the veil in a run");
-        veil.setOnAction(a -> {
-            VBox holder = new VBox();
-            contents(s.hidden(), holder, b.width);
-            List<Node> shown = new ArrayList<>();
-            holder.getChildren().forEach(n -> shown.addAll(n instanceof TextFlow f ? f.getChildren() : List.of(n)));
-            int at = flow.getChildren().indexOf(veil);
-            flow.getChildren().remove(at);
-            flow.getChildren().addAll(at, List.copyOf(shown));
-        });
+        int which = veils++;
+        veil.setOnAction(a -> reveal.accept(which));
     }
 
     /** A plain message's parts (text and links only) as the nodes of one running line, {@code width} wide. */
