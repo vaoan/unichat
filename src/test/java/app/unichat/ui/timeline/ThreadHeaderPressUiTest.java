@@ -17,7 +17,6 @@ import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.condition.EnabledIfSystemProperty;
 
 import static org.junit.jupiter.api.Assertions.assertFalse;
-import static org.junit.jupiter.api.Assertions.assertTrue;
 
 /** The open chat's header, pressed as a person does: the chat's panel, favourite, archive, its menu, its server. */
 @EnabledIfSystemProperty(named = "unichat.uiTests", matches = "true")
