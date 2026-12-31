@@ -46,7 +46,7 @@ class SettingsItemsPressUiTest {
 
     private @Nullable Stage stage;
     private @Nullable Person person;
-    private @Nullable PageViewUiTest.Recorded core;
+    private PageViewUiTest.@Nullable Recorded core;
     private @Nullable PageView view;
 
     private static Item item(String id, Kind kind, String value, String detail, List<Option> options) {
