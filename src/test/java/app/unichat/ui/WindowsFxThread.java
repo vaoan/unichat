@@ -34,6 +34,18 @@ public final class WindowsFxThread implements InvocationInterceptor {
     }
 
     @Override
+    public void interceptAfterEachMethod(Invocation<Void> invocation, ReflectiveInvocationContext<Method> m, ExtensionContext c) throws Throwable {
+        ole(); // the test may have started JavaFX itself; its clean-up disposes players
+        invocation.proceed();
+    }
+
+    @Override
+    public void interceptAfterAllMethod(Invocation<Void> invocation, ReflectiveInvocationContext<Method> m, ExtensionContext c) throws Throwable {
+        ole();
+        invocation.proceed();
+    }
+
+    @Override
     public void interceptTestMethod(Invocation<Void> invocation, ReflectiveInvocationContext<Method> m, ExtensionContext c) throws Throwable {
         ole();
         invocation.proceed();

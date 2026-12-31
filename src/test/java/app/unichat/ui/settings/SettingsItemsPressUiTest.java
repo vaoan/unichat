@@ -17,7 +17,6 @@ import javafx.scene.Node;
 import javafx.scene.Parent;
 import javafx.scene.Scene;
 import javafx.scene.control.Button;
-import javafx.scene.control.Labeled;
 import javafx.scene.control.ToggleButton;
 import javafx.scene.layout.VBox;
 import javafx.stage.Stage;
@@ -118,8 +117,7 @@ class SettingsItemsPressUiTest {
 
     /** The node inside {@code in} whose text, or accessible text, is {@code text}. */
     private static Node named(Node in, String text) throws InterruptedException {
-        return FxWait.fx(() -> in.lookupAll("*").stream().filter(n -> text.equals(n.getAccessibleText())
-                || (n instanceof Labeled l && text.equals(l.getText()))).findFirst().orElseThrow());
+        return PersonWindow.control((Parent) in, text);
     }
 
     @Test

@@ -38,14 +38,8 @@ final class Rows {
         Node list = w.find(".timeline");
         int at = FxWait.fx(() -> index(list, m));
         if (at < 0) throw new AssertionError("not in the list: " + m.id() + "; rows drawn: " + FxWait.fx(() -> drawn(w)));
-        int way = 0;
-        for (int turns = 0; !FxWait.fx(() -> inView(w, list, m)); turns++) {
-            if (turns > 200) throw new AssertionError("the wheel never brings " + m.id() + " into view; rows drawn: " + FxWait.fx(() -> drawn(w)));
-            if (way == 0) way = FxWait.fx(() -> drawnIndices(w).stream().anyMatch(i -> i < at)) ? 1 : -1; // older ones up
-            double before = FxWait.fx(() -> distance(w, at));
-            w.person.wheel(list, way);
-            if (FxWait.fx(() -> distance(w, at)) > before) way = -way; // this system's wheel turns the other way
-        }
+        int way = FxWait.fx(() -> drawnIndices(w).stream().anyMatch(i -> i < at)) ? 1 : -1; // older ones up
+        w.person.wheelUntil(list, way, () -> inView(w, list, m), () -> distance(w, at), () -> m.id() + "; rows drawn: " + drawn(w));
         return Present.of(FxWait.<@Nullable ListCell<?>, RuntimeException>fx(() -> cell(w, m)));
     }
 
@@ -57,7 +51,7 @@ final class Rows {
 
     private static List<Integer> drawnIndices(PersonWindow w) {
         List<Integer> out = new java.util.ArrayList<>();
-        for (Node n : w.view.lookupAll(".row-cell")) if (n instanceof ListCell<?> c && shown(c) && !c.isEmpty()) out.add(c.getIndex());
+        for (Node n : w.view.lookupAll(".row-cell")) if (n instanceof ListCell<?> c && PersonWindow.shown(c) && !c.isEmpty()) out.add(c.getIndex());
         return out;
     }
 
@@ -79,7 +73,7 @@ final class Rows {
     private static List<String> drawn(PersonWindow w) {
         List<String> out = new java.util.ArrayList<>();
         for (Node n : w.view.lookupAll(".row-cell")) {
-            if (n instanceof ListCell<?> c && shown(c) && c.getItem() instanceof Timeline.MessageRow mr) out.add(c.getIndex() + ":" + mr.message().id());
+            if (n instanceof ListCell<?> c && PersonWindow.shown(c) && c.getItem() instanceof Timeline.MessageRow mr) out.add(c.getIndex() + ":" + mr.message().id());
         }
         return out;
     }
@@ -90,15 +84,10 @@ final class Rows {
      */
     static @Nullable ListCell<?> cell(PersonWindow w, Message m) {
         for (Node n : w.view.lookupAll(".row-cell")) {
-            if (n instanceof ListCell<?> c && !c.isEmpty() && c.getIndex() >= 0 && shown(c)
+            if (n instanceof ListCell<?> c && !c.isEmpty() && c.getIndex() >= 0 && PersonWindow.shown(c)
                     && c.getItem() instanceof Timeline.MessageRow mr && mr.message().id().equals(m.id())) return c;
         }
         return null;
-    }
-
-    private static boolean shown(Node n) {
-        for (Node p = n; p != null; p = p.getParent()) if (!p.isVisible()) return false;
-        return true;
     }
 
     /** What {@code selector} finds in {@code m}'s row, the row shown and that drawn. */

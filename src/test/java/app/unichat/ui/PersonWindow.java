@@ -1,8 +1,10 @@
 package app.unichat.ui;
 
 import app.unichat.service.MockChatService;
-import javafx.application.Platform;
 import javafx.scene.Node;
+import javafx.scene.Parent;
+import javafx.scene.control.Control;
+import javafx.scene.control.Labeled;
 import javafx.scene.Scene;
 import javafx.stage.PopupWindow;
 import javafx.stage.Stage;
@@ -69,16 +71,9 @@ public final class PersonWindow {
         return new PersonWindow(svc, (Stage) made[0], (MainView) made[1], new Person(), links);
     }
 
-    /** JavaFX up, and staying up when a test's last window closes. */
+    /** JavaFX up, as {@link TimelineWindow#toolkit} has it. */
     public static void toolkit() throws InterruptedException {
-        try {
-            CountDownLatch started = new CountDownLatch(1);
-            Platform.startup(started::countDown);
-            started.await();
-        } catch (IllegalStateException alreadyRunning) {
-            // another UI test started the toolkit
-        }
-        Platform.setImplicitExit(false);
+        TimelineWindow.toolkit();
     }
 
     /** The node of the window that {@code selector} finds first, waited for. */
@@ -96,15 +91,43 @@ public final class PersonWindow {
     private @Nullable Node first(Predicate<Node> is) {
         for (Window w : List.copyOf(Window.getWindows())) {
             if (!w.isShowing() || w.getScene() == null) continue;
-            for (Node n : w.getScene().getRoot().lookupAll("*")) if (n.isVisible() && is.test(n)) return n;
+            for (Node n : w.getScene().getRoot().lookupAll("*")) if (shown(n) && is.test(n)) return n;
         }
         return null;
     }
 
-    /** The control whose accessible text (or tooltip, for an icon) is {@code text}. */
+    /** The control of the window that {@link #says} {@code text}, waited for. */
     public Node control(String text) throws InterruptedException {
-        return find("\"" + text + "\"", n -> n instanceof javafx.scene.control.Control c
-                && (text.equals(c.getAccessibleText()) || (n instanceof javafx.scene.control.Labeled l && text.equals(l.getText()))));
+        return find("\"" + text + "\"", n -> says(n, text));
+    }
+
+    /** The control inside {@code in}, shown, that {@link #says} {@code text}, waited for: a viewer's or a bar's own. */
+    public static Node control(Parent in, String text) throws InterruptedException {
+        FxWait.until("\"" + text + "\" in " + in, () -> inside(in, text) != null);
+        return app.unichat.Present.of(FxWait.<@Nullable Node, RuntimeException>fx(() -> inside(in, text)));
+    }
+
+    private static @Nullable Node inside(Parent in, String text) {
+        for (Node n : in.lookupAll("*")) if (shown(n) && says(n, text)) return n;
+        return null;
+    }
+
+    /** Whether {@code n} is a control a person knows by {@code text}: what a screen reader says, its label or its tooltip. */
+    public static boolean says(Node n, String text) {
+        return n instanceof Control c && (text.equals(c.getAccessibleText()) || (n instanceof Labeled l && text.equals(l.getText()))
+                || (c.getTooltip() != null && text.equals(c.getTooltip().getText())));
+    }
+
+    /** Whether {@code n} and every node it's in are visible. */
+    public static boolean shown(Node n) {
+        for (Node p = n; p != null; p = p.getParent()) if (!p.isVisible()) return false;
+        return true;
+    }
+
+    /** Whether {@code n} is, or is inside, a node {@code is} picks. */
+    public static boolean within(@Nullable Node n, Predicate<Node> is) {
+        for (Node p = n; p != null; p = p.getParent()) if (is.test(p)) return true;
+        return false;
     }
 
     public void close() throws InterruptedException {

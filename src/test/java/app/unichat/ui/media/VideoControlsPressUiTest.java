@@ -108,9 +108,7 @@ class VideoControlsPressUiTest {
 
     private Button button(String text) throws InterruptedException {
         Stage v = Present.of(viewer);
-        return FxWait.fx(() -> v.getScene().getRoot().lookupAll(".button").stream().map(n -> (Button) n)
-                .filter(b -> text.equals(b.getAccessibleText()) || text.equals(b.getText())).findFirst()
-                .orElseThrow(() -> new AssertionError("no button " + text)));
+        return (Button) PersonWindow.control(FxWait.fx(() -> v.getScene().getRoot()), text);
     }
 
     /** Pressed as a person does, after checking it says what it is and the keyboard can reach it. */

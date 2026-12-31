@@ -46,6 +46,7 @@ final class TimelineWindow {
         this.scene = scene;
     }
 
+    /** JavaFX up (OLE on its thread on Windows), and staying up when a test's last window closes. */
     static void toolkit() throws InterruptedException {
         System.setProperty("java.awt.headless", "true");
         try {
@@ -57,6 +58,7 @@ final class TimelineWindow {
         }
         // Each test closes its window: the last one closing would end JavaFX for every test after it.
         Platform.setImplicitExit(false);
+        WindowsFxThread.ole(); // a test that starts JavaFX in its own body has it before it disposes a player
     }
 
     /** {@link #CHAT} with {@code messages} of four lines each (more than the window holds), open and at its newest. */

@@ -1,6 +1,5 @@
 package app.unichat.ui;
 
-import javafx.scene.Scene;
 import javafx.scene.control.Button;
 import javafx.scene.control.ContextMenu;
 import javafx.scene.control.MenuItem;
@@ -8,7 +7,6 @@ import javafx.scene.control.TextField;
 import javafx.scene.input.KeyCode;
 import javafx.scene.layout.HBox;
 import javafx.scene.layout.VBox;
-import javafx.stage.Stage;
 import org.jspecify.annotations.Nullable;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
@@ -19,17 +17,16 @@ import java.util.List;
 import java.util.concurrent.CopyOnWriteArrayList;
 import java.util.concurrent.atomic.AtomicInteger;
 
-import static org.junit.jupiter.api.Assertions.assertInstanceOf;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertInstanceOf;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 /** {@link Person} does what a hand does, and its checks catch what broke for real: a popup closing as the pointer leaves. */
 @EnabledIfSystemProperty(named = "unichat.uiTests", matches = "true")
 class PersonUiTest {
-    private @Nullable Stage stage;
-    private @Nullable Person person;
+    private @Nullable PersonStage at;
     private final AtomicInteger pressed = new AtomicInteger();
     private final List<String> chosen = new CopyOnWriteArrayList<>();
     private @Nullable Button plain;
@@ -37,11 +34,16 @@ class PersonUiTest {
     private @Nullable Button anchored;
     private @Nullable TextField field;
     private @Nullable HBox row;
+    private @Nullable Button far;
+    private @Nullable javafx.scene.control.Slider slider;
+    private @Nullable javafx.scene.layout.Pane pad;
+    /** Where the pad was pressed (its own coordinates), and each click's count. */
+    private final List<String> padHeard = new CopyOnWriteArrayList<>();
 
     @BeforeEach
     void open() throws Exception {
         PersonWindow.toolkit();
-        FxWait.onFx(() -> {
+        javafx.scene.Parent root = FxWait.fx(() -> {
             Button pl = new Button("Plain");
             pl.setOnAction(e -> pressed.incrementAndGet());
             TextField f = new TextField();
@@ -55,21 +57,32 @@ class PersonUiTest {
             Button anchor = new Button("Anchored");
             anchor.setOnAction(e -> menu("anchored").show(anchor, javafx.geometry.Side.BOTTOM, 0, 0));
             anchor.setContextMenu(menu("right"));
-            Stage st = new Stage();
-            st.setOpacity(0);
-            st.setScene(new Scene(new VBox(10, pl, f, r, anchor), 400, 400));
-            st.setX(100);
-            st.setY(100);
-            st.show();
-            stage = st;
+            anchor.addEventHandler(javafx.scene.input.KeyEvent.KEY_PRESSED, e -> {
+                if (e.getCode() == KeyCode.F2) menu("keys").show(anchor, javafx.geometry.Side.BOTTOM, 0, 0);
+            });
+            // A button below what a small scroll pane shows: only the wheel brings it into sight.
+            Button fa = new Button("Far");
+            fa.setOnAction(e -> pressed.addAndGet(100));
+            javafx.scene.control.ScrollPane scroll = new javafx.scene.control.ScrollPane(new VBox(new javafx.scene.layout.Region() {
+                { setPrefHeight(300); }
+            }, fa));
+            scroll.setPrefHeight(60);
+            javafx.scene.control.Slider sl = new javafx.scene.control.Slider(0, 100, 0);
+            javafx.scene.layout.Pane pd = new javafx.scene.layout.Pane();
+            pd.setPrefSize(200, 50);
+            pd.setOnMousePressed(e -> padHeard.add("pressed " + Math.round(e.getX()) + "," + Math.round(e.getY())));
+            pd.setOnMouseClicked(e -> padHeard.add("clicked " + e.getClickCount()));
+            far = fa;
+            slider = sl;
+            pad = pd;
             plain = pl;
             field = f;
             hoverOnly = hover;
             row = r;
             anchored = anchor;
+            return new VBox(10, pl, f, r, anchor, scroll, sl, pd);
         });
-        FxWait.settled();
-        person = new Person();
+        at = PersonStage.show(root, 400, 400);
     }
 
     private ContextMenu menu(String name) {
@@ -80,18 +93,11 @@ class PersonUiTest {
 
     @AfterEach
     void close() throws Exception {
-        try {
-            if (person != null) person.close();
-        } finally {
-            FxWait.onFx(() -> {
-                for (javafx.stage.Window w : List.copyOf(javafx.stage.Window.getWindows())) if (w instanceof javafx.stage.PopupWindow p) p.hide();
-                if (stage != null) stage.close();
-            });
-        }
+        if (at != null) at.close();
     }
 
     private Person p() {
-        return java.util.Objects.requireNonNull(person);
+        return java.util.Objects.requireNonNull(at).person;
     }
 
     @Test
@@ -154,6 +160,72 @@ class PersonUiTest {
         p().press(java.util.Objects.requireNonNull(plain));
         AssertionError caught = assertThrows(AssertionError.class, p()::noErrors);
         assertInstanceOf(IllegalStateException.class, caught.getCause());
-        p().forget(); // its throw was this test's point
+        assertEquals(List.of(caught.getCause()), p().takeErrors(), "taken: its throw was this test's point");
+        p().noErrors();
+    }
+
+    @Test
+    void theWheelBringsWhatTheScrollPaneCutsOffIntoSightAndThePressReachesIt() throws Exception {
+        Button f = java.util.Objects.requireNonNull(far);
+        p().scrollTo(f);
+        p().press(f);
+        assertEquals(100, pressed.get());
+    }
+
+    @Test
+    void aDragMovesTheSliderAndPressesLandWhereThePointerIs() throws Exception {
+        javafx.scene.control.Slider sl = java.util.Objects.requireNonNull(slider);
+        javafx.scene.Node thumb = app.unichat.Present.of(FxWait.<javafx.scene.@Nullable Node, RuntimeException>fx(() -> sl.lookup(".thumb")));
+        p().drag(thumb, 120, 0);
+        assertTrue(FxWait.fx(sl::getValue) > 20, "dragged right: " + FxWait.fx(sl::getValue));
+        javafx.scene.layout.Pane pd = java.util.Objects.requireNonNull(pad);
+        p().pressAt(pd, 10, 20);
+        p().pressHere();
+        p().doublePress(pd);
+        assertEquals(List.of("pressed 10,20", "clicked 1", "pressed 10,20", "clicked 1", "pressed 100,25", "clicked 1",
+                "pressed 100,25", "clicked 2"), padHeard);
+    }
+
+    @Test
+    void leavingTakesThePointerOffTheWindow() throws Exception {
+        Button pl = java.util.Objects.requireNonNull(plain);
+        p().hover(pl);
+        assertTrue(FxWait.fx(pl::isHover));
+        p().leave(pl);
+        assertFalse(FxWait.fx(() -> pl.getScene().getRoot().isHover()), "off the window altogether");
+    }
+
+    @Test
+    void theMenuKeyAndAControlsOwnKeyOpenItsMenus() throws Exception {
+        Button a = java.util.Objects.requireNonNull(anchored);
+        p().tabTo(a);
+        Person.Opened right = p().opensByMenuKey(a);
+        assertEquals(List.of("right one", "right two"), FxWait.fx(right::texts));
+        right.dismiss();
+        Person.Opened keys = p().opensByKeys(a, KeyCode.F2);
+        assertEquals(List.of("keys one", "keys two"), FxWait.fx(keys::texts));
+        keys.dismiss();
+    }
+
+    @Test
+    void whatOpenedSomeOtherWayIsFollowedAndAPressElsewhereClosesIt() throws Exception {
+        Button pl = java.util.Objects.requireNonNull(plain);
+        FxWait.onFx(() -> menu("from").show(pl, javafx.geometry.Side.BOTTOM, 0, 0));
+        p().openFrom(pl).dismissByPressing(java.util.Objects.requireNonNull(field));
+        assertEquals(0, pressed.get(), "the press that closed it went nowhere else");
+    }
+
+    @Test
+    void aSubmenusItemIsChosenThroughIt() throws Exception {
+        Button a = java.util.Objects.requireNonNull(anchored);
+        FxWait.onFx(() -> a.setOnAction(e -> {
+            MenuItem inner = new MenuItem("inner");
+            inner.setOnAction(x -> chosen.add("inner"));
+            new ContextMenu(new MenuItem("first"), new javafx.scene.control.Menu("folders", null, inner)).show(a, javafx.geometry.Side.BOTTOM, 0, 0);
+        }));
+        Person.Opened menu = p().opens(a);
+        menu.submenu("folders").choose("inner");
+        menu.closed();
+        assertEquals(List.of("inner"), chosen);
     }
 }

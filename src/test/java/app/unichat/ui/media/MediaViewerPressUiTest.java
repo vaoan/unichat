@@ -97,9 +97,7 @@ class MediaViewerPressUiTest {
 
     /** The viewer's button called {@code text}, as a screen reader says it. */
     private static Button button(Stage viewer, String text) throws InterruptedException {
-        return FxWait.fx(() -> viewer.getScene().getRoot().lookupAll(".button").stream().map(n -> (Button) n)
-                .filter(b -> text.equals(b.getAccessibleText()) || text.equals(b.getText())).findFirst()
-                .orElseThrow(() -> new AssertionError("no button " + text)));
+        return (Button) PersonWindow.control(FxWait.fx(() -> viewer.getScene().getRoot()), text);
     }
 
     private double scale() throws InterruptedException {

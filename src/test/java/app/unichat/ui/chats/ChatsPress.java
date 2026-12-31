@@ -32,8 +32,7 @@ final class ChatsPress {
 
     /** Whether {@code n} is inside a node of style class {@code styleClass}. */
     static boolean inside(@Nullable Node n, String styleClass) {
-        for (Node p = n; p != null; p = p.getParent()) if (p.getStyleClass().contains(styleClass)) return true;
-        return false;
+        return PersonWindow.within(n, p -> p.getStyleClass().contains(styleClass));
     }
 
     /** The list's place as the window last drew it. */

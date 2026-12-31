@@ -65,8 +65,7 @@ class FootBarsPressUiTest {
     }
 
     private static Button button(Parent in, String a11y) throws InterruptedException {
-        return FxWait.fx(() -> in.lookupAll(".button").stream().filter(n -> a11y.equals(n.getAccessibleText())).map(Button.class::cast)
-                .findFirst().orElseThrow(() -> new AssertionError("no button \"" + a11y + "\"")));
+        return (Button) PersonWindow.control(in, a11y);
     }
 
     @Test

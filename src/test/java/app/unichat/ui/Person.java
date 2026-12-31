@@ -102,13 +102,23 @@ public final class Person {
         for (Node p = FxWait.fx(n::getParent); p != null; p = FxWait.fx(p::getParent)) {
             if (!(p instanceof javafx.scene.control.ScrollPane pane)) continue;
             int way = FxWait.fx(() -> middle(n).getY() > middle(pane).getY()) ? 1 : -1;
-            for (int turns = 0; !FxWait.fx(() -> inView(n, pane)); turns++) {
-                if (turns > 60) fail("the wheel never brings " + n + " into view");
-                double before = FxWait.fx(() -> Math.abs(middle(n).getY() - middle(pane).getY()));
-                wheel(pane, way);
-                // Which way the wheel's turn scrolls depends on the system: the other way when this one took it further.
-                if (FxWait.fx(() -> Math.abs(middle(n).getY() - middle(pane).getY())) > before) way = -way;
-            }
+            wheelUntil(pane, way, () -> inView(n, pane), () -> Math.abs(middle(n).getY() - middle(pane).getY()), n::toString);
+        }
+    }
+
+    /**
+     * The wheel turned over {@code over}, a notch at a time starting {@code way}, until {@code there}: the other way once a
+     * turn takes {@code distance} further (which way a turn scrolls depends on the system). Fails, saying {@code what}
+     * it was after, when the wheel never gets there.
+     */
+    public void wheelUntil(Node over, int way, FxWait.FxCall<Boolean, RuntimeException> there, FxWait.FxCall<Double, RuntimeException> distance,
+            FxWait.FxCall<String, RuntimeException> what) throws InterruptedException {
+        int turning = way;
+        for (int turns = 0; !FxWait.fx(there); turns++) {
+            if (turns > 200) fail("the wheel never brings " + FxWait.fx(what) + " into view");
+            double before = FxWait.fx(distance);
+            wheel(over, turning);
+            if (FxWait.fx(distance) > before) turning = -turning;
         }
     }
 
@@ -161,11 +171,6 @@ public final class Person {
         List<Throwable> out = List.copyOf(failures);
         failures.clear();
         return out;
-    }
-
-    /** Forgets what was thrown so far: for a test whose point was a throw. */
-    void forget() {
-        failures.clear();
     }
 
     /** The pointer to {@code x, y} of the screen. */
@@ -386,6 +391,7 @@ public final class Person {
             // A submenu the pointer opened on its way onto it closes first: Esc again, as a person presses it.
             int open = FxWait.fx(() -> showing().size() - before.size());
             for (int i = 0; i < open && FxWait.fx(popup::isShowing); i++) keys(KeyCode.ESCAPE);
+            if (FxWait.fx(popup::isShowing)) fail("Esc didn't close it; open: " + FxWait.fx(Person::showing));
             closed();
         }
 

@@ -60,8 +60,7 @@ class WindowKeysPressUiTest {
     }
 
     private static boolean inList(@Nullable Node n) {
-        for (Node p = n; p != null; p = p.getParent()) if (p instanceof ChatListPane) return true;
-        return false;
+        return PersonWindow.within(n, ChatListPane.class::isInstance);
     }
 
     @Test

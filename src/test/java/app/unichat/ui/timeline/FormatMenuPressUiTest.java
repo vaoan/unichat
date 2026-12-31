@@ -25,8 +25,8 @@ import java.util.List;
 import static app.unichat.ui.timeline.ComposerHands.box;
 import static app.unichat.ui.timeline.ComposerHands.selected;
 import static app.unichat.ui.timeline.ComposerHands.text;
-import static org.junit.jupiter.api.Assertions.assertNotEquals;
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertNotEquals;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 /**
