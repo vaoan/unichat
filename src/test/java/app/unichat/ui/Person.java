@@ -192,6 +192,16 @@ public final class Person {
         return opened(control, before);
     }
 
+    /**
+     * The same through a right-click on {@code control}, for a menu shown over {@code owner} instead (a tile's library menu
+     * is the window's root's, so it takes the window's styles).
+     */
+    public Opened opensByRightPress(Node control, Node owner) throws InterruptedException {
+        List<Window> before = FxWait.fx(Person::showing);
+        rightPress(control);
+        return opened(owner, control, before);
+    }
+
     /** The same through keys, with the keyboard on {@code owner} (the menu key, Enter on a row). */
     public Opened opensByKeys(Node owner, KeyCode... chord) throws InterruptedException {
         List<Window> before = FxWait.fx(Person::showing);
@@ -200,8 +210,13 @@ public final class Person {
     }
 
     private Opened opened(Node owner, List<Window> before) throws InterruptedException {
+        return opened(owner, owner, before);
+    }
+
+    /** What {@code owner} has open, which {@code from} opened (the pointer leaves {@code from}). */
+    private Opened opened(Node owner, Node from, List<Window> before) throws InterruptedException {
         FxWait.until("something opens from " + owner, () -> popupOf(owner) != null);
-        return new Opened(owner, app.unichat.Present.of(FxWait.<@Nullable PopupWindow, RuntimeException>fx(() -> popupOf(owner))), before);
+        return new Opened(from, app.unichat.Present.of(FxWait.<@Nullable PopupWindow, RuntimeException>fx(() -> popupOf(owner))), before);
     }
 
     /** What {@code owner}, or a node inside it, has open (a tooltip isn't something it opened), if anything. */
