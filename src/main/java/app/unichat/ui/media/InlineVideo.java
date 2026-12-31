@@ -91,7 +91,7 @@ final class InlineVideo extends StackPane {
             if (mine == generation) didntPlay(file, "ended early");
         });
         view.setMediaPlayer(p);
-        p.play();
+        MediaPlayers.play(p);
         visibility.playFromStart();
         AnimatedImage.watchCover(coverChanged);
         followVisibility();
@@ -101,7 +101,7 @@ final class InlineVideo extends StackPane {
         if (player == null) return;
         boolean shown = AnimatedImage.seen(this);
         boolean playing = player.getStatus() == MediaPlayer.Status.PLAYING;
-        if (shown && !playing) player.play();
+        if (shown && !playing) MediaPlayers.play(player);
         else if (!shown && playing) player.pause();
     }
 
