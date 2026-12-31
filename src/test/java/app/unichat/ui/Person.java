@@ -47,10 +47,27 @@ public final class Person {
             // One handler for every open person, so closing them in any order gives the thread its own back.
             if (OPEN.isEmpty()) {
                 BEFORE.set(Thread.currentThread().getUncaughtExceptionHandler());
-                Thread.currentThread().setUncaughtExceptionHandler((t, e) -> OPEN.forEach(p -> p.failures.add(e)));
+                Thread.currentThread().setUncaughtExceptionHandler((t, e) -> {
+                    if (headlessPlatforms(e)) System.err.println("The headless platform's own fault, not the window's: " + e);
+                    else OPEN.forEach(p -> p.failures.add(e));
+                });
             }
             OPEN.add(this);
         });
+    }
+
+    /**
+     * Whether {@code e} came from the headless platform itself, not from what it draws: its first frame past the JDK is in
+     * {@code com.sun.glass.ui.headless} (JavaFX 27's {@code HeadlessWindow.blit} copying a frame into a buffer of another
+     * size now and then, CI 2026-12-31). A window's own error always has a frame of its own, or of JavaFX's controls, first.
+     */
+    static boolean headlessPlatforms(Throwable e) {
+        for (StackTraceElement f : e.getStackTrace()) {
+            String c = f.getClassName();
+            if (c.startsWith("java.") || c.startsWith("jdk.")) continue;
+            return c.startsWith("com.sun.glass.ui.headless.");
+        }
+        return false;
     }
 
     /** The pointer onto {@code n}'s middle, from wherever it was (it passes into it as a hand does: entered, moved). */

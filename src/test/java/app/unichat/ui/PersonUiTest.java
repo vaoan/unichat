@@ -184,6 +184,31 @@ class PersonUiTest {
         assertNotSame(people, FxWait.fx(() -> Thread.currentThread().getUncaughtExceptionHandler()), "the thread's own handler, back");
     }
 
+    /**
+     * The headless platform failing to copy a frame (JavaFX 27's {@code HeadlessWindow.blit}, now and then on CI) is its own
+     * fault: a window's test isn't failed for it, while what a window throws still fails it.
+     */
+    @Test
+    void theHeadlessPlatformsOwnFaultFailsNoTestButAWindowsDoes() throws Exception {
+        p().close(); // only the people made here hear the thread
+        Person first = new Person();
+        FxWait.onFx(() -> Platform.runLater(() -> {
+            IndexOutOfBoundsException blit = new IndexOutOfBoundsException("a frame of another size");
+            blit.setStackTrace(new StackTraceElement[] {
+                new StackTraceElement("java.nio.Buffer", "checkIndex", "Buffer.java", 767),
+                new StackTraceElement("com.sun.glass.ui.headless.HeadlessWindow", "blit", "HeadlessWindow.java", 333),
+                new StackTraceElement("com.sun.glass.ui.View", "uploadPixels", "View.java", 795)});
+            throw blit;
+        }));
+        FxWait.settled();
+        first.close(); // heard nothing to fail for
+        Person second = new Person();
+        FxWait.onFx(() -> Platform.runLater(() -> { throw new IndexOutOfBoundsException("the window's own"); }));
+        FxWait.settled();
+        AssertionError caught = assertThrows(AssertionError.class, second::close);
+        assertTrue(String.valueOf(caught.getMessage()).contains("IndexOutOfBounds"), caught.getMessage());
+    }
+
     /** What moves into place a frame after it's found (a panel laid out late) is pressed where it ends, not where it was. */
     @Test
     void aPressWaitsForWhatMovesIntoPlace() throws Exception {
