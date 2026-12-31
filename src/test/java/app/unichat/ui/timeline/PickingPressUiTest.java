@@ -1,7 +1,9 @@
 package app.unichat.ui.timeline;
 
 import app.unichat.Present;
+import app.unichat.api.Core;
 import app.unichat.api.Forwards;
+import app.unichat.api.GifConversion;
 import app.unichat.model.Message;
 import app.unichat.model.MessageType;
 import app.unichat.service.ScriptedChatService;
@@ -39,8 +41,11 @@ class PickingPressUiTest {
     private static final String TO = PersonWindow.FAMILY;
     /** While set, a forward waits for the test to let it go. */
     private volatile @Nullable CompletableFuture<Void> held;
+    /** Whether the last forward went with its GIFs as GIFs. */
+    private volatile boolean asGifs;
     private final ScriptedChatService svc = new ScriptedChatService() {
         @Override public CompletableFuture<Void> forward(String chatId, Message message, boolean gifs) {
+            asGifs = gifs;
             CompletableFuture<Void> h = held;
             return h == null ? super.forward(chatId, message, gifs) : h.thenCompose(x -> super.forward(chatId, message, gifs));
         }
@@ -52,6 +57,7 @@ class PickingPressUiTest {
         CompletableFuture<Void> h = held;
         if (h != null) h.complete(null);
         if (opened != null) opened.close();
+        Core.use(GifConversion.NONE);
     }
 
     private PersonWindow open() throws InterruptedException {
@@ -176,6 +182,40 @@ class PickingPressUiTest {
         w.person.press(stop);
         FxWait.until("stopped: the bar offers to close", () -> w.view.lookupAll(".forward-bar .button").stream()
                 .anyMatch(b -> b.isVisible() && I18n.t("forwardBar.close").equals(b.getAccessibleText())));
+    }
+
+    @Test
+    @Covers("timeline/ForwardSheet.java:Saying.box")
+    void aGifThatCameAsAVideoGoesAsAGifWhenItsTickIsOn() throws Exception {
+        Core.use(new GifsAsVideos());
+        PersonWindow w = open();
+        Rows.choose(w, texts(w).getLast(), I18n.t("message.forward"));
+        w.person.press(go(w));
+        ListCell<?> family = (ListCell<?>) w.find("the family's row", n -> n instanceof ListCell<?> c
+                && c.getItem() instanceof Forwards.Target t && t.chatId().equals(TO));
+        w.person.press(family);
+        CheckBox gifs = (CheckBox) w.find("the GIFs tick", n -> n instanceof CheckBox c && I18n.t("forward.gifs").equals(c.getText()));
+        Person.reachable(gifs);
+        assertFalse(FxWait.fx(gifs::isSelected), "off, as the setting is");
+        w.person.press(gifs);
+        FxWait.until("pressed, it's on", gifs::isSelected);
+        int had = svc.messages(TO).size();
+        w.person.press(FxWait.fx(() -> Present.of(w.view.lookup(".forward-sheet .primary-button"))));
+        FxWait.until("the copy arrives", () -> svc.messages(TO).size() > had);
+        assertTrue(asGifs, "it went with its GIFs as GIFs");
+    }
+
+    /** Every message a GIF that came as a video, the setting to send them as GIFs off. */
+    private static final class GifsAsVideos implements GifConversion {
+        @Override public boolean on() { return false; }
+        @Override public void setOn(boolean on) { /* the test's: kept nowhere */ }
+        @Override public int longestSeconds() { return NONE.longestSeconds(); }
+        @Override public void setLongestSeconds(int s) { /* kept nowhere */ }
+        @Override public int maxMb() { return NONE.maxMb(); }
+        @Override public void setMaxMb(int mb) { /* kept nowhere */ }
+        @Override public int largestSide() { return NONE.largestSide(); }
+        @Override public void setLargestSide(int px) { /* kept nowhere */ }
+        @Override public boolean is(Message m) { return true; }
     }
 
     @Test

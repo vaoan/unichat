@@ -236,6 +236,19 @@ class ComposerPressUiTest {
     }
 
     @Test
+    @Covers("timeline/Composer.java:acceptDrops.target.setOnDragDropped")
+    void aFileDroppedOnTheBoxGoesToTheOpenChat() throws Exception {
+        java.nio.file.Path file = java.nio.file.Files.createTempFile(app.unichat.settings.Settings.dataDir(), "soltado", ".txt");
+        java.nio.file.Files.writeString(file, "hola");
+        Drops.Dropped d = Drops.of(w().find(".composer"), java.util.List.of(file.toFile()));
+        assertTrue(d.accepted(), "a drag with files over the box is taken");
+        assertTrue(d.completed(), "and the drop is said done");
+        String name = file.getFileName().toString();
+        FxWait.until("the file reaches the chat",
+                () -> w().svc.messages(PersonWindow.FAMILY).stream().anyMatch(m -> name.equals(m.fileName())));
+    }
+
+    @Test
     void theBoxSaysWhatItIs() throws Exception {
         assertNotNull(box(w()));
         Person.reachable(box(w()));
