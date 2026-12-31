@@ -40,7 +40,7 @@ class ChatColumnPressUiTest {
 
     private static Node filter(PersonWindow pw, String label) throws InterruptedException {
         return pw.find("the filter " + label, n -> n.getStyleClass().contains("filter-part") && n instanceof ToggleButton t
-                && (label.equals(t.getText()) || t.getTooltip() != null && label.equals(t.getTooltip().getText())));
+                && (label.equals(t.getText()) || (t.getTooltip() != null && label.equals(t.getTooltip().getText()))));
     }
 
     @Test
