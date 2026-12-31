@@ -1,6 +1,7 @@
 package app.unichat.ui.media;
 
 import app.unichat.ui.FxWait;
+import app.unichat.ui.LeftoverWindows;
 import org.jspecify.annotations.Nullable;
 import org.junit.jupiter.api.TestTemplate;
 import org.junit.jupiter.api.extension.AfterTestExecutionCallback;
@@ -72,10 +73,14 @@ import java.util.stream.Stream;
             });
         }
 
-        /** Before the test's {@code @AfterEach}: its letting go must wait as ever. */
-        @Override public void afterTestExecution(ExtensionContext context) {
+        /**
+         * Before the test's {@code @AfterEach}: its letting go waits as ever, and for a run that stopped half-way, with
+         * nothing it opened still showing (a viewer left open holds its player for good).
+         */
+        @Override public void afterTestExecution(ExtensionContext context) throws Exception {
             MediaPlayers.whenFailing(w -> { });
             FxWait.spoiledBy(() -> null);
+            if (context.getExecutionException().isPresent()) LeftoverWindows.closeLeftBy(context);
         }
 
         @Override public void handleTestExecutionException(ExtensionContext context, Throwable thrown) throws Throwable {

@@ -24,11 +24,18 @@ import static org.junit.jupiter.api.Assertions.assertSame;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
-/** A run the platform's player spoiled ends at once and runs again; anything else fails as ever; the last says so. */
+/**
+ * A run the platform's player spoiled ends at once, leaves nothing showing for its {@code @AfterEach}, and runs again;
+ * anything else fails as ever; the last says so.
+ */
 @EnabledIfSystemProperty(named = "unichat.uiTests", matches = "true")
 @TestMethodOrder(MethodOrderer.OrderAnnotation.class)
 class GoodClipsPlayUiTest {
     private static final AtomicInteger RUNS = new AtomicInteger();
+    /** The window the spoiled run opened and never closed, and whether it still showed when its @AfterEach began. */
+    private static final java.util.concurrent.atomic.AtomicReference<javafx.stage.@org.jspecify.annotations.Nullable Stage> LEFT =
+            new java.util.concurrent.atomic.AtomicReference<>();
+    private static final java.util.List<Boolean> SHOWING_AT_AFTER_EACH = new java.util.concurrent.CopyOnWriteArrayList<>();
 
     @TempDir Path dir;
 
@@ -45,13 +52,23 @@ class GoodClipsPlayUiTest {
     }
 
     @AfterEach
-    void letGo() throws Exception { OwnPlayers.letGo(dir); }
+    void letGo() throws Exception {
+        javafx.stage.Stage left = LEFT.getAndSet(null);
+        if (left != null) SHOWING_AT_AFTER_EACH.add(FxWait.fx(left::isShowing));
+        OwnPlayers.letGo(dir);
+    }
 
     /** Its first run's player fails (as Windows' does a good clip): the wait for it to play ends then, and it runs again. */
     @GoodClipsPlay
     @Order(1)
     void aRunThePlayerSpoiledEndsAtOnceAndRunsAgain() throws Exception {
         if (RUNS.incrementAndGet() > 1) return; // the second run: here at all is the point
+        LEFT.set(FxWait.fx(() -> { // a viewer that a run stopped half-way never closes
+            javafx.stage.Stage s = new javafx.stage.Stage();
+            s.setScene(new javafx.scene.Scene(new javafx.scene.layout.StackPane(), 100, 100));
+            s.show();
+            return s;
+        }));
         Path clip = Files.writeString(dir.resolve("clip.mp4"), "the platform fails this one");
         MediaPlayer p = FxWait.fx(() -> MediaPlayers.open(clip, why -> { }));
         try {
@@ -67,6 +84,8 @@ class GoodClipsPlayUiTest {
     @Order(2)
     void itRanTwice() {
         assertEquals(2, RUNS.get(), "spoiled once, then run again and passed");
+        assertEquals(java.util.List.of(false), SHOWING_AT_AFTER_EACH,
+                "what the spoiled run left showing was closed before its @AfterEach waited for its players");
     }
 
     @Test

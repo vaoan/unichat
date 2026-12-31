@@ -41,6 +41,14 @@ public final class FxWait {
      */
     private static final ThreadLocal<@Nullable AssertionError> TIMED_OUT = new ThreadLocal<>();
 
+    /** {@code e}, carrying the wait that JUnit's limit ended on this thread, if one did. */
+    private static InterruptedException timedOut(InterruptedException e) {
+        AssertionError waited = TIMED_OUT.get();
+        TIMED_OUT.remove();
+        if (waited != null) e.addSuppressed(waited);
+        return e;
+    }
+
     /** What ends every wait at once, if anything: a test spoiled by something not its own (set by its extension). */
     private static volatile Supplier<@Nullable RuntimeException> spoiled = () -> null;
 
@@ -51,6 +59,9 @@ public final class FxWait {
     @SuppressFBWarnings(value = {"BC_UNCONFIRMED_CAST_OF_RETURN_VALUE", "THROWS_METHOD_THROWS_RUNTIMEEXCEPTION"}, justification = "the task's checked exception can only be the E its FxCall declares; the task's own unchecked exception, thrown again as it was")
     public static <T extends @Nullable Object, E extends Exception> T fx(FxCall<T, E> c) throws E, InterruptedException {
         if (Platform.isFxApplicationThread()) return c.call();
+        // Interrupted already (JUnit's limit): nothing more is asked of the FX thread. Asked, a call done before get()
+        // looked went on as if not, as get() returns a result it has before it sees an interrupt.
+        if (Thread.interrupted()) throw timedOut(new InterruptedException("interrupted before this call"));
         CompletableFuture<T> f = new CompletableFuture<>();
         Platform.runLater(() -> {
             try {
@@ -62,10 +73,7 @@ public final class FxWait {
         try {
             return f.get();
         } catch (InterruptedException e) {
-            AssertionError waited = TIMED_OUT.get();
-            TIMED_OUT.remove();
-            if (waited != null) e.addSuppressed(waited);
-            throw e;
+            throw timedOut(e);
         } catch (ExecutionException e) {
             // Out of the future's wrapper: what c.call() threw, E or unchecked; an Error fails the test as before.
             if (e.getCause() instanceof RuntimeException r) throw r; // NOPMD: PreserveStackTrace, the future's wrapper is dropped; its cause has the trace
