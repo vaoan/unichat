@@ -85,6 +85,18 @@ class MessageMenuPressUiTest {
         assertEquals(Rows.replying(m), ComposerHands.banner(w));
     }
 
+    /** Right-clicked just after its chat opened, the newest row was drawn again and its menu closed with the old bubble. */
+    @Test
+    void theNewestMessagesMenuStaysWhenItsRowIsDrawnAgainJustAfterTheChatOpens() throws Exception {
+        PersonWindow w = window.open(svc, ANDRES);
+        Message newest = Rows.newest(w, ANDRES, x -> x.type() == MessageType.TEXT && !x.deleted());
+        Person.Opened menu = Rows.menu(w, newest);
+        FxWait.settled(); // the row drawn again: the bubble pressed has left the scene
+        assertTrue(FxWait.fx(menu.popup::isShowing), "its menu is still open");
+        assertTrue(FxWait.fx(menu::texts).contains(I18n.t("message.reply")), "and it's the message's menu");
+        menu.dismiss();
+    }
+
     @Test
     @Covers({"act:COPY", "key:COPY"})
     void copyFromTheMenuAndWithTheShortcutPutsItsTextOnTheClipboard() throws Exception {
