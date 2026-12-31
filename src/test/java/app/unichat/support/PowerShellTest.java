@@ -14,6 +14,9 @@ class PowerShellTest {
     @Test
     void windowsPowerShellFindsItsOwnModules() {
         Map<String, String> env = new HashMap<>(Map.of("PSModulePath", "C:\\Program Files\\PowerShell\\7\\Modules", "PATH", "C:\\Windows"));
+        Map<String, String> fromMaven = new HashMap<>(Map.of("PSMODULEPATH", "C:\\Program Files\\PowerShell\\7\\Modules", "PATH", "C:\\Windows"));
+        PowerShell.ownModules(fromMaven);
+        assertEquals(Map.of("PATH", "C:\\Windows"), fromMaven, "as surefire's fork has it on Windows: upper case");
         PowerShell.ownModules(env);
         assertEquals(Map.of("PATH", "C:\\Windows"), env, "only its modules' path goes");
         assertFalse(PowerShell.process(PowerShell.command("Get-Acl")).environment().containsKey("PSModulePath"));

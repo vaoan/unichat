@@ -26,8 +26,12 @@ public final class PowerShell {
         return pb;
     }
 
-    /** {@code env} without what another PowerShell set for its own modules. */
+    /**
+     * {@code env} without what another PowerShell set for its own modules, whatever its case: a JVM Maven started
+     * (surefire's fork) has it as {@code PSMODULEPATH}, and {@code ProcessBuilder.environment()} is a plain map.
+     */
+    @SuppressFBWarnings(value = "IMPROPER_UNICODE", justification = "an environment variable's name, ASCII, compared without case as Windows does")
     static void ownModules(Map<String, String> env) {
-        env.remove("PSModulePath"); // Windows' environment ignores case
+        env.keySet().removeIf(k -> k.equalsIgnoreCase("PSModulePath"));
     }
 }

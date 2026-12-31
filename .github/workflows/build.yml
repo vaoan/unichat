@@ -171,6 +171,7 @@ jobs:
       # Two computers' rounds over a fake account on Windows' loopback: one hung 9 minutes in withVault on the person's PC
       # (2026-12-31). A test past JUnit's limit prints every thread; the step's own limit ends one that still won't stop.
       - name: The cloud between two computers, on Windows
+        if: success() || failure()
         shell: bash
         timeout-minutes: 20
         run: ./mvnw -B test -Dtest='BridgedAndLeftAcrossComputersTest,KeptAcrossComputersTest'
