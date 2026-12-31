@@ -80,7 +80,8 @@ final class ControlInventory {
             String code = line.strip();
             if (code.startsWith("*") || code.startsWith("/*") || code.startsWith("//") || !SITE.matcher(line).find()) continue;
             String label = label(line);
-            int n = seen.merge(label, 1, Integer::sum);
+            int n = seen.getOrDefault(label, 0) + 1;
+            seen.put(label, n);
             String key = name + ":" + label + (n > 1 ? "#" + n : "");
             if (!NOT_CONTROLS.containsKey(key)) out.add(new Control(key, name + ":" + (i + 1)));
         }
