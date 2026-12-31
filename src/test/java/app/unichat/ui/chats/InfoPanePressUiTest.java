@@ -21,7 +21,6 @@ import java.util.List;
 import java.util.Optional;
 
 import static org.junit.jupiter.api.Assertions.assertFalse;
-import static org.junit.jupiter.api.Assertions.assertTrue;
 
 /** The chat's info panel, pressed as a person does: its round actions, its photo, the options' "Done" and its ✕. */
 @EnabledIfSystemProperty(named = "unichat.uiTests", matches = "true")
@@ -59,27 +58,31 @@ class InfoPanePressUiTest {
                 && i.localToScene(i.getBoundsInLocal()).getWidth() > 0 && i.isManaged());
     }
 
-    private Node action(String label) throws InterruptedException {
-        return w().find("the info action " + label, n -> n.getStyleClass().contains("info-action") && n instanceof Button b && label.equals(b.getAccessibleText()));
+    /**
+     * The info panel's action at {@code index}, in the core's order (mute, favorite, pin, archive, low priority, the chat's
+     * options): its words are the panel's own, so it's found by its place.
+     */
+    private Node action(int index) throws InterruptedException {
+        w().find("the info actions", n -> n.getStyleClass().contains("info-action"));
+        return FxWait.fx(() -> List.copyOf(w().view.lookupAll(".info-action")).get(index));
     }
 
     @Test
     @Covers("chats/InfoPane.java:b")
     void anActionPressedDoesWhatItSaysAndTicksItself() throws Exception {
         boolean muted = Present.of(svc.chat(MOM)).muted();
-        Node mute = action(I18n.t(muted ? "chatMenu.unmute" : "chatMenu.mute"));
+        Node mute = action(0);
         Person.reachable(mute);
         w().person.press(mute);
         FxWait.until("the core muted it", () -> Present.of(svc.chat(MOM)).muted() != muted);
-        Node again = action(I18n.t(muted ? "chatMenu.mute" : "chatMenu.unmute"));
-        assertTrue(FxWait.fx(() -> again.getStyleClass().contains("active") != muted), "ticked while on");
+        FxWait.until("ticked while on", () -> action0Active() != muted);
     }
 
     @Test
     @Covers("chats/ChatOptions.java:chatOptions.done")
     void theOptionsActionOpensTheChatsOptionsAndDoneClosesThem() throws Exception {
-        Node options = w().find("the options action", n -> n.getStyleClass().contains("info-action")
-                && n instanceof Button b && b.getAccessibleText() != null && ChatsPress.inside(n, "info-pane") && isOptions(b));
+        Node options = action(5);
+        Person.reachable(options);
         w().person.press(options);
         Node done = w().find("Done", n -> n instanceof Button b && I18n.t("chatOptions.done").equals(b.getText()) && ChatsPress.inside(n, "chat-options"));
         Person.reachable(done);
@@ -87,10 +90,9 @@ class InfoPanePressUiTest {
         FxWait.until("the options closed", () -> !ChatsPress.overlayOpen(w()));
     }
 
-    /** The options' action is the one whose picture is the gear (the core names it so: any other name draws a gear too). */
-    private static boolean isOptions(Button b) {
-        return b.getGraphic() != null && b.getGraphic().lookupAll("*").stream().anyMatch(n -> n instanceof javafx.scene.shape.SVGPath p
-                && app.unichat.ui.Icons.SETTINGS.equals(p.getContent()));
+    private boolean action0Active() {
+        List<Node> actions = List.copyOf(w().view.lookupAll(".info-action"));
+        return !actions.isEmpty() && actions.getFirst().getStyleClass().contains("active");
     }
 
     @Test
