@@ -46,7 +46,7 @@ class EmptyInboxRecoverUiTest {
     private VaultFixture account;
 
     /** A bridge service on a fresh computer: no account, no chat, no server to add. */
-    private static final class Fresh extends BridgeDemo {
+    static final class Fresh extends BridgeDemo {
         @Override public List<Account> accounts() { return List.of(); }
         @Override public List<Chat> chats() { return List.of(); }
         @Override public java.util.concurrent.CompletableFuture<List<GroupOffer>> groupOffers(app.unichat.model.Network network) {

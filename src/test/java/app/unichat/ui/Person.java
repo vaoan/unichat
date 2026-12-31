@@ -223,6 +223,18 @@ public final class Person {
         FxWait.settled();
     }
 
+    /** {@code key} pressed down and kept there, until {@link #up}: what else happens while it's held is the test's. */
+    public void down(KeyCode key) throws InterruptedException {
+        act(() -> robot.keyPress(key));
+        FxWait.settled();
+    }
+
+    /** {@code key}, held by {@link #down}, let go: to whatever has the keyboard now. */
+    public void up(KeyCode key) throws InterruptedException {
+        act(() -> robot.keyRelease(key));
+        FxWait.settled();
+    }
+
     /** {@code key} held down: pressed, its press repeated {@code repeats} times as a held key does, then let go. */
     public void hold(KeyCode key, int repeats) throws InterruptedException {
         act(() -> {
