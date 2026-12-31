@@ -195,14 +195,18 @@ final class Timelines implements Timeline {
         String key = key(chatId, messageId);
         List<app.unichat.api.MessageTree.Part> parts = MessageContents.of(m).words();
         int words = parts.hashCode();
-        Shown was = revealed.get(key);
-        Set<Integer> shown = was == null ? Set.of() : was.of(words);
-        int place = Spoilers.at(parts, shown, veil);
-        if (place < 0) return;
-        Set<Integer> now = new java.util.HashSet<>(shown);
-        now.add(place);
-        revealed.put(key, new Shown(words, Set.copyOf(now)));
-        views.openChats().rowsChanged(window, chatId);
+        boolean[] changed = {false};
+        // In one step: two veils pressed at once each count from what the other revealed, and neither is lost.
+        revealed.compute(key, (k, was) -> {
+            Set<Integer> shown = was == null ? Set.of() : was.of(words);
+            int place = Spoilers.at(parts, shown, veil);
+            if (place < 0) return was;
+            Set<Integer> now = new java.util.HashSet<>(shown);
+            now.add(place);
+            changed[0] = true;
+            return new Shown(words, Set.copyOf(now));
+        });
+        if (changed[0]) views.openChats().rowsChanged(window, chatId);
     }
 
     @Override
