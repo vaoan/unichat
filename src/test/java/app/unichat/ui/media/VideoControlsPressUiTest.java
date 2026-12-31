@@ -363,6 +363,20 @@ class VideoControlsPressUiTest {
     }
 
     @Test
+    @Covers("media/VideoViewer.java:showPicture.bar")
+    void aMovingPicturesViewerHasItsSaveButton() throws Exception {
+        Path gif = dir.resolve("baile.gif");
+        javax.imageio.ImageIO.write(new BufferedImage(64, 48, BufferedImage.TYPE_INT_RGB), "gif", gif.toFile());
+        Stage v = FxWait.fx(() -> VideoViewer.show(Present.of(owner).stage, CompletableFuture.completedFuture(gif), "baile",
+                saves::incrementAndGet, elsewhere::add));
+        viewer = v;
+        Button save = (Button) PersonWindow.control(FxWait.fx(() -> v.getScene().getRoot()), I18n.t("video.save"));
+        Person.reachable(save);
+        person().press(save);
+        assertEquals(1, saves.get(), "the picture's own save");
+    }
+
+    @Test
     @Covers("media/VideoViewer.java:fail.video.openElsewhere")
     void whatCantBeShownOffersTheSystemsPlayer() throws Exception {
         Path broken = Files.write(dir.resolve("roto.gif"), "GIF89a no es un GIF".getBytes(java.nio.charset.StandardCharsets.US_ASCII));

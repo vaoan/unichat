@@ -14,6 +14,7 @@ import app.unichat.ui.PersonWindow;
 import app.unichat.ui.chats.InfoPane;
 import javafx.scene.Node;
 import javafx.scene.control.Button;
+import javafx.scene.control.Hyperlink;
 import javafx.scene.control.ToggleButton;
 import javafx.stage.Window;
 import org.jspecify.annotations.Nullable;
@@ -37,6 +38,7 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 @EnabledIfSystemProperty(named = "unichat.uiTests", matches = "true")
 class ProfileMediaPressUiTest {
     private static final String CHAT = PersonWindow.FAMILY;
+    private static final String LINK = "https://example.org/receta-del-perfil";
 
     @TempDir
     Path dir;
@@ -46,6 +48,8 @@ class ProfileMediaPressUiTest {
     private @Nullable PersonStage stage;
     private final Opening.Opener before = Opening.opener();
     private final CompletableFuture<Path> openedFile = new CompletableFuture<>();
+    private final Opening.Browser browserBefore = Opening.browser();
+    private final CompletableFuture<java.net.URI> browsed = new CompletableFuture<>();
     private @Nullable List<Window> windowsBefore;
 
     @BeforeEach
@@ -56,6 +60,8 @@ class ProfileMediaPressUiTest {
         Path doc = Files.writeString(dir.resolve("acta.txt"), "el acta de la reunión");
         var _ = svc.sendFile(CHAT, doc, null, app.unichat.service.SendAs.DOCUMENT, p -> { });
         Opening.openWith(openedFile::complete);
+        Opening.browseWith(browsed::complete);
+        svc.sendText(CHAT, "mira " + LINK, null).get();
         windowsBefore = FxWait.fx(() -> List.copyOf(Window.getWindows()));
         InfoPane p = FxWait.fx(() -> {
             InfoPane made = app.unichat.ui.chats.InfoPanes.of(svc, "profile", t -> { });
@@ -76,6 +82,7 @@ class ProfileMediaPressUiTest {
             Present.of(stage).close();
         } finally {
             Opening.openWith(before);
+            Opening.browseWith(browserBefore);
             FxWait.onFx(() -> List.copyOf(Window.getWindows()).stream().filter(w -> !Present.of(windowsBefore).contains(w)).forEach(Window::hide));
             svc.stop();
         }
@@ -136,5 +143,25 @@ class ProfileMediaPressUiTest {
         Person.reachable(file);
         p.press(file);
         assertEquals(dir.resolve("acta.txt"), openedFile.get(), "the file, to the system's app");
+    }
+
+    @Test
+    @Covers("media/ProfileMedia.java:link.h")
+    void aLinkInTheLinksTabOpensInTheBrowser() throws Exception {
+        Person p = Present.of(stage).person;
+        p.press(tab("LINKS"));
+        FxWait.until("the link's row", () -> link() != null);
+        Hyperlink h = Present.of(FxWait.<@Nullable Hyperlink, RuntimeException>fx(this::link));
+        Person.reachable(h);
+        p.scrollTo(h);
+        p.press(h);
+        Waits.until("the browser opens it", browsed::isDone, () -> "nothing opened");
+        assertEquals(java.net.URI.create(LINK), browsed.get());
+    }
+
+    private @Nullable Hyperlink link() {
+        return Present.of(pane).lookupAll(".profile-link .hyperlink").stream().map(n -> (Hyperlink) n)
+                .filter(h -> LINK.equals(h.getText()) || (h.getTooltip() != null && LINK.equals(h.getTooltip().getText())))
+                .findFirst().orElse(null);
     }
 }
