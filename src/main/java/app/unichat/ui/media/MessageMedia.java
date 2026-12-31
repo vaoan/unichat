@@ -213,7 +213,7 @@ public final class MessageMedia {
         MediaLoading.track(box, progress -> playing(svc.media(m.mediaUrl(), 0, 0, arriving(progress)), view, px, px, progress)
                 .exceptionally(err -> {
                     Throwable why = app.unichat.support.Errors.unwrap(err);
-                    boolean player = !m.isWebm();
+                    boolean player = !app.unichat.model.MimeTypes.isWebm(m.mimeType());
                     MediaLog.failed("timeline, moving picture", "frames not read (" + why.getClass().getSimpleName() + ")", null, since,
                             player ? "the player" : "file chip");
                     Platform.runLater(() -> box.getChildren().setAll(player ? inlinePlayer(m, width, height) : fileNode(m)));

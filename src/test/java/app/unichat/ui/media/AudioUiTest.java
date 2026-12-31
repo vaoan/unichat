@@ -55,6 +55,19 @@ class AudioUiTest {
         Platform.setImplicitExit(false);
     }
 
+    /** Every player let go before and after (one being disposed holds its file on Windows when JUnit deletes it). */
+    @BeforeEach
+    void noPlayerLeft() {
+        FxWait.until("no player left by another test", () -> MediaPlayers.live() == 0);
+    }
+
+    @org.junit.jupiter.api.AfterEach
+    void everyPlayerLetGo() throws Exception {
+        FxWait.onFx(playback::stop);
+        FxWait.until("every player let go", () -> MediaPlayers.live() == 0);
+        var _ = MediaPlayers.LET_GO.submit(() -> { }).get(); // lesson-ok: test-future-join (its letting go has ended)
+    }
+
     @BeforeEach
     void player() throws Exception {
         Path note = dir.resolve("nota.ogg");
@@ -112,13 +125,13 @@ class AudioUiTest {
         await(() -> !toasts.isEmpty() || pb.state() == AudioPlayback.State.PLAYING, "a plays");
         javafx.scene.media.MediaPlayer first = fx(() -> Present.of(pb.player()));
         java.util.concurrent.CountDownLatch held = new java.util.concurrent.CountDownLatch(1);
-        MediaPlayers.disposing = d -> { // kept until it's checked: a disposed player says nothing more
+        MediaPlayers.beforeDisposing(d -> { // kept until it's checked: a disposed player says nothing more
             try {
                 held.await(); // let go in the finally below
             } catch (InterruptedException e) {
                 Thread.currentThread().interrupt();
             }
-        };
+        });
         try {
             FxWait.onFx(() -> pb.toggle(b, null));
             await(() -> first.getStatus() == javafx.scene.media.MediaPlayer.Status.STOPPED, "a let go");
@@ -130,7 +143,7 @@ class AudioUiTest {
             await(() -> first.getStatus() == javafx.scene.media.MediaPlayer.Status.STOPPED, "a stopped again");
         } finally {
             held.countDown();
-            MediaPlayers.disposing = d -> { };
+            MediaPlayers.beforeDisposing(d -> { });
             FxWait.onFx(pb::stop);
         }
     }

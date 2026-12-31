@@ -110,12 +110,14 @@ final class VideoViewer {
     private void play(Path file, boolean movingPicture) {
         WebmStickers.WORKER.execute(() -> {
             boolean image = false;
+            boolean webm = false;
             try {
                 image = AnimatedImage.isGif(file) || AnimatedImage.isWebp(file);
+                webm = app.unichat.support.ImageHeaders.isWebm(file);
             } catch (IOException e) {
                 // read as a video, then
             }
-            if (movingPicture || image) showPicture(file, !image);
+            if (movingPicture || image) showPicture(file, !image && !webm);
             else Platform.runLater(() -> playVideo(file, true));
         });
     }
@@ -123,9 +125,9 @@ final class VideoViewer {
     /**
      * Its frames at their own size, looping, with nothing but the picture and its save button: a GIF has no time to move
      * through. An MP4's frames that can't be read (no ffmpeg, none to download, offline, ffmpeg turned it down) play
-     * as a video instead; a GIF's or WebP's file, which JavaFX can't play, is a failure.
+     * as a video instead; a GIF's, WebP's or WebM's file, which JavaFX can't play, is a failure.
      *
-     * @param playable whether JavaFX could play its file (it isn't a GIF's or a WebP's)
+     * @param playable whether JavaFX could play its file (it isn't a GIF's, a WebP's or a WebM's)
      */
     private void showPicture(Path file, boolean playable) {
         long since = System.nanoTime();
@@ -163,6 +165,7 @@ final class VideoViewer {
     }
 
     private void playVideo(Path file, boolean mayConvert, PlayerTries tries) {
+        if (!stage.isShowing()) return; // closed while its file was read: a player now would never be let go
         long mine = generation;
         Consumer<String> failed = why -> {
             if (!stage.isShowing() || mine != generation) return;

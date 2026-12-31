@@ -15,14 +15,20 @@ import java.util.function.Consumer;
 final class MediaPlayers {
     private static final Duration READY_WITHIN = Duration.seconds(5);
     /** How long a player let go may take to say it stopped before it's disposed anyway (a test waits for good). */
-    static volatile Duration stoppedWithin = Duration.seconds(5);
+    private static volatile Duration stoppedWithin = Duration.seconds(5);
+
+    /** Another limit to {@link #letGo}'s wait (tests: one that only the stop ends). */
+    static void stoppedWithin(Duration d) { stoppedWithin = d; }
 
     /** Letting players go: never on the FX thread, which waited on a native player's end with every frame. */
     static final java.util.concurrent.ExecutorService LET_GO =
             java.util.concurrent.Executors.newSingleThreadExecutor(app.unichat.support.Threads.daemon("media-let-go"));
 
     /** Told of each player as it's about to be disposed, on {@link #LET_GO} (tests). */
-    static volatile Consumer<MediaPlayer> disposing = p -> { };
+    private static volatile Consumer<MediaPlayer> disposing = p -> { };
+
+    /** {@code hook} is told of each player about to be disposed (tests). */
+    static void beforeDisposing(Consumer<MediaPlayer> hook) { disposing = hook; }
     /** Players made and not yet disposed: each holds its file open (Windows won't delete it meanwhile). */
     private static final java.util.concurrent.atomic.AtomicInteger LIVE = new java.util.concurrent.atomic.AtomicInteger();
 

@@ -3,6 +3,7 @@ package app.unichat.ui.media;
 import app.unichat.Present;
 import app.unichat.TestPictures;
 import app.unichat.codec.Ffmpeg;
+import app.unichat.codec.WebmStickers;
 import app.unichat.model.Message;
 import app.unichat.service.MediaSource;
 import app.unichat.ui.FxWait;
@@ -66,16 +67,16 @@ class MovingPictureUiTest {
 
     @BeforeEach
     void listen() {
-        MediaLog.out = logged::add;
+        MediaLog.sendTo(logged::add);
         FxWait.until("no player left by another test", () -> MediaPlayers.live() == 0);
     }
 
     /** Every player the test made let go before its folder is deleted: one still open holds its file on Windows. */
     @AfterEach
     void letGo() throws Exception {
-        MediaLog.out = System.err::println;
-        MediaPlayers.disposing = p -> { };
-        MediaPlayers.stoppedWithin = javafx.util.Duration.seconds(5);
+        MediaLog.sendTo(System.err::println);
+        MediaPlayers.beforeDisposing(p -> { });
+        MediaPlayers.stoppedWithin(javafx.util.Duration.seconds(5));
         FxWait.until("every player let go", () -> MediaPlayers.live() == 0);
         var _ = MediaPlayers.LET_GO.submit(() -> { }).get(); // lesson-ok: test-future-join (its letting go has ended)
     }
@@ -98,7 +99,7 @@ class MovingPictureUiTest {
 
     /** A GIF as WhatsApp and Telegram send it: a silent H.264 MP4, made by ffmpeg (skipped without one). */
     @edu.umd.cs.findbugs.annotations.SuppressFBWarnings(value = "COMMAND_INJECTION", justification = "a test runs its own ffmpeg with its own fixed arguments; nothing from outside")
-    private Path gifMp4() throws Exception {
+    private Path gifMp4() throws IOException, InterruptedException {
         Path ffmpeg = Present.orSkip(Ffmpeg.find(), "no ffmpeg");
         Path mp4 = dir.resolve("gif.mp4");
         Process p = new ProcessBuilder(ffmpeg.toString(), "-y", "-loglevel", "error", "-f", "lavfi", "-i", "testsrc=s=160x120:d=1:r=10",
@@ -107,7 +108,7 @@ class MovingPictureUiTest {
         return mp4;
     }
 
-    private static Message whatsappGif() throws Exception {
+    private static Message whatsappGif() throws com.fasterxml.jackson.core.JsonProcessingException {
         Message m = new Message("$g", "!c", "@a:s", "A", false, Instant.EPOCH);
         app.unichat.matrix.TestMessages.apply(m, "m.video", "{\"body\":\"gif.mp4\",\"url\":\"mxc://media-whatsapp.localhost/g\","
                 + "\"info\":{\"mimetype\":\"video/mp4\",\"fi.mau.gif\":true,\"w\":160,\"h\":120}}");
@@ -334,12 +335,12 @@ class MovingPictureUiTest {
             return v;
         });
         List<MediaPlayer.Status> atDispose = new CopyOnWriteArrayList<>();
-        MediaPlayers.stoppedWithin = javafx.util.Duration.hours(1); // only its stop lets it go here
+        MediaPlayers.stoppedWithin(javafx.util.Duration.hours(1)); // only its stop lets it go here
         try {
             FxWait.until("plays", () -> playing(video, null));
             MediaPlayer p = Present.of(FxWait.fx(video::player));
             assertThrows(IllegalStateException.class, () -> MediaPlayers.letGo(p), "never from another thread");
-            MediaPlayers.disposing = d -> atDispose.add(d.getStatus());
+            MediaPlayers.beforeDisposing(d -> atDispose.add(d.getStatus()));
             FxWait.onFx(() -> root.getChildren().remove(video));
             FxWait.until("disposed", () -> p.getStatus() == MediaPlayer.Status.DISPOSED);
             assertEquals(List.of(MediaPlayer.Status.STOPPED), atDispose);
@@ -357,8 +358,8 @@ class MovingPictureUiTest {
         Path clip = mp4("clip.mp4", 250);
         List<MediaPlayer.Status> atDispose = new CopyOnWriteArrayList<>();
         List<MediaPlayer.Status> heard = new CopyOnWriteArrayList<>();
-        MediaPlayers.stoppedWithin = javafx.util.Duration.hours(1);
-        MediaPlayers.disposing = d -> atDispose.add(d.getStatus());
+        MediaPlayers.stoppedWithin(javafx.util.Duration.hours(1));
+        MediaPlayers.beforeDisposing(d -> atDispose.add(d.getStatus()));
         MediaPlayer p = FxWait.fx(() -> {
             MediaPlayer made = Present.of(MediaPlayers.open(clip, why -> { }));
             made.statusProperty().addListener((o, a, st) -> heard.add(st)); // lesson-ok: player-status-heard-off-fx, it only records
@@ -382,7 +383,7 @@ class MovingPictureUiTest {
         MediaPlayer p = FxWait.fx(() -> Present.of(MediaPlayers.open(clip, why -> { })));
         StackPane screen = FxWait.fx(StackPane::new);
         try {
-            VideoControls bar = FxWait.fx(() -> new VideoControls(p, stage, new javafx.scene.media.MediaView(p), screen, null, () -> { }));
+            VideoControls bar = FxWait.fx(() -> new VideoControls(p, stage, new MediaView(p), screen, null, () -> { }));
             assertNotNull(FxWait.fx(screen::getOnMouseMoved));
             FxWait.onFx(bar::dispose);
             assertNull(FxWait.fx(screen::getOnMouseMoved), "the screen's mouse no longer wakes it");
@@ -393,6 +394,38 @@ class MovingPictureUiTest {
                 stage.close();
             });
         }
+    }
+
+    /**
+     * A viewer closed while its file was being looked at (is it a GIF?: the info panel's test closed it then) made its
+     * player after: never let go, it held its file and kept the count of players up for good.
+     */
+    @Test
+    void aViewerClosedBeforeItsPlayerMakesNone() throws Exception {
+        Path clip = mp4("clip.mp4", 25);
+        StackPane root = FxWait.fx(StackPane::new);
+        Stage owner = window(root);
+        CompletableFuture<Path> file = new CompletableFuture<>();
+        var held = new java.util.concurrent.CountDownLatch(1);
+        WebmStickers.WORKER.execute(() -> { // its file is read there: held until the viewer is closed
+            try {
+                held.await();
+            } catch (InterruptedException e) {
+                Thread.currentThread().interrupt();
+            }
+        });
+        try {
+            Stage viewer = FxWait.fx(() -> VideoViewer.show(owner, file, "clip", null, p -> { }));
+            FxWait.onFx(() -> file.complete(clip));
+            FxWait.settled(); // it's looking at the file now (behind the held worker)
+            FxWait.onFx(viewer::close);
+        } finally {
+            held.countDown();
+        }
+        var _ = WebmStickers.WORKER.submit(() -> { }).get(); // lesson-ok: test-future-join (what it read, done)
+        FxWait.settled(); // and what that handed the FX thread
+        assertEquals(0, MediaPlayers.live(), "no player made for a closed viewer");
+        FxWait.onFx(owner::close);
     }
 
     /** A seek before it's ready (no length yet) or "watch again" after one to the end leaves early ends still caught. */
@@ -457,7 +490,33 @@ class MovingPictureUiTest {
         gifPlaysWith(broken, true);
     }
 
-    private void gifPlaysWith(Path ffmpeg, boolean autoInstall) throws Exception {
+    /** A video sticker (WebM) whose frames fail isn't given players JavaFX can't play: a failure, not "unsupported". */
+    @Test
+    void aWebmWhoseFramesFailIsNoPlayersJob() throws Exception {
+        boolean win = app.unichat.support.Os.windows();
+        Path broken = Files.writeString(dir.resolve(win ? "ffmpeg.cmd" : "ffmpeg"), win ? "@exit /b 1\r\n" : "#!/bin/sh\nexit 1\n");
+        assertTrue(broken.toFile().setExecutable(true));
+        Path webm = Files.write(dir.resolve("sticker.webm"), new byte[] {0x1A, 0x45, (byte) 0xDF, (byte) 0xA3, 0, 0, 0, 0});
+        StackPane root = FxWait.fx(StackPane::new);
+        Stage owner = window(root);
+        System.setProperty("unichat.ffmpeg", broken.toString());
+        Stage viewer = FxWait.fx(() -> VideoViewer.show(owner, CompletableFuture.completedFuture(webm), "sticker", null, p -> { }, true));
+        try {
+            FxWait.until("a failure", () -> viewer.getScene().getRoot().lookup(".video-message") != null
+                    && logged.stream().anyMatch(l -> l.startsWith("Media not shown (video viewer)")));
+            assertEquals(1, logged.size(), "no player tried: " + logged);
+            assertTrue(logged.getFirst().endsWith("; failure screen"), logged.getFirst());
+            assertNull(FxWait.fx(() -> viewer.getProperties().get(VideoViewer.PLAYER)));
+        } finally {
+            System.clearProperty("unichat.ffmpeg");
+            FxWait.onFx(() -> {
+                viewer.close();
+                owner.close();
+            });
+        }
+    }
+
+    private void gifPlaysWith(Path ffmpeg, boolean autoInstall) throws IOException, InterruptedException {
         Path clip = mp4("gif.mp4", 25);
         MediaSource source = (url, w, h) -> CompletableFuture.completedFuture(clip);
         StackPane root = FxWait.fx(StackPane::new);
@@ -496,7 +555,7 @@ class MovingPictureUiTest {
     void aPlayerLetGoTwiceIsDisposedOnce() throws Exception {
         Path clip = mp4("clip.mp4", 25);
         List<MediaPlayer> disposed = new CopyOnWriteArrayList<>();
-        MediaPlayers.disposing = disposed::add;
+        MediaPlayers.beforeDisposing(disposed::add);
         MediaPlayer p = FxWait.fx(() -> Present.of(MediaPlayers.open(clip, why -> { })));
         assertEquals(1, MediaPlayers.live());
         FxWait.onFx(() -> {

@@ -42,6 +42,11 @@ public final class MimeTypes {
 
     private MimeTypes() {}
 
+    /** Labelled a WebM, which JavaFX can't play. */
+    public static boolean isWebm(@Nullable String mimeType) {
+        return mimeType != null && mimeType.startsWith("video/webm");
+    }
+
     /** The extension for a type, whatever parameters it carries ({@code audio/ogg; codecs=opus}); "" when unknown. */
     @SuppressFBWarnings(value = "IMPROPER_UNICODE", justification = "a message's MIME type, lowered (a Kelvin sign becomes k, so a look-alike may match one of ours) and looked up in our own table: what comes out is always one of our extensions, which only names the saved file")
     public static String extension(@Nullable String mimeType) {

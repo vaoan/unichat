@@ -14,7 +14,10 @@ import java.util.function.Consumer;
  */
 final class MediaLog {
     /** Where the lines go (tests read them). */
-    static volatile Consumer<String> out = System.err::println;
+    private static volatile Consumer<String> out = System.err::println;
+
+    /** Lines go to {@code to} from now on (tests). */
+    static void sendTo(Consumer<String> to) { out = to; }
 
     private MediaLog() {}
 
