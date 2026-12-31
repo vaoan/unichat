@@ -84,10 +84,53 @@ class SettingsSplitTest {
         assertEquals("/usr/local/bin/whisper {file}", made(new Settings(dir)).sttCommand());
     }
 
-    /** How many chats this computer's bridges were asked for: they describe its bridges, not a choice to carry elsewhere. */
-    @Test void olderChatsStayOnThisMachine() {
-        assertTrue(Settings.staysOnThisMachine("olderChats.telegram.extra"));
-        assertTrue(Settings.staysOnThisMachine("olderChats.instagram.once"));
+    /**
+     * The lasting "Load older chats" limits are the person's ask, which every computer's bridge should follow; the
+     * one-shot steps (and each step's own markers) are this computer's bridge's alone.
+     */
+    @Test void theLastingOlderChatsLimitsTravelAndTheOneShotStepsStay() {
+        for (String k : new String[] {app.unichat.bridge.ChatLimits.TELEGRAM_EXTRA, app.unichat.bridge.ChatLimits.DISCORD_EXTRA,
+                app.unichat.bridge.ChatLimits.LINKEDIN_ALL}) {
+            assertFalse(Settings.staysOnThisMachine(k), k);
+        }
+        for (String k : new String[] {app.unichat.bridge.ChatLimits.GMESSAGES_ONCE, app.unichat.bridge.ChatLimits.INSTAGRAM_ONCE,
+                "olderChats.whatsapp.groups", "olderChats.discord.at", "olderChats.telegram.login", "olderChats.telegram.done"}) {
+            assertTrue(Settings.staysOnThisMachine(k), k);
+        }
+    }
+
+    /** "Not this version" said on one computer is said on every one; what the update check heard stays here. */
+    @Test void theDismissedUpdateTravelsAndTheCheckStays() {
+        assertFalse(Settings.staysOnThisMachine("app.update.dismissed"));
+        for (String k : new String[] {"app.update.latest", "app.update.url", "app.update.lastCheck"}) assertTrue(Settings.staysOnThisMachine(k), k);
+    }
+
+    /** The caches' budgets depend on this computer's disk, the AI program on what's installed on it. */
+    @Test void theDiskBudgetsAndTheAiProgramAreEachComputersOwn() {
+        for (String k : new String[] {"cache.mediaMb", "cache.stickerMb", "cache.stickerCount", "ai.engine"}) {
+            assertTrue(Settings.staysOnThisMachine(k), k);
+        }
+        assertFalse(Settings.staysOnThisMachine("ai.enabled"));
+    }
+
+    /** A key that travels now and was kept apart before moves to the portable file once; one kept apart now moves the other way. */
+    @Test void aKeyThatChangedSidesMovesToItsFileOnce() throws IOException {
+        Files.writeString(dir.resolve("session.properties"), "matrix.accessToken=TOKEN\nolderChats.telegram.extra=200\napp.update.dismissed=1.5.4\n");
+        Files.writeString(dir.resolve("settings.properties"), "ui.theme=DARK\ncache.mediaMb=5000\nai.engine=CODEX\n");
+        for (int i = 0; i < 2; i++) {
+            var s = made(new Settings(dir));
+            s.flush();
+            assertEquals("200", s.getString("olderChats.telegram.extra"));
+            assertEquals("1.5.4", s.getString("app.update.dismissed"));
+            assertEquals("5000", s.getString("cache.mediaMb"));
+            assertEquals("CODEX", s.getString("ai.engine"));
+            assertEquals(java.util.Map.of("ui.theme", "DARK", "olderChats.telegram.extra", "200", "app.update.dismissed", "1.5.4"), s.portable());
+            assertTrue(read("settings.properties").contains("olderChats.telegram.extra"));
+            assertFalse(read("session.properties").contains("olderChats"));
+            assertTrue(read("session.properties").contains("cache.mediaMb"));
+            assertFalse(read("settings.properties").contains("ai.engine"));
+            assertTrue(read("session.properties").contains("TOKEN"));
+        }
     }
 
     /** A phone-link notice dismissed here is this computer's: another one still says its own. */

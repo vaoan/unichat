@@ -60,7 +60,8 @@ final class FakeDiscordBot implements AutoCloseable {
         MatrixClient client = new MatrixClient("http://127.0.0.1:" + server.getAddress().getPort(), "tok");
         core = new MatrixCore(client, proc, ME, "example.org", "tok");
         bots = new BotChat(core, new MessageSender(core, new MediaDownloader(core.client, core.io)));
-        discord = new DiscordServers(core, bots, accounts);
+        discord = new DiscordServers(core, bots, accounts,
+                java.nio.file.Files.createTempDirectory("discord-choices").resolve("discord-servers.json"));
     }
 
     @Override

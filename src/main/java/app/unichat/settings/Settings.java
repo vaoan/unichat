@@ -45,12 +45,21 @@ public final class Settings implements Preferences {
         migrate();
     }
 
+    /**
+     * The lasting "Load older chats" limits ({@code bridge.ChatLimits}: how many more chats Telegram and Discord bring,
+     * LinkedIn all): what the person asked of every bridge of theirs, so they travel; each bridge reads them at its start.
+     */
+    static final java.util.Set<String> LASTING_OLDER_CHATS = java.util.Set.of("olderChats.telegram.extra", "olderChats.discord.extra",
+            "olderChats.linkedin.all");
+
     /** True for keys that hold the session, a secret or a value only meaningful on this computer. */
     static boolean staysOnThisMachine(String key) {
         return key.startsWith("matrix.") || key.startsWith("session.") || key.startsWith("server.")
                 || key.startsWith("window.") || key.startsWith("discord.guilds.")
-                // What the update check heard, about the version installed here.
-                || key.startsWith("app.update.")
+                // What the update check heard, about the version installed here (a version dismissed is the person's: it travels).
+                || (key.startsWith("app.update.") && !key.equals("app.update.dismissed"))
+                // The caches' budgets, for this computer's disk; the AI program, as installed here.
+                || key.startsWith("cache.") || key.equals("ai.engine")
                 // Folders where chats' things are saved, and the AI's folder: paths of this computer.
                 || key.startsWith("autosave.") || key.equals("ai.folder")
                 // A command this computer runs, and the engine that says to run it: from the cloud, anyone able to
@@ -60,8 +69,8 @@ public final class Settings implements Preferences {
                 || key.startsWith("cloud.")
                 // Whether this computer's Telegram bridge already re-synced its chats: a marker, not a choice.
                 || key.equals("telegram.chatSyncLimit")
-                // How many chats this computer's bridges were asked for ("Load older chats"): about its bridges.
-                || key.startsWith("olderChats.")
+                // "Load older chats": each step's markers and the one-shot limits are about this computer's bridges.
+                || (key.startsWith("olderChats.") && !LASTING_OLDER_CHATS.contains(key))
                 // Whether the favourites were rebuilt from their sets once: a marker, not a choice.
                 || key.equals("library.favoritesRebuilt")
                 || (key.startsWith("gif.") && key.endsWith(".key"))
@@ -73,17 +82,22 @@ public final class Settings implements Preferences {
 
     /**
      * Moves machine keys left in settings.properties (older versions, or a crash between the two writes) to
-     * session.properties. The session file is written first, so a crash never loses the session; on a conflict it wins.
+     * session.properties, and keys that travel now out of it. The session file is written first, so a crash never loses
+     * the session; on a conflict the file a key belongs in wins.
      */
     private void migrate() {
         var moving = props.stringPropertyNames().stream().filter(Settings::staysOnThisMachine).toList();
-        if (!moving.isEmpty()) {
-            for (String k : moving) {
-                machine.putIfAbsent(k, props.getProperty(k));
-                props.remove(k);
-            }
-            save();
+        for (String k : moving) {
+            machine.putIfAbsent(k, props.getProperty(k));
+            props.remove(k);
         }
+        // A key kept apart before that travels now (a lasting limit, the update dismissed): to the portable file.
+        var travelling = machine.stringPropertyNames().stream().filter(k -> !staysOnThisMachine(k)).toList();
+        for (String k : travelling) {
+            props.putIfAbsent(k, machine.getProperty(k));
+            machine.remove(k);
+        }
+        if (!moving.isEmpty() || !travelling.isEmpty()) save();
         try {
             Files.deleteIfExists(dir.resolve("settings.properties.docker-backup"));
         } catch (IOException e) {

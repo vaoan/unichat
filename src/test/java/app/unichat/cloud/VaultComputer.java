@@ -28,7 +28,9 @@ final class VaultComputer {
         "cloud.base.settings", "cloud.base.ai", "cloud.base.secrets", "cloud.base.pinned", "cloud.media", "cloud.settings", "cloud.lastVerify",
         "server.telegram.apiId", "server.telegram.apiHash", "gif.giphy.key", "cloud.dropboxAppKey", "cloud.pcloudClientId", "stt.command",
         "ui.theme", "ui.accent", VaultPeers.KEY, VaultActions.UNCONFIRMED, VaultMove.MOVED_AT, VaultMove.QUIET_SINCE, VaultMove.STRAYS_SEEN, VaultOff.KEY, VaultMove.RECORD, VaultParts.SEEN, VaultParts.FORGOTTEN, VaultMove.KNOWN,
-        SessionsPart.HERE, SessionsPart.BURIED, SessionsPart.BASE);
+        SessionsPart.HERE, SessionsPart.BURIED, SessionsPart.BASE,
+        "olderChats.telegram.extra", "olderChats.discord.extra", "olderChats.linkedin.all", "olderChats.instagram.once",
+        "app.update.dismissed", "app.update.latest", "cache.mediaMb", "cache.stickerMb", "cache.stickerCount", "ai.engine");
 
     final Map<String, @Nullable String> values = new HashMap<>();
     final Path data;

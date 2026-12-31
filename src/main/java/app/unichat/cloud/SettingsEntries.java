@@ -22,7 +22,8 @@ final class SettingsEntries {
 
     /** The family, telling {@code adopted} after anything came in (whatever shows the settings applies them). */
     static EntryFamily family(Runnable adopted) {
-        return EntryFamily.whole(TAG, SettingsEntries::here, changes -> {
+        // A key that stays on each computer is never a removal: one that became so (a disk budget) never goes as removed.
+        return new EntryFamily(TAG, SettingsEntries::here, SettingsEntries::travels, changes -> {
             Map<String, @Nullable String> values = new TreeMap<>();
             changes.forEach((k, v) -> { if (travels(k)) values.put(k, v == null ? null : v.asText()); });
             boolean any = Settings.get().adoptEntries(values);

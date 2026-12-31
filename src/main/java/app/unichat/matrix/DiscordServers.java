@@ -5,6 +5,7 @@ import app.unichat.model.AccountStatus;
 import app.unichat.model.Network;
 import app.unichat.service.BridgeAccess.DiscordGuild;
 import app.unichat.service.ChatService.GroupOffer;
+import app.unichat.service.SyncedServers;
 import app.unichat.settings.Settings;
 import org.jspecify.annotations.Nullable;
 
@@ -31,11 +32,29 @@ final class DiscordServers {
     private final BotChat bots;
     private final Supplier<List<Account>> accounts;
 
+    /** The person's choices of servers, kept for their other computers and theirs made here ({@link SyncedServers}). */
+    private final SyncedServers synced;
+
     DiscordServers(MatrixCore core, BotChat bots, Supplier<List<Account>> accounts) {
+        this(core, bots, accounts, Settings.get().dir().resolve(SyncedServers.FILE));
+    }
+
+    /** @param chosen where the servers turned on or off are kept ({@link SyncedServers}) */
+    DiscordServers(MatrixCore core, BotChat bots, Supplier<List<Account>> accounts, java.nio.file.Path chosen) {
         this.core = core;
         this.proc = core.proc;
         this.bots = bots;
         this.accounts = accounts;
+        this.synced = new SyncedServers(chosen, new SyncedServers.Bridge(this::account, this::discordGuilds, this::setDiscordGuildBridged));
+    }
+
+    /** The servers chosen here and on the person's other computers, as the cloud carries them. */
+    SyncedServers synced() { return synced; }
+
+    /** The Discord account connected now, or null. */
+    private @Nullable String account() {
+        return accounts.get().stream().filter(a -> a.network() == Network.DISCORD && a.status() == AccountStatus.CONNECTED)
+                .map(Account::id).findFirst().orElse(null);
     }
 
     /** Discord servers set to bring nothing (archived), so each is asked of the bridge once. */
@@ -154,11 +173,12 @@ final class DiscordServers {
     /** With Discord connected, servers archived earlier (or elsewhere) stop bringing anything too. */
     void maybePauseArchivedGuilds(Network n, List<Login> known) {
         if (n != Network.DISCORD || known.stream().noneMatch(l -> "CONNECTED".equals(l.state()))) return;
+        var _ = synced.apply(); // what another computer chose, now that this bridge can do it
         if (core.initialSyncDone) whenConnected.run();
     }
 
     boolean connected() {
-        return accounts.get().stream().anyMatch(a -> a.network() == Network.DISCORD && a.status() == AccountStatus.CONNECTED);
+        return account() != null;
     }
 
     /**
@@ -302,6 +322,7 @@ final class DiscordServers {
             try {
                 requireSuccess(bots.query(Network.DISCORD, command + guildId, java.time.Duration.ofSeconds(seconds)));
                 guildCache = null;
+                synced.chosen(guildId, command.equals(BRIDGE)); // the person's choice, for their other computers
                 // Brought (again) as people write: if it's archived, it's paused anew (one removed stayed marked paused).
                 if (command.equals(BRIDGE)) Settings.get().removeFromSet(PAUSED_GUILDS_KEY, guildId);
             } catch (MatrixException e) {
