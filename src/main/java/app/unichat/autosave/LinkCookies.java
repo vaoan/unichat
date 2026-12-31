@@ -130,7 +130,7 @@ public final class LinkCookies {
         Path folder = null;
         boolean whole = false;
         try {
-            folder = Files.createTempDirectory(temp, PREFIX); // only its owner can enter it (POSIX)
+            folder = Folders.ownerOnly(Files.createTempDirectory(temp, PREFIX)); // only its owner can enter it
             Path file = folder.resolve("cookies.txt");
             List<String> all = new ArrayList<>(List.of("# Netscape HTTP Cookie File"));
             all.addAll(lines);

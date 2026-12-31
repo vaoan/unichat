@@ -13,6 +13,7 @@ import org.junit.jupiter.api.io.TempDir;
 import java.io.IOException;
 import java.net.URI;
 import java.net.URISyntaxException;
+import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.Arrays;
@@ -22,6 +23,7 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
+import static org.junit.jupiter.api.Assumptions.assumeTrue;
 
 class BridgeConfigTest {
     private static final String V2 = """
@@ -299,6 +301,22 @@ class BridgeConfigTest {
         assertEquals("file:////server/share/u/signal.db", BridgeConfig.sqliteAddress("\\\\server\\share\\u\\signal.db", '\\'),
                 "a share: an empty authority, its two slashes in the path");
         assertEquals("file:///data/a%3Fb/signal.db", BridgeConfig.sqliteAddress("/data/a?b/signal.db", '/'));
+    }
+
+    /** native/setup-mac.sh (the stack without the app, on a Mac) addresses a bridge's database as the app does. */
+    @SuppressFBWarnings(value = "COMMAND_INJECTION", justification = "bash runs the repo's own function, the path its argument ($1), not code")
+    @Test
+    void theMacScriptAddressesADatabaseAsTheAppDoes() throws Exception {
+        assumeTrue(!Os.windows(), "setup-mac.sh is a Mac's bash script");
+        String script = Files.readString(Path.of("native/setup-mac.sh"));
+        assertTrue(script.contains("export DB_URI=\"$(sqlite_uri \"$BD/$b.db\")?_txlock=immediate\""), "the bridges' address goes through sqlite_uri");
+        String function = script.substring(script.indexOf("sqlite_uri() {"), script.indexOf("\n}\n", script.indexOf("sqlite_uri() {")) + 3);
+        String path = "/Users/ana/Ana María 100% #1?x=y/signal.db";
+        Process bash = new ProcessBuilder("bash", "-c", function + "sqlite_uri \"$1\"", "bash", path).redirectErrorStream(true).start();
+        bash.getOutputStream().close();
+        String said = new String(bash.getInputStream().readAllBytes(), StandardCharsets.UTF_8);
+        assertEquals(0, bash.waitFor(), said);
+        assertEquals(BridgeConfig.sqliteAddress(path, '/'), said);
     }
 
     /** The value of {@code key}, a TOML basic string, as tuwunel reads it (its backslashes and quotes unescaped). */

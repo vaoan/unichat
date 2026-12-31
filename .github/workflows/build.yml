@@ -166,7 +166,7 @@ jobs:
       # failed there while CI never ran them (2026-12-30). Every name here must match a test class (WorkflowRulesTest).
       - name: Paths, launched tools and owner-only files on Windows
         shell: bash
-        run: ./mvnw -B test -Dtest='BridgeConfigTest,HomeserverConfigTest,LinkSaverTest,LinkCookiesTest,LinkVideoTest,SafeFileTest,FoldersTest,UploadsTest'
+        run: ./mvnw -B test -Dtest='BridgeConfigTest,HomeserverConfigTest,LinkSaverTest,LinkCookiesTest,LinkVideoTest,SafeFileTest,FoldersTest,UploadsTest,OwnerAclTest,ServerSecretsTest,BridgeInstallerTest,SettingsSplitTest'
       - name: Install WiX 3 (for the .msi)
         continue-on-error: true
         shell: pwsh

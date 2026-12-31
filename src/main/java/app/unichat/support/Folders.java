@@ -53,13 +53,15 @@ public final class Folders {
     }
 
     /**
-     * {@code dir}, made if missing, readable by its owner alone where the system has owners and modes (another account on
-     * the computer can't list or read it): for what's private, as a copy of what chats said.
+     * {@code dir}, made if missing, readable by its owner alone (POSIX: {@code rwx------}; Windows: {@link OwnerAcl}, passed on to what's
+     * made in it), so another account on the computer can't list or read it: for what's private, as a copy of what chats said.
      */
     public static Path ownerOnly(Path dir) throws IOException {
         Files.createDirectories(dir);
         if (dir.getFileSystem().supportedFileAttributeViews().contains("posix")) {
             Files.setPosixFilePermissions(dir, java.nio.file.attribute.PosixFilePermissions.fromString("rwx------"));
+        } else if (OwnerAcl.applies(dir)) {
+            OwnerAcl.restrict(dir, true);
         }
         return dir;
     }

@@ -52,7 +52,7 @@ public final class SafeFile {
     /** The temp name starts with a dot: hidden, and skipped by whoever lists the folder (the folders autosave fills). */
     public SafeFile hidden() { return new SafeFile(target, suffix, true, ownerOnly, beforeMove); }
 
-    /** It holds secrets: nobody else can read it, not even for a moment. On Windows the person's own folder already sees to that. */
+    /** It holds secrets: nobody else can read it, not even for a moment (POSIX: {@code rw-------}; Windows: {@link OwnerAcl}). */
     public SafeFile ownerOnly() { return new SafeFile(target, suffix, hidden, true, beforeMove); }
 
     public SafeFile beforeMove(Check check) { return new SafeFile(target, suffix, hidden, ownerOnly, check); }
@@ -74,11 +74,15 @@ public final class SafeFile {
     public void write(Content content) throws IOException {
         Path parent = target.toAbsolutePath().getParent();
         if (parent != null) Files.createDirectories(parent);
+        // Owner-only where there's no POSIX mode: Windows' ACL, set before a byte is written. In an owner-only folder (the
+        // data's, the server's) the temp takes its one entry as it's made, so nobody else can open it even for a moment.
+        boolean acl = ownerOnly && parent != null && OwnerAcl.applies(parent);
         Path part = part();
         try {
             Files.deleteIfExists(part);
             try (FileChannel channel = FileChannel.open(part, Set.of(StandardOpenOption.CREATE_NEW, StandardOpenOption.WRITE), attributes());
                  OutputStream out = new KeptOpen(Channels.newOutputStream(channel))) {
+                if (acl) OwnerAcl.restrict(part, false); // before a byte of it is written
                 content.writeTo(out);
                 out.flush();
                 channel.force(true);

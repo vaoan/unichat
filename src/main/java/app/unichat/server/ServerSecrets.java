@@ -1,5 +1,6 @@
 package app.unichat.server;
 
+import app.unichat.support.Folders;
 import app.unichat.support.SafeFile;
 
 import java.io.ByteArrayOutputStream;
@@ -20,6 +21,9 @@ final class ServerSecrets {
 
     /** What's saved, after creating whatever is missing. */
     Properties load() throws IOException {
+        // The server's whole folder is the person's: what tuwunel and the bridges write there (their databases, a
+        // config a bridge saves itself) takes its one entry on Windows, and other accounts can't enter it anywhere.
+        Folders.ownerOnly(dir);
         Path f = dir.resolve("secrets.properties");
         Properties p = new Properties();
         if (Files.exists(f)) {

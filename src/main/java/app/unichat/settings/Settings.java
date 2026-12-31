@@ -2,6 +2,7 @@ package app.unichat.settings;
 
 import app.unichat.api.Preferences;
 import app.unichat.support.BackgroundWriter;
+import app.unichat.support.Folders;
 import app.unichat.support.SafeFile;
 import edu.umd.cs.findbugs.annotations.SuppressFBWarnings;
 import org.jspecify.annotations.Nullable;
@@ -33,6 +34,7 @@ public final class Settings implements Preferences {
     /** Session, secrets and per-machine state (see {@link #staysOnThisMachine}); never copied. */
     private final Properties machine = new Properties();
     /** set() runs on the UI thread, and every reader needs this lock: the files are written and synced off both. */
+    private final java.util.concurrent.atomic.AtomicBoolean folderKept = new java.util.concurrent.atomic.AtomicBoolean();
     private final BackgroundWriter writer = new BackgroundWriter("settings-save", this, this::writeOnce);
 
     @SuppressFBWarnings(value = "SING_SINGLETON_HAS_NONPRIVATE_CONSTRUCTOR", justification = "package-private for the tests, which each make their own over a folder")
@@ -154,6 +156,11 @@ public final class Settings implements Preferences {
             if (readable(file, props)) portable = copy(props);
         }
         try {
+            // The session, the vault's keys, the core's link: other accounts can't enter it. Once a run: not at every save.
+            if (!folderKept.get()) {
+                Folders.ownerOnly(dir);
+                folderKept.set(true);
+            }
             if (session != null) write(sessionFile, session, "Unichat session and secrets: do not copy to another computer", true);
             if (portable != null) write(file, portable, "Unichat settings", false);
         } catch (IOException e) {

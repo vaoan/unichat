@@ -138,6 +138,15 @@ class SettingsSplitTest {
         }
     }
 
+    /** The session file and its folder (the vault's keys, the core's link, the texts) are the person's alone, on every system. */
+    @Test void theSessionAndItsFolderAreTheOwnersAlone() throws IOException {
+        var s = made(new Settings(dir));
+        s.setMatrixSession("https://h", "@a:h", "TOKEN", null);
+        s.flush();
+        app.unichat.OwnerOnly.file(dir.resolve("session.properties"));
+        app.unichat.OwnerOnly.folder(dir);
+    }
+
     @SuppressFBWarnings(value = "OVERLY_PERMISSIVE_FILE_PERMISSION", justification = "the test opens a file's or folder's permissions on purpose, to see what the code does with it")
     @Test void theSessionFileIsOwnerOnlyEvenOverAWideLeftoverTemp() throws IOException {
         assumeTrue(dir.getFileSystem().supportedFileAttributeViews().contains("posix"));
