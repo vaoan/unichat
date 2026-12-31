@@ -47,8 +47,10 @@ final class Http {
             throws IOException {
         try {
             return SameOriginRedirects.send(client, bounded(request), StalledBody.of(handler, quiet));
+        } catch (HttpTimeoutException e) {
+            throw noAnswer(e);
         } catch (IOException e) {
-            if (e instanceof HttpTimeoutException || StalledBody.stalled(e)) throw noAnswer(e);
+            if (StalledBody.stalled(e)) throw noAnswer(e);
             throw e;
         } catch (InterruptedException e) {
             Thread.currentThread().interrupt();

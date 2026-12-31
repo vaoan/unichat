@@ -67,21 +67,22 @@ class HttpTest {
             }
             ex.close();
         });
-        java.util.concurrent.ExecutorService handlers = java.util.concurrent.Executors.newCachedThreadPool();
-        server.setExecutor(handlers); // each request its own: the quiet one holds its thread
-        server.start();
-        try {
-            HttpRequest request = HttpRequest.newBuilder(URI.create("http://127.0.0.1:" + server.getAddress().getPort() + "/a.jpg")).build();
-            IOException whole = assertThrows(IOException.class, () -> Http.send(CLIENT, request, HttpResponse.BodyHandlers.ofByteArray(), Duration.ZERO));
-            assertEquals(I18n.t("cloud.error.noAnswer"), whole.getMessage());
-            HttpResponse<java.io.InputStream> r = Http.send(CLIENT, request, HttpResponse.BodyHandlers.ofInputStream(), Duration.ZERO);
-            IOException saved = assertThrows(IOException.class, () -> Storage.save(r.body(), dir.resolve("a.jpg")));
-            assertEquals(I18n.t("cloud.error.noAnswer"), saved.getMessage());
-            assertTrue(java.nio.file.Files.notExists(dir.resolve("a.jpg")), "nothing half there");
-        } finally {
-            never.countDown();
-            server.stop(0);
-            handlers.shutdownNow();
+        // each request its own thread: the quiet one holds its own; closed once the quiet one is let go
+        try (java.util.concurrent.ExecutorService handlers = java.util.concurrent.Executors.newCachedThreadPool()) {
+            server.setExecutor(handlers);
+            server.start();
+            try {
+                HttpRequest request = HttpRequest.newBuilder(URI.create("http://127.0.0.1:" + server.getAddress().getPort() + "/a.jpg")).build();
+                IOException whole = assertThrows(IOException.class, () -> Http.send(CLIENT, request, HttpResponse.BodyHandlers.ofByteArray(), Duration.ZERO));
+                assertEquals(I18n.t("cloud.error.noAnswer"), whole.getMessage());
+                HttpResponse<java.io.InputStream> r = Http.send(CLIENT, request, HttpResponse.BodyHandlers.ofInputStream(), Duration.ZERO);
+                IOException saved = assertThrows(IOException.class, () -> Storage.save(r.body(), dir.resolve("a.jpg")));
+                assertEquals(I18n.t("cloud.error.noAnswer"), saved.getMessage());
+                assertTrue(java.nio.file.Files.notExists(dir.resolve("a.jpg")), "nothing half there");
+            } finally {
+                never.countDown();
+                server.stop(0);
+            }
         }
     }
 

@@ -16,7 +16,7 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 
 /** A test out of time says where every thread is; any other failure goes as it came, nothing printed. */
 class TimeoutDumpTest {
-    private static final ExtensionContext CONTEXT = (ExtensionContext) Proxy.newProxyInstance(TimeoutDumpTest.class.getClassLoader(),
+    private static final ExtensionContext CONTEXT = (ExtensionContext) Proxy.newProxyInstance(Thread.currentThread().getContextClassLoader(),
             new Class<?>[] {ExtensionContext.class}, (proxy, method, args) -> method.getName().equals("getDisplayName") ? "withVault()" : null);
 
     @Test

@@ -67,17 +67,22 @@ public final class Downloads {
     /** Copies {@code in} to {@code out}, at most {@code size} bytes when known; a body that stopped arriving says so. */
     private static void copy(InputStream in, java.io.OutputStream out, long size, String what, java.util.function.LongConsumer done)
             throws IOException {
+        byte[] buf = new byte[1 << 16];
+        long total = 0;
+        int n;
+        while ((n = read(in, buf, what)) > 0) {
+            out.write(buf, 0, n);
+            total += n;
+            // A pinned file's size is exact: a server sending more fills the disk before the hash could say so.
+            if (size > 0 && total > size) throw new IOException(I18n.t("download.corrupt", what));
+            done.accept(total);
+        }
+    }
+
+    /** {@code in.read(buf)}, a body that stopped arriving said as {@code download.stalled}. */
+    private static int read(InputStream in, byte[] buf, String what) throws IOException {
         try {
-            byte[] buf = new byte[1 << 16];
-            long total = 0;
-            int n;
-            while ((n = in.read(buf)) > 0) {
-                out.write(buf, 0, n);
-                total += n;
-                // A pinned file's size is exact: a server sending more fills the disk before the hash could say so.
-                if (size > 0 && total > size) throw new IOException(I18n.t("download.corrupt", what));
-                done.accept(total);
-            }
+            return in.read(buf);
         } catch (IOException e) {
             if (StalledBody.stalled(e)) throw new IOException(I18n.t("download.stalled", what), e);
             throw e;
