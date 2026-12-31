@@ -24,6 +24,8 @@ import java.util.concurrent.TimeUnit;
 public final class StalledBody {
     /** No byte for this long and a body gives up. */
     public static final Duration QUIET = Duration.ofSeconds(60);
+    /** How a stall's message starts. */
+    private static final String SAID = "no byte of the answer for ";
 
     private static final ScheduledExecutorService GUARD = Executors.newSingleThreadScheduledExecutor(r -> {
         Thread t = new Thread(r, "body-stall-guard");
@@ -38,10 +40,13 @@ public final class StalledBody {
         return info -> new Guarded<>(handler.apply(info), quiet);
     }
 
-    /** Whether {@code e}, or what caused it, is a body that stopped arriving. */
+    /**
+     * Whether {@code e}, or what caused it, is a body that stopped arriving. {@code HttpClient.send} throws a new
+     * {@link HttpTimeoutException} with the stall's message, not the stall itself: that message says it too.
+     */
     public static boolean stalled(@Nullable Throwable e) {
         for (Throwable t = e; t != null; t = t.getCause()) {
-            if (t instanceof Stalled) return true;
+            if (t instanceof Stalled || (t instanceof HttpTimeoutException && String.valueOf(t.getMessage()).startsWith(SAID))) return true;
         }
         return false;
     }
@@ -52,7 +57,7 @@ public final class StalledBody {
         private static final long serialVersionUID = 1L;
 
         Stalled(Duration quiet) {
-            super("no byte of the answer for " + quiet);
+            super(SAID + quiet);
         }
     }
 

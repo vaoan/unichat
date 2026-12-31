@@ -31,6 +31,7 @@ class StalledBodyTest {
     private static final byte[] BODY = "contenido".getBytes(StandardCharsets.UTF_8);
     private static final HttpClient CLIENT = HttpClient.newHttpClient();
     private final CountDownLatch never = new CountDownLatch(1);
+    private final java.util.concurrent.ExecutorService handlers = java.util.concurrent.Executors.newCachedThreadPool();
     private HttpServer server;
 
     @BeforeEach
@@ -53,6 +54,7 @@ class StalledBodyTest {
                 out.write(BODY);
             }
         });
+        server.setExecutor(handlers); // each request its own: the quiet one holds its thread
         server.start();
     }
 
@@ -60,6 +62,7 @@ class StalledBodyTest {
     void stop() {
         never.countDown();
         server.stop(0);
+        handlers.shutdownNow();
     }
 
     private HttpRequest at(String path) {

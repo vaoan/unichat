@@ -67,6 +67,8 @@ class HttpTest {
             }
             ex.close();
         });
+        java.util.concurrent.ExecutorService handlers = java.util.concurrent.Executors.newCachedThreadPool();
+        server.setExecutor(handlers); // each request its own: the quiet one holds its thread
         server.start();
         try {
             HttpRequest request = HttpRequest.newBuilder(URI.create("http://127.0.0.1:" + server.getAddress().getPort() + "/a.jpg")).build();
@@ -79,6 +81,7 @@ class HttpTest {
         } finally {
             never.countDown();
             server.stop(0);
+            handlers.shutdownNow();
         }
     }
 
