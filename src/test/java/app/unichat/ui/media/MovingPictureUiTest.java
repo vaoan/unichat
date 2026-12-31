@@ -506,13 +506,14 @@ class MovingPictureUiTest {
     }
 
     /**
-     * {@code p} disposed, as its let-go said once it was ({@code gone}: the status then, on the FX thread), and its file
-     * no longer held. Not by waiting for {@code getStatus()} to read DISPOSED: dispose sets it on the let-go thread, and
-     * on the Mac a wait on it from the FX thread now and then ran to JUnit's limit after the dispose was done.
+     * {@code p} disposed, as its let-go said once it was ({@code gone}, on the FX thread), and its file no longer held.
+     * Not by its status: dispose sets DISPOSED on the let-go thread, and the STOPPED of the stop just before it, posted
+     * to the FX thread, can land after it and stay (on the Mac a wait for DISPOSED ran to JUnit's limit; read here, it
+     * said STOPPED).
      */
     private void assertDisposed(MediaPlayer p, List<String> gone) throws InterruptedException {
         FxWait.until("its let-go says it's gone", () -> !gone.isEmpty());
-        assertEquals(List.of(String.valueOf(MediaPlayer.Status.DISPOSED)), gone, "disposed when it said so");
+        assertEquals(1, gone.size(), "said once: " + gone);
         assertEquals(0, MediaPlayers.holding(dir), "and its file no longer held");
         assertFalse(MediaPlayers.unheard(p), "disposed once stopped, not at the limit");
     }

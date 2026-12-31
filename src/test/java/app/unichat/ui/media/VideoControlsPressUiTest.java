@@ -94,8 +94,8 @@ class VideoControlsPressUiTest {
         Stage v = FxWait.fx(() -> VideoViewer.show(Present.of(owner).stage, CompletableFuture.completedFuture(clip), "clip",
                 saves::incrementAndGet, elsewhere::add));
         viewer = v;
-        FxWait.until("the video plays", () -> v.getProperties().get(VideoViewer.PLAYER) instanceof MediaPlayer p
-                && p.getStatus() == MediaPlayer.Status.PLAYING && p.getTotalDuration().toSeconds() > SECONDS - 1);
+        OwnPlayers.playing(v, "the video plays");
+        FxWait.until("its length known", () -> p().getTotalDuration().toSeconds() > SECONDS - 1);
         FxWait.settled();
     }
 
