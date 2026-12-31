@@ -208,6 +208,13 @@ public interface Timeline {
     List<Row> rowsOf(String chatId, List<String> messageIds);
 
     /**
+     * The {@code veil}-th spoiler (from 0, in reading order) of message {@code messageId} that the window was given still
+     * veiled, shown from now on: this window's rows give what it hides in its place, drawn again however often, until the
+     * session ends. {@link #onChanged} tells the window to ask its rows again; a veil that isn't there changes nothing.
+     */
+    void reveal(String chatId, String messageId, int veil);
+
+    /**
      * The open chat's header: its {@code title}, what's under it ({@code subtitle}: its network, the account it's on, how
      * many are in a group, muted), what a capture says there ({@code shared}: never the account nor one's own settings, the
      * picture goes to others), and the server a channel belongs to ({@code serverId}, null for none, with its link's words

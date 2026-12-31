@@ -45,9 +45,11 @@ final class MessageRowView {
     private final Supplier<@Nullable Chat> chat;
     private final Function<String, @Nullable Member> member;
     private final Consumer<String> jumpTo;
+    /** A message's n-th veil pressed: the core's to show ({@code Timeline.reveal}). */
+    private final java.util.function.ObjIntConsumer<String> reveal;
 
     MessageRowView(ChatService svc, MessageMedia media, MessageActionsUi actions, Consumer<String> openLink, Supplier<@Nullable Chat> chat,
-                   Function<String, @Nullable Member> member, Consumer<String> jumpTo) {
+                   Function<String, @Nullable Member> member, Consumer<String> jumpTo, java.util.function.ObjIntConsumer<String> reveal) {
         this.svc = svc;
         this.media = media;
         this.actions = actions;
@@ -55,6 +57,7 @@ final class MessageRowView {
         this.chat = chat;
         this.member = member;
         this.jumpTo = jumpTo;
+        this.reveal = reveal;
     }
 
     /** The quote of what a message answers, above it, as the core says it: a click goes to it once it's loaded. */
@@ -241,7 +244,7 @@ final class MessageRowView {
 
     /** A message's words as the core's tree: its HTML's blocks, or its text with its links in one line. */
     private Node words(Message m, Timeline.Content c, double textWidth) {
-        if (c.blocks()) return HtmlView.of(c.words(), textWidth, media, openLink);
+        if (c.blocks()) return HtmlView.of(c.words(), textWidth, media, openLink, veil -> reveal.accept(m.id(), veil));
         TextFlow flow = new TextFlow();
         flow.getChildren().addAll(HtmlView.line(c.words(), openLink, textWidth));
         flow.getStyleClass().add("message-text");

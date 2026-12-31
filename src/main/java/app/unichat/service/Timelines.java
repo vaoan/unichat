@@ -27,6 +27,8 @@ final class Timelines implements Timeline {
     private final ThreadRows threadRows = new ThreadRows();
     /** The messages replies answer that aren't loaded, asked for on their own; the window told when one comes (its own, kept). */
     private final FarReplies far;
+    /** The places of the spoilers revealed in this window, by chat and message ({@link Spoilers}). */
+    private final Map<String, Set<Integer>> revealed = new java.util.concurrent.ConcurrentHashMap<>();
 
     Timelines(WindowViews views, String window) {
         this.views = views;
@@ -116,10 +118,30 @@ final class Timelines implements Timeline {
         return threadRows.build(picked, around(chatId));
     }
 
-    /** What chat {@code chatId}'s rows are drawn in: whether it's a group, its far replies, the person's time zone and now. */
+    /**
+     * What chat {@code chatId}'s rows are drawn in: whether it's a group, its far replies, the person's time zone and now,
+     * and the spoilers revealed in this window.
+     */
     private ThreadRows.Around around(String chatId) {
         Chat c = views.service().chat(chatId);
-        return new ThreadRows.Around(c != null && c.group(), id -> far.of(chatId, id), views.clock().getZone(), views.clock().instant());
+        return new ThreadRows.Around(c != null && c.group(), id -> far.of(chatId, id), views.clock().getZone(), views.clock().instant(),
+                id -> revealed.getOrDefault(key(chatId, id), Set.of()));
+    }
+
+    private static String key(String chatId, String messageId) { return chatId + "\n" + messageId; }
+
+    @Override
+    public void reveal(String chatId, String messageId, int veil) {
+        Message m = loaded(chatId, messageId);
+        if (m == null) return;
+        String key = key(chatId, messageId);
+        Set<Integer> shown = revealed.getOrDefault(key, Set.of());
+        int place = Spoilers.at(MessageContents.of(m).words(), shown, veil);
+        if (place < 0) return;
+        Set<Integer> now = new java.util.HashSet<>(shown);
+        now.add(place);
+        revealed.put(key, Set.copyOf(now));
+        views.openChats().rowsChanged(window, chatId);
     }
 
     @Override

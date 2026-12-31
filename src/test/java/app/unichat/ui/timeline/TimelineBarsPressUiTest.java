@@ -119,11 +119,31 @@ class TimelineBarsPressUiTest {
         Node veil = Rows.in(w, m, ".html-spoiler");
         Person.reachable(veil);
         w.person.press(veil);
-        FxWait.until("what it hid shows", () -> {
-            javafx.scene.control.ListCell<?> c = Rows.cell(w, m);
-            return c != null && c.lookup(".html-spoiler") == null
-                    && c.lookupAll(".msg-text").stream().anyMatch(n -> n instanceof javafx.scene.text.Text t && t.getText().contains("secreto"));
+        FxWait.until("what it hid shows", () -> revealed(w, m));
+    }
+
+    /** Revealed, it was kept only in the nodes: the row drawn again (scrolled away and back) had it veiled again. */
+    @Test
+    void aRevealedSpoilerStaysRevealedWhenItsRowIsDrawnAgain() throws Exception {
+        opened = PersonWindow.open(svc, ANDRES);
+        PersonWindow w = Present.of(opened);
+        String id = svc.receive(ANDRES, (Message m) -> {
+            m.setBody("antes secreto después");
+            m.setHtml("antes <span data-mx-spoiler>secreto</span> después");
         });
+        Message m = Rows.newest(w, ANDRES, x -> x.id().equals(id));
+        w.person.press(Rows.in(w, m, ".html-spoiler"));
+        FxWait.until("what it hid shows", () -> revealed(w, m));
+        for (int i = 0; i < 40; i++) svc.receive(ANDRES, "después " + i); // the list follows them: its row goes out of view
+        FxWait.until("its row is out of view", () -> Rows.cell(w, m) == null);
+        Rows.show(w, m); // back, with the wheel
+        FxWait.until("drawn again, still shown", () -> revealed(w, m));
+    }
+
+    private static boolean revealed(PersonWindow w, Message m) {
+        javafx.scene.control.ListCell<?> c = Rows.cell(w, m);
+        return c != null && c.lookup(".html-spoiler") == null
+                && c.lookupAll(".msg-text").stream().anyMatch(n -> n instanceof javafx.scene.text.Text t && t.getText().contains("secreto"));
     }
 
     /** {@code bar} on a window of its own with a person at it, its presses told to {@code pressed} as "task/action". */
