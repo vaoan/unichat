@@ -14,24 +14,28 @@ import java.nio.file.attribute.AclFileAttributeView;
 import java.nio.file.attribute.UserPrincipal;
 import java.util.EnumSet;
 import java.util.List;
+import java.util.ServiceLoader;
 
 /**
  * Owner-only where a file has an ACL and no POSIX mode (Windows): one entry, allowing everything to this account alone,
- * and the folder's entries neither copied in nor let back later (the DACL is protected, {@link WindowsDacl}), so nobody
+ * and the folder's entries neither copied in nor let back later (the DACL is protected), so nobody
  * the folder lets in (other accounts, Users) reads it. A folder's entry passes on to what's made in it, what tools write
  * there included, and what's in it already that took the folder's entries takes this one instead. "This account" is
  * the one this program runs as, from its token, never from the environment. SYSTEM and Administrators get no entry:
  * they can take any file anyway, and nothing Unichat runs is theirs.
  */
 public final class OwnerAcl {
-    /** Whether a path's DACL is protected, and protecting it as it is: Windows' own calls, a fake in tests. */
-    interface Dacl {
+    /**
+     * Whether a path's DACL is protected, and protecting it as it is: Windows' own calls ({@code desk/WindowsDacl},
+     * found as this interface's service, so this package needs no native code), a fake in tests.
+     */
+    public interface Dacl {
         boolean kept(Path p) throws IOException;
 
-        void protect(Path p) throws IOException;
+        /** {@code p}'s DACL protected; a folder's given first to everything it holds when {@code passOn}. */
+        void protect(Path p, boolean passOn) throws IOException;
     }
 
-    private static final Dacl WINDOWS = new WindowsDacl();
     private static volatile @Nullable UserPrincipal me;
 
     private OwnerAcl() {}
@@ -42,19 +46,22 @@ public final class OwnerAcl {
                 && Files.getFileStore(existing).supportsFileAttributeView(AclFileAttributeView.class);
     }
 
-    /** {@code p}'s ACL becomes this account's alone (a folder's passed on to what's in it); nothing done if it is already. */
-    public static void restrict(Path p, boolean folder) throws IOException { restrict(view(p), me(p), WINDOWS, p, folder); }
+    /** {@code p}'s ACL becomes this account's alone (a folder's, and what it holds); nothing done if it is already. */
+    public static void restrict(Path p, boolean folder) throws IOException { restrict(view(p), me(p), windows(), p, folder, folder); }
+
+    /** A folder this program has just made: its own entry, nothing in it to pass it on to (nor anyone else's to trust). */
+    public static void restrictMade(Path folder) throws IOException { restrict(view(folder), me(folder), windows(), folder, true, false); }
 
     /** Whether {@code p} is this account's alone already: its one entry, and protected. */
-    public static boolean alone(Path p, boolean folder) throws IOException { return alone(view(p), me(p), WINDOWS, p, folder); }
+    public static boolean alone(Path p, boolean folder) throws IOException { return alone(view(p), me(p), windows(), p, folder); }
 
     /** Whether {@code p}'s DACL is protected: the entries of the folders above it don't reach it, now or later. */
-    public static boolean keptFromFolder(Path p) throws IOException { return WINDOWS.kept(p); }
+    public static boolean keptFromFolder(Path p) throws IOException { return windows().kept(p); }
 
-    static void restrict(AclFileAttributeView view, UserPrincipal who, Dacl dacl, Path p, boolean folder) throws IOException {
+    static void restrict(AclFileAttributeView view, UserPrincipal who, Dacl dacl, Path p, boolean folder, boolean passOn) throws IOException {
         if (alone(view, who, dacl, p, folder)) return; // a folder's is passed on once, not at every write
         view.setAcl(List.of(entry(who, folder)));
-        dacl.protect(p); // Java's setAcl can't: a later change to a folder above would bring its entries back
+        dacl.protect(p, passOn); // Java's setAcl can't: a later change to a folder above would bring its entries back
     }
 
     static boolean alone(AclFileAttributeView view, UserPrincipal who, Dacl dacl, Path p, boolean folder) throws IOException {
@@ -67,6 +74,18 @@ public final class OwnerAcl {
                 .setPermissions(EnumSet.allOf(AclEntryPermission.class))
                 .setFlags(folder ? EnumSet.of(AclEntryFlag.FILE_INHERIT, AclEntryFlag.DIRECTORY_INHERIT) : EnumSet.noneOf(AclEntryFlag.class))
                 .build();
+    }
+
+    /** Windows' calls, found once; none in a build without them is an error, never a file left open to others. */
+    private static Dacl windows() throws IOException {
+        Dacl found = Found.DACL;
+        if (found == null) throw new IOException("this build has no Windows DACL calls (desk/WindowsDacl)");
+        return found;
+    }
+
+    /** Looked for when first needed (on Windows), not when the class loads. */
+    private static final class Found {
+        static final @Nullable Dacl DACL = ServiceLoader.load(Dacl.class).findFirst().orElse(null);
     }
 
     private static AclFileAttributeView view(Path p) throws IOException {

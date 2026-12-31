@@ -50,15 +50,15 @@ class OwnerAclTest {
         MemoryDacl dacl = new MemoryDacl();
         Path p = dir.resolve("texts");
         assertFalse(OwnerAcl.alone(view, ana, dacl, p, true), "Users can read it");
-        OwnerAcl.restrict(view, ana, dacl, p, true);
+        OwnerAcl.restrict(view, ana, dacl, p, true, true);
         assertEquals(List.of(OwnerAcl.entry(ana, true)), view.acl);
         assertEquals(List.of(p), dacl.protectedOnes);
         assertTrue(OwnerAcl.alone(view, ana, dacl, p, true));
-        OwnerAcl.restrict(view, ana, dacl, p, true);
+        OwnerAcl.restrict(view, ana, dacl, p, true, true);
         assertEquals(1, view.sets, "so already: not set again (a folder's is passed on once)");
         assertFalse(OwnerAcl.alone(view, ana, dacl, p, false), "a file's entry passes nothing on");
         dacl.protectedOnes.clear();
-        OwnerAcl.restrict(view, ana, dacl, p, true);
+        OwnerAcl.restrict(view, ana, dacl, p, true, true);
         assertEquals(List.of(p), dacl.protectedOnes, "its entry, but its folder's could come back: protected again");
     }
 
@@ -95,7 +95,7 @@ class OwnerAclTest {
         final List<Path> protectedOnes = new java.util.ArrayList<>();
 
         @Override public boolean kept(Path p) { return protectedOnes.contains(p); }
-        @Override public void protect(Path p) { protectedOnes.add(p); }
+        @Override public void protect(Path p, boolean passOn) { protectedOnes.add(p); }
     }
 
     /** POSIX systems keep their modes; Windows' NTFS keeps ACLs (a FAT disk wouldn't, and there it isn't tried). */

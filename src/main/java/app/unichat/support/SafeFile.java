@@ -78,9 +78,8 @@ public final class SafeFile {
         // this account can be, so it takes that one entry as it's made and nobody opens it even for a moment: the folder
         // itself when it is so (the data's, the server's), else a private folder of its own beside the file, then gone.
         boolean acl = ownerOnly && parent != null && OwnerAcl.applies(parent);
-        Path holder = parent != null && acl && !OwnerAcl.alone(parent, true)
-                ? Folders.ownerOnly(parent.resolve("." + target.getFileName() + "." + Randoms.hex(8))) : null;
-        Path part = holder == null ? part() : holder.resolve(part().getFileName());
+        Path holder = parent != null && acl && !OwnerAcl.alone(parent, true) ? privateFolder(parent) : null;
+        Path part = holder == null ? part() : holder.resolve(Randoms.hex(8) + suffix); // a name nobody can make first
         try {
             Files.deleteIfExists(part);
             try (FileChannel channel = FileChannel.open(part, Set.of(StandardOpenOption.CREATE_NEW, StandardOpenOption.WRITE), attributes());
@@ -100,8 +99,20 @@ public final class SafeFile {
             }
             throw e;
         } finally {
-            if (holder != null) Files.deleteIfExists(holder);
+            Folders.deleteQuietly(holder); // empty, unless someone else put something there: never the write's failure
         }
+    }
+
+    /** A folder of its own beside the file, made now and this account's alone before anything goes in it. */
+    private Path privateFolder(Path parent) throws IOException {
+        Path holder = Files.createDirectory(parent.resolve("." + target.getFileName() + "." + Randoms.hex(8)));
+        try {
+            OwnerAcl.restrictMade(holder);
+        } catch (IOException | RuntimeException e) {
+            Folders.deleteQuietly(holder);
+            throw e;
+        }
+        return holder;
     }
 
     private FileAttribute<?>[] attributes() {

@@ -14,6 +14,7 @@ import java.util.Properties;
 /** The local server's secrets file: its account, registration token and double-puppet token, made up the first time. */
 final class ServerSecrets {
     private final Path dir;
+    private final java.util.concurrent.atomic.AtomicBoolean folderKept = new java.util.concurrent.atomic.AtomicBoolean();
 
     ServerSecrets(Path dir) {
         this.dir = dir;
@@ -23,7 +24,7 @@ final class ServerSecrets {
     Properties load() throws IOException {
         // The server's whole folder is the person's: what tuwunel and the bridges write there (their databases, a
         // config a bridge saves itself) takes its one entry on Windows, and other accounts can't enter it anywhere.
-        Folders.ownerOnlyIfItCan(dir);
+        if (folderKept.compareAndSet(false, true)) Folders.ownerOnlyIfItCan(dir); // once a run: it walks the whole folder
         Path f = dir.resolve("secrets.properties");
         Properties p = new Properties();
         if (Files.exists(f)) {
