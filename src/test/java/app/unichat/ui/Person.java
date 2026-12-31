@@ -3,12 +3,12 @@ package app.unichat.ui;
 import javafx.geometry.Bounds;
 import javafx.geometry.Point2D;
 import javafx.scene.Node;
+import javafx.scene.control.Control;
 import javafx.scene.control.Labeled;
 import javafx.scene.control.MenuItem;
 import javafx.scene.control.Tooltip;
 import javafx.scene.input.KeyCode;
 import javafx.scene.input.MouseButton;
-import javafx.scene.input.MouseEvent;
 import javafx.scene.robot.Robot;
 import javafx.stage.PopupWindow;
 import javafx.stage.Window;
@@ -79,29 +79,12 @@ public final class Person {
         FxWait.settled();
     }
 
-    /**
-     * Pressed and let go on {@code n}. What the press opened under the pointer (a context menu, shown at it) never hears the
-     * button let go: the system gives the release to the window the press went to (its grab), while the headless robot
-     * gives it to whatever is under the pointer, and a menu takes a release on its first item for a choice.
-     */
     private void press(Node n, MouseButton button) throws InterruptedException {
         hover(n);
         assertTrue(FxWait.fx(() -> !n.isDisabled() && n.isVisible()), "pressed while it can't be: " + n);
-        List<Window> before = FxWait.fx(Person::showing);
         act(() -> robot.mousePress(button));
         FxWait.settled();
-        javafx.event.EventHandler<MouseEvent> grab = MouseEvent::consume;
-        List<Window> opened = FxWait.fx(() -> {
-            List<Window> now = new ArrayList<>(showing());
-            now.removeAll(before);
-            now.forEach(w -> w.addEventFilter(MouseEvent.MOUSE_RELEASED, grab));
-            return now;
-        });
-        try {
-            act(() -> robot.mouseRelease(button));
-        } finally {
-            FxWait.onFx(() -> opened.forEach(w -> w.removeEventFilter(MouseEvent.MOUSE_RELEASED, grab)));
-        }
+        act(() -> robot.mouseRelease(button));
         FxWait.settled();
     }
 
@@ -244,10 +227,14 @@ public final class Person {
         return new Opened(owner, app.unichat.Present.of(FxWait.<@Nullable PopupWindow, RuntimeException>fx(() -> popupOf(owner))), before);
     }
 
-    /** What {@code owner}, or a node inside it, has open (a tooltip isn't something it opened), if anything. */
+    /**
+     * What {@code owner}, or a node inside it, has open, if anything: its own context menu too, which JavaFX shows with
+     * no owner node (a tooltip isn't something it opened).
+     */
     public static @Nullable PopupWindow popupOf(Node owner) {
         for (Window w : Window.getWindows()) {
             if (!(w instanceof PopupWindow p) || w instanceof Tooltip || !p.isShowing()) continue;
+            if (owner instanceof Control c && c.getContextMenu() == p) return p; // shown by its control with no owner node
             for (Node n = p.getOwnerNode(); n != null; n = n.getParent()) if (n == owner) return p;
         }
         return null;

@@ -14,4 +14,9 @@ public final class SystemLookAnswers {
             default -> "true";
         };
     }
+
+    /** "No" to all of it, as a computer that was never asked (a light theme, no contrast, every animation on). */
+    public static String no(List<String> cmd) {
+        return "";
+    }
 }
