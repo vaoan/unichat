@@ -416,6 +416,14 @@ public final class Person {
      * so it's delivered here as the platform would, to the scene's focus owner.
      */
     public void menuKey(Node inScene) throws InterruptedException {
+        // The key goes where the keyboard is: a test that means it for one control fails here, not on another's menu.
+        @Nullable String elsewhere = FxWait.fx(() -> {
+            javafx.scene.Scene scene = inScene.getScene();
+            Node owner = scene.getFocusOwner();
+            for (Node n = owner; n != null; n = n.getParent()) if (n == inScene) return null;
+            return owner == null && inScene == scene.getRoot() ? null : String.valueOf(owner);
+        });
+        if (elsewhere != null) fail("the menu key would go to " + elsewhere + ", not to " + inScene);
         act(() -> {
             javafx.scene.Scene scene = inScene.getScene();
             Node target = scene.getFocusOwner() != null ? scene.getFocusOwner() : scene.getRoot();

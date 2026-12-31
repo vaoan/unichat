@@ -115,6 +115,8 @@ public final class FxWait {
             Thread.currentThread().interrupt();
             AssertionError e = new AssertionError("never happened: " + what);
             if (last.get() != null) e.initCause(last.get());
+            // JUnit reports its own TimeoutException, not this: said here, the log tells which wait it was.
+            System.err.println("Out of time waiting until: " + what + (last.get() == null ? "" : " (last look threw " + last.get() + ")"));
             throw e; // NOPMD: PreserveStackTrace, the wait's own end; its last failure is the cause
         }
     }
