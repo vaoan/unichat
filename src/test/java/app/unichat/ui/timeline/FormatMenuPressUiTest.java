@@ -62,10 +62,9 @@ class FormatMenuPressUiTest {
         return Present.of(box);
     }
 
-    /** The menu opened with a right-click on the box's text (inside what's selected, so it stays selected). */
+    /** The menu opened with a right-click on the box (past its one line's end: what's selected up to it stays selected). */
     private Person.Opened menu() throws InterruptedException {
-        Node drawn = Present.of(FxWait.<@Nullable Node, RuntimeException>fx(() -> b().lookup(".text")));
-        return p().opensByRightPress(drawn);
+        return p().opensByRightPress(b());
     }
 
     /** Chooses {@code key}'s item of the menu with the pointer: it closes as it does it. */

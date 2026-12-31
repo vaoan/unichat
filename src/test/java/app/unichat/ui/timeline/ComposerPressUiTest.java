@@ -175,14 +175,14 @@ class ComposerPressUiTest {
         FxWait.onFx(() -> Present.of(w().svc.chat(PersonWindow.FAMILY)).setFeatures(RoomFeatures.parse(new com.fasterxml.jackson.databind.ObjectMapper()
                 .readTree("{\"formatting\":{\"bold\":2,\"italic\":2,\"strikethrough\":2,\"underline\":2}}"))));
         app.unichat.api.MessageBox core = app.unichat.service.WindowViews.of(w().svc).composing().box("format-press");
-        for (FormatKey k : java.util.List.of(new FormatKey("BOLD", KeyCode.B), new FormatKey("UNDERLINE", KeyCode.U),
-                new FormatKey("STRIKE", KeyCode.SHIFT, KeyCode.X))) {
+        for (FormatKey k : java.util.List.of(new FormatKey("BOLD", java.util.List.of(KeyCode.B)), new FormatKey("UNDERLINE", java.util.List.of(KeyCode.U)),
+                new FormatKey("STRIKE", java.util.List.of(KeyCode.SHIFT, KeyCode.X)))) {
             TextArea box = writeIn();
             FxWait.onFx(box::clear);
             p().type("hola mundo");
             for (int i = 0; i < "mundo".length(); i++) p().keys(KeyCode.SHIFT, KeyCode.LEFT);
             assertEquals("mundo", selected(box));
-            p().shortcut(k.keys());
+            p().shortcut(k.keys().toArray(KeyCode[]::new));
             String expected = core.format(PersonWindow.FAMILY, k.id(), "hola mundo", 5, 10).text();
             assertFalse(expected.equals("hola mundo"), k.id() + " is offered in this chat");
             assertEquals(expected, text(box), k.id() + "'s key");
@@ -190,7 +190,7 @@ class ComposerPressUiTest {
     }
 
     /** A format the core names, and the keys (after the shortcut) that ask for it. */
-    private record FormatKey(String id, KeyCode... keys) {}
+    private record FormatKey(String id, java.util.List<KeyCode> keys) {}
 
     @Test
     @Covers("timeline/Composer.java:composer.attach")
