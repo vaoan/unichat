@@ -268,8 +268,8 @@ public final class WireServer implements AutoCloseable {
         String what = "?";
         Value v;
         try {
-            JsonNode asked = JSON.readTree(read);
-            if (asked != null) what = asked.path("role").asText() + "." + asked.path("method").asText();
+            JsonNode asked = java.util.Objects.requireNonNull(JSON.readTree(read), "no call in the body"); // refused as a bad call
+            what = asked.path("role").asText() + "." + asked.path("method").asText();
             v = call(asked, window, names);
         } catch (Exception e) {
             failed(answer, e);
