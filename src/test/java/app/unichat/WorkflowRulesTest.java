@@ -148,6 +148,29 @@ class WorkflowRulesTest {
                 "bridges: built when patch-tests was skipped (nothing patched), never when it failed");
     }
 
+    /** native/patches/mautrix-go: on the module each bridge builds with, tested before any build, built with them. */
+    @Test
+    void mautrixGosPatchesAreTestedAndBuiltLikeABridgesOwn() {
+        JsonNode jobs = read(WORKFLOWS.resolve("natives.yml")).path("jobs");
+        List<String> tests = stepNames(jobs.path("patch-tests"));
+        int tagged = tests.indexOf("Package and tags");
+        int patched = tests.indexOf("mautrix-go patches");
+        int tested = tests.indexOf("Test the mautrix-go patches");
+        assertTrue(tagged >= 0 && tagged < patched && patched < tested, "patch-tests: " + tests);
+        assertTrue(runOf(jobs.path("patch-tests"), tested).contains("patched-bridge.sh module-test"), "it runs them");
+        List<String> builds = stepNames(jobs.path("bridges"));
+        int applied = builds.indexOf("mautrix-go patches");
+        assertTrue(applied > builds.indexOf("Package and tags") && applied < builds.indexOf("Build"), "bridges: " + builds);
+        assertTrue(runOf(jobs.path("bridges"), applied).contains("patched-bridge.sh module "), "applied there");
+        assertFalse(builds.contains("Test the mautrix-go patches"), "and never tested in the job that builds them");
+        String plan = runOf(jobs.path("plan"), 1);
+        assertTrue(plan.contains("b[\"patches\"] or b[\"go_patches\"]"), "patch-tests: also the builds with only mautrix-go's");
+    }
+
+    private static String runOf(JsonNode job, int step) {
+        return job.path("steps").get(step).path("run").asText();
+    }
+
     /**
      * The Rust workspace ({@code rust/}) is checked on every system Unichat runs on: formatted, clippy with every warning
      * an error, and its tests. Cargo runs third-party build scripts, so the job holds no token scope and its checkout

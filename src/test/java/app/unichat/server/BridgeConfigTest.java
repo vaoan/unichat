@@ -1,5 +1,6 @@
 package app.unichat.server;
 
+import app.unichat.Present;
 import app.unichat.bridge.BridgePorts;
 import app.unichat.bridge.ChatLimits;
 import com.fasterxml.jackson.databind.JsonNode;
@@ -8,8 +9,10 @@ import edu.umd.cs.findbugs.annotations.SuppressFBWarnings;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
 
+import java.io.IOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.util.Arrays;
 import java.util.List;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
@@ -135,6 +138,37 @@ class BridgeConfigTest {
         assertTrue(telegram.at("/network/pinned_tag").isMissingNode(), "Telegram has no such key: its pin is m.favourite");
         ObjectNode signal = BridgeConfig.apply(BridgeConfig.read(V2), settings("signal"));
         assertTrue(signal.at("/bridge/tag_only_on_create").isMissingNode(), "a bridge that tags no pins is left as it is");
+    }
+
+    /**
+     * Upstream bridgev2 drops the first pin of a chat whose room was made unpinned; native/patches/mautrix-go fixes it,
+     * and only Unichat's builds carry it: natives.yml's plan fails when a bridge in {@code NATIVES_GO_PATCHED} gets none.
+     * Every bridge whose tags follow the network is in that list, and every one there comes from Unichat's builds on
+     * every platform, or on the Mac its first pins would still never come.
+     */
+    @Test
+    void aBridgeWhoseTagsFollowTheNetworkCarriesTheFirstPinPatch() throws Exception {
+        Manifest m = Manifest.bundled();
+        List<String> patched = setting("NATIVES_GO_PATCHED");
+        for (String bridge : m.bridges().keySet()) {
+            if ("discord".equals(bridge)) continue; // legacy, not bridgev2
+            ObjectNode c = BridgeConfig.apply(BridgeConfig.read(V2), settings(bridge));
+            boolean follows = !c.at("/bridge/tag_only_on_create").asBoolean(true);
+            if (follows) assertTrue(patched.contains(bridge), bridge + "'s tags follow the network: in NATIVES_GO_PATCHED");
+        }
+        for (String bridge : patched) {
+            for (Platform p : Platform.values()) {
+                assertTrue(m.version(Present.of(m.bridge(bridge)), p).contains("+natives-"), bridge + " on " + p);
+            }
+        }
+        assertTrue(Files.isRegularFile(Path.of("native/patches/mautrix-go/v0.34.0/room-first-tag.patch")));
+    }
+
+    private static List<String> setting(String key) throws IOException {
+        String line = Files.readAllLines(Path.of("src/main/resources/app/unichat/server/versions.env")).stream()
+                .filter(l -> l.startsWith(key + "=")).findFirst().orElse(key + "=");
+        return Arrays.stream(line.substring(key.length() + 1).split(",")).map(String::strip)
+                .filter(b -> !b.isEmpty()).toList();
     }
 
     @Test

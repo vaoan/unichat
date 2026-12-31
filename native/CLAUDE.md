@@ -26,8 +26,22 @@ Native builds and the no-Docker stack, and the macOS menu-bar helper (the Java s
   tests). natives.yml's `patch-tests` job runs the `Test…` functions the patches add or change, on the patched bridge,
   before any build (only the builds with patches), with no token scope and nothing uploaded, and neither it nor the
   build uses a Go cache (what it runs could write one under the build's key); each named test must have run; the steps both jobs share are
-  `native/patched-bridge.sh` (apply, vars, test). On a Discord bump, check each patch is still needed against the new
+  `native/patched-bridge.sh` (apply, vars, test, module, module-test). On a Discord bump, check each patch is still needed against the new
   tag (upstream may have fixed it: then drop it) and that it applies (`git apply --check`).
+  `patches/mautrix-go/<version>/*.patch`: changes to mautrix-go itself (paths from its module root), for every bridge
+  whose go.mod requires that exact version (natives.yml's plan reads it at the pinned commit). `patched-bridge.sh module`
+  copies that module beside the checkout (`../mautrix-go`), applies them there and points go.mod at it
+  (`go mod edit -replace`); `module-test` runs their `Test…` functions from the bridge, as it builds them (vet off:
+  v0.34.0's go.mod says go 1.26 and vet rejects its json/v2). A bridge on a newer mautrix-go than the newest folder fails
+  the plan: check the new version still needs them, then remake them in a folder of its name or drop them.
+  `v0.34.0/room-first-tag.patch`: bridgev2's `updateUserLocalInfo` put a tag from the network on an existing room only
+  when it had one recorded for it (`prev.Tag != nil`), so the first pin of a chat whose room was made untagged never came;
+  `tagsRoom` puts a first tag too (still never removes a tag it never set). Only bridges with `tag_only_on_create: false`
+  (BridgeConfig) see it; they are listed in `NATIVES_GO_PATCHED` (the plan fails if one of them gets no mautrix-go
+  patch) and in `NATIVES_ALL` (`BridgeConfigTest.aBridgeWhoseTagsFollowTheNetworkCarriesTheFirstPinPatch`). A pin lost
+  before natives-10 stays lost: the old bridge recorded it (`user_portal`) without tagging the room, and an unchanged
+  tag isn't put again, so that chat needs one unpin and pin on the phone. The Docker server (`server/`) runs mautrix's
+  images, without it.
   Telegram (v0.2612.0, `patches/telegram/accept-login-token.patch`): `POST /_matrix/provision/v3/telegram/accept_login_token?login_id=<id>` with `{"url":"tg://login?token=…"}` accepts another device's QR login token with that login's own session (`auth.acceptLoginToken`, as a phone scanning it would), so a computer of the person's with Telegram lets another in (`matrix/TelegramHandoff`). Registered on the provisioning router in the connector's `Start`, so behind its auth (shared secret or the user's Matrix token, login permission), only the caller's own login, only a `tg://login` URL with a base64url token, never a bot; Telegram's refusals by name (TOKEN_EXPIRED 410, TOKEN_ALREADY_ACCEPTED 409, TOKEN_INVALID 400), anything else 502 without its words; on success what Telegram says of the device let in (country, two-step password pending; never its IP, hash or its own words); Go tests in the patch. It takes `telegram` in `NATIVES_ALL` and a new `NATIVES` tag (built, then `pin-hashes.sh`); until that release is installed the bridge answers `M_UNRECOGNIZED` and Unichat stops following the ask (logged once).
   Bridges run with `direct_media` (`mxc://media-<bridge>.localhost/…`, nothing copied to the server); Unichat
   downloads those from the bridge's port (`LocalServer.directMediaBase`).
@@ -48,3 +62,4 @@ Native builds and the no-Docker stack, and the macOS menu-bar helper (the Java s
 - A notification's first click often didn't open its chat (no "Notification click" line in the log: it never reached Unichat): each message posted a notification of its own, so a busy chat stacked them, and the first click on a stack only unfolds it. One request per chat now (`identifier: chat`), which replaces the last and alerts again: nothing to unfold. Only a real click can check it.
 - Messenger said "Got logged out immediately" with cookies that were still valid (curl with them got the inbox at web.facebook.com): Facebook began redirecting www.facebook.com to web.facebook.com for this region, and Go's client drops a hand-set Cookie header on a redirect to a host that isn't the first one or its subdomain. Before blaming the cookies, replay them against the URL the bridge's log says it was redirected to; a fix to how a bridge speaks HTTP is a patch with a Go test (`patches/facebook/redirect-keeps-session.patch`).
 - The first local tuwunel build failed at once with "cargo: command not found" after waiting for the shared lock: rustup's proxies (`/opt/homebrew/opt/rustup/bin`) are on the login shell's PATH only, not a script's under `one-suite.sh`. A build script sets its own PATH (and checks `cargo --version`) before queueing for the lock.
+- The first pin on the phone of a chat whose room was made unpinned never reached Unichat (later pins and unpins did): upstream bridgev2 re-tags only a room it already knows a tag of. A bug in mautrix-go is fixed once for every bridge in `patches/mautrix-go/<version>/`, never copied into each bridge's patches; test it from a bridge's checkout (`patched-bridge.sh module` then `module-test`), since mautrix-go alone doesn't vet at its own go.mod's version.
