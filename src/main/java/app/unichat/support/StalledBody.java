@@ -114,8 +114,8 @@ public final class StalledBody {
             synchronized (lock) {
                 if (over || System.nanoTime() - last < quiet.toNanos()) return;
                 end();
+                inner.onError(new Stalled(quiet)); // first: what the connection says once cancelled comes to an ended body
                 if (subscription != null) subscription.cancel();
-                inner.onError(new Stalled(quiet));
             }
         }
 
