@@ -3,6 +3,7 @@ package app.unichat.ui;
 import javafx.geometry.Bounds;
 import javafx.geometry.Point2D;
 import javafx.scene.Node;
+import javafx.scene.control.Control;
 import javafx.scene.control.Labeled;
 import javafx.scene.control.MenuItem;
 import javafx.scene.control.Tooltip;
@@ -205,10 +206,14 @@ public final class Person {
         return new Opened(owner, app.unichat.Present.of(FxWait.<@Nullable PopupWindow, RuntimeException>fx(() -> popupOf(owner))), before);
     }
 
-    /** What {@code owner}, or a node inside it, has open (a tooltip isn't something it opened), if anything. */
+    /**
+     * What {@code owner}, or a node inside it, has open, if anything: its own context menu too, which JavaFX shows with
+     * no owner node (a tooltip isn't something it opened).
+     */
     public static @Nullable PopupWindow popupOf(Node owner) {
         for (Window w : Window.getWindows()) {
             if (!(w instanceof PopupWindow p) || w instanceof Tooltip || !p.isShowing()) continue;
+            if (owner instanceof Control c && c.getContextMenu() == p) return p; // shown by its control with no owner node
             for (Node n = p.getOwnerNode(); n != null; n = n.getParent()) if (n == owner) return p;
         }
         return null;
