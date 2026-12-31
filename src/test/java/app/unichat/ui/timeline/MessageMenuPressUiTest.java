@@ -44,13 +44,13 @@ class MessageMenuPressUiTest {
             return super.toggleReaction(chatId, messageId, emoji);
         }
     };
-    private @Nullable PersonWindow opened;
+    private final WindowSlot window = new WindowSlot();
     private final Opening.Opener opener = Opening.opener();
 
     @AfterEach
     void close() throws Exception {
         try {
-            if (opened != null) opened.close();
+            window.close();
         } finally {
             Opening.openWith(opener);
             SaveAsChoice.dialog();
@@ -62,22 +62,9 @@ class MessageMenuPressUiTest {
         }
     }
 
-    private PersonWindow open(String chat) throws InterruptedException {
-        opened = PersonWindow.open(svc, chat);
-        return Present.of(opened);
-    }
-
     /** Andrés' chat: mine, the one before his answer to it. */
     private Message mine(PersonWindow w) {
         return Rows.newest(w, ANDRES, m -> m.outgoing() && m.type() == MessageType.TEXT);
-    }
-
-    private static String toast(PersonWindow w) throws InterruptedException {
-        return FxWait.fx(() -> w.view.lookup(".toast") instanceof javafx.scene.control.Label l && l.isVisible() ? l.getText() : "");
-    }
-
-    private static String clipboard() throws InterruptedException {
-        return FxWait.fx(() -> String.valueOf(Clipboard.getSystemClipboard().getString()));
     }
 
     /** The label of {@code m}'s menu item that starts as {@code key}'s text does before its value. */
@@ -90,7 +77,7 @@ class MessageMenuPressUiTest {
     @Test
     @Covers({"timeline/MessageRowView.java:bubble.bubble.setOnContextMenuRequested", "act:REPLY"})
     void aRightClickOpensTheMenuWhichStaysWhileThePointerGoesToItAndReplies() throws Exception {
-        PersonWindow w = open(ANDRES);
+        PersonWindow w = window.open(svc, ANDRES);
         Message m = mine(w);
         Person.Opened menu = Rows.menu(w, m).staysWhilePointerLeaves();
         menu.dismiss();
@@ -101,20 +88,20 @@ class MessageMenuPressUiTest {
     @Test
     @Covers({"act:COPY", "key:COPY"})
     void copyFromTheMenuAndWithTheShortcutPutsItsTextOnTheClipboard() throws Exception {
-        PersonWindow w = open(ANDRES);
+        PersonWindow w = window.open(svc, ANDRES);
         Message m = mine(w);
         Rows.choose(w, m, I18n.t("message.copyText"));
-        assertEquals(m.body(), clipboard());
+        assertEquals(m.body(), Rows.clipboard());
         FxWait.onFx(() -> Clipboard.getSystemClipboard().clear());
         w.person.press(Rows.bubble(w, m)); // picked, the list has the keyboard
         w.person.shortcut(KeyCode.C);
-        assertEquals(m.body(), clipboard());
+        assertEquals(m.body(), Rows.clipboard());
     }
 
     @Test
     @Covers({"act:EDIT", "key:EDIT", "key:TO_COMPOSER"})
     void editFromTheMenuAndWithItsKeyPutsTheTextInTheBoxToChange() throws Exception {
-        PersonWindow w = open(ANDRES);
+        PersonWindow w = window.open(svc, ANDRES);
         Message m = mine(w);
         Rows.choose(w, m, I18n.t("message.edit"));
         assertTrue(FxWait.fx(() -> w.view.thread().composer().isEditing()), "the box edits it");
@@ -138,7 +125,7 @@ class MessageMenuPressUiTest {
     @Test
     @Covers({"act:PIN", "act:UNPIN", "timeline/PinnedBar.java:PinnedBar.go", "timeline/PinnedBar.java:PinnedBar.pinned.unpin"})
     void pinningShowsTheBarWhichGoesToItAndUnpins() throws Exception {
-        PersonWindow w = open(ANDRES);
+        PersonWindow w = window.open(svc, ANDRES);
         Message first = Rows.messages(w, ANDRES).getFirst();
         Rows.choose(w, first, I18n.t("message.pin"));
         Node bar = w.find(".pinned-bar");
@@ -162,7 +149,7 @@ class MessageMenuPressUiTest {
     @Test
     @Covers("act:REACT")
     void aReactionInTheMenuReactsWithIt() throws Exception {
-        PersonWindow w = open(ANDRES);
+        PersonWindow w = window.open(svc, ANDRES);
         Message m = mine(w);
         Person.Opened menu = Rows.menu(w, m);
         String item = itemStarting(menu, "message.reactWith");
@@ -177,7 +164,7 @@ class MessageMenuPressUiTest {
     @Test
     @Covers({"act:GO_TO_REPLIED", "timeline/MessageRowView.java:replyQuote.quote.setOnMouseClicked"})
     void anAnswerGoesToWhatItAnswersFromItsMenuAndItsQuote() throws Exception {
-        PersonWindow w = open(ANDRES);
+        PersonWindow w = window.open(svc, ANDRES);
         Message answer = Rows.newest(w, ANDRES, m -> m.replyToId() != null);
         Message answered = Rows.messages(w, ANDRES).stream().filter(m -> m.id().equals(answer.replyToId())).findFirst().orElseThrow();
         Rows.choose(w, answer, I18n.t("message.goToReplied"));
@@ -192,7 +179,7 @@ class MessageMenuPressUiTest {
     @Test
     @Covers({"act:OPEN_LINK", "timeline/HtmlView.java:line.link"})
     void aLinkOpensFromItsMenuAndFromItsText() throws Exception {
-        PersonWindow w = open(ANDRES);
+        PersonWindow w = window.open(svc, ANDRES);
         Message link = Rows.newest(w, ANDRES, m -> m.body().startsWith("https://"));
         Person.Opened menu = Rows.menu(w, link);
         menu.choose(itemStarting(menu, "message.openLink"));
@@ -216,7 +203,7 @@ class MessageMenuPressUiTest {
         Opening.openWith(handedOver::add);
         Path target = app.unichat.TestTemp.folder().resolve("guardada-" + System.nanoTime() + ".png");
         SaveAsChoice.answer(target.toFile());
-        PersonWindow w = open(PersonWindow.FAMILY);
+        PersonWindow w = window.open(svc, PersonWindow.FAMILY);
         Message photo = Rows.newest(w, PersonWindow.FAMILY, m -> m.type() == MessageType.IMAGE);
 
         Person.Opened menu = Rows.menu(w, photo);
@@ -230,7 +217,7 @@ class MessageMenuPressUiTest {
         assertTrue(Files.exists(handedOver.getFirst()), "its downloaded file");
 
         Rows.choose(w, photo, I18n.t("message.saveAs"));
-        FxWait.until("said saved", () -> toast(w).equals(I18n.t("saver.saved", target.getFileName().toString())));
+        FxWait.until("said saved", () -> Rows.toastNow(w).equals(I18n.t("saver.saved", target.getFileName().toString())));
         assertTrue(Files.size(target) > 0, "saved where the person chose");
     }
 

@@ -138,4 +138,14 @@ final class Rows {
     static String replying(Message m) {
         return m.outgoing() ? I18n.t("composer.replyingSelf") : I18n.t("composer.replying", m.senderName());
     }
+
+    /** What the clipboard holds as text now. */
+    static String clipboard() throws InterruptedException {
+        return FxWait.fx(() -> String.valueOf(javafx.scene.input.Clipboard.getSystemClipboard().getString()));
+    }
+
+    /** The notice the window shows now, or "": on the UI thread, for an until's condition, which may only look. */
+    static String toastNow(PersonWindow w) {
+        return w.view.lookup(".toast") instanceof javafx.scene.control.Label l && l.isVisible() && l.getText() != null ? l.getText() : "";
+    }
 }
