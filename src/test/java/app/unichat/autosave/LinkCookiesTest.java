@@ -3,8 +3,6 @@ package app.unichat.autosave;
 import instatray.core.Link;
 import instatray.core.Site;
 import org.junit.jupiter.api.Test;
-import org.junit.jupiter.api.condition.DisabledOnOs;
-import org.junit.jupiter.api.condition.OS;
 import org.junit.jupiter.api.io.TempDir;
 
 import java.io.IOException;
@@ -102,7 +100,6 @@ class LinkCookiesTest {
     }
 
     @Test
-    @DisabledOnOs(OS.WINDOWS) // owner-only is checked with POSIX modes
     void theSessionsFileIsOwnerOnlyAndGoneWhenTheRunEnds() throws Exception {
         Path file;
         try (LinkCookies.Run run = open(POST, sources(LinkCookiesTest::bothSignedIn))) {

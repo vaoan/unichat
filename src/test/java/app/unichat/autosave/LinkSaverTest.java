@@ -6,8 +6,6 @@ import instatray.core.Site;
 import instatray.core.Tools;
 import java.io.IOException;
 import org.junit.jupiter.api.Test;
-import org.junit.jupiter.api.condition.DisabledOnOs;
-import org.junit.jupiter.api.condition.OS;
 import org.junit.jupiter.api.io.TempDir;
 
 import java.nio.file.Files;
@@ -46,7 +44,6 @@ class LinkSaverTest {
     }
 
     @Test
-    @DisabledOnOs(OS.WINDOWS) // the fake tool is a shell script
     void aLinkIsSavedInTheChatsFolderWithTheMessagesIdAndSaysHowFarItGot() throws Exception {
         List<Double> progress = new ArrayList<>();
         Failure failed = LinkSaver.save("https://www.youtube.com/watch?v=dQw4w9WgXcQ", dir.resolve("Ana"), "abc", progress::add,
@@ -57,7 +54,6 @@ class LinkSaverTest {
     }
 
     @Test
-    @DisabledOnOs(OS.WINDOWS)
     void textThatIsntAWebAddressNeverReachesATool() throws Exception {
         Tools tools = fakeYtDlp();
         Failure why = LinkSaver.save("--exec=rm -rf ~", dir.resolve("Ana"), "abc", p -> { }, tools, downloadsOnly());
@@ -128,7 +124,6 @@ class LinkSaverTest {
      * engine (before core-1.0.2) took for a failure worth retrying; Unichat tried one for days.
      */
     @Test
-    @DisabledOnOs(OS.WINDOWS) // the fake tool is a shell script
     void aPostOfPhotosOnlyIsntTriedAgain() throws Exception {
         Tools tools = fakeYtDlp("""
                 echo "[download] Downloading item 1 of 2"
@@ -164,7 +159,6 @@ class LinkSaverTest {
     }
 
     @Test
-    @DisabledOnOs(OS.WINDOWS) // the fake tool is a shell script
     void anInstagramPostIsSavedWithInstagramsSessionAndOnlyThat() throws Exception {
         Failure why = LinkSaver.save("https://www.instagram.com/p/DWFGzEJjko4/", dir.resolve("Ana"), "abc", p -> { },
                 keepingTheJar(SAVES), withSessions(LinkCookiesTest::bothSignedIn));
@@ -176,7 +170,6 @@ class LinkSaverTest {
     }
 
     @Test
-    @DisabledOnOs(OS.WINDOWS)
     void aFacebookReelIsSavedWithFacebooksSessionOnly() throws Exception {
         Failure why = LinkSaver.save("https://www.facebook.com/reel/123456789", dir.resolve("Ana"), "abc", p -> { },
                 keepingTheJar(SAVES), withSessions(LinkCookiesTest::bothSignedIn));
@@ -188,7 +181,6 @@ class LinkSaverTest {
     }
 
     @Test
-    @DisabledOnOs(OS.WINDOWS)
     void aFailedRunLeavesNoSessionFileAndNeverTellsItsValues() throws Exception {
         Tools tools = keepingTheJar("""
                 echo "WARNING: $(cat "$FAKE_OUT/.jar" | tr '\\t\\n' '  ')" >&2
@@ -217,7 +209,6 @@ class LinkSaverTest {
     }
 
     @Test
-    @DisabledOnOs(OS.WINDOWS) // the fake tool is a shell script, the pipe a FIFO
     void aStoppedRunLeavesNoSessionFile() throws Exception {
         Path started = app.unichat.Fifos.at(dir.resolve("started"));
         Tools tools = keepingTheJar("echo go > \"" + started + "\"\nexec sleep 60\n");
@@ -240,7 +231,6 @@ class LinkSaverTest {
     }
 
     @Test
-    @DisabledOnOs(OS.WINDOWS)
     void aCookiesFileInDownloadsWinsOverTheSession() throws Exception {
         LinkCookies.Sources from = withSessions(LinkCookiesTest::bothSignedIn);
         Files.writeString(from.downloads().resolve("instagram.com_cookies.txt"),
@@ -252,7 +242,6 @@ class LinkSaverTest {
     }
 
     @Test
-    @DisabledOnOs(OS.WINDOWS)
     void aLookAlikeHostOrNoSessionGetsNoCookiesAtAll() throws Exception {
         for (String url : List.of("https://evil-instagram.com/p/DWFGzEJjko4/", "https://instagram.com.evil/p/DWFGzEJjko4/")) {
             assertNull(LinkSaver.save(url, dir.resolve("Ana"), "abc", p -> { }, keepingTheJar(SAVES), withSessions(LinkCookiesTest::bothSignedIn)), url);
