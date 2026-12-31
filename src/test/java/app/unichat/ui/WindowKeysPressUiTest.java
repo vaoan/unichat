@@ -217,6 +217,6 @@ class WindowKeysPressUiTest {
         pw.person.press(pw.find(".chat-list"));
         command(pw, "cerrar", I18n.t("main.cmd.logout"));
         FxWait.until("logged out", () -> loggedOut.get() == 1);
-        assertTrue(loggedOut.get() == 1);
+        assertEquals(1, loggedOut.get());
     }
 }

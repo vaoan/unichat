@@ -11,7 +11,7 @@ import org.junit.jupiter.api.extension.ExtensionContext;
  * its still play button instead of playing, and the tests waiting for it to play ran out of time. A test about the
  * computer's answers sets its own probe after this, as {@code SystemLookTest} does.
  */
-public final class NoMachineLook implements BeforeAllCallback, BeforeEachCallback { // NOPMD: TestClassWithoutTestCases, a helper for tests, not one
+public final class NoMachineLook implements BeforeAllCallback, BeforeEachCallback {
     @Override
     public void beforeAll(ExtensionContext context) {
         SystemLook.probe(SystemLookAnswers::no);

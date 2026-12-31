@@ -79,7 +79,7 @@ class VideoControlsPressUiTest {
     }
 
     /** A clip of {@link #SECONDS} s, small, so it's quick to make. */
-    private Path clip() throws Exception {
+    private Path clip() throws java.io.IOException {
         Path f = dir.resolve("clip.mp4");
         var enc = org.jcodec.api.awt.AWTSequenceEncoder.createSequenceEncoder(f.toFile(), 25);
         for (int i = 0; i < SECONDS * 25; i++) { // 25 a second: a frame step (1/30 s) lands on another frame
@@ -95,7 +95,7 @@ class VideoControlsPressUiTest {
     }
 
     /** The viewer playing the clip, its player returned. */
-    private MediaPlayer playing() throws Exception {
+    private MediaPlayer playing() throws java.io.IOException, InterruptedException {
         Path clip = clip();
         Stage v = FxWait.fx(() -> VideoViewer.show(Present.of(owner), CompletableFuture.completedFuture(clip), "clip",
                 saves::incrementAndGet, elsewhere::add));

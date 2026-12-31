@@ -19,6 +19,7 @@ import java.util.List;
 import java.util.concurrent.CopyOnWriteArrayList;
 import java.util.concurrent.atomic.AtomicInteger;
 
+import static org.junit.jupiter.api.Assertions.assertInstanceOf;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertThrows;
@@ -152,7 +153,7 @@ class PersonUiTest {
         FxWait.onFx(() -> java.util.Objects.requireNonNull(plain).setOnAction(e -> { throw new IllegalStateException("broken"); }));
         p().press(java.util.Objects.requireNonNull(plain));
         AssertionError caught = assertThrows(AssertionError.class, p()::noErrors);
-        assertTrue(caught.getCause() instanceof IllegalStateException, "" + caught.getCause());
+        assertInstanceOf(IllegalStateException.class, caught.getCause());
         p().forget(); // its throw was this test's point
     }
 }

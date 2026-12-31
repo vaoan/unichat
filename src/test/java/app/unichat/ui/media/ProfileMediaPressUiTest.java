@@ -30,6 +30,7 @@ import java.util.List;
 import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.atomic.AtomicReference;
 
+import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
@@ -124,7 +125,7 @@ class ProfileMediaPressUiTest {
         Node tile = FxWait.fx(() -> Present.of(pane).lookup(".media-thumb-tile"));
         Person.reachable(tile);
         p.opensByRightPress(tile).staysWhilePointerLeaves().dismiss();
-        assertEquals(null, jumped.get(), "Esc went nowhere");
+        assertNull(jumped.get(), "Esc went nowhere");
         Person.Opened menu = p.opensByRightPress(tile).staysWhilePointerLeaves();
         assertEquals(List.of(I18n.t("info.goToMessage")), FxWait.fx(menu::texts));
         menu.choose(I18n.t("info.goToMessage"));

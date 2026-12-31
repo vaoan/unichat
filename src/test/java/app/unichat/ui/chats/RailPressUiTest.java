@@ -65,7 +65,7 @@ class RailPressUiTest {
         PersonWindow pw = w();
         Node whatsapp = ChatsPress.rail(pw, Network.WHATSAPP.displayName());
         Person.Opened menu = pw.person.opensByRightPress(whatsapp).staysWhilePointerLeaves();
-        assertTrue(FxWait.fx(menu::texts).contains(I18n.t("rail.addAnother", Network.WHATSAPP.displayName())), "" + FxWait.fx(menu::texts));
+        assertTrue(FxWait.fx(menu::texts).contains(I18n.t("rail.addAnother", Network.WHATSAPP.displayName())), String.valueOf(FxWait.fx(menu::texts)));
         menu.dismiss();
         assertEquals(WindowState.View.INBOX, ChatsPress.place(pw).view(), "nothing chosen, nothing moved");
     }
@@ -80,7 +80,7 @@ class RailPressUiTest {
         Node second = pw.find("an account's chip", n -> n.getStyleClass().contains("account-chip") && n instanceof ToggleButton t
                 && !I18n.t("chatList.allAccounts").equals(t.getText()));
         Person.accessible(second);
-        assertFalse(FxWait.fx(() -> ((ToggleButton) second).isSelected()), "all of them at first");
+        assertFalse(FxWait.fx(((ToggleButton) second)::isSelected), "all of them at first");
         pw.person.press(second);
         FxWait.until("one account's chats", () -> ChatsPress.place(pw).accountId() != null);
         Node all = pw.find("all accounts' chip", n -> n.getStyleClass().contains("account-chip") && n instanceof ToggleButton t

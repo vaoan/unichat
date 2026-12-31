@@ -442,7 +442,7 @@ public final class Person {
         String said = FxWait.fx(() -> {
             if (n.getAccessibleText() != null && !n.getAccessibleText().isBlank()) return n.getAccessibleText();
             if (n instanceof Labeled l && l.getText() != null && !l.getText().isBlank()) return l.getText();
-            if (n instanceof javafx.scene.control.Control c && c.getTooltip() != null) return c.getTooltip().getText();
+            if (n instanceof Control c && c.getTooltip() != null) return c.getTooltip().getText();
             return "";
         });
         assertFalse(said == null || said.isBlank(), "a screen reader says nothing for " + n);

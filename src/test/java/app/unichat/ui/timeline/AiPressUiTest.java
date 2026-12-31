@@ -85,8 +85,8 @@ class AiPressUiTest {
                 && n.getPseudoClassStates().contains(javafx.css.PseudoClass.getPseudoClass("selected"))));
         p().shortcut(KeyCode.I);
         FxWait.until("⌘I from the list writes it too", () -> "Borrador".equals(box.getText()));
-        FxWait.until("the box has the keyboard to send it", () -> box.isFocused());
-        assertTrue(asked.stream().filter("draft"::equals).count() >= 2, "" + asked);
+        FxWait.until("the box has the keyboard to send it", box::isFocused);
+        assertTrue(asked.stream().filter("draft"::equals).count() >= 2, String.valueOf(asked));
     }
 
     @Test
@@ -103,6 +103,6 @@ class AiPressUiTest {
         p().type("otra vez");
         p().shortcut(KeyCode.O);
         FxWait.until("⌘O corrects it too", () -> "Corregido.".equals(box.getText()));
-        assertTrue(asked.stream().filter("fix"::equals).count() >= 2, "" + asked);
+        assertTrue(asked.stream().filter("fix"::equals).count() >= 2, String.valueOf(asked));
     }
 }

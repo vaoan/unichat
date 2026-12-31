@@ -166,8 +166,8 @@ class TimelineBarsPressUiTest {
             assertEquals(I18n.t("uploadBar.close"), FxWait.fx(close::getAccessibleText));
             Person.reachable(close);
             person.press(close);
-            assertEquals(2, pressed.size(), "" + pressed);
-            assertTrue(pressed.get(1).startsWith("uploads/"), "" + pressed);
+            assertEquals(2, pressed.size(), String.valueOf(pressed));
+            assertTrue(pressed.get(1).startsWith("uploads/"), String.valueOf(pressed));
         } finally {
             person.close();
         }

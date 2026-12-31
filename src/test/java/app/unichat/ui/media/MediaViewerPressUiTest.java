@@ -69,7 +69,7 @@ class MediaViewerPressUiTest {
     }
 
     /** The viewer over {@code count} pictures, open on {@code start}, its picture drawn and the keyboard on it. */
-    private Stage viewer(int count, int start) throws Exception {
+    private Stage viewer(int count, int start) throws java.io.IOException, InterruptedException {
         List<MediaViewer.Item> items = new ArrayList<>();
         for (int i = 1; i <= count; i++) {
             Path f = dir.resolve("foto" + i + ".png");

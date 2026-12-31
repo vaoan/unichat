@@ -90,7 +90,7 @@ class ControlCoverageTest {
     @Test
     void theInventoryFindsTheHoverBarsButtons() {
         Set<String> keys = ControlInventory.sites().stream().map(ControlInventory.Control::key).collect(Collectors.toSet());
-        assertTrue(keys.containsAll(List.of("timeline/MessageActionsUi.java:message.more", "timeline/MessageActionsUi.java:message.react")), "" + keys);
+        assertTrue(keys.containsAll(List.of("timeline/MessageActionsUi.java:message.more", "timeline/MessageActionsUi.java:message.react")), String.valueOf(keys));
         assertTrue(keys.stream().noneMatch(ControlInventory.NOT_CONTROLS::containsKey), "factories aren't controls");
         assertEquals(keys.size(), ControlInventory.sites().size(), "every key names one control");
     }

@@ -25,6 +25,7 @@ import java.util.List;
 import static app.unichat.ui.timeline.ComposerHands.box;
 import static app.unichat.ui.timeline.ComposerHands.selected;
 import static app.unichat.ui.timeline.ComposerHands.text;
+import static org.junit.jupiter.api.Assertions.assertNotEquals;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
@@ -119,7 +120,7 @@ class FormatMenuPressUiTest {
         String expected = app.unichat.service.WindowViews.of(w().svc).composing().box("format-menu-press")
                 .format(PersonWindow.FAMILY, "BOLD", "hola mundo", 5, 10).text();
         assertEquals(expected, text(b()));
-        assertTrue(!expected.equals("hola mundo"), "bold is offered here");
+        assertNotEquals("hola mundo", expected, "bold is offered here");
     }
 
     private Node item(String text) throws InterruptedException {

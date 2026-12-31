@@ -17,7 +17,7 @@ import java.util.concurrent.atomic.AtomicBoolean;
  * headless one doesn't, and GStreamer's player (JavaFX's media) crashes the JVM when it's disposed on a thread without it.
  * Done once, as soon as a test's setup has started JavaFX, before the test or its clean-up disposes a player.
  */
-public final class WindowsFxThread implements InvocationInterceptor { // NOPMD: TestClassWithoutTestCases, a helper for tests, not one
+public final class WindowsFxThread implements InvocationInterceptor {
     static final boolean WINDOWS = System.getProperty("os.name", "").toLowerCase(Locale.ROOT).startsWith("windows");
     private static final AtomicBoolean DONE = new AtomicBoolean();
 
@@ -40,7 +40,7 @@ public final class WindowsFxThread implements InvocationInterceptor { // NOPMD: 
     }
 
     /** OLE on the UI thread, once it's there; nothing off Windows, or before JavaFX started. */
-    static void ole() throws Exception {
+    static void ole() throws InterruptedException {
         if (!WINDOWS || DONE.get()) return;
         Integer result = LeftoverWindows.onFx(() -> Ole32.LIB.OleInitialize(Pointer.NULL));
         if (result == null) return; // no UI thread yet: the next step tries again

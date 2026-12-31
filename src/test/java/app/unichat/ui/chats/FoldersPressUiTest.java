@@ -85,7 +85,7 @@ class FoldersPressUiTest {
         Person.reachable(cancel);
         w().person.press(cancel);
         FxWait.until("the question went", () -> !ChatsPress.overlayOpen(w()));
-        assertFalse(names().contains("Nada"), "" + names());
+        assertFalse(names().contains("Nada"), String.valueOf(names()));
     }
 
     @Test
@@ -103,7 +103,7 @@ class FoldersPressUiTest {
         assertTrue(o.contains(b.getMinX() - 20, b.getMinY() - 20), "the point is on the overlay");
         p.pressHere();
         FxWait.until("the question went", () -> !ChatsPress.overlayOpen(w()));
-        assertFalse(names().contains("Fuera"), "" + names());
+        assertFalse(names().contains("Fuera"), String.valueOf(names()));
     }
 
     @Test

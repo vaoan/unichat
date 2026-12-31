@@ -45,10 +45,10 @@ class MessageMediaPressUiTest {
     /** Transcripts the test decides: none yet, each asked for written down. */
     private final class Asked implements Transcription {
         @Override public @Nullable Transcript state(@Nullable String mediaUrl) { return null; }
-        @Override public void addListener(Runnable l) { }
-        @Override public void removeListener(Runnable l) { }
+        @Override public void addListener(Runnable l) { } // nothing loads in this fake
+        @Override public void removeListener(Runnable l) { } // nothing loads in this fake
         @Override public void request(String mediaUrl) { transcribing.add(mediaUrl); }
-        @Override public void requestAhead(String mediaUrl) { }
+        @Override public void requestAhead(String mediaUrl) { } // nothing to fetch ahead
         @Override public @Nullable String await(String mediaUrl, java.time.Duration timeout) { return null; }
     }
 

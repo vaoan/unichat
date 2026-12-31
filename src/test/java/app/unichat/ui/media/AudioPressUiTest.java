@@ -31,6 +31,7 @@ import java.util.List;
 import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.CopyOnWriteArrayList;
 
+import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;
@@ -144,6 +145,6 @@ class AudioPressUiTest {
         p.press(close);
         FxWait.until("stopped: nothing plays", () -> Present.of(playback).current() == null);
         assertTrue(FxWait.fx(() -> !Present.of(bar).isVisible()), "the bar goes");
-        assertEquals(null, state());
+        assertNull(state());
     }
 }

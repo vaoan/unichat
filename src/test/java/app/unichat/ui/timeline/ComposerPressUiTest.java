@@ -11,7 +11,6 @@ import app.unichat.ui.Person;
 import app.unichat.ui.PersonWindow;
 import javafx.scene.Node;
 import javafx.scene.control.TextArea;
-import javafx.scene.input.ClipboardContent;
 import javafx.scene.input.KeyCode;
 import org.jspecify.annotations.Nullable;
 import org.junit.jupiter.api.AfterEach;
@@ -23,6 +22,7 @@ import static app.unichat.ui.timeline.ComposerHands.box;
 import static app.unichat.ui.timeline.ComposerHands.inComposer;
 import static app.unichat.ui.timeline.ComposerHands.selected;
 import static app.unichat.ui.timeline.ComposerHands.text;
+import static org.junit.jupiter.api.Assertions.assertNotEquals;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
@@ -59,7 +59,7 @@ class ComposerPressUiTest {
     private TextArea writeIn() throws InterruptedException {
         TextArea box = box(w());
         p().press(box);
-        FxWait.until("the box has the keyboard", () -> box.isFocused());
+        FxWait.until("the box has the keyboard", box::isFocused);
         return box;
     }
 
@@ -99,14 +99,12 @@ class ComposerPressUiTest {
         p().press(row);
         FxWait.until("the box lost the keyboard", () -> !box.isFocused());
         p().shortcut(KeyCode.L);
-        FxWait.until("⌘L: the box has the keyboard", () -> box.isFocused());
+        FxWait.until("⌘L: the box has the keyboard", box::isFocused);
 
         p().press(row);
         FxWait.until("the box lost the keyboard", () -> !box.isFocused());
         FxWait.onFx(() -> {
-            ClipboardContent c = new ClipboardContent();
-            c.putString("pegado");
-            javafx.scene.input.Clipboard.getSystemClipboard().setContent(c);
+            javafx.scene.input.Clipboard.getSystemClipboard().setContent(java.util.Map.of(javafx.scene.input.DataFormat.PLAIN_TEXT, "pegado"));
         });
         p().shortcut(KeyCode.V);
         FxWait.until("⌘V pastes into the box", () -> box.getText().endsWith("pegado"));
@@ -198,7 +196,7 @@ class ComposerPressUiTest {
             assertEquals("mundo", selected(box));
             p().shortcut(k.keys().toArray(KeyCode[]::new));
             String expected = core.format(PersonWindow.FAMILY, k.id(), "hola mundo", 5, 10).text();
-            assertFalse(expected.equals("hola mundo"), k.id() + " is offered in this chat");
+            assertNotEquals("hola mundo", expected, k.id() + " is offered in this chat");
             assertEquals(expected, text(box), k.id() + "'s key");
         }
     }
@@ -212,7 +210,7 @@ class ComposerPressUiTest {
         Node clip = w().control(app.unichat.support.I18n.t("composer.attach"));
         Person.reachable(clip);
         Person.Opened menu = p().opens(clip).staysWhilePointerLeaves();
-        assertTrue(FxWait.fx(menu::texts).contains(app.unichat.support.I18n.t("composer.attach.file")), "" + FxWait.fx(menu::texts));
+        assertTrue(FxWait.fx(menu::texts).contains(app.unichat.support.I18n.t("composer.attach.file")), String.valueOf(FxWait.fx(menu::texts)));
         menu.dismiss();
     }
 

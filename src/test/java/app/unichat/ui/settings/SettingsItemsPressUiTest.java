@@ -118,7 +118,7 @@ class SettingsItemsPressUiTest {
 
     /** The node inside {@code in} whose text, or accessible text, is {@code text}. */
     private static Node named(Node in, String text) throws InterruptedException {
-        return FxWait.fx(() -> ((Parent) in).lookupAll("*").stream().filter(n -> text.equals(n.getAccessibleText())
+        return FxWait.fx(() -> in.lookupAll("*").stream().filter(n -> text.equals(n.getAccessibleText())
                 || (n instanceof Labeled l && text.equals(l.getText()))).findFirst().orElseThrow());
     }
 
@@ -141,7 +141,7 @@ class SettingsItemsPressUiTest {
         Person.reachable(chip);
         p().press(swatch);
         assertEquals(List.of("set choice=b"), told());
-        assertTrue(FxWait.fx(() -> ((ToggleButton) swatch).isSelected()), "the colour is the one chosen");
+        assertTrue(FxWait.fx(((ToggleButton) swatch)::isSelected), "the colour is the one chosen");
         p().press(chip);
         assertEquals(List.of("set choice=b", "set choice=a"), told());
         assertTrue(FxWait.fx(() -> ((ToggleButton) chip).isSelected() && !((ToggleButton) swatch).isSelected()), "one chosen at a time");

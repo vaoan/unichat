@@ -16,6 +16,7 @@ import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.condition.EnabledIfSystemProperty;
 
+import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 /** The open chat's header, pressed as a person does: the chat's panel, favourite, archive, its menu, its server. */
@@ -109,7 +110,7 @@ class ThreadHeaderPressUiTest {
         Node more = w.control(I18n.t("thread.moreOptions"));
         Person.reachable(more);
         Person.Opened menu = p().opens(more).staysWhilePointerLeaves();
-        assertTrue(!FxWait.fx(menu::texts).isEmpty(), "the chat's menu, as the core offers it");
+        assertFalse(FxWait.fx(menu::texts).isEmpty(), "the chat's menu, as the core offers it");
         menu.dismiss();
     }
 
@@ -124,6 +125,6 @@ class ThreadHeaderPressUiTest {
             Node space = w.view.lookup(".space-view");
             return space != null && space.isVisible() && space.getScene() != null;
         });
-        assertTrue(!infoShown(), "its own click: the names' (the chat's panel) isn't run too");
+        assertFalse(infoShown(), "its own click: the names' (the chat's panel) isn't run too");
     }
 }
