@@ -47,8 +47,8 @@ class TimelinePointerPressUiTest {
         Node list = w.find(".timeline");
         Node down = w.find(".jump-down");
         FxWait.until("opened, it follows the newest", () -> !down.isVisible() && shown(w.view.lookup(".following-badge")));
+        // The robot's negative notches come as a positive deltaY, which the list takes as up: towards older ones.
         w.person.wheel(list, -3);
-        if (!FxWait.fx(down::isVisible)) w.person.wheel(list, 3); // which way a turn scrolls depends on the system
         FxWait.until("turned towards older ones, the way back down is offered", down::isVisible);
         assertFalse(FxWait.fx(() -> shown(w.view.lookup(".following-badge"))), "and it no longer says it's up to date");
     }
