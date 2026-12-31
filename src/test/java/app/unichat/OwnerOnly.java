@@ -20,8 +20,8 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 /**
  * What owner-only means on this system ({@code support/SafeFile.ownerOnly}, {@code support/Folders.ownerOnly}), asserted.
  * POSIX: the mode, {@code rw-------} for a file and {@code rwx------} for a folder. Windows: one entry and nothing
- * inherited from the folder, allowing everything to this account ({@code %USERDOMAIN%\user.name}) alone; a folder's
- * entry passes on to what's made in it.
+ * inherited from the folder, allowing everything to this account alone (the domain in {@code %USERDOMAIN%}, a
+ * backslash and {@code user.name}); a folder's entry passes on to what's made in it.
  */
 public final class OwnerOnly {
     private OwnerOnly() {}
