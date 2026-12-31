@@ -120,8 +120,11 @@ class TimelineBarsPressUiTest {
         Node veil = Rows.in(w, m, ".html-spoiler");
         Person.reachable(veil);
         w.person.press(veil);
-        FxWait.until("what it hid shows", () -> Rows.cell(w, m) instanceof javafx.scene.control.ListCell<?> c && c.lookup(".html-spoiler") == null
-                && c.lookupAll(".text").stream().anyMatch(n -> n instanceof javafx.scene.text.Text t && t.getText().contains("secreto")));
+        FxWait.until("what it hid shows", () -> {
+            javafx.scene.control.ListCell<?> c = Rows.cell(w, m);
+            return c != null && c.lookup(".html-spoiler") == null
+                    && c.lookupAll(".text").stream().anyMatch(n -> n instanceof javafx.scene.text.Text t && t.getText().contains("secreto"));
+        });
     }
 
     /** {@code bar} on a window of its own, its presses told to {@code pressed} as "task/action". */
