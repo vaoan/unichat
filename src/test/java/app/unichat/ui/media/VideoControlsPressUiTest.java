@@ -185,6 +185,12 @@ class VideoControlsPressUiTest {
         assertTrue(FxWait.fx(v::isAlwaysOnTop), "on top");
         press(I18n.t("video.onTopOff"));
         assertFalse(FxWait.fx(v::isAlwaysOnTop), "not on top");
+        // At the screen's corner first: the headless screen copies a window's last frame at its place, and one leaving full
+        // screen at 1000 x 1000 where the viewer was ran past the screen's edge (IndexOutOfBounds on the UI thread).
+        FxWait.onFx(() -> {
+            v.setX(0);
+            v.setY(0);
+        });
         press(I18n.t("video.fullScreen"));
         FxWait.until("full screen", v::isFullScreen);
         press(I18n.t("video.exitFullScreen"));
