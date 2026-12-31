@@ -16,6 +16,11 @@ final class MediaPlayers {
     private static final Duration READY_WITHIN = Duration.seconds(5);
     /** How long a player let go may take to say it stopped before it's disposed anyway. */
     private static final Duration STOPPED_WITHIN = Duration.seconds(5);
+    /**
+     * How long a player stopped while paused or ready is watched for a play already on its way (asked for just before)
+     * before it's disposed: nothing else can start its timer again.
+     */
+    private static final Duration QUIET_WITHIN = Duration.millis(300);
     /** Players disposed at that limit, never heard stopped. */
     private static final java.util.Set<MediaPlayer> UNHEARD =
             java.util.Collections.synchronizedSet(java.util.Collections.newSetFromMap(new java.util.WeakHashMap<>()));
@@ -55,7 +60,8 @@ final class MediaPlayers {
      * player's end can take its time, the sound device). JavaFX updates a player's time from a timer on the FX thread,
      * which a PLAYING status (each loop of a GIF) starts again; disposed elsewhere meanwhile, that update read the native
      * player dispose had emptied ("this.gstMedia is null", Windows). Stopped and heard stopped first, nothing starts it
-     * again, so disposing can't race it. FX thread.
+     * again, so disposing can't race it. One that wasn't playing (paused, ready, not ready yet) is stopped at once and
+     * may never say so (Linux): it goes once it's ready, or once no PLAYING already on its way came. FX thread.
      */
     static void letGo(MediaPlayer p) {
         if (!Platform.isFxApplicationThread()) throw new IllegalStateException("A player is let go from the FX thread");
@@ -73,25 +79,35 @@ final class MediaPlayers {
         // Not ready yet: the stop below drops any play asked for, so at READY it has never played and never will. On
         // Linux a stop then says nothing more (no STOPPED): READY itself is the end of it (CI waited for good).
         boolean neverReady = was == null || was == MediaPlayer.Status.UNKNOWN;
+        // Paused or ready: the stop below ends it there and then (its timer gone); on Linux one ready that never played
+        // says nothing more either (it waited out the limit): disposed once no play already on its way is heard.
+        boolean settled = was == MediaPlayer.Status.PAUSED || was == MediaPlayer.Status.READY;
         boolean[] gone = {false};
         PauseTransition deadline = new PauseTransition(STOPPED_WITHIN);
+        PauseTransition quiet = new PauseTransition(QUIET_WITHIN);
         Runnable once = () -> {
             if (gone[0]) return;
             gone[0] = true;
             deadline.stop();
+            quiet.stop();
             dispose(p);
         };
         p.statusProperty().addListener((o, a, st) -> { // lesson-ok: player-status-heard-off-fx, it ignores DISPOSED and acts on the FX thread only
             if (gone[0] || !Platform.isFxApplicationThread()) return;
             if (stopped(st) || (neverReady && st == MediaPlayer.Status.READY)) once.run();
-            else if (st != MediaPlayer.Status.UNKNOWN) p.stop(); // ready, or a PLAYING already on its way: stopped (again)
+            else if (st != MediaPlayer.Status.UNKNOWN) {
+                if (st == MediaPlayer.Status.PLAYING || st == MediaPlayer.Status.STALLED) quiet.stop(); // it plays: heard stopped, or the limit
+                p.stop(); // ready, or a PLAYING already on its way: stopped (again)
+            }
         });
         deadline.setOnFinished(e -> {
             if (!gone[0]) UNHEARD.add(p);
             once.run();
         });
+        quiet.setOnFinished(e -> once.run());
         deadline.play();
         p.stop();
+        if (settled) quiet.play();
     }
 
     /**
