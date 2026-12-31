@@ -22,6 +22,9 @@ class KeptChoicesWiringTest {
             svc.start();
             try {
                 changes.until("the first sync dispatched", () -> svc.chat("!tg:example.org") != null);
+                // The chats are in for what's kept only once the sync is read whole: a chat left before then isn't
+                // kept by its key (it failed now and then on CI, release/1.5.5 too).
+                changes.until("the chats are in", () -> svc.leftChats().here() != null);
                 String key = Present.of(Present.of(svc.chat("!tg:example.org")).prefKey());
                 svc.leaveChat("!tg:example.org").get();
                 assertNull(svc.chat("!tg:example.org"));
