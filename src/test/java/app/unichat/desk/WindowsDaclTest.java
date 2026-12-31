@@ -55,9 +55,10 @@ class WindowsDaclTest {
         run("subst", drive, dir.toString());
         try {
             Path folder = Files.createDirectories(Path.of(drive + "\\data"));
-            Files.writeString(folder.resolve("old.txt"), "");
+            Path old = Files.writeString(folder.resolve("old.txt"), "");
             OwnerAcl.restrict(folder, true);
             OwnerOnly.folder(folder);
+            OwnerOnly.tookItsFolders(old); // the walk's bounds are the drive's real volume, as its handles say
             app.unichat.support.SafeFile.at(folder.resolve("secrets.properties")).ownerOnly().write("k=v".getBytes(StandardCharsets.UTF_8));
             OwnerOnly.file(folder.resolve("secrets.properties"));
         } finally {
