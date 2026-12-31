@@ -14,7 +14,6 @@ import javafx.scene.Parent;
 import javafx.scene.control.Button;
 import javafx.scene.control.ListView;
 import javafx.scene.input.KeyCode;
-import javafx.scene.layout.VBox;
 import org.jspecify.annotations.Nullable;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
@@ -137,6 +136,26 @@ class EmojiPressUiTest {
         assertEquals(List.of(first, first), picked, "Space held: once, again after it was let go");
     }
 
+    /**
+     * Enter held on one emoji and let go on another (the focus moved meanwhile): the next Enter there picks. Let go
+     * elsewhere, the first never hears its release.
+     */
+    @Test
+    @Covers("key:CHOOSE")
+    void aChooseKeyLetGoElsewherePicksAgainOnItsNextPress() throws Exception {
+        EmojiGrid g = grid();
+        p().press(g.searchField());
+        p().keys(KeyCode.DOWN);
+        String first = FxWait.fx(() -> emojiOf(focused(g)));
+        p().down(KeyCode.ENTER);
+        p().keys(KeyCode.RIGHT); // the focus moves on while Enter is down
+        p().up(KeyCode.ENTER);
+        assertEquals(List.of(first), picked, "picked once, at its press");
+        p().keys(KeyCode.LEFT);
+        p().keys(KeyCode.ENTER);
+        assertEquals(List.of(first, first), picked, "back on it, Enter picks again");
+    }
+
     /** Typed in the search, Enter takes the first found. */
     @Test
     @Covers("key:CHOOSE")
@@ -149,23 +168,37 @@ class EmojiPressUiTest {
         assertEquals(List.of("🫠"), picked);
     }
 
+    /** A favourite emoji's tile, as the Favourites tab draws it: pressed it's picked, and its menu stays and does what it says. */
     @Test
-    @Covers({"emoji/EmojiPicker.java:button.b", "emoji/LibraryMenu.java:attach.tile.setOnContextMenuRequested", "emoji/LibraryMenu.java:menu.site"})
-    void anEmojisButtonPicksItAndItsMenuStaysAndDoesWhatItSays() throws Exception {
+    @Covers({"emoji/FavoritesPane.java:tile.site", "emoji/LibraryMenu.java:attach.tile.setOnContextMenuRequested", "emoji/LibraryMenu.java:menu.site"})
+    void aFavouriteEmojisTilePicksItAndItsMenuStaysAndDoesWhatItSays() throws Exception {
         Picks k = Present.of(picks);
-        VBox root = shown(FxWait.fx(() -> new VBox(EmojiPicker.button("😀", picked::add, k, t -> { }))), 300, 200);
-        Button b = FxWait.fx(() -> (Button) root.getChildren().getFirst());
+        MediaLibrary.Item item = MediaLibrary.emoji("😀");
+        Present.of(library).toggleFavorite(item);
+        MockChatService svc = new MockChatService();
+        FavoritesPane pane = shown(FxWait.fx(() -> {
+            FavoritesPane f = new FavoritesPane(k, new StickerGrid(svc, k, () -> null, t -> { }), new GifGrid(svc, k, () -> null, t -> { }),
+                    picked::add, t -> { });
+            f.refresh();
+            return f;
+        }), 400, 400);
+        FxWait.until("the favourite drawn", () -> tileOf(pane, "😀") != null);
+        Button b = Present.of(FxWait.fx(() -> tileOf(pane, "😀")));
         Person.reachable(b);
         p().press(b);
         assertEquals(List.of("😀"), picked);
 
         // Its menu is the window's root's (its styles), opened over the emoji.
-        p().opensByRightPress(b, root).staysWhilePointerLeaves().dismiss();
-        MediaLibrary.Item item = MediaLibrary.emoji("😀");
-        Picks.ItemChoice favourite = k.menu(item, null).stream().filter(c -> c.act() == Picks.Act.FAVORITE).findFirst().orElseThrow();
-        Person.Opened menu = p().opensByRightPress(b, root).staysWhilePointerLeaves();
-        menu.choose(favourite.label());
+        p().opensByRightPress(b, pane).staysWhilePointerLeaves().dismiss();
+        Picks.ItemChoice unfavourite = k.menu(item, null).stream().filter(c -> c.act() == Picks.Act.FAVORITE).findFirst().orElseThrow();
+        Person.Opened menu = p().opensByRightPress(b, pane).staysWhilePointerLeaves();
+        menu.choose(unfavourite.label());
         menu.closed();
-        FxWait.until("a favourite now", () -> Present.of(library).isFavorite(item));
+        FxWait.until("no longer a favourite", () -> !Present.of(library).isFavorite(item));
+    }
+
+    private static @Nullable Button tileOf(javafx.scene.Parent pane, String emoji) {
+        return pane.lookupAll(".emoji-button").stream().filter(n -> n instanceof Button b && emoji.equals(b.getText()) && b.isVisible())
+                .map(Button.class::cast).findFirst().orElse(null);
     }
 }
