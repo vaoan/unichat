@@ -1,5 +1,6 @@
 package app.unichat.support;
 
+import app.unichat.OwnerOnly;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
 
@@ -57,9 +58,7 @@ class FoldersTest {
     void aPrivateFolderIsTheOwnersAlone(@TempDir Path tmp) throws Exception {
         Path made = Folders.ownerOnly(tmp.resolve("texts/here"));
         assertTrue(Files.isDirectory(made));
-        if (made.getFileSystem().supportedFileAttributeViews().contains("posix")) {
-            assertEquals("rwx------", PosixFilePermissions.toString(Files.getPosixFilePermissions(made)));
-        }
+        OwnerOnly.folder(made);
         assertEquals(made, Folders.ownerOnly(made), "there already: fine");
     }
 
