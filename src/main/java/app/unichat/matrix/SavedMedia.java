@@ -47,6 +47,8 @@ final class SavedMedia {
     /** The favourites with their copy here, as last seen. */
     private final Set<String> have = ConcurrentHashMap.newKeySet();
     private volatile @Nullable Runnable heard;
+    /** Its session ended: no keep, retry or copy from now on (a retry already due finds this and does nothing). */
+    private volatile boolean stopped;
 
     SavedMedia(Path dir, Function<String, CompletableFuture<Path>> fetch, Function<String, String> names, Executor io, long retrySeconds) {
         this(dir, fetch, names, io, retrySeconds, StickerPreviews::make, PREVIEWER);
@@ -168,6 +170,7 @@ final class SavedMedia {
 
     /** These are the favourites from now on: copies what's new, deletes what stopped being one. */
     synchronized void keep(Collection<String> urls) {
+        if (stopped) return;
         Set<String> now = Set.copyOf(new HashSet<>(urls));
         if (now.equals(wanted)) return;
         Set<String> gone = new HashSet<>(wanted);
@@ -201,11 +204,23 @@ final class SavedMedia {
             long failed = urls.stream().filter(u -> find(u) == null).count();
             if (failed == 0) return 0L;
             System.err.println("Favourite stickers without a saved copy yet: " + failed);
-            if (retry < MAX_RETRIES && urls.equals(current())) {
-                CompletableFuture.delayedExecutor(retrySeconds, TimeUnit.SECONDS, io).execute(() -> { var _ = copyMissing(urls, retry + 1); });
+            if (!stopped && retry < MAX_RETRIES && urls.equals(current())) {
+                CompletableFuture.delayedExecutor(retrySeconds, TimeUnit.SECONDS, io).execute(() -> {
+                    if (!stopped) { var _ = copyMissing(urls, retry + 1); }
+                });
             }
             return failed;
         });
+    }
+
+    /** Its session ended (signed out, quit): nothing is kept or tried again, so no fetch goes through a client that's gone. */
+    void stop() {
+        stopped = true;
+    }
+
+    /** Whether {@link #stop} was called. */
+    boolean stopped() {
+        return stopped;
     }
 
     private synchronized Set<String> current() {

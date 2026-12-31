@@ -177,6 +177,7 @@ public final class MatrixChatService implements ChatService, BridgeAccess, Folde
             rest.stop();
             discord.upkeep().stop();
             olderChats.cancel(); // a load of this session never runs next to the next session's
+            media.stop(); // a favourite's copy tried again never goes through this session's client
             core.running = false;
             if (syncThread != null) syncThread.interrupt();
             timer.shutdownNow();
@@ -652,6 +653,7 @@ public final class MatrixChatService implements ChatService, BridgeAccess, Folde
     MatrixCore core() { return core; }
     ChatActions actions() { return chatActions; }
     MessageSender sender() { return sender; }
+    MediaDownloader media() { return media; }
 
     public static void setBridgeProvisioner(@Nullable BridgeProvisioner p) { BridgeAccounts.provisioner = p; }
 

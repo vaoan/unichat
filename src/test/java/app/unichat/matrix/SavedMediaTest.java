@@ -1,6 +1,7 @@
 package app.unichat.matrix;
 
 import java.io.IOException;
+import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
 
@@ -26,18 +27,30 @@ class SavedMediaTest {
     @TempDir Path temp;
     private final Map<String, Path> available = new HashMap<>();
     private final List<String> fetched = new CopyOnWriteArrayList<>();
+    /** Every one this test made, stopped once it ends: a retry a minute on never outlives its test (and its folder). */
+    private final List<SavedMedia> owned = new CopyOnWriteArrayList<>();
+
+    private SavedMedia own(SavedMedia s) {
+        owned.add(s);
+        return s;
+    }
+
+    @AfterEach
+    void stopWhatWasMade() {
+        owned.forEach(SavedMedia::stop);
+    }
 
     private SavedMedia saved(long retrySeconds) {
         return saved(retrySeconds, Runnable::run);
     }
 
     private SavedMedia saved(long retrySeconds, Executor io) {
-        return new SavedMedia(temp.resolve("saved"), url -> {
+        return own(new SavedMedia(temp.resolve("saved"), url -> {
             fetched.add(url);
             Path file = available.get(url);
             return file == null ? CompletableFuture.failedFuture(new IOException("the bridge lost it"))
                     : CompletableFuture.completedFuture(file);
-        }, url -> "h" + url, io, retrySeconds);
+        }, url -> "h" + url, io, retrySeconds));
     }
 
     /** What the preview maker was asked to make, each copy's name; it writes a GIF unless {@link #noPreview}. */
@@ -45,7 +58,7 @@ class SavedMediaTest {
     private boolean noPreview;
 
     private SavedMedia withPreviews() {
-        return new SavedMedia(temp.resolve("saved"), url -> {
+        return own(new SavedMedia(temp.resolve("saved"), url -> {
             fetched.add(url);
             Path file = available.get(url);
             return file == null ? CompletableFuture.failedFuture(new IOException("the bridge lost it"))
@@ -58,7 +71,7 @@ class SavedMediaTest {
             } catch (IOException e) {
                 return null;
             }
-        }, Runnable::run);
+        }, Runnable::run));
     }
 
     private Path file(String name, String content) throws IOException {
@@ -167,6 +180,34 @@ class SavedMediaTest {
         assertTrue(fetched.stream().filter("a"::equals).count() >= 2);
     }
 
+    /** Its session ended: a retry already on its way fetches nothing, and nothing new is kept. */
+    @Test
+    void aStoppedSaveTriesNothingAgainAndKeepsNothingNew() throws Exception {
+        Thread test = Thread.currentThread();
+        BlockingQueue<Runnable> retries = new LinkedBlockingQueue<>();
+        SavedMedia s = saved(0, task -> {
+            if (Thread.currentThread() == test) task.run();
+            else retries.add(task);
+        });
+        s.keep(Set.of("a"));
+        assertEquals(List.of("a"), fetched, "fetched once, and failed");
+        s.stop();
+        available.put("a", file("a.png", "x"));
+        retries.take().run(); // the retry that was on its way when the session ended
+        s.keep(Set.of("a", "b"));
+        assertEquals(List.of("a"), fetched, "nothing goes through the client of a session that ended");
+        assertNull(s.find("a"));
+    }
+
+    /** The Matrix session stops its favourites' copies with everything else it runs. */
+    @Test
+    void aSessionStoppedStopsItsFavouritesCopies() {
+        MatrixChatService svc = new MatrixChatService("http://127.0.0.1:9", "@me:x", "t");
+        assertFalse(svc.media().stopped());
+        svc.stop();
+        assertTrue(svc.media().stopped());
+    }
+
     @Test
     @SuppressWarnings("NullAway") // no homeserver: what this checks never reaches it
     void theDownloaderPrefersTheCopyAndAsksNobody() throws Exception {
@@ -236,10 +277,10 @@ class SavedMediaTest {
     @Test
     void aCopyThatCameWhileItsFetchFailedIsNeverCountedMissing() throws Exception {
         CompletableFuture<Path> coming = new CompletableFuture<>();
-        SavedMedia s = new SavedMedia(temp.resolve("saved"), url -> {
+        SavedMedia s = own(new SavedMedia(temp.resolve("saved"), url -> {
             fetched.add(url);
             return coming;
-        }, url -> "h" + url, Runnable::run, 0);
+        }, url -> "h" + url, Runnable::run, 0));
         CompletableFuture<Long> round = s.copyMissing(Set.of("a"), 0);
         Files.createDirectories(temp.resolve("saved"));
         Files.writeString(temp.resolve("saved").resolve("ha.webp"), "sticker"); // the cloud brought it meanwhile
@@ -321,8 +362,8 @@ class SavedMediaTest {
         Path png = temp.resolve("big.png");
         javax.imageio.ImageIO.write(new java.awt.image.BufferedImage(512, 512, java.awt.image.BufferedImage.TYPE_INT_ARGB), "png", png.toFile());
         available.put("a", png);
-        SavedMedia s = new SavedMedia(temp.resolve("saved"), url -> CompletableFuture.completedFuture(available.get(url)), url -> "h" + url,
-                Runnable::run, 60, app.unichat.codec.StickerPreviews::make, Runnable::run);
+        SavedMedia s = own(new SavedMedia(temp.resolve("saved"), url -> CompletableFuture.completedFuture(available.get(url)), url -> "h" + url,
+                Runnable::run, 60, app.unichat.codec.StickerPreviews::make, Runnable::run));
         s.keep(Set.of("a"));
         Path preview = app.unichat.Present.of(s.preview("a"));
         assertEquals(64, javax.imageio.ImageIO.read(preview.toFile()).getWidth());
@@ -353,7 +394,7 @@ class SavedMediaTest {
                     // a retry of "b", which never comes, after the pool closed
                 }
             };
-            SavedMedia s = new SavedMedia(temp.resolve("saved"), url -> CompletableFuture.failedFuture(new IOException("none")),
+            SavedMedia s = own(new SavedMedia(temp.resolve("saved"), url -> CompletableFuture.failedFuture(new IOException("none")),
                     url -> "h" + url, io, 60, (copy, out) -> {
                 made.add(String.valueOf(copy.getFileName()));
                 inside.countDown();
@@ -363,7 +404,7 @@ class SavedMediaTest {
                     Thread.currentThread().interrupt();
                 }
                 return null;
-            }, io);
+            }, io));
             s.keep(Set.of("a"));
             inside.await(); // the first is making it
             s.keep(Set.of("a", "b"));
@@ -383,7 +424,7 @@ class SavedMediaTest {
                 done.release();
             }
         });
-        return new SavedMedia(temp.resolve("saved"), url -> {
+        return own(new SavedMedia(temp.resolve("saved"), url -> {
             Path file = available.get(url);
             return file == null ? CompletableFuture.failedFuture(new IOException("none")) : CompletableFuture.completedFuture(file);
         }, url -> "h" + url, Runnable::run, 60, (copy, out) -> {
@@ -397,7 +438,7 @@ class SavedMediaTest {
             } catch (IOException e) {
                 return null;
             }
-        }, counted);
+        }, counted));
     }
 
     /** A preview takes long (a stranger's sticker can take its tools a minute): the work thread, which downloads chats' media, never waits for it. */

@@ -245,6 +245,16 @@ final class MediaDownloader {
         pinned = urls.stream().map(u -> Hashes.sha256(cacheKey(u, 0, 0))).collect(java.util.stream.Collectors.toUnmodifiableSet());
     }
 
+    /** Its session ended: the favourites' copies are kept and tried again no more ({@link SavedMedia#stop}). */
+    void stop() {
+        saved.stop();
+    }
+
+    /** Whether {@link #stop} was called. */
+    boolean stopped() {
+        return saved.stopped();
+    }
+
     /** The favourites from now on, each with its own copy. */
     void save(java.util.Collection<String> urls) {
         saved.keep(urls);
