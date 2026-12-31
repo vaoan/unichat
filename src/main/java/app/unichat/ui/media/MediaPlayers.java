@@ -14,6 +14,10 @@ import java.util.function.Consumer;
 /** Makes a player for a file and says so when it can't play: a damaged file may report nothing and just never get ready. */
 final class MediaPlayers {
     private static final Duration READY_WITHIN = Duration.seconds(5);
+    /** The platform's codes in an error's text: {@code ERROR_…} names, hex results. */
+    private static final java.util.regex.Pattern CODE = java.util.regex.Pattern.compile("\\bERROR_[A-Z0-9_]{1,60}\\b|\\b0x[0-9A-Fa-f]{4,8}\\b");
+    /** What names a file in an error's text (an address, a path): taken out before the codes are looked for. */
+    private static final java.util.regex.Pattern PLACE = java.util.regex.Pattern.compile("\\S*[/\\\\]\\S*");
     /** How long a player let go may take to say it stopped before it's disposed anyway. */
     private static final Duration STOPPED_WITHIN = Duration.seconds(5);
     /**
@@ -185,7 +189,18 @@ final class MediaPlayers {
     }
 
     private static String kind(@Nullable MediaException e) {
-        return e == null ? "error" : String.valueOf(e.getType());
+        return e == null ? "error" : kind(e.getType(), e.getMessage());
+    }
+
+    /**
+     * The kind of JavaFX's error and the platform's own codes in its text ({@code ERROR_…} names, hex results): "UNKNOWN"
+     * alone said nothing of why Windows' player failed. Never the rest of the text, which names the file.
+     */
+    static String kind(MediaException.Type type, @Nullable String message) {
+        java.util.Set<String> codes = new java.util.LinkedHashSet<>();
+        java.util.regex.Matcher m = CODE.matcher(message == null ? "" : PLACE.matcher(message).replaceAll(" "));
+        while (m.find()) codes.add(m.group());
+        return codes.isEmpty() ? String.valueOf(type) : type + " " + String.join(" ", codes);
     }
 
     /** How far a player was heard to go this time round, for {@link #endsEarly}. */
