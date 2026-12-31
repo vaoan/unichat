@@ -187,6 +187,8 @@ jobs:
         if: success() || failure()
         shell: bash
         timeout-minutes: 25
+        env:
+          JAVA_TOOL_OPTIONS: -XX:+ExplicitGCInvokesConcurrent # the window's (package.ps1): FileRelease's collections as it makes them
         run: ./mvnw -B test -Pheadless-ui -Dunichat.downloadTools=true -Dtest='AudioUiTest,VideoUiTest,MovingPictureUiTest,PlayerTriesUiTest,StallsUiTest,StallTest,DisposedFilesUiTest,FileReleaseTest,GoodClipsPlayUiTest'
       - name: Install WiX 3 (for the .msi)
         continue-on-error: true

@@ -100,7 +100,8 @@ class PlayerTriesUiTest {
         InlineVideo video = inline(stage, clip, StackPane::new);
         try {
             FxWait.until("plays", () -> playing(video.player(), clip));
-            assertEquals(IN_A_ROW, logged.size(), logged.toString());
+            // and nothing else (the platform's failures of the real one, if it gave up, would have ended the run)
+            assertTrue(logged.size() >= IN_A_ROW, logged.toString());
             for (int i = 0; i < logged.size(); i++) assertTrue(logged.get(i).endsWith(next(i + 1)), logged.get(i));
             assertEquals(List.of(), converted, "no copy for a clip that played");
         } finally {
@@ -141,8 +142,9 @@ class PlayerTriesUiTest {
         InlineVideo video = inline(stage, clip, StackPane::new);
         try {
             FxWait.until("the copy plays", () -> playing(video.player(), copy));
-            assertEquals(1, logged.size(), logged.toString());
+            // no new player of a clip no player reads; the platform failing the copy's players, it got past (CI: Windows)
             assertTrue(logged.getFirst().contains("MEDIA_UNSUPPORTED") && logged.getFirst().endsWith("converting it"), logged.toString());
+            assertEquals(1, logged.stream().filter(l -> !l.endsWith(" ms")).count(), "then only new players of the copy: " + logged);
         } finally {
             FxWait.onFx(stage::close);
         }

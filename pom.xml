@@ -638,7 +638,7 @@
     <profile>
       <id>headless-ui</id>
       <properties>
-        <argLine>-Dunichat.uiTests=true -Dunichat.headless=true -Dglass.platform=Headless -Dprism.order=sw -Djava.awt.headless=true -XX:+ExplicitGCInvokesConcurrent</argLine>
+        <argLine>-Dunichat.uiTests=true -Dunichat.headless=true -Dglass.platform=Headless -Dprism.order=sw -Djava.awt.headless=true</argLine>
         <!-- The floors of the packages the UI tests reach further, at their headless coverage (BuildRulesTest.FLOORS_HEADLESS). -->
         <jacoco.floor.app.unichat.assist>0.90</jacoco.floor.app.unichat.assist>
         <jacoco.floor.app.unichat.service>0.90</jacoco.floor.app.unichat.service>
@@ -666,7 +666,7 @@
            as a window in another process or language would (app.unichat.OverTheWire). For tests only, not verify. -->
       <id>over-the-wire</id>
       <properties>
-        <argLine>-Dunichat.uiTests=true -Dunichat.headless=true -Dglass.platform=Headless -Dprism.order=sw -Djava.awt.headless=true -XX:+ExplicitGCInvokesConcurrent -Dunichat.overTheWire=true -Djunit.jupiter.execution.timeout.default=60s</argLine>
+        <argLine>-Dunichat.uiTests=true -Dunichat.headless=true -Dglass.platform=Headless -Dprism.order=sw -Djava.awt.headless=true -Dunichat.overTheWire=true -Djunit.jupiter.execution.timeout.default=60s</argLine>
       </properties>
     </profile>
   </profiles>
