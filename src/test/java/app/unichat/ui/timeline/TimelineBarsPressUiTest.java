@@ -10,6 +10,7 @@ import app.unichat.service.TaskLines;
 import app.unichat.service.UploadQueue;
 import app.unichat.support.I18n;
 import app.unichat.ui.Covers;
+import app.unichat.ui.PersonStage;
 import app.unichat.ui.FxWait;
 import app.unichat.ui.Person;
 import app.unichat.ui.PersonWindow;
@@ -37,14 +38,14 @@ class TimelineBarsPressUiTest {
     private static final String ANDRES = "!andres:demo";
     private final ScriptedChatService svc = new ScriptedChatService();
     private @Nullable PersonWindow opened;
-    private @Nullable app.unichat.ui.PersonStage own;
+    private @Nullable PersonStage own;
 
     @AfterEach
     void close() throws Exception {
         try {
             if (opened != null) opened.close();
         } finally {
-            app.unichat.ui.PersonStage s = own;
+            PersonStage s = own;
             if (s != null) s.close();
         }
     }
@@ -132,7 +133,7 @@ class TimelineBarsPressUiTest {
             bar.use(new app.unichat.ui.TaskBar.Hands((task, action) -> pressed.add(task + "/" + action), chat -> { }));
             bar.show(line);
         });
-        own = app.unichat.ui.PersonStage.show(FxWait.fx(() -> new VBox(bar)), 700, 200);
+        own = PersonStage.show(FxWait.fx(() -> new VBox(bar)), 700, 200);
         return bar;
     }
 

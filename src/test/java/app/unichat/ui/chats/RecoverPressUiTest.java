@@ -25,7 +25,7 @@ class RecoverPressUiTest {
     @TempDir
     Path dir;
     private @Nullable VaultFixture account;
-    private @Nullable EmptyInboxRecoverUiTest.Fresh fresh;
+    private EmptyInboxRecoverUiTest.@Nullable Fresh fresh;
     private @Nullable PersonWindow w;
 
     @BeforeEach

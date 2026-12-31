@@ -54,7 +54,12 @@ public final class WindowsFxThread implements InvocationInterceptor {
     /** OLE on the UI thread, once it's there; nothing off Windows, or before JavaFX started. */
     static void ole() throws InterruptedException {
         if (!WINDOWS || DONE.get()) return;
-        Integer result = LeftoverWindows.onFx(() -> Ole32.LIB.OleInitialize(Pointer.NULL));
+        Integer result;
+        try {
+            result = LeftoverWindows.onFx(() -> Ole32.LIB.OleInitialize(Pointer.NULL));
+        } catch (java.util.concurrent.ExecutionException e) {
+            throw new IllegalStateException("OleInitialize on the UI thread threw", e.getCause());
+        }
         if (result == null) return; // no UI thread yet: the next step tries again
         DONE.set(true);
         // S_OK, or S_FALSE when it was already initialized on that thread: anything else is a failure to say.

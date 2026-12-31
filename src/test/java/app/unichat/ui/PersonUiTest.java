@@ -35,8 +35,8 @@ class PersonUiTest {
     private @Nullable TextField field;
     private @Nullable HBox row;
     private @Nullable Button far;
-    private @Nullable javafx.scene.control.Slider slider;
-    private @Nullable javafx.scene.layout.Pane pad;
+    private javafx.scene.control.@Nullable Slider slider;
+    private javafx.scene.layout.@Nullable Pane pad;
     /** Where the pad was pressed (its own coordinates), and each click's count. */
     private final List<String> padHeard = new CopyOnWriteArrayList<>();
 
