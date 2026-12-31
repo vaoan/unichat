@@ -144,5 +144,6 @@ class ProfileMediaUiTest {
             pane.getScene().getWindow().hide();
         });
         svc.stop();
+        OwnPlayers.letGo(dir); // the viewer's player held clip.mp4: on Windows JUnit couldn't delete it
     }
 }
