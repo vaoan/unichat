@@ -79,14 +79,14 @@ class MessageExtrasPressUiTest {
     }
 
     private final Demo svc = new Demo();
-    private @Nullable PersonWindow w;
+    private @Nullable PersonWindow opened;
     private final Transcription transcription = Core.transcription();
     private final app.unichat.api.Assistant assistant = Core.assistant();
 
     @AfterEach
     void close() throws Exception {
         try {
-            if (w != null) w.close();
+            if (opened != null) opened.close();
         } finally {
             Core.use(transcription);
             Core.use(assistant);
@@ -97,8 +97,8 @@ class MessageExtrasPressUiTest {
     }
 
     private PersonWindow open(String chat) throws InterruptedException {
-        w = PersonWindow.open(svc, chat);
-        return w;
+        opened = PersonWindow.open(svc, chat);
+        return Present.of(opened);
     }
 
     private static String clipboard() throws InterruptedException {

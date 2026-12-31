@@ -45,18 +45,18 @@ class PickingPressUiTest {
             return h == null ? super.forward(chatId, message, gifs) : h.thenCompose(x -> super.forward(chatId, message, gifs));
         }
     };
-    private @Nullable PersonWindow w;
+    private @Nullable PersonWindow opened;
 
     @AfterEach
     void close() throws Exception {
         CompletableFuture<Void> h = held;
         if (h != null) h.complete(null);
-        if (w != null) w.close();
+        if (opened != null) opened.close();
     }
 
     private PersonWindow open() throws InterruptedException {
-        w = PersonWindow.open(svc, ANDRES);
-        return w;
+        opened = PersonWindow.open(svc, ANDRES);
+        return Present.of(opened);
     }
 
     private static List<Message> texts(PersonWindow w) {

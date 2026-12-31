@@ -44,13 +44,13 @@ class MessageMenuPressUiTest {
             return super.toggleReaction(chatId, messageId, emoji);
         }
     };
-    private @Nullable PersonWindow w;
+    private @Nullable PersonWindow opened;
     private final Opening.Opener opener = Opening.opener();
 
     @AfterEach
     void close() throws Exception {
         try {
-            if (w != null) w.close();
+            if (opened != null) opened.close();
         } finally {
             Opening.openWith(opener);
             SaveAsChoice.dialog();
@@ -63,8 +63,8 @@ class MessageMenuPressUiTest {
     }
 
     private PersonWindow open(String chat) throws InterruptedException {
-        w = PersonWindow.open(svc, chat);
-        return w;
+        opened = PersonWindow.open(svc, chat);
+        return Present.of(opened);
     }
 
     /** Andrés' chat: mine, the one before his answer to it. */

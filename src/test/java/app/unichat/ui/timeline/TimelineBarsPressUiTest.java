@@ -38,13 +38,13 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 class TimelineBarsPressUiTest {
     private static final String ANDRES = "!andres:demo";
     private final ScriptedChatService svc = new ScriptedChatService();
-    private @Nullable PersonWindow w;
+    private @Nullable PersonWindow opened;
     private @Nullable Stage own;
 
     @AfterEach
     void close() throws Exception {
         try {
-            if (w != null) w.close();
+            if (opened != null) opened.close();
         } finally {
             Stage s = own;
             if (s != null) FxWait.onFx(s::close);
@@ -54,8 +54,8 @@ class TimelineBarsPressUiTest {
     /** Andrés' chat with more than the window holds, open at its newest. */
     private PersonWindow longChat() throws InterruptedException {
         for (int i = 0; i < 40; i++) svc.receive(ANDRES, "mensaje " + i);
-        w = PersonWindow.open(svc, ANDRES);
-        return w;
+        opened = PersonWindow.open(svc, ANDRES);
+        return Present.of(opened);
     }
 
     private static boolean following(PersonWindow w) {
@@ -97,8 +97,8 @@ class TimelineBarsPressUiTest {
     void loadOlderMessagesBringsTheChatsPast() throws Exception {
         for (int i = 0; i < 40; i++) svc.receive(ANDRES, "mensaje " + i);
         svc.holdBack(ANDRES, 5);
-        w = PersonWindow.open(svc, ANDRES);
-        PersonWindow w = Present.of(this.w);
+        opened = PersonWindow.open(svc, ANDRES);
+        PersonWindow w = Present.of(opened);
         int had = Rows.messages(w, ANDRES).size();
         Node load = w.find(".older-load");
         Person.reachable(load);
@@ -109,8 +109,8 @@ class TimelineBarsPressUiTest {
     @Test
     @Covers("timeline/HtmlView.java:veil")
     void aSpoilersVeilShowsWhatItHides() throws Exception {
-        w = PersonWindow.open(svc, ANDRES);
-        PersonWindow w = Present.of(this.w);
+        opened = PersonWindow.open(svc, ANDRES);
+        PersonWindow w = Present.of(opened);
         String id = svc.receive(ANDRES, (Message m) -> {
             m.setBody("antes secreto después");
             m.setHtml("antes <span data-mx-spoiler>secreto</span> después");
