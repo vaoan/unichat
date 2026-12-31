@@ -163,7 +163,16 @@ final class MessageActionsUi {
     static void showUnder(ContextMenu menu, Node anchor, double dx, double dy) {
         javafx.geometry.Bounds b = anchor.localToScreen(anchor.getBoundsInLocal());
         if (b == null) return; // off the screen: nothing to open it from
-        menu.show(anchor.getScene().getWindow(), b.getMinX() + dx, b.getMaxY() + dy);
+        showAt(menu, anchor, b.getMinX() + dx, b.getMaxY() + dy);
+    }
+
+    /**
+     * {@code menu} shown at a screen point on {@code anchor}'s window. One with no items isn't shown (a message the core
+     * no longer finds): a window's {@code show} has no such check, unlike a node's, and an empty menu left the bar up.
+     */
+    static void showAt(ContextMenu menu, Node anchor, double screenX, double screenY) {
+        if (menu.getItems().isEmpty()) return;
+        menu.show(anchor.getScene().getWindow(), screenX, screenY);
     }
 
     /** The core's quick reactions for {@code m}, and "more" when the chat takes any emoji. */

@@ -185,7 +185,7 @@ final class MessageRowView {
 
         // Over the window, not the bubble: a menu closes when the node it's shown on leaves the scene, and the row can be
         // drawn again right after the press (the newest, just after its chat opened), a new bubble in its place.
-        bubble.setOnContextMenuRequested(e -> actions.messageMenu(m).show(bubble.getScene().getWindow(), e.getScreenX(), e.getScreenY()));
+        bubble.setOnContextMenuRequested(e -> MessageActionsUi.showAt(actions.messageMenu(m), bubble, e.getScreenX(), e.getScreenY()));
         return bubble;
     }
 

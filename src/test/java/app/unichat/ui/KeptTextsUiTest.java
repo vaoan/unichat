@@ -234,7 +234,7 @@ class KeptTextsUiTest {
 
     private boolean menuShowing() {
         return javafx.stage.Window.getWindows().stream().anyMatch(x -> x instanceof ContextMenu cm && cm.isShowing()
-                && cm.getOwnerNode() != null && cm.getOwnerNode().getScene() == w.scene);
+                && cm.getOwnerWindow() == w.scene.getWindow()); // a message's menu is shown on the window
     }
 
     @Test
