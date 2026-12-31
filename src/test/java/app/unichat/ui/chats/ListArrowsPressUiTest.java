@@ -99,7 +99,7 @@ class ListArrowsPressUiTest {
     @Test
     void aChatArrowedOntoButNotDrawnTakesTheKeyboardWhenOpenedAnotherWay() throws Exception {
         PersonWindow first = open(new MockChatService());
-        @SuppressWarnings("unchecked")
+        @SuppressWarnings("unchecked") // the inbox's items are the core's rows
         ListView<ChatList.Row> l = (ListView<ChatList.Row>) first.find("the inbox", n -> n instanceof ListView<?> && inbox(n));
         String below = FxWait.fx(() -> {
             List<ChatList.Row> rows = List.copyOf(l.getItems());
@@ -112,7 +112,7 @@ class ListArrowsPressUiTest {
         w = null;
         Late svc = new Late(below);
         PersonWindow pw = open(svc);
-        @SuppressWarnings("unchecked")
+        @SuppressWarnings("unchecked") // the inbox's items are the core's rows
         ListView<ChatList.Row> list = (ListView<ChatList.Row>) pw.find("the inbox", n -> n instanceof ListView<?> && inbox(n));
         for (int zone = 0; zone < 5 && !FxWait.fx(list::isFocused); zone++) pw.person.keys(KeyCode.F6);
         FxWait.until("the inbox has the keyboard", list::isFocused);

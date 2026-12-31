@@ -33,7 +33,7 @@ class ChatRowPressUiTest {
     }
 
     @Test
-    @Covers("chats/ChatRowCell.java:ChatRowCell.setOnMouseClicked")
+    @Covers({"chats/ChatRowCell.java:ChatRowCell.setOnMouseClicked", "chats/KeyedSelection.java:of.list.addEventFilter"})
     void aRowPressedOpensItsChat() throws Exception {
         PersonWindow pw = open(new MockChatService(), PersonWindow.FAMILY);
         Node andres = ChatsPress.row(pw, ".chat-list", ANDRES);
