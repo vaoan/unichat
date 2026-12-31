@@ -161,8 +161,8 @@ final class Rows {
 
     /** {@code m}'s menu, opened with a right-click on its bubble. */
     static Person.Opened menu(PersonWindow w, Message m) throws InterruptedException {
-        // Over the list: a row drawn again meanwhile (a new bubble for the same message) shows the same menu.
-        return w.person.opensByRightPress(bubble(w, m), w.find(".timeline"));
+        // On the window: a row drawn again meanwhile (a new bubble for the same message) leaves it open.
+        return w.person.opensByRightPressOnItsWindow(bubble(w, m));
     }
 
     /** {@code m}'s menu item {@code label} chosen with the pointer: the menu opened with a right-click, the item pressed. */
