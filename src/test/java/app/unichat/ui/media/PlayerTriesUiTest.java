@@ -95,6 +95,7 @@ class PlayerTriesUiTest {
         AtomicInteger refused = new AtomicInteger();
         MediaPlayers.refusing(f -> f.equals(clip) && refused.getAndIncrement() < IN_A_ROW ? INVALID : null);
         convertTo(null);
+        PlayerTries.waitingWith(PlayerTries.PAUSE); // its real player a moment after the last, as the app makes it
         Stage stage = window();
         InlineVideo video = inline(stage, clip, StackPane::new);
         try {
