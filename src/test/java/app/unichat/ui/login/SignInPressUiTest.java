@@ -117,8 +117,8 @@ class SignInPressUiTest {
         BridgeDemo phone = new BridgeDemo();
         ScriptedBridgeSignIn bridge = new ScriptedBridgeSignIn();
         bridge.flows = List.of(new BridgeSignIn.Flow("phone", "Phone", ""));
-        bridge.starts.put("phone", new BridgeSignIn.Step("P", "user_input", "fi.mau.code", "", List.of(new BridgeSignIn.Field("code",
-                "2fa_code", "Code", "", null, false, null, List.of())), null, null, null));
+        bridge.starts.put("phone", new BridgeSignIn.Step("P", "user_input", "fi.mau.code", "", List.of(new BridgeSignIn.Field("2fa_code",
+                "code", "Code", "", null, false, null, List.of())), null, null, null));
         phone.signIn = bridge;
         SignInStage s = open(phone, Network.SIGNAL);
         s.until(SignIns.Screen.STEP);
