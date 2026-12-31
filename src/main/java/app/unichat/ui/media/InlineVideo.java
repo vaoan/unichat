@@ -16,6 +16,7 @@ import javafx.util.Duration;
 import org.jspecify.annotations.Nullable;
 
 import java.nio.file.Path;
+import java.util.function.Consumer;
 import java.util.function.Supplier;
 
 /**
@@ -38,7 +39,7 @@ final class InlineVideo extends StackPane {
     /** Behind a sheet it pauses at once: its frames under the card's shadow made the Mac flash black. */
     private final Runnable coverChanged = this::followVisibility;
     private @Nullable MediaPlayer player;
-    private @Nullable PlayerTries tries;
+    private @Nullable PlayerTries<MediaPlayer> tries;
     private long generation;
 
     /** @param onFailure what to show instead when the video can't play (it replaces the video) */
@@ -71,25 +72,26 @@ final class InlineVideo extends StackPane {
                 MediaLog.failed(WHERE, "not downloaded", null, asked, "file chip");
                 failed();
             } else {
-                tries = new PlayerTries(WHERE, p);
                 play(p);
             }
         }));
     }
 
     private void play(Path file) {
-        long mine = generation;
-        MediaPlayer p = MediaPlayers.open(file, why -> {
-            if (mine == generation) didntPlay(file, why);
-        });
-        if (mine != generation) return; // failed at once, and tried again or fell back meanwhile
+        PlayerTries<MediaPlayer> mine = new PlayerTries<>(WHERE, file, "file chip");
+        tries = mine;
+        mine.open(() -> tries == mine, failed -> MediaPlayers.open(file, failed), this::show, _ -> {
+            release();
+            tries = mine; // let go to make another: still this video's tries
+        }, _ -> failed());
+    }
+
+    /** {@code p} drawn, muted and looping, played while it can be seen; {@code failed} when it ends far too early. */
+    private void show(MediaPlayer p, Consumer<String> failed) {
         player = p;
-        if (p == null) return;
         p.setMute(true);
         p.setCycleCount(MediaPlayer.INDEFINITE);
-        MediaPlayers.endsEarly(p, () -> {
-            if (mine == generation) didntPlay(file, "ended early");
-        });
+        MediaPlayers.endsEarly(p, () -> failed.accept("ended early"));
         view.setMediaPlayer(p);
         MediaPlayers.play(p);
         visibility.playFromStart();
@@ -103,19 +105,6 @@ final class InlineVideo extends StackPane {
         boolean playing = player.getStatus() == MediaPlayer.Status.PLAYING;
         if (shown && !playing) MediaPlayers.play(player);
         else if (!shown && playing) player.pause();
-    }
-
-    /** Its player failed: a new one once, then the fallback. */
-    private void didntPlay(Path file, String why) {
-        PlayerTries t = tries;
-        boolean again = t != null && t.failed(why, "file chip");
-        if (!again) {
-            failed();
-            return;
-        }
-        release();
-        tries = t;
-        play(file);
     }
 
     private void failed() {
