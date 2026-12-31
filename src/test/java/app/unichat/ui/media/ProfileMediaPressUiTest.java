@@ -9,13 +9,12 @@ import app.unichat.support.Opening;
 import app.unichat.ui.Covers;
 import app.unichat.ui.FxWait;
 import app.unichat.ui.Person;
+import app.unichat.ui.PersonStage;
 import app.unichat.ui.PersonWindow;
 import app.unichat.ui.chats.InfoPane;
 import javafx.scene.Node;
-import javafx.scene.Scene;
 import javafx.scene.control.Button;
 import javafx.scene.control.ToggleButton;
-import javafx.stage.Stage;
 import javafx.stage.Window;
 import org.jspecify.annotations.Nullable;
 import org.junit.jupiter.api.AfterEach;
@@ -44,7 +43,7 @@ class ProfileMediaPressUiTest {
     private final MockChatService svc = new MockChatService();
     private final AtomicReference<@Nullable Message> jumped = new AtomicReference<>();
     private @Nullable InfoPane pane;
-    private @Nullable Person person;
+    private @Nullable PersonStage stage;
     private final Opening.Opener before = Opening.opener();
     private final CompletableFuture<Path> openedFile = new CompletableFuture<>();
     private @Nullable List<Window> windowsBefore;
@@ -58,28 +57,23 @@ class ProfileMediaPressUiTest {
         var _ = svc.sendFile(CHAT, doc, null, app.unichat.service.SendAs.DOCUMENT, p -> { });
         Opening.openWith(openedFile::complete);
         windowsBefore = FxWait.fx(() -> List.copyOf(Window.getWindows()));
-        pane = FxWait.fx(() -> {
-            InfoPane p = app.unichat.ui.chats.InfoPanes.of(svc, "profile", t -> { });
-            p.setAudio(new AudioPlayback(svc, t -> { }));
-            p.setOnJump(jumped::set);
-            Stage stage = new Stage();
-            stage.setOpacity(0);
-            stage.setScene(new Scene(p, 360, 880));
-            stage.setX(0);
-            stage.setY(60);
-            stage.show();
-            p.show(Present.of(svc.chat(CHAT)));
-            return p;
+        InfoPane p = FxWait.fx(() -> {
+            InfoPane made = app.unichat.ui.chats.InfoPanes.of(svc, "profile", t -> { });
+            made.setAudio(new AudioPlayback(svc, t -> { }));
+            made.setOnJump(jumped::set);
+            return made;
         });
-        FxWait.until("the photos' tiles", () -> Present.of(pane).lookup(".media-thumb-tile") != null);
+        pane = p;
+        stage = PersonStage.show(p, 360, 880);
+        FxWait.onFx(() -> p.show(Present.of(svc.chat(CHAT))));
+        FxWait.until("the photos' tiles", () -> p.lookup(".media-thumb-tile") != null);
         FxWait.settled();
-        person = new Person();
     }
 
     @AfterEach
     void close() throws Exception {
         try {
-            Present.of(person).close();
+            Present.of(stage).close();
         } finally {
             Opening.openWith(before);
             FxWait.onFx(() -> List.copyOf(Window.getWindows()).stream().filter(w -> !Present.of(windowsBefore).contains(w)).forEach(Window::hide));
@@ -101,7 +95,7 @@ class ProfileMediaPressUiTest {
     @Test
     @Covers({"media/ProfileMedia.java:tab.b", "media/ProfileMedia.java:withJump.info.goToMessage"})
     void theTabsShowEachKindAndARowGoesToItsMessage() throws Exception {
-        Person p = Present.of(person);
+        Person p = Present.of(stage).person;
         ToggleButton audios = tab("AUDIOS");
         Person.reachable(audios);
         p.press(audios);
@@ -121,7 +115,7 @@ class ProfileMediaPressUiTest {
     @Test
     @Covers({"media/ProfileMedia.java:goesToItsMessage.tile.setOnContextMenuRequested", "media/ProfileMedia.java:goesToItsMessage.info.goToMessage"})
     void aTilesMenuStaysWhileThePointerGoesToItAndGoesToTheMessage() throws Exception {
-        Person p = Present.of(person);
+        Person p = Present.of(stage).person;
         Node tile = FxWait.fx(() -> Present.of(pane).lookup(".media-thumb-tile"));
         Person.reachable(tile);
         p.opensByRightPress(tile).staysWhilePointerLeaves().dismiss();
@@ -136,7 +130,7 @@ class ProfileMediaPressUiTest {
     @Test
     @Covers("media/ProfileMedia.java:file.b")
     void aFilesButtonOpensItWithTheSystemsApp() throws Exception {
-        Person p = Present.of(person);
+        Person p = Present.of(stage).person;
         p.press(tab("FILES"));
         Button file = FxWait.fx(() -> (Button) Present.of(pane).lookup(".profile-file"));
         Person.reachable(file);

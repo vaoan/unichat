@@ -5,9 +5,9 @@ import app.unichat.support.I18n;
 import app.unichat.ui.Covers;
 import app.unichat.ui.FxWait;
 import app.unichat.ui.Person;
+import app.unichat.ui.PersonStage;
 import app.unichat.ui.PersonWindow;
 import javafx.scene.Node;
-import javafx.scene.Scene;
 import javafx.scene.control.Button;
 import javafx.scene.input.KeyCode;
 import javafx.scene.layout.StackPane;
@@ -37,35 +37,27 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 class MediaViewerPressUiTest {
     @TempDir
     Path dir;
-    private @Nullable Stage owner;
-    private @Nullable Person person;
+    private @Nullable PersonStage owner;
     private final AtomicInteger saves = new AtomicInteger();
 
     @BeforeEach
     void open() throws Exception {
-        PersonWindow.toolkit();
-        FxWait.onFx(() -> {
-            Stage s = new Stage();
-            s.setOpacity(0);
-            s.setScene(new Scene(new StackPane(), 1000, 800));
-            s.setX(0);
-            s.setY(100);
-            s.show();
-            owner = s;
-        });
-        person = new Person();
+        owner = PersonStage.show(new StackPane(), 1000, 800);
     }
 
     @AfterEach
     void close() throws Exception {
         try {
-            Present.of(person).close();
+            Present.of(owner).close();
         } finally {
             FxWait.onFx(() -> {
                 for (Window w : List.copyOf(Window.getWindows())) if (isViewer(w)) w.hide();
-                Present.of(owner).close();
             });
         }
+    }
+
+    private Person person() {
+        return Present.of(owner).person;
     }
 
     /** The viewer over {@code count} pictures, open on {@code start}, its picture drawn and the keyboard on it. */
@@ -76,7 +68,7 @@ class MediaViewerPressUiTest {
             ImageIO.write(new BufferedImage(1600, 1200, BufferedImage.TYPE_INT_RGB), "png", f.toFile());
             items.add(new MediaViewer.Item("foto" + i, () -> CompletableFuture.completedFuture(f), saves::incrementAndGet));
         }
-        FxWait.onFx(() -> MediaViewer.show(Present.of(owner), items, start));
+        FxWait.onFx(() -> MediaViewer.show(Present.of(owner).stage, items, start));
         FxWait.until("the picture shows", () -> shown() != null && photo().view().getImage() != null && photo().getWidth() > 0);
         FxWait.settled();
         return Present.of(FxWait.fx(MediaViewerPressUiTest::shown));
@@ -113,7 +105,7 @@ class MediaViewerPressUiTest {
             "media/MediaViewer.java:bar.viewer.rotate", "media/MediaViewer.java:bar.message.saveAs"})
     void theBarsButtonsZoomTurnAndSave() throws Exception {
         Stage v = viewer(1, 0);
-        Person p = Present.of(person);
+        Person p = person();
         double fit = scale();
         Button in = button(v, I18n.t("viewer.zoomIn"));
         Person.reachable(in);
@@ -146,7 +138,7 @@ class MediaViewerPressUiTest {
     @Covers({"media/MediaViewer.java:show.viewer.previous", "media/MediaViewer.java:show.viewer.next"})
     void theSideButtonsStepThroughThePictures() throws Exception {
         Stage v = viewer(3, 1);
-        Person p = Present.of(person);
+        Person p = person();
         Button next = button(v, I18n.t("viewer.next"));
         Button prev = button(v, I18n.t("viewer.previous"));
         Person.reachable(next);
@@ -167,9 +159,9 @@ class MediaViewerPressUiTest {
         Stage v = viewer(1, 0);
         Button full = button(v, I18n.t("video.fullScreen"));
         Person.reachable(full);
-        Present.of(person).press(full);
+        person().press(full);
         FxWait.until("full screen", v::isFullScreen);
-        Present.of(person).press(button(v, I18n.t("video.exitFullScreen")));
+        person().press(button(v, I18n.t("video.exitFullScreen")));
         FxWait.until("a window again", () -> !v.isFullScreen());
         assertTrue(FxWait.fx(v::isShowing));
     }
@@ -178,7 +170,7 @@ class MediaViewerPressUiTest {
     @Covers({"media/PhotoPane.java:PhotoPane.setOnMousePressed", "media/PhotoPane.java:PhotoPane.setOnMouseClicked"})
     void thePictureDragsDoubleClicksAndAClickBesideItCloses() throws Exception {
         Stage v = viewer(1, 0);
-        Person p = Present.of(person);
+        Person p = person();
         PhotoPane pane = FxWait.fx(MediaViewerPressUiTest::photo);
         Node picture = FxWait.fx(pane::view);
         p.doublePress(picture);
@@ -196,12 +188,12 @@ class MediaViewerPressUiTest {
     @Test
     @Covers("media/MediaViewer.java:show.area.setOnMouseClicked")
     void aClickBesideTheSpinnerClosesAViewerStillLoading() throws Exception {
-        FxWait.onFx(() -> MediaViewer.show(Present.of(owner), new CompletableFuture<>(), "cargando", saves::incrementAndGet));
+        FxWait.onFx(() -> MediaViewer.show(Present.of(owner).stage, new CompletableFuture<>(), "cargando", saves::incrementAndGet));
         FxWait.until("the viewer is up", () -> shown() != null);
         Stage v = Present.of(FxWait.fx(MediaViewerPressUiTest::shown));
         Node area = FxWait.fx(() -> v.getScene().getRoot().lookup(".progress-indicator").getParent());
         FxWait.settled();
-        Present.of(person).pressAt(area, 5, 5);
+        person().pressAt(area, 5, 5);
         FxWait.until("closed", () -> !v.isShowing());
     }
 
@@ -210,7 +202,7 @@ class MediaViewerPressUiTest {
             "key:PAN_RIGHT", "key:PAN_UP", "key:PAN_DOWN", "key:FULL_SCREEN"})
     void theKeysZoomMoveAndTurnThePicture() throws Exception {
         Stage v = viewer(1, 0);
-        Person p = Present.of(person);
+        Person p = person();
         double fit = scale();
         p.keys(KeyCode.EQUALS);
         assertEquals(fit * PhotoPane.STEP, scale(), 1e-6, "+ (=)");
@@ -245,7 +237,7 @@ class MediaViewerPressUiTest {
     @Covers({"key:PREVIOUS", "key:NEXT", "key:FIRST", "key:LAST"})
     void theKeysStepThroughThePictures() throws Exception {
         Stage v = viewer(4, 1);
-        Person p = Present.of(person);
+        Person p = person();
         p.keys(KeyCode.RIGHT);
         FxWait.until("→: the next", () -> "foto3".equals(v.getTitle()));
         p.keys(KeyCode.LEFT);

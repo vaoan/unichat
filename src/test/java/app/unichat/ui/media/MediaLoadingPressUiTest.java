@@ -5,13 +5,11 @@ import app.unichat.support.I18n;
 import app.unichat.ui.Covers;
 import app.unichat.ui.FxWait;
 import app.unichat.ui.Person;
-import app.unichat.ui.PersonWindow;
+import app.unichat.ui.PersonStage;
 import javafx.scene.Node;
-import javafx.scene.Scene;
 import javafx.scene.image.ImageView;
 import javafx.scene.layout.HBox;
 import javafx.scene.layout.StackPane;
-import javafx.stage.Stage;
 import org.jspecify.annotations.Nullable;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
@@ -28,32 +26,21 @@ import static org.junit.jupiter.api.Assertions.assertNull;
 /** A picture's "try again" and a panel's tile, pressed with the pointer as a person does. */
 @EnabledIfSystemProperty(named = "unichat.uiTests", matches = "true")
 class MediaLoadingPressUiTest {
-    private @Nullable Stage stage;
-    private @Nullable Person person;
     private final HBox root = new HBox(20);
+    private @Nullable PersonStage stage;
 
     @BeforeEach
     void open() throws Exception {
-        PersonWindow.toolkit();
-        FxWait.onFx(() -> {
-            Stage s = new Stage();
-            s.setOpacity(0);
-            s.setScene(new Scene(root, 500, 300));
-            s.setX(0);
-            s.setY(100);
-            s.show();
-            stage = s;
-        });
-        person = new Person();
+        stage = PersonStage.show(root, 500, 300);
     }
 
     @AfterEach
     void close() throws Exception {
-        try {
-            Present.of(person).close();
-        } finally {
-            FxWait.onFx(() -> Present.of(stage).close());
-        }
+        Present.of(stage).close();
+    }
+
+    private Person person() {
+        return Present.of(stage).person;
     }
 
     @Test
@@ -82,7 +69,7 @@ class MediaLoadingPressUiTest {
         List<String> heard = Waits.mouseHeard();
         assertEquals(I18n.t("media.retry"), FxWait.fx(retry::getAccessibleText));
         Person.reachable(retry);
-        Present.of(person).press(retry);
+        person().press(retry);
         Waits.until("loaded again, and failed again: try again is back", () -> loads.get() == 2 && box.lookup(".media-retry") != null,
                 () -> loads.get() + " loads, the box holds " + box.getChildren() + ", heard " + heard);
         assertEquals(0, boxClicks.get(), "the press was the button's, never the box's");
@@ -99,9 +86,9 @@ class MediaLoadingPressUiTest {
         });
         FxWait.settled();
         Person.reachable(tile);
-        Present.of(person).press(tile);
+        person().press(tile);
         assertEquals(1, acts.get(), "a press sends it");
-        Present.of(person).rightPress(tile);
+        person().rightPress(tile);
         assertEquals(1, acts.get(), "the other button is for its menu, not to send");
         assertNull(FxWait.<javafx.stage.@Nullable PopupWindow, RuntimeException>fx(() -> Person.popupOf(tile)), "a tile has no menu of its own");
     }

@@ -46,6 +46,8 @@ final class VideoControls extends VBox {
     private static final double SKIP = 10;
     private static final double ARROW_SKIP = 5;
     private static final double FRAME = 1.0 / 30;
+    /** How much ↑ and ↓ change the volume, and the arrows on its slider. */
+    private static final double VOLUME_STEP = 0.1;
     /** Volume and speed carry over to the next video while Unichat is open. */
     private static double lastVolume = 1;
     private static double lastRate = 1;
@@ -87,6 +89,7 @@ final class VideoControls extends VBox {
         Button forward = Icons.iconButton(Icons.FAST_FORWARD, I18n.t("video.forward10"), () -> seekBy(SKIP));
         mute = Icons.iconButton(Icons.VOLUME, I18n.t("video.mute"), this::toggleMute);
         volume.setAccessibleText(I18n.t("video.volume"));
+        volume.setBlockIncrement(VOLUME_STEP); // a Slider's own is 10: on 0..1, one arrow went from whole to silent
         volume.setPrefWidth(90);
         volume.setMinWidth(60);
         p.volumeProperty().bind(volume.valueProperty());
@@ -394,7 +397,7 @@ final class VideoControls extends VBox {
             case PLAY_PAUSE -> togglePlay();
             case SEEK_BACK, SEEK_FORWARD -> seekBy(a == KeyAction.SEEK_BACK ? -ARROW_SKIP : ARROW_SKIP);
             case SKIP_BACK, SKIP_FORWARD -> seekBy(a == KeyAction.SKIP_BACK ? -SKIP : SKIP);
-            case LOUDER, QUIETER -> volumeBy(a == KeyAction.LOUDER ? 0.1 : -0.1);
+            case LOUDER, QUIETER -> volumeBy(a == KeyAction.LOUDER ? VOLUME_STEP : -VOLUME_STEP);
             case MUTE -> toggleMute();
             case FULL_SCREEN -> toggleFullScreen();
             case FASTER, SLOWER -> rateStep(a == KeyAction.FASTER ? 1 : -1);

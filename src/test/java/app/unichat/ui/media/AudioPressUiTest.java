@@ -9,13 +9,14 @@ import app.unichat.support.I18n;
 import app.unichat.ui.Covers;
 import app.unichat.ui.FxWait;
 import app.unichat.ui.Person;
+import app.unichat.ui.PersonStage;
 import app.unichat.ui.PersonWindow;
 import javafx.scene.Node;
-import javafx.scene.Scene;
 import javafx.scene.control.Button;
 import javafx.scene.control.Hyperlink;
+import javafx.scene.control.Slider;
+import javafx.scene.input.KeyCode;
 import javafx.scene.layout.VBox;
-import javafx.stage.Stage;
 import org.jspecify.annotations.Nullable;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
@@ -44,8 +45,7 @@ class AudioPressUiTest {
     private final List<String> toasts = new CopyOnWriteArrayList<>();
     private final List<Chat> opened = new CopyOnWriteArrayList<>();
     private @Nullable AudioPlayback playback;
-    private @Nullable Stage stage;
-    private @Nullable Person person;
+    private @Nullable PersonStage stage;
     private @Nullable AudioBar bar;
     private @Nullable AudioControls controls;
     private final Message note = audio();
@@ -72,7 +72,7 @@ class AudioPressUiTest {
             Files.copy(Present.of(in), file);
         }
         MediaSource source = (url, w, h) -> CompletableFuture.completedFuture(file);
-        FxWait.onFx(() -> {
+        VBox root = FxWait.fx(() -> {
             AudioPlayback a = new AudioPlayback(source, toasts::add);
             a.setVolume(0);
             playback = a;
@@ -80,27 +80,17 @@ class AudioPressUiTest {
             AudioControls c = new AudioControls(a, () -> note, () -> a.toggle(note, chat));
             bar = b;
             controls = c;
-            Stage s = new Stage();
-            s.setOpacity(0);
-            s.setScene(new Scene(new VBox(20, b, c), 600, 300));
-            s.setX(0);
-            s.setY(100);
-            s.show();
-            stage = s;
+            return new VBox(20, b, c);
         });
-        FxWait.settled();
-        person = new Person();
+        stage = PersonStage.show(root, 600, 300);
     }
 
     @AfterEach
     void close() throws Exception {
         try {
-            Present.of(person).close();
+            Present.of(stage).close();
         } finally {
-            FxWait.onFx(() -> {
-                Present.of(playback).stop();
-                Present.of(stage).close();
-            });
+            FxWait.onFx(() -> Present.of(playback).stop());
             OwnPlayers.letGo(dir); // Windows: no player still holds a file JUnit deletes
         }
     }
@@ -118,7 +108,7 @@ class AudioPressUiTest {
     @Test
     @Covers({"media/AudioControls.java:AudioControls.audio.play", "media/AudioBar.java:who", "media/AudioBar.java:AudioBar.audioBar.close"})
     void theNotesButtonPlaysItAndTheBarOnTopFollowsGoesToItsChatAndCloses() throws Exception {
-        Person p = Present.of(person);
+        Person p = Present.of(stage).person;
         Button play = FxWait.fx(() -> (Button) Present.of(controls).lookup(".audio-toggle"));
         Person.reachable(play);
         assertFalse(FxWait.fx(() -> Present.of(bar).isVisible()), "no bar before anything plays");
@@ -146,5 +136,35 @@ class AudioPressUiTest {
         FxWait.until("stopped: nothing plays", () -> Present.of(playback).current() == null);
         assertTrue(FxWait.fx(() -> !Present.of(bar).isVisible()), "the bar goes");
         assertNull(state());
+    }
+
+    @Test
+    @Covers("media/AudioControls.java:position")
+    void theNotesBarDraggedOrMovedWithTheArrowsMovesThroughIt() throws Exception {
+        Person p = Present.of(stage).person;
+        AudioPlayback a = Present.of(playback);
+        Button play = FxWait.fx(() -> (Button) Present.of(controls).lookup(".audio-toggle"));
+        p.press(play);
+        until(AudioPlayback.State.PLAYING);
+        p.press(play);
+        until(AudioPlayback.State.PAUSED);
+        FxWait.until("its length is known", () -> a.duration() > 1);
+        double total = FxWait.fx(a::duration);
+        Slider position = (Slider) PersonWindow.control(Present.of(controls), I18n.t("audio.position"));
+        Person.reachable(position);
+        double width = FxWait.fx(position::getWidth);
+        Node thumb = Sliders.thumb(position);
+        p.drag(thumb, -Sliders.fromStart(position), 0);
+        Waits.until("dragged all the way left: the start", () -> a.position() < 0.2, () -> "at " + a.position() + " of " + total);
+        p.drag(thumb, width / 2, 0);
+        Waits.until("dragged half the bar: about halfway in", () -> a.position() > total * 0.3 && a.position() < total * 0.8,
+                () -> "at " + a.position() + " of " + total + ", the bar at " + position.getValue());
+        p.tabTo(position);
+        double at = FxWait.fx(a::position);
+        p.keys(KeyCode.RIGHT);
+        Waits.until("→ a step on", () -> a.position() > at + total * 0.02, () -> "from " + at + " to " + a.position());
+        double on = FxWait.fx(a::position);
+        p.keys(KeyCode.LEFT);
+        Waits.until("← a step back", () -> a.position() < on - total * 0.02, () -> "from " + on + " to " + a.position());
     }
 }

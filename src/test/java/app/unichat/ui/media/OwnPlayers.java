@@ -1,6 +1,9 @@
 package app.unichat.ui.media;
 
+import app.unichat.Present;
 import app.unichat.ui.FxWait;
+import javafx.scene.media.MediaPlayer;
+import javafx.stage.Stage;
 
 import java.io.IOException;
 import java.io.UncheckedIOException;
@@ -10,9 +13,20 @@ import java.util.List;
 import java.util.concurrent.ExecutionException;
 import java.util.stream.Stream;
 
-/** How a test waits for the players of its own files to be let go, before JUnit deletes them (Windows can't, open). */
+/**
+ * A test's own players: the one a video viewer plays now, and how a test waits for them to be let go before JUnit deletes
+ * their files (Windows can't, open).
+ */
 final class OwnPlayers {
     private OwnPlayers() {}
+
+    /**
+     * {@code viewer}'s player now (UI thread): on Windows a clip's first players may end early and be made again (or the
+     * clip converted) after the first one played, so a player held from the start isn't the one the keys and the time are about.
+     */
+    static MediaPlayer current(Stage viewer) {
+        return Present.of((MediaPlayer) viewer.getProperties().get(VideoViewer.PLAYER));
+    }
 
     /**
      * Every player of a file in {@code dir} disposed, the disposing thread done with it, and every file of {@code dir} let go:

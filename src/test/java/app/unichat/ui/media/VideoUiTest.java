@@ -300,14 +300,14 @@ class VideoUiTest {
         key(viewer, javafx.scene.input.KeyCode.PERIOD, ">");
         key(viewer, javafx.scene.input.KeyCode.PERIOD, ">");
         key(viewer, javafx.scene.input.KeyCode.PERIOD, ">");
-        double rate = fx(() -> current(viewer).getRate());
+        double rate = fx(() -> OwnPlayers.current(viewer).getRate());
         assertTrue(rate >= 1.75, "sped up: " + rate);
         // Wait for it to start over (the clip is 2 s) and get a little into the new round, then see how fast its time
         // goes: how long the clock takes to play 0.6 s of the clip. A speed is clip time over wall time.
         double[] from = new double[1];
         long[] t0 = new long[1];
         await(() -> {
-            MediaPlayer player = current(viewer);
+            MediaPlayer player = OwnPlayers.current(viewer);
             double now = player.getCurrentTime().toSeconds();
             if (player.getCurrentCount() < 1 || now < 0.2 || now > 1) return false;
             from[0] = now;
@@ -317,7 +317,7 @@ class VideoUiTest {
         double[] played = new double[1];
         long[] t1 = new long[1];
         await(() -> {
-            played[0] = current(viewer).getCurrentTime().toSeconds() - from[0];
+            played[0] = OwnPlayers.current(viewer).getCurrentTime().toSeconds() - from[0];
             t1[0] = System.nanoTime();
             return played[0] >= 0.6;
         }, "0.6 s of the new round played");
@@ -492,14 +492,6 @@ class VideoUiTest {
             viewer.close();
             owner.close();
         });
-    }
-
-    /**
-     * The viewer's player now: on Windows a clip's first players may end early and be made again (or the clip converted)
-     * after the first one played, so a player held from the start isn't the one the keys and the time are about.
-     */
-    private static MediaPlayer current(Stage viewer) {
-        return Present.of((MediaPlayer) viewer.getProperties().get(VideoViewer.PLAYER));
     }
 
     private static boolean playing(InlineVideo v) {
