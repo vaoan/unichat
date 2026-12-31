@@ -65,6 +65,15 @@ final class MediaPlayers {
         }
     }
 
+    /** Lets go of every player not yet disposed (tests: what a run stopped half-way left open). FX thread. */
+    static void letGoEvery() {
+        java.util.List<MediaPlayer> open;
+        synchronized (OPEN) {
+            open = java.util.List.copyOf(OPEN.keySet());
+        }
+        open.forEach(MediaPlayers::letGo);
+    }
+
     /** Players already let go: a second {@link #letGo} (a viewer closed after its player failed) does nothing. FX thread. */
     private static final java.util.Set<MediaPlayer> LET_GO_ALREADY = java.util.Collections.newSetFromMap(new java.util.WeakHashMap<>());
 

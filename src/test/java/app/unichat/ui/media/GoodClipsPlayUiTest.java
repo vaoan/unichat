@@ -55,7 +55,23 @@ class GoodClipsPlayUiTest {
     void letGo() throws Exception {
         javafx.stage.Stage left = LEFT.getAndSet(null);
         if (left != null) SHOWING_AT_AFTER_EACH.add(FxWait.fx(left::isShowing));
-        OwnPlayers.letGo(dir);
+        OwnPlayers.letGo(dir); // to JUnit's limit, if the spoiled run's players weren't let go before it
+    }
+
+    /** A real clip: two seconds of colour. */
+    private Path good() throws java.io.IOException {
+        Path f = dir.resolve("good.mp4");
+        var enc = org.jcodec.api.awt.AWTSequenceEncoder.createSequenceEncoder(f.toFile(), 25);
+        for (int i = 0; i < 50; i++) {
+            java.awt.image.BufferedImage img = new java.awt.image.BufferedImage(64, 48, java.awt.image.BufferedImage.TYPE_3BYTE_BGR);
+            java.awt.Graphics2D g = img.createGraphics();
+            g.setColor(new java.awt.Color(i * 5, 80, 160));
+            g.fillRect(0, 0, 64, 48);
+            g.dispose();
+            enc.encodeImage(img);
+        }
+        enc.finish();
+        return f;
     }
 
     /** Its first run's player fails (as Windows' does a good clip): the wait for it to play ends then, and it runs again. */
@@ -71,12 +87,9 @@ class GoodClipsPlayUiTest {
         }));
         Path clip = Files.writeString(dir.resolve("clip.mp4"), "the platform fails this one");
         MediaPlayer p = FxWait.fx(() -> MediaPlayers.open(clip, why -> { }));
-        try {
-            assertThrows(GoodClipsPlay.PlatformFailed.class, () -> FxWait.until("it plays", () -> p != null
-                    && p.getStatus() == MediaPlayer.Status.PLAYING), "the wait ends at once, not at JUnit's limit");
-        } finally {
-            if (p != null) FxWait.onFx(() -> MediaPlayers.letGo(p));
-        }
+        FxWait.fx(() -> MediaPlayers.open(good(), why -> { })); // a player it never gets to let go (ready()'s)
+        assertThrows(GoodClipsPlay.PlatformFailed.class, () -> FxWait.until("it plays", () -> p != null
+                && p.getStatus() == MediaPlayer.Status.PLAYING), "the wait ends at once, not at JUnit's limit");
         throw new AssertionError("what the spoiled run says is not the test's");
     }
 

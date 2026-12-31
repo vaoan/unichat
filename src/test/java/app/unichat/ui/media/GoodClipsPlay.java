@@ -75,12 +75,15 @@ import java.util.stream.Stream;
 
         /**
          * Before the test's {@code @AfterEach}: its letting go waits as ever, and for a run that stopped half-way, with
-         * nothing it opened still showing (a viewer left open holds its player for good).
+         * nothing it opened still showing (a viewer left open holds its player for good) and its players let go.
          */
         @Override public void afterTestExecution(ExtensionContext context) throws Exception {
             MediaPlayers.whenFailing(w -> { });
             FxWait.spoiledBy(() -> null);
-            if (context.getExecutionException().isPresent()) LeftoverWindows.closeLeftBy(context);
+            if (context.getExecutionException().isPresent()) {
+                LeftoverWindows.closeLeftBy(context);
+                FxWait.onFx(MediaPlayers::letGoEvery); // and what it opened itself (ready()) and never got to let go
+            }
         }
 
         @Override public void handleTestExecutionException(ExtensionContext context, Throwable thrown) throws Throwable {
