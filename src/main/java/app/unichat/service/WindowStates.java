@@ -271,6 +271,41 @@ public final class WindowStates {
         draftListeners.remove(l);
     }
 
+    /** Where {@code chatId} was being read here (a message's id), "" at its newest (what the cloud carries, {@link SyncedScrolls}). */
+    public synchronized String scrollOf(String chatId) {
+        return scrolls.getOrDefault(chatId, "");
+    }
+
+    /** Whether a window here shows {@code chatId} now, focused or not. */
+    public synchronized boolean showing(String chatId) {
+        for (String w : present) {
+            Place p = places.get(w);
+            if (p != null && chatId.equals(p.chatId())) return true;
+        }
+        return false;
+    }
+
+    /**
+     * Reading places from another computer, each in its chat here ("" at its newest), but none in a chat a window shows
+     * now: it's never moved under the person's eyes. Whether any changed.
+     */
+    public boolean adoptScrolls(Map<String, String> byChat) {
+        boolean any = false;
+        synchronized (this) {
+            for (var e : byChat.entrySet()) if (!showing(e.getKey())) any |= scroll(e.getKey(), e.getValue());
+        }
+        if (any) writer.request();
+        return any;
+    }
+
+    /** {@code chatId} read at {@code messageId} ("" at its newest), put back last: the latest read. Whether it moved. */
+    private boolean scroll(String chatId, String messageId) {
+        if (messageId.equals(scrolls.getOrDefault(chatId, ""))) return false;
+        scrolls.remove(chatId);
+        if (!messageId.isEmpty()) scrolls.put(chatId, messageId);
+        return true;
+    }
+
     /** {@code chatId} is no more: its draft goes, and every window that had it open has none. */
     public void chatGone(String chatId) {
         List<String> moved = new java.util.ArrayList<>(); // the windows this thread tells
@@ -408,9 +443,7 @@ public final class WindowStates {
         public void scrolledTo(String chatId, String messageId) {
             synchronized (WindowStates.this) {
                 present.add(window);
-                if (messageId.equals(scrolls.getOrDefault(chatId, ""))) return;
-                scrolls.remove(chatId); // put back last: the latest read
-                if (!messageId.isEmpty()) scrolls.put(chatId, messageId);
+                if (!scroll(chatId, messageId)) return;
             }
             writer.request();
         }

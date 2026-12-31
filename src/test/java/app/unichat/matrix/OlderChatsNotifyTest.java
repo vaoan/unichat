@@ -40,7 +40,8 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 
 /**
  * Chats a load brings arrive with their history: over a fake homeserver, they notify nothing and leave the unread
- * badge as it was (bridgev2 marks backfill read only past 720 h, so Unichat marks each loaded room read itself).
+ * badge as it was (bridgev2 marks backfill read only past 720 h, so Unichat marks each loaded room read itself). And
+ * what Unichat reads by itself for the person (a loaded chat, a read from their other computer) goes privately.
  */
 class OlderChatsNotifyTest {
     private static final String ME = "@me:example.org";
@@ -264,5 +265,29 @@ class OlderChatsNotifyTest {
                 + RestServer.message("$bot", TG_BOT, "Successfully synced 100 chats", Instant.now().toEpochMilli()) + "]}}}}}");
         assertEquals(1, svc.messages("!tgbot:example.org").size(), "the reply came");
         assertEquals(List.of(), incoming, "a bridge bot's reply never notifies");
+    }
+
+    @Test
+    void aReadFromAnotherComputerGoesPrivatelyAndOnlyWhereNothingCameAfterIt() throws Exception {
+        @Nullable String receipts = app.unichat.settings.Settings.get().getString("privacy.readReceiptsWhen");
+        app.unichat.settings.Settings.get().setReadReceipts(Preferences.ReadReceipts.ALWAYS); // even so: never m.read
+        try {
+            Instant read = Instant.now().minusSeconds(600);
+            initialSync = joined(
+                telegramRoom("!a:example.org", RestServer.message("$a1", FRIEND, "hola", read.toEpochMilli()), 1),
+                telegramRoom("!b:example.org", RestServer.message("$b1", FRIEND, "hola", read.toEpochMilli()) + ","
+                    + RestServer.message("$b2", FRIEND, "¿y luego?", read.plusSeconds(60).toEpochMilli()), 2));
+            start("read-up-to-" + System.nanoTime()); // its own: a snapshot of before keeps its messages at the times they had then
+            serverChanges.until("the first live sync asked", () -> liveAsked.get() >= 1);
+            svc.markReadUpTo("!a:example.org", read);
+            svc.markReadUpTo("!b:example.org", read);
+            serverChanges.until("the read marker", () -> requests.stream().anyMatch(r -> r.startsWith("read !a:example.org")));
+            assertEquals(List.of("read !a:example.org $a1 m.read.private"), requests.stream().filter(r -> r.startsWith("read ")).toList(),
+                "privately, and none where a message came after the read (the server would count it all read)");
+            assertEquals(0, app.unichat.Present.of(svc.chat("!a:example.org")).unreadCount());
+            assertEquals(2, app.unichat.Present.of(svc.chat("!b:example.org")).unreadCount());
+        } finally {
+            app.unichat.settings.Settings.get().set("privacy.readReceiptsWhen", receipts);
+        }
     }
 }

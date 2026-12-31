@@ -7,6 +7,8 @@ import app.unichat.matrix.FavouriteCopies;
 import app.unichat.model.MediaLibrary;
 import app.unichat.service.ChatService;
 import app.unichat.service.SyncedDrafts;
+import app.unichat.service.SyncedReads;
+import app.unichat.service.SyncedScrolls;
 import app.unichat.service.SyncedUnread;
 import app.unichat.service.WindowStates;
 import app.unichat.service.picks.Libraries;
@@ -19,9 +21,11 @@ import java.util.Set;
 
 /**
  * What else the person keeps that the cloud carries merged ({@link CloudInputs.Kept}), from each of its owners: with
- * the settings each chat's draft ({@link SyncedDrafts}) and which are marked unread ({@link SyncedUnread}); with what
- * the AI learned, the corrections it learned from and the style's past versions ({@link WritingStyle}); and the media
- * library ({@link SyncedLibrary}) with its favourites' own copies ({@link FavouriteCopies}).
+ * the settings which chats are marked unread ({@link SyncedUnread}); in the vault each chat's draft ({@link SyncedDrafts}),
+ * the corrections the AI learned from and those it hasn't yet ({@link WritingStyle}), how far each chat was read
+ * ({@link SyncedReads}) and where it was being read ({@link SyncedScrolls}): they name messages by a hash of what they
+ * said; with what the AI learned the style's past versions; and the media library ({@link SyncedLibrary}) with its
+ * favourites' own copies ({@link FavouriteCopies}).
  */
 public final class CloudKept {
     private CloudKept() {}
@@ -43,10 +47,14 @@ public final class CloudKept {
     public static CloudInputs.Kept of(ChatService svc, WindowStates windows, WritingStyle style, MediaLibrary library, Path copies) {
         SyncedDrafts drafts = new SyncedDrafts(svc, windows);
         SyncedUnread unread = new SyncedUnread(svc);
+        SyncedReads reads = new SyncedReads(svc);
+        SyncedScrolls scrolls = new SyncedScrolls(svc, windows);
         SyncedLibrary kept = new SyncedLibrary(library);
         return new CloudInputs.Kept(
             List.of(new EntryFamily("u", unread::here, unread::knows, unread::adopt)),
-            List.of(new EntryFamily("d", drafts::here, drafts::knows, drafts::adopt), EntryFamily.whole("l", style::learnedEntries, style::adoptLearned)),
+            List.of(new EntryFamily("d", drafts::here, drafts::knows, drafts::adopt), EntryFamily.whole("l", style::learnedEntries, style::adoptLearned),
+                EntryFamily.whole("c", style::pendingEntries, style::adoptPending),
+                new EntryFamily("r", reads::here, reads::knows, reads::adopt), new EntryFamily("s", scrolls::here, scrolls::knows, scrolls::adopt)),
             List.of(EntryFamily.whole("h", style::historyEntries, style::adoptHistory)),
             EntryFamily.whole("m", kept::here, kept::adopt),
             new CloudInputs.Copies(copies, () -> favourites(library), names -> {

@@ -458,6 +458,15 @@ public class MockChatService implements ChatService, FolderForwarding {
         fireChats();
     }
 
+    @Override
+    public void markReadUpTo(String chatId, Instant upTo) {
+        Chat c = chats.get(chatId);
+        if (c == null || messages(chatId).stream().anyMatch(m -> m.type() != MessageType.SYSTEM && m.timestamp().isAfter(upTo))) return;
+        c.setUnreadCount(0);
+        c.setMentionCount(0);
+        fireChats();
+    }
+
     @Override public CompletableFuture<Void> setMarkedUnread(String id, boolean v) { return update(id, c -> c.setMarkedUnread(v)); }
     @Override public CompletableFuture<Void> setFavorite(String id, boolean v) { return choose(id, PreferencesFile.Flag.FAVORITE, v, c -> c.setFavorite(v)); }
     @Override public CompletableFuture<Void> setLowPriority(String id, boolean v) { return choose(id, PreferencesFile.Flag.LOW_PRIORITY, v, c -> c.setLowPriority(v)); }

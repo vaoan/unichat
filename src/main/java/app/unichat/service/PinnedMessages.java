@@ -194,7 +194,7 @@ public final class PinnedMessages {
         listeners.forEach(l -> l.accept(chatId));
     }
 
-    private static String oneLine(String text) {
+    static String oneLine(String text) {
         String s = text == null ? "" : text.strip().replaceAll("\\s+", " ");
         return app.unichat.support.Lines.cut(s, MAX_PREVIEW);
     }
