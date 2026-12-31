@@ -91,6 +91,22 @@ class TextKeepingTest {
         done.await();
     }
 
+    /** The texts thread busy, for sure, until what's returned is counted down. */
+    private CountDownLatch held() throws InterruptedException {
+        CountDownLatch holding = new CountDownLatch(1);
+        CountDownLatch release = new CountDownLatch(1);
+        keeping.afterPending(() -> {
+            holding.countDown();
+            try {
+                release.await();
+            } catch (InterruptedException e) {
+                Thread.currentThread().interrupt();
+            }
+        });
+        holding.await();
+        return release;
+    }
+
     private String copy() throws IOException {
         return Files.readString(dir.resolve("out").resolve(TextCopy.name(chat)), StandardCharsets.UTF_8);
     }
@@ -98,14 +114,7 @@ class TextKeepingTest {
     @Test
     void whatWasSaidIsTakenTheMomentItArrivesSoItsDeletionLaterDoesntLoseIt() throws Exception {
         svc.setAutoSave(chat.id(), EnumSet.of(SaveKind.TEXTS)).get();
-        CountDownLatch busy = new CountDownLatch(1);
-        keeping.afterPending(() -> {
-            try {
-                busy.await(); // the thread busy with something else as the message arrives
-            } catch (InterruptedException e) {
-                Thread.currentThread().interrupt();
-            }
-        });
+        CountDownLatch busy = held(); // the thread busy with something else as the message arrives
         Message m = said("$1", "mañana no puedo");
         timeline.add(m);
         keeping.changed(chat.id());
@@ -116,6 +125,76 @@ class TextKeepingTest {
         assertEquals(List.of("mañana no puedo"), keeping.said(m).get().stream().map(SavedText::text).toList());
         assertTrue(copy().contains("  mañana no puedo\n"), copy());
         assertEquals(List.of(), keeping.said(said("$2", "")).get(), "never seen: no copy");
+    }
+
+    @Test
+    void aChatNeverChosenKeepsWhatBothSidesSay() throws Exception {
+        Message theirs = said("$1", "¿vienes?");
+        Message mine = new Message("$2", chat.id(), "@me:demo", "Yo", true, Instant.now());
+        mine.setType(MessageType.TEXT);
+        mine.setBody("voy");
+        timeline.add(theirs);
+        timeline.add(mine);
+        keeping.changed(chat.id());
+        settled();
+        assertEquals(List.of("¿vienes?"), keeping.said(theirs).get().stream().map(SavedText::text).toList(), "what others say");
+        assertEquals(List.of("voy"), keeping.said(mine).get().stream().map(SavedText::text).toList(), "what I say");
+    }
+
+    @Test
+    void aChatWhoseTextsWereTurnedOffKeepsNothing() throws Exception {
+        svc.setAutoSave(chat.id(), false, Set.of()).get();
+        svc.setAutoSave(chat.id(), true, Set.of()).get();
+        Message mine = new Message("$2", chat.id(), "@me:demo", "Yo", true, Instant.now());
+        mine.setType(MessageType.TEXT);
+        mine.setBody("voy");
+        timeline.add(said("$1", "¿vienes?"));
+        timeline.add(mine);
+        keeping.changed(chat.id());
+        keeping.wroteBefore(chat.id(), "voy", "boy");
+        settled();
+        assertFalse(Files.exists(dir.resolve("texts")), "nothing written");
+    }
+
+    @Test
+    void aBridgesBotChatKeepsNothingItsSignInsSecretsAmongIt() throws Exception {
+        chat.setBridgeBot(true);
+        Message mine = new Message("$2", chat.id(), "@me:demo", "Yo", true, Instant.now());
+        mine.setType(MessageType.TEXT);
+        mine.setBody("login-token " + "abc" + ".def"); // what a sign-in sends there
+        timeline.add(mine);
+        keeping.changed(chat.id());
+        keeping.wroteBefore(chat.id(), mine.body(), "x");
+        chat.setTextKey(PORTABLE);
+        keeping.moveKnown();
+        settled();
+        assertFalse(Files.exists(dir.resolve("texts")), "nothing kept, nothing noted");
+        assertFalse(Files.exists(dir.resolve("out")), "no readable copy");
+    }
+
+    @Test
+    void aChatKeepingItsTextsByDefaultMakesNoReadableCopyInItsFolder() throws Exception {
+        Message m = said("$1", "hola");
+        timeline.add(m);
+        keeping.changed(chat.id());
+        settled();
+        assertEquals(List.of("hola"), keeping.said(m).get().stream().map(SavedText::text).toList(), "kept");
+        assertFalse(Files.exists(dir.resolve("out")), "no folder in Downloads for each of thousands of chats");
+        svc.setAutoSave(chat.id(), EnumSet.of(SaveKind.TEXTS)).get(); // chosen: its copy is made
+        timeline.add(said("$2", "¿cómo vas?"));
+        keeping.changed(chat.id());
+        settled();
+        assertTrue(copy().contains("  hola\n"), "chosen, the copy has everything kept");
+    }
+
+    @Test
+    void noFileIsTouchedForAChatWithNothingToKeep() throws Exception {
+        chat.setTextKey(PORTABLE); // its key known, as every bridged chat's is after the first sync
+        keeping.moveKnown();
+        keeping.changed(chat.id()); // no messages
+        settled();
+        assertFalse(Files.exists(dir.resolve("texts")), "no folder, no note of moves, no file");
+        assertFalse(Files.exists(dir.resolve("out")), "no readable copy");
     }
 
     @Test
@@ -139,14 +218,51 @@ class TextKeepingTest {
             return CompletableFuture.completedFuture(null);
         });
         Message m = said("$1", "hola");
-        timeline.add(m);
-        keeping.changed(chat.id());
-        timeline.add(said("$2", "¿cómo vas?"));
-        keeping.changed(chat.id());
-        settled();
+        bothWithinTheSettle(m, said("$2", "¿cómo vas?"));
         assertEquals(1, written.get(), "once for both: a busy chat doesn't send its month's file at every message");
         keeping.said(m).get();
         assertEquals(1, fetched.get());
+    }
+
+    /**
+     * {@code first} and {@code second} arrive within one settle: the texts thread is held until both are queued. With
+     * the tests' zero settle, letting it run between them sent the first alone when it got there before the second
+     * (CI: "expected: <1> but was: <2>").
+     */
+    private void bothWithinTheSettle(Message first, Message second) throws InterruptedException {
+        CountDownLatch hold = held(); // nothing below runs before both are queued
+        timeline.add(first);
+        keeping.changed(chat.id());
+        timeline.add(second);
+        keeping.changed(chat.id());
+        hold.countDown();
+        settled();
+    }
+
+    @Test
+    void twoChangesWithinTheSettleAlwaysGoUpOnce() throws Exception {
+        svc.setAutoSave(chat.id(), false, EnumSet.of(SaveKind.TEXTS)).get();
+        AtomicInteger written = new AtomicInteger();
+        keeping.setSync(written::incrementAndGet, () -> CompletableFuture.completedFuture(null));
+        for (int i = 0; i < 100; i++) {
+            int before = written.get();
+            bothWithinTheSettle(said("$a" + i, "uno " + i), said("$b" + i, "dos " + i));
+            assertEquals(before + 1, written.get(), "round " + i);
+        }
+    }
+
+    @Test
+    void aChangeAfterTheSettleGoesUpByItself() throws Exception {
+        svc.setAutoSave(chat.id(), false, EnumSet.of(SaveKind.TEXTS)).get();
+        AtomicInteger written = new AtomicInteger();
+        keeping.setSync(written::incrementAndGet, () -> CompletableFuture.completedFuture(null));
+        timeline.add(said("$1", "hola"));
+        keeping.changed(chat.id());
+        settled(); // the settle ran out and what was kept went up
+        timeline.add(said("$2", "¿cómo vas?"));
+        keeping.changed(chat.id());
+        settled();
+        assertEquals(2, written.get(), "the second change came after the first went: it goes too");
     }
 
     @Test
@@ -236,6 +352,7 @@ class TextKeepingTest {
     @Test
     void whatWasWrittenIsKeptOnlyWhereMyTextsAre() throws Exception {
         svc.setAutoSave(chat.id(), EnumSet.of(SaveKind.TEXTS)).get(); // theirs only
+        svc.setAutoSave(chat.id(), true, Set.of()).get(); // mine turned off
         keeping.wroteBefore(chat.id(), "creo que sí", "creo q sí");
         Message m = new Message("$9", chat.id(), "@me:demo", "Yo", true, Instant.now());
         m.setType(MessageType.TEXT);
@@ -364,6 +481,16 @@ class TextKeepingTest {
         keeping.moveKnown();
         settled();
         assertEquals(1, written.get(), "once");
+    }
+
+    @Test
+    void whereAChatsTextsAreIsNotedAsTheyreKept() throws Exception {
+        chat.setTextKey(PORTABLE);
+        timeline.add(said("$1", "hola"));
+        keeping.changed(chat.id());
+        settled();
+        assertTrue(Files.isRegularFile(dir.resolve("texts").resolve(TextLog.MOVED)),
+                "with what goes up: a key that changes after a restart still finds them");
     }
 
     @Test

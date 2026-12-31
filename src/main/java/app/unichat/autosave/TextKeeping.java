@@ -97,7 +97,7 @@ final class TextKeeping {
      * that message's first version once it's here, so every version of what was said can be seen.
      */
     void wroteBefore(String chatId, String sent, String drafted) {
-        if (!prefs.autoSaves(chatId, true).contains(SaveKind.TEXTS)) return; // not kept: nothing to hold for later
+        if (!Wanted.of(prefs, chatId).mine().contains(SaveKind.TEXTS)) return; // not kept: nothing to hold for later
         Set<String> before = new HashSet<>();
         for (Message m : chats.messages(chatId)) if (m.outgoing()) before.add(m.id());
         synchronized (wrote) {
@@ -231,9 +231,19 @@ final class TextKeeping {
         worker.execute(() -> {
             moveDue.set(false);
             for (Chat c : chats.chats()) {
-                if (c.textKey() != null && Wanted.of(prefs, c.id()).texts()) textId(c.id()); // once: it knows what moved
+                // once: it knows what moved; a chat with nothing here has nothing to move (thousands of them, by default)
+                if (c.textKey() != null && Wanted.of(prefs, c.id()).texts() && holds(c.id())) textId(c.id());
             }
         });
+    }
+
+    /** Whether this computer has files of {@code chatId}; one it can't tell is tried ({@link #textId} logs why). Worker only. */
+    private boolean holds(String chatId) {
+        try {
+            return log.holds(chatId);
+        } catch (IOException _) {
+            return true;
+        }
     }
 
     /**
@@ -263,10 +273,14 @@ final class TextKeeping {
         if (copyDue.add(chatId)) { var _ = worker.schedule(() -> copy(chatId), settle.toMillis(), TimeUnit.MILLISECONDS); }
     }
 
+    /**
+     * The chat's readable copy, in its folder: only where it saves files or its texts were chosen. Kept by default
+     * alone, a chat's texts stay in the data folder: thousands of chats made no folders in Downloads.
+     */
     private void copy(String chatId) {
         copyDue.remove(chatId);
         Chat chat = chats.chat(chatId);
-        if (chat == null) return;
+        if (chat == null || !(Wanted.of(prefs, chatId).files() || prefs.textsChosen(chatId))) return;
         try {
             TextCopy.write(chat, log.merged(textId(chatId)));
             failing.remove(chatId);

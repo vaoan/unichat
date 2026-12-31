@@ -132,9 +132,10 @@ núcleo. Va camino de hacer todo lo que hace la ventana de escritorio (lo que le
 - **Guardar lo que envíen**: en las opciones de un chat (el engranaje de su perfil), fotos, videos, audios, documentos,
   GIFs y los videos de los enlaces se guardan en cuanto llegan, aunque el chat esté cerrado, en una carpeta por chat;
   también se puede guardar su pasado. «Guardar enlace» en el menú de un mensaje guarda uno cuando quieras. Los enlaces
-  pasan por yt-dlp (y gallery-dl si lo tienes). Con «Textos» elegido, también se guarda una copia de lo que se dice,
-  para leer después un mensaje que se borró («Ver lo que decía…» en su menú, o el `.txt` del chat en su carpeta); cada
-  computador tuyo suma lo que vio.
+  pasan por yt-dlp (y gallery-dl si lo tienes). «Textos» está encendido en cada chat hasta que lo desmarques allí: se
+  guarda una copia de lo que se dice (lo tuyo y lo de los demás), para leer después un mensaje que se borró («Ver lo
+  que decía…» en su menú, o el `.txt` del chat en su carpeta, que se hace cuando el chat guarda más que sus textos o
+  eliges Textos allí tú mismo); cada computador tuyo suma lo que vio.
 - **Tu propia nube**: Ajustes → Nube guarda tus ajustes, las opciones de los chats, lo que aprendió la IA y los archivos
   guardados en tu pCloud, Dropbox o WebDAV (Icedrive, Nextcloud…), iguales en cada computador.
 - **La bóveda** (opcional, Ajustes → Nube → Bóveda): tus ajustes, las claves de Unichat (las de Telegram, las de los

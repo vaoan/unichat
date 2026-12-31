@@ -131,8 +131,10 @@ Any other window can speak to the core the same way ([docs/PROTOCOL.md](docs/PRO
 - **Save what they send**: in a chat's options (the gear in its profile), photos, videos, audio, documents, GIFs and the
   videos behind links are saved as they arrive, even with the chat closed, in a folder per chat; its past can be saved
   too. "Save link" in a message's menu saves one on demand. Links go through yt-dlp (and gallery-dl if you have it).
-  With "Texts" chosen too, a copy of what's said is kept, so a message deleted later can still be read ("See what it
-  said…" in its menu, or the chat's readable `.txt` in its folder); every computer of yours adds what it saw.
+  "Texts" is on in every chat until you untick it there: a copy of what's said (yours and the others') is kept, so a
+  message deleted later can still be read ("See what it said…" in its menu, or the chat's readable `.txt` in its
+  folder, made once the chat saves more than its texts or you choose Texts there yourself); every computer of yours
+  adds what it saw.
 - **Your own cloud**: Settings → Cloud keeps your settings, chat options, what the AI learned and the saved files in
   your pCloud, Dropbox or WebDAV storage (Icedrive, Nextcloud…), the same on every computer.
 - **The vault** (optional, Settings → Cloud → Vault): your settings, the keys of Unichat (Telegram's, the GIF

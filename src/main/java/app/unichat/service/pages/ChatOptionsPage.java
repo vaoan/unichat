@@ -118,31 +118,37 @@ final class ChatOptionsPage implements PageMaker {
         f.group(I18n.t("chatOptions.autoSaveTitle"), I18n.t("chatOptions.autoSaveHelp"));
         Set<SaveKind> theirs = svc.autoSaves(id, false);
         Set<SaveKind> mine = svc.autoSaves(id, true);
-        saves(f, THEIRS, I18n.t("chatOptions.autoSave"), svc, saving, id, false, theirs);
-        saves(f, MINE, I18n.t("chatOptions.autoSaveMine"), svc, saving, id, true, mine);
+        boolean files = SaveKind.anyFile(theirs) || SaveKind.anyFile(mine);
+        saves(f, THEIRS, I18n.t("chatOptions.autoSave"), svc, saving, chat, false, theirs, files);
+        saves(f, MINE, I18n.t("chatOptions.autoSaveMine"), svc, saving, chat, true, mine, files);
         // What's sent saved and what I send not: one's own photos were left out without a word, and it looked broken.
-        if (!theirs.isEmpty() && mine.isEmpty()) f.text(MINE_OFF, I18n.t("chatOptions.autoSaveMineOff"), "", Tone.WARNING);
+        // Files, not the texts: those are kept on both sides by default.
+        if (SaveKind.anyFile(theirs) && !SaveKind.anyFile(mine)) f.text(MINE_OFF, I18n.t("chatOptions.autoSaveMineOff"), "", Tone.WARNING);
         folder(f, c, chat, saving);
         past(f, c, id, saving, !theirs.isEmpty() || !mine.isEmpty());
     }
 
     /**
      * A switch and every kind under it, each read out with the switch's name (two "Fotos" would sound the same). On
-     * starts with every kind and saves from now on; none chosen is off, so a kind is shown ticked while it's off.
+     * starts with every kind and saves from now on; none chosen is off, so a kind is shown ticked while it's off. The
+     * texts are on by default, so the switch is too: the first file kind ticked beside them saves from now on as well.
+     * {@code files}: the chat saves files already (either side), so its mark of what was saved is kept where it is.
      */
-    private static void saves(Form f, String id, String label, ChatService svc, Saving saving, String chatId, boolean mine,
-                              Set<SaveKind> saved) {
+    private static void saves(Form f, String id, String label, ChatService svc, Saving saving, Chat chat, boolean mine,
+                              Set<SaveKind> saved, boolean files) {
+        String chatId = chat.id();
         boolean on = !saved.isEmpty();
         f.toggle(id, label, "", on, now -> {
-            if (now) saving.startNow(chatId); // what's there already stays out
-            var _ = svc.setAutoSave(chatId, mine, now ? EnumSet.allOf(SaveKind.class) : Set.of());
+            if (now && !files) saving.startNow(chatId); // what's there already stays out
+            var _ = svc.setAutoSave(chatId, mine, now ? EnumSet.copyOf(SaveKind.offered(chat)) : Set.of());
         });
-        for (SaveKind k : SaveKind.values()) {
+        for (SaveKind k : SaveKind.offered(chat)) {
             String kind = I18n.t("chatOptions.kind." + k.name());
             f.toggle(id + "." + k.name(), kind, "", !on || saved.contains(k), now -> {
                 Set<SaveKind> chosen = saved.isEmpty() ? EnumSet.noneOf(SaveKind.class) : EnumSet.copyOf(saved);
                 if (now) chosen.add(k);
                 else chosen.remove(k);
+                if (!files && SaveKind.anyFile(chosen)) saving.startNow(chatId); // never the history
                 var _ = svc.setAutoSave(chatId, mine, chosen);
             }).a11y(label + ": " + kind);
             if (!on) f.disabled();

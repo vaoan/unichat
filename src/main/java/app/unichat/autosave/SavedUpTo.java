@@ -47,6 +47,14 @@ final class SavedUpTo {
         save();
     }
 
+    /**
+     * {@code chatId} saves no files now: its mark goes, so files chosen again (here or on another computer) start then,
+     * never from where it was.
+     */
+    synchronized void forget(String chatId) {
+        if (marks.remove(chatId) != null) save();
+    }
+
     /** Whether {@code m} comes after the last one saved; a chat never seen starts now. */
     synchronized boolean isNew(String chatId, Message m) {
         Mark mark = marks.get(chatId);

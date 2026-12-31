@@ -7,7 +7,6 @@ import app.unichat.model.SavedText;
 import app.unichat.model.Chat;
 import app.unichat.support.Hashes;
 import app.unichat.support.PathParts;
-import app.unichat.support.SafeFile;
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import org.jspecify.annotations.Nullable;
@@ -44,9 +43,12 @@ final class TextLog {
     static final String HERE = "here";
     /**
      * Beside the folders, never in one the cloud takes: by chat (its room id, this server's), the text id its files
-     * were last moved to ({@link #moveTo}).
+     * were last moved to ({@link #moveTo}), a JSON line each, the last one a chat's: appended, so noting thousands of
+     * chats' first keys is a line each, not the whole note rewritten each time.
      */
-    static final String MOVED = "moved.json";
+    static final String MOVED = "moved.jsonl";
+    /** The note as Unichat wrote it before 1.5.5, one JSON object rewritten whole: read first, never written. */
+    static final String MOVED_BEFORE = "moved.json";
     private static final ObjectMapper JSON = new ObjectMapper();
     private static final DateTimeFormatter MONTH = DateTimeFormatter.ofPattern("yyyy-MM", Locale.ROOT).withZone(ZoneOffset.UTC);
 
@@ -54,8 +56,16 @@ final class TextLog {
     private final Supplier<Instant> clock;
     /** By chat key, what this computer wrote already ({@link #version}): read from its files once. */
     private final Map<String, Set<String>> written = new HashMap<>();
-    /** {@link #MOVED} as read once; null until then. */
+    /** {@link #MOVED_BEFORE} and {@link #MOVED} as read once; null until then. */
     private @Nullable Map<String, String> movedTo;
+    /**
+     * This computer's own files ({@link #HERE}) by chat key, their names; listed once, then kept as this class writes
+     * them (no one else writes there): a look per chat at thousands of chats' files was thousands of listings. Null
+     * until then.
+     */
+    private @Nullable Map<String, Set<String>> own;
+    /** How many times {@link #HERE} was listed (tests). */
+    private int listings;
 
     TextLog(Path dir, Supplier<Instant> clock) {
         this.dir = dir;
@@ -88,25 +98,83 @@ final class TextLog {
         boolean any = rekey(chatId, textId);
         if (before != null && !before.equals(textId)) any |= rekey(before, textId);
         if (!textId.equals(before)) {
-            Map<String, String> next = new HashMap<>(moved);
-            next.put(chatId, textId);
-            app.unichat.support.Folders.ownerOnly(dir); // room ids: this computer's only
-            SafeFile.replace(Files.createDirectories(dir).resolve(MOVED), JSON.writeValueAsBytes(next), true);
+            note(chatId, textId);
             moved.put(chatId, textId); // only once it's on disk: a note that failed is written at the next try
         }
         return any;
     }
 
+    /** {@code chatId}'s files are under {@code textId} now: a line appended to {@link #MOVED}. */
+    private void note(String chatId, String textId) throws IOException {
+        app.unichat.support.Folders.ownerOnly(dir); // room ids: this computer's only
+        Path file = Files.createDirectories(dir).resolve(MOVED);
+        String line = JSON.createObjectNode().put("chat", chatId).put("to", textId) + "\n";
+        // A write cut short left a line without its end: glued to it, this one wouldn't read.
+        Files.writeString(file, endsALine(file) ? line : "\n" + line, StandardCharsets.UTF_8, StandardOpenOption.CREATE,
+                StandardOpenOption.APPEND);
+    }
+
+    /** Whether this computer has files of {@code chatId}: under its room id or where they were last moved. */
+    boolean holds(String chatId) throws IOException {
+        String to = moved().get(chatId);
+        return own().containsKey(key(chatId)) || (to != null && own().containsKey(key(to)));
+    }
+
+    /** How many times this computer's folder was listed. */
+    int listings() {
+        return listings;
+    }
+
+    /** {@link #own}, listed the first time. */
+    private Map<String, Set<String>> own() throws IOException {
+        Map<String, Set<String>> known = own;
+        if (known != null) return known;
+        Map<String, Set<String>> m = new HashMap<>();
+        Path here = dir.resolve(HERE);
+        if (Files.isDirectory(here)) {
+            listings++;
+            try (Stream<Path> s = Files.list(here)) {
+                s.filter(Files::isRegularFile).map(PathParts::name).filter(n -> n.endsWith(".jsonl") && n.indexOf(' ') > 0)
+                        .forEach(n -> m.computeIfAbsent(n.substring(0, n.indexOf(' ')), k -> new java.util.TreeSet<>()).add(n));
+            }
+        }
+        own = m;
+        return m;
+    }
+
+    /** This computer's files of {@code key}, as {@link #own} has them and still there. */
+    private List<Path> ownFiles(String key) throws IOException {
+        Path here = dir.resolve(HERE);
+        return own().getOrDefault(key, Set.of()).stream().map(here::resolve).filter(Files::isRegularFile).toList();
+    }
+
+    /** {@code name} of {@code key} is in this computer's folder now; null: none of it is any more. */
+    private void ownChanged(String key, @Nullable String name) throws IOException {
+        if (name != null) own().computeIfAbsent(key, k -> new java.util.TreeSet<>()).add(name);
+        else own().remove(key);
+    }
+
     private Map<String, String> moved() throws IOException {
         if (movedTo != null) return movedTo;
         Map<String, String> m = new HashMap<>();
-        Path file = dir.resolve(MOVED);
-        if (Files.isRegularFile(file)) {
+        Path before = dir.resolve(MOVED_BEFORE);
+        if (Files.isRegularFile(before)) {
             try {
-                JsonNode root = JSON.readTree(file.toFile());
+                JsonNode root = JSON.readTree(before.toFile());
                 root.properties().forEach(e -> { if (e.getValue().isTextual()) m.put(e.getKey(), e.getValue().asText()); });
             } catch (com.fasterxml.jackson.core.JacksonException e) {
-                m.clear(); // a note that doesn't read is none: moving again finds nothing left to move, and writes it whole
+                m.clear(); // a note that doesn't read is none: moving again finds nothing left to move, and notes it again
+            }
+        }
+        Path file = dir.resolve(MOVED);
+        if (Files.isRegularFile(file)) {
+            for (String line : Files.readAllLines(file, StandardCharsets.UTF_8)) {
+                try {
+                    JsonNode n = JSON.readTree(line);
+                    if (n != null && n.path("chat").isTextual() && n.path("to").isTextual()) m.put(n.get("chat").asText(), n.get("to").asText());
+                } catch (com.fasterxml.jackson.core.JacksonException _) {
+                    // a line that doesn't read (cut short) is none: the same, moving again notes it again
+                }
             }
         }
         movedTo = m;
@@ -120,18 +188,16 @@ final class TextLog {
     boolean rekey(String oldId, String newId) throws IOException {
         String from = key(oldId);
         String to = key(newId);
-        Path own = dir.resolve(HERE);
-        if (from.equals(to) || !Files.isDirectory(own)) return false;
-        List<Path> files;
-        try (Stream<Path> s = Files.list(own)) {
-            files = s.filter(f -> isOf(f, from) && Files.isRegularFile(f)).toList();
-        }
+        if (from.equals(to)) return false;
+        List<Path> files = ownFiles(from);
         for (Path f : files) {
-            Path target = own.resolve(to + PathParts.name(f).substring(from.length()));
+            Path target = f.resolveSibling(to + PathParts.name(f).substring(from.length()));
             if (Files.exists(target)) appendNew(f, target);
             else Files.move(f, target, StandardCopyOption.ATOMIC_MOVE); // lesson-ok: atomic-move (a rename, never replaces: the month isn't there)
             Files.deleteIfExists(f);
+            ownChanged(to, PathParts.name(target));
         }
+        if (!files.isEmpty()) ownChanged(from, null);
         written.remove(from);
         written.remove(to);
         return !files.isEmpty();
@@ -172,10 +238,11 @@ final class TextLog {
         }
         if (added.isEmpty()) return false;
         app.unichat.support.Folders.ownerOnly(dir); // a copy of what chats said: no other account of the computer reads it
-        Path own = Files.createDirectories(dir.resolve(HERE));
-        Path file = own.resolve(key + " " + MONTH.format(clock.get()) + ".jsonl");
+        Path folder = Files.createDirectories(dir.resolve(HERE));
+        Path file = folder.resolve(key + " " + MONTH.format(clock.get()) + ".jsonl");
         // A write cut short (a full disk) left a line without its end: glued to it, the next entry was lost too.
         if (!endsALine(file)) lines.insert(0, '\n');
+        ownChanged(key, PathParts.name(file)); // first: a write that fails halfway may have made the file all the same
         Files.writeString(file, lines, StandardCharsets.UTF_8, StandardOpenOption.CREATE, StandardOpenOption.APPEND);
         known.addAll(added); // only once on disk: a failed write is tried again with the next change
         return true;
@@ -238,15 +305,23 @@ final class TextLog {
         List<KeptLine> out = new ArrayList<>();
         if (!Files.isDirectory(dir)) return out;
         List<Path> folders;
-        try (Stream<Path> s = Files.list(dir)) {
-            folders = s.filter(Files::isDirectory).filter(f -> !ownOnly || PathParts.name(f).equals(HERE)).toList();
+        if (ownOnly) {
+            folders = List.of(dir.resolve(HERE));
+        } else {
+            try (Stream<Path> s = Files.list(dir)) {
+                folders = s.filter(Files::isDirectory).toList();
+            }
         }
         for (Path folder : folders) {
-            List<Path> files;
-            try (Stream<Path> s = Files.list(folder)) {
-                files = s.filter(f -> isOf(f, key) && Files.isRegularFile(f)).toList();
-            }
             String machine = PathParts.name(folder).equals(HERE) ? null : PathParts.name(folder);
+            List<Path> files;
+            if (machine == null) {
+                files = ownFiles(key);
+            } else {
+                try (Stream<Path> s = Files.list(folder)) {
+                    files = s.filter(f -> isOf(f, key) && Files.isRegularFile(f)).toList();
+                }
+            }
             for (Path f : files) {
                 for (String line : Files.readAllLines(f, StandardCharsets.UTF_8)) {
                     SavedText t = SavedText.parse(line);

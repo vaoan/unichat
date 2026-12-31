@@ -227,4 +227,40 @@ class TextLogTest {
         log.moveTo(CHAT, PORTABLE);
         assertTrue(Files.isRegularFile(note), "never taken as noted while it wasn't: written now");
     }
+
+    @Test
+    void chatsWithNothingHereListTheFolderOnceAndWriteNothing() throws Exception {
+        file(TextLog.HERE, "!otro:demo", "2026-11", line("$1", "hola"));
+        TextLog log = log();
+        for (int i = 0; i < 200; i++) {
+            assertFalse(log.holds("!r" + i + ":demo"), "nothing of chat " + i);
+            assertFalse(log.record("discordgo:" + i, List.of()), "nothing to keep");
+        }
+        assertTrue(log.holds("!otro:demo"), "what's there is found");
+        assertEquals(1, log.listings(), "this computer's folder listed once for every chat, not once each");
+        try (var files = Files.list(dir)) {
+            assertEquals(List.of(TextLog.HERE), files.map(PathParts::name).toList(), "nothing written for chats with nothing");
+        }
+    }
+
+    @Test
+    void eachChatsFirstKeyIsOneLineOfTheNoteNeverTheNoteRewritten() throws Exception {
+        TextLog log = log();
+        for (int i = 0; i < 200; i++) assertFalse(log.moveTo("!r" + i + ":demo", "discordgo:" + i), "nothing to move");
+        assertEquals(200, Files.readAllLines(dir.resolve(TextLog.MOVED), StandardCharsets.UTF_8).size(), "a line each");
+        assertTrue(log.record("discordgo:7", List.of(seen(text("$1", "hola")))));
+        assertTrue(log().holds("!r7:demo"), "after a restart its files are known as the chat's");
+        assertTrue(log().moveTo("!r7:demo", "discordgo:7/8"), "and move on when its key changes");
+        assertEquals(List.of(TextLog.key("discordgo:7/8") + " 2026-11.jsonl"), filesHere());
+    }
+
+    @Test
+    void theNoteAsWrittenBeforeIsReadAndKeptOn() throws Exception {
+        file(TextLog.HERE, "whatsapp:573001", "2026-10", line("$1", "hola"));
+        Files.writeString(dir.resolve(TextLog.MOVED_BEFORE), "{\"" + CHAT + "\":\"whatsapp:573001\"}", StandardCharsets.UTF_8);
+        assertTrue(log().holds(CHAT), "where they went, as an earlier Unichat noted it");
+        assertTrue(log().moveTo(CHAT, "whatsapp:573001/573009"), "moved on from there");
+        assertFalse(log().moveTo(CHAT, "whatsapp:573001/573009"), "and the new place noted over the old note");
+        assertEquals(List.of(TextLog.key("whatsapp:573001/573009") + " 2026-10.jsonl"), filesHere());
+    }
 }

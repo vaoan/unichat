@@ -33,8 +33,9 @@ chat didn't keep texts then). The person uses several computers; each one's copy
    that ended never changes again, so it goes up once. A readable `.txt` per chat is regenerated locally from the merge.
 
 ## Design
-- **Kind.** `SaveKind.TEXTS`, opt-in (`Flag.AUTO_SAVE_TEXTS`, `AUTO_SAVE_MINE_TEXTS`: a positive flag, unlike the other
-  kinds' "left out" ones, so chats already saving don't start keeping texts without being asked).
+- **Kind.** `SaveKind.TEXTS`, on by default in every chat, both sides, since 2026-12-30 (`Flag.AUTO_SAVE_TEXTS`,
+  `AUTO_SAVE_MINE_TEXTS`: missing is the default, kept and written nowhere; unticked is `false`; first designed opt-in).
+  Never in a bridge's bot chat (sign-ins send their secrets there).
 - **Capture.** On `messagesChanged`, on the calling thread, a snapshot of the chat's text messages (id, time, sender,
   text) is taken and handed to a thread of its own: texts never wait behind a video downloading, so a message deleted a
   minute later was already kept. Only text, notices and emotes; nothing deleted, nothing still sending.
