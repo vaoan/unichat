@@ -41,27 +41,31 @@ class PersonUiTest {
     void open() throws Exception {
         PersonWindow.toolkit();
         FxWait.onFx(() -> {
-            plain = new Button("Plain");
-            plain.setOnAction(e -> pressed.incrementAndGet());
-            field = new TextField();
+            Button pl = new Button("Plain");
+            pl.setOnAction(e -> pressed.incrementAndGet());
+            TextField f = new TextField();
             // A row's bar shown only while the pointer is on the row, as a message's hover bar was: its menu anchored to it.
-            hoverOnly = new Button("Hover only");
-            row = new HBox(10, new javafx.scene.control.Label("A row"), hoverOnly);
-            row.setPrefHeight(40);
-            hoverOnly.visibleProperty().bind(row.hoverProperty());
-            hoverOnly.setOnAction(e -> menu("hover").show(hoverOnly, javafx.geometry.Side.BOTTOM, 0, 0));
+            Button hover = new Button("Hover only");
+            HBox r = new HBox(10, new javafx.scene.control.Label("A row"), hover);
+            r.setPrefHeight(40);
+            hover.visibleProperty().bind(r.hoverProperty());
+            hover.setOnAction(e -> menu("hover").show(hover, javafx.geometry.Side.BOTTOM, 0, 0));
             // The same anchored to something that stays: what the fix does.
-            anchored = new Button("Anchored");
-            anchored.setOnAction(e -> menu("anchored").show(anchored, javafx.geometry.Side.BOTTOM, 0, 0));
-            anchored.setContextMenu(menu("right"));
-            VBox root = new VBox(10, plain, field, row, anchored);
+            Button anchor = new Button("Anchored");
+            anchor.setOnAction(e -> menu("anchored").show(anchor, javafx.geometry.Side.BOTTOM, 0, 0));
+            anchor.setContextMenu(menu("right"));
             Stage st = new Stage();
             st.setOpacity(0);
-            st.setScene(new Scene(root, 400, 400));
+            st.setScene(new Scene(new VBox(10, pl, f, r, anchor), 400, 400));
             st.setX(100);
             st.setY(100);
             st.show();
             stage = st;
+            plain = pl;
+            field = f;
+            hoverOnly = hover;
+            row = r;
+            anchored = anchor;
         });
         FxWait.settled();
         person = new Person();
@@ -128,7 +132,7 @@ class PersonUiTest {
         p().shortcut(KeyCode.A);
         assertEquals("Hola mundo", FxWait.fx(f::getSelectedText), "the shortcut's A selects it all, on any system");
         p().tabTo(java.util.Objects.requireNonNull(anchored));
-        Person.reachable(anchored);
+        Person.reachable(java.util.Objects.requireNonNull(anchored));
     }
 
     @Test

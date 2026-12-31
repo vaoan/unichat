@@ -81,8 +81,7 @@ class ControlCoverageTest {
             while (top.getEnclosingClass() != null) top = top.getEnclosingClass();
             if (!m.isAnnotationPresent(Test.class)) wrong.add(where(m) + ": not a @Test");
             if (!top.getSimpleName().endsWith("PressUiTest")) wrong.add(where(m) + ": not in a *PressUiTest (headless, and on Windows)");
-            Path source = Path.of("src/test/java", top.getName().replace('.', '/') + ".java");
-            if (!Files.readString(source, StandardCharsets.UTF_8).contains("Person")) wrong.add(where(m) + ": its class never uses Person");
+            if (!source(top).contains("Person")) wrong.add(where(m) + ": its class never uses Person");
         }
         assertEquals(List.of(), wrong);
     }
@@ -102,6 +101,16 @@ class ControlCoverageTest {
         assertEquals("go", ControlInventory.label("Button go = new Button(sheet.send());"));
         assertEquals("tile.setOnMouseClicked", ControlInventory.label("tile.setOnMouseClicked(e -> {"));
         assertEquals("setOnContextMenuRequested", ControlInventory.label("setOnContextMenuRequested(e -> {"));
+    }
+
+    /** {@code top}'s source, found among the tests' own files. */
+    private static String source(Class<?> top) throws IOException {
+        String file = top.getName().replace('.', '/') + ".java";
+        try (Stream<Path> files = Files.walk(Path.of("src/test/java"))) {
+            Path found = files.filter(p -> p.toString().replace('\\', '/').endsWith(file)).findFirst()
+                    .orElseThrow(() -> new AssertionError("no source for " + top.getName()));
+            return Files.readString(found, StandardCharsets.UTF_8);
+        }
     }
 
     private static String where(Method m) {
