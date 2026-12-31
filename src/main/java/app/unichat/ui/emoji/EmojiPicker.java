@@ -55,8 +55,8 @@ public final class EmojiPicker {
     }
 
     /**
-     * The picker to react with, not shown yet ({@link #showAbove}): the ones reacted with most first, and the search box
-     * ready to type in once it shows.
+     * The picker to react with, not shown yet ({@link #showAbove}): the ones reacted with most first. Its search, the first
+     * control, has the keyboard once it shows.
      */
     public static Popup forReaction(Node anchor, Picks library, Consumer<String> onPick) {
         return picker(anchor, library, Picks.EmojiMode.REACTIONS, onPick);
@@ -82,7 +82,6 @@ public final class EmojiPicker {
         wrap.getStyleClass().addAll(anchor.getScene().getRoot().getStyleClass());
         wrap.setStyle(anchor.getScene().getRoot().getStyle());
         popup.getContent().add(wrap);
-        popup.addEventHandler(javafx.stage.WindowEvent.WINDOW_SHOWN, e -> grid.searchField().requestFocus());
         return popup;
     }
 }
