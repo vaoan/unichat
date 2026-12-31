@@ -159,7 +159,7 @@ class WireDeadlineTest {
     private static void onTheUiThread(Runnable r) throws InterruptedException {
         Thread ui = new Thread(r, "JavaFX Application Thread");
         ui.start();
-        ui.join();
+        ui.join(); // lesson-ok: test-future-join, a Thread's
     }
 
     @Test
@@ -202,7 +202,7 @@ class WireDeadlineTest {
     }
 
     @Test
-    void theCoreSaysEachCallSlowerThanItsThresholdButNotAJob() throws IOException {
+    void theCoreSaysEachCallSlowerThanItsThresholdButNotAJob() throws Exception {
         List<String> said = new CopyOnWriteArrayList<>();
         try (WireServer core = serving(stuckUntil(new CountDownLatch(0))); WireClient link = WireClient.connect(core.address(), core.token(), "slowpoke")) {
             Asks asks = link.role("asks", Asks.class);
@@ -214,7 +214,7 @@ class WireDeadlineTest {
             assertEquals(1, said.size(), "said: " + said);
             assertTrue(said.getFirst().matches("Wire: asks\\.look for window slowpoke took \\d+ ms \\(\\d+ ms waiting for a turn to answer\\)"),
                     said.getFirst());
-            assertEquals("done", asks.job().join());
+            assertEquals("done", asks.job().get());
             assertEquals(1, said.size(), "a job takes what it takes: " + said);
         }
     }
