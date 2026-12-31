@@ -276,10 +276,10 @@ class MovingPictureUiTest {
             return v;
         });
         try {
-            FxWait.until("plays", () -> playing(video, null));
+            app.unichat.ui.Waits.until("plays", () -> playing(video, null), MediaPlayers::statuses);
             MediaPlayer first = Present.of(FxWait.fx(video::player));
             FxWait.onFx(() -> Present.of(first.getOnRepeat()).run());
-            FxWait.until("a new player plays", () -> playing(video, first));
+            app.unichat.ui.Waits.until("a new player plays", () -> playing(video, first), MediaPlayers::statuses);
             assertTrue(logged.getFirst().contains("ended early") && logged.getFirst().endsWith("trying a new player"), logged.toString());
             MediaPlayer second = Present.of(FxWait.fx(video::player));
             FxWait.onFx(() -> Present.of(second.getOnRepeat()).run());
@@ -297,15 +297,15 @@ class MovingPictureUiTest {
         Stage owner = window(root);
         Stage viewer = FxWait.fx(() -> VideoViewer.show(owner, CompletableFuture.completedFuture(clip), "clip", null, p -> { }));
         try {
-            FxWait.until("plays", () -> viewer.getProperties().get(VideoViewer.PLAYER) instanceof MediaPlayer p
-                    && p.getStatus() == MediaPlayer.Status.PLAYING);
+            app.unichat.ui.Waits.until("plays", () -> viewer.getProperties().get(VideoViewer.PLAYER) instanceof MediaPlayer p
+                    && p.getStatus() == MediaPlayer.Status.PLAYING, MediaPlayers::statuses);
             MediaPlayer first = Present.of(FxWait.fx(() -> (MediaPlayer) viewer.getProperties().get(VideoViewer.PLAYER)));
             VideoControls firstBar = FxWait.fx(() -> (VideoControls) ((BorderPane) viewer.getScene().getRoot()).getBottom());
             // What was said before is the players' own (on Windows one may fail at once and be made again): this end's comes after.
             int before = logged.size();
             FxWait.onFx(() -> Present.of(first.getOnEndOfMedia()).run());
-            FxWait.until("a new player plays", () -> viewer.getProperties().get(VideoViewer.PLAYER) instanceof MediaPlayer p
-                    && p != first && p.getStatus() == MediaPlayer.Status.PLAYING);
+            app.unichat.ui.Waits.until("a new player plays", () -> viewer.getProperties().get(VideoViewer.PLAYER) instanceof MediaPlayer p
+                    && p != first && p.getStatus() == MediaPlayer.Status.PLAYING, MediaPlayers::statuses);
             assertNotSame(first, FxWait.fx(() -> viewer.getProperties().get(VideoViewer.PLAYER)));
             String said = logged.get(before);
             assertTrue(said.contains("video viewer") && said.contains("ended early"), logged.toString());
@@ -327,14 +327,14 @@ class MovingPictureUiTest {
         Stage owner = window(root);
         Stage viewer = FxWait.fx(() -> VideoViewer.show(owner, CompletableFuture.completedFuture(clip), "clip", null, p -> { }));
         try {
-            FxWait.until("plays", () -> viewer.getProperties().get(VideoViewer.PLAYER) instanceof MediaPlayer p
-                    && p.getStatus() == MediaPlayer.Status.PLAYING);
+            app.unichat.ui.Waits.until("plays", () -> viewer.getProperties().get(VideoViewer.PLAYER) instanceof MediaPlayer p
+                    && p.getStatus() == MediaPlayer.Status.PLAYING, MediaPlayers::statuses);
             MediaPlayer first = Present.of(FxWait.fx(() -> (MediaPlayer) viewer.getProperties().get(VideoViewer.PLAYER)));
             FxWait.onFx(() -> repeatButton(viewer, "video.repeat").fire());
             assertEquals(MediaPlayer.INDEFINITE, (int) FxWait.fx(first::getCycleCount), "repeats");
             FxWait.onFx(() -> Present.of(first.getOnRepeat()).run()); // looped far too early: made again
-            FxWait.until("a new player plays", () -> viewer.getProperties().get(VideoViewer.PLAYER) instanceof MediaPlayer p
-                    && p != first && p.getStatus() == MediaPlayer.Status.PLAYING);
+            app.unichat.ui.Waits.until("a new player plays", () -> viewer.getProperties().get(VideoViewer.PLAYER) instanceof MediaPlayer p
+                    && p != first && p.getStatus() == MediaPlayer.Status.PLAYING, MediaPlayers::statuses);
             MediaPlayer now = Present.of(FxWait.fx(() -> (MediaPlayer) viewer.getProperties().get(VideoViewer.PLAYER)));
             assertEquals(MediaPlayer.INDEFINITE, (int) FxWait.fx(now::getCycleCount), "the new one repeats too");
             assertNotNull(FxWait.fx(() -> repeatButton(viewer, "video.repeatOff")), "and its button says so");
@@ -368,7 +368,7 @@ class MovingPictureUiTest {
         });
         List<MediaPlayer.Status> atDispose = new CopyOnWriteArrayList<>();
         try {
-            FxWait.until("plays", () -> playing(video, null));
+            app.unichat.ui.Waits.until("plays", () -> playing(video, null), MediaPlayers::statuses);
             MediaPlayer p = Present.of(FxWait.fx(video::player));
             assertThrows(IllegalStateException.class, () -> MediaPlayers.letGo(p), "never from another thread");
             MediaPlayers.beforeDisposing(d -> atDispose.add(d.getStatus()));
@@ -580,17 +580,19 @@ class MovingPictureUiTest {
         Stage owner = window(root);
         Stage viewer = FxWait.fx(() -> VideoViewer.show(owner, CompletableFuture.completedFuture(clip), "clip", null, p -> { }));
         try {
-            FxWait.until("plays", () -> viewer.getProperties().get(VideoViewer.PLAYER) instanceof MediaPlayer p
-                    && p.getStatus() == MediaPlayer.Status.PLAYING);
+            app.unichat.ui.Waits.until("plays", () -> viewer.getProperties().get(VideoViewer.PLAYER) instanceof MediaPlayer p
+                    && p.getStatus() == MediaPlayer.Status.PLAYING, MediaPlayers::statuses);
             MediaPlayer first = Present.of(FxWait.fx(() -> (MediaPlayer) viewer.getProperties().get(VideoViewer.PLAYER)));
             VideoControls bar = FxWait.fx(() -> (VideoControls) ((BorderPane) viewer.getScene().getRoot()).getBottom());
+            // What was said before is the players' own (on Windows one may fail at once and be made again): this end's comes after.
+            int before = logged.size();
             FxWait.onFx(() -> {
                 bar.seekTo(1);
                 Present.of(first.getOnEndOfMedia()).run();
             });
             FxWait.until("watch again", () -> viewer.getScene().getRoot().lookup(".video-replay") != null);
             assertEquals(first, FxWait.fx(() -> viewer.getProperties().get(VideoViewer.PLAYER)));
-            assertEquals(List.of(), logged);
+            assertEquals(List.of(), logged.subList(before, logged.size()), "the end after a seek to it said nothing");
             FxWait.onFx(() -> {
                 bar.replay(); // watch again: an end now, before half, is early again
                 Present.of(first.getOnEndOfMedia()).run();

@@ -18,6 +18,9 @@ class PlayerTriesTest {
     private final List<Consumer<String>> failures = new ArrayList<>();
     private boolean live = true;
     private int opened;
+    /** Each let-go's end, by player: done at once unless {@link #slowLetGo} (as JavaFX's, disposed on another thread). */
+    private final java.util.Map<String, Runnable> gone = new java.util.HashMap<>();
+    private boolean slowLetGo;
 
     private final PlayerTries<String> tries = new PlayerTries<>("test", null, "fallback");
 
@@ -34,7 +37,13 @@ class PlayerTriesTest {
         }, (p, failed) -> {
             made.add(p);
             failures.add(failed);
-        }, letGo::add, gaveUp::add);
+        }, this::letGo, gaveUp::add);
+    }
+
+    private void letGo(String p, Runnable end) {
+        letGo.add(p);
+        if (slowLetGo) gone.put(p, end);
+        else end.run();
     }
 
     @Test
@@ -92,7 +101,45 @@ class PlayerTriesTest {
         assertEquals(List.of(), letGo, "its user let it go itself (closed, scrolled away)");
         assertEquals(List.of("p1"), made);
         assertEquals(List.of(), gaveUp);
-        tries.open(() -> live, failed -> "never", (p, failed) -> made.add(p), letGo::add, gaveUp::add);
+        tries.open(() -> live, failed -> "never", (p, failed) -> made.add(p), this::letGo, gaveUp::add);
         assertEquals(List.of("p1"), made, "closed: nothing opened");
+    }
+
+    /**
+     * On Windows the player made right after one failed failed too (ERROR_MEDIA_INVALID, or ended at once): the one
+     * before was still being disposed. The next is made only once the failed one is gone.
+     */
+    @Test
+    void theNextPlayerIsMadeOnlyOnceTheFailedOneIsGone() {
+        slowLetGo = true;
+        open();
+        failures.getFirst().accept("UNKNOWN");
+        assertEquals(List.of("p1"), letGo);
+        assertEquals(List.of("p1"), made, "nothing more while p1 is still being let go");
+        app.unichat.Present.of(gone.get("p1")).run();
+        assertEquals(List.of("p1", "p2"), made, "p2 once p1 is gone");
+    }
+
+    @Test
+    void theFallbackComesOnlyOnceTheLastFailedOneIsGone() {
+        slowLetGo = true;
+        open();
+        failures.getFirst().accept("UNKNOWN");
+        app.unichat.Present.of(gone.get("p1")).run();
+        failures.get(1).accept("ended early");
+        assertEquals(List.of(), gaveUp, "p2 still being let go");
+        app.unichat.Present.of(gone.get("p2")).run();
+        assertEquals(List.of(List.of("UNKNOWN", "ended early")), gaveUp);
+    }
+
+    @Test
+    void closedWhileTheFailedOneIsLetGoNothingMoreHappens() {
+        slowLetGo = true;
+        open();
+        failures.getFirst().accept("UNKNOWN");
+        live = false;
+        app.unichat.Present.of(gone.get("p1")).run();
+        assertEquals(List.of("p1"), made);
+        assertEquals(List.of(), gaveUp);
     }
 }

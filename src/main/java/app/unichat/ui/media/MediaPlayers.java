@@ -63,8 +63,36 @@ final class MediaPlayers {
         }
     }
 
-    /** Players already let go: a second {@link #letGo} (a viewer closed after its player failed) does nothing. FX thread. */
-    private static final java.util.Set<MediaPlayer> LET_GO_ALREADY = java.util.Collections.newSetFromMap(new java.util.WeakHashMap<>());
+    /** The status of each player not yet disposed, and whether it's let go: what a test's wait that's never met says (tests). */
+    static String statuses() {
+        synchronized (OPEN) {
+            return OPEN.keySet().stream().map(p -> p.getStatus() + (LET_GO_ALREADY.containsKey(p) ? " (let go)" : "")).toList().toString();
+        }
+    }
+
+    /**
+     * Players let go, each with when it's gone (disposed, heard back on the FX thread): a second {@link #letGo} (a viewer
+     * closed after its player failed) does nothing more and hears the same end. FX thread.
+     */
+    private static final java.util.Map<MediaPlayer, Going> LET_GO_ALREADY = new java.util.WeakHashMap<>();
+
+    /** A player's letting go: who waits for it to be gone, told on the FX thread once it's disposed. FX thread. */
+    private static final class Going {
+        private boolean gone;
+        private final java.util.List<Runnable> waiting = new java.util.ArrayList<>();
+
+        void then(Runnable r) {
+            if (gone) r.run();
+            else waiting.add(r);
+        }
+
+        void ended() {
+            gone = true;
+            java.util.List<Runnable> told = java.util.List.copyOf(waiting);
+            waiting.clear();
+            told.forEach(Runnable::run);
+        }
+    }
 
     private MediaPlayers() {}
 
@@ -78,8 +106,20 @@ final class MediaPlayers {
      * asked for ({@link #play}) and not yet heard. FX thread.
      */
     static void letGo(MediaPlayer p) {
+        letGo(p, () -> { });
+    }
+
+    /** {@code p} let go ({@link #letGo(MediaPlayer)}); {@code then} runs once it's disposed, on the FX thread. FX thread. */
+    static void letGo(MediaPlayer p, Runnable then) {
         if (!Platform.isFxApplicationThread()) throw new IllegalStateException("A player is let go from the FX thread");
-        if (!LET_GO_ALREADY.add(p)) return;
+        Going already = LET_GO_ALREADY.get(p);
+        if (already != null) {
+            already.then(then);
+            return;
+        }
+        Going ended = new Going();
+        ended.then(then);
+        LET_GO_ALREADY.put(p, ended);
         p.setCycleCount(1); // its end no longer starts it again
         p.setOnRepeat(null);
         p.setOnEndOfMedia(null);
@@ -87,7 +127,7 @@ final class MediaPlayers {
         p.setAutoPlay(false); // nor will it start by itself
         MediaPlayer.Status was = p.getStatus();
         if (stopped(was)) {
-            dispose(p);
+            dispose(p, ended);
             return;
         }
         // Not ready yet: the stop below drops any play asked for, so at READY it has never played and never will. On
@@ -103,7 +143,7 @@ final class MediaPlayers {
             if (gone[0]) return;
             gone[0] = true;
             deadline.stop();
-            dispose(p);
+            dispose(p, ended);
         };
         p.statusProperty().addListener((o, a, st) -> { // lesson-ok: player-status-heard-off-fx, it ignores DISPOSED and acts on the FX thread only
             if (gone[0] || !Platform.isFxApplicationThread()) return;
@@ -119,6 +159,12 @@ final class MediaPlayers {
         if (settled) once.run();
     }
 
+    /** {@code p}, if any, let go ({@link #letGo(MediaPlayer, Runnable)}); {@code gone} at once when there's none. FX thread. */
+    static void letGoIfAny(@Nullable MediaPlayer p, Runnable gone) {
+        if (p == null) gone.run();
+        else letGo(p, gone);
+    }
+
     /**
      * A status no time update follows: nothing more to wait for before disposing. Not one still to get ready (null,
      * UNKNOWN): asked to play, it would start at READY and race its dispose; it's stopped then, or disposed at the deadline.
@@ -127,13 +173,15 @@ final class MediaPlayers {
         return st == MediaPlayer.Status.STOPPED || st == MediaPlayer.Status.HALTED || st == MediaPlayer.Status.DISPOSED;
     }
 
-    private static void dispose(MediaPlayer p) {
+    /** {@code p} disposed on {@link #LET_GO}; {@code going} told after it, on the FX thread. */
+    private static void dispose(MediaPlayer p, Going going) {
         LET_GO.execute(() -> {
             try {
                 disposing.accept(p);
                 p.dispose(); // lesson-ok: player-dispose-on-fx, this is the thread it's for
             } finally {
                 OPEN.remove(p);
+                Platform.runLater(going::ended);
             }
         });
     }

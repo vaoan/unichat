@@ -166,7 +166,7 @@ final class VideoViewer {
         PlayerTries<MediaPlayer> mine = new PlayerTries<>(WHERE, file, mayConvert ? "converting it" : "failure screen");
         tries = mine;
         mine.open(() -> stage.isShowing() && tries == mine, failed -> MediaPlayers.open(file, failed),
-                (p, failed) -> show(p, file, failed), _ -> release(), _ -> {
+                (p, failed) -> show(p, file, failed), (_, gone) -> release(gone), _ -> {
                     if (mayConvert) convertAndPlay(file);
                     else fail(I18n.t("video.unsupported"), file);
                 });
@@ -252,6 +252,11 @@ final class VideoViewer {
     }
 
     private void release() {
+        release(() -> { });
+    }
+
+    /** {@code gone} once its player, if any, is gone ({@link MediaPlayers#letGoIfAny}). */
+    private void release(Runnable gone) {
         VideoControls c = controls;
         if (c != null) {
             repeating = c.repeats(); // a player made again for this video keeps it
@@ -259,8 +264,7 @@ final class VideoViewer {
         }
         controls = null;
         MediaPlayer p = player;
-        if (p == null) return;
-        MediaPlayers.letGo(p);
         player = null;
+        MediaPlayers.letGoIfAny(p, gone);
     }
 }
