@@ -157,7 +157,7 @@ class PickingPressUiTest {
         w.person.keys(KeyCode.SPACE);
         FxWait.until("Space picks the selected one", () -> !count(w).equals(one) && !count(w).isEmpty());
         String two = count(w);
-        w.person.keys(KeyCode.UP);
+        w.person.keys(KeyCode.DOWN); // the first message's row is under its day's: up from it there's no message
         w.person.keys(KeyCode.SHIFT, KeyCode.SPACE);
         FxWait.until("Shift+Space picks a range", () -> !count(w).equals(two));
         assertNotEquals(one, count(w));
@@ -180,6 +180,11 @@ class PickingPressUiTest {
         Node stop = w.control(I18n.t("forwardBar.stop"));
         Person.accessible(stop);
         w.person.press(stop);
+        // The one going ends first: until it does, the bar says it's stopping and offers nothing to close.
+        String stopping = I18n.t("forwardBar.stopping", "\u0001").split("\u0001")[0]; // what it says before where
+        FxWait.until("stopping, the one going still on its way", () -> w.view.lookupAll(".forward-bar .label").stream()
+                .anyMatch(l -> l instanceof Label t && t.getText() != null && t.getText().startsWith(stopping)));
+        Present.of(held).complete(null);
         FxWait.until("stopped: the bar offers to close", () -> w.view.lookupAll(".forward-bar .button").stream()
                 .anyMatch(b -> b.isVisible() && I18n.t("forwardBar.close").equals(b.getAccessibleText())));
     }
