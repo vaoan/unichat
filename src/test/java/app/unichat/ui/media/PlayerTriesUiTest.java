@@ -40,6 +40,9 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
  */
 @EnabledIfSystemProperty(named = "unichat.uiTests", matches = "true")
 class PlayerTriesUiTest {
+    /** The most failures in a row of one good clip CI's Windows saw: a clip is still played after them. */
+    private static final int IN_A_ROW = 3;
+
     @TempDir Path dir;
     private final List<String> logged = new CopyOnWriteArrayList<>();
     /** What the fake converter was asked to convert. */
@@ -76,18 +79,18 @@ class PlayerTriesUiTest {
                 .mapToObj(i -> Math.round(PlayerTries.waitAfter(i).toMillis())).toList());
     }
 
-    /** Its players failing all but the last of its tries, the clip plays: no copy made. */
+    /** Its first players failing as many times in a row as Windows' did, the clip plays: no copy made. */
     @GoodClipsPlay
     void aClipWhosePlayersFailPlaysWithTheFirstOneThatDoesnt() throws Exception {
         Path clip = clip();
         AtomicInteger refused = new AtomicInteger();
-        MediaPlayers.refusing(f -> f.equals(clip) && refused.getAndIncrement() < PlayerTries.TRIES - 1);
+        MediaPlayers.refusing(f -> f.equals(clip) && refused.getAndIncrement() < IN_A_ROW);
         convertTo(null);
         Stage stage = window();
         InlineVideo video = inline(stage, clip, StackPane::new);
         try {
             FxWait.until("plays", () -> playing(video.player(), clip));
-            assertEquals(PlayerTries.TRIES - 1, logged.size(), logged.toString());
+            assertEquals(IN_A_ROW, logged.size(), logged.toString());
             for (int i = 0; i < logged.size(); i++) assertTrue(logged.get(i).endsWith(next(i + 1)), logged.get(i));
             assertEquals(List.of(), converted, "no copy for a clip that played");
         } finally {
@@ -169,13 +172,13 @@ class PlayerTriesUiTest {
     void theViewerPlaysWithTheFirstPlayerThatDoesnt() throws Exception {
         Path clip = clip();
         AtomicInteger refused = new AtomicInteger();
-        MediaPlayers.refusing(f -> f.equals(clip) && refused.getAndIncrement() < PlayerTries.TRIES - 1);
+        MediaPlayers.refusing(f -> f.equals(clip) && refused.getAndIncrement() < IN_A_ROW);
         convertTo(null);
         Stage owner = window();
         Stage viewer = FxWait.fx(() -> VideoViewer.show(owner, CompletableFuture.completedFuture(clip), "clip", null, p -> { }));
         try {
             FxWait.until("plays", () -> playing((MediaPlayer) viewer.getProperties().get(VideoViewer.PLAYER), clip));
-            assertEquals(PlayerTries.TRIES - 1, logged.size(), logged.toString());
+            assertEquals(IN_A_ROW, logged.size(), logged.toString());
             assertEquals(List.of(), converted);
         } finally {
             FxWait.onFx(() -> {
