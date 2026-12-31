@@ -29,7 +29,7 @@ public final class PCloudApi implements Storage {
         this(host, token, WebDav.ANSWER);
     }
 
-    /** {@code answer}: how long a question may wait (files going up or down have no limit). */
+    /** {@code answer}: how long a question may wait (a file going up or down: {@link Http#bounded}). */
     PCloudApi(String host, String token, Duration answer) {
         this.host = host.endsWith("/") ? host.substring(0, host.length() - 1) : host;
         this.token = token;

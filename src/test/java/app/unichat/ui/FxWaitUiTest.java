@@ -13,7 +13,6 @@ import org.junit.jupiter.api.condition.EnabledIfSystemProperty;
 import java.util.concurrent.CountDownLatch;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
-import static org.junit.jupiter.api.Assertions.assertInstanceOf;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
@@ -33,37 +32,6 @@ class FxWaitUiTest {
             // another UI test started the toolkit
         }
         Platform.setImplicitExit(false);
-    }
-
-    /**
-     * A wait that JUnit's limit ended is said by the FX call after it, which the interrupt ends at once: a test's
-     * {@code finally} ({@code onFx(stage::close)}) threw InterruptedException over it, and CI said only "timed out".
-     */
-    @Test
-    void aWaitEndedByTheLimitIsSaidByTheCallAfterIt() throws Exception {
-        java.util.concurrent.CompletableFuture<Throwable> said = new java.util.concurrent.CompletableFuture<>();
-        CountDownLatch waiting = new CountDownLatch(1);
-        Thread test = new Thread(() -> {
-            try {
-                FxWait.until("the clip plays", () -> {
-                    waiting.countDown();
-                    return false;
-                });
-            } catch (AssertionError timedOut) {
-                try {
-                    FxWait.onFx(() -> { });
-                    said.complete(new AssertionError("the call after it went on"));
-                } catch (InterruptedException e) {
-                    said.complete(e);
-                }
-            }
-        }, "a test JUnit's limit ends");
-        test.start();
-        waiting.await();
-        test.interrupt(); // what JUnit's limit does
-        Throwable e = said.get(); // lesson-ok: test-future-join (the other thread's end)
-        assertInstanceOf(InterruptedException.class, e);
-        assertEquals("never happened: the clip plays", e.getSuppressed()[0].getMessage());
     }
 
     @Test

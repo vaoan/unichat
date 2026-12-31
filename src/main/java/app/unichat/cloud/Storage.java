@@ -1,6 +1,7 @@
 package app.unichat.cloud;
 
 import app.unichat.support.SafeFile;
+import app.unichat.support.StalledBody;
 import org.jspecify.annotations.Nullable;
 
 import java.io.IOException;
@@ -122,6 +123,9 @@ public interface Storage {
     static void save(InputStream in, Path target) throws IOException {
         try (in) {
             SafeFile.at(target, ".part").hidden().copy(in);
+        } catch (IOException e) {
+            if (StalledBody.stalled(e)) throw Http.noAnswer(e); // the file stopped arriving: said as any server gone quiet
+            throw e;
         }
     }
 

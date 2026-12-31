@@ -35,20 +35,6 @@ public final class FxWait {
         T call() throws E;
     }
 
-    /**
-     * The wait that ended at JUnit's limit on this thread, until the next FX call says it: a test's {@code finally}
-     * ({@code onFx(stage::close)}) then threw InterruptedException over it, and CI's Windows run said only "timed out".
-     */
-    private static final ThreadLocal<@Nullable AssertionError> TIMED_OUT = new ThreadLocal<>();
-
-    /** {@code e}, carrying the wait that JUnit's limit ended on this thread, if one did. */
-    private static InterruptedException timedOut(InterruptedException e) {
-        AssertionError waited = TIMED_OUT.get();
-        TIMED_OUT.remove();
-        if (waited != null) e.addSuppressed(waited);
-        return e;
-    }
-
     /** What ends every wait at once, if anything: a test spoiled by something not its own (set by its extension). */
     private static volatile Supplier<@Nullable RuntimeException> spoiled = () -> null;
 
@@ -59,9 +45,6 @@ public final class FxWait {
     @SuppressFBWarnings(value = {"BC_UNCONFIRMED_CAST_OF_RETURN_VALUE", "THROWS_METHOD_THROWS_RUNTIMEEXCEPTION"}, justification = "the task's checked exception can only be the E its FxCall declares; the task's own unchecked exception, thrown again as it was")
     public static <T extends @Nullable Object, E extends Exception> T fx(FxCall<T, E> c) throws E, InterruptedException {
         if (Platform.isFxApplicationThread()) return c.call();
-        // Interrupted already (JUnit's limit): nothing more is asked of the FX thread. Asked, a call done before get()
-        // looked went on as if not, as get() returns a result it has before it sees an interrupt.
-        if (Thread.interrupted()) throw timedOut(new InterruptedException("interrupted before this call"));
         CompletableFuture<T> f = new CompletableFuture<>();
         Platform.runLater(() -> {
             try {
@@ -72,8 +55,6 @@ public final class FxWait {
         });
         try {
             return f.get();
-        } catch (InterruptedException e) {
-            throw timedOut(e);
         } catch (ExecutionException e) {
             // Out of the future's wrapper: what c.call() threw, E or unchecked; an Error fails the test as before.
             if (e.getCause() instanceof RuntimeException r) throw r; // NOPMD: PreserveStackTrace, the future's wrapper is dropped; its cause has the trace
@@ -107,7 +88,6 @@ public final class FxWait {
         // A condition runs on the FX thread: waiting there (settled() or until() inside it) waits for itself, for good;
         // a whole test class hung to JUnit's limit, three minutes a test, saying nothing. It fails at once instead.
         if (Platform.isFxApplicationThread()) throw new OnFxThread(what);
-        TIMED_OUT.remove();
         CompletableFuture<Void> met = new CompletableFuture<>();
         AtomicReference<Throwable> last = new AtomicReference<>();
         AnimationTimer[] timer = new AnimationTimer[1];
@@ -149,7 +129,6 @@ public final class FxWait {
             Thread.currentThread().interrupt();
             AssertionError e = new AssertionError("never happened: " + what);
             if (last.get() != null) e.initCause(last.get());
-            TIMED_OUT.set(e);
             throw e; // NOPMD: PreserveStackTrace, the wait's own end; its last failure is the cause
         }
     }

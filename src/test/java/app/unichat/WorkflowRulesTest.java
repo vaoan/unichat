@@ -149,7 +149,7 @@ class WorkflowRulesTest {
             Pattern glob = Pattern.compile(Pattern.quote(name).replace("*", "\\E.*\\Q"));
             assertTrue(classes.stream().anyMatch(c -> glob.matcher(c).matches()), "windows: -Dtest names " + name + ", no such test class");
         }
-        for (String broke : List.of("BridgeConfigTest", "HomeserverConfigTest", "LinkSaverTest", "LinkCookiesTest", "LinkVideoTest", "SafeFileTest", "FoldersTest", "UploadsTest", "OwnerAclTest", "WindowsDaclTest", "ServerSecretsTest", "BridgeInstallerTest", "SettingsSplitTest")) {
+        for (String broke : List.of("BridgeConfigTest", "HomeserverConfigTest", "LinkSaverTest", "LinkCookiesTest", "LinkVideoTest", "SafeFileTest", "FoldersTest", "UploadsTest", "OwnerAclTest", "WindowsDaclTest", "PowerShellTest", "ServerSecretsTest", "BridgeInstallerTest", "SettingsSplitTest")) {
             assertTrue(named.contains(broke), "windows runs " + broke + ": " + named);
         }
     }
@@ -224,6 +224,15 @@ class WorkflowRulesTest {
             assertTrue(runs.contains(wanted), "rust runs " + wanted + ": " + runs);
         }
         assertEquals(List.of("false"), rust.findValuesAsText("persist-credentials"), "rust: the checkout keeps no token");
+    }
+
+    /** The jobs that run the repo's tests keep no token in their checkout's {@code .git/config} while that code runs. */
+    @Test
+    void theJobsThatRunTheTestsKeepNoTokenInTheirCheckout() {
+        JsonNode jobs = read(WORKFLOWS.resolve("build.yml")).path("jobs");
+        for (String job : List.of("test", "ui-headless", "windows", "macos")) {
+            assertEquals(List.of("false"), jobs.path(job).findValuesAsText("persist-credentials"), job + ": the checkout keeps no token");
+        }
     }
 
     /**

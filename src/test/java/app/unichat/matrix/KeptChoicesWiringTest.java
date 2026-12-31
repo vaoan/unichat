@@ -21,7 +21,8 @@ class KeptChoicesWiringTest {
             Changes changes = Changes.of(svc);
             svc.start();
             try {
-                changes.until("the first sync dispatched", () -> svc.chat("!tg:example.org") != null);
+                // the chat in, and the service online: only then are the chats in for what the cloud keeps (SyncedChats)
+                changes.until("the first sync dispatched", () -> svc.chat("!tg:example.org") != null && svc.leftChats().here() != null);
                 String key = Present.of(Present.of(svc.chat("!tg:example.org")).prefKey());
                 svc.leaveChat("!tg:example.org").get();
                 assertNull(svc.chat("!tg:example.org"));

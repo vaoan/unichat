@@ -49,6 +49,12 @@ public interface CloudSync {
             this(connected, lastSync, error, uploaded, waiting, now, retrying, nextRetry, conflicts, lastVerified, VaultState.NONE, Moving.NONE, null);
         }
 
+        /**
+         * Connected, its first round not over yet and nothing failed: the account is being checked (a first round can
+         * take minutes), never to be read as not connected.
+         */
+        public boolean checking() { return connected && lastSync == null && error == null; }
+
         public Status doing(Activity a) {
             return new Status(connected, lastSync, error, uploaded, waiting, a, retrying, nextRetry, conflicts, lastVerified, vault, moving,
                 vaultNotice, mediaPaused);
