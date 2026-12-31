@@ -33,8 +33,8 @@ public final class Theme {
             if (w == null) SCENES.remove(scene);
             else followShowing(w, scene);
         });
-        javafx.stage.Window shown = scene.getWindow();
-        if (shown != null) followShowing(shown, scene);
+        javafx.stage.Window window = scene.getWindow();
+        if (window != null) followShowing(window, scene);
         apply(scene);
     }
 

@@ -58,9 +58,9 @@ public interface Timeline {
             this(showSender, senderColor, avatarColumn, avatar, reply, edited, time, buttons, HoverBar.NONE, List.of());
         }
 
-        /** This look with {@code hover}'s buttons and {@code reactions}' pills. */
-        public Look with(HoverBar hover, List<Pill> reactions) {
-            return new Look(showSender, senderColor, avatarColumn, avatar, reply, edited, time, buttons, hover, List.copyOf(reactions));
+        /** This look with {@code bar}'s buttons and {@code pills}. */
+        public Look with(HoverBar bar, List<Pill> pills) {
+            return new Look(showSender, senderColor, avatarColumn, avatar, reply, edited, time, buttons, bar, List.copyOf(pills));
         }
     }
 

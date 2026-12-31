@@ -209,17 +209,7 @@ public final class MainView extends StackPane {
                 barsView.task(app.unichat.service.TaskLines.WAKING), barsView.task(app.unichat.service.TaskLines.PROTECTION),
                 barsView.task(app.unichat.service.TaskLines.OLDER_CHATS)));
 
-        overlay.getStyleClass().add("overlay");
-        overlay.setVisible(false);
-        overlay.setOnMouseClicked(e -> { if (e.getTarget() == overlay) hideOverlay(); });
-
-        toast.getStyleClass().add("toast"); // wrapping, at most 560 wide (app.css)
-        toast.setVisible(false);
-        toast.setMouseTransparent(true);
-        setAlignment(toast, Pos.BOTTOM_CENTER);
-        toast.setTranslateY(-90);
-        thread.composer().layoutBoundsProperty().addListener((o, a, b) -> { if (toast.isVisible()) placeToast(); }); // above the box, whatever its height: at a fixed place it covered a box grown to several lines
-
+        dressOverlayAndToast();
         getChildren().addAll(main, overlay, toast);
         shortcuts = new WindowShortcuts(this, rail, listPane, thread, panel);
         addEventFilter(KeyEvent.KEY_PRESSED, shortcuts);
@@ -231,6 +221,20 @@ public final class MainView extends StackPane {
         this.svc.addListener(listener);
         refreshAll();
         place.restore(this, stage.focusedProperty());
+    }
+
+    /** The sheet's shade (a click outside the sheet closes it) and the toast, above the message box. */
+    private void dressOverlayAndToast() {
+        overlay.getStyleClass().add("overlay");
+        overlay.setVisible(false);
+        overlay.setOnMouseClicked(e -> { if (e.getTarget() == overlay) hideOverlay(); });
+
+        toast.getStyleClass().add("toast"); // wrapping, at most 560 wide (app.css)
+        toast.setVisible(false);
+        toast.setMouseTransparent(true);
+        setAlignment(toast, Pos.BOTTOM_CENTER);
+        toast.setTranslateY(-90);
+        thread.composer().layoutBoundsProperty().addListener((o, a, b) -> { if (toast.isVisible()) placeToast(); }); // above the box, whatever its height: at a fixed place it covered a box grown to several lines
     }
 
     /**
