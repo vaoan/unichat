@@ -38,7 +38,6 @@ import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.CopyOnWriteArrayList;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
-import static org.junit.jupiter.api.Assertions.assertTrue;
 
 /**
  * The items a message's menu has only for some messages, each chosen with the pointer: a voice note's transcript, a deleted
@@ -145,7 +144,10 @@ class MessageExtrasPressUiTest {
         Message said = Rows.newest(w, ANDRES, m -> m.body().equals("mañana no puedo ir"));
         Rows.show(w, said);
         svc.rewrite(ANDRES, said.id(), (java.util.function.Consumer<Message>) Message::markDeleted);
-        FxWait.until("shown as deleted", () -> Present.of(Rows.cell(w, said)).lookup(".deleted-text") != null);
+        FxWait.until("shown as deleted", () -> {
+            javafx.scene.control.ListCell<?> c = Rows.cell(w, said);
+            return c != null && c.lookup(".deleted-text") != null;
+        });
         Rows.choose(w, said, I18n.t("message.savedText"));
         Node sheet = w.find(".saved-text-sheet");
         Node copy = w.find("the version's copy", n -> n instanceof javafx.scene.control.Button b && I18n.t("common.copy").equals(b.getText()));
@@ -209,7 +211,8 @@ class MessageExtrasPressUiTest {
         PersonWindow w = open(ANDRES);
         Message theirs = Rows.newest(w, ANDRES, m -> !m.outgoing() && m.type() == MessageType.TEXT);
         Rows.choose(w, theirs, I18n.t("message.replyWithAi"));
-        FxWait.until("the draft in the box", () -> Rows.box(w).getText().equals("Claro, el sábado sí"));
+        javafx.scene.control.TextArea box = Rows.box(w);
+        FxWait.until("the draft in the box", () -> box.getText().equals("Claro, el sábado sí"));
         assertEquals(Rows.replying(theirs), Rows.banner(w), "an answer to it");
 
         Message mine = Rows.newest(w, ANDRES, m -> m.outgoing() && m.type() == MessageType.TEXT);
@@ -221,10 +224,9 @@ class MessageExtrasPressUiTest {
     @Covers("key:LOAD_OLDER")
     void theCommandBarLoadsOlderChats() throws Exception {
         PersonWindow w = open(ANDRES);
-        w.person.press(Rows.bubble(w, Rows.messages(w, ANDRES).getLast())); // the keyboard in the window
         w.person.shortcut(KeyCode.K);
         Node field = w.find(".command-field");
-        assertTrue(FxWait.fx(field::isFocused), "the command bar has the keyboard");
+        FxWait.until("the command bar has the keyboard", field::isFocused);
         w.person.type(I18n.t("olderChats.menu").replace("…", "").toLowerCase(java.util.Locale.ROOT));
         w.person.keys(KeyCode.ENTER);
         FxWait.until("the older chats' sheet", () -> w.view.lookup(".older-chats-sheet") != null);

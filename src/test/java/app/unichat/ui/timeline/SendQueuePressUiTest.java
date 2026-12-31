@@ -67,7 +67,7 @@ class SendQueuePressUiTest {
         p().type(text);
         p().keys(KeyCode.ENTER);
         Node row = w().find(text + "'s row", n -> n.getStyleClass().contains("send-queue-row")
-                && n.lookupAll(".send-queue-text").stream().anyMatch(l -> l instanceof javafx.scene.control.Label lb && text.equals(lb.getText())));
+                && n.lookupAll(".send-queue-text").stream().anyMatch(l -> l instanceof javafx.scene.control.Label lb && lb.getText().contains("«" + text + "»")));
         return FxWait.fx(() -> List.copyOf(row.lookupAll(".icon-button")));
     }
 

@@ -49,12 +49,13 @@ final class ControlInventory {
             "Icons.java:site", "Icons.iconButton itself: each call is a control of its own",
             "Chips.java:b", "Chips.sticky itself: each call is a control of its own",
             "chats/ChatMenus.java:i", "ChatMenus.item itself: each call is a control of its own",
-            "emoji/EmojiGrid.java:probe", "never shown: it measures how big an emoji's button is");
+            "emoji/EmojiGrid.java:probe", "never shown: it measures how big an emoji's button is",
+            "key:BRING_FRONT", "the macOS helper's system-wide hotkey, never a key the window gets (desk/NativeBarHotkeyTest)");
 
     /** Every control of the window, in the order of its files and lines. */
     static List<Control> all() {
         List<Control> out = new ArrayList<>(sites());
-        for (KeyAction a : KeyAction.values()) if (a != KeyAction.NONE) out.add(new Control("key:" + a.name(), "api/KeyAction"));
+        for (KeyAction a : KeyAction.values()) if (a != KeyAction.NONE && !NOT_CONTROLS.containsKey("key:" + a.name())) out.add(new Control("key:" + a.name(), "api/KeyAction"));
         for (Timeline.Act a : Timeline.Act.values()) out.add(new Control("act:" + a.name(), "api/Timeline.Act"));
         return out;
     }

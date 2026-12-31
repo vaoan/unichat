@@ -428,12 +428,22 @@ class MovingPictureUiTest {
         FxWait.until("disposed", () -> p.getStatus() == MediaPlayer.Status.DISPOSED);
     }
 
-    /** A player of a 10 s clip of this test's, ready and never played. */
+    /**
+     * A player of a 10 s clip of this test's, ready and never played. On Windows a player now and then fails at once
+     * (UNKNOWN), and the waits for READY never ended: one that fails is let go and another made, as the app's own
+     * players are ({@code PlayerTries}), and three failures fail the test with what they said.
+     */
     private MediaPlayer ready() throws IOException, InterruptedException {
         Path clip = mp4("clip.mp4", 250);
-        MediaPlayer p = FxWait.fx(() -> Present.of(MediaPlayers.open(clip, why -> { })));
-        FxWait.until("ready", () -> p.getStatus() == MediaPlayer.Status.READY);
-        return p;
+        List<String> failed = new CopyOnWriteArrayList<>();
+        for (int i = 0; i < 3; i++) {
+            int before = failed.size();
+            MediaPlayer p = FxWait.fx(() -> Present.of(MediaPlayers.open(clip, failed::add)));
+            FxWait.until("ready, or failed", () -> p.getStatus() == MediaPlayer.Status.READY || failed.size() > before);
+            if (FxWait.fx(() -> p.getStatus() == MediaPlayer.Status.READY)) return p;
+            FxWait.onFx(() -> MediaPlayers.letGo(p));
+        }
+        throw new AssertionError("no player got ready: " + failed);
     }
 
     /** That player, played (heard playing) and paused. */

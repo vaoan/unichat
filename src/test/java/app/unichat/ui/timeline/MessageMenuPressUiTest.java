@@ -118,7 +118,7 @@ class MessageMenuPressUiTest {
         Message m = mine(w);
         Rows.choose(w, m, I18n.t("message.edit"));
         assertTrue(FxWait.fx(() -> w.view.thread().composer().isEditing()), "the box edits it");
-        assertEquals(m.body(), FxWait.fx(() -> Rows.box(w).getText()));
+        assertEquals(m.body(), FxWait.fx(Rows.box(w)::getText));
         w.person.keys(KeyCode.ESCAPE); // the box's Esc ends the edit
         FxWait.until("no longer editing", () -> !w.view.thread().composer().isEditing());
 
@@ -132,7 +132,7 @@ class MessageMenuPressUiTest {
         Node list = w.find(".timeline");
         assertTrue(FxWait.fx(list::isFocused));
         w.person.keys(KeyCode.ESCAPE); // Esc on the messages: to the box
-        assertTrue(FxWait.fx(() -> Rows.box(w).isFocused()), "Esc takes the keyboard to the box");
+        assertTrue(FxWait.fx(Rows.box(w)::isFocused), "Esc takes the keyboard to the box");
     }
 
     @Test
@@ -184,7 +184,7 @@ class MessageMenuPressUiTest {
         FxWait.until("gone to the original", () -> answered.equals(w.view.thread().selectedMessage()));
 
         FxWait.onFx(() -> w.view.thread().jumpToMessage(Rows.messages(w, ANDRES).getFirst())); // somewhere else
-        Node quote = FxWait.fx(() -> Present.of(Rows.show(w, answer).lookup(".reply-quote")));
+        Node quote = Rows.in(w, answer, ".reply-quote");
         w.person.press(quote);
         FxWait.until("the quote went to the original", () -> answered.equals(w.view.thread().selectedMessage()));
     }
@@ -200,7 +200,8 @@ class MessageMenuPressUiTest {
         FxWait.until("the browser is asked", () -> !w.links.isEmpty());
         assertEquals(List.of(link.body()), w.links);
 
-        Node text = FxWait.fx(() -> Present.of(Rows.show(w, link).lookupAll(".hyperlink").stream()
+        javafx.scene.control.ListCell<?> row = Rows.show(w, link);
+        Node text = FxWait.fx(() -> Present.of(row.lookupAll(".hyperlink").stream()
                 .filter(n -> n instanceof javafx.scene.control.Hyperlink h && link.body().contains(h.getText().replace("…", ""))).findFirst().orElse(null)));
         Person.reachable(text);
         w.person.press(text);
@@ -218,9 +219,11 @@ class MessageMenuPressUiTest {
         PersonWindow w = open(PersonWindow.FAMILY);
         Message photo = Rows.newest(w, PersonWindow.FAMILY, m -> m.type() == MessageType.IMAGE);
 
-        Rows.choose(w, photo, I18n.t("message.view"));
+        Person.Opened menu = Rows.menu(w, photo);
+        menu.choose(I18n.t("message.view"));
         FxWait.until("its viewer opens", () -> viewer(w) != null);
         FxWait.onFx(() -> Present.of(viewer(w)).close());
+        menu.closed(); // the viewer closed, the window is as it was
 
         Rows.choose(w, photo, I18n.t("message.openFile"));
         FxWait.until("the system's app is asked", () -> !handedOver.isEmpty());

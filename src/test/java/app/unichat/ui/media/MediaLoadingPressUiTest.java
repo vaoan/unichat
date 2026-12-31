@@ -18,6 +18,7 @@ import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.condition.EnabledIfSystemProperty;
 
+import java.util.List;
 import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.atomic.AtomicInteger;
 
@@ -71,14 +72,19 @@ class MediaLoadingPressUiTest {
             });
             return b;
         });
-        FxWait.until("try again shows", () -> box.lookup(".media-retry") != null);
+        // Laid out first: just added, it has no size yet, and the pointer sent to its middle lands on the box's corner.
+        FxWait.until("try again shows", () -> {
+            @Nullable Node shown = box.lookup(".media-retry");
+            return shown != null && shown.getLayoutBounds().getWidth() > 0;
+        });
+        FxWait.settled();
         Node retry = FxWait.fx(() -> box.lookup(".media-retry"));
+        List<String> heard = Waits.mouseHeard();
         assertEquals(I18n.t("media.retry"), FxWait.fx(retry::getAccessibleText));
         Person.reachable(retry);
         Present.of(person).press(retry);
         Waits.until("loaded again, and failed again: try again is back", () -> loads.get() == 2 && box.lookup(".media-retry") != null,
-                () -> loads.get() + " loads, the box holds " + box.getChildren() + ", the pointer's window " + javafx.stage.Window.getWindows()
-                        .stream().filter(javafx.stage.Window::isShowing).map(w -> w.getClass().getSimpleName() + "@" + w.getX() + "," + w.getY()).toList());
+                () -> loads.get() + " loads, the box holds " + box.getChildren() + ", heard " + heard);
         assertEquals(0, boxClicks.get(), "the press was the button's, never the box's");
     }
 
