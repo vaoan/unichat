@@ -492,9 +492,10 @@ public final class ThreadPane extends BorderPane {
         if (held == null) return;
         long ask = ++headerAsks;
         app.unichat.ui.FxAsk.then(() -> java.util.Optional.ofNullable(svc.chat(held.id())), now -> {
-            if (ask != headerAsks || now.isEmpty()) return; // asked again, or another chat opened, meanwhile; or gone
-            chat = now.get();
-            showHeader(now.get());
+            Chat c = now.orElse(null);
+            if (ask != headerAsks || c == null) return; // asked again, or another chat opened, meanwhile; or gone
+            chat = c;
+            showHeader(c);
             then.run();
         }, e -> System.err.println("The open chat wasn't had from the core: " + e));
     }
