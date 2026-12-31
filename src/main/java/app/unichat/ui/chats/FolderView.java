@@ -35,6 +35,8 @@ import java.util.function.Supplier;
 final class FolderView extends VBox {
     private final RowMenus menus;
     private final Consumer<ChatList.Row> open;
+    /** A chat row arrowed onto: opened, the keyboard staying here. */
+    private final Consumer<ChatList.Row> arrowed;
     private final Consumer<@Nullable String> openFolder;
     private final ObservableList<ChatList.Row> names = FXCollections.observableArrayList();
     private final ListView<ChatList.Row> nameList = new ListView<>(names);
@@ -59,10 +61,11 @@ final class FolderView extends VBox {
      * {@code open}: a chat or server row clicked; {@code openFolder}: the person opened a folder, or went back to the
      * names with null (told to the core, which keeps it).
      */
-    FolderView(RowMenus menus, Supplier<ListCell<ChatList.Row>> cells, Consumer<ChatList.Row> open,
+    FolderView(RowMenus menus, Supplier<ListCell<ChatList.Row>> cells, Consumer<ChatList.Row> open, Consumer<ChatList.Row> arrowed,
                Consumer<@Nullable String> openFolder, Function<ChatList.Row, @Nullable ContextMenu> rowMenu) {
         this.menus = menus;
         this.open = open;
+        this.arrowed = arrowed;
         this.openFolder = openFolder;
         getStyleClass().add("folder-view");
 
@@ -150,7 +153,7 @@ final class FolderView extends VBox {
         chatList.getSelectionModel().selectedItemProperty().addListener((o, a, c) -> {
             // After the list has finished selecting (see ChatListPane).
             if (!updating && c != null && chatList.isFocused() && c.kind() == ChatList.Kind.CHAT) Platform.runLater(() -> {
-                if (chatList.getSelectionModel().getSelectedItem() == c) open.accept(c);
+                if (chatList.getSelectionModel().getSelectedItem() == c) arrowed.accept(c);
             });
         });
         setVgrow(chatList, Priority.ALWAYS);

@@ -30,6 +30,8 @@ import java.util.function.Supplier;
 final class SpaceChannelsView extends VBox {
     private final RowMenus menus;
     private final Consumer<ChatList.Row> open;
+    /** A chat row arrowed onto: opened, the keyboard staying here. */
+    private final Consumer<ChatList.Row> arrowed;
     private final ObservableList<ChatList.Row> items = FXCollections.observableArrayList();
     private final ListView<ChatList.Row> list = new ListView<>(items);
     private final Label title = new Label();
@@ -41,10 +43,11 @@ final class SpaceChannelsView extends VBox {
     private @Nullable String openId;
     private boolean updating;
 
-    SpaceChannelsView(RowMenus menus, Supplier<ListCell<ChatList.Row>> cells, Consumer<ChatList.Row> open,
+    SpaceChannelsView(RowMenus menus, Supplier<ListCell<ChatList.Row>> cells, Consumer<ChatList.Row> open, Consumer<ChatList.Row> arrowed,
                       Function<ChatList.Row, @Nullable ContextMenu> rowMenu, Runnable onBack) {
         this.menus = menus;
         this.open = open;
+        this.arrowed = arrowed;
         back = Icons.iconButton(Icons.CHEVRON_LEFT, I18n.t("spaceChannels.back"), onBack);
         title.getStyleClass().add("space-title");
         title.setMinWidth(0);
@@ -79,7 +82,7 @@ final class SpaceChannelsView extends VBox {
         list.getSelectionModel().selectedItemProperty().addListener((o, a, c) -> {
             // After the list has finished selecting (see ChatListPane).
             if (!updating && c != null && list.isFocused() && c.kind() == ChatList.Kind.CHAT) Platform.runLater(() -> {
-                if (list.getSelectionModel().getSelectedItem() == c) open.accept(c);
+                if (list.getSelectionModel().getSelectedItem() == c) arrowed.accept(c);
             });
         });
         setVgrow(list, Priority.ALWAYS);
