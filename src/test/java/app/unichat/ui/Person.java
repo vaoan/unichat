@@ -31,6 +31,9 @@ import static org.junit.jupiter.api.Assertions.fail;
  * and whatever was thrown on the UI thread while it acted fails the test.
  */
 public final class Person {
+    /** The most a drag moves the pointer at once, in pixels: less than half a slider's thumb. */
+    private static final double DRAG_STEP = 3;
+
     private final Robot robot;
     private final List<Throwable> failures = new CopyOnWriteArrayList<>();
     private final Thread.@Nullable UncaughtExceptionHandler was;
@@ -137,13 +140,19 @@ public final class Person {
         pressAndLetGo(MouseButton.PRIMARY);
     }
 
-    /** {@code n} pressed in its middle, the pointer moved {@code dx, dy} with the button down, a step at a time, and let go there: a drag. */
+    /**
+     * {@code n} pressed in its middle, the pointer moved {@code dx, dy} with the button down, a few pixels at a time, and
+     * let go there: a drag. The headless robot's moves carry no button, so after the first the scene sends the drag to
+     * what is under the pointer, not to what was pressed: steps short enough that what's dragged stays under it (a
+     * slider's thumb follows), as a hand's many small moves do.
+     */
     public void drag(Node n, double dx, double dy) throws InterruptedException {
         Point2D from = FxWait.fx(() -> middle(n));
         moveTo(from.getX(), from.getY());
         act(() -> robot.mousePress(MouseButton.PRIMARY));
         FxWait.settled();
-        for (int i = 1; i <= 4; i++) moveTo(from.getX() + dx * i / 4, from.getY() + dy * i / 4);
+        int steps = Math.max(4, (int) Math.ceil(Math.hypot(dx, dy) / DRAG_STEP));
+        for (int i = 1; i <= steps; i++) moveTo(from.getX() + dx * i / steps, from.getY() + dy * i / steps);
         act(() -> robot.mouseRelease(MouseButton.PRIMARY));
         FxWait.settled();
     }
