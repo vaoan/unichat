@@ -15,15 +15,15 @@ import static org.junit.jupiter.api.Assertions.assertTimeoutPreemptively;
 /**
  * Whether JavaFX's player plays good clips again, before a run the platform spoiled runs again: on Windows its
  * failures come in clusters (five runs, one right after another, all failed inside one on CI), and a run made in one
- * tells nothing. Fresh players of a good clip until {@link #IN_A_ROW} in a row play, {@link #AT_MOST} at most.
+ * tells nothing. Fresh players of a good clip until {@link #IN_A_ROW} in a row play it through, looping, with no
+ * failure, early end or stall ({@link MediaPlayers#endsEarlyOrStalls}: early ends were most of a cluster), {@link #AT_MOST}
+ * at most.
  */
 final class PlatformPlays {
     /** How many players in a row must play for the cluster to be over. */
     static final int IN_A_ROW = 3;
     /** The longest a run waits for the platform to play again: past it, it fails saying so. */
     static final Duration AT_MOST = Duration.ofSeconds(90);
-    /** How far into the clip a player must get to count as playing. */
-    private static final javafx.util.Duration INTO = javafx.util.Duration.millis(100);
 
     private static @Nullable Path clip;
 
@@ -47,14 +47,19 @@ final class PlatformPlays {
         return clip;
     }
 
-    /** Whether a fresh player of {@code good} gets into it, rather than failing; let go either way. */
+    /** Whether a fresh player of {@code good}, looping, plays it through once, rather than failing; let go either way. */
     private static boolean plays(Path good) throws InterruptedException {
         AtomicBoolean failed = new AtomicBoolean();
         MediaPlayer p = FxWait.fx(() -> MediaPlayers.open(good, why -> failed.set(true)));
         if (p == null) return false;
         try {
-            FxWait.onFx(() -> MediaPlayers.play(p));
-            FxWait.until("plays or fails", () -> failed.get() || p.getCurrentTime().greaterThan(INTO));
+            FxWait.onFx(() -> {
+                p.setCycleCount(MediaPlayer.INDEFINITE);
+                p.setMute(true);
+                MediaPlayers.endsEarlyOrStalls(p, why -> failed.set(true));
+                MediaPlayers.play(p);
+            });
+            FxWait.until("played through or failed", () -> failed.get() || p.getCurrentCount() >= 1);
             return !failed.get();
         } finally {
             FxWait.onFx(() -> MediaPlayers.letGo(p));
