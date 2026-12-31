@@ -30,7 +30,7 @@ class EmojiPickerFocusUiTest {
         opensReadyToSearch(anchor -> EmojiPicker.showAbove(EmojiPicker.forReaction(anchor, TestPicks.fresh(), e -> { }), anchor));
     }
 
-    private static void opensReadyToSearch(java.util.function.Consumer<Button> open) throws Exception {
+    private static void opensReadyToSearch(java.util.function.Consumer<Button> open) throws InterruptedException {
         try {
             CountDownLatch started = new CountDownLatch(1);
             Platform.startup(started::countDown);

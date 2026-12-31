@@ -49,8 +49,8 @@ class HoverBarPopupsUiTest {
     private @Nullable MainView view;
     private @Nullable Robot robot;
     private Thread.@Nullable UncaughtExceptionHandler was;
-    /** The core can't find the chat (a message gone while its row is still drawn): its menu is empty. */
-    private volatile boolean forgotten;
+    /** While set, the core can't find the chat (a message gone while its row is still drawn): its menu is empty. */
+    private final java.util.concurrent.atomic.AtomicBoolean forgotten = new java.util.concurrent.atomic.AtomicBoolean();
 
     @BeforeEach
     void start() throws Exception {
@@ -64,7 +64,7 @@ class HoverBarPopupsUiTest {
         Platform.setImplicitExit(false);
         MockChatService s = new MockChatService() {
             @Override public app.unichat.model.@Nullable Chat chat(String id) {
-                return forgotten ? null : super.chat(id);
+                return forgotten.get() ? null : super.chat(id);
             }
         };
         s.noAutoReplies();
@@ -106,6 +106,9 @@ class HoverBarPopupsUiTest {
             Thread.currentThread().setUncaughtExceptionHandler(was);
         });
         Present.of(svc).stop();
+        // The reaction one test puts on counts towards the quick ones: none left for the next test.
+        java.nio.file.Files.deleteIfExists(app.unichat.settings.Settings.dataDir().resolve("media-library.json"));
+        app.unichat.service.picks.Libraries.forget();
     }
 
     @Test
@@ -184,11 +187,11 @@ class HoverBarPopupsUiTest {
         Node more = more(m);
         moveOnto(more);
         FxWait.onFx(() -> {
-            forgotten = true;
+            forgotten.set(true);
             try {
                 Present.of(robot).mouseClick(MouseButton.PRIMARY);
             } finally {
-                forgotten = false;
+                forgotten.set(false);
             }
         });
         FxWait.settled();
