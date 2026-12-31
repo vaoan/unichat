@@ -42,6 +42,9 @@ class ChatRowPressUiTest {
         FxWait.until("Andrés's chat opens", () -> ANDRES.equals(pw.view.currentChatId()));
         assertTrue(FxWait.fx(() -> andres.getPseudoClassStates().contains(javafx.css.PseudoClass.getPseudoClass("current"))),
                 "its row is the current one");
+        FxWait.settled();
+        assertTrue(FxWait.fx(() -> pw.view.lookup(".composer-input").isFocused()),
+                "a row pressed with the pointer puts the keyboard in the message box, not " + FxWait.fx(() -> pw.stage.getScene().getFocusOwner()));
     }
 
     @Test

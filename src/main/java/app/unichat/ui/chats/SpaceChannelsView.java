@@ -79,10 +79,11 @@ final class SpaceChannelsView extends VBox {
                 e.consume();
             }
         });
+        KeyedSelection keyed = KeyedSelection.of(list);
         list.getSelectionModel().selectedItemProperty().addListener((o, a, c) -> {
             // After the list has finished selecting (see ChatListPane).
             if (!updating && c != null && list.isFocused() && c.kind() == ChatList.Kind.CHAT) Platform.runLater(() -> {
-                if (list.getSelectionModel().getSelectedItem() == c) arrowed.accept(c);
+                if (list.getSelectionModel().getSelectedItem() == c) (keyed.byKeys() ? arrowed : open).accept(c);
             });
         });
         setVgrow(list, Priority.ALWAYS);

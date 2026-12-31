@@ -150,10 +150,11 @@ final class FolderView extends VBox {
             }
         });
         // Arrowing onto a chat opens it; a server waits for Enter or a click, as in the inbox.
+        KeyedSelection keyed = KeyedSelection.of(chatList);
         chatList.getSelectionModel().selectedItemProperty().addListener((o, a, c) -> {
             // After the list has finished selecting (see ChatListPane).
             if (!updating && c != null && chatList.isFocused() && c.kind() == ChatList.Kind.CHAT) Platform.runLater(() -> {
-                if (chatList.getSelectionModel().getSelectedItem() == c) arrowed.accept(c);
+                if (chatList.getSelectionModel().getSelectedItem() == c) (keyed.byKeys() ? arrowed : open).accept(c);
             });
         });
         setVgrow(chatList, Priority.ALWAYS);

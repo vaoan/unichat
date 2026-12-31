@@ -363,13 +363,13 @@ public final class MainView extends StackPane {
      * (opened from the list, from outside, a chat that arrived late). A chat this session doesn't have yet shows nothing.
      */
     void showChat(@Nullable String id) {
+        boolean arrowed = listPane.arrowedOnto(id); // used up on every call: never left over for a later open of it
         Chat c = id == null ? null : svc.chat(id);
         if (id != null && c == null) return;
         boolean wanted = id != null && id.equals(asked);
         if (!wanted && id != null && !id.equals(askedFrom)) expect(null, null); // the core moved on: what was asked ends
         if (wanted || !java.util.Objects.equals(id, currentChatId())) {
-            boolean arrowed = listPane.arrowedOnto(id); // arrowed onto in a list: the keyboard stays there to arrow on
-            if (c != null) closeOverlay(!arrowed);
+            if (c != null) closeOverlay(!arrowed); // arrowed onto in a list: the keyboard stays there to arrow on
             listPane.setSelected(id);
             thread.open(c, !arrowed);
             if (infoVisible && c != null) panel.show(c, panel.current());
