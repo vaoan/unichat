@@ -54,9 +54,11 @@ class VideoControlsPressUiTest {
         FxWait.onFx(() -> {
             Stage s = new Stage();
             s.setOpacity(0);
-            s.setScene(new Scene(new StackPane(), 1000, 800));
+            // The viewer opens centred on it at 80 %: high enough that the speed menu, under its button, fits the
+            // headless screen (1000 x 1000; a window past its edge throws on the UI thread).
+            s.setScene(new Scene(new StackPane(), 1000, 600));
             s.setX(0);
-            s.setY(100);
+            s.setY(0);
             s.show();
             owner = s;
         });
@@ -130,6 +132,17 @@ class VideoControlsPressUiTest {
     /** Where {@code tenths} of the clip are, by its length as the player says it. */
     private static double tenths(MediaPlayer p, int tenths) throws InterruptedException {
         return FxWait.fx(() -> p.getTotalDuration().toSeconds() * tenths / 10);
+    }
+
+    /** The play/pause button: the first of the bar's, whatever it says now. */
+    private Button toggle() {
+        return (Button) Present.of(viewer).getScene().getRoot().lookupAll(".button").stream()
+                .filter(n -> n instanceof Button b && List.of(I18n.t("video.play"), I18n.t("video.pause"), I18n.t("video.replay"))
+                        .contains(b.getAccessibleText())).findFirst().orElseThrow();
+    }
+
+    private boolean toggleSays(String text) {
+        return text.equals(toggle().getAccessibleText());
     }
 
     private void paused(MediaPlayer p) throws InterruptedException {
@@ -231,8 +244,9 @@ class VideoControlsPressUiTest {
         Button replay = FxWait.fx(() -> (Button) Present.of(viewer).getScene().getRoot().lookup(".video-replay"));
         Person.accessible(replay);
         pp.press(replay);
-        FxWait.until("plays from the start", () -> p.getStatus() == MediaPlayer.Status.PLAYING
-                && Present.of(viewer).getScene().getRoot().lookup(".video-replay") == null);
+        Waits.until("plays from the start, and its button says so", () -> p.getStatus() == MediaPlayer.Status.PLAYING
+                && Present.of(viewer).getScene().getRoot().lookup(".video-replay") == null && toggleSays(I18n.t("video.pause")),
+                () -> p.getStatus() + ", the toggle says " + toggle().getAccessibleText());
         paused(p);
         pp.keys(KeyCode.DIGIT5);
         reaches(p, tenths(p, 5), "halfway");

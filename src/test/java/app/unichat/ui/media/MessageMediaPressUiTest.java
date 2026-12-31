@@ -85,13 +85,26 @@ class MessageMediaPressUiTest {
                 .max(java.util.Comparator.comparingDouble(n -> n.localToScene(n.getBoundsInLocal()).getMinY())).orElseThrow());
     }
 
+    /**
+     * What {@code selector} finds wholly inside the timeline's view: the list keeps cells it isn't showing, and a message
+     * just in can sit below the view (behind the composer) until the list has scrolled to it.
+     */
     private static List<Node> onScreen(PersonWindow pw, String selector) {
-        javafx.geometry.Bounds window = pw.view.localToScene(pw.view.getBoundsInLocal());
         return pw.view.lookupAll(selector).stream().filter(n -> {
             for (Node a = n; a != null; a = a.getParent()) if (!a.isVisible()) return false;
-            javafx.geometry.Bounds b = n.localToScene(n.getBoundsInLocal());
-            return window.contains(b.getCenterX(), b.getCenterY());
+            @Nullable Node list = n;
+            while (list != null && !(list instanceof javafx.scene.control.ListView<?>)) list = list.getParent();
+            return list != null && list.localToScene(list.getBoundsInLocal()).contains(n.localToScene(n.getBoundsInLocal()));
         }).toList();
+    }
+
+    /** Pressed as a person does, and until {@code effect}: when it never comes, what the windows heard of the press. */
+    private void pressUntil(Node n, String effect, java.util.concurrent.Callable<Boolean> done) throws Exception {
+        List<String> heard = Waits.mouseHeard();
+        Present.of(w).person.press(n);
+        Waits.until(effect, done, () -> "pressed " + n.localToScreen(n.getBoundsInLocal()) + ", heard " + heard + ", windows "
+                + Window.getWindows().stream().filter(Window::isShowing).map(v -> v.getClass().getSimpleName() + "@"
+                + v.getX() + "," + v.getY() + " " + v.getWidth() + "x" + v.getHeight()).toList());
     }
 
     @Test
@@ -105,8 +118,7 @@ class MessageMediaPressUiTest {
         });
         Node photo = newest(".media-box");
         Person.accessible(photo);
-        Present.of(w).person.press(photo);
-        FxWait.until("the viewer opens", () -> Window.getWindows().stream().anyMatch(MessageMediaPressUiTest::isViewer));
+        pressUntil(photo, "the viewer opens", () -> Window.getWindows().stream().anyMatch(MessageMediaPressUiTest::isViewer));
     }
 
     @Test
@@ -124,7 +136,7 @@ class MessageMediaPressUiTest {
         });
         Node chip = newest(".file-chip");
         Person.accessible(chip);
-        Present.of(w).person.press(chip);
+        pressUntil(chip, "the file goes to the system's app", opened::isDone);
         assertEquals(doc, opened.get(), "the file, to the system's app");
     }
 

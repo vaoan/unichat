@@ -198,6 +198,9 @@ final class VideoControls extends VBox {
         p.seek(Duration.ZERO);
         MediaPlayers.play(p);
         reapplyRate();
+        // Drawn now: where the player never stopped at the end (its pause there not taken yet), no status change follows
+        // to say it plays, and the button kept "watch again" while it played.
+        showPlaying(p.getStatus() == MediaPlayer.Status.PLAYING);
     }
 
     /**
