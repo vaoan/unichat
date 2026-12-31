@@ -104,8 +104,13 @@ public final class Person {
         hover(n);
         assertTrue(FxWait.fx(() -> !n.isDisabled() && PersonWindow.shown(n)), "pressed while it can't be: " + n);
         // What the press reaches is what's on top at the pointer: n, or what's inside it, never what covers it.
+        // Asked as it's heard: the press may change what n draws (a button's picture turning busy takes the old one out).
         List<Object> reached = new CopyOnWriteArrayList<>();
-        javafx.event.EventHandler<MouseEvent> heard = e -> reached.add(e.getTarget());
+        List<Boolean> inN = new CopyOnWriteArrayList<>();
+        javafx.event.EventHandler<MouseEvent> heard = e -> {
+            reached.add(e.getTarget());
+            inN.add(e.getTarget() instanceof Node r && inside(r, n));
+        };
         javafx.scene.Scene scene = FxWait.fx(n::getScene);
         FxWait.onFx(() -> scene.addEventFilter(MouseEvent.MOUSE_PRESSED, heard));
         try {
@@ -113,7 +118,7 @@ public final class Person {
         } finally {
             FxWait.onFx(() -> scene.removeEventFilter(MouseEvent.MOUSE_PRESSED, heard));
         }
-        assertTrue(reached.stream().anyMatch(t -> t instanceof Node r && inside(r, n)), "the press reached " + reached + ", not " + n);
+        assertTrue(inN.contains(true), "the press reached " + reached + ", not " + n);
     }
 
     /** Whether {@code r} is {@code n} or inside it. */
