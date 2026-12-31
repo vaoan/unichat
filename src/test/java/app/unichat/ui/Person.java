@@ -60,6 +60,17 @@ public final class Person {
         press(n, MouseButton.SECONDARY);
     }
 
+    /** {@code n} pressed, the pointer moved {@code dy} down (up when negative) with the button held, a step at a time, and let go. */
+    public void drag(Node n, double dy) throws InterruptedException {
+        Point2D from = FxWait.fx(() -> middle(n));
+        hover(n);
+        act(() -> robot.mousePress(MouseButton.PRIMARY));
+        FxWait.settled();
+        for (int i = 1; i <= 4; i++) moveTo(from.getX(), from.getY() + dy * i / 4);
+        act(() -> robot.mouseRelease(MouseButton.PRIMARY));
+        FxWait.settled();
+    }
+
     /** {@code n} pressed twice in a row, as a double click. */
     public void doublePress(Node n) throws InterruptedException {
         hover(n);
@@ -199,6 +210,16 @@ public final class Person {
         List<Window> before = FxWait.fx(Person::showing);
         keys(chord);
         return opened(owner, before);
+    }
+
+    /**
+     * What {@code owner} has open now, opened some other way (from inside another popup that made way for it): once it's
+     * dismissed, the windows showing now but it are showing again.
+     */
+    public Opened openFrom(Node owner) throws InterruptedException {
+        FxWait.until("something opens from " + owner, () -> popupOf(owner) != null);
+        PopupWindow p = app.unichat.Present.of(FxWait.<@Nullable PopupWindow, RuntimeException>fx(() -> popupOf(owner)));
+        return new Opened(owner, p, FxWait.fx(() -> showing().stream().filter(x -> x != p).toList()));
     }
 
     private Opened opened(Node owner, List<Window> before) throws InterruptedException {
