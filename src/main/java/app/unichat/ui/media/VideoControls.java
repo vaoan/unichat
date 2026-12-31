@@ -294,6 +294,16 @@ final class VideoControls extends VBox {
         rates.getToggles().forEach(t -> t.setSelected(((RadioMenuItem) t).getText().equals(rateLabel(r))));
     }
 
+    /** Whether it starts over at its end: what a player made again for the same video keeps ({@link #repeat}). */
+    boolean repeats() {
+        return p.getCycleCount() == MediaPlayer.INDEFINITE;
+    }
+
+    /** Repeating or not, as chosen for the player before this one. */
+    void repeat(boolean on) {
+        if (repeats() != on) toggleRepeat();
+    }
+
     private void toggleRepeat() {
         boolean on = p.getCycleCount() != MediaPlayer.INDEFINITE;
         p.setCycleCount(on ? MediaPlayer.INDEFINITE : 1);
