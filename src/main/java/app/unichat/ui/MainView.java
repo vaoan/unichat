@@ -142,6 +142,9 @@ public final class MainView extends StackPane {
             onLogout.run();
         };
         getStyleClass().add("main-root");
+        // The core's look, asked once as the window is made: drawing reads it from Theme, never the core (ui/CLAUDE.md).
+        Theme.applyAll(roles.look().look());
+        app.unichat.ui.media.PictureShapes.keepIn(app.unichat.api.Core.preferences().cacheDir()); // here: never while drawing
 
         menus = new RowMenus(roles.list(), new AskSheet(this::showOverlay, this::hideOverlay, this::toast));
         listPane = new ChatListPane(this.svc, place, menus);
@@ -336,12 +339,11 @@ public final class MainView extends StackPane {
             return;
         }
         preloadAvatars();
-        Chat open = thread.chat();
-        // A chat shown that's gone (left, deleted) leaves the place in the core (service/OpenChatGone): the window follows.
-        if (open != null && svc.chat(open.id()) != null) {
-            thread.refreshHeader();
+        // Asked off the UI thread; a chat shown that's gone (left, deleted) leaves the place in the core
+        // (service/OpenChatGone): the window follows, its panel not drawn again meanwhile.
+        thread.refreshHeader(() -> {
             if (infoVisible) panel.refresh();
-        }
+        });
     }
 
     // ------------------------------------------------------------------ navigation
@@ -683,8 +685,7 @@ public final class MainView extends StackPane {
     }
 
     /** What Ajustes does after a change: the theme, the lists and the open chat drawn again. */
-    private void appearanceChanged() {
-        Theme.applyAll();
+    private void appearanceChanged() { // the look applied already (LookFollower.apply)
         suggestions.refresh();
         refreshAll();
         thread.redraw();

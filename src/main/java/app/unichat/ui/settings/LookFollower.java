@@ -59,7 +59,7 @@ public final class LookFollower {
 
     /** {@code l} applied now: the theme, the AI's buttons, the Dock, the window drawn again, and its language. UI thread. */
     public static void apply(Appearance.Look l, Runnable redraw) {
-        Theme.applyAll();
+        Theme.applyAll(l);
         AiReplyButton.SHOWN.set(l.aiButtons());
         DockIcon.settingChanged();
         redraw.run();

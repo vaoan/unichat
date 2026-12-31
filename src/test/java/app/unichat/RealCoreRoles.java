@@ -13,6 +13,7 @@ public final class RealCoreRoles implements BeforeEachCallback {
     @Override
     public void beforeEach(ExtensionContext context) {
         CoreWiring.useTheRealCore();
+        app.unichat.ui.Theme.forget(); // the look a window of the test before applied isn't this test's
         app.unichat.api.Core.use(app.unichat.login.UnreadBrowsers.ROLE);
     }
 }

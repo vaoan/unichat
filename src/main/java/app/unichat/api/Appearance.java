@@ -26,6 +26,7 @@ public interface Appearance {
                 boolean alwaysShowActions, boolean aiButtons, boolean showInDock) {}
 
     /** How the window looks now. */
+    @Reads
     Look look();
 
     /** {@code l} hears each new look (changes in a row told once), or nothing more with null; on any thread. */

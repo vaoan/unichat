@@ -1,5 +1,6 @@
 package app.unichat.ui.emoji;
 
+import org.jspecify.annotations.Nullable;
 import app.unichat.api.KeyAction;
 import app.unichat.api.KeyState;
 import app.unichat.ui.ListRows;
@@ -241,6 +242,10 @@ public final class EmojiGrid extends javafx.scene.layout.VBox {
         @Override
         protected void updateItem(EmojiRows.Row item, boolean empty) {
             super.updateItem(item, empty);
+            app.unichat.support.Drawing.run(() -> drawItem(item));
+        }
+
+        private void drawItem(EmojiRows.@Nullable Row item) {
             setText(null);
             switch (item) {
                 case null -> setGraphic(null);

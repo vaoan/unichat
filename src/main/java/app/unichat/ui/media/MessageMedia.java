@@ -6,14 +6,11 @@ import app.unichat.api.Core;
 
 import app.unichat.support.Formats;
 import app.unichat.ui.Icons;
-import app.unichat.service.MessageActions;
 import app.unichat.model.Chat;
 import app.unichat.support.I18n;
 import app.unichat.service.MediaSource;
-import app.unichat.model.MediaLibrary;
 import app.unichat.model.LinkMedia;
 import app.unichat.model.Message;
-import app.unichat.model.Mxc;
 import app.unichat.model.MessageType;
 import javafx.application.Platform;
 import javafx.geometry.Pos;
@@ -24,6 +21,7 @@ import javafx.scene.image.Image;
 import javafx.scene.image.ImageView;
 import javafx.scene.input.MouseButton;
 import javafx.scene.layout.HBox;
+import javafx.scene.layout.Region;
 import javafx.scene.layout.StackPane;
 import javafx.scene.layout.VBox;
 import javafx.stage.Window;
@@ -44,19 +42,16 @@ public final class MessageMedia {
     private final MediaSource svc;
     private final Consumer<String> openLink;
     private final Consumer<String> toast;
-    /** Tells the core a sticker or GIF was seen (the library offers it again later: {@code Picks.seen}). */
-    private final Consumer<MediaLibrary.Item> seen;
     private final Supplier<Scene> scene;
     private final AudioPlayback audio;
 
     /** {@code timeline}: the window's open chat in the core, whose pictures a photo's viewer steps through. */
-    public MessageMedia(MediaSource svc, app.unichat.api.Timeline timeline, Consumer<String> openLink, Consumer<String> toast, Consumer<MediaLibrary.Item> seen,
+    public MessageMedia(MediaSource svc, app.unichat.api.Timeline timeline, Consumer<String> openLink, Consumer<String> toast,
                         Supplier<Scene> scene, AudioPlayback audio) {
         this.svc = svc;
         this.timeline = timeline;
         this.openLink = openLink;
         this.toast = toast;
-        this.seen = seen;
         this.scene = scene;
         this.audio = audio;
     }
@@ -84,8 +79,6 @@ public final class MessageMedia {
         String url = m.mediaUrl();
         if (url != null) {
             MediaLoading.track(box, progress -> loadMedia(svc, view, m, (int) (dw * 2), (int) (dh * 2), progress));
-            // A link's GIF is on the web, not on the server: nothing the library could send again.
-        if (MessageActions.isStickerOrGif(m) && url.startsWith(Mxc.SCHEME)) seen.accept(MediaLibrary.of(m));
             if (m.isReelLink()) {
                 box.getChildren().add(playBadge());
                 clickable(box, I18n.t("media.reelOpen"), () -> openReel(m));
@@ -173,11 +166,26 @@ public final class MessageMedia {
         return linkPlayer(lm, 0, 0, false, chat);
     }
 
-    /** What a link's video or sound is, as a message's own would show: a GIF plays by itself, muted and looping. */
+    /**
+     * What a link's video or sound is, as a message's own would show: a GIF plays by itself, muted and looping. The
+     * message is the core's (its name, its kind), asked off the UI thread: the player fills its place when it comes.
+     */
     public Node linkPlayer(LinkMedia lm, int width, int height, boolean gif, Chat chat) {
-        Message m = svc.linkMessage(lm, chat.id(), width, height, gif); // the core's: its name, its kind
-        if (m.type() == MessageType.AUDIO) return audioNode(m, chat);
-        return m.playsInline() ? inlineVideoNode(m) : fileNode(m);
+        VBox slot = new VBox();
+        // Its message is the core's, asked off the UI thread: a video of a known size (a GIF plays as one) keeps its
+        // place meanwhile, so the row doesn't grow and move the chat when it comes.
+        if (lm.kind() == LinkMedia.Kind.VIDEO && (gif || (width > 0 && height > 0))) {
+            MediaSizes.Size size = MediaSizes.media(width, height);
+            slot.setMinSize(size.width(), size.height());
+        }
+        app.unichat.ui.FxAsk.then(() -> svc.linkMessage(lm, chat.id(), width, height, gif), m -> {
+            slot.setMinSize(Region.USE_COMPUTED_SIZE, Region.USE_COMPUTED_SIZE);
+            slot.getChildren().setAll(m.type() == MessageType.AUDIO ? audioNode(m, chat) : m.playsInline() ? inlineVideoNode(m) : fileNode(m));
+        }, e -> {
+            slot.setMinSize(Region.USE_COMPUTED_SIZE, Region.USE_COMPUTED_SIZE); // nothing to show: no place kept
+            System.err.println("A link's player wasn't had from the core: " + e);
+        });
+        return slot;
     }
 
     /** A video that plays by itself (Message.playsInline), and opens big like a picture. */
@@ -189,9 +197,6 @@ public final class MessageMedia {
         StackPane box = mediaBox(dw, dh, sticker);
         if (m.playsAsFrames()) showAnimated(box, m, dw, dh);
         else box.getChildren().add(inlinePlayer(m, dw, dh));
-        // A link's GIF is on the web, not on the server: nothing the library could send again.
-        String url = m.mediaUrl(); // there: it plays inline
-        if (MessageActions.isStickerOrGif(m) && url != null && url.startsWith(Mxc.SCHEME)) seen.accept(MediaLibrary.of(m));
         clickable(box, I18n.t(sticker ? "media.stickerOpen" : "media.videoOpen"), () -> openVideo(m));
         return box;
     }
@@ -474,9 +479,8 @@ public final class MessageMedia {
         return new VBox(2, name, controls);
     }
 
-    /** Under a voice note: "Transcribir", the progress, the text, or the error with "Reintentar". */
-    public Node transcriptNode(Message m, double maxWidth) {
-        Transcript st = Core.transcription().state(m.mediaUrl());
+    /** Under a voice note, as its transcript {@code st} is (null: never transcribed): "Transcribir", the progress, the text, or the error with "Reintentar". */
+    public Node transcriptNode(Message m, @Nullable Transcript st, double maxWidth) {
         if (st instanceof Transcript.Done d) {
             Label text = new Label(d.text().isEmpty() ? I18n.t("media.noSpeech") : d.text());
             text.getStyleClass().add("transcript");

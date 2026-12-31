@@ -1,5 +1,6 @@
 package app.unichat.ui;
 
+import app.unichat.api.Appearance;
 import app.unichat.api.Preferences;
 import app.unichat.api.Core;
 import app.unichat.support.Numbers;
@@ -50,13 +51,62 @@ public final class Theme {
     /** How many scenes follow the theme now (tests). */
     static int registered() { return SCENES.size(); }
 
+    /**
+     * What the window draws with, as the core said it last ({@link Appearance.Look}): drawing reads it here, never the
+     * core (a slow core froze the window on a badge's setting, 2026-12-30). Null until one is applied: then the
+     * preferences are read (a test building one pane, with no window following the core's look).
+     */
+    private static volatile @Nullable Styles shown;
+
+    /** The parts of the core's look the window draws with. */
+    private record Styles(Preferences.Theme theme, Preferences.Mode contrast, boolean systemContrast, Preferences.Mode motion,
+                          boolean systemMotion, String accent, double scale, boolean strongFocus, boolean wideSpacing,
+                          boolean readableFont, boolean networkBadges, boolean alwaysShowActions, boolean compactList) {
+        static Styles of(Appearance.Look l) {
+            return new Styles(l.theme(), l.highContrast(), l.systemHighContrast(), l.reduceMotion(), l.systemReducedMotion(), l.accent(),
+                    l.textScale(), l.strongFocus(), l.wideSpacing(), l.readableFont(), l.networkBadges(), l.alwaysShowActions(),
+                    l.compactList());
+        }
+
+        static Styles of(Preferences p) {
+            return new Styles(p.theme(), p.highContrast(), SystemLook.highContrast(), p.reduceMotion(), SystemLook.reducedMotion(), p.accent(),
+                    p.fontScale(), p.strongFocus(), p.wideSpacing(), p.readableFont(), p.showNetworkBadges(), p.alwaysShowMessageActions(),
+                    p.compactList());
+        }
+    }
+
+    private static Styles styles() {
+        Styles s = shown;
+        return s != null ? s : Styles.of(Core.preferences());
+    }
+
+    /** Every scene styled again from the preferences as they are now (starting, and tests). */
     public static void applyAll() {
         SystemLook.askAgain(); // what the system says, asked once until the next applyAll
+        shown = Styles.of(Core.preferences());
         SCENES.forEach(Theme::apply);
     }
 
+    /** Every scene styled again as the core's look {@code l} says; drawing reads it from now on. UI thread. */
+    public static void applyAll(Appearance.Look l) {
+        SystemLook.askAgain();
+        shown = Styles.of(l);
+        SCENES.forEach(Theme::apply);
+    }
+
+    /**
+     * Every scene styled again as held (a new root put in a scene: the main view, once made), the core asked nothing:
+     * styling it from the preferences there undid the core's look the view had just applied, and waited on the core.
+     */
+    public static void restyle() {
+        SCENES.forEach(Theme::apply);
+    }
+
+    /** Back to reading the preferences, until a look is applied again (each test starts so). */
+    public static void forget() { shown = null; }
+
     public static boolean isDark() {
-        return switch (Core.preferences().theme()) {
+        return switch (styles().theme()) {
             case DARK -> true;
             case LIGHT -> false;
             case SYSTEM -> systemDark();
@@ -64,39 +114,54 @@ public final class Theme {
     }
 
     public static boolean highContrast() {
-        return switch (Core.preferences().highContrast()) {
+        Styles s = styles();
+        return switch (s.contrast()) {
             case ON -> true;
             case OFF -> false;
-            case SYSTEM -> systemHighContrast();
+            case SYSTEM -> s.systemContrast();
         };
     }
 
     public static boolean reduceMotion() {
-        return switch (Core.preferences().reduceMotion()) {
+        Styles s = styles();
+        return switch (s.motion()) {
             case ON -> true;
             case OFF -> false;
-            case SYSTEM -> systemReducedMotion();
+            case SYSTEM -> s.systemMotion();
         };
     }
 
+    /** Whether a chat's picture carries its network's badge (Ajustes → Apariencia). */
+    public static boolean networkBadges() { return styles().networkBadges(); }
+
+    /** The text's size, 1 being the usual (Ajustes → Accesibilidad). */
+    public static double textScale() { return styles().scale(); }
+
+    /** Whether the chat lists' rows are drawn compact (Ajustes → Apariencia). */
+    public static boolean compactList() { return styles().compactList(); }
+
+    /** Whether a message's buttons show without the pointer over it (Ajustes → Apariencia). */
+    public static boolean alwaysShowActions() { return styles().alwaysShowActions(); }
+
     /** Extra line spacing for message text, in px, when "wider line spacing" is on. */
     public static double lineSpacing() {
-        return Core.preferences().wideSpacing() ? Math.round(5 * Core.preferences().fontScale()) : 0;
+        Styles s = styles();
+        return s.wideSpacing() ? Math.round(5 * s.scale()) : 0;
     }
 
     private static void apply(Scene scene) {
         Parent root = scene.getRoot();
         if (root == null) return;
-        Preferences s = Core.preferences();
+        Styles s = styles();
         Nodes.style(root, "dark", isDark());
         Nodes.style(root, "contrast", highContrast());
         Nodes.style(root, "strong-focus", s.strongFocus());
         Nodes.style(root, "wide-spacing", s.wideSpacing());
         String accent = highContrast() ? accessibleAccent(s.accent()) : s.accent();
-        String style = "-accent: " + accent + "; -fx-font-size: " + Math.round(13 * s.fontScale() * 10) / 10.0 + "px;";
+        String style = "-accent: " + accent + "; -fx-font-size: " + Math.round(13 * s.scale() * 10) / 10.0 + "px;";
         if (s.readableFont()) style += " -fx-font-family: \"Verdana\", \"Tahoma\", sans-serif;";
         root.setStyle(style);
-        Icons.SCALE.set(s.fontScale());
+        Icons.SCALE.set(s.scale());
     }
 
     /** WCAG contrast ratio between two #RRGGBB colors. */

@@ -2,6 +2,7 @@ package app.unichat.service;
 
 import app.unichat.api.Picks;
 import app.unichat.api.Timeline;
+import app.unichat.api.Timeline.HoverBar;
 import app.unichat.model.Chat;
 import app.unichat.model.MediaLibrary;
 import app.unichat.model.Message;
@@ -99,6 +100,7 @@ final class Timelines implements Timeline {
         Map<String, Message> byId = new java.util.HashMap<>();
         for (Message m : messages) byId.put(m.id(), m);
         built = new Built(chatId, Map.copyOf(byId));
+        seen(messages);
         Chat c = views.service().chat(chatId);
         List<Row> kept = c == null ? List.of()
                 : views.openChats().kept().rows(c, messages, older.shown(), views.clock().getZone(), views.clock().instant());
@@ -113,13 +115,34 @@ final class Timelines implements Timeline {
     public List<Row> rowsOf(String chatId, List<String> messageIds) {
         Set<String> wanted = Set.copyOf(messageIds);
         List<Message> picked = views.service().messages(chatId).stream().filter(m -> wanted.contains(m.id())).toList();
+        seen(picked);
         return threadRows.build(picked, around(chatId));
+    }
+
+    /**
+     * The stickers and GIFs a window is given rows of are seen: kept among the recents here, where the rows are built.
+     * The window telling it from drawing each row waited on the core there (2026-12-30).
+     */
+    private void seen(List<Message> messages) {
+        Picks p = null;
+        for (Message m : messages) {
+            String url = m.mediaUrl();
+            // A link's GIF is on the web, not on the server: nothing the library could send again.
+            if (!MessageActions.isStickerOrGif(m) || url == null || !url.startsWith(app.unichat.model.Mxc.SCHEME)) continue;
+            if (p == null) p = picks();
+            p.seen(MediaLibrary.of(m));
+        }
     }
 
     /** What chat {@code chatId}'s rows are drawn in: whether it's a group, its far replies, the person's time zone and now. */
     private ThreadRows.Around around(String chatId) {
-        Chat c = views.service().chat(chatId);
-        return new ThreadRows.Around(c != null && c.group(), id -> far.of(chatId, id), views.clock().getZone(), views.clock().instant());
+        ChatService svc = views.service();
+        Chat c = svc.chat(chatId);
+        if (c == null) return new ThreadRows.Around(false, id -> far.of(chatId, id), views.clock().getZone(), views.clock().instant());
+        String me = svc.myUserId();
+        java.util.function.Function<Message, HoverBar> bars = menus.hoverBars(c);
+        return new ThreadRows.Around(c.group(), id -> far.of(chatId, id), views.clock().getZone(), views.clock().instant(),
+                m -> new ThreadRows.Actions(bars.apply(m), ReactionPills.of(m, c, me)));
     }
 
     @Override

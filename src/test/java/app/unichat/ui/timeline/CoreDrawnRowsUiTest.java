@@ -46,6 +46,10 @@ class CoreDrawnRowsUiTest {
             new Timeline.Reply("$nowhere", Timeline.Quoted.FETCHED, "Quien citó el núcleo", "Cita del núcleo", "respondiendo al núcleo"),
             "EDITADO-NÚCLEO", "99:99", List.of("Botón del núcleo"));
 
+    /** The buttons over every row, as the core here sends them with the rows: answering only, never reacting. */
+    private static final Timeline.HoverBar REPLY_ONLY = new Timeline.HoverBar(false, true);
+    /** How many times drawing asked the core for a row's hover bar or pills: never, they come with the rows. */
+    private final AtomicInteger askedWhileDrawing = new AtomicInteger();
     /** What reached the service straight from the window: nothing, when the core is asked. */
     private final AtomicInteger toggledByTheWindow = new AtomicInteger();
     private final MockChatService svc = new MockChatService() {
@@ -87,8 +91,10 @@ class CoreDrawnRowsUiTest {
         WindowRoles real = app.unichat.service.WindowSide.roles(svc, "core-drawn");
         Timeline timeline = RolesWith.around(Timeline.class, real.timeline(), (m, args, core) -> switch (m.getName()) {
             case "rows", "rowsOf" -> drawnByTheCore(core.call());
-            case "reactions" -> ((List<?>) Present.of(core.call())).stream().map(p -> (Timeline.Pill) p)
-                    .map(p -> new Timeline.Pill(p.reaction(), p.count(), "×7", p.mine(), p.who(), p.a11y())).toList();
+            case "reactions", "hover" -> {
+                askedWhileDrawing.incrementAndGet();
+                yield core.call();
+            }
             case "react" -> {
                 Object[] a = Present.of(args);
                 reacted.add(a[1] + " " + a[2]);
@@ -125,10 +131,15 @@ class CoreDrawnRowsUiTest {
         return thread;
     }
 
-    /** Each message row as the core here says it: its look the core's, its revision new so it's drawn so. */
+    /**
+     * Each message row as the core here says it: its look the core's (its pills' counts "×7", only answering over it), its
+     * revision new so it's drawn so.
+     */
     private static List<?> drawnByTheCore(@Nullable Object rows) {
         return ((List<?>) Present.of(rows)).stream().map(r -> r instanceof Timeline.MessageRow mr
-                ? new Timeline.MessageRow(mr.message(), mr.first(), mr.last(), mr.revision() + 1, mr.content(), CORES) : r).toList();
+                ? new Timeline.MessageRow(mr.message(), mr.first(), mr.last(), mr.revision() + 1, mr.content(), CORES.with(REPLY_ONLY,
+                        mr.look().reactions().stream().map(p -> new Timeline.Pill(p.reaction(), p.count(), "×7", p.mine(), p.who(), p.a11y())).toList()))
+                : r).toList();
     }
 
     @Test
@@ -156,6 +167,22 @@ class CoreDrawnRowsUiTest {
         FxWait.onFx(() -> { var _ = thread.actions().react(last, "🔥"); });
         FxWait.until("a quick one too", () -> reacted.contains(last.id() + " 🔥"));
         assertEquals(0, toggledByTheWindow.get(), "the window never reacts behind the core's back (nor counts)");
+    }
+
+    /**
+     * The bar over a message and its pills come with its row: drawing them asked the core each time (a slow core froze
+     * the window on a row's hover bar, 2026-12-30). Here the core sends answering only, which the chat alone would never
+     * say (it takes reactions), and drawing asks it nothing.
+     */
+    @Test
+    void theHoverBarAndPillsAreTheRowsAndDrawingAsksTheCoreNothing() throws Exception {
+        ThreadPane thread = open();
+        FxWait.until("the core's count", () -> FxWait.fx(() -> texts(thread, ".reaction-count").contains("×7")));
+        FxWait.settled();
+        List<String> bar = FxWait.fx(() -> thread.lookupAll(".hover-actions .button").stream().map(Node::getAccessibleText).distinct().toList());
+        assertTrue(bar.contains(app.unichat.support.I18n.t("message.reply")), "answering, as the row says: " + bar);
+        assertTrue(!bar.contains(app.unichat.support.I18n.t("message.react")), "no reacting, as the row says: " + bar);
+        assertEquals(0, askedWhileDrawing.get(), "drawing the rows asked the core nothing");
     }
 
     @Test

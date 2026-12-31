@@ -2,7 +2,6 @@ package app.unichat.ui.timeline;
 
 import app.unichat.api.Transcript;
 
-import app.unichat.api.Core;
 import app.unichat.api.Timeline;
 
 import app.unichat.ui.A11yText;
@@ -45,9 +44,11 @@ final class MessageRowView {
     private final Supplier<@Nullable Chat> chat;
     private final Function<String, @Nullable Member> member;
     private final Consumer<String> jumpTo;
+    private final HeldTranscripts transcripts;
 
     MessageRowView(ChatService svc, MessageMedia media, MessageActionsUi actions, Consumer<String> openLink, Supplier<@Nullable Chat> chat,
-                   Function<String, @Nullable Member> member, Consumer<String> jumpTo) {
+                   Function<String, @Nullable Member> member, Consumer<String> jumpTo, HeldTranscripts transcripts) {
+        this.transcripts = transcripts;
         this.svc = svc;
         this.media = media;
         this.actions = actions;
@@ -74,7 +75,7 @@ final class MessageRowView {
     /** What a screen reader says for a message row. */
     String describe(Timeline.MessageRow row) {
         Message m = row.message();
-        String transcript = m.type() == MessageType.AUDIO && Core.transcription().state(m.mediaUrl()) instanceof Transcript.Done d ? d.text() : null;
+        String transcript = m.type() == MessageType.AUDIO && transcripts.state(m.mediaUrl()) instanceof Transcript.Done d ? d.text() : null;
         Timeline.Reply reply = row.look().reply();
         return A11yText.message(m, reply == null ? "" : reply.a11y(), transcript, row.look().time()); // the core's time, in its zone
     }
@@ -122,9 +123,9 @@ final class MessageRowView {
 
         Node bubble = bubble(m, row, maxBubble);
         column.getChildren().add(bubble);
-        if (!m.reactions().isEmpty()) column.getChildren().add(actions.reactions(m));
+        if (!look.reactions().isEmpty()) column.getChildren().add(actions.reactions(m, look.reactions()));
 
-        HBox hover = actions.hoverActions(m);
+        HBox hover = actions.hoverActions(m, look.hover()); // sent with the row: drawing never asks the core
         MessageLine line = new MessageLine(hover);
         if (out) {
             Region grow = new Region();
@@ -158,7 +159,7 @@ final class MessageRowView {
         boolean out = m.outgoing();
         VBox bubble = new VBox(4);
         bubble.getStyleClass().addAll("bubble", out ? "out" : "in");
-        if (!Theme.highContrast()) {
+        if (!Theme.highContrast()) { // the core's look, held: drawing never asks it
             if (!row.first()) bubble.getStyleClass().add("cont-top");
             if (!row.last()) bubble.getStyleClass().add("cont-bottom");
         }
@@ -196,7 +197,8 @@ final class MessageRowView {
             case PICTURE -> shown(m, c, bubble, media.imageNode(m), maxWidth);
             case AUDIO -> {
                 into.add(media.audioNode(m, chat.get()));
-                into.add(media.transcriptNode(m, maxWidth));
+                // Held as the core said it; one not known yet is asked for, and drawn once it comes.
+                into.add(transcripts.known(m.mediaUrl()) ? media.transcriptNode(m, transcripts.state(m.mediaUrl()), maxWidth) : new Region());
                 caption(m, c, into, maxWidth - 24);
             }
             case FILE -> {

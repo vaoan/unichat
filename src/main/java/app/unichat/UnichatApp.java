@@ -272,7 +272,7 @@ public final class UnichatApp extends Application {
         MainView v = new MainView(svc, stage, roles, this::logout, Browser::open);
         view = v;
         scene.setRoot(v);
-        Theme.applyAll();
+        Theme.restyle(); // the core's look, as the view applied it
         return v;
     }
 

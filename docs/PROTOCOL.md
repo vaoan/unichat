@@ -319,6 +319,18 @@ core, and with it every window (their events end).
 - `{"ok": false, "error": {"type", "message"}}`: the role failed. `type` is the exception's class, or `contract` when an
   argument or answer doesn't match the contract.
 
+## Waiting for the core
+
+A window never waits on the core while it draws a row, a cell or a header: what those show comes with the rows and
+views (`Timeline.Look.hover` and `reactions`, `Forwards.Target.picture`) or with the look (`look.look`, told again on
+each change: the chat list's compactness, the badges, the contrast), and anything else is asked off the drawing and
+drawn when it answers, with only the latest answer drawn. Give every plain call a deadline: the Java window waits 10 s
+on its UI thread for a read (a method form with `"reads": true` in `contract.json`, `@Reads` in Java: asking it
+changes nothing) and asks it once more if its connection was dead, 20 s for a write the person made, and never asks a
+write twice (the core may have done it). Once a call of its UI thread went unanswered, it asks nothing more there for
+10 s unless the core answers something meanwhile, so a redraw's calls never add up. The core logs each call slower
+than a second with its role, method, window and milliseconds.
+
 ## Starting a new window
 
 1. Read `contract.json` (or `GET /roles`) and generate calls from it, as `Contract.javascript` does for the web.
