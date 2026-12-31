@@ -100,7 +100,7 @@ class PersonUiTest {
         p().hover(java.util.Objects.requireNonNull(row));
         Person.Opened menu = p().opens(java.util.Objects.requireNonNull(hoverOnly));
         AssertionError caught = assertThrows(AssertionError.class, menu::staysWhilePointerLeaves);
-        assertTrue(caught.getMessage().contains("closed as the pointer left"), caught.getMessage());
+        assertTrue(String.valueOf(caught.getMessage()).contains("closed as the pointer left"), caught.getMessage());
     }
 
     @Test
