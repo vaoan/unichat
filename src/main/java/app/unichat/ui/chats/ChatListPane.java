@@ -199,13 +199,16 @@ public final class ChatListPane extends VBox {
             }
         });
         // Arrowing onto a chat opens it; a server or a channel to join waits for Enter or a click.
+        KeyedSelection keyed = KeyedSelection.of(list);
         list.getSelectionModel().selectedItemProperty().addListener((o, a, c) -> {
             if (updating) return;
             arrowedRow = c != null && c.kind() != ChatList.Kind.CHAT ? c.id() : null;
             // After the list has finished selecting: opening redraws and reselects it, and doing that while the
             // list is still telling its own listeners about the click made JavaFX fail (IndexOutOfBoundsException).
             if (c != null && list.isFocused() && c.kind() == ChatList.Kind.CHAT) Platform.runLater(() -> {
-                if (list.getSelectionModel().getSelectedItem() == c) arrowOnto(c);
+                if (list.getSelectionModel().getSelectedItem() != c) return;
+                if (keyed.byKeys()) arrowOnto(c);
+                else openRow(c);
             });
         });
         empty.getStyleClass().add("empty-label");

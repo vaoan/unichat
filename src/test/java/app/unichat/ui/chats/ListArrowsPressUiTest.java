@@ -19,6 +19,7 @@ import org.junit.jupiter.api.condition.EnabledIfSystemProperty;
 import java.util.List;
 import java.util.function.Predicate;
 
+import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 /**
@@ -77,6 +78,59 @@ class ListArrowsPressUiTest {
         PersonWindow pw = open(new MockChatService());
         downOpensTheNext(pw, "the inbox", ListArrowsPressUiTest::inbox);
         downOpensTheNext(pw, "the inbox", ListArrowsPressUiTest::inbox);
+    }
+
+    /** The demo, except chat {@code late} is unknown to the window until {@code known} is set (it hasn't arrived yet). */
+    private static final class Late extends MockChatService {
+        private final String late;
+        volatile boolean known;
+
+        Late(String late) { this.late = late; }
+
+        @Override public app.unichat.model.@Nullable Chat chat(String id) {
+            return id.equals(late) && !known ? null : super.chat(id);
+        }
+    }
+
+    /**
+     * A chat arrowed onto that the window couldn't draw yet, opened later another way (from outside, as a notification
+     * does): the keyboard goes to its message box, the arrow long gone.
+     */
+    @Test
+    void aChatArrowedOntoButNotDrawnTakesTheKeyboardWhenOpenedAnotherWay() throws Exception {
+        PersonWindow first = open(new MockChatService());
+        @SuppressWarnings("unchecked")
+        ListView<ChatList.Row> l = (ListView<ChatList.Row>) first.find("the inbox", n -> n instanceof ListView<?> && inbox(n));
+        String below = FxWait.fx(() -> {
+            List<ChatList.Row> rows = List.copyOf(l.getItems());
+            for (int i = Math.max(0, l.getSelectionModel().getSelectedIndex()) + 1; i < rows.size(); i++) {
+                if (rows.get(i).kind() == ChatList.Kind.CHAT) return rows.get(i).id();
+            }
+            throw new AssertionError("no chat below in " + rows);
+        });
+        first.close();
+        w = null;
+        Late svc = new Late(below);
+        PersonWindow pw = open(svc);
+        @SuppressWarnings("unchecked")
+        ListView<ChatList.Row> list = (ListView<ChatList.Row>) pw.find("the inbox", n -> n instanceof ListView<?> && inbox(n));
+        for (int zone = 0; zone < 5 && !FxWait.fx(list::isFocused); zone++) pw.person.keys(KeyCode.F6);
+        FxWait.until("the inbox has the keyboard", list::isFocused);
+        String start = Present.of(pw.view.currentChatId());
+        for (int down = 0; down < 10 && !FxWait.fx(() -> {
+            ChatList.Row sel = list.getSelectionModel().getSelectedItem();
+            return sel != null && sel.id().equals(below);
+        }); down++) {
+            pw.person.keys(KeyCode.DOWN);
+        }
+        FxWait.settled();
+        assertEquals(start, pw.view.currentChatId(), "not drawn: the window doesn't have it yet");
+        svc.known = true;
+        FxWait.onFx(() -> pw.view.openChatId(below));
+        FxWait.until("it opens from outside", () -> below.equals(pw.view.currentChatId()));
+        FxWait.settled();
+        assertTrue(FxWait.fx(() -> pw.view.lookup(".composer-input").isFocused()),
+                "opened from outside, the keyboard in its message box, not " + FxWait.fx(() -> pw.stage.getScene().getFocusOwner()));
     }
 
     private static boolean inbox(Node n) {
