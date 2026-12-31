@@ -40,12 +40,19 @@ public enum Platform {
     }
 
     /** ~/Library/Application Support/Unichat/server or %LOCALAPPDATA%\Unichat\server; -Dunichat.serverDir wins. */
-    public Path dataDir() {
-        String override = System.getProperty("unichat.serverDir");
+    public Path dataDir() { return dataDir(System.getProperty("unichat.serverDir"), System.getProperty("user.home"), System.getenv("LOCALAPPDATA")); }
+
+    /**
+     * The folder of Unichat's own that holds the server's ({@code %LOCALAPPDATA%\Unichat}, made with it), to be kept
+     * the person's as the server's is; null when {@code -Dunichat.serverDir} puts the server somewhere of the person's.
+     */
+    public @Nullable Path ownFolder() { return ownFolder(System.getProperty("unichat.serverDir"), dataDir()); }
+
+    Path dataDir(@Nullable String override, String home, @Nullable String local) {
         if (override != null) return Path.of(override);
-        String home = System.getProperty("user.home");
         if (this == MAC_ARM64) return Path.of(home, "Library", "Application Support", "Unichat", "server");
-        String local = System.getenv("LOCALAPPDATA");
         return (local != null ? Path.of(local) : Path.of(home, "AppData", "Local")).resolve("Unichat").resolve("server");
     }
+
+    static @Nullable Path ownFolder(@Nullable String override, Path dataDir) { return override != null ? null : dataDir.getParent(); }
 }
