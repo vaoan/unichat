@@ -16,7 +16,6 @@ import app.unichat.support.Errors;
 import app.unichat.support.I18n;
 import javafx.application.Platform;
 import javafx.geometry.Pos;
-import javafx.geometry.Side;
 import javafx.scene.Node;
 import javafx.scene.control.Button;
 import javafx.scene.control.ContextMenu;
@@ -151,9 +150,20 @@ final class MessageActionsUi {
         Button more = Icons.iconButton(Icons.MORE, I18n.t("message.more"), null);
         more.setOnAction(e -> {
             ContextMenu menu = messageMenu(m);
-            MessageLine.openFrom(more, menu, () -> menu.show(more, Side.BOTTOM, 0, 0));
+            MessageLine.openFrom(more, menu, () -> showUnder(menu, more, 0, 0));
         });
         return more;
+    }
+
+    /**
+     * {@code menu} shown under {@code anchor} ({@code dx}, {@code dy} from its bottom left) on its window, not on the
+     * node: a menu shown on a node closes when that node leaves the scene, and a message's row is drawn again whenever
+     * anything about it changes (a reaction arriving, the list making its cells anew).
+     */
+    static void showUnder(ContextMenu menu, Node anchor, double dx, double dy) {
+        javafx.geometry.Bounds b = anchor.localToScreen(anchor.getBoundsInLocal());
+        if (b == null) return; // off the screen: nothing to open it from
+        menu.show(anchor.getScene().getWindow(), b.getMinX() + dx, b.getMaxY() + dy);
     }
 
     /** The core's quick reactions for {@code m}, and "more" when the chat takes any emoji. */

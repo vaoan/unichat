@@ -37,10 +37,12 @@ class HoverBarPressUiTest {
     /** Every reaction the window asked the core for: chat, message, emoji. */
     private final List<List<String>> reacted = new CopyOnWriteArrayList<>();
     private @Nullable PersonWindow w;
+    @SuppressWarnings("NullAway.Init") // the @BeforeEach makes it
+    private ScriptedChatService svc;
 
     @BeforeEach
     void open() throws Exception {
-        ScriptedChatService svc = new ScriptedChatService() {
+        svc = new ScriptedChatService() {
             @Override public java.util.concurrent.CompletableFuture<Void> toggleReaction(String chatId, String messageId, String emoji) {
                 reacted.add(List.of(chatId, messageId, emoji));
                 return super.toggleReaction(chatId, messageId, emoji);
@@ -143,6 +145,32 @@ class HoverBarPressUiTest {
         w().person.press(pill);
         FxWait.until("the core is asked", () -> !reacted.isEmpty());
         assertEquals(List.of(List.of(CHAT, photo.id(), emoji)), reacted);
+    }
+
+    @Test
+    @Covers("key:MESSAGE_MENU")
+    void theKeysMenuStaysWhenTheListDrawsItsRowsAgain() throws Exception {
+        w().person.press(Rows.bubble(w(), text())); // picked, the list has the keyboard
+        Node list = w().find(".timeline");
+        Person.Opened menu = w().person.opensByKeysOnItsWindow(list, KeyCode.ENTER);
+        FxWait.onFx(() -> ((javafx.scene.control.ListView<?>) list).refresh()); // every cell made anew
+        FxWait.settled();
+        assertTrue(FxWait.fx(() -> menu.popup.isShowing()), "the menu isn't the row's: it stays");
+        menu.dismiss();
+    }
+
+    @Test
+    @Covers("timeline/MessageActionsUi.java:hoverActions.more")
+    void theMoreButtonsMenuStaysWhenItsRowChanges() throws Exception {
+        Message m = text();
+        Node more = Rows.barButton(w(), m, "message.more");
+        Person.Opened menu = w().person.opens(more);
+        svc.rewrite(CHAT, m.id(), x -> x.addReaction("👍", "@bea")); // a reaction arriving draws its row again
+        FxWait.until("the row drawn again: the ⋯ pressed has left the scene", () -> more.getScene() == null);
+        assertTrue(FxWait.fx(() -> menu.popup.isShowing()), "the menu isn't the button's: it stays");
+        menu.choose(I18n.t("message.reply"));
+        menu.closed();
+        assertEquals(Rows.replying(m), ComposerHands.banner(w()), "and it's still that message's");
     }
 
     /** Without the pointer: the message picked with the arrows, Enter opens its menu and R answers it. */
