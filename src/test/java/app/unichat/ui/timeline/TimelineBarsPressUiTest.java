@@ -69,6 +69,7 @@ class TimelineBarsPressUiTest {
         PersonWindow w = longChat();
         assertTrue(FxWait.fx(() -> following(w)), "at the newest");
         w.person.press(Rows.bubble(w, Rows.messages(w, ANDRES).getLast()));
+        w.person.keys(KeyCode.PAGE_UP); // the list's first row picked, then a page up
         w.person.keys(KeyCode.PAGE_UP);
         FxWait.until("towards older: the way down shows", () -> !following(w));
         Node down = w.find(".jump-down");
@@ -116,11 +117,11 @@ class TimelineBarsPressUiTest {
             m.setHtml("antes <span data-mx-spoiler>secreto</span> después");
         });
         Message m = Rows.newest(w, ANDRES, x -> x.id().equals(id));
-        Node veil = FxWait.fx(() -> Present.of(Rows.show(w, m).lookup(".html-spoiler")));
+        Node veil = Rows.in(w, m, ".html-spoiler");
         Person.reachable(veil);
         w.person.press(veil);
-        FxWait.until("what it hid shows", () -> Rows.show(w, m).lookup(".html-spoiler") == null
-                && Rows.show(w, m).lookupAll(".text").stream().anyMatch(n -> n instanceof javafx.scene.text.Text t && t.getText().contains("secreto")));
+        FxWait.until("what it hid shows", () -> Rows.cell(w, m) instanceof javafx.scene.control.ListCell<?> c && c.lookup(".html-spoiler") == null
+                && c.lookupAll(".text").stream().anyMatch(n -> n instanceof javafx.scene.text.Text t && t.getText().contains("secreto")));
     }
 
     /** {@code bar} on a window of its own, its presses told to {@code pressed} as "task/action". */

@@ -119,7 +119,7 @@ class PickingPressUiTest {
         Node close = w.control(I18n.t("forwardBar.close"));
         Person.accessible(close);
         w.person.press(close);
-        FxWait.until("the bar goes", () -> !w.find(".forward-bar").isVisible());
+        FxWait.until("the bar goes", () -> w.view.lookup(".forward-bar") == null || !w.view.lookup(".forward-bar").isVisible());
     }
 
     @Test

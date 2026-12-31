@@ -87,6 +87,33 @@ public final class Person {
         FxWait.settled();
     }
 
+    /**
+     * The wheel turned over what scrolls {@code n} (each scroll pane it's in) until its middle is in that pane's view, as a
+     * person brings a button cut off at a sheet's bottom into sight; fails when the wheel never does.
+     */
+    public void scrollTo(Node n) throws InterruptedException {
+        for (Node p = FxWait.fx(n::getParent); p != null; p = FxWait.fx(p::getParent)) {
+            if (!(p instanceof javafx.scene.control.ScrollPane pane)) continue;
+            int way = FxWait.fx(() -> middle(n).getY() > middle(pane).getY()) ? 1 : -1;
+            for (int turns = 0; !FxWait.fx(() -> inView(n, pane)); turns++) {
+                if (turns > 60) fail("the wheel never brings " + n + " into view");
+                hover(pane);
+                double before = FxWait.fx(() -> Math.abs(middle(n).getY() - middle(pane).getY()));
+                int step = way;
+                act(() -> robot.mouseWheel(step));
+                FxWait.settled();
+                // Which way the wheel's turn scrolls depends on the system: the other way when this one took it further.
+                if (FxWait.fx(() -> Math.abs(middle(n).getY() - middle(pane).getY())) > before) way = -way;
+            }
+        }
+    }
+
+    private static boolean inView(Node n, javafx.scene.control.ScrollPane pane) {
+        Bounds view = pane.localToScreen(pane.getLayoutBounds());
+        Bounds b = n.localToScreen(n.getBoundsInLocal());
+        return view != null && b != null && view.contains(b.getCenterX(), b.getCenterY());
+    }
+
     /** The main button pressed and let go at {@code x, y} of {@code n} (its own coordinates): a spot beside what's in it. */
     public void pressAt(Node n, double x, double y) throws InterruptedException {
         Point2D p = FxWait.fx(() -> n.localToScreen(x, y));

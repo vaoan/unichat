@@ -68,8 +68,10 @@ class CapturePressUiTest {
     private Node inSheet(String key) throws InterruptedException {
         Node sheet = w().find(".capture-sheet");
         String text = I18n.t(key);
-        return w().find("\"" + text + "\" in the capture sheet", n -> n instanceof Labeled l && text.equals(l.getText())
+        Node found = w().find("\"" + text + "\" in the capture sheet", n -> n instanceof Labeled l && text.equals(l.getText())
                 && n.getStyleClass().stream().noneMatch("label"::equals) && within(n, sheet));
+        w().person.scrollTo(found); // the sheet is taller than the window: its buttons scrolled into sight first
+        return found;
     }
 
     private static boolean within(Node n, Node of) {

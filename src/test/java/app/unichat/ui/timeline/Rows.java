@@ -38,17 +38,46 @@ final class Rows {
                 if (list.getItems().get(i) instanceof Timeline.MessageRow mr && mr.message().id().equals(m.id())) list.scrollTo(i);
             }
         });
-        FxWait.until("the row of " + m.id() + " is drawn", () -> cell(w, m) != null && Present.of(cell(w, m)).localToScreen(0, 0) != null);
+        FxWait.until("the row of " + m.id() + " is drawn", () -> {
+            ListCell<?> c = cell(w, m);
+            if (c == null) throw new AssertionError("rows drawn: " + drawn(w)); // said as the wait's cause when it never is
+            return c.localToScreen(0, 0) != null;
+        });
         FxWait.settled();
         return Present.of(FxWait.<@Nullable ListCell<?>, RuntimeException>fx(() -> cell(w, m)));
     }
 
-    /** The cell drawing {@code m}, if one is. */
+    /** What the list's shown rows draw, for a failure to say. */
+    private static List<String> drawn(PersonWindow w) {
+        List<String> out = new java.util.ArrayList<>();
+        for (Node n : w.view.lookupAll(".row-cell")) {
+            if (n instanceof ListCell<?> c && shown(c) && c.getItem() instanceof Timeline.MessageRow mr) out.add(c.getIndex() + ":" + mr.message().id());
+        }
+        return out;
+    }
+
+    /**
+     * The cell drawing {@code m}, if one is: one the list shows, never one of the cells it keeps hidden for later (those
+     * still hold the rows they drew last).
+     */
     static @Nullable ListCell<?> cell(PersonWindow w, Message m) {
         for (Node n : w.view.lookupAll(".row-cell")) {
-            if (n instanceof ListCell<?> c && c.getItem() instanceof Timeline.MessageRow mr && mr.message().id().equals(m.id())) return c;
+            if (n instanceof ListCell<?> c && !c.isEmpty() && c.getIndex() >= 0 && shown(c)
+                    && c.getItem() instanceof Timeline.MessageRow mr && mr.message().id().equals(m.id())) return c;
         }
         return null;
+    }
+
+    private static boolean shown(Node n) {
+        for (Node p = n; p != null; p = p.getParent()) if (!p.isVisible()) return false;
+        return true;
+    }
+
+    /** What {@code selector} finds in {@code m}'s row, the row shown and that drawn. */
+    static Node in(PersonWindow w, Message m, String selector) throws InterruptedException {
+        ListCell<?> c = show(w, m);
+        FxWait.until(selector + " in the row of " + m.id(), () -> c.lookup(selector) != null);
+        return Present.of(FxWait.<@Nullable Node, RuntimeException>fx(() -> c.lookup(selector)));
     }
 
     /** {@code m}'s bubble, its row shown. */
@@ -77,7 +106,8 @@ final class Rows {
 
     /** {@code m}'s menu, opened with a right-click on its bubble. */
     static Person.Opened menu(PersonWindow w, Message m) throws InterruptedException {
-        return w.person.opensByRightPress(bubble(w, m));
+        // Over the list: a row drawn again meanwhile (a new bubble for the same message) shows the same menu.
+        return w.person.opensByRightPress(bubble(w, m), w.find(".timeline"));
     }
 
     /** {@code m}'s menu item {@code label} chosen with the pointer: the menu opened with a right-click, the item pressed. */
