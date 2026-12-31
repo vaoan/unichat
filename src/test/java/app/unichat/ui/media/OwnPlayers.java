@@ -6,8 +6,8 @@ import java.nio.file.Path;
 import java.util.concurrent.ExecutionException;
 
 /** How a test waits for the players of its own files to be let go, before JUnit deletes them (Windows can't, open). */
-final class TestPlayers {
-    private TestPlayers() {}
+final class OwnPlayers {
+    private OwnPlayers() {}
 
     /** Every player of a file in {@code dir} disposed, and the disposing thread done with it. */
     static void letGo(Path dir) throws InterruptedException, ExecutionException {

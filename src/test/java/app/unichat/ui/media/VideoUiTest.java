@@ -54,7 +54,7 @@ class VideoUiTest {
      */
     @org.junit.jupiter.api.AfterEach
     void everyPlayerLetGo() throws Exception {
-        TestPlayers.letGo(dir);
+        OwnPlayers.letGo(dir);
     }
 
     private static <T extends @Nullable Object, E extends Exception> T fx(FxWait.FxCall<T, E> c) throws E, InterruptedException {

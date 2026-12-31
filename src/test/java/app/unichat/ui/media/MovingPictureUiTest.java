@@ -75,7 +75,7 @@ class MovingPictureUiTest {
     void letGo() throws Exception {
         MediaLog.sendTo(System.err::println);
         MediaPlayers.beforeDisposing(p -> { });
-        TestPlayers.letGo(dir);
+        OwnPlayers.letGo(dir);
     }
 
     /** A JCodec MP4 of {@code frames} at 25 a second: what WhatsApp's and Telegram's GIFs are (H.264). */

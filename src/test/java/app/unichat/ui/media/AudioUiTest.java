@@ -59,7 +59,7 @@ class AudioUiTest {
     @org.junit.jupiter.api.AfterEach
     void everyPlayerLetGo() throws Exception {
         FxWait.onFx(playback::stop);
-        TestPlayers.letGo(dir);
+        OwnPlayers.letGo(dir);
     }
 
     @BeforeEach
