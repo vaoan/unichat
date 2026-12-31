@@ -155,7 +155,7 @@ class HoverBarPressUiTest {
         Person.Opened menu = w().person.opensByKeysOnItsWindow(list, KeyCode.ENTER);
         FxWait.onFx(() -> ((javafx.scene.control.ListView<?>) list).refresh()); // every cell made anew
         FxWait.settled();
-        assertTrue(FxWait.fx(() -> menu.popup.isShowing()), "the menu isn't the row's: it stays");
+        assertTrue(FxWait.fx(menu.popup::isShowing), "the menu isn't the row's: it stays");
         menu.dismiss();
     }
 
@@ -167,7 +167,7 @@ class HoverBarPressUiTest {
         Person.Opened menu = w().person.opens(more);
         svc.rewrite(CHAT, m.id(), x -> x.addReaction("👍", "@bea")); // a reaction arriving draws its row again
         FxWait.until("the row drawn again: the ⋯ pressed has left the scene", () -> more.getScene() == null);
-        assertTrue(FxWait.fx(() -> menu.popup.isShowing()), "the menu isn't the button's: it stays");
+        assertTrue(FxWait.fx(menu.popup::isShowing), "the menu isn't the button's: it stays");
         menu.choose(I18n.t("message.reply"));
         menu.closed();
         assertEquals(Rows.replying(m), ComposerHands.banner(w()), "and it's still that message's");

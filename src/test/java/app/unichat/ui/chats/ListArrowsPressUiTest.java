@@ -80,15 +80,15 @@ class ListArrowsPressUiTest {
         downOpensTheNext(pw, "the inbox", ListArrowsPressUiTest::inbox);
     }
 
-    /** The demo, except chat {@code late} is unknown to the window until {@code known} is set (it hasn't arrived yet). */
+    /** The demo, except chat {@code arriving} is unknown to the window until {@code known} is set (it hasn't arrived yet). */
     private static final class Late extends MockChatService {
-        private final String late;
+        private final String arriving;
         volatile boolean known;
 
-        Late(String late) { this.late = late; }
+        Late(String arriving) { this.arriving = arriving; }
 
         @Override public app.unichat.model.@Nullable Chat chat(String id) {
-            return id.equals(late) && !known ? null : super.chat(id);
+            return id.equals(arriving) && !known ? null : super.chat(id);
         }
     }
 
