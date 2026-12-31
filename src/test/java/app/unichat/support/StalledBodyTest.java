@@ -71,35 +71,40 @@ class StalledBodyTest {
 
     @Test
     void aBodyReadWholeGivesUpWhenItStops() {
-        IOException bytes = assertThrows(IOException.class,
-                () -> CLIENT.send(at("/quiet"), StalledBody.of(HttpResponse.BodyHandlers.ofByteArray(), Duration.ZERO)));
-        assertTrue(StalledBody.stalled(bytes), bytes.toString());
-        IOException text = assertThrows(IOException.class,
-                () -> CLIENT.send(at("/quiet"), StalledBody.of(HttpResponse.BodyHandlers.ofString(), Duration.ZERO)));
-        assertTrue(StalledBody.stalled(text), text.toString());
+        for (HttpResponse.BodyHandler<?> handler : java.util.List.of(HttpResponse.BodyHandlers.ofByteArray(), HttpResponse.BodyHandlers.ofString())) {
+            StalledBody.Watch watch = StalledBody.watch(Duration.ZERO);
+            assertThrows(IOException.class, () -> CLIENT.send(at("/quiet"), watch.of(handler)));
+            assertTrue(watch.stalled(), "the stall is what failed it");
+        }
         assertFalse(Thread.currentThread().isInterrupted(), "nothing interrupts the reader");
     }
 
+    /** Read as it comes, the stall is in what the read throws; or it came first and failed the answer itself. */
     @Test
-    void aBodyReadAsAStreamGivesUpWhenItStops() throws Exception {
-        HttpResponse<InputStream> r = CLIENT.send(at("/quiet"), StalledBody.of(HttpResponse.BodyHandlers.ofInputStream(), Duration.ZERO));
-        try (InputStream in = r.body()) {
-            IOException e = assertThrows(IOException.class, in::readAllBytes);
-            assertTrue(StalledBody.stalled(e), e.toString());
-        }
+    void aBodyReadAsAStreamGivesUpWhenItStops() {
+        StalledBody.Watch watch = StalledBody.watch(Duration.ZERO);
+        IOException e = assertThrows(IOException.class, () -> {
+            try (InputStream in = CLIENT.send(at("/quiet"), watch.of(HttpResponse.BodyHandlers.ofInputStream())).body()) {
+                in.readAllBytes();
+            }
+        });
+        assertTrue(watch.stalled(), e.toString());
     }
 
     @Test
     void aBodyThatArrivesIsWhole() throws Exception {
-        assertArrayEquals(BODY, CLIENT.send(at("/whole"), StalledBody.of(HttpResponse.BodyHandlers.ofByteArray(), StalledBody.QUIET)).body());
-        try (InputStream in = CLIENT.send(at("/whole"), StalledBody.of(HttpResponse.BodyHandlers.ofInputStream(), StalledBody.QUIET)).body()) {
+        StalledBody.Watch watch = StalledBody.watch(StalledBody.QUIET);
+        assertArrayEquals(BODY, CLIENT.send(at("/whole"), watch.of(HttpResponse.BodyHandlers.ofByteArray())).body());
+        try (InputStream in = CLIENT.send(at("/whole"), watch.of(HttpResponse.BodyHandlers.ofInputStream())).body()) {
             assertArrayEquals(BODY, in.readAllBytes());
         }
-        assertEquals(404, CLIENT.send(at("/none"), StalledBody.of(HttpResponse.BodyHandlers.discarding(), StalledBody.QUIET)).statusCode());
+        assertEquals(404, CLIENT.send(at("/none"), watch.of(HttpResponse.BodyHandlers.discarding())).statusCode());
+        assertFalse(watch.stalled());
     }
 
     @Test
     void onlyAStallIsOne() {
+        assertTrue(StalledBody.stalled(new IOException(new StalledBody.Stalled(Duration.ZERO))), "a read that says it");
         assertFalse(StalledBody.stalled(new IOException("refused")));
         assertFalse(StalledBody.stalled(null));
     }

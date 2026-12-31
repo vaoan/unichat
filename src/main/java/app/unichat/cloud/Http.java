@@ -45,12 +45,13 @@ final class Http {
     /** {@link #send(HttpClient, HttpRequest, HttpResponse.BodyHandler)}, a body giving up after {@code quiet} without a byte. */
     static <T> HttpResponse<T> send(HttpClient client, HttpRequest request, HttpResponse.BodyHandler<T> handler, Duration quiet)
             throws IOException {
+        StalledBody.Watch watch = StalledBody.watch(quiet);
         try {
-            return SameOriginRedirects.send(client, bounded(request), StalledBody.of(handler, quiet));
+            return SameOriginRedirects.send(client, bounded(request), watch.of(handler));
         } catch (HttpTimeoutException e) {
             throw noAnswer(e);
         } catch (IOException e) {
-            if (StalledBody.stalled(e)) throw noAnswer(e);
+            if (watch.stalled()) throw noAnswer(e); // the answer stopped before it was handed back
             throw e;
         } catch (InterruptedException e) {
             Thread.currentThread().interrupt();

@@ -24,8 +24,6 @@ import java.util.concurrent.TimeUnit;
 public final class StalledBody {
     /** No byte for this long and a body gives up. */
     public static final Duration QUIET = Duration.ofSeconds(60);
-    /** How a stall's message starts. */
-    private static final String SAID = "no byte of the answer for ";
 
     private static final ScheduledExecutorService GUARD = Executors.newSingleThreadScheduledExecutor(r -> {
         Thread t = new Thread(r, "body-stall-guard");
@@ -35,20 +33,41 @@ public final class StalledBody {
 
     private StalledBody() {}
 
-    /** {@code handler}'s bodies, each failing with {@link Stalled} when no byte comes for {@code quiet}. */
-    public static <T> HttpResponse.BodyHandler<T> of(HttpResponse.BodyHandler<T> handler, Duration quiet) {
-        return info -> new Guarded<>(handler.apply(info), quiet);
+    /** A watch over one request's bodies: each fails with {@link Stalled} when no byte comes for {@code quiet}. */
+    public static Watch watch(Duration quiet) {
+        return new Watch(quiet);
     }
 
     /**
-     * Whether {@code e}, or what caused it, is a body that stopped arriving. {@code HttpClient.send} throws a new
-     * {@link HttpTimeoutException} with the stall's message, not the stall itself: that message says it too.
+     * Whether {@code e}, or what caused it, is a body that stopped arriving, as a stream being read says it. What
+     * {@code HttpClient.send} throws is its own (the stall may come before it hands the answer back, the connection's
+     * end first): ask the request's {@link Watch#stalled()}.
      */
     public static boolean stalled(@Nullable Throwable e) {
         for (Throwable t = e; t != null; t = t.getCause()) {
-            if (t instanceof Stalled || (t instanceof HttpTimeoutException && String.valueOf(t.getMessage()).startsWith(SAID))) return true;
+            if (t instanceof Stalled) return true;
         }
         return false;
+    }
+
+    /** One request's bodies under the guard, and whether one of them stalled. */
+    public static final class Watch {
+        private final Duration quiet;
+        private volatile boolean stalled;
+
+        private Watch(Duration quiet) {
+            this.quiet = quiet;
+        }
+
+        /** {@code handler}'s bodies, each failing with {@link Stalled} when no byte comes for this watch's time. */
+        public <T> HttpResponse.BodyHandler<T> of(HttpResponse.BodyHandler<T> handler) {
+            return info -> new Guarded<>(handler.apply(info), this);
+        }
+
+        /** Whether a body stopped arriving: what failed the request, whatever its exception says. */
+        public boolean stalled() {
+            return stalled;
+        }
     }
 
     /** A body that stopped arriving. */
@@ -56,14 +75,15 @@ public final class StalledBody {
         @java.io.Serial
         private static final long serialVersionUID = 1L;
 
-        Stalled(Duration quiet) {
-            super(SAID + quiet);
+        public Stalled(Duration quiet) {
+            super("no byte of the answer for " + quiet);
         }
     }
 
     /** The body as {@code inner} reads it, told it failed when it stops: every call to it under one lock, never two at once. */
     private static final class Guarded<T> implements HttpResponse.BodySubscriber<T> {
         private final HttpResponse.BodySubscriber<T> inner;
+        private final Watch watch;
         private final Duration quiet;
         private final Object lock = new Object();
         private long last = System.nanoTime();
@@ -71,9 +91,10 @@ public final class StalledBody {
         private Flow.@Nullable Subscription subscription;
         private @Nullable ScheduledFuture<?> guard;
 
-        Guarded(HttpResponse.BodySubscriber<T> inner, Duration quiet) {
+        Guarded(HttpResponse.BodySubscriber<T> inner, Watch watch) {
             this.inner = inner;
-            this.quiet = quiet;
+            this.watch = watch;
+            this.quiet = watch.quiet;
         }
 
         @Override
@@ -119,6 +140,7 @@ public final class StalledBody {
             synchronized (lock) {
                 if (over || System.nanoTime() - last < quiet.toNanos()) return;
                 end();
+                watch.stalled = true;
                 inner.onError(new Stalled(quiet)); // first: what the connection says once cancelled comes to an ended body
                 if (subscription != null) subscription.cancel();
             }

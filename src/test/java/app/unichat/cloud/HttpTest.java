@@ -75,8 +75,9 @@ class HttpTest {
                 HttpRequest request = HttpRequest.newBuilder(URI.create("http://127.0.0.1:" + server.getAddress().getPort() + "/a.jpg")).build();
                 IOException whole = assertThrows(IOException.class, () -> Http.send(CLIENT, request, HttpResponse.BodyHandlers.ofByteArray(), Duration.ZERO));
                 assertEquals(I18n.t("cloud.error.noAnswer"), whole.getMessage());
-                HttpResponse<java.io.InputStream> r = Http.send(CLIENT, request, HttpResponse.BodyHandlers.ofInputStream(), Duration.ZERO);
-                IOException saved = assertThrows(IOException.class, () -> Storage.save(r.body(), dir.resolve("a.jpg")));
+                // the stall comes while it's saved, or first, before the answer is handed back: said the same either way
+                IOException saved = assertThrows(IOException.class,
+                        () -> Storage.save(Http.send(CLIENT, request, HttpResponse.BodyHandlers.ofInputStream(), Duration.ZERO).body(), dir.resolve("a.jpg")));
                 assertEquals(I18n.t("cloud.error.noAnswer"), saved.getMessage());
                 assertTrue(java.nio.file.Files.notExists(dir.resolve("a.jpg")), "nothing half there");
             } finally {

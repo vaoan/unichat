@@ -47,8 +47,15 @@ public final class Downloads {
     static void fetch(String url, long size, String sha256, Path target, String what, DoubleConsumer progress,
                       Consumer<Path> beforeMove, Duration stall) throws IOException, InterruptedException {
         // The request's timeout bounds the wait for the headers; StalledBody, each wait for the body.
-        HttpResponse<InputStream> res = HttpClients.Kind.WEB.client().send(HttpRequest.newBuilder(URI.create(url)).timeout(STALL).build(),
-                StalledBody.of(HttpResponse.BodyHandlers.ofInputStream(), stall));
+        StalledBody.Watch watch = StalledBody.watch(stall);
+        HttpResponse<InputStream> res;
+        try {
+            res = HttpClients.Kind.WEB.client().send(HttpRequest.newBuilder(URI.create(url)).timeout(STALL).build(),
+                    watch.of(HttpResponse.BodyHandlers.ofInputStream()));
+        } catch (IOException e) {
+            if (watch.stalled()) throw new IOException(I18n.t("download.stalled", what), e); // before the answer was handed back
+            throw e;
+        }
         if (res.statusCode() != 200) {
             res.body().close(); // left open, the connection stayed busy with a body nobody reads
             throw new IOException(I18n.t("download.http", res.statusCode(), what));
