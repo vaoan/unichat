@@ -143,6 +143,7 @@ class ProfileMediaUiTest {
             List.copyOf(javafx.stage.Window.getWindows()).stream().filter(w -> !before.contains(w)).forEach(javafx.stage.Window::hide);
             pane.getScene().getWindow().hide();
         });
+        OwnPlayers.letGo(dir); // the viewer's player of clip.mp4: Windows can't delete the folder while it's open
         svc.stop();
     }
 }

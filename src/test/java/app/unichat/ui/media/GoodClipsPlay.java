@@ -1,0 +1,106 @@
+package app.unichat.ui.media;
+
+import app.unichat.ui.FxWait;
+import org.jspecify.annotations.Nullable;
+import org.junit.jupiter.api.TestTemplate;
+import org.junit.jupiter.api.extension.AfterTestExecutionCallback;
+import org.junit.jupiter.api.extension.BeforeTestExecutionCallback;
+import org.junit.jupiter.api.extension.ExtendWith;
+import org.junit.jupiter.api.extension.ExtensionContext;
+import org.junit.jupiter.api.extension.TestExecutionExceptionHandler;
+import org.junit.jupiter.api.extension.TestTemplateInvocationContext;
+import org.junit.jupiter.api.extension.TestTemplateInvocationContextProvider;
+import org.opentest4j.TestAbortedException;
+
+import java.lang.annotation.ElementType;
+import java.lang.annotation.Retention;
+import java.lang.annotation.RetentionPolicy;
+import java.lang.annotation.Target;
+import java.util.concurrent.atomic.AtomicReference;
+import java.util.stream.Stream;
+
+/**
+ * A test (in place of {@code @Test}) that needs JavaFX's player to play the good clips it makes. On Windows that player
+ * fails one now and then (ERROR_MEDIA_INVALID, or never ready; about 1 in 10 on CI's runner, whatever the FX thread's
+ * COM apartment; the next player of the same file plays it, which {@link PlayerTries} counts on). A run in which it
+ * failed one tells nothing of the test's own: its waits end there and then, and it runs again from its
+ * {@code @BeforeEach}, {@link #TRIES} times at most. Anything else fails it as ever, and a run that passes passes.
+ */
+@Target(ElementType.METHOD)
+@Retention(RetentionPolicy.RUNTIME)
+@TestTemplate
+@ExtendWith(GoodClipsPlay.Tries.class)
+@interface GoodClipsPlay {
+    int TRIES = 3;
+
+    /** Why a run's waits ended: the platform's player failed one of its clips. */
+    final class PlatformFailed extends RuntimeException {
+        private static final long serialVersionUID = 1L;
+
+        PlatformFailed(String why) { super("JavaFX's player failed a good clip: " + why); }
+    }
+
+    /** Runs the test again while the platform spoils its runs; hears that through {@link MediaPlayers#whenFailing}. */
+    final class Tries implements TestTemplateInvocationContextProvider, BeforeTestExecutionCallback,
+            AfterTestExecutionCallback, TestExecutionExceptionHandler {
+        private static final ExtensionContext.Namespace NS = ExtensionContext.Namespace.create(Tries.class);
+
+        @Override public boolean supportsTestTemplate(ExtensionContext context) {
+            return context.getTestMethod().map(m -> m.isAnnotationPresent(GoodClipsPlay.class)).orElse(false);
+        }
+
+        @Override public Stream<TestTemplateInvocationContext> provideTestTemplateInvocationContexts(ExtensionContext context) {
+            ExtensionContext.Store store = context.getStore(NS);
+            // Lazily: each next run is asked for once the last one has ended (JUnit runs them in turn).
+            return Stream.iterate(1, i -> i + 1).limit(TRIES)
+                    .takeWhile(i -> i == 1 || Boolean.TRUE.equals(store.get("spoiled", Boolean.class)))
+                    .map(i -> new TestTemplateInvocationContext() {
+                        @Override public String getDisplayName(int index) { return "try " + index; }
+                    });
+        }
+
+        @Override public void beforeTestExecution(ExtensionContext context) {
+            AtomicReference<@Nullable String> why = new AtomicReference<>();
+            ExtensionContext.Store template = template(context);
+            template.put("spoiled", false);
+            template.put("run", template.getOrDefault("run", Integer.class, 0) + 1);
+            context.getStore(NS).put("why", why);
+            MediaPlayers.whenFailing(w -> why.compareAndSet(null, w));
+            FxWait.spoiledBy(() -> {
+                String w = why.get();
+                return w == null ? null : new PlatformFailed(w);
+            });
+        }
+
+        /** Before the test's {@code @AfterEach}: its letting go must wait as ever. */
+        @Override public void afterTestExecution(ExtensionContext context) {
+            MediaPlayers.whenFailing(w -> { });
+            FxWait.spoiledBy(() -> null);
+        }
+
+        @Override public void handleTestExecutionException(ExtensionContext context, Throwable thrown) throws Throwable {
+            @SuppressWarnings("unchecked")
+            AtomicReference<@Nullable String> why = context.getStore(NS).get("why", AtomicReference.class);
+            int run = template(context).getOrDefault("run", Integer.class, 1);
+            Throwable verdict = verdict(run, why == null ? null : why.get(), thrown);
+            if (verdict instanceof TestAbortedException) template(context).put("spoiled", true);
+            throw verdict;
+        }
+
+        /**
+         * What a run that threw {@code thrown} ends with: as it threw, unless the platform failed a clip in it
+         * ({@code why}); then aborted (run again) until the last run, which fails saying so.
+         */
+        static Throwable verdict(int run, @Nullable String why, Throwable thrown) {
+            if (why == null) return thrown;
+            if (run < TRIES) return new TestAbortedException("JavaFX's player failed a good clip (" + why + "): run again", thrown);
+            AssertionError e = new AssertionError("JavaFX's player failed a good clip in each of " + TRIES + " runs; the last: " + why);
+            e.initCause(thrown);
+            return e;
+        }
+
+        private static ExtensionContext.Store template(ExtensionContext context) {
+            return context.getParent().orElseThrow().getStore(NS);
+        }
+    }
+}

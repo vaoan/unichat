@@ -263,7 +263,7 @@ class MovingPictureUiTest {
     }
 
     /** A loop that came before half the clip was seen to play (Windows: "end" every 30 ms, the picture still). */
-    @Test
+    @GoodClipsPlay
     void aClipThatEndsEarlyGetsANewPlayerOnceThenItsFile() throws Exception {
         Path clip = mp4("clip.mp4", 250);
         MediaSource source = (url, w, h) -> CompletableFuture.completedFuture(clip);
@@ -290,7 +290,7 @@ class MovingPictureUiTest {
         }
     }
 
-    @Test
+    @GoodClipsPlay
     void theViewersPlayerThatEndsEarlyIsMadeAgain() throws Exception {
         Path clip = mp4("clip.mp4", 250);
         StackPane root = FxWait.fx(StackPane::new);
@@ -320,7 +320,7 @@ class MovingPictureUiTest {
      * Disposed off the FX thread while JavaFX's timer still updated its time there, a player threw "this.gstMedia is
      * null" on the FX thread (the person's Windows log): it's stopped, and heard stopped, before it's disposed.
      */
-    @Test
+    @GoodClipsPlay
     void aPlayerIsStoppedBeforeItsDisposedAndOnlyLetGoFromTheFxThread() throws Exception {
         Path clip = mp4("clip.mp4", 250);
         MediaSource source = (url, w, h) -> CompletableFuture.completedFuture(clip);
@@ -352,33 +352,25 @@ class MovingPictureUiTest {
      * let go at READY: on Linux a player stopped before it played never says STOPPED, and this test, waiting for it with
      * no limit, hung CI's ui-headless for 45 minutes (every later test then waited for its player to go).
      */
-    @Test
+    @GoodClipsPlay
     void aPlayerLetGoBeforeItsReadyNeverStarts() throws Exception {
         Path clip = mp4("clip.mp4", 250);
-        for (int tried = 1; ; tried++) { // Windows' player now and then fails a good file (ready()): that one tells nothing
-            List<MediaPlayer.Status> atDispose = new CopyOnWriteArrayList<>();
-            List<MediaPlayer.Status> heard = new CopyOnWriteArrayList<>();
-            java.util.concurrent.atomic.AtomicReference<String> failed = new java.util.concurrent.atomic.AtomicReference<>();
-            MediaPlayers.beforeDisposing(d -> atDispose.add(d.getStatus()));
-            MediaPlayer p = FxWait.fx(() -> {
-                MediaPlayer made = Present.of(MediaPlayers.open(clip, failed::set));
-                made.statusProperty().addListener((o, a, st) -> heard.add(st)); // lesson-ok: player-status-heard-off-fx, it only records
-                made.setAutoPlay(true);
-                made.setOnReady(made::play);
-                MediaPlayers.letGo(made);
-                return made;
-            });
-            FxWait.until("disposed", () -> p.getStatus() == MediaPlayer.Status.DISPOSED);
-            FxWait.settled();
-            if (failed.get() != null) {
-                assertTrue(tried < 3, "three players in a row failed a good clip: " + failed.get());
-                continue;
-            }
-            assertEquals(List.of(MediaPlayer.Status.READY), atDispose, "let go once ready, never having played");
-            assertFalse(heard.contains(MediaPlayer.Status.PLAYING), "never playing: " + heard);
-            assertFalse(MediaPlayers.unheard(p), "let go at READY, not at the limit (Linux never says STOPPED then)");
-            return;
-        }
+        List<MediaPlayer.Status> atDispose = new CopyOnWriteArrayList<>();
+        List<MediaPlayer.Status> heard = new CopyOnWriteArrayList<>();
+        MediaPlayers.beforeDisposing(d -> atDispose.add(d.getStatus()));
+        MediaPlayer p = FxWait.fx(() -> {
+            MediaPlayer made = Present.of(MediaPlayers.open(clip, why -> { }));
+            made.statusProperty().addListener((o, a, st) -> heard.add(st)); // lesson-ok: player-status-heard-off-fx, it only records
+            made.setAutoPlay(true);
+            made.setOnReady(made::play);
+            MediaPlayers.letGo(made);
+            return made;
+        });
+        FxWait.until("disposed", () -> p.getStatus() == MediaPlayer.Status.DISPOSED);
+        FxWait.settled();
+        assertEquals(List.of(MediaPlayer.Status.READY), atDispose, "let go once ready, never having played");
+        assertFalse(heard.contains(MediaPlayer.Status.PLAYING), "never playing: " + heard);
+        assertFalse(MediaPlayers.unheard(p), "let go at READY, not at the limit (Linux never says STOPPED then)");
     }
 
     /**
@@ -387,7 +379,7 @@ class MovingPictureUiTest {
      * on CI's Linux this failed at the limit before the fix). Stopped, its time updates are off and nothing plays it
      * again: it's handed to be disposed there and then, before letGo returns.
      */
-    @Test
+    @GoodClipsPlay
     void aPlayerLetGoReadyIsDisposedAtOnce() throws Exception {
         MediaPlayer p = ready();
         assertTrue(handedAtOnce(() -> MediaPlayers.letGo(p), new CopyOnWriteArrayList<>()), "handed to be disposed at once");
@@ -408,7 +400,7 @@ class MovingPictureUiTest {
     }
 
     /** The same for one paused (a voice note paused, then another played): its play was heard, none is on its way. */
-    @Test
+    @GoodClipsPlay
     void aPlayerLetGoPausedIsDisposedAtOnce() throws Exception {
         MediaPlayer p = paused();
         assertTrue(handedAtOnce(() -> MediaPlayers.letGo(p), new CopyOnWriteArrayList<>()), "handed to be disposed at once");
@@ -420,7 +412,7 @@ class MovingPictureUiTest {
      * be on its way: disposed then, that PLAYING would start JavaFX's timer on a player gone ("this.gstMedia is null").
      * It isn't disposed at once, and if it's heard playing, it's heard stopped before it's disposed.
      */
-    @Test
+    @GoodClipsPlay
     void aPlayerLetGoWithAPlayOnItsWayIsNotDisposedAtOnce() throws Exception {
         MediaPlayer p = paused();
         List<String> seen = new CopyOnWriteArrayList<>();
@@ -437,7 +429,7 @@ class MovingPictureUiTest {
     }
 
     /** The same for one ready as it's asked to play (a voice note plays at READY, AudioPlayback's, the viewer's clip). */
-    @Test
+    @GoodClipsPlay
     void aPlayerLetGoReadyAsItsAskedToPlayIsNotDisposedAtOnce() throws Exception {
         MediaPlayer p = ready();
         assertFalse(handedAtOnce(() -> {
@@ -447,23 +439,12 @@ class MovingPictureUiTest {
         FxWait.until("disposed", () -> p.getStatus() == MediaPlayer.Status.DISPOSED);
     }
 
-    /**
-     * A player of a 10 s clip of this test's, ready and never played. On Windows JavaFX's player now and then fails a
-     * file it plays the next time (ERROR_MEDIA_INVALID; the race {@code PlayerTries} answers with one more player): one
-     * that fails is let go and another made, as there; waiting on it for READY took the person's PC three minutes.
-     */
+    /** A player of a 10 s clip of this test's, ready and never played (a test using it is {@link GoodClipsPlay}). */
     private MediaPlayer ready() throws IOException, InterruptedException {
         Path clip = mp4("clip.mp4", 250);
-        for (int tried = 1; ; tried++) {
-            java.util.concurrent.atomic.AtomicReference<String> failed = new java.util.concurrent.atomic.AtomicReference<>();
-            MediaPlayer p = FxWait.fx(() -> MediaPlayers.open(clip, failed::set));
-            if (p != null) {
-                FxWait.until("ready or failed", () -> p.getStatus() == MediaPlayer.Status.READY || failed.get() != null);
-                if (failed.get() == null) return p;
-                FxWait.onFx(() -> MediaPlayers.letGo(p));
-            }
-            assertTrue(tried < 3, "three players in a row failed a good clip: " + failed.get());
-        }
+        MediaPlayer p = FxWait.fx(() -> Present.of(MediaPlayers.open(clip, why -> { })));
+        FxWait.until("ready", () -> p.getStatus() == MediaPlayer.Status.READY);
+        return p;
     }
 
     /** That player, played (heard playing) and paused. */
@@ -556,7 +537,7 @@ class MovingPictureUiTest {
     }
 
     /** The End key, then the end: no early end, the same player, "watch again" (JavaFX's time isn't told of a seek). */
-    @Test
+    @GoodClipsPlay
     void aSeekToTheEndIsNoEarlyEnd() throws Exception {
         Path clip = mp4("clip.mp4", 250);
         StackPane root = FxWait.fx(StackPane::new);

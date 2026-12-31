@@ -103,7 +103,7 @@ class AudioUiTest {
      * A player let go lives until it's heard stopped (MediaPlayers.letGo), and its status still came: a PLAYING of the
      * one let go said the next one, still loading, was playing (the review).
      */
-    @Test
+    @GoodClipsPlay
     void aPlayerLetGoSaysNothingOfTheOneComingNext() throws Exception {
         Path note = dir.resolve("nota.ogg");
         CompletableFuture<Path> never = new CompletableFuture<>();
@@ -142,7 +142,7 @@ class AudioUiTest {
         }
     }
 
-    @Test
+    @GoodClipsPlay
     void onlyOnePlaysAtATime() throws Exception {
         Message a = audio("$a", "mxc://s/a");
         Message b = audio("$b", "mxc://s/b");
@@ -154,7 +154,7 @@ class AudioUiTest {
         FxWait.onFx(playback::stop);
     }
 
-    @Test
+    @GoodClipsPlay
     void theSameOnePausesAndResumes() throws Exception {
         Message a = audio("$a", "mxc://s/a");
         FxWait.onFx(() -> playback.toggle(a, null));
@@ -171,7 +171,7 @@ class AudioUiTest {
      * there may never get the event). Told by the test, not waited for: the note playing to its end ran on the computer's
      * sound clock, and on a busy Mac the end, or the FX thread, never came (it waited to JUnit's limit, 2026-12-23).
      */
-    @Test
+    @GoodClipsPlay
     void atTheEndItsGone() throws Exception {
         Message a = audio("$a", "mxc://s/a");
         FxWait.onFx(() -> playback.toggle(a, null));
@@ -190,7 +190,7 @@ class AudioUiTest {
     }
 
     /** An end heard late from a player already let go never stops the next one. */
-    @Test
+    @GoodClipsPlay
     void anOldPlayersEndLeavesTheNextOnePlaying() throws Exception {
         Message a = audio("$a", "mxc://s/a");
         Message b = audio("$b", "mxc://s/b");
@@ -208,7 +208,7 @@ class AudioUiTest {
      * A player is let go off the FX thread: a native player's end can take its time (the sound device), and the window
      * waited on it with every frame.
      */
-    @Test
+    @GoodClipsPlay
     void aPlayerIsLetGoOffTheFxThread() throws Exception {
         Message a = audio("$a", "mxc://s/a");
         FxWait.onFx(() -> playback.toggle(a, null));
@@ -236,7 +236,7 @@ class AudioUiTest {
      * Letting a player go off the FX thread makes it say DISPOSED there: what listens to it (the row's button, the
      * video's controls) must not hear it, or they draw from that thread (CI's "media-let-go: Not on FX application thread").
      */
-    @Test
+    @GoodClipsPlay
     void aPlayerLetGoSaysNothingMoreOffTheFxThread() throws Exception {
         Message a = audio("$a", "mxc://s/a");
         FxWait.onFx(() -> playback.toggle(a, null));
@@ -265,7 +265,7 @@ class AudioUiTest {
         await(() -> toasts.contains("No se pudo reproducir el audio"), "said so");
     }
 
-    @Test
+    @GoodClipsPlay
     void theBarFollowsItAndControlsItFromAnotherChat() throws Exception {
         Chat chat = new Chat("!c");
         chat.setTitle("Familia");
@@ -303,7 +303,7 @@ class AudioUiTest {
         FxWait.onFx(stage::close);
     }
 
-    @Test
+    @GoodClipsPlay
     void itKeepsPlayingWhenYouChangeChatAndTheBarStillControlsIt() throws Exception {
         app.unichat.service.MockChatService svc = new app.unichat.service.MockChatService();
         Stage[] stage = new Stage[1];
@@ -360,7 +360,7 @@ class AudioUiTest {
         });
     }
 
-    @Test
+    @GoodClipsPlay
     void aRowThatLeavesStopsListening() throws Exception {
         Message a = audio("$a", "mxc://s/a");
         StackPane root = fx(StackPane::new);

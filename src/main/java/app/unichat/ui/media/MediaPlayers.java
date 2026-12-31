@@ -46,6 +46,12 @@ final class MediaPlayers {
 
     /** {@code hook} is told of each player about to be disposed (tests). */
     static void beforeDisposing(Consumer<MediaPlayer> hook) { disposing = hook; }
+
+    /** Told why, each time JavaFX's player fails a file (tests: on Windows it fails a good one now and then). */
+    private static volatile Consumer<String> failing = why -> { };
+
+    /** {@code hook} is told why, each time JavaFX's player fails a file (tests). */
+    static void whenFailing(Consumer<String> hook) { failing = hook; }
     /** Players made and not yet disposed, with their files: each holds its file open (Windows won't delete it meanwhile). */
     private static final java.util.Map<MediaPlayer, Path> OPEN = java.util.Collections.synchronizedMap(new java.util.WeakHashMap<>());
 
@@ -159,6 +165,7 @@ final class MediaPlayers {
             player = new MediaPlayer(media);
             OPEN.put(player, file);
         } catch (MediaException e) {
+            failing.accept(String.valueOf(e.getType()));
             onFailure.accept(String.valueOf(e.getType()));
             return null;
         } catch (IllegalArgumentException e) {
@@ -169,6 +176,7 @@ final class MediaPlayers {
         Consumer<String> once = why -> {
             if (told[0]) return;
             told[0] = true;
+            failing.accept(why);
             onFailure.accept(why);
         };
         player.statusProperty().addListener((o, a, st) -> { // lesson-ok: player-status-heard-off-fx, FX thread only, it touches no screen
