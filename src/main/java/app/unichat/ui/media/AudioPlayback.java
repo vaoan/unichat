@@ -90,7 +90,7 @@ public final class AudioPlayback {
     void togglePlay() {
         if (player == null) return;
         if (state == State.PLAYING) player.pause();
-        else player.play();
+        else MediaPlayers.play(player);
     }
 
     /** Whether something plays or is about to (loading): the window isn't let go under it. */
@@ -159,7 +159,7 @@ public final class AudioPlayback {
         });
         p.setOnReady(() -> {
             p.seek(Duration.ZERO);
-            p.play();
+            MediaPlayers.play(p);
         });
     }
 

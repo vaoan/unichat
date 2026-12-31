@@ -187,7 +187,7 @@ final class VideoControls extends VBox {
         } else if (p.getStatus() == MediaPlayer.Status.PLAYING) {
             p.pause();
         } else {
-            p.play();
+            MediaPlayers.play(p);
         }
     }
 
@@ -196,7 +196,7 @@ final class VideoControls extends VBox {
         restarted.run();
         screen.getChildren().remove(replay);
         p.seek(Duration.ZERO);
-        p.play();
+        MediaPlayers.play(p);
         reapplyRate();
     }
 
@@ -329,7 +329,7 @@ final class VideoControls extends VBox {
                 System.err.println("Could not save the frame: " + e);
             }
         }
-        if (playing) p.play();
+        if (playing) MediaPlayers.play(p);
     }
 
     // ------------------------------------------------------------------ what shows

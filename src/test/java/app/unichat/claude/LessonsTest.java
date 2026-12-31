@@ -96,6 +96,7 @@ class LessonsTest {
             Map.entry("atomic-move",new String[] {"src/main/java/X.java", "        Files.move(tmp, file, REPLACE_EXISTING, ATOMIC_MOVE);"}),
             Map.entry("helper-activates-the-core", new String[] {"native/X.swift", "    guard let url = unichat.bundleURL, url.pathExtension == \"app\" else {"}),
             Map.entry("player-dispose-on-fx", new String[] {"src/main/java/app/unichat/ui/media/X.java", "        if (player != null) player.dispose();"}),
+            Map.entry("player-play-direct", new String[] {"src/main/java/app/unichat/ui/media/X.java", "        if (shown) player.play();"}),
             Map.entry("player-status-heard-off-fx", new String[] {"src/main/java/app/unichat/ui/media/X.java", "        p.statusProperty().addListener((o, a, st) -> draw(st));"}), // lesson-ok: player-status-heard-off-fx
             Map.entry("test-exact-news-count", new String[] {"src/test/java/app/unichat/web/X.java", "        p.waitFor(\"window.heard.bars === \" + (heard + 3));"}), // lesson-ok: test-exact-news-count
             Map.entry("shared-temp-name", new String[] {"src/main/java/app/unichat/api/X.java", "        Path dir = Path.of(System.getProperty(\"java.io.tmpdir\"), \"unichat\");"}), // lesson-ok: shared-temp-name

@@ -375,69 +375,88 @@ class MovingPictureUiTest {
 
     /**
      * A player let go ready and never played (a clip opened, then scrolled past or closed before it started) waited out
-     * the whole 5 s limit on Linux, whose player says nothing when one that never played is stopped (macOS says STOPPED:
-     * this passed there before the fix, failed on CI's Linux at 5024 ms). Stopped, its timer is gone and nothing plays it
-     * again: it's disposed at once.
+     * the whole 5 s limit on Linux, whose player says nothing when one that never played is stopped (macOS says STOPPED;
+     * on CI's Linux this failed at the limit before the fix). Stopped, its time updates are off and nothing plays it
+     * again: it's handed to be disposed there and then, before letGo returns.
      */
     @Test
     void aPlayerLetGoReadyIsDisposedAtOnce() throws Exception {
-        letGoSettledIsDisposedAtOnce(false);
+        MediaPlayer p = ready();
+        assertTrue(handedAtOnce(() -> MediaPlayers.letGo(p), new CopyOnWriteArrayList<>()), "handed to be disposed at once");
+        FxWait.until("disposed", () -> p.getStatus() == MediaPlayer.Status.DISPOSED);
+        assertFalse(MediaPlayers.unheard(p), "disposed once stopped, not at the limit");
     }
 
-    /** The same for one paused (a voice note paused, then another played), whatever the platform says of its stop. */
+    /** The same for one paused (a voice note paused, then another played): its play was heard, none is on its way. */
     @Test
     void aPlayerLetGoPausedIsDisposedAtOnce() throws Exception {
-        letGoSettledIsDisposedAtOnce(true);
-    }
-
-    private void letGoSettledIsDisposedAtOnce(boolean playedFirst) throws IOException, InterruptedException {
-        Path clip = mp4("clip.mp4", 250);
-        MediaPlayer p = FxWait.fx(() -> Present.of(MediaPlayers.open(clip, why -> { })));
-        FxWait.until("ready", () -> p.getStatus() == MediaPlayer.Status.READY);
-        if (playedFirst) {
-            FxWait.onFx(p::play);
-            FxWait.until("plays", () -> p.getStatus() == MediaPlayer.Status.PLAYING);
-            FxWait.onFx(p::pause);
-            FxWait.until("paused", () -> p.getStatus() == MediaPlayer.Status.PAUSED);
-        }
-        long from = System.nanoTime();
-        FxWait.onFx(() -> MediaPlayers.letGo(p));
+        MediaPlayer p = paused();
+        assertTrue(handedAtOnce(() -> MediaPlayers.letGo(p), new CopyOnWriteArrayList<>()), "handed to be disposed at once");
         FxWait.until("disposed", () -> p.getStatus() == MediaPlayer.Status.DISPOSED);
-        long ms = (System.nanoTime() - from) / 1_000_000;
-        assertTrue(ms < 2_000, "disposed at once, not at the 5 s limit: " + ms + " ms");
         assertFalse(MediaPlayers.unheard(p), "disposed once stopped, not at the limit");
     }
 
     /**
      * Let go paused right as it's asked to play (a voice note played, then scrolled away at once), its PLAYING may still
-     * be on its way: disposed at once, that PLAYING would start JavaFX's timer on a player gone ("this.gstMedia is
-     * null"). Nothing is heard playing after it's disposed.
+     * be on its way: disposed then, that PLAYING would start JavaFX's timer on a player gone ("this.gstMedia is null").
+     * It isn't disposed at once, and if it's heard playing, it's heard stopped before it's disposed.
      */
     @Test
-    void aPlayerLetGoWithAPlayOnItsWayIsNotDisposedBeforeIt() throws Exception {
-        Path clip = mp4("clip.mp4", 250);
+    void aPlayerLetGoWithAPlayOnItsWayIsNotDisposedAtOnce() throws Exception {
+        MediaPlayer p = paused();
         List<String> seen = new CopyOnWriteArrayList<>();
-        MediaPlayers.beforeDisposing(d -> seen.add("disposing"));
+        FxWait.onFx(() -> p.statusProperty().addListener((o, a, st) -> seen.add(String.valueOf(st)))); // lesson-ok: player-status-heard-off-fx, it only records
+        assertFalse(handedAtOnce(() -> {
+            MediaPlayers.play(p);
+            MediaPlayers.letGo(p);
+        }, seen), "not disposed while its PLAYING may still come");
+        FxWait.until("disposed", () -> p.getStatus() == MediaPlayer.Status.DISPOSED);
+        int played = seen.lastIndexOf("PLAYING");
+        int disposing = seen.indexOf("disposing");
+        assertTrue(played < 0 || (played < disposing && seen.subList(played, disposing).contains("STOPPED")),
+                "heard playing, it's heard stopped before it's disposed: " + seen);
+    }
+
+    /** The same for one ready whose autoplay is on (the viewer's): JavaFX plays it at READY by itself. */
+    @Test
+    void aPlayerLetGoReadyWithAutoplayIsNotDisposedAtOnce() throws Exception {
+        MediaPlayer p = ready();
+        assertFalse(handedAtOnce(() -> {
+            p.setAutoPlay(true);
+            MediaPlayers.letGo(p);
+        }, new CopyOnWriteArrayList<>()), "not disposed while its autoplay's PLAYING may still come");
+        FxWait.until("disposed", () -> p.getStatus() == MediaPlayer.Status.DISPOSED);
+    }
+
+    /** A player of a 10 s clip of this test's, ready and never played. */
+    private MediaPlayer ready() throws IOException, InterruptedException {
+        Path clip = mp4("clip.mp4", 250);
         MediaPlayer p = FxWait.fx(() -> Present.of(MediaPlayers.open(clip, why -> { })));
         FxWait.until("ready", () -> p.getStatus() == MediaPlayer.Status.READY);
-        FxWait.onFx(p::play);
+        return p;
+    }
+
+    /** That player, played (heard playing) and paused. */
+    private MediaPlayer paused() throws IOException, InterruptedException {
+        MediaPlayer p = ready();
+        FxWait.onFx(() -> MediaPlayers.play(p));
         FxWait.until("plays", () -> p.getStatus() == MediaPlayer.Status.PLAYING);
         FxWait.onFx(p::pause);
         FxWait.until("paused", () -> p.getStatus() == MediaPlayer.Status.PAUSED);
-        FxWait.onFx(() -> {
-            p.statusProperty().addListener((o, a, st) -> seen.add(String.valueOf(st))); // lesson-ok: player-status-heard-off-fx, it only records
-            p.play();
-            MediaPlayers.letGo(p);
-        });
-        FxWait.until("disposed", () -> p.getStatus() == MediaPlayer.Status.DISPOSED);
-        FxWait.settled();
-        var _ = MediaPlayers.LET_GO.submit(() -> { }).get(); // lesson-ok: test-future-join (its letting go has ended)
-        FxWait.settled();
-        int disposing = seen.indexOf("disposing");
-        assertTrue(disposing >= 0, "disposed: " + seen);
-        int played = seen.lastIndexOf("PLAYING");
-        assertTrue(played < disposing, "nothing plays after its dispose: " + seen);
-        assertTrue(played < 0 || seen.subList(played, disposing).contains("STOPPED"), "heard playing, it's heard stopped first: " + seen);
+        return p;
+    }
+
+    /**
+     * Whether {@code letGo}, run on the FX thread, handed its player to be disposed before it returned: what it handed
+     * over is on the let-go thread's queue ahead of the mark put there in the same go, and anything later behind it.
+     * Each player about to be disposed adds "disposing" to {@code seen}.
+     */
+    private static boolean handedAtOnce(Runnable letGo, List<String> seen) throws InterruptedException, java.util.concurrent.ExecutionException {
+        MediaPlayers.beforeDisposing(d -> seen.add("disposing"));
+        return FxWait.fx(() -> {
+            letGo.run();
+            return MediaPlayers.LET_GO.submit(() -> seen.contains("disposing"));
+        }).get(); // lesson-ok: test-future-join (the mark, behind whatever letGo handed over)
     }
 
     /** A bar replaced (its player made again) or closed stops following the window and its screen. */
