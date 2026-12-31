@@ -40,7 +40,7 @@ class RailPressUiTest {
     }
 
     @Test
-    @Covers("chats/Rail.java:draw.place", "chats/Rail.java:draw.network")
+    @Covers({"chats/Rail.java:draw.place", "chats/Rail.java:draw.network"})
     void eachPlaceAndNetworkPressedShowsItsList() throws Exception {
         PersonWindow pw = w();
         Node archived = ChatsPress.rail(pw, I18n.t("rail.archived"));
