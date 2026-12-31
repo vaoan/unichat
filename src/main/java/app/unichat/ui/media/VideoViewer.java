@@ -47,7 +47,6 @@ final class VideoViewer {
     private @Nullable MediaPlayer player;
     private @Nullable VideoControls controls;
     private @Nullable Runnable onSave;
-    /** Bumped when its player is let go: what an old one says late is no longer heard. */
     /** The players being tried for what shows now: an older one's failures are nobody's. */
     private @Nullable PlayerTries<MediaPlayer> tries;
 
