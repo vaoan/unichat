@@ -211,8 +211,8 @@ class MessageMenuPressUiTest {
     @Test
     @Covers({"act:VIEW", "act:OPEN_FILE", "act:SAVE_AS"})
     void aPhotoIsViewedOpenedAndSavedFromItsMenu() throws Exception {
-        List<Path> opened = new CopyOnWriteArrayList<>();
-        Opening.openWith(opened::add);
+        List<Path> handedOver = new CopyOnWriteArrayList<>();
+        Opening.openWith(handedOver::add);
         Path target = app.unichat.TestTemp.folder().resolve("guardada-" + System.nanoTime() + ".png");
         SaveAsChoice.answer(target.toFile());
         PersonWindow w = open(PersonWindow.FAMILY);
@@ -223,8 +223,8 @@ class MessageMenuPressUiTest {
         FxWait.onFx(() -> Present.of(viewer(w)).close());
 
         Rows.choose(w, photo, I18n.t("message.openFile"));
-        FxWait.until("the system's app is asked", () -> !opened.isEmpty());
-        assertTrue(Files.exists(opened.getFirst()), "its downloaded file");
+        FxWait.until("the system's app is asked", () -> !handedOver.isEmpty());
+        assertTrue(Files.exists(handedOver.getFirst()), "its downloaded file");
 
         Rows.choose(w, photo, I18n.t("message.saveAs"));
         FxWait.until("said saved", () -> toast(w).equals(I18n.t("saver.saved", target.getFileName().toString())));

@@ -106,12 +106,12 @@ class HoverBarPressUiTest {
         Person.Opened quick = w().person.opens(react).staysWhilePointerLeaves();
         quick.dismiss();
 
-        quick = w().person.opens(Rows.barButton(w(), m, "message.react"));
-        Button first = FxWait.fx(() -> (Button) ((javafx.scene.Parent) ((Popup) quick.popup).getContent().getFirst()).getChildrenUnmodifiable().getFirst());
+        Person.Opened again = w().person.opens(Rows.barButton(w(), m, "message.react"));
+        Button first = FxWait.fx(() -> (Button) ((javafx.scene.Parent) ((Popup) again.popup).getContent().getFirst()).getChildrenUnmodifiable().getFirst());
         Person.accessible(first);
         String emoji = FxWait.fx(first::getText);
         w().person.press(first);
-        quick.closed();
+        again.closed();
         FxWait.until("the core is asked to react", () -> !reacted.isEmpty());
         assertEquals(List.of(List.of(CHAT, m.id(), emoji)), reacted);
     }
