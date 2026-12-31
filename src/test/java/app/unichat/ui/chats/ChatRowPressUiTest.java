@@ -13,6 +13,7 @@ import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.condition.EnabledIfSystemProperty;
 
+import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 /** A row of the chat list, pressed as a person does: it opens its chat; the other button, or the menu key, its menu. */
@@ -45,6 +46,33 @@ class ChatRowPressUiTest {
         FxWait.settled();
         assertTrue(FxWait.fx(() -> pw.view.lookup(".composer-input").isFocused()),
                 "a row pressed with the pointer puts the keyboard in the message box, not " + FxWait.fx(() -> pw.stage.getScene().getFocusOwner()));
+    }
+
+    /** The demo, counting each time the core opens row {@code id} as a row (its open from the list asks for the chat once). */
+    private static final class CountingOpens extends MockChatService {
+        private final String id;
+        final java.util.concurrent.atomic.AtomicInteger opens = new java.util.concurrent.atomic.AtomicInteger();
+
+        CountingOpens(String id) { this.id = id; }
+
+        @Override public app.unichat.model.@org.jspecify.annotations.Nullable Chat chat(String chatId) {
+            // Asked by ChatOpening.open itself (once per open of a row), not by what the open sets off while it runs.
+            if (chatId.equals(id) && StackWalker.getInstance().walk(f -> f.skip(1).findFirst()
+                    .filter(x -> x.getClassName().endsWith(".ChatOpening") && "open".equals(x.getMethodName())).isPresent())) {
+                opens.incrementAndGet();
+            }
+            return super.chat(chatId);
+        }
+    }
+
+    @Test
+    void oneRowPressedAsksTheCoreToOpenItOnce() throws Exception {
+        CountingOpens svc = new CountingOpens(ANDRES);
+        PersonWindow pw = open(svc, PersonWindow.FAMILY);
+        pw.person.press(ChatsPress.row(pw, ".chat-list", ANDRES));
+        FxWait.until("Andrés's chat opens", () -> ANDRES.equals(pw.view.currentChatId()));
+        FxWait.settled();
+        assertEquals(1, svc.opens.get(), "one press, one open asked of the core");
     }
 
     @Test

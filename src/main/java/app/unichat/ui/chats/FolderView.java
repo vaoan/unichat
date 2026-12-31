@@ -154,7 +154,7 @@ final class FolderView extends VBox {
         chatList.getSelectionModel().selectedItemProperty().addListener((o, a, c) -> {
             // After the list has finished selecting (see ChatListPane).
             if (!updating && c != null && chatList.isFocused() && c.kind() == ChatList.Kind.CHAT) Platform.runLater(() -> {
-                if (chatList.getSelectionModel().getSelectedItem() == c) (keyed.byKeys() ? arrowed : open).accept(c);
+                if (chatList.getSelectionModel().getSelectedItem() == c && keyed.byKeys()) arrowed.accept(c); // a press opens its row itself
             });
         });
         setVgrow(chatList, Priority.ALWAYS);

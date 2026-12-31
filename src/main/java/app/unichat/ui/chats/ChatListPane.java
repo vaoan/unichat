@@ -206,9 +206,8 @@ public final class ChatListPane extends VBox {
             // After the list has finished selecting: opening redraws and reselects it, and doing that while the
             // list is still telling its own listeners about the click made JavaFX fail (IndexOutOfBoundsException).
             if (c != null && list.isFocused() && c.kind() == ChatList.Kind.CHAT) Platform.runLater(() -> {
-                if (list.getSelectionModel().getSelectedItem() != c) return;
-                if (keyed.byKeys()) arrowOnto(c);
-                else openRow(c);
+                // A press opens its row itself (ChatRowCell): only an arrow onto it opens here.
+                if (list.getSelectionModel().getSelectedItem() == c && keyed.byKeys()) arrowOnto(c);
             });
         });
         empty.getStyleClass().add("empty-label");
@@ -271,7 +270,11 @@ public final class ChatListPane extends VBox {
             return;
         }
         list.requestFocus();
-        if (list.getSelectionModel().isEmpty() && !items.isEmpty()) list.getSelectionModel().select(0);
+        if (list.getSelectionModel().isEmpty() && !items.isEmpty()) {
+            updating = true; // NOPMD: UnusedAssignment, read by the listeners the change below fires: somewhere to start, not opened
+            list.getSelectionModel().select(0);
+            updating = false;
+        }
     }
 
     public void setSelected(@Nullable String chatId) {
@@ -389,7 +392,7 @@ public final class ChatListPane extends VBox {
     /** Shows a server's channels over the list, the keyboard on them once drawn. */
     private void openSpace(String id) {
         arrowedRow = id;
-        afterDrawn = channels::focusOnOpening;
+        afterDrawn = channels::focusList;
         kept.move(s -> s.openSpace(id));
     }
 
@@ -497,7 +500,7 @@ public final class ChatListPane extends VBox {
         switch (kind) {
             case SERVER -> {
                 arrowedRow = id;
-                afterDrawn = channels::focusOnOpening;
+                afterDrawn = channels::focusList;
             }
             case FOLDER -> afterDrawn = folderView::focus;
             case CHAT -> {
