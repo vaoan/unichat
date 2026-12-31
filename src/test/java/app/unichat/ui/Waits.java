@@ -1,6 +1,5 @@
-package app.unichat.ui.media;
+package app.unichat.ui;
 
-import app.unichat.ui.FxWait;
 import javafx.event.EventTarget;
 import javafx.scene.Node;
 import javafx.scene.Scene;
@@ -15,14 +14,14 @@ import java.util.concurrent.CopyOnWriteArrayList;
 import java.util.concurrent.atomic.AtomicReference;
 
 /** A wait that, never met, says what it saw last: what a test needs to tell a wrong value from a late one. */
-final class Waits {
+public final class Waits {
     private Waits() {}
 
     /**
      * Until {@code condition}; at JUnit's limit, the failure says {@code seen} as it was at the last look. Both are read
      * on the FX thread in the same turn, so nothing is asked of a UI thread that may be the one stuck.
      */
-    static void until(String what, Callable<Boolean> condition, Callable<String> seen) throws InterruptedException {
+    public static void until(String what, Callable<Boolean> condition, Callable<String> seen) throws InterruptedException {
         AtomicReference<String> last = new AtomicReference<>("(never looked)");
         try {
             FxWait.until(what, () -> {
@@ -40,7 +39,7 @@ final class Waits {
      * Every press, release and click the showing windows hear from now on: where each went, and whether it got through
      * to the scene unconsumed. What a wait for a press's effect says when it never comes.
      */
-    static List<String> mouseHeard() throws InterruptedException {
+    public static List<String> mouseHeard() throws InterruptedException {
         List<String> heard = new CopyOnWriteArrayList<>();
         FxWait.onFx(() -> Window.getWindows().stream().filter(Window::isShowing).map(Window::getScene).filter(Objects::nonNull)
                 .forEach(s -> listen(s, heard)));

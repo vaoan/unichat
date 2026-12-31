@@ -11,6 +11,7 @@ import app.unichat.ui.FxWait;
 import app.unichat.ui.Person;
 import app.unichat.ui.PersonStage;
 import app.unichat.ui.PersonWindow;
+import app.unichat.ui.Waits;
 import javafx.scene.Node;
 import javafx.scene.control.Button;
 import javafx.scene.control.Hyperlink;

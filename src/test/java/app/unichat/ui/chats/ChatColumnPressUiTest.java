@@ -9,6 +9,7 @@ import app.unichat.ui.Covers;
 import app.unichat.ui.FxWait;
 import app.unichat.ui.Person;
 import app.unichat.ui.PersonWindow;
+import app.unichat.ui.Waits;
 import javafx.scene.Node;
 import javafx.scene.control.ToggleButton;
 import org.jspecify.annotations.Nullable;
@@ -89,8 +90,10 @@ class ChatColumnPressUiTest {
         for (SidePanel.Tab t : List.of(SidePanel.Tab.STICKERS, SidePanel.Tab.GIFS, SidePanel.Tab.FAVORITES, SidePanel.Tab.EMOJIS, SidePanel.Tab.PROFILE)) {
             Node tab = pw.find("the tab " + t, n -> n instanceof ToggleButton b && ChatsPress.inside(n, "side-panel-tabs") && t.label().equals(b.getText()));
             Person.reachable(tab);
+            java.util.List<String> heard = Waits.mouseHeard();
             pw.person.press(tab);
-            FxWait.until(t + " shows", () -> panel.current() == t && ((ToggleButton) tab).isSelected());
+            Waits.until(t + " shows", () -> panel.current() == t && ((ToggleButton) tab).isSelected(), () -> "showing " + panel.current()
+                    + ", tab selected " + ((ToggleButton) tab).isSelected() + " at " + tab.localToScreen(tab.getBoundsInLocal()) + ", heard " + heard);
         }
         assertTrue(FxWait.fx(() -> pw.view.lookupAll("*").stream().anyMatch(n -> n instanceof InfoPane i && i.isVisible() && i.getScene() != null)),
                 "the profile is the chat's info");
