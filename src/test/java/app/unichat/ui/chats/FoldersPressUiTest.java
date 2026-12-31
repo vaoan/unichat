@@ -99,7 +99,7 @@ class FoldersPressUiTest {
     }
 
     @Test
-    @Covers("MainView.java:MainView.overlay.setOnMouseClicked")
+    @Covers("MainView.java:dressOverlayAndToast.overlay.setOnMouseClicked")
     void aPressBesideTheQuestionClosesItAndMakesNothing() throws Exception {
         askNewFolder();
         w().person.type("Fuera");

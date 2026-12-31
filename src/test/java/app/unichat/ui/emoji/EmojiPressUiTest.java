@@ -86,7 +86,7 @@ class EmojiPressUiTest {
     }
 
     @Test
-    @Covers("emoji/EmojiGrid.java:updateItem.button")
+    @Covers("emoji/EmojiGrid.java:drawItem.button")
     void anEmojiPressedIsPicked() throws Exception {
         EmojiGrid g = grid();
         Button b = Present.of(FxWait.fx(() -> first(g)));
