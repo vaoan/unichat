@@ -362,9 +362,10 @@ public final class MainView extends StackPane {
         boolean wanted = id != null && id.equals(asked);
         if (!wanted && id != null && !id.equals(askedFrom)) expect(null, null); // the core moved on: what was asked ends
         if (wanted || !java.util.Objects.equals(id, currentChatId())) {
-            if (c != null) hideOverlay();
+            boolean arrowed = listPane.arrowedOnto(id); // arrowed onto in a list: the keyboard stays there to arrow on
+            if (c != null) closeOverlay(!arrowed);
             listPane.setSelected(id);
-            thread.open(c);
+            thread.open(c, !arrowed);
             if (infoVisible && c != null) panel.show(c, panel.current());
             if (c == null) setInfo(false);
         }
@@ -597,11 +598,16 @@ public final class MainView extends StackPane {
     boolean overlayOpen() { return overlay.isVisible(); }
 
     void hideOverlay() {
+        closeOverlay(true);
+    }
+
+    /** The overlay closed; the keyboard to the open chat's message box when {@code toComposer}. */
+    private void closeOverlay(boolean toComposer) {
         sheets.overlayClosed();
         overlay.setVisible(false);
         overlay.getChildren().clear();
         app.unichat.ui.media.AnimatedImage.cover(getScene(), null);
-        if (thread.chat() != null) thread.composer().focus();
+        if (toComposer && thread.chat() != null) thread.composer().focus();
     }
 
     /** The core put new chat's sheet in the place: it's drawn over the window, the keyboard in its search. */

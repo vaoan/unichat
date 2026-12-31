@@ -73,6 +73,8 @@ public final class ChatListPane extends VBox {
     private boolean updating;
     /** The server row the keyboard is on, if any (it opens on Enter, not on arrowing). */
     private @Nullable String arrowedRow;
+    /** The chat the keyboard arrowed onto in a list, opened while the keyboard stays there to arrow on. */
+    private @Nullable String arrowedChat;
     /** A server's channels, covering the list while open. */
     private final SpaceChannelsView channels;
     private final javafx.scene.control.Button newChat = Icons.iconButton(Icons.PLUS, I18n.t("chatList.newChat"), () -> choose("newChat"));
@@ -106,8 +108,8 @@ public final class ChatListPane extends VBox {
         configureList();
         accountRow.getStyleClass().addAll("chip-row", "account-row");
         accountRow.setAccessibleText(I18n.t("chatList.accounts"));
-        channels = new SpaceChannelsView(menus, this::newCell, this::openRow, this::rowMenu, this::closeSpace);
-        folderView = new FolderView(menus, this::newCell, this::openRow,
+        channels = new SpaceChannelsView(menus, this::newCell, this::openRow, this::arrowOnto, this::rowMenu, this::closeSpace);
+        folderView = new FolderView(menus, this::newCell, this::openRow, this::arrowOnto,
                 id -> kept.move(s -> s.openFolder(id)), this::rowMenu);
         folderView.setOnLeave(() -> {
             afterDrawn = list::requestFocus;
@@ -203,7 +205,7 @@ public final class ChatListPane extends VBox {
             // After the list has finished selecting: opening redraws and reselects it, and doing that while the
             // list is still telling its own listeners about the click made JavaFX fail (IndexOutOfBoundsException).
             if (c != null && list.isFocused() && c.kind() == ChatList.Kind.CHAT) Platform.runLater(() -> {
-                if (list.getSelectionModel().getSelectedItem() == c) openRow(c);
+                if (list.getSelectionModel().getSelectedItem() == c) arrowOnto(c);
             });
         });
         empty.getStyleClass().add("empty-label");
@@ -466,8 +468,29 @@ public final class ChatListPane extends VBox {
         open(r.id(), r.kind());
     }
 
+    /** Chat row {@code r} arrowed onto in a list: opened, the keyboard left in the list to arrow on ({@link #arrowedOnto(String)}). */
+    void arrowOnto(ChatList.Row r) {
+        open(r.id(), r.kind(), true);
+    }
+
+    /**
+     * Whether chat {@code id}, now drawn, was arrowed onto in a list (its keyboard stays there): once, a chat opened any
+     * other way after it takes the keyboard to its message box.
+     */
+    public boolean arrowedOnto(@Nullable String id) {
+        boolean was = id != null && id.equals(arrowedChat);
+        arrowedChat = null;
+        return was;
+    }
+
     /** Row {@code id} of {@code kind} opened (a row or a favorite): told to the core, the keyboard where it leads once drawn. */
     private void open(String id, ChatList.Kind kind) {
+        open(id, kind, false);
+    }
+
+    /** The same, {@code arrowed} onto with the keyboard (a chat then leaves the keyboard in the list). */
+    private void open(String id, ChatList.Kind kind, boolean arrowed) {
+        arrowedChat = arrowed && kind == ChatList.Kind.CHAT ? id : null;
         switch (kind) {
             case SERVER -> {
                 arrowedRow = id;

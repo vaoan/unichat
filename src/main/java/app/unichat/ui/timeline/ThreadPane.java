@@ -445,7 +445,8 @@ public final class ThreadPane extends BorderPane {
 
     public void setInfoSelected(boolean selected) { infoButton.setSelected(selected); }
 
-    public void open(@Nullable Chat c) {
+    /** Draws chat {@code c} (null: none); the keyboard to its message box when {@code toComposer}, else left where it is. */
+    public void open(@Nullable Chat c, boolean toComposer) {
         keepWhereRead();
         selection.end();
         chat = c;
@@ -459,7 +460,7 @@ public final class ThreadPane extends BorderPane {
         if (c == null) return;
         refreshHeader();
         rebuild(true);
-        composer.focus();
+        if (toComposer) composer.focus();
     }
 
     /** Called with a server's id when its name in the header is clicked. */
