@@ -149,7 +149,7 @@ class WorkflowRulesTest {
             Pattern glob = Pattern.compile(Pattern.quote(name).replace("*", "\\E.*\\Q"));
             assertTrue(classes.stream().anyMatch(c -> glob.matcher(c).matches()), "windows: -Dtest names " + name + ", no such test class");
         }
-        for (String broke : List.of("BridgeConfigTest", "HomeserverConfigTest", "LinkSaverTest", "LinkCookiesTest", "LinkVideoTest", "SafeFileTest", "FoldersTest", "UploadsTest", "OwnerAclTest", "WindowsDaclTest", "ServerSecretsTest", "BridgeInstallerTest", "SettingsSplitTest")) {
+        for (String broke : List.of("BridgeConfigTest", "HomeserverConfigTest", "LinkSaverTest", "LinkCookiesTest", "LinkVideoTest", "SafeFileTest", "FoldersTest", "UploadsTest", "OwnerAclTest", "WindowsDaclTest", "PowerShellTest", "ServerSecretsTest", "BridgeInstallerTest", "SettingsSplitTest")) {
             assertTrue(named.contains(broke), "windows runs " + broke + ": " + named);
         }
     }

@@ -89,7 +89,7 @@ public final class LocalServer {
         this.dir = platform.dataDir();
         this.manifest = Manifest.bundled();
         this.store = new BinaryStore(dir.resolve("bin"), platform, manifest);
-        this.secretsFile = new ServerSecrets(dir);
+        this.secretsFile = new ServerSecrets(dir, platform.ownFolder());
         this.installer = new BridgeInstaller(dir, store, manifest);
         this.supervisor = new Supervisor(dir.resolve("run"));
         supervise(supervisor);

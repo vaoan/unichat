@@ -44,10 +44,9 @@ public final class Speech {
 
     static List<String> command() {
         if (Os.windows()) {
-            return List.of("powershell", "-NoProfile", "-NonInteractive", "-Command",
-                    "[Console]::InputEncoding = [Text.Encoding]::UTF8; "
-                            + "Add-Type -AssemblyName System.Speech; "
-                            + "$s = New-Object System.Speech.Synthesis.SpeechSynthesizer; "
+            return PowerShell.command("[Console]::InputEncoding = [Text.Encoding]::UTF8; "
+                    + "Add-Type -AssemblyName System.Speech; "
+                    + "$s = New-Object System.Speech.Synthesis.SpeechSynthesizer; "
                             + "$s.Speak([Console]::In.ReadToEnd())");
         }
         if (Os.mac()) return List.of("say", "-f", "-");
@@ -62,7 +61,7 @@ public final class Speech {
     @SuppressFBWarnings(value = "COMMAND_INJECTION", justification = "a fixed command (say, spd-say or espeak); the text goes on stdin, never in an argument")
     static boolean speak(List<String> voice, String text) {
         try {
-            Process p = new ProcessBuilder(voice).redirectErrorStream(true)
+            Process p = PowerShell.process(voice).redirectErrorStream(true)
                     .redirectOutput(ProcessBuilder.Redirect.DISCARD).start();
             try (OutputStream in = p.getOutputStream()) {
                 in.write(text.getBytes(StandardCharsets.UTF_8));

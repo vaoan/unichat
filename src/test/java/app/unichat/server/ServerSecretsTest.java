@@ -10,6 +10,7 @@ import java.util.Properties;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertNotEquals;
+import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 class ServerSecretsTest {
@@ -34,6 +35,28 @@ class ServerSecretsTest {
         OwnerOnly.folder(dir);
         OwnerOnly.file(dir.resolve("secrets.properties"));
         OwnerOnly.tookItsFolders(db);
+    }
+
+    /** %LOCALAPPDATA%\\Unichat, made with the server's folder, kept to the person too: it held 3 entries on the person's PC. */
+    @Test
+    void unichatsOwnFolderAboveTheServersIsThePersonsAlone() throws Exception {
+        Path own = dir.resolve("Unichat");
+        Path log = Files.writeString(Files.createDirectories(own.resolve("logs")).resolve("app.log"), "");
+        new ServerSecrets(own.resolve("server"), own).load();
+        OwnerOnly.folder(own);
+        OwnerOnly.folder(own.resolve("server"));
+        OwnerOnly.tookItsFolders(log);
+    }
+
+    /** It's the folder the default server folder is in; a server folder the person chose has none of Unichat's above it. */
+    @Test
+    void theServersOwnFolderIsTheDefaultsParentOnly() {
+        Path windows = Platform.WINDOWS_AMD64.dataDir(null, "C:\\Users\\ana", "C:\\Users\\ana\\AppData\\Local");
+        assertEquals(Path.of("C:\\Users\\ana\\AppData\\Local", "Unichat", "server"), windows);
+        assertEquals(Path.of("C:\\Users\\ana\\AppData\\Local", "Unichat"), Platform.ownFolder(null, windows));
+        assertEquals(Path.of("/Users/ana", "Library", "Application Support", "Unichat", "server"), Platform.MAC_ARM64.dataDir(null, "/Users/ana", null));
+        assertEquals(Path.of("D:\\servers\\u"), Platform.WINDOWS_AMD64.dataDir("D:\\servers\\u", "C:\\Users\\ana", null));
+        assertNull(Platform.ownFolder("D:\\servers\\u", Path.of("D:\\servers\\u")));
     }
 
     @Test
