@@ -17,9 +17,11 @@ import app.unichat.Present;
 
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.util.List;
 
 import static app.unichat.ui.TimelineWindow.CHAT;
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertTrue;
 
 /**
  * A sticker or picture shows its download as it really goes (a ring with the share that arrived), and one that couldn't
@@ -61,6 +63,21 @@ class MediaLoadingUiTest {
         if (prefix == null) return;
         var img = FxWait.fx(() -> n.snapshot(null, null));
         javax.imageio.ImageIO.write(javafx.embed.swing.SwingFXUtils.fromFXImage(img, null), "png", Path.of(prefix + name + ".png").toFile());
+    }
+
+    private long retries() {
+        return w.scene.getRoot().lookupAll(".sticker-tile").stream().filter(t -> retry(t) != null).count();
+    }
+
+    /** What the sticker tab shows, for a failure to say: its sections' titles and how its tiles are. */
+    private String tilesSeen() {
+        var tiles = w.scene.getRoot().lookupAll(".sticker-tile");
+        Node grid = w.scene.getRoot().lookup(".sticker-grid");
+        List<String> titles = grid == null ? List.of() : grid.lookupAll(".label").stream()
+                .map(n -> ((javafx.scene.control.Labeled) n).getText()).filter(t -> t != null && !t.isBlank()).toList();
+        return tiles.size() + " tiles, " + tiles.stream().filter(t -> retry(t) != null).count() + " to try again, "
+                + tiles.stream().filter(t -> ring(t) != null).count() + " loading, " + tiles.stream().filter(this::drawn).count()
+                + " drawn; titles " + titles;
     }
 
     private boolean drawn(Node in) {
@@ -121,11 +138,15 @@ class MediaLoadingUiTest {
         FxWait.until("the picture this time", () -> drawn(newestBubble()) && ring(newestBubble()) == null);
     }
 
-    @Test
+    // Twice: the second time the first's sticker is decoded and kept, as one another test drew in the same run would be.
+    @org.junit.jupiter.api.RepeatedTest(2)
     void aStickerSetsTilesShowTheirLoadAndCanTryAgain() throws Exception {
         // The run's media library, read again from nothing: favourites another test left drew a tab of other tiles.
         Files.deleteIfExists(Settings.dataDir().resolve("media-library.json"));
         app.unichat.service.picks.Libraries.forget();
+        // And no picture decoded before: a demo sticker another test drew is kept (Stills) and its tile is drawn at
+        // once, with no download to fail, so only five offered to try again (CI, 2026-12-31).
+        app.unichat.ui.media.Pictures.forget();
         w = TimelineWindow.open(5);
         ScriptedChatService.Gate downloads = w.svc.holdDownloads();
         FxWait.onFx(() -> w.view.showPanel(SidePanel.Tab.STICKERS));
@@ -133,8 +154,14 @@ class MediaLoadingUiTest {
         FxWait.onFx(() -> ((Button) w.scene.getRoot().lookup(".sticker-set")).fire());
         FxWait.until("its tiles load", () -> w.scene.getRoot().lookupAll(".sticker-tile").stream().anyMatch(t -> ring(t) != null));
         downloads.fail();
-        FxWait.until("each tile offers to try again", () -> w.scene.getRoot().lookupAll(".sticker-tile").stream()
-                .filter(t -> retry(t) != null).count() >= 6);
+        // Until each tile is done loading, then how many offer to try again: a wrong count is said now, with what was
+        // seen, not at JUnit's limit.
+        FxWait.until("each tile done loading", () -> {
+            var tiles = w.scene.getRoot().lookupAll(".sticker-tile");
+            return retries() >= 6 || (!tiles.isEmpty() && tiles.stream().noneMatch(t -> ring(t) != null));
+        });
+        String seen = FxWait.fx(this::tilesSeen);
+        assertTrue(FxWait.fx(this::retries) >= 6, "each tile offers to try again: " + seen);
         shot(FxWait.fx(() -> w.scene.getRoot().lookup(".sticker-set").getParent()), "set");
         ScriptedChatService.Gate again = w.svc.holdDownloads();
         Node tile = FxWait.fx(() -> w.scene.getRoot().lookupAll(".sticker-tile").stream().filter(t -> retry(t) != null).findFirst().orElseThrow());
