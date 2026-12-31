@@ -109,7 +109,7 @@ class GoodClipsPlayUiTest {
         assertInstanceOf(TestAbortedException.class, GoodClipsPlay.Tries.verdict(1, "UNKNOWN", own), "run again");
         Throwable last = GoodClipsPlay.Tries.verdict(GoodClipsPlay.TRIES, "never ready", own);
         assertInstanceOf(AssertionError.class, last, "the last run fails");
-        assertTrue(String.valueOf(last.getMessage()).contains("each of 3 runs; the last: never ready"), last.getMessage());
+        assertTrue(String.valueOf(last.getMessage()).contains("each of " + GoodClipsPlay.TRIES + " runs; the last: never ready"), last.getMessage());
         assertEquals(own, last.getCause());
     }
 }

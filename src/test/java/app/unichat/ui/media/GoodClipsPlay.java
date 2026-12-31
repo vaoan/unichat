@@ -32,7 +32,8 @@ import java.util.stream.Stream;
 @TestTemplate
 @ExtendWith(GoodClipsPlay.Tries.class)
 @interface GoodClipsPlay {
-    int TRIES = 3;
+    /** Its failures come in runs (CI: three in a row once in ~70 runs), so five. */
+    int TRIES = 5;
 
     /** Why a run's waits ended: the platform's player failed one of its clips. */
     final class PlatformFailed extends RuntimeException {
