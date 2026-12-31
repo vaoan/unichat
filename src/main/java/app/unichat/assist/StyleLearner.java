@@ -73,7 +73,7 @@ public final class StyleLearner {
                     return current;
                 }
                 synchronized (store) { // the commit and, when it was refused, the text it lost to, read as one
-                    if (!store.commit(current, file, corrections.size(), chatId, newest)) return store.text();
+                    if (!store.commit(current, file, corrections, chatId, newest)) return store.text();
                 }
                 System.out.println(learned(StyleDiff.between(current, file), corrections.size(), mine.size()));
                 return file;

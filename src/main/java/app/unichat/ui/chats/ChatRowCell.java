@@ -1,11 +1,11 @@
 package app.unichat.ui.chats;
 
 import app.unichat.api.ChatList;
-import app.unichat.api.Core;
 import app.unichat.service.MediaSource;
 import app.unichat.ui.Icons;
 import app.unichat.ui.ListRows;
 import app.unichat.ui.Nodes;
+import app.unichat.ui.Theme;
 import javafx.geometry.Insets;
 import javafx.geometry.Pos;
 import javafx.scene.Node;
@@ -109,13 +109,18 @@ final class ChatRowCell extends ListCell<ChatList.Row> implements ListRows.Redra
     @Override
     protected void updateItem(ChatList.Row r, boolean isEmpty) {
         super.updateItem(r, isEmpty);
+        app.unichat.support.Drawing.run(() -> drawItem(r, isEmpty));
+    }
+
+    /** {@code r} drawn from what the core sent with it: nothing here waits on the core. */
+    private void drawItem(ChatList.@Nullable Row r, boolean isEmpty) {
         if (isEmpty || r == null) {
             setGraphic(null);
             setAccessibleText(null);
             pseudoClassStateChanged(javafx.css.PseudoClass.getPseudoClass("current"), false);
             return;
         }
-        boolean compact = Core.preferences().compactList();
+        boolean compact = Theme.compactList(); // the core's look, as the window holds it: drawing never asks
         pseudoClassStateChanged(javafx.css.PseudoClass.getPseudoClass("compact"), compact);
         draw(r);
         setGraphic(root);

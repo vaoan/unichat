@@ -5,6 +5,7 @@ import app.unichat.settings.Settings;
 import app.unichat.support.Errors;
 import app.unichat.support.HttpClients;
 import app.unichat.support.I18n;
+import app.unichat.support.Requests;
 import app.unichat.support.Urls;
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
@@ -125,7 +126,7 @@ public final class DropboxLogin {
                 + "&client_id=" + Urls.enc(appKey) + "&redirect_uri=" + Urls.enc(redirect);
         HttpResponse<String> r;
         try {
-            r = Http.send(HttpClients.Kind.SIGNED.client(), HttpRequest.newBuilder(URI.create(tokenUrl)).timeout(Duration.ofSeconds(30))
+            r = Http.send(HttpClients.Kind.SIGNED.client(), Requests.to(URI.create(tokenUrl)).timeout(Duration.ofSeconds(30))
                     .header("Content-Type", "application/x-www-form-urlencoded")
                     .POST(HttpRequest.BodyPublishers.ofString(form)).build(), HttpResponse.BodyHandlers.ofString());
         } catch (IOException e) { // no answer at all, not a refusal: Dropbox couldn't be reached

@@ -117,6 +117,10 @@ final class FakeDropbox implements AutoCloseable {
 
     private void handle(HttpExchange x) throws IOException {
         try (x) {
+            if (x.getRequestHeaders().containsKey("Upgrade")) { // HTTP/2 offered over plain http: refused (FakeDav says why)
+                x.sendResponseHeaders(505, -1);
+                return;
+            }
             String path = x.getRequestURI().getPath();
             byte[] body = x.getRequestBody().readAllBytes();
             if (path.equals("/oauth2/token")) {

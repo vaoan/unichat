@@ -53,6 +53,11 @@ class KeptAcrossComputersTest {
 
     /** The Mac and the PC with a vault open on both: what the person wrote goes only there. */
     private List<Side> withVault(FakeDav cloud) throws java.io.IOException, Vault.Exists {
+        return withVault(dir, cloud);
+    }
+
+    /** The same in {@code dir} (the other tests of what's kept across computers). */
+    static List<Side> withVault(Path dir, FakeDav cloud) throws java.io.IOException, Vault.Exists {
         WebDav dav = new WebDav(cloud.url(), "u", "p");
         Vault.Created made = Vault.create(dav, MAC, "Mac");
         Vault.Computer pcWay = Vault.addComputer(dav, made.vk(), PC, "PC");
@@ -64,7 +69,7 @@ class KeptAcrossComputersTest {
     }
 
     /** One computer of the person's: its own chats (the demo's, the same keys on both), drafts, style and library. */
-    private static final class Side {
+    static final class Side {
         final OnlineDemo svc;
         final WindowStates windows = WindowStates.inMemory();
         final WindowState window = windows.of("w");
@@ -99,7 +104,7 @@ class KeptAcrossComputersTest {
     }
 
     /** The demo's chats, online at once (a demo starts connecting). */
-    private static final class OnlineDemo extends app.unichat.service.CopiesMock {
+    static final class OnlineDemo extends app.unichat.service.CopiesMock {
         private final boolean online;
 
         OnlineDemo(boolean online) {
@@ -114,6 +119,45 @@ class KeptAcrossComputersTest {
         @Override public void copiesArrived(java.util.Set<String> names) {
             copiesCame.add(names);
             super.copiesArrived(names);
+        }
+
+        /** How each chat was read here, in turn: "read <chat>" (the person, as the setting says) or "upTo <chat> <time>" (another computer's, privately). */
+        final List<String> reads = new java.util.concurrent.CopyOnWriteArrayList<>();
+
+        @Override public void markRead(String chatId) {
+            reads.add("read " + chatId);
+            super.markRead(chatId);
+        }
+
+        /** How many reads from another computer its server turns down next. */
+        final java.util.concurrent.atomic.AtomicInteger readsRefused = new java.util.concurrent.atomic.AtomicInteger();
+
+        @Override public java.util.concurrent.CompletableFuture<Boolean> markReadUpTo(String chatId, String messageId) {
+            if (readsRefused.getAndUpdate(n -> Math.max(0, n - 1)) > 0) {
+                reads.add("refused " + chatId + " " + messageId);
+                return java.util.concurrent.CompletableFuture.completedFuture(false);
+            }
+            reads.add("upTo " + chatId + " " + messageId);
+            return super.markReadUpTo(chatId, messageId);
+        }
+
+        /** {@code text} came to {@code chatId} at {@code at} as message {@code id} (each server gives it its own), unread. */
+        app.unichat.model.Message said(String chatId, String id, java.time.Instant at, String text) {
+            app.unichat.model.Chat c = Present.of(chat(chatId));
+            c.setUnreadCount(c.unreadCount() + 1); // counted as it comes, as a server's sync brings both
+            return message(chatId, id, at, text, false);
+        }
+
+        /** The person sent {@code text} to {@code chatId}, stamped {@code at} by this computer's server. */
+        app.unichat.model.Message wrote(String chatId, String id, java.time.Instant at, String text) {
+            return message(chatId, id, at, text, true);
+        }
+
+        private app.unichat.model.Message message(String chatId, String id, java.time.Instant at, String text, boolean mine) {
+            app.unichat.model.Message m = new app.unichat.model.Message(id, chatId, mine ? "@me:demo" : "@friend:demo", mine ? "Yo" : "Friend", mine, at);
+            m.setBody(text);
+            append(Present.of(chat(chatId)), m);
+            return m;
         }
     }
 

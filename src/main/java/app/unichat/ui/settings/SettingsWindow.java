@@ -86,7 +86,7 @@ public final class SettingsWindow {
         nav.setCellFactory(l -> new ListCell<>() {
             @Override protected void updateItem(SettingsPages.@Nullable Nav item, boolean empty) {
                 super.updateItem(item, empty);
-                setText(empty || item == null ? null : item.title());
+                app.unichat.support.Drawing.run(() -> setText(empty || item == null ? null : item.title()));
             }
         });
         SignInPage signIn = new SignInPage(stage, roles, openChatId);

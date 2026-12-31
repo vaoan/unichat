@@ -97,7 +97,7 @@ class LinkPreviewUiTest {
             if (card == null) return false;
             seen[0] = texts(card);
             moving[0] = !card.lookupAll(".media-box").isEmpty();
-            return true;
+            return moving[0]; // its player is the core's, asked off the UI thread: it fills its place when it comes
         });
         assertTrue(seen[0].startsWith("X "), "the site, on top as Telegram writes it: " + seen[0]);
         assertTrue(seen[0].contains("Lo que he hecho en Cancún"), seen[0]);

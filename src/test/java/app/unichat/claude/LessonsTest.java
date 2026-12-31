@@ -50,7 +50,7 @@ class LessonsTest {
             Map.entry("httpclient-close-waits", new String[] {"src/main/java/app/unichat/wire/X.java", "        http.close();"}),
             Map.entry("http-answer-whole", new String[] {"src/main/java/app/unichat/wire/X.java", "        x.getResponseBody().write(body);"}),
             Map.entry("homeserver-env", new String[] {"src/main/java/app/unichat/server/X.java", "        supervisor.start(HOMESERVER, hs, command, hs.resolve(\"tuwunel.log\"));"}),
-            Map.entry("plain-http-request", new String[] {"src/main/java/app/unichat/server/X.java", "        http.send(HttpRequest.newBuilder(uri).build(), handler);"}),
+            Map.entry("plain-http-request", new String[] {"src/main/java/app/unichat/cloud/X.java", "        http.send(HttpRequest.newBuilder(uri).build(), handler);"}),
             Map.entry("process-destroy-closes-output",new String[] {"src/main/java/app/unichat/server/X.java", "        p.destroy();"}),
             Map.entry("copy-then-read-live-size", new String[] {"src/test/java/X.java", "        List.copyOf(server.log).subList(from, server.log.size());"}), // lesson-ok: copy-then-read-live-size
             Map.entry("test-sleep", new String[] {"src/test/java/X.java", "        Thread.sleep(200);"}), // lesson-ok: test-sleep
@@ -67,6 +67,7 @@ class LessonsTest {
             Map.entry("web-every-chat", new String[] {"src/main/resources/app/unichat/wire/web/x.js", "      const chats = await chat_chats();"}),
             Map.entry("web-status-per-line", new String[] {"src/main/resources/app/unichat/wire/web/views/x.js", "  html`<li class=\"task\" role=\"status\">`"}), // lesson-ok: web-status-per-line
             Map.entry("ui-protection-start", new String[] {"src/main/java/app/unichat/ui/X.java", "        Core.protection().start(in, out, level);"}), // lesson-ok: ui-protection-start
+            Map.entry("ui-draws-from-the-held-look", new String[] {"src/main/java/app/unichat/ui/chats/X.java", "        boolean compact = Core.preferences().compactList();"}), // lesson-ok: ui-draws-from-the-held-look
             Map.entry("ui-upload-queue", new String[] {"src/main/java/app/unichat/ui/X.java", "        UploadQueue.of(svc).addAll(uploads);"}), // lesson-ok: ui-upload-queue
             Map.entry("ui-service-class", new String[] {"src/main/java/app/unichat/ui/X.java", "        if (svc instanceof MockChatService) return;"}), // lesson-ok: ui-service-class
             Map.entry("ui-trusts-computers", new String[] {"src/main/java/app/unichat/ui/X.java", "        var names = cloud.computers();"}),

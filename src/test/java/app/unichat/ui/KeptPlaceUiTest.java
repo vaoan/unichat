@@ -279,6 +279,24 @@ class KeptPlaceUiTest {
     }
 
     @Test
+    void aChatOpensWhereTheOtherComputerLeftItOnce() throws Exception {
+        WindowState state = states.of("java");
+        Window one = open(state);
+        Message m = svc.messages(CHAT).get(10);
+        states.placeCame("telegram:1", null, "\"newest\"", CHAT, m.id()); // the cloud brought where the person left it on their other computer
+        FxWait.onFx(() -> one.view.openChatId(CHAT));
+        FxWait.settled();
+        assertEquals(m.id(), FxWait.fx(() -> topDrawn(one)), "where it was left on the other computer");
+        String other = svc.chats().stream().map(app.unichat.model.Chat::id).filter(id -> !id.equals(CHAT)).findFirst().orElseThrow();
+        FxWait.onFx(() -> one.view.openChatId(other));
+        FxWait.settled();
+        FxWait.onFx(() -> one.view.openChatId(CHAT));
+        FxWait.settled();
+        assertEquals("", FxWait.fx(() -> topDrawn(one)), "opened again, at its newest as any chat opens: given once");
+        assertEquals("", state.openedAt(CHAT));
+    }
+
+    @Test
     void closingTheChatKeepsNone() throws Exception {
         WindowState state = states.of("java");
         Window one = open(state);

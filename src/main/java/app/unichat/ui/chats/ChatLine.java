@@ -1,6 +1,5 @@
 package app.unichat.ui.chats;
 
-import app.unichat.api.Core;
 import app.unichat.model.Chat;
 import app.unichat.service.MediaSource;
 import javafx.geometry.Pos;
@@ -28,9 +27,16 @@ public final class ChatLine extends HBox {
         setAlignment(Pos.CENTER_LEFT);
     }
 
+    /** {@code picture} and {@code title} as the core drew them, {@code hintText} at the end. */
+    public void show(app.unichat.api.ChatList.Picture picture, String title, String hintText) {
+        avatar.show(picture, media);
+        name.setText(title);
+        hint.setText(hintText);
+    }
+
     public void show(Chat c, String hintText) {
         avatar.set(c.title(), c.id(), c.avatarUrl(), media);
-        avatar.setNetwork(c.network(), Core.preferences().showNetworkBadges());
+        avatar.setNetwork(c.network(), app.unichat.ui.Theme.networkBadges()); // the core's look, held: drawing never asks it
         name.setText(c.title());
         hint.setText(hintText);
     }

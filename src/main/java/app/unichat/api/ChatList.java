@@ -75,6 +75,11 @@ public interface ChatList {
         public Picture(String initials, String color, @Nullable String url, @Nullable Network network) {
             this(initials, color, url, network, network == null ? null : new NetworkBadge(network.badgeLetter(), network.color()));
         }
+
+        /** The picture of {@code title} (whose colour {@code id} picks) at {@code url}, with {@code network}'s badge when {@code badges}. */
+        public static Picture of(String title, String id, @Nullable String url, Network network, boolean badges) {
+            return new Picture(app.unichat.support.Formats.initials(title), app.unichat.support.Formats.color(id), url, badges ? network : null);
+        }
     }
 
     /** A network's badge as a window draws it without the network's logo: its letter, on the network's colour. */
@@ -133,12 +138,15 @@ public interface ChatList {
     record Person(String id, String name, String shown, @Nullable String avatarUrl) {}
 
     /** Chat {@code chatId}'s panel as it is now; for one the session doesn't have, an empty one. */
+    @Reads
     Info info(String chatId);
 
     /** The list as it is now. */
+    @Reads
     ChatListView view();
 
     /** The rail as it is now: it changes with the list ({@link #onChanged}). */
+    @Reads
     RailView rail();
 
     /**
@@ -182,6 +190,7 @@ public interface ChatList {
     CompletableFuture<Void> act(String rowId, String itemId, String text);
 
     /** The pictures of the most recent chats (newest first, at most 150), for a window to have ready before they're shown. */
+    @Reads
     List<String> recentPictures();
 
     /** Hears that the list changed (ask {@link #view} again): at most once per 250 ms, and at once when the window moves; null stops. */

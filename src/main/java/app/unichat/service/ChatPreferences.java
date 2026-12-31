@@ -9,6 +9,13 @@ import java.util.concurrent.CompletableFuture;
 public interface ChatPreferences {
     /** Sends a read receipt for the newest message and clears unread/marked-unread. */
     void markRead(String chatId);
+    /**
+     * Read on another of the person's computers as far as {@code messageId} (its id here): only while it's the newest
+     * message someone else sent, here and on the server, and always privately (whatever the read receipts setting:
+     * nothing is told for the person). The mark of unread is left as it is (it travels on its own). True once its
+     * receipt went (or had); false when it wasn't sent (one came after, or it failed: asked again, it's tried again).
+     */
+    CompletableFuture<Boolean> markReadUpTo(String chatId, String messageId);
     CompletableFuture<Void> setMarkedUnread(String chatId, boolean unread);
     CompletableFuture<Void> setFavorite(String chatId, boolean favorite);
     CompletableFuture<Void> setLowPriority(String chatId, boolean lowPriority);

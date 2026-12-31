@@ -6,6 +6,7 @@ import app.unichat.support.CheckedFetch;
 import app.unichat.support.Folders;
 import app.unichat.support.HttpClients;
 import app.unichat.support.PublicAddresses;
+import app.unichat.support.Requests;
 import edu.umd.cs.findbugs.annotations.SuppressFBWarnings;
 
 import java.io.IOException;
@@ -42,7 +43,7 @@ public final class GifFiles {
     }
 
     private static HttpRequest request(URI url, Duration timeout) {
-        return HttpRequest.newBuilder(url).timeout(timeout).build();
+        return Requests.to(url).timeout(timeout).build();
     }
 
     /** One request to {@code url}, its body saved (tests: a server on this machine, over http). */

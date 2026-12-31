@@ -122,8 +122,7 @@ class MovingPictureUiTest {
     }
 
     private static MessageMedia media(MediaSource source, Stage stage) throws IOException {
-        var library = new app.unichat.model.MediaLibrary(Files.createTempDirectory("unichat-library").resolve("media-library.json"));
-        return new MessageMedia(source, app.unichat.ui.NoTimeline.of(), s -> { }, s -> { }, library::rememberSeen, stage::getScene,
+        return new MessageMedia(source, app.unichat.ui.NoTimeline.of(), s -> { }, s -> { }, stage::getScene,
                 new AudioPlayback(source, s -> { }));
     }
 

@@ -1,7 +1,7 @@
 package app.unichat.ui.timeline;
 
+import org.jspecify.annotations.Nullable;
 import app.unichat.api.Forwards;
-import app.unichat.model.Chat;
 import app.unichat.service.ChatService;
 import app.unichat.ui.SearchFields;
 import app.unichat.ui.chats.ChatLine;
@@ -54,7 +54,7 @@ final class ChatChooser {
         list.getStyleClass().add("forward-chats");
         list.setPrefHeight(LIST_HEIGHT);
         count.getStyleClass().add("settings-help");
-        Consumer<Forwards.@org.jspecify.annotations.Nullable Target> toggle = c -> {
+        Consumer<Forwards.@Nullable Target> toggle = c -> {
             if (c == null) return;
             if (!chosen.remove(c.chatId())) chosen.add(c.chatId());
             sync();
@@ -107,7 +107,7 @@ final class ChatChooser {
         private final ChatLine line = new ChatLine(svc);
         private final HBox row;
 
-        ChatCell(Consumer<Forwards.@org.jspecify.annotations.Nullable Target> toggle) {
+        ChatCell(Consumer<Forwards.@Nullable Target> toggle) {
             check.setFocusTraversable(false);
             check.setOnAction(e -> toggle.accept(getItem()));
             HBox.setHgrow(line, Priority.ALWAYS);
@@ -121,13 +121,16 @@ final class ChatChooser {
         @Override
         protected void updateItem(Forwards.Target t, boolean empty) {
             super.updateItem(t, empty);
-            Chat c = empty || t == null ? null : svc.chat(t.chatId());
-            if (c == null) {
+            app.unichat.support.Drawing.run(() -> draw(t, empty));
+        }
+
+        private void draw(Forwards.@Nullable Target t, boolean empty) {
+            if (empty || t == null) {
                 setGraphic(null);
                 setAccessibleText(null);
                 return;
             }
-            line.show(c, t.network());
+            line.show(t.picture(), t.title(), t.network()); // as the core sent it: a row costs it no call
             sync();
             setGraphic(row);
         }

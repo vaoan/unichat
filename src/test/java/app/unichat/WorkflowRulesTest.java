@@ -226,6 +226,18 @@ class WorkflowRulesTest {
         assertEquals(List.of("false"), rust.findValuesAsText("persist-credentials"), "rust: the checkout keeps no token");
     }
 
+    /** Windows runs the cloud between two computers from PowerShell 7 with the UI profile, as the person's PC does. */
+    @Test
+    void windowsRunsTheCloudTestsAsThePersonsPcDoes() {
+        boolean found = false;
+        for (JsonNode step : read(WORKFLOWS.resolve("build.yml")).path("jobs").path("windows").path("steps")) {
+            String run = step.path("run").asText();
+            found |= step.path("shell").asText().equals("pwsh") && run.contains("-Pheadless-ui")
+                    && run.contains("BridgedAndLeftAcrossComputersTest") && run.contains("KeptAcrossComputersTest");
+        }
+        assertTrue(found, "a pwsh step with -Pheadless-ui runs BridgedAndLeftAcrossComputersTest and KeptAcrossComputersTest");
+    }
+
     /** The jobs that run the repo's tests keep no token in their checkout's {@code .git/config} while that code runs. */
     @Test
     void theJobsThatRunTheTestsKeepNoTokenInTheirCheckout() {

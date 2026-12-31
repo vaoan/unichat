@@ -5,7 +5,6 @@ import edu.umd.cs.findbugs.annotations.SuppressFBWarnings;
 import java.io.IOException;
 import java.io.InputStream;
 import java.net.URI;
-import java.net.http.HttpRequest;
 import java.net.http.HttpResponse;
 import java.nio.file.Path;
 import java.security.DigestInputStream;
@@ -50,7 +49,7 @@ public final class Downloads {
         StalledBody.Watch watch = StalledBody.watch(stall);
         HttpResponse<InputStream> res;
         try {
-            res = HttpClients.Kind.WEB.client().send(HttpRequest.newBuilder(URI.create(url)).timeout(STALL).build(),
+            res = HttpClients.Kind.WEB.client().send(Requests.to(URI.create(url)).timeout(STALL).build(),
                     watch.of(HttpResponse.BodyHandlers.ofInputStream()));
         } catch (IOException e) {
             if (watch.stalled()) throw new IOException(I18n.t("download.stalled", what), e); // before the answer was handed back

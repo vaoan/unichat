@@ -59,6 +59,8 @@ final class FakeDav implements AutoCloseable {
     /** Paths whose next PUT lands but answers a failure (the answer lost), once each. */
     final Set<String> failAfterOnce = ConcurrentHashMap.newKeySet();
     private final HttpServer server;
+    /** Requests that offered to move to HTTP/2 (refused): none, as WebDav builds them (support/Requests.to). */
+    final AtomicInteger upgradesOffered = new AtomicInteger();
     private final java.util.concurrent.ExecutorService pool = java.util.concurrent.Executors.newCachedThreadPool(r -> {
         Thread t = new Thread(r, "fake-dav");
         t.setDaemon(true);
@@ -124,6 +126,13 @@ final class FakeDav implements AutoCloseable {
     @SuppressFBWarnings(value = "POTENTIAL_XML_INJECTION", justification = "a fake server's page built from the test's own names")
     private void handle(HttpExchange x) throws IOException {
         try (x) {
+            // As a WebDAV on the person's PC (2026-12-31): one offered HTTP/2 over plain http ("Upgrade: h2c") never got
+            // its answer, every cloud test 30 s and failed. Here it's refused at once, so a request that offers it fails.
+            if (x.getRequestHeaders().containsKey("Upgrade")) {
+                upgradesOffered.incrementAndGet();
+                x.sendResponseHeaders(505, -1);
+                return;
+            }
             if (!auth.equals(x.getRequestHeaders().getFirst("Authorization"))) {
                 x.sendResponseHeaders(401, -1);
                 return;

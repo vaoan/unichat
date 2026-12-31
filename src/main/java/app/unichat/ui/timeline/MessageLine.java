@@ -1,6 +1,5 @@
 package app.unichat.ui.timeline;
 
-import app.unichat.api.Core;
 import javafx.scene.Node;
 import javafx.scene.control.ListCell;
 import javafx.scene.layout.HBox;
@@ -39,7 +38,9 @@ final class MessageLine extends HBox {
 
     /** Never while picking messages ({@link MessageSelection}): a click there only picks. */
     void showActions(boolean selected) {
-        actions.setVisible(!picking() && (selected || Core.preferences().alwaysShowMessageActions() || hovered || !open.isEmpty()));
+        // The pointer passing over a row is drawing: the setting is the core's look, held (Theme), never asked here.
+        app.unichat.support.Drawing.run(() -> actions.setVisible(!picking() && (selected || app.unichat.ui.Theme.alwaysShowActions()
+                || hovered || !open.isEmpty())));
     }
 
     /**
