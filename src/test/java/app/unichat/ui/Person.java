@@ -102,6 +102,17 @@ public final class Person {
         });
     }
 
+    /**
+     * What was thrown on the UI thread so far, forgotten: for a step a test knows throws there (the headless platform
+     * has no file chooser), which it checks is that throw and nothing else.
+     */
+    public List<Throwable> takeErrors() throws InterruptedException {
+        FxWait.settled();
+        List<Throwable> out = List.copyOf(failures);
+        failures.clear();
+        return out;
+    }
+
     /** Forgets what was thrown so far: for a test whose point was a throw. */
     void forget() {
         failures.clear();
