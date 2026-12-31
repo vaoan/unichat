@@ -276,15 +276,25 @@ class MovingPictureUiTest {
             return v;
         });
         try {
-            app.unichat.ui.Waits.until("plays", () -> playing(video, null), MediaPlayers::statuses);
-            MediaPlayer first = Present.of(FxWait.fx(video::player));
-            FxWait.onFx(() -> Present.of(first.getOnRepeat()).run());
-            app.unichat.ui.Waits.until("a new player plays", () -> playing(video, first), MediaPlayers::statuses);
-            assertTrue(logged.getFirst().contains("ended early") && logged.getFirst().endsWith("trying a new player"), logged.toString());
-            MediaPlayer second = Present.of(FxWait.fx(video::player));
-            FxWait.onFx(() -> Present.of(second.getOnRepeat()).run());
-            FxWait.until("its file instead", () -> video.getChildren().contains(fallback));
-            assertTrue(logged.get(1).endsWith("file chip"), logged.toString());
+            // Each player that plays is made to loop far too early, until its file shows. On Windows a player may also fail
+            // by itself first (ERROR_MEDIA_INVALID): that one is a try too, so the file can come after the first loop.
+            int loopedEarly = 0;
+            MediaPlayer last = null;
+            while (!FxWait.fx(() -> video.getChildren().contains(fallback))) {
+                MediaPlayer before = last;
+                app.unichat.ui.Waits.until("a new player plays, or its file", () -> playing(video, before)
+                        || video.getChildren().contains(fallback), () -> MediaPlayers.statuses() + " " + logged);
+                MediaPlayer now = FxWait.fx(video::player);
+                if (now == null) break; // its file
+                FxWait.onFx(() -> Present.of(now.getOnRepeat()).run());
+                loopedEarly++;
+                last = now;
+            }
+            assertEquals(PlayerTries.TRIES, logged.size(), "a failure each, as many as the tries: " + logged);
+            for (String line : logged.subList(0, logged.size() - 1)) assertTrue(line.endsWith("trying a new player"), logged.toString());
+            assertTrue(logged.getLast().contains("ended early") && logged.getLast().endsWith("file chip"), "the last loop gave it up: " + logged);
+            assertEquals(loopedEarly, logged.stream().filter(l -> l.contains("ended early")).count(), "each loop said so: " + logged);
+            assertNull(FxWait.fx(video::player), "no player left once its file shows");
         } finally {
             FxWait.onFx(stage::close);
         }
