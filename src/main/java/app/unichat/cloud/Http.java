@@ -8,10 +8,28 @@ import java.net.http.HttpClient;
 import java.net.http.HttpRequest;
 import java.net.http.HttpResponse;
 import java.net.http.HttpTimeoutException;
+import java.time.Duration;
 
 /** Sending a request to a storage service, its failures said the same way whichever service it is. */
 final class Http {
+    /** The slowest a connection that still works sends a file at: what an upload's answer may wait for, per byte. */
+    static final long SLOWEST_BYTES_PER_SECOND = 16 * 1024;
+    /** A body of unknown size: as long as a big file at the slowest may take, still never forever. */
+    static final Duration UNKNOWN_SIZE = Duration.ofHours(6);
+
     private Http() {}
+
+    /**
+     * {@code r} with a deadline for its answer: its own (a question's), else {@link WebDav#ANSWER} and the time its body
+     * takes going up at {@link #SLOWEST_BYTES_PER_SECOND}. A file going up or down had none, and a server (or a loopback)
+     * that stopped answering held a round, and the vault's lock with it, for good.
+     */
+    static HttpRequest bounded(HttpRequest r) {
+        if (r.timeout().isPresent()) return r;
+        long bytes = r.bodyPublisher().map(HttpRequest.BodyPublisher::contentLength).orElse(0L);
+        Duration going = bytes < 0 ? UNKNOWN_SIZE : Duration.ofSeconds(bytes / SLOWEST_BYTES_PER_SECOND);
+        return HttpRequest.newBuilder(r, (name, value) -> true).timeout(WebDav.ANSWER.plus(going)).build();
+    }
 
     /**
      * {@code client.send}, its redirects followed only within the account's origin when signed or carrying a body
@@ -20,7 +38,7 @@ final class Http {
      */
     static <T> HttpResponse<T> send(HttpClient client, HttpRequest request, HttpResponse.BodyHandler<T> handler) throws IOException {
         try {
-            return SameOriginRedirects.send(client, request, handler);
+            return SameOriginRedirects.send(client, bounded(request), handler);
         } catch (HttpTimeoutException e) {
             throw new IOException(I18n.t("cloud.error.noAnswer"), e);
         } catch (InterruptedException e) {

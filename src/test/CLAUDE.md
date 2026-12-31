@@ -9,6 +9,7 @@ Tests run in Spanish (`unichat.language=es` in the pom), with `unichat.dataDir`,
 - A time the code under test takes as input is given as zero or as no limit (`Duration.ZERO` with a program that never ends shows the timeout path; `NO_LIMIT` when it ends by itself), never a guess of how long something takes. The one timed pause allowed is a profiler's sampling rate (`ScrollPerfUiTest`'s sampler): it measures, it doesn't wait.
 - A flaky test is a bug, never tolerated nor retried away: find the race and fix it (usually a wait on time, or work still running when the test ends: wait for it).
 - A wait for something that can fail waits for the failure too and says it, never runs to the limit.
+- JUnit's limit (`junit-platform.properties`, 3 m; 60 s headless) runs each test on a thread of its own (`SEPARATE_THREAD`): one stuck where an interrupt can't reach (a monitor, `join()`, a native call) still fails there and the run goes on; `TimeoutDump` prints every thread first. JUnit 5.10 has no thread dump of its own: `timeout.threaddump.enabled` did nothing, and a cloud test ran 9 minutes on the person's PC with nothing said (2026-12-31).
 
 ## On the FX thread
 - `FxWait.fx(() -> …)` for work with a result, `FxWait.onFx(() -> …)` for work without one: never `fx(() -> { …; return null; })`.

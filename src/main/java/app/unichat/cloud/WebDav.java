@@ -32,7 +32,7 @@ public final class WebDav implements Storage {
         this(url, user, secret, ANSWER);
     }
 
-    /** {@code answer}: how long a question may wait for its answer (files going up or down have no limit). */
+    /** {@code answer}: how long a question may wait for its answer (a file going up or down: {@link Http#bounded}). */
     WebDav(String url, String user, String secret, Duration answer) {
         this.answer = answer;
         this.base = url.endsWith("/") ? url.substring(0, url.length() - 1) : url;
@@ -202,7 +202,7 @@ public final class WebDav implements Storage {
 
     private HttpResponse<Void> send(String method, String path, HttpRequest.BodyPublisher body, boolean depth0) throws IOException {
         HttpRequest.Builder b = HttpRequest.newBuilder(uri(path)).header("Authorization", auth).method(method, body);
-        if (!method.equals("PUT")) b.timeout(answer); // a big file going up takes as long as it takes
+        if (!method.equals("PUT")) b.timeout(answer); // a file going up: as long as its size takes at the slowest (Http.bounded)
         if (depth0) b.header("Depth", "0");
         return Http.send(HttpClients.Kind.SIGNED.client(), b.build(), HttpResponse.BodyHandlers.discarding());
     }

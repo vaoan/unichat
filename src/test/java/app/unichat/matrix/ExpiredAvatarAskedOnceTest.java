@@ -76,6 +76,39 @@ class ExpiredAvatarAskedOnceTest {
         }
     }
 
+    /**
+     * A download that's over is out of those under way before it's told: asked again as soon as it failed (502), it's
+     * asked of the server again, never handed back (CI, 2026-12-31: the finished one was still there a moment).
+     */
+    @Test
+    void askedAgainTheMomentItFailedItIsAskedOfTheServerAgain() throws Exception {
+        status = 502;
+        errcode = "M_UNKNOWN";
+        try (ExecutorService io = Executors.newSingleThreadExecutor()) {
+            MediaDownloader media = media(io);
+            assertThrows(ExecutionException.class, () -> media.media(avatar(), 0, 0).get());
+            int once = requests.getAndSet(0); // what one download asks
+            String url = avatar();
+            java.util.concurrent.CountDownLatch go = new java.util.concurrent.CountDownLatch(1);
+            io.execute(() -> {
+                try {
+                    go.await(); // the download waits behind this, so what follows is attached before it ends
+                } catch (InterruptedException e) {
+                    Thread.currentThread().interrupt();
+                }
+            });
+            java.util.concurrent.CompletableFuture<java.nio.file.Path> first = media.media(url, 0, 0);
+            java.util.concurrent.CompletableFuture<java.util.concurrent.CompletableFuture<java.nio.file.Path>> then = new java.util.concurrent.CompletableFuture<>();
+            first.whenComplete((p, e) -> then.complete(media.media(url, 0, 0))); // on the io thread, the moment it fails
+            go.countDown();
+            assertThrows(ExecutionException.class, first::get);
+            java.util.concurrent.CompletableFuture<java.nio.file.Path> again = then.get();
+            org.junit.jupiter.api.Assertions.assertNotSame(first, again, "a new download, not the one that just failed");
+            assertThrows(ExecutionException.class, again::get);
+            assertEquals(2 * once, requests.get());
+        }
+    }
+
     @Test
     void whatTheBridgeMayStillFetchIsAskedAgain() throws Exception {
         for (String[] answer : new String[][] {{"404", GoneMedia.RELOAD_NEEDED}, {"502", "M_UNKNOWN"}}) {

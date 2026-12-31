@@ -32,6 +32,24 @@ class HttpTest {
         }
     }
 
+    /** Every request has a deadline: a question its own, a file the time its size takes at the slowest, never none. */
+    @Test
+    void everyRequestWaitsForItsAnswerOnlySoLong() {
+        URI at = URI.create("http://127.0.0.1:1/dav/a.jpg");
+        assertEquals(Duration.ofSeconds(5), Http.bounded(HttpRequest.newBuilder(at).timeout(Duration.ofSeconds(5)).build()).timeout().orElseThrow(),
+                "a question keeps its own");
+        assertEquals(WebDav.ANSWER, Http.bounded(HttpRequest.newBuilder(at).GET().build()).timeout().orElseThrow(), "a file coming down: its answer");
+        HttpRequest put = HttpRequest.newBuilder(at).header("Authorization", "Basic x")
+                .PUT(HttpRequest.BodyPublishers.ofByteArray(new byte[(int) Http.SLOWEST_BYTES_PER_SECOND * 60])).build();
+        HttpRequest bounded = Http.bounded(put);
+        assertEquals(WebDav.ANSWER.plusSeconds(60), bounded.timeout().orElseThrow(), "a minute's worth at the slowest");
+        assertEquals("PUT", bounded.method());
+        assertEquals(put.headers(), bounded.headers());
+        assertEquals(60 * Http.SLOWEST_BYTES_PER_SECOND, bounded.bodyPublisher().orElseThrow().contentLength());
+        HttpRequest streamed = HttpRequest.newBuilder(at).PUT(HttpRequest.BodyPublishers.ofInputStream(java.io.InputStream::nullInputStream)).build();
+        assertEquals(WebDav.ANSWER.plus(Http.UNKNOWN_SIZE), Http.bounded(streamed).timeout().orElseThrow(), "a size not known: long, never forever");
+    }
+
     @Test
     @SuppressFBWarnings(value = "UNENCRYPTED_SERVER_SOCKET", justification = "a fake on 127.0.0.1, inside the test")
     void anInterruptedWaitFailsAndKeepsTheInterrupt() throws Exception {
