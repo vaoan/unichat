@@ -111,22 +111,9 @@ class OlderChatsNotifyTest {
             } else if (path.endsWith("/messages") && !query.contains("from=")) {
                 String room = java.net.URLDecoder.decode(path.replaceAll(".*/rooms/([^/]+)/messages", "$1"), StandardCharsets.UTF_8);
                 answer = "{\"chunk\":[" + onServer.getOrDefault(room, "") + "]}";
-            } else if (path.endsWith("/read_markers") && readsRefused.getAndUpdate(n -> Math.max(0, n - 1)) > 0) {
-                requests.add("refused " + java.net.URLDecoder.decode(path.replaceAll(".*/rooms/([^/]+)/read_markers", "$1"), StandardCharsets.UTF_8));
-                status = 500;
-                answer = "{\"errcode\":\"M_UNKNOWN\"}";
-            } else if (path.endsWith("/read_markers")) {
-                String room = java.net.URLDecoder.decode(path.replaceAll(".*/rooms/([^/]+)/read_markers", "$1"), StandardCharsets.UTF_8);
-                com.fasterxml.jackson.databind.JsonNode read = MatrixClient.JSON.readTree(body);
-                String kind = read.has("m.read") ? "m.read" : read.has("m.read.private") ? "m.read.private" : "no receipt";
-                requests.add("read " + room + " " + read.path("m.fully_read").asText() + " " + kind
-                        + (read.has("m.read") && read.has("m.read.private") ? " and m.read.private" : ""));
-                String after = onServerAfterRead.remove(room);
-                if (after != null) onServer.put(room, after);
-            } else if (path.endsWith("/account_data/m.marked_unread")) {
-                String room = java.net.URLDecoder.decode(path.replaceAll(".*/rooms/([^/]+)/account_data/.*", "$1"), StandardCharsets.UTF_8);
-                requests.add((marksRefused ? "refused mark " : "marked ") + room + " " + MatrixClient.JSON.readTree(body).path("unread").asBoolean());
-                if (marksRefused) status = 500;
+            } else if (path.endsWith("/read_markers") || path.endsWith("/account_data/m.marked_unread")) {
+                status = readOrMark(path, body);
+                if (status != 200) answer = "{\"errcode\":\"M_UNKNOWN\"}";
             } else if (path.endsWith("/filter")) {
                 answer = "{\"filter_id\":\"f1\"}";
             }
@@ -143,6 +130,26 @@ class OlderChatsNotifyTest {
         } catch (IOException gone) {
             // the client dropped it
         }
+    }
+
+    /** A read marker or a mark of unread: recorded, and the status answered. */
+    private int readOrMark(String path, String body) throws IOException {
+        String room = java.net.URLDecoder.decode(path.replaceAll(".*/rooms/([^/]+)/.*", "$1"), StandardCharsets.UTF_8);
+        com.fasterxml.jackson.databind.JsonNode sent = MatrixClient.JSON.readTree(body);
+        if (path.endsWith("/account_data/m.marked_unread")) {
+            requests.add((marksRefused ? "refused mark " : "marked ") + room + " " + sent.path("unread").asBoolean());
+            return marksRefused ? 500 : 200;
+        }
+        if (readsRefused.getAndUpdate(n -> Math.max(0, n - 1)) > 0) {
+            requests.add("refused " + room);
+            return 500;
+        }
+        String kind = sent.has("m.read") ? "m.read" : sent.has("m.read.private") ? "m.read.private" : "no receipt";
+        requests.add("read " + room + " " + sent.path("m.fully_read").asText() + " " + kind
+                + (sent.has("m.read") && sent.has("m.read.private") ? " and m.read.private" : ""));
+        String after = onServerAfterRead.remove(room);
+        if (after != null) onServer.put(room, after);
+        return 200;
     }
 
     private void start(String token) {
@@ -422,7 +429,8 @@ class OlderChatsNotifyTest {
         serverChanges.until("the first live sync asked", () -> liveAsked.get() >= 1);
         assertFalse(svc.markReadUpTo("!i:example.org", "$i1").get(), "read past it, whatever the mark");
         assertEquals(List.of("refused mark !i:example.org true"), requests.stream().filter(r -> r.startsWith("refused mark")).toList());
-        assertTrue(app.unichat.Present.of(svc.chat("!i:example.org")).isUnread());
+        liveSync(joined(telegramRoom("!i:example.org", RestServer.message("$i2", FRIEND, "¿estás?", read.plusSeconds(60).toEpochMilli()), 0)));
+        assertTrue(app.unichat.Present.of(svc.chat("!i:example.org")).isUnread(), "its server counts none: marked here");
     }
 
     /** A reaction is no message, encrypted too (it says so in the clear): one after the read leaves it to be read. */

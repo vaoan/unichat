@@ -255,4 +255,15 @@ class WritingStyleTest {
         assertTrue(s.adoptLearned(java.util.Map.of(k, came(new StyleCorrection("a", "b"), t.toEpochMilli()))));
         assertEquals(0, s.pending().size(), "learned elsewhere: used up here");
     }
+
+    @Test
+    void onePendingElsewhereThatWasLearnedHereIsNeverLearnedAgain() {
+        WritingStyle s = new WritingStyle(dir);
+        s.addCorrection("a", "b");
+        StyleCorrection c = new StyleCorrection("a", "b");
+        var pendingThere = app.unichat.Present.of(s.pendingEntries().get(Corrections.key(c)));
+        s.used(s.pending()); // learned here first
+        assertFalse(s.adoptPending(java.util.Map.of(Corrections.key(c), pendingThere)), "the other's, still waiting there, is used up here");
+        assertTrue(s.pending().isEmpty());
+    }
 }

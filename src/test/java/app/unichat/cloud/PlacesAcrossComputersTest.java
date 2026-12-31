@@ -259,6 +259,9 @@ class PlacesAcrossComputersTest {
             rounds(mac, pc, mac, pc);
             assertEquals(puts, cloud.puts.get(), "the Mac holds the PC's later read as it came, though it hasn't its message");
             assertEquals(List.of("read " + chat(mac, 0)), mac.svc.reads, "and reads nothing of it");
+            mac.svc.said(chat(mac, 0), "$mac-2", sent.plusSeconds(10), "dos"); // its bridge brings it at last
+            assertEquals(List.of("read " + chat(mac, 0), "upTo " + chat(mac, 0) + " $mac-2"), mac.svc.reads, "read as far as the PC did");
+            assertEquals(List.of("read " + chat(pc, 0)), pc.svc.reads, "the PC's read never stepped back");
         }
     }
 
@@ -276,7 +279,9 @@ class PlacesAcrossComputersTest {
             rounds(mac, pc);
             pc.svc.said(chat(pc, 0), "$pc-1", sent.plusSeconds(10), "y ahora");
             pc.svc.markRead(chat(pc, 0)); // read on the PC since
+            mac.svc.said(chat(mac, 0), "$mac-2", sent.plusSeconds(10), "y ahora"); // the Mac's bridge brings it too
             rounds(pc, mac, pc, mac);
+            assertTrue(mac.svc.reads.contains("upTo " + chat(mac, 0) + " $mac-2"), "the PC's read reached it: " + mac.svc.reads);
             int puts = cloud.puts.get();
             rounds(mac, pc, mac, pc);
             assertEquals(puts, cloud.puts.get(), "settled on the PC's: the one no one sent yet never stopped it");
