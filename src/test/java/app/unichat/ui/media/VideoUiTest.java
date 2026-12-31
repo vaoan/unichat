@@ -35,6 +35,8 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 @EnabledIfSystemProperty(named = "unichat.uiTests", matches = "true")
 class VideoUiTest {
     @TempDir Path dir;
+    /** Players open before the test (another class's, still being let go): it waits only for its own. */
+    private int before;
 
     @BeforeAll
     static void toolkit() throws Exception {
@@ -52,9 +54,14 @@ class VideoUiTest {
      * Every player the test made let go before JUnit deletes its folder: on Windows a player still open holds its file
      * ({@code whatCantPlayShowsTheFallbackInstead}'s was, letting go being on a thread of its own).
      */
+    @org.junit.jupiter.api.BeforeEach
+    void playersBefore() {
+        before = MediaPlayers.live();
+    }
+
     @org.junit.jupiter.api.AfterEach
     void everyPlayerLetGo() throws Exception {
-        FxWait.until("every player let go", () -> MediaPlayers.live() == 0);
+        FxWait.until("every player let go", () -> MediaPlayers.live() <= before);
         var _ = MediaPlayers.LET_GO.submit(() -> { }).get(); // lesson-ok: test-future-join (its letting go has ended)
     }
 

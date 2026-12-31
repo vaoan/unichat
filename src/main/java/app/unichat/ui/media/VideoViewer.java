@@ -2,6 +2,7 @@ package app.unichat.ui.media;
 
 import app.unichat.api.KeyAction;
 import app.unichat.api.KeyState;
+import app.unichat.ui.Icons;
 import app.unichat.ui.Shortcuts;
 import app.unichat.ui.Theme;
 import javafx.application.Platform;
@@ -120,7 +121,10 @@ final class VideoViewer {
         });
     }
 
-    /** Its frames at their own size, looping, with nothing but the picture: a GIF has no time to move through. */
+    /**
+     * Its frames at their own size, looping, with nothing but the picture and its save button: a GIF has no time to move
+     * through. Without ffmpeg to read an MP4's frames (none found, none to download) it plays as a video instead.
+     */
     private void showPicture(Path file) {
         long since = System.nanoTime();
         try {
@@ -133,7 +137,19 @@ final class VideoViewer {
                 view.fitHeightProperty().bind(screen.heightProperty());
                 view.setAccessibleText(I18n.t("video.title"));
                 screen.getChildren().setAll(view);
+                Runnable save = onSave;
+                if (save != null) {
+                    javafx.scene.layout.HBox bar = new javafx.scene.layout.HBox(Icons.iconButton(Icons.DOWNLOAD, I18n.t("video.save"), save));
+                    bar.getStyleClass().add("video-controls");
+                    bar.setAlignment(Pos.CENTER_RIGHT);
+                    ((BorderPane) stage.getScene().getRoot()).setBottom(bar);
+                }
                 AnimatedImage.playInViewer(view, frames);
+            });
+        } catch (WebmStickers.NoConverter e) {
+            MediaLog.failed(WHERE, "frames not read (no ffmpeg)", file, since, "the player");
+            Platform.runLater(() -> {
+                if (stage.isShowing()) playVideo(file, false);
             });
         } catch (IOException e) {
             MediaLog.failed(WHERE, "frames not read (" + e.getClass().getSimpleName() + ")", file, since, "failure screen");
@@ -168,7 +184,7 @@ final class VideoViewer {
         view.setAccessibleText(I18n.t("video.title"));
         screen.getChildren().setAll(view);
         VideoControls bar = new VideoControls(p, stage, view, screen, onSave, () -> openElsewhere.accept(file));
-        MediaPlayers.endsEarly(p, () -> failed.accept("ended early"));
+        bar.onSeek(MediaPlayers.endsEarly(p, () -> failed.accept("ended early"))::seekedTo);
         controls = bar;
         ((BorderPane) stage.getScene().getRoot()).setBottom(bar);
         p.setAutoPlay(true);
@@ -237,6 +253,8 @@ final class VideoViewer {
 
     private void release() {
         generation++;
+        VideoControls c = controls;
+        if (c != null) c.dispose();
         controls = null;
         MediaPlayer p = player;
         if (p == null) return;

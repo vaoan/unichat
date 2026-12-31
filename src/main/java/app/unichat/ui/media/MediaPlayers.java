@@ -14,8 +14,8 @@ import java.util.function.Consumer;
 /** Makes a player for a file and says so when it can't play: a damaged file may report nothing and just never get ready. */
 final class MediaPlayers {
     private static final Duration READY_WITHIN = Duration.seconds(5);
-    /** How long a player let go may take to say it stopped before it's disposed anyway. */
-    private static final Duration STOPPED_WITHIN = Duration.seconds(5);
+    /** How long a player let go may take to say it stopped before it's disposed anyway (a test waits for good). */
+    static volatile Duration stoppedWithin = Duration.seconds(5);
 
     /** Letting players go: never on the FX thread, which waited on a native player's end with every frame. */
     static final java.util.concurrent.ExecutorService LET_GO =
@@ -29,6 +29,9 @@ final class MediaPlayers {
     /** How many players hold a file now (tests wait for none before their files go). */
     static int live() { return LIVE.get(); }
 
+    /** Players already let go: a second {@link #letGo} (a viewer closed after its player failed) does nothing. FX thread. */
+    private static final java.util.Set<MediaPlayer> LET_GO_ALREADY = java.util.Collections.newSetFromMap(new java.util.WeakHashMap<>());
+
     private MediaPlayers() {}
 
     /**
@@ -40,15 +43,17 @@ final class MediaPlayers {
      */
     static void letGo(MediaPlayer p) {
         if (!Platform.isFxApplicationThread()) throw new IllegalStateException("A player is let go from the FX thread");
+        if (!LET_GO_ALREADY.add(p)) return;
         p.setCycleCount(1); // its end no longer starts it again
         p.setOnRepeat(null);
         p.setOnEndOfMedia(null);
+        p.setAutoPlay(false); // not ready yet: it won't start when it is (READY is stopped below)
         if (stopped(p.getStatus())) {
             dispose(p);
             return;
         }
         boolean[] gone = {false};
-        PauseTransition deadline = new PauseTransition(STOPPED_WITHIN);
+        PauseTransition deadline = new PauseTransition(stoppedWithin);
         Runnable once = () -> {
             if (gone[0]) return;
             gone[0] = true;
@@ -58,17 +63,19 @@ final class MediaPlayers {
         p.statusProperty().addListener((o, a, st) -> { // lesson-ok: player-status-heard-off-fx, it ignores DISPOSED and acts on the FX thread only
             if (gone[0] || !Platform.isFxApplicationThread()) return;
             if (stopped(st)) once.run();
-            else p.stop(); // a PLAYING already on its way: stopped again
+            else if (st != MediaPlayer.Status.UNKNOWN) p.stop(); // ready, or a PLAYING already on its way: stopped (again)
         });
         deadline.setOnFinished(e -> once.run());
         deadline.play();
         p.stop();
     }
 
-    /** A status no time update follows: nothing more to wait for before disposing. */
+    /**
+     * A status no time update follows: nothing more to wait for before disposing. Not one still to get ready (null,
+     * UNKNOWN): asked to play, it would start at READY and race its dispose; it's stopped then, or disposed at the deadline.
+     */
     private static boolean stopped(MediaPlayer.@Nullable Status st) {
-        return st == null || st == MediaPlayer.Status.UNKNOWN || st == MediaPlayer.Status.STOPPED
-                || st == MediaPlayer.Status.HALTED || st == MediaPlayer.Status.DISPOSED;
+        return st == MediaPlayer.Status.STOPPED || st == MediaPlayer.Status.HALTED || st == MediaPlayer.Status.DISPOSED;
     }
 
     private static void dispose(MediaPlayer p) {
@@ -132,27 +139,39 @@ final class MediaPlayers {
         return e == null ? "error" : String.valueOf(e.getType());
     }
 
+    /** How far a player was heard to go this time round, for {@link #endsEarly}. */
+    static final class Reached {
+        private double most;
+
+        /** The person moved it to {@code to}: an end right after a seek to it is no early end. */
+        void seekedTo(Duration to) {
+            most = Math.max(most, to.toMillis());
+        }
+    }
+
     /**
      * {@code p}'s end, or a loop's, that comes before half of it was seen to play goes to {@code early} instead of the
      * handlers it has now (call after setting them): on Windows JavaFX's player said "end" within a second of 1 to 6 s
      * clips with the picture nearly still, and one looped "end" every 30 ms. Its time is the most it was heard at this
-     * time round, so a seek to the end (the End key) is no early end. FX thread.
+     * time round (a tick every 100 ms; a seek isn't heard: whoever seeks says so, {@link Reached#seekedTo}), measured
+     * against one time round ({@code getCycleDuration}: a looping player's total is INDEFINITE). FX thread.
      */
-    static void endsEarly(MediaPlayer p, Runnable early) {
-        double[] most = {0};
-        p.currentTimeProperty().addListener((o, a, now) -> most[0] = Math.max(most[0], now.toMillis()));
+    static Reached endsEarly(MediaPlayer p, Runnable early) {
+        Reached r = new Reached();
+        p.currentTimeProperty().addListener((o, a, now) -> r.most = Math.max(r.most, now.toMillis()));
         Runnable ended = p.getOnEndOfMedia();
         Runnable repeated = p.getOnRepeat();
         p.setOnEndOfMedia(() -> {
-            if (early(most[0], p.getTotalDuration())) early.run();
+            if (early(r.most, p.getCycleDuration())) early.run();
             else if (ended != null) ended.run();
         });
         p.setOnRepeat(() -> {
-            boolean soon = early(most[0], p.getTotalDuration());
-            most[0] = 0;
+            boolean soon = early(r.most, p.getCycleDuration());
+            r.most = 0;
             if (soon) early.run();
             else if (repeated != null) repeated.run();
         });
+        return r;
     }
 
     /** Whether an end after {@code playedMs} of {@code total} came early: before half of it, its length known. */

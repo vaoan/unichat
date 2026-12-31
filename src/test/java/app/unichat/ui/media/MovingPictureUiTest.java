@@ -50,6 +50,8 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 class MovingPictureUiTest {
     @TempDir Path dir;
     private final List<String> logged = new CopyOnWriteArrayList<>();
+    /** Players open before the test (another class's, still being let go): the test counts only its own. */
+    private int before;
 
     @BeforeAll
     static void toolkit() throws Exception {
@@ -66,6 +68,7 @@ class MovingPictureUiTest {
     @BeforeEach
     void listen() {
         MediaLog.out = logged::add;
+        before = MediaPlayers.live();
     }
 
     /** Every player the test made let go before its folder is deleted: one still open holds its file on Windows. */
@@ -73,7 +76,8 @@ class MovingPictureUiTest {
     void letGo() throws Exception {
         MediaLog.out = System.err::println;
         MediaPlayers.disposing = p -> { };
-        FxWait.until("every player let go", () -> MediaPlayers.live() == 0);
+        MediaPlayers.stoppedWithin = javafx.util.Duration.seconds(5);
+        FxWait.until("every player let go", () -> MediaPlayers.live() <= before);
         var _ = MediaPlayers.LET_GO.submit(() -> { }).get(); // lesson-ok: test-future-join (its letting go has ended)
     }
 
@@ -120,6 +124,12 @@ class MovingPictureUiTest {
         });
     }
 
+    /** Whether {@code v}'s player, another than {@code not}, plays. */
+    private static boolean playing(InlineVideo v, @org.jspecify.annotations.Nullable MediaPlayer not) {
+        MediaPlayer p = v.player();
+        return p != null && p != not && p.getStatus() == MediaPlayer.Status.PLAYING;
+    }
+
     private static boolean has(Node n, Class<?> type) {
         if (type.isInstance(n)) return true;
         if (n instanceof Parent p) for (Node c : p.getChildrenUnmodifiable()) if (has(c, type)) return true;
@@ -146,10 +156,10 @@ class MovingPictureUiTest {
         });
         try {
             FxWait.until("drawn, played by a player or a file", () -> has(node, MediaView.class) || node.lookup(".file-chip") != null
-                    || node.lookup(".image-view") instanceof ImageView v && AnimatedImage.moving(v));
+                    || (node.lookup(".image-view") instanceof ImageView v && AnimatedImage.moving(v)));
             assertNull(FxWait.fx(() -> node.lookup(".file-chip")), "drawn, not a file");
             assertFalse(FxWait.fx(() -> has(node, MediaView.class) || has(node, InlineVideo.class)), "no native player for a GIF");
-            assertEquals(0, MediaPlayers.live());
+            assertEquals(before, MediaPlayers.live(), "no player made");
         } finally {
             FxWait.onFx(stage::close);
         }
@@ -168,11 +178,14 @@ class MovingPictureUiTest {
         try {
             FxWait.until("drawn, played by a player or failed", () -> viewer.getProperties().get(VideoViewer.PLAYER) != null
                     || viewer.getScene().getRoot().lookup(".video-message") != null
-                    || viewer.getScene().getRoot().lookup(".image-view") instanceof ImageView v && AnimatedImage.moving(v));
+                    || (viewer.getScene().getRoot().lookup(".image-view") instanceof ImageView v && AnimatedImage.moving(v)));
             assertNull(FxWait.fx(() -> viewer.getScene().getRoot().lookup(".video-message")), "drawn, not failed: " + logged);
             assertNull(FxWait.fx(() -> viewer.getProperties().get(VideoViewer.PLAYER)), "no native player");
-            assertNull(FxWait.fx(() -> ((BorderPane) viewer.getScene().getRoot()).getBottom()), "no video controls");
-            assertEquals(0, MediaPlayers.live());
+            Node bottom = FxWait.fx(() -> ((BorderPane) viewer.getScene().getRoot()).getBottom());
+            assertTrue(bottom != null && FxWait.fx(() -> bottom.lookup(".video-position") == null), "no video controls");
+            assertTrue(FxWait.fx(() -> bottom.lookupAll(".button").stream()
+                    .anyMatch(b -> app.unichat.support.I18n.t("video.save").equals(b.getAccessibleText()))), "but it can be saved");
+            assertEquals(before, MediaPlayers.live(), "no player made");
         } finally {
             FxWait.onFx(() -> {
                 viewer.close();
@@ -187,7 +200,9 @@ class MovingPictureUiTest {
         Path gif = TestPictures.gif(dir.resolve("grande.gif"), 512, 512, 40);
         AnimatedImage.Frames chat = AnimatedImage.decode(gif, 1600, 1600);
         assertTrue(chat.images().getFirst().getWidth() < 512, "the chat's cap makes it smaller: " + chat.images().getFirst().getWidth());
+        long cached = AnimatedImage.decodedBytes();
         AnimatedImage.Frames viewer = AnimatedImage.decodeForViewer(gif);
+        assertEquals(cached, AnimatedImage.decodedBytes(), "a viewer's frames don't push the chat's out of the decoded cache");
         assertEquals(512, viewer.images().getFirst().getWidth());
         assertEquals(40, viewer.images().size(), "every frame too");
         assertTrue(viewer.bytes() <= AnimatedImage.VIEWER_BYTES);
@@ -199,6 +214,29 @@ class MovingPictureUiTest {
         Path gif = TestPictures.gif(dir.resolve("enorme.gif"), 1200, 1200, 30);
         AnimatedImage.Frames viewer = AnimatedImage.decodeForViewer(gif);
         assertTrue(viewer.bytes() <= AnimatedImage.VIEWER_BYTES, "within the viewer's memory: " + viewer.bytes());
+    }
+
+    /**
+     * A GIF message's file is drawn whatever its bytes: a PNG of 20000x20000 (a few bytes saying so) reached JavaFX,
+     * which holds all of it before scaling (the security review). Its header is read first; it's made smaller elsewhere.
+     */
+    @Test
+    void aGifWhoseBytesAreAHugePictureIsMadeSmallerElsewhereFirst() throws Exception {
+        byte[] header = {(byte) 0x89, 'P', 'N', 'G', '\r', '\n', 0x1A, '\n', 0, 0, 0, 13, 'I', 'H', 'D', 'R',
+                0, 0, 0x4E, 0x20, 0, 0, 0x4E, 0x20, 8, 6, 0, 0, 0, 0, 0, 0, 0};
+        Path bomb = Files.write(dir.resolve("bomba.mp4"), header);
+        assertTrue(AnimatedImage.tooBigToDecode(bomb), "20000x20000 by its header");
+        boolean auto = Ffmpeg.autoInstall();
+        System.setProperty("unichat.ffmpeg", dir.resolve("no-existe").toString()); // nothing downloaded for it
+        Ffmpeg.setAutoInstall(false);
+        int before = AnimatedImage.SHRUNK.get();
+        try {
+            assertThrows(IOException.class, () -> AnimatedImage.decode(bomb, 320, 240), "nothing here reads it whole");
+            assertEquals(before + 1, AnimatedImage.SHRUNK.get(), "made smaller in another process first");
+        } finally {
+            Ffmpeg.setAutoInstall(auto);
+            System.clearProperty("unichat.ffmpeg");
+        }
     }
 
     @Test
@@ -241,11 +279,10 @@ class MovingPictureUiTest {
             return v;
         });
         try {
-            FxWait.until("plays", () -> video.player() instanceof MediaPlayer p && p.getStatus() == MediaPlayer.Status.PLAYING);
+            FxWait.until("plays", () -> playing(video, null));
             MediaPlayer first = Present.of(FxWait.fx(video::player));
             FxWait.onFx(() -> Present.of(first.getOnRepeat()).run());
-            FxWait.until("a new player plays", () -> video.player() instanceof MediaPlayer p && p != first
-                    && p.getStatus() == MediaPlayer.Status.PLAYING);
+            FxWait.until("a new player plays", () -> playing(video, first));
             assertTrue(logged.getFirst().contains("ended early") && logged.getFirst().endsWith("trying a new player"), logged.toString());
             MediaPlayer second = Present.of(FxWait.fx(video::player));
             FxWait.onFx(() -> Present.of(second.getOnRepeat()).run());
@@ -265,13 +302,15 @@ class MovingPictureUiTest {
         try {
             FxWait.until("plays", () -> viewer.getProperties().get(VideoViewer.PLAYER) instanceof MediaPlayer p
                     && p.getStatus() == MediaPlayer.Status.PLAYING);
-            MediaPlayer first = FxWait.fx(() -> (MediaPlayer) viewer.getProperties().get(VideoViewer.PLAYER));
+            MediaPlayer first = Present.of(FxWait.fx(() -> (MediaPlayer) viewer.getProperties().get(VideoViewer.PLAYER)));
+            VideoControls firstBar = FxWait.fx(() -> (VideoControls) ((BorderPane) viewer.getScene().getRoot()).getBottom());
             FxWait.onFx(() -> Present.of(first.getOnEndOfMedia()).run());
             FxWait.until("a new player plays", () -> viewer.getProperties().get(VideoViewer.PLAYER) instanceof MediaPlayer p
                     && p != first && p.getStatus() == MediaPlayer.Status.PLAYING);
             assertNotSame(first, FxWait.fx(() -> viewer.getProperties().get(VideoViewer.PLAYER)));
             assertTrue(logged.getFirst().contains("video viewer") && logged.getFirst().contains("ended early"), logged.toString());
             assertTrue(FxWait.fx(() -> viewer.getScene().getRoot().lookup(".video-replay") == null), "no \"watch again\" for an early end");
+            assertFalse(FxWait.fx(firstBar::listening), "the first player's bar no longer follows the window");
         } finally {
             FxWait.onFx(() -> {
                 viewer.close();
@@ -296,8 +335,9 @@ class MovingPictureUiTest {
             return v;
         });
         List<MediaPlayer.Status> atDispose = new CopyOnWriteArrayList<>();
+        MediaPlayers.stoppedWithin = javafx.util.Duration.hours(1); // only its stop lets it go here
         try {
-            FxWait.until("plays", () -> video.player() instanceof MediaPlayer p && p.getStatus() == MediaPlayer.Status.PLAYING);
+            FxWait.until("plays", () -> playing(video, null));
             MediaPlayer p = Present.of(FxWait.fx(video::player));
             assertThrows(IllegalStateException.class, () -> MediaPlayers.letGo(p), "never from another thread");
             MediaPlayers.disposing = d -> atDispose.add(d.getStatus());
@@ -307,6 +347,105 @@ class MovingPictureUiTest {
         } finally {
             FxWait.onFx(stage::close);
         }
+    }
+
+    /** A player let go before it was ready (scrolled past while loading) was disposed at once, then started at READY. */
+    @Test
+    void aPlayerLetGoBeforeItsReadyNeverStarts() throws Exception {
+        Path clip = mp4("clip.mp4", 250);
+        List<MediaPlayer.Status> atDispose = new CopyOnWriteArrayList<>();
+        MediaPlayers.stoppedWithin = javafx.util.Duration.hours(1);
+        MediaPlayers.disposing = d -> atDispose.add(d.getStatus());
+        MediaPlayer p = FxWait.fx(() -> {
+            MediaPlayer made = Present.of(MediaPlayers.open(clip, why -> { }));
+            made.setAutoPlay(true);
+            made.play();
+            MediaPlayers.letGo(made);
+            return made;
+        });
+        FxWait.until("disposed", () -> p.getStatus() == MediaPlayer.Status.DISPOSED);
+        assertEquals(List.of(MediaPlayer.Status.STOPPED), atDispose, "stopped once ready, never playing");
+    }
+
+    /** The End key, then the end: no early end, the same player, "watch again" (JavaFX's time isn't told of a seek). */
+    @Test
+    void aSeekToTheEndIsNoEarlyEnd() throws Exception {
+        Path clip = mp4("clip.mp4", 250);
+        StackPane root = FxWait.fx(StackPane::new);
+        Stage owner = window(root);
+        Stage viewer = FxWait.fx(() -> VideoViewer.show(owner, CompletableFuture.completedFuture(clip), "clip", null, p -> { }));
+        try {
+            FxWait.until("plays", () -> viewer.getProperties().get(VideoViewer.PLAYER) instanceof MediaPlayer p
+                    && p.getStatus() == MediaPlayer.Status.PLAYING);
+            MediaPlayer first = Present.of(FxWait.fx(() -> (MediaPlayer) viewer.getProperties().get(VideoViewer.PLAYER)));
+            VideoControls bar = FxWait.fx(() -> (VideoControls) ((BorderPane) viewer.getScene().getRoot()).getBottom());
+            FxWait.onFx(() -> {
+                bar.seekTo(1);
+                Present.of(first.getOnEndOfMedia()).run();
+            });
+            FxWait.until("watch again", () -> viewer.getScene().getRoot().lookup(".video-replay") != null);
+            assertEquals(first, FxWait.fx(() -> viewer.getProperties().get(VideoViewer.PLAYER)));
+            assertEquals(List.of(), logged);
+        } finally {
+            FxWait.onFx(() -> {
+                viewer.close();
+                owner.close();
+            });
+        }
+    }
+
+    /** Without ffmpeg (none found, none to download) an MP4 GIF still plays, with the player it had, never a file. */
+    @Test
+    void withoutFfmpegAGifStillPlays() throws Exception {
+        Path clip = mp4("gif.mp4", 25);
+        MediaSource source = (url, w, h) -> CompletableFuture.completedFuture(clip);
+        StackPane root = FxWait.fx(StackPane::new);
+        Stage stage = window(root);
+        boolean auto = Ffmpeg.autoInstall();
+        System.setProperty("unichat.ffmpeg", dir.resolve("no-existe").toString());
+        Ffmpeg.setAutoInstall(false);
+        Message m = whatsappGif();
+        Stage[] viewer = {null};
+        try {
+            Node node = FxWait.fx(() -> {
+                Node n = media(source, stage).inlineVideoNode(m);
+                root.getChildren().add(n);
+                return n;
+            });
+            FxWait.until("a player or a file", () -> has(node, InlineVideo.class) || node.lookup(".file-chip") != null);
+            assertTrue(FxWait.fx(() -> has(node, InlineVideo.class)), "played, not a file: " + logged);
+            FxWait.onFx(() -> MediaOpening.video(stage, source, m, "sin ffmpeg", null, s -> { }));
+            viewer[0] = FxWait.fx(() -> Window.getWindows().stream().filter(w -> w instanceof Stage s && "sin ffmpeg".equals(s.getTitle()))
+                    .map(Stage.class::cast).findFirst().orElseThrow());
+            FxWait.until("a player or a failure", () -> viewer[0].getProperties().get(VideoViewer.PLAYER) != null
+                    || viewer[0].getScene().getRoot().lookup(".video-message") != null);
+            assertTrue(FxWait.fx(() -> viewer[0].getProperties().get(VideoViewer.PLAYER) != null), "played: " + logged);
+        } finally {
+            Ffmpeg.setAutoInstall(auto);
+            System.clearProperty("unichat.ffmpeg");
+            FxWait.onFx(() -> {
+                if (viewer[0] != null) viewer[0].close();
+                stage.close();
+            });
+        }
+    }
+
+    /** A player let go twice (failed, then its viewer closed) is disposed once, and counted once. */
+    @Test
+    void aPlayerLetGoTwiceIsDisposedOnce() throws Exception {
+        Path clip = mp4("clip.mp4", 25);
+        List<MediaPlayer> disposed = new CopyOnWriteArrayList<>();
+        MediaPlayers.disposing = disposed::add;
+        MediaPlayer p = FxWait.fx(() -> Present.of(MediaPlayers.open(clip, why -> { })));
+        assertEquals(before + 1, MediaPlayers.live());
+        FxWait.onFx(() -> {
+            MediaPlayers.letGo(p);
+            MediaPlayers.letGo(p);
+        });
+        FxWait.until("disposed", () -> p.getStatus() == MediaPlayer.Status.DISPOSED);
+        var _ = MediaPlayers.LET_GO.submit(() -> { }).get(); // lesson-ok: test-future-join (its letting go has ended)
+        assertEquals(List.of(p), disposed);
+        assertEquals(before, MediaPlayers.live());
     }
 
     @Test

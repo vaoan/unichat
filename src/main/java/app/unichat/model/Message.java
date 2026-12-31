@@ -107,7 +107,12 @@ public final class Message {
      * (JavaFX can't play it).
      */
     public boolean playsAsFrames() {
-        return playsInline() && (isMovingPicture() || (mimeType != null && mimeType.startsWith("video/webm")));
+        return playsInline() && (isMovingPicture() || isWebm());
+    }
+
+    /** Labelled a WebM, which JavaFX can't play. */
+    public boolean isWebm() {
+        return mimeType != null && mimeType.startsWith("video/webm");
     }
 
     /** Stickers, GIFs and WebP may be animated: those load the original file, never a (static) thumbnail. */

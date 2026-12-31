@@ -9,6 +9,7 @@ import java.time.Instant;
 import java.time.ZoneId;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 /** What the core gives a window for media that isn't a message, and the names files are saved under. */
@@ -103,6 +104,17 @@ class MediaStandInsTest {
         assertEquals("https://p.example/g.mp4", MediaStandIns.library(gif).mediaUrl(), "seen big and saved: the GIF itself");
         app.unichat.model.MediaLibrary.Item ours = new app.unichat.model.MediaLibrary.Item(app.unichat.model.MediaLibrary.Kind.GIF, "mxc://s/g", "video/mp4", 10, 10, null);
         assertEquals("mxc://s/g", MediaStandIns.tile(ours).mediaUrl(), "one on the server is itself");
+    }
+
+    /** A GIF saved as an MP4 opened from the GIF panel as a video with controls: it's a moving picture, as in the chat. */
+    @Test
+    void aLibraryGifIsAMovingPictureWhateverItsFile() {
+        var mp4 = new app.unichat.model.MediaLibrary.Item(app.unichat.model.MediaLibrary.Kind.GIF, "mxc://s/g", "video/mp4", 10, 10, null);
+        assertTrue(MediaStandIns.library(mp4).isMovingPicture());
+        var gif = new app.unichat.model.MediaLibrary.Item(app.unichat.model.MediaLibrary.Kind.GIF, "mxc://s/h", "image/gif", 10, 10, null);
+        assertTrue(MediaStandIns.library(gif).isMovingPicture());
+        var sticker = new app.unichat.model.MediaLibrary.Item(app.unichat.model.MediaLibrary.Kind.STICKER, "mxc://s/st", "image/webp", 64, 64, null);
+        assertFalse(MediaStandIns.library(sticker).isGif());
     }
 
     @Test

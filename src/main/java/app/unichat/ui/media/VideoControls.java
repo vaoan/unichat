@@ -64,7 +64,12 @@ final class VideoControls extends VBox {
     private final ToggleGroup rates = new ToggleGroup();
     private final Node replay;
     private final PauseTransition idle = new PauseTransition(Duration.seconds(2.5));
+    /** Following the window's full screen while it's the window's bar; a bar replaced (a player made again) stops. */
+    private final javafx.beans.value.ChangeListener<Boolean> fullScreen = (o, a, on) -> fullScreenChanged(on);
+    /** Who hears where the person moved it ({@link MediaPlayers.Reached#seekedTo}). */
+    private java.util.function.Consumer<Duration> seeked = to -> { };
     private boolean ended;
+    private boolean disposed;
 
     /** @param onSave saves the video (null: no button); {@code openElsewhere} hands it to the system's player */
     VideoControls(MediaPlayer p, Stage stage, MediaView view, StackPane screen, @Nullable Runnable onSave, Runnable openElsewhere) {
@@ -114,7 +119,7 @@ final class VideoControls extends VBox {
             showPlaying(false);
             if (!screen.getChildren().contains(replay)) screen.getChildren().add(replay);
         });
-        stage.fullScreenProperty().addListener((o, a, on) -> fullScreenChanged(on));
+        stage.fullScreenProperty().addListener(fullScreen);
         stage.setFullScreenExitKeyCombination(javafx.scene.input.KeyCombination.NO_MATCH); // Esc is ours: VideoViewer
         stage.setFullScreenExitHint(I18n.t("video.fullScreenHint"));
         idle.setOnFinished(e -> hideWhileWatching());
@@ -212,9 +217,25 @@ final class VideoControls extends VBox {
         seekToSeconds(fraction * p.getTotalDuration().toSeconds());
     }
 
+    /** {@code heard} is told each place the person moves it to. */
+    void onSeek(java.util.function.Consumer<Duration> heard) {
+        seeked = heard;
+    }
+
+    /** It's no longer the window's bar (its player let go): it stops following the window. */
+    void dispose() {
+        stage.fullScreenProperty().removeListener(fullScreen);
+        idle.stop();
+        disposed = true;
+    }
+
+    /** Whether it still follows the window (tests). */
+    boolean listening() { return !disposed; }
+
     private void seekToSeconds(double s) {
         double total = p.getTotalDuration().toSeconds();
         double to = clamp(s, total);
+        seeked.accept(Duration.seconds(to));
         if (ended && to < total) {
             ended = false;
             screen.getChildren().remove(replay);

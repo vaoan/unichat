@@ -181,10 +181,7 @@ final class MediaDownloader {
      * fetches its direct media from WhatsApp when asked, and asks the phone again for one gone from WhatsApp's servers.
      */
     static String failure(@Nullable String url, Throwable error) {
-        Throwable e = error;
-        while ((e instanceof java.util.concurrent.CompletionException || e instanceof java.util.concurrent.ExecutionException) && e.getCause() != null) {
-            e = e.getCause();
-        }
+        Throwable e = app.unichat.support.Errors.unwrap(error);
         Mxc mxc = Mxc.parse(url);
         String bridge = mxc == null ? null : BridgePorts.directMediaBridge(mxc.server());
         String from = bridge != null ? bridge + "'s direct media" : mxc != null ? "the server" : "a web address";

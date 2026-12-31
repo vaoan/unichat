@@ -92,6 +92,35 @@ class AudioUiTest {
         assertEquals(List.of(), toasts, m.id() + " didn't play");
     }
 
+    /**
+     * A player let go lives until it's heard stopped (MediaPlayers.letGo), and its status still came: a PLAYING of the
+     * one let go said the next one, still loading, was playing (the review).
+     */
+    @Test
+    void aPlayerLetGoSaysNothingOfTheOneComingNext() throws Exception {
+        Path note = dir.resolve("nota.ogg");
+        CompletableFuture<Path> never = new CompletableFuture<>();
+        MediaSource source = (url, w, h) -> "mxc://s/b".equals(url) ? never : CompletableFuture.completedFuture(note);
+        AudioPlayback pb = fx(() -> {
+            AudioPlayback p = new AudioPlayback(source, toasts::add);
+            p.setVolume(0);
+            return p;
+        });
+        Message a = audio("$a", "mxc://s/a");
+        Message b = audio("$b", "mxc://s/b");
+        FxWait.onFx(() -> pb.toggle(a, null));
+        await(() -> !toasts.isEmpty() || pb.state() == AudioPlayback.State.PLAYING, "a plays");
+        javafx.scene.media.MediaPlayer first = fx(() -> Present.of(pb.player()));
+        FxWait.onFx(() -> {
+            pb.toggle(b, null);
+            first.play(); // its PLAYING is heard after b began
+        });
+        await(() -> first.getStatus() == javafx.scene.media.MediaPlayer.Status.DISPOSED, "a let go");
+        FxWait.settled();
+        assertEquals(AudioPlayback.State.LOADING, fx(pb::state), "b is still on its way");
+        FxWait.onFx(pb::stop);
+    }
+
     @Test
     void onlyOnePlaysAtATime() throws Exception {
         Message a = audio("$a", "mxc://s/a");

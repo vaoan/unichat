@@ -209,11 +209,16 @@ public final class AnimatedImage {
         return img;
     }
 
-    /** A plain picture (a PNG sticker, say), remembered like an animation. Blocking. */
+    /**
+     * A plain picture (a PNG sticker, say), remembered like an animation; one whose header claims more than
+     * {@link #MAX_STILL_PIXELS} made smaller in another process first, as {@link #still} does: JavaFX holds the whole of
+     * it before scaling, and a GIF message whose bytes are a PNG of 20000x20000 came here. Blocking.
+     */
     public static Frames decodePlain(Path file, int maxW, int maxH) throws IOException {
         Frames hit = decoded(file, maxW, maxH);
         if (hit != null) return hit;
-        Image img = new Image(file.toUri().toString(), maxW, maxH, true, true, false);
+        Path readable = tooBigToDecode(file) ? shrunk(file) : file;
+        Image img = new Image(readable.toUri().toString(), maxW, maxH, true, true, false);
         if (img.isError()) throw new IOException(I18n.t("image.invalid"));
         return remember(file + "|" + maxW + "x" + maxH, new Frames(List.of(img), List.of(0), new Source(file, maxW, maxH)));
     }
@@ -232,8 +237,14 @@ public final class AnimatedImage {
         return CACHE.bytes();
     }
 
+    /**
+     * {@code f} kept in the decoded cache, unless decoded for a viewer ({@link #VIEWER_BYTES}): up to 128 MB of it pushed
+     * every chat's animation out and stayed after the viewer closed (the security review); the viewer's own
+     * {@link Playing} holds it while it shows.
+     */
     private static Frames remember(String key, Frames f) {
-        CACHE.put(key, f);
+        Source s = f.source();
+        if (s == null || s.maxBytes() <= MAX_ANIMATION_BYTES) CACHE.put(key, f);
         return f;
     }
 
@@ -411,20 +422,25 @@ public final class AnimatedImage {
 
     /**
      * A WebP too big to decode here: a still one past {@link #MAX_WEBP_PIXELS}, or an animated one past
-     * {@link #MAX_ANIMATION_PIXELS} (a few hundred bytes from anyone can declare 300 frames of 8000x8000). Sizes come
-     * from the headers, nothing is decoded.
+     * {@link #MAX_ANIMATION_PIXELS} (a few hundred bytes from anyone can declare 300 frames of 8000x8000), or, on a
+     * sticker's canvas, past twice that (135 KB can declare 3000 frames of 1x1 patches on 740x740, each written whole by
+     * anim_dump and held before frames are dropped: the security review). Sizes come from the headers, nothing is decoded.
      */
     static boolean isBigWebp(Path file) throws IOException {
         int[] wh = WebpLayout.size(file);
         if (wh == null) return false;
         long pixels = (long) wh[0] * wh[1];
         if (!WebpLayout.animated(file)) return pixels > MAX_WEBP_PIXELS;
-        // A sticker (few pixels) needs no counting of its frames.
-        return pixels > MAX_ANIMATION_PIXELS / MAX_FRAMES
-                && pixels * WebpLayout.parse(Files.readAllBytes(file)).frames().size() > MAX_ANIMATION_PIXELS;
+        long total = pixels * WebpLayout.parse(Files.readAllBytes(file)).frames().size();
+        // A sticker's canvas may be longer: a 512x512 one of 300 frames is real.
+        return total > (pixels > MAX_ANIMATION_PIXELS / MAX_FRAMES ? MAX_ANIMATION_PIXELS : 2 * MAX_ANIMATION_PIXELS);
     }
 
+    /** How many pictures were made smaller elsewhere before being read here (tests). */
+    static final java.util.concurrent.atomic.AtomicInteger SHRUNK = new java.util.concurrent.atomic.AtomicInteger();
+
     private static Path shrunk(Path file) throws IOException {
+        SHRUNK.incrementAndGet();
         try {
             return app.unichat.codec.BigPictures.shrunk(file);
         } catch (InterruptedException e) {

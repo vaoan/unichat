@@ -211,9 +211,13 @@ public final class MessageMedia {
         long since = System.nanoTime();
         MediaLoading.track(box, progress -> playing(svc.media(m.mediaUrl(), 0, 0, arriving(progress)), view, px, px, progress)
                 .exceptionally(err -> {
-                    Throwable why = err instanceof java.util.concurrent.CompletionException && err.getCause() != null ? err.getCause() : err;
-                    MediaLog.failed("timeline, moving picture", "frames not read (" + why.getClass().getSimpleName() + ")", null, since, "file chip");
-                    Platform.runLater(() -> box.getChildren().setAll(fileNode(m)));
+                    Throwable why = app.unichat.support.Errors.unwrap(err);
+                    // No ffmpeg (none found and none to download, offline): an MP4 still has the player it had.
+                    boolean player = why instanceof app.unichat.codec.WebmStickers.NoConverter && !m.isWebm();
+                    MediaLog.failed("timeline, moving picture", "frames not read (" + why.getClass().getSimpleName() + ")", null, since,
+                            player ? "the player" : "file chip");
+                    Platform.runLater(() -> box.getChildren().setAll(player
+                            ? new InlineVideo(svc, m.mediaUrl(), width, height, () -> fileNode(m)) : fileNode(m)));
                     return null;
                 }));
     }
