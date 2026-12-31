@@ -110,7 +110,7 @@ class AudioPressUiTest {
 
     private void until(AudioPlayback.State st) {
         FxWait.until("the note is " + st + " (or a toast says why not: " + toasts + ")",
-                () -> !toasts.isEmpty() || Present.of(playback).isCurrent(note) && Present.of(playback).state() == st);
+                () -> !toasts.isEmpty() || (Present.of(playback).isCurrent(note) && Present.of(playback).state() == st));
         assertEquals(List.of(), toasts);
     }
 
