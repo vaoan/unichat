@@ -83,7 +83,7 @@ final class SpaceChannelsView extends VBox {
         list.getSelectionModel().selectedItemProperty().addListener((o, a, c) -> {
             // After the list has finished selecting (see ChatListPane).
             if (!updating && c != null && list.isFocused() && c.kind() == ChatList.Kind.CHAT) Platform.runLater(() -> {
-                if (list.getSelectionModel().getSelectedItem() == c) (keyed.byKeys() ? arrowed : open).accept(c);
+                if (list.getSelectionModel().getSelectedItem() == c && keyed.byKeys()) arrowed.accept(c); // a press opens its row itself
             });
         });
         setVgrow(list, Priority.ALWAYS);
@@ -134,14 +134,11 @@ final class SpaceChannelsView extends VBox {
 
     void scrollTo(int row) { list.scrollTo(row); }
 
-    /** Keyboard into the list, keeping the open chat selected. */
+    /**
+     * Keyboard into the list (on opening, or by F6), keeping the open chat selected; with none, a first row selected only
+     * to have somewhere to start, not opened.
+     */
     void focusList() {
-        list.requestFocus();
-        if (list.getSelectionModel().isEmpty() && !items.isEmpty()) list.getSelectionModel().select(0);
-    }
-
-    /** Keyboard into the list on opening: a first row selected only to have somewhere to start, not opened. */
-    void focusOnOpening() {
         list.requestFocus();
         if (list.getSelectionModel().isEmpty() && !items.isEmpty()) {
             updating = true; // NOPMD: UnusedAssignment, read by the listeners the change below fires

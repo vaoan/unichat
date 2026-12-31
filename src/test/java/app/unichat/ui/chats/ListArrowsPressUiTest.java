@@ -20,6 +20,7 @@ import java.util.List;
 import java.util.function.Predicate;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 /**
@@ -137,9 +138,8 @@ class ListArrowsPressUiTest {
         return n.getStyleClass().contains("chat-list") && !n.getStyleClass().contains("folder-chats") && !n.getStyleClass().contains("space-list");
     }
 
-    @Test
-    @Covers("chats/FolderView.java:configureChats.chatList.getSelectionModel")
-    void downInAFolderOpensTheChatBelow() throws Exception {
+    /** In the folder "Trabajo" holding three chats, the window over {@code svc} open on the family's. */
+    private PersonWindow inAFolder() throws InterruptedException {
         MockChatService svc = new MockChatService();
         String work = svc.createFolder("Trabajo");
         for (String id : List.of(PersonWindow.FAMILY, ChatRowPressUiTest.ANDRES, "!mom:demo")) {
@@ -150,15 +150,63 @@ class ListArrowsPressUiTest {
         FxWait.until("the folders show", () -> ChatsPress.place(pw).view() == WindowState.View.FOLDERS);
         pw.person.press(ChatsPress.rowTitled(pw, ".folder-list", "Trabajo"));
         FxWait.until("inside the folder", () -> work.equals(ChatsPress.place(pw).folderId()));
-        downOpensTheNext(pw, "the folder's chats", n -> n.getStyleClass().contains("folder-chats"));
+        return pw;
+    }
+
+    /** Inside the demo's server, its channels showing. */
+    private PersonWindow inAServer() throws InterruptedException {
+        PersonWindow pw = open(new MockChatService());
+        pw.person.press(ChatsPress.row(pw, ".chat-list", ChatColumnPressUiTest.SERVER));
+        FxWait.until("its channels show", () -> ChatColumnPressUiTest.SERVER.equals(ChatsPress.place(pw).spaceId()));
+        return pw;
+    }
+
+    /** A chat other than the open one, pressed with the pointer in {@code list}: it opens and its box has the keyboard. */
+    private static void aPressOpensItIntoTheBox(PersonWindow pw, String list) throws InterruptedException {
+        String open = pw.view.currentChatId();
+        Node row = pw.find(list + " row", n -> n instanceof javafx.scene.control.ListCell<?> c && c.getItem() instanceof ChatList.Row r
+                && r.kind() == ChatList.Kind.CHAT && !r.id().equals(open) && ChatsPress.inside(n, list.substring(1)) && PersonWindow.shown(n));
+        String id = FxWait.fx(() -> ((ChatList.Row) Present.of(((javafx.scene.control.ListCell<?>) row).getItem())).id());
+        pw.person.press(row);
+        FxWait.until("the chat pressed opens: " + id, () -> id.equals(pw.view.currentChatId()));
+        FxWait.settled();
+        assertTrue(FxWait.fx(() -> pw.view.lookup(".composer-input").isFocused()),
+                "pressed with the pointer, the keyboard in its message box, not " + FxWait.fx(() -> pw.stage.getScene().getFocusOwner()));
+    }
+
+    @Test
+    void aFoldersChatPressedOpensWithTheKeyboardInItsBox() throws Exception {
+        aPressOpensItIntoTheBox(inAFolder(), ".folder-chats");
+    }
+
+    @Test
+    void aServersChannelPressedOpensWithTheKeyboardInItsBox() throws Exception {
+        aPressOpensItIntoTheBox(inAServer(), ".space-list");
+    }
+
+    /** F6 into the inbox with no row chosen (no chat open): the keyboard is on the list, and nothing opens by itself. */
+    @Test
+    void f6IntoAListWithNothingChosenLeavesTheKeyboardThere() throws Exception {
+        PersonWindow pw = PersonWindow.open(new MockChatService(), "");
+        w = pw;
+        @SuppressWarnings("unchecked") // the inbox's items are the core's rows
+        ListView<ChatList.Row> list = (ListView<ChatList.Row>) pw.find("the inbox", n -> n instanceof ListView<?> && inbox(n));
+        assertTrue(FxWait.fx(() -> list.getSelectionModel().isEmpty()), "nothing chosen at first");
+        for (int zone = 0; zone < 5 && !FxWait.fx(list::isFocused); zone++) pw.person.keys(KeyCode.F6);
+        FxWait.settled();
+        assertTrue(FxWait.fx(list::isFocused), "F6 leaves the keyboard on the list, not " + FxWait.fx(() -> pw.stage.getScene().getFocusOwner()));
+        assertNull(pw.view.currentChatId(), "reaching the list opens nothing");
+    }
+
+    @Test
+    @Covers("chats/FolderView.java:configureChats.chatList.getSelectionModel")
+    void downInAFolderOpensTheChatBelow() throws Exception {
+        downOpensTheNext(inAFolder(), "the folder's chats", n -> n.getStyleClass().contains("folder-chats"));
     }
 
     @Test
     @Covers("chats/SpaceChannelsView.java:configureList.list.getSelectionModel")
     void downInAServersChannelsOpensTheChannelBelow() throws Exception {
-        PersonWindow pw = open(new MockChatService());
-        pw.person.press(ChatsPress.row(pw, ".chat-list", ChatColumnPressUiTest.SERVER));
-        FxWait.until("its channels show", () -> ChatColumnPressUiTest.SERVER.equals(ChatsPress.place(pw).spaceId()));
-        downOpensTheNext(pw, "the channels", n -> n.getStyleClass().contains("space-list"));
+        downOpensTheNext(inAServer(), "the channels", n -> n.getStyleClass().contains("space-list"));
     }
 }
