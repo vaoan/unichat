@@ -129,7 +129,14 @@ class KeptAcrossComputersTest {
             super.markRead(chatId);
         }
 
+        /** How many reads from another computer its server turns down next. */
+        final java.util.concurrent.atomic.AtomicInteger readsRefused = new java.util.concurrent.atomic.AtomicInteger();
+
         @Override public java.util.concurrent.CompletableFuture<Boolean> markReadUpTo(String chatId, String messageId) {
+            if (readsRefused.getAndUpdate(n -> Math.max(0, n - 1)) > 0) {
+                reads.add("refused " + chatId + " " + messageId);
+                return java.util.concurrent.CompletableFuture.completedFuture(false);
+            }
             reads.add("upTo " + chatId + " " + messageId);
             return super.markReadUpTo(chatId, messageId);
         }

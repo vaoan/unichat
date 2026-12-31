@@ -281,4 +281,23 @@ class PlacesAcrossComputersTest {
             assertEquals(puts, cloud.puts.get(), "settled on the PC's: the one no one sent yet never stopped it");
         }
     }
+
+    @Test
+    void aReadItsServerTurnedDownIsTriedAgainWhenTheChatChanges() throws Exception {
+        try (FakeDav cloud = new FakeDav("u", "p")) {
+            List<KeptAcrossComputersTest.Side> both = KeptAcrossComputersTest.withVault(dir, cloud);
+            var mac = both.get(0);
+            var pc = both.get(1);
+            mac.svc.said(chat(mac, 0), "$mac-1", sent, "hola");
+            pc.svc.said(chat(pc, 0), "$pc-1", sent, "hola");
+            rounds(mac, pc, mac);
+            pc.svc.readsRefused.set(1);
+            mac.svc.markRead(chat(mac, 0));
+            rounds(mac, pc);
+            assertTrue(Present.of(pc.svc.chat(chat(pc, 0))).isUnread(), "not sent: not read");
+            pc.svc.wrote(chat(pc, 0), "$pc-r", sent.plusSeconds(5), "ya voy"); // the chat changes
+            assertEquals(List.of("refused " + chat(pc, 0) + " $pc-1", "upTo " + chat(pc, 0) + " $pc-1"), pc.svc.reads);
+            assertFalse(Present.of(pc.svc.chat(chat(pc, 0))).isUnread());
+        }
+    }
 }
