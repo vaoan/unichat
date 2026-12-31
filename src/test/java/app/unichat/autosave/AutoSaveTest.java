@@ -412,6 +412,39 @@ class AutoSaveTest {
     }
 
     @Test
+    void aChatNeverChosenKeepsItsTextsAndNothingElseNorAnyMarkOrFolder() throws Exception {
+        Message said = text("hola", later(1));
+        arrive(said, media(MessageType.IMAGE, "foto.jpg", false, later(2)));
+        assertEquals(List.of("hola"), save.said(said).get().stream().map(SavedText::text).toList(), "the texts by default");
+        assertEquals(List.of(), saved(), "no photo: other kinds wait to be chosen");
+        assertEquals(List.of(), asked, "nothing downloaded");
+        assertFalse(Files.exists(dir.resolve("autosave.json")), "no mark of what was saved: texts aren't files");
+        assertEquals(List.of(), save.folders(), "nothing for the cloud to walk: the readable copy never goes up as media");
+    }
+
+    @Test
+    void filesChosenAgainAfterOnlyTextsStartThenNotWhereSavingOnceGot() throws Exception {
+        Instant t = Instant.now();
+        Files.writeString(dir.resolve("autosave.json"), "{\"" + chat.id() + "\":{\"at\":\"" + t.minusSeconds(120) + "\",\"ids\":[]}}");
+        save = create(NO_RETRY); // photos were saved up to two minutes ago, then only the texts kept
+        arrive(text("hola", t.minusSeconds(90)));
+        svc.setAutoSave(chat.id(), EnumSet.of(SaveKind.PHOTOS)).get(); // photos again, as another computer's choice comes
+        arrive(media(MessageType.IMAGE, "de-hace-un-minuto.jpg", false, t.minusSeconds(60)));
+        assertEquals(List.of(), saved(), "what came while no files were saved is history: never saved");
+        arrive(media(MessageType.IMAGE, "nueva.jpg", false, later(1)));
+        assertEquals(List.of("nueva.jpg"), saved(), "from then on");
+    }
+
+    @Test
+    void thePastOfAChatNeverChosenKeepsItsTextsAndDownloadsNothing() throws Exception {
+        Message old = text("lo de hace un mes", Instant.now().minusSeconds(30 * 86_400));
+        older.add(List.of(old, media(MessageType.IMAGE, "vieja.jpg", false, Instant.now().minusSeconds(29 * 86_400))));
+        exploreAndWait();
+        assertEquals(List.of("lo de hace un mes"), save.said(old).get().stream().map(SavedText::text).toList());
+        assertEquals(List.of(), asked, "no photo: not chosen");
+    }
+
+    @Test
     void exploringSaysWhatItsDoingAtEachStep() throws Exception {
         svc.setAutoSave(chat.id(), EnumSet.of(SaveKind.PHOTOS, SaveKind.DOCUMENTS)).get();
         Instant t = Instant.now();

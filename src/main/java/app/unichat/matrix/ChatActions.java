@@ -147,7 +147,14 @@ final class ChatActions {
     Set<app.unichat.model.SaveKind> autoSaves(String chatId, boolean mine) {
         synchronized (proc) {
             MatrixRoom room = proc.room(chatId);
-            return room == null ? Set.of() : prefs.saveKinds(proc.prefKey(room), mine);
+            return room == null ? Set.of() : app.unichat.model.SaveKind.savedIn(room.chat, prefs.saveKinds(proc.prefKey(room), mine));
+        }
+    }
+
+    boolean textsChosen(String chatId) {
+        synchronized (proc) {
+            MatrixRoom room = proc.room(chatId);
+            return room != null && prefs.textsChosen(proc.prefKey(room));
         }
     }
 

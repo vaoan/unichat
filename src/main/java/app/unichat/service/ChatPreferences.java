@@ -20,6 +20,8 @@ public interface ChatPreferences {
     /** {@code mine}: what to save of what I send in this chat (the same kinds, chosen apart). */
     CompletableFuture<Void> setAutoSave(String chatId, boolean mine, java.util.Set<app.unichat.model.SaveKind> kinds);
     java.util.Set<app.unichat.model.SaveKind> autoSaves(String chatId, boolean mine);
+    /** Whether the person chose to keep this chat's texts (either side), not only had them by default. */
+    boolean textsChosen(String chatId);
     /** The profile hides what was shared in this chat (Unichat's own choice). */
     CompletableFuture<Void> setMediaHidden(String chatId, boolean hidden);
     boolean mediaHidden(String chatId);

@@ -474,7 +474,12 @@ public class MockChatService implements ChatService, FolderForwarding {
     }
     @Override public java.util.Set<app.unichat.model.SaveKind> autoSaves(String id, boolean mine) {
         String key = prefKey(id);
-        return key == null ? java.util.Set.of() : prefs.saveKinds(key, mine);
+        Chat c = chat(id);
+        return key == null || c == null ? java.util.Set.of() : app.unichat.model.SaveKind.savedIn(c, prefs.saveKinds(key, mine));
+    }
+    @Override public boolean textsChosen(String id) {
+        String key = prefKey(id);
+        return key != null && prefs.textsChosen(key);
     }
 
     private @Nullable String prefKey(String chatId) {

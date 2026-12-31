@@ -29,6 +29,23 @@ record Wanted(Set<SaveKind> theirs, Set<SaveKind> mine) {
         return theirs.contains(SaveKind.TEXTS) || mine.contains(SaveKind.TEXTS);
     }
 
+    /** The kinds of {@code m} saved as files: all but the texts, which are kept apart ({@link TextKeeping}). */
+    Set<SaveKind> files(Message m) {
+        Set<SaveKind> kinds = of(m);
+        if (!kinds.contains(SaveKind.TEXTS)) return kinds;
+        Set<SaveKind> files = java.util.EnumSet.copyOf(kinds);
+        files.remove(SaveKind.TEXTS);
+        return files;
+    }
+
+    /**
+     * Whether anything is saved as a file, of others or mine: a chat that only keeps its texts (every chat by default)
+     * has no files to save, no mark of what was saved, and no folder for the cloud to walk.
+     */
+    boolean files() {
+        return SaveKind.anyFile(theirs) || SaveKind.anyFile(mine);
+    }
+
     boolean none() {
         return theirs.isEmpty() && mine.isEmpty();
     }

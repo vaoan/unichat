@@ -153,9 +153,12 @@ public final class AutoSave implements ChatService.Listener, Saving {
         return a;
     }
 
-    /** The folders of every chat that saves something: what goes up to the person's cloud. */
+    /**
+     * The folders of every chat that saves files: what goes up to the person's cloud (a chat's readable copy of its texts
+     * never does, {@link #isTextCopy}).
+     */
     public List<Path> folders() {
-        return chats.chats().stream().filter(c -> !Wanted.of(prefs, c.id()).none()).map(SaveFolders::of).distinct().toList();
+        return chats.chats().stream().filter(c -> Wanted.of(prefs, c.id()).files()).map(SaveFolders::of).distinct().toList();
     }
 
     /** Where a chat's things go ({@link SaveFolders}). */

@@ -704,6 +704,7 @@ public final class MatrixChatService implements ChatService, BridgeAccess, Folde
         return chatActions.setAutoSave(chatId, mine, kinds);
     }
     @Override public Set<app.unichat.model.SaveKind> autoSaves(String chatId, boolean mine) { return chatActions.autoSaves(chatId, mine); }
+    @Override public boolean textsChosen(String chatId) { return chatActions.textsChosen(chatId); }
     @Override public CompletableFuture<Void> setMediaHidden(String chatId, boolean hidden) { return chatActions.setMediaHidden(chatId, hidden); }
     @Override public byte[] preferencesJson() { return prefs.json(); }
 

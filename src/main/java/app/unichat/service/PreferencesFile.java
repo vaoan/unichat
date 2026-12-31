@@ -48,8 +48,8 @@ public final class PreferencesFile {
         AUTO_SAVE_MINE_NO_AUDIO("autoSaveMineNoAudio"), AUTO_SAVE_MINE_NO_DOCUMENTS("autoSaveMineNoDocuments"),
         AUTO_SAVE_MINE_NO_GIFS("autoSaveMineNoGifs"), AUTO_SAVE_MINE_NO_LINKS("autoSaveMineNoLinks"),
         /**
-         * The texts are kept: chosen, unlike the kinds above (left out), so a chat that saved before texts existed
-         * doesn't start keeping what's said without being asked.
+         * Whether the texts are kept, once chosen: missing, they're kept (on by default, unlike the kinds above, which
+         * are off until saving is), unless that side's saving was turned off before texts existed.
          */
         AUTO_SAVE_TEXTS("autoSaveTexts"), AUTO_SAVE_MINE_TEXTS("autoSaveMineTexts"),
         /** The profile doesn't show what was shared in this chat (its options). */
@@ -419,13 +419,35 @@ public final class PreferencesFile {
         return e != null && is(e, flag);
     }
 
-    /** What the chat with this key saves of what it receives ({@code mine}: of what I send); empty when nothing. */
+    /**
+     * What the chat with this key saves of what it receives ({@code mine}: of what I send); empty when nothing. The texts
+     * are kept unless chosen otherwise ({@link #textsKept}); every other kind only once saving is on.
+     */
     public synchronized Set<app.unichat.model.SaveKind> saveKinds(String key, boolean mine) {
         Entry e = chats.get(key);
         Set<app.unichat.model.SaveKind> out = EnumSet.noneOf(app.unichat.model.SaveKind.class);
+        if (textsKept(e, mine)) out.add(app.unichat.model.SaveKind.TEXTS);
         if (e == null || !is(e, mine ? Flag.AUTO_SAVE_MINE : Flag.AUTO_SAVE)) return out;
-        for (app.unichat.model.SaveKind k : app.unichat.model.SaveKind.values()) if (is(e, flag(k, mine)) == chosen(k)) out.add(k);
+        for (app.unichat.model.SaveKind k : app.unichat.model.SaveKind.values()) {
+            if (!chosen(k) && !is(e, flag(k, mine))) out.add(k);
+        }
         return out;
+    }
+
+    /** Whether the texts of the chat with this key were chosen kept (either side), not only kept by default. */
+    public synchronized boolean textsChosen(String key) {
+        Entry e = chats.get(key);
+        return e != null && (is(e, Flag.AUTO_SAVE_TEXTS) || is(e, Flag.AUTO_SAVE_MINE_TEXTS));
+    }
+
+    /**
+     * Whether what's said is kept: as chosen once it was, else on by default, written nowhere (so the default is the same
+     * on every computer and only a choice travels). A side whose saving was turned off before texts existed said off.
+     */
+    private static boolean textsKept(@Nullable Entry e, boolean mine) {
+        Boolean chosen = e == null ? null : e.values.get(flag(app.unichat.model.SaveKind.TEXTS, mine));
+        if (chosen != null) return chosen;
+        return e == null || !Boolean.FALSE.equals(e.values.get(mine ? Flag.AUTO_SAVE_MINE : Flag.AUTO_SAVE));
     }
 
     /** The person chose what this chat saves of what it receives ({@code mine}: of what they send); nothing turns it off. */

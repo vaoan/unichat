@@ -55,22 +55,26 @@ final class LiveSaving {
     void catchUp(String chatId, boolean timed) {
         Wanted wanted = Wanted.of(prefs, chatId);
         Chat chat = chats.chat(chatId);
-        if (wanted.none() || chat == null) return;
+        if (chat == null) return;
+        if (!wanted.files()) { // the texts are TextKeeping's
+            savedUpTo.forget(chatId);
+            return;
+        }
         List<Message> fresh = chats.messages(chatId).stream()
-                .filter(m -> !m.deleted() && m.timestamp() != null && !wanted.of(m).isEmpty() && savedUpTo.isNew(chatId, m))
+                .filter(m -> !m.deleted() && m.timestamp() != null && !wanted.files(m).isEmpty() && savedUpTo.isNew(chatId, m))
                 .sorted(Comparator.comparing(Message::timestamp)).toList();
         Path dir = SaveFolders.of(chat);
-        for (Message m : fresh) total += work(m, wanted.of(m));
+        for (Message m : fresh) total += work(m, wanted.files(m));
         if (total > done) progress.changed(done, total);
         for (int i = 0; i < fresh.size(); i++) {
             Message m = fresh.get(i);
             int tries = holds.tries(chatId, m.id(), timed && i == 0);
-            if (!saveAll(m, wanted.of(m), chat, dir, tries >= AutoSave.MAX_TIMED_TRIES)) {
+            if (!saveAll(m, wanted.files(m), chat, dir, tries >= AutoSave.MAX_TIMED_TRIES)) {
                 // Tried again from here at the chat's next change or by itself: marking it done lost it for good, and
                 // saving what came after would move the mark past it all the same.
                 holds.hold(chatId, m.id(), tries);
                 int left = 0;
-                for (Message later : fresh.subList(i + 1, fresh.size())) left += work(later, wanted.of(later));
+                for (Message later : fresh.subList(i + 1, fresh.size())) left += work(later, wanted.files(later));
                 total -= left;
                 endRoundIfDone();
                 return;

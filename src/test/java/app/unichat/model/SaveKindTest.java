@@ -32,4 +32,15 @@ class SaveKindTest {
         text.setType(MessageType.TEXT);
         assertNull(SaveKind.of(text));
     }
+
+    @Test
+    void aBridgesBotChatNeverOffersNorSavesItsTexts() {
+        Chat chat = new Chat("!c");
+        assertEquals(java.util.List.of(SaveKind.values()), SaveKind.offered(chat), "a chat offers every kind");
+        assertEquals(java.util.Set.of(SaveKind.TEXTS), SaveKind.savedIn(chat, java.util.Set.of(SaveKind.TEXTS)));
+        chat.setBridgeBot(true); // where sign-ins send a token, cookies or a password as my messages
+        org.junit.jupiter.api.Assertions.assertFalse(SaveKind.offered(chat).contains(SaveKind.TEXTS), "no texts offered");
+        assertEquals(java.util.Set.of(SaveKind.PHOTOS), SaveKind.savedIn(chat, java.util.EnumSet.of(SaveKind.TEXTS, SaveKind.PHOTOS)),
+                "nor kept, even if the file says so");
+    }
 }
