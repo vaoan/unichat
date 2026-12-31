@@ -18,6 +18,7 @@ import java.util.function.Consumer;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 /** The contract: generated from the roles, closed and exact about null, kept in sync, and versioned by what breaks. */
@@ -113,19 +114,53 @@ class ContractTest {
         assertTrue(found.contains("V.c is now required"), found.toString());
         assertTrue(found.stream().noneMatch(s -> s.contains("added") || s.contains("V.d")), "adding never breaks: " + found);
         assertEquals(List.of(), Contract.breaking(before, before));
+    }
 
-        // The committed contract against the last commit's: breaking changes only with a greater major.
-        Process git = new ProcessBuilder("git", "show", "HEAD:" + Contract.FILE).redirectErrorStream(true).start(); // lgtm[java/relative-path-command] git from PATH, as the person and CI run it; a test only
-        String last = new String(git.getInputStream().readAllBytes(), StandardCharsets.UTF_8);
-        if (git.waitFor() == 0) {
-            JsonNode was = JSON.readTree(last);
-            JsonNode now = JSON.readTree(Files.readString(Path.of(Contract.FILE)));
-            List<String> broken = Contract.breaking(was, now);
-            Contract.Version before0 = Contract.Version.parse(was.path("version").asText());
-            Contract.Version now0 = Contract.Version.parse(now.path("version").asText());
-            assertTrue(broken.isEmpty() || before0 == null || now0 == null || now0.major() > before0.major(),
-                    "These break windows; raise Contract.CURRENT's major: " + broken);
-        }
+    /** An addition, nothing broken: the same version would say windows of it know everything there is. */
+    @Test
+    void anAdditionNeedsANewMinor() throws Exception {
+        JsonNode before = JSON.readTree("""
+                {"version":"3.1","$defs":{"V":{"type":"object","properties":{"a":{"type":"string"}}}}}""");
+        JsonNode after = JSON.readTree("""
+                {"version":"3.1","$defs":{"V":{"type":"object","properties":{"a":{"type":"string"},"b":{"type":"string"}}}}}""");
+        assertEquals("3.2 or 4.0", versionProblem(before, after), "added: a new minor");
+        assertNull(versionProblem(before, ((ObjectNode) after.deepCopy()).put("version", "3.2")));
+        assertNull(versionProblem(before, ((ObjectNode) before.deepCopy()).put("version", "3.1")), "nothing changed");
+        assertNull(versionProblem(before, ((ObjectNode) after.deepCopy()).put("version", "4.0")));
+    }
+
+    /**
+     * The committed contract against the last release's (the last commit's where there are no tags, as on CI): breaking
+     * changes only with a greater major, additions with a greater minor at least.
+     */
+    @Test
+    void theVersionSaysWhatChangedSinceTheLastRelease() throws Exception {
+        String last = git("describe", "--tags", "--abbrev=0", "--match", "v*");
+        String was = git("show", (last == null ? "HEAD" : last.strip()) + ":" + Contract.FILE);
+        if (was == null) return; // no history: a source archive
+        String problem = versionProblem(JSON.readTree(was), JSON.readTree(Files.readString(Path.of(Contract.FILE))));
+        assertNull(problem, "Raise Contract.CURRENT to " + problem + " (since " + last + ") and write the contract again");
+    }
+
+    /** What the version must be raised to for what changed from {@code was} to {@code now}; null when it says it. */
+    private static @Nullable String versionProblem(JsonNode was, JsonNode now) {
+        Contract.Version before = Contract.Version.parse(was.path("version").asText());
+        Contract.Version after = Contract.Version.parse(now.path("version").asText());
+        if (before == null || after == null) return null;
+        if (!Contract.breaking(was, now).isEmpty()) return after.major() > before.major() ? null : (before.major() + 1) + ".0";
+        boolean changed = !((ObjectNode) was.deepCopy()).without("version").equals(((ObjectNode) now.deepCopy()).without("version"));
+        boolean raised = after.major() > before.major() || after.major() == before.major() && after.minor() > before.minor();
+        return !changed || raised ? null : before.major() + "." + (before.minor() + 1) + " or " + (before.major() + 1) + ".0";
+    }
+
+    /** What git says, or null when it fails (no repository, no tag). */
+    private static @Nullable String git(String... args) throws Exception {
+        List<String> command = new java.util.ArrayList<>(List.of("git"));
+        command.addAll(List.of(args));
+        Process git = new ProcessBuilder(command).redirectErrorStream(true).start(); // lgtm[java/relative-path-command] git from PATH, as the person and CI run it; a test only
+        git.getOutputStream().close();
+        String said = new String(git.getInputStream().readAllBytes(), StandardCharsets.UTF_8);
+        return git.waitFor() == 0 ? said : null;
     }
 
     @Test

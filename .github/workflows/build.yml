@@ -164,9 +164,10 @@ jobs:
         run: ./mvnw -B test -Dtest='WindowsScreen*Test,ScreenMessagesTest'
       # What runs differently on Windows (its paths, its processes, its files' protection). Run on the person's PC, these
       # failed there while CI never ran them (2026-12-30). Every name here must match a test class (WorkflowRulesTest).
+      # From PowerShell 7, as the person runs Maven: what it hands its children (PSModulePath) is theirs too (2026-12-31).
       - name: Paths, launched tools and owner-only files on Windows
-        shell: bash
-        run: ./mvnw -B test -Dtest='BridgeConfigTest,HomeserverConfigTest,LinkSaverTest,LinkCookiesTest,LinkVideoTest,SafeFileTest,FoldersTest,UploadsTest,OwnerAclTest,WindowsDaclTest,ServerSecretsTest,BridgeInstallerTest,SettingsSplitTest'
+        shell: pwsh
+        run: ./mvnw.cmd -B test -Dtest='BridgeConfigTest,HomeserverConfigTest,LinkSaverTest,LinkCookiesTest,LinkVideoTest,SafeFileTest,FoldersTest,UploadsTest,OwnerAclTest,WindowsDaclTest,ServerSecretsTest,BridgeInstallerTest,SettingsSplitTest'
       - name: Install WiX 3 (for the .msi)
         continue-on-error: true
         shell: pwsh
